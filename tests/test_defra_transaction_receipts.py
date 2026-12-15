@@ -1,6 +1,9 @@
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from experiments.defra_transaction_receipts import check_case
+from experiments.defra_transaction_receipts import check_case, check_identity
 
 
 def fixture():
@@ -20,6 +23,26 @@ def fixture():
 
 
 class TransactionReceipts(unittest.TestCase):
+    def test_cli_files_require_independent_metadata_and_exact_installer_order(self):
+        with TemporaryDirectory() as tmp:
+            paths = [Path(tmp) / name for name in ('stock', 'default', 'native')]
+            for path in paths:
+                path.write_bytes(path.name.encode())
+            digests = {p.name: sha256(p.name.encode()).hexdigest() for p in paths}
+            builds = {k: dict(binary_sha256=v) for k, v in digests.items()}
+            pin = '1' * 64
+            self.assertIsNone(check_identity(builds, pin, None, None))
+            self.assertEqual(check_identity(builds, pin, pin, paths), digests)
+            with self.assertRaisesRegex(ValueError, 'require --sources'):
+                check_identity(builds, pin, None, paths)
+            with self.assertRaisesRegex(ValueError, 'independent digest'):
+                check_identity(builds, '2' * 64, pin, paths)
+            with self.assertRaisesRegex(ValueError, 'mismatch: default'):
+                check_identity(builds, pin, pin, [paths[0], paths[2], paths[1]])
+            paths[2].write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError, 'mismatch: native'):
+                check_identity(builds, pin, pin, paths)
+
     def test_wrong_winner_despite_consistent_reopens(self):
         row = fixture()
         check_case('conflict', row)

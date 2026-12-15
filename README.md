@@ -11,7 +11,7 @@ In Vive, a procedure declares which data it borrows, which data it changes and w
 
 <p align="center">
   <a href="docs/first-program.md">First program</a> &nbsp; / &nbsp;
-  <a href="docs/README.md">Documentation</a> &nbsp; / &nbsp;
+  <a href="https://vive-code-lang.github.io/vive/">Documentation</a> &nbsp; / &nbsp;
   <a href="surface/spec/SPEC.md">Surface spec</a> &nbsp; / &nbsp;
   <a href="core/spec/SPEC.md">Core spec</a>
 </p>

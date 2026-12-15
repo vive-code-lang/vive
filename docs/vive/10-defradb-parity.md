@@ -344,9 +344,15 @@ state is legal. Acknowledged changes must survive and unrelated pending
 writes must not. The injected HTTP 507 case exercises a refused write,
 not a real full disk. All cases include a fresh write after recovery.
 
-The report identifies the files it read by digest. It checks the declared
-build identities, not the executables themselves. It neither runs a database
-nor establishes power-loss durability, replication or release performance.
+By default both readers report file digests and check declared build
+identities only. With Python 3.11+, add `--sources-sha256 "$pin"` using
+the digest of the exact `sources.json` bytes retained independently at
+build time. Do not derive the pin from the directory under review.
+Add `--binaries "$stock" "$default" "$native"` to compare all three CLI
+files in installer order against that pinned inventory without running them.
+`verified_binary_sha256` is null when files were not checked. A match
+identifies the files, not which process produced each observation. It
+does not establish power-loss durability, replication or release performance.
 
 For the separate [interrupted recovery supplement](../../experiments/defra_recovery_receipts.py),
 run `python3 -m experiments.defra_recovery_receipts "$receipts" "$supplement"`.

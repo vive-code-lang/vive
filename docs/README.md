@@ -1,12 +1,12 @@
 # Vive documentation
 
-[Write your first program](first-program.md). Run a Surface function, replace its loop with a formula and see how the range of an intermediate value affects the result. If you already have a program, [choose the command for your source file or package](../surface/BUILDING.md#choose-the-entry-point).
+Vive is an experimental programming language for coding agents. Start with a working example or look up the command for a project you already have.
 
-Upgrading from draft 491? [Migrate a program to Vive 1.0](migration.md).
+- **New to Vive?** [Build the tools](../README.md#run-a-program), then [write your first program](first-program.md). Replace a loop with a formula and see how the range of an intermediate value affects the result.
+- **Working with a coding agent?** Open [Writing Vive](agent-guide.md) and choose **Read source**. Give the agent the raw Markdown followed by the task. If a tool truncates the text, load consecutive sections through **Maintain this file**.
+- **Already have code?** [Choose the command for your source file or package](../surface/BUILDING.md#choose-the-entry-point) or [migrate a draft 491 program to Vive 1.0](migration.md).
 
 ## Write a program
-
-[**Writing Vive**](agent-guide.md) is a standalone reference for coding agents and offline reading. It includes complete programs and shows what callers keep on each exit. Give the agent the raw Markdown followed by the task. On the manual site, choose **Read source**. If a tool truncates the text, load consecutive sections through **Maintain this file**.
 
 [Surface](../surface/README.md) is the language you use to express a calculation or a procedure. It lowers supported programs to [Core](../core/README.md), which checks calls and ownership and can interpret the program or generate native code.
 

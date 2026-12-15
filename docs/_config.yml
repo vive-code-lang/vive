@@ -1,0 +1,8 @@
+# As in the local manual, link to recovery records for release-only files
+# without editing the checksummed research packets.
+defaults:
+  - scope:
+      path: research/results/object-model/opus/PROVENANCE.md
+    values:
+      recovery_records:
+        experiments/round2/r1_footprint/raw/run.log: log-recovery.json

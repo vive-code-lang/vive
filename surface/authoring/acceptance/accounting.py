@@ -11,6 +11,7 @@ from itertools import product
 import json
 from math import isfinite
 from pathlib import Path
+from random import Random
 import re
 from statistics import median
 
@@ -81,6 +82,11 @@ def registration_plan(registration):
             'register an explicit attainable success floor')
     if 'paired_order' in registration:
         require(registration['paired_order'] == 'alternating-v1', 'unknown paired order')
+    if 'paired_bootstrap' in registration:
+        plan = registration['paired_bootstrap']
+        require(type(plan) is dict and set(plan) == {'method', 'seed'}
+                and plan['method'] == 'family-task-v1' and natural(plan['seed']),
+                'paired_bootstrap needs family-task-v1 and a nonnegative integer seed')
     return task_map, models, encodings, repeats
 
 
@@ -111,6 +117,55 @@ def _schedule(registration, start, count):
                 next_pair=stop if stop < pairs else None, records=rows,
                 max_attempts_per_task=registration['max_attempts_per_task'],
                 language_acceptance_established=False)
+
+
+def _task_bootstrap(tasks, seed, counts, common, encodings):
+    """Resample whole tasks within families, sharing draws across treatments and models."""
+    rng = Random(seed)
+    groups = [[key for key, task in tasks.items() if task['family'] == family] for family in FAMILIES]
+    clusters = {key: [] for key in tasks}
+    for pair in common:
+        clusters[pair['task']].append(pair)
+    totals = {}
+    for language, state in counts.items():
+        totals[language] = {key: [0, 0] for key in tasks}
+        for row in state['records']:
+            cost = totals[language][row['task']]
+            cost[0] += row['known_provider_tokens']
+            cost[1] += row['accepted']
+
+    draws = 2000
+    source = {e: [] for e in encodings}
+    provider, inclusive, success = [], [], []
+    for _ in range(draws):
+        keys = [rng.choice(group) for group in groups for _ in group]
+        pairs = [p for key in keys for p in clusters[key]]
+        if pairs:
+            ratios = [p['provider_ratio'] for p in pairs]
+            if None not in ratios:
+                provider.append(median(ratios))
+            for e in encodings:
+                ratios = [p['source_ratios'][e] for p in pairs]
+                if None not in ratios:
+                    source[e].append(median(ratios))
+        (st, sa), (ct, ca) = (
+            (sum(cost[key][0] for key in keys), sum(cost[key][1] for key in keys))
+            for cost in (totals['surface'], totals['core']))
+        success.append(Fraction(sa - ca, counts['surface']['planned_tasks']))
+        if sa and ca and ct:
+            inclusive.append(Fraction(st * ca, ct * sa))
+
+    def interval(values):
+        # Nearest-rank percentiles. Never silently condition on defined draws.
+        if len(values) != draws:
+            return dict(undefined=draws - len(values), interval95=None)
+        values.sort()
+        return dict(undefined=0, interval95=[values[draws // 40 - 1], values[39 * draws // 40 - 1]])
+
+    return dict(method='family-task-v1', draws=draws, seed=seed,
+                success_rate_difference=interval(success),
+                matched_source_medians={e: interval(v) for e, v in source.items()},
+                matched_provider_median=interval(provider), failure_inclusive_ratio=interval(inclusive))
 
 
 def evaluate(registration, records):
@@ -225,7 +280,7 @@ def evaluate(registration, records):
         for repetition, task in product(range(repeats), tasks):
             key = repetition, task
             source_ratios = {}
-            if key in surface['accepted_keys'] & core['accepted_keys']:
+            if key in surface['accepted_keys'] and key in core['accepted_keys']:
                 for encoding in encodings:
                     denominator = core['source_counts'][key][encoding]
                     source_ratios[encoding] = (Fraction(surface['source_counts'][key][encoding], denominator)
@@ -266,10 +321,13 @@ def evaluate(registration, records):
                           all_families_have_accepted_pairs=family_coverage,
                           ratios_at_most_half=all(v is not None and v <= MAX_RATIO for v in ratios))
 
-        def subgroup(field, value):
+        def subgroup(field, value, *, exclude=False):
+            def included(row):
+                return (row[field] == value) != exclude
+
             treatments = {}
             for language, state in counts.items():
-                rows = [r for r in state['records'] if r[field] == value]
+                rows = [r for r in state['records'] if included(r)]
                 successes = sum(r['accepted'] for r in rows)
                 known = sum(r['known_provider_tokens'] for r in rows)
                 measured = all(r['usage_complete'] for r in rows)
@@ -277,18 +335,35 @@ def evaluate(registration, records):
                     finished=sum(r['finished'] for r in rows), known_provider_tokens=known,
                     usage_complete=measured,
                     provider_tokens_per_accepted=Fraction(known, successes) if measured and successes else None)
-            paired = [p for p in common if p[field] == value]
+            paired = [p for p in common if included(p)]
             s, c = (treatments[k]['provider_tokens_per_accepted'] for k in LANGUAGES)
             return dict(treatments=treatments, accepted_pairs=len(paired),
                 matched_source_medians={e:sample_median([p['source_ratios'][e] for p in paired]) for e in encodings},
                 matched_provider_median=sample_median([p['provider_ratio'] for p in paired]),
                 failure_inclusive_ratio=s/c if s is not None and c else None)
 
+        # Never let deleting the task with a missing meter manufacture a result.
+        sensitivity = None
+        if complete:
+            sensitivity = {}
+            for task in tasks:
+                sample = subgroup('task', task, exclude=True)
+                sample_ratios = [*sample['matched_source_medians'].values(),
+                                 sample['matched_provider_median'], sample['failure_inclusive_ratio']]
+                sample['ratios_at_most_half'] = all(v is not None and v <= MAX_RATIO for v in sample_ratios)
+                sensitivity[task] = sample
+
+        bootstrap = None
+        if complete and 'paired_bootstrap' in registration:
+            bootstrap = _task_bootstrap(tasks, registration['paired_bootstrap']['seed'], counts, common, encodings)
+
         for c in counts.values():
             del c['accepted_keys'], c['source_counts']
         strata.append(dict(model=model, treatments=counts, pairs=pairs,
                            matched_source_medians=source_medians,
                            matched_provider_median=provider_median,
+                           leave_one_task_out=sensitivity,
+                           paired_bootstrap=bootstrap,
                            families={f:subgroup('family', f) for f in FAMILIES},
                            modes={m:subgroup('mode', m) for m in ('generation', 'repair')},
                            failure_inclusive_ratio=failure_ratio, conditions=conditions,
