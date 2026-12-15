@@ -137,23 +137,19 @@ private theorem missing (h : wrongTag j tag = true) :
     exact (ne (Std.LawfulEqCmp.eq_of_compare cmp).symm).elim
   · contradiction
 
-/-- Literals only compare a string. For payloads, share the single-tag
-    test and leave field decoding and multi-tag priority to Lean. -/
+/-- A derived reader can discard a singleton mismatch and try the next
+    constructor. Inline Lean's parser for the remaining cases. -/
 @[inline] private def parseTag (j : Json) (tag : String) (n : Nat) (fields : Option (Array Name)) :=
-  if n == 0 then inline (j.parseTagged tag 0 fields)
-  else if wrongTag j tag then .error s!"property not found: {tag}"
-  else j.parseTagged tag n fields
+  if n != 0 && wrongTag j tag then .error s!"property not found: {tag}"
+  else inline (j.parseTagged tag n fields)
 
 @[scoped csimp] private theorem parseTag_eq : Json.parseTagged = parseTag := by
   funext j tag n fields
   unfold parseTag
   split
-  · rename_i zero
-    rw [eq_of_beq zero]
-    rfl
-  · rename_i nonzero
-    split
-    · rw [Json.parseTagged,if_neg nonzero,missing ‹_›]
-    · rfl
+  · rename_i absent
+    simp only [Bool.and_eq_true,bne_iff_ne] at absent
+    rw [Json.parseTagged,if_neg (by simpa using absent.1),missing absent.2]
+  · rfl
 
 end Vive.Compiler.Package.TreeCodec
