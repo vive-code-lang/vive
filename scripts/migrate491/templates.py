@@ -21,12 +21,15 @@ def forwarded_ranges(src):
 def rewrite(src):
     for call in src.shared_calls.values():
         call.forward()
-    # Separate touching operands where the draft reader started another argument.
+    # Preserve the draft's operand boundaries and its compact spelling of names.
+    joins = {src.offset(line, col) for line, col in src.trace("template_join")}
     arguments = {src.offset(line, col) for line, args in src.trace("template_actuals")
                  for _, (col, _) in args[1:] if col is not None}
-    for pos in arguments & src.token_index.keys():
+    for pos in (arguments | joins) & src.token_index.keys():
         left = src.tokens[src.token_index[pos] - 1]
-        if left.end == pos and left.text not in (",", "("):
+        if pos in joins:
+            src.replace(left.end, pos, "")
+        elif left.end == pos and left.text not in (",", "("):
             src.replace(pos, pos, " ")
     for line in src.trace("template_headers"):
         pos = src.offset(line)

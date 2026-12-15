@@ -10,7 +10,7 @@ family Read name width
   fn {name}_count():word => width
 instantiate Read First Book.len
 instantiate Read Next 3
-family Cell(field=Book.len)
+family Cell(field=Book . len)
   fn last():word => word(field[field - 1])
   fn select_len(Book:Local):word => field
 instantiate Cell()
@@ -41,7 +41,7 @@ fn main():word
   let a b:word
   pair := [9,5]
   expand Combined(a, "ab")
-  expand Combined(b, pair, array.len)
+  expand Combined(b, pair, array . len)
   guard a == 4, b == 5
   guard First_count()? == 2, Next_count()? == 3
   guard local_width()? == 27, declared_width()? == 22

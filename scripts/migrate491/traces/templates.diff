@@ -54,17 +54,23 @@
 +import Lean.Data.Json
  import Vive.Surface.Frame.Family.Cells
  import Vive.Surface.Frame.Family.Declarations
-@@ -168,8 +169,35 @@
+@@ -168,8 +169,41 @@
    if statements then input (← annotation statements) else return .text
  
-+/-- Single spaces in tokenText determine each token's offset after insertion. -/
-+def tokenSites (ts : Array Token) (first stop : Nat)
++/-- Grouped operands keep spaces. A parsed name can join its tokens. -/
++def tokenSites (s : Cursor) (stop : Nat) (text : String)
 +    (loc : Token → Bool × String × Nat × Nat) : ArgumentSites := Id.run do
++  let joined := text != tokenText s stop
++  if joined && text != String.join ((s.tokens.extract s.pos stop).toList.map (·.text)) then return []
 +  let mut sites := []
 +  let mut offset := 0
-+  let mut past := ts[first]!.column
-+  for t in ts[first:stop] do
-+    if t.column > past then offset := offset+1
++  let mut past := s.tokens[s.pos]!.column
++  for t in s.tokens[s.pos:stop] do
++    if t.column > past then
++      if joined then
++        let (_,file,line,col) := loc t
++        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "template_join",.str file,Lean.toJson (line,col)]).compress)
++      else offset := offset+1
 +    sites := (offset,loc t) :: sites
 +    offset := offset+t.text.length
 +    past := t.endColumn
@@ -85,13 +91,13 @@
 +      else (first.column,first.column)
 +    let extent := Lean.Json.arr #[Lean.toJson first.line,Lean.toJson begin_,Lean.toJson stop]
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_inputs",Lean.toJson s.path,extent]).compress)
-+  let sites := if kind matches .fallback _ then
-+    tokenSites s.tokens (keyEnd+1) s.pos (fun t => (s.pos == keyEnd+2,s.path,t.line,t.column))
++  let sites := if let .fallback text := kind then
++    tokenSites {s with pos := keyEnd+1} s.pos text (fun t => (s.pos == keyEnd+2,s.path,t.line,t.column))
 +    else []
 +  return ⟨key,kind,sites⟩
  
  def moreFormals (paren : Bool) : Parse Bool :=
-@@ -214,8 +242,12 @@
+@@ -214,8 +248,12 @@
    let (name,args) ← header statements
    if !statements then return (name,args,none)
 +  let head ← peek
@@ -104,14 +110,14 @@
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_private",Lean.toJson (← get).path,origin]).compress)
    return (name,args,some keys)
  
-@@ -286,5 +318,5 @@
+@@ -286,5 +324,5 @@
  
  def provided (fields : List TemplateFormal) (i n : Nat) :=
 -  fields.take i ++ [⟨"..",.capture none⟩] ++ fields.drop (i+n)
 +  fields.take i ++ [⟨"..",.capture none,[]⟩] ++ fields.drop (i+n)
  
  def fill (origin : Option RowOrigin) (args : List Operand) (i : Nat) (omitted : List TemplateFormal) : Option (List Operand) := do
-@@ -298,4 +330,11 @@
+@@ -298,4 +336,11 @@
    let args ← actuals paren false (provided fields i omitted.length)
    let some result := fill origin args i omitted | syntaxError (← peek) "expected '..' as a complete template argument"
 +  if let some g := args[i]? then

@@ -516,7 +516,9 @@ Migration gives the type and `First_count` the same `Book::*.len`
 input. The field in `First_read` still reads `Book.len`. The second
 caller supplies 3 for all three uses.
 
-The default for `Cell` also names an indexed column. In `last`,
+The draft joined the tokens of an ungrouped operand such as
+`Book . len`. Migration preserves that name at a call or in a default.
+The default for `Cell` names an indexed column. In `last`,
 `field[field - 1]` reads `Book::len[Book::*.len - 1]` and returns 5.
 In `select_len`, `field` still reads `Book.len` from the record.
 
