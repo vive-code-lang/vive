@@ -245,7 +245,7 @@ private def scalar? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) : Op
   | _ => none
 
 /-- Check one local primitive using the symbolic inputs and library-specific facts. -/
-def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
+@[nospecialize] def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
     Option (Effect e op s m) := do
   match op with
   | .set dst arg =>
