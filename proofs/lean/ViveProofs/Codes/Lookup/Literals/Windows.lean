@@ -43,15 +43,7 @@ private theorem covers (h : i < n) : ∃ pos ∈ positions n, pos ≤ i ∧ i < 
 def part (xs : List UInt8) (pos w : Nat) := (xs.drop pos).take w
 
 theorem value_eq (key : Array UInt8) (pos) :
-    value key pos = word (part key.toList pos (width key.size)) := by
-  rw [value,Producer.block_eq]
-  have small : (part key.toList pos (width key.size)).length ≤ 8 := by
-    unfold part
-    rw [List.length_take]
-    exact Nat.le_trans (Nat.min_le_left ..) (narrow _)
-  simp only [block,Nat.mul_zero,Nat.zero_min,List.drop_zero,Array.toList_extract,List.extract,Nat.add_sub_cancel_left]
-  change word ((part key.toList pos (width key.size)).take 8) = _
-  rw [List.take_of_length_le small]
+    value key pos = word (part key.toList pos (width key.size)) := Producer.load_eq ..
 
 theorem read (n) : v.wordAt m pos (layout n) = word (segment m v pos (width n)) := by
   rw [←size,word_load]

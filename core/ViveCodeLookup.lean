@@ -22,11 +22,14 @@ def index (mask : Nat) (xs : Array UInt8) :=
   let key := n.toUInt64 * 257 + first.toUInt64 * 131 + middle.toUInt64 * 17 + last.toUInt64
   (key &&& mask.toUInt64).toNat
 
+/-- Read a big-endian word in place. The native fold needs an in-bounds stop. -/
+@[inline] def load (xs : Array UInt8) (start width : Nat) :=
+  xs.foldl (fun (w : UInt64) b => (w <<< 8) ||| b.toUInt64) 0 start (min (start+width) xs.size)
+
 /-- The final word ends exactly at the end of the name, overlapping
     the preceding word when the length is not a multiple of eight. -/
 def block (xs : Array UInt8) (k : Nat) :=
-  let start := min (8*k) (xs.size-8)
-  xs.foldl (fun (w : UInt64) b => (w <<< 8) ||| b.toUInt64) 0 start (min (start+8) xs.size)
+  load xs (min (8*k) (xs.size-8)) 8
 
 structure Entry where
   size : Nat
@@ -112,7 +115,7 @@ def count (n : Nat) := (n + width n - 1) / width n
 def positions (n : Nat) := (List.range (count n)).map fun i => min (i * width n) (n - width n)
 
 def value (key : Array UInt8) (pos : Nat) :=
-  Packing.block (key.extract pos (pos + width key.size)) 0
+  Packing.load key pos (width key.size)
 
 def longest (keys : Array Packing.Item) :=
   keys.foldl (fun n (key,_) => max n key.size) 0

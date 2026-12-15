@@ -14,19 +14,18 @@ private theorem fold (xs : Array α) (f : β → α → β) (base : β) (i j : N
   change xs.foldl f base i j = (xs.extract i j).foldl f base at e
   rw [e,←Array.foldl_toList,Array.toList_extract]
 
-private theorem subword (xs : List UInt8) (i : Nat) :
-    xs.extract i (min (i+8) xs.length) = (xs.drop i).take 8 := by
-  unfold List.extract
-  by_cases h : i+8 ≤ xs.length
-  · simp [Nat.min_eq_left h]; omega
+theorem load_eq (xs : Array UInt8) (i n : Nat) :
+    Packing.load xs i n = word ((xs.toList.drop i).take n) := by
+  rw [Packing.load,fold,List.extract]
+  by_cases h : i+n ≤ xs.size
+  · rw [Nat.min_eq_left h,Nat.add_sub_cancel_left]
+    rfl
   · rw [Nat.min_eq_right (by omega)]
-    rw [List.take_of_length_le (l:=xs.drop i) (by simp),List.take_of_length_le (by simp; omega)]
+    rw [List.take_of_length_le (by simp),List.take_of_length_le (by simp;omega)]
+    rfl
 
-theorem block_eq (xs : Array UInt8) (k : Nat) : Packing.block xs k = word (block xs.toList k) := by
-  unfold Packing.block
-  dsimp only
-  rw [fold,←Array.length_toList,subword]
-  rfl
+theorem block_eq (xs : Array UInt8) (k : Nat) : Packing.block xs k = word (block xs.toList k) :=
+  load_eq ..
 
 theorem words (x : Item) : (Packing.entry x).words = pieces x.1.toList := by
   unfold Packing.entry
