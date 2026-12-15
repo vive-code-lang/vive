@@ -3,33 +3,33 @@ import ViveProofs.CoreSyntax.Layouts.Rules.Gather
 import ViveProofs.CoreSyntax.Layouts.Inference.Host
 import ViveProofs.CoreSyntax.Layouts.Inference.Target
 import ViveProofs.CoreSyntax.Body.Label
-import ViveProofs.CoreSyntax.Call.Invocation
+import ViveProofs.CoreSyntax.Delimiter
 
-/-! Inference uses the instruction following the optional label,
-    up to its first continuation delimiter. -/
+/-! Inference keeps the instruction head and its first operand.
+    The remaining operands end at the instruction's continuation delimiter. -/
 namespace ViveProofs.CoreSyntax.Layouts.Rules
 open Vive.Frontend.Layouts
 open Vive.Source (Line Module)
 
-private def Textual (words : List String) (args : List String) :=
-  ∃ label ws rest, Body.Statement words label ws ∧ ws = args ++ rest ∧
-    (∀ w ∈ args, Call.Argument w) ∧ ∀ x xs, rest = x :: xs → ¬Call.Argument x
+private def operand (ws : List String) : String → Bool :=
+  if ws.headD "" == "fork" then (· != "->") else operandWord
 
-private theorem textual_iff : (Vive.Source.statement words).2.takeWhile operandWord = args ↔ Textual words args := by
+private def Textual (words args : List String) :=
+  ∃ label ws inputs rest, Body.Statement words label ws ∧
+    args = ws.take 2 ++ inputs ∧ Cut (operand ws) (ws.drop 2) inputs rest
+
+private theorem text_eq (ws : List String) :
+    arguments.text ws = ws.take 2 ++ (ws.drop 2).takeWhile (operand ws) := by
+  rcases ws with _ | ⟨_, _ | ⟨_, _⟩⟩ <;> rfl
+
+private theorem textual_iff :
+    arguments.text (Vive.Source.statement words).2 = args ↔ Textual words args := by
+  rw [text_eq]
   constructor
   · rintro rfl
-    let ws := (Vive.Source.statement words).2
-    have c : Cut operandWord ws (ws.takeWhile operandWord) (ws.dropWhile operandWord) := cut_iff.mp (span_eq ..)
-    exact ⟨_,_,_,Body.statement_iff.mp rfl,c.source,fun w h => Call.argument_iff.mp (c.items w h),
-      fun x xs e ok => Bool.noConfusion ((c.stop x xs e).symm.trans (Call.argument_iff.mpr ok))⟩
-  · rintro ⟨mark,ws,rest,form,together,items,stop⟩
-    have cut : Cut operandWord ws args rest := ⟨together,fun x m => Call.argument_iff.mpr (items x m),by
-      intro x xs hit
-      cases val : operandWord x
-      · rfl
-      · exact False.elim (stop x xs hit (Call.argument_iff.mp val))⟩
-    rw [Body.statement_iff.mpr form]
-    exact (Prod.mk.inj ((span_eq ..).symm.trans cut.read)).1
+    exact ⟨_,_,_,_,Body.statement_iff.mp rfl,rfl,cut_iff.mp (span_eq ..)⟩
+  · rintro ⟨_,_,_,_,form,rfl,cut⟩
+    rw [Body.statement_iff.mpr form, (Prod.mk.inj ((span_eq ..).symm.trans cut.read)).1]
 
 def Arguments (line : Line) (args : List String) := match line.content with
   | .supplied c => args = c.mode.word :: c.target :: c.inputs

@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Layouts.Rules.Arguments
 import ViveProofs.CoreSyntax.Layouts.Binding
 import ViveProofs.CoreSyntax.Call.Actuals
+import ViveProofs.CoreSyntax.Call.Binding
 
 /-! Cross-procedure equalities in physical type inference. The target
     is selected in the caller's scope. Each edge pairs an actual formal

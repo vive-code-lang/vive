@@ -15,7 +15,7 @@ end"""
 proc keep in v:word ok v err v
   return ok
 end
-pub proc probe in tag:word with:word else?:word ok else err - !{{spawn}}
+pub proc probe in tag:word with:word else ok else err - !{{spawn}}
   {statement}
 done: drop tag
   drop with
@@ -29,6 +29,16 @@ end
                       "fork keep inc tag -> done bad"):
         path.write_text(probe.format(worker=ordinary, statement=statement))
         assert json.loads(run(VIVE, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 21}
+
+    # A worker or fork operand named else still constrains the vacant result.
+    mark = """proc else in n:word out?:bool ok n out err n
+  bool-set out true
+  return ok
+end"""
+    for slot, op in (("else", "fork else keep"), ("flag", "call else")):
+        statement = f"{op} with {slot} -> done bad"
+        path.write_text(probe.replace("else", slot).format(worker=mark, statement=statement))
+        assert json.loads(run(VIVE, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 1}
 
     # The native provider also names its own formals with these same markers.
     provider = "extern c threadsafe proc inc = increase in with:word else?:word ok with else err with"

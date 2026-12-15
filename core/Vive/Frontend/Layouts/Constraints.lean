@@ -21,7 +21,12 @@ def caller (c : Catalog) (path : String) (p : Procedure) (rows : Nat) : Caller :
 
 def arguments (line : Line) := match line.content with
   | .supplied c => c.mode.word :: c.target :: c.inputs
-  | _ => (Source.statement line.words).2.takeWhile Source.Call.argument
+  | _ => text (Source.statement line.words).2
+where
+  text : List String → List String
+    | op :: first :: ws =>
+      op :: first :: ws.takeWhile (if op == "fork" then (· != "->") else Source.Call.argument)
+    | ws => ws
 
 def Catalog.hostTypes (c : Catalog) : List String → List (String × String)
   | ["field",dst,src,path] =>
