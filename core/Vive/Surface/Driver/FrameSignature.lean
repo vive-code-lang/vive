@@ -408,11 +408,13 @@ private def templateCaptures (f : DeclarationFamily) (defining : TypeBindings) (
 
 structure ControlPlan where
   steps : Array Json
-  sites : Std.HashMap Nat Nat
+  sites : Array (Option (Nat × Array Token))
   reads : List (Nat × String)
 
-def atStep (plan? : Option ControlPlan) (j : Nat) (row : Json) :=
-  (plan?.bind fun p => p.sites[j]?).elim row fun i => row.setObjVal! "steps" (toJson #[i])
+abbrev StepUse := Json × Option Nat
+
+def stepUse (plan? : Option ControlPlan) (j : Nat) (row : Json) : StepUse :=
+  (row,plan?.bind fun p => p.sites[j]!.map Prod.fst)
 
 structure TemplateSchema where
   data : Json
@@ -460,13 +462,16 @@ private def controlText (assembly : Bool) (s : Cursor) :=
     pair after an expression can be a handler. Primitive operands alone
     (as in `ctz index bits`) do not establish that boundary. -/
 def possibleRecovery? (ts : Array Token) (input : Nat → Bool) : Option Nat :=
-  let expression := ts[0]!.text == "guard" || ts[1]?.any (Logical.Layout.Line.destination ·.text)
+  let assigned := ts[1]?.any (Logical.Layout.Line.destination ·.text)
+  let start := if assigned then 3 else 1
+  if start+2 >= ts.size then none else
+  let expression := assigned || ts[0]!.text == "guard"
   Logical.Layout.Line.firstIndex? ts (fun i t =>
     let prev := ts[i-1]!.text
     let complete := prev == ")" || expression && (prev.back == '}' || Logical.Conditional.followsValue ts i)
     (t.text == "or" || complete && input i) &&
       ts[i+1]?.any (fun n => Logical.Layout.Line.exitWord n.text || n.text != t.text && input (i+1)) &&
-      !Logical.Layout.Line.inBindings ts i) 1
+      !Logical.Layout.Line.inBindings ts i) start
 
 /-- A block runs at the splice in this ordered set of source scopes.
     Keep guards, transfers, handlers and writes to fragment inputs. -/
@@ -512,16 +517,16 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
       let action := match fixed? with
         | some (_,rest) => ("expand",controlText f.assembly rest)
         | none => ("form",if body then "..body" else controlText f.assembly {path:=f.file,tokens})
-      shown := (j,pad,action) :: shown
+      shown := (j,pad,action,tokens) :: shown
       if !body && head != "expand" && (tokens.any (fun t => t.text matches "::" | ".") ||
           action.2.contains '<' && action.2.contains '>') then reads := (j,action.2) :: reads
     let mut steps : Array Json := #[]
-    let mut sites := {}
+    let mut sites := Array.replicate f.body.size none
     let mut parents : List (Nat × Nat) := []
-    for (j,pad,action) in shown do
+    for (j,pad,action,tokens) in shown do
       parents := parents.dropWhile (fun p => p.1 >= pad)
       let step := Json.mkObj ([(action.1,.str action.2)] ++ Json.opt "parent" (parents.head?.map Prod.snd))
-      sites := sites.insert j steps.size
+      sites := sites.set! j (some (steps.size,tokens))
       parents := (pad,steps.size) :: parents
       steps := steps.push step
     return {steps,sites,reads}

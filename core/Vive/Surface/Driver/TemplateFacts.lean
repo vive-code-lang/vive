@@ -161,7 +161,7 @@ private structure Reads extends Generated where
   /-- A projected visit can replace these headings before their types are needed. -/
   types : List (Thunk (List TypeSelection)) := []
   layouts : List String := []
-  expansions : Array Json := #[]
+  expansions : Array StepUse := #[]
 
 private def Fixed.refs (a : Fixed) :=
   a.refs?.getD ((typeRoots [Frame.TypeNames.expandNotation a.text]).map fun n => (a.site.1,n))
@@ -2940,7 +2940,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let parent := regions[selected.groups[k]!.parent]!
       regions := regions.push {parent with env.defaults := parent.env.defaults.enter}
     if j < stop then continue
-    if branches && plan?.any (fun p => p.sites.contains j) then
+    let words? := plan?.bind fun p => p.sites[j]!.map Prod.snd
+    if branches && words?.isSome then
       guards := {site := j,inputs := [f.body[j]!]} :: guards
     let region := regions[k]!
     let env := region.env
@@ -3017,10 +3018,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let interpolated := written.contains '{'
     let text := if !interpolated then written else
       "\n".intercalate ((f.body.extract j last).mapIdx fun i => line (j+i)).toList
-    let .ok ts := lex f.file text (j+1) | continue
+    let writtenTerms := fun (_ : Unit) => words? <|> (lex f.file written (j+1)).toOption
+    let some ts := if interpolated then (lex f.file text (j+1)).toOption else writtenTerms () | continue
     stop := last
     let original := if !interpolated then .pure ts else Thunk.mk fun _ =>
-      ((lex f.file written (j+1)).toOption.map Frame.rowTemplate).getD ts
+      ((writtenTerms ()).map Frame.rowTemplate).getD ts
     let scope_ := nests.head?.elim inherited Prod.snd
     let site? := if iterations && (opens || command) then selectors.get.at? j else none
     if command then
@@ -3030,10 +3032,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let kind := if scope_.worker?.isSome then "worker" else if scope_.edit then "edit"
             else if scope_.loop then "loop" else "value"
           let row := scope_.use <| Json.mkObj ([("body",.str kind)] ++ Json.opt "heading" scope_.worker?)
-          guards := {site := j,inputs := [],exit? := some (atStep plan? j row)} :: guards
+          guards := {site := j,inputs := [],exit? := some row} :: guards
       else if scope_.worker?.isNone then
         let exits := statementUses f original.get opens j site? scope_ inputs links known
-        let exits := if plan?.isNone then exits else exits.map fun e => {e with exit? := e.exit?.map (atStep plan? j)}
         guards := exits ++ guards
     let mut control := false
     if opens then
@@ -3129,10 +3130,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let .ok ((caller?,targets),_) := Pass.finish parser {path := f.file,tokens := ts} | continue
       let record (row : Json) (reads? : Option (List String)) (pos : Nat) (calls : List GuardCall) :
           StateM Reads (List GuardCall) := do
-        let row := atStep plan? j row
         let reads? := reads? <|> if plan?.isSome && passed?.isSome then some [] else none
         let nested := reads?.isSome && (passed?.isSome || selectors.get.sites[j]?.getD 0 != 0)
         unless nested do
+          let row := stepUse plan? j row
           modify fun r => {r with expansions := if pos == r.expansions.size then r.expansions.push row else
             r.expansions.insertIdx! pos row}
         return reads?.elim calls fun names => {site := j,inputs := names,row? := if nested then some row else none} :: calls
@@ -3396,7 +3397,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       modify fun r => {r with types := .pure args :: r.types}
 
   let selected := if guards.isEmpty then selected else selectors.get
-  let scopes := selected.guarded guards (passed?.isNone && !(← get).expansions.isEmpty) plan?.isSome
+  let scopes := selected.guarded guards (passed?.isNone && !(← get).expansions.isEmpty) plan?
   if !f.statements || (scopes.active && passed?.isNone) then modify fun r => {r with scopes}
   return if scopes.active then some scopes else none
 

@@ -15,8 +15,8 @@ structure Scope where
   body? : Option Nat := none
   assembly := false
   visible := true
-  expansions : Array Json := #[]
-  exits : Array Json := #[]
+  expansions : Array StepUse := #[]
+  exits : Array StepUse := #[]
   indent : Nat
   bindings : Frame.Substitution.Bindings
   selector : String := ""
@@ -619,29 +619,23 @@ def mentions (keys : Frame.Substitution.Bindings) (used : Std.HashSet String) (t
 
 /-- Distinct invocations may forward different arguments through a
     helper with the same contract. Show each entry once in this scope. -/
-private def distinct (uses : Array Json) : Array Json := Id.run do
-  if uses.size < 2 then return uses
-  let positions := fun (e : Json) => match e.getObjVal? "steps" with
-    | .ok (.arr xs) => xs
-    | _ => #[]
-  let mut printed : Std.HashMap Json Nat := {}
-  -- Keep the growing position list outside the JSON key. Rebuilding
-  -- a shared JSON array on each use copies all earlier positions.
-  let mut output : Array (Json × List Json) := #[]
-  for e in uses do
-    let steps := positions e
-    let key := if steps.isEmpty then e else e.setObjVal! "steps" .null
-    let (earlier,next) := printed.getThenInsertIfNew? key output.size
+private def distinct (uses : Array StepUse) : Array Json := Id.run do
+  let emit := fun (row : Json) (steps : List Nat) =>
+    if steps.isEmpty then row else row.setObjVal! "steps" (toJson steps.reverse)
+  if uses.size < 2 then return uses.map fun (row,step?) => emit row step?.toList
+  let mut printed : Std.HashMap (Json × Bool) Nat := {}
+  let mut output : Array (Json × List Nat) := #[]
+  for (row,step?) in uses do
+    let (earlier,next) := printed.getThenInsertIfNew? (row,step?.isSome) output.size
     printed := next
-    let i := earlier.getD output.size
-    if earlier.isNone then output := output.push (key,[])
-    for step in steps do
-      output := output.modify i fun (row,seen) =>
-        (row,if seen.head? == some step then seen else step :: seen)
-  return output.map fun (row,seen) =>
-    if seen.isEmpty then row else row.setObjVal! "steps" (.arr seen.reverse.toArray)
+    if let some i := earlier then
+      if let some step := step? then
+        output := output.modify i fun (fact,seen) =>
+          (fact,if seen.head? == step? then seen else step :: seen)
+    else output := output.push (row,step?.toList)
+  return output.map fun (row,steps) => emit row steps
 
-def addExpansions (row : Json) (uses : Array Json) : Json :=
+def addExpansions (row : Json) (uses : Array StepUse) : Json :=
   if uses.isEmpty then row else row.setObjVal! "expansions" (.arr (distinct uses))
 
 private def Scope.addUses (scope : Scope) (row : Json) :=
@@ -681,7 +675,9 @@ private def exitHeads := Std.HashMap.ofList (("..body" :: "if" :: "else" :: "on"
 /-- Walk the clauses backwards so each guard reads the binding at its
     own site. An earlier input can be shadowed by a loop or a local word.
     A call in an else arm also depends on the corresponding test. -/
-def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) (ordered := false) : Scopes := Id.run do
+def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
+    (plan? : Option ControlPlan := none) : Scopes := Id.run do
+  let ordered := plan?.isSome
   if all.clauses.isEmpty then return all
   if calls.isEmpty && all.active && !all.groups[0]!.assembly then return {}
   let mut out := all.groups
@@ -696,9 +692,9 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) 
       let used := use.inputs.foldl (mentions out[i]!.bindings) (needed[i]!.getD {})
       needed := needed.set! i (some used)
       if let some row := use.row? then
-        out := out.modify i fun g => {g with expansions := g.expansions.push row}
+        out := out.modify i fun g => {g with expansions := g.expansions.push (stepUse plan? use.site row)}
       if let some row := use.exit? then
-        out := out.modify i fun g => {g with exits := g.exits.push row}
+        out := out.modify i fun g => {g with exits := g.exits.push (stepUse plan? use.site row)}
     | .bind i key input =>
       let name := Frame.Family.unbraced key
       let some active := needed[i]! | continue
