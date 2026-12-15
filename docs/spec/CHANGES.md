@@ -11268,3 +11268,5 @@ Interface review at `243df05baafe66a51ef5438fb22db55df434bca9`: Reviewed the sou
 Interface review at `c7b55f4692dc523d01bdf96da9ad0fea8b09984b`: Verified that draft 492 retains the 0.1.0 package version, with the Git revision identifying the compiler wheel.
 
 Interface review at `c04778c91355fc08b704e0f7dcff5f8f77e13ced`: Reviewed named code macros, worker signatures, generated SDK calls, package codecs and the retained scope in the source proof reader.
+
+Interface review at `02891836958ab370ac685457f7daeb719ee1fe1c`: Reviewed generated headings and lexical defaults, borrowed arguments in the editor, omitted results in the C reader, and the package fixture for pre-release compilers.
