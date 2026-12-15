@@ -1,0 +1,11 @@
+type Label<I> = f32
+fn right<T>(a b:T):T => b
+fn pick<I>(tag:Label<I>[1], x:I):I => x
+
+fn main():word
+  tag:Label<f32> := 1.0
+  x := right(1.0, pick([tag], 16777217.0)?)?
+  guard x.bits == 0x4170000010000000
+  byte:Label<u8> := 1.0
+  y := right(1, pick([byte], 257)?)?
+  return y

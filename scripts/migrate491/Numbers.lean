@@ -408,8 +408,9 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
           (value matches .named _ (_ :: _)) && value.spelling != ty &&
             (ty.back == '>' || (scope.alias? ty).isSome) &&
             (c.inputs.dropWhile (·.name != f.name)).tail.any (fun g => needsTypeArgument [n] (declaredType g))
-        (bs.lookup n).isNone && needsTypeArgument [n] declared &&
-          (skipped || !needsTypeArgument [n] stored.spelling)
+        -- A computed peer can change a lexical match that has no storage evidence.
+        needsTypeArgument [n] declared &&
+          (!needsTypeArgument [n] stored.spelling || (skipped && (bs.lookup n).isNone))
     lost || bs.any fun (n,a) => different n a
   specialization t args pin
   return retain

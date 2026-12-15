@@ -86,6 +86,7 @@ OUTCOMES = {
     "maps": 258,
     "named_frame": 42,
     "direct_operand": 42,
+    "float_alias": 257,
     "frame_operand": 42,
     "skipped_launch": 42,
     "spare_frame": 42,
