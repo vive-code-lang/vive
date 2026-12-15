@@ -12,7 +12,7 @@ instance : Decidable (QuotedOperand word) := by unfold QuotedOperand; infer_inst
 
 theorem quotedOperand_iff (word : String) : (operandLabel? word).isSome ↔ QuotedOperand word := by
   rw [operandLabel?,List.lookup_isSome_iff]
-  simp [protectedNames,QuotedOperand]
+  simp [protectedLabels,protectedNames,QuotedOperand]
 
 theorem operandRoot_iff (word : String) : operandRoot word ↔ Name word true ∨ QuotedOperand word := by
   simp only [operandRoot,Bool.or_eq_true,name_iff,quotedOperand_iff]
