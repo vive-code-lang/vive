@@ -891,15 +891,26 @@ def pattern (source : Array String) (site : Nat) : Option (Nat × String) := do
   let tokens ← (lex "" ("\n".intercalate rows.toList) 1).toOption
   return (site,headingText tokens)
 
+/-- Structural notation never substitutes a family constructor. -/
+def boundNotation (text : String) (bound : String → Bool) :=
+  if text.contains '&' && bound "ref" then true else
+  if !text.contains '[' then false else
+    let slice := bound "slice"
+    let array := bound "array"
+    (slice || array) && (text.splitOn "[").tail.any fun width =>
+      if width.trimLeft.front == ']' then slice else array
+
 /-- Placeholders can merge a generated member with a literal name.
     Keep the spelling of those members alongside the resolved shape. -/
 def memberPattern? (header : Written) (env : Thunk Frame.Substitution.Bindings)
     (key := "") (label := false) : Option String := do
   let fields := fun (s : String) => if key.contains '{' then key.intercalate ((s.splitOn key).drop 1) else s
   let marked := fun s : String => s.any fun c => c == '{' || c == '`'
-  guard (label || marked (fields header.source))
+  let literal := fun s => boundNotation s (fun n => env.get.contains n)
+  guard (label || marked (fields header.source) || literal header.source)
   let written := header.text.get
   let text := fields written
+  if literal text then return written
   -- In a group `role x:word`, role can bind a name. A bare `role:word` is literal.
   if label then
     if let .ok ts := lex "" text 1 then

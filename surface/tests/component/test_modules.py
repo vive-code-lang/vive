@@ -1178,6 +1178,19 @@ pub fragment Build(place dst, syntax tag=High)
                 self.assertIn('LowBits', view['aliases'])
                 self.assertEqual({'T', 'Other'} & view['aliases'].keys(), {reached})
 
+    def test_a_selected_constructor_and_a_literal_loan_keep_their_positions(self):
+        header = 'type Item<T> = T\npub family Build name slice=Item\n  pub type name = '
+        literal = request('api', path='model.vive', source=header + 'u8[]')
+        self.assertNotIn('Item', literal.get('aliases', {}))
+        views = []
+        client = 'import model (Build)\ninstantiate Build(Row)\npub fn go():word => sizeof<Row>()'
+        for row, other, size in [('slice<u8>', 'u8[]', 1), ('u8[]', 'slice<u8>', 16)]:
+            text = header + row + '\n  pub type Other = ' + other
+            views.append(request('api', path='model.vive', source=text)['fingerprint'])
+            run = request('run', path='app.vive', source=client, files={'model.vive': text}, entry='go')
+            self.assertEqual(run['observation']['result'], size)
+        self.assertNotEqual(*views)
+
     def test_an_input_can_select_a_constructor_with_two_type_arguments(self):
         types = """type Lane = u8
 type Count = u16

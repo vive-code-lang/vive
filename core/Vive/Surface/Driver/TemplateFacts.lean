@@ -1819,15 +1819,18 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review)
     match scope?.bind (·.column? n) with
     | none => resolve n
     | some cells => (typeRoots (cells.map Frame.TypeNames.expandNotation)).flatMap resolve
-  let roots := typeRoots types
   let loops := scope?.elim [] (·.loops)
-  let frames := headingFrames f b known loops issued header roots
   let row := written.toSubstring.trimLeft
   let supplied := fun n => (Frame.Family.explicit? known (leadingName n)).isSome
+  -- Read a selected constructor directly unless quoting or shorthand
+  -- can change which spelling supplied a checked type.
+  let dynamic := written.contains '<' && (supplied "array" || supplied "range")
+  let direct := dynamic && !(written.any fun c => c == '`' || c == '[' || c == '{')
+  let roots := typeRoots types (fun n => direct && known.contains n)
+  let frames := headingFrames f b known loops issued header roots
   unless !loops.isEmpty || (written.contains '`' && (roots.isEmpty || roots.any supplied)) ||
       (written.contains '{' && (dataHead row || (row.dropWhile (· != ':')).contains '{')) ||
-      -- A selected constructor can have a type in the dimension slot.
-      (written.contains '<' && (supplied "array" || supplied "range")) do
+      (dynamic && !direct) || boundNotation written (fun n => n != "array" && known.contains n) do
     return frames ++ normal roots
   let text := header.text.get
   let (marks,loops,authored) := headingScope (scope?.elim identity.get (·.bindings)) loops known

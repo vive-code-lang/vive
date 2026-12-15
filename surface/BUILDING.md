@@ -770,6 +770,9 @@ a literal `static for P in [S]` makes `{P}ite` refer to that parameter.
 With a family input `Tags=[S]` and `static for P in Tags`, the input
 supplies the prefix. Look in the inventory for the defining file's
 declared type `Site`.
+If a family binds a name such as `slice`, look under `patterns` for
+literal dimensions and loans. With `slice=Item`, writing `slice<u8>`
+selects `Item<u8>`. Writing `u8[]` still declares a slice of bytes.
 
 Use `api FILE --entry NAME` to inspect the types reachable through one
 public call. It prints compact UTF-8 JSON with sorted object keys.

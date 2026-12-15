@@ -513,6 +513,10 @@ name can supply different types in one expression.
 A literal array length is a value. When a syntax input supplies
 a two-parameter record, both arguments name types, even when
 the input is named `array`.
+In a generated declaration, `&T`, `T[]` and `T[N]` keep their structural
+meaning even when a family input or loop column is named `ref`,
+`slice` or `array`. The report preserves the literal notation in
+`patterns` when a named constructor could select that input.
 Quoting a property owner can select the lexical type when a static
 input or a loop binds the same name.
 
