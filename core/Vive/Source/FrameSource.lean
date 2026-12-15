@@ -102,6 +102,11 @@ def HeaderBindings.expanded (b : HeaderBindings) (e : Surface.Frame.Expansion) :
     | _ => known
   {b with sites := e.sites, typeName? := some {resolve with parameter,frameNames?},roles}
 
+/-- Body names resolve at the implementation site. -/
+structure ImplementationSite extends Rows.Row where
+  qualifier : String
+  headers : Surface.Frame.HeaderScope
+
 /-- The logical declarations and their bodies share an expansion and line
     numbering. Keep their parsed headers until the bodies have been lowered. -/
 structure FrameSource where
@@ -112,6 +117,7 @@ structure FrameSource where
   scope : FrameInterface := {}
   privateTables : Surface.Frame.Tables := {}
   privateCases : Surface.Frame.Codes := {}
+  implementations : Array ImplementationSite := #[]
   deriving Inhabited
 
 def FrameSource.localCodes (s : FrameSource) :=

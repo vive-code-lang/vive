@@ -91,7 +91,7 @@ def claim (prepared : Prepared) (file site : String) (words : List String) : Opt
   let claim ← (Claim.read file row).toOption
   guard claim.raw
   let origin ← interface? prepared owner claim.name
-  let h ← (claim.bind origin file line).toOption
+  let h ← (claim.bind origin file ⟨row,impl.qualifier,impl.headers⟩).toOption
   let p ← h.declaration.procedure
   let target := Source.Targets.withName p.name claim.name (text.names.declarationSymbol claim.name)
   guard (h.declaration.words.set 1 target == words)

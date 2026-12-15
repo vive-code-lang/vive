@@ -1863,7 +1863,7 @@ implements bounded(value, divisor, cap)
     err => return cap
 ```
 
-`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. `divide` stays private. Import `rates.rate` to name `n`, `d` and `cap`. Renaming preserves types, opened fields, grants, defaults, arithmetic, progress promises, exits and origins.
+`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. `divide` is private. Import `rates.rate` to call `bounded`. Its declaration supplies labels, types, opened fields, defaults, grants, arithmetic, progress, exits and loan origins. Locals and short calls resolve at `implements`.
 
 ### Call existing C code
 

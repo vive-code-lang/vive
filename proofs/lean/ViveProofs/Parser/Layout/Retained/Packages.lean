@@ -88,7 +88,8 @@ theorem claim_site (made : claim prepared file site words = some sig) :
       impl.instructions ∧
       (text.expansion.elim impl.declaration.header (·.locate impl.declaration.header)).location = site ∧
       LogicalSource.row? (Source.Rows.all text.text) line = some row ∧ Claim.read file row = .ok c ∧
-      c.raw ∧ interface? prepared owner c.name = some origin ∧ c.bind origin file line = .ok bound ∧
+      c.raw ∧ interface? prepared owner c.name = some origin ∧
+      c.bind origin file ⟨row,impl.qualifier,impl.headers⟩ = .ok bound ∧
       bound.declaration.procedure = some p ∧
       bound.declaration.words.set 1 (Source.Targets.withName p.name c.name (text.names.declarationSymbol c.name)) = words ∧
       p.frame = sig := by

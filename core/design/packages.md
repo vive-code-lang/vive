@@ -449,6 +449,10 @@ the declaration’s arithmetic policy. For example, a shared
 `pub fn next [wrapping](n:word) -> y:word` with
 `implements next(x) => x + 1` returns zero at `word.max`.
 Without a pin, the policy comes from the scope of the declaration.
+Local types, named signatures and short calls use the Surface body’s scope. For example, if
+`namespace api` declares `pub fn run(n:word):word`, write
+`implements api_run(x) => step(x)?`. In `namespace lane` this calls
+`lane_step` if it is visible, otherwise `step`.
 Labelled instructions keep their own arithmetic rules.
 A private shared function is visible to the other files of its module.
 The [implementation proof](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)

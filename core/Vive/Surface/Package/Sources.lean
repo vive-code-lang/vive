@@ -32,7 +32,7 @@ def Inputs.bindBodies (i : Inputs) (files : Source.Files) (published : Prepared)
       if d.isPrivate then
         hidden := hidden.insert symbol
         internal := internal.insert owner ((internal.getD owner {}).insert symbol call)
-  for (path,src) in files.texts do
+  for (path,_) in files.texts do
     let some owner := i.owners[path]? | continue
     let some members := pending[owner]? | continue
     if i.interfaces[owner]? == some path then continue
@@ -40,7 +40,7 @@ def Inputs.bindBodies (i : Inputs) (files : Source.Files) (published : Prepared)
       let env := frameImports.getD path {}
       let shared := env.calls.shared.insertMany calls
       frameImports := frameImports.insert path {env with calls := {env.calls with shared}}
-    let (members,unit,claimed) ← implementations path src (frames.getD path {}) members
+    let (members,unit,claimed) ← implementations path (frames.getD path {}) members
     let lexical := names.getD path {}
     let symbols := i.symbols path
     let ids := claimed.map fun n => (n,symbols.get n)

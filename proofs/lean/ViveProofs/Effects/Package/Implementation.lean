@@ -7,16 +7,15 @@ import ViveProofs.Effects.Package.Claims
 namespace ViveProofs.Effects.Package
 open Vive.Surface.Package
 open Vive.Surface.Frame.Logical (Header)
-open Vive.Source (FrameSource)
-open Vive.Source.Rows (Row)
-open Vive.Core.Result (bind_ok of_mapError)
+open Vive.Source (ImplementationSite)
+open Vive.Core.Result (bind_ok of_mapError foldlM_inv)
 
-def Issued (file : String) (rows : List Row) (contracts : SharedHeaders)
+def Issued (file : String) (rows : List ImplementationSite) (contracts : SharedHeaders)
     (name : String) (line : Nat) (body : Header) :=
-  ∃ row ∈ rows, ∃ claim decl, Claim.read file row = .ok claim ∧ claim.name = name ∧
-    contracts[name]? = some decl ∧ row.number = line ∧ claim.bind decl file line = .ok body
+  ∃ row ∈ rows, ∃ claim decl, Claim.read file row.toRow = .ok claim ∧ claim.name = name ∧
+    contracts[name]? = some decl ∧ row.number = line ∧ claim.bind decl file row = .ok body
 
-structure Installed (file : String) (rows : List Row) (contracts : SharedHeaders)
+structure Installed (file : String) (rows : List ImplementationSite) (contracts : SharedHeaders)
     (headers : Vive.Source.Bodies.Headers) (t : ClaimState) : Prop where
   unique : t.2.2.Nodup
   pending : ∀ n, t.1[n]? = if n ∈ t.2.2 then none else contracts[n]?
@@ -73,29 +72,17 @@ private theorem advance (ok : Installed file rows contracts headers prior)
       · exact .inl old
       · exact .inr ⟨n,List.mem_cons_of_mem _ mem,prev⟩
 
-private theorem consumed (todo : List Row) (seen : ∀ row ∈ todo, row ∈ rows)
-    (ok : Installed file rows contracts headers prior)
-    (run : todo.foldlM (install file) prior = .ok out) :
-    Installed file rows contracts headers out := by
-  induction todo generalizing prior with
-  | nil => cases run; exact ok
-  | cons row rest ih =>
-    rw [List.foldlM_cons] at run
-    obtain ⟨next,step,run⟩ := bind_ok run
-    exact ih (fun _ h => seen _ (List.mem_cons_of_mem _ h))
-      (advance ok (seen _ List.mem_cons_self) step) run
-
-theorem implemented (hit : implementations file src prepared contracts = .ok (rest,unit,claims)) :
-    Installed file (implementationRows prepared src).toList contracts prepared.headers (rest,unit.headers,claims) := by
+theorem implemented (hit : implementations file prepared contracts = .ok (rest,unit,claims)) :
+    Installed file prepared.implementations.toList contracts prepared.headers (rest,unit.headers,claims) := by
   unfold implementations at hit
   obtain ⟨⟨left,headers,names⟩,run,done⟩ := bind_ok hit
   cases done
   rw [← Array.foldlM_toList] at run
-  exact consumed _ (fun _ h => h) initial run
+  exact foldlM_inv run _ initial fun _ here _ _ ok step => advance ok here step
 
 theorem disjoint_claims
-    (first : implementations path src before pending = .ok (left,a,used))
-    (second : implementations path' src' before' left = .ok (rest,b,more))
+    (first : implementations path before pending = .ok (left,a,used))
+    (second : implementations path' before' left = .ok (rest,b,more))
     (claimed : n ∈ used) : n ∉ more := by
   intro twice
   obtain ⟨_,_,_,_,_,_,_,_,hit,_⟩ := (implemented second).claims n twice

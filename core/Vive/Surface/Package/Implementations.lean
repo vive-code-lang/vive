@@ -7,7 +7,7 @@ import Vive.Frontend.Header
 import Vive.Surface.Syntax.Lists
 
 /-! Bind implementations to ordinary function headers before reading their
-    bodies. Only the body's local slot names can differ from the declaration. -/
+    bodies. Local names and defaults use the scope of the implementation site. -/
 namespace Vive.Surface.Package
 
 open Frame.Logical (Header)
@@ -33,7 +33,7 @@ def Claim.read (file : String) (row : Source.Rows.Row) : Result Claim := do
             trailing := after_.number-row.number,expression := ← Frame.Logical.expressionTail}
   return (← parse.finish {path := file,tokens}).1
 
-def Claim.bind (claim : Claim) (decl : Header) (file : String) (line : Nat) : Result Header := do
+def Claim.bind (claim : Claim) (decl : Header) (file : String) (site : Source.ImplementationSite) : Result Header := do
   let actuals := claim.actuals
   let proc := decl.declaration.procedure.get!
   let args := proc.frame.formals.filter fun f => claim.raw || f.live
@@ -55,10 +55,12 @@ def Claim.bind (claim : Claim) (decl : Header) (file : String) (line : Nat) : Re
   let row := if original.isPrivate then original.words else original.header.words
   let slots := args.filterMap fun f => if rename f.name == f.name then none else some (rename f.name,f.name)
   let declaration : Source.Declaration := {
-    header := ⟨line,row,file,1⟩, procedure := some {proc with frame}, sourceSlots := slots
+    header := ⟨site.number,row,file,1⟩, procedure := some {proc with frame}, sourceSlots := slots
     wordArithmetic := if claim.raw then none else some (original.wordArithmetic.getD decl.arithmetic)}
+  let defaults := site.headers.defaults.bindParams decl.headers.defaults.parameters
   return {decl with
     trailing := claim.trailing, instructions := claim.raw, declaration
+    qualifier := site.qualifier, headers := {site.headers with defaults}
     inputs := decl.inputs.map parameter, outputs := decl.outputs.map parameter
     failure := decl.failure.map rename, inputGroups := {}, expression := claim.expression}
 
@@ -101,26 +103,20 @@ def declarations (file src : String) (prepared : Source.FrameSource) : Result (S
 abbrev ClaimState := SharedHeaders × Source.Bodies.Headers × List String
 
 /-- Only a pending declaration can supply a body header. -/
-def install (file : String) (state : ClaimState) (row : Source.Rows.Row) : Result ClaimState := do
+def install (file : String) (state : ClaimState) (row : Source.ImplementationSite) : Result ClaimState := do
   let (remaining,headers,claimed) := state
   let locate := fun reason => s!"{file}:{row.number}: {reason}"
-  let claim ← Claim.read file row
+  let claim ← Claim.read file row.toRow
   let n := claim.name
   let some decl := remaining[n]? | throw (locate s!"no unimplemented declaration for '{n}'")
-  let body ← (claim.bind decl file row.number).mapError locate
+  let body ← (claim.bind decl file row).mapError locate
   return (remaining.erase n,headers.insert row.number body,n :: claimed)
-
-def implementationRows (prepared : Source.FrameSource) (src : String) : Array Source.Rows.Row :=
-  let text := (prepared.expansion.map (·.source)).getD src
-  Source.Rows.foldHeaders text (fun rows r =>
-    if Source.RowHead.begins r.slice ["implements"] then rows.push r.toRow else rows) #[]
 
 /-- Pass the bound headers to the ordinary body reader. The next file
     receives only declarations still awaiting an implementation. -/
-def implementations (file src : String) (prepared : Source.FrameSource)
+def implementations (file : String) (prepared : Source.FrameSource)
     (contracts : SharedHeaders) : Result (SharedHeaders × Source.FrameSource × List String) := do
-  let rows := implementationRows prepared src
-  let (remaining,headers,claimed) ← rows.foldlM (install file) (contracts,prepared.headers,[])
+  let (remaining,headers,claimed) ← prepared.implementations.foldlM (install file) (contracts,prepared.headers,[])
   return (remaining,{prepared with headers},claimed)
 
 end Vive.Surface.Package

@@ -72,7 +72,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
     (key,{f with key}))
   let scope : FrameInterface := {calls := {calls with frames},shapes := s.shapes,tables := s.tables,codes := s.codes}
   return {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,scope,privateTables := s.privateTables,
-          privateCases := s.privateCases}
+          privateCases := s.privateCases,implementations := s.implementations}
 
 def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool)
     (bindings : HeaderBindings) (expanded : Except String (Option Surface.Frame.Expansion))

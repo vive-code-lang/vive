@@ -349,9 +349,12 @@ def package_shared_requirements(tmp):
         body.write_text('extern c threadsafe fn acquire(id:word) = lock effect lock.acquire@id\n' + worker)
         invoke(project, cache, 'check', error='worker returns while holding a lock')
 
-    interface.write_text('pub fn run [wrapping](val n:word) -> next:word\n')
-    body.write_text('implements run(x) => x + 1\n')
-    result = invoke(project, cache, 'run', '--entry', 'workers.run', '--inputs', str(2**64 - 1))
+    interface.write_text('namespace api\n  pub fn run [wrapping](val n:word) -> next:word\n')
+    body.write_text('fn api_step(v:word):word => 2\nnamespace lane\n'
+                    '  places k:word\n  signature Step(v:word=1) -> out:word\n'
+                    '  fn step(v:word):word => v\n  implements api_run(x)\n'
+                    '    f := fn:Step => step(v)?\n    let k\n    k = f()?\n    return x + k\n')
+    result = invoke(project, cache, 'run', '--entry', 'workers.api_run', '--inputs', str(2**64 - 1))
     assert result == {'status': 'ok', 'result': 0}, result
 
 

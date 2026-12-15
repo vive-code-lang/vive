@@ -149,7 +149,10 @@ names. An opened field follows its input when the implementation
 renames it. Callers keep the declared labels, defaults, modes, ordered
 results and loan roots. Both forms inherit a declared `[deadlock_free]`
 promise. A Surface implementation uses the arithmetic policy of the
-declaration, including any explicit pin. Private declarations in the
+declaration, including any explicit pin. Local types, named signatures
+inside the body and short calls use the scope of the implementation.
+For example, in `namespace lane`, `implements api_run(x) => step(x)?`
+looks for `lane_step` before `step`. Private declarations in the
 interface are visible within the module. A `pub` declaration is also
 available to importers. [Packet example](../../core/design/packages.md#mix-surface-and-core-procedures)
 

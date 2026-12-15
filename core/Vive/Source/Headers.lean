@@ -52,6 +52,7 @@ structure Scope extends Settings where
   tables : Frame.Tables := {}
   calls : Frame.Callables := {}
   signatures : Frame.Logical.Signatures := {}
+  implementations : Array ImplementationSite := #[]
 
 inductive Entry where
   | skip
@@ -365,6 +366,8 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
       {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.typeName?}
     return {s with defaults}
+  if starts ["implements"] then
+    return {s with implementations := s.implementations.push ⟨r,s.qualifier,⟨s.signatures,s.defaults⟩⟩}
   return s
 
 def mapHead (row : Substring) := RowHead.begins (RowHead.bare row) ["map"]
