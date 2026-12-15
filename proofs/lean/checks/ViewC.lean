@@ -506,10 +506,21 @@ run_cmd
   add sample sample 1
   return ok
 end
+proc mask in sample:word key:word ok = err =
+  xor sample sample key
+  return ok
+end
 pub map advance inplace u16be step
+pub map mask_inplace inplace u16be mask with word
+pub map mask_copy u16be u16be mask with word
 ")
-  let (graph,_) ← IO.ofExcept (source.prepareRoots "advance")
-  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "advance" (origin := source) (profile := some true))
+  for root in ["advance","mask_inplace","mask_copy"] do
+    let (graph,_) ← IO.ofExcept (source.prepareRoots root)
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := source) (profile := some true))
+    if root == "mask_copy" then
+      let defs := hot.product.unit.definitions.map (·.replace "vv_copy_disjoint(a1.data, a0.data, (size_t)s4);" "")
+      if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := defs}).isOk then
+        throwError "accepted an empty transfer between distinct descriptors"
 
 run_cmd
   let source ← Vive.Compiler.load "../../core/bench/byte-map/continuation.vive"

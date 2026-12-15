@@ -2495,7 +2495,10 @@ element counts. The
 replays the C loop one whole element at a time. It covers the helper
 call, value check, byte order and refusal. An in-place map such as
 `pub map advance inplace u16be step` can use this proof with one
-writable descriptor for both reads and writes. The proof also covers
+writable descriptor for both reads and writes. If the helper preserves
+each word, for example by XOR with a captured zero, the C loop can
+skip the stores. The proof checks that both views use the same
+descriptor and layout. It also covers
 [identity copies](../bench/byte-copy/copy.vive) when the source and
 destination ranges are disjoint.
 

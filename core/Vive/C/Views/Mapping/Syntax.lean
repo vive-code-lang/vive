@@ -30,6 +30,7 @@ structure Binding where
   deriving DecidableEq, Repr
 
 inductive Shortcut where
+  | identity
   | memcpy
   | direct (src dst : ByteLayout)
   | lane (width : Nat) (reverse : Bool)

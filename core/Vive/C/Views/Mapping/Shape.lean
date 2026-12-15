@@ -25,6 +25,7 @@ instance : Decidable (extractor k) := by unfold extractor; split <;> infer_insta
 
 def Shortcut.fitted (op : Shortcut) (p : Plan) : Prop :=
   match op with
+  | .identity => p.source = p.target ∧ p.guard_.dst = 0
   | .memcpy => p.source = p.target
   | .direct left right => left = p.source ∧ right = p.target
   | .lane width rev => width = p.source.bytes ∧ rev = p.source.bigEndian ∧ p.target = .u8

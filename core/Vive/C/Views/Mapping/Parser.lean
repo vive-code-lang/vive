@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Mapping.Element
 
-/-! The optional direct path either copies the same representation
-    or transfers each element through a different byte order. Its
+/-! The optional direct path preserves an in-place field, copies its
+    representation or transfers it through a different byte order. Its
     guard can specialize the captured word at zero. An aligned
     shift can also select a single source lane. -/
 namespace Vive.C.Views.Mapping.Parser
@@ -17,7 +17,7 @@ private def direct (g : Range) : Read Shortcut := do
   guard (g.iw == g.ow)
   if ← Read.accept s!"vv_copy_disjoint({g.target}.data, {g.source}.data, (size_t){g.size});" then
     return .memcpy
-  start
+  let some _ ← optional start | return .identity
   scope g.iw do
     return .direct (← element false g.source g.iw) (← element true g.target g.ow)
 
