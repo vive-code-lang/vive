@@ -14,7 +14,7 @@ variable {s t : Slots} {fs : Row} {plan : Thunk CallFrame.Plan} {q : CheckedProc
 
 /-- Share the write set of the edge across all retained facts. -/
 private def overlay (old new : Row) (keep : Nat → Bool) :=
-  new.filter (·.2 != {}) ++ old.filter fun p => (new.lookup p.1).isNone && keep p.1
+  new.filter (·.bounds != {}) ++ old.filter fun p => (find new p.slot).isNone && keep p.slot
 
 def update (plan : Thunk CallFrame.Plan) (fs : Row) (op : Op) (ok : Bool) :=
   overlay fs (learn fs op ok) (survives plan op ok)

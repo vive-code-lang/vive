@@ -15,7 +15,7 @@ variable {s : Slots} {fs : Row} {a b : Arg} {x y : UInt64}
 def restrict (row : Row) (r : WordRelation) (subject other : Arg) : Row :=
   match subject with
   | .lit _ => []
-  | .reg i => [(i,narrow (bound row subject) (bound row other) r)]
+  | .reg i => [Fact.integer i (narrow (bound row subject) (bound row other) r)]
 
 theorem restricted (p : Holds fs s) (rel : WordRelation) (a_ : readArg s a = .ok x) (b_ : readArg s b = .ok y)
     (test : rel.holds x.toNat y.toNat) : Holds (restrict fs rel a b) s := by
@@ -50,19 +50,19 @@ private theorem selected {c : Cmp} (h : Holds fs s) (a_ : readArg s a = .ok x) (
 def learn (fs : Row) (op : Op) (ok : Bool) : Row :=
   let get := bound fs
   match op with
-  | .set d a => [(d,get a)]
-  | .countZeros side d a => [(d,countKnown side (get a))]
-  | .scalar d (.wordOfOctet _) => [(d,SSA.WordFacts.interval 0 255)]
+  | .set d a => [Fact.integer d (get a)]
+  | .countZeros side d a => [Fact.integer d (countKnown side (get a))]
+  | .scalar d (.wordOfOctet _) => [Fact.integer d (SSA.WordFacts.interval 0 255)]
   | .scalar d (.integer f a _) =>
-    if f.keepsWord then [(d,get a)] else
-    if f.transfersToWord ok then [(d,SSA.WordFacts.interval 0 f.src.upper.toNat.toUInt64)] else []
-  | .byteLoad d _ _ layout => if ok then [(d,SSA.WordFacts.interval 0 layout.maxValue)] else []
-  | .bin f d a b => [(d,binKnown f (get a) (get b))]
-  | .select c d a b l r => [(d,select fs c a b l r)]
+    if f.keepsWord then [Fact.integer d (integerBound fs a)] else
+    if f.transfersToWord ok then [Fact.integer d (SSA.WordFacts.interval 0 f.src.upper.toNat.toUInt64)] else []
+  | .byteLoad d _ _ layout => if ok then [Fact.integer d (SSA.WordFacts.interval 0 layout.maxValue)] else []
+  | .bin f d a b => [Fact.integer d (binKnown f (get a) (get b))]
+  | .select c d a b l r => [Fact.integer d (select fs c a b l r)]
   | .divmod q r a b =>
     if !ok then [] else
-      let quotient := if q == r then [] else [(q,divKnown true (get a) (get b))]
-      quotient ++ [(r,divKnown false (get a) (get b))]
+      let quotient := if q == r then [] else [Fact.integer q (divKnown true (get a) (get b))]
+      quotient ++ [Fact.integer r (divKnown false (get a) (get b))]
   | .cmp c a b =>
     let rel := c.edge ok
     restrict fs rel a b ++ restrict fs rel.flip b a
@@ -85,7 +85,7 @@ private theorem learned_div (raw : runOp policy s m (.divmod q r a b) = .ok out)
   have pos := UInt64.pos_iff_ne_zero.mpr (show y ≠ 0 by simpa using nonzero)
   let mid := s.set! q (some (.word (x/y)))
   let next := mid.set! r (some (.word (x%y)))
-  have rem : Holds [(r,divKnown false (bound fs a) (bound fs b))] next :=
+  have rem : Holds [Fact.integer r (divKnown false (bound fs a) (bound fs b))] next :=
     one (SSA.WordFacts.divmod (h.read l) (h.read k) pos false) wrote
   cases last_
   dsimp only [learn]
@@ -137,10 +137,7 @@ theorem learned (h : Holds fs s) (raw : runOp policy s m op = .ok out) : Holds (
       case octet b =>
         cases val
         cases out_
-        have small : b.toUInt64 ≤ 255 := by
-          rw [UInt64.le_iff_toNat_le,UInt8.toNat_toUInt64]
-          exact Nat.le_of_lt_succ b.toNat_lt
-        exact one (SSA.WordFacts.within UInt64.zero_le small) wrote
+        exact one (octet_bound b) wrote
   case byteLoad d source index layout =>
     obtain ⟨v,_,next⟩ := Result.bind_ok raw
     obtain ⟨i,_,done⟩ := Result.bind_ok next

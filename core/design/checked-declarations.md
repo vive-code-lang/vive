@@ -2746,6 +2746,10 @@ index passes through a `Count` and back to a word. A full-width
 reinterpretation preserves every bit, so the planner can fix the
 `index <= len` branch even in the called vector worker. With a variable
 index, `insert_at` keeps the comparison.
+
+In a word argument proof, a formal constant constrains reads of a word.
+If a typed operation can also read an octet there, the interval includes
+0 through 255 until a successful word operation establishes the value.
 A specialized C body can still keep the check. The report omits
 `nativeWordDecisions` if no ordinary worker plan fixes a comparison.
 

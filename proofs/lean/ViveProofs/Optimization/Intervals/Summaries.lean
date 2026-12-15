@@ -12,7 +12,7 @@ private theorem prior (h : Holds fs s) : Holds (join fs other) s := by
   intro p mem v read
   obtain ⟨t,m,hit⟩ := List.mem_filterMap.mp mem
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some.mp hit
-  exact SSA.WordFacts.joined_left (h t m _ read)
+  exact SSA.WordFacts.joined_left (h t m _ ⟨read.1,fun eq => read.2 (by simp [eq])⟩)
 
 def common : List Row → Row
   | [] => []
@@ -57,24 +57,25 @@ theorem reply {q : CheckedProc} (out : ∃ row, atPC t pc = some row ∧ Holds r
 
 /-- Only the last formal with an actual home can establish its new value. -/
 def project (row : Row) (args : List Nat) : Row :=
-  row.filterMap fun (i,fact) => do
+  row.filterMap fun p => do
+    let i := p.slot
     let home ← args[i]?
-    if (args.drop (i+1)).contains home then none else some (home,fact)
+    if (args.drop (i+1)).contains home then none else some {p with slot := home}
 
 abbrev returned (s : Slots) (ids : List Nat) (parents : List (Nat × ByteView)) (out : Slots) :=
   restoreArgs (moveArgs s ids) ids (restoreParents parents out)
 
 theorem restore (f : Holds row out) : Holds (project row args) (returned s args parents out) := by
   intro p mem x hit
-  obtain ⟨⟨i,r⟩,inside,loc⟩ := List.mem_filterMap.mp mem
+  obtain ⟨r,inside,loc⟩ := List.mem_filterMap.mp mem
   obtain ⟨j,binding,place⟩ := Option.bind_eq_some.mp loc
   split at place <;> try contradiction
   rename_i last
   cases place
-  obtain ⟨item,slot,value⟩ := Result.bind_ok hit
+  obtain ⟨item,slot,value⟩ := Result.bind_ok hit.1
   have whole : ∀ view, item ≠ .byteView view := by intro view eq; subst item; contradiction
   have got := received_whole whole binding (by simpa using last) (Slots.present.mp (liveAt_iff.mp slot))
   apply f _ inside _
-  simpa [readInteger, liveAt_iff.mpr (Slots.present.mpr got), bind, Except.bind] using value
+  exact hit.move (got.trans (Slots.present.mp (liveAt_iff.mp slot)).symm)
 
 end ViveProofs.Optimization.Intervals
