@@ -350,7 +350,8 @@ theorem token_roles (path : String) (key : LocalKey) (r : RowOrigin) (t : Vive.S
     split <;> rfl
   rw [site,shifted_marks]
   erw [shifted_holes _ r t.column n]
-  cases (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) <;> exact ⟨rfl,rfl,rfl⟩
+  cases (r.token t.column).worker? r t.column <;>
+    cases (if t.text == ".." then r.rangeOwner? path t.column else r.owner? t.column) <;> exact ⟨rfl,rfl,rfl⟩
 
 /-- A marked root comes from the stated key in the authored row at
     exactly one of its registered offsets and widths. The first edits
