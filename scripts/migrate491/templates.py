@@ -152,6 +152,8 @@ def _orders(src, row, first, header, mixed, actuals, fallback):
         # Put less frequently supplied defaults beside the omitted owners.
         groups = sorted(together, key=lambda uses: (owners.isdisjoint(together[uses]), sum(uses)))
         yield group_order(groups)
+        # A field supplied everywhere can lead the private defaults.
+        yield group_order(sorted(groups, key=lambda uses: not all(uses)))
     yield order, None
     yield list(header) + added, None
 

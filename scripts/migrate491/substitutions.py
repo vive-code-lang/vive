@@ -10,8 +10,12 @@ from .edits import fresh, indent
 from .templates import NAME, expand_name
 
 
+def _qualified(left):
+    return left[-1:] == ["::"] or left == [":", ":"]
+
+
 def _member(left, right):
-    return (left[-1:] in (["."], ["::"]) or left == [":", ":"]
+    return (left[-1:] == ["."] or _qualified(left)
             or right[:1] == [":"] and right != [":", ":"])
 
 
@@ -138,8 +142,15 @@ def _segments(src, row):
     choices, _ = src.member_inputs
     for i, t in enumerate(row):
         if t.text != "{" or i + 2 >= len(row) or row[i + 2].text != "}":
-            if choices.get(t.start) == {True}:
-                yield t, True, (False, ())
+            options = choices.get(t.start, ())
+            if True in options:
+                # A parenthesized selection can put the qualifier on
+                # the preceding physical line.
+                index = bisect_left(src.tokens, t.start, key=lambda p: p.start)
+                if t.text.isidentifier() and _qualified([p.text for p in src.tokens[max(0, index - 2):index]]):
+                    yield t, True, ("member", ())
+                elif False not in options:
+                    yield t, True, (None, ())
             continue
         end = row[i + 2].end
         left, right = src.text[t.start - 1:t.start], src.text[end:end + 1]
@@ -150,7 +161,7 @@ def _segments(src, row):
         if not fixed and right == "{" and i + 5 < len(row):
             neighbors.append(src.text[end:row[i + 5].end])
         member = _member([p.text for p in row[max(0, i - 2):i]], [p.text for p in row[i + 3:i + 5]])
-        yield t._replace(text=src.text[t.start:end], end=end), member, (fixed, tuple(neighbors))
+        yield t._replace(text=src.text[t.start:end], end=end), member, ("saved" if fixed else None, tuple(neighbors))
 
 
 def _save_inputs(src, head, last, roles):
@@ -182,7 +193,7 @@ def scope_end(src, row, indent):
     return src.tokens[end - 1]
 
 
-def eager_names(files, owner, rows):
+def eager_names(files, owner, rows, catalogs):
     """The draft could assemble get_B before a static binding selected A for B."""
     headers = {site: row for src in files.values() for site, row in src.static_scopes.items()}
     if not headers:
@@ -234,8 +245,12 @@ def eager_names(files, owner, rows):
                 continue
             for t, member, shape in parts.get(site, ()):
                 role, value = expand_name(t.text, env)
-                if role in env and value.isidentifier() and _replaced(t, changes):
-                    reads.append((site, t, role, env, calls, member, shape))
+                if shape[0] == "member":
+                    role = t.text
+                    value = env.get(role, role) if _replaced(t, changes) else role
+                    reads.append((site, t, role, value, env, calls, member, shape))
+                elif role in env and value.isidentifier() and _replaced(t, changes):
+                    reads.append((site, t, role, env[role], env, calls, member, shape))
                 elif member and t.text.isidentifier() and "{" + t.text + "}" in env:
                     labels[src, t] = site
     if not observed or not (reads or labels):
@@ -251,13 +266,19 @@ def eager_names(files, owner, rows):
         names.add(name)
         return name
 
-    def path(site, role, env, calls):
-        yield (site, role), env, False
+    def path(site, role, env, calls, bare=False):
+        yield (site, role), env, bare
         for i, ((file, line), _) in enumerate(calls):
             if site not in owner:
                 break
             helper = owner[site]
             site = f"{file}:{line}"
+            env = dict(calls[i + 1][1]) if i + 1 < len(calls) else {}
+            if bare:
+                # A bare code member follows its authored spelling
+                # through each caller independently of the inputs.
+                yield (site, role), env, True
+                continue
             src = rows[site][0]
             args = actuals[site]
             # A declaration-family column has no fragment actual.
@@ -268,7 +289,6 @@ def eager_names(files, owner, rows):
             col, term = args[source or role]
             if col and (m := NAME.match(src.text, src.offset(line, col))):
                 term = m[0]
-            env = dict(calls[i + 1][1]) if i + 1 < len(calls) else {}
             # A literal default belongs to the helper even when an
             # enclosing fragment has a parameter with that spelling.
             role, value = expand_name(term or role, env if col or source else {})
@@ -299,8 +319,63 @@ def eager_names(files, owner, rows):
         scopes = ((at, env, j) for j, ((site, _), env, _) in enumerate(route) for at in reversed(enclosing(site)))
         for depth, (at, env, j) in enumerate(scopes):
             for field in headers[at][2]:
-                levels.setdefault(column(at, field, env), (depth, j))
+                levels.setdefault(column(at, field, env), (depth, j, field, at))
         return levels
+
+    decisions = defaultdict(set)
+    for src in files.values():
+        for pos, (symbol, read) in src.trace("substitutions"):
+            if read is True:
+                decisions[src, src.offset(*pos)].add(symbol)
+
+    @cache
+    def observed_codes():
+        fields = defaultdict(dict)
+        for src in files.values():
+            for _, ((path, _), (scopes, _)) in src.trace("inner_operand"):
+                path = src.locate(path)
+                for (line, _), (i, env) in scopes:
+                    origin, n, *_ = src.origins[path][line - 1]
+                    fields[f"{origin or path}:{n}"][i, tuple(map(tuple, env))] = dict(env)
+        return fields
+
+    @cache
+    def selected_codes(at, field, public=False):
+        src = rows[at][0]
+        if item := columns.input_values(src, headers[at][0], field):
+            form, values = item
+            if actual := observed_codes().get(at):
+                values = [env.get(field, values[i]) for (i, _), env in actual.items()]
+            # A selected code may name a sibling binder. Keep that
+            # spelling when the fragment allocates private locals.
+            if fragment := owner.get(at):
+                names = set(values)
+                if public:
+                    names.add(field)
+                for name in form["fields"]:
+                    if (name in names and name.isidentifier() and name not in fragment.inputs
+                            and name not in fragment.column_names):
+                        fragment.bound.discard(name)
+                        fragment.member(name, name, {})
+            return form, values
+
+    def project_member(root, levels, binding, route):
+        depth, j, field, at = binding
+        if (item := selected_codes(at, field)) and depth:
+            form, values = item
+            symbols = decisions[root[0], root[1].start]
+            closer = [k for k in dict.fromkeys(values) if k in symbols and k in levels and levels[k][0] < depth]
+            if closer:
+                # A row selected only once can name an earlier column.
+                # Do not select that spelling again at the invocation.
+                targets = {k: "`" + k + "`" for k in values if k in levels and levels[k][0] >= depth}
+                for name in closer:
+                    _, index, inner, where = levels[name]
+                    selected_codes(where, inner, inner == name)
+                    if index == j and (target := project_member(root, levels, levels[name], route)):
+                        targets[name] = target
+                src, call = rows[route[j][0][0]]
+                return catalogs.reselect(src, form, field, values, call, targets)
 
     saved, callers = defaultdict(dict), defaultdict(dict)
     supplied, uses, late = {}, {}, []
@@ -333,44 +408,58 @@ def eager_names(files, owner, rows):
             node = child
         return node
 
-    for site, t, role, env, calls, member, shape in reads:
+    for site, t, role, value, env, calls, member, shape in reads:
         root = rows[site][0], t
-        route = list(path(site, role, env, calls))
-        fixed, neighbors = shape
-        compound = fixed or bool(neighbors)
-        if neighbors:
-            adjacent = [expand_name(k, env)[1] for k in neighbors]
-            if all(k.startswith("{") for k in adjacent):
-                # In P{m}n the draft still read n as a bare word until
-                # the neighboring hole closed. Earlier joins stay fixed.
-                member = True
-                levels = depths(route)
-                value = env[role]
-                if nearest := levels.get(value):
-                    depth, j = nearest
-                    others = (levels.get(k) or levels.get(k.strip("{}")) for k in adjacent)
-                    compound = any(binding and binding[0] > depth for binding in others)
-                    if not compound:
-                        # Copy the bare column where it binds. Its supplied
-                        # spelling may itself be another input in that scope.
-                        (use, formal), outer, literal = route[j]
-                        source = formal if not literal and outer.get(value, value) != value else value
-                        block = suite(use)
-                        key = name_for(block, source, "active")
-                        picks[block][source] = "{" + key + "}"
-                        end = j if value == formal else None
-                        resolved[root].append((route, shape, end, key))
-                        continue
-                else:
-                    # A braced column alone did not select this bare piece.
-                    compound = "{" + value + "}" in levels
+        kind, neighbors = shape
+        code = kind == "member"
+        route = list(path(site, role, env, calls, code))
+        compound = kind is not None or bool(neighbors)
+        adjacent = [expand_name(k, env)[1] for k in neighbors]
+        if code or adjacent and all(k.startswith("{") for k in adjacent):
+            # In P{m}n the draft still read n as a bare word until
+            # the neighboring hole closed. Earlier joins stay fixed.
+            levels = depths(route)
+            member = True
+            if nearest := levels.get(value):
+                depth, j, field, _ = nearest
+                if code and (key := project_member(root, levels, nearest, route)):
+                    resolved[root].append((route[:j + 1], shape, None, key))
+                    continue
+                others = (levels.get(k) or levels.get(k.strip("{}")) for k in adjacent)
+                compound = any(binding and binding[0] > depth for binding in others)
+                if not compound:
+                    # Copy the bare column where it binds. Its supplied
+                    # spelling may itself be another input in that scope.
+                    (use, formal), outer, literal = route[j]
+                    source = value
+                    if code:
+                        origin, _ = expand_name(field, outer)
+                        if outer.get(origin) == value:
+                            source = origin
+                    elif not literal and outer.get(value, value) != value:
+                        source = formal
+                    block = suite(use)
+                    key = name_for(block, source, "active")
+                    picks[block][source] = "{" + key + "}"
+                    end = j if value == formal else None
+                    resolved[root].append((route, shape, end, key))
+                    continue
+            else:
+                # A braced column alone did not select this bare piece.
+                compound = "{" + value + "}" in levels
+                if code and env.get(role) != value:
+                    # This call kept the literal member despite its
+                    # same-named input. Protect it inside the helper.
+                    resolved[root].append((route, shape, None, "`" + value + "`"))
+                    continue
         # Save the name before the first loop that could change it.
         # A caller can already be selecting it when the helper starts.
         for j in reversed(range(len(route))):
             node, env, literal = route[j]
             site, role = node
             src, _ = rows[site]
-            bare = role if literal else env[role]
+            key = value if code else role
+            bare = key if literal else env[role]
             if compound:
                 before = any(column(at, field, env).strip("{}") == bare
                              for at in enclosing(site) for field in headers[at][2])
@@ -464,15 +553,17 @@ def eager_names(files, owner, rows):
         saved_input = supplied.get(node)
         if not callers[node]:
             return forwarded.get(saved_input, saved_input)
-        site, role, (fixed, neighbors) = node
+        site, role, (kind, neighbors) = node
         child = owner[site]
         fallback = saved_input or inherited
         # Some calls need the local selection and others supply an
         # earlier one. The latter override only the read of this name.
         given = {site: input_for(source, fallback) for site, source in callers[node].items()}
         key = fallback or role
-        kind = "saved" if fixed or neighbors or fallback else "selected"
+        kind = kind or ("saved" if neighbors or fallback else "selected")
         scope = (child, neighbors) if neighbors else child
+        if kind == "member":
+            scope = child, tuple(sorted(given.items()))
         return child.member(name_for(scope, key, kind), key, given)
 
     for src, t in uses | active:

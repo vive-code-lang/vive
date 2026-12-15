@@ -40,6 +40,12 @@ def _values(src, form, field):
     return [src.text[src.tokens[a].start:src.tokens[b].end] for a, b in (r[field] for r in form["cells"])]
 
 
+def input_values(src, head, field):
+    for form in src.column_inputs:
+        if src.tokens[form["head"]] == head and field in form["fields"]:
+            return form, _values(src, form, form["fields"].index(field))
+
+
 def add(src, form, name, values):
     """Append a column once, including the delimiters between ungrouped rows."""
     extra = form.setdefault("extra", {})
@@ -85,11 +91,24 @@ class Catalogs:
         self.files = files
         self.operands = operands
         self.loops = {}
+        self.calls = {}
 
     @cached_property
     def taken(self):
         # The dispatch can copy a whole row, including quoted operands.
         return {w for src in self.files.values() for w in re.findall(r"\w+", src.text)}
+
+    def reselect(self, src, form, field, values, call, targets):
+        # Spell the selected symbol at the call so the receiving
+        # fragment can resolve it against its own columns.
+        resolved = tuple(targets.get(k, k) for k in values)
+        if len(set(resolved)) == 1:
+            return resolved[0]
+        _, inputs = self.calls.setdefault((src, form["selector"], tuple(call)), (form, {}))
+        key = field, resolved
+        if key not in inputs:
+            inputs[key] = fresh(self.taken, "catalog"), values
+        return inputs[key][0]
 
     def select(self, src, form, pattern, names, reads=()):
         role = fresh(self.taken, "catalog")
@@ -115,11 +134,32 @@ class Catalogs:
             form, groups = self.loops[src, pos]
             for (match, labels), roles in groups.items():
                 _dispatch(src, form, match, labels, roles, self.taken, books, len(groups) == 1)
+        # At one call, resolve the outer row before any nested row
+        # whose selected words may replace its operands.
+        for src, index, call in sorted(self.calls, key=lambda key: -key[1]):
+            form, inputs = self.calls[src, index, call]
+            # Keep the operands of one row together. A single field
+            # often distinguishes every combination needed by this call.
+            rows = list(zip(*(values for _, values in inputs.values())))
+            count = len(set(rows))
+            patterns = [field if "{" in field else "{" + field + "}" for field, _ in inputs]
+            for match, (_, labels) in zip(patterns, inputs.values()):
+                if len(set(labels)) == count:
+                    break
+            else:
+                # Join the selected names with a separator that keeps
+                # distinct rows distinct, even when names contain '_'.
+                separator = "_"
+                while len(set(labels := [separator.join(row) for row in rows])) != count:
+                    separator += "x"
+                match = separator.join(patterns)
+            roles = {key: dict(zip(labels, chosen)) for (_, chosen), (key, _) in inputs.items()}
+            _dispatch(src, form, match, tuple(sorted(set(labels))), roles, self.taken, books, True, call)
 
 
-def _dispatch(src, form, match, labels, roles, taken, books, single):
+def _dispatch(src, form, match, labels, roles, taken, books, single, call=()):
     header = src.tokens[form["selector"]]
-    body = src.tokens[form["first"]:form["stop"]]
+    body = call or src.tokens[form["first"]:form["stop"]]
     first = next((t for t in body if t.line > header.line), None)
     if first is None:
         src.review(header.start, "Pass a catalog alongside each selected row")
@@ -136,21 +176,33 @@ def _dispatch(src, form, match, labels, roles, taken, books, single):
     # Raw assembly after a static binding has no tokens. Keep its uses
     # inside the same branch as the binding.
     stop = src.tokens[form["stop"]].start if form["stop"] < len(src.tokens) else len(src.text)
+    if call:
+        stop = end
     for line, text in enumerate(source_lines(src.text[end:stop])[1:], body[-1].line + 1):
         if text.strip():
             if not text.startswith(pad):
                 break
             end = src.offset(line) + len(text.rstrip("\r\n"))
-    if single and len(labels) == 2 and first.line == src.position(end)[0]:
-        # Select an expression directly. A loop would expand both rows on every use.
+    if call or single and len(labels) == 2 and first.line == src.position(end)[0]:
+        # Spell each selected operand at the call. A new loop would
+        # resolve it before the receiving fragment can select it.
         selector = re.compile(r"\b(?:" + "|".join(roles) + r")\b")
 
-        def pair(render):
-            row = indent(render(start, end), "  ")
-            left, right = [selector.sub(lambda m: roles[m[0]][label], row) for label in labels]
-            return f"{pad}static if {enum}::{match} == {enum}::{labels[0]}\n{left}\n{pad}static else\n{right}"
+        # Start where the enclosing suite begins so an earlier capture
+        # can wrap several invocations without crossing this edit.
+        prefix = pad if call else ""
+        start += len(prefix)
 
-        src.replace(start, end, pair)
+        def branch(render):
+            row = indent(prefix + render(start, end), "  ")
+            arms = []
+            for label in labels:
+                when = ("static else" if len(labels) == 2 and arms else
+                        f"static if {enum}::{match} == {enum}::{label}")
+                arms.extend([pad + when, selector.sub(lambda m: roles[m[0]][label], row)])
+            return "\n".join(arms)[len(prefix):]
+
+        src.replace(start, end, branch)
     else:
         key = fresh(taken, "choice")
         rows = ", ".join(" ".join([k, *(v[k] for v in roles.values())]) for k in labels)

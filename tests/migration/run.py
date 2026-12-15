@@ -38,7 +38,7 @@ OUTCOMES = {
     "generated_workers": 9,
     "worker_labels": 2072,
     "supplied_binders": 183,
-    "inner_column": 1818,
+    "inner_column": 1818565624312424,
     "initial_column": 1413,
     "crossed_column": 442,
     "adjacent_columns": 1311150390,

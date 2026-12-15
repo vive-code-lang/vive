@@ -259,6 +259,15 @@ that selected them. Bare `K::y` reads `A` from the inner `y` column in
 both calls. Migration orders the extra inputs so each caller
 can leave its private defaults together in one omitted range.
 
+The draft could select the same code member twice. In
+[this example](../tests/migration/inner_column.vive491),
+the first call to `Paint` reads `Palette::left` and `Palette::right` literally.
+In the caller's `Red Green` row those members select the columns
+named `Red` and `Green` in `Paint`, which supply a different pair
+on each iteration. The caller's `Blue Black` row keeps those two
+colors. Migration spells out the pair at each call and uses a
+static conditional when it varies by row.
+
 The [field selection example](../tests/migration/field_binders.vive491)
 passes a generic record in one row and a code family in the next.
 Migration adds a template input that defaults to the original selector.
