@@ -4844,9 +4844,11 @@ For example, `read t:Token` can pass through a private generic call
 when the binding for `Token` preserves that input. A dormant call
 can then have separate `scalar` and `storage` rows for the same input.
 A record `Token` with one `word` field satisfies neither condition.
+An ordinary generic worker keeps those rows when an unrelated
+method binding is added or removed.
 An executable call still checks the selected worker’s mandatory reads.
-Repack an opaque worker’s archive to publish a new grant. The companion
-`ownerCheck` theorem rules out direct writes to that input in the
+Repack an opaque worker’s archive to publish a new grant or narrower
+conditions. The `ownerCheck` theorem rules out direct writes to that input in the
 selected worker when the check skips specialization. An opaque
 worker must promise the read.
 Calls deeper in the forwarding path can need their own checks.

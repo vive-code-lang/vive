@@ -822,14 +822,15 @@ end
 
 
 def plain_owners(work):
-    source = OWNER_LOAN + """pub record Token n:word
-method keep<P,T,U>(read m:Maybe<T>,ctx:U) ok = err =
+    owner = OWNER_LOAN + "pub record Token n:word\n"
+    choices = """method keep<P,T,U>(read m:Maybe<T>,ctx:U) ok = err =
 proc exact(read m:Maybe<word>,ctx:word) ok = err =
   return ok
 end
 bind keep<Token,_,_> inspect
 bind keep<Token,word,word> exact
-""" + DORMANT_BRIDGE.replace("inspect<T,U>", "keep<Token,T,U>") + """pub proc via<T,U>(ctx:U) ok = err =
+"""
+    source = owner + choices + DORMANT_BRIDGE.replace("inspect<T,U>", "keep<Token,T,U>") + """pub proc via<T,U>(ctx:U) ok = err =
   return ok
 unused:
   call bridge<T,U> ctx ?
@@ -864,6 +865,15 @@ end
     verify(source)
     changed = source.replace("  locals r:ref<Maybe<T>>", "  locals r:ref<Maybe<T>> tmp:U\n  move ctx tmp\n  move tmp ctx")
     verify(changed, "hold.ownerReads no longer preserves input 0")
+
+    # A caller of inspect keeps its promise when an unused binding disappears.
+    pin({"requires": [
+        {"withoutDestinations": 0, "ifChecked": [{"input": 0}, {kind: 1}]}
+        for kind in ("scalar", "storage")
+    ]})
+    direct = DORMANT_BRIDGE.replace("proc bridge", "pub proc hold")
+    verify(owner + choices + direct)
+    verify(owner + direct)
 
 
 POSITIONAL_LOAN = OWNER_LOAN.replace("ctx:U", "ctx:Maybe<U>") + """proc hidden<T,U,V>(read ctx:Maybe<U>,read carry:Maybe<V>) ok = err =

@@ -126,13 +126,14 @@ private def ReviewSite.forward (s : ReviewSite) (layouts : Layouts) : ReadTrigge
   | .scalar i => scalarTriggers s.caller s.actuals[i]!
   | .storage i => storageTriggers layouts s.caller s.actuals[i]!
 
-private def combine (a b : List ReadTrigger) :=
-  ((a ++ b).mergeSort fun x y => compare x y != .gt).eraseReps
+private def scopeOf (roles : List ReadTrigger) :=
+  (roles.mergeSort fun x y => compare x y != .gt).eraseReps
 
 private def ReviewSite.requests (s : ReviewSite) (layouts : Layouts) (roles : List ReadTrigger) :=
-  roles.foldl (fun options role =>
+  let rows := roles.foldl (fun options role =>
     let next := s.forward layouts role
-    options.flatMap fun row => next.map (combine row)) [[]]
+    options.flatMap fun row => next.map (· ++ row)) [[]]
+  rows.map scopeOf
 
 private def reviewSites (q : CheckedProc) :=
   let inputs := q.decl.args.toArray
@@ -142,6 +143,13 @@ private def reviewSites (q : CheckedProc) :=
 private abbrev Scope (α : Type) := List ReadTrigger × α
 abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
 
+-- Each path names at most one input, before its type conditions.
+-- Paths starting at different inputs cannot cover each other.
+private def atInput (i : Nat) (row : @& Scope α) :=
+  match row.1 with
+  | .input j :: _ => i == j
+  | _ => true
+
 /-- Reverse the calls an input check can reach. The goal is either a
     mandatory read or a method selection in the caller's type arguments. -/
 @[specialize] private def reviewPaths [BEq α] (p : Checked) (layouts : Layouts) (active : String → List α)
@@ -149,10 +157,7 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
     (stop : String → Bool) : ReviewPaths α := Id.run do
   -- A weaker trigger covers all its extensions. Inactive recursion
   -- would otherwise enumerate combinations of irrelevant positions.
-  let covers := fun (a b : Scope α) => Id.run do
-    for role in a.1 do
-      unless b.1.contains role do return false
-    return a.2 == b.2
+  let covers := fun (a b : Scope α) => a.2 == b.2 && a.1.all b.1.contains
   let reader : ScalarInputs.Reader p := {}
   -- Deferring just the curried lookup rebuilds the table at each position.
   let visits := deferredIndex fun _ => reader.readVisits [] {} true
@@ -167,15 +172,15 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
       (Analysis.Indexed.filterMapArray site.args fun j i =>
         if i >= site.inputs.size then none else
         let guarded := fun (tests : List (List ReadTrigger)) => some (tests.map
-          fun guards => (site.caller,ReadTrigger.input i :: combine scope guards,target))
+          fun guards => (site.caller,ReadTrigger.input i :: scopeOf (guards ++ scope),target))
         match visits.get.check name j with
         | .never => none
         | .unlessScalar k => guarded (site.forward layouts (.storage k))
         | .always =>
           let ty := site.inputs[i]!.ty
           let permits := fun n => !visits.get.needsBody n ty j
-          -- No plain owner needs this check if all registered bodies grant it.
-          let plain := ty.owns && (!p.methods.isEmpty || TypeGrowth.isGround ty) &&
+          -- A plain owner can use the worker's grant or one shared by all its choices.
+          let plain := ty.owns &&
             (permits name || (reader.context.val.methods.get.read.lookup name).any fun b =>
               let bodies := b.implementations
               !b.hasDefault && !bodies.isEmpty && bodies.all permits)
@@ -191,7 +196,10 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
     let n := d.name
     let (roles,k) := row
     let prior := seen.getD n []
-    if prior.any (covers · row) || !keep n k then return (rest,seen)
+    let peers := match roles with
+      | .input i :: _ => prior.filter (atInput i)
+      | _ => prior
+    if peers.any (covers · row) || !keep n k then return (rest,seen)
     -- Record a declared read's triggers together before following a
     -- recursive call that can permute the type arguments.
     let mut declared := []
@@ -199,13 +207,14 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
       if d.requiredReadOnly.contains i then
         let t := d.args[i]!.ty
         let triggers := scalarTriggers d t ++ storageTriggers layouts d t
-        declared := triggers.map fun origin => (combine guards origin,k)
+        declared := triggers.map fun origin => (scopeOf (origin ++ guards),k)
     let mut rows := prior
     let mut fresh := []
     for item in declared ++ [row] do
       -- Without extra triggers the row already passed the coverage test.
       if !declared.isEmpty && rows.any (covers · item) then continue
-      if rows.any (covers item) then rows := rows.filter fun old => !covers item old
+      let candidates := if declared.isEmpty then peers else rows
+      if candidates.any (covers item) then rows := rows.filter fun old => !covers item old
       rows := item :: rows
       fresh := item.1 :: fresh
     let seen := seen.insert n rows
