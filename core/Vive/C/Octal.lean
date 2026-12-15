@@ -5,32 +5,22 @@ import Vive.C.Octal.Literal
     escape occupies a backslash and exactly three octal digits. -/
 namespace Vive.C.Octal
 
-private def digit (c : Char) (limit : Nat) := 48 ≤ c.toNat ∧ c.toNat < 48 + limit
+private abbrev digit (c : Char) (limit : Nat) := 48 ≤ c.toNat ∧ c.toNat < 48 + limit
 
-private instance (c : Char) (limit : Nat) : Decidable (digit c limit) := by unfold digit; infer_instance
-
-private def magnitude (a b c : Char) :=
+@[inline] private def magnitude (a b c : Char) :=
   (a.toNat - 48) * 64 + (b.toNat - 48) * 8 + (c.toNat - 48)
 
 /-- The three octal digits denote one representable unsigned byte. -/
 def Octet (a b c : Char) (byte : UInt8) :=
   digit a 4 ∧ digit b 8 ∧ digit c 8 ∧ magnitude a b c = byte.toNat
 
-def octet? (a b c : Char) : Option UInt8 :=
+@[inline] def octet? (a b c : Char) : Option UInt8 :=
   if digit a 4 ∧ digit b 8 ∧ digit c 8 then some (magnitude a b c).toUInt8 else none
 
 theorem octet_iff : octet? a b c = some byte ↔ Octet a b c byte := by
-  unfold octet? Octet
-  split
-  · rename_i bounds
-    have value : (magnitude a b c).toUInt8.toNat = magnitude a b c := by
-      rw [Nat.toUInt8,UInt8.toNat_ofNat']
-      unfold digit at bounds
-      unfold magnitude
-      omega
-    simp only [Option.some.injEq, ←UInt8.toNat_inj, value, bounds.1, bounds.2.1, bounds.2.2, true_and]
-  · rename_i bad
-    exact ⟨by intro h; contradiction, fun x => (bad ⟨x.1,x.2.1,x.2.2.1⟩).elim⟩
+  unfold octet? Octet digit magnitude
+  split <;> simp only [Option.some.injEq,reduceCtorEq,false_iff,← UInt8.toNat_inj,
+    Nat.toUInt8,UInt8.toNat_ofNat'] <;> omega
 
 /-- A complete C string body made entirely of fixed-width octal
     escapes. The suffix begins immediately after the closing quote. -/
