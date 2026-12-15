@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow.Solver
+import Vive.Analysis.Indexed.Array
 import Vive.Core.CallFrame.Edges
 import Vive.Core.StoredWord.Transfer
 
@@ -35,14 +36,17 @@ private def widenCursor (p : CheckedProc) (pc dst : Nat) (old incoming : Frame) 
     that edge. Alternative predecessors must join, and backedges can widen. -/
 def merge (p : CheckedProc) (inputs : Array Nat) (pc dst : Nat) (old incoming : Frame) :=
   if dst ≤ pc then Frame.merge widen old (widenCursor p pc dst old incoming)
-  else if inputs[dst]? == some 1 then incoming else Frame.join old incoming
+  else if inputs[dst]? == some pc then incoming else Frame.join old incoming
 
-private def inputs (code : Array Instr) : Array Nat := Id.run do
-  let mut counts := Array.replicate code.size 0
-  for ins in code do
-    for (dst,_) in CallFrame.outcomes (some ins) () (fun _ _ => ()) do
-      counts := counts.modify dst (·+1)
-  return counts
+@[inline] def markInput (n : Nat) (src : Array Nat) (e : Nat × Nat) :=
+  src.modify e.1 fun old => if old == n then e.2 else n+1
+
+/-- Each sole incoming edge keeps its source. The two indices past
+    the code mean no edge and multiple edges, respectively. -/
+def sources (code : Array Instr) :=
+  let n := code.size
+  Analysis.Indexed.foldlRange n (Array.replicate n n) fun src pc =>
+    (CallFrame.outcomes code[pc]? pc (fun _ _ => pc)).foldl (markInput n) src
 
 def edges (p : CheckedProc) (pc : Nat) (facts : Frame) :=
   CallFrame.outcomes p.code[pc]? facts (transfer facts)
@@ -50,6 +54,8 @@ def edges (p : CheckedProc) (pc : Nat) (facts : Frame) :=
 abbrev Flow := Nat → Frame → List (Nat × Frame)
 
 structure Certificate (p : CheckedProc) (step : Flow := edges p) where
+  input : Array Nat
+  input_eq : input = sources p.code
   table : Array (Option Frame)
   closed : Analysis.closed (entry p) Frame.join step table = true
 
@@ -58,10 +64,10 @@ structure Certificate (p : CheckedProc) (step : Flow := edges p) where
 def solve (p : CheckedProc) (step : Flow) : Option (Certificate p step) := do
   -- A sole forward edge returns the incoming frame. Frame.merge checks
   -- equality itself. Compare the resulting frame only once.
-  let counts := inputs p.code
-  let update := fun pc dst old incoming => Analysis.changed? old (merge p counts pc dst old incoming)
+  let input := sources p.code
+  let update := fun pc dst old incoming => Analysis.changed? old (merge p input pc dst old incoming)
   let table ← (Analysis.iterateChanges p.code.size (entry p) update step).2
-  if h : Analysis.closed (entry p) Frame.join step table then some ⟨table,h⟩ else none
+  if h : Analysis.closed (entry p) Frame.join step table then some ⟨input,rfl,table,h⟩ else none
 
 abbrev Plan (p : CheckedProc) := Option (Certificate p)
 
@@ -72,11 +78,32 @@ def Plan.upper? (plan : Plan p) (pc : Nat) : Arg → Option Nat
   | .lit k => some k.toNat
   | .reg i => plan.bound? pc i
 
-/-- Query the same edge-sensitive certificate used for narrow stores. A register
-    has no positive lower bound in this domain; an immediate is exact. -/
-def Plan.comparison? (plan : Plan p) (pc : Nat) (cmp : Cmp) (x y : Arg) : Option Bool := do
-  let hi := fun a => (plan.upper? pc a).map ceiling
-  cmp.onIntervals (minimum x) (← hi x) (minimum y) (← hi y)
+namespace Addition
+
+def intervals (plan : Plan q) (site : Nat) (x y : Arg) : Bool :=
+  match plan.upper? site x, plan.upper? site y with
+  | some a, some b => a + b < 2^64
+  | _,_ => false
+
+abbrev Fits := Nat → Arg → Arg → Bool
+
+@[inline] def addend (fits : Fits) (site : Nat) (left right : Arg) : Instr → Bool
+  | .step (.bin .add dst x y) .. =>
+    right == .reg dst && (left == x || left == y) && fits site x y
+  | _ => false
+
+def direct (plan : Plan q) (pc : Nat) (left right : Arg) : Bool :=
+  pc != 0 && plan.any fun c => c.input[pc]?.any fun src =>
+    q.code[src]?.any (addend (intervals plan) src left right)
+
+end Addition
+
+/-- An addend cannot exceed a sum that fits. Otherwise compare
+    the operands' independent unsigned intervals. -/
+def Plan.comparison? (plan : Plan p) (pc : Nat) (cmp : Cmp) (x y : Arg) : Option Bool :=
+  if cmp = .le ∧ Addition.direct plan pc x y then some true else do
+    let hi := fun a => (plan.upper? pc a).map ceiling
+    cmp.onIntervals (minimum x) (← hi x) (minimum y) (← hi y)
 
 def Plan.admits (plan : Plan p) (pc : Nat) (arg : Arg) (layout : ByteLayout) : Bool :=
   match arg with

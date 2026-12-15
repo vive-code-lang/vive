@@ -2235,6 +2235,13 @@ the caller selects `store[index]` only when `index == 0`. The generated
 helper can use zero for the cell index because every call passes that value.
 A specialized C body can still keep the check. The report omits
 `nativeWordDecisions` if no ordinary worker plan fixes a comparison.
+
+In the [bounded byte mean](../tests/integration/source_forms/logical_calls/packed.py),
+both `n` and `data[0]` are at most 255. The sum fits in a word. When
+the overflow test has a single incoming edge from that addition, the
+word bounds prove that the sum is at least `n`. The worker still checks
+whether adding the mean to the unrestricted `total` would overflow.
+
 A conditional result lists the provider inputs that must retain their
 values. Try `./vive coverage core/std/adler32.vive adler32_update`.
 The counted loop also proves `sourceTraversal`. Both C profiles prove

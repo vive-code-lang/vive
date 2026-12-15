@@ -170,6 +170,19 @@ pub fn caller(val n:word) -> field item member:word
         assert observe(fn, 42) == (42, 86, 49)
         self.check_framed()
 
+    def test_bounded_byte_mean(self):
+        fn = self.export("""pub fn caller(data:bytes, n total:word):word
+  on fail return total
+  if n > 255 return 0
+  return total + ((n + data[0]) >>% 1)
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 1)(255)
+        limit = (1 << 64) - 128
+        assert observe(fn, data, 1, 1, limit - 1)[0] == limit + 127
+        assert observe(fn, data, 1, 1, limit)[0] == limit
+        assert observe(fn, data, 0, 256, 7)[0] == 0
+        self.check_framed("nativeWordDecisions", "renderedWorker", "renderedViews")
+
     def test_packed_count_replaces_its_own_bound_on_success(self):
         fn = self.export("""pub fn caller(raw:bytes, n:word):word
   i := n
