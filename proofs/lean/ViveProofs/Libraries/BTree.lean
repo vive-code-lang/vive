@@ -4,6 +4,9 @@ import ViveProofs.Libraries.BTree.Into.Capture
 import ViveProofs.Libraries.BTree.Insert.Initial
 import ViveProofs.Libraries.BTree.Insert.Reuse
 import ViveProofs.Libraries.BTree.Repack.Stock
+import ViveProofs.Libraries.BTree.Append.Stock
+import ViveProofs.Libraries.BTree.Mutable.Stock
+import ViveProofs.Libraries.BTree.Retain.Finish.Stock
 
 /-! # Ordered map and set operations
 
@@ -250,7 +253,14 @@ leaf insertion point. `Insert.Available` accounts for sparse
 slots and allocated pages, including the recycled stacks.
 `Insert.initial` establishes it on allocation. Successful erasure
 and a rebalanced miss preserve it via `Available.taken` and
-`Available.missed`. At capacity a hit preserves the tree and uses no allocation. A
+`Available.missed`. Value edits through a mutable cursor or
+iterator preserve it too. `Retain.Finish.Outcome.available`
+accounts for the free list even when filtering stops early.
+`Append.Outcome.available` restores the invariant on both
+trees, including the reused empty tree. `Into.Reuse.available`
+covers resetting the storage of an exhausted consuming iterator.
+
+At capacity a hit preserves the tree and uses no allocation. A
 miss requests node, link and sparse storage in order. A refusal
 keeps every binding and any earlier growth. This includes the
 empty tree before its first root exists. `Insert.Selection`

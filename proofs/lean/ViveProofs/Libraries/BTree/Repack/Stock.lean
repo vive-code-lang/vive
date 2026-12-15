@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Repack.Built
-import ViveProofs.Libraries.BTree.Insert.Index
+import ViveProofs.Libraries.BTree.Insert.Available
 
 namespace ViveProofs.Libraries.BTree.Repack
 
@@ -29,5 +29,18 @@ theorem Built.stock (built : Built v.toStore w 20 40 0 v.n h v.nodes stop)
   have pool : Pool v.nodes (r.part 20).pages ⟨stop,0,[]⟩ := all_.pool v.words (by omega)
   have pos : h ≠ 0 → 0 < v.nodes.map 20 := by rw [b.hdr.count];exact f.branch
   exact ⟨r.part 20,⟨⟨b.live,pos,pool.distinct⟩,root.symm,f.length,f.keys⟩,pool,reserve,top,free⟩
+
+/-- A dense rebuild has no holes below its new high water mark. -/
+theorem Built.available (built : Built v.toStore w 20 40 0 v.n h v.nodes stop)
+    (root : v.root=20) (end_ : v.topNode=stop.toUInt64) (reset : v.freeNode=0)
+    (room : 20*(v.cells.size/4+3)≤v.nodes.size) (links : v.cells.size≤v.links.size)
+    (top : v.top=v.n.toUInt64) (free : v.free=0) (dense : ∀ i, i<v.n → v.slot i=i) :
+    Insert.Available v := by
+  obtain ⟨t,stock⟩ := built.stock root end_ reset room
+  have count : v.top.toNat=v.n := by rw [top,UInt64.toNat_ofNat_of_lt' v.fit]
+  have slots : Insert.SlotsReady v [] :=
+    ⟨links,by rw [count];exact v.length,count,fun i live => by rw [dense _ live,count];exact live,
+      .nil,by simp,by rw [free];rfl,.nil⟩
+  exact ⟨⟨_,slots⟩,.inr ⟨t,_,_,stock⟩⟩
 
 end ViveProofs.Libraries.BTree.Repack

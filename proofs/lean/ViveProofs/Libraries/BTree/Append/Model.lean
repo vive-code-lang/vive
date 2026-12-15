@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Append.Members
 import ViveProofs.Libraries.BTree.Append.Code
+import ViveProofs.Libraries.BTree.Insert.Available
 
 namespace ViveProofs.Libraries.BTree.Append
 
@@ -23,7 +24,10 @@ structure Buffer (t : Trees) (m : Memory) where
   free : base.free = 0
   freeNode : base.freeNode = 0
   size : base.cells.size = capacity t
-  space : 40+5*capacity t ≤ base.nodes.size
+  reserve : 20*(capacity t/4+3) ≤ base.nodes.size
+  links : capacity t ≤ base.links.size
+
+theorem Buffer.space (b : Buffer t m) : 40+5*capacity t≤b.base.nodes.size := by have := b.reserve;omega
 
 def Buffer.dense (b : Buffer t m) := Dense.fromEmpty b.base.toStore b.zero
 
@@ -37,9 +41,10 @@ def Buffer.fresh (t : Trees) (fits : t.a.n+t.b.n < UInt64.size) (h : Vacancy.All
     free := rfl
     freeNode := rfl
     size := Array.size_replicate
-    space := by
+    links := by change _≤(Vacancy.Allocation.links m (capacity t)).size;rw [Resident.Stable.Scratch.size_fresh];omega
+    reserve := by
       have pos : capacity t ≠ 0 := by unfold capacity Vacancy.Init.capacity; omega
-      change 40+5*capacity t ≤ (Vacancy.Allocation.nodes m (capacity t)).size
+      change 20*(capacity t/4+3) ≤ (Vacancy.Allocation.nodes m (capacity t)).size
       rw [Resident.Stable.Scratch.size_fresh]
       unfold Vacancy.Words.words Vacancy.Words.regions
       rw [if_neg pos]
@@ -56,6 +61,7 @@ def rebuilt (base : Arena) (dst : Dense) (w : Indices) (top : Nat) (size : w.siz
 
 structure Recycled (v out : Arena) : Prop where
   valid : Valid out
+  ready : Insert.Available v → Insert.Available out
   order : out.projection = v.projection
   empty : out.n = 0
   nodes : v.nodes.Same out.nodes

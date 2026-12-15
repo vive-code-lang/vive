@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Append.Model
 import ViveProofs.Libraries.BTree.Append.Bank
+import ViveProofs.Libraries.BTree.Into.Reuse.Stock
 
 namespace ViveProofs.Libraries.BTree.Append
 
@@ -38,8 +39,11 @@ theorem finish {t : Trees} (g : Layout p q t.a.projection) (fit : Room t) (res :
   have right : ¬(slice t.b t.b.n).live := Nat.lt_irrefl _
   obtain ⟨_,release_⟩ := Into.Empty.worker (p:=p) (pol:=pol) (m:=m) g.empty a.consuming
   obtain ⟨_,reset⟩ := Into.Reuse.worker (p:=p) (pol:=pol) (m:=mem) g.recycle fit.right fit.reset b.consuming
-  obtain ⟨spare,same,valid,order,blank,nodes,links,cells⟩ := Into.Reuse.valid fit.right fit.reset b.consuming right
-  have saved : Recycled t.b spare := ⟨valid,order,blank,nodes,links,b,cells,same⟩
+  let data := Into.Reuse.model fit.right fit.reset b.consuming right
+  let spare := data.model t.b.projection
+  have same : spare.object=Into.Reuse.image t.b b.cursor := rfl
+  have saved : Recycled t.b spare := ⟨data.valid _,Into.Reuse.available fit.right fit.reset b.consuming right,
+    rfl,rfl,Into.Reuse.same t.b,b.consuming.same,b,rfl,same⟩
   simp only [Into.Empty.finish,Into.Empty.result,left,↓reduceIte,decide_false,Bool.not_false] at release_
   simp only [Into.Reuse.result,right,↓reduceIte,decide_false,Bool.not_false,Into.Reuse.out,←same] at reset
   intro s

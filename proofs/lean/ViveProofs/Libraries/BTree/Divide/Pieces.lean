@@ -41,15 +41,10 @@ theorem ready (b : Buffer x u) (nodes : u.nodes.Same w) (links : u.links.Same l)
     (built : Repack.Built x.dense.toStore z 20 40 0 x.n h w stop) :
     Insert.Available (x.packed w l stop (nodes.size.symm ▸ u.words)) := by
   let dst := x.packed w l stop (nodes.size.symm ▸ u.words)
-  have count : dst.n=x.n := rfl
   have size : dst.cells.size=x.capacity := x.size
-  have top : dst.top.toNat=x.n := UInt64.toNat_ofNat_of_lt' x.fit
   have next : dst.cells.size≤dst.links.size := by rw [size];exact links.size.symm ▸ b.links
-  have slots : Insert.SlotsReady dst [] :=
-    ⟨next,by rw [top,size];exact x.limit,top,fun _ low => by rw [top];exact low,.nil,by simp,rfl,.nil⟩
   have room : 20*(dst.cells.size/4+3)≤dst.nodes.size := by rw [size];exact nodes.size.symm ▸ b.room
-  obtain ⟨row,stock⟩ := built.stock (v:=dst) rfl rfl rfl room
-  exact ⟨⟨_,slots⟩,.inr ⟨row,_,_,stock⟩⟩
+  exact built.available (v:=dst) rfl rfl rfl room next rfl rfl (fun _ _ => rfl)
 
 structure Kept (u : Arena) : Prop extends x.Bindings u.toStore where
   slot : ∀ i, i<x.n → u.slot i=v.slot (x.start+i)
