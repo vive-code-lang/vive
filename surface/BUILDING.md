@@ -465,6 +465,15 @@ member uses the family’s column, so look for that value on the family.
 Check the order of declarations in that family. An earlier catalog
 can supply a loop’s rows. A cell read before that declaration can
 come from the defining file. An array size can use the later catalog.
+A supplied `columns` keyword still lets `Fee` in a `u8<Prices>`
+column read `Prices::Fee` at that point. For `fee{tag}: Paid{tag}`,
+check the members that the column’s catalog supplies for those rows.
+If the caller can select either `feeA` or `feeB`, the report includes
+both columns’ possible members and defaults.
+
+Suppose an instance defines `Pick1` and `Pick2` in a counted loop.
+For `u8[Pick{index}::Size]`, check those declarations in `selections`.
+If the defining file also supplies `Pick3`, check `Pick3::Size` in `constants`.
 For `static for key n in Tint_{shade}`, open `collections` in the
 selection to see each collection’s rows. For `Tint_{shade}::Color` or
 `Tint_{shade}.len`, look up the concrete names in `constants`.

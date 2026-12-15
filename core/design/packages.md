@@ -4317,6 +4317,9 @@ family emits `codes Keys = B`, a later `static for key in Keys` selects
 `B`. An earlier column can still read the file’s private `Keys`.
 For `expand Row(..source.text)`, check the column at that call site.
 Worker and record sizes can use a later catalog from the same call.
+If a loop always supplies that catalog, its size contributes through
+the generated declarations. The file’s shadowed size drops out of
+`constants`.
 If a branch or input decides whether the family supplies `Keys`,
 check the members selected through either source. The loop can read
 one private price for `A` and another for `B`. If the family accepts

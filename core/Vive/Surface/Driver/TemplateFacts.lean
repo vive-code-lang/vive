@@ -118,6 +118,7 @@ private structure TypeSelection where
   selector? : Option String := none
 
 private structure Reads extends Generated where
+  localCodes? : Option (Nat → String → Bool) := none
   delegated : Bool := false
   typedPatterns : Std.HashMap Nat SelectedPattern := {}
   /-- Reuse the report across this file. Visit it once per public template. -/
@@ -487,6 +488,17 @@ private def fromLoops (read : Thunk Captured → String → List α) (known : Th
   let (known,terms) := loopRows (symbolic known) known loops term
   terms.toList.flatMap (read known)
 
+/-- Pair a closed row's labels with its selected members before applying defaults. -/
+private def projectedTerms (known : Thunk Captured) (loops : List Frame.Family)
+    (fields : List String) (keys : Frame.Substitution.Bindings) (values : List String) :=
+  if loops.isEmpty || !fields.any (·.contains '=') || !values.any (·.contains ':') then
+    projectedCells fields keys values
+  else
+    let applyRow := fun (row : List String × List String) bindings =>
+      (row.1.map (symbolic known · bindings),row.2.map (symbolic known · bindings))
+    let (_,rows) := loopRows applyRow known loops (fields,values)
+    rows.toList.flatMap fun (schema,cells) => projectedCells schema keys cells
+
 private def selectedCodes (b : Review) (origin : Origin) (known : Thunk Captured)
     (loops : List Frame.Family) (term : String) (fixed : Frame.Substitution.Bindings := {}) (cell := false) : Observed :=
   if term.contains ':' || term.contains '.' then fromLoops (selectableCodes b origin fixed cell) known loops term else []
@@ -583,7 +595,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (b : Review) (before : 
       bytes := fromLoops (selectableBytes b f.definitionId fixed) known loops word ++ bytes
     let keys := here.elim ids.get (·.bindings)
     let values := if fixed.isEmpty then values else values.map fun v => Frame.Substitution.text v fixed
-    for term in projectedCells fields keys values do
+    for term in projectedTerms known loops fields keys values do
       let key := (g.sites[i]?.getD 0,term)
       if cells.contains key then continue
       cells := cells.insert key
@@ -746,7 +758,10 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
   -- Rebinding an input can change which catalog its interpolation selects.
   let fixed := Thunk.mk fun _ => (literals known.get).filter fun key _ =>
     !r.scopes.rebound.contains (Frame.Family.unbraced key)
-  let atSite := fun site => types ((r.scopes.at? site).elim [] (·.loops))
+  let atSite := fun site =>
+    let read := r.localCodes?.elim types fun issued =>
+      selectedCodes (b.withSiblings known (issued site)) f.definitionId known
+    read ((r.scopes.at? site).elim [] (·.loops))
   let numeric := fun loops (word : String) =>
     if word.contains '.' && b.hasTypes.get then
       fromLoops (fun args text => layoutTypes b f loops args text {} (static_ := true)) known loops word
@@ -794,10 +809,33 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
   let mut fields := []
   let mut seen : Std.HashSet (Nat × String) := {}
   for (site,text) in r.patterns do
-    unless outer?.isSome || Source.projectedCollection f.body[site]!.toSubstring.trimLeft do
-      out := atSite site text ++ out
+    unless outer?.isSome do
+      let staged := Source.projectedCollection f.body[site]!.toSubstring.trimLeft
+      if staged && !text.contains '<' then continue
       let layout := r.typedPatterns[site]?.elim text (·.resolved)
-      if text.contains '.' && Source.Headers.productHead layout.toSubstring then
+      let head := layout.toSubstring
+      if staged || Source.codesHead head || Source.staticTable head || Source.Headers.numericTableHead head then
+        -- Read cells at this declaration, before a later catalog can shadow them.
+        let group := r.scopes.at? site
+        let loops := group.elim [] (·.loops)
+        let select := fun term cell => selectedCodes (before site) f.definitionId known loops term (cell := cell)
+        unless staged do out := select text false ++ out
+        unless layout.contains '<' && !(r.scopes.columns? (site+1)).any (!·.isEmpty) do continue
+        let keys := group.elim (placeholders f) (·.bindings)
+        let supplied := suppliedWord keys.contains "columns"
+        let lines := (layout.splitOn "\n").toArray
+        let words := Source.catalogWords lines[0]!.toSubstring
+        let words := if words.head? == some "static" then words.tail else words
+        let inline? := selectedColumns? words supplied
+        let rows := Frame.CodeLookup.vocabulary f.file lines 0 (inline?.getD words)
+        let schema := (rows[0]?.map (·.words)).getD []
+        if schema.head?.any (fun key => key == "columns" || supplied key) then
+          for row in rows.extract 1 rows.size do
+            for term in projectedTerms known loops ("columns" :: schema.tail) keys row.words do
+              out := select term true ++ out
+        continue
+      out := atSite site text ++ out
+      if text.contains '.' && Source.Headers.productHead head then
         for key in fieldSources text do
           let id := (r.scopes.sites[site]?.getD 0,key)
           if seen.contains id then continue
@@ -1473,7 +1511,7 @@ private def headerForm? (f : Frame.DeclarationFamily) (args : Captured) (key : S
 
 /-- Test the lexical spellings against a counted selector without
     enumerating a possibly large range. Repeated holes share one value. -/
-private def countedNames (l : Frame.Family) (lo hi : Nat) (names : Frame.TypeNames)
+private def countedNames (l : Frame.Family) (lo hi : Nat) (names : Thunk (Array String))
     (key : String) : List String := Id.run do
   if !key.contains '{' then return [key]
   let value := marker l.names.back!
@@ -1481,7 +1519,7 @@ private def countedNames (l : Frame.Family) (lo hi : Nat) (names : Frame.TypeNam
   if (key.replace value "").replace index "" == key then return [key]
   let start := (key.takeWhile (· != '{')).length
   let valueFirst := (key.drop start).startsWith value
-  let candidates := choices key fun _ => names.bindings.keys.toArray
+  let candidates := choices key fun _ => names.get
   return candidates.toList.filter fun n => Id.run do
     let mut number := 0
     -- Adjacent holes can join the value and its zero-based index.
@@ -1492,7 +1530,7 @@ private def countedNames (l : Frame.Family) (lo hi : Nat) (names : Frame.TypeNam
       if i ≥ lo && (key.replace value (toString i)).replace index (toString (i-lo)) == n then return true
     return false
 
-private def outerNames (g : TemplateDeclarations.Scope) (known : Captured) (names : Frame.TypeNames)
+private def outerNames (g : TemplateDeclarations.Scope) (known : Captured) (names : Thunk (Array String))
     (keys : List String) : List String := Id.run do
   if keys.isEmpty || g.dependency.isEmpty then return keys
   let some l := g.loops.head? | return []
@@ -1547,14 +1585,15 @@ private def productRows? (f : Frame.DeclarationFamily) (g : Scopes) (known : Thu
       body? := some ((body?.getD f.body).set! j expanded)
   return body?
 
-/-- A declaration made by this instantiation shadows a lexical type.
+/-- Declarations in this instantiation shadow lexical types or catalogs.
     Preserve its substitutions so Size_tag does not hide Size_{tag}.
     Closed rows also issue the concrete names they always supply. -/
-private def issuedTypes (f : Frame.DeclarationFamily) (selected : TemplateDeclarations.Scopes)
-    (identity : Thunk Frame.Substitution.Bindings) (known : Captured) (source : String) (names : Frame.TypeNames) :
+private def issuedNames (f : Frame.DeclarationFamily) (selected : TemplateDeclarations.Scopes)
+    (identity : Thunk Frame.Substitution.Bindings) (known : Captured) (inventory : Source.LocalNames.Inventory)
+    (members : Source.LocalNames.Inventory → Source.LocalNames.Members) (names : Thunk (Array String)) :
     Array (List String) := Id.run do
   let mut out : Array (List String) := Array.replicate (max 1 selected.groups.size) []
-  for (name,_,header) in (Source.LocalNames.inventory source).nominal do
+  for (name,_,header) in members inventory do
     let pos := header.number-1
     let k := selected.sites[pos]?.getD 0
     let env := selected.groups[k]?.elim identity.get (·.bindings)
@@ -1564,7 +1603,7 @@ private def issuedTypes (f : Frame.DeclarationFamily) (selected : TemplateDeclar
     unless literalKind row varies do continue
     let key := if !row.contains '{' && !env.contains name then name else
       let marked := Frame.Substitution.text row.toString (markers env)
-      ((Source.LocalNames.inventory marked).nominal[0]?.map (·.1)).getD name
+      ((members (Source.LocalNames.inventory marked))[0]?.map (·.1)).getD name
     out := out.modify k (key :: ·)
   -- For a caller-selected condition, only names common to both arms are definite.
   -- A caller-supplied collection or bound can leave a loop empty.
@@ -1952,12 +1991,19 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let f := body?.elim f fun body => {f with body,literal := ⟨_,rfl⟩,selectors := ⟨_,rfl⟩}
   let line := selected.line f identity
   let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
-  let localTypes := Core.deferredIndex fun _ =>
-    let deferred := fun s : String => Frame.Interface.starts s.toSubstring.trimLeft
-    if f.statements || (!products && !f.body.any deferred) then none else
-      some (issuedTypes f selected identity local_ source.get owner)
-  let issued := fun (site : Nat) name =>
-    localTypes.get.any fun keys => keys[selected.sites[site]?.getD 0]!.contains name
+  let inventory := Thunk.mk fun _ => Source.LocalNames.inventory source.get
+  let localNames := fun (members : Source.LocalNames.Inventory → Source.LocalNames.Members) names =>
+    let mask := Core.deferredIndex fun _ =>
+      let interface := fun s : String => Frame.Interface.starts s.toSubstring.trimLeft
+      if f.statements || (!products && !f.body.any interface) || (members inventory.get).isEmpty then none
+      else some (issuedNames f selected identity local_ inventory.get members names)
+    fun (site : Nat) name => mask.get.any fun keys => keys[selected.sites[site]?.getD 0]!.contains name
+  let issued := localNames (·.nominal) (Thunk.mk fun _ => owner.bindings.keys.toArray)
+  -- The ordered sibling map already covers headings at the root.
+  -- Only nested declarations need the loop and branch inventory.
+  if products && selected.groups.any (fun g => g.body?.isNone && g.fields?.isNone) 1 then
+    let codes := localNames (·.codes) (Thunk.mk fun _ => (b.names f.file).codes.keys.toArray)
+    modify fun r => {r with localCodes? := some codes}
   let rows := if products then Source.Rows.all source.get else #[]
   let ctx : Thunk Source.Headers.Context := Thunk.mk fun _ =>
     {file := some f.file, exportedOnly := false, locate := id, imported := b.books f.file}

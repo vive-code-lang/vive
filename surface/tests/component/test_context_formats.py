@@ -423,13 +423,40 @@ pub family Build(name, type)
 """
         self.assertEqual(set(review(roles)["aliases"]), {"owner.Size", "owner.State"})
 
-        worker = """pub family Build name flag kind x
+        worker = """pub family Build name flag kind x count
   places: word
   flag kind name x
     count := 1
     return
 """
         self.assertEqual(review(worker), review(worker.replace("count := 1", "count := 2")))
+
+    def test_catalog_cells_and_array_sizes_use_their_own_scope(self):
+        owner = """codes Pick2 = Size=6
+codes Pick3 = Size=8 Fee=6
+codes Prices = Free=2 Fee=5
+pub family Build name index verb suffix
+  static for (tag, width) in [(A,u8)]
+    pub static verb Book
+      c{suffix} fee{tag}:{width}<Prices>=Free
+      static for member in [Fee]
+        Item feeA: member
+  codes Prices = Fee=3
+  static for n in 1..=2
+    codes Pick{n} = Size=3
+  pub proc name(x:u8[Pick{index}::Size], y:u8[Book::Item.feeA]) ok(=) err(=)
+    return
+pub family Choose label tag
+  pub static codes Offer columns {label}A:u8<Prices>=Free {label}B:u8<Pick3>=Size
+    Item fee{tag}:Fee
+  pub proc other(x:u8[Offer::Item.feeA], y:u8[Offer::Item.feeB]) ok(=) err(=)
+    return
+"""
+        api = request("api", path="entry.vive", source="pub import owner (Build, Choose)",
+                      files={"owner.vive": owner})
+        self.assertEqual(api["templates"]["Build"]["constants"], {"Pick3::Size": 8, "Prices::Fee": 5})
+        self.assertEqual(api["templates"]["Choose"]["constants"],
+                         {"Prices::Free": 2, "Prices::Fee": 5, "Pick3::Size": 8, "Pick3::Fee": 6})
 
     def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
         owner = """type Hidden = u8

@@ -755,7 +755,14 @@ name can shadow the file catalog, the report includes dependent
 reads through either collection. A collection passed through a
 loop retains its caller’s scope. Cells and field spreads
 follow declaration order. Array dimensions can use a later catalog
-from the same invocation. A whole column passed to a fragment keeps
+from the same invocation. When an input supplies `codes` or `columns`,
+a bare member still refers to the column’s catalog at the declaration
+site. For a named override, the report uses the column’s label in
+each known row. If a caller can select several
+columns, it includes their possible members and defaults. Array
+dimensions omit file catalogs shadowed by definite declarations in
+that scope, including names from closed loops and names shared by
+both arms of a conditional. A whole column passed to a fragment keeps
 its supplying scope. Declaration-level static initializers appear in
 `bindings` in their scope. The report keeps declaration branches
 symbolic and does not run workers.
