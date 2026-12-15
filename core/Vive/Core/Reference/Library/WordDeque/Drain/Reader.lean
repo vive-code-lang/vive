@@ -37,17 +37,6 @@ def releasePaths [DecidableEq Instr] (p : Checked) : Cases (discard (α:=α)) Bo
   reader b := {worker := disposal p b,primitive := dropping true b}
 end Dispose
 
-private def inspect? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) :
-    (q : Operation) → Option (Implementation (q.spec (α:=UInt64)) p proc)
-  | .create => (Open.paths p).certify? proc
-  | .len => Read.length? p proc
-  | .next s => Read.next? p proc s (some .pair)
-  | .finishEmpty => (Dispose.finishPaths p).certify? proc
-  | .release => (Dispose.releasePaths p).certify? proc
-
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  if h : q.shape proc then (inspect? p proc q).map (Certificate.mk h) else none
-
 end Drain
 
 end Vive.Core.Reference.Library.WordDeque

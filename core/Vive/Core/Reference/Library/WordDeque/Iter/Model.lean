@@ -54,8 +54,6 @@ end Request
 
 inductive Operation where | len | next | back
   deriving DecidableEq
-def Operation.all : List Operation := [.len,.next,.back]
-def Operation.name : Operation → String | .len => "iter_len" | .next => "iter_next" | .back => "iter_next_back"
 def Operation.nextWindow (r : Request α) : Operation → Window
   | .len => r.window | .next => r.window.advance | .back => r.window.retreat
 def Operation.observed (r : Request α) : Operation → Option Value
@@ -88,11 +86,6 @@ theorem back (r : Request α) : Operation.back.observed r = (r.window.items r.de
   · rw [r.inside.back h]; simp [Operation.observed,h]
   · obtain ⟨empty,_,same⟩ := r.inside.exhausted (Nat.le_of_not_gt h)
     simp [Operation.observed,h,empty,same]
-
-def formals := [(Ty.ref ty,true),(Window.ty,true),(Ty.word,false),(Ty.word,false)]
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  shape : proc.decl.args.map (fun x => (x.ty,x.live)) = formals
-  worker : Implementation (q.spec (α:=UInt64)) p proc
 
 end Iter
 

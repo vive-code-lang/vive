@@ -18,8 +18,6 @@ instance (d : Cursor α) (i) : Decidable (gap d i) := inferInstanceAs (Decidable
 def image (d : Cursor α) : Image α := ⟨d.v.cap,d.count,fun p => if d.gap (d.v.offset p) then none else d.v.image.cell p⟩
 def owner (d : Cursor α) := Value.record [d.image.storage,.word d.v.head.toUInt64,.word d.selected.first.toUInt64,
   .word d.selected.stop.toUInt64,.word d.unread.first.toUInt64,.word d.unread.stop.toUInt64]
-def ty := Ty.named "DequeDrain" [.word]
-
 theorem Valid.atIndex (h : d.Valid) (lt : i < d.v.cap) :
     d.image.cell (d.v.pos i) = if d.gap i then none else d.v.items[i]? := by simp [image,h.ring.index lt,h.ring.indexed lt]
 

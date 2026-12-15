@@ -13,7 +13,6 @@ open Adapter
 
 inductive Holder where | deque | iter
   deriving DecidableEq
-def Holder.ty : Holder → Ty | .deque => WordDeque.ty | .iter => .named "DequeIntoIter" [.word]
 def Holder.wrap (v : Value) : Holder → Value | .deque => v | .iter => .record [v]
 def Holder.owner (k : Holder) (v : Ring α) := k.wrap v.owner
 
@@ -22,12 +21,6 @@ structure Operation where
   side : Side
   deriving DecidableEq
 namespace Operation
-def all : List Operation := [⟨.deque,.front⟩,⟨.deque,.back⟩,⟨.iter,.front⟩,⟨.iter,.back⟩]
-theorem covers (q : Operation) : q ∈ all := by rcases q with ⟨_ | _,_ | _⟩ <;> decide
-def name : Operation → String
-  | ⟨.deque,s⟩ => "pop_" ++ s.name
-  | ⟨.iter,.front⟩ => "into_next"
-  | ⟨.iter,.back⟩ => "into_next_back"
 def owner (q : Operation) (r : Request α) := q.kind.owner r.deq
 def updated (q : Operation) (r : Request α) := r.deq.pop q.side
 def returned (q : Operation) (r : Request α) := q.kind.owner (q.updated r)
@@ -45,10 +38,6 @@ theorem no (q : Operation) (r : Request α) : q.observed r = none ↔ r.deq.len 
   · simp [observed,z,Ring.empty_observation z]
   · simp [observed,z,Ring.live_observation z]
 end Operation
-
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  shape : proc.decl.args.map (fun x => (x.ty,x.live)) = Adapter.formals q.kind.ty 0
-  worker : Implementation (q.spec (α:=UInt64) (some .pair)) p proc
 
 end Pop
 

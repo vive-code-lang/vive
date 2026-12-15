@@ -13,8 +13,6 @@ open Adapter
 inductive Operation where | truncate | clear | resize
   deriving DecidableEq
 namespace Operation
-def all : List Operation := [.truncate,.clear,.resize]
-def name : Operation → String | .truncate => "truncate" | .clear => "clear" | .resize => "resize"
 def arity : Operation → Arity | .truncate => .one | .clear => .zero | .resize => .two
 def kind : Operation → Kind | .resize => .resize | _ => .cut
 def input (q : Operation) (r : Offer α) := if q = .clear then {r with a := 0} else r
@@ -46,8 +44,6 @@ theorem properties (q : Operation) (r : Offer α) :
       simp [eq,mem,held,r.valid]
     · exact ⟨(success h).1,(success h).2.1⟩
 end Operation
-
-abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) := ScalarCall false q.arity (q.spec (α:=UInt64)) p proc
 
 namespace Public
 private def accepted (q : Operation) (r : Offer α) := (q.after r).ok
@@ -130,9 +126,6 @@ def paths [DecidableEq Instr] (p : Checked) (q : Operation) : Cases (q.spec (α:
         return h.1 ▸ h.2 ▸ summary q b c
       none}
 end Public
-
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  ScalarCall.certify? (Public.paths p q) proc false q.arity
 
 end Resize
 

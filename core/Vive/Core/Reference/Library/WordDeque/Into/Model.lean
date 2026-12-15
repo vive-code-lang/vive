@@ -12,12 +12,9 @@ namespace Into
 open Adapter
 
 abbrev owned (v : Ring α) := Pop.Holder.iter.owner v
-abbrev ty := Pop.Holder.iter.ty
 inductive Operation where | construct | len | discard
   deriving DecidableEq
 
-def Operation.all : List Operation := [.construct,.len,.discard]
-def Operation.name : Operation → String | .construct => "into_iter" | .len => "into_len" | .discard => "release_into"
 def Operation.args (q : Operation) (v : Ring α) :=
   if q = .construct then #[some v.owner,none] else #[some (owned v),none,none]
 def Operation.output (v : Ring α) : Operation → Slots
@@ -35,16 +32,6 @@ theorem disposed_word (r : Request) : disposed r = r.deq.disposed r.mem := by
 
 def Operation.final (q : Operation) (r : Request α) := if q = .discard then disposed r else r.mem
 def Operation.spec (q : Operation) (r : Request α) : Call := ⟨q.args r.deq,r.mem,r.policy,r.deq.len,true,q.output r.deq,q.final r⟩
-
-def shape (q : Operation) (proc : CheckedProc) :=
-  let args := proc.decl.args.map fun x => (x.ty,x.live)
-  match q,args with
-  | .construct,[(.named "Deque" [.word],true),(.named _ [],false)] => true
-  | .len,_ | .discard,_ => args == Adapter.formals ty 0
-  | _,_ => false
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  formals : shape q proc
-  worker : Implementation (q.spec (α:=UInt64)) p proc
 
 end Into
 

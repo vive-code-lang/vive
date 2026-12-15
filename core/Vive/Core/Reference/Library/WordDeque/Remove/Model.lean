@@ -27,7 +27,6 @@ def shifted (r : Request α) := (cut r).contract (side r)
 def result (r : Request α) := if active r then shifted r else r.deq
 def spec (r : Request α) : Call :=
   ⟨r.args false .one,r.mem,r.policy,units r,true,r.extracted .one (result r).owner (observed r),r.mem⟩
-abbrev Certificate (p : Checked) (proc : CheckedProc) := ScalarCall false .one (spec (α:=UInt64)) p proc
 variable {r : Request α}
 
 theorem capacity (ok : active r) : 0 < r.deq.cap := by have := r.valid.bound; unfold active at ok; omega

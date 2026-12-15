@@ -26,9 +26,6 @@ def paths (p : Checked) : Cases (spec (α:=α)) Route Mark (Payload Mark State) 
   meaning := meaning
   reader s := reader s p
 
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) :=
-  ScalarCall.certify? (paths p) proc false .zero
-
 end Contiguous
 
 end Vive.Core.Reference.Library.WordDeque

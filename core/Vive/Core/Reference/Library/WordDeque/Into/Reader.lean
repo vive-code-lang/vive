@@ -78,7 +78,4 @@ def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) :
   meaning _ _ := by cases q <;> rfl
   reader := reader p
 
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  if h : shape q proc then ((cases_ p q).certify? proc).map (Certificate.mk h) else none
-
 end Vive.Core.Reference.Library.WordDeque.Into

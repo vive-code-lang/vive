@@ -77,8 +77,6 @@ theorem contiguous (h : v.Valid) :
   exact ⟨h.relocated (Nat.le_refl _) h.fits here,run,rfl,rfl⟩
 
 def spec (r : Request α) := r.call false .zero (some (result r.deq).owner) (some 0) r.mem 0
-abbrev Certificate (p : Checked) (proc : CheckedProc) := ScalarCall false .zero (spec (α:=UInt64)) p proc
-
 end Contiguous
 
 end Vive.Core.Reference.Library.WordDeque

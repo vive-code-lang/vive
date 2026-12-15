@@ -98,11 +98,6 @@ def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases (q.spec (α
   meaning := meaning q
   reader := reader p
 
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  if h : proc.decl.args.map (fun x => (x.ty,x.live)) = formals then
-    ((cases_ p q).certify? proc).map (Certificate.mk h)
-  else none
-
 end Iter
 
 end Vive.Core.Reference.Library.WordDeque

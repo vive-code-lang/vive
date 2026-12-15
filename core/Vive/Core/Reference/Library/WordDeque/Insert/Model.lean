@@ -16,9 +16,6 @@ variable {r : Offer α}
 
 inductive Operation where | push (side : Side) | insert
   deriving DecidableEq
-def Operation.all : List Operation := [.push .front,.push .back,.insert]
-theorem Operation.covers (q : Operation) : q ∈ Operation.all := by rcases q with (_ | _) | _ <;> decide
-def Operation.name : Operation → String | .push s => "push_" ++ s.name | .insert => "insert"
 def Operation.arity : Operation → Arity | .push _ => .one | .insert => .two
 def Operation.index (r : Offer α) : Operation → Nat | .push s => r.deq.holeIndex s | .insert => r.a.toNat
 def Operation.remaining (q : Operation) (r : Offer α) := r.deq.len-q.index r
@@ -54,9 +51,6 @@ def Operation.spec (q : Operation) (r : Offer α) : Adapter.Call :=
   let frame := fun (v : Ring α) => q.frame (some v.owner) (word r.a) (some (Resident.value r.item))
   ⟨frame r.deq none none,r.mem,r.policy,q.units r,true,
     frame o.deq (word (if o.ok then 0 else 1)) (word 0),o.mem⟩
-abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) :=
-  ScalarCall false q.arity (q.spec (α:=UInt64)) p proc
-
 theorem Operation.added (q : Operation) (r : Offer α) (yes : (q.result r).ok) :
     let v := (q.result r).deq
     q.valid r ∧ v.Valid ∧ v.len = r.deq.len+1 ∧ v.items = r.deq.items.insertIdx (q.index r) r.item := by

@@ -12,8 +12,6 @@ open Adapter
 inductive Query where | len | capacity | get | release
   deriving DecidableEq
 
-def Query.all : List Query := [.len,.capacity,.get,.release]
-def Query.name : Query → String | .len => "len" | .capacity => "capacity" | .get => "get" | .release => "release"
 def Query.arity : Query → Arity | .get => .one | _ => .zero
 def Query.shared (q : Query) := decide (q ≠ .release)
 def Query.value (r : Request) : Query → Option UInt64
@@ -22,8 +20,6 @@ def Query.value (r : Request) : Query → Option UInt64
 def Query.owner (q : Query) (r : Request) := if q.shared then some r.deq.view else none
 def Query.final (q : Query) (r : Request) := if q.shared then r.mem else r.deq.disposed r.mem
 def Query.spec (q : Query) (r : Request) := r.call q.shared q.arity (q.owner r) (q.value r) (q.final r) 0
-abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Query) := ScalarCall q.shared q.arity q.spec p proc
-
 inductive Mark where | head | index | len | cap | sum | bucket | item
   deriving DecidableEq
 variable {α : Type} [Resident α]

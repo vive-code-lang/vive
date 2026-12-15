@@ -14,7 +14,6 @@ open Adapter
 inductive Operation where | left | right
   deriving DecidableEq
 def Operation.all : List Operation := [.left,.right]
-def Operation.name : Operation → String | .left => "rotate_left" | .right => "rotate_right"
 def Operation.reverse : Operation → UInt64 | .left => 0 | .right => 1
 def Operation.cut (n k : Nat) : Operation → Nat | .left => k | .right => n-k
 def Operation.other (n k : Nat) : Operation → Nat | .left => n-k | .right => k

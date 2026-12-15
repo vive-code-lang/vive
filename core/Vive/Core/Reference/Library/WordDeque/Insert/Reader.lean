@@ -74,9 +74,6 @@ def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases (q.spec (α
   meaning := meaning q
   reader := reader p q
 
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  ScalarCall.certify? (cases_ p q) proc false q.arity
-
 end Insert
 
 end Vive.Core.Reference.Library.WordDeque

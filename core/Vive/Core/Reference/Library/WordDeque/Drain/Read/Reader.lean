@@ -84,8 +84,6 @@ private def paths [DecidableEq Instr] (p : Checked) (s : Side) (spec_ : Context 
 
 def lenPaths [DecidableEq Instr] (p : Checked) := paths p .front (length (α:=α)) (fun _ => lenPattern) (fun _ _ => rfl)
 
-def length? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Implementation (length (α:=α)) p proc) :=
-  (lenPaths p).certify? proc
 def next? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (s : Side) (f : Option Collection.Dense.Edit.Format) :
     Option (Implementation (advance (α:=α) s f) p proc) :=
   let c := paths p s (advanceRaw s) (pattern α s) (meaning s)

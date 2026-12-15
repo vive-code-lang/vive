@@ -135,8 +135,6 @@ theorem Operation.full (q : Operation) (r : Request α) (h : r.deq.cap = r.deq.l
 
 def Operation.spec (q : Operation) (r : Request α) :=
   r.call false .one (some (q.result r).owner) (if enabled r then some 0 else none) r.mem (q.work r)
-abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) := ScalarCall false .one (q.spec (α:=UInt64)) p proc
-
 end Rotate
 
 end Vive.Core.Reference.Library.WordDeque

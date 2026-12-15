@@ -21,9 +21,6 @@ def cut (r : Request α) := r.deq.image.take (bucket r)
 def wraps (r : Request α) := decide (r.deq.head+1 = r.deq.cap)
 
 namespace Operation
-def all : List Operation := [.swap,.remove .front,.remove .back]
-theorem covers (q : Operation) : q ∈ all := by rcases q with _ | (_ | _) <;> decide
-def name : Operation → String | .swap => "swap" | .remove s => "swap_remove_" ++ s.name
 def arity : Operation → Arity | .swap => .two | _ => .one
 def second (r : Request α) : Operation → Nat | .swap => r.b.toNat | .remove s => r.deq.endIndex s
 def endpoint (q : Operation) (r : Request α) := r.deq.pos (q.second r)
@@ -75,8 +72,6 @@ theorem final_head (r : Request α) (q : Operation) (h : q.eligible r) :
     simpa [done,Ring.swapRemove,Ring.shortened,Ring.shift,wraps] using r.valid.next_head (by omega)
   · rfl
 end Operation
-abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) := ScalarCall false q.arity (q.spec (α:=UInt64)) p proc
-
 structure Tags where
   first : Bool
   second : Bool

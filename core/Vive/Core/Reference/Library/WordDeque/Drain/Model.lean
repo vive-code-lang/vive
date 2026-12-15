@@ -47,28 +47,6 @@ def finish (r : Context α) : Call := ⟨#[some r.d.owner,none],r.mem,r.policy,r
 def discard (r : Context α) : Call :=
   ⟨#[some r.d.owner,none,none],r.mem,r.policy,releaseCost r.d,true,#[none,word 0,word 0],releaseMem r⟩
 
-inductive Operation where | create | len | next (s : Side) | finishEmpty | release
-  deriving DecidableEq
-def Operation.all : List Operation := [.create,.len,.next .front,.next .back,.finishEmpty,.release]
-theorem Operation.covers (q : Operation) : q ∈ all := by rcases q with _ | _ | (_ | _) | _ | _ <;> decide
-def Operation.name : Operation → String
-  | .create => "drain" | .len => "drain_len" | .next .front => "drain_next" | .next .back => "drain_next_back"
-  | .finishEmpty => "drain_finish_empty" | .release => "release_drain"
-def Operation.Input (α : Type) [Resident α] : Operation → Type | .create => Request α | _ => Context α
-def Operation.spec : (q : Operation) → q.Input α → Call
-  | .create => start | .len => length | .next s => advance s (some .pair) | .finishEmpty => finish | .release => discard
-def Operation.shape (q : Operation) (proc : CheckedProc) :=
-  let args := proc.decl.args.map fun x => (x.ty,x.live)
-  match q,args with
-  | .create,[(.named "Deque" [.word],true),(.word,true),(.word,true),(.named _ [],false)] => true
-  | .finishEmpty,[(.named "DequeDrain" [.word],true),(.named _ [],false)] => true
-  | .len,_ => args == Adapter.formals (.ref Cursor.ty) 0
-  | .next _,_ | .release,_ => args == Adapter.formals Cursor.ty 0
-  | _,_ => false
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  formals : q.shape proc
-  worker : Implementation (q.spec (α:=UInt64)) p proc
-
 end Drain
 
 end Vive.Core.Reference.Library.WordDeque

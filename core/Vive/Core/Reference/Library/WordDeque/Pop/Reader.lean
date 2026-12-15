@@ -93,11 +93,6 @@ def read? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation)
   | none => paths.certify? proc
   | some form => form.read? paths (fun _ _ => ⟨_,rfl⟩) proc
 
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  if h : proc.decl.args.map (fun x => (x.ty,x.live)) = Adapter.formals q.kind.ty 0 then
-    (read? p proc q (some .pair)).map (Certificate.mk h)
-  else none
-
 end Pop
 
 end Vive.Core.Reference.Library.WordDeque

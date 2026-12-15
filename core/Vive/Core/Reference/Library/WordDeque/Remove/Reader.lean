@@ -106,9 +106,6 @@ def cases_ [DecidableEq Instr] (p : Checked) : Cases (spec (α:=α)) Case Mark (
   pattern := pattern α
   meaning := meaning
   reader := reader p
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) :=
-  ScalarCall.certify? (cases_ p) proc false .one
-
 end Remove
 
 end Vive.Core.Reference.Library.WordDeque

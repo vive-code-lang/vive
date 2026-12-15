@@ -11,8 +11,6 @@ open Adapter
 
 inductive Operation where | reserve | exact
   deriving DecidableEq
-def Operation.all : List Operation := [.reserve,.exact]
-def Operation.name : Operation → String | .reserve => "reserve" | .exact => "reserve_exact"
 def Operation.exactly (q : Operation) := q == .exact
 def Operation.result (q : Operation) (r : Request α) := Reserve.result r q.exactly
 
@@ -21,7 +19,6 @@ def Operation.spec (q : Operation) (raw : Bool) (r : Request α) : Call :=
   let o := q.result r
   if raw then ⟨params r.deq r,r.mem,r.policy,0,o.ok,params o.deq r,o.mem⟩
   else r.call false .one (some o.deq.owner) (if o.ok then some 0 else none) o.mem 0
-abbrev Certificate (p : Checked) (proc : CheckedProc) (q : Operation) := ScalarCall false .one (q.spec (α:=UInt64) false) p proc
 abbrev Worker (p : Checked) (proc : CheckedProc) (q : Operation) (α : Type := UInt64) [Resident α] :=
   Implementation (q.spec (α:=α) true) p proc
 
@@ -64,8 +61,6 @@ def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (raw : Bool) : Case
     cases s <;> cases raw <;> rfl
   reader := reader p q
 
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) :=
-  ScalarCall.certify? (cases_ p q false) proc false .one
 def worker? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation)
     (α : Type := UInt64) [Resident α] : Option (Reserve.Worker p proc q α) :=
   (cases_ p q true).certify? proc
