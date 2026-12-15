@@ -400,7 +400,7 @@ private def loopCase : IO Unit := do
     let .running _ := apply 0 | throw (IO.userError "loop left the resetting lap")
     let .returned true out := apply (2^64-1) | throw (IO.userError "loop failed to return")
     unless (out 1).bind Cell.contents == some 23 do throw (IO.userError "incorrect result after the final lap")
-  let wrong := text.replace "continue;" "goto L12;"
+  let wrong := text.replace "L11: goto L2;" "L11: goto L12;"
   let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing mutated loop worker")
   if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an early loop exit")
 
