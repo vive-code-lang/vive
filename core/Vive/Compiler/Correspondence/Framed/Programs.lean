@@ -132,6 +132,8 @@ structure Environment where
   program : Program := {}
   columns : Surface.Frame.Tables := {}
   choiceLenders? : Option Surface.Frame.ChoiceLenders := none
+  /-- Producer types seen while tracing lenders in one lexical scope. -/
+  lenderTypes? : Option (List (Surface.Expr × String)) := none
 
 abbrev Read := ReaderT Context (StateT Environment (Except String))
 

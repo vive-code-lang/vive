@@ -398,6 +398,11 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     window.open site false dst
   {scalar e selected with window? := some window, scalarWindow? := some resolve}
 
+private def rememberLender (e : Expr) (ty : String) : Read String := do
+  if let some seen := (← get).lenderTypes? then
+    modify fun st => {st with lenderTypes? := some ((e,ty) :: seen)}
+  return ty
+
 /-- A producer's declared result can supply type context before the
     ordered reader evaluates its operands. Derive generic evidence
     from the same written and inferred inputs as the call reader. -/
@@ -416,7 +421,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let hints := operandHints (← read) (← get)
   let operands : Read (List Input) := do return (← liftM (callee.arguments args)).actuals
   let some ty ← hints.producedType? (← get).scope.names.place callee.signature operands | return ← typeFor e
-  return ty
+  rememberLender e ty
 
 private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : Site) (test : Term)
     (yes no : Input) (out : String) (kind : Option String) : Read String := do
@@ -424,8 +429,10 @@ private def selectValue (lenderType : Expr → Read String) (e : Expr) (site : S
   let some ty := kind.filter calls.reborrows | conditional site test yes no out
   let prior := (← get).choiceLenders?
   let hints : Surface.Frame.OperandHints Read Expr := ⟨operandContext (← read) (← get),id,lenderType⟩
-  let some p ← hints.choiceLenders? prior e out (Surface.Frame.unanchored ty)
-    lenderCall? (temporary ·) | conditional site test yes no out
+  modify fun st => {st with lenderTypes? := some []}
+  let plan ← hints.choiceLenders? prior e out (Surface.Frame.unanchored ty) lenderCall? (temporary ·)
+  modify fun st => {st with lenderTypes? := none}
+  let some p := plan | conditional site test yes no out
   let arm := fun (arg : Input) => do
     let some arm := p.arms.lookup arg.term.site | arg.readAs (some out)
     unless arm.aliases.isEmpty do
@@ -447,7 +454,8 @@ private def invokeTerm (lenderType : Expr → Read String) (e : Expr) (t : Token
     let hint := do
       if let some ty ← heldDescriptor? e then return ty.spelling
       let [_,a,b] := inputs | throw "expected a ternary conditional"
-      (operandContext (← read) (← get)).choiceType a.term b.term (← a.typeHint true) (← b.typeHint true)
+      let ty ← (operandContext (← read) (← get)).choiceType a.term b.term (← a.typeHint true) (← b.typeHint true)
+      rememberLender e ty
     let receive := fun (expected dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       let context := (← dst.mapM typeOf).join <|> expected
@@ -601,7 +609,10 @@ termination_by sizeOf e
 
 /-- Inspect a lender through the same fold and supplied paths as any
     operand. A type hint never enters the choice's value continuation. -/
-private def lenderType (paths? : Paths) (e : Expr) := (fold paths? typeFor e).toInput.typeHint true
+private def lenderType (paths? : Paths) (e : Expr) : Read String := do
+  let producer := match e with | .propagate _ x => x | _ => e
+  if let some ty := (← get).lenderTypes?.bind (·.lookup producer) then return ty
+  (fold paths? typeFor e).toInput.typeHint true
 
 def term (paths? : Paths) := fold paths? (lenderType paths?)
 
