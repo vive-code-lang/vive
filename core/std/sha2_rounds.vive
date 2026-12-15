@@ -9,7 +9,10 @@ pub family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, 
 
   namespace {prefix}
     fn rotate value count -> rotated
-      v := u{width}.from_bits(value)
+      static if width == 64
+        v := value
+      static else
+        v := u{width}.from_bits(value)
       return word(v >> count | v << (width - count)) & mask
 
     fn sigma value form -> result
@@ -37,9 +40,12 @@ pub family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, 
       static size := if wide then 64 else 32
       let a b c d e f g h
       let w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15
-      static for index, field in [a b c d e f g h]
+      # Reading each last word first establishes the bound for all earlier loads.
+      h = state.u{size}be[@7 << shift]
+      static for index, field in [a b c d e f g]
         field = state.u{size}be[@index << shift]
-      static for index in ..16
+      w15 = ring.u{size}be[@15 << shift]
+      static for index in ..15
         w{index} = ring.u{size}be[@index << shift]
       i := 0
       while i < rounds

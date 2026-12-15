@@ -900,6 +900,11 @@ the state and leaves the final sixteen schedule words in the block.
 | [`std.sha256_rounds`](sha256_rounds.vive) | `sha256_compress_words(state, block)?` | 32 | 64 |
 | [`std.sha512_rounds`](sha512_rounds.vive) | `sha512_compress_words(state, block)?` | 64 | 128 |
 
+If the state or block is too short, SHA-2 compression refuses before
+changing either view. For the portable SHA-512 worker’s agreement with
+the selected Reference graph, read `renderedViews` in the output of
+`./vive coverage core/std/sha512_rounds.vive sha512_compress_words`.
+
 Initialize the chaining words before the first block and pad the message
 before its last compression. For incremental input, [`ShaStream`](sha_stream.vive)
 keeps a byte count and pending block in the caller's context. The
