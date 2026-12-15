@@ -4,6 +4,12 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 499 / contract 511 — Supplied worker headings and capture proofs
+
+Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001), a closure can receive its heading or a `:=` or `=>` token through a syntax input. Review the requested types and signatures in the file that supplied the heading. Its default keeps the inputs visible at the point of definition.
+
+For VC-008, Lean clients that construct [`Interleaving.Worker`](../../proofs/lean/README.md) directly must supply `formal` before `first`. Use `⟨inputs p q, rfl⟩` or a row proved equal to those inputs. The capture guarantees and Vive source are unchanged.
+
 ## Draft 498 / contract 510 — Shared row selection and UTF-8 cursors
 
 For VC-002 and VC-005, a [call or tuple](../../core/spec/SPEC.md#byte-windows-and-call-arguments) selects an indexed row once when disjoint field windows include an edit. Later siblings using the same index name keep the first selection. Use distinct locals for deliberately different indices. Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001), review requests for catalogs, members and types supplied by a caller’s column even when a nested statement row rebinds the input. Declare `read ctx:word` if callers rely on a generic helper preserving `ctx`. When the grant depends on checking a generic forwarding path in an unreachable block, publish the wrapper with `--body hold`.
@@ -11318,3 +11324,5 @@ Interface review at `43c3733dad6f8ab5bd38ecb2e2ca10ffa6707619`: Reviewed the pro
 Interface review at `56ff780ae2346e38ddec2940c3681ced0ba33517`: Reviewed shared typed row selection, package read grants and publisher identities, byte searches, table and arithmetic plans, and native clients on both CPU targets.
 
 Interface review at `3011b148bd368a8f22764e1f9d5ab343adf632cf`: Reviewed the slot-derived window cache in the typing proofs and resolved worker markers in the draft migration tool. The current language and contracts are unchanged.
+
+Interface review at `1adc522f3b9ca303a67aa874c7f23d59da2d8ffd`: Reviewed supplied local worker headings, generated editor references, borrowed numeric and callback migration, capture witnesses, loop discovery, and wider native proof readers.

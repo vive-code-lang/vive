@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "3011b148bd368a8f22764e1f9d5ab343adf632cf",
+  "reviewed_commit": "1adc522f3b9ca303a67aa874c7f23d59da2d8ffd",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed the slot-derived window cache in the typing proofs and resolved worker markers in the draft migration tool. The current language and contracts are unchanged.",
+  "review_reason": "Reviewed supplied local worker headings, generated editor references, borrowed numeric and callback migration, capture witnesses, loop discovery, and wider native proof readers.",
   "paths": [
     ".github/workflows/",
     "Makefile",
@@ -2094,6 +2094,7 @@
     "proofs/lean/ViveProofs/Renderer/IntegerSource/Emission.lean",
     "proofs/lean/ViveProofs/Renderer/IntegerSource/Expressions.lean",
     "proofs/lean/ViveProofs/Renderer/IntegerSource/Plan.lean",
+    "proofs/lean/ViveProofs/Renderer/IntegerSource/Sequence.lean",
     "proofs/lean/ViveProofs/Renderer/Lexer/Decimal.lean",
     "proofs/lean/ViveProofs/Renderer/Lexer/Pieces.lean",
     "proofs/lean/ViveProofs/Renderer/Lexer/Symbols.lean",
