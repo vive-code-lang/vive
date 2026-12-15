@@ -31,9 +31,9 @@ structure Encoding : Prop where
   startFn : Projection.control ("#if " ++ oldGcc) = some (.expression oldGcc)
   startLoop : Projection.control ("#if " ++ clang) = some (.expression clang)
   otherLoop : Projection.control ("#if " ++ newGcc) = some (.expression newGcc)
-  functionText : Projection.grammar.special noVectorFn = false
-  clangText : Projection.grammar.special noVectorClang = false
-  gccText : Projection.grammar.special noVectorGcc = false
+  functionText : Projection.special noVectorFn = false
+  clangText : Projection.special noVectorClang = false
+  gccText : Projection.special noVectorGcc = false
 
 private def confirm (p : Prop) [Decidable p] : Option (PLift p) :=
   if h : p then some ⟨h⟩ else none
@@ -44,9 +44,9 @@ def encoding : Option (PLift Encoding) := do
   let ⟨startFn⟩ ← confirm (Projection.control ("#if " ++ oldGcc) = some (.expression oldGcc))
   let ⟨startLoop⟩ ← confirm (Projection.control ("#if " ++ clang) = some (.expression clang))
   let ⟨otherLoop⟩ ← confirm (Projection.control ("#if " ++ newGcc) = some (.expression newGcc))
-  let ⟨functionText⟩ ← confirm (Projection.grammar.special noVectorFn = false)
-  let ⟨clangText⟩ ← confirm (Projection.grammar.special noVectorClang = false)
-  let ⟨gccText⟩ ← confirm (Projection.grammar.special noVectorGcc = false)
+  let ⟨functionText⟩ ← confirm (Projection.special noVectorFn = false)
+  let ⟨clangText⟩ ← confirm (Projection.special noVectorClang = false)
+  let ⟨gccText⟩ ← confirm (Projection.special noVectorGcc = false)
   return ⟨before14,since14,startFn,startLoop,otherLoop,functionText,clangText,gccText⟩
 
 structure Marked where

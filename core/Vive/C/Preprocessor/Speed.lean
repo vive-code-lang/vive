@@ -59,7 +59,7 @@ structure Table (expr : String) where
 
 def Table.pick (t : Table expr) (fast : Bool) := if fast then t.hot else t.cold
 
-def inspect (expr : String) : Option (Table expr) :=
+private def parse (expr : String) : Option (Table expr) :=
   match lex : Preprocessor.tokenize expr with
   | none => none
   | some ts => do
@@ -70,6 +70,21 @@ def inspect (expr : String) : Option (Table expr) :=
         return ⟨cold,hot,⟨ts,lex,h.down⟩,a,ok.1,ok.2,b⟩
       else none
     | _,_ => none
+
+abbrev condition := "defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
+
+private def ordinary := parse condition
+
+/-- A leading query of a different target macro cannot satisfy `Only`. -/
+private def foreignMacro (expr : String) :=
+  let first := expr.toSubstring.dropWhile (fun c => c == '(' || c == '!' || c.isWhitespace)
+  if (first.take 8).toString != "defined(" then false else
+  let id := ((first.drop 8).trimLeft.takeWhile fun c => c.isAlphanum || c == '_').toString
+  !id.isEmpty && id != optimized && id != size
+
+/-- Reuse the validated table for the ordinary worker condition. -/
+def inspect (expr : String) : Option (Table expr) :=
+  if same : condition = expr then same ▸ ordinary else if foreignMacro expr then none else parse expr
 
 theorem Table.valid (t : Table expr) (settings : Settings) (d : Defines) :
     test settings d expr = some (t.pick (enabled d)) := by

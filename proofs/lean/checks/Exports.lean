@@ -298,6 +298,13 @@ run_cmd
         | throwError "missing motion result"
       unless Exports.hostResult 0 true out == some expected do throwError "incorrect hoisted word"
   let raw ← IO.ofExcept (req.emit t.input "mix")
+  let changed := fun condition =>
+    let directive := "#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n"
+    let definitions := raw.unit.definitions.map (·.replace directive ("#if " ++ condition ++ "\n"))
+    Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix"
+      (.ok {raw with unit := {raw.unit with definitions}}) (Thunk.pure (.ok c.cold.target))
+  let _ ← IO.ofExcept (changed "!(!defined(__OPTIMIZE__) || defined(__OPTIMIZE_SIZE__))")
+  if (changed "defined(__OPTIMIZE__)").isOk then throwError "ignored the size macro"
   for (before,after_) in [("goto L4_motion_init;","goto L4_motion_lap_5;"),("+= UINT64_C(40);","+= UINT64_C(39);")] do
     let definitions := raw.unit.definitions.map (·.replace before after_)
     let edited := {raw with unit := {raw.unit with definitions}}

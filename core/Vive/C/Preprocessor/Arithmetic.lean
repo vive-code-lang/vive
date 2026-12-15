@@ -50,7 +50,7 @@ def relevant := Projection.relevantWith (pick false)
 def select (use_ : Bool) := Projection.applyIf relevant (pick use_)
 
 theorem body (hit : select use_ text = some output) : output = text ∨
-    ∃ t : Tree, t.lines = text.splitOn "\n" ∧
+    ∃ t : Tree, t.lines = (Source.Rows.fields text).toList ∧
       String.intercalate "\n" (Projection.reduce (pick use_) t).lines = output ∧
       ∀ cfg defs, enabled defs = use_ → Projection.active cfg defs (Projection.reduce (pick use_) t) = Projection.active cfg defs t := by
   rcases Projection.parsed hit with same | ⟨tree,source_,out⟩
@@ -71,8 +71,8 @@ theorem probe_eq (cfg : Settings) (defs : Defines) : probe cfg defs = pick (enab
       simp [probe,pick,Control.evaluate,evaluated]
     · simp [probe,pick,test]
 
-def specialize (use_ : Bool) := Scalar.Preprocessor.compile (select use_)
-def actual (cfg : Settings) (defs : Defines) := Scalar.Preprocessor.compile (Projection.applyIf relevant (probe cfg defs))
+def specialize (use_ : Bool) := Projection.compile (select use_)
+def actual (cfg : Settings) (defs : Defines) := Projection.compile (Projection.applyIf relevant (probe cfg defs))
 
 theorem selected (cfg : Settings) (defs : Defines) : actual cfg defs = specialize (enabled defs) := by
   rw [actual,probe_eq]
