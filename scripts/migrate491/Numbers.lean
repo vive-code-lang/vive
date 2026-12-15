@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json
+import Vive.Core.IR.TypeTraversal
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.Parser
 
@@ -345,6 +346,23 @@ def applicationTarget (t : Token) (name : String) : Compile Unit := do
   dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "application_target",.str (← get).cursor.path,at_]).compress)
   pure ()
 
+/-- Check nested tags against the selected field type. Repeating an
+    operand hint here would infer each nested record twice. -/
+private def needsReceiver (shapes : RecordShapes) (ty : Core.Ty) : Expr → Bool
+  | .propagate _ e => needsReceiver shapes ty e
+  | .call t args =>
+    t.text == "if word" || t.text == "." ||
+      ty.foldNamed (fun found n _ => found || ((shapes.lookup? n).bind (·.case? t.text)).isSome) false ||
+      args.attach.any fun a => needsReceiver shapes ty a.val
+  | _ => false
+decreasing_by
+  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
+
+/-- Draft 491 could infer a key from a peer before considering the
+    operands of a contextual record, bare tag or aggregate choice. -/
+def pinInput (s : State) (e : Expr) (ty : Core.Ty) : Bool :=
+  (ty matches .named _ (_ :: _) | .array ..) && needsReceiver s.shapes ty e
+
 /-- The draft inferred constructor arguments after unfolding aliases. A
     field could match at storage level while supplying a different key. -/
 def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
@@ -363,6 +381,9 @@ def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
     inferredField hint e field
     if field.contains '<' then
       let some stored := ctx.calls.storageType? field | continue
+      if pinInput ctx e stored then
+        pin := true
+        continue
       let raw : Core.TypeScope := {}
       if (raw.resolve ctx.calls.parameters field).toOption == some stored then continue
       -- A computed peer can lose its alias or look like a loan during inference.
@@ -373,11 +394,10 @@ def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
 
 /-- On retry, the draft could erase a lexical match such as Ignore<u8>.
     Recover all the chosen parameters from the specialized signature. -/
-private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array (Source.Formal × String)) :
-    Compile Bool := do
+private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array (Source.Formal × String))
+    (pinInputs : Bool) : Compile Bool := do
   let s := (← get).calls
-  let some aliases := s.aliasScope | return false
-  unless resolved.typeParams.isEmpty do return false
+  if c.typeParams.isEmpty || !resolved.typeParams.isEmpty then return false
   -- A vacant output can carry an applied alias just like a live input.
   let declaredType := fun (f : Source.Formal) =>
     unanchored ((f.type <|> c.frame.resultType f.name).getD "word")
@@ -385,7 +405,7 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
     let ty := declaredType f
     !c.typeParams.contains ty && needsTypeArgument c.typeParams ty
   if nested.isEmpty then return false
-  let .ok scope := aliases.get | return false
+  let scope := s.typeScope
   let raw : Core.TypeScope := {}
   let bindings := fun (f : Source.Formal) (ty : String) => do
     let declared ← raw.resolve c.typeParams (declaredType f)
@@ -413,7 +433,7 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
   let retain := differs && outputs.any fun (f,g) => f.type != g.type
   let env := if differs then actual else chosen
   let some args := c.typeParams.mapM fun n => (env.lookup n).map Core.Ty.spelling | return false
-  let pin := differs || nested.any fun (f,ty) =>
+  let pin := pinInputs || differs || nested.any fun (f,ty) =>
     let bs := (bindings f ty).toOption.getD []
     let declared := declaredType f
     -- An inferred field may have supplied just the storage type,
@@ -457,8 +477,8 @@ def inferredChoice (hint : Expr → Compile String) (e : Expr) (ty : String) (de
 /-- An erased result can retain a different lexical argument at the caller.
     A selected ordinary worker supplies the other cases of the same binding. -/
 def aliasArguments (t : Token) (c resolved : Callable) (evidence : Array (Source.Formal × String))
-    (targets : Option (Array (Option (Token × Bool)))) : Compile Unit := do
-  let retain ← typeArguments t c resolved evidence
+    (targets : Option (Array (Option (Token × Bool)))) (pinInputs : Bool := false) : Compile Unit := do
+  let retain ← typeArguments t c resolved evidence pinInputs
   if let some slots := targets then
     for f in resolved.successResults, slot in slots do
       if let some (dest,lexical) := slot then

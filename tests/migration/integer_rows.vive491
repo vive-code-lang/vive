@@ -48,6 +48,17 @@ static for name K Size in [byte_result u8 u16, half_result u16 word]
     out := 0
     expand Forward tag saved out
     return out
+record Entry<T> pair:Pair<T> value:T derive copy forget
+fn width<T>(item:T):word => sizeof<T>()
+fn forward<T>(x:T):T => x
+private fn size_at<T>(pair:Pair<T>, n:T):word => sizeof<T>()
+fn selected_width(flag:bool):word
+  x:u8 := 255
+  item := Entry(if flag then Pair(x,x) else Pair(255,255),255).value
+  second := Entry((if flag then Pair(x,x) else Pair(255,255))?,255).value
+  guard width(item)? == 8 && width(second)? == 8
+  return size_at(.(x,x),forward(255)?)?
+
 record Tagged<T> tag:Mark<T> value:T derive copy forget
 record Measure<I> small large:Mark<I> value:I derive copy forget
 record Batch<I> first last:Mark<I>[1] value:I derive copy forget
@@ -107,4 +118,5 @@ pub fn main():word
   static for K expected in [Tagged 256, Raw 0]
     entry := K(tag,255)?
     guard word(entry.value +% 1) == expected
+  guard selected_width(true)? == 8 && selected_width(false)? == 8
   return narrow(1)? + narrow(256)?
