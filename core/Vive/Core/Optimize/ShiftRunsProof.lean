@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.ShiftRuns
 import Vive.Core.ReferenceHistory
+import Vive.Core.Optimize.PatternStepsProof
 import Vive.BitCount
 
 namespace Vive.Core.ShiftRuns
@@ -94,18 +95,25 @@ private theorem write_acc (q : Loop p head) (s : Slots) (x a b : UInt64) :
     (frame q s x a).set! q.accumulator (some (.word b)) = frame q s x b := by
   simp [frame,Array.set!_eq_setIfInBounds]
 
-private theorem follow_edge (e : CheckedProc.DirectOrJump p pc target) (h : History prog policy p initial pc state) :
-    History prog policy p initial target state := by
-  cases e with
-  | stay => exact h
-  | jump hit => exact h.jump hit
+private theorem along (link : Link p pc target op) (h : History prog policy p initial pc s)
+    (ok : runOp policy s mem op = .ok ⟨true,t,mem⟩) : History prog policy p initial target t := by
+  obtain ⟨_,_,hit,edge⟩ := link
+  have next := h.op hit ok
+  cases edge with
+  | stay => exact next
+  | jump to => exact next.jump to
+
+private theorem test (q : Loop p head) (mem : Memory) (read : readArg s (.reg q.word) = .ok x)
+    (start : History prog policy p initial head s) :
+    History prog policy p initial (if x == 0 then q.finish else q.first) s := by
+  obtain ⟨_,_,_,_,_,_,hit,ok,edge⟩ := p.zeroBranch_step (policy := policy) (m := mem) q.test read
+  rw [← edge]
+  exact History.op start hit ok
 
 /-- The empty loop exits without reading or initializing the accumulator. -/
 theorem history_zero (q : Loop p head) (mem : Memory) (read : readArg s (.reg q.word) = .ok 0)
-    (start : History prog policy p initial head s) : History prog policy p initial q.finish s := by
-  apply History.op start q.test (m := mem) (out := ⟨true,s,mem⟩)
-  rw [runOp,read]
-  rfl
+    (start : History prog policy p initial head s) : History prog policy p initial q.finish s :=
+  test q mem read start
 
 /-- Starting at the recognized header, its checked scalar instructions reach
     the exact emitted exit frame with the same memory and untouched slots.
@@ -120,36 +128,27 @@ theorem history_total (q : Loop p head) (base : Slots) (mem : Memory)
     induction n with
     | zero a =>
       intro h
-      have test : runOp policy (frame q base 0 a) mem (.cmp .eq (.reg q.word) (.lit 0)) =
-          .ok ⟨true,frame q base 0 a,mem⟩ := by
-        rw [runOp, read_word q base hx]
-        rfl
-      exact History.op h q.test test
+      exact history_zero q mem (read_word q base hx 0 a) h
     | @step x seed out nz _ tail =>
       intro h
-      have test : runOp policy (frame q base x seed) mem (.cmp .eq (.reg q.word) (.lit 0)) =
-          .ok ⟨false,frame q base x seed,mem⟩ := by
-        rw [runOp, read_word q base hx]
-        simp [readArg,IR.Cmp.eval,nz,pure,Except.pure,bind,Except.bind]
-      have shift (v b : UInt64) (atShift : History prog policy p initial q.shiftPC (frame q base v b)) :
-          History prog policy p initial q.afterShift (frame q base (half v) b) := by
-        apply History.op atShift q.shift (m := mem) (out := ⟨true,frame q base (half v) b,mem⟩)
+      have shift (v b) :
+          runOp policy (frame q base v b) mem (.bin .shr q.word (.reg q.word) (.lit 1)) =
+            .ok ⟨true,frame q base (half v) b,mem⟩ := by
         rw [runOp, read_word q base hx]
         simp [readArg,half,pure,Except.pure,bind,Except.bind]
         exact write_word q base v b _
-      have bump (v b : UInt64) (atBump : History prog policy p initial q.bumpPC (frame q base v b)) :
-          History prog policy p initial q.afterBump (frame q base v (b + q.increment)) := by
-        apply History.op atBump q.bump (m := mem) (out := ⟨true,frame q base v (b + q.increment),mem⟩)
+      have bump (v b) :
+          runOp policy (frame q base v b) mem (.bin .add q.accumulator (.reg q.accumulator) (.lit q.increment)) =
+            .ok ⟨true,frame q base v (b + q.increment),mem⟩ := by
         rw [runOp, read_acc q base ha]
         simp [readArg,IR.Bin.eval,pure,Except.pure,bind,Except.bind]
         exact write_acc q base v b _
-      have first : History prog policy p initial q.first (frame q base x seed) := History.op h q.test test
+      have first : History prog policy p initial q.first (frame q base x seed) := by
+        simpa [nz] using test q mem (read_word q base hx x seed) h
       apply tail
-      rcases q.path with ⟨fst, between, back⟩ | ⟨fst, between, back⟩
-      · rw [fst] at first
-        exact follow_edge back (bump _ _ (follow_edge between (shift _ _ first)))
-      · rw [fst] at first
-        exact follow_edge back (shift _ _ (follow_edge between (bump _ _ first)))
+      rcases q.path with ⟨_,one,two⟩ | ⟨_,one,two⟩
+      · exact along two (along one first (shift _ _)) (bump _ _)
+      · exact along two (along one first (bump _ _)) (shift _ _)
   exact follow (counted_total x a q.increment) start
 
 end Vive.Core.ShiftRuns

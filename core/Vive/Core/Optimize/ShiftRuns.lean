@@ -6,56 +6,45 @@ import Vive.Core.Optimize.PatternSteps
     accumulator. Entry through a retained interior label still executes normally. -/
 namespace Vive.Core.ShiftRuns
 
-private def Path (p : CheckedProc) (head first shiftPC bumpPC afterShift afterBump : Nat) :=
-  (first = shiftPC ∧ p.DirectOrJump afterShift bumpPC ∧ p.DirectOrJump afterBump head) ∨
-  (first = bumpPC ∧ p.DirectOrJump afterBump shiftPC ∧ p.DirectOrJump afterShift head)
+/-- A successful update advances directly or through one jump. -/
+def Link (p : CheckedProc) (pc dst : Nat) (op : Op) :=
+  ∃ y n, p.code[pc]? = some (.step op y n) ∧ p.DirectOrJump y dst
 
-private def path? (p : CheckedProc) (head first shiftPC bumpPC afterShift afterBump : Nat) :
-    Option (PLift (Path p head first shiftPC bumpPC afterShift afterBump)) := do
-  let s := p.followJump afterShift
-  let b := p.followJump afterBump
-  if h : first = shiftPC ∧ s.val = bumpPC ∧ b.val = head then
-    return ⟨Or.inl ⟨h.1, h.2.1 ▸ s.property, h.2.2 ▸ b.property⟩⟩
-  if h : first = bumpPC ∧ b.val = shiftPC ∧ s.val = head then
-    return ⟨Or.inr ⟨h.1, h.2.1 ▸ b.property, h.2.2 ▸ s.property⟩⟩
-  none
+private def lap (p : CheckedProc) (start stop : Nat) (a b : Op) :=
+  ∃ mid, Link p start mid a ∧ Link p mid stop b
 
-/-- Both orders of the two independent updates count the same iterations.
-    The checked instructions and any intervening jump are part of the witness. -/
 structure Loop (p : CheckedProc) (head : Nat) where
   word : Nat
   accumulator : Nat
   increment : UInt64
   finish : Nat
   first : Nat
-  shiftPC : Nat
-  bumpPC : Nat
-  afterShift : Nat
-  afterBump : Nat
-  shiftNo : Nat
-  bumpNo : Nat
   distinct : word ≠ accumulator
-  test : p.code[head]? = some (.step (.cmp .eq (.reg word) (.lit 0)) finish first)
-  shift : p.code[shiftPC]? = some (.step (.bin .shr word (.reg word) (.lit 1)) afterShift shiftNo)
-  bump : p.code[bumpPC]? = some (.step (.bin .add accumulator (.reg accumulator) (.lit increment)) afterBump bumpNo)
-  path : Path p head first shiftPC bumpPC afterShift afterBump
+  test : p.zeroBranch? head = some (word,finish,first)
+  path :
+    let shift := Op.bin .shr word (.reg word) (.lit 1)
+    let bump := Op.bin .add accumulator (.reg accumulator) (.lit increment)
+    lap p first head shift bump ∨ lap p first head bump shift
 
-private def pair? (p : CheckedProc) (first : Nat) : Option (Nat × Nat) :=
-  match p.code[first]? with
-  | some (.step (.bin .shr ..) yes _) => some (first, (p.followJump yes).val)
-  | some (.step (.bin .add ..) yes _) => some ((p.followJump yes).val, first)
-  | _ => none
-
-def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
-  let ⟨.step (.cmp .eq (.reg x) (.lit 0)) finish first, test⟩ ← p.instruction? head | none
-  let (shiftPC,bumpPC) ← pair? p first
-  let ⟨.step (.bin .shr dst (.reg src) (.lit 1)) afterShift shiftNo, shift⟩ ← p.instruction? shiftPC | none
-  let ⟨.step (.bin .add a (.reg fromSlot) (.lit d)) afterBump bumpNo, bump⟩ ← p.instruction? bumpPC | none
-  if h : dst = x ∧ src = x ∧ fromSlot = a ∧ x ≠ a then
-    let path ← path? p head first shiftPC bumpPC afterShift afterBump
-    return { word := x, accumulator := a, increment := d, finish, first, shiftPC, bumpPC, afterShift, afterBump,
-             shiftNo, bumpNo, distinct := h.2.2.2, test, shift := by simpa only [h.1,h.2.1] using shift,
-             bump := by simpa only [h.2.2.1] using bump, path := path.down }
-  none
+def find? {p : CheckedProc} (test : p.zeroBranch? head = some (x,finish,first)) :
+    Option (Loop p head) := do
+  let ⟨.step a i _,one⟩ ← p.instruction? first | none
+  let mid := p.followJump i
+  let ⟨.step b j _,two⟩ ← p.instruction? mid.val | none
+  let tail := p.followJump j
+  if back : tail.val = head then
+    let path : lap p first head a b :=
+      ⟨mid,⟨_,_,one,mid.property⟩,⟨_,_,two,back ▸ tail.property⟩⟩
+    if a matches .bin .shr .. then complete a b (.inl path)
+    else complete b a (.inr path)
+  else none
+where
+  complete (s b : Op) (path : lap p first head s b ∨ lap p first head b s) :
+      Option (Loop p head) := do
+    let .bin .shr dst (.reg src) (.lit 1) := s | none
+    let .bin .add a (.reg srcA) (.lit d) := b | none
+    if h : dst = x ∧ src = x ∧ srcA = a ∧ x ≠ a then
+      return ⟨x,a,d,finish,first,h.2.2.2,test,by simpa only [h.1,h.2.1,h.2.2.1] using path⟩
+    none
 
 end Vive.Core.ShiftRuns

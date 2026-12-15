@@ -64,7 +64,14 @@ private def appendPatterns (info : Info p) (sites : Array Nat)
         loops := loops.insert pc (offer info pc (.repeatStore row)
           {scalar := {stores := 1, branches := 1}, grouped := {stores := 1}, lanes := 8})
       continue
-    let .step (.cmp cmp (.reg _) limit) yes no := ins | continue
+    let .step (.cmp cmp first _) yes no := ins | continue
+    if let some ⟨(_,_,_), test⟩ := (p.zeroBranch? pc).attach then
+      if let some row := ShiftRuns.find? test then
+        loops := loops.insert pc (offer info pc (.countShifts row)
+          {scalar := {arithmetic := 2, branches := 1}, entry := {arithmetic := 1}})
+      else if let some row := ByteMoveRuns.find? test then
+        loops := loops.insert pc (offer info pc (.move row) move)
+    let .reg _ := first | continue
     match cmp with
     | .lt =>
       if let some row := PackedPredicate.plan? p pc then
@@ -75,13 +82,7 @@ private def appendPatterns (info : Info p) (sites : Array Nat)
         offers := offers.push (offer info pc (.copy ⟨pc,row⟩)
           {scalar := {loads := 1, stores := 1, branches := 2}, grouped := {loads := 1, stores := 1}
            entry := {branches := 2, calls := 1}, lanes := 8, addedInstructions := 3})
-    | .eq =>
-      if limit == .lit 0 then
-        if let some row := ShiftRuns.find? p pc then
-          loops := loops.insert pc (offer info pc (.countShifts row)
-            {scalar := {arithmetic := 2, branches := 1}, entry := {arithmetic := 1}})
-        else if let some row := ByteMoveRuns.find? p pc then
-          loops := loops.insert pc (offer info pc (.move row) move)
+    | .eq => pure ()
     | .le => continue
     if let some row := EqualFields.prefix? p pc (if cmp matches .lt then yes else no) then
       let offer : Offer p stored := scanOffer info pc (.equalFields row)

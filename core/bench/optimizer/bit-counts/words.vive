@@ -29,7 +29,7 @@ pub proc jump_into_loop in x:word seed:word partial:word acc?:word leftover?:wor
   set leftover x
   eq partial 1 -> shift loop
 loop:
-  eq leftover 0 -> done bump
+  lt 0 leftover -> bump done
 bump:
   add acc acc 3
   jump shift

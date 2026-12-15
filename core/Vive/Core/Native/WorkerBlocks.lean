@@ -27,7 +27,8 @@ private def Emitter.countShifts (e : Emitter) (loop : ShiftRuns.Loop p head) : S
   let word := e.place loop.word
   let acc := e.place loop.accumulator
   let step := e.arg (.lit loop.increment)
-  let count := "(UINT64_C(64) - vv_clz64(" ++ word ++ "))"
+  -- The subtraction is in [0,64]. The unsigned step keeps the product modular.
+  let count := "(64 - (int64_t)vv_clz64(" ++ word ++ "))"
   "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
     word ++ " = 0; } " ++ go loop.finish
 

@@ -74,14 +74,14 @@ structure Loop (p : CheckedProc) (head : Nat) extends Scan where
   finish : Nat
   first : Nat
   last : Nat
-  test : p.code[head]? = some (.step (.cmp .eq (.reg left) (.lit 0)) finish first)
+  test : p.zeroBranch? head = some (left,finish,first)
   private path : Path p first toScan.actions last
   private back : p.DirectOrJump last head
   distinct : [data,src,dst,left,value].Nodup
   private mutableView : (p.decl.slots[data]?).any (·.ty.byteCarrier == .mutbytes) = true
 
-def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
-  let ⟨.step (.cmp .eq (.reg left) (.lit 0)) finish first, test⟩ ← p.instruction? head | none
+def find? {p : CheckedProc} (test : p.zeroBranch? head = some (left,finish,first)) :
+    Option (Loop p head) := do
   let seen ← trace p first 5
   let scan ← candidate left seen.actions
   let last := p.followJump seen.last

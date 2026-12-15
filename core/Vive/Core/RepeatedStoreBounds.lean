@@ -4,6 +4,7 @@ import Vive.Core.CopyBytes.Access
 import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Machine
 import Vive.Core.WordUpdateBounds
+import Vive.Core.Optimize.PatternStepsProof
 
 namespace Vive.Core.RepeatedStores
 open Reference
@@ -170,16 +171,13 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
     (stack := stack) (m := mem)
   have last := (loop.read_exit s (first.toUInt64 + loop.layout.bytes.toUInt64) (left-1)
     (readArg_reg_inside index) (readArg_reg_inside counter)).2
-  have zero : readArg next (.lit 0) = .ok 0 := rfl
-  have dOk : runOp policy next mem (.cmp .eq (.reg loop.count) (.lit 0)) = .ok ⟨left-1 == 0,next,mem⟩ := by
-    change readArg next (.reg loop.count) = .ok (left-1) at last
-    simp [runOp,last,zero,IR.Cmp.eval,bind,pure,Except.bind,Except.pure]
   have a : advance program policy ⟨proc,head,s⟩ stack m = .ok (.next ⟨proc,firstPC,s⟩ stack mem) := by
     simp [advance,store,write,mem,bind,pure,Except.bind,Except.pure]
   change advance program policy ⟨proc,secondPC,middle⟩ stack mem = .ok (.next ⟨proc,latch,next⟩ stack mem) at c
   have d : advance program policy ⟨proc,latch,next⟩ stack mem =
       .ok (.next ⟨proc,if left-1 == 0 then loop.finish else head,next⟩ stack mem) := by
-    simp [advance,test,dOk,bind,pure,Except.bind,Except.pure]
+    obtain ⟨_,_,_,_,_,_,hit,ok,edge⟩ := proc.zeroBranch_step (s := next) (policy := policy) (m := mem) test last
+    simp [advance,hit,ok,edge,bind,pure,Except.bind,Except.pure]
   rw [Nat.add_comm 4 fuel]
   simp only [exec,a,b,c,d,bind,Except.bind]
   simp [next,mem,UInt64.ofNat_add]

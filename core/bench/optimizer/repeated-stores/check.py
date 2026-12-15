@@ -45,6 +45,8 @@ def counted(work, width, order, mode=""):
     if mode == "count-first":
         inc = f"add index index {width}"
         body = body.replace(f"{inc}\n  sub count count 1", f"sub count count 1\n  {inc}")
+    if mode == "nonzero":
+        body = body.replace("eq count 0 -> done repeat", "le 1 count -> repeat done")
     if mode == "modular":
         body = body.replace(f"add index index {width}", f"sub index index {MAX + 1 - width}")
         body = body.replace("sub count count 1", f"add count {MAX} count")
@@ -134,7 +136,7 @@ if __name__ == "__main__":
         work = Path(temp)
         counted_cases = [counted(work, width, order) for width in (1, 2, 3, 4, 8)
                          for order in (("little",) if width == 1 else ("little", "big"))]
-        counted_cases.extend(counted(work, 2, "little", mode) for mode in ("changing", "modular", "count-first"))
+        counted_cases.extend(counted(work, 2, "little", mode) for mode in ("changing", "modular", "count-first", "nonzero"))
         indexed_cases = [indexed(work, mode) for mode in
                          ("below", "equal", "changing", "stride", "alternate", "commuted", "reversed")]
         check_reference(counted_cases + indexed_cases)

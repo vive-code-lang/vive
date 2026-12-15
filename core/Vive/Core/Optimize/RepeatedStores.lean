@@ -24,13 +24,13 @@ structure Loop (p : CheckedProc) (head : Nat) where
   steps : ∃ first second latch no,
     p.code[head]? = some (.step (.byteStore view (.reg index) value layout) first no) ∧
     Updates p first second latch index count layout.bytes.toUInt64 ∧
-    p.code[latch]? = some (.step (.cmp .eq (.reg count) (.lit 0)) finish head)
+    p.zeroBranch? latch = some (count,finish,head)
 
 def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
   let ⟨.step (.byteStore view (.reg index) value layout) first no, store⟩ ← p.instruction? head | none
   let a ← WordUpdate.read? p first
   let b ← WordUpdate.read? p a.yes
-  let ⟨.step (.cmp .eq (.reg count) (.lit 0)) finish back, test⟩ ← p.instruction? b.yes | none
+  let ⟨(count,finish,back), test⟩ ← (p.zeroBranch? b.yes).attach
   if independent : back = head ∧ [view,index,count].Nodup ∧ value ≠ .reg index ∧ value ≠ .reg count then
     let complete := fun (updates : Updates p first a.yes b.yes index count layout.bytes.toUInt64) =>
       (⟨view,index,count,value,layout,finish,independent.2.1,independent.2.2,

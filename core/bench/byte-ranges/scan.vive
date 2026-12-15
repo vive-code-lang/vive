@@ -16,7 +16,7 @@ end
 
 pub proc scan_down(data:mutbytes, a:word, b:word, left:word, value:word) ok = err =
 head:
-  eq left 0 -> done body
+  eq 0 left -> done body
 body:
   sub a a 1
   sub b b 1
