@@ -145,11 +145,10 @@ def choices (key : String) (names : Unit → Array String) : Array String :=
     let width := (n.length - literal.length) / (parts.length - 1)
     key.replace slot ((n.drop left.length).take width) == n
   else
-    let middle := parts.tail.dropLast.map fun p => p.takeWhile (· != '{')
-    candidates.filter fun n => Id.run do
+    let middle := (parts.tail.dropLast.map fun p => p.takeWhile (· != '{')).filter (!·.isEmpty)
+    if middle.isEmpty then candidates else candidates.filter fun n => Id.run do
       let mut rest := (n.drop left.length).dropRight right.length
       for part in middle do
-        if part.isEmpty then continue
         let first :: _ :: _ := rest.splitOn part | return false
         rest := rest.drop (first.length + part.length)
       return true

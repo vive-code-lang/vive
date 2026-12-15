@@ -2681,27 +2681,39 @@ private def statementExit? (path : String) (ts : Array Token) (scope : ReturnSco
       row := row.setObjVal! "spread" (Json.mkObj [("position",toJson k),("mode",.str mode)])
   return row
 
-private def suppliedKeyword? (f : Frame.DeclarationFamily) (keys : Thunk Keys) (links : Thunk Links)
-    (key : String) : Option String := do
-  let name ← input? keys.get key
-  if let some arg := links.get[name]?.filter (!·.argument) then return arg.text
-  (f.parameters.find? (·.key == name)).bind (·.default?)
+private def statementBindings (f : Frame.DeclarationFamily) (links : Thunk Links) : Keys :=
+  f.parameters.foldl (init := {}) fun names p =>
+    if p.input.captured then names else
+    let fixed? := (links.get[p.key]?.filter (!·.argument)).map (·.text)
+    (fixed? <|> p.default?).elim names (names.insert p.key)
 
-private def statementKeywords := Frame.Logical.Layout.Line.controls ++ ["try","then","on","or","edit","as"] ++ exitForms
+private def statementControls := "static" :: Frame.Logical.Layout.Line.controls
+
+private def statementKeywords := statementControls ++ exitForms ++ ["or","try","then","on","edit","as"]
 
 private def statementColumn? (site? : Option TemplateDeclarations.Scope) (known : Thunk Captured)
     (key : String) : Option (List String) := do
-  let site ← site?
-  if !key.contains '{' then return ← site.column? key
-  let (_,values) := loopRows (symbolic known) known site.loops key
-  let picked := values.toList.filter statementKeywords.contains
+  if !key.contains '{' then return ← site?.bind (·.column? key)
+  let values := match site? with
+    | some site => (loopRows (symbolic known) known site.loops key).2
+    | none => if composed key then #[key] else #[]
+  let possible := values.toList.flatMap fun value =>
+    if !composed value then [value] else
+    let forms := statementKeywords.toArray
+    let names := choices (bindLiterals known.get value) fun _ => forms
+    -- A name with no fixed part stays symbolic, including in operand positions.
+    if names.size == forms.size then [value] else names.toList
+  let picked := possible.filter (fun n => statementKeywords.contains n || composed n)
   guard (!picked.isEmpty)
   return picked
 
-private def statementWord (f : Frame.DeclarationFamily) (keys : Thunk Keys) (links : Thunk Links)
-    (column? : String → Option (List String)) (t : Token) :=
-  if let some values := column? t.text then (values.find? statementKeywords.contains).getD t.text
-  else (suppliedKeyword? f keys links (selectorName t)).getD (Frame.Family.unbraced t.text)
+private def statementWord (keys bindings : Thunk Keys)
+    (column? : String → Option (List String)) (i : Nat) (t : Token) :=
+  if let some values := column? t.text then
+    -- A spelling such as r{tail} can introduce a loop or end a condition.
+    let action? := if i == 0 then none else values.find? ("or" :: exitForms).contains
+    (action? <|> values.find? statementKeywords.contains).getD t.text
+  else ((input? keys.get (selectorName t)).bind fun k => bindings.get[k]?).getD (Frame.Family.unbraced t.text)
 
 @[noinline] private def transferUses (f : Frame.DeclarationFamily) (j : Nat) (scope : ReturnScope)
     (keys : Thunk Keys) (links : Thunk Links) (indented : Bool)
@@ -2729,7 +2741,9 @@ private def statementWord (f : Frame.DeclarationFamily) (keys : Thunk Keys) (lin
     let branch := if branch[0]!.text == "if" then branch else branch.modify 0 fun t => {t with text := "if"}
     -- With an indented body a bare input can be a call operand.
     let pos? := Frame.Logical.Layout.Line.transfer branch true indented <|>
-      if indented then none else Frame.Logical.Conditional.boundary branch keys.get.keys
+      if indented then none else
+        let names := branch.foldl (fun ns t => if composed t.text && unknown t then t.text :: ns else ns) keys.get.keys
+        Frame.Logical.Conditional.boundary branch names
     if let some pos := pos? then
       if conditional then
         let separator := branch[pos]!.text == "then"
@@ -2739,7 +2753,7 @@ private def statementWord (f : Frame.DeclarationFamily) (keys : Thunk Keys) (lin
         let op := branch[pos]!.text
         symbolicTail := op == "then" || exitForms.contains op ||
           (statementExit? f.file branch scope pos op true).isSome
-    else if conditional then return []
+    else if conditional && !tests?.any (·.any exitForms.contains) then return []
   let some token := ts[i]? | return []
   let names? := if i == start then tests? else column? token.text
   let inputs := if start != i && tests?.isSome then [first.text] else []
@@ -2748,7 +2762,7 @@ private def statementWord (f : Frame.DeclarationFamily) (keys : Thunk Keys) (lin
     if !supplied && op == "goto" then label? (i+1) "goto" inputs else
       (statementExit? f.file ts scope i op supplied).map fun row =>
         ({site := j,inputs,exit? := some row} : GuardCall)
-  if let some names := names? then return names.eraseDups.filterMap (emit · false inputs)
+  if let some names := names? then return names.eraseDups.filterMap fun n => emit n (composed n) inputs
   if let some key := input token then
     if let some arg := links.get[key]?.filter (!·.argument) then
       return (emit arg.text false (key :: inputs)).toList
@@ -2763,16 +2777,17 @@ private def statementWord (f : Frame.DeclarationFamily) (keys : Thunk Keys) (lin
     return (emit key true (key :: inputs)).toList
   return (emit token.text false inputs).toList
 
-private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token) (indented : Bool)
-    (j : Nat) (site? : Option TemplateDeclarations.Scope) (scope : ReturnScope) (keys : Thunk Keys)
+private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token) (indented interpolated : Bool)
+    (j : Nat) (site? : Option TemplateDeclarations.Scope) (scope : ReturnScope) (keys bindings : Thunk Keys)
     (links : Thunk Links) (known : Thunk Captured) : List GuardCall := Id.run do
   let column? := statementColumn? site? known
-  let word := statementWord f keys links column?
-  let unknown := fun t => (input? keys.get (selectorName t)).isSome &&
-    (suppliedKeyword? f keys links (selectorName t)).isNone
+  let word := statementWord keys bindings column?
+  let unknown := fun (t : Token) =>
+    if composed t.text then (column? t.text).any (·.contains t.text) else
+    (input? keys.get (selectorName t)).any (!bindings.get.contains ·)
   -- The transfer and recovery readers use the same token positions.
-  let resolved := if site?.isNone && keys.get.isEmpty && !ts.any (·.text.contains '{') then ts else
-    ts.map fun t => {t with text := word t}
+  let resolved := if site?.isNone && !interpolated && bindings.get.isEmpty then ts else
+    ts.mapIdx fun i t => {t with text := word i t}
   let read := transferUses f j scope keys links indented column? unknown
   let recover := fun (pos : Nat) =>
     let before := fun (words : Array Token) => (words.extract 0 pos).push words.back!
@@ -2844,6 +2859,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let inherited := passed?.elim ({caller := f.statements} : ReturnScope) (·.target)
   let plan? := passed?.elim b.plan? (·.plan?)
   let inherited := {inherited with ordered := plan?.isSome}
+  let projecting := inherited.caller || inherited.worker?.isSome
   let transfer := (transferRows f).get
   let candidate := fun (row : Substring) =>
     let row := row.trimLeft
@@ -2865,7 +2881,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         (annotations.flatMap (inputTypes f b typeInputs passed?.isSome)).map fun key => ({key} : TypeSelection)
       modify fun r => {r with types := args :: r.types}
   unless plan?.isSome || f.assembly || groups || typed || products || f.body.any (fun s =>
-      candidate s.toSubstring || inherited.caller && f.statements && outer?.isNone && transfer s.toSubstring) do return none
+      candidate s.toSubstring || projecting && f.statements && outer?.isNone && transfer s.toSubstring) do return none
   -- A caller can override a public default. A nested invocation fixes omitted arguments.
   let local_ := known.get
   let identity := placeholders f
@@ -2883,6 +2899,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static"))
   let selectors := scopedSelectors rowsOf b local_ identity outer? defs
   let inputs : Thunk Keys := Thunk.mk fun _ => syntaxKeys f
+  let bindings := Thunk.mk fun _ => statementBindings f links
   let workerKeys := Core.deferredIndex fun _ =>
     let names := if symbolic then f.names ++ f.locals.keys else f.names
     Std.HashSet.ofArray (names.map Frame.Family.roleKey)
@@ -2997,8 +3014,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let nestedAfter := fun last =>
       let next := Frame.FamilyBody.next f.body Frame.FamilyBody.content last
       f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!)
-    let opens := symbolic && inherited.caller && nestedAfter clause.get.1
-    let command := symbolic && inherited.caller && transfer clause.get.2.toSubstring
+    let opens := symbolic && projecting && nestedAfter clause.get.1
+    let command := symbolic && projecting && transfer clause.get.2.toSubstring
     unless groups || typed || command || opens || candidate raw || (!f.statements && Source.Rows.topLevel raw &&
         group.any (fun g => !g.loops.isEmpty)) do continue
     if !f.statements && Source.Rows.topLevel raw && deferredHead raw then
@@ -3037,14 +3054,15 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             else if scope_.loop then "loop" else "value"
           let row := scope_.use <| Json.mkObj ([("body",.str kind)] ++ Json.opt "heading" scope_.worker?)
           guards := {site := j,inputs := [],exit? := some row} :: guards
-      else if scope_.worker?.isNone then
-        let exits := statementUses f original.get opens j site? scope_ inputs links known
+      else if scope_.caller then
+        let exits := statementUses f original.get opens interpolated j site? {scope_ with worker? := none}
+          inputs bindings links known
         guards := exits ++ guards
     let mut control := false
     if opens then
-      let keyword := statementWord f inputs links (statementColumn? site? known)
+      let keyword := statementWord inputs bindings (statementColumn? site? known) 0
       let first := keyword original.get[0]!
-      control := Frame.Logical.Layout.Line.controls.contains first || original.get[1]?.any (fun t => keyword t == "try")
+      control := statementControls.contains first || original.get[1]?.any (fun t => keyword t == "try")
       let depth := Frame.FamilyBody.padding f.body[j]!
       if first matches "for" | "while" | "repeat" then
         nests := (depth,{scope_ with loop := true}) :: nests
@@ -3259,7 +3277,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               let seen := cached?.any (·.1 == b.subject)
               if seen && !branch && plan?.isNone then continue
               let pos := r.expansions.size
-              let child? := if seen || !scope_.caller then none else blockSteps? g scope_.ordered
+              let child? := if seen || !projecting then none else blockSteps? g scope_.ordered
               let (selectors?,next) := if seen then (none,r) else
                 follow g ⟨child?,scope_,supplied,links,before?.map Prod.fst⟩ project? _found r
               let item := cached?.elim (expansion g b operands supplied links project? selectors? child?) (·.2)
@@ -3324,10 +3342,18 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             if place+2 < op && (choose (place+1) #[":"]).isSome then
               let ty := Frame.DeclarationFamily.tokenText {path := f.file,tokens := words,pos := place+2} op
               storedMethod b f.definitionId typeInputs (headerLoops j) ty
-        -- A possible worker in the operands of a control cannot own its body.
-        if inherited.caller && !(control && words[op]!.text != ":=") && !Frame.Logical.hasBodyMarker tail then
-          let target := {caller := true,ordered := inherited.ordered,worker? := some (headingText tail) : ReturnScope}
-          nests := (Frame.FamilyBody.padding f.body[j]!,target) :: nests
+        if projecting && !Frame.Logical.hasBodyMarker tail then
+          -- The arguments of `if try proc` can look like a worker binding.
+          -- When the caller supplies the callee or interface, keep both uses.
+          let binding := words[op]!.text == ":="
+          let test := !binding && (choose 0 #["if"]).isSome && (choose 1 #["try"]).isSome
+          let key := selectorName words[2]!
+          let fixed := test && (input? inputs.get key).isNone && (site?.bind (·.column? key)).isNone
+          unless !binding && control || fixed && (b.names f.file).procedures.contains key do
+            let outer := if test && !(fixed && (b.names f.file).protocols.contains key) then scope_
+              else {ordered := inherited.ordered : ReturnScope}
+            let target := {outer with worker? := some (headingText tail)}
+            nests := (Frame.FamilyBody.padding f.body[j]!,target) :: nests
         -- A bare worker has only its supplied heading or stored method.
         if tail[0]?.any (fun t => t.text matches "=>" | "<eof>") then continue
       let pre := if closure then #[head,head.toSite.token "_"] else #[head]

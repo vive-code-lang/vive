@@ -1062,11 +1062,27 @@ pub fragment Copy(v, place dest)
     assert not capture(probe)["templates"]["Gate"].get("exits")
     predicate = "fn probe(a b c:word)\n  guard a == b\npub fragment Gate syntax x syntax y syntax z\n  if try probe x y z\n    return 3\n"
     assert capture(predicate)["templates"]["Gate"]["exits"] == [{"exit": "ok", "operands": 1}]
+    supplied = predicate.replace("syntax z", "syntax z syntax test syntax call syntax target")
+    for callee in ("probe", "target"):
+        header = supplied.replace("if try probe", "test call " + callee)
+        assert capture(header) != capture(header.replace("return 3", "fail"))
+    typed = ("pub interface Work\n  fn apply(edit worker:Self)\nfn target():word => 1\n"
+             "pub fragment Gate syntax id syntax mark syntax bind syntax make syntax target=Work\n"
+             "  id mark target bind make\n    ..body\n")
+    assert any(e.get("body") == "worker" for e in capture(typed)["templates"]["Gate"]["exits"])
     recover = "pub fragment Gate syntax n syntax handle=or syntax send=return\n  got := 1 / {n} handle send 9\n"
     for handler in (recover, recover.replace("=or", "").replace("=return", "")):
         assert capture(handler)["templates"]["Gate"]["exits"] == [{"command": "send", "operands": 1}]
         ordered = handler + "  ..body\n"
         assert capture(ordered) != capture(ordered.replace("send 9", "send 3"))
+    static = "pub fragment Gate syntax op=for\n  static {op} {i} in [1]\n    return 4\n"
+    assert capture(static) != capture(static.replace("return 4", "fail"))
+    for op in ("ret{tail}", "{head}r{tail}", "{head}{tail}"):
+        branch = f"pub fragment Gate syntax n syntax head syntax tail\n  if n == 0 {op} 7\n"
+        action = {"command": op} if op == "{head}{tail}" else {"exit": "ok"}
+        assert capture(branch)["templates"]["Gate"]["exits"] == [dict(action, operands=1)]
+    handler = "pub fragment Gate syntax n syntax letter=r\n  got := 1 / n o{letter} {letter}eturn 9\n  ..body\n"
+    assert capture(handler) != capture(handler.replace("eturn 9", "eturn 3"))
     pair = gate.replace("return n", "return n n")
     assert capture(pair) == capture(pair.replace("return n n", "return n, n"))
 

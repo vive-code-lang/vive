@@ -506,7 +506,7 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
         let i := FamilyBody.nextStart f.body FamilyBody.content next
         let supplied := fun (k : Nat) =>
           let name := key terms[k]!.text
-          public_.contains name || locals.contains name
+          public_.contains name || locals.contains name || terms[k]!.text.contains '{'
         unless f.body[i]?.any (fun s => FamilyBody.padding s > pad) ||
           (possibleRecovery? terms supplied).isSome do continue
       unless unused.isEmpty do

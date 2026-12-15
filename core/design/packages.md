@@ -4439,7 +4439,17 @@ the action. A static loop column bound to that name takes precedence
 inside the loop. If a supplied test, separator or operand leaves the
 argument list symbolic, check `pattern`. In `if try probe x y z`
 with an indented body, the three names are call operands. A return
-in that body still exits the caller.
+in that body still exits the caller. If inputs supply both keywords
+and the target, the same row can also bind a worker. Review the
+possible caller exits and worker splices for your arguments. A
+selected target can shadow a procedure or an interface in the file.
+
+A return inside `static {op} {i} in [1]` with `syntax op=for`
+also exits the caller. For a composed command, check the exits
+that match its fixed letters. For example, `if n == 0 ret{tail} 7`
+can return one operand when the caller supplies `urn`. When inputs
+supply the entire spelling, `command` shows the name as written,
+such as `{head}{tail}`.
 
 For example, with `syntax handle=or syntax send=return`,
 `got := 1 / n handle send 9` reports `send` with one operand.
