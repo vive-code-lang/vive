@@ -84,21 +84,27 @@ def primary (scope : Scope) : TokenReader Expr := primaryWith fun id rest => do
 
 /-- C11 infix precedence is the same for the scalar and storage grammars.
     Supply the constructors of each grammar, including its short-circuit forms. -/
-@[inline] def infixOperator? (binary : Binary → α) (andAlso orElse : α) :
-    String → Option (Nat × α)
-  | "||" => some (2,orElse)
-  | "&&" => some (3,andAlso)
-  | "|" => some (4,binary .bor)
-  | "^" => some (5,binary .xor)
-  | "&" => some (6,binary .band)
-  | "==" => some (7,binary .eq) | "!=" => some (7,binary .ne)
-  | "<" => some (8,binary .lt) | "<=" => some (8,binary .le)
-  | ">" => some (8,binary .gt) | ">=" => some (8,binary .ge)
-  | "<<" => some (9,binary .shl) | ">>" => some (9,binary .shr)
-  | "+" => some (10,binary .add) | "-" => some (10,binary .sub)
-  | "*" => some (11,binary .mul) | "/" => some (11,binary .div)
-  | "%" => some (11,binary .rem)
-  | _ => none
+@[inline] def infixOperator? (binary : Binary → α) (andAlso orElse : α)
+    (op : String) : Option (Nat × α) :=
+  -- Classify delimiters and single-character operators in one character match.
+  if op.length == 1 then
+    match op.front with
+    | '|' => some (4,binary .bor)
+    | '^' => some (5,binary .xor)
+    | '&' => some (6,binary .band)
+    | '<' => some (8,binary .lt) | '>' => some (8,binary .gt)
+    | '+' => some (10,binary .add) | '-' => some (10,binary .sub)
+    | '*' => some (11,binary .mul) | '/' => some (11,binary .div)
+    | '%' => some (11,binary .rem)
+    | _ => none
+  else
+    match op with
+    | "||" => some (2,orElse)
+    | "&&" => some (3,andAlso)
+    | "==" => some (7,binary .eq) | "!=" => some (7,binary .ne)
+    | "<=" => some (8,binary .le) | ">=" => some (8,binary .ge)
+    | "<<" => some (9,binary .shl) | ">>" => some (9,binary .shr)
+    | _ => none
 
 abbrev infix? := infixOperator? Expr.binary Expr.andAlso Expr.orElse
 

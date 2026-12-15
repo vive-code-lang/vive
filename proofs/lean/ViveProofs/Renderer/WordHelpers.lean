@@ -9,22 +9,14 @@ open WordHelper (Key Kind candidate collect references body Matches)
 open Vive.Core.Native
 variable {name : String} {w : Kind} {ts : Tokens}
 
-theorem add_mem (uses : List Key) (ref : Option Key) (k : Key) :
-    k ∈ WordHelper.add uses ref ↔ k ∈ uses ∨ ref = some k := by
-  cases ref with
-  | none => simp [WordHelper.add]
-  | some r =>
-    by_cases old : r ∈ uses
-    · simp only [WordHelper.add,old,if_true,Option.some.injEq]
-      exact ⟨Or.inl,fun h => h.elim id (fun eq => eq ▸ old)⟩
-    · simp [WordHelper.add,old,or_comm,eq_comm]
-
 private theorem collect_mem (s : Tokens) (uses : List Key) (k : Key) :
     k ∈ collect s uses ↔ k ∈ uses ∨ ∃ left t rest, s = left ++ t :: rest ∧ candidate t rest = some k := by
   induction s generalizing uses with
   | nil => simp [collect]
   | cons t ts ih =>
-    rw [collect,ih,add_mem]
+    have added : k ∈ (candidate t ts).elim uses uses.insert ↔ k ∈ uses ∨ candidate t ts = some k := by
+      cases candidate t ts <;> simp [or_comm,eq_comm]
+    rw [collect,ih,added]
     constructor
     · rintro ((old|here)|⟨left,v,right,more,ok⟩)
       · exact .inl old

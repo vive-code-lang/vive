@@ -19,19 +19,13 @@ def Kind.call : Kind → Expr → Expr → Expr
 
 /-- Retain the full identifier, including the translation-unit prefix.
     Each distinct helper body only needs to be linked once per worker. -/
-def candidate : Token → Tokens → Option Key
+@[inline] def candidate : Token → Tokens → Option Key
   | .name name, .symbol "(" :: _ => (Kind.parse? name).map (name,·)
   | _,_ => none
 
-local instance : BEq Key := instBEqOfDecidableEq
-
-def add (uses : List Key) : Option Key → List Key
-  | none => uses
-  | some id => if id ∈ uses then uses else id :: uses
-
 def collect : Tokens → List Key → List Key
   | [],uses => uses
-  | t :: rest,uses => collect rest (add uses (candidate t rest))
+  | t :: rest,uses => collect rest ((candidate t rest).elim uses uses.insert)
 
 def body (ts : Tokens) := ts.dropWhile (· != .symbol "{")
 
