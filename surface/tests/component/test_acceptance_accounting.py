@@ -53,6 +53,37 @@ class AcceptanceAccounting(unittest.TestCase):
             self.assertEqual(model['matched_source_medians'], {name:0.5 for name in ENCODINGS})
             self.assertEqual((model['matched_provider_median'], model['failure_inclusive_ratio']), (0.5, 0.5))
 
+    def test_sensitivity_removes_all_repeats_of_one_task_in_both_languages(self):
+        registration, rows = fixture()
+        registration['repetitions'] = 2
+        rows += [dict(deepcopy(row), repetition=1) for row in rows]
+        rows[0]['attempts'][0]['accepted'] = False
+        rows[96]['attempts'][0]['usage']['output'] += 46
+        report = self.report(rows, registration)
+        self.assertFalse(report['conditional_sample_gate'])
+        first, second = report['models']
+        samples = first['leave_one_task_out']
+        clean = samples['scalar-0']
+        self.assertEqual(clean['accepted_pairs'], 46)
+        self.assertEqual(clean['failure_inclusive_ratio'], .5)
+        self.assertTrue(clean['ratios_at_most_half'])
+        retained = samples['scalar-1']
+        self.assertEqual(retained['accepted_pairs'], 45)
+        self.assertEqual(retained['treatments']['surface']['known_provider_tokens'], 506)
+        self.assertAlmostEqual(retained['failure_inclusive_ratio'], 506 / (45 * 20))
+        self.assertFalse(retained['ratios_at_most_half'])
+        self.assertTrue(second['leave_one_task_out']['scalar-1']['ratios_at_most_half'])
+
+    def test_sensitivity_cannot_hide_incomplete_meter_or_round_a_near_miss(self):
+        registration, rows = fixture()
+        rows[0]['attempts'][0]['usage']['input'] = None
+        self.assertIsNone(self.report(rows, registration)['models'][0]['leave_one_task_out'])
+        rows[0]['attempts'][0]['usage']['input'] = 10**30 + 1
+        rows[1]['attempts'][0]['usage']['input'] = 2 * 10**30
+        sample = self.report(rows, registration)['models'][0]['leave_one_task_out']['scalar-1']
+        self.assertEqual(sample['failure_inclusive_ratio'], .5)
+        self.assertFalse(sample['ratios_at_most_half'])
+
     def test_surface_failure_stays_charged_and_cannot_hide_in_successful_pairs(self):
         registration, rows = fixture(); rows[0]['attempts'][0]['accepted'] = False
         report = self.report(rows, registration); model = report['models'][0]

@@ -48,6 +48,20 @@ The cost per accepted task is 10 versus 20 tokens. The conditional sample
 check passes at a ratio of 0.50. `language_acceptance_established` is always
 `false` because the accountant relies on supplied costs and grader decisions.
 
+### Does the result depend on one task?
+
+For each model, inspect `leave_one_task_out` by omitted task ID. Each entry
+removes both languages and every repetition of that task. Compare the
+remaining matched source and provider medians with the failure-inclusive
+cost ratio. `ratios_at_most_half` uses exact fractions, not rounded display
+values. A change from the full sample flags a result sensitive to that task.
+The synthetic example leaves 23 accepted pairs at 0.50 for every omission.
+
+Incomplete accounting or a protocol violation makes the model's diagnostic
+`null`. Omissions never change the full sample gate, reapply a success floor
+to a smaller sample, or authorize dropping a task. This sensitivity check is
+not a confidence interval or a substitute for registered uncertainty analysis.
+
 ## Before a real cohort
 
 Follow the [registration protocol](REGISTRATION.md) to qualify both treatments
