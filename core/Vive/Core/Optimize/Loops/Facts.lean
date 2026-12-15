@@ -331,15 +331,11 @@ private def Projection.build {p : CheckedProc} (defs : Definitions p) (r : Regio
 
 /-- Recover the modular expression of each demanded SSA word in one walk.
     A shared subtree or control-flow join is evaluated once per batch. -/
-def Definitions.scalarForms {p : CheckedProc} (defs : Definitions p) (r : Region)
-    (facts : Facts p) (values : Array SSA.Value) : Std.HashMap SSA.Value Linear := Id.run do
+@[inline] def Definitions.foldForms {p : CheckedProc} (defs : Definitions p) (r : Region)
+    (facts : Facts p) (values : Array SSA.Value) (init : α) (use : α → SSA.Value → Linear → α) : α :=
   let (q,_) := Projection.build defs r facts.guards
-  let action : StateM Cache (Std.HashMap SSA.Value Linear) := do
-    let mut found := {}
-    for v in values do
-      if let some expression ← q.linear v then found := found.insert v expression
-    return found
-  return action.run' {}
+  let step := fun acc v => do return (← q.linear v).elim acc (use acc v)
+  (values.foldlM step init).run' {}
 
 def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
     (guards : List (Nat × UInt64) := []) : Facts p := Id.run do
