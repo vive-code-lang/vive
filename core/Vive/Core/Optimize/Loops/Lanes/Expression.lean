@@ -172,7 +172,7 @@ private def Body.restoredCast? (body : Body) (t : Test) (base : Value) (yes no :
   guard (if t.takeTrue then yes == sign && no == 0 else no == sign && yes == 0)
   return cast
 
-@[inline] private def Lap.append (lap : Lap) (term : Term) : Lap × Value :=
+private def Lap.append (lap : Lap) (term : Term) : Lap × Value :=
   let i := lap.body.terms.size
   ({lap with body := lap.body.push term}, .term i)
 
@@ -226,10 +226,43 @@ private def Lap.distance (lap : Lap) (term : Term) (a b : Value) : Lap × Value 
   let (lap, clipped) := lap.append (.select ⟨.lt,low,bound,true⟩ low bound)
   return lap.append (.binary .shr clipped k)
 
+/-- Finish inspecting the old graph before appending a selection.
+    A reference to the old body would force a copy on each append. -/
+private inductive Choice where
+  | value (x : Value)
+  | flip (mask : Term) (base : Value)
+  | distance (term : Term)
+  | term (node : Term)
+
+private def Body.choose (body : Body) (t : Test) (yes no : Value) : Choice := Id.run do
+  if yes == no then return .value yes
+  if let some taken := t.constant? then return .value (if taken then yes else no)
+  let t := body.zeroTest ((body.originalTest? t).getD t)
+  -- Factor the common word out of a conditional bit flip.
+  let flip := if let some m := body.flipMask? yes no then some (no,m,(0 : UInt64))
+              else (body.flipMask? no yes).map fun m => (yes,0,m)
+  if let some (base,yesMask,noMask) := flip then
+    if let some cast := body.restoredCast? t base yesMask noMask then return .value cast
+    return .flip (.select t (.literal yesMask) (.literal noMask)) base
+  let term := Term.select ((body.beforeLowerMask? t).getD t) yes no
+  if t.isMinimum yes no then
+    if body.negates no yes then return .term (.magnitude yes)
+    else if body.negates yes no then return .term (.magnitude no)
+    else return .distance term
+  else if t.cmp == .eq && t.right == .literal 0 then
+    -- Selecting a word or its negation by the sign bit gives its magnitude.
+    let bit := match body.node? t.left with
+      | some (.binary .band bit (.literal 1)) => bit
+      | _ => t.left
+    if let some (.binary .shr x (.literal 63)) := body.node? bit then
+      let (low, high) := if t.takeTrue then (yes,no) else (no,yes)
+      if x == low && body.negates high x && (body.node? x).any Term.smallSignedShift then
+        return .term (.magnitude x)
+  return .term term
+
 /-- Add one symbolic operation. Constant and identity copies retain
     their source value and need no node in the lane program. -/
 def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
-  let mut term := node
   match node with
   | .scalar (.ofInt p ⟨false,.u64⟩ mag) =>
     if let some x := lap.body.magnitude32? mag then
@@ -250,32 +283,15 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
       if k == count && 32 ≤ k && k < 64 then
         return lap.signExtend x (64 - k.toNat)
   | .select t yes no =>
-    if yes == no then return (lap, yes)
-    if let some taken := t.constant? then return (lap, if taken then yes else no)
-    let t := lap.body.zeroTest ((lap.body.originalTest? t).getD t)
-    -- Factor the common word out of a conditional bit flip.
-    let flip := if let some m := lap.body.flipMask? yes no then some (no,m,(0 : UInt64))
-                else (lap.body.flipMask? no yes).map fun m => (yes,0,m)
-    if let some (base,yesMask,noMask) := flip then
-      if let some cast := lap.body.restoredCast? t base yesMask noMask then return (lap,cast)
-      let (lap,mask) := lap.append (.select t (.literal yesMask) (.literal noMask))
-      return lap.append (.binary .xor base mask)
-    term := .select ((lap.body.beforeLowerMask? t).getD t) yes no
-    if t.isMinimum yes no then
-      if lap.body.negates no yes then term := .magnitude yes
-      else if lap.body.negates yes no then term := .magnitude no
-      else return lap.distance term yes no
-    else if t.cmp == .eq && t.right == .literal 0 then
-      -- Selecting a word or its negation by the sign bit gives its magnitude.
-      let bit := match lap.body.node? t.left with
-        | some (.binary .band bit (.literal 1)) => bit
-        | _ => t.left
-      if let some (.binary .shr x (.literal 63)) := lap.body.node? bit then
-        let (low, high) := if t.takeTrue then (yes,no) else (no,yes)
-        if x == low && lap.body.negates high x && (lap.body.node? x).any Term.smallSignedShift then
-          term := .magnitude x
+    match lap.body.choose t yes no with
+    | .value x => return (lap,x)
+    | .term node => return lap.append node
+    | .distance term => return lap.distance term yes no
+    | .flip mask base =>
+      let (lap,k) := lap.append mask
+      return lap.append (.binary .xor base k)
   | _ => pure ()
-  return lap.append term
+  return lap.append node
 
 def Lap.term (lap : Lap) (slot : Nat) (node : Term) : Lap :=
   let (next,v) := lap.value node

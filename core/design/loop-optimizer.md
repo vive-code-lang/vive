@@ -855,6 +855,9 @@ branch builds a graph of the reachable instructions of that
 iteration. In a helper, the graph starts at the first comparison
 that the caller's arguments leave undecided. A loop in an arm already
 ruled out stays outside this graph. Later branches reuse its joins.
+The planner keeps pending branches and calls on a work stack. Each
+arm has its own names, guards and stores. Both arms share one
+expression graph and one visit allowance.
 A reachable cycle or a graph larger than the planning allowance
 prevents grouping. As with other grouped loops, the C reader can
 cover the scalar schedule without covering the faster one. To check

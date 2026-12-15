@@ -4,6 +4,7 @@ import ctypes as ct
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 
@@ -320,12 +321,42 @@ def check_signed_zip(image):
     return len(cases)
 
 
+def check_deep_mapper(binary, source):
+    # A long lap can admit a helper whose branches have thousands of pending joins.
+    depth = 32_768
+    tests = "".join(f"  lt x {depth + 5 - j} else skip{j}\n" for j in range(depth))
+    joins = "".join(f"  add x x 11\nskip{j}:\n" for j in reversed(range(depth)))
+    work = "  xor x x n\n" * (depth // 2)
+    source.write_text(f"""pub proc fold in data:bytes n:word result?:word ok = result err =
+  locals x:word sum:word i:word
+  set i 0
+  set sum 0
+next:
+  lt i n else done
+  bytes.read x data i u16le ?
+  call worker x ?
+{work}  add sum sum x
+  add i i 2
+  jump next
+done:
+  set result sum
+  return ok
+end
+proc worker in x:word ok = err =
+{tests}{joins}  return ok
+end
+""")
+    subprocess.run([binary / "nativeC", "export-local", source, "--public-prefix", "vive_"],
+                   stdout=subprocess.DEVNULL, check=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, default=CORE / ".lake/build/bin")
     parser.add_argument("--lake", default=os.environ.get("LAKE", "lake"))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-ordered-") as tmp:
+        check_deep_mapper(args.bin_dir, Path(tmp) / "fold.vive")
         image = load_workers(CORE, os.environ.get("CC", "cc"), tmp, SOURCE, prefix="vive_test_",
                              flags=("-std=c11", "-O3"), bin_dir=args.bin_dir)
         cases = check_frames(image, Path(tmp), args.lake)

@@ -118,9 +118,16 @@ private def Context.procedure? (c : Context) (name : String) : Option CheckedPro
   guard (c.allowAmbient || p.decl.nativeLeaf.isNone)
   return p
 
-/-- A branch or call extends the term graph and its cached bounds together.
-    Restore only the enclosing names before reconciling its outputs. -/
-private def resume (outer inner : Lap) : Lap :=
+/-- A suspended caller keeps its names. The active arm alone owns
+    the growing term graph and its cached bounds. -/
+private structure Bindings where
+  frame : Array (Option Value)
+  views : Array (Option ViewBinding)
+  cursors : Array Nat
+
+private def save (s : Lap) : Bindings := ⟨s.frame,s.views,s.cursors⟩
+
+private def Bindings.resume (outer : Bindings) (inner : Lap) : Lap :=
   {inner with frame := outer.frame, views := outer.views, cursors := outer.cursors}
 
 /-- Follow jumps and comparisons decided by the captured inputs, keeping their cost
@@ -153,13 +160,13 @@ private def commonRead? (state : Lap) (p : CheckedProc) (ty : Nat → Ty)
     ((i == test.left && j == test.right) || (i == test.right && j == test.left))))
   let loaded ← state.primitive ty op
   let loaded := {loaded with mapperSteps := fuel}
-  return (((resume state loaded).bind left loaded.frame[right]!,a),(loaded,b))
+  return ((((save state).resume loaded).bind left loaded.frame[right]!,a),(loaded,b))
 
 /-- A store on both branches can publish one selected value when both
     name the same single cell. Their tests retain the source predicate. -/
-private def mergedStore? (test : Test) (left right : Lap) : Option Lap := do
-  if left.body.stores.isEmpty && right.body.stores.isEmpty then return right
-  let (dst,a) ← left.body.singleStore?
+private def mergedStore? (test : Test) (stores : Array Stores) (right : Lap) : Option Lap := do
+  if stores.isEmpty && right.body.stores.isEmpty then return right
+  let (dst,a) ← Body.singleStore? {stores}
   let (target,b) ← right.body.singleStore?
   guard (target == dst)
   let (lap,v) := right.value (.select test a b)
@@ -215,83 +222,55 @@ private structure Worker where
 
 private def Worker.ty (w : Worker) (i : Nat) := w.slots[i]!.ty
 
-mutual
-
-/-- A branch rejoins the next shared instruction before interpretation
-    continues. The visit budget includes both arms and every nested call. -/
-private partial def walk (w : Worker) (joins : Option (Nat → Nat)) (active : Option Test)
-    (start stop : Nat) (lap : Lap) : Option Lap :=
-  go lap.mapperSteps joins 0 start lap
-where
-  -- One visit pays for an operation and a forward edge. Folded guards
-  -- can leave a chain of jumps. Keep unused edges in this walk so every
-  -- walk visits at most twice its allowance, even on a cycle.
-  go (budget : Nat) (post : Option (Nat → Nat)) (edges pc : Nat) (s : Lap) : Option Lap :=
-    if pc == stop then some s else
-    let p := w.proc
-    let ins := p.code[pc]!
-    let useEdge := match ins with
-      | .jump dst => edges != 0 && pc < dst
-      | _ => false
-    if !useEdge && s.mapperSteps == 0 then none else
-    let state := if useEdge then s else {s with mapperSteps := s.mapperSteps - 1}
-    let edges := if useEdge then edges-1 else edges+1
-    let follow := go budget post edges
-    match ins with
-    | .ret true => if stop == p.code.size then some state else none
-    | .ret false | .fault => none
-    | .jump next => follow next state
-    | .step (.cmp cmp a b) yes no =>
-      if yes == no then follow yes state else do
-        let test : Test := ⟨cmp, ← state.read a, ← state.read b, true⟩
-        if let some take := test.constant? then follow (if take then yes else no) state
-        else if refuses p no then follow yes (← state.test test)
-        else if refuses p yes then follow no (← state.test {test with takeTrue := false})
-        else
-          let lookup ← post <|> joinsFrom? p pc budget (fun _ => true)
-          let join := lookup pc
-          go budget (some lookup) edges join (← split w (some lookup) active state test yes no join)
-    | .step (.call name [] args windows) yes _ => do
-      guard (!w.stack.contains name)
-      let callee ← w.context.procedure? name
-      follow yes (← enter w.context (name :: w.stack) active callee state args windows)
-    | .step op yes _ => do
-      guard (active.isNone || speculatable (w.context.joinStore && state.body.stores.isEmpty) op)
-      follow yes (← state.primitive w.ty op)
+/-- Each suspended arm or caller owns its next instruction and its
+    unspent forward edges. Descendants share the DAG and visit budget. -/
+private inductive Visit where
+  | done (s : Lap)
+  | walk (w : Worker) (post : Option (Nat → Nat)) (active : Option Test)
+      (pc stop : Nat) (s : Lap) (next : Lap → Option Visit) (edges : Nat := 0) (budget := s.mapperSteps)
 
 /-- Carry the shared DAG and remaining budget across the two arms, but
     give each arm its own bindings, tests and stores until the join. -/
-private partial def split (w : Worker) (post : Option (Nat → Nat)) (active : Option Test)
-    (state : Lap) (test : Test) (yes no join : Nat) : Option Lap := do
+private def split (w : Worker) (post : Option (Nat → Nat)) (active : Option Test)
+    (state : Lap) (test : Test) (yes no join : Nat) (next : Lap → Option Visit) : Visit :=
   let common := if active.isNone then commonRead? state w.proc w.ty test yes no join else none
   let ((a,yes),(b,no)) := common.getD ((state,yes),(state,no))
   let prior := a.body.tests
   let outer := if w.context.allowAmbient then active else none
+  let again := second (save b) b.body.stores prior outer no
   let (first,leftPath) := branch a outer test
-  let left ← walk w post (some leftPath) yes join first
-  let fresh := {resume b left with body := {left.body with tests := prior, stores := b.body.stores}}
-  let other := {test with takeTrue := false}
-  let (second,rightPath) := branch fresh outer other
-  let right ← walk w post (some rightPath) no join second
-  let right ← if w.context.joinStore && b.body.stores.isEmpty then mergedStore? test left right else pure right
-  let joined := {right with body := {right.body with tests := prior}}
-  let joined := conditionalTests joined test left.body.tests prior.size
-  let joined := conditionalTests joined other right.body.tests prior.size
-  -- The second arm already supplies every unchanged or unavailable binding.
-  let returning := join == w.proc.code.size
-  let count := if returning then w.proc.decl.args.length else left.frame.size
-  return count.fold (fun i _ s =>
-    if returning && !w.proc.decl.liveOnExit true w.slots[i]! then s else
-    match s.frame[i]! with
-    | none => s
-    | some b => match left.frame[i]! with
-      | none => s.bind i none
-      | some a => if a == b then s else s.term i (.select test a b)) joined
+  .walk w post (some leftPath) yes join first again
+where
+  second (saved : Bindings) (pending : Array Stores) (prior : Array Test) (outer : Option Test)
+      (no : Nat) (left : Lap) : Option Visit := do
+    let frame := left.frame
+    let tests := left.body.tests
+    let stores := left.body.stores
+    let fresh := {saved.resume left with body := {left.body with tests := prior, stores := pending}}
+    let other := {test with takeTrue := false}
+    let (second,rightPath) := branch fresh outer other
+    return .walk w post (some rightPath) no join second fun right => do
+      let right ← if w.context.joinStore && pending.isEmpty then mergedStore? test stores right else pure right
+      let joined := {right with body := {right.body with tests := prior}}
+      let joined := conditionalTests joined test tests prior.size
+      let joined := conditionalTests joined other right.body.tests prior.size
+      -- The second arm already supplies every unchanged or unavailable binding.
+      let returning := join == w.proc.code.size
+      let count := if returning then w.proc.decl.args.length else frame.size
+      next <| count.fold (fun i _ s =>
+        if returning && !w.proc.decl.liveOnExit true w.slots[i]! then s else
+        match s.frame[i]! with
+        | none => s
+        | some b => match frame[i]! with
+          | none => s.bind i none
+          | some a => if a == b then s else s.term i (.select test a b)) joined
 
-private partial def enter (context : Context) (stack : List String) (active : Option Test)
-    (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) (first : Nat := 0) : Option Lap := do
+private def enter (context : Context) (stack : List String) (active : Option Test)
+    (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) (first := 0)
+    (next : Lap → Option Visit := some ∘ .done) : Option Visit := do
   guard (caller.mapperSteps != 0)
   guard (args.length == p.decl.args.length)
+  let saved := save caller
   let mut state ← inputs? caller p.decl args windows
   let count? := p.decl.tabulate.bind fun _ => context.imageCount? p.decl.name
   if count?.isSome then state := state.withLimits
@@ -308,13 +287,62 @@ private partial def enter (context : Context) (stack : List String) (active : Op
   else
     let context := if context.allowAmbient && !(context.effects.summary p.decl.name).during.fpEnvironment
       then {context with allowAmbient := false} else context
-    state ← walk ⟨context,stack,p,p.decl.slots.toArray⟩ none active first p.code.size state
-  Analysis.Indexed.foldPairsM args p.decl.args (resume caller state) fun result formal actual slot =>
-    return if slot.ty.isScalar then
-      result.bind actual (if p.decl.liveOnExit true slot then state.frame[formal]! else none)
-    else result
+    return .walk ⟨context,stack,p,p.decl.slots.toArray⟩ none active first p.code.size state (finish saved)
+  finish saved state
+where
+  finish (saved : Bindings) (state : Lap) : Option Visit := do
+    let result ← Analysis.Indexed.foldPairsM args p.decl.args (saved.resume state) fun result formal actual slot =>
+      return if slot.ty.isScalar then
+        result.bind actual (if p.decl.liveOnExit true slot then state.frame[formal]! else none)
+      else result
+    next result
 
-end
+/-- A branch rejoins the next shared instruction before interpretation
+    continues. The visit budget includes both arms and every nested call. -/
+private partial def run : Option Visit → Option Lap
+  | none => none
+  | some (.done s) => some s
+  | some (.walk w post active pc stop lap next edges budget) =>
+    run (go w active stop next budget post edges pc lap)
+where
+  -- One visit pays for an operation and a forward edge. Folded guards
+  -- can leave a chain of jumps. Keep unused edges in this walk so every
+  -- walk visits at most twice its allowance, even on a cycle.
+  go (w : Worker) (active : Option Test) (stop : Nat) (rest : Lap → Option Visit)
+      (budget : Nat) (post : Option (Nat → Nat)) (edges pc : Nat) (s : Lap) : Option Visit :=
+    if pc == stop then rest s else
+    let p := w.proc
+    let ins := p.code[pc]!
+    let useEdge := match ins with
+      | .jump dst => edges != 0 && pc < dst
+      | _ => false
+    if !useEdge && s.mapperSteps == 0 then none else
+    let state := if useEdge then s else {s with mapperSteps := s.mapperSteps - 1}
+    let edges := if useEdge then edges-1 else edges+1
+    let follow := go w active stop rest budget post edges
+    match ins with
+    | .ret true => if stop == p.code.size then rest state else none
+    | .ret false | .fault => none
+    | .jump next => follow next state
+    | .step (.cmp cmp a b) yes no =>
+      if yes == no then follow yes state else do
+        let test : Test := ⟨cmp, ← state.read a, ← state.read b, true⟩
+        if let some take := test.constant? then follow (if take then yes else no) state
+        else if refuses p no then follow yes (← state.test test)
+        else if refuses p yes then follow no (← state.test {test with takeTrue := false})
+        else
+          let lookup ← post <|> joinsFrom? p pc budget (fun _ => true)
+          let join := lookup pc
+          return split w (some lookup) active state test yes no join fun s =>
+            some (.walk w (some lookup) active join stop s rest edges budget)
+    | .step (.call name [] args windows) yes _ => do
+      guard (!w.stack.contains name)
+      let callee ← w.context.procedure? name
+      enter w.context (name :: w.stack) active callee state args windows 0 fun s =>
+        some (.walk w post active yes stop s rest edges budget)
+    | .step op yes _ => do
+      guard (active.isNone || speculatable (w.context.joinStore && state.body.stores.isEmpty) op)
+      follow yes (← state.primitive w.ty op)
 
 /-- Resume the original lap at the join. The helper evaluator admits
     only pure operations in the arms and predicates their checked guards. -/
@@ -324,7 +352,7 @@ def branchAt? (effects : EffectPlan) (p : CheckedProc) (slots : Array Slot)
   let join := joins pc
   guard (join < p.code.size)
   let context : Context := {effects,joinStore}
-  let state ← walk ⟨context,[p.decl.name],p,slots⟩ (some joins) none pc join lap
+  let state ← run (some (.walk ⟨context,[p.decl.name],p,slots⟩ (some joins) none pc join lap (some ∘ .done)))
   return (state, join)
 
 /-- Expand a demanded checked call into the enclosing lap's expression DAG.
@@ -332,7 +360,7 @@ def branchAt? (effects : EffectPlan) (p : CheckedProc) (slots : Array Slot)
 def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat)
     (windows : List CallWindow := []) (allowAmbient := false) : Option Lap := do
   let context : Context := {effects, allowAmbient}
-  enter context [name] none (← context.procedure? name) caller args windows
+  run <| enter context [name] none (← context.procedure? name) caller args windows
 
 /-- Translate a helper's entry comparison to caller operands. The lane
     planner checks their stability before selecting a successor for the loop. -/
@@ -345,7 +373,7 @@ def expandEntry? (effects : EffectPlan) (name : String) (caller : Lap) (args : L
     | .lit v => some (.literal v)
     | .reg i => args[i]?.bind (fun a => caller.read (.reg a))
   let test : Test := ⟨cmp, ← actual x, ← actual y, true⟩
-  let state ← enter context [name] none reader caller args windows (if take then yes else no)
+  let state ← run <| enter context [name] none reader caller args windows (if take then yes else no)
   return (state, test)
 
 /-- Evaluate a demanded ordinary word call with known live inputs. All results
@@ -362,7 +390,7 @@ def wordOutputs? (effects : EffectPlan) (name : String) :
     guard (inputs.size == actuals.length)
     let start : Lap := {
       frame := inputs.map (·.map Value.literal), views := #[], cursors := #[], mapperSteps := 256 }
-    let result ← enter context [name] none p start actuals []
+    let result ← run <| enter context [name] none p start actuals []
     guard (result.body.terms.isEmpty && result.body.tests.isEmpty &&
       result.body.reads.isEmpty && result.body.stores.isEmpty)
     result.frame.mapM fun
