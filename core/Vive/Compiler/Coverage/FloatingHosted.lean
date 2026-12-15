@@ -118,7 +118,6 @@ def mixedPublic? (graph : Checked) (name : String) (output : Thunk (Result C.Exp
 
 def mixedTuple? (graph : Checked) (q : CheckedProc) (output : Thunk (Result C.Export))
     (candidate : Thunk (Result Native.Lowering)) : Option Value := do
-  guard (RenderedFloating.Group.usesFloating graph q)
   let c ← (RenderedFloating.Hosted.tupleProduct graph q.decl.name output.get candidate).toOption
   let h := c.call.header
   return describeMixed c.call.image (.tuple h.inputs h.width h.byValue h.strict) c.origin.changed

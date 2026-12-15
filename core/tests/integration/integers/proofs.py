@@ -48,5 +48,8 @@ if __name__ == '__main__':
     cover('times_three', 'sourceProgram', reads)
     cover('times_three', 'sourceFramed', reads)
     cover('difference', 'sourceProgram', reads)
+    for claim in ('renderedWorker', 'renderedExport'):
+        cover('step_pair', claim)
+        cover('copied_arguments', claim, CORE.parent / 'surface/tests/programs/scalars.vive')
     predicate = CORE.parent / 'surface/tests/inference/numeric-predicates/controls/lexical-width.vive'
     cover('run', 'sourceFramed', predicate)

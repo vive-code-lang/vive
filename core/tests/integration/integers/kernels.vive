@@ -91,6 +91,15 @@ fn advance_step(edit step:i16) -> next:i16
   step += 1
   return step
 
+fn advance_pair(val left right:i16):i16
+  left += 1
+  return left - right
+
+pub fn step_pair(n:word) -> before:word, delta:word
+  step := i16(n)
+  change := advance_pair(step, step)?
+  return n, word(change)
+
 pub fn member_step(val step:i16) -> result:i16
   guard advance_step(edit step)? in [-7, -2, -0, 9]
   return step

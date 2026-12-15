@@ -917,6 +917,18 @@ In [`times_three`](../../surface/tests/inference/private-numeric-generics/repeat
 the generic call `sum(x, x, x)` passes `x` and two copies of it.
 `sourceFramed` checks each copy at the instruction that creates it
 and proves that all three arguments keep the values read earlier.
+For [`copied_arguments`](../../surface/tests/programs/scalars.vive),
+run `./vive coverage surface/tests/programs/scalars.vive copied_arguments`.
+The emitted call passes two pointers to separate scalar compound literals
+initialized from the same input. The mixed numeric reader checks the
+carrier and source of each copy. `renderedWorker` follows the call group
+and `renderedExport` also checks admission and publication. Neither
+temporary lends the caller's original object for writing. For a
+[tuple of results](../tests/integration/integers/kernels.vive), try
+`./vive coverage core/tests/integration/integers/kernels.vive step_pair`.
+The first copy increments independently of the second. On success the
+function returns the original input and a difference of one. On refusal
+both result objects retain their previous values.
 After `item := n`, refusal of `slots.put(rows, n, item)` leaves
 `item` equal to `n`. [Command replay](../Vive/Compiler/Correspondence/Homes.lean)
 can use that equality in the refusal branch. It accounts for writes on

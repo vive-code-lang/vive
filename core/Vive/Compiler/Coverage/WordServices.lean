@@ -44,13 +44,11 @@ def serviceReport (q : CheckedProc) (g : Checked) (lowering : Result Native.Lowe
 
 /-- A closed frame can keep initialized output slots on refusal,
     since the caller sees only the flag in that case. -/
-def localReport (q : CheckedProc) (g : Checked) (lowering : Result Native.Lowering)
-    (product : Thunk (Result C.Export)) (ordinary : Value) : Value := Id.run do
+def localReport? (q : CheckedProc) (g : Checked) (lowering : Result Native.Lowering)
+    (product : Thunk (Result C.Export)) (ordinary : Value) : Option Value := do
   let .object fields := ordinary | return ordinary
   let some (.string "unsupported") := fields.lookup "status" | return ordinary
-  unless Optimization.providerFree g do return ordinary
-  let .ok p := product.get | return ordinary
-  let .ok report := serviceReport q g lowering p | return ordinary
-  return report
+  guard (Optimization.providerFree g)
+  (serviceReport q g lowering (← product.get.toOption)).toOption
 
 end Vive.Compiler.Coverage

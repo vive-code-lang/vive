@@ -51,14 +51,19 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : Typing.Che
   if let some r := aggregateExport? graph q units.lowering units.external then return r
   let width := d.args.countP (!·.live)
   if width != 1 && d.args.all (fun a => a.ty == .word) then
-    if let some r := mixedTuple? graph q units.external units.lowering then return r
+    let mixed := Thunk.mk fun _ => mixedTuple? graph q units.external units.lowering
+    if RenderedFloating.Group.usesFloating graph q then
+      if let some r := mixed.get then return r
     let schema := ValueABI.Rendered.Schema.framed (d.args.length-width) width
     let ordinary := tupleReport graph d.name schema types units.lowering.get units.external
-    return localReport q graph units.lowering.get units.external ordinary
+    if let some r := localReport? q graph units.lowering.get units.external ordinary then return r
+    return if RenderedFloating.Group.repeats graph then mixed.get.getD ordinary else ordinary
   guard (width == 1)
   let plan := Rendered.Candidate.from units.lowering
   if let some owned := managed? (.framed (d.args.length-1) 1) graph d.name plan units.external then return owned
-  if let some result := floatingExport? graph q units.external plan.graph then return result
+  let mixed := Thunk.mk fun _ => numericExport? graph q units.external plan.graph
+  if q.decl.args.any (·.ty == .boolean) || RenderedFloating.Group.usesFloating graph q then
+    if let some result := mixed.get then return result
   guard (d.args.all (·.ty.intDomain?.isSome))
   if let some (pc, why) := Native.ScalarC.Workers.outside? q true then
     return unsupported graph d.name pc why
@@ -73,6 +78,8 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : Typing.Che
     if let some mode := Rendered.Groups.Mode.fused? (plan.graph.get.toOption.getD graph) then
       if let .ok checked := Rendered.readArtifact graph d.name code plan.graph types plan.choices mode then
         return publicReport mode checked none
+    if RenderedFloating.Group.repeats graph then
+      if let some result := mixed.get then return result
     return unsupported graph d.name none why
 
 end Vive.Compiler.Coverage

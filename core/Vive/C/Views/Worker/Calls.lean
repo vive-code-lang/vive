@@ -98,7 +98,7 @@ private def literal (pointer : Bool) : Read Operand
 
 def operand : Tokens → Option (Operand × Tokens)
   | full@(.name "vv_arg_address" :: .symbol "(" :: ts) => do
-    if let some (ty,p,tail) := Scalar.Parser.wordTemporary full then return (.copy ty p,tail)
+    if let some (ty,p,tail) := Scalar.Parser.scalarTemporary full then return (.copy ty p,tail)
     let (value, .symbol ")" :: rest) ← literal true ts | none
     return (value,rest)
   | ts => literal false ts <|> (Scalar.Parser.actual ts).map fun (var,tail) => (.actual var,tail)

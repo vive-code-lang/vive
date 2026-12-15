@@ -71,6 +71,11 @@ private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (requi
       (assumptions names ++ ["Integer expressions use the scalar C model and specified word helpers"])
     some <| counted body [("blocks", encode (image.members.map (·.pcs.length)).sum), ("workers", encode image.members.length), ("primitives", encode names), ("optimized", encode false)]
 
+def repeatedWorker? (graph : Checked) (l : Native.Lowering) (root : String)
+    (product : Result (Rendered.Emitted l)) : Option Value := do
+  guard (RenderedFloating.Group.repeats graph)
+  mixed graph l root false (.mk fun _ => RenderedFloating.Workers.read l product)
+
 /-- Inspect floating workers using the original selected graph, even
     when the prepared lowering contains optimized procedures. -/
 def renderedFloating? (graph : Checked) (l : Native.Lowering) (root : String)

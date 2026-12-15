@@ -132,9 +132,8 @@ private def describe (a : Artifact graph root action) : Value :=
     [("blocks", encode (w.members.map (·.pcs.length)).sum), ("workers", encode w.members.length), ("inputs", encode a.call.arity),
      ("guards", encode (checks + if strict then 1 else 0)), ("primitives", encode ops), ("forward", encode forward)]
 
-def floatingExport? (graph : Checked) (q : CheckedProc) (public_ : Thunk (Result C.Export))
+def numericExport? (graph : Checked) (q : CheckedProc) (public_ : Thunk (Result C.Export))
     (optimized : Thunk (Result Checked)) : Option Value := do
-  guard (q.decl.args.any (·.ty == .boolean) || RenderedFloating.Group.usesFloating graph q)
   guard (q.decl.args.all (fun s => (Native.FloatingC.Flow.storage s.ty).isSome))
   if let some report := mixedPublic? graph q.decl.name public_ optimized then return report
   match RenderedFloating.Export.read graph q.decl.name public_.get optimized with

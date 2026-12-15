@@ -109,7 +109,9 @@ private def regions (graph : Checked) (l : Native.Lowering) (root why : String)
 private def group (graph : Checked) (l : Native.Lowering) (root : String)
     (code : Result (Rendered.Emitted l)) : Value :=
   match Rendered.Groups.verify graph l root .single code with
-  | .error why => regions graph l root why code
+  | .error why => match repeatedWorker? graph l root code with
+    | some report => report
+    | none => regions graph l root why code
   | .ok checked => groupResult checked
 
 /-- Compare the original specialized source graph to the complete

@@ -42,6 +42,20 @@ run_cmd
         (ObjectExports.readArtifact g worker.lowering "step" r.symbol changed).isOk ||
         (ObjectArguments.readArtifact g worker.lowering "step" r.symbol changed).isOk then
       throwError "accepted a private copy of an edited cursor"
+  let input ← IO.ofExcept (Vive.Compiler.fromSource
+    "fn work(val a b:i8):i8
+  a += 1
+  return b
+pub fn step(n:i8):i8 => work(n, n)?")
+  let g ← IO.ofExcept (Objects.specialize r input "step")
+  let product ← IO.ofExcept (r.emit input "step")
+  let read := fun p => Vive.Compiler.RenderedFloating.Export.read g "step" (.ok p) (r.candidate g "step").graph
+  discard <| IO.ofExcept (read product)
+  let copy := "vv_arg_address(VV_LITERAL(int8_t){ (*a0) })"
+  for changed in ["&(*a0)", copy.replace "int8_t" "uint8_t"] do
+    let definitions := product.unit.definitions.map (·.replace copy changed)
+    if (read {product with unit := {product.unit with definitions}}).isOk then
+      throwError "accepted changed scalar copies at {changed}"
 
 open ViveProofs
 run_cmd

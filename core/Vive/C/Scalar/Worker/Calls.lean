@@ -13,13 +13,10 @@ def actual (ts : Tokens) : Option (Actual × Tokens) := do
   return (⟨p,pointer⟩,tail)
 
 /-- Address of a scalar compound literal initialized by a variable
-    load. The separate temporary has the indicated integer carrier. -/
-def wordTemporary (ts : Tokens) : Option (CType × Place × Tokens) := do
+    load. The separate temporary has the indicated scalar carrier. -/
+def scalarTemporary (ts : Tokens) : Option (CType × Place × Tokens) := do
   let .name "vv_arg_address" :: .symbol "(" :: .name "VV_LITERAL" :: .symbol "(" :: .name ty :: .symbol ")" :: .symbol "{" :: ts := ts | none
-  let carrier ← match ty with
-    | "uint32_t" => some CType.u32
-    | "uint64_t" => some CType.u64
-    | _ => none
+  let carrier ← CType.parse? ty
   let (.load (.outer p), .symbol "}" :: .symbol ")" :: tail) ← operand {} ts | none
   return (carrier,p,tail)
 

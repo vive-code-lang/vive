@@ -59,6 +59,12 @@ def inspect (p : Checked) (l : Native.Lowering) (root : String) (product := Work
   let ⟨⟨u,h⟩,bodies⟩ ← product
   return ⟨u,h,← Native.FloatingC.Group.inspect p root (l.toModule.symbol root) u bodies⟩
 
+/-- A repeated scalar input can arrive by pointer in its own C
+    compound literal. The mixed worker model keeps each copy private. -/
+def repeats (p : Checked) := p.procs.any fun q => q.code.any fun
+  | .step (.call _ _ args []) .. => (duplicate? args).isSome
+  | _ => false
+
 def hasSlots (q : CheckedProc) := q.decl.slots.any (fun slot => slot.ty matches .fp _)
 
 def usesFloating (p : Checked) (q : CheckedProc) :=
