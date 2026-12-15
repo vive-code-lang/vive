@@ -73,18 +73,6 @@ where
       let (s,accepted) := s.value (.select branch ok (.literal 1))
       {s with body := {s.body with tests := s.body.tests.push ⟨.eq,accepted,.literal 1,true⟩}}
 
-private def joinFrames (lap : Lap) (yes no : Array (Option Value)) (test : Test)
-    (needed : Nat → Bool) : Lap := Id.run do
-  let mut s := lap
-  for i in [:yes.size] do
-    if !needed i then continue
-    match yes[i]!, no[i]! with
-    | some a, some b =>
-      let (next,v) := s.value (.select test a b)
-      s := next.bind i (some v)
-    | _,_ => s := s.bind i none
-  return s
-
 /-- Extend the active path once at each nested branch. Descendant
     calls reuse this DAG node without walking their ancestors. -/
 private def branch (s : Lap) (outer : Option Test) (inner : Test) : Lap × Test :=
@@ -315,11 +303,17 @@ private partial def split (w : Worker) (post : Option (Nat → Nat)) (active : O
   let right ← if w.context.joinStore && b.body.stores.isEmpty then mergedStore? test left right else pure right
   let joined := {right with body := {right.body with tests := prior}}
   let joined := conditionalTests joined test left.body.tests prior.size
-  let joined := conditionalTests joined other right.body.tests prior.size
-  let p := w.proc
-  let needed := fun i => join != p.code.size ||
-    (i < p.decl.args.length && p.decl.liveOnExit true w.slots[i]!)
-  return joinFrames joined left.frame right.frame test needed
+  let mut joined := conditionalTests joined other right.body.tests prior.size
+  -- The second arm already supplies every unchanged or unavailable binding.
+  let returning := join == w.proc.code.size
+  let count := if returning then w.proc.decl.args.length else left.frame.size
+  for i in [:count] do
+    if returning && !w.proc.decl.liveOnExit true w.slots[i]! then continue
+    let some b := joined.frame[i]! | continue
+    match left.frame[i]! with
+    | some a => if a != b then joined := joined.term i (.select test a b)
+    | none => joined := joined.bind i none
+  return joined
 
 private partial def enter (context : Context) (stack : List String) (active : Option Test)
     (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) (first : Nat := 0) : Option Lap := do
