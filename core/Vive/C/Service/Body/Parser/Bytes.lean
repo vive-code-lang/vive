@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Templates
 import Vive.C.Octal
+import Vive.C.Storage.Parser.Block
 
 /-!
 Read a fixed-width octal C literal and its descriptor length, and
@@ -40,10 +41,7 @@ private def check (vs : Vars) : Parse (Nat × Expr × String) := do
   let some src := byteView vs view | failure
   return (src,index,← target "))")
 
-def byteAccess (vs : Vars) : Parse Last := do
-  let bound ← optional (check vs)
-  let dst ← slot vs
-  guard (vs.type? dst == some .word)
+private def readByte (vs : Vars) (dst : Nat) (bound : Option (Nat × Expr × String)) : Parse Last := do
   let .field view member ← after "=" Mapped.Body.Parser.place | failure
   let some src := byteView vs view | failure
   if member == "len" then
@@ -56,5 +54,17 @@ def byteAccess (vs : Vars) : Parse Last := do
     guard (view == src && i == index)
     return .bytes (.load src dst index yes (some no))
   return .bytes (.load src dst index yes none)
+
+/-- A byte descriptor assignment uses C storage semantics. Scalar labels
+    in the same worker keep their arithmetic and intrinsic readers. -/
+def byteAccess (vs : Vars) : Parse Last := fun ts => do
+  let (bound,rest) ← optional (check vs) ts
+  let (dst,rest) ← slot vs rest
+  match vs.type? dst with
+  | some .word => readByte vs dst bound rest
+  | some .text => do
+    let (body,rest) ← Storage.Parser.block ts
+    return (.structured body,rest)
+  | _ => none
 
 end Vive.C.Service.Body.Parser

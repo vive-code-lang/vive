@@ -1596,7 +1596,9 @@ Try `./vive coverage core/bench/utf8-ascii/pair.vive main` from the repository r
 The [example](../bench/utf8-ascii/pair.vive) builds UTF-8 text and compares
 windows of the same owner. The worker checks integer conversions at the
 declared C width and reads each requested octet through the borrowed
-descriptor. An out-of-range guarded load takes the refusal branch. An
+descriptor. For a local `bytes` initialized from a literal, the reader
+follows copies of the descriptor’s address and length.
+An out-of-range guarded load takes the refusal branch. An
 inaccessible address inside the window leaves the proof unsupported.
 The allocation-failure profile faults and the ordinary profile returns.
 

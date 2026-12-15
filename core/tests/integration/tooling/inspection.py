@@ -594,6 +594,16 @@ pub fn pair(edit dst:mutbytes<u16be>, rows:view<word>, lo hi:word):word !{spawn}
 
 
 def typed_services():
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "bytes.vive"
+        source.write_text(r"""pub fn main():word
+  data:bytes := b"A\x00Z"
+  copy:bytes := data
+  return copy[2] * data.len
+""")
+        entry, = query("coverage", source, "main")["exports"]
+        worker = entry["proofs"]["serviceWorker"]
+        assert worker["status"] == "proved" and worker["faultProfiles"] == 0, worker
     entry, = query("coverage", "bench/utf8-ascii/pair.vive", "main")["exports"]
     worker = entry["proofs"]["serviceWorker"]
     assert worker["status"] == "proved" and worker["pendingProfiles"] == 0, worker
