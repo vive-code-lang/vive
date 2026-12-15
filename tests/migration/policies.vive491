@@ -1,9 +1,16 @@
+family Wide(flag,slot)
+  static if flag == 1
+    places: word
+    places slot:word
+  static else
+    places: u8
+
 family Narrow
   defaults u8 wrapping
 defaults ..Narrow
 namespace bump
 fn byte(x) -> y = x +% 1
-places: word
+instantiate Wide(1,x)
 fn wide(x) -> y = x + 1
 namespace
 defaults word checked

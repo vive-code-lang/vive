@@ -1,6 +1,8 @@
 """Give draft declaration switches an explicit lexical extent."""
 
 from .edits import indent, source_lines
+from .names import quote_place
+from .templates import NAME, expand_name
 
 
 def _switches(rows):
@@ -9,7 +11,37 @@ def _switches(rows):
     return policies > 1 or types > 1
 
 
-def _scope(src, render, rows, end):
+def _issued(src):
+    """Find place declarations that a draft family supplied to its caller."""
+    file = str(src.path)
+    defaults = {}
+    for i, (owner, line, _, _, bindings) in enumerate(src.origins.get(file, ()), 1):
+        if not owner or not (provider := src.files.get(src.path_for(owner))):
+            continue
+        row = provider.rows.get(line)
+        if not row or not (row[0].text == "places" or
+                           row[0].text == "signature" and len(row) > 2 and row[2].text == ":"):
+            continue
+        # A local assignment can also start with a place named places.
+        # Only column one of the expanded source declares a default.
+        calls = src.invocations.get((file, i))
+        if not calls or row[0].column != src.authored(file, i, 1, dedented=False)[2]:
+            continue
+        (caller, at), _ = calls[-1]
+        if src.locate(caller) == file and src.rows[at][0].text == "instantiate":
+            defaults.setdefault(at, []).append((i, provider, row, bindings))
+    return defaults
+
+
+def _declaration(provider, row, bindings):
+    def substitute(token):
+        raw = token[0]
+        _, selected = expand_name(raw, bindings)
+        return raw if selected == raw.replace("`", "") else quote_place(selected)
+    return NAME.sub(substitute, provider.apply((row[0].start, row[-1].end)))
+
+
+def _scope(src, render, rows, end, defaults):
     margin = rows[0][0].column
     pad = " " * (margin - 1)
     heads = [i for i, row in enumerate(rows) if row[0].column == margin and row[0].text != "]"]
@@ -34,7 +66,7 @@ def _scope(src, render, rows, end):
             prefix, policy, default = target
             output.append(pad + "namespace" + (" " + prefix if prefix else "") + "\n")
             if default != root_type:
-                output.append(pad + "  places: " + default + "\n")
+                output.append(pad + "  " + default + "\n")
             if policy != baseline:
                 output.append(pad + "  arithmetic " + policy + "\n")
         group = target
@@ -51,7 +83,8 @@ def _scope(src, render, rows, end):
         nonlocal place_type, root_type, pending
         first, newline, rest = text.partition("\n")
         value, mark, note = first.partition("#")
-        place_type = value.split(":", 1)[1].strip()
+        clause, ty = value.split(":", 1)
+        place_type = f"{clause.strip()}: {ty.strip()}"
         if root_type is None:
             root_type = place_type
             put(text)
@@ -68,7 +101,7 @@ def _scope(src, render, rows, end):
         sub = rows[i + 1:j]
         nested = any(r[0].text == "namespace" for r in sub)
         if nested or _switches(sub):
-            text = render(start, src.offset(sub[0][0].line)) + _scope(src, render, sub, stop)
+            text = render(start, src.offset(sub[0][0].line)) + _scope(src, render, sub, stop, defaults)
         else:
             text = render(start, stop)
         if first.text == "namespace" and (len(row) == 1 or row[1].text != "types"):
@@ -122,12 +155,20 @@ def _scope(src, render, rows, end):
         if kind == "family" and mode != baseline:
             src.review(start, "Keep the arithmetic policy at this family definition")
         put(text, group_for("" if nested else name) if applies else None)
+        if defaults:
+            # Apply repeated static instances in expansion order.
+            active = rows[i:j] if kind == "static" else [row]
+            fields = (d for r in active for d in defaults.get(r[0].line, ()))
+            for _, provider, slots, bindings in sorted(fields):
+                text = pad + _declaration(provider, slots, bindings) + "\n"
+                (places if slots[1].text == ":" else put)(text)
     return "".join(output) + pending
 
 
 def rewrite(src):
     rows = list(src.rows.values())
-    if not any(row[0].text == "namespace" for row in rows) and not _switches(rows):
+    defaults = _issued(src)
+    if not defaults and not any(row[0].text == "namespace" for row in rows) and not _switches(rows):
         return
     # Generated method selections are inserted after the leading imports.
     # Leave that boundary outside the declaration-policy scope.
@@ -136,4 +177,4 @@ def rewrite(src):
     rows = rows[first:]
     start = src.offset(rows[0][0].line)
     end = len(src.text)
-    src.replace(start, end, lambda render: _scope(src, render, rows, end), order=-1)
+    src.replace(start, end, lambda render: _scope(src, render, rows, end, defaults), order=-1)
