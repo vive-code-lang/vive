@@ -176,8 +176,8 @@ def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
     return .shared r ⟨individual p r c.toCounted c.requires c.projection c.contiguous c.literals,safe.1,safe.2⟩
   none
 
-private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Definitions p) (proved : Nat → Bool)
-    (ranges : Thunk SSA.WordFacts.Context) : Option Counted := do
+private def counted? (p : CheckedProc) (r : Region) (defs : Definitions p) (proved : Nat → Bool)
+    (ranges : Thunk SSA.WordFacts.Context) (plain : Thunk Motion.Plan) (f : Facts p) : Option Counted := do
   let trip ← f.trip
   -- A scalar lap starts at the original header. A pre-test with a prologue
   -- must execute that prologue once more before leaving the loop.
@@ -199,7 +199,7 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   -- already has a single invariant predicate for native loop motion.
   -- Bulk operations need their complete footprint before the first write.
   let spans := if bulk.isSome then spans else spans.filter fun s => s.step != 0 && !proved s.pc
-  let motion := Motion.select defs r f
+  let motion := if f.guards.isEmpty then plain.get else Motion.select defs r f
   let mut streams := spans
   let mut arithmetic : Arithmetic.Plan := {}
   let mut fields : FieldRanges.Plan := {}
@@ -259,17 +259,19 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
     if m.items.isEmpty || (trips.any (· ≤ 2) && m.items.all (fun i => i.init matches .linear ..)) ||
         ((Motion.entryBody? p r).isNone && m.items.all (elementOffset p)) then none
     else some (Plan.motion (p := p) r m)
-  if let some c := counted? p r f defs proved ranges then
+  let plain := deferredIndex fun _ =>
+    Motion.select defs r (if f.guards.isEmpty then f else ordinary.get)
+  let count := counted? p r defs proved ranges plain
+  if let some c := count f then
     if c.bulk.isNone && c.guards.isEmpty && c.spans.isEmpty && c.fields.probes.isEmpty &&
         !c.arithmetic.bounded && c.trip.step.natAbs == 1 then
       return {proved := c.arithmetic.tests, offer := motion c.motion}
     if let some ready := c.approve? p r descriptors then return {offer := some (.counted r #[ready])}
-  let mut variants := #[]
-  for choice in (entryGuards p r).toList.take 4 do
-    if let some c := counted? p r (defs.facts r (choice :: f.guards)) defs proved ranges then
-      if let some ready := c.approve? p r descriptors then variants := variants.push ready
+  let variants := (entryGuards p r 4).filterMap fun choice => do
+    let c ← count (defs.facts r (choice :: f.guards))
+    c.approve? p r descriptors
   if !variants.isEmpty then return {offer := some (.counted r variants)}
-  return {offer := motion (Motion.select defs r ordinary.get)}
+  return {offer := motion plain.get}
 
 def Plan.appendViews (plan : Plan p) (views : Array Nat) : Array Nat :=
   match plan with

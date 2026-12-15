@@ -216,7 +216,7 @@ def headerArg? (p : CheckedProc) (r : Region) (v : SSA.Value) : Option Arg := do
 /-- Literal comparisons on loop-invariant words suggest versions directly
     from checked source. A target can budget these candidates before asking
     for any specialized facts. -/
-def entryGuards (p : CheckedProc) (r : Region) : Array (Nat × UInt64) := Id.run do
+def entryGuards (p : CheckedProc) (r : Region) (budget := r.size) : Array (Nat × UInt64) := Id.run do
   let mut guards := #[]
   let candidate := fun (operand literal : SSA.Word) => do
     let v ← operand.value?
@@ -227,6 +227,7 @@ def entryGuards (p : CheckedProc) (r : Region) : Array (Nat × UInt64) := Id.run
   for pc in r.members do
     let .step (.cmp .eq a b) .. := p.graph.sites[pc]!.instruction | continue
     if let some g := (candidate a b).orElse (fun _ => candidate b a) then
+      if guards.size == budget then break
       unless guards.contains g do guards := guards.push g
   return guards
 
