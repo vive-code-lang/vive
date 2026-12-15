@@ -13,19 +13,19 @@ places table:mutview<LayoutAxis>
 
 # Append into the resident prefix. A short table stays ordered by step,
 # then count. A larger table defers the first inversion to the batch sort.
-pub fragment AppendLayoutAxis syntax table syntax n syntax unordered syntax axis local slots j previous
-  slots := table.len
+pub fragment AppendLayoutAxis syntax table syntax n syntax unordered syntax axis local j previous
   j := n
   while j != 0
     previous := table[j - 1]
     if previous.step < axis.step || (previous.step == axis.step && previous.count <= axis.count) break
-    if !try invoke order_small_partition(slots)
+    if !try order_small_partition(table.len)
       unordered = 1
       break
     table[j] = previous
     j--
   table[j] = axis
-  n++
+  # The first write occupied slot n, so n + 1 fits the table.
+  n +%= 1
 
 # Build the prefix from a stream of normalized axes.
 pub fragment OrderLayoutAxes syntax table syntax n syntax unordered

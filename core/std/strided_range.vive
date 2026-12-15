@@ -89,12 +89,12 @@ pub fragment MeasureLayout width place shape place strides place origin place ex
   on fail
     empty := width == 0
     for n in shape
-      empty = word(n) == 0 || empty
+      if word(n) == 0 then empty = true
     guard empty
     return ..0
   guard width != 0
   origin, extent = 0, width
-  for stride cells in strides shape
+  for cells stride in shape strides
     if cells <= 1
       guard cells == 1
       continue
