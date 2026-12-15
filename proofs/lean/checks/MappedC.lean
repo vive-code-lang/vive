@@ -171,6 +171,26 @@ run_cmd
   if (read_ {issued with unit := {issued.unit with definitions := edited}}).isOk then
     throwError "accepted a changed domain at the tuple boundary"
 
+open Vive.Compiler Vive.C.Mapped.Body in
+run_cmd
+  let source ← IO.ofExcept (Vive.Compiler.fromSource "record Box value:word derive copy forget
+fn read(b:Box, i:u32):word => b.value +% word(i)
+fn masked(x:word):word => (x >> 1) & 255
+pub fn test(val x:word):word => read(Box(masked(x)?),255)?")
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "test")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "test" "" false)
+  let request : Rendered.Request := {symbol := "vive_entry"}
+  let issued ← IO.ofExcept (request.emit source "test")
+  let read := fun c => Rendered.Aggregates.Staged.read graph l.graph "test" c
+  let _ ← IO.ofExcept (read issued)
+  let service : Vive.C.Scalar.Foreign.Service _root_.Unit := fun _ _ u => (⟨false,#[]⟩,u)
+  let old : Public.Cell := ⟨.word 0,none⟩
+  let result := (Public.invoke issued service [.word 0x400000004] (some old) () 100).1
+  unless result == .returned true (some ⟨.word 257,none⟩) do throwError "incorrect u32 conversion"
+  let definitions := issued.unit.definitions.map (·.replace "uint32_t s" "uint16_t s")
+  if (read {issued with unit := {issued.unit with definitions}}).isOk then
+    throwError "accepted a changed local width"
+
 run_cmd
   let source ← Vive.Compiler.load "../../core/tests/integration/private_resource_headers/provider.vive"
   let name := "hidden_roundtrip"

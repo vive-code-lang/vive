@@ -32,8 +32,7 @@ def Expr.compatible (vs : Vars) (registry : Thunk Resources.Registry) (ty : CTyp
   | .fromFlag i => ty == .word && vs.type? i == some .flag
   | .literal _ => ty == .flag
   | .different x y => ty == .flag && vs.type? x == some .flag && vs.type? y == some .flag
-  | .truncate _ => ty == .lowWord
-  | .mask32 i _ => ty == .word && vs.type? i == some .lowWord
+  | .mask32 i _ => ty == .word && vs.type? i == some .u32
   | .predicate _ => ty == .flag
   | .numeric _ => (ty matches .word | .fixed _)
   | .field src p => vs.object src && p.matchesType ty

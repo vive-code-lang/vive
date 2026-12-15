@@ -63,7 +63,7 @@ inductive Computes (w : Context) (pc : Nat) (s : Schema) (r : Row) : Op → Nat 
       Computes w pc s r (.bin .band d (.reg i) (.lit k)) d .word (.mask32 i k)
   | truncate (f : Formula) (reads : ∀ x ∈ f.args, hasWord r x)
       (target : ScalarC.Workers.Rendered w.proc pc (homes w.worker.vars) (homes w.worker.vars) f e) :
-      Computes w pc s r (f.source d) d .lowWord (.truncate e)
+      Computes w pc s r (f.source d) d .lowWord (.numeric (.cast .u32 e))
   | numeric (f : Formula) (reads : ∀ x ∈ f.args, hasWord r x)
       (target : ScalarC.Workers.Rendered w.proc pc (homes w.worker.vars) (homes w.worker.vars) f e) :
       Computes w pc s r (f.source d) d .word (.numeric e)
@@ -125,11 +125,13 @@ where
     if reads : ∀ x ∈ f.args, hasWord r x then
       let slots := homes w.worker.vars
       let term ← match actual with
-        | .assign _ (.numeric e) _ | .assign _ (.truncate e) _ => some e
+        | .assign _ (.numeric e) _ => some e
         | _ => f.targetAt slots
+      if let .cast .u32 inner := term then
+        if Vars.type? w.worker.vars dst == some .u32 then
+          let target ← ScalarC.Workers.checkTarget w.words pc slots slots f inner
+          return ⟨dst,.lowWord,.numeric (.cast .u32 inner),original ▸ .truncate f reads target.down⟩
       let target ← ScalarC.Workers.checkTarget w.words pc slots slots f term
-      if actual matches .assign _ (.truncate _) _ then
-        return ⟨dst,.lowWord,.truncate term,original ▸ .truncate f reads target.down⟩
       return ⟨dst,.word,.numeric term,original ▸ .numeric f reads target.down⟩
     else none
 

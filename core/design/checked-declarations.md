@@ -3077,6 +3077,12 @@ zero or more `uint64_t` members. It checks the `uint8_t` discriminant
 and member order against the specialized declaration. A
 `renderedWorker` proof does not establish a public C layout or adapter.
 
+The [mapped worker reader](../Vive/Core/Native/MappedC/Bodies/Context.lean)
+uses the source slot to interpret a C `uint32_t` local. It can hold
+a `u32` argument or the low 32 bits of a `word` before a mask.
+The [paired operation proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Values.lean)
+checks the conversion and the mask in the latter case.
+
 Try `./vive coverage surface/tests/numeric/signed/records/source.vive helper`.
 If the sum leaves the declared interval, the callee returns a negative
 status and the caller follows its fault edge. The

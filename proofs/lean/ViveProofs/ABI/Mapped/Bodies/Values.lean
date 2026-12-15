@@ -5,6 +5,7 @@ import ViveProofs.ABI.Mapped.Bodies.Integers
 import ViveProofs.ABI.Mapped.Bodies.Products
 import ViveProofs.Renderer.Words.Progress
 import ViveProofs.Renderer.Words.Narrow
+import ViveProofs.Renderer.Words.LowBits
 
 /-! One paired operation of the Reference machine and mapped C
 interpreter, including field projection and short-circuit text tests. -/
@@ -99,7 +100,12 @@ theorem computes {w : Context} (path : Path w policy pc s) (current : Holds sche
     unfold Renderer.Eval at got
     first
     | exact ⟨.word k,.word k,by simp [Expr.eval,got,Renderer.intWord_nat],Renderer.Words.formula_run read,.word⟩
-    | exact ⟨.word k.toUInt32.toUInt64,.word k,by simp [Expr.eval,got,Renderer.intWord_nat],Renderer.Words.formula_run read,.lowWord k⟩
+    | have cast := Renderer.Words.LowBits.cast got
+      unfold Renderer.Words.LowBits.Reads Native.ScalarC.Workers.small at cast
+      refine ⟨_,_,?_,Renderer.Words.formula_run read,.lowWord k⟩
+      rw [Expr.eval,cast]
+      change some (Datum.word (intWord k.toUInt32.toNat)) = _
+      rw [← UInt32.toNat_toUInt64,Renderer.intWord_nat]
   | length arg ext =>
     obtain ⟨n,load,len⟩ := current.extent arg ext
     obtain ⟨v,cell,sz⟩ := Option.bind_eq_some.mp load

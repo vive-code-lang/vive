@@ -44,7 +44,6 @@ structure Region where
   deriving DecidableEq
 
 def storageType : Mapped.Body.CType → Storage.Ty
-  | .lowWord => .named "uint32_t"
   | .fixed r => .named r.ctype
   | .word => .u64
   | .flag => .named "bool"

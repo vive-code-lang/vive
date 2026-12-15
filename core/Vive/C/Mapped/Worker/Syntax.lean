@@ -17,12 +17,13 @@ structure Products where
   entries : List (String × RecordShape String) := []
 
 inductive CType where
-  | lowWord
   | fixed (rep : Core.IntRep)
   | owner | vector
   | word | flag | text | sequence | object (name : String)
   | product (alias : String) (shape : RecordShape String)
   deriving DecidableEq, Repr
+
+abbrev CType.u32 := CType.fixed ⟨false,.u32⟩
 
 def CType.integer (r : Core.IntRep) : CType :=
   if r == Core.IntDomain.word.rep then .word else .fixed r
@@ -55,7 +56,6 @@ def Vars.slot? (vs : Vars) (i : Nat) := Id.run <| vs.findM? (·.slot == i)
 def Vars.type? (vs : Vars) (i : Nat) := (vs.slot? i).map Variable.ty
 
 inductive Expr where
-  | truncate (term : Scalar.Expr)
   | mask32 (slot : Nat) (mask : UInt64)
   | value (x : Arg)
   | tag (src : Nat)

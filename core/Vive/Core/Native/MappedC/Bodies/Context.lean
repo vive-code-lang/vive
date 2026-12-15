@@ -22,7 +22,7 @@ def storage (s : Schema) : Logical → Option CType
   | .vector => some .vector
   | .fullOwner | .owner _ => some .owner
   | .excluded _ | .product _ => none
-  | .lowWord => some .lowWord
+  | .lowWord => some .u32
   | .octet => some (.fixed IntDomain.octet.rep)
   | .fixed r => some (.fixed r)
   | .word => some .word
@@ -88,7 +88,7 @@ structure Context where
   bounds : Thunk (Optimizer.Elision.Sites proc .opaque {})
 
 def stored (vs : Vive.C.Mapped.Body.Vars) (i : Nat) (t : Logical) :=
-  if t == .word && vs.type? i == some .lowWord then Logical.lowWord else t
+  if t == .word && vs.type? i == some .u32 then Logical.lowWord else t
 
 /-- The optimizer suggests exclusions. Every incoming edge still has
 to establish the additional facts in the destination row. -/
@@ -113,7 +113,7 @@ def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) (types : Vive
     | .ret ok => results q ok
     | _ => select q.decl.slots fun _ i => reads[pc]!.testBit i
   let rows := if w.blocks.any (fun (_,b) => b matches .extract ..) then caseRows p q rows else rows
-  let rows := if w.locals.any (·.ty == .lowWord) then rows.map (List.map (fun (i,t) => (i,stored w.vars i t))) else rows
+  let rows := if w.locals.any (·.ty == .u32) then rows.map (List.map (fun (i,t) => (i,stored w.vars i t))) else rows
   let bounds := Thunk.mk fun _ =>
     let omitted := (List.range q.code.size).filter fun pc =>
       w.fetch (C.label pc) matches some (.assign _ (.item ..) _)
