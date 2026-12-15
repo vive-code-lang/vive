@@ -1,0 +1,12 @@
+codes Store columns fee_cost:u16 fee_Store:u16
+  Day 2 3
+fragment Take(dst,catalog,field)
+  dst = word(catalog.fee_{field}[0])
+fragment Nested(dst,{Store})
+  static for {cost} in [Store]
+    static for Store in [Store]
+      expand Take(dst,Store,{Store})
+fn main():word
+  dst := 0
+  expand Nested(dst,cost)
+  return dst

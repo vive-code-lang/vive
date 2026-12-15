@@ -2,6 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 from functools import cache
+import re
 
 from . import columns, literals
 from .names import quote_place
@@ -289,7 +290,11 @@ def row_codes(src):
     reads, operands = defaultdict(list), defaultdict(list)
     for pos, (use, (rows, (role, value, at))) in src.trace("row_code"):
         term = NAME.match(src.text, pos)
-        if pos in src.input_patterns or not term or not (key := term[0].strip("{}")).isidentifier():
+        if pos in src.input_patterns or not term:
+            continue
+        key = term[0].strip("{}")
+        slots = [key] if key.isidentifier() else re.findall(r"\{(\w+)\}", term[0])
+        if not slots:
             continue
         path, index = src.locate(use[0]), use[1]
         origins = src.origins.get(path)
@@ -316,7 +321,7 @@ def row_codes(src):
         reads[pos].append((term, use, rows, role, value))
         if not rows or pos in shadowed:
             continue
-        names = {key, "{" + key + "}"}
+        names = {name for k in slots for name in (k, "{" + k + "}")}
         supplied = {env[k] for k in names if k in env}
         if not supplied:
             continue
@@ -392,7 +397,9 @@ def eager_names(files, owner, rows, catalogs, capture):
     labels = {}
     deferred, reads = defaultdict(list), []
     for src in files.values():
+        claimed = set()
         for pos, selected in src.row_codes.items():
+            claimed.update(range(*selected[0][0].span()))
             site = f"{src.path}:{src.position(pos)[0]}"
             for _, (file, line), _, role, label in selected:
                 for name in label.columns if role == "expression" else [label]:
@@ -408,7 +415,7 @@ def eager_names(files, owner, rows, catalogs, capture):
             if not env:
                 continue
             for t, member, shape in parts.get(site, ()):
-                if t.start in src.row_codes:
+                if t.start in claimed:
                     continue
                 role, value = expand_name(t.text, env)
                 if shape[0] == "member":
@@ -867,7 +874,8 @@ def rename_inputs(src, columns):
         selected.add(at)
     if not src.renamed_formals:
         return
-    selected.update(start + int(src.text[start] == "{") for (start, _), _, _ in src.inner_cells)
+    for span, _, _ in src.inner_cells:
+        selected.update(range(*span))
     for _, line, edits, _, bindings in _origins(src):
         aliases = src.renamed_formals.get(src.template_lines.get(line))
         if not aliases:

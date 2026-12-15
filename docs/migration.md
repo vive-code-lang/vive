@@ -479,6 +479,10 @@ caller's `item` catalog would return 145.
 In the [indexed read](../tests/migration/qualified_column.vive491),
 `Store::cost[0]` returns 113 even though another column is named
 `Store`. Its catalog has one entry, so the sum is 114.
+The draft can also [assemble a column name](../tests/migration/qualified_fee.vive491)
+inside a helper. Here the caller supplies `cost` for `fee_{field}`.
+Migration keeps the selected `Store::fee_cost[0]` (2).
+Expanding `cost` again in the outer row would select `fee_Store` (3).
 A [caller](../tests/migration/qualified_length.vive491) can also
 request only the count. The [imported helper](../tests/migration/qualified_rates.vive491)
 selects `Shop::*.len` (2). Following the earlier `item` would give 1.
