@@ -64,7 +64,7 @@ private def ancestors (e member : Expr) (rest : List (Expr × Expr) := []) : Lis
 
 private def selects (place : String → String) (target : Expr) : Expr → Bool
   | e@(.field p _) | e@(.index p ..) => sameSelector place target e || selects place target p
-  | _ => false
+  | e => sameSelector place target e
 
 structure Sibling.Row where
   parents : List (Expr × Expr)
@@ -78,12 +78,6 @@ structure Sibling.Row where
     needs no copy. Unresolved calls can edit any named place. -/
 def Sibling.Row.after (row : Row) (edits : InputEdits) (i : Nat) : Row :=
   {row with changes := fun place => edits.contains none || edits.changesAfter i place}
-
-/-- A packed layout name is resolved in the operand’s lexical scope. -/
-@[specialize] private def packedPeer {m} [Monad m] (place : String → String) (selected : Expr × Core.Ty)
-    (w : Expr) (project : Expr → m (Option (Expr × Core.Ty))) : m Bool := do
-  let .window root .. := w | return false
-  return (← project root).any fun (src,ty) => ty == selected.2 && sameSelector place src selected.1
 
 structure Sibling.Rows where
   indices : List (Expr × String) := []
@@ -143,11 +137,14 @@ def WorkerField.remember (f : WorkerField α) (place : String → String) (view 
 @[specialize] def WorkerField.index? {m} [Monad m] (place : String → String) (fields : Array (WorkerField α)) (arg : Expr)
     (typed : m (Option (Expr × Core.Ty))) (project : Expr → m (Option (Expr × Core.Ty))) : m (Option Nat) := do
   if fields.isEmpty then return none
-  if let some selected ← typed then
-    for h : j in [:fields.size] do
-      if ← packedPeer place selected fields[j].window project then return some j
-    return none
-  return fields.findIdx? fun f => sameWindowParent place f.window (plain arg)
+  let some (owner,layout) ← typed |
+    return fields.findIdx? fun f => sameWindowParent place f.window (plain arg)
+  for h : j in [:fields.size] do
+    let .window src .. := fields[j].window | continue
+    -- Resolve a packed alias only on a path through the requested owner.
+    unless selects place owner src do continue
+    if (← project src).any (fun (root,ty) => ty == layout && sameSelector place owner root) then return some j
+  return none
 
 /-- A writable array on the path to two fields can be opened only once.
     Share that array across jobs. Each distinct field still selects its
