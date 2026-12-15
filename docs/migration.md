@@ -123,6 +123,11 @@ so an invalid prefix still skips later argument edits. If a later cut reads or
 forwards a name the tuple shadows, a `place` alias makes the new binding visible
 after the last initializer.
 
+A source file can still expand its own assembly fragments. If it imports
+a fragment the new SDK no longer exports, migration names it for review.
+For example, `Crc32Tail` is now private. Use
+[`crc32_ieee_update`](../core/std/native/crc32.vive) to update a checksum.
+
 The draft `IntoPairs` family selected a worker to close its pair iterator.
 Migration [passes that worker by name](../tests/migration/sdk_pairs.vive491).
 For [`ByteLookups`](../tests/migration/sdk_lookups.vive491), the patch passes

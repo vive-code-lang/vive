@@ -181,7 +181,7 @@ def bind(files, signature):
     for src in files.values():
         for call, (provider, (line, bindings)) in src.trace("fragment_use"):
             path = Path(src.locate(provider))
-            if path.is_relative_to(src.draft / "core/std"):
+            if path not in files and path.is_relative_to(src.draft / "core/std"):
                 rebound = calls[path].setdefault((src, call, line), set())
                 rebound.update(name for name, value in bindings if value != name)
     return _expansions(files, signature, calls) if calls else ()
@@ -200,7 +200,7 @@ def _expansions(files, signature, calls):
         if "templates" not in before:  # The SDK file contains only assembly rows.
             continue
         old = {t["declaration"]["line"]: t for t in before["templates"] if t["scope"] == "local"}
-        new = {t["name"]: t for t in signature(path.relative_to(draft))["templates"] if t["public"]}
+        new = {t["name"]: t for t in signature(path.relative_to(draft)).get("templates", ()) if t["public"]}
         for (src, call, line), rebound in uses.items():
             if line not in old:
                 continue  # Assembly rows have no fragment signature.

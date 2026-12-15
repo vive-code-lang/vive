@@ -1575,7 +1575,22 @@ def sdk_capture(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 357
     worker = src.replace("fn main():word\n", "fn main():word\n  clz := fn(x:word) => 61\n")
     alias = src.replace("fragment Align\n", "calls Short: min\nfn Short_min(x y:word):word => x\nfragment Align\n")
-    for source, expected in ((worker, 434), (alias, 322)):
+    crc = draft / "core/std/native/crc32.vive"
+    files, edits = propose([crc], draft, vive=vive)
+    check_files(vive, [crc], files, edits)
+    assert not files[crc].issues
+    private_tail = """import std/native/crc32.vive
+private asm fn trial data:bytes seed:word -> used value:word
+  target aarch64 __ARM_FEATURE_CRC32.HWCAP_CRC32.crc __AARCH64EL__
+  clobber x[9..12]
+  | mov %w[value], %w[seed]
+  | mov x9, %[data]
+  | lsr x10, %[data_len], #4
+  expand Crc32Tail()
+end
+fn main():word => 7
+"""
+    for source, expected in ((worker, 434), (alias, 322), (private_tail, 7)):
         path.write_text(source)
         assert run(old, "run", path, "--entry", "main")["value"] == expected
         assert main(args, draft=draft, vive=vive) == 1
