@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Measure complete descending encodes, not index lookups or SQL execution."""
+"""Measure descending encodes alone or with a committed SQLite posting build."""
 import argparse
 import collections
 import hashlib
@@ -67,10 +67,12 @@ def main():
         ap.add_argument('--' + arg, type=Path, required=True)
     ap.add_argument('--rustc', default='rustc')
     ap.add_argument('--cc', default='clang')
-    ap.add_argument('--batch', action='store_true', help='compare ordered serial and split batches of track names')
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument('--batch', action='store_true', help='compare ordered serial and split batches of track names')
+    mode.add_argument('--postings', action='store_true', help='include ordered posting inserts and a SQLite commit')
     args = ap.parse_args()
     c = args.tools_core.resolve(); bin_dir = c / '.lake/build/bin'
-    arms = ['serial_batch', 'split_batch'] if args.batch else ARMS
+    arms = ['serial_batch', 'split_batch'] if args.batch or args.postings else ARMS
     report = {'defradb': REV, 'chinook_sha256': CHINOOK, 'seeds': SEEDS, 'arms': arms,
               'unit': 'one complete descending field encode, including prefix construction, output allocation and drop',
               'host': platform.uname().release + ' ' + platform.machine(), 'rustc': call(args.rustc, '--version').strip(),
@@ -88,11 +90,23 @@ def main():
         call(args.cc, '-std=c11', '-O2', '-I', c / 'runtime', '-c', code, '-o', obj)
         (w / 'stock.rs').write_text(producer(args.rust_source))
         shutil.copyfile(HERE / 'measure.rs', w / 'measure.rs')
-        call(args.rustc, '--edition=2021', '-O', w / 'measure.rs', '-C', f'link-arg={obj}', '-o', exe)
+        flags = []
+        if args.postings:
+            report['unit'] = 'one posting in a whole-track batch including BEGIN, encoding, insert, drop and COMMIT'
+            report['storage'] = 'SQLite WITHOUT ROWID, DELETE journal, FULL synchronous'
+            report['filesystem'] = call('stat', '-f', '-c', '%T', w).strip()
+            call(args.cc, '-std=c11', '-O2', '-c', HERE / 'postings.c', '-o', w / 'postings.o')
+            flags = ['--cfg', 'postings', '-C', f'link-arg={w / "postings.o"}', '-C', 'link-arg=-lsqlite3']
+        call(args.rustc, '--edition=2021', '-O', w / 'measure.rs', '-C', f'link-arg={obj}', *flags, '-o', exe)
+        if args.postings:
+            report['sqlite'] = call(exe, '--sqlite-version').strip()
         populations = ((n, c, None) for n, c in inputs(args.chinook, args.rust_source))
         if args.batch:
             table, tracks, _ = next(populations)
             populations = ((f'{table}/{width}', tracks, width) for width in (16, 128, 512, len(tracks)))
+        elif args.postings:
+            table, tracks, _ = next(populations)
+            populations = ((f'{table}/postings', tracks, w / 'postings.sqlite'),)
         for name, corpus, width in populations:
             # Independent oracle for the complete encoded bytes, escape zero first.
             records = [(v, bytes.fromhex('a5000707') + bytes(255-x for x in v.replace(b'\0', b'\0\xff') + b'\0\1')) for v in corpus]
