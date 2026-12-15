@@ -33,13 +33,13 @@ variable (l : Layout)
 def state (a b : Num) := (l.base.set! l.low (.word a)).set! l.high (.word b)
 def first := l.state (.lit 0) (.ref .size)
 def current (q : Query) := l.state (.ref .low) (.ref (limit q))
-def next (q : Query) := l.state (.ref .next) (.ref (if q=.fill then .size else .last))
+def next (q : Query) (t : Turn) := l.state (.ref (.plus (Reverse.width t.packed))) (.ref (if q=.fill then .size else .last))
 
 def active (q : Query) (r : Request) (i : Nat) (saved : Slots) :=
   let s := (world (enter q r saved)).slots l.base
   (s.set! l.low (word i.toUInt64)).set! l.high (word (if q=.fill then r.v.length else r.v.length-i).toUInt64)
 
-private theorem fields (d : Point q t) (saved : Slots) :
+theorem fields (d : Point q t) (saved : Slots) :
     ((world d).withSaved saved).slots l.base = (world (enter q d.r saved)).slots l.base := by
   apply Array.toList_inj.mp
   simp only [Env.slots,Array.toList_map]
@@ -55,27 +55,27 @@ theorem atIndex (d : Point q t) : (world d).slots (l.current q) = l.active q d.r
   rw [current,state,Env.put,Env.put,fields]
   cases q <;> rfl
 
-theorem advance (d : Point q (.lap b)) (saved : Slots) :
-    ((world d).withSaved saved).slots (l.next q) = l.active q d.r (d.i+1) saved := by
+theorem advance (d : Point q t) (saved : Slots) :
+    ((world d).withSaved saved).slots (l.next q t) = l.active q d.r (d.i+Reverse.width t.packed) saved := by
   rw [next,state,Env.put,Env.put,fields]
   cases q
   · rfl
-  · have eq : Reverse.mirror d.r.v d.i = d.r.v.length - (d.i+1) := by unfold Reverse.mirror;omega
+  · have eq : Reverse.right d.r.v t.packed d.i = d.r.v.length - (d.i+Reverse.width t.packed) := by unfold Reverse.right;omega
     unfold active;rw [←eq];rfl
 
 end Layout
 
-private def work (proc : CheckedProc) (l : Layout) (q : Query) (r : Request) (i : Nat) (saved : Slots) : Machine.Frame :=
+def work (proc : CheckedProc) (l : Layout) (q : Query) (r : Request) (i : Nat) (saved : Slots) : Machine.Frame :=
   ⟨proc,l.pc,l.active q r i saved⟩
 
-private def lap (p : Checked) (proc : CheckedProc) (q : Query) (l : Layout) (b : Bool) (_ fuel : Nat) :=
-  ∀ d : Point q (.lap b), ∃ saved, Leads p d.r.policy fuel
-    (work proc l q d.r d.i d.saved) d.m (work proc l q d.r (d.i+1) saved) (d.memory (writes q b))
+def lap (p : Checked) (proc : CheckedProc) (q : Query) (l : Layout) (t : Turn) (_ fuel : Nat) :=
+  ∀ d : Point q t, ∃ saved, Leads p d.r.policy fuel
+    (work proc l q d.r d.i d.saved) d.m (work proc l q d.r (d.i+Reverse.width t.packed) saved) (d.memory (t.writes q))
 
-private def lap? (p : Checked) (proc : CheckedProc) (q : Query) (l : Layout) (b : Bool) :
-    Option (Plan (lap p proc q l b)) := do
-  let step ← (reader p q (.lap b)).segment? proc l.pc l.pc (l.current q) (again:=true)
-  let f ← step.land? (l.next q) (writes q b)
+def lap? (p : Checked) (proc : CheckedProc) (q : Query) (l : Layout) (t : Turn) :
+    Option (Plan (lap p proc q l t)) := do
+  let step ← (reader p q t).segment? proc l.pc l.pc (l.current q) (again:=true)
+  let f ← step.land? (l.next q t) (t.writes q)
   return ⟨f.cost,fun _ n budget d => by
     obtain ⟨saved,go⟩ := f.reaches d
     simp only [site,Layout.atIndex,Layout.advance] at go
@@ -94,7 +94,7 @@ private theorem done (stop : Exit p proc q l) (s : stage q r m (units q r.v)) (s
   rw [←finish s]
   exact ran
 
-private theorem loop (stop : Exit p proc q l) (each : ∀ b, lap p proc q l b 0 rate)
+private theorem loop (stop : Exit p proc q l) (each : ∀ b, lap p proc q l (.lap b) 0 rate)
     (s : stage q r m i) (saved : Slots) (end_ : i+n=units q r.v) :
     Returns p r.policy (rate*n+stop.cost.fixed) (work proc l q r i saved) m true (output q r) (final q r) := by
   induction n generalizing i m saved with
@@ -110,23 +110,26 @@ private theorem loop (stop : Exit p proc q l) (each : ∀ b, lap p proc q l b 0 
     rw [Nat.mul_succ,Nat.add_comm (rate*n),Nat.add_assoc]
     exact go h
 
-private def check (p : Checked) (proc : CheckedProc) (q : Query) (pc low high : Nat) :
-    Option (Implementation (spec q) p proc) := do
-  let pre ← (reader p q .enter).prelude? proc pc (frame q .vacant)
-  let state := (pre.out.set! low (num .low)).set! high (num (limit q))
-  let trial ← (reader p q (.lap true)).segment? proc pc pc state (again:=true)
-  let base := pre.out.mapIdx fun i v => if stable v && trial.out[i]? = some v then v else .saved i
-  let l : Layout := ⟨pc,low,high,base,fun v h => by
+def layout (pc low high : Nat) (before : Frame) (trials : List Frame) : Layout :=
+  let base := before.mapIdx fun i v => if stable v && trials.all (fun row => row[i]? = some v) then v else .saved i
+  ⟨pc,low,high,base,fun v h => by
     obtain ⟨i,hi,rfl⟩ := Array.mem_mapIdx.mp (Array.mem_toList.mp h)
     split
     · rename_i valid
       simp only [Bool.and_eq_true] at valid
       exact valid.1
     · rfl⟩
+
+private def check (p : Checked) (proc : CheckedProc) (q : Query) (pc low high : Nat) :
+    Option (Implementation (spec q) p proc) := do
+  let pre ← (reader p q .enter).prelude? proc pc (frame q .vacant)
+  let state := (pre.out.set! low (num .low)).set! high (num (limit q))
+  let trial ← (reader p q (.lap true)).segment? proc pc pc state (again:=true)
+  let l := layout pc low high pre.out [trial.out]
   let begin ← pre.land? l.first
   let out ← (reader p q .stop).from? proc l.pc (l.current q) 0
   let stop ← out.finish? true (frame q (num .size))
-  let visits ← Plan.partition [false,true] (by decide) (lap? p proc q l)
+  let visits ← Plan.partition [false,true] (by decide) (fun b => lap? p proc q l (.lap b))
   return ⟨⟨begin.cost.fixed+stop.cost.fixed,visits.cost.fixed⟩,fun r => by
     let d := enter q r #[]
     obtain ⟨saved,go⟩ := begin.reaches d

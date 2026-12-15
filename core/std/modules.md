@@ -49,7 +49,17 @@ element at a time. The [loop proof](../Vive/Core/Reference/Library/Bytes/Edit/Ke
 tracks the edited prefix or both ends and preserves memory outside
 the view. On an odd reversal the middle byte stays put. The `fill_word`
 caller also proves that values above 255 refuse before accessing the
-bytes. These bounds apply to the selected scalar loops.
+bytes.
+
+Run `./vive coverage core/std/bytes.vive reverse` for the SDK
+implementation. It reverses pairs of eight-byte words, then finishes
+with single bytes. If the words overlap near the middle, both stores
+write the same reflected byte because both loads came first. The
+[proof](../Vive/Core/Reference/Library/Bytes/Edit/Chunks.lean)
+uses the same invariant across both loops. The `flip` example returns
+the length from a single reversal. The `restored` example reverses
+twice and leaves the original order intact, so the report omits the
+reversal claim.
 
 Use `min(a, b)`, `max(a, b)`, `a == b`, `a < b` and `x in low..=high` directly.
 

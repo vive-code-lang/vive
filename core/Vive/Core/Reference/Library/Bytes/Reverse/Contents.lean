@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Bytes.Model
+import Vive.Core.CopyBytes.Fields
 
 /-! The two ends have been reversed after each swap. The unvisited
     middle still contains the original bytes. -/
@@ -12,9 +13,6 @@ def content (v : ByteView) (m : Memory) (i : Nat) := byte m v (mirror v i)
 
 theorem twice (inside : i < v.length) : mirror v (mirror v i) = i := by unfold mirror; omega
 
-def swap (v : ByteView) (m : Memory) (i : Nat) :=
-  write (write m v i (byte m v (mirror v i))) v (mirror v i) (byte m v i)
-
 private def expected (v : ByteView) (m : Memory) (i j : Nat) :=
   if j < i ∨ mirror v j < i then content v m j else byte m v j
 
@@ -22,45 +20,71 @@ abbrev Stage (v : ByteView) (m n : Memory) (i : Nat) := Edited v m n (expected v
 
 theorem Stage.start : Stage v m m 0 := (Edited.same v m).agrees (by simp [expected])
 
-theorem Stage.finish (s : Stage v m n i) (done : v.length-i ≤ i) : Edited v m n (content v m) := by
+theorem Stage.finish (s : Stage v m n i) (done : v.length-i ≤ i+1) : Edited v m n (content v m) := by
   refine s.agrees (fun j hj => ?_)
   unfold expected
-  rw [if_pos (show j < i ∨ mirror v j < i by unfold mirror; omega)]
+  split
+  · rfl
+  · have mid : mirror v j=j := by unfold mirror at *;omega
+    simp [content,mid]
 
-private theorem elsewhere (before : i < v.length) (inside : j < v.length)
-    (left : j ≠ i) (right : j ≠ mirror v i) : expected v m i j = expected v m (i+1) j := by
-  have same : (j < i+1 ∨ mirror v j < i+1) ↔ (j < i ∨ mirror v j < i) := by
-    unfold mirror at *
-    omega
-  simp only [expected,same]
-
-theorem Stage.middle (s : Stage v m n i) (inside : i < v.length) (same : mirror v i = i) :
+theorem Stage.middle (s : Stage v m n i) (inside : i < v.length) (same : mirror v i=i) :
     Stage v m n (i+1) := by
-  refine s.agrees (fun j hj => ?_)
-  by_cases mid : j = i
-  · subst j
-    simp [expected,same,content]
-  exact elsewhere inside hj mid (by rwa [same])
+  have f := s.finish (by unfold mirror at same;omega)
+  refine f.agrees (fun j hj => ?_)
+  unfold expected
+  rw [if_pos (show j < i+1 ∨ mirror v j < i+1 by unfold mirror at *; omega)]
 
-theorem Stage.swap (s : Stage v m n i) (backed : valid m v) (ext : v.external) (pair : i < mirror v i) :
-    Stage v m (Reverse.swap v n i) (i+1) := by
-  have left : i < v.length := by unfold mirror at pair; omega
-  have right : mirror v i < v.length := by unfold mirror; omega
-  have inside : ¬mirror v i < i := Nat.not_lt.mpr (by omega)
-  apply ((s.write backed left _ ext).write backed right _ ext).agrees
-  intro j hj
-  by_cases low : j = i
-  · subst j
-    simp only [if_neg (Nat.ne_of_lt pair),if_pos rfl]
-    rw [s.atIndex _ right]
-    simp [expected,twice left,inside,content]
-  by_cases high : j = mirror v i
-  · subst j
-    simp only [if_pos rfl]
-    rw [s.atIndex _ left]
-    simp [expected,twice left,inside,content]
-  simp only [if_neg low,if_neg high]
-  exact elsewhere left hj low high
+def width (packed : Bool) := if packed then 8 else 1
+def layout (packed right : Bool) : ByteLayout := if packed then if right then .u64be else .u64le else .u8
+
+theorem extent (packed side : Bool) : (layout packed side).bytes = width packed := by
+  cases packed <;> cases side <;> rfl
+
+private theorem reflected (v : ByteView) (m : Memory) (packed side : Bool) (i j : Nat) (h : j < width packed) :
+    fieldByte (layout packed (!side)) (v.wordAt m i (layout packed side)) j =
+      byte m v (i+(width packed-1-j)) := by
+  have flip : (layout packed (!side)).shiftAt j = (layout packed side).shiftAt (width packed-1-j) := by
+    cases packed <;> cases side <;> simp [layout,width,ByteLayout.shiftAt,ByteLayout.bigEndian,ByteLayout.bytes] at * <;> omega
+  have inside : width packed-1-j < (layout packed side).bytes := by rw [extent];omega
+  simp only [fieldByte,flip,CopyBytes.lane_roundtrip _ _ _ _ _ inside,byte,Nat.add_assoc]
+
+def right (v : ByteView) (packed : Bool) (i : Nat) := v.length-i-width packed
+def first (v : ByteView) (m : Memory) (packed : Bool) (i : Nat) :=
+  RepeatedStores.writeField v m i (v.wordAt m (right v packed i) (layout packed true)) (layout packed false)
+def exchange (v : ByteView) (m : Memory) (packed : Bool) (i : Nat) :=
+  RepeatedStores.writeField v (first v m packed i) (right v packed i) (v.wordAt m i (layout packed false)) (layout packed true)
+
+/-- Both loads see the original middle. Where the stores overlap,
+    either store therefore writes the same reflected byte. -/
+theorem Stage.exchange (s : Stage v m n i) (backed : valid m v) (ext : v.external)
+    (room : i+width packed ≤ v.length-i) :
+    Stage v m (Reverse.exchange v n packed i) (i+width packed) := by
+  have pos : 0 < width packed := by cases packed <;> decide
+  have a : i+(layout packed false).bytes ≤ v.length := by rw [extent];omega
+  have b : right v packed i+(layout packed true).bytes ≤ v.length := by rw [extent,right];omega
+  apply ((s.field backed a ext _).field backed b ext _).agrees
+  intro j h
+  simp only [extent]
+  have old (k : Nat) (inside : i ≤ k ∧ k < v.length-i) : byte n v k = byte m v k := by
+    rw [s.atIndex k (by omega),expected,if_neg (by unfold mirror;omega)]
+  by_cases r : right v packed i ≤ j ∧ j < right v packed i + width packed
+  · rw [if_pos r,expected,if_pos (by unfold right at r; unfold mirror;omega)]
+    have got := reflected v n packed false i (j-right v packed i) (by omega)
+    change fieldByte (layout packed true) _ _ = _ at got
+    rw [got,show i+(width packed-1-(j-right v packed i)) = mirror v j by unfold right mirror at *;omega,old]
+    · rfl
+    · unfold right mirror at *; omega
+  by_cases l : i ≤ j ∧ j < i+width packed
+  · rw [if_neg r,if_pos l,expected,if_pos (by omega)]
+    have got := reflected v n packed true (right v packed i) (j-i) (by omega)
+    change fieldByte (layout packed false) _ _ = _ at got
+    rw [got,show right v packed i+(width packed-1-(j-i)) = mirror v j by unfold right mirror;omega,old]
+    · rfl
+    · unfold mirror; omega
+  have same : (j < i+width packed ∨ mirror v j < i+width packed) ↔ (j < i ∨ mirror v j < i) := by
+    unfold right mirror at *;omega
+  simp only [if_neg r,if_neg l,expected,same]
 
 /-- Reversing twice restores all selected bytes. Confinement also
     preserves every other byte and all non-byte memory state. -/

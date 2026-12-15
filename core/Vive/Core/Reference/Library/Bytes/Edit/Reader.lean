@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Bytes.Edit.Kernel
+import Vive.Core.Reference.Library.Bytes.Edit.Chunks
 
 /-! Follow each caller to its selected edit. A full-width fill
     also has to refuse values above 255 before any byte access. -/
@@ -14,8 +14,13 @@ def env (q : Query) (x : Request) :=
     memory := fun n => if n=0 then x.m else final q x }
 private def pattern (q : Query) : Pattern Loop.Key Unit := ⟨input q,true,out q,1⟩
 private theorem meaning (q : Query) (x : Request) : (pattern q).eval (env q x) = spec q x := by cases q <;> rfl
+private def choose (p : Checked) (proc : CheckedProc) (q : Query) : Option (Implementation (spec q) p proc) :=
+  match q with
+  | .fill => Loop.kernel? p proc .fill
+  | .reverse => Loop.kernel? p proc .reverse <|> Loop.packed? p proc
+
 private def reader (p : Checked) (q : Query) : Reader (env q) p where
-  worker := (pattern q).worker id (meaning q) (fun proc => Loop.kernel? p proc q)
+  worker := (pattern q).worker id (meaning q) (fun proc => choose p proc q)
   compare op a b := (Loop.compare q .enter op a b).map fun c => ⟨c.val,fun r => c.property (Loop.enter q r #[])⟩
 
 structure Wide where

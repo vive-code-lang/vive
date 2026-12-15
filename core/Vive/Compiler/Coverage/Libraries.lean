@@ -45,7 +45,7 @@ private def search (p : Checked) (proc : CheckedProc) : Option Value := do
 private def byteEdit (p : Checked) (proc : CheckedProc) : Option Value := do
   let ns := "Vive.Core.Reference.Library.Bytes."
   let common := ["Returns the length of the selected view, preserving every byte outside it and all other memory state"]
-  let assumptions := ["Mutable byte view with length n < 2^64, backed if nonempty, and a vacant result slot"]
+  let assumptions := ["Mutable stored byte view with length n < 2^64, backed if nonempty, and a vacant result slot"]
   let claim := fun (name cost : String) (theorems claims : List String) =>
     operation "S-LIBRARY-042" name <| withField
       (proved (theorems.map (ns ++ ·)) (claims ++ common) assumptions) "referenceInstructionBound" (encode cost)

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import std.bytes (reverse as reverse_bytes)
 import std.byte_order (byte_equal, byte_compare)
 import std.byte_width (Width, read_be)
 import std.utf8_core (utf8_validate)
@@ -65,3 +66,10 @@ pub fn reverse(input:mutbytes):Count
       input[last] = word(saved)
     first += 1
   return n
+
+pub fn flip(input:mutbytes):Count
+  return Count(reverse_bytes(input)?)
+
+pub fn restored(input:mutbytes):Count
+  reverse_bytes(input)?
+  return Count(reverse_bytes(input)?)

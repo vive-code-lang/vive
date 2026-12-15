@@ -856,6 +856,7 @@ def byte_readers():
             "field": "be.read", "wrong_error": None, "scan": "utf8.validate", "lost_step": None,
             "matches": "equal", "order": "compare", "swapped": None,
             "fill": "fill", "fill_word": "fill", "hidden_overflow": None, "reverse": "reverse",
+            "flip": "reverse", "restored": None,
         },
     }
     for source, roles in expected.items():

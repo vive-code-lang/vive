@@ -53,28 +53,28 @@ theorem confined (h : valid m v) (i : Nat) (hit : i < v.length) (b : UInt8) :
 theorem data_read (data : ByteArray) (i : Nat) : data[i]! = data.data[i]! :=
   CopyBytes.data_read data i
 
+def fieldByte (l : ByteLayout) (x : UInt64) (k : Nat) := (x >>> (l.shiftAt k).toUInt64).toUInt8
+
+theorem field_after (h : valid m v) (room : i+l.bytes ≤ v.length) (ext : v.external) (x : UInt64) (j : Nat) :
+    byte (RepeatedStores.writeField v m i x l) v j =
+      if i ≤ j ∧ j < i+l.bytes then fieldByte l x (j-i) else byte m v j := by
+  let data := m.regions[v.region]!
+  have size : v.start+v.length ≤ data.size := h.2.1
+  change (v.region.set m.regions (CopyBytes.writeBytes data (v.start+i) (fieldByte l x) l.bytes))[v.region]![v.start+j]! = _
+  rw [ByteRegion.set_self h.1 ext]
+  split
+  · rw [show v.start+j = v.start+i+(j-i) by omega]
+    exact CopyBytes.write_lane _ (by omega) (by omega)
+  · exact CopyBytes.write_outside _ _ (by omega)
+
 theorem byte_after (h : valid m v) (hit : i < v.length) (ext : v.external) (b : UInt8) (j : Nat) :
     byte (write m v i b) v j = if j = i then b else byte m v j := by
-  have region := h.1
-  have length := h.2.1
-  let data := m.regions[v.region]!
-  have at_ : (write m v i b).regions[v.region]! = data.set! (v.start+i) b := by
-    have update : CopyBytes.writeBytes data (v.start+i)
-        (fun k => (b.toUInt64 >>> (ByteLayout.u8.shiftAt k).toUInt64).toUInt8) 1 = data.set! (v.start+i) b := by
-      change data.set! (v.start+i) (b.toUInt64 >>> 0).toUInt8 = _
-      simp
-    unfold write RepeatedStores.writeField
-    change (v.region.set m.regions (CopyBytes.writeBytes data _ _ 1))[v.region]! = _
-    rw [update,ByteRegion.set_self region ext]
-  unfold byte
-  rw [at_,data_read (data.set! _ _),data_read data]
-  change (data.data.set! (v.start+i) b)[v.start+j]! = if j = i then b else data.data[v.start+j]!
-  have fits : v.start+i < data.data.size := by change v.start+i < m.regions[v.region]!.size; omega
-  by_cases eq : j = i
-  · subst j
-    simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,fits]
-  · have diff : v.start+i ≠ v.start+j := by omega
-    simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,eq,diff]
+  rw [write,field_after h (show i+1 ≤ v.length by omega) ext]
+  have single : (i ≤ j ∧ j < i+1) ↔ j=i := by omega
+  simp only [ByteLayout.bytes,single]
+  split
+  · subst j; simp [fieldByte,ByteLayout.shiftAt,ByteLayout.bytes]
+  · rfl
 
 structure Edited (v : ByteView) (before after : Memory) (contents : Nat → UInt8) : Prop where
   confined : Confined (covers v) before after
@@ -85,6 +85,14 @@ theorem Edited.same (v : ByteView) (m : Memory) : Edited v m m (byte m v) :=
 
 theorem Edited.agrees (h : Edited v m n f) (eq : ∀ i < v.length, f i = g i) : Edited v m n g :=
   ⟨h.confined,fun i hi => (h.atIndex i hi).trans (eq i hi)⟩
+
+theorem Edited.field (h : Edited v m n f) (backed : valid m v) (room : i+l.bytes ≤ v.length)
+    (ext : v.external) (x : UInt64) :
+    Edited v m (RepeatedStores.writeField v n i x l)
+      (fun j => if i ≤ j ∧ j < i+l.bytes then fieldByte l x (j-i) else f j) := by
+  have ok := h.confined.valid backed
+  refine ⟨h.confined.trans (Interleaving.field v ok room),fun j hj => ?_⟩
+  rw [field_after ok room ext, h.atIndex j hj]
 
 theorem Edited.write (h : Edited v m n f) (backed : valid m v) (hit : i < v.length) (b : UInt8) (ext : v.external) :
     Edited v m (Bytes.write n v i b) (fun j => if j = i then b else f j) := by
