@@ -136,14 +136,55 @@ theorem indexed {family sep key open_ : Token} (name : Grammar.Lexical.Name fami
   · cases h : group? (cs.atSite family.toSite) family.operandName.text <;> simp [atRef,fragment,h]
   · simpa [col] using rest
 
-/-- Once the lexical group is selected, cached and fresh reads agree on its worker. -/
+private theorem from_field (a : CodeGroup.Attributes) (rows : List (CodeColumns.Column × Nat)) (acc : Tables)
+    (lookup : (Id.run (rows.foldlM (m := Id) (fun kinds (col,j) => CodeGroup.columnKinds.choose a kinds j col) acc))[key]? =
+      some kind) :
+    acc[key]? = some kind ∨ ∃ p ∈ rows, p.1.field = key ∧
+      p.1.numericKind?.getD (.bytes (ByteColumn.read a p.1 p.2)) = kind := by
+  induction rows generalizing acc with
+  | nil => exact Or.inl lookup
+  | cons row rows ih =>
+    obtain ⟨col,j⟩ := row
+    obtain hit | ⟨p,mem,rest⟩ := ih (CodeGroup.columnKinds.choose a acc j col) lookup
+    · rw [CodeGroup.columnKinds.choose,Std.HashMap.getElem?_insert] at hit
+      split at hit
+      · exact .inr ⟨(col,j),by simp,beq_iff_eq.mp (by assumption),Option.some.inj hit⟩
+      · exact .inl hit
+    · exact .inr ⟨p,List.mem_cons_of_mem _ mem,rest⟩
+
+/-- An explicit code column uses the worker and kind of its lexical
+    declaration. A byte column reads that exact schema position. -/
 theorem indexed_provider {cs : Codes} {root : Token} {field : String} {read : TableRead}
-    (scope : cs.groupAt? root = some group)
-    (selected : cs.indexedTable? known root field = .ok (some read)) :
-    read.target.text = (ColumnName.mk group.family field).qualified := by
-  simp only [Codes.indexedTable?,scope,Option.some_orElse,pure,Except.pure,bind,Except.bind] at selected
-  repeat' split at selected
-  all_goals cases selected <;> rfl
+    (scope : (cs.groupAt? root <|> cs.provider? root.text) = some group)
+    (selected : cs.indexedTable? root field = .ok (some read)) :
+    read.target.text = (ColumnName.mk group.family field).qualified ∧
+    ∃ attrs cols, group.attributes = some attrs ∧ CodeGroup.columnIndex group.attributes = .ok cols ∧
+      ∃ j, ∃ h : j < cols.size, cols[j].field = field ∧
+        cols[j].numericKind?.getD (.bytes (ByteColumn.read attrs cols[j] j)) = read.kind := by
+  unfold Codes.indexedTable? at selected
+  simp only [scope,pure,Except.pure,bind,Except.bind] at selected
+  cases kinds : group.columns.get.kinds.get.val with
+  | error msg => simp [kinds] at selected
+  | ok types =>
+    cases found : types[field]? <;> simp [kinds,found] at selected
+    cases selected
+    refine ⟨rfl,?_⟩
+    rw [group.columns.get.kinds.get.property,group.columns.get.property] at kinds
+    unfold CodeGroup.columnKinds at kinds
+    cases attrs : group.attributes with
+    | none => simp [attrs,pure,Except.pure] at kinds; subst types; simp at found
+    | some a =>
+      cases read : CodeGroup.columnIndex (some a) with
+      | error msg => simp [read,attrs,bind,Except.bind] at kinds
+      | ok cols =>
+        simp only [read,attrs,bind,Except.bind,pure,Except.pure,Except.ok.injEq] at kinds
+        subst types
+        obtain empty | ⟨⟨col,j⟩,mem,name,kind⟩ := from_field a cols.toList.zipIdx {} found
+        · simp at empty
+        · rw [List.mem_zipIdx_iff_getElem?,Array.getElem?_toList,Array.getElem?_eq_some_iff] at mem
+          change ∃ h : j < cols.size, cols[j] = col at mem
+          obtain ⟨h,rfl⟩ := mem
+          exact ⟨a,cols,rfl,rfl,j,h,name,kind⟩
 
 /-- Even in a scope with a field alias or local at the generated name,
     a qualified member keeps its declared family through index parsing. -/

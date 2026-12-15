@@ -310,7 +310,7 @@ def Evaluator.readIndex (eval : Evaluator) (e base : Expr) (s : Site) (idx : Exp
       let out ← match dest with | some d => pure d | none => freshSlot elem
       readIndexed s kind elem root (← eval.coordinateInput idx) out (root != place.root)
       return out
-  else if let some ⟨t,kind,_⟩ ← indexedTable? base then
+  else if let some ⟨t,kind⟩ ← indexedTable? base then
     if let .bytes col := kind then
       return ← byteCell t s col (← eval.coordinateInput idx) dest
     let r ← if kind matches .floating _ then freshWord else resultPlace dest

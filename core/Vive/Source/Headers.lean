@@ -145,9 +145,9 @@ def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String 
   let d := {d with header := LocalNames.nameCodes ctx.catalogKey d.header,
                    sourceName? := d.header.words[1]?}
   let (codes,group) ← Frame.CodeColumns.declare (if d.exported then s.codes else s.privateCases) d ctx.catalogNames.codes
-  let mut tables := if d.exported then s.tables else s.privateTables
-  for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
-  let next := if d.exported then {s with codes,tables} else {s with privateCases := codes,privateTables := tables}
+  if group.attributes.isSome then
+    let _ ← group.columns.get.val.tryCatch fun _ => Frame.CodeColumns.columns d ctx.locate
+  let next := if d.exported then {s with codes} else {s with privateCases := codes}
   return (next,#[← Frame.CodeColumns.header group d ctx.locate])
 
 def Context.catalog (ctx : Context) (s : Scope) (r : Row) (stop : Cursor) (d : Declaration) :

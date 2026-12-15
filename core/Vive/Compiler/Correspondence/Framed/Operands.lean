@@ -450,7 +450,7 @@ def byteOffset (s : Site) (index : String) (width : Nat) : Read String := do
   arithmetic (s.token "*%") index (toString width) none
 
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) (byte : Bool) : Read String := do
-  if let some ⟨name,kind,_⟩ ← indexedTable? base then
+  if let some ⟨name,kind⟩ ← indexedTable? base then
     if let .bytes col := kind then return ← indexedBytes site col (← index) target
     let bits ← if kind matches .floating _ then temporary else result target
     let i ← index

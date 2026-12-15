@@ -51,13 +51,6 @@ def cellValue (codes : Codes) (col : Column) (raw : String) : Except String Stri
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String :=
   (cellValue codes col raw).tryCatch fun msg => invalidCodeRow site s!"column '{col.field}': {msg}"
 
-/-- Header byte columns contain two hex digits per byte. Reconstruct one
-    literal token so zero, quotes and arbitrary bytes survive substitution. -/
-def byteToken (hex : String) : String :=
-  let (s,_) := hex.foldl (fun (s,first) c =>
-    ((if first then s ++ "\\x" else s).push c,!first)) ("b\"",true)
-  s.push '"'
-
 /-- A misplaced label survives completion as an extra cell. -/
 def arityError (name : String) (count : Nat) (cells : List String) : String :=
   match cells.find? (·.endsWith ":") with
@@ -86,14 +79,6 @@ def unsignedCell (codes : Codes) (group : CodeGroup) (table : String) (index : N
     | throw s!"expected an unsigned code column, got '{table}'"
   let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
   cell (attrs.scope codes) row col raw
-
-/-- Read the same hex bytes from the checked source cell and the archived header. -/
-def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Line) :
-    Except String String := do
-  let some raw := row.words[j+1]? | invalidCodeRow row s!"missing column '{col.name}'"
-  match attrs with
-  | .compiled _ => pure raw
-  | .source .. => cell {} row col raw
 
 /-- Materialize the selected rows of one byte column as a literal. -/
 def columnToken (group : CodeGroup) (attrs : CodeGroup.Attributes) (d : Declaration) (name label : String) : Except String String := do

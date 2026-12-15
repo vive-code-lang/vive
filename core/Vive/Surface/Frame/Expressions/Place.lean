@@ -83,11 +83,7 @@ def indexedTable? (base : Expr) : Compile (Option TableRead) := do
   let st ← get
   match st.calls.indexedTable? st.codes (fun k => st.tables[k]?) root field place with
   | .error msg => problem root msg
-  | .ok none => return none
-  | .ok (some item) =>
-    if let some key := item.cache? then
-      modify fun s => {s with tables := s.tables.insert key item.kind}
-    return some item
+  | .ok item => return item
 
 structure IndexedStep where
   index : Expr

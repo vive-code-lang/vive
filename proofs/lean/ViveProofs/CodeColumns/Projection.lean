@@ -135,17 +135,11 @@ def kind (c : Column) : TableKind := match c.encoding with
   | _ => .word
 
 def offered (family : String) (c : Column) : Option (String × TableKind) :=
-  c.width.map fun _ => (family ++ "::" ++ c.field,kind c)
+  c.numericKind?.map fun k => (family ++ "::" ++ c.field,k)
 
-theorem offerings (read : columns d locate = .ok fields) :
-    tables d locate = .ok (fields.toList.filterMap (offered d.header.words[1]!)) := by
-  rw [tables,read]
-  have one (family : String) (c : Column) :
-      c.numericKind?.map (fun k => (family ++ "::" ++ c.field,k)) = offered family c := by
-    rcases c with ⟨_,_,_ | w | (_ | _)⟩ <;> rfl
-  rcases fields with ⟨_ | ⟨c,cs⟩⟩
-  · rfl
-  · simp [bind,Except.bind,one,pure,Except.pure]
+theorem offerings (family : String) (c : Column) :
+    offered family c = c.width.map (fun _ => (family ++ "::" ++ c.field,kind c)) := by
+  rcases c with ⟨_,_,_ | w | (_ | _)⟩ <;> rfl
 
 private theorem names (h : Shape family schema fields) :
     ∃ labels : List String,
@@ -158,19 +152,20 @@ private theorem names (h : Shape family schema fields) :
     obtain ⟨key,_,_,_,_,eq⟩ := ok
     obtain ⟨id,label⟩ := Prod.mk.inj eq
     cases w : c.width with
-    | none => exact ⟨labels,by simp [offered,w,source],by simp [w,physical]⟩
-    | some _ => exact ⟨key :: labels,by simp [offered,w,label,source],by simp [w,id,physical]⟩
+    | none => exact ⟨labels,by simp [offerings,w,source],by simp [w,physical]⟩
+    | some _ => exact ⟨key :: labels,by simp [offerings,w,label,source],by simp [w,id,physical]⟩
 
 /-- Each explicit selector and its physical worker name share one owner
     and one field label. Both lists follow the numeric schema order. -/
 theorem advertised (h : Schema d layout) (ok : elaborate codes d locate = .ok out) :
-    ∃ labels : List String,
-      (tables d locate).map (List.map Prod.fst) = .ok (labels.map (d.header.words[1]! ++ "::" ++ ·)) ∧
+    ∃ (fields : Array Column) (labels : List String), columns d locate = .ok fields ∧
+      (fields.toList.filterMap (offered d.header.words[1]!)).map Prod.fst =
+        labels.map (d.header.words[1]! ++ "::" ++ ·) ∧
       out.toList.tail.map (fun t => t.words[1]!) = labels.map (d.header.words[1]! ++ "." ++ ·) := by
   obtain ⟨fields,read,_⟩ := bind_ok ok
   obtain ⟨rows,_,eq⟩ := materialized h read ok
   obtain ⟨labels,src,ids⟩ := names ((columns_iff h).mp read).1
-  rw [offerings read,eq,document,List.tail_cons,←names_of_tables]
-  exact ⟨labels,congrArg Except.ok src,ids⟩
+  rw [eq,document,List.tail_cons,←names_of_tables]
+  exact ⟨fields,labels,read,src,ids⟩
 
 end ViveProofs.CodeColumns

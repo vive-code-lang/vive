@@ -14,12 +14,7 @@ def indexedTable? (base : Expr) : Read (Option Surface.Frame.TableRead) := do
   let ctx ← read
   let place ← ctx.calls.shadowsCatalog nameType base
   let env := ctx.source.environment
-  let columns := (← get).columns
-  let known := fun key => env.tables[key]? <|> columns[key]?
-  let some item ← liftM (ctx.calls.indexedTable? env.codes known root field place) | return none
-  if let some key := item.cache? then
-    modify fun s => {s with columns := s.columns.insert key item.kind}
-  return some item
+  liftM (ctx.calls.indexedTable? env.codes (fun key => env.tables[key]?) root field place)
 
 private def windowAt (s : Site) (pool : BytePool) (dst pos : String) : Read String := do
   let start ← temporary

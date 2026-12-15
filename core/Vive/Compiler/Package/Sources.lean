@@ -64,8 +64,6 @@ private def ImportedHeaders.read (identity : Option String) (deps : List Unit) :
           codes := codes.includeVariant d.header
         if let "table" :: name :: _ :: _ := d.words then
           unless tables.contains name do tables ← Source.NumericTables.declare tables d
-        for (column,kind) in ← Surface.Frame.CodeColumns.tables d do
-          tables := tables.insert column kind
   return ⟨frames,shapes,codes,tables⟩
 
 /-- Restore lexical template scopes from the same declarations used to admit package clients. -/

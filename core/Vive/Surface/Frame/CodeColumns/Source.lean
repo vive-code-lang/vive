@@ -186,13 +186,6 @@ where
     let key := family ++ "::" ++ raw
     return if mask then key ++ ".mask" else key
 
-def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
-  let fields ← columns d locate
-  if fields.isEmpty then return []
-  let family := d.header.words[1]!
-  return fields.toList.filterMap fun field =>
-    field.numericKind?.map fun kind => (family ++ "::" ++ field.field,kind)
-
 def Column.table (column : Column) (site : Line) (exported : Bool) (width : Core.IR.WordWidth)
     (body : Array Line) (flat := false) : Declaration :=
   let word := s!"u{width.bits}"
@@ -204,4 +197,20 @@ def Column.table (column : Column) (site : Line) (exported : Bool) (width : Core
   {header,body,tableType? := some (if flat then .cell ty else .column ty)}
 
 end CodeColumns
+
+/-- Collected imports can expose cells before defaults and family
+    annotations are resolved. Checked and generated rows are ready. -/
+inductive CodeGroup.Attributes where
+  | source (rows : Thunk Source.Declaration) (names : Std.HashMap String String) (pending : Bool)
+  | compiled (rows : Source.Declaration)
+
+def CodeGroup.Attributes.declaration : CodeGroup.Attributes → Source.Declaration
+  | .source d _ _ => d.get
+  | .compiled d => d
+
+def CodeGroup.Attributes.prepare (attrs : CodeGroup.Attributes) (d : Source.Declaration) : Except String Source.Declaration :=
+  match attrs with
+  | .source _ _ true => CodeColumns.qualify d id
+  | _ => pure d
+
 end Vive.Surface.Frame

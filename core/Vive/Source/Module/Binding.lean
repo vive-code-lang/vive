@@ -129,8 +129,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
       own := own.withCall n target c
       unless private_ do public_ := public_.withCall n target c
     let numeric := FileExports.overlay provider.tables frame.privateTables
-    -- A code selector already carries the provider ID. Table headers use
-    -- the authored name and a physical field suffix until this pass.
+    -- Table headers keep the authored name and field suffix until this pass.
     let tables := if own.tables.isEmpty then FileExports.overlay out.tables numeric else
       numeric.fold (init := out.tables) fun ts n kind =>
         ts.insert ((ns.tableTarget? n).getD n) (kind.mapOffsets fun k => own.tables.getD k k)
@@ -192,9 +191,15 @@ def HeaderProviders.bindCalls (p : HeaderProviders) (files : Files) (seed : Surf
         own := {own with procedures := own.procedures.insert n id}
       ns := {ns with own,procedures := ns.procedures.insertMany own.procedures}
     if templates then
-      for (n,_) in (p.preparedFrames.getD file {}).privateTables do
-        -- Code columns already carry the family's module key.
-        privateOrigins := privateOrigins.insert ((ns.tableTarget? n).getD (n.replace "::" ".")) file
+      let frame := p.preparedFrames.getD file {}
+      for (n,_) in frame.privateTables do
+        privateOrigins := privateOrigins.insert ((ns.tableTarget? n).getD n) file
+      -- Numeric columns emit private workers under their schema names.
+      for (_,group) in frame.privateCases.direct do
+        if group.attributes.isNone then continue
+        let .ok fields := group.columns.get.val | continue
+        for c in fields do
+          if c.width.isSome then privateOrigins := privateOrigins.insert c.name file
       defs := defs.insert file (ns.definition env.calls.methods)
     if !entries.isEmpty then implementations := implementations.push (ns,env.calls)
   -- A generated implementation can use another file's private interface.

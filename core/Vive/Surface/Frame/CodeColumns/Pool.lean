@@ -1,7 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CodeColumns.Cells
+import Vive.Surface.Frame.CodeColumns.Source
 
 namespace Vive.Surface.Frame
+
+namespace CodeColumns
+open Source (Line)
+
+/-- Header byte columns contain two hex digits per byte. Reconstruct one
+    literal token so zero, quotes and arbitrary bytes survive substitution. -/
+def byteToken (hex : String) : String :=
+  let (s,_) := hex.foldl (fun (s,first) c =>
+    ((if first then s ++ "\\x" else s).push c,!first)) ("b\"",true)
+  s.push '"'
+
+/-- Read the same hex bytes from the checked source cell and the archived header. -/
+def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Line) :
+    Except String String := do
+  let some raw := row.words[j+1]? | invalidCodeRow row s!"missing column '{col.name}'"
+  match attrs with
+  | .compiled _ => pure raw
+  | .source .. =>
+    (foldBytes raw Core.ByteLiterals.appendHexByte "").tryCatch fun msg => invalidCodeRow row s!"column '{col.field}': {msg}"
+
+end CodeColumns
 
 /-- A column skips its schema. A header stores two digits per byte. -/
 def BytePool.column (rows : Array Source.Line) (cell : Source.Line → Except String String) :

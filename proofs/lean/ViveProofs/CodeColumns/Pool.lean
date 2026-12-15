@@ -30,7 +30,7 @@ theorem ByteCell.read (h : ByteCell a j row data) (bytes : col.encoding = .bytes
   | source _ _ =>
     cases col
     cases bytes
-    exact (bytes_iff ..).mpr ⟨data,payload,rfl⟩
+    exact (bytes_iff {} row raw).mpr ⟨data,payload,rfl⟩
 
 private def width (hex : String) := hex.utf8ByteSize/2
 

@@ -97,7 +97,9 @@ def declare (codes : Codes) (d : Declaration) (names : Std.HashMap String String
 
 def addHeader (codes : Codes) (d : Declaration) : Except String Codes := do
   if (schema? d).isNone then return ← codes.add d
-  return (← codes.declare d (some (.compiled d))).1
+  let (codes,group) ← codes.declare d (some (.compiled d))
+  let _ ← group.columns.get.val
+  return codes
 
 def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Except String Declaration := do
   if (schema? d).isNone then return group.header d

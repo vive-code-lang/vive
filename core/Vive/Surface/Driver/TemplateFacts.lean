@@ -409,7 +409,7 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
 private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
     (site : Token) (catalog field : String) : Option String := do
   let root := {site with text := catalog}
-  let item ← (tables.readColumn (some symbols) codes (fun _ => none) root field).toOption
+  let item ← (tables.readColumn (some symbols) codes root field).toOption
   return item.valueType
 
 private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)

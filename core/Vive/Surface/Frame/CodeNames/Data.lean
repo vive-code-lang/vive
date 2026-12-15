@@ -1,18 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CodeColumns.Pool
+import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.CallScope.Index
 
 /-! Resolve an indexed table or byte column for framed emission and
     the independent source reader. -/
 namespace Vive.Surface.Frame
-
-private def CodeGroup.columnKind? (group : CodeGroup) (name : String) : Except String (Option TableKind) := do
-  let some attrs := group.attributes | return none
-  let fields ← group.columns.get.val
-  let some (field,j) := CodeColumns.findColumn? fields name | return none
-  if let some kind := field.numericKind? then return some kind
-  return some (.bytes (ByteColumn.read attrs field j))
 
 def tableBase? : Expr → Option (Token × Option String)
   | .name t =>
@@ -40,7 +33,6 @@ private def placeRoot? : Expr → Option Token
 structure TableRead where
   target : Token
   kind : TableKind
-  cache? : Option String := none
 
 private def TableRead.bound (read : TableRead) (id : String) :=
   {read with target := {read.target with text := Source.Targets.bound id}}
@@ -57,17 +49,11 @@ def TableRead.valueType (item : TableRead) : String :=
   return (← lookup base).any fun item => item.kind matches .bytes _
 
 /-- A code column carries its provider identity through a same-named local place. -/
-def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
-    (root : Token) (field : String) : Except String (Option TableRead) := do
+def Codes.indexedTable? (codes : Codes) (root : Token) (field : String) : Except String (Option TableRead) := do
   let some group := codes.groupAt? root <|> codes.provider? root.text | return none
-  let key := (ColumnName.mk group.family field).qualified
-  let target := {root with text := key}
-  -- A dotted key may name an imported scalar table. Cache the schema
-  -- read separately under the resolved provider's explicit selection.
-  let selected := group.family ++ "::" ++ field
-  if let some kind := known selected then return some {target,kind}
-  let some kind ← group.columnKind? key | throw s!"unknown column '{field}' in code family '{root.text}'"
-  return some {target,kind,cache? := some selected}
+  let kinds ← group.columns.get.kinds.get.val
+  let some kind := kinds[field]? | throw s!"unknown column '{field}' in code family '{root.text}'"
+  return some {target := {root with text := (ColumnName.mk group.family field).qualified},kind}
 
 @[inline] def TableScope.worker? (s : TableScope) (root : Token) (id : String) : Option TableRead := do
   let kind ← s.workers[id]?
@@ -82,10 +68,9 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
 /-- Resolve an explicit column in the scope that owns the selector.
     Archived templates and checked workers supply that scope separately. -/
 def TableScope.readColumn (s : TableScope) (symbols : Option Source.Symbols) (codes : Codes)
-    (known : String → Option TableKind) (root : Token) (field : String) : Except String TableRead := do
+    (root : Token) (field : String) : Except String TableRead := do
   if let some item := s.field? symbols root field then return item
-  let schema := fun key => known key <|> s.workers[key]?
-  let some read ← codes.indexedTable? schema root field | throw s!"unknown column '{root.text}::{field}'"
+  let some read ← codes.indexedTable? root field | throw s!"unknown column '{root.text}::{field}'"
   return read.bound read.target.text
 
 /-- A template can use tables generated with its body, then those in
@@ -96,7 +81,7 @@ def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → 
   let definition := s.scopeAt? root.toSite
   let symbols := definition.map (·.tables) <|> s.fileScope.map (·.tables)
   if let some field := field? then
-    if root.isColumn then return some (← s.tables.readColumn symbols codes known root field)
+    if root.isColumn then return some (← s.tables.readColumn symbols codes root field)
   let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
   let key := symbols.bind (·[name]?)
   if let some id := key then

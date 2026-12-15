@@ -1,28 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Surface.Frame.Origins
 import Vive.Source.Headers.Products
 import Vive.Surface.Token
 import Vive.Source.Exports.Data
 import Vive.Surface.Frame.CodeNames.Pool
-import Vive.Surface.Frame.CodeColumns.Source
+import Vive.Surface.Frame.CodeColumns.Pool
 
 /-! Code families, their imported rows and scoped member lookup. -/
 namespace Vive.Surface.Frame
-
-/-- Collected imports can expose cells before defaults and family
-    annotations are resolved. Checked and generated rows are ready. -/
-inductive CodeGroup.Attributes where
-  | source (rows : Thunk Source.Declaration) (names : Std.HashMap String String) (pending : Bool)
-  | compiled (rows : Source.Declaration)
-
-def CodeGroup.Attributes.declaration : CodeGroup.Attributes → Source.Declaration
-  | .source d _ _ => d.get
-  | .compiled d => d
-
-def CodeGroup.Attributes.prepare (attrs : CodeGroup.Attributes) (d : Source.Declaration) : Except String Source.Declaration :=
-  match attrs with
-  | .source _ _ true => CodeColumns.qualify d id
-  | _ => pure d
 
 /-- Right-to-left insertion keeps the first spelling in declaration order. -/
 def CodeGroup.namesByValue (entries : Array (String × Nat)) : Std.HashMap Nat String :=
@@ -45,6 +31,25 @@ def CodeGroup.columnIndex (attrs : Option CodeGroup.Attributes) :
   let head ← a.prepare {d with body := d.body.extract 0 1}
   CodeColumns.columns head id
 
+def CodeGroup.columnKinds (attrs : Option CodeGroup.Attributes)
+    (fields : Except String (Array CodeColumns.Column)) : Except String Tables := do
+  let some a := attrs | return {}
+  let columns ← fields
+  return Analysis.Indexed.foldlArrayM (m := Id) columns {} (choose a)
+where
+  choose (a : CodeGroup.Attributes) (kinds : Tables) (j : Nat) (col : CodeColumns.Column) :=
+    kinds.insert col.field (col.numericKind?.getD (.bytes (ByteColumn.read a col j)))
+
+/-- The declaration owns the schema and the shared pools for its byte columns. -/
+structure CodeGroup.Schema (attrs : Option CodeGroup.Attributes) where
+  val : Except String (Array CodeColumns.Column)
+  property : val = CodeGroup.columnIndex attrs
+  kinds : Thunk {ks // ks = CodeGroup.columnKinds attrs val} :=
+    Thunk.mk fun _ => ⟨CodeGroup.columnKinds attrs val,rfl⟩
+
+def CodeGroup.schema (attrs : Option CodeGroup.Attributes) : Thunk (CodeGroup.Schema attrs) :=
+  Thunk.mk fun _ => {val := columnIndex attrs,property := rfl}
+
 structure CodeGroup where
   family : String
   byName : Std.HashMap String Nat
@@ -54,13 +59,12 @@ structure CodeGroup where
     Thunk.mk fun _ => ⟨CodeGroup.namesByValue members,rfl⟩
   test : Thunk {words // words = (CodeGroup.testWords members).toArray} :=
     Thunk.mk fun _ => ⟨(CodeGroup.testWords members).toArray,rfl⟩
-  columns : Thunk {cs // cs = CodeGroup.columnIndex attributes} :=
-    Thunk.mk fun _ => ⟨CodeGroup.columnIndex attributes,rfl⟩
+  columns : Thunk (CodeGroup.Schema attributes) := CodeGroup.schema attributes
   namePool : Thunk {p // p = NameIndex.pack members} :=
     Thunk.mk fun _ => ⟨NameIndex.pack members,rfl⟩
 
 def CodeGroup.withAttributes (group : CodeGroup) (attrs : CodeGroup.Attributes) : CodeGroup :=
-  {group with attributes := some attrs, columns := Thunk.mk fun _ => ⟨columnIndex (some attrs),rfl⟩}
+  {group with attributes := some attrs, columns := schema (some attrs)}
 
 /-- Indexed reads of one family share their keys, offsets and name bytes. -/
 def CodeGroup.spellings (g : CodeGroup) : NameIndex × BytePool := g.namePool.get.val
@@ -70,8 +74,8 @@ instance : Inhabited CodeGroup := ⟨{family := "", byName := {}, members := #[]
 /-- Match a declared field on its owning family. Numeric and byte
     columns both have canonical table names, also in imported headers. -/
 def CodeGroup.column? (group : CodeGroup) (field : String) : Option ColumnName := do
-  let fields ← group.columns.get.val.toOption
-  guard (fields.any (·.field == field))
+  let types ← group.columns.get.kinds.get.val.toOption
+  guard (types.contains field)
   return ⟨group.family,field⟩
 
 /-- A literal row source retains the spelling of every cell until a

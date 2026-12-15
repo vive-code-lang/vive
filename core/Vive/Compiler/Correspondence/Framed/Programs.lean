@@ -131,7 +131,6 @@ structure Environment where
   helperCount : Nat := 0
   nextChild : Nat := 0
   program : Program := {}
-  columns : Surface.Frame.Tables := {}
   choiceLenders? : Option Surface.Frame.ChoiceLenders := none
   /-- Producer types seen while tracing lenders in one lexical scope. -/
   lenderTypes? : Option (List (Surface.Expr × String)) := none

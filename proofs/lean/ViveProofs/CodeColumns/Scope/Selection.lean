@@ -3,7 +3,7 @@ import ViveProofs.Lists
 import ViveProofs.CodeColumns.Scope.Qualification
 
 namespace ViveProofs.CodeColumns.Scope
-open Vive.Surface.Frame (CodeGroup)
+open Vive.Surface.Frame (CodeGroup Tables)
 open Vive.Surface.Frame.CodeColumns
 open Vive.Source (Line Declaration)
 
@@ -158,6 +158,32 @@ theorem readRow_index (g : CodeGroup) (found : g.attributes = some attrs)
   rename_i row hit
   exact column_index g found hit run
 
+private theorem names (entries : List (Column × Nat)) (acc : Tables) (a : CodeGroup.Attributes) (key : String) :
+    (entries.foldlM (m := Id) (fun kinds (col,j) => CodeGroup.columnKinds.choose a kinds j col) acc).contains key ↔
+      acc.contains key ∨ ∃ p ∈ entries, p.1.field = key := by
+  induction entries generalizing acc with
+  | nil => simp [List.foldlM]
+  | cons p entries ih =>
+    obtain ⟨col,j⟩ := p
+    change (entries.foldlM (m := Id) _ (CodeGroup.columnKinds.choose a acc j col)).contains key ↔ _
+    rw [ih]
+    simp only [CodeGroup.columnKinds.choose,Std.HashMap.contains_insert,Bool.or_eq_true,beq_iff_eq,
+      List.mem_cons,or_and_right,exists_or,exists_eq_left]
+    simp [or_left_comm,or_comm,or_assoc]
+
+private theorem known_field (a : CodeGroup.Attributes) (fields : Array Column) (key : String) :
+    (Vive.Analysis.Indexed.foldlArrayM (m := Id) fields {} (CodeGroup.columnKinds.choose a)).contains key ↔
+      ∃ j, ∃ h : j < fields.size, fields[j].field = key := by
+  unfold Vive.Analysis.Indexed.foldlArrayM
+  rw [names]
+  simp only [Std.HashMap.contains_empty, Bool.false_eq_true, false_or, List.mem_zipIdx_iff_getElem?,
+    Array.getElem?_toList, Array.getElem?_eq_some_iff]
+  constructor
+  · rintro ⟨⟨col,j⟩,⟨h,eq⟩,name⟩
+    exact ⟨j,h,by simpa [eq] using name⟩
+  · rintro ⟨j,h,name⟩
+    exact ⟨(fields[j],j),⟨h,rfl⟩,name⟩
+
 /-- A member field carries its family's identity and occurs in that
     family's typed schema. Membership masks have their own selector. -/
 theorem member_field (g : CodeGroup) (field : String) (found : g.attributes = some attrs)
@@ -166,9 +192,9 @@ theorem member_field (g : CodeGroup) (field : String) (found : g.attributes = so
       (∃ fields, columns d id = .ok fields ∧ ∃ j, ∃ h : j < fields.size, fields[j].field = field) ∧
       ⟨g.family,field⟩ = target := by
   unfold CodeGroup.column?
-  rw [declaration_index g found read]
+  rw [g.columns.get.kinds.get.property,declaration_index g found read,found]
   cases columns d id <;>
-    simp [guard,bind,Except.bind,Option.bind_eq_some,pure,Except.pure,Except.toOption,
-      Array.any_eq_true]
+    simp [CodeGroup.columnKinds,guard,bind,Except.bind,Option.bind_eq_some,pure,Except.pure,Except.toOption,
+      known_field]
 
 end ViveProofs.CodeColumns.Scope
