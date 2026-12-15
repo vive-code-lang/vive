@@ -7,7 +7,7 @@
 +  let site := Lean.toJson (s.cursor.path, name.line, name.column)
 +  let (event,key) := if n == name.text then
 +      ("frame_local",Lean.toJson (s.cursor.path, s.procedure, n))
-+    else ("frame_scratch",Lean.Json.str name.text)
++    else ("scoped_place",Lean.toJson (s.cursor.path, s.procedure, n, name.text))
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str event, site, key]).compress)
    if (← get).scope.contains name.text then problem name s!"duplicate local '{name.text}'"
    modify fun s => {s with

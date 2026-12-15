@@ -84,8 +84,9 @@ def receiver_roles(files, private, renamed):
         # A name introduced inside a fragment remains local there unless
         # its declaration has already moved to a supplied input.
         locals_ = ((pos, name) for pos, (_, (_, name)) in src.trace("frame_local"))
+        scoped = ((pos, name) for pos, (_, (_, (_, name))) in src.trace("scoped_place"))
         bound_here = {(homes.get(src.position(pos)[0]), name)
-                      for pos, name in chain(locals_, src.trace("frame_scratch"))
+                      for pos, name in chain(locals_, scoped)
                       if (term := NAME.match(src.text, pos)) and term.span() not in src.bound_names}
         for pos in sorted(changed):
             uses = choices[pos]
@@ -187,6 +188,8 @@ def rewrite(src):
         else:
             src.replace(tokens[0].start, tokens[-1].end, quote_place(name))
     sites.update((src.offset(*at), bound) for at, bound in src.trace("names_raw"))
+    sites.update((at, True) for at, (_, key) in src.trace("place_write")
+                 if key in QUOTED and (term := NAME.match(src.text, at)) and term[0] == key)
     if not sites and not src.exposed_inputs:
         return
     names = {t.start: t for t in src.tokens if t.text in QUOTED}

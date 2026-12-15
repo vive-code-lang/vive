@@ -988,7 +988,11 @@ two calls in `main` expand the same `Extra` fragment. The first
 local `extra` worker takes no arguments. The second reads `y` and
 a branch-local `delta`. Migration gives both fragments a place input
 for `score` and syntax inputs for the worker and its argument names.
-The first call can still precede the declaration of `y`.
+The first call can still precede the declaration of `y`. In the second
+call, `Relay` also copies `marker` into a scalar named `match` and
+into `stamp.value`. Only the selected static arm needs these three
+branch-local places. Migration passes their names as syntax and
+quotes `match` in the fragment header and the assignment.
 
 A [total fork](../tests/migration/fork_operand.vive491) lists the left
 worker’s cut after both targets. Migration rewrites the draft’s

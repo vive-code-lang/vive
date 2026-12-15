@@ -584,7 +584,7 @@ class Draft(Source):
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
                 type_rows = None
-                spelling = name in ("syntax_read", "catalog_read", "cast_read", "type_part",
+                spelling = name in ("syntax_read", "catalog_read", "cast_read", "type_part", "place_write",
                                     "member_shadows", "column_label")
                 if name in ("row_code", "column_label"):
                     head, payload = payload

@@ -111,3 +111,25 @@
 +    draftName t (c.hasPlace t.text) true
      let spelling := if c.hasPlace t.text then "" else t.text
      if c.logicalFrame && ["edit","move","&"].contains spelling && (← peekAt 1).text != "(" then
+--- a/core/Vive/Surface/Frame/Parser.lean
++++ b/core/Vive/Surface/Frame/Parser.lean
+@@ -29,4 +29,11 @@
++def notePlaceWrite (n : Token) : Compile Unit := do
++  let cursor := (← get).cursor
++  let root := (n.text.splitOn ".").head!
++  if cursor.hasPlace root then
++    dbg_trace (syntaxRead cursor.path {n with migrationRows := []} root "place_write")
++
+ def writablePlace (n : Token) (action := "assignment") : Compile String := do
+   let place ← resolve n.text
++  notePlaceWrite n
+   if let some why ← readOnlyReason? place then
+     syntaxP <| Surface.parseError n "S_EFFECT" s!"{action} requires an edit parameter. {why}"
+--- a/core/Vive/Surface/Frame/Expressions/Store.lean
++++ b/core/Vive/Surface/Frame/Expressions/Store.lean
+@@ -261,4 +261,5 @@
+ def store (field : Bool) : Compile Unit := do
+   let first ← if field then take else name
++  notePlaceWrite first
+   let mut t := first
+   let cursor := (← get).cursor

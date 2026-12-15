@@ -280,7 +280,7 @@ def _targets(ws):
 
 
 def _owners(files, owner, words, rows):
-    locals_, labels, assignments = defaultdict(dict), defaultdict(dict), defaultdict(dict)
+    locals_, labels, assignments, scoped = (defaultdict(dict) for _ in range(4))
     for src in files.values():
         selected = {(line, name): choice for (line, _), (name, choice) in src.trace("row_names")}
 
@@ -338,8 +338,10 @@ def _owners(files, owner, words, rows):
             if (home := owner.get(site)) and name in words[site]:
                 if (src.template_lines[line], name, path) not in local_aliases:
                     home.share({name})
-        for pos, name in src.trace("frame_scratch"):
+        for pos, (path, (proc, (slot, name))) in src.trace("scoped_place"):
+            key = src.locate(path), proc.partition("<")[0]
             site = f"{src.path}:{src.position(pos)[0]}"
+            scoped[key][slot] = owner.get(site), name
             binding(pos, name)
             if (home := owner.get(site)) and name in home.written and name not in home.bound:
                 home.scratch.add(name)
@@ -364,17 +366,17 @@ def _owners(files, owner, words, rows):
             site = f"{src.path}:{src.position(pos)[0]}"
             if (f := owner.get(site)) and name in words[site] and name not in f.labels:
                 f.share({name})
-    return locals_, labels, assignments
+    return locals_, labels, assignments, scoped
 
 
 def _frame(proc, facts):
     # Core can locate all slots at the frame's first command. The
     # declaration and first-write events preserve each slot's source.
-    locals_, labels, assignments = facts
+    locals_, labels, assignments, scoped = facts
     key = proc["origin"], proc["sourceName"]
     introduced = assignments[proc["location"]] | locals_[key]
     slots = {s["name"]: introduced.get(s["name"]) for s in proc["locals"]}
-    return {s["name"]: None for s in proc["args"]} | slots, labels[key]
+    return {s["name"]: None for s in proc["args"]} | slots, labels[key], scoped[key]
 
 
 def _observe_slots(op, used, fragment, written, slots, labels):
@@ -428,6 +430,41 @@ def _locals(files, fragments, owner, rows):
             src, header = rows[site]
             f.scratch.difference_update(slot["name"] for slot in private[f])
             src._traces.setdefault("assignments", []).extend((header[0].start, slot) for slot in private[f])
+
+
+def _place_uses(src, owner):
+    for pos, (expanded, names) in src.trace("expanded_roles"):
+        if fragment := owner.get(f"{src.path}:{src.position(pos)[0]}"):
+            yield fragment, pos, expanded, names
+    operands = ((pos, (site, name)) for pos, (site, (name, _)) in src.trace("type_place"))
+    for pos, (expanded, name) in chain(src.trace("member_shadows"), src.trace("place_write"), operands):
+        if fragment := owner.get(f"{src.path}:{src.position(pos)[0]}"):
+            if name in fragment.inputs or (name in fragment.written and name in fragment.slots):
+                yield fragment, pos, expanded, (name,)
+
+
+def _selected_places(files, owner):
+    """Bind common places at entry and names used by selected arms at the use."""
+    selected_roles = defaultdict(lambda: defaultdict(set))
+    for src in files.values():
+        for fragment, pos, expanded, names in _place_uses(src, owner):
+            # An identical relay call can select different caller-local workers.
+            path = tuple((f"{file}:{line}", tuple(sorted(dict(args).items())))
+                         for (file, line), args in src.enclosing(expanded, pos))
+            for i, (caller, _) in enumerate(path):
+                if caller in fragment.callers:
+                    selected_roles[fragment][path[i:]].update(names)
+                    break
+
+    # An expansion can skip every place use under a static arm.
+    # Its empty set makes those places optional at the fragment boundary.
+    for fragment, paths in selected_roles.items():
+        roles = set.union(*paths.values()) - fragment.bound - fragment.scratch - fragment.syntax
+        observed = {path[0] for path in paths}
+        instances = ((site, tuple(sorted(args.items()))) for site, _, args, _ in fragment.instances)
+        common = set.intersection(*paths.values()) if observed.issuperset(instances) else set()
+        fragment.inputs.update(roles)
+        fragment.syntax.update(roles - common)
 
 
 def _expanded_uses(caller, index, template):
@@ -2943,7 +2980,6 @@ def rewrite(files, sdk=()):
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
     forwarded = defaultdict(set)
-    selected_roles = defaultdict(lambda: defaultdict(set))
     braces, headers = {}, []
     for src in files.values():
         for _, part in storage_parts(src, labels=True):
@@ -3025,17 +3061,8 @@ def rewrite(files, sdk=()):
             # caller's place without spelling it inside the helper.
             if not member and take is not None:
                 forwarded[f"{src.path}:{line}"].add(value)
-        for pos, (expanded, names) in src.trace("expanded_roles"):
-            site = f"{src.path}:{src.position(pos)[0]}"
-            forwarded[site].update(names)
-            if fragment := owner.get(site):
-                # An identical relay call can select different caller-local workers.
-                path = tuple((f"{file}:{line}", tuple(sorted(dict(args).items())))
-                             for (file, line), args in src.enclosing(expanded, pos))
-                for i, (caller, _) in enumerate(path):
-                    if caller in fragment.callers:
-                        selected_roles[fragment][path[i:]].update(names)
-                        break
+        for pos, (_, names) in src.trace("expanded_roles"):
+            forwarded[f"{src.path}:{src.position(pos)[0]}"].update(names)
 
     skipped = defaultdict(set)
     for src in files.values():
@@ -3075,7 +3102,7 @@ def rewrite(files, sdk=()):
         authored = _authored_workers(src) if unit else {}
         for proc in src.procedures:
             _, home, formals = aliases.get((proc["origin"], proc["name"]), (None, None, ()))
-            slots, labels = _frame(proc, facts)
+            slots, labels, scoped = _frame(proc, facts)
             for op in proc["body"]:
                 site = op["location"]
                 fragment = owner.get(site)
@@ -3109,6 +3136,12 @@ def rewrite(files, sdk=()):
                             else:
                                 foreign[src].add((site, name))
                 if fragment:
+                    # A branch-local slot has a fresh physical name. Match the
+                    # checked operand to its declaration before exposing it.
+                    for root in {arg.partition(".")[0] for arg in used} & slots.keys():
+                        issuer, spelling = scoped.get(root, (slots[root], root))
+                        if issuer is not fragment:
+                            outer.add(spelling)
                     # Include a plain argument from a skipped call when the
                     # enclosing procedure supplies that slot to the fragment.
                     if fragment in skipped:
@@ -3128,16 +3161,7 @@ def rewrite(files, sdk=()):
                     # A selected index reads a caller slot on an expanded body row.
                     fragment.observe(outer, called, words[site] | (fragment.indices & outer), forwarded[site])
 
-    # The lowered frame can rename a branch-local place. Recover its
-    # spelling from the selected worker, keeping fragment locals private.
-    # Bind a place at entry only if every expansion forwards it.
-    for fragment, paths in selected_roles.items():
-        roles = set.union(*paths.values()) - fragment.bound - fragment.scratch - fragment.syntax
-        observed = {path[0] for path in paths}
-        instances = ((site, tuple(sorted(args.items()))) for site, _, args, _ in fragment.instances)
-        common = set.intersection(*paths.values()) if observed.issuperset(instances) else set()
-        fragment.inputs.update(roles)
-        fragment.syntax.update(roles - common)
+    _selected_places(files, owner)
 
     # An imported worker can use a column bound in its caller. Pass its
     # selected spelling to the worker and keep the row binder in the caller.

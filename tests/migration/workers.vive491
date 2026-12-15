@@ -1,4 +1,5 @@
 places: word
+record Stamp value:word derive copy forget
 fragment Count(dst)
   dst = clz(1)
 fragment Nested
@@ -8,8 +9,11 @@ fragment Adjust argument local bump
   adjusted = bump(argument, y)?
 fragment Extra
   score = extra(..)?
-fragment Relay
+fragment Relay report
   expand Extra
+  static if report == 1
+    match = marker
+    stamp.value = marker
 fn first():word
   score := 0
   expand Nested
@@ -20,7 +24,7 @@ fn main():word
   score := 0
   if score == 0
     extra := fn():word => 19
-    expand Relay
+    expand Relay 0
   guard score == 19
   expand Nested
   y := 3
@@ -29,6 +33,10 @@ fn main():word
   if score == 100
     delta := 7
     extra := fn(y delta:word):word => y + delta
-    expand Relay
+    marker := 42
+    let match:word
+    stamp := Stamp(0)
+    expand Relay 1
+    guard match == 42 && stamp.value == 42
   guard score == 10
   return first()? * 1000 + adjusted
