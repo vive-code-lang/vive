@@ -704,6 +704,11 @@ the width for each possible selection, including caller overrides.
 Follow an override through later selectors too. If `First` names
 an earlier column with value `Left`, check `Ink_Left` for a catalog
 selected by `Ink_{First}`.
+Run `./vive api FILE` to review a fragment’s static bindings.
+For `Bytes_{S}_{T}.bit_width`, look up the selected type in `aliases`.
+One part can come from the input and the other from a later row. For a catalog
+count like `Ink_{S}_{T}::*.len` or an emitted `word[Pair_{S}_{T}::Size]`,
+check `constants` on the fragment, family or nested call that reads it.
 For `expand op(dst,book::{tag})` with a caller-supplied `op`, the
 call’s `constants` list the catalog and member choices together.
 If the enclosing fragment selects `book::{tag}` in a static binding,

@@ -1173,6 +1173,93 @@ pub fragment Read(place dst,syntax {params})
                 reviews.append(request('api', path='lib.vive', source=lib)['fingerprint'])
             self.assertNotEqual(*reviews)
 
+    def test_a_static_binding_can_read_an_input_and_a_selected_column(self):
+        def check(definition, body, app):
+            reviews = []
+            for n in (8, 16):
+                labels = ' '.join(f'M{i}' for i in range(n))
+                source = definition.format(n=n, labels=labels) + body
+                run = request('run', source=app, files={'lib.vive': source}, entry='run', path='app.vive')
+                self.assertEqual(run['observation']['result'], n)
+                reviews.append(request('api', source=source, path='lib.vive')['fingerprint'])
+            self.assertNotEqual(*reviews)
+            return reviews[0]
+
+        for definition, params, rows, term, call in [
+            ('type Bytes_First_Left = u{n}', 'T=First',
+             '(`T`,{T}) in [(Front,Left)]\n    static for ({`S`},S) in [(End,T)]',
+             'Bytes_{S}_{T}.bit_width', None),
+            ('codes End = T={n}', '`T`=First,syntax `S`=Second',
+             '(`T`,T) in [(Front,Left)]\n    static for ({`S`},{S}) in [(End,T)]', '{`S`}::`T`',
+             '  static for (`T`,`S`) in [(First,Second)]\n    expand Read(dst,`S`,`T`)'),
+            ('type First_First = range<0,{n},u16>', 'T=First', '{S} in [T]',
+             '{T}_{S}.max.bits', None),
+            ('type Bytes_Second_Second = u{n}', 'T=First', '(T,{`S`}) in [(Left,Pick)]',
+             'Bytes_{T}_{S}.bit_width', '  static for (T,S) in [(First,Second)]\n    expand Read(dst,S)'),
+            ('type Pick = u{n}', '`T`=First', '(`T`,T,`S`) in [(Front,Left,Pick)]',
+             '`T`.bit_width', '  static for `S` in [Second]\n    expand Read(dst,`S`)'),
+            ('codes First_First = {labels}', 'T=First', '{S} in [T]',
+             '{S}_{T}::*.len', None),
+            ('codes First_First = Price={n}', '`T`=First', '{S} in [`T`]',
+             '{S}_{`T`}::Price', None),
+            ('codes T = T={n}', 'T=First,syntax `S`=Second',
+             '(`T`,{T},{S}) in [(Front,Left,{`T`})]', '{`S`}::T', None),
+            ('type S = u{n}', 'T=`S`',
+             '({`T`},T) in [(Front,Left)]\n    static for S in [End]', '`S`.bit_width', None),
+            ('type Bytes_T_Left = u{n}', '`T`=T,syntax `S`=S',
+             '({`T`},T) in [(Front,Left)]\n    static for ({`S`},S) in [(End,`T`)]',
+             'Bytes_{S}_{T}.bit_width', None),
+            ('type Front = u{n}', 'T=Right,syntax S=Right',
+             '({T},{`T`}) in [(Front,Left)]\n    static for (S,{S}) in [(End,`First`)]',
+             '{T}.bit_width', None),
+            ('codes Front = Front={n}', 'T=Right,syntax S=Right',
+             '({T},{`T`}) in [(Front,Left)]\n    static for (S,{S}) in [(End,`First`)]',
+             '{T}::{S}', None),
+        ]:
+            body = f"""
+fragment Give(place dst,n:word)
+  dst = n
+pub fragment Read(place dst,syntax {params})
+  static for {rows}
+      static count := {term}
+      expand Give(dst,word(count))
+"""
+            app = 'import lib (Read)\npub fn run() -> dst:word\n' + (call or '  expand Read(dst)')
+            before = check(definition, body, app)
+            if term == '{S}_{T}::*.len':
+                self.assertEqual(before, check('codes Other_Second = Extra\n' + definition, body, app))
+            if call is None:
+                helper = body.replace('pub fragment Read', 'fragment Nested')
+                nested = helper + 'pub fragment Read(place dst)\n  expand Nested(dst)\n'
+                before = check(definition, nested, app)
+                if term == '{T}::{S}':
+                    self.assertEqual(before, check(definition + ' Left=22', nested, app))
+
+        forwarded = """
+fragment Give(place dst,n:word)
+  dst = n
+fragment Nested(place dst,syntax `T`=First)
+  static for {`T`} in [Pick]
+    static count := `S`.bit_width
+    expand Give(dst,word(count))
+pub fragment Read(place dst,syntax {`key`})
+  expand Nested(dst,{`key`})
+"""
+        check('type Pick = u{n}', forwarded, 'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,`S`)')
+
+        family = """
+pub family Read name T=First
+  static for `S` in [T]
+    static count := Pair_{S}_{T}::Fee
+    pub fn {name}(v:word[Pair_{S}_{T}::Size]):word => word(count) +% v[0]
+"""
+        app = 'import lib (Read)\ninstantiate Read selected\npub fn run():word => selected([0])?'
+        before = check('codes Pair_First_First = Fee={n} Size=1', family, app)
+        lib = 'codes Pair_First_First = Fee=8 Size=2' + family
+        self.assertNotEqual(before, request('api', source=lib, path='lib.vive')['fingerprint'])
+        with self.assertRaisesRegex(Diagnostic, 'requires 2 positional elements'):
+            request('run', source=app, files={'lib.vive': lib}, entry='run', path='app.vive')
+
     def test_review_of_independent_defaults_keeps_both_prices_in_each_row(self):
         source = """codes Fees = A=1 B=2 C=3 D=4 East=10 West=11 North=12 South=13
 fragment Count(place out,syntax a,syntax b,syntax c,syntax d,

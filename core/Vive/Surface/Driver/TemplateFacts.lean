@@ -849,20 +849,30 @@ private def readOnce (site : Nat) (term : String) (read : String → CatalogRead
   modify (·.insert key item)
   return item
 
+private def composed (k : String) := k.contains '{' && !Frame.Family.bracedName k
+
 private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     (known : Thunk Captured) (outer? : Option Projection) (r : Reads)
     (statement : Review → List Frame.Family → String → CatalogReads) : CatalogReads := Id.run do
   let before := fun site => b.withSiblings known fun name =>
     (r.scopes.earlier? site name).any (·.catalog)
   let collect := selectedCodes b f.definitionId known
-  let types := selectedCodes (before f.body.size) f.definitionId known
+  let headings := before f.body.size
+  -- Declarations with independent rows need only their literal selections.
+  let names := Thunk.mk fun _ => f.parameters.toList.map fun p => Frame.Family.roleKey p.key
+  let related := fun k => composed k || names.get.contains (Frame.Family.roleKey k)
+  let inRow := fun (g : TemplateDeclarations.Scope) (loops : List Frame.Family) (text : String) =>
+    !g.assembly && outer?.isNone && g.fields?.isNone && !loops.isEmpty && (text.contains ':' || text.contains '.') &&
+    (f.statements || g.body?.isSome || loops.any fun l => l.names.any related || l.rows.any (·.any related))
   -- Rebinding an input can change which catalog its interpolation selects.
   let fixed := Thunk.mk fun _ => (literals known.get).filter fun key _ =>
     !r.scopes.rebound.contains (Frame.Family.unbraced key)
-  let atSite := fun site =>
-    let read := r.localCodes?.elim types fun issued =>
-      selectedCodes (b.withSiblings known (issued site)) f.definitionId known
-    read ((r.scopes.at? site).elim [] (·.loops))
+  let atSite := fun site (text : String) =>
+    let view := r.localCodes?.elim headings fun issued => b.withSiblings known (issued site)
+    let g := (r.scopes.at? site).getD default
+    if inRow g g.loops text then
+      (statement view g.loops text).direct
+    else selectedCodes view f.definitionId known g.loops text
   let numeric := fun loops (word : String) =>
     if word.contains '.' && b.hasTypes.get then
       fromLoops (fun args text => layoutTypes b f loops args text {} (static_ := true)) known loops word
@@ -879,10 +889,9 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     let rows := (g.rows?.getD #[]).toList ++ g.collections.flatMap (·.2.toList)
     let cells := rows.flatMap (·.toList)
     let selector := if g.body?.isSome then g.dependency else g.selector
-    let procedural := !g.assembly && outer?.isNone && g.fields?.isNone && (f.statements || g.body?.isSome)
     let observe (site : Nat) (text : String) : StateM ExpressionRows CatalogReads :=
       let loops := r.scopes.groups[site]!.loops
-      if procedural && !loops.isEmpty && (text.contains ':' || text.contains '.') then
+      if inRow g loops text then
         readOnce site (readTerms text) (statement (g.body?.elim b before) loops)
       else pure {direct := collect loops text,layouts := numeric loops text}
     let (control,next) := (observe g.parent selector).run cache
@@ -952,7 +961,7 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
           fields := fromLoops (fieldLabels view f.definitionId) known loops key ++ fields
   for h in r.headers do
     let types := frameTypes h.shape.declaration.procedure.get!.frame
-    out := types.flatMap (atSite h.site) ++ out
+    out := types.eraseDups.flatMap (atSite h.site) ++ out
   return {projected with direct := projected.direct ++ out,fields,layouts := layouts.reverse.flatten}
 
 private def constants (values : Observed) : Constants :=
@@ -1164,16 +1173,18 @@ private def renderOperand (f : Frame.DeclarationFamily) (supplied : Captured) : 
       pos := t.endColumn
     return out ++ substitute (text.drop (pos-1)) env
 
+private abbrev ColumnReader := ColumnPath → List String → ColumnScope
+
 /-- Resolve aliases before an inner column can hide their spelling.
     Procedure families interpolate inputs first. Statement fragments
     prepare their private local keys at that same point. -/
-private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loops : List Frame.Family)
-    (same : ColumnPath := []) (earlier : List String := []) : Option ColumnScope := do
+private def statementRows (f : Frame.DeclarationFamily) (known : Captured)
+    (loops : List Frame.Family) : Option ColumnReader := do
   let names := known.keys ++ loops.flatMap (·.names.toList)
-  guard (!earlier.isEmpty || !same.isEmpty || names.any fun n => n.front == '{' || n.front == '`')
+  guard (names.any fun n => n.front == '{' || n.front == '`')
   let keys := Std.HashSet.ofList names
   let role := Frame.Family.roleKey
-  guard (!earlier.isEmpty || !same.isEmpty || !Vive.allDistinct (keys.toList.map role))
+  guard (!Vive.allDistinct (keys.toList.map role))
   let raw := inputKeys f known
   let aliases := fun (visible : Keys) =>
     visible.fold (init := visible) fun words key _ =>
@@ -1189,7 +1200,7 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loop
   -- When T and {T} are both authored keys, marking T as {T}
   -- would erase the distinction in a caller-supplied collection.
   let closed := privateColumns f
-  let column := fun key =>
+  let column := fun (same : ColumnPath) key =>
     -- A protected token can name a bare local without declaring another.
     if closed && key.front == '`' && !raw.contains key && raw.contains (role key) then role key else
     if key.front != '{' || same.any (fun ⟨col,field,_⟩ =>
@@ -1199,22 +1210,26 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loop
       if known.contains hole then key else hole
   let marks := known.map fun k _ =>
     if keys.contains (marker k) || keys.contains (marker (role k)) then k else marker k
-  -- A local key and its lexical namesake have different identities.
-  let privateRole? := if !closed then none else
-    some fun k =>
-      let name := Frame.Family.unbraced (column k)
-      if f.locals.keys.contains name then marker name else role name
-  return indexColumns loops marks column aliases same (earlier := earlier) (privateRole? := privateRole?)
+  -- Keep the same scope for each possible assignment to these columns.
+  let assign := fun same earlier =>
+    let column := column same
+    let privateRole? := if !closed then none else
+      some fun k =>
+        let name := Frame.Family.unbraced (column k)
+        if f.locals.keys.contains name then marker name else role name
+    indexColumns loops marks column aliases same (earlier := earlier) (privateRole? := privateRole?)
+  let written := Thunk.mk fun _ => assign [] []
+  return fun same earlier => if same.isEmpty && earlier.isEmpty then written.get else assign same earlier
 
 /-- Calls in one scope share the same columns even when they consume
     different operands. Keep the lazy traversal outside the call loop. -/
 @[noinline] private def statementScopes (f : Frame.DeclarationFamily) (known : Captured) (selectors : Thunk Scopes) :=
   selectors.map fun scopes => scopes.groups.map fun group => Thunk.mk fun _ => statementRows f known group.loops
 
-private def pairedSlots (f : Frame.DeclarationFamily) (known : Captured)
-    (loops : List Frame.Family) (slots? : Option ColumnScope) (pairs : ColumnPath) (earlier : List String) :=
-  if pairs.isEmpty && earlier.isEmpty then slots? else
-  if slots?.isSome then statementRows f known loops pairs earlier
+private def pairedSlots (loops : List Frame.Family) (read? : Option ColumnReader)
+    (pairs : ColumnPath) (earlier : List String) :=
+  if let some read := read? then some (read pairs earlier)
+  else if pairs.isEmpty && earlier.isEmpty then none
   else some (indexColumns loops {} id id pairs (earlier := earlier))
 
 /-- A selector and its operands must come from the same declaration row. -/
@@ -1294,10 +1309,9 @@ private def namesHelper (call : NestedUse) (name column : String) :=
 private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (links : Thunk Links)
     (inputs : Thunk Keys) (loops : List Frame.Family)
     (words : Thunk (List (Array String))) (requirements : List (Array String) → List (List String))
-    (call? : Option NestedUse) (members : MemberPath := []) :
+    (call? : Option NestedUse) (members : MemberPath := []) (aliases : Keys := {}) :
     Array ColumnPath × Thunk (List (List String)) × List String := Id.run do
   let role := Frame.Family.roleKey
-  let composed := fun (k : String) => k.contains '{' && !Frame.Family.bracedName k
   -- Worker columns keep their written names. A caller can also
   -- supply a braced column's spelling to a statement fragment.
   let tuples := loops.filter (·.names.size > 1)
@@ -1359,12 +1373,37 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
   let private_ := Thunk.mk fun _ =>
     loops.reverse.zipIdx.foldl (init := ({} : Std.HashMap String (String × Nat))) fun m (l,i) =>
       l.names.foldl (fun env k => if k.front == '{' || syntax_.contains k then env else env.insert k (k,i)) m
+  let tied := if aliases.isEmpty then {} else
+    let columns := loops.flatMap fun l => l.names.toList.map role
+    let values := aliases.toList.filterMap fun (k,v) => if columns.contains (role k) then some (role v) else none
+    aliases.fold (init := ({} : Keys)) fun env k name =>
+      let v := role name
+      if columns.contains v || values.count v > 1 ||
+          columns.contains (role k) && words.any (·.any (fun n => role n == v)) then
+        env.insert (role k) v else env
   let mut outer := loops
   for l in loops do
     outer := outer.tail
     let mut active := false
     for column in l.names do
       let root := role column
+      -- Equal supplied names can share a column or retain their own slot.
+      if !tied.isEmpty then
+        let x := tied.getD root root
+        for n in used do
+          let other := role n
+          let y := tied.getD other other
+          let needed := tied.contains other || words.any (·.contains n)
+          -- A bare local can match its spelling, but a differently
+          -- spelled input with the same role does not rename it.
+          if needed && (x == other || (x == y || root == y) &&
+              (n != other || aliases.contains n || !loops.any (·.names.contains n))) then
+            -- Bare inputs interpolated as the same fresh name choose a
+            -- column together. A lexical namesake can choose separately.
+            let fresh := aliases[other]? == some y && n == marker other &&
+              !loops.any (fun l => l.names.any (fun k => role k == y))
+            let label := if fresh then marker y else n
+            varying := addColumn varying {column,operand := n,depth? := some outer.length} label
       -- A tuple may spell the same root in several ways. Substitution
       -- can give each a different identity, even when another row
       -- repeats a name. Select that occurrence with its row depth.
@@ -1472,6 +1511,10 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
           if names.any composed then
             let more := if names.all composed then keys else parts (names.filter composed)
             embedded := .pure (embedded.get ++ more)
+  -- A later row can keep the supplied name as well as its selected cell.
+  let earlier := if tied.isEmpty then earlier else
+    let cells := loops.dropLast.flatMap fun l => l.rows.toList.flatMap fun row => row.toList.map role
+    (earlier ++ cells.filter (fun k => tied.contains k || tied.values.contains k)).eraseDups
   -- Include the fixed names in every caller choice.
   if varying.isEmpty then return (#[fixed],joint,earlier)
   -- A selector can require an earlier column. Follow each input's
@@ -1498,7 +1541,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
       path.all (fun p =>
         let name := role p.operand
         if single && name == root then false else
-        (p.column != signature.column || common && shared.contains name) &&
+        (p.column != signature.column || common && shared.contains name || !tied.isEmpty && name != root) &&
         pairs.all (·.operand != p.operand)) && connected (pairs ++ path)
     changes := changes.push pairs ++ together.map (pairs ++ ·)
   return (#[fixed] ++ changes.map (· ++ fixed),.pure groups,earlier)
@@ -1527,6 +1570,20 @@ private def syntaxKeys (f : Frame.DeclarationFamily) : Keys :=
 private def argumentLinks (f : Frame.DeclarationFamily) : Links :=
   .ofList (f.parameters.toList.map fun p => (p.key,{text := p.key,kind := publicSupply p.input}))
 
+-- A selector can use a supplied name before rebinding. An unmatched
+-- quoted cell or explicit hole can keep its lexical spelling.
+private def suppliedRows (names : Keys) (loop : Frame.Family) :=
+  let rows := loop.rows.flatMap fun row =>
+    if row.all (fun k => !names.contains k && k.front != '`' && Identifier.valid k) then #[row] else
+    let prior := row.map (substitute · names)
+    let lexical := row.map fun k =>
+      let name := Frame.Family.roleKey k
+      if names.contains k || !Identifier.valid name true then k else
+      if Frame.Family.bracedName k then Frame.Family.unbraced k else name
+    let choices := if row == prior then #[row] else #[row,prior]
+    if choices.contains lexical then choices else choices.push lexical
+  {loop with rows}
+
 /-- Resolve code and layout reads from the same rows that supply a
     helper's operands, a static word or a branch condition. -/
 private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : Captured) (links : Thunk Links)
@@ -1543,16 +1600,91 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
     let (scope,terms) := loopRows (symbolic scope) scope loops source
     read scope terms
   else
-    let (paths,_,earlier) := matchingColumns f known links inputs loops
-      (Thunk.mk fun _ => operandGroups source true)
-      (fun words => words.map fun ks => ks.toList.map Frame.Family.roleKey) none
-    let slots? := if !source.contains '{' && paths.all List.isEmpty && exactColumns loops &&
-        !f.parameters.any (fun p => p.key.front == '{') then none
-      else statementRows f known loops
-    let rows := paths.toList.map fun pairs =>
-      let slots? := pairedSlots f known loops slots? pairs earlier
-      let (scope,terms) := selectedRows known loops slots? none [source] String.join
-      read (.pure scope) terms
+    let role := Frame.Family.roleKey
+    let forwarded := static_ && !b.supplied.isEmpty
+    let supplied := if !forwarded then {} else known.filterMap fun _ a =>
+      (a.filter fun v => v.literal || Identifier.valid (role v.text) true).map (·.text)
+    let loops := if supplied.isEmpty then loops else loops.map (suppliedRows supplied)
+    let words := Thunk.mk fun _ => operandGroups source true
+    let slots := Thunk.mk fun _ => statementRows f known loops
+    let selected := Thunk.mk fun _ =>
+      let (paths,_,earlier) := matchingColumns f known links inputs loops words
+        (fun words => words.map fun ks => ks.toList.map role) none (aliases := supplied)
+      let slots? := if !source.contains '{' && paths.all List.isEmpty && exactColumns loops &&
+          !f.parameters.any (fun p => p.key.front == '{') then none else slots.get
+      -- A protected input can also name a lexical type or catalog.
+      let held := if supplied.isEmpty then [] else
+        supplied.values.filter fun k => k.front == '`' && words.get.any (fun g => g[0]? == some k)
+      let select := fun pairs =>
+        let slots? := pairedSlots loops slots? pairs earlier
+        let read := fun slots? => selectedRows known loops slots? none [source] String.join
+        let primary := read slots?
+        if held.isEmpty then primary else
+          let more := slots?.map fun (names,idx,ks) =>
+            (held.foldl (fun e k => e.insert k (role k)) names,idx,ks)
+          (primary.1,primary.2 ++ (read more).2)
+      if paths.size > 1 && loops.all (fun l => l.argument?.isNone && !l.rows.isEmpty) then
+        (paths.toList.map (Prod.snd ∘ select)).eraseDups.map (read scope)
+      else paths.toList.map fun pairs =>
+        let (env,terms) := select pairs
+        read (.pure env) terms
+    -- A supplied spelling can survive a row that binds the same name.
+    -- Match the assembled name while its row components are still open.
+    let rows : List CatalogReads := Id.run do
+      unless static_ && qualified && !inputs.get.isEmpty do return selected.get
+      let code := source.contains ':'
+      unless code || b.hasTypes.get do return selected.get
+      let varied := (inputs.get.keys.filter (fun k => (links.get[k]?).any (·.argument))).map role
+      if varied.isEmpty then return selected.get
+      let bound := (loops.flatMap fun l => (Frame.Family.boundNames true l.names.toList).map role).eraseDups
+      let cells := loops.flatMap fun l => l.rows.toList.flatMap fun row =>
+        (l.names.toList.zip row.toList).filter (·.1 != "_")
+      let earlier := (cells.map fun (_,v) => role v).filter varied.contains
+      let compound := source.contains '{' && words.get.any (·.any composed)
+      let shared := varied.filter bound.contains
+      unless !earlier.isEmpty || !shared.isEmpty && (forwarded || !bound.tail.isEmpty && compound ||
+          (code || !bound.tail.isEmpty) && slots.get.isSome) do return selected.get
+      let heads := words.get.filterMap (·[0]?)
+      let operands := heads.map leadingName
+      let protected_ := if !forwarded then [] else operands.filter fun k =>
+        k.contains '`' || inputs.get.keys.any (fun name => name.contains '`' && role k == role name)
+      let names := bound ++ earlier ++ protected_.map role
+      let free := known.filter fun k _ => !names.contains (role k)
+      let roots := operands.filter fun k => names.contains (role k)
+      let whole := heads.any roots.contains
+      let term := substitute source (.ofList (roots.map fun k => (k,marker k)))
+      -- If a fresh column copies a single input, the open parts of
+      -- the same assembled name repeat its spelling.
+      let term := if forwarded || !shared.isEmpty || !compound then term else
+        match loops,cells with
+        | [l],[(k,v)] =>
+          if l.argument?.isSome || !inputs.get.contains v || !varied.contains v then term else
+          let key := marker k
+          let value := marker v
+          -- Keep the leading hole, which names the lookup scope.
+          if roots.contains key then term.replace value key else term.replace key value
+        | _,_ => term
+      let pick := fun (raw : Option Fixed) =>
+        let args := roots.foldl (init := free) fun env k =>
+          env.insert k (some (raw.getD {site := f.definitionId,text := marker k}))
+        read (.pure args) #[term]
+      -- A literal prefix fixes the catalog or type's scope. Open
+      -- components already cover each selection of the row.
+      if !forwarded && roots.isEmpty && term == source && heads.any composed &&
+          heads.all (fun k => k.front != '{' && !known.contains k) then
+        return [pick none]
+      let rows := selected.get
+      let rows := if !whole || heads.any composed then pick none :: rows else rows
+      unless whole do return rows
+      -- A whole operand can select another column or retain the input's name.
+      let literal := fun (k : String) =>
+        ({site := f.definitionId,text := if Frame.Family.bracedName k then role k else k} : Fixed)
+      let columns := roots.map role ++ shared
+      let terms := cells.filterMap fun (k,v) =>
+        if code || forwarded || !earlier.isEmpty || columns.any (· != role k) then some v else none
+      let named := if code then roots ++ terms else terms
+      let args := (named.map literal ++ terms.filterMap (argument? known)).eraseDups
+      return args.map (pick ∘ some) ++ rows
     {direct := rows.flatMap (·.direct),layouts := (rows.map (·.layouts)).eraseDups.flatten}
 
 /-- A parameter such as `book` can select a catalog even in `book::One`. -/
@@ -2759,7 +2891,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let mut provided : Std.HashSet (Array (List String) × Option (List Actual) × List String × Bool) := {}
         let mut delivered : Std.HashSet (List (String × Option Spelling) × Option (List Actual)) := {}
         for pairs in choices_ do
-          let use? := pairedSlots f local_ loops slots? pairs earlier
+          let use? := pairedSlots loops slots? pairs earlier
           let (local_,rows) := operandRows local_ loops all use?
           let supply := if g.assembly || outer?.isSome || fields?.isSome then fun text _ =>
             rowArgument b f.definitionId local_ siblings text else (fixedArgument b f.definitionId local_ true · ·)

@@ -690,6 +690,18 @@ A selector can also retain a supplied name while a later helper
 reads its rebound value. The review follows both columns when a
 default uses the selected catalog and label together. The same
 rule applies to the parts of a type in `sizeof<{a}_{b}>()`.
+A static binding used by a typed call or an emitted declaration
+can combine an input and a selected column. With `syntax T=First`
+and `static for {S} in [T]`, `{T}_{S}.max.bits` reads the maximum of
+`First_First` by default. The review follows the parts of a catalog
+name in `{T}_{S}::*.len` or in an emitted `word[Pair_{S}_{T}::Size]`.
+When a single row copies a bare input to a fresh column, the two
+holes can repeat the same supplied spelling. The review also keeps
+a protected member such as ``End::`T` `` literal. A helper
+can forward a supplied name before rebinding it. Two inputs with
+the same spelling can select one column. An operand such as
+`` `S`.bit_width `` can retain the provider’s `S` under a bare `S`
+binder or read a column given that name by a forwarded input.
 The report can include choices that no single call uses together.
 A caller’s column can fill a member or a hole after a literal prefix
 even when an inner statement row binds the same input. For example,

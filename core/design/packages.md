@@ -4475,6 +4475,18 @@ loop such as `static for n in [b::{tag}]` can also select a member.
 If a caller supplies `First` for `T`, a row `static for T in [Left]`
 can change a later selector `Ink_{First}` to `Ink_Left`. Check the
 member prices of `Ink_Left` in the helper that uses this catalog.
+For a static binding such as `Bytes_{S}_{T}.bit_width`, check the
+resolved type in the public template’s `referencedTypes`. One part
+can be an earlier input and the other a selected column. For
+`Ink_{S}_{T}::*.len` or an emitted `word[Pair_{S}_{T}::Size]`,
+check the selected count or price in `constants`. For a nested
+helper, inspect its entry in `expansions` even when the call
+omits the syntax input.
+If a previous compiler omitted one of these facts from a saved `template`,
+the provider can fail its next check with the same source and lock.
+Run `./vive package contract DIR --entry NAME` on the provider.
+Compare the reported template with the [saved promise](#pin-a-public-promise)
+and review the differences before updating `api.json`.
 A required input in `..` uses its public role. With
 `` syntax `key`=Left `` and `static for {key} in [Right]`, forwarding
 a required `syntax key` selects `Left`. Passing `{key}` selects `Right`.
