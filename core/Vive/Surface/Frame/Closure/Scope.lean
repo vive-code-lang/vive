@@ -279,7 +279,8 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
   let size := s.visible.size + (declared?.getD []).length
   let grouped := declared?.any fun gs => !gs.isEmpty || s.visible.any (Source.hasMarker · '%')
   let mut captures : Array Capture := .mkEmpty size
-  let mut visible : Std.HashSet String := .emptyWithCapacity size
+  let mut workers := #[]
+  let mut outer : Std.HashSet String := .emptyWithCapacity size
   let mut groups := #[]
   let mut renamed := #[]
   for name in (if grouped then s.visible.qsort (· < ·) else s.visible) do
@@ -287,36 +288,38 @@ def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List St
     let marker := Source.hasMarker name '%'
     if marker && !grouped then continue
     let actual := s.bindings.getD name name
-    let some ty := s.types[actual]? | continue
+    let some ty := s.types[actual]? |
+      if s.calls.contains name then workers := workers.push name
+      continue
     -- A public group member and its lexical shadow need distinct slots.
     let key := if grouped && actual != name && actual != SourceSlots.operandName name then
       Identifier.privatePrefix ++ captureName renamed.size (fun k => s.types.contains (Identifier.privatePrefix ++ k))
       else name
     if key != name then renamed := renamed.push (name,NamedPlace.mk ty actual [] [])
-    visible := visible.insert key
+    outer := outer.insert key
     let c := Capture.mk key actual (if ty.isEmpty then "word" else ty) .read
     if marker then groups := groups.push c else captures := captures.push c
   for g in declared?.getD [] do
-    visible := visible.insert g.name
+    outer := outer.insert g.name
     groups := groups.push g
-  let mut outer := visible
+  let visible := outer.insertMany workers
   let root := storage.headD ""
   let members := (s.types[root]?).elim [] (fun ty => siblings s.shapes root ty (storage.drop 1))
   let projected := s.projected.toList ++ members.map fun name => (name,name)
   let fields := renamed.toList ++ (s.fields.toList.filter (!shadow ·.1)).map fun (key,path) =>
     (key,captureOwner path s.path storage stored)
-  for (f,_) in s.calls do
-    if privateName f then visible := visible.insert f
-  let hidden := s.calls.toList.flatMap (fun (_,call) => call.actuals.map Prod.fst)
   -- Earlier workers can reuse their operands while the same names are visible.
-  if !grouped && fields.isEmpty && projected.isEmpty &&
-      (hidden.isEmpty || (s.bindings.isEmpty && hidden.all outer.contains)) then
+  let direct := !grouped && fields.isEmpty && projected.isEmpty
+  let hidden := s.calls.fold (init := #[]) fun hidden _ call =>
+    call.actuals.foldl (fun acc (name,_) =>
+      if direct && s.bindings.isEmpty && outer.contains name then acc else acc.push name) hidden
+  if direct && hidden.isEmpty then
     return ⟨visible,{all := captures},outer,s.calls,aliases,{}⟩
   -- Give aliases and shadowed backing places stable lexical identities.
   unless grouped do captures := captures.qsort fun a b => a.name < b.name
   let mut names : Std.HashMap String String := .emptyWithCapacity size
   for c in captures ++ groups do names := names.insert c.actual c.name
-  for actual in hidden ++ fields.flatMap (·.2.inputs) ++ projected.map Prod.snd do
+  for actual in hidden.toList ++ fields.flatMap (·.2.inputs) ++ projected.map Prod.snd do
     unless names.contains actual do
       -- A lexical worker can pass the receiver on to another worker.
       -- Preserve that identity for any stored function further inside.
