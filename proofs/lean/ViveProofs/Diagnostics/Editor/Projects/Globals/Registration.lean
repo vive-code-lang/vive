@@ -18,16 +18,16 @@ abbrev ids (a : Admitted) := Vive.Compiler.Package.privateNames a.product.image.
 
 /-- Registration at a physical declaration, after recovering the
     original names of nominal types in its signature. -/
-inductive Header (a : Admitted) (types : TypeNames) (d : Declaration) (doc : Document) : String → Symbol → Prop
-  | procedure (callable : (types.declaration d).procedure = some p) (entry : Entry (ids a) doc (types.declaration d) p k s) :
-      Header a types d doc k s
+inductive Header (a : Admitted) (types : TypeNames) (issuer : String) (d : Declaration) (doc : Document) : String → Symbol → Prop
+  | procedure (callable : (types.declaration d).procedure = some p) (entry : Entry (ids a) issuer doc (types.declaration d) p k s) :
+      Header a types issuer d doc k s
   | nominal (known : TypeNames.declared? (types.declaration d) = some n)
       (read : doc.typeSite? (types.declaration d) n = some t) :
-      Header a types d doc ((TypeNames.declared? d).getD n) (doc.nominalSymbol t (types.declaration d))
+      Header a types issuer d doc ((TypeNames.declared? d).getD n) (doc.nominalSymbol t (types.declaration d))
 
 inductive Registration (a : Admitted) (docs : Map) : String → Symbol → Prop
   | physical_ (unit_ : m ∈ a.modules) (decl : d ∈ m.declarations)
-      (live : docs[d.header.file.getD ""]? = some doc) (source : Header a types d doc k s) : Registration a docs k s
+      (live : docs[d.header.file.getD ""]? = some doc) (source : Header a types (m.file.getD "") d doc k s) : Registration a docs k s
 
 def All (a : Admitted) (docs : Map) (symbols : Symbols) :=
   ∀ (k : String) (s : Symbol), symbols[k]? = some s → Registration a docs k s

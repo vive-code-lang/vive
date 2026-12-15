@@ -14,7 +14,7 @@ open Vive.Surface (Token)
 open Lean (toJson)
 open Navigation.Headers (Letters)
 
-theorem Header.document {key : String} (h : Header a types d doc key sym) :
+theorem Header.document {key : String} (h : Header a types issuer d doc key sym) :
     ∃ site : Token × Token, Letters sym.name site ∧ sym.location = some (doc.atSpan site) := by
   cases h with
   | procedure _ e =>

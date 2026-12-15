@@ -167,12 +167,12 @@ theorem receiver_site {i : Index} (hit : (i.bodyUses units file namespaces visib
           · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,line,
               Array.mem_toList.mp hl,target,call_target actual (edit_targets u),method_link link⟩
 
-private abbrev Targets := Std.HashMap String (Std.HashMap (Nat × Nat) String)
+private abbrev Targets := Std.HashMap BodyKey (Std.HashMap (Nat × Nat) String)
 
-def workerTarget (t : Targets) (worker : String) (site : Nat × Nat) :=
+def workerTarget (t : Targets) (worker : BodyKey) (site : Nat × Nat) :=
   (t[worker]?).bind (·[site]?)
 
-private theorem selected_call (t : Targets) (worker name key dest : String) (site at_ : Nat × Nat)
+private theorem selected_call (t : Targets) (worker name : BodyKey) (key dest : String) (site at_ : Nat × Nat)
     (hit : workerTarget (t.alter name fun prior => some ((prior.getD {}).insert at_ dest)) worker site = some key) :
     workerTarget t worker site = some key ∨ (name = worker ∧ at_ = site ∧ dest = key) := by
   unfold workerTarget at hit
@@ -192,9 +192,9 @@ private theorem selected_call (t : Targets) (worker name key dest : String) (sit
 /-- A worker has a procedure header in the selected file and a lowered
     instruction on the selected row leading to this target. -/
 def WorkerCall (i : Index) (units : List Vive.Source.Module) (file : String) (visible : String → String)
-    (worker : String) (site : Nat × Nat) (key : String) : Prop :=
+    (worker : BodyKey) (site : Nat × Nat) (key : String) : Prop :=
   ∃ u ∈ units, ∃ d ∈ u.declarations, d.procedure.isSome ∧ d.header.file = some file ∧
-    i.templates.get.contains d.header.number ∧ visible (d.sourceName?.getD (Vive.Source.Targets.name d.procedure.get!.name)) = worker ∧
+    i.templates.get.contains d.header.number ∧ (u.file.getD file,visible (d.sourceName?.getD (Vive.Source.Targets.name d.procedure.get!.name))) = worker ∧
     ∃ line ∈ d.body, line.number = site.1 ∧ EmittedTarget u line key
 
 theorem worker_site (i : Index)
@@ -284,9 +284,9 @@ theorem BodyOrigin.rendered_worker (source : BodyOrigin idx doc units file visib
 
 /-- The lexical name table belongs to an emitted procedure of this file. -/
 def LexicalTable (units : List Vive.Source.Module) (file : String) (visible : String → String)
-    (worker : String) (entries : List Vive.Source.ScopedPlace) :=
+    (worker : BodyKey) (entries : List Vive.Source.ScopedPlace) :=
   ∃ u ∈ units, ∃ d ∈ u.declarations, ∃ p, d.procedure = some p ∧ d.header.file = some file ∧
-    visible (d.sourceName?.getD (Vive.Source.Targets.name p.name)) = worker ∧ d.scopedPlaces? = some entries
+    (u.file.getD file,visible (d.sourceName?.getD (Vive.Source.Targets.name p.name))) = worker ∧ d.scopedPlaces? = some entries
 
 private theorem places (i : Index)
     (hit : (i.bodyUses units file ns visible).lowered.get.places[worker]? = some entries) :
@@ -330,13 +330,13 @@ theorem BodyOrigin.lexical_table (source : BodyOrigin idx doc units file visible
   · simp [empty] at old
   · exact declared
 
-theorem worker_body (idx : Index) (hit : (idx.workerBodies ps).get.get slot = some p) :
-    p ∈ ps ∧ p.sourceName = slot ∧ idx.files.getD p.origin p.origin = idx.doc.path := by
-  change (ps.filter fun q => idx.files.getD q.origin q.origin == idx.doc.path).find?
-    (fun q => q.sourceName == slot) = some p at hit
-  obtain ⟨mem,file⟩ := List.mem_filter.mp (List.mem_of_find?_eq_some hit)
-  have key := List.find?_some hit
-  exact ⟨mem,beq_iff_eq.mp key,beq_iff_eq.mp file⟩
+theorem worker_body (hit : (workerBodies ps).get[(issuer,slot)]? = some p) :
+    p ∈ ps ∧ p.sourceName = slot ∧ p.origin = issuer := by
+  change (Vive.Analysis.Associations.indexBy (fun q : Vive.Core.Proc => (q.origin,q.sourceName)) id ps)[(issuer,slot)]? = some p at hit
+  rw [Vive.Analysis.Associations.lookup_indexBy,Option.map_id] at hit
+  have chosen := List.find?_some hit
+  have key := Prod.mk.inj (beq_iff_eq.mp chosen)
+  exact ⟨List.mem_of_find?_eq_some hit,key.2,key.1⟩
 
 theorem BodyOrigin.worker_keyword (source : BodyOrigin idx doc units file visible)
     (hit : idx.lowered.get.workerHeaders.get[line]? = some (column,last)) :

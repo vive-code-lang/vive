@@ -817,6 +817,40 @@ pub fn Right_read(self:&Right, step:word):Second => Second(step, step)
         assert values[3] == values[4] == [location("names", 6, call, ".out")], values
         assert values[5] == values[6] == [location("names", 6, call, ".out{k}")], values
 
+    # Two private instances share a family header. The provider has its own go1.
+    manifest.write_text('[package]\nlanguage="1"\nname="issuers"\nversion="1"\n'
+                        'sources=["provider.vive","east.vive","west.vive"]\n')
+    local = "fn go1(z:word):word => z"
+    original = "pub fn original():word => go1(z:3)?"
+    template = "  fn go{k}(..s:Step{k}):word"
+    capture = "    act := fn(pad:word=1,v{V}:word=2):word => s.{V} +% v{V}"
+    result = "    return act(v{V}:3)?"
+    (project / "provider.vive").write_text(f"{local}\n{original}\npub family Make k V\n"
+                                           "  signature Step{k}({V}:word)\n"
+                                           f"{template}\n{capture}\n{result}\n")
+    calls = {}
+    for file, role in [("east", "alpha"), ("west", "beta")]:
+        calls[file] = f"pub fn {file}():word => go1(s.{role}:2)?"
+        (project / (file + ".vive")).write_text(f'import "provider.vive" (Make)\n'
+                                                f'instantiate Make 1 {role}\n{calls[file]}\n')
+    values = session([
+        message("initialize", {"capabilities": {}}, 1),
+        open_file("provider"), open_file("east"), open_file("west"),
+        ask(2, "definition", "provider", 1, original.index("go1")),
+        ask(3, "definition", "west", 2, calls["west"].index("beta")),
+        ask(4, "references", "east", 2, calls["east"].index("go1"), context={"includeDeclaration": True}),
+        ask(5, "definition", "provider", 6, result.index("v{V}")),
+        ask(6, "references", "west", 2, calls["west"].index("beta"), context={"includeDeclaration": True}),
+        ask(7, "signatureHelp", "provider", 6, result.index("3")),
+        message("shutdown", id=8), message("exit"),
+    ], "--project", project)
+    assert values[2] == location("provider", 0, local, "go1")
+    assert values[3] == location("provider", 4, template, "s")
+    assert values[4] == [location("provider", 4, template, "go{k}"), location("east", 2, calls["east"], "go1")]
+    assert values[5] == location("provider", 5, capture, "v{V}")
+    assert location("provider", 5, capture, "s.{V}") in values[6]
+    assert values[7]["activeParameter"] == 1
+
     # A private worker in another file must not supply the caller's places.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
     (project / "other.vive").write_text("module other\npub fn ping():word => 1\nfn same(Rank:u8):u8\n"

@@ -10,7 +10,7 @@ open Vive.Editor
 
 def focus (i : Index) (n : String) := (i.globals[n]?).bind (·.location)
 
-@[simp] theorem slots (i : Index) : focus (i.frameSlots p bounds source headerIndex).1 n = focus i n := by simp [focus]
+@[simp] theorem slots (i : Index) : focus (i.frameSlots p bounds source headerIndex owner lifted).1 n = focus i n := by simp [focus]
 
 theorem add (i : Index) (sel : k = n → sym.location = focus i n) : focus (i.add k sym) n = focus i n := by
   unfold focus at *

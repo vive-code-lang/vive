@@ -27,6 +27,8 @@ structure Symbol where
   target : String := name
   /-- Two packages may instantiate the same member at one family header. -/
   worker? : Option String := none
+  /-- The issuing package can also project this instance in its source file. -/
+  sharedBody : Bool := false
   /-- Calls to two expansions can spell the same label at a shared header. -/
   callee? : Option String := none
   kind : SymbolKind
@@ -57,6 +59,7 @@ structure InputSites where
   places : Std.HashMap String Location
   caller? : Option Surface.Frame.Substitution.Bindings
   qualifier : String
+  logical : Option Source.LogicalCall
   /-- Local workers inherit the declaring procedure's signature scope. -/
   localFields : Nat × Nat → Source.Signature → Std.HashMap String Location
 
@@ -143,12 +146,15 @@ structure Catalogs where
 
 def Catalogs.isEmpty (c : Catalogs) := c.names.isEmpty && c.tables.isEmpty
 
+/-- A procedure's original name is scoped to the module that issued it. -/
+abbrev BodyKey := String × String
+
 structure BodySites where
   methods : Std.HashMap Position Symbol := {}
   aliases : Thunk Source.Symbols := .pure {}
-  places : Std.HashMap String (List Source.ScopedPlace) := {}
+  places : Std.HashMap BodyKey (List Source.ScopedPlace) := {}
   workerHeaders : Thunk (Std.HashMap Nat (Nat × Nat)) := .pure {}
-  calls : Std.HashMap String (Std.HashMap (Nat × Nat) String) := {}
+  calls : Std.HashMap BodyKey (Std.HashMap (Nat × Nat) String) := {}
 
 structure FrameSites where
   locals : Bindings := {}
@@ -177,6 +183,8 @@ structure Index where
   modulePaths : Std.HashMap Position Binding := {}
   /-- Bindings from the first expansion of each generated row. -/
   templates : Thunk (Std.HashMap Nat Surface.Frame.Substitution.Bindings) := .pure {}
+  /-- Procedures in this file instantiated in another module of the project. -/
+  issued : Std.HashMap String Symbols := {}
   lowered : Thunk BodySites := .pure {}
   error : Option String := none
   codes : Catalogs := {}

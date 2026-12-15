@@ -12,7 +12,7 @@ open Vive.Editor
 open Vive.Compiler.Package (Admitted)
 open Vive.Surface.Frame (TypeNames)
 
-theorem catalog (a : Admitted) (docs : Map) : All a docs (Project.catalog a docs) := by
+theorem catalog (a : Admitted) (docs : Map) : All a docs (Project.catalog a docs).1 := by
   unfold Project.catalog
   simp only [bind,pure,Id.instMonad,Id.run,←Array.forIn_toList]
   generalize (forIn a.sources.scope.modules _ _ : Id TypeNames) = published
@@ -41,7 +41,7 @@ theorem catalog (a : Admitted) (docs : Map) : All a docs (Project.catalog a docs
       exact good.inserted (.physical_ unit_ decl owner (.nominal kind read))
     rename_i p
     dsimp only
-    cases sym : Project.procedureSymbol (Vive.Compiler.Package.privateNames a.product.image.members) doc (types.declaration d) p
+    cases sym : Project.procedureSymbol (Vive.Compiler.Package.privateNames a.product.image.members) (m.file.getD "") doc (types.declaration d) p
     · exact good
     rename_i pair
     obtain ⟨id_,sym_⟩ := pair

@@ -146,6 +146,12 @@ If two generated functions both take `seed:word`, searching from `seed:`
 in `relay2(seed:2)?` includes their shared body and only calls to `relay2`.
 When you instantiate a procedure family from another source package, the
 generated call and its named arguments link to the family's header in that package.
+In a project, two files can each instantiate a private `go1` from the same
+family. **Find All References** on either call includes the shared header
+and only calls to that file's instance. When a file in the same package
+instantiates the family, you can also follow a place or local worker in
+the family's body. A private instance remains visible in the file that
+instantiated it.
 
 In `` h.`my-id`(`true`: x)? ``, follow `` `my-id` `` to the procedure
 and `` `true` `` to its parameter. References to that parameter exclude
