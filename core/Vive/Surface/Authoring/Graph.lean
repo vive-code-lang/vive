@@ -10,6 +10,7 @@ structure CapturedPath where
   logical : String
   target : String
   installed : Bool
+  deriving DecidableEq, Hashable
 
 structure CapturedSources where
   entry : String
@@ -38,6 +39,7 @@ def CapturedSources.ofFiles (files : Source.Files) (providers : List String) : C
     if path == root.toString then
       for target in providers do
         paths := paths.push ⟨Source.relativeImport target dir,target,false⟩
+  paths := (Analysis.unique paths.toList).toArray
   return ⟨label,paths,Std.HashMap.ofList files.sourceTexts,toJson (files.preambles[root.toString]!.items.map (·.name))⟩
 
 def CapturedSources.filesJson (s : CapturedSources) (lib : FilePath) : Json :=
