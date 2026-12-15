@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Load
+import Vive.Compiler.Coverage.Rendered
 import Vive.Compiler.Rendered.Views
 import Vive.Compiler.Rendered.ObjectExports
 import Vive.Compiler.Rendered.ObjectArguments
@@ -134,6 +135,13 @@ run_cmd
   let texts := product.unit.definitions
   let some h := texts.findSome? Parser.read | throwError "missing foreign adapter"
   let a ← IO.ofExcept (inspect (catalog p) p texts "probe" h.name)
+  let (graph,_) ← IO.ofExcept (p.prepareRoots "probe")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "probe" "" false)
+  let .object fields := Vive.Compiler.Coverage.renderedWorker graph l "probe"
+    (.mk fun _ => Vive.Compiler.Rendered.Emitted.read l) (Vive.Core.Typing.certify graph "probe")
+    | throwError "missing external worker report"
+  let some (.array [.string sym]) := fields.lookup "providerSymbols" | throwError "unverified direct provider"
+  unless sym == h.symbol do throwError "direct and nested calls select different providers"
   unless decide (Prototype product.unit.declarations a.handler) do throwError "incorrect provider prototype"
   let store := fun i => some (Vive.C.Scalar.Cell.mk .u64 [3,7,43,91][i]? true)
   let host := fun symbol args => if symbol == "vive_probe_words" && args == #[some 3,some 7,some 43,none]

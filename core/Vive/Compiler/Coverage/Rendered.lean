@@ -47,6 +47,19 @@ private def external := [
   "The host initializes the stages promised by its selected exit, preserving managed heap objects",
   "Host implementation, external declarations, linkage and normal return without unwinding"]
 
+private def providerAdapter? (graph : Checked) (l : Native.Lowering) (root : String)
+    (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
+  let some (.external _) := (← graph.findProc? root).decl.nativeLeaf | none
+  let u ← product.get.toOption
+  let a ← (Native.ScalarC.Hosted.inspect (Native.ScalarC.Hosted.catalog graph)
+    graph u.unit.definitions root (l.toModule.symbol root)).toOption
+  let report := proved
+    ["ViveProofs.Renderer.Hosted.requested","ViveProofs.Renderer.Hosted.inspected","ViveProofs.Renderer.Hosted.adapter_step_iff"]
+    ["The C adapter for this external declaration requests the named provider with the ordered Reference inputs",
+     "A supplied reply determines the status and the live words committed on that exit"]
+    (external ++ stack)
+  return withField report "providerSymbols" (encode [a.handler.symbol])
+
 private def variants? (graph : Checked) (l : Native.Lowering) (name : String)
     (code : Result (Rendered.Emitted l)) : Option Value := do
   let raw ← code.toOption
@@ -124,6 +137,7 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String)
   let outside := fun (g : Checked) => (g.findProc? root).bind (Native.ScalarC.Workers.outside? · true)
   if let some (pc,why) := outside graph then
     if (outside l.graph).isSome then
+      if let some report := providerAdapter? graph l root product then return report
       if let some report := viewWorker? graph l root types product then return report
       if let some report := renderedByteWorker? graph l root product then return report
       return unsupported graph root pc why

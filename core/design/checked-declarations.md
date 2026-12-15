@@ -1852,6 +1852,14 @@ declaring `vive_probe_words`. `grantedExport.status` is `conditional`.
 Read `grantedExport.requiredGrants` to see which module the host would
 have to trust. The coverage query leaves that decision to the host.
 
+A direct external word declaration also emits a private C adapter. Try
+`./vive coverage benchmarks/cases/stdlib/slices/std_slice_common/clock.vive slice_elapsed`.
+`renderedWorker` checks how the adapter passes inputs to the named
+`providerSymbols` entry and which results it publishes on each exit.
+The [adapter proof](../../proofs/lean/ViveProofs/Renderer/Hosted/Adapter.lean)
+uses the supplied response. The external declaration, implementation,
+linkage and normal return remain trusted.
+
 The fields depend on the selected entry. An absent field has no verdict.
 
 | Query field | Question answered |
