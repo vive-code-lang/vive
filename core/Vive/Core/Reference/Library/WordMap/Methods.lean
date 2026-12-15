@@ -3,7 +3,7 @@ import Vive.Core.Reference.Library.MapScan.Seek
 import Vive.Core.Reference.Library.MapScan.Shared
 import Vive.Core.Reference.Library.MapInto.Methods
 import Vive.Core.Reference.Library.Adapter.Projection
-import Vive.Core.Reference.Library.WordMap.Borrow
+import Vive.Core.Reference.Library.WordMap.Merge
 import Vive.Core.Reference.Library.OwnerMap.Erase
 import Vive.Core.Reference.Library.OwnerMap.Write
 import Vive.Core.Reference.Library.OwnerMap.Resize
@@ -173,8 +173,7 @@ private def write (q : Write.Operation) (v := Ty.word) : Method := fun keys K =>
     | .upsert => "Stores the proposal and releases any previous value"
     | .copyOrInsert => "Returns the resident value, inserting the proposal only when the key is absent"
   let refusal := if q == .tryInsert then "Refuses a duplicate key, unrepresentable growth or denied allocation" else noSpace
-  let layout := if q == .tryInsert then {scalar 3 false [1,2] with status := .tag (.output 4) 1}
-    else scalar 3 (q != .upsert) (if q == .copyOrInsert then [1] else [1,2])
+  let layout := Write.layout q
   let frame := if q == .copyOrInsert then
       "Retains the proposal on both exits. Takes the key on success and retains it on refusal"
     else "Takes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
@@ -273,6 +272,31 @@ private def restore : Contract :=
     "Preserves every other bucket. Only success releases both store capacities" "number of query positions"
     MapDisjoint.spec MapDisjoint.certify?
 
+private def byKey (p : Option Checked) (ty : Ty) (method : Method) : Option Contract :=
+  match ty with
+  | .word => some (method .word UInt64)
+  | .owner => some (method .owner OwnerKey.Key)
+  | _ => ContentKey.structural p ty fun d shape => some (method shape d.Key)
+
+private def compareOffers {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K]
+    [QueryKey.Reader K] [Home.Select K] (keys : Shape) (d : Merge.Test) (o : Merge.Offers K) : Contract :=
+  rule "Vive.Core.Reference.Library.WordMap.Merge.spec" (profile keys true)
+    ("Inserts a fresh pair. On a hit, replaces the value exactly when " ++ d.text)
+    "Refuses a failed comparison, unrepresentable growth or denied allocation"
+    "Replacement keeps the resident key. Refusal preserves both inputs and the table. Allocation effects are exact"
+    "maximum probe or rehash work" (Merge.spec o d) (Merge.certify? o d)
+
+@[nospecialize] def merge? (p : Checked) (proc : CheckedProc) (types : List Ty) : Option Contract := do
+  let [_,key,val] := types | none
+  let some q := Merge.handler? p | none
+  if val == .word then
+    if let some d := Merge.hint? q then
+      let keep := Merge.retained proc 2
+      if key == .word then return compareOffers .word d (Merge.Offers.words (Merge.retained proc 1) keep)
+      return ← byKey (some p) key fun keys K => compareOffers keys d (Merge.Offers.general (K:=K) keep)
+  let action := if q.code[0]? = some (.ret false : Instr) then Write.Operation.tryInsert else .upsert
+  byKey (some p) key (write action)
+
 def get (p : Option Checked) (roles : List Vive.Core.Slot) : Registry
   | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule (.key .entry))
   | "map_vacant_close",[_,_] => some (entryRule .cancel)
@@ -303,10 +327,7 @@ def get (p : Option Checked) (roles : List Vive.Core.Slot) : Registry
         | "map_intern",[] => some number
         | _,[v] => keyed p roles name v
         | _,_ => none
-      match ty with
-      | .word => return method .word UInt64
-      | .owner => return method .owner OwnerKey.Key
-      | _ => ContentKey.structural p ty fun d shape => some (method shape d.Key)
+      byKey p ty method
     selected <|> MapInto.Methods.get roles name types
 
 end Vive.Core.Reference.Library.WordMap.Methods

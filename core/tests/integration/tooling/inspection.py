@@ -764,7 +764,7 @@ def owned_collections():
                            ("find", "map_get"), ("held", "map_get"), ("pop", "map_remove"),
                            ("insert_key", "map_try_insert"), ("offer_pair", "map_insert_if_absent"),
                            ("install_owner", "map_vacant_insert"),
-                           ("put_key", "map_put"), ("obtain_count", "map_copy_or_insert"),
+                           ("quote", "map_merge"), ("put_key", "map_put"), ("obtain_count", "map_copy_or_insert"),
                            ("grow_keys", "map_reserve"), ("trim_keys", "map_shrink_to"),
                            ("fit_keys", "map_shrink_to_fit"),
                            ("remove_pair", "map_remove_entry"), ("remove_count", "map_remove"),
@@ -815,7 +815,7 @@ def owned_collections():
                  "nonempty_key", "change_one", "ascii_nonempty", "write_front", "copy_front",
                  "require_text_key", "require_text_table", "store_nonempty", "take_member_nonempty", "remove_nonempty",
                  "reversed_resident", "exchange_pair", "swap_offer", "echo_query", "omit_member",
-                 "changed_value", "changed_id", "changed_count", "reversed_members", "skip_probe",
+                 "discounted", "changed_value", "changed_id", "changed_count", "reversed_members", "skip_probe",
                  "skip_slot", "skip_member", "reverse_inputs"):
         assert proofs[name] is None, name
     # update starts with map_init but has a larger argument frame.

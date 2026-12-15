@@ -113,14 +113,24 @@ def paths [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) 
   meaning _ x := by simp only [Pattern.eval,output,settled];cases q <;> rfl
   reader := reader p
 
-def snapshots [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (ty : Option IntDomain) (p : Checked) :=
-  let c := (paths (K:=K) p .copyOrInsert).restrict (fun r => Snapshot.Encoding ty r.read)
+/-- Select the return tag and the owners consumed by a successful write. -/
+def layout (q : Operation) (moves := [1,2]) : Adapter.Layout :=
+  let result := q == .insert || q == .copyOrInsert
+  let l := Raw.scalar 3 result (if q == .copyOrInsert then [1] else moves)
+  if q == .tryInsert then {l with status := .tag (.output 4) 1} else l
+
+def snapshotsFor [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (ty : Option IntDomain) (p : Checked)
+    (admit : Request K → Prop) (encoded : ∀ r, admit r → Snapshot.Encoding ty r.read) :=
+  let c := (paths (K:=K) p .copyOrInsert).restrict admit
   let values (s) : Snapshot.Resident ty (c.world s) :=
     ⟨(fun v => v==.proposal || v==.resident), fun x v live => by
       rcases Bool.or_eq_true_iff.mp live with h | h
-      · cases eq_of_beq h;exact x.property _
-      · cases eq_of_beq h;exact x.property _⟩
+      · cases eq_of_beq h;exact encoded _ x.property _
+      · cases eq_of_beq h;exact encoded _ x.property _⟩
   Snapshot.family c values
+
+def snapshots [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (ty : Option IntDomain) (p : Checked) :=
+  snapshotsFor (K:=K) ty p (fun r => Snapshot.Encoding ty r.read) (fun _ h => h)
 
 end Write
 

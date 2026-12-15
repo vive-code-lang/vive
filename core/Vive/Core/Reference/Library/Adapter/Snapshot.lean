@@ -21,6 +21,13 @@ def Represents : Option IntDomain → Value → Prop
   | none,v => ∀ m, release v m=m
   | some d,v => ∃ n : Int, (d.rep.lower ≤ n ∧ n ≤ d.rep.upper) ∧ v=integerValue d (intWord n)
 
+theorem Represents.word (v : UInt64) : Represents (some .word) (.word v) := by
+  refine ⟨IntDomain.word.rep.decode v,?_,congrArg Value.word (IntRep.encode_decode64 false v).symm⟩
+  rw [IntDomain.decode_word]
+  change 0 ≤ (v.toNat : Int) ∧ (v.toNat : Int) ≤ 2^64-1
+  have := v.toNat_lt
+  omega
+
 theorem Represents.inert (h : Represents ty v) (m : Memory) : release v m=m := by
   cases ty with
   | none => exact h m

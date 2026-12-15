@@ -549,3 +549,20 @@ pub fn ordinal_hash(src:bytes):word => byte_key_digest(src)?
 pub fn ordinal_nonempty(src:bytes):word
   guard src.len != 0
   return byte_key_digest(src)?
+
+opaque record LowerOnly
+opaque record Discount
+
+fn lower old:&word edit price:word
+  guard price <= old
+
+fn discount old:&word edit price:word
+  guard price <= old
+  price >>= 1
+
+bind table.merge_values<LowerOnly,word> lower
+bind table.merge_values<Discount,word> discount
+
+static for policy name in [LowerOnly quote, Discount discounted]
+  pub fn name edit market:WordMap, id price:word
+    table.merge<policy>(edit market, word(id), word(price))?

@@ -93,6 +93,18 @@ On an ordinary refusal, an edited map stays with the caller. A signature such
 as `! key,value` names the additional owned inputs returned on that exit.
 Keep the map append-only when [numbering keys](owned-collections.md#use-a-hash-map).
 The [policy examples](../../docs/agent-guide.md#maps) show how to bind the merge and edit handlers.
+
+Run `./vive coverage core/tests/integration/tooling/hash.vive quote` for
+a [merge](../Vive/Core/Reference/Library/WordMap/Merge.lean) that keeps
+the lower of two prices. The report checks the selected handler and
+both exits. A fresh key skips the handler. A higher price refuses with
+the original map and offers intact. The caller supplies copies of its
+input words. The same reader handles other unsigned word comparisons.
+An unconditional handler can match the put or try-insert proof.
+Select `discounted` for a handler that changes the offer and has
+no such claim. For in-place edits, `sourceResidentEdit` describes
+the handler call and restoration of the edited slot.
+
 [Full signatures](map.vive) · [General map operations](owned_map_core.vive) · [Packed byte queries](owned_hash_map.vive)
 
 | Operation and inputs | On success | On refusal |
