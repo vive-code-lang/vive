@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Division
+import Vive.C.Views.Worker.Scoped
 import Vive.C.Views.Numeric
 import Vive.C.Views.Motion.Storage
 
@@ -33,6 +34,7 @@ inductive Calculation where
   | division (d : Division)
   | batch (b : Motion.Batch)
   | saved (u : Motion.Use)
+  | checked (b : Scoped.Body)
   | numeric (f : Floating.Fragment)
   deriving DecidableEq, Repr
 
@@ -44,6 +46,7 @@ def Calculation.step : Calculation → Vars → Slots → Option (String × Slot
   | .division d => d.step
   | .batch b => b.step
   | .saved u => u.step
+  | .checked b => Scoped.fragment b.code
   | .numeric f => Numeric.compute f Numeric.reference
 
 def Calculation.targets : Calculation → List String
@@ -51,6 +54,7 @@ def Calculation.targets : Calculation → List String
   | .division d => d.finish :: d.zero.toList
   | .batch b => [b.target]
   | .saved u => [u.target]
+  | .checked b => [b.code.next,b.refusal]
   | .numeric f => Numeric.targets f
 
 def Calculation.touched (vars : Vars) (home : Nat) : Calculation → Bool
@@ -58,6 +62,7 @@ def Calculation.touched (vars : Vars) (home : Nat) : Calculation → Bool
   | .division d => d.quotient.bind (scalar? vars) == some home || d.remainder.bind (scalar? vars) == some home
   | .batch _ => false
   | .saved u => scalar? vars u.dst == some home
+  | .checked b => scalar? vars b.dst == some home
   | .numeric f => scalar? vars f.dst == some home
 
 end Vive.C.Views

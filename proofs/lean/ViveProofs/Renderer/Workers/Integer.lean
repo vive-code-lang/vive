@@ -5,6 +5,38 @@ import ViveProofs.Renderer.Plain.Block
 /-! The checked and unconditional integer worker rules use the
     corresponding physical operands and preserve slot alignment. -/
 
+namespace ViveProofs.Renderer
+open Vive.Core Native Reference Arithmetic
+variable {op : IntOp}
+
+def resultOf (dst : Nat) (domain : IntDomain) (s : Slots) (m : Memory) : Option Int → Effect
+  | none => ⟨false,s,m⟩
+  | some n => ⟨true,s.set! dst (some (integerValue domain (intWord n))),m⟩
+
+theorem resolveInteger {P Q : Int → Prop} (valid : ScalarC.Workers.ValidDomain op.dst)
+    (ran : runOp policy s m (.scalar dst (.integer op x y)) = .ok out)
+    (lhs : ∀ w, readInteger s x = .ok w → ∃ a, w = intWord a ∧ InRange op.src a ∧ P a)
+    (rhs : ∀ w, readInteger s y = .ok w → ∃ b, w = intWord b ∧ InRange op.rightRep b ∧ Q b) :
+    ∃ a b, out = resultOf dst op.dst s m (meaning op a b) ∧ P a ∧ Q b := by
+  cases left : readInteger s x with
+  | error => simp [runOp,scalarResult,left,bind,Except.bind] at ran
+  | ok u =>
+    cases right : readInteger s y with
+    | error => simp [runOp,scalarResult,left,right,bind,Except.bind] at ran
+    | ok v =>
+      obtain ⟨a,rfl,ha,l⟩ := lhs u left
+      obtain ⟨b,rfl,hb,r⟩ := rhs v right
+      refine ⟨a,b,?_,l,r⟩
+      cases eq : meaning op a b <;>
+        simpa [resultOf,runOp,scalarResult,left,right,eval_eq op a b valid ha hb,eq,bind,Except.bind,pure,Except.pure] using ran.symm
+
+theorem commonType (cond_ : op.fn == .cast ∨ op.src = op.dst.rep) : op.fn ≠ .cast → op.src = op.dst.rep := by
+  rcases cond_ with cast | same
+  · cases h : op.fn <;> simp +decide [h] at cast ⊢
+  · exact fun _ => same
+
+end ViveProofs.Renderer
+
 namespace ViveProofs.Renderer.Workers
 open Vive.Core Native Reference Reference.Machine Arithmetic
 open Vive.C.Scalar
@@ -39,10 +71,8 @@ private theorem target (t : HasType w dst ty) (home : (layout w).place dst = som
   rw [loc] at home
   exact ⟨v,loc,ty,Option.some.inj home⟩
 
-theorem same_types (types : ScalarC.Workers.TypesAt vars op dst x y) : op.fn ≠ .cast → op.src = op.dst.rep := by
-  rcases types.2.1 with cast | same
-  · cases h : op.fn <;> simp +decide [h] at cast ⊢
-  · exact fun _ => same
+theorem same_types (types : ScalarC.Workers.TypesAt vars op dst x y) : op.fn ≠ .cast → op.src = op.dst.rep :=
+  commonType types.2.1
 
 theorem refusal_not_total (ha : InRange op.src a) (h : meaning op a b = none) : ¬ ScalarC.TotalCast op := by
   intro cast

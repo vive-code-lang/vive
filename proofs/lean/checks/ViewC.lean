@@ -58,6 +58,20 @@ run_cmd
     throwError "accepted a word stage for a Boolean worker output"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Word = word
+pub fn shift(edit dst:mutbytes, a:Word, count:Word):Word
+  dst[0]? = 42
+  x:Word := a << count
+  return x | Word(3)")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "shift")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "shift" src)
+  let u := a.product.unit
+  for (before,after_) in [(" >= 64)"," >= 65)"),("__builtin_mul_overflow","__builtin_add_overflow"),(" | "," & ")] do
+    let definitions := u.definitions.map (·.replace before after_)
+    if (Native.ViewC.Group.readGroup a.graph "shift" a.header.wrapper.target {u with definitions}).isOk then
+      throwError "accepted different checked arithmetic at {before}"
+
+run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Count = word
 fn read(src:bytes, val i:Count):Count
   return Count(word(src[word(i)]?))
@@ -479,21 +493,22 @@ run_cmd
     throwError "accepted a partial byte sum that could lose the high bit"
 
 run_cmd
-  let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Width = 1..=9
+  for shift in [">>%",">>"] do
+    let src ← IO.ofExcept (Vive.Compiler.fromSource s!"domain Width = 1..=9
 pub fn put(dst:mutbytes, n value:word):word
   width := Width(n)?
-  dst[0] = u8.from_bits(u32.from_bits(value) >>% n)
+  dst[0] = u8.from_bits(u32.from_bits(value) {shift} n)
   return word(width)")
-  let (graph,_) ← IO.ofExcept (src.prepareRoots "put")
-  let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "put" (origin := src))
-  let unit := checked.product.unit
-  let read := Native.ViewC.Group.readGroup checked.graph "put" checked.header.wrapper.target
-  let _ ← IO.ofExcept (read unit)
-  for (a,b) in [("UINT64_C(9)","UINT64_C(8)"),("uint64_t value;","uint8_t value;"),
-      ("(((uint64_t)(a2)))","(((uint64_t)(a1)))"),(" & 31)"," & 7)")] do
-    let replaced := unit.definitions.map (·.replace a b)
-    if (read {unit with definitions := replaced}).isOk then
-      throwError "accepted a different integer expression at {a}"
+    let (graph,_) ← IO.ofExcept (src.prepareRoots "put")
+    let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "put" (origin := src))
+    let unit := checked.product.unit
+    let read := Native.ViewC.Group.readGroup checked.graph "put" checked.header.wrapper.target
+    let _ ← IO.ofExcept (read unit)
+    for (a,b) in [("UINT64_C(9)","UINT64_C(8)"),("uint64_t value;","uint8_t value;"),
+        ("(((uint64_t)(a2)))","(((uint64_t)(a1)))"),(" & 31)"," & 7)")] do
+      let replaced := unit.definitions.map (·.replace a b)
+      if (read {unit with definitions := replaced}).isOk then
+        throwError "accepted a different integer expression at {a}"
 
 
 run_cmd

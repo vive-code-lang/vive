@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Argument
 import Vive.Core.Native.ObjectC.Machine.Object
-import ViveProofs.Renderer.Plain.Block
+import ViveProofs.Renderer.Workers.Integer
 
 namespace ViveProofs.Renderer.Objects
 open Vive Core Reference Native ObjectC.Machine
@@ -9,30 +9,9 @@ open C.Objects.Machine (project address ctype Block)
 open Arithmetic (InRange meaning meaning_range eval_eq)
 variable {ctx : Scope} {c : Cells} {s : Slots} {m : Memory} {op : IntOp} {a b n : Int}
 
-def resultOf (dst : Nat) (domain : IntDomain) (s : Slots) (m : Memory) : Option Int → Effect
-  | none => ⟨false,s,m⟩
-  | some n => ⟨true,s.set! dst (some (integerValue domain (intWord n))),m⟩
-
 theorem right_domain (ctx : Scope) (op : IntOp) (y : Arg) :
     op.rightRep = ctx.rightStorage op y ∨ op.rightRep = IntDomain.word.rep := by
   by_cases count : op.fn.shifts <;> simp [IntOp.rightRep,Scope.rightStorage,count]
-
-theorem resolveInteger {P Q : Int → Prop} (valid : ScalarC.Workers.ValidDomain op.dst)
-    (ran : runOp policy s m (.scalar dst (.integer op x y)) = .ok out)
-    (lhs : ∀ w, readInteger s x = .ok w → ∃ a, w = intWord a ∧ InRange op.src a ∧ P a)
-    (rhs : ∀ w, readInteger s y = .ok w → ∃ b, w = intWord b ∧ InRange op.rightRep b ∧ Q b) :
-    ∃ a b, out = resultOf dst op.dst s m (meaning op a b) ∧ P a ∧ Q b := by
-  cases left : readInteger s x with
-  | error => simp [runOp,scalarResult,left,bind,Except.bind] at ran
-  | ok u =>
-    cases right : readInteger s y with
-    | error => simp [runOp,scalarResult,left,right,bind,Except.bind] at ran
-    | ok v =>
-      obtain ⟨a,rfl,ha,l⟩ := lhs u left
-      obtain ⟨b,rfl,hb,r⟩ := rhs v right
-      refine ⟨a,b,?_,l,r⟩
-      cases eq : meaning op a b <;>
-        simpa [resultOf,runOp,scalarResult,left,right,eval_eq op a b valid ha hb,eq,bind,Except.bind,pure,Except.pure] using ran.symm
 
 private theorem resolve (st : Match ctx base m s c) (types : IntTypes ctx op x y dst k)
     (args : ctx.homes.operands x y dst = some h)
@@ -74,11 +53,6 @@ theorem updatedInteger (st : Match ctx base m s c) (cell : ctx.cell k dst) (name
   apply st.updated (Scope.bound name)
   rw [cell.1]
   exact .number (carrier (Workers.stored fit).1) (output typed)
-
-theorem commonType (cond_ : op.fn == .cast ∨ op.src = op.dst.rep) : op.fn ≠ .cast → op.src = op.dst.rep := by
-  rcases cond_ with cast | same
-  · cases h : op.fn <;> simp +decide [h] at cast ⊢
-  · exact fun _ => same
 
 /-- Execution of parsed checked builtins in their temporary scope and
     plain expressions in their containing block, sharing the complete

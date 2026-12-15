@@ -50,7 +50,7 @@ theorem record {w : Worker} (known : Motion.Recorded p w loc c) (safe : C.Views.
 
 private theorem calculation (same : form (.calculation t) = some f) : compute f reference vars c = t.step vars c := by
   cases t with
-  | division | saved | batch => contradiction
+  | division | saved | batch | checked => contradiction
   | numeric => cases Option.some.inj same; rfl
   | guarded g => cases Option.some.inj same; exact guarded g
 

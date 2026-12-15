@@ -127,11 +127,11 @@ private theorem facts (st : Match ctx base m s c) (hidden : ctx.vars.length ≤ 
 
 private theorem restore (size : c.size = vs.length) (value : C.Scalar.Cell) :
     C.Objects.Machine.restore c (C.Scalar.put (C.Objects.Machine.project vs c) vs.length value) = c := by
-  apply Array.ext
-  · simp [C.Objects.Machine.restore]
-  · intro i _ bound
-    have ne : vs.length ≠ i := by omega
-    simp [C.Objects.Machine.restore,C.Scalar.put,ne,C.Objects.Machine.external_project vs c i bound]
+  apply C.Scalar.restored
+  intro i bound
+  have ne : vs.length ≠ i := by omega
+  simp only [C.Scalar.put,if_neg ne]
+  exact C.Objects.Machine.external_project vs c i bound
 
 private theorem put (store : C.Scalar.Store) (i : Nat) (old fresh : C.Scalar.Cell) :
     C.Scalar.put (C.Scalar.put store i old) i fresh = C.Scalar.put store i fresh := by

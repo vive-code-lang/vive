@@ -41,7 +41,8 @@ private def block : Tokens → Option (Block × Tokens)
   | ts => readOperation ts
 where
   readOperation (ts : Tokens) : Option (Block × Tokens) := do
-    if let some (f,tail) := Scalar.Parser.fragment ts then
+    let scalar := Scalar.Parser.fragment ts
+    if let some (f,tail) := scalar then
       if let some t := Scalar.Fields.read f then return (.compound (.move t false),tail)
       if let some op := Counted.Statement.scalar f then return (op.block,tail)
       if let some d := Calculation.read f then return (.calculation d,tail)
@@ -56,8 +57,9 @@ where
         let (label,tail) ← Scalar.Parser.jump rest
         return (.window ⟨dst,false,src,none⟩ label label,tail)
     if let some code := comparison Block.equal ts then return code
-    let (f,tail) ← Floating.Parser.fragment ts
-    return (.calculation (.numeric f),tail)
+    if let some (f,tail) := Floating.Parser.fragment ts then return (.calculation (.numeric f),tail)
+    let (f,tail) ← scalar
+    return (.calculation (.checked (← Scoped.read f)),tail)
 
 /-- Each block ends in a jump or return. Further statements before
     the next label occupy unreachable positions in the function. -/

@@ -76,10 +76,16 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     cases form with
     | bits fn arg dst => exact transfer typed cur stack edits site fetch same rfl (fun _ => Integer.direct cur.storage fn arg dst)
     | plain ok => exact transfer typed cur stack edits site fetch same rfl (fun _ => Integer.plain cur.storage ok)
+    | @checked _ b _ word pass fail full common sel code =>
+      have eq : rawBlock = .calculation (.checked b) := by cases rawBlock <;> first | contradiction | exact same
+      rw [eq] at fetch
+      obtain ⟨next,go,rel⟩ := guardedStore .checked typed cur stack edits site fetch word pass fail rfl
+        (fun _ => Integer.checkedFragment cur.storage cur.normalized full common sel code)
+      exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using rel⟩
     | @interval _ g fn src range dst arg test_ value_ yes no =>
       have eq : rawBlock = .calculation (.guarded g) := by cases rawBlock <;> first | contradiction | exact same
       rw [eq] at fetch
-      obtain ⟨next,go,rel⟩ := guardedStore typed cur stack edits site fetch dst yes no rfl
+      obtain ⟨next,go,rel⟩ := guardedStore .guarded typed cur stack edits site fetch (wordSlot dst) yes no rfl
         (fun _ => Integer.guarded cur.storage fn src range arg dst test_ value_)
       exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using rel⟩
   | numeric h => exact numerical typed cur stack edits site fetch h

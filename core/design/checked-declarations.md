@@ -2612,6 +2612,14 @@ covers named integer domains with unsigned 64-bit storage. Rejection
 preserves the result even when the index is inside the view. Success
 publishes word and Boolean results as unsigned 64-bit words in target byte order.
 
+In a byte worker, the [integer reader](../Vive/Core/Native/ScalarC/Checked.lean)
+can recognize a checked operation on 64-bit or unsigned 32-bit slots.
+It matches the operand casts, tests, refusal edge and final store
+against the Core operation. In the [left shift](../../proofs/lean/checks/ViewC.lean),
+a refused shift leaves the earlier byte edit visible and the result
+unchanged. A successful shift publishes the bitwise result. Changing
+the shift bound or overflow operation prevents certification.
+
 When a byte worker copies a typed word, the reader checks its
 declaration and both C slots. It accepts Boolean XOR when the
 [stored word analysis](../Vive/Core/StoredWord/Transfer.lean)

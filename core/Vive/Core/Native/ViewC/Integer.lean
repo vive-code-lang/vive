@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Control
+import Vive.Core.Native.ScalarC.Layout
 import Vive.Core.Native.ScalarC.Plain
 import Vive.Core.Native.ViewC.Rules
 
-/-! Typed integer expressions and checked interval conversions in byte workers. -/
+/-! Typed integer expressions and checked arithmetic in byte workers. -/
 namespace Vive.Core.Native.ViewC.Integer
 open C.Views (Vars Block)
 open C.Scalar (Expr Place)
@@ -29,9 +30,21 @@ instance : Decidable (target vars r p i) := by unfold target; infer_instance
 private instance (fn : IntFn) : Decidable (fn = .bits ∨ fn = .set) :=
   decidable_of_iff (fn matches .bits | .set) (by cases fn <;> simp)
 
-private def expression (vars : Vars) : Arg → Option Expr
-  | .lit v => some (.literal .u64 v.toNat)
-  | .reg i => vars[i]?.map fun v => .load (.outer v.place)
+def Located (vars : Vars) (r : IntRep) (i : Nat) (p : Place) :=
+  C.Views.index? vars p = some i ∧ vars[i]?.bind C.Views.Scoped.layout = some r
+instance : Decidable (Located vars r i p) := by unfold Located; infer_instance
+
+def fromSlot (vars : Vars) (r : IntRep) : Arg → Expr → Prop
+  | .lit w,e => e = .literal .u64 w.toNat ∧ intWord (r.decode w) = w
+  | .reg i,.load (.outer p) => Located vars r i p
+  | _,_ => False
+instance : Decidable (fromSlot vars r a e) := by unfold fromSlot; split <;> infer_instance
+
+abbrev TypedSlots (vs : C.Views.Vars) (op : IntOp) (x y : Arg) (d : Nat) (a : ScalarC.Operands) :=
+  fromSlot vs op.src x a.left ∧ fromSlot vs op.rightRep y a.right ∧
+    Located vs op.dst.rep d a.dst ∧ ScalarC.Workers.ValidDomain op.dst
+
+private def homes (vs : Vars) : ScalarC.Homes := ⟨fun i => vs[i]?.map (·.place),fun _ => false⟩
 
 /-- An uncast expression uses the assignment's physical type for the final conversion. -/
 abbrev Plain (vars : Vars) (op : IntOp) (a b : Arg) (d : Nat) (p : Place) (x y e : Expr) :=
@@ -49,6 +62,12 @@ inductive Site (w : C.Views.Worker) (op : IntOp) (a b : Arg) (d yes no : Nat) : 
       (guarded : interval op x = [g.condition]) (rhs : g.expr = convert op.src op.dst.rep x)
       (take : C.Views.Control.Attached w g.finish yes) (pass : C.Views.Control.Attached w g.refusal no) :
       Site w op a b d yes no (.calculation (.guarded g))
+  | checked {body : C.Views.Scoped.Body} {args : ScalarC.Operands}
+      (word : C.Views.scalar? w.vars body.dst = some d)
+      (pass : C.Views.Control.Attached w body.code.next yes) (fail : C.Views.Control.Attached w body.refusal no)
+      (full : TypedSlots w.vars op a b d args) (same : op.fn == .cast ∨ op.src = op.dst.rep)
+      (sel : Native.Integer.checkedPlan? op = some plan) (code : body.code = ScalarC.block plan args body.code.next body.refusal) :
+      Site w op a b d yes no (.calculation (.checked body))
 
 def inspect (w : C.Views.Worker) (op : IntOp) (a b : Arg) (d y n : Nat) :
     (block : Block) → Option (PLift (Site w op a b d y n block))
@@ -58,10 +77,17 @@ def inspect (w : C.Views.Worker) (op : IntOp) (a b : Arg) (d y n : Nat) :
       return ⟨by obtain ⟨rfl,rfl,rfl,fn,arg,dst⟩ := h; exact .bits fn arg dst⟩
     none
   | .assign p e next => do
-    let x ← expression w.vars a
-    let z ← expression w.vars b
+    let x ← (homes w.vars).arg a
+    let z ← (homes w.vars).arg b
     if h : next = C.label y ∧ Plain w.vars op a b d p x z e then
       return ⟨by obtain ⟨rfl,ok⟩ := h; exact .plain ok⟩
+    none
+  | .calculation (.checked body) => do
+    let cert ← ScalarC.certify? (homes w.vars) op a b d body.code.next body.refusal (some body.code)
+    if ok : C.Views.scalar? w.vars body.dst = some d ∧ C.Views.Control.Attached w body.code.next y ∧
+        C.Views.Control.Attached w body.refusal n ∧ TypedSlots w.vars op a b d cert.args ∧
+        (op.fn == .cast ∨ op.src = op.dst.rep) then
+      return ⟨.checked ok.1 ok.2.1 ok.2.2.1 ok.2.2.2.1 ok.2.2.2.2 cert.selected (Option.some.inj cert.parsed)⟩
     none
   | .calculation (.guarded g) => do
     let .cast _ (.cast _ x) := g.expr | none

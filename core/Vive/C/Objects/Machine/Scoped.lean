@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.State
+import Vive.C.Scalar.Restore
 
 namespace Vive.C.Objects.Machine
 open Scalar (CType Place Cell Fragment)
@@ -20,14 +21,13 @@ def project (vs : Vars) (s : Slots) : Scalar.Store := fun i => do
   let ty := ctype (← Storage.named v.ty)
   return ⟨ty,unpack ty s[i]?.join,!v.constant⟩
 
-def external (old : Option Datum) (next : Option Cell) :=
-  match next.bind Cell.contents with
-  | some value => some (Datum.number (intWord value))
-  | none => old
+abbrev external (old : Option Datum) (next : Option Cell) :=
+  Scalar.external (fun n => Datum.number (intWord n)) old next
 
 /-- Copy the post-statement values back to their declared slots.
     Scoped temporaries are private to the fragment evaluator. -/
-def restore (s : Slots) (st : Scalar.Store) := s.mapIdx (fun i old => external old (st i))
+def restore (s : Slots) (st : Scalar.Store) :=
+  Scalar.restore (fun n => Datum.number (intWord n)) s st
 
 def fragment (vs : Vars) (s : Slots) (m : Memory) (f : Scalar.Fragment) : Option Status := do
   let out ← f.exec (address vs) (project vs s)
@@ -43,7 +43,7 @@ theorem external_project (vs : Vars) (s : Slots) (i : Nat) (h : i < s.size) :
     cases Storage.named v.ty with
     | none => rfl
     | some k =>
-      simp only [external,Option.bind,getElem?_pos s i h,Option.join]
+      simp only [external,Scalar.external,Option.bind,getElem?_pos s i h,Option.join]
       cases s[i] with
       | none => rfl
       | some val =>
@@ -54,25 +54,12 @@ theorem external_project (vs : Vars) (s : Slots) (i : Nat) (h : i < s.size) :
         rename_i _ _ _ h_
         rw [←h_.2]; exact h_.1
 
-theorem restored : restore s (project vs s) = s := by
-  apply Array.ext
-  · simp [restore]
-  · intro i _ ok
-    simp only [restore,Array.getElem_mapIdx]
-    exact external_project vs s i ok
+theorem restored : restore s (project vs s) = s :=
+  Scalar.restored (external_project vs s)
 
 theorem inserted (store : Scalar.Store) (i : Nat) (t : CType) (n : Int) :
-    restore s (Scalar.put store i ⟨t,some n,true⟩) = (restore s store).set! i (some (.number (intWord n))) := by
-  apply Array.ext
-  · simp [restore]
-  · intro j _ bound
-    have h : j < s.size := by simpa [restore] using bound
-    by_cases eq : i = j
-    · subst i
-      simp [restore,Scalar.put,h,external]
-    · have hj : j < (restore s store).size := by simp [restore,h]
-      simp only [Array.set!_eq_setIfInBounds,Array.getElem_setIfInBounds hj]
-      simp [restore,Scalar.put,eq]
+    restore s (Scalar.put store i ⟨t,some n,true⟩) = (restore s store).set! i (some (.number (intWord n))) :=
+  Scalar.inserted (number:=fun x => Datum.number (intWord x)) store i t n
 
 theorem replaced (i : Nat) (t : CType) (n : Int) :
     restore s (Scalar.put (project vs s) i ⟨t,some n,true⟩) = s.set! i (some (.number (intWord n))) := by
