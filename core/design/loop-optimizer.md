@@ -1617,6 +1617,14 @@ number of complete laps and their actual byte extents. The inclusive limit
 can fall between two field starts. If the guard fails, the original loop
 can still complete some laps before a read refuses.
 
+For a bounded byte copy, the speed profile stops the transfer at the first
+limit or view boundary. Overlapping writes can supply later reads. The
+[ordered transfer](../runtime/vive_views.h) repeats the starting bytes in
+that case. If the last store advances both cursors to their limits, the
+write test selects the exit. At a short view the scalar body executes the
+original failing read or write. The [tests with protected memory pages](../bench/byte-ranges/README.md)
+compare the live words and every byte written.
+
 A literal limit alone leaves the original body and its failure edges in
 place. When the only proposed change is to carry linear recurrences for
 at most two known visits, the native compiler sees the original arithmetic

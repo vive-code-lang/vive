@@ -252,7 +252,6 @@ private structure Helpers where
   literals : Array String := #[]
   scans : List Scan.Kernel := []
   transposes : Array String := #[]
-  copySymbol? : Option String := none
   strict : Bool
   inlineFP : Bool := false
 
@@ -288,7 +287,6 @@ private def Helpers.worker (reads : TableReads) (prior : Helpers) (w : WorkerPla
         | .scan (.literal c) => h := h.literal w reads c.scan.accessor c.table.words
         | .scan scan => if w.libraryScans then
             if let some k := Scan.kernel? scan then h := {h with scans := k :: h.scans}
-        | .copy _ => if h.copySymbol?.isNone then h := {h with copySymbol? := some w.copySymbol}
         | .affine p =>
           if seen.contains p.entry then continue
           let some copy := p.transposeCopy? | continue
@@ -303,8 +301,7 @@ private def Helpers.prelude (h : Helpers) (kernels declarations : List String) :
     (if h.strict then ["VV_IEEE_STRICT_BEGIN"] else [])
   let packed := if h.transposes.isEmpty then [] else
     ["#if VV_HAS_BUILTIN(__builtin_shufflevector)"] ++ h.transposes.toList ++ ["#endif"]
-  let copy := h.copySymbol?.toList.map boundedCopyHelper
-  let decls := h.literals.toList ++ packed ++ declarations ++ copy
+  let decls := h.literals.toList ++ packed ++ declarations
   if kernels.isEmpty then [String.intercalate "\n" (headers ++ decls)] else
     headers ++ kernels ++ [String.intercalate "\n" decls]
 

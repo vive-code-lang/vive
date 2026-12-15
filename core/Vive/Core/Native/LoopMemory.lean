@@ -52,25 +52,6 @@ def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p head) : St
     "if (" ++ String.intercalate " && " (bounds ++ fits) ++ ") {"] ++ stores).map Statement.text ++
     ([index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] : List Statement)
 
-/-- Emit one private helper per specialized unit. The caller has at least
-    eight input bytes before its limit. -/
-def boundedCopyHelper (name : String) := String.intercalate "\n" [
-  "#if " ++ Target.speed,
-  "static size_t " ++ name ++ "(const uint8_t *src, size_t size, uint64_t i, uint64_t read_stop,",
-  "    uint8_t *dst, size_t capacity, uint64_t j, uint64_t write_stop, bool check_overlap) {",
-  "  uint64_t src_end = read_stop < size ? read_stop : size;",
-  "  uint64_t dst_end = write_stop < capacity ? write_stop : capacity;",
-  "  if (i >= src_end || j >= dst_end) return 0;",
-  "  size_t n = (size_t)(src_end - i), room = (size_t)(dst_end - j);",
-  "  if (room < n) n = room;",
-  "  src += (size_t)i; dst += (size_t)j;",
-  "  if (check_overlap && vv_byte_ranges_overlap(src, n, dst, n)) return 0;",
-  "  (memcpy)(dst, src, n);",
-  "  return n;", "}", "#endif"]
-
-private def Emitter.separateArgs (e : Emitter) (src dst : Nat) : Bool :=
-  e.admittedByteLoans && ByteRanges.separateArgs e.proc.decl src dst
-
 /-- Copy up to the first limit or view boundary. After a short view, the
     scalar header performs the original failing read or write. -/
 def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) : Statement :=
@@ -79,14 +60,23 @@ def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) : Stateme
   let dstView := e.place loop.dst
   let i := e.place loop.read
   let j := e.place loop.written
-  let checkOverlap := if e.separateArgs loop.src loop.dst then "false" else "true"
+  let disjoint := e.admittedByteLoans && ByteRanges.separateArgs e.proc.decl loop.src loop.dst
+  let overlap := if disjoint then "" else
+    "if (vv_byte_ranges_overlap(from, n, to, n)) vv_copy_ordered(to, from, n, 1, false); else "
   let fast := Statement.join "\n" [
     "{", s!"const uint64_t read_stop = {e.arg loop.readStop}, write_stop = {e.arg loop.writeStop};",
     s!"if ({i} < read_stop && read_stop - {i} >= 8) " ++ "{",
-    s!"  const size_t n = {e.copySymbol}({srcView}.data, {srcView}.len, {i}, read_stop,",
-    s!"      {dstView}.data, {dstView}.len, {j}, write_stop, {checkOverlap});",
-    "  if (n) {",
+    s!"  const uint64_t src_end = read_stop < {srcView}.len ? read_stop : {srcView}.len;",
+    s!"  const uint64_t dst_end = write_stop < {dstView}.len ? write_stop : {dstView}.len;",
+    s!"  if ({i} < src_end && {j} < dst_end) " ++ "{",
+    s!"    size_t n = (size_t)(src_end - {i}), room = (size_t)(dst_end - {j});",
+    "    if (room < n) n = room;",
+    s!"    const uint8_t *from = {srcView}.data + (size_t){i};",
+    s!"    uint8_t *to = {dstView}.data + (size_t){j};",
+    s!"    {overlap}(memcpy)(to, from, n);",
     s!"    {i} += n; {j} += n;",
+    -- Only the final store follows the last read. If it writes that
+    -- same cell it leaves the byte unchanged.
     s!"    {e.place loop.byte} = {srcView}.data[{i} - 1];",
     "    if (" ++ j ++ " == write_stop) " ++ go loop.writeExit,
     "  }", "}", "}"]

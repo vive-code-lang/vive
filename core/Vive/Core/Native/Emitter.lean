@@ -104,8 +104,6 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
   discardedDivResults : List Nat := []
   byteTables : Thunk (Std.HashMap Nat Nat) := Thunk.mk fun _ => ByteTable.plan proc effects.procedure?
 
-def Emitter.copySymbol (e : Emitter) := e.helperPrefix ++ "copy_bounded"
-
 def Emitter.tableSize? (e : Emitter) (i : Nat) : Option Nat :=
   if i < e.argumentCount || e.debugInfo.isSome || e.fieldHomes.contains i then none
   else e.byteTables.get[i]?

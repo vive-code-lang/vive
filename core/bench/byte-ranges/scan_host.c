@@ -85,6 +85,7 @@ int main(void) {
     const uint64_t spans[][4]={
         {0,10,4,16},{0,10,8,14},{0,10,4,14},{10,0,16,5},
         {2,3,11,13},{3,2,12,11},{3,3,9,9},{4,2,4,9},{0,7,4,6},
+        {0,3,13,16},{1,4,19,22},{5,2,18,15},
         {13,1,19,20},{0,13,15,19},{UINT64_MAX,0,8,4},{0,UINT64_MAX,8,4}
     };
     for (size_t n=0;n<sizeof spans/sizeof *spans;++n) for (unsigned interior=0;interior<2;++interior) {
