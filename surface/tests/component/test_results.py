@@ -40,11 +40,12 @@ class ResultSourceContracts(unittest.TestCase):
                 request("check", path=SOURCE, source=source + extra + "\n")
 
     def test_scalar_procedure_names_and_variant_constructors_are_distinct(self):
-        source = SOURCE.read_text() + """fn Ok(n:N):N => n + 1
+        source = """import returned (N, Answer)
+fn Ok(n:N):N => n + 1
 fn Err(n:N):N => n + 1
 pub fn named(n:N):Answer => Answer.Ok(Ok(Err(n)?)?)
 """
-        reply = request("run", path=SOURCE, source=source, entry="named", inputs=[1])
+        reply = request("run", path=HERE / "named.vive", source=source, entry="named", inputs=[1])
         self.assertEqual(reply["observation"], {"status": "ok", "result": {"tag": "Ok", "payload": [3]}})
 
 
