@@ -10,7 +10,23 @@ namespace Vive.Core.Ty
   | .buf t | .slots t | .compact t | .ref t | .slice t => some t
   | _ => none
 
-private theorem inner_lt (h : inner? t = some u) : sizeOf u < sizeOf t := by
+/-- Rebuild a unary type after matching its child. -/
+@[inline] def withInner (ty value : Ty) : Ty :=
+  match ty with
+  | .array n _ => .array n value
+  | .arrayPrefix n _ => .arrayPrefix n value
+  | .view w _ => .view w value
+  | .slice _ => .slice value
+  | .ref _ => .ref value
+  | .buf _ => .buf value
+  | .cell _ => .cell value
+  | .slots _ => .slots value
+  | .compact _ => .compact value
+  | .destination _ => .destination value
+  | .destinations _ => .destinations value
+  | _ => ty
+
+theorem inner_lt (h : inner? t = some u) : sizeOf u < sizeOf t := by
   cases t <;> simp [inner?] at h
   all_goals subst u; simp <;> omega
 

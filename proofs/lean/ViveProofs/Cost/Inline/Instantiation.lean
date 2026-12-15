@@ -45,13 +45,13 @@ theorem instantiate {rs : List Record} (assign : Assigned rs bs) (t : Ty)
     exact assign _ _ h
   case named n ts ih =>
     rw [Ty.subst]
-    rw [Check.recordDeps] at valid
+    rw [Check.NominalGrowth.appliedDeps] at valid
     apply valid n List.mem_cons_self
     intro u m
     obtain ⟨t,h,rfl⟩ := List.mem_map.mp m
     exact ih t h (fun x hx => valid _ (List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨t,h,hx⟩)))
   case array _ t ih | arrayPrefix _ t ih | ref t ih | slice t ih =>
-    rw [Check.recordDeps] at valid
+    rw [Check.recordDeps,Check.collectDeps,Ty.foldNamed.eq_def] at valid
     rw [Ty.subst]
     refine unary ?_ (ih valid)
     rfl

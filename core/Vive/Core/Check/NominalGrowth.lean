@@ -14,20 +14,36 @@ namespace NominalGrowth
 open TypeGrowth (Edge Vertex)
 open Typing.Nominals (parts terms mem_terms Ranked Origin origin_iff)
 
-private def ownName : Ty → List String
-  | .named n _ => [n]
-  | _ => []
+private def ownName : Ty → Option String
+  | .named n _ => some n
+  | _ => none
 
-private theorem names (t : Ty) : recordDeps t = ownName t ++ (parts t).flatMap recordDeps := by
-  cases t <;> simp [recordDeps,ownName,parts]
+private theorem collect (ns : List String) (t : Ty) :
+    collectDeps ns t = ((terms t).filterMap ownName).foldl (fun xs n => id n :: xs) ns := by
+  rw [collectDeps,Typing.Nominals.foldNamed_eq,List.foldl_filterMap]
+  congr 1
+  funext xs u
+  cases u <;> rfl
+
+private theorem names (t : Ty) : recordDeps t = (terms t).filterMap ownName := by
+  rw [recordDeps,collect,List.foldl_flip_cons_eq_append]
+  simp
+
+theorem prerequisites_eq (r : Record) :
+    prerequisites r = r.fields.flatMap (fun f => recordDeps f.ty) := by
+  rw [prerequisites,List.reverse_eq_iff]
+  calc
+    _ = (r.fields.flatMap (fun f => recordDeps f.ty)).foldl (fun xs n => id n :: xs) [] := by
+      simp only [List.flatMap_def,List.foldl_flatten,List.foldl_map,collect,names]
+    _ = _ := by rw [List.foldl_flip_cons_eq_append]; simp
 
 theorem named (m : .named n ts ∈ terms t) : n ∈ recordDeps t := by
   rw [names]
-  rcases mem_terms.mp m with rfl | ⟨c,h,hit⟩
-  · exact List.mem_append_left _ List.mem_cons_self
-  exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨_,h,named hit⟩)
-termination_by sizeOf t
-decreasing_by exact Typing.Nominals.smaller h
+  exact List.mem_filterMap.mpr ⟨_,m,rfl⟩
+
+theorem appliedDeps (n : String) (ts : List Ty) : recordDeps (.named n ts) = n :: ts.flatMap recordDeps := by
+  rw [names,terms]
+  simp [parts,ownName,List.filterMap_flatMap,← names]
 
 abbrev Records := String → Option Record
 
@@ -104,33 +120,39 @@ theorem position {rs : List Record} {r : Record} {i : Nat} (unique : (rs.map Rec
   · apply List.mem_zipIdx_iff_getElem?.mpr
     simp [hit]
 
-private theorem highest {xs : List Nat} (mem : h ∈ xs) : h ≤ xs.foldr max 0 := by
-  induction mem with
-  | head => exact Nat.le_max_left ..
-  | tail _ _ ih => exact Nat.le_trans ih (Nat.le_max_right ..)
+def height (rs : List Record) (levels : Array Nat) (n : String) :=
+  ControlFlow.Levels.height levels ((ids rs)[n]?.getD 0)
+
+/-- Every named dependency occupies a strictly lower level than its record. -/
+theorem prerequisite (unique : (rs.map Record.name).Nodup) (ok : dependencyLevels rs = some levels)
+    (mem : r ∈ rs) (field : f ∈ r.fields) (dep : n ∈ recordDeps f.ty) :
+    n ∈ rs.map Record.name ∧ height rs levels n < height rs levels r.name := by
+  obtain ⟨i,hit⟩ := List.getElem?_of_mem mem
+  obtain ⟨hi,get⟩ := List.getElem?_eq_some_iff.mp hit
+  have bounds : i < rs.toArray.size := by simpa
+  have row : rs.toArray[i]! = r := by rw [getElem!_pos rs.toArray i bounds,List.getElem_toArray,get]
+  obtain ⟨j,_,child,lt⟩ := ControlFlow.Levels.ranks ok i bounds n (by
+    change n ∈ prerequisites rs.toArray[i]!
+    rw [row,prerequisites_eq]
+    exact List.mem_flatMap.mpr ⟨f,field,dep⟩)
+  change (ids rs)[n]? = some j at child
+  simp only [height,position unique hit,child,Option.getD_some]
+  have present : n ∈ ids rs := by simp [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,child]
+  exact ⟨by simpa [ids,Std.HashMap.mem_ofList] using present,lt⟩
 
 def recordRank (rs : List Record) (levels : Array Nat) (v : Vertex) :=
-  levels.toList.foldr max 0 - ControlFlow.Levels.height levels ((ids rs)[v.1]?.getD 0)
+  levels.foldl max 0 - height rs levels v.1
 
 theorem acyclic (unique : (rs.map Record.name).Nodup) (ok : dependencyLevels rs = some levels) :
     Ranked rs (recordRank rs levels) := by
-  have deps := ControlFlow.Levels.ranks ok
-  have size := (ControlFlow.Levels.solved ok).1
   intro e m
   cases origin_iff.mp m with
   | @field n args key t x r f mem visible site slot used =>
-    obtain ⟨i,hit⟩ := List.getElem?_of_mem mem
-    obtain ⟨hi,get⟩ := List.getElem?_eq_some_iff.mp hit
-    have bounds : i < rs.toArray.size := by simpa
-    have row : rs.toArray[i]! = r := by rw [getElem!_pos rs.toArray i bounds,List.getElem_toArray,get]
-    obtain ⟨j,_,child,decrease⟩ := deps i bounds n (by dsimp only; rw [row]; exact List.mem_flatMap.mpr ⟨f,visible,named site⟩)
-    have parent := position unique hit
-    change (ids rs)[n]? = some j at child
-    have count : i < levels.size := size.symm ▸ bounds
-    have max_ : ControlFlow.Levels.height levels i ≤ levels.toList.foldr max 0 := by
-      simp only [ControlFlow.Levels.height,Array.getElem?_eq_getElem count,Option.getD_some]
-      exact highest (Array.mem_toList.mpr (Array.getElem_mem count))
-    simp only [recordRank,parent,child,Option.getD_some]
+    have decrease := (prerequisite unique ok mem visible (named site)).2
+    have bound : height rs levels r.name ≤ levels.foldl max 0 := by
+      simpa only [height,ControlFlow.Levels.height,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using
+        levelBound levels ((ids rs)[r.name]?.getD 0)
+    simp only [recordRank]
     split <;> omega
 
 theorem ordered (unique : (rs.map Record.name).Nodup) (names : Named rs ns)

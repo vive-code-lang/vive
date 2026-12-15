@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ValueType
+import Vive.Core.IR.TypeTraversal
 
 namespace Vive.Core.Ty
 
@@ -12,17 +12,12 @@ def mapNames (name : String → String) (t : Ty) : Ty :=
   | .packedBytes w (.packet n) => .packedBytes w (.packet ((PackedName.ofDeclaration? (name n)).getD n))
   | .integer (.fixed n r) => .integer (.fixed (name n) r)
   | .integer (.interval n lo hi) => .integer (.interval (name n) lo hi)
-  | .view w x => .view w (mapNames name x)
-  | .array n x => .array n (mapNames name x)
-  | .arrayPrefix n x => .arrayPrefix n (mapNames name x)
-  | .destinations x => .destinations (mapNames name x)
-  | .destination x => .destination (mapNames name x)
-  | .cell x => .cell (mapNames name x)
-  | .buf x => .buf (mapNames name x)
-  | .slots x => .slots (mapNames name x)
-  | .compact x => .compact (mapNames name x)
-  | .ref x => .ref (mapNames name x)
-  | .slice x => .slice (mapNames name x)
-  | other => other
+  | other => match _h : other.inner? with
+    | some x => other.withInner (mapNames name x)
+    | none => other
+termination_by sizeOf t
+decreasing_by
+  · decreasing_tactic
+  · exact inner_lt _h
 
 end Vive.Core.Ty

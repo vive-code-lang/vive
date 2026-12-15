@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Cost.Inline.Waiting
-import Vive.Core.Check.DeclarationOrder
+import Vive.Core.Check.NominalGrowth
 
 /-! Each unsuccessful field read refers to a missing nominal name in the original syntax of the record, including a parameter chosen through a generic record. -/
 namespace ViveProofs.Cost.Inline
@@ -11,15 +11,16 @@ open Check (recordDeps)
 
 mutual
   theorem reason (h : params known ty = .error name) : known.contains name = false ∧ name ∈ recordDeps ty := by
-    cases ty <;> simp only [params,recordDeps] at h ⊢ <;> try contradiction
+    cases ty <;> simp only [params] at h <;> try contradiction
     case named n ts =>
+      rw [Check.NominalGrowth.appliedDeps]
       split at h
       · rename_i absent
         cases h
         exact ⟨by simp [Std.HashMap.contains_eq_isSome_getElem?,absent],List.mem_cons_self⟩
       obtain ⟨no,inside⟩ := reasons h
       exact ⟨no,List.mem_cons_of_mem _ inside⟩
-    all_goals exact reason h
+    all_goals rw [recordDeps,Check.collectDeps,Ty.foldNamed.eq_def]; exact reason h
   termination_by sizeOf ty
 
   theorem reasons (h : arguments known ts flags = .error name) :

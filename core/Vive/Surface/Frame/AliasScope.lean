@@ -107,22 +107,6 @@ def AliasScope.parent (s : AliasScope) (scope : Core.TypeScope) (ty : Core.Ty) :
   | .ref item => Core.Ty.ref (s.outer scope item)
   | t => t
 
-/-- Rebuild a unary type after matching its child. -/
-private def withInner (ty value : Core.Ty) : Core.Ty :=
-  match ty with
-  | .array n _ => .array n value
-  | .arrayPrefix n _ => .arrayPrefix n value
-  | .view w _ => .view w value
-  | .slice _ => .slice value
-  | .ref _ => .ref value
-  | .buf _ => .buf value
-  | .cell _ => .cell value
-  | .slots _ => .slots value
-  | .compact _ => .compact value
-  | .destination _ => .destination value
-  | .destinations _ => .destinations value
-  | _ => ty
-
 /-- A link to an applied alias may carry parameters omitted by a
     later link. Meet at the nearest shared name before opening it. -/
 private def AliasScope.chain? (s : AliasScope) (scope : Core.TypeScope) :
@@ -171,7 +155,7 @@ where
     let some inner := f.inner? | return (f,a)
     let some elem := a.inner? | return (f,a)
     let (inner,elem) ← pair inner elem
-    return (withInner f inner,withInner a elem)
+    return (f.withInner inner,a.withInner elem)
   partial_fixpoint
   arguments (fs xs : List Core.Ty) : Option (List Core.Ty × List Core.Ty) := do
     let f :: more := fs | return (fs,xs)

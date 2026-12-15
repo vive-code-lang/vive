@@ -9,16 +9,19 @@ import Vive.ControlFlow.Levels
     Both analyses produce ranks, leaving the declaration rows intact. -/
 namespace Vive.Core.Check
 
-def recordDeps : Ty → List String
-  | .named n args => n :: args.flatMap recordDeps
-  | .view _ e | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
-  | _ => []
+abbrev collectDeps := Ty.foldNamed (fun (ns : List String) n _ => n :: ns)
+
+def recordDeps (t : Ty) := (collectDeps [] t).reverse
+
+/-- Accumulate across all fields and restore source order once. -/
+def prerequisites (r : Record) :=
+  (r.fields.foldl (fun ns f => collectDeps ns f.ty) []).reverse
 
 /-- The level of a declaration follows its deepest prerequisite. -/
 def dependencyLevels (records : List Record) : Option (Array Nat) :=
   let rows := records.toArray
   let ids := Std.HashMap.ofList ((records.map (·.name)).zipIdx)
-  ControlFlow.Levels.solve (fun i => rows[i]!.fields.flatMap (fun f => recordDeps f.ty)) (fun n => ids[n]?) rows.size
+  ControlFlow.Levels.solve (fun i => prerequisites rows[i]!) (fun n => ids[n]?) rows.size
 
 def fieldInstances (records : String → Option Record) (caller : String) (edges : List TypeGrowth.Edge) (t : Ty) :=
   t.foldNamed (fun es name args =>
@@ -40,18 +43,10 @@ private def byLevel (records : List Record) (rank : Array Nat) : List Record :=
   if depth == 0 then records
   else grouped rank records.zipIdx (Array.replicate (depth+1) [])
 
-private theorem largest (rs : List Nat) (start : Nat) :
-    start ≤ rs.foldl max start ∧ ∀ x ∈ rs, x ≤ rs.foldl max start := by
-  induction rs generalizing start with
-  | nil => simp
-  | cons n ns ih =>
-    obtain ⟨atLeast, items⟩ := ih (max start n)
-    exact ⟨Nat.le_trans (Nat.le_max_left ..) atLeast, List.forall_mem_cons.mpr ⟨Nat.le_trans (Nat.le_max_right ..) atLeast, items⟩⟩
-
-private theorem levelBound (rs : Array Nat) (i : Nat) : rs[i]! ≤ rs.foldl max 0 := by
+theorem levelBound (rs : Array Nat) (i : Nat) : rs[i]! ≤ rs.foldl max 0 := by
   by_cases h : i < rs.size
   · rw [getElem!_pos rs i h, ←Array.foldl_toList]
-    exact (largest rs.toList 0).2 _ (Array.mem_toList_iff.mpr (Array.getElem_mem h))
+    exact List.le_max?_getD_of_mem (k := 0) (List.mem_cons_of_mem 0 (Array.mem_toList.mpr (Array.getElem_mem h)))
   · rw [getElem!_neg rs i h]
     exact Nat.zero_le _
 

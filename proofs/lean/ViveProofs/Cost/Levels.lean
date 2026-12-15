@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.ControlFlow.Levels.Complete
-import Vive.Core.Check.DeclarationOrder
+import Vive.Core.Check.NominalGrowth
 import ViveProofs.Cost.Worklist
 
 /-! Charge each indexed root check, declaration read, prerequisite lookup
@@ -326,7 +326,7 @@ theorem records (rs : List Record) :
     ∃ w, Measured (needs rs) (byName rs) rs.length w ∧
       Budget rs.length (edges (needs rs) rs.length) (Check.dependencyLevels rs) w := by
   have eq : Check.dependencyLevels rs = solve (needs rs) (byName rs) rs.length := by
-    simp only [Check.dependencyLevels,List.size_toArray]; rfl
+    simp only [Check.dependencyLevels,List.size_toArray,Check.NominalGrowth.prerequisites_eq]; rfl
   rw [eq]
   exact reader _ _ _
 
