@@ -180,7 +180,8 @@ private theorem copies (go : ∀ env acc out, emit grouped codes path lines site
     obtain ⟨ys,rest,b⟩ := ih more
     exact ⟨xs ++ ys,.cons bound rest,by rw [b,a,List.append_assoc]⟩
 
-theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .ok out)
+theorem emitted {env : InstanceScope} {digits : Option (NumberedCells grouped env.values)}
+    (h : emit grouped codes path lines sites env m rows acc prev (digits := digits) = .ok out)
     (live : ∀ r ∈ rows, r.origin.number-1 < lines.size) :
     ∃ ys, Rows grouped codes path lines sites env prev m rows ys ∧ out.toList = acc.toList ++ ys := by
   cases rows with
@@ -203,6 +204,16 @@ theorem emitted (h : emit grouped codes path lines sites env m rows acc prev = .
         let bind := fun values => Substitution.instantiate r.origin r.text m values "  "
         let cells := cellBindings grouped env.values (FamilyFragment.invokes (bind env.values))
         have scope : cells.getD env.values = rowBindings grouped m env.values r := rfl
+        have reuse (call : Bool) :
+            (if call then none else (if call then digits else digits <|>
+              some ⟨cellBindings grouped env.values false, rfl⟩).bind (·.val)) =
+              cellBindings grouped env.values call := by
+          cases call
+          · cases digits with
+            | none => rfl
+            | some n => exact n.property
+          · rfl
+        simp only [reuse] at h
         rw [invocation_eq cells bind env.values, bound_eq cells bind env.values,scope] at h
         dsimp only [bind] at h
         generalize eq : tail.span (follows sites (FamilyFragment.invokes (Substitution.instantiate r.origin r.text m (rowBindings grouped m env.values r) "  ")) m) = pair at h

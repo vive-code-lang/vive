@@ -706,10 +706,12 @@ static codes Wire
   Last=last
   static for command in [expand]
     command Step(last)
-pub fn caller() -> first last:word
-  return Wire::First, Wire::Last
+  static next := last +% 2
+  Next=next
+pub fn caller() -> first last next:word
+  return Wire::First, Wire::Last, Wire::Next
 """
-        assert observe(self.export(source, []))[:2] == (0, 255)
+        assert observe(self.export(source, [])) == (0, 255, 1)
 
     def test_explicit_code_limit_and_successor(self):
         source = """codes Edge = Prefix=u8.max Next Last=word.max

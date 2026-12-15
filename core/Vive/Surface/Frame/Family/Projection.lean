@@ -410,14 +410,18 @@ def bindMore (margin : Nat) (env : Substitution.Bindings) (r : ExpandedRow) :=
     fragment arguments keep the type for later expressions. -/
 def cellBindings (grouped : Bool) (env : Substitution.Bindings) (call : Bool) :
     Option Substitution.Bindings :=
-  if !grouped || env.isEmpty || call then none else
+  if call || !grouped || env.isEmpty then none else
     env.fold (fun cells key value => match primitiveCell? value with
       | none => cells
       | some n => some ((cells.getD env).insert key (toString n))) none
 
+abbrev NumberedCells (grouped : Bool) (env : Substitution.Bindings) :=
+  { cells : Option Substitution.Bindings // cells = cellBindings grouped env false }
+
 def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String) (sites : Std.HashSet Nat)
     (scope : InstanceScope) (margin : Nat) (rows : List ExpandedRow) (out : Array ExpandedRow) (previous : Option Bool := none)
-    (read := readHeader path lines) : Except String (Array ExpandedRow) := do
+    (read := readHeader path lines)
+    (digits : Option (NumberedCells grouped scope.values) := none) : Except String (Array ExpandedRow) := do
   let row :: tail := rows | return out
   let site := Site.atPosition row.origin.number (indent row+1)
   unless indent row == margin do failAt path site "S_SYNTAX" "inconsistent code row indentation"
@@ -428,13 +432,16 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     let bind := fun values => Substitution.instantiate row.origin row.text margin values "  "
     let head := bind env
     let invokes := FamilyFragment.invokes head
-    let cells := cellBindings grouped env invokes
+    -- Ordinary members share the numbered cells of this scope.
+    -- A fragment call still receives its typed arguments.
+    let digits := if invokes then digits else digits <|> some ⟨cellBindings grouped env false, rfl⟩
+    let cells := if invokes then none else digits.bind (·.val)
     let bound := cells.elim head bind
     let call := if cells.isSome then FamilyFragment.invokes bound else invokes
     let (body,rest) := tail.span (follows sites call margin)
     let more := body.map (bindMore margin (cells.getD env))
     let entries := if call then bound::more else members grouped bound more scope codes.fragmentSites
-    emit grouped codes path lines sites scope margin rest (entries.foldl (fun acc r => acc.push (scope.locate r)) out) none read
+    emit grouped codes path lines sites scope margin rest (entries.foldl (fun acc r => acc.push (scope.locate r)) out) none read digits
   | some (stop, .binding name value) =>
     emit grouped codes path lines sites (scope.insert name value) margin (tail.dropWhile (·.origin.number ≤ stop)) out none read
   | some (stop, .rows f test) =>
@@ -444,7 +451,7 @@ def emit (grouped : Bool) (codes : Codes) (path : String) (lines : Array String)
     let child := indent first
     let out ← (scope.plan f lines).foldM out fun acc env =>
       emit grouped codes path lines sites env child body acc none read
-    emit grouped codes path lines sites scope margin next out test read
+    emit grouped codes path lines sites scope margin next out test read digits
 partial_fixpoint
 
 def bodyRows (lines : Array String) (first : Nat) (sources : Array RowOrigin := #[]) : List ExpandedRow :=
