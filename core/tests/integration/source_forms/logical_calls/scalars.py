@@ -192,6 +192,10 @@ pub fn caller(x:u64, key:word, ch:i16) -> listed bounded quoted:word
   static inside := u8(1) in (u8.max +% 1)..=1 && 255 in b"\xff"
   guard inside
   guard 0 in [zero 3]
+  static for in intro sign step sep in [99 static -1 for in]
+    intro step name value in [A 3]
+      static picked := i16(-1) sep [sign value]
+      guard picked && i16(-1) sep [zero sign value]
   guard n in 0..10
   guard u8(1) in (255 +% 1)..=1
   guard !((-1) in b"\xff")

@@ -7,7 +7,7 @@ import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Static
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Logical.ColumnTest
-import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Frame.Logical.SetList
 import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame.Logical
@@ -260,9 +260,9 @@ end InputGroup
 
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (h : Header := default)
     (available := InputGroup.available tables.sites) : Except String (Array Token) := do
-  let ts ← CodeScope.prepare path tokens
-  let expanded ← expandStatic tables path (placeCalls ts)
-  let qualified ← qualifyOperands path tables.codes h.inputGroups available (selectPaths expanded)
+  let expanded ← expandStatic tables path (placeCalls tokens)
+  let ts := SetList.delimit expanded
+  let qualified ← qualifyOperands path tables.codes h.inputGroups available (selectPaths ts)
   normalizeBody path (← Layout.read path qualified tables.codes)
 
 def Header.expressionBody (h : Header) (path : String) (tables : Family.Scope := {})

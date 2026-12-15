@@ -231,7 +231,7 @@ private def Callables.roleTokens? (calls : Callables) (path : String) (codes : C
       line := place.line, sourceLine := place.sourceLine, sourceColumn := place.sourceColumn
       part := arg.part place.part offset}
     Logical.markedInput t marks.marks marks.holes
-  let tokens ← (Logical.CodeScope.prepare path tokens).toOption
+  let tokens := Logical.SetList.delimit tokens
   let tokens := (← (qualify (calls.copiedTokens range tokens)).toOption).pop
   let last := (← tokens.back?).column
   return tokens.map fun t =>

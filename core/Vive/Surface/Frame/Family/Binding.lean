@@ -223,8 +223,8 @@ def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
     | none => composed env t parts lex
   | _ => (bound? env t).getD t
 
-/-- The selector reads the outer row. Only binders that overlap with
-    that row need a scope during this substitution. -/
+/-- The selector reads the outer row. A literal separator or binder
+    that overlaps with that row keeps its own spelling. -/
 private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
   let keyword ← ts[i+1]?
   if FamilyDirective.operation ts i == "let" then
@@ -241,7 +241,8 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
     let (head,_) ← parse fields 0
     return (head,stop+1)
   let names := head.names.filter (overlaps outer)
-  guard (!names.isEmpty)
+  let mark := ts[start-1]!
+  guard (!names.isEmpty || mark.text == "in" && (bound? outer mark).isSome)
   let inner := names.foldl shadow outer
   let close := if i > 0 && op == "for" then operandClose? ts i else none
   let stop := close.bind fun c => elementEnd? ts start [c]
@@ -607,7 +608,7 @@ def placeSite (t : Token) := match t.role with
     if i >= s.body then
       if s.workerTypes?.any (fun types => types.contains i || interpolated sources t) then s.outer else s.inner
     else if i < s.binder || i >= s.selector then s.outer
-    else if ts[i-1]!.text == "{" then {} else s.inner
+    else if ts[i-1]!.text == "{" || i+1 == s.selector && t.text == "in" then {} else s.inner
 
 /-- A contract supplied by a cell retains its lexical module. -/
 @[noinline] private def contractToken (lex : Lexical) (env : Substitution.Bindings)

@@ -9,7 +9,7 @@ import Vive.Surface.Frame.Family.Paths
 import Vive.Surface.Frame.Family.Declarations
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Inputs
-import Vive.Surface.Frame.Logical.Rows
+import Vive.Surface.Frame.Logical.SetList
 import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Scalar
@@ -562,16 +562,11 @@ def value (scope : Scope) (path : String) (tokens : Array Token) (site : Site) :
     return ⟨← eval path e.site p,b,p.hint⟩
   | .error at_ => expectedBool path at_
 
-def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Array Token) :=
-  if ts.any (·.text == "in") then
-    (Logical.CodeScope.prepare path (ts.push (site.token "<eof>"))).map Array.pop
-  else .ok ts
-
 /-- Resolve names with the same reader as a runtime expression.
     Qualified reads and selected family lengths use the enclosing vocabulary. -/
 def named (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
     Except String Constant := do
-  let ts ← prepare path (selectOperands ts) site
+  let ts := selectOperands (Logical.SetList.delimit ts)
   unless ts.any (·.text.contains ':') do return ← value scope path ts site
   let codes ← Logical.CodeScope.atPath path (scope.codes.get.mapError fun msg => (site,msg))
   let words ← codes.resolveWith path ts (some (CodeColumns.unsignedCell codes))

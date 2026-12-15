@@ -56,40 +56,6 @@ theorem column_iff : unsignedCell codes g table i = .ok text ↔ ∃ n, Column c
     simp only [CodeColumns.Scope.findColumn_eq,field,read]
     exact (CodeColumns.number_iff ..).mpr ⟨n,value,fit,rfl⟩
 
-/-- Within whitespace-delimited sets, retain the original tokens and
-    insert only the marked commas. -/
-def separated (ts : Array Token) (marks : Std.HashSet Nat) (i : Nat) (out : Array Token) : Array Token :=
-  if h : i < ts.size then
-    let out := if marks.contains i then out.push (ts[i].toSite.token ",") else out
-    separated ts marks (i+1) (out.push ts[i])
-  else out
-termination_by ts.size-i
-
-def punctuated (ts : Array Token) (site : Site) :=
-  let marks := Frame.Logical.SetList.commas (ts.push (site.token "<eof>"))
-  if ts.any (·.text == "in") && !marks.isEmpty then separated ts marks 0 #[] else ts
-
-private theorem commas (m : Token) (ts : Array Token) (marks : Std.HashSet Nat) (i : Nat) (out : Array Token) :
-    spell (fun j => if marks.contains j then .ok .comma else .ok .keep) (ts.push m) i out depth =
-      .ok ((separated ts marks i out).push m) := by
-  rw [spell,separated]
-  by_cases live : i < ts.size
-  · rw [dif_pos (by simpa),dif_pos live]
-    simp only [Array.getElem_push_lt live]
-    by_cases h : marks.contains i <;> simp only [h,↓reduceIte] <;> exact commas ..
-  · simp [live]
-termination_by ts.size-i
-
-theorem prepared_eq : Frame.StaticWord.prepare path ts site = pure (punctuated ts site) := by
-  simp only [pure,Except.pure]
-  unfold Frame.StaticWord.prepare punctuated
-  let marks := Frame.Logical.SetList.commas (ts.push (site.token "<eof>"))
-  by_cases has : ts.any (·.text == "in")
-  · by_cases empty : marks.isEmpty <;>
-      simp [has,marks] at empty ⊢ <;>
-      simp [Frame.Logical.CodeScope.prepare,Frame.Logical.CodeScope.apply,empty,commas,atPath,Except.map]
-  · simp [has]
-
 def Words (codes : Frame.Codes) (path : String) (ts out : Array Token) :=
   Codes.RewriteCells (some (unsignedCell codes)) codes path none [] ts.toList (.ok out.toList)
 
@@ -233,14 +199,14 @@ theorem unavailable_catalog (ordinary : ts.any (fun t => (codes.definition? t.to
   simp [Frame.Dimension.bind,ordinary,failed,named,missing]
 
 def NamedValue (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) (v : Frame.StaticWord.Constant) :=
-  let ts := punctuated (Frame.selectOperands ts) site
+  let ts := Frame.selectOperands (Frame.Logical.SetList.delimit ts)
   if ts.any (·.text.contains ':') then
     ∃ codes ws, books.codes.get = .ok codes ∧ Words codes path ts ws ∧ Value books path ws site v
   else Value books path ts site v
 
 theorem named_iff : named books path ts site = .ok v ↔ NamedValue books path ts site v := by
   unfold named NamedValue
-  simp only [prepared_eq,pure_bind]
+  dsimp only
   split
   · simp only [pure_bind,bind_result,words_iff,value_iff,exists_and_left]
     cases books.codes.get <;> simp [Except.mapError,atPath,failAt]

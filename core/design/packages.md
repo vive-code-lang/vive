@@ -1038,6 +1038,10 @@ same grouped names inside a procedure with `static for` or `static
 expand`, or when selecting rows from a named family. Write a single
 `_` for each ignored cell. For parenthesized binders, write the rows
 as tuples, e.g. `static for (name, bias) in [(plain, 0), (raised, 2)]`.
+These row boundaries also apply when an outer column supplies a loop
+keyword. Naming an outer column `in` leaves the inner separator in place.
+Inside the loop, `x in [0 bias]` tests two integers even
+when the row supplies a signed or typed constant for `bias`.
 
 A statement table can select places as well as names. For example,
 `static for src dst in [rows[i].start rows[j].end]` substitutes both

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Binding
-import ViveProofs.Parser.Layout.Separators
+import ViveProofs.Parser.Layout.SetList
 import ViveProofs.Parser.Layout.Template.Paths
 import ViveProofs.Parser.Total
 import ViveProofs.Parser.Total.Result
@@ -67,32 +67,15 @@ private theorem valueResult (h : Plain ts) (site) : Result path (value books pat
   · exact Result.syntaxError _ _
   · exact (evalResult ..).bind (by intros; trivial)
 
-private theorem Plain.push (h : Plain ts) (good : t.text ≠ "<eof>") : Plain (ts.push t) := by
-  intro i live
-  rw [Array.getElem_push]
-  split
-  · rename_i hi; exact h i hi
-  · exact good
-
-private theorem Plain.separated (h : Plain ts) (marks i) (acc : Plain out) : Plain (separated ts marks i out) := by
-  rw [Static.separated]
-  split
-  · rename_i live
-    apply Plain.separated h
-    apply Plain.push _ (h _ live)
-    split
-    · exact acc.push (by decide : "," ≠ "<eof>")
-    · exact acc
-  · exact acc
-termination_by ts.size-i
-
-private theorem Plain.punctuated (h : Plain ts) (site) : Plain (punctuated ts site) := by
-  simp only [Static.punctuated]
-  split
-  · exact h.separated _ _ (by intro i live; simp at live)
-  · exact h
-
 private def Clean (xs : List Token) := ∀ t ∈ xs, t.text ≠ "<eof>"
+
+private theorem Clean.delimited (h : Clean ts.toList) : Clean (Frame.Logical.SetList.delimit ts).toList := by
+  intro t mem
+  rcases (SetList.delimited ts).member mem with old | ⟨_,_,w,allowed,rfl⟩
+  · exact h _ old
+  · change w ≠ "<eof>"
+    intro bad
+    simp [bad] at allowed
 
 private theorem digits (n : Nat) : toString n ≠ "<eof>" := by
   intro eq
@@ -200,15 +183,15 @@ private theorem located (r : Except Frame.Logical.CodeScope.Issue α) :
 theorem namedResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.named books path ts site) := by
   unfold Frame.StaticWord.named
-  simp only [prepared_eq,pure_bind]
-  have raw : Plain (Frame.selectOperands ts) := Clean.plain (Template.Selector.operands h.clean)
-  have ok := raw.punctuated site
+  dsimp only
+  have ok : Plain (Frame.selectOperands (Frame.Logical.SetList.delimit ts)) :=
+    Clean.plain (Template.Selector.operands h.clean.delimited)
   split
   · apply (located _).bind
     intro codes _
-    have trace := (Codes.resolveWith_iff (path:=path) codes (punctuated (Frame.selectOperands ts) site) (some (unsignedCell codes))).mp rfl
+    have trace := (Codes.resolveWith_iff (path:=path) codes (Frame.selectOperands (Frame.Logical.SetList.delimit ts)) (some (unsignedCell codes))).mp rfl
     have sound := checkedTokens trace (by simp [Clean]) ok.clean
-    cases hit : codes.resolveWith path (punctuated (Frame.selectOperands ts) site) (some (unsignedCell codes)) with
+    cases hit : codes.resolveWith path (Frame.selectOperands (Frame.Logical.SetList.delimit ts)) (some (unsignedCell codes)) with
     | error _ => rw [hit] at sound; exact sound
     | ok words => rw [hit] at sound; exact valueResult (Clean.plain sound) site
   · exact (valueResult ok _).bind (by intros; trivial)

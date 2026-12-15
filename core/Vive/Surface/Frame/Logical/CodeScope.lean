@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Dimensions
-import Vive.Surface.Frame.Logical.SetList
+import Vive.Surface.Frame.Logical.Calls
 
 /-! Bind catalog lengths and arithmetic placeholders in the lexical scope of the operand. -/
 namespace Vive.Surface.Frame.Logical.CodeScope
@@ -9,36 +9,11 @@ abbrev Issue := Site × String
 
 inductive Spelling where
   | keep
-  | comma
   | join (word : String) (extra : Nat)
-
-@[specialize] def spell (edit : Nat → Except String Spelling)
-    (ts : Array Token) (i : Nat) (out : Array Token) (depth := 0) : Except Issue (Array Token) :=
-  if h : i+1 < ts.size then
-    let t := ts[i]
-    match edit i with
-    | .error msg => .error (t.toSite,msg)
-    | .ok .keep => spell edit ts (i+1) (out.push t) (Rows.depthAfter t.text depth)
-    | .ok .comma => spell edit ts (i+1) ((out.push (t.toSite.token ",")).push t) (Rows.depthAfter t.text depth)
-    | .ok (.join word extra) =>
-      if Rows.reaches ts i (i+extra) depth then
-        let computed := {t with text := word,role := .ordinary}
-        spell edit ts (i+1+extra) (out.push (computed.through ts[i+extra]!)) depth
-      else .error (t.toSite,"keep the line break in the computed word inside parentheses")
-  else .ok (out.push ts.back!)
-termination_by ts.size-i
 
 def atPath (path : String) : Except Issue α → Except String α
   | .error (site,msg) => failAt path site "S_SYNTAX" msg
   | .ok result => .ok result
-
-@[specialize] def apply (path : String) (ts : Array Token) (active : Bool)
-    (edit : Nat → Except String Spelling) : Except String (Array Token) :=
-  if !active || ts.isEmpty then .ok ts else atPath path (spell edit ts 0 #[])
-
-def prepare (path : String) (ts : Array Token) :=
-  let marks := SetList.commas ts
-  apply path ts (!marks.isEmpty) fun i => if marks.contains i then .ok .comma else .ok .keep
 
 namespace Formula
 
@@ -71,7 +46,21 @@ def splice (codes : Codes) (ts : Array Token) (i : Nat) : Except String Spelling
 
 end Formula
 
+def spell (codes : Codes) (ts : Array Token) (i : Nat) (out : Array Token) (depth := 0) : Except Issue (Array Token) :=
+  if h : i+1 < ts.size then
+    let t := ts[i]
+    match Formula.splice codes ts i with
+    | .error msg => .error (t.toSite,msg)
+    | .ok .keep => spell codes ts (i+1) (out.push t) (Rows.depthAfter t.text depth)
+    | .ok (.join word extra) =>
+      if Rows.reaches ts i (i+extra) depth then
+        let computed := {t with text := word,role := .ordinary}
+        spell codes ts (i+1+extra) (out.push (computed.through ts[i+extra]!)) depth
+      else .error (t.toSite,"keep the line break in the computed word inside parentheses")
+  else .ok (out.push ts.back!)
+termination_by ts.size-i
+
 def resolve (path : String) (codes : Codes) (ts : Array Token) :=
-  apply path ts (Formula.present ts) (Formula.splice codes ts)
+  if Formula.present ts then atPath path (spell codes ts 0 #[]) else .ok ts
 
 end Vive.Surface.Frame.Logical.CodeScope
