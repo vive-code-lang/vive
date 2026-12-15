@@ -390,7 +390,7 @@ def Plan.resultSplit? (plan : Plan p) : Option (Split p) := do
   return ⟨[(key,arm yes)],arm no⟩
 
 def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
-  (value.range plan.ranges.get.facts).upper
+  (inline (value.range plan.ranges.get.facts)).upper
 
 /-- Determine a uniform answer from the proved range of each lane operand. -/
 def Test.decideWith? (test : Test) (upper : Value → Nat) : Option Bool := do
