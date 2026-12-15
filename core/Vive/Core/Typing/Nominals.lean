@@ -40,8 +40,7 @@ private def argsAt (rs : List Record) (name : String) (args : List Ty) :=
 
 theorem dependencies_eq (rs : List Record) :
     dependencies rs = (Check.NominalGrowth.edges rs (findDecl? rs Record.name)).reverse := by
-  change (Check.NominalGrowth.edges rs (RecordIndex.prepare rs).get.val).reverse = _
-  rw [RecordIndex.lookup_eq]
+  simp only [dependencies,RecordIndex.lookup_eq]
 
 private theorem prepend (xs : List α) (f : α → List β) (seed : List β) :
     xs.foldl (fun ys x => (f x).reverse ++ ys) seed = (xs.flatMap f).reverse ++ seed := by
@@ -57,7 +56,9 @@ theorem fieldInstances_eq (ns caller seed t) :
   rw [Check.fieldInstances,foldNamed_eq,←prepend]
   congr 1
   funext before u
-  cases u <;> simp [onNamed,fieldArcs,TypeGrowth.add_eq]
+  cases u
+  case named n args => cases args <;> simp [onNamed,fieldArcs,TypeGrowth.add_eq,TypeGrowth.arcs]
+  all_goals rfl
 
 private theorem emitted (rs : List Record) :
     dependencies rs = rs.flatMap fun r => r.fields.flatMap fun f =>

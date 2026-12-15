@@ -23,9 +23,11 @@ def dependencyLevels (records : List Record) : Option (Array Nat) :=
   let ids := Std.HashMap.ofList ((records.map (·.name)).zipIdx)
   ControlFlow.Levels.solve (fun i => prerequisites rows[i]!) (fun n => ids[n]?) rows.size
 
-def fieldInstances (records : String → Option Record) (caller : String) (edges : List TypeGrowth.Edge) (t : Ty) :=
+@[inline] def fieldInstances (records : String → Option Record) (caller : String) (edges : List TypeGrowth.Edge) (t : Ty) :=
   t.foldNamed (fun es name args =>
-    TypeGrowth.add es caller name (((records name).map Record.params).getD []) args) edges
+    match args with
+    | [] => es
+    | _ => TypeGrowth.add es caller name (((records name).map Record.params).getD []) args) edges
 
 namespace NominalGrowth
 

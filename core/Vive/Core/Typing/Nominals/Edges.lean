@@ -7,13 +7,10 @@ import Vive.Core.Check.DeclarationOrder
 namespace Vive.Core.Typing.Nominals
 open TypeGrowth (Vertex)
 
-/-- Keep the record index lazy until a field needs a nominal lookup. -/
-@[noinline] private def atRecord (names : Thunk (RecordIndex rs)) (n : String) :=
-  names.get.val n
-
 /-- Admission prepends growth edges. Typing visits them in source order. -/
 def dependencies (rs : List Record) :=
-  (Check.NominalGrowth.edges rs (atRecord (RecordIndex.prepare rs))).reverse
+  let names := RecordIndex.prepare rs
+  (Check.NominalGrowth.edges rs fun n => names.get.val n).reverse
 
 def order (rs : List Record) :=
   Analysis.Indexed.positions rs.reverse Record.name
