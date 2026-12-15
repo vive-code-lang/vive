@@ -1067,18 +1067,29 @@ def rewrite(src, sites, selected):
     used = {r.owner for group in selected.indexed.values() for r in group}
     src.bindings["used"] = sorted(used.union(src.bindings["used"]))
     _selectors(src, reads, selected.indexed, selected.places, extra)
-    # A skipped table can declare columns absent from every checked schema.
-    skipped = {line for line, (kind, _) in src.trace("inactive_data") if kind == "table"}
-    if skipped:
-        from .collections import _arguments
 
-        for head, k, rows in src.declarations(("table",)):
-            if head[0].line not in skipped or len(head) != k + 2 or not rows or rows[0][0].text != "columns":
-                continue
-            owner = head[-1].text
-            for cell in _arguments(rows[0], 1):
+
+def lexical_catalogs(src):
+    """Recover literal labels that no selected declaration exposed."""
+    from .collections import _arguments
+
+    codes = {name for name, site in src.bindings["syntax"].items()
+             if isinstance(site, list) and isinstance(site[1], str)}
+    skipped = {line for line, (kind, _) in src.trace("inactive_data") if kind == "table"}
+    for head, k, rows in src.declarations(("table", "codes")):
+        if len(head) == k + 1:
+            continue
+        owner = head[k + 1].text
+        if head[k].text == "codes":
+            codes.add(owner)
+        elif head[0].line not in skipped:
+            continue
+        schema = head[k + 2:] or (rows[0] if rows else [])
+        if schema and schema[0].text == "columns":
+            for cell in filter(None, _arguments(schema, 1)):
                 label = src.text[cell[0].start:cell[-1].end].partition(":")[0].strip()
                 src.column_owners.setdefault((owner + "_" + label, False), owner)
+    return codes
 
 
 _OPEN_INDEX = re.compile(r"(?:\s*\))*\s*\[")
@@ -1129,13 +1140,9 @@ def unobserved(src, row, bindings):
             suffix = "" if byte else _number(src, worker, owner)
             indexes[pos] = [_Index(site, worker, name if field else owner, owner, owner, suffix)]
             src.bindings["used"].append(owner)
-        elif field in ("len", "stride"):
-            if call_target(src, row, pos, stop):
-                continue
-            catalog = src.bindings["syntax"].get(name)
-            if isinstance(catalog, list) and isinstance(catalog[1], str):
-                reads[pos] = [(site, name)]
-                src.bindings["used"].append(name)
+        elif field in ("len", "stride") and name in src.lexical_codes and not call_target(src, row, pos, stop):
+            reads[pos] = [(site, name)]
+            src.bindings["used"].append(name)
     _selectors(src, reads, indexes, {}, set())
 
 

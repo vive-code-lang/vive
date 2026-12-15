@@ -589,8 +589,9 @@ Include clients in the migration if their arguments change these selections.
 In a skipped worker, parameters and locals shadow catalog names in
 the body. Header dimensions still use the catalog. In the
 [literal table example](../tests/migration/numeric_tables.vive491),
-only the skipped branch declares `aux`. Its guard becomes
-`guard limits::aux[i] == 11` and the lookup becomes
+only the skipped branch declares the `Expected` codes and the `aux`
+column. Its guard checks `i < Expected::*.len` and compares
+`limits::aux[i]` with `Expected::flags[i]`. The lookup becomes
 `limits::count[checked(i)?]`.
 
 For an indexed column, migration selects the table or code family that declared it.

@@ -2621,6 +2621,7 @@ def unobserved_rows(src):
             skipped.pop(src.position(pos)[0], None)
     if not unseen and not skipped:
         return
+    src.lexical_codes = columns.lexical_catalogs(src)
     loops = {src.tokens[form["head"]].line: form for form in src.selectors}
     scope = []
     for line, row in src.rows.items():
