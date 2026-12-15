@@ -78,16 +78,6 @@ structure FlowPlan (p : Checked) where
 
 def FlowPlan.infer (p : Checked) : FlowPlan p := ⟨p.withoutErr,CallFrame.infer p,rfl,rfl⟩
 
-/-- Successors can share a row, and later checks may never run after
-    a refusal. Cache each observed frame on demand for this body. -/
-private def snapshot (records : List Record) (d : Proc) (rows : Rows) (read : Ordinals d) :
-    { facts : Nat → Facts // facts = factsAt records d rows } :=
-  let row (i : Nat) := observed records d (state rows i) read
-  let table := Array.ofFn fun i : Fin rows.size => Thunk.mk fun _ => row i
-  ⟨fun i => if h : i < table.size then table[i].get else row i, by
-    funext i
-    split <;> simp [table,Thunk.get,row,factsAt,Ordinals.eq_direct]⟩
-
 def FlowPlan.inspect (plan : FlowPlan p) (src : Program) (q : CheckedProc) (entryGap : String)
     {rule : SiteRule} (check : ∀ facts pc instr, Result (PLift (rule facts pc instr))) :
     Certification.Result (PLift (∃ rows, CertifiedRows src p q rows rule)) := do

@@ -88,7 +88,7 @@ theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (
     Matches records args (initial records proc.decl live) (entrySlots proc args) := by
   refine SlotRelation.ofWidth (by simp [Composition.initial]) entered.size_eq.symm trivial fun i inside => ?_
   rw [getElem!_pos (Composition.initial records proc.decl live) i (by simpa [Composition.initial] using inside)]
-  simp only [Composition.initial,Array.getElem_ofFn,Fin.getElem_fin]
+  simp only [Composition.initial,Array.getElem_mapIdx,List.getElem!_toArray,List.size_toArray]
   have atSlot := entered.present i live[i] (getElem?_pos live i inside)
   rw [← CallInventory.value_eq_join] at atSlot
   cases known : live[i].present with
@@ -135,11 +135,7 @@ theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (
 theorem occupied_kind (slot : Slot) (i : Nat) (root : Option Nat) :
     (occupied records d slot i root).kind = some (layout records slot.ty) := by
   have store (k : Layout) : (Fact.store k).kind = some k := by cases k <;> rfl
-  unfold occupied
-  cases root <;> cases slot.ty <;>
-    simp only [Ty.isByteView, Bool.false_eq_true, ↓reduceIte, Bool.false_and,
-      Bool.true_and, apply_ite Fact.kind, store, ite_self] <;>
-    simp only [Fact.kind, ite_self] <;> rfl
+  cases root <;> simp only [occupied,apply_ite Fact.kind,store] <;> simp only [Fact.kind,ite_self]
 
 private theorem occupied_present (slot : Slot) (i : Nat) (root : Option Nat) :
     (occupied records d slot i root).present = some true := by
@@ -176,7 +172,7 @@ theorem Outputs.aggregateOrigin {i : Nat} (done : Outputs records d args ok slot
     (descriptor : carries d a j = true) (input : Anchored d args j) :
     ∃ v, slots[i]! = some v ∧ Shaped records (layout records a.ty) v ∧ Attached args[j]! v := by
   have seen := done.formal found
-  simp only [result,occupied,kind,Ty.isByteView,named,Option.bind,rootIndex,Except.toOption,
+  simp only [result,occupied,kind,Bool.false_or,named,Option.bind,rootIndex,Except.toOption,
     retained,descriptor,Bool.false_eq_true,if_false,if_true] at seen
   by_cases free : plain records (layout records (.named n ts)) = true
   · obtain ⟨_,here,typed⟩ := done.stored found retained
@@ -191,7 +187,7 @@ theorem Outputs.sliceOrigin {i : Nat} (done : Outputs records d args ok slots)
     ∃ parent xs lo hi, args[j]! = some parent ∧ slots[i]! = some (.slice xs lo hi) ∧
       Projection parent (.slice xs lo hi) ∧ lo ≤ hi ∧ hi ≤ xs.size := by
   have seen := done.formal found
-  simp only [result,occupied,kind,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
+  simp only [result,occupied,kind,Bool.true_or,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
   obtain ⟨_,output,typed,bound⟩ := seen
   cases typed with
   | slice _ bounds =>
@@ -205,7 +201,7 @@ theorem Outputs.free (done : Outputs records d args ok slots) (a : Ownership.Ass
   · apply Ownership.omitted a (done.slot i)
     have here : i < (outputs records d ok).size := by rw [done.size]; exact inside
     rw [getElem!_pos _ i here]
-    simp only [outputs,Array.getElem_append,Array.size_ofFn,dif_neg (Nat.not_lt_of_le past),Array.getElem_map]
+    simp only [outputs,Array.getElem_append,Array.size_mapIdx,List.size_toArray,dif_neg (Nat.not_lt_of_le past),Array.getElem_map]
     simp only [localOutput]
     split
     · rename_i valid; exact (Bool.and_eq_true_iff.mp valid).2
@@ -234,7 +230,7 @@ theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d a
     simpa only [CallInventory.value_eq_join] using seen.1
   · intro i a t name j found refType named rootIndex retained input
     have seen := done.formal found
-    simp only [result,occupied,refType,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
+    simp only [result,occupied,refType,Bool.true_or,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
     obtain ⟨_,output,typed,bound⟩ := seen
     cases typed
     obtain ⟨root,source,path⟩ := (bound _ input.sources).path rfl
@@ -242,23 +238,23 @@ theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d a
       (CallInventory.value_eq_join slots i).symm.trans output,path⟩
 
 theorem Matches.realizes (seen : Matches records args (observed records d s) slots) : Realizes s slots := by
-  refine ⟨by simpa [observed] using seen.size, ?_⟩
+  refine ⟨by simpa [observed,observe] using seen.size, ?_⟩
   intro i state found b known
   obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp found
   rw [← CallInventory.value_eq_join]
   refine Fact.occupied (seen.slot i) ?_
-  rw [getElem!_pos (observed records d s) i (by simp [observed,inside])]
-  cases b <;> simp [observed, known, occupied_present]; rfl
+  rw [getElem!_pos (observed records d s) i (by simp [observed,observe,inside])]
+  cases b <;> simp [observed,observe, known, occupied_present]; rfl
 
 /-- An ambiguous occupancy can still describe a definite storage type.
     This holds at internal PCs, not just when a procedure returns. -/
 theorem Matches.typedSlot {i : Nat} {value : Value} (seen : Matches records args (observed records d s) slots)
     (held : slots[i]! = some value) : Shaped records (layout records (slotAt d i).ty) value := by
   have inside : i < (observed records d s).size := seen.size ▸ Ownership.inFrame held
-  have room : i < s.size := by simpa [observed] using inside
+  have room : i < s.size := by simpa [observed,observe] using inside
   have here := seen.slot i
   rw [getElem!_pos (observed records d s) i inside,held] at here
-  simp only [observed,Array.getElem_ofFn,Fin.getElem_fin,Ordinals.ofArray,indexedSlot] at here
+  simp only [observed,observe,Array.getElem_mapIdx,Ordinals.ofArray,indexedSlot] at here
   cases state : s[i].present <;> simp only [state] at here
   · split at here <;> first | contradiction | exact here _ rfl
   · rename_i b

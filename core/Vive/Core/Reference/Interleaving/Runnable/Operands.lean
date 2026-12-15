@@ -64,10 +64,10 @@ private def checkRows (p : Checked) (name : String) (q : CheckedProc) (rows : Ro
     Certification.Result (PLift (∀ i, Site p q rows i)) := do
   let slots := q.decl.slots.toArray
   let read := Check.Ordinals.ofArray q.decl slots rfl
+  let ⟨facts,agree⟩ := indexedFacts p.records q.decl rows read
   Certification.indices (P := Site p q rows) fun i => do
     if live : (state rows i).size = slots.size then
-      let row := observed p.records q.decl (state rows i) read
-      if valid : operandsAt p q i row q.code[i] then return ⟨fun _ => valid⟩
+      if valid : operandsAt p q i (facts i) q.code[i] then return ⟨fun _ => agree ▸ valid⟩
       throw ⟨name,some i,"the current flow facts do not establish all scheduler operands"⟩
     else return ⟨fun same => (live (by simpa [slots] using same)).elim⟩
 

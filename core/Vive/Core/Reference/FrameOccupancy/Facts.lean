@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.SlotRelation
 import Vive.Core.Reference.Primitive.Eval
@@ -37,10 +38,8 @@ theorem Fact.occupied {f : Fact} (seen : f.Holds records args v) (known : f.pres
   all_goals subst b
   case vacant => simp [seen]
   case live => exact seen
-  case bytes => obtain ⟨_,rfl,_⟩ := seen; rfl
-  case data => obtain ⟨_,rfl,_⟩ := seen; rfl
   case input => obtain ⟨_,_,rfl,_⟩ := seen; rfl
-  case loan => obtain ⟨_,rfl,_⟩ := seen; rfl
+  all_goals obtain ⟨_,rfl,_⟩ := seen; rfl
 
 def Fact.store : Layout → Fact
   | .value => .live
@@ -144,7 +143,9 @@ def Fact.implies (a b : Fact) : Prop :=
     | _ => False
 
 instance (a b : Fact) : Decidable (a.implies b) := by
-  cases b <;> unfold Fact.implies <;> infer_instance
+  unfold Fact.implies
+  refine @instDecidableOr _ _ inferInstance ?_
+  split <;> infer_instance
 
 theorem Fact.weaker (held : Fact.Holds records args v a) (fits : a.implies b) : b.Holds records args v := by
   rcases fits with rfl | weaker
@@ -173,11 +174,7 @@ theorem Fact.weaker (held : Fact.Holds records args v a) (fits : a.implies b) : 
 def Refines (a b : Facts) : Prop :=
   a.size = b.size ∧ ∀ j : Fin b.size, a[j.val]!.implies b[j.val]!
 
-/-- Use a direct traversal. The generic finite quantifier builds a fresh
-    predicate for each shorter prefix of a wide frame. -/
-instance (a b : Facts) : Decidable (Refines a b) :=
-  decidable_of_iff (a.size = b.size ∧ Nat.all b.size (fun j _ => decide (a[j]!.implies b[j]!)))
-    (by simp [Refines,Nat.all_eq_finRange_all,List.all_eq_true,List.finRange])
+instance : Decidable (Refines a b) := by unfold Refines; infer_instance
 
 abbrev Matches [Resources] (records : List Record) (args : Slots) (facts : Facts) (s : Slots) :=
   SlotRelation (fun f v => Fact.Holds records args v f) facts s

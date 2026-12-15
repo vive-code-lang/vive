@@ -5,7 +5,7 @@ import Vive.Core.Reference.Interleaving.HostProfile
 
 /-! Check arena operands under either reservation model. -/
 namespace Vive.Core.Reference.Ownership.Arena
-open FrameOccupancy.Composition (Facts Rows factsAt state observed outputs FlowPlan)
+open FrameOccupancy.Composition (Facts Rows factsAt state indexedFacts outputs FlowPlan)
 open Interleaving
 
 namespace Linear
@@ -52,12 +52,12 @@ private def checkProc (rule : OperandRules p) (src : Program) (plan : FlowPlan p
     | .ok rows =>
       if locals : Linear.Local p.records q.decl then
         let read := Check.Ordinals.ofArray q.decl q.decl.slots.toArray rfl
+        let ⟨facts,agree⟩ := indexedFacts p.records q.decl rows read
         let sites ← Certification.indices (P := rule.Site q rows) fun i => do
           let ins := q.code[i]
           if route : rule.connected q i ins then
             if live : (state rows i).size = (state rows 0).size then
-              let row := observed p.records q.decl (state rows i) read
-              if ok : rule.safe q i row ins then return ⟨route,fun _ => ok⟩
+              if ok : rule.safe q i (facts i) ins then return ⟨route,fun _ => agree ▸ ok⟩
               throw s!"{q.decl.name}:{i.val}: {rule.operandGap q.decl ins}"
             else return ⟨route,fun same => (live same).elim⟩
           throw s!"{q.decl.name}:{i.val}: {rule.routeGap ins}"
