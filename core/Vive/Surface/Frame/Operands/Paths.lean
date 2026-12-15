@@ -131,8 +131,14 @@ def sharesResident (arg other : Expr) (byRef : Bool) : Bool :=
     | _, _ => false
 
 def editsResident (arg : Expr) (byRef : Bool) : Expr → Bool
-  | .unary op e => op.text == "edit" && sharesResident arg e byRef
+  | .unary op e => op.text == "edit" && sharesResident arg e (byRef || !(e matches .window ..))
   | _ => false
+
+/-- A bare edit transfers the resident. Open its sibling windows in that
+    editor so the caller need not hold a live loan on the selected store. -/
+def exchangesResident (arg : Expr) : Expr → Bool
+  | .unary _ (.window ..) => false
+  | e => editsResident arg true e
 
 def memberPath? (symbols : Option ValueNames) (path : String) (site : Site := default) : Option Expr := do
   guard (symbols.any (·.selected?.isSome) && path.contains '.')

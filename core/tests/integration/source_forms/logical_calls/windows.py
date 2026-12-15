@@ -800,6 +800,55 @@ pub fn caller(edit rows:mutview<Row>, i cut:word):word
 """)
         self.check_framed()
 
+    def test_resident_cuts_keep_bound_edits_on_preflight_refusal(self):
+        fn = self.export("""record Box n:word derive copy forget
+record Row data:u8[5] jobs:Box[1] derive copy forget
+fn shift(edit a:word, b:word):word
+  a = b
+  return 7
+fn mark(head:view<u8>, tag:word, edit mid:mutbytes<u16be>, tail:view<u8>, edit saved:word):word
+  saved = head.len +% tail.len
+  mid[0] = u16(tag)
+  return mid.len
+pub fn caller(edit a:word, b:word):word
+  rows := [Row([0,0,0,0,0], [Box(0)])]
+  on fail return 99
+  match try mark(rows[0].data[..a], shift(edit a,b)?, edit rows[0].data[a..4], rows[0].data[4..], edit rows[0].jobs[0].n)
+    ok(n) => return n +% rows[0].jobs[0].n +% word(rows[0].data[2])
+    err => return 90 +% rows[0].jobs[0].n
+""", [OUT, WORD])
+        for first, next_cut, expected in [(0, 1, 9), (2, 1, 99), (1, 4, 92)]:
+            a = WORD(first)
+            assert observe(fn, c.byref(a), next_cut)[0] == expected
+            assert a.value == next_cut
+        self.check_framed("sourceOwnership")
+
+    def test_packed_cuts_share_a_snapshot_with_a_field_edit(self):
+        source = """pub record Row repr C n:word data:u8[8] derive copy forget
+fn stamp(head:bytes<u16be>, edit body:mutbytes<u16be>, rest:bytes<u16be>, edit saved:word, mode:word):word
+  saved = head.len +% rest.len
+  body[0] = 258
+  if mode == 2
+    fault()
+  guard mode == 0
+  return body.len
+pub fn caller(edit rows:mutview<Row>, i a b mode:word):word
+  on fail return 99
+  match try stamp(rows[i].data.u16be[..a], edit rows[i].data.u16be[a..b], rows[i].data.u16be[b..], edit rows[i].n, mode)
+    ok(n) => return n
+    err => return 98
+"""
+        fn = self.export(source, [OUT, c.c_size_t, WORD, WORD, WORD, WORD])
+        row = (WORD * 2)(9, 0)
+        result = WORD(100)
+        assert not fn(row, 1, 0, 1, 2, 2, c.byref(result), None, None)
+        assert list(row) == [9, 0] and result.value == 100
+        assert observe(fn, row, 1, 0, 1, 2, 1)[0] == 98
+        assert row[0] == 3 and bytes(row)[10:12] == bytes([1, 2])
+        self.check_framed("sourceOwnership")
+        self.source.write_text(source.replace("mutbytes<u16be>", "mutbytes<u16le>"))
+        self.assert_rejected([VIVE, "check", self.source], "expected mutbytes<u16le>, found mutbytes<u16be>")
+
     def test_partition_indexed_octets_across_an_edit(self):
         source = """pub record Row repr C data:u8[5] derive copy forget
 fn advance(edit i:word):word

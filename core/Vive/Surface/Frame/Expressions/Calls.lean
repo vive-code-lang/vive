@@ -87,6 +87,7 @@ private structure Residents where
   rows : Array ResidentRow := #[]
   windows : ResidentWindows := {}
   child? : Option ChildCall := none
+  separate : Bool := false
 
 private def Residents.isEmpty (r : Residents) := r.rows.isEmpty && r.child?.isNone
 
@@ -137,18 +138,38 @@ private def ResidentRow.select (previous : Array ResidentRow) (eval : Expr → C
 private partial def ResidentRow.coordinates (rs : Array ResidentRow) (r : ResidentRow) : Array String :=
   (r.parent?.elim #[] fun i => ResidentRow.coordinates rs rs[i]!).push r.index
 
+/-- Issue siblings together. Core can prove that two call windows are
+    disjoint even when separate opens would both need exclusive access
+    to their parent. This worker returns a loan of each exact argument. -/
+private def siblingWorker (t : Token) (types : List String) : Compile String := do
+  let key := Sibling.key types
+  let worker ← internWorker .exchange key (moduleKey? := fun _ => some key) fun name parent => do
+    let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
+    let body := (Array.range types.length).map fun i => ["borrow.place",s!"dst{i}",s!"src{i}"]
+    let lines := body.push ["return","ok"]
+    return Source.Declaration.worker site name.declaration (Sibling.frame types) (lines.map fun ws => {site with content := .text ws})
+  return worker.target
+
 private def ResidentFrame.worker (frame : ResidentFrame) (t : Token) (callee : Callable)
     (inner? : Option String) : Compile String := do
+  let stages ← frame.grants.mapM fun (types,args) => do
+    return Source.Instruction.invoke ⟨← siblingWorker t types,Source.Call.parse args,.propagate⟩
   let args := frame.arguments
   let action := match inner? with
     | none => Source.Instruction.invoke ⟨t.text,Source.Call.parse args,.propagate⟩
     | some target => .text (["edit.call",target] ++ args ++ ["?"])
-  let identity := frame.identity action.words
+  let actions := stages.push action
+  let identity := frame.identity (actions.toList.flatMap Source.Instruction.words)
   let suffix := "call_" ++ toString (← get).helpers.size
   let moduleKey? := fun calls => callEditorKey? calls t.text frame.element args frame.whole
   let worker ← internWorker .exchange suffix (identity := identity) (moduleKey? := moduleKey?) fun name parent => do
     let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
-    let body := #[{site with content := action},{site with content := .text ["return","ok"]}]
+    let mut body := #[]
+    unless frame.locals.isEmpty do
+      let names := frame.locals.toList.map fun (name,ty) => name ++ ":" ++ ty
+      body := body.push {site with content := .text ("locals" :: names)}
+    for content in actions.push (.text ["return","ok"]) do
+      body := body.push {site with content}
     let sig := frame.signature callee
     let d := Source.Declaration.worker site name.declaration sig body
     if parent.slotLabels.isEmpty || !sig.entry.any (· matches .group _) then return d
@@ -176,8 +197,12 @@ private def Residents.operation (inputs : Residents) (t : Token) (callee : Calla
         captureWord t.toSite src else pure src
     return ← handlerCall t.toSite op t.text actuals.head! (cuts ++ state) (childReads op callee)
   unless callee.preflightRefusal do problem t "indexed edits cannot supply fresh outputs on refusal"
-  let some (callee,plan) := ResidentCall.layout? inputs.rows inputs.windows st.calls t.text callee actuals
+  let some (callee,plan) := ResidentCall.layout? inputs.rows inputs.windows st.shapes st.path st.calls t.text callee actuals
     | problem t "expected a selected resident"
+  if inputs.separate then
+    for (a,n,stop) in plan.limits inputs.windows do
+      let bound ← if a == "0" then pure n else arithmetic (t.toSite.token "+%") a n
+      emit t.toSite ["le",bound,stop,"?"]
   if !st.outer.isEmpty && plan.state.any (Source.hasMarker · '%') then
     st.captureCall {callee with frame := plan.outer.signature callee} 1 plan.state
   let mut target? := none
@@ -210,16 +235,22 @@ private def inferResultStorage (residents : Residents) (t : Token) (c : Callable
 
 private def Residents.add (inputs : Residents) (eval : Expr → Compile String)
     (t : Token) (c : Callable) (f : Source.Formal) (arg : Expr) (mode : String)
-    (later : Bool) (saved : WindowCaptures) : Compile (Residents × WindowCaptures) := do
+    (later : Bool) (saved : WindowCaptures) (projection? : Option (Expr × Core.Ty)) : Compile (Residents × WindowCaptures) := do
   let root := residentRoot arg
-  let (rows,i) ← ResidentRow.select inputs.rows eval t c f root mode
+  let (rows,i) ← ResidentRow.select inputs.rows eval t c f ((projection?.map Prod.fst).getD root) mode
   let saved := if mayEdit root then {} else saved
   let .window _ _ first count := arg | return ({inputs with rows},saved)
   let parent := capturedParent (← get) (ResidentRow.coordinates rows rows[i]!) root
   let width := windowCount parent "" count true
-  let stride := (← cellFormat? (← fieldType? root)).elim 1 (·.layout.bytes)
+  let packed ← if let some (_,layout) := projection? then do
+    let source := Core.Ty.bytesOf (mode == "edit") layout.packedFormat?
+    if let some ty := f.type.bind (← get).calls.storageType? then
+      unless source.lendsView ty do problem t s!"expected {ty.spelling}, found {source.spelling}"
+    pure layout.packedFormat?
+  else cellFormat? (← fieldType? root)
+  let stride := packed.elim 1 (·.layout.bytes)
   let (from_,n,next) ← windowBounds eval first width later saved stride
-  return ({inputs with rows,windows := inputs.windows.add f.name from_ n},next)
+  return ({inputs with rows,windows := inputs.windows.add f.name from_ n arg},next)
 
 private def inputOperand (a : Expr) : Expr × String :=
   match a with
@@ -246,18 +277,6 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
 
 private def protect (owner : TemporaryOwner) : Compile Unit :=
   closeOnExit owner.site owner.words owner.onSuccess
-
-/-- Issue siblings together. Core can prove that two call windows are
-    disjoint even when separate opens would both need exclusive access
-    to their parent. This worker returns a loan of each exact argument. -/
-private def siblingWorker (t : Token) (types : List String) : Compile String := do
-  let key := Sibling.key types
-  let worker ← internWorker .exchange key (moduleKey? := fun _ => some key) fun name parent => do
-    let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
-    let body := (Array.range types.length).map fun i => ["borrow.place",s!"dst{i}",s!"src{i}"]
-    let lines := body.push ["return","ok"]
-    return Source.Declaration.worker site name.declaration (Sibling.frame types) (lines.map fun ws => {site with content := .text ws})
-  return worker.target
 
 private def frameArguments (fields : List α) (role : α → String)
     (names : Std.HashMap String String) (windows : Extents) := fields.map fun field =>
@@ -384,11 +403,11 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let row := (fieldPath source).1 matches .index ..
     let typed? ← if (row && mode == "edit") || (range matches some (.window ..)) then
       byteProjection? source else pure none
-    let mut indexed := row && typed?.isNone
+    let mut indexed := row && (typed?.isNone || (range matches some (.window ..)))
     let mut selected := none
     let mut opened? := none
-    if row || typed?.isSome then
-      if let some (.window parent site first count) := range then
+    if let some (.window parent site first count) := range then
+      if (row || typed?.isSome) && !(row && args.any (exchangesResident arg)) then
         let edits := mayEdit arg
         let pin := i < lastCut || edits
         if scan then
@@ -396,10 +415,10 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
           scan := false
         let shared? ← WorkerField.index? views arg (pure typed?) byteProjection?
         let link? := WorkerField.row? views arg args rows captures?.isSome shared?.isSome pin
-        if indexed || link?.isSome || shared?.isSome then
+        if indexed then
           selected ← indexedPath? ((typed?.map Prod.fst).getD parent)
         let array? ← selected.bindM IndexedPath.arrayWindow?
-        if array?.isSome || typed?.isSome then
+        if array?.isSome || (typed?.isSome && !indexed) then
           let owner := array?.elim (if row then (ResidentRow.path parent).1 else arg) (·.path.base)
           discard <| callInputPlace? t callee f site owner mode
           let write := mode == "edit" || shared?.isSome
@@ -429,7 +448,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
       args.any (editsResident arg shared)
     if (indexed && mode == "edit") || sibling then
-      let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < lastCut) saved
+      let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < lastCut) saved typed?
       residents := next
       saved := bounds
       names := names.insert f.name f.name
@@ -517,6 +536,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     emit t.toSite [op,dst,names.get! formal]
     names := names.insert formal dst
   if separate && !residents.rows.isEmpty then
+    residents := {residents with separate}
     let s ← get
     let checks := Id.run <| residentChecks s.calls t.toSite residents.rows residents.windows.extent? (savedCoordinate s t.toSite)
     for ⟨item,mode,cuts⟩ in checks do

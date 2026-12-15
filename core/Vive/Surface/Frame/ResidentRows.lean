@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallScope.Views
+import Vive.Identifier.Fresh
+import Vive.Surface.Frame.CallScope.Siblings
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Source.Signature.Labels
 
@@ -86,6 +87,9 @@ structure ResidentFrame where
   slots : List Source.Formal
   arguments : List String
   whole : Bool
+  locals : Array (String × String) := #[]
+  grants : Array (List String × List String) := #[]
+  limits : Array (String × String × String) := #[]
 
 private def markers (c : Callable) := c.frame.entry.filter fun | .slot _ => false | _ => true
 
@@ -102,11 +106,52 @@ def ResidentFrame.reads (frame : ResidentFrame) (i : Nat) :=
 def ResidentFrame.identity (frame : ResidentFrame) (action : List String) :=
   "\n".intercalate (action ++ frame.slots.map (fun f => f.type.getD "word"))
 
+/-- Children receive complete descriptors after the store and index.
+    The innermost editor can check simple windows at the authored call. -/
+private def ResidentFrame.lend (frame : ResidentFrame) (c : Callable) (calls : Callables)
+    (shapes : RecordShapes) (place : String → String) (cuts : ResidentWindows) (child? : Option ResidentFrame) : ResidentFrame := Id.run do
+  if cuts.bounds.isEmpty then return frame
+  let (roles,skip) := match child? with
+    | some child => (child.slots.tail.map Source.Field.slot,2)
+    | none => (c.storageRoles,0)
+  -- A role still naming its own slot already received its descriptor.
+  -- Keep each new projection paired with its cut until the grant is issued.
+  let members := (roles.zip (frame.arguments.drop skip)).zipIdx.filterMap fun ((role,src),i) => do
+    let .slot f := role | none
+    guard (f.name != src)
+    return (i+skip, (f,src), ← cuts.bounds.lookup f.name)
+  if members.isEmpty then return frame
+  let (issued,frame) := if child?.isNone && members.tail.isEmpty then (#[],frame) else
+    let types := Std.HashMap.ofList (frame.slots.map fun f => (f.name,f.type.getD "word"))
+    let issue (loans args : List String) : StateM ResidentFrame (List String) := do
+      let s ← get
+      let dst := (List.range loans.length).map fun i =>
+        Identifier.fresh types '_' s!"_frame{s.locals.size+i}"
+      set {s with locals := s.locals ++ (dst.zip loans).toArray, grants := s.grants.push (loans,args ++ dst)}
+      return dst
+    let windows := (members.map (·.2.2)).toArray
+    let stage := calls.lend (members.map (·.2.1)) (fun i _ => windows[i]?)
+      (if child?.isSome then .grant else .call) place (fun name => pure (shapes.placeType? types name)) issue
+      (fun f src a n => do return (← issue [f.type.get!] [s!"{src}[{a},{n}]"]).head!)
+      (some fun w stop => modify fun (s : ResidentFrame) => {s with limits := s.limits.push (w.start,w.count,stop)})
+    stage.run frame
+  let mut args := frame.arguments.toArray
+  for ((i,(_,src),w),j) in members.zipIdx do
+    let dst := issued[j]?.getD src
+    args := args.set! i (if dst == src then w.actual src else dst)
+  return {frame with arguments := args.toList}
+
 structure ResidentCall where
   inner : Array ResidentFrame
   outer : ResidentFrame
   receiver : ResidentRow
   state : List String
+
+/-- The caller still holds the words that the editors will receive. -/
+def ResidentCall.limits (plan : ResidentCall) (w : ResidentWindows) :=
+  let actual := fun x => (w.operands.lookup x).getD x
+  (plan.inner.push plan.outer).flatMap fun f =>
+    f.limits.map fun (a,n,stop) => (actual a,actual n,actual stop)
 
 /-- A cut can name a group while the target declares ordinary slots.
     The relay keeps those slots in order and the caller supplies their
@@ -144,8 +189,8 @@ private def relayFields (calls : Callables) (target : String) (c : Callable) (ar
 /-- A leaf supplies its whole resident. Each enclosing editor projects
     its child stores and sibling fields together so the inner call never
     receives both a parent and part of that parent. -/
-def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
-    (calls : Callables) (target : String) (callee : Callable) (actuals : List String) :
+def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows) (shapes : RecordShapes)
+    (place : String → String) (calls : Callables) (target : String) (callee : Callable) (actuals : List String) :
     Option (Callable × ResidentCall) := Id.run do
   let (callee,fields) := relayFields calls target callee actuals
   let mut rows := []
@@ -158,7 +203,7 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
     row := row ++ "_"
   let leaves := rows.filter fun (i,_,_) => children[i]!.isEmpty
   let projection := fun (f : Source.Formal) => leaves.findSome? fun (_,n,r) =>
-    (r.paths.lookup f.name).map fun path => cuts.address f.name (String.intercalate "." (n :: path))
+    (r.paths.lookup f.name).map fun path => String.intercalate "." (n :: path)
   -- Only the outer call chooses which capabilities to lend. Each
   -- generated worker passes those grants on by the callee's signature.
   let typeOf := callee.frame.withTypes id
@@ -189,12 +234,13 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows)
       rest := inputs.filter fun (f,_) => (members.lookup f.name).isNone
       args := args.map fun name => match members.lookup name with
         | none => name
-        | some "" => cuts.address name n
-        | some path => cuts.address name (n ++ "." ++ path)
+        | some "" => n
+        | some path => n ++ "." ++ path
     let slots := live n r.elem :: rest.map Prod.fst
     let whole := leaves.length == 1 && inner.isEmpty && cuts.bounds.isEmpty
-    let operands := if quoteNames then args.map SourceSlots.operandName else args
-    let frame : ResidentFrame := ⟨r.elem,slots,operands,whole⟩
+    let frame : ResidentFrame := {element := r.elem,slots,arguments := args,whole}
+    let frame := frame.lend callee calls shapes place cuts inner.back?
+    let frame := if quoteNames then {frame with arguments := frame.arguments.map SourceSlots.operandName} else frame
     if i == 0 then
       return some (callee,⟨inner,frame,r,rest.filterMap Prod.snd ++ carried⟩)
     inner := inner.push frame

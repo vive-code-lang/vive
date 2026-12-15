@@ -94,10 +94,9 @@ def Relay.at (r : Relay) (root pos : String) : Prop :=
 def windows (args : Arguments) : Surface.Frame.ResidentWindows :=
   let chosen := selections args
   args.inputs.foldl (fun w x =>
-    if (chosen.lookup x.formal).isNone then w
-    else match x.grant?.bind Grant.extent? with
-      | some (a,n) => w.add x.formal a.saved n.saved
-      | none => w) {}
+    match chosen.lookup x.formal, x.grant?.bind Grant.extent? with
+    | some p, some (a,n) => w.add x.formal a.saved n.saved p.written
+    | _, _ => w) {}
 
 def Relay.signature (r : Relay) := r.layout.signature r.callee
 

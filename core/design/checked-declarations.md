@@ -1418,6 +1418,12 @@ For `right[i].count += n` it follows the same bounds, saved index and replacemen
 [bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
 on both exits. A call such as `append(edit row.values, &row.count)?`
 selects both fields of the same row in its handler.
+When an editor splits a resident field into several windows,
+the [framed reader](../Vive/Compiler/Correspondence/Framed/CallResults.lean)
+checks the intermediate grants in each editor and the final call.
+In a [tested edit](../tests/integration/source_forms/logical_calls/windows.py),
+a shared prefix can become too long after another operand edits the cut.
+The caller checks that prefix with the original bound before transferring the row.
 
 For a [nested edit](../tests/integration/objects/packets.vive) such as
 `exchange_image`, the [native planner](../Vive/Core/Native/WorkerPrototype.lean)

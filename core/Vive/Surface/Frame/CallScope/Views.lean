@@ -654,10 +654,18 @@ def RecordShapes.withSelections (shapes : RecordShapes) (symbols : Option ValueN
     return .payload
   some {(symbols.getD {}) with selected? := some select}
 
+structure Sibling.Window where
+  start : String
+  count : String
+  term : Expr
+  deriving Inhabited
+
+def Sibling.Window.actual (w : Sibling.Window) (src : String) := s!"{src}[{w.start},{w.count}]"
+
 /-- A resident worker forms the window when it receives the selected
     element. Its bounds were evaluated in the caller's argument order. -/
 structure ResidentWindows where
-  bounds : List (String × (String × String)) := []
+  bounds : List (String × Sibling.Window) := []
   operands : List (String × String) := []
 
 private def ResidentWindows.bound (w : ResidentWindows) (v : String) : String × ResidentWindows := Id.run do
@@ -666,18 +674,15 @@ private def ResidentWindows.bound (w : ResidentWindows) (v : String) : String ×
   let key := Identifier.privatePrefix ++ "bound" ++ toString w.operands.length
   return (key,{w with operands := w.operands ++ [(key,v)]})
 
-def ResidentWindows.add (w : ResidentWindows) (field first count : String) : ResidentWindows :=
+def ResidentWindows.add (w : ResidentWindows) (field first count : String) (term : Expr) : ResidentWindows :=
   let (a,w) := w.bound first
   let (n,w) := w.bound count
-  {w with bounds := (field,(a,n)) :: w.bounds}
+  {w with bounds := (field,⟨a,n,term⟩) :: w.bounds}
 
 /-- The handler names a formal where the caller holds a captured word. -/
 def ResidentWindows.extent? (w : ResidentWindows) (field : String) : Option (String × String) := do
-  let (a,n) ← w.bounds.lookup field
+  let ⟨a,n,_⟩ ← w.bounds.lookup field
   return ((w.operands.lookup a).getD a, (w.operands.lookup n).getD n)
-
-def ResidentWindows.address (w : ResidentWindows) (field parent : String) :=
-  (w.bounds.lookup field).elim parent (fun (a,n) => s!"{parent}[{a},{n}]")
 
 def ResidentWindows.input (w : ResidentWindows) (calls : Callables) (name ty : String) (edit : Bool) :=
   if (w.bounds.lookup name).isSome then ((calls.window? ty edit).map Prod.snd).getD ty else ty

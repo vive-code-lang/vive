@@ -3357,7 +3357,8 @@ selects the row once and lends its disjoint mutable and shared fields.
 Selected operands can include windows of the same element. In
 `mark(rows[i][..cut], edit rows[i][cut..], step(edit i)?)?`
 the read and the edit refer to one row, selected before `step`.
-With `rows:mutview<Row>`, the same rule applies to disjoint cuts of an array field.
+The same rule applies to cuts of an array field in a fixed array,
+buffer, slot store or mutable view.
 For example, `stamp(rows[i].data[..a], step(edit i)?, edit rows[i].data[a..b], rows[i].data[b..])?`
 selects `rows[i].data` once before `step`. Each written bound is
 evaluated in argument order. A scalar read
@@ -3434,7 +3435,11 @@ MUST be disjoint from every other borrowed field within a row. The indices may
 differ or have effects. Each selection still checks its entire row.
 A write through the window remains
 visible on refusal and fault. A bare `edit rows[i].data` uses the row
-snapshot and has no writeback on fault.
+snapshot and has no writeback on fault. If an ordinary call also
+lends windows of that row, both edits use the snapshot.
+For example, `stamp(rows[i].data.u16be[..a], edit rows[i].data.u16be[a..b],
+rows[i].data.u16be[b..], edit rows[i].n, mode)?` counts two-byte
+cells in `data` and edits `n` on the same row.
 [Both forms and their exits](../../core/tests/integration/object_views/access.vive)
 
 A `cell<T>` has a single resident. `&box[0]` lends it and

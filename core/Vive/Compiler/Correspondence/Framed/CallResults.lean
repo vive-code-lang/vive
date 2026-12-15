@@ -344,11 +344,13 @@ private def EditCall.Relay.command (r : EditCall.Relay) (child : Option EditCall
 
 /-- Each row either invokes the authored callee or edits its child
     through another checked resident adapter. Both exits propagate. -/
-def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat) (child : Option EditCall.Plan := none) : Program :=
+def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat)
+    (child : Option EditCall.Plan) (grants : Array (List String)) : Program :=
   let site := r.written.toSite
   let refused := "(ordinary refusal)"
   let editors := child.toArray
-  {origin := .relay r,scopePath := scope,editors,commands := editors.map (fun p => (site,.label p.key)) ++ #[
+  let stages := grants.map fun args => (site,Command.effect "call" args (.otherwise refused))
+  {origin := .relay r,scopePath := scope,editors,locals := r.layout.locals,commands := stages ++ editors.map (fun p => (site,.label p.key)) ++ #[
     (site,r.command child (.otherwise refused)),
     (site,.finish true),(site,.label refused),(site,.finish false)]}
 
@@ -357,7 +359,10 @@ private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) 
     let owner :: index :: state := r.layout.arguments | throw "missing nested edit operands"
     liftM (relayPlan r.written.toSite target owner index state "(child edit)")
   let child ← nested r
-  let words := (r.command child .propagate).instruction.words
+  let stages ← r.layout.grants.mapM fun (types,args) => do
+    return (← siblingCallee r.written.toSite types).target.text :: args
+  let grants := stages.toList.flatMap fun args => (Command.effect "call" args .propagate).instruction.words
+  let words := grants ++ (r.command child .propagate).instruction.words
   let suffix := "call_" ++ toString (← get).helperCount
   let moduleKey? := fun calls => Surface.Frame.callEditorKey? calls r.target r.layout.element r.layout.arguments r.layout.whole
   let (w,created) ← internAs .exchange suffix (r.layout.identity words) moduleKey?
@@ -378,7 +383,7 @@ private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) 
                                 layout := {r.layout with slots := worker.frame.formals,arguments}}
         pure (expanded,← nested expanded)
       else pure (r,child)
-    modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath child)}
+    modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath child stages)}
   return w.target
 
 def Arguments.dispatch (args : Arguments) (site : Surface.Site) (edge : Core.Check.Continuation)
@@ -473,8 +478,12 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
       throw "unsupported resident call frame"
     let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
     let actuals := operands frame ranges 0 ++ captures.map Prod.fst
-    let some (c,layout) := Surface.Frame.ResidentCall.layout? args.residents cuts ctx.calls (c.applied callee.target.text) c actuals
+    let some (c,layout) := Surface.Frame.ResidentCall.layout? args.residents cuts args.scope.shapes args.scope.names.place ctx.calls (c.applied callee.target.text) c actuals
       | throw "missing resident call layout"
+    if separate then
+      for (a,n,stop) in layout.limits cuts do
+        let bound ← if a == "0" then pure n else arithmetic (site.token "+%") a n none
+        effect site "le" [bound,stop] .propagate
     if !(← get).uses.outer.isEmpty && layout.state.any (Source.hasMarker · '%') then
       ctx.requestCall {c with frame := layout.outer.signature c} 1 layout.state
     let relay := fun columns => EditCall.Relay.mk callee.written (c.applied worker) c args columns

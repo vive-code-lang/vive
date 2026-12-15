@@ -8,14 +8,6 @@ import Vive.Surface.Frame.OperationSyntax
     Its grant worker retains the inputs and returns one child per range. -/
 namespace Vive.Surface.Frame
 
-structure Sibling.Window where
-  start : String
-  count : String
-  term : Expr
-  deriving Inhabited
-
-def Sibling.Window.actual (w : Sibling.Window) (src : String) := s!"{src}[{w.start},{w.count}]"
-
 private structure Sibling where
   position : Nat
   ty : Core.Ty
@@ -303,7 +295,8 @@ where
     All operands keep the values captured before the first grant. -/
 private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
     (group : Array Sibling) (src : String) (ty : Option Core.Ty) (place : String → String) (mode : WindowEntry)
-    (issue : List String → List String → m (List String)) : m (Option (List String)) := do
+    (issue : List String → List String → m (List String))
+    (check? : Option (Window → String → m Unit)) : m (Option (List String)) := do
   let loans := loans group ty
   let split? : Option (Array Window × List (List Nat)) := do
     let ws ← group.mapM (·.window?)
@@ -312,6 +305,14 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
     if mode == .call then return none
     let args := group.toList.map fun v => v.window?.elim src (·.actual src)
     some <$> issue (loans.map calls.spelling) args
+  -- A tested editor checks each cut against its enclosing prefix
+  -- before transferring the resident. All cuts already fit the field.
+  if let some check := check? then
+    for part in first :: more, next in more do
+      let stop := ws[next.head!]!.start
+      for i in part do
+        let w := ws[i]!
+        unless w.start == "0" && w.count == stop do check w stop
   let types (part : List Nat) := part.map fun i => calls.spelling loans[i]!
   let args (part : List Nat) (parent : String) := part.map fun i => ws[i]!.actual parent
   -- Each prefix writes only if it still contains an editable child.
@@ -340,7 +341,8 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
     (slots : List (Source.Formal × String)) (window? : Nat → Source.Formal → Option Sibling.Window)
     (mode : WindowEntry) (place : String → String) (typeOf : String → m (Option String))
     (issue : List String → List String → m (List String))
-    (single : Source.Formal → String → String → String → m String) : m (Array String) := do
+    (single : Source.Formal → String → String → String → m String)
+    (check? : Option (Sibling.Window → String → m Unit) := none) : m (Array String) := do
   let mut places := (slots.map Prod.snd).toArray
   let pending := slots.zipIdx.filterMap fun ((f,src),i) =>
     (window? i f).map fun w => (i,f,src,w)
@@ -357,7 +359,7 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
           return Sibling.mk j ty (window? j arg)
       if group.size ≥ 2 && group.any (·.ty.isExclusiveView) then
         let ty := (← typeOf src).bind calls.storageType?
-        if let some children ← Sibling.grant calls group src ty place mode issue then
+        if let some children ← Sibling.grant calls group src ty place mode issue check? then
           for v in group, dst in children do places := places.set! v.position dst
     if mode != .call && places[i]! == src then
       places := places.set! i (← single f src w.start w.count)

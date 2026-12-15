@@ -377,7 +377,7 @@ private def parameter (scope : PlaceScope)
     if array?.isSome || typed?.isSome then
       let pin := later || mayWrite e
       let link? := Surface.Frame.WorkerField.row? views e terms.toArray saved.rows worker field?.isSome pin
-      let array? ← if link?.isSome || field?.isSome then do
+      let array? ← if typed?.isSome then do
           let field? ← typed?.bindM fun pair => arrayField? pair.1
           pure (field? <|> array?)
         else pure array?
@@ -495,7 +495,8 @@ def Input.residentWindow? (x : Input) : Option (ResultPath Input) := do
 def Input.resident? (x : Input) (others : List Expr := []) (opened : Option String := none) : Read (Option EditCall.Path) := do
   let some path := EditCall.operand? others x.actual opened | return none
   if let some w := x.window? then
-    if (← arrayField? w.parent).isSome || (← byteProjection? w.parent).isSome then return none
+    let root := ((← byteProjection? w.parent).map Prod.fst).getD w.parent
+    if (← arrayField? root).isSome && !others.any (Surface.Frame.exchangesResident path.written) then return none
   else if let .unary {text := "edit", ..} e := x.actual then
     if (← byteProjection? e).isSome then return none
   return some path
@@ -538,6 +539,11 @@ private def captureRows (scope : PlaceScope) (previous : Array Surface.Frame.Res
       indices := indices.push index
     pathFields := fields
   let some last := parent? | throw "missing indexed resident"
+  if let some w := arg.window? then
+    if let some (root,layout) ← byteProjection? w.parent then
+      pathFields := (Surface.Frame.fieldPath root).2
+      let src := Core.Ty.bytesOf (arg.actual matches .unary ..) layout.packedFormat?
+      unless (f.type.bind (← read).calls.storageType?).all src.lendsView do throw "resident layout differs"
   rows := rows.modify last fun row => {row with paths := (f.name,pathFields) :: row.paths}
   return (rows,indices,held)
 
