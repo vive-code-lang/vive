@@ -205,6 +205,14 @@ private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : 
 def classify (p : Checked) (q : CheckedProc) (entry a : Row) (op : Op) : Option {e : Edges // Rule entry a op e} :=
   workerRule? p q entry a op <|> do
     let action ← Cell.slots.rule? p q a op
+    -- Report a lost payload at the writing instruction. A self-copy
+    -- keeps the token and reads into other slots leave it alone.
+    let kept (dst : Nat) :=
+      if let .payload i _ := a[dst]! then action.next[dst]!.token == some i else true
+    let intact : Bool := match op with
+      | .scalar dst _ => kept dst
+      | _ => WordInputs.writes (fun ok dst => ok && kept dst) true op
+    guard intact
     return ⟨(true,action.next) :: if action.mayRefuse then [(false,a)] else [],⟨action.serial,fun {args _ m policy} h => by
       rcases action.sound (policy := policy) (mem := m) (Cell.models args) h with ⟨_,run,next⟩ | ⟨may,run⟩
       · exact ⟨_,_,run,List.mem_cons_self,next,.refl⟩
