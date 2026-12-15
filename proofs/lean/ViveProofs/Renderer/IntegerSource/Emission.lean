@@ -42,14 +42,10 @@ theorem inspected (selected : Integer.checkedPlan? op = some p) :
     (ScalarC.inspect? e pc dst op x y yes no).isSome := by
   obtain ⟨text,args,code,inputs,lex⟩ := whole (e := e) (pc := pc) (dst := dst) (x := x) (y := y)
     (yes := yes) (no := no) selected
-  have cert := certified selected inputs lex.parse
-  unfold ScalarC.inspect?
-  split
-  · simp_all
-  · rename_i text_ he
-    rw [code] at he
-    cases Except.ok.inj he
-    cases got : ScalarC.certify? _ _ _ _ _ _ _ _ <;> simp_all
+  obtain ⟨_,accepted⟩ := Option.isSome_iff_exists.mp (certified selected inputs lex.parse)
+  unfold ScalarC.inspect? ScalarC.Emission
+  rw [code]
+  simp [CheckedStatement.read?,accepted]
 
 /-- The executable checker succeeds exactly on the nine operations
     classified as checked, for every emitter, operand and pair of labels. -/
