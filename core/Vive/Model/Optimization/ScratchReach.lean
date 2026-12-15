@@ -86,14 +86,22 @@ open System
 
 def Live (x : State) (i : Nat) : Prop := ∃ r, x[i]? = some r ∧ r.saved ≠ []
 
-private theorem live_word (h : Live (putWord x d v) i) : Live x i := by
+private theorem live_value (h : Live (putValue x d v) i) : Live x i := by
   obtain ⟨r, atSlot, hasWords⟩ := h
   by_cases eq : d = i
   · subst d
-    simp only [putWord, List.getElem?_modify_eq, Option.map_eq_some] at atSlot
+    simp only [putValue, List.getElem?_modify_eq, Option.map_eq_some] at atSlot
     obtain ⟨before, hit, rfl⟩ := atSlot
     exact ⟨before, hit, hasWords⟩
-  · exact ⟨r, by simpa [putWord, List.getElem?_modify_ne _ _ eq] using atSlot, hasWords⟩
+  · exact ⟨r, by simpa [putValue, List.getElem?_modify_ne _ _ eq] using atSlot, hasWords⟩
+
+private theorem live_word (h : Live (putWord x d v) i) : Live x i :=
+  live_value (v := .word v) h
+
+private theorem live_writes (writes : List (Nat × Val)) (h : Live (overwrite writes x) i) : Live x i := by
+  induction writes generalizing x with
+  | nil => exact h
+  | cons first rest ih => exact live_value (ih h)
 
 private theorem live_set (atSlot : x[s]? = some before)
     (h : Live (x.set s out) i) (updated : out.saved ≠ [] → before.saved ≠ []) : Live x i := by
@@ -173,6 +181,10 @@ theorem save_succeeds (step : exec (.save s a) x env = some (b,y)) : b = true :=
 theorem live_source (notMove : ∀ s d, op ≠ Op.move s d) (step : exec op x env = some (b,y))
     (live : Live y i) : Live x i ∨ ∃ a, op = Op.save i a ∧ b = true := by
   cases op with
+  | variant v =>
+    obtain ⟨⟨arm,writes⟩,_,eq⟩ := Option.map_eq_some.mp step
+    cases eq
+    exact .inl (live_writes writes live)
   | move s d => exact False.elim (notMove s d rfl)
   | cleanup => exact False.elim (cleanup_empty step live)
   | set | ctz | bin | test | allocate | clear | grow | load | store | copy | release | views =>
@@ -318,7 +330,7 @@ private theorem system_edge {op : System.Op} (accepted : systemEdges yes no op =
     cases b with
     | true => exact ⟨.pop s, by simp [pick], restore_live raw, carry⟩
     | false => exact ⟨.empty s, by simp [pick], (restore_failed raw).2, carry⟩
-  | set | ctz | bin | test | allocate | grow | load | store | copy | release | clear | views =>
+  | variant | set | ctz | bin | test | allocate | grow | load | store | copy | release | clear | views =>
     cases accepted
     refine ⟨.keep, keep_arm .., ?_⟩
     intro i live
