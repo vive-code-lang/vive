@@ -246,6 +246,9 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   [`Loans.inferred`](ViveProofs/Packages/Loans/Graph.lean) equates the computed conditions with reachability in the reverse call graph.
   [`Loans.Path.safe`](ViveProofs/Packages/Loans.lean) shows that any type-dependent shared loan reached through written whole-input calls
   and declared reads under those substitutions stores no destination arena. Both compiler queries agree.
+  [`Path.typedCall` and `typedSafe`](ViveProofs/Packages/Loans/Instances.lean) derive the substitutions for calls and loans from Core admission and [instance authorization](ViveProofs/Packages/Resolution/Authorizations.lean).
+  For instances reached from ordinary roots, `Path.sourceSafe` derives authorization from `fromFiles`.
+  Given the path and satisfied root conditions in the publication graph, the retained worker’s instantiated loan target contains no destination arena.
   [`Contracts.grants`](ViveProofs/Packages/Promises/Owners.lean) shows that any type arguments satisfying the pinned read conditions also satisfy the replacement’s read conditions.
   `Contracts.coveredBy` gives the same result for the single-grant comparison at an unreachable call with growing types.
   Dispatch beyond the written graph and the provider’s machine code remain trusted.
