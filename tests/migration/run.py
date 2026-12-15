@@ -28,6 +28,7 @@ OUTCOMES = {
     "text_aliases": 872,
     "iterator_steps": 37,
     "trim_workers": 87,
+    "branch_selection": 122,
     "call_order": 11,
     "scalar_places": 10724,
     "staged_words": 47,

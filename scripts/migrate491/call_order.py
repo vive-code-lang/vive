@@ -220,9 +220,11 @@ def _stage(src, offset, suffix, steps, moves, checks, names):
                 break
             stop += len(row)
     elif checks:
-        if prefix not in ("", "invoke") or len(suffix) < 2 or suffix[0].text != "else":
-            raise ValueError("preserve the local refusal continuation for a failed selection")
-        handler = suffix[1].text
+        match [t.text for t in suffix]:
+            case ["else", label, *_] | ["->", _, ",", label] if prefix in ("", "invoke"):
+                handler = label
+            case _:
+                raise ValueError("preserve the local refusal continuation for a failed selection")
     elif prefix not in ("", "invoke", "return", "if try", "if !try"):
         if not re.fullmatch(r"\w+(\s*,\s*\w+)*\s*:?=", prefix):
             raise ValueError("stage the editing expression before this call")
