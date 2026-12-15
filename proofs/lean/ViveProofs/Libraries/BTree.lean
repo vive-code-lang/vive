@@ -7,7 +7,7 @@ import ViveProofs.Libraries.BTree.Into.Capture
 `BTree.certify files root` checks every retained `btree_get_key_value`,
 `btree_get`, `btree_copy`, `btree_set_get`, `btree_bound` and `btree_set_bound`,
 first and last readers for maps and sets, cursors, shared ranges,
-iterators, filters, append, endpoint pops and tickets in the selected graph.
+iterators, filters, append, erasure and tickets in the selected graph.
 `Verified.found` recovers the worker,
 its concrete key and payload types, its comparison procedure, and
 the order granted to that key by the source declarations.
@@ -230,8 +230,17 @@ unchanged. Otherwise the worker transfers the original first or
 last pair (only its key for sets), shrinks an empty internal root
 and puts the vacated slot on the free list. `Pages.Taken`
 preserves the other bindings at their sparse addresses and
-restores the same invariant for the next operation. Keyed
-removal remains a separate obligation.
+restores the same invariant for the next operation.
+
+`Verified.remove` and `Remove.remove` cover keyed removal.
+Each page scan compares the query under the declared key order.
+An internal hit can move a predecessor or successor into the
+separator, or merge and descend. The pair and key operations
+transfer the original resident, even when a tied query has a
+different representation. Returning just the value releases the
+stored key. On a miss, `Pages.Missed` retains the original
+store and free-slot chain. A miss can still rebalance the
+index, recycle pages and shrink the root.
 
 `Into.Verified.projected` includes the consuming set, key and
 value projections. `Into.Projection.history` transfers the

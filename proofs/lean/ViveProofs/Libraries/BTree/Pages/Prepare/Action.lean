@@ -8,21 +8,29 @@ namespace ViveProofs.Libraries.BTree.Pages.Prepare
 open Resident.Stable (Indices)
 variable {x : Site} {c : Window} {l r : Row} {w u : Indices} {back : Bool}
 
-theorem merged (s : Neighbors w x c h l k r) (g : Merge.Merged x c h l k r w u free)
+theorem joined (s : Neighbors w x c h l k r) (g : Merge.Merged x c h l k r w u free)
     (a : l.count=4) (b : r.count=4) :
-    post w x.parent h (c.wrap (x.pair l k r)) (Lend.pos x back) free m true
-      (fields u x.parent (Lend.pos x back) x.right x.left) m := by
+    Descent w u x.parent h (c.wrap (x.pair l k r)) (c.wrap (.one (Merge.child x l k r)))
+      (Lend.pos x back) c.left.count free x.right [x.right] := by
   let t := Merge.child x l k r
   obtain ⟨addr,lo,hi⟩ := single c t
   have next : ((c.wrap (.one t)).child c.left.count).addr = x.left := by rw [addr];rfl
   have size : t.slots.length=l.slots.length+1+r.slots.length := by
     simp [t,Merge.child,Row.part];omega
-  refine ⟨u,c.wrap (.one t),c.left.count,x.right,[x.right],rfl,by rw [next],rfl,g.parent,
+  change Descent _ _ _ _ _ (c.wrap (.one t)) _ _ _ _ _
+  refine ⟨g.parent,
     by simp [Row.count],?_,?_,Merge.order,?_,?_,g.custody⟩
   · rw [next,g.joined.hdr.count,Row.count_join,a,b];decide
   · simp only [Window.count,Row.count,Site.pair];omega
   · rw [lo,lower s.pos];split <;> omega
   rw [hi,upper s.pos,size];split <;> omega
+
+theorem merged (s : Neighbors w x c h l k r) (g : Merge.Merged x c h l k r w u free)
+    (a : l.count=4) (b : r.count=4) :
+    post w x.parent h (c.wrap (x.pair l k r)) (Lend.pos x back) free m true
+      (fields u x.parent (Lend.pos x back) x.right x.left) m := by
+  let t := Merge.child x l k r
+  exact ⟨u,c.wrap (.one t),c.left.count,x.right,[x.right],rfl,by rw [(single c t).1];rfl,rfl,joined s g a b⟩
 
 theorem borrowed (s : Neighbors w x c h l k r) (width : w.size < UInt64.size)
     (four : w.map (Lend.child x back)=4) (live : 4 < Lend.count x back w) (done : Lend.result x back w u) :
