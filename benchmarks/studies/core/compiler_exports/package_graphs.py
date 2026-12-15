@@ -176,44 +176,51 @@ def probes(shape, size, delta):
         yield (2,), delta if shape == 'fanout' else delta + 2
 
 
+def build(core, work, cache, library):
+    phase = 'build' if library else 'check'
+    if core.is_dir():
+        command = [sys.executable, core / 'tools/packages/build.py']
+        env = dict(os.environ, VIVE_PACKAGE_CORE=str(core / '.lake/build/bin/packageCore'))
+    else:
+        command = [core, 'package']
+        env = os.environ
+    command.extend([phase, work, '--cache', cache])
+    if library:
+        command.extend(['-o', library])
+    stats, clocks = measure(command, env)
+    return dict(phase=phase, **clocks, check_seconds=stats['check_seconds'],
+                plan_seconds=stats.get('plan_seconds'),
+                **{k:len(stats[k]) for k in ('checked','reused','planned','optimized','objects') if k in stats})
+
+
+def verify(library, entries, shape, size, delta):
+    word = ctypes.c_uint64
+    lib = ctypes.CDLL(str(library))
+    for name in entries:
+        call = getattr(lib, 'vive_' + name)
+        call.restype = ctypes.c_bool
+        for args, expected in probes(shape, size, delta):
+            call.argtypes = [word] * len(args) + [ctypes.POINTER(word)]
+            value = word(19)
+            ok = call(*args, value)
+            want = (False, 19) if expected is None else (True, expected)
+            assert (ok, value.value) == want, (library, name, args, ok, value.value, want)
+
+
 def edits(work, shape, size, count, tools, *, admit_only=False):
     entries, src = native_source(shape, size)
     (work / 'vive.toml').write_text('[package]\nlanguage="1"\nname="measure"\nversion="1"\n[exports]\n' +
                                     ''.join(f'{n}="vive_{n}"\n' for n in entries))
     rows = []
-    word = ctypes.c_uint64
     for i in range(count + 1):
         delta = 7 + i % 2
         (work / 'lib.vive').write_text(src.replace(' 7\n', f' {delta}\n'))
         for arm in (tools if i % 2 else reversed(tools)):
             library = work / arm / str(i) / 'client.so'
-            phase = 'check' if admit_only else 'build'
-            core = tools[arm]
-            if core.is_dir():
-                command = [sys.executable, core / 'tools/packages/build.py']
-                env = dict(os.environ, VIVE_PACKAGE_CORE=str(core / '.lake/build/bin/packageCore'))
-            else:
-                command = [core, 'package']
-                env = os.environ
-            command.extend([phase, work, '--cache', work / arm / 'cache'])
+            stats = build(tools[arm], work, work / arm / 'cache', None if admit_only else library)
+            rows.append(dict(arm=arm, edit=i, **stats))
             if not admit_only:
-                command.extend(['-o', library])
-            stats, clocks = measure(command, env)
-            rows.append(dict(arm=arm, edit=i, phase=phase, **clocks, check_seconds=stats['check_seconds'],
-                             plan_seconds=stats.get('plan_seconds'),
-                             **{k:len(stats[k]) for k in ('checked','reused','planned','optimized','objects') if k in stats}))
-            if admit_only:
-                continue
-            lib = ctypes.CDLL(str(library))
-            for name in entries:
-                call = getattr(lib, 'vive_' + name)
-                call.restype = ctypes.c_bool
-                for args, expected in probes(shape, size, delta):
-                    call.argtypes = [word] * len(args) + [ctypes.POINTER(word)]
-                    value = word(19)
-                    ok = call(*args, value)
-                    want = (False, 19) if expected is None else (True, expected)
-                    assert (ok, value.value) == want, (arm, i, name, args)
+                verify(library, entries, shape, size, delta)
     return dict(size=size, exports=len(entries), samples=rows)
 
 
