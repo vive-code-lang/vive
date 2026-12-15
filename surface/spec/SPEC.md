@@ -842,11 +842,15 @@ braces in composed names and for a binder declared as `{name}`.
 It normalizes operator spacing and reads
 literal row groups before displaying a selector. Literal cells keep
 their spelling because a cell can supply part of a generated name.
-A known collection contributes its `rows`. The report includes a fixed
-earlier sibling’s rows in a later selection. If a branch or supplied
-name can shadow the file catalog, the report includes dependent
-reads through either collection. A collection passed through a
-loop retains its caller’s scope. Cells and field spreads
+A known collection contributes its `rows`. The selector retains
+`(..)` for product fields. A fixed earlier sibling supplies those
+rows only when it has the selected kind. A sibling alias can refer to
+another product declared before the selector. Its type arguments can
+choose the product. Names inside a provider's own alias keep their
+original scope. If a branch or supplied name can shadow the file
+catalog, the report includes dependent reads through either collection.
+Aliases from separate branches can contribute several possible layouts.
+A collection passed through a loop retains its caller’s scope. Cells and field spreads
 follow declaration order. Array dimensions can use a later catalog
 from the same invocation. Inputs can supply `codes`, `columns` or
 a catalog option. For each schema the caller can select, a bare member
@@ -2553,7 +2557,7 @@ evaluation, refusal and publication.
 For `each`, `all` or `any`, one [static selection](#s-frame-003)
 can supply the entire column. It MUST produce at least two rows.
 The expression after `=>` supplies one operand per row in selection
-order. For example, `each [static for field in Point => p.{field}]`
+order. For example, `each [static for field in Point(..) => p.{field}]`
 selects fields in declaration order. An `each` inside a selected
 expression uses the same destination position and width as the enclosing
 assignment. The ordinary evaluation and refusal rules apply to each
@@ -4232,7 +4236,7 @@ in fragments and declaration families, including nested loops. Type names
 keep their origin in local functions and the inputs and results of indexed edits. A name
 selected from a record, code family or static table has the scope of the
 selector, including a protected name such as `` `Widths` ``. For
-example, `expand AcquireEmpty(Selection)` supplies the fields of
+example, `expand AcquireEmpty(Selection(..))` supplies the fields of
 `Selection` as caller places. If a family parameter defaults to a private
 table name, a type selected with that default resolves in the defining file.
 If the client passes a table name, the selected type resolves in the client's
@@ -4360,20 +4364,25 @@ The [package](../../core/design/packages.md#compute-a-shared-byte-array-at-build
 supplies the symbol and extent. Ordinary byte access, subview and loan
 rules apply. A capture creates no new return lifetime.
 
-`static for field in Limits` visits a visible product in field order.
+`static for field in Limits(..)` visits a visible product in field order.
 A logical body can select a record declared later in its file.
 A declaration loop or a projection into `static codes` or `static table`
 can use an imported product or one already declared in the file.
-`static for (field, index) in Limits` also binds the zero-based position. Write the declaration name
-even for a generic record. Its field names are independent of type
-arguments. Substituted accesses use the types and permissions of their
-actual places. Enumeration does not reveal private layouts, select a
-variant case, or inspect a type parameter. A named table or code family
-takes precedence over product fields. The binders must fit the selected
-collection. A table and a code family of the same name are ambiguous.
+`static for (field, index) in Limits(..)` also binds the zero-based
+position. Write the declaration name even for a generic record. Type
+arguments do not affect the field names. Substituted accesses use the
+types and permissions of their actual places. Enumeration cannot reveal
+private layouts, select a variant case or inspect a type parameter.
+A name without `(..)` selects a table or code family. Adding a catalog
+with the product’s name cannot redirect a field selection. Both forms
+accept qualified names. A syntax input or a cell in a static list or
+table can supply the whole selector, including `(..)`. The binders
+must fit each selected collection.
+A table and a code family of the same name are ambiguous.
 In the [pixel example](../../core/spec/examples/static-named-rows.vive),
-the product takes its field names from the table. The declaration loop,
-initializer and statement loop all read the table’s weights.
+the product takes its field names from the table. The declaration loop
+visits both `Pixel` for weights and `Pixel(..)` for positions. The
+statement loop uses each field’s position to read its weight.
 
 Static queries and constant set members follow the same lexical rule
 as annotations. A type name passed to an imported family belongs
@@ -4386,9 +4395,10 @@ binding at that row. Later output cannot redirect it. The scope ends
 with the call. Each copy of `instantiate` in a module loop starts a
 separate call. A generated procedure body or array dimension can refer
 to a declaration that appears later within its own call.
-Neither `T.bit_width` nor `static for field in T` can inspect a
+Neither `T.bit_width` nor `static for field in T(..)` can inspect a
 procedure's open type parameter `T`.
 [Procedure lookup](../../proofs/lean/ViveProofs/Parser/Layout/Origin.lean) ·
+[Named row syntax](../../proofs/lean/ViveProofs/Parser/Family/Grammar/Static.lean) ·
 [Field origin and order](../../proofs/lean/ViveProofs/Parser/Family/Table.lean) ·
 [Catalog selection](../../proofs/lean/ViveProofs/Codes/Access.lean) ·
 [Ordered expansion](../../proofs/lean/ViveProofs/Parser/Family/Composed/Reader.lean)
@@ -4465,7 +4475,7 @@ position without binding a name. It may repeat. Named columns must
 be distinct. These rules apply in declarations, derived code tables
 and procedure bodies. Each row still has the full declared width.
 
-For example, `static for {field} in Limits` followed by
+For example, `static for {field} in Limits(..)` followed by
 `target.{field} = field` assigns the caller's value named `field` to
 each selected member. The [field operations](../SYNTAX.md#visit-and-copy-record-fields)
 use braced loop parameters to preserve names supplied by the caller.

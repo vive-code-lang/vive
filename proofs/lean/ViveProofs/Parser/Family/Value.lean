@@ -151,22 +151,45 @@ theorem private_selector (root : Vive.Surface.Token) (suffix : String) (nonempty
   unfold Frame.Family.placePath Vive.Surface.Token.placeKey
   split <;> simp_all
 
+def Opened (s : Cursor) (product : Bool) (t : Cursor) :=
+  if product then
+    (token s).text = "(" ∧ (token (advance s)).text = ".." ∧
+      (token (advance (advance s))).text = ")" ∧ advance (advance (advance s)) = t
+  else ((token s).text ≠ "(" ∨ (token (advance s)).text ≠ "..") ∧ s = t
+
+theorem opened_iff : Reads Frame.Family.opened s product t ↔ Opened s product t := by
+  have next : token s 1 = token (advance s) := rfl
+  by_cases left : (token s).text = "(" <;> by_cases dots : (token (advance s)).text = ".." <;>
+    cases product <;> simp [Frame.Family.opened,Opened,next,left,dots,and_assoc,exists_and_left]
+
+theorem Opened.span (h : Opened s product t) : Span s t := by
+  unfold Opened at h
+  split at h
+  · rw [←h.2.2.2]
+    exact (Span.advance.trans .advance).trans .advance
+  · rw [←h.2]
+    exact .refl
+
 def Qualified (root : Vive.Surface.Token) (bare : Bool) (stem : String) (s : Cursor) (value : String) (t : Cursor) :=
   if (token s).text = "::" then
     ∃ member u, MemberKey stem (advance s) member u ∧ Indices bare member u value t
-  else ∃ path, Indices bare stem s path t ∧ Frame.Family.placePath root path = value
+  else Opened s true t ∧ stem ++ "(..)" = value ∨
+    Opened s false s ∧ ∃ path, Indices bare stem s path t ∧ Frame.Family.placePath root path = value
 
 theorem qualified_iff : Reads (Frame.Family.qualified root stem bare) s v t ↔ Qualified root bare stem s v t := by
+  simp only [Frame.Family.qualified,Qualified,reads_bind]
   by_cases cp : (token s).text = "::" <;>
-    simp [Frame.Family.qualified,Qualified,cp,indices_iff,memberKey_iff,reads_ite,and_assoc,exists_and_left]
+    simp [cp,indices_iff,memberKey_iff,opened_iff,Opened,reads_ite,and_assoc,exists_and_left,or_comm]
+  rw [and_comm (a := stem ++ "(..)" = v)]
 
 theorem Qualified.span (q : Qualified root bare stem s v t) : Span s t := by
   unfold Qualified at q
   split at q
   · obtain ⟨_,_,member,path⟩ := q
     exact Span.advance.trans (member.span.trans path.span)
-  · obtain ⟨_,path,_⟩ := q
-    exact path.span
+  · rcases q with ⟨opening,_⟩ | ⟨_,_,path,_⟩
+    · exact opening.span
+    · exact path.span
 
 abbrev Quoted := Vive.Core.ByteLiterals.quoted
 /-- A declaration can erase a stored width only after checking its

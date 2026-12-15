@@ -101,7 +101,7 @@ def reviewInputs (units : List Unit) (templates : Surface.Package.Templates)
   let headers ← files.headerScopes [] types forms {} (fun file => (names.getD file {}).catalog (.pure codes))
   let frameImports : _ → Source.FrameInterface := fun file =>
     {calls,shapes := data.shapes,inputs? := (headers file).inputs?}
-  return {files with readerInputs? := some ⟨headers,{}⟩,frameImports := names.map fun file _ => frameImports file}
+  return {files with readerInputs? := some ⟨headers,{},data.shapes⟩,frameImports := names.map fun file _ => frameImports file}
 
 /-- Declarations, aliases and explicit import selections all come from
     the file reader. Imported type layouts remain keyed by exact symbol. -/

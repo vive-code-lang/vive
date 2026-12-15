@@ -2,15 +2,16 @@ static table Pixel
   red 7, blue 11
 record Pixel repr C ..Pixel:u8 derive copy forget
 
-static for (channel, weight) in Pixel
-  fn {channel}():word => weight
+static for role source in [weight Pixel, slot Pixel(..)]
+  static for (channel, n) in source
+    fn {channel}_{role}():word => n
 
 pub fn main():word
   color := Pixel(2, 3)
   weights:word[2] := [static for (_, n) in Pixel => n]
-  guard weights[0] == red()?
-  guard weights[1] == blue()?
+  guard weights[red_slot()?] == red_weight()?
+  guard weights[blue_slot()?] == blue_weight()?
   total := 0
-  static for (channel, weight) in Pixel
-    total += word(color.{channel}) * weight
+  static for (channel, i) in Pixel(..)
+    total += word(color.{channel}) * weights[i]
   return total

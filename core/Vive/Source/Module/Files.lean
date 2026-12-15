@@ -19,6 +19,7 @@ abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
 structure ReaderInputs where
   bindings : String → HeaderBindings
   imports : Std.HashMap String Surface.Frame.Codes
+  layouts : Surface.Frame.RecordShapes
 
 structure Files where
   /-- Lexical inputs in visitation order. -/

@@ -282,7 +282,7 @@ pub static codes Rows columns rank:word
         for source, line, reason in [
             (projection, 4, "row_{missing}"),
             ("pub codes Rows columns rank:u8\n  Key 300\n", 2, "does not fit u8"),
-            ("pub record Rows ..Missing:word derive copy forget\n", 1, "unknown code family or record"),
+            ("pub record Rows ..Missing:word derive copy forget\n", 1, "unknown table or code family"),
         ]:
             with self.subTest(reason=reason):
                 provider.write_text(source)

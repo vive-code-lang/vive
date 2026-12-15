@@ -47,42 +47,38 @@ theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows)
   rw [←Array.length_toList,←Array.getElem?_toList,same]
   simp [count,width,arity,nameAt,Array.mkEmpty,Array.emptyWithCapacity,-List.length_tail]
 
-def Members (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat)
-    (rows : Array (Array String)) :=
-  (∃ group, scope.codes.group? name = some group ∧
-    if tuple then Frame.CodeColumns.bindings scope.codes group n = .ok rows
-    else rows = group.members.map (fun (word,_) => #[word])) ∨
-  (scope.codes.group? name = none ∧
-    ∃ fs, scope.fields? name = some fs ∧
-    (tuple = true → n = 2) ∧ rows = Frame.Family.fieldRows fs tuple)
-
-theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok rows ↔
-    Members scope name tuple n rows := by
-  unfold Frame.Family.Scope.memberRows Members
-  cases scope.codes.group? name with
-  | some group => cases tuple <;> simp [eq_comm]
-  | none =>
-    cases scope.fields? name with
-    | none => simp
-    | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
-
 def NamedTable (scope : Frame.Family.Scope) (key : String) (width : Nat) (rows : Array (Array String)) :=
   ∃ t, scope.codes.namedRows? key = some (.table t) ∧ scope.codes.group? key = none ∧
     t.width = width ∧ t.rows = rows
 
-def Contents (scope : Frame.Family.Scope) (key : String) (pair : Bool) (width : Nat) (rows : Array (Array String)) :=
-  (scope.codes.namedRows? key = none ∧ Members scope key pair width rows) ∨ NamedTable scope key width rows
+/-- Only an opened selector reads a product. Bare selectors read the
+    catalog namespace and reject a table and code family of the same name. -/
+def Contents (scope : Frame.Family.Scope) (key : String) (tuple : Bool) (width : Nat)
+    (product : Bool) (rows : Array (Array String)) :=
+  if product then
+    ∃ fs, scope.fields? key = some fs ∧ (tuple = true → width = 2) ∧
+      rows = Frame.Family.fieldRows fs tuple
+  else NamedTable scope key width rows ∨ scope.codes.namedRows? key = none ∧
+    ∃ group, scope.codes.group? key = some group ∧
+      if tuple then Frame.CodeColumns.bindings scope.codes group width = .ok rows
+      else rows = group.members.map (fun (word,_) => #[word])
 
-theorem contents_iff : Frame.Family.Scope.rows scope name tuple n = .ok rows ↔
-    Contents scope name tuple n rows := by
+theorem contents_iff : Frame.Family.Scope.rows scope name tuple n product = .ok rows ↔
+    Contents scope name tuple n product rows := by
   unfold Frame.Family.Scope.rows Contents NamedTable
-  cases scope.codes.namedRows? name with
-  | none => simp [members_iff]
-  | some found =>
-    cases found with
-    | invalid _ => simp
-    | table t =>
-      cases scope.codes.group? name <;> by_cases w : t.width = n <;> simp [w]
+  cases product
+  · cases scope.codes.namedRows? name with
+    | none =>
+      cases scope.codes.group? name with
+      | none => cases scope.fields? name <;> simp
+      | some _ => cases tuple <;> simp [eq_comm]
+    | some found =>
+      cases found with
+      | invalid _ => simp
+      | table t => cases scope.codes.group? name <;> by_cases w : t.width = n <;> simp [w]
+  · cases scope.fields? name with
+    | none => simp
+    | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
 
 theorem NamedTable.checked (h : NamedTable scope key n rows) (mem : xs ∈ rows.toList) :
     xs.size = n ∧ ∀ x ∈ xs.toList, '\n' ∉ x.toList := by
@@ -124,15 +120,41 @@ theorem end_check {p : Parse α} :
   · rintro ⟨t,h,mark,next_⟩; exact ⟨v,t,h,mark,next_,rfl⟩
 
 def ResolvedRows (scope : Frame.Family.Scope) (name : String) (pair : Bool) (n : Nat)
-    (rows : Array (Array String)) :=
-  Contents scope (Vive.Source.labelPath (scope.collection name)) pair n rows
+    (product : Bool) (rows : Array (Array String)) :=
+  let value := scope.collection name
+  let fields := if product then some value else Frame.Family.openedName? value
+  Contents scope (Vive.Source.labelPath (fields.getD value)) pair n fields.isSome rows
 
-theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n = .ok rows ↔
-    ResolvedRows scope name pair n rows := contents_iff
+theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n product = .ok rows ↔
+    ResolvedRows scope name pair n product rows := contents_iff
+
+/-- A supplied field selector consumes one qualified name and its opening. -/
+theorem openedName_iff : Frame.Family.openedName? value = some name ↔
+    value.back = ')' ∧ ∃ ts root u t, lex "" value 1 = .ok ts ∧
+      Path {path := "",tokens := ts} root u ∧ Opened u true t ∧ t.tokenAt.text = "<eof>" ∧ root.text = name := by
+  simp [Frame.Family.openedName?,Option.bind_eq_some,guard,Vive.Core.Result.toOption_ok,Prod.exists,
+    finish_iff,reference_iff,opened_iff,and_assoc,exists_and_left]
+
+/-- Substitution may have packed the whole selector into the literal cell. -/
+def RowPath (s : Cursor) (name : Token) (t : Cursor) :=
+  if Frame.Family.pathCell (token s).text true then token s = name ∧ advance s = t
+  else Path s name t
+
+theorem rowPath_iff : Reads (Frame.Family.rowPath (token s)) s name t ↔ RowPath s name t := by
+  unfold RowPath Frame.Family.rowPath
+  split <;> simp [reference_iff]
+
+theorem RowPath.span (h : RowPath s name t) : Span s t ∧ s.pos < t.pos := by
+  unfold RowPath at h
+  split at h
+  · rw [←h.2]
+    exact ⟨.advance,Nat.lt_succ_self _⟩
+  · exact h.span
 
 def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
-  (token s).text ≠ "[" ∧ ∃ name, Path s name t ∧ ResolvedRows (scope.atSite name.toSite) name.text (tuple || arity > 1) arity rows
+  (token s).text ≠ "[" ∧ ∃ name u product, RowPath s name u ∧ Opened u product t ∧
+    ResolvedRows (scope.atSite name.toSite) name.text (tuple || arity > 1) arity product rows
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -146,21 +168,29 @@ theorem table_iff : Reads (Frame.Family.table scope tuple n) s rows t ↔ Table 
     by_cases bracket : (token s).text = "["
     · simp [ByName,bracket,literal_iff,and_assoc,exists_and_left]
     · simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
-      simp [bracket,ByName,Literal,ItemLiteral,and_assoc,exists_and_left,reference_iff,←resolvedRows_iff]
-      apply exists_congr
-      intro name
-      cases (env.atSite name.toSite).boundRows name.text (tuple || n > 1) n <;> simp [eq_comm,and_comm]
+      simp [-Bool.exists_bool,bracket,ByName,Literal,ItemLiteral,and_assoc,exists_and_left,rowPath_iff,opened_iff,←resolvedRows_iff]
+      refine exists_congr fun name => exists_congr fun u => and_congr_right fun _ => exists_congr fun product => ?_
+      cases (env.atSite name.toSite).boundRows name.text (tuple || n > 1) n product <;> simp [eq_comm,and_comm]
       simp only [and_assoc,exists_eq_left']
 
 theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
-  rcases h with lit | ⟨_,_,_,_,path,_⟩
+  rcases h with lit | ⟨_,_,_,_,_,_,path,tail,_⟩
   · exact lit.span positive
-  · exact path.span
+  · exact ⟨path.span.1.trans tail.span,Nat.lt_of_lt_of_le path.span.2 tail.span.2⟩
 
-private theorem Contents.width (h : Contents scope name tuple n rows) (single : tuple = false → n = 1)
+private theorem Contents.width (h : Contents scope name tuple n product rows) (single : tuple = false → n = 1)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with ⟨_,⟨_,_,shape⟩ | ⟨_,fs,_,arity,rfl⟩⟩ | table
-  case inr => exact (table.checked present).1
+  unfold Contents at h
+  split at h
+  · obtain ⟨fs,_,arity,rfl⟩ := h
+    obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp present)
+    rw [fieldRow_at] at hit
+    obtain ⟨⟨_,_⟩,_,rfl⟩ := Option.map_eq_some.mp hit
+    cases tuple
+    · exact (single rfl).symm
+    · exact (arity rfl).symm
+  rcases h with table | ⟨_,_,_,shape⟩
+  · exact (table.checked present).1
   · cases tuple
     · simp only [Bool.false_eq_true,↓reduceIte] at shape
       subst rows
@@ -169,16 +199,10 @@ private theorem Contents.width (h : Contents scope name tuple n rows) (single : 
       exact (single rfl).symm
     · obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp present
       exact ((bindings_shape shape).2 i xs (by simpa using hit)).1
-  · obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp present)
-    rw [fieldRow_at] at hit
-    obtain ⟨⟨_,_⟩,_,rfl⟩ := Option.map_eq_some.mp hit
-    cases tuple
-    · exact (single rfl).symm
-    · exact (arity rfl).symm
 
 theorem Table.width (h : Table scope tuple n s rows t) (positive : 0 < n)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with lit | ⟨_,_,_,_,_,contents⟩
+  rcases h with lit | ⟨_,_,_,_,_,_,_,_,contents⟩
   · obtain ⟨_,_,row⟩ := lit.row present
     exact row.1
   · dsimp only [ResolvedRows] at contents

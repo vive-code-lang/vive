@@ -34,7 +34,7 @@ structure ProductInputs where
   types : TypeNames
   inputs : List ProductSource := []
   mayReadCatalog : Bool := false
-  owners : Std.TreeMap String (String × ProductSource × Option Source.Rows.HeaderRow) := {}
+  owners : Std.TreeMap String (String × ProductSource × Source.Rows.HeaderRow) := {}
 
 private def aliasRow (row : Source.Rows.HeaderRow) :=
   Source.RowHead.begins (Source.RowHead.bare row.slice) ["type"]
@@ -47,8 +47,7 @@ def ProductInputs.add (p : ProductInputs) (path : String) (e : Expansion)
   let input : ProductSource := ⟨path,e,data.nominal,offset⟩
   let mut owners := p.owners
   for (n,_,row) in data.nominal do
-    let row? := if aliasRow row then none else some row
-    owners := owners.insert (p.types.getD n n) (n,input,row?)
+    owners := owners.insert (p.types.getD n n) (n,input,row)
   return {p with owners,mayReadCatalog,inputs := input :: p.inputs}
 
 /-- Repeated copies read a layout once from their common lexical scope. -/
@@ -66,60 +65,70 @@ def aliasLayout (scope : Thunk Source.Headers.Products) (name : String) :=
   let alias := (calls.layoutScope? shapes).bind (·.alias? key)
   alias.bind (calls.aliasShape? shapes key) <|> shapes.declared? name
 
-private def referencedTypes : Core.TypeExpr → List String
+private def referencedTypes (bound : List String) : Core.TypeExpr → List String
   | .integer _ => []
-  | .array _ t => referencedTypes t
-  | .app n args => Core.TypeExpr.nominalKey n :: args.flatMap referencedTypes
+  | .array _ t => referencedTypes bound t
+  | .app n args => if bound.contains n then [] else
+      Core.TypeExpr.nominalKey n :: args.flatMap (referencedTypes bound)
 
-private def aliasUses (row : Source.Line) : List String :=
-  match row.words with
-  | ["type",_,"=",ty] => (Core.TypeExpr.read ty).toOption.elim [] referencedTypes
-  | _ => []
+def aliasInputs? : List String → Option (List String)
+  | ["type",lhs,"=",ty] => do
+    let args ← if lhs.back == '>' then (Core.declaredName lhs).toOption.map Prod.snd else some []
+    return referencedTypes args (← (Core.TypeExpr.read ty).toOption)
+  | _ => none
 
-private def withAliasDependencies (prior current : Callables) : Callables :=
-  let roots := current.aliases.flatMap aliasUses
-  let find? := fun n => (prior.typeOrigins[n]?.bind List.head?).filter fun row =>
-    row.words.head? matches some "type" | some "domain"
-  let closure := Analysis.Reachable.foldFromRoots roots find? (fun row => .ok (row.elim [] aliasUses))
-    (fun (rows : List Source.Line) row => row.elim rows (· :: rows)) []
-  {current with aliases := current.aliases ++ (closure.toOption.map (·.value)).getD []}
+/-- Resolve each dependency against the declarations in force at this site.
+    Only reachable emitted layouts and provider aliases contribute. -/
+private def bindLayouts (prior : Source.Headers.Products)
+    (emitted : String → Option Source.Headers.Products) (keys : List String) : Source.Headers.Products :=
+  let find := fun name =>
+    let own? := emitted name
+    let calls := own?.elim prior.calls (·.calls)
+    let alias? := (calls.typeOrigins[name]?.bind List.head?).filter fun row =>
+      row.words.head? matches some "type" | some "domain"
+    (own?,alias?)
+  let add := fun (acc : Source.Headers.Products) (item : Option Source.Headers.Products × Option Source.Line) =>
+    let shapes := item.1.elim acc.shapes (acc.shapes.includeDirect ·.shapes)
+    let hosts := item.1.elim acc.calls.hostNames (fun src => src.calls.hostNames ++ acc.calls.hostNames)
+    let aliases := item.2.elim acc.calls.aliases (· :: acc.calls.aliases)
+    ({shapes,calls := {acc.calls with aliases,hostNames := hosts}} : Source.Headers.Products)
+  let initial := {prior with calls := {prior.calls with aliases := []}}
+  let found := (Analysis.Reachable.foldFromRoots keys find
+    (fun item => .ok ((item.2.bind fun row => aliasInputs? row.words).getD [])) add initial).toOption
+  let h := found.elim prior (·.value)
+  {h with calls := h.calls.bindAliases}
 
-def ProductInputs.index (p : ProductInputs) (codes : Codes) : Source.Headers.ProductIndex :=
+def ProductInputs.index (p : ProductInputs) (codes : Codes) : Source.Headers.ProductIndex := Id.run do
   let prior := codes.products.get
-  if p.inputs.isEmpty then prior else
+  let newest :: older := p.inputs | return prior
   let initial : Source.Headers.Products := {shapes := {prior.shapes with captured := {}}}
   let read := fun row (acc : Source.Headers.Products) (src : ProductSource) =>
     let e := src.image
     acc.read src.path src.rows p.types (fragmentScope codes e) e codes.issued.get true row src.offset
   let headers := prior.headers.map fun source => p.inputs.reverse.foldl (read none) source
-  let prepare := fun (h : Source.Headers.Products) => {h with calls := h.calls.bindAliases}
-  let aliases := headers.map prepare
-  -- Follow aliases into the earlier headers. A type argument can choose
-  -- which record supplies the fields of the final alias.
-  let single := fun src => prior.headers.map fun h =>
-    if h.calls.aliases matches [] | [_] then prepare (read none h src) else
-    let own := read none {h with calls := {h.calls with aliases := []}} src
-    prepare {own with calls := withAliasDependencies h.calls own.calls}
-  -- Adjacent selectors use the latest batch. Build an index of the earlier
-  -- batches only when several aliases can share a read of their source.
-  let earlier := Core.deferredIndex fun _ => p.inputs.foldl
-    (fun (xs : Std.HashMap Nat _) src => xs.insert src.offset (single src)) {}
-  let latest? := p.inputs.head?.map fun src => (src.offset,single src)
+  let emitted := fun (skip : Option Nat) key => do
+    let (_,src,row) ← p.owners[key]?
+    guard (skip != some src.offset)
+    return read (some row) {} src
+  -- Adjacent selectors share a prepared batch. If an alias names an
+  -- earlier declaration, bind it using the names in force here.
+  let batch := Core.deferredIndex fun _ =>
+    let base := prior.headers.get
+    let h := read none base newest
+    if older.isEmpty && base.calls.aliases.isEmpty then {h with calls := h.calls.bindAliases} else
+    let roots := newest.rows.toList.filterMap fun (n,_,row) =>
+      if aliasRow row then some (p.types.getD n n) else none
+    bindLayouts h (emitted (some newest.offset)) roots
   let lookup := fun key =>
     match p.owners[key]? with
     | none => initial.shapes.declared? key
-    | some (_,input,some row) => (read (some row) initial input).shapes.declared? key
-    | some (name,input,none) =>
-      let current := latest?.bind fun (offset,scope) =>
-        let source := if input.offset == offset then scope
-          else if input.rows.any (fun (other,_,row) => name != other && aliasRow row) then
-            earlier.get.getD input.offset (single input)
-          else single input
-        aliasLayout source key
-      current.filter (·.product.isSome) <|> aliasLayout aliases key
+    | some (_,input,row) =>
+      if !aliasRow row then (read (some row) initial input).shapes.declared? key
+      else if input.offset == newest.offset then aliasLayout batch key
+      else aliasLayout (.pure (bindLayouts prior.headers.get (emitted none) [key])) key
   -- A newly emitted name maps to itself until the file binds its symbols.
   let name? := fun key => prior.name? key <|> (p.owners[key]?.map Prod.fst).filter (· == key)
-  {shapes := {captured := p.types, indirect := some lookup}, headers,name?}
+  return {shapes := {captured := p.types, indirect := some lookup}, headers,name?}
 
 /-- Index only the rows emitted since the last projection. Field selectors
     are the only consumers that force the nominal index. -/

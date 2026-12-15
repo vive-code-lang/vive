@@ -11,6 +11,7 @@ from .templates import NAME, expand_name, parameter_tokens
 def _shadowed_fields(files, rows, scopes, catalogs, operands):
     reads = defaultdict(set, operands)
     arities = dict.fromkeys(operands, 1)
+    choices = defaultdict(set)
     for src in files.values():
         for s in src.selectors:
             pos = src.tokens[s["selector"]].start
@@ -19,18 +20,35 @@ def _shadowed_fields(files, rows, scopes, catalogs, operands):
         for pos, (_, name) in src.trace("syntax_read"):
             if (src, pos) in arities:
                 reads[src, pos].add(name)
-    if not reads:
+        for pos, ((path, _), (name, (width, product))) in src.trace("row_collection"):
+            key = src, pos
+            arities[key] = width
+            choices[key].add(((src.locate(path), name), product))
+    if not reads and not choices:
         return
     for site, (src, row) in rows.items():
         template = scopes.get(site)
         params = set(src.parameter_scopes.get(site, ()))
         if template:
             params.update(template.parameters)
-        if params or catalogs:
+        if params or catalogs or choices:
             for t in row:
                 names = reads.get((src, t.start))
-                if names and not names.isdisjoint(params | catalogs):
-                    yield src, t, names, params, template, arities[src, t.start]
+                kinds = choices.get((src, t.start), ())
+                products = {key for key, product in kinds if product}
+                if products:
+                    names = {name for (_, name), _ in kinds}
+                    if len(products) == len(kinds):
+                        written = NAME.match(src.text, t.start)
+                        end = written.end() if written else t.end
+                        src.replace(end, end, "(..)")
+                        products = set()
+                    elif template:
+                        # A literal type exported here may be read in each caller.
+                        other = {n for (_, n), field in kinds if not field}
+                        products.update((str(src.path), n) for n in names & (src.local_exports - other))
+                if names and (products or not names.isdisjoint(params | catalogs)):
+                    yield src, t, names, params, template, products, arities[src, t.start]
 
 
 def _symbol(raw):
@@ -94,7 +112,7 @@ def bind_fields(rows, scopes, selections, prefix):
     if not requests:
         return selected
     used = selections.taken
-    suffixes = ("_fields", "_field_values", *(f"_field_values_{n}" for n in range(3, max(r[-1] for r in requests) + 1)))
+    suffixes = ("_fields", "_field_names", "_field_values", *(f"_field_values_{n}" for n in range(3, max(r[-1] for r in requests) + 1)))
     while any(n.endswith(suffixes) for n in used):
         suffixes = tuple(s + "_" for s in suffixes)
     aliases, inputs = {}, {}
@@ -102,8 +120,9 @@ def bind_fields(rows, scopes, selections, prefix):
     def imports(src, names):
         return {name for name in names if (src, name) in owners}
 
-    def layout(src, pattern, names, params, width, before):
+    def layout(src, pattern, names, params, width, before, products):
         imported = imports(src, names)
+        fields = {name for owner, name in products if owner == str(src.path)}
         records = {}
         for name in names:
             site = src.bindings["syntax"].get(name)
@@ -112,10 +131,16 @@ def bind_fields(rows, scopes, selections, prefix):
                 owner, line, _ = src.authored(file, int(line), 1)
                 if entry := rows.get(f"{owner}:{line}"):
                     records[name] = entry[1]
-        if not (records.keys() & params or imported):
+        if len(names) == 1 and names & fields:
+            name, = names
+            src.bindings["used"].append(name)
+            if name in params:
+                name = layout(src, pattern, names, params, width, before, ()) or name
+            return name + "(..)"
+        if not (records.keys() & params or imported or names & fields):
             return
         # One record alias supports both forms. A projected table has a fixed width.
-        ending = suffixes[0] if names <= records.keys() | imported else suffixes[width - 1]
+        ending = suffixes[0] if not products and names <= records.keys() | imported else suffixes[width]
         for name in sorted(names):
             alias = name + ending
             if name in imported:
@@ -136,7 +161,7 @@ def bind_fields(rows, scopes, selections, prefix):
             if earlier := aliases.get((src, alias)):
                 aliases[src, alias] = min(at, earlier[0]), earlier[1]
                 continue
-            if name in records:
+            if name in records and not products:
                 row = records[name]
                 args = [p if p.isidentifier() and p != name else fresh(used, "Item")
                         for _, p in parameter_tokens([t.text for t in row], row)]
@@ -147,7 +172,8 @@ def bind_fields(rows, scopes, selections, prefix):
                 src.bindings["used"].append(name)
                 cells = ["member", "value", *(f"column{i}" for i in range(2, width))]
                 field = "member" if width == 1 else f"({', '.join(cells)})"
-                definition = f"static table {alias} =\n  static for {field} in {name}\n    {field}"
+                selector = name + "(..)" if name in fields else name
+                definition = f"static table {alias} =\n  static for {field} in {selector}\n    {field}"
             aliases[src, alias] = at, definition
         return (next(iter(names)) if len(names) == 1 else _symbol(pattern)) + ending
 
@@ -161,13 +187,13 @@ def bind_fields(rows, scopes, selections, prefix):
     def choose(src, raw, template, names, params, width, before, named=False):
         # A type selection leaves the provider's codes in scope. A newly
         # emitted table of the same name needs the earlier binding explicitly.
-        external = named and raw not in src.local_exports
+        external = (named or products) and raw not in src.local_exports
         literal = external or before and template and any(
             owners[c, name] != str(src.path) or name in c.local_exports
             for _, c, _, _ in template.instances for name in imports(c, names))
         if not template or (not literal and raw not in template.inputs and
                             not any(expand_name(raw, bs)[0] for _, _, bs, _ in template.instances)):
-            return layout(src, raw, names, params, width, before)
+            return layout(src, raw, names, params, width, before, products)
         choices, given = defaultdict(set), {}
         for call, _, bs, _ in template.instances:
             _, value = expand_name(raw, bs)
@@ -178,10 +204,19 @@ def bind_fields(rows, scopes, selections, prefix):
             pattern = _layout_argument(caller, row, template, raw) if parent or len(values) > 1 else raw
             if parent and pattern.startswith("{") and pattern.endswith("}") and pattern[1:-1] in parent.bound:
                 pattern = pattern[1:-1]
+            if products and len(values) > 1:
+                # One call runs for several caller rows. Carry the opening
+                # with its row so each binder can request its own width.
+                key = follow(caller, parent, values, caller.tokens.index(row[0]), pattern)
+                if key:
+                    given[call] = key
+                    continue
             if chosen := choose(caller, pattern, parent, values, params, width, row[0].line if before else None):
                 given[call] = chosen
-            elif external and raw in caller.bindings["syntax"]:
-                given[call] = raw
+            elif external:
+                name = next(iter(values)) if len(values) == 1 else raw
+                if name in caller.bindings["syntax"]:
+                    given[call] = name
         if given:
             key = id(template), raw, frozenset(given.items())
             if key not in inputs:
@@ -202,18 +237,21 @@ def bind_fields(rows, scopes, selections, prefix):
             for key in supplied - template.bound:
                 template.selection_uses.setdefault(key, set()).add(call)
 
-    def follow(index, raw, from_cell=False):
+    def follow(src, template, names, index, raw, from_cell=False):
         # A list may use each authored spelling to name a worker as well
         # as select a catalog. Carry the chosen binding beside it.
         ts = src.tokens
         loops = [s for s in reversed(src.selectors) if s["first"] <= index < s["stop"]]
         loop, field = next(((s, key) for s in loops for key in s["fields"]
-                            if key == raw or "{" + key + "}" in raw), (None, None))
+                            if key == raw or _symbol(key) in raw), (None, None))
         if not loop:
             values = names
             if from_cell:
                 actuals = [bs for _, _, bs, _ in template.instances] if template else [{}]
-                values = names.intersection(expand_name(raw, bs)[1] for bs in actuals)
+                supplied = [expand_name(raw, bs) for bs in actuals]
+                # A forwarded operand may still name a caller's loop binder.
+                if not any(bound and name not in names for bound, name in supplied):
+                    values = names.intersection(name for _, name in supplied)
             if values:
                 return choose(src, raw, template, values, params, width, before)
             return
@@ -240,7 +278,7 @@ def bind_fields(rows, scopes, selections, prefix):
             if raw not in (field, "{" + field + "}"):
                 values = {k: outer.get(v, v) for k, v in cells.items()}
                 cell = expand_name(raw, outer | values)[1]
-            entries.append((cell, follow(first, cell, from_cell=True)))
+            entries.append((cell, follow(src, template, names, first, cell, from_cell=True)))
         if not any(book for _, book in entries):
             return
         if template:
@@ -255,14 +293,14 @@ def bind_fields(rows, scopes, selections, prefix):
         values = [book or scoped(cell, template) for cell, book in entries]
         return columns.add(src, loop, fresh(used, field + "_catalog"), values)
 
-    for src, t, names, params, template, width in requests:
+    for src, t, names, params, template, products, width in requests:
         owners = catalogs | prior.get((src, t.start), {})
         raw = NAME.match(src.text, t.start)[0]
         # Pass a composed prefix once when each hidden import can keep its
         # name beside the selected type. A table emitted here takes that role.
         literal = names == {raw} and (not template or raw in template.inputs)
         composed = t.text.isidentifier() and raw.startswith(t.text + "{")
-        if names.isdisjoint(params) and (literal or composed):
+        if not products and names.isdisjoint(params) and (literal or composed):
             callers = {src}
             if template:
                 callers.update(c for _, c, _, _ in template.instances)
@@ -274,7 +312,7 @@ def bind_fields(rows, scopes, selections, prefix):
                 continue
         before = t.line if (src, t.start) in operands else None
         position = src.tokens.index(t)
-        target = follow(position, raw)
+        target = follow(src, template, names, position, raw)
         if target:
             # The selected owner consumes the whole operand, including its prefix.
             selected.add((src, t.start))

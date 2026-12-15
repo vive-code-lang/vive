@@ -83,6 +83,7 @@ OUTCOMES = {
     "family_captures": 308,
     "parameter_capture": 309,
     "field_binders": 35,
+    "reflected_rows": 1747,
     "field_reads": 411,
     "fixed_rows": 47,
     "fragment_bindings": 64,
@@ -919,6 +920,19 @@ def record_fields(work, draft, vive):
         assert main(["--write", str(source)], draft=draft, vive=vive) == 0
         assert run(vive, "run", source, "--entry", "run", "--inputs", "7", "true")["result"] == 8
 
+    # The library receives fields. The enclosing fragment still constructs a Pair.
+    copy = root / "copy"
+    copy.mkdir()
+    (copy / "vive.toml").write_text('[package]\nname="copy"\nversion="1"\n[dependencies]\n'
+                                   'std = { modules = ["record_fields"] }\n')
+    (copy / "lib.vive").write_text("record Pair a b:word derive copy forget\n"
+                                  "fragment Copy(q,p,Shape=Pair)\n  tmp := Shape(5,6)\n"
+                                  "  expand CopyFields(q,p,Shape)\n  q.a = tmp.a\n"
+                                  "fn main():word\n  p := Pair(1,2)\n  q := Pair(3,4)\n"
+                                  "  expand Copy(q,p)\n  return q.a *% 10 +% q.b\n")
+    assert main(["--write", str(copy)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", copy, "--entry", "main")["result"] == 52
+
     # The generated product and imported catalog have the same spelling.
     provider = """codes Color = silver=7 gold=11
 codes Weight = grain=7
@@ -1009,6 +1023,19 @@ fn total():word
     assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", source, "--entry", "main")["value"] == 42
     assert main(["--write", str(source)], draft=draft, vive=vive) == 0
     assert run(vive, "run", source, "--entry", "main")["result"] == 42
+
+    # Each caller selects the provider's fields, then its own product or code family.
+    (root / "count.vive").write_text("record Header x y:word derive copy forget\n"
+                                     "fragment Count(dst, suffix)\n  static for name in [Header P{suffix}]\n"
+                                     "    static for (field, value) in name\n      dst +%= value +% 1\n")
+    for owner, definition in [("pair", "record Pair x y:word derive copy forget"),
+                              ("tags", "codes Pair = A=2 B=5 C=8")]:
+        (root / f"{owner}.vive").write_text(f"imports count\n{definition}\nfn {owner}():word\n"
+                                           "  n := 0\n  Count(n, air)\n  return n\n")
+    source.write_text("imports pair tags\nfn main():word => pair()? *% 100 +% tags()?\n")
+    assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", source, "--entry", "main")["value"] == 621
+    assert main(["--write", str(source)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", source, "--entry", "main")["result"] == 621
 
 
 def code_columns(work, draft, vive):

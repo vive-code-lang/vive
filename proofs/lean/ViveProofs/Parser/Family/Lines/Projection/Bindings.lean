@@ -128,25 +128,30 @@ theorem fields (read : Vive.Surface.Frame.Family.declaredFields? codes site key 
   have single := name ((Grammar.Lexical.name_iff _ true).mp (valid _ (List.mem_of_getElem? hit)))
   cases indexed <;> simp [Written,single,number i]
 
-theorem byName (h : ByName { codes, bindings? } pair n s rows t)
+private theorem contents (bound : Contents (({codes,bindings?} : Vive.Surface.Frame.Family.Scope).atSite site) key pair n product rows)
     (books : Books codes) :
     ∀ vs ∈ rows.toList, Written vs.toList := by
-  obtain ⟨_,name,_,bound⟩ := h
-  dsimp only [ResolvedRows] at bound
-  obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,hit,_,rfl⟩⟩ | lit := bound
-  case inr => exact fun _ v => (lit.checked v).2
-  rotate_left
-  · unfold Vive.Surface.Frame.Family.Scope.fields? at hit
+  unfold Contents at bound
+  split at bound
+  · obtain ⟨_,hit,_,rfl⟩ := bound
+    unfold Vive.Surface.Frame.Family.Scope.fields? at hit
     split at hit
     · exact fields hit _
     · simp [Vive.Surface.Frame.Family.Scope.atSite] at hit
-  have ok := (books.atSite name.toSite).1 _ g found
+  obtain lit | ⟨_,g,found,read⟩ := bound
+  · exact fun _ v => (lit.checked v).2
+  have ok := (books.atSite site).1 _ g found
   split at read
   · exact tuple read ok
   rw [read,Array.toList_map]
   intro v mem
   obtain ⟨⟨name,_⟩,hit,rfl⟩ := List.mem_map.mp mem
   simpa [Written] using ok.names _ hit
+
+theorem byName (h : ByName { codes, bindings? } pair n s rows t) (books : Books codes) :
+    ∀ vs ∈ rows.toList, Written vs.toList := by
+  obtain ⟨_,_,_,_,_,_,bound⟩ := h
+  exact contents bound books
 
 end Projection
 

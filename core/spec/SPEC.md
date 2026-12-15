@@ -315,8 +315,9 @@ rule when `:` starts the next line. Use `read({field}: value)` to select
 the label. For an input group `..r:Row`, `r.{field}: value` names
 one of the group's flattened inputs.
 
-A static selection uses a named table or code family before reflecting
-product fields. Backticks preserve the table’s name, including hyphens,
+A bare name selects a table or code family. Add `(..)` to select
+product fields. A row cell can carry either selector into a nested
+loop. Backticks preserve the table’s name, including hyphens,
 in declarations, imports and selections. A table and code family of
 the same name are ambiguous.
 The [pixel example](examples/static-named-rows.vive) uses the table
@@ -663,11 +664,11 @@ declared type. [Template rules](../../surface/spec/SPEC.md#expand-declarations-a
 An imported [declaration family](../../surface/spec/SPEC.md#expand-declarations-at-compile-time) carries the logical word arithmetic mode at its definition. A declaration loop records each generated member at its defining location. Names from a record, code family or static table have the selector’s scope, even if its first component uses backticks. A directive within the family changes the mode for subsequent declarations in that instance. The importing module then resumes its own mode. A statement fragment inherits the mode of its expanding procedure. These choices determine the checked or wrapping operations in the generated Core body. In a generated catalog, the enclosing selector binds names in a fragment’s supplied rows before they enter its `..body` splice. Core receives the resulting ordinary members and cells.
 
 A [package template](../design/packages.md#publish-source-templates)
-can accept a literal list of rows. A logical procedure can also name
-a visible product in a static field loop, with an optional zero-based
-field index. Expansion produces ordinary operations in field order
-and keeps the owning procedure’s refusal edges. No runtime type
-description or dispatch table is required. [Field operations](../../surface/SYNTAX.md#visit-and-copy-record-fields)
+can accept a literal list of rows. In a logical procedure,
+`static for field in Row(..)` visits a visible product's fields.
+`(field, index)` adds a zero-based index. Expansion produces ordinary
+operations in field order and keeps the procedure’s refusal edges.
+No runtime type description or dispatch table is required. [Field operations](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 A file can declare Core procedures and indented Surface functions. Each function lowers to a Core procedure with an entry frame and two exits. File imports resolve relative to the declaring file. A module import such as `import std.search as s` selects the [installed library](../../surface/spec/SPEC.md#s-module-001) when the package provides no replacement. An optimizer snapshot retains the selected source files and import edges. Importing a module grants no native capability. [Entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
 

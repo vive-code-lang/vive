@@ -1543,12 +1543,58 @@ pub family Build flag=1
     assert capture(fields.replace("Blue=4", "Blue=6"))["templates"] == old
     record = """record Point x y:u8 derive copy forget
 pub family Make name
-  static for field i in Point
+  static for field i in Point(..)
     pub fn {field}():word => i
 """
-    old = capture(record)["templates"]
-    assert capture(record.replace("x y:u8", "y x:u8"))["templates"] != old
-    assert capture(record.replace("x y:u8", "x y:word"))["templates"] == old
+    default = record.replace("Make name", "Make name source=Point(..)").replace("in Point(..)", "in source")
+    pattern = default.replace("source=Point(..)", "suffix source=P{suffix}(..)")
+    sibling = record.replace("  static for", "  codes Point = Z\n  static for")
+    for reflected in (record, default, pattern, sibling):
+        old = capture(reflected)["templates"]
+        assert capture("codes Point = Z\n" + reflected)["templates"] == old
+        assert capture(reflected.replace("x y:u8", "y x:u8"))["templates"] != old
+        assert capture(reflected.replace("x y:u8", "x y:word"))["templates"] == old
+    # One table selects both a generated alias and its namesake catalog.
+    origin = work / "layout.vive"
+    raw = "record Raw x y:word derive copy forget\npub type Base = Raw\n"
+    origin.write_text(raw)
+    selector = """  codes Point = a b
+  static table Choices
+    P{suffix}(..)
+    Point
+  static for key in Choices
+    static for item i in key
+      static amount := Fee::{item}
+      pub fn {item}(k:word=amount):word => k +% i
+"""
+    last = "type Last<X,Y> = Y"
+    foreign = "record Foreign z w:word derive copy forget\ntype Last<X,Y> = Foreign"
+    branch = "static if gate == 1\n  " + last
+    point = "type Point = Last<word,Base>"
+    part = "type Point = Last<word,Part>"
+    for provider, siblings in (
+        # A sibling shadows a provider name. Earlier provider aliases
+        # keep their own binding, even when offered a different argument.
+        ("type Last<X,Y> = Base", "record Base z w:word derive copy forget\n" + point),
+        (last + "\nrecord Other z w:word derive copy forget", "type Other = Last<word,Base>\ntype Point = Other"),
+        # Both declarations in a branch appear together.
+        (last + "\nrecord Point z w:word derive copy forget",
+         "static if gate == 1\n  type Other = Last<word,Base>\n  type Point = Other"),
+        (foreign + "\nrecord Skip unused:word derive copy forget", branch + "\ntype Point = Last<Skip,Base>"),
+        (foreign + "\ntype Part = Foreign", branch + "\n  type Part = Base\n" + part),
+        # A sibling can appear after the alias but before the selector.
+        (foreign + "\ntype Part = Foreign", branch + "\n" + part + "\ntype Part = Base"),
+        (last + "\nrecord Part z w:word derive copy forget", part + "\nstatic if gate == 1\n  type Part = Base"),
+        (last, point),
+    ):
+        rules = ("import layout (Base)\ncodes Fee = x=7 y=11 a=13 b=19 unused=3\n"
+                 + provider + "\npub family Make suffix gate=1\n  " + siblings.replace("\n", "\n  ") + "\n" + selector)
+        old = capture(rules)["templates"]
+        for edit in (("x=7", "x=8"), ("b=19", "b=20")):
+            assert capture(rules.replace(*edit))["templates"] != old, siblings
+        assert capture(rules.replace("unused=3", "unused=4"))["templates"] == old, siblings
+    origin.write_text(raw.replace("x y:", "y x:"))
+    assert capture(rules)["templates"] != old
     # A quoted collection keeps its literal root through interpolation.
     shadowed = "codes Keys = Key=3\ncodes Alt = Key=4\npub family Make name Keys=Alt\n"
     for decl in (

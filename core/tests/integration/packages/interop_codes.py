@@ -275,10 +275,10 @@ pub fn sample(id:word) -> gain:word, delay:word
     codes = tags/'codes.vive'
     original = codes.read_text()
     palette.write_text("import codes as issue\n" + colors)
-    invoke(tags, cache, 'check', error="unknown code family or record 'ColorDark'")
+    invoke(tags, cache, 'check', error="unknown table or code family 'ColorDark'")
     palette.write_text(colors)
     codes.write_text(original.replace('pub import palette (ColorDark)', ''))
-    invoke(tags, cache, 'check', error="unknown code family or record 'ColorDark'")
+    invoke(tags, cache, 'check', error="unknown table or code family 'ColorDark'")
     row = next(n for n, text in enumerate(original.splitlines(), 1) if '(Low Floor)' in text)
     codes.write_text(original.replace('(Low Floor)', '(Low Low)'))
     invoke(tags, cache, 'check', error=f"{codes.name}:{row}:1: S_SYNTAX: duplicate code 'Limit::Low'")

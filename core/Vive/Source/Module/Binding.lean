@@ -255,7 +255,7 @@ def Files.bindHeaders (files : Files) (focus : Option String)
   let imported := templates.elim imported fun privateCalls =>
     imported.map fun _ scope => {scope with calls.privateCalls := privateCalls}
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
-    some ⟨plan.bindings, .ofList (plan.sources.map fun input => (input.file,input.codes))⟩
+    some ⟨plan.bindings, .ofList (plan.sources.map fun input => (input.file,input.codes)), providers.shapes⟩
     else none
   return {files with frameImports := imported, preparedFrames := prepared, publicCalls := providers.calls, readerInputs?}
 

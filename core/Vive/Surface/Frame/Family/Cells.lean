@@ -78,8 +78,18 @@ def placePath (root : Token) (path : String) :=
   | .privateWord key => if path == root.text then path else key ++ path.drop root.text.length
   | _ => path
 
+/-- The next cell or statement can itself start with a parenthesis. -/
+@[inline] def opened : Parse Bool := do
+  unless (← peek).text == "(" do return false
+  unless (← peekAt 1).text == ".." do return false
+  discard take
+  discard take
+  expect ")"
+  return true
+
 def qualified (root : Token) (symbol : String) (bare : Bool) : Parse String := do
   if ← accept "::" then return ← indices (← memberKey symbol) bare
+  if ← opened then return symbol ++ "(..)"
   return placePath root (← indices symbol bare)
 
 /-- Forward a table or parenthesized expression as one cell. Authored
@@ -173,22 +183,22 @@ def moreTableCells : Parse Bool := do
   let t ← peek
   return t.text != "," && t.text != "<eof>"
 
-def tableRow : Parse (Array String) := do
+def tableRow (cell := rowValue) : Parse (Array String) := do
   if tupleRow (← get) then
     expect "("
-    let fields ← series rowValue (accept ",")
+    let fields ← series cell (accept ",")
     expect ")"
     return fields
-  series rowValue moreTableCells
+  series cell moreTableCells
 
 def moreTableRows : Parse Bool := do
   unless ← accept "," do return false
   return (← peek).text != "<eof>"
 
-def locatedRow : Parse (Site × Array String) := do
-  return ((← peek).toSite,← tableRow)
+def locatedRow (cell := rowValue) : Parse (Site × Array String) := do
+  return ((← peek).toSite,← tableRow cell)
 
-def tableLine : Parse (Array (Site × Array String)) := series locatedRow moreTableRows
+def tableLine (cell := rowValue) := series (locatedRow cell) moreTableRows
 
 def tableName : Parse (Bool × Token) := do
   let exported ← accept "pub"

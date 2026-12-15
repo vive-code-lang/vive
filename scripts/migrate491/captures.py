@@ -2612,7 +2612,8 @@ def rewrite(files, sdk=()):
     operations = {src: _operations(src, linked, renamed, casts) for src in files.values()}
     for src, names in private.items():
         _skipped_private(src, names, operations)
-    if not targets and not fragments and not sdk and not any(src.selectors or src.hidden_catalogs for src in files.values()):
+    if not (targets or fragments or sdk or any(
+            src.selectors or src.hidden_catalogs or src.trace("row_collection") for src in files.values())):
         _procedure_parameters(files, {})
         _bind_callbacks(callbacks, {}, linked)
         _value_operations(files, {}, operations, local_names, siblings)
@@ -2932,7 +2933,6 @@ def rewrite(files, sdk=()):
 
     bound_inputs = bind_fields(rows, scopes, catalogs, prefix)
     bound_inputs.update(bound_types)
-    catalogs.emit()
     for src, fragment, i in prefixes:
         t = src.tokens[i]
         if (src, t.start) in bound_inputs:
@@ -2956,5 +2956,6 @@ def rewrite(files, sdk=()):
     for site, fragment in fragments.items():
         _expose(fragment, *rows[site], rows, gaps, scopes)
     _select_templates(files, targets, rows, scopes)
+    catalogs.emit()
     trailing_blocks(files, calls)
     return workers

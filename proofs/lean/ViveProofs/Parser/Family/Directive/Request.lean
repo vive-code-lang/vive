@@ -57,7 +57,8 @@ theorem whole_binding {ts : Array Token} {env : Bindings} {i : Nat}
     exact fun j ne => Array.getElem?_setIfInBounds_ne ne
 
 def Supply (books : BookSource) (env : Bindings) (name : String) (computed : Bool) (codes : Frame.Codes) :=
-  if computed || (Vive.Identifier.valid name true || name.front == '`') && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
+  if computed || (Vive.Identifier.valid name true || name.front == '`' || Frame.Family.pathCell name true) &&
+      (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
 
 theorem selectionScope_iff : selectionScope books env name computed = .ok scope ↔
     ∃ codes, Supply books env name computed codes ∧ Frame.Family.Scope.inRows codes env = scope := by

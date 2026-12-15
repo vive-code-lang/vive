@@ -80,7 +80,7 @@ private theorem fieldsClosed (h : Links (fun s _ => CatalogLabel s) s xs t) (fir
 
 theorem Header.ends (h : Header scope s f t) : ClosedAt t := by
   obtain ⟨_,_,_,v,_,head,_,tb,_⟩ := h
-  rcases tb.kind with count | lit | ⟨_,rfl,_,_,path,_⟩
+  rcases tb.kind with count | lit | ⟨_,rfl,_,_,_,_,path,tail,_⟩
   · obtain ⟨_,_,_,_,_,high,rfl,_⟩ := count
     exact boundClosed high
   · refine ⟨"]",?_,by decide⟩
@@ -90,8 +90,20 @@ theorem Header.ends (h : Header scope s f t) : ClosedAt t := by
     next =>
       obtain ⟨u,end_⟩ := values.closing
       exact separator_end end_
-  · obtain ⟨named,_,fields,_⟩ := path
-    exact fieldsClosed fields (namedClosed named)
+  · unfold Opened at tail
+    split at tail
+    · exact ⟨")",⟨_,tail.2.2.1,tail.2.2.2⟩,by decide⟩
+    · obtain ⟨_,rfl⟩ := tail
+      unfold RowPath at path
+      split at path
+      · rename_i packed
+        rw [←path.2]
+        refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
+        intro bad
+        rw [bad] at packed
+        exact (by decide +kernel : ¬Vive.Surface.Frame.Family.pathCell "<eof>" true) packed
+      obtain ⟨named,_,fields,_⟩ := path
+      exact fieldsClosed fields (namedClosed named)
 
 def Whole {α} (syntax_ : Reading α) (path : String) (ts : Array Token) (value : α) :=
   ∃ t, syntax_ {path,tokens:=ts} value t ∧ t.pos+1=ts.size

@@ -13,6 +13,7 @@ namespace Form
 def rangeOp := Rule.alt (literal "..") (literal "..=")
 def counted := optional (ref "family-bound") ⋅ rangeOp ⋅ ref "family-bound"
 def bracket := literal "[" ⋅ optional (ref "family-lines") ⋅ literal "]"
+def namedRows := ref "catalog-name" ⋅ optional opening
 def staticHead := literal "static" ⋅ literal "for" ⋅ ref "family-parameters" ⋅ literal "in" ⋅ ref "family-rows"
 
 def gap := Rule.token "NEWLINE"
@@ -26,6 +27,7 @@ def staticShapes : Rules := [
   ("static-family-row",adjacentItems rowCell), ("static-family-row",paren (sequence rowCell)),
   ("family-lines",sequence staticItem),
   ("family-bound",Rule.token "INT"), ("family-range",counted), ("family-rows",ref "family-range"),
+  ("named-rows",namedRows), ("family-rows",ref "named-rows"), ("family-body-rows",ref "named-rows"),
   ("family-rows",bracket), ("family-rows",multiline), ("static-header",staticHead)]
 
 structure StaticSchema (g : Rules) : Prop extends Schema g where

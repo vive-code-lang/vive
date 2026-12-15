@@ -444,6 +444,19 @@ class Draft(Source):
             self._migration = data["result"]
         return data["result"]
 
+    def _library_selector(self, filename, pos, provider, row, column):
+        """Open the operand passed to the library. Earlier calls may also use it as a type."""
+        origin = self.authored(filename, *pos, argument=True, single=True, dedented=False)
+        if calls := self.invocations.get((filename, pos[0])):
+            (file, line), _ = calls[0]
+            caller = self.files.get(Path(self.locate(file)))
+            if caller and origin[:2] != (caller.path, line):
+                text = provider.read_text().splitlines()[row - 1]
+                actuals = dict(dict(caller.trace("template_actuals")).get(line, ()))
+                if (key := NAME.match(text, column - 1)) and (arg := actuals.get(key[0])) and arg[0]:
+                    return caller.path, line, arg[0]
+        return origin
+
     def collect(self, events, sources):
         # An expanded worker may still contain an unselected static arm.
         emitted = {op["location"] for src in sources.values() for p in src.procedures for op in p["body"]}
@@ -464,7 +477,7 @@ class Draft(Source):
                 body = self.authored(filename, line, column) if name in ("worker_alias", "value_ops") else None
                 # One visible code family binds before static layout. Multiple
                 # families choose their member after the loop body is dedented.
-                dedented = name != "range_columns"
+                dedented = name not in ("range_columns", "row_collection")
                 if name == "member_prefixes":
                     payload, dedented = payload
                 member = name in ("member_shadows", "bare_members", "member_prefixes")
@@ -473,7 +486,7 @@ class Draft(Source):
                 type_rows = None
                 if name in ("syntax_read", "catalog_read", "cast_read", "type_part") and isinstance(payload, list):
                     payload, type_rows = payload
-                if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
+                if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read", "row_collection",
                                       "catalog_read", "cast_read", "type_part", "all_fields", "cell_integer",
                                       "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
                                       "case_owner", "worker_access", "worker_place", "type_place"):
@@ -501,6 +514,8 @@ class Draft(Source):
                             file._traces.setdefault("selected_" + name, []).append((file.offset(at, col), event))
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
+                if name == "row_collection" and path not in sources:
+                    path, line, column = self._library_selector(filename, site[1], path, line, column)
                 if name == "range_columns":
                     owner, payload = payload
                     # A deferred range can share a row with a provider's private column.

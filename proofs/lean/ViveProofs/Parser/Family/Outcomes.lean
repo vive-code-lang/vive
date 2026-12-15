@@ -144,6 +144,10 @@ private theorem fieldsEnd (term : EndMarker base.tokens) (n : String) : After ba
   unfold Frame.Family.cellFields dottedFields Frame.Family.cellLabel readName
   resolve Total.After.repeatedEnd
 
+private theorem opened : After base Frame.Family.opened := by
+  unfold Frame.Family.opened
+  resolve Total.After.expect
+
 private theorem qualified (root : Token) (symbol : String) (bare : Bool) : Ends (Frame.Family.qualified root symbol bare) := by
   intro base term
   have indexed (path : String) : Total.After base (Frame.Family.indices path bare) := by
@@ -155,7 +159,7 @@ private theorem qualified (root : Token) (symbol : String) (bare : Bool) : Ends 
       exact fields.span
     resolve Total.After.repeatedEnd, tail, adv
   unfold Frame.Family.qualified Frame.Family.memberKey
-  resolve indexed, fieldsEnd
+  resolve indexed, fieldsEnd, opened
 
 private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
   intro base term
@@ -276,9 +280,16 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
     intro first
     split
     · resolve Total.After.expect
-    · apply Total.After.bind _ _ (Total.After.reference term)
+    · have name : After base (Frame.Family.rowPath first) := by
+        unfold Frame.Family.rowPath
+        split
+        · exact Total.After.take
+        · exact Total.After.reference term
+      apply Total.After.bind _ _ name
       intro n
-      cases (codes.atSite n.toSite).boundRows n.text (tuple || arity > 1) arity <;> resolve Total.After.expect
+      apply Total.After.bind _ _ opened
+      intro product
+      cases (codes.atSite n.toSite).boundRows n.text (tuple || arity > 1) arity product <;> resolve Total.After.expect
 
 private theorem rangeValue (codes) (s : Cursor) (size) : Total.Result s.path (Frame.Family.Range.value codes s size) := by
   unfold Frame.Family.Range.value

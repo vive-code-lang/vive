@@ -67,7 +67,7 @@ record Batch<T> start:word rows:array<T,4> count:word derive copy forget
 
 record Position<T> x y:T derive forget
 record Samples kind:u8 values:array<i64,5> flags:array<u8,3> origin:Position<i16> derive forget
-instantiate EqualFields(same_samples, Samples, Samples)
+instantiate EqualFields(same_samples, Samples, Samples(..))
 
 fn different<T>(a b:slice<T>):bool => a != b
 
@@ -180,7 +180,7 @@ pub fn observation(sample) -> result
   static for (label, field) in [("header", high), ("low", low)]
     expand VisitLabels(emit, row, [label field])
   size := 0
-  expand CountColumns size Columns
+  expand CountColumns size Columns(..)
   return size
 
 record Selection<T> indices:buffer<word> rows:slots<T>
@@ -188,7 +188,7 @@ record Selection<T> indices:buffer<word> rows:slots<T>
 fn select_rows<T>(mask limit) -> result:Selection<T>
   let i:word
   let ..result
-  expand AcquireEmpty(Selection)
+  expand AcquireEmpty(Selection(..))
   buffer.reserve indices limit ?
   slots.reserve rows limit ?
   expand EachBit i mask

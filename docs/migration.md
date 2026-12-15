@@ -305,9 +305,15 @@ from the calling file. Migration makes `Keys` an input and uses
 `..{Keys}:word` in the record. A literal `..Keys:word` now uses
 the family's own collection.
 
-A draft `static for field in T` could enumerate a record even inside
-`fn count<T>`. Migration gives the record a private alias outside
-the procedure. The loop still follows changes to the record.
+Migration writes `static for field in T(..)` when the draft selected a
+record. A bare name selects a table or code family. Inside `fn count<T>`,
+migration gives a shadowed record a private alias outside the procedure.
+If one loop selected both records and catalogs, migration passes the
+selector separately. An enclosing row can carry both the original
+name and the selector, even when a call also uses the name as a type.
+For installed templates such as `std.record_fields.CopyFields`,
+migration passes the selector at the call. Other uses of the record
+name keep their meaning.
 If a loop chose an imported code family or table with the same name
 as a local type, migration imports the collection under a fresh name.
 A draft family could emit a table named `Weight` and still read an

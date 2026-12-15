@@ -95,7 +95,8 @@ private theorem qualified (q : Qualified root bare stem s v t) (place : Single r
   split at q
   · obtain ⟨_,_,member,path⟩ := q
     exact selections path (memberWord member head h.advance) (h.advance.span member.span)
-  · obtain ⟨_,path,rfl⟩ := q
+  · rcases q with ⟨_,rfl⟩ | ⟨_,_,path,rfl⟩
+    · exact head.append (by decide)
     have clean := selections path head h
     unfold Frame.Family.placePath
     split

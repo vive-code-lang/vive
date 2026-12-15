@@ -100,6 +100,21 @@ theorem table (valid : StaticSchema g) (src : Input s) (h : Literal n s rows t) 
       exact (Syntax.literal left).seq (payload.present.seq (Syntax.literal right))
   exact parsed.grant (valid.rules _ _ (by simp [staticShapes]))
 
+/-- Named declaration and statement rows use the same optional opening. -/
+theorem namedCollection (valid : StaticSchema g) (src : Input s) (h : ByName env tuple n s rows t) :
+    Syntax g (ref "family-rows") s t ∧ Syntax g (ref "family-body-rows") s t := by
+  obtain ⟨_,_,u,product,path,tail,_⟩ := h
+  simp [RowPath,(src.at_ rfl).separate] at path
+  have root := (path.grammar src.labels).grant (valid.cells "place-path" catalogPath (by simp [values]))
+  have key := root.grant (valid.cells "catalog-name" (ref "place-path") (by simp [values]))
+  have parsed : Syntax g namedRows s t := by
+    cases product
+    · rw [←tail.2]
+      exact key.seq .absent
+    · exact key.seq (fieldsSyntax tail).present
+  have selector := parsed.grant (valid.rules "named-rows" namedRows (by simp [staticShapes]))
+  exact ⟨selector.grant (valid.rules _ _ (by simp [staticShapes])),selector.grant (valid.rules _ _ (by simp [staticShapes]))⟩
+
 private theorem bound (valid : StaticSchema g) (src : RangeBound none s n) : Syntax g (ref "family-bound") s (advance s) := by
   have num : Syntax g (.token "INT") s (advance s) :=
     .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨n,src.2⟩)

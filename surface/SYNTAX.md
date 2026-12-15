@@ -1065,7 +1065,7 @@ codes Axis
   y weight: 3
 record Point x y:word derive copy forget
 fn scale(p:Point) -> a b:word
-  guard all [static for name in Point => p.{name}] > 0
+  guard all [static for name in Point(..) => p.{name}] > 0
   a b = each [static for name weight in Axis => p.{name} *% weight]
 ```
 
@@ -2798,7 +2798,7 @@ as in `instantiate layout.Rows` or `expand layout.Count(row)`.
 
 ### Visit and copy record fields
 
-Inside a procedure, `static for field in Cursor` expands its body once
+Inside a procedure, `static for field in Cursor(..)` expands its body once
 for each declared field. Use `(field, index)` for the zero-based position.
 Each copy is checked against the actual field type.
 Write `row.{field}` to select the loop’s current field. In `row.field`,
@@ -2809,10 +2809,15 @@ Given an input group `..r:Row`, `first(r.{field}: x)?` binds the field
 name within the group. If `r` is a template parameter, its value
 supplies the group name.
 
-To loop over fields, use a record name. A procedure's open type parameter has no
-fields to enumerate. If the parameter shadows the record, declare
-`type Layout = T` outside the procedure and loop over `Layout`.
-An imported family can take the caller's record as an input.
+Append `(..)` to a record name or alias. The bare name selects a table
+or code family. A procedure's open type parameter has no fields to
+enumerate. If the parameter shadows the record, declare
+`type Layout = T` outside the procedure and loop over `Layout(..)`.
+In an imported template, use `in source(..)` to accept a caller's record
+name. Use `in source` to accept either `Cursor(..)` or a catalog name.
+A list or table can carry either spelling into a nested loop. The
+[pixel example](../core/spec/examples/static-named-rows.vive) selects
+positions from a record and weights from a table with the same name.
 
 After the record declaration, the same loop can generate declarations,
 code members or table rows. An alias such as `type Layout = Identity<Color>`
@@ -2835,7 +2840,7 @@ in a module loop starts a separate call. Here `blue_index()` returns 2.
 family MakePixels
   record Pixel<Channel> red green blue:Channel
   static codes Component
-    static for field i in Pixel
+    static for field i in Pixel(..)
       field=i
 
 instantiate MakePixels
@@ -3183,7 +3188,7 @@ these statements report all fields, choose two external labels and
 update just two fields of another cursor.
 
 ```vive
-expand VisitFields emit cursor Cursor
+expand VisitFields emit cursor Cursor(..)
 expand VisitLabels(emit, cursor, [("offset", start), ("size", count)])
 expand CopyFields(next, cursor, [start, count])
 ```
@@ -3248,7 +3253,7 @@ function at module scope.
 import std.record_fields (EqualFields)
 record Cursor repr C start count:word tag:u8 derive copy forget
 
-instantiate EqualFields same_cursor Cursor Cursor
+instantiate EqualFields same_cursor Cursor Cursor(..)
 ```
 
 `same_cursor(&a, &b)?` returns 0 at the first mismatch and 1 if
@@ -4390,7 +4395,7 @@ If a static loop supplies a place name for `syntax n`, `next(..)` in the
 fragment uses the place selected for that iteration.
 
 A `syntax` input can supply a list of names through a record or table.
-For example, `expand AcquireEmpty(Selection)` passes the caller's
+For example, `expand AcquireEmpty(Selection(..))` passes the caller's
 places named by the fields of `Selection`. A selector written inside
 the fragment uses the fragment's scope.
 
@@ -5180,16 +5185,16 @@ fn make_frame(count rows:word) -> frame:Frame
   pack frame ..
 ```
 
-If every field uses the same initializer and size, write
-`expand AcquireAll buffer.init Frame count` instead of the two-line
-expansion. An explicit list such as `[samples, offsets]` selects a
+If every field uses the same initializer and size, import `AcquireAll`
+and write `expand AcquireAll buffer.init Frame(..) count`.
+An explicit list such as `[samples, offsets]` selects a
 subset in the order you give.
 
-To mix buffers and slot stores with zero initial capacity, use
+To mix buffers and slot stores with zero initial capacity, import `AcquireEmpty` and use
 `expand AcquireEmpty([indices, rows])`. Each vacant local receives
 its typed `..0` initializer and a cleanup handler. After `let ..result`
 in the [selection example](#build-a-record-that-owns-several-collections),
-`expand AcquireEmpty Selection` initializes both stores in declaration
+`expand AcquireEmpty Selection(..)` initializes both stores in declaration
 order. You can reserve or fill them before `pack result ..`. A refusal
 releases the acquired stores in reverse order. These fragments come from
 [`std.acquire`](../core/std/acquire.vive).

@@ -72,6 +72,10 @@ private theorem selections (h : Indices bare stem s v t) (valid : Schema g) (inp
     exact ((Syntax.literal mark).seq (address.seq (pos.seq ((Syntax.literal close).seq
       (labels fields start))))).more (ih (start.span fields.span))
 
+theorem fieldsSyntax (h : Opened s true t) : Syntax g opening s t := by
+  obtain ⟨left,dots,right,rfl⟩ := h
+  exact (Syntax.literal left).seq ((Syntax.literal dots).seq (Syntax.literal right))
+
 private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g catalogPath s u) (q : Qualified root bare key u v t) :
     Syntax g (ref "family-symbol") s t := by
   unfold Qualified at q
@@ -82,8 +86,9 @@ private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g 
     have part := memberSyntax valid input mark member
     exact (stem.seq (part.seq body)).grant (valid.cells _ qualified (by simp [values]))
   next =>
-    obtain ⟨_,path,_⟩ := q
-    exact (stem.seq (selections path valid input)).grant (valid.cells _ _ (by simp [values]))
+    rcases q with ⟨mark,_⟩ | ⟨_,_,path,_⟩
+    · exact (stem.seq (fieldsSyntax mark)).grant (valid.cells _ _ (by simp [values]))
+    · exact (stem.seq (selections path valid input)).grant (valid.cells _ _ (by simp [values]))
 
 theorem value (valid : Schema g) (input : Input s) (h : Value s v t bare) : Syntax g cell s t := by
   have atom := input.at_ (t:=s) rfl

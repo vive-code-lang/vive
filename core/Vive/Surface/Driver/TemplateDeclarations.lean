@@ -40,10 +40,17 @@ structure Sibling where
   catalog : Bool
   deferredFields : Bool
   scope : Thunk Frame.Family.Scope
+  inputs : List String
+  group : Nat
+  read : Thunk Frame.CodeProjection.Prefix → Option Frame.CodeProjection.Prefix
 
 private structure Siblings where
-  definite : Std.HashMap String Sibling := {}
+  catalog : Thunk Frame.CodeProjection.Prefix := .pure {}
+  book : Thunk Frame.CodeProjection.Prefix := catalog
+  definite : Std.HashMap (String × Bool) Sibling := {}
   possible : List (String × String × Sibling) := []
+
+private def Sibling.product (d : Sibling) := !d.catalog && !d.deferredFields
 
 structure GuardCall where
   site : Nat
@@ -64,10 +71,10 @@ structure Scopes where
   clauses : List (Nat × Clause) := []
 
 def Scopes.earlier? (g : Scopes) (i : Nat) (name : String) :=
-  (g.issued.get.definite[name]?).filter (·.after ≤ i)
+  (g.issued.get.definite[(name,false)]?).filter (·.after ≤ i)
 
 def Scopes.catalogs (g : Scopes) (i : Nat) (data := false) :=
-  (g.issued.get.definite.filter fun _ d => (d.catalog || data) && d.after ≤ i).keys
+  (g.issued.get.definite.filter fun _ d => (d.catalog || data) && d.after ≤ i).keys.map Prod.fst
 
 def Scopes.active (g : Scopes) := g.groups[0]?.any fun s => s.body?.isSome && s.visible
 
@@ -135,7 +142,7 @@ structure Collection where
   name : String
   argument : Bool
 
-abbrev Catalogs := List Frame.Family → String → List Collection
+abbrev Catalogs := List Frame.Family → String → Bool → List Collection
 
 /-- Keep the fixed ends of a composed selector such as `Size_{tag}`. -/
 def choices (key : String) (names : Unit → Array String) : Array String :=
@@ -166,9 +173,16 @@ def control? (row : Substring) :=
   Frame.FamilyDirective.control? row <|>
     if Frame.FamilyDirective.keyword? row == some "expand" then some "for" else none
 
+private def cell : Parse String := do
+  let cursor ← get
+  let key := cursor.tokenAt.text
+  let ref := Frame.CodeLabel.written? key cursor.tokens (cursor.pos+1) 2
+  if key.contains '{' || ref.any (fun r => r.family.contains '{' || r.member.contains '{') then
+    Frame.DeclarationFamily.textual else Frame.Family.rowValue
+
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
-    (catalog : String → Option Collection) (catalogs : Catalogs)
-    (possible : String → List Collection) : Option Scope := do
+    (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
+    (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
   let splice := tokens[1]?.any (·.text == "expand")
   -- Two written keys can name distinct columns after substitution.
   let head := fun tokens => (Pass.finish (Frame.Family.loopHead true splice id) {path,tokens}).toOption
@@ -178,13 +192,14 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     let (b,c) ← head (tokens.map fun t => if t.text.contains '{' then
       {t with text := "_",role := .privateWord t.text} else t)
     return (b,{c with tokens})
+  -- Consume the same opening as the checker. The root itself may still
+  -- contain parts supplied by a future caller.
+  let stop := tokens.size-4
+  let product := c.pos < stop && tokens[stop]!.text == "(" &&
+    (Pass.finish Frame.Family.opened {c with pos := stop}).toOption.any (·.1)
+  let tokens := if product then (tokens.extract 0 stop).push tokens.back! else tokens
+  let c := {c with tokens}
   let arity := b.fields.size
-  let cell : Parse String := do
-    let cursor ← get
-    let key := cursor.tokenAt.text
-    let ref := Frame.CodeLabel.written? key cursor.tokens (cursor.pos+1) 2
-    if key.contains '{' || ref.any (fun r => r.family.contains '{' || r.member.contains '{') then
-      Frame.DeclarationFamily.textual else Frame.Family.rowValue
   let literal := fun c => (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
   let literal? := literal c
   let input := match literal? with
@@ -195,25 +210,25 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let names := " ".intercalate b.fields.toList
   let names := if b.tuple && arity == 1 then "(" ++ names ++ ")" else names
   let selector := (if splice then "static expand " else "static for ") ++
-    b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input
+    b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input ++ (if product then "(..)" else "")
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
-    if name.startsWith "[" then do
+    if !product && name.startsWith "[" then do
       let raw ← (lex path name 1).toOption
       literal {path,tokens := Frame.rowTemplate raw}
-    else (scope.rows name (b.tuple || arity > 1) arity).toOption
+    else (scope.boundRows name (b.tuple || arity > 1) arity product).toOption
   let forwarded := !g.loops.isEmpty &&
     let root := input.takeWhile (· != '.')
     g.loops.any fun loop => loop.names.contains root || loop.names.contains (Frame.Family.unbraced root)
   let target? := do
     guard (!forwarded)
     if input.front == '{' && (g.bindings.contains input || g.bindings.contains (Frame.Family.unbraced input)) then
-      catalog input
+      catalog input product
     else
       let (key,_) ← (Pass.finish (reference <* expect "<eof>") c).toOption
-      catalog (if input.contains '`' then input else key.text)
+      catalog (if input.contains '`' then input else key.text) product
   let rows? := target?.bind fun c => rows c.scope c.name
   let dynamic := forwarded || input.contains '{' || target?.any (·.name.contains '{')
-  let targets := if literal?.isSome || rows?.isSome || !dynamic then [] else catalogs g.loops input
+  let targets := if literal?.isSome || rows?.isSome || !dynamic then [] else catalogs g.loops input product
   let collections := targets.filterMap fun c => (rows c.scope c.name).map fun r =>
     let same := c.argument && targets.any fun other => !other.argument && other.name == c.name
     (if same then input ++ "=" ++ c.name else c.name,r)
@@ -224,7 +239,7 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   -- A conditional or renamed sibling may replace the file collection.
   -- Its declaration already appears in the report. Follow its possible
   -- rows here to find the private declarations that the loop reads.
-  let extras := sources.flatMap fun c => if c.argument then [] else possible c.name
+  let extras := sources.flatMap fun c => if c.argument then [] else possible c.name product
   let more := extras.map fun c => (rows c.scope c.name).map b.family
   let choices := choices ++ more.filterMap id
   let first ← choices.head?
@@ -249,7 +264,8 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
         if hi == lo + 1 then
           return Frame.Substitution.addColumns cleared loop.names (b.family #[#[toString lo]]).rows[0]!
     return cleared
-  return {g with selector,bindings,fixed,bounds?,alternatives,loops := loop :: g.loops,dependency := input,rows?,collections}
+  let range := g.body?.isSome && literal?.isNone && tokens.any fun t => t.text == ".." || t.text == "..="
+  return ({g with selector,bindings,fixed,bounds?,alternatives,loops := loop :: g.loops,dependency := input,rows?,collections},range)
 
 /-- A splice with an interpolated member or field remains a pattern
     until its declaration or fragment is instantiated. -/
@@ -444,44 +460,123 @@ def literalKind (row : Substring) (bound : String → Bool) :=
     (Source.RowHead.after? bare "static" <|> Source.RowHead.after? bare "policy" <|>
       Source.RowHead.after? bare "asm").all fixed
 
+private def siblingScope (q : Option Frame.CodeProjection.Prefix) : Frame.Family.Scope :=
+  q.elim {} fun book => {codes := book.codes,bindings? := some {}}
+
 /-- A preceding declaration shadows the file catalog. If its rows
     still require caller syntax, leave the selector symbolic. -/
-private def sibling (f : Frame.DeclarationFamily) (g : Scope) (base : Bool)
+private def sibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
     (defs : Thunk Frame.TemplateScope) (i : Nat) (deferred : Bool) (prior : Siblings) : Siblings :=
-  let names := Source.LocalNames.inventory (f.body[i]!.drop g.indent)
+  let text := f.body[i]!.drop g.indent
+  let header : Source.Rows.HeaderRow := ⟨(Source.Rows.Cursor.mk 0 i).row text,Nat.zero_le _,rfl⟩
+  let names := Source.LocalNames.Inventory.add {} header
+  let catalog := !names.codes.isEmpty
+  let labels := if catalog then names.codes else names.tables ++ names.nominal
   let last := Frame.FamilyBody.nextStart f.body
     (fun s => Frame.FamilyBody.padding s < g.indent || Source.Rows.topLevel (s.toSubstring.drop g.indent)) (i+1)
   let spelling := fun (key : String) => if key.contains '{' then Frame.Substitution.text key g.bindings else key
-  let shape : Thunk Frame.Family.Scope := Thunk.mk fun _ => Id.run do
+  let read : Thunk Frame.CodeProjection.Prefix → Option Frame.CodeProjection.Prefix := fun before => Id.run do
     let lines := (f.body.extract i last).map (·.drop g.indent)
-    -- A variable catalog name need not make fixed member labels variable.
-    let lines := match names.codes[0]? with
+    -- A variable name can still supply fixed members or fields.
+    let lines := match labels[0]? with
       | some (key,_,_) =>
         if !key.contains '{' then lines else
         let ws := Source.catalogWords lines[0]!.toSubstring
         let k := if ws.head? == some "static" then 2 else 1
-        lines.set! 0 (" ".intercalate (ws.set k (spelling key)))
+        lines.set! 0 (" ".intercalate (ws.set k (ws[k]!.replace key (spelling key))))
       | none => lines
+    if !deferred && !names.tables.isEmpty then
+      let readRow := fun path text line => do
+        let tokens := Frame.rowTemplate (← lex path text line)
+        return (← Pass.finish (Frame.Family.tableLine cell <* expect "<eof>") {path,tokens}).1
+      let .ok d := Frame.LiteralTable.readLines (some f.file) lines (i+1) 0 id readRow | return none
+      let p := before.get
+      return some {p with groups := p.groups.includeTable d}
     let rows ← if deferred then do
-      if !Source.projectedCollection lines[0]!.toSubstring then return {}
+      if !Source.projectedCollection lines[0]!.toSubstring then return none
       let bound := fun s => (Frame.Substitution.scan s g.bindings 0 0 ⟨"",{number := 0}⟩).origin.changes
       for j in [:lines.size] do
         let text := if j == 0 then " ".intercalate ((Source.catalogWords lines[0]!.toSubstring).drop 3) else lines[j]!
-        unless (bound text).isEmpty do return {}
-      let .ok result := Frame.CodeProjection.expand f.file lines 0 #[] {} defs.get | return {}
+        unless (bound text).isEmpty do return none
+      let scope := {before.get with
+        stop := 0, products := prior.book.map (·.products.get), layouts := prior.book.map (·.layouts.get)}
+      let .ok result := Frame.CodeProjection.expand f.file lines 0 #[] scope defs.get | return none
       pure result.rows
     else pure (lines.mapIdx fun j s =>
       (⟨if j == 0 then literalHeader s else s,{number := i+j+1}⟩ : Frame.ExpandedRow))
-    let .ok book := Frame.CodeProjection.Prefix.advance {} f.file rows | return {}
-    return {codes := book.codes,bindings? := some {}}
-  let catalog := !names.codes.isEmpty
-  let declaration : Sibling := ⟨last,catalog,deferred || !names.tables.isEmpty,shape⟩
-  let labels := if catalog then names.codes else names.tables ++ names.nominal
-  let fixed := base && literalKind f.body[i]!.toSubstring.trimLeft g.bindings.contains
+    let mut p := before.get
+    if let some (label,_,_) := names.nominal[0]? then
+      let name := spelling label
+      -- The provider's earlier aliases still refer to its own nominal.
+      -- Reserve a separate identity for a sibling that shadows it.
+      if (p.products.get.types.lookup? name).isSome then
+        let key := "#`sibling_" ++ name
+        let products := p.products.map fun old => {old with types := old.types.insert name key}
+        let source := p.groups.products.map fun source =>
+          {source with name? := fun n => if n == name then some key else source.name? n}
+        p := {p with products,groups := {p.groups with products := source}}
+    return (Frame.CodeProjection.Prefix.advance {p with stop := 0} f.file rows i).toOption
+  let pending := Thunk.mk fun _ => read prior.book
+  -- Catalogs and ordinary layouts don't require earlier products.
+  -- An alias can depend on a sibling through a type argument.
+  let bare := Source.RowHead.bare header.slice
+  let inputs := if !Source.RowHead.begins bare ["type"] then [] else
+    (Frame.CodeProjection.aliasInputs? (Source.lineTokens bare)).getD []
+  let selected := if inputs.any (fun key => prior.definite.contains (key,true)) then pending else
+    Thunk.mk fun _ => read prior.catalog
+  let declaration : Sibling :=
+    ⟨last,catalog,deferred || !names.tables.isEmpty,selected.map siblingScope,inputs,parent,read⟩
+  let fixed := parent == 0 && literalKind header.slice g.bindings.contains
   labels.foldl (init := prior) fun m (key,_,_) =>
     let pattern := if g.bindings.contains key then "{" ++ Frame.Family.unbraced key ++ "}" else key
-    if fixed && !pattern.contains '{' then {m with definite := m.definite.insert key declaration}
+    if fixed && !pattern.contains '{' then
+      {m with definite := m.definite.insert (key,declaration.product) declaration,
+              book := pending.map (fun q => q.getD prior.book.get),
+              catalog := if declaration.product then prior.catalog else selected.map (fun q => q.getD prior.catalog.get)}
     else {m with possible := (pattern,spelling key,declaration) :: m.possible}
+
+/-- A conditional alias can name a product or project one of its arguments.
+    Follow those operands in the scope at the selector. Visit each name once,
+    even if several aliases take the same argument. -/
+private def Siblings.candidates (m : Siblings) (i : Nat) (name : String) (product : Bool) : List Collection :=
+  if m.possible.isEmpty then [] else
+  let (key,fields) := Frame.Family.rowSource name product
+  let select := fun scope (k : String) =>
+    (⟨scope,if fields && !product then k ++ "(..)" else k,false⟩ : Collection)
+  let matching := fun k => m.possible.filterMap fun (pat,label,d) =>
+    if d.product == fields && d.after ≤ i && (choices pat fun _ => #[k]).contains k then
+      some (label,d) else none
+  let direct := matching key
+  let choices := direct.map fun (k,d) => select d.scope.get k
+  if !fields then choices else Id.run do
+    let find := fun k =>
+      (k,m.definite[(k,true)]?,if k == key then direct else matching k)
+    let .ok read := Analysis.Reachable.foldFromRoots [key] find
+      (fun (_,d,vs) => .ok (d.elim [] (·.inputs) ++ vs.flatMap (·.2.inputs)))
+      (fun acc item => item :: acc) [] | return []
+    let items := read.value
+    let varying := items.filter fun item => !item.2.2.isEmpty
+    if varying.isEmpty then return []
+    -- With one varying name, project each actual type application.
+    -- Arguments that the alias discards contribute no field names.
+    if let [(k,_,variants)] := varying then
+      if k == key && !items.any (·.2.1.isSome) then return choices
+      if k == key || variants.all (·.1 == k) then
+        return variants.map fun (label,d) => select (siblingScope (d.read m.book)) (if k == key then label else key)
+    -- An alternative inside one block emits its declarations together.
+    let peers := varying.filterMap fun (k,_,vs) => match vs with
+      | [(n,d)] => if k == n then some d else none
+      | _ => none
+    if let d :: _ := peers then
+      if d.group != 0 && peers.length == varying.length && peers.all (·.group == d.group) then
+        let ordered := peers.mergeSort (·.after ≤ ·.after)
+        let book := ordered.foldlM (fun b d => d.read (.pure b)) m.book.get
+        if book.isSome then return [select (siblingScope book) key]
+    let catalog : Frame.Family.Scope := {codes := m.catalog.get.codes, bindings? := some {}}
+    return choices ++ items.flatMap fun (k,d,variants) =>
+      if k == key then [] else
+      let shapes := (k,d.elim catalog (·.scope.get)) :: variants.map fun (n,d) => (n,d.scope.get)
+      shapes.filterMap fun (n,scope) => (scope.fields? n).map fun _ => select scope n
 
 /-- Use the substitution reader so a quoted literal does not look like
     a template input of the same name. -/
@@ -570,8 +665,8 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false) 
 /-- Keep one symbolic copy of each declaration block. A named collection
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
-    (catalog : String → Option Collection) (catalogs : Catalogs)
-    (defs : Thunk Frame.TemplateScope) : Scopes := Id.run do
+    (catalog : String → Option Collection) (catalogs : (Bool → Array String) → Catalogs)
+    (defs : Thunk Frame.TemplateScope) (provider : Thunk Frame.CodeProjection.Prefix) : Scopes := Id.run do
   let expands := Thunk.mk fun _ => f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
   let fragment := f.assembly || (f.statements && expands.get)
   let worker := fun s => Source.Bodies.functionHead s && expands.get
@@ -584,7 +679,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     #[{indent := f.indent,bindings := identity.get,assembly := f.assembly,body? := if fragment then some 0 else none}]
   let mut clauses := if fragment then [(0,Clause.enter 0 "fragment" false)] else []
   let mut sites := Array.replicate f.body.size 0
-  let mut earlier : Thunk Siblings := .pure {}
+  let mut earlier : Thunk Siblings := .pure {catalog := provider}
   for i in [:f.body.size] do
     let parent := sites[i]!
     let g := groups[parent]!
@@ -594,7 +689,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       else projectedFields? f.body i s g.bindings fun key => (catalog key).map (·.name)
     if !privateBody && g.fields?.isNone && Source.Rows.topLevel s &&
         (Source.codesHead s || Source.projectedCollection s || Source.staticTable s || Source.Headers.productHead s) then
-      earlier := earlier.map (sibling f g (parent == 0) defs i fields?.isSome)
+      earlier := earlier.map (sibling f g parent defs i fields?.isSome)
     let some op := if privateBody then
         if g.assembly && Source.AssemblyText.header s then some "instructions"
         else control? s
@@ -638,19 +733,24 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
        assembly := op == "asm" || g.assembly,
        bindings := g.bindings,loops := g.loops,fields? := fields? <|> g.fields?}
     let previous := earlier
-    let choose := fun (key : String) (c : Collection) =>
+    let siblings := fun product =>
+      let names := previous.get.definite.fold (init := #[]) fun out (k,fields) d =>
+        if product == fields && d.after ≤ i then out.push k else out
+      previous.get.possible.foldl (init := names) fun out (_,key,d) =>
+        if product == d.product && d.after ≤ i && !out.contains key then out.push key else out
+    let choose := fun (key : String) (product : Bool) (c : Collection) =>
       if c.argument || key.front == '{' || identity.get.contains (key.takeWhile (· != '.')) then c else
-      (previous.get.definite[c.name]?).elim c fun d => if d.after > i then c else {c with scope := d.scope.get}
-    let possible : String → List Collection := fun name => previous.get.possible.filterMap fun (pat,label,d) =>
-      if d.after ≤ i && (choices pat fun _ => #[name]).contains name then
-        some ⟨d.scope.get,label,false⟩ else none
-    let some scope := if op != "for" then some scope else
-      scope.loop f.file tokens (fun k => (catalog k).map (choose k))
-        (fun ls k => (catalogs ls k).map (choose k)) possible | continue
+      (previous.get.definite[Frame.Family.rowSource c.name product]?).elim c fun d =>
+        if d.after > i then c else
+        if d.inputs.any fun n => previous.get.definite.contains (n,true) then
+          {c with scope := {codes := previous.get.book.get.codes,bindings? := some {}}}
+        else {c with scope := d.scope.get}
+    let possible := fun name product => previous.get.candidates i name product
+    let some (scope,range) := if op != "for" then some (scope,false) else
+      scope.loop f.file tokens (fun k p => (catalog k).map (choose k p))
+        (fun ls k p => (catalogs siblings ls k p).map (choose k p)) possible | continue
     for j in [next:stop] do sites := sites.set! j groups.size
-    if scope.body?.isSome then
-      let range := op == "for" && tokens.any fun t => t.text == ".." || t.text == "..="
-      clauses := (i,.enter groups.size op range) :: clauses
+    if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses
     groups := groups.push scope
   if !fragment && groups.size == 1 && groups[0]!.definitions.isEmpty then return {issued := earlier}
   return {groups,sites,clauses,issued := earlier}

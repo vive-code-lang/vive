@@ -16,6 +16,24 @@ def report(source, inputs, **options):
 
 
 class ModuleLexical(unittest.TestCase):
+    def test_nested_row_selectors_keep_their_kind_and_origin(self):
+        provider = """record Point x y:word derive copy forget
+codes Point = A B C
+pub fragment Tally(place n, syntax extra)
+  static for source in [Point(..) Point extra]
+    n *%= 10
+    static for item in source
+      n +%= 1
+"""
+        client = """import lib (Tally)
+record Point a b c d:word derive copy forget
+pub fn report():word
+  n := 0
+  expand Tally(n, Point(..))
+  return n
+"""
+        self.assertEqual(report(client, [], files={"lib.vive": provider}), 234)
+
     def test_field_procedure_and_local_can_share_a_name(self):
         source = """domain N = 0..=10
 record Counts sum:N derive copy forget
@@ -80,7 +98,7 @@ pub fn report():word => rank_high()? + 10 * rank_low()?
         for provider in ("firm", "relay"):
             for client, row in (("west", "A"), ("east", "B")):
                 files[f"{client}.vive"] = f"""import {provider} ({row} as Item)
-static for field i in Item
+static for field i in Item(..)
   pub fn rank_{{field}}():word => i
 """
             self.assertEqual(report(source, [], files=files), 11)
@@ -177,7 +195,7 @@ pub fn report():word => next(255)?
   type Columns{k} = Row{k}
   static codes Width{k}
     Size=3
-  static for field i in Columns{k}
+  static for field i in Columns{k}(..)
     fn rank{k}_{field}():word => i
 pub fn report():word => rankA_data()? * 10 + rankB_tail()?
 """
@@ -216,9 +234,9 @@ pub fn report():word => readA("two")? + 10 * flagB("HotB")? + 100 * TagB::Two.fe
 static for key in [A B]
   type Pair{key} = Base{key}<word>
   type Via{key} = Keep{key}<u8,Pair{key}>
-  static for field i in Pair{key}
+  static for field i in Pair{key}(..)
     fn rank{key}_{field}():word => i
-  static for field i in Via{key}
+  static for field i in Via{key}(..)
     fn kept{key}_{field}():word => i
 pub fn report():word => rankA_right()? + 10 * keptB_left()?
 """

@@ -1124,7 +1124,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `b
 
 Read and `val` integers allow defaults like `u8.max`. For `fn f(a b:u8=1, x:word)`, `f(.., b: 9)?` defaults a and forwards x. Keep labels ordered. Trailing defaulted outputs are optional.
 
-Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?` or `rows[..n][i].size()?`. Aliases share methods. `all [a b].size()? >= n` and `any [a b].flag` short-circuit and propagate refusal. `[static for field in Point => p.{field}]` selects two or more operands for `each`, `all` or `any`.
+Call the type owner’s `fn Run_size(r:Run):word` as `r.size()?` or `rows[..n][i].size()?`. Aliases share methods. `all [a b].size()? >= n` and `any [a b].flag` short-circuit and propagate refusal. `[static for field in Point(..) => p.{field}]` selects two or more operands for `each`, `all` or `any`.
 
 ### Share a group and an opaque type
 
@@ -1327,9 +1327,9 @@ pub fn rgb(i:word): word
 
 Fields follow row order. Families use local `Gains` or input `..{Keys}:u8`. Table literals retain selector scope. Inline lists see outer bindings. `[be"AB"]` supplies one packed `u16` cell.
 
-Procedures and later declarations in one call support `static for field in Color`. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members and labels stay literal.
+`static for field in Color(..)` visits fields. `Color` selects table or code rows. Cells accept either. Use `p.{field}`, `Code::{field}`, `{field}: v` or `p.{field}: v`. Bare members and labels stay literal.
 
-Ranges and names share the logical header line. Parenthesize multiline ranges. Selectors prefer tables and codes over fields.
+Ranges and names share the logical header line. Parenthesize multiline ranges.
 
 `static for op n in [+% 1, *% 2]` with `x op= n` adds one then doubles with wrapping. Operators keep their precedence.
 

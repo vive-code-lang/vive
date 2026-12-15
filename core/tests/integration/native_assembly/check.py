@@ -166,7 +166,7 @@ pub family Paint Source
   pub fn value():word => lanes()?
 record Swatch shade:word derive copy forget
 pub asm fragment Tint
-  static for field index in Swatch
+  static for field index in Swatch(..)
     static n := Ink::Red
     movq ${n}, %[width]
 """)
@@ -249,7 +249,7 @@ pub fn main():word => mark()?
         variant.write_text(source.replace("static if part != 0", "static if false"))
         repeated = subprocess.run([ISSUER, variant, "--trust-asm-module", variant], capture_output=True)
         assert repeated.returncode and b"can select ..body only once" in repeated.stderr
-        for parts, error in (("[8 4]", None), ("Absent", b"unknown code family or record"),
+        for parts, error in (("[8 4]", None), ("Absent", b"unknown table or code family"),
                              ("[(4, 2)]", b"expected ), found ,")):
             variant.write_text(source.replace("expand WideLane(wide, Divisors)", f"expand WideLane(wide, {parts})"))
             result = subprocess.run([ISSUER, variant, "--trust-asm-module", variant], capture_output=True)

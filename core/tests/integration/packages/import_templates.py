@@ -665,7 +665,7 @@ pub family Declare Labels
   record Cell ..Fields:word ..{Labels}:word derive copy forget
   static for source in [Cell]
     static table `Fields` =
-      static for label i in source
+      static for label i in source(..)
         (label,i)
   static codes `Labels`
     static for label i in Fields
@@ -676,15 +676,15 @@ pub family Declare Labels
     derive copy forget
 pub family Measure number product
   static codes Own
-    static for field i in Cell
+    static for field i in Cell(..)
       field=i
   static table Client =
-    static for (field, i) in product
+    static for (field, i) in product(..)
       (field, i)
   pub fn size<Width,Cell>():word
     static bits := number.bit_width
     total:word := bits +% Own::provider
-    static for field in product
+    static for field in product(..)
       total = total +% 1
     static for name i in Client
       total = total +% i
@@ -698,7 +698,7 @@ codes Keys = refused
 instantiate Declare Keys
 instantiate Measure Width Cell
 type Layout = Identity<Cell>
-static for field in Layout
+static for field in Layout(..)
   fn read_{field}():word => size<word,word>()?
 pub fn test():word
   value := Reply.Decline(read_refused()?)
@@ -709,13 +709,13 @@ pub fn test():word
     (lib / "lib.vive").write_text(source.replace("number.bit_width", "Width.bit_width"))
     invoke(app, error="expected a constant word expression")
     (lib / "lib.vive").write_text(source.replace("record Pair", "opaque record Pair"))
-    invoke(app, error="unknown code family or record 'Cell'")
+    invoke(app, error="unknown record 'Cell'")
     (lib / "lib.vive").write_text(source + """family Late
   record Early ..Future:word
   codes Future = label
 instantiate Late
 """)
-    invoke(app, error="unknown code family or record 'Future'")
+    invoke(app, error="unknown table or code family 'Future'")
     (lib / "lib.vive").write_text(source)
     assert invoke(app, "run", "--entry", "test")["result"] == 20
     pack_dependency(lib, app)

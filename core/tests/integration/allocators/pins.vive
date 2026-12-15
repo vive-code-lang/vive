@@ -17,7 +17,7 @@ fn claim(page:word) -> pin:PagePin
   return PagePin(page)
 
 pub fn claim_pair(page:word)
-  static expand name in Pair
+  static expand name in Pair(..)
     using on fail {name} := claim(page)?
   drop left, right
 

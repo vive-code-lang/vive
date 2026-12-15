@@ -2024,7 +2024,7 @@ instantiate Pair(caller)
     def test_fragment_record_selector_supplies_names(self):
         source = """record Pair first second:word
 fragment Bump syntax fields
-  static expand {field} in fields
+  static expand {field} in fields(..)
     {field} +%= 1
 pub fn caller(base:word) -> a b c:word
   first := base
@@ -2035,7 +2035,10 @@ pub fn caller(base:word) -> a b c:word
         fn = self.export(source, [WORD])
         self.assertEqual(observe(fn, 3), (4, 10, 3))
         self.check_framed("sourceProgram")
-        self.source.write_text(source.replace("in fields", "in Pair"))
+        self.source.write_text(source.replace("fields(..)", "fields"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "select record fields with 'Pair(..)'")
+        self.source.write_text(source.replace("fields(..)", "Pair(..)"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                              "needs an input for 'first'")
 

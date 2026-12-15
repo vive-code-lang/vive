@@ -185,6 +185,7 @@ private structure Review extends Source.HeaderBindings where
   names : String → Source.FileExports
   display : String → String
   shapes : Frame.RecordShapes
+  headers : Thunk Source.Headers.Products
   subject : String
   hasTypes : Thunk Bool
   supplied : Links := {}
@@ -281,13 +282,22 @@ private def catalogName (site : Origin) (inputs : Captured) (name : String) : Op
   let (site,text) := (assembled? arg.spelling? text suffix).getD (owner,text ++ suffix)
   return {arg with site,text := Source.labelPath text}
 
-private def catalogNames (b : Review) (fixed : Frame.Substitution.Bindings) (ref : Fixed) (collections := false) :=
-  let names := choices (bound fixed ref.text) fun _ =>
-    let visible := b.names ref.site.1
-    let codes := visible.codes.keys.toArray
-    if !collections then codes else
-    let products := visible.nominals.keys.filter fun n => !visible.codes.contains n
-    codes ++ visible.tables.keys.toArray ++ products.toArray
+private def rowSources (product : Bool) (pattern : String) (earlier : Bool → Array String)
+    (visible : Source.FileExports) :=
+  let nominals := fun _ : Unit =>
+    visible.nominals.keys.toArray ++ (earlier true).filter (!visible.nominals.contains ·)
+  if product then nominals ()
+  else if pattern.back == ')' then
+    -- A default can supply a composed name and the opening together.
+    -- Keep its literal suffix for matching. Bound rows check the result.
+    let suffix := pattern.drop (pattern.takeWhile (· != '(')).trimRight.length
+    (nominals ()).map (· ++ suffix)
+  else visible.codes.keys.toArray ++ visible.tables.keys.toArray ++
+    (earlier false).filter fun n => !visible.codes.contains n && !visible.tables.contains n
+
+private def catalogNames (b : Review) (fixed : Frame.Substitution.Bindings) (ref : Fixed)
+    (sources : Source.FileExports → Array String := fun v => v.codes.keys.toArray) :=
+  let names := choices (bound fixed ref.text) fun _ => sources (b.names ref.site.1)
   if ref.siblings.isEmpty then names else names.filter (!ref.siblings.contains ·)
 
 /-- An operand can select several caller catalogs whose names also
@@ -557,7 +567,7 @@ private def selectedCodes (b : Review) (origin : Origin) (known : Thunk Captured
     let arg ← catalogName f.definitionId local_ key
     guard (!arg.siblings.contains arg.text)
     return ⟨scope arg.site.1,arg.text,argument key⟩
-  let catalogs : Catalogs := fun loops input => Id.run do
+  let catalogs : (Bool → Array String) → Catalogs := fun siblings loops input product => Id.run do
     let fixed := if project?.isSome then literals local_ else {}
     let (known,keys) := loopRows (symbolic (.pure local_)) (.pure local_) loops input
     let mut out := []
@@ -565,10 +575,15 @@ private def selectedCodes (b : Review) (origin : Origin) (known : Thunk Captured
       let some target := catalogName f.definitionId known.get key | continue
       let here := scope target.site.1
       let open_ := argument key
-      for name in (catalogNames b fixed target true).qsort (· < ·) do
+      let sources := rowSources product target.text (if open_ then fun _ => #[] else siblings)
+      for name in (catalogNames b fixed target sources).qsort (· < ·) do
         out := (⟨here,name,open_⟩ : Collection) :: out
     return out.reverse
-  Thunk.mk fun _ => scopes f identity catalog catalogs defs
+  let provider : Thunk Frame.CodeProjection.Prefix := Thunk.mk fun _ =>
+    let file := f.definitionId.1
+    let shapes := {b.shapes with captured := (b.names file).nominals}
+    {groups := {b.books file with products := .pure {shapes,headers := b.headers}}}
+  Thunk.mk fun _ => scopes f identity catalog catalogs defs provider
 
 private structure CatalogReads where
   layouts : List String := []
@@ -581,7 +596,7 @@ private def fieldLabels (b : Review) (site : Origin) (known : Thunk Captured) (k
   let target? := if key.front == '{' then catalogName site known.get key else some {site,text := Source.labelPath key}
   let some ref := target? | return []
   let codes := b.books ref.site.1
-  return (catalogNames b {} ref true).toList.filterMap fun name => do
+  return (catalogNames b {} ref (rowSources false "" fun _ => #[])).toList.filterMap fun name => do
     guard (!b.sibling key name)
     let arity := match codes.namedRows? name with | some (.table t) => t.width | _ => 1
     let rows ← (({codes} : Frame.Family.Scope).rows name false arity).toOption
@@ -2905,6 +2920,11 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
     let defs := files.families.getD file {}
     let scope := files.frameImports.getD file {}
     let groups := scope.ownInputs
+    -- Sibling aliases share the original layouts plus this file's peer grants.
+    let headers : Thunk Source.Headers.Products := Thunk.mk fun _ =>
+      let root := (files.readerInputs?.map (·.layouts)).getD {}
+      let shapes := {scope.shapes with direct := root.direct.insertMany scope.shapes.direct}
+      {shapes,calls := scope.calls}
     let owned := Thunk.mk fun _ => Std.HashSet.ofList names.own.nominals.values
     let mut pending := Std.HashSet.ofList names.nominals.values
     let mut reports := {}
@@ -2920,7 +2940,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)
       let bindings : Review :=
         {subject := name,display := spell,hasTypes,toHeaderBindings := (files.readerInputs?.map (·.bindings file)).get!,
-         shapes := scope.shapes,
+         shapes := scope.shapes,headers,
          names := fun owner => ((files.names[owner]?.map (·.toFileExports)) <|>
            files.templateBindings[owner]?).getD {}}
       let roles ← bindings.enter (.family f.arithmetic f.definitionId f.roles) {}

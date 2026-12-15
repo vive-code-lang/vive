@@ -185,7 +185,8 @@ def _dispatch(src, form, match, labels, roles, taken, books, single, call=()):
             if not text.startswith(pad):
                 break
             end = src.offset(line) + len(text.rstrip("\r\n"))
-    if call or single and len(labels) == 2 and first.line == src.position(end)[0]:
+    # Copying the body would append an input at its open end only to the last arm.
+    if call or single and len(labels) == 2 and end not in src.added_inputs and first.line == src.position(end)[0]:
         # Spell each selected operand at the call. A new loop would
         # resolve it before the receiving fragment can select it.
         selector = re.compile(r"\b(?:" + "|".join(roles) + r")\b")

@@ -105,23 +105,23 @@ def Scope.privateRoots (s : Scope) (line : Nat) :=
 def fieldRows (fields : List (String × String)) (indexed : Bool) : Array (Array String) :=
   fields.toArray.mapIdx fun i (field, _) => if indexed then #[field, toString i] else #[field]
 
-def Scope.memberRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
+def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) (product := false) :
     Except String (Array (Array String)) :=
-  match s.codes.group? name with
-  | some group =>
-    if tuple then CodeColumns.bindings s.codes group arity
-    else .ok (group.members.map fun (member, _) => #[member])
-  | none =>
+  if product then
     match s.fields? name with
-    | none => .error s!"unknown code family or record '{name}'"
+    | none => .error s!"unknown record '{name}'"
     | some fields =>
       if tuple && arity != 2 then .error "expected a field name or (field, index)"
       else .ok (fieldRows fields tuple)
-
-def Scope.rows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
-    Except String (Array (Array String)) :=
-  match s.codes.namedRows? name with
-  | none => s.memberRows name tuple arity
+  else match s.codes.namedRows? name with
+  | none =>
+    match s.codes.group? name with
+    | none =>
+      if (s.fields? name).isSome then .error s!"select record fields with '{name}(..)'"
+      else .error s!"unknown table or code family '{name}'"
+    | some group =>
+      if tuple then CodeColumns.bindings s.codes group arity
+      else .ok (group.members.map fun (member, _) => #[member])
   | some (.invalid error) => .error error
   | some (.table t) =>
     if (s.codes.group? name).isSome then .error s!"ambiguous collection '{name}'"
@@ -180,10 +180,7 @@ def binders (joined : Bool) (role := roleKey) : Parse Binders := do
   return ⟨tuple,index,fields⟩
 
 def namedSource (name : String) :=
-  Identifier.valid name true || name.front == '`'
-
-def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :=
-  s.rows (Source.labelPath (s.collection name)) tuple arity
+  Identifier.valid name true || name.front == '`' || pathCell name true
 
 def Scope.atSite (s : Scope) (site : Site) :=
   {s with codes := s.codes.atSite site, site, record? := fun n => (s.typeAt? site n .fields).bind s.record?}
@@ -192,11 +189,34 @@ def Scope.constants (s : Scope) : StaticWord.Scope :=
   {codes := .pure (.ok s.codes), shapes := {indirect := some s.record?},
    lexical? := some s.typeAt?, wrapping := s.wrapping}
 
+/-- A caller may supply the whole field selector as one syntax argument. -/
+def openedName? (value : String) : Option String := do
+  guard (value.back == ')')
+  let ts ← (lex "" value 1).toOption
+  let (name,c) ← (Pass.finish reference {path := "",tokens := ts}).toOption
+  let (product,stop) ← (Pass.finish opened c).toOption
+  guard (product && stop.tokenAt.text == "<eof>")
+  return name.text
+
+@[inline] def rowSource (value : String) (product : Bool) :=
+  let fields := if product then some value else openedName? value
+  (Source.labelPath (fields.getD value),fields.isSome)
+
+def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) (product := false) :=
+  let (key,fields) := rowSource (s.collection name) product
+  s.rows key tuple arity fields
+
+/-- An enclosing loop can supply a complete path or opening as one cell. -/
+@[inline] def rowPath (first : Token) : Parse Token :=
+  if pathCell first.text true then take else reference
+
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   if let some s := scope then
-    unless (← peek).text == "[" do
-      let group ← reference
-      match (s.atSite group.toSite).boundRows group.text (tuple || arity > 1) arity with
+    let first ← peek
+    unless first.text == "[" do
+      let group ← rowPath first
+      let product ← opened
+      match (s.atSite group.toSite).boundRows group.text (tuple || arity > 1) arity product with
       | .ok rows => return rows
       | .error msg => syntaxError group msg
   literal arity

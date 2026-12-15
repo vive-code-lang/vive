@@ -8,7 +8,8 @@ namespace Vive.Surface.Frame.LiteralTable
 /-- Read an indented table directly from its module or an isolated
     header. The first ungrouped dedent ends the capture. -/
 def readLines (file : Option String) (lines : Array String) (first start : Nat)
-    (qualify : String → String) : Except String Source.Declaration := do
+    (qualify : String → String) (readRow := DeclarationFamily.readLine Family.tableLine) :
+    Except String Source.Declaration := do
   let path := file.getD "<source>"
   let (exported,name) ← DeclarationFamily.readLine Family.tableName path lines[start]! (first+start)
   let mut rows : Array Source.Line := #[]
@@ -18,7 +19,7 @@ def readLines (file : Option String) (lines : Array String) (first start : Nat)
     if Source.Rows.topLevel lines[i]!.toSubstring then break
     let (stop,raw) := FamilyBody.group lines i
     next := stop
-    let fields ← DeclarationFamily.readLine Family.tableLine path raw (first+i)
+    let fields ← readRow path raw (first+i)
     for (site,cells) in fields do
       if !rows.isEmpty && rows[0]!.words.length != cells.size then
         failAt path site "S_SYNTAX"

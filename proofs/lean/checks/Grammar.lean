@@ -46,7 +46,8 @@ private def checkTables (grammar : Grammar.Rules) : IO Unit := do
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
   let plain := #["static for x y in [", "  a 3, b 7, i8(-128) -1,", "]"]
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "grouped pairs" plain 0 (by decide))
-  for header in ["static for i in Wire.Fields", "static for i in ..3", "static for pos, i in 2..5",
+  for header in ["static for i in Wire.Fields", "static for field i in Wire.Fields(..)",
+                 "static for i in ..3", "static for pos, i in 2..5",
                  "static for n in [Span::Last.stop Span::First.mask]",
                  "static for i in Span::First..Span::Last.limit", "static for i in (skip + 1)..Color.len",
                  "static for i in ..(if n then n - 1 else 0)"] do

@@ -1,0 +1,30 @@
+record Pair first second:word derive copy forget
+record Color red blue:word derive copy forget
+codes Color = Red Green Blue
+
+fragment Count(dst, source, each_row=for, columns=(key,i))
+  static each_row columns in source
+    dst +%= 1
+
+fragment Tally(dst, source=Pair)
+  Count(dst, source)
+
+fragment Both(dst, columns)
+  static for {head} {tail} in [P air, C olor]
+    Count(dst, {head}{tail}, for, columns)
+
+fn tally<Pair>(seed:Pair):word
+  n := 0
+  Tally(n)
+  Tally(n, Color)
+  Count(n, Pair, for, key)
+  Both(n, key)
+  Both(n, (key,i))
+  return n
+
+fn main():word
+  n := tally<word>(0)?
+  row := Pair(4, 7)
+  static for field in Pair
+    n = n *% 10 +% row.{field}
+  return n

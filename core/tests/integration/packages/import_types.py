@@ -226,7 +226,7 @@ static for label in {stem}Field
   fn read_{{label}}(x:word):Sample => {ty}(x + {stem}Field::{{label}}.bias)
 fn row(x:word):Row
   pair:Pair := ..0
-  static for label in Pair
+  static for label in Pair(..)
     pair.{{label}} = read_{{label}}(x)?
   return Row(pair, .(5 7))
 """)
