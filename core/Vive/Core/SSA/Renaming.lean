@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.HashMap.Lemmas
+import Std.Data.TreeMap.Lemmas
 import Vive.Core.IR.Occupancy
 import Vive.Core.SSA.Saved
 
@@ -27,7 +27,8 @@ private def Follows (cfg : CFG) (pc prev : Nat) :=
   (∃ via, cfg.predecessors[pc]! = [.from prev via]) ∨
     (∃ x y, cfg.predecessors[pc]! = [.from prev x,.from prev y])
 
-private abbrev Writes := Std.HashMap Nat Nat
+-- Branches and delayed releases share unchanged entries from this index.
+private abbrev Writes := Std.TreeMap Nat Nat
 
 /-- Track an unchanged slot by a mask for cleanups or by its last write
     for forward reads. Updating one slot preserves all other origins. -/
@@ -41,11 +42,11 @@ private structure Changes (α β : Type) where
     have ne : k ≠ i := by rintro rfl; simp at h
     exact ⟨by simpa [ne] using h,ne.symm⟩⟩
 
-@[inline] private def indexed (pc : Nat) : Changes Writes (Option Nat) where
-  kept s i tag := s[i]? = tag ∧ tag ≠ some pc
+@[inline] private def indexed (pc start : Nat) : Changes Writes Nat where
+  kept s i tag := s.getD i start = tag ∧ tag ≠ pc
   write s k := ⟨s.insert k pc,fun i tag h => by
     have ne : k ≠ i := by rintro rfl; simp at h; exact h.2 h.1.symm
-    exact ⟨by simpa [Std.HashMap.getElem?_insert,ne] using h,ne.symm⟩⟩
+    exact ⟨by simpa [Std.TreeMap.getD_insert,ne] using h,ne.symm⟩⟩
 
 @[inline] private def Changes.add (rule : Changes α β) (seen : α) (ws : List (Nat × Definition)) :
     {out : α // ∀ i tag, rule.kept out i tag → rule.kept seen i tag ∧ ws.lookup i = none} :=
@@ -75,30 +76,21 @@ private abbrev Unchanged (cfg : CFG) (pc i : Nat) (v : Value) :=
     refine ⟨miss,fun _ src => ⟨src,fun side => .kept ?_ src⟩⟩
     cases side <;> first | exact onYes | exact onNo | rfl⟩
 
-/-- Changes in a returning arm overlay the index shared with its sibling. -/
-private def lastWrite (start i : Nat) : List Writes → Nat
-  | [] => start
-  | ws :: earlier => ws[i]?.getD (lastWrite start i earlier)
-
 private structure Chain (cfg : CFG) (pc : Nat) where
   start : Nat
   writes : Writes
-  earlier : List Writes
-  back : ∀ i v, Named cfg (writes[i]?.getD (lastWrite start i earlier)) i v → Named cfg pc i v
+  back : ∀ i v, Named cfg (writes.getD i start) i v → Named cfg pc i v
 
 private def beginChain (cfg : CFG) (pc : Nat) : Chain cfg pc :=
-  ⟨pc,{},[],by simp [lastWrite]⟩
-
-private def Chain.fork (c : Chain cfg pc) : Chain cfg pc :=
-  ⟨c.start,{},c.writes::c.earlier,by simpa [lastWrite] using c.back⟩
+  ⟨pc,{},by simp⟩
 
 private def Chain.extend (prior : Chain cfg prev) (pc : Nat)
     (order : Follows cfg pc prev) : Chain cfg pc :=
-  let out := (indexed pc).mark cfg prev prior.writes
-  ⟨prior.start,out.val,prior.earlier,by
+  let out := (indexed pc prior.start).mark cfg prev prior.writes
+  ⟨prior.start,out.val,by
     intro i v src
-    by_cases hit : out.val[i]? = some pc
-    · simpa only [hit,Option.getD_some] using src
+    by_cases hit : out.val.getD i prior.start = pc
+    · rwa [hit] at src
     obtain ⟨same,step⟩ := out.property i _ ⟨rfl,hit⟩
     rw [← same.1] at src
     have reached := (step v (prior.back i v src)).2
@@ -477,13 +469,13 @@ termination_by last - pc
 /-- Keep the reaching name through branches and loops until the next
     write. Resume the ordinary search there for any slot changed en route. -/
 private def Chain.across {start : Nat} (prior : Chain cfg start) (saved : Chains cfg) (pc : Nat) : Current cfg := Id.run do
-  let rule := indexed pc
+  let rule := indexed pc prior.start
   let some region := coverRegion? rule cfg start pc start (beginRegion rule cfg start prior.writes)
     | return ⟨pc,beginChain cfg pc,saved⟩
-  let next : Chain cfg pc := ⟨prior.start,region.writes,prior.earlier,by
+  let next : Chain cfg pc := ⟨prior.start,region.writes,by
     intro i v src
-    by_cases hit : region.writes[i]? = some pc
-    · simpa only [hit,Option.getD_some] using src
+    by_cases hit : region.writes.getD i prior.start = pc
+    · rwa [hit] at src
     obtain ⟨same,walk⟩ := region.kept i _ ⟨rfl,hit⟩
     rw [← same.1] at src
     exact (walk v (prior.back i v src)).last⟩
@@ -572,7 +564,7 @@ private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : S
             let prior := if c.pc == branch then c else c.chain.across c.saved branch
             -- A direct exit or jump needs no separate copy of the index.
             if sibling == pc+1 || r.cfg.effects[sibling-1]!.reads.isEmpty then return prior
-            return prior.chain.fork.across (prior.saved.insert prior.pc prior.chain) pc
+            return prior.chain.across (prior.saved.insert prior.pc prior.chain) pc
       return c.chain.across c.saved pc
     unless (parent? r.cfg head).isSome && (r.cfg.predecessors[head]! matches [_]) do return c
     let saved := match r.cfg.predecessors[c.pc]! with
@@ -588,7 +580,7 @@ private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : S
 
 private def Chain.earlier? (chain : Chain cfg pc) (i : Nat) :
     Option {prev // ∀ v, Named cfg prev i v → Named cfg pc i v} := do
-  let start := chain.writes[i]?.getD (lastWrite chain.start i chain.earlier)
+  let start := chain.writes.getD i chain.start
   guard (start != pc)
   return ⟨start,chain.back i⟩
 
