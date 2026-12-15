@@ -234,8 +234,8 @@ private def addSummary (defs : Std.HashMap String CheckedProc) (q : CheckedProc)
 /-- Each worker is analyzed on demand. Its thunk retains only the already
     indexed callees from its own call list. Back edges carry no bounds.
     The declaration index preserves first-match lookup. -/
-def summaries (p : Checked) : Summaries := Thunk.mk fun _ =>
-  p.procs.foldr (addSummary p.proceduresByName) {}
+def summaries (p : Checked) (defs := Thunk.mk fun _ => p.proceduresByName) : Summaries :=
+  Thunk.mk fun _ => p.procs.foldr (addSummary defs.get) {}
 
 def Summaries.lookup (index : Summaries) : Callees := index.get.lookup
 

@@ -173,7 +173,8 @@ end EffectPlan
 
 structure EffectPlan where
   private order : Thunk (List EffectPlan.Component)
-  private procedures : Thunk (Std.HashMap String CheckedProc)
+  /-- Effects and worker planning share the first procedure for each name. -/
+  procedures : Thunk (Std.HashMap String CheckedProc)
   private workers : Thunk EffectPlan.Workers
   private indices : Thunk ReturnBounds.Index
   private inputs : InputPlan

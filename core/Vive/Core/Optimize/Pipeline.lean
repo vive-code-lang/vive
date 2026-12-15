@@ -51,7 +51,8 @@ private def chooseInputs (g : Checked) (root : String) (inputs : InputPlan) (eff
     | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1
     | .step (.call _ _ _ (_ :: _)) .. => options.accesses
     | _ => false))
-    then Loops.Inputs.build g root (some inputs) (Loops.Lanes.Helpers.wordOutputs? effects) else {}
+    then Loops.Inputs.build g root (some inputs) (Loops.Lanes.Helpers.wordOutputs? effects) effects.procedures.get
+    else {}
 
 /-- Interprocedural facts shared by all workers of this graph. -/
 structure Context (graph : Checked) (inputs : InputPlan) where
@@ -61,7 +62,6 @@ structure Context (graph : Checked) (inputs : InputPlan) where
   effects : EffectPlan
   words : WordNarrow.Summaries
   arities : Reference.ArityIndex
-  procedures : Thunk (Std.HashMap String CheckedProc)
   caseDecisions : CheckedProc → Array (Option Bool)
   counts : SlotRestore.FieldCounts
   wordInputs : Loops.Inputs
@@ -80,9 +80,8 @@ def context (graph : Checked) (root : String) (inputs : InputPlan) (effects : Ef
   { options, policy, choices, effects, wordInputs, storage,
     demands := BitDemand.program graph root wordInputs.arguments,
     extents := Elision.incoming graph root inputs (if options.accesses then wordInputs.extents else {}),
-    words := WordNarrow.summaries graph,
+    words := WordNarrow.summaries graph effects.procedures,
     arities := Reference.incomingArities graph,
-    procedures := Thunk.mk fun _ => graph.proceduresByName,
     caseDecisions := if options.variants then Variants.decisions graph.records else fun _ => #[],
     shortWindows := Loops.shortWindows graph root,
     counts := SlotRestore.fieldCounts graph.records }
@@ -120,7 +119,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
     if !b.ordinary && analysis.entryBounds.contains pc then .entry else b
   let elisions := Elision.validate verifier claims
   let bounds := elisions.data
-  let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords ctx.procedures
+  let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords ctx.effects.procedures
   let loops := Loops.plan graph p analysis recipes ctx.storage ctx.shortWindows elisions.descriptors
     (fun pc => bounds[pc]!.ordinary) (fun r => wordInputs.atHeader p r true)
   let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
@@ -130,7 +129,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
     inspection := if options.observeBounds == some p.decl.name then
       some ⟨gaps,worker.base.frames,worker.base.sites.get.observed⟩ else none,
     caseDecisions := ctx.caseDecisions p, bitDemand,
-    freshOwners := Initialization.select ctx.procedures p, elisions, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else {},
+    freshOwners := Initialization.select ctx.effects.procedures p, elisions, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else {},
     lowWords := ⟨0,low⟩, storedWords,
     callContext := ctx.choices[p.decl.name]?,
     loops := {loops with policy, pairedReads := Loops.pairedReads analysis bitDemand},

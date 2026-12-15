@@ -1552,7 +1552,10 @@ might never return can be a barrier even when its footprint is empty.
 [Host projections](../Vive/HostView/ABI.lean)
 
 In Lean, [build the effect plan](../Vive/Core/Optimize/EffectSummary.lean)
-once for the checked graph. Pass it to `Loops.Definitions.build p effects info`
+once for the checked graph. Its lazy `effects.procedures` index keeps the
+first declaration of each name. The [planner](../Vive/Core/Optimize/Pipeline.lean)
+shares that index across input propagation, word bounds, table scans and
+owner initialization. Pass the effect plan to `Loops.Definitions.build p effects info`
 and reuse `defs.facts` across the regions in `info`. A pass that reads
 [call effects](../Vive/Core/Optimize/EffectPlan.lean) can import
 `Vive.Core.Optimize.EffectPlan` without loading the analyses that infer

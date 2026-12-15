@@ -192,8 +192,7 @@ structure Inputs where
     visibility in the source module. Re-exporting one as root starts afresh.
     Once reached, a row only loses constants; recursion uses the same meet. -/
 def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan := none)
-    (wordCalls : WordCalls := fun _ => none) : Inputs := Id.run do
-  let procs := graph.proceduresByName
+    (wordCalls : WordCalls := fun _ => none) (procs := graph.proceduresByName) : Inputs := Id.run do
   let mut pending : List String := []
   let mut queued : Std.HashSet String := {}
   let mut rows : Std.HashMap String Words := {}
