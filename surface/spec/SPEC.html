@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.512 / contract 524<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/c5242146eb68e79c30d0c3c1ff8950c64bd35289">c524214</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.513 / contract 525<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/81b6d622ae1bd1b8a7d3dedcbc302c3600bff090">81b6d62</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -104,7 +104,7 @@ in <code>layout.vive</code>. After <code>import layout</code>, use
 prefix with <code>..item:layout.`price-inputs`</code>. For a complete contract
 named <code>`price-step`</code>, write <code>fn charge:layout.`price-step`</code>.
 Inside a family, <code>..{group}</code> splices the signature supplied for <code>group</code>.</p>
-<p>A role header ending in <code>= core</code> binds <a href="../../core/spec/SPEC.html#vc-002">Core instructions</a> through the following <code>end</code>. Grouped inputs keep their public paths. Each path such as <code>price.base</code> names one slot, distinct from any plain identifier. When the signature declares an anonymous success result, write <code>= core(name)</code>. Use backticks for a Boolean name, as in <code>= core(`true`)</code>. Only the instructions see this slot name. Keep the backticks on a role or group root named <code>`true`</code>, <code>`false`</code> or <code>`else`</code>. Also quote the variant tag <code>`else`</code> in <code>inject</code> or <code>case</code>. Bare <code>else</code> after the operands introduces a refusal target. Write <code>match `call`</code> to match a slot named <code>call</code>. In <code>match call</code>, quote an input named <code>with</code> before the case list.</p>
+<p>A role header ending in <code>= core</code> binds <a href="../../core/spec/SPEC.html#vc-002">Core instructions</a> through the following <code>end</code>. Grouped inputs keep their public paths. Each path such as <code>price.base</code> names one slot, distinct from any plain identifier. When the signature declares an anonymous success result, write <code>= core(name)</code>. Use backticks for a Boolean name, as in <code>= core(`true`)</code>. Only the instructions see this slot name. Keep the backticks on a role, local slot or group root named <code>`true`</code>, <code>`false`</code> or <code>`else`</code>. Also quote the variant tag <code>`else`</code> in <code>inject</code> or <code>case</code>. Bare <code>else</code> after the operands introduces a refusal target. Write <code>match `call`</code> to match a slot named <code>call</code>. In <code>match call</code>, quote an input named <code>with</code> before the case list.</p>
 <p>Use <code>pub</code> to publish a declaration. The function below reads a record and returns a reference into it.</p>
 <!-- vive:check -->
 
@@ -4170,6 +4170,16 @@ same scope as the corresponding written command. This includes
 supplies one or more of these words. The same rule applies to range
 selectors, runtime <code>for</code> and declarations such as <code>let</code>. A generated name
 MUST keep its private root when a row supplies its suffix.
+If a selected header binds a role that was still open, forwarding
+that hole through a helper MUST preserve the original binding site.
+An exact protected input such as <code>syntax {`key`}</code> leaves an
+unfilled <code>{key}</code> open to the selected bare column.
+A helper default that receives an unbound bare name MUST prefer
+a nearer exact column to an enclosing protected fallback. If an
+earlier selection supplied a name now bound as its own column,
+the default MUST keep that column distinct.
+A literal code member prefix MUST stay fixed. With <code>k = X</code>,
+<code>Rates::k{k}</code> selects <code>Rates::kX</code>.
 Distinct roots MUST stay distinct even when the completed names have
 the same spelling. Repeated invocations MUST keep declarations
 private to each copy. Selecting another header or
@@ -4343,18 +4353,27 @@ A nested expansion can receive a private name, including in an indexed
 place. The caller's arguments and block keep their own bindings.
 Private locals require an <code>fn</code> or embedded <code>surface frame</code> body, with
 its ordinary scope, loan and cleanup rules.</p>
-<p>Write <code>..body</code> on a line of its own inside a statement fragment to
-put an indented caller block there. The fragment may contain one such
-line. In assembly, static selection may emit that line at most once.
-Each invocation must then supply a nonempty block. Names inside
-the block come from the caller. Fragment parameters are substituted
-in the fragment’s own lines only. The block inherits the surrounding
-control flow, so an early return or refusal can bypass later
-statements. Nest another invocation in the caller’s block to compose
-two operations. Recursion from the fragment definition remains an error.</p>
-<p>Without <code>..body</code>, a block following <code>expand</code> continues the last
-block opened by the fragment. The <a href="../SYNTAX.md#build-a-record-that-owns-several-collections">set-bit traversal</a>
-uses this to keep the loop body at the call site.</p>
+<p>A statement fragment can declare one <code>..body</code> line. When it does,
+<code>expand</code> MUST supply a nonempty indented block. Without the splice,
+<code>expand</code> MUST have no block. In assembly this decision uses the
+selected rows, which may contain the splice at most once. There is
+no default block. Forward a block through another fragment by
+indenting <code>..body</code> under that invocation. Recursion from the fragment
+definition remains an error.</p>
+<p>Names in the supplied rows come from the caller. Fragment parameters
+are substituted in the fragment’s own lines only. The caller’s block
+runs at the splice, under the expanded conditions and repetitions.
+<code>break</code> and <code>continue</code> target the innermost runtime loop there,
+which may belong to the fragment. <code>return</code> and <code>fail</code> target the
+nearest function or spawned body. A worker cannot transfer to an
+outer loop. A transfer can bypass statements following the splice.
+The ordinary cleanup and join rules apply.</p>
+<p>A compatible 1.x update of a public fragment MUST preserve its
+documented block admission, the inputs on which the block runs, its
+order and multiplicity, and the transfer targets and cleanup behavior.
+It MUST preserve required caller labels, result roles and checked
+effects. Equal parameter lists and sets of exits do not establish
+these promises.</p>
 <p>A family or fragment argument can be an ordered table on one line.
 Use the same rows as in a static loop. In <code>expand VisitLabels emit row ["begin" first, "end" last]</code>,
 a space separates the label and field, and a comma separates the two
@@ -9435,5 +9454,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: c5242146eb68e79c30d0c3c1ff8950c64bd35289 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 81b6d622ae1bd1b8a7d3dedcbc302c3600bff090 -->
 </body></html>

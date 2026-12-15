@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 513 / contract 525 — Declare where a fragment runs its caller’s block
+
+In a statement fragment, write `..body` on its own line where the caller’s block runs. When the selected rows include this splice, `expand` requires a nonempty indented block. Omit the block when there is no splice. To forward the block, indent `..body` under the nested call. [Migrate](../migration.md) a draft 491 provider with its callers and review any external callers separately.
+
+A forwarded open column keeps its original binding. An unbound bare name in a helper default can now select a nearer column with that exact name. To retain an earlier selection, pass it as a separate argument. In a composed name, write `{k}{k}` to substitute both parts. Literal text stays fixed.
+
+Core role bodies preserve backticks on local slots. Grammar consumers should use `LOCAL-SLOTS` in the `locals` directive. Lean callers of `ViveProofs.CoreSyntax.Ebnf.Grouped.singleton` now supply one proof excluding all four clause terminals.
+
+When replaying a saved [loop profile](../../core/design/loop-optimizer.md), remove `structured` history rows. A literal limit alone keeps the checked loop body.
+
 ## Draft 512 / contract 524 — Explicit catalog selection and grouped refusal types
 
 Write `Book::*.len` for the number of declared members in `Book`. Use `Book::field[i]` to index a code or table column. Keep `book.len` and `book.field[i]` for a field on a value. Keep `file.table[i]` for an imported scalar table. For example, the fixed count `K::*.len + 1` uses the catalog length even when a value has the same name. Use different labels when a code family and a table in one file share a name. Each has its own visibility. Update fragment operands and their defaults too. [Draft migration](../migration.md) uses the original program to choose the spelling and to rename shared column labels.
@@ -11498,3 +11508,5 @@ Interface review at `3f04134dd49dab941af4b40d9ecf5849f8ec8863`: Reviewed lexical
 Interface review at `202960a26f9372b76df227ea60db432e0b9a0bcb`: Reviewed hidden offset workers in renamed row exports against the existing compatibility and replay fixtures.
 
 Interface review at `c5242146eb68e79c30d0c3c1ff8950c64bd35289`: Reviewed aliased resident preflights, omitted window endpoints and the independent source replay against the scalar and mutable-row fixtures.
+
+Interface review at `81b6d622ae1bd1b8a7d3dedcbc302c3600bff090`: Reviewed quoted role slots, fragment block splices and column bindings, draft migration, loop profile history, branch and object worker readers, typed comparisons, call inputs and matching grammar proofs.
