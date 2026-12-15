@@ -125,7 +125,7 @@ def isFixedInteger (ty : String) : Compile Bool := do
   return (← get).shapes.fixedInteger ty
 
 private def rememberMiss (name : String) : Compile Unit :=
-  modify fun st => {st with missingCalls := st.missingCalls.insert name}
+  modify fun st => {st with missingCalls := name :: st.missingCalls}
 
 def hasCall (name : String) : Compile Bool := do
   if (← get).calls.contains name then return true

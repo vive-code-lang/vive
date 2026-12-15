@@ -357,6 +357,6 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) (lifted :
     labelPlaces := s.labelPlaces
     labelDuties? := if s.labelDuties.isEmpty then none else some s.labelDuties
     wordArithmetic := some s.logical.arithmetic
-    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
+    missingCalls? := if s.missingCalls.isEmpty then none else some (Std.HashSet.ofList s.missingCalls.reverse).toList}
 
 end Vive.Surface.Frame

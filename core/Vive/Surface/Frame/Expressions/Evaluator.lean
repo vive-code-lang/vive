@@ -375,7 +375,7 @@ def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)
   if bare?.isSome then
     match st.calls.checkCase st.logical.qualifier t (st.localCalls.contains t.text) with
     | .error why => problem t why
-    | .ok misses => modify fun s => {s with missingCalls := s.missingCalls.insertMany misses}
+    | .ok misses => modify fun s => {s with missingCalls := misses.reverseAux s.missingCalls}
   else unless direct do
     if t.isConstructor && t.text.front == '.' then
       let tag := t.text.drop 1

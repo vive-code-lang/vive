@@ -87,7 +87,8 @@ structure State.Procedure where
   procedure : String := ""
   shapes : RecordShapes := {}
   ambientArithmetic : Bool := false
-  missingCalls : Std.HashSet String := {}
+  /-- Absent spellings, newest first. Frame snapshots share this list. -/
+  missingCalls : List String := []
   tables : Tables := {}
   logical : LogicalExits
   placeTypes : PlaceTypes := {}
