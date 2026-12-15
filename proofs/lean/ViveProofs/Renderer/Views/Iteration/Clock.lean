@@ -9,7 +9,8 @@ namespace ViveProofs.Renderer.Views.Iteration
 open Vive Core Reference Native ViewC.Group Native.ViewC.Ordinal Native.ViewC.Iteration Renderer.Views.Group
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
     {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+variable {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 open C.Views.Iteration (clock)
 variable {pass : Bool}
 
@@ -23,7 +24,7 @@ include cur in
 theorem goes (at_ : Selected f loc pc region) (same : ViewC.Iteration.test region pc cmp pass a b)
     (run_ : runOp policy s m (.cmp cmp a b) = .ok effect) :
     Follows (.branch clock (C.label (if pass then y else n)) (C.label (if pass then n else y)))
-      f.worker.vars m cs y n effect (some ⟨f.worker.params.length,f.worker.vars⟩) := by
+      f.worker.vars m cs y n (display mode effect) (some ⟨f.worker.params.length,f.worker.vars⟩) := by
   obtain ⟨x,left,more⟩ := Result.bind_ok run_
   obtain ⟨v,right,done⟩ := Result.bind_ok more
   cases done

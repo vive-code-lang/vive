@@ -9,7 +9,8 @@ namespace ViveProofs.Renderer.Views.Iteration
 open Vive Core Reference Native ViewC.Group Native.ViewC.Ordinal Native.ViewC.Iteration Renderer.Views.Group
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
     {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+variable {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 
 include cur in
 theorem updated (words : f.wordSuffix) (retains : Motion.Retains f.worker.vars cs out)
@@ -18,7 +19,7 @@ theorem updated (words : f.wordSuffix) (retains : Motion.Retains f.worker.vars c
     (act : Typed.Active p root notes policy f.proc start j s) (seen : StagedPath p policy f.proc start j s)
     (gate : Allowed (f.under dst) start) (pins : Loans.Pinned f.worker dst cs)
     (ordinal : Renderer.Views.Ordinal.Tracking f.proc f.worker policy dst j s out) :
-    Current im notes policy scope m f start j s out dst := by
+    Current im notes policy scope m f start j s out dst mode := by
   have kept : Motion.Recorded f.motion.plan f.worker dst out := by
     apply Renderer.Motion.moved _ memos
     intro p mem

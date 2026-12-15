@@ -17,6 +17,7 @@ inductive Instructions.Arithmetic
   | scalar
   | zeroHigh
   | reciprocal
+  | wideProduct
   deriving BEq
 
 /-- A low product can fuse with the next high product. A quotient can
@@ -190,7 +191,7 @@ def Emitter.wordBinary (e : Emitter) (pc : Nat) (edges : Edges) (f : Bin) (i : N
   -- These operations commute with truncation to the low 32 bits.
   -- Keep the operands narrow when the destination already discards the
   -- upper bits or the operand bounds show they are zero.
-  if e.narrowBinary pc i f x y then
+  if arithmetic != .wideProduct && e.narrowBinary pc i f x y then
     return assign (C.binary f (low x) (low y) e.helperPrefix)
   if let (.shr, .reg j, .lit k) := (f,x,y) then
     if let some rule := WordNarrow.shift? e.narrowWords j k then

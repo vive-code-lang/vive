@@ -134,6 +134,7 @@ namespace Iteration
 
 private def expression (names : List String) : Expr → Expr
   | x@(.load (.outer (.name k))) => (names.idxOf? k).elim x Views.Iteration.place
+  | .binary op a b => .binary op (expression names a) (expression names b)
   | x => x
 
 private def bind_ (names : List String) : Block → Block

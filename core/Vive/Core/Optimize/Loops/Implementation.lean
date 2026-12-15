@@ -17,7 +17,6 @@ import Vive.Core.Optimize.StructuredLoop.Plan
 import Vive.Core.Optimize.FiniteFma.Plan
 import Vive.Core.Optimize.RecordValidation
 import Vive.Core.Optimize.LinearByteFold.Recipe
-import Vive.Core.StripLoop
 import Vive.Core.Optimize.Loops.Policy
 
 namespace Vive.Core.Loops
@@ -36,7 +35,6 @@ inductive Implementation (p : CheckedProc) (stored : StoredWord.Plan p) where
   | channels (plan : Channels.Plan)
   | affine (plan : Affine.Approved p)
   | lap (plan : LapSchedule p stored)
-  | strip (plan : StripLoop.Loop p)
   | version (plan : Optimizer.Version p)
   | copy (plan : BoundedCopy.Site p)
   | repeatStore {head : Nat} (plan : RepeatedStores.Loop p head)
@@ -59,7 +57,6 @@ def Implementation.kind : Implementation p stored → Kind
   | .lap (.structured _) => .structured
   | .lap (.peeled _) => .short
   | .lap (.fitted _) => .counted
-  | .strip _ => .strip
   | .version _ => .version
   | .copy _ => .copy
   | .repeatStore _ => .repeatStore

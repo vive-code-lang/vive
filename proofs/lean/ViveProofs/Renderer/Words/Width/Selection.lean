@@ -72,7 +72,8 @@ theorem selected (h : single e dst f x y yes) :
   cases step_ : e.debugInfo.any (·.stepping)
   · obtain ⟨pair,rotation⟩ := h.resolve_left (by simp [step_])
     unfold Instructions.emitOp Emitter.wordBinary
-    simp only [step_,Bool.false_eq_true,↓reduceIte,pair,rotation]
+    simp only [step_,Bool.false_eq_true,↓reduceIte,pair,rotation,Bool.true_and,
+      show (Instructions.Arithmetic.scalar != .wideProduct) = true from rfl]
     cases low : e.narrowBinary pc dst f x y
     · simp only [low,Bool.false_eq_true,↓reduceIte]
       cases f <;> try exact ⟨.scalar,True.intro,rfl⟩

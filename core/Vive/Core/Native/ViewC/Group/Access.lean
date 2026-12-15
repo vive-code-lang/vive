@@ -101,9 +101,9 @@ abbrev permitted (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) 
   t.success = C.label yes ∧ (cond_.isSome → t.failure = some (C.label no)) ∧
   (bounds t = false → f.position a pc loc op) ∧ (t.checks.size = false → a.fits pc op)
 
-abbrev permittedField (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) (loc : String)
+abbrev permittedField (projected : Bool) (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) (loc : String)
     (op : Op) (yes no : Nat) (t : C.Views.Packed) :=
-  ∃ bounds size, packedWith bounds size f.worker.vars yes no t op ∧
+  ∃ bounds size, packedWith bounds size f.worker.vars yes no t op projected ∧
     (bounds = false → f.position a pc loc op) ∧ (size = false → a.fits pc op)
 
 end Vive.Core.Native.ViewC.Group

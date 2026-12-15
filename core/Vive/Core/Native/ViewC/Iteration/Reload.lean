@@ -14,17 +14,31 @@ variable {p : Checked} {texts : List String}
 
 open C.Scalar (Expr Place)
 
-inductive Reads (f : Member p texts) (pc : Nat) (loc : String) (i : Nat) (e : Expr) : Prop where
+/-- A cached operand is either a recurrence cell or a base
+    plus the byte distance advanced over the completed laps. -/
+structure Position where
+  cell : Nat
+  stride : UInt64 := 0
+
+def Position.expression (at_ : Position) :=
+  let base := C.Views.Iteration.place (at_.cell+2)
+  if at_.stride == 0 then base else
+    .binary .add base (.binary .mul (C.Views.Iteration.place 0) (.literal .u64 at_.stride.toNat))
+
+def Position.progress (at_ : Position) (v : Field) :=
+  if at_.stride == 0 then some v else if v.fixed then v.progress at_.stride else none
+
+inductive Reads (f : Member p texts) (pc : Nat) (loc : String) (i : Position) (e : Expr) : Prop where
   | make (scope : Selected f loc pc r) (term : Group.Preheader.Term f pc false e)
       (calculated : Calculates f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e form)
-      (stored : r.lanes[i]? = some form)
+      (stored : r.lanes[i.cell]?.bind i.progress = some form)
 
-private def reads? (f : Member p texts) (pc : Nat) (loc : String) (i : Nat) (e : Expr) : Option (PLift (Reads f pc loc i e)) := do
+private def reads? (f : Member p texts) (pc : Nat) (loc : String) (i : Position) (e : Expr) : Option (PLift (Reads f pc loc i e)) := do
   let term ← Group.Preheader.term? f pc false e
   f.ordinals.get.findSome? fun r => do
     if area : Selected f loc pc r then
       let v ← calculate? f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e
-      if ok : r.lanes[i]? = some v.val then return ⟨.make area term.down v.property ok⟩
+      if ok : r.lanes[i.cell]?.bind i.progress = some v.val then return ⟨.make area term.down v.property ok⟩
     none
 
 inductive Site where
@@ -63,7 +77,7 @@ private def scaled? (f : Member p texts) (pc : Nat) (loc : String) (i : Nat) (k 
 
 inductive Alias (f : Member p texts) (pc : Nat) (loc : String) : Block → Block → Prop where
   | memo {site : Site} (ok : Reads f pc loc i expr) :
-      Alias f pc loc (site.bind (C.Views.Iteration.place (i+2))) (site.bind expr)
+      Alias f pc loc (site.bind i.expression) (site.bind expr)
   | high (fits : Scaled f pc loc e k) :
       Alias f pc loc (.assign dst (.literal .u64 0) next)
         (.assign dst (C.Scalar.WordExpressions.wordBinary .mulHi e (.literal .u64 k.toNat)) next)
@@ -88,7 +102,11 @@ private def fitted? (f : Member p texts) (pc : Nat) (loc : String) :
 def alias? (f : Member p texts) (pc : Nat) (loc : String) (block : Block) :
     Option {b // Alias f pc loc block b} := do
   if let some value := fitted? f pc loc block then return value
-  let (.load (.temp (i+2)),site) ← source block | none
+  let (expr,site) ← source block
+  let i : Position ← match expr with
+    | .load (.temp (z+2)) => some ⟨z,0⟩
+    | .binary .add (.load (.temp (z+2))) (.binary .mul (.load (.temp 0)) (.literal .u64 k)) => some ⟨z,k.toNat.toUInt64⟩
+    | _ => none
   let (x,cold) ← source (← f.worker.fetch (C.label pc))
   -- A narrow fallback assignment may cache the full-width expression.
   -- The lane and primitive checks below still certify that expression.
@@ -96,7 +114,7 @@ def alias? (f : Member p texts) (pc : Nat) (loc : String) (block : Block) :
     | .assign dst _ => ((C.Views.Affine.Width.read f.worker.vars dst x).map (·.full f.worker.vars)).getD x
     | _ => x
   let read ← reads? f pc loc i x
-  if ok : site.bind (C.Views.Iteration.place (i+2)) = block then
+  if ok : site.bind i.expression = block then
     return ⟨site.bind x,ok ▸ Alias.memo (site:=site) read.down⟩
   none
 

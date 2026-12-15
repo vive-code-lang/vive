@@ -236,11 +236,18 @@ theorem frameEntry {q : CheckedProc} {w : C.Views.Worker} (shape : ViewC.Group.l
     FrameStore w m (entrySlots q s) (c ++ Array.replicate w.locals.length none) := by
   exact st.establish shape.2.2.2.1 (ViewC.Group.local_count shape)
 
-theorem Current.required_bound {im : Image p root sym unit cfg rule} (cur : Current im notes policy scope m f start pc s cs loc)
-    (words : f.wordSuffix) {i : Nat} {v} (value : s[i]? = some (some v))
+theorem Current.required_bound {im : Image p root sym unit cfg rule} (cur : Current im notes policy scope m f start pc s cs loc mode)
+    (words : f.wordSuffix) {i : Nat} {v} (value : (representedBy mode s)[i]? = some (some v))
     (req : Required (some ⟨f.worker.params.length,f.worker.vars⟩) i v) : i < f.worker.vars.length := by
   by_cases outer : i < f.worker.vars.length
   · exact outer
+  have value : s[i]? = some (some v) := by
+    cases mode with
+    | none => exact value
+    | some _ =>
+      have wide : C.Views.word32 f.worker.vars i = false := by
+        simp [C.Views.word32,List.getElem?_eq_none_iff.mpr (Nat.le_of_not_gt outer)]
+      rw [←Projection.wide wide]; exact value
   have ref_ := cur.typed.physical
   have hi : i < f.proc.decl.slots.length := by
     simpa [ref_.size,ref_.width,Core.Typing.env] using (Array.getElem?_eq_some_iff.mp value).1

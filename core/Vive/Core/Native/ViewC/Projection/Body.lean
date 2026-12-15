@@ -3,6 +3,7 @@ import Vive.Core.Native.ViewC.Projection.Mask
 import Vive.Core.Native.ViewC.Group.Primitive
 import Vive.Core.Native.ViewC.Group.Division
 import Vive.Core.Native.ViewC.Group.Order
+import Vive.Core.Native.ViewC.Iteration.Reload
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.Certification.Traversal
@@ -20,13 +21,16 @@ open C.Views (Vars Block)
 variable {p : Checked} {texts : List String} {f : Member p texts} {root : String}
 
 
-inductive Step (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) : Instr → Block → Prop where
-  | primitive (h : Group.Primitive true f plan pc loc ins b) : Step f plan pc loc ins b
-  | division (spec : Group.Divides plan.stored pc true f.worker q r x y yes no t) :
-      Step f plan pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
+inductive Step (projected : Bool) (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) : Instr → Block → Prop where
+  | primitive (h : Group.Primitive projected f plan pc loc ins b) : Step projected f plan pc loc ins b
+  | division (spec : Group.Divides plan.stored pc projected f.worker q r x y yes no t) :
+      Step projected f plan pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
+  | cached (alias : Iteration.Alias f pc loc b original) (ok : Group.Primitive projected f plan pc loc (.step op y n) original) :
+      Step projected f plan pc loc (.step op y n) b
+  | iteration (valid : Iteration.Step f pc loc ins b) : Step projected f plan pc loc ins b
 
 def At (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) :=
-  ∃ b, Group.plain b ∧ f.worker.fetch loc = some b ∧ Step f plan pc loc i (C.Views.Control.target b)
+  ∃ b, Group.plain b ∧ f.worker.fetch loc = some b ∧ Step true f plan pc loc i (C.Views.Control.target b)
 
 def conditional (b : Block) := b matches .preheader _ | .capacity _
 
@@ -37,15 +41,26 @@ inductive Landing (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : N
       (yes : At f plan pc d.yes i) (no : At f plan pc d.no i)
   | prefixScan (fetch : f.worker.fetch loc = some (.prefixScan t)) (ready : Native.ViewC.Prefix.Ready f pc t)
       (here : C.Views.Control.Attached f.worker t.fallback pc) (at_ : At f plan pc t.fallback i)
+  | opening (fetch : f.worker.fetch loc = some (.opening op)) (ok : Iteration.Ready f pc op)
+      (y : C.Views.Control.Attached f.worker op.gate.yes pc) (n : C.Views.Control.Attached f.worker op.gate.no pc)
+      (yes : At f plan pc op.gate.yes i) (no : At f plan pc op.gate.no i)
 
 section
 variable (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr)
 
-private def step? (loc : String) (b : Block) : Option (PLift (Step f plan pc loc ins b)) :=
+def step? (projected : Bool) (loc : String) (b : Block) : Option (PLift (Step projected f plan pc loc ins b)) :=
   match ins,b with
   | .step (.divmod q r x y) a n,.calculation (.division t) =>
-    if ok : Group.Divides plan.stored pc true f.worker q r x y a n t then some ⟨.division ok⟩ else none
-  | i,b => do return ⟨.primitive (← Group.checkPrimitive true f plan pc loc i b).down⟩
+    if ok : Group.Divides plan.stored pc projected f.worker q r x y a n t then some ⟨.division ok⟩ else none
+  | i,b => do
+    if let some h := Group.checkPrimitive projected f plan pc loc i b then return ⟨.primitive h.down⟩
+    if let some h := Iteration.check? f pc loc i b then return ⟨.iteration h.down⟩
+    match i with
+    | .step op y n => do
+      let ⟨original,valid⟩ ← Iteration.alias? f pc loc b
+      let step_ ← Group.checkPrimitive projected f plan pc loc (.step op y n) original
+      return ⟨.cached valid step_.down⟩
+    | _ => none
 
 private def ordinary? (loc : String) (site := f.lookup loc) :
     Option (PLift (At f plan pc loc ins)) :=
@@ -54,13 +69,24 @@ private def ordinary? (loc : String) (site := f.lookup loc) :
   | none => none
   | some b => do
     if simple : Group.plain b then
-      return ⟨b,simple,fetch,(← step? f plan pc ins loc (C.Views.Control.target b)).down⟩
+      return ⟨b,simple,fetch,(← step? f plan pc ins true loc (C.Views.Control.target b)).down⟩
     none
+
+private def branches (loc yes no : String)
+    (proof : C.Views.Control.Attached f.worker yes pc → C.Views.Control.Attached f.worker no pc →
+      At f plan pc yes ins → At f plan pc no ins → Landing f plan pc loc ins) :
+    Option (PLift (Landing f plan pc loc ins)) := do
+  if h : C.Views.Control.Attached f.worker yes pc ∧ C.Views.Control.Attached f.worker no pc then
+    return ⟨proof h.1 h.2 (← ordinary? f plan pc ins yes).down (← ordinary? f plan pc ins no).down⟩
+  none
 
 private def landed? (loc : String) : Option (PLift (Landing f plan pc loc ins)) :=
   let ⟨row,fetch⟩ := f.lookup loc
   match row with
   | none => none
+  | some (.opening op) => do
+    let ready ← Iteration.ready? f pc op
+    branches f plan pc ins loc op.gate.yes op.gate.no (.opening fetch ready.down)
   | some (.prefixScan t) => do
     if h : C.Views.Control.Attached f.worker t.fallback pc then
       return ⟨.prefixScan fetch (← Native.ViewC.Prefix.check f pc t) h (← ordinary? f plan pc ins t.fallback).down⟩
@@ -68,9 +94,7 @@ private def landed? (loc : String) : Option (PLift (Landing f plan pc loc ins)) 
   | some b => do
     if kind : conditional b then
       let ⟨d,ok⟩ ← Group.choice? f plan.words pc ins b
-      if h : C.Views.Control.Attached f.worker d.yes pc ∧ C.Views.Control.Attached f.worker d.no pc then
-        return ⟨.choice fetch kind ok h.1 h.2 (← ordinary? f plan pc ins d.yes).down (← ordinary? f plan pc ins d.no).down⟩
-      none
+      branches f plan pc ins loc d.yes d.no (.choice fetch kind ok)
     else return ⟨.direct (← ordinary? f plan pc ins loc ⟨some b,fetch⟩).down⟩
 
 end

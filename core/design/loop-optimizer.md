@@ -1596,8 +1596,21 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 | `predicate`, `byteRun`, `equalFields` | [Scan a prefix](../Vive/Core/Optimize/ByteScan.lean) while preserving the rejection edge and cursor position. Paired-field equality also reads a second view. |
 | `copy`, `move`, `repeatStore` | Preserve a bounded copy's partial prefix, prove the direction of an overlapping move, or prove a repeated value fits its layout. |
 | `lanes`, `channels`, `finiteFma` | Group independent operations, carry state between samples of each channel, or use a guarded FMA worker. |
-| `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
+| `version`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean) or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
+
+An inclusive loop over packed views can use the same `ordered` offer. The
+[paired read example](../bench/optimizer/strip-loops/README.md) exposes its
+completed sum and the last field read on either exit. The guard checks the
+number of complete laps and their actual byte extents. The inclusive limit
+can fall between two field starts. If the guard fails, the original loop
+can still complete some laps before a read refuses.
+
+If a saved profile names `strip`, remove those `history` rows. The
+[profile reader](../Vive/Compiler/LoopProfile.lean) rejects that name.
+Collect fresh counts for the `ordered` offer at each affected site because
+its guard admits different inputs. If a snapshot embeds the old profile,
+set `VIVE_LOOP_PROFILE` to the revised file when reading the snapshot.
 
 In [`byte_move`](../std/byte_ranges.vive), the direction of each loop
 matches the order of the two starting offsets. When every entry shows

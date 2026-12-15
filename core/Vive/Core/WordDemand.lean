@@ -1,10 +1,16 @@
 import Vive.Certification.Traversal
 import Vive.Core.StoredWordPlan
-import Vive.Core.LowWordPlan
+import Vive.Core.LowWord.Rules
 
 /-! A native local can keep its low 32 bits if every consumer either uses
     only those bits or reads the word at a point where its upper bits are zero. -/
-namespace Vive.Core.WordDemand
+namespace Vive.Core
+
+/-- A word stored in a private local, beyond the formal arguments. -/
+abbrev LocalWord (p : CheckedProc) (i : Nat) : Prop :=
+  p.decl.args.length ≤ i ∧ (p.decl.locals[i-p.decl.args.length]?).any (·.ty == .word)
+
+namespace WordDemand
 
 inductive Need where
   | full
@@ -85,7 +91,9 @@ private def Graph.close : Nat → Graph → Option Mask
 private def proposal (p : CheckedProc) (bounds : StoredWord.Plan p) : Option Mask := do
   -- A full read needs a range proof. A low-bit consumer supplies its
   -- own evidence. Neither depends on how the loop count was computed.
-  guard (bounds.isSome || LowWord.hasLowRead p)
+  guard (bounds.isSome || p.code.any fun
+    | .step (.bin f _ a b) .. => LowWord.signedLow f || LowWord.masked f a b
+    | _ => false)
   let size := p.decl.slots.length
   let mut g : Graph := ⟨Array.replicate size false, [], Array.replicate size []⟩
   for i in [0:p.decl.args.length] do g := g.keep i
@@ -135,5 +143,6 @@ def analyze (p : CheckedProc) (bounds : StoredWord.Plan p) : Option (Certificate
 def Certificate.locals (c : Certificate p bounds) :=
   (List.range c.mask.size).filter (narrow c.mask)
 
-end Vive.Core.WordDemand
+end WordDemand
+end Vive.Core
 

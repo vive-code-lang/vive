@@ -1,9 +1,16 @@
-# Counted loops over byte views
+# Counted reads over two byte views
 
-The C backend recognizes a checked loop that reads at least two borrowed byte views at the same word index. The inclusive limit stays fixed, the index advances by the element width, and the straight-line body may set private words or compute word arithmetic. At least one private accumulator must already satisfy the low-word analysis. The source program needs no annotation.
+In [`prefix`](prefix.vive), each lap reads a little-endian field from `a` and a big-endian field from `b` at the same byte offset. The views may overlap. If the second read refuses, `last` holds the value just read from `a`. The sum and counter still describe the completed laps.
 
-The emitted fast path checks that the last element fits in each view and that advancing past it cannot wrap a word. It executes groups of eight iterations in source order, then a scalar tail. If any guard fails, the original loop still performs its successful prefix and takes the original failure edge. The two views may overlap. The current target is speed-optimized x86-64 GCC. Its worker enables the loop vectorizer and keeps the eight lanes together until vectorization. Clang, size builds and other targets use the scalar source.
+Run these commands from a built Core checkout.
 
-The Lean plan records the original header, increment, latch, success and failure targets. The proof connects selected reads to the reference machine, preserves all other slots and memory, and proves that the block and tail visit the original sequence without word overflow. The native emitter and C backend are evaluated separately. [Loop selection](../../../Vive/Core/StripLoop.lean) · [Reference proofs](../../../Vive/Core/StripLoopBounds.lean)
+```sh
+lake exe vive loops bench/optimizer/strip-loops/prefix.vive observe --proc prefix --target c --json
+lake exe vive coverage bench/optimizer/strip-loops/prefix.vive observe
+```
 
-Run `python3 bench/optimizer/strip-loops/check.py --cc gcc-13 --cc clang-18` from a built Core checkout. Each of five layouts exercises 2,037 cases against the reference machine. The C runs also pass overlapping views backed by the same storage. Failed reads report the completed sum, counter and last successfully read operand. [Source](prefix.vive) · [Numerical oracle](check.py)
+The [ordered loop](../../../Vive/Core/Optimize/Loops/Ordered/Plan.lean) counts the laps through the inclusive limit. Its speed path checks that the exit counter cannot wrap and each field fits through the last lap. It executes the reads in source order. If a guard fails, execution resumes at the original header with the original checks. The C compiler chooses whether to vectorize the counted copy.
+
+[Word demand](../../../Vive/Core/WordDemand.lean) permits a 32-bit sum because both exits discard its higher bits. On this example `renderedViews` and `renderedExport` cover the fast and fallback paths through the [modeled C worker](../../../../proofs/lean/ViveProofs/Renderer/Views/Iteration/Transition.lean) and public wrapper. The C compiler and host remain trusted.
+
+Run `python3 bench/optimizer/strip-loops/check.py --cc gcc-13 --cc clang-18` from a built Core checkout. Each of six layouts exercises 2,040 cases against the reference machine. The C runs also pass overlapping views backed by the same storage. Failed reads report the completed sum, counter and last successfully read operand. [Source](prefix.vive) · [Numerical oracle](check.py)

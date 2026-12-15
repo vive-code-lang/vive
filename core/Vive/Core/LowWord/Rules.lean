@@ -4,10 +4,6 @@ import Vive.Core.IR.Word
 namespace Vive.Core.LowWord
 open IR (Arg Bin)
 
-def names (i : Nat) : Arg → Bool
-  | .reg j => i == j
-  | .lit _ => false
-
 def modular : Bin → Bool
   | .add | .sub | .mul | .xor | .band | .bor => true
   | _ => false

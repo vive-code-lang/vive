@@ -2,7 +2,6 @@
 import Vive.Core.Native.Operands
 import Vive.Core.CByteIO
 import Vive.Core.Native.Target
-import Vive.Core.StripLoop
 import Vive.Core.Optimize.ByteMoveRuns
 import Vive.Core.Optimize.ExchangeRuns
 import Vive.Core.Optimize.RepeatedStores
@@ -99,28 +98,6 @@ def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (scalar :
     "  }", "}", "}"]
   Statement.whenTarget Target.speed fast ++ "\n" ++
     Statement.mark (label site.head ++ "_copy_scalar") ++ " " ++ scalar
-
-private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
-  | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
-  | .bin f d a b => e.place d ++ " = " ++ C.binary f (e.arg a) (e.arg b) e.helperPrefix ++ ";"
-  | .read d v layout => String.intercalate "\n" (["{"] ++
-      readElement layout (e.place v ++ ".data + " ++ index) ++ [e.place d ++ " = value;", "}"])
-
-def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback : Statement) : Statement :=
-  let index := e.place loop.counter
-  let stride := e.arg (.lit loop.stride)
-  let guards := ["first <= last", "last <= UINT64_MAX - " ++ stride] ++ loop.views.map fun v =>
-    let len := e.place v ++ ".len"
-    len ++ " >= " ++ stride ++ " && last <= " ++ len ++ " - " ++ stride
-  let operations := String.intercalate "\n" (loop.body.map (e.stripStatement index))
-  let fast := Statement.join "\n" ["{",
-    "const uint64_t first = " ++ index ++ ", last = " ++ e.place loop.limit ++ ";",
-    "if (" ++ String.intercalate " && " guards ++ ") {",
-    "const uint64_t trips = (last - first) / " ++ stride ++ " + 1;",
-    "for (uint64_t j = 0; j < trips; ++j) {", index ++ " = first + j * " ++ stride ++ ";",
-    operations, "}", index ++ " = first + trips * " ++ stride ++ ";",
-    go loop.finish, "}", "}", .mark (label loop.header ++ "_scalar")]
-  fast ++ "\n" ++ fallback
 
 /-- A certified sequential scan can use a snapshot move only in the matching
     direction and only when every source and destination access will succeed.

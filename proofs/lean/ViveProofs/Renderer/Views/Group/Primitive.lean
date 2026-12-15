@@ -3,6 +3,9 @@ import ViveProofs.Renderer.Views.Group.Transition
 import ViveProofs.Renderer.Views.Group.Division
 import ViveProofs.Renderer.Views.Group.Conditional
 import ViveProofs.Renderer.Views.Group.Prefix
+import ViveProofs.Renderer.Views.Iteration.Opening
+import ViveProofs.Renderer.Views.Iteration.Transition
+import ViveProofs.Renderer.Views.Iteration.Reload
 import ViveProofs.Renderer.Views.Projection.Scalar
 import ViveProofs.Renderer.Views.Projection.Access
 
@@ -67,9 +70,12 @@ theorem followPrimitive (site : f.proc.code[pc]? = some (.step op y n))
   | field h =>
     rw [←eq]
     obtain ⟨_,_,field,room,size⟩ := h
-    exact convertedStep mode cur.normalized <| (Packed.transfer cur.storage field
+    have conv : display mode alt = Packed.retained mode.isSome f.worker.vars alt := by cases mode <;> rfl
+    rw [conv]
+    exact (Packed.transfer cur.storage field
       (fun off => position mode (positioned cur stack plan (room off)))
-      (fun off => boundedWord mode (narrow cur plan (size off))) pref).follows
+      (fun off => boundedWord mode (narrow cur plan (size off))) pref (by
+        cases mode <;> simp [representedBy,Projection.represented,WordDemand.project_twice])).follows
   | scalar h =>
     obtain ⟨_,entered⟩ := arrival (grant := Compiler.Optimization.Assumptions.unrestricted.grant p) stack anyResponse
     have check : Accurate plan.words.rows p policy f.proc start := plan.words.valid im.found entered
@@ -120,6 +126,23 @@ theorem primitiveStep (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fet
   | step op y n =>
     exact transfer typed cur stack edits site fetch same (primitiveAtom rule) (fun _ => followPrimitive typed cur stack site rule)
 
+include typed in
+theorem localStep (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some b)
+    (same : target b = normalized) (h : ViewC.Projection.Step mode.isSome f plan pc loc ins normalized) :
+    Ordinary cur stack edits := by
+  cases h with
+  | iteration proof => exact Renderer.Views.Iteration.advance typed cur stack edits site fetch same proof
+  | cached alias ok =>
+    exact transfer typed cur stack edits site fetch same (primitiveAtom ok) fun _ ran => by
+      obtain ⟨out,step_,st,change_⟩ := followPrimitive typed cur stack site ok ran
+      exact ⟨out,(Renderer.Views.Iteration.alias typed cur alias).trans step_,st,change_⟩
+  | primitive proof => exact primitiveStep typed cur stack edits site fetch same proof
+  | @division _ _ _ _ _ _ t spec =>
+    have raw : b = .calculation (.division t) := by cases b <;> first | contradiction | exact same
+    rw [raw] at fetch
+    obtain ⟨next,go,relation⟩ := division typed cur stack edits site fetch spec
+    exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using relation⟩
+
 variable {body : ViewC.Projection.Body cfg f}
 
 include typed in
@@ -127,14 +150,7 @@ private theorem atProjected (cur : Current im notes policy scope m f start pc s 
     (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m)
     (site : f.proc.code[pc]? = some ins) (at_ : ViewC.Projection.At f body.plan pc loc ins) : Ordinary cur stack edits := by
   obtain ⟨b,_,fetch,h⟩ := at_
-  generalize same : target b = normalized at h
-  cases h with
-  | primitive proof => exact primitiveStep typed cur stack edits site fetch same proof
-  | @division _ _ _ _ _ _ t spec =>
-    have raw : b = .calculation (.division t) := by cases b <;> first | contradiction | exact same
-    rw [raw] at fetch
-    obtain ⟨next,go,relation⟩ := division typed cur stack edits site fetch spec
-    exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using relation⟩
+  exact localStep typed cur stack edits site fetch rfl h
 
 include typed in
 theorem projectedStep (cur : Current im notes policy scope m f start pc s c loc (some body))
@@ -148,6 +164,11 @@ theorem projectedStep (cur : Current im notes policy scope m f start pc s c loc 
     obtain ⟨_,simple,fetch,_⟩ := h
     rw [direct fetch simple]
     exact run_
+  | opening fetch ready y n yes no =>
+    obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch y n
+    have at_ : ViewC.Projection.At f body.plan pc l ins := by rcases side with rfl | rfl <;> assumption
+    simp only [C.Views.Program.advance,fetch,C.Views.Program.opening,ok]
+    exact atProjected typed next stack edits site at_
   | prefixScan fetch ready here at_ =>
     have e := Choice.prefixScan (root:=root) (ins:=ins) ready
     have next := cur.selected fetch e (e.includes (List.mem_cons_self ..)) here rfl

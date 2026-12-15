@@ -18,7 +18,7 @@ def Goal.parse? : String → Option Goal
 
 inductive Kind where
   | ordered | span | lanes | affine | channels
-  | structured | short | counted | strip | version
+  | structured | short | counted | version
   | copy | repeatStore | move | countShifts | byteRun | record
   | finiteFma | linearFold | counterCycle | predicate | equalFields
   deriving BEq, Hashable, Repr, Inhabited
@@ -27,14 +27,14 @@ inductive Kind where
 def Kind.name : Kind → String
   | .ordered => "ordered" | .span => "span" | .lanes => "lanes"
   | .affine => "affine" | .channels => "channels" | .structured => "structured"
-  | .short => "short" | .counted => "counted" | .strip => "strip" | .version => "version"
+  | .short => "short" | .counted => "counted" | .version => "version"
   | .copy => "copy" | .repeatStore => "repeatStore" | .move => "move"
   | .countShifts => "countShifts" | .byteRun => "byteRun" | .record => "record"
   | .finiteFma => "finiteFma" | .linearFold => "linearFold" | .counterCycle => "counterCycle"
   | .predicate => "predicate" | .equalFields => "equalFields"
 
 private def kindsByName : Std.HashMap String Kind :=
-  let supported : List Kind := [.ordered,.span,.lanes,.affine,.channels,.structured,.short,.counted,.strip,
+  let supported : List Kind := [.ordered,.span,.lanes,.affine,.channels,.structured,.short,.counted,
     .version,.copy,.repeatStore,.move,.countShifts,.byteRun,.record,.finiteFma,.linearFold,.counterCycle,
     .predicate,.equalFields]
   Std.HashMap.ofList (supported.map fun k => (k.name,k))

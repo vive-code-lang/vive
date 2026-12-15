@@ -1,4 +1,4 @@
-"""Compare checked Core and C across block ends, partial failure, and shared input bytes."""
+"""Compare checked Core and C across inclusive limits, partial failure, and shared input bytes."""
 import argparse
 import ctypes as C
 from pathlib import Path
@@ -40,6 +40,8 @@ def cases(width):
                                (width, extent), (extent, width)):
                     for seed in seeds:
                         yield storage, offset, na, nb, first, cap, seed
+        # The limit can be the final byte of the last complete field.
+        yield storage, offset, 8 * width, 8 * width, 0, 8 * width - 1, WORD
         for first, cap in ((3, 2), (WORD, WORD), (WORD-2, WORD-1), (0, WORD)):
             yield storage, offset, width+1, width+1, first, cap, WORD
 
@@ -89,7 +91,7 @@ def main():
     args = ap.parse_args()
     binaries = [p.resolve() for p in args.native_c or [CORE / ".lake/build/bin/nativeC"]]
     with tempfile.TemporaryDirectory(prefix="vive-strip-loops-") as name:
-        for width in (1, 2, 3, 4, 8):
+        for width in (1, 2, 3, 4, 6, 8):
             check(width, Path(name), binaries, args.cc or ["cc"], args.lake)
 
 

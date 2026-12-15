@@ -20,7 +20,7 @@ def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
   procedures.map fun w =>
     let name := w.proc.decl.name
     {toProcedure := w, banked := banked name, valueInputs := inputs.getD name [], direct := direct.getD name [],
-     recordFields := if Parallel.hasGate w.proc || banked name then {} else RecordFields.plans graph products w.proc w.lowCandidates,
+     recordFields := if Parallel.hasGate w.proc || banked name then {} else RecordFields.plans graph products w.proc w.lowWords,
      finiteCaller := finite.callers[name]?, finiteRow := finite.rows[name]?}
 
 private def Frame.profileSelections (e : Frame) (offers : Array (Loops.Offer e.proc e.storedWords)) (v : WorkerVariant) :=

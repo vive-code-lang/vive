@@ -143,7 +143,6 @@ private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.pro
     let outside := fun (src : Option Nat) => src.all fun pc => pc != v.header && !v.region.contains pc
     return {b with versions := b.versions.push v, gates := b.gates.insert (label v.header) (gate,outside)}
   | .lap (.fitted l) => return {b with counted := b.counted.push l, latches := latch l.latch}
-  | .strip l => return {b with latches := latch l.latch}
   | .copy l => return {b with latches := latch l.loop.postTest}
   | .finiteFma row => return {b with latches := latch row.back}
   | _ => return b
@@ -204,19 +203,17 @@ private def BlockPlan.block {e : Emitter} (b : BlockPlan e) (ins : Instr) (i nex
   let mut next := next
   let implementation := b.choice.implementationAt? i
   let latch := b.latches[i]?
-  let stmt ← match ins, implementation, latch with
-    | .jump pc, _, some (.strip _) => pure (.jump (label pc ++ "_scalar"))
-    | .step .., some (.counterCycle (.advance key)), _ =>
+  let stmt ← match ins, implementation with
+    | .step .., some (.counterCycle (.advance key)) =>
       let index := e.place key.index
       let limit := e.arg key.limit
       pure (Statement.text s!"if ({index} < {limit}) {index} = {limit}; " ++ go key.finish)
-    | .step .., some (.counterCycle (.jump target)), _ => pure (go target)
-    | _, _, _ => e.instruction b.cleanups i ins b.mode b.spanSites[i]?
+    | .step .., some (.counterCycle (.jump target)) => pure (go target)
+    | _, _ => e.instruction b.cleanups i ins b.mode b.spanSites[i]?
   let stmt := match latch with
     | some (.copy site) => Statement.target Target.speed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
     | _ => stmt
   let mut scalar := match implementation with
-    | some (.strip loop) => e.strip loop stmt
     | some (.linearFold loop) => e.linearByteFold loop ++ "\n" ++ stmt
     | some (.copy site) => e.boundedCopy site stmt
     | some (.repeatStore loop) => e.repeatedStore loop stmt

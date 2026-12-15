@@ -3,8 +3,6 @@ import ViveProofs.Renderer.Views.Group.Selection
 import ViveProofs.Renderer.Views.Group.Motion
 import ViveProofs.Renderer.Views.Hoisted.Opening
 import ViveProofs.Renderer.Views.Hoisted.Transition
-import ViveProofs.Renderer.Views.Iteration.Opening
-import ViveProofs.Renderer.Views.Iteration.Transition
 import ViveProofs.Renderer.Views.Group.Division
 import ViveProofs.Renderer.Views.Group.Numeric
 import ViveProofs.Renderer.Views.Numeric.Transfer
@@ -35,10 +33,8 @@ include typed in
 private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
     (rule : Rule root im.all f pc loc ins b) : Ordinary cur stack edits := by
   cases rule with
-  | iteration found => exact Renderer.Views.Iteration.advance typed cur stack edits site fetch same found
+  | localStep _ h => exact localStep typed cur stack edits site fetch same h
   | flagged _ rule => exact Renderer.Views.Hoisted.advance typed cur stack edits site fetch same rule
-  | cached alias _ ok => exact Renderer.Views.Iteration.replaced typed cur stack edits site fetch same alias ok
-  | primitive _ h => exact primitiveStep typed cur stack edits site fetch same h
   | @reload op y n u proof =>
     have b : rawBlock = .calculation (.saved u) := by cases rawBlock <;> first | contradiction | exact same
     rw [b] at fetch
@@ -48,11 +44,6 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
   | numericMove h =>
     exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=true) typed cur.typed site cur.storage h)
   | numeric h => exact numerical typed cur stack edits site fetch h
-  | @division _ _ _ _ _ _ t _ spec =>
-    have b : rawBlock = .calculation (.division t) := by cases rawBlock <;> first | contradiction | exact same
-    rw [b] at fetch
-    obtain ⟨next,go,relation⟩ := division typed cur stack edits site fetch spec
-    exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using relation⟩
   | @table _ _ _ _ g spec =>
     have b : rawBlock = .calculation (.guarded g) := by cases rawBlock <;> first | contradiction | exact same
     rw [b] at fetch

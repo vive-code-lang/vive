@@ -4,7 +4,6 @@ import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.FixedGroups
 import Vive.Core.WordUpdateBounds
 import Vive.Core.RangeReference
-import Vive.Core.StripLoopBounds
 
 namespace Vive.Core.FixedGroups
 
@@ -26,7 +25,7 @@ theorem word_address (j count stride phase width extent : Nat) (inside : j < cou
     (UInt64.ofNat phase + UInt64.ofNat j * UInt64.ofNat stride).toNat = j*stride+phase := by
   have enough := field_fits j count stride phase width extent inside field bounded
   have fits : phase + j*stride < 2^64 := by omega
-  simpa [Nat.add_comm] using StripLoop.word_index fits
+  rw [← UInt64.ofNat_mul,← UInt64.ofNat_add,UInt64.toNat_ofNat',Nat.mod_eq_of_lt fits,Nat.add_comm]
 
 theorem quotient_extent (count stride len : Nat) (fits : count ≤ len / stride) :
     count * stride ≤ len :=

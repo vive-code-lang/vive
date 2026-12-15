@@ -11,7 +11,8 @@ namespace ViveProofs.Renderer.Views.Iteration
 open Vive Core Reference Native ViewC.Group Native.ViewC.Ordinal Native.ViewC.Iteration Renderer.Views.Group
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
     {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
-variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
+variable {mode : Option (ViewC.Projection.Body cfg f)}
+variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
 open C.Views.Iteration (Memo Opening)
 variable {o : Opening}
 
@@ -31,7 +32,7 @@ include typed cur in
 theorem open_ (ready : ViewC.Iteration.Ready f pc o) (fetch : f.worker.fetch loc = some (.opening o))
     (first_ : C.Views.Control.Attached f.worker o.gate.yes pc) (fallback : C.Views.Control.Attached f.worker o.gate.no pc) :
     ∃ dst out, o.pick f.worker.vars cs = some (dst,out) ∧ (dst = o.gate.yes ∨ dst = o.gate.no) ∧
-      Current im notes policy scope m f start pc s out dst := by
+      Current im notes policy scope m f start pc s out dst mode := by
   obtain ⟨yes,no,width,guard,_,available,ls,declared⟩ := ready
   obtain ⟨k,run_⟩ := Renderer.Views.Preheader.computed typed cur guard
   cases k with

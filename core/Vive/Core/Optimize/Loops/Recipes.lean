@@ -6,7 +6,6 @@ import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.CountedAccess
 import Vive.Core.Optimize.BoundedCopy
 import Vive.Core.Optimize.StructuredLoop.Plan
-import Vive.Core.StripLoop
 import Vive.Core.Parallel.Site
 
 namespace Vive.Core.Loops
@@ -131,16 +130,11 @@ private def lapOffers (p : CheckedProc) (stored : StoredWord.Plan p) (info : Inf
 /-- Price the operations, control transfers and cloned sites changed by each
     recipe. Unchanged scalar work cancels from the comparison. -/
 def Recipes.plan (p : CheckedProc) (info : Info p)
-    (base : Array Bool) (stored : StoredWord.Plan p) (low : List Nat)
+    (base : Array Bool) (stored : StoredWord.Plan p)
     (procedures : Thunk (Std.HashMap String CheckedProc) := Thunk.pure {}) : Recipes p stored := Id.run do
   let sites := info.cyclicPCs
   let (laps,peeled) := lapOffers p stored info
   let mut offers := laps
-  for row in StripLoop.select p low info do
-    offers := offers.push (offer info row.header (.strip row)
-      {scalar := {arithmetic := row.body.length, branches := row.views.length+1}
-       grouped := {arithmetic := row.body.length}, lanes := 2
-       entry := {branches := row.views.length}, addedInstructions := row.body.length})
   for (row,index) in (Optimizer.loopVersions p info base).zipIdx do
     let elided := row.region.pcs.countP row.unchecked
     let tests := match row.guard with | .iteration g => g.owners.length+1 | .entry _ => 2

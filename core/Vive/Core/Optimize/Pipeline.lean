@@ -12,7 +12,6 @@ import Vive.Core.Optimize.Elision
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.WordNarrow.Plan
 import Vive.Core.WordDemand
-import Vive.Core.LowWordPlan
 import Vive.Core.WordInputs.Select
 
 /-! Plan each worker using facts from the reachable, rewritten graph. -/
@@ -110,10 +109,8 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
     if !b.ordinary && (GapPlan.access pc p.code[pc]!).any gaps.proves then .difference else b
   let checkedInputs := if !w.ranges.guarded.isEmpty && Range.outlinesFallback w.ranges.guards then
     some (if p.decl.body.any (·.tailCall) then [] else WordInputs.select p) else none
-  let joined := Parallel.hasGate p
-  let low := if joined then [] else LowWord.select p
-  let storage := if joined then low else (WordDemand.analyze p storedWords).elim low fun c =>
-    if low.all (WordDemand.narrow c.mask) then c.locals else low
+  let low := Std.HashSet.ofList <| if Parallel.hasGate p then [] else
+    (WordDemand.analyze p storedWords).elim [] (·.locals)
   let bitDemand := ctx.demands.getD p.decl.name {}
   let wordDecisions := queried p wordInputs bitDemand (ctx.demands.contains p.decl.name || worker.info.regions.isEmpty && !argumentTest p wordInputs)
   let analysis := Loops.analyze p worker.info effects gaps (fun r => wordInputs.atHeader p r) (fun pc => bounds[pc]!.ordinary) wordDecisions
@@ -124,7 +121,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
     if !b.ordinary && analysis.entryBounds.contains pc then .entry else b
   let elisions := Elision.validate verifier claims
   let bounds := elisions.data
-  let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords low ctx.procedures
+  let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords ctx.procedures
   let loops := Loops.plan graph p analysis recipes ctx.storage ctx.shortWindows elisions.descriptors
     (fun pc => bounds[pc]!.ordinary) (fun r => wordInputs.atHeader p r true)
   let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
@@ -135,7 +132,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
       some ⟨gaps,worker.base.frames,worker.base.sites.get.observed⟩ else none,
     caseDecisions := ctx.caseDecisions p, bitDemand,
     freshOwners := Initialization.select ctx.procedures p, elisions, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else {},
-    lowCandidates := low, lowWords := .ofList storage, storedWords,
+    lowWords := low, storedWords,
     callContext := ctx.choices[p.decl.name]?,
     loops := {loops with policy, pairedReads := Loops.pairedReads analysis bitDemand},
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p graph,

@@ -147,13 +147,18 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   let descriptor := if split.isNone && fold.isEmpty then (storeDescriptor? e region c).map e.place else none
   let saved := stem ++ "dst"
   let viewName := descriptor.map fun _ => saved
+  -- Count a contiguous packed reduction explicitly so the C compiler can
+  -- vectorize the fast copy. Keep full product operands until assignment.
+  let paired := !e.lowWords.isEmpty && c.spans.size > 1 &&
+    c.spans.all fun s => s.base == .reg t.counter && s.width > 1 && s.step == (s.width : Int)
   let step := fun pc op yes no gate =>
     let reuseDivisor := fun src d =>
       e.invariantRegister pc d && !e.invariantRegister pc (.reg src) &&
         !c.guards.any (fun (slot,_) => d == .reg slot)
     let plan := Instructions.arithmetic op pc yes c.arithmetic.highZero reuseDivisor
+    let plan := if paired && plan == .scalar && (op matches .bin .mul ..) then .wideProduct else plan
     emitOp e cleanup pc op yes no mode gate (arithmetic := plan) (writeView? := viewName)
-  if c.motion.items.isEmpty then
+  if c.motion.items.isEmpty && !paired then
     let names := jumpNames region block (block region.header)
     let rename := jumpTarget names
     let bounded := c.spans.attach.foldl (fun sites s => GuardedAccess.stream sites c holds s) {}
@@ -178,7 +183,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   for field in c.spans.attach do
     let s := field.val
     let original := (Optimizer.Access.atInstr e.proc.code[s.pc]!).map (·.index)
-    if s.scale == 1 && s.offset == 0 && original == some s.base then
+    if !paired && s.scale == 1 && s.offset == 0 && original == some s.base then
       sites := GuardedAccess.stream sites c holds field (some (e.arg s.base))
       continue
     let key := (s.base,s.scale,s.offset,s.step)
@@ -189,7 +194,8 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         cursors := cursors.push (name,s)
         positions := positions.insert key name
         pure name
-    sites := GuardedAccess.stream sites c holds field (some position)
+    let index := if paired then s!"{position} + lap * {word s.width}" else position
+    sites := GuardedAccess.stream sites c holds field (some index)
   let mut body : Array Statement := if split.isSome then clippedGuard ranges c else #[
     "{ uint64_t laps;", "if (" ++ countedGuard ranges c minimum ++ ") {"]
   if let some src := descriptor then body := body.push s!"const vv_mutbytes {saved} = {src};"
@@ -214,7 +220,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
     body := body.push (e.atPC pc (Statement.mark (block pc) ++ " " ++ fieldProbe e c pc stmt))
   body := body.push (Statement.mark next ++ " ;")
   for (name,s) in cursors do
-    if s.step != 0 then
+    if !paired && s.step != 0 then
       body := body.push (name ++ (if s.step < 0 then " -= " else " += ") ++ word s.step.natAbs ++ ";")
   body := body ++ updates
   let finish := if split.isSome then Statement.text "" else go t.exit

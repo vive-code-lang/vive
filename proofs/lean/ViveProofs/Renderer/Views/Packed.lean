@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Packed.Guards
 import ViveProofs.Renderer.Views.ByteSteps
+import ViveProofs.Renderer.Views.Projection.Effect
 import ViveProofs.Optimization.BitDemand.Lowered
 
 /-! A complete packed transfer has the same continuation and heap on every host. -/
@@ -38,12 +39,31 @@ private theorem bound (v : ByteView) (m : Memory) (i : Nat) (f : Vive.Core.BitDe
   rw [Nat.pow_add]
   exact Nat.mul_lt_mul_of_pos_right term (Nat.two_pow_pos _)
 
+abbrev retained (projected : Bool) (vars : Vars) (e : Effect) :=
+  if projected then Projection.display vars e else e
+
+private theorem unchanged (same : projected = true → Projection.represented vars s = s) :
+    retained projected vars ⟨ok,s,m⟩ = ⟨ok,s,m⟩ := by
+  cases projected
+  · rfl
+  · simp only [retained,↓reduceIte,Projection.display,same rfl]
+
+private theorem assigned (same : projected = true → Projection.represented vars s = s)
+    (fits : projected = false → C.Views.Fits vars dst x) :
+    retained projected vars ⟨true,s.set! dst (some (.word x)),m⟩ =
+      ⟨true,s.set! dst (some (.word (C.Views.convert (C.Views.word32 vars dst) x))),m⟩ := by
+  cases projected
+  · simp [retained,(fits rfl).exact]
+  · simp only [retained,↓reduceIte,Projection.display]
+    rw [←same rfl,Projection.write]
+
 theorem selectedLoad {take : Choice} (h : Storage vars.length m s c homes) [Named homes vars]
-    (shape : ViewC.selectedField (take l) bounds vars dst src index l yes no t)
+    (shape : ViewC.selectedField (take l) bounds vars dst src index l yes no t projected)
     (fits : Vive.Core.BitDemand.Flow.fits l mask (take l))
     (positioned : bounds = false → Positioned s (.byteLoad dst src index l))
-    (raw : runOp policy s m (.byteLoad dst src index l) = .ok effect) :
-    Transfers t vars m c yes no (publish take (.byteLoad dst src index l) effect) homes := by
+    (raw : runOp policy s m (.byteLoad dst src index l) = .ok effect)
+    (same : projected = true → Projection.represented vars s = s := by simp) :
+    Transfers t vars m c yes no (retained projected vars (publish take (.byteLoad dst src index l) effect)) homes := by
   obtain ⟨success,delta,move,layout,target,ptr,idx,test_⟩ := shape
   unfold ViewC.destination at target
   split at target <;> try contradiction
@@ -59,34 +79,36 @@ theorem selectedLoad {take : Choice} (h : Storage vars.length m s c homes) [Name
   by_cases fail : v.length < x.toNat + l.bytes
   · simp [runOp,readV,readX,fail,bind,Except.bind,pure,Except.pure] at raw
     cases raw
+    simp only [publish,Bool.false_eq_true,↓reduceIte,unchanged same]
     refine ⟨_,fun profile => ?_,h,.refl⟩
     simp [C.Views.packed,off,C.Views.Packed.arg,action,chk,fail,publish]
   · simp only [runOp,readV,readX,fail,↓reduceIte,bind,Except.bind,pure,Except.pure,Except.ok.injEq] at raw
     cases raw
     have payload_ := physical (window fits) v m x.toNat
     simp only [publish,↓reduceIte,Vive.Core.BitDemand.Flow.loadSite,adjust_set,payload_]
+    have cap : projected = false → C.Views.Fits vars dst (payload v m x.toNat (take l)) := fun exact_ low =>
+      bound _ _ _ _ (by simpa [layout,move] using target.2 exact_ low)
+    rw [assigned same cap]
     refine ⟨_,fun profile => ?_,h.updated (number_bound target.1) .word,.assign _ _⟩
     have room_ := (take l).within
     rw [fits.1] at room_
     have got := load (i := x) (skip := (take l).offset) (l := (take l).layout) enc backed (by omega) profile
-    have cap : C.Views.Fits vars dst (payload v m x.toNat (take l)) := fun low =>
-      bound _ _ _ _ (by simpa [layout,move] using target.2 low)
-    have assigned := h.boundedTarget target.1 cap
-    unfold payload at assigned
     simp [C.Views.packed,off,C.Views.Packed.arg,action,chk,fail,C.Views.Packed.apply,found,layout,delta,move,
-      got,success,payload,assigned]
+      got,success,payload,C.Views.putWord,target.1,h.physical_bound (number_bound target.1),guard]
 
-theorem transfer (h : Storage vars.length m s c homes) [Named homes vars] (source : ViewC.packedWith bounds size vars yes no t op)
+theorem transfer (h : Storage vars.length m s c homes) [Named homes vars] (source : ViewC.packedWith bounds size vars yes no t op projected)
     (positioned : bounds = false → Positioned s op) (fits : size = false → Narrow s op)
-    (ran : runOp policy s m op = .ok effect) : Transfers t vars m c yes no effect homes := by
+    (ran : runOp policy s m op = .ok effect)
+    (same : projected = true → Projection.represented vars s = s := by simp) :
+    Transfers t vars m c yes no (retained projected vars effect) homes := by
   obtain ⟨success,delta,shift,field⟩ := source
   unfold ViewC.field at field
   split at field
   · rename_i dst src index l
-    have form : ViewC.selectedField (.full l) bounds vars dst src index l yes no t :=
+    have form : ViewC.selectedField (.full l) bounds vars dst src index l yes no t projected :=
       ⟨success,delta,shift,field⟩
     have used : Vive.Core.BitDemand.Flow.fits l 0 (.full l) := by simp [Vive.Core.BitDemand.Flow.fits,Vive.Core.BitDemand.Footprint.full]
-    simpa using selectedLoad (take := Vive.Core.BitDemand.Footprint.full) h form used positioned ran
+    simpa using selectedLoad (take := Vive.Core.BitDemand.Footprint.full) h form used positioned ran same
   · rename_i dst index val l
     split at field <;> try contradiction
     rename_i place action
@@ -108,6 +130,7 @@ theorem transfer (h : Storage vars.length m s c homes) [Named homes vars] (sourc
         · exact fun h => (show ¬y ≤ l.maxValue from by simpa using big) h.2
       simp [runOp,readV,readX,readY,enc.external,outside,bind,Except.bind,pure,Except.pure] at ran
       cases ran
+      rw [unchanged same]
       refine ⟨_,fun profile => ?_,h,.refl⟩
       simp [C.Views.packed,off,C.Views.Packed.arg,action,rhs,chk,fail]
     · have room_ : x.toNat + l.bytes ≤ v.length := by omega
@@ -115,6 +138,7 @@ theorem transfer (h : Storage vars.length m s c homes) [Named homes vars] (sourc
       have live := backed.live (i := x) (by have := ByteIO.width l; omega)
       rw [RepeatedStores.run_store_field readV readX readY room_ small enc.external] at ran
       cases ran
+      rw [unchanged same]
       have edit := Interleaving.field (word := y) v live room_
       refine ⟨_,fun profile => ?_,h.after edit,.write (confined ptr editable enc edit)⟩
       have got := store (i := x) (skip := 0) (l := l) enc backed room_ profile y

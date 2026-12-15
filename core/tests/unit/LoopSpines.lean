@@ -2,7 +2,6 @@ import Vive.Core.SSA.Build
 import Vive.Core.Optimize.CountedAccess
 import Vive.Core.Optimize.RepeatedStores
 import Vive.Core.Optimize.StructuredLoop.Plan
-import Vive.Core.StripLoop
 
 open Vive.Core
 
@@ -29,11 +28,6 @@ private def fitted : Bool := Id.run do
   return selected.first == 3 && selected.latch == 4 && selected.body == [3,8,1,7,4] &&
     selected.fields.map (·.need) == [.cursor 0 3 1, .cursor 1 3 1]
 
-private def stripped : Bool := Id.run do
-  let p := row .le (.reg 2)
-  let [selected] := StripLoop.select p [4,5,6] (Loops.discover p) | return false
-  return selected.pcs == [3,8,1] && selected.advance == 7 && selected.latch == 4
-
 private def structured : Bool := Id.run do
   let p := row .lt (.lit 32)
   let #[region] := (Loops.discover p).regions | return false
@@ -41,7 +35,6 @@ private def structured : Bool := Id.run do
   return (StructuredLoop.increment? spine).isSome && spine.pcs == [3,8,1,7] && spine.first == 3 && spine.latch == 4
 
 #guard fitted
-#guard stripped
 #guard structured
 
 -- Refusal preserves the load destination. When both exits continue there,

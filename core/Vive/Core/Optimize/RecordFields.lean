@@ -34,7 +34,7 @@ private def checkUses (p : CheckedProc) (candidates : Mapping) (owner : Array (O
 
 /-- Independently select the products whose locals can use the caller's
     storage. A partition or unforwardable edit does not hide other inputs. -/
-private def retained (types : Thunk (Std.HashSet String)) (p : CheckedProc) (lowWords : List Nat) : Mapping := Id.run do
+private def retained (types : Thunk (Std.HashSet String)) (p : CheckedProc) (lowWords : Std.HashSet Nat) : Mapping := Id.run do
   if p.occupancy.size != p.code.size || !p.decl.args.any (fun s => s.live && (s.ty matches .named ..)) then return {}
   let start := p.decl.args.length
   let mut opened : Mapping := {}
@@ -47,7 +47,6 @@ private def retained (types : Thunk (Std.HashSet String)) (p : CheckedProc) (low
   let loans := Std.HashSet.ofList (p.decl.args.flatMap Slot.roots)
   let yes := Std.HashSet.ofList p.decl.yes
   let no := Std.HashSet.ofList p.decl.no
-  let low := Std.HashSet.ofList lowWords
   let slots := p.decl.slots.toArray
   let mut candidates : Mapping := {}
   let mut owner : Array (Option Nat) := Array.replicate slots.size none
@@ -56,7 +55,7 @@ private def retained (types : Thunk (Std.HashSet String)) (p : CheckedProc) (low
     let .named name _ := input.ty | continue
     unless input.live && yes.contains input.name && no.contains input.name &&
       !loans.contains input.name && !OutputCommit.carriesLoan input && types.get.contains name do continue
-    unless fields.all (fun i => start ≤ i && !low.contains i && owner[i]!.isNone &&
+    unless fields.all (fun i => start ≤ i && !lowWords.contains i && owner[i]!.isNone &&
       slots[i]!.placeHome.isNone && slots[i]!.byteSource.isNone && !OutputCommit.carriesLoan slots[i]!) do continue
     candidates := candidates.insert root fields
     owner := owner.set! root (some root)
@@ -73,7 +72,7 @@ private def transferable (program : Checked) (ty : Ty) : Bool :=
   | _ => false
 
 private def forwarded? (program : Checked) (p callee : CheckedProc) (opens : List Plan)
-    (args lowWords : List Nat) (yes no : Nat) (plan : Plan) : Option Plan := do
+    (args : List Nat) (lowWords : Std.HashSet Nat) (yes no : Nat) (plan : Plan) : Option Plan := do
   let [field] := plan.fields | none
   let root := plan.root
   let input ← p.decl.args[root]?
@@ -115,7 +114,7 @@ private def result? (program : Checked) (p callee : CheckedProc) (opens : List P
 
 /-- Forward independent, checked input and result fields to the wrapper's
     single ordinary call. Each field occupies its own caller subobject. -/
-private def forwarded (program : Checked) (p : CheckedProc) (lowWords : List Nat) : List Plan := Id.run do
+private def forwarded (program : Checked) (p : CheckedProc) (lowWords : Std.HashSet Nat) : List Plan := Id.run do
   let mut opens := []
   for pc in [:p.code.size] do
     match p.code[pc]! with
@@ -134,7 +133,7 @@ private def forwarded (program : Checked) (p : CheckedProc) (lowWords : List Nat
   return []
 
 def plans (program : Checked) (types : Thunk (Std.HashSet String))
-    (p : CheckedProc) (lowWords : List Nat) : Mapping :=
+    (p : CheckedProc) (lowWords : Std.HashSet Nat) : Mapping :=
   let homes := retained types p lowWords
   if !homes.isEmpty then homes else
     (forwarded program p lowWords).foldl (fun m plan => m.insert plan.root plan.fields) {}

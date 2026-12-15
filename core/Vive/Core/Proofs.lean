@@ -47,7 +47,6 @@ import Vive.Core.Optimize.ElementCheckProof
 import Vive.Core.ByteInputsProof
 import Vive.Core.LowWordBounds
 import Vive.Core.WordDemandBounds
-import Vive.Core.StripLoopBounds
 import Vive.Core.RepeatedStoreBounds
 import Vive.Core.FieldFillBounds
 import Vive.Core.IndexedFillBounds

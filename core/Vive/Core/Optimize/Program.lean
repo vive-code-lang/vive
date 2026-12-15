@@ -33,7 +33,6 @@ structure Procedure extends CallBounds.Worker where
   checkedInputs : Option (List Nat)
   bytePrefix : Option (BytePrefix.Entry proc)
   narrowWords : WordNarrow.Selection
-  lowCandidates : List Nat
   lowWords : Std.HashSet Nat
   storedWords : StoredWord.Plan proc
   loops : Loops.Plans proc storedWords

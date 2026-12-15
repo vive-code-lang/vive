@@ -854,6 +854,18 @@ run_cmd
     unless (Vive.C.Scalar.Header.Product.inspect wide header).isSome do throwError "unproved product helper"
 
 run_cmd
+  -- The first field is visible even if the second read refuses.
+  -- Only the low bits of the second field reach the accumulator.
+  let text ← IO.FS.readFile "../../core/bench/optimizer/strip-loops/prefix.vive"
+  let src ← IO.ofExcept (Vive.Compiler.fromSource ((text.replace "u16" "u64").replace "add i i 2" "add i i 8"))
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "observe")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "observe" src (some true))
+  let unit := a.product.unit
+  let defs := unit.definitions.map (·.replace "lap * UINT64_C(8)" "lap * UINT64_C(4)")
+  if (Native.ViewC.Group.readGroup a.graph "observe" a.header.wrapper.target {unit with definitions := defs}).isOk then
+    throwError "accepted an incorrect byte stride in the counted copy"
+
+run_cmd
   -- The accumulator can wrap a full word while the final signed
   -- shift observes its low 32 bits. A second client observes the
   -- high bits on one exit and needs a full-width object there.

@@ -23,17 +23,24 @@ theorem flaggedAtom {f : Member p texts} {plan : AccessPlan p root f.proc} (rule
   | octet _ ok _ => exact byteAtom (ok.2.2 false)
   | field _ ok _ => exact packedAtom (ok.2 false)
 
+private theorem resolveCall {f : Member p texts}
+    (rule : Rule root all f pc loc (.step (.call name ts args ws) y n) b) :
+    ∃ child ∈ all, child.key.1 = name ∧ ts = [] := by
+  cases rule with
+  | localStep _ h =>
+    cases h with
+    | iteration h => cases h
+    | cached _ h | primitive h => have := primitiveAtom h; contradiction
+  | flagged _ h => have := flaggedAtom h; contradiction
+  | reload r => have := scalarAtom r.effect; contradiction
+  | loan h => have := Loans.atomic h; contradiction
+  | call f mem path => exact ⟨f,mem,rfl,rfl⟩
+
 theorem callee (im : Image p root sym unit cfg) (caller : f ∈ im.all)
     (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
     ∃ child ∈ im.all, child.key.1 = name ∧ ts = [] := by
   obtain ⟨_,_,rule⟩ := im.call caller hit
-  cases rule with
-  | iteration h => cases h
-  | flagged _ h => have := flaggedAtom h; contradiction
-  | cached _ _ h | primitive _ h => have := primitiveAtom h; contradiction
-  | reload r => have := scalarAtom r.effect; contradiction
-  | loan h => have := Loans.atomic h; contradiction
-  | call f mem path => exact ⟨f,mem,rfl,rfl⟩
+  exact resolveCall rule
 
 private theorem targets (im : Image p root sym unit cfg extraRule) (caller : f ∈ im.all)
     (hit : f.proc.code[pc]? = some (.step (.call name ts args ws) y n)) :
@@ -41,13 +48,8 @@ private theorem targets (im : Image p root sym unit cfg extraRule) (caller : f �
       ∃ q, p.findProc? name = some q ∧ q.decl.nativeLeaf.isSome ∧ q.decl.callback.isNone) := by
   rcases im.callWith caller hit with regular | ⟨_,given⟩
   · obtain ⟨_,_,rule⟩ := regular
-    cases rule with
-    | iteration h => cases h
-    | flagged _ h => have := flaggedAtom h; contradiction
-    | cached _ _ h | primitive _ h => have := primitiveAtom h; contradiction
-    | reload r => have := scalarAtom r.effect; contradiction
-    | loan h => have := Loans.atomic h; contradiction
-    | call f mem path => exact ⟨rfl,.inl ⟨f,mem,rfl⟩⟩
+    obtain ⟨f,mem,named,rfl⟩ := resolveCall rule
+    exact ⟨rfl,.inl ⟨f,mem,named⟩⟩
   · cases given with | call resolved native cb _ => exact ⟨rfl,.inr ⟨_,resolved,native,cb⟩⟩
 
 private theorem localTarget (im : Image p root sym unit cfg extraRule) (caller : f ∈ im.all)

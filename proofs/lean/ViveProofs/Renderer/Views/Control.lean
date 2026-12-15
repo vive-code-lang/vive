@@ -17,7 +17,7 @@ def atom : Op → Bool
 theorem byteAtom (rule : ViewC.byteWith bnd fits vars cond_ t op) : atom op := by
   cases op <;> first | rfl | exact False.elim rule
 
-theorem packedAtom (rule : ViewC.packedWith bounds size vars y n t op) : atom op := by
+theorem packedAtom (rule : ViewC.packedWith bounds size vars y n t op projected) : atom op := by
   cases op <;> first | rfl | exact False.elim rule.2.2.2
 
 theorem atomic (rule : ViewC.operation vars y n op b) : atom op := by

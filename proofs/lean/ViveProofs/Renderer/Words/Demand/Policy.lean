@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Words.Demand.Legacy
+import Vive.Core.WordDemandBounds
 import ViveProofs.Renderer.Procedures
 
 /-! Selection of low word storage in the actual optimizer, from
@@ -36,27 +36,13 @@ private theorem disabled (bound : StoredWord.Plan p) : Linked p bound (.ofList [
 private theorem chosen (c : Certificate p bound) : Linked p bound (.ofList c.locals) c.mask :=
   ⟨.demand c,fun i => (Std.HashSet.contains_ofList ..).trans (mem c i)⟩
 
-private theorem fallback (bound : StoredWord.Plan p) : ∃ mask, Linked p bound (.ofList (LowWord.select p)) mask := by
-  by_cases empty : LowWord.select p = []
-  · rw [empty]
-    exact ⟨_,disabled bound⟩
-  · exact ⟨Legacy.mask p,.demand (Legacy.certificate bound empty),fun i => by
-      rw [Std.HashSet.contains_ofList,Legacy.chosen]⟩
-
 private theorem selection (p : CheckedProc) (b : StoredWord.Plan p) (joined : Bool) :
-    let low := if joined then [] else LowWord.select p
-    let storage := if joined then low else (WordDemand.analyze p b).elim low fun c =>
-      if low.all (narrow c.mask) then c.locals else low
-    ∃ mask, Linked p b (.ofList storage) mask := by
+    let slots := if joined then [] else (WordDemand.analyze p b).elim [] (·.locals)
+    ∃ mask, Linked p b (.ofList slots) mask := by
   cases joined
-  · simp only [Bool.false_eq_true,↓reduceIte]
-    cases WordDemand.analyze p b with
-    | none => exact fallback b
-    | some c =>
-      simp only [Option.elim_some]
-      split
-      · exact ⟨_,chosen c⟩
-      · exact fallback b
+  · cases WordDemand.analyze p b with
+    | none => exact ⟨_,disabled b⟩
+    | some c => exact ⟨_,chosen c⟩
   · exact ⟨_,disabled b⟩
 
 theorem planned (ran : Optimizer.run graph root fresh policy options ctx = .ok result_)

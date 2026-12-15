@@ -240,10 +240,6 @@ def describe (admitted : Bool) (slots : Array Slot) (o : Offer p stored) : Repor
       let cap := match need.capacity with | .bytes i => s!"extent({slot i})" | .word a => arg a
       s!"{bound} <= {cap} / {need.stride}"
     return recipe "counted accesses" (s!"{slot v.index} < {bound}" :: needs ++ rows)
-  | .strip v =>
-    let last := slot v.limit
-    return recipe "strided read loop" ([s!"{slot v.counter} <= {last}",s!"{last} <= wordMax - {v.stride}"] ++
-      v.views.map fun owner => s!"extent({slot owner}) >= {v.stride} and {last} <= extent({slot owner}) - {v.stride}")
   | .lap (.peeled v) =>
     return recipe "two-lap version" [s!"{slot v.index} < {arg v.limit}",s!"{arg v.limit} - {slot v.index} <= 2"]
   | .lap (.structured _) | .counterCycle _ => return recipe o.kind.name []

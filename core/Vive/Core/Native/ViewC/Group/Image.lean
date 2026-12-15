@@ -24,12 +24,9 @@ open Analysis.Reachable
 variable {p : Checked} {texts : List String}
 
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) : Instr → Block → Prop where
-  | iteration (active : Iteration.Step f pc loc ins b) : Rule name members f pc loc ins b
+  | localStep (plan : AccessPlan p name f.proc) (h : Projection.Step false f plan pc loc ins b) : Rule name members f pc loc ins b
   | flagged (plan : AccessPlan p name f.proc) (ok : Hoisted.Form f plan pc loc op y n b) :
       Rule name members f pc loc (.step op y n) b
-  | cached (alias : Iteration.Alias f pc loc b original) (plan : AccessPlan p name f.proc)
-      (ok : Primitive false f plan pc loc (.step op y n) original) : Rule name members f pc loc (.step op y n) b
-  | primitive (plan : AccessPlan p name f.proc) (h : Primitive false f plan pc loc ins b) : Rule name members f pc loc ins b
   | reload (cert : Motion.Source f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) u) :
       Rule name members f pc loc (.step op y n) (.calculation (.saved u))
   | numericCopy (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
@@ -38,8 +35,6 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
       Rule name members f pc loc (.step (.move i d) y n) (.assign z (.load (.outer x)) (C.label y))
   | numeric (h : Numeric.site f.worker loc d op y n) :
       Rule name members f pc loc (.step (.scalar d op) y n) b
-  | division {words : ScalarC.Workers.Bounds f.proc} (spec : Divides words pc false f.worker q r x y yes no t) :
-      Rule name members f pc loc (.step (.divmod q r x y) yes no) (.calculation (.division t))
   | table (spec : Indexes f.worker i t yes no g) :
       Rule name members f pc loc (.step (.lookup i t) yes no) (.calculation (.guarded g))
   | product (source : WordProducts.followedBy? f.proc op dst x y next = some pair)
@@ -61,16 +56,6 @@ private def numerical (all : List (Member p texts)) (f : Member p texts) (pc : N
   | .step (.scalar d op) y n,_ =>
     if h : Numeric.site f.worker loc d op y n then some ⟨.numeric h⟩ else none
   | _,_ => none
-
-private def cached (members : List (Member p texts)) (f : Member p texts) (plan : AccessPlan p root f.proc)
-    (pc : Nat) (loc : String) (ins : Instr) (b : Block) : Option (PLift (Rule root members f pc loc ins b)) :=
-  match ins with
-  | .step op y n => do
-    if let some scope := Hoisted.form? f plan pc loc op y n b then return ⟨.flagged plan scope.down⟩
-    let ⟨original,valid⟩ ← Iteration.alias? f pc loc b
-    let step_ ← checkPrimitive false f plan pc loc (.step op y n) original
-    return ⟨.cached valid plan step_.down⟩
-  | _ => none
 
 variable {all : List (Member p texts)}
 
@@ -129,8 +114,6 @@ private def check (loc : String) (b : Block) : Result (PLift (Rule root all f pc
     match Motion.read f.proc pc (f.motion.plan.need loc) f.worker.vars (.step op y n) u with
     | some val => .ok ⟨.reload val⟩
     | none => .error "different cached word"
-  | .step (.divmod q r x y) yes no,.calculation (.division t) =>
-    if h : Divides plan.stored pc false f.worker q r x y yes no t then .ok ⟨.division h⟩ else .error "different division bindings"
   | .step (.lookup i t) yes no,.calculation (.guarded g) =>
     if h : Indexes f.worker i t yes no g then .ok ⟨.table h⟩ else .error "different lookup array or edges"
   | .step (.bin op dst x y) next _,.product t =>
@@ -139,12 +122,16 @@ private def check (loc : String) (b : Block) : Result (PLift (Rule root all f pc
     | some p => if h : Produces f.worker x y p t then .ok ⟨.product src h⟩ else .error "different product bindings"
   | ins,b => localRule ins b
 where
+  flagged (ins : Instr) (b : Block) : Option (PLift (Rule root all f pc loc ins b)) :=
+    match ins with
+    | .step op y n => do return ⟨.flagged plan (← Hoisted.form? f plan pc loc op y n b).down⟩
+    | _ => none
   localRule (ins : Instr) (b : Block) : Result (PLift (Rule root all f pc loc ins b)) :=
-    if let some h := checkPrimitive false f plan pc loc ins b then .ok ⟨.primitive plan h.down⟩
-    else if let some h := Iteration.check? f pc loc ins b then .ok ⟨.iteration h.down⟩
-    else if let some h := cached all f plan pc loc ins b then .ok h
+    if let some h := Projection.step? f plan pc ins false loc b then .ok ⟨.localStep plan h.down⟩
+    else if let some h := flagged ins b then .ok h
     else if let some h := numerical all f pc loc ins b then .ok h
     else match ins,b with
+      | .step (.divmod ..) ..,.calculation (.division _) => .error "different division bindings"
       | .step ..,.byte .. => .error "unproved byte access"
       | .step ..,.packed _ => .error "unproved packed access"
       | .step op y n,b => if h : loan f.proc f.worker.vars y n op b then .ok ⟨.loan h⟩ else .error "unrecognized block"

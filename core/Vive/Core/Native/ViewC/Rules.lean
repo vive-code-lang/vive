@@ -83,36 +83,36 @@ instance : Decidable (byteWith bounds size vars test t op) := by
 
 abbrev byte := byteWith true true
 
-def destination (vars : C.Views.Vars) (t : C.Views.Packed) (dst : Nat) :=
+def destination (projected : Bool) (vars : C.Views.Vars) (t : C.Views.Packed) (dst : Nat) :=
   match t.action with
-  | .load p => C.Views.number? vars p = some dst ∧ (C.Views.word32 vars dst → 8*t.layout.bytes+t.shift ≤ 32)
+  | .load p => C.Views.number? vars p = some dst ∧ (projected = false → C.Views.word32 vars dst → 8*t.layout.bytes+t.shift ≤ 32)
   | _ => False
 
-instance : Decidable (destination vars t dst) := by unfold destination; split <;> infer_instance
+instance : Decidable (destination projected vars t dst) := by unfold destination; split <;> infer_instance
 
-abbrev readField (bounds : Bool) (vars : Vars) (t : C.Views.Packed) (dst src : Nat) (index : Arg) (l : ByteLayout) (no : Nat) :=
-  destination vars t dst ∧ view? vars t.view = some src ∧ reads vars index t.index ∧
+abbrev readField (projected bounds : Bool) (vars : Vars) (t : C.Views.Packed) (dst src : Nat) (index : Arg) (l : ByteLayout) (no : Nat) :=
+  destination projected vars t dst ∧ view? vars t.view = some src ∧ reads vars index t.index ∧
     t.refusal = Packed.branch (Packed.room bounds t.view index l) no
 
 abbrev selectedField (f : BitDemand.Footprint) (bounds : Bool) (vars : Vars)
-    (dst src : Nat) (index : Arg) (l : ByteLayout) (y n : Nat) (t : C.Views.Packed) :=
+    (dst src : Nat) (index : Arg) (l : ByteLayout) (y n : Nat) (t : C.Views.Packed) (projected := false) :=
   t.success = C.label y ∧ t.displacement = f.offset ∧ t.shift = f.shift ∧ t.layout = f.layout ∧
-    readField bounds vars t dst src index l n
+    readField projected bounds vars t dst src index l n
 
-def field (bounds size : Bool) (vars : Vars) (t : C.Views.Packed) (no : Nat) : Op → Prop
-  | .byteLoad dst src index l => t.layout = l ∧ readField bounds vars t dst src index l no
+def field (projected bounds size : Bool) (vars : Vars) (t : C.Views.Packed) (no : Nat) : Op → Prop
+  | .byteLoad dst src index l => t.layout = l ∧ readField projected bounds vars t dst src index l no
   | .byteStore dst index val l => match t.action with
     | .store x => view? vars t.view true = some dst ∧ reads vars index t.index ∧ reads vars val x ∧ t.layout = l ∧
         t.refusal = Packed.branch (Packed.either (Packed.room bounds t.view index l) (Packed.large size l)) no
     | _ => False
   | _ => False
 
-instance : Decidable (field bounds size vars t no op) := by
+instance : Decidable (field projected bounds size vars t no op) := by
   unfold field
   split <;> first | infer_instance | (cases t.action <;> dsimp only <;> infer_instance)
 
-abbrev packedWith (bounds size : Bool) (vars : Vars) (y n : Nat) (t : C.Views.Packed) (op : Op) :=
-  t.success = C.label y ∧ t.displacement = 0 ∧ t.shift = 0 ∧ field bounds size vars t n op
+abbrev packedWith (bounds size : Bool) (vars : Vars) (y n : Nat) (t : C.Views.Packed) (op : Op) (projected := false) :=
+  t.success = C.label y ∧ t.displacement = 0 ∧ t.shift = 0 ∧ field projected bounds size vars t n op
 
 def intCompare : IntFn → Option IR.Cmp
   | .eq => some .eq | .lt => some .lt | .le => some .le | _ => none
