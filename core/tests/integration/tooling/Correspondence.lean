@@ -80,6 +80,20 @@ private def testValues : IO Unit := do
       throw (IO.userError s!"certified {edit} against {original}")
   packaged files "example"
 
+private def testVariant : IO Unit := do
+  let path := (← IO.currentDir) / "tests/integration/callable/reduce.vive"
+  let (files,p) ← admit (← Source.load path)
+  let (graph,named) ← IO.ofExcept (p.prepareRoots "dynamic_fold")
+  let q ← IO.ofExcept (graph.procedure "dynamic_fold")
+  proved ((report files p).claims graph named q {}) "sourceProgram"
+  let text ← IO.FS.readFile path
+  let edit := text.replace "Sum value:Total\n  Max value:Largest" "Max value:Largest\n  Sum value:Total"
+  let changed := FileSource.of (← Source.load path [(path.toString,edit)])
+  let rows := (report changed p).claims graph named q {}
+  proved rows "sourceEvaluation"
+  let some (.string "unsupported") := Compiler.ProofReport.verdict? "sourceProgram" rows
+    | throw (IO.userError "accepted reordered arms inside an interface dispatcher")
+
 private def testRetained : IO Unit := do
   let text := "codes Axis columns width:u8=0
   First
@@ -132,17 +146,19 @@ end"
     let (graph,named) ← IO.ofExcept (prepare entry)
     let q ← IO.ofExcept (graph.procedure entry)
     let rows := reader.claims graph named q {}
-    for key in ["sourceContract","sourceOwnership","sourceEvaluation"] do proved rows key
+    for key in ["sourceContract","sourceOwnership","sourceEvaluation","sourceProgram"] do proved rows key
   for (entry,edited) in [("lane_read",text.replace "namespace\n  pub fn lane_read" "namespace lane\n  pub fn read"),
-      (zero,text.replace "n: 7" "n: 9"),("Axis.width",text.replace "width: 1" "width: 2"),
+      ("read",text.replace "xor x saved mask" "add x saved mask"),(zero,text.replace "n: 7" "n: 9"),
+      ("Axis.width",text.replace "width: 1" "width: 2"),
       ("decode",text.replace "4 5" "4 6"),("widen",text.replace "u16be" "u16le")] do
     let (changed,_) ← unit edited
     let (graph,named) ← IO.ofExcept (prepare entry)
     let q ← IO.ofExcept (graph.procedure entry)
     let rows := (report changed p).claims graph named q {}
     proved rows "sourceContract"
-    let some (.string "unsupported") := Compiler.ProofReport.verdict? "sourceEvaluation" rows
-      | throw (IO.userError s!"accepted edited source in {entry}")
+    for key in ["sourceEvaluation","sourceProgram"] do
+      let some (.string "unsupported") := Compiler.ProofReport.verdict? key rows
+        | throw (IO.userError s!"{key} accepted edited source in {entry}")
   let (graph,named) ← IO.ofExcept (prepare "read")
   let q ← IO.ofExcept (graph.procedure "read")
   let selected ← IO.ofExcept (Selection.validate reader.src p graph named q.decl.name)
@@ -514,12 +530,12 @@ private def testPackageNames : IO Unit := do
       let some impl := p.procs.find? (·.decl.sourceName == "packet.read") | throw (IO.userError "packet.read")
       allClaims p reader [impl.decl.name]
       let wrong := {impl with decl.takenInputs? := some ["input"]}
-      if let some (.ok _) := Physical.certify? reader.catalog wrong then
+      unless Physical.certify? reader.catalog wrong matches some (.error _) do
         throw (IO.userError "accepted a different take list with the same physical exits")
       -- The admitted body still carries a cached frame after the interface is removed.
       let direct := a.sources.direct.erase "packets@1/interface.vive"
       let missing := packageCatalog [{a with sources.direct := direct}] p units
-      if let some (.ok _) := Physical.certify? missing impl then
+      unless Physical.certify? missing impl matches some (.error _) do
         throw (IO.userError "certified an implementation without its interface")
 
 open C.Service.Runtime in
@@ -649,6 +665,7 @@ private def testPlatformClock : IO Unit := do
 def ProgramTests.correspondence : IO Unit := do
   testPlatformClock
   testValues
+  testVariant
   testRetained
   testScalarOrder
   testFrames

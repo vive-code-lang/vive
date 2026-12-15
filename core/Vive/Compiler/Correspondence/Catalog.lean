@@ -74,12 +74,15 @@ structure Catalog where
   scope : String → String → Result (Source.FrameInterface × Layouts)
   /-- The linked header and its modifiers select a shared interface. -/
   implementation : Proc → List String → Option Source.Signature
+  /-- An archive can carry lowered declarations without the defining lexical scope. -/
+  captured : Proc → Bool
 
 /-- Classify a declaration the first time a root reaches it. -/
 def Catalog.ofProgram (p : Checked) (read : CheckedProc → Result (Option Recorded)) (tables : Tables.Pool := {})
     (scope : String → String → Result (Source.FrameInterface × Layouts) := fun _ _ => .error "missing lexical scope")
-    (implementation : Proc → List String → Option Source.Signature := fun _ _ => none) : Catalog :=
-  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (deferredIndex fun _ => read q)) {},tables,scope,implementation⟩
+    (implementation : Proc → List String → Option Source.Signature := fun _ _ => none)
+    (captured : Proc → Bool := fun _ => true) : Catalog :=
+  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (deferredIndex fun _ => read q)) {},tables,scope,implementation,captured⟩
 
 def Catalog.load (catalog : Catalog) (name : String) : Result (Option Recorded) :=
   match catalog.bodies[name]? with

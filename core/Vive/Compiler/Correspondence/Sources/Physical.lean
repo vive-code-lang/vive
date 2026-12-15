@@ -30,10 +30,20 @@ def frame (catalog : Catalog) (worker : String) (m : Source.Module) (d : Source.
   let types := params.foldl Surface.Frame.TypeNames.erase environment.calls.nominals
   return {s with signature := types.signature (← expanded),slice?}
 
+/-- A generated private worker carries its method signature on the
+    procedure. Its module must bind that method at the same site. -/
+def dispatcher (d : Source.Declaration) :=
+  d.emptyValue?.isNone && (d.header.words matches ["private","proc",_])
+
+def methodBinding (d row : Source.Declaration) : Bool :=
+  match row.words with
+  | ["bind",_,worker] => d.words[1]? == some worker && row.header.location == d.header.location
+  | _ => false
+
 /-- A shared header names the worker and its modifiers, with no frame operands. -/
 def shared (d : Source.Declaration) : Bool :=
   match d.words with
-  | "proc" :: _ :: attrs => d.emptyValue?.isNone && attrs.all fun a => a == "cold" || a == "deadlock_free"
+  | "proc" :: _ :: attrs => !dispatcher d && d.emptyValue?.isNone && attrs.all fun a => a == "cold" || a == "deadlock_free"
   | _ => false
 
 /-- The worker name is lexical even when the calling convention is
@@ -55,6 +65,9 @@ where
       if let some (ty,_) := d.emptyValue? then
         return {entry := [place "result" ty false],ok := ⟨false,["result"]⟩,err := retained,
                 logical := some {success := ["result"]}}
+      if dispatcher d then
+        let some proc := d.procedure | throw "missing variant method frame"
+        return proc.frame
       return (← d.parseProcedure).frame
     | "table",[w] => do
       let _ ← Core.tableWidth w
@@ -103,7 +116,8 @@ def Retained (catalog : Catalog) (q : CheckedProc) (s : Frame.Source) : Prop :=
   ∃ ms m d p, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧ d ∈ m.declarations ∧
     d.header.location = q.decl.location ∧ header d (catalog.implementation q.decl) = .ok p ∧
     ∃ key, workerName d p.name = .ok key ∧ Linked catalog q.decl p key ∧
-      frame catalog q.decl.name m d p key.params (projection? catalog q.decl) = .ok s
+      frame catalog q.decl.name m d p key.params (projection? catalog q.decl) = .ok s ∧
+      (!dispatcher d || m.declarations.any (methodBinding d)) = true
 
 /-- The expanded frame alone cannot detect a stale source header. -/
 def originalPortsAgree (s : Frame.Source) :=
@@ -136,7 +150,7 @@ private theorem frame_inputs (ready : frame catalog worker m d p params slice? =
 theorem Certificate.scope (cert : Certificate catalog q) :
     ∃ layouts, catalog.scope q.decl.origin q.decl.name = .ok (cert.source.environment,layouts) ∧
       cert.source.inheritedProgress = layouts.inherited.contains q.decl.name := by
-  obtain ⟨_,_,_,_,_,_,file,_,_,_,_,_,_,ready⟩ := cert.retained
+  obtain ⟨_,_,_,_,_,_,file,_,_,_,_,_,_,ready,_⟩ := cert.retained
   obtain ⟨layout,lookup,promise,_⟩ := frame_inputs ready
   rw [file] at lookup
   exact ⟨layout,lookup,promise⟩
@@ -146,7 +160,7 @@ theorem Certificate.site (cert : Certificate catalog q) :
     ∃ ms m d p, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
       d ∈ m.declarations ∧ d.header.location = q.decl.location ∧
       cert.source.declaration = {d with procedure := some p} := by
-  obtain ⟨ms,m,d,p,read,mem,file,decl,site,_,_,_,_,ready⟩ := cert.retained
+  obtain ⟨ms,m,d,p,read,mem,file,decl,site,_,_,_,_,ready,_⟩ := cert.retained
   obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
   exact ⟨ms,m,d,p,read,mem,file,decl,site,attached⟩
 
@@ -159,7 +173,7 @@ theorem Certificate.projected (cert : Certificate catalog q) (projected : cert.s
       b.original? = some original ∧ original.origin = q.decl.origin ∧ original.name = key.name ∧
       ({cert.source with slice? := none} : Frame.Source).ports.toOption =
         some (original.args.map (Frame.Port.ofSlot original)) := by
-  obtain ⟨_,_,d,p,_,_,_,_,_,parsed,key,named,linked,ready⟩ := cert.retained
+  obtain ⟨_,_,d,p,_,_,_,_,_,parsed,key,named,linked,ready,_⟩ := cert.retained
   obtain ⟨_,_,_,slice,attached⟩ := frame_inputs ready
   have picked := slice.symm.trans projected
   have hit := linked.1
@@ -171,13 +185,13 @@ theorem Certificate.projected (cert : Certificate catalog q) (projected : cert.s
     refine ⟨picked,d,p,key,original,attached,parsed,named,rfl,hit.1,hit.2,?_⟩
     simpa [originalPortsAgree,projected,found] using cert.original
 
-/-- A labelled body without its own signature must bind a shared declaration.
+/-- A worker without its own signature must bind the frame at that site.
     Its logical takes name the same input slots as the checked implementation. -/
 theorem Certificate.implementation (cert : Certificate catalog q)
     (h : shared cert.source.declaration) :
     ∃ sig, catalog.implementation q.decl cert.source.declaration.words = some sig ∧
       sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
-  obtain ⟨_,_,d,p,_,_,_,_,_,parsed,_,_,roles,ready⟩ := cert.retained
+  obtain ⟨_,_,d,p,_,_,_,_,_,parsed,_,_,roles,ready,_⟩ := cert.retained
   obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
   rw [attached] at h ⊢
   change shared d at h
@@ -191,26 +205,44 @@ theorem Certificate.implementation (cert : Certificate catalog q)
   cases bound : catalog.implementation q.decl ("proc" :: n :: attrs) <;>
     simp [header,header.signature,row,h,bound,pure,Except.pure,throw] at parsed <;> cases parsed <;> rfl
 
+/-- The generated method and its worker share a declaration site. -/
+theorem Certificate.binding (cert : Certificate catalog q) (generated : dispatcher cert.source.declaration) :
+    ∃ ms m row, catalog.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
+      row ∈ m.declarations ∧ methodBinding cert.source.declaration row := by
+  obtain ⟨ms,m,d,p,read,mem,file,_,_,_,_,_,_,ready,bound⟩ := cert.retained
+  obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
+  rw [attached] at generated ⊢
+  change dispatcher d at generated
+  simp [generated] at bound
+  obtain ⟨i,inside,hit⟩ := bound
+  exact ⟨ms,m,m.declarations[i],read,mem,file,Array.getElem_mem inside,hit⟩
+
 def certify? (catalog : Catalog) (q : CheckedProc) : Option (Result (Certificate catalog q)) := do
   let ⟨ms,read⟩ ← (Result.attach catalog.tables.modules.get).toOption
+  -- Skip unrelated rows before allocating their full location strings.
+  let number ← (q.decl.location.toSubstring.takeRightWhile Char.isDigit).toNat?
   let child := projection? catalog q.decl
   ms.attach.findSome? fun ⟨m,mem⟩ => do
     if file : m.file = some q.decl.origin then
       m.declarations.attach.findSome? fun ⟨d,decl⟩ => do
+        guard (d.header.number == number)
         if site : d.header.location = q.decl.location then
           let ⟨name,spelled⟩ ← d.words[1]?.attach
           let ⟨key,named⟩ ← (Result.attach (workerName d name)).toOption
           if target : identifies catalog q.decl key.name child then
-            let ⟨p,parsed⟩ ← (Result.attach (header d (catalog.implementation q.decl))).toOption
-            if roles : key.params = q.decl.params ∧ p.frame.logical.map (·.consumed.names) = q.decl.takenInputs? then
-              return do
+            guard (d.words.head?.any (["proc","map","table"].contains ·))
+            return do
+              let ⟨p,parsed⟩ ← Result.attach (header d (catalog.implementation q.decl))
+              if roles : key.params = q.decl.params ∧ p.frame.logical.map (·.consumed.names) = q.decl.takenInputs? then
                 let ⟨s,ready⟩ ← Result.attach (frame catalog q.decl.name m d p key.params child)
                 let c ← Frame.contract s q
                 have same : p.name = name := Option.some.inj ((header_name parsed).symm.trans spelled)
                 if orig : originalPortsAgree s then
-                  return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,roles⟩,ready⟩,c,orig⟩
+                  if bound : !dispatcher d || m.declarations.any (methodBinding d) then
+                    return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,roles⟩,ready,bound⟩,c,orig⟩
+                  throw "missing variant method binding at the generated procedure site"
                 throw "source and exclusive worker slots differ before expansion"
-            else none
+              throw "source type parameters or consumed inputs differ"
           else none
         else none
     else none

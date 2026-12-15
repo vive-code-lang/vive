@@ -701,10 +701,27 @@ fault, plus final memory and provider state. It uses the same selected
 callees, policy and provider responses. Step counts and fault details
 can differ. Recursive calls enter the interpreted body. Other workers
 use the selected definitions.
-The whole-program and interleaving proofs still list raw procedures
-under `sourceProgram.workers.core` and use their checked bodies.
-A packed worker without retained source has neither a header nor a
-body certificate.
+
+`sourceProgram.workers.physical` names the workers checked against
+retained instructions, byte maps or literal tables. The whole-program
+and interleaving proofs use these definitions throughout the graph.
+For example, run `./dev coverage core/tests/integration/packages/direct direct_read`.
+The caller reaches the imported `wire_read` and `wire_copy<word>`.
+The reader finds each declaration before specializing its types and
+checking its instructions. A different callee body can invalidate
+`sourceProgram` even if the caller’s own `sourceEvaluation` still holds.
+
+Run `./dev coverage core/tests/integration/callable/reduce.vive dynamic_fold`
+for a variant that delegates two methods. Each private dispatcher stores
+a method frame with a binding at the same source site. The reader checks
+the generated instructions against the selected worker. It relies on
+variant elaboration for the frame and the order of the arms.
+
+`sourceProgram.workers.core` names workers that use the selected Core
+definition. A packed worker without retained source has neither a
+header nor a body certificate. When using the Lean API, pass `some {}`
+as the overlay to `Compiler.Package.admitSources` to keep the lexical
+scope needed to substitute declarations throughout the graph.
 
 Run `./dev coverage core/spec/examples/storage-nested-split.vive --entries`
 to see the workers for `inspect_grandchildren`. The callee and its adapter
@@ -771,7 +788,7 @@ declares the roles and exits. The [body](../tests/integration/packages/scopes/wo
 supplies the slot names in `implements right in m seed out?`.
 `sourceContract` checks the bound signature, including any renamed
 takes, against the worker. `sourceEvaluation` interprets the labelled
-body for this entry. Callers still list it under `sourceProgram.workers.core`.
+body for this entry. Callers list it under `sourceProgram.workers.physical`.
 The linked name distinguishes implementations that expand from the same
 line. A cached frame alone cannot replace a missing interface.
 
@@ -1248,8 +1265,8 @@ before the mutable loan opens and that `endian` selects the write order.
 
 In [`byte_copy_range`](../std/byte_copy.vive), the byte map has no
 logical procedure header. `sourceFramed` checks the source and destination
-windows and the single word result at the call. `sourceProgram.workers.core`
-lists `byte_copy_bulk` because the map loop is a Core definition.
+windows and the single word result at the call. `sourceProgram.workers.physical`
+lists `byte_copy_bulk` when the reader recovers the byte map and its mapper.
 
 In [`loan_items`](../tests/integration/objects/storage.vive),
 `buffer.repeat items 3 seed ?` passes the count through a temporary slot.

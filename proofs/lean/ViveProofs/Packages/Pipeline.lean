@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources.Packages
-import ViveProofs.Compiler.Catalog
+import ViveProofs.Parser.Layout.Retained.Packages
 import ViveProofs.Packages.Enumeration
 import ViveProofs.Surface.Frontend
 
@@ -57,54 +57,43 @@ theorem Translation.definition (t : Translation units sources root)
   obtain ⟨raw, m, _, member, source, target, origin, _⟩ := t.selected.definition found selected
   exact ⟨raw, m, Selection.read_member origin.read, member, source, target, origin⟩
 
-/-- A retained declaration comes from a source snapshot that itself publishes
-    an image member of the same name. -/
-private theorem retained_origin {sources : List Package.Admitted} {p : Checked} {units : List Package.Unit}
-    (retained : packageCatalog sources p units n = .ok (some authored)) :
-    ∃ a ∈ sources, ∃ m ∈ a.product.image.members, m.signature.name = n := by
-  unfold packageCatalog at retained
-  obtain ⟨q, _, name, _, body, _⟩ := catalog_retained retained
-  dsimp only at body
-  split at body
-  · rename_i hit
-    have image := List.find?_some hit
-    have member := List.mem_of_find?_eq_some hit
-    obtain ⟨a, ha, he⟩ := List.mem_map.mp member
-    rw [←he] at image
-    simp only [List.any_eq_true, beq_iff_eq, name] at image
-    exact ⟨a,ha,image⟩
-  · cases body
+open Parser.Layout.Retained (publisher package_frame package_scope)
 
-/-- A worker in the package interpretation either executes the original
-    specialized definition or belongs to a named instance with retained
-    syntax. In the latter case a source snapshot supplies a package image
-    that declares the instance's original name. -/
+/-- A retained definition belongs to the first source image publishing
+    the selected instance. Other workers use the checked original. -/
 theorem Translation.provenance (t : Translation units sources root)
     (m : Whole.Member (packageCatalog sources t.input units) t.selected.selection) :
-    (m.authored = none ∧ m.proc = m.chosen) ∨
-    ∃ i a s, Selection.instanceOf t.selected.named m.proc.decl.name = some i ∧
-      m.authored.isSome ∧ packageCatalog sources t.input units i.name = .ok (some s) ∧
-      a ∈ sources ∧ ∃ decl ∈ a.product.image.members, decl.signature.name = i.name := by
-  cases h : m.authored with
+    (m.authored = none ∧ m.retainedCore = false ∧ m.proc = m.chosen) ∨
+    ∃ i a, Selection.instanceOf t.selected.named m.proc.decl.name = some i ∧
+      publisher sources i.name = some a ∧
+      ((∃ s, m.authored = some (s.specialize i.types) ∧ packageCatalog sources t.input units i.name = .ok (some s)) ∨
+       ∃ w : Physical.Instance (packageCatalog sources t.input units) t.selected.selection.context m.actual,
+         w.key = i ∧ Physical.Interpretation w t.selected.graph m.proc) := by
+  cases source : m.authored with
   | none =>
     have basis := m.basis
-    rw [h] at basis
+    rw [source] at basis
+    generalize m.retainedCore = kind at basis ⊢
     generalize m.proc = proc at basis ⊢
-    cases basis
-    exact .inl ⟨rfl,rfl⟩
+    cases basis with
+    | original => exact .inl ⟨rfl,rfl,rfl⟩
+    | @physical w _ issued interpreted =>
+      obtain ⟨a,picked,_⟩ := package_scope w.cert
+      have linked := w.linked
+      rw [Checked.findProc?_eq] at linked
+      have key : w.original.decl.name = w.key.name := by simpa using List.find?_some linked
+      rw [key] at picked
+      exact .inr ⟨w.key,a,by rw [interpreted.name]; exact w.instance_,picked,.inr ⟨w,rfl,interpreted⟩⟩
   | some body =>
     have read := m.source
-    simp only [h,Whole.read] at read
+    simp only [source,Whole.read] at read
     cases hi : Selection.instanceOf t.selected.named m.proc.decl.name with
     | none => simp [hi,pure,Except.pure] at read
     | some i =>
-      cases hr : packageCatalog sources t.input units i.name with
-      | error reason => simp [hi,hr,bind,Except.bind] at read
-      | ok surface =>
-        cases surface with
-        | none => simp [hi,hr,bind,Except.bind,pure,Except.pure] at read
-        | some s =>
-          obtain ⟨a, ha, member⟩ := retained_origin hr
-          exact .inr ⟨i,a,s,rfl,rfl,hr,ha,member⟩
+      rw [hi] at read
+      obtain ⟨surface,retained,eq⟩ := Result.bind_ok read
+      obtain ⟨s,rfl,rfl⟩ := Option.map_eq_some.mp (Except.ok.inj eq)
+      obtain ⟨_,_,_,a,picked,_⟩ := package_frame retained
+      exact .inr ⟨i,a,rfl,picked,.inl ⟨s,rfl,retained⟩⟩
 
 end ViveProofs.Packages

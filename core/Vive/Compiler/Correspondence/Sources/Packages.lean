@@ -115,7 +115,8 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
   let implementation := fun (q : Proc) words => do
     let unit ← packages.lookup q.name
     Physical.claim unit.admitted.sources q.origin q.location words
-  Catalog.ofProgram p (tables := tables) (scope := scope) (implementation := implementation) fun q => do
+  let captured := fun (q : Proc) => (packages.lookup q.name).any (·.admitted.sources.lexical.contains q.origin)
+  Catalog.ofProgram p (tables := tables) (scope := scope) (implementation := implementation) (captured := captured) fun q => do
     let some unit := packages.lookup q.decl.name | return none
     if ← Catalog.declaredProvider layouts names p q then return none
     if Frame.providerForwarder p q then return none

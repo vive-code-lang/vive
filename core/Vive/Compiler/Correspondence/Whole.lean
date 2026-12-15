@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Catalog
+import Vive.Compiler.Correspondence.Physical.Body
 import Vive.Compiler.Correspondence.Iteration.Reader
 import Vive.Compiler.Correspondence.Specialization
 
@@ -9,8 +9,8 @@ import Vive.Compiler.Correspondence.Specialization
 namespace Vive.Compiler.Correspondence.Whole
 open Core Reference
 
-/-- The archive defines any worker without Surface syntax. A retained
-    body that fails interpretation cannot fall back to archive code. -/
+/-- A retained Surface body takes precedence. Otherwise the worker
+    can have a physical declaration or only a checked definition. -/
 def read (catalog : Catalog) (named : Selection.Names) (n : String) : Result (Option Frame.Source) := do
   let some i := Selection.instanceOf named n | return none
   return (← catalog i.name).map (·.specialize i.types)
@@ -32,11 +32,14 @@ def reads (catalog : Catalog) (named : Selection.Names) (name origin : String) (
         same ▸ file ▸ r.specialize i.types
       else {}
 
-inductive Basis (context : Selection.Context) (graph : Checked) (chosen actual : CheckedProc) :
-    Option Frame.Source → CheckedProc → Prop where
-  | original : Basis context graph chosen actual none chosen
-  | framed (t : Frame.Translation s context graph actual) :
-      Basis context graph chosen actual (some s) t.proc
+inductive Basis (catalog : Catalog) (ctx : Selection.Context) (graph : Checked) (chosen actual : CheckedProc) :
+    Option Frame.Source → Bool → CheckedProc → Prop where
+  | original (missing : Physical.select? catalog ctx actual = none) :
+      Basis catalog ctx graph chosen actual none false chosen
+  | physical (issued : Physical.select? catalog ctx actual = some (.ok w)) (source : Physical.Interpretation w graph proc) :
+      Basis catalog ctx graph chosen actual none true proc
+  | framed (t : Frame.Translation s ctx graph actual) :
+      Basis catalog ctx graph chosen actual (some s) false t.proc
 
 variable {src : Selection.Inputs} {linked graph : Checked} {named : Selection.Names} {root : String}
 
@@ -48,7 +51,8 @@ structure Member (catalog : Catalog) (v : Selection.Validation src linked graph 
   source : read catalog named proc.decl.name = .ok authored
   original : v.meaning.findProc? proc.decl.name = some chosen
   checked : graph.findProc? proc.decl.name = some actual
-  basis : Basis v.context graph chosen actual authored proc
+  retainedCore : Bool
+  basis : Basis catalog v.context graph chosen actual authored retainedCore proc
   ranges : Iteration.Summary v.context graph actual authored
 
 private def worker (catalog : Catalog) (v : Selection.Validation src linked graph named root)
@@ -63,13 +67,20 @@ private def worker (catalog : Catalog) (v : Selection.Validation src linked grap
     match found : read catalog named name with
     | .error why => throw why
     | .ok none =>
-      return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],.original,
-        .ok ⟨0,rfl⟩⟩
+      match raw : Physical.select? catalog v.context actual with
+      | none =>
+        return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],false,
+          .original raw,.ok ⟨0,rfl⟩⟩
+      | some (.error why) => throw why
+      | some (.ok w) =>
+        let ⟨proc,typed⟩ ← w.interpret graph (by rwa [checkedName]) bindings
+        have h := typed.name.trans checkedName
+        return ⟨proc,chosen,actual,none,by rwa [h],by rwa [h],by rwa [h],true,.physical raw typed,.ok ⟨0,rfl⟩⟩
     | .ok (some s) =>
       let body := reads catalog named name actual.decl.origin s found
       let t ← Frame.translate s v.context graph actual bindings.get body.observed
       have h := t.name.trans checkedName
-      return ⟨t.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.framed t,Iteration.framed t⟩
+      return ⟨t.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],false,.framed t,Iteration.framed t⟩
   | _,_ => throw s!"missing selected worker '{name}'"
 
 structure Certificate (catalog : Catalog) (v : Selection.Validation src linked graph named root) where
@@ -121,9 +132,29 @@ theorem framed (in_ : name ∈ cert.forward.names) (origin : Selection.instanceO
   refine ⟨r.actual,by rw [←key]; exact r.checked,?_⟩
   have basis := r.basis
   rw [←authored] at basis
+  generalize r.retainedCore = kind at basis
   generalize procEq : r.proc = proc at basis hit
   cases basis with
   | framed t => exact ⟨t,hit⟩
+
+theorem physical (in_ : name ∈ cert.forward.names) (target : graph.findProc? name = some q)
+    (unframed : read catalog named name = .ok none) (retained : Physical.select? catalog v.context q = some (.ok w)) :
+    ∃ proc, cert.meaning.findProc? name = some proc ∧ Physical.Interpretation w graph proc := by
+  obtain ⟨r,_,key,hit,_,_⟩ := cert.member in_
+  have lookup := r.checked
+  rw [key,target] at lookup
+  have authored := r.source
+  rw [key,unframed] at authored
+  have basis := r.basis
+  rw [←Option.some.inj lookup,←Except.ok.inj authored] at basis
+  generalize r.retainedCore = kind at basis
+  generalize r.proc = proc at basis hit
+  cases basis with
+  | original missing => simp [missing] at retained
+  | physical issued source =>
+    rw [retained] at issued
+    cases Except.ok.inj (Option.some.inj issued)
+    exact ⟨_,hit,source⟩
 
 open Reference.Machine in
 theorem run (before : cert.meaning.findProc? root = some a) (after : graph.findProc? root = some b) :

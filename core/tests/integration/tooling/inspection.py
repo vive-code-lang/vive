@@ -137,7 +137,7 @@ def provider_clients():
         args = ("coverage", client, "read")
         row, = query(*args)["exports"]
         proofs = row["proofs"]
-        assert proofs["sourceProgram"]["workers"]["core"] == ["load_byte"], proofs["sourceProgram"]
+        assert proofs["sourceProgram"]["workers"]["physical"] == ["load_byte"], proofs["sourceProgram"]
         assert proofs["renderedViews"]["status"] == "proved", proofs["renderedViews"]
         provider.write_text(body)
         refused = subprocess.run([VIVE, *args], cwd=CORE, capture_output=True, text=True)
