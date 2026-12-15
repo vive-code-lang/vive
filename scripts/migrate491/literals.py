@@ -2,12 +2,12 @@
 from itertools import pairwise
 import re
 
-from .products import declarations, literal_table
+from .products import literal_table
 
 
 def _packed_prefixes(src):
     """A prefixed quote in an admitted integer table was a big-endian cell."""
-    for row, k, body in declarations(src, {"table"}):
+    for row, k, body in src.declarations({"table"}):
         if not literal_table(row, k):
             continue
         for cells in body[:-1]:

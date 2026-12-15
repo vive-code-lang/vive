@@ -31,7 +31,7 @@ def select(src, roots):
         gap = "\n\n" if decls.get(right[0].start) in functions else "\n"
         src.replace(left[-1].end, right[0].start, gap)
     src.replace(kept[-1][-1].end, len(src.text), "\n")
-    src.tokens = [token for ts in kept for token in ts]
+    src.set_tokens([token for ts in kept for token in ts])
     tree["declarations"] = [d for d in tree["declarations"] if d["name"]["text"] in live]
     src.provider_plans = {n: p for n, p in src.provider_plans.items() if n.rpartition(".")[2] in live}
     src.signatures = [s for s in src.signatures if s["name"] in live]

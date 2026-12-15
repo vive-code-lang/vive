@@ -1,5 +1,5 @@
 """Preserve draft data names, field permissions and C product layouts."""
-from itertools import groupby, pairwise
+from itertools import pairwise
 import re
 
 
@@ -20,7 +20,7 @@ def _data_header(row, kind, at, hidden):
     return [*prefix, keyword, *(t for t in row[j + 1:] if t.start >= end)]
 
 
-def declarations(src, kinds=PRODUCTS):
+def scan(src):
     """Visit declaration scopes, skipping bodies such as interface members."""
     headers = {src.position(at)[0]: ("table", at, hidden) for at, hidden in src.trace("literal_tables")}
     ends = {src.position(at)[0] for at, _ in src.trace("table_ends")}
@@ -46,7 +46,7 @@ def declarations(src, kinds=PRODUCTS):
         else:
             skipped[line] = (word, src.offset(line, column), hidden)
     scope = None
-    rows = [list(row) for _, row in groupby(src.tokens, key=lambda t: t.line)]
+    rows = list(src.rows.values())
     i = 0
     while i < len(rows):
         row = rows[i]
@@ -98,8 +98,7 @@ def declarations(src, kinds=PRODUCTS):
         else:
             while i < len(rows) and rows[i][0].column > row[0].column:
                 i += 1
-        if kind in kinds:
-            yield row, k, rows[first:i]
+        yield kind, (row, k, rows[first:i])
 
 
 def name_end(tokens):
@@ -160,15 +159,14 @@ def indent_rows(src, head, body, *, flat=False):
 def rewrite(src):
     # In a compact call, 'edit field' is an argument mode. The draft
     # also used it for a record named edit followed by its first field.
-    for _, tokens in groupby(src.tokens, key=lambda t: t.line):
-        row = list(tokens)
+    for row in src.rows.values():
         if (len(row) >= 3 and row[0].text in ("pack", "unpack") and row[1].text == "edit"
                 and all(t.text.isidentifier() for t in row[2:])):
             src.replace(row[0].end, row[1].start, "(")
             for left, right in zip(row[1:], row[2:]):
                 src.replace(left.end, right.start, ", ")
             src.replace(row[-1].end, row[-1].end, ")")
-    for row, k, body in declarations(src):
+    for row, k, body in src.declarations():
         head, kind = row[0], row[k]
         table = literal_table(row, k)
         if kind.text == "frame":

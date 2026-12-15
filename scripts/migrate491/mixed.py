@@ -64,7 +64,7 @@ def _bridge(module, decl, proc, physical, frame, *, local=None, spelling=str):
 
 def _redirect(src, site, keyword, name, frame):
     path, _, line = site.rpartition(":")
-    row = [t for t in src.tokens if t.line == int(line)]
+    row = src.rows.get(int(line), ())
     if path == str(src.path) and len(row) > 1 and row[0].text == keyword:
         start = row[1].start
         end = row[1].end

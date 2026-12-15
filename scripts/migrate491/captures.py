@@ -3,11 +3,11 @@ from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass, field
 from functools import cache
-from itertools import chain, groupby, pairwise
+from itertools import chain, pairwise
 from pathlib import Path
 import re
 
-from . import columns, products, substitutions, templates
+from . import columns, substitutions, templates
 from .edits import fresh
 from .fields import bind_fields
 from .names import private_workers, quote_place, storage_parts
@@ -548,7 +548,7 @@ def _type_scope(src):
     binders = {}
     typed = []
     kinds = (*_TYPED, "fn", "pub", "signature", "interface", "dynamic", "impl")
-    for header, k, body in products.declarations(src, kinds):
+    for header, k, body in src.declarations(kinds):
         if header[k].text in _TYPED:
             typed.append((header, k, body))
         bound = {n for _, n in parameter_tokens([t.text for t in header], header)}
@@ -580,7 +580,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
 
     def sites(src):
         linked = set(src.bindings["linkedTypes"])
-        declarations = list(products.declarations(src, _TYPED))
+        declarations = list(src.declarations(_TYPED))
         opaque = {row[k+1].text for row, k, _ in declarations
                   if row[0].text == "private" and row[k].text == "variant"}
         reads = chain(_syntax_sites(src, owner, files), _declaration_reads(src, owner, files, declarations))
@@ -1149,7 +1149,7 @@ def _capture_default(src, family, key, defaults, marks):
 
 def _field_spreads(src, owner, bindings, marks):
     # A draft struct assembled its fields in the instantiating file.
-    for row, k, body in products.declarations(src):
+    for row, k, body in src.declarations():
         family = owner.get(f"{src.path}:{row[k].line}")
         if row[k].text != "struct" or not family:
             continue
@@ -1662,7 +1662,7 @@ def _bind_frames(files):
     for src, terms in places.items():
         if not layouts and not terms:
             continue
-        fragments = {row[0].line for _, _, body in products.declarations(src, {"fragment"}) for row in body}
+        fragments = {row[0].line for _, _, body in src.declarations({"fragment"}) for row in body}
         positions = defaultdict(list)
         uses = {term: [] for term in chain(src.frame_masks.values(), terms)}
         for term in uses:
@@ -2151,7 +2151,7 @@ def _procedure_parameters(files, families):
         if not (src := files.get(Path(path))):
             continue
         used = {t.text.strip("`") for t in src.tokens} | set(src.bindings["used"]) | src.selected_types.keys()
-        for header, _, body in products.declarations(src, {"fn", "proc"}):
+        for header, _, body in src.declarations({"fn", "proc"}):
             site = path, header[0].line
             if not (bound := headings.get(site)):
                 continue
@@ -2317,7 +2317,9 @@ def rewrite(files, sdk=()):
     from .calls import WorkerBindings
 
     fragments = defaultdict(Fragment)
+    calls = defaultdict(set)
     for src in files.values():
+        src.template_calls = calls
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
         src.template_binders = set()
         src.static_scopes = {}
@@ -2336,13 +2338,15 @@ def rewrite(files, sdk=()):
         uses = chain(src.trace("fragment_use"), src.trace("family_use"))
         for call, (provider, (line, bindings)) in uses:
             path = Path(src.locate(provider))
+            arguments = dict(bindings)
+            calls[path, line].add(((src.path, call), tuple(sorted(arguments.items()))))
             if path not in files:
                 continue
             f = fragments[f"{path}:{line}"]
             site = f"{src.path}:{call}"
             f.callers.add(site)
             defaults = {key for key, (col, _) in actuals.get(call, ()) if col is None}
-            f.instances.append((site, src, dict(bindings), defaults))
+            f.instances.append((site, src, arguments, defaults))
             for name, value in bindings:
                 if value.startswith("{") and value.endswith("}"):
                     src.forwarded_holes[value].add(call)
@@ -2380,8 +2384,7 @@ def rewrite(files, sdk=()):
         selected_headers = defaultdict(list)
         for (line, _), (_, (bindings, _)) in src.trace("selector_rows"):
             selected_headers[line].append(dict(bindings))
-        for line, ts in groupby(src.tokens, key=lambda t: t.line):
-            row = list(ts)
+        for line, row in src.rows.items():
             site = f"{src.path}:{line}"
             rows[site] = src, row
             if active and row[0].column > margin:

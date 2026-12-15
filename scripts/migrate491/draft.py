@@ -2,7 +2,7 @@
 from bisect import bisect_left
 from collections import defaultdict
 from functools import cached_property
-from itertools import pairwise, takewhile
+from itertools import groupby, pairwise, takewhile
 import json
 import os
 from pathlib import Path
@@ -70,15 +70,20 @@ class Draft(Source):
                 True in choices.get(head, ()) or
                 any(origin not in self.sources and Path(origin) in self.files for origin, _ in targets.values()))
 
+    def declarations(self, kinds=products.PRODUCTS):
+        if self._declarations is None:
+            self._declarations = list(products.scan(self))
+        return (decl for kind, decl in self._declarations if kind in kinds)
+
     @cached_property
     def data_lines(self):
-        return {cells[0].line for _, _, body in products.declarations(self, {"table", "frame"})
+        return {cells[0].line for _, _, body in self.declarations({"table", "frame"})
                 for cells in body}
 
     @cached_property
     def method_lines(self):
         """A statement in a worker body can also start with 'method'."""
-        return {row[0].line for row, _, _ in products.declarations(self, {"method"})}
+        return {row[0].line for row, _, _ in self.declarations({"method"})}
 
     def call_positions(self, line):
         """Visit the call's tokens and continue across a parenthesized operand list."""
@@ -112,7 +117,7 @@ class Draft(Source):
             return []
         heads = dict(self.trace("inactive_worker"))
         calls = []
-        for header, k, body in products.declarations(self, {"proc", "fn", "fragment"}):
+        for header, k, body in self.declarations({"proc", "fn", "fragment"}):
             for row in body:
                 if f"{self.path}:{row[0].line}" in self.emitted:
                     continue
@@ -270,11 +275,18 @@ class Draft(Source):
         self.frame_issuers = {g["frame"]: g["owner"] for p in self.procedures for g in p["grants"]}
         self.sources = report["sources"]
         self.package_workers = {}
-        self.tokens = []
+        tokens = []
         for line, col, width in report["tokens"]:
             start = self.offset(line, col)
             end = start + width
-            self.tokens.append(Token(self.text[start:end], start, end, line, col))
+            tokens.append(Token(self.text[start:end], start, end, line, col))
+        self.set_tokens(tokens)
+
+    def set_tokens(self, tokens):
+        """Index the authored rows once for all passes over this token stream."""
+        self.tokens = tokens
+        self._declarations = None
+        self.rows = {line: list(row) for line, row in groupby(tokens, key=lambda t: t.line)}
 
     def locate(self, name):
         path = self.labels.get(str(name), name)

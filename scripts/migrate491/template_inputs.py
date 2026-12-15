@@ -213,14 +213,15 @@ def _header(src, row):
     return src, row[:end], first, fields, required
 
 
-def before_defaults(src, head, sites, rows):
+def before_defaults(src, head, sites):
     """Keep a grouped syntax operand after the required leading arguments."""
-    _, _, _, fields, required = _header(src, rows[head])
+    _, _, _, fields, required = _header(src, src.rows[head[1]])
     if not required:
         return {}
     positions = {head: list(fields.values())[required].column}
     for site in sites:
-        actuals = _actuals(src.files[site[0]], rows[site])
+        caller = src.files[site[0]]
+        actuals = _actuals(caller, caller.rows[site[1]])
         if len(actuals) != 1:
             return {}
         cols, = actuals

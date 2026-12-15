@@ -345,8 +345,7 @@ def _bindings(src):
     literal = None
     marked = None
     private = dict(src.trace("template_private"))
-    for line, tokens in groupby(src.tokens, key=lambda t: t.line):
-        row = list(tokens)
+    for line, row in src.rows.items():
         if line in private:
             _remove_range(src, row, private[line])
         if marked:

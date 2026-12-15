@@ -1,17 +1,12 @@
 """Separate declaration instantiation, place types and arithmetic policies."""
-from itertools import groupby
-from operator import attrgetter
 
 
 def rewrite(src):
     modes = {line: (col, mode, ty) for line, col, mode, ty in src.trace("policies")}
-    for line, tokens in groupby(src.tokens, attrgetter("line")):
-        head = next(tokens)
-        if head.text != "defaults":
+    for line, row in src.rows.items():
+        if row[0].text != "defaults" or len(row) < 3:
             continue
-        tail = list(tokens)
-        if len(tail) < 2:
-            continue
+        head, *tail = row
         indent = " " * (head.column - 1)
         after = ""
         if tail[0].text == "..":

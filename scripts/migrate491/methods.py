@@ -1,7 +1,6 @@
 """Preserve the receiver declarations selected by the draft compiler."""
 from bisect import bisect_left
 from collections import defaultdict
-from itertools import groupby
 
 from .calls import after_type_args
 
@@ -62,8 +61,7 @@ def _direct(src, i, method, target, mode, physical):
 
 
 def _namespace(src):
-    for _, tokens in groupby(src.tokens, key=lambda t: t.line):
-        row = list(tokens)
+    for row in src.rows.values():
         if row[0].text == "namespace" and len(row) >= 4 and row[-2].text == "for":
             src.replace(row[-3].end, row[-1].end, "")
 

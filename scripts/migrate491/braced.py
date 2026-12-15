@@ -43,8 +43,8 @@ def worker_blocks(src):
         def body(render, block=block, pad=pad):
             return "\n" + indent(_layout(render, block, lambda x: x, "", False), pad)
         src.replace(ts[a-1].end, ts[b].end, body)
-    return {n: [list(group) for boundary, group in groupby(row, lambda t: t.start in delimiters) if not boundary]
-            for n, row in groupby(ts, lambda t: t.line) if n in lines}
+    return {n: [list(group) for boundary, group in groupby(src.rows[n], lambda t: t.start in delimiters)
+                if not boundary] for n in sorted(lines)}
 
 
 def indented(src):

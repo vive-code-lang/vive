@@ -2,7 +2,7 @@
 from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass
-from itertools import chain, groupby, pairwise
+from itertools import chain, pairwise
 from pathlib import Path
 import re
 
@@ -54,8 +54,7 @@ def _properties(src):
     selectors = {src.tokens[f["selector"]].start: f for f in src.selectors}
     scope = []
     windows = []
-    for _, cells in groupby(src.tokens, key=lambda t: t.line):
-        row = list(cells)
+    for row in src.rows.values():
         indent = row[0].column
         while scope and scope[-1][0] > indent:
             scope.pop()
@@ -229,7 +228,7 @@ def shared_value(src, instances):
     return value
 
 
-def _template_input(provider, head, base, actual, rows, partial):
+def _template_input(provider, head, base, actual, partial):
     key = head, tuple(actual.items()), partial.site if partial else None
     if key in provider.instance_inputs:
         return provider.instance_inputs[key]
@@ -257,41 +256,30 @@ def _template_input(provider, head, base, actual, rows, partial):
         fields = actual
         actual = {site: lambda site=site: fields.get(site, "word") for site, _ in partial.selections}
     provider.instance_inputs[key] = name
-    row = rows[head]
+    row = provider.rows[head[1]]
     first, end = parameter_range(row)
     family = row[first - 2].text == "family"
     row = row[:end]
     front = head[1] in provider.added_defaults or any(t.text == "=" for t in row[first:])
     positions = {}
     if front and any(isinstance(v, _Encoding) and v.carrier is None for v in actual.values()):
-        positions = before_defaults(provider, head, actual, rows)
+        positions = before_defaults(provider, head, actual)
         front = not positions
     insert_inputs(provider, row, first, [name if family else "syntax " + name], front, positions.get(head))
     for site, value in actual.items():
-        args = rows[site]
-        first = argument_start(args)
         file = provider.files[site[0]]
+        args = file.rows[site[1]]
+        first = argument_start(args)
         if isinstance(value, _Encoding):
             value = value.argument(file, args, first, provider, row)
         insert_inputs(file, args, first, [value], front, positions.get(site))
     return name
 
 
-def _template_calls(src):
-    calls = defaultdict(set)
-    for file in src.files.values():
-        for call, (owner, (header, bindings)) in chain(file.trace("family_use"), file.trace("fragment_use")):
-            calls[Path(file.locate(owner)), header].add(((file.path, call), tuple(sorted(dict(bindings).items()))))
-    return calls
-
-
 def instance_arguments(src, requests, *, caller_scope=False, unused=None):
     """Share a formal among operands needing the same value at every template use."""
     if not requests:
         return {}
-    calls = _template_calls(src)
-    rows = {(file.path, line): list(tokens) for file in src.files.values()
-            for line, tokens in groupby(file.tokens, key=lambda t: t.line)}
 
     def select(provider, pos, base, instances, branch=None):
         row = provider.position(pos)[0]
@@ -341,12 +329,13 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         observed = {(u.site, u.bindings) for u in instances}
         shared = provider.shared_templates.get(head[1])
         partial = None
-        complete = observed == calls[head] or (unused is not None and observed < calls[head])
-        if not calls[head] or not complete:
+        calls = src.template_calls[head]
+        complete = observed == calls or (unused is not None and observed < calls)
+        if not calls or not complete:
             if branch and base == "operand_type":
                 plan, leaf = branch
                 needed = {k for k, targets in plan.selections.items() if leaf in targets}
-                if calls[head] == plan.selections.keys() and needed == observed:
+                if calls == plan.selections.keys() and needed == observed:
                     partial = plan
             if partial is None:
                 provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
@@ -355,7 +344,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         for use, values in instances.items():
             inputs[use.site].setdefault(use.parent, set()).update(values)
         # A static guard can skip every call to this worker at a written site.
-        actual = {site: unused for site, _ in sorted(calls[head])} if unused is not None else {}
+        actual = {site: unused for site, _ in sorted(calls)} if unused is not None else {}
         for site, parents in sorted(inputs.items()):
             caller = src.files[site[0]]
             # Identical names can select different local procedures. Let the
@@ -379,11 +368,11 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
                     provider.review(pos, f"pass a separate {base.replace('_', ' ')} to each template instance")
                     return
                 target = (shared.sites[site], head) if shared and site in shared.sites else None
-                value = select(caller, rows[site][0].start, base, parents, target)
+                value = select(caller, caller.rows[site[1]][0].start, base, parents, target)
                 if value is None:
                     return
             actual[site] = value
-        return _template_input(provider, head, base, actual, rows, partial)
+        return _template_input(provider, head, base, actual, partial)
 
     return {role: value for role, request in requests.items()
             if (value := select(src, *request)) is not None}
@@ -391,7 +380,6 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
 
 def static_digits(src, sites):
     """A static integer expression may receive either a predicate or a number."""
-    calls = _template_calls(src)
 
     def project(_src, _form, terms, _uses):
         digits = [columns.DIGITS.get(t, t) for t in terms]
@@ -405,7 +393,7 @@ def static_digits(src, sites):
                 predicates.add((use.site, use.bindings))
         header = src.template_lines.get(src.position(pos)[0])
         inputs, converted = {}, 0
-        for site, args in calls[src.path, header]:
+        for site, args in src.template_calls[src.path, header]:
             if (v := dict(args).get(key)) is None:
                 return
             digit = columns.DIGITS.get(v.strip("() "))
@@ -669,7 +657,6 @@ def _selector_integers(src):
     forms = {src.tokens[f["selector"]].start: f for f in src.column_inputs if f["contextual"] and f.get("aliases")}
     if not forms:
         return
-    uses = _template_calls(src)
     callers = defaultdict(set)
     for file, (line, (call, names)) in src.trace("selector_use"):
         callers[line, tuple(sorted(dict(names).items()))].add((Path(src.locate(file)), call))
@@ -682,7 +669,7 @@ def _selector_integers(src):
             users = [observed_instance(src, src.locate(owner[0]), owner[1], pos)[1]]
         else:
             # A declaration selector runs before the generated procedure exists.
-            calls = uses[src.path, src.template_lines.get(site[0])]
+            calls = src.template_calls[src.path, src.template_lines.get(site[0])]
             sites = callers[site[0], tuple(sorted(env.items()))]
             users = [_Instance(at, args) for at, args in calls if at in sites and dict(args).items() <= env.items()]
             if not users:
@@ -1149,7 +1136,7 @@ def _arity(head):
     return head.count(",") + 1 if "<" in head else 0
 
 
-def _inactive_alias(src, row, calls, sites):
+def _inactive_alias(src, row, sites):
     """A static branch may skip the declaration but still bind its target."""
     pos = next((t.start for marker, t in pairwise(row) if marker.text == "="), None)
     if pos is None:
@@ -1159,7 +1146,7 @@ def _inactive_alias(src, row, calls, sites):
     local = src.bindings["typeHeads"].get(raw)
     captures = {}
     observed = {(u.site, u.bindings) for u, _ in sites}
-    for site, inputs in sorted(calls[template] - observed):
+    for site, inputs in sorted(src.template_calls[template] - observed):
         caller = src.files[site[0]]
         bound, name = expand_name(raw, dict(inputs))
         head = caller.bindings["typeHeads"].get(name, local)
@@ -1180,7 +1167,7 @@ def _private_parameters(src):
     """Forward the generic parameters implicit in draft private type abbreviations."""
     if src.braced or (not src.private_types and "private" not in src.text):
         return
-    aliases = [(r, k, body) for r, k, body in products.declarations(src, ("type",))
+    aliases = [(r, k, body) for r, k, body in src.declarations(("type",))
                if r[0].text == "private"]
     nested = {r[0].line for r, _, _ in aliases if r[0].column > 1}
     uses = defaultdict(list)
@@ -1188,11 +1175,9 @@ def _private_parameters(src):
         head = caller.bindings["typeHeads"].get(target, "")
         use = observed_instance(src, str(caller.path), index)[1] if term.line in nested else None
         uses[term.line].append((use, _arity(head)))
-    if nested:
-        calls = _template_calls(src)
-        for row, _, _ in aliases:
-            if row[0].line in nested:
-                _inactive_alias(src, row, calls, uses[row[0].line])
+    for row, _, _ in aliases:
+        if row[0].line in nested:
+            _inactive_alias(src, row, uses[row[0].line])
     arity = max((n for sites in uses.values() for _, n in sites), default=0)
     if not arity:
         return

@@ -1,5 +1,4 @@
 """Keep the checked callable name, frame and host target in native declarations."""
-from itertools import groupby
 
 
 def rewrite(src):
@@ -8,8 +7,7 @@ def rewrite(src):
     selected = {}
     for position, payload in src.trace("signatures"):
         selected.setdefault(position, set()).add("proc " if payload[-1] else "fn ")
-    for _, tokens in groupby(src.tokens, key=lambda t: t.line):
-        row = list(tokens)
+    for row in src.rows.values():
         first = row[0]
         i = int(first.text in ("private", "pub"))
         if len(row) < i + 2:

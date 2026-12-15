@@ -2,7 +2,6 @@
 from bisect import bisect_left
 from collections import defaultdict
 from functools import cache
-from itertools import groupby
 
 from . import columns
 from .names import quote_place
@@ -50,11 +49,10 @@ def _replaced(t, changes):
     return False
 
 
-def _static_rows(tokens):
+def _static_rows(src):
     rows, defaults = {}, {}
     margin = offset = 0
-    for line, group in groupby(tokens, key=lambda t: t.line):
-        row = list(group)
+    for line, row in src.rows.items():
         head = [t.text for t in row[:2]]
         if "fragment" in head or "family" in head:
             margin = row[0].column
@@ -740,7 +738,7 @@ def member_inputs(src):
     members = _members(src.tokens, _worker_roles(src) | {pos for pos, _ in src.trace("worker_cell")})
     choices = defaultdict(set)
     captures = defaultdict(set)
-    expansions = _static_rows(src.tokens)
+    expansions = _static_rows(src)
     # A fragment may supply a worker name before a static row reads
     # its label. The row decides how to bind that particular name.
     labels = {pos for pos, _ in src.trace("worker_label")}

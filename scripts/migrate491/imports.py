@@ -55,14 +55,14 @@ def _provider(src, row):
     return json.dumps(label, ensure_ascii=False), path.stem
 
 
-def _selections(src, lines):
+def _selections(src):
     """Preserve exact suffix bindings and only names used under a wildcard."""
     used = set(src.bindings["used"])
     selected = [("types" if k == "selector" else k, n, target)
                 for k, n, target in src.bindings["selected"] if k != "selector" or n in used]
     bindings = {}
     directives = set()
-    for line, tokens in lines.items():
+    for line, tokens in src.rows.items():
         words = [t.text for t in tokens]
         if tokens[0].column != 1:
             continue
@@ -87,11 +87,11 @@ def _selections(src, lines):
     return bindings, directives
 
 
-def _local(src, lines, directives, local):
+def _local(src, directives, local, imports=()):
     """Keep short type names as file-local aliases so fields and binders are unchanged."""
     if not local:
         return
-    decls = {row[k+1].text: (row[k].text, row[k+1:]) for row, k, _ in products.declarations(src)}
+    decls = {row[k+1].text: (row[k].text, row[k+1:]) for row, k, _ in src.declarations()}
     aliases = []
     for name, (kind, target) in list(local.items()):
         if kind != "types":
@@ -122,8 +122,9 @@ def _local(src, lines, directives, local):
     for frame in src.selectors:
         bound = {name.strip("{}") for name in frame["fields"]}
         observed.update(t.start for t in src.tokens[frame["first"]:frame["stop"]] if t.text in bound)
-    for line, tokens in lines.items():
-        if line in directives:
+    ignored = directives | {row["line"] for row in imports}
+    for line, tokens in src.rows.items():
+        if line in ignored:
             continue
         for i, token in enumerate(tokens):
             if token.text not in local:
@@ -172,10 +173,10 @@ def scalar_sdk(src, module, calls):
     return True
 
 
-def _groups(src, lines):
+def _groups(src):
     physical = {n: list(rs) for n, rs in groupby(src.imports, key=lambda r: r["line"])}
     routes = getattr(src, "module_routes", {})
-    declarations = braced.declarations(src.tokens) if src.braced else lines.values()
+    declarations = braced.declarations(src.tokens) if src.braced else src.rows.values()
     for tokens in declarations:
         line = tokens[0].line
         if tokens[0].text == "import" and (routes or src.labels):
@@ -281,8 +282,7 @@ def _local_types(src):
 
 def prepare(src):
     """Resolve abbreviations before choosing package and file imports."""
-    lines = {line: list(ts) for line, ts in groupby(src.tokens, key=lambda t: t.line)}
-    bindings, directives = _selections(src, lines)
+    bindings, directives = _selections(src)
     src.type_aliases = {name: target for name, (kind, target) in bindings.items() if kind == "types"}
     # A selected type can share a catalog name or yield its spelling to a public worker.
     renamed = src.type_aliases.keys() & set(src.selected_types.values())
@@ -294,7 +294,7 @@ def prepare(src):
         if bindings.get(alias) == ("calls", target):
             del bindings[alias]
     src.local_types = _local_types(src)
-    src.file_selection = lines, bindings, directives
+    src.file_selection = bindings, directives
 
 
 def _reads_catalog(src, name):
@@ -308,17 +308,17 @@ def _reads_catalog(src, name):
 def rewrite(src):
     written = src.qualifiers = {}
     src.scalar_calls = {}
-    lines, bindings, directives = src.file_selection
+    bindings, directives = src.file_selection
     collections.rewrite(src, bindings)
-    for tokens in lines.values():
+    for tokens in src.rows.values():
         if len(tokens) == 2 and tokens[0].text == "import" and tokens[1].text in ("channel", "publication", "transaction"):
             src.replace(tokens[1].start, tokens[1].end, "std." + tokens[1].text)
-    groups = list(_groups(src, lines))
+    groups = list(_groups(src))
     imports = [r for _, rows in groups for r in rows]
     dependencies = getattr(src, "dependency_imports", {})
     dependency_exports = getattr(src, "dependency_exports", {})
     if not (imports or dependencies or src.libraries or src.provider_plans or src.catalog_aliases or src.local_types):
-        _local(src, lines, directives, bindings)
+        _local(src, directives, bindings)
         return
     info = src.bindings
     exports = dict(info["exports"])
@@ -446,9 +446,7 @@ def rewrite(src):
                     selected[path].discard(member)
         else:
             local[name] = kind, target
-    for row in imports:
-        lines.pop(row["line"], None)
-    _local(src, lines, directives, local)
+    _local(src, directives, local, imports)
     # Delegates need the original definition, including its type arguments.
     # Use the same lexical qualifier as other imports and avoid introducing
     # a second binding for the authored wrapper or resource alias.

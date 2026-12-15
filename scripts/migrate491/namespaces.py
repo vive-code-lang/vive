@@ -1,6 +1,4 @@
 """Give draft declaration switches an explicit lexical extent."""
-from itertools import groupby
-from operator import attrgetter
 
 from .edits import indent, source_lines
 
@@ -129,7 +127,7 @@ def _scope(src, render, rows, end):
 
 
 def rewrite(src):
-    rows = [list(items) for _, items in groupby(src.tokens, attrgetter("line"))]
+    rows = list(src.rows.values())
     if not any(row[0].text == "namespace" for row in rows) and not _switches(rows):
         return
     # Generated method selections are inserted after the leading imports.

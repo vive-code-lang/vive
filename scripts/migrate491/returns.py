@@ -1,7 +1,6 @@
 """Make the transfers selected by draft lowering explicit."""
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from itertools import groupby
 
 from .edits import comments, indent
 
@@ -102,9 +101,9 @@ def _tuple_body(src, row, token):
     src.replace(start, row[-1].end, write)
 
 
-def _forwarded_editors(src, rows, tokens):
+def _forwarded_editors(src, tokens):
     editors = set()
-    for row in rows.values():
+    for row in src.rows.values():
         start = None
         for i, token in enumerate(row[:-1]):
             if token.text == "edit" and [t.text for t in row[i + 1:i + 3]] == ["region", "<"]:
@@ -131,7 +130,7 @@ def expand_arm(src, tokens, head, pad):
     return pad
 
 
-def _fallback(src, rows, token, op, span):
+def _fallback(src, token, op, span):
     file, (first, (marker, (last, binds))) = span
     if not binds and op == "return":
         return
@@ -144,11 +143,11 @@ def _fallback(src, rows, token, op, span):
     pad = src.text[src.offset(line):at]
     arm = bool(pad.strip())
     if arm:
-        row = rows[line]
+        row = src.rows[line]
         head = next(i for i, t in enumerate(row) if t.start == at)
         pad = expand_arm(src, row, head, pad)
     if op != "return":
-        row = rows[token.line]
+        row = src.rows[token.line]
         word = row[row.index(token) + 2] if token.text == "{" else token
         src.replace(token.start, word.end, op)
 
@@ -162,9 +161,9 @@ def _fallback(src, rows, token, op, span):
     src.replace(at, end, fallback)
 
 
-def _exits(src, rows, tokens):
+def _exits(src, tokens):
     fallback = dict(src.trace("fallback"))
-    forwarded = _forwarded_editors(src, rows, tokens)
+    forwarded = _forwarded_editors(src, tokens)
     predicates = {offset: _offset(src, start) for offset, start in src.trace("predicates")}
     actions = defaultdict(set)
     bodies = set()
@@ -198,7 +197,7 @@ def _exits(src, rows, tokens):
     for offset in bodies:
         token = tokens.get(offset)
         if token and token.text == "if":
-            _tuple_body(src, rows[token.line], token)
+            _tuple_body(src, src.rows[token.line], token)
 
     for offset, choices in actions.items():
         if len(choices) != 1:
@@ -216,7 +215,7 @@ def _exits(src, rows, tokens):
             after = "" if src.text[token.end].isspace() else " "
             src.replace(offset, token.end, before + op + after)
         elif offset in fallback:
-            _fallback(src, rows, token, op, fallback[offset])
+            _fallback(src, token, op, fallback[offset])
         elif token.text == op:
             continue
         elif token.text == "return" or (token.text == "fail" and op == "yield fail"):
@@ -224,7 +223,7 @@ def _exits(src, rows, tokens):
         else:
             # Grouped byte literals and conditional arms stamp the generated
             # return at the key. Other implicit exits use the first operand.
-            row = rows[token.line]
+            row = src.rows[token.line]
             after = next((b for a, b in zip(row, row[1:]) if a.text == "=>" and offset < a.start), token)
             src.replace(after.start, after.start, op + " ", order=-5)
 
@@ -286,9 +285,8 @@ def _frame_exits(src, tokens):
 
 def rewrite(src):
     tokens = {t.start: t for t in src.tokens}
-    rows = {n: list(group) for n, group in groupby(src.tokens, key=lambda t: t.line)}
     _frame_exits(src, tokens)
-    _exits(src, rows, tokens)
+    _exits(src, tokens)
     for dst, arms in _stores(src, tokens, "choices"):
         _assignment(src, dst, arms)
     for first, arms in _stores(src, tokens, "tupleConditions"):

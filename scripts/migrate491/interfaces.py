@@ -87,7 +87,7 @@ def _closed(src, head, body, indent):
 
 
 def _blocks(src):
-    rows = [list(group) for _, group in groupby(src.tokens, key=lambda t: t.line)]
+    rows = list(src.rows.values())
     i = 0
     while i < len(rows):
         first = rows[i][0]

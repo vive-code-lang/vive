@@ -1,6 +1,5 @@
 """Supply the new inputs of a fragment selected from the bundled SDK."""
 from collections import defaultdict
-from itertools import groupby
 from pathlib import Path
 import re
 
@@ -152,8 +151,6 @@ def _expansions(files, signature, calls):
     # read the caller's policies only when its diagnostic branch was active.
     slots, literal, children = _observations(files, calls)
     sources = {src for uses in calls.values() for src, _, _ in uses}
-    rows = {(src, line): list(ts) for src in sources
-            for line, ts in groupby(src.tokens, key=lambda t: t.line)}
     gaps = {(src, line) for src in sources for line, *_ in src.trace("template_ranges")}
     for path, uses in calls.items():
         draft = next(iter(uses))[0].draft
@@ -167,7 +164,7 @@ def _expansions(files, signature, calls):
                 continue  # Assembly rows have no fragment signature.
             selected = old[line]
             target = new.get(selected["name"])
-            added = _apply(src, rows[src, call], (src, call) in gaps, selected, target,
+            added = _apply(src, src.rows[call], (src, call) in gaps, selected, target,
                            slots[str(path)], rebound, children[src.path, call])
             workers = literal[path, line]
             if target and workers:

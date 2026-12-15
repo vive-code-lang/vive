@@ -6,7 +6,6 @@ from itertools import groupby
 from pathlib import Path
 import re
 
-from . import products
 from .draft import Token
 from .edits import fresh
 from .names import quote_place
@@ -112,11 +111,10 @@ def headers(src):
     inactive = dict(src.trace("inactive_fn"))
     result = []
     interface_column = 0
-    for line, group in groupby(src.tokens, key=lambda t: t.line):
+    for line, row in src.rows.items():
         # A table cell bound by a family may itself be named proc or fn.
         if line in src.data_lines:
             continue
-        row = list(group)
         first = row[0].text
         intro = int(first in ("pub", "policy", "private"))
         if intro >= len(row):
@@ -516,12 +514,11 @@ def _bind_parameters(src, reads, bodies):
 
     known = src.bindings["syntax"].keys() | set(src.bindings["builtinTypes"])
     # A file with only place defaults may have no checked entry.
-    known.update(row[k+1].text.strip("`") for row, k, _ in products.declarations(src)
+    known.update(row[k+1].text.strip("`") for row, k, _ in src.declarations()
                  if row[0].column == 1 and row[k].text not in ("codes", "table", "frame", "layouts"))
-    for line, group in groupby(src.tokens, key=lambda t: t.line):
+    for line, row in src.rows.items():
         if line not in reads or line in src.data_lines:
             continue
-        row = list(group)
         if line not in bodies and row[0].text not in ("places", "signature"):
             continue
         end = bodies.get(line, row[0].end)

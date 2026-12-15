@@ -1,5 +1,4 @@
 """Shorten type annotations and lowercase resolved word conversions."""
-from itertools import groupby
 
 from .signatures import headers
 
@@ -100,8 +99,7 @@ def rewrite_types(src):
     sites = {pos for pos, (_, name) in src.trace("syntax_read") if name.startswith(("slice.", "<slice."))}
     sites.update(t.start for h in declarations for t in h.tokens if t.text == "slice")
     column = None
-    for line, tokens in groupby(src.tokens, key=lambda tk: tk.line):
-        row = list(tokens)
+    for line, row in src.rows.items():
         if column is None or row[0].column <= column:
             intro = [t.text for t in row[:3] if t.text not in ("pub", "private")]
             assembly = intro[:2] in (["asm", "proc"], ["extern", "proc"])

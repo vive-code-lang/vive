@@ -181,7 +181,7 @@ def _shadowed(src, sites, index, projected):
         if not any(key in needed.get(at, ()) for at, term in positions if term == ".."):
             continue
         # A binding starts after static, an iteration after for or expand.
-        header = [t for t in src.tokens if t.line == line and t.column > col]
+        header = [t for t in src.rows[line] if t.column > col]
         end = next((i for i, t in enumerate(header) if t.text in ("in", ":=")), len(header))
         binder = next((t for t in reversed(header[:end]) if t.text == key), None)
         if not binder:
