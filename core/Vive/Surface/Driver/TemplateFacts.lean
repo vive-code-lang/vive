@@ -445,7 +445,12 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     if caller && !supplied && !((bound keys target.text).contains '{' || key.contains '{' || attr.contains '{') then continue
     let indexed := ts[end_]?.any (·.text == "[")
     if indexed && !caller then continue
-    for catalog in catalogNames b keys target indexed do
+    let sources (visible : Source.FileExports) :=
+      let codes := visible.codes.keys.toArray
+      if !indexed then codes else
+        let products := visible.nominals.keys.filter fun n => !visible.codes.contains n
+        codes ++ visible.tables.keys.toArray ++ products.toArray
+    for catalog in catalogNames b keys target sources do
       if b.sibling root catalog then continue
       let name := catalogKey origin family target (writtenRoot root catalog)
       if indexed then
