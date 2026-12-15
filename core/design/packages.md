@@ -1164,8 +1164,9 @@ auto result = vive::borrowed::get_if<math::scale>(5);
 
 `math::scale` refers to the typed worker selected in this translation
 unit, including any inline entry. Taking its address gives the same
-worker. Both the package and the procedure need a portable C++
-identifier. A dash in the package name excludes the whole class.
+worker. An active macro with the same name suppresses the member
+and stays defined. Both the package and procedure names must be portable
+C++ identifiers. A dash in the package name excludes the whole class.
 With split headers, include the chosen inline origin or the umbrella
 before using a member. When passing a C array to a span parameter
 through a function reference on GCC, use braces, e.g.

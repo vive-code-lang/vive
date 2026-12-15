@@ -241,21 +241,21 @@ int main(void) {
 def pure_function_names(work):
     app = work / "pure"
     app.mkdir()
-    (app / "lib.vive").write_text("pub fn accept x:word\n  guard x < 42\n")
+    (app / "lib.vive").write_text("pub fn VV_CPP_FUNCTION x:word\n  guard x < 42\n")
     (app / "vive.toml").write_text('[package]\nlanguage="1"\nname="pure"\nversion="1"\n'
-                                   '[[exports]]\nprocedures="accept"\ninline=true\n'
+                                   '[[exports]]\nprocedures="VV_CPP_FUNCTION"\ninline=true\n'
                                    '[native]\nsplit_headers=true\n')
     archive = invoke(app, work/"cache", "build", "--kind", "static")["output"]
     invoke(app, work/"cache", "emit", "-o", app/"units")
     src = app / "read.cc"
     for body in (False, True):
         header = '#include "units/inline/lib.h"\n' if body else ""
-        target = "VIVE_INLINE_FN(vive_accept)" if body else "vive_accept"
+        target = "VIVE_INLINE_FN(vive_VV_CPP_FUNCTION)" if body else "vive_VV_CPP_FUNCTION"
         src.write_text('#define VIVE_CPP_NAMES\n#define VIVE_CPP_SPANS\n'
                        '#include "units/package-decls.h"\n' + header + f"""
 using calls = vive::functions::pure;
-static_assert(&calls::accept == &{target});
-int main() {{ return !calls::accept(41) || calls::accept(42); }}
+static_assert(&calls::VV_CPP_FUNCTION == &{target});
+int main() {{ return !calls::VV_CPP_FUNCTION(41) || calls::VV_CPP_FUNCTION(42); }}
 """)
         args = ["-I", ROOT/"core/runtime"] if body else [archive]
         subprocess.run(["c++", "-std=c++20", src, *args, "-o", app/"read"], check=True)

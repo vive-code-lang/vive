@@ -86,8 +86,11 @@ def cpp_types(types):
 def cpp_functions(package, exports):
     if not cpp_name(package):
         return b""
-    members = [f"#ifndef {name}\nVV_CPP_FUNCTION({name}, {symbol})\n#endif"
-               for name, symbol in sorted(exports.items()) if cpp_name(name)]
+    members = []
+    for name, symbol in sorted(exports.items()):
+        if cpp_name(name):
+            target = "::vive::borrowed::" + symbol
+            members.append(f"#ifndef {name}\nstatic constexpr decltype({target})& {name} = *_select<&{target}>();\n#endif")
     if not members:
         return b""
     # Look up the selected entry at the first use in each translation unit.
@@ -97,7 +100,6 @@ def cpp_functions(package, exports):
 extern "C++" {{ namespace vive {{
 namespace {{ template<auto F> constexpr auto entry_address(); }}
 namespace functions {{ namespace {{
-#define VV_CPP_FUNCTION(name, symbol) static constexpr decltype(::vive::borrowed::symbol)& name = *_select<&::vive::borrowed::symbol>();
 template<class = void> class _functions_{package} {{
   template<auto F> static constexpr auto _select() {{
     if constexpr (requires {{ ::vive::entry_address<F>(); }}) return ::vive::entry_address<F>();
@@ -106,7 +108,6 @@ template<class = void> class _functions_{package} {{
 public:
 """ + "\n".join(members) + f"""
 }};
-#undef VV_CPP_FUNCTION
 using {package} = _functions_{package}<>;
 }} }} }} }}
 #endif
