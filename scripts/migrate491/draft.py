@@ -155,7 +155,7 @@ class Draft(Source):
     def direct_receivers(self):
         # A field copy must happen before a later operand can edit its owner.
         uses, lexical = defaultdict(list), set()
-        for pos, (site, (rows, local, mode, order)) in self.trace("worker_access"):
+        for pos, (site, (_, rows, local, mode, order)) in self.trace("worker_access"):
             if pos not in self.receiver_targets:
                 continue
             if local:
@@ -592,7 +592,7 @@ class Draft(Source):
                     payload, type_rows = payload
                 if member or spelling or name in ("shared_roles", "row_code", "column_schemas", "signature_read",
                                       "row_collection", "all_fields", "cell_integer",
-                                      "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
+                                      "builtins", "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
                                       "case_owner", "worker_access", "receiver_defaults", "resident_order",
                                       "worker_place", "type_place"):
                     payload = (filename, line), payload
@@ -744,13 +744,15 @@ def worker_calls(events):
     """Keep each selected worker, its operands and its static row together."""
     for event in events:
         kind, site, data = event
+        if kind == "value_ops" and data[1]:
+            yield "builtins", site["argument"], (site["rows"], (data[0], None))
         if kind != "worker_call":
             yield event
             continue
         name, (rows, (local, (mode, order))) = data
         file, (line, column) = site
         yield "worker_target", file, (line, (column, (name, rows)))
-        yield "worker_access", site, (rows, local, mode, order)
+        yield "worker_access", site, (name, rows, local, mode, order)
         if order:
             yield "call_order", site, order
 

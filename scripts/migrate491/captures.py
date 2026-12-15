@@ -2338,10 +2338,12 @@ def _private_names(files, declared, conflicts):
     return private
 
 
-def _operations(src, selected, renamed, casts):
+def _operations(src, selected, renamed, casts, conversions):
     """Keep each expression's worker or scalar conversion in its caller's scope."""
     operations = defaultdict(list)
     for (pos, site, name, body, _), (rows, aliases, quotes) in sorted(src.worker_uses.items()):
+        if body in conversions:
+            continue
         for callee, closure in sorted(aliases) or [(None, False)]:
             if (body, site, name) in casts:
                 callee = renamed.get((src.locate(site[0]), name), name)
@@ -2438,6 +2440,7 @@ def _parameter_reads(files, scopes, dynamic, changes):
         if alias and alias != name:
             borrowed[file, i, name] = alias
     _bind_roles(borrowed, reads, "parameter_type")
+    return borrowed
 
 
 def _procedure_parameters(files, families):
@@ -2490,12 +2493,11 @@ def _procedure_parameters(files, families):
                 scopes[f"{path}:{row[0].line}"] = local
     for src in files.values():
         src.parameter_scopes = scopes
-    if renamed or dynamic:
-        _parameter_reads(files, scopes, dynamic, changes)
+    borrowed = _parameter_reads(files, scopes, dynamic, changes) if renamed or dynamic else {}
     for (src, pos), alias in changes.items():
         src.replace(*NAME.match(src.text, pos).span(), alias)
         src.input_patterns.add(pos)
-    return changes, scopes
+    return changes, scopes, borrowed
 
 
 def _worker_targets(files, local_names):
@@ -2861,6 +2863,7 @@ def unobserved_rows(src):
 
 
 def rewrite(files, sdk=()):
+    from . import builtins
     from .calls import WorkerBindings
 
     row_names, row_inputs = forwarding.implicit_columns(files)
@@ -2919,12 +2922,18 @@ def rewrite(files, sdk=()):
     for src, own in private.items():
         linked.update(((str(src.path), *key), target) for key, target in own.items())
     _bind_frames(files)
-    operations = {src: _operations(src, linked, renamed, casts) for src in files.values()}
-    for src, names in private.items():
-        _skipped_private(src, names, operations)
+
+    def worker_operations(families):
+        edits, scopes, borrowed = _procedure_parameters(files, families)
+        conversions = {site for src in files.values() for site in builtins.conversions(src, linked, borrowed)}
+        operations = {src: _operations(src, linked, renamed, casts, conversions) for src in files.values()}
+        for src, names in private.items():
+            _skipped_private(src, names, operations)
+        return operations, edits, scopes
+
     if not (targets or fragments or sdk or any(
             src.selectors or src.hidden_catalogs or src.trace("row_collection") for src in files.values())):
-        _procedure_parameters(files, {})
+        operations, _, _ = worker_operations({})
         _bind_callbacks(callbacks, {}, linked)
         _value_operations(files, {}, operations, local_names, siblings)
         return WorkerBindings(files, {})
@@ -3041,7 +3050,7 @@ def rewrite(files, sdk=()):
                 skipped[f].update(t.text for before, t in pairwise(row)
                                   if before.text in ("(", ",") and t.text in words[site])
 
-    bound_types, parameter_scopes = _procedure_parameters(files, families)
+    operations, bound_types, parameter_scopes = worker_operations(families)
     for declaration in headers:
         _capture_parameters(*declaration, braces)
     facts = _owners(files, owner, words, rows)

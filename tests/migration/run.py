@@ -147,6 +147,7 @@ OUTCOMES = {
     "nested_residents": 16770,
     "integer_operands": 256,
     "integer_peers": 512,
+    "numeric_conversions": 8,
     "integer_rows": 1002,
     "numbers": 260,
     "numeric_inputs": 128,

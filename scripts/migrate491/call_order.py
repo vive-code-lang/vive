@@ -57,7 +57,7 @@ def _test_frames(src, events):
     tests = {i: [] for i, rule, order in events if rule is _residents or order["tested"]}
     if not tests:
         return {}
-    for at, (site, (rows, _, _, order)) in src.trace("worker_access"):
+    for at, (site, (_, rows, _, _, order)) in src.trace("worker_access"):
         if at in tests:
             tests[at].append((site, rows, order))
     frames = {i: _TestFrame(calls) for i, calls in tests.items() if len(calls) > 1}

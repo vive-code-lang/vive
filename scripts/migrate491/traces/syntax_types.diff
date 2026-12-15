@@ -93,9 +93,9 @@
      let x ← if repr matches .fp .. then eval.wordInput arg else eval.word arg
      return ← fromRawBits t.toSite ty repr x dest expected
 @@ -250,6 +254,8 @@
-     let site := Lean.toJson (st.cursor.path, t.line, t.column)
-     dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "builtins", site, .bool builtin]).compress)
-   if let some ty := ctor then
+     dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "builtins", site, selection]).compress)
+     return value
+   if let some ty ← numericConstructor? t.text then return ← observe ty <| do
 +    if (Core.TypeExpr.builtinAtom original.text).isNone then
 +      dbg_trace (syntaxRead (← get).cursor.path original original.text "cast_read")
      let #[a] := args | problem t "numeric conversion expects one argument"

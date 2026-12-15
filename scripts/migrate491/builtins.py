@@ -1,9 +1,10 @@
-"""Shorten type annotations and lowercase resolved word conversions."""
+"""Shorten type annotations and spell the numeric conversions selected in draft 491."""
 
 from .signatures import headers
+from .templates import NAME
 
 
-def type_args(row, opening):
+def type_args(row, opening, cast=False):
     """Locate the array count and the closing bracket, including half of >>."""
     depth = 1
     comma = None
@@ -17,7 +18,7 @@ def type_args(row, opening):
             depth -= len(token.text)
             if depth <= 0:
                 # A procedure named ref can have explicit type arguments.
-                if depth == 0 and i + 1 < len(row) and row[i + 1].text == "(":
+                if not cast and depth == 0 and i + 1 < len(row) and row[i + 1].text == "(":
                     return None
                 return comma, token.end + depth - 1
     return None
@@ -90,7 +91,7 @@ def slice_roles(src, signature):
     return dict(signature, **fields)
 
 
-def rewrite_types(src):
+def rewrite(src):
     kinds = {"ref", "slice", "array"}
     if kinds.isdisjoint(src.spellings):
         return
@@ -130,18 +131,57 @@ def rewrite_types(src):
             src.replace(name.start, end + 1, spell(name.text, opening.end, comma, end))
 
 
-def rewrite(src):
-    rewrite_types(src)
-    sites = set(map(tuple, src.trace("builtins")))
-    if not sites:
-        return
-    names = {t.start: t.end for t in src.tokens if t.text in ("Word", "`Word`")}
-    for offset, builtin in sorted(sites):
-        if not builtin:
-            continue
-        if (offset, False) in sites:
-            src.review(offset, "Word names different declarations across expansions")
-        elif offset in names:
-            src.replace(offset, names[offset], "word")
+def conversion_end(src, pos):
+    part = NAME.match(src.text, pos)
+    while part and src.text.startswith(".", part.end()):
+        part = NAME.match(src.text, part.end() + 1)
+    if part:
+        i = src.index_at(part.end())
+        if i < len(src.tokens) and src.tokens[i].text == "<":
+            if bounds := type_args(src.tokens, i, cast=True):
+                return bounds[1] + 1
         else:
-            src.review(offset, "spell the generated Word conversion as word")
+            return part.end()
+
+
+def conversions(src, workers, borrowed):
+    """Bind casts and workers selected by the same template operand."""
+    reads = src.trace("builtins")
+    choices = {pos: [] for pos, (_, (_, (_, target))) in reads if target}
+    if not choices:
+        return ()
+    parameters = set()
+    for pos, (site, (rows, (name, target))) in reads:
+        if pos not in choices:
+            continue
+        if target and target not in ("f32", "f64", "word"):
+            # A bounded float can belong to the procedure expanding this fragment.
+            here = f"{src.path}:{src.position(pos)[0]}"
+            if alias := src.parameter_scopes.get(here, {}).get(target):
+                target = alias
+            else:
+                parameters.add(pos)
+                target = borrowed.get((*site, target), target)
+                for (path, line), _ in src.invocations.get(site, ()):
+                    if alias := src.parameter_scopes.get(f"{path}:{line}", {}).get(target):
+                        target = alias
+                        break
+        choices[pos].append((src, site, rows, target or name))
+    for pos, (site, (name, rows, local, _, _)) in src.trace("worker_access"):
+        if pos in choices:
+            head, mark, args = name.partition("<")
+            target = workers.get((src.locate(site[0]), head, local), head) + mark + args
+            choices[pos].append((src, site, rows, target))
+    for pos, uses in choices.items():
+        end = conversion_end(src, pos)
+        targets = {target for *_, target in uses}
+        if end is None:
+            src.review(pos, "spell out the numeric conversion")
+        elif len(targets) == 1 and pos not in parameters:
+            src.replace(pos, end, targets.pop())
+        else:
+            cells = [(owner, site, rows, t if t.isidentifier() else f"`{t}`")
+                     for owner, site, rows, t in uses]
+            role = "parameter_type" if pos in parameters else "operand_type"
+            src.bound_names[pos, end] = [(role, cells)]
+    return ((src.path, *src.position(pos)) for pos in choices)
