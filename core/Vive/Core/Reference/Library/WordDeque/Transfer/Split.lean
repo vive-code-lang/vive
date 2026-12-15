@@ -7,15 +7,16 @@ namespace Vive.Core.Reference.Library.WordDeque.Transfer.Split
 open Vive.Core Reference Library WordDeque
 open scoped Loop
 
-def code (init move : String) : List Instr :=
+def code (q : CheckedProc) (init move : String) : List Instr :=
+  let types := q.decl.params.map Ty.var
   [.step (.unpack 0 [3,4]) 1 1,
    .step (.slen 5 3) 2 2,
    .step (.cmp .le (.reg 1) (.reg 5)) 3 11,
    .step (.bin .sub 6 (.reg 5) (.reg 1)) 4 4,
-   .step (.call init [] [2,6] []) 5 11,
+   .step (.call init types [2,6] []) 5 11,
    .step (.unpack 2 [7,8]) 6 6,
    .step (.bin .add 9 (.reg 4) (.reg 1)) 7 7,
-   .step (.call move [] [3,9,7,8,6] []) 8 8,
+   .step (.call move types [3,9,7,8,6] []) 8 8,
    .step (.pack 2 [7,8]) 9 9,
    .step (.pack 0 [3,4]) 10 10,
    .ret true,
@@ -24,7 +25,7 @@ def code (init move : String) : List Instr :=
 structure Kernel (p : Checked) (q : CheckedProc) where
   init : Library.Worker p (Init.Round.Certificate p)
   move : Library.Worker p (Loop.Kernel p)
-  body : Body q (code init.name move.name) 7
+  body : Body q (code q init.name move.name) 7
 
 variable (g : Kernel p q) (r : Request Value)
 local notation "len" => word r.deq.len.toUInt64
@@ -129,7 +130,7 @@ theorem executes : (spec r).runs p q ((cost g).bound (spec r).units) := by
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
   let create ← Library.Worker.find? p q 4 (Init.Round.certify? p)
   let move ← Library.Worker.find? p q 7 (Loop.inspect? p)
-  let g := Kernel.mk create move (←body? q (code create.name move.name) 7).down
+  let g := Kernel.mk create move (←body? q (code q create.name move.name) 7).down
   return ⟨cost g,executes g⟩
 
 end Vive.Core.Reference.Library.WordDeque.Transfer.Split

@@ -7,14 +7,15 @@ namespace Vive.Core.Reference.Library.WordDeque.Transfer.Append
 open Vive.Core Reference Library WordDeque
 open scoped Loop
 
-def code (reserve move : String) : List Instr :=
+def code (q : CheckedProc) (reserve move : String) : List Instr :=
+  let types := q.decl.params.map Ty.var
   [.step (.unpack 1 [2,3]) 1 1,
    .step (.slen 4 2) 2 2,
-   .step (.call reserve [] [0,4] []) 3 10,
+   .step (.call reserve types [0,4] []) 3 10,
    .step (.unpack 0 [5,6]) 4 4,
    .step (.slen 8 5) 5 5,
    .step (.bin .add 7 (.reg 6) (.reg 8)) 6 6,
-   .step (.call move [] [2,3,5,7,4] []) 7 7,
+   .step (.call move types [2,3,5,7,4] []) 7 7,
    .step (.pack 0 [5,6]) 8 8,
    .step (.pack 1 [2,3]) 9 9,
    .ret true,
@@ -23,7 +24,7 @@ def code (reserve move : String) : List Instr :=
 structure Kernel (p : Checked) (q : CheckedProc) where
   reserve : Library.Worker p (Reserve.Worker p · .reserve Value)
   move : Library.Worker p (Loop.Kernel p)
-  body : Body q (code reserve.name move.name) 7
+  body : Body q (code q reserve.name move.name) 7
 
 variable (g : Kernel p q) (a : Append)
 local notation "orig" => a.donor
@@ -92,6 +93,6 @@ theorem executes : a.spec.runs p q ((cost g).bound a.spec.units) := by
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
   let reserve ← Library.Worker.find? p q 2 (Reserve.worker? p · .reserve Value)
   let move ← Library.Worker.find? p q 6 (Loop.inspect? p)
-  let g := Kernel.mk reserve move (←body? q (code reserve.name move.name) 7).down
+  let g := Kernel.mk reserve move (←body? q (code q reserve.name move.name) 7).down
   return ⟨cost g,executes g⟩
 end Vive.Core.Reference.Library.WordDeque.Transfer.Append

@@ -541,6 +541,9 @@ counts the unvisited residents. The reader must prove the
 result on the selected body. When `graph` is `declaration`, this
 proof covers the unspecialized Reference body under the reported
 assumptions. Query a concrete caller to check its selected instances.
+For `./vive coverage core/std/deque.vive append` and `split_off`,
+the reader checks how the declaration passes its resident type to
+the allocation and transfer workers.
 
 In a generic caller, the checked call supplies its own type arguments.
 Try `./vive coverage core/tests/integration/tooling/vector.vive generic_last`.
