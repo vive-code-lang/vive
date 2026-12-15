@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "3f04134dd49dab941af4b40d9ecf5849f8ec8863",
+  "reviewed_commit": "202960a26f9372b76df227ea60db432e0b9a0bcb",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed lexical call selection, receiver migration, type and width recovery, generated declarations and typed worker claims against both specifications.",
+  "review_reason": "Reviewed hidden offset workers in renamed row exports against the existing compatibility and replay fixtures.",
   "paths": [
     ".github/workflows/",
     "Makefile",

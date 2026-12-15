@@ -11492,3 +11492,5 @@ Interface review at `18b679efcaba96439677d7bec9173221af52fc24`: Reviewed draft 5
 Interface review at `1cc81a13bdf410449d09099bce03e7385a65e960`: Reviewed qualified namespace calls, catalog counts, contextual argument recovery, inactive handoffs, byte and collection claims and the accompanying declaration and storage proofs.
 
 Interface review at `3f04134dd49dab941af4b40d9ecf5849f8ec8863`: Reviewed lexical call selection, receiver migration, type and width recovery, generated declarations and typed worker claims against both specifications.
+
+Interface review at `202960a26f9372b76df227ea60db432e0b9a0bcb`: Reviewed hidden offset workers in renamed row exports against the existing compatibility and replay fixtures.
