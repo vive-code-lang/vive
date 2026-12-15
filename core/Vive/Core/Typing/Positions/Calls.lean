@@ -12,7 +12,9 @@ namespace Vive.Core.Typing
 variable {g : Env} {f : Frame} {d : Proc} {i : Nat} {s : Slot} {args : List Nat}
 
 def Env.withProc (g : Env) (d : Proc) :=
-  {g with caller := d,slots := d.slots.toArray,windows := Thunk.mk fun _ => ⟨_,rfl⟩}
+  {g with
+    caller := d,slots := d.slots.toArray,
+    windows := Thunk.mk fun _ => ⟨_,rfl⟩,places := Thunk.mk fun _ => ⟨_,rfl⟩}
 
 def Headers (g : Env) := ∀ n d, g.callee n = some d → Signature (g.withProc d)
 

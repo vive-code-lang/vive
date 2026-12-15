@@ -84,6 +84,11 @@ def Places.ofSlots (slots : Array Slot) : Option Places :=
     some ⟨PlaceTree.nodes tree slots,tree,Slot.addresses slots,PlaceTree.indexed tree slots⟩
   else none
 
+theorem Places.ofSlots_isSome (slots : Array Slot) :
+    (Places.ofSlots slots).isSome = slots.any (·.placeHome.isSome) := by
+  unfold Places.ofSlots
+  cases eq : slots.any (·.placeHome.isSome) <;> simp only [eq,Bool.false_eq_true,if_false,if_true,pure_bind] <;> rfl
+
 @[inline] def Places.get (ps : Places) (i : Nat) := ps.nodes[i]?.getD (PlaceTree.base i)
 
 def PlaceTree.Node.covers (a b : PlaceTree.Node) := a.fields == b.fields.drop (b.depth - a.depth)

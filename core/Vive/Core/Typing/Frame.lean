@@ -7,7 +7,7 @@ import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Origins
 import Vive.Core.Typing.Records
 import Vive.Core.Check.ChildLoans
-import Vive.Core.Check.PlaceKeys
+import Vive.Core.Check.PlaceLoans.Paths
 import Vive.Core.ValueInputs
 import Vive.Core.ScalarInputs.Forwarding
 
@@ -239,25 +239,23 @@ def SeparatePlaces (g : Env) (f : Frame) (op : Op) : Prop :=
     let overlap := placeOverlap (Slot.addresses g.slots)
     PlaceAccess overlap op fun a => ∀ t ∈ f.toList, ∀ i ∈ t.parents, overlap a i = false
 
-abbrev Addresses (g : Env) := {table // table = Slot.addresses g.slots}
-
-/-- When an operand can modify a place, share its address table with
-    the other operands and the search for retained parents. -/
-@[inline] def decidePlaces [Decidable (!g.slots.any (·.placeHome.isSome))]
-    (get : Unit → Addresses g) : Decidable (SeparatePlaces g f op) := by
+/-- Reuse the worker's place tree across instructions. Its lookup
+    agrees with prefix overlap on the independently stated addresses. -/
+instance : Decidable (SeparatePlaces g f op) := by
   unfold SeparatePlaces
-  repeat' refine @instDecidableOr _ _ inferInstance ?_
-  if reads : (operands op).1.all (fun a => a.1 matches .read | .address) then
-    exact isTrue fun a h writes => Bool.noConfusion ((List.all_eq_true.mp reads a h).symm.trans writes)
-  else
-    let locations := get ()
-    rw [←locations.property]
+  refine @instDecidableOr _ _ inferInstance ?_
+  let places := g.places.get
+  rw [←Check.Places.ofSlots_isSome,←places.property]
+  cases hit : places.val with
+  | none => exact isTrue (.inl rfl)
+  | some ps =>
+    have same : ps.overlaps = placeOverlap (Slot.addresses g.slots) :=
+      funext fun _ => funext fun _ => Check.Places.overlaps_eq (places.property.symm.trans hit)
+    simp only [Option.isSome_some,Bool.not_true,Bool.false_eq_true,false_or,←same]
     refine @decidePlaceAccess _ _ _ ?_
     intro a
-    exact decidable_of_iff (f.all fun t => t.parents.all fun i => !placeOverlap locations.val a i)
+    exact decidable_of_iff (f.all fun t => t.parents.all fun i => !ps.overlaps a i)
       (by rw [Array.all_eq_true_iff_forall_mem]; simp)
-
-instance : Decidable (SeparatePlaces g f op) := decidePlaces (fun _ => ⟨_,rfl⟩)
 
 def Separates (g : Env) (f : Frame) (op : Op) : Prop := ExclusiveReads g f op ∧ SeparatePlaces g f op
 

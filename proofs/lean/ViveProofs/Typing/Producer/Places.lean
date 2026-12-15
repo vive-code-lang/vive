@@ -34,7 +34,7 @@ private theorem checked_places (made : Issued q c t) (links : Links p q c) (lega
   cases at_ : c.places
   · right; left
     change (!q.decl.slots.toArray.any (·.placeHome.isSome)) = true
-    rw [←places q.decl,made.layout,places,←Check.Flow.places_present,←layout,at_]
+    rw [←places q.decl,made.layout,places,←Check.Places.ofSlots_isSome,←layout,at_]
     rfl
   rename_i ps
   rcases checked.places ps at_ with part | slots

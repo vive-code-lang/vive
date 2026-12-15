@@ -11,11 +11,6 @@ structure Layout (c : Config) : Prop where
   windows : ∀ i ∈ c.returnedWindows, (c.scope.slot i).ty.isWindow
   places : ∀ i, Partitionable c.scope i → c.places.isSome
 
-theorem places_present (slots : Array Slot) :
-    (Places.ofSlots slots).isSome = slots.any (·.placeHome.isSome) := by
-  unfold Places.ofSlots
-  cases eq : slots.any (·.placeHome.isSome) <;> simp only [eq,Bool.false_eq_true,if_false,if_true,pure_bind] <;> rfl
-
 private theorem has_place (slots : Array Slot) (part : partition (slots[·]!) root fields) :
     slots.any (·.placeHome.isSome) := by
   cases fields with
@@ -42,7 +37,7 @@ theorem setup_layout (d : Proc) : Layout (setup p d code d.slots.toArray quiet p
   intro i possible
   obtain ⟨_,fields,part⟩ := possible
   change (Places.ofSlots d.slots.toArray).isSome
-  rw [places_present]
+  rw [Places.ofSlots_isSome]
   exact has_place _ part
 
 theorem Layout.window (cfg : Layout c) (placed : Placed c.scope s) (h : i ∈ c.returnedWindows) : ordinary s[i]! := by

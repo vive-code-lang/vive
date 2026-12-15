@@ -45,14 +45,10 @@ theorem preflight_edge (refusal : preflight op = true) :
 private structure SlotFacts (g : Env) where
   unowned : AbsentType g Ty.owns
   shared : AbsentType g Ty.isExclusiveView
-  plain : Decidable (!g.slots.any (·.placeHome.isSome))
-  addresses : Thunk (Addresses g)
 
 @[inline] private def decideReads (facts : SlotFacts g) : Decidable (Reads g f op) := by
   letI : Decidable (ExclusiveReads g f op) :=
     if yes : facts.shared.val then .isTrue (.inr (by simp [facts.shared.property yes])) else inferInstance
-  letI := facts.plain
-  letI : Decidable (SeparatePlaces g f op) := decidePlaces (fun _ => facts.addresses.get)
   unfold Reads Separates
   infer_instance
 
@@ -122,8 +118,7 @@ private def checkProc (p : Checked) (notes : Notes) (get : {r // r = (env p · n
     require (issue "ill-formed slot or signature") (Boundary g notes)
     if body q then
       require (issue "missing or incompatible entry context") (0 < q.code.size ∧ Flows g notes 0 ⟨entry g,none⟩)
-      let facts : SlotFacts g := ⟨absentType g Ty.owns rfl,absentType g Ty.isExclusiveView rfl,
-        inferInstance,Thunk.mk fun _ => ⟨_,rfl⟩⟩
+      let facts : SlotFacts g := ⟨absentType g Ty.owns rfl,absentType g Ty.isExclusiveView rfl⟩
       each (checkSite g facts notes q) (List.range q.code.size)
     else require (issue "expected a declaration without a body") (q.code.isEmpty = true)
 

@@ -58,7 +58,7 @@ private theorem marks {d : Proc} {v : Payload}
     rename_i no
     have places : c.places.isSome = false := by
       change (Places.ofSlots d.slots.toArray).isSome = false
-      rw [places_present]
+      rw [Places.ofSlots_isSome]
       exact Bool.eq_false_iff.mpr no
     exact carries.shape.placed.cleanup (setup_layout _) places carries.occupied i
   rw [full]
