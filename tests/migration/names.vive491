@@ -11,6 +11,8 @@ private fn i32(x:word) -> bits:word = x & 0xffffffff
 private fn i32_fn(x:i32):i32 => x
 
 type Tick = u8
+private type Span = Tick
+fn Span(x:Span):word => x.bits +% 4
 private fn `Tick`(x:Tick):word => x.bits + 17
 
 fn Digit(x:word):word => x +% 1
@@ -37,6 +39,7 @@ pub fn main():word
   guard generic_size<u16>(7)? == 2, nominal_size<u32>(9)? == 1
   expand Meter 16
   t:Tick := 3
+  guard Span(t)? == 7
   guard Tick(t)? == 20, read_digit<f32>(f32.from_bits(19))? == 20
   invoke marked(true, true)?
   value := add(true)?

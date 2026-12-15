@@ -1775,7 +1775,8 @@ def _linked_names(files, declared, casts):
     """Keep a worker distinct from other declarations selected in the same caller."""
     selected, renamed, targets = {}, {}, defaultdict(dict)
     callers = [src for src in files.values()
-               if src.imports or src.libraries or src.dependency_routes or src.frame_issuers]
+               if src.imports or src.libraries or src.dependency_routes or src.frame_issuers or
+               src.private_types & declared[src]]
     if not callers:
         return selected, renamed, targets
     # A template can spell the operation in a different file from the
@@ -1890,6 +1891,8 @@ def _linked_names(files, declared, casts):
         syntax = src.bindings["syntax"]
         types = {name: target for (k, target), name in opened.items() if k == "types"}
         workers = {(s["name"], s["declaration"]["file"]) for s in src.signatures if s["scope"] == "imported"}
+        for name in sorted(src.private_types & declared[src]):
+            rename_type(src, name, here, None, syntax.get(name))
         for name, issuer in src.frame_issuers.items():
             if issuer == here:
                 continue
@@ -2136,7 +2139,7 @@ def _procedure_parameters(files, families):
     for path in sorted({file for file, _ in headings}):
         if not (src := files.get(Path(path))):
             continue
-        used = {t.text.strip("`") for t in src.tokens} | set(src.bindings["used"])
+        used = {t.text.strip("`") for t in src.tokens} | set(src.bindings["used"]) | src.selected_types.keys()
         for header, _, body in products.declarations(src, {"fn", "proc"}):
             site = path, header[0].line
             if not (bound := headings.get(site)):
