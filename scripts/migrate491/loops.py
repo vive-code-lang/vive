@@ -1,5 +1,5 @@
 """Preserve draft loop selections, extents and inherited item modes."""
-from bisect import bisect_left, bisect_right
+from bisect import bisect_right
 
 from .edits import comments
 
@@ -25,7 +25,7 @@ def _selections(src):
     ts = src.tokens
     static = set()
     for pos, (last, table) in src.trace("static_headers"):
-        start = bisect_left(ts, src.offset(*pos), key=lambda t: t.start)
+        start = src.index_at(src.offset(*pos))
         end = bisect_right(ts, last, lo=start, key=lambda t: t.line)
         header = ts[start:end]
         static.update(t.start for t in header[1:] if t.text == "for")

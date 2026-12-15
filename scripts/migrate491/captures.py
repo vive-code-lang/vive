@@ -445,7 +445,7 @@ def _member_sites(src, sites, families, capture, catalogs):
     forms = {s["selector"]: s for s in src.selectors}
     for site, pos, caller, name, selected, uses in sites:
         if site in families and name.isidentifier() and (term := _CATALOG.match(src.text, pos)):
-            index = bisect_left(src.tokens, pos, key=lambda t: t.start)
+            index = src.index_at(pos)
             loop = next((k for k, s in reversed(forms.items()) if s["first"] <= index < s["stop"]), None)
             if loop is not None:
                 patterns[loop, term[0]].append((site, pos, caller, name, selected, list(uses)))
@@ -1239,7 +1239,7 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
     if key and worker:
         src.worker_inputs[pos] = key.strip("{}")
     tokens = src.tokens
-    index = bisect_left(tokens, start, key=lambda t: t.start)
+    index = src.index_at(start)
     sites = [index]
     if key is None and value == target:
         return None, sites, env
@@ -1379,7 +1379,7 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
             if not src.text.startswith("..", pos):
                 key, spelling = _name_input(src, pos, {})
                 if key is None and spelling:
-                    i = bisect_left(src.tokens, pos, key=lambda t: t.start)
+                    i = src.index_at(pos)
                     prefixes[src, scopes[use], i].add(tuple(parents))
             if key and key.isidentifier():
                 select(scopes[use], key, parents)
@@ -1439,7 +1439,7 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
                     if not earlier:
                         # In rows=T{given}, T selects the scope of the composed default.
                         if token and _name_input(provider, token.start, env) == (None, env[key]):
-                            i = bisect_left(provider.tokens, token.start, key=lambda t: t.start)
+                            i = provider.token_index[token.start]
                             key, sites = None, [i]
                         break
                     if env[key].startswith("[") and env[key] not in (env[earlier], f"[{env[earlier]}]"):
@@ -1556,7 +1556,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 holes = re.findall(r"\{(\w+)\}", term[0])
                 formal = holes[0] if holes else term[0].strip("`")
                 composed = bool(holes and term[0] != "{" + formal + "}")
-                i = bisect_left(provider.tokens, at, key=lambda t: t.start)
+                i = provider.index_at(at)
                 selector = next((s for s in reversed(provider.selectors) if s["first"] <= i < s["stop"]
                                  and formal in {f.strip("{}") for f in s["fields"]}), None)
                 caller = files[Path(src.locate(site[0]))]

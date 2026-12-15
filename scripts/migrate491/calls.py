@@ -104,7 +104,7 @@ def staged_frame(src, i):
     hit = FRAME.match(src.text, ts[i].start)
     if not hit:
         return False
-    end = bisect_left(ts, hit.end(), key=lambda t: t.start)
+    end = src.index_at(hit.end())
     return any([t.text for t in ts[j:j + 3]] == [",", "=>", ","] for j in (i - 3, end))
 
 
@@ -216,8 +216,7 @@ def _type_reads(src):
     for pos, (_, name) in src.trace("syntax_read"):
         if "<" in name:
             names.add(pos)
-        i = bisect_left(ts, pos, key=lambda t: t.start)
-        if i == len(ts) or ts[i].start != pos:
+        if (i := src.token_index.get(pos)) is None:
             continue
         j = i
         while name and j < len(ts) and name.startswith(word := ts[j].text.strip("`")):
@@ -225,7 +224,7 @@ def _type_reads(src):
             j += 1
         if not name and j > i + 1:
             _whole_names(src, ts[i:j])
-    return {t.start + len(declaration_name(ts, i)) for i, t in enumerate(ts) if t.start in names}
+    return {pos + len(declaration_name(ts, src.token_index[pos])) for pos in names & src.token_index.keys()}
 
 
 def _applications(src):
@@ -271,10 +270,10 @@ def _operands_at(src, offset):
 
     def after(index):
         if index < len(ts) and (name := NAME.match(src.text, ts[index].start)):
-            return bisect_left(ts, name.end(), key=lambda t: t.start)
+            return src.index_at(name.end())
         return index + 1
 
-    i = after(bisect_left(ts, offset, key=lambda t: t.start))
+    i = after(src.index_at(offset))
     depth = 0
     while i < len(ts):
         word = ts[i].text
@@ -314,7 +313,7 @@ def _worker_markers(src):
                 expand_name(hit[1], env)[1] == "with" for env in _bindings_at(src, line)
             ):
                 continue
-            j = bisect_left(ts, hit.end(), key=lambda t: t.start)
+            j = src.index_at(hit.end())
             if j < len(ts) and ts[j].text == ",":
                 j += 1
             if j < len(ts) and ts[j].text in {"=>", ":", ".", "["}:

@@ -38,7 +38,7 @@ def _rewrite(src, member_rows, taken):
     bare = src.trace("bare_members")
     if not headers and not prefixes and not bare and not joined:
         return
-    indices = {t.start: i for i, t in enumerate(tokens)}
+    indices = src.token_index
     for start, _ in headers:
         i = indices[start]
         j = i + 1

@@ -1,5 +1,4 @@
 """Preserve symbolic member selections and use-site table captures."""
-from bisect import bisect_left
 from collections import defaultdict
 from functools import cache
 
@@ -144,7 +143,7 @@ def _segments(src, row):
             if True in options:
                 # A parenthesized selection can put the qualifier on
                 # the preceding physical line.
-                index = bisect_left(src.tokens, t.start, key=lambda p: p.start)
+                index = src.token_index[t.start]
                 if t.text.isidentifier() and _qualified([p.text for p in src.tokens[max(0, index - 2):index]]):
                     yield t, True, ("member", ())
                 elif False not in options:
@@ -194,7 +193,7 @@ def _save_inputs(src, head, last, roles, selected=False):
 
 def scope_end(src, row, indent):
     """The last token at or inside the binding's indentation."""
-    end = bisect_left(src.tokens, row[-1].end, key=lambda t: t.start)
+    end = src.index_at(row[-1].end)
     while end < len(src.tokens) and src.tokens[end].column >= indent:
         end += 1
     return src.tokens[end - 1]

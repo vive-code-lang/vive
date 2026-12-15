@@ -1,5 +1,4 @@
 """Make draft captures and transfers explicit in declaration order."""
-from bisect import bisect_left
 from collections import defaultdict
 
 from .substitutions import unpacked
@@ -50,10 +49,11 @@ def _after_override(tokens, i, name):
     return i
 
 
-def _plan(tokens, index, projected, offset, kind, roles):
+def _plan(src, projected, offset, kind, roles):
+    tokens = src.tokens
     if kind != "mixed" and not any(value for _, value in roles):
         return ()
-    i = index[offset]
+    i = src.token_index[offset]
     parens = True
     if kind == "unpack":
         i, parens = _frame_gap(tokens, i, projected)
@@ -90,15 +90,15 @@ def _plan(tokens, index, projected, offset, kind, roles):
     return tuple(edits)
 
 
-def _modes(src, index):
+def _modes(src):
     actions = set(map(tuple, src.trace("modes")))
     for offset, change in sorted(actions):
         if change == "keep":
             continue
-        if (offset, "keep") in actions or offset not in index:
+        if (offset, "keep") in actions or offset not in src.token_index:
             src.review(offset, "disambiguate the generated mode and place")
             continue
-        i = index[offset]
+        i = src.token_index[offset]
         t = src.tokens[i]
         if change == "move" and t.text == "take":
             src.replace(offset, t.end, "move")
@@ -113,7 +113,7 @@ def _modes(src, index):
             src.review(offset, "spell out the generated operand mode")
 
 
-def _scalar_places(src, index):
+def _scalar_places(src):
     """Preserve the mutable scalar slots supplied by draft result calls."""
     choices = defaultdict(set)
     for offset, ((file, _), (place, (direct, end))) in src.trace("scalar_place"):
@@ -129,7 +129,7 @@ def _scalar_places(src, index):
         (edit, operand), = variants
         if not edit:
             continue
-        first = index[offset]
+        first = src.token_index[offset]
         if operand is None:
             stop = first + 1
             src.replace(offset, offset, "edit ")
@@ -137,7 +137,7 @@ def _scalar_places(src, index):
             # An identity conversion or full-width bit read can return its input.
             # The observer supplies an end only if evaluation emitted no code.
             name, end = operand
-            stop = bisect_left(src.tokens, end, key=lambda t: t.start)
+            stop = src.index_at(end)
             values = [t for t in src.tokens[first:stop] if t.text.strip("`") == name]
             if len(values) != 1:
                 src.review(offset, "pass the scalar place explicitly with edit")
@@ -151,7 +151,7 @@ def _scalar_places(src, index):
                 src.replace(end, end, ",")
 
 
-def _shadowed(src, sites, index, projected):
+def _shadowed(src, sites, projected):
     """Give a static column its own name when a draft range read the outer slot."""
     uses = defaultdict(set)
     for at, (header, (keys, term)) in src.trace("range_columns"):
@@ -171,7 +171,7 @@ def _shadowed(src, sites, index, projected):
                     inputs[at].add((arg or name).split()[-1].lstrip("&").partition(".")[0])
     for at, names in frames.items():
         try:
-            i, _ = _frame_gap(src.tokens, index[at], projected)
+            i, _ = _frame_gap(src.tokens, src.token_index[at], projected)
             needed[src.tokens[i].start].update(names)
         except (KeyError, ValueError):
             src.review(at, "spell out the forwarded places in this static row")
@@ -214,10 +214,9 @@ def rewrite(src):
         sites[offset].add((kind, roles))
         if kind in ("mixed", "fields"):
             projected.add(offset)
-    index = {t.start: i for i, t in enumerate(src.tokens)}
-    _shadowed(src, sites, index, projected)
-    _modes(src, index)
-    _scalar_places(src, index)
+    _shadowed(src, sites, projected)
+    _modes(src)
+    _scalar_places(src)
     for offset, choices, root in unpacked(src):
         if root is None:
             sites[offset].update(("unpack", roles) for roles in choices)
@@ -226,7 +225,7 @@ def rewrite(src):
             src.replace(offset, offset, f"let ..{root}\n" + " " * (column - 1))
     for offset, alternatives in sites.items():
         try:
-            plans = {_plan(src.tokens, index, projected, offset, kind, roles) for kind, roles in alternatives}
+            plans = {_plan(src, projected, offset, kind, roles) for kind, roles in alternatives}
             if len(plans) != 1:
                 raise ValueError("forwarded operands differ across expansions")
             for edit in plans.pop():

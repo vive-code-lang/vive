@@ -1,5 +1,4 @@
 """Preserve standard library call names, positions and shared reads."""
-from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import cached_property
@@ -570,9 +569,9 @@ def generated_inputs(files):
         if not any(w.module for w, _ in workers) or not (head := NAME.match(src.text, pos)):
             continue
         ts = src.tokens
-        start = bisect_left(ts, pos, key=lambda t: t.start)
+        start = src.index_at(pos)
         physical = pos in src.physical_inputs or (start > 0 and ts[start - 1].text in ("invoke", "call", "try"))
-        i = after_type_args(ts, bisect_left(ts, head.end(), key=lambda t: t.start))
+        i = after_type_args(ts, src.index_at(head.end()))
         if i == len(ts) or (not physical and ts[i].text != "("):
             continue
         args = list(_arguments(ts, i, src.separators))

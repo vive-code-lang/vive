@@ -1,5 +1,4 @@
 """Preserve places and qualified calls that hid reserved spellings."""
-from bisect import bisect_left
 from collections import defaultdict
 from functools import cache
 from itertools import chain
@@ -110,7 +109,7 @@ def _quote_actual(src, token, uses, name):
             # Captured defaults are supplied explicitly at this use.
             return default == name
         at = src.offset(line, column)
-        token = next(t for t in src.tokens if t.start == at)
+        token = src.tokens[src.token_index[at]]
     if token.text != name:
         return False
     src.replace(token.start, token.end, quote_place(name))
@@ -121,7 +120,7 @@ def _selected_index(src, offset):
     """Parts of a selected path share the position of the column in the body."""
     reads = [(site, k) for pos, (site, k) in src.trace("member_shadows") if pos == offset and k in QUOTED]
     tokens = src.tokens
-    i = next((i for i, t in enumerate(tokens) if t.start == offset), None)
+    i = src.token_index.get(offset)
     if not reads or i is None:
         return False
     key = tokens[i + int(tokens[i].text == "{")].text
@@ -147,7 +146,7 @@ def storage_parts(src, labels=False):
     """Find the tokens for a literal selector or bound place in a draft operand."""
     tokens = src.tokens
     for offset, key in sorted(set(src.trace("storage_labels" if labels else "storage_places"))):
-        i = bisect_left(tokens, offset, key=lambda t: t.start)
+        i = src.index_at(offset)
         if tokens[i].text == f"`{key}`":
             yield key, tokens[i:i + 1]
             continue

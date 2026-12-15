@@ -120,12 +120,11 @@ def rewrite(src):
                 if not auto:
                     direct[offset].add((method, target, mode))
 
-    indices = {t.start: i for i, t in enumerate(src.tokens)} if direct else {}
     for offset, choices in direct.items():
-        if len(choices) != 1 or offset not in indices:
+        if len(choices) != 1 or offset not in src.token_index:
             src.review(offset, "write explicit calls for the expanded receiver")
         else:
-            _direct(src, indices[offset], *choices.pop(), offset in physical)
+            _direct(src, src.token_index[offset], *choices.pop(), offset in physical)
     selected.extend(sorted(src.selected_methods.difference(selected)))
     if selected:
         line = "methods " + ", ".join(selected) + "\n"

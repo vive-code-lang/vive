@@ -12,7 +12,7 @@ def worker_blocks(src):
         return {}
     ends = {pos for pos, _ in src.trace("block_end")}
     ts = src.tokens
-    indices = {t.start: i for i, t in enumerate(ts)}
+    indices = src.token_index
     blocks = {}
     for parent, sites in src.trace("worker_block"):
         braces = []

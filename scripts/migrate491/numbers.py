@@ -1,5 +1,4 @@
 """Retain draft arithmetic widths with explicit conversions at the original use."""
-from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass
 from itertools import chain, pairwise
@@ -617,7 +616,7 @@ def _caller_rows(src, methods):
                 positions[pos] = src.text[pos:end].strip("{}")
         fragments = {t.line for t in tokens if t.text == "fragment"}
         for pos, key in positions.items():
-            i = bisect_left(tokens, pos, key=lambda t: t.start)
+            i = src.index_at(pos)
             if src.template_lines.get(tokens[i].line) not in fragments:
                 continue
             for form in reversed(src.selectors):
@@ -630,7 +629,7 @@ def _caller_rows(src, methods):
     # An inline list in an imported template would bind new worker names
     # in the provider. Let the caller supply these rows too.
     for head in methods:
-        i = bisect_left(tokens, head, key=lambda t: t.start)
+        i = src.index_at(head)
         selected.update(s["selector"] for s in src.selectors
                         if tokens[s["selector"]] in external and s["first"] <= i < s["stop"])
     forms = {tokens[s["selector"]]: s for s in src.selectors
@@ -640,9 +639,8 @@ def _caller_rows(src, methods):
     if not tables:
         return {}, {}
     workers = {}
-    indices = {t.start: i for i, t in enumerate(tokens)}
     for pos, source in {(pos, source) for pos, source, _, _ in src.value_calls}:
-        if any(forms[t]["first"] <= indices[pos] < forms[t]["stop"] for t in tables):
+        if any(forms[t]["first"] <= src.token_index[pos] < forms[t]["stop"] for t in tables):
             workers[pos, source] = _invocation(src, src.enclosing(source, pos))
     src.column_inputs = [s for s in src.column_inputs if tokens[s["selector"]] not in tables]
     for selector, uses in tables.items():
@@ -1040,8 +1038,7 @@ def _alias_bindings(src):
         start = src.text.rfind("\n", 0, pos) + 1
         pad = src.text[start:pos]
         if pad.strip():
-            head = next(i for i, t in enumerate(src.tokens) if t.start == pos)
-            pad = expand_arm(src, src.tokens, head, pad)
+            pad = expand_arm(src, src.tokens, src.token_index[pos], pad)
             if pad.strip():
                 pad = pad[:len(pad) - len(pad.lstrip())]
                 if any(start <= t < pos for t, _ in src.trace("inline_statement")):

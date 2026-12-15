@@ -1,5 +1,4 @@
 """Retain the schemas, workers and integer values selected by draft static rows."""
-from bisect import bisect_left
 from collections import defaultdict
 from functools import cached_property
 from itertools import groupby
@@ -246,7 +245,7 @@ def outer_arguments(src, root, name, instances, project):
         col, _ = args.get(root, (None, None))
         if col is None:
             continue
-        i = bisect_left(caller.tokens, caller.offset(line, col), key=lambda t: t.start)
+        i = caller.index_at(caller.offset(line, col))
         key = caller.tokens[i + int(caller.tokens[i].text == "{")].text
         if value := _outer_column(caller, i, key, name, project, uses):
             choices.update((u, {value}) for u in uses)
@@ -315,7 +314,7 @@ def _operand_rows(src, form, instances, partial):
 
 def operand_column(src, pos, instances, choose, kind, unused, *, reuse):
     """Resolve each operand in the scope immediately outside its row."""
-    index = bisect_left(src.tokens, pos, key=lambda t: t.start)
+    index = src.index_at(pos)
     for form in reversed(src.column_inputs):
         if not form["first"] <= index < form["stop"]:
             continue
@@ -507,7 +506,7 @@ def digit_rows(src, sites, argument):
 
 
 def _worker_index(src, pos):
-    i = bisect_left(src.tokens, pos, key=lambda t: t.start)
+    i = src.index_at(pos)
     return i + int(src.tokens[i].text == "{")
 
 
@@ -541,7 +540,6 @@ def selected_workers(src):
 
 def quoted_workers(src, owners, select):
     """Write checked worker names in the rows that supply them."""
-    indices = {t.start: i for i, t in enumerate(src.tokens)}
     choices = defaultdict(dict)
     pending = set()
     for pos, source, name, target in src.value_calls:
@@ -582,7 +580,7 @@ def quoted_workers(src, owners, select):
         pos, _, name, _ = key
         direct[pos, name].add(key)
     for (pos, name), keys in sorted(direct.items()):
-        token = src.tokens[indices[pos]]
+        token = src.tokens[src.token_index[pos]]
         literal = token.text.strip("`") == name
         target = spelling(keys, name, pos if literal else None)
         if target == name:
@@ -602,10 +600,9 @@ def _after(tokens, i):
 
 def integer_operands(src, resolved, select):
     tokens = src.tokens
-    indices = {t.start: i for i, t in enumerate(tokens)}
 
     def atom(pos):
-        i = indices.get(pos)
+        i = src.token_index.get(pos)
         if i is not None:
             while tokens[i].text in ("(", "{"):
                 i += 1
@@ -762,8 +759,8 @@ _REFERENCE = re.compile(r"([\w{}`]+(?:\s*\.\s*[\w{}`]+)*)(?:\s*\))*\s*(\.)\s*([\
 
 def _ungroup(src, start, end, *, covered=False):
     tokens = src.tokens
-    i = bisect_left(tokens, start, key=lambda t: t.start)
-    j = bisect_left(tokens, end, key=lambda t: t.start)
+    i = src.index_at(start)
+    j = src.index_at(end)
     while i and tokens[i-1].text == "(" and j < len(tokens) and tokens[j].text == ")":
         i -= 1
         if i and tokens[i-1].end == tokens[i].start and tokens[i-1].text.isidentifier():
@@ -860,7 +857,7 @@ def rewrite(src):
         labels = reads.get(pos, ())
         indexed = indexes.get(pos, ())
         shadow = places.get(pos, ())
-        i = bisect_left(tokens, pos, key=lambda t: t.start)
+        i = src.index_at(pos)
         if i == len(tokens):
             continue
         if tokens[i].text == "{":

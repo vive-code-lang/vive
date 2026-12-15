@@ -61,6 +61,12 @@ def _run(draft, tool, *args, cwd=None, request=None):
 class Draft(Source):
     member_inputs = cached_property(substitutions.member_inputs)
 
+    def index_at(self, offset):
+        """Find the first authored token starting at or after the offset."""
+        if (i := self.token_index.get(offset)) is not None:
+            return i
+        return bisect_left(self.tokens, offset, key=lambda t: t.start)
+
     def case_tags(self, name):
         return self.bindings["caseTags"].get(name, self.package_types.get(name, ()))
 
@@ -90,7 +96,7 @@ class Draft(Source):
 
     def call_positions(self, line):
         """Visit the call's tokens and continue across a parenthesized operand list."""
-        start = bisect_left(self.tokens, self.offset(line), key=lambda t: t.start)
+        start = self.index_at(self.offset(line))
         depth = 0
         for i in range(start, len(self.tokens)):
             t = self.tokens[i]
@@ -288,8 +294,9 @@ class Draft(Source):
         self.set_tokens(tokens)
 
     def set_tokens(self, tokens):
-        """Index the authored rows once for all passes over this token stream."""
+        """Index the authored tokens by source line and starting offset."""
         self.tokens = tokens
+        self.token_index = {t.start: i for i, t in enumerate(tokens)}
         self._declarations = None
         self.rows = {line: list(row) for line, row in groupby(tokens, key=lambda t: t.line)}
 
@@ -331,7 +338,7 @@ class Draft(Source):
         if path not in self.files or end[:2] != (path, row):
             return
         arg = self.files[path]
-        i = bisect_left(arg.tokens, arg.offset(row, end[2]), key=lambda t: t.start)
+        i = arg.index_at(arg.offset(row, end[2]))
         return arg, (arg.offset(row, col), arg.tokens[i].end)
 
     def _result_bindings(self):

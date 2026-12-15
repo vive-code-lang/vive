@@ -156,7 +156,7 @@ def local_sites(src, flag):
                 yield line, col, slot["name"]
 
 
-def _sibling_windows(src, ts, eq, indices):
+def _sibling_windows(src, ts, eq):
     """Draft tuple initializers opened each window at its written position."""
     names = [t for t in ts[:eq] if t.text != ","]
     operands = [p for p, _ in split_tokens(ts[eq + 1:], {","}, src.separators)]
@@ -178,7 +178,7 @@ def _sibling_windows(src, ts, eq, indices):
     lead = src.text[src.offset(first.line):first.start]
     pad = lead[:len(lead) - len(lead.lstrip())]
     if lead.strip():
-        pad = expand_arm(src, src.tokens, indices[first.start], pad)
+        pad = expand_arm(src, src.tokens, src.token_index[first.start], pad)
 
     reads = [(t.start, t.text.strip("`")) for t in ts[eq + 1:]]
     reads.extend((pos, key) for pos, (_, roles) in src.trace("forwarding")
@@ -200,7 +200,7 @@ def _sibling_windows(src, ts, eq, indices):
 
 
 def initializers(src, rows):
-    indices = {t.start: i for i, t in enumerate(src.tokens)}
+    indices = src.token_index
     labels = {pos for pos, _ in src.trace("jump_labels")}
     # A jump can reach a read above the draft declaration. The slot
     # moves to the header, but its initializer must stay on its path.
@@ -260,7 +260,7 @@ def initializers(src, rows):
                     src.replace(ts[0].start, ts[eq].end, words[first] + " =")
                 continue
         if ":=" in words and "edit" in words and words.index(":=") > 1:
-            _sibling_windows(src, ts, words.index(":="), indices)
+            _sibling_windows(src, ts, words.index(":="))
         if words[0] not in ("let", "using"):
             continue
         if "=" not in words:
