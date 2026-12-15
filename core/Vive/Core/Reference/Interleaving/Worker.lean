@@ -68,7 +68,7 @@ instance (entry row : Row) : Decidable (Conserves entry row) :=
     · intro ⟨perm,h⟩
       exact ⟨.inr ⟨perm.length_eq.symm,fun _ => perm.mem_iff.mpr⟩,.inr (h.perm perm)⟩)
 
-def Cell.isPayload (c : Cell) := c matches .payload _
+def Cell.isPayload (c : Cell) := c matches .payload ..
 
 def Returns (d : Proc) (entry row : Row) (ok : Bool) : Prop :=
   (∀ i : Fin d.args.length,
@@ -116,7 +116,7 @@ private def rowHash (a : Row) :=
     | .value _ => 1
     | .localRef _ | .localSpan | .localSlice _ => 2
     | .subslice j _ | .derived j _ | .words j _ | .reference j _ | .slice j _
-    | .bytes j .. | .owned j | .boxed j | .payload j => j.toUInt64 + 3)
+    | .bytes j .. | .owned j | .boxed j _ | .payload j _ => j.toUInt64 + 3)
 
 instance : Hashable Scope where
   hash k := mixHash (hash k.name) (rowHash k.input)

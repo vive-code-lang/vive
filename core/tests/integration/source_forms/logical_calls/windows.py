@@ -733,6 +733,33 @@ pub fn caller(edit xs ys:mutbytes, skip:word):word !{spawn}
         assert list(xs) == [17, 3, 31, 19] and list(ys) == [31, 9]
         self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
 
+    def test_worker_reads_and_returns_a_mobile_record(self):
+        fn = self.export("""pub record Score code:word fallback:word derive copy forget
+mobile resource Job score:Score
+fn choose(edit job:Job) -> n:word
+  code := job.score.code
+  unpack job score
+  saved := score
+  pack job score
+  if code == 0
+    n = saved.fallback
+  else
+    n = code
+fn idle()
+  return
+pub fn caller(code:word):word !{spawn}
+  job := Job(Score(code, 9))
+  on fail
+    unpack job old
+    fail
+  invoke parallel choose(edit job, n) | idle()?
+  unpack job original
+  return n +% original.code
+""", [WORD])
+        assert observe(fn, 0)[0] == 9
+        assert observe(fn, 13)[0] == 26
+        self.check_framed("workerSeparation", "scheduledReturn", "dispatchEntry", "interleaving")
+
     def test_workers_compare_both_halves(self):
         for kind, cell, last in (("bytes", c.c_uint8, 4), ("view<u16>", c.c_uint16, 259), ("word[]", WORD, 4)):
             fn = self.export(f"""fn equal(a b:{kind}):word

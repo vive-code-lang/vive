@@ -46,13 +46,13 @@ inductive Cell where
   | bytes (i : Nat) (write : Bool) (width : Nat)
   | alias (view : Descriptor)
   | owned (i : Nat)
-  | boxed (i : Nat)
-  | payload (i : Nat)
+  | boxed (i : Nat) (item : Option Entry.Data)
+  | payload (i : Nat) (item : Option Entry.Data)
   deriving DecidableEq, Inhabited, Repr
 
 @[inline] def Cell.token : Cell → Option Nat
   | .words i home => if home = .capture then none else some i
-  | .reference i _ | .slice i _ | .bytes i _ _ | .owned i | .boxed i | .payload i => some i
+  | .reference i _ | .slice i _ | .bytes i _ _ | .owned i | .boxed i _ | .payload i _ => some i
   | _ => none
 
 def Cell.present (c : Cell) := c != .empty
@@ -107,11 +107,14 @@ private def projected (q : CheckedProc) : List (List Nat) :=
     | .step (.scalar _ (.project _ ⟨true,fields⟩)) .. | .step (.borrow _ _ ⟨true,fields⟩) .. => some fields
     | _ => none).toList.eraseDups
 
-private def singleField (records : List Record) : Ty → Bool
-  | .array n _ => n == 1
-  | .named name _ => (records.find? (·.name == name)).any fun r =>
-    !r.isHostOwned && !r.isHostView && r.cases.isEmpty && (r.fields matches [_])
-  | _ => false
+private def singleField? (records : List Record) : Ty → Option Ty
+  | .array 1 t => some t
+  | .named name ps => do
+    let r ← records.find? (·.name == name)
+    guard (!r.isHostOwned && !r.isHostView && r.cases.isEmpty)
+    let [field] := r.fieldsAt ps | none
+    return field.ty
+  | _ => none
 
 /-- A live move-only input crossing a worker return needs its exact payload.
     Otherwise, describe plain records by their members, without a C layout. -/
@@ -151,7 +154,8 @@ def kind (records : List Record) (worker : Proc) (paths : Thunk (List (List Nat)
   | .ref t => .reference i (fields t)
   | .slice t => .slice i (fields t)
   | _ => if let some d := Entry.Data.ofType records ty (some worker) then .value d
-         else if singleField records ty then .boxed i else .owned i
+         else if let some field := singleField? records ty then .boxed i (Entry.Data.ofType records field)
+         else .owned i
 
 def inputs (p : Checked) (q : CheckedProc) : Row :=
   -- Only live references and slices need projection paths. Share their scan.
@@ -167,7 +171,7 @@ theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].
   split
   · right
     generalize q.decl.args[i].ty = ty at borrowed ⊢
-    cases ty <;> first | contradiction | rfl | simp [kind,Entry.Data.ofType,Scalar.ofType,singleField,Cell.token]
+    cases ty <;> first | contradiction | rfl | simp [kind,Entry.Data.ofType,Scalar.ofType,singleField?,Cell.token]
   · exact .inl rfl
 
 theorem grantWidth {row : Row} {i : Nat} (h : row[i]! = .bytes j true n) : widths row i = n := by
@@ -226,8 +230,8 @@ def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
       ByteOrigin.Within (extent a.rootWidth root) (extent a.width current)
   | .words i home => value = args[i]! ∧ home.holds value
   | .owned i => value = args[i]! ∧ value.isSome = true
-  | .boxed i => ∃ x, args[i]! = some (.record [x]) ∧ value = args[i]!
-  | .payload i => ∃ x, args[i]! = some (.record [x]) ∧ value = some x
+  | .boxed i item => ∃ x, args[i]! = some (.record [x]) ∧ value = args[i]! ∧ ∀ d ∈ item, d.accepts x
+  | .payload i item => ∃ x, args[i]! = some (.record [x]) ∧ value = some x ∧ ∀ d ∈ item, d.accepts x
 
 theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.present := by
   cases cell <;> simp only [holds] at h <;> simp [present]
@@ -243,8 +247,8 @@ theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.
   case localSpan => obtain ⟨_,rfl⟩ := h; rfl
   case words => rcases WordHome.readable h.2 with ⟨_,rfl⟩|⟨_,_,rfl⟩ <;> rfl
   case owned => exact h.2
-  case boxed => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
-  case payload => obtain ⟨_,_,rfl⟩ := h; rfl
+  case boxed => obtain ⟨_,hv,rfl,_⟩ := h; simp [hv]
+  case payload => obtain ⟨_,_,rfl,_⟩ := h; rfl
 
 abbrev Realizes (args : Slots) (row : Row) (s : Slots) :=
   SlotRelation (fun c v => Cell.holds args v c) row s

@@ -1622,7 +1622,14 @@ Some queries establish stronger or more specific results.
   its move-only use. Both closure exits carry only scalars. When a worker
   transfers the payload into another resource, as in `outcomes`, the proof
   follows the original value through unpacking and repacking. Each captured
-  storage owner or loan has a unique holder.
+  storage owner or loan has a unique holder. For a scalar, plain record
+  or fixed array, the worker also needs the payload’s declared shape and
+  value types. `dispatchEntry` checks that the caller supplies them. In
+  the [mobile record example](../tests/integration/source_forms/logical_calls/windows.py),
+  `choose` reads `job.score.code`, unpacks `score`, saves a copy and
+  returns the original record to `job`. Reading the fallback from the
+  copy leaves `job` intact. Replacing the payload falls outside this
+  exact transfer proof.
   In [`joined_vector`](../bench/concurrency/joined-scalar-views/vector.vive),
   the worker proof follows the word selected by a key comparison.
   `dispatchEntry` does not cover that caller's initial allocation.

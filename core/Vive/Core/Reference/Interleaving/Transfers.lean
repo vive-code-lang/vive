@@ -122,7 +122,7 @@ private theorem Cell.same {cell : Cell} {value : Option Value} (h : cell.holds a
   case reference => obtain ⟨_,_,eq,_⟩ := h; exact eq
   case slice => obtain ⟨_,_,_,_,eq,_⟩ := h; exact eq
   case bytes => obtain ⟨_,_,eq⟩ := h; exact eq
-  case boxed => obtain ⟨_,_,eq⟩ := h; exact eq
+  case boxed => obtain ⟨_,_,eq,_⟩ := h; exact eq
 
 /-- A derived loan names a resident of a slice still held at a unique
     slot of the same worker, even if the worker moved the slice. -/
@@ -161,7 +161,8 @@ theorem Inventory.protected (st : Inventory p q args slots) (incoming : k ∈ to
   · cases h : row[j.val]! <;> simp [h,Cell.isPayload] at whole
     rw [h] at holds here
     cases Option.some.inj here
-    exact .inr holds
+    obtain ⟨v,init,slot,_⟩ := holds
+    exact .inr ⟨v,init,slot⟩
 
 /-- Each borrowed formal restores the exact descriptor or Reference target
     to its own position, including two aliases with equal values. -/

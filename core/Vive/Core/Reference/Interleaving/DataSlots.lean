@@ -427,11 +427,23 @@ private def project? (k : DataSlots α) (a : Array α)
     | none => none
   | .scalar d (.copy i) =>
     if live : k.present a[i]! then
-      some ⟨a.set! d a[i]!,false,rfl,fun m h => by
+      -- Copy the data in a protected payload. Its transfer token
+      -- stays with the original until the worker moves or repacks it.
+      let copied := if d == i then a[i]! else (k.data? a[i]!).elim a[i]! k.value
+      some ⟨a.set! d copied,false,rfl,fun m h => by
         obtain ⟨v,loc⟩ := Option.isSome_iff_exists.mp ((m.occupied (h.slot i)).trans live)
         have cell := loc ▸ h.slot i
         refine .inl ⟨_,by simp [runOp,scalarResult,liveAt_iff.mpr loc] <;> rfl,?_⟩
-        exact h.put d cell⟩
+        apply h.put d
+        unfold copied
+        split
+        · exact cell
+        cases item : k.data? a[i]! with
+        | none => exact cell
+        | some data =>
+          obtain ⟨_,eq,typed⟩ := m.read cell item
+          cases eq
+          exact m.write typed⟩
     else none
   | .scalar d f => match kind : Scalar.result? (fun i => k.scalar? a[i]!) f with
     | some t =>

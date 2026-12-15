@@ -123,7 +123,7 @@ theorem Fit.enter (h : Fit o a s) (valid : initialized q a) :
 def Fits (i : Nat) : Shape → Cell → Prop
   | .empty, .empty => True
   | .value d, .value t => d = t
-  | .value (.product [_]), .boxed j => i = j
+  | .value (.product [d]), .boxed j item => i = j ∧ (item = none ∨ item = some d)
   | .value _, .owned j => i = j
   | .bytes _ _ n, .bytes j _ m => i = j ∧ n = m
   | .span, .words j .span | .owner, .words j .owner => i = j
@@ -139,11 +139,13 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
   split at h
   · exact ok
   · cases h; exact ok
-  · cases h
+  · obtain ⟨rfl,shape⟩ := h
     obtain ⟨v,hv,terms⟩ := ok
     obtain ⟨_,rfl,fields⟩ := (Data.accepts_parts (d := .product [_]) rfl).mp terms
     obtain ⟨_,rfl⟩ := List.length_eq_one_iff.mp fields.1
-    exact ⟨_,hv,rfl⟩
+    refine ⟨_,hv,rfl,?_⟩
+    rcases shape with eq | eq <;> simp [eq]
+    exact (Members.cons.mp fields).1
   · cases h; obtain ⟨v,hv,_⟩ := ok; exact ⟨rfl,by rw [hv]; rfl⟩
   · obtain ⟨rfl,_⟩ := h; obtain ⟨v,hv,_⟩ := ok; exact ⟨v,hv,rfl⟩
   · cases h; exact ⟨rfl,ok⟩

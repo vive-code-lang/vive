@@ -10,7 +10,11 @@ def Cell.slots : DataSlots Cell where
   empty := .empty
   value := .value
   ref := .localRef
-  data? | .value d => some d | _ => none
+  data?
+    | .value d => some d
+    | .payload _ item => item
+    | .boxed _ item => item.map fun d => .product [d]
+    | _ => none
   select
     | .localRef d, path => d.field path
     | .reference _ fs, path | .derived _ fs, path => fs.lookup path
@@ -36,8 +40,16 @@ theorem Cell.models (args : Slots) : Cell.slots.Models (fun cell value => cell.h
   vacant := rfl
   read := by
     intro c v d seen data
-    cases c <;> cases data
-    exact seen
+    cases c <;> try contradiction
+    case value => cases data; exact seen
+    case payload =>
+      cases data
+      obtain ⟨_,_,here,typed⟩ := seen
+      exact ⟨_,here,typed _ rfl⟩
+    case boxed i item =>
+      cases item <;> cases data
+      obtain ⟨x,root,here,typed⟩ := seen
+      exact ⟨_,here.trans root,.fields rfl rfl (by simpa using typed _ rfl)⟩
   write := fun valid => ⟨_,rfl,valid⟩
   borrow := fun valid => valid
   discard := by
@@ -153,22 +165,22 @@ private def store? (entry a : Row) (kind : StoresTo op i size)
 
 private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a op e}
   | .unpack i [d] => match kind : a[i]! with
-    | .boxed j =>
-      some ⟨[(true,(a.set! i .empty).set! d (.payload j))],⟨rfl,fun {_ s m _} h => by
+    | .boxed j item =>
+      some ⟨[(true,(a.set! i .empty).set! d (.payload j item))],⟨rfl,fun {_ s m _} h => by
         have cell := h.slot i
         rw [kind] at cell
-        obtain ⟨v,root,loc⟩ := cell
+        obtain ⟨v,root,loc,typed⟩ := cell
         exact ⟨⟨true,_,m⟩,_,by simp [runOp,liveAt_iff.mpr (loc.trans root)] <;> rfl,
-          List.mem_cons_self,(h.put i (cell := Cell.empty) rfl).put d (cell := Cell.payload j) ⟨v,root,rfl⟩,.refl⟩⟩⟩
+          List.mem_cons_self,(h.put i (cell := Cell.empty) rfl).put d (cell := Cell.payload j item) ⟨v,root,rfl,typed⟩,.refl⟩⟩⟩
     | _ => none
   | .pack d [i] => match kind : a[i]! with
-    | .payload j =>
-      some ⟨[(true,(a.set! i .empty).set! d (.boxed j))],⟨rfl,fun {_ s m _} h => by
+    | .payload j item =>
+      some ⟨[(true,(a.set! i .empty).set! d (.boxed j item))],⟨rfl,fun {_ s m _} h => by
         have cell := h.slot i
         rw [kind] at cell
-        obtain ⟨v,root,loc⟩ := cell
+        obtain ⟨v,root,loc,typed⟩ := cell
         exact ⟨⟨true,_,m⟩,_,by simp [runOp,liveAt_iff.mpr loc,List.mapM_cons] <;> rfl,
-          List.mem_cons_self,(h.put i (cell := Cell.empty) rfl).put d (cell := Cell.boxed j) ⟨v,root,root.symm⟩,.refl⟩⟩⟩
+          List.mem_cons_self,(h.put i (cell := Cell.empty) rfl).put d (cell := Cell.boxed j item) ⟨v,root,root.symm,typed⟩,.refl⟩⟩⟩
     | _ => none
   | .object (.write i x src shape) =>
     let d := Entry.Data.item shape
@@ -191,12 +203,11 @@ private def workerRule? (p : Checked) (q : CheckedProc) (entry a : Row) : (op : 
   | _ => none
 
 def classify (p : Checked) (q : CheckedProc) (entry a : Row) (op : Op) : Option {e : Edges // Rule entry a op e} :=
-  match Cell.slots.rule? p q a op with
-  | some action =>
-    some ⟨(true,action.next) :: if action.mayRefuse then [(false,a)] else [],⟨action.serial,fun {args _ m policy} h => by
+  workerRule? p q entry a op <|> do
+    let action ← Cell.slots.rule? p q a op
+    return ⟨(true,action.next) :: if action.mayRefuse then [(false,a)] else [],⟨action.serial,fun {args _ m policy} h => by
       rcases action.sound (policy := policy) (mem := m) (Cell.models args) h with ⟨_,run,next⟩ | ⟨may,run⟩
       · exact ⟨_,_,run,List.mem_cons_self,next,.refl⟩
       · exact ⟨_,a,run,by simp [may],h,.refl⟩⟩⟩
-  | none => workerRule? p q entry a op
 
 end Vive.Core.Reference.Interleaving
