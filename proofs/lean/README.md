@@ -371,7 +371,7 @@ For an existing call proof, omit the separate field count. Given `h : Restoratio
 
 For structural comparison and equality, import [`StructuralKeys.Reader.Relations`](ViveProofs/Libraries/StructuralKeys/Reader/Relations.lean) and use `relate`. If you need `inspect` or `Witness`, import [`StructuralKeys.Reader`](ViveProofs/Libraries/StructuralKeys/Reader.lean) directly. It also checks folding and hashing.
 
-To replay a few modules through the kernel, name them from the checkout root.
+To replay selected modules through the kernel, run this from the checkout root. Each `--module` adds its names to the replay.
 
 ```sh
 python3 scripts/check_lean.py --module Vive.Core.Result.Attach ViveProofs.Except
