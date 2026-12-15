@@ -659,6 +659,11 @@ A single default such as `word({book}::{item})` can use a lexical
 catalog with a selected label, or a selected catalog with a lexical
 label. The review includes the prices for those combinations.
 The report can include choices that no single call uses together.
+A caller’s column can fill a member or a hole after a literal prefix
+even when an inner statement row binds the same input. For example,
+a helper receiving that input as `key` can read `Fees::{key}`,
+`Toll_{key}::Rate` or `sizeof<Bytes_{key}>()`. The review includes
+matching members, catalogs and types visible in the helper’s file.
 An ordinary statement expands its fragment calls before binding its
 iteration columns. A declaration row around a generated worker can
 supply a fragment name. A row inside that worker can then supply a

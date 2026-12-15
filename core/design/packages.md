@@ -4494,6 +4494,9 @@ identifies a caller’s choice. The fragment can also read its own
 A default that reads `{book}::{item}` can pair a lexical catalog
 with a selected label, or the reverse. Each price appears in the
 corresponding expansion’s `constants`.
+A protected column from the caller can supply a member or a suffix
+even when a statement row binds the same input. For `Toll_{item}::Rate`,
+compare the matching `Toll_` catalogs visible to the helper.
 Signatures, typed fragment inputs, generated headers, captured roles,
 aliases and visible fields can refer to types with no exported spelling.
 `referencedTypes` reports each accessible shape under its checked identity.

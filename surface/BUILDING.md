@@ -620,6 +620,10 @@ name into a helper that uses it in a hole.
 If the helper reads `{book}::{item}`, either input can keep its
 lexical name while the other selects a column. Check `constants`
 for those prices too.
+A caller’s protected column can supply a label even inside another
+row. If a helper receives the label as `key`, check `constants`
+for `Fees::{key}` and `Toll_{key}::Rate`. For `sizeof<Bytes_{key}>()`,
+look for the matching types in the inventory.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other

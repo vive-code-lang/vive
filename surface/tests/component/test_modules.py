@@ -1029,6 +1029,37 @@ fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
             changed = request('api', path='lib.vive', source=source)
             self.assertNotEqual(report['fingerprint'], changed['fingerprint'])
 
+    def test_a_protected_caller_column_can_supply_a_label_or_suffix(self):
+        lib = """type Bytes_Other = u8[4]
+codes Toll_Other = Rate=2
+codes Fees = Other=1
+fragment Give(place dst,syntax key,
+    n:word=word(Fees::{key}),m:word=word(Toll_{key}::Rate),z:word=sizeof<Bytes_{key}>())
+  dst = n +% m +% z
+pub fragment Read(place dst,syntax S=Second)
+  static for S in [Right]
+    expand Give(dst,S)
+"""
+        call = """import lib (Read)
+type Bytes_Other = u8[99]
+codes Toll_Other = Rate=99
+codes Fees = Other=99
+pub fn run() -> dst:word
+  static for {`S`} in [Other]
+    expand Read(dst,`S`)
+"""
+        def value(source):
+            run = request('run', path='app.vive', source=call, files={'lib.vive': source}, entry='run')
+            return run['observation']['result']
+
+        self.assertEqual(value(lib), 7)
+        before = request('api', path='lib.vive', source=lib)
+        for original, edit in [('Other=1', 'Other=2'), ('Rate=2', 'Rate=3'), ('[4]', '[5]')]:
+            source = lib.replace(original, edit)
+            self.assertEqual(value(source), 8)
+            after = request('api', path='lib.vive', source=source)
+            self.assertNotEqual(before['fingerprint'], after['fingerprint'])
+
     def test_review_of_independent_defaults_keeps_both_prices_in_each_row(self):
         source = """codes Fees = A=1 B=2 C=3 D=4 East=10 West=11 North=12 South=13
 fragment Count(place out,syntax a,syntax b,syntax c,syntax d,
