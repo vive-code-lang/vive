@@ -1060,6 +1060,10 @@ directly to a Boolean slot. The [predicate proof](../Vive/Compiler/Correspondenc
 checks both operands, the unsigned comparison and where the result goes.
 It accounts for swapping the operands and reversing the test.
 Both `if high` and `guard high` test `0 < word(high)`.
+When a word receives `(state != 0) ^ (x != 0)`, each predicate
+selects 0 or 1 before the word XOR. In
+[`prefix_toggle`](../tests/integration/typed_lanes/words.vive) this lets
+the C view reader prove the size or unoptimized worker.
 For `pos := if last != 0 then count else 0` with words, a single
 selection reads `count` or `0` after testing `last`. The proof checks
 both choices and the value written to `pos`. Either arm can name

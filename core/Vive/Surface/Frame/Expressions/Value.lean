@@ -155,14 +155,7 @@ private def widthSource : Expr → Expr
 private def booleanXor (op : Token) (lhs rhs : Expr) (dest : Option String)
     (numericPeer : Option Expr := none) : Compile Bool := do
   if op.text != "^" then return false
-  let boolean := fun x => do return (← get).shapes.boolean (← numberType x)
-  let (first,second) := if lhs matches .name .. | .literal .. then (lhs,rhs) else (rhs,lhs)
-  if ← isBoolean dest then return true
-  unless ← boolean first do return false
-  -- A numeric XOR with a Boolean right operand has a numeric left operand.
-  if let some other := numericPeer then
-    if ← boolean other then return false
-  boolean second
+  (← get).shapes.booleanXor (← dest.mapM placeType).join id numberType lhs rhs numericPeer
 
 private inductive Receiver
   | number (dest expected : Option String)

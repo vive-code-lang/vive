@@ -167,6 +167,8 @@ if __name__ == '__main__':
         prove(SOURCE, name)
     prefix = SOURCE.parents[1] / 'compatibility/1.0/prefix_sum.vive'
     prove(prefix, 'prefix_sum', 'renderedWorker', 'renderedExport', 'renderedViews')
+    toggle = prove(SOURCE.parents[1] / 'typed_lanes/words.vive', 'prefix_toggle')['renderedViews']
+    assert toggle.get('profiles', {}).get('sizeOrUnoptimized', toggle)['status'] == 'proved', toggle
     prove('std.adler32', 'adler32_update', 'sourceTraversal', 'renderedWorker', 'renderedViews')
     prove(CORE / 'bench/optimizer/word-narrow/accumulators.vive', 'peak_quotient', 'renderedWorker', 'renderedViews')
     for name in ('bits_write', 'bits_write_unary'):

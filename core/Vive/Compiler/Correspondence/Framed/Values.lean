@@ -518,10 +518,8 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   else
     contextualScalar e fun expected dst => do
       if t.text == "^" then
-        let boolean := fun (x : Term) => do
-          return (← read).source.environment.shapes.boolean (← numberHint (x.toInput.typeHint true))
-        let (first,second) := if lhs.term matches .name .. | .literal .. then (lhs,rhs) else (rhs,lhs)
-        if ← dst.elim (pure false) boolPlace <||> (boolean first <&&> boolean second) then
+        let shapes := (← read).source.environment.shapes
+        if ← shapes.booleanXor (← dst.mapM typeOf).join Input.term Input.numberType lhs.toInput rhs.toInput then
           return ← receiveNumber t.toSite "bool" dst expected fun out => do
             let a ← holdBefore lhs.term (← inputSlot (lhs.toInput.pass "bool" (some "bool"))) rhs.term
             let b ← rhs.toInput.pass "bool" (some "bool")
