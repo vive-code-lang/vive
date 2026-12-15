@@ -82,7 +82,7 @@ private def fieldOrNull (key : String) : RBNode String (fun _ => Json) → Json
   | .node _ left name v right =>
     if key == name then v else if key < name then fieldOrNull key left else fieldOrNull key right
 
-@[noinline, nospecialize] private def readField (j : Json) (α : Type u) [FromJson α] (key : String) :=
+@[noinline] private def readField (j : Json) (α : Type u) [FromJson α] (key : String) :=
   fromJson? (α := α) (if let .obj tree := j then fieldOrNull key tree else .null)
 
 @[scoped csimp] private theorem readField_eq : @Json.getObjValAs? = @readField := by
