@@ -63,7 +63,7 @@ theorem Action.progress (h : Action w body env i prev (some (first,op))) (live :
   · cases eq; exact Nat.lt_succ_self _
   cases step with
   | loop _ capture _ => exact (capture.range live).1
-  | staged => exact (FamilyBody.group_bounds live).1
+  | staged => exact (FamilyBody.group_bounds live true).1
 
 def Opening (r : Rules) (codes : Codes) (body : FamilyBody) (env : InstanceScope) (i start : Nat) (rows : List ExpandedRow) :=
   if grouped body r.writer.mask i then r.piece codes body env i start rows else rows = []
