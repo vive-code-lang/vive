@@ -4876,6 +4876,13 @@ helper. The archive records the permission checked at the concrete type,
 so an [object-only caller](../../surface/tests/inference/private-numeric-generics/README.md#change-a-caller-in-a-package)
 can forward the same argument even with `--no-summaries`.
 
+For example, an unannotated `ctx:word` in `pub proc hold` can acquire
+this permission when a reachable `bridge<T>` preserves `ctx` at `word`.
+Declare `read ctx:word` if callers depend on it. A read can require the
+checker to instantiate a generic call in an unreachable block. For that
+case, `--body hold` lets an importer check the forwarding path through
+the wrapper and its private generic helpers.
+
 If `pack` cannot include an explicitly named body, it fails without
 replacing the archive. Use `./vive package signature ROOT` to list
 public names. A dependency archive must already include any body you

@@ -78,8 +78,8 @@ theorem selected_graph (ran : Core.checkPackage p env memo = .ok s) :
       | nil => simpa [Admission.specializes,m,MethodTable.preparesInstances] using special
       | cons => simp
     have plain : (unit.checked.methods.isEmpty && !(unit.checked.records.any StorageProvider.has ||
-        unit.checked.needsLogicalInstances)) = false := by
-      cases unit.checked.records.any StorageProvider.has <;> simp [visit]
+        unit.checked.maySpecializeReads || unit.checked.needsLogicalInstances)) = false := by
+      cases (unit.checked.records.any StorageProvider.has || unit.checked.maySpecializeReads) <;> simp [visit]
     simp only [Checked.methodInstances,plain,visit,Bool.false_eq_true,↓reduceIte] at got ⊢
     rw [got]
     simp [bind,Except.bind,made,pure,Except.pure]
@@ -90,7 +90,7 @@ theorem selected_graph (ran : Core.checkPackage p env memo = .ok s) :
 theorem publication_cases (ran : publicationGraph p = .ok s) :
     s = p ∨ ∃ inst visits origins,
       AdmissionInstances.prepare p inst (p.procs.map (·.decl)) = .ok (s,visits,origins) := by
-  by_cases plain : p.methods.isEmpty && !(p.records.any StorageProvider.has || p.needsLogicalInstances)
+  by_cases plain : p.methods.isEmpty && !(p.records.any StorageProvider.has || p.maySpecializeReads || p.needsLogicalInstances)
   · simp only [publicationGraph,if_pos plain] at ran
     exact Or.inl (Except.ok.inj ran).symm
   simp only [publicationGraph,if_neg plain,pure_bind] at ran

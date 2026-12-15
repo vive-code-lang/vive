@@ -173,6 +173,34 @@ def forwarded_role(work):
     invoke(caller, error="edit y")
 
 
+def forwarded_scalar(work):
+    source = """proc bridge<T>(ctx:T,other:T) ok = err =
+  return ok
+end
+pub proc hold(ctx:word,other:word) ok = err =
+  call bridge<word> ctx other ?
+  return ok
+end
+"""
+    client = """import scalars as p
+pub proc watch(read ctx:word,other:word) ok = err =
+  call p.hold ctx other ?
+  return ok
+end
+"""
+    lib = package(work, "scalars", source)
+    app = package(work, "caller", client, "scalars")
+    packed = package(work, "reader", client)
+    with (packed / "vive.toml").open("a") as f:
+        f.write('scalars={artifact="../scalars.vpkg"}\n[native]\ntrust=["scalars@1/lib.vive"]\n')
+    swap = "  locals temp:T\n  move ctx temp\n  move other ctx\n  move temp other\n"
+    for edit, error in (("", None), (swap, "requires edit")):
+        (lib / "lib.vive").write_text(source.replace("  return ok", edit + "  return ok", 1))
+        invoke(app, error=error)
+        invoke(lib, "pack", "--no-summaries", "-o", str(work / "scalars.vpkg"))
+        invoke(packed, error=error)
+
+
 def exclusive_defaults(work):
     source = """pub fn quantity(edit child:mutslice<word>, n:word=7):word
   return n
@@ -1876,7 +1904,8 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 
 if __name__ == "__main__":
-    run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports, forwarded_role, exclusive_defaults,
+    run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports,
+        forwarded_role, forwarded_scalar, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, positional_loans,
         export_promises, exposed_frame, review_shapes)

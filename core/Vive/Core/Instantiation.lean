@@ -55,6 +55,15 @@ private def calledGenerics (p : Checked) : Std.HashSet String := Id.run do
         names := names.insert name
   return if hasRoot then names else {}
 
+/-- An opaque caller needs the permissions that a public worker can
+    acquire by forwarding a scalar through an abstract input. -/
+def Checked.maySpecializeReads (p : Checked) : Bool :=
+  let calls := deferredIndex fun _ =>
+    if p.procs.any (fun q => !q.decl.isPrivate && q.code.any (· matches .step (.call ..) ..))
+    then calledGenerics p else {}
+  p.procs.any fun q => !q.decl.params.isEmpty && q.decl.args.any (abstractInput q.decl) &&
+    calls.get.contains q.decl.name
+
 /-- Collect scalar reads, including literals, projections and shared actuals.
     An arena can require a read check in the worker even if the caller can edit it. -/
 private def readDemands (q : CheckedProc) (arena : Option StorageInputs.Arenas := none) : List (ProcInstance × Nat) :=

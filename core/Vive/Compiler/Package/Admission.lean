@@ -47,7 +47,7 @@ def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result 
   -- The admitted instances carry the scalar read permissions and provider
   -- grants that object-only callers cannot reconstruct from abstract bodies.
   if let some graph := prepared then return graph
-  let ordinary := p.records.any StorageProvider.has || p.needsLogicalInstances
+  let ordinary := p.records.any StorageProvider.has || p.maySpecializeReads || p.needsLogicalInstances
   if p.methods.isEmpty && !ordinary then return p
   let instances ← p.methodInstances (visitOrdinary := ordinary)
   let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
