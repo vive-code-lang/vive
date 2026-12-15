@@ -4,7 +4,7 @@ import Vive.Core.Check.Names
 import ViveProofs.Cost.Cache.Formals
 
 /-! Inputs read by the body worklist. The transfer scope can observe
-    records and the formal slots, windows and exits of direct callees.
+    records and the slots, input modes, windows and exits of direct callees.
     Changes to unrelated procedure implementations are invisible. -/
 namespace ViveProofs.Cost.Cache.Reads
 
@@ -23,6 +23,7 @@ def target : Instr → Option String
 def raw (d : Proc) : Proc :=
   {(default : Proc) with
     name := d.name, args := d.args, locals := d.locals,
+    valueInputs := d.valueInputs, requiredReadOnly := d.requiredReadOnly,
     yes := d.yes,no := d.no,childWindows := d.childWindows}
 
 def frame (d : Proc) := if named d then raw (Admission.header d) else raw d
@@ -64,6 +65,11 @@ private theorem lookup {x y : Result Proc} {f g : Proc → Result α} (eq : x.ma
     change f x = g y
     rw [same x,trim x,trim y,Except.ok.inj eq]
 
+private theorem reads_eq :
+    ScalarInputs.readsLent p (Admission.header d) ty (formal v) = ScalarInputs.readsLent p d ty v := by
+  simp only [ScalarInputs.readsLent,args_eq,List.findIdx_eq_getD_findIdx?,List.findIdx?_map,List.length_map]
+  rfl
+
 theorem transfer_eq (h : Similar a b) (calls : LookupEq a.program b.program (name op)) :
     Check.transfer a pc held s op = Check.transfer b pc held s op := by
   rcases a with ⟨⟨rs,procs,methods⟩,d,slots,notes⟩
@@ -88,7 +94,7 @@ theorem transfer_eq (h : Similar a b) (calls : LookupEq a.program b.program (nam
       have ori (v : Slot) : (formal v).origins = v.origins := rfl
       have head_ : (v.args.map formal).head?.any (·.name == (formal arg).name) = v.args.head?.any (·.name == arg.name) := leading
       cases h : arg.origins
-      · simp only [Prod.map,id_eq,ori,h,mutable_eq,live_eq,head_,windows_eq] <;> rfl
+      · simp only [Prod.map,id_eq,ori,h,mutable_eq,live_eq,reads_eq,head_,windows_eq] <;> rfl
       · simp only [Prod.map,id_eq,ori,h,mutable_eq,live_eq,loan_eq valid called h] <;> rfl
 
 structure Compatible (p q : Program) (code : Array Instr) : Prop where
