@@ -365,7 +365,7 @@ def pinInput (s : State) (e : Expr) (ty : Core.Ty) : Bool :=
 
 /-- The draft inferred constructor arguments after unfolding aliases. A
     field could match at storage level while supplying a different key. -/
-def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
+def constructor (hint : Expr → Compile String) (t : Token) (inferred packing : Bool)
     (result : String × List (Expr × String)) : Compile Unit := do
   let ctx ← get
   applicationTarget t t.text
@@ -381,7 +381,8 @@ def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
     inferredField hint e field
     if field.contains '<' then
       let some stored := ctx.calls.storageType? field | continue
-      if pinInput ctx e stored then
+      -- A nested hint can be provisional. Only packing commits the peer key.
+      if packing && pinInput ctx e stored then
         pin := true
         continue
       let raw : Core.TypeScope := {}

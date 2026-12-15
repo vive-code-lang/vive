@@ -48,6 +48,10 @@ static for name K Size in [byte_result u8 u16, half_result u16 word]
     out := 0
     expand Forward tag saved out
     return out
+variant Reading<T> = Empty | Full item:T derive copy forget
+record Row<T> item:T derive copy forget
+record Layer<T> row:Row<T> derive copy forget
+fn first_item<T>(x:Layer<T>):T => x.row.item
 record Entry<T> pair:Pair<T> value:T derive copy forget
 fn width<T>(item:T):word => sizeof<T>()
 fn forward<T>(x:T):T => x
@@ -57,13 +61,14 @@ fn selected_width(flag:bool):word
   item := Entry(if flag then Pair(x,x) else Pair(255,255),255).value
   second := Entry((if flag then Pair(x,x) else Pair(255,255))?,255).value
   guard width(item)? == 8 && width(second)? == 8
+  chosen:Reading<word> := first_item(Layer(Row(if flag then Full(7) else Empty())))?
+  guard word(chosen.tag) == word(flag)
   return size_at(.(x,x),forward(255)?)?
 
 record Tagged<T> tag:Mark<T> value:T derive copy forget
 record Measure<I> small large:Mark<I> value:I derive copy forget
 record Batch<I> first last:Mark<I>[1] value:I derive copy forget
 record Paired<I> first last:Pair<Mark<I>> value:I derive copy forget
-variant Reading<T> = Empty | Full item:T derive copy forget
 record Sample<I> first last:Reading<Mark<I>> value:I derive copy forget
 fn loan<T>(x:&T):&T@x => &x
 record Raw tag:u8 value:u8 derive copy forget
