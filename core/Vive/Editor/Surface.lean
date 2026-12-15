@@ -34,17 +34,43 @@ private def presentSignature (s : Surface.Driver.SignatureInfo) : Presentation :
 def Symbol.signature (s : Symbol) (info : Thunk Surface.Driver.SignatureInfo) : Symbol :=
   {s with presentation := presentSignature info.get}
 
+@[inline] def startsName (key : String) :=
+  let c := key.front
+  c.isAlpha || c == '_' || c == '`'
+
+def Document.wordIn? (d : Document) (site : Lean.Lsp.Range) :=
+  (d.row (site.start.line+1)).find? fun t => startsName t.text && contains site (d.start t)
+
+-- A bare label before a colon is literal. Other words can bind a parameter.
+def expandPlace (env : Surface.Frame.Substitution.Bindings) (t : Token) (label : Bool) :=
+  if t.text.contains '{' then {t with text := Surface.Frame.Substitution.text t.text env}
+  else if label then t else
+    match env[t.text]? with
+    | some text => {t with text}
+    | none => t
+
+/-- Use one worker's substitutions for both the callee and its operands.
+    Apply them to the current buffer even while an edit is unfinished. -/
+private def Index.signatureRow (i : Index) (d : Document) (line : Nat) : Array Token :=
+  let row := d.row line
+  match i.templates.get[line]? with
+  | none => row
+  | some env =>
+    let terms := Surface.Frame.rowTemplate row
+    terms.mapIdx fun j t => expandPlace env t
+      (terms[j+1]?.any (·.text == ":") || (j > 0 && terms[j-1]!.text == "."))
+
 private structure ArgumentSites where
   cursor : Surface.Cursor
   args : Array (Position × Surface.Expr)
 
 open Surface in
-private def Document.argumentSites? (d : Document) (p : Position) (site : OpenCall) : Option ArgumentSites := do
+private def Document.argumentSites? (d : Document) (p : Position) (site : OpenCall) (rowAt : Nat → Array Token) : Option ArgumentSites := do
   let head := Identifier.short site.name
   let mut raw := #[site.paren.toSite.token head, site.paren]
   let mut depth := 0
   for l in [site.paren.line:p.line+2] do
-    for t in d.row l do
+    for t in rowAt l do
       if l == site.paren.line && t.column ≤ site.paren.column then continue
       if t.text == ")" then
         if depth == 0 then break
@@ -99,17 +125,28 @@ private def ArgumentSites.parameter? (a : ArgumentSites) (i : Index) (p : Positi
   mapped.findIdx? Prod.fst
 
 def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do
-  let site ← i.doc.openCall p
-  let callee ← i.resolveCall? site.callee site.name <|> previous.bind (·.resolveCall? site.callee site.name)
+  let checked := if i.error.isSome then previous.getD i else i
+  let current := checked.signatureRow i.doc (p.line+1)
+  let rowAt := fun line => if line == p.line+1 then current else checked.signatureRow i.doc line
+  let site ← i.doc.openCall p (rowAt := rowAt)
+  -- A supplied short name can select a different sibling in each worker.
+  -- Use the same binding as definition lookup at the shared spelling.
+  let generated := checked.templates.get.contains site.callee.line
+  let sibling : Option Callee := do
+    guard (generated && !checked.families.isEmpty)
+    let word ← i.doc.wordIn? (i.doc.span (site.callee,site.callee))
+    let s ← checked.localKind? .function (i.doc.start word) (i.doc.nameAt word).1
+    guard (s.location.any (·.uri == i.doc.uri))
+    return {key := s.target, symbol := s}
+  let callee ← sibling <|> i.resolveCall? site.callee site.name <|> previous.bind (·.resolveCall? site.callee site.name)
   let mut s := callee.symbol
   let mut active := site.argument
-  let checked := if i.error.isSome then previous.getD i else i
   let calls := checked.calls
   if let some c := calls.find? callee.key then
-    let sites := i.doc.argumentSites? p site
+    let sites := i.doc.argumentSites? p site rowAt
     let physical := site.explicit
     if physical then
-      let info := Surface.Driver.frameSignatureInfo calls site.name c i.typeNames
+      let info := Surface.Driver.frameSignatureInfo calls (if generated then callee.key else site.name) c i.typeNames
       s := s.signature (.pure {info with kind := "physical"})
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then

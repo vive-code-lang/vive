@@ -155,6 +155,7 @@ def session(work):
     frame = "  invoke score(seed 2 3, right.y: 4, value: result, code: why)?"
     bundle = "fn bundle(..a:Pair, ..b:Pair) => score(..a, ..b, y: 6, 5)?"
     method = "  if try invoke Box_n(task.item, value: v, code: why)"
+    indexed = "  fn get{k}(boxes:Box[1],step{k}:word):word => step{k} +% step{k} +% boxes[0].n(3)?"
     open_file("groups", "places: word\nsignature Pair x y\n"
               "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
               "  if left.x == 0 fail 9\n  return left.x +% right.y +% fee\n"
@@ -163,7 +164,8 @@ def session(work):
               "fn Box_n(box:Box, fee=2) -> value ! code\n"
               "  if box.n == 0 fail 8\n  return box.n +% fee\n"
               f"fn fetch(..task:Work):word\n{method}\n"
-              "    boxes:Box[1] := [task.item]\n    return boxes[0].n(3)?\n  return why\n")
+              "    boxes:Box[1] := [task.item]\n    return boxes[0].n(3)?\n  return why\n"
+              f"static for k in [1 2]\n{indexed}\n")
     ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
     ask(87, "signatureHelp", "groups", 7, frame.index("why"))
     ask(88, "signatureHelp", "groups", 8, bundle.index("6"))
@@ -176,6 +178,7 @@ def session(work):
     ask(95, "signatureHelp", "groups", 16, method.index("why"))
     ask(96, "signatureHelp", "groups", 18, len("    return boxes[0].n("))
     ask(97, "references", "groups", 12, len("fn "), context={"includeDeclaration": False})
+    ask(116, "signatureHelp", "groups", 21, indexed.index("3"))
     row = "  return id.read_id()? +% x.read()?"
     open_file("ids", "places: word\ndomain ID = word\n"
               "fn ID_read(x:ID):word => word(x) +% 3\nfn word_read(x:word) => x +% 7\n"
@@ -399,7 +402,8 @@ pub fn caller(prefix:word) -> n:word
     assert values[95]["activeParameter"] == 3, values[95]
     assert values[96]["activeParameter"] == 1, values[96]
     assert len(values[96]["signatures"][0]["parameters"]) == 2, values[96]
-    assert {r["range"]["start"]["line"] for r in values[97]} == {16, 18}, values[97]
+    assert values[116] == values[96]
+    assert {r["range"]["start"]["line"] for r in values[97]} == {16, 18, 21}, values[97]
     assert [values[n]["range"]["start"]["line"] for n in (98, 99)] == [2, 3]
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4

@@ -14,10 +14,6 @@ open Surface (Token)
 
 private abbrev Spellings := Std.HashMap String (Token × Bool)
 
-@[inline] private def startsName (key : String) :=
-  let c := key.front
-  c.isAlpha || c == '_' || c == '`'
-
 /-- Prefer an explicit declaration to an earlier use of the same spelling. -/
 private def remember (names : Spellings) (t : Token) (typed : Bool) (word := t) : Spellings :=
   if !startsName word.text then names else
@@ -242,17 +238,6 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
       else sites := sites.push ⟨alias,i.doc.span (owner,owner)⟩
     return (sites,builtins)
   {i with sites := .pure ⟨sites.foldl Bindings.push i.locals,i.computed,builtins⟩}
-
-private def Document.wordIn? (d : Document) (site : Range) :=
-  (d.row (site.start.line+1)).find? fun t => startsName t.text && contains site (d.start t)
-
--- A bare label before a colon is literal. Other words can bind a parameter.
-private def expandPlace (env : Surface.Frame.Substitution.Bindings) (t : Token) (label : Bool) :=
-  if t.text.contains '{' then {t with text := Surface.Frame.Substitution.text t.text env}
-  else if label then t else
-    match env[t.text]? with
-    | some text => {t with text}
-    | none => t
 
 private def Index.authored (i : Index) (d : Document) (s : Symbol) (word : Token) (span : Range)
     (resolved := "") :=
@@ -830,10 +815,10 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
   let fields := if layouts.isEmpty then members else members.insert "bytes" layouts
   -- Join catalogs by their physical IDs, independently of any type
   -- or slot using the same name.
-  let templates : Thunk (Std.HashSet Nat) := match expansion origin with
+  let templates : Thunk (Std.HashMap Nat Surface.Frame.Substitution.Bindings) := match expansion origin with
     | none => index.templates
     | some e => Thunk.mk fun _ => e.sites.foldl (init := {}) fun acc site =>
-        if !generated site || site.file.getD origin != origin then acc else acc.insert site.number
+        if !generated site || site.file.getD origin != origin then acc else acc.insertIfNew site.number site.caller
   let codes := if catalogs.isEmpty then index.codes else {
     rows
     names := codes.fold (fun m key id => catalogs[id]?.elim m (m.insert key)) index.codes.names

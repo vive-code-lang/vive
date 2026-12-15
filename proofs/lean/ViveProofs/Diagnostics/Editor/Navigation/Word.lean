@@ -71,11 +71,11 @@ theorem before_exact (d : Document) (origin : d = Document.parse path text) (pos
   refine ⟨j,n,getElem?_pos ts n hn,chain,first,?_⟩
   simp only [Parser.Operands.render,String.join,List.foldl_map,List.foldl_append,List.foldl_cons,
     List.foldl_nil,Vive.Surface.Frame.symbolText]
-  unfold Document.nameAt
+  unfold Document.nameAt pathName
   rw [here]
   dsimp only
   rw [index_of r hn]
-  change (if j == n then _ else _) = _
+  change ((if j == n then _ else _), doc.start (if j == n then _ else _)) = _
   split
   · rename_i h
     have eq := eq_of_beq h

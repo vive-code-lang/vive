@@ -234,7 +234,7 @@ codes t = First=u8.max max=3
     helper = "fn inspect(..Page2):word => n"
     pair = "fn sum(..a.Left, ..tail:a.Right):word => n +% tail.n"
     inputs = "  pub signature Inputs{k}(value{k}:word)"
-    worker = "  fn read{k}(..Inputs{k},extra{k}:word):word => value{k} +% extra{k}"
+    worker = "  fn read{k}(..Inputs{k},pad:word=1,extra{k}:word=2):word => value{k} +% extra{k}"
     relay = "  fn relay{k}<T:integer>(seed:T):word => read{k}(value{k}:word(seed),extra{k}:0)?"
     pick = "fn pick():word => read2(value2:1,extra2:2)? +% relay1<word>(seed:1)? +% relay2<word>(seed:2)?"
     (project / "pages.vive").write_text(f"module pages\nstatic for k in [1 2]\n{page}\n{helper}\n"
@@ -273,6 +273,7 @@ pub fn marker [checked]:a.Use => Cell[0]
         ask(15, "references", "pages", 8, pick.rindex("seed"), context={"includeDeclaration": False}),
         ask(16, "definition", "pages", 7, relay.index("read")),
         ask(17, "references", "middle", 13, load.index("Source"), context={"includeDeclaration": True}),
+        ask(19, "signatureHelp", "pages", 7, relay.index(":0") + 1),
         message("shutdown", id=18), message("exit"),
     ]
     for values in both_modes(stream):
@@ -294,6 +295,8 @@ pub fn marker [checked]:a.Use => Cell[0]
                               location("pages", 8, pick, "value2")], values[14]
         assert [r["range"]["start"] for r in values[15]] == [at(7, relay.rindex("seed")), at(8, pick.rindex("seed"))]
         assert values[16] == location("pages", 6, worker, "read{k}")
+        assert values[19]["activeParameter"] == 2
+        assert values[19]["signatures"][0]["parameters"][2]["label"].startswith("extra")
         uses = [values[10], values[11], location("middle", 13, load, "a.Source{k}")]
         assert len(values[17]) == len(uses) and all(site in values[17] for site in uses), values[17]
 

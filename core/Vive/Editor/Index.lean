@@ -166,8 +166,8 @@ structure Index where
   families : Std.HashMap String Symbols := {}
   /-- Each imported path selects one provider over its entire authored span. -/
   modulePaths : Std.HashMap Position Binding := {}
-  /-- Authored rows shared by generated workers. -/
-  templates : Thunk (Std.HashSet Nat) := .pure {}
+  /-- Bindings from the first expansion of each generated row. -/
+  templates : Thunk (Std.HashMap Nat Surface.Frame.Substitution.Bindings) := .pure {}
   lowered : Thunk BodySites := .pure {}
   error : Option String := none
   codes : Catalogs := {}

@@ -104,13 +104,18 @@ def pathStart (row : Array Token) : Nat → Nat
     | 0 => 0
     | i+1 => if nameToken row[i]! then pathStart row i else i+1
 
+@[inline] def pathName (row : Array Token) (n : Nat) (part : String) : String × Nat :=
+  let j := pathStart row n
+  let name := if j == n then part else
+    let base := row.foldl (fun s u => s ++ u.unquoted.text) "" (start := j) (stop := n)
+    base ++ part
+  (name,j)
+
 /-- Keep source coordinates while matching decoded components. -/
 def Document.nameAt (d : Document) (t : Token) (part := t.unquoted.text) (row := d.row t.line) : String × Position :=
   let n := Analysis.partitionPoint row (·.column < t.column)
-  let j := pathStart row n
-  if j == n then (part,d.start t) else
-    let base := row.foldl (fun s u => s ++ u.unquoted.text) "" (start := j) (stop := n)
-    (base ++ part,d.start row[j]!)
+  let (name,j) := pathName row n part
+  (name,d.start (if j == n then t else row[j]!))
 
 /-- A parenthesized value can itself receive a selector. -/
 def receiverStart? (row : Array Token) (stop : Nat) : Option Nat := do
@@ -146,12 +151,13 @@ structure OpenCall where
 
 /-- Find the innermost open call, skipping balanced argument expressions
     and optional concrete type arguments. -/
-def Document.openCall (d : Document) (p : Position) (inserted : Option Token := none) : Option OpenCall := do
+def Document.openCall (d : Document) (p : Position) (inserted : Option Token := none)
+    (rowAt : Nat → Array Token := d.row) : Option OpenCall := do
   let mut nesting := 0
   let mut argument := 0
   let mut target := inserted
   for line in [:p.line+1] do
-    let row := d.row (p.line+1-line)
+    let row := rowAt (p.line+1-line)
     let stop := if line == 0 then Analysis.partitionPoint row (fun t => d.start t < p) else row.size
     for j in [:stop] do
       let t := row[stop-1-j]!
@@ -161,11 +167,9 @@ def Document.openCall (d : Document) (p : Position) (inserted : Option Token := 
           if t.text == "<" then nesting := nesting - 1
         else
           guard (nameToken t)
-          let (name,point) := d.nameAt t
-          let head := if name.startsWith "." then (d.receiverBounds? point).map (fun (j,_) => row[j]!.column) else none
-          let start := head.getD (if point == d.start t then t.column else (d.map.site (Document.offset d.map point)).column)
-          let prior := row.findRev? (·.column < start)
-          let explicit := prior.any (·.text == "invoke")
+          let (name,first) := pathName row (stop-1-j) t.unquoted.text
+          let start := if row[first]!.text == "." then (receiverStart? row first).getD first else first
+          let explicit := start > 0 && row[start-1]!.text == "invoke"
           return ⟨name,t,paren,argument,explicit⟩
       else
         match t.text with
