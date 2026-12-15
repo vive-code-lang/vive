@@ -57,7 +57,9 @@ def neutral (records : List Record) (d : Proc) (s : Slot) : Prop :=
   Foreign.Retained d s ∨ disposable records (.data (Composition.layout records s.ty)) = true
 
 instance (records d s) : Decidable (neutral records d s) := by
-  unfold neutral Foreign.Retained; infer_instance
+  unfold neutral Foreign.Retained
+  rw [or_comm]
+  infer_instance
 
 private theorem empty_input {j : Nat} (a : Asset) (inputs : Composition.Inputs records d args)
     (formal : d.args[j]? = some s) (light : disposable records (.data (Composition.layout records s.ty)) = true) :

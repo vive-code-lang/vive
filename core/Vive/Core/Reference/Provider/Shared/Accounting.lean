@@ -13,7 +13,11 @@ def Eligible (records : List Record) (d : Proc) : Prop :=
     (port? d).map (·.position) = some i.val
 
 instance (records : List Record) (d : Proc) : Decidable (Eligible records d) := by
-  unfold Eligible; infer_instance
+  let slots := d.args.toArray
+  have arg (i : Fin d.args.length) : d.args[i] = slots[i.val]'(by simp [slots]) := by simp [slots]
+  unfold Eligible
+  simp only [arg]
+  infer_instance
 
 def covered (p : Checked) :=
   p.procs.all fun q => q.decl.nativeLeaf.isNone || decide (Eligible p.records q.decl)

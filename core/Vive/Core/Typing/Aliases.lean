@@ -105,6 +105,14 @@ private structure Reader where
 private def retained (active : String → Nat → Bool) (inputs : Shared) (q : CheckedProc) : Reader :=
   let args := deferredIndex fun _ => q.decl.args.toArray
   let edits := deferredIndex fun _ => Std.HashSet.ofList (q.code.toList.flatMap (affected inputs args.get.size))
+  let masks := deferredIndex fun _ => q.decl.withExitMasks args.get.size Prod.mk
+  letI (i : Nat) (s : Slot) : Decidable (ProviderKeeps q.decl i s) := by
+    unfold ProviderKeeps
+    split
+    · infer_instance
+    · change Decidable (s.ty.isView ∨ (s.live ∧ masks.get.1 s.name ∧ masks.get.2 s.name))
+      infer_instance
+    · infer_instance
   ⟨fun key => args.get[key.2]?.any fun s => decide (ProviderKeeps q.decl key.2 s) &&
     ((!s.ty.isView && !edits.get.contains key.2) || decide (BodyKeeps q active inputs key s))⟩
 

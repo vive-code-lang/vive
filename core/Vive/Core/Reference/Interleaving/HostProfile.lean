@@ -19,7 +19,12 @@ def Routed (d : Proc) (positions : List Nat) (windows : List CallWindow) : Prop 
   positions.length = d.args.length ∧ Provider.ByteEdits d windows ∧ ∀ i : Fin d.args.length,
     (d.args[i].ty matches .buf _) → positions.count positions[i.val]! = 1 ∧ ∀ w ∈ windows, w.position ≠ i.val
 
-instance (d xs ws) : Decidable (Routed d xs ws) := by unfold Routed; infer_instance
+instance (d xs ws) : Decidable (Routed d xs ws) := by
+  let slots := d.args.toArray
+  have arg (i : Fin d.args.length) : d.args[i] = slots[i.val]'(by simp [slots]) := by simp [slots]
+  unfold Routed
+  simp only [arg]
+  infer_instance
 
 def Links (p : Checked) (names : List String) (caller : Proc) : Instr → Bool
   | .step (.call name _ xs ws) .. =>
