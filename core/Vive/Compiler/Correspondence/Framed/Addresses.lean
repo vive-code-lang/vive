@@ -66,25 +66,26 @@ abbrev At (inv : Invocation) (program : Frame.Order.Program) (sig : ChildForward
   inv.Argument sig formal pos slot ∧ (∃ owner, Stored program source owner slot) ∧ slot < width ∧
     ∀ w ∈ inv.windows, w.position ≠ pos
 
-def denotes (inv : Invocation) (program : Frame.Order.Program) (sig : ChildForward.Signature) (width : Nat)
+def denotes (inv : Invocation) (program : Frame.Order.Program) (positions : inv.Positions sig) (width : Nat)
     (source : String × List String) (formal : String) : Bool :=
-  match inv.argument sig formal,ownerSlot program.script source.1 with
-  | .ok (j,k),.ok (.reg owner) =>
+  match positions.get formal,ownerSlot program.script source.1 with
+  | .ok ⟨(j,k),_⟩,.ok (.reg owner) =>
     match FieldLoan.locate program owner source.2 with
     | .ok (slot,⟨false,[]⟩) => decide (slot = k ∧ k < width ∧ ∀ w ∈ inv.windows, w.position ≠ j)
     | _ => false
   | _,_ => false
 
-theorem denotes_place {program : Frame.Order.Program} (h : denotes inv program sig width source formal = true) :
+theorem denotes_place {program : Frame.Order.Program} {positions : Invocation.Positions inv sig}
+    (h : denotes inv program positions width source formal = true) :
     ∃ pos slot, At inv program sig width source formal pos slot := by
   unfold denotes at h
   split at h
-  · rename_i pos k owner arg origin
+  · rename_i pos k hit owner arg origin
     split at h
     · rename_i slot layout
       obtain ⟨eq,rest⟩ := of_decide_eq_true h
       subst slot
-      exact ⟨pos,k,Invocation.position arg,⟨owner,origin,layout⟩,rest⟩
+      exact ⟨pos,k,hit,⟨owner,origin,layout⟩,rest⟩
     · contradiction
   · contradiction
 
@@ -106,12 +107,12 @@ abbrev Borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (
   ∃ pos slot, inv.Argument sig formal pos slot ∧ (∀ w ∈ inv.windows, w.position ≠ pos) ∧
     Custody.Owned p q inv.pc slot place.1 (some (.loan,place.2))
 
-def borrowed (inv : Invocation) (pcs : Frame.Order.Positions p q) (sig : ChildForward.Signature)
+def borrowed (inv : Invocation) (pcs : Frame.Order.Positions p q) (positions : inv.Positions sig)
     (place : String × List String) (formal : String) : Result (PLift (Borrowed inv p q sig place formal)) := do
-  let ⟨(pos,slot),hit⟩ ← Result.attach (inv.argument sig formal)
+  let ⟨(pos,slot),hit⟩ ← positions.get formal
   if plain : ∀ w ∈ inv.windows, w.position ≠ pos then
     let proof ← Custody.check pcs inv.pc slot place.1 (some (.loan,place.2))
-    return ⟨pos,slot,Invocation.position hit,plain,proof.down⟩
+    return ⟨pos,slot,hit,plain,proof.down⟩
   throw "unexpected window on a reference"
 
 def named (p : Frame.Order.Program) (place : String × List String) :=
@@ -128,23 +129,23 @@ theorem origin (h : named p path) : ∃ owner leaf, Stored p path owner leaf := 
   exact ⟨_,_,by assumption,by assumption⟩
 
 /-- Check the uncut literal at the argument position of the prepared call. -/
-def literalAt (inv : Invocation) (q : CheckedProc) (sig : ChildForward.Signature) (x : NamedInput) (text : String) : Bool :=
-  match inv.argument sig x.formal, ByteLiterals.decode text with
-  | .ok (pos,slot), .ok data =>
+def literalAt (inv : Invocation) (q : CheckedProc) (positions : inv.Positions sig) (x : NamedInput) (text : String) : Bool :=
+  match positions.get x.formal, ByteLiterals.decode text with
+  | .ok ⟨(pos,slot),_⟩, .ok data =>
     x.actual == text && inv.windows.all (·.position != pos) &&
       (q.decl.slots[slot]?.bind Slot.byteLiteral).any fun b => b.linked.isNone && b.data == data
   | _, _ => false
 
-abbrev Matches (plan : InvocationPlan) (inv : Invocation) (pcs : Frame.Order.Positions p q) :=
+abbrev Matches (plan : InvocationPlan) (inv : Invocation) (pcs : Frame.Order.Positions p q) (positions : inv.Positions plan.signature) :=
   ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs,
-    (literal? pair.1).all (literalAt inv q plan.signature pair.2) = true ∧
+    (literal? pair.1).all (literalAt inv q positions pair.2) = true ∧
     (direct p.script plan.arguments.scope pair.1).all (named p) = true ∧
     (pair.2.grant?.isNone = true → (direct p.script plan.arguments.scope pair.1).all (fun place => key place == pair.2.actual &&
-      (if borrows p plan.signature pair.1 pair.2 then (borrowed inv pcs plan.signature place pair.2.formal).isOk
-       else denotes inv p plan.signature q.decl.slots.length place pair.2.formal)) = true)
+      (if borrows p plan.signature pair.1 pair.2 then (borrowed inv pcs positions place pair.2.formal).isOk
+       else denotes inv p positions q.decl.slots.length place pair.2.formal)) = true)
 
 abbrev Valid (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :=
-  ∃ pcs : Frame.Order.Positions p q, Matches plan inv pcs
+  ∃ pcs : Frame.Order.Positions p q, Matches plan inv pcs (inv.positions plan.signature)
 
 theorem Valid.stored {plan : InvocationPlan} (valid : Valid plan inv p q) {k : Nat}
     (source : plan.arguments.expanded[k]? = some term) (explicit_ : direct p.script plan.arguments.scope term = some path) :
@@ -182,7 +183,7 @@ theorem Valid.loan {plan : InvocationPlan} {place : String × List String} (vali
   obtain ⟨pcs,valid⟩ := valid
   have check := (valid _ pair).2.2 plain
   simp [edit,shared] at check
-  cases h : borrowed inv pcs plan.signature place x.formal with
+  cases h : borrowed inv pcs (inv.positions plan.signature) place x.formal with
   | ok loan => exact loan.down
   | error _ => simp [h,Except.isOk,Except.toBool] at check
 

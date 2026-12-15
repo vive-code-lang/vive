@@ -39,12 +39,13 @@ def Complete (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program
   Valid plan inv p q ∧ (∀ e ∈ plan.arguments.expanded, Protected plan.arguments.scope p q e) ∧
   Grants.All plan inv p q
 
-def check (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q) :
+def check (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
+    (positions : inv.Positions plan.signature) (selected : positions = inv.positions plan.signature) :
     Result (PLift (Complete plan inv p q)) :=
-  if valid : Matches plan inv sites.pcs then do
+  if valid : Matches plan inv sites.pcs positions then do
     let ready ← Certification.all (protect plan.arguments.scope p q) plan.arguments.expanded
-    let grants ← Grants.check plan inv sites
-    return ⟨⟨sites.pcs,valid⟩,ready.down,grants.down⟩
+    let grants ← Grants.check plan inv sites positions
+    return ⟨⟨sites.pcs,selected ▸ valid⟩,ready.down,grants.down⟩
   else .error "changed an edited or moved place in the invocation"
 
 end Vive.Compiler.Correspondence.Framed.Address

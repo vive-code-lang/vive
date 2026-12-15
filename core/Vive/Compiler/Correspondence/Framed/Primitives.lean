@@ -132,9 +132,11 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
   let args ← callee.evaluate given (results := results) (separate := separate) (complete := outputs?.isSome)
   let row := args.val.inputs.map fun x => (x.formal,x.bounds?.getD x.slot)
   let frame ← match outputs? with
-    | none => CallFrame.prepare site callee.signature args.val.row none none []
+    | none => do
+      let frame ← CallFrame.prepare site callee.signature args.val.row none none []
+      pure {frame with inputs := .ofList row}
     | some outputs => CallFrame.physical site callee.signature row outputs
-  args.val.dispatch site edge (callee.directCall site args.val {frame with inputs:=row} · kind outputs?.isSome writes)
+  args.val.dispatch site edge (callee.directCall site args.val frame · kind outputs?.isSome writes)
 
 def Callee.inputAt (c : Callee) (env : Environment) (site : Site) (f : Source.Formal)
     (arg : Surface.Frame.CallOperand) :=

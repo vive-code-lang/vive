@@ -832,7 +832,7 @@ fn caller val n:Tick -> out
   let some r := x.read? | throw (IO.userError "missing first read")
   let late := {x with read? := some {r with first := site.first}}
   let pcs ← IO.ofExcept (Frame.Order.certify (Frame.Expansion.source b) q)
-  if (Framed.Invocation.all pcs inv site.signature [late]).isOk then
+  if (Framed.Invocation.all pcs inv site.signature (inv.positions site.signature) [late]).isOk then
     throw (IO.userError "accepted a lexical read after the second operand's edit")
   let early := {site with success := beforeIssue site.success}
   if (Framed.CallOutputs.check early checks inv).isOk then
@@ -1023,10 +1023,10 @@ private def poolRange : IO Unit := do
   let wrong := q.withCode (q.code.map fun ins => match ins with
     | .step (.restore ..) next _ => .jump next
     | _ => ins)
-  let args := site.arguments.expanded.zip site.arguments.inputs
   let source := Frame.Expansion.source b
-  let positions ← IO.ofExcept (Frame.Order.certify source wrong)
-  if (Framed.Grants.inputs site inv (.ofPositions positions (.prepare source wrong)) args).isOk then
+  let pcs ← IO.ofExcept (Frame.Order.certify source wrong)
+  let sites := Framed.Indexed.Sites.ofPositions pcs (.prepare source wrong)
+  if (Framed.Grants.check site inv sites (inv.positions site.signature)).isOk then
     throw (IO.userError "lost restoration of the full pool loan")
 
 def ProgramTests.programs : IO Unit := do

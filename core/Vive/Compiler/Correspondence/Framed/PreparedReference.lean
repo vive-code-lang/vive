@@ -10,11 +10,12 @@ open Frame (Lifetime)
 /-- The caller can lend a captured value of the referent type.
     Forwarding or explicitly issuing a loan already supplies the reference. -/
 def byReference (s : Frame.Script) (slot : Nat) (place : String) (access : InputAccess) : Bool :=
-  let target : Option Ty := s.frame.slots[slot]?.map (·.ty)
+  let slots := s.publicSlots.get.val.slots
+  let target : Option Ty := slots[slot]?.map (·.ty)
   match access, target with
   | some (.field,_), some (.ref _) => true
   | none, some (.ref elem) => match Capture.operand s place with
-    | .ok (.reg src) => s.frame.slots[src]?.any (·.ty == elem)
+    | .ok (.reg src) => slots[src]?.any (·.ty == elem)
     | _ => false
   | _,_ => false
 
@@ -35,6 +36,10 @@ abbrev Prepared (p : Frame.Order.Program) (q : CheckedProc) (pc slot src : Nat) 
     let lent := loan p.script pc slot src
     lent.Available p q (.selected .loan {}) ∧ {lent with saved := .reg src}.Available p q
   else src = slot
+
+/-- Only reference arguments need the saved loan's lifetime. -/
+instance (pc slot src : Nat) (ref : Bool) : Decidable (Prepared p q pc slot src ref) := by
+  cases ref <;> simp only [Prepared, Bool.false_eq_true, ↓reduceIte] <;> infer_instance
 
 private theorem held {l : Lifetime} (h : l.Available p q mode)
     (visit : Capture.Record p q policy initial out events l.stop seen) :

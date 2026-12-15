@@ -168,6 +168,13 @@ pub fn caller(x:Label<f32>) -> result:word
         self.source.write_text("pub proc caller ( edit x:word ) ok = err =\n" + body + "  return ok\nend\n")
         self.check_proofs("renderedWorker", "renderedViews")
 
+    def test_wide_logical_call(self):
+        names = [f"x{i}" for i in range(8192)]
+        frame = f"({' '.join(names)}:word):word"
+        self.source.write_text(f"fn worker{frame} => {names[-1]}\n"
+                               f"pub fn caller{frame} => worker({','.join(names)})?\n")
+        self.check_framed("referenceFrame", "renderedWorker")
+
     def test_wide_explicit_exit(self):
         names = " ".join(f"x{i}" for i in range(131072))
         self.source.write_text(f"""proc worker ({names}:word) ok {names} err =

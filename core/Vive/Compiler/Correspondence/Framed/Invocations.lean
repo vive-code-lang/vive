@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Custody.Parts
 import Vive.Compiler.Correspondence.Framed.PreparedReference
@@ -43,24 +44,26 @@ theorem input.selected (sample : input p place (some (kind,fields)) = .ok (arg,m
 def Argument (i : Invocation) (sig : ChildForward.Signature) (name : String) (j slot : Nat) : Prop :=
   ∃ f, sig.formals[j]? = some f ∧ f.name = sig.operand name ∧ f.live = true ∧ i.args[j]? = some slot
 
-def argument (i : Invocation) (sig : ChildForward.Signature) (name : String) : Result (Nat × Nat) := do
-  let some pos := sig.formals.findIdx? (fun f => f.name == sig.operand name && f.live) | throw s!"missing live input '{name}'"
-  let some slot := i.args[pos]? | throw s!"missing input position {pos} for '{name}'"
-  return (pos,slot)
+/-- Resolve a live input once for all the checks on this invocation.
+    Slot numbers come from the actual call, including shared children. -/
+structure Positions (i : Invocation) (sig : ChildForward.Signature) where
+  get : (name : String) → Result {p : Nat × Nat // i.Argument sig name p.1 p.2}
 
-theorem position {name : String} {i : Invocation} {sig : ChildForward.Signature} (found : i.argument sig name = .ok (j,k)) :
-    i.Argument sig name j k := by
-  unfold argument at found
-  split at found
-  · rename_i pos hit
-    split at found
-    · rename_i slot actual
-      cases found
-      obtain ⟨bound,h,_⟩ := List.findIdx?_eq_some_iff_getElem.mp hit
-      have marks : sig.formals[j].name = sig.operand name ∧ sig.formals[j].live := by simpa using h
-      exact ⟨sig.formals[j],List.getElem?_eq_getElem bound,marks.1,marks.2,actual⟩
-    · contradiction
-  · contradiction
+def positions (i : Invocation) (sig : ChildForward.Signature) : i.Positions sig :=
+  let names := Analysis.Indexed.firstPositions sig.formals fun f => (f.name,f.live)
+  let args := i.args.toArray
+  ⟨fun name => do
+    match h : names[(sig.operand name,true)]? with
+    | none => throw s!"missing live input '{name}'"
+    | some j =>
+      match hit : args[j]? with
+      | none => throw s!"missing input position {j} for '{name}'"
+      | some slot =>
+        return ⟨(j,slot), by
+          rw [Analysis.Indexed.firstPositions_eq] at h
+          obtain ⟨bound,marks,_⟩ := List.findIdx?_eq_some_iff_getElem.mp h
+          obtain ⟨same,live⟩ := Prod.mk.inj (beq_iff_eq.mp marks)
+          exact ⟨_,List.getElem?_eq_getElem bound,same,live,by simpa [args] using hit⟩⟩⟩
 
 private def staging (r : InputRead) (s : Frame.Order.Program) (i : Invocation)
     (first : Nat) (saved : Arg) (actual : Nat) : Result (Arg × Nat × Nat × Nat) := do
@@ -97,32 +100,30 @@ def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : 
       ∀ w ∈ inv.windows, w.position ≠ pos
 
 private def checked (pcs : Frame.Order.Positions s q) (inv : Invocation) (sig : ChildForward.Signature)
-    (arg : NamedInput) : Result (PLift (Holds s q inv sig arg)) := do
-  match h : inv.argument sig arg.formal with
-  | .error e => throw e
-  | .ok (pos,slot) =>
-    match item : arg.read? with
-    | none => return ⟨pos,slot,position h,by simp [item]⟩
-    | some r =>
-      let ref := byReference s.script slot r.place r.access
-      let held ← if ref then do
-        let .reg dst ← Capture.operand s.script (r.saved arg) | throw "a borrowed input requires storage"
-        pure dst
-      else pure slot
-      match hc : resolve s inv arg r held with
-      | .error e => throw e
-      | .ok (c,mode) =>
-        if valid : c.Valid s q inv.pc mode ∧ Prepared s q inv.pc slot c.destination ref ∧
-            ∀ w ∈ inv.windows, w.position ≠ pos then
-          let own ← Custody.check pcs inv.pc slot r.place r.access
-          return ⟨pos,slot,position h,fun r' eq => by
-            cases Option.some.inj (eq.symm.trans item)
-            exact ⟨c,mode,by rwa [(resolve_source hc).2.2],valid.1,valid.2.1,own.down,valid.2.2⟩⟩
-        else throw s!"operand '{arg.formal}' may change before invocation"
+    (positions : inv.Positions sig) (arg : NamedInput) : Result (PLift (Holds s q inv sig arg)) := do
+  let ⟨(pos,slot),hit⟩ ← positions.get arg.formal
+  match item : arg.read? with
+  | none => return ⟨pos,slot,hit,by simp [item]⟩
+  | some r =>
+    let ref := byReference s.script slot r.place r.access
+    let held ← if ref then do
+      let .reg dst ← Capture.operand s.script (r.saved arg) | throw "a borrowed input requires storage"
+      pure dst
+    else pure slot
+    match hc : resolve s inv arg r held with
+    | .error e => throw e
+    | .ok (c,mode) =>
+      if valid : c.Valid s q inv.pc mode ∧ Prepared s q inv.pc slot c.destination ref ∧
+          ∀ w ∈ inv.windows, w.position ≠ pos then
+        let own ← Custody.check pcs inv.pc slot r.place r.access
+        return ⟨pos,slot,hit,fun r' eq => by
+          cases Option.some.inj (eq.symm.trans item)
+          exact ⟨c,mode,by rwa [(resolve_source hc).2.2],valid.1,valid.2.1,own.down,valid.2.2⟩⟩
+      else throw s!"operand '{arg.formal}' may change before invocation"
 
-def all (pcs : Frame.Order.Positions s q) (inv : Invocation) (sig : ChildForward.Signature) :
+def all (pcs : Frame.Order.Positions s q) (inv : Invocation) (sig : ChildForward.Signature) (positions : inv.Positions sig) :
     (xs : List NamedInput) → Result (PLift (∀ arg ∈ xs, Holds s q inv sig arg)) :=
-  Certification.all (checked pcs inv sig)
+  Certification.all (checked pcs inv sig positions)
 
 end Invocation
 end Vive.Compiler.Correspondence.Framed

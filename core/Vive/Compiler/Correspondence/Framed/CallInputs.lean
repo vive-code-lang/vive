@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import Vive.Compiler.Correspondence.Framed.Storage
 import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.CallScope.Siblings
@@ -611,6 +612,22 @@ def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array Nam
     let grant := x.grant?.getD {indices := []}
     {x with grant? := some {grant with opened? := some dst}}) issued
 
+/-- Keep the current loans and their cleanup obligations in one frame.
+    The fold calls the reader once before advancing to the next operand. -/
+private structure InputState where
+  pending : Nat
+  scan : Bool
+  views : Array (Surface.Frame.WorkerField NamedInput)
+  held : Windows.Saved
+  actual : Array NamedInput
+  reads : Surface.Frame.Callables.InputReads
+  residents : Array Surface.Frame.ResidentRow
+  owed : Surface.Frame.InputOwners
+
+private def readInputs (fields : List Source.Formal) (args : List Input) (terms : List Expr)
+    (start : InputState) (step : InputState → Source.Formal × Input → Expr → Read InputState) :=
+  Analysis.Indexed.foldPairsM (fields.zip args) terms start fun acc _ => step acc
+
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
@@ -634,19 +651,19 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let st ← get
     let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
-    let mut pending := args.countP edits
     let shared := cuts?.getD {}
-    let mut views := shared.fields
-    let mut scan := cuts?.isNone && (authored matches _ :: _ :: _)
-    let rows ← if views.isEmpty then pure {} else shared.rows authored.toArray byteProjection?
-    let mut held : Windows.Saved := {slots := shared.cuts,rows}
-    let mut actual := #[]
-    let mut reads : Surface.Frame.Callables.InputReads := {}
-    let mut residents := #[]
-    let mut owed : Surface.Frame.InputOwners := {since := st.lastClose}
-    for (f, arg) in fields.zip args, e in original do
-      owed := owed.advance (← get).scope.rescue.closing f.name
-      if edits arg then pending := pending - 1
+    let rows ← if shared.fields.isEmpty then pure {} else shared.rows authored.toArray byteProjection?
+    let scan := cuts?.isNone && (authored matches _ :: _ :: _)
+    let start : InputState :=
+      ⟨args.countP edits,scan,shared.fields,{slots := shared.cuts,rows},#[],{},#[],{since := st.lastClose}⟩
+    let step (state : InputState) (item : Source.Formal × Input) (e : Expr) : Read InputState := do
+      let (f,arg) := item
+      let ⟨pending,scan,views,held,actual,reads,residents,owed⟩ := state
+      let owed := owed.advance (← get).scope.rescue.closing f.name
+      let pending := if edits arg then pending - 1 else pending
+      let mut scan := scan
+      let mut views := views
+      let mut reads := reads
       let arg := if (e matches .window ..) && !(arg.term matches .window ..) then
         if (addressWindow? e).isSome then {arg with term := e} else arg.lendBuffer e
       else arg
@@ -657,16 +674,15 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           let owner ← name path.receiver
           let first ← checkpoint arg.term.site
           let (rows,indices,next) ← captureRows scope residents f arg path owner held
-          residents := rows
-          held := next
+          let mut held := next
           let mut grant? := none
           if let some w := arg.window? then
             let (grant,next) ← residentBounds w path owner indices (pending > 0) held
             held := next
             grant? := some grant
           else held := {held with slots := {}}
-          actual := actual.push ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,grant?⟩
-          continue
+          let item : NamedInput := ⟨f.name,indices[0]!,none,first,← checkpoint arg.term.site,grant?⟩
+          return ⟨pending,scan,views,held,actual.push item,reads,rows,owed⟩
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome) ||
         InputEdits.savedRead grants scope.names.place ctx.calls f arg.term
@@ -690,8 +706,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         let target := s.choiceLenders?.bind (·.slots.lookup (.view arg.term.site f.name))
         reads := reads.add ctx.calls scope.shapes c.signature f s.types v.actual actual.size target
       unless st.uses.outer.isEmpty do request v.actual (c.signature.captureMode f)
-      actual := actual.push v
-      held := next
+      return ⟨pending,scan,views,next,actual.push v,reads,residents,owed⟩
+    let ⟨_,_,views,held,inputs,reads,residents,owed⟩ ← readInputs fields args original start step
+    let mut actual := inputs
     for ⟨pos,_,ty,op,target⟩ in reads.pending do
       let some v := actual[pos]? | throw "missing repeated input"
       let dst ← target.elim (temporary ty) pure

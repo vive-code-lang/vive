@@ -158,55 +158,52 @@ structure Bound (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Prog
 abbrev Bound.method (x : Bound plan inv p q e input) := x.supply.access
 
 def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
-    (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
+    (positions : inv.Positions plan.signature) (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
   let root := receiver p.script plan.arguments.scope e x
   let ⟨⟨slot,path⟩,source⟩ ← locate p e root.name
   let nested ← Grants.source plan.arguments.scope e x request sites inv.pc slot path
-  match h : inv.argument plan.signature x.formal with
-  | .error why => throw why
-  | .ok (pos,dst) =>
-    let some issued := supply p.graph q inv.args slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
-    let method := issued.access
-    let ⟨window,req⟩ ← extent sites.checks inv.pc (root.cutStride q slot issued.full) (interval? e x) request
-    if scope : issued.scoped window ∧ root.projected p q plan.arguments.scope e x slot issued.full issued.method then
-      let clip := callBounds? x method window
-      match units : clipStride p.graph q dst clip with
-      | .error why => throw why
-      | .ok stride =>
-        if form : Suitable inv ∧ MatchesLiteral q e slot path ∧ root.lexical p plan.arguments.scope e ∧
-            inv.windows.filter (·.position == pos) = (clip.map (·.window pos stride)).toList then
-          let ⟨suitable,literal,named,formed⟩ := form
-          let cut := localCut x method
-          let match_ ← sites.each inv.pc (fun pc => sameBounds (Frame.Homes.known q pc) cut window) fun pc =>
-            if h : sameBounds (sites.homes pc) cut window then .ok ⟨by rwa [sites.known] at h⟩
-            else .error s!"different opening coordinates for '{x.formal}'"
-          return ⟨slot,path,pos,dst,issued,window,nested.down,suitable,literal,named,source,scope.2,
-            Invocation.position h,req,scope.1,stride,units,formed,match_.down⟩
-    throw s!"different grant to '{x.formal}'"
+  let ⟨(pos,dst),hit⟩ ← positions.get x.formal
+  let some issued := supply p.graph q inv.args slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
+  let method := issued.access
+  let ⟨window,req⟩ ← extent sites.checks inv.pc (root.cutStride q slot issued.full) (interval? e x) request
+  if scope : issued.scoped window ∧ root.projected p q plan.arguments.scope e x slot issued.full issued.method then
+    let clip := callBounds? x method window
+    match units : clipStride p.graph q dst clip with
+    | .error why => throw why
+    | .ok stride =>
+      if form : Suitable inv ∧ MatchesLiteral q e slot path ∧ root.lexical p plan.arguments.scope e ∧
+          inv.windows.filter (·.position == pos) = (clip.map (·.window pos stride)).toList then
+        let ⟨suitable,literal,named,formed⟩ := form
+        let cut := localCut x method
+        let match_ ← sites.each inv.pc (fun pc => sameBounds (Frame.Homes.known q pc) cut window) fun pc =>
+          if h : sameBounds (sites.homes pc) cut window then .ok ⟨by rwa [sites.known] at h⟩
+          else .error s!"different opening coordinates for '{x.formal}'"
+        return ⟨slot,path,pos,dst,issued,window,nested.down,suitable,literal,named,source,scope.2,
+          hit,req,scope.1,stride,units,formed,match_.down⟩
+  throw s!"different grant to '{x.formal}'"
 
 abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (range? x.1).isSome = true
 
 def Granted (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (x : Surface.Expr × NamedInput) :=
   Needed x → Nonempty (Bound plan inv p q x.1 x.2)
 
-def inputs (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q) :
-    (xs : List (Surface.Expr × NamedInput)) → Result (PLift (∀ x ∈ xs, Granted plan inv p q x))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let tail_ ← inputs plan inv sites xs
-    match h : x.2.grant? with
-    | none =>
-      if seen : (range? x.1).isNone then
-        return ⟨List.forall_mem_cons.mpr ⟨(by simp [Granted,Needed,h,Option.isNone_iff_eq_none.mp seen]),tail_.down⟩⟩
-      throw "missing grant for a window operand"
-    | some w =>
-      let ok ← bind plan inv sites _ _ w
-      return ⟨List.forall_mem_cons.mpr ⟨fun _ => ⟨ok⟩,tail_.down⟩⟩
+private def input (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
+    (positions : inv.Positions plan.signature) (x : Surface.Expr × NamedInput) : Result (PLift (Granted plan inv p q x)) := do
+  match h : x.2.grant? with
+  | none =>
+    if seen : (range? x.1).isNone then
+      return ⟨by simp [Granted,Needed,h,Option.isNone_iff_eq_none.mp seen]⟩
+    throw "missing grant for a window operand"
+  | some w =>
+    let ok ← bind plan inv sites positions _ _ w
+    return ⟨fun _ => ⟨ok⟩⟩
 
 abbrev All (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs, Granted plan inv p q pair
 
-def check (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q) :
-    Result (PLift (All plan inv p q)) := inputs plan inv sites _
+def check (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
+    (positions : inv.Positions plan.signature) : Result (PLift (All plan inv p q)) := do
+  let checked ← Certification.all (input plan inv sites positions) (plan.arguments.expanded.zip plan.arguments.inputs).reverse
+  return ⟨by simpa [All] using checked.down⟩
 
 end Vive.Compiler.Correspondence.Framed.Grants

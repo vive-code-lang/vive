@@ -34,7 +34,7 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
   | .binding key true => introduce key ty
   | .binding key false => writablePlace key
 
-private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destination)
+private def instanceFor (sig : Callable) (actual : Analysis.Associations String String) (dest : List Destination)
     (expected : Option String) (hints : Bindings) (physical : Bool) : Read Callable := do
   if sig.typeParams.isEmpty then return sig
   let inputs ← sig.inputs.filterMapM fun f => do
@@ -47,8 +47,8 @@ private def instanceFor (sig : Callable) (actual : Bindings) (dest : List Destin
 
 structure CallFrame where
   signature : Callable
-  inputs : Bindings
-  vacant : Bindings
+  inputs : Analysis.Associations String String
+  vacant : Analysis.Associations String String
   destinations : Option Bindings
   repack : List Surface.Frame.Close := []
 
@@ -100,7 +100,7 @@ def freshResults (site : Site) (layout : Surface.Frame.CallLayout) (written : Li
 
 def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings) : Read CallFrame := do
   let sig := sig.writtenFrame (outputs.map Prod.snd)
-  let frame : CallFrame := {signature := sig,inputs,vacant := outputs,destinations := none}
+  let frame : CallFrame := {signature := sig, inputs := .ofList inputs, vacant := .ofList outputs, destinations := none}
   let inferred ← if outputs.isEmpty && sig.typeParams.isEmpty then pure sig.inferred else do
     let mut row := frame.row
     if let some (actuals,bindings) := sig.fixedInputs? (← get).scope.names.bindings row then
@@ -108,10 +108,11 @@ def CallFrame.physical (site : Site) (sig : Callable) (inputs outputs : Bindings
       row := actuals
     Prod.fst <$> freshResults site sig.layout row
   let vacant ← outputs.mapM fun (key,place) => do return (key,← name place)
-  return {frame with vacant, signature.inferred := inferred}
+  return {frame with vacant := .ofList vacant, signature.inferred := inferred}
 
 def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : Option (List Destination))
     (expected : Option String) (declared : List String) (hints : Bindings := []) (physical := false) : Read CallFrame := do
+  let inputs := Analysis.Associations.ofList inputs
   let callee ← instanceFor sig inputs (outs.getD []) expected hints physical
   let calls := (← read).calls
   let typeOf := callee.frame.withTypes id
@@ -138,7 +139,7 @@ def CallFrame.prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs :
         (st.singleVisit && reuse.get n && target.any (calls.inlineResult place.ty))
     let slot ← dst.elim (resultSlot site place.ty (scratch := outs.isNone)) pure
     return (f.name, slot)
-  return {signature := callee,inputs,vacant := fresh,destinations}
+  return {signature := callee,inputs,vacant := .ofList fresh,destinations}
 
 inductive Transfer where
   | publish (src dst : String)
@@ -192,12 +193,12 @@ private def CallFrame.failure (cs : CallFrame) : List Issue :=
     Retain the same authored operands and observations in that scope. -/
 def CallFrame.openPositions (cs : CallFrame) (site : Site) (args : Arguments) :
     Read ({a : Arguments // a.supplied = args.supplied ∧ a.inferred = args.inferred ∧ a.formals = args.formals} × CallFrame) := do
-  unless cs.inputs.any (fun (_,v) => v.contains '.') do return (⟨args,rfl,rfl,rfl⟩,cs)
   let ctx ← read
   let st ← get
   let mut projections := args.scope.names.projections
   let mut edits := []
   for f in cs.signature.frame.formals do
+    if f.mode != .edit then continue
     let some arg := cs.inputs.lookup f.name | continue
     let some (root,ty) := ctx.source.environment.shapes.positionEdit? st.types cs.inputs.lookup f arg | continue
     let child ← temporary ty
@@ -209,7 +210,8 @@ def CallFrame.openPositions (cs : CallFrame) (site : Site) (args : Arguments) :
   let repack := (← get).scope.closing.takeWhile (·.id > st.lastClose)
   retainLenders st.scope []
   let scope := {args.scope with names.projections := projections}
-  let row := args.inputs.map fun x => {x with actual := (edits.lookup x.formal).getD x.actual}
+  let changes := Analysis.Associations.ofList edits
+  let row := args.inputs.map fun x => {x with actual := (changes.lookup x.formal).getD x.actual}
   if h : Observes scope args.expanded row then
     have names : row.map NamedInput.formal = args.formals.map Source.Formal.name := by
       rw [←args.names]
@@ -218,7 +220,8 @@ def CallFrame.openPositions (cs : CallFrame) (site : Site) (args : Arguments) :
     have count : args.expanded.length = row.length := by simp only [row,List.length_map,args.count]
     let onRefusal := some (repack ++ args.onRefusal.getD st.scope.rescue.closing)
     let bound := {args with inputs := row,scope,observations := h,names,count,onRefusal}
-    return (⟨bound,rfl,rfl,rfl⟩,{cs with inputs := edits ++ cs.inputs,repack})
+    let inputs := ⟨fun k => changes.lookup k <|> cs.inputs.lookup k⟩
+    return (⟨bound,rfl,rfl,rfl⟩,{cs with inputs,repack})
   throw "position edit changed a captured input"
 
 private structure Routes where
@@ -230,7 +233,7 @@ private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) (inputs : List
   let site := t.toSite
   let call : Core.Check.Continuation → Read (String × String) := fun route => do
     let first ← checkpoint site
-    let ranges := inputs.filterMap fun x => x.bounds?.map (x.formal,·)
+    let ranges := Analysis.Associations.ofList (inputs.filterMap fun x => x.bounds?.map (x.formal,·))
     let row := cs.signature.frame.formals.map fun arg => (ranges.lookup arg.name).getD (cs.slot arg)
     effect site "call" (cs.signature.applied t.text :: Source.Call.given row) route
     let last ← checkpoint site
@@ -423,7 +426,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
   let prepare := fun hints => do
     let some outputs := outputs?
       | CallFrame.prepare site callee.signature args.row dest expected declared hints edge.isSome
-    let sig ← instanceFor callee.signature args.row (dest.getD []) expected hints true
+    let sig ← instanceFor callee.signature (.ofList args.row) (dest.getD []) expected hints true
     let frame ← CallFrame.physical site sig args.row outputs
     -- The generated worker declares the whole protocol, even with inferred grants.
     return {frame with signature := sig}

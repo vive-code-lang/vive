@@ -73,7 +73,8 @@ def namedCall (symbol : String) (src : Frame.Source) (p : Frame.Order.Program) (
   let target := localTarget src name
   let callee ← p.script.scope.resolve p.script.frame.origin target
   let methods := p.context.linked.methods
-  let frame := Check.Caller.ofProc (ValueInputs.bodyScope p.script.frame)
+  let input := p.script.operands.get.val
+  let frame := Check.Caller.indexed input.decl input.slots
   let actuals := Invocation.actuals i
   let types ← Check.callTypes callee frame spelled (actuals.map some) methods
   Check.resolveCall {records := p.context.linked.records,procs := p.script.scope.procs} methods frame callee types actuals
@@ -138,6 +139,7 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
   obtain ⟨⟨name,spelled⟩,origin,h⟩ := Result.bind_ok ok
   obtain ⟨callee,found,h⟩ := Result.bind_ok h
   obtain ⟨ts,types,op⟩ := Result.bind_ok h
+  simp only [p.script.operands.get.property,Check.OperandScope.ofProc,Check.Caller.indexed_eq] at types op
   exact ⟨name,spelled,localTarget src name,callee,ts,origin,rfl,found,types,op⟩
 
 def Valid (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
@@ -172,9 +174,10 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (sites : Indexed.Sites 
   | .ok i =>
     if named : plan.Targets src p i then
       if h : plan.InSequence p i then
-        let claims ← Invocation.all sites.pcs i plan.signature plan.arguments.inputs
+        let positions := i.positions plan.signature
+        let claims ← Invocation.all sites.pcs i plan.signature positions plan.arguments.inputs
         let outputs ← CallOutputs.check plan sites.checks i
-        let addr ← Address.check plan i sites
+        let addr ← Address.check plan i sites positions rfl
         return ⟨i,got,named,outputs.down,addr.down,h,claims.down⟩
       else throw "argument evaluation can skip or repeat a lexical position"
     else
