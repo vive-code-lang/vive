@@ -363,8 +363,14 @@ A function or choice lists `bodyBankWrites` for input
 stacks its instructions or ordinary callees may change. The selected
 method must leave shared stacks unchanged.
 
-A repeated scalar argument or a word literal needs a verified
-read-only position. For example, `invoke keep<word>(x, x)?` can
+A scalar with a live reference may supply an ordinary read or a `val` input.
+For example, `sum(&n, n)?` can call `fn sum(p:&word, x:word):word => p +% x`.
+If `p` already refers to `n`, use `sum(p, n)?`. For generic `n:T`, an
+`integer` or `float` bound establishes scalar storage. End the loan
+before passing `edit n` or `move n`.
+
+In a frame invocation, each use of a repeated scalar slot or word literal
+needs a verified read-only position. For example, `invoke keep<word>(x, x)?` can
 call `fn keep<T>(edit a b:T)` when Core verifies that both positions
 preserve the word. The same call can appear inside `fn via<U>(x:word)`.
 Its `word` argument fixes the instance needed for the read even while

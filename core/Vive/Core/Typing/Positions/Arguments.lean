@@ -25,6 +25,41 @@ theorem Reads.arguments (reads : Reads g f (.call name ts args ws)) (target : g.
   cases Option.some.inj (called.symm.trans target)
   exact valid
 
+private theorem formal_index (sig : Signature (g.withProc d)) (member : s ∈ d.args) :
+    d.args[(d.args.map (·.name)).idxOf s.name]? = some s := by
+  have names : ((d.args.map (·.name)) ++ (d.locals.map (·.name))).Nodup := by
+    simpa [Env.withProc,Proc.slots] using sig.2.1
+  exact named_index (List.pairwise_append.mp names).1 member
+
+/-- A lent scalar can supply a retained read. In the concrete signature
+    its formal belongs to the checked read-only forwarding plan. -/
+theorem Formal.lent_scalar (actual : Formal g f q args i s)
+    (boundary : Boundary (g.withProc q) notes) (member : s ∈ q.args) (scalar : s.ty.isScalar)
+    (held : ¬Available f i (if args.head? = some i then ChildLoans.callWindows? g.caller q args else none)) :
+    ScalarInputs.scalarType g.caller (g.ty i) ∧ s.live ∧ q.liveOnExit true s ∧ q.liveOnExit false s ∧
+      (q.name,(q.args.map (·.name)).idxOf s.name) ∈ notes.shared := by
+  have own : s.ty.isBorrowed = false := by cases ty : s.ty <;> rw [ty] at scalar <;> first | contradiction | rfl
+  have ok := (actual.2.1 own).resolve_left held
+  simp only [ScalarInputs.readsLent,slot_ordinal,Bool.and_eq_true,Bool.or_eq_true,List.contains_iff_mem] at ok
+  obtain ⟨⟨⟨⟨t,live⟩,yes⟩,no⟩,role⟩ := ok
+  refine ⟨t,live,yes,no,?_⟩
+  let k := (q.args.map (·.name)).idxOf s.name
+  have slot := formal_index boundary.1 member
+  have requested : k ∈ ScalarInputs.readPositions q := by
+    unfold ScalarInputs.readPositions
+    split
+    · rename_i empty
+      rcases role with copied | read
+      · simp [List.isEmpty_iff.mp empty] at copied
+      exact read
+    rcases role with copied | read
+    · exact List.mem_append_right _ (List.mem_filterMap.mpr
+        ⟨(s,k),List.mem_zipIdx_iff_getElem?.mpr slot,by simp [scalar,copied]⟩)
+    exact List.mem_append_left _ read
+  obtain ⟨entry,hit,_,keeps⟩ := boundary.2.2.1 k requested
+  cases Option.some.inj (slot.symm.trans hit)
+  exact keeps scalar
+
 theorem Application.position (app : Application g d ts args ws) (sig : Signature g) (nom : Nominals g)
     (header : Signature (g.withProc d)) (arg : (i,s) ∈ args.zip d.args) (owns : (g.ty i).isLoan = false)
     (root : g.roots i = some src) : (formalRoots d args s).isSome ∧ s.ty.isBorrowed = false := by
@@ -58,9 +93,7 @@ theorem Arguments.parents (supplied : Arguments g f d args) (sig : Signature (g.
   rw [origin_indices source] at parent
   obtain ⟨name,mem,rfl⟩ := List.mem_map.mp parent
   obtain ⟨slot,member,rfl,live,_⟩ := (sig.formal formal).2.2.2 _ mem
-  have unique : ((d.args ++ d.locals).map (·.name)).Nodup := by simpa [Env.withProc,Proc.slots] using sig.2.1
-  rw [List.map_append] at unique
-  have at_ := named_index (List.pairwise_append.mp unique).1 member
+  have at_ := formal_index sig member
   let k := (d.args.map (·.name)).idxOf slot.name
   have bound : k < args.length := len.symm ▸ (List.getElem?_eq_some_iff.mp at_).1
   have pair : (args[k],slot) ∈ args.zip d.args := by

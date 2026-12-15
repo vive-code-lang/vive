@@ -95,11 +95,11 @@ theorem included {α : Type} {start : Env → List α} {site : Env → Notes →
     hit x (localSub _ _ _ _ hx)
 
 def guarded (g : Env) : List Input :=
-  g.caller.requiredReadOnly.flatMap fun i =>
+  (ScalarInputs.readPositions g.caller).flatMap fun i =>
     if g.caller.args[i]?.any (·.ty.isScalar) then [(g.caller.name,i)] else []
 
 theorem guarded_iff : Contains s (guarded g) ↔
-    ∀ i ∈ g.caller.requiredReadOnly, ∀ a, g.caller.args[i]? = some a → a.ty.isScalar → (g.caller.name,i) ∈ s := by
+    ∀ i ∈ ScalarInputs.readPositions g.caller, ∀ a, g.caller.args[i]? = some a → a.ty.isScalar → (g.caller.name,i) ∈ s := by
   simp only [Contains,guarded,List.forall_mem_flatMap]
   apply forall_congr'; intro i
   apply forall_congr'; intro _

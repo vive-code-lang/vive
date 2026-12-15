@@ -6,6 +6,27 @@ from caller import BYTE, Caller, NATIVE, VIVE, WORD, observe
 
 
 class Arguments(Caller):
+    def test_lent_scalar_inputs_keep_the_referent_on_both_exits(self):
+        source = """fn stage<T:integer>(p:&T, val k:T, n:T):word
+  k +%= 1
+  guard n != 0
+  return word(p) +% word(n) +% word(k)
+fn relay<T:integer>(val m:T):word
+  p := &m
+  match try stage(&m,m,m)
+    ok(value) => return value +% word(p)
+    err => return word(p) +% 100
+pub fn caller(x:word):word => relay(x)?
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 0)[0] == 100
+        assert observe(fn, 5)[0] == 21
+        self.check_framed("sourceOwnership", "selectedExecution")
+        for formal, actual in (("edit", "edit"), ("take", "move")):
+            changed = source.replace("val k:T", f"{formal} k:T")
+            self.source.write_text(changed.replace("stage(&m,m,m)", f"stage(&m,{actual} m,1)"))
+            self.assert_rejected([VIVE, "check", self.source], "'m' has a live read")
+
     def test_projected_copies_preserve_the_shared_record(self):
         source = """record Item value:word derive copy forget
 record Row item:Item derive copy forget

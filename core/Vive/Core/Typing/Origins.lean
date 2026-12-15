@@ -19,7 +19,7 @@ def Env.roots (g : Env) (i : Nat) := origins (g.caller.slots.map (·.name)) id (
 def formalRoots (q : Proc) (args : List Nat) (s : Slot) :=
   origins (q.args.map (·.name)) (fun i => args[i]?.getD args.length) s
 
-private theorem ordinal_eq (slots : List Slot) (n : String) :
+theorem slot_ordinal (slots : List Slot) (n : String) :
     slots.findIdx (·.name == n) = (slots.map (·.name)).idxOf n := by
   simp only [List.idxOf,List.findIdx_eq_getD_findIdx?,List.findIdx?_map,List.length_map,Function.comp_def]
 
@@ -35,7 +35,7 @@ abbrev Env.rootReader (g : Env) : {read : Nat → Option Roots // read = g.roots
   -- Capture the lookup itself. A thunk returning a bare function can build the frame at each use.
   let pos := deferredIndex fun _ => Check.withSlotPositions g.caller.slots g.slots.size Analysis.NameIndex.mk
   ⟨fun i => resolve pos (g.slot i), by
-    have same : pos.get.get = (g.caller.slots.map (·.name)).idxOf := funext (ordinal_eq _)
+    have same : pos.get.get = (g.caller.slots.map (·.name)).idxOf := funext (slot_ordinal _)
     funext i
     rw [resolve,same]
     rfl⟩
@@ -56,7 +56,7 @@ def formalReader (q : Proc) (args : List Nat) :
     have same : bound.get.get = fun n => args[(q.args.map (·.name)).idxOf n]?.getD args.length := by
       funext n
       change args.toArray[q.args.findIdx (·.name == n)]?.getD args.toArray.size = _
-      simp only [ordinal_eq,List.getElem?_toArray,List.size_toArray]
+      simp only [slot_ordinal,List.getElem?_toArray,List.size_toArray]
     funext slot
     rw [resolve,same]
     rfl⟩

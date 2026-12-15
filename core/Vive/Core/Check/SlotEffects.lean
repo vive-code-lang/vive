@@ -4,7 +4,7 @@ import Vive.SystemViewCheck
 import Vive.Core.Check.Positions
 import Vive.Core.IR.ExitMasks
 import Vive.Core.Check.Operands
-import Vive.Core.ValueInputs.Cleanup
+import Vive.Core.ScalarInputs.Forwarding
 import Vive.Core.Check.ChildLoans
 
 /-! Ownership requirements and outgoing slot states for an instruction. -/
@@ -307,9 +307,10 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
           yes := if success formal.name then yes.set! actual held else mark yes actual false
           no := if refusal formal.name then no.set! actual held else mark no actual false
         else if !formal.ty.isBorrowed then
-          if callee.args.head?.any (·.name == formal.name) then
-            availableIn actual (ChildLoans.callWindows? d callee args)
-          else available actual
+          if held actual && !ScalarInputs.readsLent d callee (slot actual).ty formal then
+            if callee.args.head?.any (·.name == formal.name) then
+              availableIn actual (ChildLoans.callWindows? d callee args)
+            else available actual
           yes := mark yes actual (success formal.name)
           no := mark no actual (refusal formal.name)
       return (yes, no)

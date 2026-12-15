@@ -2094,6 +2094,12 @@ Typed word operands accept decimal or `0x`/`0X` hexadecimal literals below `2^64
 
 A typed call may pass such a word literal to a live, certified read-only `word` parameter. A live scalar slot may fill multiple parameters when every receiving position is certified read-only. This applies alongside byte-window arguments and introduces no floating literal or implicit conversion. Outputs, owners, spans and typed references keep their existing rules.
 
+While a scalar is lent, it may also fill a declared read-only or `val` input.
+The physical input must be live on entry, success and refusal. Core checks
+that the callee and its helpers preserve it. A `val` binding edits a private
+copy. The loan still prevents replacing the scalar or passing it for edit
+or transfer. See the [logical call tests](../tests/integration/source_forms/logical_calls/arguments.py).
+
 A formal of type `T` with bound `integer` or `float` has scalar
 storage at every permitted type. The checker can certify that a
 generic body preserves such a formal, including reads forwarded

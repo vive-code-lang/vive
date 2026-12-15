@@ -10,6 +10,7 @@ import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.ChildLoans
 import Vive.Core.Check.PlaceKeys
 import Vive.Core.ValueInputs
+import Vive.Core.ScalarInputs.Forwarding
 
 /-! A context is an exact frame. Joins may weaken a forgettable value or
     retain more possible parents of a read. Other owners agree exactly. -/
@@ -146,10 +147,15 @@ private def exitWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :=
   funext g d args ok
   exact (preparedWrites g d args ok).property.symm
 
+/-- A lent scalar needs a retained input with a checked read permission. -/
+abbrev FormalAccess (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) :=
+  s.ty.isBorrowed = false → Available f i
+    (if args.head? = some i then ChildLoans.callWindows? g.caller q args else none) ∨
+    ScalarInputs.readsLent g.caller q (g.ty i) s
+
 def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) : Prop :=
   Holds f i s.live ∧
-  (s.ty.isBorrowed = false → Available f i
-    (if args.head? = some i then ChildLoans.callWindows? g.caller q args else none)) ∧
+  FormalAccess g f q args i s ∧
   (s.ty.isExclusiveView → ∀ h ∈ f.toList.zipIdx, i ∈ h.1.parents →
     ∃ a ∈ args.zip q.args, a.1 = h.2 ∧ a.2.live ∧ a.2.ty.mutablePosition g.records) ∧
   ∀ src ∈ (formalRoots q args s).toList,

@@ -9,7 +9,7 @@ import Vive.Core.ScalarInputs.Requests
 namespace Vive.Core.ScalarInputs
 open Result Typing
 
-def LiveRequests (d : Proc) := ∀ i ∈ d.requiredReadOnly, Found d.args[i]? fun s => s.live
+def LiveRequests (d : Proc) := ∀ i ∈ readPositions d, Found d.args[i]? fun s => s.live
 
 def Declared (g : Checked) := ∀ q ∈ g.procs, LiveRequests q.decl
 

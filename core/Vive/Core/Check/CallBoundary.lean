@@ -95,10 +95,10 @@ private theorem exists_map {xs : List α} {f : α → β} {p : β → Prop} :
 
 theorem boundary_formal (d : Proc) (slot : Slot) :
     Formal g f (callBoundary d) args i (parameter slot) ↔ Formal g f d args i slot := by
-  unfold Formal
+  unfold Formal FormalAccess
   rw [boundary_formalRoots,boundary_args,List.zip_map_right]
   have same : ChildLoans.callWindows? g.caller (callBoundary d) args = ChildLoans.callWindows? g.caller d args := rfl
-  simp only [same,exists_map]
+  simp only [same,exists_map,ScalarInputs.readsLent,slot_ordinal,boundary_args,boundary_arg_names]
   rfl
 
 def Actuals (g : Env) (s : Typing.Frame) (d : Proc) (args : List Nat) :=

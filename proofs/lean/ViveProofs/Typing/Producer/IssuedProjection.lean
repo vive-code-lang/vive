@@ -38,9 +38,6 @@ theorem rechecked (accepted : Vive.Core.check raw = .ok p)
     SharedProjection.rechecked again plain ext.unlinked,
     PermissionProjection.rechecked again plain ext.metadata (Protocol.imageGrants loaded again) sig⟩
 
-private def ReturnsLive (q : CheckedProc) :=
-  ∀ i ∈ q.decl.requiredReadOnly, Found q.decl.args[i]? fun s => s.live
-
 private def BoundCallbacks (g : Checked) :=
   ∀ q ∈ g.procs, ∀ name ts, q.decl.callback = some (name,ts) → ∃ b, g.findProc? name = some b
 
@@ -74,7 +71,8 @@ private theorem interfaces (old : ∀ plan q, q ∈ p.procs → Interface p plan
   intro plan q mem
   obtain ⟨a,src,same⟩ := retain.worker q mem
   obtain ⟨_,lives,callback,shape⟩ := old plan a (findDecl?_member src).1
-  refine ⟨types q mem plan,(congrArg ReturnsLive same).mp lives,?_,(congrArg CodeShape same).mp shape⟩
+  have live := (congrArg (ScalarInputs.LiveRequests ∘ CheckedProc.decl) same).mp lives
+  refine ⟨types q mem plan,live,?_,(congrArg CodeShape same).mp shape⟩
   rintro ⟨name,ts⟩ hit
   have seen : q.decl.callback = some (name,ts) := Option.mem_toList.mp hit
   have contract := congrArg (fun q : CheckedProc => q.decl.callback) same

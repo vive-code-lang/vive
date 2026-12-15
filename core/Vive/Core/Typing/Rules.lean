@@ -38,7 +38,7 @@ def Notes.active (notes : Notes) (name : String) (pc : Nat) :=
 
 def Boundary (g : Env) (notes : Notes) : Prop :=
   Signature g ∧ (∀ use ∈ declaredUses g, use ∈ notes.permissions) ∧
-  (∀ i ∈ g.caller.requiredReadOnly, Found g.caller.args[i]? fun s =>
+  (∀ i ∈ ScalarInputs.readPositions g.caller, Found g.caller.args[i]? fun s =>
     s.live ∧ (s.ty.isScalar → (g.caller.name,i) ∈ notes.shared)) ∧
   (g.caller.nativeFault → g.caller.name ∈ notes.faulty) ∧
   ∀ cb ∈ g.caller.callback.toList, Found (g.callee cb.1) fun target =>

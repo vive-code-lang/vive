@@ -58,13 +58,13 @@ structure AdmittedRead (p : Checked) (q : CheckedProc) (i : Nat) (s : Slot) : Pr
 /-- Every request identifies a live input and passes the preservation
     test for that input's kind. -/
 theorem admittedReads (ok : checkRequiredReadOnly p = .ok ()) :
-    ∀ q ∈ p.procs, ∀ i ∈ q.decl.requiredReadOnly,
+    ∀ q ∈ p.procs, ∀ i ∈ readPositions q.decl,
       ∃ s, q.decl.args[i]? = some s ∧ AdmittedRead p q i s := by
   unfold checkRequiredReadOnly at ok
   simp only [bind_pure] at ok
   obtain ⟨_,scan,_⟩ := bind_ok ok
   let asked := fun (q : CheckedProc) i => ∃ s, q.decl.args[i]? = some s ∧ AdmittedRead p q i s
-  apply each (p := fun q => ∀ i ∈ q.decl.requiredReadOnly, asked q i) scan
+  apply each (p := fun q => ∀ i ∈ readPositions q.decl, asked q i) scan
   intro q _ _ h
   obtain ⟨_,pass,h⟩ := bind_ok h
   cases h

@@ -67,15 +67,15 @@ Beside `units.vive` (§13), `import units as u` and call `u.twice(x)?`. Use dist
 
 ## 2. Design a procedure from its exits
 
-A **place** is typed storage, live or vacant. Logical results follow `->` in order. Physical frames include retained inputs. Trace moved and returned owners and each loan’s backing on both exits.
+A **place** is live or vacant typed storage. `->` orders logical results. Physical frames include retained inputs. Track owners and loan origins on both exits.
 
 | Declaration | Caller | Effect |
 | --- | --- | --- |
 | `x:T` | `x` | Retained. Scalars and owned storage are read-only. `view x` overrides inherited edits. Mutable views still allow writes through them. |
-| `val x:word` | `x` | Callee edits its own copy. |
+| `val x:word` | `x` | Writable private copy. |
 | `edit x:T` | `edit x` | Completed updates survive refusal. |
 | `take x:T` | `move x` | Callee owns x. List x on exits returning it. |
-| `x:&T` | `&item` or an existing reference | Shared borrow. Scalar operators read at the declared width. The owner stays live. |
+| `x:&T` | `&item` or a reference | Shared loans keep owners live. Operators read at the declared width. `sum(&n, n)?` allows a scalar read or `val`. |
 | `out?:T` in `proc` | Vacant frame slot | May sit between inputs. Exits specify liveness. |
 | `-> out:T` | Bind result | Fresh on success. Add `! out` to publish on both exits. |
 | `! reason:T` | Supply frame destination | Fresh on refusal. Success-only outputs stay vacant. |

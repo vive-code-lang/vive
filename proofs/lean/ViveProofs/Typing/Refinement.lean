@@ -235,8 +235,7 @@ theorem path_from_of_fits (fit : Fits g a b) (h : From g b i src) : PathFrom g a
     declared in the call contract. -/
 def PathFormal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) : Prop :=
   Holds f i s.live ∧
-  (s.ty.isBorrowed = false → Available f i
-    (if args.head? = some i then ChildLoans.callWindows? g.caller q args else none)) ∧
+  FormalAccess g f q args i s ∧
   (s.ty.isExclusiveView → ∀ h ∈ f.toList.zipIdx, i ∈ h.1.parents →
     ∃ a ∈ args.zip q.args, a.1 = h.2 ∧ a.2.live ∧ a.2.ty.mutablePosition g.records) ∧
   ∀ src ∈ (formalRoots q args s).toList,
@@ -245,7 +244,7 @@ def PathFormal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s :
 
 theorem path_formal_of_fits (fit : Fits g a b) (h : Formal g b q args i s) : PathFormal g a q args i s := by
   obtain ⟨held, access, mutable, origins⟩ := h
-  refine ⟨holds_of_fits fit held, fun h => available_of_fits fit (access h), ?_, ?_⟩
+  refine ⟨holds_of_fits fit held, fun h => (access h).imp_left (available_of_fits fit), ?_, ?_⟩
   · rintro writes ⟨state, j⟩ slot parent
     obtain ⟨t, merged, sub⟩ := parents_in_merged fit slot
     exact mutable writes (t, j) merged (States.parents sub parent)

@@ -52,7 +52,7 @@ private theorem retains (ok : Retains p (fun _ _ => true) sh) : Retains p on sh 
 
 def Interface (p : Checked) (plan : CallFrame.Plan) (q : CheckedProc) :=
   let g := env p q.decl plan
-  Signature g ∧ (∀ i ∈ q.decl.requiredReadOnly, Found q.decl.args[i]? fun s => s.live) ∧
+  Signature g ∧ (∀ i ∈ ScalarInputs.readPositions q.decl, Found q.decl.args[i]? fun s => s.live) ∧
     (∀ cb ∈ q.decl.callback.toList, Found (g.callee cb.1) fun target => cb.2.length = target.params.length) ∧
     (if body q then 0 < q.code.size else q.code.isEmpty = true)
 

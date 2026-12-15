@@ -82,7 +82,7 @@ private def collectWrites (size : Nat) (changed : Std.HashSet Nat) : Instr → O
     footprint covers both edges. Forwarded or possibly modified parameters
     still go through their original checks. -/
 private def localWrites (ctx : Forwarding p) (q : CheckedProc) (size : Nat)
-    (positions := q.decl.requiredReadOnly) : Option (Std.HashSet Nat) :=
+    (positions := readPositions q.decl) : Option (Std.HashSet Nat) :=
   if !positions.tail.isEmpty && q.decl.nativeLeaf.isNone && !q.decl.isMethod &&
       (ctx.specializations q.decl.name).isEmpty then
     q.code.foldlM (collectWrites size) {}
@@ -179,11 +179,12 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
   let arenas := StorageInputs.Arenas.forLoans program
   for proc in program.procs do
     let args := proc.decl.args.toArray
-    let inputs := proc.decl.requiredReadOnly.filter fun i => args[i]?.any (·.ty.isScalar)
+    let requests := readPositions proc.decl
+    let inputs := requests.filter fun i => args[i]?.any (·.ty.isScalar)
     let writes := localWrites ctx proc args.size inputs
     let share := deferredIndex fun _ => sharedCalls proc inputs id
     let storage := StorageInputs.candidates ctx proc arenas
-    for i in proc.decl.requiredReadOnly do
+    for i in requests do
       let some input := args[i]? |
         throw s!"{proc.decl.location}: invalid readonly input position {i}"
       unless input.live do

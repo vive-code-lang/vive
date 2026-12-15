@@ -99,10 +99,12 @@ private theorem selected (specific : slot.exactRoot?.isSome ∨ slot.productRoot
   · simp [Slot.exactRoot?,Slot.productRoots?,named,LoanOrigin.exact?,LoanOrigin.product?] at specific
   · exact .inr ⟨_,_,rfl⟩
 
-/-- Either the caller has no declared positions, or it publishes
-    the same positions used by the issuer and supplies all actuals. -/
-def Alignment (c : TransferScope) (g : Env) (d : Proc) (args : List Nat) :=
-  ((∀ i, (c.slot i).origins = none) ∧ Typing.Plain.Unbound g) ∨ (Parents c g ∧ args.length = d.args.length)
+/-- The source and published frames agree on scalar storage and
+    any declared lending positions and child windows. -/
+structure Alignment (c : TransferScope) (g : Env) (d : Proc) (args : List Nat) : Prop where
+  scalars : ∀ i, ScalarInputs.scalarType c.decl (c.slot i).ty = ScalarInputs.scalarType g.caller (g.ty i)
+  parents : ((∀ i, (c.slot i).origins = none) ∧ Typing.Plain.Unbound g) ∨ (Parents c g ∧ args.length = d.args.length)
+  windows : c.decl.childWindows = [] ∨ (c.decl.childWindows = g.caller.childWindows ∧ (d.args.map (·.name)).Nodup)
 
 private theorem Supplied.supplies (supply : Supplied c s d args i slot ns) (inside : i < s.size)
     (align : Alignment c g d args) (law : Typing.InputLaw c.program.records d slot) (named : slot.origins = some ns) :
@@ -117,7 +119,7 @@ private theorem Supplied.supplies (supply : Supplied c s d args i slot ns) (insi
     refine ⟨by simp [borrowed],?_⟩
     intro src mem
     simp only [if_pos borrowed]
-    rcases align with ⟨_,empty⟩ | ⟨same,arity⟩
+    rcases align.parents with ⟨_,empty⟩ | ⟨same,arity⟩
     · simp [Typing.From,empty i]
     have at_ := formal_origins law arity named found
     have eq : src = roots := by simpa [at_] using mem
@@ -127,7 +129,7 @@ private theorem Supplied.supplies (supply : Supplied c s d args i slot ns) (insi
   simp only [if_neg plain,pure_bind] at hit
   split at hit <;> try contradiction
   rename_i actual eq
-  rcases align with ⟨empty,_⟩ | ⟨same,arity⟩
+  rcases align.parents with ⟨empty,_⟩ | ⟨same,arity⟩
   · rw [empty] at eq
     contradiction
   obtain ⟨own,declared,hit⟩ := bind_ok hit
@@ -165,22 +167,22 @@ private structure Actual (c : TransferScope) (pc : Nat) (s : Live) (args : List 
   present : Present s i formal.live
   mutable_ : mutableLoans c pc s (args.zip d.args) i formal = .ok ()
   named : ∀ ns, formal.origins = some ns → Supplied c s d args i formal ns
-  free : formal.origins = none → formal.ty.isBorrowed = false → Free s i ∨
+  access : formal.origins = none → formal.ty.isBorrowed = false →
+    ScalarInputs.readsLent c.decl d (c.slot i).ty formal ∨ Free s i ∨
     ∃ ws, d.args.head?.any (·.name == formal.name) ∧ ChildLoans.callWindows? c.decl d args = some ws ∧ Typing.Available s i (some ws)
-
-def Matching (c : TransferScope) (g : Env) (d : Proc) :=
-  c.decl.childWindows = [] ∨ (c.decl.childWindows = g.caller.childWindows ∧ (d.args.map (·.name)).Nodup)
 
 private theorem Actual.formal (h : Actual c pc s args d i slot) (inside : i < s.size)
     (law : Typing.InputLaw c.program.records d slot) (records : SameLookup c.program.records g.records)
-    (align : Alignment c g d args) (use_ : (i,slot) ∈ args.zip d.args) (matching_ : Matching c g d) : Formal g s d args i slot := by
+    (align : Alignment c g d args) (use_ : (i,slot) ∈ args.zip d.args) : Formal g s d args i slot := by
   refine ⟨(AccessFacts.holds_iff inside).mpr h.present,?_,fun ty => allowed records ty h.mutable_,?_⟩
   · intro no
     cases plain : slot.origins
-    case some ns => exact ((h.named ns plain).supplies inside align law plain).1 no |>.available
-    rcases h.free plain no with free | ⟨ws,first,range,ok⟩
-    · exact free.available
-    rcases matching_ with empty | ⟨same,names⟩
+    case some ns => exact .inl (((h.named ns plain).supplies inside align law plain).1 no).available
+    rcases h.access plain no with read | free | ⟨ws,first,range,ok⟩
+    · exact .inr (by simpa only [ScalarInputs.readsLent,align.scalars] using read)
+    · exact .inl free.available
+    left
+    rcases align.windows with empty | ⟨same,names⟩
     · rw [no_windows empty] at range
       contradiction
     rw [if_pos (head_actual names use_ first),←windows_eq same,range]
@@ -217,6 +219,12 @@ private theorem examined
   change slot.origins = none at nil
   rw [nil] at h
   simp only [take,Bool.not_false,if_true] at h
+  cases held : SlotState.hasLoan s i
+  · exact .inr (.inl held)
+  cases read : ScalarInputs.readsLent c.decl d (c.slot i).ty slot
+  case true => exact .inl rfl
+  simp only [held,read,Bool.true_and,Bool.not_false,if_true] at h
+  right
   by_cases head : d.args.head?.any (·.name == slot.name)
   all_goals
     simp only [head,↓reduceIte] at h
@@ -228,7 +236,6 @@ private theorem examined
   exact .inl (AccessFacts.unheld free)
 
 theorem formal_aligned (same : ∀ d, findProc c.program name = .ok d → Alignment c g d args)
-    (windows_ : ∀ d, findProc c.program name = .ok d → Matching c g d)
     (records : SameLookup c.program.records g.records)
     (described : ∀ d, findProc c.program name = .ok d → Described c.program.records d)
     (bound : ∀ i ∈ args, i < s.size)
@@ -237,24 +244,7 @@ theorem formal_aligned (same : ∀ d, findProc c.program name = .ok d → Alignm
   obtain ⟨d,found,query⟩ := examined checked
   refine ⟨d,found,fun pair mem => ?_⟩
   obtain ⟨actual,formal⟩ := List.of_mem_zip mem
-  exact (query pair mem).formal (bound _ actual) (described _ found _ formal) records (same _ found) mem (windows_ _ found)
-
-theorem formal_windows (plain : ∀ i, (c.slot i).origins = none)
-    (windows_ : ∀ d, findProc c.program name = .ok d → Matching c g d)
-    (records : SameLookup c.program.records g.records) (roots : Typing.Plain.Unbound g)
-    (described : ∀ d, findProc c.program name = .ok d → Described c.program.records d)
-    (bound : ∀ i ∈ args, i < s.size)
-    (checked : transfer c pc (SlotState.hasLoan s) s (.call name ts args ws) = .ok result) :
-    ∃ d, findProc c.program name = .ok d ∧ Admission.Actuals g s d args :=
-  formal_aligned (fun _ _ => .inl ⟨plain,roots⟩) windows_ records described bound checked
-
-theorem formals (plain : ∀ i, (c.slot i).origins = none) (windows_ : c.decl.childWindows = [])
-    (records : SameLookup c.program.records g.records) (roots : Typing.Plain.Unbound g)
-    (described : ∀ d, findProc c.program name = .ok d → Described c.program.records d)
-    (bound : ∀ i ∈ args, i < s.size)
-    (checked : transfer c pc (SlotState.hasLoan s) s (.call name ts args ws) = .ok result) :
-    ∃ d, findProc c.program name = .ok d ∧ Admission.Actuals g s d args :=
-  formal_windows plain (fun _ _ => Or.inl windows_) records roots described bound checked
+  exact (query pair mem).formal (bound _ actual) (described _ found _ formal) records (same _ found) mem
 
 theorem bound (h : Typing.HasOperands g (.call name ts args ws)) (hi : i ∈ args) : i < g.slots.size := by
   apply h.2.1 (.actual,i)
