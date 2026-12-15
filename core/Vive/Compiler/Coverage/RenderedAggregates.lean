@@ -12,7 +12,7 @@ private def details (u : C.TranslationUnit) (keys : List Native.MappedC.Bodies.K
   let funcs := C.Mapped.Body.parseUnit u.definitions types
   let used := (keys.map Prod.snd).eraseDups.filterMap (C.Mapped.Body.find funcs)
   let blocks := used.flatMap (·.blocks)
-  let transfers := blocks.filter (fun (_,b) => b matches .product .. | .inject ..)
+  let transfers := blocks.filter (fun (_,b) => b matches .product .. | .inject .. | .extract ..)
   let records := (used.flatMap (·.vars)).filterMap fun v => match v.ty with
     | .product name _ => some name
     | _ => none

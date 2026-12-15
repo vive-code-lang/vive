@@ -19,8 +19,10 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
       (yes : w.next y (emit r dst .word)) (no : w.next n r)
       (cert : ScalarC.Certificate (homes w.worker.vars) fn x z dst (C.label y) (C.label n) (some f)) :
       Local s w pc r (.step (.scalar dst (.integer fn x z)) y n) (.fragment f)
+  | extract (checked : Products.Opens s w r ty src tag first ids y n b) :
+      Local s w pc r (.step (.caseOf src tag ids false) y n) b
   | inject (arm : s.arm? ty tag = some (first,ids.length)) (room : w.valid dst (.product ty))
-      (live : ∀ i ∈ ids, (i,.word) ∈ r) (target : w.next y (emit (Products.retire r ids) dst (.product ty))) :
+      (live : ∀ i ∈ ids, (i,.word) ∈ r) (target : w.next y (Products.injected s r dst ty tag ids)) :
       Local s w pc r (.step (.inject dst tag ids) y n) (.inject dst tag first ids (C.label y))
   | product (from_ : Products.Ready s w r name m) (target : w.next y (Products.after name r m)) :
       Local s w pc r (.step (Products.source m) y n) (.product m (C.label y))
@@ -96,16 +98,18 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
     if h : w.valid dst t ∧ w.next y (emit (erase r src) dst t) ∧ b = .assign dst (.value (.reg src)) (C.label y) then
       some ⟨h.2.2.symm ▸ .move live h.1 h.2.1⟩
     else none
+  | .step (.caseOf src tag ids false) y n => do
+    let .product ty ← w.sort src | none
+    let (first,_) ← s.arm? ty tag
+    if h : Products.Opens s w r ty src tag first ids y n b then some ⟨.extract h⟩ else none
   | .step (.inject dst tag ids) y _ => do
     let .product ty ← w.sort dst | none
-    match arm : s.arm? ty tag with
-    | none => none
-    | some (first,k) =>
-      if h : k = ids.length ∧ w.valid dst (.product ty) ∧
-          (∀ i ∈ ids, (i,.word) ∈ r) ∧ w.next y (emit (Products.retire r ids) dst (.product ty)) ∧
-          b = .inject dst tag first ids (C.label y) then
-        some ⟨h.2.2.2.2.symm ▸ .inject (h.1 ▸ arm) h.2.1 h.2.2.1 h.2.2.2.1⟩
-      else none
+    let first := match b with | .inject _ _ offset .. => offset | _ => 0
+    if h : s.arm? ty tag = some (first,ids.length) ∧ w.valid dst (.product ty) ∧
+        (∀ i ∈ ids, (i,.word) ∈ r) ∧ w.next y (Products.injected s r dst ty tag ids) ∧
+        b = .inject dst tag first ids (C.label y) then
+      some ⟨h.2.2.2.2.symm ▸ .inject h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
+    else none
   | .step (.pack dst fields) y n => product s w pc r ⟨true,dst,fields,0⟩ y n b
   | .step (.unpack src fields) y n => product s w pc r ⟨false,src,fields,0⟩ y n b
   | .step (.scalar dst (.project src ⟨false,[index]⟩)) y _ => do

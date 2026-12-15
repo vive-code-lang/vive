@@ -26,6 +26,7 @@ theorem moved (rep : Rep schema space mem ty cell value) (preserve : other.regio
   | lowWord x => exact .lowWord x
   | word => exact .word
   | flag => exact .flag
+  | excluded ne => exact .excluded ne
   | tagged arm => exact .tagged arm
   | product eq => exact .product eq
   | owner h => exact .owner h

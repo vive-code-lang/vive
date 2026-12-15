@@ -3,6 +3,7 @@ import Vive.C.Mapped.Worker.Execution
 import Vive.Core.Native.MappedC.Fields
 import Vive.C.Statement
 import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Optimize.Variants
 import Vive.Core.Check.LoanLiveness.Demand
 import Vive.Core.Native.ScalarC.Words
 
@@ -20,7 +21,7 @@ open Vive.C.Mapped.Body (Function CType)
 def storage (s : Schema) : Logical → Option CType
   | .vector => some .vector
   | .fullOwner | .owner _ => some .owner
-  | .product _ => none
+  | .excluded _ | .product _ => none
   | .lowWord => some .lowWord
   | .word => some .word
   | .flag => some .flag
@@ -86,11 +87,29 @@ structure Context where
 def stored (vs : Vive.C.Mapped.Body.Vars) (i : Nat) (t : Logical) :=
   if t == .word && vs.type? i == some .lowWord then Logical.lowWord else t
 
+/-- The optimizer suggests exclusions. Every incoming edge still has
+to establish the additional facts in the destination row. -/
+private def caseRows (p : Checked) (q : CheckedProc) (rows : Array Row) : Array Row := Id.run do
+  let slots := q.code.foldl (init := []) fun seen ins => match ins with
+    | .step (.caseOf i ..) .. => seen.insert i
+    | _ => seen
+  let mut out := rows
+  for i in slots do
+    let some n := Optimizer.Variants.alternatives? p.records q i | continue
+    let some solved := Optimizer.Variants.solve q i n | continue
+    let all := Optimizer.Variants.allTags n
+    out := out.mapIdx fun pc row =>
+      let mask := solved[pc]?.join.getD all
+      if mask == all || !row.any (·.1 == i) then row
+      else row ++ (List.range n).filterMap (fun t => if mask.testBit t then none else some (i,.excluded t))
+  return out
+
 def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
   let reads := needed p q
   let rows := q.code.mapIdx fun pc ins => match ins with
     | .ret ok => results q ok
     | _ => select q.decl.slots fun _ i => reads[pc]!.testBit i
+  let rows := if w.blocks.any (fun (_,b) => b matches .extract ..) then caseRows p q rows else rows
   let rows := if w.locals.any (·.ty == .lowWord) then rows.map (List.map (fun (i,t) => (i,stored w.vars i t))) else rows
   let bounds := Thunk.mk fun _ =>
     let omitted := (List.range q.code.size).filter fun pc =>

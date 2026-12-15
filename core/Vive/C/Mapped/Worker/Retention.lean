@@ -10,6 +10,7 @@ namespace Vive.C.Mapped.Body
 def Block.keeps (vs : Vars) (i : Nat) : Block → Bool
   | .owner op => i != op.destination && some i != op.second
   | .ordered r _ => decide (i ∉ destinations r.iteration)
+  | .extract _ _ ids .. => decide (i ∉ ids)
   | .product op _ => decide (i ∉ op.writes)
   | .fragment f => decide (Scalar.Peeling.Stable vs.address i (.transfer f))
   | .inject d .. | .assign d .. | .get d .. => i != d

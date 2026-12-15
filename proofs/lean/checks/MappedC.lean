@@ -171,10 +171,12 @@ run_cmd
 
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd
-  let cases_ : List (String × String × List (UInt64 × Option Datum)) := [
-    ("structured/holdouts","late_trap",[(2,some (.tagged 1 0 [1,3])),(63,none)]),
-    ("modules/forwarders/bindings","accept",[(2,some (.tagged 0 0 [2]))]),
-    ("modules/forwarders/bindings","refuse",[(2,some (.tagged 1 1 [0]))])]
+  let cases_ : List (String × String × List (List UInt64 × Option Datum)) := [
+    ("structured/holdouts","late_trap",[([2],some (.tagged 1 0 [1,3])),([63],none)]),
+    ("propagation/program","typed",[([],some (.tagged 1 1 [0]))]),
+    ("results/matched","route",[([0],some (.tagged 1 1 [20])),([2],some (.tagged 0 0 [2]))]),
+    ("modules/forwarders/bindings","accept",[([2],some (.tagged 0 0 [2]))]),
+    ("modules/forwarders/bindings","refuse",[([2],some (.tagged 1 1 [0]))])]
   for (path,name,samples) in cases_ do
     let source ← Vive.Compiler.Coverage.loadFile ("../../surface/tests/" ++ path ++ ".vive")
     let (graph,_) ← IO.ofExcept (source.program.prepareRoots name)
@@ -183,12 +185,14 @@ run_cmd
     let symbol := l.toModule.symbol name
     let space : Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
     let service : Vive.C.Scalar.Foreign.Service Unit := fun _ _ u => (⟨false,#[]⟩,u)
-    for (v,expected) in samples do
+    for (args,expected) in samples do
       let (.returned ok slots,_) := Vive.C.Mapped.Body.Providers.invoke unit_ space service symbol
-        ([Datum.word v][·]?) () 20 | throwError "incomplete tagged worker"
-      unless ok == expected.isSome && slots 1 == expected do throwError "incorrect arm or overflow outcome"
+        ((args.map Datum.word)[·]?) () 20 | throwError "incomplete tagged worker"
+      unless ok == expected.isSome && slots args.length == expected do throwError "incorrect arm or overflow outcome"
     let edits := match name with
       | "late_trap" => [(".tag = 1",".tag = 0"),(".f1 =", ".f0 ="),("__builtin_add_overflow","__builtin_sub_overflow")]
+      | "typed" => [("L2: goto L3;", "L2: goto L5;")]
+      | "route" => [("if (!(s2.tag == 0)) goto L2; ",""),(".f1;",".f0;")]
       | _ => [("return true;","return false;")]
     for (from_,to_) in edits do
       let bad := {unit_ with definitions := unit_.definitions.map (·.replace from_ to_)}

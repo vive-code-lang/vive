@@ -31,6 +31,9 @@ inductive Rep (s : Schema) (m : Space) (h : Memory) : Logical → Option Datum �
       Rep s m h .fullOwner (some (.owner ⟨some id,words.map some⟩)) (some (.owner id words))
   | owner {id : Nat} (fits : Native.MappedC.Owners.Contents.Supplied init data words) :
       Rep s m h (.owner init) (some (.owner ⟨some id,data⟩)) (some (.owner id words))
+  | excluded (apart : active ≠ tag) :
+      Rep s m h (.excluded tag) (some (.tagged active first words))
+        (some (.record (.word active.toUInt64 :: words.map Value.word)))
   | tagged (arm : s.arm? ty tag = some (first,words.length)) :
       Rep s m h (.product ty) (some (.tagged tag first words))
         (some (.record (.word tag.toUInt64 :: words.map Value.word)))

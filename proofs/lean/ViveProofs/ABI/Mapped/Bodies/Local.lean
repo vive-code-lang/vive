@@ -45,6 +45,9 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
   | checked input room yes no cert =>
     obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := checked_step sized current input room yes no cert
     exact ⟨_,slots,cells,ordinary site ran,jump,active,sz,paired⟩
+  | extract rule =>
+    obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := extract_step sized current rule
+    exact ⟨_,slots,cells,ordinary site ran,jump,active,sz,paired⟩
   | inject arm room live target =>
     obtain ⟨logical,physical,ran,ok,sz,paired⟩ := inject_step current (sized ▸ room.1) arm live
     exact ⟨_,logical,physical,ordinary site ran,ok,target.1,sz.trans sized,paired.restrict target.2⟩

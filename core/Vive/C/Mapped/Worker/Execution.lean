@@ -12,6 +12,13 @@ def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Sca
   match b with
   | .ordered r entry => r.execute entry m s vs helpers
   | .jump l => some ⟨l,s⟩
+  | .extract src first ids next miss => do
+    let .tagged tag start fields ← s src | none
+    match miss.filter (fun test => tag != test.1) with
+    | some (_,no) => return ⟨no,s⟩
+    | none =>
+      guard (first == start && ids.length == fields.length)
+      return ⟨next,scatter s ids fields⟩
   | .inject dst tag first ids next => do
     return ⟨next,put s dst (.tagged tag first (← ids.mapM (scalarWord s)))⟩
   | .product op next => do return ⟨next,← op.run s⟩

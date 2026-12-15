@@ -30,15 +30,25 @@ def transfer (vs : Vars) (f : Scalar.Fragment) : Option ProductMove := do
   guard ((more.zipIdx (first+1)).all (fun (p,i) => p.pack == op.pack && p.object == op.object && p.label == memberName i))
   return ⟨op.pack,op.object,ops.map Member.variable_,first⟩
 
-/-- The tag write precedes all payload writes to the same struct. -/
-def injection (vs : Vars) (f : Scalar.Fragment) : Option Block := do
+/-- A discriminant write or test and all payload transfers must
+refer to the same struct. Member ordinals retain their physical order. -/
+def tagged (vs : Vars) (f : Scalar.Fragment) : Option Block := do
   guard f.declarations.isEmpty
-  let .assign (.outer (.field p "tag")) (.literal _ (.ofNat tag)) :: writes := f.body | none
-  let dst ← vs.id? p
-  if writes.isEmpty then return .inject dst tag 0 [] f.next
-  let op ← transfer vs {f with body := writes}
-  guard (op.pack && dst == op.object)
-  return .inject dst tag op.first op.fields f.next
+  let head :: tail := f.body | none
+  let (place,tag,miss) ← match head with
+    | .assign (.outer (.field p "tag")) (.literal _ (.ofNat tag)) => some (p,tag,none)
+    | .branch (.unary .logicalNot (.binary .eq (.load (.outer (.field p "tag"))) (.literal _ (.ofNat tag)))) no =>
+      some (p,tag,some no)
+    | _ => none
+  guard (tag < 256)
+  let i ← vs.id? place
+  let (first,ids) ← if tail.isEmpty then some (0,[]) else do
+    let op ← transfer vs {f with body := tail}
+    guard (op.pack == miss.isNone && i == op.object)
+    pure (op.first,op.fields)
+  return match miss with
+    | none => .inject i tag first ids f.next
+    | some no => .extract i first ids f.next (some (tag,no))
 
 def ProductMove.typed (op : ProductMove) (vs : Vars) :=
   match vs.type? op.object with

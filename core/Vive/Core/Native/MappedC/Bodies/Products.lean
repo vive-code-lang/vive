@@ -26,5 +26,23 @@ def Ready (s : Schema) (w : Context) (r : Row) (name : Ty) (m : ProductMove) :=
 
 instance : Decidable (Ready s w r name m) := by unfold Ready; infer_instance
 
+def injected (s : Schema) (r : Row) (dst : Nat) (ty : Ty) (tag : Nat) (ids : List Nat) :=
+  emit (retire r ids) dst (.product ty) ++
+    (List.range (s.tags ty)).filterMap (fun i => if i = tag then none else some (dst,.excluded i))
+
+def Certain (s : Schema) (r : Row) (ty : Ty) (src tag : Nat) :=
+  ∀ j ∈ List.range (s.tags ty), j ≠ tag → (src,.excluded j) ∈ r
+
+def Opens (s : Schema) (w : Context) (r : Row) (ty : Ty) (src tag first : Nat) (ids : List Nat)
+    (yes no : Nat) (block : Vive.C.Mapped.Body.Block) :=
+  (src,.product ty) ∈ r ∧ s.arm? ty tag = some (first,ids.length) ∧
+    ((block = .jump (C.label no) ∧ (src,.excluded tag) ∈ r ∧ w.next no r) ∨
+  (∀ i ∈ ids, w.valid i .word) ∧ w.next yes (fill (erase r src) ids) ∧
+    ((block = .extract src first ids (C.label yes) (some (tag,C.label no)) ∧ w.next no ((src,.excluded tag)::r)) ∨
+     ((block = .extract src first ids (C.label yes) none ∨ (ids = [] ∧ block = .jump (C.label yes))) ∧
+       Certain s r ty src tag)))
+
+instance : Decidable (Opens s w r ty src tag first ids yes no block) := by unfold Opens Certain; infer_instance
+
 end Products
 end Vive.Core.Native.MappedC.Bodies

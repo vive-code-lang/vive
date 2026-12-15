@@ -12,6 +12,7 @@ open Vive.HostView.C (Binding)
 
 inductive Logical where
   | lowWord
+  | excluded (tag : Nat)
   | product (ty : Ty)
   | word
   | flag
@@ -52,6 +53,11 @@ def Schema.shape (s : Schema) (ty : Ty) : Option WordShape := do
 def Schema.physical (s : Schema) (ty : Ty) := (s.shape ty).map fun
   | .fields k => WordShape.fields k
   | .arms widths => .arms (widths.filter (· != 0))
+
+def Schema.tags (s : Schema) (ty : Ty) :=
+  match s.shape ty with
+  | some (.arms widths) => widths.length
+  | _ => 0
 
 def Schema.arity (s : Schema) (ty : Ty) : Option Nat := do
   let .fields k ← s.shape ty | none

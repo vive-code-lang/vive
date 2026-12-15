@@ -2374,6 +2374,16 @@ successfully. The proof checks the caller’s continuations for every
 status the helper can return. An external provider can still return
 either status.
 
+Try `./vive coverage surface/tests/results/matched.vive route`.
+The C worker tests `Ok` before reading its payload. On the other
+edge it reads the `Err` payload without another test. When a
+constructor or an earlier test fixes the outcome, the [reader](../Vive/Core/Native/MappedC/Bodies/Products.lean)
+checks each incoming path. To skip an arm, it requires evidence that
+the arm is excluded. To read an arm unconditionally, it requires
+evidence excluding every other arm. The
+[proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Products.lean)
+establishes that only the active payload is read.
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does

@@ -110,6 +110,7 @@ structure Region where
 inductive Block where
   | owner (op : Owners.Operation)
   | ordered (region : Region) (entry : Bool)
+  | extract (src first : Nat) (fields : List Nat) (next : String) (miss : Option (Nat × String))
   | inject (dst tag first : Nat) (fields : List Nat) (next : String)
   | product (op : ProductMove) (next : String)
   | ret (ok : Bool)

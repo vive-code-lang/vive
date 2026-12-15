@@ -65,8 +65,8 @@ def ownerTypes (vs : Vars) : Owners.Operation → Bool
 def Block.compatible (vs : Vars) : Block → Bool
   | .owner op => ownerTypes vs op
   | .ordered r _ => r.compatible vs
-  | .inject dst tag _ ids _ =>
-    (vs.type? dst matches some (.product _ (.arms _))) && tag < 256 && ids.all (fun i => vs.type? i == some .word)
+  | .inject i _ _ ids _ | .extract i _ ids .. =>
+    (vs.type? i matches some (.product _ (.arms _))) && ids.all (fun j => vs.type? j == some .word)
   | .product op _ => op.typed vs
   | .ret _ | .jump _ | .fragment _ => true
   | .assign d e _ => (vs.type? d).any (e.compatible vs)

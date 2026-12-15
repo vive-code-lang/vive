@@ -64,8 +64,10 @@ def invoke (vs : Vars) (site : Scalar.Invocation) : Option Block := do
 
 private def aggregate (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   let (f,tail) ← Scalar.Parser.fragment ts
-  if let some b := injection vs f then return (b,tail)
+  if let some b := tagged vs f then return (b,tail)
   let op ← transfer vs f
+  if !op.pack && (vs.type? op.object matches some (.product _ (.arms _))) then
+    return (.extract op.object op.first op.fields f.next none,tail)
   guard (op.typed vs)
   return (.product op f.next,tail)
 
@@ -82,7 +84,7 @@ def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
     return (.fragment f,rest)
   | .name "return" :: .name "true" :: .symbol ";" :: rest => return (.ret true,rest)
   | .name "return" :: .name "false" :: .symbol ";" :: rest => return (.ret false,rest)
-  | .name "if" :: .symbol "(" :: ts => branch vs ts
+  | .name "if" :: .symbol "(" :: rest => branch vs rest <|> aggregate vs ts
   | _ =>
     if let some (target,rest) := Scalar.Parser.jump ts then return (.jump target,rest)
     if vs.any (fun v => v.ty matches .product ..) then

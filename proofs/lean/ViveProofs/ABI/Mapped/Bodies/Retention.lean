@@ -119,6 +119,17 @@ theorem unchanged {w : Function} {s : Cells} {b : Block} (hit : w.fetch label = 
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp move_
     cases done
     rfl
+  | extract src first ids next miss =>
+    obtain ⟨obj,read_,more⟩ := Option.bind_eq_some.mp move_
+    cases obj <;> try contradiction
+    case tagged tag start values =>
+      cases test : miss.filter (fun p => tag != p.1) with
+      | some pair => simp [test] at more; cases more; rfl
+      | none =>
+        simp only [test] at more
+        obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp more
+        cases done
+        exact outside ids values s (of_decide_eq_true h)
   | inject _ _ _ _ _ | assign _ _ _ =>
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp move_
     cases done
