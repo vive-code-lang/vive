@@ -254,10 +254,11 @@ class Draft(Source):
         self.templates = report["templates"]
         self.template_uses = {}
         self.private_types = set(self.bindings["privateTypes"])
+        self.local_inputs = set(self.bindings["localInputs"])
         self.hidden_catalogs = dict(self.bindings["aliasCatalogs"])
         self.local_exports = set(dict(report["exports"]).get(str(path), ()))
         self.private_codes = {}
-        for name in self.local_exports | self.private_types:
+        for name in self.local_exports | self.private_types | self.local_inputs:
             site = self.bindings["syntax"].get(name)
             if not isinstance(site, list) or not site[0]:
                 continue

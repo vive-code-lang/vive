@@ -411,6 +411,10 @@ pub fn answer(..Params) -> result:word
 """)
     client = work / "client.vive"
     run_native_and_reference(work, client, "answer", [(4, 14)])
+    conflict = work / "collision.vive"
+    conflict.write_text(client.read_text() + "signature Params(own:word)\n")
+    result = subprocess.run([BIN / "vive", "check", conflict], capture_output=True, text=True)
+    assert result.returncode == 1 and "selection 'Params' conflicts with a local declaration" in result.stderr, result
     # Deleting the provider's helper cannot expose the client's Send.
     owner = work / "inputs.vive"
     owner.write_text(owner.read_text().replace("fragment Send(", "fragment Other("))

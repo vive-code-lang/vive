@@ -225,17 +225,20 @@ def Files.bindExports (files : Files) (declarations published : ExportIndex)
 /-- Nominal identities are required before reading any procedure signature.
     Revisit generated declarations after expanding the source templates. -/
 def Files.dataExports (files : Files) (symbols : FileSymbols)
-    (file : String) (declared : LocalNames.Inventory) : FileExports × FileExports := Id.run do
+    (file : String) (declared : LocalNames.Inventory) : FileExports × FileExports :=
   let key := (symbols.get file).get
   let label? := if !files.owners.contains file then none else some <| Thunk.mk fun _ =>
     let dir := (System.FilePath.mk files.texts.head!.1).parent.getD "."
     "@" ++ relativeImport file dir ++ "#"
   let localKey := fun n => key (label?.elim n (·.get ++ n))
+  let add (tables : Symbols × Symbols) name target (public_ : Bool) :=
+    let (own,pub) := tables
+    (own.insert name target, if public_ then pub.insert name target else pub)
   -- Qualification must leave invalid spellings for the declaration reader.
-  let select := fun (members : LocalNames.Members) =>
-    members.foldl (init := (({}, {}) : Symbols × Symbols)) fun (own,pub) (n,visible,_) =>
+  let select (members : LocalNames.Members) (group : String → String := id) :=
+    members.foldl (init := ({}, {})) fun m (n,visible,_) =>
       let target := if !Identifier.valid n true then n else if visible then key n else localKey n
-      (own.insert n target, if visible then pub.insert n target else pub)
+      add m (group n) (group target) visible
   let (ns,publicNames) := select declared.nominal
   -- An imported file must select even a frame declared by the entry file.
   let (ns,publicNames) := declared.frames.foldl (init := (ns,publicNames)) fun (own,pub) n =>
@@ -245,18 +248,11 @@ def Files.dataExports (files : Files) (symbols : FileSymbols)
     (own.insert n target, if pub.contains n then pub.insert n target else pub)
   let (cs,publicCodes) := select declared.codes
   let (ts,publicTables) := select declared.tables
-  let families := files.families.getD file {}
-  let group := Surface.Frame.Logical.publicKey
-  let publicInputs := Analysis.toMapArray (declared.inputs.filter (·.2.1)) fun (n,_,_) => (group n,group (key n))
-  let inputs := if families.isEmpty then publicInputs else declared.inputs.foldl (init := publicInputs) fun acc (n,visible,_) =>
-    if visible then acc else acc.insert (group n) (group (localKey n))
-  let mut own : FileExports := {nominals := ns,codes := cs,tables := ts,templates := inputs}
-  let mut public_ : FileExports := {nominals := publicNames,codes := publicCodes,tables := publicTables,templates := publicInputs}
-  for (n,d) in families do
-    let target := if d.exported then key n else localKey n
-    own := {own with templates := own.templates.insert n target}
-    if d.exported then public_ := {public_ with templates := public_.templates.insert n target}
-  return (own,public_)
+  let groups := select declared.inputs Surface.Frame.Logical.publicKey
+  let (inputs,publicInputs) := (files.families.getD file {}).fold (init := groups) fun m n d =>
+    add m n (if d.exported then key n else localKey n) d.exported
+  ({nominals := ns,codes := cs,tables := ts,templates := inputs},
+   {nominals := publicNames,codes := publicCodes,tables := publicTables,templates := publicInputs})
 
 abbrev FamilyInventory := FamilyMap × Surface.Frame.Collection.Providers
 

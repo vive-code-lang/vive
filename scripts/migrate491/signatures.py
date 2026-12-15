@@ -1,6 +1,6 @@
 """Spell draft input and result types and slot mappings where the header selected them."""
 from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from functools import cache
 from itertools import groupby
 from pathlib import Path
@@ -475,7 +475,7 @@ class _Published:
         rebound = (declared.keys() & params) | (caller - declared.keys() - params)
         if types.isdisjoint(rebound):
             here = str(src.path)
-            if self.owner != src.path and (self.name in dict(src.bindings["exports"]).get(here, ())
+            if self.owner != src.path and (self.name in src.local_exports or self.name in src.local_inputs
                                            or dict(src.bindings["origins"]).get(self.name) == here):
                 return qualify(src, self.owner, self.name, names)
             return self.name
@@ -570,7 +570,7 @@ def _layouts(src, declarations, inferred, shared, callers):
     if not conflicts and not binders and not published:
         return set()
 
-    reads, targets = defaultdict(set), {}
+    reads, targets, original = defaultdict(set), {}, {}
     for pos, (caller, (file, name, site)) in src.trace("signature_read"):
         if site:
             owner, line, _ = src.authored(file, *site)
@@ -578,10 +578,10 @@ def _layouts(src, declarations, inferred, shared, callers):
                 continue
             root = src.locate(file), site[0]
             signature = contracts[line]
-            if not src.text.startswith(signature.name, pos):
-                if not src.text.startswith(name, pos):
-                    continue
-                signature = replace(signature, name=name)
+            if src.text.startswith(signature.name, pos):
+                name = signature.name
+            elif not src.text.startswith(name, pos):
+                continue
             targets[root] = signature
         elif name in published and src.text.startswith(name, pos):
             owner, fields = published[name]
@@ -592,6 +592,7 @@ def _layouts(src, declarations, inferred, shared, callers):
         else:
             continue
         reads[caller].add((pos, root))
+        original[pos] = name
 
     # A whole signature can own its binder. Nested groups then need its
     # scope even when the procedure writes no parameters of its own.
@@ -624,7 +625,8 @@ def _layouts(src, declarations, inferred, shared, callers):
         src.replace(end, end, "\n" + indent + declaration)
         return name
 
-    def use(dst, pos, name, chosen):
+    def use(dst, pos, chosen):
+        name = original[pos]
         end = pos + len(name)
         if isinstance(chosen, _BoundRoles):
             chosen.expand(dst, rows[src.position(pos)[0]], pos, end, grouped)
@@ -655,10 +657,10 @@ def _layouts(src, declarations, inferred, shared, callers):
             any(isinstance(name, _BoundRoles) for _, _, name in children))
         if (not captured and all(values == baseline[p] for p, values in slots.items())
                 and all(name == select(child, root) for _, child, name in children)):
-            return h.name
+            return None  # The same layout can have several authored spellings.
         alt = src.variant()
         for pos, child, name in children:
-            use(alt, pos, targets[child].name, name)
+            use(alt, pos, name or original[pos])
         _header(alt, h, inferred, {p: ((), values) for p, values in slots.items()})
         if captured:
             bindings, _ = observed_instance(src, *root)
@@ -684,23 +686,22 @@ def _layouts(src, declarations, inferred, shared, callers):
         return variants[line, body]
 
     # Render every variant against the original references before renaming them.
-    choices, original = defaultdict(set), {}
+    choices = defaultdict(set)
     for caller, uses in sorted(reads.items()):
         for pos, root in sorted(uses):
-            original[pos] = targets[root].name
-            choices[pos].add((*caller, select(root, caller)))
+            choices[pos].add((*caller, select(root, caller) or original[pos]))
     changes = {}
     for pos, instances in choices.items():
         layouts = {name for _, _, name in instances}
         if layouts == {original[pos]}:
             continue
         if len(layouts) == 1 and isinstance(chosen := next(iter(layouts)), _BoundRoles):
-            use(src, pos, original[pos], chosen)
+            use(src, pos, chosen)
         else:
             changes[pos] = {(file, row, grouped(name) if isinstance(name, _BoundRoles) else name)
                             for file, row, name in sorted(instances, key=lambda use: use[:2])}
     for pos, name in _instance_choices(src, changes, "Roles").items():
-        use(src, pos, original[pos], name)
+        use(src, pos, name)
     # Leave unmatched observations for the usual ambiguity diagnostic.
     for pos in conflicts - {p for _, p in pending}:
         shared[pos] = baseline[pos], baseline[pos]

@@ -89,6 +89,9 @@ structure Selection where
 def Selection.sameMember (s : Selection) (owner : String) : Bool :=
   s.source == owner && s.name == s.local_
 
+def Selection.conflict (s : Selection) (name : String) :=
+  s!"{s.site}: import selection '{name}' conflicts with a local declaration"
+
 structure ImportScope where
   qualifiers : Symbols := {}
   labels : Symbols := {}
@@ -201,7 +204,7 @@ def ImportScope.check (scope : ImportScope) (units : ExportIndex) (file owner : 
     for suffix in "" :: (src.protocols.getD d.name []).map ("_" ++ ·) do
       let name := d.local_ ++ suffix
       if own.conflicts src name d.name || (!d.sameMember owner && shared.conflicts src name d.name) then
-        throw s!"{d.site}: import selection '{name}' conflicts with a local declaration"
+        throw (d.conflict name)
       if let some target := src.procedures[d.name ++ suffix]? then
         if lexical.procedures[name]? != some target then
           throw s!"{d.site}: conflicting import selection '{name}'"

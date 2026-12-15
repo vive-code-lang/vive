@@ -35,6 +35,66 @@ theorem exported (ok : Files.bindExports before own public_ complete = .ok out) 
 
 open LocalNames (Members Inventory)
 
+private theorem reserved (key : String) {xs : List α} {f : Symbols × Symbols → α → Symbols × Symbols}
+    {m : Symbols × Symbols} (emit : α → Prop)
+    (step : ∀ s a, key ∈ s.1 ∨ emit a → key ∈ (f s a).1)
+    (found : key ∈ m.1 ∨ ∃ a ∈ xs, emit a) : key ∈ (xs.foldl f m).1 := by
+  induction xs generalizing m with
+  | nil => simpa using found
+  | cons x xs rest =>
+    apply rest
+    rcases found with prior | ⟨a,mem,decl⟩
+    · exact .inl (step _ _ (.inl prior))
+    · rcases List.mem_cons.mp mem with rfl | later
+      · exact .inl (step _ _ (.inr decl))
+      · exact .inr ⟨a,later,decl⟩
+
+/-- Selection reserves every input group, regardless of visibility or
+    whether the file also declares a family. -/
+theorem declared_input (files : Files) (d : Inventory)
+    (named : (n,pub,row) ∈ d.inputs) :
+    Vive.Surface.Frame.Logical.publicKey n ∈ (files.dataExports symbol path d).1.templates := by
+  simp only [Files.dataExports,Std.HashMap.fold_eq_foldl_toList]
+  refine reserved _ (fun _ => False) ?_ (.inl ?_)
+  · rintro ⟨a,b⟩ ⟨k,v⟩ (mem|bad)
+    · simp [mem]
+    · contradiction
+  · rw [← Array.foldl_toList]
+    refine reserved _ (fun r => r.1 = n) ?_ (.inr ⟨(n,pub,row),Array.mem_toList.mpr named,rfl⟩)
+    rintro ⟨a,b⟩ ⟨k,v,h⟩ (mem|rfl)
+    · simp [mem]
+    · simp
+
+/-- No selected import in a successfully prepared scope hides an input declaration. -/
+theorem selected_input (files : Files)
+    (ok : files.headerScopes sources types templates issued codes = .ok headers) :
+    ∀ src ∈ sources, ∀ d ∈ (files.importPlan.scopes.getD src.file {}).selected.toList,
+      (files.names.getD src.file {}).own.templates.contains (Vive.Surface.Frame.Logical.publicKey d.local_) = false := by
+  unfold Files.headerScopes at ok
+  obtain ⟨_,read,_⟩ := bind_ok ok
+  refine each read ?_
+  intro src state ack got
+  dsimp only at got
+  split at got
+  · rename_i empty
+    cases Except.ok.inj got
+    exact ⟨⟨_,rfl⟩,fun _ _ => Std.HashMap.contains_of_isEmpty empty⟩
+  simp only [pure_bind] at got
+  obtain ⟨_,checks,got⟩ := bind_ok got
+  constructor
+  · repeat' first
+    | exact ⟨_,(Except.ok.inj got).symm⟩
+    | split at got
+    | obtain ⟨p,_,got⟩ := bind_ok got
+  · rw [← Array.forIn_toList] at checks
+    refine each checks ?_
+    intro d _ b step
+    split at step
+    · contradiction
+    rename_i absent
+    cases Except.ok.inj step
+    exact ⟨⟨_,rfl⟩,by simpa using absent⟩
+
 private def withoutSites (rows : Members) : Members :=
   rows.map fun r => (r.1,r.2.1,⟨Rows.Cursor.row {} "",Nat.le_refl _,rfl⟩)
 
@@ -54,8 +114,7 @@ private def symbols (d : Inventory) : Inventory :=
 
 private theorem export_symbols (files : Files) (d : Inventory) :
     files.dataExports symbol path (symbols d) = files.dataExports symbol path d := by
-  simp only [Files.dataExports,symbols,withoutSites,Array.foldl_map,Vive.Analysis.toMapArray,Array.filter_map,
-    Array.toList_map,List.map_map,Function.comp_def]
+  simp only [Files.dataExports,symbols,withoutSites,Array.foldl_map]
 
 /-- Physical rows and issuer sites can change without changing an export or its visibility. -/
 theorem same_bindings (files : Files) {a b : Inventory} (same : a.sameNames b) :

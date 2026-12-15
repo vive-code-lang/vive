@@ -33,7 +33,12 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     let e := input.expansion?
     let text := e.elim input.source (·.source)
     let defines := !(files.families.getD file {}).isEmpty
-    unless (scopes.getD file {}).own.templates.keys.any (·.startsWith "..") do continue
+    let scope := scopes.getD file {}
+    if scope.own.templates.isEmpty then continue
+    -- A colliding import would disappear from the signature reader.
+    for d in (files.importPlan.scopes.getD file {}).selected do
+      if scope.own.templates.contains (Surface.Frame.Logical.publicKey d.local_) then throw (d.conflict d.local_)
+    unless (if defines then scope.own else scope.published).templates.keys.any (·.startsWith "..") do continue
     let locate := fun issue => e.elim issue fun v => v.locateError (some file) issue
     let some p ← (InputGroups.provider? file text (base file) e defines).mapError locate | continue
     providers := providers.push p

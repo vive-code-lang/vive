@@ -160,7 +160,7 @@ OUTCOMES = {
     "shared_variables": 6,
     "captured_roles": 262144,
     "fragment_issuers": 2145,
-    "signature_names": 77,
+    "signature_names": 212,
     "slice_types": 61,
     "openings": 227,
     "slice_chunks": 3245,
@@ -1757,7 +1757,7 @@ def check(draft, vive):
                         "fragment_issuers": ("fragment_codec", "fragment_private", "fragment_public", "fragment_client"),
                         "selected_cells": ("fees", "fee_columns"),
                         "shared_variables": ("shared_contract",),
-                        "signature_names": ("signature_provider",)}.get(name, ()):
+                        "signature_names": ("signature_provider", "signature_values")}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):
                 path.rename(path.with_name("client.vive"))

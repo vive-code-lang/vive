@@ -1,3 +1,9 @@
+pub import "signature_values.vive"
+instantiate Prices before Count fee rate
+static for Name in [Page]
+  signature Name(amount:word)
+pub signature Count(total:word)
+instantiate Prices after Count amount total
 signature Args(x:word=3)
 family Build name=pick
   private fn name:Args -> score:word = x

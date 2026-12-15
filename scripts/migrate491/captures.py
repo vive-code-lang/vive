@@ -1775,11 +1775,18 @@ def _bind_frames(files):
 
 def _bind_roles(renamed, reads, kind, applications=()):
     """Supply a renamed declaration in the scope of each expansion."""
-    if not renamed:
-        return
+    def targets():
+        for site, (path, index, name, bound) in reads:
+            target = renamed.get((path, index, name)) or (None if bound else renamed.get((path, name)))
+            yield site, path, index, name, target
+
+    if renamed:
+        _bind_reads(targets(), kind, renamed, applications)
+
+
+def _bind_reads(reads, kind, renamed, applications=()):
     choices, changed = defaultdict(set), set()
-    for site, (path, index, name, bound) in reads:
-        target = renamed.get((path, index, name)) or (None if bound else renamed.get((path, name)))
+    for site, path, index, name, target in reads:
         choices[site].add((path, index, target or name, name))
         if target:
             changed.add(site)
@@ -1791,6 +1798,16 @@ def _bind_roles(renamed, reads, kind, applications=()):
         rows = sorted(choices[src, pos])
         name = rows[0][2]
         raw = src.text[slice(*span)].strip("`")
+        if kind == "selected_group":
+            # A shared literal must get its name from the caller even if all
+            # instances agree. Otherwise it binds in the defining family.
+            literal = any(n == raw and src.invocations.get((path, i)) for path, i, _, n in rows)
+            suffixes = {target.removeprefix(n) for _, _, target, n in rows}
+            if not literal and len(suffixes) == 1:
+                if raw.isidentifier() and any(n != raw for _, _, _, n in rows):
+                    raw = "{" + raw + "}"
+                src.replace(*span, raw + suffixes.pop())
+                continue
         if renamed.get((str(src.path), raw)) == name and all(
                 path == str(src.path) and value == name for path, _, value, _ in rows):
             src.replace(*span, name)
@@ -1854,6 +1871,67 @@ def _signature_sites(src):
             yield pos, path, i, name.strip("`"), prefixes.get((pos, path, i), "")
 
 
+def _input_names(files, callers, published, reserved):
+    """Give earlier imported and later local groups distinct names in each caller."""
+    hidden, imports = set(), {}
+    for src in callers:
+        here = str(src.path)
+        for name in sorted(src.local_inputs):
+            if (group := src.bindings["publishedInputs"].get(name)) and group[0] != here:
+                imports[src, name] = group[0]
+            if name not in published(src):
+                continue
+            if name not in src.local_exports:
+                hidden.add((src, name))
+            elif published(src)[name] - {here} and (
+                    isinstance(src.bindings["syntax"].get(name), list) or name in dict(src.templates)):
+                src.review(0, f"rename the public signature or reexport named {name}")
+    if not hidden and not imports:
+        return
+
+    declarations = defaultdict(set)
+    if hidden:
+        for src in files.values():
+            for name, site in src.bindings["localInputs"].items():
+                path, line, column = src.authored(src.path, *site)
+                home = files[path]
+                declarations[home, home.offset(line, column)].add((src, name))
+
+    @cache
+    def imported(src, name):
+        alias = fresh(reserved(src), name + "_import")
+        src.catalog_aliases[alias] = name, imports[src, name]
+        return alias
+
+    def reads():
+        renamed = {}
+        for site, group in declarations.items():
+            if hidden.isdisjoint(group):
+                continue
+            # Keep the reexport's name. Rename the entire generated series together.
+            suffix = "_inputs"
+            while any(name + suffix in reserved(src) for src, name in group):
+                suffix += "_"
+            for src, name in group:
+                if name not in src.local_exports:
+                    alias = renamed[src, name] = fresh(reserved(src), name + suffix)
+                    src.local_inputs.remove(name)
+                    src.local_inputs.add(alias)
+                i, _ = src.bindings["localInputs"][name]
+                yield site, str(src.path), i, name, renamed.get((src, name))
+        for src in files.values():
+            for pos, ((file, i), (_, name, site)) in src.trace("signature_read"):
+                caller = files[Path(src.locate(file))]
+                target = renamed.get((caller, name)) if site else None
+                if not site and (caller, name) in imports and name in caller.local_inputs:
+                    # Direct uses can qualify the group. Shared syntax needs its caller's name.
+                    if src is not caller or not src.text.startswith(name, pos):
+                        target = imported(caller, name)
+                yield (src, pos), str(caller.path), i, name, target
+
+    _bind_reads(reads(), "selected_group", {})
+
+
 def _linked_names(files, declared, casts):
     """Keep a worker distinct from other declarations selected in the same caller."""
     selected, renamed, targets = {}, {}, defaultdict(dict)
@@ -1877,7 +1955,7 @@ def _linked_names(files, declared, casts):
 
     @cache
     def reserved(src):
-        taken = declared[src] | set(src.bindings["used"]) | src.unquoted_names()
+        taken = declared[src] | src.local_inputs | set(src.bindings["used"]) | src.unquoted_names()
         taken.update(n for _, names in src.bindings["exports"] for n in names)
         return taken
 
@@ -1898,11 +1976,13 @@ def _linked_names(files, declared, casts):
         from .imports import _visible
         return _visible(str(src.path), dict(src.bindings["exports"]), dict(src.bindings["reexports"]))
 
+    _input_names(files, callers, published, reserved)
+
     def syntax_file(site):
         return site.rpartition(":")[0] if isinstance(site, str) else site[0]
 
     def name_owner(src, name, origin):
-        if name in declared[src]:
+        if name in declared[src] or name in src.local_inputs:
             return str(src.path)
         issuers = published(src).get(name, ())
         if len(issuers) == 1:
@@ -1975,7 +2055,7 @@ def _linked_names(files, declared, casts):
         types = {name: target for (k, target), name in opened.items() if k == "types"}
         workers = {(s["name"], s["declaration"]["file"]) for s in src.signatures if s["scope"] == "imported"}
         root_workers = src.package_workers.keys()
-        for name in sorted(root_workers & syntax.keys()):
+        for name in sorted((root_workers | src.local_inputs) & syntax.keys()):
             site = syntax[name]
             if isinstance(site, str) and (file := syntax_file(site)) != here:
                 rename_type(src, name, file, types.get(name), site)
@@ -2010,7 +2090,7 @@ def _linked_names(files, declared, casts):
                 rename_type(src, name, origin, types.get(name), site)
                 if family != here:
                     src.catalog_aliases[name] = name, family
-        declarations = families | src.frame_issuers
+        declarations = families | src.frame_issuers | dict.fromkeys(src.local_inputs, here)
         for name, worker in src.bindings["origins"]:
             site = syntax.get(name) or syntax.get(opened.get(("types", name)))
             # A grant can also have its own issuer, such as the Vector frame.
@@ -2915,7 +2995,7 @@ def rewrite(files, sdk=()):
             line, _ = src.position(pos)
             site = f"{src.path}:{line}"
             template = scopes.get(site)
-            if not template or name not in words[site]:
+            if not template or name not in words[site] or NAME.match(src.text, pos).span() in src.bound_names:
                 continue
             # Local contracts retain their declaration site. Imported groups
             # come from the file in which the draft expanded the template.

@@ -1,0 +1,4 @@
+pub signature Page(fee:word)
+pub signature Count(rate:word)
+family Prices Name Group Price Number
+  fn Name(..Page, ..Group):word => Price * 10 + Number

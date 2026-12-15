@@ -184,8 +184,19 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let callees := checked.procs.filterMap fun p =>
     if used.contains p.decl.name && p.decl.origin != label then
       some (p.decl.name,(p.decl.location,p.decl.sourceName)) else none
+  -- A local reference has a declaration site. A reference before that
+  -- declaration can still read the provider's identically named group.
+  let rendered := frame.expansion.elim source (·.source)
+  let localInputs := if !words.contains "signature" then [] else
+    Source.Rows.foldHeaders rendered (Source.Comments.hidden rendered) (fun acc row => Id.run do
+      unless Source.Bodies.isSignatureDeclaration row.slice do return acc
+      let .ok ts := Surface.lexFrame path row.slice.toString row.number | return acc
+      if Surface.Frame.Logical.isDefaults ts then return acc
+      let t := ts[if ts[0]!.text == "pub" then 2 else 1]!
+      return (t.text,toJson (t.line,t.column)) :: acc) []
   let inputs := used.toList.filterMap fun name => do
-    let group ← env.inputTemplates.lookup? (".." ++ name)
+    let key := ".." ++ name
+    let group ← (env.inputs?.bind fun s => s.imports.lookup? key) <|> env.ownInputs[key]?
     let roles ← group.inputs?
     let fields := roles.val.map fun p =>
       let path := if p.inputPath.isEmpty then [p.name] else p.inputPath
@@ -326,7 +337,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     ("caseTags",Json.mkObj caseTags),
     ("variantTags",Json.mkObj variantTags), ("localTypes",toJson localTypes), ("typeHeads",Json.mkObj typeHeads),
     ("qualifiedSlices",toJson ((lexical.keys ++ types.bindings.keys).filter (·.startsWith "slice."))),
-    ("publishedInputs",Json.mkObj inputs), ("tables",Json.mkObj tables)]
+    ("localInputs",Json.mkObj localInputs), ("publishedInputs",Json.mkObj inputs), ("tables",Json.mkObj tables)]
   return (report,linked.isEmpty)
 
 end Migration
