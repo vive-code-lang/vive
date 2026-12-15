@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.HostCall.Typed
+import Vive.JsonOutput.Document
 
 namespace Vive.Compiler.HostCall
 open Core
@@ -41,6 +42,6 @@ def runEntry (p : Checked) (flags : List String) (resolve : String → Result St
   let name ← resolve name
   let entry ← prepareTyped p name select
   let bound ← bindPositional entry inputs names
-  return (← runTyped entry bound args.fuel args.policy (positional := true)).compress
+  return JsonOutput.document (← runTyped entry bound args.fuel args.policy (positional := true))
 
 end Vive.Compiler.HostCall

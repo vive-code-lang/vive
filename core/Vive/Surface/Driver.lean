@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Driver.ApiJson
+import Vive.JsonOutput.Document
 import Vive.Surface.Driver.Options
 import Vive.Surface.Driver.Protocol
 import Vive.Surface.Driver.Request
@@ -26,10 +26,10 @@ private def dispatch (o : Options) : IO UInt32 := do
     if let some out := o.output then IO.FS.writeFile out text else IO.print text
   | "run" | "build" =>
     let out ← IO.ofExcept <| result.getObjVal? "observation"
-    IO.println out.compress
+    IO.println (JsonOutput.document out)
     if string? out "status" == some "trap" then return 1
-  | "api" => IO.println (canonicalJson result)
-  | _ => IO.println result.compress
+  | "api" => IO.println (JsonOutput.canonical result)
+  | _ => IO.println (JsonOutput.document result)
   return 0
 
 def run (args : List String) : IO UInt32 := do
@@ -49,7 +49,7 @@ def run (args : List String) : IO UInt32 := do
       return ← dispatch (← IO.ofExcept <| options args)
     catch e =>
       let (code,record) := failure e
-      (← IO.getStderr).putStrLn record.compress
+      (← IO.getStderr).putStrLn (JsonOutput.document record)
       return code
 
 end Vive.Surface.Driver

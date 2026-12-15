@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Driver.ApiJson
+import Vive.JsonOutput.Document
 
 namespace Vive.Surface.Driver
 open Lean
@@ -44,7 +44,7 @@ where
 
 /-- SHA-256 of the selected semantic interface, as specified by the original public API. -/
 def apiFingerprint (contract : Json) : String := Id.run do
-  let source := (canonicalJson contract).toUTF8
+  let source := (JsonOutput.canonical contract).toUTF8
   let bits := (source.size*8).toUInt64
   let mut padded := source.push 0x80
   while padded.size % 64 != 56 do padded := padded.push 0

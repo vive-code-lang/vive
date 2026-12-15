@@ -10,5 +10,6 @@ open Vive.JsonOutput
   let expected := Lean.Json.mkObj [("empty",.arr #[]),(text,.arr #[.str text,Lean.toJson (-7 : Int)])]
   let packet := Lean.Json.arr #[expected,.num ⟨-23,2⟩,.bool true,.null,Lean.Json.mkObj []]
   return document packet == packet.compress &&
+    canonical (Lean.Json.mkObj [("z",.str "λ"),("a",.null)]) == "{\"a\":null,\"z\":\"λ\"}" &&
     (Lean.Json.parse value.compress).toOption == some expected &&
     (Lean.Json.parse value.pretty).toOption == some expected
