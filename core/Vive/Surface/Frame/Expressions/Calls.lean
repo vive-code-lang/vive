@@ -781,7 +781,7 @@ def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
     let callee := Sibling.callable ⟨site.line,.text [],env.file,site.column⟩ types
     let slots ← eval.lowerCall ⟨site.token target,args.toArray,callee⟩ (places.map (·.toArray.map Destination.place))
     return slots.toList
-  let slots ← Sibling.results? env.calls placeType bindingType grant assignSlot dst values
+  let slots ← Sibling.results? env.calls placeType bindingType grant dst values
   return slots.map List.toArray
 
 /-- Opaque physical roles stay in order until Core expands them. -/

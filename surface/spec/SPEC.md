@@ -7380,8 +7380,14 @@ evaluation. When splitting at successive cuts, the grants start with the
 last range in address order. Readers that start at the same cut
 can occupy different argument positions and have different lengths.
 For example, `count(data[a..b], edit data[b..], data[a,n])?` requires
-`n ≤ b - a`. Each range must fit its remaining prefix before the
-callee or any worker starts.
+`n ≤ b - a`. Leading readers at different offsets can share an
+endpoint. For example, `count(edit data[b..], data[a..b], data[..b])?`
+requires `a ≤ b ≤ data.len`. A cut of the form `data[b..b]` leaves
+both adjacent ranges available. All leading readers must fit
+within the prefix ending at the first writer. The tuple
+`head mid tail := data[..=a], data[a..b], edit data[b..]`
+requires `a < b ≤ data.len`. The readers both include element `a`.
+Each range must fit its prefix before the callee or any worker starts.
 
 A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
@@ -8075,7 +8081,7 @@ In the [nested example](../../core/tests/integration/source_forms/logical_calls/
 
 All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. Editing the cut forces the next window to read its new value. Empty windows are valid.
 
-Shared readers can overlap. Several workers can read the same prefix. Readers starting at the same cut can have different lengths up to the next cut or the end of the view. Other workers can launch between these readers. The [packed reader example](../tests/concurrency/scopes/readers.vive) launches two pairs of readers and edits the remaining cells in the foreground.
+Shared readers can overlap. Several workers can read the same prefix. Readers starting at one cut can have different lengths. When a writer follows, leading readers fit before its cut. Later readers fit before the next cut or the end of the view. Other workers can launch between these readers. The [packed reader example](../tests/concurrency/scopes/readers.vive) launches two pairs of readers and edits the remaining cells in the foreground.
 
 For a six-byte view with cuts 1 and 3, the [three workers](../tests/concurrency/scopes/partition.vive) paint one, two and three bytes. Denying the third launch still leaves the first three bytes painted. Reversing the launch order changes which bytes have been written. A reversed interval refuses before any worker starts. [Launch and partial-write tests](../tests/component/test_scoped_tasks.py)
 

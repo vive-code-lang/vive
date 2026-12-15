@@ -37,7 +37,7 @@ def siblingResults? (dst : Option (List String)) (values : List Expr) : Read (Op
     let callee ← siblingCallee site types
     let given ← callee.writtenInputs (args.map term)
     callee.apply given (places.map (·.map Destination.place))
-  Surface.Frame.Sibling.results? (← read).calls typeOf valueType grant put dst values
+  Surface.Frame.Sibling.results? (← read).calls typeOf valueType grant dst values
 
 private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) : Read (List Held) := stageOperands do
   if (exprs matches _ :: _ :: _) && Vive.allDistinct destinations then

@@ -395,7 +395,7 @@ pub fn second(x y:word): word
 
 `&T` grants shared access. Lending stored `destinations<T>` requires `edit` even in generic helpers. Borrowers can claim and fill slots. `&B@pair` borrows from the caller’s pair even for owning B. Temporaries cannot back results. Given `r:&T`, **`return &r` lends T again**. `saved := r` copies scalar values. Generic value inputs, fields and array elements infer T. `second` reads a word. `dup value r` requires copyable T.
 
-End loans before moving, dropping, reallocating or editing the parent. Readers may overlap. `fill(edit rows[i].x[..], edit rows[j].y[..])?` checks both rows and lends disjoint fields. Editing disjoint fields or packed cuts selects each shared row once. `edit r:&T` edits the descriptor only.
+End loans before moving, dropping, reallocating or editing the parent. `fill(edit rows[i].x[..], edit rows[j].y[..])?` checks both rows. Disjoint field edits and packed cuts select shared rows once. `edit r:&T` edits only the descriptor.
 
 ### Sum types
 
@@ -628,7 +628,7 @@ pub fn check_quote(src expected:bytes): word
 | `slots<T>` | Sparse storage. In-range slots can be vacant. |
 | `cell<T>` | Owns one item at a stable address (index zero). |
 
-Readers share spans, overlapping views and, in logical calls, references. Calls, joins and tuples partition arrays, buffers or views. Workers open writable `grid[i].rows` once. Try `mid hi := edit data[a..b], data[b..]`. Tuples can mix parents. Cuts count parent elements or packed cells. Signed indices must evaluate as nonnegative at their declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
+Readers share overlapping spans and views. Logical calls share references. Calls, joins and tuples split arrays, buffers or views. Workers open writable `grid[i].rows` once. Tuples can mix parents. `head mid tail := data[..=a], data[a..b], edit data[b..]` requires `a < b`. Cuts count parent elements or packed cells. Signed indices must evaluate as nonnegative at their declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
 
 A `rows:bytes[]` binding or parameter borrows both regions of `[header payload[..n]]`. `rows[i][..n]` checks the row first. `part := (if use then data[start..] else rows[i])[..n]` evaluates one source. Choices between typed field cuts infer their lenders.
 

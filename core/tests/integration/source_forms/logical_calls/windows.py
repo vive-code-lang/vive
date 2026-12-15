@@ -918,6 +918,51 @@ pub fn caller(edit data:mutbytes, n:word):word !{spawn}
         assert observe(fn, data, 5, 1)[0] == 1 and bytes(data) == bytes([9, 8, 1, 2, 5])
         self.check_framed("dispatchEntry", "workerSeparation")
 
+    def test_readers_can_share_the_end_of_a_prefix(self):
+        fn = self.export("""fn count(edit tail:mutbytes, part full:bytes):word
+  if tail.len > 0
+    tail[0] = 9
+  return part.len *% 10 +% full.len
+pub fn caller(edit data:mutbytes, first cut:word):word
+  on fail return 99
+  a := count(edit data[cut..cut], data[cut..cut], data[cut..])?
+  b := count(edit data[cut..], data[first..cut], data[..cut])?
+  return a +% b
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 6)()
+        assert observe(fn, data, 6, 5, 4)[0] == 99 and not any(data)
+        assert observe(fn, data, 6, 1, 4)[0] == 36 and data[4] == 9
+        self.check_framed("sourceOwnership", "byteAuthority")
+
+    def test_leading_readers_can_overlap_across_a_cut(self):
+        fn = self.export("""fn count(a b c:bytes, edit tail:mutbytes):word
+  tail[0] = 7
+  return a.len *% 100 +% b.len *% 10 +% c.len
+pub fn caller(edit data:mutbytes, mid cut:word):word
+  on fail return 99
+  return count(data[..=mid], data[1..=mid], data[mid..cut], edit data[cut..])?
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 6)()
+        assert observe(fn, data, 6, 2, 2)[0] == 99 and not any(data)
+        assert observe(fn, data, 6, 2, 4)[0] == 322 and data[4] == 7
+        self.check_framed("sourceOwnership", "byteAuthority")
+
+    def test_tuple_keeps_inclusive_and_empty_cuts(self):
+        fn = self.export("""fn suffix(edit data:mutbytes, cut:word):word
+  a b c d := data[..cut], data[cut..cut], edit data[cut..cut], data[cut..]
+  return d.len
+pub fn caller(edit data:mutbytes, a b:word):word
+  on fail return 99
+  n := suffix(edit data,b)?
+  head mid tail := data[..=a], data[a..b], edit data[b..]
+  tail[0] = 9
+  return n +% head.len +% mid.len
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 4)()
+        assert observe(fn, data, 4, 0, 0)[0] == 99 and not any(data)
+        assert observe(fn, data, 4, 1, 2)[0] == 5 and data[2] == 9
+        self.check_framed("sourceOwnership", "byteAuthority")
+
     def test_workers_keep_the_first_selected_row_across_an_index_edit(self):
         client = """pub record Row repr C data:u8[8] derive copy forget
 fn advance(edit i:word):word

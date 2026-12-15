@@ -1478,8 +1478,8 @@ of different widths. If both call exits lead to the same instruction,
 the reader publishes new grants there only when the ordinary call
 has no window preflight and the callee has no failure return.
 
-For a contiguous tuple such as `return rows[..a], rows[a..b], rows[b..]`,
-the compiler and framed reader share the [source partition](../Vive/Surface/Frame/CallScope/Siblings.lean).
+For a tuple such as `return rows[..a], rows[a..b], rows[b..]`,
+the compiler and framed reader use the same [source partition as a call](../Vive/Surface/Frame/CallScope/Siblings.lean).
 The reader recovers each grant's operands, both exits and the final
 result places from the lexical body. Each temporary prefix counts the
 original parent’s elements even if a result uses wider packed cells.
