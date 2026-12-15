@@ -5,6 +5,7 @@ import Vive.C.RuntimeHeader
 import Vive.Compiler.Load
 import Vive.Compiler.Coverage.Load
 import ViveProofs.ABI.Aggregates
+import ViveProofs.ABI.Aggregates.Disposal
 import ViveProofs.ABI.Aggregates.Signed
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts
@@ -382,6 +383,29 @@ pub fn choice(n:u64 flag:bool):Pair
   let bad := {unit_ with definitions := unit_.definitions.map (·.replace "&s3)" "&(*a2))")}
   if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "choice" (l.toModule.symbol "choice") bad).isOk then
     throwError "accepted a returned record in the wrong destination"
+
+open Vive.C.Mapped.Body (Datum Space) in
+run_cmd
+  let p ← IO.ofExcept (Vive.Compiler.fromSource
+    "pub opaque record Ticket dispose c release_ticket serial:word tag:word
+pub proc discard in ticket:Ticket ok - err -
+  drop ticket
+  return ok
+end")
+  let (g,_) ← IO.ofExcept (p.prepareRoots "discard")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare g "discard" "" false)
+  let u := (← IO.ofExcept (Vive.Compiler.Rendered.Emitted.read l)).unit
+  let sym := l.toModule.symbol "discard"
+  let check := Vive.Core.Native.MappedC.Bodies.inspectDisposal g "discard" sym
+  let some _ := check u | throwError "missing disposer"
+  let space : Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
+  let service : Vive.C.Scalar.Foreign.Service Nat := fun name args n =>
+    (⟨false,#[]⟩,if name == "release_ticket" && args == #[some 3,some 17] then n+1 else n+2)
+  let initial := [Datum.product [.word 3,.word 17]]
+  let (.returned true _,1) := Vive.C.Mapped.Body.Providers.invoke u space service sym (initial[·]?) 0 2
+    | throwError "wrong disposer invocation"
+  let bad := u.declarations.map (·.replace "a->f0, a->f1" "a->f1, a->f0")
+  if (check {u with declarations := bad}).isSome then throwError "accepted reordered disposer arguments"
 
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd

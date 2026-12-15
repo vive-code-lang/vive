@@ -13,11 +13,12 @@ open Scalar.Foreign (Handler Service Query Reply BlockEffect Dispatch)
 
 structure Program where
   workers : Body.Unit
+  declarations : List String
   definitions : List String
   adapters : Scalar.DefinitionIndex Scalar.Foreign.Parser.read definitions
 
 def link (u : TranslationUnit) (workers : Body.Unit) : Program :=
-  ⟨workers,u.definitions,Scalar.DefinitionIndex.prepare _ _⟩
+  ⟨workers,u.declarations,u.definitions,Scalar.DefinitionIndex.prepare _ _⟩
 
 def program (u : TranslationUnit) := link u (parseUnit u.definitions (products u.declarations))
 
@@ -36,10 +37,40 @@ def resume (w : Function) (call : Invocation) (cells : Cells) (stack : List Save
   | some values =>
     .running w ⟨if ok then call.yes else call.no,call.restore cells (recover (call.passed cells) values)⟩ stack
 
+private def plainCall : Scalar.TokenReader (String × List Scalar.Actual) := fun ts => do
+  let (sym,args,.symbol ";" :: rest) ← Scalar.Parser.callHead ts | none
+  return ((sym,args),rest)
+
+/-- A void disposer receives the word members of a single product in order. -/
+def disposer (declarations : List String) (w : Function) (call : Invocation) : Option (Nat × String × Nat) := do
+  let [arg] := call.args | none
+  guard (arg.pointer && call.yes == call.no)
+  let .product alias (.fields members) ← Vars.type? w.vars arg.slot | none
+  guard (members.all (· == "uint64_t"))
+  let functions := (Resources.sections declarations).filterMap (Destructors.fromTokens plainCall)
+  let hook ← functions.find? (·.name == call.symbol)
+  let [(sym,args)] := hook.body | none
+  let fields := (List.range members.length).map fun i =>
+    Scalar.Actual.mk (.field (.deref (.name hook.parameter)) (memberName i)) false
+  guard (hook.pointee == alias && args == fields)
+  return (arg.slot,sym,members.length)
+
+def wordMember : Datum → Option UInt64
+  | .word n => some n
+  | _ => none
+
+def disposal (declarations : List String) (w : Function) (call : Invocation) (c : Cells) (stack : List Saved) :
+    Option (Query State) := do
+  let (slot,sym,n) ← disposer declarations w call
+  let .product values ← c slot | none
+  guard (values.length == n)
+  let args ← values.mapM wordMember
+  return ⟨sym,(args.map some).toArray,fun _ => .running w ⟨call.yes,c⟩ stack⟩
+
 def offer (p : Program) (w : Function) (at_ : Point) (stack : List Saved) : Option (Query State) := do
   let .call call ← w.fetch at_.label | none
   guard (find p.workers call.symbol).isNone
-  let h ← p.adapters.get (·.name) call.symbol
+  let some h := p.adapters.get (·.name) call.symbol | disposal p.declarations w call at_.cells stack
   guard (h.params.all (·.ty == .u64) && decide (call.params (parameters h) ∧ call.ready at_.cells))
   let req ← h.request (storage (call.passed at_.cells))
   return ⟨req.symbol,req.arguments,fun reply => resume w call at_.cells stack reply.ok (req.release reply)⟩

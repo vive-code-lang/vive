@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Native.MappedC.Bodies.Disposal
 import Vive.Core.Native.MappedC.Bodies.Faults
 import Vive.Compiler.Rendered.Aggregates.Public
 import Vive.Compiler.Rendered.Aggregates.Staged
@@ -22,6 +23,17 @@ private def details (u : C.TranslationUnit) (keys : List Native.MappedC.Bodies.K
   [("workers",encode used.length),("blocks",encode blocks.length),("products",encode records.eraseDups.length),
    ("transfers",encode transfers.length)]
 
+private def disposal? (src : Checked) (name sym : String) (u : C.TranslationUnit) : Option Value := do
+  let c ← Native.MappedC.Bodies.inspectDisposal src name sym u
+  let refs := ["source","request","worker","running"].map ("ViveProofs.ABI.Aggregates.Disposal." ++ ·)
+  let report := proved refs
+    ["The worker invokes the declared disposer exactly once with its ordered word fields and returns the original procedure's status",
+     "Reference consumes the receiver and preserves its heap. C finishes in the state returned by the host hook",
+     "A shorter instruction budget leaves C running and exhausts Reference fuel"]
+    ["A live product with the declared word fields, initialized C storage and the declared C layout",
+     "C obeys the modeled preprocessing and linkage. The void host hook returns normally and its effects are external to the Reference heap"]
+  return counted (withField report "disposer" (encode c.hook)) [("workers",encode 1),("inputWords",encode c.width)]
+
 def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
     (raw : Thunk (Result (Rendered.Emitted l))) (symbols : Thunk (List String)) : Option Value := do
   guard (l.workerFrames.any (fun f => f.proc.decl.slots.any (fun s => s.ty matches .named ..)))
@@ -39,7 +51,7 @@ def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
          "Private, distinct storage for restricted parameters and sufficient call stack",
          "The C implementation obeys the modeled integer operations, preprocessing and linkage"]
       return counted (withField body "comparison" (encode "direct")) (details u.unit image.group.keys)
-  let cert ← (Rendered.Aggregates.verify src l name (.ok u)).toOption
+  let .ok cert := Rendered.Aggregates.verify src l name (.ok u) | disposal? src name (l.toModule.symbol name) u.unit
   let base := "ViveProofs.ABI.Aggregates.Providers."
   let thms := ["source_to_c","c_to_source","safe","status_iff"].map (base ++ ·)
   let symbols := symbols.get

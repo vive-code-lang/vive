@@ -3,6 +3,7 @@ import ViveProofs.ABI.Publication
 import ViveProofs.ABI.BorrowedOwners
 import ViveProofs.ABI.Tuple.Services.Closed
 import ViveProofs.ABI.Aggregates
+import ViveProofs.ABI.Aggregates.Disposal
 import ViveProofs.ABI.Aggregates.Signed
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Vectors.Destructor

@@ -2824,6 +2824,13 @@ fields directly to the result and jumps at the move label. The
 checks the field order, destination and both successors. A step
 entering an omitted move must establish the value at its destination.
 
+In `./vive coverage surface/tests/modules/composition/provider.vive release_box`,
+the selected worker drops one opaque record and returns. The [disposal proof](../../proofs/lean/ViveProofs/ABI/Aggregates/Disposal.lean)
+checks the declared hook and the order of its word arguments.
+Reference consumes the input and preserves its heap. C calls `release_value`
+once, then returns the same status. The effects of that void call belong
+to the host. The proof assumes the hook returns normally.
+
 In the [forwarders](../../surface/tests/modules/forwarders/bindings.vive),
 `accept` returns `Ok` and `refuse` returns `Err`. Both calls complete
 successfully. The proof checks the caller’s continuations for every
