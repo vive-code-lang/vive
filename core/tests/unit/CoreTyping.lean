@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
+import Vive.Core.Optimize.Rewrite
 import Vive.Core.Typing
 import Vive.Source.Embedded
 
@@ -387,6 +388,17 @@ private def joinedParents : Bool := Id.run do
   return s.frame[4]?.map (·.parents) == some [1,2]
 
 #guard joinedParents
+
+private def joinedReborrows : Bool := Id.run do
+  let .ok g := Vive.Compiler.fromSource "fn hold<T>(x:&T):&T@x => &x
+pub fn choose(flag:bool,x y:word):word
+  p:&word := if flag then hold(hold(&x)?)? else &y
+  return word(p)" | return false
+  let .ok stage := Optimizer.throughCalls g "choose" true {} | return false
+  let target := stage.called.graph
+  return (Typing.reconstruct target "choose" (CallFrame.infer target)).isOk
+
+#guard joinedReborrows
 
 private def closeBoth := "import std.channel
 proc finish in flag:word @tx ok flag:word err flag:word

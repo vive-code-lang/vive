@@ -2110,8 +2110,11 @@ the original place and field path while both the loan and its base
 retain their values. When a local copy or projected field is borrowed,
 the checker can prove a borrow of the original place yields the same
 Reference value. See [`adjacent` and `delegated`](../tests/integration/checked_optimizer/snapshots.vive).
-Removing a borrow requires a readable path in the source frame, and
-ending a reference releases no owner.
+A surviving copy of a reference keeps its immediate lender. This lets
+both branches of [`checked_limit`](../tests/integration/place_values/values.vive)
+reach the join with the same occupied loan slots. Reads can still follow
+the whole projection to its original place. Removing a borrow requires a
+readable path in the source frame, and ending a reference releases no owner.
 
 For private inline arrays, the [serial graph reader](../Vive/Compiler/Optimization/ScalarArray.lean)
 can check that a scalar slot holds the value of a particular array cell.

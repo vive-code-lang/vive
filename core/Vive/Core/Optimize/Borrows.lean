@@ -80,6 +80,8 @@ private def whole (facts : Facts) (loan : Nat) : Option Nat := do
     lets native dead-store elimination remove a redundant snapshot. -/
 private def observation (slots : Array Slot) (snapshots : Std.HashMap Nat Location)
     (facts : Facts) : Op → Option Op
+  -- Copying an address retains its immediate lender across a join.
+  | .borrow _ _ ⟨true,[]⟩ => none
   | .borrow dst src path => do
     let origin ← snapshots[src]? <|> if path.indirect then facts.lookup src else none
     return .borrow dst origin.base (origin.path.extend path.fieldsRev)
