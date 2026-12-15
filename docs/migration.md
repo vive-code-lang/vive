@@ -354,6 +354,10 @@ increment the item to 256.
 In the same file, `Offset` computes an index from the caller’s `Tags::*.len`.
 Both callers write `instantiate Offset offset`. Migration supplies each
 caller’s tags and the number its worker used in the wrapping byte sum.
+In the default for `Total`, the array dimension always uses the
+catalog count. The final `Tags.len` reads 9 from a local record in
+the two-tag caller and 3 from the catalog in the three-tag caller.
+The totals remain 12 and 7.
 
 Even two identical `instantiate` lines can choose different widths.
 In [Step](../tests/migration/numbers.vive491), each caller supplies the

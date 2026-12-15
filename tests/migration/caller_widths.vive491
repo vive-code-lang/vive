@@ -8,3 +8,6 @@ family Offset name
   static index := Tags.len + u8.min
   static for i in [index]
     fn name():word => word(u8(255) +% i)
+
+fragment Total(expect, size=(sizeof<u8[Tags.len + 1]>() +% Tags.len))
+  guard size == expect
