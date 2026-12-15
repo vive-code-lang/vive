@@ -19,7 +19,6 @@ def context (req : Driver.FileRequest) : IO Json := do
   let input ← Driver.FrameRequest.load req
   let files := CapturedSources.ofFiles input.files input.providers
   let value ← IO.ofExcept (frameContext input files q)
-  let lib ← ModuleGraph.library
-  return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
+  return value.mergeObj (← files.reply input.providers)
 
 end Vive.Surface.Authoring

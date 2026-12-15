@@ -12,7 +12,7 @@ from surface.tools import core_interface
 from surface.tools.native_frontend import Diagnostic, entry_path, request
 from surface.tools.json_wire import encode
 from surface.tools.edit import EditError, source_revision, revision_scope
-from surface.tools.authored_source import checked_context
+from surface.tools.authored_source import CommandPaths, checked_context
 from surface.tools.source_file import NotRegularFile, open_regular
 
 
@@ -36,14 +36,15 @@ def serialized(value):
 def inspect(path, entry, expand=(), library=None, dependencies=False, output_format='structured'):
     if output_format not in ('structured', 'source', 'auto'):
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
-    path = entry_path(path, Path.cwd())
+    paths = CommandPaths(path, library.roots if library else ())
+    path = paths.entry
     try:
         with open_regular(path) as (stream, _):
             data = stream.read()
     except NotRegularFile as error:
         raise EditError('E_FILE', str(error)) from error
     graph, root, selected = checked_context(
-        path, data, entry, library, expand, dependencies, output_format)
+        paths, data, entry, expand, dependencies, output_format)
     details = description(selected)
     result = dict(profile=selected['profile'], revision=source_revision(graph, root),
                   validation='surface-check-passed', **revision_scope(root), **details,
@@ -68,7 +69,7 @@ def main(argv=None):
     parser.add_argument('--dependencies', action='store_true', help='include reachable Surface callee bodies in one reply')
     parser.add_argument('--format', choices=('structured', 'source', 'auto'), default='structured',
                         help='source returns all checked files; auto chooses the shorter UTF-8 reply')
-    parser.add_argument('--core-library')
+    parser.add_argument('--core-library', action='append', help='repeat to select more providers')
     parser.add_argument('--lake')
     parser.add_argument('--core-query', choices=('interpreted', 'compiled'),
                         help='use an external declaration query instead of the running compiler')
@@ -81,10 +82,10 @@ def main(argv=None):
         library = None
         if args.core_library:
             engine = core_interface.provider_engine(args.core_query, args.lake)
-            provider = entry_path(args.core_library, Path.cwd())
+            first, *rest = args.core_library
             interface = None if engine == 'surface' else core_interface.query(
-                provider, lake=args.lake, engine=engine)
-            library = core_interface.ProviderSource(provider, interface)
+                *(entry_path(name, Path.cwd()) for name in args.core_library), lake=args.lake, engine=engine)
+            library = core_interface.ProviderSource(first, interface, tuple(rest))
         result = inspect(args.source, args.entry, args.expand, library, args.dependencies, args.format)
         print(serialized(result))
         return 0

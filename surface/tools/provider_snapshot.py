@@ -122,6 +122,15 @@ def capture(source, *additional, **query):
     return decode(source, envelope, additional=additional)
 
 
+def capture_for(graph, **query):
+    """Check the selected providers independently against the client's captured files."""
+    library = capture(*graph.paths.providers, **query)
+    files = graph.physical_files()
+    if library.roots != graph.providers or any(files.get(path) != text for path, text in library.sources):
+        raise EditError('E_STALE', 'Core provider changed during source capture')
+    return library
+
+
 def capture_sources(source, *additional, **query):
     """Identity evidence only; this result carries no checked declarations."""
     envelope = read_projection(source, *additional, projection='sources', **query)

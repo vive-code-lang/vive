@@ -21,7 +21,7 @@ def main(argv=None):
     parser.add_argument('--entry', required=True)
     parser.add_argument('--expect', help='exact source-scope revision returned by inspection')
     parser.add_argument('--body-file', type=Path, help='UTF-8 file containing an indented body or => expression')
-    parser.add_argument('--core-library', type=Path, help='explicit checked Core provider')
+    parser.add_argument('--core-library', action='append', default=[], help='repeat to select more providers')
     parser.add_argument('--lake', help="path to Core's pinned Lake")
     parser.add_argument('--core-query', choices=('interpreted', 'compiled'))
     parser.add_argument('--context', action='store_true',
@@ -37,15 +37,14 @@ def main(argv=None):
         if args.command == 'apply' and (not args.expect or args.body_file is None):
             raise edit.EditError('E_ARGUMENT', 'apply requires --expect and --body-file')
         implementation = resource_edit if args.core_library else edit
-        extra = dict(provider=args.core_library, lake=args.lake,
-                     core_query=args.core_query) if args.core_library else {}
+        extra = dict(lake=args.lake, core_query=args.core_query) if args.core_library else {}
         if args.command == 'inspect':
             if args.context:
                 extra['include_context'] = True
-            result = implementation.inspect(args.source, args.entry, **extra)
+            result = implementation.inspect(args.source, args.entry, *args.core_library, **extra)
         else:
             body = args.body_file.read_bytes().decode('utf-8')
-            result = implementation.apply(args.source, args.entry, args.expect, body, **extra)
+            result = implementation.apply(args.source, args.entry, args.expect, body, *args.core_library, **extra)
         print(json.dumps(encode(result), separators=(',', ':'), ensure_ascii=False))
         return 0
     except (CoreSourceRejected, Diagnostic) as error:

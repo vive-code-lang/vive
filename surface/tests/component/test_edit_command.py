@@ -11,7 +11,8 @@ import unittest
 from unittest.mock import patch
 
 from surface.tools.core_interface import CoreSourceRejected
-from surface.tools import edit, edit_command, resource_edit
+from surface.tools.native_frontend import request
+from surface.tools import context, edit, edit_command, resource_edit
 
 SOURCE = 'pub domain Count = 0..=9\npub fn choose(n:Count):Count => n\n'
 
@@ -84,6 +85,30 @@ class BodyEditCommand(unittest.TestCase):
         self.assertEqual((code, out, json.loads(err)['code']), (2, '', 'E_STALE'))
         self.assertEqual(self.source.read_bytes(), (fixtures/'client.vive').read_bytes())
 
+    def test_context_and_edit_share_local_and_installed_providers(self):
+        first = self.root / 'step.vive'
+        first.write_text('pub fn step(n:word):word => n + 7\n')
+        self.source.write_text('import proc step\nimport proc total\n'
+                               'pub fn run(data:span):word => step(total(data)?)?\n')
+        options = [self.source, '--entry', 'run', '--core-library', first, '--core-library', 'std.words']
+        code, out, err = self.run_command(*options, main=context.main)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual(json.loads(out)['validation'], 'surface-check-passed')
+        code, out, err = self.run_command('inspect', *options, '--context')
+        self.assertEqual((code, err), (0, ''))
+        self.body.write_text('=> 2 * step(total(data)?)?\n')
+        apply = ['apply', *options, '--expect', json.loads(out)['revision'], '--body-file', self.body]
+        saved = first.read_bytes()
+        first.write_text('pub fn step(n:word):word => n + 8\n')
+        code, out, err = self.run_command(*apply)
+        self.assertEqual((code, out, json.loads(err)['code']), (2, '', 'E_STALE'))
+        first.write_bytes(saved)
+        code, out, err = self.run_command(*apply)
+        self.assertEqual((code, err), (0, ''))
+        observed = request('run', path=self.source, entry='run', inputs=['span:1,2,3'],
+                           providerFiles=[first, 'std.words'])
+        self.assertEqual(observed['observation'], dict(status='ok', result=26))
+
     def test_provider_query_selection_is_explicit_and_preserves_reply(self):
         provider = self.root/'provider.vive'
         expected = dict(profile='frame', revision='a'*40, core_admission='not-run')
@@ -91,7 +116,7 @@ class BodyEditCommand(unittest.TestCase):
             code, out, err = self.run_command('inspect', self.source, '--entry', 'choose',
                 '--core-library', provider, '--lake', 'pinned-lake', '--core-query', 'compiled')
             self.assertEqual((code, err), (0, '')); self.assertEqual(json.loads(out), expected)
-            inspect.assert_called_once_with(self.source, 'choose', provider=provider,
+            inspect.assert_called_once_with(self.source, 'choose', str(provider),
                                             lake='pinned-lake', core_query='compiled')
 
     def test_context_rejects_unsupported_routes_before_queries_or_writes(self):

@@ -176,9 +176,9 @@ class BodyReplacement:
 class BodySource:
     """Keep the original file and both import graphs available until publication."""
 
-    def __init__(self, path, provider=None):
+    def __init__(self, path, *providers):
         self.path = Path(path)
-        self.providers = () if provider is None else (provider,)
+        self.providers = providers
         self.data, self.info = read_source(self.path)
         self.graph, self.root = source_graph(self.path, self.data, providers=self.providers)
 

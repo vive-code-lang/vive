@@ -45,27 +45,27 @@ def _reader(recheck, core_query, lake):
     return engine
 
 
-def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query=None,
+def inspect(path, entry, provider, *additional, lake=None, recheck='checked', core_query=None,
             include_context=False):
     engine = _reader(recheck, core_query, lake)
     if type(include_context) is not bool:
         raise ValueError('selected inspection context must be explicitly true or false')
     with query_batch(engine=engine) as batch:
         query = dict(lake=lake, engine=engine, batch=batch)
-        observation = _capture_inspection(path, entry, provider, include_context=include_context, **query)
+        observation = _capture_inspection(path, entry, provider, *additional, include_context=include_context, **query)
         return _finish_inspection(observation, mode=recheck, **query)
 
 
-def _capture_inspection(path, entry, provider, *, include_context=False, **query):
+def _capture_inspection(path, entry, provider, *additional, include_context=False, **query):
     """Capture and render once; the reply still needs final freshness checks."""
-    graph, root, span = _prepare_inspection(path, entry, provider)
-    captured = provider_snapshot.capture(provider, **query)
+    graph, root, span = _prepare_inspection(path, entry, provider, *additional)
+    captured = provider_snapshot.capture_for(graph, **query)
     return _check_inspection(graph, root, span, entry, captured, include_context=include_context)
 
 
-def _prepare_inspection(path, entry, provider=None):
+def _prepare_inspection(path, entry, *providers):
     """Resolve external workers while capturing the original client and body."""
-    source = edit.BodySource(path, provider)
+    source = edit.BodySource(path, *providers)
     return source.graph, source.root, source.span(entry)
 
 
@@ -101,14 +101,14 @@ def _finish_inspection(observation, **query):
     return encode(observation.reply)
 
 
-def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked', core_query=None):
+def apply(path, entry, expected, body, provider, *additional, lake=None, recheck='checked', core_query=None):
     engine = _reader(recheck, core_query, lake)
     replacement = edit.BodyReplacement.parse(body)
     with edit.edit_lock(), query_batch(engine=engine) as batch:
         query = dict(lake=lake, engine=engine, batch=batch)
-        source = edit.BodySource(path, provider)
+        source = edit.BodySource(path, provider, *additional)
         span = source.span(entry)
-        captured = provider_snapshot.capture(provider, **query)
+        captured = provider_snapshot.capture_for(source.graph, **query)
         if bound_revision(source.graph, source.root, captured) != expected:
             raise edit.EditError('E_STALE', 'Surface or Core source changed; inspect again')
         proposed = source.propose(replacement, span)

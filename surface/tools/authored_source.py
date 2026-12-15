@@ -4,7 +4,7 @@ from os.path import normpath, relpath
 from pathlib import Path
 import re
 
-from surface.tools.native_frontend import Diagnostic, Site, request
+from surface.tools.native_frontend import Diagnostic, Site, entry_path, request
 from surface.tools.source_file import open_regular
 
 
@@ -52,15 +52,34 @@ class Module(Source):
         return cls(source, outline['imports'], path, outline['module'], functions)
 
 
+class CommandPaths:
+    """Resolve command arguments while retaining spellings such as std/utf8."""
+
+    def __init__(self, source, providers):
+        self.directory = Path.cwd()
+        self.names = (source, *providers)
+        self.entry, *self.providers = (entry_path(name, self.directory) for name in self.names)
+
+    def unchanged(self, targets):
+        paths = [self.entry, *self.providers]
+        return all(entry_path(name, self.directory) == path and path.resolve() == Path(target)
+                   for name, path, target in zip(self.names, paths, targets, strict=True))
+
+
 class CapturedFiles:
     """Keep both logical import paths and the physical sources to which they resolve."""
 
     profile = 'readonly-bytes'
 
-    def __init__(self, path, original, rows):
-        self.rows = rows
-        self.requested_entry = Path(path).absolute()
+    def __init__(self, paths, response, original=None):
+        self.paths = paths
+        self.rows = rows = response['files']
+        self.requested_entry = paths.entry
         self.entry = Path(rows[0]['path'])
+        self.providers = tuple(response['providers'])
+        self.root = Source(rows[0]['source'], response['imports'])
+        if original is None:
+            original = self.root.text.encode('utf-8')
         self.files, self._sources = {}, {}
         self._bundled, self.redirects = {}, {}
         root = self.entry.parent
@@ -95,6 +114,8 @@ class CapturedFiles:
         return {str(path): text for path, text in self._sources.items()}
 
     def unchanged(self):
+        if not self.paths.unchanged((self.entry, *self.providers)):
+            return False
         for logical, (actual, data) in self.files.items():
             requested = self.requested_entry if logical == self.entry else logical
             try:
@@ -109,24 +130,21 @@ class CapturedFiles:
         return True
 
     def require_current(self, checked=None):
-        if (checked is not None and checked != self.rows) or not self.unchanged():
+        matches = checked is None or (checked['files'] == self.rows and
+                                       tuple(checked['providers']) == self.providers)
+        if not matches or not self.unchanged():
             raise Diagnostic(dict(code='S_STALE', message='source changed during checking',
                                   line=1, column=1, source=self.entry.name))
 
 
-def _provider(library):
-    return {} if library is None else dict(providerFiles=[str(library.entry)])
-
-
-def checked_context(path, data, entry, library, expand, dependencies, output_format):
+def checked_context(paths, data, entry, expand, dependencies, output_format):
     """Select checked bodies and capture their sources in one compiler request."""
-    source = data.decode('utf-8')
-    result = request('authoring-context', path=Path(path).absolute(), source=source, entry=entry,
+    result = request('authoring-context', path=paths.entry, source=data.decode('utf-8'), entry=entry,
                      expand=list(expand), dependencies=dependencies, context=output_format != 'source',
-                     **_provider(library))
-    files = CapturedFiles(path, data, result['files'])
+                     providerFiles=paths.providers)
+    files = CapturedFiles(paths, result, data)
     files.require_current()
-    return files, Source(source, result['imports']), result
+    return files, files.root, result
 
 
 class Graph(CapturedFiles):
@@ -135,16 +153,15 @@ class Graph(CapturedFiles):
     def __init__(self, path, original, *, source=None, providers=(), query=request):
         self.query = query
         proposed = original.decode('utf-8') if source is None else source
-        snapshot = query('authoring-graph', path=Path(path).absolute(), source=proposed,
-                         providerFiles=list(map(str, providers)))
-        super().__init__(path, original, snapshot['files'])
-        self.module_roots = snapshot['moduleRoots']
+        paths = CommandPaths(path, providers)
+        snapshot = query('authoring-graph', path=paths.entry, source=proposed, providerFiles=paths.providers)
+        super().__init__(paths, snapshot, original)
         self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
 
     def selection(self, entry, library=None, *, expand=(), dependencies=False, include_context=False):
         result = self.query('authoring-context', path=str(self.entry), files=self.physical_files(),
                             entry=entry, expand=list(expand), dependencies=dependencies,
-                            context=include_context, **_provider(library))
+                            context=include_context, providerFiles=library.roots if library else [])
         # Validation may briefly resolve an import to a different file.
-        self.require_current(result['files'])
+        self.require_current(result)
         return result

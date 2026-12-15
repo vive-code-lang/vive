@@ -10,9 +10,9 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from surface.tools.authored_source import CapturedFiles, Source
-from surface.tools.provider_snapshot import capture
-from surface.tools.native_frontend import Diagnostic, entry_path, request
+from surface.tools.authored_source import CapturedFiles, CommandPaths
+from surface.tools.provider_snapshot import capture_for
+from surface.tools.native_frontend import Diagnostic, request
 from surface.tools.edit import EditError, source_revision, revision_scope
 
 
@@ -33,23 +33,6 @@ def validate_entries(entries):
         raise ExportGroupError('S_EXPORT_GROUP','select distinct public entry names')
 
 
-class ExportSource(CapturedFiles):
-    """Recheck the command spellings and all import edges saved by the compiler."""
-
-    def __init__(self, directory, lookups, response):
-        self.directory = directory
-        files = response['files']
-        self.root = Source(files[0]['source'], response['imports'])
-        super().__init__(lookups[0][1], self.root.text.encode('utf-8'), files)
-        targets = [self.entry, *map(Path, response['providers'])]
-        self.lookups = [(name, path, target)
-                        for (name, path), target in zip(lookups, targets, strict=True)]
-
-    def unchanged(self):
-        return all(entry_path(name, self.directory) == path and path.resolve() == target
-                   for name, path, target in self.lookups) and super().unchanged()
-
-
 def query_provider(read, *args, **options):
     try:
         return read(*args, **options)
@@ -59,12 +42,10 @@ def query_provider(read, *args, **options):
 
 def read_group(operation, source, entries, providers=(), *, query=request, engine='surface', lake=None, **options):
     validate_entries(entries)
-    directory = Path.cwd()
-    lookups = [(name, entry_path(name, directory)) for name in (source, *providers)]
-    path = lookups[0][1].resolve(strict=True)
-    reply = query(operation, path=str(path), entries=entries, includeSources=True,
-                  providerFiles=[str(path) for _, path in lookups[1:]], **options)
-    graph = ExportSource(directory, lookups, reply)
+    paths = CommandPaths(source, providers)
+    reply = query(operation, path=str(paths.entry.resolve(strict=True)), entries=entries, includeSources=True,
+                  providerFiles=paths.providers, **options)
+    graph = CapturedFiles(paths, reply)
     logical = graph.requested_entry
     manifest = dict(schema_version=1, profile=reply['profile'], source=logical.name,
                     revision=source_revision(graph, graph.root), **revision_scope(graph.root),
@@ -72,12 +53,7 @@ def read_group(operation, source, entries, providers=(), *, query=request, engin
     plan = dict(logical=logical, graph=graph, manifest=manifest)
     if providers:
         provider_query = dict(engine=engine, lake=lake)
-        # The provider must also check independently of the client.
-        provider = query_provider(capture, *(path for _, path in lookups[1:]), **provider_query)
-        files = graph.physical_files()
-        if (list(provider.roots) != reply['providers'] or
-                any(files.get(path) != text for path, text in provider.sources)):
-            raise ExportGroupError('S_STALE', 'Core provider changed during export planning')
+        provider = query_provider(capture_for, graph, **provider_query)
         plan.update(provider=provider, provider_query=provider_query)
         manifest['provider_revision'] = provider.revision
     fresh(plan)

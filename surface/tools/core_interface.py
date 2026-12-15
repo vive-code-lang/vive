@@ -20,9 +20,14 @@ from .native_frontend import request
 
 @dataclass(frozen=True)
 class ProviderSource:
-    """A provider path with an optional externally checked declaration projection."""
-    entry: Path
+    """Provider roots with an optional externally checked declaration projection."""
+    entry: Path | str
     interface: dict | None = None
+    additional: tuple[Path | str, ...] = ()
+
+    @property
+    def roots(self):
+        return (self.entry, *self.additional)
 
 
 class CoreSourceRejected(RuntimeError):
@@ -132,5 +137,7 @@ def read_projection(source, *additional, within=False, lake=None, engine='interp
         return queries.read(executable, dependency, arguments, source)
 
 
-def query(source, *, within=False, lake=None, engine='interpreted'):
-    return validate_interface(read_projection(source, within=within, lake=lake, engine=engine))
+def query(source, *additional, within=False, lake=None, engine='interpreted'):
+    raw = read_projection(source, *additional, within=within, lake=lake, engine=engine,
+                          projection='snapshot' if additional else 'interface')
+    return validate_interface(raw['interface'] if additional else raw)

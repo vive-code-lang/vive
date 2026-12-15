@@ -275,7 +275,9 @@ A private helper can change behavior while its public signature stays the same. 
 
 ## Explicit provider-bound command
 
-Pass the same `--core-library` to both `inspect` and `apply`. The original and replacement bodies both use this file to resolve `import proc` declarations. This read-only example requests the signatures and caller of `choose` alongside its body and combined revision.
+Pass `--core-library FILE` for each provider in the same order to both `inspect` and `apply`. For example, `--core-library step.vive --core-library std.words` selects a local file and an installed module. Both bodies resolve their `import proc` declarations against the same selection. [Edit and run a two-provider client](tests/component/test_edit_command.py)
+
+This read-only example requests the signatures and caller of `choose` alongside its body and combined revision.
 
 ```sh
 fixture=surface/tests/editing/provider-snapshot/fixtures
@@ -311,7 +313,7 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 | `--dependencies` | Include all reachable Surface callee bodies, with each shared helper returned once. |
 | `--format source` | Return every loaded Surface file in a logical `files` map, including private bodies and unused imports. |
 | `--format auto` | Choose the shorter of the structured and source responses by serialized UTF-8 byte length, preferring structured on ties. |
-| `--core-library FILE` | Check provider declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
+| `--core-library FILE` | Repeat for each provider. Check their declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
 | `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
 
 The structured reply describes the types in each signature and the named
