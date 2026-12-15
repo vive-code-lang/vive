@@ -602,6 +602,13 @@ check `frames` for the provider’s layout too. A worker using
 `%State` after the test can use either layout. With a default `S=State`,
 `%S` keeps the provider’s layout in both arms.
 
+A declaration keyword can come from a loop or a family operand. If an
+operand selects `record` or `proc`, look in `patterns` for the written
+heading. Check the type and frame inventories even if operands supply
+`in`, `ok` or `err`. If a field takes its type from `places`, check that
+declaration as well. For `..Colors:Lane` check the ordered labels
+from `Colors`. A variable collection keyword also keeps its indented rows.
+
 Look under `expansions` for each known nested fragment’s input modes,
 types and names supplied by `..`. For `expand Worker_{key} out`,
 `target` and `operands` identify the caller’s choice and what the

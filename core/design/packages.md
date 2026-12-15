@@ -4477,6 +4477,8 @@ names that a caller can select. Each pair gives the name and its checked type.
 A generated `frame State` can shadow a provider’s `State`. If a static
 branch or an empty loop can omit the local layout, the worker may still
 use the provider’s layout. The contract includes both possibilities.
+A declaration keyword supplied by a loop or a family operand can also
+select a layout. Its field and slot types contribute to the same review.
 
 Procedure facts include the defining owner and name in `definition`.
 Each method binding reports the obligations, effects and guarantees of

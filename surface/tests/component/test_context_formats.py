@@ -379,6 +379,58 @@ pub family Build(name, i, S=State)
                           files={"owner.vive": owner})
             self.assertEqual(set(api.get("frames", {})), lexical)
 
+    def test_selected_keywords_keep_field_and_slot_dependencies(self):
+        owner = """type Lane = u8
+type Wide = u32
+codes ColorsA = red blue
+frame Body local:word
+frame Other remote:u16
+pub family Build name suffix rest verb visible enter hint key
+  places: Wide
+  pub rec{rest} Packet derive copy forget
+    ..Colors{key}:Lane
+    tag
+  static for kind in [frame]
+    kind Body local:Lane
+  pub verb Bytes u8
+    7
+  static verb Sizes
+    3
+  static for size in Sizes
+    visible pr{suffix} name c{hint} {enter} %Body %Other buf:u8[size] ok = err =
+      return ok
+    end
+"""
+        def review(source):
+            return request("api", path="entry.vive", source="pub import owner (Build)",
+                           files={"owner.vive": source})
+
+        api = review(owner)
+        packet, _, _ = owner.partition("  static for kind")
+        self.assertEqual(set(review(packet)["aliases"]), {"owner.Lane", "owner.Wide"})
+        self.assertEqual(set(api["frames"]), {"owner.Other"})
+        for old, new in [("    tag", "    id"), ("red blue", "blue red"),
+                         ("    3", "    4"), ("    7", "    6")]:
+            self.assertNotEqual(api["fingerprint"], review(owner.replace(old, new))["fingerprint"])
+
+        # With operand "codes", State in x:State comes from the provider.
+        roles = """type Size = u64
+type State = u8
+pub family Build(name, type)
+  pub type State = Size
+  pub proc name(x:State) ok(=) err(=)
+    return
+"""
+        self.assertEqual(set(review(roles)["aliases"]), {"owner.Size", "owner.State"})
+
+        worker = """pub family Build name flag kind x
+  places: word
+  flag kind name x
+    count := 1
+    return
+"""
+        self.assertEqual(review(worker), review(worker.replace("count := 1", "count := 2")))
+
     def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
         owner = """type Hidden = u8
 frame State value:Hidden

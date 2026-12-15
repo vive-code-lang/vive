@@ -366,6 +366,17 @@ private def literalHeader (text : String) :=
     let words := (Source.catalogWords row).tail
     " ".intercalate (if Source.RowHead.begins row ["pub"] then "pub" :: words else words)
 
+/-- An input named after a keyword can still replace it.
+    Only a fixed declaration kind can hide a lexical name. -/
+def literalKind (row : Substring) (bound : String → Bool) :=
+  let bare := Source.RowHead.bare row
+  let fixed := fun (s : Substring) =>
+    let key := (s.takeWhile (!·.isWhitespace)).toString
+    !key.contains '{' && !bound key
+  (row.startPos == bare.startPos || !bound "pub") && fixed bare &&
+    (Source.RowHead.after? bare "static" <|> Source.RowHead.after? bare "policy" <|>
+      Source.RowHead.after? bare "asm").all fixed
+
 /-- A preceding declaration shadows the file catalog. If its rows
     still require caller syntax, leave the selector symbolic. -/
 private def sibling (f : Frame.DeclarationFamily) (g : Scope) (base : Bool)
@@ -399,9 +410,10 @@ private def sibling (f : Frame.DeclarationFamily) (g : Scope) (base : Bool)
   let catalog := !names.codes.isEmpty
   let declaration : Sibling := ⟨last,catalog,deferred || !names.tables.isEmpty,shape⟩
   let labels := if catalog then names.codes else names.tables ++ names.nominal
+  let fixed := base && literalKind f.body[i]!.toSubstring.trimLeft g.bindings.contains
   labels.foldl (init := prior) fun m (key,_,_) =>
     let pattern := if g.bindings.contains key then "{" ++ Frame.Family.unbraced key ++ "}" else key
-    if base && !pattern.contains '{' then {m with definite := m.definite.insert key declaration}
+    if fixed && !pattern.contains '{' then {m with definite := m.definite.insert key declaration}
     else {m with possible := (pattern,spelling key,declaration) :: m.possible}
 
 /-- Use the substitution reader so a quoted literal does not look like
@@ -809,11 +821,127 @@ def memberPattern? (header : Written) (env : Thunk Frame.Substitution.Bindings)
     normalized != s && plain (slots s) != slots normalized)
   return written
 
-def rawSlots? (row : Substring) : Option (List String) := do
+def rawSlots? (row : Substring) (bound : String → Bool := fun _ => false) : Option (List String) := do
   guard (Source.Headers.Head.read row).slots
   let words := Source.lineTokens row
-  guard (!Source.callableHead row "proc" || !Source.structuredSlots words)
+  if Source.callableHead row "proc" && Source.structuredSlots words then
+    -- A family can supply the physical entry and both exit keywords.
+    let can := fun literal (w : String) =>
+      w == literal || bound w || w.contains '{' && !(choices w fun _ => #[literal]).isEmpty
+    let args := (words.drop (words.idxOf "proc" + 2)).dropWhile fun w =>
+      !can "in" w && (can "cold" w || can "deadlock_free" w)
+    let yes := args.tail.dropWhile (!can "ok" ·)
+    guard (args.head?.any (can "in") && yes.tail.any (can "err"))
   return words
+
+def headingName (name : String) := Frame.Family.namedSource name || name.contains '{'
+
+def productForms := Frame.TypeNames.dataKinds.toArray ++ #["frame","codes"]
+
+def withKeyword (word : Substring) (form : String) :=
+  let text := word.str
+  text.extract 0 word.startPos ++ form ++ text.extract word.stopPos text.endPos
+
+structure SelectedPattern where
+  resolved : String
+  written : String
+  inherits : Bool := false
+
+/-- For type discovery a spread is one typed field. Its labels are
+    reviewed separately, including when the caller selects its source. -/
+def defaultFields? (ctx : Source.Headers.Context) (defaults : Frame.PlaceTypes)
+    (text : String) : Option SelectedPattern := do
+  let fields := (fieldSources text).foldl (fun s key => s.replace (".." ++ key ++ ":") "field:") text
+  let row := ({} : Source.Rows.Cursor).row fields
+  let read := fun (defaults : Frame.PlaceTypes) => do
+    let (_, .group _ ds) ← (ctx.plan {defaults} row).toOption | none
+    ds[0]?
+  let d ← read defaults
+  return ⟨" ".intercalate d.header.words,text,(read {}).map dataTypes != some (dataTypes d)⟩
+
+private def completeColumns (ctx : Source.Headers.Context) (text : String) :=
+  let first := ({} : Source.Rows.Cursor).row text
+  let (_,d) := Source.Headers.codeDeclaration text first.after (ctx.line first)
+  let items := Frame.CodeColumns.complete d.body
+  let arity := items[0]?.elim 0 (·.words.length)
+  items.all (fun row => row.words.length == arity) 1
+
+/-- An input can supply a declaration keyword. Recover field and slot
+    types under the selected word and keep its authored spelling.
+    Read indented rows only for declarations, never a worker body. -/
+def selectedPattern? (body : Array String) (site keyword : Nat) (tokens : Thunk (Array Token))
+    (choose : Nat → Array String → Option String) (bound : String → Bool)
+    (ctx : Thunk Source.Headers.Context) (defaults : Frame.PlaceTypes) : Option SelectedPattern := Id.run do
+  let is_ := fun n key => (choose (keyword+n) #[key]).isSome
+  let token := fun n => (tokens.get[keyword+n]?.map Token.text).getD ""
+  let row := body[site]!.toSubstring.trimLeft
+  let next := fun (s : Substring) => (s.dropWhile (!·.isWhitespace)).trimLeft
+  let tail := if keyword == 0 then row else if keyword == 1 then next row else next (next row)
+  let head := fun (form : String) (words : Nat) =>
+    let last := if words == 2 then next tail else tail
+    let end_ := (last.takeWhile (!·.isWhitespace)).stopPos
+    let form := if keyword == 0 then form else "pub " ++ form
+    withKeyword {row with stopPos := end_} form
+  if let some form := choose keyword #["proc","method"] then
+    let group := (declarationRows body site false).set! 0 (head form 1)
+    if let some (_,text) := pattern group 0 then
+      if (rawSlots? text.toSubstring bound).isSome then
+        return some {resolved := text,written := headingText tokens.get}
+  if keyword > 1 || tokens.get.any (fun t => t.text == "->" || t.text == "=>") then return none
+  let rows := Thunk.mk fun _ => declarationRows body site true
+  let data := fun form n => nominalText (rows.get.set! 0 (head form n))
+  let accept := fun text => (ctx.get.plan {} (({} : Source.Rows.Cursor).row text)).isOk
+  let full := fun text => some ({resolved := text,written := nominalText rows.get} : SelectedPattern)
+  let options := fun n => (choose (keyword+n) #["lookup","columns","c"]).isSome && headingName (token (n+1))
+  if is_ 0 "static" && headingName (token 2) && (token 3 == "<eof>" || token 3 == "=" || options 3) then
+    for kind in ["table","codes"] do
+      unless is_ 1 kind do continue
+      let text := data (if kind == "codes" then kind else "static table") 2
+      if options 3 || token 3 == "=" || rows.get.any (fun s => (control? s.toSubstring.trimLeft).isSome) 1 ||
+          accept text then return some {resolved := text,written := projectedText rows.get}
+  if is_ 0 "table" then
+    let supplied := fun (s : String) => bound s || s.contains '{'
+    let next := Frame.FamilyBody.next rows.get Frame.FamilyBody.content 1
+    if let some line := rows.get[next]? then
+      let items := Source.lineTokens line.toSubstring
+      let first := items.headD ""
+      let schema := token 2 == "<eof>" && (first == "columns" || supplied first)
+      let cell := fun (s : String) =>
+        s.front.isDigit || s.front == '-' || Core.ByteLiterals.quoted s || Core.ByteLiterals.packed s || supplied s
+      let typed := (choose (keyword+2) #["u8","u16","u32","u64","word","f32","f64"]).isSome
+      if schema || typed && (token 3 == "<eof>" || is_ 3 "offsets") && items.all cell then
+        return full (data "table" 1)
+  if is_ 0 "codes" && options 2 then
+    -- With two caller-selected words this can also be a compact
+    -- worker header. Check an ambiguous inline column schema.
+    let worker := keyword == 0 && is_ 0 "pub" && (choose 1 #["fn","proc"]).isSome
+    if worker && !tokens.get.any (·.text == "columns") 3 then
+      let schema := (next (next (next tail))).toString
+      let book := "codes " ++ token 1
+      let read := fun name => nominalText (rows.get.set! 0 name)
+      let possible := if schema.contains ':' then
+        completeColumns ctx.get (read (book ++ " columns " ++ schema)) else accept (read book)
+      unless possible do return none
+    return full (data "codes" 1)
+  let some form := choose keyword productForms | return none
+  if defaults.defaultType.isSome then
+    for kind in ["record","variant"] do
+      unless is_ 0 kind && (token 2 != "=" || kind == "variant") do continue
+      if let some p := defaultFields? ctx.get defaults (data kind 1) then
+        if token 2 != "=" || p.inherits then return some {p with written := nominalText rows.get}
+  if token 2 == "=" then
+    if is_ 0 "type" then return full (data "type" 1)
+    if is_ 0 "codes" then return full (data "codes" 1)
+  let text := data form 1
+  if !text.contains '\n' then return some {resolved := text,written := headingText tokens.get}
+  for kind in productForms do
+    unless is_ 0 kind do continue
+    let lines := data kind 1
+    -- A computed spread can prevent the ordinary field reader from
+    -- resolving the declaration until the caller supplies its source.
+    if accept lines || (kind == "record" || kind == "variant") &&
+        (fieldSources lines).any (fun key => bound key || key.contains '{') then return full lines
+  return none
 
 /-- An explicit annotation can still name a private type when a different
     part of the heading needs caller syntax. -/
@@ -835,13 +963,23 @@ def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : Stri
   if let some words := rawSlots? text.toSubstring then
     if let .ok p := Source.Declaration.parseProcedure {header := ⟨1,Source.visibleHeader words,none,1⟩} then
       return (p.name,(frameTypes p.frame true).map Frame.TypeNames.expandNotation)
-  let .ok tokens := lex "" text 1 | return ("",[])
-  let mut out := []
+  -- Supplied clause words can delay whole-signature parsing. A written
+  -- physical field still names its layout or scalar type.
+  let head := Source.Headers.Head.read text.toSubstring
+  let mut slots := []
+  if head.slots then
+    for w in (Source.lineTokens head.worker).drop 2 do
+      match Source.Signature.field w .place with
+      | .ok (.slot f) => if let some ty := f.type then slots := Frame.TypeNames.expandNotation ty :: slots
+      | .ok (.group n) => slots := n :: slots
+      | _ => pure ()
+  let .ok tokens := lex "" text 1 | return (declarationKey text,slots.reverse)
+  let mut out := slots
   let read := Frame.Logical.annotation (")" :: "!" :: "->" :: Frame.Logical.headerEnd)
   for i in [:tokens.size] do
     unless tokens[i]!.text == ":" do continue
     if let .ok (some ty,_) := Pass.finish read {path := "",tokens,pos := i} then out := ty :: out
-  return (declarationKey text,out.reverse)
+  return (declarationKey text,if slots.isEmpty then out.reverse else Analysis.unique out.reverse)
 
 structure Generated where
   scopes : Scopes := {}

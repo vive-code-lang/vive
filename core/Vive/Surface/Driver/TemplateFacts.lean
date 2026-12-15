@@ -107,6 +107,7 @@ private structure TypeSelection where
 
 private structure Reads extends Generated where
   delegated : Bool := false
+  typedPatterns : Std.HashMap Nat SelectedPattern := {}
   /-- Reuse the report across this file. Visit it once per public template. -/
   reports : Std.HashMap UseId (String × Report) := {}
   clauses : Std.HashMap Origin (Option Scopes) := {}
@@ -698,7 +699,8 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
   for (site,text) in r.patterns do
     unless outer?.isSome || Source.projectedCollection f.body[site]!.toSubstring.trimLeft do
       out := atSite site text ++ out
-      if text.contains '.' && Source.Headers.productHead text.toSubstring then
+      let layout := r.typedPatterns[site]?.elim text (·.resolved)
+      if text.contains '.' && Source.Headers.productHead layout.toSubstring then
         for key in fieldSources text do
           let id := (r.scopes.sites[site]?.getD 0,key)
           if seen.contains id then continue
@@ -1285,6 +1287,38 @@ private def sharedNames (g : TemplateDeclarations.Scope) (yes no : List String) 
   | some b => if b then yes else no
   | none => yes.filter no.contains
 
+private def closedKeyword? (s : TemplateDeclarations.Scope) (known : Thunk Captured) (key : String) :=
+  if !key.contains '{' && !s.bindings.contains key then some key else
+    let (inputs,values) := loopRows (symbolic known) known s.loops key
+    if values.size == 1 && !inputs.get.contains values[0]! then values[0]? else none
+
+/-- A closed static loop can spell the declaration keyword. Read the
+    generated shape if every row selects the same keyword. -/
+private def productRows? (f : Frame.DeclarationFamily) (g : Scopes) (known : Thunk Captured) :
+    Option (Array String) := Id.run do
+  if f.statements || !g.groups.any (fun s => !s.loops.isEmpty) then return none
+  let mut body? := none
+  for j in [:f.body.size] do
+    let some s := g.at? j | continue
+    if s.loops.isEmpty || s.body?.isSome || s.fields?.isSome then continue
+    let row := f.body[j]!.toSubstring.drop s.indent
+    unless Source.Rows.topLevel row do continue
+    let closed := fun (word : Substring) =>
+      let key := word.toString
+      (closedKeyword? s known key).getD key
+    let word := row.takeWhile (!·.isWhitespace)
+    let form := closed word
+    let (word,form) := if form == "pub" || form == "static" then
+      let next := ({row with startPos := word.stopPos} : Substring).trimLeft.takeWhile (!·.isWhitespace)
+      if form == word.toString then (next,closed next)
+      else ({word with stopPos := next.stopPos},form ++ " " ++ closed next)
+      else (word,form)
+    if form == word.toString then continue
+    let expanded := withKeyword word form
+    if dataHead expanded.toSubstring.trimLeft then
+      body? := some ((body?.getD f.body).set! j expanded)
+  return body?
+
 /-- A declaration made by this instantiation shadows a lexical type.
     Preserve its substitutions so Size_tag does not hide Size_{tag}.
     Closed rows also issue the concrete names they always supply. -/
@@ -1297,6 +1331,9 @@ private def issuedTypes (f : Frame.DeclarationFamily) (selected : TemplateDeclar
     let k := selected.sites[pos]?.getD 0
     let env := selected.groups[k]?.elim identity.get (·.bindings)
     let row := f.body[pos]!.toSubstring.trimLeft
+    let varies := fun key => env.contains key &&
+      (selected.groups[k]?.bind fun s => closedKeyword? s (.pure known) key) != some key
+    unless literalKind row varies do continue
     let key := if !row.contains '{' && !env.contains name then name else
       let marked := Frame.Substitution.text row.toString (markers env)
       ((Source.LocalNames.inventory marked).nominal[0]?.map (·.1)).getD name
@@ -1340,7 +1377,8 @@ private def headingFrames (f : Frame.DeclarationFamily) (b : Review) (known : Ca
     if Source.hasMarker n '%' then some (n.drop 1) else none
   let mut keys := markers roots
   if keys.isEmpty || header.source.contains '`' || header.source.contains '{' then
-    if let some words := rawSlots? header.text.get.toSubstring then
+    let bound := fun n => f.names.contains n || loops.any (·.names.contains n)
+    if let some words := rawSlots? header.text.get.toSubstring bound then
       keys := markers (words.flatMap Source.Signature.groupWords)
     else if let .ok raw := lex "" header.text.get 1 then
       let ts := Frame.rowTemplate raw
@@ -1640,7 +1678,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let starts := Frame.FamilyDirective.starts row
     starts "expand" || (!f.statements && (Source.Bodies.isPlaceDeclaration row ||
       Source.Bodies.isSignatureDeclaration row || ["pub","fn","proc","asm","arithmetic","static"].any starts || deferredHead row ||
-      (headerForm? f {} (row.takeWhile (!·.isWhitespace)).toString (headerForms ++ #["pub","asm"])).isSome))
+      (headerForm? f {} (row.takeWhile (!·.isWhitespace)).toString (headerForms ++ #["pub","asm","method","static","table"] ++ productForms)).isSome))
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
   -- Capture types see all syntax inputs, including those fixed by a nested call.
   let known := Thunk.mk fun _ => fixedInputs f b passed passed?.isSome
@@ -1681,10 +1719,13 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let mut guards := []
   if needed && !selected.sites.isEmpty then owner := b.providers f.file
   let typed := typed || !owner.isEmpty
+  let body? := productRows? f selected known
+  let products := products || body?.isSome
+  let f := body?.elim f fun body => {f with body,literal := ⟨_,rfl⟩,selectors := ⟨_,rfl⟩}
   let line := selected.line f identity
   let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
   let localTypes := Core.deferredIndex fun _ =>
-    let deferred := fun s : String => s.contains '{' || Frame.Interface.starts s.toSubstring.trimLeft
+    let deferred := fun s : String => Frame.Interface.starts s.toSubstring.trimLeft
     if f.statements || (!products && !f.body.any deferred) then none else
       some (issuedTypes f selected identity local_ source.get owner)
   let issued := fun (site : Nat) name =>
@@ -1705,6 +1746,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let mut callerRows : ExpressionRows := {}
   let mut iterations := false
   let mut unread := []
+  let mut typedPatterns : Std.HashMap Nat SelectedPattern := {}
   let mut stop := 0
   let mut previous := ""
   for j in [:f.body.size] do
@@ -1719,9 +1761,17 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let group := selected.groups[k]?
     let fields? := group.bind (·.fields?)
     if fields?.isSome && !Frame.FamilyDirective.starts f.body[j]!.toSubstring.trimLeft "expand" then continue
+    let bound := fun name => (group.elim identity.get (·.bindings)).contains name
     if let some row := rows[j]? then
-      if Source.Rows.topLevel row.slice && dataHead row.slice then
-        if Source.projectedCollection row.slice || (selected.columns? (j+1)).isSome || selected.symbolicFields f.body j then
+      if Source.Rows.topLevel row.slice && dataHead row.slice && literalKind f.body[j]!.toSubstring.trimLeft bound then
+        if Source.projectedCollection row.slice || (selected.columns? (j+1)).isSome then
+          unread := j :: unread
+          continue
+        if selected.symbolicFields f.body j then
+          if env.defaults.defaultType.isSome then
+            if let some p := defaultFields? ctx.get env.defaults (nominalSource f.body j).text.get then
+              typedPatterns := typedPatterns.insert j p
+              if p.inherits then unread := region.settings ++ unread
           unread := j :: unread
           continue
         let .ok (next,entry) := ctx.get.plan env row | do
@@ -1915,12 +1965,23 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let read := fun (known : Thunk Captured) name => (headerForm? f known.get name forms loops).toList
       (fromLoops read (.pure local_) loops (selectorName token)).head?
     let openHead := top && !ts[keyword]?.any (fun t => Frame.Substitution.procedureHead t.text)
+    if top && !literalKind raw bound then
+      let selected? := fun i => selectedPattern? f.body j i original choose bound ctx env.defaults
+      let heading? := if (choose 0 #["pub"]).isSome then
+        let policy := (choose 1 #["policy"]).bind fun _ => selected? 2
+        policy <|> selected? 1 <|> selected? 0
+        else selected? keyword
+      if let some heading := heading? then
+        typedPatterns := typedPatterns.insert j heading
+        unread := j :: (if heading.inherits then region.settings ++ unread else unread)
+      else if dataHead raw then
+        typedPatterns := typedPatterns.insert j {resolved := header.text.get,written := header.text.get}
     for i in [:ts.size] do
       let head := ts[i]!
       let modifier := openHead && i != keyword &&
         ((i == 1 && (choose 0 #["pub","asm"]).isSome) ||
           (i == 2 && (choose 0 #["pub"]).isSome && (choose 1 #["policy"]).isSome)) &&
-        original.get[i+1]?.any (fun t => Identifier.valid t.text true || t.text.front == '`' || t.text.contains '{')
+        original.get[i+1]?.any (fun t => headingName t.text)
       let literal := Frame.Substitution.procedureHead head.text
       let generated := modifier || (top && i == keyword)
       let assigned := !literal && i > 0 && (ts[i-1]!.text == ":=" || ts[i-1]!.text == "=")
@@ -1996,9 +2057,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if let some found := found? then
         modify fun r => {r with signatures := r.signatures ++ found}
   unless unread.isEmpty do
-    modify fun r => {r with patterns := unread.eraseDups.toArray.filterMap (pattern f.body)}
+    let written := fun site => (typedPatterns[site]?.map fun p => (site,p.written)) <|> pattern f.body site
+    modify fun r => {r with typedPatterns,patterns := unread.eraseDups.toArray.filterMap written}
   if needed && !f.statements then
     for (site,text) in (← get).patterns do
+      let text := typedPatterns[site]?.elim text (·.resolved)
       let group := selected.at? site
       let env := group.elim (if text.contains '{' then identity.get else {}) (·.bindings)
       let (name,types) := patternTypes text env

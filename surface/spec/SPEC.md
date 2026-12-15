@@ -513,6 +513,19 @@ by row, the review can include a lexical name even when one row always
 supplies a local declaration. A default keeps its defining scope even if the
 worker declares the same name.
 
+A closed loop can supply a declaration keyword. If all rows supply
+the same keyword, the review reads the resulting declaration. A heading such as
+`pub rec{suffix} Packet tag:Lane` retains its variable spelling in
+`patterns`. Its field types, spread labels and required `places`
+declarations contribute to the contract. Physical slots retain their provider
+types even when an input supplies `proc`, `method`, `in`, `ok` or `err`.
+Templates with a variable table or catalog keyword include their
+indented rows. Projected collections keep their branch nesting.
+If the same inputs can select either a worker or a catalog, rows
+that can declare members also contribute to the review. An input
+named `type` can select `codes`, so a declaration using that input
+cannot unconditionally shadow a type from its provider.
+
 A template’s optional `constants` object maps scalar code reads to their values,
 including masks, column cells and family lengths. If a template can
 select either a mask bit or a column of that name, the column key
