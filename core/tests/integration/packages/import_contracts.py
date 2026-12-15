@@ -1029,6 +1029,8 @@ pub fragment Copy(v, place dest)
     assert capture(keywords)["templates"]["Gate"]["exits"] == [{"command": "op", "operands": 1}]
     operand = keywords.replace("{op} 7", "{op} {x} +% 1")
     assert capture(operand)["templates"]["Gate"]["exits"][0]["command"] == "op"
+    shadow = "pub fragment Gate syntax x syntax op=guard\n  static for op in [return]\n    if x == 0 op 9\n"
+    assert capture(shadow) != capture(shadow.replace("[return]", "[fail]").replace("op 9", "op"))
     required = keywords.replace("=if", "")
     assert capture(required) != capture(required.replace("{op} 7", "fail"))
     probe = "fn probe(x:word)\n  guard x == 0\npub fragment Gate syntax x\n  if try probe x\n    ..body\n"

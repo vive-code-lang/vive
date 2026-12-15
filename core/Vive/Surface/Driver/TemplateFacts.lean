@@ -2619,7 +2619,7 @@ private def suppliedKeyword? (f : Frame.DeclarationFamily) (keys : Thunk Keys) (
   (f.parameters.find? (·.key == name)).bind (·.default?)
 
 private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token) (indented : Bool)
-    (j : Nat) (scopes : Thunk Scopes) (scope : ReturnScope) (keys : Thunk Keys)
+    (j : Nat) (site? : Option TemplateDeclarations.Scope) (scope : ReturnScope) (keys : Thunk Keys)
     (original : Thunk (Array Token)) (links : Thunk Links) (known : Thunk Captured) : List GuardCall := Id.run do
   let label? := fun (i : Nat) (kind : String) (used : List String) => do
     let token ← original.get[i]?
@@ -2631,13 +2631,16 @@ private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token) (inde
     return (label? 0 "define" []).toList
   let ts := if original.get.any (·.text.contains '{') then original.get else ts
   let column? := fun (key : String) =>
-    if key.contains '{' then (scopes.get.at? j).bind fun scope =>
-      let (_,values) := loopRows (symbolic known) known scope.loops key
+    if key.contains '{' then site?.bind fun site =>
+      let (_,values) := loopRows (symbolic known) known site.loops key
       let commands := values.toList.filter fun word => exitForms.contains word || word == "if"
       if commands.isEmpty then none else some commands
-    else if f.locals.selected?.isSome || f.locals.keys.contains key then (scopes.get.at? j).bind (·.column? key) else none
+    else site?.bind (·.column? key)
   let word := fun (t : Token) =>
-    (suppliedKeyword? f keys links (selectorName t)).getD (Frame.Family.unbraced t.text)
+    let supplied := suppliedKeyword? f keys links (selectorName t)
+    -- A static column can reuse the caller’s keyword slot.
+    if supplied.isSome && (column? t.text).isSome then t.text
+    else supplied.getD (Frame.Family.unbraced t.text)
   let head := word ts[0]!
   let start := if head == "on" then 2 else if head == "else" then 1 else 0
   let some first := ts[start]? | return []
@@ -2919,6 +2922,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let original := if !interpolated then .pure ts else Thunk.mk fun _ =>
       ((lex f.file written (j+1)).toOption.map Frame.rowTemplate).getD ts
     let scope_ := nests.head?.elim inherited Prod.snd
+    let site? := if iterations && (opens || command) then selectors.get.at? j else none
     if command then
       previous := written
       if Frame.Collection.bodyMarker f.body[j]! then
@@ -2928,7 +2932,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let row := scope_.use <| Json.mkObj ([("body",.str kind)] ++ Json.opt "heading" scope_.worker?)
           guards := {site := j,inputs := [],exit? := some (atStep plan? j row)} :: guards
       else if scope_.worker?.isNone then
-        let read := fun words source => statementUses f words opens j selectors scope_ inputs source links known
+        let read := fun words source => statementUses f words opens j site? scope_ inputs source links known
         let exits := match Frame.Logical.Layout.Line.recovery ts false with
           | none => read ts original
           | some pos =>
@@ -2940,8 +2944,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     if opens then
       let keyword := fun (t : Token) =>
         let key := selectorName t
-        let picked? := if !iterations then none else do
-          let site ← selectors.get.at? j
+        let picked? := do
+          let site ← site?
           guard (!site.loops.isEmpty)
           (closedKeyword? site known key).filter (!·.contains '{')
         (picked? <|> suppliedKeyword? f inputs links key).getD key

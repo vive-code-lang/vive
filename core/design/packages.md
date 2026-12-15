@@ -4422,7 +4422,8 @@ leaves the count unchanged. An explicit `fail` uses `err`.
 
 If a syntax input can supply the transfer, `command` names that
 input. A default such as `syntax test=if` helps the reviewer locate
-the action. If a supplied test, separator or operand leaves the
+the action. A static loop column bound to that name takes precedence
+inside the loop. If a supplied test, separator or operand leaves the
 argument list symbolic, check `pattern`. In `if try probe x` with
 an indented body, `x` is a call operand.
 
