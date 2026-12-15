@@ -91,12 +91,14 @@ where
     if let some h := Projection.step? f plan pc ins false loc b then .ok ⟨.localStep plan h.down⟩
     else if let some h := flagged ins b then .ok h
     else if let some h := numerical all f pc loc ins b then .ok h
-    else match ins,b with
-      | .step ..,.calculation (.saved _) => .error "different cached word"
-      | .step (.divmod ..) ..,.calculation (.division _) => .error "different division bindings"
-      | .step ..,.byte .. => .error "unproved byte access"
-      | .step ..,.packed _ => .error "unproved packed access"
-      | .step op y n,b => if h : loan f.proc f.worker.vars y n op b then .ok ⟨.loan h⟩ else .error "unrecognized block"
+    -- Only division needs an operation-specific diagnostic. Matching the C
+    -- block first keeps the other cases shared across source operations.
+    else match b,ins with
+      | .calculation (.saved _),.step .. => .error "different cached word"
+      | .calculation (.division _),.step (.divmod ..) .. => .error "different division bindings"
+      | .byte ..,.step .. => .error "unproved byte access"
+      | .packed _,.step .. => .error "unproved packed access"
+      | b,.step op y n => if h : loan f.proc f.worker.vars y n op b then .ok ⟨.loan h⟩ else .error "unrecognized block"
       | _,_ => .error "unrecognized block"
 
 end
