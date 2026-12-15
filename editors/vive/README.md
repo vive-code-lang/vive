@@ -118,6 +118,9 @@ If `fn get(..First, ..Second):word` takes `x` from `First` and `y` from
 `Second`, follow `y` in `get(x:n, y:n)?` or in the body of `get` to
 `Second` in that header. Follow `Second` there to read the signature.
 Completion offers both inputs even before you use them in the body.
+If `Inputs{k}` supplies `value{k}` to `fn read{k}(..Inputs{k}, extra{k}:word)`,
+follow `value2` in `read2(value2:1, extra2:2)?` to `Inputs{k}` in the
+generated function's header. Follow `extra2` to `extra{k}` there.
 When you instantiate a procedure family from another source package, the
 generated call and its named arguments link to the family's header in that package.
 
