@@ -212,6 +212,18 @@ def statement (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Nat :=
   let k := if ts[i]!.text == "then" && i != 0 && sameLine ts (i-1) i then i+1 else test.getD i
   if i < k && k < limit then k else inlineStart ts i limit
 
+/-- An enclosing row can supply all three words of a static selector.
+    Bare fields in its bracketed list never delimit calls. -/
+def bracketSites (ts : Array Token) : Thunk (Array Bool) := Thunk.mk fun _ => Id.run do
+  let mut found := #[]
+  let mut stop := 0
+  for i in [:ts.size] do
+    if i < stop then found := found.set! i true
+    else if ts[i]!.text == "[" then
+      if found.isEmpty then found := Array.replicate ts.size false
+      stop := Template.bracketEnd ts i 0
+  return found
+
 def inspect (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Option Insert := do
   let start := statement ts i limit test
   let group ← group? ts start limit
@@ -230,21 +242,24 @@ def Insert.write (ins : Insert) (ts : Array Token) (copied : Nat) (out : Array T
 
 /-- Copy unchanged intervals only when an insertion is needed. -/
 def walk (ts : Array Token) (i copied : Nat) (out : Array Token) : Array Token :=
-  if i+1 < ts.size then
-    if literal ts i then
-      walk ts (Template.bracketEnd ts i 0) copied out
-    else
-      let test := tested? ts i
-      let j := segmentEnd ts i test
-      let next := match inspect ts i j test with
-        | none => (copied,out)
-        | some ins => (ins.stop,ins.write ts copied out)
-      walk ts j next.1 next.2
-  else if copied == 0 then ts else out ++ ts.extract copied ts.size
-termination_by ts.size-i
-decreasing_by
-  · have := Template.bracket_bounds ts i 0 (by omega); omega
-  all_goals have := segment_progress (ts:=ts) (i:=i) (by omega); omega
+  go (bracketSites ts) i copied out
+where
+  go (lists : Thunk (Array Bool)) (i copied : Nat) (out : Array Token) : Array Token :=
+    if i+1 < ts.size then
+      if literal ts i then
+        go lists (Template.bracketEnd ts i 0) copied out
+      else
+        let test := tested? ts i
+        let j := segmentEnd ts i test
+        let next := match (inspect ts i j test).filter (fun _ => !(lists.get[i]?.getD false)) with
+          | none => (copied,out)
+          | some ins => (ins.stop,ins.write ts copied out)
+        go lists j next.1 next.2
+    else if copied == 0 then ts else out ++ ts.extract copied ts.size
+  termination_by ts.size-i
+  decreasing_by
+    · have := Template.bracket_bounds ts i 0 (by omega); omega
+    all_goals have := segment_progress (ts:=ts) (i:=i) (by omega); omega
 
 end Calls
 

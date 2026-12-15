@@ -491,10 +491,14 @@ fn plus(edit dst:i16, value:i16)
 pub fn caller():word
   row := Row(15)
   `else`:i16 := 3
-  static expand op dst in [let amount]
+  static expand op dst step sep in [let amount for in]
     op spare dst:i16
     dst = 0
-    static for value in [row.small, -1, else]
+    static step label value sep [
+      Low row.small,
+      Adjust -1,
+      High else,
+    ]
       plus edit dst value ?
   slots:array<i16,1> := [amount]
   static expand tail key in [dit picked]

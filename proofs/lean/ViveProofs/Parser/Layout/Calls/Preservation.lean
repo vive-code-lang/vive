@@ -110,15 +110,15 @@ private theorem final_slice {ts : Array Token} (inside : i < ts.size) (acc : Arr
   have pos : ts.size-1 < ts.size := by omega
   simp [Array.back?,pos]
 
-private theorem before_end (s : Step ts i j (some ins)) (lt : i+1<ts.size) : ins.stop < ts.size := by
+private theorem before_end (s : Step ts i j (some ins)) : ins.stop < ts.size := by
   cases s with
-  | call _ run valid => have := run.bound; have := valid.bounds.2.2; omega
+  | call _ run valid => exact Nat.lt_of_le_of_lt valid.1.bounds.2.2 run.bound
 
 private theorem ends (x : Expansion ts i result) (live : copied = 0 ∨ copied < ts.size) :
     (walk ts i copied out).back? = ts.back? := by
   induction x generalizing copied out with
   | done end_ =>
-    rw [walk,if_neg (by omega)]
+    rw [walk,walk.go,if_neg (by omega)]
     by_cases zero : copied = 0
     · simp [zero]
     · simp only [beq_iff_eq,zero,↓reduceIte]
@@ -127,7 +127,7 @@ private theorem ends (x : Expansion ts i result) (live : copied = 0 ∨ copied <
     rw [step.advance at_]
     cases edit with
     | none => exact ih live
-    | some ins => exact ih (.inr (before_end step at_))
+    | some ins => exact ih (.inr (before_end step))
 
 theorem terminal (ts : Array Token) : (placeCalls ts).back? = ts.back? :=
   ends (transformed ts) (.inl rfl)

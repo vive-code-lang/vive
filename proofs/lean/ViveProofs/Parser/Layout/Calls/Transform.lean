@@ -45,7 +45,7 @@ theorem Expansion.spelling (x : Expansion ts i result) (bound : i ≤ ts.size) (
     (walk ts i copied acc).toList = acc.toList ++ slice ts copied i ++ result := by
   induction x generalizing copied acc with
   | done last =>
-    rw [walk,if_neg (by omega),List.append_assoc,slice_join fits bound]
+    rw [walk,walk.go,if_neg (by omega),List.append_assoc,slice_join fits bound]
     split
     · rename_i zero
       have eq := beq_iff_eq.mp zero

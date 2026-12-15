@@ -71,8 +71,9 @@ theorem ListHead.fitsHole (head : ListHead ts i limit g) (h : Template.Hole ts k
 theorem Step.operand (s : Step ts i j (some ins)) (end_ : EndMarker ts) (h : Template.Hole ts k)
     (first : ins.first ≤ k) (opened : k < ins.stop) :
     ∃ a b, ins.first ≤ a ∧ a ≤ k ∧ k+3 ≤ b ∧ b ≤ ins.stop ∧ Atom ts a ∧ Run ins.limit (attachedOperand ts ins.call a) (a+1) b := by
+  have found := s.valid
   cases s with
-  | call _ extent found =>
+  | call _ extent _ =>
     have lo := found.bounds.1
     have hi := found.bounds.2.2
     have here : k < j := by omega
