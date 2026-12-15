@@ -183,9 +183,11 @@ provider's input modes and imports that source by relative path. For
 example, a bundled `base64_write_quad` now takes `dst`, while a migrated
 draft copy still takes `edit dst`. Keep modified SDK sources in your
 project and leave the draft compiler cache intact. A symbolic link to a bundled
-directory or module still selects the installed library. Migrating a client
-leaves those files in place. If draft 491 cannot find a module or its checked
-provider through a symbolic link, use the reader with its original library tree.
+directory, module or package still selects the installed library. Migrating a
+client leaves those files in place. If a NumPy client uses a CPython export,
+the converter adds `cpython = { sdk = true }` as a direct dependency. If draft 491
+cannot find a module or its checked provider through a symbolic link, use the
+reader with its original library tree.
 
 A source file can still expand its own assembly fragments. If it imports
 a fragment the new SDK no longer exports, migration names it for review.

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -803,6 +804,18 @@ def linked_sdk(work, draft, vive):
     for path in (source, manifest):
         path.write_text(edits[path])
     assert run(vive, "run", app, "--entry", "minima.lesser", "--inputs", "7", "11")["result"] == 7
+
+    packages = single / "core/packages"
+    packages.mkdir()
+    shutil.copytree(draft / "core/tools", single / "core/tools")
+    for name in ("numpy", "cpython"):
+        (packages / name).symlink_to(draft / "core/packages" / name, target_is_directory=True)
+    source.write_text("pub fn count(args:word):word => py_args_count(args)?\n")
+    manifest.write_text('[package]\nname="client"\nversion="1"\nsources=["lib.vive"]\n'
+                        '[dependencies]\nnumpy={sdk=true}\n')
+    _, edits = propose([app], single, vive=vive)
+    assert set(edits) == {source, manifest}
+    assert tomllib.loads(edits[manifest])["dependencies"]["cpython"] == {"sdk": True}
 
 
 def collection_owners(work, draft, vive):

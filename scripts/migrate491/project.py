@@ -23,7 +23,7 @@ class SDK:
         roots = {self.root / "core/std": self.core_std, self.root / "surface/std": self.surface_std,
                  self.core_std: self.core_std, self.surface_std: self.surface_std}
         for requested, selected in redirects:
-            path, target = Path(requested), Path(selected)
+            path, target = Path(os.path.normpath(requested)), Path(selected)
             for prefix, home in roots.items():
                 if path.is_relative_to(prefix) and path.resolve() == target:
                     self.links[target] = home / path.relative_to(prefix)
@@ -64,17 +64,20 @@ def locate_sources(package, fields=("sources",)):
 
 def requests(draft, root, features):
     sys.path.insert(0, str(draft / "core"))
-    from tools.packages.manifest import closure, resolve
+    from tools.packages.manifest import SDK_ROOT, closure, resolve
 
     sdk = SDK(draft)
+    installed = {p.parent.name: p.resolve() for p in (SDK_ROOT / "packages").glob("*/vive.toml")}
     for package in resolve(root, features):
         if package.binary:
             raise ValueError(f"migrate {package.path} from source and repack it")
-        bundled = sdk.includes(package.path.parent)
+        sdk_package = installed.get(package.name) == package.path
+        bundled = sdk_package or sdk.includes(package.path.parent)
         if not bundled:
             locate_sources(package, ("core", "surface"))
         deps = [p.identity for p in closure(package)]
-        yield dict(package.source_request(), bundled=bundled, imports=deps, manifest=str(package.path),
+        yield dict(package.source_request(), bundled=bundled, sdkPackage=sdk_package,
+                   imports=deps, manifest=str(package.path),
                    name=package.name, version=package.version, direct=[p.identity for p in package.dependencies],
                    features=package.features, exports=list(package.exports))
 
@@ -127,7 +130,7 @@ class Selections:
             self.modules.add(module.removeprefix("std."))
             return
         name = provider["name"]
-        if root == self.sdk.packages / name:
+        if provider["sdkPackage"]:
             edge = {"sdk": True}
         else:
             manifest = Path(provider["manifest"])
