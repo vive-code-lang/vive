@@ -108,11 +108,6 @@ private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.pro
     else b
   match o.implementation with
   | .lanes plan =>
-    let b := match e.loops.columns? e.effects b.choice plan with
-      | none => b
-      | some series =>
-        let rows := RepeatedLanes.seededTile e plan series.update series.tile series.finish
-        {b with rowGates := b.rowGates.insert plan.header rows}
     let info := e.loops.info
     let some parent := (info.atHeader? plan.header).bind (fun r => r.parent.bind info.atHeader?) | return b
     if b.choice.covered parent.header then return b
@@ -186,9 +181,17 @@ private def BlockPlan.withEntry {e : Emitter} (b : BlockPlan e) (i : Nat)
   let before := fun (fast : Statement) => gate fast ++ "\n" ++ original
   let run := fun (fast : Statement) =>
     if b.gates.contains (label i) then before fast else mark ++ (fast ++ "\n" ++ body)
+  let tile := fun (seed : Loops.Lanes.Plan e.proc) =>
+    match e.loops.columns? e.effects b.choice seed with
+    | none => Statement.text ""
+    | some series => RepeatedLanes.seededTile e seed series.update series.tile series.finish
   match implementation with
   | some (.ordered plan) =>
-    return before (← LoopOrdered.render e b.cleanups b.mode plan (b.choice.minimumTrips i))
+    let worker ← LoopOrdered.render e b.cleanups b.mode plan (b.choice.minimumTrips i)
+    if let some j := b.alternatives.get[i]? then
+      if let .lanes seed := b.choice.offers[j]!.implementation then
+        return before (tile seed ++ worker)
+    return before worker
   | some (.lanes plan) =>
     unless b.gates.contains (label i) do return original
     let minimum := b.choice.minimumTrips i
@@ -196,7 +199,7 @@ private def BlockPlan.withEntry {e : Emitter} (b : BlockPlan e) (i : Nat)
     let worker ← match LoopOrdered.planes? e b.cleanups b.mode b.choice b.alternatives plan with
       | some full => full
       | none => pure (Statement.text (LoopLanes.render e plan minimum b.sharedFP))
-    return before (b.rowGates.getD i (.text "") ++ repeated ++ worker)
+    return before (tile plan ++ repeated ++ worker)
   | some (.exchange loop) => return before (e.exchangeRun loop)
   | some (.move loop) => return run (e.byteMove loop)
   | some (.copy site) => return before (e.boundedCopy site)

@@ -2625,9 +2625,12 @@ groups can overlap within a row because they compute the same result and
 flags on the duplicate cells.
 
 The [column planner](../Vive/Core/Optimize/Loops/Columns.lean) starts at a selected
-copy and looks for the update inside the following row loop. The update
-can use checked arithmetic. If a row fits, the sum of its byte offset and
-the scaled column index fits too. The [address proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+copy and looks for the update inside the following row loop. When an
+ordered bulk copy wins, a viable lane plan at the same header can still
+identify the seed. The optimized entry tries the series first. If its
+guard fails, the selected copy runs. The update can use checked arithmetic.
+If a row fits, the sum of its byte offset and the scaled column index fits
+too. The [address proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 justifies dropping that overflow test in the combined loop. Without the
 final NaN selection, each loop keeps its own schedule so the arithmetic
 can preserve observable payloads.
@@ -2636,7 +2639,8 @@ can preserve observable payloads.
 [lane order](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
 [masked NaN proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean),
 [register groups](../Vive/Core/Native/RepeatedLanes.lean),
-[reversed and short rows](../tests/integration/typed_lanes/map_arithmetic.py)
+[reversed and short rows](../tests/integration/typed_lanes/map_arithmetic.py),
+[compare normalized column folds](../bench/optimizer/README.md#compare-a-normalized-column-fold)
 
 ## What additional loop structure buys
 

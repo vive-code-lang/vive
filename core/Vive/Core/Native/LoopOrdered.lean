@@ -285,12 +285,18 @@ def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
       else pure (Statement.text "")
     return Statement.join "\n" code
 
-/-- Remember the highest-scoring displaced scalar schedule at each header. -/
+/-- A lane schedule can fall back to a scalar plan. An ordered copy can
+    still seed a column fold through its displaced lane plan. -/
 def alternatives (choice : Selection p stored) : Std.HashMap Nat Nat := Id.run do
   let mut best : Std.HashMap Nat Nat := {}
   for i in [:choice.offers.size] do
     let o := choice.offers[i]!
-    if choice.dispositionAt i == .overlap && o.kind != .lanes &&
+    unless choice.dispositionAt i == .overlap do continue
+    let eligible := match choice.kindAt? o.entry with
+      | some .ordered => (o.implementation matches .lanes _)
+      | some .lanes => o.kind != .lanes
+      | _ => false
+    if eligible &&
         (best[o.entry]?).all (fun j => choice.quotes[i]!.score > choice.quotes[j]!.score) then
       best := best.insert o.entry i
   return best
