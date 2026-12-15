@@ -355,9 +355,6 @@ namespace utf8
   pub fn str_lines ..Text -> iter
     return Utf8Lines(first, stop)
 
-  pub fn str_lines_any ..Text -> iter
-    return str_lines(..)?
-
   pub fn lines_clone text iter(..) -> copy:Utf8Lines@text
     return Utf8Lines(front, back)
 
@@ -505,10 +502,6 @@ static for unicode Words steps split trim first_trim second_trim in Whitespace
   pub fn utf8_str_{trim}: Trim
     using clipped := utf8_str_{trim}_{first_trim}(..)?
     return utf8_str_{trim}_{second_trim}(text, clipped)?
-
-static for side end in [left start, right end]
-  pub fn utf8_str_trim_{side}: Trim
-    return utf8_str_trim_{end}(..)?
 
 static for kind in [lowercase, uppercase]
   pub fn utf8_str_to_ascii_{kind} ..Text -> copy:Utf8String

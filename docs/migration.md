@@ -894,6 +894,9 @@ If a public declaration stores an iterator in its result, the tool
 asks you to review the change to its exits. Use the following examples
 when adapting a call by hand or replacing a local wrapper.
 
+- The migrator maps the [draft text aliases](../tests/migration/text_aliases.vive491)
+  `utf8_str_trim_left`, `utf8_str_trim_right` and `utf8_str_lines_any` to
+  `utf8_str_trim_start`, `utf8_str_trim_end` and `utf8_str_lines` respectively.
 - [ASCII word cursors](../core/std/coverage/TEXT.md#search-split-and-trim)
   keep only the unread byte range. Remove imports of `AsciiLaneCache` and
   regenerate host bindings that embed `Utf8AsciiWords`. To save a cursor

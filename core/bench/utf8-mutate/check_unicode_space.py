@@ -52,7 +52,7 @@ def grade(issuer, out):
     q,frames=compare(issuer, out, 'unicode_space', cases())
     q['selected']=sum(int.from_bytes(f[:8],'little')==0 for f in frames)
     q['methods']=sorted({int.from_bytes(f[8:16],'little') for f in frames})
-    q['scope']='All five trim spellings and cloned mixed-direction split_whitespace on checked string subranges.'
+    q['scope']='Three trim operations cover five Rust names. Cloned split cursors read checked subranges from both ends.'
     (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n')
     print(q)
 

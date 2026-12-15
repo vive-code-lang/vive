@@ -29,6 +29,11 @@ _NAMES = {
     },
     "btree_set.vive": {"btree_set_read_len": "btree_set_len"},
     "byte_copy.vive": {"byte_copy_into": "byte_copy"},
+    "utf8_view.vive": {
+        "utf8_str_lines_any": "utf8_str_lines",
+        "utf8_str_trim_left": "utf8_str_trim_start",
+        "utf8_str_trim_right": "utf8_str_trim_end",
+    },
     # Both public providers reexport the storage workers.
     **dict.fromkeys(("owned_map_storage.vive", "owned_map_core.vive", "owned_hash_map.vive"), {
         "map_remove_ref": "map_remove",

@@ -1,7 +1,7 @@
 import "view_fixture.vive" (edge_emit_view, edge_subview)
 import std.utf8 (Utf8String, utf8_string_from_bytes)
 import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word, utf8_scalar_is_whitespace)
-import std.utf8_view (Utf8Str, Utf8Whitespace, utf8_str_as_bytes, utf8_str_split_whitespace, utf8_str_trim, utf8_str_trim_end, utf8_str_trim_left, utf8_str_trim_right, utf8_str_trim_start, utf8_whitespace_clone, utf8_whitespace_next, utf8_whitespace_next_back)
+import std.utf8_view (Utf8Str, Utf8Whitespace, utf8_str_as_bytes, utf8_str_split_whitespace, utf8_str_trim, utf8_str_trim_end, utf8_str_trim_start, utf8_whitespace_clone, utf8_whitespace_next, utf8_whitespace_next_back)
 
 proc read_words in text:ref<Utf8String> iter:Utf8Whitespace@text out:mutbytes val directions:word val rank:word val limit:word count:word tag:word n:word ok = err =
   locals bit:word item:Utf8Str@text size:word
@@ -61,30 +61,11 @@ failed:
   return err
 end
 
-proc choose_trim in text:ref<Utf8String> view:Utf8Str@text val method:word part?:Utf8Str@text ok = part err =
-  eq method 1 -> left other
-left:
-  call utf8_str_trim_start text view part ?
-  return ok
-other:
-  eq method 2 -> right both_or_alias
-right:
-  call utf8_str_trim_end text view part ?
-  return ok
-both_or_alias:
-  eq method 3 -> both alias
-both:
-  call utf8_str_trim text view part ?
-  return ok
-alias:
-  eq method 4 -> legacy_left legacy_right
-legacy_left:
-  call utf8_str_trim_left text view part ?
-  return ok
-legacy_right:
-  call utf8_str_trim_right text view part ?
-  return ok
-end
+# Methods 4 and 5 select the deprecated Rust names for methods 1 and 2.
+fn choose_trim text:&Utf8String view:Utf8Str@text method:word -> part:Utf8Str@text
+  if method in [1, 4] return utf8_str_trim_start(..)?
+  if method == 3 return utf8_str_trim(..)?
+  return utf8_str_trim_end(..)?
 
 proc measure_whitespace in text:ref<Utf8String> out:mutbytes val packed:word val mode:word result?:word ok = result err =
   locals view:Utf8Str@text part:Utf8Str@text lo:word hi:word method:word directions:word fork:word rank:word count:word tag:word n:word

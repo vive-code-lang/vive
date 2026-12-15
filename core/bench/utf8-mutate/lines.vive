@@ -1,6 +1,6 @@
 import "view_fixture.vive" (edge_emit_view, edge_subview)
 import std.utf8 (Utf8String, utf8_string_from_bytes)
-import std.utf8_view (Utf8Lines, Utf8Str, utf8_lines_clone, utf8_lines_next, utf8_lines_next_back, utf8_str_lines, utf8_str_lines_any)
+import std.utf8_view (Utf8Lines, Utf8Str, utf8_lines_clone, utf8_lines_next, utf8_lines_next_back, utf8_str_lines)
 
 # Consume up to a total count, saving the chosen line's bytes. The call may
 # end earlier if the iterator is already exhausted.
@@ -34,15 +34,9 @@ done:
   return ok
 end
 
-proc sample_lines in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val kind:word val fork:word val directions:word val rank:word count?:word tag?:word n?:word ok = count tag n err =
+proc sample_lines in text:ref<Utf8String> view:Utf8Str@text out:mutbytes val fork:word val directions:word val rank:word count?:word tag?:word n?:word ok = count tag n err =
   locals iter:Utf8Lines@text copy:Utf8Lines@text other:word
-  eq kind 0 -> normal legacy
-normal:
   call utf8_str_lines text view iter ?
-  jump prefix
-legacy:
-  call utf8_str_lines_any text view iter ?
-prefix:
   set count 0
   set tag 1
   set n 0
@@ -81,7 +75,7 @@ proc measure_lines in text:ref<Utf8String> out:mutbytes val packed:word val mode
   shr directions mode 5
   and directions directions 255
   shr rank mode 13
-  call sample_lines text view out kind fork directions rank count tag n else held
+  call sample_lines text view out fork directions rank count tag n else held
   drop view
   bytes.write out 0 u64le tag ?
   bytes.write out 8 u64le kind ?

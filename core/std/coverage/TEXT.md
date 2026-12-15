@@ -12,7 +12,7 @@ core/.lake/build/bin/vive run core/spec/examples/utf8-lines.vive
 
 The input is `"x\r\né\n\nlast\r"`. LF and CRLF terminate lines. The four lines are `"x"`, `"é"`, `""` and `"last\r"`. The last carriage return is content because it stands alone. A terminal LF would end the line without adding another empty one.
 
-The example creates a cursor with `utf8_str_lines` and clones its position. It takes the last line from the original cursor and the first line from the clone. Each line borrows the string, so the example can drop both cursors before measuring the lines. It returns ten times the last line's byte length plus the first line's byte length, or `5 × 10 + 1 = 51`. Reference prints `{"status":"ok","result":51}`. Passing a different string to advance the cursor produces the diagnostic `scoped record belongs to a different view`. The deprecated `lines_any` uses the same cursor. [Line example](../../spec/examples/utf8-lines.vive) · [Wrong-owner example](../../bench/utf8-mutate/lines-wrong-owner.vive) · [Line implementation](../utf8_view.vive)
+The example creates a cursor with `utf8_str_lines` and clones its position. It takes the last line from the original cursor and the first line from the clone. Each line borrows the string, so the example can drop both cursors before measuring the lines. It returns ten times the last line's byte length plus the first line's byte length, or `5 × 10 + 1 = 51`. Reference prints `{"status":"ok","result":51}`. Passing a different string to advance the cursor produces the diagnostic `scoped record belongs to a different view`. [Line example](../../spec/examples/utf8-lines.vive) · [Wrong-owner example](../../bench/utf8-mutate/lines-wrong-owner.vive) · [Line implementation](../utf8_view.vive)
 
 ## Validate bytes and choose storage
 
@@ -70,6 +70,10 @@ after either call.
 The strict constructor reads shared 16-bit code units and refuses an unpaired surrogate. The lossy constructor emits U+FFFD for it and retains the following unit if it starts another character. Allocation refusal leaves the result vacant for either constructor. To encode, stream units from a UTF-8 view using a cloneable cursor tied to its backing string. The comparisons with Rust cover each Unicode scalar and each raw code unit. [Transcoding source](../utf16.vive) · [UTF-16 checks](../../bench/utf16/README.md)
 
 ## Read the Rust 1.88 inventory
+
+For the deprecated Rust methods in the table, use `utf8_str_lines` for
+`lines_any`, `utf8_str_trim_start` for `trim_left` and `utf8_str_trim_end`
+for `trim_right`.
 
 The pinned table identifies a checked operation or a stated subset for 81 of 117 Rust entries. Read the `note` column for the supported inputs, outputs and failure behavior. Use `vive_site` with its revision in `scope` to find the inspected definition. A row marked `no checked text entry` describes the public text API at the surveyed revision. Raw byte algorithms have a separate scope. [Text method inventory](rust-text-1.88.tsv) · [Collection and slice inventories](README.md)
 

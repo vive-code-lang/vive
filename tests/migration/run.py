@@ -25,6 +25,7 @@ OUTCOMES = {
     "byte_copy": 0x41416243,
     "byte_policy": 1,
     "byte_queries": 11,
+    "text_aliases": 872,
     "call_order": 11,
     "scalar_places": 10724,
     "staged_words": 47,
