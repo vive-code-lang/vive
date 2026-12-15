@@ -47,6 +47,7 @@ def learned (facts : Frame) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
     else if op.fn.compares && op.dst == .word then some (d,1)
     else none
   | .byteLoad d _ _ layout => if ok then some (d,layout.maxValue.toNat) else none
+  | .scalar d (.bits .binary32 _) => if ok then some (d,0xffffffff) else none
   | _ => none
 
 def forget (facts : Frame) : List Nat → Frame

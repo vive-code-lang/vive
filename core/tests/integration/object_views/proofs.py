@@ -132,6 +132,16 @@ pub fn reread_slice(xs:word[], i:word):word
   return values[i] {op} n
 """)
         prove(probe, 'divide', 'renderedWorker', 'renderedExport')
+    for width in (32, 64):
+        probe.write_text(f"""fn changed<T:float>(p:&T,val x:T):word
+  x = -x
+  return p.bits ^ x.bits
+pub fn sign_mask(n:word):word
+  x := f{width}.from_bits(n)?
+  return changed(&x,x)?
+""")
+        prove(probe, 'sign_mask', 'renderedWorker', 'renderedExport')
+    prove(CORE / 'tests/integration/tooling/forward.vive', 'sampled_float', 'renderedWorker', 'renderedExport')
     probe.write_text("""record Item repr C tag:word derive copy forget
 record Row repr C cells:Item[3] derive copy forget
 pub fn lookup(i:word):word

@@ -8,36 +8,9 @@ namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native
 open ObjectC.Machine (Scope Match Cells Change)
 open ObjectC.Group (Assignable Divides)
-open C.Objects.Machine (address project unpack fragment restore)
-open C.Scalar (CType Expr)
-open Words.Division (Room Outer)
+open C.Objects.Machine (address project fragment restore)
+open Words.Division (Room)
 variable {ctx : Scope} {x y : UInt64} {m : Memory} {c : Cells} {s : Slots}
-
-private theorem operand (st : Match ctx base m s c) (src : ctx.words.arg a = some expr)
-    (h : readArg s a = .ok x) : Outer (address ctx.vars) (project ctx.vars c) expr x := by
-  intro temps
-  cases a with
-  | lit n =>
-    cases src
-    cases h
-    exact eval_literal (word_range x)
-  | reg i =>
-    obtain ⟨v,read,got⟩ := Result.bind_ok h
-    cases v <;> cases got
-    obtain ⟨p,site,actual⟩ := Option.bind_eq_some.mp src
-    cases actual
-    obtain ⟨home,shape⟩ := Scope.access site
-    obtain ⟨u,found,has⟩ := st.live (Scope.bound home) read
-    rw [shape.1] at has
-    cases has with
-    | number item norm =>
-      cases item
-      obtain ⟨v,_,shared⟩ := projected (c:=c) shape home
-      change (Expr.load (.outer p)).eval _ = _
-      rw [Expr.eval]
-      simp only [C.Scalar.State.lookup,position home,shared,found,Option.join]
-      change (do return C.Scalar.Number.mk .u64 (← unpack .u64 (some (.number x)))) = _
-      simp [unpack,Workers.word_cast,ObjectC.Machine.word_cast]
 
 private theorem room (h : Assignable ctx i v) :
     Room (address ctx.vars) (project ctx.vars c) v := by
@@ -72,7 +45,7 @@ theorem division {words : ScalarC.Workers.Bounds proc} (bound : Words.Narrow.Bou
   obtain ⟨y,ry,_⟩ := Result.bind_ok remaining
   have did := Words.Division.worker_eval_of (ok:=C.label yes) (fail:=C.label no)
     (Words.Division.limits bound width rx ry) (room quot) (room rem)
-    (Words.Division.compatible ry) (operand st left rx) (operand st right ry)
+    (Words.Division.compatible ry) (projectedWord st left rx) (projectedWord st right ry)
   by_cases zero : y = 0
   · simp [runOp,rx,ry,zero,bind,Except.bind,pure,Except.pure] at ran
     cases ran

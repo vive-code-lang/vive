@@ -2630,6 +2630,16 @@ the source live. A move vacates it in Reference. For example, a
 an array and returns a `u8`. The caller adds at that width,
 so 255 wraps to zero before widening to `word`.
 
+Try `./vive coverage core/tests/integration/tooling/forward.vive sampled_float`.
+The caller lends the original float and flips the sign of a private copy.
+Both bit patterns [fit in 32 bits](../Vive/Core/StoredWord/Transfer/Proof.lean).
+Their XOR returns `0x80000000`.
+The [object worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Singles.lean)
+also checks [imports from raw words](../tests/integration/object_views/proofs.py).
+If `n` exceeds `0xffffffff`, `f32.from_bits(n)?` must branch before writing.
+Every word fits `f64.from_bits(n)?`. Sign reversal preserves all other
+bits, including a NaN’s payload.
+
 For an [indexed record update](../tests/integration/object_views/access.vive),
 try `./vive coverage core/tests/integration/object_views/access.vive cut_store`.
 The C worker jumps past a word overflow test because the increment

@@ -32,6 +32,32 @@ theorem writable (shape : ctx.cell (.integer r) i) (writing : mutable ctx i) (ho
   rw [ok] at cell
   exact ⟨_,by rw [position home]; exact cell⟩
 
+theorem projectedWord (st : Match ctx base m s c) (src : ctx.words.arg a = some expr)
+    (h : readArg s a = .ok x) (temps) :
+    Renderer.Eval ((C.Scalar.State.mk (project ctx.vars c) temps).lookup (address ctx.vars)) expr .u64 x.toNat := by
+  cases a with
+  | lit n =>
+    cases src
+    cases h
+    exact eval_literal (word_range x)
+  | reg i =>
+    obtain ⟨v,read,got⟩ := Result.bind_ok h
+    cases v <;> cases got
+    obtain ⟨p,site,actual⟩ := Option.bind_eq_some.mp src
+    cases actual
+    obtain ⟨home,shape⟩ := Scope.access site
+    obtain ⟨u,found,has⟩ := st.live (Scope.bound home) read
+    rw [shape.1] at has
+    cases has with
+    | number item norm =>
+      cases item
+      obtain ⟨v,_,shared⟩ := projected (c:=c) shape home
+      change (Expr.load (.outer p)).eval _ = _
+      rw [Expr.eval]
+      simp only [C.Scalar.State.lookup,position home,shared,found,Option.join]
+      change (do return C.Scalar.Number.mk .u64 (← unpack .u64 (some (.number x)))) = _
+      simp [unpack,ObjectC.Machine.convert_word,ObjectC.Machine.word_cast]
+
 theorem carrier (got : Workers.raw v = some bits) : Reference.ObjectCodec.Carrier v bits := by
   cases v <;> cases got
   · exact .word

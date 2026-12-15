@@ -235,6 +235,18 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
       cases done
       apply Nat.le_trans (Range.set_word_le _ _)
       split <;> decide
+    case bits prec i =>
+      cases prec <;> try contradiction
+      simp [learned] at chosen
+      obtain ⟨_,rfl,rfl⟩ := chosen
+      obtain ⟨_,result,ok⟩ := Result.bind_ok raw
+      obtain ⟨bits,_,done⟩ := Result.bind_ok result
+      cases done
+      cases ok
+      apply Nat.le_trans (Range.set_word_le _ _)
+      have h : bits.toNat < 2^32 := bits.isLt
+      simp
+      omega
     case integer op a b =>
       by_cases take : op.transfersToWord out.ok
       · simp [learned,take] at chosen

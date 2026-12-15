@@ -1,10 +1,33 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Packed
+import Vive.Core.Native.FloatingC.Block
 import Vive.Core.Native.ObjectC.Machine.Rules
 
 namespace Vive.Core.Native.ObjectC.Group
 open Machine (Scope)
 open C.Objects.Machine (Block)
+
+/-- Raw transfers require the exact operand and destination. A binary32 import must branch before writing. -/
+def scalarBits (ctx : Scope) (y n : Nat) : Core.Op → Option Block
+  | .scalar dst (.wordOfBool i) => do
+    guard (ctx.cell .flag i)
+    return .assign (← ctx.address dst) (.cast .u64 (.load (.outer (← ctx.home i)))) (C.label y)
+  | .scalar dst (.bits f i) => do
+    guard (ctx.scalar i (.fp f))
+    return .assign (← ctx.address dst) (.load (.outer (← ctx.home i))) (C.label y)
+  | .scalar dst (.neg prec i) => do
+    guard (ctx.scalar dst (.fp prec) && Machine.mutable ctx dst && ctx.scalar i (.fp prec))
+    let p ← ctx.home dst
+    let src ← ctx.home i
+    return .assign p (.binary .xor (.load (.outer src)) (FloatingC.signMask prec)) (C.label y)
+  | .scalar dst (.fromBits prec a) => do
+    guard (ctx.scalar dst (.fp prec) && Machine.mutable ctx dst)
+    let p ← ctx.home dst
+    let e ← ctx.words.arg a
+    match prec with
+    | .binary64 => return .assign p e (C.label y)
+    | .binary32 => return .fragment ⟨[],[.branch (FloatingC.overflow e) (C.label n), .assign (.outer p) e],C.label y⟩
+  | _ => none
 
 def extra (bounds size : Bool) (ctx : Scope) (y n : Nat) : Block → Core.Op → Prop
   | .byte test t,.byteLoad dst src idx .u8 => Machine.byte bounds ctx dst src idx y n test t
@@ -16,11 +39,7 @@ def extra (bounds size : Bool) (ctx : Scope) (y n : Nat) : Block → Core.Op →
       | .store x => ctx.mixedWords.arg val = some x ∧ test = ViewC.writeTest bounds size t.toOperands.room x
       | .load _ => False
   | .packed t,op => fullField bounds size ctx t y n op
-  | .assign p (.cast ty (.load (.outer src))) label, .scalar dst (.wordOfBool i) =>
-    ty = .u64 ∧ ctx.address dst = some p ∧ ctx.cell .flag i ∧ ctx.home i = some src ∧ label = C.label y
-  | .assign p (.load (.outer src)) label, .scalar dst (.bits f i) =>
-    ctx.address dst = some p ∧ ctx.scalar i (.fp f) ∧ ctx.home i = some src ∧ label = C.label y
-  | _,_ => False
+  | b, op => scalarBits ctx y n op = some b
 
 instance : Decidable (extra bounds size ctx y n body op) := by
   unfold extra; split <;> first | infer_instance | (split <;> infer_instance)
