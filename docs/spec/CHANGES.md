@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 508 / contract 520 — Callable names and window selection
+
+Under VC-001 and VC-012, a visible type reserves its name in its file. A procedure, interface or local closure needs a different name, even if one declaration is private. A closure cannot take the name of an enclosing type parameter. Rename the callable and its uses, or choose a different import alias. An inline `dynamic` declaration supplies its own receiver type. A `bytefields` layout may still share a procedure name.
+
+In a [draft migration](../migration.md), inspect any new names for private workers, constructors and parameters. Select the fragment instances whose bindings you want the tool to preserve. A branch enabled only after migration may choose another type if you also add a declaration with the same name.
+
+For VC-005, [draft migration](../migration.md) opens the windows in a tuple binding in sequence. If an earlier range fails, a later bound must not edit its arguments. Review earlier migrations of `head tail := data[..a], edit data[b..]` if an unused loan or a later call matters. Separate declarations preserve the order. Use `place` to defer a new shadowing name until the other initializers finish.
+
+For [nested window grants](../../surface/spec/SPEC.md#lending-bytes-to-a-call), an edit can keep the first indexed array or row selected across workers. Use a fresh index name for an independent selection. Layout names in a tuple keep the meaning they had where each operand was written. For a single packed partition, give every cut the same layout.
+
 ## Draft 507 / contract 519 — Public layouts and fragment inputs
 
 Under VC-012, a package `type` pin follows aliases, visible fields and case payloads. For a procedure whose slots use types without a public name, pin `referencedTypes` to preserve their layouts. The promise still applies if a later reexport gives the type a public name.
@@ -11414,3 +11424,5 @@ Interface review at `ed708069ce77bb264651e1bf83212e38b75e4d33`: Reviewed templat
 Interface review at `e15b08f8d917cb369f58eed62196101e7ea7def6`: Reviewed public signature promises, paired draft loops, checked storage masks, forwarding chains, typed slot facts and heap methods.
 
 Interface review at `e266645499f7f81e0e78c1887a524370274ad351`: Reviewed public layouts and lexical column bindings, library fragment migration, shared slice writes, selector lookup and source observations.
+
+Interface review at `31f07ae75b96239b0ca1240bb34f9f6c7539f2c6`: Reviewed callable reservations against file and import scopes, private draft aliases, ordered and shared window selections and native owner grants. Reviewed nested C records, scalar reads through unreachable calls, counted repeats, checked projection, hash and countdown readers against independent worker and export cases.
