@@ -35,7 +35,7 @@ private def Snapshot.source (s : Snapshot) : Result Root := do
   let sourceTexts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
   let texts ← sourceTexts.mapM fun (path,raw) => do return (path, ← Source.Comments.read path raw)
   let files : Source.Files := {
-    texts, sourceTexts, localImports := false
+    texts, sourceTexts
     dependencies := Analysis.toMapArray s.modules fun m => (m.origin,m.dependencies)
   }
   Root.read (← files.bindFrameImports) s.root

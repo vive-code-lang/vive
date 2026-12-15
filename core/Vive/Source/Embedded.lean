@@ -6,7 +6,7 @@ namespace Vive.Source
 /-- Bind an embedded root followed by its dependencies using the same import rows and
     lexical scopes as the file loader. Snapshots keep edges in reverse order. -/
 def Files.embedded (texts : Texts) : Except String Files := do
-  let mut files : Files := {sourceTexts := texts, localImports := false}
+  let mut files : Files := {sourceTexts := texts}
   for (file,raw) in texts do
     let src ← Comments.read file raw
     let header ← ImportHeader.read file src
