@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Capture
 import ViveProofs.Libraries.BTree.Into.Capture
-import ViveProofs.Libraries.BTree.Pages.Merge.Correct
+import ViveProofs.Libraries.BTree.Pages.Prepare.Worker
 
 /-! # Ordered map and set operations
 
@@ -216,6 +216,11 @@ keys, the left page gains the separator and all four right keys.
 The right page joins the free list. The parent loses one key and
 may be left with a single child. The in-order handles, the balance
 of the subtrees, unrelated pages and reference memory are preserved.
+`Pages.Prepare.worker` checks both rotations as well as the
+merge and direct descent. The chosen child holds at least five
+keys. Its rank interval covers the entire selected interval of
+the original child, even when a left merge changes its address.
+The first and last edges retain their positions at the ends.
 Public erasure remains a separate obligation.
 
 `Into.Verified.projected` includes the consuming set, key and
