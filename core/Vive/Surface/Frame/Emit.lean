@@ -180,17 +180,24 @@ def closeTo (mark : Nat) (failing := false) : Compile Unit := do
     if step.id == mark then break
     if failing || step.onSuccess then emit step.site step.words
 
-private def localSlot (name ty : String) (source : Option String := none) : Compile String :=
+private def localSlot (name ty : String) (source : Option String := none) (temporary := false) : Compile String :=
   modifyGet fun st =>
     let ty := TypeNames.storageName st.calls.parameters ty
-    let word := if ty.isEmpty then name else name ++ ":" ++ ty
+    -- Preserve lexical evidence in `types`. A nominal scalar may be
+    -- private to its provider, so its visible alias still names the slot.
+    let scalar : Option Core.Ty := if temporary && ty.back == '>' then st.shapes.scalarSlots[ty]? else none
+    let stored := match scalar with
+      | some (.integer i) => if i.name?.isSome then ty else i.spelling
+      | some t => t.spelling
+      | none => ty
+    let word := if stored.isEmpty then name else name ++ ":" ++ stored
     let word := source.elim word (fun symbol => word ++ "=" ++ symbol)
     let newlyDeclared := if source.isNone then name :: st.newlyDeclared else st.newlyDeclared
-    let shapes := if st.calls.aliases.isEmpty then st.shapes else st.shapes.withSlotType ty
+    let shapes := if scalar.isSome || st.calls.aliases.isEmpty then st.shapes else st.shapes.withSlotType ty
     (name, {st with localSlots := st.localSlots.push (name,word), types := st.types.insert name ty, newlyDeclared,shapes})
 
 def freshSlot (ty : String) : Compile String := do
-  localSlot (← fresh) ty
+  localSlot (← fresh) ty (temporary := true)
 
 def boolWord (site : Site) (pred : String) : Compile String := do
   let bits ← freshSlot "word"

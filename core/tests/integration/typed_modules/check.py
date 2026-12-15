@@ -198,6 +198,10 @@ pub fn fixed_row(seed:word):word => read<word>(middle()?, seed)?
 
 def typed_linked_names(work):
     (work / "firm.vive").write_text("""type Secret = u16
+domain PrivateByte = u8
+pub type Mark<I> = PrivateByte
+pub fn mark():Mark<f32> => PrivateByte(3)
+pub fn size<I:float>(v:Mark<I>):word => sizeof<I>()
 record Inner raw:word derive copy forget
 pub fn issue(x:word):Inner => Inner(x)
 pub fragment Measure(place dst)
@@ -217,10 +221,12 @@ pub fn linked(x:word):word
   b := module_12_firm_2e_vive_Elem(u8.from_bits(x))
   return combine(&a, &b)?
 """)
-    def roundtrip(entry, expected):
+    def roundtrip(entry, expected, standalone=False):
         run_native_and_reference(work, client, entry, [(257, expected)])
         copy = work / "rendered.vive"
         subprocess.run([BIN / "surfaceCompiler", "emit-core-export", client, "--entry", entry, "-o", copy], check=True)
+        if standalone:
+            client.unlink()
         assert json.loads(subprocess.check_output([BIN / "vive", "run", copy, entry, "257"]))["result"] == expected
 
     roundtrip("linked", 268)
@@ -240,6 +246,12 @@ pub fn measured(x:word):word
   return size
 """)
     roundtrip("measured", 8)
+    client.write_text("""import firm
+pub fn selected(x:word):word
+  a := firm.mark()?
+  return x +% firm.size(a +% a)?
+""")
+    roundtrip("selected", 261, standalone=True)
     secret = "module_12_firm_2e_vive_Secret"
     for name in (secret, f"`#{secret}`", f"`#\\`{secret}`"):
         client.write_text(f"import firm\npub fn score(x:word):word => word({name}.from_bits(x))\n")
@@ -888,7 +900,8 @@ def selected_providers(work):
 def run_native_and_reference(work, source, entry, cases):
     c = work / (entry + '.c')
     c.write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', source, entry, 'vive_probe']))
-    lib = work / (entry + '.so')
+    # dlopen reuses a loaded path even when another source exports the same name.
+    lib = Path(tempfile.mkdtemp(dir=work)) / (entry + '.so')
     subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-O2', '-shared', '-fPIC',
                     '-I', CORE / 'runtime', c, '-o', lib], check=True)
     probe = ctypes.CDLL(str(lib)).vive_probe
