@@ -61,6 +61,14 @@ pub fn step(n:i8):i8 => work(n, n)?")
     let altered : Vive.C.Export := {product with unit := {product.unit with definitions}}
     if (read altered).isOk || (objects altered).isOk then
       throwError "accepted changed scalar copies at {changed}"
+  let cast (width : String) := Vive.Compiler.fromSource
+    ("type Limit = range<0,42,u64>\nfn cast<T:integer>(n:word):word => T(n)?.bits\n" ++
+     "pub fn step(n:word):word => cast<" ++ width ++ ">(n)?")
+  let full ← IO.ofExcept (r.emit (← IO.ofExcept (cast "u64")) "step")
+  for ty in ["u64","Limit"] do
+    let g ← IO.ofExcept (Objects.specialize r (← IO.ofExcept (cast ty)) "step")
+    let accepted := (readArtifact g "step" (.ok full) (r.candidate g "step").graph).isOk
+    unless accepted == (ty == "u64") do throwError "incorrect refusal edge for conversion to {ty}"
 
 open ViveProofs
 run_cmd

@@ -17,6 +17,14 @@ namespace Vive.Core.Native.ScalarC
 open Vive.C.Scalar
 open Integer (CheckedPlan)
 
+instance (fn : IntFn) : Decidable (fn = .cast) :=
+  decidable_of_iff (fn matches .cast) (by cases fn <;> simp)
+
+/-- A specialization can erase the last C jump to a refusal when the
+    destination admits the whole source representation. -/
+abbrev TotalCast (op : IntOp) :=
+  op.fn = .cast ∧ op.dst.lo ≤ op.src.lower ∧ op.src.upper ≤ op.dst.hi
+
 private abbrev temp := Object.temp 0
 
 def constant (n : Int) : Expr :=

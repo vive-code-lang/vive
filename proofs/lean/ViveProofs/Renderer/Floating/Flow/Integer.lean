@@ -133,7 +133,7 @@ theorem divide_zero (typed : Typing.WellTyped p root notes) (here : AtPhysicalFr
   have refused : Arithmetic.meaning op 0 0 = none := by
     rcases kind with h | h <;> simp [Arithmetic.meaning,h]
   have edge : FloatingC.Flow.canRefuse (.scalar dst (.integer op x (.lit 0))) := by
-    rcases kind with h | h <;> simp [FloatingC.Flow.canRefuse,FloatingC.Flow.Widens,h,IntFn.checked]
+    rcases kind with h | h <;> simp [FloatingC.Flow.canRefuse,ScalarC.TotalCast,h,IntFn.checked]
   obtain ⟨⟨u,got⟩,_⟩ := readableInt typed here hit
   have no : op.eval u 0 = none := by
     rcases kind with h | h <;> simp only [IntOp.eval,h,decoded] <;> rfl

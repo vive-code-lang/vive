@@ -11,9 +11,6 @@ open Vive.C.Mapped.Body (Block)
 open Analysis (Premises)
 open Analysis.Premises (matches?)
 
-private instance (fn : IntFn) : Decidable (fn = .cast) :=
-  decidable_of_iff (fn matches .cast) (by cases fn <;> simp)
-
 inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Block → Prop where
   | jump (at_ : w.next l r) : Local s w pc r (.jump l) (.jump (C.label l))
   | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))

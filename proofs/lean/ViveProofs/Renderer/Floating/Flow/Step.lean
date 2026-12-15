@@ -131,7 +131,7 @@ private theorem on_yes : y ∈ Instr.successors (.step op y z) := by simp [Instr
 private theorem on_no (h : Operation.canTakeFailure op) : z ∈ Instr.successors (.step op y z) := by
   simp [Instr.successors, Instr.edges, h]
 
-open FloatingC.Flow (canRefuse Closed Widens)
+open FloatingC.Flow (canRefuse Closed)
 
 private theorem assigned {f : ScalarC.Workers.Formula} (h : Closed pcs (.step (f.source dst) yes no)) :
     yes ∈ pcs := by
@@ -143,11 +143,7 @@ private theorem compared (h : Closed pcs (.step (.cmp op a b) yes no)) :
 
 private theorem integer_no (ha : Arithmetic.InRange op.src a) (h : Arithmetic.meaning op a b = none) :
     canRefuse (.scalar dst (.integer op x y)) := by
-  have impossible : ¬ Widens op := by
-    rintro ⟨kind,lo,hi⟩
-    have cast : op.fn = .cast := by split at kind <;> simp_all
-    simp [Arithmetic.meaning,cast,Arithmetic.checked,Int.le_trans lo ha.1,Int.le_trans ha.2 hi] at h
-  simp [canRefuse,impossible,Arithmetic.refusal_checked h]
+  simp [canRefuse,Renderer.Workers.refusal_not_total ha h,Arithmetic.refusal_checked h]
 
 private theorem scalar_yes (typed : Typing.WellTyped p root notes)
     (here : AtPhysicalFrame p root notes ⟨q,pc,slots⟩)

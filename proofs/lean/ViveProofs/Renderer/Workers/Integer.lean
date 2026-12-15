@@ -44,9 +44,13 @@ theorem same_types (types : ScalarC.Workers.TypesAt vars op dst x y) : op.fn ≠
   · cases h : op.fn <;> simp +decide [h] at cast ⊢
   · exact fun _ => same
 
+theorem refusal_not_total (ha : InRange op.src a) (h : meaning op a b = none) : ¬ ScalarC.TotalCast op := by
+  intro cast
+  simp [meaning,checked,cast.1,Int.le_trans cast.2.1 ha.1,Int.le_trans ha.2 cast.2.2] at h
+
 theorem integer_step (types : Types w op dst x y)
     (c : ScalarC.Certificate (layout w) op x y dst (Vive.C.label yes) (Vive.C.label no) (some block))
-    (onYes : yes ∈ pcs ∨ block.next ≠ Vive.C.label yes) (onNo : no ∈ pcs)
+    (onYes : yes ∈ pcs ∨ block.next ≠ Vive.C.label yes) (onNo : no ∈ pcs ∨ ScalarC.TotalCast op)
     (live : Aligned w addr store slots) (sep : Distinct w addr)
     (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
     (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
@@ -68,7 +72,7 @@ theorem integer_step (types : Types w op dst x y)
   cases Except.ok.inj (ran.symm.trans logical)
   refine ⟨_,target,?_⟩
   cases h : meaning op a b with
-  | none => exact .next onNo live
+  | none => exact .next (onNo.resolve_right (refusal_not_total ha h)) live
   | some n =>
     have fit := meaning_range types.1 h
     have put := live.put sep var (show destination.ty.Fits n from ty.symm ▸ fit) (ty.symm ▸ stored fit)

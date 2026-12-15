@@ -50,13 +50,10 @@ abbrev ensured (plan : AccessPlan p root q) (cells : CellSites q) (pc : Nat) (op
   fixedCell q op ∨ ((op matches .borrowCell ..) ∧ knownBorrow q cells.get.val pc op) ∨
     (op matches .byteLoad .. | .byteStore ..) ∧ plan.position pc op ∧ plan.fits pc op
 
-abbrev totalCast (op : IntOp) :=
-  op.fn = .cast ∧ op.dst.lo ≤ op.src.lower ∧ op.src.upper ≤ op.dst.hi
-
 def decided? (plan : AccessPlan p root q) (pc y n : Nat) : Core.Op → Option Nat
   | .cmp f x z => ScalarC.Workers.decided plan.stored pc f x z y n
   | .scalar _ (.integer op _ z) =>
-    if Machine.ZeroDivisor op z then some n else if totalCast op then some y else none
+    if Machine.ZeroDivisor op z then some n else if ScalarC.TotalCast op then some y else none
   | _ => none
 
 def avoids (plan : AccessPlan p root q) (cells : CellSites q) (dst pc : Nat) : Instr → Prop

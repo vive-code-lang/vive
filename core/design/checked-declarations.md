@@ -2512,6 +2512,12 @@ return has lost its label, the
 [reachability proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Access.lean)
 must rule out every incoming edge.
 
+The [scalar worker proof](../../proofs/lean/ViveProofs/Renderer/Workers/Integer.lean)
+also covers a cast with no refusal label if the destination accepts
+the entire source representation. A [generic cast](../../proofs/lean/checks/Exports.lean)
+from `word` to `u64` meets this condition. Casting the same input to
+`range<0,42,u64>` still requires a range check.
+
 For a Boolean result, try
 `./vive coverage core/tests/integration/compatibility/1.0/parity.vive even`.
 The [worker](../tests/integration/compatibility/1.0/parity.vive)

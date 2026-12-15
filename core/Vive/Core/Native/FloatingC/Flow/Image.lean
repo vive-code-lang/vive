@@ -217,13 +217,8 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
     else none
   | _, _ => none
 
-/-- A specialization can erase the last C jump to a refusal when the
-    destination admits the whole source representation. -/
-abbrev Widens (op : IntOp) :=
-  (op.fn matches .cast) ∧ op.dst.lo ≤ op.src.lower ∧ op.src.upper ≤ op.dst.hi
-
 def canRefuse : Op → Bool
-  | .scalar _ (.integer op ..) => op.fn.checked && !decide (Widens op)
+  | .scalar _ (.integer op ..) => op.fn.checked && !decide (ScalarC.TotalCast op)
   | op => op.canTakeFailure
 
 /-- Division by a literal zero reaches only its refusal label. -/

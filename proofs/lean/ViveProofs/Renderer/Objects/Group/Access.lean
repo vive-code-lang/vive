@@ -126,7 +126,7 @@ theorem borrowed (prior : Reference.History p policy q init pc s)
     | slice _ bounds => exact bounds.2
   · cases effect; rfl
 
-private theorem castEdge (h : totalCast op)
+private theorem castEdge (h : ScalarC.TotalCast op)
     (ran : runOp policy s m (.scalar d (.integer op x y)) = .ok out) : out.ok = true := by
   have fits (w) : op.dst.contains (op.src.decode w) := by
     obtain ⟨lo,hi⟩ := ObjectCodec.decoded op.src w

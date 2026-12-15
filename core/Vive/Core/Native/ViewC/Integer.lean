@@ -29,9 +29,6 @@ instance : Decidable (target vars r p i) := by unfold target; infer_instance
 private instance (fn : IntFn) : Decidable (fn = .bits ∨ fn = .set) :=
   decidable_of_iff (fn matches .bits | .set) (by cases fn <;> simp)
 
-private instance (fn : IntFn) : Decidable (fn = .cast) :=
-  decidable_of_iff (fn matches .cast) (by cases fn <;> simp)
-
 private def expression (vars : Vars) : Arg → Option Expr
   | .lit v => some (.literal .u64 v.toNat)
   | .reg i => vars[i]?.map fun v => .load (.outer v.place)
