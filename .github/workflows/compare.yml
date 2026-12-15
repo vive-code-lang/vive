@@ -114,7 +114,15 @@ jobs:
           version=$(git show "$DRAFT:core/lean-toolchain" | cut -d: -f2)
           name="lean-${version#v}-${{ matrix.lean }}"
           curl -fsSL --retry 3 "https://github.com/leanprover/lean4/releases/download/$version/$name.tar.zst" | zstd -dc | tar xf - -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/$name/bin" >> "$GITHUB_PATH"
+          # Keep the host headers and linker for every arm, including Rust providers.
+          # The standalone Lean distribution also ships a private clang and lld.
+          echo "CC=$(command -v clang)" >> "$GITHUB_ENV"
+          echo "CXX=$(command -v clang++)" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/lean-tools"
+          for tool in lean lake; do
+            ln -s "$RUNNER_TEMP/$name/bin/$tool" "$RUNNER_TEMP/lean-tools/$tool"
+          done
+          echo "$RUNNER_TEMP/lean-tools" >> "$GITHUB_PATH"
           echo "VIVE_BENCH_LAKE=$RUNNER_TEMP/$name/bin/lake" >> "$GITHUB_ENV"
           for tree in "$BASELINE_TREE" "$CANDIDATE_TREE"; do
             (cd "$tree" && ./benchmarks/bench inputs ffmpeg defradb)
@@ -127,6 +135,10 @@ jobs:
       - name: Compare native program runtime
         if: inputs.study != 'builds'
         run: |
+          "$CC" --version | tee -a "$RESULTS/tools.txt"
+          "$CXX" --version | tee -a "$RESULTS/tools.txt"
+          printf '#include <stdbool.h>\n#include <stdalign.h>\n#include <stddef.h>\n' | "$CC" -std=c11 -x c -fsyntax-only -
+          printf '#include <cstddef>\n' | "$CXX" -std=c++20 -x c++ -fsyntax-only -
           python -m benchmarks.paired \
             --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
             --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
