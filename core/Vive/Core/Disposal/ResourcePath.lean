@@ -77,29 +77,31 @@ theorem owned_parameter_in_summary (path : OwnsParam rs n t)
     (admitted : t.dropParams rs = some deps) : n ∈ deps :=
   (Ty.collectParams_covers admitted (path.reaches (.root List.mem_cons_self))).2 n List.mem_cons_self
 
+section
+variable {passed : List Nat} {yes no : Nat}
+variable {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
+  {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
+  (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
+  (accepted : Disposal.Admitted p instances)
+  (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
+  (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+include enabled accepted restrictions declared body selected
+
 /-- An accepted explicit drop never consumes a nested mandatory resource. -/
-theorem checked_drop_no_owned_resource {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
-    {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
-    (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
-    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+theorem checked_drop_no_owned_resource
     (instruction : Analysis.instruction chosen = .step (.drop slot) yes no) :
     ¬ OwnsResource p.records proc.decl.slots[slot]!.ty :=
   admitted_has_no_owned_resource (checked_drop_slot enabled accepted restrictions declared body selected instruction)
 
 /-- The same prohibition holds when a fault unwinds a slot retained by its caller. -/
-theorem checked_unwind_no_owned_resource {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
-    {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
-    (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
-    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+theorem checked_unwind_no_owned_resource
     (transferred : Analysis.transferred chosen = some passed)
     (onUnwind : slot ∈ (proc.unwindAt (Analysis.pc chosen))) (retained : slot ∉ passed) :
     ¬ OwnsResource p.records proc.decl.slots[slot]!.ty :=
   admitted_has_no_owned_resource
     (checked_unwind_slot enabled accepted restrictions declared body selected transferred onUnwind retained)
+
+end
 
 /-- At a checked call, the callee's disposal requirement excludes every finite
     owned path to a resource from the corresponding actual type. -/

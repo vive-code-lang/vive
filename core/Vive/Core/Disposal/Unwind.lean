@@ -68,41 +68,6 @@ end Analysis
 def Admitted (p : Checked) (instances : List ProcInstance) : Prop :=
   ∃ rows, Requirements.infer p instances = .ok rows
 
-private def Kept (proc : CheckedProc) (site : Analysis.Site) (t : Ty) : Prop :=
-  ∃ passed i, Analysis.transferred site = some passed ∧ i ∈ (proc.unwindAt (Analysis.pc site)) ∧ i ∉ passed ∧
-    proc.decl.slots[i]!.ty = t
-
-private def Dropped (proc : CheckedProc) (site : Analysis.Site) (t : Ty) : Prop :=
-  ∃ i yes no, Analysis.instruction site = .step (.drop i) yes no ∧ proc.decl.slots[i]!.ty = t
-
-private theorem dropped_member {proc : CheckedProc} {site : Analysis.Site} (h : Dropped proc site t) :
-    t ∈ (match Analysis.instruction site with
-      | .step (Op.drop i) .. => [proc.decl.slots[i]!.ty]
-      | _ => []) := by
-  obtain ⟨i,yes,no,ins,ty⟩ := h
-  rw [ins]
-  exact List.mem_singleton.mpr ty.symm
-
-private theorem kept_member {proc : CheckedProc} {site : Analysis.Site} {passed : List Nat}
-    (transfer : Analysis.transferred site = some passed) (h : Kept proc site t) :
-    t ∈ (((proc.unwindAt (Analysis.pc site))).filter (fun i => !passed.contains i)).map (fun i => proc.decl.slots[i]!.ty) := by
-  obtain ⟨other,i,same,live,retained,ty⟩ := h
-  have equal : other = passed := Option.some.inj (same.symm.trans transfer)
-  subst other
-  exact List.mem_map.mpr ⟨i,List.mem_filter.mpr ⟨live,by simpa [List.contains_iff_mem] using retained⟩,ty⟩
-
-private theorem local_types {proc : CheckedProc} {site : Analysis.Site} {t : Ty}
-    (wanted : Dropped proc site t ∨ Kept proc site t) : t ∈ Analysis.localTypes proc site := by
-  unfold Analysis.localTypes Requirements.Site.disposals
-  cases tr : site.transferred with
-  | none =>
-    rcases wanted with drop | ⟨_,_,someTr,_⟩
-    · exact dropped_member drop
-    · simp [Analysis.transferred,tr] at someTr
-  | some passed =>
-    apply List.mem_append.mpr
-    exact wanted.elim (fun h => Or.inl (dropped_member h)) (fun h => Or.inr (kept_member tr h))
-
 theorem Admitted.inferred (ok : Admitted p instances)
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true) :
     ∃ table, Nonempty (Requirements.Inference p instances [] table) := by
@@ -138,15 +103,23 @@ theorem checked_local_argument {p : Checked} {proc : CheckedProc} {sites : List 
 /-- The local row includes the slot consumed at this exact drop instruction. -/
 theorem drop_in_local_types {proc : CheckedProc} {chosen : Analysis.Site} {slot : Nat}
     (ins : Analysis.instruction chosen = .step (.drop slot) yes no) :
-    proc.decl.slots[slot]!.ty ∈ Analysis.localTypes proc chosen :=
-  local_types (.inl ⟨slot,yes,no,ins,rfl⟩)
+    proc.decl.slots[slot]!.ty ∈ Analysis.localTypes proc chosen := by
+  change chosen.instruction = _ at ins
+  cases h : chosen.transferred <;> simp [Analysis.localTypes,Requirements.Site.disposals,ins,h]
+
+private theorem held {proc : CheckedProc} {s : Analysis.Site} {passed : List Nat}
+    (onUnwind : i ∈ proc.unwindAt s.pc) (kept : i ∉ passed) : proc.decl.slots[i]!.ty ∈ s.held proc passed :=
+  List.mem_map_of_mem (List.mem_filter.mpr ⟨onUnwind, by simpa [List.contains_iff_mem] using kept⟩)
 
 /-- An unwind row includes precisely this retained caller obligation. -/
 theorem retained_in_local_types {proc : CheckedProc} {chosen : Analysis.Site} {slot : Nat}
     (transfer : Analysis.transferred chosen = some passed)
     (unwind : slot ∈ (proc.unwindAt (Analysis.pc chosen))) (retained : slot ∉ passed) :
-    proc.decl.slots[slot]!.ty ∈ Analysis.localTypes proc chosen :=
-  local_types (.inr ⟨passed,slot,transfer,unwind,retained,rfl⟩)
+    proc.decl.slots[slot]!.ty ∈ Analysis.localTypes proc chosen := by
+  change chosen.transferred = _ at transfer
+  unfold Analysis.localTypes Requirements.Site.disposals
+  rw [transfer]
+  exact List.mem_append_right _ (held unwind retained)
 
 /-- A closed caller that cannot discharge a conditional fault still needs a
     disposer for each resident it retained at that checked instruction. -/
@@ -160,23 +133,9 @@ theorem checked_closed_conditional_slot {p : Checked} {proc : CheckedProc} {s : 
   obtain ⟨workers, bs, fs, prepared, closed, _⟩ := inferred
   change (Analysis.context p faulty workers).isConcrete proc.decl.name = true at concrete
   obtain ⟨b, hb, ready⟩ := Result.mapM_keeps prepared declared
-  have held : proc.decl.slots[i]!.ty ∈ s.held proc passed :=
-    List.mem_map_of_mem (List.mem_filter.mpr ⟨onUnwind, by simpa [List.contains_iff_mem] using kept⟩)
-  obtain ⟨_, reduced, included⟩ := Requirements.closed_guard_site closed ready hb body selected guarded held
+  obtain ⟨_, reduced, included⟩ := Requirements.closed_guard_site closed ready hb body selected guarded (held onUnwind kept)
   obtain ⟨deps, valid, _⟩ := Requirements.guarded_property rfl (Or.inr ⟨pending, concrete⟩) reduced included
   exact ⟨deps, valid⟩
-
-private theorem checked_obligation {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
-    {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {t : Ty}
-    (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
-    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
-    (obligation : Dropped proc chosen t ∨ Kept proc chosen t) :
-    ∃ deps, t.dropParams p.records = some deps := by
-  obtain ⟨known,computed⟩ := checked_summaries enabled accepted restrictions
-  obtain ⟨_,_,deps,permitted,_⟩ := checked_local_argument computed declared body selected (local_types obligation)
-  exact ⟨deps,permitted⟩
 
 /-- A callee's required formal makes its checked actual type disposable. Any open
     caller parameters in its dependency summary propagate into that caller's row. -/
@@ -202,32 +161,41 @@ theorem checked_call_argument {p : Checked} {proc : CheckedProc} {sites : List A
   obtain ⟨deps,valid,need⟩ := Requirements.forwarded_property goal (c := c) bound ok inc
   exact ⟨_,List.mem_map_of_mem declared,deps,valid,fun n hn _ => Analysis.in_row.mpr (need n hn)⟩
 
+section
+variable {passed : List Nat} {yes no : Nat}
+variable {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
+  {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
+  (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
+  (accepted : Disposal.Admitted p instances)
+  (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
+  (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+include enabled accepted restrictions declared body selected
+
+private theorem checked_obligation {t : Ty}
+    (obligation : t ∈ Analysis.localTypes proc chosen) :
+    ∃ deps, t.dropParams p.records = some deps := by
+  obtain ⟨known,computed⟩ := checked_summaries enabled accepted restrictions
+  obtain ⟨_,_,deps,permitted,_⟩ := checked_local_argument computed declared body selected obligation
+  exact ⟨deps,permitted⟩
+
 /-- A slot retained in the caller through a recorded fault must admit implicit disposal.
     Transferred slots are outside this obligation. The body and restrictions are the
     ones actually computed by the checker. -/
-theorem checked_unwind_slot {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
-    {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
-    (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
-    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+theorem checked_unwind_slot
     (transferred : Analysis.transferred chosen = some passed)
     (onUnwind : slot ∈ (proc.unwindAt (Analysis.pc chosen))) (retained : slot ∉ passed) :
     ∃ deps, proc.decl.slots[slot]!.ty.dropParams p.records = some deps :=
   checked_obligation enabled accepted restrictions declared body selected
-    (.inr ⟨passed,slot,transferred,onUnwind,retained,rfl⟩)
+    (retained_in_local_types transferred onUnwind retained)
 
 /-- The actual checker permits an explicit drop at a recorded site only if that
     slot’s concrete type or parameterized type admits implicit disposal. -/
-theorem checked_drop_slot {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}
-    {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
-    (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
-    (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
+theorem checked_drop_slot
     (instruction : Analysis.instruction chosen = .step (.drop slot) yes no) :
     ∃ deps, proc.decl.slots[slot]!.ty.dropParams p.records = some deps :=
   checked_obligation enabled accepted restrictions declared body selected
-    (.inl ⟨slot,yes,no,instruction,rfl⟩)
+    (drop_in_local_types instruction)
+
+end
 
 end Vive.Core.Disposal
