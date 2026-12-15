@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Capabilities
 import Vive.Core.Typing.Propagation
-import Vive.Core.Reference.ParallelReturn
+import Vive.Core.Reference.ParallelReturn.Site
 
 /-! The executable grant transfer emits precisely the obligations in
     the declarative protocol rule. This includes both call outcomes,
