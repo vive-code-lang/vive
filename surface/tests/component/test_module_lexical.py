@@ -66,6 +66,25 @@ pub fn report(x y:u8):i16 => width(Edge(x, y, true))?
             self.assertEqual(caught.exception.token.line, 1)
             self.assertIn("duplicate record field 'hi'", caught.exception.message)
 
+    def test_imported_field_selectors_honor_each_peer(self):
+        files = {
+            "firm.vive": """pub opaque record A open in west.vive low high:word
+pub opaque record B open in east.vive high low:word
+""",
+            "relay.vive": "import firm as f\npub type A = f.A\npub type B = f.B",
+        }
+        source = """import west (rank_high)
+import east (rank_low)
+pub fn report():word => rank_high()? + 10 * rank_low()?
+"""
+        for provider in ("firm", "relay"):
+            for client, row in (("west", "A"), ("east", "B")):
+                files[f"{client}.vive"] = f"""import {provider} ({row} as Item)
+static for field i in Item
+  pub fn rank_{{field}}():word => i
+"""
+            self.assertEqual(report(source, [], files=files), 11)
+
     def test_nested_record_and_variant_payloads_select_imported_fields(self):
         base = 'pub record Num n:u8 derive copy forget\n'
         cases = [

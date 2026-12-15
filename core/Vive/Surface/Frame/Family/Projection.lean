@@ -104,9 +104,7 @@ def ProductInputs.index (p : ProductInputs) (codes : Codes) : Source.Headers.Pro
   -- batches only when several aliases can share a read of their source.
   let earlier := Core.deferredIndex fun _ => p.inputs.foldl
     (fun (xs : Std.HashMap Nat _) src => xs.insert src.offset (single src)) {}
-  let latest? := match p.inputs with
-    | src :: _ :: _ => some (src.offset,single src)
-    | _ => none
+  let latest? := p.inputs.head?.map fun src => (src.offset,single src)
   let lookup := fun key =>
     match p.owners[key]? with
     | none => initial.shapes.declared? key

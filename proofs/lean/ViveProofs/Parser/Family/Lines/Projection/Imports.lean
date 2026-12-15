@@ -78,7 +78,7 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
       match rows[file]? with
       | some saved => saved
       | none =>
-        let codes := bound.headerCatalog (bound.expansionIndex idx generated file) file
+        let codes := bound.headerCatalog ((bound.expansionIndex idx generated).get file) file
         ⟨file,src,codes,Thunk.mk fun _ => expandFrame (some file) src (templates file) codes⟩),
       SourceRead files templates input := by
   intro x mem
@@ -86,7 +86,7 @@ private theorem finish {rows : HashMap String ExpandedSource} (known : Prepared 
   dsimp only
   split
   · exact known _ _ (by assumption)
-  · exact ⟨at_,⟨bound,bound.expansionIndex idx generated f,library,rfl⟩,rfl⟩
+  · exact ⟨at_,⟨bound,(bound.expansionIndex idx generated).get f,library,rfl⟩,rfl⟩
 
 private theorem generatedBooks (bound : Files) (issued : HashMap String Vive.Source.Issued)
     (changes : Array (String × Vive.Surface.Frame.Expansion × Vive.Source.LocalNames.Inventory)) (known : Books codes) :

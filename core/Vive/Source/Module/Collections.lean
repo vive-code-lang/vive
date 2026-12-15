@@ -92,25 +92,64 @@ def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (fil
   {codes with declaration? := fun owner => if owner == file then none else
     names[owner]?.map FileNames.toFileExports <|> packed[owner]?}
 
-/-- Rebind aliases against the current graph, including unchanged files
-    that select a type generated in an earlier component. -/
-def Files.expansionIndex (files : Files) (index : Thunk Surface.Frame.Codes)
-    (generated : List (String × Surface.Frame.Expansion × Issued × LocalNames.Members)) (client : String) := index.map fun catalog =>
-  let products := catalog.products.map fun prior =>
-    let images := Std.HashMap.ofList generated
-    let inventory := files.inventories.foldl (init := prior.headers.get) fun acc (file,data) =>
-      if file == client then acc else
-      let names := (files.names.getD file {}).types
-      let codes := files.headerCatalog (.pure catalog) file false
-      match images[file]? with
-      | none => acc.read file data.nominal names codes none {}
-      | some (e,issued,rows) =>
-        acc.read file rows names (Surface.Frame.CodeProjection.fragmentScope codes e) e issued
+private def Files.standalone (files : Files) := files.owners.isEmpty && files.moduleExports.isEmpty
+
+abbrev ProductImages := List (String × Surface.Frame.Expansion × Issued × LocalNames.Members)
+
+private def Files.productReader (files : Files) (catalog : Surface.Frame.Codes)
+    (generated : ProductImages) (imports : Option Reachable.Paths) (self : Option String := none) :
+    Analysis.NameIndex Headers.ProductIndex :=
+  let prior := catalog.products.get
+  let images := Std.HashMap.ofList generated
+  -- Manifest siblings can share layouts without an import edge.
+  let inventory := files.inventories.foldl (init := prior.headers.get) fun acc (file,data) =>
+    if self.any (· == file) || imports.any (fun paths => !paths.contains file) then acc else
+    let names := (files.names.getD file {}).types
+    let codes := files.headerCatalog (.pure catalog) file false
+    match images[file]? with
+    | none => acc.read file data.nominal names codes none {}
+    | some (e,issued,rows) =>
+      acc.read file rows names (Surface.Frame.CodeProjection.fragmentScope codes e) e issued
+  if inventory.shapes.peerLayouts.isEmpty then
+    let shared := inventory.index
+    ⟨fun _ => shared⟩
+  else ⟨fun owner =>
     let admitted := inventory.shapes.peerLayouts.foldl (fun current (peer,d) =>
-      if d.header.file.any (fun file => peerPath file peer == client) then current.declare d else current)
+      if d.header.file.any (fun file => peerPath file peer == owner) then current.declare d else current)
       inventory.shapes
-    Headers.Products.index {inventory with shapes := admitted}
-  {catalog with products}
+    Headers.Products.index {inventory with shapes := admitted}⟩
+
+private def Files.importReader (files : Files) (catalog : Surface.Frame.Codes) (generated : ProductImages)
+    (keys : List String) : Analysis.NameIndex Headers.ProductIndex :=
+  let imports := Reachable.visit files.dependencies {} keys
+  let shared := Core.deferredIndex fun _ => files.productReader catalog generated imports
+  ⟨fun client =>
+    let reader := if imports.contains client then files.productReader catalog generated imports client else shared.get
+    reader.get client⟩
+
+/-- Each cached reader equals the uncached view of the same import roots. -/
+private def readers (component : List String) (keys : String → List String) (read : List String → Thunk α) :
+    Std.DHashMap (List String) fun k => {view // view = read k} :=
+  component.foldl (init := {}) fun slots client =>
+    let k := keys client
+    slots.insertIfNew k ⟨read k,rfl⟩
+
+/-- Rebind imports and generated aliases in the current graph. Only
+    standalone imports share readers. Peer grants stay with the client. -/
+def Files.expansionIndex (files : Files) (index : Thunk Surface.Frame.Codes)
+    (generated : ProductImages) (component : List String := []) : Analysis.NameIndex (Thunk Surface.Frame.Codes) :=
+  let deps := fun f => files.dependencies.getD f []
+  let read := fun keys => index.map fun catalog => files.importReader catalog generated keys
+  let select := Core.deferredIndex fun _ => readers component deps read
+  ⟨fun client => index.map fun catalog =>
+    let products := Thunk.mk fun _ =>
+      let view := if !files.standalone then files.productReader catalog generated none client
+        else if component.tail.isEmpty then files.importReader catalog generated (deps client)
+        else
+          let k := deps client
+          ((select.get.get? k).getD ⟨read k,rfl⟩).val.get
+      view.get client
+    {catalog with products}⟩
 
 /-- Files in one component see the same imported literals and earlier
     projections. Commit their generated names together before expanding
@@ -127,18 +166,18 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
   let mut issued := {}
   unless pending.isEmpty do
     let original := Analysis.toMapArray files.inventories id
-    let standalone := files.owners.isEmpty && files.moduleExports.isEmpty
+    let standalone := files.standalone
     let groups := files.importOrder
     let plans := Thunk.mk fun _ => files.importPlan.byBatch groups
     let entry := files.texts.head?.map Prod.fst
     let mut refresh := false
     for component in groups do
       if refresh then bound := bound.bindGroup plans component symbols
+      let visible := bound.expansionIndex index generated component
       let mut changes := #[]
       for file in component do
         let some src := pending[file]? | continue
-        let visible := bound.expansionIndex index generated file
-        let codes := bound.headerCatalog visible file
+        let codes := bound.headerCatalog (visible.get file) file
         let input := expand files.providers file src (templates file) codes
         prepared := prepared.insert file input
         if let some e := input.expansion? then changes := changes.push (file,e,LocalNames.inventory e.source)
@@ -163,7 +202,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
     match prepared[file]? with
     | some input => input
     | none =>
-      let visible := bound.expansionIndex index generated file
+      let visible := (bound.expansionIndex index generated).get file
       expand files.providers file src (templates file) (bound.headerCatalog visible file)
   return ⟨bound,sources,index,issued⟩
 
