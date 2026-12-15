@@ -4628,6 +4628,13 @@ an implementation of `slice_order_by.compare_by` for `NaturalSliceOrder`.
 Removing a binding can break a caller even if the generic’s parameters
 and requirements stay the same. If the method has its own body,
 `fallback` records its obligations for calls without an exact binding.
+
+A receiver binding selects its worker's body once. With
+`bind compare_by<Ascending,_> rank_by_value`, use
+`bind compare_by<Ascending,word> rank` to specialize the method for
+`word`. A binding for `rank_by_value<word>` applies to calls made
+directly to `rank_by_value`.
+
 When a method selection is implicit in `requires`, `applications`
 gives its defining name and ordered type arguments. For example, a caller that
 needs `pair<A,B>` can lose an implementation if an intermediate worker
@@ -4722,8 +4729,11 @@ even when the caller supplies editable storage. An executable read of
 that position subsumes any conditions on the caller’s inputs. The selected
 target can preserve that position even if another target writes it.
 `bodyWithoutDestinations` lists mandatory restrictions imposed by this
-body, its executable ordinary callees and its declared callbacks. A binding can skip a private read
-inside the default but cannot skip a second read in the caller.
+body, its executable ordinary callees and its declared callbacks. For a
+concrete tuple, combine these restrictions and `bodyConditionalReads`
+with the selected workers' requirements. The caller's common `requires`
+can include a restriction from a default that an exact binding skips.
+An independent read in the caller still applies.
 The report can omit a forwarding duty if every choice grants the read
 unconditionally.
 
