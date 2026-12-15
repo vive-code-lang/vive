@@ -30,4 +30,6 @@ if __name__ == '__main__':
     prove(CORE / 'bench/packed-bytes/probe.vive', 'prefix_map')
     for name in ('assembled', 'prefixes', 'read_grid', 'read_cell'):
         proofs = prove(SOURCE, name, 'octetLoans', 'byteOrigins', 'byteAuthority', 'nativeBounds')
+        if name in ('assembled', 'prefixes'):
+            assert proofs['renderedObjects']['status'] == 'proved', name
         assert 'Vive.Core.Reference.OctetLifetime.issueShared' in proofs['octetLoans']['theorems'], name

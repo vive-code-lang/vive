@@ -2042,6 +2042,12 @@ checks the emitted expression and both jumps against the selected
 operations. It can read or update one in-place scalar member per
 instruction.
 
+In [`prefixes`](../tests/integration/place_values/values.vive),
+the C worker declares a fixed array of byte views. The
+[object reader](../Vive/C/Objects/Worker.lean) keeps its length as
+part of the local type so it can locate and certify the reachable
+object statements for `renderedObjects`.
+
 With `lookup_pair`, the [C reader](../Vive/C/Objects/Locals/Parser.lean)
 follows the element stores that build a nested fixed array. The
 [construction proof](../Vive/Core/Native/ObjectC/Locals/Assembly.lean)

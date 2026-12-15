@@ -27,11 +27,18 @@ private def binding (ts : Tokens) : Option (Variable × Tokens) := do
   let ((id,ptr),ts) ← Scalar.Parser.declarator .restricted ts
   return (⟨ty,id,ptr,readonly⟩,ts)
 
+private def localBinding (ts : Tokens) : Option (Variable × Tokens) := do
+  let (v,ts) ← binding ts
+  if let .symbol "[" :: .number n :: .symbol "]" :: rest := ts then
+    guard (!v.pointer && n > 0)
+    return ({v with ty := s!"{v.ty}[{n}]"},rest)
+  return (v,ts)
+
 def declarations : Scalar.Parser.Declarations Variable where
   signature
     | .name "bool" :: ts | .name "int" :: ts => Scalar.Parser.functionHeadWith binding ts
     | _ => none
-  locals := Scalar.Parser.localDeclsWith binding
+  locals := Scalar.Parser.localDeclsWith localBinding
   name := Variable.name
 
 private def marked : Tokens → Bool
