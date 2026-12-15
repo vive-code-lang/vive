@@ -485,22 +485,21 @@ namespace tree
 
 namespace btree
   arithmetic wrapping
-  # Retain walks forward. Its calls can fix the direction for the whole scan.
-  fn cursor_step<K,V> reverse take cur(tree path depth) -> visit, value ! cur
-    slot := tree_advance(&tree.nodes, ..)?
+  # Leave the slot vacant until the visit closes. Retain always
+  # lends in the forward direction.
+  fn lend<K,V> reverse edit cur(tree path depth) -> slot, key, value
+    using on fail slot = tree_advance(&tree.nodes, ..)?
     slots.take tree.entries slot item ?
     unpack item ..
-    pack visit cur ..
 
   pub fn cursor_next<K,V> take cur -> visit, value ! cur
-    return cursor_step(cur.reverse, move cur)?
+    invoke lend(cur.reverse, ..)?
+    pack visit cur ..
 
   pub fn visit_key_word<V>(edit visit:BTreeVisit<word,V>) -> result => visit.key
 
   pub fn visit_cmp<K,V> edit visit edit query:K -> order
-    a := &visit.key
-    b := &query
-    ref.cmp order a b
+    ref.cmp(order, &visit.key, &query)
 
 namespace
   arithmetic wrapping
@@ -513,7 +512,7 @@ namespace
 
   pub fn btree_visit_close<K,V> take visit value -> cur ! visit value
     with move visit as cur ..
-      invoke tree_restore cur.tree slot key value ?
+      invoke tree_restore cur.tree .. ?
 
   pub fn btree_cursor_close<K,V> take cur -> tree ! cur
     unpack cur ..
@@ -1007,38 +1006,35 @@ namespace
 # predicate runs. Each retained slot links to the previous retained slot.
 # One linear rebuild after the first removal replaces only the node index.
 pub opaque record BTreeRetain<K,V> cursor:BTreeCursor<K,V> head removed:word
-pub opaque record BTreeRetainVisit<K,V> position:BTreeVisit<K,V> head removed:word
+pub opaque record BTreeRetainVisit<K,V> cursor:BTreeCursor<K,V> head removed slot:word key:K
 
 namespace btree
   arithmetic wrapping
-  pub fn retain<K,V>(take tree) -> scan ! tree
-    return .(cursor_start(move tree)?, 0, 0)
+  pub fn retain<K,V>(take tree) -> scan ! tree => .(cursor_start(move tree)?, 0, 0)
 
   pub fn retain_next<K,V> take scan -> visit:BTreeRetainVisit<K,V>, value ! scan
     with move scan as ..
-      invoke cursor_step 0 cursor position value ?
+      invoke lend 0 cursor .. ?
       pack visit ..
 
-  pub fn retain_key<K,V>(edit visit:&BTreeRetainVisit<K,V>) -> key:&K => &visit.position.key
+  pub fn retain_key<K,V>(edit visit:&BTreeRetainVisit<K,V>) -> key:&K => &visit.key
 
 namespace btree_retain
   arithmetic wrapping
   pub fn keep<K,V> take visit:BTreeRetainVisit<K,V> take value -> scan ! visit value
     with move visit as ..
-      with move position as ..
-        cursor.tree.links[slot] = head
-        invoke tree_restore cursor.tree .. ?
-        head = slot + 1
-        pack scan ..
+      cursor.tree.links[slot] = head
+      invoke tree_restore cursor.tree .. ?
+      head = slot + 1
+      pack scan ..
 
   # The caller already holds the value. Return the resident key for settlement.
   pub fn remove<K,V>(take visit:BTreeRetainVisit<K,V>) -> key, scan ! visit
     with move visit as ..
-      with move position as ..
-        owner.store cursor.tree.links slot cursor.tree.free ?
-        cursor.tree.free = slot + 1
-        removed = 1
-        pack scan ..
+      owner.store cursor.tree.links slot cursor.tree.free ?
+      cursor.tree.free = slot + 1
+      removed = 1
+      pack scan ..
 
   pub fn finish<K,V> take scan -> tree ! scan
     with move scan as ..
