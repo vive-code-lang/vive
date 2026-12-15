@@ -83,11 +83,18 @@ rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
 To recover the step of a counter, the planner follows the SSA inputs
-needed for its expression and saves unfinished work on an explicit stack.
+needed for its expression on an [explicit stack](../Vive/Core/Optimize/Loops/Query.lean).
 A dependency on an unfinished value stays unknown. At a join, all
 admitted inputs have to yield the same expression. The same rule applies
 when expressing a starting offset in terms of the loop limit, using only
 edges entering from outside the loop.
+
+The planner uses the same walk to find arithmetic bounds, read strides,
+paired loads and internal worker arguments. An unknown operand can still
+leave useful information. For example, a word selection can have two
+equal choices even when its comparison is unknown. The walk also schedules
+invariant computations before their uses, even when a jump reaches a
+definition later in the file.
 
 The [guarded loop planner](../Vive/Core/Optimize/Versions.lean) stops a
 copied path at any instruction it cannot clone. Execution resumes there

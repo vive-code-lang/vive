@@ -31,6 +31,10 @@ instance : Inhabited Region := ⟨⟨0,0,0,Thunk.pure #[],#[],#[],#[],#[],#[],no
 @[inline] def Region.contains (region : Region) (pc : Nat) : Bool :=
   (region.positions[pc]?).any (fun rank => region.first ≤ rank && rank < region.stop)
 
+/-- Dense index of a member PC within this region's rank interval. -/
+@[inline] def Region.index (region : Region) (pc : Nat) : Nat :=
+  region.positions[pc]! - region.first
+
 instance : Repr Region where
   reprPrec r n := reprPrec (r.header,r.members,r.latches,r.entries,r.backedges,r.exits,r.parent,r.children) n
 

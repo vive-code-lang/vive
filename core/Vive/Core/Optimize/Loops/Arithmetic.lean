@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.DeferredIndex
+import Vive.Core.Optimize.Loops.Query
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.SSA.WordFacts.Context
 import Vive.Core.Optimize.Loops.Ordered.Guards
@@ -28,45 +29,44 @@ private def Upper.combine (op : Bin) (a b : Upper) : Option Upper := do
   guard (scale ≤ wordMax && bias ≤ wordMax)
   return ⟨parameter,scale,bias⟩
 
-private abbrev Memo := Std.HashMap SSA.Value (Option Upper)
+-- Each projected instruction defines one upper bound.
+private abbrev Memo := Query.Cache Nat Upper
 
-private partial def project (p : CheckedProc) (r : Region) (w : SSA.Word) :
-    StateM Memo (Option Upper) := do
-  let v ← match w with
-    | .literal n => return some {bias := n.toNat}
-    | .load _ => return none
-    | .use v => pure v
-  if let some x := (← get)[v]? then return x
-  modify (·.insert v none)
-  let run : StateM Memo (Option Upper) := do
-    match v with
-    | .literal n => return some {bias := n.toNat}
-    | .param pc _ =>
-      return if pc == r.header then some ⟨some v,1,0⟩ else none
-    | .result pc _ true =>
-      unless r.contains pc do return none
-      let read := project p r
-      match p.graph.sites[pc]!.instruction with
-      | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. =>
-        return some {bias := l.maxValue.toNat}
-      | .step (.scalar _ (.wordOfOctet _)) .. => return some {bias := 255}
-      | .step (.set _ a) .. => read a
-      | .step (.bin .band _ _ (.literal n)) .. | .step (.bin .band _ (.literal n) _) .. =>
-        return some {bias := n.toNat}
-      | .step (.bin .shr _ _ (.literal n)) .. =>
-        return some {bias := wordMax >>> (n.toNat % 64)}
-      | .step (.bin .shl _ a (.literal n)) .. =>
-        let some x ← read a | return none
-        return x.combine .mul {bias := 1 <<< (n.toNat % 64)}
-      | .step (.bin op _ a b) .. =>
-        let some x ← read a | return none
-        let some y ← read b | return none
-        return x.combine op y
-      | _ => return none
+@[inline] private def read : SSA.Word → Query.Ask Memo Upper
+  | .literal n => pure (some {bias := n.toNat})
+  | .load _ => pure none
+  | .use v => Query.read v
+
+private def upper (p : CheckedProc) (r : Region) :
+    Query.Lookup Memo Upper := fun v => do
+  if let .literal n := v then return .answer (some {bias := n.toNat})
+  if let .param pc _ := v then
+    return .answer (if pc == r.header then some ⟨some v,1,0⟩ else none)
+  let .result pc _ true := v | return .answer none
+  unless r.contains pc do return .answer none
+  Query.memo pc do
+    match p.graph.sites[pc]!.instruction with
+    | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. =>
+      return some {bias := l.maxValue.toNat}
+    | .step (.scalar _ (.wordOfOctet _)) .. => return some {bias := 255}
+    | .step (.set _ a) .. => read a
+    | .step (.bin .band _ _ (.literal n)) .. | .step (.bin .band _ (.literal n) _) .. =>
+      return some {bias := n.toNat}
+    | .step (.bin .shr _ _ (.literal n)) .. =>
+      return some {bias := wordMax >>> (n.toNat % 64)}
+    | .step (.bin .shl _ a (.literal n)) .. =>
+      let some x ← read a | return none
+      return x.combine .mul {bias := 1 <<< (n.toNat % 64)}
+    | .step (.bin op _ a b) .. =>
+      let some x ← read a | return none
+      let some y ← read b | return none
+      return x.combine op y
     | _ => return none
-  let result ← run
-  modify (·.insert v result)
-  return result
+
+private def project (p : CheckedProc) (r : Region) (w : SSA.Word) : StateM Memo (Option Upper) :=
+  let save := fun (v : SSA.Value) x (s : Memo) =>
+    if let .result pc .. := v then Query.save pc x s else s
+  Query.run (upper p r) save (read w .answer)
 
 private structure Growth where
   seed : Nat := 0

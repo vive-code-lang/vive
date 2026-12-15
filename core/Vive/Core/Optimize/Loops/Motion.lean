@@ -1,11 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Ordered.Body
 import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Query
 
 namespace Vive.Core.Loops.Motion
 
 private def Plan.add (plan : Plan) (item : Item) : Plan :=
-  ⟨plan.items.push item,plan.positions.insert item.pc plan.items.size⟩
+  let ⟨items,positions⟩ := plan
+  let positions := positions.insert item.pc items.size
+  ⟨items.push item,positions⟩
 
 private structure Context (p : CheckedProc) where
   region : Region
@@ -19,35 +22,35 @@ private def Context.entry? (c : Context p) (v : SSA.Value) : Option Arg := do
   return arg
 
 private structure Builder where
-  values : Std.HashMap SSA.Value (Option Operand) := {}
+  values : Array (Option (Option Operand))
   plan : Plan := {}
   deriving Inhabited
 
-private abbrev Build (α : Type) := OptionT (StateM Builder) α
+private abbrev Build (α : Type) := OptionT (@Query.Ask Builder Operand) α
 
 /-- Follow definitions in dependency order. A failed operand preserves
     earlier initializers and the pending entry that breaks cycles. -/
-private partial def materialize (c : Context p) (v : SSA.Value) : Build Operand := do
+private def materialize (c : Context p) : Query.Lookup Builder Operand := fun v => do
   -- Only a header parameter can have a zero-step recurrence.
   if invariant c.region v || ((v matches .param ..) &&
       c.facts.recurrences.any fun r => r.step == 0 && r.value == v) then
-    guard (!(v matches .boolean _))
-    let some input := c.entry? v | failure
-    return .entry input
-  let .result pc dst true := v | failure
-  let saved ← modifyGet fun (⟨values,plan⟩ : Builder) =>
-    let (prior,values) := values.getThenInsertIfNew? v none
-    (prior,{values,plan})
-  if let some result := saved then return ← OptionT.mk (pure result)
-  let .step op .. := p.graph.sites[pc]!.instruction | failure
-  let init ← initializer op
-  modifyGet fun (⟨values,plan⟩ : Builder) =>
-    let temporary := Operand.temp plan.items.size
-    (temporary,{values := values.insert v (some temporary), plan := plan.add ⟨pc,dst,init,0⟩})
+    if v matches .boolean _ then return .answer none
+    return .answer ((c.entry? v).map Operand.entry)
+  let .result pc dst true := v | return .answer none
+  -- The traversal visits the whole region. Each initializer has one result.
+  let i := c.region.index pc
+  if let some result := (← get).values[i]! then return .answer result
+  modify fun ⟨values,plan⟩ => ⟨values.set! i (some none),plan⟩
+  let .step op .. := p.graph.sites[pc]!.instruction | return .answer none
+  return (initializer op).run fun
+    | none => .answer none
+    | some init => .effect fun ⟨values,plan⟩ =>
+      let temporary := some (Operand.temp plan.items.size)
+      (.answer temporary,{values := values.set! i (some temporary), plan := plan.add ⟨pc,dst,init,0⟩})
 where
   read : SSA.Word → Build Operand
     | .literal n => pure (.entry (.lit n))
-    | .use name => materialize c name
+    | .use name => OptionT.mk (Query.read name)
     | .load _ => failure
   initializer : Operation SSA.Binding SSA.Word → Build Init
     | .bin f _ a b => return .binary f (← read a) (← read b)
@@ -72,11 +75,12 @@ def select (defs : Definitions p) (r : Region) (facts : Facts p) : Plan := Id.ru
     for pc in r.members do
       let site := p.graph.sites[pc]!
       if let some v := result? site then
-        if (← (materialize c v).run).isNone &&
+        let job ← materialize c v
+        if (← Query.run (materialize c) (fun _ _ s => s) job).isNone &&
             (site.instruction matches .step (.bin .mul ..) .. | .step (.bin .shl ..) ..) then
           scaled := scaled.push v
     return scaled
-  let (scaled,b) := run.run {}
+  let (scaled,b) := run.run {values := Array.replicate r.size none}
   if scaled.isEmpty then return b.plan
   return defs.foldForms r facts scaled b.plan fun plan v f => Id.run do
     let .result pc dst true := v | return plan

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Integer.Identity
 import Vive.Core.DeferredIndex
+import Vive.Core.Optimize.Loops.Query
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Incoming.Certificate
 import Vive.Core.Optimize.Inputs
@@ -101,35 +102,35 @@ private def Body.specialize (body : Body) (p : CheckedProc) (retained : InputPla
     let .lit n := plan.valueAt pc (.reg home) | none
     return n}
 
-private abbrev Cache := Std.HashMap SSA.Value (Option UInt64)
+private abbrev Cache := Query.Cache SSA.Value UInt64
+
+private def read : SSA.Word → Query.Ask Cache UInt64
+  | .literal n => pure (some n)
+  | .use x => Query.read x
+  | .load _ => pure none
 
 /-- Evaluate only the SSA definitions demanded by a call operand or header.
     A provisional unknown cuts cyclic parameters. A parameter's own unchanged
     backedge carries its previous value, so the other edges determine it. -/
-private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
-    (source : SSA.Value) : StateM Cache (Option UInt64) := do
+private def Names.ask (b : Names) (p : CheckedProc) (inputs : Words) :
+    Query.Lookup Cache UInt64 := fun source => do
   let v := match source with
     | .result .. | .param .. => b.aliases.get.resolve source
     | _ => source
   match v with
-  | .input i => return inputs[i]?.join
-  | .literal n => return some n
+  | .input i => return .answer (inputs[i]?.join)
+  | .literal n => return .answer (some n)
   | _ => pure ()
-  if let some known := (← get)[v]? then return known
-  modify (·.insert v none)
-  let read := fun (w : SSA.Word) => match w with
-    | .literal n => pure (some n)
-    | .use x => Names.value b p inputs x
-    | .load _ => pure none
-  let result ← match v with
+  Query.memo v do
+    match v with
     | .param pc home => do
       let some param := b.parameters.get.byValue[v]? | pure none
       let first :: rest := param.inputs.filter (fun x => b.aliases.get.resolve x != v)
         | pure none
-      let mut n ← Names.value b p inputs first
+      let mut n ← Query.read first
       for x in rest do
         if n.isNone then break
-        let incoming ← Names.value b p inputs x
+        let incoming ← Query.read x
         if incoming.isSome && n != incoming then
           return if inputs.isEmpty then none else b.atSite pc home
         n := agreeWord n incoming
@@ -156,16 +157,20 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
         let mut actuals := #[]
         for arg in args do
           let .value _ input .. := arg | return none
-          actuals := actuals.push (← input.elim (pure none) (Names.value b p inputs))
+          actuals := actuals.push (← input.elim (pure none) Query.read)
         let outputs := (evaluate actuals).getD #[]
-        for (arg,i) in args.zipIdx do
-          if let .value slot _ (some out) _ := arg then
-            if out == .result pc slot true then modify (·.insert out (outputs[i]?.join))
-        return (← get)[v]?.join
+        Query.perform do
+          for (arg,i) in args.zipIdx do
+            if let .value slot _ (some out) _ := arg then
+              if out == .result pc slot true then modify (·.insert out (outputs[i]?.join))
+          return (← get)[v]?.join
       | _ => pure none
     | _ => pure none
-  modify (·.insert v result)
-  return result
+
+private def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
+    (source : SSA.Value) : StateM Cache (Option UInt64) :=
+  Query.run (b.ask p inputs) (fun v => Query.save (b.aliases.get.resolve v))
+    (.input source .answer) (strict := false)
 
 private def Call.extents (call : Call) (known : Extents) (retained : List Nat)
     (eval : SSA.Value → StateM Cache (Option UInt64)) : StateM Cache Extents := do

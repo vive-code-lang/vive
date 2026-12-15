@@ -171,7 +171,8 @@ private def Body.restoredCast? (body : Body) (t : Test) (base : Value) (yes no :
   return cast
 
 @[inline] private def Lap.append (lap : Lap) (term : Term) : Lap × Value :=
-  ({lap with body := lap.body.push term}, .term lap.body.terms.size)
+  let i := lap.body.terms.size
+  ({lap with body := lap.body.push term}, .term i)
 
 def Term.smallSignedShift : Term → Bool
   | .binary (.ashr .u8) .. | .binary (.ashr .u16) .. => true

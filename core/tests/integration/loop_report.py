@@ -89,6 +89,44 @@ pub fn fold(n:word) -> result:word
         trip = plan["profiles"][0]["plan"]["regions"][0]["facts"]["trip"]
         assert trip["step"] == steps, trip
 
+        # The invariant's first use precedes its definition in source order.
+        # Its value also feeds a packed store and a worker call.
+        fold.write_text("""pub proc fold in data:mutbytes mode:word n:word result?:word ok = result err =
+  locals i:word j:word x:word y:word z:word
+  set i 0
+  set z mode
+next:
+  lt i n else done
+  jump update
+read:
+  le z 18446744073709551614 ?
+  add j z i
+  bytes.read x data j u16le ?
+  bytes.read y data i u16le ?
+  xor x x y
+  xor x x z
+  and x x 255
+  bytes.write data i u16le x ?
+  add i i 2
+  jump next
+update:
+  set z mode
+""" + "  add z z 1\n" * steps + """  jump read
+done:
+  call last z result ?
+  return ok
+end
+proc last in z:word result?:word ok = result err =
+  set result z
+  return ok
+end
+""")
+        status, plan = report(binary, fold, "fold", "fold", "c")
+        assert status == 0, plan
+        facts = plan["profiles"][0]["plan"]["regions"][0]["facts"]
+        assert (facts["trip"]["kind"], facts["trip"]["step"]) == ("upper", 2), facts
+        assert any(s["access"] == "write" and s["step"] == 2 for s in facts["spans"])
+
         # An unused declaration with the same spelling cannot own a generated worker.
         body = "pub proc digest in x:word h?:word ok = h err =\n  value.hash h x\n  return ok\nend\n"
         source.write_text(body)
