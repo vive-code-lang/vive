@@ -14,11 +14,7 @@ inductive Value where
   | literal (n : UInt64)
   | boolean (b : Bool)
   | vacant
-  deriving BEq, DecidableEq, Hashable, Ord, Inhabited, Repr
-
-instance : LawfulBEq Value where
-  eq_of_beq := by intro a b h; cases a <;> cases b <;> simp_all! [BEq.beq, instBEqValue]
-  rfl := by intro a; cases a <;> simp! [BEq.beq, instBEqValue]
+  deriving DecidableEq, Hashable, Ord, Inhabited, Repr
 
 def Value.home? : Value → Option Nat
   | .input i | .result _ i _ | .param _ i => some i
@@ -26,12 +22,12 @@ def Value.home? : Value → Option Nat
 
 inductive Exit where
   | success | refusal | preflight
-  deriving BEq, Hashable, Ord, Repr, Inhabited
+  deriving DecidableEq, Hashable, Ord, Repr, Inhabited
 
 inductive Edge where
   | entry
   | from (pc : Nat) (exit : Exit)
-  deriving BEq, Hashable, Ord, Repr, Inhabited
+  deriving DecidableEq, Hashable, Ord, Repr, Inhabited
 
 /-- Every parameter of a join shares the ordered predecessor list. Store
     one common value and only the edges that carry a different definition. -/

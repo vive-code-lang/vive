@@ -3,20 +3,6 @@ import Vive.Core.SSA.Names
 
 namespace Vive.Core.SSA
 
-instance : LawfulBEq Exit where
-  eq_of_beq := by intro a b h; cases a <;> cases b <;> first | rfl | contradiction
-  rfl := by intro a; cases a <;> rfl
-
-instance : LawfulBEq Edge where
-  eq_of_beq := by
-    intro a b h
-    cases a <;> cases b <;> simp_all! [BEq.beq,instBEqEdge]
-    exact eq_of_beq h.2
-  rfl := by
-    intro a
-    cases a <;> simp! [BEq.beq,instBEqEdge]
-    exact beq_self_eq_true _
-
 /-- Find a common input across raw edges or normalized values. Ignore
     the parameter's own backedges and stop at the first disagreement. -/
 @[specialize] def Value.commonBy? (self : Value) (norm : α → Value) : List α → Option Value
