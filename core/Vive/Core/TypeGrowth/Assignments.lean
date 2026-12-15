@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth.Depth
+import Vive.Core.TypeGrowth.Parameters
 
 /-! Simultaneous substitutions from a separate finite set of values
     for each variable. The number of assignments is the product over
@@ -7,36 +8,6 @@ import Vive.Core.TypeGrowth.Depth
 namespace Vive.Core.TypeGrowth
 
 open TypeBindings (Env)
-
-def parameters (t : Ty) := (variables t).map Prod.fst
-
-private def Same (a b : Env) (vars : List (String × Bool)) :=
-  ∀ x ∈ vars, (Ty.var x.1).subst a = (Ty.var x.1).subst b
-
-private theorem agree (p : Ty) (a b : Env) : ∀ wrap, Same a b (variables p wrap) → p.subst a = p.subst b := by
-  induction p using Ty.rec (motive_2 := fun ts => Same a b (ts.flatMap fun t => variables t true) →
-    ts.map (·.subst a) = ts.map (·.subst b))
-  case nil => simp
-  case cons x xs one rest h =>
-    have known := one true (fun v m => h _ (List.mem_append_left _ m))
-    have tail := rest (fun v m => h _ (List.mem_append_right _ m))
-    rw [List.map_cons,List.map_cons,known,tail]
-  case var n =>
-    intro wrap ok
-    exact ok (n,wrap) (by simp [variables])
-  case named name ts ih =>
-    intro wrap ok
-    have eq := ih (by simpa [variables] using ok)
-    simp only [Ty.subst,eq]
-  case array ih | arrayPrefix ih | view ih | destinations ih | destination ih | cell ih | buf ih | slots ih |
-    compact ih | ref ih | slice ih =>
-    intro wrap ok
-    have eq := ih true (by simpa [variables] using ok)
-    simp only [Ty.subst,eq]
-  all_goals simp [Ty.subst]
-
-theorem subst_eq (h : ∀ n ∈ parameters p, (Ty.var n).subst a = (Ty.var n).subst b) : p.subst a = p.subst b :=
-  agree p a b false (fun v m => h v.1 (List.mem_map_of_mem m))
 
 private theorem constant_length {xs : List α} {f : α → List β} {k : Nat} (h : ∀ a, (f a).length = k) :
     (xs.flatMap f).length = xs.length * k := by

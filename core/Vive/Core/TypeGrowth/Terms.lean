@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth.Assignments
-import Vive.Core.Typing.Nominals.Terms
 
 /-! Subterms of a supplied template and projections of its instances.
     Family dispatch can read arguments inside a substituted receiver. -/
@@ -25,41 +24,13 @@ theorem sub_depth (m : u ∈ terms t) : depth u ≤ depth t := by
 termination_by sizeOf t
 decreasing_by exact smaller h
 
-private def ownVar (outer : Bool) : Ty → List (String × Bool)
-  | .var n => [(n,outer)]
-  | _ => []
-
-private theorem occurrences (t : Ty) (outer) :
-    variables t outer = ownVar outer t ++ (parts t).flatMap (fun s => variables s true) := by
-  cases t <;> simp [variables,ownVar,parts]
-
-private theorem used (m : .var x ∈ terms t) (outer) : ∃ b, (x,b) ∈ variables t outer := by
-  rw [occurrences]
-  rcases mem_terms.mp m with rfl | ⟨c,h,hit⟩
-  · exact ⟨_,List.mem_append_left _ List.mem_cons_self⟩
-  obtain ⟨b,hb⟩ := used hit true
-  exact ⟨b,List.mem_append_right _ (List.mem_flatMap.mpr ⟨_,h,hb⟩)⟩
-termination_by sizeOf t
-decreasing_by exact Typing.Nominals.smaller h
-
 theorem term_marked (m : .var x ∈ terms t) : (x,t != .var x) ∈ variables t := by
-  obtain ⟨b,hit⟩ := used m false
+  obtain ⟨⟨x,b⟩,hit,rfl⟩ := List.mem_map.mp (parameter_iff.mpr m)
   by_cases v : ∃ n, t = Ty.var n
   · obtain ⟨n,rfl⟩ := v
     simp_all [variables]
   have other : t ≠ .var x := fun bad => v ⟨_,bad⟩
   rw [bne_iff_ne.mpr other]; simpa [under v hit] using hit
-
-theorem occurrence (seen : (n,g) ∈ variables t w) : Ty.var n ∈ terms t := by
-  rw [occurrences] at seen
-  rcases List.mem_append.mp seen with leaf | leaf
-  · cases t <;> simp [ownVar] at leaf
-    obtain ⟨rfl,_⟩ := leaf
-    exact self _
-  obtain ⟨child,h,s⟩ := List.mem_flatMap.mp leaf
-  exact mem_terms.mpr (.inr ⟨_,h,occurrence s⟩)
-termination_by sizeOf t
-decreasing_by exact smaller h
 
 theorem only_var (h : u ∈ terms (.var x)) : u = .var x := by
   rw [mem_terms] at h; simpa [parts] using h

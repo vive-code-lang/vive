@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
 import Vive.Core.Typing.Duties
-import Vive.Core.TypeGrowth.Terms
+import Vive.Core.TypeGrowth
+import Vive.Core.TypeGrowth.Parameters
 
 /-! Finiteness of structural permission demand, including recursive
     generic records. A parameter may flow around a cycle unchanged.
@@ -12,13 +13,7 @@ private abbrev Binding := List (String × Ty)
 
 private abbrev variables := TypeGrowth.parameters
 
-private theorem isVar : name ∈ variables t ↔ Ty.var name ∈ terms t := by
-  constructor
-  · rintro h
-    obtain ⟨⟨_,b⟩,hit,rfl⟩ := List.mem_map.mp h
-    exact TypeGrowth.occurrence hit
-  · intro hit
-    exact List.mem_map_of_mem (TypeGrowth.term_marked hit)
+private theorem isVar : name ∈ variables t ↔ Ty.var name ∈ terms t := TypeGrowth.parameter_iff
 
 /-- The finite sets in this argument live only in the proof. Permission
     discovery never enumerates substitutions or generates type instances
