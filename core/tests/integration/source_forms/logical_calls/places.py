@@ -1,8 +1,9 @@
 """Indexed places, selected receivers and lexical coordinates."""
 import ctypes as c
+import subprocess
 import unittest
 
-from caller import BYTE, Caller, VIVE, WORD, observe
+from caller import BYTE, Caller, SURFACE, VIVE, WORD, observe
 
 
 class Places(Caller):
@@ -1211,7 +1212,7 @@ pub fn caller(mode:word):word
         self.check_framed()
 
     def test_editor_routes_captured_owner(self):
-        fn = self.export("""resource Job id:word
+        private = """resource Job id:word
 fn relay(take job:Job, key:word) -> result:Job, score:word ! job
   markers:word[5] := [2,3,4,5,6]
   edit markers[key] as n -> held:Job, bonus:word?
@@ -1227,7 +1228,8 @@ fn relay(take job:Job, key:word) -> result:Job, score:word ! job
       if key == 3 yield fail
     yield move job, n
   return move held, bonus
-pub fn caller(k:word):word
+"""
+        caller = """pub fn caller(k:word):word
   current := Job(7)
   match try relay(move current,k)
     ok(result score) =>
@@ -1236,9 +1238,15 @@ pub fn caller(k:word):word
     err(job) =>
       unpack job id
       return id +% 80
-""", [WORD])
-        assert [observe(fn, key)[0] for key in range(6)] == [89, 99, 88, 88, 86, 87]
-        self.check_framed()
+"""
+        self.source.write_text(private + caller.replace("caller", "original"))
+        saved = self.work / "saved.vive"
+        subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "original", "-o", saved], check=True)
+        # A new same-file caller needs both logical exits of the private relay.
+        for provider in (private, saved.read_text()):
+            fn = self.export(provider + caller, [WORD])
+            assert [observe(fn, key)[0] for key in range(6)] == [89, 99, 88, 88, 86, 87]
+            self.check_framed("sourceProgram")
 
     def test_editor_returns_loan(self):
         fn = self.export("""fn suffix<T>(edit rows:array<T,2>, text:bytes, cut:word) -> value:bytes@text

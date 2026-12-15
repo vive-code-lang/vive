@@ -801,6 +801,11 @@ well as the physical slots on each exit. A taken input can return in
 the same slot. Changing the take to an edit can invalidate the proof
 even when both exits leave the same slots live.
 
+Saved procedures retain private role signatures. A caller in the same
+file can omit a defaulted input and match either exit of a private helper.
+A generated worker whose hidden captures cannot be expressed in a role
+signature keeps its full physical header.
+
 Run `./dev coverage core/tests/integration/callable/reduce.vive dynamic_fold`
 for a variant that delegates two methods. Each private dispatcher stores
 a method frame with a binding at the same source site. The reader checks

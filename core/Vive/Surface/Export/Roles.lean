@@ -37,13 +37,23 @@ def roleHeader? (d : Declaration) (result? : Option String) (offset : Nat) : Opt
   let proc ← d.publicLabels.procedure
   let sig := proc.frame
   let roles ← sig.logical
-  guard (!d.isPrivate || roles.inputPaths?.isSome)
   let slots := sig.formals
   let byName := Std.HashMap.ofList (slots.map fun f => (f.name,f))
   let success := Std.HashSet.ofList roles.success
   let fresh := (roles.success ++ roles.failure.filter (!success.contains ·)).filter (!byName[·]!.live)
   let live := slots.filter (·.live)
   let ordinary := slots.map (·.name) == live.map (·.name) ++ fresh
+  -- A lifted worker may append captures after an anonymous result or
+  -- retain a captured take without returning it as a logical result.
+  -- Such a worker needs the full physical header.
+  if d.isPrivate then
+    guard (ordinary || !success.contains SourceSlots.anonymousResult ||
+      slots.getLast?.any (·.name == SourceSlots.anonymousResult))
+    let visible (e : Exit) (names : List String) :=
+      e.withLive fun kept => Analysis.withMembers roles.consumed.names.length names fun returned =>
+        roles.consumed.names.all fun n => !kept byName[n]! || returned n
+    unless roles.consumed.names.isEmpty do
+      guard (visible sig.ok roles.success && visible sig.err roles.failure)
   let declared := if ordinary then live else slots.takeWhile (·.name != SourceSlots.anonymousResult)
   let known := Std.HashSet.ofList (declared.map (·.name))
   let paths := Std.HashMap.ofList (roles.inputPaths?.getD [])
