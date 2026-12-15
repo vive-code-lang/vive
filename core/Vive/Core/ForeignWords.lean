@@ -65,7 +65,6 @@ theorem forwarded_input (found : p.procs.find? (·.decl.name == name) = some pro
   intro j pair
   have member := (ScalarInputs.forwarded permitted pair).1
   have retained := (ScalarInputs.approved closed member found).1
-  rw [ScalarInputs.eligible, if_pos host, Bool.and_eq_true] at retained
-  exact retained.1
+  simpa [ScalarInputs.eligible,host] using retained
 
 end Vive.Core.Foreign

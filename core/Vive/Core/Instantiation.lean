@@ -282,7 +282,7 @@ def Checked.needsLogicalInstances (p : Checked) : Bool :=
     !q.decl.params.isEmpty && (captured || !q.decl.valueInputs.isEmpty ||
       let args := q.decl.args.toArray
       q.decl.requiredReadOnly.any fun i => (args[i]?).any fun s =>
-        (s.ty matches .var _) && (!scalarGraph.get || !ScalarInputs.preserves p q i reader))
+        (s.ty matches .var _) && (!scalarGraph.get || !ScalarInputs.templateRead p q i reader))
   declared ||
   -- Defaults and nominal methods already request the full traversal.
   let calls := deferredIndex fun _ => if p.methods.preparesInstances then {} else calledGenerics p

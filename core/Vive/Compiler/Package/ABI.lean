@@ -62,15 +62,15 @@ def selectedProviders (p : Checked) (named : List (ProcInstance × String)) :
   let symbols := Std.HashMap.ofList named
   Dependencies.names.analyzeM named (providerSite p (p.methodReader named.length) procedures symbols)
 
-/-- On ordinary bodies, retained words already have a closed forwarding
-    certificate. Specializations and published leaves need their own checks. -/
+/-- On ordinary bodies, retained scalars already have a closed forwarding
+    certificate. Linked workers must also grant those reads. -/
 def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := [])
     (reader : ScalarInputs.Reader p := {}) : List Nat :=
   let certified := if p.methods.isEmpty && q.decl.nativeLeaf.isNone then retained else []
   Analysis.withMembers q.decl.args.length certified fun kept =>
   reader.withInputs q fun allowed =>
     Analysis.Indexed.filterMap q.decl.args fun i s =>
-      if s.live && s.ty.isScalar && ((s.ty == .word && kept i) || allowed i) then some i else none
+      if s.live && s.ty.isScalar && ((kept i && reader.context.val.grants.get) || allowed i) then some i else none
 
 def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
 

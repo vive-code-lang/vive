@@ -149,8 +149,8 @@ theorem buildPlan_foreign_input (p : Checked) {name : String} {i : Nat} {leaf : 
       ∀ s ok, (s,i) ∉ Foreign.exitWrites leaf.decl (vacantParams leaf.decl.args.zipIdx) ok := by
   rw [Checked.findProc?_eq] at found
   have retained := (approved (buildPlan_closed p) selected found).1
-  rw [eligible, if_pos foreign, Bool.and_eq_true] at retained
-  refine ⟨retained.1, ?_⟩
+  rw [eligible, if_pos foreign] at retained
+  refine ⟨retained, ?_⟩
   intro s ok copied
   obtain ⟨slot,vacant,_⟩ := Foreign.mem_exitWrites.mp copied
   simp [Foreign.retainedInput, foreign, slot, vacant] at retained

@@ -56,40 +56,30 @@ def readsLent (caller d : Proc) (ty : Ty) (s : Slot) : Bool :=
     | .var n => d.requiredReadOnly.contains i && d.params.contains n
     | _ => false)
 
-/-- A retained word can cross the native boundary by value without a
-    language-level grant to supply a read-only actual. -/
-def linkedReads? (d : Proc) : Option (List Nat) :=
-  match d.nativeLeaf with
-  | some (.linked w) => some w.readOnly
-  | _ => none
+/-- A linked worker supplies its own scalar read grants. Other workers
+    use the supplied body check. -/
+abbrev withGrants (q : CheckedProc) (width : Nat)
+    (granted : (Nat → Bool) → α) (inspect : Unit → α) :=
+  match q.decl.nativeLeaf with
+  | some (.linked w) => Analysis.withMembers width w.readOnly granted
+  | _ => inspect ()
+
+abbrev withGrant (q : CheckedProc) (i : Nat) (inspect : Unit → Bool) :=
+  withGrants q 1 (· i) inspect
 
 def eligible (callee : CheckedProc) (i : Nat) : Bool :=
-  if callee.decl.nativeLeaf.isSome then
-    Foreign.retainedInput callee.decl i && (linkedReads? callee.decl).all (·.contains i)
+  if callee.decl.nativeLeaf.isSome then Foreign.retainedInput callee.decl i
   else callee.decl.args[i]?.any (scalarCandidate callee.decl i)
 
 /-- Prepare the eligibility tests once for the selected worker's entire walk. -/
 @[inline] def withAllowedSlots (slots : Array Slot) (q : CheckedProc) (read : (Nat → Bool) → α) : α :=
-  if q.decl.nativeLeaf.isSome then
-    Foreign.withRetainedInputs q.decl slots fun kept =>
-      match linkedReads? q.decl with
-      | some ids => Analysis.withMembers slots.size ids fun allowed => read fun i => kept i && allowed i
-      | none => read kept
+  if q.decl.nativeLeaf.isSome then Foreign.withRetainedInputs q.decl slots read
   else read fun i => slots[i]?.any (scalarCandidate q.decl i)
 
 theorem withAllowedSlots_eq (q : CheckedProc) (read : (Nat → Bool) → α) :
     withAllowedSlots q.decl.args.toArray q read = read (eligible q) := by
-  unfold withAllowedSlots
-  split
-  · rename_i native
-    rw [Foreign.withRetainedInputs_eq]
-    cases e : linkedReads? q.decl <;>
-      simp only [Analysis.withMembers] <;> apply congrArg read <;>
-      funext i <;> simp [eligible,native,e]
-  · rename_i native
-    apply congrArg read
-    funext i
-    simp [eligible,native]
+  simp only [withAllowedSlots,Foreign.withRetainedInputs_eq]
+  split <;> rename_i native <;> apply congrArg read <;> funext i <;> simp [eligible,native]
 
 def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
   eligible callee i && callee.code.all (keeps i)
@@ -129,11 +119,21 @@ def bankKeeps (d : Proc) (cmd : IR.Bank) (i : Nat) : Bool :=
 
 abbrev permits (d : Proc) (formals : List Formal) := permitsWith (formalKeeps d) formals.contains
 
+/-- The package can reuse native retention to publish language reads
+    only when each linked scalar kept by value also has a read grant. -/
+def grantsRetained (p : Checked) :=
+  p.procs.all fun q => match q.decl.nativeLeaf with
+    | some (.linked w) =>
+      let args := q.decl.args.toArray
+      Analysis.withMembers w.retained.length w.readOnly fun has =>
+        w.retained.all fun i => has i || !(args[i]?).any (·.ty.isScalar)
+    | _ => true
+
 /-- Build graph-wide facts at most once, and only if forwarding needs them. -/
 structure Forwarding (p : Checked) where
   find? : String → Option CheckedProc
   bound : Thunk Nat := Thunk.mk fun _ => p.procs.foldl (fun n proc => n + proc.decl.args.length) 0
-  linked : Thunk Bool := Thunk.mk fun _ => p.procs.any (fun q => q.decl.nativeLeaf matches some (.linked _))
+  grants : Thunk Bool := deferredIndex fun _ => grantsRetained p
   methods : Thunk (MethodIndex p.methods) := Thunk.pure ⟨_,rfl⟩
 
 abbrev Forwarding.direct (p : Checked) : Forwarding p := { find? := p.findProc? }
@@ -144,12 +144,14 @@ def Forwarding.indexed (p : Checked)
     methods := deferredIndex fun _ =>
       p.methods.index (min p.methods.length (p.procs.countP (!·.decl.isMethod))) }
 
-abbrev validatesWith (ctx : Forwarding p) (has : Formal → Bool) (key : Formal) : Bool :=
-  (ctx.find? key.1).any fun proc =>
-    eligible proc key.2 && proc.code.all (permitsWith (formalKeeps proc.decl) has key.2)
+abbrev validatesWith (ctx : Forwarding p) (check : CheckedProc → Nat → (Unit → Bool) → Bool)
+    (has : Formal → Bool) (key : Formal) :=
+  (ctx.find? key.1).any fun q => check q key.2 fun _ =>
+    eligible q key.2 && q.code.all (permitsWith (formalKeeps q.decl) has key.2)
 
 def validates (p : Checked) (formals : List Formal) (key : Formal)
-    (ctx := Forwarding.direct p) : Bool := validatesWith ctx formals.contains key
+    (ctx := Forwarding.direct p) : Bool :=
+  validatesWith ctx (fun _ _ body => body ()) formals.contains key
 
 /-- Explicit targets of a generic procedure that also has a default body. -/
 def specializations (p : Checked) (name : String) (lookup := fun n => p.methods.lookup n) : List (List Ty × String) :=
@@ -225,11 +227,30 @@ end Frontier
 def forwardingPlan (p : Checked) (key : Formal) (ctx := Forwarding.direct p) :=
   (Frontier.closure ctx (visit ctx) key).1
 
+abbrev through (ctx : Forwarding p) (q : CheckedProc) (i : Nat)
+    (check : (Formal → Bool) → Formal → Bool) (direct := readOnly) :=
+  ((ctx.specializations q.decl.name).isEmpty && direct q i) ||
+    let key := (q.decl.name,i)
+    Frontier.withPlan ctx (visit ctx) key fun xs has => has key && xs.all (check has)
+
 def preserves (p : Checked) (callee : CheckedProc) (i : Nat)
     (ctx := Forwarding.direct p) : Bool :=
-  ((ctx.specializations callee.decl.name).isEmpty && readOnly callee i) || Id.run do
-    let key := (callee.decl.name,i)
-    return Frontier.withPlan ctx (visit ctx) key fun xs has =>
-      has key && xs.all (validatesWith ctx has)
+  through ctx callee i (validatesWith ctx (fun _ _ body => body ()))
+
+/-- A numeric template can bypass concrete instance checking only when
+    its inputs have both physical preservation and the language grant. -/
+def templateRead (p : Checked) (q : CheckedProc) (i : Nat) (ctx := Forwarding.direct p) :=
+  let both := fun q i (kept : Unit → Bool) => withGrant q i (fun _ => true) && kept ()
+  through ctx q i (validatesWith ctx both) fun q i => both q i fun _ => readOnly q i
+
+theorem template_preserves (ok : templateRead p q i ctx) : preserves p q i ctx := by
+  simp only [templateRead,preserves,through,Frontier.withPlan,Bool.or_eq_true,Bool.and_eq_true,List.all_eq_true] at ok ⊢
+  rcases ok with direct | ⟨root,all⟩
+  · exact .inl ⟨direct.1,direct.2.2⟩
+  refine .inr ⟨root,fun j m => ?_⟩
+  have held := all j m
+  unfold validatesWith at held ⊢
+  cases h : ctx.find? j.1 <;> simp only [h,Option.any] at held ⊢ <;> try contradiction
+  exact (Bool.and_eq_true_iff.mp held).2
 
 end Vive.Core.ScalarInputs

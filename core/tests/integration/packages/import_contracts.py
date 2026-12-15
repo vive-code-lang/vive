@@ -2,6 +2,7 @@
 import json
 import subprocess
 import tomllib
+import zipfile
 
 from check import HERE, ROOT, run
 from scoped_imports import invoke, package
@@ -412,6 +413,22 @@ bind inspect<word,word> alternate
     # A general grant for the known word avoids instantiating the loan.
     assert not checks_other()
     verify(fixed + alternate, "requires edit")
+
+    # An unmarked relay may still pass a retained word by value. Packing
+    # it must not grant a third caller permission to read that word.
+    relay = packed / "lib.vive"
+    swapped = relay.read_text()
+    relay.write_text(swapped.replace("read ctx:", "ctx:"))
+    invoke(packed, "pack", "--no-summaries", "-o", work / "reader.vpkg")
+    relay.write_text(swapped)
+    with zipfile.ZipFile(work / "reader.vpkg") as archive:
+        members = json.loads(archive.read("interface.json"))["members"]
+    abi = next(m["abi"] for m in members if m["signature"]["sourceName"] == "watch")
+    assert 0 in abi["retained"] and 0 not in abi["readOnly"]
+    outer = package(work, "outer", client.replace("scalars", "reader").replace("p.hold", "p.watch"))
+    with (outer / "vive.toml").open("a") as f:
+        f.write('reader={artifact="../reader.vpkg"}\n[native]\ntrust=["reader@1/lib.vive","scalars@1/lib.vive"]\n')
+    invoke(outer, error="input 'ctx' requires edit")
 
     # The bare read formal has the same general permission at a word.
     declared = dormant.replace("read m:Maybe<T>,ctx:U", "read m:Maybe<T>,read ctx:U")

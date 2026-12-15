@@ -461,7 +461,7 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
         unless children.any blocked do return children
         guard (prove q i)
         return children.filter (!blocked ·))
-  let scalars := deferredIndex fun _ => indexedBodies (fun q i => ScalarInputs.preserves p q i) ScalarInputs.bodyUses
+  let scalars := deferredIndex fun _ => indexedBodies (fun q i => ScalarInputs.templateRead p q i) ScalarInputs.bodyUses
   let stop := fun n => (v.methods.lookup (source n)).isSome
   let ownLoans := deferredIndex fun _ => StorageInputs.parameterLoans p stop
   let reviews := deferredIndex fun _ => StorageInputs.reviewLoans p ownLoans stop

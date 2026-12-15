@@ -4684,6 +4684,9 @@ At a linked worker, `retained` describes how the native call can pass an
 input. A scalar also needs a `readOnly` grant before you can pass a
 read-only actual. The [forwarding proof](../../proofs/lean/ViveProofs/Inputs/Scalar/Obligations.lean)
 requires this grant at each linked input reached through another procedure.
+A private wrapper can still pass a retained word by value. If a linked
+scalar lacks a grant for a retained input, the publisher checks the wrapper’s
+reads through its calls before advertising them.
 
 Consult `ownerReads` when callers must preserve a live owner through a physical
 call. For example, `{"position":0,"withoutDestinations":[1]}` lets the caller

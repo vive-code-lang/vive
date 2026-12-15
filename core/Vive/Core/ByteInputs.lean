@@ -124,9 +124,9 @@ theorem validated (p : Checked) : ∀ {name j proc}, contains (build p) name j =
     simpa [contains,prune,prepare,List.map_map,Function.comp_def,index_lookup,lookup_procs,found,
       List.contains_iff_mem] using checked
 
-/-- A word occupies no position in the retained descriptor plan. -/
-theorem excludes_word {p : Checked} (found : p.procs.find? (·.decl.name == name) = some proc)
-    (arg : proc.decl.args[i]? = some slot) (word : slot.ty = .word) :
+/-- A scalar occupies no position in the retained descriptor plan. -/
+theorem excludes_scalar {p : Checked} (found : p.procs.find? (·.decl.name == name) = some proc)
+    (arg : proc.decl.args[i]? = some slot) (scalar : slot.ty.isScalar) :
     i ∉ (index (build p)).getD name [] := by
   intro hit
   rw [Std.HashMap.getD_eq_getD_getElem?, FormalPlan.index_lookup] at hit
@@ -135,6 +135,7 @@ theorem excludes_word {p : Checked} (found : p.procs.find? (·.decl.name == name
     cases g : (build p).lookup name <;> simp_all
   obtain ⟨s,read,ok⟩ := (validated p m found).1
   cases Option.some.inj (read.symm.trans arg)
-  simp [inputAt,input,word,Ty.isLoanDescriptor,Ty.isByteView] at ok
+  unfold Ty.isScalar at scalar
+  split at scalar <;> simp_all [inputAt,input,Ty.isLoanDescriptor,Ty.isByteView]
 
 end Vive.Core.ByteInputs

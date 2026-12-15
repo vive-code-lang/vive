@@ -167,7 +167,8 @@ theorem Checked.abstract_read_only {p : Checked} (ok : p.needsLogicalInstances =
   have no := List.any_eq_false.mp (Bool.or_eq_false_iff.mp ok).1 q mem
   have generic : q.decl.params.isEmpty = false := by simp [generic]
   simp only [generic,Bool.not_false,Bool.true_and,Bool.or_eq_true,not_or] at no
-  cases held : ScalarInputs.preserves p q i (.indexed p)
+  apply ScalarInputs.template_preserves
+  cases held : ScalarInputs.templateRead p q i (.indexed p)
   · exact (no.2 (List.any_eq_true.mpr ⟨i,requested,by simp [hit, ty, held]⟩)).elim
   · rfl
 

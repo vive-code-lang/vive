@@ -10,25 +10,16 @@ import Vive.Core.ValueInputs
 
 namespace Vive.Core.ScalarInputs
 
-/-- Use the linked or foreign input contract before inspecting a local body. -/
-abbrev acceptsWith (p : Checked) (target : CheckedProc) (i : Nat)
-    (ctx : Forwarding p) (preserved : Unit → Bool) : Bool := Id.run do
-  if let some (.linked w) := target.decl.nativeLeaf then return w.readOnly.contains i
-  if target.decl.nativeLeaf.isSome then return Foreign.retainedInput target.decl i
-  if preserved () then return true
-  unless ctx.linked.get do return false
-  let key := (target.decl.name,i)
-  let formals := forwardingPlan p key ctx
-  return formals.contains key && formals.all fun pair =>
-    match (ctx.find? pair.1).bind (·.decl.nativeLeaf) with
-    | some (.linked w) => w.readOnly.contains pair.2
-    | _ => validates p formals pair ctx
+/-- The linked grant can cover an input carried by address. Other
+    foreign entries rely on their retained inputs. -/
+abbrev acceptsWith (target : CheckedProc) (i : Nat) (localRead : Unit → Bool) : Bool :=
+  withGrant target i fun _ =>
+    if target.decl.nativeLeaf.isSome then Foreign.retainedInput target.decl i else localRead ()
 
-/-- Callable language-level permission also covers scalars carried in an
-    address ABI. A published worker owns the evidence for its formals. -/
+/-- Inspect the reachable bodies and linked grants together. -/
 def acceptsReadOnly (p : Checked) (target : CheckedProc) (i : Nat)
     (ctx := Forwarding.direct p) : Bool :=
-  acceptsWith p target i ctx fun _ => preserves p target i ctx
+  acceptsWith target i fun _ => through ctx target i (validatesWith ctx withGrant)
 
 /-- On refusal, find the operation that failed the same preservation test in
     the forwarding graph. Report its location even if the write is in a helper. -/
@@ -57,12 +48,12 @@ private def sharedCalls (proc : CheckedProc) (used : String → Bool := fun _ =>
 /-- Use the same permission and refusal rule with either body check. -/
 private def requested {p : Checked} (ctx : Forwarding p) (cache : Requests p)
     (share : Bool) (q : CheckedProc) (i : Nat) :=
-  acceptsWith p q i ctx fun _ =>
-    if share then cache.val.get.preserves p ctx q i else preserves p q i ctx
+  acceptsWith q i fun _ =>
+    if share then cache.val.get.authorizes p ctx q i else through ctx q i (validatesWith ctx withGrant)
 
 @[simp] private theorem requested_eq (cache : Requests p) (share) (q) (i) :
     requested (.indexed p) cache share q i = acceptsReadOnly p q i (.indexed p) := by
-  simp only [requested,acceptsReadOnly,cache.property,deferredIndex,Thunk.get,Forwarded.preserves_eq,ite_self]
+  simp only [requested,acceptsReadOnly,cache.property,deferredIndex,Thunk.get,Forwarded.authorizes_eq,ite_self]
 
 private def directWrites : Instr → Option (List Nat)
   | .step op .. => Range.writtenSlots true op
@@ -110,8 +101,7 @@ private def requestedInput {p : Checked} (ctx : Forwarding p) (cache : Requests 
     simpa [eligible,Option.isNone_iff_eq_none.mp leaf,meth] using arg
   rw [←Array.foldlM_toList,collectWrites_eq inside,directWrites_eq,Array.all_toList] at kept
   have all := (Bool.and_eq_true_iff.mp kept).2
-  have yes : preserves p q i (.indexed p) := by simp [preserves,spec,readOnly,live,all]
-  simp [Id.run,acceptsReadOnly,acceptsWith,Option.isNone_iff_eq_none.mp leaf,yes]
+  simp [acceptsReadOnly,acceptsWith,withGrant,withGrants,Option.isNone_iff_eq_none.mp leaf,through,spec,readOnly,live,all]
 
 /-- A batch of inspections shares procedure lookup and forwarding evidence. -/
 structure Reader (p : Checked) where

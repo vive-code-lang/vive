@@ -32,28 +32,14 @@ private theorem direct_permits {i ins} (safe : ScalarInputs.keeps i ins) : Kind.
   · exact ScalarInputs.direct_keeps safe
   · trivial
 
-theorem Check.accepts (h : Check grants q i active) : Accepts q i active := by
-  unfold Accepts
-  by_cases native : q.decl.nativeLeaf.isSome
-  · rw [if_pos native]
-    have ordinary (r : Body q i active) : Promise q.decl i := by
-      have kept := r.1
-      rw [ScalarInputs.eligible,if_pos native,Bool.and_eq_true] at kept
-      unfold Promise
-      split
-      · rename_i w e
-        simpa [ScalarInputs.linkedReads?,e] using kept.2
-      · exact kept.1
-    unfold Check at h
-    split at h
-    · exact ordinary h
-    · rename_i w source
-      split at h
-      · simpa [Promise,(provider_iff _).mp source] using h
-      · exact ordinary h
-  · rw [if_neg native]
-    have e : q.decl.nativeLeaf = none := by cases eq : q.decl.nativeLeaf <;> simp_all
-    simpa [Check,provider?,e] using h
+theorem Check.accepts (h : Check true q i active) : Accepts q i active := by
+  unfold Check provider? at h
+  unfold Accepts Promise
+  cases e : q.decl.nativeLeaf
+  · simpa [e] using h
+  rename_i w
+  cases w <;> simp only [e,Option.isSome_some,if_true] at h ⊢
+  all_goals first | exact h | simpa [ScalarInputs.eligible,e] using h.1
 
 theorem Obligations.body (h : Obligations g active) (member : active (n,i)) (found : g.findProc? n = some q) :
     Accepts q i active := by
@@ -70,7 +56,7 @@ theorem Obligations.linked (h : Obligations g active) (member : active (n,i))
 private theorem one (found : g.findProc? n = some q) (test : Accepts q i (· = (n,i))) : Assured g (n,i) :=
   ⟨(· = (n,i)),rfl,fun _ a => a.symm ▸ ⟨q,found,test⟩⟩
 
-theorem recursive (h : checked g mode k) : Assured g k := by
+theorem recursive (h : checked g true k) : Assured g k := by
   obtain ⟨head,all⟩ := checked_iff.mp h
   refine ⟨(· ∈ ScalarInputs.forwardingPlan g k),head,fun j active => ?_⟩
   obtain ⟨q,proc,ok⟩ := all j active
@@ -90,11 +76,10 @@ theorem obligations (ok : ScalarInputs.acceptsReadOnly g q i) (lookup : g.findPr
     cases w <;> simp_all [Accepts,Promise]
   · rename_i e
     rw [key] at ok
-    rcases ok with d|r|r
+    rcases ok with d|r
     · apply one lookup
       rw [Accepts,e]
       exact ⟨d.2.1,fun _ m => direct_permits (d.2.2 _ m)⟩
-    · exact recursive r
     · exact recursive r
 
 /-- Reusing a scalar permission at an unreachable call is justified by

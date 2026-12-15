@@ -90,7 +90,8 @@ private theorem rows_eq (q : CheckedProc) (has : Formal → Bool) (i) :
     disqualifies. Eligible inputs use the native planner's call rules. -/
 private def indexedWorker (q : CheckedProc) : Worker :=
   let uses := Analysis.groupRows (q.code.toList.flatMap calls) id
-  { follow := fun i => uses.getD i [], valid := admitted (rows q) }
+  let valid := withGrants q q.decl.args.length (fun has _ => has) fun _ => admitted (rows q)
+  { follow := fun i => uses.getD i [], valid }
 
 /-- Materialize only the procedures visited by the forwarding search. -/
 abbrev Index := Std.HashMap String (Thunk Worker)
@@ -121,11 +122,15 @@ private theorem visit_eq (p : Checked) : (prepare p).visit = visit (Forwarding.i
     Analysis.groupRows_eq,List.map_id,next_all]
 
 private theorem validate_eq (p : Checked) (xs : List Formal) :
-    (prepare p).validate xs.contains = (fun k => validates p xs k (Forwarding.indexed p)) := by
+    (prepare p).validate xs.contains = validatesWith (.indexed p) withGrant xs.contains := by
   funext k
-  rw [Index.validate,validates,validatesWith,lookup_eq]
+  rw [Index.validate,validatesWith,lookup_eq]
   cases (Forwarding.indexed p).find? k.1 <;> try rfl
-  simp only [Option.map,Option.any_some,indexedWorker,rows_eq,permits]
+  simp only [Option.map,Option.any_some,indexedWorker,withGrant,withGrants,Analysis.withMembers]
+  split
+  · rename_i w hit
+    simp only [hit]
+  simp only [rows_eq]
 
 def Index.plan (idx : Index) (ctx : Forwarding p) (key : Formal) :=
   (Frontier.closure ctx idx.visit key).1
@@ -136,14 +141,14 @@ theorem plan_eq (p : Checked) (key : Formal) :
   rw [visit_eq]
   rfl
 
-def Index.preserves (idx : Index) (p : Checked) (ctx : Forwarding p) (q : CheckedProc) (i : Nat) :=
+def Index.authorizes (idx : Index) (p : Checked) (ctx : Forwarding p) (q : CheckedProc) (i : Nat) :=
   let key := (q.decl.name,i)
   (Frontier.withPlan ctx idx.visit key fun xs has => has key && xs.all (idx.validate has)) ||
     ((ctx.specializations q.decl.name).isEmpty && readOnly q i)
 
-theorem preserves_eq (p : Checked) (q : CheckedProc) (i : Nat) :
-    (prepare p).preserves p (.indexed p) q i = preserves p q i (.indexed p) := by
-  simp only [Index.preserves,Frontier.withPlan,visit_eq,validate_eq,preserves,Id.run,pure]
+theorem authorizes_eq (p : Checked) (q : CheckedProc) (i : Nat) :
+    (prepare p).authorizes p (.indexed p) q i = through (.indexed p) q i (validatesWith (.indexed p) withGrant) := by
+  simp only [Index.authorizes,Frontier.withPlan,visit_eq,validate_eq,through]
   exact Bool.or_comm _ _
 
 end Forwarded
