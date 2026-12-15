@@ -92,9 +92,10 @@ def Recorded (g : Env) (q : CheckedProc) (pc : Nat) (s : Point) : Prop :=
 instance : Decidable (Recorded g q pc s) := by
   letI := decideParents s.frame.size
   unfold Recorded CheckedProc.occupiedAt Env.ty Env.slot
-  generalize q.unwindAt pc = unwind
+  -- Check whether the slot can need unwinding before looking up its type.
+  simp only [and_comm (a := Ty.owns _)]
   generalize q.occupancy[pc]? = mask
-  cases unwind
+  cases q.unwindAt pc
   case' nil => simp only [List.nodup_nil,List.not_mem_nil,false_iff,false_implies,implies_true,true_and]
   case' cons i rest =>
     let owners := indexedMembers (i :: rest).length (i :: rest)
