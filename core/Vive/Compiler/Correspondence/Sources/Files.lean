@@ -42,11 +42,14 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
     return {ls with children,inherited := ← inherited names (← src.declarations.get).program}
   let lexical := fun file => (files.preparedFrames.getD file {}).localScope (files.frameImports.getD file {})
   let scope := fun file _ => do return (lexical file,← layouts.get)
-  let docs := indexDocuments files.texts fun file text =>
-    let prepared := files.preparedFrames.getD file {}
+  let docs := indexDocuments files.texts fun file text => do
+    let imports := files.frameImports.getD file {}
+    let prepared ← files.preparedFrames[file]? <|> do
+      guard (!files.names.contains file)
+      (Source.standaloneFrame text (some file) imports).toOption
     if prepared.headers.isEmpty then none else
       let snapshot := Surface.Package.FramedText.ofFile text prepared (files.names.getD file {})
-      some (LogicalSource.prepare layouts (lexical file) file snapshot)
+      some (LogicalSource.prepare layouts (prepared.localScope imports) file snapshot)
   Catalog.ofProgram p (tables := tables) (scope := scope) fun proc => do
     if ← declaredProvider layouts names p proc then return none
     if Frame.providerForwarder p proc then return none
