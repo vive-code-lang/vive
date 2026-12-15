@@ -113,7 +113,7 @@ private def CCall.check (abi : CCall) (d : Proc) (records : List Record) : Resul
   let frame ← abi.frame inputs outputs
   for a in frame.arguments do
     if let some (hint,s) := a.input? then
-      unless hint.accepts (if editsInput d s then methodParam (s.ty, .edit) else param s) do
+      unless hint.accepts (if editsInput d s then methodParam (s.ty, .edit) else param s.ty s.live) do
         throw s!"'{s.name}': incompatible C pointer hint"
     if let .cell ty (some s) .. := a then
       if editsInput d s then throw "an inout cell copies a value input"

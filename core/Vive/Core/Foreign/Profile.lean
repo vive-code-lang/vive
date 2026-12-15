@@ -19,7 +19,7 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := [])
       throw "foreign byte inputs must remain live on both exits"
   else if (d.nativeLeaf matches some (.assembly _)) && !assemblyInteger s.ty && !assemblyView s.ty then
     throw "assembly leaves admit only unrestricted integers, byte views and read-only slices"
-  let shape := param s (recordOutput? records d s)
+  let shape := param s.ty s.live (recordOutput? records d s)
   if shape matches .objectRef _ | .objectSlice _ then
     unless d.foreignMode.borrowsBytes do throw "foreign object loans require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do

@@ -245,7 +245,7 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
       out ++ (if slot.1 matches .ref _ then ".read" else ".") ++ toString i
   let guard_ := interfaceKey identity methods
   let owners := slotDeclarations slots fun slot =>
-    if Foreign.takesOwner find slot || Foreign.givesOwner find slot then some slot.1 else none
+    if Foreign.transfersOwner find slot then some slot.1 else none
   let plain := HostABI.bufferVisibility records l owners
   let shared := if owners.isEmpty then [] else
     let objects := owners.filter (fun t => !Foreign.isStore t)
@@ -261,8 +261,7 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
       some (HostABI.Snapshot.forward l t (slot.2 == .edit))
     else (Foreign.receiverStore? slot).map fun t => "struct " ++ HostABI.stateCarrier t ++ ";"
   let forward := slotDeclarations slots fun slot =>
-    if Foreign.takesOwner find slot then HostABI.transferDeclaration? plain l slot.1
-    else if Foreign.givesOwner find slot then HostABI.transferDeclaration? plain l slot.1 true
+    if Foreign.transfersOwner find slot then HostABI.transferDeclaration? plain l slot.1 (slot.2 == .output)
     else (loan slot).map fun text => (text,[])
   -- Two headers can expose different names for one canonical table.
   -- Its carriers have their own guards. Keep their aliases visible in both.

@@ -197,8 +197,8 @@ def transferDeclaration? (plain : Thunk {get // get = ObjectShape.plainElement r
     typedefs can collide with function names. Transfers issue complete handles. -/
 private def slotSymbols (l : Layout) (find : String → Option Record) (slot : Ty × MethodMode) : List String :=
   let t := slot.1
-  let take := Foreign.takesOwner find slot
-  if take || Foreign.givesOwner find slot then
+  if Foreign.transfersOwner find slot then
+    let take := slot.2 == .input
     let state := if Foreign.isStore t then [] else Snapshot.symbols l t true
     if take || (t matches .buf _) then
       state ++ (t :: transferAliases l t).map (if take then transferName else ownerResultName)

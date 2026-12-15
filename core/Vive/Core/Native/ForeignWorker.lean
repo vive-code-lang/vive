@@ -168,7 +168,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let roles := slots.map fun s =>
     if indirect then Foreign.tableParam find (s.ty,s.methodMode)
     else if Foreign.editsInput e.proc.decl s then Foreign.methodParam (s.ty, .edit)
-    else Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
+    else Foreign.param s.ty s.live (Foreign.recordOutput? records e.proc.decl s)
   let lends := if indirect then slots.map (Foreign.editsOwner find) else #[]
   let stores := if indirect then args.filter (fun (_,i) => lends[i]!) else []
   let loan := fun i => arg i ++ "_loan"

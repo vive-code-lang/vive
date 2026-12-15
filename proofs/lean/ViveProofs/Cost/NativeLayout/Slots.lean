@@ -162,10 +162,10 @@ theorem reader_input {index : RecordIndex rs} (ok : Foreign.checkProfile d rs = 
   have edit : Foreign.editsOwner index.val s = false := by rw [Foreign.editsOwner,mode]; rfl
   have proc := scoped_param ok table borrows arg
   simp only [Foreign.checkScopedParam,table,ref,mode,Foreign.takesOwner,Foreign.givesOwner,
-    Foreign.receiverLoan?,Ty.isBorrowed,Bool.true_and,Bool.not_true,Bool.and_false,Bool.false_and,
+    Foreign.transfersOwner,Foreign.isStore,Foreign.receiverLoan?,Bool.true_and,Bool.and_false,
     Option.isSome_none,Bool.false_eq_true,↓reduceIte] at proc
   obtain ⟨_,checked,_⟩ := bind_ok proc
-  simp only [Foreign.checkedParam,ref,Ty.isByteView,Ty.byteCarrier,Foreign.param,table,borrows,Bool.and_false,
+  simp only [Foreign.checkedParam,ref,Ty.isByteView,Ty.byteCarrier,Foreign.param,table,borrows,
     Bool.false_and,Bool.false_eq_true,↓reduceIte,pure_bind] at checked
   split at checked <;> try contradiction
   rename_i retained
@@ -189,11 +189,11 @@ theorem input_transfer (find : String → Option Record) (slot : Ty × MethodMod
   · rename_i _ h
     unfold Foreign.readerInput? at h
     split at h
-    · simp [Foreign.takesOwner,Ty.isBorrowed]
+    · change _ ↔ false = true ∧ _; simp
     · contradiction
   · split
-    · simp_all
-    · split <;> simp_all [no_transfer]
+    · split <;> simp_all [Foreign.takesOwner]
+    · simp_all [Foreign.takesOwner,no_transfer]
 
 /-- An open method takes a live owner. Its caller records a vacant
     actual on both success and refusal. -/
@@ -235,10 +235,13 @@ theorem given_owner {index : RecordIndex rs} (ok : Foreign.checkProfile d rs = .
     (formal : Typing.InputLaw source d s) (outcome : Bool) :
     s.origins = none ∧ s.live = false ∧ d.liveOnExit outcome s = outcome ∧
       Typing.capture g d args i s outcome = some (if outcome then .live else .vacant) := by
-  obtain ⟨output,plain⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp given).1
+  obtain ⟨output,owner⟩ := Bool.and_eq_true_iff.mp given
   have noTake : Foreign.takesOwner index.val (s.ty,s.methodMode) = false := by
     cases h : s.methodMode <;> rw [h] at output <;> first | rfl | contradiction
-  have value : s.ty.isBorrowed = false := by simpa using plain
+  have value : s.ty.isBorrowed = false := by
+    obtain ⟨_,owned⟩ := Bool.and_eq_true_iff.mp owner
+    generalize s.ty = ty at owned ⊢
+    cases ty <;> first | rfl | contradiction
   have checked_ := scoped_param ok table borrows arg
   rw [index.lookup_eq] at noTake given
   simp only [Foreign.checkScopedParam,table,noTake,given,Bool.true_and,Bool.false_eq_true,↓reduceIte] at checked_

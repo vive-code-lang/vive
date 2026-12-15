@@ -45,16 +45,16 @@ def recordOutput? (records : List Record) (d : Proc) (s : Slot) : Option (List S
     !r.fields.isEmpty && r.fields.all (·.ty == .word))
   return r.fields.map (·.name)
 
-def param (s : Slot) (recordResult : Option (List String) := none) : Param :=
-  match s.ty.byteCarrier, recordResult with
-  | .buf _, _ => if s.live then .bufferIn else .bufferOut
+def param (t : Ty) (live : Bool) (recordResult : Option (List String) := none) : Param :=
+  match t.byteCarrier, recordResult with
+  | .buf _, _ => if live then .bufferIn else .bufferOut
   | .bytes, _ => .readBytes
   | .mutbytes, _ => .writeBytes
   | .named _ _, some fields => .recordOut fields
-  | .word, _ => if s.live then .wordIn else .wordOut
+  | .word, _ => if live then .wordIn else .wordOut
   | .ref e, _ => .objectRef e
   | .slice e, _ => .objectSlice e
-  | ty, _ => if s.live then .objectIn ty else .objectOut ty
+  | ty, _ => if live then .objectIn ty else .objectOut ty
 
 /-- A table can publish a shared pointer into its receiver or a range of
     such objects. The checked method supplies the lender and the exit. -/
@@ -79,11 +79,13 @@ def privateObject (find : String → Option Record) : Ty → Bool
   | .array _ e => privateObject find e
   | t => !t.isScalar
 
+@[inline] private def privateAggregate (find : String → Option Record) (t : Ty) :=
+  (t matches .named .. | .array ..) && privateObject find t
+
 /-- The concrete table may own an aggregate directly or lend it to a caller. -/
 def privateCarrier? (find : String → Option Record) (slot : Ty × MethodMode) : Option Ty :=
   let t := slot.1.referent
-  let aggregate := if slot.2 == .edit then slot.1 matches .named .. else t matches .named .. | .array ..
-  if aggregate && privateObject find t then some t else none
+  if (slot.2 != .edit || slot.1 matches .named ..) && privateAggregate find t then some t else none
 
 /-- A reference to a private mobile value travels in its typed reader. -/
 def readerInput? (find : String → Option Record) (slot : Ty × MethodMode) : Option Ty :=
@@ -106,11 +108,15 @@ def editsOwner (find : String → Option Record) (s : Slot) : Bool :=
 private def hostOwner? (find : String → Option Record) (slot : Ty × MethodMode) : Option Ty :=
   transferStore? slot <|> receiverStore? slot <|> privateCarrier? find slot
 
+/-- A store or private aggregate travels by value with its disposer. -/
+def transfersOwner (find : String → Option Record) (slot : Ty × MethodMode) :=
+  slot.2 != .edit && (isStore slot.1 || privateAggregate find slot.1)
+
 def takesOwner (find : String → Option Record) (slot : Ty × MethodMode) : Bool :=
-  slot.2 == .input && !slot.1.isBorrowed && (hostOwner? find slot).isSome
+  slot.2 == .input && transfersOwner find slot
 
 def givesOwner (find : String → Option Record) (slot : Ty × MethodMode) : Bool :=
-  slot.2 == .output && !slot.1.isBorrowed && (hostOwner? find slot).isSome
+  slot.2 == .output && transfersOwner find slot
 
 /-- A scoped input only needs the disposer identity. Calls that lend
     or transfer ownership keep their package-local adapter. -/
@@ -129,13 +135,13 @@ def methodParam : Ty × MethodMode → Param
   | (.view true t, .edit) => .objectView t
   | (ty, .edit) => .objectEdit ty
   | (ty, .output) => if ty == .word then .wordOut else .objectOut ty
-  | (ty, .input) => param {name := "", ty, live := true}
+  | (ty, .input) => param ty true
 
 /-- Only an open table can transfer these owners. -/
 def tableParam (find : String → Option Record) (slot : Ty × MethodMode) : Param :=
   if let some t := readerInput? find slot then .ownerRead t
-  else if takesOwner find slot then .ownerIn slot.1
-  else if givesOwner find slot then .ownerOut slot.1
+  else if transfersOwner find slot then
+    if slot.2 == .input then .ownerIn slot.1 else .ownerOut slot.1
   else methodParam slot
 
 /-- Name the fields of a sealed native allocation in its owning module.
