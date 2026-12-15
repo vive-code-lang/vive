@@ -582,6 +582,10 @@ contracts used in generated headers or closures, in order of use.
 A closure can receive `:=`, `=>` or its heading through syntax inputs.
 A default heading retains its earlier inputs and the types and
 signatures from the file that supplied them.
+For stored closures, `methods` lists each selected interface method
+once in order of first use. An open selector includes its matching
+interfaces in name order. The method’s roles and declarations referenced
+by interface type arguments contribute to the fingerprint.
 A generated worker that inherits a whole signature distinguishes
 declared types from parameters using the same names as the signature.
 A generic worker that splices an input group also publishes its

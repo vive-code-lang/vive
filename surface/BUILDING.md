@@ -545,6 +545,8 @@ for the written heading in `patterns`. For `f{tail} name(..Inputs)` with
 `tail=n`, the `signatures` list also describes `Inputs`. For `f bind worker arrow n` with
 `syntax worker=fn:Read`, supplying `:=` and `=>` makes `f` a local
 function. Look for `Read` in `signatures` even across a helper call.
+For `using f:Reader := fn => n`, check the template’s `methods`
+for the inputs and exits that `Reader` supplies.
 For a worker declared as `fn name:Sig`, compare the worker in
 `headers` with `Sig` in `signatures`. If `Sig<T>` uses
 `firm.Item` and you import `Item as T`, both show `firm.Item`

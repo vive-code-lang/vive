@@ -4317,6 +4317,8 @@ changing the default in a private `signature Args(n:word=3)` changes
 the report for a family that declares `fn name(..Args):word => n`.
 If a fragment passes `Args` or a heading such as `fn(..Args):word`
 to a helper, the report follows the signature in the supplying file.
+For a stored closure such as `using f:Read<T> := fn => x`, check
+`methods` for the interface’s method and the type inventory for `T`.
 A declaration family’s `headers` lists worker headings and signatures the reader
 can resolve with parameter names as placeholders. For example,
 removing the default in `pub fn {name}(n:word=3):word` changes that

@@ -133,6 +133,7 @@ private structure Reads extends Generated where
   clauses : Std.HashMap Origin (Option Scopes) := {}
   cells : Constants := []
   signatures : Array Selection := #[]
+  methods : Array (String × String) := #[]
   /-- A projected visit can replace these headings before their types are needed. -/
   types : List (Thunk (List TypeSelection)) := []
   layouts : List String := []
@@ -346,6 +347,9 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
       let refs := boundTypes args word fun n =>
         if n.contains '{' then composedName site args n else fixedName site args n
       {a with refs? := some refs} else value
+  let value := if word.front == ':' && word != ":=" then
+    (fixedName site args (word.drop 1)).map fun a => {a with text := ":" ++ a.text,refs? := some a.refs}
+    else value
   let value := match workerText? args word with
     | none => value
     | some text =>
@@ -2122,6 +2126,17 @@ private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
     headingTypes owner b (Thunk.mk fun _ => markers inputs) inputs none (fun _ => false) ⟨text,.pure text⟩ name types
   modify fun r => {r with signatures := r.signatures ++ uses.getD #[], types := refs :: r.types}
 
+/-- A stored worker can inherit both exits from its single-method interface. -/
+private def storedMethod (b : Review) (site : Origin) (inputs : Thunk Captured)
+    (loops : List Frame.Family) (ty : String) : StateM Reads Unit := do
+  let read := fun (args : Thunk Captured) term => (fixedArgument b site args.get false term).toList
+  for arg in fromLoops read inputs loops ty do
+    let some (file,name) := arg.refs.head? | continue
+    let keys := choices (Source.labelPath name) fun _ => (b.names file).protocols.keys.toArray
+    let methods := (keys.qsort (· < ·)).map (file,·)
+    let types := Thunk.mk fun _ => nominalMatches b.providers arg
+    modify fun r => {r with methods := r.methods ++ methods,types := types :: r.types}
+
 private structure Region where
   env : Source.Headers.Scope := {}
   inputs : Captured := {}
@@ -2197,16 +2212,17 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let lexical := if passed?.isNone then links else links.map fun values =>
     values.filterMap fun key a => if a.argument then some ({text := key,kind := a.kind} : Link) else none
   let groups := b.inputs?.isSome && (!passed.isEmpty || !(scope.imports.definitions.getD f.file {}).isEmpty)
-  let mut owner := if needed && (f.body.any (·.contains ':') ||
-    f.parameters.any (fun p => p.default?.any (·.contains ':'))) then b.providers f.file else {}
+  let annotated := f.body.any (·.contains ':') || f.parameters.any (fun p => p.default?.any (·.contains ':'))
+  let mut owner := if needed && annotated then b.providers f.file else {}
   -- Without defaults, a literal annotation must contain the first letter
   -- of a defining name. Avoid lexing unrelated template bodies.
   if !owner.isEmpty && !f.parameters.any (·.default?.isSome) then
     let initials := (owner.bindings.keys.map (·.front)).eraseDups
     unless f.body.any (fun row => initials.any row.contains ||
         (f.statements && Frame.FamilyDirective.starts row.toSubstring.trimLeft "static")) do owner := {}
-  let typed := !owner.isEmpty || needed && passed.values.any fun v => v.any fun a =>
-    !(b.providers a.site.1).isEmpty || a.refs?.any (·.any fun (file,_) => !(b.providers file).isEmpty)
+  let typed := !owner.isEmpty || !(b.names f.file).protocols.isEmpty || passed.values.any fun v => v.any fun a =>
+    !(b.names a.site.1).protocols.isEmpty ||
+    needed && (!(b.providers a.site.1).isEmpty || a.refs?.any (·.any fun (file,_) => !(b.providers file).isEmpty))
   let candidate := fun (row : Substring) =>
     let row := row.trimLeft
     let starts := Frame.FamilyDirective.starts row
@@ -2586,7 +2602,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     -- An emitted heading may have a public or a public policy prefix.
     for n in [:(if top then min 3 ts.size else workers.size)] do
       let closure := !top
-      let (i,words) := if closure then workers[n]! else (n,ts)
+      let (op,i,words) := if closure then workers[n]! else (0,n,ts)
       let head := words[i]!
       if closure then
         if let some arg := argument? local_ (selectorName head) then
@@ -2603,6 +2619,19 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let some head := if literal then some head else
           (choose i (if closure then #["fn"] else headerForms)).map fun form => {head with text := form}
         | continue
+      if closure then
+        if op > 1 then
+          let operand := selectorName words[op-1]!
+          if (argument? local_ operand).any (·.text.front == ':') then
+            storedMethod b f.definitionId typeInputs (headerLoops j) operand
+          else
+            let place := if words[1]!.text != ":" && (choose 0 #["using"]).isSome then
+              Frame.Logical.Layout.Line.usingName words 0 else 0
+            if place+2 < op && (choose (place+1) #[":"]).isSome then
+              let ty := Frame.DeclarationFamily.tokenText {path := f.file,tokens := words,pos := place+2} op
+              storedMethod b f.definitionId typeInputs (headerLoops j) ty
+        -- A bare worker has only its supplied heading or stored method.
+        if tail[0]?.any (fun t => t.text matches "=>" | "<eof>") then continue
       let pre := if closure then #[head,head.toSite.token "_"] else #[head]
       let policy := i == 2 && ts[0]!.text == "pub" && ts[1]!.text == "policy"
       let public_ := policy || (i == 1 && ts[0]!.text == "pub")
@@ -2786,6 +2815,15 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
         let data := if use.varies then contract.data.setObjVal! "name" (toJson use.name) else contract.data
         signatures := signatures.push data
       unless signatures.isEmpty do row := row.setObjVal! "signatures" (.arr signatures)
+      let mut methods := #[]
+      for (owner,key) in reads.methods.toList.eraseDups do
+        let calls := (files.frameImports.getD owner {}).calls
+        let some (name,call) := calls.firstTarget? key calls.definitions[owner]? | continue
+        let shape := frameSignatureInfo calls name call display.get labels
+        let member := call.frame.member.get!.name
+        methods := methods.push <| Json.mkObj <| [("interface",toJson key),("name",toJson member)] ++ shape.roles
+        types := (typeRoots (frameTypes call.frame true)).filter (!call.typeParams.contains ·) ++ types
+      unless methods.isEmpty do row := row.setObjVal! "methods" (.arr methods)
       let (generated,captured) := reads.toGenerated.report row f (display?.getD {}) labels
       types := captured ++ types
       row := addExpansions generated reads.expansions

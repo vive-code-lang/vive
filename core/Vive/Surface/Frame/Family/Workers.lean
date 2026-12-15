@@ -70,6 +70,7 @@ private structure Head where
   conditions : List WorkerCondition
   roles : Std.HashSet String
   types : Std.HashSet Nat
+  binding : Nat
   words : Array Token
 
 @[inline] private def input (bound : String → Bool) (name : String) :=
@@ -114,7 +115,7 @@ private def atKeyword (candidate : String → Bool)
     let binds (name : String) := candidate name || paired &&
       (name == Family.roleKey opener || name == Family.roleKey ts[head]!.text)
     let roles := (names.map (Source.memberName ∘ Token.text)).filter binds
-    return ⟨head,conditions,.ofList roles,.ofList types,ts⟩
+    return ⟨head,conditions,.ofList roles,.ofList types,op,ts⟩
   if !moved then return (read first).toList
   let second := (read (first+1)).toList
   if choice?.isNone then return second
@@ -162,12 +163,12 @@ private def workerHeads (candidate : String → Bool) (inputs : Std.HashSet Stri
       heads := workers.map (fun h => {h with conditions := ⟨key,"=>",true⟩ :: h.conditions}) ++ heads
   return heads
 
-/-- A template report reads local headings under the same operator choices as substitution. -/
+/-- Return the binding and keyword positions in each possible heading with its body arrow resolved. -/
 def headings (inputs : Std.HashSet String) (ts : Array Token) (nested : Bool)
-    (allows : String → String → Bool) : Array (Nat × Array Token) :=
+    (allows : String → String → Bool) : Array (Nat × Nat × Array Token) :=
   (workerHeads inputs.contains inputs ts nested).toArray.filterMap fun h => do
     guard (h.conditions.all fun c => !c.present || allows c.key c.token)
-    return (h.start,h.words)
+    return (h.binding,h.start,h.words)
 
 def collect (candidate : String → Bool) (inputs body : Array String)
     (rows : Array (Array Token)) : WorkerSites := Id.run do

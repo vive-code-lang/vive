@@ -568,6 +568,24 @@ pub fragment Build(place dst, syntax bind, syntax arrow, syntax Group=Add, synta
             self.assertNotEqual(review_build(owner.replace('u8', 'u16'))['fingerprint'], api['fingerprint'])
             self.assertEqual(review_build(owner.replace('x +% 1', 'x +% 2')), api)
 
+    def test_stored_worker_inherits_the_selected_private_method(self):
+        source = '''type Lane = u8
+interface Read_A
+  fn get(self:&Self,x:word):word
+interface Read_B
+  fn get(self:&Self,x:Lane):Lane
+pub fragment Build(place dst, syntax bind, syntax tag=A) local f
+  using f:Read_{tag} bind fn => x +% 1
+  dst = word(f.get(255)?)
+'''
+        api = review_build(source)
+        methods = api['templates']['Build']['methods']
+        self.assertEqual([m['parameters'][1]['type'] for m in methods], ['word', 'owner.Lane'])
+        named = source.replace('tag=A)', 'tag=A, syntax method=:Read_{tag})').replace('f:Read_{tag}', 'f method')
+        self.assertEqual(review_build(named)['templates']['Build']['methods'], methods)
+        self.assertNotEqual(review_build(source.replace('u8', 'u16'))['fingerprint'], api['fingerprint'])
+        self.assertEqual(review_build(source.replace('x +% 1', 'x +% 2')), api)
+
     def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
         owner = """type Hidden = u8
 frame State value:Hidden
