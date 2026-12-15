@@ -129,77 +129,106 @@ private structure InlineCall where
   args : List Nat
   fixed : Array Bool
 
-/-- Single-use callees can inherit a target or a fixed view extent
-    without duplicating a body. Expose a fixed extent before the native
-    compiler simplifies loop exits, even in a build without target clones. -/
+private inductive InlineUses where
+  | single (whole : Bool)
+  | repeated (remaining : Nat)
+  | shared
+
+private structure InlineScan where
+  uses : Std.HashMap String InlineUses := {}
+  adapters : Std.HashMap String (Array Bool) := {}
+  indexed : Std.HashSet String := {}
+  calls : List InlineCall := []
+  lengths : List Nat := []
+  selected : Std.HashSet Nat := {}
+  places : Std.HashSet Nat := {}
+
+/-- Expose known extents along single-use calls. In a standalone program
+    a shared worker can also specialize if all sites pass whole fixed views. -/
 private def inlineChildren (workers : List WorkerPlan) (roots : List String) (isEntry : String → Bool)
     (program : Bool) :
     Std.HashMap String InlineRoot := Id.run do
   if workers.tail.isEmpty then return {}
-  let mut edges : Std.HashMap String (List Nat × List InlineCall) := {}
-  let mut seen : Std.HashSet String := {}
-  let mut shared : Std.HashSet String := {}
-  let mut adapters : Std.HashMap String (Array Bool) := {}
+  let mut edges : Std.HashMap String (Emitter × List Nat × List InlineCall) := {}
   let edits := workers.head?.elim [] (·.graph.residentEdits)
   let residents := Std.HashMap.ofList edits
-  let mut indexed : Std.HashSet String := {}
+  let mut sites : InlineScan := {}
   for w in workers do
     if !w.runsBody then continue
     let d := w.proc.decl
-    let mut calls : List InlineCall := []
-    let mut lengths := []
-    let mut selected : Std.HashSet Nat := {}
-    let mut places : Std.HashSet Nat := {}
-    for pc in [:w.proc.code.size] do
-      match w.proc.code[pc]! with
+    sites := {sites with calls := [], lengths := [], selected := {}, places := {}}
+    for h : pc in [:w.proc.code.size] do
+      match w.proc.code[pc] with
       | .step (.borrowCell _ src _) .. =>
-        if !residents.isEmpty then selected := selected.insert src
-      | .step (.len _ src) .. => lengths := src :: lengths
-      | .step (.lend dst _ extent _) .. =>
-        if extent matches .fixed .. | .place _ then places := places.insert dst
+        if !residents.isEmpty then sites := {sites with selected := sites.selected.insert src}
+      | .step (.len _ src) .. =>
+        if !program then sites := {sites with lengths := src :: sites.lengths}
+      | .step (.lend dst _ (.fixed ..) _) .. | .step (.lend dst _ (.place _) _) .. =>
+        sites := {sites with places := sites.places.insert dst}
+      | .step (.openSlice dst _ _ (.lit _)) .. =>
+        if program then sites := {sites with places := sites.places.insert dst}
       | .step (.call name _ args windows) yes no =>
         if let some edit := residents[name]? then
-          if args[edit.root]?.any selected.contains then
-            indexed := indexed.insert name
-        if calls.isEmpty && !d.locals.isEmpty && windows.isEmpty && w.loops.offers.isEmpty &&
+          if args[edit.root]?.any sites.selected.contains then
+            sites := {sites with indexed := sites.indexed.insert name}
+        if sites.calls.isEmpty && !d.locals.isEmpty && windows.isEmpty && w.loops.offers.isEmpty &&
             CallPlacement.propagates w.proc yes no && (CallPlacement.forwardTarget? w.proc true).isSome &&
             w.canSpecialize then
           let copies := args.toArray.map fun i => i >= w.argumentCount && w.slots[i]!.ty.isScalar &&
             !w.fieldHomes.contains i && (w.sharedInput? i).isNone
-          if copies.contains true then adapters := adapters.insert name copies
-        let fixed := if places.isEmpty || (!program && !windows.isEmpty) then #[] else args.toArray.map places.contains
-        if seen.contains name then shared := shared.insert name
-        seen := seen.insert name
-        -- A selected loop can repeat calls in its body. Other program calls
-        -- still have one site and can pass on a fixed view extent.
+          if copies.contains true then sites := {sites with adapters := sites.adapters.insert name copies}
+        let uses := sites.uses.alter name fun prior => some <| match prior,program && windows.isEmpty with
+          | none, whole => .single whole
+          | some (.single true), true => .repeated 2
+          | some (.repeated n), true => .repeated (n+1)
+          | _, _ => .shared
+        -- Count every site, including any that a selected loop can duplicate.
+        sites := {sites with uses}
         if w.loops.offers.isEmpty || (program && !w.bodies.any fun f => f.targets.any (fun t => t.2.covered pc)) then
-          calls := ⟨name,args,fixed⟩ :: calls
+          let fixed := if sites.places.isEmpty || (!program && !windows.isEmpty) then #[]
+            else args.toArray.map sites.places.contains
+          sites := {sites with calls := ⟨name,args,fixed⟩ :: sites.calls}
       | _ => pure ()
-    if let some (name,_) := d.callback then shared := shared.insert name
-    if let some spec := d.byteMap then shared := shared.insert spec.mapper
+    if let some (name,_) := d.callback then sites := {sites with uses := sites.uses.insert name .shared}
+    if let some spec := d.byteMap then sites := {sites with uses := sites.uses.insert spec.mapper .shared}
     if (program || isEntry d.name || d.isPrivate) && w.canSpecialize then
-      edges := edges.insert d.name (lengths,calls)
+      edges := edges.insert d.name (w.toEmitter,sites.lengths,sites.calls)
+  let mut uses := sites.uses
+  let adapters := sites.adapters
+  let indexed := sites.indexed
   let mut chosen : Std.HashMap String InlineRoot := {}
-  for (_,edit) in edits do shared := shared.insert edit.target
+  for (_,edit) in edits do uses := uses.insert edit.target .shared
   for (name,_) in edits do
     -- Let the host compiler reuse a prior selection from this storage.
-    if indexed.contains name && edges.contains name && !shared.contains name then
+    if indexed.contains name && edges.contains name && (uses[name]? matches some (.single _)) then
       chosen := chosen.insert name ⟨name,.resident⟩
-    shared := shared.insert name
+    uses := uses.insert name .shared
   let mut pending : List InlineCall := roots.map fun n => ⟨n,[],#[]⟩
   while true do
     let ⟨name,_,fixed⟩ :: rest := pending | break
     pending := rest
-    if shared.contains name || chosen.contains name then continue
-    if let some (lengths,calls) := edges[name]? then
+    if chosen.contains name then continue
+    if let some (frame,lengths,calls) := edges[name]? then
+      match uses[name]? with
+      | some .shared => continue
+      | some (.repeated remaining) =>
+        -- Require a fixed descriptor by value at every site. Stop here
+        -- so nested shared bodies cannot multiply the inlined work.
+        unless frame.valueInputs.any (fun i => fixed[i]?.getD false) do continue
+        if remaining == 1 then chosen := chosen.insert name ⟨name,.always⟩
+        else uses := uses.insert name (.repeated (remaining-1))
+        continue
+      | _ => pure ()
       -- A program has one entry. Expose its fixed backing storage through
       -- public library calls too, even if the worker delegates the length query.
       let specialized := !fixed.isEmpty && (if program then fixed.contains true
         else lengths.any fun i => fixed[i]?.getD false)
       chosen := chosen.insert name ⟨name, if specialized then .always else .clones⟩
       let calls := if program && specialized then
+        let forward := fun i => fixed[i]?.getD false &&
+          (!(frame.slots[i]!.ty matches .slice _) || frame.supplied.val.contains i)
         calls.map fun c =>
-          let actuals := c.args.toArray.mapIdx fun j i => c.fixed[j]?.getD false || fixed[i]?.getD false
+          let actuals := c.args.toArray.mapIdx fun j i => c.fixed[j]?.getD false || forward i
           {c with fixed := actuals}
         else calls
       pending := calls ++ pending
@@ -210,7 +239,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
     for w in workers do
       let d := w.proc.decl
       let some copies := adapters[d.name]? | continue
-      if shared.contains d.name || isEntry d.name || !w.loops.offers.isEmpty || !w.canSpecialize then continue
+      if !(uses[d.name]? matches some (.single _)) || isEntry d.name || !w.loops.offers.isEmpty || !w.canSpecialize then continue
       let consumes := d.withExitMask true copies.size fun kept =>
         d.args.zipIdx.any fun (s,j) => copies[j]?.getD false && s.live && !kept s.name
       if consumes then chosen := chosen.insert d.name ⟨d.name,.always⟩

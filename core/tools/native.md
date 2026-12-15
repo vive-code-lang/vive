@@ -298,6 +298,13 @@ rule covers fixed arrays and forwarding calls. The capacity check still
 precedes the write, and a refused append leaves the input in place.
 See [blank_samples and mixed_samples](../tests/integration/objects/storage.vive).
 
+In a standalone service or a program built with `nativeC --observe`,
+Vive can request early inlining for a call on fixed storage or an element
+slice of known length. When several sites call the same worker, each must
+pass a whole fixed view by value. This request stops at the shared worker
+and applies only in speed builds. The [natural sort example](../bench/slice-bound-sort/natural-order.vive)
+lends three residents, so the C compiler can simplify both run scans.
+
 Pass deployment CPU and optimization flags to Clang. The [optimizer report](optimizer.md#select-a-stage-or-worker) identifies the loop plans Vive selected before Clang compiled their C. The [floating-point adapter](../runtime/ieee_control.h) handles admission and restoration of the host floating environment.
 
 Write `asm fn swap x:word -> y:word` for a leaf that reads
