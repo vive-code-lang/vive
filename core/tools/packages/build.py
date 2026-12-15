@@ -191,12 +191,12 @@ def declaration_query(packages, images, entry, *, contract):
     needed = symbols("core")
     nominals = symbols("nominals") if contract else set()
     targets = set()
+    templates = symbols("templates")
+    request.update(templates=[], templateBindings=[])
     if contract:
-        request.update(records=[], frames=[], members=[], slices=[])
-        templates = set()
+        request["units"] = []
     else:
-        request.update(headers=[], templates=[], templateBindings=[])
-        templates = symbols("templates")
+        request["headers"] = []
         if entry and "#" in entry:
             path, _, label = entry.rpartition("#")
             file = root.identity + "/" + path
@@ -214,11 +214,17 @@ def declaration_query(packages, images, entry, *, contract):
         if not needed and not templates and not targets and not nominals:
             break
         image = images.header(pkg)
-        if nominals:
-            # A published loan can name a private backing type in a dependency.
-            request["records"].extend(image["records"])
-            if any(r["name"] in nominals for r in image["records"]):
-                request["frames"].extend(d for f in image["headers"] for d in f["declarations"] if not d["procedure"])
+        if contract:
+            unit = dict(headers=[], slices=[], members=[], methods=[], residents=[], records=[])
+            request["units"].append(unit)
+            if templates:
+                # Nested expansions see the defining file's private names and catalogs.
+                unit.update((k, image[k]) for k in unit if k != "residents")
+                request["templates"].extend(image.get("templates", ()))
+                request["templateBindings"].extend(image.get("templateBindings", ()))
+                continue
+            if nominals:
+                unit["records"] = image["records"]
         if templates:
             # Keep every definition of a selected key in this image. The
             # compiler applies the same collision rule on import and query.
@@ -227,7 +233,7 @@ def declaration_query(packages, images, entry, *, contract):
             files = {row["file"] for _, row in rows if row["statements"]}
             request["templateBindings"].extend(s for s in image.get("templateBindings", ()) if s[0] in files)
             templates.difference_update(key for key, _ in rows)
-        if not needed and not targets:
+        if not needed and not targets and not nominals:
             continue
         slices = [s for s in image["slices"] if s["source"]["name"] in needed]
         names = needed.intersection(m["signature"]["name"] for m in image["members"])
@@ -254,15 +260,15 @@ def declaration_query(packages, images, entry, *, contract):
                         targets.remove(d["name"])
                         if d["childWindows"] or d["name"] in adapters:
                             selected.append(m)
-            request["members"].extend(selected)
-            request["slices"].extend(slices)
+            unit.update(members=selected, slices=slices)
         for file in image["headers"]:
             rows = [d for d in file["declarations"]
-                    if d["procedure"] and declaration_name(d["procedure"]["name"]) in names]
-            if contract:
-                request["frames"].extend(rows)
-            elif rows:
-                request["headers"].append((file["frameNames"], rows))
+                    if (declaration_name(d["procedure"]["name"]) in names if d["procedure"] else nominals)]
+            if rows:
+                if contract:
+                    unit["headers"].append(dict(file, declarations=rows))
+                else:
+                    request["headers"].append((file["frameNames"], rows))
         needed.difference_update(names)
     if not contract:
         request["hiddenTypes"] = list(hidden_type_names(packages, images, request))

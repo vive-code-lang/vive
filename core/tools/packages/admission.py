@@ -310,7 +310,7 @@ class PackageReader:
                 full = len(complete) == len(deps)
                 deps = complete
                 continue
-            edges = dependencies.import_edges(result)
+            edges = dependencies.import_edges(result, self.lookup if pkg.contract else None)
             uses, observed = dependencies.observations(result, self.lookup, edges, full, tables)
             for dep in deps:
                 key = "static/" + dep.identity

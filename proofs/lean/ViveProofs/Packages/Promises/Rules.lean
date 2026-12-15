@@ -102,7 +102,7 @@ theorem checkNeeds : Promises.checkNeeds old cur msg = .ok () ↔ Relaxes old cu
     rfl
 
 def Preserves (key : String) (old cur : Json) : Prop := match key with
-  | "frame" | "type" => Frame.Agree cur old
+  | "frame" | "type" | "template" => Frame.Agree cur old
   | "requires" => Relaxes old cur
   | "ownerReads" => OwnerRows old cur
   | "ensures" | "readOnly" => Subset old cur
@@ -154,8 +154,8 @@ private theorem reads (actual : Json) (xs : List (String × Json)) :
   simp only [each]
   exact ⟨fun h n v m => h (n,v) m,fun h ⟨n,v⟩ => h n v⟩
 
-theorem check : Promises.check u expected types = .ok () ↔
-    ∃ actual, Promises.describe u (some (names expected)) types = .ok actual ∧ Contract expected actual := by
+theorem check : Promises.check u expected declarations = .ok () ↔
+    ∃ actual, Promises.describe u (some (names expected)) declarations = .ok actual ∧ Contract expected actual := by
   constructor
   · intro ok
     obtain ⟨xs,promises,more⟩ := Result.bind_ok ok

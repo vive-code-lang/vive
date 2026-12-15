@@ -36,19 +36,29 @@ class Scope:
         return False
 
 
-def import_edges(product):
+def import_edges(product, review=None):
     """An opaque call ends at its frame. Open definitions keep their callees."""
     image = product["image"]
     edges = {"type/" + n for n in product["interfaceTypes"]}
     # A reexport may be the only reference to its defining package.
     own = {m["signature"]["name"] for m in image["members"]}
     scopes = [scope for _, scope in product.get("templateBindings", ())]
-    for module in [*product["logical"].values(), *scopes]:
+    scopes.extend(product["logical"].values())
+    for module in scopes:
         edges.update("proc/" + n for n in module["core"].values() if n not in own)
         edges.update("proc/" + n for methods in module.get("inherent", {}).values()
                      for n in methods.values() if n not in own)
         edges.update("type/" + n for n in module.get("nominals", {}).values())
-        edges.update("template/" + n for n in module.get("templates", {}).values())
+        for name in module.get("templates", {}).values():
+            key = "template/" + name
+            edges.add(key)
+            # A pinned reexport reads declarations in nested definition scopes too.
+            if review and (form := review(key)):
+                owner = "templateScope/" + form["file"]
+                if owner not in edges and (scope := review(owner)):
+                    edges.add(owner)
+                    scopes.append(scope)
+                    edges.update("impl/" + n for n in scope["core"].values())
     for name, row in image["methods"]:
         edges.add("proc/" + name)
         edges.update("proc/" + n for n in method_targets(row))

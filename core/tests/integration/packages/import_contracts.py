@@ -10,14 +10,16 @@ METHODS = HERE.parents[2] / "bench/static-methods"
 
 
 def nominal_promises(work):
-    source = """pub record Price amount:word=35 derive copy forget
+    source = """pub type Coins = u16
+pub record Price amount:word=35 derive copy forget
 pub variant Choice = Empty | Item row:Price derive copy forget
 pub opaque record Receipt secret:word=1 derive copy forget
 pub fn price():Price => Price(35)
 """
     dep = package(work, "tariff", source)
-    lib = package(work, "billing", "pub import tariff (Price as Row, Choice, Receipt, price)\n", "tariff")
-    client = package(work, "bill", """import billing (Row, price)
+    lib = package(work, "billing", "pub import tariff (Price as Row, Choice, Receipt, Coins, price)\n", "tariff")
+    client = package(work, "bill", """import billing (Row, price, Coins)
+fn cap():Coins => 512
 fn charge(amount:word, fee:word=7):word => amount + fee
 pub fn main():word
   row := price()?
@@ -30,7 +32,8 @@ pub fn main():word
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     assert invoke(client, "run", "--entry", "main")["result"] == 42
     body = dep / "lib.vive"
-    for before, after, key in [("amount:word=35", "amount:word=34", "Row"),
+    for before, after, key in [("Coins = u16", "Coins = u8", "Coins"),
+                               ("amount:word=35", "amount:word=34", "Row"),
                                ("Empty | Item row:Price", "Item row:Price | Empty", "Choice"),
                                ("amount:word=35", "amount:word=35 fee:word=9", "Row")]:
         body.write_text(source.replace(before, after))
@@ -42,6 +45,56 @@ pub fn main():word
     archive = work / "billing.vpkg"
     invoke(lib, "pack", "--body", "*", "-o", archive)
     assert invoke(archive, "contract", "--entry", "Row") == {"Row": promises["Row"]}
+
+
+def template_promises(work):
+    source = """codes Tax = Local=7 Other=9
+fragment Taxed(place dst, static rate, n:word=rate)
+  dst = n
+pub fragment SetFee(place dst, syntax tag=Local)
+  expand Taxed(dst, Tax::{tag})
+pub interface Work
+  fn apply(edit worker:Self)
+pub fragment Bind local worker
+  worker:Work := fn
+    ..body
+frame Pool data:owner n:word old:vacant
+  state ready n data
+pub family Layout name
+  pub frame Wire n:word
+    expose n
+  pub proc name(%Pool.ready)
+    return
+type Width = u16
+pub family Make name Amount=35
+  pub fn name(n:Width):word => Amount + word(n)
+"""
+    provider = package(work, "fees", source)
+    lib = package(work, "invoice", "pub import fees (SetFee as Set, Make, Bind, Layout)\n", "fees")
+    app = package(work, "client_fees", """import invoice (Set, Make)
+instantiate Make base
+pub fn main() -> value:word
+  x := base(u16(0))?
+  expand Set value
+  return x +% value
+""", "invoice")
+    promise = invoke(lib, "contract")
+    (lib / "api.json").write_text(json.dumps(promise))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    assert invoke(app, "run", "--entry", "main")["result"] == 42
+    body = provider / "lib.vive"
+    for old, new, name in [("Local=7", "Local=8", "Set"), ("tag=Local", "tag=Other", "Set"),
+                            ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
+                            ("Wire n:word", "Wire n:word m:word", "Layout"),
+                            ("ready n data", "ready n", "Layout"),
+                            ("edit worker:Self", "edit state:Self", "Bind")]:
+        body.write_text(source.replace(old, new))
+        invoke(app, error=name + ".template changed")
+    body.write_text("type Spare = u8\n" + source)
+    archive = work / "invoice.vpkg"
+    invoke(lib, "pack", "-o", archive)
+    assert invoke(archive, "contract", "--entry", "Set") == {"Set": promise["Set"]}
 
 
 def integer_bounds(work):
@@ -2006,4 +2059,4 @@ if __name__ == "__main__":
         forwarded_role, forwarded_scalar, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, positional_loans,
-        export_promises, exposed_frame, review_shapes, nominal_promises)
+        export_promises, exposed_frame, review_shapes, nominal_promises, template_promises)

@@ -2739,7 +2739,8 @@ private def declaredTypes (files : Source.Files) : Thunk Bool :=
 /-- Both file and package views use the defining header reader. The package
     contract keeps canonical identities. File queries display lexical names. -/
 def templateFacts (files : Source.Files) (selected : Source.Symbols)
-    (display? : Option Frame.TypeNames := none) (qualified : Frame.TypeBindings := {}) : Except String (Json × List String) := do
+    (display? : Option Frame.TypeNames := none) (qualified : Frame.TypeBindings := {})
+    (close : Json → List String → Json := fun row _ => row) : Except String (Json × List String) := do
   if selected.isEmpty then return (Json.mkObj [],[])
   let display : Thunk Frame.TypeNames := .pure (display?.getD {})
   let spell := display?.elim id (·.resolve)
@@ -2749,7 +2750,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
   let available := Thunk.mk fun _ => Std.HashSet.ofList <| files.families.values.flatMap fun m =>
     m.values.map (·.definitionId)
   let mut facts : Std.HashMap String Json := {}
-  let mut types := []
+  let mut allTypes := []
   for (file,names) in files.names do
     if names.own.templates.isEmpty then continue
     let owner? := files.preambles[file]?.bind (·.owner?) <|> (_root_.System.FilePath.mk file).fileStem
@@ -2767,7 +2768,7 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       unless wanted.contains symbol do continue
       let some f := defs[name]? <|> groups[name]? | continue
       let schema ← templateSchema f display (defining := names.nominals) (labels := labels)
-      types := schema.types ++ types
+      let mut types := schema.types
       let mut row := schema.data.setObjVal! "arithmetic" (toJson f.arithmetic.text)
       if display?.isNone then row := row.setObjVal! "name" (toJson symbol)
       if f.assembly || display?.isNone then row := row.setObjVal! "assembly" (toJson f.assembly)
@@ -2844,8 +2845,9 @@ def templateFacts (files : Source.Files) (selected : Source.Symbols)
       unless f.roles.isEmpty do
         row := row.setObjVal! "roles" (roleFacts roles spell)
         types := roles.defaultType.toList ++ roles.named.values ++ types
-      facts := facts.insert symbol row
+      facts := facts.insert symbol (close row types)
+      allTypes := types ++ allTypes
   let rows := selected.toList.filterMap fun (name,id) => facts[id]?.map (name,·)
-  return (Json.mkObj rows,typeRoots (Analysis.unique types))
+  return (Json.mkObj rows,typeRoots (Analysis.unique allTypes))
 
 end Vive.Surface.Driver

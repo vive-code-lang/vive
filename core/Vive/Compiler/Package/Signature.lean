@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Scope
-import Vive.Compiler.Package.Promises.Nominal
+import Vive.Compiler.Package.Promises.Declarations
 import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Compiler.Package
@@ -11,26 +11,22 @@ open Lean Core
 structure DeclarationRequest where
   identity : String
   logical : Json
+  templates : Surface.Package.Templates
+  templateBindings : Surface.Package.TemplateBindings
   entry : Option String := none
   deriving FromJson
 
 structure ContractRequest extends DeclarationRequest where
-  records : List Core.Record
-  frames : List Source.Declaration
-  members : List Member
-  slices : List SliceInterface
+  units : List Unit
   deriving FromJson
 
 def ContractRequest.report (r : ContractRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
-  let publications := Promises.publish r.identity modules r.members r.frames r.slices
-  let types := Promises.nominalRows r.identity modules r.records r.frames
-  Promises.describe publications (r.entry.map fun n => [n]) types
+  let (published,shapes) := Promises.published r.identity modules r.units r.templates r.templateBindings
+  Promises.describe published (r.entry.map fun n => [n]) shapes
 
 structure SignatureRequest extends DeclarationRequest where
   headers : List (List (String × String) × List Source.Declaration)
-  templates : Surface.Package.Templates
-  templateBindings : Surface.Package.TemplateBindings
   hiddenTypes : Option (List (String × String)) := none
   issuer : Option String := none
   caseSlots : Option (List String) := none

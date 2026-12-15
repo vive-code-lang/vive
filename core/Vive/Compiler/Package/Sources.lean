@@ -43,8 +43,8 @@ private structure ImportedHeaders where
   codes : Surface.Frame.Codes
   tables : Surface.Frame.Tables
 
-private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result ImportedHeaders := do
-  let home := identity ++ "/"
+private def ImportedHeaders.read (identity : Option String) (deps : List Unit) : Result ImportedHeaders := do
+  let home := identity.map fun id => (id,id ++ "/")
   let mut frames : Std.HashMap String FrameSyntax.Frame := {}
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut codes : Surface.Frame.Codes := {}
@@ -52,8 +52,9 @@ private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result
   for dep in deps do
     for file in dep.headers do
       -- A bundled dependency can contain modules beyond its manifest roots.
-      if file.file.any (·.startsWith home) then
-        throw s!"a dependency already contains package '{identity}'"
+      if let some (identity,home) := home then
+        if file.file.any (·.startsWith home) then
+          throw s!"a dependency already contains package '{identity}'"
       for d in file.declarations do
         if d.words.head? == some "frame" then
           for f in (← Frontend.Layouts.schema (file.file.getD "") {} d).rev do frames := frames.insert f.key f
@@ -66,6 +67,35 @@ private def ImportedHeaders.read (identity : String) (deps : List Unit) : Result
         for (column,kind) in ← Surface.Frame.CodeColumns.tables d do
           tables := tables.insert column kind
   return ⟨frames,shapes,codes,tables⟩
+
+/-- Restore lexical template scopes from the same declarations used to admit package clients. -/
+def reviewInputs (units : List Unit) (templates : Surface.Package.Templates)
+    (bindings : Surface.Package.TemplateBindings) : Result Source.Files := do
+  let data ← ImportedHeaders.read none units
+  let forms := Std.HashMap.ofList (← readTemplates templates)
+  let archived := Std.HashMap.ofList bindings
+  let calls ← dependencyCalls units true
+  -- Bound targets look up public workers in shared and private workers by their linker ID.
+  let calls := {calls with shared := calls.own,definitions := archived,frames := data.frames,tables.workers := data.tables}
+  let codes := {data.codes with products := Thunk.mk fun _ => Source.Headers.Products.index ⟨data.shapes,calls⟩}
+  let mut owns : Std.HashMap String Source.Symbols := {}
+  for h in units.flatMap (·.headers) do
+    let some file := h.file | continue
+    let types := h.declarations.toList.filterMap fun d =>
+      if let "frame" :: name :: _ := d.words then some (Source.Targets.name name)
+      else Surface.Frame.TypeNames.declared? d
+    owns := owns.insert file (.ofList (types.map fun n => (n,n)))
+  let names : Std.HashMap String Source.FileNames := archived.map fun file ns =>
+    let local_ := ns.templates.filter fun _ key => (forms[key]?).any fun f => f.file == file
+    {toFileExports := ns, own := {templates := local_,nominals := owns.getD file {}}}
+  let families := names.map fun _ ns =>
+    ns.own.templates.filterMap fun _ key => (forms[key]?).filter fun f => f.signature?.isNone
+  let files : Source.Files := {names,families,templateBindings := archived,publicCalls := calls}
+  let types : String → Surface.Frame.TypeNames := fun file => (archived.getD file {}).nominals
+  let headers ← files.headerScopes [] types forms {} (fun file => (names.getD file {}).catalog (.pure codes))
+  let frameImports : _ → Source.FrameInterface := fun file =>
+    {calls,shapes := data.shapes,inputs? := (headers file).inputs?}
+  return {files with readerInputs? := some ⟨headers,{}⟩,frameImports := names.map fun file _ => frameImports file}
 
 /-- Declarations, aliases and explicit import selections all come from
     the file reader. Imported type layouts remain keyed by exact symbol. -/
@@ -167,7 +197,7 @@ def bindSources (r : SourceRequest) (deps : List Unit) (inputs : Surface.Package
   let bindings := r.templateBindings.getD []
   let dependencies ← dependencyCalls deps (!bindings.isEmpty)
   let captured := {captured with templateBindings := .ofList bindings}
-  let imports ← ImportedHeaders.read r.identity deps
+  let imports ← ImportedHeaders.read (some r.identity) deps
   let files ← imports.bind captured ⟨inputs.symbols⟩ dependencies templates retainReaderTypes
   let (files,initial) ← inputs.bindBodies files (inputs.publish files)
   let modules ← boundModules inputs files
