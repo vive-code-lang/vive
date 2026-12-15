@@ -65,6 +65,8 @@ def occupied (records : List Record) (d : Proc) (slot : Slot) (i : Nat) (root : 
       else Fact.store (layout records slot.ty)
     | none => Fact.store (layout records slot.ty)
 
+private def incomingLoan (a : Slot) := a.live && (a.ty matches .ref _ | .slice _)
+
 /-- A borrowed local can name another local. Follow the whole chain to
     an unchanged incoming shared descriptor. A plain value may be
     anchored to the input without storing a projection of it. -/
@@ -76,17 +78,19 @@ private def original (records : List Record) (read : Ordinals d) (s : Live) : Na
       else original records read s fuel next
     | none => do
       let a ← d.args[i]?
-      guard (a.live && (a.ty matches .ref _ | .slice _))
+      guard (incomingLoan a)
       return i
 
 def observed (records : List Record) (d : Proc) (s : Live)
     (read : Ordinals d := .ofArray d d.slots.toArray rfl) : Facts :=
+  let hasRoot := d.args.any incomingLoan
   Array.ofFn fun i : Fin s.size => match s[i].present with
     | none => if s[i] matches .partitioned .. then .vacant else .possible (layout records (read.val i).ty)
     | some false => .vacant
     -- A loan rooted in a temporary retains its shape without claiming
     -- a projection from an immutable entry argument.
-    | some true => occupied records d (read.val i) i (s[i].origin?.bind (original records read s s.size))
+    | some true => occupied records d (read.val i) i
+        (if hasRoot then s[i].origin?.bind (original records read s s.size) else none)
 
 def result (records : List Record) (d : Proc) (ok : Bool) (i : Nat) (arg : Slot) : Fact :=
   if d.liveOnExit ok arg then occupied records d arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)
