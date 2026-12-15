@@ -60,31 +60,34 @@ inductive Scoped (vars : Vars) : List String → Tokens → List (String × Bloc
       (stmt : Item stack ts block after_) (rest : Scoped vars stack after_ blocks) :
       Scoped vars stack (.name l :: .symbol ":" :: ts) ((l,descriptor vars block) :: blocks)
 
-theorem decoded (got : rows vars k stack ts = some result_) : Scoped vars stack ts result_ := by
-  induction k using Nat.strongRecOn generalizing stack ts result_ with
+private theorem scanned (got : rows.go vars rev k stack ts = some result_) :
+    ∃ blocks, Scoped vars stack ts blocks ∧ result_ = rev.reverse ++ blocks := by
+  induction k using Nat.strongRecOn generalizing rev stack ts with
   | ind k ih =>
-    unfold rows at got
+    unfold rows.go at got
     split at got
-    · cases Option.some.inj got; exact .done
-    · exact .close (ih _ (by omega) got)
+    · exact ⟨[],.done,by simpa using (Option.some.inj got).symm⟩
+    · obtain ⟨bs,ok,eq⟩ := ih _ (by omega) got
+      exact ⟨bs,.close ok,eq⟩
     · obtain ⟨_,_,block⟩ := Option.bind_eq_some.mp got
       split at block
       · rename_i part tail parsed
-        obtain ⟨steps,done,eq⟩ := Option.bind_eq_some.mp block
-        cases Option.some.inj eq
-        exact .region parsed (ih _ (by omega) done)
+        obtain ⟨bs,ok,eq⟩ := ih _ (by omega) block
+        exact ⟨_,.region parsed ok,by simpa using eq⟩
       split at block
       · rename_i body enter
         obtain ⟨⟨first,tail⟩,cur,more⟩ := Option.bind_eq_some.mp block
-        obtain ⟨steps,done,eq⟩ := Option.bind_eq_some.mp more
-        cases Option.some.inj eq
-        exact .start enter (item cur) (ih _ (by omega) done)
+        obtain ⟨bs,ok,eq⟩ := ih _ (by omega) more
+        exact ⟨_,.start enter (item cur) ok,by simpa using eq⟩
       · rename_i miss
         obtain ⟨⟨first,tail⟩,cur,more⟩ := Option.bind_eq_some.mp block
-        obtain ⟨steps,done,eq⟩ := Option.bind_eq_some.mp more
-        cases Option.some.inj eq
-        exact .ordinary miss (item cur) (ih _ (by omega) done)
+        obtain ⟨bs,ok,eq⟩ := ih _ (by omega) more
+        exact ⟨_,.ordinary miss (item cur) ok,by simpa using eq⟩
     · contradiction
+
+theorem decoded (got : rows vars k stack ts = some result_) : Scoped vars stack ts result_ := by
+  obtain ⟨bs,ok,rfl⟩ := scanned (rev := []) got
+  exact ok
 
 theorem issued (read : Parser.callable text = some f) :
     ∃ tokens start w, Packed.tokens text = some tokens ∧

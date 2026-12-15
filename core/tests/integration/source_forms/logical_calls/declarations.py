@@ -112,6 +112,11 @@ fn relay(x y:u8[]) => tail<u8>(x, y)?
         self.source.write_text(f"signature Tail item:word\npub fn caller({' '.join(names)}:word, ..tail:Tail):word => tail.item\n")
         assert [p["name"] for p in self.signature("caller")["parameters"]] == [*names, "tail.item"]
 
+    def test_long_word_edit(self):
+        body = "".join(f"  set x {i}\n" for i in range(65536))
+        self.source.write_text("pub proc caller ( edit x:word ) ok = err =\n" + body + "  return ok\nend\n")
+        self.check_proofs("renderedWorker", "renderedViews")
+
     def test_wide_explicit_exit(self):
         names = " ".join(f"x{i}" for i in range(32768))
         self.source.write_text(f"pub proc caller ( {names}:word ) ok {names} err =\n  return ok\nend\n")

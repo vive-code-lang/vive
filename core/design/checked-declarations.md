@@ -1915,6 +1915,11 @@ For `edit i:word`, the caller lends the worker a writable
 [one proof of the body](../../proofs/lean/ViveProofs/Renderer/Views/Artifact.lean).
 A changed speed profile must pass independently.
 
+Both worker readers follow [long sequences of word edits](../tests/integration/source_forms/logical_calls/declarations.py)
+in label order. In the view reader, a `continue` targets the
+[innermost C loop](../../proofs/lean/ViveProofs/Renderer/Views/Forever.lean).
+Closing its scope restores the outer loop’s target.
+
 The [public word edit check](../../proofs/lean/ViveProofs/Renderer/Views/Edits.lean)
 covers pointer entries with words and optional byte views.
 `counts.editedWords` counts input pointers separately from staged

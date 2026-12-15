@@ -183,22 +183,25 @@ def descriptor (vars : Vars) : Block → Block
 /-- A bare for loop begins at its label. Each continue in its
     lexical scope transfers to that label. Every parsed label
     includes a complete control transfer. -/
-def rows (vars : Vars) : Nat → List String → Tokens → Option (List (String × Block))
-  | _,[],[.symbol "}"] => some []
-  | n+1,_::outer,.symbol "}" :: rest => rows vars n outer (skip rest)
-  | n+1,scope,.name l :: .symbol ":" :: ts => do
-    guard (Scalar.Lexer.identifier l)
-    match Motion.region l ts <|> Iteration.region l ts with
-    | some (region,tail) => return region ++ (← rows vars n scope (skip tail))
-    | none =>
-      match Scalar.Parser.loopHeader? ts with
-      | some body =>
-        let (b,tail) ← transfer (l::scope) body
-        return (l,header (descriptor vars b)) :: (← rows vars n (l::scope) tail)
+def rows (vars : Vars) : Nat → List String → Tokens → Option (List (String × Block)) :=
+  go []
+where
+  go (rev : List (String × Block)) : Nat → List String → Tokens → Option (List (String × Block))
+    | _,[],[.symbol "}"] => some rev.reverse
+    | n+1,_::outer,.symbol "}" :: rest => go rev n outer (skip rest)
+    | n+1,scope,.name l :: .symbol ":" :: ts => do
+      guard (Scalar.Lexer.identifier l)
+      match Motion.region l ts <|> Iteration.region l ts with
+      | some (region,tail) => go (region.reverse ++ rev) n scope (skip tail)
       | none =>
-        let (b,tail) ← transfer scope ts
-        return (l,descriptor vars b) :: (← rows vars n scope tail)
-  | _,_,_ => none
+        match Scalar.Parser.loopHeader? ts with
+        | some body =>
+          let (b,tail) ← transfer (l::scope) body
+          go ((l,header (descriptor vars b))::rev) n (l::scope) tail
+        | none =>
+          let (b,tail) ← transfer scope ts
+          go ((l,descriptor vars b)::rev) n scope tail
+    | _,_,_ => none
 
 end Forever
 
