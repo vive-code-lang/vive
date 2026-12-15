@@ -56,8 +56,9 @@ private theorem rooted (h : Expansion pending codes path ts out) :
     (fun ctx _ _ ts out _ => ∀ roots, Sourced roots ctx ts → Traced roots out.toList.dropLast)
     (fun ctx _ _ ts _ _ xs _ => ∀ roots, Sourced roots ctx ts → Traced roots xs.dropLast)
     (fun _ _ p _ xs _ => Traced p.origins xs) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ _ _ _ _ _ h
-  · intro _ _ _ _ _ _ src; exact src.written
-  · intros; assumption
+  · intro _ _ _ _ _ _ src; exact (src.rebind _).written
+  · intro _ _ _ _ _ _ _ ih roots src
+    exact ih roots (src.rebind _)
   · intros; simp [Traced]
   · intro i ts _ levels _ _ row xs live _ read rest ih roots src
     rw [List.dropLast_append_of_ne_nil rest.nonempty]

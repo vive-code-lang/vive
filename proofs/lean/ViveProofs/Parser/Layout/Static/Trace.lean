@@ -197,6 +197,44 @@ structure Sourced (roots : List Token) (pending : Outer) (ts : Array Token) : Pr
   written : Traced roots ts.toList.dropLast
   template : ∀ c, pending = some c → c.template.size+1 = ts.size ∧ Traced roots c.template.toList
 
+open Frame.RowBinding (WorkerEdits)
+
+private theorem role_site (edits : WorkerEdits) (i) (t) : Located t (edits.word i t) := by
+  unfold WorkerEdits.word
+  split
+  · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  · exact .refl
+
+private theorem edited (src : Sourced roots pending ts) (edits : WorkerEdits) :
+    Sourced roots (edits.apply pending ts).1 (edits.apply pending ts).2 := by
+  unfold WorkerEdits.apply
+  split
+  · exact src
+  · let order := edits.order (ts.size-1)
+    have bound : Traced roots ((order.map fun i => edits.word i.val ts[i.val]!).push ts.back!).toList.dropLast := by
+      simp [Array.toList_map]
+      intro t h
+      obtain ⟨i,_,rfl⟩ := List.mem_map.mp h
+      obtain ⟨t,mem,loc⟩ := src.written _ (earlier (i:=i.val) (by have := i.isLt; omega))
+      exact ⟨t,mem,loc.trans (role_site _ _ _)⟩
+    refine ⟨bound,?_⟩
+    intro c env
+    obtain ⟨p,raw,rfl⟩ := Option.map_eq_some.mp env
+    obtain ⟨len,prior⟩ := src.template p raw
+    refine ⟨by simp,?_⟩
+    simp only [Array.toList_map]
+    intro t h
+    obtain ⟨i,_,rfl⟩ := List.mem_map.mp h
+    have live : i.val < p.template.size := by have := i.isLt; omega
+    rw [getElem!_pos p.template i.val live]
+    obtain ⟨t,mem,loc⟩ := prior _ (Array.mem_toList_iff.mpr (Array.getElem_mem live))
+    exact ⟨t,mem,loc.trans (role_site _ _ _)⟩
+
+theorem Sourced.rebind (src : Sourced roots pending ts) (codes : Frame.Family.Scope) :
+    Sourced roots (Frame.RowBinding.rebind pending codes ts).1 (Frame.RowBinding.rebind pending codes ts).2 :=
+  edited src _
+
+
 theorem Sourced.part (src : Sourced roots pending ts) (bound : first < last → last < ts.size) :
     let source := ts.extract first last
     Traced roots ((pending.map (·.inside i)).elim source fun c => c.body first source names origins).toList := by

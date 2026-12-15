@@ -36,6 +36,7 @@ structure WorkerSite where
   distance : Nat
   conditions : List WorkerCondition
   annotations : List (List WorkerCondition)
+  inherited? : Option String := none
 
 abbrev WorkerSites := Array (List WorkerSite)
 
@@ -68,10 +69,11 @@ private def workerKeyword? (ts : Array Token) (head : Nat) : Option String :=
 private structure Head where
   start : Nat
   conditions : List WorkerCondition
-  roles : Std.HashSet String
+  roles : Std.HashMap String String
   types : Std.HashSet Nat
   binding : Nat
   words : Array Token
+  inherits : Bool
 
 @[inline] private def input (bound : String → Bool) (name : String) :=
   bound (Source.memberName name) || name.contains '{'
@@ -114,8 +116,11 @@ private def atKeyword (candidate : String → Bool)
     -- same name. Its role starts after the last keyword.
     let binds (name : String) := candidate name || paired &&
       (name == Family.roleKey opener || name == Family.roleKey ts[head]!.text)
-    let roles := (names.map (Source.memberName ∘ Token.text)).filter binds
-    return ⟨head,conditions,.ofList roles,.ofList types,op,ts⟩
+    let roles := names.filterMap fun t =>
+      let key := Source.memberName t.text
+      if binds key then some (key,t.text) else none
+    let inherits := Logical.inheritsWorker ts head
+    return ⟨head,conditions,.ofList roles,.ofList types,op,ts,inherits⟩
   if !moved then return (read first).toList
   let second := (read (first+1)).toList
   if choice?.isNone then return second
@@ -187,31 +192,34 @@ def collect (candidate : String → Bool) (inputs body : Array String)
     if stack.isEmpty && !header then continue
     let ts := rowTemplate row
     let workers := if header then workerHeads candidate inputs ts nested else []
-    if stack.isEmpty && !workers.any (fun w => !w.roles.isEmpty) then continue
+    if stack.isEmpty && !workers.any (fun w => w.inherits || !w.roles.isEmpty) then continue
     for i in [:ts.size] do
       for w in workers do
-        if i == w.start+1 && !w.roles.isEmpty then stack := (first.column,w) :: stack
+        if i == w.start+1 && (w.inherits || !w.roles.isEmpty) then stack := (first.column,w) :: stack
       let typed := workers.filterMap fun w => if w.types.contains i then some w.conditions else none
       if typed.any (·.isEmpty) then continue
       let t := ts[i]!
       let name := Source.memberName t.text
       for (indent,w) in stack do
-        if w.roles.contains name then
+        let role? := w.roles[name]?
+        let written := role? == some t.text
+        if written || role?.isNone && w.inherits && candidate name then
           if indent == first.column && w.types.contains i then continue
           let annotations := if indent == first.column then [] else typed
           let text := body[t.line-1]!
           if text != line.1 then line := ⟨text,SourcePositions.build text⟩
           let remaining := (line.2.suffix (t.column-1)).bsize
           while sites.size < t.line do sites := sites.push []
-          sites := sites.modify (t.line-1) fun xs => (⟨remaining,w.conditions,annotations⟩ : WorkerSite) :: xs
+          let inherited? := if written then none else some t.text
+          sites := sites.modify (t.line-1) fun xs => ⟨remaining,w.conditions,annotations,inherited?⟩ :: xs
   return sites
 
 /-- Initial bytes only rule out impossible matches. -/
 @[inline] private def initial (c : UInt8) : UInt64 :=
   1 <<< (c.toUInt64 &&& 63)
 
-/-- A role in a flat worker header precedes an arrow. An input can
-    itself supply that arrow. Holes and continuations need the lexer. -/
+/-- A written role precedes the body arrow. Inherited roles can first
+    appear after it, and an input can supply the arrow. -/
 private def mentions (row : String) (keys : Array String) (starts : UInt64) (i : Nat)
     (seen paren := false) : Bool :=
   if h : i < row.utf8ByteSize then
@@ -219,12 +227,10 @@ private def mentions (row : String) (keys : Array String) (starts : UInt64) (i :
     let nameByte := fun c => Lexer.letter c || Lexer.digit c
     let key := initial b &&& starts != 0 && (i == 0 || !nameByte (Lexer.byteAt row (i-1))) && keys.any fun k =>
       let j := i + k.utf8ByteSize
-      if h : j < row.utf8ByteSize then
-        !nameByte (row.getUtf8Byte j h) && row.substrEq ⟨i⟩ k 0 k.utf8ByteSize
-      else false
+      !nameByte (Lexer.byteAt row j) && row.substrEq ⟨i⟩ k 0 k.utf8ByteSize
     let arrow := b == Lexer.ascii '=' && Lexer.byteAt row (i+1) == Lexer.ascii '>'
     if b == Lexer.ascii '{' || seen && (key || arrow) then true
-    else mentions row keys starts (i+1) (seen || key) (paren || b == Lexer.ascii '(')
+    else mentions row keys starts (i+1) (seen || key || arrow) (paren || b == Lexer.ascii '(')
   else paren && Source.Rows.plainDepth row.toSubstring 0 != some 0
 termination_by row.utf8ByteSize - i
 

@@ -58,12 +58,17 @@ termination_by ts.size - i
 decreasing_by omega
 
 private theorem selected (ts : Array Token) (term : EndMarker ts) : Result path (expand pending codes path ts) := by
-  have earlier : Prior path ts.size := by
-    intro _ _ ts _ ended
-    exact selected ts ended
+  let input := Frame.RowBinding.rebind pending codes ts
+  have bounds := rebind_bounds pending codes ts
+  have marker : EndMarker input.2 := by simpa only [input,EndMarker,bounds.2] using term
+  have earlier : Prior path input.2.size := by
+    intro _ _ inner lt ended
+    have : inner.size < ts.size := Nat.lt_of_lt_of_le lt bounds.1
+    exact selected inner ended
   rw [start]
+  dsimp only
   split
-  · exact checked term earlier 0 [] #[]
+  · exact checked marker earlier 0 [] #[]
   · trivial
 termination_by ts.size
 

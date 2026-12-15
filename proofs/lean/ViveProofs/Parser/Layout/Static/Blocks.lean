@@ -29,14 +29,17 @@ theorem Walk.nonempty (h : Walk pending codes path ts i levels xs) : xs ≠ [] :
 
 theorem Expansion.terminal (h : Expansion pending codes path ts out) : out.back? = ts.back? := by
   cases h with
-  | raw => rfl
+  | raw => exact (rebind_bounds pending codes ts).2
   | run active trace =>
+    let input := (Frame.RowBinding.rebind pending codes ts).2
+    apply Eq.trans _ (rebind_bounds pending codes ts).2
     obtain ⟨t,mem,_⟩ := active
     obtain ⟨j,live,_⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp mem)
-    have last : ts.size-1 < ts.size := by omega
+    have last : input.size-1 < input.size := by dsimp only [input]; omega
     obtain ⟨ys,eq⟩ := trace.ending
-    have marker : out.toList.getLast? = some ts.back! := by rw [eq]; simp
-    simpa [Array.back?,Array.back!,getElem!_pos ts (ts.size-1) last,last] using marker
+    have marker : out.toList.getLast? = some input.back! := by rw [eq]; simp [input]
+    change out.back? = input.back?
+    simpa [Array.back?,Array.back!,getElem!_pos input (input.size-1) last,last] using marker
 
 def Instance (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String × Nat) (body : Array Token) :=
   ∃ bound, p.Binds row bound ∧ Expansion (some (p.bind row).2) codes path (bound.push p.marker) body

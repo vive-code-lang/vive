@@ -128,11 +128,38 @@ theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
   rw [Array.size_push]
   omega
 
+open Frame.RowBinding (rebind WorkerEdits)
+
+private theorem editBounds (edits : WorkerEdits) (pending : Outer) (ts : Array Token) :
+    (edits.apply pending ts).2.size ≤ ts.size ∧ (edits.apply pending ts).2.back? = ts.back? := by
+  unfold WorkerEdits.apply
+  split
+  · exact ⟨Nat.le_refl _,rfl⟩
+  · rename_i changed
+    have positive : 0 < ts.size := by
+      by_cases h : ts.size = 0
+      · simp [Array.isEmpty,h] at changed
+      · omega
+    have kept : (edits.order (ts.size-1)).size ≤ ts.size-1 := by
+      unfold WorkerEdits.order
+      exact Nat.le_trans Array.size_filter_le (by simp)
+    have last : ts.size-1 < ts.size := by omega
+    dsimp only
+    simp only [Array.size_push, Array.size_map, Array.back?_push]
+    exact ⟨by omega,by simp [Array.back!,Array.back?,last,getElem!_pos ts (ts.size-1) last]⟩
+
+theorem rebind_bounds (pending : Outer) (codes : Frame.Family.Scope) (ts : Array Token) :
+    (rebind pending codes ts).2.size ≤ ts.size ∧ (rebind pending codes ts).2.back? = ts.back? :=
+  editBounds _ pending ts
+
 mutual
 
 inductive Expansion : Outer → Frame.Family.Scope → String → Array Token → Array Token → Prop
-  | raw (quiet : ¬HasStatic ts) : Expansion pending codes path ts ts
-  | run (present : HasStatic ts) (walk : Walk pending codes path ts 0 [] out.toList) : Expansion pending codes path ts out
+  | raw (quiet : ¬HasStatic (rebind pending codes ts).2) :
+      Expansion pending codes path ts (rebind pending codes ts).2
+  | run (present : HasStatic (rebind pending codes ts).2)
+      (walk : Walk (rebind pending codes ts).1 codes path (rebind pending codes ts).2 0 [] out.toList) :
+      Expansion pending codes path ts out
 
 inductive Walk : Outer → Frame.Family.Scope → String → Array Token → Nat → List Level → List Token → Prop
   | done (last : ts.size ≤ i+1) : Walk pending codes path ts i levels [ts.back!]

@@ -4264,7 +4264,11 @@ pub fn run(tag:word):word
 Enclose the `expand` and its block in `static for i in [40]`.
 Now `run(0)` returns 41 and `run(1)` returns 40. The worker still
 receives 1 if you declare `signature Args(i:word)` and write
-`pick := fn(..Args):word`.
+`pick := fn(..Args):word`. The same rule applies when a declaration
+loop, family or fragment supplies `i`. To read that supplied value
+inside the worker, write `{i}`. If you select different signatures
+in a loop, bare `i` names the worker input only in copies where the
+signature declares `i`.
 
 To let the block name the worker's argument, pass its name to a
 `syntax key` input and write `fn({key}:word)`. The same choice applies

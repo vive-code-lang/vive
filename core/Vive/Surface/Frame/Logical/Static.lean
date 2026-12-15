@@ -149,6 +149,7 @@ open scoped Vive.Analysis.ResultOrder Lean.Order
 mutual
 
 def expand (pending : Option RowBinding.Context) (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String (Array Token) :=
+  let (pending,tokens) := RowBinding.rebind pending tables tokens
   if tokens.any (·.text == "static") then walk pending tables path tokens 0 [] #[] else .ok tokens
 partial_fixpoint
 

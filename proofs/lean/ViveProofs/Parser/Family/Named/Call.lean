@@ -15,26 +15,30 @@ namespace Declared
 
 def invocation (statements : Bool) := if statements then "expand" else "instantiate"
 
-def paren (s : Cursor) := (token s).text == "("
-def opening (s : Cursor) := if paren s then advance s else s
+abbrev paren (params : Array Frame.TemplateFormal) (origin : Option RowOrigin) (s : Cursor) :=
+  Frame.DeclarationFamily.argumentList params origin (token s)
 
-theorem opening_span : Span s (opening s) := by
+theorem paren_token (h : paren params origin s) : (token s).text = "(" :=
+  of_decide_eq_true (Bool.and_eq_true_iff.mp h).1
+
+def opening (left : Bool) (s : Cursor) := if left then advance s else s
+
+theorem opening_span : Span s (opening left s) := by
   unfold opening; split
   · exact .advance
   · exact .refl
 
 def Supplied (origin : Option Frame.RowOrigin) (params : Array Frame.TemplateFormal) (s : Cursor) (xs : List Operand) (t : Cursor) :=
-  ∃ u, Arranged origin (paren s) params.toList (opening s) xs u ∧ Required (paren s) ")" u t
+  let left := paren params origin s
+  ∃ u, Arranged origin left params.toList (opening left s) xs u ∧ Required left ")" u t
 
 theorem supplied_iff : Reads (Frame.DeclarationFamily.operands params origin) s xs t ↔ Supplied origin params s xs t := by
-  unfold Frame.DeclarationFamily.operands Supplied
-  by_cases left : (token s).text = "("
-  · simp [left,opening,paren,arranged_iff,Required,and_assoc,exists_and_left]
-    constructor
-    · rintro ⟨_,u,cells,close,eq,rfl⟩; exact ⟨u,cells,close,eq⟩
-    · rintro ⟨u,cells,close,eq⟩; exact ⟨_,u,cells,close,eq,rfl⟩
-  · have bare : ((token s).text == "(") = false := by simpa using left
-    simp [left,bare,opening,paren,arranged_iff,Required,and_assoc,exists_and_left]
+  unfold Frame.DeclarationFamily.operands Supplied paren
+  cases left : Frame.DeclarationFamily.argumentList params origin (token s) <;>
+    simp [left,opening,arranged_iff,Required,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨_,u,cells,close,eq,rfl⟩; exact ⟨u,cells,close,eq⟩
+  · rintro ⟨u,cells,close,eq⟩; exact ⟨_,u,cells,close,eq,rfl⟩
 
 /-- The position of a captured default counts only preceding captures. -/
 def omittedInputs (n : Nat) : List Operand → List DefaultInput

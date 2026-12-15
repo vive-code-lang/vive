@@ -75,13 +75,13 @@ private theorem operands (valid : Schema g) (h : Declared.Supplied origin params
     Syntax g (ref "template-arguments") s t := by
   obtain ⟨v,arranged,end_⟩ := h
   obtain ⟨_,_,_,cells⟩ := arranged.raw
-  by_cases left : (token s).text = "(" <;> simp [Declared.opening,Declared.paren,left,Required] at cells end_
-  · obtain ⟨close,rfl⟩ := end_
+  by_cases left : Declared.paren params origin s = true
+  · simp [Declared.opening,left,Required] at cells end_
+    obtain ⟨close,rfl⟩ := end_
     have args : Syntax g arguments s (advance v) :=
-      (Syntax.literal left).seq ((actuals valid cells).seq (Syntax.literal close))
+      (Syntax.literal (Declared.paren_token left)).seq ((actuals valid cells).seq (Syntax.literal close))
     exact args.grant (valid.forms _ _ (by simp [named]))
-  · have bare : ((token s).text == "(") = false := by simpa using left
-    rw [bare] at cells
+  · simp [Declared.opening,Bool.eq_false_iff.mpr left,Required] at cells end_
     subst t
     exact (plain_actuals valid cells).grant (valid.forms _ _ (by simp [named]))
 

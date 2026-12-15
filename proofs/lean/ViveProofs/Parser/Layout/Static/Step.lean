@@ -8,7 +8,9 @@ open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (expand walk scope Directive Region Level area choose)
 
 theorem start (codes path ts) :
-    expand pending codes path ts = if ts.any (·.text == "static") then walk pending codes path ts 0 [] #[] else .ok ts := by
+    expand pending codes path ts =
+      let selected := Frame.RowBinding.rebind pending codes ts
+      if selected.2.any (·.text == "static") then walk selected.1 codes path selected.2 0 [] #[] else .ok selected.2 := by
   rw [Vive.Surface.Frame.Logical.Static.expand.eq_1]
 
 theorem choose_iff : choose path head i levels test = .ok b ↔ Choice head i levels test b := by

@@ -194,6 +194,12 @@ def workerNames (ts : Array Token) (first : Nat := 0) : List Token × List Nat :
           | .remaining _ => pure ()
   return (names,annotations)
 
+/-- A spread, whole contract or contextual heading may bind names
+    that do not appear in the written parameter list. -/
+def inheritsWorker (row : Array Token) (head : Nat) : Bool :=
+  row[head+1]?.any (fun t => t.text matches ":" | "=>" | "<eof>") ||
+    (row.find? (fun t => t.text matches ".." | "=>")).any (·.text == "..")
+
 /-- An initializer can call a procedure literally named `fn`. Use the
     same body test when a template supplies the keyword. -/
 def workerHeader? (row : Array Token) (head : Nat) (nested : Bool) : Option (List Token × List Nat) := do

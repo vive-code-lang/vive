@@ -14,12 +14,15 @@ private theorem present_iff (ts : Array Token) : ts.any (·.text == "static") �
 
 private theorem run_iff (ts out : Array Token) :
     expand pending codes path ts = .ok out ↔ Expansion pending codes path ts out := by
-  have prior : Earlier path ts.size := by
-    intro _ _ input result shorter
-    exact run_iff input result
+  let input := Frame.RowBinding.rebind pending codes ts
+  have prior : Earlier path input.2.size := by
+    intro _ _ xs result shorter
+    have : xs.size < ts.size := Nat.lt_of_lt_of_le shorter (rebind_bounds pending codes ts).1
+    exact run_iff xs result
   rw [start]
-  by_cases active : HasStatic ts
-  · rw [if_pos ((present_iff ts).mpr active),walk_iff prior]
+  dsimp only
+  by_cases active : HasStatic input.2
+  · rw [if_pos ((present_iff input.2).mpr active),walk_iff prior]
     constructor
     · rintro ⟨xs,trace,eq⟩
       apply Expansion.run active
@@ -28,7 +31,7 @@ private theorem run_iff (ts out : Array Token) :
       cases sel with
       | raw quiet => exact False.elim (quiet active)
       | run _ trace => exact ⟨_,trace,rfl⟩
-  · rw [if_neg (mt (present_iff ts).mp active),Except.ok.injEq]
+  · rw [if_neg (mt (present_iff input.2).mp active),Except.ok.injEq]
     constructor
     · rintro rfl; exact .raw active
     · intro sel

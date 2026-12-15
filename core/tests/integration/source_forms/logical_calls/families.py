@@ -580,6 +580,44 @@ pub fn caller(tag:word) -> first second third:word
         self.assertEqual(observe(fn, 1), (1, 40, 41))
         self.check_framed("sourceEvaluation")
 
+    def test_generated_worker_uses_the_selected_input_names(self):
+        fn = self.export("""signature Input(i:word)
+signature Other(j:word)
+signature Whole(i:word) -> result:word
+record Cell i:word derive copy forget
+static for i in [40]
+  fn column():word
+    f := fn:Whole
+      return i + {i}
+    return f(1)?
+family Build(i)
+  fn field():word
+    f := fn(box(..):Cell):word
+      return i
+    return f(Cell(1))?
+instantiate Build(40)
+fragment Finish syntax x
+  return x
+fragment Pass syntax x
+  expand Finish x
+fragment Sum(place dst, syntax i)
+  static for C in [Input, Other]
+    f_{C} := fn(..C):word
+      static for k in [2]
+        expand Pass((i + k))
+    dst +%= f_{C}(1)?
+pub fn caller() -> whole fieldSum mixed:word
+  value := 36
+  total := 0
+  expand Sum(total, (value + 4))
+  whole = column()?
+  fieldSum = field()?
+  mixed = total
+""", [])
+        self.assertEqual(observe(fn), (41, 1, 45))
+        self.check_framed("sourceEvaluation")
+
+
     def test_worker_contract_in_a_cell_keeps_its_module(self):
         (self.work / "provider.vive").write_text("""pub signature Input(j:word)
 pub fragment Read(place dst, syntax contract)

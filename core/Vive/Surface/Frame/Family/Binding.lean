@@ -615,6 +615,10 @@ def placeSite (t : Token) := match t.role with
   if lex.literal view ts i t then t else
     resolveCell view ts i (selected lex lex.cells view ts i t (token view t lex))
 
+private def inheritedName? (roles : List Token) (label : String) : Option String := do
+  guard (!roles.any fun t => t.operandName.unquoted.text == label)
+  return if privateName label then label else Surface.spellName (Source.memberName label)
+
 /-- Names written in a worker head bind before selecting a static row.
     A type annotation and an explicit interpolation still see the row. -/
 private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
@@ -635,8 +639,7 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
   let names := roles.filterMap fun t =>
     let name := t.placeKey.text
     if outer.contains name && !name.contains '{' && !interpolated lex.rows t && !lex.free t name then some name else none
-  let spread := (row.find? (fun t => t.text == ".." || t.text == "=>")).any (·.text == "..")
-  let inherited := if edit || !(contextual || row[1]?.any (·.text == ":") || spread) then [] else
+  let inherited := if edit || !Logical.inheritsWorker row 0 then [] else
     let header := (ts.extract start head) ++ row
     lex.workerRoles <| header.mapIdx fun offset t =>
       let j := start+offset
@@ -645,8 +648,7 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
   -- can hide only columns visible to the worker declaration's author.
   let author := (lex.rows[ts[head]!.line-1]?.bind (·.literal?)).bind (·.inputs?)
   let names := names ++ inherited.flatMap fun (name,slot) =>
-    if roles.any (fun t => t.operandName.unquoted.text == name) then [] else
-      let spelling := if privateName name then name else Surface.spellName (Source.memberName name)
+    (inheritedName? roles name).elim [] fun spelling =>
       let key? := (author.bind (·.find? spelling)).map (privateSymbol ∘ SuppliedInput.text)
       (spelling :: key?.toList).filter fun key => outer.contains key &&
         (slot == name || author.all (fun a => visible lex.rows lex.headers a.definition key))
@@ -701,6 +703,79 @@ structure Context where
   scopes : InnerRows
   fallback : List String
   lexical : Lexical
+
+private structure SelectedWorker where
+  begin_ : Nat
+  end_ : Nat
+  author : RowOrigin
+  slots : Std.HashMap String String
+
+private def workerSelection? (tables : Family.Scope) (ts : Array Token) (i : Nat) : Option SelectedWorker := do
+  let head ← workerHead? ts i {}
+  let author ← tables.sites[ts[head]!.line-1]?
+  guard (!author.caller.isEmpty)
+  let (start,column,stop,nested) := workerExtent ts i head
+  let row := (ts.extract head stop).push (ts[head]!.toSite.token "<eof>")
+  guard (Logical.inheritsWorker row 0)
+  let (roles,_) ← Logical.workerHeader? row 0 nested
+  let labels := tables.workerRoles ((ts.extract start head) ++ row)
+  let slots := labels.foldl (init := ({} : Std.HashMap String String)) fun slots (label,slot) =>
+    (inheritedName? roles label).elim slots fun spelling => slots.insert spelling slot
+  guard (!slots.isEmpty)
+  let body := (row.findIdx? (·.text == "=>")).elim stop fun j => head+j+1
+  let end_ := if nested then Logical.Rows.indented ts column stop else stop
+  return ⟨body,end_,author,slots⟩
+
+private def SelectedWorker.lookup (w : SelectedWorker) (i : Nat) (ref : WorkerSource) : Option String := do
+  guard (i >= w.begin_ && ref.statement? == w.author.statement? &&
+    ref.instance? == w.author.instance? && ref.file? == w.author.file)
+  w.slots[ref.key]?
+
+abbrev WorkerEdits := Std.HashMap Nat (Option (String × String))
+
+/-- A contract chosen by a static cell is known only inside that copy.
+    Earlier lexical roles continue to govern its selector. -/
+private def workerEdits (tables : Family.Scope) (tokens : Array Token) : WorkerEdits := Id.run do
+  let mut edits := {}
+  if tables.sites.isEmpty || !tokens.any (·.text == "fn") then return edits
+  let mut live := []
+  let mut nested := 0
+  for i in [:tokens.size] do
+    let t := tokens[i]!
+    live := live.dropWhile fun (w : SelectedWorker) => i >= w.end_
+    if i >= nested then
+      if t.text == "static" && tokens[i+1]?.any (fun a => a.text matches "for" | "expand") then
+        nested := Logical.Rows.indented tokens t.column (Logical.Rows.stop tokens i tokens.size)
+      else if t.text == ":=" then
+        if let some w := workerSelection? tables tokens i then live := w :: live
+    if live.isEmpty || t.text == ";" then continue
+    let some row := tables.sites[t.sourceLine-1]? | continue
+    let some ref := (row.token t.sourceColumn).worker? row t.sourceColumn | continue
+    let some slot := live.findSome? (·.lookup i ref) | continue
+    edits := edits.insert i (if ref.offset == 0 then some (ref.key,slot) else none)
+  return edits
+
+def WorkerEdits.order (edits : WorkerEdits) (size : Nat) :=
+  (Array.ofFn (fun i : Fin size => i)).filter fun i => edits[i.val]? != some none
+
+def WorkerEdits.word (edits : WorkerEdits) (i : Nat) (t : Token) :=
+  match edits[i]? with
+  | some (some (key,slot)) => {t with text := key,role := .privateWord slot}
+  | _ => t
+
+/-- One supplied expression can yield several tokens. Retain its first
+    site for the worker's role and apply the same order to pending rows. -/
+def WorkerEdits.apply (edits : WorkerEdits) (pending : Option Context) (ts : Array Token) :=
+  if edits.isEmpty || ts.isEmpty then (pending,ts) else
+  let order := edits.order (ts.size-1)
+  let bound := order.map fun i => edits.word i.val ts[i.val]!
+  let next := pending.map fun p =>
+    {p with template := order.map fun i => edits.word i.val p.template[i.val]!,
+            scopes := if order.size+1 == ts.size then p.scopes else order.filterMap fun i => p.scopes[i.val]?}
+  (next,bound.push ts.back!)
+
+def rebind (pending : Option Context) (tables : Family.Scope) (tokens : Array Token) :=
+  (workerEdits tables tokens).apply pending tokens
 
 abbrev Context.sites (p : Context) := p.lexical.cells
 

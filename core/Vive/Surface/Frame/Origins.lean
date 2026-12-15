@@ -57,6 +57,15 @@ def SuppliedInput.part (arg : StatementInput) (parent : SourcePart) (offset : Na
 def SuppliedInput.supplier? (arg : StatementInput) :=
   ((arg.owner? 0).bind (·.inputs?)).map (·.definition)
 
+/-- Keep the author's scope and offset within a substituted operand
+    until the worker's signature determines whether this name binds. -/
+structure WorkerSource where
+  key : String
+  offset : Nat
+  file? : Option String
+  instance? : Option FamilyInstance
+  statement? : Option (String × Nat)
+
 /-- A forwarded expression carries its marks and lexical origins.
     A fresh local can also appear in a typed declaration. -/
 structure LocalKey where
@@ -67,13 +76,14 @@ structure LocalKey where
   /-- Supplied tokens written in an intermediate provider. Unlisted
       token starts refer to the instantiating module. -/
   modules : List (Nat × ModuleSite) := []
+  workers : List (Nat × WorkerSource) := []
 
 private def within (start width : Nat) (items : List (Nat × α)) :=
   items.filterMap fun (i,x) => if start ≤ i && i < start+width then some (i-start,x) else none
 
 def LocalKey.slice (key : LocalKey) (start width : Nat) : LocalKey :=
   {marks := within start width key.marks, holes := within start width key.holes
-   modules := within start width key.modules}
+   modules := within start width key.modules, workers := within start width key.workers}
 
 abbrev LocalKeys := Std.HashMap String LocalKey
 abbrev Substitution.Bindings := Std.HashMap String String
@@ -93,6 +103,8 @@ structure LocalRow where
   inputs : List Replacement := []
   /-- Worker-bound occurrences in the fragment’s own spelling. -/
   workerInputs : List Nat := []
+  /-- Occurrences that may be roles of a selected worker contract. -/
+  pending : List Nat := []
   positions : SourcePositions source := SourcePositions.build source
 
 /-- The start of a physical row in the appended invocation text. -/
@@ -269,6 +281,15 @@ def TokenOrigin.mark? (row : RowOrigin) : TokenOrigin → Option LocalMark
 
 @[inline] def RowOrigin.token (row : RowOrigin) (column : Nat) :=
   TokenOrigin.locate row.fragment row.changes (column-1) row.cache
+
+def TokenOrigin.worker? (source : TokenOrigin) (row : RowOrigin) (column : Nat) : Option WorkerSource := do
+  let .bound key carrier offset := source | none
+  if let some origin := row.fragment then
+    unless origin.pending.isEmpty do
+      let start := row.column (column-offset)
+      let distance := (origin.positions.suffix (start-1)).bsize
+      if origin.pending.contains distance then return ⟨key,offset,row.file,row.instance?,row.statement?⟩
+  carrier.bind (·.workers.lookup offset)
 
 def RowOrigin.mark? (row : RowOrigin) (column : Nat) :=
   (row.token column).mark? row

@@ -16,6 +16,8 @@ def moreParameters (fragment : Bool) : Parse Bool := do
 
 def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let source := row.token token.column
+  let key := (source.worker? row token.column).elim key fun input =>
+    {key with workers := (offset,input) :: key.workers}
   let marks := row.marksAt token.column token.text fun _ => source.mark? row
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
   let holes := row.holesAt token.column token.text source
@@ -329,8 +331,18 @@ def arguments (origin : Option RowOrigin) (paren : Bool) (fields : List Template
   | .invalid => syntaxError (← peek) "expected one forwarded argument range within the declared parameters"
   | .gap before _ omitted _ => readRange origin paren fields omitted before.length
 
+/-- Parentheses from a forwarded worker expression still delimit
+    that expression when a fragment takes a single input. -/
+def argumentList (params : Array TemplateFormal) (origin : Option RowOrigin) (first : Token) : Bool :=
+  first.text == "(" && !(params.size == 1 && origin.any fun row =>
+    let src := row.token first.column
+    (src.worker? row first.column).isSome || match src with
+      | .bound _ (some key) 0 => !key.workers.isEmpty
+      | _ => false)
+
 def operands (params : Array TemplateFormal) (origin : Option RowOrigin := none) : Parse (List Operand) := do
-  let paren ← accept "("
+  let paren := argumentList params origin (← peek)
+  if paren then discard take
   let args ← arguments origin paren params.toList
   if paren then expect ")"
   return args

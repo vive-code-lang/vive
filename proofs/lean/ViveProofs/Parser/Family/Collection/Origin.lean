@@ -76,9 +76,10 @@ theorem Origin.member (h : Origin path source key d) (live : j < d.body.size) :
 def site (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys := {})
     (env? : Option Vive.Surface.Frame.Substitution.Bindings := none) : RowOrigin :=
   let workerInputs := env?.elim [] fun env => d.locals.workers.inputs j env
+  let pending := env?.elim [] fun env => d.locals.workers.inputs j env true
   {number:=d.firstLine+j, file:=some d.file, statement?:=d.statement?, role:=Vive.Surface.Frame.templateRole d.literal j,
-   fragment := if keys.isEmpty && workerInputs.isEmpty && !d.body[j]!.contains '{' then none else
-     some {source:=d.body[j]!,keys,workerInputs}}
+   fragment := if keys.isEmpty && workerInputs.isEmpty && pending.isEmpty && !d.body[j]!.contains '{' then none else
+     some {source:=d.body[j]!,keys,workerInputs,pending}}
 
 def callSite (d : DeclarationFamily) (j : Nat) (keys : Vive.Surface.Frame.LocalKeys)
     (env : Vive.Surface.Frame.Substitution.Bindings) (privateRoots : Vive.Surface.Frame.PrivateRoots := .pure {}) (instance? : Option Vive.Surface.Frame.FamilyInstance := none) :=
@@ -89,14 +90,15 @@ open Vive.Surface.Frame Vive.Surface.Frame.Substitution
 
 /-- A role is lexical exactly when its header is active and no
     active inner header classifies the occurrence as a type. -/
-def WorkerRole (sites : WorkerSites) (j distance : Nat) (env : Vive.Surface.Frame.Substitution.Bindings) :=
+def WorkerRole (sites : WorkerSites) (j distance : Nat) (env : Vive.Surface.Frame.Substitution.Bindings) (pending := false) :=
   ∃ site ∈ sites[j]?.getD [], site.distance = distance ∧
+    (if pending then site.inherited?.any env.contains else site.inherited?.isNone) = true ∧
     (∀ c ∈ site.conditions, (bindName env c.key == c.token) = c.present) ∧
     ∀ cs ∈ site.annotations, ¬∀ c ∈ cs, (bindName env c.key == c.token) = c.present
 
 theorem worker_role_iff (sites : WorkerSites) :
-    distance ∈ sites.inputs j env ↔ WorkerRole sites j distance env := by
-  simp [WorkerSites.inputs,WorkerRole,List.mem_filterMap,List.all_eq_true,List.any_eq_false,and_comm]
+    distance ∈ sites.inputs j env pending ↔ WorkerRole sites j distance env pending := by
+  simp [WorkerSites.inputs,WorkerRole,List.mem_filterMap,List.all_eq_true,List.any_eq_false,and_comm,and_assoc,and_left_comm]
 
 theorem declared_worker_unbound (d : DeclarationFamily) (q : Qualifier) (active : WorkerRole d.locals.workers j distance env) :
     q.binding? values name label (callSite d j keys env frames which).fragment distance rowText = none := by

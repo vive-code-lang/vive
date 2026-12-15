@@ -130,7 +130,8 @@ def InstanceScope.author? (s : InstanceScope) :=
   match s.source? with | some (.declaration d _,_) => some d | _ => none
 
 def InstanceScope.record (s : InstanceScope) (path src : String) (r : ExpandedRow) :=
-  let fragment := LocalRow.authored? src s.keys
+  let pending := (r.origin.fragment.map (·.pending)).getD []
+  let fragment := LocalRow.authored? src s.keys [] pending
   let instance? := s.author?.bind (·.instance?)
   {r with origin := {r.origin with file := some path, fragment, instance?}}
 
