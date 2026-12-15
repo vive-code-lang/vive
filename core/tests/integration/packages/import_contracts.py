@@ -1508,6 +1508,15 @@ fragment Pick(place out, syntax key)
     old = capture(pinned)["templates"]
     assert capture(pinned.replace("cost 7", "Two 9"))["templates"] == old
     assert capture(pinned.replace("cost:u8", "cost:f32"))["templates"] != old
+    indexed = default.replace("book=Prices", "`cell`=Prices::cost").replace("book::cost[", "`cell`[")
+    old = capture(indexed)["templates"]["Read"]
+    assert old["columnTypes"]["Prices::cost"] == "word"
+    assert capture(indexed.replace("One 7", "Two 9"))["templates"]["Read"] == old
+    assert capture(indexed.replace("cost:u8", "fee:u8"))["templates"]["Read"] != old
+    joined = indexed.replace("`cell`=Prices::cost", "stem=Prices::co, syntax `cell`={stem}st")
+    assert capture(joined)["templates"]["Read"]["columnTypes"] == old["columnTypes"]
+    selected = lookup.replace("out = Prices::{key}[0]", "static for cell in [Prices::{key}]\n    out = cell[0]")
+    assert capture(selected.replace("cost:u8", "cost:f32"))["templates"] != capture(selected)["templates"]
     loop = lookup.replace("  out = Prices", "  static for key in [cost]\n    out = Prices")
     wider = loop.replace("cost:u8", "cost:u8 spare:u8").replace("One 7", "One 7 4")
     assert capture(wider)["templates"] == capture(loop)["templates"]

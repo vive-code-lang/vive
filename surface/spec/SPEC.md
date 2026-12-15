@@ -593,6 +593,11 @@ A selectable flat table appears under its name. A selection of
 type if `T` has offsets.
 An indexed expression in a parameter default contributes its
 result type even when the table or column name is fixed.
+A syntax input or static row can supply the whole selection.
+With `syntax cell=Rates::fee`, indexing `cell[i]` contributes the
+column type. This also applies when inputs form the name together
+or a helper in another file performs the read. A scalar member
+named by the bare default also contributes its value to `constants`.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 contracts used in generated headers or closures, in order of use.

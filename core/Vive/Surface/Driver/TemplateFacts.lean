@@ -57,6 +57,9 @@ private structure Binding where
   deriving BEq, Hashable
 
 private structure Fixed extends Binding where
+  /-- An indexed use keeps the whole selector even if its bare spelling
+      resolves to a scalar member of the same catalog. -/
+  column? : Option MemberName := none
   /-- A whole local heading binds in the issuing scope, before later defaults. -/
   worker? : Option (Origin × String × List (String × Option Binding)) := none
   deriving BEq, Hashable
@@ -361,6 +364,16 @@ private def workerText? (args : Captured) (text : String) : Option String := do
   guard (selectedForm? args head #["fn"] args.contains).isSome
   return "fn _" ++ text.drop head.length
 
+/-- A supplied name component can include either colon of a selector. -/
+private def columnParts (args : Captured) : Keys :=
+  args.filterMap fun _ arg => arg.bind fun a =>
+    a.column?.map Prod.snd <|> if a.text.contains ':' then some a.text else none
+
+private def indexedWord (path : String) (ref : Fixed) (parts : Thunk Keys) : MemberName :=
+  let (site,text) := ref.column?.elim (ref.site,ref.text) fun (site,word) =>
+    (site,word ++ path.drop (leadingName path).length)
+  (site,if text.contains '{' then bound parts.get text else text)
+
 /-- Each type root in a supplied array or application keeps its own
     scope even if a later helper refers to the whole type by name. -/
 private def fixedArgument (b : Review) (site : Origin) (args : Captured)
@@ -390,6 +403,15 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
   let value := if word.front == ':' && word != ":=" then
     (fixedName site args (word.drop 1)).map fun a => {a with text := ":" ++ a.text,refs? := some a.refs}
     else value
+  let value := if !word.contains ':' && !word.contains '{' then value else
+    match catalogName site args word with
+    | none => value
+    | some ref =>
+      let (home,term) := indexedWord word ref (Thunk.mk fun _ => columnParts args)
+      if !term.contains ':' then value else
+      let text := bound fixed term
+      value.map fun a =>
+        if a.site == home && a.text == text then a else {a with column? := some (home,text)}
   let value := match workerText? args word with
     | none => value
     | some text =>
@@ -427,7 +449,7 @@ private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols
 
 private inductive SelectorUse where
   | operand (read? : Option (String → Observed))
-  | body
+  | body (supplied : Bool)
   | input
 
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
@@ -436,6 +458,8 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
   let mut out := []
   let mut columns := []
   let parts := args.map (nameParts · fixed)
+  let named := !(use matches .body false | .operand _)
+  let suppliedColumns := if named then args.map columnParts else .pure {}
   let member := fun (name : String) => if name.contains '{' then bound parts.get name else name
   for i in [:ts.size] do
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
@@ -448,12 +472,18 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
     let path := writtenRoot root name
     let row? := if label?.isSome then none else (Identifier.qualified path).filter fun (_,suffix) =>
       (selectedForm? args.get suffix #["rows"] (fun _ => false)).isSome &&
-        (selectedForm? args.get ts[0]!.text #["for"] args.get.contains).isSome
+        (selectedForm? args.get ts[0]!.text #["for"] args.get.contains).isSome &&
+        (selectedForm? args.get ts[i-1]!.text #["in"] args.get.contains).isSome
     let family := row?.elim path Prod.fst
     let label := label?.getD (row?.elim "" Prod.snd)
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
     let some target := catalogName origin args.get family | continue
-    let supplied := (use matches .input) || caller && (argument? args.get (leadingName family)).any (!·.literal)
+    let alias? := if !indexed || !named || label?.isSome || row?.isSome then none else
+      let (site,word) := indexedWord family target suppliedColumns
+      (Source.memberParts? word).map fun (book,key) =>
+        ({target with site,text := Source.labelPath book},some key,key)
+    let (target,label?,label) := alias?.getD (target,label?,label)
+    let supplied := alias?.isSome || (use matches .input) || caller && (argument? args.get (leadingName family)).any (!·.literal)
     unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do continue
     let codes := b.books target.site.1
     let keys := if target.text.contains '{' then parts.get else fixed
@@ -472,7 +502,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
       let home := target.site.1
       let symbols := if b.tableSibling root catalog then {} else (b.names home).tables
       let tables := b.tables home
-      let name := catalogKey origin family target (writtenRoot root catalog)
+      let name := catalogKey origin family target (if alias?.isSome then catalog else writtenRoot root catalog)
       if label?.isNone then
         let some id := symbols[catalog]? | continue
         let some item := tables.worker? ts[i]! id | continue
@@ -1739,8 +1769,11 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
     {direct := rows.flatMap (·.direct),layouts := (rows.map (·.layouts)).eraseDups.flatten}
 
 /-- A parameter such as `book` can select a catalog even in `book::One`. -/
-private def hasSelector (b : Review) (file text : String) :=
-  Vive.Text.hasPair text ':' || (text.contains '[' && !(b.tables file).workers.isEmpty)
+private def hasSelector (b : Review) (f : Frame.DeclarationFamily) (scope : Thunk Captured) :=
+  let indexed := Core.deferredIndex fun _ =>
+    !(b.tables f.file).workers.isEmpty || f.parameters.any fun p =>
+      !p.input.captured && (scope.get[p.key]?.join).any (fun a => a.column?.isSome || a.text.contains ':')
+  fun text => Vive.Text.hasPair text ':' || (text.contains '[' && indexed.get)
 
 /-- A closed arm contributes no reads. A known selected arm expands
     into its parent's block, where its places stay visible. -/
@@ -1798,7 +1831,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     openSelections view f.definitionId (literals args.get) args (Frame.rowTemplate (codeTokens f.definitionId text)) use
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
-  let hasSelector := hasSelector b f.file
+  let hasSelector := hasSelector b f scope
   if f.body.any hasSelector then
     let scopes := (decls?.map (·.scopes)).getD {}
     let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
@@ -1806,12 +1839,21 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let margins := workerMargins f scopes
     let places := Core.deferredIndex fun _ => workerPlaces f scopes margins
     let supplied := Core.deferredIndex fun _ => scope.get.values.any (·.isSome)
+    let stable := f.statements && (scopes.catalogs f.body.size true).isEmpty
+    let mut seen : Std.HashSet (Nat × String) := {}
     for text in f.body, i in [:f.body.size] do
-      unless hasSelector text do continue
       let site := scopes.at? i
+      -- A row can supply a selector to a later indexed read.
+      unless hasSelector text || text.contains '[' && site.any (!·.loops.isEmpty) do continue
       unless f.statements || site.any (·.body?.isSome) ||
           Source.Bodies.logicalHead text.toSubstring.trimLeft do continue
       unless scopes.sites[i]?.all (fun k => margins[k]!.isSome) do continue
+      -- Fragment places are fixed across the block. Without local
+      -- declarations the row scope determines the entire lookup.
+      if stable then
+        let (known,terms) := seen.containsThenInsert (scopes.sites[i]?.getD 0,text)
+        seen := terms
+        if known then continue
       let view := b.withSiblings scope fun name =>
         (scopes.earlier? i name).any (·.catalog) || (decls?.bind (·.localCodes?)).any (fun issued => issued i name)
       let tableSibling := fun root name =>
@@ -1824,7 +1866,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       -- A loop can clear inputs. With none supplied, only a marker
       -- left after row substitution can open a body selection.
       let choose := fun args (word : String) =>
-        if supplied.get || word.contains '{' then [select .body view args word] else []
+        if supplied.get || word.contains '{' then [select (.body supplied.get) view args word] else []
       for (values,fields) in fromLoops choose scope (site.elim [] (·.loops)) text do
         if outer?.isNone then reads := values ++ reads
         columnTypes := fields ++ columnTypes
@@ -2118,7 +2160,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       if text != source then inputs := inputs.modify i (·.setObjVal! "default" (.str text))
   let row := Json.mkObj <| [("inputs",toJson inputs)] ++ Json.opt "control" (plan?.map (·.steps))
   if selectors?.isNone && !constrained && outer?.isNone &&
-      plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector b f.file) then return {row := row}
+      plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector b f known) then return {row := row}
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f b known.get outer?

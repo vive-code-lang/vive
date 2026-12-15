@@ -491,6 +491,8 @@ For a flat table, `"Price_A": "word"` covers indexing. The entry
 `"Price_A.rows": "word"` covers iteration over a row.
 An indexed default such as `amount:word=Rates::fee[0]` records the
 column type even when its name is fixed.
+If `syntax cell=Rates::fee` supplies `cell[i]`, check `columnTypes`
+where the index occurs, including in a helper’s expansion row.
 For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
 If a `static codes` declaration uses a loop or fragment, check

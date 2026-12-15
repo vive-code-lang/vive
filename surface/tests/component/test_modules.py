@@ -1654,6 +1654,30 @@ fragment Sum(place out, syntax price, syntax verb=for, syntax section=rows)
             request('run', **call)
         self.assertNotEqual(request('api', **query)['fingerprint'], old['fingerprint'])
 
+    def test_forwarded_column_keeps_its_catalog(self):
+        reader = """codes Rates columns fee:f32
+  fee 11
+pub fragment Read(place out, syntax item)
+  out = item[0]
+"""
+        quote = """import reader (Read)
+codes Rates columns fee:u8
+  fee 7
+pub fragment Quote(place out, syntax cell=Rates::fee)
+  expand Read(out, cell)
+"""
+        files = {'reader.vive': reader, 'lib.vive': quote}
+        api = dict(path='app.vive', files=files, source='pub import lib (Quote)')
+        call = dict(api, source='import lib (Quote)\npub fn main()-> n:word\n  expand Quote(n)\n', entry='main')
+        old = request('api', **api)['fingerprint']
+        self.assertEqual(request('run', **call)['observation']['result'], 7)
+        files['reader.vive'] = reader.replace('fee:f32', 'fee:u8')
+        self.assertEqual(request('api', **api)['fingerprint'], old)
+        files['lib.vive'] = quote.replace('fee:u8', 'fee:f32')
+        with self.assertRaises(Diagnostic):
+            request('run', **call)
+        self.assertNotEqual(request('api', **api)['fingerprint'], old)
+
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7
 pub fragment Assign(place dst, input:word=(Bounds::End+Bounds::*.len))

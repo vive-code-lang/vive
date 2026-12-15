@@ -4313,6 +4313,15 @@ A default such as `amount:word=Prices::fee[0]` also records
 `Prices::fee` in `columnTypes`. Changing the type of the column
 can break a caller that omits `amount`. The index selects a row
 by position, so renaming a member called `fee` leaves this read intact.
+With `syntax cell=Prices::fee`, a read of `cell[i]` records the
+column type. If a helper indexes the supplied selector, look in
+its expansion row. In another file the helper uses its own input
+name as the key. For example, `item::fee` describes the caller’s
+column if the helper reads `item[i]`. The bare default also
+contributes to `constants` if `Prices` has a member named `fee`.
+A draft pin can show one row for two nested helpers if their reports
+were identical. When only one helper indexes the column, the reports
+now differ. Compare both expansion rows before updating that pin.
 
 Adding a private code to `Sizes`
 changes the array accepted by `data:word[Sizes::*.len]`. When a family
