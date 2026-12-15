@@ -77,6 +77,48 @@ The default screen uses eight blocks and targets 1 ms for the fastest implementa
 
 Use `--jobs N` to set build parallelism. [Preparation](build.py) exports kernels in parallel. The [native build](native_build.py) compiles independent objects in parallel even for a single kernel, then links the driver and libraries. All build jobs finish before sampling starts.
 
+### Compare different source revisions
+
+Use separate suite checkouts when the compilers require different source
+editions. Each checkout needs the case sources, application inputs and any
+tools its generators require. Prepare the [pinned inputs](#fetch-application-inputs)
+in both trees for a complete run.
+
+```sh
+python3 -m benchmarks.paired \
+  --before "$baseline_tree" "$baseline_env/bin/python" \
+  --after "$candidate_tree" "$candidate_env/bin/python" \
+  --out "$bench_dir/revisions"
+```
+
+Each arm runs its own `bench prepare` with the installed compiler, standard
+library and runtime. A case must have the same name, kernel, input shape and
+units of work on both sides. The current runner compiles the two Vive exports
+with their respective runtimes using the candidate’s driver, workloads, providers
+and C++ and Rust controls. It checks all four arms before timing and compares
+their outputs in every paired block. The native intervals follow each
+workload’s sample boundary. Export, compilation and driver startup happen
+outside the timed interval. The ratios include changes to the compiler,
+library and Vive source together.
+
+The default uses the maintained suite, seeds 101 and 202, 15 blocks per
+seed and a 5 ms target for the fastest arm. Pass case names or patterns to
+select a subset or `'*'` for the entire catalog. Use `--blocks`,
+`--sample-ms` and repeated `--seed` options to change the sampling plan.
+
+A fifth arm, `after_repeat`, loads the same candidate library in a second
+driver. In 15 blocks, each arm runs in every position three times per seed.
+`comparison.tsv` shows the paired ratios and intervals by case and seed.
+`noise.tsv` shows the same comparison for the two identical candidate arms.
+Each `seed-*.json` retains the sample times, checksums, ratios, host and
+toolchains. `before.json` and `after.json` record the separate suite,
+application and compiler revisions. `verification.json` retains the
+correctness results. The native build is temporary.
+
+For draft 491, the AV1 generator invokes `core/.lake/build/bin/surfaceCompiler`.
+In a fresh baseline checkout, link that path to the baseline wheel’s `bin/vive`
+or build that checkout’s Surface compiler.
+
 ## Check and diagnose
 
 ```sh
