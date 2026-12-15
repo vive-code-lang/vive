@@ -69,6 +69,7 @@ structure Program extends CommandRows where
   conditions : Array Condition.Site := #[]
   members : Array Collection.Site := #[]
   locals : Array (String × String) := #[]
+  discardedWord? : Option String := none
 
 def Program.lines (p : Program) (file : String) : Array Source.Line :=
   p.commands.map fun (site, c) => ⟨site.line, c.instruction, some file, site.column⟩

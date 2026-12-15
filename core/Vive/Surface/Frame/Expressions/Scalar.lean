@@ -278,7 +278,7 @@ private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Op
   let out ← resultPlace (if checkSum then none else dest)
   match op with
   | .div | .rem =>
-    let other ← freshWord
+    let other ← discardedWord
     let (q,r) := if op == .div then (out,other) else (other,out)
     emit s [op.wordOpcode,q,r,x,y,"?"]
     return out

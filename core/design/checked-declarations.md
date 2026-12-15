@@ -2043,8 +2043,10 @@ use the same count of full eight-byte words for construction, hashing
 and comparison.
 
 For [division of an indexed word](../tests/integration/object_views/proofs.py),
-Core produces both a quotient and a remainder. C can omit the trailing
-temporary for the unused result of `/` or `%`. The
+Core produces both a quotient and a remainder. Surface reuses one
+private word at the end of the frame for the unused result of each
+word `/` or `%`. The source reader checks which result each expression
+keeps. C can omit the private word. The
 [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Division.lean)
 checks both operands, zero handling, the arithmetic width and each emitted
 write. A discarded word has no C address. The

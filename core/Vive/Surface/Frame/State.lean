@@ -190,6 +190,7 @@ structure State.Storage where
   slotLabels : List (String × String) := []
   projections : Std.HashMap String String := {}
   choiceLenders? : Option ChoiceLenders := none
+  discardedWord? : Option String := none
 
 /-- Keep frequently updated fields together. Advancing the cursor or emitting a
     line leaves the nested records intact. -/
@@ -202,7 +203,9 @@ structure State extends State.Procedure, State.Control, State.Scope, State.Worke
   localSlots : Array (String × String) := #[]
   types : Std.HashMap String String := {}
 
-def State.locals (s : State) := s.localSlots.map Prod.snd
+def State.locals (s : State) :=
+  let slots := s.localSlots.map Prod.snd
+  s.discardedWord?.elim slots fun name => slots.push (name ++ ":word")
 
 def State.observedBody (s : State) (o : ObservedFrame) : ObservedBody :=
   ⟨s.locals,s.lines,s.matchGuards,o.toObserved,s.observations.values⟩

@@ -59,8 +59,9 @@ private def realize (site : Surface.Site) (meaning : Meaning) (a b : String)
       effect site (testName cmp) [← value l, ← value r] .propagate
       env := env.push #[]
     | .divide l r =>
-      let q ← slotAt env.size 0
-      let rem ← slotAt env.size 1
+      let other := (← read).privateStem.val
+      modify fun st => {st with program := {st.program with discardedWord? := some other}}
+      let (q,rem) := if slot == 0 then (final,other) else (other,final)
       effect site "divmod" [q, rem, ← value l, ← value r] .propagate
       env := env.push #[q, rem]
     | _ => throw "expected word arithmetic actions"

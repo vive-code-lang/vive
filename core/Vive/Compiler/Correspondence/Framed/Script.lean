@@ -15,7 +15,9 @@ def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name
     (scope : Frame.LinkedScope input := ⟨_,rfl⟩) : Result Frame.Script := do
   let s := {s with signature := p.origin.signature s.signature}
   let counts ← s.resolveCounts (p.ranges.map RangeSite.count)
-  let script ← Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
+  let locals := p.locals.map fun (n, ty) => n ++ ":" ++ ty
+  let locals := p.discardedWord?.elim locals fun dst => locals.push (dst ++ ":word")
+  let script ← Frame.scriptFrom s input name origin locals (p.lines origin)
     {calculations := p.calculations,reads := p.reads,predicates := p.predicates,counts} {} scope
   let children := (s.slice?.bind (·.original?)).elim [] (fun d => (Core.ExclusiveSlices.children d).map (·.name))
   return {script with loans := ← outstanding script p.calls, children}

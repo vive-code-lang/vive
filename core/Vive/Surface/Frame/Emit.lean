@@ -219,6 +219,14 @@ def promoteInteger (site : Site) (src ty : String) (domain : Core.IntDomain) : C
 
 def freshWord := freshSlot "word"
 
+/-- Both division results are words. Reserve one final slot for the
+    result that no expression reads. -/
+def discardedWord : Compile String := do
+  if let some name := (← get).discardedWord? then return name
+  let name ← fresh
+  modify fun s => {s with discardedWord? := some name}
+  return name
+
 -- Statement and block ends can point to the beginning of
 -- the row. Use the last authored token for both scope boundaries.
 private def lexicalEnd (cursor : Cursor) : Nat × Nat := Id.run do
@@ -317,7 +325,8 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) (lifted :
   let start := s.cursor.tokens[0]!.toSite
   let file := s.file
   let mut lines := #[]
-  if !s.localSlots.isEmpty then lines := lines.push ⟨start.line,"locals" :: s.locals.toList,file,start.column⟩
+  let locals := s.locals
+  if !locals.isEmpty then lines := lines.push ⟨start.line,"locals" :: locals.toList,file,start.column⟩
   if s.matchGuards.isEmpty then lines := lines ++ s.lines
   else
     for h : i in [:s.lines.size] do

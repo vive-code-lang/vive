@@ -22,6 +22,13 @@ def prove_indices(probe):
   return p
 """)
     prove(probe, 'choose', 'renderedWorker', 'renderedExport')
+    probe.write_text("""pub fn both(i x n m:word):word
+  let values:array<word,2>
+  array.fill values x
+  v := values[i]
+  return v % n +% v / m
+""")
+    prove(probe, 'both', 'renderedWorker', 'renderedExport')
     for op in ('/', '%'):
         probe.write_text(f"""pub fn divide(i x n:word):word
   let values:array<word,2>
