@@ -2056,8 +2056,8 @@ def _bind_roles(renamed, reads, kind, applications=()):
         _bind_reads(targets(), kind, renamed, applications)
 
 
-def _bind_reads(reads, kind, renamed, applications=()):
-    choices, changed = defaultdict(lambda: defaultdict(list)), set()
+def _bind_reads(reads, kind, renamed, applications=(), *, whole=()):
+    choices, changed = defaultdict(lambda: defaultdict(list)), set(whole)
     for site, path, index, name, target, paths in reads:
         # Group reads carry the rows of this occurrence. Types share src.type_rows.
         choices[site][path, index, target or name, name].extend(paths)
@@ -2076,7 +2076,7 @@ def _bind_reads(reads, kind, renamed, applications=()):
             # instances agree. Otherwise it binds in the defining family.
             literal = any(n == raw and src.invocations.get((path, i)) for path, i, _, n in rows)
             suffixes = {target.removeprefix(n) for _, _, target, n in rows}
-            if not literal and len(suffixes) == 1:
+            if (src, pos) not in whole and not literal and len(suffixes) == 1:
                 if raw.isidentifier() and any(n != raw for _, _, _, n in rows):
                     raw = "{" + raw + "}"
                 src.replace(*span, raw + suffixes.pop())
@@ -2145,8 +2145,14 @@ def _signature_sites(src):
             yield pos, path, i, name.strip("`"), prefixes.get((pos, path, i), "")
 
 
+def _caller_group(src, line, path, declaration):
+    scope, start = (src.authored(path, *declaration)[:2] if declaration
+                    else (src.path_for(path), 0))
+    return scope != src.path or start > line
+
+
 def _input_names(files, callers, published, reserved):
-    """Give earlier imported and later local groups distinct names in each caller."""
+    """Supply each input group where the draft selected its declaration."""
     hidden, imports = set(), {}
     for src in callers:
         here = str(src.path)
@@ -2160,7 +2166,17 @@ def _input_names(files, callers, published, reserved):
             elif published(src)[name] - {here} and (
                     isinstance(src.bindings["syntax"].get(name), list) or name in dict(src.templates)):
                 src.review(0, f"rename the public signature or reexport named {name}")
-    if not hidden and not imports:
+
+    # A joined group takes its scope from the first piece. Pass the entire
+    # name when the draft selected a declaration in the enclosing caller.
+    whole = set()
+    for src in files.values():
+        for pos, (use, (file, _, declaration, _)) in src.trace("signature_read"):
+            raw = NAME.match(src.text, pos)[0]
+            if ("{" in raw and not raw.strip("{}").isidentifier() and src.enclosing(use)
+                    and _caller_group(src, src.position(pos)[0], file, declaration)):
+                whole.add((src, pos))
+    if not hidden and not imports and not whole:
         return
 
     declarations = defaultdict(set)
@@ -2203,7 +2219,7 @@ def _input_names(files, callers, published, reserved):
                         target = imported(caller, name)
                 yield (src, pos), str(caller.path), i, name, target, (steps,)
 
-    _bind_reads(reads(), "selected_group", {})
+    _bind_reads(reads(), "selected_group", {}, whole=whole)
 
 
 def _linked_names(files, declared, casts):
@@ -2212,21 +2228,6 @@ def _linked_names(files, declared, casts):
     callers = [src for src in files.values()
                if src.imports or src.libraries or src.dependency_routes or src.frame_issuers or
                src.private_types & (declared[src] | src.package_workers.keys())]
-    if not callers:
-        return selected, renamed, targets
-    # A template can spell the operation in a different file from the
-    # expansion that chose its target.
-    called = defaultdict(set)
-    applications = set()
-    for src in files.values():
-        for (_, site, name, body, _), (_, aliases, _) in src.worker_uses.items():
-            if (body, site, name) in casts:
-                applications.add(body)
-            else:
-                for callee, closure in aliases:
-                    if not closure:
-                        called[src.locate(site[0]), callee].add(src)
-
     @cache
     def reserved(src):
         taken = declared[src] | src.local_inputs | set(src.bindings["used"]) | src.unquoted_names()
@@ -2251,6 +2252,21 @@ def _linked_names(files, declared, casts):
         return _visible(str(src.path), dict(src.bindings["exports"]), dict(src.bindings["reexports"]))
 
     _input_names(files, callers, published, reserved)
+    if not callers:
+        return selected, renamed, targets
+
+    # A template can spell the operation in a different file from the
+    # expansion that chose its target.
+    called = defaultdict(set)
+    applications = set()
+    for src in files.values():
+        for (_, site, name, body, _), (_, aliases, _) in src.worker_uses.items():
+            if (body, site, name) in casts:
+                applications.add(body)
+            else:
+                for callee, closure in aliases:
+                    if not closure:
+                        called[src.locate(site[0]), callee].add(src)
 
     def syntax_file(site):
         return site.rpartition(":")[0] if isinstance(site, str) else site[0]
@@ -3368,9 +3384,7 @@ def rewrite(files, sdk=()):
                 continue
             # Local contracts retain their declaration site. Imported groups
             # come from the file in which the draft expanded the template.
-            scope, start = (src.authored(path, *declaration)[:2] if declaration
-                            else (src.path_for(path), 0))
-            if scope != src.path or start > line:
+            if _caller_group(src, line, path, declaration):
                 template.share({name})
     _lexical_workers(files, scopes, operations, local_names, origins, owner, selections)
     _skipped_workers(workers, selections)

@@ -136,10 +136,14 @@ def _origins(src):
     return (row for row, _ in _expansions(src))
 
 
-def _segments(src, row):
+def _segments(src, row, bound):
     """Separate operands, member labels and the pieces of joined names."""
     choices, _ = src.member_inputs
+    stop = 0
     for i, t in enumerate(row):
+        stop = bound.get(t.start, stop)
+        if t.start < stop:
+            continue
         if t.text != "{" or i + 2 >= len(row) or row[i + 2].text != "}":
             options = choices.get(t.start, ())
             if True in options:
@@ -412,7 +416,9 @@ def eager_names(files, owner, rows, catalogs, capture):
     headers = {site: row for src in files.values() for site, row in src.static_scopes.items()}
     if not headers:
         return
-    parts = {site: xs for site, row in rows.items() if (xs := list(_segments(*row)))}
+    # A whole selected name owns its holes as well.
+    bound = {src: {start: end for start, end in src.bound_names} for src in files.values()}
+    parts = {site: xs for site, (src, row) in rows.items() if (xs := list(_segments(src, row, bound[src])))}
     if not parts and not any(src.row_codes for src in files.values()):
         return
 

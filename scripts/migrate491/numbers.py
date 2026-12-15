@@ -879,6 +879,9 @@ def _caller_rows(src, methods):
     tables = _observed_tables(src, forms)
     if not tables:
         return {}, {}
+    # A reread selector needs its checked rows, including any added columns.
+    src.varying_selectors.update({span[0] for span, member, _ in src.inner_cells if not member}
+                                 & {t.start for t in tables})
     workers = {}
     for pos, source in {(pos, source) for pos, source, _, _ in src.value_calls}:
         if any(forms[t]["first"] <= src.token_index[pos] < forms[t]["stop"] for t in tables):
