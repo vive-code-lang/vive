@@ -1,6 +1,7 @@
 """Recheck aliases, inherited policies and promises on procedure exits."""
 import json
 import subprocess
+import tomllib
 
 from check import HERE, ROOT, run
 from scoped_imports import invoke, package
@@ -74,6 +75,9 @@ def dependency_language(work):
     client = package(work, "consumer", "", "adapter")
     source = '[package]\nname="codec"\nversion="7"\nlanguage="1"\nmin_compiler="1.0.0"\n'
     manifest.write_text(source)
+    if tomllib.loads((ROOT / "core/lakefile.toml").read_text())["version"].startswith("0."):
+        assert str(manifest) in invoke(client, error="requires Vive 1.0.0")
+        manifest.write_text(source.removesuffix('min_compiler="1.0.0"\n'))
     assert "codec@7" in invoke(client)["packages"]
     # A warm build must still check each dependency's requirements.
     for changed, error in (
