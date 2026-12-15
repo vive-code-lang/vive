@@ -384,109 +384,88 @@ private theorem returned_step (site : proc.code[pc]? = some (.step (.call name t
     exact Fact.map_sound promise map (granted _ hit)
   · exact retained_sound preserved valid f (List.mem_filter.mp old).1
 
-private theorem replay (published : Issued prog calls inputs) (evidence : InputEvidence prog inputs)
-    (h : History prog policy proc start pc s) :
-    ∀ deps, Includes calls deps → Analysis.Visit (Transition proc deps inputs) start pc s := by
-  induction h with
-  | entry => exact fun _ _ => .entry
-  | jump _ ins prior =>
-      intro deps subset
-      exact .next (prior deps subset) fun row valid => ⟨row,by simp [transfer,ins],valid⟩
-  | op _ ins raw prior =>
-      intro deps subset
-      exact .next (prior deps subset) fun _ valid => ⟨_,step_mem ins,primitive raw valid⟩
-  | windowRefused _ ins _ prior =>
-      intro deps subset
-      apply Analysis.Visit.next (prior deps subset)
-      intro row valid
-      refine ⟨_,step_mem (ok := false) ins,?_⟩
-      simp only [step,List.isEmpty_cons,Bool.and_false,Bool.false_eq_true,if_false,List.nil_append]
-      exact fun _ mem => retained_sound (fun _ _ => rfl) valid _ (List.mem_filter.mp mem).1
-  | @call proc start pc s name ts args ws yes no values parents callee ret returned ok
-      _ ins prepared found history exitAt prior child =>
-      intro deps subset
-      apply Analysis.Visit.next (prior deps subset)
-      apply returned_step ins prepared _ (fun i => retained_call (i := i) evidence prepared found history)
-      intro promise hit
-      have live : 0 < callee.code.size := by have := (Array.getElem?_eq_some_iff.mp exitAt).1; omega
-      obtain ⟨inner,covered,proof,checked⟩ := published name callee found live ok promise (subset name ok promise hit)
-      exact return_sound proof history.toRaw (child inner covered) checked exitAt
-
-theorem Certificate.in_bounds (c : Certificate p calls inputs) (published : Issued prog calls inputs)
-    (evidence : InputEvidence prog inputs) (h : History prog policy p start pc s)
-    (hit : c.admits pc a = true) (index : readArg s a.index = .ok v) (extent : readLength s a.owner = .ok n) :
-    v.toNat + a.width ≤ n := by
-  have walk := replay published evidence h calls (fun _ _ _ h => h)
-  cases idx : a.index with
-  | lit l => simp [admits,idx] at hit
-  | reg i =>
-    simp only [admits,idx] at hit
-    exact proves_sound (after_visit c walk) hit _ _ (by rwa [idx] at index) extent
-
 /-- Only a reached provider return must retain the listed inputs and
     establish the selected worker's guarantees for that particular exit. -/
 def Supply (inputs : InputPlan) (calls : Calls) : Provider.Supply := fun d args ok out =>
   inputs.Retained d args out ∧ Valid (calls d.name ok) out
 
-private theorem replay_provider (published : Issued prog calls inputs) (evidence : InputPlan.Held prog inputs (Supply inputs calls))
-    (h : Provider.History prog policy (Supply inputs calls) proc start pc s) :
+/-- Each history supplies its own retention evidence. The checked return of
+    a source callee justifies the same bounds in either machine. -/
+private theorem replay (published : Issued prog calls inputs)
+    (trace : (InputEvidence prog inputs ∧ History prog policy proc start pc s) ∨
+      (InputPlan.Held prog inputs (Supply inputs calls) ∧
+       Provider.History prog policy (Supply inputs calls) proc start pc s)) :
     ∀ deps, Includes calls deps → Analysis.Visit (Transition proc deps inputs) start pc s := by
-  induction h with
-  | entry => exact fun _ _ => .entry
-  | jump _ ins prior =>
+  rcases trace with ⟨evidence,h⟩ | ⟨evidence,h⟩
+  all_goals
+    induction h
+    case entry => exact fun _ _ => .entry
+    case jump _ ins prior =>
       intro deps subset
       exact .next (prior deps subset) fun row valid => ⟨row,by simp [transfer,ins],valid⟩
-  | op _ ins raw prior =>
+    case op _ ins raw prior =>
       intro deps subset
       exact .next (prior deps subset) fun _ valid => ⟨_,step_mem ins,primitive raw valid⟩
-  | windowRefused _ ins _ prior =>
+    case windowRefused _ ins _ prior =>
       intro deps subset
       apply Analysis.Visit.next (prior deps subset)
       intro row valid
       refine ⟨_,step_mem (ok := false) ins,?_⟩
       simp only [step,List.isEmpty_cons,Bool.and_false,Bool.false_eq_true,if_false,List.nil_append]
       exact fun _ mem => retained_sound (fun _ _ => rfl) valid _ (List.mem_filter.mp mem).1
-  | @call proc start pc s name ts args ws yes no values parents callee ret returned ok
+    case call proc start pc s name ts args ws yes no values parents callee ret returned ok
       _ ins prepared found history exitAt prior child =>
       intro deps subset
       apply Analysis.Visit.next (prior deps subset)
-      apply returned_step ins prepared _ (fun i => evidence.call (i := i) prepared found history)
+      apply returned_step ins prepared _ (fun i => by
+        first | exact retained_call evidence prepared found history | exact evidence.call prepared found history)
       intro promise hit
       have live : 0 < callee.code.size := by have := (Array.getElem?_eq_some_iff.mp exitAt).1; omega
       obtain ⟨inner,covered,proof,checked⟩ := published name callee found live ok promise (subset name ok promise hit)
       exact return_sound proof history.toRaw (child inner covered) checked exitAt
 
-  | @denied _ _ _ _ op _ _ _ site reason prior =>
-      intro deps subset
-      apply Analysis.Visit.next (prior deps subset)
-      intro row valid
-      refine ⟨_,step_mem (ok := false) site,?_⟩
-      cases Provider.mayDeny reason <;> first | exact retained_sound (fun _ _ => rfl) valid | intro _ h; cases h
-  | scheduled _ site event prior =>
-      intro deps subset
-      apply Analysis.Visit.next (prior deps subset)
-      intro row _
-      refine ⟨_,step_mem site,?_⟩
-      cases event <;> intro _ h <;> cases h
-  | native _ site prepared found _ grant prior =>
-      intro deps subset
-      apply Analysis.Visit.next (prior deps subset)
-      apply returned_step site prepared _ (fun i => evidence.native (i := i) prepared found grant)
-      have named := List.find?_some found
-      simp only [beq_iff_eq] at named
-      rw [← named]
-      exact fun f hit => grant.2 f (subset _ _ f hit)
+  case denied _ _ _ _ op _ _ _ site reason prior =>
+    intro deps subset
+    apply Analysis.Visit.next (prior deps subset)
+    intro row valid
+    refine ⟨_,step_mem (ok := false) site,?_⟩
+    cases Provider.mayDeny reason <;> first | exact retained_sound (fun _ _ => rfl) valid | intro _ h; cases h
+  case scheduled _ site event prior =>
+    intro deps subset
+    apply Analysis.Visit.next (prior deps subset)
+    intro row _
+    refine ⟨_,step_mem site,?_⟩
+    cases event <;> intro _ h <;> cases h
+  case native _ site prepared found _ grant prior =>
+    intro deps subset
+    apply Analysis.Visit.next (prior deps subset)
+    apply returned_step site prepared _ (fun i => evidence.native (i := i) prepared found grant)
+    have named := List.find?_some found
+    simp only [beq_iff_eq] at named
+    rw [← named]
+    exact fun f hit => grant.2 f (subset _ _ f hit)
 
-theorem Certificate.with_provider (c : Certificate p calls inputs) (published : Issued prog calls inputs)
-    (evidence : InputPlan.Held prog inputs (Supply inputs calls)) (h : Provider.History prog policy (Supply inputs calls) p start pc s)
+private theorem Certificate.bound_at (c : Certificate p calls inputs)
+    (walk : Analysis.Visit (Transition p calls inputs) start pc s)
     (hit : c.admits pc a = true) (index : readArg s a.index = .ok v) (extent : readLength s a.owner = .ok n) :
     v.toNat + a.width ≤ n := by
-  have walk := replay_provider published evidence h calls (fun _ _ _ h => h)
   cases idx : a.index with
   | lit l => simp [admits,idx] at hit
   | reg i =>
     simp only [admits,idx] at hit
     exact proves_sound (after_visit c walk) hit _ _ (by rwa [idx] at index) extent
+
+theorem Certificate.in_bounds (c : Certificate p calls inputs) (published : Issued prog calls inputs)
+    (evidence : InputEvidence prog inputs) (h : History prog policy p start pc s)
+    (hit : c.admits pc a = true) (index : readArg s a.index = .ok v) (extent : readLength s a.owner = .ok n) :
+    v.toNat + a.width ≤ n :=
+  c.bound_at (replay published (.inl ⟨evidence,h⟩) calls (fun _ _ _ h => h)) hit index extent
+
+theorem Certificate.with_provider (c : Certificate p calls inputs) (published : Issued prog calls inputs)
+    (evidence : InputPlan.Held prog inputs (Supply inputs calls)) (h : Provider.History prog policy (Supply inputs calls) p start pc s)
+    (hit : c.admits pc a = true) (index : readArg s a.index = .ok v) (extent : readLength s a.owner = .ok n) :
+    v.toNat + a.width ≤ n :=
+  c.bound_at (replay published (.inr ⟨evidence,h⟩) calls (fun _ _ _ h => h)) hit index extent
 
 theorem infer_sound (published : Issued prog calls inputs) (evidence : InputEvidence prog inputs)
     (issued : infer proc calls inputs = some summary) (member : f ∈ summary.atExit ok)
@@ -494,7 +473,7 @@ theorem infer_sound (published : Issued prog calls inputs) (evidence : InputEvid
     f.holds slots := by
   obtain ⟨pc,h,hit⟩ := history_of_exec done
   obtain ⟨d,check⟩ := infer_checked issued
-  exact return_sound d h.toRaw (replay published evidence h calls (fun _ _ _ h => h)) (check ok f member) hit
+  exact return_sound d h.toRaw (replay published (.inl ⟨evidence,h⟩) calls (fun _ _ _ h => h)) (check ok f member) hit
 
 def ClosedSource (prog : Checked) : Prop :=
   ∀ q ∈ prog.procs, prog.procs.find? (·.decl.name == q.decl.name) = some q ∧
@@ -530,7 +509,7 @@ theorem published_source (source : ClosedSource prog) (selected : proc ∈ prog.
   obtain ⟨pc,h,hit⟩ := history_of_exec done
   have body : 0 < proc.code.size := by have := (Array.getElem?_eq_some_iff.mp hit).1; omega
   obtain ⟨deps,sub,d,check⟩ := issued proc.decl.name proc (source proc selected).1 body ok f member
-  exact return_sound d h.toRaw (replay issued kept h deps sub) check hit
+  exact return_sound d h.toRaw (replay issued (.inl ⟨kept,h⟩) deps sub) check hit
 
 theorem Certificate.source_in_bounds (source : ClosedSource prog)
     (c : Certificate p (EffectPlan.build prog (InputPlan.analyze prog) context).returned (InputPlan.analyze prog))
