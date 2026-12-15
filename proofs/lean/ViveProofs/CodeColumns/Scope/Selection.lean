@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import ViveProofs.CodeColumns.Scope.Qualification
 
 namespace ViveProofs.CodeColumns.Scope
@@ -10,6 +11,7 @@ private theorem expanded (site : Line) (rows : List Line) :
     let body := expandMembers (site :: rows).toArray
     body[0]? = some site ∧ (rows = [] → body.size = 1) := by
   unfold expandMembers
+  simp only [Lists.append_groups]
   simp only [List.getElem?_toArray,List.getElem?_cons_zero,Option.map_some]
   split
   · rename_i fields h

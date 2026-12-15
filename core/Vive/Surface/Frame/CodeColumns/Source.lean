@@ -58,14 +58,8 @@ structure CellInput where
   bytes : Bool
   fallback : Option (String × String)
 
-/-- Most fields end in a width digit. Compare the last character before
-    walking back through the rest of a type suffix. -/
-@[inline] def hasType (field ty : String) :=
-  let suffix := ":" ++ ty
-  field.back == suffix.back && field.endsWith suffix
-
 def CellInput.read (column : String × Option String) : CellInput :=
-  ⟨hasType column.1 "bytes",column.2.map fun v => (column.1.takeWhile (· != ':') ++ ":",v)⟩
+  ⟨column.1.endsWith ":bytes",column.2.map fun v => (column.1.takeWhile (· != ':') ++ ":",v)⟩
 
 /-- Identifiers in byte columns are literal spellings. Substitution and
     grouped-member expansion have already chosen the row's own name. -/
@@ -95,18 +89,16 @@ def interleave (member : String) (width : Nat) : List CellInput → List String 
 def groupedRow (row : Line) : List Line :=
   match row.words with
   | "(" :: rest =>
-    let stop := rest.findIdx (· == ")")
-    if stop == 0 || stop == rest.length then [row]
-    else
-      let cells := rest.drop (stop+1)
-      (rest.take stop).map fun name => {row with content := .text (name :: cells)}
+    let (names,after) := rest.span (· != ")")
+    if names.isEmpty || after.isEmpty then [row]
+    else names.map fun name => {row with content := .text (name :: after.tail)}
   | _ => [row]
 
 def expandMembers (body : Array Line) : Array Line :=
   match body[0]?.map (·.words) with
   | some ("columns" :: fields) =>
     if fields.any (·.contains ':') && body.any (fun row => row.words.head? == some "(") then
-      (body.toList.flatMap groupedRow).toArray
+      body.foldl (fun out row => out ++ groupedRow row) (Array.mkEmpty body.size)
     else body
   | _ => body
 
@@ -145,7 +137,7 @@ def readBytes (raw : String) : Except String (Array UInt8) := do
 def completeCells (body : Array Line) : Array Line :=
   match body[0]?.map (·.words) with
   | some ("columns" :: fields) =>
-    if fields.any (fun field => field.contains '=' || hasType field "bytes") && fields.any (·.contains ':') then
+    if fields.any (fun field => field.contains '=' || field.endsWith ":bytes") && fields.any (·.contains ':') then
       let parsed := constants fields
       let schema := parsed.map Prod.fst
       let inputs := parsed.map CellInput.read
@@ -174,7 +166,7 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let d := {d with header := hdr, body := complete d.body}
   let some fields := schema? d | return d
   let named := fields.any (·.contains '<')
-  unless named || fields.any (hasType · "word") do return d
+  unless named || fields.any (·.endsWith ":word") do return d
   let site := locate d.body[0]!
   let pairs ← fields.mapM fun field => do
     let [name,ty] := field.splitOn ":" | invalidCodeRow site "expected a named code column"
@@ -184,16 +176,16 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   let schema := {d.body[0]! with content := .text ("columns" :: names)}
   if !named then return {d with body := d.body.set! 0 schema}
   let families := scopes.toArray
-  let mut body := #[schema]
-  for row in d.body.extract 1 d.body.size do
+  let body ← d.body.mapIdxM fun i row => do
+    if i == 0 then return schema
     let name :: cells := row.words | invalidCodeRow (locate row) "missing code name"
-    let values ← cells.mapIdxM fun i raw => do
-      let some (family,mask) := families[i]?.join | return raw
+    let values ← cells.mapIdxM fun j raw => do
+      let some (family,mask) := families[j]?.join | return raw
       if mask && raw == "0" then return family ++ "::[]"
       unless Identifier.valid raw do invalidCodeRow (locate row) s!"expected a member of '{family}', got '{raw}'"
       let key := family ++ "::" ++ raw
       return if mask then key ++ ".mask" else key
-    body := body.push {row with content := .text (name :: values)}
+    return {row with content := .text (name :: values)}
   return {d with body}
 
 def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do

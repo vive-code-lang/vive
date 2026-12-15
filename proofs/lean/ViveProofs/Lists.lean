@@ -1,6 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-/-! Coverage and first-match lookup for named rows. -/
+/-! Expansion, coverage and first-match lookup for named rows. -/
 namespace ViveProofs.Lists
+
+/-- Appending each group directly preserves source and member order. -/
+theorem append_groups (xs : Array α) (f : α → List β) :
+    xs.foldl (fun (out : Array β) x => out ++ f x) (Array.mkEmpty xs.size) = (xs.toList.flatMap f).toArray := by
+  change xs.foldl (fun (out : Array β) x => (f x).foldl Array.push out) _ = _
+  rw [←Array.foldl_toList,←List.foldl_map (f := f),←List.foldl_flatten]
+  simp [List.flatMap,Array.mkEmpty]
 
 /-- Covering a duplicate-free list with no more entries leaves room for
     exactly one occurrence of every element. No equality test is needed. -/

@@ -13,14 +13,9 @@ namespace Output
 def Flow (input : Buffer) (rows : List ExpandedRow) (out : Buffer) :=
   out.toList = input.toList ++ rows
 
-private theorem written (s : Buffer) (rows : List ExpandedRow) :
-    (rows.foldl Array.push s).toList = s.toList ++ rows := by
-  induction rows generalizing s with
-  | nil => simp
-  | cons r rs ih => rw [List.foldl_cons,ih]; simp
-
 theorem flow_iff : rows.foldl Array.push s = out ↔ Flow s rows out := by
-  rw [Flow,←written,Array.toList_inj,eq_comm]
+  rw [←Array.toList_inj,Flow,List.foldl_push]
+  simp [eq_comm]
 
 theorem push_flow (s : Buffer) (r : ExpandedRow) : Flow s [r] (s.push r) :=
   flow_iff.mp rfl

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import Vive.Surface.Frame.Family.Paths
 import ViveProofs.Text.Scan
 
@@ -151,23 +152,9 @@ theorem part (mem : u ∈ Frame.selectorParts t) :
         exact fun v hv => clean v (List.mem_cons_of_mem _ hv)
   · exact .inl (plain mem)
 
-private theorem push_all (xs : List Token) (out : Array Token) :
-    (xs.foldl Array.push out).toList = out.toList ++ xs := by
-  induction xs generalizing out with
-  | nil => simp
-  | cons t ts ih => rw [List.foldl_cons, ih]; simp
-
 theorem split_order (ts : Array Token) :
-    (Frame.splitOperands ts).toList = ts.toList.flatMap Frame.selectorParts := by
-  have step (xs : List Token) (out : Array Token) :
-      (xs.foldl (fun acc t => (Frame.selectorParts t).foldl Array.push acc) out).toList =
-        out.toList ++ xs.flatMap Frame.selectorParts := by
-    induction xs generalizing out with
-    | nil => simp
-    | cons t ts ih => rw [List.foldl_cons, ih, push_all]; simp
-  unfold Frame.splitOperands
-  rw [← Array.foldl_toList, step]
-  rfl
+    (Frame.splitOperands ts).toList = ts.toList.flatMap Frame.selectorParts :=
+  congrArg Array.toList (Lists.append_groups ts Frame.selectorParts)
 
 theorem operands {ts : Array Token} (ok : ∀ t ∈ ts.toList, t.text ≠ "<eof>") :
     ∀ t ∈ (Frame.selectOperands ts).toList, t.text ≠ "<eof>" := by

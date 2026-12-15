@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Fragment
+import ViveProofs.CoreSyntax.Delimiter
 
 /-! Block placement is a permutation of the numbered rows after
     removing the template's hole. A nested request cannot copy or
@@ -25,14 +26,6 @@ private theorem append (xs ys : List Piece) : ordinals (xs++ys) = ordinals xs ++
     | line => simp [ordinals,ih]
     | call _ _ post =>
       rcases post with _ | ⟨col,rs⟩ <;> simp [ordinals,ih]
-
-private theorem span (p : α → Bool) (xs acc : List α) :
-    (List.span.loop p xs acc).1 ++ (List.span.loop p xs acc).2 = acc.reverse ++ xs := by
-  induction xs generalizing acc with
-  | nil => simp [List.span.loop]
-  | cons x xs ih =>
-    rw [List.span.loop]
-    cases p x <;> simp [ih]
 
 def positions (xs : Array (Placement n)) := xs.toList.map (fun p => p.index.val)
 
@@ -75,10 +68,7 @@ private theorem arranged (path : String) (n : Nat) :
         · cases hit
         generalize found : tail.span live = cut at hit
         obtain ⟨body,rest⟩ := cut
-        have eq : body ++ rest = tail := by
-          have both := span live tail []
-          unfold List.span at found
-          simpa [found] using both
+        have eq : body ++ rest = tail := (CoreSyntax.cut_iff.mp found).source.symm
         dsimp only at hit
         split at hit
         · split at hit
