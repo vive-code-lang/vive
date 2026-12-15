@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.CHeader.Integer
+import ViveProofs.CoreSyntax.Delimiter
 
 namespace ViveProofs.Codes.CHeader
 
@@ -7,32 +8,24 @@ def Split (sep : Char) (src a b : List Char) := src = a ++ sep :: b ∧ sep ∉ 
 
 open Vive.C.Hexadecimal (split?)
 
-private theorem span (pred : Char → Bool) (src acc : List Char) :
-    List.span.loop pred src acc = (acc.reverse ++ src.takeWhile pred, src.dropWhile pred) := by
-  induction src generalizing acc with
-  | nil => simp [List.span.loop]
-  | cons x xs ih => cases e : pred x <;> simp [List.span.loop, e, ih]
-
 theorem split_iff : split? sep src = some (a,b) ↔ Split sep src a b := by
-  simp only [split?, List.span, span, List.reverse_nil, List.nil_append]
   constructor
   · intro h
+    unfold split? at h
     split at h
     · contradiction
-    · rename_i c right parts
-      obtain ⟨rfl, tail⟩ := Prod.mk.inj parts
+    · rename_i left c right parts
       split at h
       · contradiction
       · cases Option.some.inj h
-        have ender := List.head_dropWhile_not (· != sep) (l := src) (by simp [tail])
-        have plain := List.all_eq_true.mp (List.all_takeWhile (l := src) (p := (· != sep)))
-        simp [tail] at ender
+        obtain ⟨chars, plain, stop⟩ := CoreSyntax.cut_iff.mp parts
+        have : c = sep := by simpa using stop c _ rfl
         subst c
-        exact ⟨by rw [← tail, List.takeWhile_append_dropWhile],
-          by intro bad; simpa using plain sep bad, by assumption⟩
-  · rintro ⟨rfl,left,right⟩
-    have plain : ∀ c ∈ a, c != sep := fun c mem => bne_iff_ne.mpr (fun eq => left (eq ▸ mem))
-    simp [List.dropWhile_append_of_pos plain, List.takeWhile_append_of_pos plain, right]
+        exact ⟨chars, by intro bad; simpa using plain sep bad, by assumption⟩
+  · rintro ⟨eq, left, right⟩
+    have cut : CoreSyntax.Cut (· != sep) src a (sep::b) :=
+      ⟨eq, fun c mem => bne_iff_ne.mpr (fun same => left (same ▸ mem)), by simp⟩
+    simp [split?, cut.read, right]
 
 def Exponent (src : List Char) (pow : Int) :=
   match src with
