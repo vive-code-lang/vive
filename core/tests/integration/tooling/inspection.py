@@ -768,7 +768,8 @@ def vector_callers():
         assert seeded[key]["status"] == "proved", seeded[key]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for name, method in (("create", "init"), ("offer", "insert"), ("collapse", "dedup"), ("collapsed", "dedup"),
-                         ("leftover", "release_empty"), ("maybe_size", "len"), ("first_match", "find"), ("has_word", "contains"),
+                         ("leftover", "release_empty"), ("maybe_size", "len"), ("packed_size", "len"),
+                         ("first_match", "find"), ("has_word", "contains"),
                          ("live_owners", "len"), ("room_owners", "capacity"), ("empty_reply", "is_empty"),
                          ("extend_bytes", "extend_bytes"), ("reserved", "extend_bytes_reserved"),
                          ("put_bytes", "write_bytes_reserved"),
@@ -790,7 +791,8 @@ def vector_callers():
                          ("filled", "filled"), ("order", "compare_at")):
         assert proofs[name]["status"] == "proved" and proofs[name]["operation"] == "vector." + method, name
     assert proofs["choose_pair"]["operation"] == "slice.get" and proofs["choose_pair"]["status"] == "proved"
-    for name in ("misplaced_size", "ignore_bytes", "total_room", "wrong_donor", "skip_output", "hide_tag", "hide_word", "next_word", "wrong_index",
+    for name in ("misplaced_size", "inverted_size", "ignore_bytes", "total_room", "wrong_donor", "skip_output",
+                 "hide_tag", "hide_word", "next_word", "wrong_index",
                  "wrong_status", "false_clear", "wrong_match", "first_check", "first_only", "ignore", "extra", "reversed", "overwrite", "backward"):
         assert proofs[name] is None, name
 

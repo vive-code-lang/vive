@@ -59,6 +59,11 @@ static for typ kind in [(v.IntoIter, into), (v.Drain, drain)]
   pub fn {kind}_last(edit src:typ<owner>) -> item:owner => v.{kind}_next_back(edit src)?
 
 record Pair a b:word derive copy forget
+pub fn packed_size(xs:&v.Vector<owner>) -> count:Pair
+  return Pair(0,xs.len)
+pub fn inverted_size(xs:&v.Vector<owner>) -> count:Pair
+  return Pair(1,xs.len)
+
 pub fn copies(src:Pair[], n:word) -> dst:v.Vector<Pair> => v.from_slice(src,n)?
 pub fn once(src:Pair[]) -> dst:v.Vector<Pair> => v.from_slice(src)?
 pub fn filled(n:word, seed:Pair) -> dst:v.Vector<Pair> => v.filled(n,seed)?

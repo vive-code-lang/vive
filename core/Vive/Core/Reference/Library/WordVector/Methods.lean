@@ -33,17 +33,17 @@ private def dense (words : Bool) :=
   else "arbitrary vector residents with length ≤ capacity < 2^64"
 private def held := "retains the capacity, scalar inputs and memory"
 private def bad := "an invalid index leaves every resident in place and the result vacant"
-private def edit (q : WordVector.Edit.Operation) (words : Bool) (success refusal : String) :=
-  rule "WordVector.Edit.Operation.spec" (dense words) success refusal held "constant"
+def edit (q : WordVector.Edit.Operation) (words : Bool) :=
+  let (success,refusal,frame) := match q with
+    | .pop => ("transfers the last resident and retains the earlier ones",
+        "an empty vector leaves the result vacant",held)
+    | .swap => ("exchanges the indexed residents, including a swap with itself",
+        "an index outside the live sequence leaves every resident in place",held)
+    | .swapRemove => ("transfers the indexed resident and fills its position with the last one",bad,held)
+    | .release => ("releases all residents and the backing","Always succeeds",
+        "Consumes the owner and accounts for every release")
+  rule "WordVector.Edit.Operation.spec" (dense (q.displaces && words)) success refusal frame "constant"
     (q.spec words) (WordVector.Edit.direct? q words)
-def pop (words : Bool) := edit .pop words
-  "transfers the last resident and retains the earlier ones"
-  "an empty vector leaves the result vacant"
-def swap := edit .swap false
-  "exchanges the indexed residents, including a swap with itself"
-  "an index outside the live sequence leaves every resident in place"
-def swapRemove (words : Bool) := edit .swapRemove words
-  "transfers the indexed resident and fills its position with the last one" bad
 def remove (words : Bool) :=
   rule "Collection.Dense.Edit.Request.remove" (dense words)
     "transfers the indexed resident and keeps the order of every other resident" bad held "suffix length"
@@ -72,24 +72,24 @@ def trim :=
     "Retains the prefix and releases the excess in order from front to back" "Always succeeds"
     "Retains capacity and the length input" "removed residents"
     Library.Compaction.Truncate.Request.spec Library.Compaction.Truncate.certify?) {width:=2,total:=true} (fun _ => rfl)
-def offer (indexed reserved : Bool) :=
-  let input := "A vector with length ≤ capacity < 2^64 and an offered item"
+open Library.Collection.Dense in
+private def offered? (grow indexed : Bool) (p : Checked) (proc : CheckedProc) :
+    Option (Implementation (Insert.offer grow indexed) p proc) :=
+  match grow with
+  | true => Insert.offer? true indexed p proc
+  | false => (Insert.reserved? indexed p proc).orElse fun _ => Insert.offer? false indexed p proc
+
+def insertion (grow indexed : Bool) (word := false) : Raw.Contract :=
+  let input := "A vector with length ≤ capacity < 2^64 and an offered " ++ if word then "word" else "item"
   let success := if indexed then "Inserts the offer at the given boundary and shifts the suffix right"
                  else "Appends the offered item"
   let invalid := if indexed then "An index past the end refuses before allocation. " else ""
-  let frame := "Consumes the offer on success. Refusal preserves all inputs. "
-  if reserved then
-    rule "Vive.Core.Reference.Library.Collection.Dense.Insert.spec" input success
-      (invalid ++ "Refuses a full vector") (frame ++ "Capacity and memory stay unchanged.") "shifted residents"
-      (Library.Collection.Dense.Insert.spec indexed)
-      (fun p q => (Library.Collection.Dense.Insert.reserved? indexed p q).orElse
-        (fun _ => Library.Collection.Dense.Insert.offer? false indexed p q))
-  else
-    rule "Vive.Core.Reference.Library.Collection.Dense.Insert.ordinary" input success
-      (invalid ++ "Refuses unrepresentable growth or denied allocation")
-      (frame ++ "Tracks capacity and memory across geometric growth.") "shifted residents"
-      (Library.Collection.Dense.Insert.ordinary indexed)
-      (Library.Collection.Dense.Insert.offer? true indexed)
+  let failure := if grow then "Refuses unrepresentable growth or denied allocation" else "Refuses a full vector"
+  let effect := if grow then "Tracks capacity and memory across geometric growth." else "Capacity and memory stay unchanged."
+  let model := "Vive.Core.Reference.Library.Collection.Dense.Insert." ++ if grow then "ordinary" else "spec"
+  rule model input success (invalid ++ failure)
+    ("Consumes the offer on success. Refusal preserves all inputs. " ++ effect) "shifted residents"
+    (Library.Collection.Dense.Insert.offer grow indexed) (offered? grow indexed)
 open Library.Collection.Dense.Batch in
 def extend :=
   Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.Collection.Dense.Batch.Request.extend"
@@ -181,10 +181,10 @@ def popRemove :=
 def get : Registry
   | "vector_filled",[t] => some (BufferRepeat.Filled.method (t == .word))
   | "vector_init",[.word] => some (initAt false)
-  | "vector_push",[_] => some (offer false false)
-  | "vector_insert",[_] => some (offer true false)
-  | "vector_push_reserved",[_] => some (offer false true)
-  | "vector_insert_reserved",[_] => some (offer true true)
+  | "vector_push",[_] => some (insertion true false)
+  | "vector_insert",[_] => some (insertion true true)
+  | "vector_push_reserved",[_] => some (insertion false false)
+  | "vector_insert_reserved",[_] => some (insertion false true)
   | "vector_extend",[_] => some extend
   | "vector_push_slice",[_] => some pushSlice
   | "vector_assign",[_] => some assign
@@ -192,12 +192,12 @@ def get : Registry
   | "vector_remove",[t] => some (remove (t == .word))
   | "vector_truncate",[_] => some trim
   | "vector_clear",[_] => some clear
-  | "vector_pop",[t] => some (pop (t == .word))
+  | "vector_pop",[t] => some (edit .pop (t == .word))
   | "vector_pop_if",[_] => some popIf
   | "vector_pop_if_keep",[_] => some popKeep
   | "vector_pop_if_remove",[_] => some popRemove
-  | "vector_swap_remove",[t] => some (swapRemove (t == .word))
-  | "vector_swap",[_] => some swap
+  | "vector_swap_remove",[t] => some (edit .swapRemove (t == .word))
+  | "vector_swap",[_] => some (edit .swap false)
   | "vector_fill_reserved",[t] => some (fill (t == .word))
   | "vector_extend_to",[t] => some (extendTo (t == .word))
   | "vector_grow_to",[t] => some (grow (t == .word))

@@ -35,16 +35,18 @@ def firstCall? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows)
     tried := tried.push symbol
   none
 
-/-- Report only a proof of the selected procedure's whole contract. -/
-def method? (p : Checked) (proc : CheckedProc) (method : Reference.Library.Adapter.Raw.Contract) : Option Value := do
-  let proof ← method.read? p proc
-  let text := method.meaning
+def methodReport (text : Reference.Library.Adapter.Raw.Meaning)
+    (proof : Reference.Library.Adapter.Implementation spec p proc) (reply : Option String := none) : Value :=
   let claim := proved [executionTheorem]
-    [text.success,text.refusal,text.frame]
+    (reply.toList ++ [text.success,text.refusal,text.frame])
     [text.input,"Arbitrary allocation policy and memory. Output slots are initially vacant"]
   let cost := proof.cost
   let sized := if cost.rate == 0 then counted claim [("maxReferenceInstructions",encode cost.fixed)]
     else withField claim "referenceInstructionBound" (encode s!"{cost.fixed} + {cost.rate} × ({text.unit})")
-  return withField sized "model" (encode text.model)
+  withField sized "model" (encode text.model)
+
+/-- Report only a proof of the selected procedure's whole contract. -/
+def method? (p : Checked) (proc : CheckedProc) (method : Reference.Library.Adapter.Raw.Contract) : Option Value := do
+  return methodReport method.meaning (← method.read? p proc)
 
 end Vive.Compiler.Coverage.Libraries

@@ -320,8 +320,24 @@ Append and split use the same ordered transfer model for words and
 move-only owners. The [caller examples](../tests/integration/tooling/vector.vive)
 use two reply formats. `join_tag` returns `0,0` on success or `1,0`
 on refusal. `cut_reply` returns `Got` with the owned suffix or
-`Miss(0)`. Run `./dev coverage core/tests/integration/tooling/vector.vive cut_reply`
+`Miss(0)`. Run `./vive coverage core/tests/integration/tooling/vector.vive cut_reply`
 to check the tag, payload, surviving owner and allocation state.
+
+Read `exports[0].proofs.librarySemantics`. For a transfer or edit
+with a tagged reply, `model` names the underlying operation. The
+first claim describes how the **caller** returns each modeled outcome.
+The remaining claims describe the operation before the
+[reply is encoded](../Vive/Core/Reference/Library/Collection/Dense/Edit/Reply.lean).
+For example, insertion consumes the offer on success. The caller
+`put_tag` inserts a copy of its word and keeps the original argument.
+The proof covers the whole caller and its final Reference memory.
+A fixed bound appears in `counts.maxReferenceInstructions`. A bound
+that depends on the input appears in `referenceInstructionBound`.
+
+For a length query, `packed_size` returns tag 0 and the count in an
+ordinary record. `maybe_size` returns `Some`, which uses tag 1.
+Changing the record tag to 1 in `inverted_size` loses the proof.
+
 Use `make_owners`, `reserve_owners`, `join_owners` and `cut_owners`
 for the move-only cases. The proof tracks each resident and the exact allocation
 history. `hide_tag` reports success when append refuses. `wrong_donor`

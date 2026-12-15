@@ -9,21 +9,24 @@ open Adapter Adapter.Raw
 open Reference.Library.Collection.Capacity (Style Mode)
 variable [DecidableEq Instr]
 
-def request (s : Style) (m : Mode) (pre : s.packed → m≠.box) (res : String) :=
+private def effect : Mode → String
+  | .reserve true => "Grows to the maximum of current capacity and length plus additional"
+  | .reserve false => "Ensures room for the additional items using geometric growth"
+  | .shrink true => "Trims logical capacity to the live length"
+  | .shrink false => "Trims logical capacity, flooring it at the length and requested minimum"
+  | .box => "Moves the contents into a boxed slice with capacity equal to length"
+
+def request (s : Style) (m : Mode) (pre : s.packed → m≠.box) :=
   Windows.mathematical (Collection.Capacity.resize s m) "Capacity.spec"
     (if s.packed then "Initialized contents within the signed-size logical capacity, backed by that capacity rounded up to eight bytes"
      else "Arbitrary initialized contents within the representable buffer capacity")
-    res "Refuses an unrepresentable capacity or a denied allocation before publishing changes"
+    (effect m) "Refuses an unrepresentable capacity or a denied allocation before publishing changes"
     "Preserves every item and its position. A growing backing is charged for the extension. Shrinking obtains the new backing before releasing the old one"
     Collection.Capacity.Request.input (Collection.Capacity.spec s m) (Collection.Capacity.exact s m pre)
 def reserve (s : Style) (exact_ : Bool) := request s (.reserve exact_) (by intro _; simp)
-  (if exact_ then "Grows to the maximum of current capacity and length plus additional"
-   else "Ensures room for the additional items using geometric growth")
 def shrink (s : Style) (fit : Bool) := request s (.shrink fit) (by intro _; simp)
-  (if fit then "Trims logical capacity to the live length"
-   else "Trims logical capacity, flooring it at the length and requested minimum")
-def box := request .vector .box (by intro h; contradiction)
-  "Moves the contents into a boxed slice with capacity equal to length"
+def vector (m : Mode) := request .vector m (by intro h; contradiction)
+def box := vector .box
 def recover := Windows.make (Handle.recover (Handle.bare Collection.Capacity.cells)) "Handle.recover" "An owned boxed slice"
   "Transfers the underlying buffer to a vector" "Always succeeds" "Consumes the boxed slice and retains its allocation and contents"
 def borrowed := Windows.make Collection.Capacity.boxedView "Capacity.boxedView" "A shared boxed slice"
