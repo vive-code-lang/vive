@@ -44,7 +44,7 @@ def physical (reg : Registry) (name : String) : (s : ObjectShape) → Option (PL
     if composite : Storage.named name = none then
       if decl : lookup reg name = some ⟨name,.record a fields,(ObjectShape.product a fs).layout⟩ then
         if length : fs.length = fields.length then
-          let items ← Certification.all (fun (x : {u // u ∈ fs} × Field) => physical reg x.2.type_ x.1.val) (fs.attach.zip fields)
+          let items ← Certification.all (fun (x : {u // u ∈ fs} × Field) => physical reg x.2.type_ x.1.val) (fs.attach.zipWith Prod.mk fields)
           return ⟨.record composite decl length items.down⟩
         else none
       else none

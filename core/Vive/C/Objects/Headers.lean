@@ -12,42 +12,32 @@ structure Group where
 def Group.lines (g : Group) := ["#ifndef VV_OBJECT_" ++ g.key, "#define VV_OBJECT_" ++ g.key] ++ g.typedef ++
   ["#endif"] ++ g.checks
 
-private def through (end_ : String) : List String → Option (List String × List String)
-  | [] => none
-  | h::t =>
-    if h = end_ then some ([],t)
-    else if h.trim.startsWith "#" then none
-    else (through end_ t).map (fun p => (h::p.1,p.2))
+private theorem span_lines (p : String → Bool) (rows : List String) :
+    (rows.span p).1 ++ (rows.span p).2 = rows := by
+  have walk (xs rev : List String) :
+      (List.span.loop p xs rev).1 ++ (List.span.loop p xs rev).2 = rev.reverse ++ xs := by
+    induction xs generalizing rev with
+    | nil => rfl
+    | cons line rest ih => cases h : p line <;> simp [List.span.loop,h,ih]
+  exact walk rows []
 
-private theorem through_spec (h : through stop xs = some (front,last)) : xs = front ++ stop :: last := by
-  induction xs generalizing front with
-  | nil => cases h
-  | cons x xs ih =>
-    rw [through] at h
-    split at h
-    · rename_i eq
-      subst x
-      cases h
-      rfl
-    split at h
-    · contradiction
-    obtain ⟨⟨body,tail⟩,seen,same⟩ := Option.map_eq_some'.mp h
-    cases same
-    rw [ih seen]
-    rfl
-
+/-- The first directive must close the object guard. -/
 private def groupBody (name : String) (xs : List String) : Option (Group × List String) := do
-  let (decl,tail) ← through "#endif" xs
-  let check := fun (line : String) => line.startsWith "static_assert("
-  return (⟨name,decl,tail.takeWhile check⟩,tail.dropWhile check)
+  let (decl,"#endif" :: tail) := xs.span (fun h => !h.trim.startsWith "#") | none
+  let (checks,rest) := tail.span (·.startsWith "static_assert(")
+  return (⟨name,decl,checks⟩,rest)
 
 private theorem body_spec (h : groupBody name xs = some (g,rest)) :
     name = g.key ∧ xs = g.typedef ++ ["#endif"] ++ g.checks ++ rest := by
   unfold groupBody at h
-  obtain ⟨⟨decl,tail⟩,seen,h⟩ := Option.bind_eq_some.mp h
-  cases h
-  rw [through_spec seen]
-  simp
+  split at h
+  · rename_i decl tail end_
+    have first := span_lines (fun h => !h.trim.startsWith "#") xs
+    rw [end_] at first
+    cases Option.some.inj h
+    simp [List.append_assoc,first.symm]
+    exact (span_lines _ _).symm
+  · cases h
 
 private def start := "#ifndef VV_OBJECT_"
 
@@ -90,26 +80,25 @@ def level (line : String) (depth : Nat) :=
   if s.startsWith "#if" then depth+1 else if s.startsWith "#endif" then depth-1 else depth
 
 /-- Each top-level declaration starts at a suffix of its original header. -/
-def topLevel (lines : List String) (depth : Nat := 0) : List (List String) :=
-  match lines with
-  | [] => []
-  | line :: rest =>
-    let after_ := topLevel rest (level line depth)
-    if depth = 0 then lines :: after_ else after_
+def topLevel (lines : List String) (depth : Nat := 0) := walk lines depth []
+where
+  walk : List String → Nat → List (List String) → List (List String)
+    | [],_,rev => rev.reverse
+    | rows@(line::tail),n,rev => walk tail (level line n) (if n = 0 then rows::rev else rev)
 
 theorem topLevel_source (hit : rest ∈ topLevel lines depth) :
     ∃ before, lines = before ++ rest ∧ before.foldl (fun n s => level s n) depth = 0 := by
-  induction lines generalizing depth with
-  | nil => cases hit
-  | cons line xs ih =>
-    rw [topLevel] at hit
-    split at hit
-    case' isTrue zero =>
-      rcases List.mem_cons.mp hit with rfl | hit
-      · exact ⟨[],rfl,zero⟩
-    all_goals
-      obtain ⟨before,eq,zero⟩ := ih hit
-      exact ⟨line::before,congrArg (line::·) eq,zero⟩
+  have visit (xs n rev) (found : rest ∈ topLevel.walk xs n rev) (fresh : rest ∉ rev) :
+      ∃ pre, xs = pre ++ rest ∧ pre.foldl (fun n s => level s n) n = 0 := by
+    induction xs generalizing n rev with
+    | nil => simp [topLevel.walk,fresh] at found
+    | cons line xs ih =>
+      by_cases here : n = 0 ∧ rest = line::xs
+      · exact ⟨[],here.2.symm,here.1⟩
+      rw [topLevel.walk] at found
+      obtain ⟨pre,eq,zero⟩ := ih _ _ found (by split <;> simp_all)
+      exact ⟨line::pre,congrArg (line::·) eq,zero⟩
+  exact visit _ _ [] hit (by simp)
 
 def declaration? (lines : List String) := (group lines).bind (read ·.1)
 
@@ -118,7 +107,9 @@ def readHeader (lines : List String) : Registry := (topLevel lines).filterMap de
 /-- Headers use the generated, newline-delimited preprocessor
     grammar. The C profile selects the branch under #else after
     #ifdef __cplusplus and supplies the named object guard. -/
-def registry (headers : List String) := headers.flatMap fun source => readHeader (source.splitOn "\n")
+def openings (headers : List String) := headers.flatMap fun source => topLevel (source.splitOn "\n")
+
+def registry (headers : List String) := (openings headers).filterMap declaration?
 
 structure Written (headers : List String) (decl : Declaration) where
   text : String
@@ -135,8 +126,8 @@ structure Written (headers : List String) (decl : Declaration) where
 theorem occurrence (got : d ∈ registry headers) :
     ∃ s : Written headers d, s.before.foldl (fun n line => level line n) 0 = 0 ∧
       group (s.body.lines ++ s.after_) = some (s.body,s.after_) := by
-  obtain ⟨text,src,hit⟩ := List.mem_flatMap.mp got
-  obtain ⟨xs,level_,found⟩ := List.mem_filterMap.mp hit
+  obtain ⟨xs,hit,found⟩ := List.mem_filterMap.mp got
+  obtain ⟨text,src,level_⟩ := List.mem_flatMap.mp hit
   obtain ⟨before,eq,zero⟩ := topLevel_source level_
   obtain ⟨⟨g,rest⟩,parsed,read_⟩ := Option.bind_eq_some.mp found
   have body := group_spec parsed

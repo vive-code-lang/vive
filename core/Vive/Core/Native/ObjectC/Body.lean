@@ -29,7 +29,7 @@ def block : ObjectShape → Body
   | .scalar t => .scalar (scalar t)
   | .array n e => .loop n e.layout.size (block e)
   | .product a fs =>
-      .fields ((fs.attach.map (fun x => block x.val)).zip (ObjectShape.product a fs).layout.offsets)
+      .fields (fs.attach.zipWith (fun x off => (block x.val,off)) (ObjectShape.product a fs).layout.offsets)
 termination_by s => sizeOf s
 decreasing_by
   · simp; omega
@@ -41,7 +41,7 @@ theorem children (s : ObjectShape) : (block s).children = (parts s).map (Prod.ma
   | scalar => rw [block]; rfl
   | array => rw [block, Body.children, parts, List.map_map]; rfl
   | product =>
-    rw [block, Body.children, parts, ← List.zip_map_left]
+    rw [block, Body.children, parts, ← List.zip_map_left, ← List.zipWith_map_left (g := Prod.mk), ← List.zip_eq_zipWith]
     simp
 
 def schedule (s : ObjectShape) (base : Nat) := (block s).accesses base

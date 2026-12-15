@@ -76,7 +76,7 @@ private def readHeaders (ds : List String) : Support :=
 
 @[csimp] private theorem support_eq : support = readHeaders := by
   funext ds
-  simp only [support,readHeaders,Declarations.registry,references,Cleanup.parse,Declarations.readHeader,
+  simp only [support,readHeaders,Declarations.registry,references,Cleanup.parse,Declarations.openings,
     Cleanup.readHeader,List.flatMap_map,List.filterMap_flatMap,Function.comp_def]
 
 structure Code extends Support where

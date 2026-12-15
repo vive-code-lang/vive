@@ -26,7 +26,7 @@ private def reconstruct (reg : Registry) : Nat → String → Option Layout
         let fields ← fs.mapM fun f => reconstruct reg k f.type_
         let names ← fs.mapM fun f => Label.read? f.name
         let labels := Labels.aggregate names.toArray (fields.toArray.map Layout.labels)
-        some (Body.fields ((fields.map Layout.body).zip d.geometry.offsets),labels)
+        some (Body.fields (fields.zipWith (fun f off => (f.body,off)) d.geometry.offsets),labels)
     return ⟨name,d.geometry.size,d.geometry.alignment,body,labels⟩
 
 /-- Every acyclic typedef dependency fits within the number of

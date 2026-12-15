@@ -14,38 +14,53 @@ private def move (load : Bool) (addr field : String) : String :=
   let (dst,src) := if load then (ptr,addr) else (addr,ptr)
   s!"memcpy({dst}, {src}, sizeof({field}));"
 
+private inductive MemberAccess where
+  | copy (load : Bool)
+  | inspect (e : Emitter)
+
 /-- Load each array as a block into a private snapshot, except for short
     projected arrays consumed by a typed store. Store each scalar member
     to preserve destination padding. -/
-private partial def members (scalar : Ty → String → String → String) (shape : ObjectShape)
-    (bytes value : String) (loadArrays := false) (depth : Nat := 0) (labels : C.Objects.Labels := .indexed)
+private partial def members (access : MemberAccess) (shape : ObjectShape)
+    (bytes value : String) (depth : Nat := 0) (labels : C.Objects.Labels := .indexed)
     (selected : ArrayPaths := {}) (path : List Nat := []) : String :=
   match shape with
-  | .scalar t => scalar t bytes value
+  | .scalar t => match access with
+    | .copy load => move load bytes value
+    | .inspect e =>
+      let tests := (checks e.layout e.graph t "value" "valid = false;").run' {}
+      if tests.isEmpty then "" else
+        "{ " ++ e.layout.ctype t ++ s!" value; memcpy(&value, {bytes}, sizeof(value)); " ++
+          String.intercalate " " tests ++ " }"
   | .array n elem =>
+    let loadArrays := access matches .copy true
     let unroll := if loadArrays then selected.contains path else RecordFields.shortCopy n elem
     if loadArrays && !unroll then move true bytes value else
     let i := s!"i{depth}"
-    let item := members scalar elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" loadArrays (depth + 1) labels.element
+    let item := members access elem s!"{bytes} + {i} * {elem.layout.size}" s!"{value}.data[{i}]" (depth + 1) labels.element
     let hint := if unroll then "VV_UNROLL_COPY() " else ""
     if item.isEmpty then "" else hint ++ s!"for (size_t {i} = 0; {i} < {n}; ++{i}) " ++ "{ " ++ item ++ " }"
-  | .product _ fields =>
-    let actions := (fields.zip shape.layout.offsets).zipIdx.map fun ((field,off),i) =>
-      members scalar field s!"{bytes} + {off}" s!"{value}.{labels.field i}" loadArrays depth (labels.child i) selected (i :: path)
-    String.intercalate " " (actions.filter (!·.isEmpty))
+  | .product _ fields => Id.run do
+    let mut actions := ""
+    let mut i := 0
+    for field in fields, off in shape.layout.offsets do
+      let action := if (access matches .inspect _) && field.plain then "" else
+        members access field s!"{bytes} + {off}" s!"{value}.{labels.field i}"
+          depth (labels.child i) selected (i :: path)
+      unless action.isEmpty do
+        if !actions.isEmpty then actions := actions.push ' '
+        actions := actions ++ action
+      i := i+1
+    return actions
 
 def transfer (labels : C.Objects.Labels) (load : Bool) (shape : ObjectShape)
     (bytes value : String) (selected : ArrayPaths := {}) : String :=
-  members (fun _ => move load) shape bytes value load (labels := labels) (selected := selected)
+  members (.copy load) shape bytes value (labels := labels) (selected := selected)
 
 /-- A projection checks restricted siblings without copying unrelated fields.
     Scalar memcpy also permits storage with byte effective type. -/
 private def inspect (e : Emitter) (shape : ObjectShape) (start : String) : String :=
-  members (fun t addr _ =>
-    let tests := (checks e.layout e.graph t "value" "valid = false;").run' {}
-    if tests.isEmpty then "" else
-      "{ " ++ e.layout.ctype t ++ s!" value; memcpy(&value, {addr}, sizeof(value)); " ++
-        String.intercalate " " tests ++ " }") shape start ""
+  members (.inspect e) shape start ""
 
 private def validate (tests : String) (invalid : Statement) : Statement :=
   if tests.isEmpty then "" else "{ bool valid = true; " ++ tests ++ " " ++ invalid ++ "} "

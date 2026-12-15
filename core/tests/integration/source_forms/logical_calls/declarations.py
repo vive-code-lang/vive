@@ -209,12 +209,14 @@ end
     def test_wide_record_projection(self):
         fields = " ".join(f"x{i}:word" for i in range(131072))
         self.source.write_text(f"""places: word
-pub record Child value
-pub record Row left right:word=7 {fields} child(*):Child done
-pub fn caller(src:&Row):word
-  return src.value +% src.done
+pub record Child repr C value derive copy forget
+pub record Row repr C left right:word=7 {fields} child(*):Child done derive copy forget
+pub fn caller(edit raw:mutbytes):word
+  let rows:view<Row>
+  view.open rows raw 0 1 ?
+  return rows[0].value +% rows[0].done
 """)
-        subprocess.run([VIVE, "check", self.source], check=True, capture_output=True)
+        self.check_proofs("workerSafety", "renderedObjects", "renderedDestruction")
 
     def test_wide_callback_edited_slot(self):
         slots = "x:word " * 262144

@@ -93,14 +93,18 @@ private partial def fieldChecks (l : Layout) (p : Checked) (t : Ty) (x failure :
   | .named name args =>
     let r := (l.products[name]? <|> p.findRecord? name).get!
     if !r.vtable.isEmpty then return []
-    let check := fun ((f,i) : Field × Nat) => do
-      if needsField raw (← get) f.ty then fieldChecks l p f.ty s!"{x}.{l.field t i}" failure depth raw else pure []
+    let check := fun (fields : List (Field × Nat)) => do
+      let mut rev := []
+      for (f,i) in fields do
+        if needsField raw (← get) f.ty then
+          rev := (← fieldChecks l p f.ty s!"{x}.{l.field t i}" failure depth raw).reverseAux rev
+      return rev.reverse
     if r.cases.isEmpty then
-      let tests ← (r.fieldsAt args).zipIdx.flatMapM check
+      let tests ← check (r.fieldsAt args).zipIdx
       if tests.isEmpty then modify (·.insert (t,raw))
       return tests
     let cases ← (r.casesAt args).zipIdx.filterMapM fun ((_,fields),ordinal) => do
-      let tests ← fields.flatMapM check
+      let tests ← check fields
       if tests.isEmpty then return none
       return some (s!"if ({x}.tag == {ordinal}) " ++ "{ " ++ String.intercalate " " tests ++ " }")
     return s!"if ({x}.tag >= {r.cases.length}) {failure}" :: cases

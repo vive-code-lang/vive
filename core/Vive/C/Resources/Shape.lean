@@ -32,9 +32,7 @@ def Shapes.toList : Shapes → List Shape
   | .nil => []
   | .cons t ts => t :: ts.toList
 
-def Shapes.ofList : List Shape → Shapes
-  | [] => .nil
-  | t :: ts => .cons t (ofList ts)
+def Shapes.ofList (items : List Shape) : Shapes := items.foldr .cons .nil
 
 @[simp] theorem Shapes.roundtrip (xs : List Shape) : (Shapes.ofList xs).toList = xs := by
   induction xs <;> simp_all [ofList,toList]

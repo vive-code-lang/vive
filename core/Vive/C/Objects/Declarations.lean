@@ -19,11 +19,10 @@ def lookup (registry : Registry) (name : String) := registry.find? (·.name == n
 
 namespace Parser
 
-private def fields : Tokens → List Field × Tokens
-  | .name ty :: .name name :: .symbol ";" :: rest =>
-    let (fs,ts) := fields rest
-    (⟨ty,name⟩ :: fs,ts)
-  | tokens => ([],tokens)
+private def fields (ts : Tokens) (rev : List Field := []) : List Field × Tokens :=
+  match ts with
+  | .name ty :: .name name :: .symbol ";" :: rest => fields rest (⟨ty,name⟩ :: rev)
+  | _ => (rev.reverse,ts)
 
 def align (tokens : Tokens) : Nat × Tokens :=
   match tokens with

@@ -44,8 +44,8 @@ theorem branch (first last_ : List Shape) (term : Shape) (tag origin : Nat)
     have inc : tag + 1 + ts.length = tag + (t :: ts).length := by simp; omega
     have loc : origin + t.width + offset ts = origin + offset (t :: ts) := by simp [offset,Nat.add_assoc]
     rw [inc,loc] at rest
-    unfold Plan.under at rest
-    simp only [List.cons_append,Shapes.ofList,Shapes.choose,Plan.arm]
+    unfold Plan.under Shapes.ofList at rest
+    simp only [List.cons_append,Shapes.ofList,List.foldr_cons,Shapes.choose,Plan.arm]
     split <;> simp only [Plan.under,Plan.follow,bne_iff_ne,if_pos ne,rest]
     rfl
 

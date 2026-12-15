@@ -36,8 +36,8 @@ def Shape.plan : Shape → Plan
   | .link key _ => .link key
   | .word | .atom .. => .done
   | .owner => .owner
-  | .product fields | .fixed fields => fields.plan 0
-  | .nullable key tag row => .nullable key tag (row.plan 0)
+  | .product fields | .fixed fields => fields.collect 0 []
+  | .nullable key tag row => .nullable key tag (row.collect 0 [])
   | .tagged xs => xs.choose 0 0
   | .array n t => .repeat (some n) t.plan
   | .arrayPrefix _ t => .repeat none t.plan
@@ -48,9 +48,14 @@ def Shapes.choose : Shapes → Nat → Nat → Plan
   | .nil,_,_ => .done
   | .cons t ts,tag,start => t.plan.arm tag start (ts.choose (tag+1) (start+t.width))
 
-def Shapes.plan : Shapes → Nat → Plan
-  | .nil, _ => .done
-  | .cons t ts,i => (ts.plan (i+1)).followedBy (.field i t.plan)
+/-- Retain only fields with work and run them in reverse declaration order. -/
+def Shapes.collect : Shapes → Nat → List Plan → Plan
+  | .nil, _, rev => rev.foldl Plan.followedBy .done
+  | .cons t ts,i,rev =>
+    let p := Plan.field i t.plan
+    ts.collect (i+1) (if p = .done then rev else p :: rev)
 end
+
+abbrev Shapes.plan (ts : Shapes) (i : Nat) := ts.collect i []
 
 end Vive.C.Resources
