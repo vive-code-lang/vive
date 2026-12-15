@@ -3,7 +3,6 @@ from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
 from functools import cached_property
-from pathlib import Path
 import re
 
 from .draft import Draft, Token
@@ -134,10 +133,10 @@ class SharedExpansion:
                 if call != site:
                     continue
                 owner, row = stack[i-1][0] if i else src.origins[file][line-1][:2]
-                template = src.files.get(Path(src.locate(owner or file)))
+                template = src.files.get(src.path_for(owner or file))
                 if template and row in template.template_lines:
                     (path, pos), args = stack[i+1]
-                    caller = (Path(src.locate(path)), pos), tuple(sorted(dict(args).items()))
+                    caller = (src.path_for(path), pos), tuple(sorted(dict(args).items()))
                     selected[caller].add((template.path, template.template_lines[row]))
         return selected
 

@@ -396,7 +396,7 @@ def _syntax_sites(src, owner, files):
         if value.startswith("<"):
             continue
         site = f"{src.path}:{src.position(pos)[0]}"
-        if site in owner and (caller := files.get(Path(src.locate(path)))):
+        if site in owner and (caller := files.get(src.path_for(path))):
             yield site, pos, caller, value, _expanded_uses(caller, index, owner[site])
     # Static controls have no output row. Keep the actual enclosing bindings
     # even when a guard skips its entire body.
@@ -407,7 +407,7 @@ def _syntax_sites(src, owner, files):
     active = set()
     for path, (line, (at, bindings)) in src.trace("selector_use"):
         site = f"{src.path}:{line}"
-        if site not in owner or not (caller := files.get(Path(src.locate(path)))):
+        if site not in owner or not (caller := files.get(src.path_for(path))):
             continue
         active.add(line)
         env = dict(bindings)
@@ -661,7 +661,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
     for caller, names in inherited.items():
         names.difference_update(needed[caller], (t.text.strip("`") for t in caller.tokens))
         for _, ((path, _), value) in caller.trace("syntax_read"):
-            if Path(caller.locate(path)) == caller.path:
+            if caller.path_for(path) == caller.path:
                 names.difference_update(syntax_names(value))
         caller.bindings["used"] = [n for n in caller.bindings["used"] if n not in names]
     _caller_columns(files, owner, words, rows)
@@ -1555,7 +1555,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 i = provider.index_at(at)
                 selector = next((s for s in reversed(provider.selectors) if s["first"] <= i < s["stop"]
                                  and formal in {f.strip("{}") for f in s["fields"]}), None)
-                caller = files[Path(src.locate(site[0]))]
+                caller = files[src.path_for(site[0])]
                 linked = not closure and (callee in caller.catalog_aliases or callee in caller.selected_types)
                 moved = closure and name != callee and (scope, name) in workers
                 local = scope and closure and ((scope, callee) in workers or moved)
@@ -2447,7 +2447,7 @@ def _value_operations(files, scopes, pending, declared, siblings):
                     role, line, site = forwarded, site, caller
             home = files[Path(site.rpartition(":")[0])] if site else src
             if pos in src.row_workers:
-                home = files[Path(src.locate(source[0]))]
+                home = files[src.path_for(source[0])]
             target = _worker_name(name, callee, closure or _needs_full_name(home, name, callee, declared), quote)
             if site:
                 supplied[scopes[line], role][site].add(target)
@@ -2578,7 +2578,7 @@ def rewrite(files, sdk=()):
         actuals = dict(src.trace("template_actuals"))
         uses = chain(src.trace("fragment_use"), src.trace("family_use"))
         for call, (provider, (line, bindings)) in uses:
-            path = Path(src.locate(provider))
+            path = src.path_for(provider)
             arguments = dict(bindings)
             calls[path, line].add(((src.path, call), tuple(sorted(arguments.items()))))
             if path not in files:
@@ -2820,7 +2820,7 @@ def rewrite(files, sdk=()):
             if body and name in body.slots and (fragment := owner.get(authored)):
                 term = NAME.match(src.text, pos)
                 if term and "{" in term[0] and not term[0].startswith("{"):
-                    caller = files[Path(src.locate(site[0]))]
+                    caller = files[src.path_for(site[0])]
                     stack = caller.invocations[tuple(site)]
                     uses = [(route, dict(stack[-len(route)][1]))
                             for route, _ in _expanded_uses(caller, site[1], fragment)]
@@ -2850,7 +2850,7 @@ def rewrite(files, sdk=()):
             # Local contracts retain their declaration site. Imported groups
             # come from the file in which the draft expanded the template.
             scope, start = (src.authored(path, *declaration)[:2] if declaration
-                            else (Path(src.locate(path)), 0))
+                            else (src.path_for(path), 0))
             if scope != src.path or start > line:
                 template.share({name})
     _lexical_workers(files, scopes, operations, local_names, origins, owner, selections)

@@ -215,6 +215,7 @@ class Draft(Source):
         self.qualified_symbols = {r["alias"] + "." + name: symbol for r in self.imports if r["alias"]
                                   for symbol, name in report["moduleSymbols"].get(r["path"], {}).items()}
         self.labels = dict(report["labels"])
+        self._paths = {}
         self.value_modules = {label.removesuffix(".vive").replace("/", "."): "std." + Path(file).stem
                               for label, file in self.labels.items() if Path(file).parent == draft / "surface/std"}
         self.bindings = report["bindings"] | {"exports": report["exports"], "reexports": report["reexports"]}
@@ -317,13 +318,21 @@ class Draft(Source):
         if path not in self.files and path.is_relative_to(library):
             return path.relative_to(library).as_posix()
 
-    def locate(self, name):
+    def path_for(self, name):
+        # SDK adapters can move a file and rebind its import labels.
         path = self.labels.get(str(name), name)
-        return os.path.normpath(self.path.parent / path)
+        key = self.path, path
+        if key not in self._paths:
+            self._paths[key] = Path(os.path.normpath(self.path.parent / path))
+        return self._paths[key]
+
+    def locate(self, name):
+        return str(self.path_for(name))
 
     def authored(self, filename, line, column, *, argument=False, single=False, dedented=True):
         """Follow the compiler's reverse substitution history for an expanded row."""
-        filename = self.locate(filename)
+        path = self.path_for(filename)
+        filename = str(path)
         if dedented:
             column += self.indents.get((filename, line), 0)
         if argument and (loc := self.arguments.get((filename, line, column))):
@@ -333,13 +342,14 @@ class Draft(Source):
         rows = self.origins.get(filename)
         if rows:
             file, line, changes, _, _ = rows[line - 1]
-            filename = file or filename
+            if file and file != filename:
+                path = Path(file)
             for start, removed, inserted in changes:
                 if column > start + inserted:
                     column += removed - inserted
                 elif column > start:
                     column = start + 1
-        return Path(filename), line, column
+        return path, line, column
 
     def argument_span(self, first, last):
         """Locate an operand whose two ends both mapped to one template formal."""
@@ -468,7 +478,7 @@ class Draft(Source):
                 if name == "range_columns":
                     owner, payload = payload
                     # A deferred range can share a row with a provider's private column.
-                    if Path(self.locate(owner)) != path:
+                    if self.path_for(owner) != path:
                         continue
                 src = sources.get(path)
                 if src:
@@ -501,13 +511,13 @@ class Draft(Source):
             if src:
                 if name in ("fragment_use", "family_use"):
                     (line, (caller, (member, issuer))), declaration = payload
-                    if scope := sources.get(Path(src.locate(caller))):
+                    if scope := sources.get(src.path_for(caller)):
                         key = member, src.locate(issuer)
                         scope.template_uses.setdefault(key, set()).add(f"{src.path}:{line}")
                     payload = line, declaration
                 if name == "frame_operands":
                     line, (caller, uses) = payload
-                    if scope := sources.get(Path(src.locate(caller))):
+                    if scope := sources.get(src.path_for(caller)):
                         scope.frame_issuers.update((f, src.locate(owner)) for _, (f, owner) in uses)
                     payload = line, [word for word, _ in uses if "." in word]
                 if name in ("catalog_read", "cast_read"):
@@ -579,7 +589,7 @@ def collect(sources, events):
         # fragment. Recover it before the package selects dependencies.
         declared = dict(src.bindings["origins"])
         for path, name, origin, row in src.trace("fragment_read"):
-            caller = sources.get(Path(src.locate(path)))
+            caller = sources.get(src.path_for(path))
             if caller and caller is not src and origin not in (str(src.path), declared.get(name)):
                 caller.bindings["used"].append(name)
                 src.fragment_inputs.add((row[1], name))

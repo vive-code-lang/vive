@@ -548,7 +548,7 @@ def _layouts(src, declarations, inferred, shared, callers):
     whole = {h.tokens[0].line: h for h in declarations
              if h.kind != "signature" and h.selections and not any(s.arguments for s in h.selections)}
     binders = defaultdict(set)
-    owners = {src.path} | {Path(src.locate(row[0])) for _, row in src.trace("signatures")}
+    owners = {src.path} | {src.path_for(row[0]) for _, row in src.trace("signatures")}
     for sig in (s for p in owners & src.files.keys() for s in src.files[p].signatures):
         site = sig["declaration"]
         if sig["scope"] == "local" and site["file"] == str(src.path):

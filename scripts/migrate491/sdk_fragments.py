@@ -1,6 +1,5 @@
 """Supply the new inputs of a fragment selected from the bundled SDK."""
 from collections import defaultdict
-from pathlib import Path
 import re
 
 from .captures import Fragment, operands, worker_sites
@@ -141,7 +140,7 @@ def _family_workers(files):
              "byte_lookup_api.vive": ("byte_translate", "translate_row_blocks")}
     sites = {(src.path, n): (src, path) for src in files.values()
              for n, (provider, _) in src.trace("family_use")
-             if src.bundled(path := Path(src.locate(provider))) in roles}
+             if src.bundled(path := src.path_for(provider)) in roles}
     if not sites:
         return
     bodies = {p: p.read_text().splitlines() for p in {path for _, path in sites.values()}}
@@ -180,7 +179,7 @@ def bind(files, signature):
     calls = defaultdict(dict)
     for src in files.values():
         for call, (provider, (line, bindings)) in src.trace("fragment_use"):
-            path = Path(src.locate(provider))
+            path = src.path_for(provider)
             if src.bundled(path):
                 rebound = calls[path].setdefault((src, call, line), set())
                 rebound.update(name for name, value in bindings if value != name)

@@ -176,7 +176,7 @@ def _invocation(src, calls, scopes=None, indices=None):
     rows = indices.get(0, ())
     instance = _Instance(None, tuple(sorted(root.items())), rows=rows) if root else None
     for depth, ((caller, row), args) in enumerate(reversed(calls), 1):
-        site = Path(src.locate(caller)), row
+        site = src.path_for(caller), row
         args = dict(args)
         env = args | scopes.get(depth, {})
         local = tuple(sorted(env.items())) if env != args else ()
@@ -658,7 +658,7 @@ def _selector_integers(src):
         return
     callers = defaultdict(set)
     for file, (line, (call, names)) in src.trace("selector_use"):
-        callers[line, tuple(sorted(dict(names).items()))].add((Path(src.locate(file)), call))
+        callers[line, tuple(sorted(dict(names).items()))].add((src.path_for(file), call))
     for site, (owner, names) in src.trace("selector_numbers"):
         pos = src.offset(*site)
         if not (form := forms.get(pos)):
