@@ -24,30 +24,30 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   signature : Workers.Signature proc definition.worker
   chain : Workers.Chain definition.worker definition.worker.entry source.actions
 
-def inspectUnit (p : Checked) (name symbol : String) (unit : C.TranslationUnit) :
-    Result (Image p name symbol unit) := do
-  match selected : p.findProc? name with
-  | none => throw s!"missing worker '{name}'"
-  | some proc =>
-    let some source := Reference.FloatingSequence.certify p.records proc
-      | throw s!"'{name}' requires a straight-line sequence of IEEE operations and returns"
-    let some d := Workers.locate? unit symbol
-      | throw s!"'{name}' has no complete C definition in the floating worker grammar"
-    if sig : Workers.Signature proc d.worker then
-      let some same := Workers.read d.worker d.worker.entry source.actions
-        | throw s!"'{name}': C operations or exits differ from the selected floating sequence"
-      return ⟨proc, selected, source, d, sig, same.down⟩
-    else throw s!"'{name}': C physical carriers differ from the selected arguments or locals"
-
 structure Issued (p : Checked) (l : Lowering) (name : String) where
   unit : C.TranslationUnit
   rendered : l.render = .ok unit
   image : Image p name (l.toModule.symbol name) unit
 
+/-- Bind a certified source path to the definition in the issued translation unit. -/
+def inspectSource {p : Checked} {l : Lowering} (selected : p.findProc? name = some proc)
+    (source : Reference.FloatingSequence.Worker p.records proc)
+    (product : Compiler.Rendered.Emitted l) : Result (Issued p l name) := do
+  let some d := Workers.locate? product.unit (l.toModule.symbol name)
+    | throw s!"'{name}' has no complete C definition in the floating worker grammar"
+  if sig : Workers.Signature proc d.worker then
+    let some same := Workers.read d.worker d.worker.entry source.actions
+      | throw s!"'{name}': C operations or exits differ from the selected floating sequence"
+    return ⟨product.unit, product.issued, proc, selected, source, d, sig, same.down⟩
+  else throw s!"'{name}': C physical carriers differ from the selected arguments or locals"
+
 def inspect (p : Checked) (l : Lowering) (name : String) (product := Compiler.Rendered.Emitted.read l) :
     Result (Issued p l name) := do
-  let ⟨u,h⟩ ← product
-  return ⟨u,h,← inspectUnit p name (l.toModule.symbol name) u⟩
+  let rendered ← product
+  let some ⟨proc, selected⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
+  let some source := Reference.FloatingSequence.certify p.records proc
+    | throw s!"'{name}' requires a straight-line sequence of IEEE operations and returns"
+  inspectSource selected source rendered
 
 /-- Numerical primitives read from the emitted function body. -/
 def Issued.primitives (cert : Issued p l name) := C.Floating.Worker.primitives cert.image.definition.worker

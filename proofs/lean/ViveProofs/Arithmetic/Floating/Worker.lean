@@ -29,10 +29,10 @@ abbrev entry := FloatingSequence.entry
 
 theorem matches_entry (supplied : FrameOccupancy.Composition.Inputs rs q.decl args) :
     Matches rs args (entry rs q) (entrySlots q args) := by
-  refine ⟨by simp [entry, FloatingSequence.entry, Proc.slots, entrySlots, supplied.arity], fun i => ?_⟩
+  refine ⟨by simp [entry, FloatingSequence.entry, Proc.slotCount, entrySlots, supplied.arity], fun i => ?_⟩
   by_cases inside : i < (entry rs q).size
   · rw [getElem!_pos (entry rs q) i inside]
-    simp only [entry, FloatingSequence.entry, Array.getElem_ofFn]
+    simp only [entry, FloatingSequence.entry, Array.getElem_ofFn, List.getElem?_toArray]
     cases h : q.decl.args[i]? with
     | none => trivial
     | some a =>

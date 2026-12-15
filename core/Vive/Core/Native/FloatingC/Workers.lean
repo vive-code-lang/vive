@@ -27,9 +27,10 @@ namespace Workers
 
 abbrev Action := Reference.FloatingSequence.Action
 
-@[inline] def layout (w : Worker) : ScalarC.Homes :=
-  let vars := w.vars
-  ⟨fun i => (vars[i]?).map Variable.place, fun _ => false⟩
+private abbrev homes (atSlot : Nat → Option Variable) : ScalarC.Homes :=
+  ⟨fun i => (atSlot i).map Variable.place, fun _ => false⟩
+
+def layout (w : Worker) := homes (w.vars[·]?)
 
 def storage : Ty → Option CType
   | .word => some .u64
@@ -52,7 +53,7 @@ inductive Chain (w : Worker) : String → List Action → Prop where
       (tail : Chain w f.next rest) : Chain w label ((dst, op) :: rest)
 
 private def readChain {w : Worker} (labels : w.LabelIndex)
-    (vars : List Variable) (homes : ScalarC.Homes) (hv : vars = w.vars) (hh : homes = layout w) (label : String) :
+    (vars : Array Variable) (homes : ScalarC.Homes) (hv : vars = w.vars.toArray) (hh : homes = layout w) (label : String) :
     (actions : List Action) → Option (PLift (Chain w label actions))
   | [] => if site : labels.get label = some (.ret true) then some ⟨.done (labels.exact ▸ site)⟩ else none
   | (dst, op) :: tail => do
@@ -62,13 +63,14 @@ private def readChain {w : Worker} (labels : w.LabelIndex)
       if h : resultType op = some v.ty ∧ Match homes dst op f.next (failure f) f ∧
           (ScalarInstr.canTakeFailure op → labels.get (failure f) = some (.ret false)) then
         let rest ← readChain labels vars homes hv hh f.next tail
-        return ⟨.next (labels.exact ▸ site) (hv ▸ place) h.1 (hh ▸ h.2.1)
+        return ⟨.next (labels.exact ▸ site) (by simpa [hv] using place) h.1 (hh ▸ h.2.1)
           (labels.exact ▸ h.2.2) rest.down⟩
       else none
     | _ => none
 
 def read (w : Worker) (label : String) (actions : List Action) : Option (PLift (Chain w label actions)) :=
-  readChain w.labelIndex w.vars (layout w) rfl rfl label actions
+  let vars := w.vars.toArray
+  readChain w.labelIndex vars (homes (vars[·]?)) rfl (by simp [vars, layout]) label actions
 
 abbrev Definition (u : C.TranslationUnit) (symbol : String) :=
   C.Scalar.Worker.DefinitionWith C.Floating.Parser.parseWorker u.definitions symbol

@@ -52,7 +52,8 @@ def read (q : CheckedProc) (rs : List Record) :
 
 /-- Only live input parameters supply facts at entry. -/
 def entry (rs : List Record) (q : CheckedProc) : Facts :=
-  Array.ofFn fun i : Fin q.decl.slots.length => match q.decl.args[i.val]? with
+  let args := q.decl.args.toArray
+  Array.ofFn fun i : Fin q.decl.slotCount => match args[i.val]? with
     | some a => if a.live then .data (layout rs a.ty) else .unknown
     | none => .unknown
 

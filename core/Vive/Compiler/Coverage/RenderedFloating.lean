@@ -75,16 +75,16 @@ private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (requi
     when the prepared lowering contains optimized procedures. -/
 def renderedFloating? (graph : Checked) (l : Native.Lowering) (root : String)
     (worker : Thunk (Result (Rendered.Emitted l))) : Option Value := do
-  let q ← graph.findProc? root
+  let ⟨q, selected⟩ ← (graph.findProc? root).attach
   guard (RenderedFloating.Group.usesFloating graph q)
   let product := worker.get
   let workers := Thunk.mk fun _ => RenderedFloating.Workers.read l product
   if let some report := mixedServices? graph l root workers then return report
   let direct := RenderedFloating.Group.hasSlots q
   let raw := q.decl.slots.all fun s => (Native.FloatingC.Workers.storage s.ty).isSome
-  if !direct || !raw || (Reference.FloatingSequence.certify graph.records q).isNone then
-    return ← mixed graph l root direct workers
-  match Native.FloatingC.inspect graph l root product with
+  let some source := if direct && raw then Reference.FloatingSequence.certify graph.records q else none
+    | mixed graph l root direct workers
+  match product.bind (Native.FloatingC.inspectSource selected source) with
   | .error why => return unsupported graph root none why
   | .ok checked =>
     let names := (checked.primitives.map C.Floating.Primitive.spelling).eraseDups
