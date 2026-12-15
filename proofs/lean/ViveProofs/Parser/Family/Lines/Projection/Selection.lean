@@ -77,8 +77,7 @@ theorem boundToken {t : Token} (h : Environment env) (clean : SingleToken t) :
     | some v => exact h _ _ hit
   unfold bound?
   split
-  · rename_i key _formal _
-    cases hit : env[key]? with
+  · cases hit : env[Vive.Surface.Frame.RowBinding.firstKey env t]? with
     | none => exact clean
     | some v => exact SingleToken.plain rfl (h _ _ hit)
   dsimp only
