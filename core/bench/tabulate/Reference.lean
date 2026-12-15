@@ -1,4 +1,5 @@
 import Vive.Core.Run
+import Vive.Frontend
 
 open Vive.Core
 
@@ -29,11 +30,11 @@ private theorem sameLeafExecution (p q : Checked) (a b : CheckedProc) (policy : 
         cases op <;> simp [TableSpec.nameIndependentStep] at allowed
         all_goals simp [Reference.Machine.exec, Reference.Machine.advance, ← same, read, ih]
 
-private def program := r#"private proc square in x:word ok x err x
+private def program := r#"proc square in x:word ok = err =
   mul x x x
   return ok
 end
-private proc allocating in x:word ok x err x
+proc allocating in x:word ok = err =
   locals child:owner
   owner.new child 1 else bad
   drop child
@@ -41,14 +42,14 @@ private proc allocating in x:word ok x err x
 bad:
   return err
 end
-private proc squares in x:word ok x err x
+proc squares in x:word ok = err =
   tabulate u16 256
   call square x else refused
   return ok
 refused:
   return err
 end
-private proc invalid in x:word ok x err x
+proc invalid in x:word ok = err =
   tabulate u8 8
   eq x 3 -> bad done
 done:
@@ -56,7 +57,7 @@ done:
 bad:
   return err
 end
-private proc faulted in x:word ok x err x
+proc faulted in x:word ok = err =
   tabulate u8 8
   eq x 4 -> bad done
 done:
@@ -64,25 +65,25 @@ done:
 bad:
   fault
 end
-private proc calls_faulted in x:word ok x err x
+proc calls_faulted in x:word ok = err =
   tabulate u8 8
   call faulted x else refused
   return ok
 refused:
   return err
 end
-private proc too_wide in x:word ok x err x
+proc too_wide in x:word ok = err =
   tabulate u8 4
   add x x 254
   return ok
 end
-proc mapped in x:word ok x err x
+pub proc mapped in x:word ok = err =
   call too_wide x else bad
   return ok
 bad:
   return err
 end
-private proc spin in x:word ok x err x
+proc spin in x:word ok = err =
   tabulate u8 8
   eq x 2 -> forever done
 forever:
@@ -90,12 +91,12 @@ forever:
 done:
   return ok
 end
-private proc hashed in x:word ok x err x
+proc hashed in x:word ok = err =
   tabulate u64 8
   value.hash x x
   return ok
 end
-proc observe in x:word y?:word ok x y err x
+pub proc observe in x:word y?:word ok = y err =
   call hashed x else failed
   set y x
   return ok
