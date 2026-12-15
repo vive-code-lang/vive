@@ -43,10 +43,29 @@ def region (path : String) (tokens : Array Token) (anchor : Token) (first : Nat)
     failAt path anchor.toSite "S_SYNTAX" "expected an indented static body"
   return ⟨limit tokens anchor.column first,tokens[first]!.column-anchor.column⟩
 
-/-- A local binding applies through the last sibling before the next
-    outdent. Its suffix keeps the original indentation. -/
-def area (path : String) (tokens : Array Token) (i first : Nat) : Except String Region :=
-  if FamilyDirective.operation tokens i == "let" then .ok ⟨limit tokens (tokens[i]!.column-1) first,0⟩
+/-- A public binding includes every sibling. A private binding ends
+    when a sibling leaves the issuing invocation. Keep a following
+    static else with its condition, even across two invocations. -/
+@[inline] def privateColumn? (tables : Family.Scope) (tokens : Array Token) (i : Nat) : Option (Nat → Nat) :=
+  let head := tokens[i]!
+  let key := tokens[i+1]!.text
+  let plain := head.column-1
+  let origin := tables.privateRoots head.line
+  if !privateName key then none
+  else if h : origin.owns key then some fun j =>
+    let t := tokens[j]!
+    if t.column != head.column then plain else
+      let next := tables.privateRoots t.line
+      let same := withPtrEq origin next (fun _ => next.owns key) (fun eq => eq ▸ h)
+      if same || (t.text == "static" && alternative tokens j) then plain else head.column
+  else none
+
+def area (tables : Family.Scope) (path : String) (tokens : Array Token) (i first : Nat) : Except String Region :=
+  if FamilyDirective.operation tokens i == "let" then
+    let stop := match privateColumn? tables tokens i with
+      | some col => Rows.untilColumn tokens col first
+      | none => limit tokens (tokens[i]!.column-1) first
+    .ok ⟨stop,0⟩
   else region path tokens tokens[i]! first
 
 structure Level where
@@ -75,10 +94,8 @@ def copyScope (tables : Family.Scope) (line : Nat) (ts : Array Token) : Option P
   if ts.any (fun t => privateName t.text || indirect t) then some (tables.privateRoots line)
   else none
 
-/-- Registered symbols are prefix-free (see `privateIndexed_address`).
-    A symbol may have an interpolated suffix, so check its predecessor. -/
 def copyName (outer : PrivateRoots) (stamp key : String) : String :=
-  if !privateName key || (outer.get.getLE? key).any (fun root => key.startsWith root) then key
+  if !privateName key || outer.owns key then key
   else Identifier.privatePrefix ++ stamp ++ key.drop Identifier.privatePrefix.length
 
 def copyToken (outer : PrivateRoots) (line : Nat) (stamp : String) (t : Token) : Token :=
@@ -135,7 +152,7 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
     walk pending tables path tokens last active (out ++ row)
   else
     let (kind,first) ← read tables path tokens i
-    let body ← area path tokens i first
+    let body ← area tables path tokens i first
     match kind with
     | .condition test =>
       let enabled ← choose path head i levels test

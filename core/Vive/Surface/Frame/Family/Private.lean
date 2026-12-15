@@ -25,7 +25,7 @@ structure CommandScope where
   commands : Array String
 
 /-- The issuing invocation's pending heads and the enclosing private
-    symbols. Only a repeated body needs the symbol index. -/
+    symbols. A private constant or a repeated body needs the index. -/
 structure PrivateRoots where
   symbols : Thunk (Std.TreeSet String)
   selected? : Option CommandScope := none
@@ -38,6 +38,11 @@ def PrivateRoots.issue (symbols : Thunk (Std.TreeSet String)) (selected? : Optio
 def PrivateRoots.pure (keys : Std.TreeSet String) : PrivateRoots := ⟨.pure keys,none⟩
 def PrivateRoots.get (roots : PrivateRoots) := roots.symbols.get
 instance : Inhabited PrivateRoots := ⟨.pure {}⟩
+
+/-- Registered symbols are prefix-free (see `privateIndexed_address`).
+    A symbol may have an interpolated suffix, so check its predecessor. -/
+@[inline] def PrivateRoots.owns (roots : PrivateRoots) (key : String) :=
+  (roots.get.getLE? key).any (key.startsWith ·)
 
 /-- The two spellings name the same parameter at declaration. -/
 def Family.unbraced (key : String) :=

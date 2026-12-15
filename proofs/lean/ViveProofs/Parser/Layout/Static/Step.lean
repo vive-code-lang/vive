@@ -38,7 +38,7 @@ private theorem unpack (codes path ts i levels acc) :
         walk pending codes path ts (rowEnd ts i) (scope i levels) (acc ++ row))
       else (do
         let (kind,first) ← Frame.Logical.Static.read codes path ts i
-        let body ← area path ts i first
+        let body ← area codes path ts i first
         resume pending codes path ts i levels acc first body kind) := by
   rw [Vive.Surface.Frame.Logical.Static.walk.eq_1]
   rfl
@@ -55,7 +55,7 @@ theorem plain (live : i+1 < ts.size) (no : ¬At ts i) :
 theorem command (live : i+1 < ts.size) (at_ : At ts i) :
     walk pending codes path ts i levels acc = (do
       let (kind,first) ← Frame.Logical.Static.read codes path ts i
-      let body ← area path ts i first
+      let body ← area codes path ts i first
       resume pending codes path ts i levels acc first body kind) := by
   have cmd : ¬ordinary ts i := fun yes => ordinary_iff.mp yes at_
   rw [unpack,if_neg (Nat.not_le.mpr live),if_neg cmd]

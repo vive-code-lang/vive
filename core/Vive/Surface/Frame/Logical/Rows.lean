@@ -76,26 +76,32 @@ theorem advance (inside : i < ts.size) (active : i < limit) : i < stop ts i limi
 
 /-- Span of the more deeply indented rows following a directive. The
     indentation belongs to the first token of each logical row. -/
-def indented (ts : Array Token) (column pos : Nat) : Nat :=
+@[specialize] def untilColumn (ts : Array Token) (column : Nat → Nat) (pos : Nat) : Nat :=
   if live : pos+1 < ts.size then
-    if ts[pos-1].line != ts[pos].line && ts[pos].column <= column then pos
+    if ts[pos-1].line != ts[pos].line && ts[pos].column <= column pos then pos
     else
       have _step := advance (ts:=ts) (i:=pos) (limit:=ts.size-1) (by omega) (by omega)
-      indented ts column (stop ts pos)
+      untilColumn ts column (stop ts pos)
   else pos
 termination_by ts.size-pos
 decreasing_by omega
 
-theorem indented_forward (ts column pos) : pos ≤ indented ts column pos := by
-  rw [indented]
+theorem untilColumn_forward (ts column pos) : pos ≤ untilColumn ts column pos := by
+  rw [untilColumn]
   split
   · split
     · exact Nat.le_refl _
     · have step := advance (ts:=ts) (i:=pos) (limit:=ts.size-1) (by omega) (by omega)
-      exact Nat.le_trans (Nat.le_of_lt step) (indented_forward ts column (stop ts pos))
+      exact Nat.le_trans (Nat.le_of_lt step) (untilColumn_forward ts column (stop ts pos))
   · exact Nat.le_refl _
 termination_by ts.size-pos
 decreasing_by omega
+
+@[inline] def indented (ts : Array Token) (column pos : Nat) :=
+  untilColumn ts (fun _ => column) pos
+
+theorem indented_forward (ts column pos) : pos ≤ indented ts column pos :=
+  untilColumn_forward ts (fun _ => column) pos
 
 @[inline] def depthBefore (word : String) (depth : Nat) :=
   let mark := singleByte word

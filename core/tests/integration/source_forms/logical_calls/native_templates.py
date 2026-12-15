@@ -2683,6 +2683,27 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 7762)
         self.check_framed("sourceProgram")
 
+    def test_private_constant_keeps_a_callers_static_else(self):
+        fn = self.export("""fragment Add(place dst, syntax value)
+  dst +%= value
+fragment Choose(place dst, syntax value)
+  static item := value
+  static if item == 7
+    expand Add(dst,item)
+pub fn caller():word
+  static item := 3
+  x := 0
+  expand Choose(x,7)
+  static else
+    x +%= item
+  expand Choose(x,1)
+  static else
+    x +%= item
+  return x
+""", [])
+        self.assertEqual(observe(fn)[0], 10)
+        self.check_framed("sourceProgram")
+
     def test_selected_range_headers_keep_generated_locals(self):
         fn = self.export("""fn f_5_1():word => 1
 fn f_5_2():word => 2

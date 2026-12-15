@@ -34,7 +34,7 @@ private theorem checked (term : EndMarker ts) (prior : Prior path ts.size)
     · rw [command live at_]
       apply (checked_header term).bind
       rintro ⟨kind,first⟩ head
-      apply (checked_area _ _ _ _).bind
+      apply (checked_area _ _ _ _ _).bind
       intro body area
       have selected : Selected codes path ts i kind first body :=
         ⟨live,at_,header_iff.mp head,area_iff.mp area⟩

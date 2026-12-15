@@ -58,7 +58,7 @@ theorem checked_region (path ts anchor first) : Result path (region path ts anch
   · exact (Total.Result.syntaxError _ _).bind (by intros; trivial)
   · trivial
 
-theorem checked_area (path ts i first) : Result path (Frame.Logical.Static.area path ts i first) := by
+theorem checked_area (codes path ts i first) : Result path (Frame.Logical.Static.area codes path ts i first) := by
   unfold Frame.Logical.Static.area
   split
   · trivial

@@ -23,7 +23,7 @@ structure Selected (codes : Frame.Family.Scope) (path : String) (ts : Array Toke
   live : i+1 < ts.size
   directive : At ts i
   header : Header codes path ts i kind first
-  interval : Extent ts i first body
+  interval : Extent codes ts i first body
 
 theorem Selected.indented (s : Selected codes path ts i kind first body) (block : Frame.FamilyDirective.operation ts i ≠ "let") :
     Area ts ts[i]!.column first body := by simpa [Extent,block] using s.interval
