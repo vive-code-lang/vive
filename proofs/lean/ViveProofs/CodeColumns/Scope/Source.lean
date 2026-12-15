@@ -85,15 +85,17 @@ theorem collected (ctx : Vive.Source.Headers.Context) (h : Schema (filled d) lay
   obtain ⟨fields,schema,_⟩ := header h pos col family normalized
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨⟨codes,g⟩,seen,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨tables,_,ok⟩ := bind_ok ok
-  obtain ⟨_,head_,finish⟩ := bind_ok ok
-  obtain ⟨rfl,dense⟩ := (header_iff g (bound_schema ctx schema)).mp head_
-  cases Except.ok.inj finish
-  refine ⟨raw,g,normalized,?_,dense,rfl⟩
-  change declare (visible s (bound ctx raw)) (bound ctx raw) ctx.catalogNames.codes = .ok (codes,g) at seen
-  rw [seen]
-  cases exported : raw.exported <;> simp [visible,bound,exported]
+  dsimp only at ok
+  cases attr : g.attributes.isSome <;> simp only [attr, Bool.false_eq_true, ↓reduceIte, pure_bind] at ok
+  case' true => obtain ⟨_,_,ok⟩ := bind_ok ok
+  all_goals
+    obtain ⟨_,head_,finish⟩ := bind_ok ok
+    obtain ⟨rfl,dense⟩ := (header_iff g (bound_schema ctx schema)).mp head_
+    cases Except.ok.inj finish
+    refine ⟨raw,g,normalized,?_,dense,rfl⟩
+    change declare (visible s (bound ctx raw)) (bound ctx raw) ctx.catalogNames.codes = .ok (codes,g) at seen
+    rw [seen]
+    cases exported : raw.exported <;> simp [visible,bound,exported]
 
 /-- The emitted worker uses the resolved family name and the original source sites. -/
 theorem emitted (ctx : Vive.Source.Headers.Context) (body : Vive.Source.Bodies.Context) {item : Vive.Source.Declaration}

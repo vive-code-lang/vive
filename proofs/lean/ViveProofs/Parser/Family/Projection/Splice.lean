@@ -30,7 +30,7 @@ private theorem value (a : CodeGroup.Attributes) (j : Nat) (row : Vive.Source.Li
     rename_i raw read
     refine ⟨raw,read,?_⟩
     cases a with
-    | source => exact (ViveProofs.CodeColumns.bytes_iff ..).mp h
+    | source => exact (ViveProofs.CodeColumns.bytes_iff (name := name) (label := field) {} row raw).mp h
     | compiled => cases h; rfl
 
 def Rendered (attrs : CodeGroup.Attributes) (d : Vive.Source.Declaration) (name token : String) :=
