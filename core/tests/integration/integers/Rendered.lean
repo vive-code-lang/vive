@@ -138,6 +138,11 @@ private def productCase : IO Unit := do
       throw (IO.userError "incorrect high or low product field")
     if (Header.Product.inspect wide (header.replace shift altered)).isSome then
       throw (IO.userError "validated a misaligned product field")
+  let (square,_,text) ← readImage "../surface/spec/examples/tasks.vive" "square"
+  let wrong := text.replace ").lo" ").hi"
+  if wrong == text then throw (IO.userError "missing low product field")
+  let some swapped := Parser.parseWorker wrong | throw (IO.userError "missing altered square")
+  if (ScalarC.Workers.certify square swapped).isOk then throw (IO.userError "validated swapped product fields")
 
 private def resultTable : IO Unit := do
   let offsets : List (Nat × Nat × Nat) := [(0,0,0),(1,1,8),(3,2,5),(4,3,1),(5,1,4),(9,2,6)]

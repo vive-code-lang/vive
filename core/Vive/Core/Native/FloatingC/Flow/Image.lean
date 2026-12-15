@@ -70,7 +70,7 @@ abbrev Full (v : Option Variable) := ∀ x ∈ v.toList, x.ty = Vive.C.Scalar.CT
 
 /-- Supported expressions whose exact word value depends only on the operands. -/
 abbrev Exact (vars : Places) (f : Formula) (e : Expr) :=
-  f.targetAt (homes vars) = some e ∨ f.blendAt (homes vars) = some e ∨ f.mask32At (homes vars) = some e
+  f.targetAt (homes vars) = some e ∨ f.expandedAt (homes vars) = some e ∨ f.mask32At (homes vars) = some e
 
 abbrev Limits (q : CheckedProc) := Thunk (WordNarrow.Locals q)
 

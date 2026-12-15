@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Words.Formula
+import ViveProofs.Renderer.Product.Wide
 import Vive.Core.LiteralBranchBounds
 
-/-! Selecting two literal words with unsigned subtraction and a mask.
-The comparison supplies 0 or 1. Unsigned subtraction from zero supplies
-the mask, and xor toggles exactly the bits that differ. -/
+/-! Unsigned subtraction from zero turns a comparison into a mask.
+Xor toggles just the bits that differ between two literal words.
+A checked multiply can take the low word of a full product. -/
 
 namespace ViveProofs.Renderer.Words
 open Vive.Core Native Reference
@@ -33,16 +34,20 @@ theorem blend_eval (x : WordVal get l a) (y : WordVal get r b) :
   rw [←LiteralBranches.maskedValue_eq]
   exact (eval_binary .xor (literal n) changed).trans (xor _ _)
 
-theorem blend_eval_of (operands : OperandValues homes get slots f)
-    (expr : f.blendAt homes = some e) (found : value slots f = .ok result) : WordVal get e result := by
-  unfold Formula.blendAt at expr
+theorem expanded_eval_of (operands : OperandValues homes get slots f)
+    (expr : f.expandedAt homes = some e) (found : value slots f = .ok result) : WordVal get e result := by
+  unfold Formula.expandedAt at expr
   split at expr <;> try contradiction
-  obtain ⟨_,lx,rest⟩ := Option.bind_eq_some.mp expr
-  obtain ⟨_,ry,done⟩ := Option.bind_eq_some.mp rest
-  cases Option.some.inj done
-  obtain ⟨_,left,more⟩ := Result.bind_ok found
-  obtain ⟨_,right,ret⟩ := Result.bind_ok more
-  cases ret
-  exact blend_eval (operands _ (.head _) lx left) (operands _ (.tail _ (.head _)) ry right)
+  all_goals
+    obtain ⟨_,lx,rest⟩ := Option.bind_eq_some.mp expr
+    obtain ⟨_,ry,done⟩ := Option.bind_eq_some.mp rest
+    cases Option.some.inj done
+    obtain ⟨_,left,more⟩ := Result.bind_ok found
+    obtain ⟨_,right,ret⟩ := Result.bind_ok more
+    cases ret
+    have l := operands _ (.head _) lx left
+    have r := operands _ (.tail _ (.head _)) ry right
+  · exact Product.low (Product.full l r)
+  · exact blend_eval l r
 
 end ViveProofs.Renderer.Words

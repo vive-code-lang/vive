@@ -123,13 +123,14 @@ def blend (cmp : Cmp) (a b : Expr) (yes no : UInt64) : Expr :=
   let bits := Expr.binary .band mask (.literal .u64 (yes ^^^ no).toNat)
   .binary .xor (.literal .u64 no.toNat) bits
 
-def Formula.blendAt (homes : Homes) : Formula → Option Expr
+def Formula.expandedAt (homes : Homes) : Formula → Option Expr
+  | .binary .mul x y => do return WordProduct.low (WordProduct.full (← homes.arg x) (← homes.arg y))
   | .select cmp x y (.lit a) (.lit b) => do return blend cmp (← homes.arg x) (← homes.arg y) a b
   | _ => none
 
 inductive Rendered (q : CheckedProc) (pc : Nat) (wide raw : Homes) (form : Formula) (e : Expr) : Prop where
   | ordinary (eq : form.targetAt wide = some e)
-  | blended (eq : form.blendAt wide = some e)
+  | expanded (eq : form.expandedAt wide = some e)
   | masked (eq : form.mask32At raw = some e)
   | narrow (plan : StoredWord.Plan q) (eq : form.narrowAt plan pc raw wideChoice = some e)
 
@@ -169,7 +170,7 @@ def assigned : Block → Option Expr
 def checkTarget (plan : Bounds q) (pc : Nat) (wide raw : Homes) (form : Formula) (expr : Expr) :
     Option (PLift (Rendered q pc wide raw form expr)) :=
   if same : form.targetAt wide = some expr then some ⟨.ordinary same⟩
-  else if blend : form.blendAt wide = some expr then some ⟨.blended blend⟩
+  else if wideForm : form.expandedAt wide = some expr then some ⟨.expanded wideForm⟩
   else if mask : form.mask32At raw = some expr then some ⟨.masked mask⟩
   -- A narrow test can keep both choices wide even when this reader has tighter bounds.
   else if narrowed : form.narrowAt plan.get pc raw (expr matches .wordSelect ..) = some expr then

@@ -334,7 +334,7 @@ theorem rendered_of (upper : ∀ plan : StoredWord.Plan q, Bounded plan pc slots
     Amount get e result := by
   cases rule with
   | ordinary text => exact formula_eval_of wide text found
-  | blended expr => exact ⟨.u64,blend_eval_of wide expr found⟩
+  | expanded expr => exact ⟨.u64,expanded_eval_of wide expr found⟩
   | masked mask => exact ⟨.u32,mask_eval_of raw mask found⟩
   | narrow plan expr => exact narrow_eval_of (upper plan) raw expr found
 

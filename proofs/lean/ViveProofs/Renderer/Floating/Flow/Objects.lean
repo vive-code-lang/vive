@@ -38,9 +38,9 @@ theorem arg {arg : Arg} (obj : Space vs addr store slots) (actual : (homes vs).a
 theorem exactWord {get : Vive.C.Scalar.Lookup} (ops : Words.OperandValues (homes vs) get slots form)
     (expression : FloatingC.Flow.Exact vs form e) (value : Words.value slots form = .ok n) :
     ∃ t, Eval get e t n.toNat := by
-  rcases expression with wide | blend | mask
+  rcases expression with wide | expanded | mask
   · exact Words.formula_eval_of ops wide value
-  · exact ⟨.u64,Words.blend_eval_of ops blend value⟩
+  · exact ⟨.u64,Words.expanded_eval_of ops expanded value⟩
   · exact ⟨.u32,Words.Narrow.mask_eval_of (fun a h _ _ hit val => ⟨.u64,ops a h hit val⟩) mask value⟩
 
 theorem assign (obj : Space vs addr store slots) (apart : Separate (homes vs) addr dst) (place : vs dst = some var)
