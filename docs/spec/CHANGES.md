@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 505 / contract 517 — Package pins for templates and aliases
+
+For VC-012, a [package promise](../../core/design/packages.md) can pin `template` under a public fragment or family name, including a reexport. Run `./vive package contract DIR --entry NAME` to review the selected declarations, captured type shapes, layouts and defaults. The `type` pin for an alias now records its parameters and resolved target. These pins let a client detect changes to a private type used by its public interface, whether it imports source or a packed package. The template pin compares reported facts and does not guarantee identical expansion on every input.
+
+In a shared signature, a built-in scalar format in `bytes<…>` or `mutbytes<…>` keeps its layout even if the provider or caller declares a type with the same name.
+
+The [partition proof](../../proofs/lean/checks/ScheduleConfluence.lean) counts 99 Reference turns on its fixed input. Granting the worker windows before dispatch adds seven turns. The final bytes and returned slots agree for every schedule.
+
 ## Draft 504 / contract 516 — Worker window grants and scheduler projections
 
 For VC-005 and VC-008, shared readers may start at the same cut and request different lengths. The parent checks every range before dispatch. If a range check fails, the parent refuses without starting any workers. The [scope’s `else`](../../surface/tests/concurrency/scopes/partition.vive) handles denial at launch.
@@ -11386,3 +11394,5 @@ Interface review at `c8026d68940a3a2c01308b0aa057014fb6a4d7f0`: Reviewed checked
 Interface review at `b33b47397a07d53e31179c31708484481d941611`: Reviewed lexical type parameters, draft worker migration, selected method and template checks, word and byte entry proofs, ordered storage and 1.x clients.
 
 Interface review at `ff753229118b02d6e14104a76c1bd901b777bbc7`: Reviewed window grants before dispatch, whole-frame scheduler lookup, task protocol profiles, shared tables and lexical target resolution.
+
+Interface review at `ed708069ce77bb264651e1bf83212e38b75e4d33`: Reviewed template and alias pins, shared format lookup, projected fields, signed results, qualified services and the schedule-independent partition witness.
