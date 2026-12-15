@@ -1,0 +1,46 @@
+record Row repr C bytes:u8[3] score:word derive copy forget
+
+fn advance(edit i:word):word
+  i = 1
+  return 10
+
+fn mark(data:bytes<u16be>, n:word, edit score:word):word
+  score +%= n
+  return data[0] +% data.bytes.len
+
+fn reverse(edit score:word, n:word, data:bytes<u16be>):word
+  return mark(data, n, edit score)?
+
+fn before(edit rows:mutview<Row>, edit i:word):word
+  on fail return 99
+  return mark(rows[i].bytes.u16be[..], advance(edit i)?, edit rows[i].score)?
+
+fn after(edit rows:mutview<Row>, edit i:word):word
+  return reverse(edit rows[i].score, advance(edit i)?, rows[i].bytes.u16be)?
+
+fn plain(data:bytes, n:word, edit score:word):word
+  score +%= n
+  return word(data[1])
+
+fn cut(edit rows:mutview<Row>, edit i:word):word
+  return plain(rows[i].bytes[..], advance(edit i)?, edit rows[i].score)?
+
+pub fn main():word
+  a:u8[3] := [0 42 7]
+  b:u8[3] := [0 17 8]
+  left := Row(a,1)
+  right := Row(b,2)
+  rows:Row[2] := [left right]
+  i := 2
+  missing := before(edit rows[..], edit i)?
+  guard missing == 99 && i == 2
+  i = 0
+  first := before(edit rows[..], edit i)?
+  guard i == 1 && rows[0].score == 1 && rows[1].score == 12
+  i = 0
+  second := after(edit rows[..], edit i)?
+  guard i == 1 && rows[0].score == 11 && rows[1].score == 12
+  i = 0
+  raw := cut(edit rows[..], edit i)?
+  guard raw == 42 && rows[0].score == 11 && rows[1].score == 22
+  return first *% 100 +% second

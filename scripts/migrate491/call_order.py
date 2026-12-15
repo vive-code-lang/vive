@@ -650,6 +650,61 @@ def _stage(src, offset, suffix, names, frame, nested, plans, choices):
         src.replace(start, stop, replacement)
 
 
+def _arguments(src, at, receivers, separators):
+    row = src.rows.get(src.position(at)[0], ())
+    i = next(j for j, token in enumerate(row) if token.start >= at)
+    receiver = None
+    if method := receivers.get(at):
+        site = receiver_call(row, i, method)
+        if not site:
+            raise ValueError("write the receiver as the first argument of this call")
+        begin, member, i = site
+        receiver = row[begin:member - 1]
+        at = row[begin].start
+    else:
+        target = row[i + 1] if row[i].text == "invoke" else row[i]
+        i = operands_at(src, target.start) - src.index_at(row[0].start)
+    args, end = call_arguments(row, i, separators)
+    suffix = row[end:]
+    if receiver:
+        args.insert(0, receiver)
+    return at, args, receiver, suffix
+
+
+def _separate_windows(src, receivers, separators):
+    """Keep a separately selected array at its original operand position."""
+    for at, reads in src.separate_windows.items():
+        if reads == "writeback":
+            src.review(at, "draft 491 skipped the window writeback on fault. "
+                           "Pass the whole field with edit and cut the window inside the worker.")
+            continue
+        if reads == "live":
+            src.review(at, "draft 491 lent the original array across another edit. "
+                           "Save the index and check the row before the edit. Read that row's updated array afterward.")
+            continue
+        try:
+            _, args, _, _ = _arguments(src, at, receivers, separators)
+            for slot, (labeled, tag) in reads:
+                if slot is None:
+                    raise ValueError("supply the selected array explicitly")
+                tokens = _unlabel(src, args[slot], labeled)
+                if tokens[-1].text == "]":
+                    start, _ = list(_indices(tokens))[-1]
+                    tokens = tokens[:start - 1]
+                elif not tag:
+                    raise ValueError("write the window on the selected array explicitly")
+                if tag:
+                    if len(tokens) < 3 or tokens[-2].text != "." or tokens[-1].text != tag:
+                        raise ValueError("name the array before its packed projection")
+                    tokens = tokens[:-2]
+                a, b = tokens[0].start, tokens[-1].end
+                src.replace(a, b, lambda render, a=a, b=b: f"{src.receiver_value}({render(a, b)})?")
+        except (IndexError, StopIteration):
+            src.review(at, "locate the original array before the indexed edit")
+        except ValueError as error:
+            src.review(at, str(error))
+
+
 def rewrite(src):
     for at, word in src.trace("window_rebound"):
         src.review(at, f"draft 491 used the inner {word!r} for a saved window coordinate. "
@@ -663,7 +718,7 @@ def rewrite(src):
     for at, stage, group in _resident_stages(src, saved):
         events.append((at, stage, group))
         covered[at] = {_instance(site, rows) for site, rows, plan in group[1] if plan}
-    if not events:
+    if not events and not src.separate_windows:
         return
     receivers = {at: method.partition("<")[0] for at, (method, *_) in src.trace("methods")}
     receivers.update(src.supplied_methods)
@@ -672,6 +727,7 @@ def rewrite(src):
     frames = _test_frames(src, events)
     nested = set()
     separators = src.separators.keys() | src.receiver_prefixes.keys() | src.order_labels
+    _separate_windows(src, receivers, separators)
     seen = {}
     for offset, stage, event in sorted(events, key=lambda e: e[0]):
         at = offset
@@ -691,24 +747,8 @@ def rewrite(src):
                 src.review(at, "expanded calls need different argument snapshots")
             continue
         seen[at] = event
-        row = src.rows.get(src.position(at)[0], ())
         try:
-            i = next(j for j, token in enumerate(row) if token.start >= at)
-            receiver = None
-            if method := receivers.get(at):
-                site = receiver_call(row, i, method)
-                if not site:
-                    raise ValueError("write the receiver as the first argument of this call")
-                begin, member, i = site
-                receiver = row[begin:member - 1]
-                at = row[begin].start
-            else:
-                target = row[i + 1] if row[i].text == "invoke" else row[i]
-                i = operands_at(src, target.start) - src.index_at(row[0].start)
-            args, end = call_arguments(row, i, separators)
-            suffix = row[end:]
-            if receiver:
-                args.insert(0, receiver)
+            at, args, receiver, suffix = _arguments(src, at, receivers, separators)
             if stage is _rewrite:
                 args = _expanded(args, forwards)
                 # A full receiver frame also names the output places.

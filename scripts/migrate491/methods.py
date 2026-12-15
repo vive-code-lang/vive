@@ -100,6 +100,10 @@ def _namespace(src):
 
 
 def rewrite(src):
+    if src.receiver_copies or src.separate_windows:
+        # Read the value at the operand, including inside a conditional expression.
+        src.receiver_value = fresh_alias(src, "receiver_value")
+        src.replace(len(src.text), len(src.text), f"\nfn {src.receiver_value}<T>(val x:T):T => x\n")
     _namespace(src)
     if not src.trace("methods") and not src.selected_methods:
         return
@@ -112,10 +116,6 @@ def rewrite(src):
                 return text
             select_receiver(src, (at, end), roles, prefix)
 
-    if src.receiver_copies:
-        # A value input snapshots this field at the call, even inside an expression.
-        src.receiver_value = fresh_alias(src, "receiver_value")
-        src.replace(len(src.text), len(src.text), f"\nfn {src.receiver_value}<T>(val x:T):T => x\n")
     physical = src.physical_receivers
     bound = set(src.trace("bound_methods"))
     explicit = src.direct_receivers

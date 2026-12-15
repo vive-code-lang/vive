@@ -178,6 +178,25 @@ To keep that meaning, rename the inner bindings and retry. To keep the
 draft result, write `data[i,1]` for the inner index and
 `cells.bytes[0,1].u16be` for the one-byte range.
 
+Draft 491 could lend an indexed array before selecting a row to edit.
+In [this example](../tests/migration/indexed_packed.vive491),
+`mark(rows[i].bytes.u16be[..], advance(edit i)?, edit rows[i].score)?`
+reads row 0 and edits row 1. A missing row skips `advance`. The migrated
+`main` returns 4420. Migration copies the array at that operand with `receiver_value(rows[i].bytes)?`
+and keeps the original projection and bounds. This also preserves a plain
+`rows[i].bytes[..]` read. If a later operand could edit the original
+array, a copy could hide that change. Migration asks for review. To keep
+a later write visible, save the original index, check the row before
+running the edit, then read the updated array at the saved index.
+
+Draft 491 could also edit a window through a snapshot of a `mutview`
+element. A fault skipped writeback. Edits through a direct window can
+remain visible on fault, so migration requests review and leaves the files
+untouched. To preserve writeback in the [fault example](../tests/migration/indexed_fault.vive491),
+call `head(edit rows[i].data, stop)?` and add
+`fn head(edit all:mutbytes, stop:word):word => mark(edit all[0,1], stop)?`.
+This selects the whole field for editing and cuts the window inside the worker.
+
 When you migrate a provider alongside its caller, the patch keeps the
 provider's input modes and imports that source by relative path. For
 example, a bundled `base64_write_quad` now takes `dst`, while a migrated

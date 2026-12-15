@@ -28,6 +28,7 @@ OUTCOMES = {
     "row_family": 255,
     "panel_transfer": 98,
     "window_order": 99197,
+    "indexed_packed": 4420,
     "braced": 83,
     "byte_copy": 0x41416243,
     "byte_policy": 1,
@@ -1792,6 +1793,30 @@ def shadowed_window(path, draft, vive):
     assert run(vive, "run", path, "--entry", "main")["result"] == 420
 
 
+def review_indexed_windows(path, draft, vive):
+    source = (HERE / "indexed_fault.vive491").read_text()
+    path.write_text(source)
+    with redirect_stderr(StringIO()) as err:
+        assert main(["--write", str(path)], draft=draft, vive=vive) == 1
+    assert "writeback on fault" in err.getvalue() and path.read_text() == source
+    corrected = source.replace("mark(edit rows[i].data[0,1], stop)", "head(edit rows[i].data, stop)")
+    path.write_text(corrected + "\nfn head(edit all:mutbytes, stop:word):word => mark(edit all[0,1], stop)?\n")
+    assert main(["--write", str(path)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["result"] == 43
+
+    # The draft's first read sees the later edit through the original array.
+    live = (HERE / "indexed_packed.vive491").read_text()
+    live = live.replace("advance(edit i)?", "poke(edit i, edit rows[0].bytes)?", 1)
+    live = live.replace("raw == 42", "raw == 81")
+    live += "\nfn poke(edit i:word, edit src:mutbytes):word\n  src[1] = 81\n  return advance(edit i)?\n"
+    path.write_text(live)
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    assert run(old, "run", path, "--entry", "main")["value"] == 8320
+    with redirect_stderr(StringIO()) as err:
+        assert main(["--write", str(path)], draft=draft, vive=vive) == 1
+    assert "original array" in err.getvalue() and path.read_text() == live
+
+
 def reviewed_utf8(path, draft, vive):
     path.write_text("""namespace Data
 fn count():word => "α\u2028β".len
@@ -1848,6 +1873,7 @@ def check(draft, vive):
         imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         shadowed_window(path, draft, vive)
+        review_indexed_windows(path, draft, vive)
         reviewed_utf8(path, draft, vive)
         packed_family(path, draft, vive)
         captured_type(path, draft, vive)

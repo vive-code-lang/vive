@@ -135,7 +135,11 @@ class Draft(Source):
 
     @cached_property
     def worker_call_sites(self):
-        return {at for at, _ in self.trace("worker_access")}
+        return self.worker_windows.keys()
+
+    @cached_property
+    def separate_windows(self):
+        return {at: plan for at, plan in self.worker_windows.items() if plan}
 
     @cached_property
     def receiver_prefixes(self):
@@ -361,6 +365,7 @@ class Draft(Source):
         self.instance_inputs = {}
         self.operand_marks = defaultdict(dict)
         self.worker_inputs = {}
+        self.worker_windows = {}
         self.receiver_targets = {}
         self.receiver_copies = {}
         self.receiver_variants = {}
@@ -741,6 +746,11 @@ class Draft(Source):
                         if term != "..":
                             at = pos, self.locate(filename), head[0]
                             src.range_reads[at].update((group, k) for k in keys)
+                    if name == "worker_access":
+                        pos, (at, (access, plan)) = payload
+                        if src.worker_windows.setdefault(pos, plan) != plan:
+                            src.review(pos, "expanded calls need different indexed window selections")
+                        payload = pos, (at, access)
                     if name == "worker_place":
                         pos, (at, (root, (_, rows))) = payload
                         src.type_rows[pos, at, root].append(rows)
@@ -807,10 +817,10 @@ def worker_calls(events):
         if kind != "worker_call":
             yield event
             continue
-        name, (rows, (local, (mode, order))) = data
+        name, (rows, (local, (mode, (order, windows)))) = data
         file, (line, column) = site
         yield "worker_target", file, (line, (column, (name, rows)))
-        yield "worker_access", site, (name, rows, local, mode, order)
+        yield "worker_access", site, ((name, rows, local, mode, order), windows)
         if order:
             yield "call_order", site, order
 
