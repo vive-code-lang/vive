@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Capture
 import ViveProofs.Libraries.BTree.Into.Capture
-import ViveProofs.Libraries.BTree.Repack.Worker
 
 /-! # Ordered map and set operations
 
@@ -174,7 +173,16 @@ They transfer the original value and hold the key with its vacant
 slot. Keeping restores the key with the supplied value. Removing
 returns the key and links the hole. `Retain.Edit.mixed` allows
 read-only and editable visits in any order on the same scan.
-Connecting either finish to its survivor chain remains open.
+`Verified.filterFinish` covers both finishes, including stopping
+at any earlier cut. They keep every unvisited pair. Without a
+removal they keep the index. Otherwise they link the remaining
+slots and rebuild the index from the full survivor chain.
+`Retain.Finish.Enough.of_reserve` derives the needed space
+from the original sparse capacity and arena reservations.
+`Retain.Finish.Outcome` gives the valid ordered collection,
+the exact live count, keys, values and holes, and the free link
+at each removal. Both finishes release the path and preserve
+the node and link allocations.
 
 `Repack.worker` verifies the internal index rebuild for an
 ordered store of n entries in dense slot order or a backward

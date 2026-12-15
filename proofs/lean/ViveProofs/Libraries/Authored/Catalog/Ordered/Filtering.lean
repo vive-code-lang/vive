@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Direction
-import ViveProofs.Libraries.BTree.Retain.Step
+import ViveProofs.Libraries.BTree.Retain.Finish.Header
 import ViveProofs.Libraries.BTree.Retain.Edit.Header
 
 namespace ViveProofs.Libraries.Authored.Catalog.Ordered
@@ -133,11 +133,29 @@ def rule (op : Edit.Method) (rs : List Record) (key : Ty) :=
 
 end Editable
 
+structure Completing (plan : StructuralKeys.Plan) extends Walk plan where
+  room : Finish.Enough v choice cut
+
+def completion (set : Bool) : Keyed.Model Completing := fun _ x =>
+  x.toBudget.spec (Finish.args set x.v x.choice x.cut x.path) (Finish.post set x.v x.choice x.cut x.path x.mem)
+
+theorem completed (set : Bool) (impl : Finish.Impl p q set) (x : Completing plan) :
+    (completion set plan x).run p q := Finish.finish set impl x.valid x.ready x.room
+
+def completeRule (set : Bool) (rs : List Record) (key : Ty) :=
+  let desc : Description := ⟨"BTree.Retain.Finish.finish",
+    "A filtered prefix ending at a valid path, with reserved link and node space if a key was removed",
+    "Returns an ordered collection with the chosen survivors and untouched suffix",
+    "Always returns","Rebuilds in place only after removal and releases the path"⟩
+  keyed rs key desc (completion set) (fun p q _ => Finish.read p q set) (completed set)
+
 def registry (rs : List Record) : Registry := fun name types =>
   let set := name.startsWith "btree_set_"
   match types, methods.find? (·.name set == name) with
   | key::_, some op => some (rule set op rs key)
-  | key::_, none => (Edit.methods.find? (·.name == name)).map fun op => Editable.rule op rs key
+  | key::_, none =>
+    if name == Finish.name set then some (completeRule set rs key)
+    else (Edit.methods.find? (·.name == name)).map fun op => Editable.rule op rs key
   | [],_ => none
 
 end Filtering

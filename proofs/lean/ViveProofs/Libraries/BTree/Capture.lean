@@ -11,6 +11,7 @@ import ViveProofs.Libraries.BTree.Mutable.Header
 import ViveProofs.Libraries.BTree.Mutable.Cursor.Header
 import ViveProofs.Libraries.BTree.Mutable.Cursor.Set.Header
 import ViveProofs.Libraries.BTree.Retain.Edit.History
+import ViveProofs.Libraries.BTree.Retain.Finish.Header
 
 namespace ViveProofs.Libraries.BTree
 
@@ -23,7 +24,8 @@ def Op.reader (op : Op) : Reader :=
 
 def family : Family := ⟨Op.pair.reader, Op.value.reader,
   [Op.copy.reader, Op.member.reader, Op.bound.reader, Op.setBound.reader,
-   Edge.reader false false, Edge.reader false true, Edge.reader true false, Edge.reader true true] ++
+   Edge.reader false false, Edge.reader false true, Edge.reader true false, Edge.reader true true,
+   Retain.Finish.reader false, Retain.Finish.reader true] ++
     Cursor.methods.map Cursor.reader ++ Range.methods.map Range.reader ++ Shared.ops.map Shared.reader ++
     Relations.methods.map Relations.reader ++ Algebra.methods.map Algebra.reader ++ Entry.methods.map Entry.reader ++
     Mutable.methods.map Mutable.reader ++ Mutable.Cursor.methods.map Mutable.Cursor.reader ++
@@ -99,5 +101,9 @@ theorem Verified.retain (g : Verified rs p q) (set : Bool) (op : Retain.Method) 
 theorem Verified.filterEdit (g : Verified rs p q) (op : Retain.Edit.Method) (name : q.decl.sourceName = op.name) :
     Nonempty (Retain.Edit.Header rs p q op) :=
   g.extra (Retain.Edit.reader op) (by simp only [family,List.mem_append,listed Retain.Edit.reader op.listed,or_true]) name
+
+theorem Verified.filterFinish (g : Verified rs p q) (set : Bool) (name : q.decl.sourceName = Retain.Finish.name set) :
+    Nonempty (Retain.Finish.Header rs p q set) :=
+  g.extra (Retain.Finish.reader set) (by cases set <;> simp [family]) name
 
 end ViveProofs.Libraries.BTree
