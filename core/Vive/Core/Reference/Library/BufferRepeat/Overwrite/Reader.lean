@@ -22,7 +22,7 @@ private theorem Writes.start :
       addition_fits r.first.toNat_lt r.count.toNat_lt
   have guard : runOp r.policy r.measured r.mem (.cmp .le (.reg 1) (.reg 5)) =
       .ok ⟨decide (r.stop < 2^64),r.measured,r.mem⟩ := by rw [←ok]; rfl
-  have vacant : r.args r.live ++ Array.replicate 25 none = s := by
+  have vacant : r.args r.live ++ Array.replicate 23 none = s := by
     apply Array.toList_inj.mp
     rw [Array.toList_append,Array.toList_replicate]
     rfl

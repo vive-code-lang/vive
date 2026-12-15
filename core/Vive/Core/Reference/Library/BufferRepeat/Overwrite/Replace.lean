@@ -10,7 +10,7 @@ def Request.editing (v : Vars) (k : Nat) := r.slots a (r.current v k) a.initial 
 def Request.edited (v : Vars) (k : Nat) := {v with index := word (r.dest k),tmp := none}
 
 private theorem duplicate (rd : liveAt s 3 = .ok x) (seed : Seed w x) :
-    runOp pol s m (copySeed w) = .ok ⟨true,s.set! 19 (some x),m⟩ := by
+    runOp pol s m (copySeed w) = .ok ⟨true,s.set! 17 (some x),m⟩ := by
   cases w
   · simp [copySeed,runOp,scalarResult,rd,bind,Except.bind,pure,Except.pure]
   · obtain ⟨n,rfl⟩ := seed rfl
@@ -34,22 +34,22 @@ theorem Writes.replaceOne (v : Vars) (good : r.ok) (fixed : ¬r.trimmed) (bound 
   let done := r.editing a (r.edited v k) (k+1)
   have test := r.test good ok bound
   rw [decide_eq_true left] at test
-  have cmp : runOp r.policy s r.after (.cmp .lt (.reg 18) (.reg 8)) = .ok ⟨true,s,r.after⟩ := by
+  have cmp : runOp r.policy s r.after (.cmp .lt (.reg 16) (.reg 8)) = .ok ⟨true,s,r.after⟩ := by
     rw [←test]; rfl
-  have pos : runOp r.policy s r.after (.set 17 (.reg 18)) = .ok ⟨true,t,r.after⟩ := rfl
+  have pos : runOp r.policy s r.after (.set 15 (.reg 16)) = .ok ⟨true,t,r.after⟩ := rfl
   have value : runOp r.policy t r.after (copySeed w) = .ok ⟨true,u,r.after⟩ := duplicate rfl r.seed
   have hold : liveAt u 0 = .ok (.buffer r.cap (r.pattern k)) := rfl
   have live : readBuffer u 0 = .ok (r.cap,r.pattern k) := rfl
-  have idx : readArg u (.reg 18) = .ok (r.dest k) := rfl
-  have new_ : liveAt u 19 = .ok r.value := rfl
+  have idx : readArg u (.reg 16) = .ok (r.dest k) := rfl
+  have new_ : liveAt u 17 = .ok r.value := rfl
   have swap : IndexedBuffer.exchange (r.pattern k) (r.start+k) r.value = some (r.pattern (k+1),old) := by
     simp [IndexedBuffer.exchange,inside,old,r.changeOne good inside]
-  have edit : runOp r.policy u r.after (.exchange 0 (.reg 18) 19) = .ok ⟨true,f (some old),r.after⟩ := by
+  have edit : runOp r.policy u r.after (.exchange 0 (.reg 16) 17) = .ok ⟨true,f (some old),r.after⟩ := by
     simp only [runOp,hold,live,idx,new_,bind,Except.bind,r.offset good ok]
     rw [swap]; rfl
-  have drop : runOp r.policy (f (some old)) r.after (.clear 19) = .ok ⟨true,f none,r.after⟩ := rfl
-  have next : (f none).set! 18 (word (r.dest (k+1))) = done := rfl
-  have inc : runOp r.policy (f none) r.after (.bin .add 18 (.reg 18) (.lit 1)) = .ok ⟨true,done,r.after⟩ := by
+  have drop : runOp r.policy (f (some old)) r.after (.clear 17) = .ok ⟨true,f none,r.after⟩ := rfl
+  have next : (f none).set! 16 (word (r.dest (k+1))) = done := rfl
+  have inc : runOp r.policy (f none) r.after (.bin .add 16 (.reg 16) (.lit 1)) = .ok ⟨true,done,r.after⟩ := by
     rw [←next,←r.dest_add]; rfl
   exact (step (h.body.site 22) cmp).trans ((step (h.body.site 23) pos).trans ((step (h.body.site 24) value).trans
     ((step (h.body.site 25) edit).trans ((step (h.body.site 26) drop).trans
@@ -67,7 +67,7 @@ private theorem Writes.overwrite (v : Vars) (k : Nat) (good : r.ok) (fixed : ¬r
   · have full : k = stop := by omega
     subst k
     let s := r.editing plan v stop
-    have cmp : runOp r.policy s r.after (.cmp .lt (.reg 18) (.reg 8)) = .ok ⟨false,s,r.after⟩ := by
+    have cmp : runOp r.policy s r.after (.cmp .lt (.reg 16) (.reg 8)) = .ok ⟨false,s,r.after⟩ := by
       have test := r.test good bound bound
       rw [decide_eq_false (Nat.lt_irrefl _)] at test
       rw [←test]; rfl
@@ -81,9 +81,9 @@ theorem Writes.inside (v : Vars) (good : r.ok) (fixed : ¬r.trimmed) :
   let next := {v with bound := word (r.dest stop)}
   let t := r.slots plan next stop (r.pattern 0)
   let u := r.editing plan next 0
-  have bound : runOp r.policy s r.after (.set 16 (.reg 8)) = .ok ⟨true,t,r.after⟩ := rfl
-  have initial : t.set! 18 (word (r.dest 0)) = u := rfl
-  have start : runOp r.policy t r.after (.set 18 (.reg 1)) = .ok ⟨true,u,r.after⟩ := by
+  have bound : runOp r.policy s r.after (.set 14 (.reg 8)) = .ok ⟨true,t,r.after⟩ := rfl
+  have initial : t.set! 16 (word (r.dest 0)) = u := rfl
+  have start : runOp r.policy t r.after (.set 16 (.reg 1)) = .ok ⟨true,u,r.after⟩ := by
     rw [←initial,show r.dest 0 = r.first by simp [Request.dest,Request.start]]; rfl
   exact ((h.overwrite r next 0 good fixed (Nat.zero_le _)).before (step (h.body.site 21) start)).before
     (step (h.body.site 20) bound)

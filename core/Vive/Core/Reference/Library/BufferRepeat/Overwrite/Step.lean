@@ -31,22 +31,22 @@ theorem Writes.count (v : Vars) (good : r.ok) (left : k < r.width) :
   rw [decide_eq_true left] at test
   have c : runOp r.policy (s v) r.after (.cmp .lt (.reg 8) (.reg 4)) = .ok ⟨true,s v,r.after⟩ := by
     rw [←test]; rfl
-  have i : runOp r.policy (s v) r.after (.bin .sub 24 (.reg 8) (.reg 1)) = .ok ⟨true,s x,r.after⟩ := by
+  have i : runOp r.policy (s v) r.after (.bin .sub 21 (.reg 8) (.reg 1)) = .ok ⟨true,s x,r.after⟩ := by
     unfold x
     rw [←r.filled]; rfl
-  have j : runOp r.policy (s x) r.after (.bin .sub 25 (.reg 4) (.reg 8)) = .ok ⟨true,s y,r.after⟩ := by
+  have j : runOp r.policy (s x) r.after (.bin .sub 22 (.reg 4) (.reg 8)) = .ok ⟨true,s y,r.after⟩ := by
     unfold y
     rw [←r.todo room]; rfl
-  have fit : runOp r.policy (s y) r.after (.select .lt 26 (.reg 24) (.reg 25) (.reg 24) (.reg 25)) =
+  have fit : runOp r.policy (s y) r.after (.select .lt 23 (.reg 21) (.reg 22) (.reg 21) (.reg 22)) =
       .ok ⟨true,s z,r.after⟩ :=
     minimum (x:=k) (y:=r.width-k) rfl rfl small (Nat.lt_of_le_of_lt (Nat.sub_le ..) limit)
-  have width : runOp r.policy (s z) r.after (.select .lt 23 (.reg 20) (.reg 26) (.reg 20) (.reg 26)) =
+  have width : runOp r.policy (s z) r.after (.select .lt 20 (.reg 18) (.reg 23) (.reg 18) (.reg 23)) =
       .ok ⟨true,s u,r.after⟩ :=
     minimum (x:=a.span) (y:=min k (r.width-k)) rfl rfl (UInt64.toNat_lt _) (Nat.lt_of_le_of_lt (Nat.min_le_left ..) small)
-  have stop : runOp r.policy (s u) r.after (.bin .add 27 (.reg 1) (.reg 23)) = .ok ⟨true,s f,r.after⟩ := by
+  have stop : runOp r.policy (s u) r.after (.bin .add 24 (.reg 1) (.reg 20)) = .ok ⟨true,s f,r.after⟩ := by
     unfold f
     rw [←r.dest_start]; rfl
-  have len : runOp r.policy (s f) r.after (.len 28 0) = .ok ⟨true,s g,r.after⟩ := rfl
+  have len : runOp r.policy (s f) r.after (.len 25 0) = .ok ⟨true,s g,r.after⟩ := rfl
   exact (step (h.body.site 31) c).trans ((step (h.body.site 32) i).trans ((step (h.body.site 33) j).trans
     ((step (h.body.site 34) fit).trans ((step (h.body.site 35) width).trans
       ((step (h.body.site 36) stop).trans (step (h.body.site 37) len))))))
@@ -79,16 +79,16 @@ theorem Writes.portion (v : Vars) (good : r.ok) (started : 0 < k) (left : k < r.
   let t := r.slots a {next with span := word a.span.toUInt64} k (r.pattern (k+n))
   let u := r.header a next (k+n)
   obtain ⟨_,width,last⟩ := fits_chunk a started left
-  have eq : runOp r.policy s r.after (.cmp .eq (.reg 8) (.reg 28)) =
+  have eq : runOp r.policy s r.after (.cmp .eq (.reg 8) (.reg 25)) =
       .ok ⟨decide r.trimmed,s,r.after⟩ := by rw [←r.tailTest good left]; rfl
   have begin_ : readArg s (.reg 1) = .ok r.first := rfl
-  have end_ : readArg s (.reg 27) = .ok (r.dest n) := rfl
+  have end_ : readArg s (.reg 24) = .ok (r.dest n) := rfl
   have pos : readArg s (.reg 8) = .ok (r.dest k) := rfl
   have data : readBuffer s 0 = .ok (r.cap,r.pattern k) := rfl
   have address : (r.dest n).toNat = r.start+n := r.offset good (Nat.le_trans width (Nat.le_of_lt left))
   have change_ : s.set! 0 (some (.buffer r.cap (r.pattern (k+n)))) = t := rfl
   have next_ : t.set! 8 (word (r.dest (k+n))) = u := rfl
-  have add : runOp r.policy t r.after (.bin .add 8 (.reg 8) (.reg 23)) = .ok ⟨true,u,r.after⟩ := by
+  have add : runOp r.policy t r.after (.bin .add 8 (.reg 8) (.reg 20)) = .ok ⟨true,u,r.after⟩ := by
     rw [←next_,←r.dest_add]; rfl
   have lap : run p r.policy q r.after (fuel+2) 42 t = run p r.policy q r.after fuel 31 u :=
     (step (h.body.site 42) add).trans (jump (h.body.site 43))
@@ -97,14 +97,14 @@ theorem Writes.portion (v : Vars) (good : r.ok) (started : 0 < k) (left : k < r.
   · rw [if_pos extend]
     rw [decide_eq_true extend] at eq
     have copied := r.extend good extend width last
-    have put : runOp r.policy s r.after (.extendWithin 0 (.reg 1) (.reg 27)) = .ok ⟨true,t,r.after⟩ := by
+    have put : runOp r.policy s r.after (.extendWithin 0 (.reg 1) (.reg 24)) = .ok ⟨true,t,r.after⟩ := by
       simp only [runOp,data,begin_,end_,bind,Except.bind,address]
       rw [copied]; exact congrArg (fun t => Except.ok (Effect.mk true t r.after)) change_
     exact (step (h.body.site 38) eq).trans ((step (h.body.site 39) put).trans ((jump (h.body.site 40)).trans lap))
   · rw [if_neg extend]
     rw [decide_eq_false extend] at eq
     have copied := r.copy good extend width last
-    have put : runOp r.policy s r.after (.copyWithin 0 (.reg 1) (.reg 27) (.reg 8)) = .ok ⟨true,t,r.after⟩ := by
+    have put : runOp r.policy s r.after (.copyWithin 0 (.reg 1) (.reg 24) (.reg 8)) = .ok ⟨true,t,r.after⟩ := by
       simp only [runOp,data,begin_,end_,pos,bind,Except.bind,address,r.offset good (Nat.le_of_lt left)]
       rw [copied]; exact congrArg (fun t => Except.ok (Effect.mk true t r.after)) change_
     exact (step (h.body.site 38) eq).trans ((step (h.body.site 41) put).trans lap)

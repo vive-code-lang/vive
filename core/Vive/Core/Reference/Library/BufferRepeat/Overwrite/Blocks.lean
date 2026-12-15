@@ -29,14 +29,14 @@ termination_by r.width-k
 decreasing_by omega
 
 private theorem Writes.span (v : Vars) (nz : a.size ≠ 0) :
-    let t := {v with quantum := word (16384 / a.size), residue := word (16384 % a.size)}
+    let t := {v with quantum := word (16384 / a.size), remainder := word (16384 % a.size)}
     run p r.policy q r.after (fuel+2) 29 (r.slots a v k (r.pattern k)) =
       run p r.policy q r.after fuel 31 (r.header a t k) := by
-  let t := {v with quantum := word (16384 / a.size), residue := word (16384 % a.size)}
+  let t := {v with quantum := word (16384 / a.size), remainder := word (16384 % a.size)}
   let s := fun f => r.slots a f k (r.pattern k)
-  have area : runOp r.policy (s v) r.after (.divmod 21 22 (.lit 16384) (.reg 6)) = .ok ⟨true,s t,r.after⟩ :=
+  have area : runOp r.policy (s v) r.after (.divmod 19 26 (.lit 16384) (.reg 6)) = .ok ⟨true,s t,r.after⟩ :=
     divide (x:=a.size) rfl nz
-  have cap : runOp r.policy (s t) r.after (.select .lt 20 (.lit 1) (.reg 21) (.reg 21) (.lit 1)) =
+  have cap : runOp r.policy (s t) r.after (.select .lt 18 (.lit 1) (.reg 19) (.reg 19) (.lit 1)) =
       .ok ⟨true,r.header a t k,r.after⟩ := by
     rw [Request.header,Plan.span,show (unit (16384 / a.size)).toNat.toUInt64 = unit (16384 / a.size) by simp]
     exact positive (x:=16384/a.size) rfl
@@ -47,7 +47,7 @@ theorem Writes.finish (v : Vars) (good : r.ok) :
     Returns p r.policy (12*(r.width-b.initial)+4) ⟨q,29,r.slots b v b.initial (r.pattern b.initial)⟩
       r.after true (r.args r.result) r.after := by
   let b := Plan.layout r h.stride
-  let next := {v with quantum := word (16384 / b.size), residue := word (16384 % b.size)}
+  let next := {v with quantum := word (16384 / b.size), remainder := word (16384 % b.size)}
   obtain ⟨upper,start⟩ := Plan.bounds r h.stride
   have ready : b.initial < r.width → 0 < b.initial := by
     change (if b.direct then b.initial=r.width else 0<b.initial) at start

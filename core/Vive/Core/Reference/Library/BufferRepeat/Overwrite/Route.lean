@@ -26,22 +26,22 @@ private theorem Writes.direct (v : Vars) (simple : (plan).direct) :
 
 private theorem Writes.pattern (v : Vars) (bulk : ¬(plan).direct) :
     let width := (plan).size
-    let t := {v with short := word (256 / width), rest := word (256 % width), target := word (unit (256 / width))}
+    let t := {v with short := word (256 / width), remainder := word (256 % width), target := word (unit (256 / width))}
     run p r.policy q r.mem (fuel+3) 10 (r.sized plan v) =
       run p r.policy q r.mem fuel 13 (r.slots plan t len r.live) := by
   let a := plan
   let n := unit (256 / a.size)
-  let mid := {v with short := word (256 / a.size), rest := word (256 % a.size)}
+  let mid := {v with short := word (256 / a.size), remainder := word (256 % a.size)}
   let next := {mid with target := word n}
   let s := r.sized a
   let done := r.slots a next a.initial r.live
   have val : a.initial = n.toNat := if_neg bulk
-  have div : runOp r.policy (s v) r.mem (.divmod 11 12 (.lit 256) (.reg 6)) = .ok ⟨true,s mid,r.mem⟩ :=
+  have div : runOp r.policy (s v) r.mem (.divmod 10 26 (.lit 256) (.reg 6)) = .ok ⟨true,s mid,r.mem⟩ :=
     divide (x:=a.size) rfl (unit_ne h.stride)
-  have keep : runOp r.policy (s mid) r.mem (.select .lt 13 (.lit 1) (.reg 11) (.reg 11) (.lit 1)) =
+  have keep : runOp r.policy (s mid) r.mem (.select .lt 11 (.lit 1) (.reg 10) (.reg 10) (.lit 1)) =
       .ok ⟨true,s next,r.mem⟩ := positive (x:=256/a.size) rfl
   have update : (s next).set! 8 (word (r.dest a.initial)) = done := rfl
-  have add : runOp r.policy (s next) r.mem (.bin .add 8 (.reg 1) (.reg 13)) = .ok ⟨true,done,r.mem⟩ := by
+  have add : runOp r.policy (s next) r.mem (.bin .add 8 (.reg 1) (.reg 11)) = .ok ⟨true,done,r.mem⟩ := by
     rw [←update,←r.dest_start,val,show n.toNat.toUInt64 = n by simp]; rfl
   exact (step (h.body.site 10) div).trans ((step (h.body.site 11) keep).trans (step (h.body.site 12) add))
 
@@ -53,7 +53,7 @@ private theorem Writes.select (v : Vars) (safe : r.stop < 2^64) :
   · rw [if_pos simple]
     exact ((h.storage r v safe).before (h.direct r v simple)).extend (by omega)
   · rw [if_neg simple]
-    let t := {v with short := word (256 / a.size), rest := word (256 % a.size), target := word (unit (256 / a.size))}
+    let t := {v with short := word (256 / a.size), remainder := word (256 % a.size), target := word (unit (256 / a.size))}
     exact (h.storage r t safe).before (h.pattern r v simple)
 
 theorem Writes.choose (v : Vars) (safe : r.stop < 2^64) :
@@ -71,7 +71,7 @@ theorem Writes.choose (v : Vars) (safe : r.stop < 2^64) :
     rw [no] at isByte
     let next := {v with limit := word (2048 / a.size), remainder := word (2048 % a.size)}
     let t := r.sized a next
-    have div : runOp r.policy s r.mem (.divmod 9 10 (.lit 2048) (.reg 6)) = .ok ⟨true,t,r.mem⟩ :=
+    have div : runOp r.policy s r.mem (.divmod 9 26 (.lit 2048) (.reg 6)) = .ok ⟨true,t,r.mem⟩ :=
       divide (x:=a.size) rfl (unit_ne h.stride)
     have threshold : a.direct = decide (r.count ≤ 2048 / a.size) := by
       change decide (a.size = 1 ∨ r.count ≤ 2048 / a.size) = _

@@ -58,8 +58,8 @@ theorem Writes.seeded (v : Vars) (good : r.ok) :
   let u := {v with current := word (r.pattern 0).size.toUInt64}
   let s := r.slots plan v len (r.pattern 0)
   let t := r.slots plan u len (r.pattern 0)
-  have size : runOp r.policy s r.after (.len 15 0) = .ok ⟨true,t,r.after⟩ := rfl
-  have cmp : runOp r.policy t r.after (.cmp .lt (.reg 15) (.reg 8)) =
+  have size : runOp r.policy s r.after (.len 13 0) = .ok ⟨true,t,r.after⟩ := rfl
+  have cmp : runOp r.policy t r.after (.cmp .lt (.reg 13) (.reg 8)) =
       .ok ⟨decide r.trimmed,t,r.after⟩ := by rw [←h.atEnd r good]; rfl
   by_cases more : r.trimmed
   · rw [decide_eq_true more] at cmp
@@ -103,8 +103,8 @@ theorem Writes.storage (v : Vars) (safe : r.stop < 2^64) :
   let s := r.slots plan v len r.live
   let t := r.slots plan next len r.live
   have fits : r.live.size < 2^64 := Nat.lt_of_le_of_lt r.valid r.fit
-  have size : runOp r.policy s r.mem (.len 14 0) = .ok ⟨true,t,r.mem⟩ := rfl
-  have cmp : runOp r.policy t r.mem (.cmp .lt (.reg 14) (.reg 5)) =
+  have size : runOp r.policy s r.mem (.len 12 0) = .ok ⟨true,t,r.mem⟩ := rfl
+  have cmp : runOp r.policy t r.mem (.cmp .lt (.reg 12) (.reg 5)) =
       .ok ⟨decide r.trimmed,t,r.mem⟩ := by
     unfold Request.trimmed
     rw [←cmp_lt fits safe]; rfl
