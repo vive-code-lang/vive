@@ -258,9 +258,10 @@ private def Index.authored (i : Index) (d : Document) (s : Symbol) (word : Token
     (resolved := "") :=
   let name := (d.nameAt word).1
   let b : Binding := ⟨s,span⟩
-  let computed := i.computed.alter s.target (fun prior => some ((word,b) :: prior.getD []))
-  let locals := if resolved == name then i.locals else i.locals.alter name (fun prior => some (b :: prior.getD []))
-  {i with sites := .pure ⟨locals,computed,i.builtinSites⟩}
+  let ⟨locals,computed,builtins⟩ := i.sites.get
+  let computed := computed.alter s.target (fun prior => some ((word,b) :: prior.getD []))
+  let locals := if resolved == name then locals else locals.alter name (fun prior => some (b :: prior.getD []))
+  {i with sites := .pure ⟨locals,computed,builtins⟩}
 
 /-- Resolve against the worker, but keep the spelling and range of
     each occurrence in the source that generated it. -/
@@ -274,7 +275,7 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
     let declared := (i.locals.getD name []).find? (fun b => b.symbol.range == span && b.symbol.kind == .variable)
     let some sym := declared.map (·.symbol) <|> (i.resolveToken? t p).map Prod.fst | continue
     let some word := d.wordIn? (d.span (t,t)) | continue
-    idx := idx.authored d sym word span name
+    idx := idx.authored d sym word span (if sym.kind == .enumMember then "" else name)
   return idx
 
 private structure FrameSource where
@@ -283,22 +284,25 @@ private structure FrameSource where
   header : Nat × Spellings × Array Token × Bool
   tokens : Array Token
   rows : Thunk (Array (Array Token))
+  selectors : Thunk (Array Token) := .mk fun _ => rows.get.flatten
 
 private def Document.frameSource (doc : Document) (bounds : Range)
     (start := doc.map.site (Document.offset doc.map bounds.start))
     (stop := doc.map.site (Document.offset doc.map bounds.end)) : FrameSource :=
   let rows := doc.rows.extract (start.line-1) stop.line
   let tokens := rows.flatten.push (stop.token "<eof>")
-  ⟨start,stop,doc.headerSites start.line start.column,tokens,rows.map Surface.Frame.rowTemplate⟩
+  {start,stop,header := doc.headerSites start.line start.column,tokens,rows := rows.map Surface.Frame.rowTemplate}
 
 /-- Token widths keep the authored coordinates when a worker substitutes
     names. Reuse the ordinary slot, call and grant readers on those names. -/
 private def FrameSource.expand (src : FrameSource) (d : Document)
-    (inputs : Option InputSites) : Document × Array Token := Id.run do
+    (inputs : Option InputSites) (codes : Bool) : Document × Array Token := Id.run do
   let some info := inputs | return (d,#[])
   if info.caller.isEmpty then return (d,#[])
   let mut rows := d.rows
   let mut changed := #[]
+  let selectors := if codes then src.selectors.get else #[]
+  let mut offset := 0
   for terms in src.rows.get do
     let mut row := terms
     let mut path := false
@@ -308,28 +312,30 @@ private def FrameSource.expand (src : FrameSource) (d : Document)
       if t.line == src.start.line && t.column < src.start.column then continue
       if t.line == src.stop.line && t.column ≥ src.stop.column then break
       if t.text == "." then continue
-      let member := j > 0 && terms[j-1]!.text == "."
+      let k := offset+j
+      let member := (j > 0 && terms[j-1]!.text == ".") || (codes && k > 0 && selectors[k-1]!.text == "::")
       let label := terms[j+1]?.any (·.text == ":") && info.caller.contains t.text &&
         !Surface.Frame.localLabel terms j (Surface.Frame.Substitution.keyword info.caller none terms)
       let u := expandPlace info.caller t (member || label)
       path := t.text != u.text || (member && path)
       if path then row := row.set! j u
       -- A literal selector can resolve to a different field in each worker.
-      if path || member then changed := changed.push u
+      if path || member || (codes && (info.caller.contains t.text || (Catalogs.memberOwner? selectors k).isSome)) then
+        changed := changed.push u
+    offset := offset + terms.size
     if count != changed.size then rows := rows.set! (terms[0]!.line-1) row
   return ({d with rows},changed)
 
 /-- Index the source spellings visible in this procedure. -/
 private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (source : FrameSource)
     (headers : Index) : Index × Range := Id.run do
-  let body := source.header.1
   let declaration := headers.globals[p.sourceName]?
-  let inputs := if source.tokens.any (fun t => t.text matches ".." | "{") 0 body ||
-      source.tokens[headers.doc.inputStart source.tokens body]?.any (·.text == ":") then
-    declaration.bind index.supplied? else none
-  let (doc,changed) := source.expand headers.doc inputs
+  let inputs := declaration.bind index.supplied?
+  let (doc,changed) := source.expand headers.doc inputs (!index.codes.names.isEmpty)
   let source := if changed.isEmpty then source else doc.frameSource bounds source.start source.stop
-  let index := {index with doc}
+  let codes := if changed.isEmpty || index.codes.names.isEmpty then index.codes
+    else {names := index.codes.names, tokens := source.tokens}
+  let index := {index with doc,codes}
   let labelsAt := ({headers with doc} : Index).labelScope? bounds
   let mut sites : Array Binding := #[]
   let mut members := #[]
@@ -478,7 +484,8 @@ private def nominalHead (row : Array Token) (start := 0) :=
   let (_,_,words) := Source.recordModifiers (Source.nominalHeader (head.toList.map (·.text))).2
   start + (head.size - words.length)
 
-private def hasFields (kind : String) := kind matches "record" | "resource" | "variant" | "packed" | "frame"
+private def nominalKind (kind : String) :=
+  (kind matches "frame" | "packed" | "codes") || Surface.Frame.TypeNames.dataKinds.contains kind
 
 private abbrev Instances := Std.HashMap (String × Nat × String) Surface.Frame.Substitution.Bindings
 
@@ -499,7 +506,7 @@ private def instances (docs : Std.HashMap String Document) (file : String)
     if site.caller.isEmpty then continue
     let some doc := docs[site.file.getD file]? | continue
     let row := doc.row site.number
-    let some name := generatedName? row site.caller (nominalHead row) hasFields | continue
+    let some name := generatedName? row site.caller (nominalHead row) nominalKind | continue
     fields := fields.insert (doc.uri,site.number,name) site.caller
   return fields
 
@@ -618,7 +625,7 @@ def Document.typeSite? (doc : Document) (d : Source.Declaration) (visible : Stri
     if t.unquoted.text == key then return (t,key)
     let (stop,word) := Surface.Frame.Template.entry row j
     let (_,_,form) := Source.recordModifiers d.header.words
-    if stop > j+1 || form.head?.any hasFields || (form matches "type" :: _ :: "packed" :: _) then
+    if stop > j+1 || form.head?.any nominalKind then
       return (word,key)
   return (← doc.findName key d.header.number d.header.column,key)
 
@@ -657,13 +664,36 @@ private def grantStates (names : List String) : Symbols :=
   Std.HashMap.ofList <| ("empty" :: names).map fun name =>
     (name,{name,kind := .field,presentation := .pure {detail := "state " ++ name}})
 
+private def Document.codeMembers (doc : Document) (d : Source.Declaration)
+    (env : Option Surface.Frame.Substitution.Bindings) : Std.HashMap String Token := Id.run do
+  let schema := (Surface.Frame.CodeColumns.schema? d).isSome
+  let mut symbols := {}
+  for i in [schema.toNat:d.body.size] do
+    let line := d.body[i]!
+    let row := doc.row line.number
+    let row := if env.isSome then Surface.Frame.rowTemplate row else row
+    let mut j := if line.number == d.header.number then ((row.findIdx? (·.text == "=")).getD row.size)+1 else 0
+    for label in (if schema then line.words.take 1 else line.words) do
+      let member := label.takeWhile (· != '=')
+      -- The initializer in X=u8.max may spell the next member.
+      let k := Surface.Frame.Logical.Calls.through row.size (fun p =>
+        let t := row[p]!
+        (env.elim t (fun caller => expandPlace caller t false)).unquoted.text != member ||
+          (p > j && row[p-1]!.text matches "=" | ".")) j
+      let some site := row[k]? | continue
+      j := k+1
+      symbols := symbols.insert member site
+  return symbols
+
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
-    (units : List Source.Module) (types : List Core.Record) (origin : String)
+    (units : List Source.Module) (types : List Core.Record) (origin : String) (codes : Source.Symbols)
     (expansion : String → Option Surface.Frame.Expansion) : Index := Id.run do
   let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
   let records := Core.Record.byName types
   let names := index.typeNames
   let mut annotations := #[]
+  let mut catalogs : Std.HashMap String Catalog := {}
+  let mut rows := index.codes.rows
   for unit in units do
     let file := unit.file.getD ""
     let issuer := docs[file]?.elim file (·.uri)
@@ -671,14 +701,24 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words
       let kind :: n :: _ := words | continue
-      unless kind == "frame" || Surface.Frame.TypeNames.dataKinds.contains kind do continue
+      unless nominalKind kind && (kind != "codes" || !codes.isEmpty) do continue
       let some doc := docs[d.header.file.getD ""]? | continue
       let name := Source.Targets.name n
-      let visible := names.getD name name
+      let visible := if kind == "codes" then n else names.getD name name
       let some site := doc.typeSite? d visible | continue
       let owner := instanceName doc issuer site.2
-      let inScope := idx.calls.nominals.getD visible visible == name
       let t := site.1
+      if kind == "codes" then
+        let family := {doc.symbol t .enum ("codes " ++ site.2) with target := owner}
+        let labels := Core.deferredIndex fun _ => doc.codeMembers d (substitutions.get[(doc.uri,t.line,site.2)]?)
+        let member := fun key word =>
+          {doc.symbol word .enumMember (site.2 ++ "::" ++ key) with name := key, target := owner ++ "::" ++ key}
+        let group : Catalog := ⟨family,labels,member⟩
+        catalogs := catalogs.insert n group
+        if doc.uri == idx.doc.uri then
+          rows := rows.insertIfNew (d.body.back?.elim t.line (·.number)) group
+        continue
+      let inScope := idx.calls.nominals.getD visible visible == name
       let env : Thunk _ := .mk fun _ =>
         if doc.uri == issuer then substitutions.get[(doc.uri,t.line,site.2)]? else none
       let symbol := {doc.nominalSymbol site (Surface.Frame.TypeNames.declaration names d) with target := owner}
@@ -747,8 +787,18 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     if preferred != alias then globals := displayType globals alias s
     if let some field := layoutSelector? idx.calls alias key s then layouts := layouts.insert alias field
   let fields := if layouts.isEmpty then members else members.insert "bytes" layouts
+  -- Join catalogs by their physical IDs, independently of any type
+  -- or slot using the same name.
+  let templates : Thunk (Std.HashSet Nat) := match expansion origin with
+    | none => index.codes.templates
+    | some e => Thunk.mk fun _ => e.sites.foldl (init := {}) fun acc site =>
+        if site.caller.isEmpty || site.file.getD origin != origin then acc else acc.insert site.number
+  let codes := if catalogs.isEmpty then {index.codes with templates} else {
+    templates, rows
+    names := codes.fold (fun m key id => catalogs[id]?.elim m (m.insert key)) index.codes.names
+    tokens := if index.codes.tokens.isEmpty then index.doc.rows.flatten else index.codes.tokens}
   let typed := {index with
-    globals, fields, properties := idx.properties, hiddenTypes := idx.hiddenTypes, sites := idx.sites}
+    globals, fields, codes, properties := idx.properties, hiddenTypes := idx.hiddenTypes, sites := idx.sites}
   return typed.annotate annotations index.locals
 
 private def workerHeader (row : Array Token) : Array Token := Id.run do
@@ -1001,6 +1051,9 @@ def suppliedSites (docs : Std.HashMap String Document) (scopes : List (Std.HashM
         let some doc := docs[(site.bind (·.file)).getD file]? | continue
         let line := site.elim n (·.number)
         let env := site.elim {} (·.caller)
+        let defaults := h.headers.defaults
+        if env.isEmpty && h.headers.signatures.isEmpty && defaults.issuer?.isNone &&
+            defaults.groups.own.isEmpty && defaults.groups.inherited?.isNone then continue
         let pos := (doc.uri,line)
         let form := match (if env.isEmpty then none else forms[pos]?) with
           | some cached => cached
@@ -1158,47 +1211,6 @@ def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap Stri
     idx := idx.importModule entry alias ((header other).getD (other.fileModule entry.name))
   return idx
 
-private def Document.codeMembers (doc : Document) (d : Source.Declaration) : Std.HashMap String Token := Id.run do
-  let schema := (Surface.Frame.CodeColumns.schema? d).isSome
-  let mut symbols := {}
-  for i in [schema.toNat:d.body.size] do
-    let line := d.body[i]!
-    let row := doc.row line.number
-    let mut j := if line.number == d.header.number then ((row.findIdx? (·.text == "=")).getD row.size)+1 else 0
-    for label in (if schema then line.words.take 1 else line.words) do
-      let member := label.takeWhile (· != '=')
-      -- The initializer in X=u8.max may spell the next member.
-      let k := Surface.Frame.Logical.Calls.through row.size (fun p =>
-        row[p]!.unquoted.text != member || (p > j && row[p-1]!.text matches "=" | ".")) j
-      let some site := row[k]? | continue
-      j := k+1
-      symbols := symbols.insert member site
-  return symbols
-
-/-- A catalog and a type can have identical physical names. Join
-    catalog declarations to this file's aliases by their own IDs. -/
-def catalogNames (source : Document) (keys : Source.Symbols)
-    (files : Unit → List (Std.HashMap String Document × List Source.Module)) : Catalogs := Id.run do
-  if keys.isEmpty then return {}
-  let mut defs : Std.HashMap String Catalog := {}
-  let mut rows := #[]
-  for (docs,units) in files () do
-    for unit in units do
-      for d in unit.declarations do
-        let "codes" :: id :: _ := d.header.words | continue
-        let some doc := docs[d.header.file.getD ""]? | continue
-        let some (t,name) := doc.typeSite? d id | continue
-        let family := {doc.symbol t .enum ("codes " ++ name) with target := name}
-        let labels := Core.deferredIndex fun _ => doc.codeMembers d
-        let group : Catalog := ⟨family,fun key => do
-          let m ← labels.get[key]?
-          let target := name ++ "::" ++ key
-          return {doc.symbol m .enumMember target with target}⟩
-        defs := defs.insert id group
-        if doc.uri == source.uri then
-          rows := rows.push (d.body.back?.elim t.line (·.number),group)
-  return ⟨keys.filterMap fun _ id => defs[id]?,rows.qsort (fun x y => x.1 < y.1),source.rows.flatten⟩
-
 def physical (doc : Document) (files : Std.HashMap String String)
     (library? : Option _root_.System.FilePath := none) : IO Index := do
   let providers ← Surface.ModuleGraph.providerPaths library?.toList files
@@ -1224,9 +1236,8 @@ def physical (doc : Document) (files : Std.HashMap String String)
   match declarations with
   | .error e => return {idx with error := some e}
   | .ok decls =>
-    let codes := catalogNames doc names.codes fun _ => [(docs,units)]
-    let idx := {idx with scopedPlaces := scopedPlaces units doc.path,codes}
-    let idx := idx.frameTypes docs units decls.program.records doc.path fun file =>
+    let idx := {idx with scopedPlaces := scopedPlaces units doc.path}
+    let idx := idx.frameTypes docs units decls.program.records doc.path names.codes fun file =>
       (input.preparedFrames[file]?).bind (·.expansion)
     let raw := input.preparedFrames.getD doc.path {}
     let declared := signatureNames names (.mk fun _ => input.names.toList.map Prod.snd)

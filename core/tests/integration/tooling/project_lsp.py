@@ -721,12 +721,18 @@ record Entry value:Rank derive copy forget
     (project / "west.vive").write_text(f"module west\npub fn value(x:word):word => x\n{cell}\n")
     page = "  pub record Page{j} value{j}:word last:word derive copy forget"
     packet = "  pub packed Packet{j} item{j}:u16be"
-    get = "fn get(a:p.Page1,b:Page1,c:bytes<p.Packet1>):word => a.value1 +% a.last +% b.last +% c.item1[0]"
+    subset = "    if x in p.Color1::[Red]"
+    palette = "  pub codes Color{j} = Red Green{j}"
+    paint = "  pub fn paint{j}():word => Color{j}::Green{j}"
+    get = ("fn get(a:p.Page1,b:Page1,c:bytes<p.Packet1>):word => "
+           "a.value1 +% a.last +% b.last +% c.item1[0] +% p.Color1::Green1 +% Color1::Green1")
     (project / "point.vive").write_text("module point\npub record Item n:word derive copy forget\n"
-                                        f"pub family Pages j\n{page}\n{packet}\ninstantiate Pages 1\n")
+                                        f"pub family Pages j\n{page}\n{packet}\n{palette}\n{paint}\ninstantiate Pages 1\n")
     (project / "east.vive").write_text("module east\nimport point as p\n"
                                        "pub record Cell item:p.Item\npub fn value(y:word):word => y\n"
-                                       f"instantiate p.Pages 1\n{get}\n")
+                                       f"instantiate p.Pages 1\n{get}\n"
+                                       f"static for Red in [Green1]\n  fn select(x:word):word\n{subset}\n"
+                                       "      return p.Color1::Red\n    return x\n")
     source = ("import west (value)\nimport east as d\nproc pick in d:d.Cell x:word a?:word b?:word ok = a b err =\n"
               "  call value x a ?\n  call d.value a b ?\n  return ok\nend\n")
     for values in both_modes([
@@ -739,7 +745,8 @@ record Entry value:Rank derive copy forget
         ask(9, "definition", "east", 5, get.index("item1")),
         open_file("point"), ask(10, "references", "point", 3, page.index("value"), context={"includeDeclaration": True}),
         ask(11, "references", "point", 3, page.index("Page"), context={"includeDeclaration": False}),
-        message("shutdown", id=12), message("exit"),
+        ask(12, "references", "east", 8, subset.index("Red"), context={"includeDeclaration": True}),
+        message("shutdown", id=13), message("exit"),
     ]):
         assert [(r["uri"], r["range"]["start"]) for r in values[2]] == [(doc("caller")["uri"], at(0, 13)), (doc("caller")["uri"], at(3, 7))]
         assert values[3]["uri"] == values[4]["uri"] == doc("east")["uri"]
@@ -752,6 +759,9 @@ record Entry value:Rank derive copy forget
         assert values[9] == location("point", 4, packet, "item{j}"), values[9]
         assert values[10] == [values[7], location("east", 5, get, "a.value1")], values[10]
         assert values[11] == [location("east", 5, get, "p.Page1")], values[11]
+        colors = [location("point", 5, palette, "Green{j}"), location("point", 6, paint, "Green{j}"),
+                  location("east", 5, get, "Green1"), location("east", 8, subset, "Red")]
+        assert len(values[12]) == len(colors) and all(site in values[12] for site in colors), values[12]
 
     # The same dotted spelling can name both the callee and its argument.
     call = "fn pick(d:&d.Cell<word>):word => d.value(d.value +% d.other +% d.word)?"

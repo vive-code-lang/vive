@@ -69,7 +69,7 @@ theorem image_receiver (hit : (Project.index doc spec img deps a).methodSites[p]
     exact ⟨_,page,source⟩
 
 @[local simp] private theorem type_sites (i : Index) :
-    (i.frameTypes docs units rs file expansion).methodSites = i.methodSites := rfl
+    (i.frameTypes docs units rs file keys expansion).methodSites = i.methodSites := rfl
 
 @[local simp] private theorem header_sites (i : Index) :
     (i.headers docs names calls).methodSites = i.methodSites := rfl

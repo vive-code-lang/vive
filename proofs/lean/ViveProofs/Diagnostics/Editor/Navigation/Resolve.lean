@@ -29,9 +29,11 @@ theorem named_iff (i : Index) :
     i.namedSite? t key start = some (Binding.mk sym hit) ↔
     i.modulePaths[start]? = some (Binding.mk sym hit) ∨
       (i.modulePaths[start]? = none ∧ i.catalogSymbol? t key = some sym ∧
-        (⟨start,i.doc.stop t⟩ : Range) = hit) := by
+        (if sym.declaredAt i.doc start then sym.range else ⟨start,i.doc.stop t⟩) = hit) := by
   unfold Index.namedSite?
   cases i.modulePaths[start]? <;> cases i.catalogSymbol? t key <;> simp
+  rintro rfl
+  rfl
 
 theorem named_without_codes (i : Index) (empty : i.codes.names.isEmpty) :
     i.namedSite? t key start = i.modulePaths[start]? := by

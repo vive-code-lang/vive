@@ -274,9 +274,8 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
   let documents := deps.foldl (init := img.docs) fun ds dep => ds.insertMany dep.docs
   let idx := fileIndex doc spec.request img scope calls a.sources.scope names documents
-  let codes := catalogNames doc ((scope.map (·.names.codes)).getD {}) fun _ =>
-    all.filterMap fun dep => dep.admitted.map fun source => (dep.docs,source.modules)
-  let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file short,codes}
+  let codes := (scope.map (·.names.codes)).getD {}
+  let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file short}
   -- A public child header is published separately from its private workers.
   for p in img.unit.slices.map (·.source) ++ img.unit.members.map (·.signature) do
     unless ownsProcedure doc img p do continue
@@ -294,7 +293,7 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
       (fun s => (s.headers,s.expansion)) worker}
   for dep in all do
     if let some source := dep.admitted then
-      idx := idx.frameTypes documents source.modules dep.unit.records file fun path =>
+      idx := idx.frameTypes documents source.modules dep.unit.records file codes fun path =>
         (source.sources.direct[path]?).bind (·.expansion)
     else idx := idx.archiveTypes dep.unit.records file
   let inputs? := a.sources.lexical[file]?.bind (·.inputs?)

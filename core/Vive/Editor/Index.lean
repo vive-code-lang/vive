@@ -124,13 +124,18 @@ def Bindings.push (m : Bindings) (b : Binding) : Bindings :=
 
 structure Catalog where
   family : Symbol
-  member? : SymbolLookup
+  labels : Thunk (Std.HashMap String Token)
+  member : String → Token → Symbol
+
+def Catalog.member? (c : Catalog) (key : String) := (c.labels.get[key]?).map (c.member key)
 
 structure Catalogs where
   names : Std.HashMap String Catalog := {}
-  /-- Last source line and catalog for each local declaration, in order. -/
-  rows : Array (Nat × Catalog) := #[]
+  /-- One representative per authored declaration, keyed by its last row. -/
+  rows : Std.TreeMap Nat Catalog := {}
   tokens : Array Token := #[]
+  /-- On these authored rows the worker selects the catalog and its members. -/
+  templates : Thunk (Std.HashSet Nat) := .pure {}
 
 structure FrameSites where
   locals : Bindings := {}
@@ -223,7 +228,7 @@ structure Callee where
 def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
   (i.authoredCall? p name).map (·.symbol)
 
-private def Symbol.declaredAt (s : Symbol) (d : Document) (p : Position) :=
+def Symbol.declaredAt (s : Symbol) (d : Document) (p : Position) :=
   s.location.any fun loc => loc.uri == d.uri && contains loc.range p
 
 open Surface in
@@ -370,7 +375,7 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
     if key.isEmpty then some (Symbol.withPlace {name := "",kind := .variable} ty) else none
 
 /-- Find the family of a single member or a member in a subset. -/
-private def memberOwner? (ts : Array Token) (k : Nat) : Option Nat := do
+def Catalogs.memberOwner? (ts : Array Token) (k : Nat) : Option Nat := do
   guard (k ≥ 2)
   let prev := ts[k-1]!.text
   if prev == "::" then return k-2
@@ -396,17 +401,22 @@ def Index.catalogSymbol? (i : Index) (t : Token) (name : String) : Option Symbol
   let codes := i.codes
   guard (!codes.names.isEmpty)
   let p := i.doc.start t
-  let decl := Analysis.partitionPoint codes.rows (fun r => r.1 < t.line)
-  if let some (_,c) := codes.rows[decl]? then
+  if let some (_,c) := codes.rows.getEntryGE? t.line then
     if c.family.range.start.line < t.line then
       if c.family.declaredAt i.doc p then return c.family
       if let some m := c.member? t.unquoted.text then
         if m.declaredAt i.doc p then return m
+      if codes.templates.get.contains t.line then
+        for (key,m) in c.labels.get do
+          if m.line == t.line && m.column ≤ t.column && t.column < m.endColumn then return c.member key m
   let row := codes.tokens
   let k := codes.offset t
-  let owner := memberOwner? row k
+  let owner := Catalogs.memberOwner? row k
   let explicit := owner.isSome || row[k+1]?.any (·.text == "::")
   guard (explicit || i.catalogLength k name)
+  if codes.templates.get.contains t.line then
+    let kind := if owner.isSome then SymbolKind.enumMember else .enum
+    if let some s := i.localKind? kind p name then return s
   let n := owner.getD k
   let first := pathStart row n
   let root := row[first]!
@@ -448,7 +458,7 @@ def Index.referenceToken (i : Index) (t : Token) (key : String) :=
 def Index.namedSite? (i : Index) (t : Token) (name : String) (start : Position) : Option Binding :=
   i.modulePaths[start]? <|> do
     let symbol ← i.catalogSymbol? t name
-    return ⟨symbol,⟨start,i.doc.stop t⟩⟩
+    return ⟨symbol,if symbol.declaredAt i.doc start then symbol.range else ⟨start,i.doc.stop t⟩⟩
 
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
