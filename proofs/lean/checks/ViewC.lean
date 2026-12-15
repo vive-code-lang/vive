@@ -1055,22 +1055,31 @@ run_cmd
     throwError "accepted a skipped sample in the fallback after shape refusal"
 
 run_cmd
-  -- A single backing supplies two byte orders. Reused offsets must
-  -- advance by the cell width, and a joint guard must fit every cell.
-  for (inputs,before,after_) in [
-      ("dst.u32be dst.u32le dst.u32be", "_motion_word_0 += UINT64_C(4)", "_motion_word_0 += UINT64_C(8)"),
-      ("dst.u24be dst.u64le dst.u24le over first..stop", "a0.len / UINT64_C(8)", "a0.len / UINT64_C(3)")] do
-    let src ← IO.ofExcept (Vive.Compiler.fromSource s!"pub fn entry(edit dst:mutbytes, first stop skip:word) -> mark:word ! mark
+  -- Reused addresses must fit every cell. The product in the last
+  -- worker already exceeds 32 bits at index one, but only its low bits
+  -- reach the result and no later motion equation needs the full copy.
+  let alias := fun (inputs : String) => s!"pub fn entry(edit dst:mutbytes, first stop skip:word) -> mark:word ! mark
   mark = 0
   for i, set mark place other place result in {inputs} where i != skip
     result = (mark +% other) & 65535
-")
+"
+  let product := "pub fn entry(src:bytes, skip:word) -> out:word
+  acc := 0
+  for i, a in src where i != skip
+    acc = acc +% a +% (i *% 4294967299)
+  out = acc & 65535
+"
+  for (code,before,after_) in [
+      (alias "dst.u32be dst.u32le dst.u32be", "_motion_word_0 += UINT64_C(4)", "_motion_word_0 += UINT64_C(8)"),
+      (alias "dst.u24be dst.u64le dst.u24le over first..stop", "a0.len / UINT64_C(8)", "a0.len / UINT64_C(3)"),
+      (product, "_motion_word_0 += UINT64_C(4294967299)", "_motion_word_0 += UINT64_C(4)")] do
+    let src ← IO.ofExcept (Vive.Compiler.fromSource code)
     let (graph,_) ← IO.ofExcept (src.prepareRoots "entry")
     let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "entry" src (some true))
     let u := a.product.unit
     let defs := u.definitions.map (·.replace before after_)
     if (Native.ViewC.Group.readGroup a.graph "entry" a.header.wrapper.target {u with definitions := defs}).isOk then
-      throwError "accepted a changed packed cell width in {inputs}"
+      throwError "accepted {after_} instead of {before}"
 
 run_cmd
   -- The innermost traversal reuses two outer induction variables

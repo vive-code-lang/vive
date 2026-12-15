@@ -31,18 +31,25 @@ theorem changed {j : Nat} (wrote : touched vars b j) : Stable vars b s (s.set! j
   have neq : j ≠ i := by rintro rfl; contradiction
   simp [neq]
 
-theorem agreed (ok : Carries vars b n d) (rec : Record vars n b s t) (prior : Facts vars n s) :
+theorem retained (ok : Carries vars b n d) (same : Stable vars b s t)
+    (produce : ∀ p ∈ d.inputs, produces vars p b → Set (addr vars) (store vars t) p)
+    (create : ∀ m ∈ d.saved, creates vars n m b → Stored (addr vars) (store vars t) m)
+    (prior : Facts vars n s) :
     Facts vars d t := by
   constructor
   · intro p present_
     rcases ok.1 p present_ with ⟨mem,keep⟩ | made
     · obtain ⟨v,h⟩ := prior.inputs p mem
-      exact ⟨v,(agrees (rec.before _ keep)).trans h⟩
-    · exact rec.produced p made
+      exact ⟨v,(agrees (same _ keep)).trans h⟩
+    · exact produce p present_ made
   · intro m present_
     rcases ok.2 m present_ with ⟨mem,keep⟩ | made
-    · exact Renderer.Motion.kept (fun p h => agrees (rec.before _ (keep p h))) (prior.saved m mem)
-    · exact rec.established m made
+    · exact Renderer.Motion.kept (fun p h => agrees (same _ (keep p h))) (prior.saved m mem)
+    · exact create m present_ made
+
+theorem agreed (ok : Carries vars b n d) (rec : Record vars n b s t) (prior : Facts vars n s) :
+    Facts vars d t :=
+  retained ok rec.before (fun p _ => rec.produced p) (fun m _ => rec.established m) prior
 
 theorem plain (ok : passive b) (same : Stable vars b s t) : Record vars n b s t := by
   refine ⟨same,?_,?_⟩

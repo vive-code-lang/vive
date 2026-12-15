@@ -113,6 +113,4 @@ def inspectScalarRule (projection : Bool) (rows : Rows) (bounds : Bounds q) (pc 
     none
   | _,_ => none
 
-def inspectScalarWith (rows : Rows) (bounds : Bounds q) := inspectScalarRule false rows bounds
-def inspectScalar (bounds : Bounds q) := inspectScalarWith blank bounds
 end Vive.Core.Native.ViewC.Group
