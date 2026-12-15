@@ -32,33 +32,32 @@ theorem nesting_eq {text : String} {ts : Array Vive.Surface.Token}
     nesting text.toSubstring depth = ts.foldl (fun n t => depthAfter t.text n) depth := by
   have all : Suffix text 0 (text.toList ++ []) := by simpa using Text.Suffix.start text
   unfold nesting
-  cases fast : plainDepth text.toSubstring depth with
-  | some n =>
-    rw [whole,Grammar.Lexer.Parentheses.plain_window all] at fast
+  split
+  · rename_i quick
+    simp only [Bool.and_eq_true,beq_iff_eq,Bool.not_eq_true'] at quick
+    obtain ⟨rfl,none⟩ := quick
     rw [←Array.foldl_toList]
-    exact (Grammar.Lexer.Parentheses.projection scan rfl fast).symm
-  | none =>
-    have same : text.toSubstring.toString = text := by rw [whole,all.window_string]; rfl
-    dsimp only
-    rw [same]
-    split
-    · rename_i quick
-      simp only [Bool.and_eq_true,beq_iff_eq,Bool.not_eq_true'] at quick
-      obtain ⟨rfl,none⟩ := quick
+    symm; apply closed
+    obtain ⟨body,eq,all⟩ := scan.locations
+    intro t seen open_
+    rw [eq] at seen
+    rcases List.mem_append.mp seen with here | eof
+    · obtain ⟨pre,rest,src,_⟩ := (all _ here).source
+      have present : '(' ∈ text.toList := by
+        rw [src,open_]
+        exact List.mem_append_right pre (List.mem_append_left rest (by decide))
+      exact (Text.contains_false text '(').mp none present
+    · rw [List.mem_singleton.mp eof] at open_
+      exact (by decide : "<eof>" ≠ "(") open_
+  · cases fast : plainDepth text.toSubstring depth with
+    | some n =>
+      rw [whole,Grammar.Lexer.Parentheses.plain_window all] at fast
       rw [←Array.foldl_toList]
-      symm; apply closed
-      obtain ⟨body,eq,all⟩ := scan.locations
-      intro t seen open_
-      rw [eq] at seen
-      rcases List.mem_append.mp seen with here | eof
-      · obtain ⟨pre,rest,src,_⟩ := (all _ here).source
-        have present : '(' ∈ text.toList := by
-          rw [src,open_]
-          exact List.mem_append_right pre (List.mem_append_left rest (by decide))
-        exact (Text.contains_false text '(').mp none present
-      · rw [List.mem_singleton.mp eof] at open_
-        exact (by decide : "<eof>" ≠ "(") open_
-    · rw [Grammar.Lexer.lex_ok_iff.mpr scan]
+      exact (Grammar.Lexer.Parentheses.projection scan rfl fast).symm
+    | none =>
+      have same : text.toSubstring.toString = text := by rw [whole,all.window_string]; rfl
+      dsimp only
+      rw [same,Grammar.Lexer.lex_ok_iff.mpr scan]
 
 private theorem nested_window (h : Suffix s i (part ++ rest)) :
     nesting (Text.window s i part) depth = nesting (String.mk part).toSubstring depth := by

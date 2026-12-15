@@ -188,24 +188,12 @@ private def Section.start (row : Substring) : Section × Bool :=
   | .continued depth header => (Section.group row depth header,false)
   | .declarations => Section.start row
 
-/-- Indexed headers keep their physical source interval even when
-    a catalog supplies its first row of fields on the header. -/
-structure HeaderRow extends Row where
-  within : slice.startPos.byteIdx ≤ slice.str.utf8ByteSize
-  ends : slice.stopPos.byteIdx = lineEnd slice.str slice.startPos.byteIdx
-
 /-- Visit each visible header with its physical source interval. -/
-@[specialize] def foldHeaders (source : String) (step : α → HeaderRow → α) (init : α) : α :=
-  walk {} .declarations init
-where
-  walk (c : Cursor) (section_ : Section) (out : α) : α :=
-    if live : c.byte < source.utf8ByteSize then
-      let row : HeaderRow := ⟨c.row source,Nat.le_of_lt live,rfl⟩
-      let (next,header) := section_.advance row.slice
-      walk row.toRow.after next (if header then step out row else out)
-    else out
-  termination_by source.utf8ByteSize - c.byte
-  decreasing_by exact c.progress live
+@[inline] def foldHeaders (source : String) (step : α → HeaderRow → α) (init : α) : α :=
+  let add := fun (r : HeaderRow) (s : Section × α) =>
+    let (next,header) := s.1.advance r.slice
+    ((next, if header then step s.2 r else s.2), ({} : Extent))
+  (visit (m := Id) source add 0 0 (.declarations,init)).2
 
 /-- Ordinary catalog members and continued operands can spell template
     keywords. Static projections have their own selector. -/

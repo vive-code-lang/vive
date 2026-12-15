@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.File.Walk
     providers in the order in which they were written. -/
 namespace ViveProofs.CoreSyntax.Import
 open Vive.Source (FileImport ImportHeader fileImports fileGroupDirective)
-open Vive.Source.Rows (Row Extent Section all)
+open Vive.Source.Rows (Row HeaderRow Extent Section all)
 open File (Authored Walk)
 
 abbrev State := Section × ImportHeader
@@ -20,11 +20,16 @@ def Event (path text : String) (r : Row) (s t : State) (skip : Extent) : Prop :=
   else if decl && fileGroupDirective r.slice then
     ∃ deps, WrittenGroup path text r deps skip ∧
       (Section.declarations,{s.2 with items := s.2.items ++ deps.filter (·.protocol?.isNone)}) = t
-  else (next,s.2) = t ∧ skip = {}
+  else ∃ head : HeaderRow, head.toRow = r ∧
+    (next,if decl then {s.2 with locals := s.2.locals.add head} else s.2) = t ∧ skip = {}
 
-theorem event_iff (pos : Authored text r) :
-    ImportHeader.step path r s = .ok (t,skip) ↔ Event path text r s t skip := by
+private theorem sameRow (a b : HeaderRow) : a.toRow = b.toRow ↔ a = b := by
+  cases a; cases b; simp
+
+theorem event_iff {r : HeaderRow} (pos : Authored text r.toRow) :
+    ImportHeader.step path r s = .ok (t,skip) ↔ Event path text r.toRow s t skip := by
   unfold ImportHeader.step Event
+  simp only [sameRow,exists_eq_left]
   generalize s.1.advance r.slice = route
   obtain ⟨next,decl⟩ := route
   cases decl
@@ -32,14 +37,14 @@ theorem event_iff (pos : Authored text r) :
   simp only [Bool.true_and,↓reduceIte,pure_bind]
   by_cases mod_ : Vive.Source.RowHead.begins r.slice ["module"]
   · simp only [mod_,↓reduceIte,←moduleRow_iff pos]
-    cases FileImport.moduleRow path r with
+    cases FileImport.moduleRow path r.toRow with
     | error _ => simp [bind,Except.bind]
     | ok val =>
       obtain ⟨name,extent⟩ := val
       cases s.2.owner? <;> simp [bind,Except.bind,pure,Except.pure,and_assoc,and_comm,and_left_comm]
   by_cases group : fileGroupDirective r.slice
   · simp only [mod_,group,Bool.false_eq_true,↓reduceIte,pure_bind,←group_iff pos]
-    cases FileImport.readRow path r with
+    cases FileImport.readRow path r.toRow with
     | error _ => simp [bind,Except.bind]
     | ok val =>
       obtain ⟨items,extent⟩ := val
@@ -58,7 +63,7 @@ theorem Event.resume (pos : Authored text r) (src : File.CursorAt text r.after)
   split at h
   · obtain ⟨_,run,_⟩ := h
     exact run.resume pos src
-  · rw [h.2]; exact src
+  · obtain ⟨_,_,_,rfl⟩ := h; exact src
 
 def Collected (path text : String) (h : ImportHeader) :=
   ∃ last, Walk (all text).toList (Event path text) 0 (.declarations,{}) (last,h)
@@ -67,15 +72,16 @@ def Collected (path text : String) (h : ImportHeader) :=
     lexical rows, including each multiline import's complete extent. -/
 theorem list_iff : ImportHeader.read path text = .ok h ↔ Collected path text h := by
   obtain ⟨_,doc⟩ := File.all_iff.mp (rfl : (all text).toList = _)
-  have ok : File.Agreement text (ImportHeader.step path) (Event path text) :=
-    ⟨fun _ pos _ _ _ _ => event_iff pos,fun _ pos src _ _ _ => Event.resume pos src⟩
+  have ok (state : State) := File.visit_iff (a := (Section.declarations,{})) (z := state)
+    (step := ImportHeader.step path) (event := Event path text) doc
+    ⟨fun _ pos _ _ _ _ => event_iff pos,fun _ pos src _ _ _ => Event.resume pos src⟩ .start
   unfold ImportHeader.read Collected
   simp only [Header.bind_iff,pure,Except.pure,Except.ok.injEq]
   constructor
   · rintro ⟨⟨_,_⟩,read,rfl⟩
-    exact ⟨_,(File.walk_iff doc ok .start).mp read⟩
+    exact ⟨_,(ok _).mp read⟩
   · rintro ⟨_,walk⟩
-    exact ⟨_,(File.walk_iff doc ok .start).mpr walk,rfl⟩
+    exact ⟨_,(ok _).mpr walk,rfl⟩
 
 theorem member_iff (text : String) : d ∈ fileImports text ↔
     ∃ h, Collected "<source>" text h ∧ d ∈ h.items := by
@@ -100,7 +106,8 @@ private theorem Event.effect (h : Event path text r s t k) :
   · rename_i visible
     obtain ⟨deps,written,rfl⟩ := h
     exact .inr ⟨(Bool.and_eq_true_iff.mp visible).2,deps,written,rfl⟩
-  · rw [←h.1]; exact .inl rfl
+  · obtain ⟨_,_,rfl,_⟩ := h
+    cases decl <;> exact .inl rfl
 
 private theorem Event.delta (h : Event path text r s t k) (mem : d ∈ t.2.items) :
     d ∈ s.2.items ∨ Introduced path text r d := by

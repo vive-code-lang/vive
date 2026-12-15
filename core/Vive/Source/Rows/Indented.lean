@@ -41,10 +41,10 @@ def plainDepth.scan (s : String) (i stop depth : Nat) (bound : stop ≤ s.utf8By
   plainDepth.scan row.str row.startPos.byteIdx (min row.stopPos.byteIdx row.str.utf8ByteSize) depth (Nat.min_le_right ..)
 
 @[inline] def nesting (row : Substring) (depth : Nat) : Nat :=
+  if depth == 0 && !row.contains '(' then 0 else
   match plainDepth row depth with
   | some n => n
   | none =>
-    if depth == 0 && !row.contains '(' then 0 else
     match Surface.lex "" row.toString 1 with
     | .ok ts => ts.foldl (fun n (t : Surface.Token) => Surface.Frame.Logical.Rows.depthAfter t.text n) depth
     | .error _ => depth

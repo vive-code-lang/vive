@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.Header.Clauses
     A reader consuming each row once has the ordinary finite list
     semantics, including the exact position of the first matching row. -/
 namespace ViveProofs.CoreSyntax.File
-open Vive.Source.Rows (Cursor Row Extent seek seekBy foldM)
+open Vive.Source.Rows (Cursor Row Extent seek seekBy foldM visit)
 open Header (bind_iff)
 
 def findBy (step : Row → α → Option α) (c : Cursor) (s : α) : List Row → Cursor × Option Row
@@ -40,15 +40,16 @@ theorem found (rows : List Row) (c : Cursor) : (find pred c rows).2 = rows.find?
   | cons r rows ih =>
     cases h : pred r.slice <;> simp [find,h,ih]
 
-theorem Trace.any_eq (trace : Trace text c rows end_) :
-    Vive.Source.Rows.any.visit text pred c.byte = (find pred c rows).2.isSome := by
+theorem Trace.any_eq {pred : Substring → Bool} (trace : Trace text c rows stop) :
+    (visit (m := Option) text
+      (fun r _ => if pred r.slice then none else some ((),{})) c.byte c.number ()).isNone = (find pred c rows).2.isSome := by
   induction trace with
-  | eof stop => rw [Vive.Source.Rows.any.visit,dif_neg (Nat.not_lt.mpr stop)]; rfl
+  | eof h => rw [visit,dif_neg (Nat.not_lt.mpr h)]; rfl
   | @step r _ _ c inside first _ ih =>
-    rw [Vive.Source.Rows.any.visit,dif_pos inside,find]
-    change (pred (c.row text).slice || Vive.Source.Rows.any.visit text pred (c.row text).after.byte) = _
-    rw [first,ih]
-    cases pred r.slice <;> rfl
+    subst r
+    rw [visit,dif_pos inside,find]
+    dsimp only
+    cases pred (c.row text).slice <;> first | rfl | exact ih
 
 theorem Document.any_iff (input : Document text rows last) :
     Vive.Source.Rows.any text pred ↔ ∃ row ∈ rows, pred row.slice := by
@@ -80,8 +81,11 @@ theorem Trace.seek_bound (input : Trace text c rows last) :
 theorem Trace.foldl_eq (trace : Trace text c rows stop) (step : α → Row → α) (acc : α) :
     Vive.Source.Rows.foldl text step c acc = rows.foldl step acc := by
   induction trace generalizing acc with
-  | eof h => rw [Vive.Source.Rows.foldl,dif_neg (Nat.not_lt.mpr h)]; rfl
-  | step inside first _ ih => rw [Vive.Source.Rows.foldl,dif_pos inside,first,ih,List.foldl_cons]
+  | eof h => rw [Vive.Source.Rows.foldl,visit,dif_neg (Nat.not_lt.mpr h)]; rfl
+  | @step r _ _ c inside first _ ih =>
+    rw [Vive.Source.Rows.foldl,visit,dif_pos inside]
+    change Vive.Source.Rows.foldl text step (c.row text).after (step acc (c.row text)) = _
+    rw [first,ih,List.foldl_cons]
 
 /-- Interpret rows using a relation describing the transition in the
     declaration parser. Each row consumes its own LF or reaches EOF. -/
@@ -118,12 +122,14 @@ theorem Trace.fold_iff (input : Trace text c rows last) {step : Row → α → E
     foldM text step c i = .ok j ↔ Read next rows i j := by
   induction input generalizing i with
   | eof h =>
-    rw [foldM,dif_neg (Nat.not_lt.mpr h)]
+    rw [foldM,visit,dif_neg (Nat.not_lt.mpr h)]
     constructor <;> intro eq <;> cases eq
     · exact .done
     · rfl
   | step inside eq _ ih =>
-    rw [foldM,dif_pos inside,eq,bind_iff,Read.cons_iff]
+    rw [foldM,visit,dif_pos inside]
+    dsimp only
+    rw [eq,bind_iff,Read.cons_iff]
     have rest := List.forall_mem_cons.mp ordinary
     constructor
     · rintro ⟨⟨x,k⟩,run,done⟩

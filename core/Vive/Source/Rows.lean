@@ -34,6 +34,12 @@ structure Row where
   slice : Substring
   deriving Inhabited
 
+/-- Indexed headers keep their physical source interval even when
+    a catalog supplies its first row of fields on the header. -/
+structure HeaderRow extends Row where
+  within : slice.startPos.byteIdx ≤ slice.str.utf8ByteSize
+  ends : slice.stopPos.byteIdx = lineEnd slice.str slice.startPos.byteIdx
+
 @[inline] def Cursor.row (cursor : Cursor) (source : String) : Row :=
   ⟨cursor.number + 1,source,⟨cursor.byte⟩,⟨lineEnd source cursor.byte⟩⟩
 
@@ -75,37 +81,29 @@ decreasing_by exact cursor.progress _h
 @[inline] def seek (source : String) (pred : Substring → Bool) (cursor : Cursor) :=
   seekBy source (fun r _ => if pred r.slice then none else some ()) cursor ()
 
-/-- An existence query needs only the slice and the next byte offset. -/
-@[inline] def any (source : String) (pred : Substring → Bool) := visit 0
-where
-  @[specialize] visit (pos : Nat) : Bool :=
-    if _h : pos < source.utf8ByteSize then
-      let stop := lineEnd source pos
-      pred ⟨source,⟨pos⟩,⟨stop⟩⟩ || visit (stop+1)
-    else false
-  termination_by source.utf8ByteSize - pos
-  decreasing_by have := lineEnd_ge source pos; omega
+/-- Process a row and resume after its claimed extent. Carry the
+    cursor coordinates separately through the loop. -/
+@[specialize] def visit [Monad m] (source : String) (step : HeaderRow → α → m (α × Extent))
+    (pos number : Nat) (s : α) : m α := do
+  if live : pos < source.utf8ByteSize then
+    let row : HeaderRow := ⟨(Cursor.mk pos number).row source,Nat.le_of_lt live,rfl⟩
+    let (a,skip) ← step row s
+    let next := row.toRow.after.advance skip
+    visit source step next.byte next.number a
+  else return s
+termination_by source.utf8ByteSize - pos
+decreasing_by exact (Cursor.mk pos number).progress live _
 
-/-- Process one header or body row, then resume after any extra rows
-    that the declaration reader has already consumed. -/
-@[specialize] def foldM (source : String) (step : Row → α → Except String (α × Extent))
-    (cursor : Cursor) (acc : α) : Except String α := do
-  if _h : cursor.byte < source.utf8ByteSize then
-    let row := cursor.row source
-    let (a,skip) ← step row acc
-    foldM source step (row.after.advance skip) a
-  else return acc
-termination_by source.utf8ByteSize - cursor.byte
-decreasing_by exact cursor.progress _h _
+/-- A match ends the traversal by withholding the next state. -/
+@[inline] def any (source : String) (pred : Substring → Bool) :=
+  (visit (m := Option) source (fun r _ => if pred r.slice then none else some ((),{})) 0 0 ()).isNone
+
+@[inline] def foldM (source : String) (step : Row → α → Except String (α × Extent)) (c : Cursor) :=
+  visit source (fun r => step r.toRow) c.byte c.number
 
 /-- Fold physical rows in source order without retaining the row array. -/
-@[specialize] def foldl (source : String) (step : α → Row → α) (c : Cursor) (acc : α) : α :=
-  if _h : c.byte < source.utf8ByteSize then
-    let row := c.row source
-    foldl source step row.after (step acc row)
-  else acc
-termination_by source.utf8ByteSize - c.byte
-decreasing_by exact c.progress _h
+@[inline] def foldl (source : String) (step : α → Row → α) (c : Cursor) (acc : α) : α :=
+  visit (m := Id) source (fun r a => (step a r.toRow,{})) c.byte c.number acc
 
 /-- Collect selected rows from the original stream in order. -/
 @[inline] def collectWith (source : String) (pick : Row → Option α) (c : Cursor) (out : Array α) : Array α :=

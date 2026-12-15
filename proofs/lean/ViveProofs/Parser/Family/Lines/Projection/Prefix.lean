@@ -186,7 +186,8 @@ theorem advanceIndex {p : Prefix} (input : OutputRows previous.toList) (old : Bo
     have no : Vive.Source.LocalNames.inventory (Image.pack #[]).source = {} := by
       change Vive.Source.LocalNames.inventory "" = {}
       unfold Vive.Source.LocalNames.inventory Vive.Source.Rows.foldHeaders
-      rw [Vive.Source.Rows.foldHeaders.walk]
+      dsimp only
+      rw [Vive.Source.Rows.visit]
       rfl
     rw [Array.isEmpty_iff.mp empty,no]
     rfl

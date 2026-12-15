@@ -274,7 +274,11 @@ def Files.bindFileNames (files : Files)
   if !files.names.isEmpty then return files
   let importPlan ← files.planImports
   let defs ← files.discoverFamilies
-  let inventories := files.texts.toArray.map fun (file,src) => (file,LocalNames.inventory src)
+  let inventories := files.texts.toArray.map fun (file,src) =>
+    let data := match files.preambles[file]? with
+      | some h => h.locals
+      | none => LocalNames.inventory src
+    (file,data)
   ({files with importPlan,families := defs.1,providers := defs.2,inventories} : Files).bindData symbols inventories
 
 abbrev ImportComponents := List (List Nat)

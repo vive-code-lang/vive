@@ -87,7 +87,12 @@ def Inventory.sameNames (a b : Inventory) :=
   let same := fun (x y : Members) => x.isEqv y fun m n => m.1 == n.1 && m.2.1 == n.2.1
   a.frames == b.frames && same a.nominal b.nominal && same a.codes b.codes && same a.tables b.tables && same a.inputs b.inputs
 
+/-- Group markers and function headers introduce no catalog entries. -/
+@[inline] def candidate (row : Substring) :=
+  !Bodies.functionHead row && !Bodies.isNamespace row && !Bodies.isNamespaceEnd row
+
 def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.run do
+  unless candidate row.slice do return found
   let raw := lineTokens row.slice
   let public_ := raw.head? == some "pub"
   let words := if public_ then raw.tail else raw
@@ -119,12 +124,6 @@ def Inventory.add (found : Inventory) (row : Rows.HeaderRow) : Inventory := Id.r
     let catalog := if words.head? == some "private" then found.catalog else found.catalog.add row visible
     return {found with codes := found.codes.push (name,visible,row),catalog}
 
-/-- Group markers and function headers introduce no catalog entries. -/
-@[inline] def candidate (row : Substring) :=
-  !Bodies.functionHead row && !Bodies.isNamespace row && !Bodies.isNamespaceEnd row
-
-def inventory (src : String) :=
-  Rows.foldHeaders src (fun (out : Inventory) row =>
-    if candidate row.slice then out.add row else out) {}
+def inventory (src : String) := Rows.foldHeaders src Inventory.add {}
 
 end Vive.Source.LocalNames

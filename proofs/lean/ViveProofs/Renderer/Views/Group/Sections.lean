@@ -14,13 +14,16 @@ private theorem collected {step : String.Pos × List String → Rows.Row → Str
     (h : text ∈ (Rows.foldl s step c a).2)
     (add : ∀ a row, text ∈ (step a row).2 → text ∈ a.2 ∨ Occurs text s) :
     text ∈ a.2 ∨ Occurs text s := by
-  fun_induction Rows.foldl s step c a with
-  | case1 c a ok row ih =>
-    rw [Rows.foldl,dif_pos ok] at h
-    exact (ih h).elim (add a row) Or.inr
-  | case2 c a done =>
-    rw [Rows.foldl,dif_neg done] at h
+  rw [Rows.foldl,Rows.visit] at h
+  by_cases live : c.byte < s.utf8ByteSize
+  · rw [dif_pos live] at h
+    let row := c.row s
+    have tail := collected (c := row.after) (a := step a row) h add
+    exact tail.elim (add a row) Or.inr
+  · rw [dif_neg live] at h
     exact .inl h
+termination_by s.utf8ByteSize - c.byte
+decreasing_by exact c.progress live
 
 private theorem part (h : text ∈ parts parent) : Occurs text parent := by
   simp only [parts,Id.run,pure,bind] at h

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Qualified
-import Vive.Source.Comments
+import Vive.Source.LocalNames
 import Vive.Source.Rows.Tokens
 import Vive.Source.PathLiteral
 import Vive.Source.Paths
@@ -129,28 +129,30 @@ end FileImport
 structure ImportHeader where
   module? : Option (String × Nat) := none
   items : Array FileImport := #[]
-  deriving Inhabited
+  locals : LocalNames.Inventory := {}
+
+instance : Inhabited ImportHeader := ⟨{}⟩
 
 @[inline] def ImportHeader.owner? (h : ImportHeader) := h.module?.map Prod.fst
 
-def ImportHeader.step (path : String) (row : Rows.Row)
+def ImportHeader.step (path : String) (row : Rows.HeaderRow)
     (state : Rows.Section × ImportHeader) : Except String ((Rows.Section × ImportHeader) × Rows.Extent) := do
   let (next,decl) := state.1.advance row.slice
   let info := state.2
   unless decl do return ((next,info),{})
   if RowHead.begins row.slice ["module"] then
-    let (owner,extent) ← FileImport.moduleRow path row
+    let (owner,extent) ← FileImport.moduleRow path row.toRow
     if info.owner?.isSome then throw s!"{path}:{row.number}: duplicate module name"
     return ((.declarations,{info with module? := some (owner,row.number)}),extent)
   if fileGroupDirective row.slice then
-    let (items,extent) ← FileImport.readRow path row
+    let (items,extent) ← FileImport.readRow path row.toRow
     let deps := items.filter (·.protocol?.isNone)
     return ((.declarations,{info with items := info.items ++ deps}),extent)
-  return ((next,info),{})
+  return ((next,{info with locals := info.locals.add row}),{})
 
 /-- The capture has already rendered source comments. -/
 def ImportHeader.read (path source : String) : Except String ImportHeader := do
-  return (← Rows.foldM source (ImportHeader.step path) {} (.declarations,{})).2
+  return (← Rows.visit source (ImportHeader.step path) 0 0 (.declarations,{})).2
 
 def fileImports (source : String) : Array FileImport :=
   ((ImportHeader.read "<source>" source).toOption.getD {}).items
