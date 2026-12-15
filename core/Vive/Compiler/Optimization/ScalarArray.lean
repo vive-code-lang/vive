@@ -22,46 +22,45 @@ private def defaultIndex (p : CheckedProc) (root dst : Nat) : Option Nat :=
     | _ => none
 
 private def copy? (p : CheckedProc) (r : Row) (i : Instr) (c : Copy) (d yes no : Nat) :
-    Option (Edit r i (.step (c.op d) yes no)) := do
+    Option (Edit r i (.step (c.op d) yes no)) :=
   match i with
-  | .step (.object (.fill root src count)) y n =>
-    let k ← defaultIndex p root d
-    if h : yes = y ∧ no = y then
-      return (by rw [h.1,h.2]; exact (fill r root k src count y n).save d c)
-    none
-  | .step (.exchange root (.lit k) item) y n =>
-    if h : yes = y ∧ no = y then
-      return (by rw [h.1,h.2]; exact (exchange r root k item y n).save d c)
-    none
-  | .step (.scalar dst (.project ref ⟨true,[]⟩)) y n =>
-    match hit : home? r.bindings ref none with
-    | some home =>
-      if h : yes = y ∧ no = y ∧ d = dst then
-        return (by rw [h.1,h.2.1,h.2.2]; exact projectCopy r dst ref home y n c hit)
-      none
+  | .step op y n =>
+    if h : yes = y ∧ no = y then by rw [h.1,h.2]; exact save op y n
+    else none
+  | _ => none
+where
+  save (op : Op) (y n : Nat) : Option (Edit r (.step op y n) (.step (c.op d) y y)) :=
+    match op with
+    | .object (.fill root src count) => do
+      return (fill r root (← defaultIndex p root d) src count y n).save d c
+    | .exchange root (.lit k) item => some ((exchange r root k item y n).save d c)
+    | .scalar dst (.project ref ⟨true,[]⟩) =>
+      match hit : home? r.bindings ref none with
+      | some home => if eq : d = dst then some (eq.symm ▸ projectCopy r dst ref home y n c hit) else none
+      | none => none
+    | _ => none
+
+/-- Every omitted instruction jumps to its original success edge. -/
+private def omission? (r : Row) (y n : Nat) (op : Op) : Option (Edit r (.step op y n) (.jump y)) :=
+  match op with
+  | .object (.fill d src count) => some (fill r d 0 src count y n).omit
+  | .clear d => some (clear r d y n)
+  | .drop d => some (drop r d y n)
+  | .borrowCell ref root (.lit k) =>
+    match hit : home? r.bindings root (some k.toNat) with
+    | some d => some (borrow r ref root k d y n hit)
     | none => none
+  | .scalar d (.project ref ⟨true,[]⟩) =>
+    if h : home? r.bindings ref none = some d then some (project r d ref y n h) else none
+  | .exchange root (.lit k) item => some (exchange r root k item y n).omit
   | _ => none
 
 private def edit? (p : CheckedProc) (r : Row) (i j : Instr) : Option (Edit r i j) :=
-  match i,j with
-  | .step (.object (.fill d src count)) y n, .jump to_ =>
-    if h : to_ = y then some (h.symm ▸ (fill r d 0 src count y n).omit) else none
-  | .step (.clear d) y n, .jump to_ =>
-    if h : to_ = y then some (h.symm ▸ clear r d y n) else none
-  | .step (.drop d) y n, .jump to_ =>
-    if h : to_ = y then some (h.symm ▸ drop r d y n) else none
-  | .step (.borrowCell ref root (.lit k)) y n, .jump to_ =>
-    match hit : home? r.bindings root (some k.toNat) with
-    | some d => if h : to_ = y then some (h.symm ▸ borrow r ref root k d y n hit) else none
-    | none => none
-  | .step (.scalar d (.project ref ⟨true,[]⟩)) y n, .jump to_ =>
-    if h : to_ = y ∧ home? r.bindings ref none = some d then
-      some (h.1.symm ▸ project r d ref y n h.2)
-    else none
-  | .step (.exchange root (.lit k) item) y n, .jump to_ =>
-    if h : to_ = y then some (h.symm ▸ (exchange r root k item y n).omit) else none
-  | i, .step (.scalar d (.copy src)) y n => copy? p r i (.scalar src) d y n
-  | i, .step (.set d a) y n => copy? p r i (.word a) d y n
+  match j,i with
+  | .jump to_,.step op y n =>
+    if h : to_ = y then h.symm ▸ omission? r y n op else none
+  | .step (.scalar d (.copy src)) y n,i => copy? p r i (.scalar src) d y n
+  | .step (.set d a) y n,i => copy? p r i (.word a) d y n
   | _,_ => none
 
 structure Facts extends Row where
