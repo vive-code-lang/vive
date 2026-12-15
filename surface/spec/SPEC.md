@@ -2680,6 +2680,11 @@ keeps its full name. A parameter or result named `word` is legal, and
 `word(word)` converts its value. Names are case-sensitive.
 
 Declare the default type for unannotated places with `places: Type`.
+A declaration family or `static for` loop can supply the directive.
+Brace the parameter before the colon.
+When `setting` stands for `places`, write `{setting}: Lane` to give
+unannotated places type `Lane` or `{setting} x:Lane` to give `x` that type.
+When it stands for `signature`, use `{setting}: x:Lane` for the named role.
 Use `arithmetic mode` to select the arithmetic policy independently.
 
 Parentheses in a `family` or `fragment` header and in the arguments to

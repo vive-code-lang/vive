@@ -146,8 +146,10 @@ family-declaration = family-member | template-table | logical-type-decl | ambien
                      [ "static", "else", NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ] ;
 arithmetic-mode = ( "checked" | "wrapping" | "trap" ), [ "ambient" ] ;
 family-member = logical-procedure | frame-procedure | logical-provider | "arithmetic", arithmetic-mode, NEWLINE
-              | "places", ( ":", place-type | typed-groups ), NEWLINE | signature-declaration, NEWLINE ;
-signature-declaration = "signature", [ "edit" ], ":", typed-role, { [ "," ], typed-role }
+              | ( "places" | composed-keyword ), ":", place-type, NEWLINE
+              | ( "places" | template-keyword ), typed-groups, NEWLINE
+              | signature-declaration, NEWLINE ;
+signature-declaration = ( "signature" | composed-keyword ), [ "edit" ], ":", typed-role, { [ "," ], typed-role }
                       | [ "pub" ], "signature", place-name, [ "cold" ], ( logical-signature | frame-signature ), [ authority ] ;
 typed-role = typed-names | place-selection, ":", role-type ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
@@ -188,6 +190,7 @@ fragment-call = "expand", template-use ;
    KEYWORD-END matches its last token, KEYWORD-PART each earlier token.
    Local loop binders are visible only inside their indented body. *)
 template-keyword = { KEYWORD-PART }, KEYWORD-END ;
+composed-keyword = KEYWORD-PART, template-keyword ;
 template-statement = template-keyword, [ template-use | logical-values ] ;
 (* A bare fragment parameter captures one value. A place parameter
    names storage, a static parameter supplies compile-time data and

@@ -372,6 +372,9 @@ private def checkTemplates (pair : CoreSyntax.Composition.Reference sg cg) : IO 
     "  return ok\nrefused:\n  return err\nend\n"
   for name in ["`else`","`true`","`false`"] do
     discard <| IO.ofExcept (pair.read "quoted" (quoted.replace "`else`" name))
+  for (directive, arg) in [("{setting}: u8", "places"), ("s{setting}: x:u8", "ignature")] do
+    discard <| IO.ofExcept (pair.readModule "supplied place default" ("family Build setting\n  " ++
+      directive ++ "\n  pub fn worker(x) -> y:word => word(x)\ninstantiate Build " ++ arg))
   let supplied := "family Steps name\n  places: word\n  pub fn name x -> y = core\n" ++
     "instantiate Steps next\n  add y x 1\n  return ok\nend\n"
   discard <| IO.ofExcept (pair.read "steps" supplied)
