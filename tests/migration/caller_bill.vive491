@@ -1,7 +1,5 @@
+import "bill_store.vive"
 import "billing.vive"
-codes Store columns fee:bytes
-  Day "A"
-  Night "N"
 fn main():word
   n := 0
   Bill(n)

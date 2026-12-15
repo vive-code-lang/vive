@@ -1793,7 +1793,7 @@ def check(draft, vive):
                         "selected_inputs": ("selections", "units"),
                         "row_prices": ("price_rules",),
                         "qualified_length": ("qualified_rates",),
-                        "caller_bill": ("billing",),
+                        "caller_bill": ("billing", "bill_store"),
                         "price_guards": ("guard_rates",),
                         "skipped_launch": ("skipped_workers",),
                         "importer_types": ("width_workers",),

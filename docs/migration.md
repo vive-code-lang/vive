@@ -531,8 +531,8 @@ index reads a cell and the second reads its first byte. The patch
 carries each selection with the row that supplied it. The bytes are
 66, 68, 70 and 72, so the result is 66687072.
 In an [imported bill](../tests/migration/caller_bill.vive491), the
-caller owns `Store` and the [provider](../tests/migration/billing.vive491)
-owns `Fare`. The caller imports `Fare` so it can pass
+caller gets [`Store`](../tests/migration/bill_store.vive491) and
+[`Fare`](../tests/migration/billing.vive491) from two files. It passes
 `Fare::fee[Store::Night]` alongside `Store::fee`. The first bytes
 of the two fees are 65 and 66.
 
