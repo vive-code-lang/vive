@@ -1163,6 +1163,21 @@ pub fragment Copy(v, place dest)
     assert capture(inputs) != capture(inputs.replace(":= a", ":= b"))
     values = inputs.replace("syntax ", "")
     assert capture(values) == capture(values.replace(":= a", ":= b"))
+    automatic = """fn inc(edit n:word, by:word):word
+  n = n +% by
+  return n
+pub fragment Gate place n
+  by := 1
+  unused := inc(..)
+  if n == 1
+    ..body
+"""
+    assert capture(automatic) != capture(automatic.replace("by := 1", "by := 2"))
+    explicit = automatic.replace("inc(..)", "inc(edit n, 1)")
+    assert capture(explicit) != capture(explicit.replace("edit n, 1", "edit n, 2"))
+    relay = ("fragment Inner by\n  if by == 1\n    ..body\n"
+             "pub fragment Gate syntax op=expand syntax args=..\n  by := 1\n  op Inner(args)\n    ..body\n")
+    assert capture(relay) != capture(relay.replace("by := 1", "by := 2"))
     static = "pub fragment Gate syntax op=for\n  static {op} {i} in [1]\n    return 4\n"
     assert capture(static) != capture(static.replace("return 4", "fail"))
     for op in ("ret{tail}", "{head}r{tail}", "{head}{tail}"):

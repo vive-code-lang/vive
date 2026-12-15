@@ -112,10 +112,8 @@ private def expression (tokens : Array Token) : String := Id.run do
     let t := tokens[i]
     if t.text == "<eof>" then break
     -- A gap before '<' changes an application into a comparison.
-    if t.text == "<" && i >= typeEnd && i > 0 && Parser.applicationStart tokens[i-1]! t then
-      let stop? := Parser.angleEnd tokens (i+1) 1 <|> Parser.angleEnd
-        (tokens.map fun t => if t.text.contains '{' then t.toSite.token "T" else t) (i+1) 1
-      typeEnd := stop?.getD i
+    if t.text == "<" && i >= typeEnd then
+      typeEnd := (templateApplication? tokens i).getD i
     if space && i >= typeEnd && ![".", "::", ")", "]", ",", "..", "..="].contains t.text then out := out.push ' '
     out := out ++ number.decimal t.text
     space := ![".", "::", "(", "[", "..", "..=", "!", "~"].contains t.text

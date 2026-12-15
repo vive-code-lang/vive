@@ -478,6 +478,12 @@ def selectorTokens (written ts : Array Token) (bound : String → Bool) : Array 
   let close := Pass.finish (Family.separator multiline) {path := "",tokens := written,pos := comma}
   return if close.toOption.any (!·.1) then written.eraseIdx! comma else written
 
+/-- An adjacent type application can contain names supplied by a row. -/
+def templateApplication? (ts : Array Token) (i : Nat) : Option Nat := do
+  guard (i > 0 && Parser.applicationStart ts[i-1]! ts[i]!)
+  Parser.angleEnd ts (i+1) 1 <|> Parser.angleEnd
+    (ts.map fun t => if t.text.contains '{' then t.toSite.token "T" else t) (i+1) 1
+
 /-- Keep adjacency at call and type heads. Reflow inside grouping
     delimiters or at a comma does not change a control row. -/
 private def controlText (assembly : Bool) (s : Cursor) :=
@@ -508,6 +514,8 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
     let key := fun x => Source.labelName (Family.unbraced x)
     let inputs : Std.HashMap String TemplateInput :=
       f.parameters.foldl (fun m p => m.insert (key p.key) p.input) {}
+    let textInputs := f.parameters.any (fun p => !p.input.captured)
+    let textual := fun text => textInputs && (inputs[key text]? matches some .text)
     let locals := Std.HashSet.ofArray (f.locals.keys.map key)
     let supplied := fun text =>
       let name := key text
@@ -531,16 +539,27 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
       let terms := Frame.rowTemplate tokens
       let head := terms[0]!.text
       let body := Collection.bodyMarker raw
-      -- A syntax input can supply ? or an entire refusing expression.
-      -- Elide only unused private bindings without control or a body.
+      -- A call can edit its receiver or a place even if its result
+      -- goes unused. A syntax input can itself be a refusing call.
       if unused.contains (key head) && terms[1]?.any (·.text == ":=") &&
           !tokens.any (fun t => (t.text matches "?" | "or" | "fn" | "spawn" | "=>") ||
-            (inputs[key t.text]? matches some .text)) then
+            textual t.text) then
+        let invokes := fun k (t : Token) =>
+          t.text == "(" && (Logical.Conditional.followsValue terms k || terms[k-1]!.text.back == '}') ||
+          t.text == "<" && (templateApplication? terms k).any (fun j => terms[j]!.text == "(")
         let i := FamilyBody.nextStart f.body FamilyBody.content next
         unless f.body[i]?.any (fun s => FamilyBody.padding s > pad) ||
+          terms.any (·.text == "(") && (Logical.Layout.Line.firstIndex? terms invokes 3).isSome ||
           (possibleRecovery? terms (fun k => supplied terms[k]!.text)).isSome do continue
-      unless unused.isEmpty do
-        for t in terms do unused := unused.erase (key t.text)
+      for h : k in [:terms.size] do
+        if unused.isEmpty then break
+        let t := terms[k]
+        -- A bare .. argument reads places by name. Fragment syntax
+        -- can supply that argument even without a written range.
+        let forwarded := (t.text == ".." || textual t.text) &&
+          (terms[k+1]?.any (fun n => n.text matches "," | ")" | "<eof>") || operandLabelAt terms (k+1)) &&
+          (head != "static" || supplied head)
+        unused := if forwarded then {} else unused.erase (key t.text)
       let fixed? := if head != "expand" then none else
         (Pass.finish reference {path:=f.file,tokens,pos:=1}).toOption.filter fun (t,_) =>
           !inputs.contains (key t.text) && !t.text.contains '{'

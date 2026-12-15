@@ -4509,6 +4509,11 @@ their original adjacency. The report keeps a private binding such as
 The same applies to a `syntax` input. It can supply `?` or a whole
 expression such as `(1 / n ?)`. Reading a captured value alone
 does not make an otherwise unused binding part of `control`.
+Initializers with calls stay visible. For example, `unused := inc(edit n, 1)`
+can change whether a later `if n == 1` runs the block. A method can
+edit its receiver. A bare `..` argument can select places by name, so
+the report also keeps earlier bindings when it encounters `inc(..)`.
+An open `syntax` operand in `expand` can likewise supply `..`.
 
 For example, [LECell](../std/byte_layouts.vive) forwards the block.
 Its helper tests `size == width` inside a static traversal. Changing
