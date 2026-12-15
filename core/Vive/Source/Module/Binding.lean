@@ -123,12 +123,12 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
       let target := if private_ && !files.interfaces.contains file then n else key n
       own := own.withCall n target c
       unless private_ do public_ := public_.withCall n target c
-    let mut tables := out.tables
-    let numeric := provider.tables.insertMany frame.privateTables
-    for (n,kind) in numeric do
-      let some id := ns.tableTarget? n | continue
-      let kind := kind.mapOffsets (fun offsets => own.tables.getD offsets offsets)
-      tables := tables.insert id kind
+    let numeric := FileExports.overlay provider.tables frame.privateTables
+    -- A code selector already carries the provider ID. Table headers use
+    -- the authored name and a physical field suffix until this pass.
+    let tables := if own.tables.isEmpty then FileExports.overlay out.tables numeric else
+      numeric.fold (init := out.tables) fun ts n kind =>
+        ts.insert ((ns.tableTarget? n).getD n) (kind.mapOffsets fun k => own.tables.getD k k)
     let calls := out.calls.publish provider.calls (fun n => own.procedures.getD n n)
     return {calls,tables,headers := out.headers.insert file provider,preparedFrames,
             own := out.own.insert file own,public_ := out.public_.insert file public_,
@@ -224,8 +224,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
     let calls := {calls with instances,frames,nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let layouts := (peerLayouts[file]?).elim layouts layouts.includeDirect
     imported.insert file {calls,shapes := layouts,templates := plan.templates file,
-                          inputs? := bindings.inputs?, tables := ns.selectTables providers.tables,
-                          codes := ns.catalog catalog}
+                          inputs? := bindings.inputs?,codes := ns.catalog catalog}
 
 /-- Publish declarations and prepare the bodies using the resolved
     file scopes. Packages can supply their own module members first. -/

@@ -113,13 +113,12 @@ private def ImportedHeaders.bind (inputs : ImportedHeaders) (captured : Source.F
   let dependencies := {dependencies with tables.workers := tables}
   let codes := {codes with products := Thunk.mk fun _ => Source.Headers.Products.index ⟨shapes,dependencies⟩}
   let files ← captured.bindFrameImports none dependencies symbols (fun _ => {}) codes templates retainReaderTypes
-  if frames.isEmpty && shapes.direct.isEmpty && tables.isEmpty then return files
-  let frameImports := files.frameImports.map fun file env =>
+  if frames.isEmpty && shapes.direct.isEmpty then return files
+  let frameImports := files.frameImports.map fun _ env =>
     {env with
       calls.frames := Source.FileExports.overlay env.calls.frames frames
       shapes := if shapes.direct.isEmpty then env.shapes else
-        {shapes.includeDirect env.shapes with indirect := env.shapes.indirect}
-      tables := if tables.isEmpty then env.tables else env.tables.insertMany ((files.names.getD file {}).selectTables tables)}
+        {shapes.includeDirect env.shapes with indirect := env.shapes.indirect}}
   return {files with frameImports}
 
 /-- A nested literal resolves at its definition even after packing. Keep its

@@ -26,12 +26,10 @@ def symbol (names : FileNames) (n : String) :=
 
 /-- Numeric workers have a physical field suffix. Only the parent is a source binding. -/
 def tableTarget? (names : FileNames) (n : String) : Option String := do
+  if names.own.tables.isEmpty then none
   if let some id := names.own.tables[n]? then return id
   let [root,field] := n.splitOn "." | none
   return (Surface.ColumnName.mk (← names.own.tables[root]?) field).qualified
-
-def selectTables (names : FileNames) (tables : Surface.Frame.Tables) : Surface.Frame.Tables :=
-  names.tables.filterMap fun _ key => tables[key]?.map (·.mapOffsets Targets.bound)
 
 def methodBindings (ns : FileNames) (selected : Targets.Methods) : Symbols :=
   selected.map fun _ (target,_) =>

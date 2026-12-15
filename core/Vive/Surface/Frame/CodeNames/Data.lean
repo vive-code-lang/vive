@@ -84,7 +84,8 @@ def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → 
   if let some field := field? then
     if root.isColumn then
       if let some item := column? field then return some item
-      let some read ← codes.indexedTable? known root field | throw s!"unknown column '{root.text}::{field}'"
+      let schema := fun key => known key <|> s.tables.workers[key]?
+      let some read ← codes.indexedTable? schema root field | throw s!"unknown column '{root.text}::{field}'"
       return some (read.bound read.target.text)
   let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
   let key := symbols.bind (·[name]?)
