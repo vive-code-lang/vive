@@ -812,7 +812,15 @@ def _schemas(src, sites):
 
 
 _REFERENCE = re.compile(r"([\w{}`]+(?:\s*\.\s*[\w{}`]+)*)(?:\s*\))*\s*(\.)\s*([\w{}`]+)")
-_OPERAND = re.compile(r"((?:\(\s*)*)(" + _REFERENCE.pattern + r"|[\w{}`]+(?=\s*\[))")
+_INDEX_TAIL = r"(?:\s*\))*(?=\s*\[)"
+_OPERAND = re.compile(r"((?:\(\s*)*)(" + _REFERENCE.pattern + "(?:" + _INDEX_TAIL + r")?|[\w{}`]+" + _INDEX_TAIL + ")")
+
+
+def _count_reference(text, pos=0):
+    match = inner = _REFERENCE.match(text, pos)
+    while inner and inner[3] == "bits":
+        inner = _REFERENCE.match(text, pos, inner.end(1))
+    return inner if inner and inner[3] == "len" else match
 
 
 def _ungroup(src, start, end, *, covered=False):
@@ -827,6 +835,7 @@ def _ungroup(src, start, end, *, covered=False):
         if not covered:
             src.replace(tokens[j].start, tokens[j].end, "")
         j += 1
+    return tokens[i].start
 
 
 class _Index(NamedTuple):
@@ -961,8 +970,8 @@ class _Selectors:
             if names:
                 return sorted(names)
         if role == "count" or (dimension and not role):
-            if (m := _REFERENCE.fullmatch(value)) and m[3] == "len":
-                return [m[1] + "::*.len"]
+            if (m := _count_reference(value)) and m[3] == "len":
+                return [m[1] + "::*.len" + value[m.end():]]
         return [value]
 
 
@@ -990,7 +999,7 @@ def selector_sites(sources, arguments, renames):
         starts = calls[body, pos]
         starts[site] = min(col, starts.get(site, col))
         arg = src.offset(row, at)
-        if not (m := _REFERENCE.match(src.text, arg)):
+        if not (m := _count_reference(src.text, arg)):
             continue
         formal = NAME.match(body.text, pos)
         if formal and expand_name(formal[0], body.origins[file][line - 1][4])[1].startswith("("):
@@ -1018,8 +1027,8 @@ def selector_sites(sources, arguments, renames):
                 src = sources[path]
                 names = selected[src].spellings(src.offset(row, at), site, match[2], pos in used.counts)
                 if len(names) == 1 and names[0] != match[2]:
-                    # Drop only the parentheses surrounding the original owner.
-                    groups = match[1].count("(") - match[2].count(")")
+                    # Drop grouping around the owner or indexed column.
+                    groups = match[1].count("(") - match[2].count(")") + names[0].count(")")
                     return "(" * groups + names[0]
             return match[0]
         return [_OPERAND.sub(project, value)]
@@ -1137,7 +1146,7 @@ def _selectors(src, reads, indexes, places, extra):
             continue
         if tokens[i].text == "{":
             i += 1
-        match = _REFERENCE.match(src.text, pos)
+        match = _REFERENCE.match(src.text, pos) if indexed else _count_reference(src.text, pos)
         if not match and indexed:
             for r in sorted(indexed):
                 if not (shadow or src.text[pos] == "{" or src.text.startswith(r.owner + "_{", pos)):
@@ -1180,7 +1189,8 @@ def _selectors(src, reads, indexes, places, extra):
             if not shadow and len(tails) == 1 and all(
                     r.worker != r.owner and ("{" in suffix or r.worker == r.owner + "_" + suffix)
                     for r in indexed):
-                _ungroup(src, pos, match.end(1))
+                start = _ungroup(src, pos, match.end(1))
+                _ungroup(src, start, match.end())
                 src.replace(*match.span(2), "::")
                 src.selector_marks[match.start(2)] = 1, "::"
                 if tail := tails.pop():
@@ -1203,7 +1213,9 @@ def _selectors(src, reads, indexes, places, extra):
             uses = [(site, name, name + "::*.len") for site, name in labels]
         uses.extend((site, name.removesuffix("_" + suffix), name) if dot == "_" else
                     (site, name, name + "." + suffix) for site, name in shadow)
-        _ungroup(src, pos, match.end(1), covered=True)
+        start = _ungroup(src, pos, match.end(1), covered=True)
+        if indexed:
+            _ungroup(src, start, match.end())
         _choose_selector(src, match, i, uses)
 
     def project(form, values, names):
