@@ -1,7 +1,7 @@
 codes Members = first second
 fragment Fill Names slot=field
   static expand i, field in Names
-    slot := word(i) +% 1
+    slot := word(Names::field) +% 1
 
 static table Units
   10

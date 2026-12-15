@@ -457,8 +457,10 @@ loop, so each reads the correct member.
 An operand can also name a place created by a later `static expand`.
 In the [draft fragment](../tests/migration/delayed_names.vive491),
 the default `slot=field` creates one place per member. Passing `value{i}`
-names the places by index. The patch writes `syntax slot={field}` and
-`static expand {i}, {field} in Names` so both calls bind each row’s own names.
+names the places by index. The patch writes `syntax slot={field}`.
+To save the member used in `Names::field`, it can add a nested
+`static expand {active_field} in [field]`. The caller can still read
+`first`, `second`, `value0` and `value1` after both expansions.
 
 In the same example, the draft read `in {rows}` as `in Units`, then
 used the argument `Units=[1000]`. A whole collection argument now

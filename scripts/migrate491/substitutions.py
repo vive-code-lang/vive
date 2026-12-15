@@ -189,7 +189,7 @@ def _save_inputs(src, head, last, roles, selected=False):
     def save(render):
         block = render(head.start, last.end)
         keys, names = " ".join(roles), " ".join(roles.values())
-        return f"static for {names} in [{keys}]\n" + " " * (head.column - 1) + indent(block, "  ")
+        return f"static expand {names} in [{keys}]\n" + " " * (head.column - 1) + indent(block, "  ")
 
     src.replace(head.start, last.end, save)
 
