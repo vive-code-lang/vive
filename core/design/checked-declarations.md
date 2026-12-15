@@ -2337,6 +2337,12 @@ zero or more `uint64_t` members. It checks the `uint8_t` discriminant
 and member order against the specialized declaration. A
 `renderedWorker` proof does not establish a public C layout or adapter.
 
+In the [forwarders](../../surface/tests/modules/forwarders/bindings.vive),
+`accept` returns `Ok` and `refuse` returns `Err`. Both calls complete
+successfully. The proof checks the caller’s continuations for every
+status the helper can return. An external provider can still return
+either status.
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does

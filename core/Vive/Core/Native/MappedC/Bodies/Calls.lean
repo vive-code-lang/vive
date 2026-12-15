@@ -22,8 +22,13 @@ structure Receiver where
   proc : CheckedProc
   params : Vive.C.Mapped.Body.Vars
   fixed : Nat → Bool
+  returns : Bool → Bool
 
-instance : Coe Context Receiver := ⟨fun w => ⟨w.proc,w.worker.params,Vive.C.Mapped.Body.constant w.worker⟩⟩
+def Context.returns (w : Context) (flag : Bool) :=
+  w.proc.code.any fun ins => match ins with | .ret ok => ok == flag | _ => false
+
+instance : Coe Context Receiver :=
+  ⟨fun w => ⟨w.proc,w.worker.params,Vive.C.Mapped.Body.constant w.worker,w.returns⟩⟩
 
 def passes (source : Context) (dest : Receiver) (r : Row) (xs : List Nat) (call : Invocation) :=
   call.params dest.params ∧ call.args.map Actual.slot = xs ∧ xs.length = dest.proc.decl.args.length ∧
@@ -55,7 +60,8 @@ def restores (src : Context) (dest : Receiver) (r : Row) (xs : List Nat) (call :
 instance : Decidable (restores s d r xs call b pc) := by unfold restores; infer_instance
 
 def binds (src : Context) (dest : Receiver) (r : Row) (xs : List Nat) (call : Invocation) (yes no : Nat) :=
-  passes src dest r xs call ∧ restores src dest r xs call true yes ∧ restores src dest r xs call false no
+  passes src dest r xs call ∧
+    ∀ flag, restores src dest r xs call flag (if flag then yes else no) ∨ ¬dest.returns flag
 
 instance : Decidable (binds s d r xs call yes no) := by unfold binds; infer_instance
 

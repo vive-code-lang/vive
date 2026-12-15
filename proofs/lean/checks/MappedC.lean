@@ -171,22 +171,29 @@ run_cmd
 
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd
-  let source ← Vive.Compiler.Coverage.loadFile "../../surface/tests/structured/holdouts.vive"
-  let name := "late_trap"
-  let (graph,_) ← IO.ofExcept (source.program.prepareRoots name)
-  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
-  let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l name)).1.unit
-  let symbol := l.toModule.symbol name
-  let space : Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
-  let service : Vive.C.Scalar.Foreign.Service Unit := fun _ _ u => (⟨false,#[]⟩,u)
-  for (v,expected) in [(2,some (Datum.tagged 1 0 [1,3])),(63,none)] do
-    let (.returned ok slots,_) := Vive.C.Mapped.Body.Providers.invoke unit_ space service symbol
-      ([Datum.word v][·]?) () 10 | throwError "incomplete tagged worker"
-    unless ok == expected.isSome && slots 1 == expected do throwError "incorrect arm or overflow outcome"
-  for (from_,to_) in [(".tag = 1",".tag = 0"),(".f1 =", ".f0 ="),("__builtin_add_overflow","__builtin_sub_overflow")] do
-    let bad := {unit_ with definitions := unit_.definitions.map (·.replace from_ to_)}
-    if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph name symbol bad).isOk then
-      throwError "accepted changed {from_}"
+  let cases_ : List (String × String × List (UInt64 × Option Datum)) := [
+    ("structured/holdouts","late_trap",[(2,some (.tagged 1 0 [1,3])),(63,none)]),
+    ("modules/forwarders/bindings","accept",[(2,some (.tagged 0 0 [2]))]),
+    ("modules/forwarders/bindings","refuse",[(2,some (.tagged 1 1 [0]))])]
+  for (path,name,samples) in cases_ do
+    let source ← Vive.Compiler.Coverage.loadFile ("../../surface/tests/" ++ path ++ ".vive")
+    let (graph,_) ← IO.ofExcept (source.program.prepareRoots name)
+    let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
+    let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l name)).1.unit
+    let symbol := l.toModule.symbol name
+    let space : Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
+    let service : Vive.C.Scalar.Foreign.Service Unit := fun _ _ u => (⟨false,#[]⟩,u)
+    for (v,expected) in samples do
+      let (.returned ok slots,_) := Vive.C.Mapped.Body.Providers.invoke unit_ space service symbol
+        ([Datum.word v][·]?) () 20 | throwError "incomplete tagged worker"
+      unless ok == expected.isSome && slots 1 == expected do throwError "incorrect arm or overflow outcome"
+    let edits := match name with
+      | "late_trap" => [(".tag = 1",".tag = 0"),(".f1 =", ".f0 ="),("__builtin_add_overflow","__builtin_sub_overflow")]
+      | _ => [("return true;","return false;")]
+    for (from_,to_) in edits do
+      let bad := {unit_ with definitions := unit_.definitions.map (·.replace from_ to_)}
+      if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph name symbol bad).isOk then
+        throwError "accepted changed {from_}"
 
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd

@@ -54,9 +54,7 @@ private theorem response {a : Adapter registry p u.definitions target site.symbo
   obtain ⟨finish,results_⟩ := Renderer.Hosted.publication a.shape (incoming a.direct live) writes
   let values := produce (ports a.proc.decl) (gatherArgs s xs) r
   have route : restores w (receiver a) (w.row pc) xs site r.ok (if r.ok then yes else no) := by
-    cases r.ok
-    · exact link.2.2
-    · exact link.2.1
+    exact (link.2 r.ok).resolve_right (fun absent => absent rfl)
   simp only [resume,finish,Body.Providers.resume,answered,route.1]
   exact .running valid route.2.1 ((SlotTransfer.restored_size ..).trans size) (path.next (.call hit r.ok values))
     (restored size route held (retained a _ r) (outgoing a.direct (by simp) results_))

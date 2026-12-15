@@ -61,9 +61,8 @@ private theorem done (parents : Stack g space mem policy w cells ks cs) (out : H
   | nil => exact ⟨_,by simp [advance,site,pure,Except.pure],.returned out⟩
   | @push src priorPC prior ss callee xs call y n target active rest more valid size held link used worker path kept parents =>
     have route : restores src w (src.row priorPC) xs call flag (if flag then y else n) := by
-      cases flag
-      · exact link.2.2
-      · exact link.2.1
+      have returned : w.returns flag := Array.any_eq_true'.mpr ⟨.ret flag,Array.mem_of_getElem? site,by simp⟩
+      exact (link.2 flag).resolve_right (fun absent => absent returned)
     let after_ := SlotTransfer.restored ss xs s
     refine ⟨.next ⟨src.proc,if flag then y else n,after_⟩ rest mem,?_,?_⟩
     · simp [advance,site,continuation,restoreParents,after_,SlotTransfer.restored,pure,Except.pure]

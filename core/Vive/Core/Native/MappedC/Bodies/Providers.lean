@@ -15,7 +15,7 @@ open ScalarC.Hosted (Adapter Catalog Prototype)
 open Vive.C (TranslationUnit)
 
 def receiver (a : Adapter reg p texts name sym) : Receiver :=
-  ⟨a.proc,parameters a.handler,fixed a.handler⟩
+  ⟨a.proc,parameters a.handler,fixed a.handler,fun _ => true⟩
 
 def Ready {code : Body.Providers.Program} (decls : Option (List String)) (w : Context) (pc : Nat)
     (xs : List Nat) (site : Invocation) (ok no : Nat) (a : Adapter reg p code.definitions name site.symbol) :=
