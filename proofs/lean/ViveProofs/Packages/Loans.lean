@@ -1,0 +1,120 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Loans.Calls
+import ViveProofs.Packages.Loans.Layouts
+
+/-! Check a generic owner loan along an arbitrary finite path of written calls. -/
+namespace ViveProofs.Packages.Loans
+open Vive.Core Storage
+
+private theorem loan {α} (f : Nat → Nat → Option α)
+    (hit : StorageInputs.withLoan? (fun d i => some (d,i)) op = some (dst,src)) :
+    StorageInputs.withLoan? f op = f dst src := by
+  unfold StorageInputs.withLoan? at *
+  split at hit <;> cases hit <;> rfl
+
+/-- A shared, type-dependent loan of a live input. -/
+def Borrows (q : CheckedProc) (i : Nat) (ty : Ty) :=
+  !q.decl.params.isEmpty ∧ !TypeGrowth.isGround ty ∧
+    ∃ src dst target op yes no,
+      q.decl.args[i]? = some src ∧ src.live ∧ src.ty.owns ∧
+      q.decl.slots[dst]? = some target ∧ (target.ty = .ref ty ∨ target.ty = .slice ty) ∧
+      .step op yes no ∈ q.code.toList ∧
+      StorageInputs.withLoan? (fun d j => some (d,j)) op = some (dst,i)
+
+private theorem active {p : Checked} (member : q ∈ p.procs) (b : Borrows q i ty) :
+    p.arenaReads?.isSome := by
+  obtain ⟨generic,variable_,src,dst,target,op,x,y,input,live,owns,slot,kind,_⟩ := b
+  let test := fun (s : Slot) => match s.ty with
+    | .ref t | .slice t => !TypeGrowth.isGround t
+    | _ => false
+  let candidate := fun (d : Proc) =>
+    !d.params.isEmpty && (d.locals.any test || d.args.any test) && d.args.any (fun s => s.live && s.ty.owns)
+  have grant : test target := by
+    rcases kind with h | h <;> simpa [test,h] using variable_
+  have any : q.decl.slots.any test := List.any_eq_true.mpr ⟨target,List.mem_of_getElem? slot,grant⟩
+  have source : q.decl.args.any (fun s => s.live && s.ty.owns) :=
+    List.any_eq_true.mpr ⟨src,List.mem_of_getElem? input,by simp [live,owns]⟩
+  have active : candidate q.decl := by
+    simp only [Proc.slots,List.any_append] at any
+    simp [candidate,generic,source,Bool.or_comm,any]
+  have active : p.procs.any (candidate ·.decl) := List.any_eq_true.mpr ⟨q,member,active⟩
+  change (if p.procs.any (candidate ·.decl) then some (StorageInputs.Arenas.ofChecked p) else none).isSome
+  simp [active]
+
+private theorem slotAt (slots : List Slot) {i : Nat} {s : Slot} (slot : slots[i]? = some s) :
+    slots.toArray[i]! = s := by
+  obtain ⟨h,e⟩ := List.getElem?_eq_some_iff.mp slot
+  rw [getElem!_pos _ _ (by simpa using h)]
+  simpa using e
+
+theorem seed (b : Borrows q i ty) (exposed : k ∈ StorageInputs.exposed layouts q.decl ty) :
+    ((q.decl.name,some i),k) ∈ StorageInputs.openLoans layouts q := by
+  obtain ⟨generic,variable_,src,dst,target,op,x,y,input,live,owns,slot,kind,member,borrowed⟩ := b
+  have h : i < q.decl.args.length := (List.getElem?_eq_some_iff.mp input).1
+  have atSrc : q.decl.slots.toArray[i]! = src := slotAt _ (by simpa [Proc.slots,List.getElem?_append_left h] using input)
+  have atDst := slotAt _ slot
+  rw [StorageInputs.openLoans,if_neg (by simpa using generic)]
+  refine List.mem_flatMap.mpr ⟨.step op x y,member,?_⟩
+  change _ ∈ (StorageInputs.withLoan? _ op).getD []
+  rw [loan _ borrowed]
+  have vars := congrFun (TypeQuery.memo (q.decl.slots.filterMap (·.ty.inner?)) id
+    (fun _ => true) (StorageInputs.exposed layouts q.decl)).property ty
+  rcases kind with ref | slice
+  all_goals
+    simp [*,deferredIndex,Thunk.get,guard]
+
+theorem inferredFree {p : Checked} (inP : q ∈ p.procs) (loan : Borrows q i ty)
+    (well : Substitution p.records q.decl args ty) (ok : Holds p args (q.decl.name,some i)) :
+    ArenaFree p.records (ty.subst (q.decl.params.zip args)) := by
+  apply well.exact.mp
+  intro k hit
+  apply ok
+  apply (inferred p (fun _ => false)).mpr
+  refine .root ?_
+  rw [seeds,if_pos (active inP loan)]
+  exact List.mem_flatMap.mpr ⟨q,inP,seed loan hit⟩
+
+theorem published_holds {p : Checked} (granted : g ∈ StorageInputs.permissions ({} : StorageInputs.Reader p) q)
+    (opts : ∀ i ∈ g.withoutDestinations, ∀ t, args[i]? = some t → ArenaFree p.records t) :
+    Holds p args (q.decl.name,some g.position) := by
+  intro k hk
+  obtain ⟨i,hi,rfl⟩ := (published granted).mp hk
+  exact opts i hi
+
+/-- Follow written calls, substituting their actual type arguments.
+    At a declared read a mandatory condition applies to the input. -/
+inductive Path (p : Checked) (root : Key) (actual : List Ty) : Key → List Ty → Prop where
+  | start : Path p root actual root actual
+  | read (entry : Path p root actual (q.decl.name,none) args) (member : q ∈ p.procs)
+      (declared : i ∈ q.decl.requiredReadOnly) : Path p root actual (q.decl.name,some i) args
+  | call (entry : Path p root actual (q.decl.name,i) args) (member : q ∈ p.procs)
+      (written : Forwards q i dest ts)
+      (types : ∀ ty ∈ ts, Substitution p.records q.decl args ty) :
+      Path p root actual dest (ts.map (·.subst (q.decl.params.zip args)))
+
+theorem Path.holds (path : Path p root actual key args) (ok : Holds p actual root) :
+    Holds p args key := by
+  induction path with
+  | start => exact ok
+  | read _ q read ih => exact requires q read ih
+  | call _ q written ts ih => exact follows q written ts ih
+
+theorem mandatory_holds {p : Checked} {q : CheckedProc} (generic : !q.decl.params.isEmpty)
+    (required : Satisfies p.records args (StorageInputs.requirements q ({} : StorageInputs.Reader p).loans)) :
+    Holds p args (q.decl.name,none) := by
+  unfold StorageInputs.requirements at required
+  rw [if_neg (by simpa using generic)] at required
+  exact required
+
+/-- Any reached shared loan has no destination arena after substitution.
+    Both compiler queries agree, including when the type missed the cache. -/
+theorem Path.safe {p : Checked} {q : CheckedProc} (path : Path p root actual (q.decl.name,some i) args)
+    (ok : Holds p actual root) (inP : q ∈ p.procs) (loan : Borrows q i ty)
+    (well : Substitution p.records q.decl args ty) :
+    let t := ty.subst (q.decl.params.zip args)
+    ArenaFree p.records t ∧ (StorageInputs.Arenas.ofChecked p).contains t = false ∧
+      (StorageInputs.Arenas.forLoans p).contains t = false := by
+  have free := inferredFree inP loan well (path.holds ok)
+  exact ⟨free,checkedFree free,declaredFree free⟩
+
+end ViveProofs.Packages.Loans

@@ -235,13 +235,17 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   [`Both.byLabel`](ViveProofs/Codes/CHeader.lean#L115) equates each hit with the corresponding header bytes. The host supplies C preprocessing and evaluation.
 - For [pinned owner permissions](../../core/design/packages.md#pin-a-public-promise),
   [`Publication.ABI.owner`](ViveProofs/Packages/Publication.lean) ties each `ownerReads` position to a live, nonexclusive owner and the checked read plan.
+  `ABI.ownerConditions` and `ABI.requiredConditions` start from an allowed owner grant or the mandatory conditions on a generic worker.
   [`Storage.stored_subst`](ViveProofs/Packages/Storage/Substitution.lean) follows instantiated fields, so a phantom argument adds no storage.
   [`Loans.Substitution.exact`](ViveProofs/Packages/Loans/Arguments.lean) characterizes the conditions for one shared loan.
   For a formed type, [`Substitution.ofChecked` and `ofRechecked`](ViveProofs/Packages/Loans/Layouts.lean) derive the layout, termination and scope facts from the Core checker.
   Type arguments must match the procedure’s arity and be scalar wherever a numeric parameter requires it.
+  [`Loans.inferred`](ViveProofs/Packages/Loans/Graph.lean) equates the computed conditions with reachability in the reverse call graph.
+  [`Loans.Path.safe`](ViveProofs/Packages/Loans.lean) shows that any type-dependent shared loan reached through written whole-input calls
+  and declared reads under those substitutions stores no destination arena. Both compiler queries agree.
   [`Contracts.grants`](ViveProofs/Packages/Promises/Owners.lean) shows that any type arguments satisfying the pinned read conditions also satisfy the replacement’s read conditions.
   `Contracts.coveredBy` gives the same result for the single-grant comparison at an unreachable call with growing types.
-  Propagation through calls, method dispatch and the provider’s machine code remain trusted.
+  Dispatch beyond the written graph and the provider’s machine code remain trusted.
 - [Package signatures](../../surface/spec/SPEC.md#s-tool-002) use [`checked_report`](ViveProofs/Signatures.lean) to relate sorted query rows to public names and [defining headers](ViveProofs/Signatures/Projection.lean). The inputs are the descriptors, declarations and templates supplied to the compiler. The acceptance theorem `query_iff` requires every selected template to produce a report, even if the request selects no procedures. [`manifest`](ViveProofs/Packages/Promises.lean) characterizes replacement of saved public offers. [`successive`](ViveProofs/Packages/Promises/Successive.lean) shows when successive replacements satisfy the first commitment.
 
 - [Structural keys](../../core/spec/SPEC.md#keys-and-ordering) use `StructuralKeys.certify files root`. [`Site.locate`](ViveProofs/Libraries/StructuralKeys/Sites.lean#L16) follows a finite execution to its declared operation. [`Query.correct`](ViveProofs/Libraries/StructuralKeys/Sites/Model.lean#L152) gives the exact successor, visible slots and memory in the source expansion and selected graph, including self-comparisons and hashing into the operand. Inputs must have their declared shape and word-sized selected owners. [`Witness.compare_equal`](ViveProofs/Libraries/StructuralKeys/Capture.lean#L105) relates ties to equal contents and equal hash inputs. [`Witness.hash_agreement`](ViveProofs/Libraries/StructuralKeys/Capture.lean#L92) connects owning and borrowing. [Example](checks/StructuralKeys.lean)

@@ -7,7 +7,7 @@ import Vive.Core.Typing.Contracts
 import ViveProofs.Packages.Grants
 import ViveProofs.Packages.Grants.Order
 import ViveProofs.Packages.OwnerReads
-import ViveProofs.Packages.Loans.Layouts
+import ViveProofs.Packages.Loans
 
 /-! VC-012. The package producer publishes a checked body and a
     calling contract for each row admitted by the Core checker. -/
@@ -54,6 +54,22 @@ theorem ABI.owner (abi : ABI p g n q a) (published : r ∈ a.ownerReads) :
       !StorageInputs.exclusive worker.decl s ∧ StorageInputs.ReadPlan (.indexed g) worker r.position := by
   rw [abi.ownerReads] at published
   exact StorageInputs.published published
+
+/-- Admissible substitutions satisfy the inferred storage conditions
+    at the published worker's input. -/
+theorem ABI.ownerConditions (abi : ABI p g n q a) (grant : r ∈ a.ownerReads)
+    (args : List Ty)
+    (ok : ∀ i ∈ r.withoutDestinations, ∀ t, args[i]? = some t → Storage.ArenaFree g.records t) :
+    Loans.Holds g args (g.proceduresByName[n]!.decl.name,some r.position) := by
+  rw [abi.ownerReads] at grant
+  exact Loans.published_holds grant ok
+
+/-- A generic worker's mandatory conditions include its private reads. -/
+theorem ABI.requiredConditions (abi : ABI p g n q a) (generic : !g.proceduresByName[n]!.decl.params.isEmpty)
+    (ok : Loans.Satisfies g.records args a.withoutDestinations) :
+    Loans.Holds g args (g.proceduresByName[n]!.decl.name,none) := by
+  rw [abi.withoutDestinations] at ok
+  exact Loans.mandatory_holds generic ok
 
 structure Describes (p g : Checked) (deps : Units) (hidden : Bool) (source : Proc) (q : CheckedProc)
     (without : Bool) (needs : List Requirements.Use) (m : Member) : Prop where
