@@ -44,9 +44,10 @@ names such as `echo`. Migration drops that header and keeps `echo` at
 the root. For a local import such as `import local.inc as c;`,
 migration writes `import "local/inc.vive" as c` with a path relative
 to the importing file. Two roots can keep distinct workers with that
-name. If the draft exposed a generated worker such as
-`module_12_local_2e_inc_add`, a public import preserves that name.
-Other imported workers stay private to the package.
+name. If the draft published generated types or workers such as
+`module_12_local_2e_inc_add`, public imports preserve their names.
+A later redundant listing of the file in `sources` disappears so its
+short names stay out of the package interface.
 
 If a public file import would also export `reader.sample_flag`, migration writes a sibling such as `lib_exports.vive`. The manifest selects that file to keep the original package names. The file import still works for other callers.
 

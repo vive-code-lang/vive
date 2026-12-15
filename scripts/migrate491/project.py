@@ -79,6 +79,7 @@ class Selections:
         self.package = package
         self.routes, self.keys = routes, keys
         self.relocated = set()
+        self.lexical_roots = set()
         self.modules = set()
         self.dependencies = {}
         records, workers = native
@@ -113,7 +114,7 @@ def _standard_module(file):
     return "std." + ".".join(file.with_suffix("").parts)
 
 
-def providers(catalogs, packages, draft, modules, keys):
+def providers(catalogs, packages, draft, modules, keys, sources):
     """Find each dependency declaration's source and public module routes."""
     from .imports import _visible
 
@@ -138,6 +139,7 @@ def providers(catalogs, packages, draft, modules, keys):
                             result[name][origin] = module, package
         # An indirectly loaded file contributes public types and catalogs as well as workers.
         for path, names in exports.items():
+            names.update(getattr(sources.get(Path(path)), "package_members", {}).values())
             if root == draft / "core/std":
                 module = _standard_module(Path(path).relative_to(root))
             else:
@@ -261,7 +263,24 @@ def qualify_imports(src, report, packages, selection):
         src.module_routes[row["path"]["text"]] = name
 
 
-def _lexical_imports(selection, sources):
+def _type_exports(src, types):
+    """Keep a short name private when only its generated spelling was public."""
+    from .braced import declarations
+    from .templates import parameter_tokens
+
+    for row in declarations(src.tokens):
+        head = int(row[0].text == "private")
+        if row[head].text not in {"type", "record", "struct", "resource", "variant"}:
+            continue
+        name = row[head + 1].text
+        if symbol := types.pop(name, None):
+            params = [t.text for t, _ in parameter_tokens([t.text for t in row], row)]
+            args = "<" + ",".join(params) + ">" if params else ""
+            src.replace(len(src.text), len(src.text), f"\npub type {symbol}{args} = {name}{args}\n")
+            types[symbol] = symbol
+
+
+def _lexical_imports(selection, sources, symbols):
     """A dotted brace import is relative to the original file graph's root."""
     loose = {p: s for p, s in sources.items() if s.braced and not s.module_prefix}
     scopes = {path: s.labels for p, s in loose.items() for path in s.labels.values() if path != p}
@@ -269,12 +288,24 @@ def _lexical_imports(selection, sources):
         return
     roots = set(selection.package["sources"])
     for path, src in loose.items():
-        if path in scopes and src.path.relative_to(selection.directory).as_posix() not in roots:
-            src.labels = scopes[path]
-            buffers = {label: sources[p].text for label, p in src.labels.items() if p in sources}
-            tree = src.request({"operation": "migration", "files": buffers})["tree"]
-            src.module_prefix = tree["module"]["text"] + "."
-            src.package_workers = {p["sourceName"]: p["name"] for p in src.procedures if not p["private"]}
+        if path not in scopes:
+            continue
+        disk = src.path.relative_to(selection.directory).as_posix()
+        workers = {p["sourceName"]: p["name"] for p in src.procedures if not p["private"]}
+        types = {name: sym for sym, name in symbols.get(path, {}).items() if sym in src.local_exports}
+        if disk in roots:
+            if not types and all(name == worker for name, worker in workers.items()):
+                continue
+            # The first import already loaded it under generated names.
+            selection.lexical_roots.add(disk)
+        src.labels = scopes[path]
+        buffers = {label: sources[p].text for label, p in src.labels.items() if p in sources}
+        tree = src.request({"operation": "migration", "files": buffers})["tree"]
+        src.module_prefix = tree["module"]["text"] + "."
+        if types:
+            src.dependency_names.update(types)
+            _type_exports(src, types)
+        src.package_members = workers | types
     for src in loose.values():
         src.lexical_imports = set()
         for row in src.request({"operation": "migration"})["tree"]["imports"]:
@@ -282,6 +313,8 @@ def _lexical_imports(selection, sources):
             if target := loose.get(src.labels.get(key.replace(".", "/") + ".vive")):
                 src.lexical_imports.add(key)
                 src.dependency_names[alias + "."] = target.private_prefix if target.module_prefix else ""
+                for name, symbol in getattr(target, "package_members", {}).items():
+                    src.dependency_names[alias + "." + name] = symbol
 
 
 def _role_owners(src):
@@ -367,7 +400,7 @@ def same_roles(roles, actual, src, binders):
         if name in binders:
             return name
         prefix, dot, label = name.rpartition(".")
-        return names.get(prefix + dot, prefix + dot) + label if dot else names.get(name, name)
+        return names.get(name, names.get(prefix + dot, prefix + dot) + label if dot else name)
 
     def qualify(role, render):
         ty = role["type"]
@@ -438,7 +471,7 @@ def observe_project(path: Path, draft: Path, features=()):
         keys = dependency_keys(package, packages)
         aliases = {name: issuer for key, name in keys.items()
                    if name != (issuer := key.partition("@")[0])}
-        routes = providers(catalogs, packages, draft, modules, keys)
+        routes = providers(catalogs, packages, draft, modules, keys, sources)
         native = [{n: locate(p) for n, p in group} for group in report.pop("nativeExports")]
         manifests[manifest] = Selections(draft, package, routes, keys, native, report.pop("nativeSelectors"))
         units = {}
@@ -507,7 +540,7 @@ def observe_project(path: Path, draft: Path, features=()):
                 tree["exports"] = package["exports"]
                 qualify_imports(src, tree, packages, manifests[manifest])
             src.module_prefix = modules.get(file, "")
-        _lexical_imports(manifests[manifest], {p: sources[Path(p)] for p in files})
+        _lexical_imports(manifests[manifest], {p: sources[Path(p)] for p in files}, report["moduleSymbols"])
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []

@@ -165,7 +165,7 @@ def compare_signatures(src, signatures, prefix="", private=None, changed_grants=
             continue
         if not src.braced:
             old = builtins.slice_roles(src, old)
-        name = getattr(src, "package_workers", {}).get(old["name"], prefix + old["name"])
+        name = getattr(src, "package_members", {}).get(old["name"], prefix + old["name"])
         new = private(old["name"]) if private and not old["public"] else visible.get(name)
         site = old["declaration"]
         pos = src.offset(site["line"], site["column"]) if site["file"] == str(src.path) else 0

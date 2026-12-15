@@ -967,24 +967,31 @@ def imported_frames(work, draft, vive):
 
 
 def lexical_modules(work, draft, vive):
-    work.mkdir()
-    (work / "vive.toml").write_text('[package]\nname="local"\nversion="1"\nsources=["left/main.vive","right/main.vive"]\n')
+    client, work = work / "app", work / "local"
+    work.mkdir(parents=True)
+    client.mkdir()
+    (work / "vive.toml").write_text('[package]\nname="local"\nversion="1"\n'
+                                    'sources=["left/main.vive","right/main.vive","left/local/inc.vive"]\n')
+    (client / "vive.toml").write_text('[package]\nname="caller"\nversion="1"\n[dependencies]\nlocal={path="../local"}\n')
+    (client / "lib.vive").write_text("fn main():word\n  let n:module_14_local_2e_units_Digit<word> = 7\n  return n+1\n")
     for delta, name in enumerate(("left", "right"), 1):
         root = work / name
         lib = root / "local"
         lib.mkdir(parents=True)
+        get = "pub get(x:n.Row)->word => x.n;\n" if name == "left" else ""
         (root / "main.vive").write_text(f"module {name}; import local.units as n; import local.inc as c;\n"
-                                        f"pub {name}(x:n.Byte)->n.Byte => c.add(x);\n")
+                                        f"pub {name}(x:n.Byte)->n.Byte => c.add(x);\n{get}")
         (lib / "inc.vive").write_text("module local.inc; import local.units as n;\n"
                                       f"pub add(x:n.Byte)->n.Byte => x + {delta};\n")
         # The alias also made the draft publish the left import's slot worker.
-        extra = "pub type Digit = word;\n" if name == "left" else ""
+        extra = "private type Digit<T> = T; pub record Row { n:word; }\n" if name == "left" else ""
         (lib / "units.vive").write_text(f"module local.units; pub domain Byte = 0..{64 * delta - 1};\n{extra}")
-    assert main(["--write", str(work)], draft=draft, vive=vive) == 0
+    assert main(["--write", str(client)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", client, "--entry", "main")["result"] == 8
     assert run(vive, "run", work, "--entry", "left", "--inputs", "9")["result"] == 10
     assert run(vive, "run", work, "--entry", "right", "--inputs", "70")["result"] == 72
     worker = "module_12_local_2e_inc_add"
-    assert {s["name"] for s in run(vive, "signature", work)["signatures"] if s["public"]} == {"left", "right", worker}
+    assert {s["name"] for s in run(vive, "signature", work)["signatures"] if s["public"]} == {"get", "left", "right", worker}
     assert run(vive, "run", work, "--entry", worker, "--inputs", "9")["result"] == 10
 
 

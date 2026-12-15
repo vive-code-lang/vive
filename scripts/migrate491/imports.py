@@ -327,12 +327,11 @@ def rewrite(src):
     aliases = {row["alias"]: row["path"] for row in imports if row["alias"]}
     extra = {}
     if getattr(src, "lexical_imports", ()) and not src.module_prefix:
-        # A value import with its own physical declarations could publish
-        # generated worker names. Keep exactly the names in the checked image.
+        # A value import with physical declarations also published its
+        # generated types and workers, even through another file.
         for path in src.labels.values():
-            workers = getattr(src.files.get(Path(path)), "package_workers", {})
-            if workers:
-                dependency_exports[path].update(f"{name} as {worker}" for name, worker in workers.items())
+            if members := getattr(src.files.get(Path(path)), "package_members", {}):
+                dependency_exports[path].update(n if n == key else f"{n} as {key}" for n, key in members.items())
                 if path not in available:
                     extra[path] = {"path": path}
 

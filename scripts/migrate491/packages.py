@@ -539,6 +539,8 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *,
             selected = {key: _files(data["features"][key].get("sources", [])) for key in features}
             extra, optional = public_siblings(src.path, roots, data.get("module", []), files, selected)
             groups = [list(dict.fromkeys(roots + extra)), *(selected | optional).values()]
+            if native and native.lexical_roots:
+                groups = [[p for p in group if p not in native.lexical_roots] for group in groups]
             paths, *groups = _export_roots(src.path, groups, files, pairs) if scope_exports else groups
             if forwarded:
                 paths.append(_export_file(files, src, forwarded, {}, kind="module").name)
