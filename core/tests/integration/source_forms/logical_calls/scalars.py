@@ -508,6 +508,13 @@ pub fn caller(p:bool,a b:{ty}):word
         assert observe(fn, False, -128, 127)[0] == 127
         self.check_framed("renderedWorker", "renderedExport")
 
+    def test_rendered_widening_of_a_generic_loan(self):
+        fn = self.export("""fn read<T:integer>(v:&T):word => word(v)?
+pub fn caller(x:u16):word => read(&x)?
+""", [c.c_uint16])
+        assert observe(fn, 65535)[0] == 65535
+        self.check_framed("renderedWorker", "renderedExport")
+
     def test_rendered_field_loan_through_two_calls(self):
         fn = self.export("""record Pair<T> repr C left:T right:T derive copy forget
 fn pick<T>(p:bool,x:&Pair<T>):&T@x

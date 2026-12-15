@@ -36,9 +36,13 @@ def fixedCell (q : CheckedProc) : Core.Op → Bool
 abbrev ensured (plan : AccessPlan p root q) (pc : Nat) (op : Core.Op) :=
   fixedCell q op ∨ (op matches .byteLoad .. | .byteStore ..) ∧ plan.position pc op ∧ plan.fits pc op
 
+abbrev totalCast (op : IntOp) :=
+  op.fn = .cast ∧ op.dst.lo ≤ op.src.lower ∧ op.src.upper ≤ op.dst.hi
+
 def decided? (plan : AccessPlan p root q) (pc y n : Nat) : Core.Op → Option Nat
   | .cmp f x z => ScalarC.Workers.decided plan.stored pc f x z y n
-  | .scalar _ (.integer op _ z) => if Machine.ZeroDivisor op z then some n else none
+  | .scalar _ (.integer op _ z) =>
+    if Machine.ZeroDivisor op z then some n else if totalCast op then some y else none
   | _ => none
 
 def avoids (plan : AccessPlan p root q) (dst pc : Nat) : Instr → Prop
@@ -49,7 +53,7 @@ def avoids (plan : AccessPlan p root q) (dst pc : Nat) : Instr → Prop
 instance : Decidable (avoids plan dst pc ins) := by unfold avoids; split <;> infer_instance
 
 /-- A destination can lose its label if every incoming edge is
-    excluded by a checked access, a comparison or a literal zero divisor. -/
+    excluded by a checked access, a comparison, a total cast or a literal zero divisor. -/
 abbrev excluded (plan : AccessPlan p root q) (dst : Nat) :=
   dst ≠ 0 ∧ ∀ row ∈ q.code.toList.zipIdx, avoids plan dst row.2 row.1
 

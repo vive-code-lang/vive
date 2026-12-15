@@ -100,6 +100,15 @@ private theorem fixed (known : fixedCell q op) (ran : runOp policy s m op = .ok 
     all_goals simp_all [resident]; omega
   · cases effect; rfl
 
+private theorem castEdge (h : totalCast op)
+    (ran : runOp policy s m (.scalar d (.integer op x y)) = .ok out) : out.ok = true := by
+  have fits (w) : op.dst.contains (op.src.decode w) := by
+    obtain ⟨lo,hi⟩ := ObjectCodec.decoded op.src w
+    simp [IntDomain.contains,Int.le_trans h.2.1 lo,Int.le_trans hi h.2.2]
+  cases a : readInteger s x <;> cases b : readInteger s y <;>
+    simp [runOp,scalarResult,a,b,IntOp.eval,h.1,fits,bind,Except.bind,pure,Except.pure] at ran
+  cases ran; rfl
+
 /-- At the last transition into a source position, one of its
     syntactic predecessors was taken with the actual result flag.
     A proven packed access cannot take its negative edge. -/
@@ -125,10 +134,13 @@ theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p r
         cases done_
         have same := Renderer.Words.decided_edge plan.stored prior.toRaw edge left right
         simp [same] at chosen
-      · split at edge <;> try contradiction
-        subst_vars
-        cases zeroDivisor (by assumption) ran
-        simp_all
+      · split at edge
+        · subst_vars
+          cases zeroDivisor (by assumption) ran
+          simp_all
+        · split at edge <;> try contradiction
+          subst_vars
+          simp [castEdge (by assumption) ran, ← Option.some.inj edge] at chosen
     rcases no with no | cell | ⟨kind,pos,fit⟩
     · split at yes <;> simp_all
     · simp [fixed cell ran typed] at yes

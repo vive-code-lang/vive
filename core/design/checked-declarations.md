@@ -2039,6 +2039,10 @@ starts from a 16-bit value. The [branch proof](../../proofs/lean/ViveProofs/Rend
 gives that destination on every visit. The [object worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Access.lean)
 rules out all incoming edges to the omitted refusal label. The packed
 write still checks that the sum fits in the field.
+The same proof excludes refusal of a checked integer conversion when
+the destination interval covers the full source representation. For
+example, [`word(v)?` on a borrowed `u16`](../tests/integration/source_forms/logical_calls/scalars.py)
+can lose its refusal label after specialization.
 
 The [`sum_halves` worker](../tests/integration/object_views/proofs.py)
 reads two bytes and refuses if either is missing. The second byte cannot
