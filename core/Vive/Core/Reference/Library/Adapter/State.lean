@@ -63,17 +63,23 @@ def Template.object? (s : Template W V) (i : Nat) : Option V :=
   | some (.object v) => some v
   | _ => none
 
-theorem Env.arg {s : Template W V} (e : Env W V) (h : s.number? a = some n) :
-    readArg (e.slots s) a = .ok (e.number n) := by
+private theorem Env.number_reads {s : Template W V} (e : Env W V) (h : s.number? a = some n) :
+    readArg (e.slots s) a = .ok (e.number n) ∧ readInteger (e.slots s) a = .ok (e.number n) := by
   cases a with
-  | lit v => cases h; rfl
+  | lit v => cases h; exact ⟨rfl,rfl⟩
   | reg i =>
     simp only [Template.number?] at h
     split at h
     · rename_i n hit
       cases h
-      simp [readArg,liveAt,slots,Array.getElem?_map,hit,Env.value,bind,Except.bind,pure,Except.pure]
+      simp [readArg,readInteger,liveAt,slots,Array.getElem?_map,hit,Env.value,bind,Except.bind,pure,Except.pure]
     · contradiction
+
+theorem Env.arg {s : Template W V} (e : Env W V) (h : s.number? a = some n) :
+    readArg (e.slots s) a = .ok (e.number n) := (e.number_reads h).1
+
+theorem Env.integer {s : Template W V} (e : Env W V) (h : s.number? a = some n) :
+    readInteger (e.slots s) a = .ok (e.number n) := (e.number_reads h).2
 
 theorem Env.held {s : Template W V} (e : Env W V) (h : s.object? i = some o) :
     liveAt (e.slots s) i = .ok (e.object o) := by

@@ -827,6 +827,19 @@ def word_spans():
         assert rows["total"]["librarySemantics"]["status"] == "proved"
         assert "librarySemantics" not in rows["find"]
 
+        # The nominal total has one checked scalar add with a refusal edge.
+        typed = """pub domain Amount = word
+pub fn total(input:span):Amount
+  sum:Amount := 0
+  for value in input
+    sum += Amount(value)
+  return sum
+"""
+        for update, proved in [("sum += Amount(value)", True), ("sum = sum +% Amount(value)", False)]:
+            worker.write_text(typed.replace("sum += Amount(value)", update))
+            row, = query("coverage", worker, "total")["exports"]
+            assert (row["proofs"].get("librarySemantics", {}).get("status") == "proved") == proved
+
 
 def byte_ordinals():
     rows = query("coverage", "tests/integration/tooling/ordinals.vive")["exports"]

@@ -510,6 +510,16 @@ XOR. It applies the corresponding unsigned 64-bit commutativity
 law to operands it has already read. The instruction order, refusal
 conditions and other proof obligations remain unchanged.
 
+The same reader uses these word facts for full-width unsigned domains.
+For example, a nominal word total can refuse during a checked scalar
+addition. The reader proves when the sum fits and that refusal leaves
+the destination unchanged. It also handles unsigned comparisons,
+bitwise AND and OR, bounded shifts by a constant, Boolean tests and
+casts to an unsigned interval starting at zero. Signed 64-bit comparisons
+use the original bits for equality and flip the sign bit on both operands
+for ordering. When both words are known, the reader evaluates the
+selected integer operation at its declared width and range.
+
 An entry can have different verdicts for [source meaning](#what-does-the-source-mean),
 [execution](#what-survives-execution), [emitted C](#which-parts-of-the-emitted-c-does-the-reader-check)
 and [native optimization](#what-does-the-native-plan-preserve).

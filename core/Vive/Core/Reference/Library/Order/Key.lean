@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! Toggling the high bit orders all two’s-complement 64-bit
     values by their integer interpretation. The offset is

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Adapter.Segment
+import Vive.Core.Reference.Library.Adapter.Words
 import Vive.Core.IR.Comparison.Proof
 
 /-! Follow an adapter through its actual local instructions and selected
@@ -118,6 +118,11 @@ def object (s : Template W V) (i : Nat) : Option {v // s.object? i = some v} :=
 
 private def known : Symbol W V → Bool | .word _ | .object _ => true | _ => false
 
+private def occupied? (s : Template W V) (i : Nat) : Option {v // s[i]? = some v ∧ known v} := do
+  let ⟨v,hit⟩ ← s[i]?.attach
+  if h : known v then return ⟨v,hit,h⟩
+  none
+
 omit [DecidableEq W] [DecidableEq V] in
 private theorem live (a : Env W V) {s : Template W V} (h : s[i]? = some sym) (filled : known sym) :
     ∃ v, a.value sym = some v ∧ liveAt (a.slots s) i = .ok v := by
@@ -125,6 +130,119 @@ private theorem live (a : Env W V) {s : Template W V} (h : s[i]? = some sym) (fi
   | vacant | saved _ => contradiction
   | word w => exact ⟨_,rfl,a.live h rfl⟩
   | object o => exact ⟨_,rfl,a.live h rfl⟩
+
+private abbrev Integer (e : World I W V) (f : IntOp) (a b : Number W) :=
+  {out : Option (Number W) // ∀ x, f.eval ((e x).number a) ((e x).number b) = out.map (e x).number}
+
+private def orderKey? (r : Reader e p) (signed : Bool) (a : Number W) :
+    Option {k : Number W // ∀ x, Order.key signed ((e x).number a) = (e x).number k} :=
+  match signed with
+  | false => some ⟨a,fun _ => rfl⟩
+  | true => r.bin .xor a (.lit Order.sign)
+
+private def relation? (r : Reader e p) (signed : Bool) (f : IR.Cmp) (a b : Number W) :
+    Option (Integer e (Words.code (Words.relation f) (signed := signed)) a b) := do
+  let ⟨u,hu⟩ ← r.orderKey? (Words.bias signed f) a
+  let ⟨v,hv⟩ ← r.orderKey? (Words.bias signed f) b
+  let ⟨ok,h⟩ ← r.cmp f u v
+  return ⟨some (.lit (if ok then 1 else 0)),fun x => by rw [Words.compare,hu,hv,h];rfl⟩
+
+private def arithmetic? (r : Reader e p) (f : IR.Bin) (a b : Number W)
+    (calc_ : ∀ x, (Words.code op).eval ((e x).number a) ((e x).number b) =
+      some (f.eval ((e x).number a) ((e x).number b))) : Option (Integer e (Words.code op) a b) := do
+  let ⟨value,h⟩ ← r.bin f a b
+  return ⟨some value,fun x => by rw [calc_,h];rfl⟩
+
+private def below? (r : Reader e p) (a : Number W) (k : UInt64) :
+    Option (PLift (∀ x, (e x).number a ≤ k)) := do
+  let ⟨ok,h⟩ ← r.cmp .le a (.lit k)
+  if yes : ok then return ⟨fun x => of_decide_eq_true ((h x).trans yes)⟩
+  none
+
+private def full? (r : Reader e p) (signed : Bool) (a : Number W) (fn : IntFn) (b : Number W) :
+    Option (Integer e (Words.code fn (signed := signed)) a b) :=
+  match signed,fn,b with
+  | s,.eq,b => r.relation? s .eq a b
+  | s,.lt,b => r.relation? s .lt a b
+  | s,.le,b => r.relation? s .le a b
+  | false,.band,b => r.arithmetic? .band a b fun _ => Words.band ..
+  | false,.bor,b => r.arithmetic? .bor a b fun _ => Words.bor ..
+  | false,.shiftR,.lit k =>
+    if h : k.toNat < 64 then r.arithmetic? .shr a (.lit k) fun _ => Words.right _ k h else none
+  | false,.shiftL,.lit k => do
+    if h : k.toNat < 64 then
+      let le ← r.below? a (18446744073709551615 >>> k)
+      r.arithmetic? .shl a (.lit k) fun x => Words.left _ k h (le.down x)
+    else none
+  | false,.add,b => do
+    let ⟨v,sum⟩ ← r.bin .add a b
+    let k := match b with | .lit y => .lit (18446744073709551615-y) | _ => v
+    let ⟨ok,fits⟩ ← r.cmp .le a k
+    return ⟨if ok then some v else none,fun x => by
+      have guard : (e x).number k = IR.Bin.add.eval ((e x).number a) ((e x).number b) ∨
+          (e x).number k = 18446744073709551615-(e x).number b := by
+        cases b
+        · exact Or.inr rfl
+        · exact Or.inl (sum x).symm
+      rw [Words.checkedAdd _ _ _ guard,sum,fits]; cases ok <;> rfl⟩
+  | _,_,_ => none
+
+private def unsignedResult? (r : Reader e p) (signed : Bool) (fn : IntFn) (hi : Int) (a b : Number W) :
+    Option (Integer e (Words.code fn hi signed) a b) :=
+  match signed,fn with
+  | false,.cast => do
+    if h : 0 ≤ hi ∧ hi < 2^64 then
+      let ⟨ok,fits⟩ ← r.cmp .le a (.lit hi.toNat.toUInt64)
+      return ⟨if ok then some a else none,fun x => by
+        rw [Words.cast _ _ _ h,show IR.Cmp.le.eval ((e x).number a) hi.toNat.toUInt64 = ok from fits x]
+        cases ok <;> rfl⟩
+    none
+  | s,f => if h : hi = IntDomain.word.hi then h.symm ▸ r.full? s a f b else none
+
+private def integer? (r : Reader e p) (f : IntOp) (a b : Number W) : Option (Integer e f a b) :=
+  match f,a,b with
+  | f,.lit x,.lit y =>
+    some ⟨(f.eval x y).map Number.lit,fun _ => by change f.eval x y = _; cases f.eval x y <;> rfl⟩
+  | ⟨fn,⟨src,.u64⟩,⟨⟨sign,.u64⟩,lo,hi⟩⟩,a,b => do
+    if h : fn matches .bits | .set then
+      return ⟨some a,fun _ => by cases fn <;> simp_all [IntOp.eval,IntRep.canonical,IntRep.encode_decode64]⟩
+    if h : sign = false ∧ lo = 0 then
+      let result ← r.unsignedResult? src fn hi a b
+      return (by obtain ⟨rfl,rfl⟩ := h;exact result)
+    none
+  | _,_,_ => none
+
+private def scalar? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) : Option (Effect e op s m) :=
+  match op with
+  | .scalar dst (.copy src) => do
+    let ⟨sym,h,filled⟩ ← occupied? s src
+    return ⟨true,s.set! dst sym,m,fun x => by
+      obtain ⟨v,eq,got⟩ := live (e x) h filled
+      simp only [runOp,scalarResult,got,bind,Except.bind,pure,Except.pure,Env.put,eq]⟩
+  | .scalar dst (.boolSet b) =>
+    some ⟨true,s.set! dst (.word (.lit (if b then 1 else 0))),m,fun _ => by simp only [Env.put];rfl⟩
+  | .scalar dst (.wordOfBool i) => do
+    let ⟨a,read⟩ ← number s (.reg i)
+    return ⟨true,s.set! dst (.word a),m,fun x => by
+      simp only [runOp,scalarResult,Env.arg _ read,Env.put,Env.value,bind,Except.bind,pure,Except.pure]⟩
+  | .scalar dst (.boolXor i j) => do
+    let ⟨a,ha⟩ ← number s (.reg i)
+    let ⟨b,hb⟩ ← number s (.reg j)
+    let ⟨ok,h⟩ ← r.cmp .eq a b
+    return ⟨true,s.set! dst (.word (.lit (if ok then 0 else 1))),m,fun x => by
+      have eq : ((e x).number a == (e x).number b) = ok := h x
+      simp only [runOp,scalarResult,Env.arg _ ha,Env.arg _ hb,Env.put,Env.value,bind,Except.bind,pure,Except.pure,bne,eq]
+      cases ok <;> rfl⟩
+  | .scalar dst (.integer f lhs rhs) => do
+    if out : f.dst ≠ IntDomain.octet then
+      let ⟨a,ha⟩ ← number s lhs
+      let ⟨b,hb⟩ ← number s rhs
+      let ⟨v,hit⟩ ← r.integer? f a b
+      return ⟨v.isSome,v.elim s (fun n => s.set! dst (.word n)),m,fun x => by
+        cases v <;> simp only [Option.elim,Env.put,Env.value] <;>
+          simp [runOp,scalarResult,Env.integer _ ha,Env.integer _ hb,hit,bind,Except.bind,pure,Except.pure,integerValue,out,word]⟩
+    none
+  | _ => none
 
 /-- Check one local primitive using the symbolic inputs and library-specific facts. -/
 def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
@@ -157,14 +275,10 @@ def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
   | .clear i =>
     return ⟨true,s.set! i .vacant,m,fun _ => by simp only [runOp,Env.put,Env.value,pure,Except.pure]⟩
   | .move src dst =>
-    match h : s[src]? with
-    | some sym =>
-      if filled : known sym then
-        return ⟨true,(s.set! src .vacant).set! dst sym,m,fun x => by
-          obtain ⟨v,eq,got⟩ := live (e x) h filled
-          simp only [runOp,got,bind,Except.bind,pure,Except.pure,Env.put,eq]; rfl⟩
-      none
-    | none => none
+    let ⟨sym,h,filled⟩ ← occupied? s src
+    return ⟨true,(s.set! src .vacant).set! dst sym,m,fun x => by
+      obtain ⟨v,eq,got⟩ := live (e x) h filled
+      simp only [runOp,got,bind,Except.bind,pure,Except.pure,Env.put,eq]; rfl⟩
   | .drop i =>
     match h : s[i]? with
     | some (.word a) =>
@@ -172,7 +286,7 @@ def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
         have got : liveAt ((e x).slots s) i = .ok (.word ((e x).number a)) := (e x).live h rfl
         simp only [runOp,Env.put,got,release,Env.value,bind,Except.bind,pure,Except.pure]⟩
     | _ => r.primitive (.drop i) s m
-  | op => r.primitive op s m
+  | op => r.primitive op s m <|> r.scalar? op s m
 
 /-- Stop on a return, a chosen instruction, or a checked source boundary.
     The segment already relates this frame to the starting frame. -/
