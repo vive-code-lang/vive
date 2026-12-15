@@ -25,6 +25,7 @@ private theorem width_bound (p : Precision) : p.fractionBits ≤ 63 := by
 
 private theorem quotient (m : Nat) (e : Int) (a : Nat) (ok : e ≤ a) :
     m * 2^a / 2^((a:Int) - e).toNat = whole m e := by
+  rw [whole, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq]
   have powers : a + (-e).toNat = e.toNat + ((a:Int)-e).toNat := by omega
   calc
     _ = (m * 2^a * 2^(-e).toNat) / (2^((a:Int)-e).toNat * 2^(-e).toNat) :=
@@ -43,46 +44,17 @@ private theorem magnitude (v : Fields) (good : Valid p v) (fit : v.exponent ≤ 
   have shift : scale p v = ((max 1 v.exponent : Nat) : Int) - p.bias - p.fractionBits := rfl
   have frac := width_bound p
   have ok : scale p v ≤ ((63-p.fractionBits : Nat) : Int) := by rw [shift]; omega
-  rw [←quotient _ _ (63-p.fractionBits) ok]
   split
   · rename_i normal
+    rw [←quotient _ _ (63-p.fractionBits) ok]
     have nz : v.exponent ≠ 0 := by unfold distance at normal; omega
     have dist : (((63-p.fractionBits : Nat) : Int) - scale p v).toNat = distance p v := by
       rw [shift]; unfold distance
       omega
     simp [aligned,significand,nz,dist]
   · rename_i tiny
-    have shifts : 64 ≤ (((63-p.fractionBits : Nat) : Int) - scale p v).toNat := by
-      unfold distance at tiny
-      rw [shift]
-      omega
-    apply Eq.symm
-    apply Nat.div_eq_of_lt
-    have mag : significand p v < 2^(p.fractionBits+1) := by
-      have small := good.2
-      unfold significand Precision.unit at *
-      rw [Nat.pow_succ]
-      split <;> omega
-    calc
-      _ < 2^(p.fractionBits+1) * 2^(63-p.fractionBits) :=
-        Nat.mul_lt_mul_of_pos_right mag (Nat.two_pow_pos _)
-      _ = 2^64 := by rw [←Nat.pow_add]; congr 1; omega
-      _ ≤ _ := Nat.pow_le_pow_right (by decide) shifts
-
-private theorem too_big (p : Precision) (v : Fields) (high : p.bias.toNat + 63 < v.exponent) :
-    2^64 ≤ whole (significand p v) (scale p v) := by
-  have bias := (bias_bounds p).1
-  have shift : scale p v = ((max 1 v.exponent : Nat) : Int) - p.bias - p.fractionBits := rfl
-  have frac := width_bound p
-  have pos : 0 < scale p v := by rw [shift]; omega
-  have mag : 2^p.fractionBits ≤ significand p v := by
-    simp [significand,Precision.unit,show v.exponent ≠ 0 by omega]
-  unfold whole
-  rw [show (-scale p v).toNat = 0 by omega, Nat.pow_zero,Nat.div_one]
-  calc
-    _ ≤ 2^(p.fractionBits + (scale p v).toNat) := Nat.pow_le_pow_right (by decide) (by rw [shift]; omega)
-    _ = 2^p.fractionBits * 2^(scale p v).toNat := Nat.pow_add ..
-    _ ≤ _ := Nat.mul_le_mul_right _ mag
+    have small := Ambient.whole_below good (k := 0) (by unfold distance at tiny; omega)
+    omega
 
 def sign (p : Precision) := (signWeight p).toUInt64
 def unsigned (p : Precision) (raw : Raw p) := raw.toNat.toUInt64 &&& (sign p - 1)
@@ -268,7 +240,7 @@ theorem value_exact (valid : Representable d) (raw : Raw p)
   have high : v.exponent ≤ p.bias.toNat + 63 := by
     apply Classical.byContradiction
     intro h
-    have wide := too_big p v (by omega)
+    have wide := Ambient.whole_above (p := p) (v := v) (k := 63) (by omega)
     change 2^64 ≤ portion p v at wide
     have bound := interval d.rep
     unfold Representable at valid

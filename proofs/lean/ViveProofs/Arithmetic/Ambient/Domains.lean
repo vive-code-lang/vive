@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Ambient.Operands
+import Vive.Core.Reference.Primitive.Execution
+import ViveProofs.Arithmetic.Representation
 
 /-!
 # Exact domains of the ambient casts
@@ -7,8 +9,8 @@ import ViveProofs.Arithmetic.Ambient.Operands
 An invalid cast refuses before any host event. On valid inputs the
 environment can return a typed result with its accrued status. For
 truncation the numerical result always equals the integer part
-encoded as a word. The checked 32-bit and unsigned-word conversions
-of the loop model implement the same mathematical domains.
+encoded as a word. The lane model and checked Core scalar instruction
+agree for signed and unsigned 32-bit and 64-bit destinations.
 -/
 
 namespace ViveProofs.Arithmetic.Ambient
@@ -61,43 +63,25 @@ theorem truncate_range (p : Precision) (k : IntKind) (x : Raw p) :
     truncate? p k x = some v ↔ ∃ z, integral (decode p x) = some z ∧ k.contains z ∧ wire z = v := by
   simp [truncate?, Option.bind_eq_some]
 
-private theorem checked32 (signed : Bool) (z : Int) :
-    (do guard (fitsInt32 signed z); return wire z) =
-      (if (if signed then IntKind.i32 else .u32).contains z then some (wire z) else none) := by
-  cases signed <;> simp [IntKind.contains, IntKind.signed, IntKind.power, fitsInt32, guard] <;> split <;> rfl
-
-theorem int32_model (p : Precision) (signed : Bool) (x : Raw p) :
-    truncInt32? p signed x = truncate? p (if signed then .i32 else .u32) x := by
-  unfold truncInt32? truncate?
-  cases decode p x <;> try rfl
-  simp only [integral, whole, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq]
-  exact checked32 _ _
-
-theorem wire_nat (n : Nat) : wire (n : Int) = n.toUInt64 := by
-  apply UInt64.toNat_inj.mp
-  simp [wire, BitVec.toNat_ofInt]
-  rfl
-
-private theorem unsigned_model (q : Nat) (neg : Bool) :
-    (do guard ((!neg || q == 0) && q < UInt64.size); return q.toUInt64) =
-      (if IntKind.u64.contains (if neg then -(q : Int) else q)
-       then some (wire (if neg then -(q : Int) else q)) else none) := by
-  cases neg with
-  | false =>
-    have eq : IntKind.u64.contains (q : Int) ↔ q < UInt64.size := by
-      simp [IntKind.contains, IntKind.power, IntKind.signed, UInt64.size]; omega
-    simp [eq, wire_nat, guard]; split <;> rfl
-  | true =>
-    have eq : IntKind.u64.contains (-(q : Int)) ↔ q = 0 := by
-      simp [IntKind.contains, IntKind.power, IntKind.signed]; omega
-    by_cases z : q = 0
-    · subst q; rfl
-    · simp [eq, z, guard]
-
-theorem word_model (p : Precision) (x : Raw p) : truncWord? p x = truncate? p .u64 x := by
-  unfold truncWord? truncate?
-  cases decode p x <;> try rfl
-  simp only [integral, whole, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq]
-  exact unsigned_model _ _
+open Vive.Core (IntDomain IntRep intWord) in
+/-- Compare the two executable casts at the full destination interval. -/
+theorem truncate_reference (p : Precision) (k : IntKind) (x : Raw p) :
+    let d := IntDomain.full ⟨k.signed, if k.power ≤ 32 then .u32 else .u64⟩
+    truncate? p k x = Vive.Core.Reference.truncate? p d x := by
+  let d := IntDomain.full ⟨k.signed, if k.power ≤ 32 then .u32 else .u64⟩
+  have fit (n : Int) : d.contains n = true ↔ k.contains n := by
+    cases k <;> simp [d, IntKind.signed, IntKind.power, IntKind.contains, IntDomain.full,
+      IntDomain.contains, IntRep.lower, IntRep.upper, IntRep.bits,
+      Vive.Core.IR.WordWidth.bits] <;> omega
+  have low (n : Int) : wire n = intWord n := by
+    apply UInt64.toNat_inj.mp
+    change (BitVec.ofInt 64 n).toNat = _
+    rw [BitVec.toNat_ofInt, encode_nat, Int.natCast_pow]
+    rfl
+  change truncate? p k x = Vive.Core.Reference.truncate? p d x
+  simp only [truncate?, Vive.Core.Reference.truncate?]
+  cases integral (decode p x) with
+  | none => rfl
+  | some n => simp [guard, fit, low]; split <;> rfl
 
 end ViveProofs.Arithmetic.Ambient

@@ -18,12 +18,12 @@ inductive IntKind where
 
 namespace IntKind
 
-def signed : IntKind → Bool
+@[inline] def signed : IntKind → Bool
   | .i32 | .i64 => true
   | .u32 | .u64 => false
 
 /-- A signed integer uses one representation bit for the sign. -/
-def power : IntKind → Nat
+@[inline] def power : IntKind → Nat
   | .i32 => 31
   | .u32 => 32
   | .i64 => 63
@@ -43,10 +43,10 @@ def operand? (k : IntKind) (x : UInt64) : Option Int :=
 
 end IntKind
 
-def wire (n : Int) : UInt64 := UInt64.ofBitVec (BitVec.ofInt 64 n)
+def wire (n : Int) : UInt64 := n.toInt64.toUInt64
 
 /-- Discard the fractional magnitude of (−1)^s × m × 2^e. -/
-def whole (m : Nat) (e : Int) := m * 2^e.toNat / 2^(-e).toNat
+def whole (m : Nat) (e : Int) := (m <<< e.toNat) >>> (-e).toNat
 
 def integral : Number → Option Int
   | .finite s m e => some (if s then -(whole m e : Int) else whole m e)

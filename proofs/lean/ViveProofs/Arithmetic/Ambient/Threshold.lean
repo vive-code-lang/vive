@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.IEEE.Ambient.Integer
+import Vive.IEEE.TruncationBounds
 import ViveProofs.Arithmetic.Ambient.Rounding
 
 /-!
@@ -26,7 +26,7 @@ def endPoint (k : Nat) (inclusive : Bool) := 2 ^ k + if inclusive then 1 else 0
 private theorem bias_bound (p : Precision) : 1 < p.bias ∧ p.bias.toNat + 64 < p.special :=
   by cases p <;> decide
 
-private theorem whole_below (h : Valid p v) (lt : v.exponent < p.bias.toNat + k) :
+theorem whole_below (h : Valid p v) (lt : v.exponent < p.bias.toNat + k) :
     whole (significand p v) (scale p v) < 2 ^ k := by
   let m := significand p v
   let e := scale p v
@@ -38,14 +38,9 @@ private theorem whole_below (h : Valid p v) (lt : v.exponent < p.bias.toNat + k)
     change p.fractionBits + 1 + ((↑(max 1 v.exponent) : Int) - p.bias - p.fractionBits).toNat ≤
       k + (-((↑(max 1 v.exponent) : Int) - p.bias - p.fractionBits)).toNat
     omega
-  apply (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).mpr
-  calc
-    m * 2 ^ e.toNat < (2 * p.unit) * 2 ^ e.toNat := Nat.mul_lt_mul_of_pos_right bound (Nat.two_pow_pos _)
-    _ = 2 ^ (p.fractionBits + 1 + e.toNat) := by simp [Precision.unit, Nat.pow_add, Nat.mul_comm]
-    _ ≤ 2 ^ (k + (-e).toNat) := Nat.pow_le_pow_right (by decide) shift
-    _ = _ := Nat.pow_add ..
+  exact whole_lt bound shift
 
-private theorem whole_above (lt : p.bias.toNat + k < v.exponent) :
+theorem whole_above (lt : p.bias.toNat + k < v.exponent) :
     2 ^ (k+1) ≤ whole (significand p v) (scale p v) := by
   let m := significand p v
   let e := scale p v
@@ -55,6 +50,7 @@ private theorem whole_above (lt : p.bias.toNat + k < v.exponent) :
     change k+1 + (-((↑(max 1 v.exponent) : Int) - p.bias - p.fractionBits)).toNat ≤
       p.fractionBits + ((↑(max 1 v.exponent) : Int) - p.bias - p.fractionBits).toNat
     omega
+  rw [whole, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq]
   apply (Nat.le_div_iff_mul_le (Nat.two_pow_pos _)).mpr
   calc
     2 ^ (k+1) * 2 ^ (-e).toNat = 2 ^ (k+1 + (-e).toNat) := (Nat.pow_add ..).symm
@@ -73,7 +69,7 @@ private theorem whole_edge (eq : v.exponent = p.bias.toNat + k) :
   have times : p.unit * 2 ^ (k-f) = 2 ^ k * 2 ^ (f-k) := by
     change 2 ^ f * _ = _
     rw [← Nat.pow_add, ← Nat.pow_add, show f + (k-f) = k + (f-k) by omega]
-  simp only [whole, significand, if_neg (show v.exponent ≠ 0 by omega), norm,
+  simp only [whole, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, significand, if_neg (show v.exponent ≠ 0 by omega), norm,
     show ((k : Int) - f).toNat = k-f by omega,
     show (-((k : Int) - f)).toNat = f-k by omega, Nat.add_mul, times]
   rw [Nat.mul_comm (2^k), Nat.mul_add_div (Nat.two_pow_pos _)]
