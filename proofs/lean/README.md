@@ -244,9 +244,10 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   For a formed type, [`Substitution.ofChecked` and `ofRechecked`](ViveProofs/Packages/Loans/Layouts.lean) derive the layout, termination and scope facts from the Core checker.
   Type arguments must match the procedure’s arity and be scalar wherever a numeric parameter requires it.
   [`Loans.inferred`](ViveProofs/Packages/Loans/Graph.lean) equates the computed conditions with reachability in the reverse call graph.
-  [`Loans.Path.safe`](ViveProofs/Packages/Loans.lean) shows that any type-dependent shared loan reached through written whole-input calls
-  and declared reads under those substitutions stores no destination arena. Both compiler queries agree.
+  [`Loans.Path.safe`](ViveProofs/Packages/Loans.lean) shows that any type-dependent shared loan reached through whole-input calls,
+  provider callbacks and declared reads under those substitutions stores no destination arena. Both compiler queries agree.
   [`Path.typedCall` and `typedSafe`](ViveProofs/Packages/Loans/Instances.lean) derive the substitutions for calls and loans from Core admission and [instance authorization](ViveProofs/Packages/Resolution/Authorizations.lean).
+  `Path.typedCallback` uses the callback types bound by the source loader.
   For instances reached from ordinary roots, `Path.sourceSafe` derives authorization from `fromFiles`.
   Given the path and satisfied root conditions in the publication graph, the retained worker’s instantiated loan target contains no destination arena.
   [`Contracts.grants`](ViveProofs/Packages/Promises/Owners.lean) shows that any type arguments satisfying the pinned read conditions also satisfy the replacement’s read conditions.

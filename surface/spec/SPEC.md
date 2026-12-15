@@ -391,8 +391,8 @@ owner inputs reserved for an edit or a take. `bodyOwnerReads` lists
 conditional permissions. Each names a `position` and the type argument
 indices `withoutDestinations`. These arguments must contain no
 destination arena in storage. `bodyWithoutDestinations` lists the
-same restriction for mandatory reads in this body and its ordinary
-callees. A `null` index means the loan reaches a destination in fixed
+same restriction for mandatory reads in this body, its ordinary
+callees and its `via` callbacks under their bound type arguments. A `null` index means the loan reaches a destination in fixed
 storage. The frame and the choices for the actual type tuple still
 apply. If every choice grants the read unconditionally, the file API
 can omit its forwarding duty.

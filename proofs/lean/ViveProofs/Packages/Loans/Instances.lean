@@ -64,7 +64,7 @@ theorem Borrows.formed {p : Checked} (loan : Borrows q i ty)
 theorem Path.typedCall {p : Checked} {q : CheckedProc} {inst : ProcInstance}
     (path : Path p root actual (q.decl.name,i) inst.types)
     (checked : Vive.Core.check source_ = .ok p) (known : p.findProc? inst.name = some q)
-    (auth : Resolution.Authorized p inst q) (sent : Forwards q i dest ts) :
+    (auth : Resolution.Authorized p inst q) (sent : Written q i dest ts) :
     let next := ts.map (·.subst (q.decl.params.zip inst.types))
     ∃ target, p.findProc? dest.1 = some target ∧ next.length = target.decl.params.length ∧
       Path p root actual dest next := by
@@ -77,9 +77,21 @@ theorem Path.typedCall {p : Checked} {q : CheckedProc} {inst : ProcInstance}
   · obtain ⟨d,callee,application⟩ := h.1
     change (p.findProc? dest.1).map (·.decl) = some d at callee
     obtain ⟨target,found,rfl⟩ := Option.map_eq_some'.mp callee
-    exact ⟨target,found,by simpa using application.1,path.call member ⟨xs,ws,y,z,here,mode⟩ fun t ht =>
+    exact ⟨target,found,by simpa using application.1,path.call member (.inl ⟨xs,ws,y,z,here,mode⟩) fun t ht =>
       Substitution.ofAuthorized checked known auth (application.2.2.1 t ht)⟩
   · contradiction
+
+/-- A declared callback inherits the provider's type substitution. -/
+theorem Path.typedCallback {p : Checked} {q : CheckedProc} {inst : ProcInstance}
+    (path : Path p root actual (q.decl.name,none) inst.types)
+    (checked : Vive.Core.check source_ = .ok p) (callbacks : Resolution.CallbackTypes p)
+    (known : p.findProc? inst.name = some q) (auth : Resolution.Authorized p inst q)
+    (cb : q.decl.callback = some (n,ts)) :
+    Path p root actual (n,none) (ts.map (·.subst (q.decl.params.zip inst.types))) := by
+  have member := (findDecl?_member known).1
+  have types := callbacks q member (n,ts) (by simp [cb])
+  exact path.call member (.inr ⟨rfl,rfl,cb⟩) fun t ht =>
+    Substitution.ofAuthorized checked known auth (types t ht)
 
 /-- Admission supplies the shared loan's declared target. Authorization
     checks the tuple used to instantiate that target. -/

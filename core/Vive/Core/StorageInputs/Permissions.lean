@@ -47,14 +47,18 @@ def callers (layouts : Layouts) (p : Checked) (stop : String → Bool) : Std.Has
   p.procs.foldl (init := {}) fun index q =>
     let d := q.decl
     let slots := d.args.toArray
+    let call := fun (index : Std.HashMap Formal (List Caller)) n (ts : List Ty) args =>
+      if stop n then index else
+      let vars := ts.toArray.map fun t => deferredIndex fun _ => exposed layouts d t
+      let link := fun (out : Std.HashMap Formal (List Caller)) i j =>
+        out.alter (n,j) fun rows => some (((d.name,i),vars) :: rows.getD [])
+      Analysis.Indexed.foldl args (link index none none) fun out j arg =>
+        if (slots[arg]?).any (·.ty.owns) then link out (some arg) (some j) else out
+    -- A provider inherits mandatory reads from its callback. The header
+    -- supplies type arguments without a whole-input forwarding map.
+    let index := d.callback.elim index fun (n,ts) => call index n ts []
     q.code.foldl (init := index) fun index ins => match ins with
-      | .step (.call n ts args _) .. =>
-        if stop n then index else
-        let vars := ts.toArray.map fun t => deferredIndex fun _ => exposed layouts d t
-        let link := fun (out : Std.HashMap Formal (List Caller)) i j =>
-          out.alter (n,j) fun rows => some (((d.name,i),vars) :: rows.getD [])
-        Analysis.Indexed.foldl args (link index none none) fun out j arg =>
-          if (slots[arg]?).any (·.ty.owns) then link out (some arg) (some j) else out
+      | .step (.call n ts args _) .. => call index n ts args
       | _ => index
 
 def parameterLoans (p : Checked) (stop : String → Bool := fun _ => false) : Loans := Id.run do

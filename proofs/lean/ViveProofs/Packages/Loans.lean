@@ -169,14 +169,14 @@ theorem published_holds {p : Checked} (granted : g ∈ StorageInputs.permissions
   obtain ⟨i,hi,rfl⟩ := (published granted).mp hk
   exact opts i hi
 
-/-- Follow written calls, substituting their actual type arguments.
+/-- Follow calls and declared callbacks on their substituted arguments.
     At a declared read a mandatory condition applies to the input. -/
 inductive Path (p : Checked) (root : Key) (actual : List Ty) : Key → List Ty → Prop where
   | start : Path p root actual root actual
   | read (entry : Path p root actual (q.decl.name,none) args) (member : q ∈ p.procs)
       (declared : i ∈ q.decl.requiredReadOnly) : Path p root actual (q.decl.name,some i) args
   | call (entry : Path p root actual (q.decl.name,i) args) (member : q ∈ p.procs)
-      (written : Forwards q i dest ts)
+      (sent : Forwards q i dest ts)
       (types : ∀ ty ∈ ts, Substitution p.records q.decl args ty) :
       Path p root actual dest (ts.map (·.subst (q.decl.params.zip args)))
 

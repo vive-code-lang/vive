@@ -2,7 +2,7 @@
 import ViveProofs.Packages.Loans.Arguments
 import ViveProofs.Packages.Loans.Graph
 
-/-! A caller that meets its loan conditions passes suitable arguments to ordinary callees. -/
+/-! A caller that meets its loan conditions passes suitable arguments to callees and callbacks. -/
 namespace ViveProofs.Packages.Loans
 open Vive.Core Storage
 
@@ -14,9 +14,12 @@ def passes (d : Proc) (args : List Nat) : Option Nat → Option Nat → Prop
   | some i,some j => args[j]? = some i ∧ (d.args[i]?).any (·.ty.owns)
   | _,_ => False
 
-def Forwards (q : CheckedProc) (slot : Option Nat) (target : Key) (types : List Ty) :=
+def Written (q : CheckedProc) (slot : Option Nat) (target : Key) (types : List Ty) :=
   ∃ args flags yes no, .step (.call target.1 types args flags) yes no ∈ q.code.toList ∧
     passes q.decl args slot target.2
+
+def Forwards (q : CheckedProc) (slot : Option Nat) (target : Key) (types : List Ty) :=
+  Written q slot target types ∨ slot = none ∧ target.2 = none ∧ q.decl.callback = some (target.1,types)
 
 private theorem folded (items : List α) (f : β → α → β) (test : β → Prop) (hit : α → Prop)
     (ok : ∀ x s, test (f s x) ↔ test s ∨ hit x) (initial : β) :
@@ -97,16 +100,35 @@ private theorem emitted (d : Proc) (ins : Instr) (out : Edges) :
     · simp [h,enters]
   · simp
 
+private def callback (layouts : Std.HashMap String Record) (stop : String → Bool) (d : Proc) (out : Edges) :=
+  d.callback.elim out fun (n,ts) => if stop n then out else enter d n [] (arguments layouts d ts) out
+
+private def receives (layouts : Std.HashMap String Record) (stop : String → Bool)
+    (d : Proc) (target : Key) (row : Caller) :=
+  match d.callback with
+  | some (n,ts) => !stop n ∧ target = (n,none) ∧ row = ((d.name,none),arguments layouts d ts)
+  | none => False
+
+private theorem received (d : Proc) (out : Edges) :
+    row ∈ (callback layouts stop d out).getD target [] ↔
+      row ∈ out.getD target [] ∨ receives layouts stop d target row := by
+  unfold callback receives
+  cases cb : d.callback with
+  | none => simp
+  | some pair =>
+    obtain ⟨n,ts⟩ := pair
+    cases h : stop n <;> simp [h,enter,Vive.Analysis.Indexed.foldl,linked]
+
 private def body (layouts : Std.HashMap String Record) (stop : String → Bool) (out : Edges) (q : CheckedProc) :=
-  q.code.foldl (step layouts stop q.decl) out
+  q.code.foldl (step layouts stop q.decl) (callback layouts stop q.decl out)
 
 private theorem body_emits (q : CheckedProc) (out : Edges) :
     row ∈ (body layouts stop out q).getD target [] ↔
-      row ∈ out.getD target [] ∨ ∃ i ∈ q.code.toList, emits layouts stop q.decl target row i := by
+      row ∈ out.getD target [] ∨ receives layouts stop q.decl target row ∨
+        ∃ i ∈ q.code.toList, emits layouts stop q.decl target row i := by
   unfold body
-  rw [← Array.foldl_toList]
-  exact folded q.code.toList (step layouts stop q.decl)
-    (fun e => row ∈ e.getD target []) _ (emitted q.decl) out
+  rw [← Array.foldl_toList, folded q.code.toList (step layouts stop q.decl)
+    (fun e => row ∈ e.getD target []) _ (emitted q.decl),received,or_assoc]
 
 theorem caller {p : Checked} (member : q ∈ p.procs) (call : Forwards q i target ts)
     (follow : stop target.1 = false) :
@@ -114,8 +136,13 @@ theorem caller {p : Checked} (member : q ∈ p.procs) (call : Forwards q i targe
   let row : Caller := ((q.decl.name,i),arguments layouts q.decl ts)
   change row ∈ (p.procs.foldl (body layouts stop) {}).getD target []
   apply (folded p.procs (body layouts stop) (fun e => row ∈ e.getD target []) _ body_emits {}).mpr
-  obtain ⟨args,flags,yes,no,site,pass⟩ := call
-  exact .inr ⟨q,member,_,site,by simp [emits,follow]; exact ⟨i,pass,rfl⟩⟩
+  refine .inr ⟨q,member,?_⟩
+  rcases call with ⟨args,flags,yes,no,site,pass⟩ | ⟨rfl,role,cb⟩
+  · exact .inr ⟨_,site,by simp [emits,follow]; exact ⟨i,pass,rfl⟩⟩
+  · left
+    unfold receives
+    rw [cb]
+    exact ⟨by simp [follow],Prod.ext rfl role,rfl⟩
 
 def Holds (p : Checked) (args : List Ty) (key : Key) :=
   Satisfies p.records args ((StorageInputs.parameterLoans p).getD key [])

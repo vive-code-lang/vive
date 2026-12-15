@@ -443,6 +443,43 @@ end
         invoke(lib, error="via.requires now needs")
 
 
+def callback_reads(work):
+    # The callback keeps its C signature when its private scratch type changes.
+    # The read preserves Empty, so case consumes m even when T has no disposer.
+    source = """variant Maybe<T> = Empty | Full data:T
+proc inspect<T>(read m:Maybe<T>) ok = err =
+  locals r:ref<Maybe<T>>
+  ref.local r m
+  drop r
+  return ok
+end
+proc visit<T> in row:ref<word> value?:word ok = value err =
+  locals m:Maybe<T>
+  inject m Empty
+  call inspect<T> m -> clear clear
+clear:
+  case m Empty -> done clear
+done:
+  ref.word value row
+  return ok
+end
+extern c noescape fn request<T>(row:&word) -> value:word = visit_row via visit<word>
+pub fn hold<T>(n:word):word => request<T>(&n)?
+"""
+    lib = package(work, "driver", source)
+    app = package(work, "observer", """import driver as p
+pub fn watch(n:word):word => p.hold<destinations<word>>(n)?
+""", "driver")
+    invoke(app)
+    baseline = invoke(lib, "contract", "--entry", "hold")
+    (lib / "lib.vive").write_text(source.replace("via visit<word>", "via visit<T>"))
+    invoke(app, error="requires edit")
+    (lib / "api.json").write_text(json.dumps(baseline))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(lib, error="hold.requires now needs")
+
+
 def export_promises(work):
     # No caller instantiates T. An edit can strengthen the open obligation
     # even when the result slots and present-day specializations agree.
@@ -1737,4 +1774,4 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports, forwarded_role, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        policy_diamond, open_receiver, private_fault, owner_promises, export_promises, exposed_frame, review_shapes)
+        policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, export_promises, exposed_frame, review_shapes)

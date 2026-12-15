@@ -4597,7 +4597,8 @@ no destination arena. The [proof guide](../../proofs/lean/README.md)
 describes the assumptions and the boundary with method dispatch.
 
 An explicit `read` inside a generic worker or a private helper can require
-this restriction on every call that uses that body. Look for `{"withoutDestinations":1}` in
+this restriction on every call that uses that body. A C driver with
+`via visit<U>` also inherits the mandatory reads of `visit` at type `U`. Look for `{"withoutDestinations":1}` in
 `requires`, including when the public frame accepts an editable owner.
 A `null` index means the loan already reaches a destination in fixed
 storage, so no choice of type arguments can satisfy that read. A binding
