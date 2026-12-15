@@ -61,40 +61,32 @@ theorem ConcreteImage.prune_workers (image : ConcreteImage)
   cases done
   exact ⟨rfl, rfl, rfl, kept⟩
 
-theorem lowerInstances_prune (done : lowerInstances p entry all keep roots = .ok result) :
-    (keep = true ∧ result.1 = p) ∨
-      ∃ wanted image checked edits, ConcreteImage.build p entry all wanted = .ok image ∧
-        image.recheck = .ok checked ∧ result.2 = image.named ∧
-        image.prune {checked with residentEdits := edits} entry roots = .ok result.1 := by
+theorem lowerInstances_prune (done : lowerInstances p entry all roots = .ok result) :
+    ∃ wanted image checked edits, requests p all = .ok wanted ∧
+      ConcreteImage.build p entry all wanted = .ok image ∧
+      image.recheck = .ok checked ∧ result.2 = image.named ∧
+      image.prune {checked with residentEdits := edits} entry roots = .ok result.1 := by
   unfold lowerInstances at done
-  obtain ⟨requests, _, done⟩ := bind_ok done
-  by_cases reuse : (keep && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty)) = true
-  all_goals simp only [reuse, ↓reduceIte, pure_bind] at done
-  · cases done
-    simp only [Bool.and_eq_true] at reuse
-    exact .inl ⟨reuse.1.1.1, rfl⟩
+  obtain ⟨_, req, done⟩ := bind_ok done
   obtain ⟨image, built, done⟩ := bind_ok done
   obtain ⟨checked, accepted, done⟩ := bind_ok done
-  right
   cases edits : p.residentEdits.isEmpty <;> simp only [edits, Bool.false_eq_true, ↓reduceIte] at done
   all_goals
     repeat' first
       | solve
         | obtain ⟨f, h, done⟩ := bind_ok done
           cases done
-          exact ⟨_,image,checked,_,built,accepted,rfl,h⟩
+          exact ⟨_,image,checked,_,req,built,accepted,rfl,h⟩
       | obtain ⟨_, _, done⟩ := bind_ok done
       | contradiction
       | split at done
 
-theorem lowerInstances_build (done : lowerInstances p entry all keep roots = .ok result) :
-    (keep = true ∧ result.1 = p) ∨
-      ∃ wanted image checked, ConcreteImage.build p entry all wanted = .ok image ∧
-        image.recheck = .ok checked ∧ Pruned checked result.1 := by
-  rcases lowerInstances_prune done with kept | ⟨rs,img,q,_,built,rechecked,_,prune⟩
-  · exact .inl kept
+theorem lowerInstances_build (done : lowerInstances p entry all roots = .ok result) :
+    ∃ wanted image checked, ConcreteImage.build p entry all wanted = .ok image ∧
+      image.recheck = .ok checked ∧ Pruned checked result.1 := by
+  obtain ⟨rs,img,q,_,_,built,rechecked,_,prune⟩ := lowerInstances_prune done
   have selected := img.prune_workers prune
-  exact .inr ⟨rs,img,q,built,rechecked,selected⟩
+  exact ⟨rs,img,q,built,rechecked,selected⟩
 
 theorem lowerKeys_build (done : lowerKeys p name = .ok graph) :
     ∃ all wanted image checked, ConcreteImage.build p name all wanted = .ok image ∧
@@ -102,8 +94,6 @@ theorem lowerKeys_build (done : lowerKeys p name = .ok graph) :
   obtain ⟨all, _, done⟩ := bind_ok done
   obtain ⟨_, made, eq⟩ := bind_ok done
   cases eq
-  rcases lowerInstances_build made with ⟨impossible, _⟩ | h
-  · contradiction
-  · exact ⟨all, h⟩
+  exact ⟨all, lowerInstances_build made⟩
 
 end Vive.Core.KeyLower

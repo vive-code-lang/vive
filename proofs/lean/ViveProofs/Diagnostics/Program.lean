@@ -14,7 +14,7 @@ open Vive.Core Reference Reference.Machine Vive.Compiler.Correspondence
 /-- Keep the instance names returned by the host runner's actual
     specialization. `Report.host` identifies its graph projection. -/
 def lowerKeysNamed (p : Checked) (name : String) := do
-  KeyLower.lowerInstances p name (← KeyLower.concreteInstances p name) false
+  KeyLower.lowerInstances p name (← KeyLower.concreteInstances p name)
 
 structure Report (files : Vive.Source.Files) (root : String) where
   input : Checked

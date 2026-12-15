@@ -106,12 +106,11 @@ private theorem pruned (image : ConcreteImage)
   cases done
   exact visible.workers search
 
-theorem lowered_inventory (h : KeyLower.lowerInstances p entry all false others = .ok (graph,named))
+theorem lowered_inventory (h : KeyLower.lowerInstances p entry all others = .ok (graph,named))
     (unique : all.Nodup) (available : ∀ n ∈ others, concrete n ∈ all) :
     named.map Prod.fst = all ∧ (named.map Prod.snd).Nodup ∧
       workerName named entry = entry ∧ Workers graph (translated named (entry::others)) := by
-  rcases lowerInstances_prune h with ⟨bad,_⟩ | ⟨_,img,_,_,made,_,eq,done⟩
-  · contradiction
+  obtain ⟨_,img,_,_,_,made,_,eq,done⟩ := lowerInstances_prune h
   change named = img.named at eq
   subst named
   obtain ⟨names,first⟩ := original_instances made

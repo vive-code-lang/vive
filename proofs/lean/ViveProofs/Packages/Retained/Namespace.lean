@@ -131,8 +131,7 @@ private theorem local_instance {p : Checked} (run : p.specializeRoots roots = .o
     cases src with
     | some _ => cases run; exact ⟨_,.inl ⟨rfl,rfl⟩⟩
     | none =>
-      rcases lowerInstances_prune run with ⟨bad,_⟩|⟨_,img,z,_,make_,read,names,cut⟩
-      · contradiction
+      obtain ⟨_,img,z,_,_,make_,read,names,cut⟩ := lowerInstances_prune run
       have all_ := img.prune_workers cut
       have members : Pruned z graph := ⟨all_.1,all_.2.1,all_.2.2.1,all_.2.2.2⟩
       obtain ⟨i,inside⟩ := pruned make_ read members mem ok

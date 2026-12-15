@@ -23,14 +23,13 @@ theorem ConcreteImage.prune_records (image : ConcreteImage)
     (done : image.prune checked entry roots = .ok graph) : graph.records = checked.records :=
   (image.prune_workers done).1
 
-theorem lowerInstances_records (done : lowerInstances p entry all keep roots = .ok result) :
+theorem lowerInstances_records (done : lowerInstances p entry all roots = .ok result) :
     result.1.records.Perm p.records := by
-  rcases lowerInstances_build done with ⟨_, eq⟩ | ⟨_, _, _, built, accepted, pruned⟩
-  · rw [eq]
-  · have perm := ConcreteImage.recheck_records accepted
-    rw [ConcreteImage.build_records built] at perm
-    rw [pruned.1]
-    exact perm
+  obtain ⟨_,_,_,built,accepted,pruned⟩ := lowerInstances_build done
+  have perm := ConcreteImage.recheck_records accepted
+  rw [ConcreteImage.build_records built] at perm
+  rw [pruned.1]
+  exact perm
 
 theorem Rescoped.literals (scope : Rescoped a b) (known : ByteLiterals.Declared data a) : ByteLiterals.Declared data b := by
   induction scope with
@@ -50,8 +49,13 @@ order can change, preserving the full layout and nominal name of each record. -/
 theorem lowerKeys_records (done : lowerKeys p name keep = .ok graph) : graph.records.Perm p.records := by
   unfold lowerKeys at done
   obtain ⟨_, _, done⟩ := bind_ok done
-  obtain ⟨_, made, eq⟩ := bind_ok done
-  cases eq
+  split at done <;> obtain ⟨_, made, eq⟩ := bind_ok done <;> cases eq
+  · obtain ⟨maybe,reused,done⟩ := bind_ok made
+    cases maybe with
+    | some g =>
+      cases done
+      rw [(KeyLower.sourceGraphWith_results reused).1]
+    | none => exact KeyLower.lowerInstances_records done
   exact KeyLower.lowerInstances_records made
 
 /-- Every emitted literal descriptor indexes its complete original data. -/
@@ -82,7 +86,7 @@ theorem Checked.reachableNamed_forced (made : Checked.reachableNamed p name = .o
   cases maybe with
   | some _ => cases done; contradiction
   | none =>
-    change KeyLower.lowerInstances p name all false = .ok (graph,names) at done
+    change KeyLower.lowerInstances p name all = .ok (graph,names) at done
     simp [lowerKeys, KeyLower.concreteInstances, found, done, bind, Except.bind, pure, Except.pure]
 
 theorem Checked.reachableNamed_records (made : Checked.reachableNamed p name = .ok (graph, names)) :

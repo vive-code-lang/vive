@@ -82,8 +82,8 @@ private theorem permitted (a b : Result ConcreteImage) (order : a.map data = b.m
 /-- Reconstruction supplies the same concrete program to the checker.
     It receives equal key requests, private names and resident edits. -/
 theorem generated (tokens : Headers p) (all : List ProcInstance) :
-    lowerInstances (graph p) entry all false rest = lowerInstances p entry all false rest := by
-  simp only [lowerInstances,needed,method,Bool.false_and,Bool.false_eq_true,↓reduceIte,pure_bind]
+    lowerInstances (graph p) entry all rest = lowerInstances p entry all rest := by
+  simp only [lowerInstances,needed,method]
   congr 1
   funext req
   apply permitted _ _ (rebuilt tokens all)
@@ -94,6 +94,6 @@ theorem generated (tokens : Headers p) (all : List ProcInstance) :
   simp only [ConcreteImage.prune,ConcreteImage.named,InstanceNames.lookup,checked,named,keys,priv]
 
 theorem lower (tokens : Headers p) (entry : String) : lowerKeys (graph p) entry = lowerKeys p entry := by
-  simp only [lowerKeys,concrete,generated tokens]
+  simp only [lowerKeys,Bool.false_eq_true,↓reduceIte,concrete,generated tokens]
 
 end ViveProofs.Packages.Codec.Select

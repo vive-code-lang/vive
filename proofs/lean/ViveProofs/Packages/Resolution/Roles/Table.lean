@@ -57,8 +57,7 @@ theorem generated {p : Checked} (source : CheckedForms p)
       left;refine ⟨?_,rfl⟩
       rw [which]
     | none =>
-      rcases lowerInstances_build more with ⟨bad,_⟩|⟨want,img,checked_,made,again,cut⟩
-      · contradiction
+      obtain ⟨want,img,checked_,made,again,cut⟩ := lowerInstances_build more
       exact .inr (cut.2.2.1.trans (recheck source made again))
 
 theorem files_specialized (read_ : Vive.Compiler.fromFiles files_ = .ok p)

@@ -152,8 +152,7 @@ theorem forced_ports (ran : lowerKeys p root = .ok g) (found : p.findProc? root 
   obtain ⟨all,known,run⟩ := bind_ok ran
   obtain ⟨output,made,done⟩ := bind_ok run
   cases done
-  rcases lowerInstances_build made with ⟨bad,_⟩|⟨_,img,_,built,again,cut⟩
-  · contradiction
+  obtain ⟨_,img,_,built,again,cut⟩ := lowerInstances_build made
   obtain ⟨empty,in_⟩ := concrete_root known original
   obtain ⟨d,mem,stable⟩ := build_target built in_ original local_ empty plain
   exact (rechecked_entry img again mem stable cut picked).2

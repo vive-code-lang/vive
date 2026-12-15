@@ -39,4 +39,4 @@ lake env lean --run bench/tabulate/Reference.lean
 
 The [source checks](check.py) exercise admission and diagnostics. The [native checks](native.py) compare emitted tables with the corresponding procedures, and the [literal checks](literals.py) exercise direct row declarations. Each script exits 0 after its comparisons.
 
-The [Lean initializer fixture](Reference.lean) checks a derived hash that borrows its input, shared evaluation and the first failing row for each kind of error.
+The [Lean initializer fixture](Reference.lean) checks a helper that compares a word with itself, a derived hash that borrows its input, shared evaluation and the first failing row for each kind of error.

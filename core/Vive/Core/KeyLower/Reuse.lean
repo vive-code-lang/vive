@@ -144,8 +144,6 @@ theorem reachableNamed_origin (ok : Checked.reachableNamed p entry = .ok (graph,
   cases maybe with
   | some original => cases done; exact .inl reused
   | none =>
-    rcases lowerInstances_build done with ⟨bad, _⟩ | h
-    · contradiction
-    · exact .inr h
+    exact .inr (lowerInstances_build done)
 
 end Vive.Core.KeyLower

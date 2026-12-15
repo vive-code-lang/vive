@@ -264,8 +264,7 @@ private theorem inventory (run : lowerKeys p name = .ok graph) :
   obtain ⟨all,_,run⟩ := Result.bind_ok run
   obtain ⟨_,made,eq⟩ := Result.bind_ok run
   cases eq
-  rcases lowerInstances_prune made with ⟨bad,_⟩ | ⟨_,img,base,_,built,ok,_,pruned⟩
-  · contradiction
+  obtain ⟨_,img,base,_,_,built,ok,_,pruned⟩ := lowerInstances_prune made
   obtain ⟨roots,workers⟩ := Instances.prune_inventory pruned
   exact ⟨roots,workers,WorkerLookup.pruned pruned⟩
 

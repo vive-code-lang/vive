@@ -13,12 +13,11 @@ open KeyLower
 def selected (s : NamedGraph) : NamedGraph := if s.2.isEmpty then (graph s.1,[]) else s
 
 private theorem emitted (none_ : sourceGraph? p all = .ok none) :
-    (lowerInstances p n all false others).map selected = lowerInstances p n all false others := by
-  cases h : lowerInstances p n all false others with
+    (lowerInstances p n all others).map selected = lowerInstances p n all others := by
+  cases h : lowerInstances p n all others with
   | error _ => rfl
   | ok s =>
-    rcases lowerInstances_prune h with ⟨bad,_⟩ | ⟨_,img,_,_,made,_,eq,_⟩
-    · contradiction
+    obtain ⟨_,img,_,_,_,made,_,eq,_⟩ := lowerInstances_prune h
     have used : s.2.map Prod.fst = all := by rw [eq,ConcreteImage.build_names made,workerNames_instances]
     have named : ¬s.2.isEmpty := by
       intro blank
@@ -31,7 +30,7 @@ private theorem emitted (none_ : sourceGraph? p all = .ok none) :
 
 private def choose (p : Checked) (entry : String) (rest : List String) (all : List ProcInstance) : Result NamedGraph := do
   if let some g ← sourceGraph? p all then return (g,[])
-  lowerInstances p entry all false rest
+  lowerInstances p entry all rest
 
 private theorem chosen (tokens : Headers p) (all : List ProcInstance) :
     choose (graph p) entry rest all = (choose p entry rest all).map selected := by

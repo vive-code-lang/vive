@@ -25,10 +25,9 @@ def KeyLower.ConcreteImage.prune (image : KeyLower.ConcreteImage) (checked : Che
   return {checked with procs}
 
 def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
-    (keepConcrete : Bool) (otherRoots : List String := []) (lookup : SourceLookup p := .indexed p) :
+    (otherRoots : List String := []) (lookup : SourceLookup p := .indexed p) :
     Result NamedGraph := do
   let requests ← KeyLower.requests p all lookup
-  if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return (p, [])
   let image ← KeyLower.ConcreteImage.build p entry all requests lookup
   let named := image.named
   let keyName := image.keyName
@@ -50,17 +49,21 @@ def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInsta
       if faulty.contains op then throw "borrowed key operation can fault"
   return (← image.prune checked entry otherRoots, named)
 
-/-- Specialize the entry's reachable instances and derive ordinary checked
-    key procedures. A reference caller can keep executable source bodies. -/
-def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
-  return (← KeyLower.lowerInstances p entry (← concreteInstances p entry) keepConcrete).1
-
 /-- Reuse every selected source body or specialize and check the whole link. -/
 def KeyLower.selectInstances (p : Checked) (lookup : SourceLookup p)
     (reuse : CheckedProc → Bool) (all : List ProcInstance) (entry : String) (others : List String := []) :
     Result NamedGraph := do
   if let some graph ← sourceGraphWith p lookup.val reuse all then return (graph,[])
-  lowerInstances p entry all false others lookup
+  lowerInstances p entry all others lookup
+
+/-- Specialize a concrete reference entry. Table evaluation can keep a
+    closed graph of ordinary instructions, including the table declaration. -/
+def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
+  let all ← concreteInstances p entry
+  let graph ← if keepConcrete then
+    KeyLower.selectInstances p (.indexed p) (KeyLower.ordinaryCode p) all entry
+    else KeyLower.lowerInstances p entry all
+  return graph.1
 
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when

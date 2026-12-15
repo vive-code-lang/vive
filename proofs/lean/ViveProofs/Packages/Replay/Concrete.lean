@@ -71,9 +71,9 @@ theorem resident {named : Names} (within : Within (named.map Prod.fst) reads) (r
         simp [Except.toOption,Option.bind,pure,Except.pure,found]
 
 theorem generated (cover : Instances.Covers p start all) (within : Within all reads) :
-    lowerInstances p entry all false roots = lowerInstances q entry all false roots := by
+    lowerInstances p entry all roots = lowerInstances q entry all roots := by
   unfold lowerInstances
-  simp only [Bool.false_and,Bool.false_eq_true,↓reduceIte,pure_bind,←h.requests within]
+  rw [←h.requests within]
   apply bind_same
   intro req _
   simp only [←h.image cover within]

@@ -103,9 +103,7 @@ theorem paths {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
     cases chosen with
     | some _ => cases ran; exact .inr (.inl ⟨all,rfl,kept⟩)
     | none =>
-      rcases lowerInstances_build ran with ⟨bad,_⟩|h
-      · contradiction
-      exact .inr (.inr ⟨root,all,h⟩)
+      exact .inr (.inr ⟨root,all,lowerInstances_build ran⟩)
 
 theorem stages {p : Checked} (ran : p.specializeRoots roots = .ok (g,named)) :
     g.procs = [] ∨ (∃ all, sourceGraph? p all = .ok (some g)) ∨

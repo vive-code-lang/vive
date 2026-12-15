@@ -17,27 +17,11 @@ structure Recheck (input : Checked) (root : String) (instances : List ProcInstan
   graph : Checked
   accepted : image.recheck = .ok graph
 
-theorem instances (done : KeyLower.lowerInstances p root all false extra = .ok result) :
+theorem instances (done : KeyLower.lowerInstances p root all extra = .ok result) :
     ∃ s : Recheck p root all, s.image.named = result.2 ∧ Retains s.graph.procs result.1.procs := by
-  unfold KeyLower.lowerInstances at done
-  obtain ⟨keys,req,done⟩ := Result.bind_ok done
-  simp only [Bool.false_and,Bool.false_eq_true,ite_false,pure_bind] at done
-  obtain ⟨image,built,done⟩ := Result.bind_ok done
-  obtain ⟨graph,accepted,done⟩ := Result.bind_ok done
-  refine ⟨⟨keys,req,image,built,graph,accepted⟩,?_⟩
-  have finish (g t : Checked) (ran : image.prune g root extra = .ok t) (same : g.procs = graph.procs) :
-      Retains graph.procs t.procs := by rw [← same]; exact pruned ran
-  cases edits : p.residentEdits.isEmpty <;> simp only [edits,Bool.false_eq_true,↓reduceIte] at done
-  all_goals
-    repeat' first
-      | solve
-        | obtain ⟨t,ran,done⟩ := Result.bind_ok done
-          have facts := finish _ t ran rfl
-          cases done
-          exact ⟨rfl,facts⟩
-      | obtain ⟨_,_,done⟩ := Result.bind_ok done
-      | split at done
-      | dsimp only at done
+  obtain ⟨keys,img,g,_,req,built,accepted,names,cut⟩ := KeyLower.lowerInstances_prune done
+  have kept := pruned cut
+  exact ⟨⟨keys,req,img,built,g,accepted⟩,names.symm,kept⟩
 
 theorem keys (done : lowerKeys p root = .ok target) :
     ∃ all, KeyLower.concreteInstances p root = .ok all ∧

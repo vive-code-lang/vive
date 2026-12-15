@@ -94,8 +94,7 @@ theorem selected_names {p : Checked}
     cases source with
     | some graph => cases run; exact reused_names keep (instances_exact chosen).1
     | none =>
-      rcases lowerInstances_prune run with ⟨bad,_⟩|⟨_,_,_,_,made,read,_,prune⟩
-      · contradiction
+      obtain ⟨_,_,_,_,_,made,read,_,prune⟩ := lowerInstances_prune run
       have calls := rechecked_calls made read
       exact pruned_names prune calls
 
@@ -106,8 +105,7 @@ theorem lowered_names (run : lowerKeys p root = .ok g) :
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   obtain ⟨_,made,run⟩ := Result.bind_ok run
   cases run
-  rcases lowerInstances_prune made with ⟨bad,_⟩|⟨_,_,_,_,built,read,_,prune⟩
-  · contradiction
+  obtain ⟨_,_,_,_,_,built,read,_,prune⟩ := lowerInstances_prune made
   have calls := rechecked_calls built read
   exact pruned_names prune calls
 

@@ -32,8 +32,7 @@ theorem specialized_grants (origin : Capabilities.Source p) (selected : p.specia
   split at selected
   · cases selected
     exact origin.selected (fun _ h => ((KeyLower.sourceGraph_workers used).2.2 _ h).1)
-  rcases KeyLower.lowerInstances_build selected with ⟨bad,_⟩ | ⟨_,_,_,_,accepted,pruned⟩
-  · contradiction
+  obtain ⟨_,_,_,_,accepted,pruned⟩ := KeyLower.lowerInstances_build selected
   exact Capabilities.Source.pruned accepted pruned
 
 end ViveProofs.Typing.Producer

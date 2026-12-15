@@ -31,8 +31,12 @@ private theorem sameLeafExecution (p q : Checked) (a b : CheckedProc) (policy : 
         all_goals simp [Reference.Machine.exec, Reference.Machine.advance, ← same, read, ih]
 
 private def program := r#"proc square in x:word ok = err =
+  value.eq x x -> same impossible
+same:
   mul x x x
   return ok
+impossible:
+  return err
 end
 proc allocating in x:word ok = err =
   locals child:owner

@@ -59,8 +59,7 @@ theorem specialized {p : Checked} (ran : p.specializeRoots roots = .ok (graph,na
     cases origin with
     | some _ => cases ran; exact (reused kept).1
     | none =>
-      rcases lowerInstances_prune ran with ⟨bad,_⟩ | ⟨_,_,_,_,_,_,_,done⟩
-      · contradiction
+      obtain ⟨_,_,_,_,_,_,_,_,done⟩ := lowerInstances_prune ran
       exact pruned done
 
 theorem prepared {p : Checked} (ran : p.prepareRoots root = .ok (graph,named)) : Exact graph := by

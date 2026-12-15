@@ -40,10 +40,9 @@ theorem Profile.rechecked {img : KeyLower.ConcreteImage} (h : Separate img.progr
   obtain ⟨_,ready,rfl⟩ := img.recheck_prepared run
   exact .prepared ready h
 
-theorem Profile.lowered (h : Profile p.records) (run : KeyLower.lowerInstances p entry all keep extra = .ok result) :
+theorem Profile.lowered (h : Profile p.records) (run : KeyLower.lowerInstances p entry all extra = .ok result) :
     Profile result.1.records := by
-  rcases KeyLower.lowerInstances_build run with ⟨_,eq_⟩|⟨_,_,_,build_,checked_,cut⟩
-  · rw [eq_];exact h
+  obtain ⟨_,_,_,build_,checked_,cut⟩ := KeyLower.lowerInstances_build run
   rw [cut.1]
   exact .rechecked (by rw [KeyLower.ConcreteImage.build_records build_];exact h.products) checked_
 

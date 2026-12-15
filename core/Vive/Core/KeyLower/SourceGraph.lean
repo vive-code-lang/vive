@@ -32,13 +32,18 @@ theorem SourceLookup.eq_indexed (lookup : SourceLookup p) : lookup = .indexed p 
   | .step (.relateRefs relation _ key _) .. => some (.ofRef relation, key)
   | _ => none
 
+/-- Reuse requires resolving every key operation and method call.
+    Reflexive equality needs a jump even without a key worker. -/
+abbrev ordinaryCode (p : Checked) (proc : CheckedProc) : Bool :=
+  !proc.code.any fun ins => (keyOperand? ins).isSome || match ins with
+    | .step (.call n ..) .. => (p.methods.lookup n).isSome
+    | _ => false
+
 /-- Checked value inputs already have their private copy slots and entry copies. -/
 def reusableBody (p : Checked) (proc : CheckedProc) : Bool :=
   let d := proc.decl
   d.params.isEmpty && d.callback.all (·.2.isEmpty) && d.byteMap.isNone && d.tabulate.isNone &&
-    !proc.code.any fun ins => (keyOperand? ins).isSome || match ins with
-      | .step (.call n ..) .. => (p.methods.lookup n).isSome
-      | _ => false
+    ordinaryCode p proc
 
 /-- Stop at the first specialized instance or lookup error. Only after
     selecting all bodies in discovery order do we inspect their control flow. -/

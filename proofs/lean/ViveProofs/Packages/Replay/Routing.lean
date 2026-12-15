@@ -13,7 +13,7 @@ include h
 
 theorem reuse : reusableBody p = reusableBody q := by
   funext d
-  unfold reusableBody
+  unfold reusableBody ordinaryCode
   rw [h.methods]
 
 theorem source (within : Within all reads) : sourceGraph? p all = sourceGraph? q all := by

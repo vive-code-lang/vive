@@ -5193,7 +5193,9 @@ Both forms admit integers, booleans, copyable records and fixed arrays
 of these values throughout the concrete call graph. A helper can borrow
 an integral value by shared reference. The only input to the initializer
 is the index, and a table row cannot contain a reference. Both forms
-use the same count and fuel bounds.
+use the same count and fuel bounds. Structural key operations in the
+initializer and its helpers are lowered before evaluating any row.
+This includes [comparing a value with itself](../bench/tabulate/Reference.lean).
 
 The [table emitter](../Vive/Core/Tabulate.lean) runs the initializer on
 each index from zero through `count - 1`. Each row starts with fresh

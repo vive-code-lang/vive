@@ -38,8 +38,7 @@ theorem selection {p : Checked} (done : p.specializeRoots ns = .ok (g,named)) :
       have recs := congrArg Checked.records eq
       exact .inl ⟨recs,rfl⟩
     | none =>
-      rcases KeyLower.lowerInstances_prune done with ⟨no,_⟩|⟨_,img,_,_,_,checked,_,prune⟩
-      · contradiction
+      obtain ⟨_,img,_,_,_,_,checked,_,prune⟩ := KeyLower.lowerInstances_prune done
       have same := img.prune_records prune
       right
       rw [same]
