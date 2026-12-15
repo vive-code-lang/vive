@@ -18,8 +18,8 @@ def get (w : World) (f : Frame) (x : Nat) : Option Datum := do
 
 /-- Find the first declaration without rebuilding the frame's variable list. -/
 def Frame.declared? (f : Frame) (i : Nat) :=
-  let find := fun (vs : Mapped.Body.Vars) => Id.run <| vs.findM? (·.slot == i)
-  ((find f.fn.proc.params).or (find f.fn.proc.locals)).map (·.ty)
+  let find := Mapped.Body.Vars.slot?
+  ((find f.fn.proc.params i).or (find f.fn.proc.locals i)).map (·.ty)
 
 @[simp] theorem Frame.declared_eq (f : Frame) (i : Nat) : f.declared? i = f.vars.type? i := by
   simp [Frame.declared?,Frame.vars_eq,Scalar.Worker.vars,Mapped.Body.Vars.type?,Mapped.Body.Vars.slot?,List.findM?_id,Id.run]
