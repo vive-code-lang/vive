@@ -32,21 +32,21 @@ private def cleanup (k : Kind d) (op : Op) (f : Frame) (m) : Option (Adapter.Eff
   | false,.stop,.drop i,1 => if h : f.object? i=some .orig then some (discard false f h) else none
   | _,_,_,_ => none
 
-private def hashFrame (d : Bool) (v : Slot) := #[if d then obj .key else obj .held,v]
-private def hashCall (c : Hash.Certificate d p q K) : Summary (live K d) p (entry (live K d) q (hashFrame d zero)) 0 :=
-  ⟨true,hashFrame d (reg .hash),0,c.cost,false,fun x => by
+private def hashFrame (v : Slot) := #[obj .key,v]
+private def hashCall (c : Hash.Certificate p q K) : Summary (live K d) p (entry (live K d) q (hashFrame .vacant)) 0 :=
+  ⟨true,hashFrame (reg .hash),0,c.cost,false,fun x => by
     have h := c.executes ⟨x.val.key,x.val.src.staged d,x.val.src.policy⟩
     have eq : (live K d x).units=Key.work x.val.key := by
       change charge x.val.todo.head?.join = _
       rw [x.val.word_ (picked x)];rfl
     dsimp only; rw [eq]
-    cases d <;> exact h,by intro h; contradiction⟩
+    exact h,by intro h; contradiction⟩
 section
 variable [Hash.Select K]
 private def worker (p : Checked) : (k : Kind d) → Summarize (scan K k) p
   | .word => fun q f m => do
-    if h : f=hashFrame d zero ∧ m=0 then
-      let c ← Hash.Select.read? (K:=K) d p q
+    if h : f=hashFrame .vacant ∧ m=0 then
+      let c ← Hash.Select.read? (K:=K) p q
       return h.1 ▸ h.2 ▸ hashCall c
     none
   | _ => fun _ _ _ => none
@@ -65,14 +65,14 @@ end
 abbrev Worker (p : Checked) (proc : CheckedProc) (K : Type := UInt64) [Key K] :=
   Implementation (spec (K:=K)) p proc
 private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-private theorem run (c : Flow.Proof (scheme K).invariant p q) (vac : VacantLocals q 12) (x : Input K) :
+private theorem run (c : Flow.Proof (scheme K).invariant p q) (vac : VacantLocals q 15) (x : Input K) :
     (spec x).runs p q ((price c.rate).bound (work x.t.slots)) := by
   have eq : c.rate*(scheme K).invariant.potential (entered x) = (price c.rate).bound (work x.t.slots) := by
     change c.rate*(work x.t.slots+2)=c.rate*2+c.rate*work x.t.slots
     rw [Nat.mul_add,Nat.add_comm]
   rw [←eq,Call.runs,Machine.frame,entry_vacant_locals vac]; exact c.runs (entered x)
 def raw? [Hash.Select K] (p : Checked) (proc : CheckedProc) : Option (Worker p proc K) := do
-  if h : VacantLocals proc 12 then
+  if h : VacantLocals proc 15 then
     let c ← (checker (K:=K) p).certify? proc
     return ⟨price c.rate,run c h⟩
   none

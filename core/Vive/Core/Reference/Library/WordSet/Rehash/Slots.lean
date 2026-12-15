@@ -57,15 +57,15 @@ def full (row dir m t f : Slot) : Frame := #[row,dir,m,t,f,reg .cap]
 def input := full (obj .old) (obj .orig) (reg .oldMask) (reg .top) (reg .free)
 def finish (d : Bool) := full (obj (if d then .src else .cells)) (obj .dir) (reg .mask)
   (if d then reg .top else reg .j) (if d then reg .free else zero)
-def pc (d : Bool) := if d then 12 else 30
+def pc (d : Bool) := if d then 12 else 31
 def frame (d : Bool) (saved : Nat → α) (src orig m t f n cells dir mask dirs i j : α) :=
   #[src,orig,m,t,f,n,if d then saved 6 else cells,dir,mask,saved 9,saved 10,saved 11,
-    dirs,i,if d then saved 14 else j,saved 15,saved 16,saved 17]
+    dirs,i,if d then saved 14 else j,saved 15,saved 16,saved 17,saved 18,saved 19,saved 20]
 def mid (d : Bool) (source rows directory : Obj) (i j : Slot) (memory : Nat) : Flow.Site Frame Nat :=
   ⟨pc d,frame d .saved (obj source) (obj .orig) (reg .oldMask) (reg .top) (reg .free) (reg .cap)
     (obj rows) (obj directory) (reg .mask) (reg .dirs) i j,memory⟩
 def site : Phase → Flow.Site Frame Nat
-  | .enter _ => ⟨0,input.enter 12,0⟩
+  | .enter _ => ⟨0,input.enter 15,0⟩
   | .visit d _ => mid d .src .cells .dir (reg .i) (reg .j) 0
 def target : Phase → Flow.Target Frame Nat
   | .enter .keep => .done ⟨true,input,0⟩

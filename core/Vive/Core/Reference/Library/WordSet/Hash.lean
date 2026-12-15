@@ -4,11 +4,11 @@ import Vive.Core.Reference.Library.WordDeque.Image
 import Vive.Core.Reference.Library.Adapter.Formula.Reader
 import Vive.Core.Reference.Library.Adapter.Structure
 
-/-! The same resident can be hashed by value or through a loan.
-    Its digest selects a chain and its length bounds the fold. -/
+/-! Every chain lookup and rehash borrows its key. Word placement
+    uses the final mixer directly. -/
 namespace Vive.Core.Reference.Library.WordSet
 
-def hash (key : UInt64) : UInt64 := Vive.Collections.mixKey (Digest.update Digest.seed key)
+abbrev hash := Vive.Collections.mixKey
 
 class Key (K : Type) extends WordDeque.Resident K where
   digest : K → UInt64
@@ -25,8 +25,7 @@ namespace Hash
 open Adapter
 abbrev Term := Formula Unit
 def key : Term := .var ()
-def result : Term :=
-  Digest.finish (Formula.binary .mul (Formula.lit Digest.seed ^^^ key) 1099511628211)
+def result : Term := Digest.finish key
 theorem formula (w : UInt64) : result.eval (fun _ => w)=hash w := rfl
 
 structure Input (K : Type := UInt64) where
@@ -34,16 +33,13 @@ structure Input (K : Type := UInt64) where
   m : Memory
   policy : RunPolicy
 variable {K : Type} [Key K]
-def frame (ref : Bool) (w : K) (h : UInt64) : Slots :=
-  let v := WordDeque.Resident.value w
-  #[some (if ref then .reference v else v),word h]
-def spec (ref : Bool) (x : Input K) : Call :=
-  ⟨frame ref x.w 0,x.m,x.policy,Key.work x.w,true,frame ref x.w (Key.digest x.w),x.m⟩
+def spec (x : Input K) : Call :=
+  let arg := some (.reference (WordDeque.Resident.value x.w))
+  ⟨#[arg,none],x.m,x.policy,Key.work x.w,true,#[arg,word (Key.digest x.w)],x.m⟩
 
-abbrev Obj := Payload Term Unit
-private def arg (ref : Bool) : Obj := if ref then .ref (.word (.ref key)) else .word (.ref key)
-private def pat (ref : Bool) : Pattern Term Obj :=
-  ⟨#[(arg ref).symbol,.word (.lit 0)],true,#[(arg ref).symbol,.word (.ref result)],0⟩
+private def pat : Pattern Term (Payload Term Unit) :=
+  let arg := Symbol.object (.ref (.word (.ref key)))
+  ⟨#[arg,.vacant],true,#[arg,.word (.ref result)],0⟩
 private def values (x : Input) : Env Unit Unit where
   scalar _ := x.w
   object _ := .word 0
@@ -52,23 +48,17 @@ private def values (x : Input) : Env Unit Unit where
 private def env (x : Input) := Formula.adapt (values x)
 private def worker (p : Checked) : Reader (World.structured env) p where
   primitive := structured? env
-  calculate op a b :=
-    let n := Formula.binary op (Formula.get a) (Formula.get b)
-    some ⟨n.asNumber,fun x => by
-      change op.eval ((env x).number a) ((env x).number b) = (env x).number n.asNumber
-      rw [env,Formula.asNumber_eq,Formula.eval_apply,Formula.number,Formula.number]⟩
+  calculate := Formula.calculate values
 
-abbrev Certificate (r : Bool) (p : Checked) (q : CheckedProc) (K : Type := UInt64) [Key K] :=
-  Implementation (spec (K:=K) r) p q
+abbrev Certificate (p : Checked) (q : CheckedProc) (K : Type := UInt64) [Key K] :=
+  Implementation (spec (K:=K)) p q
 class Select (K : Type) [Key K] where
-  read? : ∀ r p q, Option (Certificate r p q K)
+  read? : ∀ p q, Option (Certificate p q K)
 
-def raw? (r : Bool) (p : Checked) (q : CheckedProc) : Option (Certificate r p q) := do
-  let c ← (worker p).check q (pat r).args (pat r).out true
-  return ⟨c.cost,fun x => by
-    have h := c.executes x
-    cases r <;> exact h⟩
-instance : Select UInt64 where read? := raw?
+instance : Select UInt64 where
+  read? p q := do
+    let c ← (worker p).check q pat.args pat.out true
+    return ⟨c.cost,fun x => c.executes x⟩
 
 end Hash
 

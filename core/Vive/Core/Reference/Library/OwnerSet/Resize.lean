@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.OwnerSet.Hash
+import Vive.Core.Reference.Library.OwnerSet.Model
 import Vive.Core.Reference.Library.WordSet.Rehash.Model
 
 /-! Rebuilding the directory preserves resident order, contents

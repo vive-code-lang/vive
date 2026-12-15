@@ -64,6 +64,13 @@ def payload? (k : Kind d) (op : Op) (f : Frame) (m) : Option (Adapter.Effect (sc
   | false,.word,.stake j p i =>
     if h : f.object? j=some .src ∧ f.number? p=some (.ref .i) then
       some ⟨true,(f.set! j (obj .taken)).set! i (obj .held),m,fun x => take x h.1 h.2⟩ else none
+  | _,.word,.endLoans loans => some ⟨true,f.clear loans,m,fun _ => by
+      simp only [runOp,Env.clear,pure,Except.pure];rfl⟩
+  | false,.word,.borrow i j ⟨false,[]⟩ =>
+    if h : f.object? j=some .held then
+      some ⟨true,f.set! i (obj .key),m,fun x => by
+        simp only [runOp,readPlace,readRoot,(live K false x).held h,Env.put,bind,Except.bind,pure,Except.pure]
+        rfl⟩ else none
   | false,.word,.sput j p i =>
     if h : f.object? j=some .cells ∧ f.number? p=some (.ref .j) ∧ f[i]?=some (obj .held) then
       some ⟨true,(f.set! i .vacant).set! j (obj .put),m,fun x => put x h.1 h.2.1 h.2.2⟩ else none

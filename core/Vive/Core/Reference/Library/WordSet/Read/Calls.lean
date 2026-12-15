@@ -11,15 +11,15 @@ private def loans (p i item : Slot) :=
   #[val true (.atom .old),val true (.atom .dir),reg .mask,key true,reg .hash,p,i,item]
 def findIn := loans .vacant .vacant .vacant
 def findOut (b : Bool) := loans (reg .ptr) (opts b (reg .idx)) (opts b (held true))
-def hashIn (r : Bool) := #[key r,lit 0]
-def hashOut (r : Bool) := #[key r,reg .hash]
+def hashIn := #[key true,.vacant]
+def hashOut := #[key true,reg .hash]
 
-private def hashCall (c : Hash.Certificate v p q K) (b) : Summary (world K b) p (entry (world K b) q (hashIn v)) 0 :=
-  ⟨true,hashOut v,0,c.cost,false,fun x => by
+private def hashCall (c : Hash.Certificate p q K) (b) : Summary (world K b) p (entry (world K b) q hashIn) 0 :=
+  ⟨true,hashOut,0,c.cost,false,fun x => by
     let a : Hash.Input K := ⟨x.val.query,x.val.mem,x.val.policy⟩
     have enough : Key.work x.val.query ≤ x.val.work := Nat.le_add_right ..
     have h := (c.executes a).extend (c.cost.mono enough)
-    cases v <;> exact h,by intro n; contradiction⟩
+    exact h,by intro n; contradiction⟩
 theorem render (x : Input b K) : (Find.spec x.val).out=(world K b x).slots (findOut b) := by
   change Find.args x.val (word (predWord x.val)) (Find.argIndex x.val.index) (Find.loan x.val x.val.index)=_
   cases b
@@ -40,10 +40,9 @@ def worker [Hash.Select K] [Find.Compare K] (p : Checked) (b : Bool) : Summarize
   if h : f=findIn ∧ m=0 then
     let c ← Find.raw? (K:=K) p q
     return h.1 ▸ h.2 ▸ findCall c b
-  for ref in [true,false] do
-    if h : f=hashIn ref ∧ m=0 then
-      let c ← Hash.Select.read? (K:=K) ref p q
-      return h.1 ▸ h.2 ▸ hashCall c b
+  if h : f=hashIn ∧ m=0 then
+    let c ← Hash.Select.read? (K:=K) p q
+    return h.1 ▸ h.2 ▸ hashCall c b
   none
 
 end Vive.Core.Reference.Library.WordSet.Read

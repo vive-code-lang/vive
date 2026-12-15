@@ -1,3 +1,4 @@
+import std.hash_words (SplitMix64)
 import std.hash_table_storage (chained_capacity_for, chained_capacity_grow, chained_storage)
 import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes)
 import std.sparse_clear (sparse_clear)
@@ -11,19 +12,19 @@ pub opaque record HashSet<K> cells:slots<K> meta:owner mask top free:word
 
 places: word
 
-pub proc set_init<K>(set?:HashSet<K>, reserve) -> set
-  let cells:slots<K>, meta:owner, cap, mask, top, free
+places left right set:HashSet<K>
+places iter:HashSetAlgebra<K> cursor:HashSetCursor<K>
+places drain:HashSetDrain<K> scan:HashSetFilter<K> probe:HashSetProbe<K>
+places item key stored:K meta:owner query:&K cells:slots<K>
+
+pub proc set_init<K> set? reserve -> set
+  let cells meta cap mask top free
   cap = 0
   invoke chained_capacity_for cap reserve ?
   invoke chained_storage cells meta cap mask?
   free = top = 0
   pack set ..
   return
-
-places left right set:HashSet<K>
-places iter:HashSetAlgebra<K> cursor:HashSetCursor<K>
-places drain:HashSetDrain<K> scan:HashSetFilter<K> probe:HashSetProbe<K>
-places item key stored:K meta:owner query:&K cells:slots<K>
 
 namespace set
   pub fn len<K> &set -> n => set.cells.len
@@ -47,6 +48,16 @@ fragment ProbeChain syntax matches place pred place resident place cells place m
 
 namespace set
   arithmetic wrapping
+  fn digest<K:key> query:&K -> hash ! hash
+    ref.hash hash query
+
+  # A word enters the final mix directly. The low bits select the chain.
+  fn word_digest query:&word -> hash ! hash
+    let shifted
+    expand SplitMix64 query hash shifted
+
+  bind set_digest<word> set_word_digest
+
   # Lookup cannot resume until all directory heads have been cleared.
   fn zero_heads edit meta, mask
     dirs := mask + 1
@@ -104,7 +115,7 @@ namespace set
       i = 0
       while i < top
         if !try slots.borrow(resident, cells, i) then fault()
-        ref.hash hash resident
+        hash = digest(resident)
         drop(resident)
         if !try link(edit nextmeta,newmask dirs hash i) then fault()
         i++
@@ -119,7 +130,7 @@ namespace set
     out = i = 0
     while i < top
       if try slots.take(cells, i, key)
-        value.hash hash key
+        hash = digest(&key)
         if !try slots.put(fresh, out, key) then fault()
         if !try link(edit nextmeta,newmask dirs hash out) then fault()
         out++
@@ -174,15 +185,13 @@ namespace set
 
   pub fn try_insert<K> edit set take key ! key
     with edit set as ..
-      let hash
-      value.hash hash key
+      hash := digest(&key)
       if try invoke find(.., query: key) fail
       invoke insert_at .. key ?
 
   pub fn insert_if_absent<K> edit set take item -> inserted ! item
     with edit set as ..
-      let hash
-      value.hash hash item
+      hash := digest(&item)
       if try invoke find(.., query: item)
         drop item
         return 0
@@ -192,8 +201,7 @@ namespace set
   # Replacement keeps the chain link and transfers the displaced resident.
   pub fn replace<K> edit set take key -> displaced:Option<K> ! key
     with edit set as ..
-      let hash
-      value.hash hash key
+      hash := digest(&key)
       if try invoke find(.., query: key)
         slots.take cells idx old ?
         if !try slots.put(cells, idx, key) then fault()
@@ -369,8 +377,7 @@ namespace set
 
   fn lookup<K> &set query -> pred idx, key:&K@set
     invoke parts(set cells meta mask)?
-    let hash
-    ref.hash hash query
+    hash := digest(query)
     if try invoke find(.., key) return
     drop(pred)
     fail

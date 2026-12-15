@@ -10,13 +10,13 @@ namespace Vive.Core.Reference.Library.WordSet.Write
 variable {K : Type} [Key K] [QueryKey K] [DecidableEq K]
 
 open Adapter
-private def pair (n : Slot) := #[atom .offer,n]
-private def hashCall (c : Hash.Certificate false p q K) (k : Path true) :
-    Summary (env K k) p (entry (env K k) q (pair (lit 0))) 0 :=
+private def keyRef : Slot := .object (.ref (.atom .offer))
+private def pair (n : Slot) := #[keyRef,n]
+private def hashCall (c : Hash.Certificate p q K) (k : Path true) :
+    Summary (env K k) p (entry (env K k) q (pair .vacant)) 0 :=
   ⟨true,pair (reg .hash),0,c.cost,false,fun x =>
     (c.executes ⟨x.val.query,x.val.mem,x.val.policy⟩).extend
       (c.cost.mono (Nat.le_trans (Nat.le_add_right ..) (Nat.le_max_left ..))),by intro no;contradiction⟩
-private def keyRef : Slot := .object (.ref (.atom .offer))
 private def findFrame (p i r : Slot) :=
   #[.object (.ref (.atom (.row false))),.object (.ref (.atom (.dir false))),
     reg (.mask false),keyRef,reg .hash,p,i,r]
@@ -39,8 +39,8 @@ private def lookup [Hash.Select K] [Find.Compare K] (p : Checked) (k : Path true
   if h : f=findIn ∧ m=0 then
     let c ← Find.raw? (K:=K) p q
     return h.1 ▸ h.2 ▸ search c k
-  if h : f=pair (lit 0) ∧ m=0 then
-    let c ← Hash.Select.read? (K:=K) false p q
+  if h : f=pair .vacant ∧ m=0 then
+    let c ← Hash.Select.read? (K:=K) p q
     return h.1 ▸ h.2 ▸ hashCall c k
   none
 

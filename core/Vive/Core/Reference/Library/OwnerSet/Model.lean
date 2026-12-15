@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordSet.Find
-import Vive.Core.Reference.Library.ContentKey.Operations
+import Vive.Core.Reference.Library.OwnerKey.Hash
 
 /-! Equal contents route to the same bucket. Resolving a query to
     the resident identity preserves the predecessor and slot index. -/
@@ -16,6 +16,11 @@ instance : WordSet.Key K where
   value := stored
   digest := digest
   work := units
+
+instance [Operations K] [DecidableEq Instr] : WordSet.Hash.Select K where
+  read? p q := do
+    let c ← OwnerKey.Hash.certify? (K:=K) p q
+    return ⟨c.cost,fun x => c.executes ⟨x.w,x.policy,x.m⟩⟩
 
 abbrev Table (K := OwnerKey.Key) [ContentKey K] [Inhabited K] := WordSet.Table K
 namespace Table
