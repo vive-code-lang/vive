@@ -11486,3 +11486,5 @@ Interface review at `a817efb01ab2505034eec04a2b1b6ece1a5deb02`: Reviewed catalog
 Interface review at `676121850c5929da6400e16b0bac965fdb9a62d6`: Reviewed draft 512 catalog migration, editor links, exported column body selection and optional proofs for loan backing and integer order.
 
 Interface review at `18b679efcaba96439677d7bec9173221af52fc24`: Reviewed draft 512 public column keys, grouped refusal outputs, collection claims, inactive reads and the aggregate and callback migrations.
+
+Interface review at `1cc81a13bdf410449d09099bce03e7385a65e960`: Reviewed qualified namespace calls, catalog counts, contextual argument recovery, inactive handoffs, byte and collection claims and the accompanying declaration and storage proofs.
