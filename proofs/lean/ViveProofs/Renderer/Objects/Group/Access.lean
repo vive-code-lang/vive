@@ -101,6 +101,31 @@ private theorem fixed (known : fixedCell q op) (ran : runOp policy s m op = .ok 
     all_goals simp_all [resident]; omega
   · cases effect; rfl
 
+open FrameOccupancy.Composition in
+/-- On refusal the frame is unchanged. Its typed slice bounds therefore
+    also apply to the index selected by the preceding length guard. -/
+theorem borrowed (prior : Reference.History p policy q init pc s)
+    (ins : q.code[pc]? = some (.step op y n)) (ran : runOp policy s m op = .ok out)
+    (typed : Typed.Active p root notes policy q init dst out.slots)
+    (hit : knownBorrow q (ElementCheck.sites q) pc op) : out.ok := by
+  rcases hit with hit | ⟨hit,kind⟩
+  · exact ElementCheck.selected prior.toRaw hit ins ran
+  unfold sliceCell at kind
+  split at kind <;> try contradiction
+  rename_i d src idx
+  split at kind <;> try contradiction
+  rename_i elem shape
+  obtain ⟨j,v,_,_,effect⟩ := resident_effect ran
+  cases found : resident v j.toNat <;> simp only [found] at effect
+  · cases effect
+    apply ElementCheck.selected_borrow prior.toRaw hit ins ran
+    intro cells lo hi live
+    have h := (typed.physical.slot src).typed _ (source_slot live)
+    simp only [Core.Typing.env,Core.Typing.Env.ty,Core.Typing.Env.slot,List.getElem?_toArray,shape,layout] at h
+    cases h with
+    | slice _ bounds => exact bounds.2
+  · cases effect; rfl
+
 private theorem castEdge (h : totalCast op)
     (ran : runOp policy s m (.scalar d (.integer op x y)) = .ok out) : out.ok = true := by
   have fits (w) : op.dst.contains (op.src.decode w) := by
@@ -146,7 +171,7 @@ theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p r
     · split at yes <;> simp_all
     · simp [fixed cell ran typed] at yes
     · rw [cells.get.property] at hit
-      simp [ElementCheck.selected prior.toRaw hit ins ran] at yes
+      simp [borrowed prior ins ran typed hit] at yes
     have good := succeeds kind (Renderer.Views.Group.positionOnPath plan found saved (.lift prior) size pos)
       (Renderer.Views.Group.narrowOnPath plan (.lift prior) fit) ran backed
     simp [good] at yes

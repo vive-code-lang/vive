@@ -19,7 +19,7 @@ theorem callee (im : Image p root sym unit) (caller : f ∈ im.all) (vis : ProcF
   | single _ h _ => have := supported h; contradiction
   | field h _ => cases h
   | numeric _ _ _ _ step_ => have := step_.writes; contradiction
-  | array _ _ _ h => cases h
+  | array _ _ _ _ h => cases h
   | access _ h _ => cases h
   | atom _ h => have := Objects.allowed h; contradiction
   | call f mem path _ => exact ⟨f,mem,rfl,rfl⟩

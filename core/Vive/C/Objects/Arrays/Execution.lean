@@ -103,7 +103,7 @@ def Action.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : M
         let v ← e.descriptor s
         pure (if i < v.length then some (Machine.Datum.descriptor ⟨v.region,v.position i e.width,1⟩) else none)
     match ← request with
-    | none => return ⟨n,s,m⟩
+    | none => n.map fun pc => ⟨pc,s,m⟩
     | some q => Locals.write s m dst q y
   | .octets dst e idx l y n => do
     let i ← (Machine.env vars s base).word idx
@@ -129,7 +129,7 @@ theorem Action.heap {b : Action} (h : b.eval vars s outer base m = some f) : f.h
     · exact Locals.write_kept tail
   case item =>
     split at tail
-    · cases tail; rfl
+    · obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp tail; rfl
     · exact Locals.write_kept tail
   case octets =>
     dsimp only at tail
@@ -156,7 +156,7 @@ theorem item_incoming (kind : e.count = none) (source : s[e.source.slot]? = some
     (idx : (Machine.env vars s base).word x = some i) :
     (Action.item dst e x y n).eval vars s outer base m =
       if i < v.length then Locals.write s m dst (.descriptor ⟨v.region,v.position i e.width,1⟩) y
-      else some ⟨n,s,m⟩ := by
+      else n.map fun pc => ⟨pc,s,m⟩ := by
   by_cases hit : i < v.length <;>
     simp [Action.eval,Elements.fetch,Elements.descriptor,kind,source,idx,guard,hit]
 

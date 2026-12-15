@@ -29,7 +29,7 @@ inductive Rule (reg : Registry) (ctx : Scope) : Core.Op → String → String �
       (start : ctx.words.arg first = some a) (len : ctx.words.arg count = some b) :
       Rule reg ctx (.openSlice i e.source.slot first count) y n (.sequence (.window i e a b y n))
   | item (shape : ElementsOf reg ctx e t) (out : ctx.kind i = .incoming t true) (idx : ctx.words.arg j = some a) :
-      Rule reg ctx (.borrowCell i e.source.slot j) y n (.sequence (.item i e a y n))
+      Rule reg ctx (.borrowCell i e.source.slot j) y n (.sequence (.item i e a y (some n)))
   | copy {x : Source} {place : PlacePath} (via : x.indirect) (ref_ : place.indirect) (from_ : ctx.kind x.slot = .incoming s true)
       (path : Path s place.fieldsRev.reverse t x.offset) (out : ctx.kind i = Locals.target t) (room : i < ctx.vars.length) :
       Rule reg ctx (.scalar i (.project x.slot place)) y n (.copy i x t.layout.size (stage t) y)
@@ -42,7 +42,7 @@ def localRule (reg : Registry) (ctx : Scope) (y n : String) :
       if shape : ctx.kind i = .incoming t false ∧ ctx.words.arg first = some a ∧ ctx.words.arg len = some b then
         return ⟨by obtain ⟨rfl,rfl,rfl,rfl⟩ := h; exact .window kind shape.1 shape.2.1 shape.2.2⟩
     none
-  | .borrowCell d s j, .sequence (.item i e a yes no) => do
+  | .borrowCell d s j, .sequence (.item i e a yes (some no)) => do
     let ⟨t,kind⟩ ← elements reg ctx e
     if h : d = i ∧ s = e.source.slot ∧ yes = y ∧ no = n then
       if shape : ctx.kind i = .incoming t true ∧ ctx.words.arg j = some a then

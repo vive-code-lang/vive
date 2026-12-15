@@ -37,10 +37,17 @@ def fixedCell (q : CheckedProc) : Core.Op → Bool
 abbrev knownCell (sites : Array (Option ElementCheck.Claim)) (pc : Nat) :=
   sites[pc]?.join = some (.tested true)
 
+def sliceCell (q : CheckedProc) : Core.Op → Bool
+  | .borrowCell _ src _ => ((q.decl.slots[src]?.getD default).ty matches .slice _)
+  | _ => false
+
+abbrev knownBorrow (q : CheckedProc) (sites : Array (Option ElementCheck.Claim)) (pc : Nat) (op : Core.Op) :=
+  knownCell sites pc ∨ (sites[pc]?.join = some .within ∧ sliceCell q op)
+
 abbrev CellSites (q : CheckedProc) := Thunk { sites // sites = ElementCheck.sites q }
 
 abbrev ensured (plan : AccessPlan p root q) (cells : CellSites q) (pc : Nat) (op : Core.Op) :=
-  fixedCell q op ∨ ((op matches .borrowCell ..) ∧ knownCell cells.get.val pc) ∨
+  fixedCell q op ∨ ((op matches .borrowCell ..) ∧ knownBorrow q cells.get.val pc op) ∨
     (op matches .byteLoad .. | .byteStore ..) ∧ plan.position pc op ∧ plan.fits pc op
 
 abbrev totalCast (op : IntOp) :=

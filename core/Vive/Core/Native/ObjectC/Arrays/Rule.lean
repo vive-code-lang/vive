@@ -49,13 +49,13 @@ inductive Rule (reg : C.Objects.Declarations.Registry) (ctx : Scope) : Core.Op �
   | incomingItem {e : Elements} (physical : ABI.Physical reg e.element t)
       (src : ctx.kind e.source.slot = .external e.source.slot t ∨ ctx.kind e.source.slot = .section t)
       (kind : e.count = none) (width : e.width = t.layout.size) (out : ctx.kind i = .element t)
-      (index_ : ctx.words.arg j = some a) :
-      Rule reg ctx (.borrowCell i e.source.slot j) y n (.item i e a y n)
+      (index_ : ctx.words.arg j = some a) (edge : no = some n ∨ no = none) :
+      Rule reg ctx (.borrowCell i e.source.slot j) y n (.item i e a y no)
   | window {e : Elements} (shape : Matches reg ctx e t) (out : ctx.kind i = .slice t)
       (start : ctx.words.arg first = some a) (length : ctx.words.arg len = some b) :
       Rule reg ctx (.openSlice i e.source.slot first len) y n (.window i e a b y n)
   | item {e : Elements} (shape : Matches reg ctx e t) (out : ctx.kind i = .reference t) (index_ : ctx.words.arg j = some a) :
-      Rule reg ctx (.borrowCell i e.source.slot j) y n (.item i e a y n)
+      Rule reg ctx (.borrowCell i e.source.slot j) y n (.item i e a y (some n))
   | octets {e : Elements} (shape : Matches reg ctx e (.scalar .octet)) (slice : e.count = none)
       (dst : ctx.address i = some d) (index_ : ctx.words.arg j = some a) :
       Rule reg ctx (.octetLoad i e.source.slot j l) y n (.octets d e a l y n)
@@ -93,20 +93,20 @@ def inspect (reg : C.Objects.Declarations.Registry) (ctx : Scope) (y n : String)
       else none
     else none
   | .borrowCell d s j, .item i e a yes no => do
-    if h : d = i ∧ s = e.source.slot ∧ yes = y ∧ no = n ∧ ctx.words.arg j = some a then
+    if h : d = i ∧ s = e.source.slot ∧ yes = y ∧ (no = some n ∨ no = none) ∧ ctx.words.arg j = some a then
       match dest : ctx.kind i with
       | .element t =>
         let actual ← ABI.physical reg e.element t
         if via : (ctx.kind e.source.slot = .external e.source.slot t ∨ ctx.kind e.source.slot = .section t) ∧
             e.count = none ∧ e.width = t.layout.size then
           return ⟨by
-            obtain ⟨rfl,rfl,rfl,rfl,arg⟩ := h
-            exact .incomingItem actual.down via.1 via.2.1 via.2.2 dest arg⟩
+            obtain ⟨rfl,rfl,rfl,edge,arg⟩ := h
+            exact .incomingItem actual.down via.1 via.2.1 via.2.2 dest arg edge⟩
         none
       | _ =>
         let ⟨t,kind⟩ ← matchElements reg ctx e
-        if shape : ctx.kind i = .reference t then
-          return ⟨by obtain ⟨rfl,rfl,rfl,rfl,arg⟩ := h; exact .item kind shape arg⟩
+        if shape : ctx.kind i = .reference t ∧ no = some n then
+          return ⟨by obtain ⟨rfl,rfl,rfl,_,arg⟩ := h; rw [shape.2]; exact .item kind shape.1 arg⟩
         none
     else none
   | .octetLoad d s j l,.octets dst e a layout yes no => do

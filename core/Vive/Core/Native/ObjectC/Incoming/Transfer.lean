@@ -45,7 +45,7 @@ theorem opening {count : Arg} (st : State ctx p base m s c) (shape : ElementsOf 
 theorem selecting (st : State ctx p base m s c) (shape : ElementsOf reg ctx e t)
     (dst_ : ctx.kind dst = .incoming t true) (arg : ctx.words.arg idx = some x)
     (ran : runOp policy s m (.borrowCell dst e.source.slot idx) = .ok out) :
-    Follows ctx p base m c (.sequence (.item dst e x y n)) out y n := by
+    Follows ctx p base m c (.sequence (.item dst e x y (some n))) out y n := by
   obtain ⟨j,got,tail⟩ := Result.bind_ok ran
   obtain ⟨_,live,_⟩ := Result.bind_ok tail
   obtain ⟨d,cells,source,read,view⟩ := Ready.range st.ready shape.type_ live

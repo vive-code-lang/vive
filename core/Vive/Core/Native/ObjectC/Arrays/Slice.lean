@@ -80,7 +80,7 @@ theorem opening {count : Arg} (dst_ : ctx.kind dst = .slice t) (fst : ctx.words.
 include st pins_ access shape write in
 theorem selecting (dst_ : ctx.kind dst = .reference t) (arg : ctx.words.arg idx = some x)
     (ran : runOp policy s m (.borrowCell dst e.source.slot idx) = .ok out) :
-    Follows passed need ctx base m c outer pins (.borrowCell dst e.source.slot idx) (.item dst e x y n) out y n := by
+    Follows passed need ctx base m c outer pins (.borrowCell dst e.source.slot idx) (.item dst e x y (some n)) out y n := by
   obtain ⟨j,got,tail⟩ := Result.bind_ok ran
   obtain ⟨_,live,_⟩ := Result.bind_ok tail
   obtain ⟨p,cells,source,read,root,view⟩ := resolve st pins_ access shape live

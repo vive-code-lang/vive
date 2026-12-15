@@ -17,11 +17,12 @@ open Locals (free)
 theorem transfer (st : Match ctx base m s c) (pins_ : Frozen passed need ctx c outer pins) (rule : Rule reg ctx op y n b)
     (access : Locals.readable ctx need (Locals.operand op))
     (a : free pins (Machine.writesSlot op)) (other : free pins (second op))
-    (ran : runOp policy s m op = .ok out) : Follows passed need ctx base m c outer pins op b out y n := by
+    (ran : runOp policy s m op = .ok out) (safe : b.unchecked → out.ok) : Follows passed need ctx base m c outer pins op b out y n := by
   cases rule with
   | whole shape dst count size => exact whole st pins_ access shape a dst count size ran
   | incomingWindow _ src kind width dst first len => exact incomingWindow st pins_ src kind width a dst first len ran
-  | incomingItem _ src kind width dst idx => exact incomingItem st pins_ src kind width a dst idx ran
+  | incomingItem _ src kind width dst idx edge =>
+    exact incomingItem st pins_ src kind width a dst idx ran (edge.imp_right fun missed => safe (by rw [missed]; rfl))
   | window shape dst first len => exact opening st pins_ access shape a dst first len ran
   | item shape dst idx => exact selecting st pins_ access shape a dst idx ran
   | octets shape _ dst idx => exact octets st pins_ access shape a dst idx ran

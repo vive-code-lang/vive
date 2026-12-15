@@ -5,15 +5,6 @@ namespace Vive.C.Objects.Incoming
 open Machine (Vars Slots Bases Code Frame Status Datum)
 open Scalar (Expr)
 
-/-- A slice parameter denotes an interval in the caller's allocation
-    table. The null descriptor produced by an empty subrange also
-    supplies length zero to a subsequent indexed access. -/
-def view (s : Slots) (i : Nat) : Option View := do
-  match ← s[i]?.join with
-  | .descriptor v => return v
-  | .emptySlice => return ⟨0,0,0⟩
-  | _ => none
-
 def window (v : View) (i n : UInt64) (width : Nat) : Option Datum :=
   if i > v.length || n > v.length-i then none
   else if n.toNat = 0 then some .emptySlice

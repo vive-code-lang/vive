@@ -17,11 +17,15 @@ structure Elements where
 
 inductive Action where
   | window (dst : Nat) (e : Elements) (first len : Expr) (yes no : String)
-  | item (dst : Nat) (e : Elements) (idx : Expr) (yes no : String)
+  | item (dst : Nat) (e : Elements) (idx : Expr) (yes : String) (no : Option String)
   | exchange (e : Elements) (idx : Expr) (value : Nat) (yes no : String)
   | octets (dst : Place) (e : Elements) (idx : Expr) (layout : Core.ByteLayout) (yes no : String)
   | whole (dst : Nat) (e : Elements) (yes : String)
   deriving DecidableEq, Repr
+
+def Action.unchecked : Action → Bool
+  | .item _ _ _ _ none => true
+  | _ => false
 
 namespace Parser
 open Objects.Parser (operand exterior)
@@ -35,8 +39,8 @@ private def limit : Tokens → Option (Sum Nat Place × Tokens)
 private def elements (c : Code) (buffer : Place) (length : Option (Sum Nat Place)) (ty : String) : Option Elements := do
   let base ← Locals.source c buffer
   let width ← Locals.measure c ty
-  if let some (.inr ptr) := length then
-    guard (decide (ptr = buffer) && base.ty == "vv_slice" && base.offset == 0 && !base.indirect)
+  if base.ty == "vv_slice" then
+    guard (base.offset == 0 && !base.indirect && length.all (fun n => decide (n = .inr buffer)))
     return ⟨base,none,width,ty⟩
   let .array elem n := (← Declarations.lookup c.registry base.ty).form | none
   guard (ty == elem && length.all (fun l => decide (l = .inl n)))
@@ -109,7 +113,7 @@ private def item (c : Code) (dst : Place) (g : Option IndexGuard) : Read (Nat ×
   let some dst := Locals.put c dst src.ty true | failure
   return (dst,seq,src.index,← Scalar.Parser.jump)
 
-def fixedItem (c : Code) (dst : Place) := item c dst none
+def uncheckedItem (c : Code) (dst : Place) := item c dst none
 
 def indexed (c : Code) : Tokens → Option Action := complete do
   let g ← refusal
@@ -120,7 +124,7 @@ def indexed (c : Code) : Tokens → Option Action := complete do
   else
     let dst ← exterior
     let (dst,seq,idx,yes) ← after "= &" (item c dst (some g))
-    return .item dst seq idx yes g.no
+    return .item dst seq idx yes (some g.no)
 
 /-- A checked packed load through the octet pointer of a slice. Both
     preprocessor arms and the length test must name that descriptor. -/

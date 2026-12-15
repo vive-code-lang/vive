@@ -22,6 +22,17 @@ def prove_indices(probe):
   return p
 """)
     prove(probe, 'choose', 'renderedWorker', 'renderedExport')
+    prove(CORE / 'tests/integration/tooling/slices.vive', 'read_word', 'renderedWorker', 'renderedExport')
+    probe.write_text("""pub fn repeat(xs:word[], i:word) -> v:word
+  a := xs[i]
+  return a +% xs[i]
+pub fn mid(xs:word[], start n i:word) -> v:word
+  part := xs[start,n]
+  guard i < part.len
+  return part[i]
+""")
+    for name in ('repeat', 'mid'):
+        prove(probe, name, 'renderedWorker', 'renderedExport')
     probe.write_text("""pub fn both(i x n m:word):word
   let row:array<word,2>
   array.fill row x

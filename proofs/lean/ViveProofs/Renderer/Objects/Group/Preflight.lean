@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Placing
-import Vive.Core.Native.ObjectC.Machine.Operands
+import ViveProofs.Renderer.Objects.Group.Packed
 import ViveProofs.Renderer.Views.Group.Checks
 
 namespace ViveProofs.Renderer.Objects.Group
@@ -31,9 +31,7 @@ private theorem one (hit : a ∈ e.plan) :
     obtain ⟨kind,t,here,home,first,len,_⟩ := e.window pos left
     obtain ⟨v,i,n,seen,off,count⟩ := e.values pos left ready.2
     obtain ⟨d,same,_,view⟩ := st.view seen kind home
-    have size : Workers.WordVal (C.Objects.Machine.lookup (f.scope req).vars c) (.load (.outer (.field t.parent "len"))) d.length := by
-      simp [Renderer.Eval,Workers.WordVal,C.Scalar.Expr.eval,C.Objects.Machine.lookup,view,Words.number]
-    have proof := testWindow size (st.arg off first) (st.arg count len)
+    have proof := testWindow (byteLength view) (st.arg off first) (st.arg count len)
     rw [show d.length.toNat = v.length from congrArg ByteView.length same] at proof
     simpa [tests,left,here,fitsAt,Transfers.fits,seen,off,count] using proof
 

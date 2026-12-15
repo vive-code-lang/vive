@@ -97,21 +97,21 @@ theorem Ready.writer (h : Ready ctx p base m s c) (kind : ctx.kind i = .view w) 
   exact state _ rfl
 
 theorem Ready.range (h : Ready ctx p base m s c) (kind : ctx.kind i = .incoming t false) (read : liveAt s i = .ok v) :
-    ∃ d xs, Arrays.Source v xs ∧ C.Objects.Incoming.view c i = some d ∧ Supplies p base m t d xs := by
+    ∃ d xs, Arrays.Source v xs ∧ C.Objects.Machine.view c i = some d ∧ Supplies p base m t d xs := by
   have state := h (present read)
   rw [kind] at state
   obtain ⟨raw,at_,val⟩ := state
   cases val with
-  | range sel => exact ⟨_,_,.slice _,by simp [C.Objects.Incoming.view,Option.join_eq_some.mp at_],.inl sel⟩
-  | blank z len => exact ⟨_,_,.slice _,by simp [C.Objects.Incoming.view,Option.join_eq_some.mp at_],.inr ⟨z,len⟩⟩
-  | empty z => exact ⟨⟨0,0,0⟩,_,.slice _,by simp [C.Objects.Incoming.view,Option.join_eq_some.mp at_],.inr ⟨rfl,z⟩⟩
+  | range sel => exact ⟨_,_,.slice _,by simp [C.Objects.Machine.view,Option.join_eq_some.mp at_],.inl sel⟩
+  | blank z len => exact ⟨_,_,.slice _,by simp [C.Objects.Machine.view,Option.join_eq_some.mp at_],.inr ⟨z,len⟩⟩
+  | empty z => exact ⟨⟨0,0,0⟩,_,.slice _,by simp [C.Objects.Machine.view,Option.join_eq_some.mp at_],.inr ⟨rfl,z⟩⟩
 
 theorem Ready.item (h : Ready ctx p base m s c) (kind : ctx.kind i = .incoming t true) (read : liveAt s i = .ok v) :
-    ∃ d val, v = .reference val ∧ C.Objects.Incoming.view c i = some d ∧ Item p base m d t val := by
+    ∃ d val, v = .reference val ∧ C.Objects.Machine.view c i = some d ∧ Item p base m d t val := by
   have state := h (present read)
   rw [kind] at state
   obtain ⟨raw,at_,val⟩ := state
   cases val with
-  | item item => exact ⟨_,_,rfl,by simp [C.Objects.Incoming.view,Option.join_eq_some.mp at_],item⟩
+  | item item => exact ⟨_,_,rfl,by simp [C.Objects.Machine.view,Option.join_eq_some.mp at_],item⟩
 
 end Vive.Core.Native.ObjectC.Incoming

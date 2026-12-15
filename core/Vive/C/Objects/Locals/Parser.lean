@@ -44,8 +44,9 @@ open Objects.Parser (exterior operand)
 private def assign (c : Code) (dst : Scalar.Place) : Read Block := do
   let loan ← Read.accept "&"
   if loan then
-    if let some (dst,e,idx,yes) ← optional (Arrays.Parser.fixedItem c dst) then
-      return .cell dst e.source idx (← e.count) e.width yes none
+    if let some (dst,e,idx,yes) ← optional (Arrays.Parser.uncheckedItem c dst) then
+      if let some n := e.count then return .cell dst e.source idx n e.width yes none
+      return .sequence (.item dst e idx yes none)
   let src ← exterior
   Read.skip ";"
   let loc ← source c src
@@ -59,7 +60,7 @@ private def assign (c : Code) (dst : Scalar.Place) : Read Block := do
 
 private def indexed (c : Code) (ts : Tokens) : Option Block := do
   match ← Arrays.Parser.action c ts with
-  | .item dst {source,count := some n,width,..} idx yes no => return .cell dst source idx n width yes (some no)
+  | .item dst {source,count := some n,width,..} idx yes no => return .cell dst source idx n width yes no
   | op => return .sequence op
 
 private def contributor (c : Code) (dst : Nat) (p : Scalar.Place) (t : String) (offset : Nat) : Option Piece := do

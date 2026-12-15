@@ -106,7 +106,7 @@ private def source (rows : Statements c) (p : Counter c g) : Option (Loop c g) :
       else none
   | .copy _ _ =>
     let ready ← staged
-    if let .local_ (.sequence (.item ref e _ next no)) := row.val then
+    if let .local_ (.sequence (.item ref e _ next (some no))) := row.val then
       let ty := e.element
       if valid : g.action = .copy p.tmp (some ref) ∧ Storage.named ty = ObjectC.stage p.shape ∧
           ref ≠ p.cursor ∧ p.bound ≠ .reg ref ∧ ref ≠ p.dst ∧ ref ≠ p.src ∧ ref ≠ p.temp then

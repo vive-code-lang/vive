@@ -87,6 +87,15 @@ def ctype : Storage → CType
 
 def numeric (vars : Vars) (p : Place) := ((kind vars p).bind Storage.named).map ctype
 
+/-- A slice parameter denotes an interval in the caller's allocation
+    table. The null descriptor produced by an empty subrange also
+    supplies length zero to a subsequent indexed access. -/
+def view (s : Slots) (i : Nat) : Option View := do
+  match ← s[i]?.join with
+  | .descriptor v => return v
+  | .emptySlice => return ⟨0,0,0⟩
+  | _ => none
+
 def descriptor (vars : Vars) (s : Slots) (p : Place) : Option View := do
   let .descriptor v ← get vars s p | none
   return v
@@ -104,7 +113,7 @@ def scalar (vars : Vars) (s : Slots) (p : Place) : Option Scalar.Cell := do
   return ⟨ty,(get vars s p).bind (contents ty),true⟩
 
 def lookup (vars : Vars) (s : Slots) : Scalar.Lookup
-  | .outer (.field p "len") => (descriptor vars s p).map fun v => ⟨.u64,some v.length.toNat,false⟩
+  | .outer (.field p "len") => ((index vars p).bind (view s)).map fun v => ⟨.u64,some v.length.toNat,false⟩
   | .outer p => scalar vars s p
   | .temp _ => none
 

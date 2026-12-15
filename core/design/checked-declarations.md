@@ -701,8 +701,15 @@ For an immutable input slice in its own protected allocation, the object
 reader checks that the C descriptor length is the logical element count.
 This covers the [word-byte window](../std/word_byte_window.vive) constructor
 and the worker and public wrapper for
-[`offset_progression`](../std/strided_range.vive). A returned sub-slice
-needs separate evidence of its backing allocation and offset.
+[`offset_progression`](../std/strided_range.vive).
+
+In [`read_word`](../tests/integration/tooling/slices.vive), the guard
+`i < xs.len` lets C omit a second bounds check at `xs[i]`. A prior
+successful borrow can serve the same purpose. The reader verifies that
+the earlier result still applies to this slice and index at the borrow.
+A checked subrange has its own count, including zero for the null
+descriptor of an empty interval. Returning a subrange to the caller
+requires separate evidence of its backing allocation and offset.
 
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`

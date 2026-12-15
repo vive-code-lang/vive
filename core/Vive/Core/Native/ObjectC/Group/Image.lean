@@ -62,6 +62,7 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
   | fault (status : f.worker.signed) : Rule root all f pc .fault .fault
   | array (read : Locals.readable (f.scope (alignments all)) (needs f.anchors pc) (Locals.operand op))
       (next : retains all f pc (.step op y n) (fun ok => (C.Objects.Locals.Block.sequence t).gives ok)) (another : sibling f pc op)
+      (test : t.unchecked → knownBorrow f.proc (ElementCheck.sites f.proc) pc op)
       (ok : Arrays.Rule f.worker.registry (f.scope (alignments all)) op (C.label y) (C.label n) t) :
       Rule root all f pc (.step op y n) (.local_ (.sequence t))
   | access (read : Locals.readable (f.scope (alignments all)) (needs f.anchors pc) (Locals.operand op))
@@ -136,9 +137,11 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
   | .local_ (.sequence t),.step op y n =>
     if h : Locals.readable frame.scope (needs f.anchors pc) (Locals.operand op) ∧
         retains all f pc (.step op y n) (fun ok => (C.Objects.Locals.Block.sequence t).gives ok) ∧ sibling f pc op then
-      match Arrays.inspect f.worker.registry frame.scope (C.label y) (C.label n) op t with
-      | some ok => .ok ⟨.array (frame.exact ▸ h.1) h.2.1 h.2.2 (frame.exact ▸ ok.down)⟩
-      | none => .error "different array extent or element"
+      if test : t.unchecked → knownBorrow f.proc frame.cells.get.val pc op then
+        match Arrays.inspect f.worker.registry frame.scope (C.label y) (C.label n) op t with
+        | some ok => .ok ⟨.array (frame.exact ▸ h.1) h.2.1 h.2.2 (frame.cells.get.property ▸ test) (frame.exact ▸ ok.down)⟩
+        | none => .error "different array extent or element"
+      else .error "unchecked slice index lacks a range proof"
     else .error "array access could overwrite a borrowed home"
   | .local_ (.integer x frag),.step op y n =>
     match hit : Partition.phase f.aliases pc with

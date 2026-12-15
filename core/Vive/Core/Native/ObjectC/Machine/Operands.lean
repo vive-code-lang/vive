@@ -85,15 +85,17 @@ theorem Store.length (st : Match ctx bases m slots c) (slot : readLength slots i
   have valid := expr.1
   generalize ctx.kind i = k at val valid
   obtain ⟨p,home,rfl⟩ := Option.map_eq_some'.mp expr.2
-  cases val with
-  | view ok =>
-    cases eq
-    simp [Eval,Expr.eval,C.Objects.Machine.lookup,C.Objects.Machine.descriptor,location home pos,logical]
-  | @external d _ _ xs _ _ _ len _ =>
-    cases eq
-    simp [Eval,Expr.eval,C.Objects.Machine.lookup,C.Objects.Machine.descriptor,location home pos,
-      ←show xs.size = xs.stop-xs.start from rfl,←len]
-  | _ => contradiction
+  cases val <;> try contradiction
+  case' external | «section» =>
+    rename_i len _
+    unfold Subarray.size at len
+    dsimp only at eq
+    rw [←len] at eq
+  case' sectionEmpty nil =>
+    unfold Subarray.size at nil
+    dsimp only at eq
+    rw [nil] at eq
+  all_goals cases eq; simp [Eval,Expr.eval,C.Objects.Machine.lookup,C.Objects.Machine.view,Scope.index home,pos,logical]
 
 theorem Store.set (st : Match ctx bases m slots c) (home : ctx.home i = some p) (item : Datum) :
     C.Objects.Machine.set ctx.vars c p item = some (c.set! i (some item)) := by

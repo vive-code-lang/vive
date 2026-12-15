@@ -145,9 +145,10 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
     have pass := cur.frozen.update edit flow.1.1 (ObjectC.Locals.retained _) signal
     exact indexed cur st pos ran mem next read kept (ObjectC.Group.advance pass (flow.1.2 out.ok) signal)
       (ObjectC.Partition.carry cur.fields flow.2 ran edit)
-  | @array op y n t inp flow extra h =>
+  | @array op y n t inp flow extra test h =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) (Locals.array h) typed cur.typed pos im
-    obtain ⟨vals,mem,read,kept,pass,signal,edit⟩ := ObjectC.Arrays.transfer cur.store cur.frozen h inp flow.1.1 extra.1 ran
+    have safe := fun un => borrowed cur.history pos ran next (test un)
+    obtain ⟨vals,mem,read,kept,pass,signal,edit⟩ := ObjectC.Arrays.transfer cur.store cur.frozen h inp flow.1.1 extra.1 ran safe
     refine indexed (b := .sequence t) cur st pos ran mem next read kept (ObjectC.Group.advance pass (flow.1.2 out.ok) signal)
       (ObjectC.Partition.carryWith cur.fields flow.2 ran ?_)
     intro row whose same

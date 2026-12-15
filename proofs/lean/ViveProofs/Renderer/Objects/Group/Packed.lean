@@ -61,7 +61,11 @@ private theorem staged (name : ctx.mixedWords.arg a = some expr) (ev : Workers.W
 
 theorem byteLength (view : C.Objects.Machine.descriptor vars c p = some d) :
     Workers.WordVal (C.Objects.Machine.lookup vars c) (.load (.outer (.field p "len"))) d.length := by
-  simp [Workers.WordVal,Renderer.Eval,C.Scalar.Expr.eval,C.Objects.Machine.lookup,view]
+  obtain ⟨x,get,seen⟩ := Option.bind_eq_some.mp view
+  cases x <;> cases seen
+  obtain ⟨_,idx,got⟩ := Option.bind_eq_some.mp get
+  unfold Option.join at got
+  simp [Workers.WordVal,Renderer.Eval,C.Scalar.Expr.eval,C.Objects.Machine.lookup,idx,C.Objects.Machine.view,got]
 
 /-- Follow the entire packed statement on the reference memory.
     Bounds and narrowing facts are required exactly when the
