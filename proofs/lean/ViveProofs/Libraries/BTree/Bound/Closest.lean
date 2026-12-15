@@ -7,46 +7,41 @@ namespace ViveProofs.Libraries.BTree.Bound.Closest
 open Vive.Core Reference Library IndexedSort
 
 def code (locate : String) : List Instr :=
-  [.step (.load 10 0 (.reg 3)) 1 30,
+  [.step (.load 10 0 (.reg 3)) 1 28,
    .step (.bin .add 11 (.reg 3) (.lit 10)) 2 2,
-   .step (.load 12 0 (.reg 11)) 3 30,
-   .step (.set 13 (.lit 0)) 4 4,
-   .step (.set 14 (.lit 0)) 5 5,
-   .step (.call locate [] [0, 1, 2, 3, 10, 13, 14, 15] []) 6 30,
-   .step (.scalar 16 (.wordOfBool 15)) 7 7,
-   .step (.cmp .lt (.lit 0) (.reg 16)) 8 20,
-   .step (.cmp .eq (.reg 4) (.lit 0)) 9 18,
-   .step (.set 17 (.reg 10)) 10 10,
-   .step (.set 18 (.reg 12)) 11 11,
-   .step (.select .eq 20 (.reg 5) (.lit 0) (.lit 0) (.lit 1)) 12 12,
-   .step (.bin .add 19 (.reg 13) (.reg 20)) 13 13,
-   .step (.set 6 (.reg 10)) 14 14,
-   .step (.set 7 (.reg 12)) 15 15,
-   .step (.set 8 (.reg 19)) 16 16,
-   .step (.set 9 (.lit 0)) 17 17,
+   .step (.load 12 0 (.reg 11)) 3 28,
+   .step (.call locate [] [0, 1, 2, 3, 10, 13, 14] []) 4 28,
+   .step (.scalar 15 (.wordOfBool 14)) 5 5,
+   .step (.cmp .lt (.lit 0) (.reg 15)) 6 18,
+   .step (.cmp .eq (.reg 4) (.lit 0)) 7 16,
+   .step (.set 16 (.reg 10)) 8 8,
+   .step (.set 17 (.reg 12)) 9 9,
+   .step (.select .eq 19 (.reg 5) (.lit 0) (.lit 0) (.lit 1)) 10 10,
+   .step (.bin .add 18 (.reg 13) (.reg 19)) 11 11,
+   .step (.set 6 (.reg 10)) 12 12,
+   .step (.set 7 (.reg 12)) 13 13,
+   .step (.set 8 (.reg 18)) 14 14,
+   .step (.set 9 (.lit 0)) 15 15,
    .ret true,
-   .step (.cmp .eq (.reg 5) (.lit 0)) 19 20,
-   .step (.bin .add 13 (.reg 13) (.lit 1)) 20 20,
-   .step (.cmp .eq (.reg 12) (.lit 0)) 21 23,
-   .step (.set 21 (.lit 0)) 22 22,
-   .jump 25,
-   .step (.bin .add 22 (.reg 11) (.reg 13)) 24 24,
-   .step (.load 21 0 (.reg 22)) 25 30,
-   .step (.set 6 (.reg 10)) 26 26,
-   .step (.set 7 (.reg 12)) 27 27,
-   .step (.set 8 (.reg 13)) 28 28,
-   .step (.set 9 (.reg 21)) 29 29,
+   .step (.cmp .eq (.reg 5) (.lit 0)) 17 18,
+   .step (.bin .add 13 (.reg 13) (.lit 1)) 18 18,
+   .step (.cmp .eq (.reg 12) (.lit 0)) 19 21,
+   .step (.set 20 (.lit 0)) 20 20,
+   .jump 23,
+   .step (.bin .add 21 (.reg 11) (.reg 13)) 22 22,
+   .step (.load 20 0 (.reg 21)) 23 28,
+   .step (.set 6 (.reg 10)) 24 24,
+   .step (.set 7 (.reg 12)) 25 25,
+   .step (.set 8 (.reg 13)) 26 26,
+   .step (.set 9 (.reg 20)) 27 27,
    .ret true,
    .ret false]
 
-structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
-  locate : Target p
-  body : Body q (code locate.name) 13
-  read : Locate.Layout p locate.proc key
+abbrev Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) :=
+  Delegate p q code 12 (Locate.Layout p · key)
 
-def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
-  let t ← target p q 5
-  return ⟨t,(← body? q (code t.name) 13).down,← Locate.inspect p t.proc key⟩
+def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) :=
+  delegate p q 3 code 12 (Locate.inspect p · key)
 
 def args (x : Query v) (_t : Node v a l h) (width first edge below : Option Value) :=
   #[ref v.table,ref v.entries,ref x.needle,reg a,word x.exclusive,word x.reverse,width,first,edge,below]
@@ -84,51 +79,51 @@ variable {p : Checked} {q : CheckedProc} {pol : RunPolicy} {m : Memory}
 include g
 
 private theorem follow (edge : i ≤ t.count) (inside : t.inside_ i k) (s : Bank) :
-    At p pol q 23 20 m (middle x t i s) (post x t k m) := by
+    At p pol q 22 18 m (middle x t i s) (post x t k m) := by
   have end_ (u : Bank) :
-      At p pol q 23 25 m ((middle x t i u).set 21 (reg (below t i))) (post x t k m) := by
-    refine At.set (g.body.site 25) t.count.toUInt64 rfl ?_
-    refine At.set (g.body.site 26) (t.child 0).toUInt64 rfl ?_
-    refine At.set (g.body.site 27) i.toUInt64 rfl ?_
-    refine At.set (g.body.site 28) (below t i).toUInt64 rfl ?_
-    exact At.finish (g.body.site 29) (out x t i (below t i)) rfl ⟨_,_,rfl,rfl,rfl,.follow edge inside⟩
-  refine testZero (g.body.site 20) (show t.child 0 < UInt64.size from v.nodes.sized _) rfl ?_ ?_
+      At p pol q 22 23 m ((middle x t i u).set 20 (reg (below t i))) (post x t k m) := by
+    refine At.set (g.body.site 23) t.count.toUInt64 rfl ?_
+    refine At.set (g.body.site 24) (t.child 0).toUInt64 rfl ?_
+    refine At.set (g.body.site 25) i.toUInt64 rfl ?_
+    refine At.set (g.body.site 26) (below t i).toUInt64 rfl ?_
+    exact At.finish (g.body.site 27) (out x t i (below t i)) rfl ⟨_,_,rfl,rfl,rfl,.follow edge inside⟩
+  refine testZero (g.body.site 18) (show t.child 0 < UInt64.size from v.nodes.sized _) rfl ?_ ?_
   · intro leaf
     simp only [below,if_pos leaf] at end_
-    refine At.set (g.body.site 21) 0 rfl ?_
-    exact At.jump (g.body.site 22) (At.rebase end_ rfl)
+    refine At.set (g.body.site 19) 0 rfl ?_
+    exact At.jump (g.body.site 20) (At.rebase end_ rfl)
   · intro branch
     simp only [below,if_neg branch] at end_
-    refine At.bin (g.body.site 23) (add (a+10) i) rfl ?_
-    refine v.load (g.body.site 24) (t.links edge) (show v.cell _ = t.child i from rfl) rfl rfl ?_
+    refine At.bin (g.body.site 21) (add (a+10) i) rfl ?_
+    refine v.load (g.body.site 22) (t.links edge) (show v.cell _ = t.child i from rfl) rfl rfl ?_
     exact At.rebase end_ rfl
 
 private theorem equal (cut : x.Cut k) (live : i < t.count) (tie : v.Tied x.needle (t.rank i)) (s : Bank) :
-    At p pol q 23 8 m (middle x t i s) (post x t k m) := by
+    At p pol q 22 6 m (middle x t i s) (post x t k m) := by
   have rank := (t.points live).rank
-  refine At.zero (g.body.site 8) x.exclusive rfl ?_ ?_
+  refine At.zero (g.body.site 6) x.exclusive rfl ?_ ?_
   · intro inclusive
     let e := if x.reverse = 0 then i else i+1
     have step : i.toUInt64 + (if x.reverse = 0 then 0 else 1) = e.toUInt64 := by
       by_cases fwd : x.reverse = 0 <;> simp [fwd,e]
     have idx : Locate.candidate x.reverse e = i := by
       by_cases fwd : x.reverse = 0 <;> simp [Locate.candidate,e,fwd]
-    refine At.set (g.body.site 9) t.count.toUInt64 rfl ?_
-    refine At.set (g.body.site 10) (t.child 0).toUInt64 rfl ?_
-    refine Locate.select (g.body.site 11) x.reverse rfl ?_
-    refine At.bin (g.body.site 12) step rfl ?_
-    refine At.set (g.body.site 13) t.count.toUInt64 rfl ?_
-    refine At.set (g.body.site 14) (t.child 0).toUInt64 rfl ?_
-    refine At.set (g.body.site 15) e.toUInt64 rfl ?_
-    refine At.set (g.body.site 16) 0 rfl ?_
-    exact At.finish (g.body.site 17) (out x t e 0) rfl
+    refine At.set (g.body.site 7) t.count.toUInt64 rfl ?_
+    refine At.set (g.body.site 8) (t.child 0).toUInt64 rfl ?_
+    refine Locate.select (g.body.site 9) x.reverse rfl ?_
+    refine At.bin (g.body.site 10) step rfl ?_
+    refine At.set (g.body.site 11) t.count.toUInt64 rfl ?_
+    refine At.set (g.body.site 12) (t.child 0).toUInt64 rfl ?_
+    refine At.set (g.body.site 13) e.toUInt64 rfl ?_
+    refine At.set (g.body.site 14) 0 rfl ?_
+    exact At.finish (g.body.site 15) (out x t e 0) rfl
       ⟨e,0,rfl,rfl,rfl,.done (idx.symm ▸ live) (idx.symm ▸ cut.inclusive rank tie inclusive)⟩
   · intro strict
     have pos := cut.tie rank tie
-    refine At.zero (g.body.site 18) x.reverse rfl ?_ ?_
+    refine At.zero (g.body.site 16) x.reverse rfl ?_ ?_
     · intro forward
       have eq : k = t.rank i+1 := by simpa [Query.equalLeft,strict,forward] using pos
-      refine At.bin (g.body.site 19) (inc i) rfl ?_
+      refine At.bin (g.body.site 17) (inc i) rfl ?_
       exact At.rebase (follow g live (eq ▸ t.equalNext live)) rfl
     · intro back
       have eq : k = t.rank i := by simpa [Query.equalLeft,strict,back] using pos
@@ -138,28 +133,25 @@ theorem worker (cut : x.Cut k) (lo : l ≤ k) (hi : k ≤ h) :
     ∃ n i next, Returns p pol n (Machine.frame q (args x t none none none none)) m true
       (out x t i next) m ∧ Decision x t k i next := by
   have run : Produces p pol (Machine.frame q (args x t none none none none)) m (post x t k m) := by
-    obtain ⟨_,b,i,slot,ran,trace⟩ := Locate.worker (m:=m) (pol:=pol) (t:=t) g.read x.valid (Nat.le_refl _) 0 0
+    obtain ⟨_,i,slot,ran,trace⟩ := Locate.worker (m:=m) (pol:=pol) (t:=t) g.inner x.valid (Nat.le_refl _)
     let input := base x t Bank.empty
-    have init : args x t none none none none ++ Array.replicate 13 none = packed 23 input := by
-      apply Traversal.initialSlots (n:=10) (args x t none none none none) input rfl _ 13
-      intro i le
-      simp [input,base,Bank.set,Bank.put,Bank.empty,show 0≠i by omega,show 1≠i by omega,
-        show 2≠i by omega,show 3≠i by omega,show 4≠i by omega,show 5≠i by omega]
-    refine Produces.start g.body (n:=23) (s:=input) ?_ init
+    have init := Traversal.initialSlots (n:=10) (args x t none none none none) input rfl (by
+      intro j lo
+      simp [input,base,Bank.set,Bank.put,Bank.empty,show 0≠j by omega,show 1≠j by omega,
+        show 2≠j by omega,show 3≠j by omega,show 4≠j by omega,show 5≠j by omega]) 12
+    refine Produces.start g.body (n:=22) (s:=input) ?_ init
     refine v.load (g.body.site 0) t.base t.header rfl rfl ?_
     refine At.bin (g.body.site 1) (add a 10) rfl ?_
     refine v.load (g.body.site 2) (t.links (Nat.zero_le _)) (show v.cell _ = t.child 0 from rfl) rfl rfl ?_
-    refine At.set (g.body.site 3) 0 rfl ?_
-    refine At.set (g.body.site 4) 0 rfl ?_
-    refine At.call g.locate (g.body.site 5) (fun s => ((s.set 13 (reg i)).put 14 slot).put 15 (Locate.bit b))
-      ran rfl (restore_three rfl) ?_
-    refine At.write (g.body.site 6) 16 (Locate.bit b) rfl ?_
+    refine At.call g.target (g.body.site 3) (fun s => (s.set 13 (reg i)).put 14 (Locate.bit slot.isSome))
+      ran rfl (restore_pair rfl) ?_
+    refine At.write (g.body.site 4) 15 (Locate.bit slot.isSome) rfl ?_
     cases Locate.match_ cut trace lo hi with
     | gap edge inside =>
-      refine At.test (g.body.site 7) false rfl ?_
+      refine At.test (g.body.site 5) false rfl ?_
       exact At.rebase (follow g edge inside) rfl
     | equal live tie =>
-      refine At.test (g.body.site 7) true rfl ?_
+      refine At.test (g.body.site 5) true rfl ?_
       exact At.rebase (equal g cut live tie) rfl
   obtain ⟨n,_,_,_,ran,i,next,rfl,rfl,rfl,choice⟩ := run
   exact ⟨n,i,next,ran,choice⟩

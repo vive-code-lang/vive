@@ -7,15 +7,15 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Locate
 
-inductive Match (t : Node v a l h) (x : Query v) (k : Nat) : Bool → Nat → Prop where
-  | equal (live : i < t.count) (tie : v.Tied x.needle (t.rank i)) : Match t x k true i
-  | gap (edge : i ≤ t.count) (inside : t.inside_ i k) : Match t x k false i
+inductive Match (t : Node v a l h) (x : Query v) (k : Nat) : Nat → Option UInt64 → Prop where
+  | equal (live : i < t.count) (tie : v.Tied x.needle (t.rank i)) : Match t x k i (some (v.slot (t.rank i)).toUInt64)
+  | gap (edge : i ≤ t.count) (inside : t.inside_ i k) : Match t x k i none
 
 /-- Scanning all the keys either meets the query or chooses the child
     that contains its cut. -/
 theorem match_ {v : Arena} {x : Query v} {t : Node v a l h} (cut : x.Cut k)
-    (trace : Trace t x.needle t.count j b i slot) (lo : t.left j ≤ k) (hi : k ≤ h) :
-    Match t x k b i := by
+    (trace : Trace t x.needle t.count j i slot) (lo : t.left j ≤ k) (hi : k ≤ h) :
+    Match t x k i slot := by
   induction trace with
   | past => exact .gap (Nat.le_refl _) ⟨lo,by simpa [Node.right] using hi⟩
   | above live cmp => exact .gap (Nat.le_of_lt live) ⟨lo,t.stayLeft live (cut.gt (t.points live).rank cmp)⟩

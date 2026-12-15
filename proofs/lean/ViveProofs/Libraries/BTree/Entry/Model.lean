@@ -27,7 +27,7 @@ structure Window (x : Needle v) (lo hi : Nat) : Prop where
   mayHit : x.toLookup.between lo hi
 
 def below (x : Needle v) (t : Node v a l h) (p : Nat) := Window x (t.left p) (t.right p)
-def linear (x : Needle v) (t : Node v a l h) (p : Nat) := Window x (t.left p) (t.rank (t.count-1))
+def span (x : Needle v) (t : Node v a l h) (i j : Nat) := Window x (t.left i) (t.right j)
 
 namespace Window
 variable {v : Arena} {x : Needle v} {t : Node v a l h}
@@ -36,43 +36,39 @@ theorem empty (s : Window x l h) (eq : l=h) : x.rank = none ∧ x.place=l := by
   obtain ⟨small,big,yes⟩ := s
   exact ⟨yes.empty eq,by omega⟩
 
-theorem none_ (s : Window x l h) (e : t.count=0) : below x t 0 := by simpa [below,Node.left,Node.right,e] using s
+theorem full (s : Window x l h) : span x t 0 t.count := by
+  simpa [span,Node.left,Node.right] using s
 
-theorem upperChild (s : Window x l h) (pos : 0 < t.count)
-    (tag : Rank v.order (v.key (t.rank (t.count-1))) x.needle 0) : below x t t.count := by
-  have lt := x.cut.lt (t.points (i:=t.count-1) (by omega)).rank tag
-  exact ⟨by simp [Node.left,show t.count≠0 by omega];omega,by simpa [Node.right] using s.upper,
-    x.toLookup.lastChild s.mayHit (by omega) tag⟩
+/-- Comparing one separator narrows one side of both the insertion cut
+    and the possible resident rank. -/
+theorem moveRight (s : Window x lo hi) (live : i < t.count)
+    (tag : Rank v.order (v.key (t.rank i)) x.needle 0) : Window x (t.left (i+1)) hi := by
+  have rank := (t.points live).rank
+  refine ⟨t.moveRight (x.cut.lt rank tag),s.upper,fun j hit => ⟨?_,(s.mayHit j hit).2⟩⟩
+  have lt := x.toLookup.less rank tag hit
+  simp [Node.left]; omega
 
-theorem first (s : Window x l h) (pos : 0 < t.count)
-    (tag : Rank v.order (v.key (t.rank (t.count-1))) x.needle 2) : linear x t 0 :=
-  ⟨s.lower,x.cut.gt (t.points (by omega)).rank tag,x.toLookup.firstLinear s.mayHit tag⟩
-
-theorem next_ (s : linear x t i) (h : i < t.count) (tag : Rank v.order (v.key (t.rank i)) x.needle 0) :
-    linear x t (i+1) := ⟨t.moveRight (x.cut.lt (t.points h).rank tag),s.upper,x.toLookup.step s.mayHit h tag⟩
-
-theorem lowerChild (s : linear x t i) (h : i < t.count) (tag : Rank v.order (v.key (t.rank i)) x.needle 2) :
-    below x t i := ⟨s.lower,t.stayLeft h (x.cut.gt (t.points h).rank tag),x.toLookup.select s.mayHit h tag⟩
-
-theorem boundary (s : linear x t i) (h : i < t.count) (eq : t.count-1=i) : below x t i := by
-  simpa [below,linear,Node.right,h,eq] using s
+theorem stayLeft (s : Window x lo hi) (live : i < t.count)
+    (tag : Rank v.order (v.key (t.rank i)) x.needle 2) : Window x lo (t.right i) := by
+  refine ⟨s.lower,t.stayLeft live (x.cut.gt (t.points live).rank tag),fun j hit => ⟨(s.mayHit j hit).1,?_⟩⟩
+  simpa [Node.right,live] using x.toLookup.more tag hit
 end Window
 
-inductive Choice (x : Needle v) (t : Node v a l h) : Bool → Nat → UInt64 → Prop where
-  | child (good : i ≤ t.count) (window : below x t i) : Choice x t false i hit
-  | found (live : i<t.count) (yes : x.rank = some (t.rank i)) : Choice x t true i (v.slot (t.rank i)).toUInt64
+inductive Choice (x : Needle v) (t : Node v a l h) : Nat → Option UInt64 → Prop where
+  | child (good : i ≤ t.count) (window : below x t i) : Choice x t i none
+  | found (live : i<t.count) (yes : x.rank = some (t.rank i)) : Choice x t i (some (v.slot (t.rank i)).toUInt64)
 
 inductive Gap (v : Arena) (rank : Nat) : Nat → Nat → Prop where
   | fresh (no : v.root=0 ∧ v.nodes.size=0 ∧ v.n=0) (eq : rank=0) : Gap v rank 0 0
   | leaf (t : Node v a l h) (marker : t.child 0=0) (at_ : pos ≤ t.count) (cut : t.left pos=rank ∧ t.right pos=rank) :
       Gap v rank a pos
 
-inductive Selected (x : Needle v) : Bool → Nat → Nat → UInt64 → Prop where
-  | absent (miss : x.rank = none) (where_ : Gap v x.place a i) : Selected x false a i code_
+inductive Selected (x : Needle v) : Nat → Nat → Option UInt64 → Prop where
+  | absent (miss : x.rank = none) (where_ : Gap v x.place a i) : Selected x a i none
   | found (node : Node v a l h) (within : i < node.count) (hit : x.rank = some (node.rank i)) :
-      Selected x true a i (v.slot (node.rank i)).toUInt64
+      Selected x a i (some (v.slot (node.rank i)).toUInt64)
 
-theorem Selected.happens (h : Selected x ok a i code_) : ok = x.rank.isSome := by
+theorem Selected.happens (h : Selected x a i slot) : slot.isSome = x.rank.isSome := by
   cases h with
   | absent miss _ => rw [miss];rfl
   | found _ _ eq => rw [eq];rfl

@@ -33,7 +33,7 @@ places range:BTreeRange<K,V>@tree cursor:BTreeReadCursor<K,V>@tree
 places scan:BTreeRetain<K,V> visit:BTreeVisit<K,V>
 places key:K item:KeyValue<K,V> front back side:TreeSide value:V
 places links nodes path:owner tree:BTreeMap<K,V>
-signature Reader tree:&BTreeMap<K,V>
+signature Reader &tree
 places lower needle query upper:&K pair:&KeyValue<K,V>@tree
 places entries:slots<KeyValue<K,V>>
 
@@ -46,59 +46,55 @@ pub fn btree_drop<K,V>(take tree)
   drop(tree)
 
 
-signature Search nodes:&owner entries:&slots<KeyValue<K,V>> needle:&K
+signature Search &nodes &entries needle
 namespace tree
-  fn key_order<K,V> ..Search at edit hit order
-    hit = nodes[at]?
-    key := &entries[hit].key
-    ref.cmp order key needle
+  fn key_order<K,V> &entries needle slot -> order
+    ref.cmp(order, &entries[slot].key, needle)
 
-namespace tree
   arithmetic wrapping
-  # Set pos to the first separator at or beyond the query. If every
-  # separator is smaller, pos selects the rightmost child.
-  fn locate<K,V> ..Search node count edit pos hit -> equal:bool
-    pos = 0
-    order := 0
-    while pos < count
-      at := node + 1 + pos
-      invoke key_order .. ?
-      if order != 0 break
-      pos++
-    return order == 1
+  # Locate the first separator at least as large as the query.
+  # Past the last separator the cut is count.
+  fn locate<K,V> ..Search node count -> pos, equal:bool
+    i := 0
+    while i < count
+      invoke key_order(.., nodes[node + 1 + i]?, order)?
+      if order != 0 return i, order == 1
+      i++
+    return count, false
 
-  # Check the rightmost key first. Ascending insertions and queries beyond a
-  # subtree can select its last child after one comparison. On a miss, pos is
-  # the child to descend into or the insertion point in a leaf.
-  fn scan<K,V> ..Search node edit pos hit
+  # At the root, pos = 1 requests the last separator first. A previous
+  # cut at zero favors scanning from the front. Either sorted insertion
+  # order can then descend with one comparison per child. A miss
+  # leaves the next edge or the leaf insertion point in pos.
+  fn scan<K,V> ..Search node edit pos -> hit
+    edge := pos
     pos = nodes[node]?
     guard pos != 0
-    at := node + pos
-    order := 0
-    invoke key_order .. ?
-    guard order != 0
-    pos--
-    if order == 1 return
-    count := pos
-    equal := locate(..)?
+    if edge != 0
+      slot := nodes[node + pos]?
+      invoke key_order .. ?
+      guard order != 0
+      pos--
+      if order == 1 return slot
+    cut, equal := locate(.., pos)?
+    pos = cut
     guard equal
+    return nodes[node + 1 + pos]?
 
-  fn find<K,V> ..Search root edit node pos hit
-    node = root
+  fn find<K,V> ..Search root -> node pos slot ! node pos
+    node, pos = root, 1
     while node != 0
-      if try invoke scan(..) return
+      if try invoke scan(.., slot) return
       at := node + 10
       guard nodes[at] != 0
       node = nodes[at + pos]?
-    fail
+    fail 0, 0
 
 namespace btree
   arithmetic wrapping
   # Membership needs only the slot. Pair readers then borrow its payload.
   fn lookup<K,V> ..Reader query -> slot
-    node, pos, hit := 0, 0, 0
     invoke tree_find(&tree.nodes, &tree.entries, query, tree.root, ..)?
-    return hit
 
   pub fn contains<K,V> ..Reader query -> found
     if try invoke lookup(..) return 1
@@ -143,7 +139,8 @@ namespace tree
     copy_slice(edit nodes, child + 5, right, 4, nodes[child + 10])?
     count := nodes[parent]?
     at := parent + pos
-    shift(edit nodes, at, at + 1, count - pos)?
+    if pos != count
+      shift(edit nodes, at, at + 1, count - pos)?
     nodes[at + 1] = nodes[child + 5]
     nodes[at + 11] = right
     nodes[child] = 4
@@ -157,10 +154,9 @@ namespace tree
   # Locate a resident slot or make room in a leaf for a new binding. At
   # capacity, probe before growing so an equal key never needs allocation.
   fn insertion_site<K,V> edit nodes links entries, needle edit root top_node free_node, top free -> site:TreeInsertionSite
-    node, pos, hit := 0, 0, 0
     cap := entries.capacity
     if free == 0 && top >= cap
-      if try invoke find(..) return Resident(hit)
+      if try invoke find(..) return Resident(slot)
       invoke grow .. ?
       if root == 0 then root, top_node = 20, 40
 
@@ -170,19 +166,19 @@ namespace tree
       nodes[parent + 10] = root
       split(.., 0, root)?
       root = parent
-    node = root
-    while !try invoke scan(..)
+    node, pos := root, 1
+    while true
+      if try invoke scan(..) return Resident(hit)
       if nodes[node + 10] == 0 return Leaf(node, pos)
       child := nodes[node + 10 + pos]?
       if nodes[child] == 9
         split(.., node, pos, child)?
         # Only the newly promoted median can change the direction.
-        at, order := node + 1 + pos, 0
-        key_order .. ?
-        if order == 1 break
+        slot := nodes[node + 1 + pos]?
+        invoke key_order .. ?
+        if order == 1 return Resident(slot)
         if order == 0 then child = nodes[node + 11 + pos]?
       node = child
-    return Resident(hit)
 
   # Insert into an already located nonfull leaf, taking the next free slot.
   fn leaf_put<K,V> edit nodes links entries, node pos edit top free take key value ! key value
@@ -195,7 +191,8 @@ namespace tree
       free = links[slot]?
     count := nodes[node]?
     at := node + 1 + pos
-    word_copy_within(edit nodes, at, at + 1, count - pos)?
+    if pos != count
+      word_copy_within(edit nodes, at, at + 1, count - pos)?
     nodes[at] = slot
     nodes[node] = count + 1
     pack item ..
@@ -309,7 +306,7 @@ namespace tree
       node = prepare(.., parent: node)?
 
   fn delete<K,V> edit nodes entries, needle root edit free_node -> slot:word
-    node, pos, hit := root, 0, 0
+    node, pos := root, 1
     while true
       if !try invoke scan(..)
         guard nodes[node + 10] != 0
@@ -437,8 +434,8 @@ namespace tree
     width := nodes[node]?
     at := node + 10
     first := nodes[at]?
-    pos, hit := 0, 0
-    if locate(.., count: width)?
+    pos, equal := locate(.., width)?
+    if equal
       if exclusive == 0 return width, first, pos + word(reverse != 0), 0
       if reverse == 0 then pos++
     below := if first == 0 then 0 else nodes[at + pos]?
@@ -532,10 +529,10 @@ namespace btree
   # A hit returns the incoming key alongside the resident. A vacant ticket
   # owns the incoming key and its insertion point.
   pub fn entry_recover_key<K,V> take tree(..) take candidate:K -> candidate, occupied:BTreeOccupied<K,V>, value ! vacant:BTreeVacant<K,V>
-    node, pos, slot := 0, 0, 0
+    let node, pos
     on fail
       pack vacant .. candidate
-    invoke tree_find(nodes, entries, &candidate, root, node, pos, slot)?
+    invoke tree_find(nodes, entries, &candidate, root, ..)?
     slots.take entries slot item ?
     unpack item ..
     pack occupied ..
@@ -1106,8 +1103,7 @@ namespace tree
     node, size, high := root, 0, 0
     while node != 0
       len := nodes[node]?
-      pos, hit := 0, 0
-      equal := locate(nodes, entries, query, node, len, edit pos, edit hit)?
+      invoke locate nodes entries query node len pos equal ?
       other := len - pos
       if node == root
         high = other < pos

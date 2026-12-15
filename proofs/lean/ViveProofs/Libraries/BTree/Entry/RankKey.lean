@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.StructuralKeys.Reader.Relations
-import ViveProofs.Libraries.BTree.Memory
+import ViveProofs.Libraries.BTree.Delegate
 
 namespace ViveProofs.Libraries.BTree
 
@@ -11,46 +11,38 @@ namespace Entry
 namespace RankKey
 
 def code (cmp : String) : List Instr :=
-  [.step (.load 4 0 (.reg 3)) 1 6,
-   .step (.borrowCell 7 1 (.reg 4)) 2 6,
-   .step (.borrow 6 7 ⟨true,[0]⟩) 3 3,
-   .step (.set 5 (.lit 1)) 4 4,
-   .step (.call cmp [] [6, 2, 5] []) 7 7,
+  [.step (.borrowCell 4 0 (.reg 2)) 1 5,
+   .step (.borrow 5 4 ⟨true,[0]⟩) 2 2,
+   .step (.set 3 (.lit 1)) 3 3,
+   .step (.call cmp [] [5, 1, 3] []) 6 6,
    .ret true,
    .ret false,
-   .step (.endLoans [6, 7]) 5 5]
+   .step (.endLoans [4, 5]) 4 4]
 
-structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
-  cmp : Target p
-  body : Body q (code cmp.name) 2
-  cmpJob : StructuralKeys.Related .order p cmp.proc key
+abbrev Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) :=
+  Delegate p q code 2 (fun t => PLift (StructuralKeys.Related .order p t key))
 
-def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
-  let cmp ← target p q 4
-  let body ← body? q (code cmp.name) 2
-  return ⟨cmp,body.down,
-    (← StructuralKeys.relate p cmp.proc .order key).down⟩
+def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) :=
+  delegate p q 3 code 2 (StructuralKeys.relate p · .order key)
 
-def args (v : Arena) (needle : Value) (at_ : Nat) (hit order : UInt64) :=
-  #[ref v.table,ref v.entries,ref needle,reg at_,word hit,word order]
+def args (v : Arena) (needle : Value) (i : Nat) (order : Option Value) :=
+  #[ref v.entries,ref needle,reg (v.slot i),order]
 
-theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.Ready needle)
-    (hit : v.Points a i) (old order : UInt64) :
-    ∃ fuel r, Returns p pol fuel (Machine.frame q (args v needle a old order)) m true
-      (args v needle a (v.slot i).toUInt64 r) m ∧ Rank v.order (v.key i) needle r := by
-  obtain ⟨_,rank,cmp,rel⟩ := g.cmpJob pol m _ _ (v.valid _ hit.rank) valid
-  have proof : ∃ fuel, Returns p pol fuel (Machine.frame q (args v needle a old order)) m true
-      (args v needle a (v.slot i).toUInt64 rank) m := by
-    let s := (((((Bank.empty.set 0 (ref v.table)).set 1 (ref v.entries)).set 2 (ref needle)).set 3 (reg a)).put 4 old).put 5 order
+theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.Ready needle) (live : i < v.n) :
+    ∃ fuel r, Returns p pol fuel (Machine.frame q (args v needle i none)) m true
+      (args v needle i (word r)) m ∧ Rank v.order (v.key i) needle r := by
+  obtain ⟨_,rank,cmp,rel⟩ := g.inner.down pol m _ _ (v.valid _ live) valid
+  have proof : ∃ fuel, Returns p pol fuel (Machine.frame q (args v needle i none)) m true
+      (args v needle i (word rank)) m := by
+    let s := ((Bank.empty.set 0 (ref v.entries)).set 1 (ref needle)).set 2 (reg (v.slot i))
     apply Produces.returns
-    refine Produces.start g.body (n:=8) (s:=s) ?_ rfl
-    refine v.load (g.body.site 0) hit.inside hit.equal rfl rfl ?_
-    refine v.toStore.borrow (g.body.site 1) hit.rank (.inl rfl) rfl ?_
-    refine At.borrow (g.body.site 2) (v.key i) rfl ?_
-    refine At.set (g.body.site 3) 1 rfl ?_
-    refine At.call g.cmp (g.body.site 4) (·.put 5 rank) cmp rfl (restore_set rfl) ?_
-    refine At.endLoans (g.body.site 7) rfl ?_
-    exact At.finish (g.body.site 5) (args v needle a (v.slot i).toUInt64 rank) rfl ⟨rfl,rfl,rfl⟩
+    refine Produces.start g.body (n:=6) (s:=s) ?_ rfl
+    refine v.toStore.borrow (g.body.site 0) live (.inl rfl) rfl ?_
+    refine At.borrow (g.body.site 1) (v.key i) rfl ?_
+    refine At.set (g.body.site 2) 1 rfl ?_
+    refine At.call g.target (g.body.site 3) (·.put 3 rank) cmp rfl (restore_set rfl) ?_
+    refine At.endLoans (g.body.site 6) rfl ?_
+    exact At.finish (g.body.site 4) (args v needle i (word rank)) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨fuel,ran⟩ := proof
   exact ⟨fuel,rank,ran,rel⟩
 

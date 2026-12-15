@@ -9,16 +9,15 @@ namespace Entry
 
 namespace Scan
 
-/-- The rightmost comparison supplies the missing upper bound when
-    the lower-bound search reaches the end of the shorter prefix. -/
-theorem choose {v : Arena} {x : Needle v} {t : Node v a l h} (live : 0 < t.count)
-    (trace : Locate.Trace t x.needle (t.count-1) j b i slot) (range : linear x t j) :
-    Choice x t b i slot := by
+/-- Search the whole node or the prefix below an already tested separator. -/
+theorem choose {v : Arena} {x : Needle v} {t : Node v a l h} (fits : limit ≤ t.count)
+    (trace : Locate.Trace t x.needle limit j i slot) (range : span x t j limit) :
+    Choice x t i slot := by
   induction trace with
-  | past => exact .child (by omega) (Window.boundary range (by omega) (by omega))
-  | above bound cmp => exact .child (by omega) (Window.lowerChild range (by omega) cmp)
-  | tied bound cmp => exact .found (by omega) (x.toLookup.hit (t.points (by omega)).rank cmp)
-  | skip bound cmp _ ih => exact ih (Window.next_ range (by omega) cmp)
+  | past => exact .child fits range
+  | above live cmp => exact .child (by omega) (Window.stayLeft range (by omega) cmp)
+  | tied live cmp => exact .found (by omega) (x.toLookup.hit (t.points (by omega)).rank cmp)
+  | skip live cmp _ ih => exact ih (Window.moveRight range (by omega) cmp)
 
 end Scan
 
