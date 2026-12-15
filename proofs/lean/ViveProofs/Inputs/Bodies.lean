@@ -3,7 +3,7 @@ import Vive.Core.ByteInputs
 import Vive.Core.ScalarInputs.Plan
 import ViveProofs.Inputs.Projection
 
-/-! Eligibility to pass a descriptor or word by value includes
+/-! Eligibility to pass a descriptor or scalar by value includes
     every physical instruction. Forwarding the formal to more than
     one argument requires permission for each such position. -/
 namespace ViveProofs.Inputs
@@ -13,13 +13,15 @@ open FormalPlan (Edge Rules Summaries)
 inductive Kind where | descriptor | word
   deriving DecidableEq
 
-/-- The worker can receive a word by value when it never takes that
+/-- The worker can receive a plain scalar by value when it never takes that
     slot's address. Language-level read permission has no such condition. -/
 def AddressFree (code : List Instr) (i : Nat) :=
   ∀ ins ∈ code, ScalarInputs.addressed? ins ≠ some i
 
 def Kind.eligible (k : Kind) (q : CheckedProc) (i : Nat) (s : Slot) : Prop := match k with
-  | .word => (s.ty = .word ∧ AddressFree q.code.toList i) ∧ ScalarInputs.eligible q i
+  | .word =>
+    let loan := q.decl.nativeLeaf.isNone ∧ ∃ a ∈ q.decl.args, a.sharedReferenceInput ∧ a.ty.referent.isScalar
+    ((s.ty = .word ∨ loan ∧ s.ty.isScalar) ∧ AddressFree q.code.toList i) ∧ ScalarInputs.eligible q i
   | .descriptor => s.live ∧ s.origins = none ∧ (s.ty.isByteView ∨ ∃ t, s.ty = .slice t) ∧
       q.decl.nativeLeaf ≠ some (.region .edit) ∧
       ∀ w, q.decl.nativeLeaf = some (.linked w) → i ∈ w.retained

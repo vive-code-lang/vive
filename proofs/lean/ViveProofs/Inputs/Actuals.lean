@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inputs.Bodies
 
-/-! Equations for the word eligibility array. An actual used twice
+/-! Equations for the scalar eligibility array. An actual used twice
     contributes two obligations. A window or local write clears its row. -/
 namespace ViveProofs.Inputs.Word
 open Vive.Core ScalarInputs
@@ -59,9 +59,6 @@ theorem initial (q : CheckedProc) :
     Ready p (ScalarInputs.initial q) i ∧ AddressFree q.code.toList i ↔ Kind.word.initial q i := by
   unfold Ready ScalarInputs.initial Kind.initial Kind.eligible
   simp only [withAllowedSlots_eq,Array.getElem?_mapIdx,List.getElem?_toArray]
-  cases q.decl.args[i]?
-  · simp
-  rename_i slot
-  by_cases value : slot.ty = .word <;> cases eligible q i <;> simp [value,Contains]
+  cases q.decl.args[i]? <;> simp [Contains,and_left_comm,and_assoc,and_comm]
 
 end ViveProofs.Inputs.Word

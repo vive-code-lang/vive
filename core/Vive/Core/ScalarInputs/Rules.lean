@@ -11,8 +11,12 @@ abbrev WordSlots := Retained String
 
 def initial (proc : CheckedProc) : WordSlots :=
   let args := proc.decl.args.toArray
+  -- A scalar read beside a loan can use the same home. Passing the
+  -- read by value avoids a second pointer to that storage.
+  let loan := proc.decl.nativeLeaf.isNone && proc.decl.args.any (fun s => s.sharedReferenceInput && s.ty.referent.isScalar)
   withAllowedSlots args proc fun allowed =>
-    args.mapIdx fun i arg => if arg.ty == .word && allowed i then some [] else none
+    args.mapIdx fun i arg =>
+      if (arg.ty == .word || loan && arg.ty.isScalar) && allowed i then some [] else none
 
 @[inline] def pass (name : α) (window : Nat → Bool) (slots : Retained α) (pos : Nat × Nat) :=
   let (a,j) := pos
@@ -20,7 +24,7 @@ def initial (proc : CheckedProc) : WordSlots :=
   | some (some needs) => slots.set! a (if window j then none else some ((name,j) :: needs))
   | _ => slots
 
-/-- Borrowing a word preserves its value, but the worker needs its
+/-- Borrowing a scalar preserves its value, but the worker needs its
     address. Forward the caller's storage without making a local copy. -/
 def addressed? : Instr → Option Nat
   | .step (.borrow _ src ⟨false,[]⟩) .. => some src
@@ -30,7 +34,7 @@ def addressed? : Instr → Option Nat
 @[noinline] def clearWritten (slots : Retained α) (changed : List Nat) :=
   changed.foldl (fun rows i => rows.setIfInBounds i none) slots
 
-/-- Native word plans use worker names. A generic declaration also needs
+/-- Native scalar plans use worker names. A generic declaration also needs
     the type tuple that selects the worker at each forwarded position. -/
 @[inline] def retain (d : Proc) (target : String → List Ty → α) (slots : Retained α) : Instr → Retained α
   | .step (.call name ts args windows) .. =>

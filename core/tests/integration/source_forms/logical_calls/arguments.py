@@ -18,10 +18,11 @@ fn relay<T:integer>(val m:T):word
     err => return word(p) +% 100
 pub fn caller(x:word):word => relay(x)?
 """
-        fn = self.export(source, [WORD])
-        assert observe(fn, 0)[0] == 100
-        assert observe(fn, 5)[0] == 21
-        self.check_framed("sourceOwnership", "selectedExecution")
+        for ty, abi, x, expected in (("word", WORD, 5, 21), ("u16", c.c_uint16, 65535, 3 * 65535)):
+            fn = self.export(source.replace("x:word", f"x:{ty}"), [abi])
+            assert observe(fn, 0)[0] == 100
+            assert observe(fn, x)[0] == expected
+            self.check_framed("sourceOwnership", "selectedExecution", "renderedWorker", "renderedExport")
         for formal, actual in (("edit", "edit"), ("take", "move")):
             changed = source.replace("val k:T", f"{formal} k:T")
             self.source.write_text(changed.replace("stage(&m,m,m)", f"stage(&m,{actual} m,1)"))
