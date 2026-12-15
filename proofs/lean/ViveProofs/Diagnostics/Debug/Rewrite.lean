@@ -46,7 +46,6 @@ theorem Preserves.pruned (ran : prune q = .ok out) : Preserves q out := by
 
 theorem Preserves.accesses (ran : simplifyAccesses q inputs eff = .ok out) : Preserves q out := by
   unfold simplifyAccesses at ran
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   dsimp only at ran
   split at ran <;> simp only [pure_bind,bind_pure] at ran
   · obtain ⟨_,_,ran⟩ := Result.bind_ok ran
