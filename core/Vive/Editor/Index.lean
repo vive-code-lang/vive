@@ -31,8 +31,8 @@ structure Symbol where
   /-- Navigation only needs the location. Share the rendered signature
       between hover, completion and signature help when requested. -/
   presentation : Thunk Presentation := .pure default
-  /-- Source sites of formal places for calls with named arguments. -/
-  formalSites : Thunk (Std.HashMap String Location) := .pure {}
+  /-- Written formal names with a flag for explicit type annotations. -/
+  formalSites : Thunk (Std.HashMap String (Location × Bool)) := .pure {}
   typeName : String := ""
   placeType? : Option Core.Ty := none
 
@@ -48,6 +48,7 @@ def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : Str
 
 abbrev Symbols := Std.HashMap String Symbol
 abbrev SymbolLookup := String → Option Symbol
+abbrev SuppliedSites := Std.HashMap (String × Nat × String) (Std.HashMap String Location)
 
 structure Binding where
   symbol : Symbol
@@ -132,6 +133,7 @@ structure Index where
   properties : PropertyScope := {}
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
+  supplied : Thunk SuppliedSites := .pure {}
   locals : Bindings := {}
   /-- Type declarations hidden by procedures of the same spelling. -/
   hiddenTypes : Symbols := {}

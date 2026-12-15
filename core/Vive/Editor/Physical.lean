@@ -9,7 +9,7 @@ import Vive.Core.DebugInfo
 
 namespace Vive.Editor
 
-open Lean.Lsp (Position Range)
+open Lean.Lsp (Location Position Range)
 open Surface (Token)
 
 private abbrev Spellings := Std.HashMap String (Token × Bool)
@@ -76,19 +76,29 @@ private def Index.labelScope? (i : Index) (bounds : Range) (t : Token) : Option 
   let fields := Analysis.NameIndex.first (fun f => Surface.Frame.inputLabel labels f.name) c.frame.formals
   return ⟨callee.symbol,fields⟩
 
+private def Index.supplied? (i : Index) (s : Symbol) : Option (Std.HashMap String Location) := do
+  let loc ← s.location
+  i.supplied.get[(loc.uri,loc.range.start.line+1,Identifier.short s.target)]?
+
 private def Index.label? (i : Index) (labels : CallLabels) (key : String) : Option (Symbol × Source.Formal) := do
   let f ← labels.fields.get key
-  let location := labels.symbol.formalSites.get[key.takeWhile (· != '.')]?
+  let root := key.takeWhile (· != '.')
+  let location := match labels.symbol.formalSites.get[root]? with
+    | some (loc,true) => some loc
+    | other => (i.supplied? labels.symbol).bind (·[root]?) <|> other.map Prod.fst
   let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
   return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
 
 open Surface.Frame.Logical in
 private def Document.inputStart (d : Document) (ts : Array Token) (stop : Nat) : Nat :=
   let i := argumentStart ts
-  if ts[i]?.any (fun t => t.text matches "[" | "open") then
-    let head := ts.extract 0 stop
+  if ts[i]?.any (fun t => t.text matches "[" | "open" | "{") ||
+      ts[nameIndex ts]?.any (·.text == "{") then
+    let first := nameIndex ts
+    let (next,name) := Surface.Frame.Template.entry ts first
+    let head := (ts.extract 0 first).push name ++ ts.extract next stop
     match prepareHeader d.path head with
-    | .ok p => head.size - p.tokens.size + argumentStart p.tokens
+    | .ok p => stop - p.tokens.size + argumentStart p.tokens
     | .error _ => i
   else i
 
@@ -115,11 +125,11 @@ private def Document.scopedSite? (d : Document) (ts : Array Token) (body : Nat) 
       if let .fields [] (some gap) := b.names then return (gap,gap,false)
   return (t,t,false)
 
-private def Document.typedPlace (d : Document) (types : Surface.Frame.TypeNames)
-    (name : String) (site : Token × Token) (ty : Core.Ty) (spelling := name) : Symbol :=
+private def typedPlace (types : Surface.Frame.TypeNames) (name : String)
+    (site : Location) (ty : Core.Ty) (spelling := name) : Symbol :=
   let presentation : Thunk Presentation := .mk fun _ =>
     {detail := spelling ++ ": " ++ Surface.Frame.TypeNames.resolve types ty.spelling}
-  ({name,kind := .variable,location := some (d.atSpan site),presentation} : Symbol).withPlace ty
+  ({name,kind := .variable,location := some site,presentation} : Symbol).withPlace ty
 
 /-- Inner bindings shadow outer ones until the end of their branch.
     Explicit call labels take precedence over both. -/
@@ -142,7 +152,7 @@ private def Index.scopedSlots (idx : Index) (p : Core.Proc) (ts : Array Token)
       | some expr => idx.doc.symbolAt x.name (t,last) .variable s!"Use '{expr}' exactly once on each path."
       | none =>
         let spelling := if explicit && t.unquoted.text == x.name then t.text else x.name
-        idx.doc.typedPlace idx.typeNames x.name (t,last) ty spelling
+        typedPlace idx.typeNames x.name (idx.doc.atSpan (t,last)) ty spelling
     -- The initializer still sees the outer binding. Only the name
     -- being declared and the uses after initialization select this slot.
     if explicit then out := out.push ⟨sym,sym.range⟩
@@ -315,22 +325,28 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let typeNames := index.typeNames
   let inner := index.scopedSlots p tokens body header
+  let supplied := if tokens.any (·.text == "..") 0 body ||
+      tokens[doc.inputStart tokens body]?.any (·.text == ":") then
+    index.globals[p.sourceName]?.bind index.supplied? else none
   let mut locals := doc.parameters index.locals p.params bounds types first
   for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
     let name := Surface.Frame.inputLabel labels (SourceSlots.operandLabel s.name)
     -- A splice declares each of its places at the qualifier.
     let key := if name == s.name then name else name.takeWhile (· != '.')
-    let named : Option Token := do
+    let loc := supplied.bind (·[key]?)
+    let named : Option Location := do
+      if let some site := loc then return site
       -- Several lowered locals can share a source line. Prefer the
       -- written place to a type or other use on that line.
-      if let some t := first key then return t
+      if let some t := first key then return doc.atToken t
       guard (startsName key)
       let (_,line) ← s.location.bind Core.sourceLine?
       let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
-      return t
-    let some t := named | continue
-    locals := locals.push ⟨doc.typedPlace typeNames name (t,t) s.ty,bounds⟩
+      return doc.atToken t
+    let some site := named | continue
+    let scope := loc.elim bounds fun site => {bounds with start := site.range.end}
+    locals := locals.push ⟨typedPlace typeNames name site s.ty,scope⟩
   for (label,_) in p.labels do
     let some t := first label | continue
     let labels := doc.rows.extract bounds.start.line (bounds.end.line+1)
@@ -584,7 +600,7 @@ def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.
   return (call.frame.member.map (·.name)).getD target
 
 private def Document.formalSites (doc : Document) (after : Token) :=
-  (doc.headerSites after.line (after.column+1)).2.1.map fun _ (t,_) => doc.atToken t
+  (doc.headerSites after.line (after.column+1)).2.1.map fun _ (t,typed) => (doc.atToken t,typed)
 
 def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
     (target : String) (sig : Thunk Surface.Driver.SignatureInfo) : Symbol :=
@@ -731,6 +747,62 @@ private def Document.generatedInputs (d : Document) (expansion? : Option Surface
   return inputs
 
 open Surface.Frame.Logical in
+/-- A prefixed group binds at its prefix. An anonymous group or whole
+    signature binds its supplied places at the signature name. -/
+private def Document.inputSites (d : Document) (row : Array Token) (worker : Bool) :
+    Array (Token × Token × Bool) := Id.run do
+  let ts := workerHeader row
+  let body := (bodyMarker? ts).getD ts.size
+  let arg := d.inputStart ts body
+  let whole := worker && ts[arg]?.any (·.text == ":")
+  let direct := !ts[arg]?.any (·.text == "(")
+  let mut sites := #[]
+  for j in [arg:body] do
+    let start := whole && j == arg
+    unless start || (ts[j]!.text == ".." && (direct || (ts[j-1]!.text matches "(" | ","))) do continue
+    let flat := start || !ts[j+2]?.any (·.text == ":")
+    let k := if flat then j+1 else j+3
+    if k < ts.size then
+      let (target,extra) := signatureAt ts k
+      sites := sites.push (target,ts[k+extra]!,flat)
+  return sites
+
+open Surface.Frame.Logical in
+private def suppliedNames (h : Header) (t : Token) : List String := Id.run do
+  let scope := h.headers
+  let some sig := signatureFor? scope.signatures scope.defaults t | return []
+  if sig.names.isEmpty && sig.tokens[1]?.any (·.text == "<captured>") then
+    let some (.ok ps) := scope.defaults.groups.at? sig.tokens[2]! | return []
+    return ps.val.map fun p => p.inputPath.headD p.name
+  let labels := Surface.Frame.inputLabels h.frame.logical
+  return sig.names.map fun n => (Surface.Frame.inputLabel labels n).takeWhile (· != '.')
+
+/-- A caller's named arguments and the callee's slots agree on the
+    defining header, including when it uses several input signatures. -/
+def suppliedSites (docs : Std.HashMap String Document) (scopes : List (Std.HashMap String α))
+    (frames : α → Source.Bodies.Headers × Option Surface.Frame.Expansion) : SuppliedSites := Id.run do
+  let mut entries := {}
+  for scope in scopes do
+    for (file,src) in scope do
+      let (headers,expansion) := frames src
+      for (n,h) in headers do
+        let some proc := h.declaration.procedure | continue
+        let site := expansion.bind (·.site? n)
+        let some doc := docs[(site.bind (·.file)).getD file]? | continue
+        let line := site.elim n (·.number)
+        let (row,_) := Surface.Authoring.continuedRow doc.rows (line-1)
+        let mut fields : Std.HashMap String Location := {}
+        for (t,last,flat) in doc.inputSites row true do
+          unless flat do continue
+          let name := site.elim t.text (fun s => Surface.Frame.Substitution.text t.text s.caller)
+          let supplied := {t with line := t.line + n - line, text := name}
+          let loc := doc.atSpan (t,last)
+          for name in suppliedNames h supplied do
+            if startsName name then fields := fields.insert name loc
+        unless fields.isEmpty do entries := entries.insert (doc.uri,line,Identifier.short proc.name) fields
+  return entries
+
+open Surface.Frame.Logical in
 /-- A signature and a function may have the same name. Bind each header
     use to the latest local declaration or the selected import. -/
 private def Index.inputLabels (idx : Index) (imported? : Option SymbolLookup)
@@ -748,20 +820,10 @@ private def Index.inputLabels (idx : Index) (imported? : Option SymbolLookup)
     if imported?.isNone && known.isEmpty && kind.text != "signature" then continue
     let (ts,stop) := Surface.Authoring.continuedRow d.rows n
     next := stop
-    let ts := workerHeader ts
-    let body := (bodyMarker? ts).getD ts.size
-    let arg := d.inputStart ts body
-    let whole := ts[arg]?.any (·.text == ":") && kind.text != "signature"
-    let direct := !ts[arg]?.any (·.text == "(")
-    for j in [arg:body] do
-      let start := whole && j == arg
-      unless start || (ts[j]!.text == ".." && (direct || (ts[j-1]!.text matches "(" | ","))) do continue
-      let k := if !start && ts[j+2]?.any (·.text == ":") then j+3 else j+1
-      let some t := ts[k]? | continue
-      let (target,extra) := signatureAt ts k
+    for (target,last,_) in d.inputSites ts (kind.text != "signature") do
       let some sym := known[target.text]? <|> imported?.bind (· target.text) | continue
       known := known.insert target.text sym
-      sites := sites.push ⟨sym,d.span (t,ts[k+extra]!)⟩
+      sites := sites.push ⟨sym,d.span (target,last)⟩
     if kind.text == "signature" then
       if let some s := d.inputSymbol? (n+1) then
         known := known.insert s.name s
@@ -904,6 +966,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let imports := fileModules doc input docs edges
   let idx : Index := {
     doc,locals := imports.locals,modulePaths := imports.modulePaths
+    supplied := suppliedSites docs [input.preparedFrames] fun s => (s.headers,s.expansion)
     files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
   let env ← IO.ofExcept (input.authoringScope doc.path)
   let calls := env.calls

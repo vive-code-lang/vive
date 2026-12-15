@@ -273,6 +273,32 @@ pub fn marker [checked]:a.Use => Cell[0]
                 location("middle", 11, pair, "a.Right")]
         assert len(values[9]) == len(refs) and all(r in values[9] for r in refs), values[9]
 
+    get = "pub fn get(..First, ..Second):word => x +% y"
+    (project / "arithmetic.vive").write_text(
+        "module arithmetic\nsignature First(x:word)\nsignature Second(y:word)\n" + get + "\n")
+    same = "  fn read{k}: Value => Value"
+    call = "pub fn calculate(n:word):word => a.get(x:n, y:n)? +% read1(Value:n, spare:0)?"
+    (project / "middle.vive").write_text("module middle\nimport arithmetic as a\n"
+        "signature Own(Value:word, spare:word)\nsignature Value(..Own):word\nstatic for k in [1]\n" + same + "\n" + call + "\n")
+    stream = [
+        message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+        ask(2, "definition", "middle", 6, call.index("x:")),
+        ask(3, "references", "middle", 6, call.index("y:"), context={"includeDeclaration": True}),
+        ask(4, "definition", "middle", 5, same.index("Value")),
+        ask(5, "definition", "middle", 6, call.index("Value")),
+        ask(6, "completion", "middle", 5, same.rindex("Value")),
+        message("shutdown", id=7), message("exit"),
+    ]
+    for values in both_modes(stream):
+        assert values[2] == location("arithmetic", 3, get, "First")
+        refs = [location("arithmetic", 3, get, label) for label in ("Second", "y")]
+        refs.append(location("middle", 6, call, "y"))
+        assert len(values[3]) == len(refs) and all(r in values[3] for r in refs)
+        assert values[4]["range"]["start"] == at(3, 10)
+        assert values[5] == location("middle", 5, same, "Value")
+        labels = [v["label"] for v in values[6]]
+        assert "spare" in labels and not any(name.startswith("#") for name in labels)
+
     # Resolve the same alias from a logical and a physical caller.
     (project / "arithmetic.vive").write_text("module arithmetic\npub fn increment(x:word) -> y:word => x +% 1\n")
     (project / "middle.vive").write_text("module middle\nimport arithmetic as a\n"

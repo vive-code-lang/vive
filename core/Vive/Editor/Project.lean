@@ -276,7 +276,10 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     let some s := img.symbols[p.name]? | continue
     idx := idx.add (short p.sourceName) s
   let documents := deps.foldl (init := img.docs) fun ds dep => ds.insertMany dep.docs
-  idx := {idx with files := documents.map fun _ d => d.path}
+  idx := {idx with
+    files := documents.map fun _ d => d.path
+    supplied := suppliedSites documents (all.filterMap fun dep => dep.admitted.map (·.sources.direct))
+      fun s => (s.headers,s.expansion)}
   for dep in all do
     if let some source := dep.admitted then
       idx := idx.frameTypes documents source.modules dep.unit.records file fun path =>

@@ -112,6 +112,10 @@ on the first `value` selects the named result in the header of `read`.
 If the second `value` is a fresh destination, later uses in the caller
 link to that second name. **Find All References** keeps the two places
 separate across modules, even if the parameter list or named argument spans lines.
+If `fn get(..First, ..Second):word` takes `x` from `First` and `y` from
+`Second`, follow `y` in `get(x:n, y:n)?` or in the body of `get` to
+`Second` in that header. Follow `Second` there to read the signature.
+Completion offers both inputs even before you use them in the body.
 
 In `` h.`my-id`(`true`: x)? ``, follow `` `my-id` `` to the procedure
 and `` `true` `` to its parameter. References to that parameter exclude
