@@ -216,6 +216,8 @@ correctness on arbitrary programs. For a formal comparison use the
 
 ## Check what the reader sees
 
+The [public documentation](https://vive-code-lang.github.io/vive/) publishes `docs/` and opens the rest of the repository on GitHub. Keep links relative to the Markdown file so they work in the checkout and in the local manual too. For a directory listing, include the trailing `/`. To link to a guide, name its Markdown file, including `README.md` for a directory’s introduction.
+
 From the repository root, run `make setup` for the documentation dependencies. `make docs-check` checks local files, images and heading fragments across the maintained guides. It also checks that both generated language references match their sources. The site and the checker discover Markdown guides throughout the repository, including component guides that a reader finds through search. Link a new guide from its parent so someone can browse to it as well. [Guide discovery](../scripts/documentation.py) · [Specification checks](spec/README.md#normal-commands)
 
 While editing, run `.venv/bin/python scripts/check_docs.py docs/first-program.md`

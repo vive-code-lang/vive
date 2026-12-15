@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% seo %}
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+</head>
+<body class="container-lg px-3 my-5 markdown-body">
+  <nav aria-label="Vive documentation">
+    <a href="{{ '/' | relative_url }}"><strong>Vive documentation</strong></a> ·
+    <a href="{{ '/first-program.html' | relative_url }}">First program</a> ·
+    <a href="{{ '/agent-guide.html' | relative_url }}">Writing Vive</a> ·
+    <a href="{{ site.github.repository_url }}">GitHub</a> ·
+    <a href="https://raw.githubusercontent.com/{{ site.github.repository_nwo }}/main/docs/{{ page.path }}">Read source</a>
+  </nav>
+  <main>
+    {% comment %}
+      Pages resolves links within docs/ before applying the layout. One ../ per
+      component of the Markdown path reaches the repository root. Directory
+      listings without an index also need GitHub's tree view.
+    {% endcomment %}
+    {%- assign components = page.path | split: '/' -%}
+    {%- capture root -%}{% for component in components %}../{% endfor %}{%- endcapture -%}
+    {%- assign parts = content | split: 'href="' -%}
+    {{ parts.first }}
+    {%- for part in parts offset:1 -%}
+      {%- assign url = part | split: '"' | first -%}
+      {%- assign prefix = url | slice: 0, root.size -%}
+      {%- assign first = url | slice: 0 -%}
+      {%- assign last = url | slice: -1 -%}
+      href="
+      {%- if page.recovery_records[url] -%}
+        {{ part | replace_first: url, page.recovery_records[url] }}
+      {%- elsif prefix == root -%}
+        {{ site.github.repository_url }}/{% if last == '/' %}tree{% else %}blob{% endif %}/main/{{ part | remove_first: root }}
+      {%- else -%}
+        {%- if last == '/' and first != '/' and first != '#' -%}
+          {%- unless url contains ':' -%}{{ site.github.repository_url }}/tree/main/docs{{ page.dir }}{%- endunless -%}
+        {%- endif -%}
+        {{ part }}
+      {%- endif -%}
+    {%- endfor -%}
+  </main>
+</body>
+</html>
