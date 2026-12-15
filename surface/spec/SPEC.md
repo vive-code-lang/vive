@@ -1327,6 +1327,9 @@ and `code` are bytes. Both exits use the same word `count`. An explicit
 annotation on a shared place must match its type. Earlier names from
 named place declarations also keep their type. With `places: word`,
 use `! tag, code:u8` to give a fresh `tag` the module default.
+For new source, separate an existing place from fresh results with a
+comma. For example, `-> low high:u8, count:word ! count, tag code:u8`
+keeps the word on both exits and groups only the two new refusal bytes.
 
 Parenthesized inputs can omit the comma after a type, default, field
 selection or signature splice. In `fn mix(x:u8 y z:word=1)`, `x` is
@@ -5711,7 +5714,7 @@ Inside an indented procedure, an open parenthesis continues the statement across
 
 ### Read the grammar
 
-Start at `program`. After any leading comments or blank lines, a file may name its module once. At least one declaration follows. The same rule applies when the file mixes Surface and Core declarations. An indented `fn` body uses logical inputs and an indented `proc` body names physical slots. A concise `fn` uses `=>` for its expression. A header ending in `= core` binds a separately supplied implementation. The [Core grammar](../../core/spec/SPEC.md#ordinary-source-and-grammar) describes raw instructions and physical declarations ending in `end`.
+Start at `program`. A file may name its module once. Put the header first in new source. A header can also stand alone or follow a declaration. Without a header, `logical-program` requires at least one declaration. An indented `fn` body uses logical inputs and an indented `proc` body names physical slots. A concise `fn` uses `=>` for its expression. A header ending in `= core` binds a separately supplied implementation. The [Core grammar](../../core/spec/SPEC.md#ordinary-source-and-grammar) describes raw instructions and physical declarations ending in `end`.
 
 The grammar describes token sequences. Type checking, name resolution, custody, and permission to call a worker are separate from recognizing a production. See [precedence](#s-expr-001) for grouping and evaluation order.
 
@@ -6365,7 +6368,13 @@ its name on an indented case line.
 | Boolean AND | `&&` |
 | Boolean OR | `\|\|` |
 
-Arithmetic, bitwise and shift operators associate left. Comparisons, including membership, and ranges cannot chain. Write `a < b && b < c` to test two bounds or `(a < b) == expected` to compare a test result. Assignment is a statement. Operands, callees and arguments evaluate left to right. Boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
+Arithmetic, bitwise and shift operators associate left. Comparisons, including membership, and ranges cannot chain. Write `a < b && b < c` to test two bounds or `(a < b) == expected` to compare a test result. Assignment is a statement. Operands, callees and arguments evaluate left to right. Boolean conjunction and disjunction short-circuit.
+
+Named arguments MUST NOT repeat a parameter. Without a forwarding range,
+they follow positional arguments in declaration order. With a range,
+its overrides follow it immediately in declaration order. Positional
+arguments can still supply the trailing positions, as in
+`Row(1, ..pair, middle: value, 2)`. See [resolved frame calls](#resolved-frame-calls).
 
 In `if test then a else b`, each arm is a full expression. Use
 `(if test then a else b) + c` to add `c` to the selected value.

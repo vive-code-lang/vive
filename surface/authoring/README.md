@@ -24,6 +24,25 @@ changing one, identify the new inputs and report the new run separately. The
 to restore raw observations by study. For the current language and editing
 commands, use the [Surface guide](../README.md) and [editor guide](../EDITING.md).
 
+## Compare pre-lock spellings
+
+With the [authoring dependencies](requirements.txt) and a Linux Vive wheel,
+run `python3 surface/authoring/syntax_trial.py --vive /path/to/vive`.
+The [trial](syntax_trial.py) counts each complete source with `cl100k_base`
+and `o200k_base`. On the `15cc823c2b` compiler, both tokenizers gave the
+same counts. A local named override shortened 52 tokens to 51, explicit
+mode parentheses kept 54 and a recovery binding shortened 69 to 66.
+These three alternatives are text experiments only. The trial runs the
+existing controls, not a parser for the proposals. Keep the current
+spellings until repair costs and ownership behavior justify an extension.
+
+The existing `.=` update took 38 tokens versus 40 for the explicit call.
+Both forms returned 5 on input 4 and refused at the largest word in
+Reference and native code. Distinct byte and cell domains rejected a
+swapped argument without a new operator. Separate nested generic controls
+check the maxima of unsigned and signed aliases. They do not establish
+that a draft migration preserved the binding selected by a fragment.
+
 ## Reproduce
 
 Run the six-task scalar probe from the repository root with Python 3.11+, the

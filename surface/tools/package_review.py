@@ -28,13 +28,31 @@ class Snapshot:
     workers: dict
     inputs: dict
     receipts: list
+    direct_calls: dict | None
 
     def verify(self):
         if not files_current(self.inputs) or any(not sources_current(pkg, row) for pkg, row in self.receipts):
             raise ValueError(f'stale package inputs: {self.package}; rerun the review')
 
 
-def snapshot(root, features, binary, compiler, work):
+def _direct_calls(body, nodes):
+    """Preserve physical argument positions, including compiler temporaries."""
+    args = body['decl']['args']
+    for pc, instruction in enumerate(body['code']):
+        step = instruction.get('step')
+        if not step or 'call' not in step['op']:
+            continue
+        call = step['op']['call']
+        target = nodes.get(call['name'])
+        callee = call['name']
+        if target:
+            callee = target['origin'] + '::' + (target['sourceName'] or callee)
+        places = [args[i]['name'] if i < len(args) else None for i in call['args']]
+        yield dict(pc=pc, callee=callee, slots=call['args'], places=places, windows=call['windows'],
+                   types=call['types'], success=step['yes'], refusal=step['no'])
+
+
+def snapshot(root, features, binary, compiler, work, *, explain_calls=False):
     started = time.time_ns()
     packages = resolve(root, features)
     inputs = file_stamps(path for pkg in packages for path in pkg.manifest_inputs)
@@ -54,17 +72,24 @@ def snapshot(root, features, binary, compiler, work):
         exports = dict(public_names(package.identity, request['logical'], 'core'))
         nodes = images.call_graph(packages, None)['nodes']
         workers, effects = {}, {}
+        direct_calls = {} if explain_calls else None
         for pkg in packages:
             for member, key in images.members(pkg, names=nodes):
                 name = member['signature']['name']
                 effects[name] = member['effects']
                 digest = hashlib.sha256(encode(member).encode())
                 if key:
-                    digest.update(images.encoded_body(key).encode())
+                    body = images.encoded_body(key)
+                    digest.update(body.encode())
+                    if explain_calls:
+                        calls = list(_direct_calls(json.loads(body), nodes))
+                        if calls:
+                            direct_calls[name] = calls
                 workers[name] = digest.digest()
         providers = {p.identity: p.providers for p in packages if p.providers}
         receipts = [(packages[i], row) for i, row in project.receipts]
-        return Snapshot(package.identity, contracts, providers, exports, effects, nodes, workers, inputs, receipts)
+        return Snapshot(package.identity, contracts, providers, exports, effects, nodes, workers, inputs,
+                        receipts, direct_calls)
 
 
 def differences(old, new):
@@ -132,18 +157,23 @@ def compare(before, after):
     def describe(names):
         return sorted({label for name in names for label in labels.get(name, (name,))})
 
-    return dict(package=before.package, changed_contracts=contracts,
-                changed_effects=dict(effect_changes(before, after)),
-                changed_providers=dict(differences(before.providers, after.providers)),
-                changed_workers=describe(changed), affected_callers=describe(callers),
-                proofs='not-run', native='not-run')
+    report = dict(package=before.package, changed_contracts=contracts,
+                  changed_effects=dict(effect_changes(before, after)),
+                  changed_providers=dict(differences(before.providers, after.providers)),
+                  changed_workers=describe(changed), affected_callers=describe(callers),
+                  proofs='not-run', native='not-run')
+    if before.direct_calls is not None and after.direct_calls is not None:
+        report['changed_direct_calls'] = [
+            dict(worker=name, callers=describe([name]), **delta)
+            for name, delta in differences(before.direct_calls, after.direct_calls)]
+    return report
 
 
-def review(old, new, features=()):
+def review(old, new, features=(), *, explain_calls=False):
     binary = compiler_binary()
     with package_compiler(binary) as compiler, TemporaryDirectory(prefix='vive-review-') as tmp:
-        before = snapshot(old, features, binary, compiler, Path(tmp))
-        after = snapshot(new, features, binary, compiler, Path(tmp))
+        before = snapshot(old, features, binary, compiler, Path(tmp), explain_calls=explain_calls)
+        after = snapshot(new, features, binary, compiler, Path(tmp), explain_calls=explain_calls)
         result = compare(before, after)
         before.verify()
         after.verify()
@@ -155,10 +185,11 @@ def main(argv=None):
     parser.add_argument('old', type=Path)
     parser.add_argument('new', type=Path)
     parser.add_argument('--feature', action='append', default=[])
+    parser.add_argument('--explain-calls', action='store_true', help='compare checked direct call slots and exits')
     parser.add_argument('--check-contracts', action='store_true', help='exit 1 on public contract changes')
     args = parser.parse_args(argv)
     try:
-        report = review(args.old, args.new, args.feature)
+        report = review(args.old, args.new, args.feature, explain_calls=args.explain_calls)
     except (ValueError, OSError, KeyError) as error:
         print(json.dumps(dict(status='rejected', message=str(error))), file=sys.stderr)
         return 2
