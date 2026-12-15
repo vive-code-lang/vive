@@ -51,11 +51,15 @@ pub fn step(n:i8):i8 => work(n, n)?")
   let g ← IO.ofExcept (Objects.specialize r input "step")
   let product ← IO.ofExcept (r.emit input "step")
   let read := fun p => Vive.Compiler.RenderedFloating.Export.read g "step" (.ok p) (r.candidate g "step").graph
+  let worker ← IO.ofExcept (r.prepare g "step")
+  let objects := fun p => ObjectExports.readArtifact g worker.lowering "step" r.symbol (.ok p)
+  discard <| IO.ofExcept (objects product)
   discard <| IO.ofExcept (read product)
   let copy := "vv_arg_address(VV_LITERAL(int8_t){ (*a0) })"
   for changed in ["&(*a0)", copy.replace "int8_t" "uint8_t"] do
     let definitions := product.unit.definitions.map (·.replace copy changed)
-    if (read {product with unit := {product.unit with definitions}}).isOk then
+    let altered : Vive.C.Export := {product with unit := {product.unit with definitions}}
+    if (read altered).isOk || (objects altered).isOk then
       throwError "accepted changed scalar copies at {changed}"
 
 open ViveProofs

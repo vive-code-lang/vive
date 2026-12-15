@@ -596,6 +596,11 @@ and the read through the chosen pointer. Reading `.bits` sign-extends
 a signed integer to a word. For `f32` and `f64` it preserves the IEEE
 encoding, including the sign of zero and the NaN payload.
 
+When a worker passes the same scalar twice, a C pointer parameter
+can receive the address of a temporary. The object reader checks
+that the source, temporary and parameter use the same scalar type.
+A write to the temporary leaves the source unchanged.
+
 A worker can read a borrowed input or return an address into it.
 In the field example, `pick` selects the address and `relay` passes
 it back. The model adjusts the address's frame depth at each call and

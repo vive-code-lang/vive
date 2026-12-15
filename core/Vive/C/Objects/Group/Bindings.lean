@@ -102,7 +102,7 @@ def parent : Operand → Scalar.Actual
 private def compatible (actual formal : Variable) : Operand → Bool
   | .actual arg => arg.pointer == formal.pointer && actual.ty == formal.ty &&
       (!arg.pointer || formal.constant || !actual.constant)
-  | .copy ty _ => ty == .u64 && formal.pointer && formal.ty == "uint64_t" && actual.ty == "uint64_t"
+  | .copy ty _ => formal.pointer && actual.ty == formal.ty && Scalar.CType.parse? formal.ty == some ty
   | .borrow pointer _ => pointer == formal.pointer && formal.ty == "vv_bytes" && actual.ty == "vv_mutbytes"
   | .child ptr edit _ => ptr == formal.pointer &&
       (if edit then formal.ty == "vv_mutbytes" && actual.ty == "vv_mutbytes"

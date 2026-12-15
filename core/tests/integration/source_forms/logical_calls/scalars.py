@@ -515,6 +515,16 @@ pub fn caller(x:u16):word => read(&x)?
         assert observe(fn, 65535)[0] == 65535
         self.check_framed("renderedWorker", "renderedExport")
 
+    def test_rendered_scalar_copies_beside_a_loan(self):
+        fn = self.export("""fn sum<T:integer>(a b:T):word => a.bits +% b.bits
+fn via<T:integer>(p:&T,a b:T):word
+  total := sum(a,b)?
+  return total +% p.bits
+pub fn caller(x:i16):word => via(&x,x,x)?
+""", [c.c_int16])
+        assert observe(fn, -32768)[0] == WORD(-98304).value
+        self.check_framed("renderedWorker", "renderedExport")
+
     def test_rendered_field_loan_through_two_calls(self):
         fn = self.export("""record Pair<T> repr C left:T right:T derive copy forget
 fn pick<T>(p:bool,x:&Pair<T>):&T@x
