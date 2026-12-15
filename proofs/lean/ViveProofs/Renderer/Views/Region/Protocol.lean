@@ -11,7 +11,7 @@ namespace ViveProofs.Renderer.Views.Region
 
 open Vive Core Reference
 open Native.FloatingC.Ambient (FrameShape)
-open Native.FloatingC.Hosted (Declared)
+open Native.FloatingC.Hosted (NumericShape)
 open Native.ViewC.Group (Staged)
 open IEEE.Ambient (Supplied)
 open Renderer.Floating.Ambient.Leaves (Fit packet frame_length frame_size frame_slot frame_parameters retained)
@@ -41,10 +41,10 @@ private theorem staged (shape : FrameShape d ins outs) (valid : Supplied ins xs)
     cases hit : out[i]! <;> simp_all
 
 theorem supplied {p : Checked} {q : CheckedProc} (found : p.findProc? name = some q) (native : q.decl.nativeLeaf = some (.ambient op))
-    (sig : Declared p q.decl) (served : Reference.Ambient.serve host (.ambient op) args m st reply after) :
+    (sig : NumericShape q.decl) (served : Reference.Ambient.serve host (.ambient op) args m st reply after) :
     Typed.Parameters p.records q.decl (q.decl.liveOnExit reply.ok) reply.slots ∧ Staged p q.decl args reply.ok reply.slots := by
   obtain ⟨ins,outs,_,_,profile,valid,fit,rfl,rfl⟩ := serves_rows served
-  simp only [Declared,native,profile] at sig
+  simp only [NumericShape,native,profile] at sig
   have shape := sig _ List.mem_cons_self
   have lookup : p.procs.find? (·.decl.name == name) = some q := by simpa using found
   have key : q.decl.name = name := by simpa using List.find?_some lookup

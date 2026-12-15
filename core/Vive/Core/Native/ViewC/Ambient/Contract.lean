@@ -13,14 +13,8 @@ open Reference
 open FloatingC.Ambient (Leaf)
 open ViewC.Foreign (Catalog)
 
-def declared (p : Checked) (q : CheckedProc) :=
-  match q.decl.nativeLeaf with
-  | some (.ambient _) => FloatingC.Hosted.Declared p q.decl
-  | _ => True
-
-instance : Decidable (declared p q) := by unfold declared; split <;> infer_instance
-
-abbrev Covered (src : Checked) := Foreign.Covers (Foreign.catalog src) src ∧ ∀ q ∈ src.procs, declared src q
+abbrev Covered (src : Checked) := Foreign.Covers (Foreign.catalog src) src ∧
+  ∀ q ∈ src.procs, FloatingC.Hosted.NumericShape q.decl
 
 def serve (registry : Catalog) (env : C.Views.Ambient.Services σ) : Provider.Oracle σ := fun leaf =>
   match leaf with

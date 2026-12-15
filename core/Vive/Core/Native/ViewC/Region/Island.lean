@@ -57,7 +57,7 @@ structure CheckedBody (f : Member p ds) (r : Routine) where
   body : Body p f.proc r
   valid : r.valid
   isolated : island f.proc (cycle body).key
-  declared : FloatingC.Hosted.Declared p (cycle body).callee.decl
+  declared : FloatingC.Hosted.NumericShape (cycle body).callee.decl
   slots : homes f r
 
 structure Target (f : Member p ds) (e : Routed u f.worker.name) extends CheckedBody f e.routine where
@@ -68,7 +68,7 @@ structure Target (f : Member p ds) (e : Routed u f.worker.name) extends CheckedB
 def target (f : Member p ds) (e : Routed u f.worker.name) : Result (Target f e) := do
   let some a := body? p f.proc e.routine | throw s!"{f.key.1}: different region recipe"
   if origin : e.binding.ordinary = f.definition.text ∧ f.definition.func.forward.isNone ∧ e.binding.params = f.worker.params then
-    if ok : island f.proc (cycle a).key ∧ FloatingC.Hosted.Declared p (cycle a).callee.decl ∧ homes f e.routine then
+    if ok : island f.proc (cycle a).key ∧ FloatingC.Hosted.NumericShape (cycle a).callee.decl ∧ homes f e.routine then
       return ⟨⟨a,e.binding.valid,ok.1,ok.2.1,ok.2.2⟩,origin.1,origin.2.1,origin.2.2⟩
     throw s!"{f.key.1}: unsupported reduction frame"
   throw s!"{f.key.1}: different ordinary region entry"

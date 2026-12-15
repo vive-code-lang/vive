@@ -28,7 +28,7 @@ theorem supplies_values (known : Covered p) (env : C.Views.Ambient.Services σ)
       · contradiction
     have sh := known.2 _ (List.mem_of_find?_eq_some hit)
     obtain ⟨ins,outs,_,_,profile,valid,fit,rfl,rfl⟩ := Renderer.Floating.Hosted.serves_rows reply
-    simp only [declared,FloatingC.Hosted.Declared,native,profile] at sh
+    simp only [FloatingC.Hosted.NumericShape,native,profile] at sh
     exact Renderer.Floating.Hosted.row_grant (sh _ List.mem_cons_self) valid fit
 
 end ViveProofs.Renderer.Views.Ambient

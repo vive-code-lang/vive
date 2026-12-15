@@ -19,7 +19,7 @@ open Vive.Core Reference Native
 open Reference.FrameOccupancy.Composition (Fact layout occupied plain Outputs sharedLoan)
 open Reference.Ambient (typeOf)
 open Native.FloatingC.Ambient (FrameShape)
-open Native.FloatingC.Hosted (signature? Declared)
+open Native.FloatingC.Hosted (signature? Declared NumericShape)
 open Vive.Compiler.Optimization (Assumptions)
 open Vive.IEEE.Ambient (Supplied Port)
 open Ambient.Leaves (Fit packet frame_parameters frame_slot frame_size frame_length)
@@ -76,7 +76,7 @@ theorem supplies_values (known : Native.FloatingC.Hosted.Source p) (env : Enviro
       · contradiction
     have sh := known _ (List.mem_of_find?_eq_some hit)
     obtain ⟨ins,outs,_,_,profile,valid,fit,rfl,rfl⟩ := serves_rows reply
-    simp only [Declared,native,profile] at sh
+    simp only [Declared,NumericShape,native,profile] at sh
     exact row_grant (sh _ List.mem_cons_self) valid fit
 
 end ViveProofs.Renderer.Floating.Hosted

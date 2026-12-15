@@ -21,23 +21,26 @@ open ScalarC.Hosted (Direct Catalog catalog ports)
 def Includes (registry : Catalog) (p : Checked) :=
   ∀ sym ps, catalog p sym = some ps → registry sym = some ps
 
-def related (source target : Checked) (d : Proc) : Prop :=
+def related (source target : Catalog) (d : Proc) : Prop :=
   match d.nativeLeaf with
-  | some (.external sym) => catalog source sym = catalog target sym
+  | some (.external sym) => source sym = target sym
   | _ => True
 
 instance : Decidable (related source target d) := by unfold related; split <;> infer_instance
 
-abbrev Subset (source target : Checked) := ∀ q ∈ target.procs, related source target q.decl
+abbrev Subset (source target : Checked) := External.Every
+  (fun (r : Catalog × Catalog) => related r.1 r.2) (catalog source,catalog target) target
 
 theorem available (hit : catalog p sym = some ps) :
     ∃ q ∈ p.procs, q.decl.nativeLeaf = some (.external sym) := by
-  obtain ⟨q,mem,known⟩ := List.exists_of_findSome?_eq_some hit
-  split at known <;> try contradiction
+  obtain ⟨as,bs,e,_⟩ := List.lookup_eq_some_iff.mp hit
+  have mem := e.symm ▸ List.mem_append_right as (List.mem_cons_self (a := (sym,ps)) (l := bs))
+  obtain ⟨q,m,e⟩ := List.mem_filterMap.mp mem
+  split at e <;> try contradiction
   rename_i name leaf
-  split at known <;> try contradiction
-  rename_i same
-  exact ⟨q,mem,same.1 ▸ leaf⟩
+  split at e <;> try contradiction
+  cases e
+  exact ⟨q,m,leaf⟩
 
 theorem Subset.includes (valid : Subset source target) : Includes (catalog source) target := by
   intro sym ps key
@@ -50,15 +53,22 @@ def signature? (op : AmbientOp) : Option (List Port × List Port) := do
   let program ← program? op
   return (program.inputs,program.outputs)
 
-def Declared (p : Checked) (d : Proc) : Prop :=
+/-- Check the ambient frame independently of external word grants. -/
+def NumericShape (d : Proc) : Prop :=
   match d.nativeLeaf with
-  | some (.external sym) => Direct d ∧ catalog p sym = some (ports d)
   | some (.ambient op) => ∀ pair ∈ (signature? op).toList, Ambient.FrameShape d pair.1 pair.2
   | _ => True
 
-instance : Decidable (Declared p d) := by unfold Declared; split <;> infer_instance
+instance : Decidable (NumericShape d) := by unfold NumericShape; split <;> infer_instance
 
-abbrev Source (p : Checked) := ∀ q ∈ p.procs, Declared p q.decl
+def Declared (reg : Catalog) (d : Proc) : Prop :=
+  match d.nativeLeaf with
+  | some (.external sym) => Direct d ∧ reg sym = some (ports d)
+  | _ => NumericShape d
+
+instance : Decidable (Declared reg d) := by unfold Declared; split <;> infer_instance
+
+abbrev Source (p : Checked) := External.Every Declared (catalog p) p
 
 theorem Source.word_registry (h : Source p) (full : Includes registry p) : ScalarC.Hosted.Covers registry p := by
   intro q mem

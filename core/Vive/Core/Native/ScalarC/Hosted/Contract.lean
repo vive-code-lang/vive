@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 import Vive.C.Scalar.Foreign.Stage
 import Vive.Core.Reference.Provider.Ownership
 
@@ -17,19 +18,32 @@ variable (fits : Proc → Slot → Bool) (signature : Proc → α)
 abbrev Direct (d : Proc) :=
   d.args.all (fits d) ∧ Reference.Provider.direct d ∧ d.callback.isNone ∧ d.cCall?.isNone
 
-@[specialize] def catalog (p : Checked) (sym : String) : Option α := p.procs.findSome? fun q =>
-  match q.decl.nativeLeaf with
-  | some (.external name) => if name = sym ∧ Direct fits q.decl then some (signature q.decl) else none
-  | _ => none
+def Index (α : Type) := Analysis.Associations String α
+
+instance : CoeFun (Index α) (fun _ => String → Option α) :=
+  ⟨Analysis.Associations.lookup⟩
+
+/-- Select the first direct declaration of each host symbol. -/
+@[specialize] def catalog (p : Checked) : Index α :=
+  Analysis.Associations.ofList <| p.procs.filterMap fun q =>
+    match q.decl.nativeLeaf with
+    | some (.external name) => if Direct fits q.decl then some (name,signature q.decl) else none
+    | _ => none
+
+/-- Check each source declaration against the same prepared registry. -/
+def Every (check : β → Proc → Prop) (reg : β) (p : Checked) :=
+  ∀ q ∈ p.procs, check reg q.decl
+
+@[specialize] instance [∀ r, DecidablePred (check r)] : Decidable (Every check reg p) := by
+  unfold Every; infer_instance
 
 /-- A host symbol present in the registry must have the same ABI at every declaration. -/
-def agrees [DecidableEq α] (reg : String → Option α) (q : CheckedProc) :=
-  match q.decl.nativeLeaf with
-  | some (.external name) => (reg name).all fun abi => decide (abi = signature q.decl ∧ Direct fits q.decl)
+@[inline] def agrees [DecidableEq α] (reg : String → Option α) (d : Proc) :=
+  match d.nativeLeaf with
+  | some (.external name) => (reg name).all fun abi => decide (abi = signature d ∧ Direct fits d)
   | _ => true
 
-abbrev Covers [DecidableEq α] (reg : String → Option α) (p : Checked) :=
-  ∀ q ∈ p.procs, agrees fits signature reg q
+abbrev Covers [DecidableEq α] := Every fun reg d => agrees fits signature reg d
 
 end Vive.Core.Native.External
 
