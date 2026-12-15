@@ -157,7 +157,6 @@ def _orders(src, row, first, header, mixed, actuals, fallback):
         # A field supplied everywhere can lead the private defaults.
         yield group_order(sorted(groups, key=lambda uses: not all(uses)))
     yield order, None
-    yield list(header) + added, None
 
     if fallback:
         # A caller with an open gap must keep omitting inputs until
@@ -179,6 +178,8 @@ def _orders(src, row, first, header, mixed, actuals, fallback):
                 path.append(group)
             else:
                 yield group_order(fixed + path)
+
+    yield list(header) + added, None
 
     # Group independent defaults omitted by every caller next to the
     # lexical owners. This keeps saved arguments inside the one gap,

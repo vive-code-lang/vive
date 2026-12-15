@@ -658,13 +658,10 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
     return selections
 
 
-def _joined_prefixes(owner, rows, requests, stems):
+def _joined_prefixes(owner, rows, requests, stems, arguments):
     """Carry each delayed or literal default prefix to the caller that supplied it."""
     roles = {}
-
-    @cache
-    def arguments(caller):
-        return {line: dict(pairs) for line, pairs in caller.trace("template_actuals")}
+    active = {site for routes in requests.values() for route in routes for site in route}
 
     def carry(f, src, word, key, routes):
         # A relay can forward two defaults in either order. Reuse
@@ -673,18 +670,22 @@ def _joined_prefixes(owner, rows, requests, stems):
         for (use, *outer), value in routes.items():
             paths[use][tuple(outer)] = value
         given = {}
-        for use, parents in paths.items():
+        for use in sorted(paths.keys() | (f.callers & active)):
+            parents = paths[use]
             if () in parents:
                 given[use] = parents[()]
                 continue
             caller, row = rows[use]
             line = row[0].line
             col, fallback = arguments(caller)[line].get(word, (None, word))
-            if col:
-                pos = caller.offset(line, col)
-                name = NAME.match(caller.text, pos)
-                fallback = caller.apply(name.span()) if name else word
-            given[use] = carry(owner[use], caller, fallback, key, parents)
+            name = NAME.match(caller.text, caller.offset(line, col)) if col else None
+            if name:
+                fallback = caller.apply(name.span())
+            if parents:
+                given[use] = carry(owner[use], caller, fallback or word, key, parents)
+            elif name:
+                # Spelling a supplied prefix leaves one gap for private defaults.
+                given[use] = fallback
         group = f, word, frozenset(given.items())
         if group not in roles:
             name = fresh(f.inputs | {t.text for t in src.tokens}, "prefix_" + key)
@@ -705,7 +706,40 @@ def _caller_columns(files, owner, words, rows):
         if default := next(iter(owner[site].default_sources.values()), None):
             yield from _name_tokens(*rows[f"{src.path}:{default[1].line}"])
 
+    @cache
+    def arguments(caller):
+        return {line: dict(pairs) for line, pairs in caller.trace("template_actuals")}
+
     requests, stems = defaultdict(dict), {}
+
+    @cache
+    def suffix(src, f, tail):
+        key = fresh(f.inputs | {t.text for t in src.tokens}, "suffix_" + tail)
+        return f.member(key, tail, {})
+
+    @cache
+    def shadowed():
+        # A literal can cross several fragments on its way to a default.
+        # Index only the arguments that also spell a caller column.
+        loops = {str(path): src.static_scopes.values() for path, src in files.items()}
+
+        @cache
+        def visible(path, line):
+            return {name for first, last, names in loops.get(path, ())
+                    if first.line <= line <= last.line for name in names}
+
+        scopes = defaultdict(set)
+        for calls in next(iter(files.values())).invocations.values():
+            (path, line), args = calls[0]
+            use = f"{path}:{line}"
+            terms = {v for _, v in args if v.isidentifier()}
+            for (path, line), _ in calls:
+                site = f"{path}:{line}"
+                names = visible(path, line)
+                for term in terms:
+                    if term in names or "{" + term + "}" in names:
+                        scopes[use, term].add((site, term in names))
+        return scopes
 
     @cache
     def leading(src, f, key):
@@ -715,8 +749,18 @@ def _caller_columns(files, owner, words, rows):
         name = earlier or t.text
         word = NAME.match(src.text, t.start)[0]
         width = word.index("}") + 1 if t.text == "{" else len(t.text)
-        if name.isidentifier() and "{" in word[width:]:
-            return (src, t.start, t.start + width), name
+        tail = word[width:]
+        if not name.isidentifier() or not tail:
+            return
+        if "{" not in tail:
+            if not earlier or not any(key in omitted and (use, args[name]) in shadowed()
+                                       for use, _, args, omitted in f.instances):
+                return
+            # An interpolated head can capture a braced column. Keep
+            # the head bare and join a fixed suffix through its own input.
+            role = suffix(src, f, tail)
+            src.replace(t.start + width, t.start + len(word), "{" + role + "}")
+        return (src, t.start, t.start + width), name
 
     def split_prefix(route, binder, name, key, env, omitted):
         # L can select a column while a sibling already spells Left.
@@ -864,6 +908,28 @@ def _caller_columns(files, owner, words, rows):
             f.caller_columns[name] = fresh(f.inputs | {t.text for t in src.tokens}, "caller_" + stem) if reserved or stem != name else name
         return f.caller_columns[name]
 
+    # A default can join an earlier argument without selecting a column.
+    # Its literal prefix must survive private names in the caller's loops.
+    for f, src in {f: rows[site][0] for site, f in owner.items()}.items():
+        for use, caller, env, omitted in f.instances:
+            for key in sorted(omitted):
+                if not (piece := leading(src, f, key)) or not f.default_sources[key][0]:
+                    continue
+                value = env[piece[1]]
+                if value.isidentifier():
+                    stems.setdefault(*piece)
+                    for site, bare in sorted(shadowed().get((use, value), ())):
+                        if bare:
+                            literal(site, value)
+                elif value.startswith("{"):
+                    # A delayed prefix keeps a suffix that was joined
+                    # before the caller selected its bare column.
+                    _, spelling = arguments(caller)[rows[use][1][0].line][key]
+                    (_, _, end), _ = piece
+                    source, _ = expand_name(NAME.match(src.text, end)[0], env)
+                    if (use, env.get(source)) in shadowed() and re.fullmatch(r"\{\w+\}\w+", spelling):
+                        f.selection_uses.setdefault(key, set()).add(use)
+
     for src in files.values():
         # A selected prefix is deferred to the caller. Handle it last
         # so a later read of the complete name doesn't replace its hole.
@@ -936,7 +1002,7 @@ def _caller_columns(files, owner, words, rows):
                         for call in f.callers:
                             f.fallbacks[key][1].setdefault(call, name)
 
-    _joined_prefixes(owner, rows, requests, stems)
+    _joined_prefixes(owner, rows, requests, stems, arguments)
 
     # A caller that supplies every input reading a prefix never uses
     # its fallback. Spell it out so dependent defaults can share one gap.

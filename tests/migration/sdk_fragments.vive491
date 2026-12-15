@@ -4,8 +4,8 @@ defaults word wrapping
 fragment Align
   expand AlignCompactMagnitude precision headroom
 
-fragment Explicit value mag
-  expand AlignCompactMagnitude precision headroom value mag
+fragment Explicit value mag prefix=Align helper={prefix}CompactMagnitude
+  expand helper precision headroom value mag
 
 fn main():word
   precision headroom = 6 1
