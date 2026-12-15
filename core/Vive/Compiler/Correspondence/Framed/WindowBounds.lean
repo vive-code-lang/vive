@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CallScope.Siblings
 import Vive.Compiler.Correspondence.Framed.Operands
 
 /-! Stage a window coordinate before later edits and retain its
@@ -13,6 +14,7 @@ structure Bound where
 
 structure Saved where
   slots : Std.HashMap (String × Nat) (String × String) := {}
+  rows : Surface.Frame.Sibling.Rows := {}
   reads : Array ScalarRead := #[]
 
 def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) (startAt := "0") (endpoint := false) : Read ({c : Coordinate // c.expr = b.value} × Saved) := do
@@ -41,7 +43,7 @@ def Bound.evaluate (b : Bound) (reading : Read String) (saved : Saved) (startAt 
     else pure src
   let seen := saved.reads.push {place := src, saved := dst, start}
   let slots := if copy then cache.insert (src,1) (dst,ready) else cache
-  return (⟨⟨b.value,scope,src,dst,first,ready,ready⟩,rfl⟩,⟨slots,seen⟩)
+  return (⟨⟨b.value,scope,src,dst,first,ready,ready⟩,rfl⟩,{saved with slots,reads := seen})
 
 /-- Evaluate both element coordinates before either checked byte product.
     The optional prior product belongs to the instant we read its cut. -/

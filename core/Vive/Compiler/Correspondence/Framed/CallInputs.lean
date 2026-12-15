@@ -324,6 +324,17 @@ def saveIndex (site : Surface.Site) (src : String) : Read String := do
   effect site "set" [dst,src]
   return dst
 
+private def Selected.linked (p : Selected) (site : Surface.Site) (indices : Array (Read String)) (elem : Core.Ty)
+    (row : Surface.Frame.Sibling.Row) (held : Surface.Frame.Sibling.Rows) (pin edit : Bool) (dst hint : Option String) :
+    Read (String × Surface.Frame.Sibling.Rows) := do
+  let coord (j : Nat) := indices[j]?.getD (throw "missing projected coordinate")
+  row.lend held pin edit coord (saveIndex site) fun j parent? pos write => do
+    let field := {p with root := parent?.getD p.root, steps := p.steps.extract j (j+1)}
+    if let some next := p.steps[j+1]? then
+      let some ty := (← read).calls.storageType? next.element | throw "missing element type"
+      return ← field.lend site #[pure pos] ty write none none
+    field.lend site #[pure pos] elem write dst hint
+
 abbrev WorkerCaptures := Surface.Frame.WorkerWindows (String × String) NamedInput
 
 private def parameter (scope : PlaceScope)
@@ -357,23 +368,33 @@ private def parameter (scope : PlaceScope)
     return (NamedInput.mk f.name where_ none first ready (some {request with producer?,windowRoot?}),state,false)
   if let some w := arg.window? then
     let edit := arg.term matches .unary {text := "edit", ..} _
-    let saved := if mayWrite w.parent then {saved with slots := {}} else saved
+    let mut saved := if mayWrite w.parent then {saved with slots := {}} else saved
     let mut w := w
     let mut projection? := none
     let array? ← arrayField? w.parent
     let typed? ← if array?.isSome then pure none else byteProjection? w.parent
     if array?.isSome || typed?.isSome then
-      let first? ← match typed? with
-        | some p => Surface.Frame.Sibling.packed? terms.toArray i p byteProjection?
-        | none => pure (Surface.Frame.Sibling.projection? terms.toArray i)
+      let pin := later || mayWrite e
+      let (first?,link?) ← Surface.Frame.Sibling.openings terms.toArray i (pin || !saved.rows.indices.isEmpty) typed? byteProjection?
+      let array? ← if link?.isSome then do
+          let field? ← typed?.bindM fun pair => arrayField? pair.1
+          pure (field? <|> array?)
+        else pure array?
       let shared := if array?.isSome then field? else none
       let writable := edit || first?.isSome || shared.isSome
       let view ← if let some prior := (shared.bind (·.view?)) <|> first?.bind (inputs[·]?) then do
         projection? := some prior.opening
         pure prior.actual
-      else if let some (p,elem) := array? then p.lend e.site w.indexReads elem writable none f.type
+      else if let some (p,elem) := array? then
+        if let some link := link? then
+          let link ← if later && !mayWrite e then pure (link.after (← liftM changes.get) i) else pure link
+          let dst? ← typed?.mapM fun (_,layout) => temporary (Core.Ty.bytesOf writable layout.packedFormat?).spelling
+          let (v,rows) ← p.linked e.site w.indexReads elem link saved.rows pin writable dst? f.type
+          saved := {saved with rows}
+          pure v
+        else p.lend e.site w.indexReads elem writable none f.type
       else w.acquire (if writable then some arg.term.site else none)
-      if array?.isSome && w.entire then return ← issued view {indices := [],projection?} saved
+      if typed?.isNone && w.entire then return ← issued view {indices := [],projection?} saved
       w := w.fromSlot view
     w ← if let some (.window _ site lo count) := selected then
       let whole := {w with start := lo,readStart := pure "0",count}

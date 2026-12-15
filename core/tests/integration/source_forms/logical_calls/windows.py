@@ -719,6 +719,28 @@ pub fn caller(i j:word):word
         self.check_framed()
         assert [observe(fn, i, j)[0] for i, j in ((0, 0), (0, 2), (2, 0))] == [15, 1, 2]
 
+    def test_nested_fields_share_the_edited_row(self):
+        fn = self.export("""pub record Page repr C left:u8[4] right:u8[4] derive copy forget
+pub record Book repr C pages:Page[2] cover:u8[4] derive copy forget
+fn advance(edit i:word, edit j:word):word
+  i += 1
+  j += 1
+  return j
+fn stamp(src:bytes, tag:word, edit cover:mutbytes, edit dst:mutbytes):word
+  cover[0] = tag
+  dst[0] = src[0]
+  return dst[0]
+pub fn caller(edit books:mutview<Book>, edit i:word, edit j:word):word
+  on fail return 88
+  return stamp(books[i].pages[j].left[..], advance(edit i, edit j)?, edit books[i].cover[..], edit books[i].pages[j].right[..])?
+""", [BYTE, c.c_size_t, OUT, OUT])
+        data = (c.c_uint8 * 40)()
+        data[28] = 7
+        i, j = WORD(1), WORD(1)
+        assert observe(fn, data, 2, c.byref(i), c.byref(j))[0] == 7
+        assert (i.value, j.value, data[32], data[36]) == (2, 2, 7, 2)
+        self.check_framed("sourceOwnership")
+
     def test_partition_indexed_octets_across_an_edit(self):
         source = """pub record Row repr C data:u8[5] derive copy forget
 fn advance(edit i:word):word
