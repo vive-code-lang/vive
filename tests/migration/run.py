@@ -263,6 +263,19 @@ def package_conflict(work, draft, vive):
     assert f" {workers.resolve()}:4:" in message and f" {types.resolve()}" in message, message
     assert "language" not in manifest.read_text()
 
+    # One caller uses the name for both a type and an interface.
+    workers.write_text("interface Editor\n  apply(self:&Self, x:word) -> :word\nstruct Counter n:word\n"
+                       "private fn offset(c:&Counter, x:word) -> :word = c.n +% x\n"
+                       "impl Editor for Counter\n  apply = offset\n")
+    client = work / "client"
+    client.mkdir()
+    (client / "vive.toml").write_text('[package]\nname="client"\nversion="1"\n[dependencies]\nqueue={path=".."}\n')
+    (client / "lib.vive").write_text("pub fn count(x:Editor):word\n  c := Counter(40)\n"
+                                     "  guard c.apply(0)? == 40\n  static for Trait in [Editor]\n"
+                                     "    return {Trait}.apply(c,x.bits)?\n")
+    assert main(["--write", str(client)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", client, "--entry", "count", "--inputs", "2")["result"] == 42
+
 
 def versioned_dependencies(work, draft, vive):
     """Different codecs provide the workers, types and templates used by this client."""

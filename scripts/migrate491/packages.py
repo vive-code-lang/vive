@@ -188,6 +188,9 @@ def bind_catalogs(files, manifests):
             site = src.bindings["syntax"].get(name)
             if isinstance(site, str) and site.rpartition(":")[0] == path and src.hidden_catalogs.get(name) in (None, owner):
                 src.hidden_catalogs.pop(name, None)
+    from .interfaces import public_aliases
+    for manifest, selection in manifests.items():
+        selection.interfaces = public_aliases(files, manifest)
     return pairs
 
 
@@ -236,7 +239,7 @@ def _export_file(files, anchor, entries, aliases, *, kind="path", unit=None, ste
         occupied.update(_module_names(unit))
     name = stem if unit else root.stem + "_exports"
     target = root.with_name(fresh(occupied, name) + ".vive")
-    taken = {n for _, n in entries}
+    taken = {n.rsplit(" as ", 1)[-1] for _, n in entries}
     for source in files.values():
         if not source.adapter and getattr(source, "manifest", None) == root:
             taken.update(source.bindings["syntax"])
@@ -290,7 +293,22 @@ def native_exports(src, selection, files):
     return [(m, n) for m, n in remaining if n not in linked]
 
 
-def _export_roots(manifest, groups, files, pairs, prefix=""):
+def _sibling_calls(src):
+    """An imported file needs to select sibling workers it used implicitly at the root."""
+    from .imports import _provider, _insert
+
+    targets = {t for p in src.procedures for op in p["body"] for t in op["targets"]}
+    siblings = defaultdict(set)
+    for name, path in src.bindings["origins"]:
+        if name in targets and path not in src.qualifiers and (owner := src.files.get(Path(path))):
+            if owner is not src and owner.manifest == src.manifest and name in owner.local_exports:
+                siblings[path].add(name)
+    for path, workers in sorted(siblings.items()):
+        label, _ = _provider(src, {"path": path})
+        _insert(src, f"import {label} ({', '.join(sorted(workers))})")
+
+
+def _export_roots(manifest, groups, files, pairs, interfaces, prefix=""):
     """Keep each public name in its original module and feature groups."""
     from .imports import _visible
 
@@ -328,15 +346,17 @@ def _export_roots(manifest, groups, files, pairs, prefix=""):
     anchors = {}
     common = {(p, n) for p, n in exposed if (p, n) not in forwarded
               and (src := files.get(Path(p))) and src.manifest == manifest and src.module_prefix != prefix}
-    if not aliases and not common:
+    if not aliases and not common and not exposed & interfaces.keys():
         return groups
     for i, group in enumerate(roots):
         scope = set().union(*(scopes[p] for p in group))
-        omitted = common | aliases.keys()
+        omitted = common | aliases.keys() | interfaces.keys()
         kept = set()
         for p, paths in group.items():
             if scopes[p] & omitted:
                 anchors.setdefault(i, p)
+                if scopes[p] & interfaces.keys():
+                    _sibling_calls(files[p])
                 paths.clear()
             else:
                 kept.update(scopes[p])
@@ -351,7 +371,14 @@ def _export_roots(manifest, groups, files, pairs, prefix=""):
 
     for features, entries in groupby(sorted(owners, key=owners.get), key=owners.get):
         root = anchors[features[0]]
-        target = _export_file(files, files[root], sorted(entries), aliases)
+        published = []
+        for p, n in sorted(entries):
+            if move := interfaces.get((p, n)):
+                name, workers = move
+                published.extend((p, key) for key in [f"{n} as {name}", *workers])
+            else:
+                published.append((p, n))
+        target = _export_file(files, files[root], published, aliases)
         for i in features:
             roots[i][anchors[i]].append(target.relative_to(manifest.parent).as_posix())
     return [[name for paths in group.values() for name in paths] for group in roots]
@@ -546,7 +573,8 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *,
     nl = "\r\n" if "\r\n" in src.text else "\n"
     units = iter(data.get("module", []))
     declared = False
-    scope_exports = files and (pairs or data.get("module"))
+    interfaces = native.interfaces if native else {}
+    scope_exports = files and (pairs or data.get("module") or interfaces)
     adapters = [s for s in (files or {}).values() if s.adapter and s.manifest == src.path]
     std = data.get("dependencies", {}).get("std")
     for name, base, section in _sections(src.text):
@@ -572,7 +600,7 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *,
             groups = [list(dict.fromkeys(roots + extra)), *(selected | optional).values()]
             if native and native.lexical_roots:
                 groups = [[p for p in group if p not in native.lexical_roots] for group in groups]
-            paths, *groups = _export_roots(src.path, groups, files, pairs) if scope_exports else groups
+            paths, *groups = _export_roots(src.path, groups, files, pairs, interfaces) if scope_exports else groups
             if forwarded:
                 paths.append(_export_file(files, src, forwarded, {}, kind="module").name)
             for feature, sources in zip(selected, groups):
@@ -588,7 +616,7 @@ def manifest(src, additions=(), files=None, dependencies=(), relocated=(), *,
                 return
             keys = ["core", "surface", "sources"]
             roots = list(dict.fromkeys(f for k in keys for f in _files(table.get(k, []))))
-            paths = _export_roots(src.path, [roots], files, pairs, table["name"] + ".")[0] if scope_exports else roots
+            paths = _export_roots(src.path, [roots], files, pairs, interfaces, table["name"] + ".")[0] if scope_exports else roots
             changes = _combine(section, table, keys, paths if paths != roots else None)
         else:
             continue

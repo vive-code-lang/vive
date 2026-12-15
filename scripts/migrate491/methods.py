@@ -95,7 +95,7 @@ def rewrite(src):
             direct[offset].add((name, name, mode))
             continue
         if protocol:
-            owner = target.removesuffix("_" + method)
+            owner = src.protocol_aliases.get(offset, target.removesuffix("_" + method))
             target = f"{owner}.{method}"
         else:
             owner = target

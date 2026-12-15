@@ -128,6 +128,15 @@ the same. To call that worker from the command line, copy its new name
 from the manifest and use `--entry header_workers.Entry`. If the worker was part of a
 wildcard selection, migration lists the procedures selected by that
 catalog explicitly and updates any matching native placement lists.
+
+Two draft files could publish an interface and a type under the same
+name. The type keeps its name. For example, migrating the draft queue
+adds `image_exports.vive`. This file publishes `image_Editor` and
+keeps the method `Editor_paint`. The declarations in `image.vive`
+still use `Editor` locally, and a C client still sees `vv_obj_Editor`
+for the dynamic type declared in `lib.vive`. Migrate a dependent
+project with its provider so method calls and implementations select
+the new interface name.
 Update these lists when you add new procedures.
 
 A family or fragment can also share its name with a worker from

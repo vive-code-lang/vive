@@ -1,4 +1,5 @@
-"""Migrate associated types and implementations of borrowed SDK methods."""
+"""Migrate interface names, associated types and implementations of borrowed SDK methods."""
+from collections import Counter, defaultdict
 from itertools import groupby
 from pathlib import Path
 
@@ -98,6 +99,131 @@ def _blocks(src):
         while i < len(rows) and rows[i][0].column > first.column:
             i += 1
         yield first, head, rows[start:i]
+
+
+def _contracts(src):
+    if src.braced:
+        from .braced import declarations
+        for row in declarations(src.tokens):
+            head = row[int(row[0].text in ("pub", "private")):]
+            if head[0].text in ("interface", "impl", "dynamic"):
+                yield head, head[-1].end
+    else:
+        for _, head, body in _blocks(src):
+            yield head, (body[-1] if body else head)[-1].end
+
+
+def public_aliases(files, manifest):
+    """Keep the type's public name when another file published an interface by that name."""
+    from .packages import dependency_alias
+
+    sources = [s for s in files.values() if not s.adapter and getattr(s, "manifest", None) == manifest]
+    names = Counter((s.module_prefix, n) for s in sources for n in s.local_exports)
+    occupied = {n for _, n in names}
+    moves = {}
+    for src in sources:
+        shared = {n for n in src.local_exports if names[src.module_prefix, n] > 1}
+        if not shared:
+            continue
+        for head, end in _contracts(src):
+            name = head[1].text
+            if head[0].text != "interface" or name not in shared:
+                continue
+            label = dependency_alias(occupied, src.path.stem + "_" + name)
+            workers = sorted(s["name"] for s in src.signatures if s["scope"] == "local" and s["public"]
+                             and head[0].start <= src.offset(s["declaration"]["line"], s["declaration"]["column"]) < end)
+            moves[str(src.path), name] = label, workers
+    return moves
+
+
+def select_aliases(src, selection, manifests, selected):
+    """Select an interface separately from a same-named type in a dependency."""
+    from .edits import fresh
+
+    moves = {(path, name): move for provider in manifests.values() if provider is not selection
+             for (path, name), move in provider.interfaces.items() if path in selection.routes.get(name, {})}
+    if not moves:
+        return
+    sites, own = defaultdict(set), set()
+    for head, _ in _contracts(src):
+        if head[0].text == "interface":
+            own.add(head[1].text)
+            continue
+        if head[0].text == "impl":
+            target = head[next(i for i, t in enumerate(head) if t.text == "for") - 1]
+        elif head[0].text == "dynamic" and len(head) > 3 and head[2].text == "=":
+            target = head[3]
+        else:
+            continue
+        sites[target.text].add(target.start)
+    closures = {pos for pos, _ in src.trace("worker")}
+    for place, colon, ty in zip(src.tokens, src.tokens[1:], src.tokens[2:]):
+        if place.start in closures and colon.text == ":":
+            sites[ty.text].add(ty.start)
+    occupied = {t.text for t in src.tokens}
+    visible = {(s["declaration"]["file"], s["name"]) for s in src.signatures if s["scope"] == "imported"}
+    qualified, aliases, workers = set(), {}, {}
+    for (path, name), (alias, members) in moves.items():
+        module, package = selection.routes[name][path]
+        if name in own:
+            selected[module].discard(name)
+            continue
+        if not any((path, worker) in visible for worker in members):
+            continue
+        calls = [offset for offset, (_, target, _, _, _, protocol) in src.trace("methods")
+                 if protocol == name and target.partition("<")[0] in members]
+        positions = sites.get(name, ())
+        reads = set()
+        for line, (col, key) in src.trace("qualified_worker"):
+            if key in members:
+                file, row, col = src.authored(str(src.path), line, col)
+                if file == src.path:
+                    reads.add(src.offset(row, col))
+        if not (positions or calls or reads):
+            continue
+        selection.use(package, module)
+        local = fresh(occupied, alias)
+        selected[module].add(alias if local == alias else f"{alias} as {local}")
+        for pos in positions:
+            src.replace(pos, pos + len(name), local)
+        for pos in calls:
+            src.protocol_aliases[pos] = local
+        qualified.update(reads)
+        aliases[name] = local
+        workers.update(dict.fromkeys(members, local))
+    if qualified:
+        _qualified_aliases(src, qualified, aliases, workers)
+
+
+def _qualified_aliases(src, positions, aliases, workers):
+    """A static row or template input can select different protocols at the same token."""
+    from .numbers import instance_arguments, observed_instance
+    from .templates import NAME
+
+    selected = defaultdict(set)
+    for pos, ((_, index), name) in src.trace("syntax_read"):
+        if pos in positions:
+            selected[pos, index].add(name)
+    requests = {}
+    for index, (col, (target, rows)) in src.trace("worker_target"):
+        file, line, col = src.authored(str(src.path), index, col)
+        if file != src.path or (pos := src.offset(line, col)) not in positions:
+            continue
+        span = NAME.match(src.text, pos).span()
+        _, use = observed_instance(src, str(src.path), index, rows=rows)
+        if target in workers:
+            choices = {workers[target]}
+        else:
+            choices = {n for n in selected[pos, index] if n not in aliases and target.startswith(n + "_")}
+        _, _, calls = requests.setdefault(span, (pos, "choice_type", defaultdict(set)))
+        calls[use].update(choices)
+    for span, (_, _, choices) in list(requests.items()):
+        name = aliases.get(src.text[slice(*span)])
+        if name and all(row == {name} for row in choices.values()):
+            src.replace(*span, name)
+            del requests[span]
+    for span, name in instance_arguments(src, requests, caller_scope=True, unused="_").items():
+        src.replace(*span, name)
 
 
 def borrowed(src, sdk):

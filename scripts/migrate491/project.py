@@ -243,6 +243,8 @@ def import_dependencies(src, manifests):
             if name in exported and key not in selection.published and selection.native.get(key, origin) == origin:
                 public[origin if origin in explicit else module].add(spelling)
                 selection.published[key] = module + "." + member
+    from .interfaces import select_aliases
+    select_aliases(src, selection, manifests, selected)
     src.dependency_imports = selected
     src.native_exports = selection.published
 

@@ -187,6 +187,7 @@ class Draft(Source):
         self.worker_inputs = {}
         self.receiver_targets = {}
         self.selected_methods = set()
+        self.protocol_aliases = {}
         self.supplied_methods = {}
         self.value_calls = []
         self.bound_names = {}
