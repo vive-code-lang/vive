@@ -4,6 +4,12 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 496 / contract 508 — Trusted calls and selected worker evidence
+
+VC-007 and VC-013 clarify the existing [trusted C call rule](../../core/spec/SPEC.md#literal-and-repeated-scalar-arguments). Repeat a scalar only when each occurrence passes by value and remains live on both ordinary exits. Give each edited or consumed input a distinct slot.
+
+In the [whole-program proofs](../../proofs/lean/README.md), use `Whole.Member.origin` and `Origin.Valid` in place of the physical marker and `Basis`. `Origin.reads` returns the captured readings. Index `Physical.Body` by the selected worker and its type arguments. Give `Physical.Body.run` the graph lookup for that same worker.
+
 ## Draft 495 / contract 507 — Private loans in package requirements
 
 [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001) includes loans needed while checking an input to an unreachable call. Inspect `bodyConditionalReads` before accepting a changed package pin. When every condition in `ifChecked` applies, the type argument at `withoutDestinations` must contain no destination arena. An empty condition list means the check is private to the body.
@@ -11288,3 +11294,5 @@ Interface review at `f188738c1e9f81e96dd31ac43dd655fc62e5cd8b`: Reviewed generic
 Interface review at `472154901eed68ad1a619369b2cda11fcbf3649d`: Reviewed the vector fill, B-tree rebuild and stable scan witnesses, ordered append, overlapping copies and direct external adapters.
 
 Interface review at `43fc928e94e52d3bba12d37a1080a823291d0cf7`: Reviewed private loans from input checks, fixed column substitutions, native fixed views, widening and indexed loans, and the migration of refusal labels.
+
+Interface review at `592c316ed4519171c1a9c6ff186ea3194afba7d8`: Reviewed trusted scalar inputs, selected source interpretations, catalog and table lookups, temporary storage, B-tree witnesses and the migration of methods and callbacks.
