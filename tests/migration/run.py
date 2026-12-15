@@ -518,17 +518,29 @@ def native_values(work, draft, vive):
     (app / "body.vive").write_text("module branch; implements choose(x) {\n"
                                    "  if x==0 { return Miss(); } return Hit(x,21); }\n")
     aliases = [f'"entry.{n}"="vive_{n}"' for n in [*corpus["dimensions"], "mirror"]]
+    flat = work / "flat"
+    flat.mkdir()
+    (flat / "vive.toml").write_text('[package]\nname="flat"\nversion="1"\n')
+    (flat / "lib.vive").write_text("module flat; import flags; pub extent()->word => 2;\n")
+    (flat / "flags.vive").write_text("module flags; pub type Key = word; pub bit(x:bool)->bool => x;\n"
+                                     "pub narrow(x:i8)->i8 => x;\n")
     (app / "vive.toml").write_text('[package]\nname="packets"\nversion="1"\n'
         'description="""\n"branch.choose"="vive_choose"\n"""\n'
+        '[dependencies]\nflat={path="../flat"}\n'
         '[[module]]\nname="contracts"\nsurface=["contracts.vive"]\n'
         '[[module]]\nname="entry"\nsurface=["entry.vive"]\n'
         '[[module]]\nname="branch"\ninterface="api.vive"\nsurface=["body.vive"]\n'
-        '[[exports]]\naliases={"branch.ch\\u006fose"="vive_choose", ' + ", ".join(aliases) + '}\n')
+        '[[exports]]\nprefix="vive_test_"\nprocedures=["module_5_flags_bit","module_5_flags_narrow"]\n'
+        'aliases={"branch.ch\\u006fose"="vive_choose", ' + ", ".join(aliases) + '}\n')
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0
     assert run(vive, "run", app, "--entry", "branch.choose", "--inputs", "9")["result"] == {
         "tag": "Hit", "payload": [9, 21]}
 
     source = ['#include "exports.h"', '#include <assert.h>', 'int main(void) { uint64_t a, b;',
+              '  assert(vive_test_module_5_flags_bit(1, &a) && a == 1);',
+              '  assert(!vive_test_module_5_flags_bit(2, &a) && a == 1);',
+              '  assert(vive_test_module_5_flags_narrow(UINT64_MAX, &a) && a == UINT64_MAX);',
+              '  assert(!vive_test_module_5_flags_narrow(128, &a) && a == UINT64_MAX);',
               '  assert(vive_choose(9, &a, &b) && a == 21 && b == 9);',
               '  assert(!vive_choose(0, &a, &b) && a == 21 && b == 9);',
               '  assert(vive_mirror(UINT64_MAX, 1, &a, &b) && a == UINT64_MAX && b == 1);',
@@ -973,7 +985,11 @@ def lexical_modules(work, draft, vive):
     (work / "vive.toml").write_text('[package]\nname="local"\nversion="1"\n'
                                     'sources=["left/main.vive","right/main.vive","left/local/inc.vive"]\n')
     (client / "vive.toml").write_text('[package]\nname="caller"\nversion="1"\n[dependencies]\nlocal={path="../local"}\n')
-    (client / "lib.vive").write_text("fn main():word\n  let n:module_14_local_2e_units_Digit<word> = 7\n  return n+1\n")
+    worker = "module_12_local_2e_inc_add"
+    (client / "lib.vive").write_text("calls module_12_local_2e_inc: add\nfn bump(n:word):word\n"
+                                     "  if try invoke add(n, out) return out\n  return 99\n"
+                                     "fn main():word\n  let n:module_14_local_2e_units_Digit<word> = 7\n"
+                                     "  guard bump(63)? == 99\n  return bump(n)?\n")
     for delta, name in enumerate(("left", "right"), 1):
         root = work / name
         lib = root / "local"
@@ -991,8 +1007,8 @@ def lexical_modules(work, draft, vive):
     assert run(vive, "run", work, "--entry", "left", "--inputs", "9")["result"] == 10
     assert run(vive, "run", work, "--entry", "left", "--inputs", "63")["status"] == "err"
     assert run(vive, "run", work, "--entry", "right", "--inputs", "70")["result"] == 72
-    worker = "module_12_local_2e_inc_add"
-    assert {s["name"] for s in run(vive, "signature", work)["signatures"] if s["public"]} == {"get", "left", "right", worker}
+    names = {s["name"] for s in run(vive, "signature", work)["signatures"] if s["public"]}
+    assert names == {"get", "left", "right", worker, worker + "_words"}
     assert run(vive, "run", work, "--entry", worker, "--inputs", "9")["result"] == 10
 
 

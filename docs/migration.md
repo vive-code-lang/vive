@@ -47,7 +47,9 @@ to the importing file. Two roots can keep distinct workers with that
 name. If the draft published generated types or workers such as
 `module_12_local_2e_inc_add`, public imports preserve their names.
 A later redundant listing of the file in `sources` disappears so its
-short names stay out of the package interface.
+short names stay out of the package interface. A
+[C export](#keep-a-draft-c-interface) can select an imported worker by
+its generated name.
 
 If a public file import would also export `reader.sample_flag`, migration writes a sibling such as `lib_exports.vive`. The manifest selects that file to keep the original package names. The file import still works for other callers.
 
@@ -963,12 +965,19 @@ An edited owner stays with the caller. In the
 On a nonempty vector, draft Reference traps. The migrated helper
 refuses the conversion and returns the vector for the caller to release.
 
-If an imported call needs only a public domain conversion, the tool
-adds a private function to the caller. For example, it can import
+In a standalone file, migration can add a private function to convert
+an imported worker's public domain. For example, it can import
 `arithmetic` and return `word(calculate(arithmetic.Word(x))?)` for
 a full-width unsigned domain. A private argument domain or a required
 checked entry in another module needs review. Decide which entry to
 make public and select it in each slot caller.
+
+In a package, a slot caller in another file can use a checked public
+word entry in the provider. For example, if `add(x:Digit)` took a raw
+word in the draft, `add_words` checks that word against `Digit` in
+the defining file. An invalid value takes the caller's refusal edge.
+Only the provider needs to name the domain. If a C export also needs
+this conversion, it shares the entry.
 
 ## Keep a draft C interface
 
@@ -978,13 +987,18 @@ routes its C symbol to a generated word entry. For example,
 `stdlib_search.run` still returns a `Report` to Vive. A C call of
 `vive_search` still takes pointers for the tag and two payload words.
 An insertion index uses tag 2 and leaves the last word zero.
+If a dependency owns the function, migration imports the word entry
+from that package. If `[[exports]].procedures` selected the function,
+an alias in the same group keeps its C symbol and placement.
 
 A record uses field order. A stored variant uses the tag's position in
 the declaration, starting at zero, followed by its active payload and
 zero padding. The word entry checks incoming tags, payload domains and
-padding even when the function ignores an argument. Signed domains keep
-their two's-complement bits. A mapped variant follows its declared slot
-order on success. Refusal leaves the caller's output words unchanged.
+padding even when the function ignores an argument. A Boolean input
+accepts only 0 and 1. Narrow integers keep their 64-bit C ports.
+Signed integers and domains keep their two's-complement bits. A mapped
+variant follows its declared slot order on success. Refusal leaves the
+caller's output words unchanged.
 If the manifest has no `native` table and the export group does not set
 `local`, migration adds the wrappers’ C symbols to `native.local`.
 This lets the C compiler optimize the conversions with the function.

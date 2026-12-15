@@ -155,6 +155,11 @@ def import_dependencies(src, manifests):
     from .imports import used_names
 
     selection = manifests[src.manifest]
+    if src.braced:
+        for decl in src.request({"operation": "migration"})["tree"]["declarations"]:
+            if decl["kind"] == "domain" and (not decl["public"] or hasattr(src, "package_members")):
+                name = decl["name"]["text"]
+                src.dependency_names.setdefault(name, src.private_prefix + name)
     selected = defaultdict(set)
     public = src.dependency_exports = defaultdict(set)
     explicit = {row["path"] for row in src.imports}

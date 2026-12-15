@@ -3,7 +3,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import braced, imports
+from . import braced, imports, packets
 from .providers import Review
 from .values import Module, fresh, reference
 
@@ -173,7 +173,10 @@ def _frame_target(src, tokens, op, target, frame):
     # to calls in the authoring frame, even on a line with other declarations.
     path, _, line = op["location"].rpartition(":")
     parts = target.replace(".", " . ").split()
-    sites = []
+    sites = [(pos, pos + len(alias))
+             for pos, (_, (alias, (name, closure))) in src.trace("worker_alias")
+             if not closure and name == target and tokens[0].start <= pos < tokens[-1].end
+             and src.position(pos)[0] == int(line) and src.text.startswith(alias, pos)]
     for i in range(1, len(tokens) - len(parts)):
         j = i + len(parts)
         before = tokens[i - 1].text
@@ -261,15 +264,16 @@ def _slot_entry(src, owner, module, decl, proc, names, target):
     return frame
 
 
-def frame_entries(files, modules):
+def frame_entries(files, modules, manifests):
     """Keep the refusal edge of a slot caller distinct from a value fault."""
+    if not modules:
+        return
     typed = {(path, d["name"]["text"]): (at, d)
              for path, module in modules.items() for at, d in module.decls.items()
              if d["kind"] == "function" and d["body"]["kind"] != "signature"}
-    if not typed:
-        return
-
     procs, uses, edges = _slot_graph(files, modules, typed)
+    external = {k for k, callers in uses.items() if any(s.path != k[0] for s in callers)}
+    exported = packets.exports(files, modules, manifests, external)
     reachable = set(uses)
     pending = list(reachable)
     while pending:
@@ -311,12 +315,20 @@ def frame_entries(files, modules):
         for src, sites in callers.items():
             if src.path not in names:
                 names[src.path] = {t.text for t in src.tokens}
-            written = name
+            written = getattr(owner, "package_members", {}).get(name, name) if src is not owner else name
             alias = src.qualifiers.get(str(path))
             if alias and dict(src.bindings["origins"]).get(name) != str(path):
                 written = alias + "." + name
             try:
-                target = _slot_entry(src, owner, module, decl, procs[k], names[src.path], written)
+                if k not in exported:
+                    target = _slot_entry(src, owner, module, decl, procs[k], names[src.path], written)
+                elif src is owner:
+                    target = exported[k]
+                elif src.manifest == owner.manifest:
+                    target = imports.qualify(src, path, exported[k], names[src.path])
+                else:
+                    route = src.dependency_names[written].rpartition(".")[0]
+                    target = src.qualifiers[route] + "." + exported[k]
             except Review as err:
                 src.review(at if src is owner else sites[0][0], str(err))
                 continue

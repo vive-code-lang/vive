@@ -115,7 +115,7 @@ def _selection(src, data, path, value):
             continue
         if lookup(edited) == value:
             src.replace(lo, hi, replacement)
-            return
+            return at
     src.review(0, "cannot locate " + ".".join(map(str, path)))
 
 
@@ -285,7 +285,8 @@ def native_exports(src, selection, files):
     conflicts = [(m, n) for m, n in remaining if n in linked]
     if conflicts:
         path = _export_file(files, src, conflicts, {}, kind="module", unit=selection, stem="header_workers")
-        selection.frames.update((n, (path.stem + "." + n, False)) for _, n in conflicts)
+        for _, n in conflicts:
+            selection.frames.setdefault(n, (path.stem + "." + n, False))
     return [(m, n) for m, n in remaining if n not in linked]
 
 
@@ -421,35 +422,68 @@ def _sections(text):
             yield None, start, source
 
 
-def _procedures(src, data, selection):
-    """Keep the prefix and placement of a linked worker when its module changes."""
-    linked = {n: t for n, (t, generated) in selection.frames.items() if not generated}
-    selected, expansions = set(), {}
-    if not linked or not isinstance(groups := data.get("exports"), list):
-        return selected
+def _extend_aliases(src, group, index, at, additions, nl):
+    """Keep placement on the same group, including inline or quoted TOML tables."""
+    original = group.get("aliases", {})
+    entries = [f"{json.dumps(key)} = {json.dumps(symbol)}" for key, symbol in additions.items()]
+
+    def positions():
+        for sep in (nl, ", "):
+            yield at, "".join("aliases." + row + sep for row in entries)
+        for match in re.finditer(_key("aliases") + r"[ \t]*=[ \t]*\{", src.text):
+            yield match.end(), ", ".join(entries) + (", " if original else "")
+        for table, pos, _ in _sections(src.text):
+            if table == {"exports": {"aliases": {}}}:
+                yield pos, nl.join(entries) + nl
+
+    for pos, text in positions():
+        try:
+            edited = tomllib.loads(src.text[:pos] + text + src.text[pos:])
+        except ValueError:
+            continue
+        if edited["exports"][index].get("aliases") == original | additions:
+            src.replace(pos, pos, text)
+            return
+    src.review(at, "keep the original C symbols for " + ", ".join(additions))
+
+
+def _procedures(src, data, selection, nl):
+    """Keep each original C symbol and its placement when the target moves."""
+    selected, expansions, local = set(), {}, []
+    if not isinstance(groups := data.get("exports"), list):
+        return selected, local
     for i, group in enumerate(groups):
         before = group.get("procedures", [])
         names = before.split() if isinstance(before, str) else before
-        after = []
+        after, additions = [], {}
+        prefix = group.get("prefix", "vive_")
         for name in names:
             members = selection.selectors.get(name, [name])
-            moved = linked.keys() & set(members)
+            moved = selection.frames.keys() & set(members)
             if not moved:
                 after.append(name)
                 continue
             selected.update(moved)
-            after.extend(linked.get(n, n) for n in members)
+            for n in members:
+                target, generated = selection.frames.get(n, (n, False))
+                if generated:
+                    additions[target] = prefix + n.rpartition(".")[2]
+                else:
+                    after.append(target)
             if name in selection.selectors:
-                prefix = group.get("prefix", "vive_")
-                expansions[prefix + name] = [prefix + n for n in members]
+                expansions[prefix + name] = [prefix + n.rpartition(".")[2] for n in members]
         if after != names:
             value = " ".join(after) if isinstance(before, str) else after
-            _selection(src, data, ("exports", i, "procedures"), value)
+            at = _selection(src, data, ("exports", i, "procedures"), value)
+            if additions and at is not None:
+                _extend_aliases(src, group, i, at, additions, nl)
+                if "local" not in group and "native" not in data:
+                    local.extend(additions.values())
     for field in ("inline", "local", "call_sites", "bound_calls"):
         if symbols := data.get("native", {}).get(field):
             names = [n for s in symbols for n in expansions.get(s, [s])]
             _selection(src, data, ("native", field), names)
-    return selected
+    return selected, local
 
 
 def _alias_keys(text, names):
@@ -474,13 +508,10 @@ def _aliases(data):
 
 def _redirect(src, data, selection, nl):
     """Retarget native exports without changing their C symbols."""
-    selected = _procedures(src, data, selection)
+    selected, local = _procedures(src, data, selection, nl)
     remaining = {n: move for n, move in selection.frames.items() if n not in selected}
-    if not remaining:
-        return
     aliases = _aliases(data)
     locations = _alias_keys(src.text, remaining)
-    local = []
     for name, (target, generated) in remaining.items():
         if name not in aliases:
             src.review(0, f"route the native export of {name} through {target}")

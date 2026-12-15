@@ -1,7 +1,8 @@
-"""Keep a draft value export's C word ports alongside its typed Vive API."""
+"""Share checked word entries between native exports and imported slot callers."""
 from collections import defaultdict
 
 from .edits import fresh
+from .imports import export_worker
 from .providers import Review
 
 
@@ -20,7 +21,7 @@ class Packet:
             self.size = 1
 
     def changed(self, argument=False):
-        return bool(self.arms or self.fields or self.module.domains.get(self.ty, (0,))[0] < 0
+        return bool(self.arms or self.fields or self.module.signed(self.ty) or self.ty in ("u8", "u16", "u32")
                     or argument and self.ty == "bool")
 
     def read(self, words, helpers):
@@ -111,17 +112,21 @@ def _mapped(result, exits, call, outputs, helpers):
     return "\n".join(lines)
 
 
-def _frame(module, fn, proc, name, exits, helpers):
+def _frame(module, fn, proc, name, exits, helpers, exported, external):
     params = [(n, Packet(module, ty)) for n, ty in fn["parameters"]]
     result = Packet(module, fn["result"])
-    if not result.changed() and not any(p.changed(argument=True) for _, p in params):
-        return
     inputs = [s for s in proc["args"] if s["live"]]
     outputs = [s for s in proc["args"] if not s["live"]]
+    # Domain values can share the C word ABI while a slot caller still
+    # needs a conversion in the package that owns the nominal type.
+    changed = external and ([p.ty for _, p in params] != [s["type"] for s in inputs]
+                            or [result.ty] != [s["type"] for s in outputs])
+    if not changed and not result.changed() and not any(p.changed(argument=True) for _, p in params):
+        return
     if (sum(p.size for _, p in params) != len(inputs) or (not exits and result.size != len(outputs))
             or any(s["type"] != "word" for s in outputs)):
         raise Review(f"preserve the native result slots of {name}")
-    frame = fresh(module.names, name + "_words")
+    frame = fresh(module.names, exported + "_words")
     args, slots, labels = [], [], []
     offset = 0
     for n, p in params:
@@ -149,33 +154,59 @@ def _frame(module, fn, proc, name, exits, helpers):
     return frame, labels, header, body
 
 
-def exports(files, modules, manifests):
-    if not manifests or not modules:
-        return
+def exports(files, modules, manifests, external):
+    if not manifests:
+        return {}
+
+    exported = {}
+    names, linked = set(), defaultdict(list)
+    for src in files.values():
+        names.update(src.local_exports, getattr(src, "package_members", {}).values())
+    for client in manifests.values():
+        names.update(client.native)
+        for key in client.exports:
+            if provider := client.native.get(key):
+                linked[provider, key].append(client)
     sources = [files[path] for path in modules if not files[path].adapter]
-    definitions = {(s.manifest, p["sourceName"]): (s, p) for s in sources for p in s.procedures}
+    definitions = {(s.manifest, p["name"] if hasattr(s, "package_members") else p["sourceName"]): (s, p)
+                   for s in sources for p in s.procedures if not p["private"]}
     codecs, entries = defaultdict(dict), defaultdict(list)
     for api in sources:
         module, selection = modules[api.path], manifests[api.manifest]
         for at, decl in module.decls.items():
             name = decl["name"]["text"]
-            key = api.module_prefix + name
-            if decl["kind"] != "function" or key not in selection.exports or key in selection.frames:
+            public = getattr(api, "package_members", {}).get(name)
+            key = public or api.module_prefix + name
+            if decl["kind"] != "function" or key in selection.frames:
                 continue
             if (api.manifest, key) not in definitions:
                 continue
             src, proc = definitions[api.manifest, key]
+            requested = (src.path, name) in external
+            path = str(src.path)
+            clients = linked.get((path, key), ())
+            if not (requested or clients or key in selection.exports):
+                continue
             owner = modules[src.path]
-            owner.names.update(module.names)
+            owner.names.update(module.names, names)
             try:
-                entry = _frame(owner, module.functions[name], proc, name, decl["exits"], codecs[src])
+                entry = _frame(owner, module.functions[name], proc, name, decl["exits"], codecs[src], public or name, requested)
             except Review as exc:
                 api.review(at, str(exc))
                 continue
             if not entry:
                 continue
             frame, labels, header, body = entry
-            selection.frames[key] = api.module_prefix + frame, True
+            names.add(frame)
+            label = export_worker(api, frame)
+            for client in clients:
+                if client is not selection:
+                    client.routes[frame][path] = client.routes[key][path]
+                    client.native[frame] = path
+                    client.frames[key] = frame, True
+            exported[src.path, name] = frame
+            if key in selection.exports:
+                selection.frames[key] = label, True
             module.names.add(frame)
             module.value_bodies.add(name)
             if api is not src:
@@ -185,3 +216,4 @@ def exports(files, modules, manifests):
     for src, frames in entries.items():
         helpers = [line for _, helper in codecs[src].values() for line in helper]
         src.replace(len(src.text), len(src.text), "\n" + "\n".join(helpers + frames) + "\n")
+    return exported

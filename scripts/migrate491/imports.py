@@ -237,6 +237,21 @@ def qualify(src, path, member, names):
     return src.qualifiers[key] + "." + member
 
 
+def export_worker(src, worker):
+    """Expose a slot adapter through the same package roots as its value."""
+    if not hasattr(src, "package_members"):
+        return src.module_prefix + worker
+    path = str(src.path)
+    for root in src.files.values():
+        if root.manifest == src.manifest and not root.module_prefix and path in root.qualifiers:
+            label, default = _provider(root, {"path": path})
+            alias = root.qualifiers[path]
+            if alias != default:
+                label += " as " + alias
+            _insert(root, f"pub import {label} ({worker})")
+    return worker
+
+
 def _local_types(src):
     """Select a type hidden by a local worker or codes only if read or reexported."""
     info = src.bindings

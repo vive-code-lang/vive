@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 from . import (assignments, braced, builtins, byte_index, call_order, calls, captures, collections, conditions, embedded, forwarding, imports,
-               interfaces, literals, loops, methods, mixed, names, namespaces, native, numbers, packages, packets, parallel, policies,
+               interfaces, literals, loops, methods, mixed, names, namespaces, native, numbers, packages, parallel, policies,
                products, returns, sdk_fragments, sdk_values, signatures, spawn, substitutions, templates, values)
 from .build import ROOT, observer
 from .draft import Draft, observe_files
@@ -68,8 +68,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         for rule in FRAME_RULES:
             rule.rewrite(src)
     bodies = {path: values.prepare(src) for path, src in files.items() if src.braced}
-    packets.exports(files, bodies, manifests)
-    mixed.frame_entries(files, bodies)
+    mixed.frame_entries(files, bodies, manifests)
     for src in files.values():
         modules = rewrite(src, bodies.get(src.path))
         if manifests and src.adapter:
