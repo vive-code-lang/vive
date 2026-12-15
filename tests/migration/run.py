@@ -41,6 +41,7 @@ OUTCOMES = {
     "initial_column": 1413,
     "crossed_column": 442,
     "adjacent_columns": 13111503,
+    "joined_selector": 38,
     "selected_places": 753,
     "selected_workers": 23,
     "grouped_workers": 38,

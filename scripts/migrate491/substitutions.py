@@ -158,6 +158,11 @@ def _save_inputs(src, head, last, roles):
     for form in src.column_inputs:
         if (src.tokens[form["head"]] == head and src.tokens[form["stop"] - 1] == last
                 and len(form.get("cells", ())) == 1 and not form.get("extra")):
+            # A label such as {root}eft can become one field after
+            # specialization. The draft inventory can count two.
+            first, stop = src.tokens[form["head"] + 2].start, src.tokens[form["selector"] - 1].start
+            if [m[0] for m in NAME.finditer(src.text, first, stop)] != form["fields"]:
+                break
             for key, name in roles.items():
                 columns.add(src, form, name, [key])
             return

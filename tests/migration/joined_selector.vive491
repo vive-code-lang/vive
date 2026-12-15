@@ -1,0 +1,12 @@
+codes Left = Width=3
+codes Right = Width=7
+codes Last = Width=31
+fragment Read(dst,book)
+  dst +%= L{book}::Width
+fragment Choose(dst,root=L)
+  static for {root}eft in [Right Last]
+    expand Read(dst,eft)
+fn main():word
+  out := 0
+  expand Choose(out)
+  return out

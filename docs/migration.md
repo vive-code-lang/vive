@@ -199,7 +199,10 @@ The draft could assemble `get_B` from `get_{key}` before a loop
 selected `A` for `key`. In 1.0 the name follows the selection and
 becomes `get_A`. Migration saves the original inputs and passes them
 separately to helpers that assemble names. When the loop has one
-written row, that row can carry the saved inputs alongside its cells. In
+written row, that row can carry the saved inputs alongside its cells.
+A [joined label](../tests/migration/joined_selector.vive491) like
+`{root}eft` can form one column and select several rows. Migration
+keeps those rows separate. In
 [this example](../tests/migration/initial_column.vive491) the default
 still calls `get_B`, and a caller passing `{outer}` still calls `get_A`.
 The [first selection](../tests/migration/crossed_column.vive491)
