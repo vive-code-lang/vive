@@ -79,9 +79,9 @@ run_cmd
   let swap ← Vive.Compiler.load "../../core/bench/byte-windows/split-at.vive"
   let exchange ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) swap "swap_after" (profile := some true))
   let edges := exchange.image.all.findSome? fun f => f.worker.blocks.findSome? fun (_,op) =>
-    match op with | .bounded b => some b.edges | _ => none
+    match op with | .preheader b => some b.edges | _ => none
   let some e := edges | throwError "missing exchange dispatch"
-  let jump := fun dst => "goto " ++ dst ++ ";"
+  let jump := fun dst => ": goto " ++ dst ++ ";"
   let defs := exchange.product.unit.definitions.map (·.replace (jump e.no) (jump e.yes))
   let bypass := {exchange.product.unit with definitions := defs}
   if (Native.ViewC.Group.readGroup exchange.graph "swap_after" exchange.header.wrapper.target bypass).isOk then
