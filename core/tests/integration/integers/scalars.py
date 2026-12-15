@@ -127,6 +127,7 @@ def integer_bounds():
     yield Probe('same_words', [u64, u64], u64, [(2**63, 2**63, 1), (2**63, 0, 0)],
                 CORE / 'bench/derived-keys/keys.vive')
     yield Probe('matched', [u8, u8], u8, [(255, 255, 255), (128, 0, None), (0, 0, 0)])
+    yield Probe('smaller_word', [u64, u64], u64, [(2**63, 17, 17), (7, 2**63, 7)])
     yield Probe('ranked', [i32, i32], u64, [(-4, 0, 0), (3, -2, 2), (-7, -7, 1)])
 
 

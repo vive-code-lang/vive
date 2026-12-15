@@ -225,6 +225,8 @@ From the repository root, run `./vive coverage core/tests/integration/integers/k
 The two inputs are read-only. `sourceFramed` covers the logical function and its result.
 `value.cmp` reads both integer values directly and returns 0 for less, 1 for equal and 2 for greater.
 For fixed-width integer keys, including `u8`, `ref.cmp` first reads both referents and uses the same arithmetic.
+The same query for `smaller_word` proves `sourceFramed` for a generic comparison with two `val` inputs.
+When the second input is smaller, `smaller` updates the first local copy before returning it.
 Run the same coverage command with `matched` to check equality on `u8`.
 `value.eq` succeeds exactly when the two integers are equal. The function then returns the matched byte.
 If the bytes differ, `matched` refuses and leaves the caller’s output untouched. `ref.eq` writes 1 for equal and 0 for different.

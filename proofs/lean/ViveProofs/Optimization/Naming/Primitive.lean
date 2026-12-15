@@ -38,7 +38,11 @@ private theorem excluded (prim : Primitive op) :
       | exact avoid (ih kept prev) (.inr id)
       | exact avoid (ih (keeps_cons.mp kept).2 prev) (.inl (keeps_cons.mp kept).1)
   intro arg e ps ih
-  cases arg <;> exact ih
+  cases arg
+  · exact ih
+  dsimp only []
+  split <;> (try split) <;> try exact ih
+  exact fun kept => ih (keeps_cons.mp kept).2
 
 theorem Untouched.primitive (safe : Untouched d calls retained pc (.step op y n) i)
     (prim : Primitive op) (mem : (r,i) ∈ (Typing.operands op).1) : ¬Changes r :=

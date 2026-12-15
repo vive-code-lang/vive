@@ -70,7 +70,7 @@ def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.Instr → 
     window likewise needs the same places as the guarded access. -/
 def preserveHome (children : Bool) (body : Array Line) (slots : Array Slot) (pc : Nat) : Core.Instr → Bool
   | .step (.openSlice _ 0 (.reg _) (.reg _)) .. | .step (.reverseRange 0 (.reg _) (.reg _)) .. => children
-  | .step (.protocol (.sendWord ..)) .. => true
+  | .step (.protocol (.sendWord ..)) .. | .step (.bin .order _ (.reg _) (.reg _)) .. => true
   | .step (.set ..) .. => body[pc]?.any (·.keySnapshot)
   | .step (.len _ i) .. => slots[i]?.any (fun s => s.ty.hostElement?.isSome)
   | _ => false

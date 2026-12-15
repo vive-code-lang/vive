@@ -62,7 +62,11 @@ private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint de
       refine ⟨cons ok.1 ?_, ok.2⟩
       first | trivial | unfold provide; split <;> first | trivial | split <;> trivial | unfold literalValue; split <;> trivial
   intro e a ok
-  cases a <;> exact ok
+  cases a
+  · exact ok
+  dsimp only []
+  split <;> (try split) <;> try exact ok
+  exact ⟨cons ok.1 trivial,cons ok.2 trivial⟩
 
 theorem writes (d : Proc) (code : Array Vive.Core.Instr) (calls keep) : PrimitiveWrites (configuration d code calls keep) := by
   intro pc side i v mem

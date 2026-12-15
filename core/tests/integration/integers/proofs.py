@@ -18,6 +18,7 @@ if __name__ == '__main__':
     for root in ('same_words', 'word_alias', 'signed_digest'):
         cover(root, 'renderedExport', CORE / 'bench/derived-keys/keys.vive')
     cover('matched', 'renderedExport')
+    cover('smaller_word', 'sourceFramed')
     cover('ranked', 'sourceFramed')
     cover('ranked', 'renderedExport')
     cover('zero_divisor', 'renderedExport')

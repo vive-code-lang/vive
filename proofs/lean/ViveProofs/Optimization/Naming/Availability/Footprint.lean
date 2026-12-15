@@ -110,6 +110,11 @@ theorem evidence (prim : Primitive op) (color : Ordinary labels pc) (ty : HasOpe
   cases arg
   · exact ih h
   obtain ⟨sub,mem⟩ := register h
-  exact (ih sub).read ((present _).mpr (need.2 _ mem))
+  have prev := ih sub
+  have live := (present _).mpr (need.2 _ mem)
+  dsimp only []
+  split <;> (try split) <;> try exact prev.read live
+  refine prev.restore color live (kept prim r (width ▸ (ty.2.2 _ mem).1) live ?_)
+  simp [Loses,Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,Traversal.recordSlot_run,Traversal.recordArg_run]
 
 end ViveProofs.Optimization.Naming.Availability

@@ -183,6 +183,15 @@ pub fn position(x:i16) -> result:Position => Position(x)
 pub fn ranked(left right:i32) -> result:word
   value.cmp result left right
 
+fn smaller<T:integer>(val best candidate:T) -> result:T
+  let rank:word
+  value.cmp rank best candidate
+  if rank == 2
+    best = candidate
+  return best
+
+pub fn smaller_word(left right:word) -> result:word => smaller(left, right)?
+
 pub fn matched(val left right:u8) -> result:u8
   value.eq left right ?
   return left

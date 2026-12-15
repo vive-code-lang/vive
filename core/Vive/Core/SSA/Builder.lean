@@ -64,6 +64,7 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
   -- Primitive operands never need a slot table.
   let read := fun (s : SiteEffects) i => inline ({s with slots := none}.read i)
   let write := fun (s : SiteEffects) i v => {s with success := (i,v)::s.success, slots := none}
+  let restore := fun (s : SiteEffects) i => s.define i true (.value (.result pc i true)) (.value (.result pc i false))
   let slot := fun (s : SiteEffects) role i => match role with
     | .read => read s i
     | .address =>
@@ -72,7 +73,7 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
       match op with
       | .equal a b | .compareKeys _ a b | .hash a b =>
         if a == b then read s i
-        else s.define i true (.value (.result pc i true)) (.value (.result pc i false))
+        else restore s i
       | _ => read s i
     | .write => write s i (provide deferred pc op i)
     | .update => write (read s i) i (provide deferred pc op i)
@@ -80,7 +81,12 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     | .clear => write s i (.value .vacant)
     | .actual => unreachable!
   let word := fun (s : SiteEffects) a => match a with
-    | .reg i => read s i
+    | .reg i =>
+      -- Ordering two words can specialize a structural comparison.
+      match op with
+      | .bin .order d (.reg x) (.reg y) =>
+        if x != y && d != x && d != y then restore s i else read s i
+      | _ => read s i
     | .lit _ => s
   return op.foldOperands {} slot word
 
