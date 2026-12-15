@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inputs.Permissions
-import Vive.Core.Optimize.Inputs
+import Vive.Core.Optimize.CallIndexProof
 
-/-! The native input ABI transports retained references, words and
+/-! The native input ABI transports retained references, scalars and
     descriptors in that order. Imported workers supply their own mask. -/
 namespace ViveProofs.Inputs
 open Vive.Core
@@ -15,21 +15,6 @@ def receive (q : CheckedProc) (rest : List Nat) :=
   | some (.linked w) => w.retained
   | _ => refs q ++ rest
 
-private theorem more (t : InputPlan) (items : List Nat) :
-    (t.more (k,items)).getD n [] = (if k = n then items else []) ++ t.getD n [] := by
-  cases items
-  · simp [InputPlan.more]
-  by_cases eq : k = n <;> simp [InputPlan.more,eq,Std.HashMap.getD_insert]
-
-private theorem searched {xs : List (String × α)} (miss : n ∉ xs.map Prod.fst) : xs.lookup n = none := by
-  induction xs with
-  | nil => rfl
-  | cons head tail ih =>
-    obtain ⟨k,v⟩ := head
-    simp only [List.map_cons,List.mem_cons,not_or] at miss
-    have ne : (n == k) = false := by simpa using miss.1
-    simpa [List.lookup,ne] using ih miss.2
-
 private theorem enriched (xs : FormalPlan.Plan) (distinct : (xs.map Prod.fst).Nodup) (start : InputPlan) :
     (xs.foldl InputPlan.more start).getD n [] = (xs.lookup n).getD [] ++ start.getD n [] := by
   induction xs generalizing start with
@@ -37,9 +22,12 @@ private theorem enriched (xs : FormalPlan.Plan) (distinct : (xs.map Prod.fst).No
   | cons head rest ih =>
     obtain ⟨k,vs⟩ := head
     obtain ⟨fresh,remaining⟩ := List.nodup_cons.mp distinct
-    rw [List.foldl_cons,ih remaining,more]
+    rw [List.foldl_cons,ih remaining,InputPlan.get_more]
     by_cases eq : n = k
-    · subst k; simp [List.lookup,searched fresh]
+    · subst k
+      have miss : rest.lookup n = none := List.lookup_eq_none_iff.mpr fun x h =>
+        bne_iff_ne.mpr (fun eq => fresh (List.mem_map.mpr ⟨x,h,eq.symm⟩))
+      simp [List.lookup,miss]
     · have ne : (n == k) = false := by simpa using eq
       simp [List.lookup,ne,Ne.symm eq]
 
@@ -50,7 +38,7 @@ private theorem one (t : InputPlan) (q : CheckedProc) :
   · rename_i w leaf
     by_cases eq : q.decl.name = n <;> simp [eq,leaf,Std.HashMap.getD_insert]
   · change (t.more (q.decl.name,refs q)).getD n [] = _
-    rw [more]
+    rw [InputPlan.get_more]
     split <;> simp
 
 private theorem collect (qs : List CheckedProc) (unique : (qs.map (·.decl.name)).Nodup) (t : InputPlan) :

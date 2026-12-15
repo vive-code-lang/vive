@@ -227,72 +227,21 @@ theorem Fact.map_sound (f : Fact) (mapped : f.map? args = some output) (good : f
   · simpa [readArg,actual_live i _ _ iw,bind,Except.bind] using r
   · exact (readLength_congr ((actual_live v _ _ vw).trans vw.symm)).trans len
 
-/-- A retained formal in this index analysis must have one of the existing
-    input certificates. Neither permits guessing from the callee's name. -/
-private def LocalInputs (p : Checked) (inputs : InputPlan) : Prop :=
-  ∀ name j, j ∈ inputs.getD name [] →
-    ByteInputs.contains (ByteInputs.build p) name j = true ∨
-    (name,j) ∈ ScalarInputs.planFormals (ScalarInputs.buildPlan p)
-
 /-- For Core bodies without opaque workers or shared references, the
     concrete input plan discharges the retention premise itself. -/
-private theorem local_inputs (p : Checked) (local_ : ∀ q ∈ p.procs, q.decl.nativeLeaf = none ∧
-    ∀ a ∈ q.decl.args, a.sharedReferenceInput = false) : LocalInputs p (InputPlan.analyze p) := by
-  have descriptors : LocalInputs p (ByteInputs.index (ByteInputs.build p)) := by
-    intro n i member
-    rw [Std.HashMap.getD_eq_getD_getElem?,FormalPlan.index_lookup] at member
-    cases h : (ByteInputs.build p).lookup n with
-    | none => simp [h] at member
-    | some slots => exact .inl (by simpa [ByteInputs.contains,h,List.contains_iff_mem] using member)
-  have words : ∀ (rows : FormalPlan.Plan) (plan : InputPlan), (∀ row ∈ rows, row ∈ ScalarInputs.buildPlan p) →
-      LocalInputs p plan → LocalInputs p (rows.foldl InputPlan.more plan) := by
-    intro rows
-    induction rows with
-    | nil => exact fun _ _ h => h
-    | cons head rest ih =>
-      intro plan subset ok
-      apply ih _ (fun row h => subset row (.tail _ h))
-      obtain ⟨name,slots⟩ := head
-      simp only [InputPlan.more]
-      split
-      · exact ok
-      · intro n i member
-        rw [Std.HashMap.getD_eq_getD_getElem?,Std.HashMap.getElem?_insert] at member
-        split at member
-        · rename_i same
-          have eq := beq_iff_eq.mp same
-          subst n
-          rcases List.mem_append.mp member with new | old
-          · exact .inr (List.mem_flatMap.mpr ⟨(name,slots),subset _ (by simp),List.mem_map.mpr ⟨i,new,rfl⟩⟩)
-          · exact ok _ _ old
-        · exact ok n i (by rwa [Std.HashMap.getD_eq_getD_getElem?])
-  have boundary : ∀ (qs : List CheckedProc) (plan : InputPlan),
-      (∀ q ∈ qs, q ∈ p.procs) → qs.foldl InputPlan.boundary plan = plan := by
-    intro qs
-    induction qs with
-    | nil => exact fun _ _ => rfl
-    | cons q qs ih =>
-      intro plan subset
-      obtain ⟨native,refs⟩ := local_ q (subset q (by simp))
-      have empty : (q.decl.args.zipIdx.filterMap fun (s,i) => if s.sharedReferenceInput then some i else none) = [] := by
-        apply List.eq_nil_iff_forall_not_mem.mpr
-        intro i mem
-        obtain ⟨⟨s,j⟩,pair,used⟩ := List.mem_filterMap.mp mem
-        simp [refs s (List.fst_mem_of_mem_zipIdx pair)] at used
-      rw [List.foldl_cons,ih _ (fun r h => subset r (.tail _ h))]
-      simp [InputPlan.boundary,native,empty,InputPlan.more]
-  unfold InputPlan.analyze
-  rw [boundary _ _ (fun _ h => h)]
-  exact words _ _ (fun _ h => h) descriptors
-
 theorem source_inputs (p : Checked) (local_ : ∀ q ∈ p.procs, q.decl.nativeLeaf = none ∧
     ∀ a ∈ q.decl.args, a.sharedReferenceInput = false) : InputEvidence p (InputPlan.analyze p) := by
   constructor
   intro policy name i q start pc s kept found path
-  rcases local_inputs p local_ name i kept with view | word
+  rcases InputPlan.body_input kept (fun r member _ =>
+    ⟨(local_ r member).1, fun a pos => (local_ r member).2 a (List.mem_of_getElem? pos)⟩) with view | word
   · have named := beq_iff_eq.mp (List.find?_some (p := fun q : CheckedProc => q.decl.name == name) found)
     subst name
-    exact ByteInputs.preserves_slot view found path
+    apply ByteInputs.preserves_slot _ found path
+    rw [Std.HashMap.getD_eq_getD_getElem?,FormalPlan.index_lookup] at view
+    cases h : (ByteInputs.build p).lookup q.decl.name
+    · simp [h] at view
+    · simpa [ByteInputs.contains,h] using view
   · exact ScalarInputs.planFormal_slot found word path
 
 def Includes (sup sub : Calls) : Prop := ∀ name b f, f ∈ sub name b → f ∈ sup name b

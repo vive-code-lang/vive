@@ -1,8 +1,53 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.CallIndex
+import Vive.Core.Optimize.Inputs
 
-/-! Relate the indexed call write set to the declared formal positions. -/
+/-! Relate the native input mask and the indexed call writes to the
+    declared formal positions. -/
 namespace Vive.Core.InputPlan
+
+theorem get_more (t : InputPlan) (items : List Nat) :
+    (t.more (k,items)).getD n [] = (if k = n then items else []) ++ t.getD n [] := by
+  cases items
+  · simp [InputPlan.more]
+  by_cases eq : k = n <;> simp [InputPlan.more,eq,Std.HashMap.getD_insert]
+
+/-- A body input outside the provider and shared-reference masks must come
+    from a descriptor or scalar certificate. Only this name and slot matter. -/
+theorem body_input (hit : i ∈ (analyze p).getD n [])
+    (body : ∀ q ∈ p.procs, q.decl.name = n → q.decl.nativeLeaf = none ∧
+      ∀ s, q.decl.args[i]? = some s → s.sharedReferenceInput = false) :
+    i ∈ (ByteInputs.index (ByteInputs.build p)).getD n [] ∨
+      (n,i) ∈ ScalarInputs.planFormals (ScalarInputs.buildPlan p) := by
+  let good := fun (t : InputPlan) => i ∈ t.getD n [] →
+    i ∈ (ByteInputs.index (ByteInputs.build p)).getD n [] ∨
+      (n,i) ∈ ScalarInputs.planFormals (ScalarInputs.buildPlan p)
+  have base : good (ByteInputs.index (ByteInputs.build p)) := Or.inl
+  have kept : good ((ScalarInputs.buildPlan p).foldl more (ByteInputs.index (ByteInputs.build p))) := by
+    apply List.foldlRecOn _ _ base
+    rintro t prior ⟨k,slots⟩ row member
+    rw [get_more] at member
+    rcases List.mem_append.mp member with new | old
+    · split at new <;> try contradiction
+      subst k
+      exact .inr (List.mem_flatMap.mpr ⟨(n,slots),row,List.mem_map.mpr ⟨i,new,rfl⟩⟩)
+    · exact prior old
+  have all : good (analyze p) := by
+    apply List.foldlRecOn _ _ kept
+    intro t prior q member found
+    apply prior
+    by_cases same : q.decl.name = n
+    · obtain ⟨local_,ordinary⟩ := body q member same
+      simp only [boundary,local_,get_more,same,if_true,List.mem_append] at found
+      rcases found with ref | old
+      · obtain ⟨⟨s,j⟩,pair,hit⟩ := List.mem_filterMap.mp ref
+        simp at hit
+        obtain ⟨shared,rfl⟩ := hit
+        rw [ordinary s (List.mk_mem_zipIdx_iff_getElem?.mp pair)] at shared
+        contradiction
+      · exact old
+    · unfold boundary at found
+      split at found <;> simpa [Std.HashMap.getD_insert,get_more,same,Ne.symm same] using found
+  exact all hit
 
 private theorem array_marks (keep : List Nat) (mask : Array Bool) (i : Nat) (hit : i < mask.size) :
     ((keep.foldl (fun b k => b.setIfInBounds k true) mask)[i]?.getD false) =
