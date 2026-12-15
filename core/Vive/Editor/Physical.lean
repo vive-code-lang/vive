@@ -297,7 +297,7 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
     let declared := (i.locals.getD name []).find? (fun b => b.symbol.range == span && b.symbol.kind == .variable)
     let checked := selected t
     let bound := checked.map (·.symbol) <|> declared.map (·.symbol)
-    let some (sym,hit) := bound.map (·,span) <|> i.resolveToken? t p | continue
+    let some (sym,hit) := bound.map (·,span) <|> idx.resolveToken? t p | continue
     let some word := d.wordIn? (d.span (t,t)) | continue
     let hit := if checked.any (·.receiver) then d.span (t,t) else hit
     let catalog := sym.kind matches .enumMember | .property | .constant
@@ -552,6 +552,8 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
     locals := locals.push ⟨doc.symbol (decl.getD t) .constant (label ++ ":"),bounds⟩
   let idx := (index.withLocals (inner.foldl Bindings.push locals)).qualifiers p header members
   let idx := idx.withLocals (sites.foldl Bindings.push idx.locals)
+  -- A substituted selector can differ from the name bound in the source.
+  let idx := if methods.isEmpty then idx else {idx with lowered := .pure {idx.lowered.get with methods}}
   let idx := (idx.annotate types idx.locals (idx.familyAt bounds.start)).computedPlaces headers.doc changed selected finish
   if let some s := declaration then
     if s.name.contains '{' || caller?.any (·.contains s.name) then

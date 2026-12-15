@@ -791,17 +791,17 @@ fn alpha_outer(x:word):word => 99
     # Both imported receiver methods project different records at the same site.
     provider = """pub record Left n:word derive copy forget
 pub record Right n:word derive copy forget
-pub record First out:word derive copy forget
-pub record Second out:word derive copy forget
-pub fn Left_read(self:&Left, step:word):First => First(step)
-pub fn Right_read(self:&Right, step:word):Second => Second(step)
+pub record First out out1:word derive copy forget
+pub record Second out out2:word derive copy forget
+pub fn Left_read(self:&Left, step:word):First => First(step, step)
+pub fn Right_read(self:&Right, step:word):Second => Second(step, step)
 """
-    call = "    return (xs[1].read(2)?).out"
+    call = "    return (xs[1].read(2)?).out +% xs[0].{pick}(3)?.out{k}"
     (project / "named.vive").write_text(provider)
     (project / "names.vive").write_text(
         "import named as n\nrecord Decoy out:word derive copy forget\n"
         "fn `return`(x:word):Decoy => Decoy(x)\n"
-        "static for T k in [n.Left 1, n.Right 2]\n  fn use{k}():word\n"
+        "static for T k pick in [n.Left 1 read, n.Right 2 read]\n  fn use{k}():word\n"
         "    xs:T[2] := ..0\n" + call + "\n")
     fields = [location("named", n, provider.splitlines()[n], "out") for n in (2, 3)]
     for values in both_modes([
@@ -809,10 +809,13 @@ pub fn Right_read(self:&Right, step:word):Second => Second(step)
         ask(2, "definition", "names", 6, call.index("out")),
         *(ask(n + 1, "references", "named", n, provider.splitlines()[n].index("out"),
               context={"includeDeclaration": False}) for n in (2, 3)),
-        message("shutdown", id=5), message("exit"),
+        *(ask(n + 3, "references", "named", n, provider.splitlines()[n].rindex("out"),
+              context={"includeDeclaration": False}) for n in (2, 3)),
+        message("shutdown", id=7), message("exit"),
     ]):
         assert values[2] in fields, values[2]
         assert values[3] == values[4] == [location("names", 6, call, ".out")], values
+        assert values[5] == values[6] == [location("names", 6, call, ".out{k}")], values
 
     # A private worker in another file must not supply the caller's places.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')

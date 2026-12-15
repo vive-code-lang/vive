@@ -167,7 +167,9 @@ parameter for `step`. In `if try`, it also tracks destinations after
 omitted inputs. **Find All References** includes calls through the receiver.
 If the method returns a record, type `meters[i].read(step)?.` to see its
 fields. In `(meters[i].read(step)?).total`, **Go to Definition** on
-`total` opens the field of the selected method’s result.
+`total` opens the field of the selected method’s result. In a `static for`
+body such as `xs[i].{pick}(step)?.out{k}`, **Find All References** on a
+result field includes the shared site when a worker selects that field.
 
 ## Typed holes
 
