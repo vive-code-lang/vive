@@ -44,7 +44,7 @@ abbrev BindingFields := Source.Reachable.Paths → List (String × Json) × List
 
 structure FrameMetadata where
   -- A transparent alias can remain in the authored frame after checking.
-  aliases : List String → Source.Signature → List String
+  aliases? : Option Core.TypeScope
   fields : Option BindingFields → List String → List (String × Json)
 
 /-- Index the external view once for the entire export group. The edges
@@ -73,12 +73,7 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
     return aliasInfo preferred key params ty
   -- A whole signature can close over a private type before it has any workers.
   let roots := extra ++ exported.values
-  let aliases : List String → Source.Signature → List String :=
-    if !calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then fun _ _ => []
-    else fun params sig => (typeRoots (frameTypes sig)).filterMap fun n =>
-      if params.contains n then none else
-      let name := Core.TypeExpr.nominalKey n
-      if (scope.alias? name).isSome then some name else none
+  let aliases? := if calls.aliases.any (fun l => l.words matches ["type",_,"=",_]) then some scope else none
   let fields := fun (select? : Option BindingFields) (used : List String) => Id.run do
     let fixed := Std.HashSet.ofList ((extra ++ used).filterMap Core.TypeExpr.nominalName?)
     let reached := closure (fixed.toList ++ roots ++ used)
@@ -96,6 +91,6 @@ def frameMetadata (i : Input) (types : Frame.TypeNames) (whole : Bool) (extra : 
         let ordered := rows.toArray.qsort fun a b => a.1 < b.1
         (kind,.arr (ordered.map fun (name,row) => row.setObjVal! "name" (toJson name)))
       else (kind,json rows)
-  ⟨aliases,fields⟩
+  ⟨aliases?,fields⟩
 
 end Vive.Surface.Driver.FrameRequest

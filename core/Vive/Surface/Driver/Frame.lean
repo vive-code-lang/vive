@@ -68,7 +68,7 @@ private def Input.typeLabel (i : Input) (symbol : String) : Option String :=
 private def apiDeclaration (types : Frame.TypeNames) (name : String) (d : Source.Declaration) : Json := Id.run do
   let p := d.procedure.get!
   let sig := displayMembers p.frame
-  let sig := if types.isEmpty then sig else (types.shadow p.name).signature sig
+  let sig := if types.isEmpty then sig else types.signature sig
   let paths := Source.inputLabels sig.logical
   let sig := if paths.isEmpty then sig else sig.relabel (fun n => paths.getD n n)
   let frame := json [("name",name),("frame",toJson (d.frameWords sig))]
@@ -90,12 +90,14 @@ private def apiFunction (i : Input) (types : Frame.TypeNames) (qualified : Thunk
   fun method? d => Id.run do
     let proc := d.procedure.get!
     let name := Source.Targets.name proc.name
-    let (types,fixed) := capturedNames types i.name qualified proc
-    let row := apiDeclaration types (method?.elim name Prod.snd) d.publicLabels
-    let some p := view.procedures[symbols.getD name name]? | return (row,[])
+    let checked? := view.procedures[symbols.getD name name]?
+    let params := if let some p := checked? then p.params else Frame.TypeNames.parameters proc.name
+    let (types,used) := frameBindings params proc.frame metadata.aliases? types (some (i.name,qualified))
+    let row := apiDeclaration (types.under params) (method?.elim name Prod.snd) d.publicLabels
+    let some p := checked? | return (row,[])
     let row := (body p.name).foldl (fun row (key,value) => row.setObjVal! key value) row
     let row := (Compiler.providerFacts? p).elim row (row.setObjVal! "provider")
-    let used := fixed ++ Core.Declarations.typeReferences (p.args.map (·.ty)) ++ metadata.aliases p.params proc.frame
+    let used := used ++ Core.Declarations.typeReferences (p.args.map (·.ty))
     if p.params.isEmpty then return (row,used)
     let selected := method?.elim name fun (receiver,member) => receiver ++ "." ++ member
     let view := match view.caller with

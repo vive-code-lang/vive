@@ -326,26 +326,27 @@ def frameTypes (s : Source.Signature) (groups := false) : List String :=
     return ty
   Analysis.unique (if s.logical.isSome then entries else types s.ok ++ types s.err ++ entries)
 
-/-- Qualify only the literal nominals that would be displayed as
-    parameters. Keep their defining identities in the reached type set. -/
-def capturedNames (types : TypeNames) (owner : String) (qualified : Thunk TypeBindings)
-    (p : Source.Procedure) : TypeNames × List String := Id.run do
-  unless p.name.contains '<' do return (types,[])
-  let params := ((Core.declaredProc p.name).toOption.map (·.params)).getD []
-  let marked := (frameTypes p.frame).filter (·.contains '#')
+/-- Qualify literal types hidden by parameters. Keep their identities
+    and any transparent aliases used in the authored frame. -/
+def frameBindings (params : List String) (frame : Source.Signature) (aliases? : Option Core.TypeScope)
+    (types : TypeNames := {}) (capture? : Option (String × Thunk TypeBindings) := none) :
+    TypeNames × List String := Id.run do
+  let capture? := if params.isEmpty then none else capture?
+  if capture?.isNone && aliases?.isNone then return (types,[])
   let mut names := types
-  let mut fixed := []
-  for key in typeRoots marked do
+  let mut used := []
+  let slots := frameTypes frame
+  for key in typeRoots (if aliases?.isSome then slots else slots.filter (·.contains '#')) do
     if params.contains key then continue
-    if let some root := Core.TypeExpr.nominalName? key then
-      names := names.insert key (qualifiedType qualified.get (owner ++ ".") root root)
-      fixed := key :: fixed
-    else
-      let label := names.getD key key
-      if params.contains label then
-        names := names.insert key (qualifiedType qualified.get (owner ++ ".") key label)
-        fixed := (Core.TypeExpr.nominalPrefix ++ key) :: fixed
-  return (names,fixed)
+    let root := Core.TypeExpr.nominalKey key
+    if let some (owner,qualified) := capture? then
+      let label := if key == root then names.getD key key else root
+      if key != root || params.contains label then
+        names := names.insert key (qualifiedType qualified.get (owner ++ ".") root label)
+        used := (Core.TypeExpr.nominalPrefix ++ root) :: used
+        continue
+    if aliases?.any (fun s => (s.alias? root).isSome) then used := root :: used
+  return (names,used)
 
 /-- Private operand names persist in syntax defaults. A protected static
     name also denotes the lexical type in an annotation. Counts are separate. -/
@@ -422,14 +423,16 @@ structure TemplateSchema where
   header? : Option String := none
   plan? : Option ControlPlan := none
 
-def headerFields (h : Logical.Header) (types : TypeNames) (labels : SignatureNames := {}) : Except String (String × List (String × Json)) := do
+def headerFields (h : Logical.Header) (types : TypeNames) (labels : SignatureNames) :
+    Except String (String × List (String × Json) × List String) := do
   let p := h.declaration.procedure.get!
   let (name,c) ← Callable.ofProcedure h.declaration.header p
+  let (types,fixed) := frameBindings c.typeParams c.frame none types (some (labels.owner?.getD "_source",labels.qualified))
   let view := frameSignatureInfo {} name c types labels
   let opens := Std.HashMap.ofList <| h.inputs.filterMap fun q => q.opening?.map (q.label,·)
   let values := h.outputs.filterMap fun q => q.defaultValue?.map fun v => (q.label,toJson (toString v))
   return (name,[("cold",toJson p.cold),("result_defaults",Json.mkObj values)] ++
-    view.roles (fun p => reportOpening p.report opens[p.name]?))
+    view.roles (fun p => reportOpening p.report opens[p.name]?),fixed)
 
 /-- Read the closed contract through the same typed header and role
     projection used for a procedure. Body defaults also belong to the template. -/
@@ -440,8 +443,7 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
   let ts := #[token "signature", token "Worker"] ++ sig.tokens ++ #[token "<eof>"]
   let h ← Logical.readSignature file ts (sig.bind {nominals := labels.visible}) (some {name? := fun _ name => some name})
   let p := h.declaration.procedure.get!
-  let (types,fixed) := capturedNames types (labels.owner?.getD "_source") labels.qualified p
-  let (_,fields) ← headerFields h types labels
+  let (_,fields,fixed) ← headerFields h types labels
   let header := if p.frame.logical.isNone || sig.tokens.any (·.text == "?") then "proc" else "fn"
   let data := Json.mkObj <| [("kind",Json.str "signature"),("header",toJson header),
     ("public",toJson f.exported),("requires_body",.bool false)] ++ fields

@@ -1359,14 +1359,12 @@ def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFam
   let mut patterns := patterns
   let mut captured := []
   for ⟨site,form,visible,inputs,mode,h,header⟩ in headers do
-    let proc := h.declaration.procedure.get!
-    let (types,fixed) := capturedNames spell (labels.owner?.getD "_source") labels.qualified proc
-    let .ok (name,fields) := headerFields h types labels | do
+    let .ok (name,fields,fixed) := headerFields h spell labels | do
       patterns := patterns.push (site,header.text.get)
       continue
     -- A worker can splice a group without inheriting a whole signature.
     captured := fixed ++ captured
-    let label := proc.frame.formals.any fun p => bound site p.name
+    let label := h.declaration.procedure.get!.frame.formals.any fun p => bound site p.name
     let (display,syntax?) := names site header label
     if let some row := syntax? then patterns := patterns.push row
     let name := display name

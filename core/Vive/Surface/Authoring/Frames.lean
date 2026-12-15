@@ -73,14 +73,12 @@ private structure FrameDescription where
   family? : Option (String × Thunk Json) := none
 
 private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (name : String)
-    (selected : Bool) : Except String FrameDescription := do
+    (selected : Bool) (authored? : Option (Frame.Callables × Frame.Callable)) : Except String FrameDescription := do
   let file := p.issuedIn.getD p.origin
   let mut row := Json.mkObj [("public",toJson (!p.isPrivate)),("source",toJson (s.labels.getD file file))]
   if selected then row := row.setObjVal! "calls" (toJson calls)
   let generated := (row.setObjVal! "kind" "generated").setObjVal! "body" "no single authored body"
-  let some env := s.scopes[file]? | return {row := generated}
-  let scope ← env.get
-  let some c := scope.own[p.sourceName]? | return {row := generated}
+  let some (scope,c) := authored? | return {row := generated}
   let sig := Driver.frameSignatureInfo scope p.sourceName c s.types
   let source := s.labels.getD sig.file sig.file
   row := row.mergeObj (Json.mkObj [("kind",toJson sig.kind),("source",toJson source),("line",toJson sig.line)])
@@ -136,15 +134,16 @@ private def renderMembers (i : Input) (docs : FrameSources) (members : Std.HashM
     let member := members.get! name
     let p := member.decl
     let body := bodies.contains name
-    let rendered ← frameRow docs p member.calls name body
+    let scope? ← docs.scopes[p.issuedIn.getD p.origin]?.mapM (·.get)
+    let authored? := scope?.bind fun env => env.own[p.sourceName]?.map (env,·)
+    let rendered ← frameRow docs p member.calls name body authored?
     rows := (name,rendered.row) :: rows
     if let some (key,family) := rendered.family? then
       unless families.contains key do families := families.insert key family.get
     let locals := if body then p.locals.filter named else []
-    let env := docs.scopes[p.issuedIn.getD p.origin]?.bind (·.get.toOption)
-    let c := env.bind (·.own[p.sourceName]?)
     let slots := Core.Declarations.typeReferences ((p.args ++ locals).map (·.ty))
-    used := slots ++ (c.elim [] fun d => metadata.aliases d.typeParams d.frame) ++ used
+    let aliases := authored?.elim [] fun (_,c) => (Driver.frameBindings c.typeParams c.frame metadata.aliases?).2
+    used := slots ++ aliases ++ used
   let mut fields := [("functions",Json.mkObj rows),("omitted_functions",toJson (members.size - selected.size))]
   unless families.isEmpty do fields := ("families",Json.mkObj families.toList) :: fields
   return fields ++ metadata.fields none used
