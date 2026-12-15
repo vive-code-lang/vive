@@ -136,12 +136,22 @@ private partial def shortWindow (p : CheckedProc) (width : Nat) (v : SSA.Value) 
       | none => pure false
     | .result pc slot true => match p.graph.sites[pc]!.instruction with
       | .step (.object (.project d _ _ field)) .. => pure (slot == d.home && field.count * field.layout.size < width)
-      | .step (.openWindow w) .. =>
-        if slot == w.dst.home then (w.source.input?).elim (pure false) (shortWindow p width) else pure false
+      | .step (.object (.reborrow d src)) .. | .step (.openWindow {dst := d, source := src, ..}) .. =>
+        if slot == d.home then src.input?.elim (pure false) (shortWindow p width) else pure false
       | _ => pure false
     | _ => pure false
   modify (·.insert v ok)
   return ok
+
+/-- A contiguous reduction in a local field can be too short for one
+    group. Preserve the ordinary lap and its individual access proofs. -/
+private def shortReduction {p : CheckedProc} (f : Facts p) (plan : Lanes.Plan p) (proved : Nat → Bool) : Bool := Id.run do
+  unless plan.body.stores.isEmpty && !plan.reductions.isEmpty do return false
+  let #[a] := f.accesses | return false
+  let #[s] := plan.body.reads | return false
+  unless s.contiguous && s.view == a.view && a.step == Int.ofNat a.width && proved a.pc do return false
+  let .step (.byteLoad _ view _ _) .. := p.graph.sites[a.pc]!.instruction | return false
+  return view.input?.any fun v => (shortWindow p (a.width * plan.groupWidth) v).run' {}
 
 /-- An internal worker can receive views smaller than a single bulk
     group. Compute the incoming sites only when that could affect cost. -/
@@ -172,7 +182,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     let some r := info.atHeader? o.entry | return o
     unless EntrySpan.directedMove entry r row.toScan do return o
     return {o with cost := {o.cost with scalar := (regionWork r).get}}
-  let mut shortFills : Std.HashSet Nat := {}
+  let mut shortFields : Std.HashSet Nat := {}
   let mut wordTests : Std.HashSet Nat := {}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
@@ -180,20 +190,14 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       let ordered := Ordered.select graph p r f defs source proved entry.ranges descriptors known
       for pc in ordered.proved do wordTests := wordTests.insert pc
       let schedule := ordered.offer.bind (·.validated? replay.val)
-      if let some candidate := schedule then
-        let offer := Offer.ordered candidate orderedCount known (regionWork r)
+      let priced := schedule.map fun candidate => (candidate,Offer.ordered candidate orderedCount known (regionWork r))
+      if let some (candidate,offer) := priced then
         if let .counted _ #[c] := candidate then
           if let some {transfer := .fill (.byte _), destination := .view s, remainder := .done, ..} := c.bulk then
             if s.width == 1 && s.step == 1 && proved s.pc && short p.decl.name s.view offer.cost.lanes &&
                 (effects.summary p.decl.name).during.stableExtent s.view then
-              shortFills := shortFills.insert r.header
+              shortFields := shortFields.insert r.header
               continue
-        offers := offers.push offer
-        if let some span := candidate.sharedSpan? then
-          offers := offers.push (Offer.ordered span spanCount known (regionWork r))
-          spanCount := spanCount + 1
-        orderedCount := orderedCount + 1
-        views := candidate.appendViews views
       let admitRows := fun counter view dst inputs bytes =>
         f.effects.get.stableExtent view && EntrySpan.coversRows entry r counter view dst inputs bytes
       -- A caller can supply different literal selectors at different calls.
@@ -206,6 +210,17 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
         else
           let literals := localWords r
           if literals.isEmpty then (common,none) else (literals,choose false literals)
+      if let some (.inl plan) := candidate then
+        if shortReduction f plan proved then
+          shortFields := shortFields.insert r.header
+          continue
+      if let some (candidate,offer) := priced then
+        offers := offers.push offer
+        if let some span := candidate.sharedSpan? then
+          offers := offers.push (Offer.ordered span spanCount known (regionWork r))
+          spanCount := spanCount + 1
+        orderedCount := orderedCount + 1
+        views := candidate.appendViews views
       match candidate with
       | none =>
         let some variants := Lanes.callChoices? selectors r values choose | continue
@@ -235,7 +250,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let projection : Affine.Projector p := ⟨effects,slots⟩
   let affine := projection.select info facts inputWords
   for h : i in [:affine.size] do
-    if affine[i].stages.size == 1 && shortFills.contains affine[i].entry then continue
+    if affine[i].stages.size == 1 && shortFields.contains affine[i].entry then continue
     unless affine[i].validates info projection do continue
     let some approved := affine[i].approve? slots.get | continue
     let o := Offer.affine approved i

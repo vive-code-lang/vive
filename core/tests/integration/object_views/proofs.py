@@ -73,6 +73,13 @@ fn first(edit tags:mutbytes, i:word)
   tags[0] = tags[i]
 pub fn copy_tag(edit rows:mutview<u8[2]>, row i:word)
   first(edit rows[row][..], i)?
+record PackedRow repr C data:u8[9] derive copy forget
+type Pairs = bytes<u16be>
+pub fn sum_pairs(rows:view<PackedRow>, i:word):word
+  total := 0
+  for place pair in rows[i].data.Pairs[..]
+    total +%= pair
+  return total
 type Triples = bytes<u24le>
 pub fn count_triples(rows:view<u8[8]>, i:word):word => rows[i].Triples.len
 pub fn twice(a b:word):word
@@ -82,6 +89,7 @@ pub fn twice(a b:word):word
     prove(probe, 'read_cell', 'sourceOwnership')
     prove(probe, 'edit_cell', 'sourceOwnership')
     prove(probe, 'copy_tag', 'renderedWorker', 'renderedExport')
+    prove(probe, 'sum_pairs', 'renderedWorker', 'renderedExport')
     prove(probe, 'count_triples', 'renderedWorker', 'renderedExport')
     prove(probe, 'twice', 'renderedWorker', 'renderedExport')
 

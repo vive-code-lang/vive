@@ -1962,6 +1962,12 @@ same size, an in-bounds forward fill keeps the ordinary C loop.
 Try `./vive coverage core/tests/integration/object_views/access.vive field_suffix`
 to check a call that fills a suffix of an array field.
 
+A [sum of packed pairs](../tests/integration/object_views/proofs.py)
+reads four complete 16-bit values from a nine-byte record field.
+The planner follows the local view back to the field. For a read-only
+reduction with a single contiguous, proven access, it keeps the
+ordinary loop if one group needs more bytes than the field can hold.
+
 For a guarded byte fill, the [C model](../../proofs/lean/ViveProofs/Renderer/Views/Paint/Machine.lean)
 counts the scalar labels through the final test, including jumps from
 a range binding to the store. The bulk write leaves the same bytes
