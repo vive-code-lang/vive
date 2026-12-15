@@ -795,6 +795,24 @@ pub family Build name T
             self.assertEqual(request('run', path='hue.vive', source=client, entry='run')['observation']['result'], answer)
         self.assertEqual(len(set(views)), 3)
 
+    def test_a_forwarded_prefix_binds_before_the_worker_type_parameter(self):
+        source = """type Site = u8
+pub family Build name Tags=[S]
+  static for Q in Tags
+    static for P in [Q]
+      pub fn name<Site>(x:{P}ite, g:Site):{P}ite => x
+"""
+        client = """import model (Build)
+instantiate Build(calc)
+pub fn go():word => word(calc<u16>(255, 4)? +% 1)
+"""
+        for selector, result in [('Tags', 0), ('[S]', 256)]:
+            text = source.replace('in Tags', 'in ' + selector)
+            api = request('api', path='model.vive', source=text)
+            self.assertEqual('Site' in api.get('aliases', {}), selector == 'Tags')
+            run = request('run', path='app.vive', source=client, files={'model.vive': text}, entry='go')
+            self.assertEqual(run['observation']['result'], result)
+
     def test_indented_fields_reach_only_the_private_types_they_select(self):
         source = """type T = u8
 type Outer = u16
@@ -1113,16 +1131,20 @@ pub fragment Build(place dst, syntax tag=High)
                 self.assertEqual({'T', 'Other'} & view['aliases'].keys(), {reached})
 
     def test_an_input_can_select_a_constructor_with_two_type_arguments(self):
-        model = """type Lane = u8
+        types = """type Lane = u8
 type Count = u16
 record Pair<A,B> x:A y:B derive copy forget
-pub fragment Build(place dst, syntax array=Pair, n:word=(sizeof<array<Lane,Count>>()))
+"""
+        model = """pub fragment Build(place dst, syntax array=Pair, n:word=(sizeof<array<Lane,Count>>()))
   dst = n
 """
         literal = model.replace('syntax array=Pair', 'static Count=2')
         literal = literal.replace('array<Lane,Count>', '`array`<Lane,`Count`>')
-        for text, reached in [(model, {'Lane', 'Count'}), (literal, {'Lane'})]:
-            view = request('api', path='model.vive', source=text)
+        family = 'pub family Build name array=Pair\n  pub type name = array<Lane,Count>\n'
+        short = family.replace('array<Lane,Count>', 'Lane[2]')
+        both = {'Lane', 'Count'}
+        for text, reached in [(model, both), (family, both), (literal, {'Lane'}), (short, {'Lane'})]:
+            view = request('api', path='model.vive', source=types + text)
             self.assertEqual(set(view['aliases']), reached)
 
     def test_caller_row_can_change_a_type_suffix_beside_a_live_place(self):

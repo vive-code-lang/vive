@@ -450,10 +450,13 @@ private def selectableBytes (b : Review) (origin : Origin)
           values := (display,Json.str encoded) :: values
   return values
 
+private def openColumns (known : Captured) (loop : Frame.Family) :=
+  loop.names.foldl (fun args name => args.insert name none) known
+
 /-- Keep each row's catalog, member and field together. Different
     rows can contribute the same operands. Preserve first-use order. -/
 private def loopRows [BEq α] [Hashable α] (bind : α → Frame.Substitution.Bindings → α)
-    (known : Thunk Captured) (loops : List Frame.Family) (term : α) : Thunk Captured × Array α := Id.run do
+    (known : Thunk Captured) (loops : List Frame.Family) (term : α) (supplied := bind) : Thunk Captured × Array α := Id.run do
   -- A fixed sequence has one result and needs no row deduplication.
   if loops.all (fun l => l.rows.size == 1 && l.argument?.isNone) then
     let value := loops.foldl (fun t l => bind t (Frame.Substitution.environment l.names l.rows[0]!)) term
@@ -462,12 +465,13 @@ private def loopRows [BEq α] [Hashable α] (bind : α → Frame.Substitution.Bi
   let mut known := known
   for loop in loops do
     if loop.rows.isEmpty || loop.argument?.isSome then
-      known := .pure (loop.names.foldl (init := known.get) fun args name => args.insert name none)
+      known := .pure (openColumns known.get loop)
       if loop.rows.isEmpty then continue
     -- A caller can replace the entire default collection. A bare name
     -- in a default row can also select a private declaration.
     let mut next := if loop.argument?.isSome then terms else #[]
     let mut seen := if next.isEmpty then {} else Std.HashSet.ofList next.toList
+    let bind := if loop.argument?.isSome then supplied else bind
     for row in loop.rows do
       let bindings := Frame.Substitution.environment loop.names row
       for item in terms do
@@ -1795,7 +1799,9 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Cap
   let row := written.toSubstring.trimLeft
   let supplied := fun n => (Frame.Family.explicit? known (leadingName n)).isSome
   unless !loops.isEmpty || (written.contains '`' && (roots.isEmpty || roots.any supplied)) ||
-      (written.contains '{' && (dataHead row || (row.dropWhile (· != ':')).contains '{')) do
+      (written.contains '{' && (dataHead row || (row.dropWhile (· != ':')).contains '{')) ||
+      -- A selected constructor can have a type in the dimension slot.
+      (written.contains '<' && (supplied "array" || supplied "range")) do
     return frames ++ normal roots
   let text := header.text.get
   let (marks,loops,authored) := headingScope (scope?.elim (placeholders f) (·.bindings)) loops known
@@ -1805,18 +1811,30 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Cap
     if !n.contains '{' then n else Source.labelPath (((restore n).replace "{" "").replace "}" "")
   -- The checked heading can also inherit types from signatures and places.
   let inherited := roots.filter fun n => !explicit.contains n
-  let read := fun (args : Thunk Captured) key => Id.run do
+  -- An inner row can forward an outer column as part of a name.
+  let columns := Thunk.mk fun _ => loops.tail.foldl openColumns known
+  let bind := fun (input : Bool) (cell : String × Bool) env =>
+    let (text,supplied) := cell
+    let leading := input && text.front == '{' && (input? env (leadingName text)).isSome
+    (symbolic columns text env,supplied || leading)
+  let read := fun (args : Thunk Captured) (cell : String × Bool) => Id.run do
+    let (key,input) := cell
     if let some arg := argument? args.get key then
       return nominalMatches b.providers arg
     let some ref := catalogName f.definitionId args.get key | return []
-    let names := (b.providers ref.site.1).shadow binder
-    -- A leading input supplies its own scope, including a private default.
-    let lookup := fun n => if key.front != '{' && issued n then none else names.nominal? n
+    -- A leading input's default binds before the worker introduces
+    -- its type parameters, even if it supplies only part of a name.
+    let supplied := input || key.front == '{'
+    let names := if supplied then b.providers ref.site.1 else names
+    let lookup := fun n => if !supplied && issued n then none else names.nominal? n
     return matched names lookup (bindLiterals args.get ref.text)
   let found := terms.flatMap fun n =>
     if !n.contains '{' then literal n
     else if n.front != '{' && issued (restore n) then []
-    else fromLoops read (.pure known) loops n
+    else if loops.isEmpty then read (.pure known) (n,false)
+    else
+      let (args,cells) := loopRows (bind false) (.pure known) loops (n,false) (bind true)
+      cells.toList.flatMap (read args)
   return frames ++ found ++ normal inherited
 
 private def readSignatures (f : Frame.DeclarationFamily) (scope : Source.InputTemplates)

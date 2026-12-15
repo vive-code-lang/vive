@@ -762,6 +762,11 @@ or a family that writes the same masks. A family generating a Core
 header such as `proc name in out ok out:Value err =` also exposes
 `Value`. A bound type parameter keeps an unrelated private alias
 with the same name out of the inventory.
+For instance, when a worker declares a type parameter called `Site`,
+a literal `static for P in [S]` makes `{P}ite` refer to that parameter.
+With a family input `Tags=[S]` and `static for P in Tags`, the input
+supplies the prefix. Look in the inventory for the defining file's
+declared type `Site`.
 
 Use `api FILE --entry NAME` to inspect the types reachable through one
 public call. It prints compact UTF-8 JSON with sorted object keys.

@@ -519,7 +519,10 @@ A leading `%` identifies a frame or state. For example, reassigning the
 imports for `x:A, y:B` or `%L, %R` changes `references` even when
 the set of reached types and layouts stays the same. A family default
 such as `X=A` binds `A` before the generated worker introduces its own
-type parameters.
+type parameters. The same rule applies when the input supplies the
+beginning of a type name, directly or through a row collection.
+A literal prefix in the family body uses the generated declaration's
+scope. The rule covers generated procedure headers, fields and aliases.
 
 For an open selector, `matchedImports` records the `[name, type]` pair for
 each import that matches. For example, `%Tag{suffix}` can use a frame
