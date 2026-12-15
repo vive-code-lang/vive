@@ -27,6 +27,16 @@ def fieldInstances (records : String → Option Record) (caller : String) (edges
   t.foldNamed (fun es name args =>
     TypeGrowth.add es caller name (((records name).map Record.params).getD []) args) edges
 
+namespace NominalGrowth
+
+abbrev Records := String → Option Record
+
+/-- Edges are prepended as fields are visited in declaration order. -/
+@[inline] def edges (rs : List Record) (ns : Records) := rs.foldl (fun acc r =>
+  r.fields.foldl (fun acc f => fieldInstances ns r.name acc f.ty) acc) []
+
+end NominalGrowth
+
 private def recordGrowthError (names : String → Option Record) (e : TypeGrowth.Edge) : String := Id.run do
   let detail := TypeGrowth.why e
   let some r := names e.src.1 | return detail
@@ -85,9 +95,7 @@ ownership cycle also requires bounded layout and specialization growth. -/
 def orderRecords (records : List Record) (names : String → Option Record) : Result (List Record) := do
   let rank ← if let some rank := dependencyLevels records then pure rank else do
     let rank ← Inline.levels records
-    let edges := records.foldl (fun acc r =>
-      r.fields.foldl (fun acc f => fieldInstances names r.name acc f.ty) acc) []
-    TypeGrowth.check edges (recordGrowthError names)
+    TypeGrowth.check (NominalGrowth.edges records names) (recordGrowthError names)
     pure rank
   return byLevel records rank
 

@@ -24,14 +24,6 @@ theorem sub_depth (m : u ∈ terms t) : depth u ≤ depth t := by
 termination_by sizeOf t
 decreasing_by exact smaller h
 
-theorem term_marked (m : .var x ∈ terms t) : (x,t != .var x) ∈ variables t := by
-  obtain ⟨⟨x,b⟩,hit,rfl⟩ := List.mem_map.mp (parameter_iff.mpr m)
-  by_cases v : ∃ n, t = Ty.var n
-  · obtain ⟨n,rfl⟩ := v
-    simp_all [variables]
-  have other : t ≠ .var x := fun bad => v ⟨_,bad⟩
-  rw [bne_iff_ne.mpr other]; simpa [under v hit] using hit
-
 theorem only_var (h : u ∈ terms (.var x)) : u = .var x := by
   rw [mem_terms] at h; simpa [parts] using h
 

@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Associations
+import Vive.Core.Typing.Nominals.Edges
 import Vive.Core.Typing.Duties
-import Vive.Core.TypeGrowth
 import Vive.Core.TypeGrowth.Parameters
 
 /-! Finiteness of structural permission demand, including recursive
@@ -39,21 +38,35 @@ open TypeGrowth (Vertex Edge)
 private def argsAt (rs : List Record) (name : String) (args : List Ty) :=
   (((findDecl? rs Record.name name).map Record.params).getD []).zip args
 
-private def recordParams (rs : List Record) : Std.HashMap String (List String) :=
-  Analysis.Associations.indexBy Record.name Record.params rs
+theorem dependencies_eq (rs : List Record) :
+    dependencies rs = (Check.NominalGrowth.edges rs (findDecl? rs Record.name)).reverse := by
+  change (Check.NominalGrowth.edges rs (RecordIndex.prepare rs).get.val).reverse = _
+  rw [RecordIndex.lookup_eq]
 
-private theorem indexed (rs : List Record) (name : String) :
-    (recordParams rs)[name]? = (findDecl? rs Record.name name).map Record.params := by
-  simp [recordParams,Analysis.Associations.lookup_indexBy,findDecl?_eq]
+private theorem prepend (xs : List α) (f : α → List β) (seed : List β) :
+    xs.foldl (fun ys x => (f x).reverse ++ ys) seed = (xs.flatMap f).reverse ++ seed := by
+  induction xs generalizing seed <;> simp [*]
 
-private def links (names : Std.HashMap String (List String)) (caller : String) : Ty → List Edge
-  | .named n args => ((names[n]?.getD []).zip args).flatMap fun (param,t) =>
-    (parameters t).map fun x => ⟨(caller,x),(n,param),t != .var x⟩
+/-- The arcs emitted by one nominal site, in parameter order. -/
+noncomputable def fieldArcs (ns : Check.NominalGrowth.Records) (caller : String) : Ty → List Edge
+  | .named n args => TypeGrowth.arcs caller n (((ns n).map Record.params).getD []) args
   | _ => []
 
-def dependencies (rs : List Record) :=
-  let names := recordParams rs
-  rs.flatMap fun r => r.fields.flatMap fun f => (terms f.ty).flatMap (links names r.name)
+theorem fieldInstances_eq (ns caller seed t) :
+    Check.fieldInstances ns caller seed t = ((terms t).flatMap (fieldArcs ns caller)).reverse ++ seed := by
+  rw [Check.fieldInstances,foldNamed_eq,←prepend]
+  congr 1
+  funext before u
+  cases u <;> simp [onNamed,fieldArcs,TypeGrowth.add_eq]
+
+private theorem emitted (rs : List Record) :
+    dependencies rs = rs.flatMap fun r => r.fields.flatMap fun f =>
+      (terms f.ty).flatMap (fieldArcs (findDecl? rs Record.name) r.name) := by
+  simp only [dependencies_eq,Check.NominalGrowth.edges,fieldInstances_eq,prepend,
+    List.append_nil,List.reverse_reverse]
+
+private theorem swap {xs : List α} {ys : List β} (mem : (x,y) ∈ xs.zip ys) : (y,x) ∈ ys.zip xs := by
+  simpa only [List.mem_iff_getElem?,List.getElem?_zip_eq_some,and_comm] using mem
 
 /-- Recover the original declaration, field, nominal parameter and
     variable occurrence responsible for a growth constraint. -/
@@ -63,22 +76,22 @@ inductive Origin (rs : List Record) : Edge → Prop
       (used : .var x ∈ terms t) : Origin rs ⟨(r.name,x),(n,key),t != .var x⟩
 
 theorem origin_iff : e ∈ dependencies rs ↔ Origin rs e := by
+  rw [emitted]
   constructor
   · intro mem
     obtain ⟨r,declared,m⟩ := List.mem_flatMap.mp mem
     obtain ⟨f,source,m⟩ := List.mem_flatMap.mp m
     obtain ⟨t,site,m⟩ := List.mem_flatMap.mp m
     cases t <;> try contradiction
-    simp only [links,indexed] at m
-    obtain ⟨⟨key,t⟩,slot,m⟩ := List.mem_flatMap.mp m
-    obtain ⟨x,used,rfl⟩ := List.mem_map.mp m
-    exact .field declared source site slot (parameter_iff.mp used)
+    obtain ⟨⟨arg,key⟩,slot,m⟩ := List.mem_flatMap.mp m
+    obtain ⟨⟨x,grow⟩,used,rfl⟩ := List.mem_map.mp m
+    obtain ⟨hit,rfl⟩ := (TypeGrowth.variable_iff arg false).mp used
+    exact .field declared source site (swap slot) hit
   intro h
   cases h with
   | field declared src site arg used =>
     refine List.mem_flatMap.mpr ⟨_,declared,List.mem_flatMap.mpr ⟨_,src,List.mem_flatMap.mpr ⟨_,site,?_⟩⟩⟩
-    simp only [links,indexed]
-    exact List.mem_flatMap.mpr ⟨_,arg,List.mem_map_of_mem (parameter_iff.mpr used)⟩
+    exact TypeGrowth.emits (swap arg) (TypeGrowth.term_marked used)
 
 def Ranked (rs : List Record) (rank : Vertex → Nat) :=
   ∀ edge ∈ dependencies rs, rank edge.src + (if edge.grows then 1 else 0) ≤ rank edge.dst

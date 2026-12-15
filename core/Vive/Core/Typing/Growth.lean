@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Indexed.Tables
 import Vive.Core.Typing.Nominals
 import Vive.Core.Dependents.Closure
 
@@ -45,20 +44,6 @@ theorem Ranked.admitted (ok : Ranked rs rank) : Admitted rs := by
   simp only [grows,if_true] at rises
   omega
 
-private def order (rs : List Record) :=
-  Analysis.Indexed.positions rs.reverse Record.name
-
-/-- Acyclic declarations usually arrive in dependency order. Check that
-    ranking once. On recursive layouts only growing edges need a path test. -/
-def admits (rs : List Record) :=
-  let es := dependencies rs
-  if !es.any (·.grows) then true else
-  let indices := order rs
-  let r := fun (v : Vertex) => indices.getD v.1 0
-  if es.all (fun e => decide (r e.src + (if e.grows then 1 else 0) ≤ r e.dst)) then true else
-  let back := Dependents.predecessors (pairs es)
-  es.all fun e => !e.grows || !(Analysis.Reachable.visit back {} [e.src]).contains e.dst
-
 theorem admits_iff : admits rs ↔ Admitted rs := by
   simp only [admits]
   split
@@ -77,6 +62,7 @@ theorem admits_iff : admits rs ↔ Admitted rs := by
   have found : (Analysis.Reachable.visit (Dependents.predecessors (pairs (dependencies rs))) {} [e.src]).contains e.dst ↔
       Path (dependencies rs) e.dst e.src :=
     Std.HashSet.mem_iff_contains.symm.trans ((Dependents.members_iff ok _).trans (spec _))
+  unfold pairs at found
   cases e.grows <;> simp [←found]
 
 instance : Decidable (Admitted rs) := decidable_of_iff _ admits_iff

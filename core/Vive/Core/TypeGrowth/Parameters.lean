@@ -1,27 +1,36 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.TypeGrowth.Variables
+import Vive.Core.TypeGrowth
 import Vive.Core.Typing.Nominals.Terms
 
-/-! Substitute only the variables occurring in a type. The rank and
-    finite-assignment proofs build on this structural law. -/
+/-! Occurrences determine both which substitutions affect a type and
+    which parameters grow when it is supplied as an argument. -/
 namespace Vive.Core.TypeGrowth
 open Typing.Nominals (terms parts self mem_terms smaller)
 
 def parameters (t : Ty) := (variables t).map Prod.fst
 
-private theorem variable_in_terms (t : Ty) (outer) :
-    name ∈ (variables t outer).map Prod.fst ↔ Ty.var name ∈ terms t := by
+/-- An occurrence carries the growth bit when its parameter lies under a constructor. -/
+theorem variable_iff (t : Ty) (outer) :
+    (name,g) ∈ variables t outer ↔ Ty.var name ∈ terms t ∧ g = (outer || t != .var name) := by
   induction t using Ty.rec (motive_2 := fun ts =>
-    name ∈ (ts.flatMap (fun x => variables x true)).map Prod.fst ↔
-      Ty.var name ∈ ts.flatMap terms) generalizing outer
+    (name,g) ∈ ts.flatMap (fun x => variables x true) ↔ Ty.var name ∈ ts.flatMap terms ∧ g = true) generalizing outer
   case nil => simp
-  case cons t ts one rest => simp only [List.flatMap_cons,List.map_append,List.mem_append,one,rest]
-  all_goals rw [mem_terms]; simp [*,parts,variables]
-
-theorem parameter_iff : name ∈ parameters t ↔ Ty.var name ∈ terms t := variable_in_terms t false
+  case cons t ts one rest => simp only [List.flatMap_cons,List.mem_append,one,rest,Bool.true_or,or_and_right]
+  all_goals rw [mem_terms]; simp [*,parts,variables,Lean.Grind.bne_eq_decide_not_eq]
+  rintro rfl; simp
 
 theorem occurrence (seen : (n,g) ∈ variables t w) : Ty.var n ∈ terms t :=
-  (variable_in_terms t w).mp (List.mem_map_of_mem seen)
+  ((variable_iff t w).mp seen).1
+
+theorem term_marked (m : .var x ∈ terms t) : (x,t != .var x) ∈ variables t :=
+  (variable_iff t false).mpr ⟨m,rfl⟩
+
+theorem parameter_iff : name ∈ parameters t ↔ Ty.var name ∈ terms t := by
+  constructor
+  · intro hit
+    obtain ⟨⟨_,_⟩,seen,rfl⟩ := List.mem_map.mp hit
+    exact occurrence seen
+  · exact fun hit => List.mem_map_of_mem (term_marked hit)
 
 theorem subst_eq (h : ∀ n ∈ parameters p, (Ty.var n).subst a = (Ty.var n).subst b) : p.subst a = p.subst b := by
   have sub : ∀ c ∈ parts p, c.subst a = c.subst b := by
@@ -54,5 +63,24 @@ theorem realize (needed : ∀ n ∈ ps, (Ty.var n).subst env ∈ values n) :
     by_cases same : n = p
     · simp [Ty.subst,same]
     simpa [Ty.subst,List.lookup_cons,beq_eq_false_iff_ne.mpr same] using all n ((List.mem_cons.mp h).resolve_left same)
+
+/-- Constraints contributed by an argument tuple, in argument order. -/
+def arcs (caller callee : String) (params : List String) (types : List Ty) :=
+  (types.zip params).flatMap fun (t,param) => (variables t).map (link caller callee param)
+
+theorem add_eq (initial caller callee params ts) :
+    add initial caller callee params ts = (arcs caller callee params ts).reverse ++ initial := by
+  induction params generalizing initial ts with
+  | nil => simp [add,arcs]
+  | cons name ps ih =>
+    cases ts with
+    | nil => simp [add,arcs]
+    | cons ty args =>
+      rw [add,ih]
+      simp [arcs]
+
+theorem emits (pair : (t,param) ∈ ts.zip params) (v : (name,grow) ∈ variables t) :
+    link caller callee param (name,grow) ∈ arcs caller callee params ts :=
+  List.mem_flatMap.mpr ⟨_,pair,List.mem_map.mpr ⟨_,v,rfl⟩⟩
 
 end Vive.Core.TypeGrowth

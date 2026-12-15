@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Nominals
 import Vive.Core.Typing.Growth
-import Vive.Core.TypeGrowth.Terms
+import Vive.Core.TypeGrowth.Sources
 import Vive.ControlFlow.Levels.Complete
 
 /-! The complete field dependency order supplies a strict level for
@@ -45,66 +45,17 @@ theorem appliedDeps (n : String) (ts : List Ty) : recordDeps (.named n ts) = n :
   rw [names,terms]
   simp [parts,ownName,List.filterMap_flatMap,← names]
 
-abbrev Records := String → Option Record
-
-private def own (ns : Records) (caller : String) :=
-  Typing.Nominals.onNamed fun es n args => TypeGrowth.add es caller n (((ns n).map Record.params).getD []) args
-
-private theorem instances (ns caller es t) :
-    fieldInstances ns caller es t = (terms t).foldl (own ns caller) es :=
-  Typing.Nominals.foldNamed_eq _ _ _
-
-private theorem retained (ns caller) (t : Ty) (es) : es ⊆ own ns caller es t := by
-  unfold own Typing.Nominals.onNamed
-  split
-  · exact TypeGrowth.retains _ _ _ _ _
-  · exact fun _ h => h
-
-private theorem accumulate {f : List Edge → α → List Edge} {xs : List α}
-    (step : ∀ x ∈ xs, ∀ es, es ⊆ f es x) (seed) : seed ⊆ xs.foldl f seed := by
-  induction xs generalizing seed with
-  | nil => exact fun _ h => h
-  | cons x xs ih =>
-    obtain ⟨first,more⟩ := List.forall_mem_cons.mp step
-    exact fun _ h => ih more _ (first _ h)
-
-private theorem cover {f : List Edge → α → List Edge} {xs : List α}
-    (step : ∀ x ∈ xs, ∀ es, es ⊆ f es x) (member : y ∈ xs) (emits : ∀ es, e ∈ f es y) (seed) :
-    e ∈ xs.foldl f seed := by
-  induction member generalizing seed with
-  | head => exact accumulate (List.forall_mem_cons.mp step).2 _ (emits _)
-  | tail _ _ ih => exact ih (List.forall_mem_cons.mp step).2 _
-
-private theorem keeps (ns caller) (t : Ty) (es) : es ⊆ fieldInstances ns caller es t := by
-  rw [instances]
-  exact accumulate (fun u _ => retained ns caller u) es
-
 theorem supplies (ns caller) (site : .named n args ∈ terms t) (es) :
     TypeGrowth.Supplies (fieldInstances ns caller es t) caller n (((ns n).map Record.params).getD []) args := by
   intro e h
-  rw [instances]
-  exact cover (fun u _ => retained ns caller u) site (fun _ => TypeGrowth.supplies _ _ _ _ _ h) es
-
-def edges (rs : List Record) (ns : Records) := rs.foldl (fun acc r =>
-  r.fields.foldl (fun acc f => fieldInstances ns r.name acc f.ty) acc) []
-
-private theorem swap {xs : List α} {ys : List β} (mem : (x,y) ∈ xs.zip ys) : (y,x) ∈ ys.zip xs := by
-  induction xs generalizing ys <;> cases ys <;> simp_all
-  rcases mem with ⟨rfl,rfl⟩ | later <;> simp_all
+  rw [Typing.Nominals.fieldInstances_eq]
+  exact List.mem_append_left _ (List.mem_reverse.mpr (List.mem_flatMap.mpr ⟨_,site,h⟩))
 
 def Named (rs : List Record) (ns : Records) := ∀ n, ns n = findDecl? rs Record.name n
 
 theorem covered (names : Named rs ns) : Typing.Nominals.dependencies rs ⊆ edges rs ns := by
-  intro e m
-  cases origin_iff.mp m with
-  | @field n args key t x r f mem visible site slot used =>
-    apply cover (fun q _ => accumulate (fun field _ => keeps ns q.name field.ty)) mem
-    intro prior
-    apply cover (fun field _ => keeps ns r.name field.ty) visible
-    intro prev
-    apply supplies ns r.name site prev
-    rw [names]
-    exact TypeGrowth.emits (swap slot) (TypeGrowth.term_marked used)
+  rw [Typing.Nominals.dependencies_eq,funext names]
+  exact fun _ mem => List.mem_reverse.mp mem
 
 theorem recursive (names : Named rs ns) (ok : TypeGrowth.check (edges rs ns) = .ok ()) :
     Ranked rs (TypeGrowth.rank (edges rs ns)) :=
