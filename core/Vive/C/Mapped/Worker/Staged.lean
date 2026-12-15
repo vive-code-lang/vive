@@ -89,13 +89,11 @@ private def outgoing (dst : Formal) : Read (Stage × String) := do
 
 /-- Resolve the local copies, one staged result, the status test
 and the final store as one complete public call. -/
-def commit (name : String) (xs : List Formal) (out : Formal) : Read (String × List Bool × Stage × Scalar.StatusTest) := do
-  let local_ ← xs.mapM localName
+def publish (name : String) (names local_ : List String) (out : Formal) : Read (String × List Bool × Stage × Scalar.StatusTest) := do
   let (stage,slot) ← outgoing out
   skip "if ("
   let negated ← accept "!"
   let target ← named
-  let names := (xs.filter (·.value.isSome)).map Formal.name
   guard (Scalar.Lexer.identifier target && (name :: target :: out.name :: slot :: names ++ local_).Nodup)
   skip "("
   let pointers ← local_.mapM fun arg => do
@@ -111,6 +109,11 @@ def commit (name : String) (xs : List Formal) (out : Formal) : Read (String × L
   equal (after "=" named) slot
   skip "; return true; }"
   return (target,pointers,stage,if negated then .nonzero else .one)
+
+def commit (name : String) (xs : List Formal) (out : Formal) : Read (String × List Bool × Stage × Scalar.StatusTest) := do
+  let local_ ← xs.mapM localName
+  let names := (xs.filter (·.value.isSome)).map Formal.name
+  publish name names local_ out
 
 def parse (text : String) : Option Adapter := do
   if !("#ifndef".isPrefixOf text) then

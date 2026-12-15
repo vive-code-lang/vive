@@ -45,7 +45,7 @@ private def cast (edit : Bool) (elem : String) : Tokens → Option Tokens
   | .symbol "(" :: .name "const" :: .name "uint8_t" :: .symbol "*" :: .symbol ")" :: tail => if edit then none else some tail
   | ts => if elem == "uint8_t" then some ts else none
 
-private def locals (i : Nat) : List Formal → Tokens → Option (List String × List String × List Nat × Tokens)
+def locals (i : Nat) : List Formal → Tokens → Option (List String × List String × List Nat × Tokens)
   | [],ts => some ([],[],[],ts)
   | ⟨.reference ..,name,none⟩::more,ts
   | ⟨.number _,name,_⟩::more,ts => do
@@ -60,7 +60,7 @@ private def locals (i : Nat) : List Formal → Tokens → Option (List String ×
     return (id::operands,id::defs,if kind == "vv_slice" then i::slices else slices,tail)
   | _,_ => none
 
-private def reserved := Views.Guards.helpers ++ ["vv_slice","vv_bytes","vv_mutbytes","vv_addr_range","uint8_t","size_t","uintptr_t","SIZE_MAX","alignof"]
+def reserved := Views.Guards.helpers ++ ["vv_slice","vv_bytes","vv_mutbytes","vv_addr_range","uint8_t","size_t","uintptr_t","SIZE_MAX","alignof"]
 
 private def stagedFlags (i : Nat) : List Scalar.Variable → List Scalar.Variable → Option (List Nat)
   | [],[] => some []

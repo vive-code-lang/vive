@@ -58,6 +58,37 @@ run_cmd
     throwError "accepted a word stage for a Boolean worker output"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub domain At = 0..=1
+pub record Header n:word valid:bool derive copy forget
+pub variant Reply = Err | Good value:Header derive copy forget
+pub fn pick(edit src:mutbytes, i:At):Reply
+  src[0]? = 42
+  value := src[i]?
+  return Reply.Good(Header(value,true))")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "pick")
+  let r := request false
+  let u ← IO.ofExcept (r.emit src "pick")
+  let header := Views.Snapshots.header graph "pick" r.symbol
+  let read := fun unit => (header unit).bind fun e => Views.Snapshots.inspect e (r.candidate graph "pick")
+  let _ ← IO.ofExcept (read u)
+  let bare := {u with unit := {u.unit with definitions := u.unit.definitions.getLast?.toList}}
+  let _ ← IO.ofExcept (header bare)
+  if (read bare).isOk then throwError "missing snapshot worker"
+  let old : ViveProofs.Renderer.Views.Snapshots.Cell := ⟨[.word 0],1⟩
+  for i in [0,1,2] do
+    let h : ABI.Caller := ⟨fun r => if r == 0 then 16 else 32,[.view ⟨some ⟨0,0⟩,1⟩,.word i],fun _ => some ⟨1,0⟩,false⟩
+    let .returned ok out heap := ViveProofs.Renderer.Views.Snapshots.call u .specified 32 10 h (some old) #[ByteArray.mk #[17]]
+      | throwError "missing snapshot response"
+    let expected := if i == 0 then {old with fields := [.word 1,.fields [.word 42,.word 1]]} else old
+    unless heap[0]!.data == #[if i == 2 then 17 else 42] do throwError "wrong edit across refusal"
+    unless ok == (i == 0) && out == some expected do throwError "wrong snapshot after byte lookup"
+  for (before,after_) in [(".ready = 1;",".ready = 0;"),("sizeof *result","sizeof *p0"),
+      ("(x1) > ((uint64_t)(UINT64_C(1)))","(x1) > ((uint64_t)(UINT64_C(2)))")] do
+    let definitions := u.unit.definitions.map (·.replace before after_)
+    if (read {u with unit := {u.unit with definitions}}).isOk then
+      throwError "accepted a changed snapshot at {before}"
+
+run_cmd
   -- The common prefix compares two local windows in each group.
   let src ← Vive.Compiler.load "../../core/std/byte_scans.vive"
   let name := "byte_common_prefix"

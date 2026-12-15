@@ -56,20 +56,10 @@ def Wrapper.modes (w : Wrapper) := w.inputs ++ w.outputs.map (fun k => ⟨k,true
 
 namespace Parser
 
-private def locals (names descriptors : List String) : List Input → Tokens → Option (List String × List String × Tokens)
-  | [],ts => some (names.reverse,descriptors.reverse,ts)
-  | .scalar name::is,ts | .flag name::is,ts => locals (name::names) descriptors is ts
-  | .view edit ptr count::is,
-    .name ty :: .name id :: .symbol "=" :: .symbol "{" :: .name p :: .symbol "," ::
-    .name n :: .symbol "}" :: .symbol ";" :: rest => do
-    guard (ty == descriptor edit && Scalar.Lexer.identifier id && p == ptr && n == count)
-    locals (id::names) (id::descriptors) is rest
-  | _,_ => none
-
 private def reserved := Guards.helpers ++ ["vv_bytes","vv_mutbytes","vv_addr_range","uint64_t","uint8_t","size_t"]
 
 private def distinct (sig : Signature) (target : String) (descriptors tmp cached : List String) :=
-  let args := sig.inputs.flatMap Input.names
+  let args := sig.inputs.flatMap Objects.Public.Formal.names
   let ptr := if sig.result.isSome then [] else sig.outputs.map Scalar.Variable.name
   allDistinct (sig.name :: target :: args ++ ptr ++ descriptors ++ tmp ++ cached ++ reserved)
 
@@ -86,7 +76,7 @@ private def editedActual (edited : String → Bool) (a : Scalar.Actual) : Option
 
 def workerCall (sig : Signature) (cached : List String) (ts : Tokens) (edits : List String) :
     Option (Scalar.Parser.Tuple.Call × Tokens) := do
-  let (inputs,descriptors,ts) ← locals [] [] sig.inputs ts
+  let (inputs,descriptors,[],ts) ← Objects.Public.Parser.locals 0 sig.inputs ts | none
   let (call,ts) ← Scalar.Parser.Tuple.caller ts
   let actuals ← if edits.isEmpty then pure call.actuals else
     Analysis.withMembers call.actuals.length edits fun edited => call.actuals.mapM (editedActual edited)
@@ -104,19 +94,14 @@ def finish (sig : Signature) (strict : Bool) (grouped : Option Grouped)
     if v.ty == .u64 then some Kind.word else if v.ty == .boolean then some .flag else none
   let (errors,ts) ← Scalar.Parser.Tuple.failure sig.result sig.inputs.length out ts
   guard (Scalar.Parser.Tuple.publication sig.result sig.outputs out ts)
-  let modes := (sig.inputs.map Input.kind).zipWith Mode.mk (call.actuals.map Scalar.Actual.pointer)
+  let modes := (← inputKinds sig.inputs).zipWith Mode.mk (call.actuals.map Scalar.Actual.pointer)
   return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,grouped,call.status,strict,errors,[]⟩
-
-private def formal : Input → Objects.Public.Formal
-  | .flag id => ⟨.number .flag,id,none⟩
-  | .scalar id => ⟨.number (.integer Core.IntDomain.word.rep),id,none⟩
-  | .view edit ptr n => ⟨.span edit "uint8_t" 1 1,ptr,some n⟩
 
 def parse (text : String) : Option Wrapper := do
   let (sig,ts) ← declaration text
-  let args := sig.inputs.flatMap Input.names ++ sig.outputs.map Scalar.Variable.name
+  let args := sig.inputs.flatMap Objects.Public.Formal.names ++ sig.outputs.map Scalar.Variable.name
   let (strict,ts) ← Floating.Parser.admission sig.result sig.name args ts
-  let bound := Objects.Public.Parser.bound (sig.inputs.map formal)
+  let bound := Objects.Public.Parser.bound sig.inputs
   let (prior,ts) := Scalar.Parser.refusals bound ts
   let decline := Scalar.Parser.Tuple.decline sig.result
   let (grouped,cached,tests,ts) := tests sig decline ts

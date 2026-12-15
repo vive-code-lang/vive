@@ -2499,6 +2499,17 @@ stages a C `bool`. The public result pointer designates a `uint64_t`.
 [`Behavior.boolean`](../../proofs/lean/ViveProofs/Exports/Floating/Invoke.lean)
 gives the stored value on success, either zero or one.
 
+For a [typed result](../../proofs/lean/checks/ViewC.lean) from a byte
+worker, the [wrapper reader](../Vive/C/Views/Public/Snapshots.lean)
+checks the destination’s declared snapshot type, its full `sizeof`
+range and the ready byte. The [proof](../../proofs/lean/ViveProofs/Renderer/Views/Snapshots.lean)
+observes the active fields in declaration order and the tag of
+a variant. Success sets the ready byte to one. Refusal preserves
+the old result, even if the worker has changed input bytes. The
+proof assumes the issued C type’s size and alignment. It makes no
+claim about padding. If only the wrapper is understood, coverage
+reports the admission and rejection proofs under `established`.
+
 The [object wrapper](../Vive/C/Objects/Public/Parser.lean) applies the
 same rule at each Boolean position. The [mixed tuple](../../proofs/lean/checks/ViewC.lean)
 returns a `word`, a `bool` and an `i16` from a function on `view<bool>`.

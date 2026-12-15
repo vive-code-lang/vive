@@ -56,7 +56,7 @@ def grouped (slot : Nat) (edit : Bool) (names : List String) (guards : Guards.Re
 private def byteGroup (sig : Signature) (reject : Guards.Reject) (ts : Tokens) := do
   let .name "const" :: _ := ts | none
   guard sig.result.isNone
-  let [.view slot edit] := regions (sig.inputs.map Input.kind) 0 | none
+  let [.view slot edit] := regions (← inputKinds sig.inputs) 0 | none
   let (g,ids,_,tests,tail) ← grouped slot edit (sig.outputs.map Scalar.Variable.name) {bytes := extent sig, reject} ts
   return (g,ids,tests,tail)
 

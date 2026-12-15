@@ -121,13 +121,13 @@ def editWords (text : String) : Option Edits := do
   let names := (cells.take edits.length).map (fun (i,v) => (i,v.name))
   let outputs := (cells.drop edits.length).map Prod.snd
   let n := sig.inputs.length - outputs.length
-  guard (sig.inputs.drop n == outputs.map (fun v => .scalar v.name))
+  guard (sig.inputs.drop n == outputs.map (fun v => wordInput v.name))
   let sig := {sig with inputs := sig.inputs.take n,outputs}
   if names.isEmpty then
-    guard (!outputs.isEmpty && sig.inputs.all (fun i => i matches .scalar _))
+    guard (!outputs.isEmpty && (← inputKinds sig.inputs).all (· == .word))
     let (c,tail) ← workerCall sig cached ts []
     guard (c.staged.isEmpty && c.actuals.all (!·.pointer))
-    let order ← assigned (sig.inputs.flatMap Input.names) outputs (← reject tail)
+    let order ← assigned (sig.inputs.flatMap Objects.Public.Formal.names) outputs (← reject tail)
     let w : Wrapper := ⟨sig.name,c.target,List.replicate n ⟨.word,false⟩,[],none,tests,group,c.status,false,none,[]⟩
     return ⟨w,[],order⟩
   let call ← finish sig false group cached tests ts (names.map Prod.snd)

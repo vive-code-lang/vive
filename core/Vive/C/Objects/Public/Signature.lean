@@ -65,7 +65,7 @@ private def borrow (reg : Registry) (ty ptr : String) (edit : Bool) (count : Opt
   let shape := if count.isSome then Shape.span edit ty s.size s.alignment else .reference ty s.size s.alignment
   return ⟨shape,ptr,count⟩
 
-private def parameter (reg : Registry) (ts : Tokens) : Option (Formal × Tokens) := do
+def parameter (reg : Registry) (ts : Tokens) : Option (Formal × Tokens) := do
   let (edit,ts) := match ts with | .name "const" :: rest => (false,rest) | _ => (true,ts)
   match ts with
   | .name ty :: .symbol "*" :: .name ptr :: .symbol "," :: .name "size_t" :: .name count :: tail =>

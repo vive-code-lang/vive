@@ -5,6 +5,7 @@ import Vive.Core.Typing
 import Vive.Compiler.Coverage.ViewNumeric
 import Vive.Compiler.Coverage.ViewCopies
 import Vive.Compiler.Rendered.Views.Edits
+import Vive.Compiler.Rendered.Views.Snapshots
 import Vive.Compiler.Rendered.Views.Profile
 
 /-! The declaration report checks one external byte-view export.
@@ -20,6 +21,8 @@ private def preflight (edited : Bool) :=
 private def ranges := [
   "Admission checks every nonempty view and result address. Read-only views may overlap. Writable regions are disjoint from other regions",
   "A failed preflight returns refusal before entering the worker, preserving every caller byte"]
+private def runtime :=
+  "The runtime header satisfies Vive.C.Views.Runtime.Active and Vive.C.Views.Runtime.Checked for the target configuration and caller byte order"
 private def header := [
   "The default external export and a runtime header accepted by the range-helper reader",
   "64-bit flat byte addresses and size_t. The C toolchain implements the modeled operations, header macros and function attributes"]
@@ -103,7 +106,8 @@ private def workerEvidence (c : Rendered.Views.Body graph root sym unit)
     layouts. If selection matters, both emitted speed profiles must pass. -/
 def viewWorker? (graph : Checked) (l : Native.Lowering) (name : String) (types : Typing.CheckResult graph name)
     (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
-  guard (Native.ViewC.shape (← graph.findProc? name)).isSome
+  let q ← graph.findProc? name
+  guard ((Native.ViewC.shape q).isSome || Rendered.Views.Snapshots.offered q)
   let u ← product.get.toOption
   let candidate := Rendered.Candidate.from (Thunk.pure (.ok l))
   let read := fun unit => (Rendered.Views.readBody graph name (l.toModule.symbol name) unit candidate types).toOption
@@ -112,12 +116,18 @@ def viewWorker? (graph : Checked) (l : Native.Lowering) (name : String) (types :
   let cold ← read (← C.Preprocessor.Projection.specialize false u.unit)
   return workerEvidence cold true (helpers hot.image.all) (ViewNumeric.primitives hot.image.all) (ViewCopies.used hot.image.all)
 
+private inductive Boundary where
+  | words (wrapper : C.Views.Public.Wrapper) (edits taken : Nat)
+  | snapshot (adapter : C.Views.Snapshots.Adapter)
+
+private def Boundary.target : Boundary → String
+  | .words w .. => w.target
+  | .snapshot a => a.target
+
 private structure PublicCall (graph : Checked) (root : String) where
   unit : C.TranslationUnit
-  wrapper : C.Views.Public.Wrapper
-  body : Rendered.Views.Body graph root wrapper.target unit
-  edits : Nat
-  taken : Nat
+  boundary : Boundary
+  body : Rendered.Views.Body graph root boundary.target unit
 
 private def readPublic (graph : Checked) (name : String) (r : Rendered.Request)
     (types : Typing.CheckResult graph name) (target : Rendered.Candidate)
@@ -125,11 +135,28 @@ private def readPublic (graph : Checked) (name : String) (r : Rendered.Request)
   if edited then do
     let e ← (Rendered.Views.editHeader r.symbol output).mapError (·,false)
     let c ← (Rendered.Views.readEdits graph name e target types).mapError (·,true)
-    return ⟨c.product.unit,c.header.call,c.body,c.header.words.length,c.header.taken.length⟩
+    return ⟨c.product.unit,.words c.header.call c.header.words.length c.header.taken.length,c.body⟩
   else do
     let e ← (Rendered.Views.emission r graph name output).mapError (·,false)
     let c ← (Rendered.Views.inspect e target types).mapError (·,true)
-    return ⟨c.product.unit,c.header.wrapper,c.toBody,0,0⟩
+    return ⟨c.product.unit,.words c.header.wrapper 0 0,c.toBody⟩
+
+private def readSnapshot (graph : Checked) (name : String) (r : Rendered.Request)
+    (types : Typing.CheckResult graph name) (target : Rendered.Candidate)
+    (output : Result C.Export) : Except (String × Bool) (PublicCall graph name) :=
+  match output with
+  | .error why => .error (why,false)
+  | .ok u => do
+    let e ← (Rendered.Views.Snapshots.header graph name r.symbol u).mapError (·,false)
+    let c ← (Rendered.Views.Snapshots.inspect e target types).mapError (·,true)
+    return ⟨u.unit,.snapshot c.adapter,c.body⟩
+
+private def snapshotSize := "The modeled result size is sizeof the issued C snapshot"
+private def snapshotRanges := ranges ++ ["Preflight also enforces the declared scalar intervals"]
+
+private def snapshotTests :=
+  ["ViveProofs.Renderer.Views.Snapshots.admits","ViveProofs.Renderer.Views.Snapshots.rejected",
+   "ViveProofs.Renderer.Views.Runtime.linked"]
 
 private def editRules :=
   ["host","preflight","rejected","source_iff","returns","Effect.read","Effect.captured","Effect.transferred","Effect.kept","Effect.refused","defined"].map
@@ -150,55 +177,82 @@ private def linkedEntry (edited configured : Bool) (assumptions : List String) :
     "Rejected input or result ranges preserve the caller's heap",
     "Each finite call with the supplied arguments has defined behavior in the model",
     "For admitted arguments, the linked entry and original Reference procedure have the same completed outcomes for status, result publication and final bytes"]
-    ("The runtime header satisfies Vive.C.Views.Runtime.Active and Vive.C.Views.Runtime.Checked for the target configuration and caller byte order" :: assumptions)
+    (runtime :: assumptions)
 
 private def describe (c : PublicCall graph name)
     (profiles : List Bool := []) (also : List String := []) (copies := false) (extra : Helpers := {}) : ViewReports :=
   let copies := copies || ViewCopies.used c.body.image.all
   let (rules,requirements) := (helpers c.body.image.all extra).contract
-  let w := c.wrapper
-  let edit := c.edits != 0 || c.taken != 0
-  let bounded := !w.bounds.isEmpty
-  let bounds := if bounded then ["ViveProofs.Renderer.Views.ABI.intervals","ViveProofs.Renderer.Views.ABI.outside"] else []
-  let intervals := if bounded then ["Preflight checks the declared integer intervals before any worker edits"] else []
-  let control := if w.strict then ["ViveProofs.Renderer.Views.ABI.controlled_source_iff"] else []
-  let configured := if profiles.isEmpty then [] else if edit then
-    ["Vive.C.Preprocessor.Projection.body","Vive.Compiler.Rendered.Views.Profile.linked","Vive.Compiler.Rendered.Views.Profile.origin"]
-    else
-    ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
-  let boundary := if edit then editRules else preflight false ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
-    "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"]
-  let cursor := if c.taken != 0 then ["Success publishes the returned inputs in the declared result order"] else if edit then ["Preflight checks edit pointer alignment. On either status the caller observes the final value of each edited word"] else []
-  let backing := if c.edits != 0 then ["Edited inputs are writable uint64_t objects with eight-byte alignment. Reference starts with their values in native byte order. The comparison observes only the initial and final states of a sequential call"] else []
-  let assumptions := header ++ backing ++ ViewNumeric.assumptions c.body.image.all also ++ [
-      "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
-      "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ requirements
-  let report := proved (boundary ++ bounds ++ configured ++ control ++ ViewCopies.names copies ++ rules)
-    (ranges ++ intervals ++ cursor ++ ViewNumeric.admission w.strict ++ [
-      "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
-      "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
-      "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ ViewCopies.guarantees copies)
-    assumptions
   let mode := if profiles.length > 1 then "target profiles" else if c.body.path.isDirect then "direct" else "optimized"
-  let views := counted (withField report "comparison" (encode mode))
-    ([("inputs",encode w.inputs.length),("resultWords",encode (w.outputs.length + c.taken)),("regions",encode (w.regions.length + c.edits + c.taken))] ++
-      (if c.taken != 0 then [("returnedInputs",encode c.taken)] else if edit then [("editedWords",encode c.edits)] else []) ++ workerCounts c.body)
-  ⟨views,fun _ => some (linkedEntry edit (!profiles.isEmpty) assumptions)⟩
+  let selected := if profiles.isEmpty then [] else
+    ["Vive.C.Preprocessor.Projection.body","Vive.Compiler.Rendered.Views.Profile.linked","Vive.Compiler.Rendered.Views.Profile.origin"]
+  match c.boundary with
+  | .snapshot a =>
+    let boundary := ["supplied","linked","defined","source_to_c","c_to_source"].map
+      ("ViveProofs.Renderer.Views.Snapshots." ++ ·)
+    let report := proved (snapshotTests ++ boundary ++ selected ++
+        ViewCopies.names copies ++ rules)
+      (snapshotRanges ++ [
+        "Every finite call is defined in the model. Completed calls agree with Reference on status, the active result fields and final byte storage",
+        "Success stores the payload and a ready byte of one. Refusal leaves the result object unchanged, including after earlier edits to mutable inputs"] ++
+        ViewCopies.guarantees copies)
+      (header ++ [runtime,"Inputs of the declared types and live backing for each nonempty view",
+        snapshotSize,"An admitted result occupies aligned writable storage of the issued C type",
+        "Separate automatic storage and sufficient call stack. The model observes the ready byte and active fields. C compilation and linkage are trusted"] ++
+        ViewNumeric.assumptions c.body.image.all also ++ selection profiles ++ ViewCopies.requires copies ++ requirements)
+    let entry := counted (withField report "comparison" (encode mode))
+      ([("inputs",encode a.inputs.length),("regions",encode (Rendered.Views.Snapshots.spans a).length),
+        ("snapshots",encode 1)] ++ workerCounts c.body)
+    ⟨entry,fun _ => some entry⟩
+  | .words w edits taken =>
+    let edit := edits != 0 || taken != 0
+    let bounded := !w.bounds.isEmpty
+    let bounds := if bounded then ["ViveProofs.Renderer.Views.ABI.intervals","ViveProofs.Renderer.Views.ABI.outside"] else []
+    let intervals := if bounded then ["Preflight checks the declared integer intervals before any worker edits"] else []
+    let control := if w.strict then ["ViveProofs.Renderer.Views.ABI.controlled_source_iff"] else []
+    let configured := if profiles.isEmpty then [] else if edit then selected
+      else
+      ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
+    let boundary := if edit then editRules else preflight false ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
+      "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"]
+    let cursor := if taken != 0 then ["Success publishes the returned inputs in the declared result order"] else if edit then ["Preflight checks edit pointer alignment. On either status the caller observes the final value of each edited word"] else []
+    let backing := if edits != 0 then ["Edited inputs are writable uint64_t objects with eight-byte alignment. Reference starts with their values in native byte order. The comparison observes only the initial and final states of a sequential call"] else []
+    let assumptions := header ++ backing ++ ViewNumeric.assumptions c.body.image.all also ++ [
+        "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
+        "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ requirements
+    let report := proved (boundary ++ bounds ++ configured ++ control ++ ViewCopies.names copies ++ rules)
+      (ranges ++ intervals ++ cursor ++ ViewNumeric.admission w.strict ++ [
+        "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
+        "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
+        "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ ViewCopies.guarantees copies)
+      assumptions
+    let views := counted (withField report "comparison" (encode mode))
+      ([("inputs",encode w.inputs.length),("resultWords",encode (w.outputs.length + taken)),("regions",encode (w.regions.length + edits + taken))] ++
+        (if taken != 0 then [("returnedInputs",encode taken)] else if edit then [("editedWords",encode edits)] else []) ++ workerCounts c.body)
+    ⟨views,fun _ => some (linkedEntry edit (!profiles.isEmpty) assumptions)⟩
 
 def viewReports (graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) : Option ViewReports := do
   let d := q.decl
-  guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone && (Native.ViewC.shape q).isSome)
+  guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone)
+  let scalar := (Native.ViewC.shape q).isSome
+  guard (scalar || Rendered.Views.Snapshots.offered q)
   let edited := d.args.any (·.hostEdit) || Native.ViewC.carriedWords d
-  let read := readPublic graph d.name units.request types (Rendered.Candidate.from units.lowering) edited
+  let target := Rendered.Candidate.from units.lowering
+  let read := if scalar then readPublic graph d.name units.request types target edited
+    else readSnapshot graph d.name units.request types target
   let fail := unsupported graph d.name none
   let raw := units.external.get
   match read raw with
   | .ok c => return describe c
   | .error (why,guarded) =>
-    let gap : ViewReports := {views := if guarded then withField (fail why) "established" (proved (preflight edited) ranges header) else fail why}
+    let claim := if !guarded then fail why else
+      let established := if scalar then proved (preflight edited) ranges header
+        else proved snapshotTests snapshotRanges (snapshotSize :: header)
+      withField (fail why) "established" established
+    let gap : ViewReports := {views := claim}
     let .ok unit := raw | return gap
-    unless (guarded || edited) && C.Preprocessor.Projection.sensitive unit.unit do return gap
+    unless (guarded || edited || !scalar) && C.Preprocessor.Projection.sensitive unit.unit do return gap
     let variant := fun fast => read (Rendered.Views.Profile.output (some fast) raw)
     let cold := variant false
     let hot := variant true

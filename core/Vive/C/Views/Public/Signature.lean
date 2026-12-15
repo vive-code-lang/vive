@@ -1,27 +1,24 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Types
 import Vive.C.Views.Admission
-import Vive.C.Scalar.Adapter.Signature
+import Vive.C.Objects.Public.Signature
 
 /-! A public view consists of a byte pointer and a size_t extent.
     Reading the signature fixes their position and mutability before
     inspecting the range tests or constructing worker descriptors. -/
 namespace Vive.C.Views
 
-inductive Input where
-  | scalar (name : String)
-  | flag (name : String)
-  | view (edit : Bool) (data extent : String)
-  deriving DecidableEq, Repr
+open Objects.Public (Formal Shape)
 
-def Input.names : Input → List String
-  | .scalar id | .flag id => [id]
-  | .view _ ptr count => [ptr,count]
+private def kind : Shape → Option Kind
+  | .number .flag => some .flag
+  | .number (.integer r) => if r == Core.IntDomain.word.rep then some .word else none
+  | .span edit "uint8_t" 1 1 => some (.bytes edit)
+  | _ => none
 
-def Input.kind : Input → Kind
-  | .scalar _ => .word
-  | .flag _ => .flag
-  | .view w .. => .bytes w
+def inputKinds (args : List Formal) := args.mapM (kind ∘ Formal.shape)
+
+def wordInput (name : String) : Formal := ⟨.number (.integer Core.IntDomain.word.rep),name,none⟩
 
 def Kind.range? (i : Nat) : Kind → Option Region
   | .bytes w => some (.view i w)
@@ -36,34 +33,21 @@ open Scalar.Parser.Tuple (ResultType)
 
 structure Signature where
   name : String
-  inputs : List Input
+  inputs : List Formal
   outputs : List Scalar.Variable
   result : Option ResultType
 
 namespace Parser
 
-private abbrev Param := Sum Input Scalar.Variable
+private abbrev Param := Sum Formal Scalar.Variable
 
 private def parameter (ts : Tokens) : Option (Param × Tokens) := do
-  match ts with
-  | .name "bool" :: .name id :: ts =>
-    guard (Scalar.Lexer.identifier id)
-    return (.inl (.flag id),ts)
-  | .name "uint64_t" :: .name id :: ts =>
-    guard (Scalar.Lexer.identifier id)
-    return (.inl (.scalar id),ts)
-  | .name "uint64_t" :: .symbol "*" :: .name id :: ts =>
-    guard (Scalar.Lexer.identifier id)
-    return (.inr ⟨.u64,id,true⟩,ts)
-  | _ =>
-    let (edit,ts) := match ts with
-      | .name "const" :: ts => (false,ts)
-      | _ => (true,ts)
-    let .name "uint8_t" :: .symbol "*" :: .name ptr :: .symbol "," :: .name "size_t" :: .name count :: tail := ts | none
-    guard (Scalar.Lexer.identifier ptr && Scalar.Lexer.identifier count)
-    return (.inl (.view edit ptr count),tail)
+  let (arg,ts) ← Objects.Public.Parser.parameter [] ts
+  let some v := arg.result? | return (.inl arg,ts)
+  guard (v.ty == .u64)
+  return (.inr v,ts)
 
-private def splitParams : List Param → Option (List Input × List Scalar.Variable)
+private def splitParams : List Param → Option (List Formal × List Scalar.Variable)
   | [] => some ([],[])
   | .inl i :: more => do
     let (args,out) ← splitParams more
@@ -85,7 +69,7 @@ def declaration (text : String) : Option (Signature × Tokens) := do
     Treating a pointer as an edit requires a matching live Core slot. -/
 def editDeclaration (text : String) : Option (Signature × List (Nat × Scalar.Variable) × Tokens) := do
   let (none,name,params,ts) ← Scalar.Parser.Tuple.functionWith parameter text true | none
-  let inputs := params.map fun p => p.elim id fun v => .scalar v.name
+  let inputs := params.map fun p => p.elim id fun v => wordInput v.name
   let cells := params.zipIdx.filterMap fun (p,i) => p.elim (fun _ => none) fun v => some (i,v)
   return (⟨name,inputs,[],none⟩,cells,ts)
 
@@ -96,11 +80,7 @@ def extent (s : Signature) : Tokens → Option (Region × Tokens)
     guard (ptr == id && s.result.isNone)
     let i ← s.outputs.findIdx? (·.name == ptr)
     return (.result i,tail)
-  | .name ptr :: .symbol "," :: .name count :: tail =>
-    s.inputs.zipIdx.findSome? fun
-      | (.view edit p n,i) => if p == ptr && n == count then some (.view i edit,tail) else none
-      | _ => none
-  | _ => none
+  | ts => Objects.Public.Parser.extent s.inputs ts
 
 end Parser
 end Public
