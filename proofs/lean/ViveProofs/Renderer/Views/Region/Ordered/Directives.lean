@@ -40,8 +40,13 @@ private def attr (e : Encoding) : Directive := ⟨"#if " ++ oldGcc,.expression o
 private def onClang (e : Encoding) : Directive := ⟨"#if " ++ clang,.expression clang,e.startLoop⟩
 private def onModern (e : Encoding) : Directive := ⟨"#if " ++ newGcc,.expression newGcc,e.otherLoop⟩
 
-def fnTree (e : Encoding) : Tree := .when (attr e) (.line noVectorFn e.functionText)
-def loopTree (e : Encoding) : Tree := .alternative (onClang e) (onModern e) (.line noVectorClang e.clangText) (.line noVectorGcc e.gccText)
+def fnTree (e : Encoding) : Tree :=
+  .when (attr e) (.plain [noVectorFn] (by simpa using e.functionText))
+
+def loopTree (e : Encoding) : Tree :=
+  .alternative (onClang e) (onModern e)
+    (.plain [noVectorClang] (by simpa using e.clangText))
+    (.plain [noVectorGcc] (by simpa using e.gccText))
 
 theorem lines (e : Encoding) : String.intercalate "\n" (fnTree e).lines = functionDirective ∧
     String.intercalate "\n" (loopTree e).lines = loopDirective := by

@@ -12,7 +12,7 @@ namespace Vive.C.Preprocessor.Projection
 
 def active (cfg : Settings) (defs : Defines) : Tree → Option (List String)
   | .empty => some []
-  | .line s _ => some [s]
+  | .plain rows _ => some rows
   | .append a b => do return (← active cfg defs a) ++ (← active cfg defs b)
   | .when key a => do if ← key.test_.evaluate cfg defs then active cfg defs a else return []
   | .choice key a b => do if ← key.test_.evaluate cfg defs then active cfg defs a else active cfg defs b
@@ -22,7 +22,7 @@ def active (cfg : Settings) (defs : Defines) : Tree → Option (List String)
 
 def reduce (pick : Control → Option Bool) : Tree → Tree
   | .empty => .empty
-  | .line s h => .line s h
+  | .plain xs h => .plain xs h
   | .append a b => .append (reduce pick a) (reduce pick b)
   | .when key a => match pick key.test_ with
     | some true => reduce pick a
@@ -40,7 +40,7 @@ theorem preserved (t : Tree) (pick : Control → Option Bool)
     (sound : ∀ k take, pick k = some take → k.evaluate cfg defs = some take) :
     active cfg defs (reduce pick t) = active cfg defs t := by
   induction t with
-  | empty | line => rfl
+  | empty | plain => rfl
   | alternative _ _ _ _ ih ih' => simp only [reduce,active,ih,ih']
   | append _ _ ih ih' => simp only [reduce,active,ih,ih']
   | when key a ih =>

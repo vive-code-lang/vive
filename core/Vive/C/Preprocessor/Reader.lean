@@ -56,7 +56,7 @@ def otherwise (d : Directive) := "#el" ++ d.text.drop 1
 
 inductive Tree where
   | empty
-  | line (text : String) (ordinary : special text = false)
+  | plain (rows : List String) (ordinary : ∀ s ∈ rows, special s = false)
   | append (a b : Tree)
   | when (d : Directive) (body : Tree)
   | choice (d : Directive) (yes no : Tree)
@@ -64,7 +64,7 @@ inductive Tree where
 
 def Tree.lines : Tree → List String
   | .empty => []
-  | .line s _ => [s]
+  | .plain rows _ => rows
   | .append a b => a.lines ++ b.lines
   | .when d x => d.text :: (x.lines ++ ["#endif"])
   | .choice d a b => d.text :: (a.lines ++ ["#else"] ++ b.lines ++ ["#endif"])
@@ -83,13 +83,34 @@ private def alternate (s : String) : Option {d : Directive // otherwise d = s} :
   if exact_ : otherwise d.val = s then return ⟨d.val,exact_⟩
   none
 
+private theorem plainPrefix (xs : List String) :
+    let cut := xs.span (!special ·)
+    (∀ s ∈ cut.1, special s = false) ∧ cut.1 ++ cut.2 = xs := by
+  have loop (xs acc : List String) (h : ∀ s ∈ acc, special s = false) :
+      let cut := List.span.loop (!special ·) xs acc
+      (∀ s ∈ cut.1, special s = false) ∧ cut.1 ++ cut.2 = acc.reverse ++ xs := by
+    induction xs generalizing acc with
+    | nil => simpa [List.span.loop] using h
+    | cons s xs ih =>
+      cases e : special s with
+      | true => simpa [List.span.loop,e] using h
+      | false =>
+        have ok : ∀ x ∈ s :: acc, special x = false := by simpa using And.intro e h
+        simpa [List.span.loop,e] using ih (s :: acc) ok
+  simpa [List.span] using loop xs [] (by simp)
+
 private def parse : Nat → (input : List String) → Option (Cursor input)
   | _,[] => some (empty [])
   | 0,_ => none
   | k+1,s :: xs => do
     if h : special s = false then
-      let next ← parse k xs
-      return ⟨.append (.line s h) next.tree,next.rest,by simp [Tree.lines,next.consumed]⟩
+      let part := xs.span (!special ·)
+      let next ← parse k part.2
+      have ordinary : ∀ x ∈ s :: part.1, special x = false := by
+        simpa using And.intro h (plainPrefix xs).1
+      return ⟨.append (.plain (s :: part.1) ordinary) next.tree,next.rest,by
+        simp only [Tree.lines,List.cons_append,List.append_assoc,next.consumed]
+        exact congrArg (s :: ·) (plainPrefix xs).2⟩
     let some d := opening s | return empty (s :: xs)
     let yes ← parse k xs
     match first : yes.rest with

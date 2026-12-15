@@ -253,6 +253,13 @@ run_cmd
   if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "accumulate" (.ok edited)
       (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing second iteration"
 
+-- An ordinary worker body can contain many labels at the same directive depth.
+run_cmd
+  let body := "\n".intercalate (List.replicate 131072 "  x++;")
+  let code := "#if " ++ Vive.C.Preprocessor.Speed.condition ++ "\n" ++ body ++ "\n#else\n  y++;\n#endif"
+  unless Vive.C.Preprocessor.Projection.select true code == some body do
+    throwError "changed a long worker body"
+
 private def hoist := "pub proc mix in seed:word limit:word result?:word ok = result err =
   locals lap:word i:word index:word scaled:word base:word high:word mask:word sample:word
   xor base seed 131072
