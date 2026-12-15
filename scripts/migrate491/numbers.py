@@ -735,7 +735,7 @@ def _stage_branches(src, line, groups):
     pad = " " * (row[0].column - 1)
     alternative = row[0].text == "else"
     head = row[1] if alternative else row[0]
-    if head.text == "if":
+    if head.text in ("if", "while"):
         for token in src.tokens:
             if token.line <= row[-1].line:
                 continue

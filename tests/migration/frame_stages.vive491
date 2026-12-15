@@ -26,7 +26,8 @@ fragment Advance initial
   static for sink worker enabled in [Output first 1, Pair next 0]
     static if enabled == 1
       seed = 40 + enabled
-      invoke {worker}(seed, =>, %{sink})?
+      while try invoke {worker}(seed, =>, %{sink})
+        break
 
 fn main():word
   x := 40

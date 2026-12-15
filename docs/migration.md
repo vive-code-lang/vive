@@ -555,7 +555,8 @@ before reading the arrow. In the [two-layout example](../tests/migration/frame_s
 `%Pair, =>, %Output` supplied `x, y => y`. The first field passes
 directly. The second uses a private word and writes back on success.
 The patch passes those field names to the fragment and uses `static if`
-when its calls need different numbers of operands.
+when its calls need different numbers of operands. When the call controls
+an `if` or `while`, each branch keeps the complete conditional or loop.
 
 If a worker, type or catalog already uses `Counter`, migration can
 import a frame as `Counter_frame` and use `%Counter_frame.ready`.
