@@ -281,7 +281,23 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
         (env.calls.firstMember? target).map (fun member => {member.origin with file := member.modulePath}) then
       syntaxNames := ((name,toJson origin.location),paths.contains (origin.file.getD path)) :: syntaxNames
   let linked := syntaxNames.filterMap fun ((name,_),local_) => if local_ then none else some name
-  let report := Json.mkObj [("callees",toJson callees), ("linkedTypes",toJson linked),
+  -- A skipped call has no lookup trace, but its receiver can still have
+  -- a checked type. Type-specific workers take precedence over interfaces.
+  let mut methods := #[]
+  if !env.calls.associated.isEmpty then
+    let candidates := (env.calls.memberNames (·.declaring.keys)).filter words.contains
+    let mut receivers : Std.HashSet Core.Ty := {}
+    for p in checked.procs do
+      if p.decl.origin == label then
+        receivers := receivers.insertMany ((p.decl.args ++ p.decl.locals).map (·.ty))
+    for ty in receivers do
+      let name := ty.spelling
+      let heads := (Surface.Frame.Callables.receiverHeads name).toOption.getD []
+      for method in candidates do
+        if heads.any (fun h => (env.calls.find? (h ++ "_" ++ method)).isSome) then continue
+        if let .ok (some target) := env.calls.boundMember? name method ty.referent then
+          methods := methods.push (name,method,target)
+  let report := Json.mkObj [("boundMethods",toJson methods), ("callees",toJson callees), ("linkedTypes",toJson linked),
     ("aliasCatalogs",toJson aliasCatalogs), ("sharedCodes",toJson sharedCodes),
     ("privateTypes",toJson privateTypes.keys),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),

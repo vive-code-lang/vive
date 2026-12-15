@@ -1,13 +1,14 @@
 --- a/core/Vive/Surface/Frame/Parser.lean
 +++ b/core/Vive/Surface/Frame/Parser.lean
-@@ -84,4 +84,14 @@
+@@ -84,4 +84,15 @@
    return target.name
  
 +def observeWorker491 (t : Token) (name key : String) : Compile Unit := do
 +  let st ← get
 +  if name.contains '.' && (st.calls.find? key).any (·.frame.member.isSome) then
-+    dbg_trace (syntaxRead st.cursor.path t (".".intercalate (name.splitOn ".").dropLast))
-+    let site := Lean.toJson (t.line,t.column,key)
++    let owner := ".".intercalate (name.splitOn ".").dropLast
++    dbg_trace (syntaxRead st.cursor.path t owner)
++    let site := Lean.toJson (t.line,t.column,key,owner,t.migrationRows)
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "qualified_worker",.str st.cursor.path,site]).compress)
 +  if !name.contains '.' && (name != key || st.localCalls.contains key || st.calls.contains key) then
 +    let site := Lean.Json.mkObj [("argument", Lean.toJson (st.cursor.path, t.line, t.column)), ("rows", Lean.toJson t.migrationRows)]
@@ -149,3 +150,17 @@
 +        dbg_trace ("VIVE491 " ++ event.compress)
 +      break
    let ⟨t,_,callee⟩ := call
+--- a/core/Vive/Surface/Frame/Logical/Static.lean
++++ b/core/Vive/Surface/Frame/Logical/Static.lean
+@@ -131,3 +131,11 @@
+       let enabled ← choose path head i levels test
++      unless enabled do
++        for j in [first:body.stop-3] do
++          if tokens[j+1]!.text == "." && ["(","<"].contains tokens[j+3]!.text then
++            let t := tokens[j]!
++            let member := tokens[j+2]!.text
++            let data := Lean.toJson (t.line,t.column+tables.shift,t.text ++ "_" ++ member,t.text,t.migrationRows)
++            dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "skipped_member",.str path,data]).compress)
++            pure ()
+       let level := Level.mk head.column (removed+body.shift) body.stop test
+       let pos := if enabled then first else body.stop

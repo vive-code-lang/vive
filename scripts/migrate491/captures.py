@@ -1152,7 +1152,7 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
         used, missing = set(), calls.copy()
         names = {name for _, name in calls}
         targets = selections[caller]
-        qualified = {(line, col, key) for line, (col, key) in caller.trace("qualified_worker")}
+        qualified = {(line, col, key) for line, (col, (key, _)) in caller.trace("qualified_worker")}
         for index, (col, (target, _)) in caller.trace("worker_target"):
             written = target.partition("<")[0]
             target = caller.qualified_symbols.get(written, written)
@@ -1654,7 +1654,7 @@ def _linked_names(files, declared, casts):
                 if origin in src.dependency_routes.get(name, {}):
                     rename_type(src, name, origin, types.get(name), site)
                     applications.update((src.path, *src.position(pos)) for pos in protocols[name])
-                    applications.update(src.authored(here, index, col) for index, (col, key) in src.trace("qualified_worker")
+                    applications.update(src.authored(here, index, col) for index, (col, (key, _)) in src.trace("qualified_worker")
                                         if key.startswith(name + "_"))
         families = template_bindings(src)
         for name, family in families.items():
@@ -2011,6 +2011,12 @@ def rewrite(files, sdk=()):
 
     skipped = defaultdict(set)
     for src in files.values():
+        for index, (col, (_, (_, selected))) in src.trace("skipped_member"):
+            path, line, _ = src.authored(str(src.path), index, col, dedented=False)
+            site = f"{path}:{line}"
+            if f := owner.get(site):
+                skipped[f].update(value for _, (_, cells) in selected
+                                  for key, value in cells if key in words[site])
         for _, row in src.skipped_calls:
             site = f"{src.path}:{row[0].line}"
             if f := owner.get(site):

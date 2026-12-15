@@ -294,8 +294,9 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
     def select(provider, pos, base, instances, branch=None):
         row = provider.position(pos)[0]
         kind = base.rsplit("_", 1)[-1]
-        specialized = base in ("operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame",
-                               "selected_template", "frame_storage", "worker")
+        caller_input = base in ("frame_storage", "selected_interface")
+        specialized = caller_input or base in ("operand_type", "choice_type", "type_arity", "frame_arity",
+                                               "selected_frame", "selected_template", "worker")
         if all(u.site == (provider.path, row) for u in instances):
             if ty := columns.argument_type(provider, instances, kind):
                 return ty
@@ -320,15 +321,15 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         # The template input can itself be a column that replaced
         # this operand. Bind its value outside that row instead.
         # An unrelated numeric input can match all observed arities.
-        reuse = base not in ("selected_operand", "type_arity", "frame_arity")
+        reuse = base not in ("selected_operand", "type_arity", "frame_arity", "selected_interface")
         if len(common) == 1 and reuse:
             return common.pop()
         # Workers and named storage retain the caller's scope even when uniform.
-        uniform = (caller_scope and base in ("worker", "frame_storage") and row in provider.template_lines
+        uniform = (caller_scope and (caller_input or base == "worker") and row in provider.template_lines
                    and len(set.union(*instances.values())) == 1)
         if provider.column_inputs and not uniform and (specialized or direct):
             def choose(at, uses):
-                value = None if base == "frame_storage" and row in provider.template_lines else shared_value(provider, uses)
+                value = None if caller_input and row in provider.template_lines else shared_value(provider, uses)
                 return value if isinstance(value, str) else select(provider, at, base, uses, branch)
             if value := columns.operand_column(provider, pos, instances, choose, kind, unused, reuse=reuse):
                 return value

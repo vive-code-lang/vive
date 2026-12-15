@@ -145,6 +145,12 @@ for the dynamic type declared in `lib.vive`. Migrate a dependent
 project with its provider so method calls and implementations select
 the new interface name. A client can keep its own private interface
 by selecting the imported type under an alias such as `Editor_type`.
+When a shared fragment calls different interfaces, the patch passes
+each caller’s choice as an input. It can also preserve a qualified
+call in a skipped `static if` arm if the draft supplied its name.
+For a skipped call such as `item.paint(...)`, the patch can add a
+`methods` selection when the checked types of `item` agree on the
+same interface member.
 The export file also republishes any generated types, workers and
 checked word entries used by native callers.
 Update these lists when you add new procedures.
@@ -771,7 +777,7 @@ derive `copy` or `forget`.
 | [Inferred integer aggregates](../tests/migration/integer_rows.vive491) | With `x:u8`, draft 491 narrowed `[x, u16(n)]?` to bytes. Migration writes `[x, u8(u16(n))]?` to keep that check. In new code, declare `row:u8[2]` for checked narrowing. Without a destination, a list or generic constructor widens typed integer operands to their common type. |
 | [A method selected in a family](../tests/migration/typed_workers.vive491) | In `item.op(255 +% 1)?`, the [caller](../tests/migration/instruction_workers.vive491) supplies `pick` or `bump`. Migration resolves those names to `Select_pick<word,u16>` and `Route_bump` and selects both methods in the caller. The first reads the pair `item`. The second edits it. The same choice in `if !try item.op 255 written then fail` uses `invoke` with `item` first and `written` last. In `item.pack<u16>(0)?`, the family input `pack` selects the caller’s `Select_pack`. The type argument stays at the call. |
 | [Numeral in a complete frame](../tests/migration/integer_rows.vive491) | Draft 491 stored 256 in a word slot before inferring the call. Migration writes `invoke first<word>(tag,256,implicit)?` and declares `implicit:Mark<u8>` so the next call still uses the byte width. A vacant output such as `given:Mark<u8>` can also constrain a numeral in new code. In `edit.call(marker_size<word>,tags,0,255,edited)?` the type argument follows the editor name. |
-| [Qualified interface call](../tests/migration/interface_call.vive491) | In the imported family, `Convert.apply(&x,u8(3))?` uses the [caller’s](../tests/migration/delegation.vive491) interface and the parameter type `Counter`. Migration passes both declarations with `instantiate CheckConvert apply_three Convert Counter`. For a counter of 40, `apply_three` returns 43 and `main` returns 42. |
+| [Qualified interface call](../tests/migration/interface_call.vive491) | In the imported family, `Convert.apply(&x,u8(3))?` uses the [caller’s](../tests/migration/delegation.vive491) interface and the parameter type `Counter`. Migration passes both declarations with `instantiate CheckConvert apply_three Convert Counter`. The fragment’s static loop gets the same interface through `expand Verify counter Convert`. For a counter of 40, `apply_three` returns 43 and `main` returns 42. |
 | [Nested constructors in an imported family](../tests/migration/typed_workers.vive491) | The [caller](../tests/migration/instruction_workers.vive491) declares both records in `Packet(Label(n)?)?`. Migration gives the family parameters for both names and supplies them with `instantiate NextLabel next_label Label Packet`. |
 | [Applied fields in a constructor](../tests/migration/integer_rows.vive491) | In `Tagged<T>`, the draft unfolded `tag:Mark<T>` to a byte before inferring `value:T` from 255. The patch calls `Tagged<word>` so adding 1 still gives 256. The same static loop selects the ordinary `Raw` record with a byte value, where the addition gives zero. |
 | [A float alias erases a type parameter](../tests/migration/float_alias.vive491) | `Label<I>` stores an `f32` for every `I`. Here, passing `tag:Label<f32>` in an array selected `I = f64` in the draft. Migration writes `pick<f64>` so 16777217.0 stays exact. It writes `pick<word>` for the second call so 257 still fits. |

@@ -1,5 +1,6 @@
 """Read source decisions from the draft compiler and locate them before expansion."""
 from bisect import bisect_left
+from collections import defaultdict
 from functools import cached_property
 from itertools import pairwise, takewhile
 import json
@@ -130,6 +131,29 @@ class Draft(Source):
                                          if self.tokens[i].start >= row[0].end)]
                     calls.append((header[0].line, row))
         return calls
+
+    @cached_property
+    def skipped_methods(self):
+        """Keep an implicit selector when checked receiver types agree on the member."""
+        reads = self.trace("skipped_member")
+        if not reads:
+            return {}
+        bound = {(ty, method): target for ty, (method, target) in self.bindings["boundMethods"]}
+        slots = defaultdict(set)
+        for proc in self.procedures:
+            if proc["origin"] == str(self.path):
+                for slot in (*proc["args"], *proc["locals"]):
+                    slots[slot["name"]].add(slot["type"])
+        known = {s["name"] for s in self.signatures}
+        active = {call[0].partition("<")[0] for _, call in self.trace("methods")}
+        choices = defaultdict(set)
+        for _, (_, (key, (receiver, _))) in reads:
+            method = key.removeprefix(receiver + "_")
+            if key not in known and method not in active:
+                choices[method].update(bound.get((ty, method)) for ty in slots[receiver])
+        return {target: (target.removesuffix("_" + method), method)
+                for method, options in choices.items() if len(options) == 1
+                for target in options if target}
 
     @cached_property
     def physical_receivers(self):

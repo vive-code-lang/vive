@@ -157,6 +157,15 @@ def protocol_sites(src):
     return own, sites
 
 
+def _qualified(src):
+    # Skipped rows retain their original indentation, even when other rows
+    # of the same loop selected the call and recorded a reduced column.
+    for kind in ("qualified_worker", "skipped_member"):
+        for line, (col, (target, (owner, rows))) in src.trace(kind):
+            at = src.authored(str(src.path), line, col, dedented=kind == "qualified_worker")
+            yield at, line, target, owner, rows
+
+
 def select_aliases(src, selection, manifests, selected):
     """Select an interface separately from a same-named type in a dependency."""
     from .edits import fresh
@@ -164,11 +173,13 @@ def select_aliases(src, selection, manifests, selected):
     moves = {(path, name): move for provider in manifests.values() if provider is not selection
              for (path, name), move in provider.interfaces.items() if path in selection.routes.get(name, {})}
     if not moves:
-        return
+        return {}
     own, sites = protocol_sites(src)
     occupied = {t.text for t in src.tokens}
+    occupied.update(n for _, names in src.bindings["exports"] for n in names)
     visible = {(s["declaration"]["file"], s["name"]) for s in src.signatures if s["scope"] == "imported"}
-    qualified, aliases, workers = set(), {}, {}
+    qualified = src.skipped_methods.keys() | {key for _, _, key, _, _ in _qualified(src)}
+    workers = {}
     for (path, name), (alias, members) in moves.items():
         module, package = selection.routes[name][path]
         if name in own:
@@ -179,13 +190,7 @@ def select_aliases(src, selection, manifests, selected):
         calls = [offset for offset, (_, target, _, _, _, protocol) in src.trace("methods")
                  if protocol == name and target.partition("<")[0] in members]
         positions = sites.get(name, ())
-        reads = set()
-        for line, (col, key) in src.trace("qualified_worker"):
-            if key in members:
-                file, row, col = src.authored(str(src.path), line, col)
-                if file == src.path:
-                    reads.add(src.offset(row, col))
-        if not (positions or calls or reads):
+        if not (positions or calls or qualified.intersection(members)):
             continue
         selection.use(package, module)
         local = fresh(occupied, alias)
@@ -194,42 +199,59 @@ def select_aliases(src, selection, manifests, selected):
             src.replace(pos, pos + len(name), local)
         for pos in calls:
             src.protocol_aliases[pos] = local
-        qualified.update(reads)
-        aliases[name] = local
-        workers.update(dict.fromkeys(members, local))
-    if qualified:
-        _qualified_aliases(src, qualified, aliases, workers)
+        workers.update(dict.fromkeys(members, (name, local)))
+    return workers
 
 
-def _qualified_aliases(src, positions, aliases, workers):
-    """A static row or template input can select different protocols at the same token."""
+def qualified_aliases(files, workers):
+    """Give a shared template the protocol selected in each calling file."""
     from .numbers import instance_arguments, observed_instance
     from .templates import NAME
 
-    selected = defaultdict(set)
-    for pos, ((_, index), name) in src.trace("syntax_read"):
-        if pos in positions:
-            selected[pos, index].add(name)
-    requests = {}
-    for index, (col, (target, rows)) in src.trace("worker_target"):
-        file, line, col = src.authored(str(src.path), index, col)
-        if file != src.path or (pos := src.offset(line, col)) not in positions:
-            continue
-        span = NAME.match(src.text, pos).span()
-        _, use = observed_instance(src, str(src.path), index, rows=rows)
-        if target in workers:
-            choices = {workers[target]}
-        else:
-            choices = {n for n in selected[pos, index] if n not in aliases and target.startswith(n + "_")}
-        _, _, calls = requests.setdefault(span, (pos, "choice_type", defaultdict(set)))
-        calls[use].update(choices)
-    for span, (_, _, choices) in list(requests.items()):
-        name = aliases.get(src.text[slice(*span)])
-        if name and all(row == {name} for row in choices.values()):
+    scopes = {path: {s["name"]: s["declaration"]["file"] for s in src.signatures}
+              for path, src in files.items()}
+    changed = set()
+    for src in files.values():
+        aliases = workers.get(src, {})
+        for key, (owner, method) in src.skipped_methods.items():
+            name = aliases[key][1] if key in aliases else owner
+            src.bindings["used"].append(name)
+            src.selected_methods.add(f"{name}.{method}")
+        for at, _, key, _, rows in _qualified(src):
+            body = at[0]
+            if body not in files:
+                continue
+            origin = scopes[src.path].get(key)
+            # A literal qualifier can already be an explicit template input.
+            # A name selected inside the provider's table needs the caller's scope.
+            foreign = rows and body != src.path and origin and (
+                origin == str(src.path) or scopes[body].get(key) != origin)
+            if key in aliases or foreign:
+                changed.add(at)
+    if not changed:
+        return
+    requests = defaultdict(dict)
+    for src in files.values():
+        aliases = workers.get(src, {})
+        for at, line, key, owner, rows in _qualified(src):
+            if at not in changed:
+                continue
+            provider = files[at[0]]
+            pos = provider.offset(*at[1:])
+            span = NAME.match(provider.text, pos).span()
+            _, use = observed_instance(src, str(src.path), line, rows=rows)
+            _, _, calls = requests[provider].setdefault(span, (pos, "selected_interface", defaultdict(set)))
+            calls[use].add(aliases[key][1] if key in aliases else owner)
+
+    for src, inputs in requests.items():
+        aliases = dict(workers.get(src, {}).values())
+        for span, (_, _, choices) in list(inputs.items()):
+            name = aliases.get(src.text[slice(*span)])
+            if name and all(row == {name} for row in choices.values()):
+                src.replace(*span, name)
+                del inputs[span]
+        for span, name in instance_arguments(src, inputs, caller_scope=True, unused="_").items():
             src.replace(*span, name)
-            del requests[span]
-    for span, name in instance_arguments(src, requests, caller_scope=True, unused="_").items():
-        src.replace(*span, name)
 
 
 def borrowed(src, sdk):

@@ -19,6 +19,7 @@ instantiate CheckConvert apply_three
 
 fn main() -> :word
   counter := Counter(40)
+  expand Verify counter
   guard apply_three(counter)? == 43
   using c:Choice := Value(counter)
   return c.apply(u8(2))?

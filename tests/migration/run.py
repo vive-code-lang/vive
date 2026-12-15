@@ -280,15 +280,29 @@ def package_conflict(work, draft, vive):
     client.mkdir()
     (client / "vive.toml").write_text('[package]\nname="client"\nversion="1"\nsources=["lib.vive","step.vive"]\n'
                                       '[dependencies]\nqueue={path=".."}\n')
-    (client / "step.vive").write_text("private interface Editor\n  step(self:&Self, x:word) -> :word\n"
+    shared = client / "apply.vive"
+    shared.write_text("interface Plus\n  add(self:&Self, x:word) -> :word\n"
+                      "fragment Use Trait method obj input\n"
+                      "  static for target op item enabled in [Trait method obj 1, Plus add extra 0]\n"
+                      "    static if enabled == 1\n      return {target}.{op}(item,input.bits)?\n")
+    (client / "step.vive").write_text('import "apply.vive"\n'
+                                      "type workers_Editor = word\n"
+                                      "private interface Editor\n  step(self:&Self, x:word) -> :word\n"
                                       "pub fn next(x:Editor):word\n  using bump:Editor := fn n => n +% 1\n"
-                                      "  return Editor.step(bump,x.bits)?\n")
-    (client / "lib.vive").write_text("pub fn count(x:Editor):word\n  c := Counter(40)\n"
-                                     "  guard c.apply(0)? == 40\n  static for Trait in [Editor]\n"
-                                     "    return {Trait}.apply(c,x.bits)?\n")
+                                      "  using extra:Plus := fn n => n +% 2\n  expand Use Editor step bump x\n")
+    caller = client / "lib.vive"
+    caller.write_text('import "apply.vive"\n'
+                      "pub fn count(x:Editor):word\n  c := Counter(40)\n"
+                      "  using extra:Plus := fn n => n +% 41\n"
+                      "  static if 0\n    guard c.apply(0)? == 40\n"
+                      "  static for Trait in [Editor]\n    expand Use {Trait} apply c x\n")
     assert main(["--write", str(client)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", client, "--entry", "count", "--inputs", "2")["result"] == 42
-    assert run(vive, "run", client, "--entry", "next", "--inputs", "2")["result"] == 3
+    for delta in (0, 1):
+        if delta:
+            shared.write_text(shared.read_text().replace("enabled == 1", "enabled == 0"))
+            caller.write_text(caller.read_text().replace("static if false", "static if true"))
+        assert run(vive, "run", client, "--entry", "count", "--inputs", "2")["result"] == 42 + delta
+        assert run(vive, "run", client, "--entry", "next", "--inputs", "2")["result"] == 3 + delta
 
 
 def versioned_dependencies(work, draft, vive):

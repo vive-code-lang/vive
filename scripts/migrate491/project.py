@@ -181,6 +181,7 @@ def import_dependencies(src, manifests):
                 exported.update(re.findall(r"[A-Za-z_][\w.]*", slot["type"].partition("@")[0]))
     # Package-level expansions run before the draft builds the file's call scope.
     used = used_names(src) | src.catalog_aliases.keys()
+    used.update(owner for owner, _ in src.skipped_methods.values())
     used.update(token.text for begin, token in zip(src.tokens, src.tokens[1:])
                 if begin.text in ("expand", "instantiate") and begin.line == token.line)
     implicit = {src.offset(line, col) for line, col, expand in src.trace("templates") if expand}
@@ -244,9 +245,9 @@ def import_dependencies(src, manifests):
                 public[origin if origin in explicit else module].add(spelling)
                 selection.published[key] = module + "." + member
     from .interfaces import select_aliases
-    select_aliases(src, selection, manifests, selected)
     src.dependency_imports = selected
     src.native_exports = selection.published
+    return select_aliases(src, selection, manifests, selected)
 
 
 def qualify_imports(src, report, packages, selection):
