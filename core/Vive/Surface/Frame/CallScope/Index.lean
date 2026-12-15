@@ -269,10 +269,11 @@ def definitionProcedure? (s : Callables) (qualifier name : String) (owner : Modu
   if !shadowed && s.issued member owner then some member else
     (scope.procedures[name]? <|> (interfaceTarget? scope.protocols name).bind (scope.procedures[·]?)).map Source.Targets.bound
 
-@[inline] private def parameterTarget? (s : Callables) (site : Site) (name : String) : Option String := do
-  let resolve ← s.parameterScope?
-  guard (s.parameters.contains name)
-  resolve site name
+def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do
+  if s.parameters.contains name then
+    return ← s.parameterScope?.elim (some name) fun scope => scope site name
+  let some scope := s.scopeAt? site | return s.nominals.resolve name
+  (scope.nominals : TypeNames).literal? s.nominals name
 
 /-- Template arguments use their original lexical scope after substitution.
     Literal applications use only the definition's bindings. -/
@@ -281,18 +282,27 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
   -- A static row carries the type resolved at the initializer.
   if let .integer ty := t.role then return some ty
   if localWorker && privateName t.text then return some t.text
-  let some owner := s.owner? t.toSite | return s.parameterTarget? t.toSite t.text
+  let parameter := s.parameters.contains t.text
+  if parameter then
+    -- A supplied nominal can share the parameter’s spelling and keep a distinct key.
+    let ty := s.typeAt? t.toSite t.text
+    if t.isConstructor || ty.any (· != t.text) then return ty
+  let some owner := s.owner? t.toSite | do
+    if parameter && !localWorker && !s.contains (s.resolveTarget qualifier t.text).1 then
+      throw s!"No declared worker or type matches '{t.text}' here. Name the parameter in its declaring body or supply a visible worker or type."
+    return none
   let some scope := s.scopeOf? owner | return none
   if Core.primitiveConversion t.text then return some t.text
   -- Recover a declaration name without losing its explicit type arguments.
   let stem := Source.Targets.name t.text
   let name := (t.privateSpelling? stem).getD stem
-  let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|>
-      s.parameterTarget? t.toSite name <|> scope.nominals[name]? with
+  let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|> scope.nominals[name]? with
     | some key => pure key
     | none =>
       -- The root may be a receiver. Keep its lexical place when no declaration matches.
       if (t.role matches .qualified ..) && name != stem then return some t.text
+      if s.parameters.contains name then
+        throw s!"'{name}' is outside this template's scope. Pass {name} as a syntax input for the conversion."
       if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"
       else pure name
   return some (s.nominals.call (Source.Targets.withName t.text stem target))

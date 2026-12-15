@@ -1190,6 +1190,33 @@ pub fn caller() -> direct wide selected:word
             self.assertEqual(observe(fn), (2, 259, 0))
             self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_numeric_parameter_keeps_its_lexical_scope(self):
+        provider = self.work / "provider.vive"
+        fragment = """pub fragment Mix(place dst,place n,syntax Shape)
+  dst = T(n)? +% Shape(n)?.bits
+"""
+        provider.write_text("fn T(n:word):word => n +% 1\n" + fragment)
+        fn = self.export("""import provider (Mix)
+namespace bits
+  fn convert<T:integer>(n:word):word
+    let dst:word
+    expand Mix(dst,n,T)
+    invoke T(n,total)?
+    return dst +% total
+  fn encode<T:float>(n:word):word => `T`(n)?.bits
+  fn T(n:word):word => n +% 7
+pub fn caller(n:word) -> sum bits:word
+  return bits_convert<u8>(n)?, bits_encode<f32>(n)?
+""", [WORD])
+        self.assertEqual(observe(fn, 255)[:2], (773, 0x437f0000))
+        out = WORD(71)
+        self.assertFalse(fn(256, c.byref(out), None, None))
+        self.assertEqual(out.value, 71)
+        self.check_framed("sourceProgram")
+        provider.write_text(fragment)
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "Pass T as a syntax input")
+
     def test_template_parameters_preserve_foreign_nominals(self):
         (self.work / "provider.vive").write_text("""type Tag = u8
 fn bump<T:integer>(n:word):word => word(T(n) +% 1)
@@ -1214,6 +1241,22 @@ pub fn caller() -> a b c:word
 """, [])
         self.assertEqual(observe(fn), (260, 288, 0))
         self.check_framed("sourceProgram")
+
+    def test_supplied_call_keeps_its_own_declaration(self):
+        (self.work / "provider.vive").write_text("""pub family Make(Name,Shape)
+  fn {Name}<T:integer>(n:word):word => Shape(n)?.bits
+""")
+        source = """import provider (Make)
+instantiate Make(read,T)
+pub fn caller(n:word):word => read<u8>(n)?
+"""
+        for decl, expected in [("type T = u16", 256), ("fn T(n:word):word => n +% 7", 263)]:
+            fn = self.export(source + decl, [WORD])
+            self.assertEqual(observe(fn, 256)[0], expected)
+            self.check_framed("sourceProgram")
+        self.source.write_text(source)
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "supply a visible worker or type")
 
     def test_family_uses_a_client_record_and_forward_alias(self):
         (self.work / "provider.vive").write_text("""pub family Receive(Entry, Item, Width)

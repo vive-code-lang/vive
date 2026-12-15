@@ -1409,7 +1409,16 @@ selects the procedure.
 
 An import selection applies to type constructors, code families, named
 tables and procedures throughout the file. A type parameter shadows the
-selected name inside its own declaration. An ordinary alias such as
+selected name inside its own declaration. With `<T:integer>` or
+`<T:float>`, `T(n)` and `` `T`(n) `` both convert to `T`, even if
+the file or active namespace has a worker named `T`. Use the qualified
+worker name or `invoke T(n, result)?` for a worker with that frame.
+A literal call in an imported fragment uses the fragment’s own bindings.
+To convert to the caller’s `T`, [pass it to the fragment as a syntax input](../../core/tests/integration/source_forms/logical_calls/native_templates.py).
+When a family writes its own type parameter, a supplied call target
+with the same name MUST resolve in the caller’s scope. To use the
+parameter, write the conversion in the family body.
+An ordinary alias such as
 `type Row = layout.Packet` retains the target's representation and methods.
 A selected catalog name resolves its members, column values, patterns,
 dimensions and static iterations in the defining catalog. A catalog's

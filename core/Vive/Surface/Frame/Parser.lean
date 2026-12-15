@@ -138,10 +138,10 @@ def callTarget (name : String) : Compile String := do
   if let some key := missing then rememberMiss key
   return target
 
-/-- Resolve template constructors and receivers in their defining scope. -/
+/-- Bind numeric parameters, template constructors and receivers in their defining scope. -/
 def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
     (qualifier : String) (localWorker : String → Bool := fun _ => false) : Option ValueNames :=
-  if calls.definitions.isEmpty && calls.instances.get.isEmpty then Option.none
+  if calls.parameters.isEmpty && calls.definitions.isEmpty && calls.instances.get.isEmpty then Option.none
   else some {
     operation? := fun t => do
       if let .catalog _ cell _ := t.role then
@@ -149,6 +149,12 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
         if localWorker chosen.text && t.text.back != '>' && calls.placeVisible chosen then
           return chosen.atCell cell
       guard (!t.isIntrinsic && !t.isConstructor)
+      if shapes.scalarParam t.text then
+        let decl? := do
+          let p ← shapes.procedure?
+          (← calls.own[p.name]?).binders.lookup t.text
+        if decl?.all (sameScope calls.bodySites · t.toSite) then
+          return {t with role := .constructor}
       let owner ← calls.owner? t.toSite
       let scope ← calls.scopeOf? owner
       let authored := t.operandName.text

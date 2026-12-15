@@ -209,12 +209,6 @@ def residentType? (calls : Callables) (ty : String) : Option String := do
     return calls.spelling elem
   | _ => none
 
-def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do
-  if s.parameters.contains name then
-    return ← s.parameterScope?.elim (some name) fun scope => scope site name
-  let some scope := s.scopeAt? site | return s.nominals.resolve name
-  (scope.nominals : TypeNames).literal? s.nominals name
-
 /-- Resolve the constructor at its token. Each explicit argument was bound
     at the token that supplied it before the parser joined the spelling. -/
 def appliedAt? (s : Callables) (t : Token) (spelling : String) : Option String := do
