@@ -80,10 +80,6 @@ def Known (row : List WindowFact) (s : Slots) := ∀ f ∈ row, f.holds s
   | .split a b => if a == src then some b else if b == src then some a else none
   | _ => none
 
-def WindowFact.paired (a b : WindowSlot) : List WindowFact → Bool
-  | [] => false
-  | f :: rest => (f.peer? a).any (· == b) || paired a b rest
-
 private theorem WindowFact.peer (held : f.holds s) (found : peer? a f = some b) : (split a b).holds s := by
   cases f <;> simp only [peer?] at found <;> try contradiction
   split at found
@@ -94,16 +90,6 @@ private theorem WindowFact.peer (held : f.holds s) (found : peer? a f = some b) 
   cases found
   cases beq_iff_eq.mp ‹_›
   exact fun r pos u v => held r pos v u
-
-theorem Known.pair (known : Known row s) (hit : WindowFact.paired a b row) :
-    (WindowFact.split a b).holds s := by
-  induction row with
-  | nil => contradiction
-  | cons f rest ih =>
-    rcases Bool.or_eq_true_iff.mp hit with here | later
-    · apply WindowFact.peer (known _ (.head _))
-      cases e : f.peer? a <;> simp_all
-    · exact ih (fun _ mem => known _ (.tail _ mem)) later
 
 @[inline] def WindowFact.available (roots : Roots) (a b : WindowSlot) : WindowFact → Bool
   | .linked roles ⟨l,r⟩ =>
@@ -125,25 +111,29 @@ theorem Known.available (known : Known row s) (roots : Roots.sound rule s)
   apply WindowFact.peer (known _ mem)
   cases e : f.peer? a <;> simp_all
 
+-- Lean specializes the monadic scans to their concrete predicates.
+def WindowFact.paired (a b : WindowSlot) (row : List WindowFact) : Bool :=
+  row.anyM (m := Id) (WindowFact.available (fun _ _ => false) a b)
+
+theorem Known.pair (known : Known row s) (hit : WindowFact.paired a b row) :
+    (WindowFact.split a b).holds s :=
+  known.available (by simp [Roots.sound]) ((List.anyM_pure (m := Id)).symm.trans hit)
+
 namespace Column
 
-@[specialize] private def select (fits : Column → Bool) : List WindowFact → Option Column
-  | [] => none
-  | .column c :: rest => if fits c then some c else select fits rest
-  | _ :: rest => select fits rest
+@[inline] private def select (fits : Column → Bool) (row : List WindowFact) :=
+  row.findSomeM? (m := Id) fun
+    | .column c => if fits c then some c else none
+    | _ => none
 
 private theorem selected {fits : Column → Bool} (h : Known row s) (seen : select fits row = some c) :
     fits c ∧ c.Holds c.child c.width s := by
-  induction row with
-  | nil => contradiction
-  | cons f fs ih =>
-    have next := ih (fun x mem => h x (.tail f mem))
-    cases f <;> simp only [select] at seen
-    · split at seen
-      · cases seen
-        exact ⟨‹_›,h _ (.head _)⟩
-      exact next seen
-    all_goals exact next seen
+  simp only [select,List.findSomeM?_id] at seen
+  obtain ⟨f,mem,hit⟩ := List.exists_of_findSome?_eq_some seen
+  cases f <;> try contradiction
+  dsimp only at hit
+  split at hit <;> cases hit
+  exact ⟨‹_›,h _ mem⟩
 
 private def basis (row : List WindowFact) (a n : Nat) :=
   (select (fun c => c.child == a && c.width == n) row).getD ⟨a,n,a,n,.start⟩
@@ -258,7 +248,7 @@ private theorem original (h : Known row s) (hit : touches key s r pos) : touches
   (outer_hit h (field_hit h hit)).touch rfl
 
 private def parents? (row : List WindowFact) (xy : WindowPair) :=
-  row.findSome? fun
+  row.findSomeM? (m := Id) fun
     | .linked roles parents => if roles == xy then some parents else none
     | _ => none
 
@@ -269,6 +259,7 @@ private theorem earlier_hit (h : Known row s) (both : xy.hit s r pos) : (earlier
   cases found : parents? .. with
   | none => exact both
   | some p =>
+    simp only [parents?,List.findSomeM?_id] at found
     obtain ⟨f,mem,ok⟩ := List.exists_of_findSome?_eq_some found
     cases f <;> try contradiction
     dsimp only at ok
@@ -327,10 +318,8 @@ private structure Publication.Valid (call : Publication) (s t : Slots) : Prop wh
   same : ∀ i, untouched call.writes i → t[i]? = s[i]?
   held : ∀ c ∈ call.loans, c.holds s t
 
-private def hasColumn : List WindowFact → Bool
-  | [] => false
-  | .column _ :: _ => true
-  | _ :: remaining => hasColumn remaining
+private def hasColumn (row : List WindowFact) : Bool :=
+  row.anyM (m := Id) fun f => f matches .column _
 
 /-- Children inherit separation from a peer of their lender. The
     same call may publish children of both lenders at once. -/
@@ -385,14 +374,15 @@ private theorem hit_same (same : ∀ i, untouched changed i → t[i]? = s[i]?)
     (touches_same (same _ (Bool.and_eq_true_iff.mp intact).2))
 
 @[inline] private def issuedRoots (roots : Roots) (facts : List WindowFact) : Roots :=
-  fun a b => roots a b || facts.any (available roots a.key b.key)
+  fun a b => roots a b || facts.anyM (m := Id) (available roots a.key b.key)
 
 private theorem issuedRoots_ok (known : Known facts s) (base : Roots.sound roots s) :
     (issuedRoots roots facts).sound s := by
   intro a b ne rule x y l r
   rcases Bool.or_eq_true_iff.mp rule with inputs | loans
   · exact base _ _ ne inputs _ _ l r
-  exact fun region pos u v => known.available base loans region pos ⟨x,l,u⟩ ⟨y,r,v⟩
+  have apart := known.available base ((List.anyM_pure (m := Id)).symm.trans loans)
+  exact fun region pos u v => apart region pos ⟨x,l,u⟩ ⟨y,r,v⟩
 
 /-- For each pair, keep a direct split even if one child also belongs to
     a field. A different pair may need the field occupied by a lender. -/

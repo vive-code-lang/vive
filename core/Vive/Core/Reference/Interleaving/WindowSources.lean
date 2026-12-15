@@ -73,7 +73,10 @@ structure InputRange where
 structure WindowSlot where
   slot : Nat
   size : Nat
-  deriving DecidableEq
+
+/-- Compare a projection with a holder without allocating either key. -/
+@[inline] instance : DecidableEq WindowSlot := fun a b =>
+  decidable_of_iff (a.slot = b.slot ∧ a.size = b.size) (by cases a; cases b; simp)
 
 def WindowSlot.range (k : WindowSlot) : InputRange := ⟨k.slot,k.size,none,.unknown⟩
 
