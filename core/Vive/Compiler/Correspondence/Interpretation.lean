@@ -34,20 +34,25 @@ abbrev Records (source placed : List Record) :=
   (∀ r ∈ source, placed.find? (·.name == r.name) = some r) ∧
   (∀ r ∈ placed, source.find? (·.name == r.name) = some r)
 
+/-- Prepare the first-match lookup outside the per-record predicate. -/
+private def containsAll (rs : List Record) (index : Analysis.NameIndex (Option Record)) :
+    Decidable (∀ r ∈ rs, index.get r.name = some r) := inferInstance
+
+@[inline] private local instance : Decidable (Records source placed) :=
+  @instDecidableAnd _ _ (containsAll source (Analysis.NameIndex.first Record.name placed))
+    (containsAll placed (Analysis.NameIndex.first Record.name source))
+
 theorem Records.same (h : Records source placed) (n : String) :
     source.find? (·.name == n) = placed.find? (·.name == n) := by
-  cases s : source.find? (·.name == n) with
-  | some r =>
-    have found := h.1 r (List.mem_of_find?_eq_some s)
-    have name : r.name = n := by simpa using List.find?_some s
-    simpa only [name] using found.symm
-  | none =>
-    cases p : placed.find? (·.name == n) with
-    | none => rfl
-    | some r =>
-      have found := h.2 r (List.mem_of_find?_eq_some p)
-      have name : r.name = n := by simpa using List.find?_some p
-      simp [name,s] at found
+  apply Option.ext
+  intro r
+  constructor <;> intro hit
+  all_goals
+    have name : r.name = n := by simpa using List.find?_some hit
+    subst n
+    have member := List.mem_of_find?_eq_some hit
+  · exact h.1 r member
+  · exact h.2 r member
 
 structure Interpretation (src : Inputs) (linked graph : Checked) (named : Names) (root : String) where
   keys : Recipe
