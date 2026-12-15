@@ -11,24 +11,23 @@ open Surface
 open Rows (Row)
 open Surface.Lexer (ascii)
 
+private inductive CountScope where | plain | bracket | angles | argument
+
 /-- Check for a possible count before lexing the complete logical row.
     A comment or closing delimiter beyond the first operator cannot
     cancel a count that continues onto the next line. -/
 private def symbolic (row : Substring) :=
-  scan row.str row.startPos.byteIdx (min row.stopPos.byteIdx row.str.utf8ByteSize)
-    (Nat.min_le_right ..) false false
-where
-  scan (src : String) (i stop : Nat) (bound : stop ≤ src.utf8ByteSize)
-      (angles count : Bool) : Bool :=
-    if h : i < stop then
-      let c := src.getUtf8Byte i (by omega)
-      if c == ascii '[' || angles && c == ascii ',' then scan src (i+1) stop bound angles true
-      else if c == ascii '<' then scan src (i+1) stop bound true false
-      else if !count || c == ascii ']' || c == ascii '>' then scan src (i+1) stop bound angles false
-      else if c == ascii ':' || c == ascii '.' || Frame.TypeNames.countOperator c || c == ascii '(' then true
-      else scan src (i+1) stop bound angles count
-    else count
-  termination_by stop-i
+  let angles := fun state => state matches CountScope.angles | .argument
+  let active := fun state => state matches CountScope.bracket | .argument
+  Text.walkBytes row.str (min row.stopPos.byteIdx row.str.utf8ByteSize) (Nat.min_le_right ..)
+    (fun _ state c =>
+      active state && (c == ascii ':' || c == ascii '.' || Frame.TypeNames.countOperator c || c == ascii '('))
+    (fun state c =>
+      if c == ascii '[' || angles state && c == ascii ',' then if angles state then .argument else .bracket
+      else if c == ascii '<' then .angles
+      else if c == ascii ']' || c == ascii '>' then if angles state then .angles else .plain
+      else state)
+    (fun _ _ => true) (fun _ state => active state) row.startPos.byteIdx CountScope.plain
 
 /-- Byte offset after the last `[` or `<`, or zero if neither occurs.
     Groups starting at or beyond this offset have no array counts. -/

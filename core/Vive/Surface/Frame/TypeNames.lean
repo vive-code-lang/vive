@@ -31,22 +31,26 @@ open Lexer (ascii) in
 @[inline] def countOperator (b : UInt8) :=
   b == ascii '+' || b == ascii '-' || b == ascii '*' || b == ascii '/' || b == ascii '%'
 
+private inductive Notation where | spelling | count | label
+
 open Lexer (ascii byteAt digit) in
 /-- Physical headers start before the first type. A colon opens the
     type again after a lender list, where `&` separates origins. -/
-private def usesNotation (ty : String) (row : Bool)
-    (start stop : Nat) (fits : stop ≤ ty.utf8ByteSize) (skip := row) := scan start false skip
-where
-  scan (i : Nat) (count skip : Bool) : Bool :=
-    if h : i < stop then
-      let b := ty.getUtf8Byte i (Nat.lt_of_lt_of_le h fits)
-      if row && (skip || b == ascii '@') then scan (i+1) false (b != ascii ':')
+@[inline] private def usesNotation (ty : String) (row : Bool)
+    (start stop : Nat) (fits : stop ≤ ty.utf8ByteSize) (skip := row) :=
+  Text.walkBytes ty stop fits
+    (fun i state b =>
+      if state matches .label then false
       else if b == ascii '&' || b == ascii '[' || b == ascii '(' || (b == ascii '`' && byteAt ty (i-1) != ascii '#') then true
-      else if count && row && countOperator b then true
-      else if count && (b == ascii 'x' || b == ascii 'b' || b == ascii '_') && digit (byteAt ty (i-1)) then true
-      else scan (i+1) (b == ascii '<' || b == ascii ',' || (count && (digit b || b == ascii '-' || b <= ascii ' '))) false
-    else false
-  termination_by stop - i
+      else (state matches .count) && (row && countOperator b ||
+        ((b == ascii 'x' || b == ascii 'b' || b == ascii '_') && digit (byteAt ty (i-1)))))
+    (fun state b =>
+      if state matches .label then if b == ascii ':' then .spelling else .label
+      else if row && b == ascii '@' then .label
+      else if b == ascii '<' || b == ascii ',' ||
+          ((state matches .count) && (digit b || b == ascii '-' || b <= ascii ' ')) then .count
+      else .spelling)
+    (fun _ _ => true) (fun _ _ => false) start (if row && skip then Notation.label else .spelling)
 
 def hasNotation (ty : String) := usesNotation ty false 0 _ (Nat.le_refl _)
 
