@@ -71,9 +71,8 @@ theorem resolve_error_iff (d : Proc) :
 
 /-- Inspect the resolved procedure using its batch's actual plan and
     quiet-callee set, including all declarations that follow it. -/
-def inspect (batch : Admission.Bodies) (scope : CallScope) (methods : MethodTable)
-    (excluded : Std.HashSet String) (d : Proc) :=
-  batch.inspect excluded ((resolveBody batch.program scope methods d).map (Body.elaborate batch.callees batch.withoutErr))
+def inspect (batch : Admission.Bodies) (scope : CallScope) (methods : MethodTable) (d : Proc) :=
+  batch.inspect ((resolveBody batch.program scope methods d).map (Body.elaborate batch.callees batch.withoutErr))
 
 private theorem compose (xs : List α) (f : α → β) (g : β → Result γ) :
     (xs.map f).mapM g = xs.mapM (fun x => g (f x)) := by
@@ -83,21 +82,20 @@ private theorem compose (xs : List α) (f : α → β) (g : β → Result γ) :
     first failing procedure in the declared order. -/
 theorem error_iff (p : Program) (locals : List Proc) (scope : ProcedureScope) (methods : MethodTable) (imports : Imports) :
     let batch := prepareBodies p locals scope methods imports
-    batch.check locals none excluded = .error msg ↔ ∃ i, FirstError (inspect batch (localCalls p locals scope methods imports) methods excluded) locals i msg := by
+    batch.check locals none = .error msg ↔ ∃ i, FirstError (inspect batch (localCalls p locals scope methods imports) methods) locals i msg := by
   dsimp only
   rw [←list_error_iff]
   let batch := prepareBodies p locals scope methods imports
-  have rows : batch.resolved.mapM (batch.inspect excluded) = locals.mapM (inspect batch (localCalls p locals scope methods imports) methods excluded) := by
+  have rows : batch.resolved.mapM batch.inspect = locals.mapM (inspect batch (localCalls p locals scope methods imports) methods) := by
     change ((locals.map (resolveBody _ _ _)).map _).mapM _ = _
     simp only [compose]
     rfl
-  change batch.check locals none excluded = _ ↔ locals.mapM _ = _
+  change batch.check locals none = _ ↔ locals.mapM _ = _
   simp only [Admission.Bodies.check,rows]
-  cases locals.mapM (inspect batch (localCalls p locals scope methods imports) methods excluded) <;> simp [bind,Except.bind,pure,Except.pure]
+  cases locals.mapM (inspect batch (localCalls p locals scope methods imports) methods) <;> simp [bind,Except.bind,pure,Except.pure]
 
-theorem inspect_error_iff (batch : Admission.Bodies) (scope : CallScope) (methods : MethodTable)
-    (excluded : Std.HashSet String) (d : Proc) :
-    inspect batch scope methods excluded d = .error msg ↔
+theorem inspect_error_iff (batch : Admission.Bodies) (scope : CallScope) (methods : MethodTable) (d : Proc) :
+    inspect batch scope methods d = .error msg ↔
       resolveBody batch.program scope methods d = .error msg ∨
         ∃ raw, resolveBody batch.program scope methods d = .ok raw ∧
           let ready := raw.elaborate batch.callees batch.withoutErr

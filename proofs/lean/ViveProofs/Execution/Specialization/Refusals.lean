@@ -72,7 +72,7 @@ theorem resolved (h : Grounded s.prepared.decl) : Grounded s.resolver.decl := by
 private theorem names_eq (d : Proc) : (bindings d.slots).map Prod.fst = names d := by
   simp only [bindings,List.map_map,Function.comp_def,bindSlot,names]
 
-theorem ready (ok : o.Produces src mode except_ p) (hit : q ∈ p.procs) (power : o.Frame q s.candidate)
+theorem ready (ok : o.Produces src mode p) (hit : q ∈ p.procs) (power : o.Frame q s.candidate)
     (impl : Typing.body q) (h : Grounded s.prepared.decl) : Ready s := by
   have names_ := congrArg (List.map Prod.fst) (visible power impl)
   simp only [names_eq] at names_

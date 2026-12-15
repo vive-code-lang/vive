@@ -91,7 +91,7 @@ private theorem extended (ok : checkIssued p e xs = .ok ()) (initial : Valid d)
   rw [head]
   exact initial.2.2
 
-private theorem valid_at {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+private theorem valid_at {o : Admission.Origin} (ok : o.Produces input mode p)
     (member : d ∈ o.source.procs) (resolve : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b)
     (same : o.Frame q (o.candidate b)) : Valid q.decl := by
   obtain ⟨source,xs,head,tail,issued,ct,ls⟩ := Admission.resolveBody_issued resolve
@@ -103,17 +103,17 @@ private theorem valid_at {o : Admission.Origin} (ok : o.Produces input mode excl
     (decl_header (local_decl declared).1).exits⟩
 
 theorem Admission.Origin.Frame.scopeNames {o : Admission.Origin} (same : o.Frame q (o.candidate b))
-    (ok : o.Produces input mode excluded p) (member : d ∈ o.source.procs)
+    (ok : o.Produces input mode p) (member : d ∈ o.source.procs)
     (resolve : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b) : ScopeNames q.decl :=
   Check.scopeNames (valid_at ok member resolve same).1 (valid_at ok member resolve same).2.1
 
-private theorem valid {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+private theorem valid {o : Admission.Origin} (ok : o.Produces input mode p)
     (mem : q ∈ p.procs) : Valid q.decl := by
   obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
   exact valid_at ok member resolve same
 
 theorem Admission.Origin.Produces.scopeNames {o : Admission.Origin}
-    (ok : o.Produces input mode excluded p) (mem : q ∈ p.procs) : ScopeNames q.decl :=
+    (ok : o.Produces input mode p) (mem : q ∈ p.procs) : ScopeNames q.decl :=
   Check.scopeNames (valid ok mem).1 (valid ok mem).2.1
 
 private def formal (d : Proc) := ValueInputs.formalName d.valueInputs d.stagedResults
@@ -170,7 +170,7 @@ private theorem mask_visible (scope_ : ScopeNames d) (exit_ : ExitScope d) (ok :
     rwa [inject nodup member mem eq] at h
   exact fun h => ⟨_,h,rfl⟩
 
-theorem Admission.Origin.Produces.working_exit {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem Admission.Origin.Produces.working_exit {o : Admission.Origin} (ok : o.Produces input mode p)
     (mem : q ∈ p.procs) (b : Bool) :
     (ValueInputs.bodyScope q.decl).args.map ((ValueInputs.bodyScope q.decl).liveOnExit b) =
       q.decl.args.map (q.decl.liveOnExit b) :=

@@ -19,7 +19,7 @@ def PrimitiveUses (p : Checked) (plan : CallFrame.Plan) :=
   ∀ q ∈ p.procs, body q → ∀ pc op y no, ProcFlow.Visited q.code pc → q.code[pc]? = some (.step op y no) →
     Primitive (env p q.decl plan) op
 
-theorem produced_primitives {o : Admission.Origin} (ok : o.Produces input mode excluded p) (plan) : PrimitiveUses p plan := by
+theorem produced_primitives {o : Admission.Origin} (ok : o.Produces input mode p) (plan) : PrimitiveUses p plan := by
   intro q mem _ pc op y z _ hit
   by_cases plain : Check.OperandScope.delayed op = false
   · exact .inr (.inr (.inr (fun _ claim => produced_permissions ok mem hit plain claim)))
@@ -145,7 +145,7 @@ theorem check_policy_direct {n : Notes} (checked : Vive.Core.check raw = .ok p) 
   refine ⟨permits checked off external uses_ bodies ctx,
     shares_active (check_shares checked (fun _ m => Requirements.disabled_params off m) plain visits),
     (Faults.collected chosen).1,?_,fun _ m => check_interface checked m _⟩
-  exact fun _ => (Protocol.admitted checked plain).active chosen visits external.callback (check_visible_faults checked n)
+  exact fun _ => (Protocol.admitted checked plain).active chosen visits external.callback
 
 theorem check_certified_policy (checked : Vive.Core.check raw = .ok p) (mono : Reference.Typed.Monomorphic p)
     (methods : p.methods = []) (external : Requirements.External p)

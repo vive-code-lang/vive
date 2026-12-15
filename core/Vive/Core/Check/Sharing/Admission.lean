@@ -17,8 +17,8 @@ def Scanned (p : Checked) := ∃ sources, p.procs.length = sources.length ∧
 
 end ScalarInputs
 
-theorem Admission.scanned (prepared : prepareBindings p mode {} none except = .ok unit)
-    (done : checkBindings p mode finish {} none except = .ok res)
+theorem Admission.scanned (prepared : prepareBindings p mode {} none = .ok unit)
+    (done : checkBindings p mode finish {} none = .ok res)
     (plain : ScalarInputs.Direct unit.checked) : ScalarInputs.Scanned unit.checked := by
   obtain ⟨g,_⟩ := checked_graph done prepared
   have path := g.route
@@ -45,7 +45,7 @@ private theorem not_linked (admit : Check.checkDecl p d false = .ok ()) : d.nati
   repeat' obtain ⟨_,_,admit⟩ := bind_ok admit
   contradiction
 
-private theorem originalDecl {o : Admission.Origin} (admit : o.Produces original_ mode except p) (mem : q ∈ p.procs) :
+private theorem originalDecl {o : Admission.Origin} (admit : o.Produces original_ mode p) (mem : q ∈ p.procs) :
     ∃ d, Check.checkDecl o.source d mode = .ok () ∧ d.nativeLeaf = q.decl.nativeLeaf ∧
       d.params = q.decl.params ∧ d.isMethod = q.decl.isMethod := by
   have h : Admission.contract q.decl ∈ p.procs.map (fun d => Admission.contract d.decl) :=
@@ -58,13 +58,13 @@ private theorem originalDecl {o : Admission.Origin} (admit : o.Produces original
     exact ⟨by have h := congrArg Proc.nativeLeaf eq; exact h,
       by have h := congrArg Proc.params eq; exact h,by have h := congrArg Proc.isMethod eq; exact h⟩
 
-theorem Admission.Origin.Produces.unlinked {o : Admission.Origin} (admit : o.Produces original_ false except p)
+theorem Admission.Origin.Produces.unlinked {o : Admission.Origin} (admit : o.Produces original_ false p)
     (mem : q ∈ p.procs) : q.decl.nativeLeaf ≠ some (.linked w) := by
   obtain ⟨_,known,leaf,_⟩ := originalDecl admit mem
   rw [←leaf]
   exact not_linked known
 
-theorem Admission.Origin.Produces.concrete_body {o : Admission.Origin} (admit : o.Produces original_ mode except p)
+theorem Admission.Origin.Produces.concrete_body {o : Admission.Origin} (admit : o.Produces original_ mode p)
     (mem : q ∈ p.procs) (leaf : q.decl.nativeLeaf = none) (mono : q.decl.params = []) : q.decl.isMethod = false := by
   obtain ⟨d,known,h,ps,method⟩ := originalDecl admit mem
   cases eq : q.decl.isMethod

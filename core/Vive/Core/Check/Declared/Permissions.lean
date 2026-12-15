@@ -45,7 +45,7 @@ end Check
 
 open Check
 
-private theorem Admission.Origin.Produces.views {o : Admission.Origin} (ok : o.Produces program mode skip_ p) (mem : q ∈ p.procs) :
+private theorem Admission.Origin.Produces.views {o : Admission.Origin} (ok : o.Produces program mode p) (mem : q ∈ p.procs) :
     Check.Views p.records q.decl := by
   obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
   obtain ⟨extended,xs,head,tail,issued,ct,ls⟩ := resolveBody_issued resolve
@@ -74,7 +74,7 @@ private theorem slotType (mem : s ∈ d.slots) (sig : Signature (env p d plan)) 
   obtain ⟨i,hi⟩ := List.getElem?_of_mem mem
   exact (sig.2.2.2.2.2.2.2 (s,i) (List.mem_zipIdx_iff_getElem?.mpr (by simpa [env] using hi))).1
 
-theorem Admission.Origin.Produces.declaration_permits {o : Admission.Origin} (ok : o.Produces program mode skip_ p)
+theorem Admission.Origin.Produces.declaration_permits {o : Admission.Origin} (ok : o.Produces program mode p)
     (disabled : Requirements.needsInference p = false) (headers : ∀ q ∈ p.procs, Requirements.Header p.records q)
     (mem : q ∈ p.procs) (h : v ∈ declaredUses (env p q.decl plan)) : Requirements.Valid p.records v.1 v.2 := by
   simp only [declaredUses,env,List.toList_toArray] at h

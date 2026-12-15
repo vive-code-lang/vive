@@ -24,7 +24,6 @@ structure SavedFrame where
 structure Body extends SavedFrame where
   decl : Proc
   code : Array Instr
-  excludesExplicitFault : Bool := false
 
 structure Member where
   signature : Proc

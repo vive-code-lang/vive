@@ -30,9 +30,9 @@ theorem declarationIssue_none (policy : CallPolicy) (d : Proc) :
   | some leaf =>
     cases leaf <;> simp [Id.run,Id,pure,bind,granted,when_none,not_and,not_exists,and_assoc]
 
-def allowed (q : CheckedProc) (kind : CallPolicy) (ins : Instr) : Prop :=
+def allowed (kind : CallPolicy) (ins : Instr) : Prop :=
   match ins with
-  | .fault => q.excludesExplicitFault
+  | .fault => False
   | .step (.call ..) .. => True
   | .step (.destination _) .. => kind == .isolated → ins.nonblockingEffect?.isNone
   | .step (.protocol _) .. | .step .choice .. => (kind == .isolated) = false
@@ -43,7 +43,7 @@ def arguments (kind : CallPolicy) (external : Ty → Prop) : Instr → Prop
   | _ => True
 
 theorem instructionIssue_none (policy : CallPolicy) :
-    policy.instructionIssue? native q ins pc = none ↔ allowed q policy ins ∧ arguments policy (fun t => nativeInput native t) ins := by
+    policy.instructionIssue? native ins pc = none ↔ allowed policy ins ∧ arguments policy (fun t => nativeInput native t) ins := by
   cases ins
   case' step op _ _ => cases op
   all_goals dsimp only [instructionIssue?,allowed,arguments]
@@ -65,7 +65,7 @@ private theorem members (q : CheckedProc) (read : q.filterMapReachable f = .ok r
 def Satisfies (q : CheckedProc) (policy : CallPolicy) (external : Ty → Prop) : Prop :=
   Header q.decl policy external ∧
     ∀ pc ins, q.LocalBody → ProcFlow.Visited q.code pc → q.code[pc]? = some ins →
-      allowed q policy ins ∧ arguments policy external ins
+      allowed policy ins ∧ arguments policy external ins
 
 theorem satisfies_iff {q : CheckedProc} (read : q.violation? policy native = .ok issue) :
     Satisfies q policy (fun t => nativeInput native t) ↔ issue = none := by
@@ -92,7 +92,7 @@ theorem satisfies_iff {q : CheckedProc} (read : q.violation? policy native = .ok
         cases bad
     · intro empty pc ins local_ prior found
       apply (instructionIssue_none (pc := pc) policy).mp
-      cases fn : policy.instructionIssue? native q ins pc with
+      cases fn : policy.instructionIssue? native ins pc with
       | none => rfl
       | some why =>
         have m := (members q sites).mpr ⟨pc,ins,local_,prior,found,fn⟩
@@ -108,20 +108,18 @@ theorem allows_provider (valid : CheckedProc.violation? q policy types = .ok non
   exact h
 
 theorem allows_site {q : CheckedProc} (local_ : q.LocalBody) (prior : ProcFlow.Visited q.code pc)
-    (site : q.code[pc]? = some ins) (valid : q.violation? policy types = .ok none) : allowed q policy ins :=
+    (site : q.code[pc]? = some ins) (valid : q.violation? policy types = .ok none) : allowed policy ins :=
   (((satisfies_iff valid).mpr rfl).2 pc ins local_ prior site).1
 
 /-- A feasible fault in an admitted body must come from an excluded
-    callee, provided the explicit fault instruction was not discharged. -/
+    callee. -/
 theorem faulting_callee {q : CheckedProc} {blocked : String → List Ty → Bool}
     (valid : q.violation? policy native = .ok none) (local_ : q.LocalBody)
     (seen : ProcFlow.Visited q.code pc) (read : q.code[pc]? = some ins)
-    (actual : ins = .fault → q.excludesExplicitFault = false)
     (fault : (ins.faultArgsWith blocked).isSome) :
     ∃ n ts, q.Invokes n ts ∧ blocked n ts := by
   have law := allows_site local_ seen read valid
   cases ins <;> try contradiction
-  case fault => exact (Bool.false_ne_true ((actual rfl).symm.trans law)).elim
   case step op _ _ =>
     cases op <;> try contradiction
     case equal | compareKeys =>
@@ -137,11 +135,11 @@ private theorem declaration_pc (hit : declarationIssue? policy native d = some i
   simp only [declarationIssue?,Id.run,Id,pure,bind] at hit
   repeat' first | (cases Option.some.inj hit; rfl) | contradiction | split at hit
 
-private theorem instruction_pc (hit : instructionIssue? policy native q ins pc = some issue) : issue.pc = some pc := by
+private theorem instruction_pc (hit : instructionIssue? policy native ins pc = some issue) : issue.pc = some pc := by
   cases ins <;> try contradiction
   case' step op _ _ => cases op <;> try contradiction
   all_goals dsimp only [instructionIssue?] at hit
-  all_goals split at hit <;> first | contradiction | (cases Option.some.inj hit; rfl)
+  all_goals (try split at hit) <;> first | contradiction | (cases Option.some.inj hit; rfl)
 
 /-- A local refusal identifies a declaration issue or a feasible
     instruction of the body, including the original policy reason. -/
@@ -149,7 +147,7 @@ inductive Issue (policy : CallPolicy) (native : Std.HashSet String) (q : Checked
   | header (decl : policy.declarationIssue? native q.decl = some issue) (position : issue.pc = none)
   | instruction (decl : policy.declarationIssue? native q.decl = none) (local_ : q.LocalBody)
       (seen : ProcFlow.Visited q.code pc) (lookup : q.code[pc]? = some ins)
-      (cause : policy.instructionIssue? native q ins pc = some issue) (position : issue.pc = some pc)
+      (cause : policy.instructionIssue? native ins pc = some issue) (position : issue.pc = some pc)
 
 theorem issue_at {q : CheckedProc} (read : q.violation? policy native = .ok (some issue)) :
     Issue policy native q issue := by

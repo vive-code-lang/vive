@@ -32,7 +32,7 @@ theorem declarations (read : Check.checkDeclarations p locals concreteImage = .o
   let scope := Check.records_checked read
   (records scope).reorder scope.lookup
 
-theorem prepared (run : Admission.prepareBindings p mode imports memo excluded = .ok unit) :
+theorem prepared (run : Admission.prepareBindings p mode imports memo = .ok unit) :
     Layouts unit.checked.records := by
   obtain ⟨_,_,_,_,decl⟩ := Admission.prepared_records run
   exact declarations decl

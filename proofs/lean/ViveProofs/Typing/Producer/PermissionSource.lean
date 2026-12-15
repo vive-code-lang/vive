@@ -40,7 +40,7 @@ theorem inferred (r : Requirements.Inference p [] seeds table)
   have impl_ : q.LocalBody := by simpa [body,CheckedProc.LocalBody] using impl
   exact r.needs mem impl_ visit hit (r.settled no sub q mem pc ins impl_ active hit) h
 
-theorem direct {o : Admission.Origin} (src : o.Produces raw mode excluded p)
+theorem direct {o : Admission.Origin} (src : o.Produces raw mode p)
     (off : Requirements.needsInference p = false) (nom : Typing.Nominals.Admitted p.records)
     (fields : ∀ r ∈ p.records, Nominal p.records r) (hd : ∀ q ∈ p.procs, Requirements.Header p.records q)
     (types : Images.Signatures p) : Rights p names := by

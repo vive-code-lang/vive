@@ -57,7 +57,7 @@ def Allocated (o : Admission.Origin) (q : CheckedProc) (i : Nat) (ins : Instr) :
 
 /-- Identify the raw declaration, the intermediate issue that produced
     the PC, and the operand read map supplied by final SSA allocation. -/
-theorem issued {i : Nat} (accepted : o.Produces p concrete excluded checked) (member : q ∈ checked.procs)
+theorem issued {i : Nat} (accepted : o.Produces p concrete checked) (member : q ∈ checked.procs)
     (present : q.code[i]? = some ins) :
     Allocated o q i ins := by
   obtain ⟨s,frame⟩ := path accepted member present
@@ -91,7 +91,7 @@ theorem Route.where_ (r : Route s index item) : RecordedAt s item.2.location := 
     rw [release.location]
     exact fieldSite _ prior
 
-theorem location {i : Nat} (accepted : o.Produces p concrete excluded checked) (member : q ∈ checked.procs)
+theorem location {i : Nat} (accepted : o.Produces p concrete checked) (member : q ∈ checked.procs)
     (present : q.code[i]? = some ins) :
     ∃ s : Path o, o.Frame q s.candidate ∧ ∃ row, q.decl.body[i]? = some row ∧ RecordedAt s row.location := by
   obtain ⟨s,frame,prior,line,_,read_,from_,_⟩ := issued accepted member present

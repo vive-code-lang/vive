@@ -54,7 +54,7 @@ def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet Str
   return none
 
 @[inline] def CallPolicy.instructionIssue? (policy : CallPolicy) (native : Std.HashSet String)
-    (q : CheckedProc) (ins : Instr) (pc : Nat) : Option PolicyViolation :=
+    (ins : Instr) (pc : Nat) : Option PolicyViolation :=
   let issue := fun reason => some (PolicyViolation.mk reason (some pc))
   match ins with
   | .step (.call _ ts ..) .. =>
@@ -63,13 +63,13 @@ def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet Str
     if policy == .isolated && ins.nonblockingEffect?.isSome then issue "shared destination" else none
   | .step (.protocol _) .. | .step .choice .. =>
     if policy == .isolated then issue "protocol or external choice" else none
-  | .fault => if q.excludesExplicitFault then none else issue "reachable fault"
+  | .fault => issue "reachable fault"
   | _ => if (ins.faultArgs []).isSome then issue "faulting operation" else none
 
 def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
     (native : Std.HashSet String) : Result (Option PolicyViolation) := do
   if let some issue := policy.declarationIssue? native q.decl then return some issue
-  q.firstReachable? (policy.instructionIssue? native q)
+  q.firstReachable? (policy.instructionIssue? native)
 
 private abbrev Edges := List (String × String)
 

@@ -31,11 +31,11 @@ private theorem rows {o : Admission.Origin} {s : Sites.Path o} (frame : o.Frame 
   have bound : i < s.candidate.code.size := by rw [s.candidateWidth]; exact (Array.getElem?_eq_some_iff.mp hit).1
   exact SourceRows.route (s.route (Sites.get (getElem?_pos s.candidate.code i bound) hit))
 
-private theorem selectedFrame {o : Admission.Origin} {s : Sites.Path o} (accepted : o.Produces p concrete excluded graph)
+private theorem selectedFrame {o : Admission.Origin} {s : Sites.Path o} (accepted : o.Produces p concrete graph)
     (frame : o.Frame worker s.candidate) : Issued p.procs [] worker.decl :=
   (supplied accepted _ s.member).after (.carried (header s.read frame) (rows frame))
 
-theorem issued {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph)
+theorem issued {o : Admission.Origin} (accepted : o.Produces p concrete graph)
     (hit : q ∈ graph.procs) : Issued p.procs [] q.decl := by
   obtain ⟨d,src,b,run,frame⟩ := accepted.frame hit
   rcases Sites.resolvedPath src run with ⟨_,same⟩|⟨s,rfl⟩
@@ -43,10 +43,10 @@ theorem issued {o : Admission.Origin} (accepted : o.Produces p concrete excluded
     exact (supplied accepted _ src).after (.same (header run frame) (old.trans same))
   · exact selectedFrame accepted frame
 
-theorem linked {o : Admission.Origin} {s : Sites.Path o} (accepted : o.Produces p concrete excluded graph)
+theorem linked {o : Admission.Origin} {s : Sites.Path o} (accepted : o.Produces p concrete graph)
     (frame : o.Frame worker s.candidate) : Linked p.procs worker.decl := (selectedFrame accepted frame).linked
 
-theorem member {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph)
+theorem member {o : Admission.Origin} (accepted : o.Produces p concrete graph)
     (hit : q ∈ graph.procs) : Linked p.procs q.decl := (issued accepted hit).linked
 
 /-- The location of every checked PC is a source header or instruction
@@ -84,7 +84,7 @@ theorem Linked.faultAt {p : Program} {pc : Nat} (link : Linked p.procs q)
   obtain ⟨d,m,h,i,src,earlier,eq⟩ := link.source hit words
   exact ⟨⟨d,m,h,i,src,earlier,(congrArg Line.words eq).trans words,row,hit,eq⟩⟩
 
-theorem fault {o : Admission.Origin} {pc : Nat} (accepted : o.Produces p concrete excluded graph)
+theorem fault {o : Admission.Origin} {pc : Nat} (accepted : o.Produces p concrete graph)
     (mem : q ∈ graph.procs) (hit : q.code[pc]? = some .fault) : Nonempty (FaultAt p q.decl pc) := by
   obtain ⟨s,frame,idx,row,_,words,found⟩ := SourceRows.fault accepted mem hit
   exact Linked.faultAt (linked accepted frame) found words

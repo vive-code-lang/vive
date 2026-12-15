@@ -25,7 +25,7 @@ theorem boundary_declared (rs : List Record) (d : Proc) :
     rfl
   simp only [contract,callBoundary,uses,same]
 
-theorem Origin.Produces.signatures {o : Origin} (h : o.Produces program concrete exclude p) :
+theorem Origin.Produces.signatures {o : Origin} (h : o.Produces program concrete p) :
     p.procs.map (fun q => callBoundary q.decl) = o.source.procs.map callBoundary := by
   have eq := congrArg (List.map callBoundary) h.contracts
   simpa only [List.map_map,Function.comp_def,boundary_contract,boundary_declared] using eq
@@ -38,7 +38,7 @@ private theorem find_project (f : α → Proc) (xs : List α) (n : String) :
 def Binds (raw : Program) (p : Checked) :=
   ∀ n, (findDecl? raw.procs Proc.name n).map callBoundary = (p.findProc? n).map (callBoundary ∘ CheckedProc.decl)
 
-theorem Origin.Produces.binds {o : Origin} (h : o.Produces program concrete exclude p) : Binds o.source p := by
+theorem Origin.Produces.binds {o : Origin} (h : o.Produces program concrete p) : Binds o.source p := by
   intro n
   have eq := congrArg (fun xs => findDecl? xs Proc.name n) h.signatures.symm
   simp only [find_project] at eq
@@ -130,7 +130,7 @@ private theorem translated (records : Check.SameLookup rs ts) (h : Described rs 
   obtain ⟨borrow,names,product,position,bare⟩ := h s mem
   exact ⟨borrow,names,by rwa [←records.roots],by rwa [←records.roots],by rwa [←records.roots]⟩
 
-theorem Origin.Produces.described {o : Origin} (h : o.Produces program concrete exclude p) (mem : q ∈ p.procs) :
+theorem Origin.Produces.described {o : Origin} (h : o.Produces program concrete p) (mem : q ∈ p.procs) :
     Described p.records q.decl := by
   obtain ⟨d,m,eq⟩ := h.contract mem
   have same : callBoundary q.decl = callBoundary d := by

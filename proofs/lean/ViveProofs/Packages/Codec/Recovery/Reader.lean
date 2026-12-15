@@ -61,15 +61,14 @@ structure Details where
   location : String
   sourceSlots : List (String × String)
   hidden : Bool
-  fault : Bool
   table : Option String
   slots : List (Option String)
   sites : Array String
 
 def Details.decode (j : Json) : Result Details := do
   let get := j.getArrVal?
-  return ⟨← get 0 >>= fromJson?, ← get 1 >>= fromJson?, ← get 2 >>= fromJson?, ← get 3 >>= fromJson?,
-          ← get 4 >>= fromJson?, ← get 5 >>= fromJson?, ← get 6 >>= fromJson?⟩
+  return ⟨← get 0 >>= fromJson?, ← get 1 >>= fromJson?, ← get 2 >>= fromJson?,
+          ← get 3 >>= fromJson?, ← get 4 >>= fromJson?, ← get 5 >>= fromJson?⟩
 
 def slots (originals : List Slot) (positions : List (Option String)) :=
   originals.zipWith (fun s site => {s with location := site}) positions
@@ -90,7 +89,7 @@ def Inputs.signatures (k : Inputs) := SSA.signatures (k.calls.map Prod.fst)
 def build (k : Inputs) (d : Details) (f : SavedFrame) : Body :=
   let decl := restoreLocations k.decl d
   let code := (SSA.build decl k.code k.signatures).frame
-  ⟨f,{decl with isPrivate := d.hidden},code,d.fault⟩
+  ⟨f,{decl with isPrivate := d.hidden},code⟩
 
 /-- Rebuild a typed package body from its two memo lines alone.
     The second line supplies the unallocated code and the observed

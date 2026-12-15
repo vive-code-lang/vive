@@ -23,7 +23,7 @@ private theorem empty {o : Admission.Origin} (run : Admission.resolveBody p scop
 
 def CodeShape (q : CheckedProc) := if body q then 0 < q.code.size else q.code.isEmpty = true
 
-theorem produced_code {o : Admission.Origin} (admit : o.Produces p mode except g) (hit : q ∈ g.procs) :
+theorem produced_code {o : Admission.Origin} (admit : o.Produces p mode g) (hit : q ∈ g.procs) :
     CodeShape q := by
   unfold CodeShape
   split
@@ -40,7 +40,7 @@ theorem produced_code {o : Admission.Origin} (admit : o.Produces p mode except g
   simp only [Array.isEmpty,ControlFlow.same_count shape,empty run special]
   rfl
 
-theorem produced_callback {o : Admission.Origin} (ok : o.Produces raw mode excluded p) (mem : q ∈ p.procs)
+theorem produced_callback {o : Admission.Origin} (ok : o.Produces raw mode p) (mem : q ∈ p.procs)
     (hit : cb ∈ q.decl.callback.toList) :
     Found ((env p q.decl plan).callee cb.1) fun target => cb.2.length = target.params.length := by
   obtain ⟨d,inside,b,resolve,frame⟩ := ok.frame mem

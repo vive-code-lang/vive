@@ -10,9 +10,9 @@ open Vive.Core Admission
 open Diagnostics.Sites (Path)
 variable {o : Admission.Origin}
 
-private theorem inspected (h : o.Produces src mode ex g) (member : d ∈ o.source.procs) :
+private theorem inspected (h : o.Produces src mode g) (member : d ∈ o.source.procs) :
     ∃ b, resolveBody o.source o.scope o.raw.methods d = .ok b ∧
-      ∃ q ∈ o.raw.procs, o.batch.inspect ex (.ok (o.candidate b)) = .ok q := by
+      ∃ q ∈ o.raw.procs, o.batch.inspect (.ok (o.candidate b)) = .ok q := by
   let r := resolveBody o.source o.scope o.raw.methods d
   have present : r.map o.candidate ∈ o.batch.resolved := List.mem_map_of_mem (List.mem_map_of_mem member)
   obtain ⟨q,where_,ok⟩ := Result.mapM_keeps h.bodies present
@@ -20,13 +20,13 @@ private theorem inspected (h : o.Produces src mode ex g) (member : d ∈ o.sourc
   · contradiction
   · exact ⟨_,at_,q,where_,ok⟩
 
-private theorem exported (h : o.Produces src mode ex g) (member : q ∈ o.raw.procs) :
+private theorem exported (h : o.Produces src mode g) (member : q ∈ o.raw.procs) :
     ∃ out ∈ g.procs, undecorated out = undecorated q := by
   apply List.mem_map.mp
   rw [h.image,inherit_undecorated,intern_undecorated]
   exact List.mem_map_of_mem member
 
-theorem published (h : o.Produces src mode ex g) (member : d ∈ o.source.procs) :
+theorem published (h : o.Produces src mode g) (member : d ∈ o.source.procs) :
     ∃ b, resolveBody o.source o.scope o.raw.methods d = .ok b ∧ ∃ q ∈ g.procs, o.Frame q (o.candidate b) := by
   obtain ⟨b,ok,raw,member,done⟩ := inspected h member
   obtain ⟨q,pub,same⟩ := exported h member
@@ -52,7 +52,7 @@ theorem identity {o : Admission.Origin} (s : Path o) (frame : o.Frame q s.candid
   simp only [declaredContract,s.interpreted,Bool.false_eq_true,if_false] at tail_
   exact first.trans tail_
 
-theorem worker (h : o.Produces src mode ex g) (member : d ∈ o.source.procs)
+theorem worker (h : o.Produces src mode g) (member : d ∈ o.source.procs)
     (interpreted : (d.nativeLeaf.isSome || d.isMethod) = false) :
     ∃ s : Path o, s.input = d ∧ ∃ q ∈ g.procs, o.Frame q s.candidate := by
   obtain ⟨b,ok,q,where_,frame⟩ := published h member

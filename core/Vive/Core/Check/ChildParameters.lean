@@ -53,7 +53,7 @@ private theorem declared_regular (rs : List Record) (d : Proc) (good : NoChildre
   rw [first] at good ⊢
   cases args : d.args <;> simp [Admission.contract,Admission.uses,Slot.resolveUses,args] at *; assumption
 
-theorem Admission.prepared_noChildren (done : Admission.prepareBindings p checking {} none excluded = .ok unit) :
+theorem Admission.prepared_noChildren (done : Admission.prepareBindings p checking {} none = .ok unit) :
     ∀ d ∈ unit.checked.procs, NoChildren d.decl := by
   have contracts := Admission.prepared_contracts done
   obtain ⟨bound,got,done⟩ := bind_ok done

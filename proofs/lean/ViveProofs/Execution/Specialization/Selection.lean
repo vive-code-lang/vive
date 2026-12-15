@@ -9,7 +9,7 @@ open Vive.Core Check Result
 
 open Reference
 
-theorem reissued {o : Admission.Origin} (ok : o.Produces src mode except_ p) (source : Batch o.source.procs)
+theorem reissued {o : Admission.Origin} (ok : o.Produces src mode p) (source : Batch o.source.procs)
     (aliases : ∀ d ∈ o.source.procs, Aliases d) : Typed.NoKeys p := by
   intro q mem
   by_cases impl : Typing.body q

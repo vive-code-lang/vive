@@ -22,10 +22,10 @@ theorem issued (source_ : Cost.Cache.Source c b q)
     build (expected (key c b)).project (attributes m) (frame q) = body m := by
   let k := (expected (key c b)).project
   let m := Body.pack (markBody hidden q)
-  have data : attributes m = details b.decl m.decl.isPrivate q.excludesExplicitFault := by
+  have data : attributes m = details b.decl m.decl.isPrivate := by
     rw [←source_.decl];cases hidden <;> rfl
   have decl : restoreLocations k.decl (attributes m) = procedure b.decl := by
-    rw [data];exact restore_decl b.decl _ _
+    rw [data];exact restore_decl b.decl _
   have code : k.code = b.code := rfl
   have assigned : (SSA.build (procedure b.decl) k.code k.signatures).frame = q.code := by
     rw [build_same,code, SSA.build_frame_congr _ _ _ _ _ reads,←source_.graph];rfl

@@ -18,7 +18,7 @@ private theorem payload (source : Line) (eq : source.words = ["fault"]) :
 
 /-- On a body from ordinary admission, each reified fault is the
     one-instruction block of an actual reachable fault before cloning. -/
-theorem reachable {o : Admission.Origin} {i : Nat} (check_ : o.Produces p concrete excluded g)
+theorem reachable {o : Admission.Origin} {i : Nat} (check_ : o.Produces p concrete g)
     (mem : q ∈ g.procs) (made : Clone.Output g named keyName q inst sym out)
     (reifies : Clone.copied (ValueInputs.bodyScope q.decl) = false)
     (hit : out.body[i]? = some line) (words : line.words = ["fault"]) :
@@ -43,7 +43,7 @@ theorem reachable {o : Admission.Origin} {i : Nat} (check_ : o.Produces p concre
   change i - base < 1 at small
   rwa [show i = base by omega]
 
-theorem copy {o : Admission.Origin} (check_ : o.Produces p concrete excluded g)
+theorem copy {o : Admission.Origin} (check_ : o.Produces p concrete g)
     (mem : q ∈ g.procs) (made : Clone.Output g named keyName q inst sym out) :
     Signatures.Retains q.decl out := by
   refine ⟨made.2.1,?_⟩

@@ -16,7 +16,7 @@ def ExitNames (d : Proc) :=
 
 instance : Decidable (ExitNames d) := by unfold ExitNames; infer_instance
 
-theorem ExitNames.produced {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem ExitNames.produced {o : Admission.Origin} (ok : o.Produces input mode p)
     (member : q ∈ p.procs) : ExitNames q.decl := ok.working_exit member
 
 theorem ExitNames.ordinary (values : d.valueInputs = []) (staged : d.stagedResults = []) : ExitNames d := by
@@ -26,7 +26,7 @@ theorem ExitNames.ordinary (values : d.valueInputs = []) (staged : d.stagedResul
 def Names (d : Proc) := ∀ s ∈ d.slots, ∀ n ∈ s.roots,
   (names (ValueInputs.bodyScope d)).idxOf n = (names d).idxOf n
 
-theorem Names.produced {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem Names.produced {o : Admission.Origin} (ok : o.Produces input mode p)
     (member : q ∈ p.procs) : Names q.decl := (ok.scopeNames member).origins
 
 theorem Names.ordinary (value : d.valueInputs = []) (staged : d.stagedResults = []) : Names d := by

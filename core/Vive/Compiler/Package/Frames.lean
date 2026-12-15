@@ -14,11 +14,11 @@ def SavedFrame.open (f : SavedFrame) (decl : Proc) (code : Array Instr) (signatu
   {CheckedProc.ofCode decl code f.unwind f.occupied signatures with implicitForgets := f.forgets}
 
 def SavedFrame.body (frame : SavedFrame) (p : CheckedProc) : Body :=
-  ⟨frame, p.decl, p.code, p.excludesExplicitFault⟩
+  ⟨frame, p.decl, p.code⟩
 
 def Body.pack (p : CheckedProc) : Body := (SavedFrame.capture p).body p
 
 def Body.open (b : Body) (signatures : SSA.Signatures) : CheckedProc :=
-  {b.toSavedFrame.open b.decl b.code signatures with excludesExplicitFault := b.excludesExplicitFault}
+  b.toSavedFrame.open b.decl b.code signatures
 
 end Vive.Compiler.Package

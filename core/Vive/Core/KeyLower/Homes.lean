@@ -41,7 +41,7 @@ theorem free_normal (xs : List Slot) : Free (xs.map Signature.descriptor) ↔ Fr
 
 private theorem uses (xs : List Slot) : Free (xs.map (Slot.resolveUses rs)) ↔ Free xs := free_map _
 
-private theorem args (o : Admission.Origin) (ok : o.Produces program false excluded graph) (member : proc ∈ graph.procs) :
+private theorem args (o : Admission.Origin) (ok : o.Produces program false graph) (member : proc ∈ graph.procs) :
     Free proc.decl.args ∧ (proc.decl.nativeLeaf.isSome → Free proc.decl.locals) := by
   obtain ⟨bound_,made,eq,_⟩ := ok.bound
   have ctx := bound made (by simp)

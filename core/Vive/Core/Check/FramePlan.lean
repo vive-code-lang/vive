@@ -23,7 +23,7 @@ private theorem included {o : Origin} (hit : d ∈ o.source.procs)
   apply List.mem_map.mpr
   exact ⟨.ok b,List.mem_map.mpr ⟨d,hit,ok⟩,rfl⟩
 
-private theorem labels (c : Bodies) (xs : List (Result Body)) (ran : xs.mapM (c.inspect excluded) = .ok ys) :
+private theorem labels (c : Bodies) (xs : List (Result Body)) (ran : xs.mapM c.inspect = .ok ys) :
     (xs.filterMap Except.toOption).map (·.decl.name) = ys.map (·.decl.name) := by
   induction xs generalizing ys with
   | nil => cases Except.ok.inj ran; rfl
@@ -37,7 +37,7 @@ private theorem labels (c : Bodies) (xs : List (Result Body)) (ran : xs.mapM (c.
     have eq := (Bodies.inspection one).1
     simp [Except.toOption,eq,ih done]
 
-private theorem names {o : Origin} (ok : o.Produces src concrete excluded p) :
+private theorem names {o : Origin} (ok : o.Produces src concrete p) :
     (candidates o).map (·.decl.name) = p.procs.map (·.decl.name) := by
   have same := (inherit_undecorated (ByteLiterals.intern o.raw)).trans (intern_undecorated o.raw)
   have eq := congrArg (List.map (fun x : CheckedProc => x.decl.name)) same
@@ -45,7 +45,7 @@ private theorem names {o : Origin} (ok : o.Produces src concrete excluded p) :
   change ((Methods.inheritPromises (ByteLiterals.intern o.raw)).procs.map (·.decl.name)) = o.raw.procs.map (·.decl.name) at eq
   rw [candidates,labels _ _ ok.bodies,ok.image,eq]
 
-private theorem unique_keys {o : Origin} (ok : o.Produces src concrete excluded p) (distinct : (p.procs.map (·.decl.name)).Nodup) :
+private theorem unique_keys {o : Origin} (ok : o.Produces src concrete p) (distinct : (p.procs.map (·.decl.name)).Nodup) :
     ((candidates o).map (·.decl.name)).Nodup := (names ok).symm ▸ distinct
 
 private theorem indexed {o : Origin} (uniq : ((candidates o).map (·.decl.name)).Nodup) (row : b ∈ candidates o) :
@@ -72,7 +72,7 @@ private theorem replacement (old : CallFrame.body? ms d xs = some code) (ys : Ar
   unfold CallFrame.body? at *
   split <;> simp_all
 
-private theorem candidate {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
+private theorem candidate {o : Origin} (ok : o.Produces src concrete p) (uniq : (p.procs.map (·.decl.name)).Nodup)
     (named : p.findProc? n = some q) : ∃ b, o.Frame q b ∧ (keyed o)[n]? = some (b.decl,b.code) := by
   rw [Checked.findProc?_eq] at named
   obtain ⟨d,mem,b,hit,f⟩ := ok.frame (List.mem_of_find?_eq_some named)
@@ -84,7 +84,7 @@ private theorem candidate {o : Origin} (ok : o.Produces src concrete excluded p)
   rw [label] at row
   exact ⟨_,f,row⟩
 
-private theorem origin {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
+private theorem origin {o : Origin} (ok : o.Produces src concrete p) (uniq : (p.procs.map (·.decl.name)).Nodup)
     (named : p.findProc? n = some q) (found : CallFrame.bodies p n = some code) :
     ∃ b, o.Frame q b ∧ lookup o n = some b.code := by
   have allowed : CallFrame.body? p.methods q.decl q.code = some code := by
@@ -101,7 +101,7 @@ private theorem origin {o : Origin} (ok : o.Produces src concrete excluded p) (u
 /-- A validated set transports if the allocation preserved its demanded
     checks on each eligible named body. This includes mutually dependent
     claims and preserves the outcome side of each claim. -/
-theorem Origin.Produces.promise {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
+theorem Origin.Produces.promise {o : Origin} (ok : o.Produces src concrete p) (uniq : (p.procs.map (·.decl.name)).Nodup)
     (decl : d ∈ o.source.procs) (hit : resolveBody o.source o.scope o.raw.methods d = .ok b)
     (ask : CallFrame.formal k ∈ (o.candidate b).needs) (valid : CallFrame.validates p plan) (has : plan.contains k)
     (carry : ∀ key ∈ plan.toList, ∀ q, p.findProc? key.1 = some q → ∀ body, o.Frame q body →
@@ -123,7 +123,7 @@ theorem Origin.Produces.promise {o : Origin} (ok : o.Produces src concrete exclu
   obtain ⟨_,done⟩ := discovery o
   exact Std.HashSet.mem_iff_contains.mp (CallFrame.inferFrom_greatest done demanded good (Std.HashSet.mem_iff_contains.mpr has))
 
-private theorem published {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
+private theorem published {o : Origin} (ok : o.Produces src concrete p) (uniq : (p.procs.map (·.decl.name)).Nodup)
     (hit : (keyed o)[n]? = some (d,code)) :
     ∃ q, p.findProc? n = some q ∧ ∃ raw, o.Frame q raw ∧ raw.decl = d ∧ raw.code = code := by
   have has : n ∈ keyed o := by simpa [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,hit]
@@ -135,7 +135,7 @@ private theorem published {o : Origin} (ok : o.Produces src concrete excluded p)
   obtain ⟨raw,frame,read_⟩ := candidate ok uniq named
   exact ⟨q,named,raw,frame,Prod.mk.inj (Option.some.inj (read_.symm.trans hit))⟩
 
-private theorem allocated {o : Origin} (ok : o.Produces src concrete excluded p) (uniq : (p.procs.map (·.decl.name)).Nodup)
+private theorem allocated {o : Origin} (ok : o.Produces src concrete p) (uniq : (p.procs.map (·.decl.name)).Nodup)
     (found : lookup o n = some xs) :
     ∃ q raw, p.findProc? n = some q ∧ o.Frame q raw ∧ raw.code = xs ∧ CallFrame.bodies p n = some q.code := by
   unfold lookup at found
@@ -166,7 +166,7 @@ def Origin.PreservesPlan (o : Origin) (p : Checked) (plan : CallFrame.Plan) :=
   ∀ key ∈ plan.toList, ∀ q, p.findProc? key.1 = some q → ∀ raw, o.Frame q raw →
     CallFrame.checks (fun _ => some raw.code) plan key → CallFrame.checks (fun _ => some q.code) plan key
 
-theorem Origin.Produces.emitted_plan {o : Origin} (ok : o.Produces src concrete excluded p)
+theorem Origin.Produces.emitted_plan {o : Origin} (ok : o.Produces src concrete p)
     (uniq : (p.procs.map (·.decl.name)).Nodup) (carry : o.PreservesPlan p (o.batch.plan b)) :
     CallFrame.validates p (o.batch.plan b) := by
   apply List.all_eq_true.mpr
@@ -179,7 +179,7 @@ theorem Origin.Produces.emitted_plan {o : Origin} (ok : o.Produces src concrete 
 
 /-- A matching published worker has exactly the code determined by
     the original resolution row and the batch’s signature environment. -/
-theorem Origin.Produces.emitted_code {o : Origin} (ok : o.Produces src concrete excluded p)
+theorem Origin.Produces.emitted_code {o : Origin} (ok : o.Produces src concrete p)
     (uniq : (p.procs.map (·.decl.name)).Nodup) (decl : d ∈ o.source.procs)
     (resolved : resolveBody o.source o.scope o.raw.methods d = .ok b) (frame : o.Frame q (o.candidate b)) :
     ∃ t, p.findProc? q.decl.name = some t ∧ t.code = q.code := by
@@ -191,7 +191,7 @@ theorem Origin.Produces.emitted_code {o : Origin} (ok : o.Produces src concrete 
 
 /-- Every original claim demanded by the emitted body is recovered by
     the full graph’s greatest preservation plan. -/
-theorem Origin.Produces.emitted_promise {o : Origin} (ok : o.Produces src concrete excluded p)
+theorem Origin.Produces.emitted_promise {o : Origin} (ok : o.Produces src concrete p)
     (uniq : (p.procs.map (·.decl.name)).Nodup) (decl : d ∈ o.source.procs)
     (resolved : resolveBody o.source o.scope o.raw.methods d = .ok b) (frame : o.Frame q (o.candidate b))
     (needed : CallFrame.formal k ∈ CallFrame.demands q.code) (present : (o.batch.plan (o.candidate b)).contains k)
@@ -212,7 +212,7 @@ private theorem local_demands (listed : b ∈ candidates o) : b.needs ⊆ CallFr
 
 /-- The first requested formal and each forwarding edge of a
     pre-allocation claim correspond to emitted worker sites. -/
-theorem Origin.Produces.emitted_demand {o : Origin} (ok : o.Produces src concrete excluded p)
+theorem Origin.Produces.emitted_demand {o : Origin} (ok : o.Produces src concrete p)
     (uniq : (p.procs.map (·.decl.name)).Nodup)
     (roots : ∀ q b, o.Frame q b → CallFrame.demands b.code ⊆ CallFrame.demands q.code)
     (edges : ∀ q b, o.Frame q b → ∀ slot, CallFrame.forwards b.code slot ⊆ CallFrame.forwards q.code slot)

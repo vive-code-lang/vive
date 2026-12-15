@@ -164,7 +164,7 @@ abbrev Typed (g : Checked) (root : String) := (∃ n, WellTyped g root n) ∧ (c
 
 theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact g)
     (unique : (g.procs.map (·.decl.name)).Nodup) (reported : g.faultingProcs = .ok names)
-    (supplied : Protocol.Granted g (.ofList names)) (cb : Protocol.Callback.Recorded g)
+    (supplied : Protocol.Granted g (.ofList names)) (cb : Protocol.Callback.Providers g)
     (source : ∀ b ∈ g.procs, body b → WorkerSource g b)
     (entry : g.findProc? root = some q) (impl : body q) : Typed g root := by
   let plan := CallFrame.infer g
@@ -180,7 +180,7 @@ theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact
   have see := Protocol.visits (n:=n) ctx known
   have chosen : Faults.collect g n = .ok n.faulty := run
   obtain ⟨policy,least⟩ := Faults.collected chosen
-  have sub := least _ (Requirements.named_policy reported see cb.providers.calls (cb.visible n))
+  have sub := least _ (Requirements.named_policy reported see cb.calls)
   have permits := r.rights.permits (n:=n) r.layout unique ctx bodies ⟨sub,see,chosen⟩
   have issued : IssuedPolicy g n := ⟨permits,r.shares n see,policy,fun _ => supplied.narrow sub,r.interfaces plan⟩
   obtain ⟨_,cert⟩ := issued.implicit ctx bodies (CallFrame.inferred_valid g) r.records unique ⟨q,entry,impl⟩
@@ -191,7 +191,7 @@ theorem specialized (accepted : Vive.Core.check raw = .ok p) (cb : Protocol.Call
     (entry : g.findProc? root = some q) (impl : body q) : Typed g root := by
   obtain ⟨_,reported,grants⟩ := Protocol.source accepted run
   have meta := (Protocol.Callback.checked accepted cb).selected run
-  have src := selected accepted inputs run meta.providers.calls reported (findDecl?_member entry).1
+  have src := selected accepted inputs run meta.calls reported (findDecl?_member entry).1
   exact src.certified (Packages.WorkerLookup.specialized run) (Packages.Preparation.selected_names run)
     reported grants meta (fun _ mem b => specialized_source (check_published accepted) run mem b) entry impl
 
@@ -275,7 +275,7 @@ theorem forced (src : Vive.Compiler.fromFiles files = .ok p)
   obtain ⟨_,workers,known⟩ := inventory run
   have targets := Preparation.lowered_targets run
   have inputs := IssuedProjection.inputs src
-  have cb := (Protocol.Callback.Lexical.files src).toRecorded
+  have cb := (Protocol.Callback.Lexical.files src).providers
   obtain ⟨_,_,src⟩ := Result.bind_ok src
   obtain ⟨_,_,accepted⟩ := Result.bind_ok src
   have distinct := image.recheck_unique again
@@ -290,7 +290,7 @@ theorem forced (src : Vive.Compiler.fromFiles files = .ok p)
   obtain ⟨sig,mono⟩ := Images.pruned cut (Images.fromSource accepted made again)
   have meta := Protocol.Callback.pruned (Protocol.Callback.rechecked cb made again) cut
   have projected := source_.project pick (IssuedProjection.project_pruned cut distinct) targets known mono sig
-    meta.providers.calls methods workers reported
+    meta.calls methods workers reported
   exact projected.certified known (Preparation.lowered_names run) reported grants meta (fun _ mem b => lowered_source run mem b) entry impl
 
 end IssuedProjection

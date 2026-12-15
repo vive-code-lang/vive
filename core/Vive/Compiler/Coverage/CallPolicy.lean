@@ -16,13 +16,12 @@ private def consequences {p : Checked} {kind : Core.CallPolicy} (plan : Referenc
     | .isolated => ["A reached native call targets an isolated, worker-safe linked import. Reached instructions exclude protocol observations, choices and nonblocking shared destinations"]
     | .concurrent => ["A reached native call targets a threadsafe provider or a worker-safe linked import"]
     | .noFault => []
-  let ordinary := Reference.Provider.Calls.discharges p plan.restrictions
   let independent := kind == .isolated && Reference.Provider.Calls.unlinked p plan.restrictions
-  let names := ["Selection.prefix_","reached_call","provider_granted","unaffected"] ++
-    (if ordinary then ["Selection.ordinary"] else []) ++ (if independent then ["Selection.isolated"] else [])
+  let names := ["Selection.prefix_","reached_call","provider_granted","unaffected","Selection.ordinary"] ++
+    (if independent then ["Selection.isolated"] else [])
   let facts := ["Every active body in a provider-backed Reference prefix retains permission. Its PC belongs to the feasible CFG, and each call is in the dependency inventory with its exact type arguments",
     "Changing provider replies outside the admitted inventory preserves exactly the executions and their outcomes"] ++ specific ++
-    (if ordinary then ["Every completed provider-backed execution of the selected body returns on an ordinary exit"] else []) ++
+    ["Every completed provider-backed execution of the selected body returns on an ordinary exit"] ++
     (if independent then ["For every provider, executions of the selected body correspond exactly to ordinary Reference runs and preserve the whole provider state"] else [])
   (names.map (ns ++ ·),facts)
 

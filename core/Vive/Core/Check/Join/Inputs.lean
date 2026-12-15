@@ -16,7 +16,7 @@ structure Source (g : Env) : Prop where
   fields : ∀ r ∈ g.records, Nominal g.records r
   callee : ∀ {n d}, g.callee n = some d → Signature.Claims (g.withProc d)
 
-theorem Source.produced {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem Source.produced {o : Admission.Origin} (ok : o.Produces input mode p)
     (member : q ∈ p.procs) (local_ : q.LocalBody) : Source (env p q.decl plan) := by
   refine ⟨rfl,ok.claims member,ok.normalized member local_,?_,?_⟩
   · change ∀ r ∈ p.records, Nominal p.records r

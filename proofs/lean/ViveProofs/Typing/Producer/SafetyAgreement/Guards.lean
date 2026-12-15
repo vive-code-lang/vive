@@ -46,7 +46,7 @@ theorem fromFiles {unit : Admission.Prepared} (files_ : Vive.Compiler.fromFiles 
     (targets : Preparation.Targets g) (r : Inference s supplied_ seeds table)
     (vis : Requirements.Visits g n) (chosen : Typing.Faults.collect g n = .ok n.faulty) :
     Guards g r.ctx n := by
-  have parent := (Protocol.Callback.fromFiles files_).providers.calls
+  have parent := (Protocol.Callback.fromFiles files_).calls
   have cb : Requirements.Callbacks g := fun q m=>parent q ((sourceGraph_workers keep).2.2 _ m).1
   obtain ⟨_,_,files_⟩ := Result.bind_ok files_
   obtain ⟨_,_,src⟩ := Result.bind_ok files_

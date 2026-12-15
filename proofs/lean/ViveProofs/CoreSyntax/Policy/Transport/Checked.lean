@@ -55,7 +55,7 @@ theorem Restriction.resources {p : Published o g d} (r : Restriction p pc ln ps)
     Resources r.review.trace.ctx r.review.app ps :=
   (r.review.concrete ((Prod.mk.inj (Prod.mk.inj p.identity).2).2.trans mono)).resources
 
-theorem publish (h : o.Produces src mode ex g) (member : d ∈ o.source.procs) (body : Ordinary d)
+theorem publish (h : o.Produces src mode g) (member : d ∈ o.source.procs) (body : Ordinary d)
     (names : (g.procs.map (·.decl.name)).Nodup) (reviewed : ReviewedProgram g) : Nonempty (Published o g d) := by
   obtain ⟨s,rfl,q,mem,frame⟩ := worker h member body
   have found := findDecl?_named names mem
@@ -63,7 +63,7 @@ theorem publish (h : o.Produces src mode ex g) (member : d ∈ o.source.procs) (
   rw [name] at found
   exact ⟨⟨s,rfl,q,found,frame,reviewed⟩⟩
 
-def Publication (p : Program) (g : Checked) := ∃ o : Admission.Origin, o.Produces p false {} g ∧
+def Publication (p : Program) (g : Checked) := ∃ o : Admission.Origin, o.Produces p false g ∧
   ∀ d ∈ o.source.procs, Ordinary d → Nonempty (Published o g d)
 
 theorem checked (ok : Vive.Core.check src = .ok g) : Publication src g := by

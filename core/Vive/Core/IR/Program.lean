@@ -21,8 +21,6 @@ structure CheckedProc where
   occupancy : Array Occupancy := #[]
   /-- Instructions that implicitly discard a value whose permission depends on type arguments. -/
   implicitForgets : List (Nat × Ty) := []
-  /-- Package admission proved every explicit fault unreachable under the callable's input contract. -/
-  excludesExplicitFault : Bool := false
   deriving Repr, Inhabited
 @[inline] def CheckedProc.unwindAt? (p : CheckedProc) := p.cleanup.at?
 @[inline] def CheckedProc.unwindAt (p : CheckedProc) (pc : Nat) := (p.unwindAt? pc).getD []

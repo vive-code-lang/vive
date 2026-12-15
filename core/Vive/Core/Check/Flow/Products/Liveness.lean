@@ -49,7 +49,7 @@ end Vive.Core.Typing
 
 namespace Vive.Core
 
-private theorem prepared_roles (verified : Admission.prepareBindings input recheck imports memo excluded = .ok unit) :
+private theorem prepared_roles (verified : Admission.prepareBindings input recheck imports memo = .ok unit) :
     Typing.PairRoles unit.checked.records := by
   obtain ⟨_,_,_,_,checked⟩ := Admission.prepared_records verified
   exact Check.declaration_roles checked

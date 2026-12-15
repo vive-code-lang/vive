@@ -39,7 +39,7 @@ def Request.prepare (r : Request) : Result Job := do
 def Job.batch (j : Job) := j.bound.batch j.env
 def Job.saved (j : Job) (cache : Archive) : Saved := savedRows cache j.memoRecords j.program.records
 def Job.memo (j : Job) (cache : Archive) := packageMemo j.issuer (j.saved cache)
-def Job.check (j : Job) (cache : Archive) := j.batch.check j.bound.locals (some (j.memo cache)) {}
+def Job.check (j : Job) (cache : Archive) := j.batch.check j.bound.locals (some (j.memo cache))
 
 theorem binds (p env identity saved) :
     bindBodies p false env (some (packageMemo identity saved)) =

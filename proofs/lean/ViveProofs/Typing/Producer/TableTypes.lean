@@ -184,7 +184,7 @@ private theorem lookup_mem (found : (p : Checked).findProc? n = some q) : q ∈ 
   rw [Checked.findProc?_eq] at found
   exact List.mem_of_find?_eq_some found
 
-theorem requested (ok : o.Produces src concrete exclude p) (req : CallFrame.Requested p k) : Named p k := by
+theorem requested (ok : o.Produces src concrete p) (req : CallFrame.Requested p k) : Named p k := by
   have known {q : CheckedProc} (mem : q ∈ p.procs) : ResolvedCode (env p q.decl {}) q.code :=
     fun site => produced_operator ok mem site
   induction req with
@@ -206,7 +206,7 @@ theorem requested (ok : o.Produces src concrete exclude p) (req : CallFrame.Requ
     cases found
     exact forwarded (known (List.mem_of_find?_eq_some named)) (fun _ h => by rwa [beq_iff_eq.mp h]) next
 
-theorem requested_type (ok : o.Produces src concrete exclude p) (req : CallFrame.Requested p k)
+theorem requested_type (ok : o.Produces src concrete p) (req : CallFrame.Requested p k)
     (lookup : p.findProc? k.1 = some q) : carrier ((env p q.decl plan).ty k.2) := by
   obtain ⟨_,found,yes⟩ := requested ok req
   cases Option.some.inj (found.symm.trans lookup)

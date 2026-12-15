@@ -40,7 +40,7 @@ theorem context (q : CheckedProc) (built_ : q.graph.Generated) (fs : Array (Opti
 
 def All (g : Checked) := ∀ q ∈ g.procs, q.graph.Generated
 
-theorem issued {o : Admission.Origin} (ok : o.Produces p concrete excluded checked) : All checked := by
+theorem issued {o : Admission.Origin} (ok : o.Produces p concrete checked) : All checked := by
   intro q mem
   obtain ⟨_,_,_,_,f⟩ := ok.frame mem
   rw [f.graph]

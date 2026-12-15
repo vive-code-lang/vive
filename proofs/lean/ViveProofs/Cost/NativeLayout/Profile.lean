@@ -26,7 +26,7 @@ theorem Profile.make_iff (h : Profile p.records) (roots : List Ty) :
 theorem Profile.declared (run : Check.checkDeclarations p locals mode = .ok rs) (lex : Separate p.records) : Profile rs :=
   ⟨(Check.records_checked run).admitted,Inline.declarations run,NativeLayout.declared run,lex.perm (Check.declaration_records run)⟩
 
-theorem Profile.prepared (run : Admission.prepareBindings p mode deps memo excluded = .ok unit) (lex : Separate p.records) :
+theorem Profile.prepared (run : Admission.prepareBindings p mode deps memo = .ok unit) (lex : Separate p.records) :
     Profile unit.checked.records := by
   obtain ⟨_,_,same,_,check_⟩ := Admission.prepared_records run
   exact .declared check_ (same.symm ▸ lex)

@@ -62,8 +62,8 @@ private theorem worker (ready : bindBodies p concrete env memo = .ok b) (mem : d
   · exact ok
 
 theorem inspect_iff (ready : bindBodies p concrete env memo = .ok b) (mem : d ∈ b.locals) :
-    Cache.inspect b env none excluded d = .error msg ↔ Rejection b env d msg := by
-  change Diagnostics.Bodies.inspect (b.batch env) (Diagnostics.Cache.calls b env) b.methods excluded d = .error msg ↔ _
+    Cache.inspect b env none d = .error msg ↔ Rejection b env d msg := by
+  change Diagnostics.Bodies.inspect (b.batch env) (Diagnostics.Cache.calls b env) b.methods d = .error msg ↔ _
   rw [Diagnostics.Bodies.inspect_error_iff]
   constructor
   · rintro (err|⟨raw,ok,normal,err⟩)
@@ -79,23 +79,23 @@ theorem inspect_iff (ready : bindBodies p concrete env memo = .ok b) (mem : d �
 
 /-- Complete attribution of the first body diagnostic in fresh
     admission, including the exact failing worklist state. -/
-theorem first (ready : bindBodies p concrete env none = .ok b) (err : Bindings.First b env none excluded i msg) :
+theorem first (ready : bindBodies p concrete env none = .ok b) (err : Bindings.First b env none i msg) :
     ∃ d, b.locals[i]? = some d ∧ Rejection b env d msg := by
   obtain ⟨d,found,failed⟩ := err.item
   exact ⟨d,found,(inspect_iff ready (List.mem_of_getElem? found)).mp failed⟩
 
 theorem preparation (ready : bindBodies p concrete env none = .ok b)
-    (bad : prepareBindings p concrete env none excluded = .error msg) :
-    ∃ i, Bindings.First b env none excluded i msg ∧ ∃ d, b.locals[i]? = some d ∧ Rejection b env d msg := by
-  obtain ⟨i,issued⟩ := (Bindings.bound_error_iff b env none excluded).mp
+    (bad : prepareBindings p concrete env none = .error msg) :
+    ∃ i, Bindings.First b env none i msg ∧ ∃ d, b.locals[i]? = some d ∧ Rejection b env d msg := by
+  obtain ⟨i,issued⟩ := (Bindings.bound_error_iff b env none).mp
     (by simpa [Admission.prepareBindings,ready,bind,Except.bind] using bad)
   exact ⟨i,issued,first ready issued⟩
 
 theorem fromFiles (capture : files.modules = .ok modules) (decls : Vive.Frontend.declarations modules = .ok ds)
     (config : configure ds.program = .ok p) (ready : bindBodies p false {} none = .ok b)
-    (bad : prepareBindings p false {} none {} = .error msg) :
+    (bad : prepareBindings p false {} none = .error msg) :
     Vive.Compiler.fromFiles files configure = .error msg ∧
-      ∃ i, Bindings.First b {} none {} i msg ∧ ∃ d, b.locals[i]? = some d ∧ Rejection b {} d msg := by
+      ∃ i, Bindings.First b {} none i msg ∧ ∃ d, b.locals[i]? = some d ∧ Rejection b {} d msg := by
   obtain ⟨i,issued,body⟩ := preparation ready bad
   exact ⟨Bindings.fromFiles capture decls config ready issued,i,issued,body⟩
 

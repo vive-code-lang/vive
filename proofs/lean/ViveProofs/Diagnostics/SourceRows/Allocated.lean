@@ -100,7 +100,7 @@ theorem allocated (selected : Allocated o q i ins) :
 
 /-- A fault in the published graph has its entire source row in the
     selected input signature before dispatch and call elaboration. -/
-theorem fault {o : Admission.Origin} {pc : Nat} (accepted : o.Produces input concrete excluded graph)
+theorem fault {o : Admission.Origin} {pc : Nat} (accepted : o.Produces input concrete graph)
     (member : q ∈ graph.procs) (at_ : q.code[pc]? = some .fault) :
     ∃ s : Path o, o.Frame q s.candidate ∧ ∃ (idx : Nat) (row : Line),
       s.input.body[idx]? = some row ∧ row.words = ["fault"] ∧ q.decl.body[pc]? = some row := by

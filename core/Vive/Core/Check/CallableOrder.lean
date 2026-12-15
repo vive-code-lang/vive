@@ -20,7 +20,7 @@ theorem map_projection {xs : List α} {ys : List β} {make : α → δ} {f : δ 
 
 theorem batch_contracts (p : Program) (locals : List Proc)
     (done : let b := prepareBodies p locals scope methods imports
-      b.resolved.mapM (b.inspect excluded) = .ok procs) :
+      b.resolved.mapM b.inspect = .ok procs) :
     procs.map (fun q => contract q.decl) = locals.map (declaredContract p.records) := by
   let batch := prepareBodies p locals scope methods imports
   let calls := localCalls p locals scope methods imports
@@ -34,7 +34,7 @@ theorem batch_contracts (p : Program) (locals : List Proc)
   cases eq : resolveBody p calls methods d with
   | error e => simp [process,eq,Bodies.inspect,bind,Except.bind,Except.map] at checked
   | ok b =>
-    change batch.inspect excluded (process d) = .ok q at checked
+    change batch.inspect (process d) = .ok q at checked
     simp only [process,eq] at checked
     have same := (Bodies.inspection checked).1
     rw [same]
@@ -48,7 +48,7 @@ theorem final_contracts (raw : Checked) :
   simp only [List.map_map] at projected
   exact projected
 
-theorem Origin.Produces.contracts {o : Origin} (accepted : o.Produces p concrete excluded checked) :
+theorem Origin.Produces.contracts {o : Origin} (accepted : o.Produces p concrete checked) :
     checked.procs.map (fun q => Admission.contract q.decl) = o.source.procs.map (declaredContract p.records) := by
   rw [accepted.image,final_contracts,← accepted.records]
   exact batch_contracts _ _ accepted.bodies
@@ -60,22 +60,22 @@ private theorem contract_names {procs : List CheckedProc} {locals : List Proc}
   have projected := congrArg (List.map Proc.name) same
   simpa only [List.map_map,Function.comp_def,contract,name] using projected
 
-theorem Origin.Produces.names {o : Origin} (accepted : o.Produces p concrete excluded checked) :
+theorem Origin.Produces.names {o : Origin} (accepted : o.Produces p concrete checked) :
     checked.procs.map (·.decl.name) = o.source.procs.map Proc.name :=
   contract_names accepted.contracts
 
-theorem prepared_contracts (done : prepareBindings p concrete {} none excluded = .ok unit) :
+theorem prepared_contracts (done : prepareBindings p concrete {} none = .ok unit) :
     unit.checked.procs.map (fun q => contract q.decl) = unit.sources.map (declaredContract p.records) := by
   obtain ⟨source,locals,scope,procs,methods,_,_,same,src,headers,_,run,image⟩ := prepared_batch done
   have work : let b := prepareBodies source locals scope methods {}
-      b.resolved.mapM (b.inspect excluded) = .ok procs := by
+      b.resolved.mapM b.inspect = .ok procs := by
     obtain ⟨_,ok,out⟩ := bind_ok run
     obtain ⟨rfl,_⟩ := Prod.mk.inj (Except.ok.inj out)
     exact ok
   rw [image,final_contracts,← same,← src,headers]
   simpa using batch_contracts source locals work
 
-theorem prepared_names (done : prepareBindings p concrete {} none excluded = .ok unit) :
+theorem prepared_names (done : prepareBindings p concrete {} none = .ok unit) :
     unit.checked.procs.map (·.decl.name) = unit.sources.map Proc.name :=
   contract_names (prepared_contracts done)
 

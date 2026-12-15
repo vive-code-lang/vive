@@ -50,17 +50,14 @@ private theorem native (match_ : Matches g s) (mem : q ∈ g.procs)
   exact Bool.false_ne_true (valid.symm.trans cause)
 
 private theorem explicit_ (match_ : Matches g s) (mem : q ∈ g.procs) (local_ : q.LocalBody)
-    (seen : Visited q.code pc) (hit : q.code[pc]? = some .fault) (excluded : q.excludesExplicitFault = false) :
+    (seen : Visited q.code pc) (hit : q.code[pc]? = some .fault) :
     Restricted g s q.decl.name := by
   obtain ⟨b,find,f⟩ := match_ _ mem
   obtain ⟨contains,n⟩ := findDecl?_member find
   obtain ⟨r,_,fetch⟩ := f.scan _ _ seen hit
   change b.code[pc]? = some .fault at fetch
   refine Denied.violation (worker mem) ⟨b,contains,n,fun permitted=>?_⟩
-  have marked := (permitted.2 _ _ (f.local_.mp local_) (f.visit seen) fetch).1
-  change b.excludesExplicitFault = true at marked
-  rw [←f.explicit,excluded] at marked
-  cases marked
+  exact (permitted.2 _ _ (f.local_.mp local_) (f.visit seen) fetch).1
 
 private theorem event {set_ : Typing.Faults.Set} (none_ : keyOperand? ins = none) (caused : (ins.faultArgsWith (fun n _=>set_.contains n)).isSome)
     : ins = .fault ∨ ∃ n ts args ws y z, ins = .step (.call n ts args ws) y z ∧ n ∈ set_ := by
@@ -90,9 +87,9 @@ theorem restricted {unit : Admission.Prepared} (src : Vive.Core.check raw = .ok 
     intro q m pc ins body_ active hit reason
     have local_ : q.LocalBody := by simpa [Typing.body,CheckedProc.LocalBody] using body_
     have live := vis _ m pc local_ active (Array.getElem?_eq_some_iff.mp hit).choose
-    obtain ⟨original,keyless⟩ := (sourceGraph_workers keep).2.2 _ m
+    have keyless := ((sourceGraph_workers keep).2.2 _ m).2
     rcases event (reusable_keys keyless pc _ hit) reason with rfl | ⟨callee,ts,args,ws,y,z,rfl,bad⟩
-    · exact refusal.mpr (explicit_ match_ m local_ live hit (check_visible_faults src n q original pc active hit))
+    · exact refusal.mpr (explicit_ match_ m local_ live hit)
     cases (concrete_calls src keep targets m live hit).2
     exact refusal.mpr (caller match_ sel m (.inl ⟨local_,pc,args,ws,y,z,live,hit⟩) (refusal.mp bad))
   exact fun name h=>refusal.mp ((Typing.Faults.collected chosen).2 _ policy name h)

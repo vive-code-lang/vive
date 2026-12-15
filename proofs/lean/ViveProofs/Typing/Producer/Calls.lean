@@ -35,7 +35,7 @@ private theorem prepared_header {o : Admission.Origin} (s : Path o) (f : o.Frame
 /-- Every invocation held by the actual producer carries a derivation
     of its lexical application against the final caller's physical
     slots, including the dispatch choice and all operand bounds. -/
-theorem prepared_origin {o : Admission.Origin} (made : o.Produces input mode excluded c)
+theorem prepared_origin {o : Admission.Origin} (made : o.Produces input mode c)
     (s : Path o) (f : o.Frame q s.candidate) (hit : s.prepared.callAt pc = some (op,edge)) :
     CallTyping.Origin o.source o.scope o.raw.methods (env c q.decl plan) op := by
   have h := CallTyping.prepared s.prepare (CallTyping.originals s.match_) hit
@@ -47,7 +47,7 @@ theorem prepared_origin {o : Admission.Origin} (made : o.Produces input mode exc
   apply h.origin (g := env c q.decl plan) _ lookup.symm origin.symm params.symm
   simpa [Homes.frame,env] using (cells.symm ▸ (show Homes.cells q.decl <+: Homes.cells q.decl by simp))
 
-private theorem destination {o : Admission.Origin} (made : o.Produces input mode excluded p)
+private theorem destination {o : Admission.Origin} (made : o.Produces input mode p)
     (found : o.scope.names.resolveAt site issuer token = .ok req)
     (choice : CallTyping.Destination o.source ms req rs f ts) :
     ∃ q, p.findProc? f.name = some q ∧ CallTyping.header f = CallTyping.header q.decl := by
@@ -58,7 +58,7 @@ private theorem destination {o : Admission.Origin} (made : o.Produces input mode
 /-- Call operands, including both coordinates of every byte window,
     are well-typed in the final physical frame. The target in the
     public lookup is the one named by the actual issued operation. -/
-theorem prepared_call {o : Admission.Origin} (made : o.Produces input mode excluded c)
+theorem prepared_call {o : Admission.Origin} (made : o.Produces input mode c)
     (s : Path o) (f : o.Frame q s.candidate) (hit : s.prepared.callAt pc = some (op,edge)) :
     HasOperands (env c q.decl plan) op := by
   obtain ⟨⟨issuer,token,req,rs,worker,ts,args,ws,read,target,rfl,app,_⟩,indices⟩ :=

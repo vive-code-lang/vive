@@ -175,7 +175,7 @@ theorem Agrees.from_cells {g : Env} {rs : List Record} {origin : LayoutSite} (lo
   obtain ⟨v,present,rfl⟩ := Option.map_eq_some.mp hit
   exact ⟨(Array.getElem?_eq_some_iff.mp present).1,by simp [Env.ty,Env.slot,present]⟩
 
-theorem produced {o : Admission.Origin} (ok : o.Produces program mode excluded p)
+theorem produced {o : Admission.Origin} (ok : o.Produces program mode p)
     (base : ∀ d ∈ o.source.procs, Valid o.source.records d.layoutSite (cells d))
     (mem : q ∈ p.procs) : Signature.Homes (env p q.decl plan) := by
   obtain ⟨d,member,b,body,same⟩ := ok.frame mem

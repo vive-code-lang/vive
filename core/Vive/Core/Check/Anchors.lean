@@ -103,7 +103,7 @@ end Vive.Core.Check
 
 namespace Vive.Core
 
-theorem Admission.anchors (h : Admission.prepareBindings p recheck imports memo excluded = .ok unit)
+theorem Admission.anchors (h : Admission.prepareBindings p recheck imports memo = .ok unit)
     (member : r ∈ unit.checked.records) : Typing.Anchors r := by
   obtain ⟨_,_,_,_,checks⟩ := Admission.prepared_records h
   exact Check.declaration_anchors checks member

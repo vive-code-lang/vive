@@ -19,7 +19,7 @@ private theorem metadata (hit : contract q = declaredContract rs d) :
     have params := congrArg Proc.params hit
     exact ⟨leaf,method,params⟩
 
-theorem Origin.Produces.method_parameter {o : Origin} (done : o.Produces p concrete excluded checked)
+theorem Origin.Produces.method_parameter {o : Origin} (done : o.Produces p concrete checked)
     (member : q ∈ checked.procs) (leaf : q.decl.nativeLeaf = none) (method : q.decl.isMethod) :
     q.decl.params.isEmpty = false := by
   obtain ⟨d,h,same⟩ := done.contract member
@@ -40,7 +40,7 @@ private theorem from_argument (hit : contract q = declaredContract rs d) (arg : 
   obtain ⟨s,h,rfl⟩ := List.mem_map.mp (keys ▸ arg)
   exact ⟨s,h,rfl⟩
 
-theorem Origin.Produces.source_argument {o : Origin} (done : o.Produces p concrete excluded checked)
+theorem Origin.Produces.source_argument {o : Origin} (done : o.Produces p concrete checked)
     (member : q ∈ checked.procs) (arg : a ∈ q.decl.args) :
     Typing.SlotType p.records q.decl.params a.ty := by
   obtain ⟨d,h,same⟩ := done.contract member
@@ -48,24 +48,24 @@ theorem Origin.Produces.source_argument {o : Origin} (done : o.Produces p concre
   rw [← done.records, (metadata same).2.2,← ty]
   exact Check.declaration_type done.declarations h (List.mem_append_left _ k)
 
-theorem Origin.Produces.lookup {o : Origin} (done : o.Produces p concrete excluded checked) :
+theorem Origin.Produces.lookup {o : Origin} (done : o.Produces p concrete checked) :
     Check.SameLookup p.records checked.records := by
   rw [done.image,Methods.inherit_records,ByteLiterals.intern_records,← done.records]
   exact Check.declaration_lookup done.declarations
 
-theorem Origin.Produces.argument {o : Origin} (done : o.Produces p concrete excluded checked)
+theorem Origin.Produces.argument {o : Origin} (done : o.Produces p concrete checked)
     (member : q ∈ checked.procs) (arg : a ∈ q.decl.args) :
     Typing.SlotType checked.records q.decl.params a.ty := by
   rw [← done.lookup.slot]
   exact done.source_argument member arg
 
-theorem records_distinct (done : prepareBindings p recheck imports memo excluded = .ok unit) :
+theorem records_distinct (done : prepareBindings p recheck imports memo = .ok unit) :
     (unit.checked.records.map Record.name).Nodup := by
   obtain ⟨source,_,_,_,declared⟩ := prepared_records done
   have scope := Check.records_checked declared
   exact (scope.perm.map Record.name).nodup_iff.mpr scope.distinct
 
-theorem nominal_types (done : prepareBindings p recheck imports memo excluded = .ok unit) :
+theorem nominal_types (done : prepareBindings p recheck imports memo = .ok unit) :
     ∀ r ∈ unit.checked.records, Typing.Nominal unit.checked.records r := by
   obtain ⟨_,_,_,_,declared⟩ := prepared_records done
   exact fun _ h => (Check.records_checked declared).nominal h

@@ -52,7 +52,7 @@ theorem routed (route : Route s idx item) (copy : RetainsText item.1) : Ground (
   | placed h => exact placed h copy
   | lifetime _ _ _ _ _ _ _ _ _ h => exact release h
 
-theorem localProc (ok : o.Produces src mode excluded p) (mem : q ∈ p.procs) (ins : q.code[i]? = some item) : Typing.body q := by
+theorem localProc (ok : o.Produces src mode p) (mem : q ∈ p.procs) (ins : q.code[i]? = some item) : Typing.body q := by
   have shape := ViveProofs.Typing.Producer.produced_code ok mem
   unfold ViveProofs.Typing.Producer.CodeShape at shape
   split at shape <;> try assumption
@@ -60,7 +60,7 @@ theorem localProc (ok : o.Produces src mode excluded p) (mem : q ∈ p.procs) (i
   have size := (Array.getElem?_eq_some_iff.mp ins).1
   omega
 
-theorem text (ok : o.Produces src mode excluded p) (mem : q ∈ p.procs) (ins : q.code[i]? = some item)
+theorem text (ok : o.Produces src mode p) (mem : q ∈ p.procs) (ins : q.code[i]? = some item)
     (copy : RetainsText item) : Ground (Visible q.decl) (raw q.decl.body[i]!) := by
   obtain ⟨s,frame,_,line,_,row,route,r,map⟩ := issued ok mem ins
   have copied := original r (map.symm ▸ copy)
@@ -85,7 +85,7 @@ private theorem output (route : Route s idx (pair (.step op y n) line)) (rows : 
   | lifetime _ _ _ _ _ _ _ _ _ h =>
     cases h <;> rfl
 
-theorem allocated (ok : o.Produces src mode excluded p) (mem : q ∈ p.procs)
+theorem allocated (ok : o.Produces src mode p) (mem : q ∈ p.procs)
     (all : ∀ s : Path o, o.Frame q s.candidate → Ready s) : KeyLower.Keyless q := by
   intro i ins hit
   obtain ⟨s,frame,prior,ln,_,_,route,r,rfl⟩ := issued ok mem hit

@@ -14,14 +14,13 @@ variable {f : Method p dst}
 structure Worker (source : Program) (f : Method p dst) where
   isolated : Provider.Calls.Selection p f.name .isolated
   local_ : Provider.Calls.unlinked p isolated.restrictions
-  clear : Provider.Calls.discharges p isolated.restrictions
   frames : FrameOccupancy.Composition.Certificate source p f.name
 
 def worker? (source : Program) (f : Method p dst) : Option (Worker source f) := do
   let s ← Provider.Calls.select? p f.name .isolated
-  if h : Provider.Calls.unlinked p s.restrictions ∧ Provider.Calls.discharges p s.restrictions then
+  if h : Provider.Calls.unlinked p s.restrictions then
     let frames ← (FrameOccupancy.Composition.certify source p f.name).toOption
-    return ⟨s,h.1,h.2,frames⟩
+    return ⟨s,h,frames⟩
   none
 
 theorem Method.selected (f : Method p dst) : p.findProc? f.name = some f.proc := by
@@ -65,7 +64,7 @@ theorem Worker.returns (v : Worker source f) (inputs : Inputs p.records f.proc.d
     ∃ ok slots, stop = .returned ok slots ∧ FrameOccupancy.Composition.Returned f.proc.decl args ok slots := by
   obtain ⟨_,fuel,raw⟩ := v.pure_iff.mp run
   simp only [Invocation,v.plain] at run
-  obtain ⟨ok,slots,rfl⟩ := v.isolated.ordinary f.selected v.clear run
+  obtain ⟨ok,slots,rfl⟩ := v.isolated.ordinary f.selected run
   exact ⟨ok,slots,rfl,FrameOccupancy.Composition.returned v.frames f.selected inputs raw⟩
 
 end Vive.Core.Reference.Library.Dialogue

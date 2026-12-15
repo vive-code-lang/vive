@@ -15,7 +15,7 @@ structure FaultRow (program : Checked) (root : String) (target : CheckedProc) (p
   member : worker ∈ recheck.graph.procs
   retained : Identity worker target
   origin : Admission.Origin
-  accepted : origin.Produces recheck.image.program true recheck.image.excludedFaults recheck.graph
+  accepted : origin.Produces recheck.image.program true recheck.graph
   path : Path origin
   frame : origin.Frame worker path.candidate
   index : Nat

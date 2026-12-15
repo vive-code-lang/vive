@@ -71,13 +71,13 @@ private theorem preserved_header (h : Preserved f q) : header q = header f := ca
 private theorem emitted_header (h : callBoundary q = callBoundary f) : header q = header f := by
   simp only [header,h]
 
-theorem emitted_target {o : Admission.Origin} (made : o.Produces input mode excluded p)
+theorem emitted_target {o : Admission.Origin} (made : o.Produces input mode p)
     (found : Check.findProc o.source n = .ok f) :
     ∃ q, p.findProc? n = some q ∧ header f = header q.decl := by
   obtain ⟨q,read,agree⟩ := made.binds.find found
   exact ⟨q,read,(emitted_header agree).symm⟩
 
-theorem ordinary_target {o : Admission.Origin} (made : o.Produces input mode excluded p)
+theorem ordinary_target {o : Admission.Origin} (made : o.Produces input mode p)
     (found : o.calls.resolveAt site issuer n = .ok f) :
     ∃ q, p.findProc? f.name = some q ∧ header f = header q.decl := by
   obtain ⟨unit,hit,source,scope,_⟩ := made.bound

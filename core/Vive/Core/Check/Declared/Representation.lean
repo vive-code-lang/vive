@@ -194,7 +194,7 @@ theorem Origin.Frame.external {o : Origin} {scope : CallScope} {methods : Method
 private theorem length_eq (same : Signature.frame a = Signature.frame b) : a.locals.length = b.locals.length := by
   simpa only [Signature.locals_size] using congrArg (fun d : Proc => d.locals.length) same
 
-theorem Origin.Produces.source_frame {o : Origin} (ok : o.Produces program mode excluded p) (mem : q ∈ p.procs) :
+theorem Origin.Produces.source_frame {o : Origin} (ok : o.Produces program mode p) (mem : q ∈ p.procs) :
     ∃ d ∈ o.source.procs, d.name = q.decl.name ∧
       (Signature.frame q.decl = Signature.frame d ∨ d.locals.length < q.decl.locals.length) := by
   obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
@@ -210,7 +210,7 @@ theorem Origin.Produces.source_frame {o : Origin} (ok : o.Produces program mode 
   · rw [length_eq shape]
     exact .inr more
 
-theorem Origin.Produces.signature_of_frame {o : Origin} (ok : o.Produces program mode excluded p)
+theorem Origin.Produces.signature_of_frame {o : Origin} (ok : o.Produces program mode p)
     (d : Proc) (member : d ∈ o.source.procs) (equal : Signature.frame target = Signature.frame d)
     (homes : Signature.Homes (env p target plan)) : Signature (env p target plan) := by
   rw [←Signature.homes_frame,equal,Signature.homes_frame] at homes
@@ -221,7 +221,7 @@ theorem Origin.Produces.signature_of_frame {o : Origin} (ok : o.Produces program
   rw [rs] at source_
   exact Check.declaration_signature source_ member homes
 
-theorem Origin.Produces.signature_of_count {o : Origin} (ok : o.Produces program mode excluded p) (mem : q ∈ p.procs)
+theorem Origin.Produces.signature_of_count {o : Origin} (ok : o.Produces program mode p) (mem : q ∈ p.procs)
     (size : ∀ d ∈ o.source.procs, d.name = q.decl.name → q.decl.locals.length ≤ d.locals.length)
     (homes : Signature.Homes (env p q.decl plan)) : Signature (env p q.decl plan) := by
   obtain ⟨d,member,same,frame | growth⟩ := ok.source_frame mem
@@ -266,7 +266,7 @@ theorem issued_signature (checked : checkDeclarations p ds mode = .ok out.record
 
 end Check
 
-theorem Admission.Origin.Produces.claims {o : Admission.Origin} (ok : o.Produces program mode excluded p)
+theorem Admission.Origin.Produces.claims {o : Admission.Origin} (ok : o.Produces program mode p)
     (mem : q ∈ p.procs) : Signature.Claims (env p q.decl plan) := by
   obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
   obtain ⟨ext,xs,head,tail,issue,ct,ls⟩ := resolveBody_issued resolve
@@ -278,7 +278,7 @@ theorem Admission.Origin.Produces.claims {o : Admission.Origin} (ok : o.Produces
   rw [rs] at sources
   exact Check.claims_append sources member xs issued
 
-theorem Admission.Origin.Produces.signature {o : Admission.Origin} (ok : o.Produces program mode excluded p)
+theorem Admission.Origin.Produces.signature {o : Admission.Origin} (ok : o.Produces program mode p)
     (mem : q ∈ p.procs) (homes : Signature.Homes (env p q.decl plan)) : Signature (env p q.decl plan) := by
   obtain ⟨d,member,b,resolve,same⟩ := ok.frame mem
   obtain ⟨extended,xs,head,tail,issued,ct,ls⟩ := resolveBody_issued resolve

@@ -103,7 +103,7 @@ theorem bound (t : Admission.ScopeTrace src false hs memo b) (mem : d ∈ src.pr
 structure Published (input : Program) (g : Checked) (d : Proc) where
   member : d ∈ input.procs
   context : Admission.Origin
-  issued : context.Produces input false {} g
+  issued : context.Produces input false g
   selected : Proc
   linked : Linked d selected
   worker : Transport.Published context g selected

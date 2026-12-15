@@ -62,12 +62,12 @@ theorem bound_records (done : bindBodies p recheck imports memo = .ok bound) :
 
 /-- Recover the exact program and local batch processed by admission,
     including archive contributions if the caller supplied them. -/
-theorem prepared_batch (done : prepareBindings p recheck imports memo excluded = .ok unit) :
+theorem prepared_batch (done : prepareBindings p recheck imports memo = .ok unit) :
     ∃ source locals scope procs methods edits records,
       source.records = p.records ∧ source.procs = unit.sources ∧
       source.procs = locals ++ imports.members.map Member.signature ∧
       Check.checkDeclarations source (some locals) recheck = .ok records ∧
-      (prepareBodies source locals scope methods imports).check locals memo excluded = .ok (procs,unit.rows) ∧
+      (prepareBodies source locals scope methods imports).check locals memo = .ok (procs,unit.rows) ∧
       unit.checked = Methods.inheritPromises (ByteLiterals.intern {
         records, procs := procs ++ imports.members.map Member.checked, methods, residentEdits := edits }) := by
   obtain ⟨bound,ready,ok⟩ := bind_ok done
@@ -76,7 +76,7 @@ theorem prepared_batch (done : prepareBindings p recheck imports memo excluded =
   cases Except.ok.inj finish
   exact ⟨bound.source,bound.locals,bound.calls,procs,bound.methods,_,bound.records,same,rfl,inputs,declared,run,rfl⟩
 
-theorem prepared_records (done : prepareBindings p recheck imports memo excluded = .ok unit) :
+theorem prepared_records (done : prepareBindings p recheck imports memo = .ok unit) :
     ∃ source locals, source.records = p.records ∧ source.procs = unit.sources ∧
       Check.checkDeclarations source (some locals) recheck = .ok unit.checked.records := by
   obtain ⟨source,locals,_,_,_,_,records,same,src,_,declared,_,image⟩ := prepared_batch done
@@ -101,8 +101,8 @@ structure CheckedGraph (unit : Prepared) where
     else safety = unit.checked ∧ visits = instances ∧ sources = unit.sources
   uses : ScalarInputs.checkUses safety sources = .ok ()
 
-theorem checked_graph (done : checkBindings p mode finish imports memo excludes = .ok result)
-    (ready : prepareBindings p mode imports memo excludes = .ok unit) :
+theorem checked_graph (done : checkBindings p mode finish imports memo = .ok result)
+    (ready : prepareBindings p mode imports memo = .ok unit) :
     ∃ (g : CheckedGraph unit) (table : Requirements.Table), Requirements.infer g.safety g.visits imports.requirements = .ok table ∧
       Spawn.check unit.checked = .ok () ∧ Capabilities.check unit.checked = .ok () ∧
       finish unit (if specializes unit.checked then some g.safety else none) table = result := by
@@ -135,8 +135,8 @@ theorem checked_graph (done : checkBindings p mode finish imports memo excludes 
 
 /-- Final validation returns the same prepared unit to its consumer. -/
 theorem prepared_schedule
-    (accepted : checkBindings p rechecking finish imports memo excludes = .ok result) :
-    ∃ unit selected req, prepareBindings p rechecking imports memo excludes = .ok unit ∧
+    (accepted : checkBindings p rechecking finish imports memo = .ok result) :
+    ∃ unit selected req, prepareBindings p rechecking imports memo = .ok unit ∧
       Capabilities.check unit.checked = .ok () ∧
       finish unit selected req = result := by
   obtain ⟨unit,done,_⟩ := bind_ok accepted
@@ -144,13 +144,13 @@ theorem prepared_schedule
   exact ⟨unit,_,_,done,grant,last⟩
 
 theorem prepared_output
-    (accepted : checkBindings p rechecking finish imports memo excludes = .ok result) :
-    ∃ unit selected req, prepareBindings p rechecking imports memo excludes = .ok unit ∧
+    (accepted : checkBindings p rechecking finish imports memo = .ok result) :
+    ∃ unit selected req, prepareBindings p rechecking imports memo = .ok unit ∧
       finish unit selected req = result := by
   obtain ⟨unit,selected,req,done,_,eq⟩ := prepared_schedule accepted
   exact ⟨unit,selected,req,done,eq⟩
 
-theorem records_perm (done : prepareBindings p recheck imports memo excluded = .ok unit) :
+theorem records_perm (done : prepareBindings p recheck imports memo = .ok unit) :
     unit.checked.records.Perm p.records := by
   obtain ⟨_, _, input, _, declared⟩ := prepared_records done
   rw [← input]
@@ -159,13 +159,13 @@ theorem records_perm (done : prepareBindings p recheck imports memo excluded = .
 end Admission
 
 theorem check_prepared (done : check program = .ok checked) :
-    ∃ unit, Admission.prepareBindings program false {} none {} = .ok unit ∧ unit.checked = checked := by
+    ∃ unit, Admission.prepareBindings program false {} none = .ok unit ∧ unit.checked = checked := by
   unfold check withChecked withCheckedBindings at done
   obtain ⟨unit, _, _, read, same⟩ := Admission.prepared_output done
   exact ⟨unit, read, same⟩
 
 theorem KeyLower.ConcreteImage.recheck_prepared (image : KeyLower.ConcreteImage) (done : image.recheck = .ok checked) :
-    ∃ unit, Admission.prepareBindings image.program true {} none image.excludedFaults = .ok unit ∧
+    ∃ unit, Admission.prepareBindings image.program true {} none = .ok unit ∧
       unit.checked = checked := by
   obtain ⟨unit, _, _, read, same⟩ := Admission.prepared_output done
   exact ⟨unit, read, same⟩

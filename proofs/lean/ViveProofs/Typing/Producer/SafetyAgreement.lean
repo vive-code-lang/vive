@@ -70,12 +70,11 @@ private theorem identity (valid : ConcreteCalls p q) (visit : Visited q.code pc)
 structure Frame (q r : CheckedProc) : Prop where
   decl : q.decl = r.decl
   unwind : q.unwindAt = r.unwindAt
-  explicit : q.excludesExplicitFault = r.excludesExplicitFault
   scan : ∀ pc ins, Visited q.code pc → q.code[pc]? = some ins →
     ∃ m : ReadMap, m.Typed q.decl.slots.toArray ∧ r.code[pc]? = some (m.instruction ins)
 
 theorem Frame.bind (valid : ConcreteCalls p q) : Frame q (bindCalls (dispatchFor p (nameInstances p all)) [] q) := by
-  refine ⟨rfl,rfl,rfl,?_⟩
+  refine ⟨rfl,rfl,?_⟩
   intro pc ins live hit
   let dispatch := dispatchFor p (nameInstances p all)
   obtain ⟨m,types,at_⟩ := bindCalls_reads dispatch [] q hit
@@ -101,7 +100,7 @@ private theorem unchanged (ins : Instr) : (ReadMap.mk id id).instruction ins = i
   cases ins <;> simp [ReadMap.instruction,op_]
 
 theorem Frame.identical (q : CheckedProc) : Frame q q := by
-  refine ⟨rfl,rfl,rfl,?_⟩
+  refine ⟨rfl,rfl,?_⟩
   exact fun _ _ _ hit => ⟨⟨id,id⟩,ReadMap.Typed.identity _,by rwa [unchanged]⟩
 
 private theorem lookup {p s : Checked} {q : CheckedProc} (parts : s.procs = p.procs.map (bindCalls d []) ++ more) (has : p.findProc? q.decl.name = some q) :

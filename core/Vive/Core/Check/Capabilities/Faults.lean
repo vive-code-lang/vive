@@ -21,27 +21,24 @@ private theorem needs_visit {ins : Instr} (h : (ins.faultArgsWith policy).isSome
 def visible (q : CheckedProc) :=
   let flow := (ProcFlow.ofCode q.code).toOption
   (!q.decl.callback.isSome || !body q) && Analysis.Indexed.allArray q.code fun pc ins =>
-    !relevant ins || (body q && flow.any (fun f => f.live[pc]?.getD false) &&
-      (!q.excludesExplicitFault || !(ins matches .fault)))
+    !relevant ins || (body q && flow.any (fun f => f.live[pc]?.getD false))
 
 private theorem local_iff : body q ↔ q.LocalBody := by
   simp [body,CheckedProc.LocalBody]
 
 private theorem observes (ok : visible q) (read : q.code[pc]? = some ins) (need : relevant ins) :
-    q.LocalBody ∧ ProcFlow.Visited q.code pc ∧ (ins = .fault → q.excludesExplicitFault = false) := by
+    q.LocalBody ∧ ProcFlow.Visited q.code pc := by
   have all := Analysis.Indexed.allArray_at (Bool.and_eq_true_iff.mp ok).2 read
   simp only [need,Bool.not_true,Bool.false_or,Bool.and_eq_true] at all
-  obtain ⟨⟨local_,reached⟩,safe⟩ := all
-  refine ⟨local_iff.mp local_,?_,?_⟩
-  · cases run : ProcFlow.ofCode q.code
-    · rw [run] at reached
-      contradiction
-    rename_i flow
-    apply ((ProcFlow.mask_exact run).2 pc).mp
-    simp only [run,Except.toOption,Option.any_some] at reached
-    cases h : flow.live[pc]? <;> simp [h] at reached ⊢; assumption
-  intro eq
-  simpa [eq] using safe
+  obtain ⟨local_,reached⟩ := all
+  refine ⟨local_iff.mp local_,?_⟩
+  cases run : ProcFlow.ofCode q.code
+  · rw [run] at reached
+    contradiction
+  rename_i flow
+  apply ((ProcFlow.mask_exact run).2 pc).mp
+  simp only [run,Except.toOption,Option.any_some] at reached
+  cases h : flow.live[pc]? <;> simp [h] at reached ⊢; assumption
 
 private theorem follows {q : CheckedProc} (ok : visible q) (hit : q.decl.callback = some (n,ts)) : q.Invokes n ts := by
   right
@@ -63,8 +60,8 @@ private theorem covers {p : Checked} {c : CallRestrictions} (h : c.Closed .noFau
   intro ins inside fault
   obtain ⟨pc,hi,fetch⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp inside)
   have read : q.code[pc]? = some ins := by simp [hi,fetch]
-  obtain ⟨local_,seen,actual⟩ := observes vis read (needs_visit fault)
-  obtain ⟨_,_,invoked,excluded⟩ := CallPolicy.faulting_callee ok local_ seen read actual fault
+  obtain ⟨local_,seen⟩ := observes vis read (needs_visit fault)
+  obtain ⟨_,_,invoked,excluded⟩ := CallPolicy.faulting_callee ok local_ seen read fault
   exact (allowed invoked (Std.HashSet.mem_iff_contains.mpr excluded)).elim
 
 theorem covers_visible {p : Checked} (ran : p.faultingProcs = .ok names) (mem : q ∈ p.procs) (vis : visible q) :

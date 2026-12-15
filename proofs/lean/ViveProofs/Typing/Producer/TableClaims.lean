@@ -9,7 +9,7 @@ namespace ViveProofs.Typing.Producer.Tables
 open Vive.Core Vive.Core.Admission Vive.Core.Typing
 variable {o : Origin}
 
-private theorem edges (ok : o.Produces src concrete exclude p) (req : CallFrame.Requested p k)
+private theorem edges (ok : o.Produces src concrete p) (req : CallFrame.Requested p k)
     (found : p.findProc? k.1 = some q) (issued : o.Frame q b) :
     CallFrame.edges b.code plan k.2 = CallFrame.edges q.code plan k.2 := by
   funext ⟨pc,side⟩
@@ -22,7 +22,7 @@ private theorem edges (ok : o.Produces src concrete exclude p) (req : CallFrame.
   have index := requested_type (plan:=plan) ok req found
   rw [refusal_eq,Allocation.canTakeFailure_eq,keeps index typed known,keeps index typed known]
 
-theorem checks (ok : o.Produces src concrete exclude p) (req : CallFrame.Requested p (CallFrame.formal k))
+theorem checks (ok : o.Produces src concrete p) (req : CallFrame.Requested p (CallFrame.formal k))
     (found : p.findProc? k.1 = some q) (issued : o.Frame q b) :
     CallFrame.checks (fun _ => some b.code) plan k = CallFrame.checks (fun _ => some q.code) plan k := by
   have same : CallFrame.intact b.code k.2.2 = CallFrame.intact q.code k.2.2 := by
@@ -36,7 +36,7 @@ theorem checks (ok : o.Produces src concrete exclude p) (req : CallFrame.Request
   simp only [CallFrame.formal] at next
   exact CallFrame.checks_congr rfl rfl next same
 
-theorem includes (ok : o.Produces src concrete exclude p) (unique : (p.procs.map (·.decl.name)).Nodup) :
+theorem includes (ok : o.Produces src concrete p) (unique : (p.procs.map (·.decl.name)).Nodup) :
     Supply.Includes (o.batch.plan b).contains (CallFrame.infer p).contains := by
   have carry : o.PreservesPlan p (o.batch.plan b) := by
     intro key member _ found _ issued valid
@@ -46,7 +46,7 @@ theorem includes (ok : o.Produces src concrete exclude p) (unique : (p.procs.map
 
 /-- At a demanded call site, acceptance of a claim in the final
     graph agrees exactly with the decision made during admission. -/
-theorem agreement (ok : o.Produces src concrete exclude p) (unique : (p.procs.map (·.decl.name)).Nodup)
+theorem agreement (ok : o.Produces src concrete p) (unique : (p.procs.map (·.decl.name)).Nodup)
     (decl : signature ∈ o.source.procs) (resolved : resolveBody o.source o.scope o.raw.methods signature = .ok b)
     (ask : CallFrame.formal k ∈ (o.candidate b).needs) :
     (o.batch.plan (o.candidate b)).contains k = (CallFrame.infer p).contains k := by
@@ -63,7 +63,7 @@ def Agrees (code : Array Instr) (a b : CallFrame.Plan) :=
 theorem Agrees.trans (l : Agrees code a b) (r : Agrees code b c) : Agrees code a c :=
   fun k mem => (l k mem).trans (r k mem)
 
-theorem agreed (ok : o.Produces src concrete exclude p) (unique : (p.procs.map (·.decl.name)).Nodup)
+theorem agreed (ok : o.Produces src concrete p) (unique : (p.procs.map (·.decl.name)).Nodup)
     (decl : signature ∈ o.source.procs) (resolved : resolveBody o.source o.scope o.raw.methods signature = .ok b)
     (frame : o.Frame q (o.candidate b)) (sparse : Sparse q.decl) :
     Agrees q.code (o.batch.plan (o.candidate b)) (CallFrame.infer p) := by

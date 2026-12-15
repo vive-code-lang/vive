@@ -37,7 +37,7 @@ theorem needed {o : Origin} (frame : o.Frame q (o.candidate b)) (sparse : Sparse
 
 /-- Any portable plan's requested formal, on either exit, belongs
     to the actual original sparse plan of this resolved body. -/
-theorem promised {o : Origin} (made : o.Produces source concrete exclude p)
+theorem promised {o : Origin} (made : o.Produces source concrete p)
     (unique : (p.procs.map (·.decl.name)).Nodup)
     (decl : signature ∈ o.source.procs) (resolved : resolveBody o.source o.scope o.raw.methods signature = .ok b)
     (frame : o.Frame q (o.candidate b)) (sparse : Sparse q.decl) (proved : Portable p plan)
@@ -49,7 +49,7 @@ theorem promised {o : Origin} (made : o.Produces source concrete exclude p)
   rw [keeps.checks (encodes issued) (allocates issued) (dst := fun _ => some q.code) rfl rfl]
   exact checked_
 
-theorem reached_keys {o : Origin} (made : o.Produces src concrete exclude p)
+theorem reached_keys {o : Origin} (made : o.Produces src concrete p)
     (unique : (p.procs.map (·.decl.name)).Nodup) (b : Body) (k : CallFrame.Claim) (mem : k ∈ (o.batch.plan b).toList) :
     CallFrame.Requested p (CallFrame.formal k) :=
   made.emitted_demand unique (fun _ _ f => by simp [(allocates f).demands])
@@ -58,7 +58,7 @@ theorem reached_keys {o : Origin} (made : o.Produces src concrete exclude p)
 
 /-- Every claim of the pre-allocation plan, including transitively
     demanded formals, belongs to the inferred emitted plan. -/
-theorem emitted_keys {o : Origin} (made : o.Produces src concrete exclude p)
+theorem emitted_keys {o : Origin} (made : o.Produces src concrete p)
     (unique : (p.procs.map (·.decl.name)).Nodup) (carry : o.PreservesPlan p (o.batch.plan b))
     (mem : k ∈ o.batch.plan b) : k ∈ CallFrame.infer p :=
   CallFrame.infer_full.mpr ⟨reached_keys made unique _ _ (Std.HashSet.mem_toList.mpr mem),_,made.emitted_plan unique carry,mem⟩

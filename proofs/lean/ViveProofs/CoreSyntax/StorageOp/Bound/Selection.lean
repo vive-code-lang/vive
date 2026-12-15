@@ -11,9 +11,9 @@ open Prepared (Stages)
 open Ebnf (Reference)
 
 def Inspected (o : Origin) (b : Admission.Body) (q : CheckedProc) :=
-  o.batch.inspect {} (.ok (b.elaborate o.batch.callees o.batch.withoutErr)) = .ok q
+  o.batch.inspect (.ok (b.elaborate o.batch.callees o.batch.withoutErr)) = .ok q
 
-private theorem outcome {o : Origin} (run : o.Produces raw false {} checked) (mem : d ∈ o.source.procs) :
+private theorem outcome {o : Origin} (run : o.Produces raw false checked) (mem : d ∈ o.source.procs) :
     ∃ b q, q ∈ o.raw.procs ∧ resolveBody o.source o.scope o.raw.methods d = .ok b ∧ Inspected o b q := by
   let read := resolveBody o.source o.scope o.raw.methods
   let elaborate := fun v : Result Admission.Body => v.map (Admission.Body.elaborate o.batch.callees o.batch.withoutErr)
@@ -42,7 +42,7 @@ structure Selection (o : Origin) (d : Proc) where
   inspected : Inspected o body output
   candidate : output ∈ o.raw.procs
 
-theorem select {o : Origin} (run : o.Produces raw false {} checked) (mem : d ∈ raw.procs) (src : Ready d)
+theorem select {o : Origin} (run : o.Produces raw false checked) (mem : d ∈ raw.procs) (src : Ready d)
     (plain : d.byteMap = none) : Nonempty (Selection o d) := by
   obtain ⟨unit,bound,eq,_⟩ := run.bound
   obtain ⟨t⟩ := scope_trace bound

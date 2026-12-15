@@ -95,7 +95,7 @@ theorem each (member : b ∈ p.bindings) :
 
 end Provenance
 
-theorem prepared (hit : Admission.prepareBindings p rechecking imports memo excludes = .ok out) :
+theorem prepared (hit : Admission.prepareBindings p rechecking imports memo = .ok out) :
     ∃ b, Admission.bindBodies p rechecking imports memo = .ok b ∧ Provenance p imports.methods b ∧
       out.sourceScope = b.sourceScope ∧ out.sourceMethods = b.sourceMethods ∧ out.checked.methods = b.methods := by
   obtain ⟨b,run,hit⟩ := bind_ok hit

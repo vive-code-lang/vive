@@ -48,7 +48,7 @@ private theorem grouped {as : List α} (f : α → β) : as.zip (as.map f) = as.
   induction as with | nil => rfl | cons x rest ih => simp [ih]
 
 theorem Issued.rows {rows : List Row} {ps : List CheckedProc} (good : Issued memo) (p : Program) (locals : List Proc)
-    (done : (prepareBodies p locals scope methods imports).check locals (some memo) excluded = .ok (ps,rows)) :
+    (done : (prepareBodies p locals scope methods imports).check locals (some memo) = .ok (ps,rows)) :
     rows.map (·.member.signature) = locals ∧ rows.map (·.member.checked) = ps ∧
       ∀ row ∈ rows, Describes p.records row.member := by
   let batch := prepareBodies p locals scope methods imports

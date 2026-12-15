@@ -39,7 +39,7 @@ end Vive.Core.Check.Homes
 namespace Vive.Core
 open Check.Homes Typing
 
-theorem Admission.Origin.Produces.declared {o : Admission.Origin} (ok : o.Produces program mode excluded p)
+theorem Admission.Origin.Produces.declared {o : Admission.Origin} (ok : o.Produces program mode p)
     (initial : mode → Clear program.procs) (mem : q ∈ p.procs) : Signature (env p q.decl plan) := by
   obtain ⟨b,linked,same,_⟩ := ok.bound
   have inputs := Check.Homes.bound linked initial

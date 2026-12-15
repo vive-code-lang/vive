@@ -138,7 +138,7 @@ namespace Vive.Core
 
 def CheckedProc.ofFrame (decl : Proc) (code : Array Instr) (cleanup : Cleanup)
     (occupancy : Array Occupancy := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
-  ⟨decl, SSA.build decl code calls, cleanup, occupancy, [], false⟩
+  ⟨decl, SSA.build decl code calls, cleanup, occupancy, []⟩
 
 def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List Nat) := #[])
     (occupied : Array Nat := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
@@ -148,7 +148,7 @@ def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List 
     Certificates remain indexed by the exact checked procedure they describe. -/
 def CheckedProc.withCode (p : CheckedProc) (code : Array Instr)
     (retained : String → List Nat := fun _ => []) : CheckedProc :=
-  {p with graph := SSA.build p.decl code p.graph.calls retained, excludesExplicitFault := false}
+  {p with graph := SSA.build p.decl code p.graph.calls retained}
 
 /-- Targets that do not execute ISA instructions take the unchanged refusal
     exit. Native optimization keeps the original opaque effect boundary. -/

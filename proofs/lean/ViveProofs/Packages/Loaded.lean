@@ -192,7 +192,7 @@ private theorem flags (pool : Pool) (q : CheckedProc) : localFlags (relocate poo
 
 theorem relocated (kept : Image.Preserved q r) (pool : Pool) :
     Image.Preserved (relocate pool q) (relocate pool r) := by
-  refine ⟨?_,kept.allocation,kept.cleanup,kept.occupied,kept.forgets,kept.faults,?_,?_⟩
+  refine ⟨?_,kept.allocation,kept.cleanup,kept.occupied,kept.forgets,?_,?_⟩
   · simp only [relocate,kept.declaration]
   · rw [sites,sites,kept.sites]
   · rw [flags,flags,kept.flags]

@@ -40,7 +40,7 @@ private theorem prepared {p s : Checked} (loaded : AdmissionInstances.prepare p 
   simp only [List.length_append,List.length_map,len,cnt]
 
 private theorem scanned (g : Admission.CheckedGraph unit)
-    (selected : Admission.prepareBindings raw mode {} none ex = .ok unit) :
+    (selected : Admission.prepareBindings raw mode {} none = .ok unit) :
     ScalarInputs.Scanned g.safety ∧ Includes unit.checked g.safety := by
   have len : unit.checked.procs.length = unit.sources.length :=
     by simpa using congrArg List.length (Admission.prepared_names selected)
@@ -79,8 +79,8 @@ theorem disabled (records : s.records = p.records) (has : Includes p s)
 def AllChecks (unit : Admission.Prepared) :=
   ∃ s visits, Admission.Safety unit s visits ∧ Admission.Authorized s visits [] ∧ ScalarInputs.Scanned s ∧ Includes unit.checked s
 
-private theorem allChecks (accepted : Admission.checkBindings raw mode finish {} none ex = .ok value_)
-    (selected : Admission.prepareBindings raw mode {} none ex = .ok unit) : AllChecks unit := by
+private theorem allChecks (accepted : Admission.checkBindings raw mode finish {} none = .ok value_)
+    (selected : Admission.prepareBindings raw mode {} none = .ok unit) : AllChecks unit := by
   obtain ⟨g,_,done,_⟩ := Admission.checked_graph accepted selected
   exact ⟨_,_,g.selection,g.authorized selected done,scanned g selected⟩
 

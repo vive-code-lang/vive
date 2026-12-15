@@ -28,25 +28,6 @@ theorem no_imports (h : unlinked p r) : Unlinked p r := by
   have outside : r.blocked.contains q.decl.name = false := by simpa [allows,Std.HashSet.mem_iff_contains] using accept
   simp [outside,imported,eq] at got
 
-private def clean (q : CheckedProc) :=
-  !q.excludesExplicitFault || q.reachable.toOption.any (fun rows => rows.all (fun row => !(row.1 matches .fault)))
-
-def discharges (p : Checked) (r : CallRestrictions) :=
-  p.procs.all fun q => r.blocked.contains q.decl.name || clean q
-
-theorem resolved (code : LocalCode p) (h : discharges p r) : Resolved p r := by
-  intro q mem accept claimed pc prior fault
-  have ok := List.all_eq_true.mp h q mem
-  have outside : r.blocked.contains q.decl.name = false := by simpa [allows,Std.HashSet.mem_iff_contains] using accept
-  cases rows : q.reachable with
-  | error e => simp [clean,claimed,outside,rows,Except.toOption] at ok
-  | ok xs =>
-    simp only [outside,Bool.false_or,clean,claimed,Bool.not_true,rows,Except.toOption,Option.any_some] at ok
-    have bound := (Array.getElem?_eq_some_iff.mp fault).1
-    have seen := (CheckedProc.reachable_iff rows).mpr ⟨code _ mem (by omega),prior,fault⟩
-    have impossible := List.all_eq_true.mp ok _ seen
-    cases impossible
-
 structure Selection (p : Checked) (root : String) (policy : CallPolicy) where
   restrictions : CallRestrictions
   derived : p.callRestrictions [] policy = .ok restrictions
@@ -70,15 +51,14 @@ def select? (p : Checked) (root : String) (policy : CallPolicy) : Option (Select
 theorem Selection.prefix_ (s : Selection p root kind) (found : p.findProc? root = some q)
     (path : Prefix p policy oracle q args m h f stack mem k) :
     Active p (allows s.restrictions) f.proc f.pc ∧
-      ∀ ins, f.proc.code[f.pc]? = some ins → Calls.allowed f.proc kind ins :=
+      ∀ ins, f.proc.code[f.pc]? = some ins → Calls.allowed kind ins :=
   ⟨active s.code (policy_closed s.closed) found s.allowed path,
    fun _ atPC => instruction s.code s.closed found s.allowed path atPC⟩
 
 theorem Selection.ordinary (s : Selection p root kind) (found : p.findProc? root = some q)
-    (clear : discharges p s.restrictions)
     (run : Execution p policy oracle (Machine.frame q args) [] m h stop mem k) :
     ∃ ok out, stop = .returned ok out :=
-  ordinary_exit s.code s.closed found s.allowed (resolved s.code clear) run
+  ordinary_exit s.code s.closed found s.allowed run
 
 theorem Selection.isolated (s : Selection p root .isolated) (found : p.findProc? root = some q)
     (plain : unlinked p s.restrictions) :

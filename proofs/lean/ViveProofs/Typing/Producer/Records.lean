@@ -12,7 +12,7 @@ open Vive.Core Vive.Core.Typing
 def Emitted (p : Checked) := ∀ q ∈ p.procs, body q →
   ∃ c t, Issued q c t ∧ Check.SameLookup c.scope.program.records p.records
 
-theorem emits {origin : Admission.Origin} (o : origin.Produces p concrete excluded q) : Emitted q := by
+theorem emits {origin : Admission.Origin} (o : origin.Produces p concrete q) : Emitted q := by
   intro r member impl
   obtain ⟨d,_,b,t,_,sent⟩ := emitted o member impl
   have lookup : Check.SameLookup origin.source.records q.records := by

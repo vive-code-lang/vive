@@ -68,7 +68,7 @@ private theorem Path.release_type (made : o.Frame q s.candidate) (typed : s.lend
       exact LoanLiveness.return_operands (typed source_ rfl)
     · trivial
 
-theorem Route.generated (ok : o.Produces p concrete excluded checked) (made : o.Frame q s.candidate)
+theorem Route.generated (ok : o.Produces p concrete checked) (made : o.Frame q s.candidate)
     (typed : s.lenders (env checked q.decl plan)) (path : Route s i (pair (.step op y n) row)) :
     (HasOperands (env checked q.decl plan) op ∧ OperandScope.Immediate (env checked q.decl plan) op) ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
   cases path with

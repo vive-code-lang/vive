@@ -31,14 +31,14 @@ private def concrete (q : CheckedProc) := q.decl.params = []
 def Available (p : Checked) := ∀ plan key, key ∈ sharedInputs p plan →
   ∃ held, key ∈ held ∧ RetainsAt p (live p) concrete held
 
-private theorem holding {o : Admission.Origin} (made : o.Produces input mode excluded p)
+private theorem holding {o : Admission.Origin} (made : o.Produces input mode p)
     (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w))
     (member : q ∈ p.procs) (mono : concrete q) : ScalarWorker q := by
   refine ⟨fun leaf => made.concrete_body member leaf mono,links _ member,?_,produced_store made member,mono⟩
   intro leaf
   simpa [CodeShape,body,Option.isSome_iff_ne_none.mp leaf] using produced_code made member
 
-theorem available {o : Admission.Origin} (made : o.Produces input mode excluded p)
+theorem available {o : Admission.Origin} (made : o.Produces input mode p)
     (methods : p.methods = []) (scanned : Scanned p) (distinct : (p.procs.map (·.decl.name)).Nodup)
     (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w)) : Available p := by
   intro plan key req

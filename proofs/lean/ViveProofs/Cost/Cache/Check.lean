@@ -41,8 +41,8 @@ theorem map_bind {x : Result α} {f : α → Result β} {g : β → γ} :
 def mark (s : Prepared) := {s with rows := s.rows.map report}
 
 private theorem checked_bound {b : BoundBodies} (h : Authentic (b.batch env) b.locals saved) :
-    (b.check env (some (packageMemo identity saved)) {}).map mark =
-      (b.check env (some (packageMemo identity {})) {}).map mark := by
+    (b.check env (some (packageMemo identity saved))).map mark =
+      (b.check env (some (packageMemo identity {}))).map mark := by
   unfold BoundBodies.check
   rw [map_bind,map_bind]
   apply follow (checked h)
@@ -60,8 +60,8 @@ theorem common {x : Result α} {f g : α → Result β} {see : β → γ}
   | ok a => exact same a rfl
 
 theorem staged (h : ValidAt ctx prev) :
-    (prepareBindings ctx.program false ctx.env (some (ctx.memo prev)) {}).map mark =
-      (prepareBindings ctx.program false ctx.env (some (ctx.memo [])) {}).map mark := by
+    (prepareBindings ctx.program false ctx.env (some (ctx.memo prev))).map mark =
+      (prepareBindings ctx.program false ctx.env (some (ctx.memo []))).map mark := by
   unfold prepareBindings SourceContext.memo
   simp only [memo_nil]
   rw [binds _ _ _ (savedRows prev ctx.memoRecords ctx.program.records)]

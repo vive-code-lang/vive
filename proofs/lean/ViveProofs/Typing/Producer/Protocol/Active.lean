@@ -27,15 +27,15 @@ theorem Active.least (ok : Active p n) :
   obtain ⟨h,least_⟩ := Typing.Faults.collected run
   exact ⟨s,run,h,least_,grant⟩
 
-theorem Receipt.collect (r : Receipt p) (meta : Callback.Recorded p) (seen : Visits p n) : Active p n := by
+theorem Receipt.collect (r : Receipt p) (meta : Callback.Providers p) (seen : Visits p n) : Active p n := by
   obtain ⟨s,run⟩ := Typing.Faults.terminates p n
-  exact ⟨s,run,r.active run seen meta.providers.calls (meta.visible n)⟩
+  exact ⟨s,run,r.active run seen meta.calls⟩
 
 theorem rawActive (cb : Callback.Declared raw.procs) (ok : Vive.Core.check raw = .ok p)
     (sel : p.specializeRoots roots = .ok (g,labels)) (vis : Visits g n) : Active g n :=
   (source ok sel).collect ((Callback.checked ok cb).selected sel) vis
 
-theorem imageActive (meta : Callback.Recorded p) (build_ : ConcreteImage.build p root all reqs = .ok image)
+theorem imageActive (meta : Callback.Providers p) (build_ : ConcreteImage.build p root all reqs = .ok image)
     (accept : image.recheck = .ok out) (vis : Visits out n) : Active out n :=
   (imageGrants build_ accept).collect (Callback.rechecked meta build_ accept) vis
 

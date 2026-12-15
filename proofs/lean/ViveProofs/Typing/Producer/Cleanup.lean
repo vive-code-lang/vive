@@ -37,7 +37,7 @@ theorem Retained.of_staging (valid : ValueInputs.validStaging d) : Retained d :=
 theorem Retained.noStaging (h : d.stagedResults = []) : Retained d :=
   Retained.of_staging (by simp [ValueInputs.validStaging,h])
 
-theorem Retained.produced {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem Retained.produced {o : Admission.Origin} (ok : o.Produces input mode p)
     (member : q ∈ p.procs) : Retained q.decl := Retained.of_staging (ok.scopeNames member).staging
 
 theorem Issued.retained (made : Issued q c t) (same : Retained q.decl) (i : Nat) :

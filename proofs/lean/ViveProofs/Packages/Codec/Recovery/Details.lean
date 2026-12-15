@@ -8,26 +8,25 @@ open Vive.Core
 open Vive.Compiler.Package (Body InputKey)
 open scoped Vive.Compiler.Package.WordCodec
 
-def details (d : Proc) (priv fault : Bool) : Details :=
-  ⟨d.location,d.sourceSlots,priv,fault,d.tabulate.map (·.location),
+def details (d : Proc) (priv : Bool) : Details :=
+  ⟨d.location,d.sourceSlots,priv,d.tabulate.map (·.location),
     (d.args ++ d.locals).map (·.location),d.body.map (·.location)⟩
 
 def Details.encode (d : Details) := Json.arr #[toJson d.location,toJson d.sourceSlots,toJson d.hidden,
-  toJson d.fault,toJson d.table,toJson d.slots,toJson d.sites]
+  toJson d.table,toJson d.slots,toJson d.sites]
 
 theorem Details.read (d : Details) : Details.decode d.encode = .ok d := by
   change (do
     let loc ← fromJson? (toJson d.location)
     let src ← fromJson? (toJson d.sourceSlots)
     let hidden ← fromJson? (toJson d.hidden)
-    let fault ← fromJson? (toJson d.fault)
     let table ← fromJson? (toJson d.table)
     let slots ← fromJson? (toJson d.slots)
     let sites ← fromJson? (toJson d.sites)
-    return Details.mk loc src hidden fault table slots sites) = .ok d
+    return Details.mk loc src hidden table slots sites) = .ok d
   simp only [Roundtrip.restored,bind,Except.bind,pure,Except.pure]
 
-def attributes (b : Body) := details b.decl b.decl.isPrivate b.excludesExplicitFault
+def attributes (b : Body) := details b.decl b.decl.isPrivate
 
 theorem fields {b : Body} (valid : b.details? = some data) : Details.decode data = .ok (attributes b) := by
   have same : data = (attributes b).encode := by
@@ -65,8 +64,8 @@ private theorem restoreTable (t : Option TableSpec) :
 
 /-- Reattach the locations removed by the persistent key. The
     selector receives the exact projected declaration in source order. -/
-theorem restore_decl (d : Proc) (visibility fault : Bool) :
-    restoreLocations (procedure (InputKey.withoutLocations d)) (details d visibility fault) = procedure d := by
+theorem restore_decl (d : Proc) (visibility : Bool) :
+    restoreLocations (procedure (InputKey.withoutLocations d)) (details d visibility) = procedure d := by
   simp only [restoreLocations,procedure,InputKey.withoutLocations,details,List.map_append,List.length_map,
     actual,lines,restoreTable]
   simp [given]

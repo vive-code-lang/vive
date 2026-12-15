@@ -15,7 +15,7 @@ variable {checked : Checked} {o : Admission.Origin} {s : Path o}
 /-- All partitions opened while preparing this body have the
     declared field types and distinct in-bounds slots in its
     published frame. -/
-theorem Path.groups (s : Path o) (ok : o.Produces p concrete excluded checked)
+theorem Path.groups (s : Path o) (ok : o.Produces p concrete checked)
     (made : o.Frame q s.candidate) : Homes.Groups (env checked q.decl plan) s.prepared.places := by
   obtain ⟨src,orig⟩ := Admission.matched_frame s.match_
   have prep := Homes.prepared src orig s.prepare
@@ -33,7 +33,7 @@ theorem Path.groups (s : Path o) (ok : o.Produces p concrete excluded checked)
   apply prep.groups (Homes.Agrees.from_cells lookup pos eq)
   simp [Homes.Groups]
 
-theorem Path.field_operands (ok : o.Produces p concrete excluded checked) (made : o.Frame q s.candidate)
+theorem Path.field_operands (ok : o.Produces p concrete checked) (made : o.Frame q s.candidate)
     (site : s.fromField i (pair (.step op y n) row)) :
     (HasOperands (env checked q.decl plan) op ∧ OperandScope.Immediate (env checked q.decl plan) op) ∨ ∃ (pc yes no : Nat), s.code[pc]? = some (.step op yes no) := by
   obtain generated | lexical := Fields.Origin.operation site

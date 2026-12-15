@@ -58,8 +58,8 @@ theorem CheckedGraph.selection (g : CheckedGraph unit) : Safety unit g.safety g.
   · rw [if_neg ‹_›]
     exact ⟨path.1,path.2.1⟩
 
-theorem checked_inference (ok : checkBindings p mode finish imports memo excludes = .ok result)
-    (chosen : prepareBindings p mode imports memo excludes = .ok unit) :
+theorem checked_inference (ok : checkBindings p mode finish imports memo = .ok result)
+    (chosen : prepareBindings p mode imports memo = .ok unit) :
     ∃ safety visits table, Safety unit safety visits ∧
       Requirements.infer safety visits imports.requirements = .ok table ∧
       finish unit (if specializes unit.checked then some safety else none) table = result := by
@@ -72,15 +72,15 @@ def Authorized (p : Checked) (visits : List ProcInstance) (seed : List Requireme
       Typing.Contracts.Authorizes p.records r.duties)
 
 theorem CheckedGraph.authorized (g : CheckedGraph unit)
-    (chosen : prepareBindings p mode imports memo excludes = .ok unit)
+    (chosen : prepareBindings p mode imports memo = .ok unit)
     (done : Requirements.infer g.safety g.visits imports.requirements = .ok table) :
     Authorized g.safety g.visits imports.requirements := by
   refine ⟨table,done,fun trigger => ?_⟩
   obtain ⟨r⟩ := (Requirements.inference_iff trigger).mp done
   exact ⟨r,r.authorized (by rw [g.selection.records]; exact prepared_nominals chosen)⟩
 
-theorem authorized (ok : checkBindings p mode finish imports memo excludes = .ok result)
-    (chosen : prepareBindings p mode imports memo excludes = .ok unit) :
+theorem authorized (ok : checkBindings p mode finish imports memo = .ok result)
+    (chosen : prepareBindings p mode imports memo = .ok unit) :
     ∃ safety visits, Safety unit safety visits ∧ Authorized safety visits imports.requirements := by
   obtain ⟨g,_,done,_⟩ := checked_graph ok chosen
   exact ⟨_,_,g.selection,g.authorized chosen done⟩

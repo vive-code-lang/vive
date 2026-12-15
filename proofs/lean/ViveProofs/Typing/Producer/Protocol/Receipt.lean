@@ -63,10 +63,10 @@ theorem Granted.narrow (h : Granted p f) (small : ∀ x ∈ f', x ∈ f) : Grant
   exact ⟨held,Typing.Faults.narrower_grants small all⟩
 
 theorem Receipt.active (r : Receipt p) (read_ : Typing.Faults.collect p n = .ok f)
-    (vis : Requirements.Visits p n) (cb : Requirements.Callbacks p) (ex : Requirements.VisibleFaults p n) :
+    (vis : Requirements.Visits p n) (cb : Requirements.Callbacks p) :
     Granted p f := by
   obtain ⟨ns,run,ok⟩ := r
-  exact ok.narrow ((Typing.Faults.collected read_).2 _ (Requirements.named_policy run vis cb ex))
+  exact ok.narrow ((Typing.Faults.collected read_).2 _ (Requirements.named_policy run vis cb))
 
 theorem Receipt.potential (r : Receipt p) (vis : ∀ q ∈ p.procs, visible q) :
     Granted p (Typing.Faults.potential p) := by

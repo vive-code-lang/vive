@@ -94,46 +94,31 @@ end Claim
 theorem built (src : Providers p) (h : ConcreteImage.build p key all needs_ = .ok image) :
     Declared image.program.procs := Claim.built (claim:=.callback) src h
 
-theorem excluded (src : Unsuppressed p) (h : ConcreteImage.build p key all needs_ = .ok image) : image.excludedFaults = {} := by
-  have empty : p.procs.filter (·.excludesExplicitFault) = [] := by
-    simpa only [List.filter_eq_nil_iff,Bool.not_eq_true] using src
-  obtain ⟨_,_,h⟩ := bind_ok h
-  obtain ⟨_,_,h⟩ := bind_ok h
-  cases h
-  have absent (ys : List (ProcInstance × String)) : ys.filterMap (fun _ => (none : Option String)) = [] := by
-    exact List.filterMap_eq_nil_iff.mpr (fun _ _=>rfl)
-  simp [empty,absent]
-
-theorem rechecked (src : Recorded p) (h : ConcreteImage.build p key all needs_ = .ok image)
-    (recheck_ : image.recheck = .ok g) : Recorded g := by
+theorem rechecked (src : Providers p) (h : ConcreteImage.build p key all needs_ = .ok image)
+    (recheck_ : image.recheck = .ok g) : Providers g := by
   obtain ⟨_,made⟩ := image.recheck_bodies recheck_
-  rw [excluded src.faults h] at made
-  exact recorded made (built src.providers h)
+  exact providers made (built src h)
 
-private theorem unchanged (sh : Rescoped a q) (keep : Provider a.decl ∧ a.excludesExplicitFault = false) :
-    Provider q.decl ∧ q.excludesExplicitFault = false := by induction sh <;> assumption
+theorem pruned (src : Providers p) (cut : Pruned p g) : Providers g := by
+  intro q m
+  obtain ⟨w,h,sh⟩ := cut.worker m
+  have same := congrArg (fun w : CheckedProc => Provider w.decl) sh.unhide
+  exact same.mpr (src w h)
 
-theorem pruned (src : Recorded p) (cut : Pruned p g) : Recorded g := by
-  have both q (m : q ∈ g.procs) : Provider q.decl ∧ q.excludesExplicitFault = false := by
-    obtain ⟨_,h,sh⟩ := cut.worker m
-    exact unchanged sh ⟨src.providers _ h,src.faults _ h⟩
-  exact ⟨fun q m => (both q m).1,fun q m => (both q m).2⟩
-
-theorem Recorded.selected (ok : Recorded p) (run : p.specializeRoots roots = .ok (g,labels)) : Recorded g := by
+theorem Providers.selected (ok : Providers p) (run : p.specializeRoots roots = .ok (g,labels)) : Providers g := by
   rcases Images.stages run with empty | ⟨_,use_⟩ | ⟨_,_,_,_,_,build_,check_,cut⟩
-  · constructor <;> simp [Providers,Unsuppressed,empty]
-  · have same := (sourceGraph_workers use_).2.2
-    exact ⟨fun q m=>ok.providers _ (same q m).1,fun q m=>ok.faults _ (same q m).1⟩
+  · simp [Providers,empty]
+  · exact fun q m => ok _ ((sourceGraph_workers use_).2.2 q m).1
   exact pruned (rechecked ok build_ check_) cut
 
 theorem Lexical.rechecked (src : Lexical p) (h : ConcreteImage.build p key all needs_ = .ok image)
     (run : image.recheck = .ok g) : Lexical g := by
   obtain ⟨_,made⟩ := image.recheck_bodies run
-  exact ⟨Callback.rechecked src.toRecorded h run,
+  exact ⟨Callback.rechecked src.providers h run,
     Claim.providers made (Claim.built (claim:=.authored) src.headers h)⟩
 
 theorem Lexical.selected (ok : Lexical p) (run : p.specializeRoots roots = .ok (g,labels)) : Lexical g := by
-  refine ⟨ok.toRecorded.selected run,?_⟩
+  refine ⟨ok.providers.selected run,?_⟩
   rcases Images.stages run with empty | ⟨_,use_⟩ | ⟨_,_,_,_,_,build_,check_,cut⟩
   · simp [empty]
   · exact fun q m=>ok.headers _ ((sourceGraph_workers use_).2.2 q m).1

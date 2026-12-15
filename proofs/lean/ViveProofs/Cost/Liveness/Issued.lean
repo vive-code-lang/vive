@@ -53,7 +53,7 @@ structure Issued (o : Origin) (q : CheckedProc) (b : Body) : Prop where
   width : (incoming o b).width = q.decl.slots.length
   transfers : (incoming o b).transfers ≤ q.code.size + q.decl.slots.length * (q.code.size * 2)
 
-theorem issued {o : Origin} (accepted : o.Produces p concrete excluded out) (local_ : d ∈ o.source.procs)
+theorem issued {o : Origin} (accepted : o.Produces p concrete out) (local_ : d ∈ o.source.procs)
     (ok : Vive.Core.Admission.resolveBody o.source o.scope o.raw.methods d = .ok b)
     (frame : o.Frame q (o.candidate b)) : Issued o q b := by
   let a := incoming o b

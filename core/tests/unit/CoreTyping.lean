@@ -623,7 +623,7 @@ private def privatePositions : Result Bool := do
   let result := {d with stagedResults := ["a"],args := d.args.map fun s =>
     if s.name == "a" then {s with binding := some (.value "a")} else s}
   return [shifted,merged,result].all fun proc =>
-    !(Admission.prepareBindings {procs := [proc]} true {} none {}).isOk
+    !(Admission.prepareBindings {procs := [proc]} true {} none).isOk
 
 #guard privatePositions.toOption == some true
 

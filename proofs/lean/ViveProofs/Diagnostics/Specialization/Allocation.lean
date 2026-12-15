@@ -49,7 +49,7 @@ private theorem seen (route : Route s idx item) (words : raw item.2 = ["fault"])
 /-- The reifier copies the words before an explicit edge on ordinary
     operations. At a site where those words are exactly `fault`, every
     admitted instruction is a fault or an already typed invocation. -/
-theorem allocated {o : Admission.Origin} {i : Nat} (check_ : o.Produces p concrete excluded g)
+theorem allocated {o : Admission.Origin} {i : Nat} (check_ : o.Produces p concrete g)
     (mem : q ∈ g.procs) (op : q.code[i]? = some ins) (read : q.decl.body[i]? = some row)
     (words : raw row = ["fault"]) : FaultOrCall ins := by
   obtain ⟨s,frame,prior,line,_,at_,from_,r,same⟩ := issued check_ mem op

@@ -32,14 +32,14 @@ theorem inventory (ok : bindBodies p concrete deps memo = .ok out) : Inventory p
 
 theorem bound (ok : bindBodies p concrete deps memo = .ok out) : Links p.procs out.locals := (inventory ok).links
 
-theorem supplied {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph) :
+theorem supplied {o : Admission.Origin} (accepted : o.Produces p concrete graph) :
     Inventory p.procs [] o.source.procs := by
   obtain ⟨b,run,src,_⟩ := accepted.bound
   have eq := (bound_records run).2.1
   rw [←src,eq]
   simpa [imports] using inventory run
 
-theorem sources {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph) :
+theorem sources {o : Admission.Origin} (accepted : o.Produces p concrete graph) :
     Links p.procs o.source.procs := (supplied accepted).links
 
 end ViveProofs.Diagnostics.Signatures

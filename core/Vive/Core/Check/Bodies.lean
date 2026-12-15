@@ -347,10 +347,9 @@ def Bodies.admit (c : Bodies) (b : Body) (plan : CallFrame.Plan) : Result Checke
   let (unwind,occupied,implicitForgets) ← Check.flow c.program b.input b.code c.withoutErr plan
   return {(CheckedProc.ofFrame b.decl b.code unwind occupied c.signatures) with implicitForgets}
 
-def Bodies.inspect (c : Bodies) (excluded : Std.HashSet String) (result : Result Body) : Result CheckedProc := do
+def Bodies.inspect (c : Bodies) (result : Result Body) : Result CheckedProc := do
   let b ← result
-  let q ← c.admit b (c.plan b)
-  return {q with excludesExplicitFault := excluded.contains b.decl.name}
+  c.admit b (c.plan b)
 
 /-- Resolve the body before consulting the cache. -/
 def Bodies.cached (c : Bodies) (cache : Memo) (signature : Proc) (result : Result Body) : Result Row := do
@@ -392,9 +391,9 @@ private def wideFrame : Result Body → Bool
   | .error _ => false
   | .ok b => b.decl.slotCount > 64
 
-def Bodies.check (c : Bodies) (locals : List Proc) (memo : Option Memo) (excluded : Std.HashSet String) :
+def Bodies.check (c : Bodies) (locals : List Proc) (memo : Option Memo) :
     Result (List CheckedProc × List Row) := do
-  let some cache := memo | return (← independent c.resolved wideFrame (c.inspect excluded), [])
+  let some cache := memo | return (← independent c.resolved wideFrame c.inspect, [])
   let rows ← independent (locals.zip c.resolved) (fun row => wideFrame row.2)
     fun (signature,result) => c.cached cache signature result
   return (rows.map (·.member.checked),rows)

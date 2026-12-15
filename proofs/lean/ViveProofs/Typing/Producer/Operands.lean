@@ -100,7 +100,7 @@ private theorem tickets (made : o.Frame q s.candidate) (names : Names q.decl) :
   rw [slot_eq,slot_eq,root]
   simp [getElem!_def,cell,name_]
 
-private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate)
+private theorem primitive (ok : o.Produces input mode p) (made : o.Frame q s.candidate)
     (names : Names q.decl) (hit : CoreSyntax.Decode.Primitive s.resolver.program s.resolver.operands words op types table) :
     Qualified (env p q.decl plan) op := by
   have m := matchedScope (p:=p) (plan:=plan) made
@@ -124,7 +124,7 @@ private theorem primitive (ok : o.Produces input mode excluded p) (made : o.Fram
 private theorem choice (flow : CoreSyntax.Decode.Control label words (.step op y n)) : op = .choice := by
   cases flow; rfl
 
-private theorem lexical (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate)
+private theorem lexical (ok : o.Produces input mode p) (made : o.Frame q s.candidate)
     (names : Names q.decl) {pc : Nat}
     (hit : s.code[pc]? = some (.step op y n)) : Qualified (env p q.decl plan) op := by
   obtain ⟨bound,here⟩ := Array.getElem?_eq_some_iff.mp hit
@@ -152,7 +152,7 @@ theorem frame_body (made : o.Frame q s.candidate) : body q := by
   unfold body
   cases native : q.decl.nativeLeaf <;> cases meth : q.decl.isMethod <;> simp [native,meth] at *
 
-theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s.candidate) {pc : Nat}
+theorem raw_operands (ok : o.Produces input mode p) (made : o.Frame q s.candidate) {pc : Nat}
     (hit : s.candidate.code[pc]? = some (.step op y n)) : Qualified (env p q.decl plan) op := by
   have names : Names q.decl := (made.scopeNames ok s.member s.read).origins
   have lenders : s.lenders (env p q.decl plan) := by
@@ -172,7 +172,7 @@ theorem raw_operands (ok : o.Produces input mode excluded p) (made : o.Frame q s
     Immediate copy, comparison and bulk permissions hold everywhere. -/
 def ResolvedCode (g : Env) (code : Array Instr) := ∀ {pc : Nat} {op y n}, code[pc]? = some (.step op y n) → Qualified g op
 
-theorem candidate_operands (ok : o.Produces input mode excluded p) (member : d ∈ o.source.procs)
+theorem candidate_operands (ok : o.Produces input mode p) (member : d ∈ o.source.procs)
     (run : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b) (made : o.Frame q (o.candidate b)) :
     ResolvedCode (env p q.decl plan) (o.candidate b).code := by
   intro pc op yes no hit
@@ -185,7 +185,7 @@ theorem Issued.operands_at {pc : Nat} (made : Issued q c t) (supplied : Resolved
   obtain ⟨out,ran⟩ := (made.recorded.inspection here source).accepted
   exact (supplied source).resolved.check (fun i => (made.ty i).symm) made.args ran
 
-theorem produced_operands (ok : o.Produces input mode excluded p) (member : q ∈ p.procs) (impl : body q) :
+theorem produced_operands (ok : o.Produces input mode p) (member : q ∈ p.procs) (impl : body q) :
     ∃ c t, Issued q c t ∧ ∀ plan, ResolvedCode (env p q.decl plan) c.code := by
   obtain ⟨_,decl,_,t,run,frame,issued_⟩ := emitted_frame ok member impl
   exact ⟨_,_,issued_,fun _ => candidate_operands ok decl run frame⟩
@@ -207,13 +207,13 @@ theorem Issued.resolved (made : Issued q c t) (known : ResolvedCode (env p q.dec
   obtain ⟨orig,source,rfl⟩ := ReadMap.original same target
   exact (known source).remap typed
 
-theorem produced_operator (ok : o.Produces input mode excluded p) (member : q ∈ p.procs) {pc : Nat}
+theorem produced_operator (ok : o.Produces input mode p) (member : q ∈ p.procs) {pc : Nat}
     (hit : q.code[pc]? = some (.step op y n)) : Qualified (env p q.decl plan) op := by
   obtain ⟨s,made⟩ := path ok member hit
   obtain ⟨c,t,sent,known⟩ := produced_operands ok member (frame_body made)
   exact sent.resolved (known plan) hit
 
-theorem produced_permissions (ok : o.Produces input mode excluded p) (member : q ∈ p.procs) {pc : Nat}
+theorem produced_permissions (ok : o.Produces input mode p) (member : q ∈ p.procs) {pc : Nat}
     (hit : q.code[pc]? = some (.step op y n)) (plain : OperandScope.delayed op = false)
     (claim : k ∈ usedBy (env p q.decl plan) op) : Requirements.Valid p.records k.1 k.2 :=
   (produced_operator (plan:=plan) ok member hit).immediate.used plain claim

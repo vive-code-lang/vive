@@ -12,11 +12,8 @@ open Typing
 
 def Callbacks (p : Checked) := ∀ q ∈ p.procs, q.decl.callback.isSome → ¬q.LocalBody
 
-def VisibleFaults (p : Checked) (n : Notes) :=
-  ∀ q ∈ p.procs, ∀ pc, n.active q.decl.name pc → q.code[pc]? = some .fault → q.excludesExplicitFault = false
-
 theorem issued_policy {p : Checked} (read_ : p.callRestrictions [] .noFault = .ok r)
-    (visit : Visits p n) (cb : Callbacks p) (explicit_ : VisibleFaults p n) :
+    (visit : Visits p n) (cb : Callbacks p) :
     Faults.Policy p n r.blocked := by
   have closed := (Checked.restrictions_closed read_).2
   constructor
@@ -38,18 +35,17 @@ theorem issued_policy {p : Checked} (read_ : p.callRestrictions [] .noFault = .o
   obtain ⟨ok,calls,got,free⟩ := closed q h outside
   have local_ : q.LocalBody := by simpa [body,CheckedProc.LocalBody] using declared
   have atPC := visit q h pc local_ active (Array.getElem?_eq_some_iff.mp read).choose
-  have actual (isFault : ins = .fault) := explicit_ q h pc active (isFault ▸ read)
-  obtain ⟨_,_,invoked,excluded⟩ := CallPolicy.faulting_callee ok local_ atPC read actual fault
+  obtain ⟨_,_,invoked,excluded⟩ := CallPolicy.faulting_callee ok local_ atPC read fault
   exact free _ ((CheckedProc.callSites_iff got).mpr invoked) (Std.HashSet.mem_iff_contains.mpr excluded)
 
 theorem named_policy {p : Checked} (reported : p.faultingProcs = .ok names)
-    (visit : Visits p n) (cb : Callbacks p) (explicit_ : VisibleFaults p n) :
+    (visit : Visits p n) (cb : Callbacks p) :
     Faults.Policy p n (.ofList names) := by
   rw [Checked.faultingProcs_eq] at reported
   obtain ⟨r,issued,done⟩ := Result.bind_ok reported
   cases Except.ok.inj done
   rw [←(Checked.restrictions_closed issued).1]
-  exact issued_policy issued visit cb explicit_
+  exact issued_policy issued visit cb
 
 theorem Inference.report (r : Inference p [] seeds table) :
     p.faultingProcs = .ok r.faults.names ∧ r.faults.blocked = .ofList r.faults.names := by
@@ -60,11 +56,11 @@ theorem Inference.report (r : Inference p [] seeds table) :
     Active instructions need only be feasible; syntactically present
     instructions outside the table do not contribute obligations. -/
 theorem Inference.collected (r : Inference p [] seeds table) (plain : p.methods = [])
-    (visit : Visits p n) (cb : Callbacks p) (explicit_ : VisibleFaults p n)
+    (visit : Visits p n) (cb : Callbacks p)
     (growth : Nominals.Admitted p.records) (hdr : ∀ q ∈ p.procs, Header p.records q)
     (chosen : Faults.collect p n = .ok n.faulty) :
     Faults.Policy p n n.faulty ∧ Contracts.Authorizes p.records (Contracts.roots p n declaredUses Typing.needs) := by
   obtain ⟨policy,smallest⟩ := Faults.collected chosen
-  exact ⟨policy,r.authorizes_needs growth hdr visit (r.settled plain (smallest _ (issued_policy r.effects visit cb explicit_)))⟩
+  exact ⟨policy,r.authorizes_needs growth hdr visit (r.settled plain (smallest _ (issued_policy r.effects visit cb)))⟩
 
 end Vive.Core.Requirements

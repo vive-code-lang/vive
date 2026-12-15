@@ -66,7 +66,7 @@ theorem bound_methodNames (done : bindBodies p concrete {} memo = .ok bound) :
     cases Except.ok.inj done
     exact ⟨unique,checked⟩
 
-theorem prepared_methodNames (done : prepareBindings p concrete {} memo excluded = .ok unit) :
+theorem prepared_methodNames (done : prepareBindings p concrete {} memo = .ok unit) :
     unit.sourceMethods.Unique ∧ unit.checked.methods.Unique := by
   obtain ⟨bound,ready,done⟩ := bind_ok done
   obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok done

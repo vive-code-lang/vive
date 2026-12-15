@@ -82,7 +82,7 @@ theorem resolvedPath {o : Admission.Origin} (member : d ∈ o.source.procs)
 
 /-- Every actually allocated instruction has a complete source
     elaboration path. Foreign and method declarations carry no code. -/
-theorem path {i : Nat} (accepted : o.Produces p concrete excluded checked) (member : q ∈ checked.procs)
+theorem path {i : Nat} (accepted : o.Produces p concrete checked) (member : q ∈ checked.procs)
     (present : q.code[i]? = some ins) : ∃ s : Path o, o.Frame q s.candidate := by
   obtain ⟨sig,member,b,read_,h⟩ := accepted.frame member
   rcases resolvedPath member read_ with ⟨no,_⟩|⟨s,rfl⟩

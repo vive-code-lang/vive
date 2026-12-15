@@ -28,12 +28,12 @@ structure Valid (p : Checked) (q : CheckedProc) : Prop where
 
 variable {o : Admission.Origin}
 
-theorem produced_calls (ok : o.Produces source mode excluded p) (mem : q ∈ p.procs) : Calls p q := by
+theorem produced_calls (ok : o.Produces source mode p) (mem : q ∈ p.procs) : Calls p q := by
   intro pc name ts args ws yes no at_
   obtain ⟨f,hit,_⟩ := produced_arity ok mem at_
   rw [hit]; rfl
 
-theorem produced_targets (ok : o.Produces source mode excluded p) (mem : q ∈ p.procs) : Bounded q := by
+theorem produced_targets (ok : o.Produces source mode p) (mem : q ∈ p.procs) : Bounded q := by
   obtain ⟨_,member,b,read_,view⟩ := ok.frame mem
   rcases ControlFlow.candidate ok member read_ with ⟨_,none_⟩ | form
   · have size := ControlFlow.same_count view
@@ -122,7 +122,7 @@ theorem SafetyChecked.gates (h : SafetyChecked p) (mem : q ∈ p.procs) : Gates 
   obtain ⟨_,⟨inferred⟩⟩ := h (enabled mem at_)
   exact inferred.gate_site mem at_
 
-theorem validates (ok : o.Produces source mode excluded p) (safe : SafetyChecked p) (mem : q ∈ p.procs) : Valid p q :=
+theorem validates (ok : o.Produces source mode p) (safe : SafetyChecked p) (mem : q ∈ p.procs) : Valid p q :=
   ⟨produced_calls ok mem,produced_targets ok mem,safe.gates mem⟩
 
 theorem checked_geometry (ok : Vive.Core.check source = .ok p) (ordinary : Admission.Ordinary p) : ∀ q ∈ p.procs, Valid p q := by

@@ -309,14 +309,14 @@ theorem checked (ok : check p = .ok image) (entry : q ∈ image.procs)
     | .initialize =>
       ∃ a v f, Initialization p.records (Admission.contract q.decl) a v f
     | .construct =>
-      ∃ o : Admission.Origin, o.Produces p false {} image ∧
+      ∃ o : Admission.Origin, o.Produces p false image ∧
         ∃ n ts t, Check.findProc o.source n = .ok t ∧ Produced o.source.records (Admission.contract q.decl) t ts
     | .location =>
       Located (Admission.contract q.decl)
     | .layout =>
       ∃ w s a, Measurement (Admission.contract q.decl) w s a
     | .edit =>
-      ∃ o : Admission.Origin, o.Produces p false {} image ∧
+      ∃ o : Admission.Origin, o.Produces p false image ∧
         ∃ n ts t, Check.findProc o.source n = .ok t ∧ Edit (Admission.contract q.decl) t ts
     | .lend address extent => ∃ r ∈ image.records, Contract p.records q.decl r address extent := by
   obtain ⟨o,source⟩ := check_bodies ok

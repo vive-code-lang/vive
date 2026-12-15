@@ -38,7 +38,7 @@ private theorem concrete (t : ScopeTrace p mode {} none b)
   obtain ⟨x,hit,id_,ps⟩ := base_header t resolved
   exact t.retained _ ⟨x,hit,id_,ps.trans empty⟩
 
-theorem retained_parameters {o : Origin} (ok : o.Produces raw mode excludes p)
+theorem retained_parameters {o : Origin} (ok : o.Produces raw mode p)
     (scope : ScopeTrace raw mode {} none b) (source : b.source = o.source)
     (resolved : b.sourceScope.resolveBinding from_ token issuer = .ok d)
     (found : p.findProc? (relocate b d.name) = some q) : q.decl.params = d.params := by
@@ -85,7 +85,7 @@ theorem bound_target (done : bindBodies p mode {} none = .ok b)
   · obtain ⟨_,m,_⟩ := imported
     contradiction
 
-theorem produced_target {o : Origin} (ok : o.Produces raw mode excludes p)
+theorem produced_target {o : Origin} (ok : o.Produces raw mode p)
     (hit : o.raw.methods.target? n ts = some dest) :
     ∃ q, p.findProc? dest = some q ∧ q.decl.params = [] := by
   obtain ⟨b,bound,source,_,methods,_⟩ := ok.bound

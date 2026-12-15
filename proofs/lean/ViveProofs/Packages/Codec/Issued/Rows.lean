@@ -27,7 +27,7 @@ private theorem elaborated {b : Body} (good : Bare b.decl) : Bare (b.elaborate b
   simpa [Body.elaborate,at_] using good
 
 theorem entries {ds : List Proc} {inputs : Imports} {row : Row} (valid : ∀ d ∈ ds, Bare d)
-    (done : (prepareBodies p ds scope methods inputs).check ds (some (packageMemo label saved)) except = .ok (procs,rows))
+    (done : (prepareBodies p ds scope methods inputs).check ds (some (packageMemo label saved)) = .ok (procs,rows))
     (inside : row ∈ rows) : Bare row.member.checked.decl := by
   let batch := prepareBodies p ds scope methods inputs
   let calls := localCalls p ds scope methods inputs

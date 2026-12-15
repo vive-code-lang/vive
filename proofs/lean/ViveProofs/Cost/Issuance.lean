@@ -111,7 +111,7 @@ def CheckedBody (o : Origin) (q : CheckedProc) :=
   ControlFlow.Aligned q.decl q.code ∧ ∃ d ∈ o.source.procs, ∃ b, Vive.Core.Admission.resolveBody o.source o.scope o.raw.methods d = .ok b ∧
     o.Frame q (o.candidate b) ∧ History o q (o.candidate b) ∧ Liveness.Issued o q b
 
-theorem produced {o : Origin} (accepted : o.Produces p concrete excluded out)
+theorem produced {o : Origin} (accepted : o.Produces p concrete out)
     (mem : q ∈ out.procs) (leaf : q.decl.nativeLeaf.isNone) (normal : q.decl.isMethod = false) :
     CheckedBody o q := by
   obtain ⟨d,here,b,run,frame⟩ := accepted.frame mem
@@ -121,32 +121,32 @@ theorem produced {o : Origin} (accepted : o.Produces p concrete excluded out)
     observed frame valid.toGraph (ControlFlow.frame_slots frame) leaf normal,
     Liveness.issued accepted here run frame⟩
 
-def Issued (p : Program) (concrete : Bool) (excluded : Std.HashSet String) (out : Checked) :=
-  ∃ o : Origin, o.Produces p concrete excluded out ∧
+def Issued (p : Program) (concrete : Bool) (out : Checked) :=
+  ∃ o : Origin, o.Produces p concrete out ∧
     ∀ q ∈ out.procs, q.decl.nativeLeaf.isNone → q.decl.isMethod = false → CheckedBody o q
 
 /-- The ordinary production check supplied each executable procedure
     with masks from a bounded worklist. All bounds use the widths and
     control edges of the final issued graph. -/
-theorem checked (ok : Vive.Core.check p = .ok out) : Issued p false {} out := by
+theorem checked (ok : Vive.Core.check p = .ok out) : Issued p false out := by
   obtain ⟨origin,found⟩ := check_bodies ok
   exact ⟨origin,found,fun _ h => produced found h⟩
 
 theorem rechecked {image : KeyLower.ConcreteImage} (ok : image.recheck = .ok out) :
-    Issued image.program true image.excludedFaults out := by
+    Issued image.program true out := by
   obtain ⟨origin,found⟩ := image.recheck_bodies ok
   exact ⟨origin,found,fun _ h => produced found h⟩
 
 theorem fromSource (ok : Vive.Compiler.fromSource text = .ok out) :
     ∃ parsed declarations, Vive.Source.parse text = .ok parsed ∧
-      Vive.Frontend.declarations [parsed] = .ok declarations ∧ Issued declarations.program false {} out := by
+      Vive.Frontend.declarations [parsed] = .ok declarations ∧ Issued declarations.program false out := by
   obtain ⟨source,parse,rest⟩ := Result.bind_ok ok
   obtain ⟨decl,read,done⟩ := Result.bind_ok rest
   exact ⟨source,decl,parse,read,checked done⟩
 
 theorem fromFiles (ok : Vive.Compiler.fromFiles files configure = .ok out) :
     ∃ modules declarations input, files.modules = .ok modules ∧ Vive.Frontend.declarations modules = .ok declarations ∧
-      configure declarations.program = .ok input ∧ Issued input false {} out := by
+      configure declarations.program = .ok input ∧ Issued input false out := by
   obtain ⟨modules,parse,rest⟩ := Result.bind_ok ok
   obtain ⟨decl,read,rest⟩ := Result.bind_ok rest
   obtain ⟨input,bound,done⟩ := Result.bind_ok rest

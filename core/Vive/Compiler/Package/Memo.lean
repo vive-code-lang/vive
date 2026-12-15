@@ -46,12 +46,12 @@ def Saved.catalog (saved : Saved) (rows : List Admission.Row) : RecordTerms := I
 
 /-- Complement of the normalized admission key for a restored source body.
     Frame facts come from the memo. Include locations erased below and the
-    final privacy and fault refinements. Refresh can renumber byte literals. -/
+    final visibility. Refresh can renumber byte literals. -/
 def Body.details? (b : Body) : Option Json := do
   let d := b.decl
   guard (!d.locals.any (·.byteLiteral.isSome))
   return Json.arr #[toJson d.location, toJson d.sourceSlots, toJson d.isPrivate,
-    toJson b.excludesExplicitFault, toJson (d.tabulate.map (·.location)),
+    toJson (d.tabulate.map (·.location)),
     toJson ((d.args ++ d.locals).map (·.location)), toJson (d.body.map (·.location))]
 
 def InputKey.withoutLocations (d : Proc) : Proc :=

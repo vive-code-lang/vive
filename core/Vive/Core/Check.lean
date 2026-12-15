@@ -103,9 +103,8 @@ def Admission.bindBodies (p : Program) (rechecking : Bool)
 def Admission.BoundBodies.batch (b : BoundBodies) (imports : Admission.Imports) :=
   prepareBodies b.source b.locals b.calls b.methods imports
 
-def Admission.BoundBodies.check (b : BoundBodies) (imports : Admission.Imports) (memo : Option Admission.Memo)
-    (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
-  let (procs,rows) ← (b.batch imports).check b.locals memo excludedFaults
+def Admission.BoundBodies.check (b : BoundBodies) (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.Prepared := do
+  let (procs,rows) ← (b.batch imports).check b.locals memo
   let checked := Methods.inheritPromises <| ByteLiterals.intern {
     records := b.records, procs := procs ++ imports.members.map (·.checked),
     methods := b.methods, residentEdits := b.residentEdits ++ imports.residents}
@@ -117,15 +116,13 @@ def Admission.BoundBodies.check (b : BoundBodies) (imports : Admission.Imports) 
     rows,slices⟩
 
 def Admission.prepareBindings (p : Program) (rechecking : Bool)
-    (imports : Admission.Imports) (memo : Option Admission.Memo)
-    (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
-  (← Admission.bindBodies p rechecking imports memo).check imports memo excludedFaults
+    (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.Prepared := do
+  (← Admission.bindBodies p rechecking imports memo).check imports memo
 
 def Admission.checkBindings (p : Program) (rechecking : Bool)
     (finish : Admission.Prepared → Option Checked → Requirements.Table → α)
-    (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none)
-    (excludedFaults : Std.HashSet String := {}) : Result α := do
-  let unit ← Admission.prepareBindings p rechecking imports memo excludedFaults
+    (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none) : Result α := do
+  let unit ← Admission.prepareBindings p rechecking imports memo
   let checked := unit.checked
   let logicalInstances := checked.needsLogicalInstances
   let specialized := checked.methods.preparesInstances || logicalInstances

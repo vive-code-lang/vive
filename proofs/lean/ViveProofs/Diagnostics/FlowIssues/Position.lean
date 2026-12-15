@@ -57,16 +57,16 @@ theorem Rejection.addressed (r : Rejection b env d msg) (made : Signatures.Issue
 /-- Locate the text of the first rejected declaration in the checker
     input, including source headers and rows of imported adapters. -/
 theorem rejected_site (ready : bindBodies p concrete env none = .ok b)
-    (bad : prepareBindings p concrete env none excluded = .error msg) :
-    ∃ i, Bindings.First b env none excluded i msg ∧ ∃ d, b.locals[i]? = some d ∧ Rejection b env d msg ∧
+    (bad : prepareBindings p concrete env none = .error msg) :
+    ∃ i, Bindings.First b env none i msg ∧ ∃ d, b.locals[i]? = some d ∧ Rejection b env d msg ∧
       Addressed (p.procs ++ Signatures.imports env) b env d msg := by
   obtain ⟨i,first,d,hit,why⟩ := preparation ready bad
   exact ⟨i,first,d,hit,why,why.addressed (Signatures.inventory ready d (List.mem_of_getElem? hit))⟩
 
 theorem fromFiles_site (capture : files.modules = .ok modules) (decls : Vive.Frontend.declarations modules = .ok ds)
-    (ready : bindBodies ds.program false {} none = .ok b) (bad : prepareBindings ds.program false {} none {} = .error msg) :
+    (ready : bindBodies ds.program false {} none = .ok b) (bad : prepareBindings ds.program false {} none = .error msg) :
     Vive.Compiler.fromFiles files = .error msg ∧
-      ∃ i, Bindings.First b {} none {} i msg ∧ ∃ d, b.locals[i]? = some d ∧ Rejection b {} d msg ∧
+      ∃ i, Bindings.First b {} none i msg ∧ ∃ d, b.locals[i]? = some d ∧ Rejection b {} d msg ∧
         Addressed ds.program.procs b {} d msg := by
   obtain ⟨i,first,d,hit,why,pos⟩ := rejected_site ready bad
   refine ⟨Bindings.fromFiles capture decls rfl ready first,i,first,d,hit,why,?_⟩

@@ -22,7 +22,7 @@ theorem check_policy (checked : Vive.Core.check input = .ok p) (mono : Monomorph
     (chosen : Faults.collect p n = .ok n.faulty) : IssuedPolicy p n := by
   obtain ⟨_,provided⟩ := check_supplied checked plain uses_ suppliers seen
   exact .of_supplied provided chosen
-    ((Protocol.admitted checked plain).active chosen seen suppliers.callback (check_visible_faults checked n))
+    ((Protocol.admitted checked plain).active chosen seen suppliers.callback)
     (check_shares checked mono plain seen) (fun _ mem => check_interface checked mem _)
 
 /-- With principal bodies available, choose the least policy from those

@@ -20,7 +20,7 @@ def Reifiable (q : CheckedProc) := ∀ bs {pc : Nat} {ins}, q.code[pc]? = some i
   (RetainsText ins → Ground (SpecializedWord q.decl bs) (raw q.decl.body[pc]!)) ∧
   Ordered (SpecializedWord q.decl bs) (bodyScope q.decl) bs ins
 
-theorem reifiable {o : Admission.Origin} (ok : o.Produces src mode excluded p) (mem : q ∈ p.procs) : Reifiable q := by
+theorem reifiable {o : Admission.Origin} (ok : o.Produces src mode p) (mem : q ∈ p.procs) : Reifiable q := by
   intro bs pc ins issued
   constructor
   · exact fun keep => (text ok mem issued keep).mono (fun _ h => h.specialized)

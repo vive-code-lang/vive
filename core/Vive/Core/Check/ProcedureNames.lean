@@ -22,7 +22,7 @@ theorem bound_unique (done : bindBodies p recheck imports memo = .ok bound) :
   rw [t.complete,List.map_append,names,← List.map_append,← order]
   exact facts.unique
 
-theorem prepared_unique (done : prepareBindings p concrete {} none excluded = .ok unit) :
+theorem prepared_unique (done : prepareBindings p concrete {} none = .ok unit) :
     (unit.checked.procs.map (·.decl.name)).Nodup := by
   rw [prepared_names done]
   obtain ⟨bound,ready,done⟩ := bind_ok done

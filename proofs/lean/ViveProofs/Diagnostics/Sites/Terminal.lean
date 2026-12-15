@@ -57,7 +57,7 @@ theorem Route.terminal {s : Path o} (r : Route s index item) (done : terminal it
 /-- Identify the exact resolver PC and body row whose terminal
     instruction appears in a successful checked or rechecked graph.
     Its source tokens distinguish ordinary refusal from a fault. -/
-theorem finished {o : Admission.Origin} {i : Nat} (accepted : o.Produces p concrete excluded checked)
+theorem finished {o : Admission.Origin} {i : Nat} (accepted : o.Produces p concrete checked)
     (member : q ∈ checked.procs) (present : q.code[i]? = some ins) (done : terminal ins = some words) :
     ∃ s : Path o, o.Frame q s.candidate ∧ ∃ (pc : Nat) (row : Line),
       s.resolver.decl.body[pc]? = some row ∧ s.code[pc]? = some ins ∧

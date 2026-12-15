@@ -18,7 +18,7 @@ def Types (rs : List Record) (ps : List String) (ts : List Ty) :=
 def CallbackTypes (p : Checked) :=
   ∀ q ∈ p.procs, ∀ cb ∈ q.decl.callback.toList, Types p.records q.decl.params cb.2
 
-theorem callback_types (ok : o.Produces input mode excluded p) (raw : Claim.foreign.Inputs input.procs) :
+theorem callback_types (ok : o.Produces input mode p) (raw : Claim.foreign.Inputs input.procs) :
     CallbackTypes p := by
   obtain ⟨_,bound,same,_⟩ := ok.bound
   have known := Claim.declarations bound raw
@@ -59,7 +59,7 @@ theorem lexical_callbacks (read : Vive.Compiler.fromFiles files = .ok p) : Callb
   obtain ⟨_,ok⟩ := check_bodies read
   exact callback_types ok (Claim.modules parse)
 
-theorem invoked_types (ok : o.Produces raw mode excluded p) (callbacks : CallbackTypes p)
+theorem invoked_types (ok : o.Produces raw mode p) (callbacks : CallbackTypes p)
     (member : q ∈ p.procs) (call : q.Invokes n ts) : Types p.records q.decl.params ts := by
   rcases call with ⟨_,_,_,_,_,_,_,hit⟩ | ⟨_,cb⟩
   · rcases (produced_operator (plan:={}) ok member hit).resolved with h | bad <;> try contradiction
@@ -75,7 +75,7 @@ theorem Applied.binds (sel : Applied p i) (hit : p.findProc? i.name = some q) :
   cases Option.some.inj (slot.symm.trans hit)
   exact .zip size args
 
-theorem requested_types (ok : o.Produces raw mode excluded p) (callbacks : CallbackTypes p)
+theorem requested_types (ok : o.Produces raw mode p) (callbacks : CallbackTypes p)
     (parent : Applied p i) (site : Requested p i req) : Applied p req := by
   refine ⟨requested_arity ok site,?_⟩
   obtain ⟨q,found,n,ts,call,rfl⟩ := site
@@ -92,14 +92,14 @@ theorem Selects.types (s : Selects entry ts i) (t : Types rs ps ts) : Types rs p
   cases nominal
   assumption
 
-theorem selected_types (ok : o.Produces raw mode excluded p) (known : Applied p req)
+theorem selected_types (ok : o.Produces raw mode p) (known : Applied p req)
     (sel : p.selectMethod req = .ok i) (worker : p.findProc? i.name = some q) : Applied p i := by
   refine ⟨selected_arity ok known.1 sel worker,?_⟩
   rcases chosen (requested sel) with rfl | ⟨_,_,pick⟩
   · exact known.2
   exact pick.types known.2
 
-theorem reached_types (ok : o.Produces raw mode excluded p) (callbacks : CallbackTypes p)
+theorem reached_types (ok : o.Produces raw mode p) (callbacks : CallbackTypes p)
     (run : p.instancesFrom roots = .ok all) (inputs : ∀ i ∈ roots, Applied p i) (visit : Needed p roots i) :
     Applied p i := by
   induction visit with

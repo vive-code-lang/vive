@@ -22,7 +22,7 @@ theorem Arity.agree (left : Arity p i) (right : Arity p j) (name : i.name = j.na
   cases get
   exact a.trans b.symm
 
-theorem requested_arity {o : Admission.Origin} (ok : o.Produces raw mode excludes p)
+theorem requested_arity {o : Admission.Origin} (ok : o.Produces raw mode p)
     (use_ : Requested p src i) : Arity p i := by
   obtain ⟨q,read,n,ts,site,rfl⟩ := use_
   have member := (findDecl?_member read).1
@@ -56,7 +56,7 @@ private theorem supplied_arity {ren : String → String} (offer : Supplies b des
     simp [fixed] at target
     exact ⟨rfl,arity.trans target.symm⟩
 
-theorem selected_arity {o : Admission.Origin} (ok : o.Produces raw mode excluded p)
+theorem selected_arity {o : Admission.Origin} (ok : o.Produces raw mode p)
     (known : Arity p req) (sel : p.selectMethod req = .ok i) (hit : p.findProc? i.name = some worker) : Arity p i := by
   rcases chosen (requested sel) with rfl | ⟨offer,stored,pick⟩
   · exact known
@@ -78,7 +78,7 @@ theorem selected_arity {o : Admission.Origin} (ok : o.Produces raw mode excluded
     exact ⟨worker,hit,by rw [dest]; exact size⟩
   · simp [Published] at imp
 
-theorem reached_arity {o : Admission.Origin} (ok : o.Produces raw mode excluded p)
+theorem reached_arity {o : Admission.Origin} (ok : o.Produces raw mode p)
     (run : p.specializeRoots roots = .ok (g,named)) (visit : Needed p (roots.map Instances.concrete) i) : Arity p i := by
   obtain ⟨q,found,_⟩ := ((native run).resolved.resolved _ (((native run).needed i).mpr visit)).1
   cases visit with

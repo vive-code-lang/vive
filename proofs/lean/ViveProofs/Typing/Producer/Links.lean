@@ -40,7 +40,7 @@ structure Links (p : Checked) (q : CheckedProc) (c : Check.Flow.Config) : Prop w
 
 def Published (p : Checked) := ∀ q ∈ p.procs, body q → ∃ c t, Issued q c t ∧ Links p q c
 
-theorem publishes {o : Admission.Origin} (made : o.Produces source concrete exclude p)
+theorem publishes {o : Admission.Origin} (made : o.Produces source concrete p)
     (names : (p.procs.map (·.decl.name)).Nodup) (methods : p.methods.Unique) : Published p := by
   intro q mem impl
   obtain ⟨d,decl,b,t,resolved,frame,sent⟩ := emitted_frame made mem impl

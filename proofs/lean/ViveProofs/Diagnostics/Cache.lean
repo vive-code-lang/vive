@@ -44,16 +44,16 @@ def body (b : BoundBodies) (env : Imports) (d : Proc) : Result Body :=
   let batch := b.batch env
   (resolveBody b.source (calls b env) b.methods d).map (Body.elaborate batch.callees batch.withoutErr)
 
-def inspect (b : BoundBodies) (env : Imports) (memo : Option Memo) (excluded : Std.HashSet String) (d : Proc) :=
+def inspect (b : BoundBodies) (env : Imports) (memo : Option Memo) (d : Proc) :=
   let batch := b.batch env
   match memo with
-  | none => batch.inspect excluded (body b env d)
+  | none => batch.inspect (body b env d)
   | some cache => (batch.cached cache d (body b env d)).map (fun (r : Admission.Row) => r.member.checked)
 
 /-- Resolution errors reach the body's result under every cache,
     including a cache offering a previous successful procedure. -/
 theorem unmasked (b : BoundBodies) (err : resolveBody b.source (calls b env) b.methods d = .error msg) :
-    inspect b env memo excluded d = .error msg := by
+    inspect b env memo d = .error msg := by
   cases memo <;> simp [inspect,body,err,Admission.Bodies.inspect,Admission.Bodies.cached,Except.map,bind,Except.bind]
 
 private theorem zip (xs : List α) (f : α → β) (g : α → β → Result γ) :
@@ -78,15 +78,15 @@ private theorem members (b : BoundBodies) (env : Imports) (cache : Memo) :
       b.locals.mapM (fun d => (b.batch env).cached cache d (body b env d)) := by
   rw [resolved,zip]
 
-theorem batch_error_iff (b : BoundBodies) (env : Imports) (memo : Option Memo) (excluded : Std.HashSet String) :
-    (b.batch env).check b.locals memo excluded = .error msg ↔ ∃ i, FirstError (inspect b env memo excluded) b.locals i msg := by
+theorem batch_error_iff (b : BoundBodies) (env : Imports) (memo : Option Memo) :
+    (b.batch env).check b.locals memo = .error msg ↔ ∃ i, FirstError (inspect b env memo) b.locals i msg := by
   cases memo with
   | none => exact Bodies.error_iff b.source b.locals b.calls b.methods env
   | some cache =>
     rw [←list_error_iff]
     simp only [Admission.Bodies.check,members]
     let f := fun d => (b.batch env).cached cache d (body b env d)
-    have bound : inspect b env (some cache) excluded = fun d => (f d).map (fun (r : Admission.Row) => r.member.checked) := rfl
+    have bound : inspect b env (some cache) = fun d => (f d).map (fun (r : Admission.Row) => r.member.checked) := rfl
     rw [bound,project]
     cases b.locals.mapM f <;> simp [f,bind,Except.bind,pure,Except.pure,Except.map]
 

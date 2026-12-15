@@ -261,7 +261,7 @@ theorem resolveBody_contract (hit : resolveBody p scope methods d = .ok b) :
     contract b.decl = declaredContract p.records d :=
   (resolveBody_frame hit).1
 
-theorem Origin.Produces.contract {o : Origin} (accepted : o.Produces p concrete excluded checked)
+theorem Origin.Produces.contract {o : Origin} (accepted : o.Produces p concrete checked)
     (hit : q ∈ checked.procs) :
     ∃ d ∈ o.source.procs, Admission.contract q.decl = declaredContract p.records d := by
   obtain ⟨d,member,b,resolve,frame⟩ := accepted.frame hit

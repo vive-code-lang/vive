@@ -34,8 +34,8 @@ end Vive.Core.ScalarInputs
 namespace Vive.Core
 open Result
 
-theorem Admission.validated_positions (prepared : prepareBindings p mode imports memo except = .ok unit)
-    (done : checkBindings p mode finish imports memo except = .ok res) : ScalarInputs.Declared unit.checked := by
+theorem Admission.validated_positions (prepared : prepareBindings p mode imports memo = .ok unit)
+    (done : checkBindings p mode finish imports memo = .ok res) : ScalarInputs.Declared unit.checked := by
   obtain ⟨g,_⟩ := checked_graph done prepared
   have live := ScalarInputs.checked_positions (ScalarInputs.checked_uses g.uses).2
   have path := g.route

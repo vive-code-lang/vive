@@ -73,7 +73,7 @@ theorem row_source {c : Bodies} (got : c.cached (packageMemo label saved) sig (.
   · exact source h
   cases h
   obtain ⟨_,_,rfl⟩ := restore_source old
-  exact ⟨rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl⟩
 
 private theorem examine (c : Bodies) (b : Body) :
     (c.cached (packageMemo identity saved) d (.ok b)).map report =
@@ -125,7 +125,7 @@ def observed (x : List CheckedProc × List Row) :=
 def assemble (xs : List Row) := (xs.map (·.member.checked),xs)
 
 private theorem check_eq (c : Bodies) (memo : Memo) :
-    (c.check locals (some memo) excluded).map observed =
+    (c.check locals (some memo)).map observed =
       ((rows c locals memo).map (List.map report)).map assemble := by
   change ((rows c locals memo).bind (fun rs => .ok (assemble rs))).map _ = _
   cases rows c locals memo with
@@ -133,8 +133,8 @@ private theorem check_eq (c : Bodies) (memo : Memo) :
   | ok rs => simp [assemble,Except.bind,Except.map,observed,List.map_map,report,Function.comp_def]
 
 theorem checked (h : Authentic c locals saved) :
-    (c.check locals (some (packageMemo identity saved)) excluded).map observed =
-      (c.check locals (some (packageMemo identity {})) excluded).map observed := by
+    (c.check locals (some (packageMemo identity saved))).map observed =
+      (c.check locals (some (packageMemo identity {}))).map observed := by
   rw [check_eq,check_eq,batch h]
 
 end ViveProofs.Cost.Cache

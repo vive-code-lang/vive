@@ -84,7 +84,7 @@ private theorem declared_shape (rs : List Record) (d : Proc) :
   unfold Admission.declaredContract
   split <;> exact ⟨rfl,rfl,rfl⟩
 
-theorem issued {o : Admission.Origin} (ok : o.Produces src mode excluded p)
+theorem issued {o : Admission.Origin} (ok : o.Produces src mode p)
     (hit : d ∈ src.procs) (publish : WillPublish name want mode d) :
     ∃ q ∈ p.procs, q.decl.name = name ∧ q.decl.params = [] ∧ q.decl.nativeLeaf = none ∧ ports q.decl = want := by
   obtain ⟨_,run,same,_⟩ := ok.bound

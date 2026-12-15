@@ -260,7 +260,7 @@ theorem bound_private (done : bindBodies p concrete deps memo = .ok bound)
   obtain ⟨_,_,start,attach⟩ := trace.interface
   exact (resolve_private start attach found private_).1
 
-theorem prepared_private (done : prepareBindings p concrete deps memo excluded = .ok unit)
+theorem prepared_private (done : prepareBindings p concrete deps memo = .ok unit)
     (found : unit.sourceScope.resolve origin name kind = .ok q) (private_ : q.isPrivate) :
     q.origin = origin := by
   obtain ⟨bound,ready,done⟩ := bind_ok done
@@ -330,7 +330,7 @@ theorem Admission.ScopeTrace.visible_callee (trace : ScopeTrace p concrete deps 
 
 theorem check_scope (done : check p = .ok graph) :
     ∃ bound unit, bindBodies p false {} none = .ok bound ∧ Nonempty (ScopeTrace p false {} none bound) ∧
-      bound.check {} none {} = .ok unit ∧ unit.checked = graph := by
+      bound.check {} none = .ok unit ∧ unit.checked = graph := by
   obtain ⟨unit,prep,graphEq⟩ := check_prepared done
   obtain ⟨bound,ready,out⟩ := Result.bind_ok prep
   exact ⟨bound,unit,ready,scope_trace ready,out,graphEq⟩

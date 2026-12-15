@@ -18,7 +18,7 @@ theorem admitted (ok : checkDecl p d mode = .ok ()) (leaf : d.nativeLeaf = some 
   repeat' obtain ⟨_,header,ok⟩ := Vive.Core.Result.bind_ok ok
   exact header
 
-theorem source_contract {o : Origin} (ok : o.Produces p mode excluded image) (entry : q ∈ image.procs)
+theorem source_contract {o : Origin} (ok : o.Produces p mode image) (entry : q ∈ image.procs)
     (selected : q.decl.nativeLeaf = some (.assembly vs)) :
     ∃ d ∈ o.source.procs, d.nativeLeaf = some (.assembly vs) ∧ Admitted d p.records vs ∧ contract q.decl = contract d := by
   obtain ⟨d,mem,eq⟩ := ok.contract entry
@@ -34,7 +34,7 @@ theorem source_contract {o : Origin} (ok : o.Produces p mode excluded image) (en
   rw [←ok.records]
   exact admitted (local_decl (declaration_local ok.declarations mem)).1 raw
 
-theorem produced {o : Origin} (ok : o.Produces p mode excluded image) (entry : q ∈ image.procs)
+theorem produced {o : Origin} (ok : o.Produces p mode image) (entry : q ∈ image.procs)
     (selected : q.decl.nativeLeaf = some (.assembly vs)) : Interface q.decl vs := by
   obtain ⟨d,_,_,valid,eq⟩ := source_contract ok entry selected
   change Interface (contract q.decl) vs

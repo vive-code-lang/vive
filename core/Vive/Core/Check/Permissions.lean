@@ -68,21 +68,7 @@ private theorem local_frame {d : Proc} (body_ : d.nativeLeaf = none ∧ d.isMeth
   simp only [Proc.slots,args,stored,List.forall_mem_append,List.forall_mem_map]
   exact ⟨fun _ _ => rfl,fun _ _ => rfl⟩
 
-theorem Origin.Produces.excluded {o : Origin} (ok : o.Produces p c seen checked) (h : q ∈ checked.procs) :
-    q.excludesExplicitFault = seen.contains q.decl.name := by
-  obtain ⟨raw,m,same⟩ := ok.raw_member h
-  obtain ⟨_,_,b,_,read_⟩ := ok.procedure m
-  have rel := (Bodies.inspection read_).1
-  obtain ⟨_,e,read_⟩ := Result.bind_ok read_
-  cases Except.ok.inj e
-  obtain ⟨_,_,out⟩ := Result.bind_ok read_
-  have leaf := congrArg CheckedProc.excludesExplicitFault same.symm
-  have name := congrArg (fun x : CheckedProc => x.decl.name) same.symm
-  change q.excludesExplicitFault = raw.excludesExplicitFault at leaf
-  change q.decl.name = raw.decl.name at name
-  rw [leaf,name,rel,←Except.ok.inj out]
-
-theorem Origin.Produces.normalized {o : Origin} (ok : o.Produces p c seen checked) (member : q ∈ checked.procs) (body_ : q.LocalBody) :
+theorem Origin.Produces.normalized {o : Origin} (ok : o.Produces p c checked) (member : q ∈ checked.procs) (body_ : q.LocalBody) :
     ∀ s ∈ q.decl.slots, Normalized checked.records s := by
   obtain ⟨_,_,b,hit,f⟩ := ok.frame member
   obtain ⟨initial,_,_,_,_,args,locals⟩ := resolveBody_issued hit
@@ -99,7 +85,7 @@ theorem Origin.Produces.normalized {o : Origin} (ok : o.Produces p c seen checke
   rw [eq]
   exact fun s has => Normalized.reorder lookup ((before q.decl).mp normalized s has)
 
-theorem Origin.Produces.retains {o : Origin} (ok : o.Produces p c seen checked) (member : q ∈ checked.procs) (body_ : q.LocalBody) :
+theorem Origin.Produces.retains {o : Origin} (ok : o.Produces p c checked) (member : q ∈ checked.procs) (body_ : q.LocalBody) :
     ∀ s ∈ q.decl.slots, Retains checked.records s := fun s mem => (ok.normalized member body_ s mem).retains
 end Admission
 namespace Requirements
@@ -120,7 +106,7 @@ theorem External.local_ (body_ : ∀ q ∈ p.procs, q.LocalBody ∧ q.decl.callb
   rw [(body_ q h).2.1] at callback
   contradiction
 
-theorem External.headers (inputs : External p) (src : Admission.Origin.Produces o raw concrete excluded p) :
+theorem External.headers (inputs : External p) (src : Admission.Origin.Produces o raw concrete p) :
     ∀ q ∈ p.procs, Header p.records q := by
   intro q mem
   refine ⟨?_,inputs.transport q mem⟩
@@ -137,11 +123,11 @@ structure Supplied (p : Checked) (n : Notes) (names : List String) : Prop where
     Contracts.Authorizes p.records (Contracts.roots p {n with faulty := s} declaredUses Typing.needs)
 
 theorem Inference.supplied (r : Inference p [] seeds table) (plain : p.methods = []) (vis : Visits p n)
-    (cb : Callbacks p) (visible : VisibleFaults p n)
+    (cb : Callbacks p)
     (growth : Nominals.Admitted p.records) (hdr : ∀ q ∈ p.procs, Header p.records q) :
     Supplied p n r.faults.names := by
   obtain ⟨read_,orig⟩ := r.report
-  refine ⟨read_,named_policy read_ vis cb visible,fun s h => ?_⟩
+  refine ⟨read_,named_policy read_ vis cb,fun s h => ?_⟩
   rw [←orig] at h
   exact r.authorizes_needs growth hdr vis (r.settled plain h)
 
@@ -152,23 +138,19 @@ theorem Supplied.least (h : Supplied p n names) (selected : Faults.collect p n =
 
 end Requirements
 
-theorem check_visible_faults (ok : check raw = .ok p) (n) : Requirements.VisibleFaults p n := by
-  obtain ⟨o,src⟩ := check_bodies ok
-  exact fun _ h _ _ _ => (src.excluded h).trans (by simp)
-
 theorem check_supplied (ok : check raw = .ok p) (plain : Admission.Ordinary p)
     (active : Requirements.needsInference p) (ext : Requirements.External p) (vis : Requirements.Visits p n) :
     ∃ names, Requirements.Supplied p n names := by
   obtain ⟨o,src⟩ := check_bodies ok
   obtain ⟨_,⟨r⟩⟩ := check_inference ok plain active
-  exact ⟨_,r.supplied plain.1 vis ext.callback (check_visible_faults ok n) (check_nominals ok) (ext.headers src)⟩
+  exact ⟨_,r.supplied plain.1 vis ext.callback (check_nominals ok) (ext.headers src)⟩
 
 theorem KeyLower.ConcreteImage.recheck_supplied {im : KeyLower.ConcreteImage} (ok : im.recheck = .ok p)
     (plain : Admission.Ordinary p) (active : Requirements.needsInference p) (ext : Requirements.External p)
-    (vis : Requirements.Visits p n) (visible : Requirements.VisibleFaults p n) :
+    (vis : Requirements.Visits p n) :
     ∃ names, Requirements.Supplied p n names := by
   obtain ⟨o,src⟩ := im.recheck_bodies ok
   obtain ⟨_,⟨r⟩⟩ := im.recheck_inference ok plain active
-  exact ⟨_,r.supplied plain.1 vis ext.callback visible (im.recheck_nominals ok) (ext.headers src)⟩
+  exact ⟨_,r.supplied plain.1 vis ext.callback (im.recheck_nominals ok) (ext.headers src)⟩
 
 end Vive.Core

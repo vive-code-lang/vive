@@ -5,10 +5,6 @@ namespace ViveProofs.Packages.Codec.Select
 open Vive.Core
 open KeyLower
 
-private theorem excluded (p : Checked) :
-    (((graph p).procs.filter (·.excludesExplicitFault)).map (·.decl.name)) = ((p.procs.filter (·.excludesExplicitFault)).map (·.decl.name)) := by
-  simp [graph,List.filter_map,worker,procedure,List.map_map,Function.comp_def]
-
 private theorem mapM_rows (xs : List α) (pick_ : α → Result β) (f : β → γ) :
     xs.mapM (fun x => (pick_ x).map f) = (xs.mapM pick_).map (List.map f) := by
   induction xs with
@@ -62,13 +58,12 @@ private theorem inputs (ds : List Proc) :
   induction ds <;> simp_all [expanded]
 
 private theorem prepared (i : ConcreteImage) : i.recheck = Admission.checkBindings
-    {i.program with procs := i.program.procs.map template} true (fun unit _ _ => unit.checked)
-    (excludedFaults := i.excludedFaults) := by
+    {i.program with procs := i.program.procs.map template} true (fun unit _ _ => unit.checked) := by
   simp only [ConcreteImage.recheck,Admission.checkBindings,Admission.prepareBindings,Admission.bindBodies,inputs]
 
 private theorem rebuilt (tokens : Headers p) (all : List ProcInstance) :
     (ConcreteImage.build (graph p) entry all req).map data = (ConcreteImage.build p entry all req).map data := by
-  simp only [ConcreteImage.build,clones tokens,types,excluded,then_map,map_then,after,data,prepared,
+  simp only [ConcreteImage.build,clones tokens,types,then_map,map_then,after,data,prepared,
     List.foldl_map,List.map_map,Function.comp_def,List.map_append,installed]
   unfold markPrivate
   simp only [name,private_,leaf]

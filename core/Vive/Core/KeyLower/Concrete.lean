@@ -13,7 +13,6 @@ structure ConcreteImage where
   program : Program
   symbols : InstanceNames
   privateNames : _root_.Std.HashSet String
-  excludedFaults : _root_.Std.HashSet String
   keyName : Keys.Kind → Ty → String
 
 /-- A checked call may select a private worker from another module. Make
@@ -37,10 +36,7 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let privateNames := procs.foldl markPrivate {}
   let linked := procs.map fun d =>
     if privateNames.contains d.name then {d with isPrivate := false} else d
-  let excluded := Std.HashSet.ofList ((p.procs.filter (·.excludesExplicitFault)).map (·.decl.name))
-  let renamed := Std.HashSet.ofList (named.filterMap fun (inst, symbol) =>
-    if excluded.contains inst.name then some symbol else none)
-  return ⟨{records := p.records, procs := linked ++ derived}, plan.symbols, privateNames, renamed, keyName⟩
+  return ⟨{records := p.records, procs := linked ++ derived}, plan.symbols, privateNames, keyName⟩
 
 theorem ConcreteImage.build_names (made : ConcreteImage.build p entry all req lookup = .ok image) :
     image.named = workerNames entry all := by
@@ -52,6 +48,6 @@ theorem ConcreteImage.build_names (made : ConcreteImage.build p entry all req lo
 /-- Concrete instances retain the certified bounds of the checked bodies from
     which their instructions were rebuilt. User input cannot construct an image. -/
 def ConcreteImage.recheck (image : ConcreteImage) : Result Checked :=
-  Admission.checkBindings image.program true (fun unit _ _ => unit.checked) (excludedFaults := image.excludedFaults)
+  Admission.checkBindings image.program true (fun unit _ _ => unit.checked)
 
 end Vive.Core.KeyLower

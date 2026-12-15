@@ -27,7 +27,7 @@ private def published (q : CheckedProc) := label q.decl q.code
 
 private def input (o : Origin) := o.source.procs.map (resolveBody o.source o.scope o.raw.methods)
 
-private theorem admitted (batch : Bodies) (hit : batch.inspect excluded (.ok b) = .ok q) :
+private theorem admitted (batch : Bodies) (hit : batch.inspect (.ok b) = .ok q) :
     published q = label b.decl b.code := by
   obtain ⟨decl,graph,_⟩ := Bodies.inspection hit
   have plan := (Allocation.built b.decl b.code batch.signatures (fun _ => [])).fixed_exit b.decl
@@ -45,7 +45,7 @@ private theorem label_elaborate (b : Body) :
     exact Check.LoanLiveness.fixed_exit _ _ _ _
   simp [label,same,exit]
 
-private theorem collected {o : Origin} (h : o.Produces p concrete excluded q) :
+private theorem collected {o : Origin} (h : o.Produces p concrete q) :
     q.procs.map published = (input o).map token := by
   have same := (inherit_undecorated (ByteLiterals.intern o.raw)).trans (intern_undecorated o.raw)
   have eq := congrArg (List.map published) same
@@ -80,14 +80,14 @@ private theorem final (q : Checked) :
   funext names x
   cases h : x.decl.fixedExit x.code <;> simp [markName,published,label,h]
 
-theorem quiet_eq {o : Origin} (h : o.Produces p concrete excluded q) : o.batch.withoutErr = q.withoutErr := by
+theorem quiet_eq {o : Origin} (h : o.Produces p concrete q) : o.batch.withoutErr = q.withoutErr := by
   have methods : q.methods = o.raw.methods := by rw [h.image,Methods.inherit_methods,ByteLiterals.intern_methods]
   change quietNames o.raw.methods {} (input o) = _
   rw [initial,final,methods,collected h]
 
 /-- A direct call routed to one continuation during resolution has
     no ordinary refusal in the published program either. -/
-theorem forwarded {o : Origin} (h : o.Produces p concrete excluded q)
+theorem forwarded {o : Origin} (h : o.Produces p concrete q)
     (s : Diagnostics.Sites.Path o)
     (chosen : o.scope.closed.contains s.prepared.decl.name)
     (call : s.prepared.callAt pc = some (op,.propagate)) :
@@ -103,7 +103,7 @@ theorem forwarded {o : Origin} (h : o.Produces p concrete excluded q)
   split at ok <;> try contradiction
   simp [Proc.mayRefuse,ok]
 
-theorem quiet_names {o : Origin} (h : o.Produces p concrete excluded q) (names : (q.procs.map (·.decl.name)).Nodup)
+theorem quiet_names {o : Origin} (h : o.Produces p concrete q) (names : (q.procs.map (·.decl.name)).Nodup)
     (methods : q.methods.Unique) : o.batch.withoutErr.contains = (Vive.Core.Typing.env q d plan).withoutErr := by
   rw [quiet_eq h]
   exact withoutErr_eq names methods

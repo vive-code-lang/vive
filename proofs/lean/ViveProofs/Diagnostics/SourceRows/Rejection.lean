@@ -106,7 +106,7 @@ theorem rejected (bad : resolveBody p scope methods d = .error msg) : Located d 
 theorem fromFiles (capture : files.modules = .ok modules) (decls : Vive.Frontend.declarations modules = .ok ds)
     (config : configure ds.program = .ok p) (ready : bindBodies p false {} none = .ok bound)
     (order : bound.locals = earlier ++ d :: rest)
-    (prior : earlier.mapM (Cache.inspect bound {} none {}) = .ok results)
+    (prior : earlier.mapM (Cache.inspect bound {} none) = .ok results)
     (issue : resolveBody bound.source (Diagnostics.Cache.calls bound {}) bound.methods d = .error msg) :
     Located d msg ∧ Vive.Compiler.fromFiles files configure = .error msg := by
   obtain ⟨local_,phase,err⟩ := (Bodies.resolve_error_iff d).mp issue

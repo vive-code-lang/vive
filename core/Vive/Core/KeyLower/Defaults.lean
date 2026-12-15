@@ -100,7 +100,7 @@ theorem Admission.bound_unbound (empty : p.bindings = []) (done : bindBodies p m
   cases done
   exact ExclusiveSlices.Authored.unbound methods converted
 
-theorem Admission.prepared_unbound (empty : p.bindings = []) (done : prepareBindings p mode {} memo excluded = .ok unit) :
+theorem Admission.prepared_unbound (empty : p.bindings = []) (done : prepareBindings p mode {} memo = .ok unit) :
     unit.checked.methods.Unbound := by
   obtain ⟨bound,read,done⟩ := bind_ok done
   have table := bound_unbound empty read

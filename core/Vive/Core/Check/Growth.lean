@@ -10,19 +10,19 @@ namespace Vive.Core
 
 namespace Admission
 
-theorem prepared_nominals (read_ : prepareBindings p mode imports memo excluded = .ok unit) :
+theorem prepared_nominals (read_ : prepareBindings p mode imports memo = .ok unit) :
     Typing.Nominals.Admitted unit.checked.records := by
   obtain ⟨_,_,_,_,decl⟩ := prepared_records read_
   exact (Check.records_checked decl).admitted
 
-theorem native_growth (accepted : checkBindings p mode finish imports memo excluded = .ok result)
-    (read_ : prepareBindings p mode imports memo excluded = .ok unit) :
+theorem native_growth (accepted : checkBindings p mode finish imports memo = .ok result)
+    (read_ : prepareBindings p mode imports memo = .ok unit) :
     finiteNativeInstantiations unit.checked = .ok () := by
   obtain ⟨g,_⟩ := checked_graph accepted read_
   exact g.growth
 
-theorem native_methods (accepted : checkBindings p mode finish imports memo excluded = .ok result)
-    (read_ : prepareBindings p mode imports memo excluded = .ok unit) :
+theorem native_methods (accepted : checkBindings p mode finish imports memo = .ok result)
+    (read_ : prepareBindings p mode imports memo = .ok unit) :
     ∃ xs, unit.checked.methodInstances unit.checked.needsLogicalInstances = .ok xs := by
   obtain ⟨g,_⟩ := checked_graph accepted read_
   exact ⟨_,g.methods⟩

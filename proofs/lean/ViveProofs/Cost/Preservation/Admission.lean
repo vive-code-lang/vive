@@ -35,14 +35,14 @@ private def storedRow (b : Admission.Body) := (b.decl.name,b.code)
 
 private theorem emitted_eq (q : CheckedProc) : emittedRow (Admission.undecorated q) = emittedRow q := rfl
 
-private theorem inventory {o : Origin} (paid : o.Produces source mode except_ p) : published p = published o.raw := by
+private theorem inventory {o : Origin} (paid : o.Produces source mode p) : published p = published o.raw := by
   have same := (Admission.inherit_undecorated (ByteLiterals.intern o.raw)).trans (Admission.intern_undecorated o.raw)
   rw [←paid.image] at same
   have v := congrArg (List.map emittedRow) same
   simp only [List.map_map,Function.comp_def,emitted_eq] at v
   exact v
 
-private theorem profile {c : Admission.Bodies} (ok : c.inspect excluded (.ok b) = .ok q) :
+private theorem profile {c : Admission.Bodies} (ok : c.inspect (.ok b) = .ok q) :
     operands (storedRow b) = operands (emittedRow q) ∧ b.code.size = q.code.size := by
   obtain ⟨name,graph,_⟩ := Admission.Bodies.inspection ok
   have read_ : Allocates b.code q.code := by
@@ -52,7 +52,7 @@ private theorem profile {c : Admission.Bodies} (ok : c.inspect excluded (.ok b) 
   rw [name]
   exact ⟨operands_eq read_ _,read_.size.symm⟩
 
-private theorem batch (c : Admission.Bodies) {xs : List (Result Admission.Body)} (ok : xs.mapM (c.inspect excluded) = .ok out) :
+private theorem batch (c : Admission.Bodies) {xs : List (Result Admission.Body)} (ok : xs.mapM c.inspect = .ok out) :
     let start := (xs.filterMap Except.toOption).map storedRow
     let dest := out.map emittedRow
     uses start = uses dest ∧ longest start = longest dest := by
@@ -74,7 +74,7 @@ private theorem batch (c : Admission.Bodies) {xs : List (Result Admission.Body)}
 
 /-- The operand occurrences and maximum body size of the actual
     source batch are preserved by allocation and publication. -/
-theorem issued {o : Origin} (ok : o.Produces src mode ex p) :
+theorem issued {o : Origin} (ok : o.Produces src mode p) :
     let rows := candidates (prepared o.batch)
     uses rows = uses (published p) ∧ longest rows = longest (published p) := by
   rw [inventory ok]
@@ -86,7 +86,7 @@ def Given (o : Origin) (p : Checked) :=
   Accounted (original o.raw.methods xs) (xs.flatMap Admission.Body.needs) (uses output).length (longest output)
     o.batch.framePlan.get
 
-theorem origin {o : Origin} (ok : o.Produces src mode ex p) : Given o p := by
+theorem origin {o : Origin} (ok : o.Produces src mode p) : Given o p := by
   obtain ⟨calls,span⟩ := issued ok
   simp only [Given,←calls,←span]
   exact preparation ..
@@ -94,12 +94,12 @@ theorem origin {o : Origin} (ok : o.Produces src mode ex p) : Given o p := by
 /-- The plan used to admit the program has the same cost bounds as
     planning from the final graph, with both measured on that graph. -/
 theorem checked (accept : Vive.Core.check src = .ok p) :
-    ∃ o : Origin, o.Produces src false {} p ∧ Given o p := by
+    ∃ o : Origin, o.Produces src false p ∧ Given o p := by
   obtain ⟨o,ok⟩ := check_bodies accept
   exact ⟨o,ok,origin ok⟩
 
 theorem rechecked {img : KeyLower.ConcreteImage} (accept : img.recheck = .ok p) :
-    ∃ o : Origin, o.Produces img.program true img.excludedFaults p ∧ Given o p := by
+    ∃ o : Origin, o.Produces img.program true p ∧ Given o p := by
   obtain ⟨o,ok⟩ := img.recheck_bodies accept
   exact ⟨o,ok,origin ok⟩
 

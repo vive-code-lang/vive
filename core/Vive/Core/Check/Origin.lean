@@ -23,17 +23,16 @@ def Origin.scope (o : Origin) : CallScope := localCalls o.source o.source.procs 
 /-- The intermediate program may include synthesized declarations.
     They and the record declarations are checked before every body is
     resolved and admitted in order. -/
-structure Origin.Produces (o : Origin) (p : Program) (concrete : Bool) (excluded : Std.HashSet String)
-    (checked : Checked) : Prop where
+structure Origin.Produces (o : Origin) (p : Program) (concrete : Bool) (checked : Checked) : Prop where
   records : o.source.records = p.records
   declarations : Check.checkDeclarations o.source (some o.source.procs) concrete = .ok o.raw.records
-  bodies : o.batch.resolved.mapM (o.batch.inspect excluded) = .ok o.raw.procs
+  bodies : o.batch.resolved.mapM o.batch.inspect = .ok o.raw.procs
   image : checked = Methods.inheritPromises (ByteLiterals.intern o.raw)
   bound : ∃ b : BoundBodies, bindBodies p concrete {} none = .ok b ∧ b.source = o.source ∧
     b.calls = o.calls ∧ b.methods = o.raw.methods ∧ b.records = o.raw.records ∧ b.residentEdits = o.raw.residentEdits
 
-theorem prepared_bodies (done : prepareBindings p concrete {} none excluded = .ok unit) :
-    ∃ o : Origin, o.Produces p concrete excluded unit.checked := by
+theorem prepared_bodies (done : prepareBindings p concrete {} none = .ok unit) :
+    ∃ o : Origin, o.Produces p concrete unit.checked := by
   obtain ⟨b,linked,done⟩ := bind_ok done
   obtain ⟨keep,names,declared⟩ := bound_records linked
   have inputs : b.locals = b.source.procs := by simpa using names.symm
@@ -47,11 +46,11 @@ theorem prepared_bodies (done : prepareBindings p concrete {} none excluded = .o
   cases Except.ok.inj done
   exact ok
 
-theorem Origin.Produces.procedure {o : Origin} (accepted : o.Produces p concrete excluded checked)
+theorem Origin.Produces.procedure {o : Origin} (accepted : o.Produces p concrete checked)
     (hit : q ∈ o.raw.procs) :
     ∃ signature ∈ o.source.procs, ∃ b,
       resolveBody o.source o.scope o.raw.methods signature = .ok b ∧
-      o.batch.inspect excluded (.ok (b.elaborate o.batch.callees o.batch.withoutErr)) = .ok q := by
+      o.batch.inspect (.ok (b.elaborate o.batch.callees o.batch.withoutErr)) = .ok q := by
   obtain ⟨item,member,inspection⟩ := mapM_produced accepted.bodies hit
   change item ∈ ((o.source.procs.map (resolveBody o.source o.scope o.raw.methods)).map
     fun result => result.map (Body.elaborate o.batch.callees o.batch.withoutErr)) at member
@@ -64,16 +63,12 @@ theorem Origin.Produces.procedure {o : Origin} (accepted : o.Produces p concrete
 /-- The graph is allocated exactly once from the candidate instructions.
     For an executable body, its masks and requirements come directly
     from flow checking in the visible operand scope. -/
-theorem Bodies.inspection {c : Bodies} (hit : c.inspect excluded (.ok b) = .ok q) :
+theorem Bodies.inspection {c : Bodies} (hit : c.inspect (.ok b) = .ok q) :
     q.decl = b.decl ∧ q.graph = SSA.build b.decl b.code c.signatures ∧
     (b.decl.nativeLeaf.isNone → b.decl.isMethod = false →
       Check.flow c.program b.input b.code c.withoutErr (c.plan b) =
         .ok (q.cleanup,q.occupancy,q.implicitForgets)) := by
-  unfold inspect at hit
-  obtain ⟨_,done,hit⟩ := bind_ok hit
-  cases Except.ok.inj done
-  obtain ⟨_,ok,hit⟩ := bind_ok hit
-  cases Except.ok.inj hit
+  have ok : c.admit b (c.plan b) = .ok q := hit
   unfold admit at ok
   split at ok
   · rename_i either
@@ -86,7 +81,7 @@ theorem Bodies.inspection {c : Bodies} (hit : c.inspect excluded (.ok b) = .ok q
   cases Except.ok.inj ok
   exact ⟨rfl,rfl,fun _ _ => flow⟩
 
-theorem Origin.Produces.raw_member {o : Origin} (accepted : o.Produces p concrete excluded checked)
+theorem Origin.Produces.raw_member {o : Origin} (accepted : o.Produces p concrete checked)
     (hit : q ∈ checked.procs) : ∃ raw ∈ o.raw.procs, undecorated raw = undecorated q := by
   apply List.mem_map.mp
   rw [← intern_undecorated,← inherit_undecorated,← accepted.image]
@@ -104,7 +99,7 @@ structure Origin.Frame (o : Origin) (q : CheckedProc) (b : Body) : Prop where
     Check.flow o.source b.input b.code o.batch.withoutErr (o.batch.plan b) =
       .ok (q.cleanup,q.occupancy,q.implicitForgets)
 
-theorem Origin.Produces.frame {o : Origin} (accepted : o.Produces p concrete excluded checked)
+theorem Origin.Produces.frame {o : Origin} (accepted : o.Produces p concrete checked)
     (hit : q ∈ checked.procs) :
     ∃ signature ∈ o.source.procs, ∃ b, resolveBody o.source o.scope o.raw.methods signature = .ok b ∧
       o.Frame q (o.candidate b) := by
@@ -128,12 +123,12 @@ end Vive.Core.Admission
 namespace Vive.Core
 
 theorem check_bodies (done : check p = .ok q) :
-    ∃ o : Admission.Origin, o.Produces p false {} q := by
+    ∃ o : Admission.Origin, o.Produces p false q := by
   obtain ⟨_,prepared,rfl⟩ := check_prepared done
   exact Admission.prepared_bodies prepared
 
 theorem KeyLower.ConcreteImage.recheck_bodies {image : KeyLower.ConcreteImage} (done : image.recheck = .ok q) :
-    ∃ o : Admission.Origin, o.Produces image.program true image.excludedFaults q := by
+    ∃ o : Admission.Origin, o.Produces image.program true q := by
   obtain ⟨_,prepared,rfl⟩ := image.recheck_prepared done
   exact Admission.prepared_bodies prepared
 

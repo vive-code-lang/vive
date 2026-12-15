@@ -28,7 +28,7 @@ def edges (q : CheckedProc) (sites : List Nat) (go : Nat → Nat → Bool) : Opt
     if let some dst := jump? q go bounds pc then
       code := code.set! pc (.jump dst)
       changed := true
-  return if changed then some {q with graph := SSA.physical code q.graph.calls, excludesExplicitFault := false} else none
+  return if changed then some {q with graph := SSA.physical code q.graph.calls} else none
 
 private def compact (f : Group.Member p texts) :=
   edges f.proc f.pcs (fun pc dst => decide (f.worker.fetch (C.label pc) = some (Workers.jump dst)))

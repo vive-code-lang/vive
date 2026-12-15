@@ -18,7 +18,7 @@ theorem ByteLiterals.Interned.decline (h : Interned p) : Interned p.declineAssem
   unfold CheckedProc.declineAssembly
   split <;> exact h a hit
 
-theorem Admission.Origin.Produces.interned {o : Admission.Origin} (h : o.Produces p concrete excluded checked) :
+theorem Admission.Origin.Produces.interned {o : Admission.Origin} (h : o.Produces p concrete checked) :
     Interned checked := by
   rw [h.image]
   exact (intern_issued o.raw).inherit

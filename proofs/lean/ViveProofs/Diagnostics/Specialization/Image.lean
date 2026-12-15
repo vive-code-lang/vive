@@ -18,7 +18,7 @@ inductive Producer (p : Program) (requests : List Request) (img : KeyLower.Concr
   | copy (source : Issued p.procs [] worker)
   | direct (requested : request ∈ requests) (shape : KeySources.Direct (img.keyName request.1 request.2) worker)
 
-private theorem assigned {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
+private theorem assigned {o : Admission.Origin} (accepted : o.Produces p concrete g)
     (made : Clone.InstanceRows g image copies) : Inventory p.procs [] copies := by
   intro worker mem
   obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp mem
@@ -32,7 +32,7 @@ private theorem assigned {o : Admission.Origin} (accepted : o.Produces p concret
   exact (Signatures.issued accepted member).after (copy accepted member done)
 
 
-theorem producer {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
+theorem producer {o : Admission.Origin} (accepted : o.Produces p concrete g)
     (built : KeyLower.ConcreteImage.build g root inst requests = .ok img) (mem : q ∈ img.program.procs) :
     Producer p requests img q := by
   obtain ⟨copies,generated,eq,ins,keys⟩ := Clone.image built
@@ -42,7 +42,7 @@ theorem producer {o : Admission.Origin} (accepted : o.Produces p concrete exclud
   obtain ⟨_,need,direct⟩ := KeySources.source keys key
   exact .direct need direct
 
-theorem image {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
+theorem image {o : Admission.Origin} (accepted : o.Produces p concrete g)
     (built : KeyLower.ConcreteImage.build g root inst requests = .ok img) : Links p.procs img.program.procs := by
   intro w member
   cases producer accepted built member with
@@ -54,7 +54,7 @@ theorem image {o : Admission.Origin} (accepted : o.Produces p concrete excluded 
     exact shape.noFault hit
 
 /-- A host fault belongs to an original checker input at the same source location. -/
-theorem origin {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
+theorem origin {o : Admission.Origin} (accepted : o.Produces p concrete g)
     (site : Sites.FaultRow g root target pc) : Nonempty (FaultAt p target.decl pc) := by
   obtain ⟨raw⟩ := Signatures.concrete site
   exact ((image accepted site.recheck.built _ raw.member).after raw.related).faultAt site.current site.words

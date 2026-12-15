@@ -106,7 +106,7 @@ def Term.same : Term → Term → Bool
   | .record r, .record s => sameText (fun x => Term.text (.record x)) r s
   | .worker a, .worker b =>
     withPtrEq a b (fun _ =>
-      decide (a.excludesExplicitFault = b.excludesExplicitFault ∧ a.toSavedFrame = b.toSavedFrame) &&
+      decide (a.toSavedFrame = b.toSavedFrame) &&
       sameText (fun d => Term.text (.worker {a with decl := d})) a.decl b.decl &&
       sameText (fun c => Term.text (.worker {b with code := c})) a.code b.code)
       (by intro eq; subst b; simp [sameText, withPtrEq])

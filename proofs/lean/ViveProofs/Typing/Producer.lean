@@ -44,7 +44,7 @@ theorem Issued.graph (sent : Issued q c t) : Allocation.Allocates c.code q.code 
   obtain ⟨r,_,eq⟩ := sent.physical pc
   exact ⟨r,eq⟩
 
-theorem emitted_frame {o : Admission.Origin} (done : o.Produces p concrete excluded checked)
+theorem emitted_frame {o : Admission.Origin} (done : o.Produces p concrete checked)
     (member : q ∈ checked.procs) (body : Vive.Core.Typing.body q) :
     ∃ d ∈ o.source.procs, ∃ b table,
       Admission.resolveBody o.source o.scope o.raw.methods d = .ok b ∧ o.Frame q (o.candidate b) ∧
@@ -56,7 +56,7 @@ theorem emitted_frame {o : Admission.Origin} (done : o.Produces p concrete exclu
   have names : (o.source.procs.map Proc.name).Nodup := same ▸ Admission.bound_unique bind
   exact ⟨decl,h,b,table,resolve,frame,names,frame.constructed,rfl,frame.layout,frame.visible,report⟩
 
-theorem emitted {o : Admission.Origin} (done : o.Produces p concrete excluded checked)
+theorem emitted {o : Admission.Origin} (done : o.Produces p concrete checked)
     (member : q ∈ checked.procs) (body : Vive.Core.Typing.body q) :
     ∃ d ∈ o.source.procs, ∃ b table,
       Admission.resolveBody o.source o.scope o.raw.methods d = .ok b ∧ Issued q (o.config (o.candidate b)) table := by

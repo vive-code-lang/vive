@@ -54,11 +54,10 @@ structure Preserved (before after : CheckedProc) : Prop where
   cleanup : ∀ pc, after.unwindAt? pc = before.unwindAt? pc
   occupied : ∀ pc i, after.occupiedAt pc i = before.occupiedAt pc i
   forgets : after.implicitForgets = before.implicitForgets
-  faults : after.excludesExplicitFault = before.excludesExplicitFault
   sites : after.callSites = before.callSites
   flags : localFlags after = localFlags before
 
 theorem roundtrip : Preserved q ((Body.pack q).open sigs) :=
-  ⟨rfl,allocation q sigs,unwind_at q sigs,occupied_at q sigs,rfl,rfl,sites q sigs,flags q sigs⟩
+  ⟨rfl,allocation q sigs,unwind_at q sigs,occupied_at q sigs,rfl,sites q sigs,flags q sigs⟩
 
 end ViveProofs.Packages.Image

@@ -21,7 +21,7 @@ private theorem formal (slot : d.args[i]? = some s) : (env p d plan).ty i = s.ty
   simp [Env.ty,Env.slot,env,Proc.slots,getElem!_def,List.getElem?_append_left bound,slot]
 
 
-theorem produced_store {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem produced_store {o : Admission.Origin} (ok : o.Produces input mode p)
     (member : q ∈ p.procs) : ScalarStores q := by
   intro ins use j eq s slot
   unfold stored at eq
@@ -41,7 +41,7 @@ theorem produced_store {o : Admission.Origin} (ok : o.Produces input mode exclud
   · rw [←formal (p := p) (plan := {}) slot, h.1.1]
     rfl
 
-theorem produced_scalar_scope {o : Admission.Origin} (ok : o.Produces input mode excluded p) (mono : Monomorphic p)
+theorem produced_scalar_scope {o : Admission.Origin} (ok : o.Produces input mode p) (mono : Monomorphic p)
     (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w)) : ScalarScope p := by
   refine ⟨fun q mem leaf => ok.concrete_body mem leaf (mono q mem),links,?_,fun _ h => produced_store ok h,mono⟩
   intro q mem leaf
@@ -75,7 +75,7 @@ def BankSharing (p : Checked) (on : String → Nat → Bool) :=
 def Offer (p : Checked) (on : String → Nat → Bool) (key : Input) :=
   ReadPlan p key ∨ ∃ held, key ∈ held ∧ Retains p on held
 
-private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode p)
     (bank : BankSharing p on) (passed : Scanned p)
     (member : q ∈ p.procs) (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y z))
     (seed : key ∈ repeated (.step (.call name ts args ws) y z)) :
@@ -92,7 +92,7 @@ private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode exclu
     exact .inl (repeated_plan p done len member hit manyArgs pos many visible found)
   exact .inr (bank q member pc name ts args ws y z hit slot index pos many descriptor)
 
-theorem produced_offers {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem produced_offers {o : Admission.Origin} (ok : o.Produces input mode p)
     (bank : BankSharing p on) (passed : Scanned p)
     (distinct : (p.procs.map (·.decl.name)).Nodup) : ∀ key ∈ sharedInputs p plan, Offer p on key := by
   intro key h
@@ -108,7 +108,7 @@ theorem produced_offers {o : Admission.Origin} (ok : o.Produces input mode exclu
   split at seed <;> try contradiction
   exact at_call ok bank passed mem hit seed
 
-theorem produced_shares {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem produced_shares {o : Admission.Origin} (ok : o.Produces input mode p)
     (scope_ : ScalarScope p) (bank : BankSharing p on) (passed : Scanned p)
     (distinct : (p.procs.map (·.decl.name)).Nodup) : Contracts.Shares p on (sharedInputs p plan) := by
   apply Contracts.Shares.collect
@@ -124,7 +124,7 @@ theorem check_sharing (ok : Vive.Core.check raw = .ok p) (mono : Monomorphic p) 
   exact produced_shares issued scope_ bank (check_scanned ok plain) (check_unique ok)
 
 
-theorem produced_view {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem produced_view {o : Admission.Origin} (ok : o.Produces input mode p)
     (member : q ∈ p.procs)
     (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y no))
     (pos : (slot,index) ∈ args.zipIdx) (ty : ((env p q.decl {}).ty slot).isView) :
@@ -134,7 +134,7 @@ theorem produced_view {o : Admission.Origin} (ok : o.Produces input mode exclude
   obtain ⟨f,found,rfl⟩ := Option.map_eq_some'.mp callee
   exact ⟨f,found,app.formal_view pos ty⟩
 
-theorem carries {o : Admission.Origin} (ok : o.Produces input mode excluded p) : BankEffects.ForwardsViews p := by
+theorem carries {o : Admission.Origin} (ok : o.Produces input mode p) : BankEffects.ForwardsViews p := by
   intro q member i s slot ty ins loc k carried
   obtain ⟨pc,bound,at_⟩ := List.getElem_of_mem loc
   have hit : q.code[pc]? = some ins :=
@@ -147,7 +147,7 @@ theorem carries {o : Admission.Origin} (ok : o.Produces input mode excluded p) :
   subst k
   exact produced_view ok member hit pos (by rw [formal slot]; exact ty)
 
-private theorem visited {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+private theorem visited {o : Admission.Origin} (ok : o.Produces input mode p)
     (visits : Requirements.Visits p notes) : BankEffects.Reached p notes.active := by
   rintro q mem sites run ⟨ins,pc⟩ loc active
   have hit : q.code[pc]? = some ins := by simpa using List.mem_zipIdx_iff_getElem?.mp loc
@@ -161,7 +161,7 @@ private theorem visited {o : Admission.Origin} (ok : o.Produces input mode exclu
   exact (CheckedProc.reachable_iff run).mpr
     ⟨impl,visits _ mem _ impl active (Array.getElem?_eq_some_iff.mp hit).1,hit⟩
 
-theorem produced_banks {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem produced_banks {o : Admission.Origin} (ok : o.Produces input mode p)
     (plain : p.methods = []) (reached : BankEffects.Reached p on)
     (scanned : Scanned p) : BankSharing p on := by
   intro q member pc name ts args ws y z hit slot index pos many ty
@@ -174,7 +174,7 @@ theorem produced_banks {o : Admission.Origin} (ok : o.Produces input mode exclud
   have plan := repeated_bank p run len member hit repeated_ pos many actual (by simp [BankEffects.needsSelection,plain])
   exact plan.shares (produced_view ok member hit pos ty) plain reached (carries ok)
 
-theorem scanned_shares {o : Admission.Origin} (ok : o.Produces input mode excluded p)
+theorem scanned_shares {o : Admission.Origin} (ok : o.Produces input mode p)
     (mono : Monomorphic p) (plain : p.methods = []) (scanned : Scanned p)
     (distinct : (p.procs.map (·.decl.name)).Nodup) (links : ∀ q ∈ p.procs, ∀ w, q.decl.nativeLeaf ≠ some (.linked w))
     (visits : Requirements.Visits p notes) : Contracts.Shares p notes.active (sharedInputs p plan) := by

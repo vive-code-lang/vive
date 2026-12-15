@@ -38,7 +38,7 @@ theorem direct_location (h : KeySources.Direct name w) (site : Position w loc) :
   obtain ⟨words,op,rfl⟩ := h.atPC i row hit
   exact .inr ⟨i,words,hit,op,rfl⟩
 
-private theorem attached {o : Admission.Origin} (input : o.Produces p concrete excluded g) (b : Build g root)
+private theorem attached {o : Admission.Origin} (input : o.Produces p concrete g) (b : Build g root)
     (src : OriginSite b.check.image.program.procs loc) : Point p g root loc := by
   cases src with
   | intrinsic op => exact .source (.intrinsic op)
@@ -62,18 +62,18 @@ theorem Recorded.copy (h : Recorded p g root q) (size : out.code.size = q.code.s
   refine ⟨by rw [size,body]; exact h.width,fun src => h.site ?_⟩
   simpa only [Position,header,body] using src
 
-private theorem width {o : Admission.Origin} (input : o.Produces p concrete excluded g) (mem : q ∈ g.procs) :
+private theorem width {o : Admission.Origin} (input : o.Produces p concrete g) (mem : q ∈ g.procs) :
     q.code.size ≤ q.decl.body.size := by
   by_cases valid : q.decl.body.size < q.code.size
   · obtain ⟨_,_,_,_,_,hit,_⟩ := Sites.issued input mem (getElem?_pos q.code _ valid)
     simp at hit
   omega
 
-theorem initial {o : Admission.Origin} (input : o.Produces p concrete excluded g) (mem : q ∈ g.procs) :
+theorem initial {o : Admission.Origin} (input : o.Produces p concrete g) (mem : q ∈ g.procs) :
     Recorded p g root q :=
   ⟨width input mem,fun site => .source (by simpa using (Signatures.issued input mem).site site)⟩
 
-theorem after {o : Admission.Origin} (input : o.Produces p concrete excluded g) (b : Build g root)
+theorem after {o : Admission.Origin} (input : o.Produces p concrete g) (b : Build g root)
     (restored : Sites.Retains b.check.graph.procs qs) (mem : q ∈ qs) : Recorded p g root q := by
   obtain ⟨_,checked⟩ := b.check.image.recheck_bodies b.check.accepted
   obtain ⟨s,found,same⟩ := restored _ mem

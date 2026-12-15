@@ -22,7 +22,7 @@ structure Ordered (records : List Record) (inputs : Imports) (rows : List Row) (
   members : ∀ row ∈ rows, Describes records row.member
   sequence : checked.procs.map (fun q => contract q.decl) = contracts records rows inputs
 
-theorem Issued.prepared (good : Issued memo) (run : prepareBindings p mode supplied (some memo) excluded = .ok unit) :
+theorem Issued.prepared (good : Issued memo) (run : prepareBindings p mode supplied (some memo) = .ok unit) :
     unit.sources = headers unit.rows supplied ∧ Ordered p.records supplied unit.rows unit.checked := by
   obtain ⟨b,r,prepared⟩ := Result.bind_ok run
   obtain ⟨⟨ps,rs⟩,chk,out⟩ := Result.bind_ok prepared

@@ -121,12 +121,12 @@ theorem prepared_worker (checked : checkDeclarations p (some locals) concrete = 
     cases Except.ok.inj eq
     exact elaboration_worker _ (resolution_worker valid hit)
 
-theorem candidate {o : Admission.Origin} (accepted : o.Produces p concrete excluded out)
+theorem candidate {o : Admission.Origin} (accepted : o.Produces p concrete out)
     (member : signature ∈ o.source.procs) (run : Admission.resolveBody o.source o.scope o.raw.methods signature = .ok b) :
     Worker (o.candidate b).decl (o.candidate b).code :=
   elaboration_worker _ (resolution_worker (local_decl (declaration_local accepted.declarations member)).1 run)
 
-theorem produced {o : Admission.Origin} (accepted : o.Produces p concrete excluded out)
+theorem produced {o : Admission.Origin} (accepted : o.Produces p concrete out)
     (mem : q ∈ out.procs) (leaf : q.decl.nativeLeaf.isNone) (normal : q.decl.isMethod = false) :
     Aligned q.decl q.code := by
   obtain ⟨sig,here,b,run,frame⟩ := accepted.frame mem

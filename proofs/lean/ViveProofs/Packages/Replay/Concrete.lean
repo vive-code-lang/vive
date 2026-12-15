@@ -3,16 +3,11 @@ import ViveProofs.Packages.Replay.Routing
 
 /-! The concrete image and the public value bindings are determined by
     the selected source declarations, even when unrelated declarations
-    change their visibility, value parameters or explicit-fault status. -/
+    change their visibility or value parameters. -/
 namespace ViveProofs.Packages.Replay
 open Vive.Core KeyLower
 
 abbrev Names := List (ProcInstance × String)
-
-def excluded (p : Checked) := Std.HashSet.ofList ((p.procs.filter (·.excludesExplicitFault)).map (·.decl.name))
-
-def marks (p : Checked) (named : Names) :=
-  named.filterMap fun (i,s) => if (excluded p).contains i.name then some s else none
 
 theorem bind_same {a : Result α} {f g : α → Result β} (next : ∀ x, a = .ok x → f x = g x) :
     (a >>= f) = (a >>= g) := by cases a with | error e => rfl | ok y => exact next y rfl
@@ -20,18 +15,6 @@ theorem bind_same {a : Result α} {f g : α → Result β} (next : ∀ x, a = .o
 namespace Revision
 variable (h : Revision p q reads)
 include h
-
-theorem excludes (hit : n ∈ reads) : (excluded p).contains n = (excluded q).contains n := by
-  have group_ (p : Checked) : (excluded p).contains n ↔ ∃ b ∈ group p n, b.excludesExplicitFault := by
-    simp [excluded,group,and_assoc,and_comm,and_left_comm]
-  apply Bool.eq_iff_iff.mpr
-  rw [group_,group_,h.reached _ hit]
-
-theorem marked {named : Names} (within : Within (named.map Prod.fst) reads) : marks p named = marks q named := by
-  apply choose_same
-  rintro ⟨i,s⟩ member
-  have n := within i (List.mem_map.mpr ⟨(i,s),member,rfl⟩)
-  simp only [h.excludes n]
 
 theorem names {named : Names} (cover : Instances.Covers p roots (named.map Prod.fst)) (within : Within (named.map Prod.fst) reads) (nameAt : Nat → String)
     (key : Keys.Kind → Ty → String) :
@@ -45,11 +28,9 @@ theorem image (cover : Instances.Covers p roots all) (within : Within all reads)
   have vis : Within ((workerNames entry all).map Prod.fst) reads := by rw [workerNames_instances]; exact within
   have full : Instances.Covers p roots ((workerNames entry all).map Prod.fst) := by rw [workerNames_instances]; exact cover
   have copy := h.names full vis (instanceSymbol entry) (keySymbol entry)
-  have flags := h.marked vis
-  unfold marks excluded at flags
   unfold ConcreteImage.build
   dsimp only
-  rw [copy,h.records,flags]
+  rw [copy,h.records]
 
 /-- A resident hint names a target only if it has a numbered instance.
     Bounds on a provider with no numbered instance cannot affect that hint. -/

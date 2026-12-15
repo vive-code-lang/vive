@@ -47,7 +47,7 @@ private theorem raw_leaf (run : resolveBody p scope methods d = .ok b) : b.decl.
   unfold declaredContract at eq
   split at eq <;> exact eq
 
-theorem produced {o : Origin} (ok : o.Produces src mode omit_ p) (mem : q ∈ p.procs)
+theorem produced {o : Origin} (ok : o.Produces src mode p) (mem : q ∈ p.procs)
     (asm : q.decl.isAssembly) : Header q.decl := by
   obtain ⟨vs,selected⟩ := native asm
   obtain ⟨d,hit,b,read,frame⟩ := ok.frame mem

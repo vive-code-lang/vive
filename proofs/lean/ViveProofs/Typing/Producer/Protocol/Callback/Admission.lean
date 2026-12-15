@@ -4,7 +4,7 @@ import Vive.Core.Check.Visibility
 import Vive.Core.Check.Permissions
 import Vive.Compiler.Check
 
-/-! Lexical checking preserves callback ownership, fresh external headers and the visibility of explicit faults. -/
+/-! Lexical checking preserves callback ownership and fresh external headers. -/
 namespace ViveProofs.Typing.Producer.Protocol
 
 open Vive.Core
@@ -78,7 +78,7 @@ private theorem before (d : Proc) : claim.Holds (beforePromising d) ↔ claim.Ho
   change Authored (beforePromising d) ↔ Authored d
   simp [Authored,beforePromising,Clear,unpool_slot]
 
-theorem providers {o : Origin} (src : o.Produces raw mode excluded graph) (valid : claim.Inputs raw.procs) :
+theorem providers {o : Origin} (src : o.Produces raw mode graph) (valid : claim.Inputs raw.procs) :
     claim.Issued graph := by
   obtain ⟨unit,bound,same,_⟩ := src.bound
   have raw_ := declarations bound valid
@@ -94,32 +94,21 @@ theorem providers {o : Origin} (src : o.Produces raw mode excluded graph) (valid
 
 end Claim
 
-theorem providers {o : Origin} (src : o.Produces raw mode excluded graph) (valid : Declared raw.procs) :
+theorem providers {o : Origin} (src : o.Produces raw mode graph) (valid : Declared raw.procs) :
     Providers graph := Claim.providers (claim:=.callback) src valid
 
-def Unsuppressed (p : Checked) := ∀ q ∈ p.procs, q.excludesExplicitFault = false
-
-structure Recorded (p : Checked) : Prop where
-  providers : Providers p
-  faults : Unsuppressed p
-
-theorem Recorded.visible (r : Recorded p) (n) : Requirements.VisibleFaults p n :=
-  fun q mem _ _ _=>r.faults q mem
-
-theorem recorded {o : Origin} (paid : o.Produces raw mode {} graph) (valid : Declared raw.procs) : Recorded graph :=
-  ⟨providers paid valid,fun _ h => (paid.excluded h).trans (by simp)⟩
-
-theorem checked (h : Vive.Core.check raw = .ok p) (valid : Declared raw.procs) : Recorded p := by
+theorem checked (h : Vive.Core.check raw = .ok p) (valid : Declared raw.procs) : Providers p := by
   obtain ⟨_,issue⟩ := check_bodies h
-  exact recorded issue valid
+  exact providers issue valid
 
-theorem fromFiles (h : Vive.Compiler.fromFiles files = .ok p) : Recorded p := by
+theorem fromFiles (h : Vive.Compiler.fromFiles files = .ok p) : Providers p := by
   obtain ⟨_,_,h⟩ := bind_ok h
   obtain ⟨_,parse_,h⟩ := bind_ok h
   exact checked h (modules parse_)
 
 /-- Metadata of workers issued from ordinary lexical declarations. -/
-structure Lexical (p : Checked) : Prop extends Recorded p where
+structure Lexical (p : Checked) : Prop where
+  providers : Providers p
   headers : ∀ q ∈ p.procs, Authored q.decl
 
 theorem Lexical.unlinked (ok : Lexical p) (h : q ∈ p.procs) : Unlinked q.decl.nativeLeaf := (ok.headers q h).1
@@ -139,7 +128,7 @@ theorem Lexical.external (ok : Lexical p) : Requirements.External p := by
 theorem Lexical.checked (ok : Vive.Core.check raw = .ok p) (cb : Declared raw.procs)
     (hdr : ∀ d ∈ raw.procs, Authored d) : Lexical p := by
   obtain ⟨o,src⟩ := check_bodies ok
-  exact ⟨recorded src cb,Claim.providers (claim:=.authored) src hdr⟩
+  exact ⟨Callback.providers src cb,Claim.providers (claim:=.authored) src hdr⟩
 
 theorem Lexical.files (h : Vive.Compiler.fromFiles fs = .ok p) : Lexical p := by
   obtain ⟨_,_,h⟩ := bind_ok h
