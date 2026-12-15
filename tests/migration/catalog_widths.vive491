@@ -1,6 +1,10 @@
 codes Book columns len:u8
   First 2
   Last 5
+family Extra(width=(Book.len + 1))
+  places extra:word[{width}]
+instantiate Extra()
+fn tail(extra):word => extra[2]
 type Pair = array<u8, Book.len>
 record Local len:word data:u8[Book.len] derive copy forget
 fn select(Book:Local, xs:word[(Book.len + Book.len)/2]):word => xs[Book.len]
@@ -38,6 +42,8 @@ fragment Combined(out, items, op=bytes.len)
   op out items
   out = out +% op
 fn main():word
+  full := [3,7,11]
+  guard tail(full)? == 11
   let a b:word
   pair := [9,5]
   expand Combined(a, "ab")

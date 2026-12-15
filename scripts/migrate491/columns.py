@@ -827,6 +827,20 @@ def _count_reference(text, pos=0):
     return inner if inner and inner[3] == "len" else match
 
 
+def dimension(value):
+    """Spell the catalog counts in a substituted array width."""
+    def count(operand):
+        term = operand[2]
+        ref = _count_reference(term)
+        if not ref or ref[3] != "len":
+            return operand[0]
+        # Keep arithmetic grouping outside a parenthesized owner.
+        groups = operand[1].count("(") - term[:ref.end()].count(")")
+        return "(" * groups + ref[1] + "::*.len" + ")" * term.count(")", ref.end())
+
+    return _OPERAND.sub(count, value)
+
+
 def _ungroup(src, start, end, *, covered=False):
     tokens = src.tokens
     i = src.index_at(start)
@@ -1058,6 +1072,7 @@ def selector_sites(sources, arguments, renames):
 
 
 def rewrite(src, sites, selected):
+    src.count_sites = selected.counts
     extra, reads = selected.counts, selected.reads
     _schemas(src, sites)
 
@@ -1219,6 +1234,12 @@ def _selectors(src, reads, indexes, places, extra):
                 uses.append((r.site, root, value))
         elif not shadow:
             _ungroup(src, pos, match.end(1))
+            # The full reference can project .bits from a count. A fixed
+            # width needs the count itself, including any outer grouping.
+            if pos in extra and (stop := _REFERENCE.match(src.text, pos).end()) > match.end():
+                close = ")" * src.text.count(")", match.end(), stop)
+                src.replace(match.end(), stop, close)
+                src.selector_marks[match.end()] = stop - match.end(), close
             start = match.start(2)
             end, role = (match.end(), "::*.len") if suffix == "stride" else (start + 1, "::*.")
             src.replace(start, end, role)

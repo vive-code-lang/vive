@@ -549,7 +549,9 @@ record’s `len` field and selects element 1. The family `Read` uses
 one input for a type dimension, a catalog count and a record field.
 Migration gives the type and `First_count` the same `Book::*.len`
 input. The field in `First_read` still reads `Book.len`. The second
-caller supplies 3 for all three uses.
+caller supplies 3 for all three uses. `Extra` sets the length for
+`tail(extra)`. Migration copies `places extra:word[(Book::*.len + 1)]`
+after the instance, so `tail` still accepts three words.
 
 The draft joined the tokens of an ungrouped operand such as
 `Book . len`. Migration preserves that name at a call or in a default.

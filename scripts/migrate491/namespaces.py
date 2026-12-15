@@ -1,5 +1,6 @@
 """Give draft declaration switches an explicit lexical extent."""
 
+from .columns import dimension
 from .edits import indent, source_lines
 from .names import quote_place
 from .templates import NAME, expand_name
@@ -34,9 +35,15 @@ def _issued(src):
 
 
 def _declaration(provider, row, bindings):
+    counts = {key for token in row if token.start in provider.count_sites
+              and (term := NAME.match(provider.text, token.start))
+              and (key := expand_name(term[0], bindings)[0])}
+
     def substitute(token):
         raw = token[0]
-        _, selected = expand_name(raw, bindings)
+        key, selected = expand_name(raw, bindings)
+        if key in counts:
+            return dimension(selected)
         return raw if selected == raw.replace("`", "") else quote_place(selected)
     return NAME.sub(substitute, provider.apply((row[0].start, row[-1].end)))
 
