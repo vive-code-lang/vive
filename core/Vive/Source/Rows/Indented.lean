@@ -78,14 +78,8 @@ private def reuse (source : String) (start : Cursor) (cached : Option BodyRange)
 
 @[csimp] theorem BodyRange.read_eq : BodyRange.read = reuse := by
   funext source start cached
-  cases cached with
-  | none => rfl
-  | some b =>
-    simp only [BodyRange.read,reuse]
-    split
-    · rename_i same
-      rw [b.exact_,same.1,same.2]
-    · rfl
+  cases cached <;> simp [BodyRange.read,reuse,BodyRange.exact_]
+  split <;> simp_all
 
 def Row.declarationSkip (r : Row) (trailing : Nat) (instructions : Bool) (cached : Option BodyRange := none) :=
   if instructions then r.headerSkip trailing

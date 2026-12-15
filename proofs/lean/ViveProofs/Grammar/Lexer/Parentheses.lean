@@ -28,33 +28,23 @@ theorem singleByte_eq (s : String) (small : Ascii c) (nz : c.toNat ≠ 0) :
   constructor
   · rintro ⟨len,hit⟩
     have size := (Suffix.start s).size
-    cases words : s.toList with
-    | nil => rw [words] at hit; contradiction
-    | cons x xs =>
-      rw [words] at hit
-      have eq := Option.some.inj hit
-      subst x
-      have tail : xs = [] := by
-        by_cases ne : xs = []
-        · exact ne
-        · have pos := Text.width_pos ne
-          rw [words,Text.width_cons,small.size] at size
-          omega
-      exact String.ext (words.trans (by rw [tail]))
+    obtain ⟨xs,words⟩ := List.head?_eq_some_iff.mp hit
+    cases xs with
+    | nil => exact String.ext words
+    | cons x tail =>
+      have pos := Text.width_pos (xs:=x::tail) (by simp)
+      rw [words,Text.width_cons,small.size] at size
+      omega
   · rintro rfl
     exact ⟨by change width [c] = 1; simp [small.size],rfl⟩
 
 theorem depthAfter_eq (word : String) (d : Nat) :
     depthAfter word d = if word == "(" then d+1 else if word == ")" then d-1 else d := by
-  have op := singleByte_eq word (c:='(') (by decide) (by decide)
-  have cl := singleByte_eq word (c:=')') (by decide) (by decide)
-  simp only [depthAfter,beq_iff_eq,op,cl]
+  simp (disch := decide) only [depthAfter,beq_iff_eq,singleByte_eq]
 
 theorem depthBefore_eq (word : String) (d : Nat) :
     depthBefore word d = if word == ")" then d+1 else if word == "(" then d-1 else d := by
-  have op := singleByte_eq word (c:='(') (by decide) (by decide)
-  have cl := singleByte_eq word (c:=')') (by decide) (by decide)
-  simp only [depthBefore,beq_iff_eq,op,cl]
+  simp (disch := decide) only [depthBefore,beq_iff_eq,singleByte_eq]
 
 def countPlain (depth : Option Nat) (c : Char) :=
   if ¬Ascii c || c == '"' || c == '`' || c == '#' || c == '/' then none
@@ -115,23 +105,22 @@ private theorem blocked (xs : List Char) : xs.foldl countPlain none = none := by
 
 private theorem bytes (h : Suffix s i (xs ++ ys)) (stop : j = i + width xs)
     (e : j ≤ s.utf8ByteSize) : plainDepth.scan s i j d e = xs.foldl countPlain (some d) := by
+  unfold plainDepth.scan
   induction xs generalizing i d with
   | nil =>
     simp only [Text.width_nil,Nat.add_zero] at stop
     have last : ¬i < j := by omega
-    rw [plainDepth.scan,Vive.Text.walkBytes,dif_neg last]; rfl
+    rw [Vive.Text.walkBytes,dif_neg last]; rfl
   | cons c cs ih =>
     have here : Suffix s i (c :: (cs ++ ys)) := h
     have live : i < j := by have := c.utf8Size_pos; simp only [Text.width_cons] at stop;omega
-    rw [plainDepth.scan,Vive.Text.walkBytes,dif_pos live,here.getByte,List.foldl_cons]
+    rw [Vive.Text.walkBytes,dif_pos live,here.getByte,List.foldl_cons]
     by_cases small : Ascii c
     · have low : ¬ Text.lead c ≥ 128 := by
         change ¬ (Text.lead c).toNat ≥ 128
         rw [small.lead,small.value]
         exact Nat.not_le_of_gt small
-      simp only [countPlain,small,not_true_eq_false,low,decide_false,Bool.false_or,
-        lead_beq '"' (by decide),lead_beq '`' (by decide),lead_beq '#' (by decide),lead_beq '/' (by decide),
-        lead_beq '(' (by decide),lead_beq ')' (by decide)]
+      simp (disch := decide) only [countPlain,small,not_true_eq_false,low,decide_false,Bool.false_or,lead_beq]
       have t : Suffix s (i+1) (cs ++ ys) := by simpa [small.size] using here.tail
       have end_ : j = i+1 + width cs := by simpa [small.size,Nat.add_assoc] using stop
       split
@@ -230,13 +219,9 @@ theorem projection (scan : Scan path site src result) (ok : result = .ok ts)
             exact token valid first
           · rw [silent] at valid ⊢
             change piece = [c] at valid
-            rw [valid] at first
-            have l : c ≠ '(' := fun eq => unmarked (.inl eq)
-            have r : c ≠ ')' := fun eq => unmarked (.inr eq)
-            simp only [List.foldl_cons,List.foldl_nil,countPlain,beq_iff_eq,l,r,if_false] at first
-            split at first
-            · cases first
-            · exact Option.some.inj first
+            simp [bracket] at unmarked
+            simp [valid,countPlain,unmarked] at first
+            exact first.2
         rw [List.foldl_append,step]
         exact ih rfl ready
 
