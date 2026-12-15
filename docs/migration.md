@@ -248,6 +248,8 @@ imported `Weight` in the same call. Migration makes that earlier choice
 explicit by passing the imported table under a fresh name. Selectors
 inside an assembly instruction block or an imported assembly fragment
 keep the same choice, even when a list forwards the table name.
+A file that uses an [SDK assembly fragment](../tests/migration/east.vive491)
+imports it by name even when its module has no ordinary declarations.
 If two clients selected different imported tables named `Weight`, each
 rewritten call uses its own provider.
 

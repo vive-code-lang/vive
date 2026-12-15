@@ -1,3 +1,4 @@
+imports std/native/avx512_rows
 import fees.vive
 import catalog_rows.vive
 codes PortA = Ready=3 Idle
@@ -20,4 +21,12 @@ pub fn east():word
 private asm fn prices -> value:word
   target x86_64
   expand Prices
+  instructions
+    .macro convert
+    .endm
+    .macro publish
+    .endm
+    .macro rows
+    .endm
+  expand Avx512Done
 end

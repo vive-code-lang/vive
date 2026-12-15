@@ -158,6 +158,8 @@ def _expansions(files, signature, calls):
     for path, uses in calls.items():
         draft = next(iter(uses))[0].draft
         before, _ = _run(draft, "surfaceCompiler", "signature", path)
+        if "templates" not in before:  # The SDK file contains only assembly rows.
+            continue
         old = {t["declaration"]["line"]: t for t in before["templates"] if t["scope"] == "local"}
         new = {t["name"]: t for t in signature(path.relative_to(draft))["templates"] if t["public"]}
         for (src, call, line), rebound in uses.items():
