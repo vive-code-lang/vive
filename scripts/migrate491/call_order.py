@@ -213,7 +213,11 @@ def _stage(src, offset, suffix, steps, moves, checks, names):
     stop = src.offset(line) + len(src.text[start:].split("\n", 1)[0])
     either = prefix in ("", "invoke") and suffix and suffix[0].text == "either"
     handler = None
-    if checks and (prefix in ("if try", "if try invoke") or either):
+    loop = not suffix and prefix.split() in (["while", "try"], ["while", "try", "invoke"])
+    if loop:
+        child = next(row for row in source_lines(src.text[stop:]) if row.partition("#")[0].strip())
+        pad = re.match(r"[ \t]*", child).group()[len(margin):]
+    elif checks and (prefix in ("if try", "if try invoke") or either):
         for row in source_lines(src.text[stop:]):
             code = row.partition("#")[0].rstrip()
             if code and not row.startswith(margin + " "):
@@ -247,6 +251,13 @@ def _stage(src, offset, suffix, steps, moves, checks, names):
     def replacement(render):
         body = render(start, stop)
         before = [margin + text + lifted.get((a, b), "") for text, a, b in steps]
+        if loop:
+            for check in checks:
+                condition = check if check.startswith("try ") else f"({check})"
+                before.append(margin + "if !" + condition + " break")
+            before.append(margin + "if !" + body.split(None, 1)[1])
+            before.append(margin + pad + "break")
+            return margin + "while true\n" + indent("\n".join(before), pad)
         if handler is None:
             for condition in reversed(checks):
                 body = margin + "if " + condition + "\n" + indent(body, "  ")

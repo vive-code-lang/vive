@@ -31,6 +31,7 @@ OUTCOMES = {
     "trim_workers": 87,
     "branch_selection": 122,
     "call_order": 11,
+    "call_loop": 1309,
     "scalar_places": 10724,
     "staged_words": 47,
     "storage_inputs": 35,

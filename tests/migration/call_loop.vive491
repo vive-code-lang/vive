@@ -1,0 +1,26 @@
+resource Ticket visits:word
+
+fn peek(take item:Ticket, src:bytes, i:word) -> item ! item
+  item.visits +%= 1
+  on fail fail move item
+  if src[i] == 98 fail move item
+  return move item
+
+fn next(edit width:word):word
+  width += 1
+  return width - 2
+
+pub fn caller(seed:word):word
+  width := seed
+  data:bytes := "abc"
+  item := Ticket(0)
+  on fail goto escaped
+  while try invoke peek(move item, data[..width], next(edit width)?)
+    continue
+  unpack item visits
+  return visits *% 100 +% width
+  escaped:
+  unpack item hits
+  return hits *% 100 +% 1000 +% width
+
+pub fn main():word => caller(1)? + caller(3)? + caller(0)?
