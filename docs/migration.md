@@ -34,7 +34,8 @@ the reader’s index with `@`.
 4. Run `./vive check FILE` or `./vive test PROJECT`. Exercise both ordinary exits, any trap path and any host calls. Rebuild native bindings and repack compiled dependencies from migrated source.
 
 For `build-lib`, compile C callers against the new header. Check argument
-widths, signedness and result field names. For example,
+widths, signedness, [input modes](#check-native-input-modes) and
+[result fields](#keep-a-draft-c-interface). For example,
 [`between`](../surface/spec/examples/value-record.vive) now takes three
 `uint8_t` arguments and returns its answer in `out0`. The draft header used
 `uint64_t` and `out_v0`. If you pass 256, C converts it to zero before
@@ -1381,6 +1382,11 @@ return the two words from a wrapper and export it under the old symbol.
 The [scoped worker example](../surface/tests/concurrency/scopes/source.vive)
 shows the two-word result.
 
+In a `build-lib` [result struct](../core/spec/SPEC.md#returning-a-c-struct),
+a record or variant can occupy one snapshot field. Read success fields
+when `ok` is set. Read refusal fields when the header declares `refused`
+and it is set. Otherwise there is no payload.
+
 If you rely on [`renderedViews`](../core/design/checked-declarations.md#check-proof-coverage),
 check the exported function because the proof also covers its byte operations.
 One way to retain the proof is to put the loop and domain checks in
@@ -1428,6 +1434,13 @@ could still take them by value. Migration keeps the declared modes, and
 1.0 passes editable scalars by pointer. If only the destination should
 be edited, write `edit dst, offset value`, check the source callers and
 rebuild the host against the new header.
+
+A scalar edit can survive refusal. Build
+[`read_cursor`](../core/tests/integration/source_forms/logical_calls.vive)
+with `build-lib` and `--entry read_cursor`. With `uint8_t src[] = {77}` and
+`uint64_t at = 0`, `vive_entry(src, 1, &at)` reads one byte, then refuses
+the two-byte read. The cursor is now 1. The result has `refused` set,
+`out_first` equal to 77 and `out_second` still 92.
 
 The [heap example](../tests/migration/lengths.vive491) shrinks capacity from
 9 to 3 with one item present. The converter changes the call to
