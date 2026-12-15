@@ -27,7 +27,7 @@ private theorem snapshot (source : s[p.src]? = some (some (.inline buf)))
     (size : buf.size = g.width) (temp : p.temp < s.size) :
     (Locals.Block.copy p.temp ⟨p.src,false,0,p.ty⟩ g.width none p.store).eval c.worker.vars s [] base m =
       some ⟨p.store,s.set! p.temp (some (.inline buf)),m⟩ := by
-  simp [Locals.Block.eval,Locals.Source.locate,Locals.Source.owner,Machine.slot,source,size,guard,
+  simp [Locals.Block.eval,Locals.Source.locate,Locals.Source.owner,Backing.get?,Machine.slot,source,size,guard,
     Locals.copy,Locals.copyAt,entire size,Locals.write,temp]
 
 open C.Scalar (CType Expr)
