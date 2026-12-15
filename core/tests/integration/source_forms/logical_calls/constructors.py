@@ -199,8 +199,8 @@ variant Maybe<T> = Empty | Some value:T derive copy forget
             bad.write_text(source.replace("Maybe.Empty<u8>()", "Maybe." + case))
             self.assert_rejected([VIVE, "check", bad], reason)
 
-        # The alias preserves the loan. Maybe.Empty still calls the receiver.
-        fn = self.export("""variant Maybe<T> = Empty | Some value:T derive copy forget
+        # The aliased variant holds a loan across a call on the same receiver.
+        source = """variant Maybe<T> = Empty | Some value:T derive copy forget
 record Receiver base:word derive copy forget
 sealed variant Held anchored Receiver = Present field:ref<word>
 type View<T> = Held
@@ -210,13 +210,16 @@ fn hold(p:&Receiver) -> item:View<word>@p
 fn Receiver_Empty(self:&Receiver) -> n:word
   return self.base
 pub fn caller(n:word) -> x y z:word
-  Maybe := Receiver(n)
-  item := hold(&Maybe)?
+  receiver := Receiver(n)
+  item := hold(&receiver)?
   match item
     Present(..) =>
       ref.word(y, field)
-      return Maybe.Empty()? +% 3, y, 0
-""", [WORD])
+      return receiver.Empty()? +% 3, y, 0
+"""
+        bad.write_text(source.replace("receiver", "Maybe"))
+        self.assert_rejected([VIVE, "check", bad], "ambiguous 'Maybe.Empty'", "rename the receiver")
+        fn = self.export(source, [WORD])
         assert observe(fn, 4) == (7, 4, 0)
         assert observe(fn, 0) == (3, 0, 0)
         self.check_framed()
