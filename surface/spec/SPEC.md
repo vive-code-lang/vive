@@ -750,10 +750,10 @@ The same rule covers scalar reads such as `Tint_{shade}::Color`,
 `Book::{member}.len` or `len` in `Book::*.{property}`,
 and the shorthand `Color` in a column of type
 `u8<Tint_{shade}>`. A loop such as `static for key n in Tint_{shade}`
-reports `collections` in its selection. Each key names a code family,
-static table or record and its value lists the rows in binding order. Each
-collection starts its own index. A leading syntax input supplies the
-scope of the composed name.
+reports the matching code families or static tables under `collections`.
+`Tint_{shade}(..)` selects record fields. Each entry lists its rows in
+binding order and starts its own index. A leading syntax input supplies
+the scope of the composed name.
 A bare declaration-family parameter leaves a quoted catalog root literal.
 A protected parameter of the same spelling supplies that root. Its default
 selects in the provider and an explicit operand selects in the caller.

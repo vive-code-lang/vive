@@ -4302,9 +4302,10 @@ that wrote `Price` supplies the catalog, unless this instance declares it.
 To use a catalog from the caller, make its name a template parameter.
 If `shade` defaults to `R`, a caller can still select `Tint_B` for
 `data:u8[Tint_{shade}::Color]`. Changing `Tint_B::Color` changes the
-array size and the report. A loop over `Tint_{shade}` lists the
-available code families, static tables or records and their rows
-under `collections`. A declaration with `..Tint_{shade}:u8` lists
+array size and the report. Look under `collections` for the rows
+of each matching code family or table in a loop over `Tint_{shade}`.
+For `Tint_{shade}(..)`, the entries list record fields in declaration
+order. A declaration with `..Tint_{shade}:u8` lists
 the selected labels under `fieldGroups`. Reordering those labels
 changes which field a positional argument initializes.
 In a declaration family with `Keys=Alt`, the size in
