@@ -9,27 +9,28 @@ open Analysis.Reachable
 
 abbrev Plan := Array (List Nat)
 
-private def next (q : CheckedProc) (pc : Nat) : Result (List Nat) := match q.code[pc]? with
-  | some (.jump dst) => .ok [dst]
-  | some (.step _ y n) => .ok [y,n]
-  | _ => .ok []
+private def next (q : CheckedProc) (entry : Nat × Nat) : Result (List (Nat × Nat)) :=
+  let (pc,owner) := entry
+  .ok <| match q.code[pc]? with
+  | some (.jump dst) => [(dst,owner)]
+  | some (.step _ y n) => [(y,owner),(n,owner)]
+  | _ => []
 
-/-- Each direct loan protects its root home throughout the
-    reachable suffix. Callees inherit references to the homes in
-    suspended activations. The verifier checks every transition
-    against this proposed set before using it as an invariant. -/
+/-- Each direct loan protects its owner throughout the reachable
+    suffix. Visit each (PC, owner) pair once. The verifier checks
+    every transition against the proposed sets. -/
 def protect (q : CheckedProc) (aliases : Partition.Plan) : Result Plan := do
-  let mut table := Array.replicate q.code.size []
+  let mut roots := []
   for ins in q.code, i in [:q.code.size] do
     if let .step op y _ := ins then
       if let some root := origin op then
         let owner := match Partition.phase aliases i with
           | some row => if row.slots.contains root then row.owner else root
           | none => root
-        for pc in ← reachableFromRoots [y] (next q) do
-          if pc < table.size then
-            table := table.set! pc (owner :: table[pc]!)
-  return table
+        roots := (y,owner) :: roots
+  let pins ← foldFromRoots roots id (next q)
+    (fun (table : Plan) (pc,owner) => table.modify pc (owner :: ·)) (Array.replicate q.code.size [])
+  return pins.value
 
 def guards (table : Plan) (pc : Nat) := table[pc]?.getD []
 
