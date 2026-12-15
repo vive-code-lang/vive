@@ -85,7 +85,7 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     | @interval _ g fn src range dst arg test_ value_ yes no =>
       have eq : rawBlock = .calculation (.guarded g) := by cases rawBlock <;> first | contradiction | exact same
       rw [eq] at fetch
-      obtain ⟨next,go,rel⟩ := guardedStore .guarded typed cur stack edits site fetch (wordSlot dst) yes no rfl
+      obtain ⟨next,go,rel⟩ := guardedStore .guarded typed cur stack edits site fetch (Integer.targetSlot dst) yes no rfl
         (fun _ => Integer.guarded cur.storage fn src range arg dst test_ value_)
       exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using rel⟩
   | numeric h => exact numerical typed cur stack edits site fetch h

@@ -211,9 +211,15 @@ private theorem castResult (fn : op.fn = .cast) :
     op.eval x y = if op.dst.contains (op.src.decode x) then some (op.dst.rep.canonical (op.src.canonical x)) else none := by
   cases ok : op.dst.contains (op.src.decode x) <;> simp [IntOp.eval,fn,IntFn.checked,ok]
 
+theorem targetSlot (dst : target vars r p i) : C.Views.scalar? vars p = some i := by
+  rcases dst.1 with num | ⟨fixed,_⟩
+  · simp [C.Views.scalar?,num]
+  obtain ⟨_,num,flag⟩ := fixedSlot fixed
+  simp [C.Views.scalar?,num,flag,fixed]
+
 theorem guarded (h : Storage vars.length m s c homes) [Named homes vars]
-    (fn : op.fn = .cast) (word : op.dst.rep = IntDomain.word.rep) (range : (domain op).lo ≤ (domain op).hi)
-    (src : operand vars op.src a e) (dst : C.Views.word? vars g.dst = some i)
+    (fn : op.fn = .cast) (word : op.dst ≠ IntDomain.octet) (range : (domain op).lo ≤ (domain op).hi)
+    (src : operand vars op.src a e) (dst : target vars op.dst.rep g.dst i)
     (pred : interval op e = [g.condition]) (rhs : g.expr = convert op.src op.dst.rep e)
     (ran : runOp policy s m (.scalar i (.integer op a b)) = .ok out) :
     Group.GuardResult vars s m c i (.guarded g) g.finish g.refusal out := by
@@ -222,14 +228,21 @@ theorem guarded (h : Storage vars.length m s c homes) [Named homes vars]
   have pass := check got range pred
   have val := bits got op.dst.rep
   rw [←rhs] at val
-  have wide : op.dst ≠ IntDomain.octet := by intro eq; rw [eq] at word; cases word
   rw [castResult fn]
   cases outcome : op.dst.contains (op.src.decode x)
   · apply Group.GuardResult.refuse
     simp [C.Views.Calculation.step,C.Views.Guarded.step,pass,outcome]
-  · simp only [↓reduceIte,event,integerValue,beq_iff_eq,wide]
-    apply Group.GuardResult.accept _ (by simp [C.Views.Fits,(Views.wide dst).2])
-    simp [C.Views.Calculation.step,C.Views.Guarded.step,pass,outcome,val,h.target dst]
+  · let k := op.dst.rep.canonical (op.src.canonical x)
+    obtain ⟨_,put⟩ := write h dst k (by intros; apply canonical)
+    rw [show op.dst.rep.canonical k = k from canonical _ _] at put
+    have fit : C.Views.Fits vars i k := by
+      intro low
+      unfold k
+      rw [dst.2 low,narrow,UInt32.toNat_toUInt64]
+      exact UInt32.toNat_lt _
+    simp only [↓reduceIte,event,integerValue,beq_iff_eq,word]
+    apply Group.GuardResult.accept k fit
+    simp [C.Views.Calculation.step,C.Views.Guarded.step,pass,outcome,val,put,k]
 
 open C.Views.Scoped
 

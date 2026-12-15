@@ -57,8 +57,8 @@ inductive Site (w : C.Views.Worker) (op : IntOp) (a b : Arg) (d yes no : Nat) : 
       (dst : target w.vars op.dst.rep p d) : Site w op a b d yes no (.assign p (convert op.src op.dst.rep x) (C.label yes))
   | plain (ok : Plain w.vars op a b d p x y e) :
       Site w op a b d yes no (.assign p e (C.label yes))
-  | interval (fn : op.fn = .cast) (word : op.dst.rep = IntDomain.word.rep) (range : (domain op).lo ≤ (domain op).hi)
-      (dst : C.Views.word? w.vars g.dst = some d) (arg : operand w.vars op.src a x)
+  | interval (fn : op.fn = .cast) (word : op.dst ≠ IntDomain.octet) (range : (domain op).lo ≤ (domain op).hi)
+      (dst : target w.vars op.dst.rep g.dst d) (arg : operand w.vars op.src a x)
       (guarded : interval op x = [g.condition]) (rhs : g.expr = convert op.src op.dst.rep x)
       (take : C.Views.Control.Attached w g.finish yes) (pass : C.Views.Control.Attached w g.refusal no) :
       Site w op a b d yes no (.calculation (.guarded g))
@@ -91,8 +91,8 @@ def inspect (w : C.Views.Worker) (op : IntOp) (a b : Arg) (d y n : Nat) :
     none
   | .calculation (.guarded g) => do
     let .cast _ (.cast _ x) := g.expr | none
-    if h : op.fn = .cast ∧ op.dst.rep = IntDomain.word.rep ∧ (domain op).lo ≤ (domain op).hi ∧
-        C.Views.word? w.vars g.dst = some d ∧ operand w.vars op.src a x ∧
+    if h : op.fn = .cast ∧ op.dst ≠ IntDomain.octet ∧ (domain op).lo ≤ (domain op).hi ∧
+        target w.vars op.dst.rep g.dst d ∧ operand w.vars op.src a x ∧
         interval op x = [g.condition] ∧ g.expr = convert op.src op.dst.rep x ∧
         C.Views.Control.Attached w g.finish y ∧ C.Views.Control.Attached w g.refusal n then
       return ⟨by obtain ⟨fn,word,range,dst,arg,test_,rhs,yes,no⟩ := h; exact .interval fn word range dst arg test_ rhs yes no⟩

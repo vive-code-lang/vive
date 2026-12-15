@@ -52,7 +52,9 @@ theorem transfer (typed : WellTyped p root notes) (here : Typed.Active p root no
   split at rule
   · rename_i dst src place a l
     obtain ⟨ty,to_,from_,rfl⟩ := rule
-    obtain ⟨x,get⟩ := readWordUse typed here site (role := .address) (by operand_facts at ⊢) rfl ty
+    obtain ⟨x,get⟩ := readWordUse typed here site (src := src) (role := .address) (by operand_facts at ⊢) rfl (by
+      obtain ⟨v,loc,form⟩ := Option.map_eq_some.mp ty
+      simp [loc,form,ViewC.wideInteger,Ty.intDomain?])
     have hit := state.wideWord from_ get
     obtain ⟨v,live,res⟩ := Result.bind_ok get
     cases v <;> cases res

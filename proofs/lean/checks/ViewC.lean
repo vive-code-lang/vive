@@ -72,6 +72,24 @@ pub fn shift(edit dst:mutbytes, a:Word, count:Word):Word
       throwError "accepted different checked arithmetic at {before}"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub domain Word = word
+pub fn read(src:bytes, index:word):Word = core(result)
+  locals raw:word bit:range<0,1> value:Word
+  bytes.load raw src index ?
+  int.cast bit raw ?
+  int.bits value bit
+  move value result
+  return ok
+end")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "read")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "read" src)
+  let u := a.product.unit
+  for (before,after_) in [("UINT64_C(1)","UINT64_C(2)"),("(*a2) = s5;","(*a2) = a1;")] do
+    let definitions := u.definitions.map (·.replace before after_)
+    if (Native.ViewC.Group.readGroup a.graph "read" a.header.wrapper.target {u with definitions}).isOk then
+      throwError "accepted a different integer transfer at {before}"
+
+run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Count = word
 fn read(src:bytes, val i:Count):Count
   return Count(word(src[word(i)]?))

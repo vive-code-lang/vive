@@ -2644,10 +2644,14 @@ It matches the operand casts, tests, refusal edge and final store
 against the Core operation. In the [left shift](../../proofs/lean/checks/ViewC.lean),
 a refused shift leaves the earlier byte edit visible and the result
 unchanged. A successful shift publishes the bitwise result. Changing
-the shift bound or overflow operation prevents certification.
+the shift bound or overflow operation prevents certification. For a
+guarded cast into a narrower interval such as `range<0,1>`, the
+reader checks the source against the bounds before conversion and
+matches the destination’s physical width.
 
-When a byte worker copies a typed word, the reader checks its
-declaration and both C slots. It accepts Boolean XOR when the
+When a byte worker copies or moves a typed word, the reader checks its
+declaration and both C slots. A move can take a nominal integer with
+unsigned 64-bit storage. The reader accepts Boolean XOR when the
 [stored word analysis](../Vive/Core/StoredWord/Transfer.lean)
 shows that both input flags are zero or one. Literal flags,
 integer comparisons into a word and other XOR results supply

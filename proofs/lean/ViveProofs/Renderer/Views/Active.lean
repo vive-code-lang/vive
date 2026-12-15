@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Control
+import ViveProofs.Renderer.Views.ABI.Signature
 import Vive.Core.Reference.Typing.Readiness
 import Vive.Core.Reference.Library.Execution
 
@@ -54,17 +55,15 @@ open Vive.Core.Typing Reference.FrameOccupancy.Composition Reference.Typed
 
 theorem readWordUse (typed : WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
     (site : q.code[pc]? = some (.step op y n))
-    (use_ : (role,src) ∈ (Typing.operands op).1) (consumed : Typed.consumes role) (ty : (q.decl.slots[src]?).map (·.ty) = some .word) :
+    (use_ : (role,src) ∈ (Typing.operands op).1) (consumed : Typed.consumes role) (ty : q.decl.slots[src]?.any (fun s => ViewC.wideInteger s.ty)) :
     ∃ x, readArg s (.reg src) = .ok x := by
   have req := (Typed.local_operands typed here.position.reached site).2
   have refs := Typed.sources req (role,src) use_ consumed
-  obtain ⟨v,loc,form⟩ := Option.map_eq_some.mp ty
-  have hty : (Typing.env p q.decl notes.plan).ty src = .word := by
-    simp [Typing.Env.ty,Typing.Env.slot,Typing.env,loc,form]
+  cases loc : q.decl.slots[src]? <;> simp only [loc,Option.any_none,Option.any_some,Bool.false_eq_true] at ty
+  have wide : ViewC.wideInteger ((Typing.env p q.decl notes.plan).ty src) := by
+    simpa [Typing.Env.ty,Typing.Env.slot,Typing.env,loc] using ty
   apply (here.physical.retire op).forget.facts (args := #[]) |>.word
-  rw [hty] at refs
-  unfold WordOperand
-  simp [refs,layout,Typed.data_fits]
+  simp [WordOperand,refs,ABI.wideLayout wide,Typed.data_fits]
 
 private theorem ready (good : atom op) (sig : Signature g) (types : HasOperands g op) (reads : Vive.Core.Typing.Reads g f op) :
     Ready g.records (row g f) op := by
