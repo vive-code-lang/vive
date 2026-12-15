@@ -51,16 +51,32 @@ fragment Open(dst,i,j) local f
   f := fn(v(..):Cells):word
     expand Mix(..)
   dst = f(Cells(7,5))?
+fragment Argument(i)
+  return value(i)?
+fragment Route(dst,i) local f
+  static for S in [First]
+    f := fn:S
+      expand Argument(..)
+    dst = f(7)?
 fn main() -> out:word
   total := 0
   expand Pair total 40
   guard total == 80
+  total = 0
+  j := 62
+  expand Pair total j
+  guard total == 63
   expand Selected total 30
   guard total == 60
   expand Change(total)
   guard total == 6
   expand Open(total,11,12)
   guard total == 19
+  i := 99
+  expand Route(total,i)
+  guard total == 7
+  expand Route(total,11)
+  guard total == 11
   bias := 1
   Read(out,1)
   out = out +% made()? +% picked()?

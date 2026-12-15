@@ -981,58 +981,142 @@ def separate_inputs(files, fragments, rows, gaps):
             keys = required + optional
             if set(keys) & (providers[site] | enclosing.keys()):
                 sep = ", " if paren else " "
-                supplied = src.worker_roles[1].get(line, {}) | enclosing
+                supplied = src.worker_roles.forwarded.get(line, {}) | enclosing
                 src.forwarded_heads[src.offset(line, col)] = sep.join(supplied.get(k, k) for k in keys)
                 gaps.pop(site, None)
 
 
+@dataclass
+class WorkerRoles:
+    reads: set = field(default_factory=set)
+    forwarded: dict = field(default_factory=lambda: defaultdict(dict))
+    grants: dict = field(default_factory=lambda: defaultdict(dict))
+    owned: dict = field(default_factory=lambda: defaultdict(set))
+    fallback: dict = field(default_factory=lambda: defaultdict(set))
+
+
 def worker_roles(src):
-    """A template could replace a body read while keeping the input literal."""
-    roles = {pos for pos, _ in src.trace("worker_label")}
+    """Recover the scope of each operand read or forwarded inside a local function."""
+    result = WorkerRoles()
+    roles = result.reads
+    roles.update(pos for pos, _ in src.trace("worker_label"))
     roles.update(at for at, (_, (name, (slot, field))) in src.trace("worker_open")
                  if name == field and field != slot)
     reads = src.trace("worker_reads")
     if not reads:
-        return roles, {}
-    forwarded = defaultdict(dict)
+        return result
+
+    checked, places, implicit = defaultdict(set), defaultdict(set), defaultdict(set)
+    actual = {}
+    for owner in src.files.values():
+        for kind in ("selected_member_shadows", "place_write"):
+            for pos, (site, name) in owner.trace(kind):
+                checked[site].add(name)
+                places[site, owner.path, pos].add(name)
+        for _, (site, names) in owner.trace("expanded_roles"):
+            implicit[site].update(names)
+        for line, args in owner.trace("template_actuals"):
+            for key, (col, _) in args:
+                if col is not None:
+                    actual[owner.path, line, key] = owner.token_at(owner.offset(line, col))
+
+    cells = {src.tokens[i].start for form in src.column_inputs for row in form.get("cells", ())
+             for i, j in row if i == j}
+    dynamic = defaultdict(set)
+    for pos, (site, (_, name)) in src.trace("worker_label"):
+        if (token := src.token_at(pos)) and name != token.text:
+            dynamic[tuple(site)].add(name)
+
+    @cache
+    def inner(at, line):
+        return {key for row in src.column_inputs if at < src.tokens[row["head"]].start
+                and src.tokens[row["first"]].line <= line <= src.tokens[row["stop"]-1].line
+                for key in row["fields"]}
+
+    labels = roles.copy()
+    common = {}
     blocks = {pos for pos, _ in src.trace("worker_block")}
-    for at, ((file, head), (names, sites)) in reads:
+    for at, (site, (names, sites)) in reads:
+        file, head = site
         names = set(names)
-        outer = src.invocations.get((file, head), [])
+        fixed = names - dynamic[site]
+        common.setdefault(site, names.copy()).intersection_update(names)
+        outer = src.invocations.get(site, [])
         inputs = dict(outer[0][1]) if outer else {}
         # The closing delimiter survives layout. Earlier rows can have
         # supplied a static condition, binding or selector with no tokens left.
         inside = range(head + 1, sites[-1][0]) if at in blocks else ()
-        for line in set(inside).union(i for i, _ in sites):
-            calls = src.invocations.get((file, line), [])
+        lines = set(inside).union(i for i, _ in sites)
+        used = {name for line in lines for name in checked.get((file, line), ())}
+        for line in sorted(lines):
+            here = file, line
+            calls = src.invocations.get(here, [])
             depth = len(calls) - len(outer)
             if depth > 0 and calls[depth:] == outer:
-                # The first invocation inside the worker consumed this row.
+                # The first expansion inside the worker consumed this row.
                 (caller, original), supplied = calls[depth - 1]
                 path = src.path_for(caller)
-                if path == src.path:
-                    # The draft could pass the surrounding template input
-                    # through .. even where the worker binds that role.
-                    for key, value in supplied:
-                        if key in names and inputs.get(key) == value:
-                            forwarded[original][key] = "{" + key + "}"
-            elif line in inside and calls == outer:
+            elif calls == outer:
                 path, original, _ = src.authored(file, line, 1)
+                supplied = None
             else:
                 continue
-            if path == src.path:
-                roles.update(t.start for t in src.rows.get(original, ()) if t.text in names)
+            if path != src.path:
+                continue
+            row = src.rows.get(original, ())
+            if supplied is not None or line in inside:
+                roles.update(t.start for t in row if t.text in names)
+            grants = result.grants[original].setdefault(site, {})
+            if supplied is not None:
+                active = names & (checked[here] | implicit[here])
+                result.owned[here].update(active)
+                for key, value in supplied:
+                    token = actual.get((src.path, original, key))
+                    arg = token.text if token and token.text.isidentifier() else key
+                    if inputs.get(arg) != value:
+                        continue
+                    if key in names and arg == key:
+                        result.forwarded[original][key] = "{" + key + "}"
+                    if not token or value not in active & fixed:
+                        continue
+                    # A checked .. can use a worker slot even if an explicit
+                    # operand of the same name follows an inner column.
+                    (caller, call), _ = outer[0]
+                    origin = src.path_for(caller)
+                    source = actual.get((origin, call, arg))
+                    selected = places.get((here, origin, source.start)) if source else None
+                    if key not in implicit[here] and (arg in inner(at, original) or
+                                                      selected and selected != {value}):
+                        continue
+                    if src.text.startswith("..", token.start):
+                        result.forwarded[original][key] = "{" + key + "}"
+                    elif token.text != arg:
+                        continue
+                    grants[token.start, arg] = value
+            else:
+                for t in row:
+                    value = inputs.get(t.text)
+                    if t.start in labels or value not in fixed or t.text in inner(at, original):
+                        continue
+                    if (t.start in cells and value in used) or places.get((here, path, t.start)) == {value}:
+                        grants[t.start, t.text] = value
         for line, col in sites:
             path, line, col = src.authored(file, line, col)
             if path == src.path:
                 pos = src.offset(line, col)
                 if (token := src.token_at(pos)) and token.text in names:
                     roles.add(pos)
-    return roles, forwarded
+    # When one generated signature omits a slot, its read still needs
+    # the caller's place even if another signature uses the same name.
+    for line, sites in result.grants.items():
+        for site, grants in sites.items():
+            if missing := set(grants.values()) - common[site]:
+                result.fallback[line].update(missing)
+    return result
 
 
 def member_inputs(src):
-    members = _members(src.tokens, src.worker_roles[0] | {pos for pos, _ in src.trace("worker_cell")})
+    members = _members(src.tokens, src.worker_roles.reads | {pos for pos, _ in src.trace("worker_cell")})
     choices = defaultdict(set)
     captures = defaultdict(set)
     expansions = _static_rows(src)

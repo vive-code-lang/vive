@@ -8,7 +8,7 @@ import re
 
 from . import columns, products, substitutions
 from .edits import all_spellings, fresh, indent
-from .names import fresh_alias, type_names
+from .names import fresh_alias, quote_place, type_names
 from .assignments import result_slot
 from .returns import expand_arm
 from .captures import declaration_types, row_path, syntax_names, syntax_scope
@@ -294,7 +294,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         caller_input = base in ("frame_storage", "selected_interface", "selected_worker", "selected_group", "receiver") or (
             parameter and f"{provider.path}:{row}" not in provider.parameter_scopes)
         specialized = caller_input or parameter or base in (
-            "operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame", "selected_template", "receiver_mode", "worker")
+            "operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame", "selected_template", "receiver_mode", "worker_mode", "worker")
         if all(u.site == (provider.path, row) for u in instances):
             if ty := columns.argument_type(provider, instances, kind):
                 return ty
@@ -319,7 +319,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         # The template input can itself be a column that replaced
         # this operand. Bind its value outside that row instead.
         # An unrelated numeric input can match all observed arities.
-        reuse = base not in ("selected_operand", "selected_expression", "type_arity", "frame_arity", "receiver_mode",
+        reuse = base not in ("selected_operand", "selected_expression", "type_arity", "frame_arity", "receiver_mode", "worker_mode",
                              "selected_interface", "selected_group", "row_list")
         if len(common) == 1 and reuse:
             return common.pop()
@@ -792,8 +792,9 @@ def _inner_operands(src):
         code = span[0] in src.row_codes
         row = src.position(span[0])[0]
         caller_name = not member and row in src.template_lines and any(
-            header is None or code and src.locate(route[0][0]) != str(src.path)
-            for route, ((header, _), _, _) in leaves.items())
+            (header is None and key not in src.worker_roles.owned.get(route[0], ()))
+            or (code and src.locate(route[0][0]) != str(src.path))
+            for route, ((header, key), _, _) in leaves.items())
         expression = code and src.row_codes[span[0]][0][3] == "expression"
         if len(targets) == 1 and not (caller_name or caller_label or expression):
             edits[span, member] = targets.pop()
@@ -974,15 +975,73 @@ def _table_input(src, selector, uses, end):
     return argument("selected_group", inputs)
 
 
-def _stage_branches(src, line, groups):
-    """Keep each caller’s slot counts and receiver modes in the written scope."""
+def _branch_rows(src, line, active, forms, conditions):
     row = [src.tokens[i] for i, _ in src.call_positions(line)]
     end = row[-1].end
     pad = " " * (row[0].column - 1)
     alternative = row[0].text == "else"
     head = row[1] if alternative else row[0]
-    if head.text in ("if", "while"):
+    if head.text in ("if", "while", "static"):
         end = substitutions.chain_end(src, row)
+    start = src.offset(row[0].line)
+
+    def branches(render):
+        result = []
+        for shape, condition in zip(forms, conditions):
+            active.clear()
+            active.update(shape)
+            body = pad + render(head.start, end) if alternative else render(start, end)
+            result.append(f"static if {condition}\n" + indent(body, "  "))
+        active.clear()
+        joined = pad + ("\n" + pad).join(result)
+        if alternative:
+            return render(start, head.start).rstrip() + "\n" + indent(joined, "  ")
+        return joined
+    src.replace(start, end, branches, order=-3)
+
+
+def _worker_modes(src):
+    """Name the checked slots in worker scope. Stage only rows whose owners vary."""
+    for line, sites in src.worker_roles.grants.items():
+        if not any(sites.values()):
+            continue
+        aliases = src.renamed_formals.get(src.template_lines.get(line), {})
+        forms, choices = [], defaultdict(set)
+        for site, slots in sites.items():
+            shape = {key: quote_place(name) for key, name in slots.items()}
+            if shape not in forms:
+                forms.append(shape)
+            _, use = observed_instance(src, *site)
+            choices[use].add(str(forms.index(shape)))
+        active = {}
+        if len(forms) == 1:
+            active.update(forms[0])
+        else:
+            request = src.rows[line][0].start, "worker_mode", choices
+            mode = instance_arguments(src, {line: request}, unused="0").get(line)
+            if not mode:
+                continue
+            conditions = [f"{mode} == {i}" for i in range(len(forms))]
+            _branch_rows(src, line, active, forms, conditions)
+        for pos in {p for form in forms for p, _ in form}:
+            token = src.token_at(pos)
+            gap = src.text.startswith("..", pos)
+            span = pos, pos+2 if gap else token.end
+
+            def operand(render, active=active, aliases=aliases, token=token, gap=gap, span=span):
+                original = render(*span)
+                if not gap:
+                    return active.get((token.start, token.text), original)
+                # A forwarded range may already spell renamed formals.
+                supplied = {aliases.get(key, "{" + key + "}"): value for (at, key), value in active.items()
+                            if at == token.start}
+                return "".join(supplied.get(word, word) for word in re.split(r"([, ]+)", original))
+
+            src.replace(*span, operand, order=-2)
+
+
+def _stage_branches(src, line, groups):
+    """Keep each caller’s slot counts and receiver modes in the written scope."""
     layouts = defaultdict(dict)
     for span in groups:
         _, counts = src.bound_names[span][0]
@@ -993,7 +1052,6 @@ def _stage_branches(src, line, groups):
 
     # A defaulted operand can sit inside a staged receiver. Render both
     # through the edit tree so their order and indentation survive.
-    start = src.offset(row[0].line)
     active = {}
     for span, (_, *slots) in groups.items():
         def selected(render, span=span, slots=slots):
@@ -1004,20 +1062,9 @@ def _stage_branches(src, line, groups):
             return receiver(render, n) if receiver else ", ".join(slots[:n])
         src.replace(*span, selected, order=-2)
 
-    def branches(render):
-        nonlocal active
-        result = []
-        for shape in forms:
-            active = dict(shape)
-            conditions = (f"{groups[span][0]} == {n}" for span, n in shape)
-            condition = " && ".join(dict.fromkeys(conditions))
-            body = pad + render(head.start, end) if alternative else render(start, end)
-            result.append(f"static if {condition}\n" + indent(body, "  "))
-        joined = pad + ("\n" + pad).join(result)
-        if alternative:
-            return render(start, head.start).rstrip() + "\n" + indent(joined, "  ")
-        return joined
-    src.replace(start, end, branches, order=-3)
+    conditions = [" && ".join(dict.fromkeys(f"{groups[span][0]} == {n}" for span, n in shape))
+                  for shape in forms]
+    _branch_rows(src, line, active, forms, conditions)
 
 
 def _selected_cells(src):
@@ -1507,6 +1554,7 @@ def type_arguments(src):
 
 
 def rewrite(src):
+    _worker_modes(src)
     _inner_operands(src)
     _alias_bindings(src)
     _shared_results(src)

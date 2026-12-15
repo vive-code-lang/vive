@@ -3150,6 +3150,8 @@ def rewrite(files, sdk=()):
                 forwarded[f"{src.path}:{line}"].add(value)
         for pos, (_, names) in src.trace("expanded_roles"):
             forwarded[f"{src.path}:{src.position(pos)[0]}"].update(names)
+        for line, names in src.worker_roles.fallback.items():
+            forwarded[f"{src.path}:{line}"].update(names)
 
     skipped = defaultdict(set)
     for src in files.values():
