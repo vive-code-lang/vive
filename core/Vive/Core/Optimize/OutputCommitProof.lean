@@ -1,3 +1,4 @@
+import Vive.Analysis.Reachable
 import Vive.Core.IR.Operands.Laws
 import Vive.Core.Optimize.OutputCommit
 import Vive.Core.Reference.Refusal
@@ -189,73 +190,21 @@ theorem touching_primitive_returns {p : CheckedProc} {op : Op}
       · exact transfer_never_refuses (Or.inr move) checked actual suffix
       · simp [runOp,throw,MonadExceptOf.throw] at actual
 
-private theorem pendingKeys_mem (seen deps added : List Key) (key : Key) :
-    key ∈ pendingKeys seen deps added ↔ key ∈ added ∨ (key ∈ deps ∧ key ∉ seen) := by
-  induction deps generalizing added with
-  | nil => simp [pendingKeys]
-  | cons head rest ih =>
-    by_cases same : key = head
-    · subst key
-      by_cases old : head ∈ seen <;> simp [pendingKeys,old,ih]
-    · by_cases old : head ∈ seen <;> simp [pendingKeys,old,same,ih]
-
-private def Supported (program : Checked) (keys : List Key) (key : Key) : Prop :=
-  ∃ deps, dependencies program key = some deps ∧ ∀ dep ∈ deps, dep ∈ keys
-
-private theorem close_sound (program : Checked) (fuel : Nat) (seen pending done : List Key)
-    (known : ∀ k ∈ seen, k ∈ pending ∨ Supported program seen k)
-    (closed : close program seen pending fuel = some done) :
-    (∀ k ∈ seen, k ∈ done) ∧ ∀ k ∈ done, Supported program done k := by
-  induction fuel generalizing seen pending done with
-  | zero =>
-    cases pending with
-    | nil =>
-      simp [close] at closed
-      subst done
-      exact ⟨fun _ h => h,fun k h => by simpa using known k h⟩
-    | cons key rest => simp [close] at closed
-  | succ fuel ih =>
-    cases pending with
-    | nil =>
-      simp [close] at closed
-      subst done
-      exact ⟨fun _ h => h,fun k h => by simpa using known k h⟩
-    | cons key rest =>
-      cases ds : dependencies program key with
-      | none => simp [close,ds] at closed
-      | some deps =>
-        let fresh := pendingKeys seen deps []
-        have contained (k : Key) (h : k ∈ seen) : k ∈ fresh ++ seen := List.mem_append_right _ h
-        have newly (k : Key) (h : k ∈ deps) : k ∈ fresh ++ seen := by
-          by_cases old : k ∈ seen
-          · exact contained _ old
-          · exact List.mem_append_left _ ((pendingKeys_mem ..).mpr (Or.inr ⟨h,old⟩))
-        have next (k : Key) (h : k ∈ fresh ++ seen) :
-            k ∈ fresh ++ rest ∨ Supported program (fresh ++ seen) k := by
-          rcases List.mem_append.mp h with h | h
-          · exact Or.inl (List.mem_append_left _ h)
-          · rcases known k h with todo | ⟨ds',valid,within⟩
-            · rcases List.mem_cons.mp todo with rfl | later
-              · exact Or.inr ⟨deps,ds,newly⟩
-              · exact Or.inl (List.mem_append_right _ later)
-            · exact Or.inr ⟨ds',valid,fun dep member => contained _ (within dep member)⟩
-        have result := ih (fresh ++ seen) (fresh ++ rest) done next (by simpa [close,ds,fresh] using closed)
-        exact ⟨fun k h => result.1 k (contained k h),result.2⟩
-
-/-- Selection produces a finite closed set of actual producer obligations,
-    including recursive edges. Every dependency of every member is included. -/
-theorem preservesOnRefusal_closed (cert : preservesOnRefusal program name slot = true) :
+/-- The producer check succeeds exactly when the root belongs to a finite closed
+    set of supported producer slots, including recursive edges. -/
+theorem preservesOnRefusal_iff :
+    preservesOnRefusal program name slot = true ↔
     ∃ keys : List Key, (name,slot) ∈ keys ∧ ∀ key ∈ keys,
       ∃ deps, dependencies program key = some deps ∧ ∀ dep ∈ deps, dep ∈ keys := by
-  unfold preservesOnRefusal at cert
-  dsimp only at cert
-  generalize eq : close program [(name,slot)] [(name,slot)]
-    (program.procs.foldl (fun n p => n+p.decl.args.length) 0) = result at cert
-  cases result with
-  | none => contradiction
-  | some keys =>
-    have source := close_sound program _ _ _ _ (fun _ h => Or.inl h) eq
-    exact ⟨keys,source.1 _ (by simp),source.2⟩
+  have ok {α : Type} (r : Result α) : r.isOk = true ↔ ∃ x, r = .ok x := by
+    cases r <;> simp <;> rfl
+  have found (ds : Option (List Key)) (why : String) (deps : List Key) :
+      ds.elim (.error why) Except.ok = .ok deps ↔ ds = some deps := by
+    cases ds <;> simp
+  rw [preservesOnRefusal, ok,
+    Analysis.Reachable.extendFromRoots_iff (by simp [Analysis.Reachable.Closed]),
+    Analysis.Reachable.admits_iff_finite_solution]
+  simp only [List.mem_singleton, forall_eq, found]
 
 /-- Every reachable, output-touching checked call names a member of the same
     finite set, with its unique concrete formal index and certified return edge. -/
@@ -266,7 +215,7 @@ theorem selected_call_obligations (selected : preservesOnRefusal program name sl
         IR.Instruction.step (Op.call callee params args []) yes no ∈ p.code.toList → key.2 ∈ args →
         returnsOk p yes p.code.size = true ∧ args.count key.2 = 1 ∧
           ∃ pos, args.findIdx? (· == key.2) = some pos ∧ (callee,pos) ∈ keys := by
-  obtain ⟨keys,root,closed⟩ := preservesOnRefusal_closed selected
+  obtain ⟨keys,root,closed⟩ := preservesOnRefusal_iff.mp selected
   refine ⟨keys,root,?_⟩
   intro key member p found ordinary callee params args yes no instr used
   obtain ⟨deps,checked,children⟩ := closed key member

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SlotUse
+import Vive.Analysis.Reachable.Fold
 
 namespace Vive.Core.OutputCommit
 
@@ -58,24 +59,10 @@ def dependencies (program : Checked) (key : Key) : Option (List Key) :=
       if p.decl.nativeLeaf.isSome then some [] else scan p key.2 p.code.toList []
     else none
 
-def pendingKeys (seen : List Key) : List Key → List Key → List Key
-  | [], added => added
-  | key :: rest, added =>
-    pendingKeys seen rest (if seen.contains key then added else added.insert key)
-
-/-- Process each distinct (procedure, formal) once, including shared producers
-    and recursive call graphs. Missing or unsupported producers stay staged. -/
-def close (program : Checked) (seen pending : List Key) : Nat → Option (List Key)
-  | 0 => if pending.isEmpty then some seen else none
-  | fuel+1 => do
-    let key :: rest := pending | return seen
-    let deps ← dependencies program key
-    let fresh := pendingKeys seen deps []
-    close program (fresh ++ seen) (fresh ++ rest) fuel
-
+/-- Follow only the producers of this descriptor. Recursive edges revisit
+    the same procedure and formal. An unsupported producer keeps the output staged. -/
 def preservesOnRefusal (program : Checked) (name : String) (slot : Nat) : Bool :=
-  let key := (name,slot)
-  let budget := program.procs.foldl (fun n p => n+p.decl.args.length) 0
-  (close program [key] [key] budget).isSome
+  (Analysis.Reachable.extendFromRoots [(name,slot)]
+    (fun key => (dependencies program key).elim (.error "unsupported producer") .ok) {}).isOk
 
 end Vive.Core.OutputCommit
