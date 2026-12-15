@@ -49,15 +49,14 @@ namespace view
       # A plain layout can repair one misplaced resident in a linear pass.
       progress := i - base
       plain := all_bits_valid<T>()
-      # Only the probe counts earlier exchanges against this inclusive limit.
-      limit := if plain != 0 then progress else order_repair_credit(progress)? - 1
+      budget := if plain != 0 then progress + 1 else order_repair_credit(progress)?
       j := i
       while base < j
         before := j - 1
         prior := child[before]
         ref.cmp(order, &key, &prior)
         if order != 0 break
-        if moved > limit return 0
+        if probing != 0 && moved >= budget return 0
         moved += probing
         child[j] = prior
         child[before] = key
