@@ -28,6 +28,14 @@ fragment Sum(dst, kinds, field=T)
       static for Item in kinds
         expand Accumulate(dst, Chosen)
 
+fragment Tagged(dst, kinds, field=T)
+  static for field in [T[2], u8]
+    static for Mark in [1, 2]
+      static for Chosen in [Item, u8]
+        static for Item Extra in kinds
+          expand Accumulate(dst, Chosen)
+          dst = dst +% Extra
+
 family Check(name, P, field=T)
   private fn name<P:ord>(x:word) -> bytes:word
     expand Triple(bytes, field)
@@ -39,9 +47,32 @@ private fn width<T:ord>(x:word) -> n:word
   part := 0
   expand Sum(part, [T[3], u64])
   guard part == 6 * sizeof<T>() + 23
+  more := 0
+  expand Tagged(more, [(T[3], 3), (u64, Mark)])
+  expand Tagged(more, [(T[3], 3), (u64, Mark), (u8, 1)])
+  guard more == 4 * part + 88
   expand Measure(n)
 
+fragment Read dst inputs
+  static for G R in inputs
+    read := fn:G => i
+    dst +%= read(R(1))?
+fragment Forward dst choices
+  static for G R in choices
+    expand Read dst [G R]
+fragment Pairs dst
+  static for G R in [A One, B Two]
+    expand Forward dst [G R, A One]
+record One i:word derive copy forget
+record Two j:word derive copy forget
+signature A(entry(..):One) -> n:word
+signature B(entry(..):Two) -> n:word
+
 fn main():word
+  i := 40
+  dst := 0
+  expand Pairs dst
+  guard dst == 43
   n := 0
   expand Relay(n, u8, er)
   guard n == 4

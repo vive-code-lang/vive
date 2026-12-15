@@ -454,6 +454,10 @@ def _fixed_value(src, raw, span, instances):
     return None
 
 
+def _row_bindings(rows):
+    return {k: v for _, (_, row) in reversed(rows) for k, v in row}
+
+
 def _local_type(value, outer, root):
     """An array rooted at a rebound type would pick up its dimensions twice."""
     selected = outer.get(root)
@@ -478,9 +482,14 @@ def _observed_tables(src, forms):
             _, scope = observed_instance(src, src.locate(file), line, t.start, rows=steps)
             if steps and (types := form.get("type_columns", {}).get((file, line))):
                 outer = dict(scope.local)
+                enclosing = _row_bindings(steps)
                 for j, roots in types.items():
                     for row, root in zip(rows, roots):
-                        row[j] = _local_type(row[j], outer, root)
+                        value = row[j]
+                        row[j] = _local_type(value, outer, root)
+                        local = _local_type(value, enclosing, root)
+                        if local != value:
+                            form.setdefault("bound_types", {}).setdefault(scope, {})[local] = value
         else:
             # A declaration carries the family's bindings before its procedures exist.
             line = None
@@ -538,7 +547,7 @@ def _inner_cells(src):
         origins = src.origins.get(src.locate(owner[0]))
         env = origins[owner[1] - 1][4] if origins else {}
         supplied = env.get(name[0], env.get(key))
-        outer = {k: v for _, (_, row) in reversed(rows[1:]) for k, v in row}
+        outer = _row_bindings(rows[1:])
         if supplied and supplied not in outer:
             supplied = supplied.strip("{}")
         # Keep a direct column read in the caller's scope. A second
@@ -914,7 +923,7 @@ def _selector_integers(src):
                 samples.extend((use, env) for use in users)
 
 
-def _table_input(src, selector, uses, end):
+def _table_input(src, selector, uses, end, bound_types):
     """One invocation can select several named tables in an outer loop."""
     def argument(role, inputs):
         request = {selector: (selector.start, role, inputs)}
@@ -957,6 +966,10 @@ def _table_input(src, selector, uses, end):
         path, line = sites(use)[0]
         owner = src.files[path]
         at = next(t.start for t in reversed(owner.tokens) if t.line <= line and t.column == 1)
+        # A module table leaves the scope of the enclosing selectors.
+        # Restore their type choices, including columns added for forwarded operands.
+        if bindings := bound_types.get(selected):
+            rows = [[bindings.get(cell, cell) for cell in row] for row in rows]
         key = path, at, tuple(map(tuple, rows))
         if key not in names:
             name = names[key] = fresh(owner.spellings | owner.new_tables, "rows")
@@ -1134,7 +1147,7 @@ def materialize_rows(files):
         if src.tokens[last].text == "=>":
             last -= 1
         end = src.tokens[last].end
-        if name := _table_input(src, selector, uses, end):
+        if name := _table_input(src, selector, uses, end, form.get("bound_types", {})):
             src.input_patterns.add(selector.start)
             src.replace(selector.start, end, name)
 

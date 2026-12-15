@@ -499,12 +499,27 @@ inside the loop selects the complete `T[3]` type. Its size is 6 or 24 bytes.
 `Item` to the array. Following both selections keeps `T[3]` in
 the generic caller's scope. In `Sum`, the first row binds `T`
 to `T[2]` or `u8`. Selecting `T[3]` from the supplied list
-uses that binding once. In `Measure`, `Kind` reads the current
-`Item` from the outer list. Inside `Relay`, `It{suffix}` forms
+uses that binding once.
+
+`Tagged` receives two lists of different lengths. Each visit also
+selects a number from `Extra`. When migration writes a module table,
+look for `T[2][3]` and `u8[3]` in its rows. The enclosing selection
+of `T` has already happened. Together the two calls repeat the
+additions in `Sum` four times. Their extra numbers and the longer
+list's third row contribute another 88.
+
+In `Measure`, `Kind` reads the current `Item` from the outer list.
+Inside `Relay`, `It{suffix}` forms
 another `Item` with the default `em`. The helper
 reads the row's type. When the suffix is `er`, the row binds `Iter`
 and the same helper reads the file's `Item` alias. The patch keeps
 `Item` as a syntax input so both selections survive.
+
+In the same example, `Pairs` calls `Forward` twice, each time
+with two rows. `Forward` passes each row separately to `Read`.
+Three calls bind `i` to the field of `One` and return 1. The
+call with `Two` reads the caller's `i` and returns 40. This gives
+a total of 43 even though each `Read` uses row zero.
 
 A [composed row name](../tests/migration/joined_catalog.vive491) can
 coincide with an input. When `S{tail}` forms `Store`, the helper
