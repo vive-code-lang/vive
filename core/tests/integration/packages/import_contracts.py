@@ -9,6 +9,41 @@ from scoped_imports import invoke, package
 METHODS = HERE.parents[2] / "bench/static-methods"
 
 
+def nominal_promises(work):
+    source = """pub record Price amount:word=35 derive copy forget
+pub variant Choice = Empty | Item row:Price derive copy forget
+pub opaque record Receipt secret:word=1 derive copy forget
+pub fn price():Price => Price(35)
+"""
+    dep = package(work, "tariff", source)
+    lib = package(work, "billing", "pub import tariff (Price as Row, Choice, Receipt, price)\n", "tariff")
+    client = package(work, "bill", """import billing (Row, price)
+fn charge(amount:word, fee:word=7):word => amount + fee
+pub fn main():word
+  row := price()?
+  return charge(..row)?
+""", "billing")
+    promises = invoke(lib, "contract")
+    spec = lib / "api.json"
+    spec.write_text(json.dumps(promises))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    assert invoke(client, "run", "--entry", "main")["result"] == 42
+    body = dep / "lib.vive"
+    for before, after, key in [("amount:word=35", "amount:word=34", "Row"),
+                               ("Empty | Item row:Price", "Item row:Price | Empty", "Choice"),
+                               ("amount:word=35", "amount:word=35 fee:word=9", "Row")]:
+        body.write_text(source.replace(before, after))
+        invoke(client, error=key + ".type changed")
+    spec.write_text(json.dumps({"price": promises["price"]}))
+    assert invoke(client, "run", "--entry", "main")["result"] == 44
+    spec.write_text(json.dumps(promises))
+    body.write_text(source.replace("secret:word=1", "secret:word=2"))
+    archive = work / "billing.vpkg"
+    invoke(lib, "pack", "--body", "*", "-o", archive)
+    assert invoke(archive, "contract", "--entry", "Row") == {"Row": promises["Row"]}
+
+
 def integer_bounds(work):
     source = """pub fn step<T:integer>(x:T):T => x + 1
 pub fn select<T:integer>(flag:bool):T => if flag then 3 else 9
@@ -1908,4 +1943,4 @@ if __name__ == "__main__":
         forwarded_role, forwarded_scalar, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, positional_loans,
-        export_promises, exposed_frame, review_shapes)
+        export_promises, exposed_frame, review_shapes, nominal_promises)

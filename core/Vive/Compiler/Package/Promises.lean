@@ -115,12 +115,18 @@ def add (wanted : String → Bool) (result : Json) (m : Published) : Result Json
   if (result.getObjVal? m.name).isOk then throw s!"ambiguous public procedure {m.name}"
   return result.setObjVal! m.name (offer m.worker m.shape)
 
-def describe (publications : List Published) (names : Option (List String)) : Result Json := do
+abbrev TypeRows := (String → Bool) → List (String × Json)
+
+def describe (publications : List Published) (names : Option (List String))
+    (types : TypeRows := fun _ => []) : Result Json := do
   let selected := names.map Std.HashSet.ofList
   let wanted := fun n => selected.all (·.contains n)
   let result ← publications.foldlM (add wanted) (Json.mkObj [])
+  let result := (types wanted).foldl (init := result) fun rows (name,shape) =>
+    let row := (rows.getObjVal? name).toOption.getD (Json.mkObj [])
+    rows.setObjVal! name (row.setObjVal! "type" shape)
   (names.getD []).forM fun name =>
-    unless (result.getObjVal? name).isOk do throw s!"no public procedure {name}"
+    unless (result.getObjVal? name).isOk do throw s!"no public contract for {name}"
   return result
 
 /-- Compare labels and numeric spellings directly. Structured obligations
@@ -156,7 +162,7 @@ def checkOwners (old current : Json) (message : String) : Result _root_.Unit := 
 def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
   let field := name ++ "." ++ key
   match key with
-  | "frame" => unless same current old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
+  | "frame" | "type" => unless same current old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
   | "requires" => checkNeeds old current (field ++ " now needs ")
   | "ownerReads" => checkOwners old current (field ++ " no longer preserves input ")
   | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")
@@ -167,11 +173,11 @@ def checkEntry (name : String) (promise facts : Json) : Result _root_.Unit := do
     let .ok current := facts.getObjVal? key | throw s!"{name}.{key} is unknown"
     checkField name key old current
 
-/-- A replacement can require less and guarantee more. Frame obligations
-    are invariant because callers check both exits against those exact slots. -/
-def check (publications : List Published) (expected : Json) : Result _root_.Unit := do
+/-- Frame and type obligations are invariant. A replacement can require less and guarantee more. -/
+def check (publications : List Published) (expected : Json)
+    (types : TypeRows := fun _ => []) : Result _root_.Unit := do
   let promises ← Surface.Package.jsonPairs expected
-  let actual ← describe publications (some (promises.map Prod.fst))
+  let actual ← describe publications (some (promises.map Prod.fst)) types
   promises.forM fun (name,promise) => do
     checkEntry name promise (← actual.getObjVal? name)
 

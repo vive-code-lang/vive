@@ -67,7 +67,7 @@ private theorem collect (before : Wire.Object.Fields) (ms : Public) :
 
 private theorem requested (before : Wire.Object.Fields) (keys : Keys) :
     ((keys.getD []).forM fun n =>
-      if ((Json.mkObj before).getObjVal? n).isOk then pure () else (throw s!"no public procedure {n}" : Result _root_.Unit)) =
+      if ((Json.mkObj before).getObjVal? n).isOk then pure () else (throw s!"no public contract for {n}" : Result _root_.Unit)) =
         .ok () ↔ keys.getD [] ⊆ before.map Prod.fst := by
   rw [Result.forM_ok_iff]
   simp [pure,Except.pure,throw,contains,List.subset_def]
@@ -79,7 +79,7 @@ structure Report (u : Public) (keys : Keys) (report : Json) : Prop where
 
 theorem describe : Promises.describe u keys = .ok report ↔ Report u keys report := by
   let finish := fun (j : Json) => (keys.getD []).forM fun n =>
-    if (j.getObjVal? n).isOk then pure () else (throw s!"no public procedure {n}" : Result _root_.Unit)
+    if (j.getObjVal? n).isOk then pure () else (throw s!"no public contract for {n}" : Result _root_.Unit)
   change (u.foldlM (Promises.add (want keys)) (Json.mkObj []) >>= fun v => finish v >>= fun _ => pure v) = .ok report ↔ _
   constructor
   · intro done

@@ -189,9 +189,10 @@ def declaration_query(packages, images, entry, *, contract):
         return {s for n, s in public_names(root.identity, logical, field) if entry is None or entry == n}
 
     needed = symbols("core")
+    nominals = symbols("nominals") if contract else set()
     targets = set()
     if contract:
-        request.update(frames=[], members=[], slices=[])
+        request.update(records=[], frames=[], members=[], slices=[])
         templates = set()
     else:
         request.update(headers=[], templates=[], templateBindings=[])
@@ -210,9 +211,14 @@ def declaration_query(packages, images, entry, *, contract):
                         if name.rsplit(".", 1)[-1] == label:
                             request["headers"].append(([], [d]))
     for pkg in reversed(packages):
-        if not needed and not templates and not targets:
+        if not needed and not templates and not targets and not nominals:
             break
         image = images.header(pkg)
+        if nominals:
+            # A published loan can name a private backing type in a dependency.
+            request["records"].extend(image["records"])
+            if any(r["name"] in nominals for r in image["records"]):
+                request["frames"].extend(d for f in image["headers"] for d in f["declarations"] if not d["procedure"])
         if templates:
             # Keep every definition of a selected key in this image. The
             # compiler applies the same collision rule on import and query.

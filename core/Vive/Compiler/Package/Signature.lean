@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Scope
-import Vive.Compiler.Package.Promises
+import Vive.Compiler.Package.Promises.Nominal
 import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Compiler.Package
@@ -15,6 +15,7 @@ structure DeclarationRequest where
   deriving FromJson
 
 structure ContractRequest extends DeclarationRequest where
+  records : List Core.Record
   frames : List Source.Declaration
   members : List Member
   slices : List SliceInterface
@@ -23,7 +24,8 @@ structure ContractRequest extends DeclarationRequest where
 def ContractRequest.report (r : ContractRequest) : Result Json := do
   let modules ← Surface.Package.signatureModules r.logical
   let publications := Promises.publish r.identity modules r.members r.frames r.slices
-  Promises.describe publications (r.entry.map fun n => [n])
+  let types := Promises.nominalRows r.identity modules r.records r.frames
+  Promises.describe publications (r.entry.map fun n => [n]) types
 
 structure SignatureRequest extends DeclarationRequest where
   headers : List (List (String × String) × List Source.Declaration)

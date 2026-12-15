@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Admitted
-import Vive.Compiler.Package.Promises
+import Vive.Compiler.Package.Promises.Nominal
 import Vive.Compiler.Package.Slices
 import Vive.Compiler.FrameFacts
 import Vive.Compiler.ProviderFacts
@@ -113,7 +113,6 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
     its fields are invisible. Reduce each permission to its type parameters. -/
 private def View.nominal (v : View) (r : Record) (h : Option Source.Declaration) : Json :=
   let records := v.declarations.records
-  let n := Declarations.nominal records none r
   let disposer := r.disposer.map fun s =>
     match StorageProvider.worker? s with
     | none => toJson s
@@ -122,28 +121,14 @@ private def View.nominal (v : View) (r : Record) (h : Option Source.Declaration)
   let properties : List Requirements.Property := [.duplicate,.forget,.sharedElement,.dispose,.mobile,.key,.order,.cObject]
   let uses := properties.filterMap fun k =>
     (k.parameters records ty).map fun names => (k.name,toJson names.eraseDups.mergeSort)
-  let selections := h.toList.flatMap fun d => (Source.RecordMembers.selections d.words).2
-  let visible := n.constructible || r.openCases
-  let order := if visible then (r.fields.filter (·.isOrderField)).map (·.name) else []
-  let payloads := if visible && !r.cases.isEmpty then r.fields.map (·.name) else []
-  (toJson {n with disposer := none}).mergeObj <| Json.mkObj <|
-    Json.opt "fieldDefaults" (h.bind (·.fieldDefaults?)) ++ Json.opt "emptyValue" r.emptyValue? ++
-    Json.opt "disposer" disposer ++
-    [("uses",Json.mkObj uses),("order",toJson order),("payloads",toJson payloads),
-     ("selections",toJson selections),("vtable",toJson r.vtable)]
+  (Promises.nominalShape records r h).mergeObj <| Json.mkObj <|
+    Json.opt "disposer" disposer ++ [("uses",Json.mkObj uses)]
 
 /-- A package client sees the published selections of a module. An alias
     and the defining worker can have different names and different owners. -/
 private def exports (scope : Surface.Package.Scope) : Source.FileExports :=
   scope.modules.fold (init := {}) fun names _ m =>
     if m.name.isEmpty then names.merge m.exports else names.qualify m.exports m.name
-
-private def dataName? (d : Source.Declaration) : Option String := do
-  let words := (Source.recordModifiers d.header.words).2.2
-  let words := if words.head? == some "static" then words.tail else words
-  let kind :: name :: _ := words | none
-  guard (kind != "import" && kind != "frame")
-  return Source.Targets.name name
 
 private def rows (names : Source.Symbols) (lookup : String → Option Json) : Json :=
   Json.mkObj (names.toList.filterMap fun (name,symbol) => (lookup symbol).map (name,·))
@@ -165,7 +150,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
     for d in file.declarations do
       if let some p := d.procedure then
         frames := frames.insert (Source.Targets.name p.name) (layouts.display (file.file.getD "") d)
-      else if let some key := dataName? d then
+      else if let some key := Promises.dataName? d then
         declarations := declarations.insert key d
   let inputs := childFrames u.slices u.members
   let procs := Analysis.toMap u.members fun m =>

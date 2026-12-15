@@ -37,6 +37,7 @@ Experimental features require explicit opt-in and are identified when introduced
 | Boundary | What to review during an upgrade |
 | --- | --- |
 | Source | New syntax and declarations must preserve existing name resolution, dispatch, inferred types, numeric widths and compile-time generation. An added keyword, competing implementation, required interface member or case in an exhaustive variant can break existing callers. |
+| Public record or variant | Preserve public field names, order, defaults and case payloads. Adding a field can change which arguments `..row` supplies. Pin the exported `type` in the [package contract](../../core/design/packages.md). |
 | Public procedure | Preserve labels, defaults, ordered fields, generic requirements, exit payloads, loan origins, cleanup and visible writes, including partial writes before refusal. Accept all earlier inputs and ownership states without requiring extra effects, waits, permissions or provider trust. Compare [checked signatures](../../surface/EDITING.md) and [package promises](../../core/design/packages.md#pin-a-public-promise). |
 | Native ABI | Preserve specified public layouts, symbols, calling conventions and wire values. Ship generated headers and bindings with their matching library. Internal worker names and frames may change. |
 | Packages and caches | Rebuild compiled `.vpkg` archives and native clients for the chosen compiler and target after an incompatible change. Treat an archive as trusted compiler output. Regenerate caches and intermediate files across incompatible revisions. |

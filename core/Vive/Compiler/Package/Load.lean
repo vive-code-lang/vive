@@ -4,7 +4,7 @@ import Vive.Compiler.Diagnostic
 import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Sources
-import Vive.Compiler.Package.Promises
+import Vive.Compiler.Package.Promises.Nominal
 
 /-! Admit captured modules and publish their declared interfaces. -/
 namespace Vive.Compiler.Package
@@ -86,9 +86,11 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
     let path := System.FilePath.mk r.directory / contract
     let expected ← JsonInput.readFile path
     let units := result.image :: deps
-    let published := Promises.publish r.identity (prepared.scope.modules.toList.map Prod.snd)
-      (units.flatMap (·.members)) (units.flatMap fun u => u.headers.flatMap (·.declarations.toList)) (units.flatMap (·.slices))
-    IO.ofExcept ((Promises.check published expected).mapError fun err => s!"{path}: {err}")
+    let interfaces := prepared.scope.modules.toList.map Prod.snd
+    let frames := units.flatMap fun u => u.headers.flatMap (·.declarations.toList)
+    let published := Promises.publish r.identity interfaces (units.flatMap (·.members)) frames (units.flatMap (·.slices))
+    let types := Promises.nominalRows r.identity interfaces (units.flatMap (·.records)) frames
+    IO.ofExcept ((Promises.check published expected types).mapError fun err => s!"{path}: {err}")
   return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
 
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
