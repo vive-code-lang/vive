@@ -54,7 +54,7 @@ def displaced (fresh words : Bool) :=
   rule "Vive.Core.Reference.Library.Collection.Sequence.displaced" (source buffer words)
     (if fresh then "Copies in the item and returns the displaced resident in a fresh result"
      else "Swaps the indexed resident and the live input item") bad
-    "Preserves every other resident, length, capacity and memory" "constant"
+    "Preserves the index, length, capacity, memory and all other residents. Refusal leaves the buffer intact" "constant"
     (fun r : Indexed.Request buffer words => Sequence.displaced r.val (Indexed.incoming words) fresh)
     (fun p q => (Indexed.changes fresh words p).certify? q)
 def head := read view (Sequence.first view) "first" "Borrows the first item" empty

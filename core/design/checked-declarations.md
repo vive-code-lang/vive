@@ -530,6 +530,11 @@ Query the entry that uses a [deque](../std/owned-collections.md#check-a-deque-ca
 Its `librarySemantics` proof checks the selected operation and how the
 caller returns its result. A direct `&xs[i]` or `xs[i]` on a shared
 vector or slice can have this proof without a named library call.
+For a tagged vector reply, the first claim describes the caller's
+returned slots. The remaining claims describe the modeled operation.
+In [`offer_pair`](../tests/integration/tooling/vector.vive), for example,
+the caller keeps its input and returns two words even when the modeled
+push consumes the offered copy. The proof includes the final memory.
 
 You can also select the library declaration itself. Try
 `./vive coverage core/std/vector.vive iter`,

@@ -25,7 +25,7 @@ variable [DecidableEq Instr]
 def initAt (capacityFirst : Bool) : Raw.Contract :=
   let c := WordVector.Capacity.Init.plan capacityFirst
   rule "Vive.Core.Reference.Library.WordVector.Capacity.Init.plan"
-    "Any requested capacity" "Creates an empty vector with the requested capacity"
+    "Any requested capacity" "Creates an empty vector with the requested capacity. Zero succeeds without an allocation attempt"
     "Refuses denied allocation, with no owner published" "Preserves the capacity argument and tracks the allocation request"
     "constant" c.spec c.certify?
 private def dense (words : Bool) :=
@@ -88,7 +88,7 @@ def insertion (grow indexed : Bool) (word := false) : Raw.Contract :=
   let effect := if grow then "Tracks capacity and memory across geometric growth." else "Capacity and memory stay unchanged."
   let model := "Vive.Core.Reference.Library.Collection.Dense.Insert." ++ if grow then "ordinary" else "spec"
   rule model input success (invalid ++ failure)
-    ("Consumes the offer on success. Refusal preserves all inputs. " ++ effect) "shifted residents"
+    ("Retains any index and consumes the offer on success. Refusal preserves all inputs. " ++ effect) "shifted residents"
     (Library.Collection.Dense.Insert.offer grow indexed) (offered? grow indexed)
 open Library.Collection.Dense.Batch in
 def extend :=
@@ -141,7 +141,7 @@ def clear :=
     Library.Compaction.Truncate.clear Library.Compaction.Truncate.clear?) {width:=1,total:=true} (fun _ => rfl)
 private def seeded := "A vector with length ≤ capacity < 2^64, a target length and a copyable seed"
 private def refusal := "Refuses a denied growth before changing any resident or the capacity"
-private def retained := "Preserves the prefix, spare capacity and seed. Accounts for allocations and releases."
+private def retained := "Preserves the prefix, spare capacity, length argument and seed. Accounts for allocations and releases."
 def grow (w : Bool) :=
   Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.BufferRepeat.Resize.grow" seeded
     "Requests exact growth and fills the missing suffix with copies. A longer vector stays unchanged."
@@ -150,7 +150,7 @@ def grow (w : Bool) :=
 def resize (w exactGrowth : Bool) :=
   let policy := if exactGrowth then "exact" else "geometric"
   rule "Vive.Core.Reference.Library.BufferRepeat.Resize.resize" seeded
-    ("Releases the excess suffix in order, or requests " ++ policy ++ " growth before filling with copies")
+    ("Sets the live length to the requested value. Releases the excess suffix in order, or requests " ++ policy ++ " growth before filling with copies")
     refusal retained "added or removed residents"
     (BufferRepeat.Resize.resize (w:=w) exactGrowth) (BufferRepeat.Resize.resize? w exactGrowth)
 def dedup :=

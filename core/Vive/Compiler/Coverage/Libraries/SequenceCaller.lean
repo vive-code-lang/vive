@@ -89,7 +89,7 @@ private def replyClaim : Format → Flow → String
 private def tagged (name : String) (m : Adapter.Raw.Contract) (f : Format) (k : Flow)
     {I : Type} {input : I → m.Input}
     (proof : Adapter.Implementation (fun i => f.returned (m.spec (input i)) k) p proc) : Value :=
-  let reply := "The caller returns normally with a reply encoding the modeled outcomes below. " ++ replyClaim f k
+  let reply := "The caller returns normally. " ++ replyClaim f k ++ ". The remaining claims describe the modeled operation before reply encoding"
   operation (anchor ("vector_" ++ name)) ("vector." ++ name) (methodReport m.meaning proof (some reply))
 
 private def vectorMetadata (p : Checked) (proc : CheckedProc) : Option Value := do

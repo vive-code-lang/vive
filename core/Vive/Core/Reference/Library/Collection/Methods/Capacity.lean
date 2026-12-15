@@ -9,9 +9,11 @@ open Adapter Adapter.Raw
 open Reference.Library.Collection.Capacity (Style Mode)
 variable [DecidableEq Instr]
 
-private def effect : Mode → String
+private def effect (s : Style) : Mode → String
   | .reserve true => "Grows to the maximum of current capacity and length plus additional"
-  | .reserve false => "Ensures room for the additional items using geometric growth"
+  | .reserve false =>
+    if s.packed then "When growth is needed, takes the largest of 8, twice the capacity and length plus additional"
+    else "When growth is needed, takes the larger of length plus additional and double capacity (4 from zero). If doubling overflows, uses length plus additional"
   | .shrink true => "Trims logical capacity to the live length"
   | .shrink false => "Trims logical capacity, flooring it at the length and requested minimum"
   | .box => "Moves the contents into a boxed slice with capacity equal to length"
@@ -20,8 +22,8 @@ def request (s : Style) (m : Mode) (pre : s.packed → m≠.box) :=
   Windows.mathematical (Collection.Capacity.resize s m) "Capacity.spec"
     (if s.packed then "Initialized contents within the signed-size logical capacity, backed by that capacity rounded up to eight bytes"
      else "Arbitrary initialized contents within the representable buffer capacity")
-    (effect m) "Refuses an unrepresentable capacity or a denied allocation before publishing changes"
-    "Preserves every item and its position. A growing backing is charged for the extension. Shrinking obtains the new backing before releasing the old one"
+    (effect s m) "Refuses unrepresentable capacity before allocation. Denied allocation preserves the receiver and held capacity"
+    "Preserves every item, its position and any scalar argument. Growth charges the extension. A smaller backing is obtained before releasing the old one"
     Collection.Capacity.Request.input (Collection.Capacity.spec s m) (Collection.Capacity.exact s m pre)
 def reserve (s : Style) (exact_ : Bool) := request s (.reserve exact_) (by intro _; simp)
 def shrink (s : Style) (fit : Bool) := request s (.shrink fit) (by intro _; simp)
