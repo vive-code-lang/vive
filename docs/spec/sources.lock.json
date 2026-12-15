@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "676121850c5929da6400e16b0bac965fdb9a62d6",
+  "reviewed_commit": "18b679efcaba96439677d7bec9173221af52fc24",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed draft 512 catalog migration, editor links, exported column body selection and optional proofs for loan backing and integer order.",
+  "review_reason": "Reviewed draft 512 public column keys, grouped refusal outputs, collection claims, inactive reads and the aggregate and callback migrations.",
   "paths": [
     ".github/workflows/",
     "Makefile",

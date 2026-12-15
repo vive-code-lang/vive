@@ -12,6 +12,10 @@ In a refusal list, the type at the end of a group applies to every new name in t
 
 Tools reading inferred vector edits and transfers should use the SDK model, its claims and the typed bound fields. The first claim describes the caller’s reply encoding. Rule and operation names stay the same.
 
+File and package API reports list column shapes under their source names, such as `Book::field`. To pack the numeric worker, keep `--body 'Book.field'`.
+
+For a map iterator, library coverage now reports its length operation as `map_iter_len`. Code that looked for `map_projection_len` on an iterator should use the new name.
+
 ## Draft 511 / contract 523 — Namespace siblings and receiver calls
 
 Inside `namespace lane`, a short call to `advance` can name a sibling declared in that namespace. An exact import keeps its selection. A top-level `lane_advance` does not create a sibling. If both a sibling and an unselected file declaration match, use `lane_advance` in the namespace or make the short call outside it. Review bare calls, callbacks and `via` targets in migrated families.
@@ -11480,3 +11484,5 @@ Interface review at `90bc81a476a6c27010d30f24f8183b738c1c8b85`: Rechecked the dr
 Interface review at `a817efb01ab2505034eec04a2b1b6ece1a5deb02`: Reviewed catalog selection, lexical visibility, grouped refusal types and typed vector reply claims against both specifications and the draft migration fixtures.
 
 Interface review at `676121850c5929da6400e16b0bac965fdb9a62d6`: Reviewed draft 512 catalog migration, editor links, exported column body selection and optional proofs for loan backing and integer order.
+
+Interface review at `18b679efcaba96439677d7bec9173221af52fc24`: Reviewed draft 512 public column keys, grouped refusal outputs, collection claims, inactive reads and the aggregate and callback migrations.
