@@ -249,7 +249,7 @@ The caller supplies valid, aligned, writable result storage. The Surface domain 
 | A scalar `Result[A,B]` returning `Ok(a)` or `Err(b)` | `true` | Two distinct pointers receive the tag (0 or 1) and the corresponding payload |
 | A modeled trap in that `Result` function | `false` | Both words keep their previous contents |
 
-The tag tells the caller which ordinary Surface value it received. The C status tells it whether it can read the outputs. The split-exit reader in the packet example uses an explicit constructor mapping at an internal call. For a `build-lib` bundle, consume its generated header, which describes its by-value result struct. For Rust bindings, the generated interface reflects which places are live on each exit. [Scalar result cases](tests/results/README.md) · [library bundle](tests/build/library/README.md) · [Core native interfaces](../core/tools/native.md)
+The tag tells the caller which ordinary Surface value it received. The C status tells it whether it can read the outputs. The split-exit reader in the packet example uses an explicit constructor mapping at an internal call. For a `build-lib` bundle, consume its generated header, which describes its by-value result struct. The Linux library links any required math routines, so the [C caller](tests/build/library-group/math.c) can link directly to `libvive.so`. For Rust bindings, the generated interface reflects which places are live on each exit. [Scalar result cases](tests/results/README.md) · [library bundle](tests/build/library/README.md) · [Core native interfaces](../core/tools/native.md)
 
 ## Changing a lowering
 

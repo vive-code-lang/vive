@@ -27,6 +27,11 @@ class NativeLibraryGroup(LibraryCaller):
                 library = self.build(SINGLE / (name + '.vive'), ['run'])
                 self.consume(library, SINGLE / (name + '.c'))
 
+    def test_floating_point_group(self):
+        source = HERE.parents[3] / 'core/tests/integration/typed_lanes/maps.vive'
+        library = self.build(source, ['wide_fma', 'wide_root'])
+        self.consume(library, HERE / 'math.c')
+
     def test_custom_symbol_and_header(self):
         library = self.build(SINGLE / 'scalar.vive', ['run'], extra=['--export-name', 'vive_citrus'])
         self.consume(library, SINGLE / 'scalar.c',
