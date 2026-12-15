@@ -74,11 +74,11 @@ def FrameInterface.inputTemplates (env : FrameInterface) : Surface.Frame.Templat
 def FrameInterface.ownInputs (env : FrameInterface) : Surface.Frame.DeclarationFamilies :=
   env.inputs?.elim {} (·.own)
 
-/-- A renamed place has a declaration and two visibility boundaries.
-    All three positions refer to the expanded token stream. -/
+/-- Restore the name, its visibility bounds and any worker keyword to their source positions. -/
 def ScopedPlace.locate (e : Surface.Frame.Expansion) (p : ScopedPlace) : ScopedPlace :=
   let point := fun (x : Nat × Nat) => (e.site? x.1).elim x (·.tokenSite x.2)
-  {p with site := point p.site, start := point p.start, stop := point p.stop}
+  {p with site := point p.site, start := point p.start, stop := point p.stop,
+          call? := p.call?.map fun (keyword,c) => (point keyword,c)}
 
 /-- Map locations in expanded source back to the originating file or template. -/
 def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=

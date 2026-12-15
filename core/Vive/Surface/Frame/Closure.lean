@@ -66,11 +66,12 @@ private def body (run : Compile Unit) (b : Binding) (h : Logical.Header) (tokens
   let used := captures.all.filterMap fun x => modes[x.name]?.map fun m => {x with mode := m}
   return (h,compiled,borrowedCaptures addresses (captures.inOrder used))
 
-private def lexical (t : Token) (target : String) (c : Callable) (frame : Source.Signature) (captures : List Capture)
-    (moveAll : Bool) : Compile Unit := do
+private def lexical (b : Binding) (target : String) (c : Callable) (frame : Source.Signature)
+    (captures : List Capture) : Compile Unit := do
+  let t := b.key
   let mut actuals := #[]
   for cap in captures do
-    let actual ← if cap.mode == .take || moveAll then do
+    let actual ← if cap.mode == .take || b.moveAll then do
         let dst ← freshSlot ((← placeType cap.actual).getD cap.ty)
         emit t.toSite ["move",cap.actual,dst]
         pure dst
@@ -84,7 +85,9 @@ private def lexical (t : Token) (target : String) (c : Callable) (frame : Source
       | some names => some {names with selected? := s.cursor.values?.bind (·.selected?)}
     let places := s.cursor.placeNames
     let placeNames := if privateName t.text then places.insert t.text else places
-    {s with scope := s.scope.insert t.text, calls, localCalls, cursor := {s.cursor with values?, placeNames}}
+    {s with scope := s.scope.insert t.text, calls, localCalls
+            scopeNames := s.scopedName t target (call? := some ((b.fn.line,b.fn.sourceColumn),c.frame))
+            cursor := {s.cursor with values?, placeNames}}
 
 private def wrap (r : EditResult) (compiled : State) : State :=
   let resume := ["return",r.destination.name,EditExit.resume.tag] ++ r.outputs.map (·.name) ++ r.kept EditExit.resume.tag
@@ -167,7 +170,11 @@ def read (run : Compile Unit) : Compile Token := do
   let frame := compiled.editor?.elim c.frame (·.refusal c.frame captures)
   let lifted := Source.Declaration.worker decl.header worker (signature frame extra env) #[]
   let generated := compiled.procedureBody lifted (lifted := true)
-  modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
+  -- A nested callable belongs to this authored body even when its
+  -- implementation is lifted into a separate worker.
+  let nested := (generated.scopedPlaces?.getD []).filter (·.call?.isSome)
+  modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers,
+                           scopedPlaces := nested ++ s.scopedPlaces}
   if let some trace := compiled.observed then
     let inner := compiled.observedBody trace
     modify fun s =>
@@ -206,7 +213,7 @@ def read (run : Compile Unit) : Compile Token := do
     return t
   match env with
   | some e => e.construct t site target captures b.moveAll receiver?.isSome
-  | none => lexical t target {(writtenLabels h c) with typeParams := []} lifted.procedure.get!.frame captures b.moveAll
+  | none => lexical b target {(writtenLabels h c) with typeParams := []} lifted.procedure.get!.frame captures
   return t
 
 end Vive.Surface.Frame.Closure

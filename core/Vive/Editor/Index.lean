@@ -39,6 +39,7 @@ structure Symbol where
   formalSites : Thunk (Std.HashMap String (Location × Bool)) := .pure {}
   typeName : String := ""
   placeType? : Option Core.Ty := none
+  lexical? : Option Surface.Frame.Callable := none
 
 def Symbol.detail (s : Symbol) := s.presentation.get.detail
 
@@ -56,6 +57,8 @@ structure InputSites where
   places : Std.HashMap String Location
   caller? : Option Surface.Frame.Substitution.Bindings
   qualifier : String
+  /-- Local workers inherit the declaring procedure's signature scope. -/
+  localFields : Nat × Nat → Source.Signature → Std.HashMap String Location
 
 abbrev SuppliedSites := Std.HashMap (String × Nat × String) InputSites
 
@@ -144,6 +147,7 @@ structure BodySites where
   methods : Std.HashMap Position Symbol := {}
   aliases : Thunk Source.Symbols := .pure {}
   places : Std.HashMap String (List Source.ScopedPlace) := {}
+  workerHeaders : Thunk (Std.HashMap Nat (Nat × Nat)) := .pure {}
   calls : Std.HashMap String (Std.HashMap (Nat × Nat) String) := {}
 
 structure FrameSites where
@@ -223,6 +227,9 @@ structure Callee where
   key : String
   symbol : Symbol
   receiver : Bool := false
+
+def Callee.frame? (c : Callee) (calls : Surface.Frame.Callables) :=
+  c.symbol.lexical? <|> calls.find? c.key
 
 @[inline] def Index.localKind? (i : Index) (kind : SymbolKind) (p : Position) (name : String) :=
   i.locals[name]?.bind fun bs =>
@@ -359,7 +366,7 @@ private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr �
     s.placeType? <|> i.calls.storageType? s.typeName
   | .propagate _ e => i.declared? names e
   | .call t _ => do
-    let some c ← (i.calls.lookup t.text).toOption | none
+    let some c := (names t.unquoted.text).bind (·.lexical?) <|> (i.calls.lookup t.text).toOption.join | none
     let [result] := c.successResults | none
     guard c.typeParams.isEmpty
     i.calls.storageType? (← result.type)

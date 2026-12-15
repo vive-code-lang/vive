@@ -288,10 +288,7 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
       let key ← sc.names.own.procedures[name]?
       guard (!dep.symbols.contains key)
       return key).getD name
-  idx := {idx with
-    files := documents.map fun _ d => d.path
-    supplied := suppliedSites documents (all.filterMap fun dep => dep.admitted.map (·.sources.direct))
-      (fun s => (s.headers,s.expansion)) worker}
+  idx := {idx with files := documents.map fun _ d => d.path}
   for dep in all do
     if let some source := dep.admitted then
       idx := idx.frameTypes documents source.modules dep.unit.records file keys fun path =>
@@ -302,8 +299,11 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let imports := scope.elim #[] (·.imports)
   let declared := signatureNames (scope.elim {} (·.names)) (.mk fun _ =>
     all.flatMap fun dep => dep.fileScopes.toList.map fun (_,sc) => sc.names)
-  idx := {idx with sites := idx.importLabels imports inputs? docs (source?.bind (·.expansion)) declared}
   idx := (privateHeaders idx img).bodyUses a.modules file (!prefixes.isEmpty) short
+  idx := {idx with
+    sites := idx.importLabels imports inputs? docs (source?.bind (·.expansion)) declared
+    supplied := idx.suppliedSites documents (all.filterMap fun dep => dep.admitted.map (·.sources.direct))
+      (fun s => (s.headers,s.expansion)) worker}
   let procs := img.unit.members.filterMap fun m => do
     let body ← m.body
     guard (ownsProcedure doc img body.decl)

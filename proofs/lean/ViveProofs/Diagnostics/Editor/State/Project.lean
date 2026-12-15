@@ -31,12 +31,12 @@ private theorem step (i : Index) : (ForInStep.yield i).value = i := rfl
 /-- Imports and dependency types leave the receiver sites empty. Only
     the lowered modules for this document key can supply those sites. -/
 theorem frame_setup (doc : Document) :
-    ∃ prior ps prefixes, entries prior = entries {doc} ∧
+    ∃ prior ps prefixes labels inputs, entries prior = entries {doc} ∧
       Project.index doc spec img deps a =
-        ((Project.privateHeaders prior img).bodyUses a.modules (Project.documentKey spec.request doc.path)
-          (!prefixes.isEmpty) Vive.Identifier.short).frames ps prefixes := by
+        ({(Project.privateHeaders prior img).bodyUses a.modules (Project.documentKey spec.request doc.path)
+          (!prefixes.isEmpty) Vive.Identifier.short with sites := labels,supplied := inputs} : Index).frames ps prefixes := by
   unfold Project.index; index_loops
-  refine ⟨_,_,_,?_,rfl⟩
+  refine ⟨_,_,_,_,_,?_,rfl⟩
   apply retaining entries
   · intro dep i
     simp only [Id.run]
@@ -48,8 +48,8 @@ theorem frame_setup (doc : Document) :
   exact file_entries doc
 
 theorem frame_index (doc : Document) : anchors (Project.index doc spec img deps a) = anchors {doc} := by
-  obtain ⟨prior,ps,prefixes,start,done_⟩ := frame_setup (spec := spec) (img := img) (deps := deps) (a := a) doc
-  rw [done_,frames_anchors,methods_anchors,private_anchors]
+  obtain ⟨prior,ps,prefixes,labels,inputs,start,done_⟩ := frame_setup (spec := spec) (img := img) (deps := deps) (a := a) doc
+  rw [done_,frames_anchors]
   exact congrArg Prod.fst start
 
 theorem image_review (doc : Document) :

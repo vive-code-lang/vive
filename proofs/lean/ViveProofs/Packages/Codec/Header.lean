@@ -18,7 +18,6 @@ record_codec LabelDuties
 variant_codec Field
 record_codec Exit
 attribute [local simp] lookup_optional optional_default List.lookup_append
-record_codec ScopedPlace
 instance : Roundtrip Transfers where
   restored x := by
     change Transfers.ofList <$> (fromJson? (toJson x.names) : Except String (List String)) = .ok x
@@ -28,6 +27,8 @@ instance : Roundtrip Transfers where
 record_codec LogicalCall
 payload_codec LogicalCall
 record_codec Signature
+payload_codec Signature
+record_codec ScopedPlace
 record_codec Procedure
 payload_codec Procedure
 variant_codec TableType

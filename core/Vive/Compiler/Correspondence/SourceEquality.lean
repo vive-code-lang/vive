@@ -5,6 +5,6 @@ import Vive.Source.Syntax
 namespace Vive.Source
 
 deriving instance DecidableEq for Line, Formal, Field, LogicalCall,
-  Signature, Procedure, TableType, Declaration, Module
+  Signature, ScopedPlace, Procedure, TableType, Declaration, Module
 
 end Vive.Source

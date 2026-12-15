@@ -330,10 +330,48 @@ theorem BodyOrigin.lexical_table (source : BodyOrigin idx doc units file visible
   · simp [empty] at old
   · exact declared
 
+theorem worker_body (idx : Index) (hit : (idx.workerBodies ps).get.get slot = some p) :
+    p ∈ ps ∧ p.sourceName = slot ∧ idx.files.getD p.origin p.origin = idx.doc.path := by
+  change (ps.filter fun q => idx.files.getD q.origin q.origin == idx.doc.path).find?
+    (fun q => q.sourceName == slot) = some p at hit
+  obtain ⟨mem,file⟩ := List.mem_filter.mp (List.mem_of_find?_eq_some hit)
+  have key := List.find?_some hit
+  exact ⟨mem,beq_iff_eq.mp key,beq_iff_eq.mp file⟩
+
+theorem BodyOrigin.worker_keyword (source : BodyOrigin idx doc units file visible)
+    (hit : idx.lowered.get.workerHeaders.get[line]? = some (column,last)) :
+    ∃ worker entries, LexicalTable units file visible worker entries ∧
+      ∃ x ∈ entries, ∃ frame, x.call? = some ((line,column),frame) ∧ x.start.1 = last := by
+  have eq : idx.lowered.get.workerHeaders.get = workerKeywords idx.lowered.get.places := by
+    obtain ⟨i,ns,_,_,_,sites⟩ := source
+    rw [sites]
+    rfl
+  rw [eq] at hit
+  let present := fun (m : Std.HashMap Nat (Nat × Nat)) => m[line]? = some (column,last)
+  revert hit
+  unfold workerKeywords
+  index_loops
+  intro hit
+  suffices present ∅ ∨ _ from this.resolve_left (by simp [present])
+  apply origin present hit
+  intro ⟨worker,entries⟩ listed sites found
+  apply origin present found
+  intro x hx m got
+  simp only [Id.run] at got
+  split at got <;> try exact .inl got
+  next n c frame active =>
+    simp only [present,ForInStep.value,Std.HashMap.getElem?_insert] at got
+    split at got
+    · rename_i same
+      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj got)
+      cases beq_iff_eq.mp same
+      exact .inr ⟨worker,entries,source.lexical_table (Std.HashMap.mem_toList_iff_getElem?_eq_some.mp listed),x,hx,frame,active,rfl⟩
+    · exact .inl got
+
 theorem image_sites :
     BodyOrigin (Project.index doc spec img deps a) doc a.modules
       (Project.documentKey spec.request doc.path) Vive.Identifier.short := by
-  obtain ⟨idx,ps,prefixes,start,done_⟩ := State.frame_setup (spec := spec) (img := img) (deps := deps) (a := a) doc
+  obtain ⟨idx,ps,prefixes,labels,inputs,start,done_⟩ := State.frame_setup (spec := spec) (img := img) (deps := deps) (a := a) doc
   rw [done_]
   exact ⟨Project.privateHeaders idx img,!prefixes.isEmpty,
     congrArg (fun e => e.1.doc) start,congrArg Prod.snd start,rfl,rfl⟩
@@ -344,7 +382,7 @@ theorem image_receiver (hit : (Project.index doc spec img deps a).methodSites[p]
   image_sites.receiver hit
 
 private theorem from_frames (i : Index) (page : i.doc = doc) (empty : i.lowered.get = {}) :
-    BodyOrigin ((i.bodyUses units doc.path ns).frames ps prefixes) doc units doc.path id :=
+    BodyOrigin (({i.bodyUses units doc.path ns with sites := labels,supplied := inputs} : Index).frames ps prefixes) doc units doc.path id :=
   ⟨i,ns,page,empty,rfl,rfl⟩
 
 private theorem failed_sites (i : Index) :

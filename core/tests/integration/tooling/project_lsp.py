@@ -560,6 +560,17 @@ fn mixed(x:word):word = core(out)
 set out x
 return ok
 end
+signature Step(value:word) -> total:word
+fn step(seed:word):word
+  if seed > 0
+    next := fn:Step
+      bump := fn(y:word):Score => Score(next(y)? +% seed)
+      answer := bump(value)?.points
+      total = answer
+    applyStep := fn():word => next(value:3)?
+    return applyStep()?
+  return next(0)?
+record Score points:word derive copy forget
 """
     (project / "scopes.vive").write_text(scoped)
     rows = scoped.splitlines()
@@ -577,7 +588,18 @@ end
         ask(11, "definition", "scopes", 24, rows[24].index("T")),
         ask(12, "references", "scopes", 25, rows[25].rindex("T"), context={"includeDeclaration": True}),
         ask(13, "definition", "scopes", 27, rows[27].index("x")),
-        message("shutdown", id=14), message("exit"),
+        ask(14, "definition", "scopes", 34, rows[34].index("next")),
+        ask(15, "definition", "scopes", 35, rows[35].index("bump")),
+        ask(16, "definition", "scopes", 36, rows[36].index("total")),
+        ask(17, "definition", "scopes", 37, rows[37].index("value")),
+        ask(18, "references", "scopes", 37, rows[37].index("next"), context={"includeDeclaration": True}),
+        ask(19, "signatureHelp", "scopes", 37, rows[37].index("3")),
+        ask(20, "definition", "scopes", 39, rows[39].index("next")),
+        ask(21, "definition", "scopes", 33, rows[33].index("Step")),
+        ask(22, "references", "scopes", 37, rows[37].index("value"), context={"includeDeclaration": True}),
+        ask(23, "definition", "scopes", 36, rows[36].index("answer")),
+        ask(24, "definition", "scopes", 35, rows[35].index("points")),
+        message("shutdown", id=25), message("exit"),
     ]):
         for id, line, name in [(2, 0, "value"), (3, 6, "value"), (4, 7, "branch"), (6, 4, "value"), (13, 26, "x:word")]:
             assert values[id]["range"]["start"] == at(line, rows[line].index(name)), values[id]
@@ -587,6 +609,15 @@ end
         for id, line, spelling in [(7, 14, "n:word"), (8, 16, "n :="),
                                    (9, 21, "T:integer"), (10, 21, "T:integer"), (11, 23, "T :=")]:
             assert values[id]["range"]["start"] == at(line, rows[line].index(spelling)), values[id]
+        # Captures are hidden from callers. The local worker shadows next only within the branch.
+        for id, line, name in [(14, 0, "next"), (15, 34, "bump"), (16, 33, "Step"),
+                               (17, 33, "Step"), (20, 0, "next"), (21, 30, "Step"),
+                               (23, 35, "answer"), (24, 40, "points")]:
+            assert values[id]["range"]["start"] == at(line, rows[line].index(name)), values[id]
+        assert sorted(r["range"]["start"]["line"] for r in values[18]) == [33, 37]
+        signature = values[19]["signatures"][0]["label"]
+        assert "value" in signature and "seed" not in signature, signature
+        assert sorted(r["range"]["start"]["line"] for r in values[22]) == [33, 35, 37]
 
     # Only declarations in this namespace can offer short names.
     manifest.write_text('[package]\nlanguage = "1"\nname = "names"\nversion = "1"\nsources = ["names.vive"]\n')
@@ -759,14 +790,19 @@ fn alpha_outer(x:word):word => 99
 
     # A private worker in another file must not supply the caller's places.
     manifest.write_text('[package]\nlanguage="1"\nname="rank"\nversion="1"\nsources=["rank.vive"]\n')
-    (project / "other.vive").write_text("module other\npub fn ping():word => 1\nfn same(Rank:u8):u8 => Rank\n")
+    (project / "other.vive").write_text("module other\npub fn ping():word => 1\nfn same(Rank:u8):u8\n"
+                                        "  identity := fn(n:u8):u8 => n\n  return identity(Rank)?\n")
     rank = """import other (ping)
 pub domain Rank = 0..9
 fn same(x:Rank):Rank
   if x > 0
     x := x
     return x
-  return x
+  extern := fn(n:Rank):Rank
+    kept:Rank := n
+    return kept
+  kept := extern(n:x)?
+  return kept
 fn read(Rank:word):Rank
   let r:Rank
   r = Rank(Rank)
@@ -777,14 +813,18 @@ record Entry value:Rank derive copy forget
     rows = rank.splitlines()
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("rank"),
-        ask(2, "definition", "rank", 7, rows[7].rindex("Rank")),
-        ask(3, "hover", "rank", 9, rows[9].index("Rank")),
-        ask(4, "definition", "rank", 11, rows[11].index("Rank")),
+        ask(2, "definition", "rank", 11, rows[11].rindex("Rank")),
+        ask(3, "hover", "rank", 13, rows[13].index("Rank")),
+        ask(4, "definition", "rank", 15, rows[15].index("Rank")),
         ask(5, "definition", "rank", 2, rows[2].index("Rank")),
         ask(6, "definition", "rank", 5, rows[5].index("x")),
-        ask(7, "definition", "rank", 8, rows[8].index("Rank")),
-        message("shutdown", id=8), message("exit"),
+        ask(7, "definition", "rank", 12, rows[12].index("Rank")),
+        ask(8, "definition", "rank", 8, rows[8].index("kept")),
+        ask(9, "definition", "rank", 10, rows[10].index("kept")),
+        message("shutdown", id=10), message("exit"),
     ]):
+        assert values[9]["range"]["start"] == at(9, 2), values[9]
+        assert values[8]["range"]["start"] == at(7, 4), values[8]
         assert values[7] == values[5] == values[4] == values[2], values
         assert values[6]["range"]["start"] == at(4, 4), values[6]
         assert values[2]["range"]["start"] == at(1, 11), values[2]

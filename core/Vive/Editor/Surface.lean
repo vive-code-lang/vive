@@ -129,25 +129,25 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let current := checked.signatureRow i.doc (p.line+1)
   let rowAt := fun line => if line == p.line+1 then current else checked.signatureRow i.doc line
   let site ← i.doc.openCall p (rowAt := rowAt)
-  -- Follow the same sibling or receiver as definition lookup.
+  -- An incomplete argument list still uses the last checked lexical worker.
   let generated := checked.templates.get.contains site.callee.line
   let bound : Option Callee := do
-    guard generated
-    let receiver := site.name.contains '.' && !checked.globals.contains site.name
-    guard (receiver || !checked.families.isEmpty)
+    guard (generated || i.error.isSome)
+    let receiver := generated && site.name.contains '.' && !checked.globals.contains site.name
     let word ← i.doc.wordIn? (i.doc.span (site.callee,site.callee))
     let s ← checked.localKind? .function (i.doc.start word) (i.doc.nameAt word).1
+    guard (receiver || s.lexical?.isSome || (generated && !checked.families.isEmpty))
     guard (receiver || s.location.any (·.uri == i.doc.uri))
     return {key := if receiver then s.name else s.target, symbol := s, receiver}
   let callee ← bound <|> i.resolveCall? site.callee site.name <|> previous.bind (·.resolveCall? site.callee site.name)
   let mut s := callee.symbol
   let mut active := site.argument
   let calls := checked.calls
-  if let some c := calls.find? callee.key then
+  if let some c := callee.frame? calls then
     let sites := i.doc.argumentSites? p site rowAt
     let physical := site.explicit
     if physical then
-      let info := Surface.Driver.frameSignatureInfo calls (if generated then callee.key else site.name) c i.typeNames
+      let info := Surface.Driver.frameSignatureInfo calls (if generated && !c.lexical then callee.key else site.name) c i.typeNames
       s := s.signature (.pure {info with kind := "physical"})
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then

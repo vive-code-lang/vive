@@ -67,7 +67,7 @@ inductive TableType where
   | column (ty : String)
   | rows (offsets width : String)
 
-/-- A local name designates a slot or a typed projection for a half-open interval. -/
+/-- A local name selects a slot, projection or callable for a half-open interval. -/
 structure ScopedPlace where
   name : String
   slot : String
@@ -75,7 +75,9 @@ structure ScopedPlace where
   start : Nat × Nat
   stop : Nat × Nat
   projectionType? : Option String := none
-  deriving Inhabited, DecidableEq
+  /-- The worker keyword and its frame before lifting adds captures. -/
+  call? : Option ((Nat × Nat) × Signature) := none
+  deriving Inhabited
 
 /-- One complete top-level declaration. Block bodies retain their lexical
     lines; interpretation of a table row, frame field or instruction belongs

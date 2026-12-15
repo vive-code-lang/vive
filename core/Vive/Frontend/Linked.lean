@@ -245,7 +245,7 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
       return some {header := {d.header with content := .text words}}
     let some p ← d.procedure? | return none
     let call := {d with
-      procedure := some p, body := #[], labelDuties? := none
+      procedure := some p, body := #[], scopedPlaces? := none, labelDuties? := none
       missingCalls? := none}
     return some call.publicLabels
   let headers ← (declared?.getD own).mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}

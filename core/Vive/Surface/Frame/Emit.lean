@@ -244,10 +244,10 @@ private def lexicalEnd (cursor : Cursor) : Nat × Nat := Id.run do
   let first := cursor.tokens[0]!
   return (first.line,first.sourceColumn)
 
-def State.scopedName (s : State) (name : Token) (slot : String) (projectionType? : Option String := none) :
-    List Source.ScopedPlace :=
+def State.scopedName (s : State) (name : Token) (slot : String) (projectionType? : Option String := none)
+    (call? : Option ((Nat × Nat) × Source.Signature) := none) : List Source.ScopedPlace :=
   let start := lexicalEnd s.cursor
-  ⟨name.text,slot,(name.line,name.sourceColumn),start,start,projectionType?⟩ :: s.scopeNames
+  ⟨name.text,slot,(name.line,name.sourceColumn),start,start,projectionType?,call?⟩ :: s.scopeNames
 
 /-- Give a slot a lexical name without changing its occupancy.
     At a match join it already holds the selected value. -/
