@@ -42,7 +42,7 @@ def build(args):
     with tempfile.TemporaryDirectory(prefix='vive-native-library-') as directory:
         stage = Path(directory)
         if args.core_library:
-            plan = selection.prepare(args.source, (args.core_library,),
+            plan = selection.prepare(args.source, args.core_library,
                                      lake=args.lake, engine=provider_engine(args.core_query, args.lake))
         else:
             plan = selection.prepare(args.source)

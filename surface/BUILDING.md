@@ -349,7 +349,7 @@ out=$(mktemp -d)
 ```
 
 [Standard modules](../core/std/modules.md) import the declarations they use.
-Pass `--core-library FILE` to select a separate procedure provider.
+Pass `--core-library FILE` for each procedure provider.
 See the [provider and client example](tests/build/library-provider/README.md).
 
 For `build-lib`, the running Surface compiler checks and reloads
@@ -419,14 +419,17 @@ To inspect a private helper, use `./vive signature FILE --entry NAME` in its def
 
 For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. See [grouped exports](tests/export-groups/README.md) for an example.
 
-In both `emit-core-exports` and `build-lib`, select a provider with
-`--core-library FILE`. Use a dotted standard name such as `std.utf8`
-for the installed provider or an explicit path such as `./std/utf8.vive`
-for a local file. The exported Core names its dependencies relative to
-the output directory or by standard name. Keep those sources available
-when compiling the exports.
+A bundled value module selects its Core providers automatically.
+For `emit-core-exports` and `build-lib`, pass `--core-library FILE` for each
+additional provider. For example, `--core-library first.vive --core-library second.vive`
+selects [two providers](tests/component/test_provider_export_groups.py)
+for every entry. Use a dotted standard name such as `std.utf8` for the
+installed provider or `./std/utf8.vive` for a local file.
 
-A bundled value module selects its Core providers automatically. Use `--core-library FILE` to select your own provider for the whole group. Keep the provider files in place after emission. The generated Core imports them by relative path, and the manifest records their `provider_revision` separately from the Surface source `revision`.
+The emitted Core refers to its dependencies by standard name or by a
+path relative to the output directory. Keep those files available when
+compiling the exports. The group’s manifest records a joint
+`provider_revision` separately from the client’s source revision.
 
 This example exports both bounds of a sorted search. The second entry returns the index after the last 3.
 

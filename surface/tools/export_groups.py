@@ -163,16 +163,15 @@ def main(argv=None):
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)
     parser.add_argument('--bundle',action='store_true',help='emit one importing Core module with distinct named roots')
-    parser.add_argument('--core-library', help='use a checked Core provider for the group')
+    parser.add_argument('--core-library', action='append', default=[], help='repeat to select more providers')
     args=parser.parse_args(argv)
     try:
         # A missing destination is part of this command's contract. Refuse
         # before planning, then rely on exclusive mkdir to close the race.
         if args.output_dir.exists() or args.output_dir.is_symlink():
             raise ExportGroupError('S_OUTPUT_EXISTS','export output directory must not exist')
-        providers = (args.core_library,) if args.core_library else ()
         plan = prepare(args.source, args.entry, bundle=args.bundle, output_dir=args.output_dir,
-                       providers=providers)
+                       providers=args.core_library)
         print(json.dumps(publish(plan, args.output_dir)))
         return 0
     except Diagnostic as error:

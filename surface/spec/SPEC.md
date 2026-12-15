@@ -9274,7 +9274,7 @@ When a graph uses `import proc NAME`, the product keeps the defining graph and i
 If a frame depends on a sibling's private grant, a compiler-generated private capture or an interface identity required by a generic implementation or dynamic receiver, the product imports the original file. The selected Core name remains callable. Only the defining file can use its private grants. The map covers instructions in the generated file and can be empty for a single import. [File and interface examples](../tests/component/test_named_exports.py)
 
 <a id="s-export-002"></a>
-**S-EXPORT-002 - Callable export groups.** Repeat `--entry NAME` in `emit-core-exports FILE --entry NAME ... --output-dir DIR` to select an ordered list of distinct public entries. The [group planner](../tools/export_groups.py) writes Core source and a source map for each entry. The manifest records the source revision, public interfaces and selected Core names.
+**S-EXPORT-002 - Callable export groups.** Repeat `--entry NAME` in `emit-core-exports FILE --entry NAME ... --output-dir DIR` to select an ordered list of distinct public entries. The [group planner](../tools/export_groups.py) writes Core source and a source map for each entry. The manifest records the source revision, public interfaces and selected Core names. With `--core-library FILE` for each provider, it also records their joint revision in selection order.
 
 Add `--bundle` to publish `bundle_entry_0`, `bundle_entry_1` and subsequent roots in selection order. The group includes `exports.vive`, which imports the individual products. The manifest's `core_module` field names this file relative to the output directory. Each linked product re-exports the original procedure. Its protocol imports and grants stay in the defining file. Use `nativeC export-many` with explicit entry and symbol pairs to build native callers. The selected entries must satisfy their target ABI.
 
@@ -9650,7 +9650,7 @@ accepts the same paths in its `providerFiles` array. An export to
 standard output anchors imports in the working directory.
 
 <a id="s-build-003"></a>
-**S-BUILD-003 - Check and capture the providers.** [Standard modules](../../core/std/modules.md) import the declarations they use. Select a separate provider for an interface with `--core-library FILE`. For `build-lib`, the running Surface compiler checks the selected providers by default. `--core-query interpreted` and `--core-query compiled` select a separate declaration query. `--lake PATH` or `LAKE` selects the external toolchain and defaults to interpreted mode.
+**S-BUILD-003 - Check and capture the providers.** [Standard modules](../../core/std/modules.md) import the declarations they use. Pass `--core-library FILE` for each separate provider of an interface. For `build-lib`, the running Surface compiler checks the selected providers by default. `--core-query interpreted` and `--core-query compiled` select a separate declaration query. `--lake PATH` or `LAKE` selects the external toolchain and defaults to interpreted mode.
 
 The provider profile covers ordinary word calls, scalar results and named outcomes, and retained readonly byte or word views. Each binding, including an unused declaration, must satisfy the provider contract. The selected entry must also satisfy the native value ABI. Ownership transfer, mutable or host carriers, stored Core variants, private operation units and native records require separate admission. Provider selection grants no foreign or assembly authority. For source emission, see [S-EXPORT-002](#s-export-002).
 

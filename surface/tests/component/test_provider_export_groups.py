@@ -25,7 +25,7 @@ class ProviderExportGroups(unittest.TestCase):
                     observed = request('run', path=output / module, entry=row['core_entry'], inputs=[1])
                     self.assertEqual(observed['observation'], dict(status='ok', result=expected))
 
-    def test_repeated_providers_survive_stdout_export(self):
+    def test_repeated_providers_survive_single_and_bundled_exports(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'first.vive').write_text('pub fn add(n:word):word => n + 7\n')
@@ -38,9 +38,13 @@ pub fn main():word
       return y
   return 0
 """)
-            core = subprocess.check_output([ROOT / 'vive', 'emit-core-export', 'client.vive',
-                '--core-library', 'first.vive', '--core-library', 'second.vive'], cwd=root, text=True)
+            args = ['client.vive', '--core-library', 'first.vive', '--core-library', 'second.vive']
+            core = subprocess.check_output([ROOT / 'vive', 'emit-core-export', *args], cwd=root, text=True)
             observed = request('run', path=root / 'again.vive', source=core)
+            self.assertEqual(observed['observation'], dict(status='ok', result=34))
+            subprocess.check_output([ROOT / 'vive', 'emit-core-exports', *args, '--entry', 'main',
+                                     '--bundle', '--output-dir', 'group'], cwd=root)
+            observed = request('run', path=root / 'group/exports.vive', entry='bundle_entry_0')
             self.assertEqual(observed['observation'], dict(status='ok', result=34))
 
     def test_external_public_names_stay_in_their_original_module(self):

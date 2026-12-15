@@ -141,8 +141,15 @@ class ProviderLibraryGroup(LibraryCaller):
         shutil.copyfile(self.provider, self.root / 'std/utf8.vive')
         self.assertFalse(graph.unchanged())
 
-    def check_result(self, source, provider, entry, arguments, expected):
-        library = self.build(source, [entry], provider)
+    def test_two_providers_keep_their_private_helpers(self):
+        client = self.root / 'client.vive'
+        client.write_text('import proc left\nimport proc right\npub fn run():word => left()? + right()?\n')
+        folder = self.provider.parent
+        self.check_result(client, folder / 'left.vive', 'run', '', 42,
+                          extra=['--core-library', str(folder / 'right.vive')])
+
+    def check_result(self, source, provider, entry, arguments, expected, extra=()):
+        library = self.build(source, [entry], provider, extra)
         caller = self.root / 'caller.c'
         caller.write_text(f'''#include "vive_entry.h"
 int main(void) {{
