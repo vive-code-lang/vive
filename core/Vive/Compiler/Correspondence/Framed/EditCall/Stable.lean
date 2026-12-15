@@ -10,7 +10,7 @@ open Core Reference
 open ScalarInputs (Formal primitiveKeeps)
 open Frame.Order (Performs)
 
-abbrev permits := ScalarInputs.permitsWith primitiveKeeps
+abbrev permits (formals : List Formal) := ScalarInputs.permitsWith primitiveKeeps formals.contains
 
 def valid (g : Checked) (formals : List Formal) (key : Formal) :=
   (g.findProc? key.1).any fun proc => proc.decl.nativeLeaf.isNone && proc.code.all (permits formals key.2)

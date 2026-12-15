@@ -32,15 +32,16 @@ def acceptsReadOnly (p : Checked) (target : CheckedProc) (i : Nat)
 
 /-- On refusal, find the operation that failed the same preservation test in
     the forwarding graph. Report its location even if the write is in a helper. -/
-private def writeOrigin {p : Checked} (ctx : Forwarding p) (proc : CheckedProc) (i : Nat) : String := Id.run do
+private def writeOrigin {p : Checked} (ctx : Forwarding p) (proc : CheckedProc) (i : Nat) : String :=
   let formals := forwardingPlan p (proc.decl.name,i) ctx
-  for (name,pos) in formals.reverse do
-    let some worker := ctx.find? name | continue
-    let some pc := worker.code.findIdx? (fun op => !permits worker.decl formals pos op) | continue
-    let line := worker.decl.body[pc]!
-    let input := worker.decl.args[pos]!.name
-    return s!"'{line.words.head!}' at {line.location} may write '{input}' in '{worker.decl.sourceName}'."
-  return s!"'{proc.decl.sourceName}' may write its entry value."
+  Analysis.withMembers formals.length formals fun has => Id.run do
+    for (name,pos) in formals.reverse do
+      let some worker := ctx.find? name | continue
+      let some pc := worker.code.findIdx? (fun op => !permitsWith (formalKeeps worker.decl) has pos op) | continue
+      let line := worker.decl.body[pc]!
+      let input := worker.decl.args[pos]!.name
+      return s!"'{line.words.head!}' at {line.location} may write '{input}' in '{worker.decl.sourceName}'."
+    return s!"'{proc.decl.sourceName}' may write its entry value."
 
 /-- Argument checks and declared-input checks see the same program. Keep
     the forwarding graph lazy and share it across both phases. -/

@@ -7,14 +7,17 @@ namespace Vive.Core.ScalarInputs
 
 open FormalPlan (Uses Rows clearWritten)
 
+/-- Start with eligible inputs. The native plan also restricts their types. -/
+@[inline] def inputRows (q : CheckedProc) (candidate : Slot → Bool) : Rows :=
+  let args := q.decl.args.toArray
+  withAllowedSlots args q fun allowed =>
+    args.mapIdx fun i arg => if candidate arg && allowed i then some [] else none
+
 def initial (proc : CheckedProc) : Rows :=
-  let args := proc.decl.args.toArray
-  -- A scalar read beside a loan can use the same home. Passing the
-  -- read by value avoids a second pointer to that storage.
+  -- Passing a scalar read by value beside a loan avoids a second
+  -- pointer to the same storage.
   let loan := proc.decl.nativeLeaf.isNone && proc.decl.args.any (fun s => s.sharedReferenceInput && s.ty.referent.isScalar)
-  withAllowedSlots args proc fun allowed =>
-    args.mapIdx fun i arg =>
-      if (arg.ty == .word || loan && arg.ty.isScalar) && allowed i then some [] else none
+  inputRows proc fun s => s.ty == .word || loan && s.ty.isScalar
 
 /-- Borrowing a scalar preserves its value, but the worker needs its
     address. Forward the caller's storage without making a local copy. -/
@@ -26,7 +29,8 @@ def addressed? : Instr → Option Nat
     the type tuple that selects the worker at each forwarded position. -/
 @[inline] def retain (d : Proc) (target : String → List Ty → α) (slots : Uses α) : Instr → Uses α
   | .step (.call name ts args windows) .. =>
-    FormalPlan.forward (target name ts) (fun k => windows.any (·.position == k)) slots args
+    Analysis.withMembers windows.length (windows.map (·.position)) fun projected =>
+      FormalPlan.forward (target name ts) projected slots args
   | .step (.bank cmd) .. =>
     slots.mapIdx fun i row => if bankKeeps d cmd i then row else none
   | .step op .. =>
@@ -59,35 +63,12 @@ def wordRules (proc : CheckedProc) : FormalPlan.Rules :=
 def planFormals (plan : FormalPlan.Plan) : List Formal :=
   plan.flatMap fun (name,positions) => positions.map (name,·)
 
-/-- Check all protected formals against this instruction's footprint. -/
-def primitiveGroup (d : Proc) (members : Std.HashSet Nat) : Op → Bool
-  | .bank cmd => members.toList.all (bankKeeps d cmd)
-  | op =>
-    match clobbers true op with
-    | some changed => changed.all fun i => !members.contains i
-    | none => members.isEmpty
-
-def permitsGroup (d : Proc) (formals : Std.HashSet Formal) (members : Std.HashSet Nat) : Instr → Bool
-  | .step (.call name _ args windows) .. => Analysis.Indexed.all args fun j a =>
-    !members.contains a || (formals.contains (name,j) && !windows.any (·.position == j))
-  | .step op .. => primitiveGroup d members op
-  | _ => true
-
-/-- Resolve the procedure once and check its kept positions together. -/
-def validatesGroup (workers : Std.HashMap String CheckedProc) (formals : Std.HashSet Formal)
-    (group : String × List Nat) : Bool :=
-  group.2.isEmpty || (workers[group.1]?).any fun proc =>
-    let members := Std.HashSet.ofList group.2
-    withAllowedSlots proc.decl.args.toArray proc fun allowed =>
-      group.2.all allowed && proc.code.all (permitsGroup proc.decl formals members)
-
-/-- Share the procedure and position indexes across the entire certificate. -/
-def validatesPlan (p : Checked) (plan : FormalPlan.Plan) :=
-  plan.isEmpty || plan.all (validatesGroup p.proceduresByName (.ofList (planFormals plan)))
-
-/-- Check the closed set with the same per-instruction rule used for named inputs. -/
+/-- For distinct worker names, the solver's fixed point already answers
+    every per-formal check. Resolve ambiguous names by the ordinary rule. -/
 def buildPlan (p : Checked) : FormalPlan.Plan :=
   let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))
-  if validatesPlan p plan then plan else []
+  if plan.isEmpty || allDistinct (p.procs.map (·.decl.name)) then plan else
+  let xs := planFormals plan
+  if xs.all (validates p xs) then plan else []
 
 end Vive.Core.ScalarInputs

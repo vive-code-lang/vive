@@ -119,13 +119,13 @@ def bankKeeps (d : Proc) (cmd : IR.Bank) (i : Nat) : Bool :=
   | .bank cmd => bankKeeps d cmd i
   | op => primitiveKeeps i op
 
-@[inline] def permitsWith (kept : Nat → Op → Bool) (formals : List Formal) (i : Nat) : Instr → Bool
-  | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
-      a != i || (formals.contains (name,j) && !windows.any (·.position == j))
+@[inline] def permitsWith (kept : Nat → Op → Bool) (has : Formal → Bool) (i : Nat) : Instr → Bool
+  | .step (.call name _ args windows) .. => Analysis.Indexed.all args fun j a =>
+      a != i || (has (name,j) && !windows.any (·.position == j))
   | .step op .. => kept i op
   | _ => true
 
-abbrev permits (d : Proc) := permitsWith (formalKeeps d)
+abbrev permits (d : Proc) (formals : List Formal) := permitsWith (formalKeeps d) formals.contains
 
 /-- Build graph-wide facts at most once, and only if forwarding needs them. -/
 structure Forwarding (p : Checked) where

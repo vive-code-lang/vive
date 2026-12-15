@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Membership
 import Vive.Analysis.Tables
-import Vive.Core.ScalarInputs.Forwarding
+import Vive.Core.ScalarInputs.Plan
 
 namespace Vive.Core.ScalarInputs
 
@@ -34,36 +34,14 @@ theorem collectWrites_eq (lt : i < size) (xs : List α) (writes : α → Option 
 
 namespace Forwarded
 
-/-- Each use records the target parameter and whether its argument was
-    supplied without a window. Keep duplicates in dispatch order. -/
-private abbrev Use := Formal × Bool
-
-private def positions (ws : List CallWindow) := Std.HashSet.ofList (ws.map (·.position))
-
-private theorem positions_eq (ws : List CallWindow) (j) :
-    (positions ws).contains j = ws.any (·.position == j) := by
-  apply Bool.eq_iff_iff.mpr
-  simp [positions,Std.HashSet.contains_ofList,List.any_eq_true]
-
-private def calls : Instr → List (Nat × Use)
-  | .step (.call name _ args windows) .. =>
-    let selected := positions windows
-    args.mapIdx fun j a => (a,(name,j), !selected.contains j)
+private def calls : Instr → List (Nat × Formal)
+  | .step (.call name _ args _) .. => args.mapIdx fun j a => (a,(name,j))
   | _ => []
 
-private def primitive? : Instr → Option Op
-  | .step (.call ..) .. => none
-  | .step op .. => some op
-  | _ => none
-
-private abbrev keep (i : Nat) (u : Nat × Use) := if u.1 == i then some u.2 else none
-
-private def addUse (enqueue : Enqueue) (todo : List Formal) (u : Use) := enqueue todo u.1
-
-private def allowed (has : Formal → Bool) (u : Use) := has u.1 && u.2
+private abbrev keep (i : Nat) (u : Nat × Formal) := if u.1 == i then some u.2 else none
 
 private theorem next_eq (ins : Instr) (i) (enqueue) (todo) :
-    ((calls ins).filterMap (keep i)).foldl (addUse enqueue) todo = forward i enqueue todo ins := by
+    ((calls ins).filterMap (keep i)).foldl enqueue todo = forward i enqueue todo ins := by
   unfold forward
   split
   · rename_i name ts args ws y n
@@ -71,71 +49,53 @@ private theorem next_eq (ins : Instr) (i) (enqueue) (todo) :
     congr 1
     funext queue pair
     obtain ⟨a,j⟩ := pair
-    by_cases h : a = i <;> simp [keep,addUse,h]
+    by_cases h : a = i <;> simp [keep,h]
   · rw [calls.eq_2] <;> first | rfl | assumption
 
-private theorem allows_eq (ins : Instr) (i) (xs : List Formal) :
-    (((calls ins).filterMap (keep i)).all (allowed xs.contains) &&
-      (primitive? ins).all (formalKeeps d i)) = permits d xs i ins := by
-  unfold calls
-  split
-  · rename_i name ts args ws y n
-    simp only [primitive?,Option.all_none,Bool.and_true,permits,permitsWith,List.mapIdx_eq_zipIdx_map,
-      List.all_filterMap,List.all_map]
-    congr 1
-    funext pair
-    obtain ⟨a,j⟩ := pair
-    by_cases h : a = i <;> simp [keep,allowed,bne,positions_eq,h]
-  · rename_i other
-    unfold permits permitsWith
-    split <;> first | exact (other _ _ _ _ _ _ rfl).elim | simp [primitive?, *]
-
 private theorem next_all (code : List Instr) (i) (e) (todo) :
-    ((code.flatMap calls).filterMap (keep i)).foldl (addUse e) todo =
+    ((code.flatMap calls).filterMap (keep i)).foldl e todo =
       code.foldl (forward i e) todo := by
   rw [List.filterMap_flatMap,List.flatMap,List.foldl_flatten,List.foldl_map]
   simp only [next_eq]
-
-private theorem allows_all (code : List Instr) (i) (xs : List Formal) :
-    (((code.flatMap calls).filterMap (keep i)).all (allowed xs.contains) &&
-      (code.filterMap primitive?).all (formalKeeps d i)) = code.all (permits d xs i) := by
-  rw [List.filterMap_flatMap,List.all_flatMap,List.all_filterMap (f := primitive?)]
-  apply Bool.eq_iff_iff.mpr
-  simp only [Bool.and_eq_true,List.all_eq_true,←allows_eq,forall_and]
-  rfl
 
 structure Worker where
   follow : Nat → Enqueue → List Formal → List Formal
   valid : (Formal → Bool) → Nat → Bool
 
-private theorem known_keeps (ok : (written true op).any (!·.contains i)) : formalKeeps d i op := by
-  unfold formalKeeps
-  split <;> try contradiction
-  cases h : written true op <;> simp_all [primitiveKeeps]
+private def rows (q : CheckedProc) :=
+  q.code.foldl (retainWords q.decl) (inputRows q fun _ => true)
 
-private theorem primitive_eq (d : Proc) (rest : List Op) (width i : Nat) :
-    ((i < width && (rest.foldlM (collectWrites width (written true)) {}).any (!·.contains i)) ||
-      rest.all (formalKeeps d i)) = rest.all (formalKeeps d i) := by
+private def admitted (rs : FormalPlan.Rows) (has : Formal → Bool) (i : Nat) :=
+  rs[i]?.join.any (·.all has)
+
+open FormalPlan.Rows (Ready)
+
+private theorem admitted_iff (rs : FormalPlan.Rows) (has : Formal → Bool) (i : Nat) :
+    admitted rs has i ↔ Ready (has ·) rs i := by
+  unfold admitted Ready
+  cases rs[i]? with
+  | none => simp
+  | some r => cases r <;> simp [List.all_eq_true]
+
+private theorem start_iff (q : CheckedProc) :
+    Ready p (inputRows q fun _ => true) i ↔ eligible q i := by
+  simp only [inputRows,withAllowedSlots_eq,Ready,Array.getElem?_mapIdx,List.getElem?_toArray]
+  cases hit : q.decl.args[i]? with
+  | none => simp [eligible,Foreign.retainedInput,hit]
+  | some _ => cases eligible q i <;> simp
+
+private theorem rows_eq (q : CheckedProc) (has : Formal → Bool) (i) :
+    admitted (rows q) has i = (eligible q i && q.code.all (permitsWith (formalKeeps q.decl) has i)) := by
   apply Bool.eq_iff_iff.mpr
-  simp only [Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq]
-  apply or_iff_right_of_imp
-  rintro ⟨inside,kept⟩
-  rw [collectWrites_eq inside] at kept
-  have all := (Bool.and_eq_true_iff.mp kept).2
-  exact List.all_eq_true.mpr fun op h => known_keeps (List.all_eq_true.mp all op h)
+  rw [admitted_iff,rows,←Array.foldl_toList,FormalPlan.Rows.process (retainWords q.decl)
+    (fun ins => permitsWith (formalKeeps q.decl) has i ins) (fun xs op => retainWords_ready xs op has),start_iff]
+  simp only [Bool.and_eq_true,←Array.all_toList,List.all_eq_true]
 
-/-- Number each call and collect the direct writes once per worker.
-    Unknown effects and potentially modified inputs use the full test. -/
+/-- Follow all uses in dispatch order, even for an input that a write
+    disqualifies. Eligible inputs use the native planner's call rules. -/
 private def indexedWorker (q : CheckedProc) : Worker :=
-  let code := q.code.toList
-  let uses := Analysis.groupRows (code.flatMap calls) id
-  let rest := code.filterMap primitive?
-  let slots := q.decl.args.toArray
-  let writes := rest.foldlM (collectWrites slots.size (written true)) {}
-  withAllowedSlots slots q fun permitsSlot =>
-    { follow := fun i e todo => (uses.getD i []).foldl (addUse e) todo
-      valid := fun has i => permitsSlot i && ((uses.getD i []).all (allowed has) &&
-        ((i < slots.size && writes.any (!·.contains i)) || rest.all (formalKeeps q.decl i))) }
+  let uses := Analysis.groupRows (q.code.toList.flatMap calls) id
+  { follow := fun i e todo => (uses.getD i []).foldl e todo, valid := admitted (rows q) }
 
 /-- Materialize only the procedures visited by the forwarding search. -/
 abbrev Index := Std.HashMap String (Thunk Worker)
@@ -163,15 +123,14 @@ private theorem visit_eq (p : Checked) : (prepare p).visit = visit (Forwarding.i
   rw [Index.visit,visit,lookup_eq]
   cases (Forwarding.indexed p).find? k.1 <;> try rfl
   simp only [Option.map,Option.elim,indexedWorker,Std.HashMap.getD_eq_getD_getElem?,
-    Analysis.groupRows_eq,List.map_id,withAllowedSlots_eq,next_all,Array.foldl_toList]
+    Analysis.groupRows_eq,List.map_id,next_all,Array.foldl_toList]
 
 private theorem validate_eq (p : Checked) (xs : List Formal) :
     (prepare p).validate xs.contains = (fun k => validates p xs k (Forwarding.indexed p)) := by
   funext k
   rw [Index.validate,validates,lookup_eq]
   cases (Forwarding.indexed p).find? k.1 <;> try rfl
-  simp only [Option.map,Option.any_some,indexedWorker,primitive_eq,Std.HashMap.getD_eq_getD_getElem?,
-    Analysis.groupRows_eq,List.map_id,withAllowedSlots_eq,allows_all,Array.all_toList]
+  simp only [Option.map,Option.any_some,indexedWorker,rows_eq,permits]
 
 def Index.plan (idx : Index) (ctx : Forwarding p) (key : Formal) :=
   collectWith ctx idx.visit ctx.bound.get [key] []

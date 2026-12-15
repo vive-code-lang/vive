@@ -104,7 +104,9 @@ private theorem permitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.al
     (atPC : proc.code[pc]? = some instr) : permits proc.decl formals i instr :=
   Array.all_eq_true'.mp all _ (Array.mem_of_getElem? atPC)
 
-theorem forwarded (ok : permitsWith test fs i (.step (.call name ts args ws) y n)) (arg : (i,j) ∈ args.zipIdx) :
+theorem forwarded {fs : List Formal}
+    (ok : permitsWith test fs.contains i (.step (.call name ts args ws) y n))
+    (arg : (i,j) ∈ args.zipIdx) :
     (name,j) ∈ fs ∧ ws.any (·.position == j) = false := by
   simpa using List.all_eq_true.mp ok _ arg
 

@@ -5,7 +5,7 @@ import Vive.Core.Check.Names
 
 /-! The masks computed by the word and descriptor analyses correspond
     to greatest sets of permissions on the checked instructions. The
-    word pass validates its result by the ordinary per-formal checker. -/
+    word solver meets the ordinary per-formal checks on distinct workers. -/
 namespace ViveProofs.Inputs
 open Vive.Core
 open FormalPlan (solve)
@@ -55,63 +55,11 @@ theorem Distinct.find (h : Distinct g) : g.findProc? n = some q ↔ q ∈ g.proc
 
 theorem permits_iff (ins : Instr) (xs) :
     ScalarInputs.permits d xs i ins ↔ Kind.word.permits d (· ∈ xs) i ins := by
-  unfold ScalarInputs.permits ScalarInputs.permitsWith
-  split
-  · rename_i n ts args w yes no
-    rw [Kind.permits.eq_1,List.all_eq_true]
-    simp only [Bool.or_eq_true,Bool.and_eq_true,List.contains_iff_mem,Bool.not_eq_eq_eq_not,Bool.not_true,true_implies]
-    constructor
-    · intro h j m
-      have x := h (i,j) (List.mk_mem_zipIdx_iff_getElem?.mpr m)
-      simpa using x
-    · rintro h ⟨a,j⟩ m
-      by_cases eq : a = i
-      · subst a
-        exact .inr (h j (List.mk_mem_zipIdx_iff_getElem?.mp m))
-      · exact .inl (by simpa using eq)
-  · rw [Kind.permits.eq_3]; assumption
-  · rw [Kind.permits.eq_4] <;> first | assumption | simp
-
-private theorem kept {s} (h : Unique s) : j ∈ ScalarInputs.planFormals (solve s) ↔ Possible s j := by
-  rw [selected h]
-  split
-  · rename_i empty_
-    have none_ : ¬Possible s j := by
-      rintro m
-      obtain ⟨_,r,_⟩ := possible_iff.mp m
-      have found := flat_iff.mpr r
-      rw [List.isEmpty_iff.mp empty_] at found
-      cases found
-    simp [ScalarInputs.planFormals,none_]
-  · rw [possible_iff]
-    obtain ⟨n,i⟩ := j
-    simp only [ScalarInputs.planFormals,groups,List.mem_flatMap,List.mem_map]
-    constructor
-    · rintro ⟨_,⟨⟨k,rs⟩,decl,rfl⟩,pos,slot,eq⟩
-      obtain ⟨rfl,rfl⟩ := Prod.mk.inj eq
-      obtain ⟨vs,r,all⟩ := slot_iff.mp slot
-      exact ⟨vs,⟨_,decl,r⟩,all⟩
-    · rintro ⟨vs,⟨rs,decl,r⟩,all⟩
-      exact ⟨_,⟨(n,rs),decl,rfl⟩,i,slot_iff.mpr ⟨vs,r,all⟩,rfl⟩
+  simpa only [ScalarInputs.permits,List.contains_iff_mem] using Word.permitsWith_iff ins xs.contains
 
 theorem verified (h : Distinct g) : ScalarInputs.buildPlan g = solve (Kind.word.table g) := by
-  let plan := solve (Kind.word.table g)
-  let xs := ScalarInputs.planFormals plan
-  have eq : (· ∈ xs) = Kind.word.allow g := by
-    funext j
-    rw [←Kind.solution]
-    exact propext (kept h.names)
-  have ok : xs.all (ScalarInputs.validates g xs) := by
-    apply List.all_eq_true.mpr
-    intro j m
-    have yes : Kind.word.allow g j := by rw [←eq]; exact m
-    obtain ⟨q,mem,n,⟨_,_,_,eligible⟩,code⟩ := Kind.word.allowed.mp yes
-    have read := h.find.mpr ⟨mem,n⟩
-    simp only [ScalarInputs.validates,read,Option.any_some,Bool.and_eq_true,eligible,true_and,←Array.all_toList,List.all_eq_true]
-    simpa only [permits_iff,eq] using code
-  rw [ScalarInputs.checkedPlan]
-  change (if xs.all (ScalarInputs.validates g xs) then plan else []) = plan
-  rw [if_pos ok]
+  have names := (Vive.allDistinct_iff _).mpr h
+  simp [ScalarInputs.buildPlan,names,Kind.table,Kind.rules]
 
 theorem word (h : Distinct g) : i ∈ (FormalPlan.index (ScalarInputs.buildPlan g)).getD n [] ↔
     Kind.word.allow g (n,i) := by
