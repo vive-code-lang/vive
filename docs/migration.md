@@ -416,7 +416,8 @@ Migration passes that catalog to the template. In the
 [palette example](../tests/migration/palette.vive491), `Palette` takes
 `Order` for its `rank:u8<Order>` column and `Ink` for `Ink::Red`.
 `Layer` takes `Ink` because its default width is `Ink::*.len`.
-A caller with one code gets a one-byte `Swatch`.
+Although the provider has a private two-case variant named `Ink`,
+the caller’s single code sets the width of `Swatch` to one byte.
 `Shade` forwards `Ink` and `Glyph` to `Mark`, which contributes
 `Ink::Red` and `("!" ..Glyph.text)` to `static codes`. `Labels` forwards
 the caller’s `Ink` and `Tint` to `CellNames`. The nested loop emits `Red_0`

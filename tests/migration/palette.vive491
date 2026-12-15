@@ -1,4 +1,5 @@
 private variant Order = B | A
+private variant Ink = Dark | Light
 family Layer(name, width=Ink.len)
   type {name} = u8[width]
 family Palette name
