@@ -6,15 +6,25 @@ Two product goals guide development. Agents should be able to complete the same 
 
 <a id="current-checkpoint-and-immediate-priority"></a>
 
+## Release priority
+
+Follow the [joint release sequence](../docs/surface-core-plan.md#release-sequence-and-developer-requests).
+First replay draft 491 migrations on copies, comparing observed writes,
+widths and exits as well as results. Then use the
+[package edit trial](../docs/surface-core-plan.md#first-joint-deliverable)
+to improve repair cost and incremental feedback. Keep interfaces and stored
+closures on their checked paths. Try serialization as generated ordinary
+source before proposing syntax. Freeze the independent S3 cohort separately.
+
 ## Open decisions
 
 The [joint plan](../docs/surface-core-plan.md) tracks work that needs both teams. For the next action on a specific experiment, start with the [recovery checkpoint](STATE.md).
 
 ### How should a Surface caller request a checked mutable traversal?
 
-A [serial loop](tests/libraries/scoped-byte-traversal/README.md) stops on the first callback error. In a separate [traversal experiment](tests/libraries/scoped-traversal-bridge/README.md), a Rust host selects a Core plan and calls the Surface visitor for every slot. The [public caller proposal](https://github.com/vive-code-lang/vive/issues/75) needs a choice of callback policy and a caller written in Surface.
+A [serial loop](tests/libraries/scoped-byte-traversal/README.md) stops on the first callback error. The [opt-in Surface trial](tests/libraries/scoped-traversal-bridge/README.md#current-source-opt-in-port) exercised a narrower total visitor on its pinned compiler, not the current release. Keep [#75](https://github.com/vive-code-lang/vive/issues/75) experimental: [descending keys](../benchmarks/results/2026-12-12-descending-keys/README.md) did not justify a worker per field. Require a different measured caller before promoting syntax.
 
-Check the logical index the visitor receives. The experimental visitor uses only the low four bits of the index, so passing 0 at slot 16 can leave the final byte looking correct. Also observe the writes visible on each exit and when the parent regains access. Exercise launch refusal, overlapping access, read-only mutation and a loan that escapes its scope.
+For a new caller, observe the logical index at visitor entry, not just the final bytes. A constant store can hide every wrong index. Also observe the writes visible on each exit and when the parent regains access. Exercise launch refusal, overlapping access, read-only mutation and a loan that escapes its scope.
 
 ### Does Surface halve the cost of authoring programs?
 

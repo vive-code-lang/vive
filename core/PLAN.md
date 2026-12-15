@@ -2,6 +2,16 @@
 
 Jeff's team owns the checker, optimizer, native backend and runtime. Coordinate changes to lowering, library contracts or the host interface through the [joint plan](../docs/surface-core-plan.md). The [Core specification](spec/SPEC.md) defines supported behavior. The [design guide](DESIGN.md) traces it through the implementation.
 
+## Release priority
+
+Use the [joint release sequence](../docs/surface-core-plan.md#release-sequence-and-developer-requests)
+to qualify the current CPU profiles and unchanged 1.x clients before
+expanding the target matrix. For the [package edit trial](../docs/surface-core-plan.md#first-joint-deliverable),
+supply checked per-exit changes and proof dependencies, not a second parser.
+Qualify Linux ARM64 on hardware before advertising deployment support.
+Keep event providers, solvers and executors optional. Compare retained
+dependencies on a leaf export and a matched application before adoption.
+
 ## Immediate priorities
 
 - **Which property is missing for a particular entry?** Request its [proof coverage](design/checked-declarations.md#check-proof-coverage). Name the unsupported instruction or provider assumption before extending a proof. The [formal inventory](../benchmarks/results/2026-12-02-formal/README.md) shows how to interpret claims across standalone, package and provider-backed entries. Check emitted code separately on the target host.
@@ -21,7 +31,7 @@ The [fixture classifier](tests/integration/loop_plans/ValidateMotion.lean) asks 
 
 ## Prove a lowering at its call site
 
-The [signed predicate pilot](../docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame) proves the successful shared value call against the generated Reference frame, including the restored argument slots. Its shared branch result covers the local comparison step. For another lowering, identify the exact claim in the [coverage report](design/checked-declarations.md#check-proof-coverage) first. If it leaves a gap, use the checked export and an independent source expectation. A useful control returns the correct Boolean while corrupting a caller slot. Record which observations the theorem relates and which rely on the renderer, C compiler or foreign provider.
+The [signed predicate pilot](../docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame) proved successful shared value and branch calls on its pinned Reference frames, including the restored argument slots on both branch exits. This does not certify a new compiler revision. For another lowering, identify the exact claim in the [coverage report](design/checked-declarations.md#check-proof-coverage) first. If it leaves a gap, use the checked export and an independent source expectation. A useful control returns the correct Boolean while corrupting a caller slot. Record which observations the theorem relates and which rely on the renderer, C compiler or foreign provider.
 
 <a id="retained-failure-scope-coordination"></a>
 
