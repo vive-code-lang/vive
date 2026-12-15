@@ -2,11 +2,17 @@
 import ViveProofs.Libraries.StructuralKeys.Atoms.Compare
 import ViveProofs.Libraries.StructuralKeys.Atoms.Equal
 import ViveProofs.Libraries.StructuralKeys.Owners.Compare
-import ViveProofs.Libraries.StructuralKeys.Owners.Equal
+import Vive.Core.Reference.Library.OwnerKey.Equal
 
 namespace ViveProofs.Libraries.StructuralKeys
 
 open Vive.Core Reference Library IndexedSort
+
+theorem Owner.equal (cert : OwnerKey.Equal.Certificate q) (initial : UInt64) :
+    RelatedFrom initial .equality p q .owner := by
+  rintro pol m _ _ ⟨u,xs,rfl,a⟩ ⟨v,ys,rfl,b⟩
+  refine ⟨_,_,cert.compares ⟨u,xs,a⟩ ⟨v,ys,b⟩ initial,?_⟩
+  simp [Answer,OwnerKey.Key.same,bit,Plan.same,cells]
 
 def Plan.arity : Plan → Nat
   | .field _ _ tail => tail.arity+1
@@ -23,7 +29,7 @@ mutual
     | .atom a,.order => Scalar.Compare.inspect p q a
     | .atom a,.equality => Scalar.Equal.inspect p q a
     | .owner,.order => (body? q Owner.Compare.code 4).map fun b => ⟨Owner.Compare.related b.down⟩
-    | .owner,.equality => (body? q Owner.Equal.code 5).map fun b => ⟨Owner.Equal.related b.down⟩
+    | .owner,.equality => (OwnerKey.Equal.certify? q).map fun b => ⟨Owner.equal b.down 1⟩
     | key,which => do
       let n := key.arity
       let stop := 4*n+1

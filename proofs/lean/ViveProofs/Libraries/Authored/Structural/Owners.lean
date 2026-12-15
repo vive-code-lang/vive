@@ -38,32 +38,32 @@ def compare (t : Target p) (child : Body t.proc Owner.Compare.code 4) (body : Bo
   refine At.endLoans (body.site 4) rfl ?_
   exact At.finish (body.site 3) (pair false x y v) rfl ⟨v,rfl,rfl,rfl,ans⟩⟩
 
-def merge (t : Target p) (child : Body t.proc Owner.Fold.code 3) (body : Body q (foldCode t.name) 1) :
+def merge (t : Target p) (child : OwnerKey.Fold.Certificate t.proc) (body : Body q (foldCode t.name) 1) :
     Verified (fold false .owner) p q := ⟨by
   intro r
   let x := r.value
   let v := Plan.owner.fold x r.state
-  obtain ⟨_,ran⟩ := Owner.Fold.folding (p:=p) child r.policy r.mem x r.live r.state
+  obtain ⟨_,ran⟩ := Owner.folding (p:=p) child r.policy r.mem x r.live r.state
   refine Produces.start body (s:=(Bank.empty.set 0 (some x)).put 1 r.state) (n:=3) ?_ rfl
   refine At.borrow (body.site 0) x rfl ?_
   refine At.call t (body.site 1) (·.put 1 v) ran rfl (restore_set rfl) ?_
   refine At.clear (body.site 3) 2 rfl ?_
   exact At.finish (body.site 2) (unary false x v) rfl ⟨rfl,rfl,rfl⟩⟩
 
-def same (t : Target p) (child : Body t.proc Owner.Equal.code 5) (body : Body q (Owned.equalCodeFrom 0 t.name) 3) :
+def same (t : Target p) (child : OwnerKey.Equal.Certificate t.proc) (body : Body q (Owned.equalCodeFrom 0 t.name) 3) :
     Verified (relates false .equality .owner) p q := ⟨by
   intro r
-  obtain ⟨n,ran⟩ := Owned.equalFrom t (Owner.Equal.fromInitial child 0) body r.policy r.mem _ _ r.live r.valid
+  obtain ⟨n,ran⟩ := Owned.equalFrom t (Owner.equal child 0) body r.policy r.mem _ _ r.live r.valid
   exact ⟨n,_,_,_,ran,rfl,rfl,rfl⟩⟩
 
 variable [DecidableEq Instr] (p : Checked) (q : CheckedProc)
 def fold? : (shared : Bool) → Option (Verified (fold shared .owner) p q)
   | false => do
     let t ← IndexedSort.target p q 1
-    let child ← body? t.proc Owner.Fold.code 3
+    let child ← OwnerKey.Fold.certify? t.proc
     let own ← body? q (foldCode t.name) 1
     return merge t child.down own.down
-  | true => (body? q Owner.Fold.code 3).map fun body => viaFold (Owner.Fold.folding body.down)
+  | true => (OwnerKey.Fold.certify? q).map fun body => viaFold (Owner.folding body.down)
 def relate? : (shared : Bool) → (op : Relation) → Option (Verified (relates shared op .owner) p q)
   | false,.order => do
     let t ← IndexedSort.target p q 2
@@ -72,11 +72,11 @@ def relate? : (shared : Bool) → (op : Relation) → Option (Verified (relates 
     return compare t child.down own.down
   | false,.equality => do
     let t ← IndexedSort.target p q 3
-    let child ← body? t.proc Owner.Equal.code 5
+    let child ← OwnerKey.Equal.certify? t.proc
     let own ← body? q (Owned.equalCodeFrom 0 t.name) 3
     return same t child.down own.down
   | true,.order => (body? q Owner.Compare.code 4).map fun body => viaRef (Owner.Compare.fromInitial body.down)
-  | true,.equality => (body? q Owner.Equal.code 5).map fun body => viaRef (Owner.Equal.fromInitial body.down)
+  | true,.equality => (OwnerKey.Equal.certify? q).map fun body => viaRef (Owner.equal body.down)
 end Owners
 end Structural
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.StructuralKeys.Relation
+import Vive.Core.Reference.Library.OwnerKey.Fold
 
 namespace ViveProofs.Libraries.StructuralKeys
 
@@ -25,18 +26,10 @@ theorem Position.next (h : Position xs i (a::as)) : Position xs (i+1) as := by
   obtain ⟨pre,eq,rfl⟩ := h
   exact ⟨pre++[a],by simpa using eq,by simp⟩
 
-theorem Position.index (h : Position xs i as) : xs.toSubarray[i]? = as.head? := by
+theorem Position.index (h : Position xs i as) : xs[i]? = as.head? := by
   obtain ⟨pre,eq,rfl⟩ := h
-  have read : xs[pre.length]? = as.head? := by
-    rw [←Array.getElem?_toList,eq,List.getElem?_append_right (by simp)]
-    cases as <;> simp
-  rw [←read]
-  have size : xs.toSubarray.size = xs.size := by simp [Array.toSubarray,Subarray.size]
-  by_cases room : pre.length < xs.size
-  · rw [getElem?_pos xs.toSubarray pre.length (by rwa [size]),getElem?_pos xs _ room]
-    change some (xs.toSubarray.get ⟨_,_⟩) = _
-    simp [Subarray.get,Array.toSubarray]
-  · rw [getElem?_neg xs.toSubarray pre.length (by rwa [size]),getElem?_neg xs _ room]
+  rw [←Array.getElem?_toList,eq,List.getElem?_append_right (by simp)]
+  cases as <;> simp
 
 variable {s : Bank}
 
@@ -45,7 +38,7 @@ theorem load (site : q.code[pc]? = some (.step (.load dst src index) yes no))
     (at_ : readArg (packed n s) index = .ok i.toUInt64) (fits : i < UInt64.size)
     (pos : Position xs i (a::as)) (next : At p pol q n yes m (s.put dst a) P) : At p pol q n pc m s P := by
   refine At.write site dst a ?_ next
-  simp [runOp,held,at_,bind,Except.bind,pure,Except.pure,UInt64.toNat_ofNat_of_lt' fits,pos.index,
+  simp [OwnerKey.loadCell held at_ fits,pos.index,
     packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem eof (site : q.code[pc]? = some (.step (.load dst src index) yes no))
@@ -53,7 +46,7 @@ theorem eof (site : q.code[pc]? = some (.step (.load dst src index) yes no))
     (at_ : readArg (packed n s) index = .ok i.toUInt64) (fits : i < UInt64.size)
     (pos : Position xs i []) (next : At p pol q n no m s P) : At p pol q n pc m s P := by
   refine At.advance site (ok := false) ?_ next
-  simp [runOp,held,at_,bind,Except.bind,pure,Except.pure,UInt64.toNat_ofNat_of_lt' fits,pos.index]
+  simp [OwnerKey.loadCell held at_ fits,pos.index]
 
 theorem cmp (site : q.code[pc]? = some (.step (.cmp .eq x y) yes no)) (a b : UInt64)
     (same : runOp pol (packed n s) m (.cmp .eq x y) = .ok ⟨a == b,packed n s,m⟩)

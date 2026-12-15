@@ -3,11 +3,15 @@ import ViveProofs.Libraries.StructuralKeys.Reader.Relations
 import ViveProofs.Libraries.StructuralKeys.Atoms.Fold
 import ViveProofs.Libraries.StructuralKeys.Fold
 import ViveProofs.Libraries.StructuralKeys.Hash
-import ViveProofs.Libraries.StructuralKeys.Owners.Fold
 
 namespace ViveProofs.Libraries.StructuralKeys
 
 open Vive.Core Reference Library IndexedSort
+
+theorem Owner.folding (cert : OwnerKey.Fold.Certificate q) : Folding p q .owner := by
+  rintro pol m _ ⟨id,xs,rfl,fits⟩ state
+  simp only [Plan.fold,Plan.stream,cells,List.foldl_cons,Array.length_toList]
+  exact ⟨_,cert.folds ⟨id,xs,fits⟩ state⟩
 
 namespace Fold
 
@@ -17,7 +21,7 @@ mutual
   def inspect (p : Checked) (q : CheckedProc) (plan : Plan) : Option (PLift (Folding p q plan)) :=
     match plan with
     | .atom a => Scalar.Fold.inspect p q a true
-    | .owner => (body? q Owner.Fold.code 3).map fun b => ⟨Owner.Fold.folding b.down⟩
+    | .owner => (OwnerKey.Fold.certify? q).map fun b => ⟨Owner.folding b.down⟩
     | key => do
       let n := key.arity
       if locals : VacantLocals q n then
