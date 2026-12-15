@@ -63,7 +63,7 @@ def calculate (k : Kind) (s : Phase) (op : IR.Bin) (a b : Number Mark) : Option 
   match k,s,op,a,b with
   | .cut,.start .cut,.sub,.ref .len,.ref .target => some ⟨.ref .count,dropSize⟩
   | .cut,.start .cut,.add,.ref .oldHead,.ref .target =>
-    some ⟨.ref .sum,fun x => by change x.val.deq.head.toUInt64+x.val.a=(x.val.deq.head+x.val.a.toNat).toUInt64; simp⟩
+    some ⟨.ref .sum,fun _ => word_sum _ _⟩
   | .resize,.start (.grow _),.sub,.ref .target,.ref .len => some ⟨.ref .count,addSize⟩
   | .resize,.start (.grow true),.add,.ref .head,.ref .len => some ⟨.ref .sum,fun _ => (UInt64.ofNat_add ..).symm⟩
   | _,.loop _,.sub,.ref .count,.lit n =>

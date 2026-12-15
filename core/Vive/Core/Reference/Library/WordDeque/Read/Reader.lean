@@ -52,8 +52,7 @@ def reader [DecidableEq Instr] (p : Checked) (s : Bool) : Reader (env (α:=α) (
     | .lt,.ref .index,.ref .len => some ⟨s,index⟩
     | _,_,_ => none
   calculate op a b := match op,a,b with
-    | .add,.ref .head,.ref .index => some ⟨.ref .sum,fun x => by
-      change x.val.deq.head.toUInt64+x.val.a = (x.val.deq.head+x.val.a.toNat).toUInt64; simp⟩
+    | .add,.ref .head,.ref .index => some ⟨.ref .sum,fun _ => word_sum _ _⟩
     | _,_,_ => none
 
 def cases_ [DecidableEq Instr] (p : Checked) (q : Query) : Cases q.spec Bool Mark (Payload Mark Bool) p where

@@ -503,6 +503,13 @@ left symbolic. `dequeRead.status` is also `proved`. It identifies the element
 returned by a successful read and its refusal conditions under the stated
 ring assumptions. `scheduler.status` is `unsupported` because the
 scheduler's word and owner slots cannot represent `ref<Deque<T>>`.
+The direct read proof accepts either operand order when adding the
+head and index. The symbolic library reader also recognizes both
+orders for word addition, multiplication and bitwise AND, OR and
+XOR. It applies the corresponding unsigned 64-bit commutativity
+law to operands it has already read. The instruction order, refusal
+conditions and other proof obligations remain unchanged.
+
 An entry can have different verdicts for [source meaning](#what-does-the-source-mean),
 [execution](#what-survives-execution), [emitted C](#which-parts-of-the-emitted-c-does-the-reader-check)
 and [native optimization](#what-does-the-native-plan-preserve).

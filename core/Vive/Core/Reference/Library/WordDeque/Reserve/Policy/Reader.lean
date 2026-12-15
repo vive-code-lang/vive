@@ -76,9 +76,7 @@ private def reader (p : Checked) (s : Phase) : Reader (env (α:=α) s) p where
     | .more v,.lt,.ref .trial,.ref .need => some ⟨v,again⟩
     | _,_,_,_ => none
   calculate op a b := match op,a,b with
-    | .add,.ref .len,.ref .additional => some ⟨.ref .need,fun x => by
-      let r := request s x
-      change r.deq.len.toUInt64 + r.a = (r.deq.len+r.a.toNat).toUInt64; simp⟩
+    | .add,.ref .len,.ref .additional => some ⟨.ref .need,fun _ => word_sum _ _⟩
     | _,_,_ => none
 
 private def checker (p : Checked) : Flow.Check (scheme (α:=α)) p := ⟨Phase.all,Phase.covers,reader p,sound⟩

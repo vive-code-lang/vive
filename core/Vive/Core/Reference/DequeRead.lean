@@ -12,13 +12,14 @@ open Library (Body run step ret)
   [.step (.cmp .le (.reg 1) (.reg 0)) 1 2,
    .step (.bin .sub 0 (.reg 0) (.reg 1)) 2 2, .ret true]
 
-private def getCode (wrap : String) : List Instr :=
+private def getCode (wrap : String) (indexFirst : Bool) : List Instr :=
+  let inputs := if indexFirst then (1,6) else (6,1)
   [.step (.borrow 3 0 ⟨true,[0]⟩) 1 1,
    .step (.slen 4 3) 2 2,
    .step (.cmp .lt (.reg 1) (.reg 4)) 3 10,
    .step (.scap 5 3) 4 4,
    .step (.scalar 6 (.project 0 ⟨true,[1]⟩)) 5 5,
-   .step (.bin .add 6 (.reg 6) (.reg 1)) 6 6,
+   .step (.bin .add 6 (.reg inputs.1) (.reg inputs.2)) 6 6,
    .step (.call wrap [] [6,5] []) 7 7,
    .step (.borrowCell 2 3 (.reg 6)) 11 12,
    .ret true, .ret false,
@@ -88,7 +89,7 @@ def Ring.final (q : Ring) (i : UInt64) : Slots :=
     q.work i ((q.item i).map .reference) none n (word q.cells.size.toUInt64) (word (q.bucket i))
   else q.work i none none n
 
-private theorem prelude (body : Body proc (getCode wrap) 4)
+private theorem prelude (body : Body proc (getCode wrap indexFirst) 4)
     (q : Ring) (valid : q.bounded) (i : UInt64) :
     exec p policy 13 (frame proc (q.getArgs i)) [] mem =
     run p policy proc mem 10 (if i.toNat < q.len then 3 else 10) (q.work i none q.storage (word q.len.toUInt64)) := by
@@ -123,7 +124,7 @@ private theorem call (site : proc.code[pc]? = some (.step (.call name types args
 private def Ring.probe (q : Ring) (i : UInt64) (pos : Option Value := none) : Slots :=
   q.work i none q.storage (word q.len.toUInt64) (word q.cells.size.toUInt64) pos
 
-private theorem reach_probe (body : Body proc (getCode name) 4) (resolved : findProc p name = .ok wrap)
+private theorem reach_probe (body : Body proc (getCode name indexFirst) 4) (resolved : findProc p name = .ok wrap)
     (ordinary : wrap.decl.nativeLeaf.isSome = false)
     (worker : Body wrap wrapCode 0) (q : Ring) (i : UInt64) :
     ∃ unused, run p policy proc mem 10 3 (q.work i none q.storage (word q.len.toUInt64)) =
@@ -132,14 +133,18 @@ private theorem reach_probe (body : Body proc (getCode name) 4) (resolved : find
       run p policy proc mem 7 6 (q.probe i (word (q.head+i))) := calc
     _ = run p policy proc mem 9 4 (q.probe i) := step (ok := true) (body.site 3) rfl
     _ = run p policy proc mem 8 5 (q.probe i (word q.head)) := step (ok := true) (body.site 4) rfl
-    _ = _ := step (ok := true) (body.site 5) rfl
+    _ = _ := by
+      cases indexFirst
+      · exact step (ok := true) (body.site 5) rfl
+      · rw [UInt64.add_comm q.head i]
+        exact step (ok := true) (body.site 5) rfl
   rw [before]
   have done := wrap_exec (p := p) (policy := policy) (m := mem) worker.same worker.vacant (q.head+i) q.cells.size.toUInt64
   exact call (s := q.probe i (word (q.head+i))) (out := q.probe i (word (q.bucket i)))
     (inputs := #[word (q.head + i),word q.cells.size.toUInt64])
     (extra := 3) (body.site 6) resolved ordinary rfl done rfl
 
-private theorem finish_probe (body : Body proc (getCode name) 4) (q : Ring)
+private theorem finish_probe (body : Body proc (getCode name indexFirst) 4) (q : Ring)
     (valid : q.bounded) (i : UInt64) (inside : i.toNat < q.len) (extra : Nat) :
     run p policy proc mem (extra+3) 7 (q.probe i (word (q.bucket i))) =
       .ok (.returned (q.item i).isSome (q.final i), mem) := by
@@ -164,7 +169,7 @@ private theorem finish_probe (body : Body proc (getCode name) 4) (q : Ring)
       · exact (step (body.site 12) clear).trans (ret (body.site 9))
       · exact (step (body.site 11) clear).trans (ret (body.site 8))
 
-private theorem get_exec (body : Body proc (getCode name) 4)
+private theorem get_exec (body : Body proc (getCode name indexFirst) 4)
     (resolved : findProc p name = .ok wrap) (ordinary : wrap.decl.nativeLeaf.isSome = false)
     (worker : Body wrap wrapCode 0) (q : Ring) (valid : q.bounded) (i : UInt64) :
     exec p policy 13 (frame proc (q.getArgs i)) [] mem =
@@ -217,7 +222,8 @@ private def Get (p : Checked) (proc : CheckedProc) : Prop :=
 
 private def certifyGet? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (PLift (Get p proc)) := do
   let name ← Library.target? proc 6
-  let body ← Library.body? proc (getCode name) 4
+  let some (.step (.bin _ _ (.reg left) _) ..) := (proc.code[5]? : Option Instr) | none
+  let body ← Library.body? proc (getCode name (left == 1)) 4
   match resolved : findProc p name with
   | .error _ => none
   | .ok wrap =>

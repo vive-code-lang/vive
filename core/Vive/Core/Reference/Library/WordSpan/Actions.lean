@@ -84,9 +84,7 @@ def calculate (q : Operation) (k : Phase) (op : IR.Bin) (a b : Number Mark) : Op
     if h : w=1 then some ⟨.ref .next,fun _ => by subst w; exact (UInt64.ofNat_add ..).symm⟩ else none
   | .count,.add,.ref .acc,.lit w =>
     if h : w=1 then some ⟨.ref .added,fun _ => by subst w; exact (UInt64.ofNat_add ..).symm⟩ else none
-  | .total,.add,.ref .acc,.ref .item => some ⟨.ref .added,fun x => by
-      let c := cursor .total k x
-      change c.acc.toUInt64+c.cell=(c.acc+c.cell.toNat).toUInt64; simp⟩
+  | .total,.add,.ref .acc,.ref .item => some ⟨.ref .added,fun _ => word_sum _ _⟩
   | _,_,_,_ => none
 
 end Vive.Core.Reference.Library.WordSpan

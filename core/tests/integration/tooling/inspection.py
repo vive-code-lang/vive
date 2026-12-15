@@ -954,6 +954,20 @@ def owned_collections():
     assert library["deque_pop_front"]["proofs"]["referenceFrame"]["status"] == "proved"
     assert library["deque_push_front"]["proofs"]["referenceFrame"]["status"] == "proved"
 
+    # The generic read and a word caller have separate resident proofs.
+    with tempfile.TemporaryDirectory() as tmp:
+        storage, caller = Path(tmp) / "storage.vive", Path(tmp) / "pick.vive"
+        source = (CORE / "std/deque_storage.vive").read_text()
+        caller.write_text("""import storage (Deque, deque_get)
+pub fn pick(deq:&Deque<word>, index:word) -> item:&word@deq
+  return deque_get(deq, index)?
+""")
+        for operator, proved in [("+", True), ("-%", False)]:
+            storage.write_text(source.replace("bucket += index", f"bucket = index {operator} bucket"))
+            for file, name, claim in [(storage, "deque_get", "dequeRead"), (caller, "pick", "librarySemantics")]:
+                row, = query("coverage", file, name)["exports"]
+                assert (row["proofs"].get(claim, {}).get("status") == "proved") == proved
+
 
 def foreign_trust():
     window, = query("coverage", "bench/foreign/readonly-view/views.vive", "window")["exports"]

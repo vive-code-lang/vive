@@ -106,8 +106,7 @@ private def reader (p : Checked) (b : Bool) : Reader (env (α:=α) b) p where
         simpa using cmp.trans x.property⟩
     | _,_,_ => none
   calculate op a c := match op,a,c with
-    | .add,.ref .first,.ref .index => some ⟨.ref .pos,fun x => by
-        change x.val.w.first.toUInt64 + x.val.a = (x.val.w.first+x.val.a.toNat).toUInt64; simp⟩
+    | .add,.ref .first,.ref .index => some ⟨.ref .pos,fun _ => word_sum _ _⟩
     | _,_,_ => none
 
 def paths (p : Checked) : Cases (Input.get (α:=α)) Bool Mark Part p where

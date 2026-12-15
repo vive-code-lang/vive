@@ -85,8 +85,7 @@ private def reader [DecidableEq Instr] (p : Checked) (s : Case) : Reader (env (�
     | .eq,.ref .inc,.ref .cap => if h : s.found then some ⟨s.wrap,fun x => finalSlot x h⟩ else none
     | _,_,_ => none
   calculate op a b := match op,a,b with
-    | .add,.ref .head,.ref .input => some ⟨.ref .sum,fun x => by
-      change x.val.deq.head.toUInt64+x.val.a=(x.val.deq.head+x.val.a.toNat).toUInt64; simp⟩
+    | .add,.ref .head,.ref .input => some ⟨.ref .sum,fun _ => word_sum _ _⟩
     | .add,.ref .head,.lit n =>
       if h : n = 1 then some ⟨.ref .inc,fun _ => by subst n; exact (UInt64.ofNat_add ..).symm⟩ else none
     | .sub,.ref .len,.ref .input => if h : s.found then some ⟨.ref .distance,fun x => count_ x h⟩ else none

@@ -46,8 +46,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Tags) 
     | .eq,.ref .inc,.ref .cap => if h : s.ok q then some ⟨s.wraps,fun x => endHead x h⟩ else none
     | _,_,_ => none
   calculate op a b := match op,a,b with
-    | .add,.ref .head,.ref .a => some ⟨.ref .sumA,fun x => by
-      change x.val.deq.head.toUInt64+x.val.a=(x.val.deq.head+x.val.a.toNat).toUInt64; simp⟩
+    | .add,.ref .head,.ref .a => some ⟨.ref .sumA,fun _ => word_sum _ _⟩
     | .add,.ref .head,.ref .b => some ⟨.ref .sumB,fun x => by
       change x.val.deq.head.toUInt64+(env x).scalar .b=(x.val.deq.head+q.second x.val).toUInt64
       rw [second x]; simp⟩

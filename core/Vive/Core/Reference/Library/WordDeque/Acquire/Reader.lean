@@ -59,8 +59,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Case) 
     | _,_,_ => none
   calculate op a b := match op,a,b with
     | .sub,.ref .stop,.ref .first => if h : s.ordered then some ⟨.ref .count,fun x => size x h⟩ else none
-    | .add,.ref .head,.ref .first => some ⟨.ref .sum,fun x => by
-      change x.val.deq.head.toUInt64+x.val.a = (x.val.deq.head+x.val.a.toNat).toUInt64; simp⟩
+    | .add,.ref .head,.ref .first => some ⟨.ref .sum,fun _ => word_sum _ _⟩
     | _,_,_ => none
 
 private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) (raw : Bool) :

@@ -15,6 +15,9 @@ abbrev Comparison (e : World I W V) (f : IR.Cmp) (a b : Number W) :=
 abbrev Calculation (e : World I W V) (f : IR.Bin) (a b : Number W) :=
   {result : Number W // ∀ x, f.eval ((e x).number a) ((e x).number b) = (e x).number result}
 
+/-- The offset is a machine word and the symbolic base is a natural number. -/
+theorem word_sum (base : Nat) (offset : UInt64) : base.toUInt64 + offset = (base+offset.toNat).toUInt64 := by simp
+
 abbrev Summarize (e : World I W V) (p : Checked) :=
   (proc : CheckedProc) → (s : Template W V) → (m : Nat) → Option (Summary e p (entry e proc s) m)
 
@@ -86,10 +89,22 @@ private def cmp (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Compari
     if h : x = y then some ⟨f.eval 0 0, fun _ => by rw [h]; cases f <;> simp [IR.Cmp.eval]⟩
     else equivalent r f x y
 
+/-- Retry with reversed symbolic operands only under the word operation's commutativity law. -/
+private def transpose (r : Reader e p) (a b : Number W) : (f : IR.Bin) → Option (Calculation e f a b)
+  | .add => flip _ UInt64.add_comm
+  | .mul => flip _ UInt64.mul_comm
+  | .band => flip _ UInt64.and_comm
+  | .bor => flip _ UInt64.or_comm
+  | .xor => flip _ UInt64.xor_comm
+  | _ => none
+where
+  flip (f : IR.Bin) (comm : ∀ x y, f.eval x y = f.eval y x) : Option (Calculation e f a b) :=
+    (r.calculate f b a).map fun c => ⟨c.val,fun x => (comm _ _).trans (c.property x)⟩
+
 private def bin (r : Reader e p) (f : IR.Bin) (a b : Number W) : Option (Calculation e f a b) :=
   match a,b with
   | .lit x, .lit y => some ⟨.lit (f.eval x y), fun _ => rfl⟩
-  | x,y => r.calculate f x y
+  | x,y => r.calculate f x y <|> transpose r x y f
 
 def number (s : Template W V) (arg : Arg) : Option {n // s.number? arg = some n} :=
   match s.number? arg with

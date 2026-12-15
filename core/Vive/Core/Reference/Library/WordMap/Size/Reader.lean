@@ -41,10 +41,7 @@ private def calculate (q : Operation) (s : Status) (f : IR.Bin) (a b : Number Ma
     if h : v = 2 then some ⟨.ref .quarter,fun _ => by subst v; rfl⟩ else none
   | .sub,.ref .width,.ref .quarter => some ⟨.ref .capacity,fun x => room_op x.val.valid.layout.fits⟩
   | .add,.ref .count,.ref .arg =>
-    if h : q = .reserve then some ⟨.ref .need,fun x => by
-      subst q
-      change x.val.table.len.toUInt64+x.val.argument = (x.val.table.len+x.val.argument.toNat).toUInt64
-      simp⟩ else none
+    if h : q = .reserve then some ⟨.ref .need,fun _ => by subst q; exact word_sum _ _⟩ else none
   | _,_,_ => none
 
 private def primitive (q : Operation) (s : Status) (op : Op) (f : Frame) (m : Nat) :

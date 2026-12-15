@@ -65,8 +65,7 @@ private def step (k : Path true) (yes : k.adds) (op : IR.Bin) (a b : Number Mark
   | _,_,_ => none
 
 def calculate : (b : Bool) → (k : Path b) → (op : IR.Bin) → (a c : Number Mark) → Option (Calculation (env K k) op a c)
-  | false,_,.add,.ref .len,.ref .increment => some ⟨.ref .need,fun x => by
-    change x.val.t.len.toUInt64+x.val.additional=(x.val.t.len+x.val.additional.toNat).toUInt64; simp⟩
+  | false,_,.add,.ref .len,.ref .increment => some ⟨.ref .need,fun _ => word_sum _ _⟩
   | true,k,op,a,c => if yes : k.adds then step k yes op a c else none
   | _,_,_,_,_ => none
 
