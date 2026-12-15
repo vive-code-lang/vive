@@ -2966,6 +2966,19 @@ Reference consumes the input and preserves its heap. C calls `release_value`
 once, then returns the same status. The effects of that void call belong
 to the host. The proof assumes the hook returns normally.
 
+A worker can edit a field in its local copy of a record. The C
+compiler can keep that record whole and write a member like `s4.f0`.
+The [field reader](../Vive/C/Mapped/Worker/Parser/Fields.lean)
+can represent one private struct as distinct cells in declaration order.
+The emitted typedefs determine each field's worker type.
+It checks each reachable branch, call and jump for whole or field use.
+At a plain jump the model can open the struct or reassemble it.
+[ProductMove.same_frame](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Retention.lean)
+proves that switching between these representations preserves every
+physical cell when the field list is complete and disjoint. The
+[worker example](../../proofs/lean/checks/MappedC.lean) also rejects
+an edit to the caller's record.
+
 In the [forwarders](../../surface/tests/modules/forwarders/bindings.vive),
 `accept` returns `Ok` and `refuse` returns `Err`. Both calls complete
 successfully. The proof checks the caller’s continuations for every

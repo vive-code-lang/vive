@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Parser.Signed
+import Vive.C.Mapped.Worker.Parser.Fields
 import Vive.C.Mapped.Worker.Parser.Loops
 import Vive.C.Resources.Registry
 
@@ -42,8 +43,9 @@ private def read (text : String) (types : Products) (r : Thunk Resources.Registr
   let ts ← targetTokens text
   let signed := ts[2]? == some (.name "int")
   let grammar := declarations types (if signed then "int" else "bool")
-  let rows := if signed then signedEntries else entries r
-  match Scalar.Parser.readTokens grammar rows ts with
+  let start := Scalar.Parser.beginning (fun _ ts => some ((),ts)) grammar ts
+  let rows := Fields.read types r start (if signed then signedEntries else entries r)
+  match (start.bind (Scalar.Parser.readBody grammar.name rows ts)).map Prod.fst with
   | some w => return w
   | none => (Scalar.Parser.parseWorker text).bind fromScalar
 

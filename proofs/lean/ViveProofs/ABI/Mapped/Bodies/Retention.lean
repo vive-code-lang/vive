@@ -58,6 +58,53 @@ private theorem retained (op : ProductMove) (h : i ∉ op.writes) (ran : op.run 
     cases done
     exact write (by simpa [ProductMove.writes,mode] using h)
 
+/-- One physical struct. When it is open the field cells hold its
+components, in declared order. They have no separate C storage. -/
+def ProductMove.frame (op : ProductMove) (active : Bool) (s : Cells) : Cells := fun i =>
+  if i ∈ op.fields then none
+  else if i = op.object ∧ active then (op.fields.mapM s).map Datum.product else s i
+
+private theorem gathered (ids : List Nat) (xs : List Datum) (s : Cells)
+    (fresh : ids.Nodup) (width : xs.length = ids.length) :
+    ids.mapM (scatter s ids xs) = some xs := by
+  induction ids generalizing xs s with
+  | nil => cases xs <;> simp_all
+  | cons i ids ih =>
+    cases xs with
+    | nil => contradiction
+    | cons x xs =>
+      obtain ⟨other,nd⟩ := List.nodup_cons.mp fresh
+      change (i :: ids).mapM (scatter (put s i x) ids xs) = _
+      rw [List.mapM_cons, outside ids xs _ other, ih xs _ nd (Nat.succ.inj width)]
+      simp [put]
+
+/-- Changing representation at a jump preserves every physical cell. -/
+theorem ProductMove.same_frame (op : ProductMove) (sep : (op.object :: op.fields).Nodup)
+    (first : op.first = 0)
+    (width : ∀ xs, op.pack = false → s op.object = some (.product xs) → xs.length = op.fields.length)
+    (ran : op.run s = some c) : op.frame (!op.pack) c = op.frame op.pack s := by
+  funext i
+  by_cases shadow : i ∈ op.fields
+  · simp [frame,shadow]
+  by_cases root : i = op.object
+  · subst i
+    unfold run at ran
+    cases dir : op.pack
+    · simp only [dir,Bool.false_eq_true,↓reduceIte] at ran
+      obtain ⟨data,at_,rest⟩ := Option.bind_eq_some.mp ran
+      cases data <;> try contradiction
+      next xs =>
+        obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp rest
+        cases done
+        simp [frame,shadow,first,at_,gathered op.fields xs s (List.nodup_cons.mp sep).2 (width xs dir at_)]
+    · simp only [dir,↓reduceIte] at ran
+      obtain ⟨xs,at_,done⟩ := Option.bind_eq_some.mp ran
+      cases done
+      simp [frame,shadow,put,at_]
+  · simp only [frame,shadow,root,false_and,↓reduceIte]
+    apply retained op _ ran
+    cases dir : op.pack <;> simp [writes,dir,shadow,root]
+
 theorem writes_keeps (xs : Updates) (stay : i ∉ xs.map Prod.fst) (ran : writes h vs s xs = some after_) :
     after_ i = s i := by
   induction xs generalizing s with
