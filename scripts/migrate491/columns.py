@@ -864,14 +864,15 @@ def _choose_selector(src, match, i, uses, pattern=None):
         src.bound_names[match.span()] = [("selected_operand", calls)]
 
 
+def _number(src, worker, owner):
+    provider = src.bindings["syntax"].get(owner, (str(src.path), owner))
+    return src.column_renames.get(tuple(provider), {}).get(worker[len(owner) + 1:], "")
+
+
 def rewrite(src, sites, renames):
     _schemas(src, sites)
-
-    def number(worker, owner):
-        provider = src.bindings["syntax"].get(owner, (str(src.path), owner))
-        return renames.get(tuple(provider), {}).get(worker[len(owner) + 1:], "")
-
-    owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
+    src.column_renames = renames
+    owners = src.column_owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
     reads, indexes, places = defaultdict(set), defaultdict(set), defaultdict(set)
     used = set(src.bindings["used"])
     for pos, data in src.trace("selected_catalog_read"):
@@ -883,7 +884,7 @@ def rewrite(src, sites, renames):
                      if at == site and worker.startswith(name + "_")}
             for root in roots or {owner}:
                 group = root if byte else owner
-                suffix = "" if byte else number(worker, owner)
+                suffix = "" if byte else _number(src, worker, owner)
                 indexes[pos].add(_Index(site, worker, root, group, owner, suffix))
                 used.add(group)
     for pos, data in src.trace("selected_member_shadows"):
@@ -902,8 +903,60 @@ def rewrite(src, sites, renames):
             worker = t.text + "_" + tokens[i+2].text
             if owners.get((worker, False)) == t.text and t.text not in src.text[src.offset(t.line):at]:
                 indexes[t.start].add(_Index((str(src.path), t.line), worker, t.text, t.text,
-                                           t.text, number(worker, t.text)))
+                                           t.text, _number(src, worker, t.text)))
 
+    src.bindings["used"] = sorted(used)
+    _selectors(src, reads, indexes, places, extra)
+
+
+_OPEN_INDEX = re.compile(r"\s*\[")
+
+
+def unobserved(src, row, bindings):
+    """Infer lexical column reads only when no checked call selected this row."""
+    from .templates import NAME, expand_name
+
+    values = {key: value or "?" for key, value in bindings.items()}
+    reads, indexes = {}, {}
+    stop, query = 0, 0
+    for i, token in enumerate(row):
+        if token.text == "<" and (query or i and row[i - 1].text in ("sizeof", "alignof")):
+            query += 1
+        elif query and token.text in (">", ">>"):
+            query = max(0, query - len(token.text))
+        pos = token.start
+        if pos < stop or i and row[i - 1].text == "." or i >= 2 and row[i - 2].text == row[i - 1].text == ":":
+            continue
+        match = _REFERENCE.match(src.text, pos)
+        term = match or NAME.match(src.text, pos)
+        if not term:
+            continue
+        stop = term.end()
+        raw = match[1] if match else term[0]
+        name = expand_name(raw, values)[1]
+        if query and name == "?":
+            name = raw
+        field = expand_name(match[3], values)[1] if match else None
+        site = (str(src.path), token.line)
+        if _OPEN_INDEX.match(src.text, stop):
+            worker = name + "_" + field if field else name
+            byte = field and src.column_owners.get((worker, True)) == name
+            owner = name if byte else src.column_owners.get((worker, False))
+            if not owner or owner == worker:
+                continue
+            suffix = "" if byte else _number(src, worker, owner)
+            indexes[pos] = [_Index(site, worker, name if field else owner, owner, owner, suffix)]
+            src.bindings["used"].append(owner)
+        elif field in ("len", "stride"):
+            catalog = src.bindings["syntax"].get(name)
+            if isinstance(catalog, list) and isinstance(catalog[1], str):
+                reads[pos] = [(site, name)]
+                src.bindings["used"].append(name)
+    _selectors(src, reads, indexes, {}, set())
+
+
+def _selectors(src, reads, indexes, places, extra):
+    tokens = src.tokens
     cells = {}
     for pos in sorted(extra | reads.keys() | indexes.keys()):
         labels = reads.get(pos, ())
@@ -944,8 +997,8 @@ def rewrite(src, sites, renames):
         if indexed:
             # Indexed table reads count cells. The draft byte-offset trace
             # omits accesses compiled directly from the selected schema.
-            if opening := re.match(r"\s*\[", src.text[match.end():]):
-                at = match.end() + opening.end() - 1
+            if opening := _OPEN_INDEX.match(src.text, match.end()):
+                at = opening.end() - 1
                 src._traces.setdefault("byte_index", []).extend(
                     (at, (r.site, ("read", False, False))) for r in indexed)
             tails = {r.suffix for r in indexed}
@@ -986,4 +1039,3 @@ def rewrite(src, sites, renames):
                 for root, index, rest in (value.partition("[") for value in values)]
 
     _bind(src, cells, "indexed", set(), project)
-    src.bindings["used"] = sorted(used)

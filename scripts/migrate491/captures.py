@@ -2373,6 +2373,77 @@ def _value_operations(files, scopes, pending, declared):
                 scope.member(role, fallbacks.get((src, name), name), {site: targets.pop()})
 
 
+def unobserved_rows(src):
+    """Yield the lexical inputs of templates without a checked invocation."""
+    from .template_inputs import _header
+    from .collections import _arguments
+
+    unseen = {line for line in src.trace("template_headers") if not src.template_calls.get((src.path, line))}
+    if not unseen:
+        return
+    scope = []
+    for line, row in src.rows.items():
+        indent = row[0].column
+        if line in unseen:
+            header = line
+            _, head, first, fields, _ = _header(src, row)
+            end = len(head) - templates.parenthesized(head, first)
+            starts = [head.index(token) for token in fields.values()] + [end]
+            bindings = {}
+            for key, (start, stop) in zip(fields, pairwise(starts)):
+                args = head[start:stop]
+                if args[-1].text == ",":
+                    args = args[:-1]
+                rhs = next((t.end for t in args if t.text == "="), None)
+                value = src.text[rhs:args[-1].end].strip() if rhs is not None else None
+                if value and NAME.fullmatch(value):
+                    _, value = expand_name(value, {n: v or "?" for n, v in bindings.items()})
+                    if "?" in value:
+                        value = None
+                bindings[key] = value
+            bindings.update(dict.fromkeys(k for _, k in _name_tokens(src, row[len(head) + 1:])))
+            scope = [(indent, bindings, False)]
+            continue
+        while scope and indent <= scope[-1][0]:
+            scope.pop()
+        if not scope:
+            continue
+        _, bindings, _ = scope[-1]
+        labels = [t.text for t in row]
+        nested = []
+        stem = labels[int(labels[0] in ("pub", "policy", "private")):]
+        if stem and stem[0] in ("fn", "proc"):
+            nested = [name for _, name in parameter_tokens(labels, row)]
+            if "(" in labels:
+                for cells in _arguments(row, labels.index("(")):
+                    colon = next((i for i, t in enumerate(cells) if t.text in (":", "=")), len(cells))
+                    nested.extend(k for _, k in _name_tokens(src, cells[:colon]))
+            bindings = bindings | dict.fromkeys(nested)
+        yield header, row, bindings
+        loop = src.static_scopes.get(f"{src.path}:{line}")
+        if loop:
+            nested = loop[2]
+        local = []
+        if nested:
+            bindings = bindings | dict.fromkeys(nested)
+        elif ":=" in labels or labels[0] in ("let", "using", "place"):
+            first = int(labels[0] in ("static", "let", "using", "place"))
+            end = next((i for i, t in enumerate(row) if t.text in (":=", "=", ":")), len(row))
+            local = [k for _, k in _name_tokens(src, row[first:end])]
+        elif stem and (stem[0] in ("record", "type", "codes") or stem[:2] in (["static", "codes"], ["static", "table"])):
+            at = len(labels) - len(stem) + (2 if stem[0] == "static" else 1)
+            local = [k for _, k in _name_tokens(src, row[at:at + 1])]
+        if local:
+            # A static expansion adds declarations to its surrounding scope.
+            for j in reversed(range(len(scope))):
+                margin, outer, expand = scope[j]
+                scope[j] = margin, outer | dict.fromkeys(local), expand
+                if not expand:
+                    break
+            bindings = scope[-1][1]
+        scope.append((indent, bindings, labels[:2] == ["static", "expand"]))
+
+
 def rewrite(files, sdk=()):
     from .calls import WorkerBindings
 
@@ -2413,6 +2484,9 @@ def rewrite(files, sdk=()):
                 f.bound.add(name)
                 if value != name or name in defaults:
                     f.rebound.add(name)
+    for src in files.values():
+        for _, row, bindings in unobserved_rows(src):
+            columns.unobserved(src, row, bindings)
     local_names = {src: {s["name"] for s in src.signatures if s["scope"] == "local"} for src in files.values()}
     # A successful worker lookup can precede a scalar cast. Keep the
     # evaluator's choice at each expansion of the same written operand.

@@ -1590,6 +1590,24 @@ def sdk_capture(path, draft, vive):
     assert lib.read_text() == source and (pkg / "vive.toml").read_text() == manifest
 
 
+def later_catalog(work, draft, vive):
+    provider = work / "book.vive"
+    client = work / "quote.vive"
+    provider.write_text((HERE / "catalog_provider.vive491").read_text())
+    client.write_text("""import "book.vive"
+instantiate Probe price
+fn quoted() -> n:word
+  expand Read(n)
+fn main():word => 100 *% quoted()? +% price()?
+""")
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    assert run(old, "run", client, "--entry", "main")["value"] == 705
+    _, edits = propose([client], draft, vive=vive)
+    assert main(["--write", str(provider)], draft=draft, vive=vive) == 0
+    client.write_text(edits[client])
+    assert run(vive, "run", client, "--entry", "main")["result"] == 705
+
+
 def reviewed_utf8(path, draft, vive):
     path.write_text("""namespace Data
 fn count():word => "α\u2028β".len
@@ -1634,6 +1652,7 @@ def check(draft, vive):
         bundled_values(Path(tmp), draft, vive)
         value_library(Path(tmp), draft, vive)
         scopes.replay(Path(tmp), draft, vive)
+        later_catalog(Path(tmp), draft, vive)
         prefixes(Path(tmp), draft, vive)
         aliased_values(Path(tmp), draft, vive)
         record_fields(Path(tmp), draft, vive)

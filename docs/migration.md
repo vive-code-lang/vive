@@ -462,6 +462,13 @@ The second supplies the record fields `Book.len` and `Book.cost` and
 returns 92. Separate syntax inputs let the shared fragment use both
 pairs. The same distinction applies to a selected row in a static loop.
 
+When no checked call uses a template, migration resolves catalog reads
+through its declaring file and default arguments. In the
+[standalone provider](../tests/migration/catalog_provider.vive491),
+`Read` defaults to the code family `Book`. In `Probe`, the first
+`Book.len` sets a type dimension and the second measures a local array.
+Include clients in the migration if their arguments change these selections.
+
 For an indexed column, migration selects the table or code family that declared it.
 A draft [byte column and numeric table](../tests/migration/column_names.vive491)
 can share both the owner and label. Migration gives the numeric column a

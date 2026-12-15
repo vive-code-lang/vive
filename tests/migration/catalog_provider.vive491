@@ -1,0 +1,11 @@
+codes Book columns cost:u8
+  Hit 5
+  Other 9
+fragment Read(dst, owner=Book)
+  dst = owner.len +% owner.cost[0]
+family Probe name
+  fn {name}():word
+    static expand i in [1]
+      Book := [9,8,7]
+    return sizeof<u8[Book.len]>() +% Book.len
+fn unit():word => 1
