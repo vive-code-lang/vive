@@ -2,9 +2,10 @@ places: word
 fn next(edit n:word):word
   n += 1
   return n
-fn keep_count(edit data:mutbytes, n:word) -> saved:word
+fn keep_count(edit data:mutbytes, n:word) -> saved:word previous:word
+  old := word(data[0])
   data[0] = n
-  return n
+  saved, previous = n, old
 
 fragment Advance destination
   destination = next(..)?

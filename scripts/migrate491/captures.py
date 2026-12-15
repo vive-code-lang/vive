@@ -415,7 +415,7 @@ def _observe_slots(op, used, fragment, written, slots, labels):
             outer.add(name)
             if home:
                 home.share_local(name)
-        elif home and name in written and name not in home.bound:
+        elif home and name not in home.bound and (name in written or ".." in written and op["targets"]):
             if name in home.composed:
                 home.literal_reads.add((op["location"], name))
             else:
