@@ -165,7 +165,7 @@ def gather (vs : Vars) (s : Slots) (rs : List Route) :=
 def restore (s child : Slots) (rs : List Route) : Slots :=
   Array.ofFn fun i : Fin s.size =>
     match rs.zipIdx.find? (fun (r,_) => r.slot == i.val && r.pointer) with
-    | some (_,j) => child[j]!
+    | some (_,j) => child[j]!.map Machine.lower
     | none => s[i]
 
 /-- The C literal with the source pointer and count takes the

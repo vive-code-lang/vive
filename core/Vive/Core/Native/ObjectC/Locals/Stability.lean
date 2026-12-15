@@ -13,11 +13,29 @@ inductive Home : Machine.Kind → C.Objects.Machine.Backing → Prop where
 
 theorem Home.separate (h : Home ty b) : ty.points = false := by cases h <;> rfl
 
+/-- An inherited address has a physical witness in the suspended
+    caller. Field selection can change its offset or length. -/
+inductive Anchor (ctx : Scope) (pins : List Nat) : List Cells → Nat → Nat → C.Objects.Machine.Backing → Prop where
+  | here (home : Home (ctx.kind i) b) (keep : i ∈ pins) : Anchor ctx pins ls 0 i b
+  | inherited {c : Cells} {i : Nat} {p : Loan} (held : c[i]?.join = some (.loan p)) :
+      Anchor ctx pins (c::ls) (p.depth+1) p.slot p.backing
+
+theorem Anchor.direct (h : Anchor ctx pins outer depth i b) (here : depth = 0) :
+    Home (ctx.kind i) b ∧ i ∈ pins := by
+  cases here
+  cases h with | here ty keep => exact ⟨ty,keep⟩
+
+theorem Anchor.extend (h : Anchor ctx pins outer depth i b) (sub : pins ⊆ next) :
+    Anchor ctx next outer depth i b := by
+  cases h with
+  | here ty keep => exact .here ty (sub keep)
+  | inherited ptr => exact .inherited ptr
+
 /-- A local loan denotes an object or scalar in the current C activation
     or one of the still suspended callers. Current-frame backing
     slots appear in the set protected at this program point. -/
 def Bound (ctx : Scope) (c : Cells) (outer : List Cells) (pins : List Nat) (p : Loan) :=
-  (p.depth = 0 → Home (ctx.kind p.slot) p.backing ∧ p.slot ∈ pins) ∧
+  Anchor ctx pins outer p.depth p.slot p.backing ∧
     slot c outer p.depth p.slot = some p.backing.datum
 
 def Placed (ctx : Scope) (c : Cells) (outer : List Cells) (pins : List Nat) (i : Nat) (p : Loan) :=
@@ -37,11 +55,27 @@ def keeps (c d : Cells) (pins : List Nat) := ∀ i ∈ pins, d[i]? = c[i]?
 
 theorem Bound.retain (h : Bound ctx c outer pins p) (extend : pins ⊆ next) (same : keeps c d pins) :
     Bound ctx d outer next p := by
-  refine ⟨fun own => ⟨(h.1 own).1,extend (h.1 own).2⟩,?_⟩
+  refine ⟨h.1.extend extend,?_⟩
   rw [←h.2]
   cases dep : p.depth with
-  | zero => simp [slot,same _ (h.1 dep).2]
+  | zero => simp [slot,same _ (h.1.direct dep).2]
   | succ n => rfl
+
+/-- A worker whose only anchors are pointer slots has no local
+    backing to expose. Its outgoing address has a parent witness. -/
+theorem Bound.returned {p : Loan} (parent : Frozen caller c rest pins)
+    (h : Bound ctx child (c::rest) anchors p) (inputs : ∀ i ∈ anchors, (ctx.kind i).points) :
+    Bound caller c rest pins {p with depth := p.depth-1} := by
+  cases p with
+  | mk i off b d len =>
+    obtain ⟨anchor,_⟩ := h
+    change Anchor ctx anchors (c::rest) d i b at anchor
+    cases anchor with
+    | here ty keep =>
+      have clash := inputs _ keep
+      rw [ty.separate] at clash
+      cases clash
+    | inherited ptr => exact (parent _ _ ptr).2
 
 theorem Frozen.extend (h : Frozen ctx c outer pins) (sub : pins ⊆ next) : Frozen ctx c outer next := by
   intro i p pos

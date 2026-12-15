@@ -20,11 +20,11 @@ private theorem source (bound : i < s.size) :
 
 private theorem target (bound : i < c.size) :
     (C.Objects.Group.restore c out (e.destinations))[i]? =
-      some (match e.plan.zipIdx.find? (puts i) with | none => c[i] | some (_,j) => out[j]!) := by
+      some (match e.plan.zipIdx.find? (puts i) with | none => c[i] | some (_,j) => out[j]!.map C.Objects.Machine.lower) := by
   rw [C.Objects.Group.restore,Array.getElem?_ofFn]
   simp only [dif_pos bound,Edge.destinations,List.zipIdx_map,List.find?_map]
   change some (match (e.plan.zipIdx.find? (puts i)).map (Prod.map (route (f.scope req)) id) with
-    | some (_,j) => out[j]! | none => c[i]) = _
+    | some (_,j) => out[j]!.map C.Objects.Machine.lower | none => c[i]) = _
   cases e.plan.zipIdx.find? (puts i) <;> rfl
 
 theorem regain (input : prepareCall s xs ws = .ok (some (Transfers.enter s e.plan,parents)))
@@ -56,19 +56,19 @@ theorem regain (input : prepareCall s xs ws = .ok (some (Transfers.enter s e.pla
       change j < (g.worker.worker.params ++ g.worker.worker.locals).length
       simp only [List.length_append]; omega
     obtain ⟨x,got,same⟩ := callee.has j_ (Option.join_eq_some.mp hit)
-    refine ⟨x,by simp [getElem!_def,got],?_⟩
+    refine ⟨C.Objects.Machine.lower x,by simp [getElem!_def,got],?_⟩
     have k := (e.fit pos).1
     rw [dest] at k
-    rw [k]; exact same
+    rw [k]; exact ObjectC.Locals.typed (·-1) same
 
-private theorem silent (safe : available (f.scope req) pins e.plan) (slot : i ∈ pins) :
+private theorem silent (safe : available (f.scope req) pins e.plan (g.scope req) g.anchors) (slot : i ∈ pins) :
     e.plan.zipIdx.find? (puts i) = none := by
   apply List.find?_eq_none.mpr
   rintro ⟨a,j⟩ h hit
   have eq : a.slot = i ∧ a.writes := by simpa [puts] using hit
   exact (safe a (List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp h)) eq.2).1 (eq.1.symm ▸ slot)
 
-private theorem preserve (safe : available (f.scope req) pins e.plan) :
+private theorem preserve (safe : available (f.scope req) pins e.plan (g.scope req) g.anchors) :
     ObjectC.Locals.keeps c (C.Objects.Group.restore c out (e.destinations)) pins := by
   intro i h
   by_cases in_ : i < c.size
@@ -76,10 +76,10 @@ private theorem preserve (safe : available (f.scope req) pins e.plan) :
   · rw [C.Objects.Group.restore,Array.getElem?_ofFn,dif_neg in_,getElem?_neg c i in_]
 
 /-- When the child returns, the homes pointed into by the caller
-    are intact. References passed to the child by value never
-    escape into a writable parent slot. -/
+    are intact. Every pointer written back has an owner already
+    protected by the suspended caller. -/
 theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guards f.anchors pc))
-    (child : ObjectC.Locals.Frozen (g.scope req) out their ps) (ok : e.permits pc) (flag : Bool) :
+    (child : ObjectC.Locals.Frozen (g.scope req) out (c::outer) (guards g.anchors ret)) (ok : e.permits pc) (flag : Bool) :
     ObjectC.Locals.Frozen (f.scope req) (C.Objects.Group.restore c out (e.destinations)) outer
       (guards f.anchors (if flag then y else n)) := by
   intro i p present
@@ -94,14 +94,19 @@ theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guard
   | some pair =>
     obtain ⟨a,j⟩ := pair
     have loc : e.plan[j]? = some a := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some find)
-    have writes : a.writes := ((show a.slot = i ∧ a.writes by simpa [puts] using List.find?_some find)).2
-    have inh : out[j]?.join = some (.loan p) := by
-      simp only [find] at present
-      cases h : out[j]? <;> simp [getElem!_def,h] at present ⊢; exact present
-    obtain ⟨ty,_⟩ := child _ _ inh
+    have dest : a.slot = i ∧ a.writes := by simpa [puts] using List.find?_some find
+    have changed : out[j]!.map C.Objects.Machine.lower = some (.loan p) := by simpa [find] using present
+    obtain ⟨ptr,typed,rfl⟩ := ObjectC.Locals.lowered changed
+    obtain ⟨ty,root⟩ := child _ _ typed
     rw [←(e.fit loc).1] at ty
-    have bad := (ok.1 a (List.mem_of_getElem? loc) writes).2
-    simp [pointer,ty] at bad
+    have sources := (ok.1 a (List.mem_of_getElem? loc) dest.2).2 ty
+    have external : ∀ i ∈ guards g.anchors ret, ((g.scope req).kind i).points := by
+      cases at_ : g.anchors[ret]? with
+      | none => simp [guards,at_]
+      | some homes =>
+        have row := Array.all_eq_true_iff_forall_mem.mp sources homes (Array.mem_of_getElem? at_)
+        simpa [guards,at_,pointer,List.all_eq_true] using row
+    exact ⟨dest.1 ▸ ty,(root.returned old external).retain (ok.2.1 flag) (preserve e ok.1)⟩
 
 open ObjectC.Partition (Ready phase)
 

@@ -45,7 +45,7 @@ theorem cell (test : Locals.cellEdge count j no edge) (st : Match ctx base m s c
   refine ⟨q,v,Locals.selected vs hit,?_,?_,fit,img⟩
   · simp [C.Objects.Locals.Source.locate,C.Objects.Locals.Source.owner,C.Objects.Machine.Backing.get?,direct,root,parent,guard,fit,q]
   · have ty : ctx.kind q.slot = .object row.shape := by simpa only [q,root] using (held.2 row rfl).1.1
-    exact ⟨fun _ => ⟨ty.symm ▸ Locals.Home.object,.head _⟩,slot_⟩
+    exact ⟨.here (ty.symm ▸ Locals.Home.object) (.head _),slot_⟩
 
 theorem transfer (rule : Rule ctx plan pc pins op y stmt) (st : Match ctx base m s c) (held : Ready ctx (phase plan pc) s c)
     (frozen : Frozen ctx c outer pins) (ran : runOp policy s m op = .ok out) :

@@ -146,12 +146,15 @@ def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (p
 
 def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
 
-/-- The object reader handles signed faults, arrays, windows and local
-    loans in leaf workers. Managed storage has two entry profiles. -/
+/-- A local loan can span calls. To check its frame, the reader
+    needs the C layout of any product stored there. -/
 def objectWork (g : Checked) (root : CheckedProc) :=
   closedStorage g root || indexedStorage g root || g.procs.any fun q =>
     q.decl.args.any (·.ty.isTypedView) || q.decl.locals.any (fun s => s.ty matches .array .. | .view ..) ||
-    (q.decl.locals.any (fun s => s.ty matches .ref ..) && !Native.ScalarC.Workers.hasCalls q) ||
+    (q.decl.locals.any (fun s => s.ty matches .ref ..) && q.decl.locals.all (fun s =>
+      match s.ty with
+      | .named name _ => g.records.any fun r => r.name == name && r.isCProduct
+      | _ => true)) ||
     q.code.any fun ins =>
       match ins with
       | .fault | .step (.object _) .. | .step (.equalViews ..) .. => true

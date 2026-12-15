@@ -496,6 +496,21 @@ pub fn caller(p:bool,a b:{ty}):word
         assert observe(fn, False, -128, 127)[0] == 127
         self.check_framed("renderedWorker", "renderedExport")
 
+    def test_rendered_field_loan_through_two_calls(self):
+        fn = self.export("""record Pair<T> repr C left:T right:T derive copy forget
+fn pick<T>(p:bool,x:&Pair<T>):&T@x
+  r := if p then &x.left else &x.right
+  return &r
+fn relay<T>(p:bool,x:&Pair<T>):&T@x => pick(p,x)?
+pub fn caller(p:bool,a b:i16):word
+  row := Pair(a,b)
+  r := relay(p,row)?
+  return r.bits
+""", [c.c_bool, c.c_int16, c.c_int16])
+        assert observe(fn, True, -1, 42)[0] == WORD(-1).value
+        assert observe(fn, False, -1, 42)[0] == 42
+        self.check_framed("renderedWorker", "renderedExport")
+
     def test_selected_loan_keeps_width_of_computed_field(self):
         fn = self.export("""record Box<T> value:T derive copy forget
 fn id<T>(x:T):T => x

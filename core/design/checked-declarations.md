@@ -590,6 +590,15 @@ and the read through the chosen pointer. Reading `.bits` sign-extends
 a signed integer to a word. For `f32` and `f64` it preserves the IEEE
 encoding, including the sign of zero and the NaN payload.
 
+A worker can read a borrowed input or return an address into it.
+In the field example, `pick` selects the address and `relay` passes
+it back. The model adjusts the address's frame depth at each call and
+return. For pointer results, this reader requires every protected slot
+in the callee to be a pointer. The [return proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Restore.lean)
+then finds the same owner among the suspended caller's protected slots.
+A callee that also borrows its own local storage can fall outside this
+profile.
+
 These examples have `renderedWorker` and `renderedExport` proofs.
 An address names a slot in the current frame or a suspended caller.
 The reader models the slot's value as inline bytes or a normalized

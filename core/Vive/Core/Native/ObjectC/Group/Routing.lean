@@ -126,7 +126,7 @@ abbrev Edge.destinations {f g : Member p u} {inv : C.Objects.Group.Invocation} (
   e.plan.map (route (f.scope req))
 
 def Edge.permits {f g : Member p u} {inv : C.Objects.Group.Invocation} (e : Edge f g req inv xs ws y n) (pc : Nat) :=
-  available (f.scope req) (guards f.anchors pc) e.plan ∧
+  available (f.scope req) (guards f.anchors pc) e.plan (g.scope req) g.anchors ∧
     (∀ ok : Bool, guards f.anchors pc ⊆ guards f.anchors (if ok then y else n)) ∧ Partition.outside f.aliases pc y n
 
 instance {f g : Member p u} {inv : C.Objects.Group.Invocation} {e : Edge f g req inv xs ws y n} : Decidable (e.permits pc) := by

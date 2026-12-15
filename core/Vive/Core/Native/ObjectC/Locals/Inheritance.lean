@@ -3,7 +3,7 @@ import Vive.Core.Native.ObjectC.Locals.Stability
 import Vive.Core.Native.ObjectC.Machine.Packing
 
 namespace Vive.Core.Native.ObjectC.Locals
-open C.Objects.Machine (Loan Datum slot lift inherit)
+open C.Objects.Machine (Loan Datum slot rebase inherit)
 open Machine (Scope Cells Match Store)
 variable {c : Cells} {i : Nat}
 
@@ -24,13 +24,13 @@ theorem Frozen.bind (h : Frozen ctx c outer ps) : Frozen ctx (c ++ Array.replica
   · rw [Array.getElem?_append_right (by omega),Array.getElem?_replicate] at hit
     split at hit <;> cases hit
 
-theorem typed (h : Machine.Holds as base m k v d) : Machine.Holds as base m k v (lift d) := by
+theorem typed (shift : Nat → Nat) (h : Machine.Holds as base m k v d) : Machine.Holds as base m k v (rebase shift d) := by
   cases h with
   | number a b => exact .number a b
   | view h => exact .view h
   | packed x y => exact .packed x y
   | @incoming _ d _ _ e =>
-    have h : lift d = d := by cases e <;> rfl
+    have h : rebase shift d = d := by cases e <;> rfl
     rw [h]
     exact .incoming e
   | empty z => exact .empty z
@@ -45,7 +45,7 @@ theorem stored {count : Nat} (ok : Store n count ctx b m s c) : Store n count ct
   refine ⟨ok.width,by simp [inherit,ok.size],ok.fits,?_⟩
   intro i v hi mem
   obtain ⟨_,hit,kind⟩ := ok.has hi mem
-  exact ⟨_,by simp [inherit,hit],typed kind⟩
+  exact ⟨_,by simp [inherit,hit],typed (·+1) kind⟩
 
 theorem raised (hit : (inherit c)[i]?.join = some (.loan result)) :
     ∃ p, c[i]?.join = some (.loan p) ∧ result = {p with depth := p.depth+1} := by
@@ -55,6 +55,14 @@ theorem raised (hit : (inherit c)[i]?.join = some (.loan result)) :
   obtain ⟨d,rfl,eq⟩ := Option.map_eq_some'.mp h
   cases d <;> cases eq
   exact ⟨_,Option.join_eq_some.mpr pos,rfl⟩
+
+theorem lowered (hit : (c[i]!).map C.Objects.Machine.lower = some (.loan result)) :
+    ∃ p, c[i]?.join = some (.loan p) ∧ result = {p with depth := p.depth-1} := by
+  obtain ⟨d,where_,same⟩ := Option.map_eq_some'.mp hit
+  cases d <;> cases same
+  refine ⟨_,?_,rfl⟩
+  cases h : c[i]? <;> simp [getElem!_def,h] at where_ ⊢
+  exact where_
 
 theorem initial : Frozen ctx (Machine.arguments s) outer ps := by
   intro i p hit

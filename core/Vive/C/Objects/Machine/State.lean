@@ -54,11 +54,15 @@ def Backing.get? (width : Nat) : Datum → Option Backing
   cases p <;> simp [datum,get?,bytes,ByteArray.size]
 
 abbrev Slots := Array (Option Datum)
-/-- Fixed storage in an activation, addressed relative to the active
-    frame. Calls pass the same pointer by increasing its depth. -/
-def lift : Datum → Datum
-  | .loan p => .loan {p with depth := p.depth+1}
+
+/-- Going into a callee or returning to its parent shifts the depth
+    of a local pointer. The owner slot, offset and value stay put. -/
+def rebase (depth : Nat → Nat) : Datum → Datum
+  | .loan p => .loan {p with depth := depth p.depth}
   | x => x
+
+abbrev lift := rebase (·+1)
+abbrev lower := rebase (·-1)
 
 def inherit (args : Slots) := args.map (Option.map lift)
 

@@ -30,7 +30,7 @@ theorem owner (match_ : Match ctx base m slots c) (sig_ : Frozen ctx c outer pin
       · intro width
         simp [C.Objects.Locals.Source.owner,via,where_,C.Objects.Machine.Backing.get?]
       · have ty : ctx.kind x.slot = .object t := by simpa [kind,via] using par.1
-        exact ⟨fun _ => ⟨ty.symm ▸ Home.object,.head _⟩,Option.join_eq_some.mpr where_⟩
+        exact ⟨.here (ty.symm ▸ Home.object) (.head _),Option.join_eq_some.mpr where_⟩
   · cases held with
     | @loan _ _ ptr h body =>
       have root := (sig_.extend (next := x.slot::pins) (fun _ h => .tail _ h) _ _ (Option.join_eq_some.mpr where_)).2
@@ -69,7 +69,7 @@ theorem pin {p : Loan} (root : Bound ctx c outer pins p) (dest : (ctx.kind i).po
   rw [←root.2]
   cases dep : p.depth with
   | zero =>
-    have diff : i ≠ p.slot := by intro eq; rw [eq,(root.1 dep).1.separate] at dest; cases dest
+    have diff : i ≠ p.slot := by intro eq; rw [eq,(root.1.direct dep).1.separate] at dest; cases dest
     simp [C.Objects.Machine.slot,diff]
   | succ n => rfl
 

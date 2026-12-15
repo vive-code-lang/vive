@@ -96,7 +96,7 @@ theorem borrowed (made : routes vs formals site = some rs) (sent : gather vs s r
   obtain ⟨_,slot,copy⟩ := select transferred idx
   cases Option.some.inj (value.symm.trans copy)
   refine ⟨?_,r,idx,(bound route).2,ptr⟩
-  simp [Machine.inherit,slot,Machine.lift]
+  simp [Machine.inherit,slot,Machine.lift,Machine.rebase]
 
 /-- Read the descriptor delivered to a child from a parsed window
     literal. Its bytes share the parent's allocation. The formal's
@@ -115,6 +115,6 @@ theorem delivered (made : routes vs formals site = some rs) (sent : gather vs s 
     simp [Route.pass,boundWindow route,child,view,first,count]
   cases Option.some.inj (passed.symm.trans copy)
   refine ⟨?_,r,idx,(bound route).2,(bound route).1.symm⟩
-  simp [Machine.inherit,slot,Machine.lift]
+  simp [Machine.inherit,slot,Machine.lift,Machine.rebase]
 
 end Vive.C.Objects.Group

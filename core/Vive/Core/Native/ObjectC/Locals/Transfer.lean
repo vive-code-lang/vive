@@ -174,7 +174,7 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (r
       have size : p.captured.size = (ObjectShape.scalar t).layout.size := by
         simp [p,Loan.captured,C.Objects.Machine.Backing.bytes,ByteArray.size]
       have origin : Bound ctx c outer (x.slot::pins) p :=
-        ⟨fun _ => ⟨source.1.symm ▸ Home.scalar form,.head _⟩,Option.join_eq_some.mpr at_⟩
+        ⟨.here (source.1.symm ▸ Home.scalar form) (.head _),Option.join_eq_some.mpr at_⟩
       have img : Holds ctx c outer (x.slot::pins) p (.scalar t) v :=
         ⟨origin,by simp [size,p],by
           refine .scalar ⟨val,by simpa [form] using stored⟩ ?_

@@ -43,8 +43,13 @@ instance : Decidable (flow tab pc ins) := by unfold flow; split <;> infer_instan
 
 def pointer (ctx : Machine.Scope) (i : Nat) := (ctx.kind i).points
 
-def available (ctx : Machine.Scope) (pins : List Nat) (plan : List Argument) :=
-  ∀ a ∈ plan, a.writes → a.slot ∉ pins ∧ pointer ctx a.slot = false
-instance : Decidable (available ctx pins plan) := by unfold available; infer_instance
+/-- A pointer writeback may expose only inherited storage. If every
+    protected slot in the callee is a pointer, none can back a
+    direct local loan. -/
+def available (ctx : Machine.Scope) (pins : List Nat) (plan : List Argument) (callee : Machine.Scope) (tab : Plan) :=
+  ∀ a ∈ plan, a.writes → a.slot ∉ pins ∧
+    (pointer ctx a.slot → tab.all (fun homes => homes.all (pointer callee)))
+
+instance : Decidable (available ctx pins plan g tab) := by unfold available; infer_instance
 
 end Vive.Core.Native.ObjectC.Group
