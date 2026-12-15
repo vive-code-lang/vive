@@ -106,7 +106,6 @@ theorem pruned (ran : prune q = .ok out) : SourcePC q.code out.code := by
 
 theorem accesses (ran : simplifyAccesses q inputs eff = .ok out) : SourcePC q.code out.code := by
   unfold simplifyAccesses at ran
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   dsimp only at ran
   split at ran <;> simp only [pure_bind,bind_pure,Std.Range.forIn'_eq_forIn'_range'] at ran
   · obtain ⟨⟨b,rows⟩,scan,done⟩ := Result.bind_ok ran
