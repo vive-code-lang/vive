@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Capture
 import ViveProofs.Libraries.BTree.Into.Capture
+import ViveProofs.Libraries.BTree.Repack.Worker
 
 /-! # Ordered map and set operations
 
@@ -173,7 +174,18 @@ They transfer the original value and hold the key with its vacant
 slot. Keeping restores the key with the supplied value. Removing
 returns the key and links the hole. `Retain.Edit.mixed` allows
 read-only and editable visits in any order on the same scan.
-Rebuilding the node index on finish remains a separate obligation.
+Connecting either finish to its survivor chain remains open.
+
+`Repack.worker` verifies the internal index rebuild for an
+ordered store of n entries in dense slot order or a backward
+chain of exactly those slots. It needs at least 40 + 5n node
+words and a word-sized arena. The result is a degree-five tree
+over the input store, rooted at 20, with a twenty-word-aligned
+end at most 40 + 5n. The worker preserves the node allocation,
+words outside the constructed tree, links and memory. The
+proof accounts for the final digit comparison, balanced child
+sizes, pending separators and each resumed child. It applies
+to the rebuild itself. The public bulk operations are separate.
 
 `Into.Verified.projected` includes the consuming set, key and
 value projections. `Into.Projection.history` transfers the
