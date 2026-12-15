@@ -9,6 +9,10 @@ import Vive.Core.IR.Comparison
 namespace Vive.Core.LinearByteFold
 namespace Transition
 
+-- The two sides of a branch share the array in each unchanged binding.
+local instance : BEq Formula :=
+  ⟨fun x y => withPtrEq x y (fun _ => x == y) (by rintro rfl; simp)⟩
+
 /-- Indices denote cursor+offset under the fast path's span test. Only zero
     and one are needed for a byte stream. Other loop invariants remain opaque. -/
 private inductive Value where
@@ -25,6 +29,9 @@ private def read (s : Frame) : Arg → Option Value
   | .reg i => s[i]?.join
 
 private def Value.form? : Value → Option Formula
+  -- Zero tests and one-bit shifts reuse these two constant arrays.
+  | .constant 0 => some (Formula.literal 0)
+  | .constant 1 => some (Formula.literal 1)
   | .constant n => some (Formula.literal n)
   | .bits a => some a
   | _ => none
@@ -166,9 +173,9 @@ private def writes? (table : SlotTable p) (region : Loops.Region) (effects : Eff
       guard ((table.val[i]?).any fun slot => slot.ty == .word && slot.placeHome.isNone)
       written := written ||| BitMask.bit i
   -- An addressable word can be observed through another live place.
-  for ins in p.code do
-    if let .step op .. := ins then
-      guard (op.foldOperands true (fun ok role i => ok && !(role == .address && written.contains i)) (fun ok _ => ok))
+  guard (p.code.all fun ins => match ins with
+    | .step op .. => op.foldOperands true (fun ok role i => ok && !(role == .address && written.contains i)) (fun ok _ => ok)
+    | _ => true)
   return (written,← view)
 
 structure Derived extends Loop where
