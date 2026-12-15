@@ -1,10 +1,16 @@
 # Range checks at loop entry
 
-A common loop stops when a cursor reaches a caller-supplied word. It may increment the cursor before reading a cell. Vive can specialize this loop when the current cursor is at or below the stop and the stop is a valid index in the selected owner. The compiler tests both conditions once when control enters the header. If the guard fails, the original loop runs from its actual cursor and may still produce a partial result or report an error. [Compiler and entry predicate](../../../Vive/Analysis/RangeVersion.lean) · [Fold over a caller-selected interval](scan.vive)
+A common loop stops when a cursor reaches a caller-supplied word. It may increment the cursor before reading a cell. Vive can specialize this loop when the current cursor is at or below the stop and the stop is a valid index in the selected owner. The compiler tests both conditions once when control enters the header. If the guard fails, the original loop runs from its actual cursor and may still produce a partial result or report an error. [Entry predicate](../../../Vive/Analysis/LoopGuard.lean) · [Fold over a caller-selected interval](scan.vive)
 
 The specialized region includes the header. The compiler seeds its order analysis with `cursor ≤ stop` and `stop < length`, then solves the real control-flow graph, including internal backedges. On the unequal edge a known weak order becomes strict. After a unit increment, the cursor is still at most the stop. A successful store preserves all word values and owner lengths tracked by this analysis. Only accesses proved in bounds on every incoming path lose their checks. A change to the stop, cursor or owner can invalidate the proof. A jump from outside into the middle of the original loop retains its checks. [Transfer rules](../../../Vive/Analysis/CursorTransfer.lean) · [Raw-machine proof for stores](../../../Vive/Analysis/CursorStep.lean) · [Region and label mapping](../../../Vive/Analysis/LoopRegion.lean)
 
-The compiler considers a single owner and one copy of at most 16 blocks in a procedure of at most 96 blocks. The region must have a backedge and gain an indexed access with a proved bound. The proof applies to the Core machine. The C renderer, allocator and native compiler remain trusted.
+The [planner](../../../Vive/Core/Optimize/Versions.lean) checks for a
+word access that still needs a bound before projecting the reachable
+part of each natural loop. An entry guard names one owner. The
+[selector](../../../Vive/Core/Optimize/Loops/Select.lean) weighs the checks
+saved and code growth against other ways of executing that loop. The
+[bound proof](../../../Vive/Core/Native/GuardedBounds.lean) applies to the
+Core machine. The C renderer, allocator and native compiler remain trusted.
 
 The regression runner compares native calls with an unsigned scalar fold, covering wraparound, short buffers, zero iterations and a start beyond the stop. It also runs variants against the raw Core machine that change the stop or cursor, or bypass the header. The independent compaction workload uses distinct read and write indices, stores into the owner during the scan, and hashes the result in reverse. [Regression runner](../cursor-bounds/check.py) · [Original compaction source](../holdout/compact.vive)
 

@@ -4,7 +4,7 @@ A Vive loop over two owners may report a short buffer after writing part of its 
 
 The planner examines the reachable members and backedges of each natural loop. It projects eligible scalar and memory operations into the bounds solver using their original PCs. Incoming facts intersect at every interior edge. The selector compares the checks saved by each version with its guards and code growth, including competing plans for the same region. An edge entering an ordinary block keeps its checked behavior. [Loop discovery](../../../Vive/Core/Optimize/Loops/Info.lean) · [Schedule selection](../../../Vive/Core/Optimize/Loops/Select.lean)
 
-The guard reads the current index, stop and owner lengths. An iteration-guarded version revalidates them on each backedge. These facts establish the bounds of the selected access. Owners may occupy disjoint windows within one allocator arena. The reference and native checks compare the first failure and the entire partially written destination, including that shared-arena case. [Native renderer](../../../Vive/Core/Native/WorkerBody.lean) · [Regression cases](check.py)
+The guard reads the current index, stop and owner lengths. An iteration-guarded version revalidates them on each backedge. These facts establish the bounds of the selected access. Owners may occupy disjoint windows within one allocator arena. The reference and native checks compare the first failure and the entire partially written destination, including that shared-arena case. [Native renderer](../../../Vive/Core/Native/WorkerBlocks.lean) · [Regression cases](check.py)
 
 ## Workload and reproduction
 

@@ -48,7 +48,6 @@ private def scanOffer (info : Info p) (pc : Nat) (scan : Optimizer.PrefixScan p)
     Keep families in selection order because the first offer wins a tie. -/
 private def appendPatterns (info : Info p) (sites : Array Nat)
     (offers : Array (Offer p stored)) : Array (Offer p stored) := Id.run do
-  if sites.isEmpty then return offers
   let mut offers := offers
   let empty : Std.HashMap Nat (Offer p stored) := {}
   let mut loops := empty
@@ -127,13 +126,14 @@ private def lapOffers (p : CheckedProc) (stored : StoredWord.Plan p) (info : Inf
 
 /-- Price the operations, control transfers and cloned sites changed by each
     recipe. Unchanged scalar work cancels from the comparison. -/
-def Recipes.plan (p : CheckedProc) (info : Info p)
-    (base : Array Bool) (stored : StoredWord.Plan p)
+def Recipes.plan (info : Info p) (facts : Array (Facts p)) (slots : Thunk (SlotTable p))
+    (proved : Nat → Bool) (stored : StoredWord.Plan p)
     (procedures : Thunk (Std.HashMap String CheckedProc) := Thunk.pure {}) : Recipes p stored := Id.run do
   let sites := info.cyclicPCs
+  if sites.isEmpty then return ⟨#[],#[]⟩
   let (laps,peeled) := lapOffers p stored info
   let mut offers := laps
-  for (row,index) in (Optimizer.loopVersions p info base).zipIdx do
+  for (row,index) in (Optimizer.loopVersions info facts slots proved).zipIdx do
     let elided := row.region.pcs.countP row.unchecked
     let tests := match row.guard with | .iteration g => g.owners.length+1 | .entry _ => 2
     let cost : Cost := {scalar := {branches := elided}, entry := {branches := tests}, addedInstructions := row.region.pcs.size}
