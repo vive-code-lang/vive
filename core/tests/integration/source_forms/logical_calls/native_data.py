@@ -7,6 +7,16 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, SOURCE, WORD, observe
 
 
 class NativeData(Caller):
+    def test_worker_types_resume_after_default_inputs(self):
+        fn = self.export("""pub fn caller(n:word) -> out:word
+  make := fn(x:word=1):array<word,1+2> => [x 2 3]
+  read := fn(offset:word=1, row:array<word,1+2>):word => offset +% row[0]
+  values := make(n)?
+  out = read(row:values)?
+""", [WORD])
+        self.assertEqual(observe(fn, 7)[0], 8)
+        self.check_framed("sourceEvaluation")
+
     def test_result_index(self):
         fn = self.export("""places: word
 fn head(window:bytes):word => window[0]

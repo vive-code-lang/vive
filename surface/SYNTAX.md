@@ -1226,6 +1226,8 @@ A local, field, parameter or result can also supply it. With
 To replace the pair together, write `sample.values = [left right]?`.
 If either conversion refuses, the previous pair stays in the field.
 Use commas between expressions, as in `[x + 1, y - 1]`.
+For example, `make := fn(x:word=1):array<word,1+2> => [x 2 3]`
+returns a three-element array. `make()?` uses 1 for the first element.
 The contextual constructor `.(left right)?` works for the same array.
 See [arrays of records](../core/examples/compare_windows.vive).
 

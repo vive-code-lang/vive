@@ -488,7 +488,8 @@ where
       let annotation := match t.text with
         | ":=" => Logical.Layout.Line.functionBody ts (i+1) indented
         | "=" | "=>" => false
-        | ":" => annotation || i > 0 && localInBody {} ts (i-1)
+        -- A default ends one annotation inside a still-active worker.
+        | ":" => annotation || inType {} ts (i+1) indented
         | _ => annotation
       let stop := if t.text == "<" && !annotation && i > 0 then
         (Parser.applicationEnd ts i ts[i-1]! t).getD 0 else 0

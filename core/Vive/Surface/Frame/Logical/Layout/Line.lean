@@ -56,7 +56,7 @@ def headerBody (ts : Array Token) (first : Nat) (bodyFollows : Bool) : Bool := I
     if depth == 0 then
       if [";", "<dedent>"].contains key || (key == "," && !grouped) then return false
       if ["<indent>", "=>"].contains key then return true
-      if key == "->" || key == "!" then grouped := true
+      if key matches ":" | "->" | "!" then grouped := true
     if key == "(" || key == "[" then depth := depth + 1
     if key == ")" || key == "]" then depth := depth - 1
   return bodyFollows
