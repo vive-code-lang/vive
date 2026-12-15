@@ -72,6 +72,8 @@ run_cmd
       ("tests/integration/place_values/values.vive","release_chain",Ty.slots (.named "Chain" []),badStore),
       ("bench/owned-vector/recursive.vive","dispose_forest",Ty.slots (.named "Forest" []),badStore),
       ("bench/owned-vector/recursive.vive","detach",Ty.slots (.named "Node" [.owner]),badStore),
+      ("tests/integration/objects/nested_drop.vive","nested",Ty.cell (.named "Tree" []),
+        [(".tag == 1",".tag == 0"),("data == NULL","data != NULL"),("f0.f0","f0.f1")]),
       ("tests/integration/objects/storage.vive","fan",Ty.cell (.named "Fan" []),badCell)] do
     let files ← Source.load ("../../core/" ++ file)
     let f ← IO.ofExcept (Threaded.verifyFiles files root ty)

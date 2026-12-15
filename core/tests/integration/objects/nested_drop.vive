@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+pub opaque variant Child
+  Next next:cell<Tree>
+  Absent
+
+pub opaque variant Tree
+  Idle
+  Link leaf:Child depth:word
+
+pub fn nested(n:word):word
+  using tree:Tree := Idle()
+  for i in ..n
+    let next:cell<Tree>
+    cell.new(next, tree)?
+    part:Child := Next(move next)
+    tree = Link(move part, i)
+  return tree.tag

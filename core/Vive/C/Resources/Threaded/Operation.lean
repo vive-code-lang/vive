@@ -39,7 +39,7 @@ def act (m : Mode) : Read Act := do
   skip "));"
   return .drop elem path callee
 
-private def arm (m : Mode) : Read Clause := do
+private def arm (read : Read Clause) : Read Clause := do
   skip "if ("
   let nullable ← accept "(unsigned)("
   let (elem,path) ← after "((" field
@@ -48,10 +48,14 @@ private def arm (m : Mode) : Read Clause := do
       equal (after "==" number) full
       pure full
     else after ".tag ==" number
-  let parts ← after ") {" (many (act m))
+  let parts ← after ") {" (many read)
   skip "}"
   return (if nullable then Clause.nullable else Clause.tagged) elem path tag parts
 
-def clause (m : Mode) : Read Clause := arm m <|> Clause.plain <$> act m
+def clause (m : Mode) : Read Clause := fun ts => read (.length ts) ts
+where
+  read : Fuel → Read Clause
+    | .done => failure
+    | .more next => arm (read (next ())) <|> Clause.plain <$> act m
 
 end Vive.C.Resources.Threaded

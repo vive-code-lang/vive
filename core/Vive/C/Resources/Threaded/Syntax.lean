@@ -22,13 +22,13 @@ def Act.site? : Act → Option Site
 
 inductive Clause where
   | plain (part : Act)
-  | nullable (elem : String) (path : Path) (tag : Nat) (body : List Act)
-  | tagged (elem : String) (path : Path) (tag : Nat) (body : List Act)
-  deriving Repr,DecidableEq
+  | nullable (elem : String) (path : Path) (tag : Nat) (body : List Clause)
+  | tagged (elem : String) (path : Path) (tag : Nat) (body : List Clause)
+  deriving Repr
 
 def Clause.parts : Clause → List Act
   | .plain a => [a]
-  | .nullable _ _ _ ops | .tagged _ _ _ ops => ops
+  | .nullable _ _ _ ops | .tagged _ _ _ ops => ops.flatMap Clause.parts
 
 def Clause.path : Clause → Path
   | .plain a => a.place.2
@@ -38,7 +38,7 @@ structure Loop where
   mode : Mode
   actions : List Clause
   dispatch : List Nat
-  deriving Repr,DecidableEq
+  deriving Repr
 
 def Loop.safe (s : Loop) := match s.mode with
   | .cell _ n => decide (n = max 1 s.dispatch.length ∧ n < 2^64)
@@ -61,7 +61,7 @@ def Loop.sites (s : Loop) := s.parts.filterMap Act.site?
 structure Program where
   name : String
   loops : List Loop
-  deriving Repr,DecidableEq
+  deriving Repr
 
 def Program.sites (p : Program) := p.loops.flatMap Loop.sites
 

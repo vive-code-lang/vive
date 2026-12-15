@@ -51,9 +51,9 @@ private def tagged (lower : Lower) (base : String) (decl : List (List String))
     let .tagged elem area tag calls := clause | none
     guard (elem = base ∧ area = path)
     let first ← calls.head?
-    let .field i ← first.place.2[path.length]? | none
+    let .field i ← first.path[path.length]? | none
     let (start,fields) ← table[i]?
-    let b ← lifted lower (memberAt fields start) path (calls.map Clause.plain)
+    let b ← lifted lower (memberAt fields start) path calls
     return b.arm tag start tail) .done
 
 private def instructions (p : Program) (r : Registry) (base : String) : Nat → Lower
@@ -69,7 +69,7 @@ private def instructions (p : Program) (r : Registry) (base : String) : Nat → 
     | .nullable fields =>
       let [.nullable elem key tag calls] := xs | none
       guard (elem = base ∧ key.take path.length = path)
-      let active ← lifted down (memberAt fields.toArray 0) path (calls.map Clause.plain)
+      let active ← lifted down (memberAt fields.toArray 0) path calls
       return .nullable (key.drop path.length) tag active
     | .tagged _ arms => tagged down base arms path xs
     | .array n elem => lifted down (indexAt n elem) path xs
