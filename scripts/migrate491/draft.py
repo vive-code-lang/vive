@@ -438,7 +438,7 @@ class Draft(Source):
                 single = member or quoted_slot or name in (
                     "names", "alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer",
                     "storage_places", "storage_labels", "instruction_calls")
-                if name in ("catalog_read", "member_shadows", "columns"):
+                if name in ("syntax_read", "catalog_read", "member_shadows", "columns"):
                     # A substitution may supply the whole read or just its root.
                     # Retain the expansion and both possible sites of its selector.
                     event = ((filename, line), payload) if name == "columns" else payload

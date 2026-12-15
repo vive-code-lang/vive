@@ -913,7 +913,7 @@ def rewrite(src, sites, renames):
             places[pos].add(data)
 
     # A fixed dimension reads the owner. An opcode reads the full name, e.g. bytes.len.
-    extra = {pos for pos, (_, name) in src.trace("syntax_read") if "." not in name}
+    extra = {pos for pos, (_, name) in src.trace("selected_syntax_read") if "." not in name}
     extra.update(_dimension_reads(src))
     extra.update(src.offset(*at) for at, _ in src.trace("selector_reads"))
     skipped = {line: src.offset(line, col) for line, (_, col) in src.trace("inactive_fn") if col}
@@ -933,6 +933,14 @@ def rewrite(src, sites, renames):
 
 
 _OPEN_INDEX = re.compile(r"\s*\[")
+
+
+def call_target(src, row, start, stop):
+    if stop >= row[-1].end:
+        return False
+    following = src.tokens[src.index_at(stop)].text
+    head = start == row[0].start or src.tokens[src.index_at(start) - 1].text in ("try", "then", "else", "=>")
+    return following == "(" or head and (following.isidentifier() or following in ("{", "`"))
 
 
 def unobserved(src, row, bindings):
@@ -971,11 +979,8 @@ def unobserved(src, row, bindings):
             indexes[pos] = [_Index(site, worker, name if field else owner, owner, owner, suffix)]
             src.bindings["used"].append(owner)
         elif field in ("len", "stride"):
-            if stop < row[-1].end:
-                following = src.tokens[src.index_at(stop)].text
-                head = not i or row[i - 1].text in ("try", "then", "else", "=>")
-                if following == "(" or head and (following.isidentifier() or following in ("{", "`")):
-                    continue
+            if call_target(src, row, pos, stop):
+                continue
             catalog = src.bindings["syntax"].get(name)
             if isinstance(catalog, list) and isinstance(catalog[1], str):
                 reads[pos] = [(site, name)]

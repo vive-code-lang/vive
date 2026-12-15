@@ -2487,13 +2487,15 @@ def unobserved_rows(src):
             _, head, first, fields, _ = _header(src, row)
             end = len(head) - templates.parenthesized(head, first)
             starts = [head.index(token) for token in fields.values()] + [end]
-            bindings = {}
+            bindings, defaults = {}, {}
             for key, (start, stop) in zip(fields, pairwise(starts)):
                 args = head[start:stop]
                 if args[-1].text == ",":
                     args = args[:-1]
                 rhs = next((t.end for t in args if t.text == "="), None)
                 value = src.text[rhs:args[-1].end].strip() if rhs is not None else None
+                if value and ("." in value or "[" in value):
+                    defaults[key] = [t for t in args if t.start >= rhs]
                 if value and NAME.fullmatch(value):
                     _, value = expand_name(value, {n: v or "?" for n, v in bindings.items()})
                     if "?" in value:
@@ -2517,6 +2519,12 @@ def unobserved_rows(src):
                     colon = next((i for i, t in enumerate(cells) if t.text in (":", "=")), len(cells))
                     nested.extend(k for _, k in _name_tokens(src, cells[:colon]))
             bindings = bindings | dict.fromkeys(nested)
+        if defaults:
+            for token, spelling in _name_tokens(src, row):
+                key = spelling.strip("{}`")
+                if key in defaults and bindings.get(key) and not columns.call_target(
+                        src, row, token.start, token.start + len(spelling)):
+                    yield header, defaults.pop(key), bindings
         yield header, row, bindings
         loop = src.static_scopes.get(f"{src.path}:{line}")
         if loop:
