@@ -22,8 +22,7 @@ private def names (row : ExpandedRow) : Array (Nat × Nat) × Array (String × S
       ranges := ranges.push (col+start,col+start+role.length)
     let some (offset,family,key) := CodeColumns.operand? word | return (ranges,bytes)
     let start := col + offset
-    -- The scalar reader recognizes member masks and family counts without a column schema.
-    if key.contains '.' && (CodeLabel.joined? (word.drop offset)).isNone then
+    if (Identifier.qualified key).any (fun (member,field) => !CodeRead.isProperty (member == "*") field) then
       return (ranges,bytes.push (word,Source.labelPath family,start))
     return (ranges.push (start,start+family.length),bytes)
 

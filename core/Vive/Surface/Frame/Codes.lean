@@ -118,8 +118,12 @@ inductive CodeRead where
   | count
   deriving DecidableEq
 
+/-- A family has a length, and a member has a mask. Quoting `mask` selects a column. -/
+@[inline] def CodeRead.isProperty (whole : Bool) (field : String) : Bool :=
+  if whole then Source.labelName field == "len" else field == "mask"
+
 def CodeRead.suffix? (codes : Codes) (family field : String) : Option CodeRead :=
-  if field == "mask" then some .mask
+  if CodeRead.isProperty false field then some .mask
   else (codes.group? family).bind fun g => (g.column? (Source.labelName field)).map .column
 
 structure CodeLabel where
@@ -140,7 +144,7 @@ structure CodeLabel where
 def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel := do
   let (family,key) ← Codes.parts? name
   if let some (member,field) := Identifier.qualified key then
-    if member == "*" && Source.labelName field == "len" then return ⟨family,member,0,.count⟩
+    if member == "*" && CodeRead.isProperty true field then return ⟨family,member,0,.count⟩
     let member := Source.labelName member
     guard (Identifier.valid member true)
     return ⟨family,member,0,← CodeRead.suffix? codes family field⟩
@@ -169,7 +173,7 @@ def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) (codes : Code
   let next := tokens[j]?
   if next.any (·.text == ".") then
     let field := tokens[j+1]?
-    if ref.member == "*" && field.any (fun t => Source.labelName t.text == "len") then
+    if ref.member == "*" && field.any (fun t => CodeRead.isProperty true t.text) then
       return {ref with read := .count, extra := ref.extra + 2}
     if !tokens[j+2]?.any (·.text == "(") && Identifier.valid ref.member true then
       if let some term := field.bind (fun t => CodeRead.suffix? codes ref.family t.text) then

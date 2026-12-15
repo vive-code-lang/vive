@@ -61,7 +61,7 @@ private theorem maskLabel (family : Codes.FamilyName f allow) (member : Name m) 
     simpa [String.append_assoc] using Text.qualified_join (q:=m) (label:="mask") (by decide)
   have parts := Codes.parts family (member:=m ++ ".mask") (by simp; exact Codes.plain member)
   rw [String.append_assoc (f ++ "::")]
-  simp [CodeLabel.joined?,parts,suffix_,show Vive.Source.labelName "mask" = "mask" from rfl,CodeRead.suffix?,Codes.literalLabel member,
+  simp +decide [CodeLabel.joined?,CodeRead.isProperty,parts,suffix_,CodeRead.suffix?,Codes.literalLabel member,
     (name_iff _ true).mpr (Grammar.Lexer.name_hyphen member),guard]
 
 private theorem emptyLabel (family : Codes.FamilyName f allow) : CodeLabel.joined? (f ++ "::[]") = none := by
