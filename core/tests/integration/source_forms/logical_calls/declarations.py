@@ -191,6 +191,21 @@ pub fn caller(x:Label<f32>) -> result:word
         assert [(p["name"], p["mode"]) for p in args[:3]] == [("first", "edit"), ("x0", "edit"), ("x1", "frame")]
         assert args[-1]["name"] == "x131071"
 
+    def test_wide_record_projection(self):
+        fields = " ".join(f"x{i}:word" for i in range(131072))
+        self.source.write_text(f"""places: word
+pub record Child value
+pub record Row left right:word=7 {fields} child(*):Child done
+pub fn caller(src:&Row):word
+  return src.value +% src.done
+""")
+        subprocess.run([VIVE, "check", self.source], check=True, capture_output=True)
+
+    def test_wide_callback_edited_slot(self):
+        slots = "x:word " * 262144
+        self.source.write_text(f"pub record T vtable run {slots}edit out?:word\n")
+        self.assert_rejected([VIVE, "check", self.source], "edited interface slot must be live")
+
     def test_inline_arrow_after_typed_results(self):
         source = """fn next(n:word):word => n +% 1
 pub fn caller x:word -> a b c:word => x, next(x)?, x +% 2

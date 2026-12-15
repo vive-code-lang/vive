@@ -144,7 +144,7 @@ private def fieldList (tokens : List String) (readableOnly := false) : Option (L
     if Source.RecordMembers.isMarker field then
       if field == "read" then readable := true
       continue
-    let [key,ty] := field.splitOn ":" | none
+    let some (key,some ty) := Source.slotField? field | none
     if !readableOnly || readable then shape := shape.push (key,ty)
     readable := false
   return shape.toList
@@ -342,11 +342,12 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
       cases := cases.insert tag fs
     let types := Thunk.mk fun _ => payloadTypes (cases.toList.flatMap Prod.snd)
     return shapes.insert name {parameters := params, layout := .variant cases, constructorDefaults, anchor, forget, duplicate, payloadTypes := types}
-  let some fs := fieldList members.productFields | return shapes
+  let (fields,selectors) := members.product
+  let some fs := fieldList fields | return shapes
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
   let product := ProductFields.ofList fs
   let layout := if kind == "host" then RecordLayout.host name product else .product plainProduct product
-  return shapes.insert name {parameters := params, layout, constructorDefaults, selectors := .ofList members.selectors,
+  return shapes.insert name {parameters := params, layout, constructorDefaults, selectors := .ofList selectors,
                               anchor, forget, duplicate, payloadTypes := Thunk.mk fun _ => payloadTypes fs}
 
 def RecordShapes.add (shapes : RecordShapes) (words : List String) :=

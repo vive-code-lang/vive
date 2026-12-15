@@ -2,6 +2,7 @@
 import ViveProofs.CoreSyntax.Ebnf.Nominal.Payload
 import ViveProofs.CoreSyntax.Physical.Nominal.Cases
 import ViveProofs.CoreSyntax.Physical.Nominal.Vtable
+import ViveProofs.CoreSyntax.Physical.Nominal.Order
 
 /-! Both variant cases and physical callback declarations give a
     sequence of named arms with ordered packed slot arguments. -/
@@ -50,15 +51,16 @@ theorem item (r : Rules g) (n : Header.Name (memberName w)) (slots_ : Slots scop
 
 private theorem methodSlots (r : Rules g) (h : Types.Each (MethodSlot scope loc) (methodFields ws) ss) :
     Written g (many methodSlot) ws := by
-  induction ws using Vive.Frontend.RecordSource.methodFields.induct generalizing ss with
+  rw [Physical.Nominal.modes_order] at h
+  induction ws using Physical.Nominal.modes.induct generalizing ss with
   | case1 w rest ih =>
-    rw [methodFields] at h
+    rw [Physical.Nominal.modes] at h
     cases h with
     | cons slot_ tail =>
       obtain ⟨_,field,_⟩ := slot_
       exact ((Written.lit "edit").present.seq (r.slot field)).more (ih tail)
   | case2 w rest plain ih =>
-    rw [Vive.Frontend.RecordSource.methodFields.eq_2 w rest plain] at h
+    rw [Physical.Nominal.modes.eq_2 w rest plain] at h
     cases h with
     | cons slot_ tail =>
       obtain ⟨_,field,_⟩ := slot_

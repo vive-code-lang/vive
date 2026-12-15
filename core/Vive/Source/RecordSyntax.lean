@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.SourceSlots.Names
 import Vive.Source.TypeGroups
+import Vive.Source.Delimited
 
 /-! The physical syntax shared by nominal declaration admission
     and Surface field projection. -/
@@ -113,26 +114,31 @@ def bare (x : String) (first : Bool) : Bool :=
 
 def isMarker (x : String) := x == "read" || x == "order"
 
-/-- Complete an untyped final group in a product row. Markers can be
-    names once a bare field starts a group. -/
-def defaultGroup (ty : String) (first : Bool) : List String → List String
-  | [] => []
-  | [name] => [if bare name first then name ++ ":" ++ ty else name]
-  | name :: rest => name :: defaultGroup ty (!bare name first) rest
+/-- Scan the preceding names only when the final field can also be
+    a marker or a layout option. -/
+def defaultGroup (ty : String) (first : Bool) (words : List String) : List String :=
+  match words.getLast? with
+  | none => words
+  | some name =>
+    if bare name true || bare name false && !(words.dropLast.foldl (fun start w => !bare w start) first) then
+      words.dropLast ++ [name ++ ":" ++ ty]
+    else words
 
 /-- Keep the original markers before the first field and repeat them
-    before each subsequent field. Neither markers nor names cross a type. -/
-def expand (flags names : List String) : List String → Option (List String)
-  | [] => if names.isEmpty then some [] else none
-  | x :: xs =>
-    if bare x names.isEmpty then expand flags (x :: names) xs
-    else if isMarker x then
-      if names.isEmpty then (expand (x :: flags) [] xs).map (x :: ·) else none
-    else do
-      let ty ← (x.splitOn ":")[1]?
-      let rest ← expand [] [] xs
-      let before := names.reverse.flatMap fun n => (memberName n ++ ":" ++ ty) :: flags.reverse
-      return before ++ x :: rest
+    before each subsequent field. Names, flags and output are reversed. -/
+def expand (flags names words : List String) : Option (List String) :=
+  read flags names words []
+where
+  read (flags names : List String) : List String → List String → Option (List String)
+    | [], rev => if names.isEmpty then some rev.reverse else none
+    | x :: xs, rev =>
+      if bare x names.isEmpty then read flags (x :: names) xs rev
+      else if isMarker x then
+        if names.isEmpty then read (x :: flags) [] xs (x :: rev) else none
+      else do
+        let ty ← (slotField? x false).bind Prod.snd
+        let before := names.flatMap fun n => flags ++ [memberName n ++ ":" ++ ty]
+        read [] [] xs (x :: before ++ rev)
 
 section
 
@@ -141,26 +147,27 @@ attribute [local irreducible] memberName
 
 /-- Separate explicit selections from typed storage, keeping the original
     member list available to the source reader. -/
-def collectSelections : List String → Option (String × List String) →
-    Option (List String × List (String × String))
-  | [], none => some ([], [])
-  | child :: "(" :: rest, none => collectSelections rest (some (child, []))
-  | ")" :: ty :: rest, some (child, keys) => do
-    guard (!keys.isEmpty && ty.startsWith ":")
-    let (fields, paths) ← collectSelections rest none
-    let child := memberName child
-    return ((child ++ ty) :: fields, keys.reverse.map (memberName ·,child) ++ paths)
-  | key :: rest, some (child, keys) => do
-    guard (Identifier.valid (memberName key) true || (key == "*" && keys.isEmpty && rest.head? == some ")"))
-    collectSelections rest (some (child, key :: keys))
-  | word :: rest, none => do
-    let (fields, paths) ← collectSelections rest none
-    return (word :: fields, paths)
-  | [], some _ => none
+def collectSelections (words : List String) (inside : Option (String × List String)) :=
+  read words inside [] []
+where
+  read : List String → Option (String × List String) → List String → List (String × String) →
+      Option (List String × List (String × String))
+    | [], none, fields, paths => some (fields.reverse, paths.reverse)
+    | child :: "(" :: rest, none, fields, paths => read rest (some (child, [])) fields paths
+    | ")" :: ty :: rest, some (child, keys), fields, paths => do
+      guard (!keys.isEmpty && ty.startsWith ":")
+      let child := memberName child
+      read rest none ((child ++ ty) :: fields) (keys.map (memberName ·,child) ++ paths)
+    | key :: rest, some (child, keys), fields, paths => do
+      guard (Identifier.valid (memberName key) true || (key == "*" && keys.isEmpty && rest.head? == some ")"))
+      read rest (some (child, key :: keys)) fields paths
+    | word :: rest, none, fields, paths => read rest none (word :: fields) paths
+    | [], some _, _, _ => none
 
 theorem openSelection (child : String) (rest : List String) :
     collectSelections (child :: "(" :: rest) none = collectSelections rest (some (child,[])) := by
-  rw [collectSelections]
+  rw [collectSelections,collectSelections.read]
+  rfl
 
 end
 
@@ -169,11 +176,15 @@ def selections (words : List String) : List String × List (String × String) :=
 
 def selectors (m : RecordMembers) := (selections m.fields).2
 
-def productFields (m : RecordMembers) : List String :=
-  let fields := (selections m.fields).1
+def product (m : RecordMembers) : List String × List (String × String) :=
+  let selected := selections m.fields
+  let fields := selected.1
   -- Do not reinterpret a malformed disposer clause as a group of fields.
   let clause := fields.head? == some "dispose" && fields[1]?.any (["c","via","clobbers_fp"].contains ·)
-  if !clause && fields.any (bare · true) then (expand [] [] fields).getD fields else fields
+  let slots := if !clause && fields.any (bare · true) then (expand [] [] fields).getD fields else fields
+  (slots,selected.2)
+
+def productFields (m : RecordMembers) := m.product.1
 
 end RecordMembers
 

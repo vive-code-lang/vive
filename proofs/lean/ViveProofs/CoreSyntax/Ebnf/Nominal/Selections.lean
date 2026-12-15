@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Nominal.Words
+import ViveProofs.CoreSyntax.Physical.Nominal.Order
 
 /-! Restore the authored child selections when deriving product fields. -/
 namespace ViveProofs.CoreSyntax.Ebnf.Nominal.Rules
@@ -78,13 +79,14 @@ private def names (ws : List String) : Option (String × List String) → Prop
 private theorem collect (r : Rules g) (valid : names ws state)
     (out : RecordMembers.collectSelections ws state = some result) :
     Spelling g result.1 (opened state ++ ws) := by
-  induction ws, state using Vive.Source.RecordMembers.collectSelections.induct generalizing result with
+  rw [Physical.Nominal.selection_order] at out
+  induction ws, state using Physical.Nominal.fieldChoices.induct generalizing result with
   | case1 => cases out; exact .nil
   | case2 child rest ih =>
-    rw [RecordMembers.openSelection] at out
+    rw [Physical.Nominal.fieldChoices] at out
     exact ih (by simp [names]) out
   | case3 ty rest child keys ih =>
-    rw [RecordMembers.collectSelections] at out
+    rw [Physical.Nominal.fieldChoices] at out
     obtain ⟨_,guarded,tail⟩ := Option.bind_eq_some.mp out
     obtain ⟨⟨xs,paths⟩,read,done⟩ := Option.bind_eq_some.mp tail
     cases done
@@ -102,7 +104,7 @@ private theorem collect (r : Rules g) (valid : names ws state)
     have seq := Spelling.cons (fun h => (h colon).elim) (fun h => group h) (ih (by trivial) read)
     simpa [opened,List.append_assoc] using seq
   | case4 key rest child keys _ ih =>
-    rw [RecordMembers.collectSelections] at out <;> try assumption
+    rw [Physical.Nominal.fieldChoices] at out <;> try assumption
     obtain ⟨_,guarded,tail⟩ := Option.bind_eq_some.mp out
     simp [guard] at guarded
     have valid' : names rest (some (child,key::keys)) := by
@@ -116,7 +118,7 @@ private theorem collect (r : Rules g) (valid : names ws state)
         · exact .inr (List.forall_mem_cons.mpr ⟨(Grammar.Lexical.name_iff _ true).mp good,known⟩)
     simpa [opened,List.append_assoc] using ih valid' tail
   | case5 word rest _ ih =>
-    rw [RecordMembers.collectSelections] at out <;> try assumption
+    rw [Physical.Nominal.fieldChoices] at out <;> try assumption
     obtain ⟨⟨xs,paths⟩,read,done⟩ := Option.bind_eq_some.mp out
     cases done
     exact plain r (ih valid read) word

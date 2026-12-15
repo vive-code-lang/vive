@@ -5,6 +5,7 @@ import ViveProofs.CoreSyntax.Physical.Nominal.Attributes
 import ViveProofs.CoreSyntax.Physical.Nominal.Cases
 import ViveProofs.CoreSyntax.Physical.Nominal.Product
 import ViveProofs.CoreSyntax.Physical.Nominal.Vtable
+import ViveProofs.CoreSyntax.Physical.Nominal.Order
 
 /-! The three complete nominal forms produce a callback table,
     a tagged sum or a product from the resolved lexical members. -/
@@ -21,19 +22,6 @@ private theorem typed {slot : String} (ann : (slot.splitOn ":")[1]? = some ty) :
   have whole : slot.splitOn ":" = [slot] := (Text.splitOn_one slot ':').mpr ⟨rfl,no⟩
   simp [whole] at ann
 
-/-- A default completes a trailing group exactly as its explicit annotation
-    would. The previous words determine whether a marker denotes a field. -/
-theorem defaultGroup (prior : List String) (first : Bool) :
-    RecordMembers.defaultGroup ty first (prior ++ [last]) = prior ++
-      [if RecordMembers.bare last (prior.foldl (fun a n => !RecordMembers.bare n a) first)
-        then last ++ ":" ++ ty else last] := by
-  induction prior generalizing first with
-  | nil => rfl
-  | cons n ns ih =>
-    simp only [List.cons_append, List.foldl_cons]
-    rw [← ih]
-    cases ns <;> rfl
-
 theorem explicitGroup (prior : List String) {last : String} (ann : (last.splitOn ":")[1]? = some explicitType) :
     RecordMembers.defaultGroup ty first (prior ++ [last]) = prior ++ [last] := by
   rw [defaultGroup, if_neg (typed ann)]
@@ -46,15 +34,16 @@ theorem orderedGroup (names : List String) (bare : ∀ n ∈ names, RecordMember
     (annotation : (slot.splitOn ":")[1]? = some ty) (tail : RecordMembers.expand [] [] rest = some ys) :
     RecordMembers.expand flags pending (names ++ slot :: rest) =
       some ((pending.reverse ++ names).flatMap (fun n => (memberName n ++ ":" ++ ty) :: flags.reverse) ++ slot :: ys) := by
+  rw [groups_order] at tail ⊢
   induction names generalizing pending with
   | nil =>
-    simp [RecordMembers.expand,typed annotation,ordinary,annotation,tail]
+    simp [groups,typed annotation,ordinary,annotation,tail]
   | cons n ns ih =>
     have name : RecordMembers.bare n pending.isEmpty := by
       cases h : pending.isEmpty
       · exact bare n (.head _)
       · exact first h n (by simp)
-    simp only [List.cons_append,RecordMembers.expand,if_pos name]
+    simp only [List.cons_append,groups,if_pos name]
     simpa [List.append_assoc] using ih (fun x mem => bare x (.tail _ mem)) (pending := n::pending) (by simp)
 
 /-- A selected group removes exactly its parenthesized names from the
@@ -62,14 +51,14 @@ theorem orderedGroup (names : List String) (bare : ∀ n ∈ names, RecordMember
 private theorem scanKeys (names : List String)
     (valid : ∀ n ∈ names, Vive.Identifier.valid (memberName n) true)
     (notEnd : ∀ n ∈ names, n ≠ ")") :
-    RecordMembers.collectSelections (names ++ ")" :: ty :: rest) (some (child,prior)) =
-      RecordMembers.collectSelections (")" :: ty :: rest) (some (child,names.reverse ++ prior)) := by
+    fieldChoices (names ++ ")" :: ty :: rest) (some (child,prior)) =
+      fieldChoices (")" :: ty :: rest) (some (child,names.reverse ++ prior)) := by
   induction names generalizing prior with
   | nil => rfl
   | cons n names ih =>
     have key := valid n (.head _)
     have keep := notEnd n (.head _)
-    simp [RecordMembers.collectSelections, guard, key, keep, List.append_assoc,
+    simp [fieldChoices, guard, key, keep, List.append_assoc,
       ih (fun x h => valid x (.tail _ h)) (fun x h => notEnd x (.tail _ h))]
 
 theorem selectedGroup (names : List String) (present : names ≠ [])
@@ -82,19 +71,21 @@ theorem selectedGroup (names : List String) (present : names ≠ [])
     intro eq; subst n
     have no : Vive.Identifier.valid (memberName ")") true = false := by decide
     simpa [no] using valid ")" h
-  simp [RecordMembers.selections,RecordMembers.collectSelections,guard,scanKeys names valid notEnd,tail,annotated,present]
+  rw [selection_order] at tail
+  simp [RecordMembers.selections,selection_order,fieldChoices,guard,scanKeys names valid notEnd,tail,annotated,present]
 
 theorem selectedAll (annotated : ty.startsWith ":" = true)
     (tail : RecordMembers.collectSelections rest none = some (storage, selections)) :
     RecordMembers.selections (child :: "(" :: "*" :: ")" :: ty :: rest) =
       ((memberName child ++ ty) :: storage, ("*",memberName child) :: selections) := by
   have star : memberName "*" = "*" := by decide
-  simp [RecordMembers.selections,RecordMembers.collectSelections,guard,tail,annotated,star]
+  rw [selection_order] at tail
+  simp [RecordMembers.selections,selection_order,fieldChoices,guard,tail,annotated,star]
 
 theorem sameStorage (a b : RecordMembers)
     (same : (RecordMembers.selections a.fields).1 = (RecordMembers.selections b.fields).1) :
     a.productFields = b.productFields := by
-  simp only [RecordMembers.productFields,same]
+  simp only [RecordMembers.productFields,RecordMembers.product,same]
 
 def Child (records : List Record) (parent : Record) (part : String) (value : Record) :=
   ∃ child ∈ parent.fields, child.name = part ∧ ∃ ty args, child.ty = .named ty args ∧

@@ -15,16 +15,19 @@ open Rows (Cursor Row foldWords)
 /-- Attach an initializer to its field group, whether adjacent or spaced. -/
 private def initializedFields (words : List String) (ty? : Option String) : List String :=
   if !words.any (·.contains '=') then words else
-    join (words.flatMap fun w => ((w.replace "=" " = ").splitOn " ").filter (!·.isEmpty))
+    join (words.flatMap split) []
 where
+  split (w : String) :=
+    let parts := (w.splitOn "=").map (·.splitOn " ")
+    (List.intercalate ["="] parts).filter (!·.isEmpty)
   field (name val : String) :=
     let name := if name.contains ':' || name.startsWith ".." then name else ty?.elim name fun ty => name ++ ":" ++ ty
     name ++ "=" ++ val
-  join : List String → List String
-    | key :: "=" :: "-" :: val :: rest => field key ("-" ++ val) :: join rest
-    | key :: "=" :: val :: rest => field key val :: join rest
-    | key :: rest => key :: join rest
-    | [] => []
+  join : List String → List String → List String
+    | key :: "=" :: "-" :: val :: rest, rev => join rest (field key ("-" ++ val) :: rev)
+    | key :: "=" :: val :: rest, rev => join rest (field key val :: rev)
+    | key :: rest, rev => join rest (key :: rev)
+    | [], rev => rev.reverse
 
 private def integerLiteral? (val : String) : Option Int := do
   let neg := val.startsWith "-"

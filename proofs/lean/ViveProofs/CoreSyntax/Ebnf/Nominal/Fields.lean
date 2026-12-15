@@ -60,16 +60,17 @@ private theorem expanded (r : Rules g) (ws : List String) (src : Spelling g ws o
     (out : RecordMembers.expand flags_ ns ws = some ys)
     (h : Fields scope raw ys flags_ fs rs) :
     Written g (many (ref "record-field")) (flags_.reverse ++ ns.reverse ++ original) := by
+  rw [Physical.Nominal.groups_order] at out
   induction ws generalizing ns flags_ fs rs ys original with
   | nil =>
-    simp [RecordMembers.expand] at out
+    simp [Physical.Nominal.groups] at out
     obtain ⟨rfl,rfl⟩ := out
     cases h; cases src
     exact Written.nil
   | cons x ws ih =>
     cases src
     rename_i single slot remaining
-    rw [RecordMembers.expand] at out
+    rw [Physical.Nominal.groups] at out
     split at out
     · rename_i bare
       have ok := (Grammar.Lexical.name_iff _ _).mp (Bool.and_eq_true_iff.mp bare).1
@@ -103,7 +104,7 @@ private theorem expanded (r : Rules g) (ws : List String) (src : Spelling g ws o
 theorem members (r : Rules g) {m : RecordMembers} (h : Fields scope raw m.productFields [] fs rs) :
     Written g (many (ref "record-field")) m.fields := by
   have src := r.selections m.fields
-  simp only [RecordMembers.productFields] at h
+  simp only [RecordMembers.productFields,RecordMembers.product] at h
   split at h
   · cases e : RecordMembers.expand [] [] (RecordMembers.selections m.fields).1 with
     | none => rw [e] at h; exact sequence r h src (.inl rfl)

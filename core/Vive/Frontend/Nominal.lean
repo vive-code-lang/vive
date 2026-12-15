@@ -41,10 +41,12 @@ def RecordSource.header (origin : String) (ln : RecordHeader) : Result RecordSou
 
 namespace RecordSource
 
-def methodFields : List String → List (Bool × String)
-  | "edit" :: field :: rest => (true,field) :: methodFields rest
-  | field :: rest => (false,field) :: methodFields rest
-  | [] => []
+def methodFields (words : List String) := read words []
+where
+  read : List String → List (Bool × String) → List (Bool × String)
+    | "edit" :: field :: rest, rev => read rest ((true,field) :: rev)
+    | field :: rest, rev => read rest ((false,field) :: rev)
+    | [], rev => rev.reverse
 
 def methodSlot (resolve : Resolve) (location : String) (field : Bool × String) : Result (Ty × MethodMode) := do
   let s ← slot resolve [] location field.2
@@ -120,14 +122,15 @@ where
   gather : List String → List String → Array Field → Array String → Result (List Field × List String)
     | [], [], fields, readable => pure (fields.toList,readable.toList)
     | [], mark :: _, _, _ => throw s!"'{mark}' must precede a field"
-    | token :: rest, markers, fields, readable => do
+    | token :: rest, markers, fields, readable =>
       if isMarker token then
         if markers.contains token then throw s!"'{token}' must precede a field"
-        return ← gather rest (token :: markers) fields readable
-      let s ← readField resolve r token
-      let fields := fields.push {s.toField with isOrderField := markers.contains "order"}
-      let readable := if markers.contains "read" then readable.push s.name else readable
-      gather rest [] fields readable
+        else gather rest (token :: markers) fields readable
+      else do
+        let s ← readField resolve r token
+        let fields := fields.push {s.toField with isOrderField := markers.contains "order"}
+        let readable := if markers.contains "read" then readable.push s.name else readable
+        gather rest [] fields readable
 
 def product (r : RecordSource) (m : Vive.Source.RecordMembers) (a : Attributes)
     (fields : List Field) (readable : List String) : Record :=
