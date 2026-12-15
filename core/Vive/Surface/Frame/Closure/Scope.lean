@@ -125,13 +125,15 @@ private def shadows (h : Logical.Header) (roles : List (String × String)) : Lis
   if roles.isEmpty then [] else
   let formals : Std.HashMap String Source.Formal :=
     h.declaration.procedure.get!.frame.formals.foldr (fun f slots => slots.insert f.name f) {}
+  let fields := h.inputs.foldr (init := Std.HashMap.emptyWithCapacity) fun p m =>
+    match p.inputPath with
+    | [] => m
+    | root :: _ => m.insert root (p :: m.getD root [])
   roles.flatMap fun (key,role) =>
     if let some f := formals[role]? then
       [(key,⟨f.type.getD "word",SourceSlots.operandName role,[],[]⟩)]
-    else h.inputs.filterMap fun p => do
-      let root :: path := p.inputPath | none
-      guard (root == role)
-      return (".".intercalate (key :: path),⟨p.ty,SourceSlots.operandName p.name,[],[]⟩)
+    else (fields.getD role []).map fun p =>
+      (".".intercalate (key :: p.inputPath.tail),⟨p.ty,SourceSlots.operandName p.name,[],[]⟩)
 
 /-- The editor yields a named role into the enclosing lexical place. -/
 def editorPlace (aliases : List (String × NamedPlace)) (f : Source.Formal) : String :=
