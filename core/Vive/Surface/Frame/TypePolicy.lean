@@ -31,10 +31,10 @@ def deferred (lookup : TypeLookup) : TypeLookup :=
   {lookup with name? := fun site n => lookup site n <|> TypeNames.variable? n}
 
 /-- Lexical role declarations cannot take a type implicitly from a later consumer. -/
-def sharedTypes (types : TypeNames) (route : TypeLookup) : TypeLookup :=
+def sharedTypes (known : String → Bool) (route : TypeLookup) : TypeLookup :=
   {route with name? := fun site n => do
     let key ← route site n
-    guard (key != n || Core.reservedTypeName n || types.bindings.contains n || (!Identifier.valid n true && !n.contains '.'))
+    guard (key != n || Core.reservedTypeName n || known n || (!Identifier.valid n true && !n.contains '.'))
     return key}
 
 namespace Logical

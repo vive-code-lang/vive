@@ -64,7 +64,7 @@ theorem opened (ctx : Headers.Context) (s : Headers.Scope) (r : Rows.Row)
     (header : Bodies.isNamespace r.slice) (ok : ctx.ordinary s r = .ok next_) :
     next_.parents = s.toSettings :: s.parents ∧
     next_.arithmetic = (GroupBoundary.at ctx.sites r.number).mode s.arithmetic ∧
-    ctx.toHeaderBindings.enter (GroupBoundary.at ctx.sites r.number) s.defaults = .ok next_.defaults := by
+    ctx.toHeaderBindings.enter (GroupBoundary.at ctx.sites r.number) s.defaults ctx.path = .ok next_.defaults := by
   have n : RowHead.firstByte r.slice = ascii 'n' := by
     apply Decidable.byContradiction; intro ne
     simp [Bodies.isNamespace,RowHead.startsWord,RowHead.dropPrefix?,ne,
@@ -84,7 +84,7 @@ theorem opened (ctx : Headers.Context) (s : Headers.Scope) (r : Rows.Row)
 /-- The caller's defaults and edit permissions cannot affect a copy.
     Separately named input groups remain available for explicit splices. -/
 theorem family_roles (b : HeaderBindings) (d e : Vive.Surface.Frame.PlaceTypes) (sameGroups : d.groups = e.groups) :
-    b.enter (.family mode path roles) d = b.enter (.family mode path roles) e := by
+    b.enter (.family mode path roles) d file = b.enter (.family mode path roles) e file := by
   simp only [HeaderBindings.enter,sameGroups]
 
 /-- At the matching dedent all lexical settings return, including

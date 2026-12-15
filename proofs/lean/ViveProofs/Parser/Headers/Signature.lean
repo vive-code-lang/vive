@@ -312,17 +312,17 @@ theorem nominal_capture (env : TypeNames) (known : env.lookup? name = some key)
 
 /-- An ordinary shared name with no lexical declaration cannot be
     supplied implicitly by a later procedure's binder. -/
-theorem role_missing (env : TypeNames) (resolve : Vive.Surface.TypeLookup) (site : Site)
+theorem role_missing (known : String → Bool) (resolve : Vive.Surface.TypeLookup) (site : Site)
     (ordinary : Vive.Core.reservedTypeName n = false) (valid : Vive.Identifier.valid n true)
-    (absent : env.bindings.contains n = false) (literal : resolve site n = some n) :
-    Vive.Surface.Frame.sharedTypes env resolve site n = none := by
+    (absent : known n = false) (literal : resolve site n = some n) :
+    Vive.Surface.Frame.sharedTypes known resolve site n = none := by
   simp [Vive.Surface.Frame.sharedTypes,guard,literal,ordinary,valid,absent]
 
 /-- An explicit binder at its own origin always wins over lexical additions. -/
 theorem role_bound (s : Vive.Surface.Cursor) (resolve : Vive.Surface.TypeLookup)
-    (env : TypeNames) (params : List Vive.Surface.Token) (decl : Vive.Surface.Token) (site : Site)
+    (known : String → Bool) (params : List Vive.Surface.Token) (decl : Vive.Surface.Token) (site : Site)
     (found : params.find? (·.text == n) = some decl) (origin : resolve.parameter decl.toSite site n = some n) :
-    let source := {s with typeName? := some (Vive.Surface.Frame.sharedTypes env resolve)}
+    let source := {s with typeName? := some (Vive.Surface.Frame.sharedTypes known resolve)}
     (Vive.Surface.Frame.Logical.roleCursor params source).typeName?.bind (fun r => r site n) =
       some (Vive.Core.TypeExpr.parameterPrefix ++ n) := by
   have present : params.isEmpty = false := by cases params <;> simp_all

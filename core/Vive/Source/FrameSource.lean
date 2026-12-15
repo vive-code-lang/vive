@@ -36,15 +36,16 @@ instance : Inhabited HeaderBindings := ⟨{}⟩
 
 instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
 
-def HeaderBindings.roleTypes (b : HeaderBindings) :=
+def HeaderBindings.roleTypes (b : HeaderBindings) (declared : String → Bool := fun _ => false) :=
   let route := b.typeName?.getD (Surface.Frame.Dimension.lookup b.types fun _ n => some n)
-  some (Surface.Frame.sharedTypes b.types route)
+  let known := if b.types.bindings.isEmpty && b.inputs?.isNone then declared else b.types.bindings.contains
+  some (Surface.Frame.sharedTypes known route)
 
 private def HeaderBindings.declaredRoles (b : HeaderBindings) (path : String)
     (roles : Surface.Frame.RoleDirectives) : Except String Surface.Frame.PlaceTypes := do
   let defining := b.providers path
   let resolve := Surface.Frame.Dimension.declared (b.books path) fun _ name => defining.literal? b.types name
-  let typeName? := some (Surface.Frame.sharedTypes defining resolve)
+  let typeName? := some (Surface.Frame.sharedTypes defining.bindings.contains resolve)
   let mut defaults : Surface.Frame.PlaceTypes := {}
   for (line,text) in roles do
     let tokens ← Surface.lex path text line
@@ -62,23 +63,33 @@ def signatureOrigin? (sites : Array Surface.Frame.RowOrigin) (family? : Option (
     guard (sibling.file != some owner.file || sibling.instance? != owner.instance?)
   return origin
 
-def HeaderBindings.issuer? (b : HeaderBindings) (family? : Option (String × Nat)) :
+def HeaderBindings.issuer? (b : HeaderBindings) (family? : Option (String × Nat)) (path : String) :
     Option Surface.Frame.IssuedSignatures := do
-  guard (!b.sites.isEmpty || b.inputs?.isSome)
-  let lookup? := (b.inputs?.map InputTemplates.signature?).getD (fun _ _ => none)
-  return ⟨signatureOrigin? b.sites family?,lookup?⟩
+  let origin? := signatureOrigin? b.sites family?
+  if let some inputs := b.inputs? then return ⟨origin?,inputs.signature?⟩
+  guard (!b.sites.isEmpty)
+  -- Standalone text has no import index. Its local table already holds
+  -- the defaults of signatures declared before this template.
+  let route := fun name candidate => do
+    let origin ← origin? name candidate
+    if path == origin.1 then
+      if let some site := candidate.bind fun s => b.sites[s.sourceLine-1]? then
+        let line := site.instance?.elim site.number (·.line)
+        guard (line+1 >= origin.2)
+    return origin
+  return ⟨route,fun _ _ => none⟩
 
 /-- The definition owns omitted types and edit permissions. Ordinary
     nested groups inherit them and may shadow each role once. -/
 def HeaderBindings.enter (b : HeaderBindings) (group : Surface.Frame.GroupBoundary)
-    (outer : Surface.Frame.PlaceTypes) : Except String Surface.Frame.PlaceTypes := do
+    (outer : Surface.Frame.PlaceTypes) (path := "<source>") : Except String Surface.Frame.PlaceTypes := do
   let .family _ origin roles := group | return outer.enter
   let defaults ← if roles.isEmpty then pure {} else match b.roles.get[origin]? with
     | some saved => saved
     | none => b.declaredRoles origin.1 roles
   -- Provider keys are already qualified. A selected role can still name
   -- a declaration in the file receiving this instance.
-  return {defaults with groups := outer.groups,issuer? := b.issuer? (some origin),lexical? := b.typeName?,nominals := b.types.bindings}
+  return {defaults with groups := outer.groups,issuer? := b.issuer? (some origin) path,lexical? := b.typeName?,nominals := b.types.bindings}
 
 /-- A spread selects a catalog where its name was supplied. A generated
     sibling is in the current file even when its name is template text. -/

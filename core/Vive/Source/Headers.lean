@@ -69,7 +69,7 @@ structure State where
   interfaces : Bodies.Interfaces := {}
 
 def Context.initial (ctx : Context) : State :=
-  let defaults : Frame.PlaceTypes := {groups := (ctx.inputs?.map (·.reader)).getD {},issuer? := ctx.issuer? none,lexical? := ctx.typeName?,nominals := ctx.types.bindings}
+  let defaults : Frame.PlaceTypes := {groups := (ctx.inputs?.map (·.reader)).getD {},issuer? := ctx.issuer? none ctx.path,lexical? := ctx.typeName?,nominals := ctx.types.bindings}
   {scope := {defaults}}
 
 def State.register (s : State) (r : Row) : Entry → State × Rows.Extent
@@ -334,7 +334,7 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) :=
 
 def Context.signature (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Nat) := do
   let ts ← ctx.tokens r
-  let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts ctx.toHeaderBindings.roleTypes
+  let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts (ctx.toHeaderBindings.roleTypes s.calls.knowsType)
   return ({s with signatures := hdr.signatures,defaults := hdr.defaults},ts.back!.line-r.number)
 
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
@@ -347,7 +347,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
   if isNamespace slice then
     let qualifier := s.qualifier ++ (← namespacePrefix ctx.path r.number slice)
     let group := Frame.GroupBoundary.at ctx.sites r.number
-    let defaults ← ctx.toHeaderBindings.enter group s.defaults
+    let defaults ← ctx.toHeaderBindings.enter group s.defaults ctx.path
     return {s with qualifier,defaults,arithmetic := group.mode s.arithmetic,arithmeticHere := false,parents := s.toSettings :: s.parents}
   if Bodies.isNamespaceEnd slice then
     unless (Frame.GroupBoundary.at ctx.sites r.number).closes do
@@ -366,7 +366,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.methods := ← LocalNames.select (ctx.line r) s.calls.methods}
   if isPlaceDeclaration slice then
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
-      {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.toHeaderBindings.roleTypes}
+      {path := ctx.path,tokens := ← ctx.tokens r,typeName? := (ctx.toHeaderBindings.roleTypes s.calls.knowsType)}
     return {s with defaults}
   return s
 

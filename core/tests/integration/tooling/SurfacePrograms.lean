@@ -12,6 +12,17 @@ import Vive.Core.Typing
 
 open Vive Core Compiler.Correspondence
 
+private def workerSource (earlier : Bool) :=
+  let signature := "signature Input(v(..):Cell)\n"
+  let template := "fragment Pick syntax i\n  f := fn(..Input):word => i\n  return f(Cell(1))?\n"
+  "record Cell i:word derive copy forget\n" ++
+    (if earlier then signature ++ template else template ++ signature) ++
+    "pub fn run():word\n  expand Pick 40\n"
+
+#guard (Compiler.fromSource (workerSource true)).isOk
+#guard !(Compiler.fromSource (workerSource false)).isOk
+
+
 -- The parenthesized right operand of a shift follows a single
 -- comparison opener. Both operators belong to the expression.
 #guard (Source.parse "fn less(x:word, y:word, z:word) -> r:bool

@@ -4909,6 +4909,9 @@ The same rule covers expression workers, inherited inputs and results,
 group qualifiers, opened fields and indexed edits. Call labels keep
 their declared spelling.
 
+Declare a literal signature before the family or fragment using it.
+In an in-memory module the signature can use earlier nominal types.
+
 Given `signature Args(i:word)`, `fn(..Args):word` in `static for i in [40]`
 reads its argument with `i` and the column with `{i}`. This applies to
 declaration and procedure rows, family inputs and fragment arguments.
