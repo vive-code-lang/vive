@@ -69,9 +69,9 @@ structure ExpandedSource where
 
 def ExpandedSource.expansion? (s : ExpandedSource) := s.expansion.get.toOption.join
 
-private def expand (file source : String) (families : Surface.Frame.TemplateScope)
+private def expand (providers : Surface.Frame.Collection.Providers) (file source : String) (families : Surface.Frame.TemplateScope)
     (codes : Surface.Frame.Codes) : ExpandedSource :=
-  ⟨file,source,codes,Thunk.mk fun _ => expandFrame (some file) source families codes⟩
+  ⟨file,source,codes,Thunk.mk fun _ => expandFrame (some file) source families codes providers⟩
 
 structure ExpandedFiles where
   files : Files
@@ -139,7 +139,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
         let some src := pending[file]? | continue
         let visible := bound.expansionIndex index generated file
         let codes := bound.headerCatalog visible file
-        let input := expand file src (templates file) codes
+        let input := expand files.providers file src (templates file) codes
         prepared := prepared.insert file input
         if let some e := input.expansion? then changes := changes.push (file,e,LocalNames.inventory e.source)
       if changes.isEmpty then continue
@@ -164,7 +164,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
     | some input => input
     | none =>
       let visible := bound.expansionIndex index generated file
-      expand file src (templates file) (bound.headerCatalog visible file)
+      expand files.providers file src (templates file) (bound.headerCatalog visible file)
   return ⟨bound,sources,index,issued⟩
 
 def ExpandedFiles.codes (expanded : ExpandedFiles) (file : String) :=

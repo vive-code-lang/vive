@@ -276,11 +276,44 @@ def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : S
   if s.pos < lines.size then run path lines hidden (← visit path lines hidden s) else return s.families
 partial_fixpoint
 
+/-- Discovery and local expansion read the same provider. -/
+structure Document where
+  lines : Array String
+  hidden : Std.HashSet Nat
+  definitions : Thunk (Except String DeclarationFamilies)
+
+def document (path source : String) : Document :=
+  let lines := Source.Comments.templateRows source
+  let hidden := Source.Comments.templateMask lines
+  ⟨lines,hidden,Thunk.mk fun _ => run path lines hidden⟩
+
+abbrev Providers := Std.DHashMap String fun path => (src : String) × {d // d = document path src}
+
+/-- A replacement under the same path gets its own input and mask. -/
+def Providers.read (_ : Providers) (path source : String) := document path source
+
+private def saved (docs : Providers) (path source : String) : Document :=
+  match docs.get? path with
+  | some ⟨src,d⟩ => if src = source then d.val else document path source
+  | none => document path source
+
+@[csimp] private theorem read_eq : Providers.read = saved := by
+  funext docs path source
+  unfold Providers.read saved
+  cases docs.get? path with
+  | none => rfl
+  | some p =>
+    obtain ⟨src,d⟩ := p
+    simp only
+    split
+    · subst source
+      exact d.property.symm
+    · rfl
+
 /-- Local definitions shadow the importing environment. -/
-def scope (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (imports : TemplateScope) :
-    Except String TemplateScope := do
-  if lines.any (fun line => FamilyDirective.defines line.toSubstring) then
-    return imports.extend (← run path lines hidden)
+def Document.scope (d : Document) (imports : TemplateScope) : Except String TemplateScope := do
+  if d.lines.any (fun line => FamilyDirective.defines line.toSubstring) then
+    return imports.extend (← d.definitions.get)
   else return imports
 
 end Collection
@@ -288,7 +321,6 @@ end Collection
 /-- A declaration family contributes code only when instantiated in a module.
     Its parameters occupy complete symbols or explicit name interpolations. -/
 def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
-  let input := Source.Comments.templateRows source
-  Collection.run path input (Source.Comments.templateMask input)
+  (Collection.document path source).definitions.get
 
 end Vive.Surface.Frame

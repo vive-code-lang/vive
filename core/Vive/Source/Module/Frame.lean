@@ -29,9 +29,10 @@ def needsFrameImports (s : String) : Bool := Rows.any s fun row =>
     Headers.annotatedOperands row || familyHead row
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.TemplateScope := {})
-    (codes : Surface.Frame.Codes := {}) : Except String (Option Surface.Frame.Expansion) :=
+    (codes : Surface.Frame.Codes := {}) (providers : Surface.Frame.Collection.Providers := {}) :
+    Except String (Option Surface.Frame.Expansion) :=
   if Rows.any source familyHead then do
-    let expanded ← Surface.Frame.expandFamilies (file.getD "<source>") source families codes
+    let expanded ← Surface.Frame.expandFamilies (file.getD "<source>") source families codes providers
     let localFamilyFile := file.filter fun path => !families.direct.fold (fun conflict _ family => conflict || family.file == path) false
     return expanded.map fun e => {e with localFamilyFile}
   else pure none

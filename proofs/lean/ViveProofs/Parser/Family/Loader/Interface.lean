@@ -39,7 +39,10 @@ theorem inventory (ok : Files.bindFileNames files symbol = .ok linked) (source_ 
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,read,ok⟩ := bind_ok ok
   obtain ⟨_,_,_,rfl⟩ := Diagnostics.Captured.published_data ok
-  exact ⟨read,rfl,rfl⟩
+  refine ⟨?_,rfl,rfl⟩
+  change files.discoverFamilies.map Prod.fst = _
+  rw [read]
+  rfl
 
 theorem planned (ok : Files.planHeaders files keys templates codes types symbol = .ok plan)
     (start : Books codes) : ∀ x ∈ plan.sources, SourceRead files plan.templates x := by

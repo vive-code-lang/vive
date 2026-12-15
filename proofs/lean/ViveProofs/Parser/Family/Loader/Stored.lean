@@ -37,7 +37,7 @@ private theorem selected (backed : SourceBacked files)
   have source_ := planned built Lines.Projection.init i member
   let table : Snapshot := ⟨linked.names,linked.families,i.codes⟩
   refine ⟨table,i.source,plan.bindings i.file,?_,text ▸ source_.present,?_,source_.books⟩
-  · unfold Files.availableFamilies at known ⊢
+  · unfold Files.availableFamilies Files.discoverFamilies at known ⊢
     rw [text] at known
     exact known
   have env : plan.templates i.file = table.imports files i.file := by

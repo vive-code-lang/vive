@@ -39,6 +39,7 @@ structure Files where
   exports : ExportIndex := {}
   importPlan : ImportPlan := {}
   families : FamilyMap := {}
+  providers : Surface.Frame.Collection.Providers := {}
   /-- Private definition scopes of templates supplied by package images. -/
   templateBindings : ExportIndex := {}
   preparedFrames : Std.HashMap String FrameSource := {}
@@ -242,11 +243,20 @@ def Files.dataExports (files : Files) (symbols : FileSymbols)
     if d.exported then public_ := {public_ with templates := public_.templates.insert n target}
   return (own,public_)
 
+abbrev FamilyInventory := FamilyMap × Surface.Frame.Collection.Providers
+
+def FamilyInventory.read (available : FamilyInventory) (input : String × String) : Except String FamilyInventory := do
+  let (file,src) := input
+  if Rows.any src Surface.Frame.FamilyDirective.defines then
+    let doc := Surface.Frame.Collection.document file src
+    let defs ← doc.definitions.get
+    return (available.1.insert file defs,available.2.insert file ⟨src,doc,rfl⟩)
+  else return available
+
+def Files.discoverFamilies (files : Files) := files.texts.foldlM FamilyInventory.read ({},{})
+
 def Files.availableFamilies (files : Files) : Except String FamilyMap :=
-  files.texts.foldlM (init := {}) fun available (file,src) => do
-    if Rows.any src Surface.Frame.FamilyDirective.defines then
-      return available.insert file (← Surface.Frame.declarationFamilies file src)
-    else return available
+  files.discoverFamilies.map Prod.fst
 
 def Files.bindData (files : Files) (symbols : FileSymbols)
     (changes : Array (String × LocalNames.Inventory)) : Except String Files := do
@@ -263,9 +273,9 @@ def Files.bindFileNames (files : Files)
     (symbols : FileSymbols := files.symbolsFor) : Except String Files := do
   if !files.names.isEmpty then return files
   let importPlan ← files.planImports
-  let families ← files.availableFamilies
+  let defs ← files.discoverFamilies
   let inventories := files.texts.toArray.map fun (file,src) => (file,LocalNames.inventory src)
-  ({files with importPlan,families,inventories} : Files).bindData symbols inventories
+  ({files with importPlan,families := defs.1,providers := defs.2,inventories} : Files).bindData symbols inventories
 
 abbrev ImportComponents := List (List Nat)
 

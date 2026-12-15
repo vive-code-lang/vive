@@ -34,7 +34,7 @@ theorem own_of_origin (h : Origin file src key d) : Own src := by
   exact ⟨lines,_,input,Array.getElem_mem pub.live,tag⟩
 
 def prepare (file src : String) (imports : TemplateScope) :=
-  Vive.Surface.Frame.Collection.scope file (templateRows src) (templateMask (templateRows src)) imports
+  (Vive.Surface.Frame.Collection.document file src).scope imports
 
 inductive Layers (file src : String) (imports : TemplateScope) : TemplateScope → Prop
   | imported (no : ¬Own src) : Layers file src imports imports
@@ -42,7 +42,8 @@ inductive Layers (file src : String) (imports : TemplateScope) : TemplateScope �
 
 theorem layers_iff : prepare file src deps = .ok env ↔ Layers file src deps env := by
   classical
-  unfold prepare Vive.Surface.Frame.Collection.scope
+  unfold prepare Vive.Surface.Frame.Collection.Document.scope Vive.Surface.Frame.Collection.document
+  dsimp only
   simp only [own_iff]
   by_cases own : Own src
   · rw [if_pos own]
@@ -79,7 +80,8 @@ theorem Layers.lookup (h : Layers file src deps env) :
     simp only [Prefer,Empty,Collection.lookup_iff read]
 
 theorem checked (file src imports) : Total.Result file (prepare file src imports) := by
-  unfold prepare Vive.Surface.Frame.Collection.scope
+  unfold prepare Vive.Surface.Frame.Collection.Document.scope Vive.Surface.Frame.Collection.document
+  dsimp only
   split
   · exact (Collection.checked {}).bind (by intros; trivial)
   · trivial

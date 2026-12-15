@@ -6,7 +6,7 @@ import Vive.Source.Module.Files
     physical rows include a definition keyword. When paths repeat,
     the last participating source provides the retained table. -/
 namespace ViveProofs.Parser.Family
-open Vive.Source (Files FamilyMap)
+open Vive.Source (Files FamilyInventory)
 open Vive.Source.Rows renaming Row → SourceRow
 open Vive.Surface.Frame (declarationFamilies DeclarationFamilies)
 open Vive.Surface.Frame.FamilyDirective (defines)
@@ -45,19 +45,16 @@ theorem participates_iff : Vive.Source.Rows.any src defines ↔ Participates src
 def Provider (key : String) (pair : String × String) (fs : DeclarationFamilies) :=
   pair.1 = key ∧ Participates pair.2 ∧ Collected key pair.2 fs
 
-private def inspect (map : FamilyMap) (p : String × String) : Except String FamilyMap := do
-  if Vive.Source.Rows.any p.2 defines then return map.insert p.1 (← declarationFamilies p.1 p.2)
-  else return map
-
-private theorem inspect_iff (h : inspect m item = .ok out) (key : String) (fs) :
-    out[key]? = some fs ↔ Prefer (Provider key item) (m[key]? = some ·) fs := by
+private theorem inspect_iff (h : FamilyInventory.read m item = .ok out) (key : String) (fs) :
+    out.1[key]? = some fs ↔ Prefer (Provider key item) (m.1[key]? = some ·) fs := by
   obtain ⟨file,src⟩ := item
-  unfold inspect at h
+  unfold FamilyInventory.read at h
   dsimp only at h
   split at h
   next yes =>
     obtain ⟨defs,read,eq⟩ := Vive.Core.Result.bind_ok h
     cases eq
+    change declarationFamilies file src = .ok defs at read
     have used := participates_iff.mp yes
     by_cases self : file = key
     · subst file; simp [Prefer,Empty,Provider,used,←Collection.collected_iff,read]
@@ -70,9 +67,12 @@ def Available (files : Files) (path : String) (fs : DeclarationFamilies) := Last
 
 theorem available_iff {files : Files} (run : files.availableFamilies = .ok env) :
     env[key]? = some fs ↔ Available files key fs := by
-  change files.texts.foldlM inspect {} = _ at run
-  have h := foldM (f:=inspect) (pick:=Provider key) (lookup:=fun (m : FamilyMap) value => m[key]? = some value)
-    (fun _ _ _ read => inspect_iff read key) run (v:=fs)
+  unfold Files.availableFamilies Files.discoverFamilies at run
+  obtain ⟨m,read,eq⟩ := Vive.Core.Result.bind_ok (next := fun s : FamilyInventory => .ok s.1) run
+  cases eq
+  have h := foldM (f:=FamilyInventory.read) (pick:=Provider key)
+    (lookup:=fun (s : FamilyInventory) value => s.1[key]? = some value)
+    (fun _ _ _ step => inspect_iff step key) read (v:=fs)
   exact h.trans (Search.no_initial (by simp [Empty]))
 
 end Scope

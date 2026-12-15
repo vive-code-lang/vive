@@ -103,11 +103,10 @@ def State.collections (path : String) (s : State) : DeclarationFamily.BookSource
   Thunk.mk fun _ => (s.books.advance path s.output).map (·.codes)
 
 def prepare (path source : String) (imports : TemplateScope)
-    (codes : Codes := {}) : Except String Prepared := do
-  let input := Source.Comments.templateRows source
-  let masked := Source.Comments.templateMask input
-  let families ← Collection.scope path input masked imports
-  let out ← run path input masked families {books := {groups := codes}}
+    (codes : Codes := {}) (providers : Collection.Providers := {}) : Except String Prepared := do
+  let doc := providers.read path source
+  let families ← doc.scope imports
+  let out ← run path doc.lines doc.hidden families {books := {groups := codes}}
   return ⟨families,out.expanded,out.output,out.collections path⟩
 
 end FamilyPass
