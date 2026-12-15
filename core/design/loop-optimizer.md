@@ -96,6 +96,11 @@ equal choices even when its comparison is unknown. The walk also schedules
 invariant computations before their uses, even when a jump reaches a
 definition later in the file.
 
+For a contiguous read-only reduction, the [planner](../Vive/Core/Optimize/Loops/Plan.lean)
+can follow a view through windows, reborrows and joins. If every path
+originates in a field smaller than a single group, it keeps the scalar
+loop. An unknown origin cannot establish this size limit.
+
 The [guarded loop planner](../Vive/Core/Optimize/Versions.lean) stops a
 copied path at any instruction it cannot clone. Execution resumes there
 in the original loop. The [projection](../Vive/Core/Optimize/Loops/Projection.lean)

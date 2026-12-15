@@ -127,6 +127,33 @@ end
         assert (facts["trip"]["kind"], facts["trip"]["step"]) == ("upper", 2), facts
         assert any(s["access"] == "write" and s["step"] == 2 for s in facts["spans"])
 
+        # A group never fits if every path to the reduction reads a short field.
+        for width, depth in ((3, steps), (64, 2)):
+            choices = "".join(f"  eq mode {i} else next{i}\n"
+                              f"  view.project part rows {i} tags ?\nnext{i}:\n"
+                              for i in range(1, depth + 1))
+            fold.write_text(f"""pub record Row repr C tags:array<u8,{width}> derive copy forget
+pub proc fold in data:bytes mode:word n:word result?:word ok = result err =
+  locals rows:view<Row> part:bytes i:word x:word sum:word limit:word
+  view.open rows data 0 n ?
+  view.project part rows 0 tags ?
+{choices}  bytes.len limit part
+  set i 0
+  set sum 0
+next:
+  lt i limit else done
+  bytes.load x part i ?
+  add sum sum x
+  add i i 1
+  jump next
+done:
+  set result sum
+  return ok
+end
+""")
+            offers = selected(binary, fold, "fold")
+            assert any(o["kind"] == "lanes" for o in offers) == (width == 64), offers
+
         # An unused declaration with the same spelling cannot own a generated worker.
         body = "pub proc digest in x:word h?:word ok = h err =\n  value.hash h x\n  return ok\nend\n"
         source.write_text(body)

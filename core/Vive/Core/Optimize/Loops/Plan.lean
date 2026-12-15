@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Query
 import Vive.Core.Optimize.ContextCalls.Index
 import Vive.Core.Optimize.Loops.Offers
 import Vive.Core.Optimize.Loops.Recipes
@@ -125,23 +126,25 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
   let entryBounds := EntrySpan.covered entry unchecked proved
   return ⟨info,effects,⟨source,rfl⟩,defs,facts,ordinary,entryBounds,entry,words⟩
 
-private partial def shortWindow (p : CheckedProc) (width : Nat) (v : SSA.Value) :
-    StateM (Std.HashMap SSA.Value Bool) Bool := do
-  if let some ok := (← get)[v]? then return ok
-  modify (·.insert v false)
-  let ok ← match v with
+/-- Every path into a short window must originate in a field smaller than
+    the group. A cyclic or unknown input cannot establish that fact. -/
+private def shortWindow (p : CheckedProc) (width : Nat) (view : SSA.Value) : Bool :=
+  let inspect : Query.Lookup (Query.Cache SSA.Value Unit) Unit := fun v => Query.memo v do
+    match v with
     | .param .. =>
-      match p.graph.joins.get.byValue[v]? with
-      | some row => row.inputs.allM (shortWindow p width)
-      | none => pure false
-    | .result pc slot true => match p.graph.sites[pc]!.instruction with
-      | .step (.object (.project d _ _ field)) .. => pure (slot == d.home && field.count * field.layout.size < width)
+      let some row := p.graph.parameter? v | return none
+      for input in row.inputs do
+        unless (← Query.read input).isSome do return none
+      return some ()
+    | .result pc slot true =>
+      match p.graph.sites[pc]!.instruction with
+      | .step (.object (.project d _ _ field)) .. =>
+        return if slot == d.home && field.count * field.layout.size < width then some () else none
       | .step (.object (.reborrow d src)) .. | .step (.openWindow {dst := d, source := src, ..}) .. =>
-        if slot == d.home then src.input?.elim (pure false) (shortWindow p width) else pure false
-      | _ => pure false
-    | _ => pure false
-  modify (·.insert v ok)
-  return ok
+        if slot == d.home then src.input?.elim (pure none) Query.read else pure none
+      | _ => return none
+    | _ => return none
+  ((Query.run inspect Query.save (.input view .answer)).run' {}).isSome
 
 /-- A contiguous reduction in a local field can be too short for one
     group. Preserve the ordinary lap and its individual access proofs. -/
@@ -151,7 +154,7 @@ private def shortReduction {p : CheckedProc} (f : Facts p) (plan : Lanes.Plan p)
   let #[s] := plan.body.reads | return false
   unless s.contiguous && s.view == a.view && a.step == Int.ofNat a.width && proved a.pc do return false
   let .step (.byteLoad _ view _ _) .. := p.graph.sites[a.pc]!.instruction | return false
-  return view.input?.any fun v => (shortWindow p (a.width * plan.groupWidth) v).run' {}
+  return view.input?.any (shortWindow p (a.width * plan.groupWidth))
 
 /-- An internal worker can receive views smaller than a single bulk
     group. Compute the incoming sites only when that could affect cost. -/
@@ -159,7 +162,7 @@ def shortWindows (root : String) (index : Thunk ContextCalls.CallIndex) (name : 
     (slot width : Nat) : Bool :=
   name != root && index.get.sites[name]?.any fun rows => rows.all fun site =>
     let input := site.args?.bind fun args => args[slot]?.bind SSA.Binding.input?
-    input.any fun v => (shortWindow site.caller width v).run' {}
+    input.any (shortWindow site.caller width)
 
 def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     (analysis : Analysis p) (recipes : Recipes p stored)
