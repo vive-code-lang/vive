@@ -101,6 +101,14 @@ theorem test
   rw [restore] at result
   exact result
 
+theorem equalWord (shape : q.code[pc]? = some (.step (.cmp .eq (.reg i) (.reg j)) y z))
+    (a : Holds s i (.word x)) (c : Holds s j (.word v)) :
+    Segment p pol ⟨q,pc,s⟩ [] m ⟨q,if x == v then y else z,s⟩ [] m := by
+  apply Segment.cons _ .nil
+  apply advance_step (ok := x == v) shape
+  simp only [runOp,a.arg,c.arg,bind,pure,Except.bind,Except.pure]
+  rfl
+
 theorem orderWord (shape : q.code[pc]? = some (.step (.bin .order dst (.reg i) (.reg j)) y z))
     (a : Holds s i (.word x)) (c : Holds s j (.word v)) :
     Segment p pol ⟨q,pc,s⟩ [] m ⟨q,y,put s dst (Words.rank x v)⟩ [] m := by

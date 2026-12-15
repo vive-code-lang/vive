@@ -28,6 +28,7 @@ if __name__ == '__main__':
     cover('position', 'renderedExport')
     cover('below_zero', 'renderedExport')
     generic = HERE / 'generic.vive'
+    cover('tagged_u8', 'renderedExport', generic)
     cover('signed_edge', 'sourceProgram', generic)
     cover('twice32', 'sourceFramed', HERE / 'precisions.vive')
     cover('flip_byte', 'sourceFramed', generic)

@@ -47,7 +47,7 @@ private theorem collecting (q : CheckedProc) (binds : List (String × Ty)) (ops 
     cases argument q binds kind slot
     · exact halt
     rename_i key
-    cases keep : key == (.compare,.word)
+    cases keep : key == (.compare,.word) || key == (.equal,.word)
     · simpa [keepEvent,keep,Accumulates,List.map_append] using ih (key::old)
     simpa [keepEvent,keep] using ih old
 

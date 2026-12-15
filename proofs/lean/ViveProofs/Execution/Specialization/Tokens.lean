@@ -15,40 +15,40 @@ private theorem place : LocalOp (Op.readPlace dst src ty path) := by
   unfold Op.readPlace
   repeat' first | rfl | split
 
-private theorem comparing (cmp : WordAt d a) : Ensures LocalOp (do
-    let j ← d.index a
-    let t := (d.slot j).ty
-    Requirements.Property.key.check records t
-    let k ← d.typed b t
-    if t == .word then return .bin .order (← d.typed out .word) (.reg j) (.reg k)
-    return .compareKeys (← d.typed out .word) j k) := by
-  apply ensures_bind.mpr
-  intro j hit
-  simp only [cmp _ hit,beq_self_eq_true,if_true]
-  ordinaryResult
-
-private theorem keyed (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveKeyOp p d words) := by
+private theorem keyed (rows : Ground (WordAt d) (words ++ suffix))
+    (args : ∀ x ∈ words, CoreSyntax.Decode.operand x) : Ensures LocalOp (resolveKeyOp p d words) := by
   unfold resolveKeyOp
   dsimp only []
   split
   all_goals first
     | solve | simp [Ground,heads] at rows
-    | exact comparing rows.concrete
     | exact ensures_throw _
+    | apply ensures_bind.mpr
+      intro j hit
+      first
+        | have word := rows.concrete j hit
+          simp only [word,beq_self_eq_true,if_true]
+        | obtain ⟨word,_,ne⟩ := rows.tested (args _ (by simp))
+          simp only [word _ hit,beq_self_eq_true,bne_iff_ne.mpr ne,Bool.true_and,if_true]
+      simp only [ensures_bind,ensures_pure]
+      intros
+      rfl
 
-private theorem ordinary (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveOrdinaryOp p d words) := by
+private theorem ordinary (rows : Ground (WordAt d) (words ++ suffix))
+    (args : ∀ x ∈ words, CoreSyntax.Decode.operand x) : Ensures LocalOp (resolveOrdinaryOp p d words) := by
   sectionCases resolveOrdinaryOp using
-    simp only [malformedInstruction,ensures_throw,keyed rows,Specialization.word,storage]
+    simp only [malformedInstruction,ensures_throw,keyed rows args,Specialization.word,storage]
   case pack | unpack => exact product
   case inject | «case» => exact variant
   case view_open | view_int_bytes => unfold openView; ordinaryResult
   all_goals ordinaryResult
   all_goals first | exact place | exact measure _
 
-theorem Ground.resolve {suffix : List String} (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveOp p d words) := by
+theorem Ground.resolve {suffix : List String} (rows : Ground (WordAt d) (words ++ suffix))
+    (args : ∀ x ∈ words, CoreSyntax.Decode.operand x) : Ensures LocalOp (resolveOp p d words) := by
   unfold resolveOp
   repeat' first
-    | simp only [pure_bind,bind_pure,Specialization.integer,Specialization.lane,Specialization.float,ordinary rows]
+    | simp only [pure_bind,bind_pure,Specialization.integer,Specialization.lane,Specialization.float,ordinary rows args]
     | split
     | exact ensures_throw _
   all_goals ordinaryResult

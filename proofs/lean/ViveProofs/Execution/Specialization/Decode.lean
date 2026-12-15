@@ -76,7 +76,7 @@ theorem grounded {s : Path o} (ins : s.code[i]? = some item) (row : s.resolver.d
         obtain ⟨_,_,_,_,_,_,_,_,_,rfl⟩ := (Decode.layout_iff q).mp load
         rfl
       simp only [Decode.Primitive,Decode.ordinary layout] at load
-      have frag := ready.resolve (p:=s.resolver.program)
+      have frag := ready.resolve (p:=s.resolver.program) cut.items
       unfold Ensures at frag
       exact frag _ load
     obtain ⟨_,_,_,_,_,rfl⟩ := load

@@ -1,6 +1,6 @@
 # Derived structural keys
 
-The compiler derives one checked worker for each key operation and concrete type that needs a traversal. A comparison of a slot with itself needs none. `value.cmp` on two words uses a primitive instruction even in a generic helper such as [`smaller`](../../tests/integration/integers/kernels.vive). The [SDK](../../std/structural_keys.vive) exposes the same word and owner operations for explicit calls.
+The compiler derives one checked worker for each key operation and concrete type that needs a traversal. A comparison of a slot with itself needs none. On words, `value.eq` and `value.cmp` each use one primitive instruction, including in generic helpers. [`smaller`](../../tests/integration/integers/kernels.vive) uses the order to choose a value. The [SDK](../../std/structural_keys.vive) exposes the same word and owner operations for explicit calls.
 Debug stepping identifies each derived instruction by its generated worker and row. An explicit fault reports the original instruction in the submitted code.
 Derived integer comparisons read both values. The owner workers traverse the words in place. Their equality test checks the length first. Their ordering test stops on the first difference and compares lengths for equal prefixes.
 Allocation, layout and destruction use the C adapter.
@@ -15,7 +15,7 @@ record, a phantom type parameter and an outstanding mandatory resource.
 The generic `same` and `digest` helpers read their key inputs. They accept the packet without copying its owned payload.
 `same<K:key>` also accepts two words. From the repository root,
 run `./vive coverage core/bench/derived-keys/keys.vive same_words`.
-The `renderedExport` proof covers the caller, the specialized `same` and its generated integer test.
+The `renderedExport` proof covers the caller and the word guard in the specialized `same`.
 `same_words` returns 1 for equal inputs and 0 when any bit differs.
 
 A single worker hashes an integer by value or by reference. It folds one

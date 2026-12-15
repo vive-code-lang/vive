@@ -31,6 +31,8 @@ CASES = [
     *(("word_alias", (word,), digest([word]), 0, 0) for word in (0, 1, MASK)),
     ("repeated_word_hash", (3500,), reduce(xor, (digest([i]) for i in range(3500)), 0), 0, 0),
     *(("packet_hash", (tag,), digest([2, 5, 8, tag]), 1, 0) for tag in (0, 13, MASK)),
+    ("same_words", (MASK, MASK), 1, 0, 0),
+    ("same_words", (MASK, MASK >> 1), 0, 0, 0),
     ("packet_equal", (8, 13), 1088, 2, 0),
     ("packet_equal", (9, 13), 89, 2, 0),
     ("packet_equal", (8, 14), 88, 2, 0),

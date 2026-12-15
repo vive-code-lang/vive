@@ -44,7 +44,7 @@ def collect (proc : CheckedProc) (bindings : List (String × Ty)) (sites : List 
     match argument proc bindings kind slot read with
     | .error err => { keys, error? := some err }
     | .ok key =>
-      collect proc bindings rest (if key == (.compare,.word) then keys else key::keys) read
+      collect proc bindings rest (if key == (.compare,.word) || key == (.equal,.word) then keys else key::keys) read
 
 /-- Reflexive relations need a simple branch or constant, but still require lowering. -/
 @[inline] def workerOperand? (ins : Instr) : Option Operand :=

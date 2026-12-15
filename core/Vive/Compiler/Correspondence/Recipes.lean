@@ -62,7 +62,9 @@ def plan (i : ProcInstance) (raw : Package.Body) (pc : Nat) (ins : Instr) : Plan
       .worker .hash (typeOf s) [.set temp (.reg s),set d 0] [temp,d] y z
     else .worker .hash (typeOf s) [set d 0] [s,d] y z
   | .step (.equal a b) y z =>
-    if a == b then .immediate (.jump y) else .worker .equal (typeOf a) [] [a,b] y z
+    if a == b then .immediate (.jump y)
+    else if typeOf a == .word then .immediate (.step (.cmp .eq (.reg a) (.reg b)) y z)
+    else .worker .equal (typeOf a) [] [a,b] y z
   | .step (.compareKeys d a b) y z =>
     if typeOf a == .word then .immediate (.step (.bin .order d (.reg a) (.reg b)) y y)
     else if a == b then .immediate (.step (set d 1) y y)

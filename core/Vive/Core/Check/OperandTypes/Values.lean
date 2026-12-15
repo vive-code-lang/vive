@@ -27,7 +27,8 @@ theorem Matched.keyOp (m : Matched d g) :
   opcodeCases resolveKeyOp
   case fallback => exact ensures_throw _
   all_goals operandsOf m
-  all_goals try simp_all only [beq_iff_eq]
+  all_goals try simp_all only [Bool.and_eq_true,beq_iff_eq]
+  case' value_eq.intro.intro.isTrue test => have := test.1
   all_goals directOperands
 
 theorem Matched.references (m : Matched d g) (origin : d.decl.layoutSite = g.caller.layoutSite)

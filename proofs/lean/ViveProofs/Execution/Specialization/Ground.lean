@@ -1,49 +1,59 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution.Specialization.Scope
+import ViveProofs.CoreSyntax.Decode.Words
 
 /-! A body ready for rechecking has no structural commands left
-    except comparisons whose left operand is a declared word. -/
+    except ordering and equality of words. -/
 namespace ViveProofs.Execution.Specialization
 open Vive.Core
 
 /-- Spellings expanded before or during specialization. -/
 def heads := ["dispatch","taildispatch","match call","stage","ref.eq","ref.cmp","value.eq","ref.hash","value.hash","value.cmp"]
 
-/-- A command with a structural spelling is an ordinary `value.cmp`
-    whose left operand is already known to have word type. -/
+/-- Only a word relation can keep a structural spelling after lowering.
+    A guard needs two distinct words before the edge delimiter. -/
 def Ground (word : String → Prop) (words : List String) :=
-  words.headD "" ∈ heads → ∃ out a b rest, words = "value.cmp" :: out :: a :: b :: rest ∧ word a
+  words.headD "" ∈ heads → match words with
+    | "value.cmp" :: _ :: a :: _ :: _ => word a
+    | "value.eq" :: a :: b :: _ => CoreSyntax.Decode.operand b → word a ∧ word b ∧ a ≠ b
+    | _ => False
 
 variable {word : String → Prop}
 
-theorem Ground.concrete (g : Ground word ("value.cmp" :: out :: a :: b :: rest)) : word a := by
-  obtain ⟨_,_,_,_,eq,h⟩ := g (by simp [heads])
-  cases eq
-  exact h
+theorem Ground.concrete (g : Ground word ("value.cmp" :: out :: a :: b :: rest)) : word a := g (by simp [heads])
+
+theorem Ground.tested (g : Ground word ("value.eq" :: a :: b :: rest)) (arg : CoreSyntax.Decode.operand b) :
+    word a ∧ word b ∧ a ≠ b := g (by simp [heads]) arg
 
 theorem Ground.mono (g : Ground word words) (convert : ∀ name, word name → need name) : Ground need words := by
-  intro cond
-  obtain ⟨d,a,b,rest,eq,h⟩ := g cond
-  exact ⟨d,a,b,rest,eq,convert _ h⟩
+  intro h
+  specialize g h
+  split at g
+  · exact convert _ g
+  · intro arg
+    obtain ⟨a,b,ne⟩ := g arg
+    exact ⟨convert _ a,convert _ b,ne⟩
+  · contradiction
 
 theorem Ground.plain (fresh : words.headD "" ∉ heads) : Ground word words := fun h => (fresh h).elim
 
-theorem Ground.order (ready : word a) : Ground word ("value.cmp" :: out :: a :: b :: rest) :=
-  fun _ => ⟨_,_,_,_,rfl,ready⟩
+theorem Ground.order (ready : word a) : Ground word ("value.cmp" :: out :: a :: b :: rest) := fun _ => ready
+
+theorem Ground.equal (ready : word a ∧ word b) (ne : a ≠ b) : Ground word ("value.eq" :: a :: b :: rest) :=
+  fun _ _ => ⟨ready.1,ready.2,ne⟩
 
 theorem Ground.suffix (h : Ground w ws) (tail : rest.headD "" ∉ heads) : Ground w (ws ++ rest) := by
   cases ws
   · exact Ground.plain tail
   intro known
-  obtain ⟨dst,a,b,xs,eq,part⟩ := h known
-  rw [eq]
-  exact ⟨_,_,_,_,rfl,part⟩
+  specialize h known
+  split at h <;> first | contradiction | (rename_i eq; rw [eq]; exact h)
 
-theorem Ground.excludes (ready : Ground w ws) (cmd : name ∈ heads) (other : name ≠ "value.cmp") :
+theorem Ground.excludes (ready : Ground w ws) (cmd : name ∈ heads) (other : name ≠ "value.cmp" ∧ name ≠ "value.eq") :
     ws.headD "" ≠ name := by
   intro h
-  obtain ⟨_,_,_,_,rfl,_⟩ := ready (h.symm ▸ cmd)
-  exact other h.symm
+  specialize ready (h.symm ▸ cmd)
+  split at ready <;> simp_all
 
 def CommandsOf (w : String → Prop) (d : Proc) := ∀ line ∈ d.body, Ground w line.words
 def Grounded (d : Proc) := CommandsOf (Visible d) d

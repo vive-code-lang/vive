@@ -35,7 +35,9 @@ def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :
   | ["ref.hash",dst,a] =>
     ∃ i t, Borrowed rs s .key a i t ∧ Args.one (Operation.hashRef · i) (Typed s dst .word) op
   | ["value.hash",dst,a] => Args.two (fun i j => Operation.hash j i) (Value rs s a) (Typed s dst .word) op
-  | ["value.eq",a,b] => ∃ i, Value rs s a i ∧ Args.one (Operation.equal i) (Typed s b (s.slot i).ty) op
+  | ["value.eq",a,b] => ∃ i, Value rs s a i ∧ Args.one (ω:=Op)
+      (fun j => if (s.slot i).ty = Ty.word ∧ a ≠ b then .cmp .eq (.reg i) (.reg j) else .equal i j)
+      (Typed s b (s.slot i).ty) op
   | ["value.cmp",dst,a,b] => Ordered rs s dst a b op
   | _ => False
 

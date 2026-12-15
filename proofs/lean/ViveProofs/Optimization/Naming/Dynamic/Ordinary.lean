@@ -66,7 +66,7 @@ private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint de
   · exact ok
   dsimp only []
   split <;> (try split) <;> try exact ok
-  exact ⟨cons ok.1 trivial,cons ok.2 trivial⟩
+  all_goals exact ⟨cons ok.1 trivial,cons ok.2 trivial⟩
 
 theorem writes (d : Proc) (code : Array Vive.Core.Instr) (calls keep) : PrimitiveWrites (configuration d code calls keep) := by
   intro pc side i v mem

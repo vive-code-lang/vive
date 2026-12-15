@@ -275,7 +275,7 @@ theorem build_metadata (d : Proc) (body : Array Line)
   have preserved (children slots) : preserveHome children body slots = preserveHome children d.body slots := by
     funext pc instr
     unfold preserveHome
-    split <;> first | exact keys pc | rfl
+    split <;> first | exact keys pc | exact congrFun literals pc | rfl
   simp only [build,preserved,literals]
   rfl
 

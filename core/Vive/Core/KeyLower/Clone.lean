@@ -84,6 +84,9 @@ def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × T
     -- Removing dead predecessors can change which word home is preferred
     -- at a join. Start from the comparison admitted in the checked frame.
     | .cmp fn a b =>
+      -- Keep both operand homes when rechecking a source key guard.
+      if fn == .eq && line.words.head? == some "value.eq" then
+        return ([.text (primitiveWords line op yes no following)], none)
       let name := match fn with | .eq => "eq" | .lt => "lt" | .le => "le"
       pure ([.text ([name,wordName slot a,wordName slot b] ++ (continuation op yes no).words)], none)
     | .hashRef dst key =>
@@ -98,10 +101,12 @@ def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × T
       else pure ([.text ["set", slot dst, "0"], invoke (plan.keyName .hash t) [slot key, slot dst]], none)
     | .choice => pure ([.text ["branch", blockName yes, blockName no]], none)
     | .equal left right =>
-      if left == right then pure ([.text ["jump", blockName yes]], none)
-      else
-        let t := keyTy left
-        pure ([invoke (plan.keyName .equal t) [slot left, slot right]], none)
+      let a := slot left
+      let b := slot right
+      if a == b then pure ([.text ["jump", blockName yes]], none)
+      else if keyTy left == .word then
+        pure ([.text (["value.eq",a,b] ++ (continuation op yes no).words)], none)
+      else pure ([invoke (plan.keyName .equal (keyTy left)) [a,b]], none)
     | .compareKeys dst left right =>
       let t := keyTy left
       if t == .word then

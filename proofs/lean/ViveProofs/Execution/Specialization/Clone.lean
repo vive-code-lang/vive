@@ -24,14 +24,27 @@ theorem reifiable {o : Admission.Origin} (ok : o.Produces src mode excluded p) (
   intro bs pc ins issued
   constructor
   · exact fun keep => (text ok mem issued keep).mono (fun _ h => h.specialized)
-  intro dst left right y n eq ty
-  subst ins
-  obtain ⟨_,_,made,types⟩ := produced_operands ok mem (localProc ok mem issued)
-  obtain t | bad := (made.allocated_types (types {})).1 issued
-  · have fit := t.2.1
-    operand_facts at fit
-    exact ordered fit.2.1 ty
-  contradiction
+  unfold Ordered
+  dsimp only
+  split <;> try trivial
+  all_goals
+    intro ty
+    obtain ⟨_,_,made,types⟩ := produced_operands ok mem (localProc ok mem issued)
+    obtain t | bad := (made.allocated_types (types {})).1 issued
+    · have fit := t.2.1
+      operand_facts at fit
+      first
+      | exact ordered fit.2.1 ty
+      | refine ⟨ordered fit.2 ty,ordered fit.1 ?_⟩
+        have same := t.1
+        simp only [Typing.Shape] at same
+        have boundType (x : Nat) (h : x < q.decl.slots.length) :
+            (slotAt (bodyScope q.decl) x).ty = (Typing.env p q.decl {}).ty x := by
+          rw [slotAt_eq,Admission.layout_ty (Admission.bodyScope_layout _)]
+          simp [Typing.Env.ty,Typing.Env.slot,Typing.env,h]
+        rw [boundType _ fit.1,←same,←boundType _ fit.2]
+        exact ty
+    contradiction
 
 private theorem appends (chain : Blocks src bs emit pending locals start final labels rows) : locals <+: final := by
   induction chain with

@@ -17,8 +17,16 @@ private theorem suffix (h : Ground w ws) : Ground w (ws.dropLast ++ ["else",lbl]
     cases rest
     · simp [heads] at cmd
     exact cmd
-  obtain ⟨out,a,b,rest,rfl,word⟩ := h head
-  cases rest <;> exact ⟨_,_,_,_,rfl,word⟩
+  specialize h head
+  split at h
+  · rename_i rest
+    cases rest <;> exact h
+  · rename_i rest
+    cases rest
+    · change CoreSyntax.Decode.operand "else" → _
+      simp [CoreSyntax.Decode.operand]
+    exact h
+  · contradiction
 
 private theorem refusals (h : Grounded d) : Grounded (expandRefusals d) := by
   have body : CommandsOf (Visible d) (expandRefusals d) := by

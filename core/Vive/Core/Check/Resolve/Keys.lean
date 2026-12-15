@@ -20,7 +20,9 @@ def resolveKeyOp (p : Program) (d : OperandScope) (words : List String) : Result
     return .hash (← dst a) j
   | ["value.eq", a, b] =>
     let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
-    return .equal j (← d.typed b t)
+    let k ← d.typed b t
+    if t == .word && a != b then return .cmp .eq (.reg j) (.reg k)
+    return .equal j k
   | ["value.cmp", out, a, b] =>
     let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
     let k ← d.typed b t

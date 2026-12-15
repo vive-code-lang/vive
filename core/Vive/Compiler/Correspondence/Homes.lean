@@ -84,24 +84,24 @@ theorem kept (valid : Holds facts s) (same : ∀ i, ok i = true → t[i]? = s[i]
   | reg j => simpa only [meaning,liveAt,same _ left,same _ right] using prior
 
 /-- Keep a second equality when copies of the same register outlive
-    their source, or when two bindings receive the same constant. -/
+    their source, or when two bindings receive the same constant.
+    Prefer the observed binding so a sibling cannot hide a literal. -/
 def remember (saved : Facts) (dst : Nat) (src : Arg) : Facts :=
-  let next := (dst,src)::saved
-  match saved.find? (fun p => p.2 == src) with
-  | none => next
-  | some pair => (dst,.reg pair.1)::next
+  (dst,src) :: match saved.find? (fun p => p.2 == src) with
+    | none => saved
+    | some pair => (dst,.reg pair.1)::saved
 
 theorem remembered (valid : Holds saved s) (written : liveAt s dst = meaning s src) :
     Holds (remember saved dst src) s := by
-  have next : Holds ((dst,src)::saved) s := List.forall_mem_cons.mpr ⟨written,valid⟩
   unfold remember
+  refine List.forall_mem_cons.mpr ⟨written,?_⟩
   split
-  · exact next
+  · exact valid
   · next pair eq =>
     have sibling := valid pair (List.mem_of_find?_eq_some eq)
     have same : pair.2 = src := by simpa using List.find?_some eq
     rw [same] at sibling
-    exact List.forall_mem_cons.mpr ⟨written.trans sibling.symm,next⟩
+    exact List.forall_mem_cons.mpr ⟨written.trans sibling.symm,valid⟩
 
 def record (size : Nat) (op : Op) (saved : Facts) : Facts :=
   match op with

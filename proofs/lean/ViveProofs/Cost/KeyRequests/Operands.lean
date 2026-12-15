@@ -13,7 +13,7 @@ theorem worker_operand (h : workerOperand? ins = some op) : keyOperand? ins = so
 
 /-- Preserve refusals in source order and omit the primitive word comparison. -/
 def keepEvent : Result Key → Bool
-  | .ok k => !(k == (.compare,.word))
+  | .ok k => !(k == (.compare,.word) || k == (.equal,.word))
   | .error _ => true
 
 /-- A direct key operation in the input worker, before structural

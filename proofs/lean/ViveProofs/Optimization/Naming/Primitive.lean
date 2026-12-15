@@ -42,7 +42,7 @@ private theorem excluded (prim : Primitive op) :
   · exact ih
   dsimp only []
   split <;> (try split) <;> try exact ih
-  exact fun kept => ih (keeps_cons.mp kept).2
+  all_goals exact fun kept => ih (keeps_cons.mp kept).2
 
 theorem Untouched.primitive (safe : Untouched d calls retained pc (.step op y n) i)
     (prim : Primitive op) (mem : (r,i) ∈ (Typing.operands op).1) : ¬Changes r :=

@@ -11,13 +11,15 @@ import Vive.Source.LayoutQuery
 namespace Vive.Core.SSA.Builder
 
 /-- A layout query can change value and a precision conversion can
-    become a bitwise copy. Keep each result's original SSA identity. -/
-def deferredResult (d : Proc) (pc : Nat) : Bool :=
-  d.body[pc]?.any fun row =>
-    match row.words with
-    | "read.place" :: _ :: _ :: "stride" :: _ => true
-    | op :: _ => op == "fp.convert" || (Source.LayoutQuery.fromOp? op).isSome
-    | _ => false
+    become a bitwise copy. A primitive key guard restores both inputs.
+    Keep each result's original SSA identity. -/
+def deferredRow (row : Line) : Bool :=
+  match row.words with
+  | "read.place" :: _ :: _ :: "stride" :: _ => true
+  | op :: _ => op == "value.eq" || op == "fp.convert" || (Source.LayoutQuery.fromOp? op).isSome
+  | _ => false
+
+def deferredResult (d : Proc) (pc : Nat) := d.body[pc]?.any deferredRow
 
 def literalValue (deferred : Nat → Bool) (pc dst : Nat) (n : UInt64) : Value :=
   if deferred pc then .result pc dst true else .literal n
@@ -82,8 +84,9 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     | .actual => unreachable!
   let word := fun (s : SiteEffects) a => match a with
     | .reg i =>
-      -- Ordering two words can specialize a structural comparison.
+      -- A primitive word relation can specialize a structural comparison.
       match op with
+      | .cmp .eq (.reg _) (.reg _) => if deferred pc then restore s i else read s i
       | .bin .order d (.reg x) (.reg y) =>
         if x != y && d != x && d != y then restore s i else read s i
       | _ => read s i

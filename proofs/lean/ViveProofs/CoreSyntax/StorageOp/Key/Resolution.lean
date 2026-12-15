@@ -40,5 +40,6 @@ theorem resolve_iff : resolveKeyOp p s ws = .ok op ↔ Meaning p.records s ws op
     pure,Except.pure,Except.ok.injEq,exists_and_left,exists_and_right,requires_iff]
   all_goals simp only [SystemOp.Typed,SystemOp.Place,and_assoc,exists_and_left,requires_iff,↓reduceIte,Bool.false_eq_true]
   all_goals try simp only [←exists_and_right,and_assoc]
+  simp only [bind,Except.bind,Bool.and_eq_true,beq_iff_eq,bne_iff_ne,←apply_ite (Except.ok : Op → Result Op),Except.ok.injEq]
 
 end ViveProofs.CoreSyntax.StorageOp.Key

@@ -2,6 +2,7 @@
 import ViveProofs.Execution.Specialization.Tokens
 import ViveProofs.Text.Split
 import ViveProofs.CoreSyntax.StorageOp.Direct
+import ViveProofs.CoreSyntax.SystemOp.Scope
 
 /-! A structural spelling always enters the ordinary opcode resolver. -/
 namespace ViveProofs.Execution.Specialization
@@ -45,8 +46,13 @@ private theorem canDecode :
     readSteps
   all_goals intro local_
   all_goals simp only [LocalOp,KeyLower.keyOperand?,reduceCtorEq] at local_
-  apply Ground.order
-  exact ⟨i,bound,eq_of_beq (by assumption)⟩
+  · rename_i h
+    obtain ⟨ty,ne⟩ := Bool.and_eq_true_iff.mp h
+    refine Ground.equal ⟨⟨i,bound,eq_of_beq ty⟩,?_⟩ (bne_iff_ne.mp ne)
+    rename_i j right
+    obtain ⟨b,t⟩ := CoreSyntax.SystemOp.typed_iff.mp right
+    exact ⟨j,b,t.trans (eq_of_beq ty)⟩
+  exact Ground.order ⟨i,bound,eq_of_beq (by assumption)⟩
 
 theorem ground (hit : resolveOp p d words = .ok op) (here : LocalOp op) : Ground (ReadWord d) words := by
   intro h

@@ -102,3 +102,11 @@ pub fn selected(k:Distance):u8
   guard k in [Distance.min, last]
   static mask := u8(1) <<% Distance(-1)
   return mask
+
+fn tagged<T:integer>(val tag:word, payload:T) -> result:word
+  let expected:word
+  expected = 1
+  value.eq expected tag ?
+  return tag +% payload.bits
+
+pub fn tagged_u8(tag:word, payload:u8) -> result:word => tagged(tag, payload)?

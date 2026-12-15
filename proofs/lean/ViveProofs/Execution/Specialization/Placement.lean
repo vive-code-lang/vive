@@ -20,22 +20,45 @@ theorem inserts (d : Proc) (loc : String) : Accepts (Holds d) loc := by
 
 private inductive Retains (d : Proc) : List String → List String → Prop where
   | nil : Retains d [] []
-  | cons (h : Visible d x → y = x) (rest : Retains d xs ys) : Retains d (x :: xs) (y :: ys)
+  | cons (h : Whole d x → y = x) (rest : Retains d xs ys) : Retains d (x :: xs) (y :: ys)
 
-private theorem Retains.ground (h : Retains d xs ys) (ready : Ground (Visible d) (cmd :: xs)) :
+private theorem stable (aliases : Aliases d) (read : CoreSyntax.Decode.operand x → Visible d x) : Whole d x := by
+  by_cases arg : CoreSyntax.Decode.operand x
+  · exact (read arg).whole aliases
+  simp [CoreSyntax.Decode.operand] at arg
+  by_cases arrow : x = "->"
+  · subst x; exact .inl (by decide)
+  cases arg arrow
+  have one : "else".splitOn "." = ["else"] := (Text.splitOn_one "else" '.').mpr ⟨rfl,by decide⟩
+  exact .inl (by simp [FieldProjection.path?,one])
+
+private theorem Retains.ground (aliases : Aliases d) (h : Retains d xs ys) (ready : Ground (Visible d) (cmd :: xs)) :
     Ground (Visible d) (cmd :: ys) := by
   intro reserved
-  obtain ⟨dst,left,right,tail,eq,word⟩ := ready reserved
-  obtain ⟨rfl,rfl⟩ := List.cons.inj eq
-  cases h with
-  | cons _ more =>
-    cases more with
-    | cons same more =>
-      cases more
-      rw [same word]
-      exact ⟨_,_,_,_,rfl,word⟩
+  specialize ready reserved
+  split at ready
+  · rename_i e
+    obtain ⟨rfl,rfl⟩ := List.cons.inj e
+    cases h with
+    | cons _ more =>
+      cases more with
+      | cons same rest =>
+        cases rest
+        rw [same (ready.whole aliases)]
+        exact ready
+  · rename_i e
+    obtain ⟨rfl,rfl⟩ := List.cons.inj e
+    cases h with
+    | cons left more =>
+      cases more with
+      | cons right _ =>
+        rw [right (stable aliases (fun arg => (ready arg).2.1))]
+        intro arg
+        rw [left ((ready arg).1.whole aliases)]
+        exact ready arg
+  · contradiction
 
-private theorem args (aliases : Aliases d) (start : All (Holds d) b.before)
+private theorem args (start : All (Holds d) b.before)
     (ok : (xs.zipIdx n).foldlM (resolveArg rs d site cmd) (b,seen) = .ok out) :
     ∃ ys, out.2 = ys.reverse ++ seen ∧ Retains d xs ys ∧ All (Holds d) out.1.before := by
   induction xs generalizing n seen b with
@@ -49,19 +72,19 @@ private theorem args (aliases : Aliases d) (start : All (Holds d) b.before)
     obtain ⟨ys,shape,rest,final⟩ := ih prev run
     refine ⟨y::ys,by simpa using shape,.cons ?_ rest,final⟩
     intro here
-    have same := Whole.actual (rs:=rs) (b:=b) (line:=site) (snap:=((cmd == "set" || cmd == "dup") && n == 1)) (here.whole aliases)
+    have same := Whole.actual (rs:=rs) (b:=b) (line:=site) (snap:=((cmd == "set" || cmd == "dup") && n == 1)) here
     exact (Prod.mk.inj (Except.ok.inj (one.symm.trans same))).2
 
 private theorem rebuilt (aliases : Aliases d) (source : Holds d site) (start : All (Holds d) b.before)
     (old : site.words = cmd :: xs) (run : (xs.zipIdx).foldlM (resolveArg rs d site cmd) (b,[]) = .ok out) :
     All (Holds d) out.1.before ∧ Holds d {site with content := cmd :: out.2.reverse} := by
-  obtain ⟨ys,eq,kept,after⟩ := args aliases start run
+  obtain ⟨ys,eq,kept,after⟩ := args start run
   unfold Holds at source
   rw [old] at source
   refine ⟨after,?_⟩
   change Ground (Visible d) (cmd :: out.2.reverse)
   simp only [eq,List.append_nil,List.reverse_reverse]
-  exact kept.ground source
+  exact kept.ground aliases source
 
 private theorem fresh_ (plain : cmd ∉ heads) : Holds d {site with content := cmd :: xs} := Ground.plain plain
 

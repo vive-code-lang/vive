@@ -99,8 +99,19 @@ theorem equal (cmd : loc.instruction = .step (.equal i j) y z)
     have direct : loc.expansion = .immediate (.jump y) := by simp [expansion,cmd,Selection.plan]
     simp only [Plan.same_refl,↓reduceIte]
     exact loc.effect (Sites.jump (loc.immediate direct))
+  by_cases word_ : loc.typeAt i = .word
+  · rw [word_] at key
+    cases key
+    obtain ⟨a,rfl⟩ := a
+    obtain ⟨b,rfl⟩ := b
+    unfold typeAt at word_
+    have direct : loc.expansion = .immediate (.step (.cmp .eq (.reg i) (.reg j)) y z) := by
+      simp [expansion,cmd,Selection.plan,self,word_]
+    have run := loc.effect (Sites.equalWord (pol:=pol) (m:=m) (loc.immediate direct) left right)
+    simpa only [Plan.same,beq_iff_eq,←Atom.bits_eq,Atom.bits,IndexedSort.Keys.value] using run
+  unfold typeAt at word_
   have request : loc.expansion = .worker .equal (loc.typeAt i) [] [i,j] y z := by
-    simp [expansion,cmd,Selection.plan,self,typeAt]
+    simp [expansion,cmd,Selection.plan,self,word_,typeAt]
   obtain ⟨call_,_,found,ordinary,worker_⟩ := loc.issued cert request key
   obtain ⟨_,done⟩ := worker_ pol m x v a b
   exact loc.effect (Sites.test call_ found ordinary left right done)
