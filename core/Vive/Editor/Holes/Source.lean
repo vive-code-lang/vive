@@ -82,7 +82,7 @@ private def locate (doc : Document) (tokens : Array Token) : Array Marker := Id.
   for i in [:tokens.size-1] do
     let a := tokens[i]!
     let b := tokens[i+1]!
-    if Identifier.valid b.text && ["fn","proc","implements"].contains a.text then
+    if nameToken b && ["fn","proc","implements"].contains a.text then
       let tokens := doc.row a.line
       let row := between doc (doc.start a) (doc.stop tokens.back!)
       raw := if a.text == "implements" then tokens[2]?.any (·.text == "in")
@@ -109,46 +109,40 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token)
   let indent := String.mk (List.replicate (row[0]!.column-1 + if nested then 2 else 0) ' ')
   let suspension := if raw then marker ++ ": jump " ++ marker
     else marker ++ ":\n" ++ indent ++ "goto " ++ marker
-  let (kind,first,stop,text) ←
+  let (kind,first,text) ←
     if same && !raw && ["return","fail"].contains prior.text then do
       let first := if nested && tokens[i-2]!.text == "then" then tokens[i-2]! else prior
       let text := if nested then "\n" ++ indent ++ suspension else suspension
-      pure (Kind.exit (prior.text == "return"),first,last,text)
+      pure (Kind.exit (prior.text == "return"),doc.start first,text)
     else if same && !raw && prior.text == "=>" &&
         row.any (fun t => t.text == "fn" || t.text == "proc") then do
       let (first,header) ← suspendArrow doc prior
-      pure (.exit true,first,last,header ++ "\n" ++ indent ++ suspension)
+      pure (.exit true,doc.start first,header ++ "\n" ++ indent ++ suspension)
     else if same && !raw && ["=",":="].contains prior.text then do
-      let mut head := i-2
-      while head > 0 && tokens[head-1]!.line == a.line do head := head-1
-      let first := tokens[head]!
       if prior.text == ":=" then
-        if tokens[head+1]!.text != ":" then
+        if row[1]!.text != ":" then
           throw s!"{name}: use 'name:Type := ??' for a local initializer"
-        let target := first
-        let declared := doc.map.source.extract (Document.offset doc.map (doc.start target))
-          (Document.offset doc.map (doc.start prior))
+        let target := row[0]!
+        let start := doc.start target
+        let declared := between doc start (doc.start prior)
         -- The initializer sees the enclosing bindings. The new local
         -- supplies the destination and its type after the declaration.
         let before := initializerLabel marker
-        let newline := "\n" ++ String.mk (List.replicate (first.column-1) ' ')
+        let newline := "\n" ++ indent
         let text := before ++ ":" ++ newline ++ "let " ++ declared ++ newline ++ suspension
-        pure (.assign target.text (some before),first,last,text)
+        pure (.assign target.unquoted.text (some before),start,text)
       else
-        let mut start := i-2
-        while start ≥ head+2 && tokens[start-1]!.text == "." do start := start-2
-        let first := tokens[start]!
-        let target := String.join ((tokens.extract start (i-1)).toList.map (·.text))
+        let field := tokens[i-2]!
+        let (target,start) := doc.nameAt field (row := row)
         -- A field may first open here. Keep its operand after the
         -- self-jump so Core allocates the partition without consuming it.
-        let text := if start == i-2 then suspension else
-          let newline := "\n" ++ String.mk (List.replicate (first.column-1) ' ')
-          suspension ++ newline ++ "drop(" ++ target ++ ")"
-        pure (.assign target none,first,last,text)
+        let text := if start == doc.start field then suspension else
+          suspension ++ "\n" ++ indent ++ "drop(" ++ between doc start (doc.stop field) ++ ")"
+        pure (.assign target none,start,text)
     else if !same then
-      pure (.statement,a,last,suspension)
+      pure (.statement,range.start,suspension)
     else throw s!"{name}: select a return, fail, assignment, or whole statement"
-  return ⟨name,marker,kind,raw,range,{range := doc.span (first,stop),newText := text}⟩
+  return ⟨name,marker,kind,raw,range,{range := {range with start := first},newText := text}⟩
 
 /-- Marker tokens occur only in editor requests. Strings and comments belong to
     the ordinary lexer. Distinct names survive changes to neighboring branches. -/

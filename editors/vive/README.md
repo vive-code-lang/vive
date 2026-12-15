@@ -176,7 +176,7 @@ For a standalone file, add `--core-library FILE` to select its Core provider. Fo
 
 Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`.
 
-Replace a whole expression or statement. In an `fn`, a hole can supply the entire `return` or `fail` payload, the right-hand side of an assignment such as `row.box.count = ??n`, or the body after `=>`. For example, `pub fn score(n:word):word => ??body` offers `n`. To ask for a call argument, first bind it with a type, as in `x:i16 := ??seed`. Then use `x` in the call. The initializer can still read an outer `x`.
+Replace a whole expression or statement. In an `fn`, a hole can supply the entire `return` or `fail` payload, the right-hand side of an assignment such as `row.box.count = ??n`, or the body after `=>`. For example, `pub fn score(n:word):word => ??body` offers `n`. To ask for a call argument, first bind it with a type, as in `x:i16 := ??seed`. Then use `x` in the call. The initializer can still read an outer `x`. Use ordinary quoted names in a hole’s destination, as in `` box.`a-b` = ??answer `` or `` `saved-id`:word := ??seed ``.
 
 For a variant result, suggestions qualify a case if its name needs quotes or selects a built-in operation. For instance, if you import the variant as `Flag`, choose `` Flag.`some-id`(x) `` or `Flag.clz(x)` to construct that case. A suggested procedure call uses backticks if the bare name would select a case or built-in operation.
 
