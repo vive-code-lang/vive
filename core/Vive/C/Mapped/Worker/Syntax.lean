@@ -74,10 +74,20 @@ inductive Test where
   | equal (x y : Nat)
   deriving Repr, DecidableEq
 
+inductive Passing where
+  | value | address | temporary
+  deriving Repr, DecidableEq
+
 structure Actual where
   slot : Nat
-  pointer : Bool
+  mode : Passing
   deriving Repr, DecidableEq
+
+def Actual.pointer (a : Actual) := a.mode != .value
+
+/-- A compound literal has its own address. Only an alias can change
+    the caller's original cell. -/
+def Actual.writes (a : Actual) := a.mode == .address
 
 structure Invocation where
   symbol : String

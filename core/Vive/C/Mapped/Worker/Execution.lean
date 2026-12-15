@@ -55,20 +55,20 @@ def Invocation.passed (call : Invocation) (s : Cells) : Cells := fun i =>
 
 def Invocation.params (call : Invocation) (vs : Vars) :=
   call.args.map Actual.pointer = vs.map Variable.pointer ∧
-    ((call.args.filter Actual.pointer).map Actual.slot).Nodup
+    ((call.args.filter Actual.writes).map Actual.slot).Nodup
 
 instance : Decidable (Invocation.params call vs) := by unfold Invocation.params; infer_instance
 
 def Invocation.form (call : Invocation) (f : Function) := call.params f.params
 
 def Invocation.ready (call : Invocation) (s : Cells) :=
-  ∀ arg ∈ call.args, arg.pointer = true ∨ (s arg.slot).isSome
+  ∀ arg ∈ call.args, arg.writes = true ∨ (s arg.slot).isSome
 
 instance : Decidable (Invocation.form a f) := by unfold Invocation.form; infer_instance
 instance : Decidable (Invocation.ready a s) := by unfold Invocation.ready; infer_instance
 
 def Invocation.referent (a : Invocation) (i : Nat) :=
-  a.args.findIdx? fun v => v.pointer && v.slot == i
+  a.args.findIdx? fun v => v.writes && v.slot == i
 
 def Invocation.restore (a : Invocation) (caller returned : Cells) : Cells := fun i =>
   match a.referent i with

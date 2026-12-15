@@ -15,7 +15,8 @@ private def scalarVariable (v : Scalar.Variable) (i : Nat) : Option Variable := 
 
 private def convert (vs : Vars) : Scalar.Block → Option Block
   | .ret flag => some (.ret flag)
-  | .call site => invoke vs site
+  | .call site => do
+    return invoke ⟨site.symbol,← site.args.mapM (actual vs),site.yes,site.no⟩
   | .transfer ⟨[],[],dst⟩ => some (.jump dst)
   | .transfer ⟨[],[.branch e yes],no⟩ => do return .branch (← comparison vs e) yes no
   | .transfer ⟨[],[.assign (.outer p) e],next⟩ => do

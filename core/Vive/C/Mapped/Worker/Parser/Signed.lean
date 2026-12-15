@@ -17,9 +17,9 @@ private def negative (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   return (.negative drops,rest)
 
 private def signedBlock (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
-  if let some (site,bad,rest) := Scalar.Parser.signedInvocationWith Scalar.Parser.actual
+  if let some (site,bad,rest) := Scalar.Parser.signedInvocationWith (argument vs)
       (fun n => vs.any (·.name == n)) ts then
-    return (← invoke vs site (some bad),rest)
+    return (invoke site (some bad),rest)
   negative vs ts <|> block vs ts
 
 /-- A fault jumps to shared cleanup. Read both labels from the

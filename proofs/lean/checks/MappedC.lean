@@ -496,4 +496,20 @@ pub fn run(x:word):Box
   let decls := u.declarations.map (·.replace "void drop_2(type_2 *p) {" "void drop_2(type_2 *p) { p->f0 = 1;")
   if (read {u with declarations := decls}).isOk then throwError "accepted a write during passive cleanup"
 
+run_cmd
+  let source ← IO.ofExcept (Vive.Compiler.fromSource "pub domain Small = 0..=3
+pub record Box value:Small derive copy forget
+arithmetic trap
+fn plus(val x y:Small):Box => Box(x + y)
+pub fn twice(val x:Small):Box => plus(x,x)?")
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "twice")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "twice" "" false)
+  let u ← IO.ofExcept l.render
+  let read := Vive.Core.Native.MappedC.Bodies.Faults.inspect graph "twice" (l.toModule.symbol "twice")
+  let _ ← IO.ofExcept (read u)
+  let actual := "vv_arg_address(VV_LITERAL(uint64_t){ s2 })"
+  for wrong in ["&s2",actual.replace "uint64_t" "uint32_t"] do
+    let defs := u.definitions.map (·.replace actual wrong)
+    if (read {u with definitions := defs}).isOk then throwError "accepted aliased or mistyped argument copies"
+
 end ViveChecks.Mapped

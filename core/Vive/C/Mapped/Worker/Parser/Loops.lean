@@ -66,7 +66,7 @@ private def counted (vs : Vars) (first : Nat) (entry : String) (ts : Tokens) : O
 /-- A bare call passing the address of a struct has no effect if
 the same unit defines an empty helper for that exact type. -/
 private def resolve (r : Thunk Resources.Registry) (vs : Vars) (ts : Tokens) (b : Block) : Block := Id.run do
-  let .call ⟨fn,[⟨i,true⟩],next,_,none⟩ := b | return b
+  let .call ⟨fn,[⟨i,.address⟩],next,_,none⟩ := b | return b
   unless ts.head? == some (.name fn) do return b
   return if idle vs r.get (i,fn) then .jump next else b
 

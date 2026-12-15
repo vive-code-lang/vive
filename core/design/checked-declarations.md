@@ -2761,6 +2761,16 @@ each C cleanup call addresses a product of the declared pointee type
 whose destructor has an empty body in the same unit. The heap
 remains unchanged. A fault has no live results.
 
+When the same scalar is passed twice to an aggregate worker, the C
+call can supply two private compound literals. The
+[argument reader](../Vive/C/Mapped/Worker/Parser/Blocks.lean) checks
+each initializer and carrier against the selected input. Each copy
+has its own address. Only arguments that alias the original cell can
+write it back. This interpretation uses the runtime definitions of
+`VV_LITERAL` and `vv_arg_address`. The
+[worker example](../../proofs/lean/checks/MappedC.lean) rejects a call
+that passes the same restricted pointer twice.
+
 In the [forwarders](../../surface/tests/modules/forwarders/bindings.vive),
 `accept` returns `Ok` and `refuse` returns `Err`. Both calls complete
 successfully. The proof checks the caller’s continuations for every

@@ -34,7 +34,7 @@ def passes (source : Context) (dest : Receiver) (r : Row) (xs : List Nat) (call 
   call.params dest.params ∧ call.args.map Actual.slot = xs ∧ xs.length = dest.proc.decl.args.length ∧
   (xs.map source.sort = dest.proc.decl.args.map (logical ∘ (·.ty)) ∧
     xs.map (Vive.C.Mapped.Body.Vars.type? source.worker.vars) = dest.params.map (some ∘ (·.ty))) ∧
-  (∀ arg ∈ call.args, arg.pointer = true ∨ ∃ fact ∈ r, fact.1 = arg.slot) ∧
+  (∀ arg ∈ call.args, arg.writes = true ∨ ∃ fact ∈ r, fact.1 = arg.slot) ∧
   (∀ fact ∈ inputs dest.proc, supplies r xs call fact)
 
 instance : Decidable (passes s d r xs call) := by unfold passes; infer_instance

@@ -53,14 +53,23 @@ private def branch (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
 
 /-- Passing a restricted pointer by name forwards the borrowed cell.
 Taking the address of a local or of *param has the same interpretation. -/
-private def actual (vs : Vars) (a : Scalar.Actual) : Option Actual := do
-  if let some i := vs.id? a.place then return ⟨i,a.pointer⟩
+def actual (vs : Vars) (a : Scalar.Actual) : Option Actual := do
+  if let some i := vs.id? a.place then return ⟨i,if a.pointer then .address else .value⟩
   guard (!a.pointer)
   let i ← vs.id? (.deref a.place)
-  return ⟨i,true⟩
+  return ⟨i,.address⟩
 
-def invoke (vs : Vars) (site : Scalar.Invocation) (fault? : Option String := none) : Option Block := do
-  return .call ⟨site.symbol,← site.args.mapM (actual vs),site.yes,site.no,fault?⟩
+def argument (vs : Vars) : Scalar.TokenReader Actual := fun ts => do
+  if let some (ty,place,tail) := Scalar.Parser.scalarTemporary ts then
+    let i ← vs.id? place
+    let carrier ← CType.scalar ty
+    guard (vs.type? i == some carrier)
+    return (⟨i,.temporary⟩,tail)
+  let (arg,tail) ← Scalar.Parser.actual ts
+  return (← actual vs arg,tail)
+
+def invoke (site : Scalar.Invocation Actual) (fault? : Option String := none) : Block :=
+  .call ⟨site.symbol,site.args,site.yes,site.no,fault?⟩
 
 private def aggregate (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   let (f,tail) ← Scalar.Parser.fragment ts
@@ -76,8 +85,8 @@ def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
     if let some (op,tail) := Vectors.Parser.operation vs ts .vector then return (.owner (.vector op),tail)
   if vs.any (·.ty == .owner) then
     if let some (op,tail) := Owners.Parser.operation vs ts then return (.owner op,tail)
-  if let some (site,rest) := Scalar.Parser.invocation ts then
-    return (← invoke vs site,rest)
+  if let some (site,rest) := Scalar.Parser.invocationWith (argument vs) ts then
+    return (invoke site,rest)
   match ts with
   | .symbol "{" :: _ => do
     let (f,rest) ← Scalar.Parser.fragment ts
