@@ -108,6 +108,8 @@ private def projected (q : CheckedProc) : List (List Nat) :=
     | .step (.caseOf _ _ _ true) .. | .step (.scalar _ (.tag _ true)) .. => some []
     | _ => none).toList.eraseDups
 
+def projections (qs : List CheckedProc) := (qs.flatMap projected).eraseDups
+
 private def singleField? (records : List Record) : Ty → Option Ty
   | .array 1 t => some t
   | .named name ps => do
@@ -145,11 +147,12 @@ private def fieldKind (records : List Record) : Ty → List Nat → Option Entry
     fieldKind records field.ty rest
   | _, _ => none
 
+def selectedFields (records : List Record) (paths : Thunk (List (List Nat))) (t : Ty) : Fields :=
+  -- An indexed loan and a length read both use the whole fixed array.
+  let selected := if t matches .array .. then paths.get.insert [] else paths.get
+  selected.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
+
 def kind (records : List Record) (worker : Proc) (paths : Thunk (List (List Nat))) (ty : Ty) (i : Nat) : Cell :=
-  let fields (t : Ty) :=
-    -- An indexed loan and a length read both use the whole fixed array.
-    let selected := if t matches .array .. then paths.get.insert [] else paths.get
-    selected.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
   match ty with
   | .bytes => .bytes i false 1
   | .mutbytes => .bytes i true 1
@@ -157,8 +160,8 @@ def kind (records : List Record) (worker : Proc) (paths : Thunk (List (List Nat)
   | .view w t => .bytes i w (objectWidth records t)
   | .span => .words i .span
   | .owner => .words i .owner
-  | .ref t => .reference i (fields t)
-  | .slice t => .slice i (fields t)
+  | .ref t => .reference i (selectedFields records paths t)
+  | .slice t => .slice i (selectedFields records paths t)
   | _ => if let some d := Entry.Data.ofType records ty (some worker) then .value d
          else if let some field := singleField? records ty then .boxed i (Entry.Data.ofType records field)
          else .owned i
@@ -167,7 +170,7 @@ def inputs (p : Checked) (q : CheckedProc) : Row :=
   -- Only live references and slices need projection paths. Share their scan.
   let paths := Thunk.mk fun _ =>
     if q.code.any (· matches .step (.call ..) .. | .step .joinStart ..) then
-      ((q :: p.procs).flatMap projected).eraseDups else projected q
+      projections (q :: p.procs) else projected q
   q.decl.args.toArray.mapIdx fun i s => if s.live then kind p.records q.decl paths s.ty i else .empty
 
 theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].ty.isBorrowed = true) :
@@ -201,17 +204,39 @@ theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true n) : 
     all_goals simp_all [Ty.isExclusiveView]
   exact fromKind grant
 
-def Entry.Data.sliced (d : Entry.Data) (v : Option Value) :=
+namespace Entry
+
+/-- The caller can lend a complete plain value or just the fields
+    read from a record with opaque members. -/
+inductive Referent where
+  | plain (d : Data)
+  | fields (fs : Fields)
+  deriving DecidableEq
+
+def Referent.accepts (r : Referent) : Value → Prop :=
+  match r with
+  | .plain d => d.accepts
+  | .fields fs => fs.accepts
+
+def Referent.sliced (d : Referent) (v : Option Value) :=
   ∃ xs lo hi, v = some (.slice xs lo hi) ∧
     ∀ (i : Nat) x, (xs.toSubarray lo hi)[i]? = some x → d.accepts x
 
-def Entry.Data.borrowed (d : Entry.Data) : Option Value → Prop
+def Referent.borrowed (d : Referent) : Option Value → Prop
   | some (.reference x) => d.accepts x
   | _ => False
 
-theorem Entry.Data.target {d : Entry.Data} (held : d.borrowed v) : ∃ x, v = some (.reference x) ∧ d.accepts x := by
+theorem Referent.target {d : Referent} (held : d.borrowed v) : ∃ x, v = some (.reference x) ∧ d.accepts x := by
   unfold borrowed at held
   split at held <;> first | exact ⟨_,rfl,held⟩ | contradiction
+
+abbrev Data.borrowed (d : Data) := (Referent.plain d).borrowed
+abbrev Data.sliced (d : Data) := (Referent.plain d).sliced
+
+theorem Data.target {d : Data} (held : d.borrowed v) : ∃ x, v = some (.reference x) ∧ d.accepts x :=
+  Referent.target held
+
+end Entry
 
 /-- Even after further slicing, each element is a resident of the
     original input. The worker keeps the input token separately. -/

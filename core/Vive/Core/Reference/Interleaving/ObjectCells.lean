@@ -128,11 +128,25 @@ private theorem Data.descend_shaped (ok : Data.accepts d v) (pick : d.descend pa
 theorem Data.project (valid : d.accepts x) (hit : Data.field d path = some k) : k.shaped path.reverse x :=
   Data.descend_shaped valid hit
 
-theorem Data.fields {fs : Fields} {d : Data} (valid : d.accepts x)
-    (paths : ∀ f ∈ fs, d.field f.1 = some f.2) : Fields.accepts fs x := by
+def Referent.field (r : Referent) (path : List Nat) : Option Data :=
+  match r with
+  | .plain d => d.field path
+  | .fields fs => fs.lookup path
+
+theorem Referent.project (ok : Referent.accepts r x) (hit : r.field path = some k) : k.shaped path.reverse x := by
+  cases r with
+  | plain _ => exact Data.project ok hit
+  | fields _ => exact ok _ _ hit
+
+theorem Referent.covers {fs : Fields} (ok : Referent.accepts r x)
+    (paths : ∀ f ∈ fs, r.field f.1 = some f.2) : fs.accepts x := by
   intro path k read
   obtain ⟨_,_,rfl,_⟩ := List.lookup_eq_some_iff.mp read
-  exact Data.project valid (paths (path,k) (by simp))
+  exact Referent.project ok (paths (path,k) (by simp))
+
+theorem Data.fields {fs : Fields} {d : Data} (valid : d.accepts x)
+    (paths : ∀ f ∈ fs, d.field f.1 = some f.2) : Fields.accepts fs x :=
+  Referent.covers (r := .plain d) valid paths
 
 end Entry
 

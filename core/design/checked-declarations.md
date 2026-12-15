@@ -1667,6 +1667,13 @@ Some queries establish stronger or more specific results.
   length. Reading a typed view establishes these facts for the copy.
   The dispatch proof tracks them across edits, calls and repacking.
   It does not require a C layout for ordinary records passed by value.
+  For a shared reference or slice with opaque members, the entry
+  assumptions cover the declared projections. In
+  [`genericKeys`](../examples/check-interleaving.lean), the caller
+  reads a word from `&Row<T>` and a worker looks up a key in
+  `slice<Row<T>>`. Each row needs a word at the key position.
+  The proof establishes no type for `item:T` and gives no right to
+  move it.
   In [`settle`](../std/tests/sync/closures.vive), a closure
   consumes a mobile `Job` with one word field. The source checker enforces
   its move-only use. Both closure exits carry only scalars. When a worker

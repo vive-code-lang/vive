@@ -37,6 +37,18 @@ private def delegated := results.replace "fn arm("
    "  invoke check_flag reject flag ?\n  invoke relay job flag ok error ?\n" ++
    "fn check_flag(x:word) -> y:word\n  y = x\nfn relay(")
 
+private def genericKeys :=
+"record Row<T> item:T key:word derive copy forget
+fn at<T>(rows:slice<Row<T>>, index:word):word
+  return rows[index].key
+fn first(k:word):word
+  return k
+pub fn pair<T>(row:&Row<T>, rows:slice<Row<T>>, index:word):word !{spawn}
+  key := row.key
+  invoke parallel first(key, a) | at(rows, index, b)?
+  return a +% b
+"
+
 private def writers := "proc put(dst:mutbytes, x:word) ok = err =\n" ++
   "  bytes.write dst 0 u16be x ?\n  return ok\nend\n" ++
   "pub proc pair(a:mutbytes, b:mutbytes, x:word, y:word) ok = err = !{spawn}\n" ++
@@ -222,6 +234,9 @@ private def exercise : Result Unit := do
   site p "outcomes"
   site p "read_pair"
   site p "sum_point"
+  let keys ← Vive.Compiler.fromSource genericKeys
+  let .ok _ := Interleaving.Entry.certify keys "pair"
+    | throw "cannot follow the declared keys across a generic parallel call"
   let nested ← Vive.Compiler.fromSource delegated
   site nested "outcomes"
   let forked ← Vive.Compiler.fromSource (include_str "../bench/concurrency/owned-channel/scalar-spawn.vive")
@@ -244,6 +259,13 @@ private def exercise : Result Unit := do
     | throw "a changed job payload earned the exact transfer certificate"
   unless gap.procedure == "relay" && gap.pc == some 1 do throw "lost the offending worker call site"
   for schedule in [some 0,some 1,none] do
+    let row (key : UInt64) := Value.record [.record [.octet 17],.word key]
+    for i in [0,1] do
+      let inputs := #[some (Value.reference (row 7)), some (.slice #[row 19] 0 1), word i, none]
+      let (ok,slots,_) ← run keys "pair" inputs {} true schedule
+      unless ok == (i == 0) do throw "unexpected key lookup outcome"
+      if ok then
+        unless (← readArg slots (.reg 3)) == 26 do throw "wrong keys"
     for (a,b,allowed,want) in [(23,10,true,35),(23,0,true,124),(0,10,true,311),(23,10,false,1033)] do
       let (true,slots,_) ← run forked "spawn_twice" #[word a,word b,none] {} allowed schedule | throw "nested failure"
       unless (← readArg slots (.reg 2)) == want do throw "wrong nested continuation"

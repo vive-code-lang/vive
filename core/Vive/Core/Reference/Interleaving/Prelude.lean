@@ -23,8 +23,8 @@ def Bounds.advance (roots : Bounds) (step : Coordinate) : Bounds :=
 inductive Shape where
   | empty
   | value (d : Data)
-  | reference (d : Data)
-  | slice (d : Data)
+  | reference (d : Referent)
+  | slice (d : Referent)
   | bytes (origin : Bounds) (write : Bool) (width : Nat)
   | span | owner
   deriving Inhabited, DecidableEq
@@ -151,11 +151,11 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
   · cases h; exact ⟨rfl,ok⟩
   · cases h; exact ⟨rfl,ok⟩
   · obtain ⟨rfl,paths⟩ := h
-    obtain ⟨v,hv,valid⟩ := Data.target ok
-    exact ⟨_,hv,rfl,Data.fields valid paths⟩
+    obtain ⟨v,hv,valid⟩ := Referent.target ok
+    exact ⟨_,hv,rfl,Referent.covers valid paths⟩
   · obtain ⟨rfl,paths⟩ := h
     obtain ⟨xs,lo,hi,hv,valid⟩ := ok
-    exact ⟨xs,lo,hi,hv,rfl,fun i v seen => Data.fields (valid i v seen) paths⟩
+    exact ⟨xs,lo,hi,hv,rfl,fun i v seen => Referent.covers (valid i v seen) paths⟩
   · contradiction
 
 private theorem Fits.width (good : Fits i shape cell) : cell.width = shape.width := by
@@ -277,11 +277,15 @@ theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Frames.valid
     (Fit.receives (h.gather _) left.1) (Fit.receives (h.gather _) right.1)
 
 def signature (p : Checked) (d : Proc) : Option Shapes := do
+  let paths := Thunk.mk fun _ => projections p.procs
+  let target (t : Ty) := match Data.ofType p.records t with
+    | some d => Referent.plain d
+    | none => .fields (selectedFields p.records paths t)
   let shapes ← d.args.zipIdx.mapM fun (slot,i) =>
     if !slot.live then some Shape.empty else
     match slot.ty with
-    | .ref t => (Data.ofType p.records t).map .reference
-    | .slice t => (Data.ofType p.records t).map .slice
+    | .ref t => some (.reference (target t))
+    | .slice t => some (.slice (target t))
     | .bytes => some (.bytes [⟨0,i,.start⟩] false 1)
     | .mutbytes => some (.bytes [⟨0,i,.start⟩] true 1)
     | .packedBytes w _ => some (.bytes [⟨0,i,.start⟩] w 1)
@@ -299,7 +303,7 @@ def Arguments (p : Checked) (d : Proc) (s : Slots) (m : Memory) : Prop :=
 def Shape.slots : DataSlots Shape where
   empty := .empty
   value := .value
-  ref := .reference
+  ref := fun d => .reference (.plain d)
   data? | .value d => some d | _ => none
   select | .reference d, path => d.field path | _, _ => none
   discard c := c matches .value .. | .bytes ..
@@ -351,11 +355,11 @@ theorem Shape.models (o : Frames) : Shape.slots.Models (Shape.holds o) where
   target := by
     intro c v path t seen hit
     cases c <;> try contradiction
-    obtain ⟨_,held,ok⟩ := Data.target seen
-    exact ⟨_,held,Data.project ok hit⟩
+    obtain ⟨_,held,ok⟩ := Referent.target seen
+    exact ⟨_,held,Referent.project ok hit⟩
   occupied := by
     intro c v seen
-    cases c <;> simp [Shape.holds,Data.sliced,Data.borrowed] at seen <;> simp [Shape.slots]
+    cases c <;> simp [Shape.holds,Referent.sliced,Referent.borrowed] at seen <;> simp [Shape.slots]
     all_goals cases v <;> simp_all
 
 def word (a : Shapes) (x : Arg) := decide (Shape.slots.word a x)
