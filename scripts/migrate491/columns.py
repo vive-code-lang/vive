@@ -473,6 +473,8 @@ def _column(src, form, field, choices, forwarded, kind, renamed, project):
         return
     if split:
         alias = add(src, form, _alias(src, name, kind), qualified)
+        if kind in ("place", "width"):
+            form.setdefault("issued_keys", {})[alias] = binding
         renamed.update(sites)
         for i in sites:
             src.replace(tokens[i].start, tokens[i].end, alias)
@@ -525,6 +527,25 @@ def digit_rows(src, sites, argument):
 def _worker_index(src, pos):
     i = src.index_at(pos)
     return i + int(src.tokens[i].text == "{")
+
+
+def rewrite_cells(src, positions, kind, spell):
+    """Project a written cell for one role and keep its other uses unchanged."""
+    uses, choices = {}, {}
+    for pos in positions:
+        i = _worker_index(src, pos)
+        if field := _field(src, i, src.tokens[i].text):
+            form, column = field
+            names = {}
+            for j, value in enumerate(_values(src, form, column)):
+                cell = src.tokens[form["cells"][j][column][0]] if form["cells"] else None
+                if (target := spell(value, cell)) != value:
+                    names[value] = target
+            if names:
+                uses[pos] = i
+                choices[i] = names
+    _bind(src, choices, kind, set())
+    return {pos for pos, i in uses.items() if i not in choices}
 
 
 def observed_rows(src):
@@ -827,13 +848,15 @@ def _count_reference(text, pos=0):
     return inner if inner and inner[3] == "len" else match
 
 
-def dimension(value):
+def dimension(value, reads=None):
     """Spell the catalog counts in a substituted array width."""
     def count(operand):
         term = operand[2]
         ref = _count_reference(term)
         if not ref or ref[3] != "len":
             return operand[0]
+        if reads is not None:
+            reads.append((operand.start(2), ref[1]))
         # Keep arithmetic grouping outside a parenthesized owner.
         groups = operand[1].count("(") - term[:ref.end()].count(")")
         return "(" * groups + ref[1] + "::*.len" + ")" * term.count(")", ref.end())
@@ -914,12 +937,10 @@ def _number(src, worker, owner):
     return src.column_renames.get(tuple(provider), {}).get(worker[len(owner) + 1:], "")
 
 
-def _dimension_reads(src):
+def _dimension_reads(src, observed):
     """Draft headers can fold an entire count before reporting its type tokens."""
     from .builtins import layout_operand, type_args
 
-    observed = {pos for pos, (_, name) in src.trace("selected_syntax_read") if "." not in name}
-    yield from observed
     slots = {pos for pos, (_, part) in src.trace("type_part") if part in ("[", ",")}
     typed = {row[0].line for decl in src.declarations(TYPED) for row in type_rows(*decl) if row}
     for line, row in src.rows.items():
@@ -958,7 +979,9 @@ def _indexes(src, reads):
 
 class _Selectors:
     def __init__(self, src):
-        self.counts = set(_dimension_reads(src))
+        observed = {pos for pos, (_, name) in src.trace("selected_syntax_read") if "." not in name}
+        self.dimensions = set(_dimension_reads(src, observed))
+        self.counts = self.dimensions | observed
         self.operations = {p for p, (_, name) in src.trace("selected_syntax_read") if name.endswith(".len")}
         self.reads, self.places = defaultdict(set), defaultdict(set)
         for pos, data in src.trace("selected_catalog_read"):
@@ -1082,6 +1105,17 @@ def rewrite(src, sites, selected):
     used = {r.owner for group in selected.indexed.values() for r in group}
     src.bindings["used"] = sorted(used.union(src.bindings["used"]))
     _selectors(src, reads, selected.indexed, selected.places, extra)
+    if src.column_inputs:
+        def width(value, cell):
+            counts = []
+            target = dimension(value, counts)
+            if cell and counts:
+                src._traces.setdefault("selector_reads", []).extend(
+                    (src.position(cell.start + offset), key) for offset, key in counts)
+            return target
+
+        widths = selected.dimensions - reads.keys() - selected.indexed.keys()
+        rewrite_cells(src, widths, "width", width)
 
 
 def lexical_catalogs(src):

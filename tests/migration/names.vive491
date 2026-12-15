@@ -10,6 +10,13 @@ fn add(true:word) -> n:word
 private fn i32(x:word) -> bits:word = x & 0xffffffff
 private fn i32_fn(x:i32):i32 => x
 
+codes Pair = Before After
+static for slot width in [false Pair.len]
+  fn copy_place({slot}:word[width]):word => slot[1]
+  places slot:word[width]
+  fn selected():word => (if slot then 13 else 11)
+fn copied(false):word => copy_place(false)?
+
 type Tick = u8
 private type Span = Tick
 private type Step = Tick
@@ -38,6 +45,8 @@ fragment Meter width
 
 pub fn main():word
   guard generic_size<u16>(7)? == 2, nominal_size<u32>(9)? == 1
+  pair := [11,31]
+  guard copied(pair)? == 31, selected()? == 11
   expand Meter 16
   Step := fn(x:word):word => x + sizeof<Step>()
   guard Step(255)? == 256

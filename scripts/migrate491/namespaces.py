@@ -13,11 +13,12 @@ def _switches(rows):
 
 
 def _issued(src):
-    """Find place declarations that a draft family supplied to its caller."""
+    """Find place declarations supplied by an instance or a static row."""
     file = str(src.path)
     defaults = {}
     for i, (owner, line, _, _, bindings) in enumerate(src.origins.get(file, ()), 1):
-        if not owner or not (provider := src.files.get(src.path_for(owner))):
+        provider = src.files.get(src.path_for(owner)) if owner else src
+        if not provider:
             continue
         row = provider.rows.get(line)
         if not row or not (row[0].text == "places" or
@@ -25,16 +26,26 @@ def _issued(src):
             continue
         # A local assignment can also start with a place named places.
         # Only column one of the expanded source declares a default.
-        calls = src.invocations.get((file, i))
-        if not calls or row[0].column != src.authored(file, i, 1, dedented=False)[2]:
+        if row[0].column != src.authored(file, i, 1, dedented=False)[2]:
             continue
-        (caller, at), _ = calls[-1]
-        if src.locate(caller) == file and src.rows[at][0].text == "instantiate":
-            defaults.setdefault(at, []).append((i, provider, row, bindings))
+        if calls := src.invocations.get((file, i)):
+            (caller, at), _ = calls[-1]
+            if src.locate(caller) != file or src.rows[at][0].text != "instantiate":
+                continue
+        elif provider is src and row[0].column > 1:
+            at = line
+        else:
+            continue
+        defaults.setdefault(at, []).append((i, provider, row, bindings))
     return defaults
 
 
 def _declaration(provider, row, bindings):
+    i = provider.index_at(row[0].start)
+    aliases = {alias: key for form in provider.column_inputs
+               if form["first"] <= i < form["stop"]
+               for alias, key in form.get("issued_keys", {}).items() if key in bindings}
+    bindings = bindings | {alias: bindings[key] for alias, key in aliases.items()}
     counts = {key for token in row if token.start in provider.count_sites
               and (term := NAME.match(provider.text, token.start))
               and (key := expand_name(term[0], bindings)[0])}
@@ -42,7 +53,7 @@ def _declaration(provider, row, bindings):
     def substitute(token):
         raw = token[0]
         key, selected = expand_name(raw, bindings)
-        if key in counts:
+        if aliases.get(key, key) in counts:
             return dimension(selected)
         return raw if selected == raw.replace("`", "") else quote_place(selected)
     return NAME.sub(substitute, provider.apply((row[0].start, row[-1].end)))

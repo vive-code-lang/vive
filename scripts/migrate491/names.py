@@ -5,6 +5,7 @@ from itertools import chain
 from pathlib import Path
 import re
 
+from .columns import rewrite_cells
 from .edits import fresh
 from .templates import NAME
 
@@ -194,6 +195,7 @@ def rewrite(src):
         token = names.get(offset)
         if token and token.text == key and (src.template_lines.get(token.line), key) in src.exposed_inputs:
             sites.add((offset, True))
+    generated = []
     for offset, bound in sorted(sites):
         if not bound:
             continue
@@ -202,4 +204,8 @@ def rewrite(src):
         elif token := names.get(offset):
             src.replace(offset, token.end, quote_place(token.text))
         elif not _selected_index(src, offset):
+            generated.append(offset)
+    if generated:
+        quoted = rewrite_cells(src, generated, "place", lambda k, _: quote_place(k) if k in QUOTED else k)
+        for offset in sorted(set(generated) - quoted):
             src.review(offset, "quote the generated place name with backticks")
