@@ -309,45 +309,46 @@ private def compareOffers {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K]
   byKey (some p) key (write action)
 
 def get (p : Option Checked) (roles : List Vive.Core.Slot) : Registry
-  | "map_occupied_key",[_,_] | "map_vacant_key",[_,_] => some (entryRule (.key .entry))
-  | "map_vacant_close",[_,_] => some (entryRule .cancel)
-  | "map_close",[_,_] => some (entryRule (.restore .entry))
-  | "map_filter",[_,_] => some (entryRule (.begin_ false))
-  | "map_filter_close",[_,_] => some (entryRule (.finish false))
-  | "map_filter_key",[_,_] => some (entryRule (.key (.scan false)))
-  | "map_filter_keep",[_,_] => some (entryRule (.restore (.scan false)))
-  | "map_iter_mut",[_,_] | "map_values_mut",[_,_] => some (entryRule (.begin_ true))
-  | "map_iter_mut_close",[_,_,_] => some (entryRule (.finish true))
-  | "map_iter_mut_len",[_,_,_] => some (entryRule .len)
-  | "map_iter_mut_key",[_,_] => some (entryRule (.key (.scan true)))
-  | "map_iter_mut_put",[_,_,_] => some (entryRule (.restore (.scan true)))
-  | "map_iter_mut_next",[_,_,_] => some mutableNext
-  | "map_disjoint_close",[_,_] => some restore
-  | "map_scan_next",[_,_] => some seek
-  | "map_iter",[_,_] | "map_keys",[_,_] | "map_values",[_,_] => some (iterate .new)
-  | "map_iter_len",[_,_] | "map_projection_len",[_,_,_] => some (iterate .len)
-  | "map_projection_clone",[_,_,_] => some (iterate .clone)
-  | "map_iter_next",[_,_] => some (iterate .pair)
-  | "map_keys_next",[_,_] => some (iterate .key)
-  | "map_values_next",[_,_] => some (iterate .value)
-  | "map_init",[_,_] => some init
-  | name,types =>
-    let selected := do
-      let ty::args := types | none
-      let method ← match name,args with
-        | "map_edit",[v,.word,.named arg ps] => do
-          let some graph := p | none
-          let some [.word] := ContentKey.fieldTypes? graph arg ps | none
-          match v with
-          | .word => some (update roles (if roles[3]?.any (·.ty == .word) then .request else .replace))
-          | .named name params => do
-            let some [.word] := ContentKey.fieldTypes? graph name params | none
-            some (update roles .advance)
-          | _ => none
-        | "map_intern",[] => some number
-        | _,[v] => keyed p roles name v
-        | _,_ => none
-      byKey p ty method
-    selected <|> MapInto.Methods.get roles name types
+  | name,[key,value] => do
+    match name with
+    | "map_occupied_key" | "map_vacant_key" => return entryRule (.key .entry)
+    | "map_vacant_close" => return entryRule .cancel
+    | "map_close" => return entryRule (.restore .entry)
+    | "map_filter" => return entryRule (.begin_ false)
+    | "map_filter_close" => return entryRule (.finish false)
+    | "map_filter_key" => return entryRule (.key (.scan false))
+    | "map_filter_keep" => return entryRule (.restore (.scan false))
+    | "map_iter_mut" | "map_values_mut" => return entryRule (.begin_ true)
+    | "map_iter_mut_key" => return entryRule (.key (.scan true))
+    | "map_disjoint_close" => return restore
+    | "map_scan_next" => return seek
+    | "map_iter" | "map_keys" | "map_values" => return iterate .new
+    | "map_iter_len" => return iterate .len
+    | "map_iter_next" => return iterate .pair
+    | "map_keys_next" => return iterate .key
+    | "map_values_next" => return iterate .value
+    | "map_init" => return init
+    | _ => (keyed p roles name value).bind (byKey p key) <|> MapInto.Methods.pair roles key value name
+  | name,[_,_,_] => do
+    match name with
+    | "map_iter_mut_close" => return entryRule (.finish true)
+    | "map_iter_mut_len" => return entryRule .len
+    | "map_iter_mut_put" => return entryRule (.restore (.scan true))
+    | "map_iter_mut_next" => return mutableNext
+    | "map_projection_len" => return iterate .len
+    | "map_projection_clone" => return iterate .clone
+    | _ => MapInto.Methods.projection roles name
+  | "map_intern",[key] => byKey p key number
+  | "map_edit",[key,value,.word,.named arg ps] => do
+    let some graph := p | none
+    let some [.word] := ContentKey.fieldTypes? graph arg ps | none
+    let edit := fun mode => byKey p key (update roles mode)
+    match value with
+    | .word => edit (if roles[3]?.any (·.ty == .word) then .request else .replace)
+    | .named id params =>
+      let some [.word] := ContentKey.fieldTypes? graph id params | none
+      edit .advance
+    | _ => none
+  | _,_ => none
 
 end Vive.Core.Reference.Library.WordMap.Methods

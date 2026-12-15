@@ -206,53 +206,54 @@ private def filterProbe (op : SetProbe.Take.Action) :=
     success "Always succeeds" "Preserves other residents, unread order and memory" "constant"
     (Filter.Probe.spec (K:=Filter.Member) op) (Filter.Probe.certify? (K:=Filter.Member) op)
 
-def get (p : Option Checked) (roles : List Vive.Core.Slot) : Registry
-  | "set_union",[_] => some (startAlgebra .union)
-  | "set_intersection",[_] => some (startAlgebra .intersection)
-  | "set_difference",[_] => some (startAlgebra .difference)
-  | "set_symmetric_difference",[_] => some (startAlgebra .symmetric)
-  | "set_algebra_close",[_] => some endAlgebra
-  | "set_algebra_visit_close",[_] => some endVisit
-  | "set_cursor",[_] => some (cursor true)
-  | "set_cursor_next",[_] => some visit
-  | "set_visit_close",[_] => some resume
-  | "set_cursor_close",[_] => some (cursor false)
-  | "set_filter",[_] => some (filterEdge true)
-  | "set_filter_next",[_] => some filterNext
-  | "set_filter_item",[_] => some (filterProbe .item)
-  | "set_filter_keep",[_] => some (filterProbe .keep)
-  | "set_filter_take",[_] => some (filterProbe .take)
-  | "set_filter_close",[_] => some (filterEdge false)
-  | "set_scan_next",[_] => some (scan .seek)
-  | "set_iter",[_] => some (scan .iter)
-  | "set_iter_len",[_] => some (scan .remaining)
-  | "set_iter_next",[_] => some (scan .next)
-  | "set_into_iter",[_] => some (SetInto.Methods.into .start)
-  | "set_into_next",[_] => some (SetInto.Methods.into .next)
-  | "set_into_len",[_] => some (SetInto.Methods.into .len roles)
-  | "set_into_release_empty",[_] => some (SetInto.Methods.into .empty)
-  | "set_drain",[_] => some (SetInto.Methods.into .drain)
-  | "set_drain_next",[_] => some (SetInto.Methods.into .drainNext)
-  | "set_drain_len",[_] => some (SetInto.Methods.into .drainLen roles)
-  | "set_drain_finish_empty",[_] => some SetInto.Methods.finish
-  | "set_drain_close",[_] => some SetInto.Methods.close
-  | "set_into_discard",[_] => some (SetInto.Methods.discard false)
-  | "set_drain_discard",[_] => some (SetInto.Methods.discard true)
-  | "set_init",[_] => some init
-  | "set_clear",[.word] => some clear
-  | "set_is_empty",[.word] => some (observe (loans? roles 2 [0])
+open SetInto.Methods (into discard) in
+def get (p : Option Checked) (roles : List Vive.Core.Slot) : Registry := fun name types => do
+  let [ty] := types | none
+  let word := ty matches .word
+  match name with
+  | "set_union" => return startAlgebra .union
+  | "set_intersection" => return startAlgebra .intersection
+  | "set_difference" => return startAlgebra .difference
+  | "set_symmetric_difference" => return startAlgebra .symmetric
+  | "set_algebra_close" => return endAlgebra
+  | "set_algebra_visit_close" => return endVisit
+  | "set_cursor" => return cursor true
+  | "set_cursor_next" => return visit
+  | "set_visit_close" => return resume
+  | "set_cursor_close" => return cursor false
+  | "set_filter" => return filterEdge true
+  | "set_filter_next" => return filterNext
+  | "set_filter_item" => return filterProbe .item
+  | "set_filter_keep" => return filterProbe .keep
+  | "set_filter_take" => return filterProbe .take
+  | "set_filter_close" => return filterEdge false
+  | "set_scan_next" => return scan .seek
+  | "set_iter" => return scan .iter
+  | "set_iter_len" => return scan .remaining
+  | "set_iter_next" => return scan .next
+  | "set_into_iter" => return into .start
+  | "set_into_next" => return into .next
+  | "set_into_len" => return into .len roles
+  | "set_into_release_empty" => return into .empty
+  | "set_drain" => return into .drain
+  | "set_drain_next" => return into .drainNext
+  | "set_drain_len" => return into .drainLen roles
+  | "set_drain_finish_empty" => return SetInto.Methods.finish
+  | "set_drain_close" => return SetInto.Methods.close
+  | "set_into_discard" => return discard false
+  | "set_drain_discard" => return discard true
+  | "set_init" => return init
+  | "set_clear" => return if word then clear else SetInto.Methods.clear
+  | "set_len" => return if word then read roles .len .word UInt64 else into .setLen roles
+  | "set_capacity" => return if word then read roles .cap .word UInt64 else into .capacity roles
+  | "set_drop" => return if word then read roles .drop .word UInt64 else into .dropSet
+  | "set_is_empty" =>
+    unless word do return into .isEmpty roles
+    return observe (loans? roles 2 [0])
       ⟨raw++"Clear.isEmpty",model,"Returns 1 exactly when there are no residents",
         "Always succeeds","Retains the shared set and memory","constant"⟩
-      Clear.isEmpty (fun p => (Clear.emptyPaths p).family))
-  | "set_len",[.word] => some (read roles .len .word UInt64)
-  | "set_capacity",[.word] => some (read roles .cap .word UInt64)
-  | "set_drop",[.word] => some (read roles .drop .word UInt64)
-  | "set_clear",[_] => some SetInto.Methods.clear
-  | "set_len",[_] => some (SetInto.Methods.into .setLen roles)
-  | "set_capacity",[_] => some (SetInto.Methods.into .capacity roles)
-  | "set_is_empty",[_] => some (SetInto.Methods.into .isEmpty roles)
-  | "set_drop",[_] => some (SetInto.Methods.into .dropSet)
-  | name,[ty] => do
+      Clear.isEmpty (fun p => (Clear.emptyPaths p).family)
+  | _ =>
     let method ← keyed roles name
     match ty with
     | .word => return method .word UInt64
@@ -260,6 +261,5 @@ def get (p : Option Checked) (roles : List Vive.Core.Slot) : Registry
     | _ => ContentKey.structural p ty (fun d shape =>
       let _ := OwnerSet.laws d.zero
       some (method shape d.Key))
-  | _,_ => none
 
 end Vive.Core.Reference.Library.WordSet.Methods

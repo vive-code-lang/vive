@@ -56,32 +56,39 @@ private def take (t : Forward.Take) (k v : Ty) : Contract :=
     ⟨meaning,Forward.Request key value,Forward.spec t,Forward.certify? t key value⟩
   else base
 
-def get (roles : List Vive.Core.Slot) : Registry
-  | "map_clear",[_,_] => some (rule "Vive.Core.Reference.Library.MapInto.Clear.spec" row
+def pair (roles : List Vive.Core.Slot) (k v : Ty) (name : String) : Option Contract := do
+  match name with
+  | "map_clear" =>
+    return rule "Vive.Core.Reference.Library.MapInto.Clear.spec" row
       "Releases each occupied bucket in ascending index order, value before key" "Always succeeds"
-      "Returns an empty row with the same width and mask" "live pairs" Clear.spec Clear.certify?)
-  | "map_len",[_,_] => some (ruleFor .mapLen roles)
-  | "map_capacity",[_,_] => some (ruleFor .capacity roles)
-  | "map_is_empty",[_,_] => some (ruleFor .isEmpty roles)
-  | "map_release_empty",[_,_] => some (ruleFor .releaseMap)
-  | "map_drop",[_,_] => some (ruleFor .dropMap)
-  | "map_into_iter",[_,_] => some (ruleFor .start)
-  | "map_into_keys",[_,_] | "map_into_values",[_,_] | "map_drain",[_,_] => some (ruleFor .wrap)
-  | "map_into_len",[_,_] => some (ruleFor .len roles)
-  | "map_drain_len",[_,_] | "map_into_projection_len",[_,_,_] => some (ruleFor .wrappedLen roles)
-  | "map_into_next",[k,v] => some (take .into k v)
-  | "map_drain_next",[k,v] => some (take .drain k v)
-  | "map_into_keys_next",[k,v] => some (take .key k v)
-  | "map_into_values_next",[k,v] => some (take .value k v)
-  | "map_into_projection_pairs",[_,_,_] => some (ruleFor .pairs)
-  | "map_into_release_empty",[_,_] => some (ruleFor .empty)
-  | "map_into_projection_release_empty",[_,_,_] => some (ruleFor .wrappedEmpty)
-  | "map_drain_finish_empty",[_,_] => some (ruleFor .finish)
-  | "map_drain_close",[_,_] => some (close .recover)
-  | "map_into_discard",[_,_] => some (close .discardIter)
-  | "map_drain_discard",[_,_] => some
-      ⟨{(close .discardIter).meaning with model:="Vive.Core.Reference.Library.MapInto.Close.discardDrain"},
+      "Returns an empty row with the same width and mask" "live pairs" Clear.spec Clear.certify?
+  | "map_len" => return ruleFor .mapLen roles
+  | "map_capacity" => return ruleFor .capacity roles
+  | "map_is_empty" => return ruleFor .isEmpty roles
+  | "map_release_empty" => return ruleFor .releaseMap
+  | "map_drop" => return ruleFor .dropMap
+  | "map_into_iter" => return ruleFor .start
+  | "map_into_keys" | "map_into_values" | "map_drain" => return ruleFor .wrap
+  | "map_into_len" => return ruleFor .len roles
+  | "map_drain_len" => return ruleFor .wrappedLen roles
+  | "map_into_next" => return take .into k v
+  | "map_drain_next" => return take .drain k v
+  | "map_into_keys_next" => return take .key k v
+  | "map_into_values_next" => return take .value k v
+  | "map_into_release_empty" => return ruleFor .empty
+  | "map_drain_finish_empty" => return ruleFor .finish
+  | "map_drain_close" => return close .recover
+  | "map_into_discard" => return close .discardIter
+  | "map_drain_discard" =>
+    return ⟨{(close .discardIter).meaning with model:="Vive.Core.Reference.Library.MapInto.Close.discardDrain"},
         Cursor,Close.discardDrain,Close.discard?⟩
-  | _,_ => none
+  | _ => none
+
+def projection (roles : List Vive.Core.Slot) (name : String) : Option Contract := do
+  match name with
+  | "map_into_projection_len" => return ruleFor .wrappedLen roles
+  | "map_into_projection_pairs" => return ruleFor .pairs
+  | "map_into_projection_release_empty" => return ruleFor .wrappedEmpty
+  | _ => none
 
 end Vive.Core.Reference.Library.MapInto.Methods
