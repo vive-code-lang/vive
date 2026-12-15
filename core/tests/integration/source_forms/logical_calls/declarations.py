@@ -122,6 +122,11 @@ fn relay(x y:u8[]) => tail<u8>(x, y)?
         self.source.write_text(f"pub proc caller ( {names}:word ) ok {names} err =\n  return ok\nend\n")
         subprocess.check_output([VIVE, "check", self.source])
 
+    def test_missing_destination_after_wide_call(self):
+        inputs = "x " * 131072
+        self.source.write_text(f"pub proc caller in x:word ok = err =\n  call caller {inputs}=> ?\n  return ok\nend\n")
+        self.assert_rejected([VIVE, "check", self.source], "expected a word on each side of '=>'")
+
     def test_wide_core_slot_groups(self):
         slots = ",".join(f"x{i}:word" for i in range(131072))
         self.source.write_text(f"pub proc caller ( edit first {slots} ) ok = err =\n  return ok\nend\n")

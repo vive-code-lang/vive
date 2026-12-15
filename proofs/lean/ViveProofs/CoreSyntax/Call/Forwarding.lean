@@ -16,36 +16,29 @@ inductive Groups : List String → List Input → Prop where
   | pass (src : a ≠ "=>") (end_ : words.head? ≠ some "=>") (rest : Groups words xs) :
       Groups (a::words) ((a,none)::xs)
 
-private theorem copy_ (a : x ≠ "=>") (b : y ≠ "=>") :
-    resultArguments (x::"=>"::y::ws) = (do return (x,some y) :: (← resultArguments ws)) := by
-  simp [resultArguments,a,b]
-
 private theorem pass_ (a : x ≠ "=>") (b : ws.head? ≠ some "=>") :
-    resultArguments (x::ws) = (do return (x,none) :: (← resultArguments ws)) := by
+    resultArguments.read (x::ws) acc = resultArguments.read ws ((x,none)::acc) := by
   cases ws with
-  | nil => simp [resultArguments,a]
+  | nil => simp [resultArguments.read,a]
   | cons y ys =>
     have no : y ≠ "=>" := by simpa using b
-    rw [resultArguments] <;> simp [a,no]
+    rw [resultArguments.read] <;> simp [a,no]
 
-private theorem push {r : Except String (List Input)} :
-    (do return x :: (← r)) = .ok ys ↔ ∃ xs, r = .ok xs ∧ ys = x :: xs := by
-  cases r <;> simp [pure,Except.pure,bind,Except.bind,eq_comm]
-
-theorem groups_iff : resultArguments words = .ok xs ↔ Groups words xs := by
+private theorem read_iff : resultArguments.read words acc = .ok out ↔
+    ∃ xs, Groups words xs ∧ out = acc.reverse ++ xs := by
   constructor
   · intro h
-    induction words using Vive.Source.Call.resultArguments.induct generalizing xs with
-    | case1 => cases h; exact .nil
-    | case2 => simp [resultArguments] at h
-    | case3 x no => simp [resultArguments,no] at h
-    | case4 x y ws no yes _ => simp [resultArguments,no,yes] at h; cases h
-    | case5 x y ws no dst ih =>
+    induction words, acc using Vive.Source.Call.resultArguments.read.induct with
+    | case1 acc => cases h; exact ⟨[],.nil,by simp⟩
+    | case2 => simp [resultArguments.read] at h
+    | case3 x acc no => simp [resultArguments.read,no] at h
+    | case4 x y ws acc no yes => simp [resultArguments.read,no,yes] at h
+    | case5 x y ws acc no dst ih =>
       have not_ : y ≠ "=>" := by simpa using dst
-      rw [copy_ no not_,push] at h
-      obtain ⟨_,ok,rfl⟩ := h
-      exact .copy no not_ (ih ok)
-    | case6 x ws no short long ih =>
+      simp [resultArguments.read,no,not_] at h
+      obtain ⟨_,g,eq⟩ := ih h
+      exact ⟨_,.copy no not_ g,by simpa using eq⟩
+    | case6 x ws acc no short long ih =>
       have end_ : ws.head? ≠ some "=>" := by
         cases ws with
         | nil => simp
@@ -56,14 +49,17 @@ theorem groups_iff : resultArguments words = .ok xs ↔ Groups words xs := by
           cases ys with
           | nil => exact short rfl
           | cons _ _ => exact long _ _ rfl
-      rw [pass_ no end_,push] at h
-      obtain ⟨_,ok,rfl⟩ := h
-      exact .pass no end_ (ih ok)
-  · intro g
-    induction g with
-    | nil => rfl
-    | copy a b _ ih => rw [copy_ a b,push]; exact ⟨_,ih,rfl⟩
-    | pass a b _ ih => rw [pass_ a b,push]; exact ⟨_,ih,rfl⟩
+      rw [pass_ no end_] at h
+      obtain ⟨_,g,eq⟩ := ih h
+      exact ⟨_,.pass no end_ g,by simpa using eq⟩
+  · rintro ⟨xs,g,rfl⟩
+    induction g generalizing acc with
+    | nil => simp [resultArguments.read]
+    | copy a b _ ih => simp [resultArguments.read,a,b,ih]
+    | pass a b _ ih => simp [pass_ a b,ih]
+
+theorem groups_iff : resultArguments words = .ok xs ↔ Groups words xs := by
+  simp [resultArguments,read_iff]
 
 def bare (s : String) : Input := (s,none)
 

@@ -43,13 +43,16 @@ def Call.parse (words : List String) : Call :=
   ⟨operands, grants⟩
 
 /-- Each input can have one destination for its success writeback. -/
-def Call.resultArguments : List String → Except String (List (String × Option String))
-  | [] => return []
-  | "=>" :: _ | [_, "=>"] => throw "expected a word on each side of '=>'"
-  | src :: "=>" :: dst :: rest => do
-    if dst == "=>" then throw "expected a result word after '=>'"
-    return (src, some dst) :: (← resultArguments rest)
-  | arg :: rest => return (arg, none) :: (← resultArguments rest)
+def Call.resultArguments (words : List String) : Except String (List (String × Option String)) :=
+  read words []
+where
+  read : List String → List (String × Option String) → Except String (List (String × Option String))
+    | [], acc => .ok acc.reverse
+    | "=>" :: _, _ | [_, "=>"], _ => .error "expected a word on each side of '=>'"
+    | src :: "=>" :: dst :: rest, acc =>
+      if dst == "=>" then .error "expected a result word after '=>'"
+      else read rest ((src, some dst) :: acc)
+    | arg :: rest, acc => read rest ((arg, none) :: acc)
 
 /-- Source names in callee slot order, before generating private
     places for scalar inputs with a writeback. -/
