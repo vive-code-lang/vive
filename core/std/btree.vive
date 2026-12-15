@@ -858,30 +858,29 @@ namespace btree_read
 pub resource BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> path:owner root split front back:word
 
 namespace btree_into
-  pub fn iter<K,V> take tree(..) -> iter ! tree
-    header := &tree
-    split := header.links.len >> 1
-    front, back := 0, split
-    pack iter nodes entries links ..
+  pub fn iter<K,V> take tree -> iter ! tree
+    split := tree.links.len >> 1
+    with move tree as ..
+      front, back := 0, split
+      pack iter nodes entries links ..
 
   pub fn len<K,V>(&iter) -> left => iter.entries.len
 
-namespace tree
-  fn into_step<K,V> edit iter(..), reverse -> pair:KeyValue<K,V>
+static table IntoEnds
+  next      0 front
+  next_back 1 back
+
+static for step reverse depth in IntoEnds
+  pub fn btree_into_{step}<K,V> edit iter(..) -> pair:KeyValue<K,V>
     current := &iter
     guard current.entries.len != 0
-    depth := if reverse == 0 then front else back
-    floor := if reverse == 0 then 0 else split
     view := &nodes
+    # With unread entries left, a stack at its floor has yet to open.
+    select.nz floor reverse split 0
     if depth == floor
-      invoke spine view .. root reverse ?
-    slot := advance(view, ..)?
+      invoke tree_spine view path depth root reverse ?
+    slot := tree_advance(view, edit path, edit depth, reverse)?
     slots.take entries slot pair ?
-    if reverse == 0 then front = depth
-    else back = depth
-
-static for step reverse in IterSteps
-  pub fn btree_into_{step}<K,V> edit iter -> pair:KeyValue<K,V> => tree_into_step(edit iter, reverse)?
 
 pub fn btree_into_release_empty<K,V> take iter ! iter
   with move iter as ..

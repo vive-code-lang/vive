@@ -13,6 +13,8 @@ open Resident.Stable (Indices)
 
 namespace Step
 
+open Reader
+
 private theorem remove_ (v : Arena) (c : Cursor) (ok : Residents v.toStore x c.cells) (mem : x.has i)
     (site : q.code[pc]? = some (.step (.stake src index dst) y z))
     (held : readIndexed (packed n u) src = .ok (x.length,c.cells))
@@ -25,22 +27,16 @@ private theorem remove_ (v : Arena) (c : Cursor) (ok : Residents v.toStore x c.c
   simp [runOp,held,at_,UInt64.toNat_ofNat_of_lt' slot,ok.live_ mem,Interval.length_next,
     bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
-theorem consume (g : Layout p q) (ok : Consuming v s x) (active : x.live)
+theorem consume (g : Layout p q b) (ok : Consuming v s x) (active : x.live)
     (t : Tape) (ready : (zone v b).Ready t ((x.next b).cut b)) (ch : (zone v b).Changed (s.side b) t)
-    (u : Bank) : PC p pol q m v x s b 16 (found v x s b t u) := by
+    (u : Bank) : PC p pol q m v x s b 17 (found v x s b t u) := by
   let i := x.rank b
   let out := s.take b (v.slot i) t
   have member : x.has i := x.pick_in (d:=b) (by simp [Interval.pick,active,i])
   have effect : Effect v x s b out := by simp only [Effect,active,↓reduceIte]; exact ⟨t,rfl,ch⟩
   have close_ := finished (m:=m) (pol:=pol) g (ok.next active b ready ch) effect active
-  refine remove_ (b:=b) v s ok.items member (g.body.site 16) rfl rfl ?_
-  cases b
-  · refine At.zero (g.body.site 17) 0 rfl (fun _ => ?_) (fun bad => (bad rfl).elim)
-    refine At.set (g.body.site 18) t.used.toUInt64 rfl (At.jump (g.body.site 19) ?_)
-    exact At.rebase close_ rfl
-  · refine At.zero (g.body.site 17) 1 rfl (fun _ => (by contradiction)) (fun _ => ?_)
-    refine At.set (g.body.site 20) t.used.toUInt64 rfl ?_
-    exact At.rebase close_ rfl
+  refine remove_ (b:=b) v s ok.items member (g.body.site 17) (by cases b <;> rfl) rfl ?_
+  exact At.rebase close_ (by cases b <;> rfl)
 
 end Step
 

@@ -2025,8 +2025,10 @@ before it changes. In `identity`, adding zero becomes a copy that
 still reads the same register. In `optional`, the selected arm can skip the
 reply. Its comparison still depends on a correctly typed reply.
 
-The [B-tree iterator](../std/btree.vive) reads each initial length
-through a borrowed record. Both graphs project the same field.
+The [B-tree iterator](../std/btree.vive) borrows `tree.links` to
+measure the path storage before moving the map. Each step borrows
+the iterator to read `entries.len` before editing its chosen path.
+Both graphs project the same fields.
 The serial comparison for [`append_word_map`](../bench/btree-order/append_cost.vive)
 therefore covers the full drain without requiring typed replies from
 the foreign timing hooks.

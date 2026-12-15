@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.BTree.Into.Step.Worker
+import ViveProofs.Libraries.BTree.Into.Step.Path
 
 namespace ViveProofs.Libraries.BTree
 
@@ -13,40 +13,33 @@ open Resident.Stable (Indices)
 
 namespace Reader
 
-def code (name : String) (b : Bool) : List Instr :=
-  [.step (.set 2 (.lit (dir b))) 1 1,.step (.call name [] [0,2,1] []) 2 3,.ret true,.ret false]
-
-structure Layout (p : Checked) (q : CheckedProc) (b : Bool) where
-  target : Target p
-  body : Body q (code target.name b) 1
-  reader : Step.Layout p target.proc
-
-def inspect (p : Checked) (q : CheckedProc) (b : Bool) : Option (Layout p q b) := do
-  let t ← target p q 1
-  return ⟨t,(← body? q (code t.name b) 1).down,← Step.inspect p t.proc⟩
-
-def args (v : Arena) (x : Interval) (s : Cursor) (val : Option Value) :=
-  #[some (value v s x),val]
-
 theorem worker (g : Layout p q b) (fit : Fits v z) (ok : Consuming v s x) :
     ∃ cost out, Returns p pol cost (Machine.frame q (args v x s none)) m (decide x.live)
       (args v (x.next b) out (Step.output v x b)) m ∧ Consuming v out (x.next b) ∧ Step.Effect v x s b out := by
   let a := Bank.empty.set 0 (some (value v s x))
-  obtain ⟨_,out,ran,pos,cp⟩ := Step.worker (m:=m) (pol:=pol) g.reader fit ok b
-  have result : ∃ cost, Returns p pol cost (Machine.frame q (args v x s none)) m (decide x.live)
-      (args v (x.next b) out (Step.output v x b)) m := by
-    let y := x.next b
-    let val := Step.output v x b
-    apply Produces.returns
-    refine Produces.start g.body (n:=3) (s:=a) ?_ rfl
-    refine At.set (g.body.site 0) (dir b) rfl ?_
-    refine At.call g.target (g.body.site 1) (fun z => (z.set 0 (some (value v out y))).set 1 val) ran rfl
-      (restore_pair rfl) ?_
-    cases decide x.live
-    · exact At.finish (g.body.site 3) (args v y out val) rfl ⟨rfl,rfl,rfl⟩
-    · exact At.finish (g.body.site 2) (args v y out val) rfl ⟨rfl,rfl,rfl⟩
-  obtain ⟨cost,done⟩ := result
-  exact ⟨cost,out,done,pos,cp⟩
+  have proof : Produces p pol (Machine.frame q (args v x s none)) m (Step.answer v x s b m) := by
+    refine Produces.start g.body (n:=17) (s:=a) ?_ rfl
+    refine Records.unpack (g.body.site 0) (Step.fields v s x) rfl ?_
+    refine At.set (g.body.site 1) (dir b) rfl ?_
+    refine Records.pack (g.body.site 2) (Step.fields v s x) rfl ?_
+    refine At.borrow (g.body.site 3) (value v s x) rfl ?_
+    refine Records.unpack (g.body.site 4) (Step.fields v s x) rfl ?_
+    refine At.borrow (g.body.site 5) (.indexed x.length s.cells) rfl ?_
+    refine At.write (g.body.site 6) 3 x.length.toUInt64 rfl ?_
+    refine Resident.dropRef (g.body.site 7) (.indexed x.length s.cells) rfl ?_
+    refine At.clear (g.body.site 20) 2 rfl ?_
+    refine testZero (g.body.site 8) ok.items.fits rfl ?_ ?_
+    · intro no
+      have blank : ¬x.live := by unfold Interval.length at no; unfold Interval.live; omega
+      exact At.rebase (Step.spent_ g ok blank) rfl
+    · intro h
+      have active : x.live := by unfold Interval.length at h; unfold Interval.live; omega
+      refine At.borrow (g.body.site 11) v.table rfl ?_
+      refine At.write (g.body.site 12) 6 (zone v b).floor.toUInt64 (by cases b <;> rfl) ?_
+      refine At.set (g.body.site 13) (s.side b).used.toUInt64 (by cases b <;> rfl) ?_
+      exact At.rebase (Step.path g ok active fit) (by cases b <;> rfl)
+  obtain ⟨cost,_,_,_,ran,out,rfl,rfl,rfl,post⟩ := proof
+  exact ⟨cost,out,ran,post⟩
 
 end Reader
 
