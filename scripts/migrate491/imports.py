@@ -7,11 +7,8 @@ from pathlib import Path
 import re
 
 from . import braced, collections, packages, products, providers
+from .names import type_names
 from .values import fresh
-
-
-def type_names(ty):
-    return re.findall(r"[A-Za-z_][\w.]*", ty.partition("@")[0])
 
 
 def used_names(src):

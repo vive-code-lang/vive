@@ -44,7 +44,7 @@
    let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
 +  residents.reportSelection t callee test?.isSome
    let mut names := places
-   let callee ← inferResultStorage residents t callee names dests expected pinInputs
+   let callee ← inferResultStorage residents t callee names dests expected args
 @@ -541,2 +576,3 @@
    let bound ← places.mapM resolveArgument
 +  residents.reportSelection target c ((← peek).text != "?")

@@ -349,10 +349,15 @@ def applicationTarget (t : Token) (name : String) : Compile Unit := do
 /-- Check nested tags against the selected field type. Repeating an
     operand hint here would infer each nested record twice. -/
 private def needsReceiver (shapes : RecordShapes) (ty : Core.Ty) : Expr → Bool
-  | .propagate _ e => needsReceiver shapes ty e
+  | .propagate _ e | .index e _ _ => needsReceiver shapes ty e
   | .call t args =>
-    t.text == "if word" || t.text == "." ||
-      ty.foldNamed (fun found n _ => found || ((shapes.lookup? n).bind (·.case? t.text)).isSome) false ||
+    let empty := if args.isEmpty then qualifiedMember? t.text else none
+    let declares := fun n =>
+      let tag := match empty with
+        | some (owner,tag,"") => if n == owner then tag else t.text
+        | _ => t.text
+      ((shapes.lookup? n).bind (·.case? tag)).isSome
+    t.text == "if word" || t.text == "." || ty.foldNamed (fun found n _ => found || declares n) false ||
       args.attach.any fun a => needsReceiver shapes ty a.val
   | _ => false
 decreasing_by
@@ -360,8 +365,50 @@ decreasing_by
 
 /-- Draft 491 could infer a key from a peer before considering the
     operands of a contextual record, bare tag or aggregate choice. -/
-def pinInput (s : State) (e : Expr) (ty : Core.Ty) : Bool :=
-  (ty matches .named _ (_ :: _) | .array ..) && needsReceiver s.shapes ty e
+private def aggregate (ty : Core.Ty) : Bool :=
+  ty matches .named _ (_ :: _) | .array ..
+
+private def typedPeer? (s : State) (ty : Core.Ty) : Expr → Option (Token × List String)
+  | .propagate _ e => typedPeer? s ty e
+  | .call t xs => do
+    if t.text == "[]" then
+      let .array _ elem := ty | none
+      return ← xs.attach.findSome? fun a => typedPeer? s elem a.val
+    let name := s.calls.nominals.resolve t.text
+    if let .named owner args := ty then
+      if name == owner && !args.isEmpty then return (t,args.map Core.Ty.spelling)
+    -- An alias can reorder parameters. A generic producer can return the whole row.
+    let scope := s.calls.typeScope
+    let (params,formal) ← scope.alias? name <|> do
+      let .ok (some c) := s.calls.lookup t.text | none
+      let [out] := c.successResults | none
+      return (c.typeParams,← (scope.resolve c.typeParams (← out.type)).toOption)
+    guard (!params.isEmpty)
+    let bindings ← formal.receiverBindings? ty
+    return (t,← params.mapM fun p => (bindings.lookup p).map Core.Ty.spelling)
+  | _ => none
+decreasing_by
+  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
+
+/-- A caller can select the complete input type of a nested expression.
+    Read it after argument inference, including defaults shared by named peers. -/
+def pinCall (s : State) (c resolved : Callable) (xs : Array Expr) : Bool := Id.run do
+  let inputs := c.inputs
+  for f in inputs, g in resolved.inputs, e in xs do
+    if (c.inputHint f).isSome then continue
+    let some ty := g.type.bind s.calls.storageType? | continue
+    unless aggregate ty do continue
+    if needsReceiver s.shapes ty e then return true
+    if inputs.any (fun peer => peer.name != f.name && peer.type == f.type) &&
+        (typedPeer? s ty e).isSome then return true
+  return false
+
+/-- Give the other elements of an inferred array one fully typed peer. -/
+def arrayArguments (elems : Array Expr) (field : String) : Compile Unit := do
+  let s ← get
+  let some ty := s.calls.storageType? field | return
+  unless aggregate ty && elems.any (needsReceiver s.shapes ty) do return
+  if let some (t,args) := elems.findSome? (typedPeer? s ty) then specialization t args true
 
 /-- The draft inferred constructor arguments after unfolding aliases. A
     field could match at storage level while supplying a different key. -/
@@ -382,7 +429,7 @@ def constructor (hint : Expr → Compile String) (t : Token) (inferred packing :
     if field.contains '<' then
       let some stored := ctx.calls.storageType? field | continue
       -- A nested hint can be provisional. Only packing commits the peer key.
-      if packing && pinInput ctx e stored then
+      if packing && aggregate stored && needsReceiver ctx.shapes stored e then
         pin := true
         continue
       let raw : Core.TypeScope := {}

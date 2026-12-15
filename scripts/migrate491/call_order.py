@@ -3,7 +3,7 @@ from collections import defaultdict
 import re
 
 from .edits import indent, source_lines, split_tokens
-from .imports import type_names
+from .names import type_names
 from .methods import receiver_call
 from .values import fresh
 

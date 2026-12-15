@@ -1,3 +1,4 @@
+import "peer_types.vive"
 record Pair<T> left right:T derive copy forget
 fn next(edit count:word, value:word):u16
   count += 1
@@ -57,6 +58,8 @@ fn width<T>(item:T):word => sizeof<T>()
 fn shared_width<T>(a b:T):word => sizeof<T>()
 fn forward<T>(x:T):T => x
 private fn size_at<T>(pair:Pair<T>, n:T):word => sizeof<T>()
+fn prefer<T>(a b:T):T => a
+fn second_size<A,B>(row:Columns<B,A>, a:A, b:B):word => sizeof<B>()
 fn selected_width(flag:bool):word
   x:u8 := 255
   item := Entry(if flag then Pair(x,x) else Pair(255,255),255).value
@@ -64,7 +67,14 @@ fn selected_width(flag:bool):word
   guard width(item)? == 8 && width(second)? == 8
   chosen:Reading<word> := first_item(Layer(Row(if flag then forward(Full(7))? else Empty())))?
   guard word(chosen.tag) == word(flag)
+  empty:Reading<u8> := forward(Reading.Empty())?
+  guard word(empty.tag) == 0
   guard shared_width(Row(255),.(x))? == 8
+  y:u16 := 5
+  guard second_size(prefer(Columns(x,0),Columns(0,y))?,255,255)? == 8
+  guard second_size([.(0,y),Columns(x,0)][0],255,255)? == 8
+  guard second_size([.(0,y),forward(Columns(x,0))?][0],255,255)? == 8
+  guard width([.(x,0),forward([0,255])?][0])? == 16
   return size_at(.(x,x),forward(255)?)?
 
 record Tagged<T> tag:Mark<T> value:T derive copy forget

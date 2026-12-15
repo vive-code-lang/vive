@@ -1,0 +1,2 @@
+record Grid<A,B> x:A y:B derive copy forget
+type Columns<B,A> = Grid<A,B>

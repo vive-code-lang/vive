@@ -3,9 +3,14 @@ from collections import defaultdict
 from functools import cache
 from itertools import chain
 from pathlib import Path
+import re
 
 from .edits import fresh
 from .templates import NAME
+
+
+def type_names(ty):
+    return re.findall(r"[A-Za-z_][\w.]*", ty.partition("@")[0])
 
 
 def private_workers(src, local, closures, conflicts):

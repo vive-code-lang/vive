@@ -7,7 +7,7 @@ import re
 
 from . import columns, products, substitutions
 from .edits import fresh, indent
-from .names import fresh_alias
+from .names import fresh_alias, type_names
 from .assignments import result_slot
 from .returns import expand_arm
 from .captures import declaration_types, selector_name, syntax_names, syntax_scope
@@ -1099,6 +1099,7 @@ def _select_worker(src, start, head, end, names, samples):
                 caller.selected_methods.add(base if base == label else f"{base} as {label}")
         # Type arguments written at the call already follow the replacement.
         args = "" if explicit else name[len(base):] + pins.get(use, "")
+        caller.worker_imports.update(type_names(args))
         target = f"{owner}.{method}" if physical and method else label
         variants[use] = {f"`{target}{args}`"}
     request = {start: (start, "worker", variants)}
@@ -1232,7 +1233,9 @@ def type_arguments(src):
         requests = {i: (start, "operand_type", parameters[i]) for i, ty in values.items() if ty is None}
         values.update(instance_arguments(src, requests, unused="_"))
         if all(values.values()):
-            src.replace(end, end, "<" + ",".join(values.values()) + ">")
+            args = ",".join(values.values())
+            src.worker_imports.update(type_names(args))
+            src.replace(end, end, "<" + args + ">")
 
 
 def rewrite(src):

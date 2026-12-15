@@ -1698,6 +1698,7 @@ def check(draft, vive):
                         "selected_inputs": ("selections", "units"),
                         "skipped_launch": ("skipped_workers",),
                         "importer_types": ("width_workers",),
+                        "integer_rows": ("peer_types",),
                         "deferred_range": ("deferred_provider",),
                         "call_order": ("call_order_provider",),
                         "inherited_frame": ("inherited_worker",),
