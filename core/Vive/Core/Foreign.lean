@@ -176,10 +176,9 @@ def checkProducer (d target : Proc) (types : List Ty) (records : List Record) : 
     throw "initialize via must retain the seed and publish the producer's disposer on success"
   checkResidentType (item.ty.subst bind) records
 
-private def retainedLoans (p : Proc) : Slot → Bool :=
-  let yes := Std.HashSet.ofList p.yes
+private def retainedLoans (p : Proc) : Std.HashSet String :=
   let no := Std.HashSet.ofList p.no
-  fun s => s.live && yes.contains s.name && no.contains s.name
+  .ofList (p.yes.filter no.contains)
 
 /-- C receives the capture prefix as one opaque context. Each synchronous
     invocation retains those inputs on both ordinary exits. Remaining
@@ -209,7 +208,8 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
     for ((source,formal),i) in (((d.args.drop 1).take loans).zip args).zipIdx 1 do
       if readOnly.contains i && !required.contains i then
         throw s!"callback loan {formal.name} requires edit access"
-      unless source.ty.isLoanDescriptor && source.ty == formal.ty && supplied source && kept formal do
+      unless source.ty.isLoanDescriptor && source.ty == formal.ty &&
+          source.live && formal.live && supplied.contains source.name && kept.contains formal.name do
         throw s!"callback loan {formal.name} must match and retain {source.name} on both exits"
   let receiverFrame := {target with foreignMode := d.foreignMode}
   for s in args.drop (d.callbackWidth - 1) do
