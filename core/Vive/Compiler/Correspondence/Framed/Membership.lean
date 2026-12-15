@@ -88,17 +88,21 @@ private def memberScope : Read Surface.Frame.StaticWord.Scope := do
 private def query (token : Expr) (subject : String) (style : Collection.Style String String) (yes no : String) : Read Unit := do
   record ⟨token,subject,style,← checkpoint token.site,yes,no,← memberScope⟩
 
-private def targets (hit : Option String) (no : String) (empty : Bool) : Read (String × Core.Check.Continuation) := do
-  let some yes := hit | return (← label, .otherwise no)
+private def targets (hit : Option String) (no : String) (empty : Bool) (chain := false) :
+    Read (String × Core.Check.Continuation) := do
+  let some yes := hit | do
+    let yes ← if chain && !empty then label else newPosition
+    return (yes, .otherwise no)
   let yes := if empty then no else yes
   return (yes, .branch yes no)
 
 private def bytes (token : Expr) (site : Site) (x : String) (data : List Nat) (hit : Option String)
     (miss : String) : Read Unit := do
   let first ← checkpoint token.site
-  let (yes,edge) ← targets hit miss data.isEmpty
   let count := data.foldl (fun n x => max n (x/64+1)) 0
-  let layout ← if data.length ≤ count then do
+  let chain := decide (data.length ≤ count)
+  let (yes,edge) ← targets hit miss data.isEmpty chain
+  let layout ← if chain then do
     testSet site false x (data.map toString) yes edge
     pure none
   else do
@@ -133,7 +137,7 @@ def Members.test (token : Expr) (site : Site) (subject : Input) (members : Membe
   match members with
   | .words ws =>
     let (signed,x,ws) ← inputs subject ws
-    let (yes,edge) ← targets hit no ws.isEmpty
+    let (yes,edge) ← targets hit no ws.isEmpty true
     unless signed do query token x .words yes no
     testSet site signed x ws yes edge
     if hit.isNone then mark site yes

@@ -184,7 +184,10 @@ entries as it creates literals, loans and discarded outputs.
 the requested name. [`OperandScope.index_eq`](../Vive/Core/Check/Operands.lean)
 shows that indexed lookup agrees with searching the procedure's slots.
 A call operand `_` uses a visible slot of that name. If none exists,
-it requests a discarded scalar result.
+it requests a discarded scalar result. In a labelled procedure, the
+caller clears that temporary before the call so a back edge can reuse it.
+Coverage relocates the positions it records for expressions and implicit
+continuations without treating them as control labels.
 The argument checker reads the caller's type parameters, lexical owner
 and slot array directly. A call with explicit operands skips the list of
 implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaboration/CallStages.lean)

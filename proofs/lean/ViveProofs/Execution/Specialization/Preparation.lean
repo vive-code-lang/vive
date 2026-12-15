@@ -91,7 +91,7 @@ private theorem finished (start : Issuing d b) : Grounded (b.finish d d.locals s
 
 theorem prepared (alias_ : Aliases d) (source : Grounded d) (ok : Elaboration.prepare p scope methods d {} = .ok e) :
     Grounded e.decl := by
-  unfold Elaboration.prepare at ok
+  unfold Elaboration.prepare Elaboration.prepareWithLabels at ok
   split at ok
   · obtain ⟨_,_,ok⟩ := bind_ok ok
     obtain ⟨⟨_,_⟩,prep,ok⟩ := bind_ok ok

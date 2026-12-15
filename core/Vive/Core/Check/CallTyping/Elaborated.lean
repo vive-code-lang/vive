@@ -76,7 +76,7 @@ private theorem finish (ok : At (ValueInputs.bodyScope d) b) (prefix_ : original
 theorem prepared (hit : prepare p scope methods d matches_ = .ok b) (start : Originals d matches_)
     (member : b.callAt pc = some (op,edge)) :
     Issued p scope methods b.decl b.decl (Homes.cells b.decl) op := by
-  simp only [prepare,pure_bind] at hit
+  simp only [prepare,prepareWithLabels,Option.elim_none,pure_bind] at hit
   split at hit
   · obtain ⟨⟨b,starts⟩,run,hit⟩ := bind_ok hit
     obtain ⟨_,_,hit⟩ := bind_ok hit

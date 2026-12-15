@@ -46,7 +46,7 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
     if rescue.target.isSome || (compound && !rescue.closing.isEmpty) then some <$> failure else pure none
   let route := target.elim failure pure
   let guarded := fun (site : Surface.Site) (twoEdges : Bool) (test : String → String → Read Unit) => do
-    let yes ← label
+    let yes ← if twoEdges then label else newPosition
     let inlineFailure := twoEdges && target.isNone
     let no ← if inlineFailure then label else route
     test yes no

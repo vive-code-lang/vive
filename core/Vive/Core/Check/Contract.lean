@@ -61,7 +61,7 @@ theorem dispatch_frame (done : Check.dispatch scope d = .ok q) : frameContract q
 private theorem prepared_header (done : Elaboration.prepare p scope methods d matches_ = .ok q) :
     q.decl.callback = d.callback ∧ ∃ added, contract q.decl = contract d ∧ q.decl.locals = matches_.originals d ++ added ∧
       checkIssued p q.decl added = .ok () := by
-  unfold Elaboration.prepare at done
+  unfold Elaboration.prepare Elaboration.prepareWithLabels at done
   split at done
   · simp only [pure_bind] at done
     obtain ⟨⟨b,starts⟩,_,done⟩ := bind_ok done

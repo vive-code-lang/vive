@@ -29,7 +29,7 @@ private theorem matching (h : Unchanged d.body) : Check.matchCalls rs scope d = 
   simp [Check.matchCalls,off,pure,Except.pure]
 
 private theorem ready (h : Unchanged d.body) : Check.Elaboration.prepare p scope methods d {} = .ok {decl := d} := by
-  simp [Check.Elaboration.prepare,h.prepare,pure,Except.pure]
+  simp [Check.Elaboration.prepare,Check.Elaboration.prepareWithLabels,h.prepare,pure,Except.pure]
 
 theorem input (s : Stages p scope methods d out) (h : Unchanged d.body) : s.input = {decl := d} := by
   have first := s.calls

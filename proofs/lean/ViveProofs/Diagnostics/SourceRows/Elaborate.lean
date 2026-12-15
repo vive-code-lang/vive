@@ -45,7 +45,7 @@ private theorem lines (ok : prepareLines p scope methods d names = .ok (last,sta
 
 private theorem checked (ok : prepare p scope methods d names = .ok built) :
     Carries d built.decl ∧ CallsOnly built.calls := by
-  unfold prepare at ok
+  unfold prepare prepareWithLabels at ok
   split at ok
   · obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     obtain ⟨⟨b,index⟩,mapped,ok⟩ := Result.bind_ok ok

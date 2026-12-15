@@ -93,13 +93,13 @@ theorem prepared (src : Admission.MatchFrame before d) (orig : matchesV.original
     (ran : Elaboration.prepare p scope methods d matchesV = .ok built) :
     Appends p.records before.layoutSite (cells before) (cells built.decl) {} built.places := by
   have old := matches_ (rs := p.records) src
-  unfold Elaboration.prepare at ran
+  unfold Elaboration.prepare Elaboration.prepareWithLabels at ran
   split at ran
   · simp only [pure_bind] at ran
     obtain ⟨⟨b,starts⟩,input,ran⟩ := bind_ok ran
     obtain ⟨_,_,ran⟩ := bind_ok ran
     cases ran
-    have added := lines input
+    have added := lines (d := d) input
     have origin : d.layoutSite = before.layoutSite := by have h := congrArg Proc.layoutSite src.header; exact h
     have args : d.args = before.args := by have h := congrArg Proc.args src.header; exact h
     rw [scope_cells,origin] at added

@@ -274,10 +274,15 @@ def outputPlace (key ty : String) : Read String := do
   if (← get).hasPlace key || key.contains '.' then writablePlace key
   else introduce key ty
 
-def label : Read String := do
+@[inline] private def nextLabel : Read Nat := do
   let n := (← get).labelCount
   modify fun s => {s with labelCount := n + 1}
-  return s!"(edge {n})"
+  return n
+
+def label : Read String := do return s!"(edge {← nextLabel})"
+
+/-- An observation or implicit success edge. -/
+def newPosition : Read String := do return s!"(position {← nextLabel})"
 
 def append (site : Site) (command : Command) : Read Unit :=
   modify fun s => {s with
@@ -292,7 +297,7 @@ def checkpoint (site : Site) : Read String := do
   match (← get).program.commands.back? with
   | some (_, .label name) | some (_, .position name) => return name
   | _ =>
-    let tag ← label
+    let tag ← newPosition
     append site (.position tag)
     return tag
 

@@ -180,6 +180,13 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
 
 private def markAt (start : Bool) (i : Nat) := s!"(expression {start} {i})"
 
+private def isExpression (label : String) := label.startsWith "(expression "
+
+/-- Coverage gives names to positions and implicit continuations. Only
+    control labels can require clearing a discarded result for reentry. -/
+private def controlLabel (name : String) :=
+  !isExpression name && !name.startsWith "(position " && name != "(ordinary refusal)"
+
 private def route (lookup : String → Result Choice) : Surface.Frame.BooleanContext String → Result Route
   | .result a b => do return .result (← lookup a) (← lookup b)
   | .negate outer => do return .negate (← route lookup outer)
@@ -244,7 +251,7 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
     (literals : Std.HashMap String Vive.Source.Declaration := {})
     (scope : ProcedureScope := archivedScope p.procs) (physical := false) : Result Script := do
   let prepare := if physical then Admission.withOperands p scope methods d pure
-    else Check.Elaboration.prepare p scope methods d {}
+    else Check.Elaboration.prepareWithLabels p scope methods d {} (some controlLabel)
   let prepared ← prepare
   let d := prepared.decl
   let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
@@ -278,7 +285,7 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
     let refusal := u.refusal.elim propagated fun label => labels[label]?
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
       ← operands.word u.result,start,stop,refusal⟩ : WordUse)
-  let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
+  let d := {d with labels := d.labels.filter fun (label,_) => !isExpression label}
   return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := o.counts.toList,literals}
 
 def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)

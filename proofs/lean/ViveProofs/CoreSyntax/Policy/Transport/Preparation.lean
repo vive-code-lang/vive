@@ -50,7 +50,7 @@ theorem prepared (ok : prepare p scope methods d matches_ = .ok built) {pc : Nat
     ∃ i edge, Offset p scope methods d matches_ pc i ∧
       Chosen p scope methods d ln (fun site op => Prepared built i site op edge) := by
   have enable := request.enabled (names:=matches_) (Array.mem_of_getElem? at_)
-  simp only [prepare,enable,if_true,pure_bind] at ok
+  simp only [prepare,prepareWithLabels,Option.elim_none,enable,if_true,pure_bind] at ok
   obtain ⟨⟨b,starts⟩,lines_,ok⟩ := Result.bind_ok ok
   obtain ⟨i,edge,span_,inv,read_,c,present⟩ := (history lines_).calls pc (Array.getElem?_eq_some_iff.mp at_).1 ln at_ request
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok

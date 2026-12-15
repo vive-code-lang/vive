@@ -78,11 +78,11 @@ private theorem finished (d : Proc) (b : PlaceOperands.Builder) (lines : Array L
   by_cases h : b.plan.products.isEmpty <;> simp [PlaceOperands.finish,Id.run,h]
 
 theorem prepared (start : Labelled d) (ok : prepare p scope methods d names = .ok built) : Labelled built.decl := by
-  unfold prepare at ok
+  unfold prepare prepareWithLabels at ok
   split at ok
   · obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     obtain ⟨⟨b,index⟩,mapped,ok⟩ := Result.bind_ok ok
-    have points := start_offsets mapped
+    have points := start_offsets (d := d) mapped
     obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     cases Except.ok.inj ok
     let locs := d.labels.map fun (l,i) => (l,b.initializers.size + index[i]?.getD (b.lines.size+(i-d.body.size)))

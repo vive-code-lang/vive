@@ -202,6 +202,25 @@ pub fn caller(k:word):word
         assert [observe(fn, k)[0] for k in range(3)] == [3, 38, 83]
         self.check_framed()
 
+    def test_discard_after_guard_and_on_reentry(self):
+        fn = self.export("""fn bump(edit count:word):word
+  count +%= 1
+  return count
+fn once(edit count:word):word
+  guard 0 < count, count in 0..10
+  invoke bump(edit count, _)?
+  return count
+pub fn caller(n:word):word
+  count := n
+  on fail return 42
+  invoke once(edit count, _)?
+  for i in ..3
+    invoke bump(edit count, _)?
+  return count
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 1, 10)] == [42, 5, 42]
+        self.check_framed("sourceProgram")
+
     def test_discarded_positions_in_match_and_shared_bindings(self):
         fn = self.export("""fn triple(k:word) -> small:u8, value:word, flag:bool
   return 7, k, true

@@ -77,7 +77,7 @@ def Failure (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d :
       b.validate p d (b.finish d (matches_.originals d) starts) = .error cause ∧ msg = s!"{d.location}: {cause}")
 
 theorem error_iff : prepare p scope methods d matches_ = .error msg ↔ Failure p scope methods d matches_ msg := by
-  simp only [Failure,←lines_error_iff,prepare]
+  simp only [Failure,←lines_error_iff,prepare,prepareWithLabels,Option.elim_none]
   by_cases needed : needsPreparation d matches_
   · simp only [needed,if_pos, true_and]
     cases prepareLines p scope methods d matches_.names with

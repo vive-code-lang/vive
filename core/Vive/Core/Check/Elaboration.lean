@@ -82,12 +82,19 @@ def Builder.validate (b : Builder) (p : Program) (d : Proc) (out : PlaceOperands
   if let some problem := b.conflict? d then throw problem
   checkIssued p out.decl out.added
 
-def prepare (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
-    (matchResults : MatchResults) : Result Body := do
+/-- Relocate every labelled position. The proof reader distinguishes its
+    observation sites from the control labels used to prepare operands. -/
+@[inline] def prepareWithLabels (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
+    (matchResults : MatchResults) (control? : Option (String → Bool)) : Result Body := do
   unless needsPreparation d matchResults do return {decl := d}
-  let (b,starts) ← prepareLines p scope methods d matchResults.names
+  let code := control?.elim d fun keep => {d with labels := d.labels.filter fun label => keep label.1}
+  let (b,starts) ← prepareLines p scope methods code matchResults.names
   let out := b.finish d (matchResults.originals d) starts
   (b.validate p d out).mapError fun why => s!"{d.location}: {why}"
   return ⟨out.decl,b.plan,b.calls,b.initializers.size⟩
+
+def prepare (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
+    (matchResults : MatchResults) : Result Body :=
+  prepareWithLabels p scope methods d matchResults none
 
 end Vive.Core.Check.Elaboration

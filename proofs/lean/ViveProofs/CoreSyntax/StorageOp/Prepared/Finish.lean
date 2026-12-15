@@ -19,7 +19,7 @@ theorem finish (h : Context d) (base : Inventory originals) (fresh : Allocated b
 
 theorem prepared (env : FieldsNamed p.records) (ctx : Context d) (old : Inventory (results.originals d))
     (ok : prepare p calls methods d results = .ok done) : Context done.decl := by
-  unfold prepare at ok
+  unfold prepare prepareWithLabels at ok
   split at ok
   · simp only [pure_bind] at ok
     obtain ⟨⟨b,starts⟩,run,ok⟩ := bind_ok ok
