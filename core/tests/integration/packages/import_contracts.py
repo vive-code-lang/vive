@@ -1076,6 +1076,8 @@ pub fragment Visit syntax x syntax y syntax sep=in
     ..body
 """
     assert capture(supplied) != capture(supplied.replace("1 4, 2 5", "2 5, 1 4"))
+    literal = "pub fragment Visit(place x)\n  static for (a,b) in [(1,2),(3,4)]\n    x += a\n    ..body\n"
+    assert capture(literal) == capture(literal.replace("[(1,2),(3,4)]", "[ (1,\n    2), (3, 4) ]"))
     fields = supplied.replace("static table Choices\n  1 4, 2 5", "record Choices a b:u8 derive copy forget")
     fields = fields.replace("sep Choices", "sep Choices(..)")
     assert capture(fields) != capture(fields.replace("a b:u8", "a b c:u8"))

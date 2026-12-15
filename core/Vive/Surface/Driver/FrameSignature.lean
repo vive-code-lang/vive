@@ -448,6 +448,14 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
   let reached := if params.isEmpty then slots else (typeRoots slots).filter (!params.contains ·)
   return {data, types := fixed ++ reached, header? := some header}
 
+/-- Keep adjacency at call and type heads. Reflow inside grouping
+    delimiters or at a comma does not change a control row. -/
+private def controlText (assembly : Bool) (s : Cursor) :=
+  if assembly then DeclarationFamily.tokenText s (s.tokens.size-1) else
+  DeclarationFamily.tokenSpan s (s.tokens.size-1) "" fun text t gap =>
+    let space := (gap || text.back == ',') && !(text.back matches '(' | '[') && !(t.text matches ")" | "]" | ",")
+    (if space then text.push ' ' else text) ++ t.text
+
 /-- A block runs at the splice in this ordered set of source scopes.
     Keep guards, transfers, handlers and writes to fragment inputs. -/
 def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :=
@@ -485,8 +493,8 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
         (Pass.finish reference {path:=f.file,tokens,pos:=1}).toOption.filter fun (t,_) =>
           !public_.contains (key t.text) && !t.text.contains '{'
       let action := match fixed? with
-        | some (_,rest) => ("expand",DeclarationFamily.tokenText rest (tokens.size-1))
-        | none => ("form",if body then "..body" else DeclarationFamily.tokenText {path:=f.file,tokens} (tokens.size-1))
+        | some (_,rest) => ("expand",controlText f.assembly rest)
+        | none => ("form",if body then "..body" else controlText f.assembly {path:=f.file,tokens})
       shown := (j,pad,action) :: shown
       if !body && head != "expand" && (tokens.any (fun t => t.text matches "::" | ".") ||
           action.2.contains '<' && action.2.contains '>') then reads := (j,action.2) :: reads

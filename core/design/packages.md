@@ -4442,6 +4442,8 @@ For a fragment that takes a block, read its `control` array in order.
 Each `form` gives a source row. A fixed `expand` gives its arguments
 and leaves the helper name private. `parent` and `steps` refer to
 zero-based positions in the nearest fragment’s array.
+Surface control rows normalize gaps at commas and just inside
+parentheses or brackets. Adjacency at call and type heads is preserved.
 For example, [LECell](../std/byte_layouts.vive) forwards the block.
 Its helper tests `size == width` inside a static traversal. Changing
 the test can skip a caller’s return even if all exit shapes stay the
