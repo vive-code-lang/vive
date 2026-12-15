@@ -20,7 +20,7 @@ def _groups(tokens):
     return pairs, columns
 
 
-def _extent(tokens, pairs, first, last):
+def _extent(tokens, pairs, first, last, kind):
     """Recover grouping and selectors collapsed by row substitution or code lookup."""
     for i in range(first, last + 1):
         j = pairs.get(i, i)
@@ -42,6 +42,9 @@ def _extent(tokens, pairs, first, last):
         else:
             break
     while first and pairs.get(first - 1) == last + 1:
+        # Convert inside a sole argument or index. Its delimiters belong to the caller.
+        if kind in ("word", "indicator", "staticDigit") and tokens[first - 1].text != "{":
+            break
         first, last = first - 1, last + 1
     return first, last
 
@@ -107,7 +110,7 @@ def rewrite(src):
             first = columns[first]
             last = max(last, pairs[first + 1])
             kind = "column"
-        first, last = _extent(tokens, pairs, first, last)
+        first, last = _extent(tokens, pairs, first, last, kind)
         if kind == "staticDigit":
             names = [i for i in range(first, last+1) if tokens[i].text not in ("(", ")", "{", "}")]
             if len(names) == 1:

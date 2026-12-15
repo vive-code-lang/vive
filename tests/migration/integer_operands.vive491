@@ -55,7 +55,7 @@ pub fn main():word
   byte:u8 := 255
   guard small(byte)? == 256 && large(byte)? == 256
   borrowed:word := last(loan(&byte)?,255 +% 1)?
-  guard borrowed == 256
+  guard borrowed == 256 && last(borrowed, id(true)?)? == 1
   other:u8 := 1
   near := &byte
   far := &other
