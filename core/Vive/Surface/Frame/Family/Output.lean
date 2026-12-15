@@ -108,7 +108,7 @@ structure RowSelection where
     | some (file,lines), .common site index =>
       let inherited := s.catalogKeys file lines site index family.names
       fun _ _ => inherited
-    | some (file,lines), .cells _ cells =>
+    | some (file,lines), .cells _ cells _ =>
       let line := selectorLine file lines cells
       fun values i => s.rowKeys file lines family.argument? (family.origins i).get? (Substitution.columns family.names values) line
     | _, _ => fun _ _ => s.keys

@@ -244,10 +244,11 @@ def moreNames (tuple selection : Bool) : Parse Bool := do
     return next != "in" && next != "<eof>"
   return false
 
-def parameters (tuple : Bool) (joined selection := false) (role := roleKey) : Parse (Array String) := do
+def parameters (tuple : Bool) (joined selection := false) (role := roleKey)
+    (index? : Option String := none) : Parse (Array String) := do
   let names ← series (parameter joined) (moreNames tuple selection)
   if tuple then expect ")"
-  unless Vive.allDistinct ((boundNames selection names.toList).map role) do
+  unless Vive.allDistinct ((boundNames selection (index?.toList ++ names.toList)).map role) do
     syntaxError (← peek) "duplicate family parameter"
   return names
 

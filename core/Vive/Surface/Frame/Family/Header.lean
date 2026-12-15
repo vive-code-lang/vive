@@ -13,14 +13,19 @@ abbrev RowSites := Option (String → Option CellSite)
 
 @[inline] def RowSites.get? (sites : RowSites) (key : String) := sites.bind (· key)
 
-inductive FamilySites where
+/-- The column index covers every literal binder except an optional leading ordinal. -/
+def FamilySites.Covers (names : Array String) (columns : Std.HashMap String Nat) :=
+  ∀ key, names.contains key = (columns[key]?.isSome || names[0]? == some key)
+
+inductive FamilySites (names : Array String) where
   | common (selector? : Option CellSite) (index : Option String)
   | cells (columns : Std.HashMap String Nat) (rows : Array (Array (String × CellSite)))
+      (covers : FamilySites.Covers names columns)
 
 structure Family where
   names : Array String
   rows : Array (Array String)
-  sites : FamilySites := .common none none
+  sites : FamilySites names := .common none none
   /-- Sites refer to this bound list when a whole argument supplied the rows. -/
   argument? : Option String := none
 
@@ -29,7 +34,22 @@ def Family.origins (f : Family) (i : Nat) (bound : Std.HashMap String String := 
   match f.sites with
   | .common site index => site.map fun _ key =>
       if index != some key && (bound.contains key || f.names.contains key) then site else none
-  | .cells columns rows => rows[i]?.map fun row key => columns[key]?.bind fun j => row[j]?.map Prod.snd
+  | .cells columns rows _ => rows[i]?.map fun row key => columns[key]?.bind fun j => row[j]?.map Prod.snd
+
+/-- A nested literal uses its column index to decide which outer cells it hides. -/
+def Family.nestedSites (f : Family) (i : Nat) (outer : RowSites) : RowSites :=
+  if outer.isNone then f.origins i else
+  match f.sites with
+  | .common site index =>
+    -- A fresh constant has no cell and hides no cell from an outer row.
+    if site.isNone && f.names.all (fun k => (outer.get? k).isNone) then outer
+    else some fun key =>
+      if f.names.contains key then (if index != some key then site else none) else outer.get? key
+  | .cells columns rows _ =>
+    let row := rows[i]?
+    some fun key =>
+      if let some j := columns[key]? then row.bind fun cells => cells[j]?.map Prod.snd
+      else if f.names[0]? == some key then none else outer.get? key
 
 namespace Family
 
@@ -108,16 +128,22 @@ structure Binders where
 
 def Binders.names (b : Binders) := b.index?.elim b.fields fun i => #[i] ++ b.fields
 
-def Binders.fresh (b : Binders) (role := roleKey) :=
-  b.index?.isNone || Vive.allDistinct ((boundNames true b.names.toList).map role)
-
 def Binders.family (b : Binders) (rows : Array (Array String)) : Family :=
   {names := b.names, rows := if b.index?.isSome then rows.mapIdx (fun i fields => #[toString i] ++ fields) else rows}
+
+private theorem Binders.covers (b : Binders) : FamilySites.Covers b.names (Analysis.Indexed.positions b.fields.toList id) := by
+  intro key
+  rw [← Std.HashMap.contains_eq_isSome_getElem?, Analysis.Indexed.positions_eq,
+      Std.HashMap.contains_ofList, List.zipIdx_map_fst]
+  cases o : b.index? <;> simp [Binders.names,o]
+  · exact Array.mem_of_getElem?
+  · rename_i tag
+    by_cases eq : tag = key <;> simp [Array.getElem?_append,eq,eq_comm (a:=key)]
 
 /-- Literal fields share one position index. The ordinal has no cell. -/
 def Binders.located (b : Binders) (rows : Array (Array (String × CellSite))) : Family :=
   {b.family (rows.map (·.map Prod.fst)) with
-    sites := .cells (Analysis.Indexed.positions b.fields.toList id) rows}
+    sites := .cells (Analysis.Indexed.positions b.fields.toList id) rows b.covers}
 
 /-- Leave the declarations alone when a template selects the separator. -/
 @[inline] def separator? (ts : Array Token) (pos : Nat) (read : Token → String) : Option Nat := Id.run do
@@ -133,10 +159,8 @@ def Binders.located (b : Binders) (rows : Array (Array (String × CellSite))) : 
 def binders (joined : Bool) (role := roleKey) : Parse Binders := do
   let tuple ← accept "("
   let index ← index? tuple joined
-  let fields ← parameters tuple joined true role
-  let b := Binders.mk tuple index fields
-  unless b.fresh role do syntaxError (← peek) "duplicate family parameter"
-  return b
+  let fields ← parameters tuple joined true role index
+  return ⟨tuple,index,fields⟩
 
 def namedSource (name : String) :=
   Identifier.valid name true || name.front == '`'
@@ -212,7 +236,7 @@ end Family
     There is no separate source token for each field. -/
 def Family.Binders.catalog (b : Family.Binders) (scope : Option Family.Scope)
     (first : Token) (rows : Array (Array String)) : Family :=
-  let sites : FamilySites :=
+  let sites : FamilySites b.names :=
     if scope.any (·.tracksSites) && Family.namedSource first.text then
       -- A placeholder may occupy both the position and a field.
       .common (some {toSite := first.toSite}) (b.index?.filter (!b.fields.contains ·))

@@ -74,7 +74,8 @@ theorem locals_end : Ends (Frame.Family.series (Frame.Family.parameter false) Fr
     obtain ⟨live,_,mark⟩ := Declared.moreLocals_iff.mp h
     exact ⟨mark.span,live⟩
 
-theorem parameters_end (tuple) (joined selection := false) : Ends (Frame.Family.parameters tuple joined selection) := by
+theorem parameters_end (tuple) (joined selection := false) (index? : Option String := none) :
+    Ends (Frame.Family.parameters tuple joined selection (index? := index?)) := by
   intro base term
   have mark : Ends (Frame.Family.moreNames tuple selection) := by
     intro base _; unfold Frame.Family.moreNames; resolve Total.After.expect
@@ -322,7 +323,7 @@ private theorem selection (scope) (tuple) (arity) : Ends (Frame.Family.selection
 
 theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) := by
   intro base term
-  have params (tuple) := parameters_end tuple scope.isSome true term
+  have params (tuple) (index) := parameters_end tuple scope.isSome true index term
   have index (tuple) : Total.After base (Frame.Family.index? tuple scope.isSome) := by
     have key := name scope.isSome term
     unfold Frame.Family.index?

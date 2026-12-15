@@ -640,7 +640,7 @@ def delayedSymbol (address : String) (key : String) :=
     (origins : Array RowOrigin) (t : Token) : Option String := do
   let .composed [(0,m)] := t.role | none
   let key ← m.spelling?
-  guard (names.contains key && m.width == t.text.length)
+  guard (m.width == t.text.length && names.contains key)
   let header ← origins[p.template[first-1]!.sourceLine-1]?
   let owns := (header.caller[key]?).any fun slot => slot == t.text || slot.startsWith privateStem && privateSymbol slot == t.text
   guard (owns || header.privateRoots.selected?.any fun plan => delayedSymbol plan.address key == t.text)
@@ -657,7 +657,7 @@ def Context.body (p : Context) (first : Nat) (written : Array Token) (names : Ar
       {source with text := key, role := .ordinary}
     else if supplied.text != source.text &&
         ((interpolated origins source && !p.env.contains (cellKey p.env (firstKey p.env source))) ||
-         (names.contains supplied.text && assembled source)) then supplied else source
+         (assembled source && names.contains supplied.text)) then supplied else source
   written.foldl (init := Array.mkEmpty written.size) fun out t => out.push (read out.size t)
 
 def columns (parent : Option Context) (f : Family) (row : Array String × Nat) : Substitution.Bindings × RowSites :=
@@ -666,12 +666,7 @@ def columns (parent : Option Context) (f : Family) (row : Array String × Nat) :
     let env := Substitution.environment f.names row.1
     (env,f.origins row.2 env)
   | some p =>
-    let here := f.origins row.2
-    -- A fresh constant has no cell. Reuse the inherited lookup unless
-    -- the binding hides an outer cell with the same name.
-    let sites := if p.sites.isNone then here
-      else if here.isNone && f.names.all (fun k => (p.sites.get? k).isNone) then p.sites
-      else some fun key => if f.names.contains key then here.get? key else p.sites.get? key
+    let sites := f.nestedSites row.2 p.sites
     let env := p.fallback.foldl (fun env key =>
       if f.names.contains (Family.unbraced key) then env.erase key else env) p.env
     (Substitution.addColumns env f.names row.1,sites)

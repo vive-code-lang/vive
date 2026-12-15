@@ -45,21 +45,28 @@ theorem column (parent : Frame.RowBinding.Context) (f : Frame.Family) (row : Arr
 theorem nested_site (parent : Frame.RowBinding.Context) (f : Frame.Family) (row : Array String × Nat) (k : String) :
     (Frame.RowBinding.columns (some parent) f row).2.get? k =
       if parent.sites.isNone || f.names.contains k then (f.origins row.2).get? k else parent.sites.get? k := by
-  simp only [Frame.RowBinding.columns]
+  simp only [Frame.RowBinding.columns, Frame.Family.nestedSites]
   cases parent.sites with
   | none => simp
   | some previous =>
-    cases f.origins row.2 with
-    | some here => simp [Frame.RowSites.get?]
-    | none =>
-      simp [Frame.RowSites.get?]
-      split
-      · rename_i clear
-        by_cases bound : k ∈ f.names
-        · obtain ⟨i,h,rfl⟩ := Array.getElem_of_mem bound
-          simp [clear i h]
-        · simp [bound]
-      · rfl
+    cases sites : f.sites with
+    | common site index =>
+      cases site with
+      | some here =>
+        by_cases bound : k ∈ f.names <;> simp [Frame.Family.origins, sites, Frame.RowSites.get?, bound]
+      | none =>
+        simp [Frame.Family.origins, sites, Frame.RowSites.get?]
+        split
+        · rename_i clear
+          by_cases bound : k ∈ f.names
+          · obtain ⟨i,h,rfl⟩ := Array.getElem_of_mem bound
+            simp [clear i h]
+          · simp [bound]
+        · rfl
+    | cells columns rows covers =>
+      rw [covers k]
+      simp only [Frame.Family.origins, sites, Frame.RowSites.get?]
+      cases rows[row.2]? <;> cases slot : columns[k]? <;> simp [slot]
 
 private theorem recorded (saved : InnerRows) (shape : saved = #[] ∨ saved.size = n) (live : i < n) :
     let next := remember saved n i t stack env

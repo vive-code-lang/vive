@@ -61,7 +61,7 @@ private theorem names (h : Series (Binder false) (MoreNames tuple true) s ns t)
   | next x cap _ ih =>
     exact param x (more cap (ih tail))
 
-theorem params (h : Parameters tuple s ns t false true) (tail : NoOpening t) : NoOpening s := by
+theorem params (h : Parameters tuple s ns t false true index?) (tail : NoOpening t) : NoOpening s := by
   obtain ⟨_,u,items,mark⟩ := h
   apply names items
   cases tuple
@@ -69,7 +69,7 @@ theorem params (h : Parameters tuple s ns t false true) (tail : NoOpening t) : N
   · rw [←mark.2] at tail; exact tail.head (by simp [mark.1])
 
 theorem bindings (h : Head false s b t) (tail : NoOpening t) : NoOpening s := by
-  obtain ⟨_,_,op,index,ps,_⟩ := h
+  obtain ⟨_,_,op,index,ps⟩ := h
   have rest := params ps tail
   apply probe op (by decide)
   unfold Ordinal at index

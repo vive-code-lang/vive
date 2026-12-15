@@ -56,7 +56,8 @@ theorem catalog_keys (p : InstanceScope) (b : StaticBlock) (row : Array String Ã
 
 /-- A list keeps the source and lexical slice of each individual cell. -/
 theorem cell_keys (p : InstanceScope) (b : StaticBlock) (row : Array String Ã— Nat)
-    (source : p.source? = some (file,lines)) (cells : b.family.sites = .cells columns sites) :
+    {covered : Vive.Surface.Frame.FamilySites.Covers b.family.names columns}
+    (source : p.source? = some (file,lines)) (cells : b.family.sites = .cells columns sites covered) :
     (extend b p row).keys =
       p.rowKeys file lines b.family.argument? (b.family.origins row.2).get? (fields b row.1) := by
   simp only [extend,InstanceScope.selection,InstanceScope.plan,RowSelection.select,source,cells]

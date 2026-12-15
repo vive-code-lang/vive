@@ -137,7 +137,7 @@ private theorem grouped (valid : Schema g)
     exact ⟨_,first valid one,name_.more rest⟩
 
 theorem binder (valid : Schema g) (mark : Probe true "(" s tuple u)
-    (ns : Parameters tuple u xs t false selecting) :
+    (ns : Parameters tuple u xs t false selecting index?) :
     Syntax g (ref "family-parameters") s t := by
   unfold Probe at mark
   split at mark
@@ -156,7 +156,7 @@ theorem binder (valid : Schema g) (mark : Probe true "(" s tuple u)
 
 theorem selectionHead (valid : Schema g) (h : Head false s b t) :
     Syntax g (ref "family-parameters") s t := by
-  obtain ⟨u,v,op,index,params,_⟩ := h
+  obtain ⟨u,v,op,index,params⟩ := h
   unfold Ordinal at index
   split at index
   · cases index.2

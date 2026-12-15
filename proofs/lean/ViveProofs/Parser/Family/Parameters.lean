@@ -116,23 +116,26 @@ theorem MoreNames.live (h : MoreNames tuple selecting s true t) : (token s).text
   all_goals simp_all
   cases h.2; exact h.1.2
 
-def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined selection := false) :=
-  ((Frame.Family.boundNames selection names).map Frame.Family.roleKey).Nodup ∧ ∃ u,
+def Parameters (tuple : Bool) (s : Cursor) (names : List String) (t : Cursor) (joined selection := false)
+    (index? : Option String := none) :=
+  ((Frame.Family.boundNames selection (index?.toList ++ names)).map Frame.Family.roleKey).Nodup ∧ ∃ u,
     Series (Binder joined) (MoreNames tuple selection) s names u ∧ Required tuple ")" u t
 
-theorem Parameters.distinct (h : Parameters tuple s xs t joined selection) : (Frame.Family.boundNames selection xs).Nodup := by
+theorem Parameters.distinct (h : Parameters tuple s xs t joined selection index?) :
+    (Frame.Family.boundNames selection (index?.toList ++ xs)).Nodup := by
   have unique := h.1
   unfold List.Nodup at unique ⊢
   rw [List.pairwise_map] at unique
   exact unique.imp (by intro a b ne eq; exact ne (congrArg _ eq))
 
-private theorem finish_iff (names : Array String) :
+private theorem finish_iff (names : Array String) (keys : List String) :
     Reads (do
-      unless Vive.allDistinct ((Frame.Family.boundNames selection names.toList).map Frame.Family.roleKey) do syntaxError (← peek) "duplicate family parameter"
-      return names) s xs t ↔ ((Frame.Family.boundNames selection names.toList).map Frame.Family.roleKey).Nodup ∧ names = xs ∧ s = t := by
-  by_cases ok : Vive.allDistinct ((Frame.Family.boundNames selection names.toList).map Frame.Family.roleKey) <;> simp [←CoreSyntax.allDistinct_iff,ok]
+      unless Vive.allDistinct keys do syntaxError (← peek) "duplicate family parameter"
+      return names) s xs t ↔ keys.Nodup ∧ names = xs ∧ s = t := by
+  by_cases ok : Vive.allDistinct keys <;> simp [←CoreSyntax.allDistinct_iff,ok]
 
-theorem parameters_iff : Reads (Frame.Family.parameters tuple joined selection) s names t ↔ Parameters tuple s names.toList t joined selection := by
+theorem parameters_iff : Reads (Frame.Family.parameters tuple joined selection (index? := index?)) s names t ↔
+    Parameters tuple s names.toList t joined selection index? := by
   unfold Frame.Family.parameters Parameters
   rw [reads_bind]
   simp only [series_as binder_iff moreNames_iff,require_then,finish_iff]
@@ -142,11 +145,11 @@ theorem parameters_iff : Reads (Frame.Family.parameters tuple joined selection) 
   · rintro ⟨nd,u,items,close⟩
     exact ⟨names,u,items,t,close,nd,rfl,rfl⟩
 
-theorem Parameters.nonempty (h : Parameters tuple s xs t joined selection) : xs ≠ [] := by
+theorem Parameters.nonempty (h : Parameters tuple s xs t joined selection index?) : xs ≠ [] := by
   obtain ⟨_,u,items,_⟩ := h
   exact items.nonempty
 
-theorem Parameters.span (h : Parameters tuple s xs t joined selection) : Span s t ∧ s.pos < t.pos := by
+theorem Parameters.span (h : Parameters tuple s xs t joined selection index?) : Span s t ∧ s.pos < t.pos := by
   obtain ⟨_,u,items,close⟩ := h
   obtain ⟨i,lt⟩ := items.span Binder.span MoreNames.span
   exact ⟨i.trans close.span, Nat.lt_of_lt_of_le lt close.span.2⟩

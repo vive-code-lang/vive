@@ -1007,7 +1007,7 @@ private def indexColumns (loops : List Frame.Family) (marks prior : Keys) (colum
             else
               marks := marks.insert operand slot
               prior := prior.insert operand slot
-    indexed := {l with rows,names := cols} :: indexed
+    indexed := {rows,names := cols,argument? := l.argument? : Frame.Family} :: indexed
   return (aliases (resolve marks selected),indexed,names)
 
 private def inputKeys (f : Frame.DeclarationFamily) (known : Captured) :=

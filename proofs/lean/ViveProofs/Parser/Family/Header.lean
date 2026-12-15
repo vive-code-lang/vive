@@ -30,42 +30,33 @@ theorem Ordinal.span (h : Ordinal tuple joined s index t) : Span s t := by
 
 def Head (joined : Bool) (s : Cursor) (b : Binders) (t : Cursor) :=
   ∃ u v, Probe true "(" s b.tuple u ∧ Ordinal b.tuple joined u b.index? v ∧
-    Parameters b.tuple v b.fields.toList t joined true ∧ b.fresh
+    Parameters b.tuple v b.fields.toList t joined true b.index?
 
 theorem head_iff : Reads (Frame.Family.binders joined) s b t ↔ Head joined s b t := by
   have op : ∀ {a b c}, Reads (accept "(") a b c ↔ Probe true "(" a b c := by
     intro a b c; exact probe_iff (enabled:=true)
-  have finish (b : Binders) (s t : Cursor) (v : Binders) :
-      Reads (do
-        unless b.fresh do syntaxError (← peek) "duplicate family parameter"
-        return b) s v t ↔ b.fresh ∧ b = v ∧ s = t := by
-    by_cases ok : b.fresh <;> simp [ok]
-  simp only [Frame.Family.binders,Head,reads_bind,op,ordinal_iff,parameters_iff,finish]
+  simp only [Frame.Family.binders,Head,reads_bind,op,ordinal_iff,parameters_iff,reads_pure]
   constructor
-  · rintro ⟨_,u,a,_,v,pos,_,_,names,ok,rfl,rfl⟩
-    exact ⟨u,v,a,pos,names,ok⟩
-  · rintro ⟨u,v,a,pos,names,ok⟩
-    exact ⟨b.tuple,u,a,b.index?,v,pos,b.fields,t,names,ok,rfl,rfl⟩
+  · rintro ⟨_,u,a,_,v,pos,_,_,names,rfl,rfl⟩
+    exact ⟨u,v,a,pos,names⟩
+  · rintro ⟨u,v,a,pos,names⟩
+    exact ⟨b.tuple,u,a,b.index?,v,pos,b.fields,t,names,rfl,rfl⟩
 
 theorem Head.span (h : Head joined s b t) : Span s t ∧ s.pos < t.pos := by
-  obtain ⟨u,v,op,ord,p,_⟩ := h
+  obtain ⟨u,v,op,ord,p⟩ := h
   have rest := op.span.trans ord.span
   exact ⟨rest.trans p.span.1,Nat.lt_of_le_of_lt rest.2 p.span.2⟩
 
 theorem Head.fields (h : Head joined s b t) : 0 < b.fields.size := by
-  obtain ⟨_,_,_,_,names,_⟩ := h
+  obtain ⟨_,_,_,_,names⟩ := h
   exact List.length_pos_iff.mpr names.nonempty
 
 theorem Head.names (h : Head joined s b t) : (b.names.toList.filter (· != "_")).Nodup ∧ 0 < b.names.size := by
   have pos := h.fields
-  obtain ⟨_,_,_,_,p,ok⟩ := h
-  cases i : b.index? with
-  | none => simpa [Binders.names,i,Frame.Family.boundNames] using And.intro p.distinct pos
-  | some key =>
-    simp only [Binders.fresh,i,Option.isNone_some,Bool.false_or,CoreSyntax.allDistinct_iff] at ok
-    unfold List.Nodup at ok
-    rw [List.pairwise_map] at ok
-    exact ⟨ok.imp (by intro a b ne eq; exact ne (congrArg _ eq)),by simp [Binders.names,i]; omega⟩
+  obtain ⟨_,_,_,_,p⟩ := h
+  constructor
+  · cases i : b.index? <;> simpa [Binders.names,i,Frame.Family.boundNames] using p.distinct
+  · cases i : b.index? <;> simp [Binders.names,i] <;> omega
 
 theorem row_position (b : Binders) (picked : row ∈ (b.family rows).rows.toList) :
     ∃ (i : Nat) (live : i < rows.size), row = if b.index?.isSome then #[toString i] ++ rows[i] else rows[i] := by
