@@ -2,7 +2,7 @@
 import Vive.Compiler.Rendered
 import Vive.Core.Native.MappedC.Bodies.Providers
 
-/-! Check a generated worker group that transfers flat word products
+/-! Check a generated worker group that transfers inline records
 through ordinary calls and word stages through external adapters. -/
 namespace Vive.Compiler.Rendered.Aggregates
 open Core Native

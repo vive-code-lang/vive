@@ -66,9 +66,9 @@ private def aggregate (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   let (f,tail) ← Scalar.Parser.fragment ts
   if let some b := tagged vs f then return (b,tail)
   let op ← transfer vs f
-  if !op.pack && (vs.type? op.object matches some (.product _ (.arms _))) then
+  if !op.pack && (vs.type? op.object matches some (.product _ (.arms ..))) then
     return (.extract op.object op.first op.fields f.next none,tail)
-  guard (op.typed vs)
+  guard (vs.type? op.object matches some (.product _ (.fields _)))
   return (.product op f.next,tail)
 
 def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do

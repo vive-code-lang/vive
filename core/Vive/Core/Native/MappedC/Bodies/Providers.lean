@@ -45,7 +45,8 @@ abbrev Image (registry : Catalog) (p : Checked) (name sym : String) (u : Transla
 
 def inspect (registry : Catalog) (p : Checked) (name sym : String) (u : TranslationUnit)
     (ds : Option (List String) := none) : Result (Image registry p name sym u ds) :=
-  let code := program u
-  group ⟨p,⟨p.records,{}⟩,code.workers⟩ (name,sym) _ (reader registry p code ds)
+  let inv := unitInventory p u
+  let code := Body.Providers.link u inv.unit
+  group inv (name,sym) _ (reader registry p code ds)
 
 end Vive.Core.Native.MappedC.Bodies.Providers

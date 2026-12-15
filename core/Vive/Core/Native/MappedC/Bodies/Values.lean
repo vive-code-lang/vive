@@ -31,6 +31,8 @@ inductive Computes (w : Context) (pc : Nat) (s : Schema) (r : Row) : Op → Nat 
         (if op.fn.compares then .predicate e else .numeric e)
   | set (arg : hasWord r x) : Computes w pc s r (.set d x) d .word (.value x)
   | copy (arg : (i,t) ∈ r) : Computes w pc s r (.scalar d (.copy i)) d t (.value (.reg i))
+  | tag (arg : (i,.product ty) ∈ r) (variant : s.members? ty = none) :
+      Computes w pc s r (.scalar d (.tag i false)) d .word (.tag i)
   | flag (arg : (i,.flag) ∈ r) : Computes w pc s r (.scalar d (.wordOfBool i)) d .word (.fromFlag i)
   | literal : Computes w pc s r (.scalar d (.boolSet b)) d .flag (.literal b)
   | different (a : (x,.flag) ∈ r) (b : (y,.flag) ∈ r) :
@@ -73,6 +75,9 @@ def assignment? (w : Context) (pc : Nat) (actual : Vive.C.Mapped.Body.Block) (s 
   | .scalar d (.copy i) => do
     let ⟨t,h⟩ ← typed r i
     return ⟨d,t,_,.copy h⟩
+  | .scalar d (.tag i false) => do
+    let .product ty ← w.sort i | none
+    if h : (i,.product ty) ∈ r ∧ s.members? ty = none then some ⟨d,_,_,.tag h.1 h.2⟩ else none
   | .scalar d (.wordOfBool i) => if h : (i,.flag) ∈ r then some ⟨d,_,_,.flag h⟩ else none
   | .scalar d (.boolSet _) => some ⟨d,_,_,.literal⟩
   | .scalar d (.boolXor x y) =>

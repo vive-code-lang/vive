@@ -71,6 +71,9 @@ def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
     let (src,fields) ← path vars obj
     return .field src (.word fields)
   | .load (.outer obj) =>
+    if let .field p "tag" := obj then
+      if let some i := vars.id? p then
+        if vars.type? i matches some (.product _ (.arms ..)) then return .tag i
     if let .field p "len" := obj then
       if let some i := vars.id? p then return .length i
     let (src,fields) ← path vars obj

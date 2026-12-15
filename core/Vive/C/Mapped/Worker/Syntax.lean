@@ -5,7 +5,7 @@ import Vive.C.Scalar.Syntax
 import Vive.Core.IR.Word
 
 /-! Storage and control flow of C workers using borrowed records
-and automatic word products. Parameters use declaration order, and
+and automatic products. Parameters use declaration order, and
 locals take the index given by their C names. A borrowed record is a
 pointer. An automatic product holds its fields in the worker frame. -/
 namespace Vive.C.Mapped.Body
@@ -14,13 +14,13 @@ open Vive.Core.IR (Arg Cmp)
 
 structure Products where
   declarations : List String := []
-  entries : List (String × WordShape) := []
+  entries : List (String × RecordShape String) := []
 
 inductive CType where
   | lowWord
   | owner | vector
   | word | flag | text | sequence | object (name : String)
-  | product (alias : String) (shape : WordShape)
+  | product (alias : String) (shape : RecordShape String)
   deriving DecidableEq, Repr
 
 structure Variable where
@@ -42,6 +42,7 @@ inductive Expr where
   | truncate (term : Scalar.Expr)
   | mask32 (slot : Nat) (mask : UInt64)
   | value (x : Arg)
+  | tag (src : Nat)
   | fromFlag (src : Nat)
   | literal (value : Bool)
   | different (x y : Nat)

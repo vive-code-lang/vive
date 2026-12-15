@@ -37,16 +37,16 @@ private theorem retained {source : Scalar.Worker} (h : fromScalar source = some 
   cases Option.some.inj final
   rfl
 
-private def read (text : String) (types : Products) :=
-  match Scalar.Parser.readFunction (declarations types) entries text with
+private def read (text : String) (types : Products) (r : Thunk Resources.Registry) :=
+  match Scalar.Parser.readFunction (declarations types) (entries r) text with
   | some w => some w
   | none => (Scalar.Parser.parseWorker text).bind fromScalar
 
-private def valid (w : Function) :=
+private def valid (w : Function) (r : Thunk Resources.Registry) :=
   let vs := w.vars
   decide (vs.map Variable.slot).Nodup &&
     decide ((w.name :: vs.map Variable.name ++ ["memcmp","vv_slice","vv_bytes"]).Nodup) &&
-    w.blocks.all (·.2.compatible vs)
+    w.blocks.all (·.2.compatible vs r)
 
 private def included (types : Products) (v : Variable) :=
   match v.ty with
@@ -59,9 +59,9 @@ private def linked (registry : Thunk Resources.Registry) : Block → Bool
   | _ => true
 
 def parse (text : String) (types : Products := {}) :=
-  (read text types).filter (fun w =>
-    let registry := Thunk.mk fun _ => Resources.read types.declarations
-    (valid w && w.blocks.all (linked registry ∘ Prod.snd)) && (w.vars.all (included types) && decide (Scalar.WordHelper.Linked types.declarations w.helpers)))
+  let registry := Thunk.mk fun _ => Resources.read types.declarations
+  (read text types registry).filter (fun w =>
+    (valid w registry && w.blocks.all (linked registry ∘ Prod.snd)) && (w.vars.all (included types) && decide (Scalar.WordHelper.Linked types.declarations w.helpers)))
 
 theorem references (parsed : parse input_ types = some w) :
     ∃ ts, Scalar.Lexer.functionTokens input_ = some ts ∧ w.helpers = Scalar.WordHelper.references ts := by

@@ -21,13 +21,13 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
       Local s w pc r (.step (.scalar dst (.integer fn x z)) y n) (.fragment f)
   | extract (checked : Products.Opens s w r ty src tag first ids y n b) :
       Local s w pc r (.step (.caseOf src tag ids false) y n) b
-  | inject (arm : s.arm? ty tag = some (first,ids.length)) (room : w.valid dst (.product ty))
-      (live : ∀ i ∈ ids, (i,.word) ∈ r) (target : w.next y (Products.injected s r dst ty tag ids)) :
+  | inject (arm : s.arm? ty tag = some (first,ids.map (Products.kind w))) (room : w.valid dst (.product ty))
+      (live : ∀ i ∈ ids, (i,Products.kind w i) ∈ r) (target : w.next y (Products.injected s r dst ty tag ids)) :
       Local s w pc r (.step (.inject dst tag ids) y n) (.inject dst tag first ids (C.label y))
-  | product (from_ : Products.Ready s w r name m) (target : w.next y (Products.after name r m)) :
+  | product (from_ : Products.Ready s w r name m) (target : w.next y (Products.after w name r m)) :
       Local s w pc r (.step (Products.source m) y n) (.product m (C.label y))
-  | project (live : (i,.product name) ∈ r) (inside : (s.arity name).any (j < ·))
-      (room : w.valid dst .word) (next : w.next y (emit r dst .word)) :
+  | project (live : (i,.product name) ∈ r) (inside : (s.members? name).bind (·[j]?) = some t)
+      (room : w.valid dst t) (next : w.next y (emit r dst t)) :
       Local s w pc r (.step (.scalar dst (.project i ⟨false,[j]⟩)) y n) (.product ⟨false,i,[dst],j⟩ (C.label y))
   | divide (checked : Divides w pc r q m x y ok no f) :
       Local s w pc r (.step (.divmod q m x y) ok no) (.fragment f)
@@ -59,7 +59,7 @@ private def assignment (w : Context) (a : Assignment w pc s r op) (y n : Nat) (b
 private def product (s : Schema) (w : Context) (pc : Nat) (r : Row) (m : Vive.C.Mapped.Body.ProductMove)
     (y n : Nat) (b : Block) : Option (PLift (Local s w pc r (.step (Products.source m) y n) b)) := do
   let .product name ← w.sort m.object | none
-  if h : Products.Ready s w r name m ∧ w.next y (Products.after name r m) ∧ b = .product m (C.label y) then
+  if h : Products.Ready s w r name m ∧ w.next y (Products.after w name r m) ∧ b = .product m (C.label y) then
     some ⟨h.2.2.symm ▸ .product h.1 h.2.1⟩
   else none
 
@@ -105,8 +105,8 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
   | .step (.inject dst tag ids) y _ => do
     let .product ty ← w.sort dst | none
     let first := match b with | .inject _ _ offset .. => offset | _ => 0
-    if h : s.arm? ty tag = some (first,ids.length) ∧ w.valid dst (.product ty) ∧
-        (∀ i ∈ ids, (i,.word) ∈ r) ∧ w.next y (Products.injected s r dst ty tag ids) ∧
+    if h : s.arm? ty tag = some (first,ids.map (Products.kind w)) ∧ w.valid dst (.product ty) ∧
+        (∀ i ∈ ids, (i,Products.kind w i) ∈ r) ∧ w.next y (Products.injected s r dst ty tag ids) ∧
         b = .inject dst tag first ids (C.label y) then
       some ⟨h.2.2.2.2.symm ▸ .inject h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
     else none
@@ -114,8 +114,9 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
   | .step (.unpack src fields) y n => product s w pc r ⟨false,src,fields,0⟩ y n b
   | .step (.scalar dst (.project src ⟨false,[index]⟩)) y _ => do
     let .product name ← w.sort src | none
-    if h : (src,.product name) ∈ r ∧ (s.arity name).any (index < ·) ∧ w.valid dst .word ∧
-        w.next y (emit r dst .word) ∧ b = .product ⟨false,src,[dst],index⟩ (C.label y) then
+    let t ← w.sort dst
+    if h : (src,.product name) ∈ r ∧ (s.members? name).bind (·[index]?) = some t ∧ w.valid dst t ∧
+        w.next y (emit r dst t) ∧ b = .product ⟨false,src,[dst],index⟩ (C.label y) then
       some ⟨h.2.2.2.2.symm ▸ .project h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
     else none
   | .step (.divmod q m x y) yes no => divide w q m x y yes no b

@@ -63,7 +63,16 @@ private def counted (vs : Vars) (first : Nat) (entry : String) (ts : Tokens) : O
   let loop : Region := ⟨← gate vs r.laps r.guard,some setup,← fallback vs rest,hot⟩
   return (ds,(entry,.ordered loop true)::(first,.jump start)::body ++ [(r.next,.ordered loop false)],rest)
 
-private def portion (vs : Vars) (first : Nat) (ts : Tokens) : Option (Vars × Labels × Tokens) := do
+/-- A bare call passing the address of a struct has no effect if
+the same unit defines an empty helper for that exact type. -/
+private def resolve (r : Thunk Resources.Registry) (vs : Vars) (ts : Tokens) (b : Block) : Block := Id.run do
+  let .call ⟨fn,[⟨i,true⟩],next,_⟩ := b | return b
+  unless ts.head? == some (.name fn) do return b
+  let some (.product alias _) := vs.type? i | return b
+  let some (f,_) := r.get.find? fn | return b
+  return if f.pointee == alias && f.body.isEmpty then .jump next else b
+
+private def portion (r : Thunk Resources.Registry) (vs : Vars) (first : Nat) (ts : Tokens) : Option (Vars × Labels × Tokens) := do
   if let .name entry :: .symbol ":" :: body := ts then
     guard (Scalar.Lexer.identifier entry)
     if let some head := Scalar.Ordered.preamble body then
@@ -71,21 +80,21 @@ private def portion (vs : Vars) (first : Nat) (ts : Tokens) : Option (Vars × La
       if let some (code,rest) := simple vs entry head then return ([],code,rest)
       return ← counted vs first entry body
     let (one,ts) ← block vs body
-    return ([],[(entry,one)],ts)
+    return ([],[(entry,resolve r vs body one)],ts)
   -- A proved branch may leave its original body without a label. Parse
   -- the complete block and give it a name no C jump can target.
   let (unused,tail) ← block vs ts
   return ([],[(".unreachable." ++ toString ts.length,unused)],tail)
 
-private def code (vs : Vars) : Nat → Nat → Tokens → Option (Vars × Labels)
+private def code (r : Thunk Resources.Registry) (vs : Vars) : Nat → Nat → Tokens → Option (Vars × Labels)
   | _,_,[.symbol "}"] => some ([],[])
   | fuel+1,start,ts => do
-    let (ds,body,ts) ← portion vs start ts
-    let (more,rest) ← code vs fuel (start+ds.length) ts
+    let (ds,body,ts) ← portion r vs start ts
+    let (more,rest) ← code r vs fuel (start+ds.length) ts
     return (ds ++ more,body ++ rest)
   | 0,_,_ => none
 
-def entries (vs : Vars) (ts : Tokens) : Option (Vars × Labels) :=
-  code vs ts.length (vs.foldl (fun n v => max n (v.slot+1)) 0) ts
+def entries (r : Thunk Resources.Registry) (vs : Vars) (ts : Tokens) : Option (Vars × Labels) :=
+  code r vs ts.length (vs.foldl (fun n v => max n (v.slot+1)) 0) ts
 
 end Vive.C.Mapped.Body.Parser

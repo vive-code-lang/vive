@@ -36,6 +36,9 @@ def compare (cmp : Vive.Core.IR.Cmp) (a b : UInt64) : Bool :=
 def Expr.eval (m : Space) (s : Cells) (vs : Vars) (e : Expr) (helpers : Scalar.Helpers := .specified) : Option Datum :=
   match e with
   | .value x => Body.value s x
+  | .tag i => do
+    let .tagged active .. ← s i | none
+    return .word active.toUInt64
   | .fromFlag i => do
     let .flag b ← s i | none
     return .word (if b then 1 else 0)

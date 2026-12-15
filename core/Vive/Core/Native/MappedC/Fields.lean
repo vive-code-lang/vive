@@ -7,7 +7,7 @@ import Vive.Core.Native.MappedC.Owners.Contents
 and the ordinal field types of the selected Core record schema. -/
 namespace Vive.Core.Native.MappedC
 
-open Vive.C.Mapped.Body (Element Projection WordShape)
+open Vive.C.Mapped.Body (Element Projection RecordShape)
 open Vive.HostView.C (Binding)
 
 inductive Logical where
@@ -23,7 +23,7 @@ inductive Logical where
   deriving Repr, DecidableEq, Inhabited
 
 def Logical.forgettable : Logical → Bool
-  | .vector | .fullOwner | .owner _ => false
+  | .excluded _ | .vector | .fullOwner | .owner _ => false
   | _ => true
 
 def logical : Ty → Option Logical
@@ -40,35 +40,42 @@ structure Schema where
   records : List Record
   binding : Binding
 
-def Schema.shape (s : Schema) (ty : Ty) : Option WordShape := do
+def Schema.shape (s : Schema) (ty : Ty) : Option (RecordShape Logical) := do
   let .named name args := ty | none
   let decl ← s.records.find? (·.name == name)
+  guard (decl.params.length == args.length)
   let fields := if args.isEmpty then decl.fields else decl.fieldsAt args
-  guard (decl.params.length == args.length && fields.all (fun f => logical f.ty == some .word))
-  if decl.cases.isEmpty then return .fields fields.length
-  let widths := decl.cases.map Prod.snd
-  guard (widths.length ≤ 256 && widths.sum == fields.length)
-  return .arms widths
+  let types ← fields.mapM (logical ∘ (·.ty))
+  let layout := if decl.cases.isEmpty then RecordShape.fields types else .arms (decl.cases.map Prod.snd) types
+  guard (layout.members.all Logical.forgettable && layout.widths.all fun ws => ws.length ≤ 256 && ws.sum == types.length)
+  return layout
 
-def Schema.physical (s : Schema) (ty : Ty) := (s.shape ty).map fun
-  | .fields k => WordShape.fields k
-  | .arms widths => .arms (widths.filter (· != 0))
+/-- By-value children resolve to typedefs from the same unit. The
+declaration count bounds the depth of a tree of complete C types. -/
+def Schema.fits (s : Schema) (aliases : List (String × RecordShape String)) : Nat → Ty → RecordShape String → Bool
+  | 0,_,_ => false
+  | n+1,ty,c => (s.shape ty).any fun layout =>
+    layout.widths.map (List.filter (· != 0)) == c.widths && layout.members.length == c.members.length &&
+      (layout.members.zip c.members).all fun (t,name) => match t with
+        | .word => name == "uint64_t"
+        | .flag => name == "bool"
+        | .product child => (aliases.lookup name).any (s.fits aliases n child)
+        | _ => false
 
 def Schema.tags (s : Schema) (ty : Ty) :=
   match s.shape ty with
-  | some (.arms widths) => widths.length
+  | some (.arms widths _) => widths.length
   | _ => 0
 
-def Schema.arity (s : Schema) (ty : Ty) : Option Nat := do
-  let .fields k ← s.shape ty | none
-  return k
+def Schema.members? (s : Schema) (ty : Ty) : Option (List Logical) := do
+  let .fields xs ← s.shape ty | none
+  return xs
 
-/-- Empty alternatives write only the tag. Otherwise fN starts after
-the payloads of all earlier alternatives, including omitted empty ones. -/
-def Schema.arm? (s : Schema) (ty : Ty) (tag : Nat) : Option (Nat × Nat) := do
-  let .arms widths ← s.shape ty | none
+def Schema.arm? (s : Schema) (ty : Ty) (tag : Nat) : Option (Nat × List Logical) := do
+  let .arms widths xs ← s.shape ty | none
   let width ← widths[tag]?
-  return (if width == 0 then 0 else (widths.take tag).sum,width)
+  let first := if width == 0 then 0 else (widths.take tag).sum
+  return (first,(xs.drop first).take width)
 
 def Schema.element (s : Schema) : Vive.HostView.Element → Option Element
   | .text => some .text

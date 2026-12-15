@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Workers.Code
-import Vive.C.Mapped.Worker.Typedefs
+import Vive.C.Resources.Types
 import Vive.C.Objects.Headers
 import Vive.C.Objects.Machine.References
 
@@ -28,8 +28,9 @@ private def recordTokens (lines : List String) : Option Tokens := do
   Scalar.Lexer.tokenize (String.intercalate "\n" (pre ++ [last]))
 
 private def product (ts : Tokens) : Option (String × Nat) := do
-  let (alias,.fields k) ← Mapped.Body.wordProduct ts | none
-  return (alias,k)
+  let (alias,.product fields) ← Resources.typedef ts | none
+  guard (fields.all (· == "uint64_t"))
+  return (alias,fields.length)
 
 private def boxed (ts : Tokens) : Option (String × String) := do
   let [.name "typedef",.name "struct",.symbol "{",.name inner,.name "f0",.symbol ";",

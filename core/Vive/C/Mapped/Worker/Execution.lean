@@ -20,7 +20,7 @@ def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Sca
       guard (first == start && ids.length == fields.length)
       return ⟨next,scatter s ids fields⟩
   | .inject dst tag first ids next => do
-    return ⟨next,put s dst (.tagged tag first (← ids.mapM (scalarWord s)))⟩
+    return ⟨next,put s dst (.tagged tag first (← ids.mapM s))⟩
   | .product op next => do return ⟨next,← op.run s⟩
   | .fragment f => do
     let result ← f.exec vs.address (physical vs s) helpers

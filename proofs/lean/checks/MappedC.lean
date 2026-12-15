@@ -172,13 +172,16 @@ run_cmd
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd
   let cases_ : List (String × String × List (List Vive.C.Mapped.Body.Public.Input × Option Datum)) := [
-    ("structured/holdouts","late_trap",[([.word 2],some (.tagged 1 0 [1,3])),([.word 63],none)]),
+    ("structured/holdouts","late_trap",[([.word 2],some (.tagged 1 0 [.word 1,.word 3])),([.word 63],none)]),
+    ("records/patterns/named-match","run",[([.word 3,.flag true],some (.word 81)),([.word 3,.flag false],some (.word 140))]),
+    ("results/returned","bool_input",[([.flag true],some (.tagged 0 0 [.flag false]))]),
+    ("../spec/examples/outcome-match-value","produce",[([.word 0,.word 0],some (.tagged 1 0 [.product [.word 2,.word 9]]))]),
     ("inference/contexts/scalar","compare",[([.word 3],some (.flag true))]),
     ("structured/outcomes","scalar",[([.flag true],some (.word 1)),([.flag false],some (.word 0))]),
-    ("propagation/program","typed",[([],some (.tagged 1 1 [0]))]),
-    ("results/matched","route",[([.word 0],some (.tagged 1 1 [20])),([.word 2],some (.tagged 0 0 [2]))]),
-    ("modules/forwarders/bindings","accept",[([.word 2],some (.tagged 0 0 [2]))]),
-    ("modules/forwarders/bindings","refuse",[([.word 2],some (.tagged 1 1 [0]))])]
+    ("propagation/program","typed",[([],some (.tagged 1 1 [.word 0]))]),
+    ("results/matched","route",[([.word 0],some (.tagged 1 1 [.word 20])),([.word 2],some (.tagged 0 0 [.word 2]))]),
+    ("modules/forwarders/bindings","accept",[([.word 2],some (.tagged 0 0 [.word 2]))]),
+    ("modules/forwarders/bindings","refuse",[([.word 2],some (.tagged 1 1 [.word 0]))])]
   for (path,name,samples) in cases_ do
     let source ← Vive.Compiler.Coverage.loadFile ("../../surface/tests/" ++ path ++ ".vive")
     let (graph,_) ← IO.ofExcept (source.program.prepareRoots name)
@@ -190,11 +193,11 @@ run_cmd
     let request : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
     let public_ ← IO.ofExcept (request.emit source.program name)
     let c ← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.Staged.read graph l.graph name public_)
-    let old := some (c.adapter.stage.cell (if name == "scalar" || name == "compare" then .word 999 else .tagged 0 0 [999]))
-    let run := fun args => (Vive.C.Mapped.Body.Public.invoke public_ service args old () 20).1
+    let old := some (c.adapter.stage.cell (if (c.adapter.stage matches .word | .flag) then .word 999 else .tagged 0 0 [.word 999]))
+    let run := fun args => (Vive.C.Mapped.Body.Public.invoke public_ service args old () 100).1
     for (args,expected) in samples do
       let (.returned ok slots,_) := Vive.C.Mapped.Body.Providers.invoke unit_ space service symbol
-        (Vive.C.Mapped.Body.Public.supplied args) () 20 | throwError "incomplete tagged worker"
+        (Vive.C.Mapped.Body.Public.supplied args) () 100 | throwError "incomplete tagged worker"
       unless ok == expected.isSome && slots args.length == expected do throwError "incorrect arm or overflow outcome"
       let cell : Option Vive.C.Mapped.Body.Public.Cell := match expected with
         | none => old
@@ -213,12 +216,24 @@ run_cmd
     let edits := match name with
       | "late_trap" => [(".tag = 1",".tag = 0"),(".f1 =", ".f0 ="),("__builtin_add_overflow","__builtin_sub_overflow")]
       | "typed" => [("L2: goto L3;", "L2: goto L5;")]
+      | "run" => [("s3.f1;","s3.f3;"),("type_4 f1;","type_5 f1;"),("drop_4(type_4 *p) {","drop_4(type_4 *p) { p->f0 = 1;")]
       | "route" => [("if (!(s2.tag == 0)) goto L2; ",""),(".f1;",".f0;")]
       | _ => [("return true;","return false;")]
     for (from_,to_) in edits do
-      let bad := {unit_ with definitions := unit_.definitions.map (·.replace from_ to_)}
+      let edit := fun (s : String) => s.replace from_ to_
+      let bad := {unit_ with declarations := unit_.declarations.map edit, definitions := unit_.definitions.map edit}
       if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph name symbol bad).isOk then
         throwError "accepted changed {from_}"
+
+  let name := "doc_stream_action"
+  let source ← Vive.Compiler.Coverage.loadFile ("../../surface/tests/named-exports/" ++ name ++ ".vive")
+  let (graph,_) ← IO.ofExcept (source.program.prepareRoots name)
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph name "" false)
+  let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l name)).1.unit
+  let symbol := l.toModule.symbol name
+  let bad := {unit_ with definitions := unit_.definitions.map (·.replace "(*a0).tag;" "(*a2).tag;")}
+  if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph name symbol bad).isOk then
+    throwError "accepted a read of the uninitialized output tag"
 
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd
@@ -234,7 +249,7 @@ run_cmd
       (⟨flag,#[]⟩,name == "ct_begin" && args == #[some 5,some 11])
     let (.returned ok dst,true) := Vive.C.Mapped.Body.Providers.invoke unit_ mem service symbol
       (initial[·]?) false 20 | throwError "different provider input"
-    unless ok == flag && (!ok || dst 2 == some (.product [5,11])) do throwError "incorrect transaction result"
+    unless ok == flag && (!ok || dst 2 == some (.product [.word 5,.word 11])) do throwError "incorrect transaction result"
   let bad := {unit_ with definitions := unit_.definitions.map (·.replace "ct_begin(" "ct_write(")}
   if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "begin" symbol bad).isOk then
     throwError "accepted the wrong transaction provider"

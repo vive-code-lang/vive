@@ -31,7 +31,7 @@ theorem preserved {w : Function} (hit : w.fetch label = some b) (fixed : constan
 
 private theorem write {s : Cells} (outside : i ≠ d) : put s d v i = s i := by simp [put,outside]
 
-private theorem outside (ns : List Nat) (xs : List UInt64) (s : Cells) (h : i ∉ ns) :
+private theorem outside (ns : List Nat) (xs : List Datum) (s : Cells) (h : i ∉ ns) :
     scatter s ns xs i = s i := by
   induction ns generalizing s xs with
   | nil => rfl
@@ -40,7 +40,7 @@ private theorem outside (ns : List Nat) (xs : List UInt64) (s : Cells) (h : i �
     | nil => rfl
     | cons x xs =>
       simp only [List.mem_cons,not_or] at h
-      change scatter (put s n (.word x)) ns xs i = _
+      change scatter (put s n x) ns xs i = _
       rw [ih xs _ h.2,write h.1]
 
 private theorem retained (op : ProductMove) (h : i ∉ op.writes) (ran : op.run s = some c) : c i = s i := by

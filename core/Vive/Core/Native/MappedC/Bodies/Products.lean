@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Context
 
-/-! The record cell becomes live when packed from its ordered word
-fields. Unpacking transfers those fields into the destination cells.
-The consumed slots drop out of the successor facts. -/
+/-! Packing transfers ordered fields to the new record. Unpacking
+transfers them into destination cells. The consumed slots drop out
+of the successor facts. -/
 namespace Vive.Core.Native.MappedC.Bodies
 open Vive.C.Mapped.Body (ProductMove)
 namespace Products
@@ -13,16 +13,18 @@ def source (move_ : ProductMove) : Op :=
 
 def retire (r : Row) (fields : List Nat) := fields.foldl erase r
 
-def fill (r : Row) (fields : List Nat) := fields.foldl (fun next i => emit next i .word) r
+def kind (w : Context) (i : Nat) := (w.sort i).getD .word
 
-def after (name : Ty) (r : Row) (m : ProductMove) :=
+def fill (w : Context) (r : Row) (fields : List Nat) := fields.foldl (fun next i => emit next i (kind w i)) r
+
+def after (w : Context) (name : Ty) (r : Row) (m : ProductMove) :=
   if m.pack then emit (retire r m.fields) m.object (.product name)
-  else fill (erase r m.object) m.fields
+  else fill w (erase r m.object) m.fields
 
 def Ready (s : Schema) (w : Context) (r : Row) (name : Ty) (m : ProductMove) :=
-  m.first = 0 ∧ s.arity name = some m.fields.length ∧ w.valid m.object (.product name) ∧
-    if m.pack then ∀ i ∈ m.fields, (i,.word) ∈ r
-    else (m.object,.product name) ∈ r ∧ ∀ i ∈ m.fields, w.valid i .word
+  m.first = 0 ∧ s.members? name = some (m.fields.map (kind w)) ∧ w.valid m.object (.product name) ∧
+    if m.pack then ∀ i ∈ m.fields, (i,kind w i) ∈ r
+    else (m.object,.product name) ∈ r ∧ ∀ i ∈ m.fields, w.valid i (kind w i)
 
 instance : Decidable (Ready s w r name m) := by unfold Ready; infer_instance
 
@@ -35,9 +37,9 @@ def Certain (s : Schema) (r : Row) (ty : Ty) (src tag : Nat) :=
 
 def Opens (s : Schema) (w : Context) (r : Row) (ty : Ty) (src tag first : Nat) (ids : List Nat)
     (yes no : Nat) (block : Vive.C.Mapped.Body.Block) :=
-  (src,.product ty) ∈ r ∧ s.arm? ty tag = some (first,ids.length) ∧
+  (src,.product ty) ∈ r ∧ s.arm? ty tag = some (first,ids.map (kind w)) ∧
     ((block = .jump (C.label no) ∧ (src,.excluded tag) ∈ r ∧ w.next no r) ∨
-  (∀ i ∈ ids, w.valid i .word) ∧ w.next yes (fill (erase r src) ids) ∧
+  (∀ i ∈ ids, w.valid i (kind w i)) ∧ w.next yes (fill w (erase r src) ids) ∧
     ((block = .extract src first ids (C.label yes) (some (tag,C.label no)) ∧ w.next no ((src,.excluded tag)::r)) ∨
      ((block = .extract src first ids (C.label yes) none ∨ (ids = [] ∧ block = .jump (C.label yes))) ∧
        Certain s r ty src tag)))

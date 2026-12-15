@@ -85,14 +85,21 @@ theorem Space.compared {m : Space} (left : m.read x = some xs) (right : m.read y
     simp [equal,eq,ne]
 
 /-- Payload widths in declaration order. Empty alternatives have no C members. -/
-inductive WordShape where
-  | fields (width : Nat)
-  | arms (widths : List Nat)
+inductive RecordShape (α : Type) where
+  | fields (types : List α)
+  | arms (widths : List Nat) (types : List α)
   deriving Repr, DecidableEq
 
+def RecordShape.members : RecordShape α → List α
+  | .fields xs | .arms _ xs => xs
+
+def RecordShape.widths : RecordShape α → Option (List Nat)
+  | .fields _ => none
+  | .arms ns _ => some ns
+
 inductive Datum where
-  | tagged (tag first : Nat) (payload : List UInt64)
-  | product (values : List UInt64)
+  | tagged (tag first : Nat) (payload : List Datum)
+  | product (values : List Datum)
   | word (n : UInt64)
   | flag (value : Bool)
   | object (p : UInt64)
@@ -100,7 +107,34 @@ inductive Datum where
   | sequence (v : Span)
   | vector (v : Vectors.Dense)
   | owner (buffer : Owners.Buffer)
-  deriving Repr, DecidableEq, Inhabited
+  deriving Repr, Inhabited
+
+namespace Datum
+mutual
+  def equal : Datum → Datum → Bool
+    | .tagged a k xs, .tagged b l ys => a == b && k == l && members xs ys
+    | .product xs,.product ys => members xs ys
+    | .word a,.word b => a == b
+    | .flag a,.flag b => a == b
+    | .object a,.object b => a == b
+    | .text a,.text b | .sequence a,.sequence b => decide (a = b)
+    | .vector a,.vector b => decide (a = b)
+    | .owner a,.owner b => decide (a = b)
+    | _,_ => false
+  def members : List Datum → List Datum → Bool
+    | [],[] => true
+    | x::xs,y::ys => equal x y && members xs ys
+    | _,_ => false
+end
+
+private theorem same (a b : Datum) : equal a b ↔ a = b := by
+  induction a using Datum.rec (motive_2 := fun xs => ∀ ys, members xs ys = true ↔ xs = ys) generalizing b
+  case nil ys => cases ys <;> dsimp only [members] <;> simp
+  case cons _ _ _ _ ys => cases ys <;> dsimp only [members] <;> simp_all
+  all_goals cases b <;> dsimp only [equal] <;> simp_all [and_assoc]
+
+instance : DecidableEq Datum := fun a b => decidable_of_iff (equal a b) (same a b)
+end Datum
 
 def datum : Argument → Datum
   | .word n => .word n

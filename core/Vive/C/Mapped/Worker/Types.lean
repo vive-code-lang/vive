@@ -26,6 +26,7 @@ def Projection.matchesType (ty : CType) : Projection → Bool
 
 def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
   | .value a => vs.typeOf a == some ty
+  | .tag i => ty == .word && (vs.type? i matches some (.product _ (.arms ..)))
   | .fromFlag i => ty == .word && vs.type? i == some .flag
   | .literal _ => ty == .flag
   | .different x y => ty == .flag && vs.type? x == some .flag && vs.type? y == some .flag
@@ -62,12 +63,14 @@ def ownerTypes (vs : Vars) : Owners.Operation → Bool
   | .load d b i .. => vs.type? b == some .owner && vs.word i && vs.word (.reg d)
   | .drop b _ => vs.type? b == some .owner
 
-def Block.compatible (vs : Vars) : Block → Bool
+def Block.compatible (vs : Vars) (registry : Thunk Resources.Registry) : Block → Bool
   | .owner op => ownerTypes vs op
   | .ordered r _ => r.compatible vs
-  | .inject i _ _ ids _ | .extract i _ ids .. =>
-    (vs.type? i matches some (.product _ (.arms _))) && ids.all (fun j => vs.type? j == some .word)
-  | .product op _ => op.typed vs
+  | .inject i _ first ids _ | .extract i first ids .. =>
+    match vs.type? i with
+    | some (.product _ (.arms _ fields)) => fieldsMatch vs registry fields first ids
+    | _ => false
+  | .product op _ => op.typed vs registry
   | .ret _ | .jump _ | .fragment _ => true
   | .assign d e _ => (vs.type? d).any (e.compatible vs)
   | .get d i ty x .. => (vs.type? d).any ((Expr.item i ty x).compatible vs)

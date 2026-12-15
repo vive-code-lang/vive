@@ -2452,8 +2452,18 @@ Refusal leaves the caller's destination unchanged. The
 [staging proof](../../proofs/lean/ViveProofs/ABI/Aggregates/Staged.lean)
 relates the C call to the retained graph with the same provider
 state. With unsigned or boolean inputs it can also check a single
-`uint64_t` output, including a boolean published as 0 or 1. C layout, pointer validity and preprocessing
-remain assumptions.
+`uint64_t` output, including a boolean published as 0 or 1. C layout,
+pointer validity and preprocessing remain assumptions.
+
+Try `./vive coverage surface/tests/records/patterns/named-match.vive run`.
+Each arm contains words, booleans or nested records. The reader
+resolves member types through the same C unit and checks each
+transfer against its worker slot. The [representation
+proof](../../proofs/lean/ViveProofs/ABI/Mapped/Representation.lean)
+pairs each initialized C member with its source value. A bare
+destructor call has no effect when the unit defines an empty
+helper for that exact C type. Overwriting the outer record
+preserves the copies that the procedure took earlier.
 
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and

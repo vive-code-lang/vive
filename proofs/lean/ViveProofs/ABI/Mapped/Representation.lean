@@ -32,13 +32,15 @@ inductive Rep (s : Schema) (m : Space) (h : Memory) : Logical → Option Datum �
   | owner {id : Nat} (fits : Native.MappedC.Owners.Contents.Supplied init data words) :
       Rep s m h (.owner init) (some (.owner ⟨some id,data⟩)) (some (.owner id words))
   | excluded (apart : active ≠ tag) :
-      Rep s m h (.excluded tag) (some (.tagged active first words))
-        (some (.record (.word active.toUInt64 :: words.map Value.word)))
-  | tagged (arm : s.arm? ty tag = some (first,words.length)) :
-      Rep s m h (.product ty) (some (.tagged tag first words))
-        (some (.record (.word tag.toUInt64 :: words.map Value.word)))
-  | product (size : s.arity name = some words.length) :
-      Rep s m h (.product name) (some (.product words)) (some (.record (words.map Value.word)))
+      Rep s m h (.excluded tag) (some (.tagged active first ds)) (some (.record (.word active.toUInt64 :: vs)))
+  | tagged {ty : Ty} {tag first : Nat} {ts : List Logical} {ds : List Datum} {vs : List Value}
+      (arm : s.arm? ty tag = some (first,ts)) (left : ds.length = ts.length) (right : vs.length = ts.length)
+      (members : ∀ (i : Nat) t, ts[i]? = some t → Rep s m h t ds[i]? vs[i]?) :
+      Rep s m h (.product ty) (some (.tagged tag first ds)) (some (.record (.word tag.toUInt64 :: vs)))
+  | product {ty : Ty} {ts : List Logical} {ds : List Datum} {vs : List Value}
+      (layout : s.members? ty = some ts) (left : ds.length = ts.length) (right : vs.length = ts.length)
+      (members : ∀ (i : Nat) t, ts[i]? = some t → Rep s m h t ds[i]? vs[i]?) :
+      Rep s m h (.product ty) (some (.product ds)) (some (.record vs))
   | word : Rep s m h .word (some (.word n)) (some (.word n))
   | flag : Rep s m h .flag (some (.flag b)) (some (.word (truth b)))
   | text {v : Span} {b : ByteView} (valid : v.valid 1) (size : v.count.toNat = b.length)

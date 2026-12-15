@@ -27,8 +27,8 @@ theorem moved (rep : Rep schema space mem ty cell value) (preserve : other.regio
   | word => exact .word
   | flag => exact .flag
   | excluded ne => exact .excluded ne
-  | tagged arm => exact .tagged arm
-  | product eq => exact .product eq
+  | tagged arm left right _ ih => exact .tagged arm left right ih
+  | product eq left right _ ih => exact .product eq left right ih
   | owner h => exact .owner h
   | vector fit => exact .vector fit
   | fullOwner fit => exact .fullOwner fit

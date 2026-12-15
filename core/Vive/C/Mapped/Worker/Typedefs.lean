@@ -6,23 +6,16 @@ import Vive.C.Resources.Registry
 declaration section also contains their drop helpers. -/
 namespace Vive.C.Mapped.Body
 
-private def shape (layout : String × Resources.Layout) : Option (String × WordShape) := do
-  match layout with
-  | (name,.product fields) =>
-    guard (fields.all (· == "uint64_t"))
-    return (name,.fields fields.length)
-  | (name,.tagged "uint8_t" arms) =>
-    guard (arms.all (fun row => row.all (· == "uint64_t")))
-    return (name,.arms (arms.map List.length))
+private def shape : String × Resources.Layout → Option (String × RecordShape String)
+  | (name,.product fields) => some (name,.fields fields)
+  | (name,.tagged "uint8_t" arms) => some (name,.arms (arms.map List.length) arms.flatten)
   | _ => none
 
-def wordProduct (ts : Scalar.Tokens) := (Resources.typedef ts).bind shape
-
-def typedefs (text : String) : Option (List (String × WordShape)) := do
+def typedefs (text : String) : Option (List (String × RecordShape String)) := do
   if text.startsWith "#ifndef VV_DEFINED_" then
     return (Resources.definitions (Resources.locate [text])).filterMap (fun (name,_,l) => shape (name,l))
   let ts ← Scalar.Lexer.tokenize text
-  return (Resources.chunks ts).filterMap wordProduct
+  return (Resources.chunks ts).filterMap fun part => (Resources.typedef part).bind shape
 
 def products (ds : List String) : Products := ⟨ds,ds.flatMap (fun t => (typedefs t).getD [])⟩
 

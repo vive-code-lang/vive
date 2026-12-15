@@ -21,9 +21,10 @@ structure Inventory where
   graph : Checked
   schema : Schema
   unit : Body.Unit
+  types : Body.Products
 
 def withSchema (graph : Checked) (schema : Schema) (texts : List String) (types : Body.Products := {}) : Inventory :=
-  ⟨graph,schema,Body.parseUnit texts types⟩
+  ⟨graph,schema,Body.parseUnit texts types,types⟩
 
 def unitInventory (graph : Checked) (u : Vive.C.TranslationUnit) : Inventory :=
   withSchema graph ⟨graph.records,{}⟩ u.definitions (Body.products u.declarations)
@@ -32,7 +33,7 @@ def inventory (graph : Checked) (binding : HostView.C.Binding) (texts : List Str
   withSchema graph ⟨graph.records,binding⟩ texts
 
 def Inventory.lookup (u : Inventory) (k : Key) : Option Context := do
-  return Context.prepare u.graph (← u.graph.findProc? k.1) (← Body.find u.unit k.2)
+  return Context.prepare u.graph (← u.graph.findProc? k.1) (← Body.find u.unit k.2) u.types
 
 theorem Inventory.contains {u : Inventory} (hit : u.lookup k = some c) :
     u.graph.findProc? k.1 = some c.proc ∧ Body.find u.unit k.2 = some c.worker := by

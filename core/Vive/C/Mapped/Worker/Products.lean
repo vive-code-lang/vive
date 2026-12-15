@@ -2,7 +2,7 @@
 import Vive.C.Mapped.Worker.Scalars
 import Vive.C.Mapped.Worker.Typedefs
 
-/-! Read and execute transfers of consecutive word fields in flat
+/-! Read and execute transfers of consecutive members in
 automatic C structs. The rest of the frame is disjoint from the
 automatic struct or restricted struct parameter. -/
 namespace Vive.C.Mapped.Body
@@ -50,26 +50,35 @@ def tagged (vs : Vars) (f : Scalar.Fragment) : Option Block := do
     | none => .inject i tag first ids f.next
     | some no => .extract i first ids f.next (some (tag,no))
 
-def ProductMove.typed (op : ProductMove) (vs : Vars) :=
+private def stored : CType → Option String
+  | .word => some "uint64_t"
+  | .flag => some "bool"
+  | .product alias _ => some alias
+  | _ => none
+
+private def sameType (r : Thunk Resources.Registry) (a b : String) : Bool :=
+  let root := fun n => (r.get.aliases.lookup n).getD n
+  a == b || root a == root b
+
+def fieldsMatch (vs : Vars) (r : Thunk Resources.Registry) (types : List String) (first : Nat) (ids : List Nat) :=
+  let expected := (types.drop first).take ids.length
+  expected.length == ids.length && (ids.zip expected).all fun (i,ty) =>
+    ((vs.type? i).bind stored).any (sameType r ty)
+
+def ProductMove.typed (op : ProductMove) (vs : Vars) (r : Thunk Resources.Registry) :=
   match vs.type? op.object with
-  | some (.product _ (.fields k)) =>
-    let fits := if op.pack then op.first == 0 && op.fields.length == k else decide (op.first + op.fields.length ≤ k)
-    fits && op.fields.all (fun i => vs.type? i == some CType.word)
+  | some (.product _ (.fields types)) =>
+    (!op.pack || op.first == 0 && op.fields.length == types.length) && fieldsMatch vs r types op.first op.fields
   | _ => false
 
 def ProductMove.writes (op : ProductMove) := if op.pack then [op.object] else op.fields
 
-def scalarWord (s : Cells) (i : Nat) : Option UInt64 :=
-  match s i with
-  | some (.word n) => some n
-  | _ => none
-
-def scatter (s : Cells) (dst : List Nat) (values : List UInt64) :=
-  (dst.zip values).foldl (fun acc (i,w) => put acc i (.word w)) s
+def scatter (s : Cells) (dst : List Nat) (values : List Datum) :=
+  (dst.zip values).foldl (fun acc (i,v) => put acc i v) s
 
 def ProductMove.run (op : ProductMove) (s : Cells) : Option Cells :=
   if op.pack then do
-    let fields ← op.fields.mapM (scalarWord s)
+    let fields ← op.fields.mapM s
     return put s op.object (.product fields)
   else do
     let .product fields ← s op.object | none

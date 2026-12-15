@@ -4,7 +4,7 @@ import Vive.Compiler.Rendered.MappedWords
 import Vive.C.Mapped.Worker.Providers.Public
 
 /-! The public scalar adapter and its worker group with private
-    word records. The public inputs and outputs are scalar words.
+    inline records. The public inputs and outputs are scalar words.
     Aggregate storage and provider stages belong to the workers. -/
 namespace Vive.Compiler.Rendered.Aggregates.Public
 open Core

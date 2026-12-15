@@ -80,6 +80,7 @@ private def needed (graph : Checked) (q : CheckedProc) : Array Nat :=
 structure Context where
   proc : CheckedProc
   worker : Function
+  types : Vive.C.Mapped.Body.Products
   rows : Array Row
   words : ScalarC.Workers.Bounds proc
   bounds : Thunk (Optimizer.Elision.Sites proc .opaque {})
@@ -104,7 +105,7 @@ private def caseRows (p : Checked) (q : CheckedProc) (rows : Array Row) : Array 
       else row ++ (List.range n).filterMap (fun t => if mask.testBit t then none else some (i,.excluded t))
   return out
 
-def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
+def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) (types : Vive.C.Mapped.Body.Products) : Context :=
   let reads := needed p q
   let rows := q.code.mapIdx fun pc ins => match ins with
     | .ret ok => results q ok
@@ -115,14 +116,14 @@ def Context.prepare (p : Checked) (q : CheckedProc) (w : Function) : Context :=
     let omitted := (List.range q.code.size).filter fun pc =>
       w.fetch (C.label pc) matches some (.assign _ (.item ..) _)
     Optimizer.Elision.selectSites q .opaque {} {} omitted.toArray
-  ⟨q,w,rows,ScalarC.Workers.bounds q,bounds⟩
+  ⟨q,w,types,rows,ScalarC.Workers.bounds q,bounds⟩
 
 def Context.row (c : Context) (pc : Nat) := c.rows[pc]?.getD []
 def Context.sort (c : Context) (i : Nat) := (c.proc.decl.slots[i]?.bind (logical ∘ (·.ty))).map (stored c.worker.vars i)
 
 def Context.declared (c : Context) (s : Schema) (v : Vive.C.Mapped.Body.Variable) : Bool :=
   match c.sort v.slot,v.ty with
-  | some (.product ty),.product _ shape => s.physical ty == some shape
+  | some (.product ty),.product _ shape => s.fits c.types.entries (c.types.entries.length+1) ty shape
   | t,ty => t.bind (storage s) == some ty
 
 def Context.layout (c : Context) (s : Schema) :=

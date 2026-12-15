@@ -2,6 +2,7 @@
 import Vive.Core.IndexedBuffer.Equality
 import ViveProofs.ABI.Mapped.Bodies.Bounds
 import ViveProofs.ABI.Mapped.Bodies.Integers
+import ViveProofs.ABI.Mapped.Bodies.Products
 import ViveProofs.Renderer.Words.Progress
 import ViveProofs.Renderer.Words.Narrow
 
@@ -13,16 +14,11 @@ open Vive.C.Mapped
 open Vive.C.Mapped.Body (Space Datum Cells Expr Test)
 variable {schema : Schema} {space : Space} {mem : Memory} {r : Row} {c : Cells} {s : Slots}
 
-private theorem released (ws : List UInt64) (m : Memory) :
-    (ws.map Value.word).foldr (fun v h => release v h) m = m := by
-  induction ws with
-  | nil => rfl
-  | cons n ns ih => simp only [List.map_cons,List.foldr_cons,release,ih]
-
 theorem dropped (passive : Logical.forgettable t) (current : Holds schema space mem r c s) (live : (dst,t) ∈ r) :
     runOp policy s mem (.drop dst) = .ok ⟨true,s.set! dst none,mem⟩ := by
   obtain ⟨_,_,_,have_,rep⟩ := current.get live
-  cases rep <;> first | contradiction | simp [runOp,have_,release,released,bind,Except.bind,pure,Except.pure]
+  have same := Option.some.inj (passive_release rep passive)
+  simp [runOp,have_,same,bind,Except.bind,pure,Except.pure]
 
 private theorem comparison (op : IR.Cmp) (a b : UInt64) : Vive.C.Mapped.Body.compare op a b = op.eval a b := by
   cases op <;> rfl
@@ -61,6 +57,13 @@ theorem computes {w : Context} (path : Path w policy pc s) (current : Holds sche
   | copy arg =>
     obtain ⟨x,y,phys,ref,rep⟩ := current.get arg
     exact ⟨x,y,phys,by simp [runOp,bind,Except.bind,pure,Except.pure,scalarResult,ref],rep⟩
+  | tag arg variant =>
+    obtain ⟨_,_,phys,ref,rep⟩ := current.get arg
+    cases rep with
+    | product known _ _ _ => rw [variant] at known; cases known
+    | @tagged _ k _ _ _ _ arm _ _ _ =>
+      exact ⟨.word k.toUInt64,_,by simp [Expr.eval,phys],
+        by simp [runOp,scalarResult,variantAt,ref,(tag_range arm).2.1,bind,Except.bind,pure,Except.pure],.word⟩
   | flag arg =>
     obtain ⟨_,_,phys,ref,rep⟩ := current.get arg
     cases rep with
