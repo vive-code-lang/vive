@@ -365,8 +365,36 @@ end
 end
 bind inspect<word,word> alternate
 """
+
+    def checks_other():
+        api = [ROOT / "vive", "api", lib / "lib.vive", "--entry", "hold"]
+        hold = json.loads(subprocess.check_output(api))["functions"][0]
+        return any({"input": 1} in row["ifChecked"] for row in hold.get("bodyConditionalReads", []))
+
+    assert checks_other()
     verify(fixed)
+    # A general grant for the known word avoids instantiating the loan.
+    assert not checks_other()
     verify(fixed + alternate, "requires edit")
+
+    # The bare read formal has the same general permission at a word.
+    declared = dormant.replace("read m:Maybe<T>,ctx:U", "read m:Maybe<T>,read ctx:U")
+    verify(declared)
+    assert not checks_other()
+    # Check both substitutions in one file without an imported ABI.
+    generic = declared.replace("hold(ctx:word,other:word)", "hold<V>(ctx:word,other:V)")
+    generic = generic.replace("bridge<destinations<word>,word>", "bridge<destinations<word>,V>")
+    joined = work / "joined.vive"
+    watch = (app / "lib.vive").read_text().split("\n", 1)[1]
+    for ty in ("word", "destinations<word>"):
+        caller = watch.replace("ctx:word", f"ctx:{ty}").replace("p.hold", f"hold<{ty}>")
+        joined.write_text(generic + caller)
+        result = subprocess.run([ROOT / "vive", "check", joined], capture_output=True, text=True)
+        if ty == "word":
+            assert result.returncode == 0, result.stderr
+        else:
+            assert result.returncode and "requires edit" in result.stderr, result.stderr
+
     # Borrowing a word can require an address while still granting its read.
     borrow = "  locals r:ref<T>\n  ref.local r other\n  drop r\n"
     verify(source.replace("  return ok", borrow + "  return ok", 1))

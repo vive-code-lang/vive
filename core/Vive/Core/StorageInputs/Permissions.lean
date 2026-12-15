@@ -153,18 +153,26 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
   -- A weaker trigger covers all its extensions. Inactive recursion
   -- would otherwise enumerate combinations of irrelevant positions.
   let covers := fun (a b : Scope α) => a.2 == b.2 && a.1.all b.1.contains
-  let carry := fun (site : ReviewSite) (roles : List ReadTrigger) (prior : List (Scope α)) (targets : List α) =>
+  let reader : ScalarInputs.Reader p := {}
+  let check := deferredIndex fun _ => (reader.readVisits [] {} true).check
+  let carry := fun name (site : ReviewSite) (roles : List ReadTrigger) (prior : List (Scope α)) (targets : List α) =>
     let via := site.requests layouts roles
     targets.flatMap fun target => via.flatMap fun scope =>
       -- Reaching a private check through an inactive worker needs an
       -- incoming position. The type conditions alone may cover every position.
       if site.active || (roles matches .input _ :: _) then [(site.caller,scope,target)] else
       if prior.any (covers · (scope,target)) then [] else
-      site.args.toList.filterMap fun i =>
-        if i < site.width then some (site.caller,ReadTrigger.input i :: scope,target) else none
+      -- A general scalar proof leaves only checks of stored actuals.
+      (Analysis.Indexed.filterMapArray site.args fun j i =>
+        if i >= site.width then none else
+        match check.get name j with
+        | .never => none
+        | .always => some [(site.caller,ReadTrigger.input i :: scope,target)]
+        | .unlessScalar k => some ((site.forward layouts (.storage k)).map
+            fun guards => (site.caller,ReadTrigger.input i :: combine scope guards,target))).flatten
   let sites := p.procs.flatMap reviewSites
   let seeds := sites.flatMap fun (n,site) => if site.active then [] else
-    carry site [] [] ((active n).flatMap (lift n site))
+    carry n site [] [] ((active n).flatMap (lift n site))
   if seeds.isEmpty then return {}
   let calls := sites.foldl (init := ({} : Std.HashMap String (List ReviewSite))) fun acc (n,site) =>
     if stop n then acc else acc.alter n fun entries => some (site :: entries.getD [])
@@ -192,7 +200,7 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
     for site in calls.getD n [] do
       let prior := seen.getD site.caller.name []
       let targets := lift n site k
-      out := fresh.flatMap (fun scope => carry site scope prior targets) ++ out
+      out := fresh.flatMap (fun scope => carry n site scope prior targets) ++ out
     return (out,seen)
   return (Analysis.Worklist.run seeds {} visit).toOption.getD {}
 

@@ -137,10 +137,16 @@ def ScalarInputs.Reader.fixedForReads {p : Checked} (reader : ScalarInputs.Reade
 def ScalarInputs.instanceInput (stored : StorageInputs.Arenas) (ty : Ty) :=
   ty.isScalar || (ty.owns && stored.contains ty)
 
+/-- A proved read of a bare formal still needs an instance for storage. -/
+inductive ScalarInputs.ReadCheck where
+  | always
+  | never
+  | unlessScalar (parameter : Nat)
+
 /-- Share the worker index and the checks on each formal across requests
     that may need to be tried independently. -/
 structure ScalarInputs.ReadVisits where
-  needed : String → Nat → Bool
+  check : String → Nat → ScalarInputs.ReadCheck
   roots : List (ProcInstance × Nat) → List ProcInstance
 
 /-- Open helpers forward through the finite set of written calls. For
@@ -154,12 +160,18 @@ def ScalarInputs.Reader.readVisits {p : Checked} (reader : ScalarInputs.Reader p
   let next := fun (name : String) (i : Nat) =>
     ((uses.get[name]?.bind fun worker => worker.get.calls.get[i]?.join).getD [])
   let demand := fun (u : ProcInstance × Nat) => (u.1,some u.2)
-  -- Only reuse scalar permissions here for known scalar slots.
-  -- An open formal can still need a typed storage grant check.
-  let needed := fun (name : String) (i : Nat) =>
-    (reader.context.val.find? name).any fun q =>
-      !ScalarInputs.scalarType q.decl q.decl.args[i]!.ty ||
-      (uses.get[name]?).any fun worker => !worker.get.allowed i
+  let check := fun (name : String) (i : Nat) => Id.run do
+    let some q := reader.context.val.find? name | return ScalarInputs.ReadCheck.never
+    let s := q.decl.args[i]!
+    unless ScalarInputs.scalarCandidate q.decl i s && (uses.get[name]?).any (·.get.allowed i) do
+      return .always
+    if ScalarInputs.scalarType q.decl s.ty then return .never
+    if let .var n := s.ty then return .unlessScalar (q.decl.params.idxOf n)
+    return .always
+  let needed := fun (site : ProcInstance) (i : Nat) => match check site.name i with
+    | .always => true
+    | .never => false
+    | .unlessScalar k => !site.types[k]!.isScalar
   let eligible := ScalarInputs.instanceInput (.ofChecked p)
   let required := fun (site : ProcInstance) => (reader.context.val.find? site.name).elim [] fun q =>
     let bindings := q.decl.params.zip site.types
@@ -187,12 +199,12 @@ def ScalarInputs.Reader.readVisits {p : Checked} (reader : ScalarInputs.Reader p
       let deps := (next selected.name i).filterMap fun (child,j) =>
         if growing.get.contains (selected.name,child) then none
         else some (child.subst bindings,some j)
-      return if !known.contains selected && needed site.name i then (selected,none) :: deps else deps
+      return if !known.contains selected && needed site i then (selected,none) :: deps else deps
     let mut seen := known
     let mut roots := []
     for (site,pos) in called.toOption.getD [] do
       let some i := pos | continue
-      if seen.contains site || site.types.isEmpty || !reader.fixedForReads site growing || !needed site.name i then continue
+      if seen.contains site || site.types.isEmpty || !reader.fixedForReads site growing || !needed site i then continue
       if let .ok target := methods.selectMethod site then
         -- An unused template or an unreachable call can still lack a binding.
         -- Only add an optional arena instance when its callees are available.
@@ -202,7 +214,7 @@ def ScalarInputs.Reader.readVisits {p : Checked} (reader : ScalarInputs.Reader p
         seen := seen.insert site
         roots := target :: roots
     return roots.reverse
-  {needed,roots}
+  {check,roots}
 
 def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.Reader p)
     (reads : List (ProcInstance × Nat)) (prior : List ProcInstance := [])

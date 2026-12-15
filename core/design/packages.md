@@ -4704,6 +4704,15 @@ method bindings. An unconditional obligation covers a checked one for
 the same argument. A replacement can add conditions to a checked
 obligation because fewer substitutions then need to satisfy it.
 
+A read of a known scalar can use a permission proved for every choice
+of the worker. Changing a private input from `ctx:U` to `ctx:word`
+can therefore remove a row for that position. A proved `read ctx:U`
+can use the same proof when `U` is a scalar. For an open `U`, a
+`storage` condition limits the row to substitutions that store destinations.
+The [readCheck theorem](../../proofs/lean/ViveProofs/Inputs/Scalar/Obligations.lean)
+derives the scalar preservation obligations for the reused permission.
+Calls deeper in the forwarding path can need their own checks.
+
 Read checks include unreachable instructions. For example, a
 call to `loop<T,cell<U>>` in an unreachable block of `loop<T,U>`
 adds a layer of `cell` on each pass. Executable specialization can

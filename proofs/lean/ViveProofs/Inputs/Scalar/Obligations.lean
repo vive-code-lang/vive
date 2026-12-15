@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inputs.Scalar.Decision
 import Vive.Core.Check.Sharing.ReadPlan
+import Vive.Core.Instantiation
 
 /-! A successful language-level read-only decision justifies a
     preservation obligation at every relevant input position.
@@ -95,5 +96,27 @@ theorem obligations (ok : ScalarInputs.acceptsReadOnly g q i) (lookup : g.findPr
       exact ⟨d.2.1,fun _ m => direct_permits (d.2.2 _ m)⟩
     · exact recursive r
     · exact recursive r
+
+/-- Reusing a scalar permission at an unreachable call is justified by
+    the worker's general preservation obligations. -/
+theorem readCheck (reader : ScalarInputs.Reader p)
+    (found : p.findProc? n = some q)
+    (reuse : (reader.readVisits prior known unreachable).check n i ≠ .always) :
+    Assured p (n,i) := by
+  apply obligations _ found
+  rw [← indexed]
+  simp only [ScalarInputs.Reader.readVisits,reader.context.property,indexed,
+    ScalarInputs.Forwarding.direct,found] at reuse
+  split at reuse
+  · rename_i test
+    have grant := (Bool.and_eq_true_iff.mp test).2
+    change ((p.indexByName _)[n]?).any _ = true at grant
+    rw [Checked.indexByName_eq,found] at grant
+    let permission := fun j => ScalarInputs.acceptsReadOnly p q j (.indexed p)
+    have uncached (query : {k // k = permission}) (ok : query.val i) : permission i := by
+      rwa [query.property] at ok
+    dsimp only [Option.map,Option.any,deferredIndex,Thunk.get,ScalarInputs.Reader.withInputs] at grant
+    exact uncached _ grant
+  · exact (reuse rfl).elim
 
 end ViveProofs.Inputs.Scalar
