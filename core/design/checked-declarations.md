@@ -2005,6 +2005,12 @@ before it changes. In `identity`, adding zero becomes a copy that
 still reads the same register. In `optional`, the selected arm can skip the
 reply. Its comparison still depends on a correctly typed reply.
 
+The [B-tree iterator](../std/btree.vive) reads each initial length
+through a borrowed record. Both graphs project the same field.
+The serial comparison for [`append_word_map`](../bench/btree-order/append_cost.vive)
+therefore covers the full drain without requiring typed replies from
+the foreign timing hooks.
+
 In the [word buffer example](../bench/optimizer/reach-memory/effects.vive),
 a successful read proves that a later store has room. Its refusal would
 have reached a channel. The host can call the worker once that path

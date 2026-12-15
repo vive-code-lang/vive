@@ -859,7 +859,8 @@ pub resource BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> path:ow
 
 namespace btree_into
   pub fn iter<K,V> take tree(..) -> iter ! tree
-    split := links.len >> 1
+    header := &tree
+    split := header.links.len >> 1
     front, back := 0, split
     pack iter nodes entries links ..
 
@@ -867,7 +868,8 @@ namespace btree_into
 
 namespace tree
   fn into_step<K,V> edit iter(..), reverse -> pair:KeyValue<K,V>
-    guard entries.len != 0
+    current := &iter
+    guard current.entries.len != 0
     depth := if reverse == 0 then front else back
     floor := if reverse == 0 then 0 else split
     view := &nodes
