@@ -1022,11 +1022,11 @@ def _indexes(src, reads):
                 if argument and (caller := src.files.get(argument[0])):
                     at = caller.offset(*argument[1:])
                     if field := _REFERENCE.match(caller.text, at):
-                        # A reusable stem supplies the separator even when the
-                        # expansion appends more letters to the column name.
+                        # Keep a stem at the supplier. A static row at its use
+                        # can replace either the owner or the entire field.
                         stem = group + "_" + field[3]
-                        supplied = ("{" in field[3] or worker == stem or
-                                    field[1] == group and not suffix and worker.startswith(stem))
+                        partial = caller is src and at == pos and not suffix and worker.startswith(stem)
+                        supplied = field[1] == group and (worker == stem or partial)
                     elif name := NAME.match(caller.text, at):
                         supplied = name[0] == worker
                 indexes[pos].add(_Index(site, worker, root, group, owner, suffix, supplied))

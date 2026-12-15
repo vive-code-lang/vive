@@ -526,6 +526,12 @@ passes the selected operand through each static row to `Read`.
 It removes the parentheses around `cell` so the index follows
 the column directly. The three calls record 4443, 4343 and 6365.
 
+In the [price input example](../tests/migration/rebound_price.vive491),
+two loops change what `Store.fee` selects. The first loop reads
+`Shop::fee[0]`. The second reads `Store::feePlusTax[0]`. Outside
+the loops the original `Store::fee[0]` gives 3. Migration keeps
+all three choices, giving 543.
+
 A [row that mixes tables and columns](../tests/migration/mixed_charges.vive491)
 keeps the table names `Levy` and `Zone_A`. The middle row uses
 `Fare::rate`. The three indexed reads give 3, 7 and 5.
