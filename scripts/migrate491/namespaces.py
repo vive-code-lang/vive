@@ -46,7 +46,7 @@ def _declaration(provider, row, bindings):
                if form["first"] <= i < form["stop"]
                for alias, key in form.get("issued_keys", {}).items() if key in bindings}
     bindings = bindings | {alias: bindings[key] for alias, key in aliases.items()}
-    counts = {key for token in row if token.start in provider.count_sites
+    counts = {key for token in row if token.start in provider.dimension_sites
               and (term := NAME.match(provider.text, token.start))
               and (key := expand_name(term[0], bindings)[0])}
 

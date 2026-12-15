@@ -1,4 +1,16 @@
-family Wide(flag,slot=true)
+family Seed(T,slot)
+  places slot:T
+family Narrow
+  defaults u8 wrapping
+defaults ..Narrow
+namespace bump
+fn byte(x) -> y = x +% 1
+instantiate Seed(word,true)
+instantiate Wide(1)
+fn wide(true) -> y = identity(true)? + 1
+namespace
+defaults word checked
+family Wide(flag,slot=false)
   static if flag == 1
     places: word
     places slot:word
@@ -6,15 +18,6 @@ family Wide(flag,slot=true)
   static else
     places: u8
 
-family Narrow
-  defaults u8 wrapping
-defaults ..Narrow
-namespace bump
-fn byte(x) -> y = x +% 1
-instantiate Wide(1)
-fn wide(true) -> y = identity(true)? + 1
-namespace
-defaults word checked
 fn main():word
   guard bump_wide(word.max)? == 0
   return word(bump_byte(255)?) + bump_wide(255)?

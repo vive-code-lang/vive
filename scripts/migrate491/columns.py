@@ -1095,7 +1095,7 @@ def selector_sites(sources, arguments, renames):
 
 
 def rewrite(src, sites, selected):
-    src.count_sites = selected.counts
+    src.dimension_sites = selected.dimensions
     extra, reads = selected.counts, selected.reads
     _schemas(src, sites)
 
