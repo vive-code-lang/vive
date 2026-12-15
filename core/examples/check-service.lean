@@ -29,7 +29,7 @@ private def service := include_str "service.vive"
 #guard matchesPilot (service.replace "  set packet 713" "  locals spare:owner\n  set packet 713")
 #guard match Compiler.fromSource (service.replace "  set packet 713" "  locals source:word\n  set source 713\n  set packet source") with
   | .ok p => match Compiler.Scheduler.assess p with
-    | .error e => e.pc == some 0 && e.reason.startsWith "instruction uses local slot"
+    | .error e => e.pc == some 1 && e.reason.startsWith "instruction uses local slot"
     | .ok _ => false
   | .error _ => false
 
