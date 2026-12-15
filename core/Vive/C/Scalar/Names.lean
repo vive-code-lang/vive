@@ -14,6 +14,6 @@ private def reservedNames := keywordTable reserved
 
 /-- Name tokens include C keywords. Only unreserved names name objects. -/
 def identifier (s : String) : Bool :=
-  (CType.parse? s).isNone && !reservedNames.get.val s && !s.startsWith "__"
+  (CType.parse? s).isNone && !reservedNames.get.val s && !"__".isPrefixOf s
 
 end Vive.C.Scalar.Lexer

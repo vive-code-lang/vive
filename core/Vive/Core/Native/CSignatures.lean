@@ -121,25 +121,29 @@ private def cppKeywords := C.keywordTable
 /-- C macros and keywords cannot name C++ members. Explicit method pointers
     remain available when a host cannot use the interface's spelling. -/
 def cppMember (member : String) : Bool :=
-  Foreign.isCSymbol member && !member.startsWith "__" && !cppKeywords.get.val member
+  Foreign.isCSymbol member && !"__".isPrefixOf member && !cppKeywords.get.val member
 
 /-- Keep the qualified field name and, when requested, its checked C spelling.
     Double underscores are reserved by C++. -/
 def memberLabels (s : String) (source : Bool) : String × Option C.Objects.Label :=
-  let qualified := "field_" ++ Naming.exposed s
-  if Text.hasPair qualified '_' then
+  let exposed := Naming.exposed s
+  if exposed.front == '_' || Text.hasPair exposed '_' then
     (s.foldl (fun out c => out.push 'x' ++ String.mk (Nat.toDigits 16 c.toNat)) "field_0",none)
   else
-    let numbered := s.startsWith "f" && s != "f" && (s.toSubstring.drop 1).all Char.isDigit
-    let bare := source && !cppKeywords.get.val s && s.any Char.isLower && !s.startsWith "field_" &&
-      !s.startsWith "vv_" && !s.startsWith "VV_" && !s.startsWith "VIVE_" && !s.endsWith "_t" &&
-      !numbered && !["typeof", "typeof_unqual", "linux", "unix", "errno", "stdin", "stdout", "stderr"].contains s
-    (qualified,if bare then C.Objects.Label.read? s else none)
+    let bare := source && !cppKeywords.get.val s && s.any Char.isLower && !generated s && !s.endsWith "_t" &&
+      !["typeof", "typeof_unqual", "linux", "unix", "errno", "stdin", "stdout", "stderr"].contains s
+    ("field_" ++ exposed,if bare then C.Objects.Label.read? s else none)
+where
+  generated (name : String) := match name.front with
+    | 'f' => "field_".isPrefixOf name || (name != "f" && (name.toSubstring.drop 1).all Char.isDigit)
+    | 'v' => "vv_".isPrefixOf name
+    | 'V' => "VV_".isPrefixOf name || "VIVE_".isPrefixOf name
+    | _ => false
 
 /-- The surrounding guard already requires the C++20 ownership interface. -/
 private def cppValueAlias? (ty : Ty) : Option String := do
   let .named name [] := ty | none
-  guard (Naming.literalTag name && cppMember name && !name.startsWith "_" &&
+  guard (Naming.literalTag name && cppMember name && name.front != '_' &&
     !Text.hasPair name '_' && !["typeof", "typeof_unqual"].contains name)
   return "\n#if defined(VIVE_CPP_NAMES) && !defined(" ++ name ++ ")\n" ++
     "namespace vive::types { using " ++ name ++ " = ::vv_val_" ++ name ++ "; }\n#endif"
@@ -401,7 +405,7 @@ def providerHeader? (symbol : String) (providers : List (String × Provider))
 
 /-- Local worker names leave the external provider visible. -/
 def foreignLocalPrefix (symbol : String) : String :=
-  if symbol.startsWith "a" then "b" else "a"
+  if symbol.front == 'a' then "b" else "a"
 
 /-- A function parameter must also leave every typedef used by a cast visible. -/
 def providerBinder (d : Proc) (symbol : String) : String := Id.run do
@@ -409,7 +413,7 @@ def providerBinder (d : Proc) (symbol : String) : String := Id.run do
   let some abi := d.cCall? | return stem
   let mut width := 0
   let avoid := fun (base : String) =>
-    if base.startsWith stem then ((base.toList.drop 1).takeWhile (· == '_')).length.succ else 0
+    if stem.isPrefixOf base then ((base.toList.drop 1).takeWhile (· == '_')).length.succ else 0
   for hint in abi.inputs do
     match hint with
     | .ptr base _ | .lenptr base | .data base _ | .fnptr base | .outMember base _

@@ -10,8 +10,8 @@ abbrev workerPrefix := "vive_pkg_"
     Constructor tags and argument separators have distinct encodings
     when a programmatic declaration uses them as a nominal name. -/
 def literalTag (name : String) : Bool :=
-  !reservedTypeName name && name != "slice.str" && !name.isEmpty && !name.startsWith "!" &&
-    !name.startsWith workerPrefix &&
+  !reservedTypeName name && name != "slice.str" && !name.isEmpty && name.front != '!' &&
+    !workerPrefix.isPrefixOf name &&
     name.all fun c => !c.isWhitespace && c != ',' && c != '<' && c != '>'
 
 def symbolEscape (tag : Char) (s : String) := "!".push tag ++ Identifier.component s
@@ -33,7 +33,7 @@ def symbolSpellings : Ty.Spellings := {
 def typeLabel := Ty.spell symbolSpellings
 
 def linkedLabel (s : String) :=
-  s.front == 'm' && (s.startsWith "module_" || s.startsWith "mixed_")
+  s.front == 'm' && ("module_".isPrefixOf s || "mixed_".isPrefixOf s)
 
 /-- Preserve imported C object labels. A local type with that spelling
     receives the usual length-delimited escape. -/

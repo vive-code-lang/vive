@@ -38,15 +38,13 @@ instance (t : Tag) : Decidable t.Recognized := by cases t <;> unfold Tag.Recogni
 private theorem legal {s : String} (h : literalTag s) : (Tag.plain s).Recognized := by
   let p (c : Char) := !c.isWhitespace && c != ',' && c != '<' && c != '>'
   have all_ := Text.Suffix.all (i := 0) (Text.Suffix.start s) p
-  simp only [literalTag,Bool.and_eq_true,Bool.not_eq_true'] at h
+  simp only [literalTag,Text.isPrefixOf_eq,Bool.and_eq_true,Bool.not_eq_true'] at h
   obtain ⟨⟨⟨⟨⟨_,_⟩,full⟩,head⟩,sep⟩,body⟩ := h
   refine ⟨?_,?_,?_,?_⟩
   · intro bad
-    have marked : s.startsWith "!" := (Text.startsWith_iff _ _).mpr (by
-      cases q : s.toList with
-      | nil => rw [q] at bad; cases bad
-      | cons c cs => rw [q] at bad; cases Option.some.inj bad; exact ⟨cs,rfl⟩)
-    rw [head] at marked; cases marked
+    have first := (Text.Suffix.start s).get
+    rw [bad] at first
+    exact bne_iff_ne.mp head first
   · rintro ⟨rest,eq⟩
     have ok := (Text.startsWith_iff s workerPrefix).mpr ⟨rest,eq.symm⟩
     rw [sep] at ok; cases ok

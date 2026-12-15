@@ -19,16 +19,13 @@ structure Valid (s : String) : Prop where
   name : Name s
   ok : identifier s
 
-private theorem prefix_iff (s : String) : s.startsWith "__" = true ↔ ['_','_'] <+: s.toList := by
-  rw [Text.startsWith_iff]
-  constructor
-  · rintro ⟨tail,eq⟩; exact ⟨tail,eq.symm⟩
-  · rintro ⟨tail,eq⟩; exact ⟨tail,eq.symm⟩
-
 theorem identifier_iff : identifier s = true ↔
     CType.parse? s = none ∧ s ∉ reserved ∧ ¬ ['_','_'] <+: s.toList := by
-  rw [←prefix_iff]
-  change ((CType.parse? s).isNone && !reserved.contains s && !s.startsWith "__") = true ↔ _
+  change ((CType.parse? s).isNone && !reserved.contains s && !"__".isPrefixOf s) = true ↔ _
+  have pre : "__".isPrefixOf s ↔ ['_','_'] <+: s.toList := by
+    rw [Text.isPrefixOf_eq,Text.startsWith_iff]
+    exact exists_congr fun _ => eq_comm
+  rw [←pre]
   simp [and_assoc]
 
 def numbered? (s : String) := stems.any fun stem =>
