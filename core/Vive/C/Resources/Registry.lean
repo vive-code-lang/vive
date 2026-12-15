@@ -27,7 +27,7 @@ private def typedefAt (previous : List Definition) : Scalar.Tokens → Option De
 private def addType (previous : List Definition) (item : Scalar.Tokens × Location) :=
   (typedefAt previous item.1).toList ++ previous
 
-private def definitions (parts : List (Scalar.Tokens × Location)) := (parts.foldl addType []).reverse
+def definitions (parts : List (Scalar.Tokens × Location)) := (parts.foldl addType []).reverse
 
 def read (texts : List String) : Registry :=
   let parts := locate texts

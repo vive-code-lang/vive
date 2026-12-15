@@ -21,22 +21,32 @@ variable {schema : Native.MappedC.Schema} {mem : Memory} {space : Space} {slots 
 
 def arguments (s : Schema) (xs : List UInt64) := s.args (Vive.Compiler.ValueABI.words xs)
 
+theorem supplied_frame {w : Context} {bits : Vive.Compiler.ValueABI.Words} {cells : Vive.C.Mapped.Body.Cells}
+    (arity : w.proc.decl.args.length = n+k)
+    (ready : ∀ i t, (i,t) ∈ inputs w.proc → i < n ∧ ABI.Mapped.Bodies.Rep schema space mem t (cells i) (some (.word (bits i)))) :
+    let args := Vive.Compiler.ValueABI.entryArgs n (n+k) bits
+    args.size = w.proc.decl.args.length ∧ Holds schema space mem (inputs w.proc) cells (entrySlots w.proc args) := by
+  intro args
+  have size : args.size = n+k := by simp [args,Vive.Compiler.ValueABI.entryArgs]
+  refine ⟨size.trans arity.symm,?_⟩
+  intro i t member
+  obtain ⟨lt,rep⟩ := ready i t member
+  rw [entrySlots_arg (by omega : i < args.size)]
+  have val := Tuple.input_at (k := k) bits i lt
+  change args[i]? = _ at val
+  rw [val]
+  exact rep
+
 theorem frame (form : Form ctx a s.arity s.width) (size : xs.length = s.arity) :
     (arguments s xs).size = ctx.proc.decl.args.length ∧
       Holds schema space mem (inputs ctx.proc) (Vive.C.Mapped.Words.supplied xs) (entrySlots ctx.proc (arguments s xs)) := by
-  have count : (arguments s xs).size = s.arity+s.width := by simp [arguments,Schema.args,entryArgs]
-  refine ⟨count.trans form.2.1.1.symm,?_⟩
+  refine supplied_frame form.2.1.1 ?_
   intro i t member
   obtain ⟨lt,ty⟩ := form.2.2.1 _ member
   change t = .word at ty
-  change i < s.arity at lt
   subst t
-  have input : i < xs.length := by omega
-  have inside : i < (arguments s xs).size := by omega
-  rw [entrySlots_arg inside]
-  have val := Tuple.input_at (k := s.width) (Vive.Compiler.ValueABI.words xs) i lt
-  change (arguments s xs)[i]? = _ at val
-  rw [val]
+  have input : i < xs.length := size ▸ lt
+  refine ⟨lt,?_⟩
   simp only [Vive.C.Mapped.Words.supplied,getElem?_pos xs i input,Vive.Compiler.ValueABI.words,getElem!_pos xs i input]
   exact .word
 

@@ -18,7 +18,7 @@ open Vive.Compiler.Rendered.Aggregates (Certificate)
 open Vive.Compiler.Rendered.Aggregates.Public (Call)
 variable {svc : Service σ} {xs : List UInt64}
 
-private theorem original (c : Certificate src low name sym u ds) : src.findProc? name = some c.original := by
+theorem original (c : Certificate src low name sym u ds) : src.findProc? name = some c.original := by
   cases c with
   | direct im => exact (Inventory.contains im.selected).1
   | optimized _ _ chain => exact chain.selected

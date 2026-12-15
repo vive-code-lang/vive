@@ -2423,6 +2423,18 @@ evidence excluding every other arm. The
 [proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Products.lean)
 establishes that only the active payload is read.
 
+For `route`, `renderedExport` covers the public call too. Its
+[adapter](../Vive/C/Mapped/Worker/Staged.lean) takes a `uint64_t`
+and a pointer to a writable snapshot. It rejects inputs outside
+`0..10` before calling the worker. Success sets `ready` to 1 and
+publishes the tagged result, including `Err(20)` for input 0.
+Refusal leaves the caller's destination unchanged. The
+[staging proof](../../proofs/lean/ViveProofs/ABI/Aggregates/Staged.lean)
+relates the C call to the retained graph with the same provider
+state. With unsigned or boolean inputs it can also check a single
+`uint64_t` output, including a boolean published as 0 or 1. C layout, pointer validity and preprocessing
+remain assumptions.
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does

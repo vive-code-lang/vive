@@ -13,33 +13,38 @@ open Vive.Compiler.ValueABI (WordFrame entryArgs)
 open Vive.Compiler.ValueABI.Rendered (Body Link Lowered Origin Schema)
 open Renderer.Optimization (Completed Observation completed_certificate)
 
-private theorem word_arg (raw : WordFrame d n k vacantOnRefusal) (hit : d.args[i]? = some v) :
-    v.ty = .word ∧ v.live = decide (i<n) := by
-  obtain ⟨ty,live,_⟩ := raw.2 (v,i) (List.mem_zipIdx_iff_getElem?.mpr hit)
-  refine ⟨?_,live⟩
-  split at ty
-  · assumption
-  · contradiction
+theorem framed_inputs (size : d.args.length = n+k)
+    (frame : ∀ (i : Nat) (v : Slot), d.args[i]? = some v →
+      v.live = decide (i<n) ∧ (v.live → v.ty.isByteView = false ∧ FrameOccupancy.Composition.layout records v.ty = .word))
+    (w : Vive.Compiler.ValueABI.Words) :
+    FrameOccupancy.Composition.Inputs records d (entryArgs n (n+k) w) := by
+  refine ⟨by simp [entryArgs,size],?_,?_,?_⟩
+  · intro i v hit
+    have inside := (List.getElem?_eq_some_iff.mp hit).1
+    rw [size] at inside
+    rw [(frame i v hit).1]
+    by_cases supply : i < n <;> simp [entryArgs,inside,supply]
+  · intro i v hit live view
+    rw [((frame i v hit).2 live).1] at view
+    cases view
+  · intro i v hit live
+    obtain ⟨role,ty⟩ := frame i v hit
+    have inside : i < n := by simpa [live] using role.symm
+    rw [(ty live).2]
+    have hit := Array.getElem?_eq_some_iff.mp (input_at (k := k) w i inside)
+    exact ⟨.word (w i), (getElem!_pos (entryArgs n (n+k) w) i hit.1).trans hit.2,.word⟩
 
 /-- Every raw word frame meets the optimizer's initial shape and
 occupancy assumptions, including malformed nominal inputs. -/
 theorem word_inputs (raw : WordFrame d n k vacantOnRefusal) (w : Vive.Compiler.ValueABI.Words) :
     FrameOccupancy.Composition.Inputs records d (entryArgs n (n+k) w) := by
-  refine ⟨by simp [entryArgs,raw.1],?_,?_,?_⟩
-  · intro i v hit
-    have inside := (List.getElem?_eq_some_iff.mp hit).1
-    rw [raw.1] at inside
-    rw [(word_arg raw hit).2]
-    by_cases supply : i < n <;> simp [entryArgs,inside,supply]
-  · intro i v hit _ view
-    rw [(word_arg raw hit).1] at view
-    cases view
-  · intro i v hit live
-    obtain ⟨ty,role⟩ := word_arg raw hit
-    have inside : i < n := by simpa [live] using role.symm
-    rw [ty]
-    have hit := (Array.getElem?_eq_some_iff.mp (input_at (k := k) w i inside))
-    exact ⟨.word (w i), (getElem!_pos (entryArgs n (n+k) w) i hit.1).trans hit.2,.word⟩
+  refine framed_inputs raw.1 ?_ w
+  intro i v hit
+  obtain ⟨ty,live,_⟩ := raw.2 (v,i) (List.mem_zipIdx_iff_getElem?.mpr hit)
+  refine ⟨live,fun _ => ?_⟩
+  split at ty
+  · rw [show v.ty = .word by assumption]; exact ⟨rfl,rfl⟩
+  · contradiction
 
 def Represents (n k : Nat) (slots : List (Option Value)) (words : List Int) :=
   words.length = k ∧ ∀ i < k, ∃ v : UInt64, slots[n+i]? = some (some (.word v)) ∧

@@ -5,7 +5,7 @@ import Vive.C.RuntimeHeader
 import Vive.Compiler.Load
 import Vive.Compiler.Coverage.Load
 import ViveProofs.ABI.Aggregates
-import ViveProofs.ABI.Aggregates.Public
+import ViveProofs.ABI.Aggregates.Staged
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts
 import ViveProofs.Renderer.Copying.Words
@@ -171,12 +171,14 @@ run_cmd
 
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd
-  let cases_ : List (String × String × List (List UInt64 × Option Datum)) := [
-    ("structured/holdouts","late_trap",[([2],some (.tagged 1 0 [1,3])),([63],none)]),
+  let cases_ : List (String × String × List (List Vive.C.Mapped.Body.Public.Input × Option Datum)) := [
+    ("structured/holdouts","late_trap",[([.word 2],some (.tagged 1 0 [1,3])),([.word 63],none)]),
+    ("inference/contexts/scalar","compare",[([.word 3],some (.flag true))]),
+    ("structured/outcomes","scalar",[([.flag true],some (.word 1)),([.flag false],some (.word 0))]),
     ("propagation/program","typed",[([],some (.tagged 1 1 [0]))]),
-    ("results/matched","route",[([0],some (.tagged 1 1 [20])),([2],some (.tagged 0 0 [2]))]),
-    ("modules/forwarders/bindings","accept",[([2],some (.tagged 0 0 [2]))]),
-    ("modules/forwarders/bindings","refuse",[([2],some (.tagged 1 1 [0]))])]
+    ("results/matched","route",[([.word 0],some (.tagged 1 1 [20])),([.word 2],some (.tagged 0 0 [2]))]),
+    ("modules/forwarders/bindings","accept",[([.word 2],some (.tagged 0 0 [2]))]),
+    ("modules/forwarders/bindings","refuse",[([.word 2],some (.tagged 1 1 [0]))])]
   for (path,name,samples) in cases_ do
     let source ← Vive.Compiler.Coverage.loadFile ("../../surface/tests/" ++ path ++ ".vive")
     let (graph,_) ← IO.ofExcept (source.program.prepareRoots name)
@@ -185,10 +187,29 @@ run_cmd
     let symbol := l.toModule.symbol name
     let space : Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
     let service : Vive.C.Scalar.Foreign.Service Unit := fun _ _ u => (⟨false,#[]⟩,u)
+    let request : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
+    let public_ ← IO.ofExcept (request.emit source.program name)
+    let c ← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.Staged.read graph l.graph name public_)
+    let old := some (c.adapter.stage.cell (if name == "scalar" || name == "compare" then .word 999 else .tagged 0 0 [999]))
+    let run := fun args => (Vive.C.Mapped.Body.Public.invoke public_ service args old () 20).1
     for (args,expected) in samples do
       let (.returned ok slots,_) := Vive.C.Mapped.Body.Providers.invoke unit_ space service symbol
-        ((args.map Datum.word)[·]?) () 20 | throwError "incomplete tagged worker"
+        (Vive.C.Mapped.Body.Public.supplied args) () 20 | throwError "incomplete tagged worker"
       unless ok == expected.isSome && slots args.length == expected do throwError "incorrect arm or overflow outcome"
+      let cell : Option Vive.C.Mapped.Body.Public.Cell := match expected with
+        | none => old
+        | some (.flag true) => some ⟨.word 1,none⟩
+        | some (.word n) => some ⟨.word n,none⟩
+        | some value => some ⟨value,some 1⟩
+      unless run args == .returned ok cell do throwError "incorrect public result for {name}"
+    if name == "route" then
+      unless run [.word 11] == .returned false old do throwError "invalid input overwrote the snapshot"
+      for (part,replace_) in [(".ready = 1;",".ready = 0;"),("UINT64_C(10)","UINT64_C(11)"),
+          ("uint8_t tag;","uint32_t tag;")] do
+        let edit := fun (s : String) => s.replace part replace_
+        let u := {public_.unit with declarations := public_.unit.declarations.map edit, definitions := public_.unit.definitions.map edit}
+        if (Vive.Compiler.Rendered.Aggregates.Staged.read graph l.graph name {public_ with unit := u}).isOk then
+          throwError "accepted changed {part}"
     let edits := match name with
       | "late_trap" => [(".tag = 1",".tag = 0"),(".f1 =", ".f0 ="),("__builtin_add_overflow","__builtin_sub_overflow")]
       | "typed" => [("L2: goto L3;", "L2: goto L5;")]

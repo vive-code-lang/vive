@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport.Claims
 import Vive.Compiler.Rendered.Aggregates.Public
+import Vive.Compiler.Rendered.Aggregates.Staged
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -43,17 +44,33 @@ def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
   let body := if symbols.isEmpty then body else withField body "providerSymbols" (encode symbols)
   return counted body (details u.unit cert.2.image.keys)
 
-/-- A public word signature may drive a group whose private workers
-    hold named field collections and stage synchronous host calls. -/
+/-- Check a public call into a group with automatic aggregate storage. -/
 def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result Native.Lowering))
     (external : Thunk (Result C.Export)) : Option Value := do
-  guard (q.decl.args.all (·.ty == .word))
+  let ordinary := q.decl.args.all (·.ty == .word)
+  let k := q.decl.args.countP (!·.live)
+  guard (ordinary || k == 1 && q.decl.args.all fun v => match Native.MappedC.logical v.ty with
+    | some .word | some .flag => true
+    | some (.product _) => !v.live
+    | _ => false)
   guard (src.procs.any (fun p => p.decl.slots.any (fun s => s.ty matches .named ..)))
   let u ← external.get.toOption
   guard (!(C.Mapped.Body.products u.unit.declarations).entries.isEmpty)
   let l ← lowering.get.toOption
-  let k := q.decl.args.countP (!·.live)
   let n := q.decl.args.length-k
+  if !ordinary then
+    let c ← (Rendered.Aggregates.Staged.read src l.graph q.decl.name u (Optimization.choices l)).toOption
+    let refs := ["source","source_to_c","c_to_source","defined","rejected"]
+    let report := proved (refs.map ("ViveProofs.ABI.Aggregates.Staged." ++ ·))
+      ["The public adapter and its complete worker group are read from the same C unit, including guarded aggregate declarations",
+       "For admitted inputs the original graph and the public call agree on completed statuses, the live result and the final provider state. The Reference heap is preserved",
+       "Success commits one scalar or one ready snapshot. Refusal preserves the destination. Out-of-domain inputs refuse before any provider call",
+       "Each finite C execution avoids undefined modeled reads and operations"]
+      ["Inputs in the declared unsigned and boolean carriers, and a writable destination of the declared C type",
+       "Synchronous providers initialize their promised output stages and return without escaping pointers",
+       "Sufficient call stack and a C toolchain implementing the modeled integer operations, preprocessing and calling conventions"]
+    return counted report (details u.unit c.worker.image.keys ++
+      [("inputs",encode n),("providers",encode u.providers.length)])
   let c ← (Rendered.Aggregates.Public.read src l.graph q.decl.name n k false (.ok u) (Optimization.choices l)).toOption
   let refs := ["source","correspondence","defined","invalid_destination","ranges"]
   let refs := if k == 0 then refs ++ ["status_iff"] else refs

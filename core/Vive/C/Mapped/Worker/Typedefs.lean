@@ -1,14 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Syntax
-import Vive.C.Resources.Declaration
-import Vive.C.Resources.Types
+import Vive.C.Resources.Registry
 
 /-! Read complete product and variant typedefs, including when a
 declaration section also contains their drop helpers. -/
 namespace Vive.C.Mapped.Body
 
-def wordProduct (ts : Scalar.Tokens) : Option (String × WordShape) := do
-  match ← Resources.typedef ts with
+private def shape (layout : String × Resources.Layout) : Option (String × WordShape) := do
+  match layout with
   | (name,.product fields) =>
     guard (fields.all (· == "uint64_t"))
     return (name,.fields fields.length)
@@ -17,7 +16,11 @@ def wordProduct (ts : Scalar.Tokens) : Option (String × WordShape) := do
     return (name,.arms (arms.map List.length))
   | _ => none
 
+def wordProduct (ts : Scalar.Tokens) := (Resources.typedef ts).bind shape
+
 def typedefs (text : String) : Option (List (String × WordShape)) := do
+  if text.startsWith "#ifndef VV_DEFINED_" then
+    return (Resources.definitions (Resources.locate [text])).filterMap (fun (name,_,l) => shape (name,l))
   let ts ← Scalar.Lexer.tokenize text
   return (Resources.chunks ts).filterMap wordProduct
 
