@@ -370,7 +370,9 @@ If `p` already refers to `n`, use `sum(p, n)?`. For generic `n:T`, an
 before passing `edit n` or `move n`.
 
 In a frame invocation, each use of a repeated scalar slot or word literal
-needs a verified read-only position. For example, `invoke keep<word>(x, x)?` can
+needs a verified read-only position. For an explicit `edit` word input, a
+known word constant such as `word.max` or `u8.bit_width` follows the
+same rule. For example, `invoke keep<word>(x, x)?` can
 call `fn keep<T>(edit a b:T)` when Core verifies that both positions
 preserve the word. The same call can appear inside `fn via<U>(x:word)`.
 Its `word` argument fixes the instance needed for the read even while

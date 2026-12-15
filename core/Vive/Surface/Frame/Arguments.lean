@@ -377,6 +377,10 @@ private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site :
     let f := if arg.writeback?.isSome then {f with mode := .read} else f
     if let some value := inputAtom? cursor (arg.origin?.getD (site.token src)) windows c f ty src then
       return {arg with value}
+  if let .resident e := arg.value then
+    if let some n := wordConstant? e then
+      if f.mode == .edit && windows.calls.formalType? c ty == some .word then
+        return {arg with value := .place (toString n)}
   if ty == "word" then return arg
   let some cut@(.window base _ i n) := windows.cut? f.type (arg.operand site) | return arg
   let value : CallOperand := match fieldPath base with

@@ -174,6 +174,23 @@ end
         self.assertEqual(before, request('api', path='model.vive', source=model.replace('Ticket', 'Receipt')))
         self.assertNotEqual(before['bindings'], request('api', path='model.vive', source=flipped)['bindings'])
 
+    def test_word_constant_in_a_frame_with_explicit_edit(self):
+        src = """type W = word
+proc keep(edit n:W, out?:word) ok(=,out) err(=,out)
+  out = n
+pub fn main -> result:word
+  invoke keep word.max result ?
+"""
+
+        def run(source):
+            return int(request('run', path='main.vive', source=source, entry='main')['observation']['result'])
+
+        self.assertEqual(run(src), 2**64 - 1)
+        writer = src.replace('  out = n', '  n +%= 1\n  out = n')
+        with self.assertRaisesRegex(Diagnostic, 'verified read-only scalar'):
+            run(writer)
+        self.assertEqual(run(writer.replace('edit n', 'n')), 0)
+
     def test_concrete_scalar_reads_through_open_inputs(self):
         caller = """import model (keep)
 pub fn answer(x:word):word

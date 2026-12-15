@@ -442,7 +442,8 @@ To bind the physical output of the same call, write
 live inputs. Pass a destination after the range or name it as an override.
 For an editable scalar slot in a physical `proc`, `out := f(x)?` passes
 the value. Use `out := f(edit x)?` or `invoke f(x, out)?` to let the
-worker change `x`.
+worker change `x`. For an `edit` word input, `invoke f(word.max, out)?`
+passes the largest word if Core verifies read-only use of that slot.
 Use `invoke f(x => saved, out)?` to preserve `x` and publish the
 worker’s final word into `saved` on success. Refusal leaves `saved`
 unchanged. Both `saved` and `out` can be fresh names.
