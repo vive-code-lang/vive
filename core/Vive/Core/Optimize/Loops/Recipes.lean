@@ -32,11 +32,11 @@ private def scanOffer (info : Info p) (pc : Nat) (scan : Optimizer.PrefixScan p)
       {scalar, grouped := {loads := 1, arithmetic := 2, branches := 1},
        entry := {branches := 3}, lanes := s.lanes, addedInstructions := 9}
     | .predicate s =>
-      let width := match s.predicate with
-        | .atom ⟨.eq,_,_,false⟩ => 16
-        | .atom ⟨.eq,_,_,true⟩ => if (s.byteRun? (info.atHeader? pc)).isSome then 16 else 1
+      let width := match s.predicate.key? with
+        | some (_,false) => 16
+        | some (_,true) => if (s.byteRun? (info.atHeader? pc)).isSome then 16 else 1
         | _ => if s.predicate.isAscii then 8 else 1
-      {scalar, grouped := {loads := 1, arithmetic := s.predicate.bounds.length, branches := 1},
+      {scalar, grouped := {loads := 1, arithmetic := s.predicate.choices.length + 1, branches := 1},
        entry := {branches := 2}, lanes := width, addedInstructions := 4}
   {entry := pc, implementation := .scan scan, members, cost}
 

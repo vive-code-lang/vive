@@ -325,7 +325,13 @@ traversal to stay within the fitted span and report its first mismatch.
 
 When a mismatch stays in the loop, another test can still accept it.
 For example, after a space test, a whitespace scan can accept a tab.
-In that case the compiler keeps the original predicate traversal.
+In that case the compiler keeps the original predicate traversal. For
+compound predicates, the first decisive comparison continues or breaks
+the C loop. The [scan test](../tests/integration/packed_predicates.py)
+uses 256 comparisons without nesting the C expression. The
+[reader](../Vive/C/Views/Seeking/Model.lean) follows each emitted decision
+before checking the skipped iterations.
+
 Before creating a second worker
 with a length check at entry, the [range planner](../Vive/Core/Range/Select.lean)
 looks for a check it can remove. The scan already checks its own

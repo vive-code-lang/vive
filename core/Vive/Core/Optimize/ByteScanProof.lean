@@ -21,14 +21,19 @@ theorem Test.accepts_flip (t : Test) (key : UInt64) (byte : UInt8) :
   change (result == !t.onTrue) = !(result == t.onTrue)
   cases result <;> cases t.onTrue <;> decide
 
-def Predicate.accepts (read : Arg → UInt64) (byte : UInt8) : Predicate → Bool
-  | .atom t => t.accepts (read t.bound) byte
-  | .either t rest => t.accepts (read t.bound) byte || rest.accepts read byte
-  | .both t rest => t.accepts (read t.bound) byte && rest.accepts read byte
+def Predicate.accepts (read : Arg → UInt64) (byte : UInt8) (p : Predicate) : Bool :=
+  p.choices.foldr (fun (test,pass) rest => if test.accepts (read test.bound) byte then pass else rest)
+    (p.last.accepts (read p.last.bound) byte)
 
 theorem Predicate.accepts_negate (p : Predicate) (read : Arg → UInt64) (byte : UInt8) :
     p.negate.accepts read byte = !p.accepts read byte := by
-  induction p <;> simp_all [negate,accepts,Test.accepts_flip,Bool.not_or,Bool.not_and]
+  rcases p with ⟨choices,last⟩
+  induction choices with
+  | nil => exact Test.accepts_flip last _ _
+  | cons c rest ih =>
+    cases c
+    simp only [negate,accepts,List.map_cons,List.foldr_cons] at *
+    split <;> simp_all
 
 /-- A block's combined rejection bits are clear exactly when every byte passes. -/
 theorem Predicate.fold_rejections (p : Predicate) (read : Arg → UInt64) (bytes : List UInt8) (seed : Bool) :
@@ -43,9 +48,10 @@ theorem Predicate.fold_rejections (p : Predicate) (read : Arg → UInt64) (bytes
 
 theorem Predicate.key_eq (read : Arg → UInt64) (p : Predicate) (byte : UInt8)
     (uniform : p.key? = some (bound,eq)) : p.accepts read byte = ((byte.toUInt64 == read bound) == eq) := by
-  cases p with
-  | both | either => simp [key?] at uniform
-  | atom t =>
+  obtain ⟨choices,t⟩ := p
+  cases choices with
+  | cons => simp [key?] at uniform
+  | nil =>
     rcases t with ⟨cmp,x,side,yes⟩
     cases cmp <;> simp [key?] at uniform
     obtain ⟨rfl,rfl⟩ := uniform

@@ -309,6 +309,23 @@ pub fn search(src:bytes, key start stop:word) -> at:word
   discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "search" src (some true))
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "arithmetic wrapping
+pub fn scan(data:bytes, count:word) -> at:word
+  i := 0
+  while i < count
+    v := data[i]
+    if v >= 2 return 300
+    if v < 1 && v != 1 return 300
+    i++
+  return i")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "scan")
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "scan" src (some true))
+  let u := hot.product.unit
+  let wrong := u.definitions.map (·.replace ") break; if (" ") continue; if (")
+  if (Native.ViewC.Group.readGroup hot.graph "scan" hot.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a scan that advances instead of stopping on a rejected byte"
+
+run_cmd
   -- A destination ahead of its source can read bytes from prior
   -- writes, so changing the helper's direction changes the result.
   let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn copy(edit data:mutbytes, src n:word) -> last:word

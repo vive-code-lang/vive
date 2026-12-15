@@ -14,29 +14,23 @@ def Test.isAscii (t : Test) : Bool :=
 
 def Test.flip (t : Test) : Test := {t with onTrue := !t.onTrue}
 
-/-- A chain of short-circuit checks on the same byte. -/
-inductive Predicate where
-  | atom (test : Test)
-  | either (test : Test) (rest : Predicate)
-  | both (test : Test) (rest : Predicate)
+/-- A satisfied comparison decides whether to advance. Otherwise the
+    next comparison runs, up to and including the final test. -/
+structure Predicate where
+  choices : List (Test × Bool)
+  last : Test
 
-/-- The block reduction looks for any byte rejected by the original tests. -/
-def Predicate.negate : Predicate → Predicate
-  | .atom t => .atom t.flip
-  | .either t rest => .both t.flip rest.negate
-  | .both t rest => .either t.flip rest.negate
+def Predicate.negate (p : Predicate) : Predicate :=
+  ⟨p.choices.map fun (test,accept) => (test,!accept), p.last.flip⟩
 
-def Predicate.bounds : Predicate → List Arg
-  | .atom t => [t.bound]
-  | .either t rest | .both t rest => t.bound :: rest.bounds
+def Predicate.bounds (p : Predicate) : List Arg :=
+  p.choices.foldr (fun c rest => c.1.bound :: rest) [p.last.bound]
 
 def Predicate.key? : Predicate → Option (Arg × Bool)
-  | .atom ⟨.eq,bound,_,eq⟩ => some (bound,eq)
+  | ⟨[],⟨.eq,bound,_,eq⟩⟩ => some (bound,eq)
   | _ => none
 
-def Predicate.isAscii : Predicate → Bool
-  | .atom t => t.isAscii
-  | _ => false
+def Predicate.isAscii (p : Predicate) := p.choices.isEmpty && p.last.isAscii
 
 structure Plan extends ByteScan.Source where
   predicate : Predicate
@@ -63,21 +57,9 @@ private def edge (p : CheckedProc) (s : ByteScan.Source) (key : Bool) (pc : Nat)
   else if (ByteScan.testAt? p pc s.value).isSome then .compare pc
   else .exit pc
 
-/-- One decision can accept or reject immediately and delegate its other
-    outcome to the next comparison. -/
-private def combine (test : Test) (yes no : Edge) (following : Nat → Option (Predicate × Nat)) :
-    Option (Predicate × Nat) := do
-  match yes,no with
-  | .advance,.exit miss => return (.atom test,miss)
-  | .advance,.compare next =>
-    let (rest,miss) ← following next
-    return (.either test rest,miss)
-  | .exit _,.compare next =>
-    let (rest,miss) ← following next
-    return (.both test.flip rest,miss)
-  | _,_ => none
-
-private def chain (p : CheckedProc) (s : ByteScan.Source) (pc : Nat) : Nat → Option (Predicate × Nat)
+private def chain (p : CheckedProc) (s : ByteScan.Source) (pc fuel : Nat)
+    (choices : List (Test × Bool) := []) : Option (Predicate × Nat) :=
+  match fuel with
   | 0 => none
   | fuel+1 => do
     let (test,yes,no) ← ByteScan.testAt? p pc s.value
@@ -86,8 +68,16 @@ private def chain (p : CheckedProc) (s : ByteScan.Source) (pc : Nat) : Nat → O
     let key := pc == s.next && test.cmp == .eq && (test.bound matches .reg _)
     let left := edge p s key yes
     let right := edge p s key no
-    let following := fun next => if pc < next then chain p s next fuel else none
-    combine test left right following <|> combine (Test.flip test) right left following
+    -- Orient a terminal edge first and put the next comparison last.
+    let (t,hit,rest) := if (left matches .compare _) || (right matches .advance)
+      then (Test.flip test,right,left) else (test,left,right)
+    match hit,rest with
+    | .advance,.exit miss => return (⟨choices.reverse,t⟩,miss)
+    | .compare _,_ => none
+    | _,.compare next =>
+      guard (pc < next)
+      chain p s next fuel ((t,hit matches .advance) :: choices)
+    | _,_ => none
 
 /-- Follow the original read, comparisons, and unit advance from the loop head.
     A read failure and a comparison failure can have different successors. -/

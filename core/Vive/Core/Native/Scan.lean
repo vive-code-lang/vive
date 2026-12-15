@@ -29,10 +29,17 @@ private def test (e : Emitter) (t : BytePredicates.Test) : String :=
   let c := match t.cmp with | .lt => "<" | .le => "<=" | .eq => "=="
   (if t.onTrue then "(" else "!(") ++ a ++ " " ++ c ++ " " ++ b ++ ")"
 
-private def accepts (e : Emitter) : BytePredicates.Predicate → String
-  | .atom t => test e t
-  | .both t p => "(" ++ test e t ++ " && " ++ accepts e p ++ ")"
-  | .either t p => "(" ++ test e t ++ " || " ++ accepts e p ++ ")"
+private def decisions (e : Emitter) (p : BytePredicates.Predicate) : String :=
+  go p.choices ""
+where
+  go (choices : List (BytePredicates.Test × Bool)) (code : String) : String :=
+    let finish := fun pass => code ++ "if (!(" ++ pass ++ ")) break;"
+    match choices with
+    | [] => finish (test e p.last)
+    -- Both success edges advance the loop. Share the final branch.
+    | [(t,true)] => finish ("(" ++ test e t ++ " || " ++ test e p.last ++ ")")
+    | (t,pass)::rest =>
+      go rest (code ++ "if (" ++ test e t ++ ") " ++ (if pass then "continue; " else "break; "))
 
 private def needle (key : String) : String :=
   s!"const uint64_t needle = {key}; const uint8_t *hit = NULL; " ++
@@ -65,13 +72,13 @@ private def predicate (e : Emitter) (pc : Nat) (s : BytePredicates.Plan) (origin
       Statement.text s!"{value} = data[count-1];",
       Statement.text s!"if ({limit} <= {view}.len) " ++ "{ " ++ Statement.text s!"{pos} = {limit}; " ++ go s.finish ++ " }",
       Statement.text s!"{pos} = {view}.len;", "}",original]
-  let skip := match s.predicate with
-    | .atom ⟨.eq, bound, _, false⟩ => needle (e.arg bound) ++
+  let skip := match s.predicate.key? with
+    | some (bound,false) => needle (e.arg bound) ++
       " size_t n = hit ? (size_t)((uintptr_t)hit - (uintptr_t)data) : count;"
     | _ => if s.predicate.isAscii && e.libraryScans then
       s!"uint64_t n = 0; {Kernel.ascii.symbol e.toModule}({subview "data" "count"}, &n);" else
-      "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (!(" ++
-        accepts e s.predicate ++ ")) break; }"
+      "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; " ++
+        decisions e s.predicate ++ " }"
   let prelude := String.intercalate "\n" [start,clip,s!"if ({pos} < end) " ++ "{",span,skip,
     "if (n) { " ++ s!"{value} = data[n-1]; {pos} += n;" ++ " }","}","}"]
   return Statement.text prelude ++ "\n" ++ original

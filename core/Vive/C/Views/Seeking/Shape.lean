@@ -9,7 +9,7 @@ namespace Vive.C.Views.Seeking
 def Query.defined : Query → Prop
   | .needle | .repeated | .masked .. => True
   | .while_ e =>
-    (∀ o ∈ Scalar.Scoped.references e, o = .outer (.name "byte")) ∧
+    (∀ d ∈ e, ∀ o ∈ Scalar.Scoped.references d.1, o = .outer (.name "byte")) ∧
     ∀ x ∈ Lanes.bytes, ((Query.while_ e).permit 0 x).isSome
 instance : Decidable (Query.defined q) := by cases q <;> unfold Query.defined <;> infer_instance
 

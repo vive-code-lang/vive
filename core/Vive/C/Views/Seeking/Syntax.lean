@@ -16,7 +16,7 @@ open Read (skip arg expect target)
 inductive Query where
   | needle
   | repeated
-  | while_ (predicate : Expr)
+  | while_ (decisions : List (Expr × Bool))
   | masked (bits value : BitVec 8)
   deriving Repr, DecidableEq
 
@@ -60,9 +60,13 @@ private def library : Read (Limit × Query) := do
   return (key,.needle)
 
 private def scan : Read (Limit × Query) := do
-  let .unary .logicalNot e ← arg "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n]; if (" | failure
-  skip ") break; }"
-  return (.fixed 0,.while_ e)
+  skip "size_t n = 0; for (; n < count; ++n) { const uint64_t byte = data[n];"
+  let decisions ← Read.many do
+    let test ← arg "if ("
+    let pass ← (skip ") continue;" *> pure true) <|> (skip ") break;" *> pure false)
+    return (test,pass)
+  skip "}"
+  return (.fixed 0,.while_ decisions)
 
 private def taken : Read (Expr × String) := do return (← arg "if (",← target ")")
 

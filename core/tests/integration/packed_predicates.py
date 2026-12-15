@@ -14,11 +14,34 @@ def check_packed(core, out):
 
     packed = load_workers(core, os.environ.get("CC", "cc"), out, source, prefix="vive_predicate_")
 
-    def load(name, inputs, outputs):
-        fn = getattr(packed, "vive_predicate_" + name)
+    def load(name, inputs, outputs, library=packed):
+        fn = getattr(library, "vive_predicate_" + name)
         fn.restype = ctypes.c_bool
         fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t] + [word] * inputs + [ctypes.POINTER(word)] * outputs
         return fn
+
+    # Descending byte thresholds alternate between advancing and stopping.
+    source = out / "odd.vive"
+    choices = "".join(f"  lt v {k} else {'bump' if k % 2 else 'done'}\n" for k in range(256, 0, -1))
+    source.write_text(f"""pub proc odd in data:bytes count:word result?:word ok = result err =
+  locals i:word v:word
+  set i 0
+head:
+  lt i count else done
+  bytes.load v data i ?
+{choices}done:
+  set result i
+  return ok
+bump:
+  add i i 1
+  jump head
+end
+""")
+    chain = load_workers(core, os.environ.get("CC", "clang"), out, source, prefix="vive_predicate_")
+    odd = load("odd", 1, 1, chain)
+    for x in range(256):
+        end = word()
+        assert odd(bytes([1, x]), 2, 2, ctypes.byref(end)) and end.value == 1 + x % 2
 
     space = load("whitespace", 1, 1)
     prefix = b"x " + b"\t\n\v\f\r  " * 3

@@ -13,10 +13,17 @@ open Lanes (word)
 abbrev Plan.lap (p : Plan) : Lanes.Plan :=
   ⟨⟨p.last,[],.add64,none⟩,⟨none,p.cursor,p.limit,p.view⟩,[],p.head,none⟩
 
+/-- The first taken branch continues or breaks the C loop. Falling
+    through its body executes the same increment as a continue. -/
+private def passes (x : UInt8) : List (Scalar.Expr × Bool) → Option Bool
+  | [] => some true
+  | (e,pass)::rest => do
+    if ← test (Lanes.sensor (.name "byte") x) e then some pass else passes x rest
+
 def Query.permit (q : Query) (key : UInt64) (x : UInt8) := match q with
   | .needle => some (x.toUInt64 != key)
   | .repeated => some (x.toUInt64 == key)
-  | .while_ e => test (Lanes.sensor (.name "byte") x) e
+  | .while_ ds => passes x ds
   | .masked bits value => some ((x.toBitVec &&& bits) == value)
 
 def Query.scan (q : Query) (key : UInt64) (d : Descriptor) (m : Heap) (i : UInt64) : Nat → Option Nat
