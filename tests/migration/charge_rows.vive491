@@ -1,0 +1,3 @@
+fragment Charge(dst,rate)
+  static for Store_fee Night in [Store_fee Night, Zone_tax Day]
+    dst = 10 *% dst +% word(rate)

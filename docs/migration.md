@@ -580,6 +580,12 @@ Here `Store_fee` selects `Store::fee` at night (6) and the standalone
 table `Levy` by day (7). In the second call, `Port::tax` supplies
 both charges (9 and 2). Migration carries the table and the ordinal
 separately so the result stays 6792.
+
+A [function can pass an indexed read](../tests/migration/caller_charge.vive491)
+to a [fragment in another file](../tests/migration/charge_rows.vive491).
+Here the function imports both [fee tables](../tests/migration/local_fees.vive491).
+It supplies `Store::fee` and `Zone::tax` to the fragment, whose rows
+read `Store::fee[1]` (6) and `Zone::tax[0]` (7).
 In an [imported bill](../tests/migration/caller_bill.vive491), the
 caller gets [`Store`](../tests/migration/bill_store.vive491) and
 [`Fare`](../tests/migration/billing.vive491) from two files. It passes

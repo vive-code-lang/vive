@@ -1473,6 +1473,13 @@ def _forward_index(src, pos, indexed, shadow):
         groups = [rows for rows, _ in members.get((r.site, key), ())]
         groups.extend(src.type_rows.get((pos, r.site, r.worker), ()))
         uses.extend((src, r.site, rows, r.spelling(r.owner)) for rows in groups or [()])
+    if complete and src.position(pos)[0] not in src.template_lines:
+        # The function supplies its column directly. Rows in the callee
+        # already have their own checked selections.
+        values = {value for _, _, _, value in uses}
+        if len(values) == 1:
+            src.replace(*term.span(), values.pop())
+            return True
     _bound_operand(src, term, uses)
     return True
 

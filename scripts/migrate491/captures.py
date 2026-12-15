@@ -555,7 +555,11 @@ def _syntax_sites(src, owner, files):
 
 
 def syntax_scope(src):
-    return src.bindings["syntax"] | {r["alias"]: r["path"] for r in src.imports if r["alias"]}
+    syntax = src.bindings["syntax"]
+    # A named table can register only its flat workers in the draft.
+    tables = {owner: [ref[0], owner] for scope in src.column_scopes for worker, (owner, _) in scope
+              if owner not in syntax and isinstance(ref := syntax.get(worker), list)}
+    return tables | syntax | {r["alias"]: r["path"] for r in src.imports if r["alias"]}
 
 
 def syntax_names(value):
