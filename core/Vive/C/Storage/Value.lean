@@ -101,8 +101,8 @@ def Value.truth : Value → Option Bool
   | .pointer l => some (l.addr.base != .null)
   | _ => none
 
-def Value.convert (ts : Types) (target : Ty) (v : Value) (explicit_ : Bool := false) : Option Value := do
-  match (← ts.layout target).form,v with
+def Form.convert (f : Form) (ts : Types) (v : Value) (explicit_ : Bool) : Option Value := do
+  match f,v with
   | .number t,.number x => return .number (Scalar.converted t x.val)
   | .pointer ty ro,.pointer src =>
     let compatible := ts.same ty src.ty || ty == .void || src.ty == .void
@@ -112,12 +112,15 @@ def Value.convert (ts : Types) (target : Ty) (v : Value) (explicit_ : Bool := fa
   | .record ty _,.object name _ => if name == ty then return v else none
   | _,_ => none
 
+def Value.convert (ts : Types) (target : Ty) (v : Value) (explicit_ : Bool := false) : Option Value := do
+  (← ts.layout target).form.convert ts v explicit_
+
 def encodeNumber (n : Number) (len : Nat) : Data :=
   let pattern := n.ty.pattern n.val
   Array.ofFn (fun k : Fin len => .bits (pattern >>> (8*k.val)).toUInt8)
 
 def decodeNumber (t : Scalar.CType) (data : Data) : Option Number := do
-  let value ← data.toList.foldrM (fun b n => do
+  let value ← data.foldrM (fun b n => do
     let .bits bits := b | none
     return n*256+bits.toNat) 0
   guard (t != .boolean || value ≤ 1)
@@ -131,8 +134,8 @@ def decodeAddress (data : Data) : Option Address := do
   return addr
 
 def encode (ts : Types) (ty : Ty) (v : Value) : Option Data := do
-  let size ← ts.size ty
-  match ← v.convert ts ty with
+  let ⟨size,_,form⟩ ← ts.layout ty
+  match ← form.convert ts v false with
   | .number n => return encodeNumber n size
   | .pointer l => return encodeAddress l.addr
   | .object _ data => guard (data.size == size); return data
@@ -147,10 +150,10 @@ def decode (ts : Types) (ty : Ty) (data : Data) : Option Value := do
   | .array .. => none
 
 def Value.record (ts : Types) (name : String) (parts : List Value) : Option Value := do
-  let fs ← ts.fields (.named name)
+  let ⟨size,_,.record _ fs⟩ ← ts.layout (.named name) | none
   guard (fs.length == parts.length)
   let data ← (fs.zip parts).foldlM (fun acc (f,v) => do patch acc f.offset (← encode ts f.ty v))
-    (blank (← ts.size (.named name)))
+    (blank size)
   return .object name data
 
 def Value.field (ts : Types) (v : Value) (field : String) : Option Value := do
@@ -178,3 +181,4 @@ theorem address_intact (h : decodeAddress bytes = some a) : bytes = encodeAddres
   · contradiction
 
 end Vive.C.Storage
+

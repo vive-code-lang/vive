@@ -30,7 +30,7 @@ abbrev representation (x : UInt64) := encodeNumber (number x) 8
 theorem length (x : UInt64) : (representation x).size = 8 := by simp [representation,encodeNumber]
 
 theorem write (ts : Types) (x : UInt64) : encode ts .u64 (.word x) = some (representation x) := by
-  simp [encode,size,Value.convert,Value.word,shape_eq,shape,converted]
+  simp [encode,Form.convert,Value.word,shape_eq,shape,converted]
 
 def octet (x : UInt64) (n : Nat) := (x.toNat >>> (8*n)).toUInt8.toNat
 
@@ -44,8 +44,8 @@ private theorem eight (x : UInt64) : assemble x 8 0 = x.toNat := by
   omega
 
 theorem number_read (x : UInt64) : decodeNumber .u64 (representation x) = some (number x) := by
-  simp only [representation,encodeNumber,pattern,decodeNumber,Array.toList_ofFn,List.ofFn_succ,List.ofFn_zero,
-    List.foldrM_cons,List.foldrM_nil,pure_bind,Fin.val_zero,Fin.val_succ,Nat.zero_mul,Nat.zero_add]
+  simp only [representation,encodeNumber,pattern,decodeNumber,← Array.foldrM_toList,Array.toList_ofFn,
+    List.ofFn_succ,List.ofFn_zero,List.foldrM_cons,List.foldrM_nil,pure_bind,Fin.val_zero,Fin.val_succ,Nat.zero_mul,Nat.zero_add]
   change some (Scalar.converted .u64 (assemble x 8 0)) = _
   rw [eight,converted]
 
@@ -55,3 +55,4 @@ theorem read (ts : Types) (x : UInt64) : decode ts .u64 (representation x) = som
 end Word
 
 end Vive.C.Storage
+
