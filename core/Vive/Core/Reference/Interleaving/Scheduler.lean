@@ -27,27 +27,39 @@ structure Certificate (p : Checked) (q : CheckedProc) (pc : Nat) where
   actuals : left.captures q.decl ∧ right.captures q.decl
   cut : Capabilities.forkCut q site left.proc.decl right.proc.decl = plainCut
 
-private def checkArm (p : Checked) (arm : Parallel.Arm) : Except Failure (Arm p arm) := do
+/-- A worker's body is independent of the caller slots. Keep the
+    procedure lookup proof with it and check the captures at every gate. -/
+abbrev WorkerCache (p : Checked) := Std.DHashMap String fun name =>
+  (q : {q // Machine.findProc p name = .ok q}) × Worker p q.val
+
+def Arm.remember (c : Arm p a) (done : WorkerCache p) : WorkerCache p :=
+  done.insertIfNew a.name ⟨⟨c.proc,c.found⟩,c.checked⟩
+
+private def checkArm (done : WorkerCache p) (arm : Parallel.Arm) : Except Failure (Arm p arm) := do
   match found : Machine.findProc p arm.name with
   | .error why => throw ⟨arm.name,none,why⟩
   | .ok q =>
     if q.decl.isMethod || (p.methods.lookup arm.name).isSome then
       throw ⟨arm.name,none,"worker requires a concrete method selection"⟩
+    if let some ⟨⟨proc,hit⟩,plan⟩ := done.get? arm.name then return ⟨proc,hit,plan⟩
     return ⟨q,found,← worker p q⟩
 
-def certify (p : Checked) (q : CheckedProc) (pc : Nat) : Except Failure (Certificate p q pc) := do
+def WorkerCache.gate (done : WorkerCache p) (q : CheckedProc) (pc : Nat) : Except Failure (Certificate p q pc) := do
   match found : Parallel.site q pc with
   | .error why => throw ⟨q.decl.name,some pc,why⟩
   | .ok site =>
-    let l ← checkArm p site.left
+    let l ← checkArm done site.left
     let r : Arm p site.right ←
       if same : site.left.name = site.right.name then pure ⟨l.proc,same ▸ l.found,l.checked⟩
-      else checkArm p site.right
+      else checkArm done site.right
     if actuals : l.captures q.decl ∧ r.captures q.decl then
       if h : Capabilities.forkCut q site l.proc.decl r.proc.decl = plainCut then
         return ⟨site,found,l,r,actuals,h⟩
       throw ⟨q.decl.name,some pc,"dispatch partitions service grants"⟩
     throw ⟨q.decl.name,some pc,"unrepresented worker capture or writable byte permission"⟩
+
+def certify (p : Checked) (q : CheckedProc) (pc : Nat) : Except Failure (Certificate p q pc) :=
+  WorkerCache.gate {} q pc
 
 def Arm.widths (c : Arm p arm) := Interleaving.widths (inputs p c.proc)
 

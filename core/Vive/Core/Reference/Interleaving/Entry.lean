@@ -91,13 +91,14 @@ private abbrev Target := Nat → Bool → Shapes → Prop
 
 private structure Scope (σ : Type) (p : Checked) (q : CheckedProc) (done : Target) where
   check : Nat → (frame : Nat) → (ok : Bool) → (a : Shapes) → Search σ (PLift (done frame ok a))
+  workers : WorkerCache p
   uses : Array Nat
   seen : ST.Ref σ (Std.DHashMap Arrival fun st => PLift (Route p done q st.frame st.pc st.row))
 
-private def Scope.open (p : Checked) (q : CheckedProc) (done : Target)
+private def Scope.open (workers : WorkerCache p) (q : CheckedProc) (done : Target)
     (check : Nat → (frame : Nat) → (ok : Bool) → (a : Shapes) → Search σ (PLift (done frame ok a))) :
     Search σ (Scope σ p q done) := do
-  return ⟨check,Check.Flow.predecessors q.code,← ST.mkRef {}⟩
+  return ⟨check,workers,Check.Flow.predecessors q.code,← ST.mkRef {}⟩
 
 /-- Compare incoming shapes only at merges. Once proved, a common
     continuation need not be traversed again for every branch choice. -/
@@ -123,7 +124,7 @@ private def route (steps : Nat) (exit : Scope σ p q done)
       | some (.step op y n) =>
         match op, stepKind op with
         | _, .fork rfl =>
-          let c ← Interleaving.certify p q pc
+          let c ← exit.workers.gate q pc
           if shape : Dispatch c row then return ⟨.gate c shape⟩
           throw (error "dispatch has an unproved input shape")
         | _, .call name _ xs ws rfl =>
@@ -135,7 +136,7 @@ private def route (steps : Nat) (exit : Scope σ p q done)
                 initialized callee child = true then
               if loans : ws.isEmpty = false → Windowed q.decl row callee.decl xs ws then
                 let rejected ← failure n (!ws.isEmpty)
-                let returned ← Scope.open p callee
+                let returned ← Scope.open exit.workers callee
                   (fun fresh ok out => Route p done q fresh (if ok then y else n) (resumed row xs ws out))
                   (fun _ fresh ok out => route rest exit fresh (if ok then y else n) (resumed row xs ws out))
                 let next ← route rest returned (nextFrame frame ws) 0 (locals callee child)
@@ -163,7 +164,7 @@ structure Certificate (p : Checked) (entry : String) where
 
 /-- An acyclic route through direct calls visits at most all the
     instructions of the graph before refusal or first dispatch. -/
-def certify (p : Checked) (name : String) : Except Failure (Certificate p name) := do
+def certifyWith (workers : WorkerCache p) (name : String) : Except Failure (Certificate p name) := do
   let error := Certification.Failure.mk name none
   match found : Machine.findProc p name with
   | .error why => throw (error why)
@@ -176,12 +177,15 @@ def certify (p : Checked) (name : String) : Except Failure (Certificate p name) 
         if known : initialized q args then
           let steps := (p.procs.map (·.code.size)).sum
           let path ← runST fun σ => ExceptT.run do
-            let finish ← Scope.open (σ := σ) p q (fun _ ok _ => ok = false) fun pos _ ok _ =>
+            let finish ← Scope.open (σ := σ) workers q (fun _ ok _ => ok = false) fun pos _ ok _ =>
               if early : ok = false then pure ⟨early⟩ else throw ⟨name,some pos,"entry succeeds before dispatch"⟩
             route steps finish 1 0 (locals q args)
           return ⟨q,found,args,shape,known,free,path.down⟩
         throw (error "unsupported byte local before dispatch")
     throw (error "caller starts with protocol grants")
+
+def certify (p : Checked) (name : String) : Except Failure (Certificate p name) :=
+  certifyWith {} name
 
 theorem ungranted (g : IR.Grants) (free : g.used = false) :
     (Runtime.Service.Grants.ofEntry g.model).initial 17 = noGrants := by

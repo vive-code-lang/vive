@@ -266,17 +266,19 @@ private def parallelExecution (graph : Checked) (root : String) (scheduled : Boo
 /-- A worker prefix starts at a dispatch, not at the export's first
     instruction. Include the actual site, even in a specialized helper. -/
 private def interleavings (graph : Checked) (root : String) (checks : EntryChecks graph root) : List (String × Value) := Id.run do
+  let mut workers : Reference.Interleaving.WorkerCache graph := {}
   let mut sites := #[]
   let mut gap := none
   for q in graph.procs do
     for pc in Parallel.gates q do
       let here := [("procedure",encode q.decl.name),("pc",encode pc),("location",encode q.decl.body[pc]!.location)]
-      match Reference.Interleaving.certify graph q pc with
+      match workers.gate q pc with
       | .error e =>
         let result := unsupported graph e.procedure e.pc e.reason
         sites := sites.push (object (here ++ [("failure",result)]))
         if gap.isNone then gap := some result
       | .ok c =>
+        workers := c.right.remember (c.left.remember workers)
         let s := c.site
         sites := sites.push (object (here ++ [("left",encode s.left.name),("right",encode s.right.name),
           ("both",encode s.both),("leftOnly",encode s.leftOnly),("rightOnly",encode s.rightOnly),
@@ -295,7 +297,7 @@ private def interleavings (graph : Checked) (root : String) (checks : EntryCheck
     ["Caller frame of declared size, typed worker inputs with declared occupancy, no protocol grants at the dispatch",
      "Valid backing and exclusive writes among captures, counting every byte of each typed element. Read-only aliases and disjoint ranges in one region are allowed"])
   let .object fields := result | unreachable!
-  let setup := match Reference.Interleaving.Entry.certify graph root with
+  let setup := match Reference.Interleaving.Entry.certifyWith workers root with
     | .error e => unsupported graph e.procedure e.pc e.reason
     | .ok _ => proved ["Vive.Core.Reference.Interleaving.Entry.reaches"]
         ["The actual entry either refuses before launch or reaches its first dispatch with all worker preconditions",
