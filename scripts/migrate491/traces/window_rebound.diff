@@ -1,0 +1,31 @@
+--- a/core/Vive/Surface/Frame/Expressions/Capture.lean
++++ b/core/Vive/Surface/Frame/Expressions/Capture.lean
+@@ -136,5 +136,18 @@
+ def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
+-    (later : Bool) (saved : WindowCaptures) : Compile (String × WindowCaptures) := do
++    (later : Bool) (saved : WindowCaptures) (frame := false) : Compile (String × WindowCaptures) := do
+   let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
+   let (a,n,next) ← windowBounds eval first count later saved stride
++  let s ← get
++  unless s.bindings.isEmpty do
++    let site := fun (e : Expr) => Lean.toJson (s.cursor.path,e.site.line,e.site.column)
++    if frame then
++      for (e,word) in [(first,a),(count,n)] do
++        if s.path word != word then
++          let event := Lean.Json.arr #[Lean.toJson "window_rebound",site e,Lean.toJson word]
++          dbg_trace ("VIVE491 " ++ event.compress)
++    else if s.path root != root then
++      let stored := (← cellFormat? (← placeType root)).elim 1 (·.layout.bytes)
++      if stored != stride then
++        let event := Lean.Json.arr #[Lean.toJson "window_stride",site first,Lean.toJson (root,stride,stored)]
++        dbg_trace ("VIVE491 " ++ event.compress)
+   return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
+--- a/core/Vive/Surface/Frame/Expressions/Calls.lean
++++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
+@@ -498,5 +498,5 @@
+     | .window _ first count =>
+       let width := windowCount (.name (target.toSite.token actual)) actual count
+-      let (value,next) ← windowActual eval.coordinateInput actual first width (edits > 0) saved
++      let (value,next) ← windowActual eval.coordinateInput actual first width (edits > 0) saved (frame := true)
+       saved := next
+       actuals := actuals.push value

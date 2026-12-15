@@ -136,6 +136,15 @@ so an invalid prefix still skips later argument edits. If a later cut reads or
 forwards a name the tuple shadows, a `place` alias makes the new binding visible
 after the last initializer.
 
+A draft frame call could read a saved window coordinate from a shadowing
+local. Calls could also take a packed window's stride from that local.
+Migration requests review and leaves the source unchanged in these cases.
+In the [shadowed window example](../tests/migration/window_shadow.vive491),
+`pos` still names the outer `i` and `cells[0,1]` selects a two-byte cell.
+To keep that meaning, rename the inner bindings and retry. To keep the
+draft result, write `data[i,1]` for the inner index and
+`cells.bytes[0,1].u16be` for the one-byte range.
+
 When you migrate a provider alongside its caller, the patch keeps the
 provider's input modes and imports that source by relative path. For
 example, a bundled `base64_write_quad` now takes `dst`, while a migrated

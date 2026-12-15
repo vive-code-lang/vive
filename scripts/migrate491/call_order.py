@@ -347,6 +347,12 @@ def _stage(src, offset, suffix, steps, moves, checks, names, frame=None, compute
 
 
 def rewrite(src):
+    for at, word in src.trace("window_rebound"):
+        src.review(at, f"draft 491 used the inner {word!r} for a saved window coordinate. "
+                       "Use that place explicitly or rename the inner binding.")
+    for at, (word, (seen, stored)) in src.trace("window_stride"):
+        src.review(at, f"draft 491 used {seen}-byte units for a window on {word!r}. "
+                       f"Its cells are {stored} bytes wide. Select the intended byte range or rename the inner binding.")
     events = [(at, _rewrite, e) for at, e in src.trace("call_order")]
     events.extend((at, _residents, e) for at, e in src.trace("resident_order"))
     if not events:

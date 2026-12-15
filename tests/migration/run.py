@@ -1688,6 +1688,22 @@ fn main():word => 100 *% quoted()? +% price()?
         assert run(vive, "run", client, "--entry", "totals")["result"] == 163
 
 
+def shadowed_window(path, draft, vive):
+    source = (HERE / "window_shadow.vive491").read_text()
+    path.write_text(source)
+    old = draft / "core/.lake/build/bin/surfaceCompiler"
+    assert run(old, "run", path, "--entry", "main")["value"] == 420
+    assert run(vive, "run", path, "--entry", "main")["result"] == 43
+    with redirect_stderr(StringIO()) as err:
+        assert main(["--write", str(path)], draft=draft, vive=vive) == 1
+    assert "saved window coordinate" in err.getvalue() and "1-byte units" in err.getvalue()
+    assert path.read_text() == source
+    path.write_text(source.replace("data[pos,1]", "data[i,1]")
+                          .replace("cells[0,1]", "cells.bytes[0,1].u16be"))
+    assert main(["--write", str(path)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", path, "--entry", "main")["result"] == 420
+
+
 def reviewed_utf8(path, draft, vive):
     path.write_text("""namespace Data
 fn count():word => "α\u2028β".len
@@ -1741,6 +1757,7 @@ def check(draft, vive):
         lexical_modules(Path(tmp) / "lexical", draft, vive)
         imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
+        shadowed_window(path, draft, vive)
         reviewed_utf8(path, draft, vive)
         packed_family(path, draft, vive)
         captured_type(path, draft, vive)
