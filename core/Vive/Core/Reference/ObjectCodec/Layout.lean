@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import Vive.Core.IR.Object
 
 namespace Vive.Core.Reference.ObjectCodec
@@ -8,7 +9,7 @@ open ObjectShape
 def parts : ObjectShape → List (ObjectShape × Nat)
   | .scalar _ => []
   | .array n e => (List.range n).map fun i => (e, i * e.layout.size)
-  | .product a fs => fs.zip (ObjectShape.product a fs).layout.offsets
+  | s@(.product _ fs) => fs.zip s.layout.offsets
 
 def Ordered (lo hi : Nat) : List (ObjectShape × Nat) → Prop
   | [] => lo ≤ hi

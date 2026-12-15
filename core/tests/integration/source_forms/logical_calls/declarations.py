@@ -219,8 +219,10 @@ pub fn caller(edit raw:mutbytes):word
   let rows:view<Row>
   view.open rows raw 0 1 ?
   return rows[0].value +% rows[0].done
+pub fn read_row(src:&Row):word => src.value +% src.done
 """)
         self.check_proofs("workerSafety", "renderedObjects", "renderedDestruction")
+        self.check_proofs("renderedWorker", "renderedExport", worker="read_row")
 
     def test_wide_variant_destruction(self):
         fields = " ".join(f"x{i}:buffer<word>" for i in range(131072))
@@ -242,9 +244,7 @@ pub fn main():word
   using tree:Tree := End()
   return tree.tag
 """)
-        report = subprocess.check_output([VIVE, "coverage", self.source, "main"])
-        drop = json.loads(report)["exports"][0]["proofs"]["renderedDestruction"]
-        assert drop["status"] == "proved", drop["firstUnsupported"]
+        self.check_proofs("renderedDestruction", worker="main")
 
     def test_wide_callback_edited_slot(self):
         slots = "x:word " * 262144

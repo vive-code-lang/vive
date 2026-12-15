@@ -56,8 +56,8 @@ class Caller(unittest.TestCase):
     def check_framed(self, *also):
         return self.check_proofs("sourceFramed", *also)
 
-    def check_proofs(self, *families):
-        result = subprocess.check_output([VIVE, "coverage", self.source, "caller"])
+    def check_proofs(self, *families, worker="caller"):
+        result = subprocess.check_output([VIVE, "coverage", self.source, worker])
         proofs = json.loads(result)["exports"][0]["proofs"]
         for family in families:
             proof = proofs[family]
