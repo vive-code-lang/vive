@@ -2,7 +2,7 @@
 import Vive.C.Scalar.Ordered.Clock
 import ViveProofs.Renderer.Ordered.Count
 import ViveProofs.Renderer.Motion.Rebase
-import ViveProofs.Renderer.Peeling.Writes
+import ViveProofs.Renderer.Effects.Writes
 
 /-! The index in the user-visible cell follows the modular
     recurrence proved by its trip-count certificate. Before the
@@ -73,9 +73,9 @@ theorem transfer {b : Fragment} (keep : Keeps a (.transfer b) prev next) (live :
   | some mark =>
     obtain ⟨c,p⟩ := mark
     rcases keep with ⟨rfl,stable⟩ | ⟨rfl,rfl,write,stable⟩
-    · exact steady live (fun _ hp => Peeling.preserved (stable _ hp) ran)
+    · exact steady live (fun _ hp => Effects.preserved (stable _ hp) ran)
     obtain ⟨x,y,n,k,pace⟩ := live
-    have same := fun i hi => Peeling.preserved (stable i hi) ran
+    have same := fun i hi => Effects.preserved (stable i hi) ran
     refine ⟨x,y,n,k,pace.bump same ?_⟩
     have inc := single write
     have val : s (a c.index) = some (cell (value c x k)) := pace.index

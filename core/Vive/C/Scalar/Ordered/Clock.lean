@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Ordered.Guard
 import Vive.C.Scalar.Motion.Linear
-import Vive.C.Scalar.Peeling.Writes
+import Vive.C.Scalar.Effects.Writes
 
 /-! The private lap variables and the source induction variable.
     A mark records the phase at a control point. A source update
@@ -42,7 +42,7 @@ def update? : Block → Option Action
   | _ => none
 
 abbrev Stable (a : Address) (code : Block) (xs : List Place) :=
-  ∀ p ∈ xs, Peeling.Stable a (a p) code
+  ∀ p ∈ xs, Effects.Stable a (a p) code
 
 def Keeps (a : Address) (code : Block) (before : Option Mark) : Option Mark → Prop
   | none => True

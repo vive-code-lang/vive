@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Execution
-import Vive.C.Scalar.Peeling.Writes
+import Vive.C.Scalar.Effects.Writes
 
 /-! Identify C cells that keep their entry value. Each label leaves
 the cell alone and no nested call receives its address. This allows
@@ -12,7 +12,7 @@ def Block.keeps (vs : Vars) (i : Nat) : Block → Bool
   | .ordered r _ => decide (i ∉ destinations r.iteration)
   | .extract _ _ ids .. => decide (i ∉ ids)
   | .product op _ => decide (i ∉ op.writes)
-  | .fragment f => decide (Scalar.Peeling.Stable vs.address i (.transfer f))
+  | .fragment f => decide (Scalar.Effects.Stable vs.address i (.transfer f))
   | .inject d .. | .assign d .. | .get d .. => i != d
   | .call site => (site.referent i).isNone
   | _ => true

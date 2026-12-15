@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Shared.Frame
-import ViveProofs.Renderer.Peeling.Transfer
+import ViveProofs.Renderer.Effects.Transfer
 
 /-! Only arguments passed by pointer participate in separation.
     Each such argument can be traced back to exactly one physical
@@ -63,7 +63,7 @@ theorem points_to (accept : site.accepts params addr heap) (ptr : borrowed site 
   refine ⟨inside,c,pass_,?_⟩
   have slot : site.args[i].pass params[i] addr heap = some c := by simpa [Invocation.transferred,arg,inside] using pass_
   rw [←place]
-  exact (Peeling.passed slot).2 pointer
+  exact (Effects.passed slot).2 pointer
 
 theorem earlier (bound : Bounded n heap) (found : heap k = some c) : k < n := by
   by_cases eq : k < n

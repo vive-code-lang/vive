@@ -9,7 +9,7 @@ namespace ViveProofs.Renderer.Motion
 open Vive.C.Scalar Vive.C.Scalar.Motion
 variable {a : Address} {s : Store} {w : Worker} {m : Memo} {n : Need} {f : Fragment}
 
-theorem copied (typed : Peeling.Declared w s) (prev : Facts n w.address s)
+theorem copied (typed : Effects.Declared w s) (prev : Facts n w.address s)
     (matched : Copied w (.transfer f) n m) (ran : f.exec w.address s = some out) : Stored w.address out.store m := by
   obtain ⟨hit,present⟩ := matched
   unfold copied? at hit
@@ -28,8 +28,8 @@ theorem copied (typed : Peeling.Declared w s) (prev : Facts n w.address s)
   cases Option.some.inj (read.symm.trans ev)
   simp only [Words.number,intWord_nat] at got
   have same : out.store (w.address key) = s (w.address key) := by
-    apply Peeling.preserved _ ran
-    simpa [Vive.C.Scalar.Peeling.Stable,Vive.C.Scalar.Peeling.writes,Vive.C.Scalar.Peeling.target] using ok.2
+    apply Effects.preserved _ ran
+    simpa [Vive.C.Scalar.Effects.Stable,Vive.C.Scalar.Effects.writes,Vive.C.Scalar.Effects.target] using ok.2
   refine ⟨?_,v,same.trans at_,load got⟩
   change Full w.address out.store [dst]
   simp only [Full,List.mem_singleton,forall_eq]

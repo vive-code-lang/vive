@@ -2,7 +2,7 @@
 import Vive.C.Mapped.Worker.Parser.Declarations
 import Vive.C.Scalar.Worker.Parser
 import Vive.Analysis.Reachable.Fold
-import Vive.C.Scalar.Peeling.Writes
+import Vive.C.Scalar.Effects.Writes
 import Vive.C.MemberNames
 import Vive.C.Resources.Registry
 
@@ -58,7 +58,7 @@ private def exits : Block → Option (List String)
   | .extract _ _ _ t miss => some (t :: (miss.map Prod.snd).toList)
   | .call c => some (c.yes :: c.no :: c.fault?.toList)
   | .ret _ | .negative _ => some []
-  | .fragment f => some (Scalar.Peeling.edges (.transfer f))
+  | .fragment f => some (Scalar.Effects.edges (.transfer f))
   | .ordered .. | .owner .. => none
 
 /-- A jump before a whole use closes the partition. A jump after a

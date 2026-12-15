@@ -1622,9 +1622,16 @@ exercise single reductions, matrix rows and an ordered fold.
 
 The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds used in reports and saved profiles. The [recipe definitions](../Vive/Core/Optimize/Loops/Implementation.lean) map each schedule to its `kind`.
 
+In workers with scalar locals, a fixed outer loop can repeat an inner
+loop bounded by a parameter. Its C comparison can expose 1 and 2
+as constants when the parameter equals either value. This leaves the
+original body and its refusal edges in place. The
+[comparison proof](../../proofs/lean/ViveProofs/Renderer/Words/Step.lean)
+establishes equivalence for every pair of word operands.
+
 | Report names | Why the alternatives differ |
 | --- | --- |
-| `short`, `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. Peeling and [fitted accesses](../Vive/Core/Optimize/CountedAccess/Plan.lean) require a unit advance and stable limit. |
+| `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. [Fitted accesses](../Vive/Core/Optimize/CountedAccess/Plan.lean) require a unit advance and stable limit. |
 | `ordered`, `span` | An [ordered copy](../Vive/Core/Optimize/Loops/Ordered.lean) can move invariant work or replace a whole transfer. A shared body uses an entry flag at the original accesses. |
 | `predicate`, `byteRun`, `equalFields` | [Scan a prefix](../Vive/Core/Optimize/ByteScan.lean) while preserving the rejection edge and cursor position. Paired-field equality also reads a second view. |
 | `copy`, `move`, `repeatStore` | Preserve a bounded copy's partial prefix, prove the direction of an overlapping move, or prove a repeated value fits its layout. |
@@ -1652,7 +1659,7 @@ place. When the only proposed change is to carry linear recurrences for
 at most two known visits, the native compiler sees the original arithmetic
 and can fold the two values.
 
-Remove `history` rows named `structured` or `strip` from saved profiles.
+Remove `history` rows named `short`, `structured` or `strip` from saved profiles.
 The [profile reader](../Vive/Compiler/LoopProfile.lean) rejects these
 names. Scalar code needs no history. For an old `strip` site, collect fresh
 counts for `ordered` because its guard admits different inputs. If a snapshot

@@ -19,7 +19,7 @@ theorem cells (facts : Facts n a s) : Full a s n.cells := by
       exact ⟨v,val⟩
     · exact (facts.saved m hm).full _ dep
 
-theorem recorded (typed : Peeling.Declared w s) (facts : Facts n w.address s)
+theorem recorded (typed : Effects.Declared w s) (facts : Facts n w.address s)
     (take : recorded? w n (.transfer f) = some m) (ran : f.exec w.address s = some out) :
     Stored w.address out.store m := by
   obtain ⟨⟨m,proof⟩,_,rfl⟩ := Option.map_eq_some'.mp take
@@ -28,8 +28,8 @@ theorem recorded (typed : Peeling.Declared w s) (facts : Facts n w.address s)
     have supply : Full w.address s (sources m.expr) := fun x hx => cells facts _ (known.2 x hx).1
     have same : Same w.address s out.store (sources m.expr) := by
       intro x hx
-      apply Peeling.preserved _ ran
-      simpa [Vive.C.Scalar.Peeling.Stable,Vive.C.Scalar.Peeling.writes,Vive.C.Scalar.Peeling.target,Memo.assign]
+      apply Effects.preserved _ ran
+      simpa [Vive.C.Scalar.Effects.Stable,Vive.C.Scalar.Effects.writes,Vive.C.Scalar.Effects.target,Memo.assign]
         using (known.2 x hx).2
     obtain ⟨v,hv⟩ := total (ops := .specified) m.safe supply
     obtain ⟨val,ev,got⟩ := assigned_value typed known.1 ran

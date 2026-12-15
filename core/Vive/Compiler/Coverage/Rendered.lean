@@ -2,7 +2,7 @@
 import Vive.Compiler.ProofReport.Claims
 import Vive.Compiler.Rendered.Groups
 import Vive.Compiler.Coverage.Views
-import Vive.Compiler.Coverage.Profiles
+import Vive.Compiler.Rendered.Motion
 import Vive.Compiler.Coverage.ObjectWorkers
 import Vive.Compiler.Coverage.RenderedFloating
 import Vive.Compiler.Coverage.RenderedAggregates
@@ -65,19 +65,21 @@ private def variants? (graph : Checked) (l : Native.Lowering) (name : String)
   let raw ← code.toOption
   guard (C.Scalar.Preprocessor.sensitive raw.unit)
   let symbols := providers l
-  let (bounds,method,assumptions) ← if symbols.isEmpty then do
+  let (bounds,assumptions) ← if symbols.isEmpty then do
       let cold ← (Rendered.Target.group false graph l name code).toOption
-      let method ← Variant.find? fun strategy => (Rendered.Profiles.pair strategy cold).isOk
-      pure (groupCounts cold.proof.image.members,method,[original])
+      guard (Rendered.Motion.pair cold).isOk
+      pure (groupCounts cold.proof.image.members,[original])
     else do
       let cold ← (Rendered.Target.hosted false graph l name code).toOption
-      let method ← Variant.find? fun strategy => (Rendered.Profiles.pair strategy cold).isOk
-      pure (groupCounts cold.proof.chain.image.members,method,external)
-  let report := proved (method.workerClaims !symbols.isEmpty)
+      guard (Rendered.Motion.pair cold).isOk
+      pure (groupCounts cold.proof.chain.image.members,external)
+  let service := if symbols.isEmpty then "closed_" else "hosted_"
+  let claims := ["to_c","to_source","defined"].map fun s => "ViveProofs.Renderer.Motion." ++ service ++ s
+  let report := proved claims
     ["The selected source and physical C calls have the same terminating statuses, public parameters and host state",
      "Both outcomes of the optimization directive are checked, including all reached loop bodies",
      "Each C execution prefix avoids modeled undefined operations"]
-    ([method.frame] ++ assumptions ++ stack ++ target)
+    (["Worker storage is allocated from its C declarations, with each incoming word parameter initialized in range"] ++ assumptions ++ stack ++ target)
   let report := if symbols.isEmpty then report else withField report "providerSymbols" (encode symbols)
   return counted report (bounds ++ [("targetProfiles",encode 2)])
 

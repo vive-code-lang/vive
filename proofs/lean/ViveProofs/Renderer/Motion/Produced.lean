@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Motion.Writes
-import ViveProofs.Renderer.Peeling.Transfer
+import ViveProofs.Renderer.Effects.Transfer
 
 /-! A completed assignment to an unsigned word stores its canonical
     value. It can establish a local operand needed at a later
@@ -9,12 +9,12 @@ namespace ViveProofs.Renderer.Motion
 open Vive.C.Scalar Vive.C.Scalar.Motion
 variable {w : Worker} {s : Store} {f : Fragment}
 
-private theorem tagged (typed : Peeling.Declared w s) (slot : (w.vars[i]?).map Variable.ty = some .u64) :
+private theorem tagged (typed : Effects.Declared w s) (slot : (w.vars[i]?).map Variable.ty = some .u64) :
     Writes.Kind s i := by
   rw [Writes.Kind,typed]
-  simpa only [Peeling.kinds,Worker.storage,Option.map_map,Function.comp_def] using slot
+  simpa only [Effects.kinds,Worker.storage,Option.map_map,Function.comp_def] using slot
 
-theorem assigned_value (store : Peeling.Declared w s) (slot : (w.vars[w.address p]?).map Variable.ty = some .u64)
+theorem assigned_value (store : Effects.Declared w s) (slot : (w.vars[w.address p]?).map Variable.ty = some .u64)
     (ran : (Fragment.mk decls [.assign (.outer p) e] next).exec w.address s ops = some out) :
     ∃ val, e.eval ((State.enter decls s).lookup w.address) ops = some val ∧
       out.store (w.address p) = some (cell (Vive.Core.intWord val.val)) := by
@@ -57,7 +57,7 @@ private theorem through (xs : List Action) (st : State)
       · cases next; exact pending.exit rfl
       · exact ih _ next pending.later
 
-theorem produced (store : Peeling.Declared w s) (put_ : produces w (.transfer f) out.label x)
+theorem produced (store : Effects.Declared w s) (put_ : produces w (.transfer f) out.label x)
     (ran : f.exec w.address s ops = some out) : Set w.address out.store x := by
   obtain ⟨must,kind⟩ := Bool.and_eq_true_iff.mp put_
   exact through f.body _ ran ⟨tagged store (beq_iff_eq.mp kind),.inr must⟩

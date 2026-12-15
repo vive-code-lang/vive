@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Motion.Effects
-import ViveProofs.Renderer.Peeling.Provider
+import ViveProofs.Renderer.Effects.Provider
 
 /-! One ordinary C block is matched either by a direct hot block
     or by a pure initialization followed by a matched hot block.
@@ -31,7 +31,7 @@ private theorem synchronized (units : Units xs ys) (p : Pair h c (providers xs))
     exact related p stack flow
 
 theorem paired (units : Units xs ys) (p : Pair h c (providers xs)) (stack : Parents (providers xs) root (frame h c) cs hs)
-    (typed : Peeling.Declared h cur.store) (live : Holds p cur) :
+    (typed : Effects.Declared h cur.store) (live : Holds p cur) :
     Macro (providers xs) root xs (Foreign.effect ys c (atPoint p cur) cs) (Foreign.effect xs h cur hs) := by
   cases hot : h.fetch cur.label with
   | none =>
@@ -48,26 +48,26 @@ theorem paired (units : Units xs ys) (p : Pair h c (providers xs)) (stack : Pare
     | @setup next acts check edges steps =>
       obtain ⟨out,eq,ready,ran⟩ := prepare check edges (hidden p) live
       change (fragment acts next).exec h.address _ = _ at ran
-      have after_ : Peeling.Declared h out.store := (Peeling.types ran).trans typed
+      have after_ : Effects.Declared h out.store := (Effects.types ran).trans typed
       rw [transfer_ hot,ran]
       apply Profiles.Macro.twice
-      have hit := steps _ (Peeling.edge ran)
+      have hit := steps _ (Effects.edge ran)
       unfold Plan.follows at hit
       cases read : h.fetch out.label <;> simp only [read] at hit
       exact synchronized units p stack eq.symm (aligns hit after_ ready) read cold
 
-abbrev Coupled (offer : Providers) (root : View) (cold hot : Program.State) := Related offer root cold hot ∧ Peeling.Typed hot
+abbrev Coupled (offer : Providers) (root : View) (cold hot : Program.State) := Related offer root cold hot ∧ Effects.Typed hot
 
-private theorem enriched (ok : Peeling.Ready b) (rel : Joint (providers xs) root a b) : Profiles.Joint (Coupled (providers xs) root) a b := by
+private theorem enriched (ok : Effects.Ready b) (rel : Joint (providers xs) root a b) : Profiles.Joint (Coupled (providers xs) root) a b := by
   cases rel with
   | pure pair => exact .pure ⟨pair,ok⟩
   | query name args replies => exact .query name args (fun r => ⟨replies r,ok r⟩)
 
-private theorem strengthened (ok : Peeling.Ready b) (rel : Macro (providers xs) root xs a b) :
+private theorem strengthened (ok : Effects.Ready b) (rel : Macro (providers xs) root xs a b) :
     Profiles.Macro (Coupled (providers xs) root) xs a b := by
   cases rel with
   | once sync => exact .once (enriched ok sync)
-  | twice sync => exact .twice (enriched (Peeling.ready ok) sync)
+  | twice sync => exact .twice (enriched (Effects.ready ok) sync)
 
 theorem system (u : Units xs ys) : Profiles.System (Coupled (providers xs) root) root.cut ys xs := by
   refine ⟨⟨.undefined,.intro⟩,?_⟩
@@ -75,6 +75,6 @@ theorem system (u : Units xs ys) : Profiles.System (Coupled (providers xs) root)
   cases rel with
   | done => exact .done
   | undefined => exact .stuck
-  | active p held stack => exact .active (strengthened (Peeling.ready typed) (paired u p stack typed.1 held))
+  | active p held stack => exact .active (strengthened (Effects.ready typed) (paired u p stack typed.1 held))
 
 end ViveProofs.Renderer.Motion

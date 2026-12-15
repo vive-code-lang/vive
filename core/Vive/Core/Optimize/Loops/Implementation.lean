@@ -13,17 +13,12 @@ import Vive.Core.Optimize.Versions.Plan
 import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.CountedAccess.Plan
 import Vive.Core.Optimize.BoundedCopy
-import Vive.Core.Optimize.StructuredLoop.Plan
 import Vive.Core.Optimize.FiniteFma.Plan
 import Vive.Core.Optimize.RecordValidation
 import Vive.Core.Optimize.LinearByteFold.Recipe
 import Vive.Core.Optimize.Loops.Policy
 
 namespace Vive.Core.Loops
-
-inductive LapSchedule (p : CheckedProc) (stored : StoredWord.Plan p) where
-  | peeled (plan : StructuredLoop.ShortTrip p)
-  | fitted (plan : CountedAccess.Loop p stored)
 
 /-- The recipe and its legality evidence belong to the checked worker being lowered. -/
 inductive Implementation (p : CheckedProc) (stored : StoredWord.Plan p) where
@@ -33,7 +28,7 @@ inductive Implementation (p : CheckedProc) (stored : StoredWord.Plan p) where
   | splitLanes (split : Lanes.Split p)
   | channels (plan : Channels.Plan)
   | affine (plan : Affine.Approved p)
-  | lap (plan : LapSchedule p stored)
+  | fitted (plan : CountedAccess.Loop p stored)
   | version (plan : Optimizer.Version p)
   | copy (plan : BoundedCopy.Site p)
   | repeatStore {head : Nat} (plan : RepeatedStores.Loop p head)
@@ -53,8 +48,7 @@ def Implementation.kind : Implementation p stored → Kind
   | .lanes _ | .splitLanes _ | .callLanes .. => .lanes
   | .channels _ => .channels
   | .affine _ => .affine
-  | .lap (.peeled _) => .short
-  | .lap (.fitted _) => .counted
+  | .fitted _ => .counted
   | .version _ => .version
   | .copy _ => .copy
   | .repeatStore _ => .repeatStore

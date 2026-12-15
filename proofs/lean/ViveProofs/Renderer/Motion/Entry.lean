@@ -2,7 +2,7 @@
 import Vive.C.Scalar.Motion.Worker
 import ViveProofs.Renderer.Motion.Batch
 import ViveProofs.Renderer.Scope.Frames
-import ViveProofs.Renderer.Peeling.Transfer
+import ViveProofs.Renderer.Effects.Transfer
 
 /-! Fresh private objects are allocated with their declared type.
     C argument conversion produces an initialized canonical word
@@ -50,7 +50,7 @@ private theorem passing {x : Actual} {d : Variable} (ty : d.ty = .u64) (plain : 
 
 theorem received (p : Pair h c offer) (got : site.enter h.params (h.storage []) a s = some child) :
     Start p child := by
-  have transfer := Peeling.transfer got
+  have transfer := Effects.transfer got
   apply started p
   · intro i hp
     have outside : h.params.length ≤ i := by

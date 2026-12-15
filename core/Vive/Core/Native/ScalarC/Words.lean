@@ -139,8 +139,18 @@ abbrev Target (q : CheckedProc) (pc : Nat) (w : Worker) := Rendered q pc (layout
 def assignment (dst : Variable) (x : Expr) (yes : Nat) : Block :=
   .transfer ⟨[],[.assign (.outer dst.place) x],C.label yes⟩
 
-def branching (cmp : Cmp) (x y : Expr) (yes no : Nat) : Block :=
-  .transfer ⟨[],[.branch (compare cmp x y) (C.label yes)],C.label no⟩
+def shortTestAt (x y : Expr) (n : UInt64) (other : Expr) : Expr :=
+  let k := Expr.literal .u64 n.toNat
+  .cond (.binary .eq y k) (.binary .lt x k) other
+
+def shortTest (x y : Expr) :=
+  shortTestAt x y 2 (shortTestAt x y 1 (.binary .lt x y))
+
+def branchTest (cmp : Cmp) (x y : Expr) (short : Bool) :=
+  if short && cmp == .lt then shortTest x y else compare cmp x y
+
+def branching (cmp : Cmp) (x y : Expr) (yes no : Nat) (short := false) : Block :=
+  .transfer ⟨[],[.branch (branchTest cmp x y short) (C.label yes)],C.label no⟩
 
 def jump (pc : Nat) : Block := .transfer ⟨[],[],C.label pc⟩
 
@@ -151,8 +161,8 @@ def decided (plan : Bounds q) (pc : Nat) (cmp : Cmp) (x y : Arg) (yes no : Nat) 
 
 inductive Branch (q : CheckedProc) (pc : Nat) (homes : Homes) (pcs : List Nat) (cmp : Cmp)
     (x y : Arg) (yes no : Nat) : Block → Prop where
-  | test (left : homes.arg x = some l) (right : homes.arg y = some r)
-      (first : yes ∈ pcs) (second : no ∈ pcs) : Branch q pc homes pcs cmp x y yes no (branching cmp l r yes no)
+  | test (short : Bool) (left : homes.arg x = some l) (right : homes.arg y = some r)
+      (first : yes ∈ pcs) (second : no ∈ pcs) : Branch q pc homes pcs cmp x y yes no (branching cmp l r yes no short)
   | decided (plan : Bounds q) (folded : decided plan pc cmp x y yes no = some target)
       (next : target ∈ pcs) : Branch q pc homes pcs cmp x y yes no (jump target)
 
@@ -194,8 +204,9 @@ def checkBranch (plan : Bounds q) (pc : Nat) (homes : Homes) (pcs : List Nat) [D
     (x y : Arg) (yes no : Nat) (b : Block) : Option (PLift (Branch q pc homes pcs cmp x y yes no b)) := do
   match l : homes.arg x, r : homes.arg y with
   | some a,some c =>
-    if h : yes ∈ pcs ∧ no ∈ pcs ∧ branching cmp a c yes no = b then
-      return ⟨h.2.2 ▸ Branch.test l r h.1 h.2.1⟩
+    let short := b matches .transfer ⟨_,[.branch (.cond ..) _],_⟩
+    if h : yes ∈ pcs ∧ no ∈ pcs ∧ branching cmp a c yes no short = b then
+      return ⟨h.2.2 ▸ Branch.test short l r h.1 h.2.1⟩
   | _,_ => pure ()
   match found : decided plan pc cmp x y yes no with
   | none => none

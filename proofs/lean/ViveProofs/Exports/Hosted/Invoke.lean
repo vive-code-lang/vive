@@ -29,7 +29,7 @@ theorem isolated (service : Service σ) : run c service xs dst caller n start =
   rw [run,Renderer.Shared.External.export_eq]
 
 theorem resolves : Worker.resolve c.product.unit.definitions c.call.adapter.target = some (worker c) :=
-  (Renderer.Groups.root_resolved (group c)).trans (congrArg some c.call.image.certificate.worker)
+  c.call.image.resolved
 
 theorem initial (bound : Carriers c.call.inputs xs) :
     Related (group c) policy m (.next (Machine.frame (proc c) (Exports.arguments c.call.inputs xs)) [] m) (entry c xs) := by

@@ -29,23 +29,23 @@ theorem flow (sep : Distinct f) :
     code.exec addr (f.view heap) ops = (code.exec (f.resolve addr) heap ops).map f.project :=
   (projection sep addr).flow (fun _ _ _ _ => True.intro)
 
-private theorem target {obj : Object} (hit : Vive.C.Scalar.Peeling.target (f.resolve addr) obj = some i) :
+private theorem target {obj : Object} (hit : Vive.C.Scalar.Effects.target (f.resolve addr) obj = some i) :
     ∃ j, f.slot j = i := by
   cases obj with
   | temp => cases hit
   | outer p => exact ⟨addr p,Option.some.inj hit⟩
 
-private theorem writes (a : Action) (hit : Vive.C.Scalar.Peeling.writes (f.resolve addr) a = some i) :
+private theorem writes (a : Action) (hit : Vive.C.Scalar.Effects.writes (f.resolve addr) a = some i) :
     ∃ j, f.slot j = i := by
   cases a <;> first | exact target hit | cases hit
 
 theorem effects (ok : Valid f heap) (ran : code.exec (f.resolve addr) heap ops = some out) :
     Valid f out.store ∧ Protects f heap out.store := by
-  have result := Peeling.effects (p := fun i => ∃j, f.slot j = i) (fun a _ _ h => writes a h) ran
+  have result := Effects.effects (p := fun i => ∃j, f.slot j = i) (fun a _ _ h => writes a h) ran
   refine ⟨⟨ok.distinct,?_⟩,?_⟩
   · intro i outside
     have typ := congrFun result.typed i
-    simpa [Peeling.kinds,ok.bounded i outside] using typ
+    simpa [Effects.kinds,ok.bounded i outside] using typ
   · intro i off
     exact result.keeps i (fun ⟨j,eq⟩ => off j eq)
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Worker.Body
+import ViveProofs.Renderer.ExpressionTypes
 import ViveProofs.Renderer.Words.Narrow
 import ViveProofs.Renderer.Words.Branches
 import ViveProofs.Renderer.Words.Progress
@@ -12,6 +13,33 @@ open Vive.C.Scalar
 open Renderer.Workers
 open ScalarC.Workers (WordRule branching assignment)
 variable {w : Worker} {addr : Address} {store : Store} {slots : Slots} {pc yes no : Nat} {q : CheckedProc}
+
+variable {get : Lookup}
+
+private theorem testOr (choose : Test get e bit) (yes : Test get l u) (no : Test get r v) :
+    Test get (.cond e l r) (if bit then u else v) := by
+  have picked := Renderer.choose choose yes no
+  cases bit <;> cases u <;> cases v <;> exact picked
+
+theorem short_test (hx : WordVal get x a) (hy : WordVal get y b) :
+    Test get (ScalarC.Workers.shortTest x y) (a < b) := by
+  have at_ (n : UInt64) (rest : Expr) (other : Test get rest (a < b)) :
+      Test get (ScalarC.Workers.shortTestAt x y n rest) (a < b) := by
+    have k : WordVal get (.literal .u64 n.toNat) n := eval_literal (word_range n)
+    have h := testOr (cmp .eq hy k) (cmp .lt hx k) other
+    change Test get _ (if b == n then decide (a < n) else decide (a < b)) at h
+    by_cases same : b = n <;> simpa [same,ScalarC.Workers.shortTestAt,ScalarC.Workers.compare] using h
+  exact at_ 2 _ (at_ 1 _ (cmp .lt hx hy))
+
+private theorem branch_test (f : Cmp) (hx : WordVal get x a) (hy : WordVal get y b) (short : Bool) :
+    Test get (ScalarC.Workers.branchTest f x y short) (f.eval a b) := by
+  unfold ScalarC.Workers.branchTest
+  split
+  · rename_i ht
+    have same : f = .lt := eq_of_beq (Bool.and_eq_true_iff.mp ht).2
+    subst f
+    exact short_test hx hy
+  · exact cmp f hx hy
 
 private theorem assign {v : Variable} (ready : store (addr v.place) = some ⟨v.ty,old,true⟩)
     (h : Eval ((State.enter [] store).lookup addr) e ty n) (fit : v.ty.Fits n) :
@@ -53,8 +81,8 @@ theorem branch_step (visit : Vive.Analysis.Visit (RawStep q policy) start pc slo
     dst ∈ pcs ∧ w.step addr ⟨Vive.C.label pc,store⟩ = .running ⟨Vive.C.label dst,store⟩ := by
   simp only [Worker.step,fetch]
   cases c with
-  | test x y first second =>
-    have value_ := cmp f (lx _ x) (ly _ y)
+  | test short x y first second =>
+    have value_ := branch_test f (lx _ x) (ly _ y) short
     simp only [branching,branch value_]
     exact ⟨by split <;> assumption,True.intro⟩
   | decided plan folded next =>

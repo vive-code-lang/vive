@@ -12,7 +12,7 @@ private def ordinary (cold : Worker) (pc : String) : String := Id.run do
   if let [_,id] := pc.splitOn "_motion_lap_" then return "L" ++ id
   if let some p := Ordered.Site.read pc then return p.original
   if (cold.fetch pc).isSome then return pc
-  return Peeling.originalLabel pc
+  return (pc.splitOn "_").head!
 
 private def jumps (pc : String) :=
   pc.endsWith "_motion_init" || pc.endsWith "_motion_advance" ||
@@ -104,7 +104,7 @@ private def assumptions (w : Worker) (p : Plan) : Requests Memo := Id.run do
 private def candidates (w : Worker) (need : String → Need) : Std.HashSet String := Id.run do
   let mut result := ({} : Std.HashSet String).insert w.entry
   for (pc,b) in w.blocks do
-    for next in Peeling.edges b do
+    for next in Effects.edges b do
       if !(need pc).rejects b next then result := result.insert next
   return result
 

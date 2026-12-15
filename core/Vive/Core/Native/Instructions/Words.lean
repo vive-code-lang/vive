@@ -253,10 +253,19 @@ def Emitter.wordComparison (e : Emitter) (pc : Nat) (edges : Edges) (f : Cmp) (x
       let mask := LiteralBranches.mask choice.onTrue.value choice.onFalse.value
       return e.place choice.onTrue.dst ++ " = " ++ e.arg (.lit choice.onFalse.value) ++
         " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ e.arg (.lit mask) ++ "); " ++ go choice.onTrue.finish
-  if e.loopLowering && (e.loops.info.owner? pc).isSome then
-    if let some m := e.masks.get[pc]?.join then
-      unless e.discardedDivResults.contains m.dst do
-        return Statement.target Target.speed (e.maskAssignment m ++ " " ++ go m.finish) (edges.branch test)
+  if e.loopLowering then
+    if let some region := e.loops.info.owner? pc then
+      if let some m := e.masks.get[pc]?.join then
+        unless e.discardedDivResults.contains m.dst do
+          return Statement.target Target.speed (e.maskAssignment m ++ " " ++ go m.finish) (edges.branch test)
+      -- With scalar locals, C can cheaply expand one or two trips.
+      -- Keep larger frames and their copies out of that specialization.
+      if region.header == pc && f == .lt &&
+          region.parent.any (fun h => e.proc.code[h]! matches .step (.cmp .lt _ (.lit _)) ..) then
+        if let .reg i := y then
+          if i < e.argumentCount && e.proc.decl.locals.all (·.ty.isScalar) then
+            let at_ := fun n : Nat => s!"{e.arg y} == UINT64_C({n}) ? {e.arg x} < UINT64_C({n}) : "
+            return edges.branch (at_ 2 ++ at_ 1 ++ test)
   return edges.branch test
 
 def Emitter.wordSelect (e : Emitter) (pc : Nat) (edges : Edges) (f : Cmp) (dst : Nat) (x y t v : Arg) : Statement :=

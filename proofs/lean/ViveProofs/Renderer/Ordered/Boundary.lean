@@ -73,7 +73,7 @@ theorem boundary (ok : BatchSafe c keys view.inner d ops) (wordBatch : Batch key
   obtain ⟨clock,clean⟩ := List.forall_mem_append.mp distinct
   obtain ⟨t,same,held,run⟩ := Motion.sequence wordBatch hidden live
   have ran : (Fragment.mk [] ops "").exec view.inner s = some ⟨"",t⟩ := run _
-  have time := wait_ prev (fun _ hp => Peeling.preserved (frames _ hp) ran)
+  have time := wait_ prev (fun _ hp => Effects.preserved (frames _ hp) ran)
   obtain ⟨v,opened,exec⟩ := following time clock (held.1 _ key)
   refine ⟨_,(Scoped.hidden _ _ (hidden _ key)).trans same,update held clean v,opened,?_⟩
   intro k

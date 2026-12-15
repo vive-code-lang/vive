@@ -36,11 +36,11 @@ theorem agrees : Agreement (call c macros w dst caller) (Tuple.run c.cold.call w
   unfold call run
   cases pick : speed macros
   · rw [Exports.Target.produced pick c.cold.call.emitted]
-    exact physical c.cold.call.last c.cold.call.public_.parsed c.found c.cold.call.body.called
+    exact physical c.cold.call.last c.cold.call.public_.parsed c.cold.call.body.image.resolved c.cold.call.body.called
   · rw [Exports.Target.produced pick c.other.produced]
-    have invokes := valid c.other.units c.other.found c.found c.cold.call.body.called
+    have invokes := valid c.other.units c.other.found c.cold.call.body.image.resolved c.cold.call.body.called
     exact (physical c.other.same c.cold.call.public_.parsed c.other.found invokes).trans
-      (comparison c.other.units c.other.found c.found c.cold.call.body.called (Shape.arity c.cold.call.public_.shape))
+      (comparison c.other.units c.other.found c.cold.call.body.image.resolved c.cold.call.body.called (Shape.arity c.cold.call.public_.shape))
 
 theorem returns :
     (∃ n, call c macros w dst caller n = .returned ok fields store) ↔

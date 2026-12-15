@@ -15,7 +15,6 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) where
   wordTests : Std.HashSet Nat
   storage : Storage.Plan p
   offers : Array (Offer p stored)
-  peeled : Array (Offer p stored)
   sourceInstructions : Nat
   policy : Policy := {}
   affineAssessments : Thunk (Array Affine.Assessment)

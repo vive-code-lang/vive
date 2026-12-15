@@ -154,7 +154,7 @@ theorem completed_spine {loop : CountedAccess.Loop p stored}
   exact prev.body active
 
 
-theorem Spine.fitted (ready : CountedAccess.Loop.ofSpine? spine stored region trip = some loop) :
+theorem Spine.fitted (ready : CountedAccess.Loop.ofSpine? spine stored region = some loop) :
     loop.toSpine = spine := by
   unfold CountedAccess.Loop.ofSpine? at ready
   obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp ready

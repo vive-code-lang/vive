@@ -4,6 +4,25 @@ import Vive.Core.FixedGroupBounds
 namespace Vive.Core.Loops
 open Reference
 
+open Reference.Machine in
+/-- A checked loop retests the actual current word on every entry and backedge. -/
+theorem Spine.header_step (loop : Spine p) (seen : readArg slots (.reg loop.index) = .ok i)
+    (bound : readArg slots loop.limit = .ok stop) :
+    advance prog policy ⟨p,loop.head,slots⟩ stack mem =
+      .ok (.next ⟨p,if i < stop then loop.first else loop.finish,slots⟩ stack mem) := by
+  have effect : runOp policy slots mem (.cmp .lt (.reg loop.index) loop.limit) =
+      .ok ⟨IR.Cmp.lt.eval i stop,slots,mem⟩ := by
+    simp [runOp,seen,bound,bind,Except.bind,pure,Except.pure]
+  by_cases inside : i < stop <;>
+    simp [advance,loop.header,effect,IR.Cmp.eval,inside,bind,Except.bind,pure,Except.pure]
+
+open Reference.Machine in
+/-- A backedge reaches the same header with every slot, continuation and byte intact. -/
+theorem Spine.back_step (loop : Spine p) :
+    advance prog policy ⟨p,loop.latch,slots⟩ stack mem =
+      .ok (.next ⟨p,loop.head,slots⟩ stack mem) := by
+  simp [advance,loop.back,bind,Except.bind,pure,Except.pure]
+
 /-- Actual checked transitions along the copied spine. A side exit leaves
     the trace at the original instruction with its current state. -/
 inductive Runs (p : CheckedProc) (policy : RunPolicy) (stop : Nat) : List Nat → Slots → Slots → Prop where

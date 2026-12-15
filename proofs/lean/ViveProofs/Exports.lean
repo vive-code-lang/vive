@@ -4,7 +4,6 @@ import ViveProofs.Exports.BytePrefix
 import ViveProofs.Exports.Axis
 import ViveProofs.Exports.Executable
 import ViveProofs.Exports.Hosted
-import ViveProofs.Exports.Peeling
 import ViveProofs.Exports.Motion
 import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16

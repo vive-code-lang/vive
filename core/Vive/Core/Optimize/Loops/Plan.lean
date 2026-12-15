@@ -17,7 +17,7 @@ private def entryProducts (context : EntrySpan.Context p) (info : Info p) (offer
     Std.HashSet (Nat × CountedAccess.Need) := Id.run do
   let mut known := {}
   for offer in offers do
-    let .lap (.fitted loop) := offer.implementation | continue
+    let .fitted loop := offer.implementation | continue
     let some region := info.atHeader? loop.head | continue
     for need in loop.needs do
       let .product view width limit stride := need | continue
@@ -177,7 +177,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let selectors := Thunk.mk fun _ => Lanes.selectorIndex effects slots.get
   let mut laneCount := 0
   let mut views := #[]
-  let mut offers := recipes.offers.mapMono fun o => Id.run do
+  let mut offers := recipes.mapMono fun o => Id.run do
     let .move row := o.implementation | return o
     let some r := info.atHeader? o.entry | return o
     unless EntrySpan.directedMove entry r row.toScan do return o
@@ -261,9 +261,9 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)
     then Storage.select storage p effects else {}
   return {
-    entryProducts := entryProducts entry info recipes.offers
+    entryProducts := entryProducts entry info recipes
     upperOnEntry? := EntrySpan.upperOnEntry? entry info
-    info, facts, entryBounds, wordTests, storage := storagePlan, offers, peeled := recipes.peeled
+    info, facts, entryBounds, wordTests, storage := storagePlan, offers
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
     affineAssessments := Thunk.mk fun _ => projection.assess info facts inputWords }
 

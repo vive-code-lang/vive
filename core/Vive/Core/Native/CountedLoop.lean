@@ -3,7 +3,6 @@ import Vive.Core.DeferredIndex
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Debug
 import Vive.Core.Native.LoopOrdered.Ranges
-import Vive.Core.Optimize.StructuredLoop.Plan
 import Vive.Core.Optimize.CountedAccess.Plan
 
 open Vive.C (Statement label go)
@@ -14,15 +13,14 @@ open Instructions
 /-- Copy the successful checked spine in execution order. A side exit still
     names its original checked instruction and retains the current frame. -/
 private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
-    (loop : Loops.Spine e.proc) (name : Nat → String) (close : Statement)
-    (redirect : Nat → Statement → Statement := fun _ s => s)
-    (counted : Option (CountedAccess.Loop e.proc e.storedWords) := none) : Result Statement := do
-  let reads : GuardedAccess.Sites e.proc e.elisions.descriptors := counted.elim {} GuardedAccess.lap
-  let rows := counted.bind (·.rows)
+    (loop : CountedAccess.Loop e.proc e.storedWords) (name : Nat → String) (close : Statement)
+    (redirect : Nat → Statement → Statement) : Result Statement := do
+  let reads : GuardedAccess.Sites e.proc e.elisions.descriptors := GuardedAccess.lap loop
+  let rows := loop.rows
   let narrow := Std.HashSet.ofList (rows.toList.flatMap (·.narrow))
   let tests := Std.HashSet.ofList (rows.toList.flatMap (·.tests))
-  let products := deferredIndex fun _ => counted.elim #[] (·.fittedProducts)
-  let windows := Std.HashSet.ofList (counted.toList.flatMap fun c => c.windows.map (·.pc))
+  let products := deferredIndex fun _ => loop.fittedProducts
+  let windows := Std.HashSet.ofList (loop.windows.map (·.pc))
   let steps ← loop.pcs.mapIdxM fun ordinal pc => do
     let stmt ← match e.proc.code[pc]! with
       | .step op yes no => do
@@ -35,19 +33,6 @@ private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : O
       | _ => throw "terminal instruction on a certified loop spine"
     return e.atPC pc (Statement.mark (name pc) ++ " " ++ redirect pc stmt)
   return Statement.join "\n" (steps ++ [e.atPC loop.latch (Statement.mark (name loop.latch) ++ " " ++ redirect loop.latch close)])
-
-def Emitter.shortLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
-    (trip : StructuredLoop.ShortTrip e.proc) : Result Statement := do
-  let index := e.place trip.index
-  let bound := e.arg trip.limit
-  let active := index ++ " < " ++ bound
-  let name := fun (copy pc : Nat) => s!"{label pc}_short_{trip.head}_{copy}"
-  let first ← e.copyLap cleanups mode trip.toSpine (name 0)
-    ("if (" ++ active ++ ") " ++ Statement.jump (name 1 trip.first) ++ " " ++ go trip.finish)
-  let second ← e.copyLap cleanups mode trip.toSpine (name 1) (go trip.finish)
-  return Statement.join "\n" ["if (!(" ++ active ++ ")) " ++ go trip.finish,
-    "if (" ++ bound ++ " - " ++ index ++ " > UINT64_C(2)) " ++ go trip.first,
-    Statement.jump (name 0 trip.first), first, second]
 
 private def countedLabel (head : Nat) (adjacent : Bool) (pc : Nat) :=
   LoopOrdered.labels head (if adjacent then 1 else 0) ++ toString pc
@@ -96,7 +81,7 @@ def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
       Statement.jump (fast loop.first) ++ " " ++ go loop.finish
     match series? with
     | none =>
-      let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect (some loop)
+      let steps ← e.copyLap plans mode loop fast (Statement.jump (fast loop.head)) redirect
       return e.atPC loop.head (Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) ++ "\n" ++ steps
     | some series =>
       let again := fast loop.head ++ "_repeat"
@@ -105,7 +90,7 @@ def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
       let assign := e.place series.dst ++ " = vv_progress & " ++ e.arg (.lit series.mask) ++ "; " ++ Statement.jump (fast series.next)
       let route := fun pc stmt => redirect pc (if pc == series.pc then assign else stmt)
       let tail := "vv_progress += " ++ e.arg series.pitch ++ "; " ++ Statement.jump again
-      let steps ← e.copyLap plans mode loop.toSpine fast tail route (some loop)
+      let steps ← e.copyLap plans mode loop fast tail route
       let head := e.atPC loop.head (Statement.mark again ++ " " ++ redirect loop.head test)
       return Statement.join "\n" [Statement.mark (fast loop.head) ++ " {",init,head,steps,"}"]
   let normal ← body false

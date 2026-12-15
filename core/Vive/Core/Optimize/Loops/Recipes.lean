@@ -5,14 +5,10 @@ import Vive.Core.Optimize.Versions
 import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.CountedAccess
 import Vive.Core.Optimize.BoundedCopy
-import Vive.Core.Optimize.StructuredLoop.Plan
-import Vive.Core.Parallel.Site
 
 namespace Vive.Core.Loops
 
-structure Recipes (p : CheckedProc) (stored : StoredWord.Plan p) where
-  offers : Array (Offer p stored)
-  peeled : Array (Offer p stored)
+abbrev Recipes (p : CheckedProc) (stored : StoredWord.Plan p) := Array (Offer p stored)
 
 private def offer (info : Info p) (pc : Nat) (implementation : Implementation p stored) (cost : Cost) : Offer p stored :=
   {entry := pc, implementation, members := info.membersAt pc, cost}
@@ -97,32 +93,21 @@ private def appendPatterns (info : Info p) (sites : Array Nat)
     offers := family.fold (fun rows _ row => rows.push row) offers
   return offers
 
-/-- Discover the lap once per region. Fitting and peeling demand the same
-    unit-trip proof. Keep the offer order stable when competing schedules tie. -/
 private def lapOffers (p : CheckedProc) (stored : StoredWord.Plan p) (info : Info p) :
-    Array (Offer p stored) × Array (Offer p stored) := Id.run do
-  let allowPeeling := !Parallel.hasGate p
+    Array (Offer p stored) := Id.run do
   let mut counted := #[]
-  let mut peeled := #[]
   for r in info.regions do
     let some spine := Spine.read? p r | continue
-    let unit := Thunk.mk fun _ => spine.unitTrip?
-    if allowPeeling && r.parent.isSome && (spine.limit matches .reg _) then
-      if let some used := StructuredLoop.increment? spine then
-        let row : StructuredLoop.Loop p := ⟨spine,used.down⟩
-        if let some trip := row.short? unit then
-          peeled := peeled.push (offer info trip.head (.lap (.peeled trip))
-            {scalar := {branches := 1}, entry := {branches := 1}, addedInstructions := trip.pcs.length})
-    if let some row := CountedAccess.Loop.ofSpine? spine stored r unit then
+    if let some row := CountedAccess.Loop.ofSpine? spine stored r then
       let reads := row.fields.length + (row.rows.map (·.reads.length)).getD 0 + row.windows.length
       let extra := if row.adjacent?.isSome then 1 else 0
       -- The two linear copies of a shifted lap fall through at its
       -- unconditional jumps. Charge the steps retained in each copy.
       let steps := if row.fieldPitches?.isSome then row.body.countP fun pc => p.code[pc]! matches .step ..
         else row.body.length
-      counted := counted.push (offer info row.head (.lap (.fitted row))
+      counted := counted.push (offer info row.head (.fitted row)
         {scalar := {branches := reads+1}, entry := {branches := reads+extra}, addedInstructions := (1+extra)*steps})
-  return (counted, peeled)
+  return counted
 
 /-- Price the operations, control transfers and cloned sites changed by each
     recipe. Unchanged scalar work cancels from the comparison. -/
@@ -130,9 +115,8 @@ def Recipes.plan (info : Info p) (facts : Array (Facts p)) (slots : Thunk (SlotT
     (proved : Nat → Bool) (stored : StoredWord.Plan p)
     (procedures : Thunk (Std.HashMap String CheckedProc) := Thunk.pure {}) : Recipes p stored := Id.run do
   let sites := info.cyclicPCs
-  if sites.isEmpty then return ⟨#[],#[]⟩
-  let (laps,peeled) := lapOffers p stored info
-  let mut offers := laps
+  if sites.isEmpty then return #[]
+  let mut offers := lapOffers p stored info
   for (row,index) in (Optimizer.loopVersions info facts slots proved).zipIdx do
     let elided := row.region.pcs.countP row.unchecked
     let tests := match row.guard with | .iteration g => g.owners.length+1 | .entry _ => 2
@@ -149,6 +133,6 @@ def Recipes.plan (info : Info p) (facts : Array (Facts p)) (slots : Thunk (SlotT
         if let some rewrite := cycles.rewrite? pc op yes no then
           offers := offers.push ⟨pc,.counterCycle rewrite,#[pc],
             {scalar := {arithmetic := 1}, addedInstructions := -1},0⟩
-  return ⟨offers,peeled⟩
+  return offers
 
 end Vive.Core.Loops

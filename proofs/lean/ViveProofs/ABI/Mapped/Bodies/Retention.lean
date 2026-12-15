@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Retention
-import ViveProofs.Renderer.Peeling.Writes
+import ViveProofs.Renderer.Effects.Writes
 import ViveProofs.Renderer.Slots
 
 namespace Vive.C.Mapped.Body
@@ -188,7 +188,7 @@ theorem unchanged {w : Function} {s : Cells} {b : Block} (hit : w.fetch label = 
   | fragment f =>
     obtain ⟨result,ran,done⟩ := Option.bind_eq_some.mp move_
     cases done
-    have frozen := ViveProofs.Renderer.Peeling.preserved (of_decide_eq_true h) ran
+    have frozen := ViveProofs.Renderer.Effects.preserved (of_decide_eq_true h) ran
     change recover s result.store i = s i
     unfold recover
     rw [frozen]

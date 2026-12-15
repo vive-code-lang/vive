@@ -19,21 +19,23 @@ structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit)
   definition : Definition u.definitions symbol
   certificate : Rules proc definition.worker
   helpers : WordHelper.Linked u.declarations definition.worker.helpers
+  resolved : Worker.resolve u.definitions symbol = some definition.worker
 
 def Image.withRules (img : Image p name symbol u rules) {other : CheckedProc → Worker → Type}
     (e : other img.proc img.definition.worker) : Image p name symbol u other :=
-  ⟨img.proc,img.selected,img.definition,e,img.helpers⟩
+  ⟨img.proc,img.selected,img.definition,e,img.helpers,img.resolved⟩
 
 def inspectWith {rules : CheckedProc → Worker → Type} (certify : ∀ q w, Result (rules q w))
     (p : Checked) (name symbol : String) (u : C.TranslationUnit) : Result (Image p name symbol u rules) := do
   match selected : p.findProc? name with
   | none => throw s!"missing worker '{name}'"
   | some q =>
-    let some d := Worker.locate symbol u.definitions
-      | throw s!"'{name}' has no complete definition in the scalar C grammar"
-    if links : WordHelper.Linked u.declarations d.worker.helpers then
-      return ⟨q,selected,d,← certify q d.worker,links⟩
-    throw s!"'{name}' requires a matching signed shift definition"
+    match found : Worker.locate symbol u.definitions with
+    | none => throw s!"'{name}' has no complete definition in the scalar C grammar"
+    | some d =>
+      if links : WordHelper.Linked u.declarations d.worker.helpers then
+        return ⟨q,selected,d,← certify q d.worker,links,by rw [Worker.resolve,found]; rfl⟩
+      throw s!"'{name}' requires a matching signed shift definition"
 
 def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) : Result (Image p name symbol u) :=
   inspectWith Workers.certify p name symbol u

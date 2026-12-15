@@ -45,7 +45,7 @@ theorem productZero (held : Timed (p.clock.mark .body) a s)
   · exact high (Motion.constant _) v ok
 
 theorem bounded (given : bounded? time w (.transfer f) = some m) (held : Timed time w.address s)
-    (typed : Peeling.Declared w s) (ran : f.exec w.address s = some out) : Motion.Stored w.address out.store m := by
+    (typed : Effects.Declared w s) (ran : f.exec w.address s = some out) : Motion.Stored w.address out.store m := by
   obtain ⟨⟨p,ok⟩,_,rfl⟩ := Option.map_eq_some'.mp given
   obtain ⟨rfl,limit,fit,dst,same⟩ := ok
   cases Block.transfer.inj same

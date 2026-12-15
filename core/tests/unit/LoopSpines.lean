@@ -1,7 +1,6 @@
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.CountedAccess
 import Vive.Core.Optimize.RepeatedStores
-import Vive.Core.Optimize.StructuredLoop.Plan
 
 open Vive.Core
 
@@ -24,18 +23,18 @@ private def fitted : Bool := Id.run do
   let p := row .lt (.reg 2)
   let #[region] := (Loops.discover p).regions | return false
   let some spine := Loops.Spine.read? p region | return false
-  let some selected := CountedAccess.Loop.ofSpine? spine (StoredWord.analyze p) region (Thunk.mk fun _ => spine.unitTrip?) | return false
+  let some selected := CountedAccess.Loop.ofSpine? spine (StoredWord.analyze p) region | return false
   return selected.first == 3 && selected.latch == 4 && selected.body == [3,8,1,7,4] &&
     selected.fields.map (·.need) == [.cursor 0 3 1, .cursor 1 3 1]
 
-private def structured : Bool := Id.run do
+private def fixed : Bool := Id.run do
   let p := row .lt (.lit 32)
   let #[region] := (Loops.discover p).regions | return false
   let some spine := Loops.Spine.read? p region | return false
-  return (StructuredLoop.increment? spine).isSome && spine.pcs == [3,8,1,7] && spine.first == 3 && spine.latch == 4
+  return spine.unitTrip?.isSome && spine.pcs == [3,8,1,7] && spine.first == 3 && spine.latch == 4
 
 #guard fitted
-#guard structured
+#guard fixed
 
 -- Refusal preserves the load destination. When both exits continue there,
 -- the loaded value prevents treating the destination as a stable cursor.

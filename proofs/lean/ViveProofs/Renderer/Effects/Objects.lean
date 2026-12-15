@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Program
-import ViveProofs.Renderer.Peeling.Transfer
+import ViveProofs.Renderer.Effects.Transfer
 
 /-! Every active object in a C worker has its declared storage type.
     Suspended callers retain the types of their borrowed cells across
     the complete nested invocation. -/
-namespace ViveProofs.Renderer.Peeling
+namespace ViveProofs.Renderer.Effects
 open Vive.C.Scalar
 open Program (Saved)
 variable {w : Worker} {cur : Exit} {stack : List Saved}
@@ -66,4 +66,4 @@ theorem run (start : Typed state) : Typed (Program.run xs n state ops resolver) 
     | returned | undefined => exact start
     | running => exact ih (step start)
 
-end ViveProofs.Renderer.Peeling
+end ViveProofs.Renderer.Effects

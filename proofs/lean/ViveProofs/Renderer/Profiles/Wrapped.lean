@@ -8,7 +8,7 @@ import Vive.C.Scalar.Foreign.Export
     identical. The private worker bodies may differ in their control
     or layout if they publish the same final status and caller store. -/
 namespace ViveProofs.Renderer.Profiles
-open Vive.C.Scalar Vive.C.Scalar.Profiles
+open Vive.C.Scalar Vive.C.Scalar.Motion
 variable {h c : Worker} {a : Adapter}
 
 def finish (a : Adapter) (i : Nat) (caller : Store) (x : Driver.Config σ) :=
@@ -53,10 +53,10 @@ theorem wrapper (p : FitsWrapper hs cs h c a args) :
       simpa [finish,Driver.run,Program.inUnit,entered] using eq
   · simp only [if_neg bound]
 
-theorem public_ {a b : Vive.C.Export} (u : Units spec a.unit.definitions b.unit.definitions)
+theorem public_ {a b : Vive.C.Export} (u : Definitions offer a.unit.definitions b.unit.definitions)
     (last : a.unit.definitions.getLast? = b.unit.definitions.getLast?)
     (fits : ∀ wrap, b.unit.definitions.getLast?.bind Parser.parseAdapter = some wrap →
-      ∀ h c, spec.Pair h c → FitsWrapper a.unit.definitions b.unit.definitions h c wrap args)
+      ∀ h c, Pair h c offer → FitsWrapper a.unit.definitions b.unit.definitions h c wrap args)
     (provider : Foreign.Service σ) :
     (∃ n, Foreign.runExport a provider args i caller n s = (.returned flag out,t)) ↔
       ∃ n, Foreign.runExport b provider args i caller n s = (.returned flag out,t) := by

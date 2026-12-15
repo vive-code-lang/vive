@@ -12,7 +12,7 @@ namespace Vive.Compiler.ValueABI.Rendered.Services
 open Core C.Scalar
 open Native.ScalarC.Hosted (catalog)
 open Compiler.Rendered.Hosted (Certified compose)
-open Compiler.Rendered.Profiles (Partner partner)
+open Compiler.Rendered.Motion (Partner partner)
 open Compiler.Rendered.Target (output)
 variable {src tgt : Checked} {root : String}
 
@@ -53,14 +53,12 @@ def read (src tgt : Checked) (root : String) (n k : Nat) (style : Bool) (action 
 
 structure Profiled (src tgt : Checked) (root : String) (n k : Nat) (style : Bool) (action : Result C.Export) where
   cold : Call src tgt root n k style (output false action)
-  other : Partner Motion.Combined.family action cold.product cold.wrapper cold.public_.adapter.target
-    cold.certified.chain.image.root.worker
+  other : Partner action cold.product cold.wrapper cold.public_.adapter.target
 
 def profiled (src tgt : Checked) (root : String) (n k : Nat) (style : Bool) (action : Result C.Export)
     (choices : List Optimization.Worker := []) : Result (Profiled src tgt root n k style action) := do
   let cold ← read src tgt root n k style (output false action) choices
-  let other ← partner Motion.Combined.family action cold.product cold.wrapper cold.public_.adapter.target
-    cold.certified.chain.image.root.worker
+  let other ← partner action cold.product cold.wrapper cold.public_.adapter.target
   return ⟨cold,other⟩
 
 end Vive.Compiler.ValueABI.Rendered.Services

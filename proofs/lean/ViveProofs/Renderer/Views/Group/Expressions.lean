@@ -64,14 +64,20 @@ theorem present (h : Storage vars.length m s c locs) [Named locs vars] (norm : C
 theorem compare_values (h : Storage vars.length m s c locs) [Named locs vars] (norm : C.Views.Normalized vars c) (ok : tested vars cmp a b e)
     (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok y) : C.Views.test (C.Views.lookup vars c) e = some (cmp.eval x y) := by
   unfold tested at ok
-  split at ok <;> try contradiction
-  obtain ⟨rfl,l,r⟩ := ok
-  have left := present h norm l lhs
-  have right := present h norm r rhs
-  cases cmp with
-  | eq => exact condition (left.equal right)
-  | lt => exact condition (left.lt right)
-  | le => exact condition (left.le right)
+  split at ok
+  · obtain ⟨rfl,l,r⟩ := ok
+    have left := present h norm l lhs
+    have right := present h norm r rhs
+    cases cmp with
+    | eq => exact condition (left.equal right)
+    | lt => exact condition (left.lt right)
+    | le => exact condition (left.le right)
+  · obtain ⟨rfl,same⟩ := ok
+    obtain ⟨_,l,rest⟩ := Option.bind_eq_some.mp same
+    obtain ⟨_,r,eq⟩ := Option.map_eq_some'.mp rest
+    rw [← eq]
+    exact condition (Words.short_test (h.arg lhs (operandSource l)) (h.arg rhs (operandSource r)))
+  · contradiction
 
 theorem converted {get : C.Scalar.Lookup} {x : UInt64} (term : Eval get e t x.toNat) :
     C.Views.value get e = some x := by

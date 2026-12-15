@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Peeling.Writes
+import ViveProofs.Renderer.Effects.Writes
 
 /-! C parameter transfer preserves the declared type of each object.
     A pointer lends its caller cell to the matching callee parameter.
     Its type is consequently preserved when the call returns. -/
-namespace ViveProofs.Renderer.Peeling
+namespace ViveProofs.Renderer.Effects
 open Vive.C.Scalar
 variable {site : Invocation} {formals : List Variable} {a : Actual} {formal : Variable} {parent fresh child : Store}
 
@@ -76,4 +76,4 @@ theorem returned (same : Corresponds site addr parent (kinds child)) :
   | none => simp [kinds,Invocation.restore,hit]
   | some j => simpa [kinds,Invocation.restore,hit] using same i j hit
 
-end ViveProofs.Renderer.Peeling
+end ViveProofs.Renderer.Effects

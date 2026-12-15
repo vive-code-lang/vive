@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Execution
-import Vive.C.Scalar.Peeling.Writes
+import Vive.C.Scalar.Effects.Writes
 
 /-! A completed block uses one of its syntactic successors. -/
-namespace ViveProofs.Renderer.Peeling
-open Vive.C.Scalar Vive.C.Scalar.Peeling
+namespace ViveProofs.Renderer.Effects
+open Vive.C.Scalar Vive.C.Scalar.Effects
 
 private theorem action {a : Action} (fired : a.exec addr k s ops = some out) :
     destination a = some out.label ∨ ∃ st, k st = some out := by
@@ -45,4 +45,4 @@ theorem edge {f : Fragment} (ran : f.exec addr s ops = some out) : out.label ∈
 theorem exit_edge (site : Invocation) (flag : Bool) : site.exit flag ∈ edges (.call site) := by
   cases flag <;> simp [edges,Invocation.exit]
 
-end ViveProofs.Renderer.Peeling
+end ViveProofs.Renderer.Effects

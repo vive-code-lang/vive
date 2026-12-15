@@ -2,7 +2,7 @@
 import Vive.C.Scalar.Ordered.Boundary
 import Vive.C.Scalar.Motion.Providers
 import Vive.C.Scalar.Motion.Known
-import Vive.C.Scalar.Peeling.Plan
+import Vive.C.Scalar.Effects.Writes
 
 /-! A profile correspondence proposes the source coordinate,
     available words and counted-loop phase for each physical label.
@@ -25,7 +25,7 @@ abbrev Plan.allowed (p : Plan) (pc : String) (b : Block) (next : String) :=
   p.possible next = true ∨ (p.need pc).rejects b next = true
 
 abbrev Plan.exits (p : Plan) (pc : String) (b : Block) :=
-  ∀ next ∈ Peeling.edges b, p.allowed pc b next
+  ∀ next ∈ Effects.edges b, p.allowed pc b next
 
 abbrev Plan.carries (p : Plan) (a : Address) (pc : String) (raw : Block) (next : String) :=
   Ordered.Carries a raw next (p.time pc) (p.time next)

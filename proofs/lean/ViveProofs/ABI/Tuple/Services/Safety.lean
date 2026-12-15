@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Tuple.Services.Profiles
-import ViveProofs.Renderer.Motion.Combined.Safety
+import ViveProofs.Renderer.Motion.Failure
 
 /-! Defined behavior under a provider that supplies every promised
     stage. Invalid output ranges refuse before a service request. -/
@@ -39,7 +39,7 @@ theorem safe (p : Paired c u) (host : Supplies (catalog src) (responses svc)) (o
     | running => intro no; cases no
     | undefined =>
       have steps := Renderer.Hosted.replay_prefix prog
-      have prev := Renderer.Motion.Combined.failed p.units hit (found c) (live w c) steps
+      have prev := Renderer.Motion.failed p.units hit (found c) (live w c) steps
       exact (Renderer.Hosted.defined c.certified (initial c w) host prev rfl).elim
     | returned flag work =>
       have done := Renderer.Hosted.run_of_replay prog

@@ -17,9 +17,9 @@ variable {svc : Service σ} {w : Words} {h : Worker} {u : Vive.C.TranslationUnit
 
 structure Paired (c : Call src tgt root n k style emitted) (u : Vive.C.TranslationUnit) : Prop where
   end_ : u.definitions.getLast? = some c.wrapper
-  units : Motion.Combined.Units u.definitions c.product.unit.definitions
+  units : Motion.Units u.definitions c.product.unit.definitions
 
-theorem Paired.refl : Paired c c.product.unit := ⟨c.last,Vive.C.Scalar.Profiles.reflexive _ _⟩
+theorem Paired.refl : Paired c c.product.unit := ⟨c.last,Vive.C.Scalar.Motion.reflexive _ _⟩
 
 theorem field (flag : Bool) : (adapter c).finish dst caller (.returned flag ((frame h (worker c)).cut s)) =
     (adapter c).finish dst caller (.returned flag s) := by
@@ -33,7 +33,7 @@ theorem logical (p : Paired c u) (resolve : Worker.resolve u.definitions (adapte
     Renderer.Hosted.Linked c.product.unit (adapter c).target (storage c w) host st ok dest final ↔
       ∃ store, (frame h (worker c)).cut store = dest ∧
         Foreign.Execution u.definitions host (At u (adapter c).target h (args w n)) st ok store final :=
-  Renderer.Motion.Combined.linked_iff p.units resolve (found c) (live w c)
+  Renderer.Motion.linked_iff p.units resolve (found c) (live w c)
 
 theorem paired (p : Paired c u) (ranges : DestinationsOK (adapter c) dst) :
     Replays c svc w dst caller st (fun fuel => Public u svc (args w n) dst caller fuel st) := by

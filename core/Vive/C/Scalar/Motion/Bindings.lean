@@ -24,7 +24,7 @@ def binding (w : Worker) (n : Need) : (b : Block) → Option {m // Binding w n b
 def recorded? (w : Worker) (n : Need) (b : Block) := (binding w n b).map Subtype.val
 
 abbrev Unwritten (w : Worker) (b : Block) (m : Memo) :=
-  ∀ x ∈ m.cells, Peeling.Stable w.address (w.address x) b
+  ∀ x ∈ m.cells, Effects.Stable w.address (w.address x) b
 
 private def incoming (edges : Requests Memo) (target : String) (sent : List Memo) :=
   match edges[target]? with
@@ -44,7 +44,7 @@ def bindings (w : Worker) (owner : String → Option String) (need : String → 
     let known := {old with saved := old.saved ++ prev}
     let held := prev.filter fun m => decide (Unwritten w b m)
     let sent := held ++ (derive pc b <|> recorded? w known b).toList
-    for q in Peeling.edges b do
+    for q in Effects.edges b do
       if owner q == some stem then edges := incoming edges q sent
   return edges
 

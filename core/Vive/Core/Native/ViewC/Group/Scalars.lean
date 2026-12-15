@@ -21,6 +21,8 @@ abbrev presented (vars : Vars) (a : Arg) (e : C.Scalar.Expr) :=
 
 def tested (vars : Vars) (cmp : Cmp) (a b : Arg) : C.Scalar.Expr → Prop
   | .binary op left right => op = ViewC.compare cmp ∧ presented vars a left ∧ presented vars b right
+  | e@(.cond ..) => cmp = .lt ∧
+      ((homes vars).arg a).bind (fun x => ((homes vars).arg b).map (ScalarC.Workers.shortTest x)) = some e
   | _ => False
 instance : Decidable (tested vars cmp a b e) := by unfold tested; split <;> infer_instance
 

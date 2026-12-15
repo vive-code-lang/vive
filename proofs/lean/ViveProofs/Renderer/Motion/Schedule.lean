@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Schedule
 import ViveProofs.Renderer.Ordered.Boundary
-import ViveProofs.Renderer.Peeling.Edges
+import ViveProofs.Renderer.Effects.Edges
 
 /-! An additional physical C block leaves the ordinary objects
     intact and reaches a proved label. It can initialize captured
@@ -49,7 +49,7 @@ theorem prepare (check : Stage p view.inner pc next xs) (edges : p.exits pc (.tr
     ∃ out, view.cut out.store = view.cut s ∧ Live p out.label view.inner out.store ∧
       (fragment xs next).exec view.inner s = some out := by
   obtain ⟨out,eq,⟨r,t⟩,run_⟩ := setup check hidden ⟨live.ready,live.time⟩
-  have reach := (edges _ (Peeling.edge run_)).resolve_right (feasible live.ready.2 run_)
+  have reach := (edges _ (Effects.edge run_)).resolve_right (feasible live.ready.2 run_)
   exact ⟨out,eq,⟨r,t,reach⟩,run_⟩
 
 end ViveProofs.Renderer.Motion

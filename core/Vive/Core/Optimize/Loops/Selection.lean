@@ -31,12 +31,12 @@ def Offer.scalarEdges? (o : Offer p stored) (info : Info p) : Option (Nat → Bo
   let latch := fun i : Nat => some (fun pc => pc == i)
   match o.implementation with
   | .copy site => latch site.loop.postTest
-  | .lap (.fitted loop) => latch loop.latch
+  | .fitted loop => latch loop.latch
   | .finiteFma row => latch row.back
   | .record _ plan => latch plan.back
   | .move _ | .repeatStore _ => info.scalarCycle? o.entry
   | .ordered _ | .lanes _ | .splitLanes _ | .callLanes .. | .affine _ |
-      .channels _ | .exchange _ | .lap (.peeled _) => some o.members.contains
+      .channels _ | .exchange _ => some o.members.contains
   | _ => none
 
 inductive Disposition where

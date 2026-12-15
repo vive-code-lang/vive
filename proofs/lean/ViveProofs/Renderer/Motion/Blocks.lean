@@ -25,7 +25,7 @@ inductive Blocks (p : Plan) (v : Scoped.View) (s : Store) : Block → Block → 
   | transfer {f g : Fragment} (pair : Flow p v (f.exec v.inner s) (g.exec v.outer (v.cut s))) :
       Blocks p v s (.transfer f) (.transfer g)
 
-theorem aligns (same : Align p h c pc raw dest) (typed : Peeling.Declared h s)
+theorem aligns (same : Align p h c pc raw dest) (typed : Effects.Declared h s)
     (ready : Live p pc h.address s) :
     Blocks p (Scoped.frame h c) s raw dest := by
   obtain ⟨eq,allowed,retained⟩ := same

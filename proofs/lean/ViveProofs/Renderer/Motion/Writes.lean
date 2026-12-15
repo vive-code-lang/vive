@@ -1,17 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Produced
 import ViveProofs.Renderer.Motion.Facts
-import ViveProofs.Renderer.Peeling.Writes
+import ViveProofs.Renderer.Effects.Writes
 
 /-! An assignment to a uint64_t cell establishes a canonical word.
     A write to a different object retains its entire contents. -/
 namespace ViveProofs.Renderer.Motion
 namespace Writes
 open Vive.C.Scalar Vive.C.Scalar.Motion
-open Vive.C.Scalar.Peeling (target writes destination)
+open Vive.C.Scalar.Effects (target writes destination)
 variable {a : Address} {i : Nat} {s t : State} {o : Object}
 
-abbrev Kind (s : Store) (i : Nat) := Peeling.kinds s i = some .u64
+abbrev Kind (s : Store) (i : Nat) := Effects.kinds s i = some .u64
 abbrev Known (s : Store) (i : Nat) := ∃ n, s i = some (cell n)
 
 abbrev Effect (pos : Option Nat) (i : Nat) (s t : Store) :=
@@ -31,7 +31,7 @@ theorem assigned (typed : Kind s.store i) (ran : s.write a o val = some t) :
     by_cases own : a p = i
     · subst i
       change s.store (a p) = some c at old
-      have tag : c.ty = .u64 := by simpa [Kind,Peeling.kinds,old] using typed
+      have tag : c.ty = .u64 := by simpa [Kind,Effects.kinds,old] using typed
       exact .inl ⟨rfl,by simp [cell,put,tag,u64_convert]⟩
     · exact .inr ⟨by simp [target,own],by simp [put,own]⟩
 
@@ -48,7 +48,7 @@ structure Next (a : Address) (i : Nat) (label : String) (op : Action) (xs : List
 
 private theorem posted (h : Known store i) : Next a i label op xs store := by
   obtain ⟨v,read⟩ := h
-  exact ⟨⟨by simp [Kind,Peeling.kinds,read,cell],.inl ⟨v,read⟩⟩,fun _ => ⟨v,read⟩⟩
+  exact ⟨⟨by simp [Kind,Effects.kinds,read,cell],.inl ⟨v,read⟩⟩,fun _ => ⟨v,read⟩⟩
 
 theorem transit (start : Eligible a i label (op::xs) src) (effect : Effect (writes a op) i src dst) :
     Next a i label op xs dst := by
@@ -58,7 +58,7 @@ theorem transit (start : Eligible a i label (op::xs) src) (effect : Effect (writ
   · exact posted ⟨value,eq.trans here⟩
   simp only [writesBefore,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,bne_iff_ne] at future
   obtain ⟨different,later⟩ := future.resolve_left other
-  exact ⟨⟨by simpa only [Kind,Peeling.kinds,eq] using start.1,.inr later⟩,fun e => (different e).elim⟩
+  exact ⟨⟨by simpa only [Kind,Effects.kinds,eq] using start.1,.inr later⟩,fun e => (different e).elim⟩
 
 theorem stays (start : Eligible a i label (op::xs) src) (h : writes a op = none) : Next a i label op xs src :=
   transit start (.inr ⟨by simp [h],rfl⟩)

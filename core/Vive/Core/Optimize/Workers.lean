@@ -42,7 +42,7 @@ private def Frame.select (e : Frame) (effects : EffectPlan) (tables : LinearByte
       if s.ty == .word && !byValue.contains i then some i else none
     let records := if e.recordFields.isEmpty then
       Loops.Observed.recordOffers outputs e.proc e.loops.info e.storedWords else #[]
-    let extras := Loops.Worker.offers e.loops.info (records ++ e.loops.peeled) folds (if variant == .finite then e.finiteRow else none)
+    let extras := Loops.Worker.offers e.loops.info records folds (if variant == .finite then e.finiteRow else none)
     let selected : SelectedFrame e.proc e.storedWords := ⟨variant,e.profileSelections (candidates ++ extras) variant⟩
     if variant != .finite || selected.uses .finiteFma then bodies := selected :: bodies
   let finiteRow := e.finiteRow.filter fun r => bodies.any (·.uses .finiteFma r.head)

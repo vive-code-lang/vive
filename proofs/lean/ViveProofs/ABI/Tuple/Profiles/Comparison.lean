@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Tuple.Profiles.Publication
-import ViveProofs.Renderer.Motion.Combined.Called
+import ViveProofs.Renderer.Motion.Called
 import ViveProofs.ABI.Tuple.Image
 
 /-! The private slots introduced by a fast loop can be forgotten
@@ -30,14 +30,13 @@ theorem preserved (calls : a.Calls c) : a.fields ((frame h c).cut s) = a.fields 
   have visible := Renderer.Scoped.parameter (h := h) (c := c) i (List.getElem?_eq_some_iff.mp slot).1
   simp only [Scoped.View.cut,Scoped.clip,visible,↓reduceIte]
 
-variable (u : Motion.Combined.Units hs cs) (hot : Worker.resolve hs a.target = some h)
+variable (u : Motion.Units hs cs) (hot : Worker.resolve hs a.target = some h)
   (cold : Worker.resolve cs a.target = some c) (calls : a.Calls c)
 include u hot cold calls
 
 theorem valid : a.Calls h := by
   obtain ⟨pair⟩ := Renderer.Profiles.paired u hot cold
-  obtain ⟨m,⟨p⟩,⟨v⟩⟩ := Motion.Combined.worker pair
-  rwa [TupleAdapter.Calls,p.named,p.extends_.1,v.named,v.params]
+  rwa [TupleAdapter.Calls,pair.named,pair.extends_.1]
 
 theorem comparison (arity : a.inputs.length = n) :
     Agreement (fun k => a.invoke h (args values n) dst caller k hs) (fun k => a.invoke c (args values n) dst caller k cs) := by
@@ -46,10 +45,10 @@ theorem comparison (arity : a.inputs.length = n) :
   constructor
   · intro b out
     simpa only [machine,Program.invoke,Program.start,hot,cold] using
-      Renderer.Motion.Combined.called_iff (ok := b) (dest := out) u hot cold inputs
+      Renderer.Motion.called_iff (ok := b) (dest := out) u hot cold inputs
   · intro ok k
     have safe : ∀ k, Program.invoke cs a.target k (c.storage (args values n)) ≠ .undefined := by
       simpa only [machine,Program.invoke,Program.start,cold] using ok
-    simpa only [machine,Program.invoke,Program.start,hot] using Renderer.Motion.Combined.no_undefined (n := k) u hot cold inputs safe
+    simpa only [machine,Program.invoke,Program.start,hot] using Renderer.Motion.no_undefined (n := k) u hot cold inputs safe
 
 end ViveProofs.ABI.Tuple.Profiles

@@ -20,7 +20,7 @@ theorem begin_ (units : Units xs ys) (hot : Worker.resolve xs sym = some h) (col
   obtain ⟨p⟩ := Profiles.paired units hot cold
   refine ⟨initial p hot cold (arguments p init),?_⟩
   rw [Program.start,hot]
-  exact Peeling.fresh h vals
+  exact Effects.fresh h vals
 
 theorem called_iff (units : Units xs ys) (hot : Worker.resolve xs sym = some h) (cold : Worker.resolve ys sym = some c)
     (init : Inputs c vals) :

@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Execution
-import Vive.C.Scalar.Peeling.Writes
+import Vive.C.Scalar.Effects.Writes
 
 /-! An executed fragment preserves each object's storage type, and
     leaves the complete cell intact outside its set of write targets. -/
-namespace ViveProofs.Renderer.Peeling
-open Vive.C.Scalar Vive.C.Scalar.Peeling
+namespace ViveProofs.Renderer.Effects
+open Vive.C.Scalar Vive.C.Scalar.Effects
 
 def kinds (s : Store) (i : Nat) := (s i).map Cell.ty
 
@@ -88,4 +88,4 @@ theorem preserved {f : Fragment} (code : Stable addr i (.transfer f)) (ran : f.e
     out.store i = s i :=
   (effects (p := fun j => j ≠ i) (fun a h _ w eq => code a h (eq ▸ w)) ran).keeps i (fun neq => neq rfl)
 
-end ViveProofs.Renderer.Peeling
+end ViveProofs.Renderer.Effects

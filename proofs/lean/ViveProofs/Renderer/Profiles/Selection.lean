@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Profiles
+import Vive.Compiler.Rendered.Motion
 import ViveProofs.Renderer.Target.Workers
 import ViveProofs.Renderer.Profiles.Unit
 
@@ -7,8 +7,8 @@ import ViveProofs.Renderer.Profiles.Unit
     definitions are related to the ordinary unit under either flag. -/
 namespace ViveProofs.Renderer.Profiles
 open Vive.C.Scalar Vive.C.Scalar.Preprocessor
-open Vive.Compiler.Rendered.Profiles (Selected)
-variable (c : Selected strategy action proof) (macros : Macros)
+open Vive.Compiler.Rendered.Motion (Selected)
+variable (c : Selected action proof) (macros : Macros)
 
 def choice := if speed macros then c.hot else c.unit
 
@@ -18,10 +18,10 @@ theorem active : Vive.C.Scalar.Preprocessor.active macros c.original = some (cho
   · exact Target.active_unit flag c.picked
   · exact Target.active_unit flag c.active
 
-theorem units : Vive.C.Scalar.Profiles.Units (strategy (choice c macros).definitions) (choice c macros).definitions c.unit.definitions := by
+theorem units : Vive.C.Scalar.Motion.Units (choice c macros).definitions c.unit.definitions := by
   unfold choice
   cases speed macros
-  · exact Vive.C.Scalar.Profiles.reflexive _ _
+  · exact Vive.C.Scalar.Motion.reflexive _ _
   · exact c.paired
 
 abbrev WorkerAt (symbol : String) (w : Worker) := Worker.resolve (choice c macros).definitions symbol = some w

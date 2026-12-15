@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Products
-import Vive.Compiler.Coverage.Profiles
+import Vive.Compiler.Rendered.Motion
 import Vive.Compiler.Coverage.Tuple
 import Vive.Compiler.Coverage.WordServices
 import Vive.Compiler.Coverage.RenderedAggregates
@@ -14,15 +14,14 @@ namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode)
 
-private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artifact p name action mode.family) (method : Option Variant) : Value :=
+private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artifact p name action mode.family) (paired := false) : Value :=
   let fused := mode.width > 1
-  let guarantee := if !fused && checked.path.isDirect && method.isNone then
+  let guarantee := if !fused && checked.path.isDirect && !paired then
       "On valid inputs the C function and the selected Reference graph agree at every worker block budget"
     else
       "On valid inputs the C function and selected Reference graph have the same terminating statuses and result bits"
-  let thms := match method with
-    | some v => v.wrapperClaims
-    | none => if fused then ["ViveProofs.Exports.preflight_correct","ViveProofs.Exports.behavior_within","ViveProofs.Exports.Artifact.within_iff"] else
+  let thms := if paired then ["ViveProofs.Exports.Motion.source_iff","ViveProofs.Exports.Motion.returns"]
+    else if fused then ["ViveProofs.Exports.preflight_correct","ViveProofs.Exports.behavior_within","ViveProofs.Exports.Artifact.within_iff"] else
       ["ViveProofs.Exports.preflight_correct", "ViveProofs.Exports.behavior", "ViveProofs.Exports.answers_iff"]
   let cost := if fused then [s!"On valid inputs a worker budget of n agrees with a typed graph budget between n and {mode.width}n"] else []
   let b := proved thms
@@ -34,7 +33,7 @@ private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artif
      "32-bit C int, exact-width two's-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
      "Synchronous scalar calls, separate pointer objects, no pointer escape and sufficient call-stack space",
      "The C toolchain implements the modeled operations, headers, macros and function attributes"]
-  let comparison := workerComparison mode (if method.isSome then "target profiles" else if checked.path.isDirect then "direct" else "optimized")
+  let comparison := workerComparison mode (if paired then "target profiles" else if checked.path.isDirect then "direct" else "optimized")
   let report := withField b "comparison" (encode comparison)
   counted report [("blocks", encode checked.call.image.certificate.blockCount),
     ("workers", encode checked.call.image.certificate.workerCount),
@@ -70,14 +69,14 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : Typing.Che
   let code := units.external.get
   if code.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
     if let .ok cold := Rendered.readArtifact graph d.name (Rendered.Target.output false code) plan.graph types plan.choices then
-      if let some method := Variant.find? (fun strategy => (Rendered.Profiles.second strategy cold).isOk) then
-        return publicReport .single cold (some method)
+      if (Rendered.Motion.second cold).isOk then
+        return publicReport .single cold true
   match Rendered.readArtifact graph d.name code plan.graph types plan.choices with
-  | .ok checked => return publicReport .single checked none
+  | .ok checked => return publicReport .single checked
   | .error why =>
     if let some mode := Rendered.Groups.Mode.fused? (plan.graph.get.toOption.getD graph) then
       if let .ok checked := Rendered.readArtifact graph d.name code plan.graph types plan.choices mode then
-        return publicReport mode checked none
+        return publicReport mode checked
     if RenderedFloating.Group.repeats graph then
       if let some result := mixed.get then return result
     return unsupported graph d.name none why

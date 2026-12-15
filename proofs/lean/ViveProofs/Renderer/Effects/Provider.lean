@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Foreign.Program
-import ViveProofs.Renderer.Peeling.Objects
+import ViveProofs.Renderer.Effects.Objects
 
 /-! The outputs of a foreign provider are staged into live word
     objects. A valid publication and the subsequent return preserve
     the types in the suspended caller's storage. -/
-namespace ViveProofs.Renderer.Peeling
+namespace ViveProofs.Renderer.Effects
 open Vive.C.Scalar
 open Vive.C.Scalar.Foreign (Handler Query Reply)
 variable {h : Handler} {q : Query} {w : Worker} {cur : Exit} {read : Worker.Resolver}
@@ -79,4 +79,4 @@ theorem replay (start : Typed state.1) : Typed (Foreign.run xs host n state read
     | returned | undefined => exact start
     | running w e parents => exact ih (served _ (ready start))
 
-end ViveProofs.Renderer.Peeling
+end ViveProofs.Renderer.Effects

@@ -3,7 +3,7 @@ import Vive.C.Scalar.Motion.Schedule
 import Vive.C.Scalar.Motion.Bindings
 import Vive.C.Scalar.Ordered.Product
 import Vive.C.Scalar.Motion.Alternates
-import Vive.C.Scalar.Peeling.Plan
+import Vive.C.Scalar.Worker.Labels
 import Vive.C.Scalar.Scope.Frames
 
 /-! The ordinary control point for a motion block and the facts
@@ -31,12 +31,12 @@ abbrev Established (time : Option Ordered.Mark) (w : Worker) (b : Block) (n : Ne
   Copied w b n m ∨ Renews w.address b n m ∨ recorded? w n b = some m ∨ Ordered.bounded? time w b = some m
 
 abbrev Retains (p : Plan) (pc : String) (w : Worker) (n d : Need) (raw : Block) (label : String) :=
-  (∀ key ∈ p.keys, Peeling.Stable w.address (w.address key) raw) ∧
+  (∀ key ∈ p.keys, Effects.Stable w.address (w.address key) raw) ∧
   (∀ m ∈ d.saved, (m ∈ n.saved ∧ (Unwritten w raw m ∨ (restored? n raw).isSome)) ∨ Established (p.time pc) w raw n m) ∧
-  (∀ x ∈ d.inputs, defines p.offer w raw label x ∨ x ∈ n.inputs ∧ Peeling.Stable w.address (w.address x) raw)
+  (∀ x ∈ d.inputs, defines p.offer w raw label x ∨ x ∈ n.inputs ∧ Effects.Stable w.address (w.address x) raw)
 
 abbrev Plan.keeps (p : Plan) (w : Worker) (pc : String) (raw : Block) :=
-  ∀ label ∈ Peeling.edges raw, Retains p pc w (p.need pc) (p.need label) raw label ∧ p.carries w.address pc raw label ∧ p.allowed pc raw label
+  ∀ label ∈ Effects.edges raw, Retains p pc w (p.need pc) (p.need label) raw label ∧ p.carries w.address pc raw label ∧ p.allowed pc raw label
 
 def Plan.current (p : Plan) (pc : String) (dest : Block) : Block → Block
   | .transfer f => .transfer ((p.need pc).checked dest (Ordered.restoreTest (p.time pc) f))
@@ -44,7 +44,7 @@ def Plan.current (p : Plan) (pc : String) (dest : Block) : Block → Block
 
 abbrev Align (p : Plan) (h c : Worker) (pc : String) (raw dest : Block) :=
   let e := (p.need pc).block dest (p.current pc dest raw)
-  Peeling.moved p.label e = Peeling.moved id dest ∧ (Scoped.frame h c).Contains e ∧ p.keeps h pc raw
+  (Control.Layout.mapped p.label).block e = (Control.Layout.mapped id).block dest ∧ (Scoped.frame h c).Contains e ∧ p.keeps h pc raw
 
 def Plan.follows (p : Plan) (hot cold : Worker) (dest : Block) (next : String) :=
   match hot.fetch next with
@@ -54,7 +54,7 @@ def Plan.follows (p : Plan) (hot cold : Worker) (dest : Block) (next : String) :
 instance : Decidable (Plan.follows p h c dest next) := by unfold Plan.follows; split <;> infer_instance
 
 abbrev Follows (p : Plan) (hot cold : Worker) (dest : Block) (f : Fragment) :=
-  ∀ next ∈ Peeling.edges (.transfer f), p.follows hot cold dest next
+  ∀ next ∈ Effects.edges (.transfer f), p.follows hot cold dest next
 
 inductive Point (p : Plan) (hot cold : Worker) (pc : String) (dest : Block) : Block → Prop where
   | dead (unreachable : p.possible pc = false) : Point p hot cold pc dest raw

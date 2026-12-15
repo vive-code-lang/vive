@@ -3,7 +3,7 @@ import Vive.C.Scalar.Invocation
 
 /-! The outer scalar cells that an instruction can modify. A temporary
     lives in the compound statement and disappears after its transfer. -/
-namespace Vive.C.Scalar.Peeling
+namespace Vive.C.Scalar.Effects
 
 def target (addr : Address) : Object → Option Nat
   | .temp _ => none
@@ -29,4 +29,4 @@ def edges : Block → List String
   | .call site => [site.yes,site.no]
   | .transfer f => f.next :: f.body.filterMap destination
 
-end Vive.C.Scalar.Peeling
+end Vive.C.Scalar.Effects

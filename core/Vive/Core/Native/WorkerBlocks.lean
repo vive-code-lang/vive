@@ -12,7 +12,7 @@ import Vive.Core.Native.LoopOrdered
 import Vive.Core.Native.RecordValidation
 import Vive.Core.Native.RepeatedLanes
 import Vive.Core.Native.Scan
-import Vive.Core.Native.StructuredLoop
+import Vive.Core.Native.CountedLoop
 import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.Loops.Columns
 import Vive.Core.Optimize.ShiftRuns
@@ -133,7 +133,7 @@ private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.pro
     let gate := label (versionGate v e.proc.code.size)
     let inside := fun pc => pc == v.header || v.region.contains pc
     return {b with versions := b.versions.push v, gates := b.gates.insert (label v.header) (gate,inside)}
-  | .lap (.fitted l) => return {b with counted := b.counted.push l}
+  | .fitted l => return {b with counted := b.counted.push l}
   | _ => return b
 
 private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (cleanups : List (List Nat))
@@ -209,7 +209,7 @@ private def BlockPlan.withEntry {e : Emitter} (b : BlockPlan e) (i : Nat)
   | some (.move loop) => return run (e.byteMove loop)
   | some (.copy site) => return before (e.boundedCopy site)
   | some (.repeatStore loop) => return run (e.repeatedStore loop)
-  | some (.lap (.fitted loop)) => return before (e.countedGate loop)
+  | some (.fitted loop) => return before (e.countedGate loop)
   | some (.finiteFma row) => return before (e.finiteLoop row)
   | some (.record words plan) => return before (Statement.text (e.recordGate words plan))
   | some (.callLanes cases) =>
@@ -219,7 +219,6 @@ private def BlockPlan.withEntry {e : Emitter} (b : BlockPlan e) (i : Nat)
     return before (LoopLanes.renderSplit e split (b.choice.minimumTrips i))
   | some (.channels plan) => return before (ChannelLoop.render e plan)
   | some (.affine plan) => return gate (← affineLoop e plan original b.cleanups)
-  | some (.lap (.peeled trip)) => return before (← e.shortLap b.cleanups b.mode trip)
   | _ =>
     if let some rows := b.rowGates[i]? then
       return Statement.mark (b.enter none (label i)) ++ " " ++ rows ++ original

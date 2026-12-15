@@ -18,7 +18,7 @@ theorem fits (u : Units hs cs) (p : Pair h c (providers hs)) (range : Carried a 
   have start : Profiles.Driver.Together (Coupled (providers hs) (frame h c)) (entered c args,s) (entered h args,s) := by
     unfold entered
     rw [←Scoped.allocation p.extends_]
-    exact ⟨⟨frames p .empty (allocated p valid),Peeling.fresh h args⟩,rfl⟩
+    exact ⟨⟨frames p .empty (allocated p valid),Effects.fresh h args⟩,rfl⟩
   rw [Profiles.complete,Profiles.complete]
   constructor
   · rintro ⟨flag,store,run_,wrote⟩

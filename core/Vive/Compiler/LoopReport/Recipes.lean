@@ -225,7 +225,7 @@ def describe (admitted : Bool) (slots : Array Slot) (o : Offer p stored) : Repor
         g.owners.map fun owner => s!"{slot g.index} < extent({slot owner})")
     | .entry g => return recipe "entry bounds version" [
         s!"{slot g.index} <= {arg g.limit}", s!"{arg g.limit} < extent({slot g.owner})"]
-  | .lap (.fitted v) =>
+  | .fitted v =>
     let bound := arg v.limit
     let remaining := s!"({bound} - {slot v.index})"
     let needs := v.needs.flatMap fun need => match need with
@@ -240,8 +240,6 @@ def describe (admitted : Bool) (slots : Array Slot) (o : Offer p stored) : Repor
       let cap := match need.capacity with | .bytes i => s!"extent({slot i})" | .word a => arg a
       s!"{bound} <= {cap} / {need.stride}"
     return recipe "counted accesses" (s!"{slot v.index} < {bound}" :: needs ++ rows)
-  | .lap (.peeled v) =>
-    return recipe "two-lap version" [s!"{slot v.index} < {arg v.limit}",s!"{arg v.limit} - {slot v.index} <= 2"]
   | .counterCycle _ => return recipe o.kind.name []
   | _ => return {label := o.kind.name}
 

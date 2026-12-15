@@ -58,8 +58,7 @@ def LoopPlanCases.affine (file : String) : IO Unit := do
   let tags ← IO.ofExcept (g.procedure "tag_digest")
   let ranged := (Loops.discover tags).regions.any fun region => Id.run do
     let some spine := Loops.Spine.read? tags region | return false
-    let some loop := CountedAccess.Loop.ofSpine? spine (StoredWord.analyze tags) region
-      (Thunk.mk fun _ => spine.unitTrip?) | return false
+    let some loop := CountedAccess.Loop.ofSpine? spine (StoredWord.analyze tags) region | return false
     return loop.needs.any (fun n => n matches .product _ 4 _ (.lit 4))
   unless ranged do throw (IO.userError "missing runtime bound on the tag table")
   let p ← IO.ofExcept (g.procedure "shifted_pair")

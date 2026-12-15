@@ -205,7 +205,7 @@ run_cmd
     if (Vive.Compiler.Rendered.Hosted.readArtifact selected.graph name (.ok {c.product with unit})
         (Thunk.pure (.ok c.target))).isOk then throwError "unresolved provider declaration"
 
--- The dynamic inner loop has a target-specific peeled entry on speed builds.
+-- Both nested loop bounds use the original sequence of comparisons.
 private def nested := "pub proc accumulate in limit:word result?:word ok = result err =
   locals index:word lap:word
   set result 1
@@ -230,21 +230,20 @@ run_cmd
   let t ← IO.ofExcept (Surface.certify files "accumulate")
   let req : Exports.Request := {symbol := "vive_accumulate"}
   let issued := req.emit t.input "accumulate"
-  let c ← IO.ofExcept (Exports.Peeling.certify t.selected req)
+  let c ← IO.ofExcept (Exports.Motion.certify t.selected req)
   let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
-  for optimizeSize in [false,true] do
-    let macros := fun key => key == "__OPTIMIZE__" || (optimizeSize && key == "__OPTIMIZE_SIZE__")
-    for n in [0,1,2,3,11] do
-      let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
-      let expected := fold (fold (fold 1))
-      let .returned true out := Exports.Peeling.call c macros [n] 0 caller 500
-        | throwError "missing nested loop result"
-      unless Exports.hostResult 0 true out == some expected do throwError "incorrect nested loop result"
+  let macros := fun _ : String => false
+  for n in [0,1,2,3,11] do
+    let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
+    let expected := fold (fold (fold 1))
+    let .returned true out := Exports.Motion.call c macros [n] 0 caller 500
+      | throwError "missing nested loop result"
+    unless Exports.hostResult 0 true out == some expected do throwError "incorrect nested loop result"
   let raw ← IO.ofExcept issued
-  let wrong := raw.unit.definitions.map (·.replace "> UINT64_C(2)" "> UINT64_C(3)")
+  let wrong := raw.unit.definitions.map (·.replace "< UINT64_C(2) :" "< UINT64_C(1) :")
   let edited := {raw with unit := {raw.unit with definitions := wrong}}
-  if (Vive.Compiler.Rendered.Peeling.readArtifact t.selected.graph "accumulate" (.ok edited)
-      (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
+  if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "accumulate" (.ok edited)
+      (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing second iteration"
 
 private def hoist := "pub proc mix in seed:word limit:word result?:word ok = result err =
   locals lap:word i:word index:word scaled:word base:word high:word mask:word sample:word
@@ -289,8 +288,8 @@ run_cmd
   let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
   let seed := UInt64.ofNat (2^64-4)
   let mask := ((seed ^^^ 131072) >>> 17) ^^^ seed
-  for fast in [true,false] do
-    let macros := fun key => fast && key == "__OPTIMIZE__"
+  for (optimized,size) in [(false,false),(true,false),(true,true),(false,true)] do
+    let macros := fun key => (optimized && key == "__OPTIMIZE__") || (size && key == "__OPTIMIZE_SIZE__")
     for n in [0,1,8] do
       let first := (List.range n).foldl (fun total i => (total ^^^ mask ^^^ ((seed + i.toUInt64*5) * 8)) * 29) 1
       let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v

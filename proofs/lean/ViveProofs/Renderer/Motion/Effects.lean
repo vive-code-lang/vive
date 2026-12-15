@@ -54,7 +54,7 @@ private theorem openFrame (p : Pair h c (providers xs)) (kids : Pair lh lc (prov
   cases got : site.enter lh.params (lh.storage []) h.address store with
   | none => exact .undefined
   | some child =>
-    have arity : site.args.length = lc.params.length := by rw [(Peeling.transfer got).arity,kids.extends_.1]
+    have arity : site.args.length = lc.params.length := by rw [(Effects.transfer got).arity,kids.extends_.1]
     have shared : Shared (frame lh lc) site := fun i hi => Scoped.parameter i (arity ▸ hi)
     have keep (ok_ : Bool) (t : Store) := ok ok_ t (by rw [p.providers]; exact supplies_worker hot)
     exact frames kids (.waiting p args shared keep parents) (received kids got)
