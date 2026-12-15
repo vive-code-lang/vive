@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Machine.Image
 import ViveProofs.Renderer.Objects.Step
+import ViveProofs.Renderer.Objects.Group.Singles
 
 namespace ViveProofs.Renderer.Objects
 open Vive Core Reference Native ObjectC.Machine
@@ -13,16 +14,22 @@ private theorem plainAllowed : plain ctx (.step op y n) b → Views.atom op := b
 
 theorem allowed (rule : Rule q pc ctx (.step op y n) b) : Views.atom op := by
   cases rule with
-  | load | object | integer | decided => rfl
+  | object | integer | decided => rfl
   | assign _ _ _ _ kind => rcases kind with rfl | rfl <;> rfl
   | compute w _ _ => rw [←w.same]; cases w.formula <;> rfl
   | plain h => exact plainAllowed h
 
-private theorem selected {pc : Nat} (b : Instructions q rs w) (fetch : q.code[pc]? = some (.step op y n)) : Views.atom op := by
-  obtain ⟨_,_,rule⟩ := b.site fetch
-  exact allowed rule
+theorem activeClause (rule : Clause p q pc ctx (.step op y n) b) : Views.atom op := by
+  cases rule with
+  | ordinary ok => exact allowed ok
+  | divides => rfl
+  | single _ _ pass => exact Group.supported pass
 
-private theorem single (named : p.findProc? root = some proc) (fit : Instructions proc p.records w) (here : Core.Typing.Reached p root notes q pc) : q = proc := by
+private theorem selected {pc : Nat} (b : Instructions q p w) (fetch : q.code[pc]? = some (.step op y n)) : Views.atom op := by
+  obtain ⟨_,_,rule⟩ := b.site fetch
+  exact activeClause rule
+
+private theorem single (named : p.findProc? root = some proc) (fit : Instructions proc p w) (here : Core.Typing.Reached p root notes q pc) : q = proc := by
   induction here with
   | enter found => exact Option.some.inj (found.symm.trans named)
   | next _ _ _ ih => exact ih
@@ -31,7 +38,7 @@ private theorem single (named : p.findProc? root = some proc) (fit : Instruction
     have := selected fit site
     contradiction
 
-theorem dispatch (named : p.findProc? root = some proc) (fit : Instructions proc p.records w) : Dispatch p root notes := by
+theorem dispatch (named : p.findProc? root = some proc) (fit : Instructions proc p w) : Dispatch p root notes := by
   constructor
   intro q pc nm ts ids ws y n callee reach site
   rw [single named fit reach.reached] at site

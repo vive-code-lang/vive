@@ -108,7 +108,7 @@ structure Image (p : Checked) (root symbol : String) (u : C.TranslationUnit) whe
   declared : declarations proc worker.code
   relative : worker.code.relative
   entry : Prepared p.byteData (scope proc p.records worker.code) proc (worker.locals (regions proc))
-  code : Instructions proc p.records worker.code
+  code : Instructions proc p worker.code
 
 def inspect [DecidableEq ByteSource] (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Option (Image p root symbol u) := do
   match named : p.findProc? root, parsed : Initialized.find u symbol with
@@ -116,7 +116,7 @@ def inspect [DecidableEq ByteSource] (p : Checked) (root symbol : String) (u : C
     if h : w.code.worker.entry = C.label 0 ∧ q.decl.args.length = w.code.worker.params.length ∧
         q.decl.nativeLeaf.isNone ∧ declarations q w.code ∧ w.code.relative ∧
         Prepared p.byteData (scope q p.records w.code) q (w.locals (regions q)) then
-      let fits ← (instructions q p.records w.code).toOption
+      let fits ← (instructions named w.code).toOption
       return ⟨q,named,w,parsed,h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2.1,h.2.2.2.2.2,fits.down⟩
     else none
   | _,_ => none

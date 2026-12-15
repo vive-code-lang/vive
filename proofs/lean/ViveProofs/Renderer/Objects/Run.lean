@@ -20,7 +20,7 @@ def Outcome (p : Checked) (q : CheckedProc) (policy : RunPolicy) (w : Code) (bas
   | .returned ok c heap => ∃ s m, (∀ more, result more = .ok (.returned ok s,m)) ∧ heap = m.regions ∧
       Typed.Parameters p.records q.decl (q.decl.liveOnExit ok) s ∧ Match (scope q p.records w) base m s c
 
-theorem simulate (fit : Instructions q p.records w) (typed : Core.Typing.WellTyped p root notes)
+theorem simulate (fit : Instructions q p w) (typed : Core.Typing.WellTyped p root notes)
     (call : Typed.Dispatch p root notes) (here : Typed.Active p root notes policy q start pc s)
     (trace : Reference.History p policy q start pc s) (store : Match (scope q p.records w) base m s c) (fuel : Nat) :
     Outcome p q policy w base (fun k => Reference.Machine.exec p policy (fuel+k) ⟨q,pc,s⟩ [] m)
@@ -42,7 +42,7 @@ theorem simulate (fit : Instructions q p.records w) (typed : Core.Typing.WellTyp
 /-- While the target is running, its location, live cells and heap
     describe the state at exactly the same instruction count in the
     reference machine. -/
-theorem running (fit : Instructions q p.records w) (typed : Core.Typing.WellTyped p root notes)
+theorem running (fit : Instructions q p w) (typed : Core.Typing.WellTyped p root notes)
     (call : Typed.Dispatch p root notes) (here : Typed.Active p root notes policy q start pc s)
     (trace : Reference.History p policy q start pc s) (store : Match (scope q p.records w) base m s c)
     (ran : C.Objects.Machine.execute w base fuel ⟨C.label pc,c,m.regions⟩ = .running f) :

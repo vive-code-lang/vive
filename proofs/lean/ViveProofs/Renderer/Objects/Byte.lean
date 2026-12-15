@@ -2,7 +2,6 @@
 import Vive.Core.Native.ObjectC.Machine.Mixed
 import Vive.Core.Native.ObjectC.Machine.Object
 import Vive.Core.Native.ObjectC.Machine.Rules
-import Vive.Core.Difference.Reference
 import ViveProofs.Renderer.Views.ByteSteps
 
 namespace ViveProofs.Renderer.Objects
@@ -10,25 +9,6 @@ open Vive Core Reference Native ObjectC.Machine
 open C.Objects.Machine (Block possible loadByte)
 open Reference.Library.Bytes.Access (Probe)
 variable {ctx : Scope} {c : Cells} {s : Slots} {m : Memory}
-
-private theorem length (view : readByteView s src = .ok v) : readLength s src = .ok v.length := by
-  obtain ⟨val,live,ok⟩ := Result.bind_ok view
-  cases val <;> cases ok
-  simp [readLength,live,bind,Except.bind,pure,Except.pure]
-
-theorem within (history : Reference.History p policy q start pc s) (plan : GapPlan.Plan q)
-    (gap : plan.proves (.indexed pc src idx 1)) (get : readByteView s src = .ok v)
-    (at_ : readArg s idx = .ok j) : j.toNat < v.length := by
-  have len := length get
-  change j.toNat+1 ≤ v.length
-  cases idx with
-  | lit k =>
-    cases at_
-    simpa [GapPlan.values,GapPlan.extent,len,Except.toOption] using
-      plan.gap_on_visit history.toRaw (show plan.proveGap pc (.extent src) .zero (j.toNat+1) = true from gap)
-  | reg i =>
-    simpa [GapPlan.values,Range.seen at_,GapPlan.extent,len,Except.toOption] using
-      plan.gap_on_visit history.toRaw (show plan.proveGap pc (.extent src) (.word i) 1 = true from gap)
 
 theorem getByte (h : ObjectC.Resident m d 1) (ok : i.toNat < (ObjectC.logical d).length) :
     loadByte d m.regions i = some (Library.Bytes.byte m (ObjectC.logical d) i.toNat) := by
@@ -54,7 +34,7 @@ theorem byteLength (view : C.Objects.Machine.descriptor vars c p = some d) :
   unfold Option.join at got
   simp [Workers.WordVal,Renderer.Eval,C.Scalar.Expr.eval,C.Objects.Machine.lookup,idx,C.Objects.Machine.view,got]
 
-theorem direct (t : C.Views.Transfer) (view : C.Objects.Machine.descriptor vars c t.view = some d)
+theorem byteRoom (t : C.Views.Transfer) (view : C.Objects.Machine.descriptor vars c t.view = some d)
     (idx : Workers.WordVal (C.Objects.Machine.lookup vars c) t.index x) :
     Renderer.Test (C.Objects.Machine.lookup vars c) t.toOperands.room (x.toNat < d.length.toNat) := by
   simpa only [C.Views.Transfer.Operands.room,UInt64.lt_iff_toNat_lt] using
@@ -72,7 +52,7 @@ theorem byteLoad
   have len : d.length.toNat = v.length := congrArg ByteView.length same
   have branch : possible ctx.vars c test = some (decide (i.toNat < v.length)) := by
     rw [eq,←len]
-    exact Views.testedRead (direct _ view (h.arg read index)) (fun skip => len.symm ▸ omit_ skip old read)
+    exact Views.testedRead (byteRoom _ view (h.arg read index)) (fun skip => len.symm ▸ omit_ skip old read)
   let x := Probe.mk policy m v i 0
   have got := Probe.load (dst := dst) x old read
   by_cases hit : i.toNat < v.length

@@ -77,7 +77,6 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
 private structure Frame (root : String) (all : List (Member p u)) (f : Member p u) where
   scope : Machine.Scope
   exact : scope = f.scope (alignments all)
-  analysis : Machine.Analysis f.proc
   plan : ViewC.Group.AccessPlan p root f.proc
   callees : WorkerIndex (·.key) all
   cells : CellSites f.proc
@@ -114,7 +113,7 @@ where
       if h : memberStep frame.scope all f pc row slot w.dst x .word op y n ∧
           x.rep = IntDomain.word.rep ∧ (Partition.homes frame.scope slot x).place w.dst = some dst ∧ C.label y = label then
         let homes := Partition.wordHomes frame.scope slot x
-        let expr ← ScalarC.Workers.checkTarget frame.analysis.bounds pc homes homes w.formula value
+        let expr ← ScalarC.Workers.checkTarget frame.plan.stored pc homes homes w.formula value
         return ⟨.numeric row slot hit (frame.exact ▸ h.1) (frame.exact ▸ (by
           rw [←h.2.2.2]
           obtain ⟨d,form,e⟩ := w
@@ -159,7 +158,7 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
     else .error "missing local pointer provenance"
   | .atom b,i =>
     if next : retains all f pc i then
-      match Machine.rule frame.analysis pc frame.scope i b with
+      match Machine.rule frame.plan.stored pc frame.scope i b with
       | some ok => .ok ⟨.atom next (frame.exact ▸ ok.down)⟩
       | none => match i,next with
         | .step op y n,keep =>
@@ -254,8 +253,7 @@ private def certifyBody (ctx : ViewC.Group.AccessContext p root) (all : List (Me
   | .error why => throw why
   | .ok bits =>
     let plan := ctx.plan (ScalarC.Workers.bounds f.proc)
-    let analysis : Machine.Analysis f.proc := {bounds := plan.stored, gaps := plan.gaps}
-    let frame : Frame root all f := ⟨f.scope req,congrArg f.scope same,analysis,plan,callees,Thunk.mk fun _ => ⟨ElementCheck.sites f.proc,rfl⟩⟩
+    let frame : Frame root all f := ⟨f.scope req,congrArg f.scope same,plan,callees,Thunk.mk fun _ => ⟨ElementCheck.sites f.proc,rfl⟩⟩
     let cases_ ← Certification.all (check frame) (livePositions bits)
     return ⟨fun pc visited => cases_.down pc (included ran visited)⟩
 

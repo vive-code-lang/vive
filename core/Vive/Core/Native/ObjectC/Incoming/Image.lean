@@ -20,7 +20,7 @@ inductive At (p : Checked) (q : CheckedProc) (pc : Nat) (ctx : Machine.Scope) (r
   | local_ (valid : Rule reg ctx op (C.label y) (C.label n) b)
       (hit : unchecked b → Group.knownBorrow q (ElementCheck.sites q) pc op) : At p q pc ctx reg (.step op y n) (.local_ b)
 
-private def reader (p : Checked) (q : CheckedProc) (analysis : Machine.Analysis q) (cells : Group.CellSites q) (pc : Nat)
+private def reader (p : Checked) (q : CheckedProc) (analysis : ScalarC.Workers.Bounds q) (cells : Group.CellSites q) (pc : Nat)
     (ctx : Machine.Scope) (reg : Registry) : (i : Instr) → (b : Statement) → Option (PLift (At p q pc ctx reg i b))
   | i,.atom b => do
     if h : permits ctx p q i then
@@ -41,7 +41,7 @@ def Site (p : Checked) (q : CheckedProc) (c : Code) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ C.Objects.Group.lookup c (C.label pc) = some b ∧
     At p q pc (scope q p.records c) c.registry i b
 
-private def check (p : Checked) (q : CheckedProc) (analysis : Machine.Analysis q) (cells : Group.CellSites q) (c : Code)
+private def check (p : Checked) (q : CheckedProc) (analysis : ScalarC.Workers.Bounds q) (cells : Group.CellSites q) (c : Code)
     (ctx : Machine.Scope) (exact : ctx = scope q p.records c) (pc : Nat) : Certification.Result (PLift (Site p q c pc)) :=
   match read : q.code[pc]?, found : C.Objects.Group.lookup c (C.label pc) with
   | some i,some block =>
@@ -74,7 +74,7 @@ def inspect (p : Checked) (root sym : String) (u : C.TranslationUnit) : Certific
     if h : Machine.layout q w ∧ Group.represented p.records then
       let types ← Machine.types p.records q w (.mk fun _ => C.Mapped.Body.products u.declarations)
       let cells : Group.CellSites q := .mk fun _ => ⟨ElementCheck.sites q,rfl⟩
-      let code ← Certification.all (check p q {} cells w _ rfl) (List.range q.code.size)
+      let code ← Certification.all (check p q (ScalarC.Workers.bounds q) cells w _ rfl) (List.range q.code.size)
       return ⟨q,named,w,parsed,h.1,types.down,h.2,code.down⟩
     throw ⟨root,none,"invalid incoming worker signature or records"⟩
   | _,_ => throw ⟨root,none,"missing incoming slice worker"⟩

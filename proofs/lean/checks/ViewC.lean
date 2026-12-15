@@ -770,22 +770,29 @@ pub fn read_field(edit bytes:mutbytes, i:word) -> old:word
   return rows[0].data.u16be[@change(edit rows,i)?]"
     [("const uint8_t *)","const uint16_t *)"), (".len - 2)",".len - 1)")]
 
-run_cmd
-  let input ← IO.ofExcept (Vive.Compiler.fromSource
-    "pub fn markers(data:bytes, i:word):word\n  guard data[..2] == \"X\\0\"\n  guard data[2,2] == \"Y\\0\"\n  return data[i]")
-  let root := "markers"
+private def checkLiteral (input : Checked) (root : String) (changes : List (String → String)) :
+    Lean.Elab.Command.CommandElabM Unit := do
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input root)
   let worker ← IO.ofExcept (r.prepare g root)
   let raw ← IO.ofExcept (r.emit input root)
   let read := Native.ObjectC.Machine.Literals.inspect g root (worker.lowering.toModule.symbol root)
-  unless (read raw.unit).isSome do throwError "uncertified marker comparison"
-  let definitions := raw.unit.definitions.map fun text =>
+  unless (read raw.unit).isSome do throwError "uncertified literal worker {root}"
+  for (edit,i) in changes.zipIdx do
+    let definitions := raw.unit.definitions.map edit
+    if (read {raw.unit with definitions}).isSome then throwError "accepted alteration {i} of {root}"
+
+run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource
+    "pub fn markers(data:bytes, i:word):word\n  guard data[..2] == \"X\\0\"\n  guard data[2,2] == \"Y\\0\"\n  return data[i]")
+  let swap (text : String) :=
     ((text.replace "\\130\\000" "@").replace "\\131\\000" "\\130\\000").replace "@" "\\131\\000"
-  if (read {raw.unit with definitions}).isSome then throwError "accepted exchanged byte literals"
-  for guard_ in ["if (!(a1 <= a0.len)) goto L8;", "if (!(a1 < a0.len)) goto L7;", ""] do
-    let definitions := raw.unit.definitions.map (·.replace "if (!(a1 < a0.len)) goto L8;" guard_)
-    if (read {raw.unit with definitions}).isSome then throwError "accepted changed byte load guard {guard_}"
+  let check := "if (!(a1 < a0.len)) goto L8;"
+  checkLiteral input "markers" [swap, (·.replace check "if (!(a1 <= a0.len)) goto L8;"),
+    (·.replace check "if (!(a1 < a0.len)) goto L7;"), (·.replace check "")]
+  let ascii ← Vive.Compiler.load "../../core/std/ascii_digits.vive"
+  checkLiteral ascii "ascii_hex_suffix"
+    [(·.replace "n % d" "n / d"), (·.replace "a0.data[s3]" "a0.data[s4]"), (·.replace "(uint64_t)s7" "(uint64_t)s6")]
 
 run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "fn pair(edit a b:mutbytes) -> x:mutbytes@a, y:bytes@b

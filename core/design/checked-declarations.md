@@ -2313,6 +2313,13 @@ uses the literal bytes recovered from C, including zeros. For a guarded read,
 `renderedWorker` checks the descriptor, index and refusal label. An omitted
 guard needs a proof that the index is in range.
 
+Run `./vive coverage std.ascii_digits ascii_hex_suffix` for a worker that
+looks up digits in a literal and writes them from right to left.
+`renderedWorker` checks both outputs of `divmod` and proves that the store
+index and byte value fit when C omits those tests. A short destination
+keeps the digits already written before refusal. For example, four bytes
+hold `cdef` after a refused write of `0xabcdef`.
+
 For `edit i:word`, the caller lends the worker a writable
 `uint64_t *`. Run `./vive coverage std.bit_writer bits_write` or
 `./vive coverage std.bit_writer bits_write_unary`. Both have a private

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Active
+import ViveProofs.Renderer.Objects.Group.Division
+import ViveProofs.Renderer.Views.Group.Access
 
 namespace ViveProofs.Renderer.Objects
 open Vive Core Reference Native ObjectC.Machine
@@ -32,7 +34,7 @@ inductive Coupled (p : Checked) (root : String) (notes : Core.Typing.Notes) (q :
 private theorem evaluated (get : w.fetch lbl = some b) (found : b.eval w.worker.vars c heap base = some out) :
     C.Objects.Machine.step w base ⟨lbl,c,heap⟩ = out := by simp [C.Objects.Machine.step,get,found]
 
-theorem progress (fit : Instructions q p.records w) (typed : Core.Typing.WellTyped p root notes)
+theorem progress (fit : Instructions q p w) (typed : Core.Typing.WellTyped p root notes)
     (call : Typed.Dispatch p root notes) (here : Typed.Active p root notes policy q start pc s)
     (trace : Reference.History p policy q start pc s) (store : Match (scope q p.records w) base m s c) :
     ∃ next, Reference.Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok next ∧
@@ -41,22 +43,43 @@ theorem progress (fit : Instructions q p.records w) (typed : Core.Typing.WellTyp
   obtain ⟨_,_,ins,selected,_,_,_⟩ := Typed.site typed here.position.reached
   obtain ⟨b,found,rule⟩ := fit.site selected
   cases ins with
-  | fault => exact (noFault rule).elim
+  | fault => cases rule with | ordinary r => exact (noFault r).elim
   | ret ok =>
+    cases rule; rename_i rule
     rw [ret rule] at found
     refine ⟨.stop (.returned ok s) m,by simp [Reference.Machine.advance,selected,pure,Except.pure],?_⟩
     simp only [C.Objects.Machine.step,found,Option.some_bind,Block.eval,Option.getD_some]
     exact .done (here.outputs typed selected) store
   | jump dst =>
+    cases rule; rename_i rule
     rw [jump rule] at found
     refine ⟨.next ⟨q,dst,s⟩ [] m,by simp [Reference.Machine.advance,selected,pure,Except.pure],?_⟩
     simp only [C.Objects.Machine.step,found,Option.some_bind,Block.eval,Option.getD_some]
     exact .next (here.jump typed call selected) (.jump trace selected) store
   | step op y n =>
-    obtain ⟨effect,ran,act⟩ := Views.activeStep (m := m) (allowed rule) typed call here selected
-    obtain ⟨src,step,matched,_⟩ := transfer store trace typed here selected rule ran
+    obtain ⟨effect,ran,act⟩ := Views.activeStep (m := m) (activeClause rule) typed call here selected
     have label : (if effect.ok then C.label y else C.label n) = C.label (if effect.ok then y else n) := by split <;> rfl
-    rw [label] at step
+    have run : ∃ vals, b.eval w.worker.vars c m.regions base = some (.running ⟨C.label (if effect.ok then y else n),vals,effect.mem.regions⟩) ∧
+        Match (scope q p.records w) base effect.mem effect.slots vals := by
+      cases rule with
+      | ordinary h =>
+        obtain ⟨vals,step,kept,_⟩ := transfer store trace typed here selected h ran
+        rw [label] at step
+        exact ⟨vals,step,kept⟩
+      | divides ok =>
+        obtain ⟨vals,mem,step,kept,_⟩ := Group.division (StoredWord.Plan.upper_on_visit _ trace.toRaw) store ok ran
+        rw [mem]
+        exact ⟨vals,step,kept⟩
+      | single named plan pass =>
+        let path : ViewC.Group.StagedPath p policy q start pc s := .lift trace
+        have size : start.size = q.decl.slots.length := by rw [←path.frame_size,store.width]; simp [scope]
+        obtain ⟨bounds,width,h,inside,fits⟩ := pass
+        obtain ⟨vals,step,kept,_⟩ := Group.single store h
+          (fun skip => Views.Group.positionOnPath plan named .root path size (inside skip))
+          (fun skip => Views.Group.narrowOnPath plan path (fits skip)) ran
+        rw [label] at step
+        exact ⟨vals,step,kept⟩
+    obtain ⟨src,step,matched⟩ := run
     rw [evaluated found step]
     exact ⟨_,Reference.Library.advance_step selected ran,.next act (.op trace selected ran) matched⟩
 

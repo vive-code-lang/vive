@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Machine.Integers
 import Vive.Core.Native.ViewC.Rules
-import Vive.Core.Difference.Plan
 import Vive.Core.Native.ScalarC.Words
 
 namespace Vive.Core.Native.ObjectC.Machine
@@ -57,9 +56,7 @@ abbrev byte (bounds : Bool) (s : Scope) (dst src : Nat) (idx : Arg) (y n : Nat)
     s.kind src = .view 1 ∧ s.home src = some t.view ∧ s.words.arg idx = some t.index ∧ t.success = C.label y ∧
     (test.isSome → t.failure = some (C.label n)) ∧ test = ViewC.readTest bounds t.toOperands.room
 
-/-- Validation of one block recovered from the C worker. Widths
-    describe the logical element count of each descriptor. A direct
-    octet load without a branch requires a checked index bound. -/
+/-- An ordinary block with at most one changed slot. -/
 inductive Rule (q : CheckedProc) (pc : Nat) (s : Scope) : Instr → Block → Prop where
   | assign (from_ : s.home src = some p) (to_ : s.home dst = some q') (read : s.cell k src) (write : s.cell k dst)
       (kind : op = .move src dst ∨ op = .scalar dst (.copy src)) :
@@ -70,16 +67,9 @@ inductive Rule (q : CheckedProc) (pc : Nat) (s : Scope) : Instr → Block → Pr
       Rule q pc s (.step (.cmp f x z) y n) (.jump (C.label target))
   | compute {plan : ScalarC.Workers.Bounds q} (w : Write op) (place : s.wordResult plan y w.dst = some p) (expr : Rendered q pc s.mixedWords (s.mixedWords false) w.formula x) :
       Rule q pc s (.step op y n) (.assign p x (C.label y))
-  | load (plan : GapPlan.Plan q) (layout : byte bounds s dst src arg y n test t)
-      (bound : bounds = false → plan.proves (.indexed pc src arg 1)) :
-      Rule q pc s (.step (.byteLoad dst src arg .u8) y n) (.byte test t)
   | object (typed : s.object op) (valid : Inspectable op)
       (parsed : expected s.homes op (C.label y) (C.label n) whole = some cmd) :
       Rule q pc s (.step (.object op) y n) (.object cmd)
-
-structure Analysis (q : CheckedProc) where
-  bounds : ScalarC.Workers.Bounds q := ScalarC.Workers.bounds q
-  gaps : Thunk (GapPlan.Plan q) := Thunk.mk fun _ => GapPlan.planAccesses q
 
 private def assignment (s : Scope) (src dst y : Nat) (p d : C.Scalar.Place) (next : String)
     (kind : op = Core.Op.move src dst ∨ op = .scalar dst (.copy src)) :
@@ -89,27 +79,23 @@ private def assignment (s : Scope) (src dst y : Nat) (p d : C.Scalar.Place) (nex
     return ⟨h.2.2.2.2 ▸ Rule.assign h.1 h.2.1 h.2.2.1 h.2.2.2.1 kind⟩
   none
 
-private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (b : Block) → Option (PLift (Rule q pc s i b))
+private def specific (a : ScalarC.Workers.Bounds q) (pc : Nat) (s : Scope) : (i : Instr) → (b : Block) → Option (PLift (Rule q pc s i b))
   | .step (.move src dst) y _,.assign d (.load (.outer p)) next =>
     assignment s src dst y p d next (.inl rfl)
   | .step (.scalar dst (.copy src)) y _,.assign d (.load (.outer p)) next =>
     assignment s src dst y p d next (.inr rfl)
   | .step (.cmp f x z) y n,.jump label =>
-    match edge : ScalarC.Workers.decided a.bounds pc f x z y n with
-    | some target => if eq : C.label target = label then some ⟨eq ▸ Rule.decided a.bounds edge⟩ else none
+    match edge : ScalarC.Workers.decided a pc f x z y n with
+    | some target => if eq : C.label target = label then some ⟨eq ▸ Rule.decided a edge⟩ else none
     | none => none
   | .step (.scalar d (.integer op x z)) y n,block => do
     let proof ← integral s op x z d (C.label y) (C.label n) block
     return ⟨Rule.integer proof.down⟩
   | .step op y _,.assign target x label => do
     let w ← ScalarC.Workers.writes op
-    if eq : s.wordResult a.bounds y w.dst = some target ∧ C.label y = label then
-      let formula ← ScalarC.Workers.checkTarget a.bounds pc s.mixedWords (s.mixedWords false) w.formula x
+    if eq : s.wordResult a y w.dst = some target ∧ C.label y = label then
+      let formula ← ScalarC.Workers.checkTarget a pc s.mixedWords (s.mixedWords false) w.formula x
       return ⟨eq.2 ▸ Rule.compute w eq.1 formula.down⟩
-    else none
-  | .step (.byteLoad dst src arg .u8) y n,.byte test t =>
-    if h : byte test.isSome s dst src arg y n test t ∧ (test.isSome = false → a.gaps.get.proves (.indexed pc src arg 1)) then
-      some ⟨.load a.gaps.get h.1 h.2⟩
     else none
   | .step (.object op) y n,.object cmd =>
     if shape : s.object op ∧ Inspectable op then
@@ -118,7 +104,7 @@ private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (
     else none
   | _,_ => none
 
-def rule (a : Analysis q) (pc : Nat) (s : Scope) (i : Instr) (b : Block) :=
+def rule (a : ScalarC.Workers.Bounds q) (pc : Nat) (s : Scope) (i : Instr) (b : Block) :=
   if h : plain s i b then some (PLift.up (Rule.plain h)) else specific a pc s i b
 
 end Vive.Core.Native.ObjectC.Machine

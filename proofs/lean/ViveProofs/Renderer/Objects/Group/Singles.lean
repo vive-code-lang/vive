@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Singles
-import ViveProofs.Renderer.Objects.Active
+import ViveProofs.Renderer.Views.Control
 import ViveProofs.Renderer.Objects.Group.Packed
 
 namespace ViveProofs.Renderer.Objects.Group
@@ -53,7 +53,7 @@ theorem single (st : Match ctx base m s c) (h : ObjectC.Group.extra bounds size 
     have len : d.length.toNat = v.length := enc.length
     have test_ : possible ctx.vars c cond = some (decide (x.toNat < v.length ∧ w ≤ 255)) := by
       rw [eqn,←len]
-      exact Views.testedWrite (direct _ view (st.arg read index)) (st.wordArg read_ source)
+      exact Views.testedWrite (byteRoom _ view (st.arg read index)) (st.wordArg read_ source)
         (fun skip => len.symm ▸ pos skip (width := 1) rfl get read) (fun skip => range_ skip read_)
     by_cases hit : x.toNat < v.length ∧ w ≤ 255
     · have room : x.toNat+ByteLayout.u8.bytes ≤ v.length := hit.1
