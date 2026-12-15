@@ -1201,7 +1201,7 @@ def unobserved(src, row, bindings):
 def _selectors(src, reads, indexes, places, extra):
     tokens = src.tokens
     cells = {}
-    for pos in sorted(extra | reads.keys() | indexes.keys()):
+    for pos in sorted((extra | reads.keys() | indexes.keys()) - src.row_codes.keys()):
         labels = reads.get(pos, ())
         indexed = indexes.get(pos, ())
         shadow = places.get(pos, ())

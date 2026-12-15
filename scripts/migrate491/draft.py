@@ -82,6 +82,7 @@ def _run(draft, tool, *args, cwd=None, request=None):
 
 class Draft(Source):
     member_inputs = cached_property(substitutions.member_inputs)
+    row_codes = cached_property(substitutions.row_codes)
 
     def unquoted_names(self):
         return {name.strip("`") for name in self.spellings}

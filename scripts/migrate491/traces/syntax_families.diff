@@ -61,10 +61,16 @@
 +    (readCell : Option ColumnReader) (raw : Option Nat := none) : Except String (Array Token) :=
    go 0 none #[]
  where
-@@ -194,4 +201,5 @@
+@@ -194,4 +201,11 @@
            if token.text == "," || token.text == "]" then none else some ⟨family,token.text,0,.ordinal⟩
        if let some ⟨name,member,extra,read⟩ := label then
 +        if subset.isNone && !path.isEmpty then dbg_trace (selectionRead path token raw name)
++        if subset.isNone && raw.isNone && !path.isEmpty && extra == 3 && Identifier.valid member then
++          for (t,isMember) in [(token,false),(tokens[i+3]!,true)] do
++            let site := Lean.toJson (path,t.line,t.column)
++            let data := Lean.toJson ((path,t.line),t.migrationRows,isMember,t.text)
++            dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "row_code",site,data]).compress)
++            pure ()
          go (i+1+extra) (if member == "[" then some name else subset)
            (← codes.expand path result token name member read readCell)
 --- a/core/Vive/Surface/Frame/CodeNames.lean

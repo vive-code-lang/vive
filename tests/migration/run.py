@@ -51,6 +51,7 @@ OUTCOMES = {
     "supplied_binders": 183,
     "fragment_blocks": 675,
     "inner_column": 1818565624312424,
+    "row_prices": 57418,
     "initial_column": 1413,
     "crossed_column": 442,
     "adjacent_columns": 1311150390,
@@ -1738,6 +1739,7 @@ def check(draft, vive):
             options = []
             for aux in {"scopes": ("units",), "family_captures": ("catalog", "fallback"),
                         "selected_inputs": ("selections", "units"),
+                        "row_prices": ("price_rules",),
                         "skipped_launch": ("skipped_workers",),
                         "importer_types": ("width_workers",),
                         "integer_rows": ("peer_types",),

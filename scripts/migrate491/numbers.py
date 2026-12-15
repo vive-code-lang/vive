@@ -473,7 +473,7 @@ def _inner_cells(src):
     for at, (owner, (rows, (member, (take, value)))) in src.trace("inner_operand"):
         pos = src.offset(*at)
         name = NAME.match(src.text, pos)
-        if not name or pos in src.input_patterns:
+        if not name or pos in src.input_patterns or pos in src.row_codes:
             continue
         # A compound spelling can deliberately assemble an inner binder.
         key = name[0].strip("{}")
@@ -505,9 +505,16 @@ def _inner_cells(src):
         route = path(owner, rows)
         sites[name.span(), member][route] = target, value, rows
 
-    for name, owner, rows, label in substitutions.selected_labels(src):
+    enclosing = defaultdict(dict)
+    for name, owner, rows, member, label in substitutions.selected_labels(src):
         hidden.add(name.span())
-        sites[name.span(), True][path(owner, rows)] = None, label, rows
+        sites[name.span(), member][path(owner, rows)] = None, label, rows
+        # A selection also locates the outer rows of each header. An
+        # unchanged caller input may have no intermediate read there.
+        for i, ((line, _), _) in enumerate(rows):
+            use = src.locate(owner[0]), line
+            outer = rows[i + 1:]
+            enclosing[use][path(use, outer)] = outer
 
     expansions = defaultdict(dict)
     if hidden:
@@ -542,7 +549,8 @@ def _inner_cells(src):
             for use in sorted(supplied.keys() - selected):
                 env = supplied[use]
                 if value := env.get(written, env.get(written.strip("{}"))):
-                    leaves[(use,)] = (None, value), value, []
+                    for route, rows in enclosing.get(use, {(use,): []}).items():
+                        leaves[route] = (None, value), value, rows
         yield span, member, leaves
 
 
@@ -575,7 +583,10 @@ def _inner_operands(src):
         if member and len(literals := {value for _, value, _ in leaves.values()}) == 1:
             edits[span, False] = literals.pop()
             continue
-        if len(targets) == 1:
+        # Even a single catalog must resolve where the caller declared it.
+        caller_catalog = (not member and span[0] in src.row_codes
+                          and any(src.locate(route[0][0]) != str(src.path) for route in leaves))
+        if len(targets) == 1 and not caller_catalog:
             edits[span, member] = targets.pop()
             continue
         values = defaultdict(set)
@@ -583,7 +594,7 @@ def _inner_operands(src):
             file, line = route[0]
             _, use = observed_instance(src, src.locate(file), line, span[0], rows)
             values[use].add(value)
-        requests[span, member] = span[0], "selected_operand", values
+        requests[span, member] = span[0], "selected_group" if caller_catalog else "selected_operand", values
     ranges = list(_operand_ranges(src, requests)) if requests else []
     if ranges:
         src.column_inputs.sort(key=lambda form: form["selector"])

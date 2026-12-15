@@ -1470,6 +1470,8 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix, labels):
         for site, pos, target, worker, uses in targets:
             provider = rows[site][0]
             fragment = scopes[site]
+            if not worker and pos in provider.row_codes:
+                continue  # The selected row carries the caller's catalog.
             if worker:
                 start = _WORKER_PREFIX.match(provider.text, pos).end()
                 term = NAME.match(provider.text, start)

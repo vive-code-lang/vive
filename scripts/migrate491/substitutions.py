@@ -199,6 +199,26 @@ def scope_end(src, row, indent):
     return src.tokens[end - 1]
 
 
+def row_codes(src):
+    """Retain every checked use when a row shadows either side of a supplied code."""
+    shadowed = set()
+    reads = defaultdict(list)
+    for pos, (use, (rows, (member, value))) in src.trace("row_code"):
+        term = NAME.match(src.text, pos)
+        if pos in src.input_patterns or not term or not (key := term[0].strip("{}")).isidentifier():
+            continue
+        reads[pos].append((term, use, rows, member, value))
+        if not rows or pos in shadowed:
+            continue
+        origins = src.origins.get(src.locate(use[0]))
+        env = origins[use[1] - 1][4] if origins else {}
+        names = {key, "{" + key + "}"}
+        supplied = {env[k] for k in names if k in env}
+        if supplied and any(k in supplied or k in names for _, (_, row) in rows for k, _ in row):
+            shadowed.add(pos)
+    return {pos: uses for pos, uses in reads.items() if pos in shadowed}
+
+
 def eager_names(files, owner, rows, catalogs):
     """The draft could assemble get_B before a static binding selected A for B."""
     headers = {site: row for src in files.values() for site, row in src.static_scopes.items()}
@@ -236,9 +256,30 @@ def eager_names(files, owner, rows, catalogs):
             if name not in fields:
                 fields.append(name)
 
+    # A binder supplied as a code label or part of a joined name must
+    # keep its spelling when the caller allocates private locals.
+    binders = defaultdict(set)
+    for at, (_, _, fields) in headers.items():
+        if f := owner.get(at):
+            binders[f].update(fields)
+    for src in files.values():
+        for line, name in src.trace("fragment_binder"):
+            if f := owner.get(f"{src.path}:{line}"):
+                binders[f].add(name)
+
+    def preserve(site, calls, name):
+        for at in (site, *(f"{file}:{line}" for (file, line), _ in calls)):
+            f = owner.get(at)
+            if f and name in binders[f] and name not in f.bound and name not in f.column_names:
+                f.member(name, name, {})
+
     labels = {}
     deferred, reads = defaultdict(list), []
     for src in files.values():
+        for pos, selected in src.row_codes.items():
+            site = f"{src.path}:{src.position(pos)[0]}"
+            for _, (file, line), _, _, name in selected:
+                preserve(site, src.invocations.get((src.locate(file), line), ()), name)
         for (_, line, changes, _, env), calls in _expansions(src):
             site = f"{src.path}:{line}"
             if site in headers:
@@ -250,12 +291,16 @@ def eager_names(files, owner, rows, catalogs):
             if not env:
                 continue
             for t, member, shape in parts.get(site, ()):
+                if t.start in src.row_codes:
+                    continue
                 role, value = expand_name(t.text, env)
                 if shape[0] == "member":
                     role = t.text
                     value = env.get(role, role) if _replaced(t, changes) else role
                     reads.append((site, t, role, value, env, calls, member, shape))
                 elif role in env and value.isidentifier() and _replaced(t, changes):
+                    if shape[0] == "saved" and site in headers:
+                        preserve(site, calls, value)
                     reads.append((site, t, role, env[role], env, calls, member, shape))
                 elif member and t.text.isidentifier() and "{" + t.text + "}" in env:
                     labels[src, t] = site
@@ -661,7 +706,7 @@ def _rename_formals(src, header, fragment):
 
 
 def selected_labels(src):
-    """Preserve signatures when a binder is literal in only some checked rows."""
+    """Keep the selected worker labels and code names of each checked row."""
     choices, _ = src.member_inputs
     labels = defaultdict(list)
     cells = set(src.trace("worker_cell"))
@@ -679,7 +724,11 @@ def selected_labels(src):
                 options = {False, True}
         if False in options and (True in options or name[0].startswith("{")):
             for owner, rows, label in uses:
-                yield name, owner, rows, label
+                yield name, owner, rows, True, label
+    for pos, reads in src.row_codes.items():
+        if pos not in src.input_patterns:
+            for name, owner, rows, member, label in reads:
+                yield name, owner, rows, member, "`" + label + "`"
 
 
 def rename_inputs(src, columns):

@@ -1,0 +1,19 @@
+import "price_rules.vive"
+codes End = Left=4 End=5
+codes S = Left=3 S=2
+codes Left = Left=1
+codes Ink_S = Ink_S=7
+codes Ink_T = Ink_T=8
+fragment Quote(dst,T,{S},V)
+  static for T in [Left]
+    static for (S,backup) in [(End,{T})]
+      static for V in [T,Ink_{T}]
+        static price := {V}::T
+        expand Record(dst,word(price))
+fragment Read(dst)
+  expand Quote(dst,S,T,S)
+  expand Keep(dst,S,T,S)
+fn main() -> dst:word
+  dst = 0
+  expand Read(dst)
+  expand Quote(dst,T,S,T)

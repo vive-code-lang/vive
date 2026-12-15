@@ -409,6 +409,14 @@ columns of that row. Bare `K::y` reads `A` from the inner `y` column in
 both calls. Migration orders the extra inputs so each caller
 can leave its private defaults together in one omitted range.
 
+Nested rows could select both sides of a code reference. In the
+[price example](../tests/migration/row_prices.vive491), the first
+`Quote` reads `End::End` and `Ink_S::Ink_S`. With the same arguments,
+the [imported `Keep`](../tests/migration/price_rules.vive491) reads
+`End::Left` from the caller’s catalog. The patch carries the selected
+names in the row and quotes them so another column cannot change the
+price. The five prices still form the word 57418.
+
 The draft could select the same code member twice. In
 [this example](../tests/migration/inner_column.vive491),
 the first call to `Paint` reads `Palette::left` and `Palette::right` literally.
