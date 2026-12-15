@@ -84,9 +84,9 @@ theorem selectBranch (typed : Core.Typing.WellTyped p root notes) (cur : Current
       (Tile.opening match_ shape (cur.storage.wideWord shape.1.1 a) (cur.storage.wideWord shape.1.2.1 b) fun item mem => lengthAvailable cur (view item mem))
     exact ⟨l,edge,rfl,.standard ok⟩
   | memmove check =>
-    obtain ⟨l,edge,ok⟩ := memmove typed cur site check
+    obtain ⟨l,edge,ok⟩ := memmove typed cur check
     exact ⟨l,edge,rfl,ok⟩
-  | relocate check => exact ⟨_,.inl rfl,rfl,relocate typed cur site check⟩
+  | relocate check => exact ⟨_,.inl rfl,rfl,relocate typed cur check⟩
   | capacity _ _ => contradiction
   | bounded spec =>
     obtain ⟨_,_,a,b⟩ := operands typed cur site

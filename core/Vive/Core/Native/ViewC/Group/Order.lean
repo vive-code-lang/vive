@@ -47,8 +47,8 @@ inductive Choice (root : String) (f : Member p texts) (pc : Nat) : Instr → C.V
       (view : Accessible f s.limits) : Choice root f pc (.step (.cmp .lt (.reg i) (.reg j)) y n) (.tiled s) s.loop.gate.edges
   | bounded (h : BoundedCheck f d i j) : Choice root f pc (.step (.cmp .lt (.reg i) (.reg j)) y n) (.bounded d) d.edges
 
-  | memmove (check : FullCopy f plan i) : Choice root f pc (.step (.cmp .eq (.reg i) z) y n) (.memmove plan) plan.edges
-  | relocate (check : Relocation f plan i) : Choice root f pc (.step (.cmp .eq (.reg i) z) y n) (.relocate plan)
+  | memmove (check : FullCopy f plan pc) : Choice root f pc ins (.memmove plan) plan.edges
+  | relocate (check : Relocation f plan pc) : Choice root f pc ins (.relocate plan)
       ⟨plan.fallback,plan.fallback⟩
   | capacity (count : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count)
       (valid : CapacityCheck f c j) : Choice root f pc (.step (.cmp op a (.reg j)) y n) (.capacity c) c.trip.edges
@@ -82,10 +82,10 @@ def choice? (f : Member p texts) (words : Incoming p root f.proc) (pc : Nat) (in
   | .bounded d,.step (.cmp .lt (.reg i) (.reg j)) .. => do
     let ok ← boundedCheck? f d i j
     return ⟨_,.bounded ok⟩
-  | .memmove plan,.step (.cmp .eq (.reg i) _) .. => do
-    return ⟨_,.memmove (← fullCopy? f plan i)⟩
-  | .relocate plan,.step (.cmp .eq (.reg i) _) .. => do
-    return ⟨_,.relocate (← relocation? f plan i)⟩
+  | .memmove plan,_ => do
+    return ⟨_,.memmove (← fullCopy? f plan pc)⟩
+  | .relocate plan,_ => do
+    return ⟨_,.relocate (← relocation? f plan pc)⟩
   | .capacity c,.step (.cmp op a (.reg j)) y n => do
     if h : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count then
       let ok ← capacityCheck? f c j

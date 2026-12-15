@@ -27,6 +27,7 @@ structure Route where
   widened : Bool
   loadFail : Option String
   storeFail : Option String
+  countdown : Countdown
   deriving Repr, DecidableEq
 
 def Route.label (r : Route) (p : Plan) : Phase → String
@@ -52,7 +53,7 @@ def accessRow (v i : Place) (action : Transfer.Action) (ok : String) (fail : Opt
 def Route.value (r : Route) := if r.widened then Expr.cast .u64 (operand r.sample) else operand r.sample
 
 def Route.block (r : Route) (t : Plan) : Phase → Block
-  | .test => .branch (.binary .eq (operand t.laps) (constant 0)) r.exit t.body
+  | .test => (r.countdown.branch t.laps r.exit t.body).block
   | .fetch => accessRow t.view t.read (.load r.sample) r.put r.loadFail
   | .put => accessRow t.view t.write (.store r.value) (r.label t (afterPut t.down)) r.storeFail
   | .advanceSrc => .assign t.read (inc t.down t.read) r.advanceDst
@@ -67,7 +68,9 @@ private def nextLabel (w : Worker) (loc : String) := do
   | _ => none
 
 def route? (w : Worker) (p : Plan) : Option Route := do
-  let .branch _ exit l1 ← w.fetch p.fallback | none
+  let .branch test_ yes no ← w.fetch p.fallback | none
+  let countdown ← Countdown.read? p.laps test_
+  let (exit,l1) := countdown.order yes no
   let l2 ← nextLabel w l1
   let l3 ← nextLabel w l2
   let l4 ← nextLabel w l3
@@ -78,7 +81,7 @@ def route? (w : Worker) (p : Plan) : Option Route := do
   let .load sample := get.action | none
   let .byte _ set ← w.fetch y | none
   let widened := set.action matches .store (.cast .u64 _)
-  return ⟨a,b,x,y,l5,l6,exit,sample,widened,get.failure,set.failure⟩
+  return ⟨a,b,x,y,l5,l6,exit,sample,widened,get.failure,set.failure,countdown⟩
 
 inductive Port where
   | read | write | laps | sample

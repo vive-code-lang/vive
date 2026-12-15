@@ -27,13 +27,7 @@ theorem iterations (room : Room j) (k : Nat) (le : k ≤ j.laps.toNat) (ran : j.
 
 private theorem lastTest (t : Cells) (end_ : t.laps = 0) :
     ScalarTrace w 1 (point c s .test t m) (.running ⟨c.route.exit,board c s t,m⟩) := by
-  let e := c.route.block p .test
-  have v : Workers.WordVal (access c s t) (C.Views.Counted.constant 0) 0 := eval_literal (word_range 0)
-  have test := condition ((asWord (a.lapsAt t)).equal (asWord v))
-  unfold access at test
-  have ran : e.eval w.vars (board c s t) m = some (.running ⟨c.route.exit,board c s t,m⟩) := by
-    simp [e,Route.block,Block.eval,test,end_]
-  exact ScalarTrace.one (c.row .test) rfl ran
+  exact ScalarTrace.one (c.row .test) rfl (by simpa [end_] using countdown (m:=m) a t)
 
 theorem completed (room : Room j) (trace : j.history m j.laps.toNat = some state)
     (value : state.last = some x) :

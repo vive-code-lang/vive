@@ -1906,9 +1906,11 @@ on the modeled 64-bit byte heap.
 For an in-place byte countdown, the
 [exit proof](../../proofs/lean/ViveProofs/Renderer/Views/Relocate/Replay.lean)
 recovers the same final byte, cursors and exit with or without a
-scalar last iteration. The complete ordered shortcut needs at least two
+scalar last iteration. The [scalar test](../../proofs/lean/ViveProofs/Renderer/Views/Relocate/Rows.lean)
+checks which branch of the emitted comparison means exactly zero, in
+either operand order. The complete ordered shortcut needs at least two
 fitted bytes and reads the high destination byte going forward or the low
-byte going backward. Run `./dev coverage core/bench/byte-ranges/scan.vive observe_down`
+byte going backward. Run `./vive coverage core/bench/byte-ranges/scan.vive observe_down`
 to see each profile’s helper and its assumptions.
 
 [Window analysis](../Vive/Core/Optimize/Loops/Backing.lean) keeps each

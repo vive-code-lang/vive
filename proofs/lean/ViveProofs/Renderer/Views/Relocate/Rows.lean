@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Relocate.Trace
+import Vive.Core.IR.Comparison.Proof
 
 /-! Evaluate the comparison, cursor updates and byte operations of a
     single residual lane against the current C word objects. -/
@@ -31,11 +32,25 @@ private theorem viewed : getView w.vars (board c s t) p.view = some j.view := by
 private theorem edited : getView w.vars (board c s t) p.view true = some j.view := by
   simp [getView,c.mutable,a.descriptor]
 
+theorem countdown :
+    (c.route.block p .test).eval w.vars (board c s t) m =
+      some (.running ⟨if t.laps == 0 then c.route.exit else p.body,board c s t,m⟩) := by
+  let d := c.route.countdown
+  have q : C.Views.test (access c s t) (d.test p.laps) =
+      some (if t.laps == 0 then d.zero else !d.zero) := by
+    rw [← Core.IR.Cmp.zeroEdge_eval d.edge]
+    unfold Countdown.test
+    split
+    · exact condition (Words.cmp d.cmp (fixed d.k) (a.lapsAt t))
+    · exact condition (Words.cmp d.cmp (a.lapsAt t) (fixed d.k))
+  unfold access at q
+  change (d.branch p.laps c.route.exit p.body).block.eval _ _ _ = _
+  cases hz : d.zero <;> by_cases h : t.laps = 0 <;>
+    simp [Countdown.branch,Countdown.order,Counted.Statement.block,hz,Block.eval,q,h]
+
 theorem testRow (nonzero : t.laps ≠ 0) : Steps c s 1 .test t m (firstPhase p.down) t m := by
   apply movement
-  have val := condition ((asWord (a.lapsAt t)).equal (asWord (fixed 0)))
-  unfold access at val
-  simp [Route.block,Block.eval,point,val,nonzero,c.first]
+  simpa [point,nonzero,c.first] using countdown (m:=m) a t
 
 theorem incSrc : Steps c s 1 .advanceSrc t m .advanceDst {t with read := if p.down then t.read-1 else t.read+1} m := by
   apply movement

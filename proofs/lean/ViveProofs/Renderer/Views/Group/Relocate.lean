@@ -22,10 +22,9 @@ theorem liveView (enc : Encodes d v) (back : Backed mem v) (nz : 0 < d.len.toNat
   exact ⟨_,data,fun i hi => ⟨live.1,Nat.lt_of_lt_of_le (Nat.add_lt_add_left (show i < n by omega) _) live.2.1⟩⟩
 
 include typed cur in
-theorem suppliedCursors (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i) :
+theorem suppliedCursors (ok : Relocation f plan pc) :
     ∃ j, Relocate.Inputs ok.route j cs ∧ (C.Views.Relocate.Room j → 0 < j.laps.toNat → ∃ base, Relocate.Covered j.view base m.regions) := by
-  obtain ⟨useView,useCount,useRead,useWrite⟩ :=
-    ok.supplies pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1) (by simp [cursorSite,site])
+  obtain ⟨useView,useCount,useRead,useWrite⟩ := ok.supplies
   obtain ⟨d,v,get,_,enc,ready⟩ := presentView typed cur useView
   obtain ⟨left,ln⟩ := presentWord typed cur useCount (ok.route.word .laps)
   obtain ⟨a,read⟩ := presentWord typed cur useRead (ok.route.word .read)
@@ -39,27 +38,27 @@ theorem suppliedCursors (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i
   omega
 
 include typed cur in
-private theorem capturedCursors (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i) :
+private theorem capturedCursors (ok : Relocation f plan pc) :
     ∃ j, Relocate.Inputs ok.route j cs ∧ (j.test plan.minimum → ∃ base, Relocate.Covered j.view base m.regions) := by
-  obtain ⟨j,inputs,live⟩ := suppliedCursors typed cur site ok
+  obtain ⟨j,inputs,live⟩ := suppliedCursors typed cur ok
   refine ⟨j,inputs,?_⟩
   intro go
   obtain ⟨_,room,positive⟩ := Relocate.takes.mp go
   exact live room (by omega)
 
 include typed cur in
-theorem relocationLinked (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i)
+theorem relocationLinked (ok : Relocation f plan pc)
     (rt : Relocate.Runtime header clang) (initial : Renderer.Copying.Allocations.Mirror bases m.regions flat) :
     ∃ j, plan.capture f.worker.vars cs = some j ∧ Relocate.Performs rt h f.worker plan j cs m.regions bases flat := by
-  obtain ⟨job,inputs,live⟩ := capturedCursors typed cur site ok
+  obtain ⟨job,inputs,live⟩ := capturedCursors typed cur ok
   exact ⟨job,inputs.capture,Relocate.performs rt inputs initial live⟩
 
 include typed cur in
-theorem relocate (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : Relocation f plan i) :
+theorem relocate (ok : Relocation f plan pc) :
     Adjustment (resolve unit.definitions) im.definition.worker.params.length
       (ordinary (resolve unit.definitions) f.worker ⟨plan.fallback,cs,m.regions⟩ ls)
       (openRelocation (resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable plan) := by
-  obtain ⟨j,holds,covered⟩ := capturedCursors typed cur site ok
+  obtain ⟨j,holds,covered⟩ := capturedCursors typed cur ok
   rw [openRelocation,holds.capture]
   by_cases take : j.test plan.minimum
   · obtain ⟨base,live⟩ := covered take

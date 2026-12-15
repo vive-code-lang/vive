@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Relocate.Syntax
+import Vive.C.Scalar.WordExpressions
+import Vive.Core.IR.Comparison
 
 /-! Read the memmove branch and its actual fallback. Every range,
     last-sample expression and cursor update is tied to the same
@@ -11,9 +13,43 @@ open Read (skip arg load target)
 open Scalar.Parser (jump)
 open Counted (operand constant)
 
+/-- Keep the parsed comparison and the edge that exhausts the count. -/
+structure Countdown where
+  cmp : Core.IR.Cmp
+  k : UInt64
+  reversed : Bool
+  zero : Bool
+  edge : cmp.zeroEdge? k reversed = some zero
+  deriving Repr, DecidableEq
+
+def Countdown.test (t : Countdown) (n : Place) :=
+  let x := operand n
+  let y := constant t.k
+  if t.reversed then Scalar.WordExpressions.compare t.cmp y x else Scalar.WordExpressions.compare t.cmp x y
+
+def Countdown.order (t : Countdown) (a b : String) := if t.zero then (a,b) else (b,a)
+
+def Countdown.branch (t : Countdown) (n : Place) (exit body : String) : Counted.Statement :=
+  let (yes,no) := t.order exit body
+  .branch (t.test n) yes no
+
+def Countdown.read? (n : Place) (e : Expr) : Option Countdown := do
+  let .binary op x y := e | none
+  let cmp ← match op with | .eq => some Core.IR.Cmp.eq | .lt => some Core.IR.Cmp.lt | .le => some Core.IR.Cmp.le | _ => none
+  let rev := x != operand n
+  let .literal .u64 v := (if rev then x else y) | none
+  let k := v.toNat.toUInt64
+  match h : cmp.zeroEdge? k rev with
+  | none => none
+  | some zero =>
+    let t : Countdown := ⟨cmp,k,rev,zero,h⟩
+    guard (t.test n = e)
+    return t
+
 structure Whole extends Plan where
   sample : Place
   exit : String
+  countdown : Countdown
   deriving Repr, DecidableEq
 
 namespace Whole
@@ -36,8 +72,6 @@ def guard_ (t : Whole) : Expr :=
   let test := fun x y limit => Expr.andAlso (.andAlso (.andAlso (.binary .ne n (.literal .int 0))
     (.binary .le x y)) (.binary .le y len)) (.binary .le n limit)
   if t.down then test a b a else test b a (.binary .sub len a)
-
-def check (t : Whole) := Expr.binary .eq (operand t.laps) (constant 0)
 
 private def address (v : Place) : Read Expr := do
   guard ((← load) == .field v "data")
@@ -77,19 +111,20 @@ private def ending (n : Place) : Read (Bool × Place × Place × String) := do
   guard (down == rev && (← load) == n)
   return (down,rd,wr,← target "= 0;")
 
-private def resume (exit : String) : Read (Expr × String) := do
-  let test_ ← arg "} if ("
-  guard ((← target ")") == exit)
-  return (test_,← jump)
+private def resume (n : Place) (exit : String) : Read (Countdown × String) := do
+  let some t := Countdown.read? n (← arg "} if (") | failure
+  let (done,body) := t.order (← target ")") (← jump)
+  guard (done = exit)
+  return (t,body)
 
 def parse : Read Whole := do
   let cond_ ← arg "if ("
   let (sample,view,addr) ← readByte
   let (to_,from_,n) ← move view
   let (down,rd,wr,exit) ← ending n
-  let (test_,body) ← resume exit
-  let t : Whole := ⟨⟨view,rd,wr,n,down,0,body,"",none⟩,sample,exit⟩
-  guard (cond_ = t.guard_ ∧ addr = t.finalIndex ∧ from_ = t.lower rd ∧ to_ = t.lower wr ∧ test_ = t.check)
+  let (countdown,body) ← resume n exit
+  let t : Whole := ⟨⟨view,rd,wr,n,down,0,body,"",none⟩,sample,exit,countdown⟩
+  guard (cond_ = t.guard_ ∧ addr = t.finalIndex ∧ from_ = t.lower rd ∧ to_ = t.lower wr)
   return t
 
 end Whole

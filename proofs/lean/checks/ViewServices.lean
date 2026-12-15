@@ -159,7 +159,8 @@ end")
 
   -- The helper copies all but the last lane. The caller observes
   -- the updated cursors and last load even when the scan refuses.
-  let scans ← Vive.Compiler.load "../../core/bench/byte-ranges/scan.vive"
+  let path := "../../core/bench/byte-ranges/scan.vive"
+  let scans ← Vive.Compiler.load path
   for name in ["observe_up","observe_down"] do
     for speed in [false,true] do
       let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) scans name (profile:=some speed))
@@ -169,6 +170,12 @@ end")
       let wrong := {checked.product.unit with definitions := broken}
       if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
         throwError "accepted a different copy of overlapping bytes"
+
+  -- In the portable move the true edge can lead back into the loop.
+  let source ← IO.FS.readFile path
+  let swapped ← IO.ofExcept (Vive.Compiler.fromSource (source.replace
+    "eq 0 left -> done body" "le 1 left -> body done"))
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) swapped "observe_down" (profile:=some false))
 
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.

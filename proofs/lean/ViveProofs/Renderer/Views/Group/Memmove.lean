@@ -14,19 +14,19 @@ open Renderer.Copying.Allocations (Mirror)
 variable {p : Checked} {unit : C.TranslationUnit} {extraRule : ExternalRule p unit.definitions} {cfg : Fields p root}
     {im : Image p root sym unit cfg extraRule} {f : Member p unit.definitions}
 variable (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc)
-variable (site : f.proc.code[pc]? = some (.step (.cmp .eq (.reg i) z) y n)) (ok : FullCopy f plan i)
-include typed cur site ok
+variable (ok : FullCopy f plan pc)
+include typed cur ok
 
 private theorem movingCursors :
     ∃ j, Relocate.Inputs ok.route j cs ∧ (j.direct → ∃ base, Relocate.Covered j.view base m.regions) := by
-  obtain ⟨j,hold,back⟩ := suppliedCursors typed cur site ok.toRelocation
+  obtain ⟨j,hold,back⟩ := suppliedCursors typed cur ok.toRelocation
   exact ⟨j,hold,fun take => back (Relocate.steady.mp take).2.2 (Relocate.steady.mp take).2.1⟩
 
 theorem memmoveLinked (initial : Mirror bases m.regions flat) :
     ∃ j, plan.project.capture f.worker.vars cs = some j ∧ C.Views.test (C.Views.lookup f.worker.vars cs) plan.guard_ = some j.direct ∧
       (j.direct → ∃ o b, j.view.load? m.regions j.last = some b ∧ o.last = some b ∧ j.snapshot m.regions j.laps.toNat = some o ∧
         Mirror bases o.heap ((Relocate.arguments j bases j.laps.toNat).region.whole.snapshot flat)) := by
-  obtain ⟨j,held,ready⟩ := movingCursors typed cur site ok
+  obtain ⟨j,held,ready⟩ := movingCursors typed cur ok
   refine ⟨j,held.capture,Relocate.Direct.conditionValue held,?_⟩
   intro take
   obtain ⟨_,back⟩ := ready take
@@ -38,7 +38,7 @@ theorem memmove : ∃ l, (l = plan.project.fallback ∨ l = plan.direct) ∧
     Adjustment (resolve unit.definitions) im.definition.worker.params.length
       (ordinary (resolve unit.definitions) f.worker ⟨l,cs,m.regions⟩ ls)
       (openMove (resolve unit.definitions) f.worker ⟨loc,cs,m.regions⟩ ls C.Views.Packed.portable plan) := by
-  obtain ⟨j,held,ready⟩ := movingCursors typed cur site ok
+  obtain ⟨j,held,ready⟩ := movingCursors typed cur ok
   rw [openMove,Relocate.Direct.conditionValue held]
   cases take : j.direct
   · exact ⟨_,.inr rfl,.standard .same⟩

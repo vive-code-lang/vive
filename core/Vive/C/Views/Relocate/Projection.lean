@@ -24,7 +24,7 @@ private def cycle (get : String → Option Statement) (head : String) : Nat → 
       | none => []
 
 def entries (p : Whole) (get : String → Option Statement) (fuel : Nat) :=
-  let first := Statement.branch p.check p.exit
+  let first := p.countdown.branch p.laps p.exit
   (p.direct,first p.body) :: (p.project.fallback,first p.project.body) :: cycle get p.fallback fuel p.body
 
 end Whole
