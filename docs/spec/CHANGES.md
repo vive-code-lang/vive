@@ -11316,3 +11316,5 @@ Interface review at `96658cee1eb3bcea2d486a5f64a9fbd853e6af5e`: Reviewed borrowe
 Interface review at `43c3733dad6f8ab5bd38ecb2e2ca10ffa6707619`: Reviewed the proof that a specialized literal retains its original SSA identity after extracting the lexical row predicate. The language and caller requirements are unchanged.
 
 Interface review at `56ff780ae2346e38ddec2940c3681ced0ba33517`: Reviewed shared typed row selection, package read grants and publisher identities, byte searches, table and arithmetic plans, and native clients on both CPU targets.
+
+Interface review at `3011b148bd368a8f22764e1f9d5ab343adf632cf`: Reviewed the slot-derived window cache in the typing proofs and resolved worker markers in the draft migration tool. The current language and contracts are unchanged.

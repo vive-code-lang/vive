@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "56ff780ae2346e38ddec2940c3681ced0ba33517",
+  "reviewed_commit": "3011b148bd368a8f22764e1f9d5ab343adf632cf",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed shared typed row selection, package read grants and publisher identities, byte searches, table and arithmetic plans, and native clients on both CPU targets.",
+  "review_reason": "Reviewed the slot-derived window cache in the typing proofs and resolved worker markers in the draft migration tool. The current language and contracts are unchanged.",
   "paths": [
     ".github/workflows/",
     "Makefile",
