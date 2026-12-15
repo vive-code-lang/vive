@@ -54,7 +54,7 @@ def empty : Script :=
   let done_ := Script.done true (output 3 (itemAt 3 1) (itemAt 0 0))
   primitive .initialize #[wordAt 1 0] done_ (refused 3)
 
-def enabled : Condition := ⟨.lt,.lit 0,.ref (.slot (0,2))⟩
+def disabled : Condition := ⟨.eq,.ref (.slot (0,2)),.lit 0⟩
 def clear : Condition := ⟨.eq,.ref (.slot (0,1)),.lit 0⟩
 def zero : Condition := ⟨.eq,.ref (.slot (1,0)),.lit 0⟩
 
@@ -63,7 +63,7 @@ def Bindings.checked (b : Bindings) : Script :=
 
 def Bindings.script (b : Bindings) : Script :=
   let query := Script.call b.query queryArgs queried b.checked b.checked
-  .branch enabled (primitive .length #[itemAt 0 1] query query) (refused 0)
+  .branch disabled (refused 0) (primitive .length #[itemAt 0 1] query query)
 
 def bindings? (p : Checked) (q : CheckedProc) : Option Bindings := do
   let calls := Dialogue.callees p q

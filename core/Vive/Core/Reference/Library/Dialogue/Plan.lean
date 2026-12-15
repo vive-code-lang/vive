@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Dialogue.Ending
+import Vive.Core.Reference.Library.Adapter.Reader
 
 /-! A symbolic dialogue is an exact description of executions under
     supplied replies. Transparent local calls push a saved frame. An
@@ -48,6 +49,26 @@ structure Plan (p : Checked) (q : CheckedProc) (pc : Nat) (s : Cells) (ks : List
 
 variable {q : CheckedProc} {s : Cells} {ending : Ending}
 
+/-- Both dialogue readers follow the same condition and its selected edge. -/
+structure Decision (op : Op) (s : Cells) where
+  condition : Condition
+  taken : Bool
+  run : ∀ e, runOp e.policy ((world e).slots s) e.mem op =
+    .ok ⟨if condition.holds e then taken else !taken,(world e).slots s,e.mem⟩
+
+def Decision.order (d : Decision op s) (branch : Condition → α → α → α) (yes no : α) :=
+  branch d.condition (if d.taken then yes else no) (if d.taken then no else yes)
+
+def Decision.compare (f : IR.Cmp) (left : s.number? a = some lhs) (right : s.number? b = some rhs) :
+    Decision (.cmp f a b) s :=
+  let emit (c : Condition) (z : Bool) (test : ∀ e, f.eval ((world e).number lhs) ((world e).number rhs) =
+      if c.holds e then z else !z) : Decision (.cmp f a b) s :=
+    ⟨c,z,fun e => by
+      simp only [runOp,Adapter.Env.arg _ left,Adapter.Env.arg _ right,test,bind,Except.bind,pure,Except.pure]⟩
+  match Adapter.zeroTest? f lhs rhs with
+  | none => emit ⟨f,lhs,rhs⟩ true (fun e => by simp [Condition.holds])
+  | some z => emit ⟨.eq,z.operand,.lit 0⟩ z.edge (fun e => z.sound (world e))
+
 namespace Plan
 
 theorem sound (plan : Plan p q pc s ks) (supplied : Supplied p oracle plan.script e host) :
@@ -76,26 +97,24 @@ def step (loc : q.code[pc]? = some (.step op y n)) (effect : Adapter.Effect worl
     (rest : Plan p q (if effect.ok then y else n) effect.out stack ending) : Plan p q pc s stack ending :=
   rest.before fun e => Library.advance_step loc (effect.sound e)
 
-def choose (loc : q.code[pc]? = some (.step op y n)) (c : Condition)
-    (run : ∀ e, runOp e.policy ((world e).slots s) e.mem op = .ok ⟨c.holds e,(world e).slots s,e.mem⟩)
+def choose (loc : q.code[pc]? = some (.step op y n)) (d : Decision op s)
     (yes : Plan p q y s stack ending) (no : Plan p q n s stack ending) : Plan p q pc s stack ending where
-  script := .branch c yes.script no.script
+  script := d.order Script.branch yes.script no.script
   follows := by
     intro σ oracle e host out mem last supplied
+    obtain ⟨c,z,run⟩ := d
     have one : advance p e.policy (site q pc s e) (e.stack stack) e.mem =
-        .ok (.next (site q (if c.holds e then y else n) s e) (e.stack stack) e.mem) :=
+        .ok (.next (site q (if (if c.holds e then z else !z) then y else n) s e) (e.stack stack) e.mem) :=
       Library.advance_step loc (run e)
-    rw [Execution.after one,Then.branch]
-    cases choice : c.holds e <;> simp only [Supplied,choice,Bool.false_eq_true,↓reduceIte] at supplied ⊢
-    · exact no.follows supplied
-    · exact yes.follows supplied
+    rw [Execution.after one,Decision.order,Then.branch]
+    cases z <;> cases choice : c.holds e <;>
+      simp only [Decision.order,Supplied,choice,Bool.false_eq_true,↓reduceIte,Bool.not_true,Bool.not_false] at supplied ⊢
+    all_goals first | exact no.follows supplied | exact yes.follows supplied
 
 def branch (loc : q.code[pc]? = some (.step (.cmp f a b) y n))
     (left : s.number? a = some lhs) (right : s.number? b = some rhs)
     (yes : Plan p q y s stack ending) (no : Plan p q n s stack ending) : Plan p q pc s stack ending :=
-  choose loc ⟨f,lhs,rhs⟩ (fun e => by
-    simp only [runOp,Adapter.Env.arg _ left,Adapter.Env.arg _ right,Condition.holds,
-      bind,Except.bind,pure,Except.pure]) yes no
+  choose loc (.compare f left right) yes no
 
 def launch : Condition := ⟨.eq,.ref .admitted,.lit 1⟩
 
@@ -105,7 +124,7 @@ theorem launched : launch.holds e = e.policy.admitParallel := by
 
 def workers (loc : q.code[pc]? = some (.step .joinStart y n))
     (yes : Plan p q y s stack ending) (no : Plan p q n s stack ending) : Plan p q pc s stack ending :=
-  choose loc launch (fun _ => by rw [launched]; rfl) yes no
+  choose loc ⟨launch,true,fun e => by rw [launched]; simp; rfl⟩ yes no
 
 def resume (loc : q.code[pc]? = some (.ret ok))
     (rest : Plan p k.proc (k.next ok) (k.receive s) stack ending) : Plan p q pc s (k::stack) ending :=

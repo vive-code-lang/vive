@@ -43,11 +43,6 @@ private def compare (b : Branch c) (holds : valid s c.spec) (op : IR.Cmp) (a z :
     some ⟨b.out.ok,fun x => by
       rw [h.1,h.2.1,h.2.2]
       exact hit x⟩
-  else if h : op = .le ∧ a = .ref (length s) ∧ z = .ref pos then
-    some ⟨!b.out.ok,fun x => by
-      rw [h.1,h.2.1,h.2.2,←hit x,←decide_not]
-      simp only [Nat.not_lt]
-      rfl⟩
   else none
 
 private abbrev Target (s : Source) := {item : Term // ∀ r, value r item = value r (element s pos)}

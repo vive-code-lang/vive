@@ -21,19 +21,6 @@ def env {more ok : Bool} (x : Sample more ok) : Env Scalar Object where
 abbrev State := Template Scalar Object
 variable {more ok : Bool}
 
-private theorem positive (x : Sample more ok) : IR.Cmp.lt.eval 0 x.val.count = more := by
-  have eq := x.property.1
-  simp only [IR.Cmp.eval,Request.count,UInt64.lt_iff_toNat_lt,UInt64.toNat_ofNat_of_lt' x.val.fits]
-  exact eq
-
-private def compare : (f : IR.Cmp) → (a b : Number Scalar) → Option (Comparison (@env more ok) f a b)
-  | .lt, .lit v, .ref .count => if h : v = 0 then some ⟨more,by cases h; exact positive⟩ else none
-  | _, _, _ => none
-
-private def calculate : (f : IR.Bin) → (a b : Number Scalar) → Option (Calculation (@env more ok) f a b)
-  | .sub, .ref .count, .lit v => if h : v = 1 then some ⟨.ref .index,by cases h; intro; rfl⟩ else none
-  | _, _, _ => none
-
 theorem reserve (r : Request) (more_ : r.more) (got : liveAt slots p = .ok (view r.pool))
     (pos : readArg slots idx = .ok r.index) :
     runOp r.policy slots r.memory (.destination (.claim dst p idx)) =
@@ -77,8 +64,16 @@ private def primitive (op : Op) (s : State) (m : Nat) : Option (Adapter.Effect (
   | _ => none
 
 def reader (more ok : Bool) (p : Checked) : Reader (@env more ok) p where
-  compare := compare
-  calculate := calculate
+  compare op a b := match op,a,b with
+    | .eq,.ref .count,.lit 0 => some ⟨!more,fun x => by
+        change (x.val.count == 0) = !more
+        conv => rhs; rw [←x.property.1]
+        apply Bool.eq_iff_iff.mpr
+        simp [Request.count,Request.more,←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' x.val.fits]⟩
+    | _,_,_ => none
+  calculate op a b := match op,a,b with
+    | .sub,.ref .count,.lit 1 => some ⟨.ref .index,fun _ => rfl⟩
+    | _, _, _ => none
   primitive := primitive
 
 end Vive.Core.Reference.Library.TaskGroup.Claim

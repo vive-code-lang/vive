@@ -30,11 +30,13 @@ def iterate (term : Num) (x : UInt64) : Nat → UInt64
 
 inductive Phase where | skip | start | more | finish deriving DecidableEq
 
-def allowed : Phase → UInt64 → Prop
-  | .skip,n => IR.Cmp.lt.eval 0 n = false
-  | .start,n => IR.Cmp.lt.eval 0 n = true
-  | .more,n => IR.Cmp.eq.eval (n-1) 0 = false
-  | .finish,n => IR.Cmp.eq.eval (n-1) 0 = true
+private def counter : Phase → Num
+  | .start | .skip => count
+  | .more | .finish => previous
+
+private def empty (k : Phase) := k == .skip || k == .finish
+-- Neither count expression depends on the accumulator.
+def allowed (k : Phase) (n : UInt64) := (apply (counter k) 0 n == 0) = empty k
 
 structure Case (phase : Phase) where
   x : UInt64
@@ -49,19 +51,12 @@ def source (s : Case phase) : Adapter.Env ArgName Empty :=
 def parameters (s : Case phase) := Formula.adapt (source s)
 abbrev env (s : Case phase) := (parameters s).structured
 
-private def compare (phase : Phase) (f : IR.Cmp) (a b : Num) : Option (Comparison (env (phase := phase)) f a b) :=
-  match phase with
-  | .skip => if h : f = .lt ∧ a = .lit 0 ∧ b = count then
-      some ⟨false,fun x => by rw [h.1,h.2.1,h.2.2]; exact x.allowed_⟩ else none
-  | .start => if h : f = .lt ∧ a = .lit 0 ∧ b = count then
-      some ⟨true,fun x => by rw [h.1,h.2.1,h.2.2]; exact x.allowed_⟩ else none
-  | .more => if h : f = .eq ∧ a = previous ∧ b = .lit 0 then
-      some ⟨false,fun x => by rw [h.1,h.2.1,h.2.2]; exact x.allowed_⟩ else none
-  | .finish => if h : f = .eq ∧ a = previous ∧ b = .lit 0 then
-      some ⟨true,fun x => by rw [h.1,h.2.1,h.2.2]; exact x.allowed_⟩ else none
-
 def reader (p : Checked) (phase : Phase) : Reader (env (phase := phase)) p where
-  compare := compare phase
+  compare op a b := match op,a,b with
+    | .eq,a,.lit 0 =>
+      if h : a = counter phase then
+        some ⟨empty phase,fun x => by rw [h]; cases phase <;> exact x.allowed_⟩ else none
+    | _,_,_ => none
   calculate := Formula.calculate source
   primitive := Adapter.structured? parameters
 

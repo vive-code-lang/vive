@@ -24,9 +24,8 @@ private def at_ (s : Plan p q) (x : UInt64) (n : Nat) (saved : Slots) : Machine.
 private theorem output_val (d : Case phase) (val : Num) :
     (env d).slots (output val) = worked true (.word (apply val d.x d.n)) := by cases val <;> rfl
 
-private theorem positive (h : n+1 < 2^64) : 0 < (n+1).toUInt64 := by
-  rw [UInt64.lt_iff_toNat_lt,UInt64.toNat_ofNat_of_lt' h]
-  exact Nat.zero_lt_succ n
+private theorem nonzero (h : n+1 < 2^64) : ((n+1).toUInt64 == 0) = false := by
+  simp [←UInt64.toNat_inj]; omega
 
 private theorem pred_ (n : Nat) : (n+1).toUInt64-1 = n.toUInt64 := by
   simp [Nat.toUInt64,UInt64.ofNat_add]
@@ -34,7 +33,7 @@ private theorem pred_ (n : Nat) : (n+1).toUInt64-1 = n.toUInt64 := by
 private theorem lead (h : n+1 < 2^64) (x : UInt64) :
     ∃ saved, Leads p policy s.enter.cost.fixed (Machine.frame q (workArgs (job x (n+1).toUInt64))) m
       (at_ s x (n+1) saved) m := by
-  let d : Case .start := ⟨x,(n+1).toUInt64,decide_eq_true (positive h),policy,m,#[]⟩
+  let d : Case .start := ⟨x,(n+1).toUInt64,nonzero h,policy,m,#[]⟩
   obtain ⟨saved,path⟩ := s.enter.reaches d
   rw [Layout.interpret] at path
   exact ⟨saved,path⟩
@@ -42,13 +41,10 @@ private theorem lead (h : n+1 < 2^64) (x : UInt64) :
 private theorem more (h : n+2 < 2^64) (x : UInt64) (saved : Slots) :
     ∃ next, Leads p policy s.next.cost.fixed (at_ s x (n+2) saved) m
       (at_ s (apply s.step x (n+2).toUInt64) (n+1) next) m := by
-  have pos := positive (n := n) (by omega)
-  have nz : (n+1).toUInt64 ≠ 0 := fun eq => by simp [eq] at pos
   have rem_ : allowed .more (n+2).toUInt64 := by
-    unfold allowed IR.Cmp.eval
     change ((n+2).toUInt64-1 == 0) = false
     rw [pred_ (n+1)]
-    exact beq_eq_false_iff_ne.mpr nz
+    exact nonzero (by omega)
   let d : Case .more := ⟨x,(n+2).toUInt64,rem_,policy,m,saved⟩
   obtain ⟨next,path⟩ := s.next.reaches d
   simp only [Layout.here,Adapter.site,Layout.present,Layout.interpret] at path

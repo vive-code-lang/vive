@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Segment
+import Vive.Core.IR.Comparison.Proof
 
 /-! Follow an adapter through its actual local instructions and selected
     callees. A library supplies a proved summary for each loop and facts
@@ -27,6 +28,19 @@ structure Reader (e : World I W V) (p : Checked) where
   window? : (s : Template W V) → (args : List Nat) → (windows : List CallWindow) →
     Option (Binding e s args windows) := fun _ _ _ => none
 
+/-- An unsigned comparison and the edge taken only by zero. -/
+structure ZeroTest (f : IR.Cmp) (a b : Number W) where
+  operand : Number W
+  edge : Bool
+  sound : ∀ {V : Type} (e : Env W V), f.eval (e.number a) (e.number b) =
+    if e.number operand == 0 then edge else !edge
+
+def zeroTest? (f : IR.Cmp) (a b : Number W) : Option (ZeroTest f a b) :=
+  match a,b with
+  | x,.lit k => (f.zeroEdge? k false).attach.map fun ⟨z,h⟩ => ⟨x,z,fun e => IR.Cmp.zeroEdge_eval h (e.number x)⟩
+  | .lit k,x => (f.zeroEdge? k true).attach.map fun ⟨z,h⟩ => ⟨x,z,fun e => IR.Cmp.zeroEdge_eval h (e.number x)⟩
+  | _,_ => none
+
 namespace Reader
 variable [DecidableEq W] [DecidableEq V] {e : World I W V} {p : Checked}
 
@@ -35,12 +49,36 @@ private def prepare? (r : Reader e p) (s : Template W V) (args : List Nat) :
   | [] => some (.whole e s args)
   | ws => r.window? s args ws
 
+/-- The tests `x < y` and `y ≤ x` take opposite edges. Equality survives a swap. -/
+private def dual : IR.Cmp → IR.Cmp | .eq => .eq | .lt => .le | .le => .lt
+
+private def eitherOrder (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
+  r.compare f a b <|> do
+    let ⟨v,eq⟩ ← r.compare (dual f) b a
+    return ⟨if f == .eq then v else !v,fun x => by
+      apply (IR.Cmp.edge_iff ..).mp
+      have h := IR.WordRelation.flip_sound ((IR.Cmp.edge_iff ..).mpr (eq x))
+      cases f <;> cases v <;> exact h⟩
+
+private def equivalent (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
+  eitherOrder r f a b <|> do
+    let z ← zeroTest? f a b
+    let via (g : IR.Cmp) (k : UInt64) (hit : g.zeroEdge? k false = some true) : Option (Comparison e f a b) := do
+      -- Both orientations of the input test were already tried.
+      guard (g != if z.edge then f else dual f)
+      let ⟨v,eq⟩ ← eitherOrder r g z.operand (.lit k)
+      return ⟨if v then z.edge else !z.edge,fun x => by
+        have h : ((e x).number z.operand == 0) = v := by
+          simpa using (IR.Cmp.zeroEdge_eval hit ((e x).number z.operand)).symm.trans (eq x)
+        rw [z.sound,h]⟩
+    via .eq 0 rfl <|> via .le 0 rfl <|> via .lt 1 rfl
+
 private def cmp (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
   match a,b with
   | .lit x, .lit y => some ⟨f.eval x y, fun _ => rfl⟩
   | x,y =>
     if h : x = y then some ⟨f.eval 0 0, fun _ => by rw [h]; cases f <;> simp [IR.Cmp.eval]⟩
-    else r.compare f x y
+    else equivalent r f x y
 
 private def bin (r : Reader e p) (f : IR.Bin) (a b : Number W) : Option (Calculation e f a b) :=
   match a,b with

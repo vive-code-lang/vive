@@ -33,18 +33,15 @@ def Plan.done (here : q.code[pc]? = some (.ret b)) (size : Nat) : At o p q pc s 
 def Plan.branch (here : q.code[pc]? = some (.step (.cmp test a b) y n)) (silent : Quiet o)
     (left : s.number? a = some lhs) (right : s.number? b = some rhs)
     (yes : At o p q y s end_) (no : At o p q n s end_) : At o p q pc s end_ where
-  route := .branch ⟨test,lhs,rhs⟩ yes.route no.route
+  route := (Decision.compare test left right).order Route.branch yes.route no.route
   covers := by
     intro σ d e post log tag out except given run
-    let c : Condition := ⟨test,lhs,rhs⟩
-    have op : runOp e.policy ((world e).slots s) e.mem (.cmp test a b) =
-        .ok ⟨c.holds e,(world e).slots s,e.mem⟩ := by
-      simp only [runOp,Adapter.Env.arg _ left,Adapter.Env.arg _ right,Condition.holds,c,
-        bind,Except.bind,pure,Except.pure]
-    have next := Eval.after (f := site q pc s e) (policy := e.policy) here rfl silent op run
-    cases decision : c.holds e <;> simp only [Needs,decision,c,Bool.false_eq_true,↓reduceIte] at next given
-    · exact no.covers given next
-    · exact yes.covers given next
+    generalize Decision.compare test left right = choice at given
+    obtain ⟨c,z,op⟩ := choice
+    have next := Eval.after (f := site q pc s e) (policy := e.policy) here rfl silent (op e) run
+    cases z <;> cases decision : c.holds e <;>
+      simp only [Decision.order,Needs,decision,Bool.false_eq_true,↓reduceIte,Bool.not_true,Bool.not_false] at next given
+    all_goals first | exact no.covers given next | exact yes.covers given next
 
 abbrev After (o : Observe α) (p : Checked) (q : CheckedProc) (s : Cells) (args : List Nat) (y n : Nat)
     (layout : Replies) (end_ : Ending α) (ok : Bool) := At o p q (if ok then y else n) ((layout.on ok).restore s args) end_

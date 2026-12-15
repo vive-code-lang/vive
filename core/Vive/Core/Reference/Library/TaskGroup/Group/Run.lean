@@ -12,19 +12,16 @@ variable {l : Linked source p q} {x : Input} {oracle : Oracle σ} {load : σ →
 
 def Input.env (x : Input) := Env.initial x.args x.memory x.policy
 
-private theorem launched : enabled.holds x.env ↔ x.workers ≠ 0 := by
-  have zero : (0 : UInt64).toNat = 0 := rfl
-  change decide (0 < x.workers) = true ↔ _
-  simp only [decide_eq_true_eq,UInt64.lt_iff_toNat_lt,ne_eq,←UInt64.toNat_inj,zero]
-  omega
-
 theorem Workflow.run {journal : Journal α} {allowed : Prop} {bindings : Bindings}
     (given : Workflow p oracle load bindings ty journal allowed x) (valid : allowed) (initial : live x (load h) clones flag) :
     Guarantees p oracle bindings.script x.env h (received journal x (load h) clones flag load) := by
   apply Guarantees.branch
   split
-  · rename_i enabled_
-    have ready := launched.mp enabled_
+  · rename_i stopped
+    apply Guarantees.done
+    exact .disabled (beq_iff_eq.mp stopped)
+  · rename_i started
+    have ready : x.workers ≠ 0 := fun zero => started (beq_iff_eq.mpr zero)
     have length_ : runOp x.env.policy (x.env.slots #[Dialogue.itemAt 0 1]) x.env.mem Dialogue.Primitive.length.code =
         .ok ⟨true,measured x,x.memory⟩ := x.length
     apply Guarantees.operate length_
@@ -34,9 +31,6 @@ theorem Workflow.run {journal : Journal α} {allowed : Prop} {bindings : Binding
     refine ⟨true,slots,rfl,queryProfile obs,?_⟩
     rw [←same] at initial ⊢
     exact given.checked ready valid rfl rfl obs rfl rfl initial
-  · rename_i absent
-    apply Guarantees.done
-    exact .disabled (Classical.not_not.mp (mt launched.mpr absent))
 
 theorem Supply.run (given : Supply l x oracle load) (valid : l.valid x.prepared) (initial : live x (load h) clones flag) :
     Guarantees p oracle l.bindings.script x.env h (post l.act x (load h) clones flag load) :=
