@@ -1,6 +1,7 @@
 import Vive.Core.FieldProjection
 import Vive.Core.Check.BankEffects
 import Vive.Core.IR.SlotCounts
+import Vive.Analysis.Indexed.Array
 import Vive.Core.SourceScope
 import Vive.Core.ScalarInputs.Uses
 import Vive.Core.ScalarInputs.WordActual
@@ -176,20 +177,20 @@ def requireReadOnly {p : Checked} (ctx : Forwarding p) (cache : Requests p)
   if requested ctx cache share target position then .ok ()
   else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.sourceName}.{target.decl.args[position]!.name}' may write back. {writeOrigin ctx target position} Supply a distinct writable place for this argument."
 
-def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × ProcInstance × List Nat) := Id.run do
-  let mut calls := []
-  for h : pc in [:caller.code.size] do
-    if let .step (.call name types args _) .. := caller.code[pc] then
-      unless allDistinct args && (slotCount == firstLiteral || args.all (· < firstLiteral)) do
-        calls := (pc, ⟨name,types⟩, args) :: calls
-  return calls.reverse
+def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × ProcInstance × List Nat) :=
+  Analysis.Indexed.filterMapArray caller.code fun pc ins =>
+    match ins with
+    | .step (.call name types args _) .. =>
+      if allDistinct args && (slotCount == firstLiteral || args.all (· < firstLiteral)) then none
+      else some (pc,⟨name,types⟩,args)
+    | _ => none
 
 def candidateArguments (slots : Array Slot) (firstLiteral : Nat) (args : List Nat) :=
-  withRepeatedSlots 0 args fun repeated => args.zipIdx.filter fun (slot, _) =>
+  withRepeatedSlots 0 args fun repeated => Analysis.Indexed.filterMap args fun i slot =>
     let actual := slots[slot]!
-    (slot ≥ firstLiteral && FieldProjection.isActual actual.name && !actual.ty.isBorrowed) ||
+    if (slot ≥ firstLiteral && FieldProjection.isActual actual.name && !actual.ty.isBorrowed) ||
       (actual.ty.isScalar && slot ≥ firstLiteral && isLiteralSlot actual.name) ||
-      ((actual.ty.isScalar || actual.ty.isView) && repeated slot)
+      ((actual.ty.isScalar || actual.ty.isView) && repeated slot) then some (slot,i) else none
 
 /-- Repeated positions and literals have no separate caller places available
     for writeback. Once a resolved parameter is verified, every call in this

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Sharing.BankPlan
-import Vive.Core.Check.Sharing.Candidates
 import Vive.Core.Check.Sharing.Guarded
 
 /-! Each previously inspected argument supplies the certificate
@@ -141,18 +140,11 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
     have fresh := required call
     exact ⟨_,rfl,remember initial fresh,fresh⟩)).2
 
-private theorem paired (len : xs.length = (ys : List β).length) (hin : x ∈ (xs : List α)) :
-    ∃ y, (x,y) ∈ xs.zip ys := by
-  induction xs generalizing ys with
-  | nil => simp at hin
-  | cons a xs ih =>
-    cases ys with
-    | nil => simp at len
-    | cons b ys =>
-      rcases List.mem_cons.mp hin with rfl | later
-      · exact ⟨b,by simp⟩
-      obtain ⟨y,got⟩ := ih (Nat.succ.inj len) later
-      exact ⟨y,by simp [got]⟩
+theorem repeated_candidate (hit : q.code[(pc : Nat)]? = some (.step (.call n ts args ws) y z))
+    (repeated : ¬args.Nodup) :
+    (pc,ProcInstance.mk n ts,args) ∈ candidateCalls q count first := by
+  exact List.mem_filterMap.mpr ⟨(.step (.call n ts args ws) y z,pc),
+    List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit),by simp [allDistinct_iff,repeated]⟩
 
 private theorem repeated_checked (p : Checked) (scan : checkCalls p sources = .ok ())
     (len : p.procs.length = sources.length) (member : q ∈ p.procs)
@@ -161,13 +153,15 @@ private theorem repeated_checked (p : Checked) (scan : checkCalls p sources = .o
     (sort : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isScalar ∨
       ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isView) :
     Required p q.decl (ValueInputs.bodyScope q.decl).slots.toArray ⟨name,ts⟩ (slot,index) := by
-  obtain ⟨src,mem⟩ := paired len member
+  rw [←List.map_fst_zip (Nat.le_of_eq len)] at member
+  obtain ⟨⟨q,src⟩,mem,rfl⟩ := List.mem_map.mp member
   let slots := (ValueInputs.bodyScope q.decl).slots.toArray
   have calls := inspected scan (q,src) mem
   have selected := calls _ (repeated_candidate hit repeat_)
   have present : (slot,index) ∈ candidateArguments slots src.slotCount args := by
-    simp only [candidateArguments,withRepeatedSlots,repeatedSlots,List.mem_filter,Bool.or_eq_true,Bool.and_eq_true]
-    exact ⟨pos,.inr ⟨sort,decide_eq_true many⟩⟩
+    refine List.mem_filterMap.mpr ⟨(slot,index),pos,if_pos ?_⟩
+    simp only [repeatedSlots,Bool.or_eq_true,Bool.and_eq_true]
+    exact .inr ⟨sort,decide_eq_true many⟩
   exact selected _ present
 
 theorem repeated_plan (p : Checked) (scan : checkCalls p sources = .ok ())
