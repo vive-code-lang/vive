@@ -44,7 +44,7 @@ theorem Tokens.keyword (h : Tokens path file ts table defaults qualifier out #[]
   · simp [Keyword,ext]
   obtain ⟨_,prep,norm,selected,subst,_,_,read,_⟩ := h
   have some_ : norm[0]? = some x := subst.first (kept prep start ext)
-  simpa [token,Vive.Surface.Frame.Logical.InputGroup.prepend,Id.run,some_] using read.keyword
+  simpa [token,readerStart,Vive.Surface.Frame.Logical.InputGroup.prepend,Id.run,some_] using read.keyword
 
 def Spelling (path : String) (n : Nat) (text : String) (col : Nat) :=
   ∃ ts t pre tail, Scanned path n text ts ∧ Initial ts t ∧ Keyword t ∧
