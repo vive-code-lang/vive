@@ -23,6 +23,13 @@ class Token(NamedTuple):
     column: int
 
 
+class Worker(NamedTuple):
+    site: tuple[str, int]
+    target: str
+    name: str
+    formals: list[str]
+
+
 class Operand(NamedTuple):
     ty: str
     reason: str
@@ -395,6 +402,9 @@ class Draft(Source):
                     ty, (reason, (end, rows)) = payload
                     last = (self.locate(end[0]), *end[1]) if end else None
                     payload = Operand(ty, reason, (filename, line, column), last, rows)
+                elif name == "worker":
+                    target, (worker, formals) = payload
+                    payload = Worker((self.locate(filename), line), target, worker, formals)
                 quoted_slot = name == "slot_join" and payload.startswith("`")
                 single = member or quoted_slot or name in (
                     "names", "alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer",

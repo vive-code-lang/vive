@@ -151,11 +151,12 @@ def mask_roles(mask):
 
 def lost_parameter(old, new):
     """A draft binder could capture a declared type in an earlier role."""
-    def variables(role):
+    def variables(signature, role):
+        parameters = signature["type_params"]
         names = re.findall(r"[\w.]+", role["type"].replace("::", "."))
-        return Counter(n for n in names if n in old["type_params"])
+        return Counter(parameters.index(n) for n in names if n in parameters)
 
-    return any(a["type"] != b["type"] and variables(a) - variables(b)
+    return any(a["type"] != b["type"] and variables(old, a) - variables(new, b)
                for edge in ("parameters", "success", "failure")
                for a, b in zip(frame_roles(old, old[edge]), frame_roles(new, new[edge])))
 

@@ -46,7 +46,6 @@ private def proc (p : Core.Proc) : Json :=
                 ("targets",toJson (Source.Targets.ofInstruction ln.content))]
   Json.mkObj [("name",toJson p.name), ("sourceName",toJson p.sourceName),
     ("location",toJson p.location), ("origin",toJson p.origin), ("private",toJson p.isPrivate),
-    ("numeric",toJson (p.sourceName != "bool" && (Core.TypeExpr.builtinAtom p.sourceName).any (·.isScalar))),
     ("grants",toJson (p.args.filterMap (·.brand))),
     ("args",toJson (p.args.map slot)), ("locals",toJson (p.locals.map slot)),
     ("ok",toJson p.yes), ("err",toJson p.no), ("body",.arr body)]

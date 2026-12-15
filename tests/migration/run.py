@@ -291,9 +291,9 @@ def package_conflict(work, draft, vive):
                                       '[dependencies]\nqueue={path=".."}\n')
     shared = client / "apply.vive"
     shared.write_text("interface Plus\n  apply(self:&Self, x:word) -> :word\n"
-                      "fragment Check enabled obj\n"
+                      "fragment Check enabled obj\n  u16 := fn(x:word):word => x +% 40\n"
                       "  static if enabled == 1\n    static for op in [apply]\n"
-                      "      static for arg in [0]\n        guard obj.{op}({arg})? == 40\n"
+                      "      static for arg in [0]\n        guard obj.{op}({arg})? == u16({arg})?\n"
                       "fragment Use Trait method obj input\n"
                       "  static for target op item enabled in [Trait method obj 1, Plus apply extra 0]\n"
                       "    static if enabled == 1\n      return {target}.{op}(item,input.bits)?\n")
@@ -308,11 +308,11 @@ def package_conflict(work, draft, vive):
     caller = client / "lib.vive"
     caller.write_text('import "apply.vive"\n'
                       "static table Paint\n  apply\n"
-                      "fn expected(queue:word):word => queue +% 40\n"
+                      "type expected = u16\nprivate fn expected(queue:word):word => queue +% 40\n"
                       "pub fn count(x:Editor):word\n  queue := Counter(40)\n"
                       "  using extra:Plus := fn n => n +% 41\n"
                       "  guard extra.apply(0)? == expected(1)?\n  expand Check 0 queue\n"
-                      "  static if 0\n    guard queue.apply(1)? == 41\n    static for op in Paint\n"
+                      "  static if 0\n    guard queue.apply(1)? == expected(1)?\n    static for op in Paint\n"
                       "      guard queue.{op}(0)? == 40\n"
                       "      guard Editor.{op}(queue,1)? == 41\n"
                       "  static for Trait in [Editor]\n    expand Use {Trait} apply queue x\n")

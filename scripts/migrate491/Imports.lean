@@ -307,6 +307,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
           methods := methods.push (name,method,target)
   let report := Json.mkObj [("protocols",toJson protocols), ("boundMethods",toJson methods), ("callees",toJson callees), ("linkedTypes",toJson linked),
     ("aliasCatalogs",toJson aliasCatalogs), ("sharedCodes",toJson sharedCodes),
+    ("numeric",toJson (words.toList.filter fun n => n != "bool" && (Core.TypeExpr.builtinAtom n).any (·.isScalar))),
     ("privateTypes",toJson privateTypes.keys),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),

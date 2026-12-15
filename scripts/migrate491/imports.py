@@ -274,7 +274,7 @@ def _local_types(src):
     result = {}
     for name, path in local.items():
         published = path in visible.get(name, ())
-        if published or name in terms:
+        if published or name in terms and name not in src.selected_types.values():
             result[name] = path, published
     return result
 

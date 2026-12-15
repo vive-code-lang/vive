@@ -1,15 +1,10 @@
 --- a/core/Vive/Surface/Frame/Expressions/Binding.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Binding.lean
-@@ -46,8 +46,30 @@
+@@ -46,8 +46,25 @@
      ⟨token, #[arg] ++ args, c⟩
  
 +def migrationTarget (t : Token) (args : Array Expr) : Compile String := do
 +  let resolved ← callTarget t.text
-+  if t.text != "bool" && (Core.TypeExpr.builtinAtom t.text).any (·.isScalar) then
-+    let state ← get
-+    let target := if state.calls.contains resolved then resolved else ""
-+    let site := Lean.Json.mkObj [("argument", Lean.toJson (state.cursor.path,t.line,t.column))]
-+    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "numeric_names",site,Lean.toJson (t.text,target)]).compress)
 +  let name := Source.Targets.name t.tagName
 +  let layout := (Source.LayoutQuery.fromCall? name).isSome
 +  let word := !name.contains '.' && Callables.wordBuiltin name

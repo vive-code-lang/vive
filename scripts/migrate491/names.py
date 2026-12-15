@@ -1,45 +1,23 @@
 """Preserve places and qualified calls that hid reserved spellings."""
 from bisect import bisect_left
-from collections import defaultdict
 from pathlib import Path
 
 from .edits import fresh
 
 
-def _private(src):
-    declarations = {(p["location"], p["sourceName"]) for p in src.procedures if p["private"] and p["numeric"]}
-    if not declarations:
+def private_workers(src, local, closures):
+    """Keep each type name and move competing private workers to fresh names."""
+    types = set(src.bindings["typeHeads"]) | set(src.bindings["numeric"])
+    workers = {(p["sourceName"], False) for p in src.procedures if p["private"] and
+               p["origin"] == str(src.path) and p["sourceName"] in types}
+    types.update(n for p in src.signatures if p["scope"] == "local" for n in p["type_params"])
+    workers.update((name, True) for name in closures if name in types)
+    if not workers:
         return {}
-    headers = {offset for offset, _ in src.trace("signatures")}
-    used = {t.text for t in src.tokens} | {p["sourceName"] for p in src.procedures}
-    renamed = {}
-    for token in src.tokens:
-        if token.start in headers and (f"{src.path}:{token.line}", token.text) in declarations:
-            renamed[token.text] = fresh(used, token.text + "_fn")
-            src.replace(token.start, token.end, renamed[token.text])
+    used = {t.text.strip("`") for t in src.tokens} | local | {p["sourceName"] for p in src.procedures}
+    renamed = {key: fresh(used, key[0] + "_fn") for key in sorted(workers)}
+    local.update(renamed.values())
     return renamed
-
-
-def _numeric(src):
-    renamed = _private(src)
-    targets = defaultdict(set)
-    for offset, call in src.trace("numeric_names"):
-        targets[offset].add(tuple(call))
-    written = {t.start: t for t in src.tokens if t.start in targets}
-    for offset, calls in sorted(targets.items()):
-        if not any(target for _, target in calls):
-            continue
-        if len(calls) != 1:
-            src.review(offset, "numeric name resolves differently across expansions")
-            continue
-        name, target = next(iter(calls))
-        target = renamed.get(target, target)
-        if name == target:
-            src.review(offset, f"rename the callable {name} to preserve the primitive conversion")
-        elif (token := written.get(offset)) and token.text == name:
-            src.replace(offset, token.end, target)
-        else:
-            src.review(offset, f"qualify the generated call as {target}")
 
 
 QUOTED = {"true", "false", "if", "match", "spawn", "await"}
@@ -118,7 +96,6 @@ def storage_parts(src, labels=False):
 
 
 def rewrite(src):
-    _numeric(src)
     sites = set(map(tuple, src.trace("names")))
     for name, tokens in storage_parts(src):
         if tokens[0].text == f"`{name}`":

@@ -10,7 +10,24 @@ fn add(true:word) -> n:word
 private fn i32(x:word) -> bits:word = x & 0xffffffff
 private fn i32_fn(x:i32):i32 => x
 
+type Tick = u8
+private fn `Tick`(x:Tick):word => x.bits + 17
+
+fn Digit(x:word):word => x +% 1
+family ReadDigit param
+  private fn read_digit<param:float>(value:param):word
+    n := param(value.bits)?
+    return n
+instantiate ReadDigit Digit
+
+fragment Meter width
+  u{width} := fn(x:word):word => x + sizeof<u{width}>()
+  guard u{width}(40)? == 42
+
 pub fn main():word
+  expand Meter 16
+  t:Tick := 3
+  guard Tick(t)? == 20, read_digit<f32>(f32.from_bits(19))? == 20
   invoke marked(true, true)?
   value := add(true)?
   first := i32(value + 4294967296)?
