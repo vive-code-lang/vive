@@ -1,9 +1,9 @@
 codes Fare columns base:u8 basePlusTax:u8
   Day 3 4
 fragment Read(dst,cell)
-  dst = 10 *% dst +% cell[0]
+  dst = 10 *% dst +% (cell)[0]
 fragment Quote(dst,stem=Fare.base,key=basePlusTax)
-  Read(dst,{stem}PlusTax)
+  Read(dst,({stem}PlusTax))
   static for column in [Fare.{key} {stem}PlusTax stem]
     Read(dst,column)
 fn main():word

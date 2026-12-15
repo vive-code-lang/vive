@@ -523,7 +523,8 @@ can also arrive through an input. Appending `PlusTax` to `Fare.base`
 or `Fare_base` selects `Fare::basePlusTax`. Appending it to
 `local_base` selects the local array `local_basePlusTax`. Migration
 passes the selected operand through each static row to `Read`.
-The three calls record 4443, 4343 and 6365.
+It removes the parentheses around `cell` so the index follows
+the column directly. The three calls record 4443, 4343 and 6365.
 
 If a caller has a [local record named `Book`](../tests/migration/shadow_prices.vive491),
 the patch passes `Book.len`, `Book.standard` and `Book.price` for that call.

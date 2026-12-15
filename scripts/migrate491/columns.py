@@ -1096,6 +1096,11 @@ def selector_sites(sources, arguments, renames):
         starts = calls[body, pos]
         starts[site] = min(col, starts.get(site, col))
         arg = src.offset(row, at)
+        if want == "column" and src.text.startswith("(", arg):
+            # An intermediate call can wrap a name assembled from other inputs.
+            first = src.tokens[src.index_at(arg) + 1].start
+            if term := NAME.match(src.text, first):
+                _ungroup(src, *term.span())
         if not (m := _count_reference(src.text, arg)):
             continue
         formal = NAME.match(body.text, pos)
@@ -1318,11 +1323,12 @@ def _forward_index(src, pos, indexed, shadow):
     """Pass the selected column when the input or static row supplied only part of its name."""
     from .templates import NAME
 
-    if not shadow and all(r.supplied for r in indexed):
-        return False
     term = NAME.match(src.text, pos)
     if not term or not OPEN_INDEX.match(src.text, term.end()) or any(
             r.worker in (r.owner, term[0]) for r in indexed):
+        return False
+    _ungroup(src, *term.span())
+    if not shadow and all(r.supplied for r in indexed):
         return False
 
     members = defaultdict(list)
