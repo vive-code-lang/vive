@@ -3305,7 +3305,7 @@ to `view`, identifying the particular input that must stay live. Generic
 anchors retain their type parameters.
 
 In the [two-field example](../bench/scoped-records/projected.vive),
-`private record LeftPosition anchored Boxes via left inner:Position`
+`opaque record LeftPosition anchored Boxes via left inner:Position`
 ties `inner` to `Boxes.left`. Packing and unpacking require a projection of
 that exact field from that exact view, even if a sibling has the same type.
 External callers see the outer anchor. Inside the declaring module
