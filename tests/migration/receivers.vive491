@@ -22,8 +22,26 @@ private fn change(edit box:Box):word
   box.item.n = 9
   return 1
 
+private fn current(c:&Counter):word => c.n
+
+fragment Evaluate item dst
+  dst = item.current()?
+
+family Build name
+  fn name(row:Counter):word
+    let first:word
+    expand Evaluate row first
+    current := fn(c:&Counter):word => c.n +% 90
+    Counter_local := fn(c:&Counter):word => c.n
+    let second:word
+    expand Evaluate row second
+    guard first == 3, second == 93, row.local()? == 3
+    return row.current()?
+instantiate Build readLocal
+
 fn main():word
   row := Counter(3)
+  guard readLocal(row)? == 93
   box := Box(row)
   a := row.score()?
   b := box.item.score(change(edit box)?)?

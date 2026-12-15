@@ -1076,7 +1076,7 @@ def _select_worker(src, start, head, end, names, samples):
     """Pass the whole worker name when selection or arity varies by caller."""
     pins = {use: "<" + ",".join(args) + ">" for use, args, pin in samples if pin}
     receiver = src.receiver_targets.get(start, {})
-    physical = start in src.physical_receivers
+    direct = start in src.physical_receivers or start in src.local_receivers
     explicit = _TYPE_START.match(src.text, end)
     protocols = {target: (owner, method) for (method, target), (_, owner)
                  in receiver.items() if owner}
@@ -1090,7 +1090,7 @@ def _select_worker(src, start, head, end, names, samples):
         owner, method = protocols.get(base, (base, None))
         caller.worker_imports.add(owner)
         label = base
-        if receiver and not physical:
+        if receiver and not direct:
             if base in src.case_receivers.get(start, ()):
                 label = fresh_alias(caller, base + "_method", src.case_receivers[start])
             if method:
@@ -1100,7 +1100,7 @@ def _select_worker(src, start, head, end, names, samples):
         # Type arguments written at the call already follow the replacement.
         args = "" if explicit else name[len(base):] + pins.get(use, "")
         caller.worker_imports.update(type_names(args))
-        target = f"{owner}.{method}" if physical and method else label
+        target = f"{owner}.{method}" if direct and method else label
         variants[use] = {f"`{target}{args}`"}
     request = {start: (start, "worker", variants)}
     local = shared_value(src, variants) if receiver and not any(u.site for u in variants) else None

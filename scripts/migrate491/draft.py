@@ -70,9 +70,18 @@ class Draft(Source):
     def case_tags(self, name):
         return self.bindings["caseTags"].get(name, self.package_types.get(name, ()))
 
+    @cached_property
+    def local_receivers(self):
+        return {i for i, _ in self.trace("local_call")} & self.receiver_targets.keys()
+
     def supplied_method(self, start, head, spelling):
         if not (targets := self.receiver_targets.get(start)):
             return False
+        # A fragment must call the local worker in the caller's scope.
+        if start in self.local_receivers:
+            header = self.template_lines.get(self.position(start)[0])
+            if header and any(t.text == "fragment" for t in self.rows[header][:2]):
+                return True
         # A template input can have the same name as its checked worker.
         choices, _ = self.member_inputs
         return (len(targets) > 1 or start in self.case_receivers or start in self.skipped_workers or

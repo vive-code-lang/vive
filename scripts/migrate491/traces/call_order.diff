@@ -1,11 +1,14 @@
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -343,4 +343,53 @@
+@@ -343,4 +343,56 @@
    return destinations
  
 +private def reportOrder (t : Token) (c : Callable) (args : Array Expr)
 +    (frame tested : Bool) : Compile Unit := do
 +  let state ← get
++  if state.localCalls.contains t.text then
++    let pos := Lean.toJson (state.cursor.path,t.line,t.column)
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "local_call",pos,.str t.text]).compress)
 +  let site := Lean.toJson (t.line,t.column,t.text,t.migrationRows)
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_target",.str state.cursor.path,site]).compress)
 +  for a in args do
@@ -54,13 +57,13 @@
 +
  def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
      (expected : Option String := none)
-@@ -348,4 +397,5 @@
+@@ -348,4 +400,5 @@
    let ⟨t,_,callee⟩ := call
    let args ← call.operands
 +  reportOrder t callee args false test?.isSome
    let hints ← if !callee.typeParams.isEmpty then do
      let results ← match dests with
-@@ -470,4 +520,10 @@
+@@ -470,4 +523,10 @@
      unless args.length == formals.size do problem target "supply every frame position for this call"
      callee? := some c
 +  if let some c := known then

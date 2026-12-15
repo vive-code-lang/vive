@@ -76,14 +76,18 @@ def rewrite(src):
 
     physical = src.physical_receivers
     bound = set(src.trace("bound_methods"))
+    local = src.local_receivers
     exports = dict(src.bindings["exports"])
     by_name = defaultdict(set)
     direct = defaultdict(set)
     for offset, (method, target, origin, mode, receiver, protocol) in src.trace("methods"):
         if name := src.supplied_methods.get(offset):
-            if offset in physical:
+            if offset in physical or offset in local:
                 # A complete frame takes each place in the selected worker's mode.
-                direct[offset].add((name, name, ""))
+                direct[offset].add((name, name, "" if offset in physical else mode))
+            continue
+        if offset in local:
+            direct[offset].add((method, target, mode))
             continue
         automatic = (offset, target) in bound
         method, target, receiver = (s.partition("<")[0] for s in (method, target, receiver))
