@@ -31,6 +31,14 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
       Rule name members f pc loc (.step op y n) (.compound u)
   | omitted (form : Compound.forms p.records) (ok : Compound.fixed f pc) :
       Rule name members f pc loc (.step (.caseOf i k [] false) y n) (.jump (C.label y))
+  | wordCopy (kind : Compound.shapeAt f i = .word)
+      (src : C.Views.word? f.worker.vars x = some i) (dst : C.Views.word? f.worker.vars z = some d) :
+      Rule name members f pc loc (.step (.scalar d (.copy i)) y n) (.assign z (.load (.outer x)) (C.label y))
+  | xor (bounds : StoredWord.Plan f.proc) (left : C.Views.flag? f.worker.vars a = some i)
+      (right : C.Views.flag? f.worker.vars b = some j) (dst : C.Views.flag? f.worker.vars z = some d)
+      (first : (bounds.upper? pc (.reg i)).any (· ≤ 1)) (last : (bounds.upper? pc (.reg j)).any (· ≤ 1)) :
+      Rule name members f pc loc (.step (.scalar d (.boolXor i j)) y n)
+        (.assign z (.binary .ne (.load (.outer a)) (.load (.outer b))) (C.label y))
   | numericCopy (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
       Rule name members f pc loc (.step (.scalar d (.copy i)) y n) (.assign z (.load (.outer x)) (C.label y))
   | numericMove (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
@@ -48,10 +56,20 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
   | call (child : Member p texts) (known : child ∈ members) (path : Bridge f child site xs ws y n) :
       Rule name members f pc loc (.step (.call child.key.1 [] xs ws) y n) (.call site)
 
-private def numerical (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) (ins : Instr) (b : Block) :
+private def numerical (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) (ins : Instr) (b : Block)
+    (stored : Thunk (StoredWord.Plan f.proc)) :
     Option (PLift (Rule root all f pc loc ins b)) :=
   match ins,b with
+  | .step (.scalar d (.boolXor i j)) y _,.assign z (.binary .ne (.load (.outer a)) (.load (.outer b))) l =>
+    if h : C.label y = l ∧ C.Views.flag? f.worker.vars a = some i ∧
+        C.Views.flag? f.worker.vars b = some j ∧ C.Views.flag? f.worker.vars z = some d ∧
+        (stored.get.upper? pc (.reg i)).any (· ≤ 1) ∧ (stored.get.upper? pc (.reg j)).any (· ≤ 1) then
+      some ⟨h.1 ▸ Rule.xor stored.get h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2⟩
+    else none
   | .step (.scalar d (.copy i)) y _, .assign z (.load (.outer x)) l => do
+    if h : C.label y = l ∧ Compound.shapeAt f i = .word ∧
+        C.Views.word? f.worker.vars x = some i ∧ C.Views.word? f.worker.vars z = some d then
+      return ⟨h.1 ▸ Rule.wordCopy h.2.1 h.2.2.1 h.2.2.2⟩
     let ⟨_,h⟩ ← Numeric.readTransfer f.proc f.worker.vars i d x z
     if ok : C.label y = l then return ⟨ok ▸ Rule.numericCopy h.down⟩ else none
   | .step (.move i d) y _, .assign z (.load (.outer x)) l => do
@@ -108,7 +126,7 @@ where
   localRule (ins : Instr) (b : Block) : Result (PLift (Rule root all f pc loc ins b)) :=
     if let some h := Projection.step? f plan pc ins false loc b then .ok ⟨.localStep plan h.down⟩
     else if let some h := flagged ins b then .ok h
-    else if let some h := numerical all f pc loc ins b then .ok h
+    else if let some h := numerical all f pc loc ins b plan.stored then .ok h
     -- Only division needs an operation-specific diagnostic. Matching the C
     -- block first keeps the other cases shared across source operations.
     else match b,ins with

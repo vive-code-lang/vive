@@ -30,6 +30,32 @@ variable (cur : Current im notes policy scope m f start pc s c loc)
 variable (stack : Stack im notes policy scope m f start ks ls)
 variable (edits : Confined scope initial m)
 
+private theorem wordCopy {homes : Locations} (known : FrameOccupancy.Composition.ValuesAt p.records f.proc.decl s)
+    (kind : Compound.shapeAt f i = .word)
+    (state : Storage f.worker.vars.length m s c homes) [Named homes f.worker.vars]
+    (left : C.Views.word? f.worker.vars x = some i) (dst : C.Views.word? f.worker.vars z = some d)
+    (run : runOp policy s m (.scalar d (.copy i)) = .ok eff) :
+    Follows (.assign z (.load (.outer x)) (C.label y)) f.worker.vars m c y n eff homes := by
+  obtain ⟨_,copy,done⟩ := Result.bind_ok run
+  obtain ⟨v,live,eq⟩ := Result.bind_ok copy
+  cases eq
+  cases done
+  have h := known _ _ live
+  change FrameOccupancy.Composition.Shaped _ (Compound.shapeAt f i) _ at h
+  rw [kind] at h
+  cases h
+  rename_i w
+  have value_ : readArg s (.reg i) = .ok w := by simp [readArg,live,bind,Except.bind,pure,Except.pure]
+  have src : ViewC.reads f.worker.vars (.reg i) (.load (.outer x)) := left
+  exact assigned state dst (integer (state.arg value_ src))
+
+private theorem flag_bound (trace : StagedPath p policy f.proc start pc s) (bounds : StoredWord.Plan f.proc)
+    (small : (bounds.upper? pc (.reg i)).any (· ≤ 1)) (read : readArg s (.reg i) = .ok x) :
+    x.toNat ≤ 1 := by
+  cases cap : bounds.upper? pc (.reg i) with
+  | none => simp [cap] at small
+  | some k => exact Nat.le_trans (bounds.upper_on_visit trace.toRaw cap read) (by simpa [cap] using small)
+
 include typed in
 private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
     (rule : Rule root im.all f pc loc ins b) : Ordinary cur stack edits := by
@@ -38,6 +64,12 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
   | flagged _ rule => exact Renderer.Views.Hoisted.advance typed cur stack edits site fetch same rule
   | compound form test => exact Payloads.execute typed cur stack edits site fetch same form test
   | omitted form test => exact Payloads.omitted typed cur stack edits site fetch same form test
+  | wordCopy kind left dst =>
+    exact transfer typed cur stack edits site fetch same rfl (fun _ => wordCopy (seen cur.typed) kind cur.storage left dst)
+  | xor plan left right dst first last =>
+    exact transfer typed cur stack edits site fetch same rfl (fun _ =>
+      xorFlags cur.storage left right (fun h => flag_bound cur.history plan first h)
+        (fun h => flag_bound cur.history plan last h) dst)
   | numericCopy h =>
     exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=false) typed cur.typed site cur.storage h)
   | numericMove h =>

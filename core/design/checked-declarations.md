@@ -2541,6 +2541,13 @@ covers named integer domains with unsigned 64-bit storage. Rejection
 preserves the result even when the index is inside the view. Success
 publishes word and Boolean results as unsigned 64-bit words in target byte order.
 
+When a byte worker copies a typed word, the reader checks its
+declaration and both C slots. It accepts Boolean XOR when the
+[stored word analysis](../Vive/Core/StoredWord/Transfer.lean)
+shows that both input flags are zero or one. Literal flags,
+integer comparisons into a word and other XOR results supply
+these bounds.
+
 When a wrapper takes one view and returns at least three unsigned
 words, it can test consecutive destinations in ascending or descending
 address order as one range. Otherwise it tests the ranges individually.

@@ -58,6 +58,20 @@ run_cmd
     throwError "accepted a word stage for a Boolean worker output"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Count = word
+fn read(src:bytes, val i:Count):Count
+  return Count(word(src[word(i)]?))
+pub fn valid(src:bytes, val i:Count):bool
+  value := read(src,i)?
+  return value != 0")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "valid")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "valid" src)
+  let unit := a.product.unit
+  let read := Native.ViewC.Group.readGroup a.graph "valid" a.header.wrapper.target
+  let definitions := unit.definitions.map (·.replace " != " " == ")
+  if (read {unit with definitions}).isOk then throwError "accepted a different Boolean operation"
+
+run_cmd
   let src ← IO.ofExcept (Vive.Compiler.fromSource "pub domain At = 0..=1
 pub record Header n:word valid:bool derive copy forget
 pub variant Reply = Err | Good value:Header derive copy forget

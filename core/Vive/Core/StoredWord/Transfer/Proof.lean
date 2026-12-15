@@ -118,6 +118,22 @@ theorem transfer_word (raw : runOp policy s m (.scalar d (.integer op a b)) = .o
     · contradiction
     exact ⟨_,rfl,upper _ _ (word_cast_bound src h).2⟩
 
+private theorem compareSmall {op : IntOp} (cmp : op.fn.compares) (word : op.dst = .word)
+    (raw : runOp policy s m (.scalar d (.integer op a b)) = .ok out) :
+    Range.word out.slots d ≤ 1 := by
+  obtain ⟨v,computed,done⟩ := Result.bind_ok raw
+  obtain ⟨x,_,rest⟩ := Result.bind_ok computed
+  obtain ⟨y,_,value⟩ := Result.bind_ok rest
+  have fits : op.eval x y = some 0 ∨ op.eval x y = some 1 := by
+    obtain ⟨fn,src,dst⟩ := op
+    change dst = .word at word
+    subst dst
+    cases fn <;> try contradiction
+    all_goals dsimp only [IntOp.eval]; split <;> first | exact .inl rfl | exact .inr rfl
+  rcases fits with h | h <;>
+    simp [h,word,integerValue,show IntDomain.word ≠ .octet by decide,pure,Except.pure] at value
+  all_goals subst v; cases done; exact Nat.le_trans (Range.set_word_le _ _) (by decide)
+
 private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op = .ok out)
     (chosen : learned facts op out.ok = some (slot,w)) : Range.word out.slots slot ≤ w := by
   cases op <;> try contradiction
@@ -207,12 +223,28 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
       · exact Nat.le_trans (valid.arg read) (Nat.le_max_right ..)
   case scalar d inst =>
     cases inst <;> try contradiction
+    case boolSet v =>
+      obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+      cases v <;> cases raw <;> exact Nat.le_trans (Range.set_word_le _ _) (by decide)
+    case boolXor a b =>
+      obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
+      obtain ⟨_,result,done⟩ := Result.bind_ok raw
+      obtain ⟨x,_,next⟩ := Result.bind_ok result
+      obtain ⟨y,_,last⟩ := Result.bind_ok next
+      cases last
+      cases done
+      apply Nat.le_trans (Range.set_word_le _ _)
+      split <;> decide
     case integer op a b =>
-      simp [learned] at chosen
-      obtain ⟨converted,rfl,rfl⟩ := chosen
-      obtain ⟨_,effect,bound⟩ := transfer_word raw converted
-      rw [effect]
-      exact Nat.le_trans (Range.set_word_le _ _) (Nat.le_trans (UInt64.le_iff_toNat_le.mp bound) (Nat.mod_le _ _))
+      by_cases take : op.transfersToWord out.ok
+      · simp [learned,take] at chosen
+        obtain ⟨rfl,rfl⟩ := chosen
+        obtain ⟨_,effect,bound⟩ := transfer_word raw take
+        rw [effect]
+        exact Nat.le_trans (Range.set_word_le _ _) (Nat.le_trans (UInt64.le_iff_toNat_le.mp bound) (Nat.mod_le _ _))
+      · simp [learned,take] at chosen
+        obtain ⟨⟨cmp,word⟩,rfl,rfl⟩ := chosen
+        exact compareSmall cmp word raw
   case byteLoad d src idx layout =>
     obtain ⟨v,_,next⟩ := Result.bind_ok raw
     obtain ⟨off,_,done⟩ := Result.bind_ok next

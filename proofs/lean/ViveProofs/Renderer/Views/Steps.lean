@@ -26,14 +26,19 @@ theorem assigned (h : Storage vars.length m s c homes) (dst : C.Views.word? vars
     Follows (.assign target expr (C.label yes)) vars m c yes no ⟨true,s.set! i (some (.word x)),m⟩ homes :=
   assignedWithin h (wide dst).1 (by simp [C.Views.Fits,(wide dst).2]) value
 
-private theorem readFlag (h : Storage vars.length m s c homes) [Named homes vars]
+private theorem readBoolean (h : Storage vars.length m s c homes) [Named homes vars]
     (src : C.Views.flag? vars p = some i) (read : readArg s (.reg i) = .ok x) :
-    WordVal (C.Views.lookup vars c) (.cast .u64 (.load (.outer p))) x := by
+    Eval (C.Views.lookup vars c) (.load (.outer p)) .boolean x.toNat := by
   obtain ⟨idx,n⟩ := flagSlot src
   have got := h.word read (Named.named i (C.Views.named_index idx))
   cases p with
-  | name | deref => simp [WordVal,Eval,C.Scalar.Expr.eval,C.Views.lookup,n,src,got,C.Scalar.converted,word_cast]
+  | name | deref => simp [Eval,C.Scalar.Expr.eval,C.Views.lookup,n,src,got]
   | field => simp [C.Views.flag?] at src
+
+private theorem readFlag (h : Storage vars.length m s c homes) [Named homes vars]
+    (src : C.Views.flag? vars p = some i) (read : readArg s (.reg i) = .ok x) :
+    WordVal (C.Views.lookup vars c) (.cast .u64 (.load (.outer p))) x :=
+  eval_cast_eq (readBoolean h src read) (word_range x)
 
 private theorem readUnsigned (h : Storage vars.length m s c homes) [Named homes vars]
     (src : ViewC.reads vars a e) (read : readInteger s a = .ok x) :
@@ -63,6 +68,26 @@ private theorem assignFlag (h : Storage vars.length m s c homes)
   refine ⟨_,?_,h.updated bound .word,.assign _ _⟩
   cases b <;> cases size : C.Views.word32 vars i <;>
     simp [Block.eval,C.Views.value,result,C.Views.putWord,n,target_,h.physical_bound bound,guard,size,C.Views.convert] <;> rfl
+
+private theorem flagRange {x : UInt64} (h : x.toNat ≤ 1) : x = 0 ∨ x = 1 := by
+  simp [← UInt64.toNat_inj]
+  omega
+
+theorem xorFlags (st : Storage vars.length m s c homes) [Named homes vars]
+    (left : C.Views.flag? vars x = some i) (right : C.Views.flag? vars z = some j)
+    (a : ∀ {v}, readArg s (.reg i) = .ok v → v.toNat ≤ 1)
+    (b : ∀ {v}, readArg s (.reg j) = .ok v → v.toNat ≤ 1)
+    (dst : C.Views.flag? vars target = some d)
+    (run : runOp policy s m (.scalar d (.boolXor i j)) = .ok eff) :
+    Follows (.assign target (.binary .ne (.load (.outer x)) (.load (.outer z))) (C.label y)) vars m c y n eff homes := by
+  obtain ⟨_,both,done⟩ := Result.bind_ok run
+  obtain ⟨u,first,rest⟩ := Result.bind_ok both
+  obtain ⟨v,last,finish⟩ := Result.bind_ok rest
+  cases finish
+  cases done
+  apply assignFlag st dst
+  rw [Renderer.Test,eval_binary .ne (readBoolean st left first) (readBoolean st right last)]
+  rcases flagRange (a first) with rfl | rfl <;> rcases flagRange (b last) with rfl | rfl <;> rfl
 
 private theorem flagLiteral {get : C.Scalar.Lookup} (b : Bool) : Renderer.Test get (.literal .int (if b then 1 else 0)) b := by
   cases b <;> rfl
