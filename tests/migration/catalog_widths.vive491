@@ -52,6 +52,10 @@ static for Key Book in [Book array]
   static for Name PlaceName item in [bound_field Key Key.len, bound_codes Other Key.len, bound_last Other Key::Last]
     fn {Name}(PlaceName:Local):word => word(item)
 codes Tape = Red Green Blue
+static for Key Book in [Book Tape]
+  static for Name PlaceName in [bound_cell Key, bound_column Other]
+    static for item in [Key.len]
+      fn {Name}(PlaceName:Items, Tape:Items):word => word(item[1])
 static for Key Field Count in [Book field count, Tape field count]
   static for Name PlaceName item in [Field Key Key.len, Count Other Book.len, five Book 5, seven Tape 7]
     static for width in [item]
@@ -80,6 +84,8 @@ fn main():word
   guard Tape_field(Book)? == 4, Tape_count(Book)? == 4, Tape_seven(Book)? == 14, Tape_bits()? == 3
   guard field_size(Book)? == 4, catalog_size(Book)? == 5, last_width()? == 7
   items := Items([3,9])
+  other := Items([29,31])
+  guard bound_cell(items, other)? == 9, bound_column(items, other)? == 5
   guard local_cell(items)? == 11, column_cell(items)? == 7
   xs:word[Book.len] := [7,19]
   guard size(xs)? == 2 *% sizeof<array<u8,Book.len>>()

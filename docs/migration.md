@@ -723,7 +723,10 @@ In `bound_count`, the new `Key::*.len` keeps the same owner even though
 another input is named `Book`. The rows for `bound_field`, `bound_codes`
 and `bound_last` need distinct operands. Quoting the selected owner in
 `` `Book`.len ``, `` `Book`::*.len `` and `` `Book`::Last `` prevents the outer
-row from substituting its input named `Book`.
+row from substituting its input named `Book`. The same rule keeps
+`bound_cell` on the local array element 9 and `bound_column` on
+the catalog entry 5 when both workers read `item[1]`. The other
+parameter, `Tape`, holds 31 at that position.
 
 In `Book_field` and `Book_five`, the inputs `Key` and `Book` both name
 the local parameter `Book`. The worker name distinguishes these rows.

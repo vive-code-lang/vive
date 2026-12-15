@@ -929,6 +929,13 @@ def _bound_selector(src, match, calls):
 
 
 def _bound_operand(src, term, calls):
+    # The checked owner is concrete. An outer row can bind the same
+    # name even when the selected operand came through an indexed input.
+    index = src.index_at(term.start())
+    for i, (owner, site, rows, value) in enumerate(calls):
+        root = re.split(r"::|\.", value, 1)[0]
+        if root != value and root.isidentifier() and _field(src, index, root):
+            calls[i] = owner, site, rows, "`" + root + "`" + value[len(root):]
     src.member_labels.add(term.start())
     src.input_patterns.add(term.start())
     src.bound_names[term.span()] = [("selected_operand", calls)]
@@ -1386,19 +1393,13 @@ def _input_member(src, pos, field, indexed, shadow):
 
     # One worker can see a local field where another sees a catalog.
     # Retain literals and explicit codes supplied to the other workers.
-    def concrete(value):
-        root = re.split(r"::|\.", value, 1)[0]
-        if root != value and root.isidentifier() and _field(src, src.index_at(pos), root):
-            return "`" + root + "`" + value[len(root):]
-        return value
-
-    selected = [(src, site, rows, concrete(new)) for site, rows, _, new in uses]
+    selected = [(src, site, rows, new) for site, rows, _, new in uses]
     active = {site for site, _, _, _ in uses}
     for site, env in src.expanded_bindings[src.position(pos)[0]].items():
         if site not in active:
             key, literal = expand_name(term[0], env)
             if key in env:
-                selected.append((src, site, (), concrete(literal)))
+                selected.append((src, site, (), literal))
     _bound_operand(src, term, selected)
 
 
