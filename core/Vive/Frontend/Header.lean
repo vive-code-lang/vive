@@ -25,13 +25,13 @@ def lender (name : String) : Result String :=
   then .ok name else identifier name
 
 def annotation (name spelling : String) : Result (String × Option (LoanOrigin String)) :=
-  match splitFields spelling '@' with
-  | [ty] => pure (ty, none)
-  | [ty, roots] => match splitFields roots '&' with
-    | [names] => do
+  match Text.splitField? spelling '@' with
+  | some (ty,none) => pure (ty, none)
+  | some (ty,some roots) => match Text.splitField? roots '&' with
+    | some (names,none) => do
       let first :: rest ← (splitFields names '|').mapM lender | throw "expected a borrow source"
       pure (ty, some (LoanOrigin.choices first rest ()))
-    | [a,b] => do pure (ty, some (.product (← lender a) (← lender b)))
+    | some (a,some b) => do pure (ty, some (.product (← lender a) (← lender b)))
     | _ => throw "a paired position requires two view names"
   | _ => throw s!"expected one borrow-source annotation in '{name}:{spelling}'"
 

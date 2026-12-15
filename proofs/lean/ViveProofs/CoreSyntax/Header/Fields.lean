@@ -139,36 +139,11 @@ theorem field_iff : Signature.field token mode = .ok out ↔ EntryItem token mod
 theorem slotField (w : String) (complete : Bool) : slotField? w complete =
     match splitFields w ':' with
     | [] => none
-    | name :: args => if complete && !args.tail.isEmpty then none else some (name,args.head?) := by
-  obtain ⟨chars⟩ := w
-  obtain ⟨fields,parts⟩ := Text.Delimited.total chars ':'
-  have eq : splitFields (String.mk chars) ':' = fields := (Text.splitOn_iff _ _).mpr parts
-  rw [eq]
-  unfold slotField?
-  cases parts with
-  | last clean => simp [(spelling_none _).mpr clean]
-  | @more key typ tail clean more =>
-    have ann : annotation? ⟨key ++ ':' :: typ⟩ = some (⟨key⟩,⟨typ⟩) := spelling_some.mpr ⟨rfl,clean⟩
-    rw [ann]
-    simp only [Vive.Text.before,Text.takeWhile,String.toList,←more.initial]
-    cases more with
-    | last clean => simp [List.head!]
-    | @more val extra rest clean later =>
-      have diff : String.mk val ≠ String.mk (val ++ ':' :: extra) := by
-        intro e
-        rw [String.mk.inj e] at clean
-        simp at clean
-      match rest with
-      | [] => exact (later.nonempty rfl).elim
-      | _ :: _ => simp [diff,List.head!]
+    | name :: args => if complete && !args.tail.isEmpty then none else some (name,args.head?) :=
+  Text.field_eq w ':' complete
 
 theorem slotField_iff :
-    slotField? token = some (name,kind) ↔ Text.Delimited ':' token.toList (name :: kind.toList) := by
-  rw [slotField,←Text.splitOn_iff]
-  unfold splitFields
-  change _ ↔ token.splitOn ":" = _
-  generalize token.splitOn ":" = parts
-  match parts with
-  | [] | [_] | [_,_] | _::_::_::_ => cases kind <;> simp [Option.toList]
+    slotField? token = some (name,kind) ↔ Text.Delimited ':' token.toList (name :: kind.toList) :=
+  Text.field_iff token ':' kind
 
 end ViveProofs.CoreSyntax.Header

@@ -78,6 +78,36 @@ theorem first_pair (s : String) (sep : Char) :
     s.splitOn (String.singleton sep) = [a,b] ↔ Vive.Text.splitFirst? s sep = some (a,b) ∧ ¬ b.contains sep := by
   rw [splitOn_two,first_some,contains_iff,and_assoc]
 
+/-- A complete field has at most one suffix. A projection keeps the first two spellings. -/
+theorem field_eq (s : String) (sep : Char) (complete : Bool) : Vive.Text.splitField? s sep complete =
+    match s.splitOn (String.singleton sep) with
+    | [] => none
+    | name :: args => if complete && !args.tail.isEmpty then none else some (name,args.head?) := by
+  obtain ⟨chars⟩ := s
+  obtain ⟨fields,parts⟩ := Delimited.total chars sep
+  rw [(splitOn_iff _ _).mpr parts]
+  unfold Vive.Text.splitField?
+  cases parts with
+  | last clean => simp [(first_none _ sep).mpr clean]
+  | @more key typ tail clean more =>
+    have ann : Vive.Text.splitFirst? ⟨key ++ sep :: typ⟩ sep = some (⟨key⟩,⟨typ⟩) :=
+      (first_some sep).mpr ⟨rfl,clean⟩
+    rw [ann]
+    simp only [Vive.Text.before,takeWhile,String.toList,←more.initial]
+    cases more with
+    | last clean => cases complete <;> simp [contains_iff,clean,List.head!]
+    | @more val extra rest clean later =>
+      match rest with
+      | [] => exact (later.nonempty rfl).elim
+      | _ :: _ => cases complete <;> simp [contains_iff,List.head!]
+
+theorem field_iff (s : String) (sep : Char) (suffix : Option String) :
+    Vive.Text.splitField? s sep = some (name,suffix) ↔ Delimited sep s.toList (name :: suffix.toList) := by
+  rw [field_eq,←splitOn_iff]
+  generalize s.splitOn (String.singleton sep) = fields
+  match fields with
+  | [] | [_] | [_,_] | _::_::_::_ => cases suffix <;> simp [Option.toList]
+
 theorem hasPair_iff (s : String) (mark : Char) :
     Vive.Text.hasPair s mark ↔ [mark,mark] <:+: s.data := by
   have aux {i cs} (h : Suffix s i cs) :

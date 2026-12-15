@@ -41,8 +41,8 @@ structure Prepared (ms : List Module) (path : String) (original revised : Signat
 open Vive.SourceSlots (operandName)
 
 private theorem anchors (name : String → String) : Vive.Surface.Frame.mapAnchors "word" name = "word" := by
-  have plain : "word".splitOn "@" = ["word"] := (Text.splitOn_one "word" '@').mpr ⟨rfl,by decide⟩
-  simp [Vive.Surface.Frame.mapAnchors,plain,Id.run]
+  have plain := (Text.first_none "word" '@').mpr (by decide)
+  simp [Vive.Surface.Frame.mapAnchors,Vive.Text.splitField?,plain]
 
 private def Before (x y : Formal) :=
   y.brand = x.brand ∧ y.live = x.live ∧ (y.name = x.name ∨ y.name = operandName x.name) ∧

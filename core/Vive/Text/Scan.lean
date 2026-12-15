@@ -333,6 +333,15 @@ private def trim (s : String) :=
 @[inline] def before (s : String) (delimiter : Char) : String :=
   s.takeWhile (· != delimiter)
 
+/-- Read a field and its optional suffix. Only header projections may
+    ignore additional fields. -/
+@[inline] def splitField? (s : String) (sep : Char) (complete := true) : Option (String × Option String) :=
+  match splitFirst? s sep with
+  | none => some (s,none)
+  | some (name,rest) =>
+    if complete && rest.contains sep then none
+    else some (name,some (if complete then rest else before rest sep))
+
 private theorem asciiAdvance (s : String) (b e p n : Nat) (fits : b+p ≤ e) (ascii : s.utf8ByteSize = s.length) :
     b + ((Substring.mk s ⟨b⟩ ⟨e⟩).nextn n ⟨p⟩).byteIdx = min (b+p+n) e := by
   induction n generalizing p with

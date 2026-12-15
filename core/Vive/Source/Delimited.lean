@@ -20,12 +20,8 @@ namespace Vive.Source
 
 /-- Decode a local, host field or written exit. Header queries project the
     leading name and type. Physical checks require the complete token. -/
-def slotField? (token : String) (complete := true) : Option (String × Option String) :=
-  match annotation? token with
-  | none => some (token,none)
-  | some (name,kind) =>
-    let ty := Text.before kind ':'
-    if complete && ty != kind then none else some (name,some ty)
+@[inline] def slotField? (token : String) (complete := true) :=
+  Text.splitField? token ':' complete
 
 /-- Split on one scalar, preserving empty fields. -/
 abbrev splitFields (s : String) (c : Char) := s.splitOn (String.mk [c])

@@ -38,8 +38,8 @@ def specializeAnnotation (bindings : List (String × String)) (ty : String) : Ex
 
 /-- Rename sources without changing alternatives or simultaneous loans. -/
 def mapAnchors (spelling : String) (root : String → String) : String :=
-  match Source.splitFields spelling '@' with
-  | [head,roots] =>
+  match Text.splitField? spelling '@' with
+  | some (head,some roots) =>
     let groups := (Source.splitFields roots '&').map fun group =>
       "|".intercalate ((Source.splitFields group '|').map root)
     head ++ "@" ++ "&".intercalate groups
