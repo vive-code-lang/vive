@@ -18,11 +18,13 @@ fragment CellNames(first, second)
       {label}_{i}=number
 private variant Price_A = Sale | Full
 private variant Fee = Rate | Tax
-fragment Prices(out, key, unit=rows, start=(Price_{key}[0] + Ends[1]), first=(Price_A[0] + Price_A::Full))
+fragment Prices(out, key, unit=rows, start=(Price_{key}[0] + Ends[1]), first=(Price_A[0] + Price_A::Full), rate=(Price_{key}[Price_A::Full]))
   static for source in [Price_{key}]
-    expand Total(out, source, unit, start, first)
-fragment Total(out, price, unit, start, first)
+    expand Total(out, source, unit, start, first, rate)
+fragment Total(out, price, unit, start, first, rate)
   expand CheckPrice(first)
+  static for Full expected in [Sale 7,Full 9]
+    guard rate == expected
   sum := start
   for v in price.{unit}[0]
     sum +%= v

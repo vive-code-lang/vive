@@ -205,8 +205,10 @@ def scope_end(src, row, indent):
 
 
 def _code_label(role, label):
-    # A quoted mask denotes a column, even when a bit was requested.
-    return label if role == "field" and label == "mask" else "`" + label + "`"
+    # Tables already carry their qualifier. A quoted mask denotes a column.
+    if role == "table" or role == "field" and label == "mask":
+        return label
+    return "`" + label + "`"
 
 
 def _expanded_column(src, pos, file, line):
@@ -227,18 +229,26 @@ class RowExpression:
     edits: dict[tuple[int, int], str] = field(default_factory=dict)
     targets: dict = field(default_factory=dict)
 
+    def readings(self, src):
+        # Import aliases are assigned after the draft's selections.
+        caller = src.files[src.path_for(self.site[0])]
+        for key, (_, value) in self.targets.items():
+            if key[-1] == "table" and (owner := caller.hidden_catalogs.get(value)):
+                value = next((alias for alias, ref in caller.catalog_aliases.items()
+                              if ref == (value, owner)), value)
+            yield key, value
+
     def render(self, src, pos, roles):
         file, line = self.site
         start = _expanded_column(src, pos, file, line)
         text, edits = self.text, self.edits.copy()
         for key, (span, _) in self.targets.items():
             if key in roles:
-                name = roles[key]
-                edits[span] = "{" + name + "}" if name.isidentifier() else name
+                edits[span] = roles[key]
         # Carry lexical edits through the argument's token origins.
-        end = 0
+        resolved = {i for first, last in edits for i in range(first, last)}
         for i in range(len(text)):
-            if i < end:
+            if i in resolved:
                 continue
             if at := src.arguments.get((file, line, start + i + 1)):
                 _, (path, row, col) = at
@@ -246,14 +256,6 @@ class RowExpression:
                 if not caller:
                     continue
                 index = caller.offset(row, col)
-                # A joined worker can lack a token origin at its separator.
-                if (reads := caller.indexed_reads.get(index)) and (term := NAME.match(text, i)):
-                    names = {r.spelling(r.owner) for r in reads
-                             if r.site == self.site and r.worker == term[0] and r.worker != r.owner}
-                    if len(names) == 1:
-                        end = term.end()
-                        edits.setdefault(term.span(), names.pop())
-                        continue
                 if mark := caller.selector_marks.get(index):
                     size, value = mark
                     edits.setdefault((i, i + size), value)
@@ -279,6 +281,10 @@ def _row_expressions(reads):
         if origin:
             spellings[key].add((token[0], bound is not None))
         paths[route][-1].targets[key] = token.span(), _code_label(role, value)
+        if role == "table":
+            if value.isidentifier():
+                paths[route][-1].columns.add(value)
+            bound = value
         if bound is not None:
             terms = labels[use][token.span(), role, token[0]]
             terms.add(value)
@@ -288,7 +294,7 @@ def _row_expressions(reads):
     for _, use, _, _, operand in paths.values():
         # A second row can read the name selected by the first. That
         # occurrence needs the actual value from each checked row.
-        operand.targets = {k: v for k, v in operand.targets.items() if k in rebound}
+        operand.targets = {k: v for k, v in operand.targets.items() if k in rebound or k[-1] == "table"}
         for (span, role, name), choices in labels[use].items():
             if len(choices) == 1:
                 operand.edits[span] = _code_label(role, next(iter(choices)))
@@ -301,7 +307,7 @@ def _row_expressions(reads):
 _SLOT = re.compile(r"\{(\w+)\}")
 
 
-def row_codes(src):
+def row_codes(src, selectors=None):
     """Retain every checked use when a supplied code name also binds a column."""
     shadowed = set()
     # The reader selected this row. Passing the bare name instead can
@@ -335,13 +341,20 @@ def row_codes(src):
             offset = at - _expanded_column(src, pos, path, index)
             if offset >= 0 and (token := NAME.match(raw, offset)):
                 bound = next((v for _, (_, row) in rows for k, v in row if k == token[0]), None)
+                if role == "table":
+                    if not selectors or not (value := selectors[src].worker(pos, value, use)):
+                        continue
+                    if written and bound:
+                        # Keep the supplied column outside the helper's rows.
+                        i = written.start()
+                        caller.indexed_arguments[i].setdefault(use, selectors[caller].worker(i, token[0]) or token[0])
                 scopes = [src.invocations.get((path, line)) for (line, _), _ in rows]
                 origin = actual[1] if rows and actual and not any(scopes) else None
                 operands[pos].append((term, (path, index), rows, role, value, token, bound, origin))
                 if rows and role != "catalog" and written and written[0] != token[0]:
                     # A composed name already has its caller's
                     # scope unless a helper introduces another row.
-                    if not origin:
+                    if not origin and (role != "table" or value != token[0]):
                         selected.add(pos)
                     continue
                 indexed = "[" in raw
@@ -350,6 +363,8 @@ def row_codes(src):
                         and columns.caller_catalog(caller, path, value)):
                     selected.add(pos)
                 continue
+        if role == "table":
+            continue
         reads[pos].append((term, use, rows, role, value))
         if not rows or pos in shadowed:
             continue

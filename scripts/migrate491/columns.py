@@ -1083,6 +1083,12 @@ class _Selectors:
         if pos in self.reads or pos in self.counts:
             return "count"
 
+    def worker(self, pos, name, site=None):
+        values = {r.spelling(r.owner) for r in self.indexed.get(pos, ())
+                  if r.worker == name and (site is None or r.site == site)}
+        if len(values) == 1:
+            return values.pop()
+
     def spellings(self, pos, site, value, dimension=False):
         role = self.role(pos, site)
         if role == "column":
@@ -1193,7 +1199,6 @@ def selector_sites(sources, arguments, renames):
 
 
 def rewrite(src, sites, selected):
-    src.indexed_reads = selected.indexed
     src.dimension_sites = selected.dimensions
     extra, reads = selected.counts, selected.reads
     _schemas(src, sites)

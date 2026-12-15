@@ -623,30 +623,33 @@ def _inner_cells(src):
 
 def _operand_roles(src, pos, readings, names):
     """Bring each checked row's selected names into the expression."""
-    targets = defaultdict(lambda: defaultdict(set))
+    targets, calls = defaultdict(lambda: defaultdict(set)), defaultdict(set)
     for _, owner, key, value in readings:
         targets[key][owner].add(value)
-    requests = {k: (pos, "selected_operand", targets[k]) for k in sorted(targets)}
+        calls[key, owner.site].add(value)
+    # A name fixed at each call can travel in the expression itself.
+    varying = {key for (key, _), values in calls.items() if len(values) > 1}
+    requests = {k: (pos, "selected_operand", targets[k]) for k in sorted(varying)}
     roles = instance_arguments(src, requests, unused="_")
     if roles and (line := src.template_lines.get(src.position(pos)[0])):
         # Name the column at the caller as well. Its spelling must be
         # distinct from any outer column supplying one of its cells.
         head = src.path, line
-        marks = {}
+        marks = src.operand_marks[head]
         columns = {name for form in src.column_inputs for name in form.get("extra", ())}
-        for name in sorted(columns.intersection(roles.values())):
+        for name in sorted(columns.intersection(roles.values()) - marks.keys()):
             marks[name] = fresh(names, "selected_" + name)
             actual = {site: marks[name] for site, _ in sorted(src.template_calls[head])}
             _template_input(src, head, name, actual, None)
         roles = {k: marks.get(v, v) for k, v in roles.items()}
-    return roles
+    return {k: "{" + v + "}" if v.isidentifier() else v for k, v in roles.items()}
 
 
 def _operand_values(src, pos, choices):
     # The catalog and field of one read can come from different callers.
     # Keep a name inside a call if it varies within any one caller row.
     uses = [(use, key, value) for use, operands in choices.items()
-            for operand in operands for key, (_, value) in operand.targets.items()]
+            for operand in operands for key, value in operand.readings(src)]
     cells = defaultdict(set)
     for owner, key, value in uses:
         while owner.parent:
@@ -665,9 +668,8 @@ def _operand_values(src, pos, choices):
         caller = src.files[site[0]] if site else src
         at = caller.rows[site[1]][0].start if site else pos
         names = _operand_roles(caller, at, readings, occupied)
-        for use, _, key, _ in readings:
-            if key in names:
-                roles[use][key] = names[key]
+        for use, _, key, value in readings:
+            roles[use][key] = names.get(key, value)
     return {u: {v.render(src, pos, roles[u]) for v in operands} for u, operands in choices.items()}
 
 

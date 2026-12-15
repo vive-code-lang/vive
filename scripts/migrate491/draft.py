@@ -356,6 +356,7 @@ class Draft(Source):
         self.shared_templates = {}
         self.shared_calls = {}
         self.instance_inputs = {}
+        self.operand_marks = defaultdict(dict)
         self.worker_inputs = {}
         self.receiver_targets = {}
         self.receiver_copies = {}
@@ -660,10 +661,10 @@ class Draft(Source):
                                 if type_rows:
                                     file.type_rows[pos, *event].append(type_rows)
                 label_at, dotted = None, False
-                if name in ("row_code", "column_label", "catalog_read") and not table:
+                if name in ("row_code", "column_label", "catalog_read"):
                     use = self.locate(filename), line
                     label_at = column - 1 + self.indents.get(use, 0)
-                    if name != "row_code" and (actual := self.arguments.get((*use, label_at + 1))):
+                    if name != "row_code" and not table and (actual := self.arguments.get((*use, label_at + 1))):
                         single_name, (file, row, col) = actual
                         if not single_name and (caller := sources.get(file)):
                             start = caller.offset(row, col)
@@ -693,10 +694,10 @@ class Draft(Source):
                         pos, (at, label) = payload
                         src.member_terms[pos].append((at, type_rows or (), label + "::*.len"))
                     if name in ("row_code", "column_label") or (
-                            name == "catalog_read" and not table and (dotted or columns.dotted_read(src.text, payload[0]))):
+                            name == "catalog_read" and (table or dotted or columns.dotted_read(src.text, payload[0]))):
                         pos, (at, label) = payload
                         rows = type_rows or ()
-                        role = "catalog"
+                        role = "table" if table else "catalog"
                         if name == "row_code":
                             rows, (role, label) = label
                         elif name == "column_label":
@@ -854,6 +855,8 @@ def collect(sources, events):
         next(iter(sources.values())).collect(events, sources)
     sites, renames = columns.disambiguate(sources)
     selectors = columns.selector_sites(sources, arguments, renames)
+    for src in selectors:
+        src.row_codes = substitutions.row_codes(src, selectors)
     for src in sources.values():
         # An expansion can consume the caller's only use of an imported
         # fragment. Recover it before the package selects dependencies.

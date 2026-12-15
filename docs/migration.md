@@ -346,7 +346,9 @@ offset `Ends[1]` still counts cells. In the `first` default,
 `Price_A[0]` reads 7 from the caller's table. `Price_A::Full` selects
 the private variant's second case in the file that wrote the default.
 Migration gives the table its own name. `CheckPrice` receives the
-sum, 8, even though it belongs to a third file.
+sum, 8, even though it belongs to a third file. The rows in
+`Total` select `Sale` and `Full` in turn. Both reads of `rate`
+use the renamed table, giving 7 and 9.
 
 A draft `columns:` directive supplied types to subsequent tables.
 Migration puts the resolved types on each schema. In the
@@ -566,6 +568,11 @@ A [joined column](../tests/migration/joined_byte.vive491) such as
 `{shop}_{field}` can also vary by call. Here `Take` reads both
 ordinals from `Store::fee` in one call and `Supermarket::feeTax` in
 the next. The first bytes are 65, 66, 71 and 72.
+A [row can bind the joined name itself](../tests/migration/rotating_charge.vive491).
+Here `Store_fee` selects `Store::fee` at night (6) and the standalone
+table `Levy` by day (7). In the second call, `Port::tax` supplies
+both charges (9 and 2). Migration carries the table and the ordinal
+separately so the result stays 6792.
 In an [imported bill](../tests/migration/caller_bill.vive491), the
 caller gets [`Store`](../tests/migration/bill_store.vive491) and
 [`Fare`](../tests/migration/billing.vive491) from two files. It passes
