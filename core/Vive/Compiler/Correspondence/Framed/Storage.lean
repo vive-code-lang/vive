@@ -12,7 +12,7 @@ open Surface (Site Expr)
 private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Option Input)
     (target : Option String) : Read String := do
   let some step := path.steps.back? | throw "expected a host selection"
-  let some storage := (← read).calls.hostStorage? path.type | throw "unknown host field representation"
+  let storage := (← read).calls.hostStorage path.type
   let from_ ← base.eval none
   let directly := (← target.mapM typeOf).join.bind (← read).calls.hostType? == some path.type
   let dst ← result (if directly then target else none) storage

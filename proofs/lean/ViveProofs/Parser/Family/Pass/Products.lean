@@ -8,6 +8,22 @@ open Vive.Surface.Frame
 open Vive.Surface.Frame.CodeProjection (Prefix aliasLayout savedLayout)
 open Std (HashMap)
 
+/-- For distinct host or product fields, the name index agrees with declaration order. -/
+theorem field_lookup (rows : List (String × String)) (n : String) (distinct : (rows.map Prod.fst).Nodup) :
+    (ProductFields.ofList rows).byName.get[n]? = (ProductFields.ofList rows).ordered.lookup n := by
+  change (HashMap.ofList rows)[n]? = rows.lookup n
+  cases found : rows.lookup n with
+  | none =>
+    apply HashMap.getElem?_ofList_of_contains_eq_false
+    simp only [List.lookup_eq_none_iff,bne_iff_ne] at found
+    simp
+    exact fun ty h => found (n,ty) h rfl
+  | some ty =>
+    apply HashMap.getElem?_ofList_of_mem (beq_self_eq_true n)
+    · simpa [List.Nodup,List.pairwise_map] using distinct
+    · obtain ⟨before,after,rfl,_⟩ := List.lookup_eq_some_iff.mp found
+      simp
+
 private theorem declared_insert (a : RecordShapes) (n name key : String) (shape : RecordShape)
     (canonical : Vive.Core.TypeExpr.nominalKey name = key) :
     (a.insert n shape).declared? name = if n = key then some shape else a.declared? name := by

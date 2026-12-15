@@ -85,7 +85,7 @@ def localPlaces (compact := false) : Compile Unit := do
       if group.capture then
         let value := match input with | .propagate _ e => e | e => e
         let path ← hostPath? value
-        unless path.any (fun p => p.type matches .host _ | .hostSlice _) do
+        unless path.any (Host.aggregate ·.type) do
           let n := group.first.text
           problem group.first s!"view binds a host record or slice. Use '{n} :=' for a value or 'view, {n} :=' for two destinations."
       discard <| bindInitial group.first ty input group.rest

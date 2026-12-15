@@ -11,7 +11,7 @@ def hostPath? (e : Expr) : Compile (Option Host.Path) := do
     let some ty := st.shapes.hostField? recName member | throw s!"unknown host field {recName}.{member}"
     let some resolved := st.calls.hostType? ty | throw s!"unsupported host field '{ty}'"
     pure resolved
-  match Host.resolveWith field lookup e with
+  match Host.resolve field lookup e with
   | .ok path => pure path
   | .error reason => problem (e.site.token "") reason
 
@@ -23,8 +23,8 @@ def readHost (index : Expr → Compile String) (path : Host.Path) (dest : Option
     let step := path.steps[i]
     let ty := match step with
       | .field _ _ _ ty | .index _ _ ty => ty
-      | .length _ => Ty.rawWord
-    let storage := (calls.hostStorage? ty).get!
+      | .length _ => Core.Ty.word
+    let storage := calls.hostStorage ty
     let out ← if i+1 == path.steps.size && target == some ty then pure dest.get!
       else freshSlot storage
     match step with

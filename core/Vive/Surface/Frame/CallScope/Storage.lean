@@ -5,7 +5,6 @@ import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Projection
-import Vive.Surface.Host.Types
 
 /-! Resolve the declared storage of places without evaluating them. -/
 namespace Vive.Surface.Frame
@@ -119,17 +118,16 @@ def elementKind (s : Callables) (kind elem : String) : ElementKind :=
   else .resident
 
 /-- Select the borrowed representation after resolving aliases and their arguments. -/
-def hostType? (s : Callables) (ty : String) : Option Surface.Ty :=
-  if ty == "word" then some .rawWord
-  else if ty == "bool" then some (.named "Bool")
-  else if ty == "str" then some .text
-  else (s.storageType? ty).bind Host.sourceType?
+def hostType? (s : Callables) (ty : String) : Option Core.Ty :=
+  if ty == "word" then some .word
+  else if ty == "bool" then some .boolean
+  else if ty == "str" then some (.host .text)
+  else (s.storageType? ty).filter (· matches .word | .boolean | .host _)
 
 /-- Accessors name host declarations. Intermediate slots inhabit the
     caller's scope, like other stored fields. -/
-def hostStorage? (s : Callables) (ty : Surface.Ty) :=
-  let storage := Host.storage ty
-  if s.captured.isEmpty then storage else storage.map s.captured.resolve
+def hostStorage (s : Callables) (ty : Core.Ty) :=
+  if s.captured.isEmpty then ty.spelling else s.captured.resolve ty.spelling
 
 def zeroFactory (calls : Callables) (ty : String) : String :=
   let name := Source.Targets.name ty

@@ -100,11 +100,11 @@ def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
     match (ctx.source.environment.shapes.hostField? record field).bind ctx.calls.hostType? with
     | some ty => .ok ty
     | none => .error s!"unknown host field {record}.{field}"
-  liftM (Surface.Host.resolveWith member lookup e)
+  liftM (Surface.Host.resolve member lookup e)
 
 def hostStorage? (e : Expr) : Read (Option String) := do
   let calls := (← read).calls
-  return (← hostPath? e).bind (calls.hostStorage? ·.type)
+  return (← hostPath? e).map (calls.hostStorage ·.type)
 
 def numberHint (hint : Read String) : Read String := do
   let ty ← hint

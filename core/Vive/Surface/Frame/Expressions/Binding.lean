@@ -168,7 +168,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   | _ => pure ()
   if e matches .field .. | .index .. then
     let calls := (← get).calls
-    if let some ty := (← hostPath? e).bind (calls.hostStorage? ·.type) then return ty
+    if let some ty := (← hostPath? e).map (calls.hostStorage ·.type) then return ty
   match e with
   | .awaitTask op arg => return (← placeType (← awaitResult op arg).2).get!
   | .propagate _ v => return ← bindingType v
