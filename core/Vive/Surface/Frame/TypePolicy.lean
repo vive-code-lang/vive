@@ -26,21 +26,36 @@ def PlaceTypes.named? (p : PlaceTypes) (name : String) := p.bindType p.named[nam
 def PlaceTypes.hint? (p : PlaceTypes) (types : TypeNames) (name : String) :=
   (p.named? name).map types.annotation
 
-/-- Read a shared role before its consuming procedure declares type parameters. -/
+/-- Keep a missing selector private while storing a signature for import. -/
 def deferred (lookup : TypeLookup) : TypeLookup :=
   {lookup with name? := fun site n => lookup site n <|> TypeNames.variable? n}
 
+/-- Lexical role declarations cannot take a type implicitly from a later consumer. -/
+def sharedTypes (types : TypeNames) (route : TypeLookup) : TypeLookup :=
+  {route with name? := fun site n => do
+    let key ← route site n
+    guard (key != n || Core.reservedTypeName n || types.bindings.contains n || (!Identifier.valid n true && !n.contains '.'))
+    return key}
+
 namespace Logical
+
+/-- A whole signature introduces its parameters at the consuming
+    procedure. The borrowed annotations keep their original binder sites. -/
+def headerBinders (s : Cursor) (site : Site) (params : List String) :=
+  if s.signatureTypes?.any (·.inherited) then params.map fun n => (n,site)
+  else parameterSites s.tokens params
 
 /-- An imported family can write its own signature. Its literal type
     tokens retain their original lookup before the worker shadows names. -/
 def bindSignature? (s : Cursor) (p : PlaceTypes) : Option SignatureTypes := do
   let t ← s.signatureTypes?
   guard (!p.parameters.isEmpty)
+  if t.inherited then
+    return {t with lookup? := s.typeName?.map (TypeLookup.shadow (parameterSites s.tokens p.parameters))}
   let names := p.shadowing p.parameters
   let lookup? := p.lexical? <|> s.typeName?
   guard (!names.isEmpty || lookup?.isSome)
-  return {t with names, lookup? := lookup?.map deferred}
+  return {t with names,lookup?}
 
 @[inline] def annotationScope (s : Cursor) : Cursor × TypeBindings :=
   match s.signatureTypes? with

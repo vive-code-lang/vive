@@ -9,8 +9,8 @@ pub resource SliceSplitMut<P,T,D> data:buffer<T> policy:P bounds:MutableSplitBou
 
 places: word
 
-places policy:P iter:SliceSplitMut<P,T,D>
-places visitor:V data:buffer<T>
+places<P,T,D> policy:P iter:SliceSplitMut<P,T,D>
+places<V,T> visitor:V data:buffer<T>
 
 fn split_mut_open<P,T,D> take data policy, limit reverse inclusive capped -> iter ! data policy
   bounds := MutableSplitBounds(0, data.len, limit, reverse, inclusive, capped)

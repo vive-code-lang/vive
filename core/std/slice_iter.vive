@@ -4,7 +4,7 @@ pub opaque record SliceIter<T> anchored T[] front end:word
 
 places: word
 
-places iter:SliceIter<T>@data item:&T@data data:T[]
+places<T> iter:SliceIter<T>@data item:&T@data data:T[]
 
 pub fn slice_iter<T> data -> iter => .(0, data.len)
 

@@ -6,7 +6,7 @@ import std.vector_indexed (vector_compare_at)
 import std.vector_storage (Vector)
 
 places: word
-signature edit: vec:Vector<T>
+signature<T> edit: vec:Vector<T>
 
 arithmetic wrapping
 

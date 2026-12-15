@@ -8,9 +8,9 @@ import std.swap (swap)
 import std.hash_buckets (ByteQuery)
 methods vector_extend_bytes_reserved, vector_reserve
 places: word
-places index:BytePoolIndex<P> initial value:P policy:BytePool<P>
+places<P> index:BytePoolIndex<P> initial value:P policy:BytePool<P>
 arithmetic wrapping
-signature: table(..):ByteTable<P> pool(..):BytePool<P> query:bytes
+signature<P>: table(..):ByteTable<P> pool(..):BytePool<P> query:bytes
 
 # A short key fits beside its length tag. For a longer key, the last
 # eight bytes seed the fold, overlapping the preceding word on a partial

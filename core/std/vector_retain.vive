@@ -4,8 +4,8 @@ instantiate CompactRange vector_retain VectorRetain VectorRetainVisit vector_ext
 
 places: word
 
-places item:T vec:buffer<T>
-places scan:VectorRetain<T> visit:VectorRetainVisit<T>
+places<T> item:T vec:buffer<T>
+places<T> scan:VectorRetain<T> visit:VectorRetainVisit<T>
 
 pub fn vector_retain<T> take vec -> scan ! vec => vector_extract_if(move vec, 0, vec.len)?
 

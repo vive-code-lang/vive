@@ -5,7 +5,7 @@ pub opaque record SliceWindows<T> anchored T[] front end width:word
 
 places: word
 
-places iter:SliceWindows<T>@data data:T[] view:T[]@data
+places<T> iter:SliceWindows<T>@data data:T[] view:T[]@data
 
 arithmetic wrapping
 

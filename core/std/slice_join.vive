@@ -6,7 +6,7 @@ pub opaque record SliceConcat<T> anchored buffer<T>[] dest:buffer<T> row index r
 pub opaque record SliceConcatSlot<T> anchored buffer<T>[] dest:buffer<T> row index remaining:word
 
 places: word
-places sep:T[] rows:buffer<T>[] dest:buffer<T>
+places<T> sep:T[] rows:buffer<T>[] dest:buffer<T>
 
 fn joined_length<T> rows, gap -> size
   count := rows.len
@@ -19,7 +19,7 @@ fn joined_length<T> rows, gap -> size
   return total
 
 namespace slice
-  places scan:SliceConcat<T>@rows slot:SliceConcatSlot<T>@rows
+  places<T> scan:SliceConcat<T>@rows slot:SliceConcatSlot<T>@rows
 
   pub fn concat<T> rows -> scan
     let dest
@@ -88,8 +88,8 @@ pub opaque record JoinSeparator<T> anchored T[] index:word
 pub opaque record SliceJoin<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:buffer<T> remaining in_gap:word
 pub opaque record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:buffer<T> remaining in_gap:word
 
-places scan:SliceJoin<T>@rows&sep slot:SliceJoinSlot<T>@rows&sep
-places left:JoinRows<T>@rows right:JoinSeparator<T>@sep
+places<T> scan:SliceJoin<T>@rows&sep slot:SliceJoinSlot<T>@rows&sep
+places<T> left:JoinRows<T>@rows right:JoinSeparator<T>@sep
 
 namespace slice
   pub fn join<T> rows sep -> scan

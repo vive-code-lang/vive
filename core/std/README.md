@@ -445,7 +445,10 @@ explicit `fail`. `remove` returns the owned item and empties the slot.
 
 Choose by the result you need. A binary heap transfers the highest-priority element on pop. Sorted search gives a position relative to the supplied span. Range operations move residents within their original allocation. Stable sorting preserves encounter order among equal keys. [Compare the algorithms and their failure paths](COVERAGE.md#search-and-reorder-a-range)
 
-[OrderedBound](ordered_bound.vive) takes a procedure name, a ring flag, a reader and a storage expression. The [slice search](slice_search.vive) uses the default input type `T[]`. For a custom reader, pass its data type as the last argument.
+[OrderedBound](ordered_bound.vive) takes a procedure name, a ring flag, a reader and a storage expression. The [slice search](slice_search.vive) uses the default input type `T[]`. For a custom reader, pass its data type and the element parameter name after the storage expression. For example, `instantiate OrderedBound scan false slice.get data Item[] Item` declares `scan<Item>`. When calling `OrderedScan` directly, supply the element type after the storage expression or forward `T` with `..`.
+
+[ScanBuckets and ScanQuery](hash_buckets.vive) take the key type as
+their last input. Pass the type explicitly or forward `K` with `..`.
 
 ### Walk an indexed heap
 

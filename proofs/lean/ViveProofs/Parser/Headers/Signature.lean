@@ -21,7 +21,7 @@ def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h : Header)
     (typeName? : Option Vive.Surface.TypeLookup := none) :=
   ∃ t, Procedure false none {defaults} id
-    {path,tokens := ts,typeName? := typeName?.map Vive.Surface.Frame.deferred} h t ∧ t.pos = t.tokens.size ∧ h.annotationError? = none
+    {path,tokens := ts,typeName?} h t ∧ t.pos = t.tokens.size ∧ h.annotationError? = none
 
 theorem readSignature_iff : readSignature path ts defaults types? = .ok h ↔ SignatureOnly path defaults ts h types? := by
   simp only [readSignature,SignatureOnly,except_bind_ok_iff,Prod.exists,finish_iff,parseHeader_iff]
@@ -119,7 +119,7 @@ theorem Named.unique (a : Named scope path ts xs x types?) (b : Named scope path
 
 open Vive.Surface.Frame (PublishedInputs)
 open Vive.Surface.Frame.Logical (publishInputs)
-open Vive.Surface.Frame.Logical.InputGroup (eligible)
+open Vive.Surface.Frame.Logical.InputGroup (eligible declared binders)
 
 private theorem checkedInputs_iff : PublishedInputs.check ps = .ok inputs ↔ ps = inputs.val := by
   unfold PublishedInputs.check
@@ -133,8 +133,8 @@ private theorem checkedInputs_iff : PublishedInputs.check ps = .ok inputs ↔ ps
 open Vive.Surface.Frame.Logical (publicKey publicGroup Parameter)
 
 def Installed (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) (out : HeaderScope) :=
-  if eligible sig then ∃ ps : PublishedInputs, h.inputs = ps.val ∧
-    {s with signatures := s.signatures.insert name.text {tokens := publicGroup name},
+  if eligible sig then ∃ ps : PublishedInputs, declared h = ps.val ∧
+    {s with signatures := s.signatures.insert name.text {tokens := binders sig ++ publicGroup name},
             defaults.groups.own := s.defaults.groups.own.insert (none,publicKey name.text) ps} = out
   else
     let names := h.frame.formals.map (·.name)
@@ -148,7 +148,8 @@ theorem installed_iff : Vive.Surface.Frame.Logical.HeaderScope.define s n sig h 
     inputs or the roles supplied under the declaration's defaults. -/
 def ScopeUpdate (s : HeaderScope) (path : String) (ts : Array Token) (out : HeaderScope)
     (typeName? : Option Vive.Surface.TypeLookup := none) :=
-  if Direct.word ts 1 = some ":" ∨ Direct.word ts 1 = some "edit" ∧ Direct.word ts 2 = some ":" then
+  let i := if Direct.word ts 1 = some "<" then Vive.Surface.Frame.Logical.Direct.afterTypes ts 1 0 else 1
+  if Direct.word ts i = some ":" ∨ Direct.word ts i = some "edit" ∧ Direct.word ts (i+1) = some ":" then
     ∃ d t, SignatureDefaults s.defaults {path,tokens := ts,typeName?} d t ∧ {s with defaults := d} = out
   else
     ∃ expanded h, Named s path ts expanded h typeName? ∧ ¬s.signatures.contains (label expanded).text ∧
@@ -157,6 +158,7 @@ def ScopeUpdate (s : HeaderScope) (path : String) (ts : Array Token) (out : Head
 theorem scope_iff : Vive.Surface.Frame.Logical.signatureScope s path ts types? = .ok out ↔ ScopeUpdate s path ts out types? := by
   unfold Vive.Surface.Frame.Logical.signatureScope Vive.Surface.Frame.Logical.isDefaults ScopeUpdate
   simp only [Bool.or_eq_true,Bool.and_eq_true,Direct.word_test]
+  generalize (if Direct.word ts 1 = some "<" then Vive.Surface.Frame.Logical.Direct.afterTypes ts 1 0 else 1) = i
   split
   · simp [except_bind_ok_iff,Prod.exists,finish_iff,signature_defaults_iff,pure,Except.pure,Except.ok.injEq]
   · simp only [pure_bind,except_bind_ok_iff,Prod.exists,named_iff]
@@ -185,7 +187,7 @@ theorem published_scope (s : HeaderScope) (ts : Array Token)
 def Published (path : String) (ts : Array Token) (defaults : PlaceTypes) (resolve : String → String) (out : PublishedInputs)
     (typeName? : Option Vive.Surface.TypeLookup := none) :=
   eligible (parametersOf ts) ∧ ∃ h, SignatureOnly path defaults ts h typeName? ∧
-    (h.inputs.map fun p => if p.captured then p else
+    ((declared h).map fun p => if p.captured then p else
       {p with ty := resolve p.ty, captured := true, opening? := p.opening?.map (Vive.Surface.Frame.Logical.captureOpening typeName? resolve)}) = out.val
 
 theorem publishInputs_iff : publishInputs path ts defaults resolve types? = .ok out ↔ Published path ts defaults resolve out types? := by
@@ -308,6 +310,24 @@ theorem nominal_capture (env : TypeNames) (known : env.lookup? name = some key)
     env.captureName name raw = key := by
   simp [TypeNames.captureName, known, ordinary]
 
+/-- An ordinary shared name with no lexical declaration cannot be
+    supplied implicitly by a later procedure's binder. -/
+theorem role_missing (env : TypeNames) (resolve : Vive.Surface.TypeLookup) (site : Site)
+    (ordinary : Vive.Core.reservedTypeName n = false) (valid : Vive.Identifier.valid n true)
+    (absent : env.bindings.contains n = false) (literal : resolve site n = some n) :
+    Vive.Surface.Frame.sharedTypes env resolve site n = none := by
+  simp [Vive.Surface.Frame.sharedTypes,guard,literal,ordinary,valid,absent]
+
+/-- An explicit binder at its own origin always wins over lexical additions. -/
+theorem role_bound (s : Vive.Surface.Cursor) (resolve : Vive.Surface.TypeLookup)
+    (env : TypeNames) (params : List Vive.Surface.Token) (decl : Vive.Surface.Token) (site : Site)
+    (found : params.find? (·.text == n) = some decl) (origin : resolve.parameter decl.toSite site n = some n) :
+    let source := {s with typeName? := some (Vive.Surface.Frame.sharedTypes env resolve)}
+    (Vive.Surface.Frame.Logical.roleCursor params source).typeName?.bind (fun r => r site n) =
+      some (Vive.Core.TypeExpr.parameterPrefix ++ n) := by
+  have present : params.isEmpty = false := by cases params <;> simp_all
+  simp [Vive.Surface.Frame.Logical.roleCursor,present,found,Vive.Surface.Frame.sharedTypes,origin]
+
 theorem deferred_scope (resolve : Vive.Surface.TypeLookup) (site : Site) (known : resolve site name = some key) :
     (deferred resolve).counts = resolve.counts ∧ deferred resolve site name = some key := by
   refine ⟨rfl,?_⟩
@@ -363,13 +383,32 @@ theorem bound_inputs (d : PlaceTypes) (site : Vive.Surface.Site) (ps : List Vive
 /-- Binding a worker preserves the file's lookup and the borrowed token interval. -/
 theorem private_borrow {p : PlaceTypes} {lookup : Vive.Surface.TypeLookup} (original : p.lexical? = some lookup)
     (declared : (p.bindParams params).parameters.isEmpty = false) (s : Vive.Surface.Cursor)
-    (span : Vive.Surface.SignatureTypes) :
+    (span : Vive.Surface.SignatureTypes) (local_ : span.inherited = false) :
     let roles := p.bindParams params
     Vive.Surface.Frame.Logical.bindSignature? {s with signatureTypes? := some span} roles =
-      some {span with names := roles.shadowing roles.parameters, lookup? := some (deferred lookup)} := by
+      some {span with names := roles.shadowing roles.parameters, lookup? := some lookup} := by
   have saved : (p.bindParams params).lexical? = some lookup := by
     unfold PlaceTypes.bindParams
     split <;> exact original
-  simp [Vive.Surface.Frame.Logical.bindSignature?,declared,saved,guard]
+  simp [Vive.Surface.Frame.Logical.bindSignature?,declared,saved,guard,local_]
+
+theorem inherited_scope (s : Vive.Surface.Cursor) (p : PlaceTypes) (site : Site)
+    (span : Vive.Surface.SignatureTypes) (shared : s.signatureTypes? = some span)
+    (inherited : span.inherited) (typed : p.parameters.isEmpty = false) :
+    let binders := Vive.Surface.Frame.parameterSites s.tokens p.parameters
+    Vive.Surface.Frame.Logical.headerBinders s site p.parameters = p.parameters.map (fun n => (n,site)) ∧
+    Vive.Surface.Frame.Logical.bindSignature? s p =
+      some {span with lookup? := s.typeName?.map (Vive.Surface.TypeLookup.shadow binders)} := by
+  simp [Vive.Surface.Frame.Logical.headerBinders,Vive.Surface.Frame.Logical.bindSignature?,shared,inherited,typed,guard]
+
+private instance : LawfulBEq Vive.Core.TypeBound where
+  eq_of_beq := by intro a b h; cases a <;> cases b <;> first | rfl | contradiction
+  rfl := by intro a; cases a <;> rfl
+
+/-- Every required parameter and bound is present in the enclosing declaration. -/
+theorem nested_scope (h : Vive.Surface.Frame.Logical.Header) (decl outer : Vive.Core.ProcedureName)
+    (parsed : Vive.Core.declaredProc h.declaration.procedure.get!.name = .ok decl) :
+    h.suppliedBy outer ↔ (∀ n ∈ decl.params, n ∈ outer.params) ∧ (∀ b ∈ decl.bounds, b ∈ outer.bounds) := by
+  simp [Vive.Surface.Frame.Logical.Header.suppliedBy,parsed,Except.toOption,List.all_eq_true]
 
 end ViveProofs.Parser.Headers

@@ -6,8 +6,9 @@ from itertools import groupby
 from pathlib import Path
 import re
 
+from . import products
 from .draft import Token
-from .edits import Source, fresh
+from .edits import fresh
 from .names import quote_place
 from .numbers import instance_arguments, observed_instance, shared_value
 
@@ -32,6 +33,7 @@ class Header:
     tokens: list[Token]
     body: list[Token]
     selections: set[Selection]
+    shared_result: bool = False
 
     @property
     def start(self):
@@ -304,7 +306,7 @@ def _result(src, h, inherited=None):
             if len(h.body) == 1:
                 src.replace(h.end, marker.end, "")
         elif marker.text == "=":
-            if arrow is None and types == {None}:
+            if arrow is None and types == {None} and not h.shared_result:
                 indent = " " * (tokens[0].column + 1)
                 src.replace(h.end, h.body[1].start, "\n" + indent)
             else:
@@ -508,22 +510,33 @@ class _Published:
         return group(self.name, self.fields)
 
 
-def parameter_groups(files):
-    """Keep an imported input group's type parameters unbound until its use."""
-    providers = {}
-    for src in files.values():
-        groups = src.parameter_groups
-        if not groups:
+def _bind_parameters(src, reads, bodies):
+    """Bind variables on the declaration where the draft read each type."""
+    from .builtins import type_args
+
+    known = src.bindings["syntax"].keys() | set(src.bindings["builtinTypes"])
+    # A file with only place defaults may have no checked entry.
+    known.update(row[k+1].text.strip("`") for row, k, _ in products.declarations(src)
+                 if row[0].column == 1 and row[k].text not in ("codes", "table", "frame", "layouts"))
+    for line, group in groupby(src.tokens, key=lambda t: t.line):
+        if line not in reads or line in src.data_lines:
             continue
-        occupied = {p.stem for p in src.path.parent.glob("*.vive")} | {p.stem for p in providers}
-        stem = src.path.stem if src.path.stem.isidentifier() else "shared"
-        path = src.path.with_name(fresh(occupied, stem + "_inputs") + ".vive")
-        provider = Source(path, "")
-        provider.replace(0, 0, "\n".join(groups.values()) + "\n")
-        providers[path] = provider
-        at = src.tokens[0].start
-        src.replace(at, at, f'import "{path.name}" ({", ".join(groups)})\n', -100)
-    return providers
+        row = list(group)
+        if line not in bodies and row[0].text not in ("places", "signature"):
+            continue
+        end = bodies.get(line, row[0].end)
+        rest = [t for t in row if t.start >= end]
+        counts = [span for j, t in enumerate(rest[:-1]) if t.text == "array" and rest[j+1].text == "<"
+                  and (span := type_args(rest, j+1)) and span[0] is not None]
+        names = (reads[line] - known) & {t.text.strip("`") for t in rest
+                                         if not any(start < t.start < stop for start, stop in counts)}
+        if rest and rest[0].text == "<":
+            stop = next(t.start for t in rest if t.text == ">")
+            names.difference_update(t.text.strip("`") for t in rest if t.end <= stop)
+            if names:
+                src.replace(stop, stop, "," + ",".join(sorted(names)))
+        elif names:
+            src.replace(end, end, "<" + ",".join(sorted(names)) + ">")
 
 
 def _layouts(src, declarations, inferred, shared):
@@ -531,12 +544,27 @@ def _layouts(src, declarations, inferred, shared):
     contracts = {h.tokens[0].line: h for h in declarations if h.kind == "signature"}
     roles = {line: [t.start for t in h.tokens if t.start in shared] for line, h in contracts.items()}
     conflicts = {p for positions in roles.values() for p in positions if len(shared[p][1]) > 1}
+    whole = {h.tokens[0].line: h for h in declarations
+             if h.kind != "signature" and h.selections and not any(s.arguments for s in h.selections)}
     binders = defaultdict(set)
-    for sig in src.signatures:
+    owners = {src.path} | {Path(src.locate(row[0])) for _, row in src.trace("signatures")}
+    for sig in (s for p in owners & src.files.keys() for s in src.files[p].signatures):
         site = sig["declaration"]
         if sig["scope"] == "local" and site["file"] == str(src.path):
-            if names := src.bindings["syntax"].keys() & sig["type_params"]:
+            names = set(sig["type_params"])
+            if h := whole.get(site["line"]):
+                h.shared_result |= bool(sig["success"])
+            else:
+                names.intersection_update(src.bindings["syntax"])
+            if names:
                 binders[site["line"]].update(names)
+    lexical = defaultdict(set)
+    for pos, (_, term) in src.trace("syntax_read"):
+        term = re.sub(r"\[[^]]*\]", "", term.partition("@")[0])
+        lexical[src.position(pos)[0]].update(re.findall(r"[A-Za-z_][\w.:-]*", term))
+    bodies = {line: h.tokens[1 if h.tokens[0].text == "signature" else 2].start + len(h.name)
+              for line, h in contracts.items()}
+    _bind_parameters(src, lexical, bodies)
     published = src.bindings["publishedInputs"]
     if not conflicts and not binders and not published:
         return set()
@@ -548,18 +576,18 @@ def _layouts(src, declarations, inferred, shared):
             callers[(file, row), pos].add((mode, default, tuple(map(tuple, fields))))
     reads, targets = defaultdict(set), {}
     for pos, (caller, (file, name, site)) in src.trace("signature_read"):
-        if src.text[pos:pos + len(name)] != name:
-            continue
         if site:
             owner, line, _ = src.authored(file, *site)
             if owner != src.path or line not in contracts:
                 continue
             root = src.locate(file), site[0]
             signature = contracts[line]
-            if name != signature.name:
+            if not src.text.startswith(signature.name, pos):
+                if not src.text.startswith(name, pos):
+                    continue
                 signature = replace(signature, name=name)
             targets[root] = signature
-        elif name in published:
+        elif name in published and src.text.startswith(name, pos):
             owner, fields = published[name]
             if Path(owner) not in src.files:
                 continue
@@ -572,8 +600,6 @@ def _layouts(src, declarations, inferred, shared):
     # A whole signature can own its binder. Nested groups then need its
     # scope even when the procedure writes no parameters of its own.
     rows = {h.tokens[0].line: h.tokens for h in declarations}
-    bodies = {line: h.tokens[1 if h.tokens[0].text == "signature" else 2].start + len(h.name)
-              for line, h in contracts.items()}
     generic = {line for line, begin in bodies.items() if src.text[begin:contracts[line].end].lstrip().startswith("<")}
     for uses in reads.values():
         for pos, root in uses:
@@ -582,35 +608,24 @@ def _layouts(src, declarations, inferred, shared):
             line = targets[root].tokens[0].line
             if line in generic:
                 binders[line].update(binders.get(src.position(pos)[0], ()))
-    lexical = defaultdict(set)
-    for pos, (_, name) in src.trace("syntax_read"):
-        lexical[src.position(pos)[0]].update(re.findall(r"[\w.]+", name))
 
     def parameter(roles, params):
         return any(params.intersection(re.findall(r"[\w.]+", ty))
                    for _, _, fields in roles for _, ty, _, _ in fields)
 
     names = {t.text for t in src.tokens}
-    dependencies = src.bindings["syntax"].keys() | {h.name for h in targets.values()}
 
     @cache
     def grouped(chosen):
-        name = fresh(names, ("Generic" if chosen.params else "Local") + chosen.name.rsplit(".", 1)[-1])
-        terms = {n.partition(".")[0] for n in re.findall(r"\w+(?:\.\w+)*", chosen.body)}
-        deps = " ".join(sorted(terms & (dependencies | set(src.qualifiers.values())) - chosen.params))
-        declaration = f"signature {name}{chosen.body}"
-        free = not terms.isdisjoint(chosen.params)
-        if free and not deps:
-            src.parameter_groups[name] = "pub " + declaration
-            return name
-        if free:
-            # Supply other nominal types and input groups from their own file.
-            template = fresh(names, "Define" + name)
-            src.parameter_groups[template] = f"pub family {template} {deps}\n  {declaration}"
-            declaration = f"instantiate {template} {deps}"
-        dependencies.add(name)
+        head, brace, tail = chosen.name.rsplit(".", 1)[-1].partition("{")
+        name = fresh(names, ("Generic" if chosen.params else "Local") + head) + brace + tail
+        params = chosen.params.intersection(re.findall(r"[\w.]+", chosen.body))
+        binder = "<" + ",".join(sorted(params)) + ">" if params else ""
+        declaration = f"signature {name}{binder}{chosen.body}"
         end = src.text.index("\n", chosen.after)
-        src.replace(end, end, "\n" + declaration)
+        start = src.text.rfind("\n", 0, end) + 1
+        indent = re.match(r"\s*", src.text[start:end])[0]
+        src.replace(end, end, "\n" + indent + declaration)
         return name
 
     def use(dst, pos, name, chosen):
@@ -650,7 +665,7 @@ def _layouts(src, declarations, inferred, shared):
             use(alt, pos, targets[child].name, name)
         _header(alt, h, inferred, {p: ((), values) for p, values in slots.items()})
         if captured:
-            bindings, instance = observed_instance(src, *root)
+            bindings, _ = observed_instance(src, *root)
             for t in h.tokens:
                 if t.start >= bodies[line] and t.text in bindings:
                     start, stop = t.start, t.end
@@ -659,9 +674,8 @@ def _layouts(src, declarations, inferred, shared):
                     alt.replace(start, stop, bindings[t.text])
         body = alt.apply((bodies[line], h.end))
         if captured:
-            site = instance.site
-            at = src.offset(site[1]) if site and site[0] == src.path else h.end
-            return _BoundRoles(body, h.name, at, frozenset(names_in_scope))
+            name = "{" + h.name + "}" if h.name in bindings else h.name
+            return _BoundRoles(body, name, h.end, frozenset(names_in_scope))
         if (line, body) not in variants:
             serial = 1
             while (name := h.name + str(serial)) in names:

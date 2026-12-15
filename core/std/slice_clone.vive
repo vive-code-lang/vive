@@ -9,8 +9,8 @@ pub opaque record SliceCloneSlot<T> anchored T[] dest:buffer<T> at count:word
 
 places: word
 
-places scan:SliceClone<T>@data slot:SliceCloneSlot<T>@data
-places vec:buffer<T> data source:T[]
+places<T> scan:SliceClone<T>@data slot:SliceCloneSlot<T>@data
+places<T> vec:buffer<T> data source:T[]
 
 pub fn slice_to_vec<T> data -> scan
   let dest:buffer<T>

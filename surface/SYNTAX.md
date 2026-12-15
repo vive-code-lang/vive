@@ -1813,7 +1813,7 @@ alternatives and rejects duplicates.
 ### Share a signature across procedures
 
 Use `: Name` for the whole local signature, including the exits.
-Declare type parameters on the signature or on the procedure.
+Declare shared type parameters on the signature.
 The checker reports malformed types or loan roots, unknown bounds and
 repeated parameters at the declaration, even in an unused signature.
 In a frame signature, this also covers the `ok(...)` and `err(...)` masks.
@@ -1823,6 +1823,11 @@ For example, `signature Echo<T>(x:T):T` lets you write
 `fn echo cold:Echo => x`. The procedure inherits `<T>` and keeps
 its placement hint. To name the result, use
 `signature Echo<T>(x:T) -> payload:T`.
+
+A local function or interface method can borrow a signature if its
+enclosing declaration supplies all the type parameters and bounds.
+For example, after `signature Read<Self>(self:&Self) -> value:word`,
+write `fn read:Read` inside an interface.
 
 To reuse the inputs and choose the results separately, leave the
 exits off the signature. The functions below inherit the same
@@ -1835,14 +1840,27 @@ fn value:Input:T => x
 fn named:Input -> y:T => x
 ```
 
-To splice generic inputs, put the type parameter on the procedure.
-For `signature Item(x:T)`, write `fn copy<T:integer>(..Item):T => x`.
-If the defining file has no type named `T`, a client alias cannot supply it.
-If that file declares `type T = u16`, `Item` fixes `x` at `u16`.
-A field in `record Row x:T` and the result of `fn read():T` also
-keep this width inside a generic `fn copy<T:integer>`.
-Use another parameter name for a generic group, or give a whole
-signature its own parameter, as in `signature Echo<T>(x:T):T`.
+To splice generic inputs, declare each variable where you write the
+type. Bind it by name on the consuming procedure, with any bounds
+the procedure needs.
+
+<!-- vive:check -->
+```vive
+type T = u8
+places<T> extra:T
+signature Input<T>(x:T)
+fn add<T:integer>(..Input, extra):word => word(x +% extra)
+pub fn run():word => add<u16>(255, 1)?
+```
+
+`run` returns 256. Both inputs use `u16`. Use `signature Input(x:T)`
+to fix `x` at the declared type `T = u8`. With no such declaration,
+that spelling reports a missing type, even in an unused signature.
+`places<T>: T` shares a default type for generic fields or places.
+`signature<T> edit: dst:T` also shares the input’s edit permission.
+A local `f := fn:Echo => x` using `signature Echo<T>(x:T):T` needs an
+enclosing procedure that declares `T`. If the signature declares a
+bound on `T`, put the same bound on the enclosing procedure.
 
 [Core exports](spec/SPEC.md#s-export-001) preserve these labels.
 An emitted `= core(out)` names an anonymous result inside the
@@ -1899,7 +1917,7 @@ For `pub signature Split(n out?:word) ok(=,out) err(=)`, write
 The provider supplies both exits. Its masks and loans can refer to
 hidden frame members. To pass that frame on, reuse the signature and
 [forward with `..`](spec/SPEC.md#declare-inputs-and-the-two-exits).
-Only nonempty input groups can be spliced.
+Only nonempty input groups without parameter bounds can be spliced.
 A family can supply the worker’s name. In `family Make name`, write
 `fn name:codec.Echo => x`, then use `instantiate Make echo`. In
 `fn name<Kind:ord>:Group:word` a family can supply the worker name,
@@ -4221,7 +4239,7 @@ belong to the fragment's module. In `Lane:Lane<u8> := Lane<u8>(255)`,
 the first `Lane` names a private place. The annotation and constructor
 use the type from the fragment's module, even in a caller with a
 `<Lane>` parameter. To choose a type at the call, pass it as a `syntax`
-input. A free type name can bind to a parameter of the consuming
+input, including when the type is a parameter of the consuming
 procedure. In a family, `<{Arg}>` declares a parameter in the scope
 that supplied `Arg`. In a physical entry `(left:Arg,right:Lane)`, the family
 can take `Arg` from its caller and keep its own `Lane` for `right`.

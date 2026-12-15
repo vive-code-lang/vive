@@ -9,9 +9,9 @@ import std.swap (swap)
 
 instantiate HeapOperations
 places: word
-places heap:BinaryHeap<T> vec:Vector<T> item:T
-places scan:HeapRetain<T> guard:HeapPeekMut<T> edit:HeapRootEdit<T>
-places drain:HeapDrain<T>
+places<T> heap:BinaryHeap<T> vec:Vector<T> item:T
+places<T> scan:HeapRetain<T> guard:HeapPeekMut<T> edit:HeapRootEdit<T>
+places<T> drain:HeapDrain<T>
 
 fn heap_at<T> heap:&BinaryHeap<T> index -> item:&T => &heap.cells[index]
 instantiate BufferIter heap HeapIter BinaryHeap heap heap_len heap_at

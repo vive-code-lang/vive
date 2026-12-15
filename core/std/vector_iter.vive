@@ -4,7 +4,7 @@ import std.vector_storage (vector_len, vector_get)
 # The interval belongs to one shared view of the initialized buffer.
 pub family BufferIter prefix Position Store parent length get
   pub opaque record Position<T> anchored Store<T> front back:word
-  places {parent}:&Store<T> iter:Position<T>@{parent}
+  places<T> {parent}:&Store<T> iter:Position<T>@{parent}
   namespace prefix
     arithmetic wrapping
     pub fn iter<T> parent -> iter => .(0, length(parent)?)

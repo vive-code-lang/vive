@@ -14,7 +14,7 @@ namespace channel
   extern c threadsafe fn end_send_raw id = vv_owned_channel_end_send effect channel.end_send@id
   extern c threadsafe fn end_receive_raw id = vv_owned_channel_end_receive effect channel.end_recv@id
 
-places tx:BufferSender<T>
+places<T> tx:BufferSender<T>
 
 namespace buffer
   pub fn channel<T>() -> tx, rx:BufferReceiver<T>

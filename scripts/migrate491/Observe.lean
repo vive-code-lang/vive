@@ -211,6 +211,9 @@ private def shared (files : Source.Files) (checked : Core.Checked) (exports : Me
 private def fileReport (files : Source.Files) (checked : Core.Checked) (instances : WorkerInstances)
     (path source label : String) (names : Json) (frontend? : Option Surface.Frontend) : Except String Json := do
   let (ts,catalogs) ← tokens path source
+  let words := Std.HashSet.ofList (ts.toList.map Surface.Frame.symbolText)
+  let builtins := words.toList.filter fun n => Core.reservedTypeName n || (Core.PackedFormat.scalar? n).isSome
+  let names := names.mergeObj (Json.mkObj [("builtinTypes",toJson builtins)])
   let braced := Surface.Preamble.present source
   let (views,choices) ← if files.texts.any (·.1 == path) then do
     let calls := (← files.authoringScope path).calls

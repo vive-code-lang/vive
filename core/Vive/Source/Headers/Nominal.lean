@@ -257,11 +257,13 @@ private def productName (kind name : String) :=
 /-- Complete groups on each line so a stray name or marker cannot
     change the next row. Nominal admission still resolves every type. -/
 private def productDeclaration (header : Line) (start : Cursor) (text : String)
-    (defaultType : Option String) (codes : Frame.Codes) (indexOnly : Bool) (route? : Option TypeLookup)
+    (defaults : Frame.PlaceTypes) (codes : Frame.Codes) (indexOnly : Bool) (route? : Option TypeLookup)
     (spread? : SpreadLookup) (initial : Sources) : Except String Declaration := do
   let (hidden,mobile,head) := recordModifiers header.words
   let kind :: raw :: rest := head | header.problem "expected a nominal declaration"
   let name := productName kind raw
+  let defaultType := defaults.defaultType.map fun ty =>
+    Frame.TypeNames.instantiate defaults.nominals (Frame.TypeNames.parameters name) ty
   let header := if name == raw then header else
     {header with content := .text (header.words.set (header.words.length-rest.length-1) name)}
   if kind == "type" && rest.head? == some "packed" then
@@ -312,7 +314,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     else pure body
   completeHeader header (settings ++ body ++ members.derives ++ traits)
 
-def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
+def indentedProduct (file : Option String) (text : String) (first : Nat) (defaults : Frame.PlaceTypes)
     (codes : Frame.Codes := {}) (indexOnly := false) (route? : Option TypeLookup := none)
     (spread? : SpreadLookup := fun _ _ => none) : Except String Declaration := do
   let (start,after) ← Rows.grouped (file.getD "<source>") (({number := first - 1} : Cursor).row text)
@@ -328,7 +330,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
       let (typed,sources) ← memberTypes (some route) (file.getD "<source>") kind start raw (raw.length-tail.length) (after.number != first) spread?
       pure ((nominalHeader typed).2,some route,sources)
     | _,_ => pure (words,none,[])
-  let d ← productDeclaration ⟨first,words,file,1⟩ after text defaultType codes indexOnly route? spread? sources
+  let d ← productDeclaration ⟨first,words,file,1⟩ after text defaults codes indexOnly route? spread? sources
   return {d with exported}
 
 end Vive.Source.Headers

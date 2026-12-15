@@ -7,7 +7,7 @@ pub opaque record InclusiveProbe<T> anchored T[] first end cut back:word
 
 places: word
 
-places scan:InclusiveScan<T>@data it:InclusiveSplit<T>@data data:T[]
+places<T> scan:InclusiveScan<T>@data it:InclusiveSplit<T>@data data:T[]
 
 pub fn slice_split_inclusive<T> data -> it => InclusiveSplit<T>(0, data.len)
 

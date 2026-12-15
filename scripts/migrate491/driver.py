@@ -94,7 +94,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive", arit
             manifests[src.manifest].modules.update(modules)
             if "result" in modules:
                 src.dependency_names["Result"] = "std.result.Result"
-    files = files | signatures.parameter_groups(files) | results
+    files = files | results
     for path, selection in manifests.items():
         src = Source(path, path.read_bytes().decode())
         forwarded = packages.native_exports(src, selection, files)

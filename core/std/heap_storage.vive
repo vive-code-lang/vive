@@ -4,7 +4,7 @@ import std.vector_storage (Vector, vector_clear, vector_push, vector_reserve, ve
 
 pub family HeapOperations
   places: word
-  places cells:buffer<T> vec:Vector<T>
+  places<T> cells:buffer<T> vec:Vector<T>
   signature Reader<T> heap:&BinaryHeap<T>
   arithmetic wrapping
 
@@ -33,7 +33,7 @@ pub family HeapOperations
 
 instantiate HeapOperations
 places: word
-places heap:BinaryHeap<T> cells:buffer<T> vec:Vector<T> item:T
+places<T> heap:BinaryHeap<T> cells:buffer<T> vec:Vector<T> item:T
 
 namespace
   arithmetic wrapping

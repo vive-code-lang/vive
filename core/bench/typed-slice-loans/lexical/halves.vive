@@ -1,6 +1,6 @@
 import "replace_child.vive" (replace_child)
 
-pub signature Exchange li ri:word, edit first second:T, reverse:word
+pub signature Exchange<T> li ri:word, edit first second:T, reverse:word
 
 # The sibling stays live in this frame while the independent helper runs.
 pub fn apply_siblings<T> edit left right:mutslice<T>, ..Exchange, edit outcome:word

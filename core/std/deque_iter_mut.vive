@@ -12,7 +12,7 @@ namespace deque
     guard start <= stop && stop <= deque_len(deq)?
     return .(move deq, start, stop)
 
-places iter:DequeIterMut<T> held:DequeIterMutVisit<T> item:T
+places<T> iter:DequeIterMut<T> held:DequeIterMutVisit<T> item:T
 
 namespace deque
   pub fn iter_mut<T>(take deq:Deque<T>) -> iter ! deq

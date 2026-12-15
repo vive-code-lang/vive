@@ -395,20 +395,45 @@ def namedDefaults (known : PlaceTypes) (part : HeaderPart) (edit := false) : Par
   return if part matches .roles then addDefaults known xs named edit else addPlaces known xs named
 
 def isDefaults (ts : Array Token) :=
-  ts[1]?.any (·.text == ":") || ts[1]?.any (·.text == "edit") && ts[2]?.any (·.text == ":")
+  let i := if ts[1]?.any (·.text == "<") then Direct.afterTypes ts 1 0 else 1
+  ts[i]?.any (·.text == ":") || ts[i]?.any (·.text == "edit") && ts[i+1]?.any (·.text == ":")
 
-def roleCursor (s : Cursor) := {s with typeName? := s.typeName?.map deferred}
+def typeParameters : Parse (List Token) := do
+  unless ← Surface.accept "<" do return []
+  let names ← commaList placeToken
+  Surface.expect ">"
+  return names.toList
+
+/-- A shared type parameter retains its token origin and can only bind
+    a parameter of the same name at a use of this role. -/
+def roleCursor (params : List Token) (s : Cursor) :=
+  if params.isEmpty then s else
+  let original := s.typeName?.getD {name? := fun _ n => some n}
+  let bind := fun (site : Site) n =>
+    match params.find? (·.text == n) with
+    | none => original site n
+    | some t => (original.parameter t.toSite site n).map fun name =>
+      if name == n then Core.TypeExpr.parameterPrefix ++ n else name
+  {s with typeName? := some {original with name? := bind}}
+
+def roleParameters : Parse Unit := do
+  let params ← typeParameters
+  unless params.isEmpty do
+    let names := params.map (·.text)
+    if let .error why := Core.declaredName ("roles<" ++ String.intercalate "," names ++ ">") then
+      Surface.syntaxError params.head! why
+  modify (roleCursor params)
 
 def signatureDefaults (known : PlaceTypes) : Parse PlaceTypes := do
-  modify roleCursor
   Surface.expect "signature"
+  roleParameters
   let edit ← Surface.accept "edit"
   Surface.expect ":"
   namedDefaults known .roles edit
 
 def placeDefaults (known : PlaceTypes) : Parse PlaceTypes := do
-  modify roleCursor
   Surface.expect "places"
+  roleParameters
   if ← Surface.accept ":" then
     if known.defaultHere then
       Surface.syntaxError (← Surface.peek) "duplicate places default. Use a namespace block to change the type."

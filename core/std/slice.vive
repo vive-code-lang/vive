@@ -1,5 +1,5 @@
 places: word
-places item:&T@data data:T[] view:T[]@data
+places<T> item:&T@data data:T[] view:T[]@data
 
 arithmetic wrapping
 

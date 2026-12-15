@@ -7,7 +7,7 @@ pub opaque record SliceChunksExact<T> anchored T[] front stop width remainder le
 
 places: word
 
-places iter:SliceChunksExact<T>@data data:T[] view:T[]@data
+places<T> iter:SliceChunksExact<T>@data data:T[] view:T[]@data
 
 static for (kind, reverse) in [(chunks, 0), (rchunks, 1)]
   pub fn slice_{kind}<T> data, width -> iter:SliceChunks<T>@data

@@ -38,7 +38,10 @@ def InputTemplates.signature? (s : InputTemplates) (origin? : Option (String × 
   | some (.whole sig) => return {sig with tokens := sig.tokens.map fun t => {t with toSite := name.toSite}}
   | _ =>
     let slot := origin?.elim name fun origin => {name with role := .issuedInput origin}
-    return {tokens := Surface.Frame.Logical.captured slot}
+    let vars := match row.signature? with
+      | some (.inputs _ vars) => vars.map fun t => {t with toSite := name.toSite}
+      | _ => #[]
+    return {tokens := vars ++ Surface.Frame.Logical.captured slot}
 
 /-- The lexical interface needed to elaborate a logical procedure. Types and
     call modes come from the same captured sources, including package replay. -/

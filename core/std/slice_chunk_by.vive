@@ -7,7 +7,7 @@ pub opaque record GroupProbe<T> anchored T[] first end cut back:word
 
 places: word
 
-places groups:ChunkGroups<T>@data scan:GroupScan<T>@data data:T[]
+places<T> groups:ChunkGroups<T>@data scan:GroupScan<T>@data data:T[]
 
 pub fn slice_chunk_by<T> data -> groups => ChunkGroups<T>(0, data.len)
 

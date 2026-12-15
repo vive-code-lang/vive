@@ -15,7 +15,7 @@ pub fn width_zero() -> width:FixedWidth<WidthZero> => FixedWidth(0)
 
 pub fn width_one() -> width:FixedWidth<WidthOne> => FixedWidth(1)
 
-places width:&FixedWidth<W> table:&RowVector<W,T>
+places<W,T> width:&FixedWidth<W> table:&RowVector<W,T>
 
 pub fn fixed_width<W>(shape:&FixedWidth<W>) -> n => shape.value
 

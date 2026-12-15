@@ -6,7 +6,7 @@ import std.key_value (KeyValue)
 
 places: word
 
-places vec:buffer<KeyValue<K,V>>
+places<K,V> vec:buffer<KeyValue<K,V>>
 
 fn sort_compare<K,V> vec i j edit order
   ref.cmp(order, &vec[i].key, &vec[j].key)

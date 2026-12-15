@@ -1056,15 +1056,18 @@ declares one parameter. `<T,T>` repeats the name and is invalid.
 A `%Frame` or `@grant` still requires the frame or grant at the implementation.
 Core callers use the resulting physical signature directly.
 
-An unbound type in a shared signature or place names a type parameter
-of the consuming declaration. For example, `pub signature Item(x:T)`
-works in `fn copy<T:integer>(..Item):T => x`. A client alias named
-`T` cannot supply that parameter. Unused places require no binding.
-A qualified type such as `q.Index` must resolve where the signature
-is declared, including on either exit and inside `q.Index[]`. This
-also applies to unused input groups and private signatures.
+Declare a shared type parameter where its type is written.
+For example, after `pub signature Item<T>(x:T)`,
+`fn copy<T:integer>(..Item):T => x` binds the input to the procedure’s
+`T`. Adding a type named `T` in either file leaves the input unchanged.
+Use `places<T> item:T` for a named place, `places<T>: T` for a
+default type, or `signature<T> edit: dst:T` for a shared input mode.
+Those declarations supply types to consumers with matching parameters.
+Each other type name must resolve in its defining scope, even in unused
+roles. This covers qualified types such as `q.Index`, both exits and
+elements such as `q.Index[]`.
 
-If `T` is already a declared type, the shared role keeps that type
+Without a parameter, `T` selects a declared type. A shared role keeps it
 in the defining file as well as its importers. With `type T = u16`
 and `signature Args(x:T)`, `fn f<T>(..Args, y:T)` takes a `u16`
 and a value of the procedure’s type parameter. A whole signature
@@ -1083,13 +1086,17 @@ declared pixels even inside a procedure with a type parameter named `Pixel`.
 In a host path such as `table.rows[i].value`, each intermediate record keeps
 its declared host type and the accessor belongs to that record.
 These rules also apply when a closure borrows a private signature
-inside an imported family. The enclosing procedure can supply a
-type parameter left free in that signature.
+inside an imported family. When a closure or an interface method borrows
+a generic signature, the enclosing declaration must supply every type
+parameter and bound. An interface supplies `Self` and its associated
+types. For example, a method can borrow
+`signature Read<Self>(self:&Self) -> value:word`.
 [Binding rules](../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean)
 
 Each slot type and loan root must be well formed at the declaration,
 including annotations in the `ok(...)` and `err(...)` masks.
-Only a nonempty input group with no following clause can be spliced.
+Only a nonempty input group with no following clause or parameter
+bounds can be spliced. Declare any bounds on the consuming procedure.
 Write `..q.Read` to splice its inputs or `..left:q.Read` to prefix their
 names with `left.`. The import qualifier names the provider. Lenders
 refer to the resulting input paths.
@@ -1099,9 +1106,8 @@ the appropriate definition. Source and archive consumers reuse the same
 resolved contract. [Examples](../SYNTAX.md#share-a-signature-across-procedures)
 
 To reuse a whole signature, write `fn echo:Echo => x` after
-`signature Echo<T>(x:T):T`. The type parameter can instead belong to
-the function. Then write `signature Echo(x:T):T` and
-`fn echo<T>:Echo => x`. Declare it once. A `cold` hint on either
+`signature Echo<T>(x:T):T`. The procedure inherits the parameter
+and any bounds. A `cold` hint on either
 declaration applies to the procedure. Importers see each public
 procedure’s expanded contract.
 
@@ -3071,7 +3077,9 @@ In a record, resource or variant case, the declaring file's preceding `places: T
 supplies the type of an unannotated final field group on the header or
 an indented line. For example, with `places: word`, `record Span tag:u8
 base count` expands as `record Span tag:u8 base count:word`. An explicit
-annotation supplies the type of its whole group. Named defaults in
+annotation supplies the type of its whole group. To share a generic
+field type, write `places<T>: T` before `record Pair<T> left right`.
+Named defaults in
 `signature:` and `places name:T` apply to procedures only.
 
 A record, resource, host type, variant, packed layout or type alias can
@@ -4225,9 +4233,9 @@ it as an argument. Shared interface inputs, member signatures, receivers
 and associated types in `impl` or `dynamic` follow the same rule.
 
 A type parameter, including an interface’s `Self`, shadows named types
-in the scope that supplied the parameter name. A free type in a
-template can name a parameter of the consuming declaration. It cannot
-select a client’s nominal type by spelling alone. For example, a
+in the scope that supplied the parameter name. A literal from another
+scope must resolve there. Pass a type argument to a template to use
+the caller’s parameter in that scope. For example, a
 fragment’s private `Tag = u8` keeps its width inside a caller with
 `<Tag:integer>`. Passing the caller’s `Tag` as `Shape` selects the
 parameter. In a family, `<{Bound}:integer>` uses the supplied name as

@@ -2,7 +2,7 @@
 # It returns that slot's value and the visitor state on either ordinary exit.
 pub method edit_mut_item<P,T>(state:P item:T) ok = err =
 
-places state:P child:mutslice<T>
+places<P,T> state:P child:mutslice<T>
 
 fn edit_resident<P,T> edit item:T edit state
   invoke edit_mut_item(..)?

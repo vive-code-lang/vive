@@ -16,6 +16,7 @@ structure SignatureTypes where
   stop : Nat
   names : Std.HashMap String String
   lookup? : Option TypeLookup := none
+  inherited : Bool := false
 
 /-- Restore these names together when a block ends. -/
 structure Cursor.Lexical where

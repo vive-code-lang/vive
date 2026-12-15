@@ -2,7 +2,7 @@ pub import std.owned_map_core (ClaimRow, EmptyValue, HashMap, HashMapDrain, Hash
 import std.hash_buckets (ByteQuery)
 import std.packed_bytes (PackedBytes, packed_bytes_hash, packed_eq_bytes, packed_from)
 places: word
-places map:HashMap<PackedBytes,V> query:bytes value:V
+places<V> map:HashMap<PackedBytes,V> query:bytes value:V
 
 pub opaque record PackedQuery
 places policy:&PackedQuery

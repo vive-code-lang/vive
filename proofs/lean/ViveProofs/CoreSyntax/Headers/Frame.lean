@@ -35,14 +35,14 @@ theorem localParameter {types : TypeLookup} {binders : List (String × Site)}
     (route : types.parameter = Vive.Surface.Frame.bindParameter sites known)
     (same : Vive.Surface.Frame.sameScope sites decl site) :
     types.shadow binders site name = some name := by
-  cases e : known site name <;> simp [TypeLookup.shadow,bound,route,Vive.Surface.Frame.bindParameter,e,same]
+  simp [TypeLookup.shadow,bound,route,Vive.Surface.Frame.bindParameter,same]
 
-theorem openParameter {types : TypeLookup} {binders : List (String × Site)}
+theorem missingParameter {types : TypeLookup} {binders : List (String × Site)}
     (bound : binders.lookup name = some decl)
     (route : types.parameter = Vive.Surface.Frame.bindParameter sites known)
-    (free : known site name = none) :
-    types.shadow binders site name = some name := by
-  simp [TypeLookup.shadow,bound,route,Vive.Surface.Frame.bindParameter,free]
+    (foreign : ¬Vive.Surface.Frame.sameScope sites decl site) (free : known site name = none) :
+    types.shadow binders site name = none := by
+  simp [TypeLookup.shadow,bound,route,Vive.Surface.Frame.bindParameter,foreign,free]
 
 /-- A nominal selected in a different scope cannot become a local parameter. -/
 theorem foreignParameter {types : TypeLookup} {binders : List (String × Site)}

@@ -6,7 +6,7 @@ pub import std.vector_bulk (vector_resize_copy)
 instantiate ResizeSteps deque Deque DequeResize ring deque_push_back
 
 places: word
-places item seed:T
+places<T> item seed:T
 arithmetic wrapping
 
 namespace deque

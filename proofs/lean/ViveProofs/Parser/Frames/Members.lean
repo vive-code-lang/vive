@@ -49,8 +49,9 @@ def Method (scope : HeaderScope) (file : Option String) (shared : Array Token) (
   (token s).text = "fn" ∧ ∃ tail : Array Token, TokenPrefix inHeader (advance s) tail.toList t ∧
     let tokens := #[token s] ++ tail.push ((token t).toSite.token "<eof>")
     ∃ h, Headers.Tokens t.path file tokens scope.signatures {scope.defaults with parameters := types} "" h shared (t.typeName?.map (Vive.Surface.TypeLookup.shadow (Vive.Surface.Frame.parameterSites t.tokens types))) ∧
-      Vive.Identifier.valid h.declaration.procedure.get!.name true ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tokens ∧
-      h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ h.declaration = d
+      let name := Interface.memberName h types tokens
+      Vive.Identifier.valid name true ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tokens ∧
+      h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ (h.renamed name).declaration = d
 
 theorem method_iff : Reads (Interface.memberHeader scope file shared types) s d t ↔ Method scope file shared types s d t := by
   unfold Method inHeader
@@ -70,46 +71,20 @@ theorem Method.span (h : Method scope file shared types s d t) : Span s t := by
 theorem Method.checked (read : Method scope file shared types s d t) :
     ∃ q, d.procedure = some q ∧ Vive.Identifier.valid q.name true ∧ d.header.file = file := by
   obtain ⟨_,_,_,_,parsed,valid,_,_,_,rfl⟩ := read
-  obtain ⟨_,present,location⟩ := parsed.procedure
-  exact ⟨_,present,by simpa [present] using valid,location⟩
+  obtain ⟨_,_,location⟩ := parsed.procedure
+  exact ⟨_,rfl,valid,location⟩
 
-/-- A public label carries the original site and the lexical name used
-    by procedure signatures, including protected words. -/
-def Label (s : Cursor) (v : Token) (t : Cursor) :=
-  (token s).operandName.unquoted = v ∧ Headers.Symbol s v.text t
+export Headers (Label label_iff)
 
-theorem label_iff : Reads Logical.placeToken s v t ↔ Label s v t := by
-  by_cases eq : (token s).operandName.unquoted = v <;>
-    simp [Logical.placeToken,bindingName,Vive.Surface.booleanWord,reads_ite,Label,Headers.Symbol,
-      Grammar.Lexical.name_iff,eq,and_assoc,exists_and_left]
-
-theorem Label.span (h : Label s v t) : Span s t := h.2.span
-
-private theorem labels_iff : Reads (Vive.Surface.Parser.commaList Logical.placeToken) s xs t ↔
-    Separated Label s xs.toList t := by
-  rw [commaList_iff]
-  exact ⟨fun h => h.map (fun _ _ _ => label_iff.mp),fun h => h.map (fun _ _ _ => label_iff.mpr)⟩
-
-inductive Parameters (s : Cursor) : List String → Cursor → Prop
-  | absent (no : (token s).text ≠ "<") : Parameters s [] s
-  | names (op : (token s).text = "<") (params : Separated Label (advance s) xs u)
-      (cl : (token u).text = ">") : Parameters s (xs.map (·.text)) (advance u)
+def Parameters (s : Cursor) (vals : List String) (t : Cursor) :=
+  ∃ xs, Headers.TypeParameters s xs t ∧ xs.map (·.text) = vals
 
 theorem parameters_iff : Reads Interface.parameters s vals t ↔ Parameters s vals t := by
-  simp [Interface.parameters,accept_bind,labels_iff,and_assoc,exists_and_left]
-  constructor
-  · rintro (⟨no,rfl,rfl⟩ | ⟨op,_,_,params,cl,rfl,rfl⟩)
-    · exact .absent no
-    · exact .names op params cl
-  · intro h
-    cases h with
-    | absent no => exact .inl ⟨no,rfl,rfl⟩
-    | @names xs u op params cl => exact .inr ⟨op,xs.toArray,u,params,cl,rfl,rfl⟩
+  simp [Interface.parameters,Headers.typeParameters_iff,Parameters]
 
 theorem Parameters.span (h : Parameters s ns t) : Span s t := by
-  cases h with
-  | absent => exact .refl
-  | names _ params => exact (Span.advance.trans (params.span (fun n => n.span))).trans .advance
+  obtain ⟨_,h,_⟩ := h
+  exact h.span
 
 def siblings (rows : List Declaration) := rows.map (·.procedure.get!.name)
 

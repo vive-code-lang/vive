@@ -1220,8 +1220,8 @@ pub fn caller(n:word) -> sum bits:word
     def test_template_parameters_preserve_foreign_nominals(self):
         (self.work / "provider.vive").write_text("""type Tag = u8
 fn bump<T:integer>(n:word):word => word(T(n) +% 1)
-pub fragment Mix(place dst, place n, syntax Shape)
-  dst = bump<Tag>(n)? +% bump<Shape>(n)? +% sizeof<Free>()
+pub fragment Mix(place dst, place n, syntax Shape, syntax Size)
+  dst = bump<Tag>(n)? +% bump<Shape>(n)? +% sizeof<Size>()
 pub family Make(Name, Shape, Bound)
   pub fn {Name}<Tag:integer,{Bound}:integer>(n:Shape):word
     return bump<Tag>(word(n))? +% word(n +% 1) +% Bound.bit_width
@@ -1233,7 +1233,7 @@ type Lane = u8
 instantiate Make(read, Tag, Lane)
 fn outer<Tag:integer,Free>(n:word):word
   let out:word
-  expand Mix(out,n,Tag)
+  expand Mix(out,n,Tag,Free)
   return out
 pub fn caller() -> a b c:word
   row:Box<u16> := Box<u16>(255)
@@ -3268,9 +3268,9 @@ pub fn caller(seed) -> small edited wide
 
     def test_shared_type_parameter(self):
         (self.work / "firm.vive").write_text("""fn initial<X:integer>():X => 7
-places temp extra:T
-pub signature Args(value:T)
-pub signature Echo(value:T):T
+places<T> temp extra:T
+pub signature Args<T>(value:T)
+pub signature Echo<T:integer>(value:T):T
 pub family Pick
   pub fn pick<T:integer>(..Args):T
     let temp
@@ -3282,14 +3282,14 @@ pub family Pick
         fn = self.export("""import firm (Echo, Pick)
 type T = u16
 instantiate Pick
-pub fn own<T:integer>:Echo => value
+pub fn own:Echo => value
 pub fn caller(x:word) -> copied direct offset:word
   return pick<word>(x)?, own<word>(x +% 1)?, offset()?
 """, [WORD])
         self.assertEqual(observe(fn, 70000), (70007, 70001, 9))
         self.check_framed("sourceProgram")
-        for decl in ("caller(..Args):word => word(value)", "caller:Echo => value"):
-            self.source.write_text(f"import firm (Args, Echo)\ntype T = u16\npub fn {decl}\n")
+        for decl in ("caller(..Args):word => word(value)", "caller(..item:Args):word => word(item.value)"):
+            self.source.write_text(f"import firm (Args)\ntype T = u16\npub fn {decl}\n")
             self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
                                  "Declare 'T' as a type parameter")
 

@@ -11,7 +11,7 @@ namespace session
   pub fn open<P>() -> tx:SessionSender<P>, rx:SessionReceiver<P>
     invoke wire_open .. ?
 
-places message:SessionMessage<Tag,Element>
+places<Tag,Element> message:SessionMessage<Tag,Element>
 
 namespace session
   pub fn message<Tag,Element>(take data:buffer<Element>) -> message ! data

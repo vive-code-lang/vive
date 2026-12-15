@@ -12,13 +12,13 @@ pub opaque mobile record HashMap<K,V> open in owned_map_core.vive cells:slots<Hm
 pub opaque record MapEntry<K,V> open in owned_map_core.vive map:HashMap<K,V> pos hash:word key:K
 
 places: word
-pub signature ReadMap map:&HashMap<K,V>
+pub signature ReadMap<K,V> map:&HashMap<K,V>
 
 instantiate HashBuckets hm HmBucket
 
-places map:HashMap<K,V> cells:slots<HmBucket<K,V>> key stored:K entry:MapEntry<K,V>
-signature: value:V
-places b:HmBucket<K,V> query:&K
+places<K,V> map:HashMap<K,V> cells:slots<HmBucket<K,V>> key stored:K entry:MapEntry<K,V>
+signature<V>: value:V
+places<K,V> b:HmBucket<K,V> query:&K
 
 pub proc map_init<K,V> map? reserve -> map
   let mask:word
@@ -179,7 +179,7 @@ namespace map
   # The append-only map numbers its keys from zero and each ID indexes rows.
   # A hit consumes key and initial. A new ID stores its key and keeps a
   # prefilled row (dropping initial) or appends initial. Refusal returns both.
-  signature: map:HashMap<K,word> rows:buffer<T>
+  signature<K,T>: map:HashMap<K,word> rows:buffer<T>
   pub fn intern_row<K,T> edit map take key edit rows take initial:T -> selected ! key initial
     let position value:word
     expand ClaimRow [key initial] ..

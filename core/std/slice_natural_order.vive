@@ -9,7 +9,7 @@ fn natural_compare<T:ord>(policy:&NaturalSliceOrder, left right:&T) -> result:Or
   return order_refs(left, right)?
 bind compare_by<NaturalSliceOrder,_> natural_compare
 
-places child:mutslice<T>
+places<T> child:mutslice<T>
 
 # These operations move complete residents and compare only their declared order.
 static for (operation, worker) in [(slice_sort, slice_sort_by), (slice_sort_unstable, slice_sort_unstable_by)]

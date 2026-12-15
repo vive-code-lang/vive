@@ -3,7 +3,7 @@
 # recover that sequence, including its backing and any mandatory items.
 pub family IntoSequence Iter Collection source prefix
   pub opaque record Iter<T> rest:Collection<T>
-  places iter:Iter<T>
+  places<T> iter:Iter<T>
 
   pub fn into_iter<T>(take {source}:Collection<T>) -> iter ! source
     pack iter source

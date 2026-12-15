@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Groups
+import ViveProofs.Parser.Lists
 import ViveProofs.Grammar.Lexer.Scanning
 import ViveProofs.Except
 import Std.Data.HashMap.Lemmas
@@ -8,7 +9,7 @@ import Std.Data.HashMap.Lemmas
     replace an inherited binding once. A broad type sets the fallback. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token lex)
-open Vive.Surface.Frame (PlaceTypes)
+open Vive.Surface.Frame
 open Vive.Surface.Frame.Logical (Parameter remember addDefaults shadow declarationGroups roleCursor namedDefaults signatureDefaults placeDefaults placeTypes)
 open Operands (Operand operand_iff)
 open Std (HashMap)
@@ -77,37 +78,87 @@ theorem named_defaults_iff : Reads (namedDefaults d .roles edit) s out t ↔ Add
   · rintro ⟨xs,_,groups,table,add,rfl,eq⟩; exact ⟨xs,groups,table,add,eq⟩
   · rintro ⟨xs,groups,table,add,eq⟩; exact ⟨xs,t,groups,table,add,rfl,eq⟩
 
-def SignatureDefaults (d : PlaceTypes) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
-  let s := roleCursor s
-  let edit := (token (advance s)).text == "edit"
-  let sep := if edit then advance (advance s) else advance s
-  (token s).text = "signature" ∧ (token sep).text = ":" ∧ AddedDefaults d edit (advance sep) out t
+/-- A public label carries the original site and the lexical name used
+    by procedure signatures, including protected words. -/
+def Label (s : Cursor) (v : Token) (t : Cursor) :=
+  (token s).operandName.unquoted = v ∧ Symbol s v.text t
 
-theorem signature_defaults_iff : Reads (signatureDefaults d) s out t ↔ SignatureDefaults d s out t := by
-  by_cases ed : (token (advance (roleCursor s))).text = "edit" <;>
-    simp [signatureDefaults,SignatureDefaults,accept_bind,ed,named_defaults_iff,and_assoc,exists_and_left]
-  intro _ colon
-  simp [colon]
+theorem label_iff : Reads Logical.placeToken s v t ↔ Label s v t := by
+  by_cases eq : (token s).operandName.unquoted = v <;>
+    simp [Logical.placeToken,bindingName,Vive.Surface.booleanWord,reads_ite,Label,Symbol,
+      Grammar.Lexical.name_iff,eq,and_assoc,exists_and_left]
 
-inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → Prop
-  | fallback (kw : (token s).text = "places") (colon : (token (advance s)).text = ":")
-      (fresh : known.defaultHere = false) (ty : TypeWord ["<eof>"] (advance (advance (roleCursor s))) type_ t) :
-      Places known s {known with defaultType := some type_,defaultHere := true} t
-  | named (kw : (token s).text = "places") (no : (token (advance s)).text ≠ ":")
-      (fields : Groups ["<eof>"] .places {} (declarationGroups (advance (roleCursor s))) xs t)
-      (add : Extension (shadow known xs).named xs table) :
-      Places known s (Vive.Surface.Frame.Logical.addPlaces (shadow known xs) xs table) t
+theorem Label.span (h : Label s v t) : Span s t := h.2.span
 
-theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
-  simp [placeDefaults,namedDefaults,addDefaults,reads_ite,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
+private theorem labels_iff : Reads (Vive.Surface.Parser.commaList Logical.placeToken) s xs t ↔
+    Separated Label s xs.toList t := by
+  rw [commaList_iff]
+  exact ⟨fun h => h.map (fun _ _ _ => label_iff.mp),fun h => h.map (fun _ _ _ => label_iff.mpr)⟩
+
+inductive TypeParameters (s : Cursor) : List Token → Cursor → Prop
+  | absent (no : (token s).text ≠ "<") : TypeParameters s [] s
+  | names (op : (token s).text = "<") (params : Separated Label (advance s) xs u)
+      (cl : (token u).text = ">") : TypeParameters s xs (advance u)
+
+theorem typeParameters_iff : Reads Logical.typeParameters s vals t ↔ TypeParameters s vals t := by
+  simp [Logical.typeParameters,accept_bind,labels_iff,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨kw,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,fresh,_,ty,rfl⟩)⟩
-    · exact .named kw no fields add
-    · exact .fallback kw colon fresh ty
+  · rintro (⟨no,rfl,rfl⟩ | ⟨op,_,_,params,cl,rfl,rfl⟩)
+    · exact .absent no
+    · exact .names op params cl
   · intro h
     cases h with
-    | fallback kw colon fresh ty => exact ⟨kw,.inr ⟨colon,fresh,_,ty,rfl⟩⟩
-    | named kw no fields add => exact ⟨kw,.inl ⟨no,_,_,fields,_,add,rfl,rfl⟩⟩
+    | absent no => exact .inl ⟨no,rfl,rfl⟩
+    | @names xs u op params cl => exact .inr ⟨op,vals.toArray,u,params,cl,rfl,rfl⟩
+
+theorem TypeParameters.span (h : TypeParameters s ns t) : Span s t := by
+  cases h with
+  | absent => exact .refl
+  | names _ params => exact (Span.advance.trans (params.span (fun n => n.span))).trans .advance
+
+def RoleParameters (s t : Cursor) :=
+  ∃ params u, TypeParameters s params u ∧
+    (params.isEmpty ∨ ∃ x, Vive.Core.declaredName ("roles<" ++ ",".intercalate (params.map (·.text)) ++ ">") = .ok x) ∧
+    roleCursor params u = t
+
+theorem roleParameters_iff : Reads Logical.roleParameters s v t ↔ v = () ∧ RoleParameters s t := by
+  cases v
+  simp only [true_and]
+  simp only [Logical.roleParameters,reads_bind,typeParameters_iff,RoleParameters]
+  refine exists_congr fun params => exists_congr fun u => and_congr_right fun _ => ?_
+  cases empty : params.isEmpty <;>
+    cases result : Vive.Core.declaredName ("roles<" ++ ",".intercalate (params.map (·.text)) ++ ">") <;>
+    simp [empty,result]
+
+def SignatureDefaults (d : PlaceTypes) (s : Cursor) (out : PlaceTypes) (t : Cursor) :=
+  (token s).text = "signature" ∧ ∃ u, RoleParameters (advance s) u ∧
+    ((token u).text ≠ "edit" ∧ (token u).text = ":" ∧ AddedDefaults d false (advance u) out t ∨
+     (token u).text = "edit" ∧ (token (advance u)).text = ":" ∧ AddedDefaults d true (advance (advance u)) out t)
+
+theorem signature_defaults_iff : Reads (signatureDefaults d) s out t ↔ SignatureDefaults d s out t := by
+  simp [signatureDefaults,SignatureDefaults,accept_bind,roleParameters_iff,named_defaults_iff,and_assoc,exists_and_left]
+
+inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → Prop
+  | fallback (kw : (token s).text = "places") (roles : RoleParameters (advance s) u)
+      (colon : (token u).text = ":") (fresh : known.defaultHere = false)
+      (ty : TypeWord ["<eof>"] (advance u) type_ t) :
+      Places known s {known with defaultType := some type_,defaultHere := true} t
+  | named (kw : (token s).text = "places") (roles : RoleParameters (advance s) u)
+      (no : (token u).text ≠ ":")
+      (fields : Groups ["<eof>"] .places {} (declarationGroups u) xs t)
+      (add : Extension (shadow known xs).named xs table) :
+      Places known s (Logical.addPlaces (shadow known xs) xs table) t
+
+theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
+  simp [placeDefaults,roleParameters_iff,namedDefaults,addDefaults,reads_ite,accept_bind,typeWord_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨kw,u,roles,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,fresh,_,ty,rfl⟩)⟩
+    · exact .named kw roles no fields add
+    · exact .fallback kw roles colon fresh ty
+  · intro h
+    cases h with
+    | fallback kw roles colon fresh ty => exact ⟨kw,_,roles,.inr ⟨colon,fresh,_,ty,rfl⟩⟩
+    | named kw roles no fields add => exact ⟨kw,_,roles,.inl ⟨no,_,_,fields,_,add,rfl,rfl⟩⟩
 
 def Scanned (path : String) (line : Nat) (text : String) (ts : Array Token) :=
   Grammar.Lexer.Scan path (.atPosition line 1) text.toList (.ok ts.toList)
@@ -146,6 +197,6 @@ theorem Defaults.preserves {n : String} (h : Defaults path line text known resul
   obtain ⟨_,_,_,r⟩ := h
   cases r with
   | fallback => exact prior
-  | named _ _ _ add => exact add.earlier ((shadow_keeps _ _ (fun _ _ _ => local_)).trans prior)
+  | named _ _ _ _ add => exact add.earlier ((shadow_keeps _ _ (fun _ _ _ => local_)).trans prior)
 
 end ViveProofs.Parser.Headers

@@ -5,8 +5,8 @@ import std.buffer_growth (BufferRoom)
 pub type Vector<T> = buffer<T>
 
 places: word
-places item:T
-signature edit: vec:buffer<T>
+places<T> item:T
+signature<T> edit: vec:buffer<T>
 
 namespace vector
   pub proc init<T>(vec?, cap) -> vec

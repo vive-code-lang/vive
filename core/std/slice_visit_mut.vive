@@ -2,7 +2,7 @@
 # The policy receives just the yielded range. It retains its state on either exit.
 pub method visit_mut_chunk<P,T>(child:mutslice<T> state:P) ok = err =
 
-places start size:word state:P data:buffer<T> child:mutslice<T>
+places<P,T> start size:word state:P data:buffer<T> child:mutslice<T>
 
 pub fn slice_visit_mut_range<P,T> edit data, start size edit state
   visit_mut_chunk(edit data[start,size], edit state)?

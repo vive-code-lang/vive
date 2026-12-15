@@ -254,7 +254,6 @@ class Draft(Source):
         self.signatures = report["signatures"]
         self.worker_choices = {tuple(site): explicit for site, explicit in report["workerChoices"]}
         self.shared_roles = {}
-        self.parameter_groups = {}
         self.forwarded_heads = {}
         self.renamed_formals = {}
         self.qualified_defaults = {}

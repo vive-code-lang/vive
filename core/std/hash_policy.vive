@@ -19,10 +19,10 @@ pub opaque record PolicyMap<K,V,P> cells:slots<PolicyCell<K,V>> meta:owner mask 
 pub opaque record SetMember
 pub opaque record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
 
-places key:K value:V builder:P
-places map:PolicyMap<K,V,P> set:PolicySet<K,P> query:&K
-signature ReadMap map:&PolicyMap<K,V,P>
-signature ReadSet set:&PolicySet<K,P>
+places<K,V,P> key:K value:V builder:P
+places<K,V,P> map:PolicyMap<K,V,P> set:PolicySet<K,P> query:&K
+signature ReadMap<K,V,P> map:&PolicyMap<K,V,P>
+signature ReadSet<K,P> set:&PolicySet<K,P>
 
 namespace policy
   pub fn map_with_capacity_and_hasher<K,V,P> cap take builder -> map ! builder

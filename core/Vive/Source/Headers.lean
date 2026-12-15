@@ -116,7 +116,7 @@ def Products.read (p : Products) (path : String) (rows : LocalNames.Members) (ty
     unless ["record","type","resource","host"].contains kind do return acc
     let source := r.slice.str
     let text := source.extract r.slice.startPos ⟨(Rows.bodyEnd source r.after (Rows.nesting r.slice 0)).byte⟩
-    let .ok d := indentedProduct path text r.number (some "vacant") codes
+    let .ok d := indentedProduct path text r.number {defaultType := some "vacant"} codes
       (route? := some route) (spread? := b.spread? (some path)) | return acc
     let d := types.declaration d
     let shapes := if local_ then acc.shapes.declare d else (importShape acc.shapes d).toOption.getD acc.shapes
@@ -214,7 +214,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       let codes := {s.codes with
         inheritedRows? := ctx.catalogMember? s Frame.Codes.namedRows?
         indirect := some (ctx.catalogMember? s Frame.Codes.group?)}
-      pure #[← indentedProduct ctx.file text first s.defaults.defaultType codes
+      pure #[← indentedProduct ctx.file text first s.defaults codes
         (route? := ctx.typeName?) (spread? := ctx.spread? ctx.file)]
   if Frame.variantHead row then return (← ctx.variant s ds[0]!, ds.map ctx.types.declaration)
   let ds := ds.map ctx.types.declaration
@@ -334,7 +334,7 @@ def Context.logical (ctx : Context) (s : Scope) (r : Row) :=
 
 def Context.signature (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Nat) := do
   let ts ← ctx.tokens r
-  let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts ctx.typeName?
+  let hdr ← Frame.Logical.scopedSignature ⟨s.signatures,s.defaults⟩ ctx.path ts ctx.toHeaderBindings.roleTypes
   return ({s with signatures := hdr.signatures,defaults := hdr.defaults},ts.back!.line-r.number)
 
 def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope := do
@@ -366,7 +366,7 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     return {s with calls.methods := ← LocalNames.select (ctx.line r) s.calls.methods}
   if isPlaceDeclaration slice then
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
-      {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.typeName?}
+      {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.toHeaderBindings.roleTypes}
     return {s with defaults}
   return s
 

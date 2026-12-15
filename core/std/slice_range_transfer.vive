@@ -45,7 +45,7 @@ namespace vector
     invalid:
     fail
 
-places vec:buffer<T>
+places<T> vec:buffer<T>
 
 namespace vector
   # Two ranges of a single owning vector may be swapped only when disjoint.

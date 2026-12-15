@@ -28,14 +28,14 @@ fn tree_alloc<K,V> cap -> tree:BTreeMap<K,V>
 
 pub proc btree_init<K,V>(tree?:BTreeMap<K,V>, reserve) -> tree => tree_alloc(max(reserve, 4))?
 
-places cur:BTreeCursor<K,V> iter:BTreeIntoIter<K,V> entry:BTreeMutEntry<K,V,M,S>
-places range:BTreeRange<K,V>@tree cursor:BTreeReadCursor<K,V>@tree
-places scan:BTreeRetain<K,V> visit:BTreeVisit<K,V>
-places key:K item:KeyValue<K,V> front back side:TreeSide value:V
-places links nodes path:owner tree:BTreeMap<K,V>
+places<K,V,M,S> cur:BTreeCursor<K,V> iter:BTreeIntoIter<K,V> entry:BTreeMutEntry<K,V,M,S>
+places<K,V> range:BTreeRange<K,V>@tree cursor:BTreeReadCursor<K,V>@tree
+places<K,V> scan:BTreeRetain<K,V> visit:BTreeVisit<K,V>
+places<K,V> key:K item:KeyValue<K,V> front back side:TreeSide value:V
+places<K,V> links nodes path:owner tree:BTreeMap<K,V>
 signature Reader &tree
-places lower needle query upper:&K pair:&KeyValue<K,V>@tree
-places entries:slots<KeyValue<K,V>>
+places<K,V> lower needle query upper:&K pair:&KeyValue<K,V>@tree
+places<K,V> entries:slots<KeyValue<K,V>>
 
 namespace btree
   pub fn len<K,V>(&tree) -> size => tree.entries.len
@@ -525,7 +525,7 @@ pub opaque record BTreeVacant<K,V> tree:BTreeMap<K,V> node pos:word read key:K
 
 namespace btree
   arithmetic wrapping
-  places candidate displaced:K occupied:BTreeOccupied<K,V> vacant:BTreeVacant<K,V>
+  places<K,V> candidate displaced:K occupied:BTreeOccupied<K,V> vacant:BTreeVacant<K,V>
 
   # A hit returns the incoming key alongside the resident. A vacant ticket
   # owns the incoming key and its insertion point.
@@ -732,7 +732,7 @@ static for step reverse in IterSteps
 pub opaque record BTreeIter<K,V> open in btree_set.vive anchored BTreeMap<K,V> range:BTreeRange<K,V> left:word
 
 namespace btree
-  places iter copy:BTreeIter<K,V>@tree
+  places<K,V> iter copy:BTreeIter<K,V>@tree
   signature Items ..Reader edit iter(..)
 
   pub fn iter<K,V> ..Reader -> iter => .(btree_range_all(tree)?, len(tree)?)
@@ -752,7 +752,7 @@ pub opaque record BTreeKeys
 pub opaque record BTreeProjection<K,V,M> anchored BTreeMap<K,V> inner:BTreeIter<K,V>
 
 namespace btree
-  places iter copy:BTreeProjection<K,V,M>@tree
+  places<K,V,M> iter copy:BTreeProjection<K,V,M>@tree
 
   pub fn projection_len<K,V,M> ..Reader iter -> n => iter.inner.left
 
@@ -760,7 +760,7 @@ namespace btree
     return .(iter_try_clone(tree, edit iter.inner)?)
 
 static for field Mode Item _ _ _ in MapProjections
-  places iter:BTreeProjection<K,V,BTree{Mode}>@tree
+  places<K,V> iter:BTreeProjection<K,V,BTree{Mode}>@tree
 
   pub fn btree_{field}s<K,V> ..Reader -> iter => .(btree_iter(tree)?)
 
@@ -805,7 +805,7 @@ static for kind input worker Mode Scope in MutableRanges
     pack iter ..
 
 namespace btree_iter_mut
-  places iter:BTreeIterMut<K,V,M,S>
+  places<K,V,M,S> iter:BTreeIterMut<K,V,M,S>
 
   pub fn len<K,V,M>(iter:&BTreeIterMut<K,V,M,BTreeFull>) -> left => iter.left
 
@@ -939,7 +939,7 @@ namespace btree
 pub resource BTreeIntoProjection<K,V,M> inner:BTreeIntoIter<K,V>
 
 static for field Mode Item _ left right in MapProjections
-  places iter:BTreeIntoProjection<K,V,BTree{Mode}>
+  places<K,V> iter:BTreeIntoProjection<K,V,BTree{Mode}>
 
   pub fn btree_into_{field}s<K,V>(take table:BTreeMap<K,V>) -> iter ! table
     return .(btree_into_iter(move table)?)
@@ -951,7 +951,7 @@ static for field Mode Item _ left right in MapProjections
       drop(other)
 
 namespace btree_into
-  places iter:BTreeIntoProjection<K,V,M>
+  places<K,V,M> iter:BTreeIntoProjection<K,V,M>
 
   pub fn projection_len<K,V,M> &iter -> n => len(&iter.inner)?
 
@@ -1025,7 +1025,7 @@ namespace btree
   pub fn retain<K,V> take tree -> scan ! tree => .(btree_cursor_start(move tree)?, 0, 0)
 
   namespace retain
-    places visit:BTreeRetainVisit<K,V>
+    places<K,V> visit:BTreeRetainVisit<K,V>
 
     pub fn next<K,V> take scan -> visit, value ! scan
       with move scan as ..
@@ -1067,7 +1067,7 @@ namespace btree
 pub opaque record BTreeReadVisit<K,V> scan:BTreeRetain<K,V> slot:word
 
 namespace btree_retain_read
-  places visit:BTreeReadVisit<K,V>
+  places<K,V> visit:BTreeReadVisit<K,V>
 
   pub fn next<K,V> [wrapping] take scan -> visit ! scan
     let slot

@@ -21,7 +21,7 @@ def fileGroupDirective (row : Substring) : Bool :=
 
 @[inline] private def roleHeader (s : Substring) (key : String) :=
   (RowHead.dropPrefix? s key).any fun tail =>
-    !tail.isEmpty && (tail.front.isWhitespace || tail.front == ':')
+    !tail.isEmpty && (tail.front.isWhitespace || tail.front == ':' || tail.front == '<')
 
 def Bodies.isPlaceDeclaration (s : Substring) := roleHeader s "places"
 

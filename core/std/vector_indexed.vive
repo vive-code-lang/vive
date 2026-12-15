@@ -2,8 +2,8 @@
 import std.compaction (compact_finish)
 
 places: word
-places item:T
-signature edit: vec:buffer<T>
+places<T> item:T
+signature<T> edit: vec:buffer<T>
 
 namespace vector
   # Open one vacancy at the requested element, then carry each unread owner

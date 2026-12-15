@@ -14,7 +14,7 @@ pub fragment AllocateBuckets syntax Buckets syntax reserve place cells place mas
 
 # Each matching bucket lends its key to the block under the supplied name.
 # Keep mask and hash in their original slots throughout the probe.
-pub fragment ScanBuckets syntax held syntax home syntax same place cells place mask place hash place pos syntax bucket
+pub fragment ScanBuckets syntax held syntax home syntax same place cells place mask place hash place pos syntax bucket syntax K
   pos = home<K>(mask hash)?
   if try slots.borrow bucket cells pos
     repeat
@@ -27,16 +27,16 @@ pub fragment ScanBuckets syntax held syntax home syntax same place cells place m
       pos = pos +% 1 & mask
     until !try slots.borrow bucket cells pos
 
-pub fragment ScanQuery syntax home place cells place mask place hash place pos syntax bucket place policy place query local held same
+pub fragment ScanQuery syntax home place cells place mask place hash place pos syntax bucket place policy place query syntax K local held same
   expand ScanBuckets held home same ..
     using on fail bucket
     invoke ByteQuery.matches .. ?
 
 pub family HashBuckets prefix Cell
   places: word
-  signature ByteSearch policy:&P query:bytes
+  signature ByteSearch<P> policy:&P query:bytes
 
-  places cells:slots<Cell<K,V>>
+  places<K,V> cells:slots<Cell<K,V>>
 
   namespace prefix
     # Open addressing reserves a quarter of each power-of-two backing for empty

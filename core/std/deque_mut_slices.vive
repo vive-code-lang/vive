@@ -7,7 +7,7 @@ pub resource DequeMutSliceVisit<T> entry:DequeEntry<T> first second:word
 
 places: word
 
-places pair:DequeMutSlices<T>
+places<T> pair:DequeMutSlices<T>
 
 namespace deque
   pub fn as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq

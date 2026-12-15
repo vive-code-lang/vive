@@ -53,7 +53,7 @@ namespace vector
 
   pub fn splice_len<T> splice:&VectorSplice<T> -> count => vector_drain_len(&splice.removed)?
 
-places splice:VectorSplice<T>
+places<T> splice:VectorSplice<T>
 
 static for step _ in IterSteps
   pub fn vector_splice_{step}<T> edit splice -> item:T

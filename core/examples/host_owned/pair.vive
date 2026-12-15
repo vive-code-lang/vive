@@ -1,8 +1,8 @@
 # Two independently occupied cells share one allocation.
 pub opaque record Pair<T> cells:slots<T>
 
-signature edit: pair:Pair<T>
-places item first second:T
+signature<T> edit: pair:Pair<T>
+places<T> item first second:T
 
 # Allocate before the caller offers either value.
 pub fn pair_prepare<T>() -> pair => Pair(slots.init(2)?)

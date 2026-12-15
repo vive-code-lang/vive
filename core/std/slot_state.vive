@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-signature edit: entries:slots<T>
+signature<T> edit: entries:slots<T>
 
 namespace state
   # Transfer a resident into a vacant slot, returning the item on refusal.

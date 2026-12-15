@@ -7,7 +7,7 @@ pub mobile resource Shared<T> id:word
 pub resource SharedGuard<T> id:word cell:buffer<T>
 
 places: word
-places value:T, cell:buffer<T>, root:SharedRoot<T>, share:Shared<T>, held:SharedGuard<T>
+places<T> value:T, cell:buffer<T>, root:SharedRoot<T>, share:Shared<T>, held:SharedGuard<T>
 
 namespace shared
   extern c transfer fn new_raw<T> take cell -> id ! cell = vv_shared_new effect lock.new@id

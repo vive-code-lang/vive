@@ -11,7 +11,7 @@ pub opaque record BandBuilder mask:word
 fn band_hash(builder:&BandBuilder, key:&word) -> digest => word(key) & builder.mask
 bind policy_hash<BandBuilder,word> band_hash
 
-places map:PolicyMap<word,word,P>
+places<P> map:PolicyMap<word,word,P>
 fn insert_word<P>(edit map, val rank)
   policy_map_try_insert(edit map, move rank, 17 * rank + 39)?
 

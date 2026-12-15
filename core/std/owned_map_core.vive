@@ -2,10 +2,10 @@
 pub import std.owned_map_storage (ClaimRow, EmptyValue, HashMap, HmBucket, MapEntry, ProbeBucket, ReadMap, ReplaceValue, UpdateMapValue, Zero, map_capacity, map_clear, map_close, map_copy, map_copy_or_insert, map_edit, map_edit_value, map_get, map_get_key_value, map_get_key_value_by, map_init, map_insert_if_absent, map_intern, map_intern_empty_row, map_intern_row, map_len, map_merge, map_merge_values, map_occupied_remove, map_open, map_put, map_remove, map_remove_entry, map_remove_entry_by, map_reserve, map_shrink_to, map_shrink_to_fit, map_try_insert)
 import std.map_projections (IntoPairs, MapProjections)
 places: word
-places map table:HashMap<K,V> drain:HashMapDrain<K,V>
-places scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V>
-places iter copy:HashMapProjection<K,V,M>@map
-places key stored candidate:K query:&K value:V
+places<K,V> map table:HashMap<K,V> drain:HashMapDrain<K,V>
+places<K,V> scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V>
+places<K,V,M> iter copy:HashMapProjection<K,V,M>@map
+places<K,V> key stored candidate:K query:&K value:V
 
 namespace map
   pub fn is_empty<K,V> &map -> empty => map.cells.len == 0
@@ -38,7 +38,7 @@ namespace map
     pub fn {kind}_key<K,V> entry:&Map{typeName}<K,V> -> key:&K
       ref.field key entry key
 
-  signature: entry:MapVacant<K,V>
+  signature<K,V>: entry:MapVacant<K,V>
   pub fn vacant_close<K,V> take entry -> map key ! entry
     unpack entry ..
 
@@ -96,7 +96,7 @@ namespace map
 
   pub fn projection_clone<K,V,M> &map iter -> copy => .(..iter)
 
-  signature: iter:HashMapIter<K,V>@map
+  signature<K,V>: iter:HashMapIter<K,V>@map
   pub fn iter<K,V> &map -> iter
     invoke hm_iter .. ?
 
@@ -110,7 +110,7 @@ namespace map
 
   static for field Mode Item _ _ _ in MapProjections
     pub type HashMap{Mode}<K,V> = HashMapProjection<K,V,MapOnly{Mode}>
-    signature: iter:HashMap{Mode}<K,V>@map
+    signature<K,V>: iter:HashMap{Mode}<K,V>@map
     pub fn {field}s<K,V> &map -> iter
       invoke hm_iter .. ?
 
@@ -118,14 +118,14 @@ namespace map
       invoke hm_iter_bucket .. ?
       field = &bucket.{field}
 
-places bucket original:HmBucket<K,V>
+places<K,V> bucket original:HmBucket<K,V>
 
 # Consuming iteration removes buckets without backshifting. The caller owns
 # each yielded key/value, and the iterator owns all unvisited buckets.
 pub opaque record HashMapIntoIter<K,V> cells:slots<HmBucket<K,V>> next:word
 
 namespace map_into
-  signature: iter:HashMapIntoIter<K,V>
+  signature<K,V>: iter:HashMapIntoIter<K,V>
   pub fn iter<K,V> take map -> iter ! map
     unpack map ..
     next := 0
@@ -281,7 +281,7 @@ static for kind mode item in [iter Key Pair, values Only Value]
     invoke hm_iter_mut map iter?
 
 namespace map_iter_mut
-  signature: iter:HashMapIterMut<K,V,M> entry:HashMapMutEntry<K,V,M>
+  signature<K,V,M>: iter:HashMapIterMut<K,V,M> entry:HashMapMutEntry<K,V,M>
   pub fn len<K,V,M> &iter -> size => iter.state.left
 
   pub fn next<K,V,M> take iter -> entry, value ! iter
@@ -328,7 +328,7 @@ fn hm_disjoint_plan<K,V> &map, queries:K[] edit positions:owner
 
 namespace map
   # Resolve every query and reserve both result stores before vacating a bucket.
-  signature: held:MapDisjoint<K,V> values:slots<V>
+  signature<K,V>: held:MapDisjoint<K,V> values:slots<V>
   pub fn get_disjoint_mut<K,V> take map edit queries:K[] -> held values ! map
     let keys:slots<HmDisjointKey<K>>, ticket:HmDisjointKey<K>
     n := queries.len

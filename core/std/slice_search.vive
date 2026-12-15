@@ -3,7 +3,7 @@ import std.ordered_bound (OrderedBound)
 places: word
 
 # Skip smaller elements for a lower bound and smaller or equal elements for an upper bound.
-places data:T[]
+places<T> data:T[]
 instantiate OrderedBound slice_bound false slice.get data
 
 static for kind value in [lower 1, upper 2]

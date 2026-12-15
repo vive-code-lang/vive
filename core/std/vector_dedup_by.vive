@@ -6,9 +6,9 @@ pub resource VectorDedupPair<T> cursor:compact<T>
 
 places: word
 
-places policy:P settlement:S
-places earlier later:T vec:buffer<T>
-places scan:VectorDedupBy<T> pair:VectorDedupPair<T>
+places<P,S> policy:P settlement:S
+places<T> earlier later:T vec:buffer<T>
+places<T> scan:VectorDedupBy<T> pair:VectorDedupPair<T>
 
 # Every refill returns a resident to a vacancy created by next.
 fragment Refill syntax cursor syntax earlier

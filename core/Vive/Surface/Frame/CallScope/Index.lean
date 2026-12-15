@@ -85,15 +85,11 @@ structure Callables where
 
 instance : Inhabited Callables := ⟨{}⟩
 
-/-- An open type names the consuming parameter. A nominal from another
-    scope keeps its identity even when its key is the parameter's name. -/
+/-- A parameter binds in the scope that supplied its name. -/
 def bindParameter (sites : Array RowOrigin) (known : Site → String → Option String)
-    (decl site : Site) (name : String) : String :=
-  match known site name with
-  | none => name
-  | some key =>
-    if sameScope sites decl site then name
-    else if key == name then Core.TypeExpr.nominalPrefix ++ name else key
+    (decl site : Site) (name : String) : Option String :=
+  if sameScope sites decl site then some name else
+    (known site name).map fun key => if key == name then Core.TypeExpr.nominalPrefix ++ name else key
 
 namespace Callables
 

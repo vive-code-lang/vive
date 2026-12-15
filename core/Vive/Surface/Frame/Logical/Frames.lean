@@ -119,7 +119,7 @@ def shadowTypes (params : List (String × Site)) (types? : Option TypeLookup) :=
   let initial ← get
   let params ← liftM <| declaredParams initial.path site n
   let defaults := scope.defaults.bindParams params
-  let binders := parameterSites initial.tokens params
+  let binders := headerBinders initial site.toSite params
   modify fun s => {s with typeName? := shadowTypes binders initial.typeName?, typeParams := defaults.parameters,
                           signatureTypes? := bindSignature? initial defaults}
   let h ← headerBody file site vis n cold (roles defaults) kind

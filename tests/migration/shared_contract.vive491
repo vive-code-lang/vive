@@ -1,0 +1,3 @@
+family Build worker
+  signature Value_{worker}(x:T) -> size:word
+  private fn worker<T> cold:Value_{worker} = sizeof<T>()

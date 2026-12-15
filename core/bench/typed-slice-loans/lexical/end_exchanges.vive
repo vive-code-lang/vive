@@ -1,4 +1,4 @@
-signature Items at:word, edit first second:T
+signature Items<T> at:word, edit first second:T
 signature Select ..Items, last:word, edit status:word
 
 # Each success returns a displaced value in the corresponding replacement.

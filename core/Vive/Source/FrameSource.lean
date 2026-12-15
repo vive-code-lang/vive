@@ -36,10 +36,15 @@ instance : Inhabited HeaderBindings := ⟨{}⟩
 
 instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
 
+def HeaderBindings.roleTypes (b : HeaderBindings) :=
+  let route := b.typeName?.getD (Surface.Frame.Dimension.lookup b.types fun _ n => some n)
+  some (Surface.Frame.sharedTypes b.types route)
+
 private def HeaderBindings.declaredRoles (b : HeaderBindings) (path : String)
     (roles : Surface.Frame.RoleDirectives) : Except String Surface.Frame.PlaceTypes := do
   let defining := b.providers path
-  let typeName? := some (Surface.Frame.Dimension.declared (b.books path) fun _ name => defining.literal? b.types name)
+  let resolve := Surface.Frame.Dimension.declared (b.books path) fun _ name => defining.literal? b.types name
+  let typeName? := some (Surface.Frame.sharedTypes defining resolve)
   let mut defaults : Surface.Frame.PlaceTypes := {}
   for (line,text) in roles do
     let tokens ← Surface.lex path text line

@@ -18,8 +18,8 @@ fn chunk_bounds n width reverse exact -> bounds:ChunkBounds, remainder length
   select.nz start reverse 0 covered
   return ChunkBounds(front, stop, width, 0, count, reverse), start, short
 
-places state:P iter:SliceChunksExactMut<T>
-places data:buffer<T> child:mutslice<T>
+places<P,T> state:P iter:SliceChunksExactMut<T>
+places<T> data:buffer<T> child:mutslice<T>
 
 fn chunks_mut_new<T> take data, width reverse -> iter:SliceChunksMut<T> ! data
   bounds, start, length := chunk_bounds(data.len, width, reverse, 0)?

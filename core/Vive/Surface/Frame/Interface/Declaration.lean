@@ -10,6 +10,11 @@ open Parser (takePrefix commaList manyWhile)
 def applied (name : String) (args : List String) :=
   if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
 
+def memberName (h : Logical.Header) (types : List String) (tokens : Array Token) :=
+  let name := h.declaration.procedure.get!.name
+  if !h.binders.isEmpty && !tokens[2]?.any (·.text == "<") && h.suppliedBy ⟨"",types,[]⟩ then
+    Source.Targets.name name else name
+
 def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array Token) (types : List String) :
     Parse Source.Declaration := do
   let first ← Surface.peek
@@ -19,22 +24,19 @@ def memberHeader (scope : HeaderScope) (file : Option String) (shared : Array To
   let s ← get
   let typeName? := s.typeName?.map (TypeLookup.shadow (parameterSites s.tokens types))
   let h ← liftM <| Logical.parseTokens s.path file tokens scope.signatures {scope.defaults with parameters := types} "" shared typeName?
-  let name := h.declaration.procedure.get!.name
+  let name := memberName h types tokens
   unless Identifier.valid name true && h.expression.isEmpty && !Logical.hasBodyMarker tokens do
-    Surface.syntaxError first "expected an interface method signature"
+    Surface.syntaxError first "expected an interface method signature. Declare type parameters on the interface and omit bounds."
   unless h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) do
     Surface.syntaxError first "the first method input must be Self or &Self"
-  return h.declaration
+  return (h.renamed name).declaration
 
 @[specialize] def rows (item : Parse α) : Parse (Array α) := do
   Surface.expect "<line>"
   manyWhile (·.text != "<eof>") (item <* Surface.expect "<line>")
 
 def parameters : Parse (List String) := do
-  unless ← Surface.accept "<" do return []
-  let names ← commaList Logical.placeToken
-  Surface.expect ">"
-  return names.toList.map (·.text)
+  return (← Logical.typeParameters).map (·.text)
 
 def method (vis : List String) (name : String) (types members : List String) (inlineOpen : Bool) (d : Source.Declaration) : Source.Declaration :=
   let p := d.procedure.get!
@@ -53,7 +55,7 @@ def common (scope : HeaderScope) (name : Token) : Parse (Array Token) := do
   let (ts,_) ← liftM <| Logical.readNamed scope (← get).path tokens
   let sig := ts.extract 2 (ts.size-1)
   unless Logical.InputGroup.eligible sig do
-    Surface.syntaxError name "expected a nonempty signature with inputs only"
+    Surface.syntaxError name Logical.InputGroup.expected
   return Logical.InputGroup.contents sig
 
 def protocol (scope : HeaderScope) (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do

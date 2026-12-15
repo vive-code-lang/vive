@@ -13,7 +13,7 @@ pub mobile resource DialogDrain<In> receiving:SessionReceiver<In>
 pub fn dialog_end() -> plan:DialogPlan<DialogEnd,DialogEnd,SessionEnd,SessionEnd>
   pack(plan)
 
-places message:SessionMessage<Tag,Element>
+places<Tag,Element> message:SessionMessage<Tag,Element>
 
 namespace dialog
   pub fn left<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> plan:DialogPlan<DialogSend<L>,DialogReceive<R>,SessionNext<Tag,Element,Out>,In> ! tail

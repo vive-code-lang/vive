@@ -12,8 +12,8 @@ fn partition_rows n width reverse -> shape:ChunkRowShape, first remainder_at rem
   select.nz remainder_at reverse 0 covered
   shape = ChunkRowShape(width, move count)
 
-places state:P rows:SliceChunkRows<T>@data shape:&ChunkRowShape
-places data:T[] rest:T[]@data
+places<P,T> state:P rows:SliceChunkRows<T>@data shape:&ChunkRowShape
+places<T> data:T[] rest:T[]@data
 
 pub fn chunk_row_count shape -> n => shape.count
 

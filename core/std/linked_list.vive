@@ -21,9 +21,9 @@ pub proc list_init<T>(list?:LinkedList<T>, capacity) -> list
   free = top = last = first = 0
   pack list ..
 
-places list:LinkedList<T> cur:ListCursor<T> scan:ListExtractIf<T>
-places iter:ListIterMut<T> held:ListIterMutVisit<T> visit:ListVisit<T>
-places item:T links:owner entries:slots<T>
+places<T> list:LinkedList<T> cur:ListCursor<T> scan:ListExtractIf<T>
+places<T> iter:ListIterMut<T> held:ListIterMutVisit<T> visit:ListVisit<T>
+places<T> item:T links:owner entries:slots<T>
 
 pub fn list_len<T>(list:&LinkedList<T>) -> count => list.entries.len
 

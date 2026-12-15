@@ -3,7 +3,7 @@ pub opaque record SearchProbe<T> anchored T[] base middle remaining:word
 
 places: word
 
-places pending:SearchProbe<T>@data scan:SliceSearch<T>@data data:T[]
+places<T> pending:SearchProbe<T>@data scan:SliceSearch<T>@data data:T[]
 
 namespace slice
   # The caller owns its comparison state. The empty slice is already finished.

@@ -21,7 +21,7 @@ pub fragment ReadOrdinal place index hash place policy place query place selecte
   invoke byte_index_probe_by index.cells index.mask placed .. ?
   selected = bucket.key
 
-places index:ByteIndex<P> policy:P query:bytes initial:A unused:ByteInput<A>
+places<P,A> index:ByteIndex<P> policy:P query:bytes initial:A unused:ByteInput<A>
 
 namespace byte_index
   pub fn init<P> reserve -> index

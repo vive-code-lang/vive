@@ -7,7 +7,7 @@ import std.indexed_sort (IndexedDirection, IndexedFinish, IndexedPivot, IndexedQ
 pub codes HeapTies = KeepEqual MoveEqual
 
 places: word
-places child:mutview<T>
+places<T> child:mutview<T>
 
 pub family ViewHeapSort ties=HeapTies::KeepEqual
   fn compare_at<T:ord>(child:view<T>, a b) -> order

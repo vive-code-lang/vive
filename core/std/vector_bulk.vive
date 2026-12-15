@@ -4,7 +4,7 @@ import std.vector_storage (vector_clear, vector_push, vector_reserve, vector_tru
 import std.vector_from_slice (vector_from_slice)
 
 places: word
-signature edit: vec:buffer<T>
+signature<T> edit: vec:buffer<T>
 
 namespace vector
   pub fn extend<T>(vec, src:T[])

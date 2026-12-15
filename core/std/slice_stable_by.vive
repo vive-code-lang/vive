@@ -7,8 +7,8 @@ import std.key_value (KeyValue)
 places: word
 
 places plan:CachedPlan keys:buffer<KeyValue<word,CacheUnit>>
-places child:mutslice<T> p:owner
-places policy:&P data:T[]
+places<T> child:mutslice<T> p:owner
+places<P,T> policy:&P data:T[]
 
 namespace stable
   # A lower bound passes strict predecessors (code 0). An upper bound

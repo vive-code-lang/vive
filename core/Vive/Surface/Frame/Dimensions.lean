@@ -152,7 +152,7 @@ private def withCounts (name? : Site → String → Option String) (read : Array
     return (← substitute ts (uses ts) fun count => read (count.map Token.operandName)).toList}
 
 def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeLookup :=
-  if env.isEmpty then {name?} else withCounts name? fun count =>
+  withCounts name? fun count =>
     match env.counts[location count]? with
     | some value => value.get.map some
     | none => pure env.bindings[key count]?

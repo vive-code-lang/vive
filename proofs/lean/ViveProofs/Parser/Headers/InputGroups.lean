@@ -25,8 +25,8 @@ def InputItem (table : Signatures) (defaults : PlaceTypes) (ts : Array Token)
     ts[i+1+used]?.any (fun t => t.text == "," || t.text == ")") ∧
     signatureFor? table defaults target.1 = some selected ∧ eligible selected.tokens ∧
     used = count ∧
-    (if prefixed then #[ts[i]!.toSite.token "<inputs>", first] ++ selected.tokens
-      else openedAt selected.tokens target.1.toSite) = out
+    (if prefixed then #[ts[i]!.toSite.token "<inputs>", first] ++ slots selected.tokens
+      else openedAt (slots selected.tokens) target.1.toSite) = out
 
 private theorem if_ok (p : Prop) [Decidable p] (a b : Except String α) :
     (if p then a else b) = .ok v ↔ (p ∧ a = .ok v) ∨ (¬p ∧ b = .ok v) := by

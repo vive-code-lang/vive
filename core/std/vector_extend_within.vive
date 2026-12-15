@@ -5,7 +5,7 @@ pub resource VectorExtendWithin<T> vec:Vector<T> next stop:word
 
 places: word
 
-places vec:Vector<T> edit:VectorExtendWithin<T>
+places<T> vec:Vector<T> edit:VectorExtendWithin<T>
 
 namespace vector_extend
   pub fn from_within<T> take vec, first stop -> edit ! vec

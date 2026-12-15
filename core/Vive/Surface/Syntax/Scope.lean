@@ -2,6 +2,7 @@
 import Std.Data.TreeMap.Basic
 import Vive.Surface.Syntax.Tree
 import Vive.Source.LayoutQuery
+import Vive.SourceSlots.Names
 
 /-! Lexical bindings and member resolution shared by framed headers and bodies. -/
 namespace Vive.Surface
@@ -26,21 +27,26 @@ structure TypeLookup where
       parameter has no such scope and binds in the receiving file. -/
   frameNames? : Site → Option (String → Option String) := fun _ => none
   counts : List Token → SyntaxResult (List Token) := Except.ok
-  parameter : Site → Site → String → String := fun _ _ n => n
+  parameter : Site → Site → String → Option String := fun _ _ n => some n
 
 instance : CoeFun TypeLookup (fun _ => Site → String → Option String) := ⟨TypeLookup.name?⟩
 
 @[inline] def TypeLookup.bindAt (names : TypeLookup) (site : Site) (ty : String) : SyntaxResult String :=
   match names site ty with
   | some name => .ok name
-  | none => .error (SyntaxIssue.missing (site.token ty))
+  | none =>
+    match SourceSlots.identifier ty with
+    | .error why => .error ⟨site.token ty,why⟩
+    | .ok _ =>
+      let e := SyntaxIssue.missing (site.token ty)
+      .error {e with message := e.message ++ ". Import or declare the type, pass it as a syntax input, or bind it with signature Args<T>(x:T) or places<T> x:T."}
 
 /-- A parameter keeps its declaring token when a header or body is expanded. -/
 def TypeLookup.shadow (params : List (String × Site)) (lookup : TypeLookup) : TypeLookup :=
   {lookup with name? := fun site n =>
     match params.lookup n with
     | none => lookup site n
-    | some decl => some (lookup.parameter decl site n)}
+    | some decl => lookup.parameter decl site n}
 
 inductive EncodingPart where
   | bits | msb | low | high
@@ -300,7 +306,9 @@ def PlaceTypes.forBody (p : PlaceTypes) : PlaceTypes :=
   {named := p.locals?.getD p.named, defaultType := p.defaultType, parameters := p.parameters, nominals := p.nominals}
 
 def PlaceTypes.bindParams (p : PlaceTypes) (params : List String) :=
-  if params.isEmpty then p else {p with parameters := params}
+  if params.isEmpty then p else
+  let parameters := if p.parameters.isEmpty then params else params ++ p.parameters.filter (!params.contains ·)
+  {p with parameters}
 
 def PlaceTypes.enter (p : PlaceTypes) :=
   {p with inherited := p.named, defaultHere := false}

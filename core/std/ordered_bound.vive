@@ -1,5 +1,5 @@
 # Lower and upper bounds use the same comparison limit on one contiguous run.
-pub fragment OrderedScan syntax ring syntax read syntax storage place data place key place limit place pos
+pub fragment OrderedScan syntax ring syntax read syntax storage syntax T place data place key place limit place pos
   let order:word, item:&T, size half mid:word
   static if ring
     let base cap first len offset zero head:word
@@ -47,6 +47,6 @@ pub fragment OrderedScan syntax ring syntax read syntax storage place data place
   fail
 
 # Supply Data when the reader works on a custom container.
-pub family OrderedBound operation ring read storage Data=T[]
-  fn operation<T> data:Data key:&T limit:word -> pos:word
-    expand OrderedScan ring read storage ..
+pub family OrderedBound operation ring read storage Data=T[] Element=T
+  fn operation<{Element}> data:Data key:&Element limit:word -> pos:word
+    expand OrderedScan ring read storage Element ..

@@ -22,7 +22,7 @@ def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (names : Symbols)
     let name := qualify (raw.splitOn "<").head!
     if kind == "variant" then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after (Rows.nesting r.slice 0)).byte⟩
-      let .ok d := Headers.indentedProduct file text r.number none (indexOnly := true) | return state
+      let .ok d := Headers.indentedProduct file text r.number {} (indexOnly := true) | return state
       return state.includeVariant d.header qualify
     unless kind == "codes" do return state
     let (stop,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,words,file,1⟩

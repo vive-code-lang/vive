@@ -9,7 +9,7 @@ import std.slice_order_by (compare_by)
 
 places: word
 
-places child:mutslice<T> policy:&P
+places<T,P> child:mutslice<T> policy:&P
 
 namespace child
   fn sift<P,T> edit child, policy base start stop

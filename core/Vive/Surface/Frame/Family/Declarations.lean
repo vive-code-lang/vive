@@ -57,7 +57,7 @@ def selectorInputs (file : String) (first : Nat) (body : Array String) (asm : Bo
     (head,if FamilyDirective.starts head.text "static" then some (selectorInput file first body i) else none)
 
 inductive CapturedSignature where
-  | inputs (group : PublishedInputs)
+  | inputs (group : PublishedInputs) (binders : Array Token)
   | whole (signature : Logical.SignatureTemplate)
 
 structure FragmentHead where
@@ -124,7 +124,7 @@ theorem DeclarationFamily.selector_eq (d : DeclarationFamily) (i : Nat) :
 
 def DeclarationFamily.inputs? (s : DeclarationFamily) :=
   match s.signature? with
-  | some (.inputs group) => some group
+  | some (.inputs group _) => some group
   | _ => none
 
 def DeclarationFamily.declarationSite (d : DeclarationFamily) : String × Nat × Nat :=

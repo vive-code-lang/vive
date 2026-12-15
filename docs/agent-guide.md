@@ -1117,7 +1117,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `b
 | `f(a, .., z)?` | Fill the gap. Keep the comma before z. |
 | `f(..row, n: limit)?`, `invoke f(..row, out)?` | Read paths like `row.group.x` or use defaults. Shared loans allow scalar reads. Labels override. Name frame destinations. |
 | `f(..0)?`, `return ..0` | Initialize each missing place independently. |
-| `signature Pair(edit a b:T)` | `fn swap<T>(..Pair)` inherits edits and binds free `T`. Declared field and role types stay fixed. |
+| `signature Pair<T>(edit a b:T)` | `fn swap<T>(..Pair)` inherits both edits. `places<T> x:T` shares a place. |
 | `signature Read(x:word)` | Write `fn peek:Read:word => x`. Move `:word` to the signature to share the result. |
 | `lo hi := ..r` | Copy by field name. |
 | `a b := each [x y] * 2` | Pair equal-length columns. Evaluate once per destination in order. Effects survive refusal. |
@@ -1188,7 +1188,7 @@ Pack with `./vive package pack data -o data.vpkg`. Run `./vive run cache --entry
 
 ### Specialize an algorithm by type
 
-`fn first<T>(rows:T[]) -> item:&T@rows` infers T from inputs, numeric peers or destinations. Override with `first<u8>(rows)?`. Integer inputs widen losslessly. T binds free types and shadows outer types. Numeric T also shadows procedures. `type Cell<T> = T` gives `Cell<u8>.max == 255`. Space before `<` selects comparison. `fn advance<T:integer>(x:T):T => x + 2` refuses outside `T.min..=T.max`. Widen before arithmetic. `x.bits & T.bit_mask` keeps `T.bit_width` low bits. Unrestricted integers support `~x` and `T.from_bits(bits)`. Bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
+`fn first<T>(rows:T[]) -> item:&T@rows` infers T from inputs, numeric peers or destinations. `first<u8>(rows)?` overrides. Integers widen losslessly. T shadows types and, if numeric, procedures. Pass T as `syntax` to fragments. `type Cell<T> = T` gives `Cell<u8>.max == 255`. Space before `<` selects comparison. With `<T:integer>`, `x + 2` refuses outside `T.min..=T.max`. Widen first. `x.bits & T.bit_mask` keeps `T.bit_width` low bits. Unrestricted integers allow `~x` and `T.from_bits(bits)`. Bounds include `key`, `ord`, `float`. `./vive api FILE --entry NAME` shows requirements and bindings.
 
 `weight.vive`
 

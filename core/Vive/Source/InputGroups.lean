@@ -91,7 +91,7 @@ def Provider.plan (p : Provider) (imports : Frame.TemplateScope) (plans : Array 
     (key : String → String → String) : Except String (Array Plan) := do
   let scope : InputTemplates := {imports}
   let bindings := {p.bindings with inputs? := some scope}
-  let typeName? := bindings.typeName?
+  let typeName? := bindings.roleTypes
   let mut plans := plans
   let mut defaults : Frame.PlaceTypes := {groups := scope.reader}
   let mut parents := []
@@ -190,13 +190,14 @@ def Plan.capture (p : Plan) (earlier : Captures) : Except String Frame.CapturedS
   for (name,key) in p.dependencies do
     let some value := earlier[key]? |
       failAt p.key.1 p.tokens[1]!.toSite "S_SIGNATURE" s!"cyclic signature '{key.2.drop 2}' from '{key.1}'"
-    let .inputs inputs := value | failAt p.key.1 name.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
+    let .inputs inputs _ := value | failAt p.key.1 name.toSite "S_SIGNATURE" Frame.Logical.InputGroup.expected
     groups := {groups with own := groups.own.insert (Frame.InputKey.ofToken name) inputs}
   let defaults := {p.defaults with groups,nominals := p.bindings.types.bindings}
   if p.whole then
-    let h ← Frame.Logical.readSignature p.key.1 p.tokens defaults p.bindings.typeName?
+    let h ← Frame.Logical.readSignature p.key.1 p.tokens defaults p.bindings.roleTypes
     return .whole (← p.contract h)
-  return .inputs (← Frame.Logical.publishInputs p.key.1 p.tokens defaults p.bindings.types.capture p.bindings.typeName?)
+  let ps ← Frame.Logical.publishInputs p.key.1 p.tokens defaults p.bindings.types.capture p.bindings.roleTypes
+  return .inputs ps (Frame.Logical.InputGroup.binders (p.tokens.extract 2 (p.tokens.size-1)))
 
 def resolve (plans : Array Plan) : Except String Captures := do
   let ids := Std.HashMap.ofList (plans.toList.map (·.key)).zipIdx

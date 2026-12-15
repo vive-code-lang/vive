@@ -10,6 +10,7 @@ namespace Vive.Surface.Driver
 open Lean TemplateDeclarations
 
 private def roleFacts (r : Frame.PlaceTypes) (spell : String → String) : Json :=
+  let spell := fun ty => displayType (spell ty) ""
   let named := r.named.toList.map fun (name,ty) =>
     let row := Json.mkObj <| [("type",toJson (spell ty)),("edit",toJson (r.editInputs.contains name))] ++
       Json.opt "local" (r.forBody.named[name]?.map spell)

@@ -176,7 +176,7 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) (offs
       names := true
       let stop := FamilyBody.nextStart lines (fun s => Source.Rows.topLevel s.toSubstring) (i+1) (FamilyBody.after row 0)
       let text := String.intercalate "\n" (lines.extract i stop).toList
-      let d ← (Source.Headers.indentedProduct path text (i+1) none (indexOnly := true)).mapError (expanded.locateError (some path))
+      let d ← (Source.Headers.indentedProduct path text (i+1) {} (indexOnly := true)).mapError (expanded.locateError (some path))
       let groups := next.groups.includeVariant (expanded.locate d.header)
       next := {next with groups := (TypeNames.declared? d).elim groups (retain next.groups groups)}
       continue

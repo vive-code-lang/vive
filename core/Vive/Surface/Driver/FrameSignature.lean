@@ -54,7 +54,7 @@ private def arguments (c : Callable) (paths : Paths) (defaults : Std.HashMap Str
       args := args.push (if named then name ++ ": " ++ operand else operand)
   return args.toList
 
-@[inline] private def displayType (ty owner : String) :=
+@[inline] def displayType (ty owner : String) :=
   if ty.utf8ByteSize ≤ Core.TypeExpr.parameterPrefix.utf8ByteSize || !ty.contains '#' then ty
   else (ty.replace Core.TypeExpr.parameterPrefix "").replace Core.TypeExpr.nominalPrefix owner
 
@@ -441,6 +441,11 @@ private def wholeSchema (f : DeclarationFamily) (sig : Logical.SignatureTemplate
 def templateSchema (f : DeclarationFamily) (types : Thunk TypeNames := .pure {}) (spell : String → String := id)
     (defining : TypeBindings := {}) (labels : SignatureNames := {}) : Except String TemplateSchema := do
   if let some (.whole sig) := f.signature? then return ← wholeSchema f sig types.get labels
+  if let some (.inputs inputs vars) := f.signature? then
+    unless vars.isEmpty do
+      let name := {vars[0]! with role := .signatureInput 0, text := "group"}
+      let sig := {tokens := vars ++ Logical.captured name, bound := #[inputs]}
+      return ← wholeSchema f sig types.get labels
   let (kind,params) := match f.inputs? with
     | some inputs => ("signature",groupParameters inputs types.get spell)
     | none =>
@@ -478,10 +483,13 @@ def TemplateInfo.report (row : TemplateInfo) : Except String Json := do
       let args := (f.parameters.toList.takeWhile (!DeclarationFamily.optional ·)).map (Family.unbraced ·.key)
       (form,form ++ " " ++ target ++ "(" ++ ", ".intercalate args ++ ")")
   let imports := row.imported?.toList.map fun m => Json.mkObj [("form","import"),("text",toJson ("import " ++ m))]
+  let calls := imports.toArray.push (Json.mkObj [("form",form),("text",call)])
+  let calls := if schema.header?.isSome && f.inputs?.isSome then
+    calls.push (Json.mkObj [("form","splice"),("text",toJson (Logical.publicKey target))]) else calls
   return schema.data.mergeObj <| Json.mkObj [
     ("name",row.name), ("scope",row.scope),
     ("declaration",Json.mkObj [("file",file),("line",toJson line),("column",toJson column)]),
-    ("calls",.arr (imports.toArray.push (Json.mkObj [("form",form),("text",call)])))]
+    ("calls",.arr calls)]
 
 def withTemplates (report : Json) (forms : List TemplateInfo) : Except String Json := do
   if forms.isEmpty then return report

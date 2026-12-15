@@ -2,7 +2,7 @@ import std.owned_deque (Deque, deque_binary_search_by, deque_get, deque_lower_bo
 
 places: word
 
-places policy:P data:&Deque<T> needle:&K
+places<P,T,K> policy:P data:&Deque<T> needle:&K
 
 # The position is the first equal key or its insertion index.
 pub fn deque_binary_search<T> data, key:&T -> pos found

@@ -29,7 +29,7 @@ pub fn entry(val n) -> out
   x y:T
   z:u32
   derive copy forget
-signature Read(self:&Self) -> value:word
+signature Read<Self>(self:&Self) -> value:word
 pub interface Coordinates
   fn sum_xy: Read
 impl Coordinates for Point<word>
@@ -87,8 +87,8 @@ pub fn measure(x:word):word
 
 def named_families(work):
     source = work / 'families.vive'
-    source.write_text("""signature Value(x:T):T
-fn echo<T>: Value => x
+    source.write_text("""signature Value<T>(x:T)
+fn echo<T>(..Value):T => x
 signature Relay<T>(x:T):T
 fn forward cold: Relay => echo(x)?
 pub fn probe(n:word):word => forward(n)?

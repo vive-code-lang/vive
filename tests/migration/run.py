@@ -146,6 +146,7 @@ OUTCOMES = {
     "sha_stream": 0xba7816bf,
     "shared_exits": 42,
     "shared_roles": 66050,
+    "shared_variables": 6,
     "captured_roles": 262144,
     "fragment_issuers": 2145,
     "signature_names": 77,
@@ -1661,6 +1662,7 @@ def check(draft, vive):
                         "selected_catalogs": ("catalog_rows", "east", "west", "fees"),
                         "fragment_issuers": ("fragment_codec", "fragment_private", "fragment_public", "fragment_client"),
                         "selected_cells": ("fees", "fee_columns"),
+                        "shared_variables": ("shared_contract",),
                         "signature_names": ("signature_provider",)}.get(name, ()):
                 shutil.copyfile(HERE / f"{aux}.vive491", Path(tmp) / f"{aux}.vive")
             if name in ("permit", "buffer"):

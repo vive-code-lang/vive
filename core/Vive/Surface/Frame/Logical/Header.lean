@@ -33,7 +33,7 @@ def Header.annotationError? (h : Header) : Option String :=
     at the body marker for an implementation. Defaults belong to the header. -/
 def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes)
     (typeName? : Option TypeLookup := none) : Except String Header := do
-  let (h,c) ← Pass.finish (parseHeader none {defaults} id) {path,tokens,typeName? := typeName?.map deferred}
+  let (h,c) ← Pass.finish (parseHeader none {defaults} id) {path,tokens,typeName?}
   unless c.pos == c.tokens.size do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "signature cannot have a body"
   if let some why := h.annotationError? then failAt path tokens[1]!.toSite "S_TYPE" why
@@ -109,10 +109,30 @@ def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (to
 
 namespace InputGroup
 
+def expected := "expected a nonempty signature with inputs only. Declare bounds and exits on the consuming procedure."
+
+def start (sig : Array Token) :=
+  if sig[0]?.any (·.text == "<") then Direct.afterTypes sig 0 0 else 0
+
+def binders (sig : Array Token) := sig.extract 0 (start sig)
+
+def slots (sig : Array Token) :=
+  let i := start sig
+  if i == 0 then sig else sig.extract i sig.size
+
 def eligible (sig : Array Token) : Bool :=
-  sig.size > 2 && sig[0]!.text == "(" && sig.back!.text == ")" &&
-    afterInputs? sig 0 == some sig.size &&
+  let i := start sig
+  sig.size > i+2 && sig[i]!.text == "(" && sig.back!.text == ")" &&
+    afterInputs? sig i == some sig.size && !sig.any (·.text == ":") 0 i &&
     !(sig.any fun t => ["?", "%", "!", "->"].contains t.text)
+
+/-- Capture the group's variables before a consuming binder can shadow nominal names. -/
+def declared (h : Header) : List Parameter :=
+  let params := h.headers.defaults.parameters
+  if params.isEmpty then h.inputs else
+    let mark := TypeNames.mapConstructors fun n raw =>
+      if params.contains n then Core.TypeExpr.parameterPrefix ++ n else raw
+    h.inputs.map fun p => {p with ty := mark p.ty}
 
 def contents (sig : Array Token) : Array Token :=
   let stop := if sig[sig.size-2]?.any (·.text == ",") then sig.size-2 else sig.size-1
@@ -137,7 +157,8 @@ def splice (path : String) (table : Signatures) (defaults : PlaceTypes) (ts : Ar
     failAt path site.toSite "S_SIGNATURE" "an input signature must occupy a whole group"
   let sig := (← selectSignature path table defaults site).tokens
   unless eligible sig do
-    failAt path site.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
+    failAt path site.toSite "S_SIGNATURE" InputGroup.expected
+  let sig := slots sig
   let joined := if prefixed then (out.push (ts[i]!.toSite.token "<inputs>")).push first ++ sig
     else out ++ openedAt sig site.toSite
   return (count,joined)
@@ -197,9 +218,9 @@ def Header.signature (h : Header) (tokens : Array Token) (defaults : HeaderRoles
 def HeaderScope.define (s : HeaderScope) (name : Token) (sig : Array Token) (h : Header) :
     Except String HeaderScope := do
   if InputGroup.eligible sig then
-    let inputs ← PublishedInputs.check h.inputs
+    let inputs ← PublishedInputs.check (InputGroup.declared h)
     let own := s.defaults.groups.own.insert (none,publicKey name.text) inputs
-    return {s with signatures := s.signatures.insert name.text {tokens := publicGroup name},
+    return {s with signatures := s.signatures.insert name.text {tokens := InputGroup.binders sig ++ publicGroup name},
                    defaults.groups.own := own}
   let stored := h.signature sig s.defaults.toHeaderRoles
   return {s with signatures := s.signatures.insert name.text stored}
@@ -230,9 +251,9 @@ def captureOpening (types? : Option TypeLookup) (resolve : String → String) (b
 def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes) (resolve : String → String)
     (typeName? : Option TypeLookup := none) : Except String PublishedInputs := do
   unless InputGroup.eligible (tokens.extract 2 (tokens.size-1)) do
-    failAt path tokens[1]!.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
+    failAt path tokens[1]!.toSite "S_SIGNATURE" InputGroup.expected
   let h ← readSignature path tokens defaults typeName?
-  PublishedInputs.check <| h.inputs.map fun p => if p.captured then p else
+  PublishedInputs.check <| (InputGroup.declared h).map fun p => if p.captured then p else
     {p with ty := resolve p.ty, captured := true, opening? := p.opening?.map (captureOpening typeName? resolve)}
 
 def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token)
@@ -318,9 +339,9 @@ def SignatureTemplate.bind (sig : SignatureTemplate) (defaults : PlaceTypes) :=
 def borrowedTypes? (tokens : Array Token) (shared : Nat)
     (contract : Option (SignatureTemplate × Nat)) : Option Surface.SignatureTypes := do
   let (sig,tail) ← contract
-  guard (!sig.tokens[0]?.any (·.text == "<"))
+  let inherited := sig.tokens[0]?.any (·.text == "<")
   let first := if shared == 0 then 0 else argumentStart tokens + 1 + shared
-  return {first,stop := tokens.size-tail,names := {}}
+  return {first,stop := tokens.size-tail,names := {},inherited}
 
 /-- A named procedure can append its own exits to the issuer's entry.
     Only the issuer's own exits and loans refer to its private slots. -/
@@ -385,10 +406,24 @@ def Header.hides (h : Header) (outer : Source.InputGroups) (name : String) : Boo
   h.inputGroups.widths.contains name ||
     (outer.paths.contains name && !h.inputGroups.paths.contains name)
 
+/-- A nested declaration can borrow a generic header if the enclosing
+    declaration supplies all of its type parameters and constraints. -/
+def Header.suppliedBy (h : Header) (outer : Core.ProcedureName) :=
+  (Core.declaredProc h.declaration.procedure.get!.name).toOption.any fun required =>
+    required.params.all outer.params.contains && required.bounds.all outer.bounds.contains
+
+def Header.renamed (h : Header) (name : String) :=
+  {h with declaration.procedure := some {h.declaration.procedure.get! with name}}
+
 def localHeader (path : String) (file : Option String) (scope : HeaderScope)
-    (fn : Token) (worker : String) (params : Array Token) (typeName? : Option TypeLookup := none) :=
+    (fn : Token) (worker : String) (params : Array Token) (typeName? : Option TypeLookup := none) : Except String Header := do
   let t := fn.toSite.token
-  parseTokens path file (#[fn, t worker] ++ params ++ #[t "<eof>"]) scope.signatures scope.defaults (typeName? := typeName?)
+  let tokens := #[fn, t (Source.Targets.name worker)] ++ params ++ #[t "<eof>"]
+  let h ← parseTokens path file tokens scope.signatures scope.defaults (typeName? := typeName?)
+  if !h.binders.isEmpty then
+    unless h.suppliedBy (← Core.declaredProc worker) do
+      failAt path fn.toSite "S_SIGNATURE" "declare the closure's type parameters and bounds on the enclosing procedure"
+  return h.renamed worker
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do

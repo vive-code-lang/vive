@@ -27,13 +27,13 @@ places: word
 namespace btree
   pub proc set_init<K>(set?:BTreeSet<K>, reserve) -> set => .(btree_init(reserve)?)
 
-places cursor:BTreeSetAlgebra<K>@a&b cur:BTreeSetCursor<K>
-places iter:BTreeSetIter<K>@set range:BTreeSetRange<K>@set
-places query:K side:SetAlgebraSide<K>@set
-places scan:SetRetain<K> visit:SetRetainVisit<K>
-places a b other:&BTreeSet<K> set:BTreeSet<K>
+places<K> cursor:BTreeSetAlgebra<K>@a&b cur:BTreeSetCursor<K>
+places<K> iter:BTreeSetIter<K>@set range:BTreeSetRange<K>@set
+places<K> query:K side:SetAlgebraSide<K>@set
+places<K> scan:SetRetain<K> visit:SetRetainVisit<K>
+places<K> a b other:&BTreeSet<K> set:BTreeSet<K>
 signature Reader &set
-places key:&K@set
+places<K> key:&K@set
 
 namespace btree
   pub fn set_len<K>(&set) -> n => btree_len(&set.map)?
@@ -203,7 +203,7 @@ namespace btree_set_is
 pub resource BTreeSetIntoIter<K> inner:BTreeIntoIter<K,word>
 
 namespace btree
-  places iter:BTreeSetIntoIter<K>
+  places<K> iter:BTreeSetIntoIter<K>
 
   pub fn set_into_iter<K> take set -> iter ! set
     with move set as ..
@@ -304,7 +304,7 @@ namespace btree_set_algebra
       _ => n -% 1, n -% 1
 
 namespace set
-  signature Heads a b edit left:SetAlgebraSide<K>@a edit right:SetAlgebraSide<K>@b
+  signature Heads<K> a b edit left:SetAlgebraSide<K>@a edit right:SetAlgebraSide<K>@b
 
   # Compare the pending residents without consuming either.
   # A live side precedes an exhausted one. Two exhausted sides refuse.

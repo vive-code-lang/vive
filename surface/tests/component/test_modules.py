@@ -2329,9 +2329,102 @@ pub fn test():word => pick<word>(65535)?
         call = dict(path="app.vive", source=source, files={"factory.vive": factory})
         for sig in (factory, factory.replace("signature Read", "pub signature Read")):
             call["files"]["factory.vive"] = sig
-            self.assertEqual(request("run", entry="test", **call)["observation"]["result"], 65536)
+            with self.assertRaisesRegex(Diagnostic, "signature Args<T>"):
+                request("run", entry="test", **call)
             call["files"]["factory.vive"] = "type T = u16\n" + sig
             self.assertEqual(request("run", entry="test", **call)["observation"]["result"], 0)
+            typed = sig.replace("Read(data:T)", "Read<T:integer>(data:T)").replace("pick<T:integer>", "pick")
+            for extra in ("", "type T = u16\n"):
+                call["files"]["factory.vive"] = extra + typed
+                self.assertEqual(request("run", entry="test", **call)["observation"]["result"], 65536)
+
+    def test_explicit_shared_variables_ignore_new_type_declarations(self):
+        provider = """signature<T> edit: dst:T
+pub signature Pair<T>(x:T, dst)
+pub fn update<T:integer>(..Pair):T
+  dst = dst +% x
+  return dst
+"""
+        source = """import firm (Pair, update)
+pub fn run():word
+  x:u16 := 255
+  return word(update(1, edit x)?)
+"""
+        fields = dict(path="client.vive", source=source, files={"firm.vive": provider})
+        for extra in ("", "type T = u8\n"):
+            fields["files"]["firm.vive"] = provider + extra
+            self.assertEqual(request("run", entry="run", **fields)["observation"]["result"], 256)
+            pair, = request("signature", entry="Pair", **fields)["templates"]
+            self.assertEqual(pair["type_params"], ["T"])
+            self.assertIn({"form": "splice", "text": "..Pair"}, pair["calls"])
+
+    def test_a_shared_array_cursor_keeps_the_prefix_role(self):
+        src = """places<T> cur:array<array<T,2>,prefix>
+fn last<T:integer>(x:T) -> n:T
+  let cur
+  xs:T[2] := [x,x]
+  array.open cur xs
+  using cur
+  prefix.take cur n ?
+pub fn run():word => word(last<u16>(256)?)
+"""
+        for extra in ("", "type prefix = u8\n"):
+            result = request("run", path="cursor.vive", source=src + extra, entry="run")
+            self.assertEqual(result["observation"]["result"], 256)
+
+    def test_unannotated_fields_select_the_declared_type_or_parameter(self):
+        code = """type T = u8
+places<T>: T
+record Pair<T> left right derive copy forget
+pub fn run():word => sizeof<Pair<u16>>()
+"""
+        for src, size in ((code, 4), (code.replace("places<T>", "places"), 2)):
+            result = request("run", path="pair.vive", source=src, entry="run")
+            self.assertEqual(result["observation"]["result"], size)
+        with self.assertRaisesRegex(Diagnostic, "q.Missing"):
+            request("check", path="pair.vive", source=code + "places unused:q.Missing[]\n")
+
+    def test_a_fragment_receives_the_callers_type_explicitly(self):
+        provider = "pub fragment Width(place out)\n  out = sizeof<T>()\n"
+        source = """import firm (Width)
+pub fn width<T:integer>():word
+  let n:word
+  expand Width(n)
+  return n
+pub fn run():word => width<u16>()?
+"""
+        fields = dict(path="app.vive", source=source, files={"firm.vive": provider})
+        with self.assertRaisesRegex(Diagnostic, "defining scope"):
+            request("run", entry="run", **fields)
+        fields["files"]["firm.vive"] += "type T = u8\n"
+        self.assertEqual(request("run", entry="run", **fields)["observation"]["result"], 1)
+        fields["source"] = source.replace("Width(n)", "Width(n,T)")
+        fields["files"]["firm.vive"] = fields["files"]["firm.vive"].replace("place out)", "place out, syntax T)")
+        self.assertEqual(request("run", entry="run", **fields)["observation"]["result"], 2)
+
+    def test_an_inherited_parameter_binds_an_exit_added_by_the_consumer(self):
+        fields = dict(path="app.vive", files={"owner.vive": "pub family Build\n  signature Row<T>(x:T)\n"},
+                      source="""import owner (Build)
+instantiate Build
+type T = u8
+pub fn echo:Row:T => x
+pub fn run():word => word(echo<u16>(256)?)
+""")
+        self.assertEqual(request("run", entry="run", **fields)["observation"]["result"], 256)
+
+    def test_local_signature_preserves_the_enclosing_parameters_and_bounds(self):
+        code = """type T = u8
+signature Step<T:integer>(x:T):T
+pub fn next<T:integer>():word
+  f := fn:Step => x +% 1
+  return word(f(255)?)
+pub fn run():word => next<u16>()?
+"""
+        fields = dict(path="app.vive", source=code, entry="run")
+        self.assertEqual(request("run", **fields)["observation"]["result"], 256)
+        fields["source"] = code.replace("Step<T:integer>", "Step<T:float>")
+        with self.assertRaisesRegex(Diagnostic, "enclosing procedure"):
+            request("run", **fields)
 
     def test_added_interface_inputs_and_refusals_keep_their_own_binder(self):
         source = """type T = u16
@@ -2348,6 +2441,13 @@ pub fn test():word
 """
         run = request("run", path="root.vive", source=source, entry="test")
         self.assertEqual(run["observation"]["result"], 65536)
+        generic = "signature Receiver<Self>(self:&Self)\n" + source.replace(
+            "Read(x:T)", "Read<T>(x:T)").replace("self:&Self, limit:T", "..Receiver, limit:T").replace(
+            "x:u16", "x:word")
+        run = request("run", path="root.vive", source=generic, entry="test")
+        self.assertEqual(run["observation"]["result"], 131072)
+        with self.assertRaisesRegex(Diagnostic, "interface method"):
+            request("check", path="root.vive", source=generic.replace("Read<T>", "Read<T:integer>"))
 
     def test_adding_a_signature_cannot_reinterpret_an_open_record(self):
         types = """pub record Inner n:word derive copy forget

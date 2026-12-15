@@ -2,7 +2,7 @@ pub method visit_disjoint_mut<P,T>(first second:mutslice<T> state:P) ok = err =
 
 places: word
 
-places state:P child:mutslice<T>
+places<P,T> state:P child:mutslice<T>
 
 namespace slice_get_disjoint
   pub fn mut<P,T> edit child, a b c d edit state

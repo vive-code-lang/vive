@@ -7,8 +7,8 @@ import ViveProofs.CoreSyntax.Types.Declaration
     Every result contains a procedure with the declared name and hint. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
-open Vive.Surface.Frame (PlaceTypes HeaderScope parameterSites)
-open Vive.Surface.Frame.Logical (Header access declaredParams shadowTypes headerBody parseHeader)
+open Vive.Surface.Frame (PlaceTypes HeaderScope)
+open Vive.Surface.Frame.Logical (Header access declaredParams headerBinders shadowTypes headerBody parseHeader)
 open Operands (NamedProcedure procedure_segment_iff)
 
 def Access (exported : Bool) (s : Cursor) (vis : List String) (t : Cursor) :=
@@ -77,11 +77,11 @@ inductive Procedure (exported : Bool) (file : Option String) (scope : HeaderScop
   | proc (mark : Access exported s vis u) (name : NamedProcedure (advance u) n cold v)
       (binder : GenericBinder n params)
       (body : Body (token u) file (roles (scope.defaults.bindParams params)) (token s) vis n cold
-        {v with typeName? := shadowTypes (parameterSites v.tokens params) v.typeName?,
+        {v with typeName? := shadowTypes (headerBinders v (token s).toSite params) v.typeName?,
                 typeParams := (scope.defaults.bindParams params).parameters,
                 signatureTypes? := Vive.Surface.Frame.Logical.bindSignature? v (scope.defaults.bindParams params)} h t) :
       Procedure exported file scope roles s
-        {h with binders := parameterSites v.tokens params,
+        {h with binders := headerBinders v (token s).toSite params,
                 headers := {scope with defaults := scope.defaults.bindParams params}}
         {v with pos := t.pos}
 
@@ -123,16 +123,20 @@ theorem Procedure.procedure (h : Procedure exported file scope roles s val t) :
     obtain ⟨_,spec⟩ := read.procedure
     exact ⟨_,spec⟩
 
+private theorem binder_sites (span : Span s v) :
+    headerBinders v site params = headerBinders s site params := by
+  have eq := congrArg (fun c => headerBinders c site params) span.same
+  exact eq
+
 theorem Procedure.binders (h : Procedure exported file scope roles s val t) :
     ∃ params, GenericBinder val.declaration.procedure.get!.name params ∧
       val.headers = {scope with defaults := scope.defaults.bindParams params} ∧
-      val.binders = parameterSites s.tokens params := by
+      val.binders = headerBinders s (token s).toSite params := by
   cases h with
   | proc mark name binder body =>
     obtain ⟨_,yes,_⟩ := body.procedure
-    have origin := ((mark.span.trans .advance).trans name.span).tokens
-    simp only [yes,origin]
-    exact ⟨_,binder,rfl,rfl⟩
+    simp only [yes]
+    exact ⟨_,binder,rfl,binder_sites ((mark.span.trans .advance).trans name.span)⟩
 
 theorem Procedure.contract (h : Procedure exported file scope roles s val t) :
     let defaults := roles val.headers.defaults

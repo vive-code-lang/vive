@@ -7,7 +7,7 @@ import std.vector_storage (Vector)
 import std.order_policy (order_repair_credit, order_small_partition)
 
 places: word
-signature edit: vec:Vector<T>
+signature<T> edit: vec:Vector<T>
 
 arithmetic wrapping
 

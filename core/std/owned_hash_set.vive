@@ -12,10 +12,10 @@ pub opaque record HashSet<K> cells:slots<K> meta:owner mask top free:word
 
 places: word
 
-places left right set:HashSet<K>
-places iter:HashSetAlgebra<K> cursor:HashSetCursor<K>
-places drain:HashSetDrain<K> scan:HashSetFilter<K> probe:HashSetProbe<K>
-places item key stored:K meta:owner query:&K cells:slots<K>
+places<K> left right set:HashSet<K>
+places<K> iter:HashSetAlgebra<K> cursor:HashSetCursor<K>
+places<K> drain:HashSetDrain<K> scan:HashSetFilter<K> probe:HashSetProbe<K>
+places<K> item key stored:K meta:owner query:&K cells:slots<K>
 
 pub proc set_init<K> set? reserve -> set
   let cells meta cap mask top free
@@ -234,7 +234,7 @@ namespace set
     next := 0
     pack cursor ..
 
-  signature: visit:HashSetVisit<K>
+  signature<K>: visit:HashSetVisit<K>
   pub fn cursor_next<K> take cursor -> visit ! cursor
     let key, slot
     with move cursor as ..
@@ -308,7 +308,7 @@ pub opaque record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet
 
 namespace set_algebra
   arithmetic wrapping
-  signature: visit:HashSetAlgebraVisit<K>
+  signature<K>: visit:HashSetAlgebraVisit<K>
   pub fn next<K> take iter -> visit ! iter
     with move iter as ..
       while true
@@ -439,7 +439,7 @@ namespace set
 pub opaque record HashSetIter<K> anchored HashSet<K> next left:word
 
 namespace set
-  signature: iter:HashSetIter<K>@set
+  signature<K>: iter:HashSetIter<K>@set
   pub fn iter<K> &set -> iter
     left := set.cells.len
     next := 0
@@ -458,7 +458,7 @@ pub opaque record HashSetIntoIter<K> cells:slots<K> next:word
 namespace set_into
   # Only the key backing is needed once lookup and mutation are finished.
 
-  signature: iter:HashSetIntoIter<K>
+  signature<K>: iter:HashSetIntoIter<K>
   pub fn iter<K> take set -> iter ! set
     unpack set ..
     drop(meta)

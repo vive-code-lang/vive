@@ -4,7 +4,7 @@ import std.slice_split_mut (MutableSplitEnds, MutableSplitLimit, SliceSplitMut, 
 import std.slice_chunk_by_mut (slice_chunk_by_mut_visit, slice_chunk_by_mut_visit_back)
 
 places: word
-signature edit: policy:P visitor:V
+signature<P,V> edit: policy:P visitor:V
 
 fn visit_window<P,T,V> edit child suffix:mutslice<T>, policy visitor back
   if back == 0 then invoke slice_chunk_by_mut_visit .. ?

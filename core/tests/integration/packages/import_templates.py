@@ -557,8 +557,8 @@ pub signature Add(..Delta) -> count:u16, fee:u8=2 ! code:u8
 signature Input(n:P)
 pub signature Choose(..Input, out?:P) ok(=,out:P) err(n:P)
 pub signature Echo<T> cold(x:T):T
-places data:T
-pub signature Generic(data) -> answer:T
+places<T> data:T
+pub signature Generic<T:integer>(data) -> answer:T
 """)
     client = """import contracts as q (Choose)
 domain P = 0..=2
@@ -569,7 +569,7 @@ fn add:q.Add
 proc choose:Choose
   out = n
 fn echo:q.Echo => x
-fn copy<T:integer>:q.Generic => data
+fn copy:q.Generic => data
 signature Slots(n y?:word)
 proc pick:Slots ok(n,y) err(n)
   y = n
@@ -610,7 +610,7 @@ pub family Build worker
   record Cell other:u8 derive copy forget
   signature Cell(n:word=8)
   pub fn worker:Whole => word(item) +% n
-  signature Increment(value:T):T
+  signature Increment<T>(value:T):T
   pub fn bump<T:integer>():word
     f := fn:Increment => value +% 1
     return word(f(255)?)

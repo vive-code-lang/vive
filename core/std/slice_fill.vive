@@ -4,8 +4,8 @@ instantiate CompactRange slice_fill SliceFill SliceFillVisit slice_fill_with sto
 
 places: word
 
-places scan:SliceFill<T> edit:SliceFillClone<T>
-places item:T vec:buffer<T>
+places<T> scan:SliceFill<T> edit:SliceFillClone<T>
+places<T> item:T vec:buffer<T>
 
 namespace slice_fill
   pub fn remaining<T> scan:&SliceFill<T> -> left => scan.left

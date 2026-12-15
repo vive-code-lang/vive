@@ -8,8 +8,8 @@ pub opaque record SplitProbe<T,D> anchored T[] bounds:SplitBounds index back:wor
 
 places: word
 
-places it:SliceSplit<T,D>@data scan:SplitScan<T,D>@data
-places needle:&T data:T[] part:T[]@data
+places<T,D> it:SliceSplit<T,D>@data scan:SplitScan<T,D>@data
+places<T> needle:&T data:T[] part:T[]@data
 
 static for kind reverse in [(split, 0), (rsplit, 1)]
   pub fn slice_{kind}<T> data -> it:SliceSplit<T,SplitBothEnds>@data

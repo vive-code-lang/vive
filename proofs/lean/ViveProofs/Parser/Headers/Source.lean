@@ -14,20 +14,24 @@ open Vive.Surface (Token Cursor lex)
 open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Header Signatures SignatureTemplate parseTokens header)
 
+def readerStart (path : String) (input : Array Token) (shared : Nat)
+    (selected : Option (SignatureTemplate × Nat)) (types? : Option Vive.Surface.TypeLookup) : Cursor :=
+  {path,tokens := input,typeName? := types?,
+   signatureTypes? := Vive.Surface.Frame.Logical.borrowedTypes? input shared selected}
+
 def Tokens (path : String) (file : Option String) (ts : Array Token) (table : Signatures)
     (defaults : PlaceTypes) (qualifier : String) (out : Header) (shared : Array Token := #[])
     (types? : Option Vive.Surface.TypeLookup := none) :=
   ∃ prep, Preparation path ts prep ∧ ∃ norm selected, Substituted prep.tokens table defaults qualifier norm selected ∧
     let input := Vive.Surface.Frame.Logical.InputGroup.prepend shared norm
     ∃ h t, Procedure (exported ts) file ⟨table,defaults⟩ (selected.elim id (·.1.bind))
-      {path,tokens := input,typeName? := types?,
-        signatureTypes? := Vive.Surface.Frame.Logical.borrowedTypes? input shared.size selected} h t ∧
+      (readerStart path input shared.size selected types?) h t ∧
       Finished prep (h.importSlots file (!shared.isEmpty) input selected) out
 
 theorem parseTokens_iff : parseTokens path file ts table defaults qualifier shared types? = .ok result ↔
     Tokens path file ts table defaults qualifier result shared types? := by
   simp only [parseTokens,except_bind_ok_iff,Prod.exists,finish_iff,prepare_iff,substituted_iff,
-    parseHeader_iff,finished_iff,Tokens,exported]
+    parseHeader_iff,finished_iff,Tokens,readerStart,exported]
 
 /-- A shared input outside the signature keeps its complete declaration. -/
 theorem bindSlots_shared (sig : SignatureTemplate) (s : Vive.Source.Signature) (f : Vive.Source.Formal) (i : Nat)
@@ -65,7 +69,8 @@ theorem Tokens.binders (h : Tokens path file ts table defaults qualifier out sha
     ∃ prep norm selected, Preparation path ts prep ∧ Substituted prep.tokens table defaults qualifier norm selected ∧
       ∃ params, GenericBinder out.declaration.procedure.get!.name params ∧
         out.headers = ⟨table,defaults.bindParams params⟩ ∧
-        out.binders = Vive.Surface.Frame.parameterSites (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm) params := by
+        let s := readerStart path (Vive.Surface.Frame.Logical.InputGroup.prepend shared norm) shared.size selected types?
+        out.binders = Vive.Surface.Frame.Logical.headerBinders s (token s).toSite params := by
   obtain ⟨prep,prepared,norm,selected,sub,_,_,proc,done⟩ := h
   refine ⟨prep,norm,selected,prepared,sub,?_⟩
   obtain ⟨q,read,_⟩ := proc.procedure

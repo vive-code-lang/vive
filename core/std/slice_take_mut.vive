@@ -7,7 +7,7 @@ pub opaque variant SliceOneSided = To stop:word | Through last:word | From first
 
 places: word
 
-places range:SliceOneSided cursor:SliceTakeMut<T> data:buffer<T>
+places<T> range:SliceOneSided cursor:SliceTakeMut<T> data:buffer<T>
 
 static for (operation, Kind) in [(slice_range_to, To), (slice_range_to_inclusive, Through), (slice_range_from, From)]
   pub fn operation at -> range
