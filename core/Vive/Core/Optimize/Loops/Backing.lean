@@ -26,27 +26,28 @@ private def splitSite? (effects : EffectPlan) (op : Op) : Option LoanSplit := do
   cut.actual? args windows
 
 private def dependencies (effects : EffectPlan) (p : CheckedProc) (width : Nat) (wanted : Array Nat) :
-    Array Nat × SplitSites := Id.run do
+    Array Nat × Array (Option Nat) × SplitSites := Id.run do
   let mut sources : Array (List Nat) := Array.replicate width []
   let mut sites : SplitSites := {}
-  for pc in [:p.code.size] do
-    if let .step op .. := p.code[pc]! then
+  for h : pc in [:p.code.size] do
+    if let .step op .. := p.code[pc] then
       if let some (dst,src) := parent? op then sources := sources.modify dst (src :: ·)
       else if let some cut := splitSite? effects op then
         sites := sites.insert pc cut
         sources := sources.modify cut.left (cut.parent :: ·)
         sources := sources.modify cut.right (cut.parent :: ·)
-  let mut seen : BitMask := 0
+  -- The projection also records which dependencies have already been visited.
+  let mut indices := Array.replicate width none
   let mut pending := wanted.toList
   let mut selected := #[]
   while true do
     let i :: rest := pending | break
     pending := rest
-    unless seen.contains i do
-      seen := seen ||| BitMask.bit i
+    if indices[i]!.isNone then
+      indices := indices.set! i (some selected.size)
       selected := selected.push i
       pending := sources[i]! ++ pending
-  return (selected,sites)
+  return (selected,indices,sites)
 
 def Backing.entry (p : CheckedProc) (slots : Array Slot) (i : Nat) : Option Backing := do
   let s := slots[i]!
@@ -111,8 +112,10 @@ private abbrev State := List Nat × Rows
   let (work,rows) := st
   let (dst,exit) := to
   let out := step exit
-  let merged := (rows[dst]!).elim out fun old => old.zipWith Backing.common out
-  if rows[dst]! != some merged then (dst :: work, rows.set! dst (some merged)) else (work,rows)
+  let prior := rows[dst]!
+  if prior.any (· == out) then st else
+  let merged := prior.elim out fun old => old.zipWith Backing.common out
+  if prior != some merged then (dst :: work, rows.set! dst (some merged)) else st
 
 @[specialize] def Backing.solve (next : Nat → Row → SSA.Exit → Row) (p : CheckedProc)
     (work : List Nat) (rows : Rows) : Option Rows :=
@@ -132,9 +135,7 @@ def _root_.Vive.Core.EffectPlan.backings (effects : EffectPlan) (table : SlotTab
     (wanted : Array Nat) : Backings p := Id.run do
   let slots := table.val
   let cursor := effects.atProc p table
-  let (selected,sites) := dependencies effects p slots.size wanted
-  let mut indices : Array (Option Nat) := Array.replicate slots.size none
-  for (i,j) in selected.toList.zipIdx do indices := indices.set! i (some j)
+  let (selected,indices,sites) := dependencies effects p slots.size wanted
   let mut rows : Array (Option Row) := Array.replicate p.code.size none
   if p.code.isEmpty || selected.isEmpty then return ⟨indices,rows,table⟩
   rows := rows.set! 0 (some (selected.map (Backing.entry p slots)))

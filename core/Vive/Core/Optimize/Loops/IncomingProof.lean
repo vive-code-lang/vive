@@ -220,9 +220,7 @@ private theorem enter_call (check : closed prog root inputs rows floors)
   refine ⟨found,?_⟩
   intro j n listed
   have held := List.all_eq_true.mp (Bool.and_eq_true_iff.mp child).1 (j,n) listed
-  have checked := List.all_eq_true.mp (Bool.and_eq_true_iff.mp parent).2 pc
-    (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1)
-  simp only [site] at checked
+  have checked := Analysis.Indexed.allArray_at (Bool.and_eq_true_iff.mp parent).2 site
   have supported := List.all_eq_true.mp checked (j,n) listed
   exact ⟨List.contains_iff_mem.mp held,materialized (minima := Thunk.mk fun _ => Incoming.observed p (inputs.getD p.decl.name []))
     path (observed_valid walk) previous supported prepared⟩

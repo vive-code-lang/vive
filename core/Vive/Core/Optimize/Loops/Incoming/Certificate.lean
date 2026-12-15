@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Core.Difference.Certificate
 import Vive.Core.Optimize.CallIndex
 import Vive.Core.Optimize.Entries
@@ -70,9 +71,9 @@ def caller (inputs : InputPlan) (rows : ExtentIndex) (floors : Floors) (p : Chec
   let minima := Thunk.mk fun _ => observed p kept
   let bounds := Thunk.mk fun _ => floors p
   current.all (fun (i,_) => kept.contains i) &&
-    (List.range p.code.size).all fun pc =>
-      match p.code[pc]? with
-      | some (.step (.call callee _ args windows) ..) =>
+    Analysis.Indexed.allArray p.code fun pc ins =>
+      match ins with
+      | .step (.call callee _ args windows) .. =>
         (rows.getD callee []).all fun (i,n) => (basis minima bounds pc args windows i n).holds current n
       | _ => true
 
@@ -81,8 +82,8 @@ def closed (graph : Checked) (root : String) (inputs : InputPlan) (rows : Extent
 
 theorem closed_empty (graph : Checked) (root : String) (inputs : InputPlan) (bounds : Floors) :
     closed graph root inputs {} bounds := by
-  simp [closed,caller]
-  intro p _ pc _
+  simp [closed,caller,Analysis.Indexed.allArray]
+  intro p _ op pc _
   split <;> rfl
 
 end Incoming

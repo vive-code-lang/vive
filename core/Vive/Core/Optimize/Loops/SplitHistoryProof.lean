@@ -221,9 +221,8 @@ private theorem Issued.edges {step : SSA.Exit → Row} (h : Issued rows) (ready 
   refine List.foldlRecOn (motive := inv) _ _ ⟨h,ready⟩ ?_
   rintro ⟨todo,rs⟩ ⟨valid,live⟩ ⟨dst,exit⟩ _
   dsimp only [Backing.arrive]
-  split
-  · exact ⟨valid.join (live exit),fun e i marked => reached_set (live e i marked)⟩
-  · exact ⟨valid,live⟩
+  repeat' first | exact ⟨valid,live⟩ | split
+  exact ⟨valid.join (live exit),fun e i marked => reached_set (live e i marked)⟩
 
 private theorem Issued.solve (valid : Issued rows) :
     Issued ((Backing.solve (Backing.transfer cursor p slots indices sel sites) p [0] rows).getD #[]) := by

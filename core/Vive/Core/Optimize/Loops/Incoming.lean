@@ -7,7 +7,7 @@ namespace Vive.Core.Loops
 namespace Incoming
 
 def floors (p : CheckedProc) : GapPlan.Plan p :=
-  let uses := p.code.toList.zipIdx.flatMap fun (ins,pc) => match ins with
+  let uses := Analysis.Indexed.flatMapArray p.code fun pc ins => match ins with
     | .step (.call _ _ _ ws) .. => ws.filterMap fun w => match w.count with
       | .reg j => some (GapPlan.Demand.mk pc (.word j) .zero 1)
       | .lit _ => none

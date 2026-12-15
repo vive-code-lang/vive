@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.IEEE.Bits
 import Vive.Core.Optimize.Loops.Lanes.Terms
 
@@ -28,7 +29,7 @@ def Term.nonfiniteStep? (term : Term) (i : Nat) (precision : IEEE.Precision) :
   return ⟨i,inputs.filterMap fun | .term n => some n | _ => none⟩
 
 def Body.nonfiniteSteps (body : Body) (used : Array Bool) (precision : IEEE.Precision) :
-    List NonfiniteStep := body.terms.toList.zipIdx.filterMap fun (term,i) =>
+    List NonfiniteStep := Analysis.Indexed.filterMapArray body.terms fun i term =>
   if used[i]! then term.nonfiniteStep? i precision else none
 
 structure NonfiniteFrontier where
@@ -48,7 +49,7 @@ def Term.truncationInput? (term : Term) (p : IEEE.Precision) : Option Nat :=
   | _ => none
 
 def Body.truncationInputs (body : Body) (used : Array Bool) (p : IEEE.Precision) :=
-  body.terms.toList.zipIdx.filterMap fun (term,i) =>
+  Analysis.Indexed.filterMapArray body.terms fun i term =>
     if used[i]! then term.truncationInput? p else none
 
 /-- A used operation needs a replay predicate unless a later predicate already
