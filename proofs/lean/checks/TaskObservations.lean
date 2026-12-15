@@ -20,15 +20,19 @@ run_cmd
     let table ← IO.ofExcept (Framed.TaskDuty.inventory cert)
     unless (table.val.map (·.bindings.length)).sum == count do throwError "missing scoped observation"
 
-/- One branch drops a ticket and overwrites a returned value held by
-   the remaining ticket. The other returned value is still valid. -/
+/- The parent drops one ticket and overwrites saved. The dispatcher
+   overwrites due. Only bonus survives both transfers. -/
 run_cmd
   let text := "record Ticket
-fn split(n:word) -> a b:word
-  return n,n
+fn pay(n:word) -> a b c:word
+  return n,n,n
+fn split(n:word) -> a b c:word
+  invoke pay(n,a,b,c)?
+  c = 6
+  return a,b,c
 pub fn run(n:word):word
   let a b skipped:Ticket
-  invoke split(n,saved,bonus)?
+  invoke split(n,saved,bonus,due)?
   pack a
   pack b
   if false
@@ -40,12 +44,20 @@ pub fn run(n:word):word
     drop a
     saved = 5
   unpack b
-  return saved +% bonus"
+  return saved +% bonus +% due"
   let graph ← IO.ofExcept (Compiler.fromFiles {texts := [("manual.vive",text)]})
   let q ← IO.ofExcept (graph.procedure "run")
-  for (ticket,results,valid) in [("skipped",[],true),("a",[],false),("b",["saved"],false),("b",["bonus"],true)] do
+  let verify := Framed.TaskDuty.certify (fun p => p.name == "split")
+  for (ticket,results,valid) in [("skipped",[],true),("a",[],false),("b",["saved"],false),
+                                  ("b",["due"],false),("b",["bonus"],true)] do
     let some row := Framed.TaskDuty.place q q ⟨ticket,results⟩ | throwError "missing ticket or payload"
-    unless (Framed.TaskDuty.certify row graph q).isOk == valid do
+    unless (verify row graph q).isOk == valid do
       throwError "unexpected observation for {ticket} with {results}"
-    if ticket == "b" && (Framed.TaskDuty.certify {row with sender := some "run"} graph q).isOk then
+    let swapped := row.sender.map fun (_,args) => ("pay",args)
+    if ticket == "b" && (verify {row with sender := swapped} graph q).isOk then
       throwError "accepted a ticket without a matching dispatcher reply"
+  let changed := text.replace "  invoke pay(n,a,b,c)?" "  edited := n +% 1\n  invoke pay(edited,a,b,c)?"
+  let g ← IO.ofExcept (Compiler.fromFiles {texts := [("edited.vive",changed)]})
+  let proc ← IO.ofExcept (g.procedure "run")
+  let some b := Framed.TaskDuty.place proc proc ⟨"b",["bonus"]⟩ | throwError "missing edited ticket"
+  if (verify b g proc).isOk then throwError "accepted a changed input as an unchanged capture"

@@ -644,7 +644,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | [`sourceProgram`](../../proofs/lean/ViveProofs/Specification/ProgramReport.lean) | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
-| `sourceTaskObservations` | On an ordinary return, did [each issued ticket](../Vive/Compiler/Correspondence/Framed/TaskDuty.lean) follow a successful dispatcher reply and reach exactly one consumption with the same result slots? |
+| `sourceTaskObservations` | On an ordinary return, did [each issued ticket](../Vive/Compiler/Correspondence/Framed/TaskDuty.lean) follow a successful dispatcher reply and reach exactly one consumption with its worker's results? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 An explicit Core procedure can have a retained physical signature without
@@ -861,8 +861,8 @@ when its body or its denial handler can fall through. For a [private input copy]
 it checks disposal if a later argument fails and on either dispatcher exit.
 It shares the numbering of worker formals and the layout of nested
 byte windows with Surface.
-`sourceTaskObservations` follows each dispatcher result through ticket
-issuance and consumption on ordinary returns.
+`sourceTaskObservations` follows a worker's results through the generated
+dispatchers, ticket issuance and consumption on ordinary returns.
 `sourceInterleaving` checks schedule replay between the Reference graphs.
 On an ordinary return, the [history of each launch](../Vive/Compiler/Correspondence/Tasks/History/Account.lean)
 shows a denial with unchanged inputs and world or the interleaved histories
@@ -1349,21 +1349,29 @@ child observations. `sourceTaskObservations` recovers the local tickets from
 each lexical parent and finds them in the selected graph. A [local function
 that launches its own child](../../surface/tests/concurrency/scopes/nested.vive)
 has a separate ticket, even when both parents use the same name.
-For each ticket, the retained parent identifies the call before its empty
-pack. On every ordinary returning Reference path, each successful reply
-for that ticket precedes one pack and one unpack, in that order. The
-sequence can repeat in a loop. A skipped scope issues no ticket.
+For each ticket, the retained parent identifies the target and argument
+slots of the call before its empty pack. On every ordinary returning
+Reference path, each successful reply for that ticket precedes one pack
+and one unpack, in that order. The sequence can repeat in a loop.
+A skipped scope issues no ticket.
 
-With the declared caller frame width, each result receives the slot at
-its last argument position in the dispatcher's return. In the
-[partition example](../../surface/tests/concurrency/scopes/partition.vive),
-restoring the input windows leaves all three output positions intact.
-Reading a result slot after the reply, pack or unpack gives the same value
-or the same vacancy error. Memory behind a descriptor can change.
+With the declared caller frame width, the [nested call proof](../Vive/Compiler/Correspondence/Framed/TaskDuty/Dispatch.lean)
+traces a ticket's nonempty result list back to one worker. The worker
+declares these slots vacant at entry and live only on success. Inside each
+dispatcher, preparing the next call from the entry frame gives the same
+inputs and saved window parents as the observed call.
 
-The check stops at the dispatcher. Individual child inputs and replies,
-faults and termination are outside this claim. The separate schedule
-checks compare the selected graph with the graph from replaying the source.
+In the [partition example](../../surface/tests/concurrency/scopes/partition.vive),
+all three children call `paint`. Each ticket follows its own result position
+through the dispatchers. Restoring the input windows leaves those positions
+intact. Reading a result slot after the reply, pack or unpack gives the same
+value or vacancy error. A ticket without results still requires one
+consumption. Memory behind a descriptor can change.
+
+The call path and output positions identify the worker. Independent checks
+of the written captures, denial causes, faults and termination are outside
+this claim. The separate schedule checks compare the selected graph with
+the graph from replaying the source.
 For the earlier braced syntax,
 see the [draft 491 window and result proofs](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/core/design/checked-declarations.md#check-proof-coverage).
 

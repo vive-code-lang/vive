@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Consumption
-import Vive.Compiler.Correspondence.Lifetimes
-import Vive.Core.Reference.SlotTransfer
+import Vive.Compiler.Correspondence.Framed.TaskDuty.Dispatch
 
 namespace Vive.Compiler.Correspondence.Framed.TaskDuty
 open Core Reference
@@ -10,7 +8,7 @@ open Frame.Order (Actual Event Performs)
 structure Ticket where
   slot : Nat
   results : List Nat
-  sender : Option String
+  sender : Option (String × List Nat)
 
 inductive Mark where
   | reply | issue | consume
@@ -26,8 +24,7 @@ private def Mark.next : Mark → Mark
 def Ticket.signal (x : Ticket) (op : Op) (ok : Bool) : Option Mark :=
   match op with
   | .call name _ args ws =>
-    if ok && some name == x.sender && x.results.all (fun i =>
-        args.contains i && ws.all (fun w => args[w.position]? != some i))
+    if ok && some (name,args) == x.sender && Relay.plain x.results args ws
     then some .reply else none
   | .pack i [] => if i == x.slot then some .issue else none
   | .unpack i [] => if i == x.slot then some .consume else none
@@ -69,68 +66,61 @@ def flow (x : Ticket) : Consumer (Option Mark) :=
 
 def returned (q : CheckedProc) (pc : Nat) := (q.code[pc]? : Option Instr) matches some (.ret _)
 
-/-- Dead branches can retain a ticket while omitting its call. With no
-    sender the monitor can certify only paths with no events. -/
-def Ticket.localCall (x : Ticket) (g : Checked) :=
-  x.sender.all fun name => (g.findProc? name).any (·.decl.nativeLeaf.isNone)
+/-- A dead scope has no sender. Its monitor can only prove an empty
+    sequence. A scope with results must trace them through its dispatcher. -/
+def Origins (generated : Proc → Bool) (x : Ticket) (g : Checked) (q : CheckedProc) :=
+  ∀ call, x.sender = some call → ∃ r : Relay g q x.results, r.address = call ∧
+    (x.results ≠ [] → generated r.worker.decl ∧ Relay.Origin g generated r.worker r.fields)
 
-structure Settled (x : Ticket) (g : Checked) (q : CheckedProc) : Prop where
-  ordinary : x.localCall g
-  slots : ∀ i ∈ x.results, i < q.decl.slots.length
+structure Settled (generated : Proc → Bool) (x : Ticket) (g : Checked) (q : CheckedProc) : Prop where
+  origins : Origins generated x g q
   order : ∀ pc state, (flow x).Seen g q pc state → returned q pc = true → (flow x).ready state = true
 
-def certify (x : Ticket) (g : Checked) (q : CheckedProc) : Result (PLift (Settled x g q)) := do
-  if h : x.localCall g ∧ ∀ i ∈ x.results, i < q.decl.slots.length then
-    let order ← (flow x).checkAt g q (returned q) "missing task reply, unpaired observation or overwritten result"
-    return ⟨⟨h.1,h.2,order.down⟩⟩
-  else throw "invalid task dispatcher or result slot"
+private def origins (generated : Proc → Bool) (x : Ticket) (g : Checked) (q : CheckedProc) :
+    Result (PLift (Origins generated x g q)) :=
+  match sender : x.sender with
+  | none => .ok ⟨by intro _ h; rw [sender] at h; cases h⟩
+  | some a => do
+    let some ⟨r,match_⟩ := Relay.resolve g q x.results a | throw "missing task dispatcher"
+    have pick : ∀ call, x.sender = some call → r.address = call :=
+      fun _ eq => match_.trans (Option.some.inj (sender.symm.trans eq))
+    if empty : x.results = [] then
+      return ⟨fun a eq => ⟨r,pick a eq,fun no => (no empty).elim⟩⟩
+    if gate : generated r.worker.decl then
+      let role ← Relay.follow g generated r.worker r.fields g.procs.length
+      return ⟨fun a eq => ⟨r,pick a eq,fun _ => ⟨gate,role.down⟩⟩⟩
+    else throw "missing scoped worker"
 
-/-- The dispatcher returned. Restoring saved windows does not change
-    any of the non-window result positions passed back to this caller. -/
-theorem Settled.origin (set : Settled x g q) (mark : x.signal op ok = some .reply)
+def certify (generated : Proc → Bool) (x : Ticket) (g : Checked) (q : CheckedProc) :
+    Result (PLift (Settled generated x g q)) := do
+  let order ← (flow x).checkAt g q (returned q) "missing task reply, unpaired observation or overwritten result"
+  let calls ← origins generated x g q
+  return ⟨⟨calls.down,order.down⟩⟩
+
+/-- Follow a reply through the nested dispatchers to a single worker's
+    fresh outputs, even when the caller restores input windows. -/
+theorem Settled.origin (set : Settled generated x g q) (mark : x.signal op ok = some .reply)
     (ran : Performs g q.decl policy s op sample ok t) (width : s.size = q.decl.slots.length) :
-    ∃ name ts args ws values parents worker supply pc slots,
-      x.sender = some name ∧ op = .call name ts args ws ∧
-      sample = .returned (Frame.Order.invocation s name ts args ws) true (restoreParents parents slots) ∧
-      prepareCall s args ws = .ok (some (values,parents)) ∧ g.findProc? name = some worker ∧
-      Provider.History g policy supply worker (entrySlots worker values) pc slots ∧
-      worker.code[pc]? = some (.ret true) ∧ ∀ i ∈ x.results, ∃ j,
-        Analysis.ListCounts.Last args i j ∧ t[i]? = some slots[j]! := by
-  have yes := marked_success mark ran
+    ∃ (r : Relay g q x.results) (d : Relay.Done g policy r.worker),
+      x.sender = some r.address ∧ r.Sent s op sample d ∧ r.Received t d.slots ∧
+      (x.results ≠ [] → ∃ (worker : CheckedProc) (fields : List Nat) (last : Relay.Done g policy worker),
+        generated r.worker.decl ∧ Relay.Trail g policy generated r.worker r.fields d worker fields last ∧
+        Relay.fresh worker fields ∧ Relay.image x.results t = Relay.image fields last.slots) := by
   unfold Ticket.signal at mark
   split at mark
   next name ts args ws =>
-    simp only [yes,Bool.true_and] at mark
     split at mark <;> try contradiction
     rename_i matched
-    obtain ⟨same,valid⟩ := Bool.and_eq_true_iff.mp matched
-    have sender : x.sender = some name := (eq_of_beq same).symm
-    have found := set.ordinary
-    obtain ⟨w,hit,plain⟩ : ∃ w, g.findProc? name = some w ∧ w.decl.nativeLeaf = none := by
-      unfold Ticket.localCall at found
-      rw [sender] at found
-      change (g.findProc? name).any _ = true at found
-      cases picked : g.findProc? name <;> rw [picked] at found
-      · contradiction
-      · exact ⟨_,rfl,by simpa using found⟩
-    cases ran with
-    | primitive bad => simp [runOp] at bad
-    | scheduled bad => cases bad
-    | denied _ | declined _ => contradiction
-    | returned reply =>
-      cases yes
-      obtain ⟨a,p,c,n,r,ready,process,exit_,rfl⟩ := reply.worker hit plain
-      refine ⟨_,_,_,_,_,_,_,_,_,_,sender,rfl,rfl,ready,hit,process,exit_,?_⟩
-      intro i in_
-      obtain ⟨seen,away⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp valid i in_)
-      obtain ⟨j,last⟩ := Analysis.ListCounts.Last.exists_of_mem (show i ∈ args by simpa using seen)
-      refine ⟨j,last,?_⟩
-      have intact : ∀ w ∈ ws, w.position ≠ j := by
-        intro u inside eq
-        have sep := List.all_eq_true.mp away _ inside
-        simp [eq,last.1] at sep
-      change (SlotTransfer.restored s args _)[i]? = _
-      rw [SlotTransfer.restored_at last (width ▸ set.slots i in_), restore_plain_value ready intact]
+    simp only [Bool.and_eq_true,beq_iff_eq] at matched
+    obtain ⟨⟨yes,sender⟩,away⟩ := matched
+    obtain ⟨r,address,child⟩ := set.origins _ sender.symm
+    have responds : r.matchesReply (.call name ts args ws) ok := by
+      simpa only [Relay.matchesReply,yes,address,beq_self_eq_true,Bool.true_and] using away
+    obtain ⟨d,sent,got⟩ := Relay.received responds ran width
+    refine ⟨r,d,by rw [address,sender],sent,got,fun present => ?_⟩
+    obtain ⟨gate,target,fields,fresh_,followed⟩ := child present
+    obtain ⟨last,trail⟩ := followed policy d
+    exact ⟨target,fields,last,gate,trail,fresh_,got.values.trans trail.values⟩
   all_goals first | contradiction | split at mark <;> contradiction
 
 def Ticket.sample (x : Ticket) (op : Op) (ok : Bool) (s : Slots) : List (Mark × Payload) :=
@@ -208,7 +198,7 @@ private theorem track (h : History x g q policy init pc s events labels) :
   | act _ hit ran ih => obtain ⟨_,seen,shape⟩ := ih; exact ⟨_,seen.act hit ran,extend ran shape⟩
 
 /-- An ordinary return completes every reply, issue and consumption in order. -/
-theorem Settled.once (ready : Settled x g q) (ret : q.code[pc]? = some (.ret ok))
+theorem Settled.once (ready : Settled generated x g q) (ret : q.code[pc]? = some (.ret ok))
     (h : History x g q policy init pc s events labels) :
     ∃ rows, labels = triples rows := by
   obtain ⟨st,seen,shape⟩ := track h
