@@ -11,7 +11,7 @@ namespace Vive.Source
 
 /-- Distinguish a labelled implementation from a parenthesized body.
     Only the binder needs to tokenize the frame operands. -/
-@[inline] def implementationFrame? (rest : Substring) : Option (Substring × Substring) := do
+def implementationFrame? (rest : Substring) : Option (Substring × Substring) := do
   let name := rest.takeWhile fun c => c != '(' && !c.isWhitespace
   let tail := ({rest with startPos := name.stopPos} : Substring).trimLeft
   let args ← RowHead.dropPrefix? tail "in"
