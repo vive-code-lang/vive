@@ -694,7 +694,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs,
             if selected:
                 for route, env in uses:
                     key, target = _name_input(src, pos, env)
-                    root = _selection_root(target or "")
+                    root = _selection_root(_element_name(target or ""))
                     # The caller's static row may fill in the tail after expansion.
                     if pasted and value in selected:
                         root = value
@@ -1285,6 +1285,11 @@ def _name_input(src, pos, env):
 _WORKER_PREFIX = re.compile(r"(?:invoke[ \t]+)?(?:\w+\.)*")
 
 
+def _element_name(value):
+    """Use the element of an array type such as T[3] for scope lookup."""
+    return value.partition("[")[0]
+
+
 def _selection_root(value):
     return value.partition("::")[0].partition(".")[0]
 
@@ -1370,7 +1375,8 @@ def _row_selections(files, scopes, rows):
         for steps in paths:
             column = value
             for (at, col), (i, fields) in steps:
-                if dict(fields).get(column) != name:
+                selected = dict(fields).get(column)
+                if not selected or _element_name(selected) != name:
                     continue
                 file, header, _ = src.authored(site[0], at, col)
                 cell = written.get((file, header, i, column)) or selectors.get((file, header))
@@ -1465,7 +1471,7 @@ def _captured_name(scopes, rows):
                 sites[use].add(tuple(parents))
             values = {site: prefix(rows[site][0], scopes[site], text, callers, stem) if () not in callers else text
                       for site, callers in sorted(sites.items())}
-            role = fresh(fragment.inputs | src.spellings, stem + text)
+            role = fresh(fragment.inputs | src.spellings, stem + _element_name(text))
             shared[group] = fragment.member(role, text, values)
         return shared[group]
 
@@ -1504,7 +1510,7 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix, labels):
         if col is None:
             fragment.share({key})
             fragment.selection_uses.setdefault(key, set()).add(use)
-            if parents and value.isidentifier():
+            if parents and _element_name(value).isidentifier():
                 defaults[fragment, key, value, use].add(tuple(parents))
             return
         if parents:

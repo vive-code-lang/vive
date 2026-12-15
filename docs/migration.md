@@ -435,8 +435,9 @@ A [nested static row](../tests/migration/static_type_rows.vive491)
 can forward a default type to a helper. Check the arguments at both
 calls to `Measure`. In `width`, `T` denotes the generic parameter,
 so `sizeof` yields 2 for `u16` and 8 for `u64`. In `main`, `T` denotes
-the file's `u32` alias and yields 4. Keep the explicit inputs that
-preserve each choice.
+the file's `u32` alias and yields 4. The call to `triple` checks the
+same parameter in an array. The patch passes the complete `T[3]` type
+through `Check`, so its size is 6 or 24 bytes.
 
 A [composed row name](../tests/migration/joined_catalog.vive491) can
 coincide with an input. When `S{tail}` forms `Store`, the helper

@@ -11,7 +11,17 @@ fragment Measure(dst, kinds=[u8,T])
   static for Kind in kinds
     expand Relay(dst, Kind)
 
+fragment Triple(dst, kind=T[3])
+  expand Relay(dst, kind)
+
+family Check(name, P)
+  private fn name<P:ord>(x:word) -> bytes:word
+    expand Triple(bytes)
+
+instantiate Check(triple, T)
+
 private fn width<T:ord>(x:word) -> n:word
+  guard triple<T>(x)? == sizeof<T[3]>()
   expand Measure(n)
 
 fn main():word
