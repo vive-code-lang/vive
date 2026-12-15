@@ -348,9 +348,10 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         actual = {site: unused for site, _ in sorted(calls)} if unused is not None else {}
         for site, parents in sorted(inputs.items()):
             caller = src.files[site[0]]
-            # Identical names can select different local procedures. Let the
-            # calling procedure supply such a table through every expansion.
-            value = None if caller_scope and base != "receiver_mode" and None not in parents else shared_value(caller, parents)
+            # Pass lexical selections through enclosing templates. A
+            # generated declaration has row bindings but no caller site.
+            relay = caller_scope and base != "receiver_mode" and any(p and p.site for p in parents)
+            value = None if relay else shared_value(caller, parents)
             if value is None and parameter:
                 # A generic binder belongs to this declaration, even when the
                 # declaration itself came from another expansion.

@@ -12,6 +12,14 @@ fragment Square(dst,label,price)
 fragment Quote(dst,label=Standard)
   static for label in [Discount Standard]
     expand Square(dst,Discount,(Fare::Standard.low +% 1))
+fragment Units(dst,price,fee=price)
+  dst +%= fee
+static for stop in [Standard]
+  fn transfer():word
+    due := 0
+    static for stop in [Discount Regular]
+      expand Units(due,Fare::Standard.low)
+    return due
 fn main():word
   total := 0
   Read(total)
@@ -20,4 +28,4 @@ fn main():word
   Read(total,(Fare.len +% "\x80coins".len))
   fee := 0
   expand Quote(fee)
-  return total +% fee
+  return total +% fee +% transfer()?

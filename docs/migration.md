@@ -496,7 +496,10 @@ rows read `Fare::Discount.high` (13) and `Fare::Standard.low` (3).
 The string `"Fare::Standard.low"` keeps its spelling. In `Quote`,
 the first row selects `Discount` for `Standard`. The rows of
 `Square` then select `Discount` and `Regular`. An extra column
-carries those choices to both occurrences of `price`.
+carries those choices to both occurrences of `price`. In the generated
+`transfer` procedure, the inner `stop` binds `Standard` to `Discount`
+and then `Regular`. Passing `Fare::{Standard}.low` to `Units` keeps
+the two fees, 5 and 7.
 
 When a [guard skips a row or an entire call](../tests/migration/price_guards.vive491),
 the [imported helper](../tests/migration/guard_rates.vive491) still

@@ -56,7 +56,7 @@ OUTCOMES = {
     "qualified_price": 445,
     "qualified_column": 114,
     "qualified_length": 2,
-    "operand_prices": 1306314249902534,
+    "operand_prices": 1306314249902546,
     "price_columns": 572,
     "index_prices": 13132614,
     "joined_prices": 444343436365,
