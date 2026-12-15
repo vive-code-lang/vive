@@ -58,29 +58,25 @@ private def aliases (code : Code) : Adjacent := Id.run do
 
 def analyze (reachable : Code) : Plan :=
   let seeds := pushes reachable
-  if seeds.isEmpty then .marked {} else closure seeds (aliases reachable)
+  if seeds.isEmpty then {} else closure seeds (aliases reachable)
 
 /-- Row stacks start empty. Their possible sources are the reachable pushes,
     propagated in either direction through physical row aliases. -/
-inductive FromSave (code : Code) : Slot → Prop where
-  | save (pushed : s ∈ pushes code) : FromSave code s
-  | alias (source : FromSave code s) (edge : t ∈ (aliases code).getD s []) : FromSave code t
+def FromSave (code : Code) (v : Slot) : Prop :=
+  Reachable.Path (aliases code) (· ∈ pushes code) v
 
-theorem analyze_covers (source : FromSave code v) : (analyze code).mayHold v.1 v.2 = true := by
-  unfold analyze
+theorem analyze_exact (code : Code) (v : Slot) : (analyze code).mayHold v.1 v.2 ↔ FromSave code v := by
+  unfold analyze FromSave
   dsimp only
   split
   · rename_i empty
-    exfalso
-    induction source with
-    | save h => exact (_root_.Std.HashSet.not_mem_of_isEmpty empty) h
-    | alias _ _ ih => exact ih
-  · let adj := aliases code
-    let seeds := pushes code
-    obtain ⟨covers, closed⟩ := closure_closed seeds adj
-    induction source with
-    | save h => exact covers _ h
-    | alias _ edge ih => exact closed _ ih _ edge
+    have unreachable : ¬ Reachable.Path (aliases code) (· ∈ pushes code) v := by
+      intro path
+      induction path with
+      | start mem => exact Std.HashSet.not_mem_of_isEmpty empty mem
+      | follow _ _ ih => exact ih
+    simp [Plan.mayHold,unreachable]
+  · exact closure_exact _ _ v
 
 /-- A restore from a proven empty row takes its original failure edge with
     the entire state unchanged, even when the destination is that same row. -/

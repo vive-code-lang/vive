@@ -152,6 +152,22 @@ to hosts as checking each element type separately.
 types in one C layout have distinct identifiers. Local type and disposer
 numbers use the first position in the type list, even with repeated entries.
 
+### Reachability in compiler analyses
+
+[`Reachable.visit_exact`](../../core/Vive/Analysis/Reachable.lean)
+identifies exactly the keys reachable from a list of roots. The traversal pushes
+neighbors in reverse list order, expands each key once and treats a
+missing key as a leaf.
+[Imports](ViveProofs/Imports/Cost.lean) count one pop per root and one per
+reachable edge, including repeats. The [bit demand analysis](ViveProofs/Optimization/BitDemand/Calls/Component.lean)
+follows both callers and callees from workers with a wide read.
+[`SavedSlots.closure_exact`](../../core/Vive/Analysis/SavedSlots.lean)
+marks a slot exactly when a path of row aliases leads from a seed to
+that slot. This describes the static plan. A marked slot can still have
+an empty saved-word stack at runtime. The [lender search](../../core/Vive/Core/Loans.lean)
+shares the termination argument and requires **all** possible parents
+of a borrowed slot to be covered.
+
 ### Worker schedules and waits
 
 #### Results and elapsed turns

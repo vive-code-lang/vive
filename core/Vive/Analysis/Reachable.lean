@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Reachable.Fold
-import Std.Data.HashSet.Lemmas
+import Vive.Analysis.Reachable.Indexed
 
 /-! Discovery order, closure and refusal of the reachability fold. -/
 namespace Vive.Analysis.Reachable
@@ -428,5 +428,38 @@ theorem sinks_reach (path : Reach roots (withSinks callees) x) : Reach roots cal
     · cases Except.ok.inj called; contradiction
     cases Except.ok.inj called
     exact .step ih h member
+
+variable {γ : Type} [Adjacency γ α]
+
+/-- A finite adjacency index realizes the general fold. -/
+private theorem walk_index (deps : γ) (seen : Std.HashSet α) (todo : List α) :
+    Fold.walk id (fun v => .ok (Adjacency.next deps v).reverse) (fun _ _ => ()) todo seen () =
+      some (.ok ⟨visit deps seen todo,()⟩) := by
+  induction seen,todo using visit.induct deps with
+  | case1 => rw [Fold.walk,visit]
+  | case2 seen v todo known ih => rw [Fold.walk,visit,if_pos known,if_pos known]; exact ih
+  | case3 seen v todo fresh ih =>
+    rw [Fold.walk,visit,if_neg fresh,if_neg fresh]
+    simpa only [List.reverseAux_eq] using ih
+
+/-- A path starts at any key satisfying the seed predicate. -/
+inductive Path (deps : γ) (seed : α → Prop) : α → Prop
+  | start : seed x → Path deps seed x
+  | follow : Path deps seed x → y ∈ Adjacency.next deps x → Path deps seed y
+
+/-- With no prior visits, the resulting set is exactly the graph closure. -/
+theorem visit_exact (deps : γ) (roots : List α) (v : α) :
+    (visit deps {} roots).contains v ↔ Path deps (· ∈ roots) v := by
+  have ran : foldFromRoots roots id (fun k => .ok (Adjacency.next deps k).reverse) (fun _ _ => ()) () =
+      .ok ⟨visit deps {} roots,()⟩ := by rw [foldFromRoots,walk_index]; rfl
+  obtain ⟨order,ok,state⟩ := foldFromRoots_order ran
+  rw [state.1 v,List.contains_iff_mem,(reachableFromRoots_exact ok).2.1 v]
+  constructor <;> intro h
+  · induction h with
+    | root mem => exact .start mem
+    | step _ called link ih => exact .follow ih (List.mem_reverse.mp ((Except.ok.inj called).symm ▸ link))
+  · induction h with
+    | start mem => exact .root mem
+    | follow _ link ih => exact .step ih rfl (List.mem_reverse.mpr link)
 
 end Vive.Analysis.Reachable

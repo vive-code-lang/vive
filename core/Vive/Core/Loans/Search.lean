@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Tables
+import Vive.Analysis.Reachable.Indexed
 import Vive.Core.Loans.State
 
 /-! Decide whether every possible parent of a projection reaches
@@ -46,28 +47,21 @@ def enabled (via : Nat → Bool) (f : Array SlotState) (known : Known) (i : Nat)
   let ps := parentsOf f i
   !ps.isEmpty && ps.all known.contains && via i
 
-/-- Each newly justified parent wakes its users. Removing the reverse
-    edges means even cycles terminate without an externally chosen bound. -/
+/-- Each newly justified parent wakes its users. Only a fresh
+    slot can expand, even when several parents queue the same user. -/
 def walk (via : Nat → Bool) (frame : Array SlotState) (goal : Nat) (idx : Users) (todo : List Nat) (known : Known) : Bool :=
   if known.contains goal then true else match todo with
   | [] => false
   | i :: rest =>
     if !known.contains i && enabled via frame known i then
       let pending := idx.getD i [] ++ rest
-      walk via frame goal (idx.erase i) pending (known.insert i)
+      walk via frame goal idx pending (known.insert i)
     else walk via frame goal idx rest known
-termination_by (idx.size,todo.length)
+termination_by Analysis.Reachable.rank idx known todo
 decreasing_by
-  · by_cases hit : i ∈ idx
-    · have nonempty := Std.HashMap.isEmpty_eq_false_iff_exists_mem.mpr ⟨_,hit⟩
-      rw [Std.HashMap.isEmpty_eq_size_eq_zero] at nonempty
-      have pos : idx.size > 0 := Nat.pos_of_ne_zero (by simpa using nonempty)
-      apply Prod.Lex.left
-      simp only [Std.HashMap.size_erase,if_pos hit]
-      omega
-    · rw [Std.HashMap.size_erase,if_neg hit,Std.HashMap.getD_eq_fallback hit,List.nil_append]
-      apply Prod.Lex.right; simp
-  · apply Prod.Lex.right; simp
+  · rename_i hit
+    exact Analysis.Reachable.expand_lt idx known rest (by simpa using (Bool.and_eq_true_iff.mp hit).1)
+  · exact Prod.Lex.right _ (Nat.lt_succ_self _)
 
 def indexUsers (frame : Array SlotState) :=
   Analysis.groupRows ((List.range frame.size).flatMap fun i => (parentsOf frame i).map (·,i)) id

@@ -3,7 +3,8 @@ import ViveProofs.Imports.Closure
 
 namespace ViveProofs.Imports
 open Vive.Source (reachableFiles)
-open Vive.Source.Reachable
+open Vive.Source.Reachable (Imports Paths)
+open Vive.Analysis.Reachable (visit)
 
 /-- The number of import edges out of the visited files, counting repeated
     entries in the recorded adjacency lists. -/
@@ -42,11 +43,11 @@ private theorem added (fresh : visited.contains k ≠ true) :
 inductive Pops (deps : Imports) : Paths → List String → Paths → Nat → Prop
   | done : Pops deps seen [] seen 0
   | skip (known : seen.contains p) (rest : Pops deps seen todo out n) : Pops deps seen (p::todo) out (n+1)
-  | open_ (fresh : seen.contains p ≠ true) (rest : Pops deps (seen.insert p) (deps.getD p [] ++ todo) out n) :
+  | open_ (fresh : seen.contains p ≠ true) (rest : Pops deps (seen.insert p) ((deps.getD p []).reverseAux todo) out n) :
       Pops deps seen (p::todo) out (n+1)
 
 theorem runs (deps : Imports) (seen : Paths) (todo : List String) : ∃ n, Pops deps seen todo (visit deps seen todo) n := by
-  induction seen,todo using visit.induct deps with
+  induction seen,todo using Vive.Analysis.Reachable.visit.induct deps with
   | case1 seen => rw [visit]; exact ⟨_,.done⟩
   | case2 seen p todo known ih =>
     rw [visit,if_pos known]
@@ -64,8 +65,8 @@ theorem Pops.work (h : Pops deps seen todo out n) :
     simp only [List.length_cons]
     omega
   | open_ fresh _ ih =>
-    refine ⟨by rw [visit,if_neg fresh,← ih.1],?_⟩
-    rw [added fresh,List.length_append] at ih
+    refine ⟨by rw [visit,if_neg fresh]; exact ih.1,?_⟩
+    rw [added fresh,List.reverseAux_eq,List.length_append,List.length_reverse] at ih
     simp only [List.length_cons]
     omega
 
@@ -76,11 +77,11 @@ theorem work_iff (deps : Imports) (file : String) :
   have initial : edges deps {} = 0 := empty _
   constructor
   · intro h
-    simpa [reachableFiles,initial] using h.work
+    simpa [reachableFiles,Vive.Source.Reachable.visit,initial] using h.work
   · rintro ⟨rfl,rfl⟩
     obtain ⟨n,h⟩ := runs deps {} [file]
     have eq : n = 1 + edges deps (reachableFiles deps file) := by
-      simpa [reachableFiles,initial] using h.work.2
+      simpa [reachableFiles,Vive.Source.Reachable.visit,initial] using h.work.2
     rw [← eq]
     exact h
 

@@ -12,7 +12,7 @@ open Vive.Analysis
 
 private def savedSlots (p : Checked) (ids : Std.HashMap String Nat)
     (seeds : SavedSlots.Slots) : SavedSlots.Plan := Id.run do
-  if seeds.isEmpty then return .marked {}
+  if seeds.isEmpty then return {}
   let aliases := Indexed.foldl p.procs ({} : SavedSlots.Adjacent) fun acc id q =>
     q.code.foldl (init := acc) fun links ins =>
       match ins with
@@ -84,8 +84,7 @@ def Calls.analyze (p : Checked) (root : String) (fresh : Bool) : Facts :=
 
 /-- Workers omitted from the table have no saved rows. -/
 def Calls.Facts.masks (f : Facts) (p : Checked) : Std.HashMap String (List Nat) := Id.run do
-  if let .marked slots := f.saves then
-    if slots.isEmpty then return {}
+  if f.saves.isEmpty then return {}
   return Indexed.toMap p.procs fun id q =>
     (q.decl.name,(List.range q.decl.slotCount).filter (f.saves.mayHold id))
 

@@ -50,13 +50,13 @@ private theorem enabled_sound (valid : ∀ i ∈ known, CoveredBy via f roots i)
 private theorem walk_exact (valid : ∀ i ∈ known, CoveredBy via frame roots i)
     (base : ∀ i ∈ roots, i ∈ known)
     (due : ∀ i, enabled via frame known i → i ∈ known ∨ i ∈ todo)
-    (users : ∀ i j, i ∈ parentsOf frame j → i ∈ known ∨ j ∈ idx.getD i []) :
+    (users : ∀ i j, i ∈ parentsOf frame j → j ∈ idx.getD i []) :
     walk via frame target idx todo known = true ↔ CoveredBy via frame roots target := by
   fun_induction walk via frame target idx todo known with
-  | case1 idx todo known hit =>
+  | case1 todo known hit =>
     rw [walk.eq_def,if_pos hit]
     exact ⟨fun _ => valid _ (by simpa using hit),fun _ => rfl⟩
-  | case2 idx known miss =>
+  | case2 known miss =>
     rw [walk,if_neg miss]
     have all (i) (ok : CoveredBy via frame roots i) : i ∈ known := by
       induction ok with
@@ -66,7 +66,7 @@ private theorem walk_exact (valid : ∀ i ∈ known, CoveredBy via frame roots i
       | choices loan edge _ prev =>
         simpa using due _ (by simpa [enabled,parentsOf,edge,loan,List.all_eq_true] using prev)
     exact ⟨(fun h => by cases h),fun h => False.elim (miss (by simpa using all _ h))⟩
-  | case3 idx known miss i rest accept pending ih =>
+  | case3 known miss i rest accept pending ih =>
     dsimp [pending] at ih
     rw [walk,if_neg miss]
     simp only [accept,if_true]
@@ -93,17 +93,11 @@ private theorem walk_exact (valid : ∀ i ∈ known, CoveredBy via frame roots i
           intro k hk
           have dk : i ≠ k := by rintro rfl; contradiction
           simpa [dk] using List.all_eq_true.mp marked _ hk
-        rcases users _ _ used with done | later
-        · simp [Std.HashSet.mem_iff_contains.mp done] at accept
-        · exact .inr (by simp [later])
-    · intro a b edge
-      by_cases same : i = a
-      · exact .inl (by simp [same])
-      · simpa [same,Std.HashMap.getD_erase] using users _ _ edge
-  | case4 idx known miss i rest skip ih =>
+        exact .inr (List.mem_append_left _ (users _ _ used))
+  | case4 known miss i rest skip ih =>
     rw [walk,if_neg miss]
     simp only [skip,if_false]
-    apply ih valid base ?_ users
+    apply ih valid base
     intro j ready
     rcases due _ ready with done | queued
     · exact .inl done
@@ -133,7 +127,7 @@ theorem check_iff : check via frame roots source = true ↔ CoveredBy via frame 
       have covered := follows_sound (goal := CoveredBy via frame roots) hit
         (fun _ => enabled_sound valid) (fun _ _ _ => .projection)
       exact ⟨fun _ => covered,fun _ => rfl⟩
-  apply walk_exact valid (fun i => (base i).mpr) _ (fun _ _ h => .inr (listed h))
+  apply walk_exact valid (fun i => (base i).mpr) _ (fun _ _ h => listed h)
   intro i ready
   obtain ⟨nonempty,all⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ready).1
   cases ps : parentsOf frame i with

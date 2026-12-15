@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.Indexed
 import Vive.Core.Optimize.Entries
 import Vive.Core.Optimize.BitDemand.Proposals
 
@@ -29,13 +30,14 @@ def edges (g : Checked) (workers : Workers) (root : String) : Edges :=
   let exposed := Std.HashSet.ofList (g.openEntries root)
   g.procs.foldl (fun deps p => p.code.foldl (link workers p.decl.name) deps) {exposed}
 
-def connected (e : Edges) (active : Members) (todo : List String) : Lean.Order.FlatOrder ({} : Members) :=
-  match todo with
-  | [] => active
-  | n :: rest =>
-    if active.contains n then connected e active rest
-    else connected e (active.insert n) (e.callers.getD n [] ++ e.callees.getD n [] ++ rest)
-partial_fixpoint
+def next (e : Edges) (x : String) := e.callers.getD x [] ++ e.callees.getD x []
+
+instance : Analysis.Reachable.Adjacency Edges String where
+  next := next
+  keys e := e.callers.keys ++ e.callees.keys
+  missing e k absent := by
+    simp only [List.mem_append,Std.HashMap.mem_keys,not_or] at absent
+    simp [next,Std.HashMap.getD_eq_fallback absent.1,Std.HashMap.getD_eq_fallback absent.2]
 
 structure Network (g : Checked) where
   workers : Workers
@@ -51,7 +53,7 @@ def starts (workers : Workers) (wide : List CheckedProc) :=
 def network (g : Checked) (root : String) (wide : List CheckedProc) : Network g :=
   let workers := candidates g
   let graph := edges g workers root
-  let active := connected graph {} (starts workers wide)
+  let active := Analysis.Reachable.visit graph {} (starts workers wide)
   ⟨workers,rfl,graph,active,Std.HashSet.ofList (wide.map (·.decl.name))⟩
 
 end Vive.Core.BitDemand.Calls
