@@ -35,10 +35,12 @@ def Request.prepare (r : Request) (graph : Checked) (root : String) : Result Nat
 def Request.abi (r : Request) : Vive.HostView.ABI :=
   if r.binding.isSome then .callbacks else .direct r.options.cBinding
 
+def Request.namePrefix (r : Request) :=
+  callablePrefix r.symbol r.embedded (r.options.valueRoots.contains r.symbol)
+
 def Request.lower (r : Request) (graph : Checked) (name : String) (proc : CheckedProc) : Result Native.Lowering :=
-  let names := if r.embedded then embeddedPrefix r.symbol else "vv_"
   let copied := r.binding.isNone && proc.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  Native.Lowering.prepare graph name names copied (boundary := .host)
-    (policy := r.policy) (options := r.options.optimizer) (viewABI := r.abi)
+  Native.Lowering.prepare graph name r.namePrefix copied (boundary := .host)
+    (policy := r.policy) (options := r.options.optimizer) (viewABI := r.abi) (layoutFor := Native.Layout.callable r.embedded)
 
 end Vive.Compiler.Rendered

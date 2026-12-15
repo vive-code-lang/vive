@@ -8,17 +8,17 @@ namespace ViveProofs.Renderer.Objects.Names
 open Vive.Core Native
 
 theorem callable (ok : Native.prepareCallable g proc sym nested value policy options workspace binding host = .ok c) :
-    c.lowering.layout.namePrefix = scope (if nested then some sym else none) ∧
+    c.lowering.layout.namePrefix = scope (if nested || value then some sym else none) ∧
     Native.checkForeignSymbols c.lowering sym = .ok c.providers := by
-  have eq : (if nested then embeddedPrefix sym else "vv_") = scope (if nested then some sym else none) := by
-    cases nested <;> rfl
+  have eq : callablePrefix sym nested value = scope (if nested || value then some sym else none) := by
+    cases nested <;> cases value <;> rfl
   unfold Native.prepareCallable at ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   cases binding <;> cases host <;> simp only [pure_bind] at ok
   all_goals try contradiction
   all_goals
     obtain ⟨l,ran,ok⟩ := Result.bind_ok ok
-    have prefix_ := (Packages.Records.lowered_layout ran (.inl rfl)).2.1.trans eq
+    have prefix_ := (Packages.Records.lowered_layout ran (.inl ⟨_,rfl⟩)).2.1.trans eq
     split at ok
     case' isTrue => split at ok <;> try contradiction
   all_goals
@@ -40,6 +40,15 @@ theorem distinct (ok : Native.prepareCallable g proc sym nested value policy opt
     the same public concrete type in both selected layouts. -/
 theorem callables (ok : Native.prepareCallable g proc sym true value policy options workspace binding host = .ok c)
     (other : Native.prepareCallable g' p' sym' true v' pol' opts' space' b' h' = .ok d)
+    (diff : sym ≠ sym') (x : Declared t) (y : Declared u) :
+    c.lowering.layout.ctype t = d.lowering.layout.ctype u ↔
+      c.lowering.layout.isPublicObject t ∧ d.lowering.layout.isPublicObject u ∧ t = u :=
+  across (a := some sym) (b := some sym') (callable ok).1 (callable other).1
+    (fun eq => diff (Option.some.inj eq)) x y
+
+/-- Two public by-value entries can share a C unit with disjoint private types. -/
+theorem valueRoots (ok : Native.prepareCallable g proc sym false true policy options workspace binding host = .ok c)
+    (other : Native.prepareCallable g' p' sym' false true pol' opts' space' b' h' = .ok d)
     (diff : sym ≠ sym') (x : Declared t) (y : Declared u) :
     c.lowering.layout.ctype t = d.lowering.layout.ctype u ↔
       c.lowering.layout.isPublicObject t ∧ d.lowering.layout.isPublicObject u ∧ t = u :=

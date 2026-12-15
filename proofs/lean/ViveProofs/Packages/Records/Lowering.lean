@@ -14,6 +14,7 @@ def decorate (base supplied : Native.Layout) : Native.Layout :=
     separate := supplied.separate
     productLabels := supplied.productLabels
     viewABI := supplied.viewABI
+    publicHosts := supplied.publicHosts
     runStores := supplied.runStores}
 
 private theorem same_products (h : a.products = b.products) (t : Ty) :
@@ -51,7 +52,7 @@ structure Generated (g : Checked) (l : Lowering) : Prop where
 
 theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh boundary (Native.Layout.forSlots make)
       plan_ policy opts separate imports abi report images = .ok l)
-    (generated : make = Native.Layout.qualified ∨ make = Native.Layout.make) :
+    (generated : (∃ h, make = (Native.Layout.qualified (publicHosts := h))) ∨ make = Native.Layout.make) :
     Generated g l ∧ l.layout.namePrefix = naming ∧ l.layout.separate = separate := by
   unfold Lowering.prepare at ran
   cases hit : abi.cBinding? <;> rw [hit] at ran <;> obtain ⟨_,_,h⟩ := Result.bind_ok ran
@@ -60,7 +61,7 @@ theorem lowered_layout (ran : Lowering.prepare g entry naming watch fresh bounda
     obtain ⟨layout,made,h⟩ := Result.bind_ok h
     obtain ⟨base,raw,unchanged⟩ : ∃ base, Native.Layout.make pr.graph (slots pr.graph) = .ok base ∧
         ∀ rest, decorate base rest = decorate layout rest := by
-      rcases generated with rfl | rfl
+      rcases generated with ⟨_,rfl⟩ | rfl
       · obtain ⟨base,raw,named⟩ := Result.bind_ok made
         obtain ⟨_,_,eq⟩ := Result.bind_ok named
         cases eq

@@ -37,12 +37,15 @@ def Layout.withMembers (l : Layout) (p : Checked) (sources : Std.HashSet String)
     (productAliases : Std.HashMap String (List String)) : Result Layout := do
   return {l with productLabels := ← l.memberNames p sources, productAliases}
 
-def Layout.qualified (p : Checked) (roots : List Ty) : Result Layout := do
+def Layout.qualified (p : Checked) (roots : List Ty) (publicHosts := false) : Result Layout := do
   let l ← Layout.make p roots
-  return {l with productLabels := ← l.memberNames p {}}
+  return {l with productLabels := ← l.memberNames p {}, publicHosts}
 
 def Layout.forSlots (build : Checked → List Ty → Result Layout) (graph : Checked) :=
   build graph (graph.procs.flatMap (·.decl.slots.map (·.ty)))
+
+def Layout.callable (embedded : Bool) :=
+  Layout.forSlots (Layout.qualified (publicHosts := !embedded))
 
 def Layout.objectSizes (l : Layout) (p : Checked) (types : List Ty) :=
   ObjectShape.layoutQuery p.records (if l.products.isEmpty then [] else types.filter l.nestedProduct)
@@ -311,7 +314,7 @@ def Layout.emitWithTypes (l : Layout) (p : Checked) (boundary : List Ty)
   let providers := l.storageProviders
   let foreigns := if providers.isEmpty then [] else [providerDeclarations providers]
   let before := (if storage then ["#include \"host_owned_storage.h\""] else []) ++
-    l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans
+    l.viewABI.declarations l.hostPrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans
   let extents := if locate then Object.Declaration.extents declarations (before.foldl (fun n t => n + t.utf8ByteSize + 1) 0)
     else []
   let text := String.intercalate "\n" (before ++ declarations.map (·.text) ++

@@ -63,10 +63,10 @@ variable {files : Vive.Source.Files} {input : Checked} {req : Request} {root : S
 
 def plan := r.entry.lowering.planWorkers ((tables req input).read r.entry.lowering.graph)
 
-private theorem initial : Lowering.prepare r.graph root (if req.embedded then embeddedPrefix req.symbol else "vv_")
+private theorem initial : Lowering.prepare r.graph root req.namePrefix
     (req.binding.isNone && r.proc.decl.args.head?.any (fun s => s.live && s.ty == .owner))
     (boundary := .host) (policy := req.policy) (options := req.options.optimizer)
-    (viewABI := req.abi) = .ok r.entry.lowering := r.lowered
+    (viewABI := req.abi) (layoutFor := Native.Layout.callable req.embedded) = .ok r.entry.lowering := r.lowered
 
 theorem member (has : q ∈ r.entry.lowering.graph.procs) : ∃ w ∈ r.plan.workers, w.proc = q := by
   obtain ⟨w,m,same,_⟩ := Renderer.Selection.covered (words := (tables req input).read r.entry.lowering.graph) r.initial has

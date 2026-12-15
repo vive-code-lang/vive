@@ -57,7 +57,7 @@ def Input.direct (arg : Input) (layout : Layout) (windows : Lenders := {}) : Par
   | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"
   | .host i .text => .range "const uint8_t" i true
   | .host i (.slice elem) =>
-    .range ("const " ++ HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?) i
+    .range ("const " ++ HostView.C.elementType layout.hostPrefix elem layout.viewABI.cBinding?) i
   | .address i e w => .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
   | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i false (windows.contains i)
   | .object i (.slice e) => .range ("const " ++ layout.ctype e) i false (windows.contains i)

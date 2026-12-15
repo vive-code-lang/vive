@@ -315,12 +315,18 @@ If a selected entry needs Core’s frame runtime, the builder includes a private
 
 On Linux, the linker retains the system math library (`libm`) when a generated operation needs it. The [floating-point caller](tests/build/library-group/math.c) combines [fused multiply-add and square root](../core/tests/integration/typed_lanes/maps.vive) through `libvive.so`.
 
-To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. Core checks the complete source graph, including unused declarations, before it renders any selected entry. The builder waits for the host C compiler and linker to finish the whole selection. It then checks the source files and import targets against the captured graph before publishing the manifest.
+To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. Core checks the complete source graph, including unused declarations, before it renders any selected entry. The builder compiles the selected entries together in one C translation unit. Each entry has a private prefix for its workers and internal types. The builder waits for the host C compiler and linker to finish the whole selection. It then checks the source files and import targets against the captured graph before publishing the manifest.
 
 A local `repr C` record has the same C name with `--entry` and `--entries`.
 For example, build [packets.vive](../core/tests/integration/objects/packets.vive)
 with `--entries make sample`. The [C caller](tests/build/library-group/packet.c)
 takes a `vv_obj_Packet` from `vive_make` and passes its address to `vive_sample`.
+
+Entries that borrow the same host record use a single public C type.
+Build [hosts.vive](../core/tests/integration/checked_optimizer/hosts.vive)
+with `--entries guarded dynamic`. The [C caller](tests/build/library-group/host.c)
+passes one `struct vv_host_Point` to both functions. Add `-I core/runtime`
+when compiling this caller so the compiler can find `vive_abi.h`.
 
 Two libraries that import `std.result` can exchange a `Result<word,word>`
 snapshot even if their projects or Vive installations are in different

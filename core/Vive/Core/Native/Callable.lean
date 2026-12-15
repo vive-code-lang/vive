@@ -11,6 +11,10 @@ namespace Vive.Core
 /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
 def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
 
+/-- By-value roots can share a translation unit while retaining private workers. -/
+def callablePrefix (symbol : String) (embedded byValue : Bool) : String :=
+  if embedded || byValue then embeddedPrefix symbol else "vv_"
+
 private def Native.workerHeader (header : String) (ieee : Bool) : String :=
   s!"#include \"{header}\"\n#include <stdlib.h>\n#include <string.h>" ++
     (if ieee then "\n#include \"ieee.h\"" else "")
@@ -43,13 +47,14 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Projection := none)
     (cBinding : Option HostView.C.Binding := none) : Result Native.Callable := do
   let decl ← Native.lookupProc p proc
-  let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
+  let namePrefix := callablePrefix symbol embedded byValue
   let viewABI ← match binding, cBinding with
     | some _, some _ => throw "C host projections and Rust host bindings require separate exports"
     | some _, none => pure HostView.ABI.callbacks
     | none, c => pure (.direct c)
   let copied := binding.isNone && decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  let l ← Native.Lowering.prepare p proc namePrefix copied (boundary := .host) (policy := policy) (options := options) (viewABI := viewABI)
+  let l ← Native.Lowering.prepare p proc namePrefix copied (boundary := .host)
+    (policy := policy) (options := options) (viewABI := viewABI) (layoutFor := Native.Layout.callable embedded)
   let admission := Capabilities.checkCallable l.graph
   if copied && !admission.isOk then
     let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps

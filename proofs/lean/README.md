@@ -157,6 +157,10 @@ to hosts as checking each element type separately.
 [`Names.local_id`](ViveProofs/Renderer/Objects/Names.lean) shows that distinct
 types in one C layout have distinct identifiers. Local type and disposer
 numbers use the first position in the type list, even with repeated entries.
+For two by-value entries with distinct C symbols,
+[`Names.valueRoots`](ViveProofs/Renderer/Objects/Names/Callable.lean)
+proves that two declared types share a C name exactly when both layouts
+publish them as the same concrete object type.
 
 ### Reachability in compiler analyses
 

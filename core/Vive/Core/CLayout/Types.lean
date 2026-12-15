@@ -112,12 +112,16 @@ structure Layout where
   runStores : List Ty := []
   separate : Bool := false
   viewABI : HostView.ABI := .direct none
+  publicHosts : Bool := false
   imports? : Option HeaderImports := none
   productLabels : Std.HashMap Ty C.Objects.Labels := {}
   /-- Published names for canonical nominal types. -/
   productAliases : Std.HashMap String (List String) := {}
   productNames := TypeQuery.memo types id (· matches .array .. | .named ..) objectName
   privateIds := TypeQuery.memo types id (!·.isScalar) fun t => Vive.Identifier.component (Naming.typeLabel t)
+
+/-- External callers share host record names even when each worker has a private prefix. -/
+def Layout.hostPrefix (l : Layout) := if l.publicHosts then "vv_" else l.namePrefix
 
 /-- A function pointer's physical ABI, shared by the header and host bindings. -/
 structure Object.Callback where
@@ -275,7 +279,7 @@ def Layout.ctype (l : Layout) (t : Ty) : String :=
   match l.sharedType? t with
   | some name => name
   | none => match t with
-    | .host h => l.viewABI.ctype l.namePrefix h
+    | .host h => l.viewABI.ctype l.hostPrefix h
     | .cell _ => l.namePrefix ++ "cell_" ++ l.typeId t
     | .ref _ => l.namePrefix ++ "ref_" ++ l.typeId t
     | _ => l.namePrefix ++ "type_" ++ l.typeId t

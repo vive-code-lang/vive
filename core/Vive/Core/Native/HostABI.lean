@@ -351,7 +351,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     let standard : TypeExtent := ⟨resultGuard,0,resultIncludes.utf8ByteSize,none⟩
     unless byValue || host.needsHostTypes || !host.objects.isEmpty do return (none,[standard])
     let hostIncludes := if host.needsHostTypes then
-      let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
+      let hostTypes := HostView.C.declarations layout.hostPrefix layout.hostViews layout.viewABI.cBinding?
       hostInclude ++ "\n" ++ String.intercalate "\n" hostTypes ++ "\n"
       else ""
     -- Public types carry their own guards. An earlier declaration of this

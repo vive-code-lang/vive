@@ -46,6 +46,12 @@ class NativeLibraryGroup(LibraryCaller):
         library = self.build(source, ['make', 'sample'])
         self.consume(library, HERE / 'packet.c')
 
+    def test_roots_share_a_host_view(self):
+        core = HERE.parents[3] / 'core'
+        source = core / 'tests/integration/checked_optimizer/hosts.vive'
+        library = self.build(source, ['guarded', 'dynamic'])
+        self.consume(library, HERE / 'host.c', ['-I', core / 'runtime'])
+
     def test_standard_result_crosses_project_directories(self):
         source = HERE / 'result.vive'
         target = self.root / 'result.vive'

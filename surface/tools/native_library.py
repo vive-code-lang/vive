@@ -92,7 +92,12 @@ def build(args):
         products = emitted['manifest']['entries']
         files, description = selection.emit(products, exports)
         runtime = CORE / 'runtime'
-        sources = [exports / (s + '.c') for s in selection.symbols]
+        unit = stage / 'exports.c'
+        with unit.open('w') as output_c:
+            for product in products:
+                output_c.write(product['code'])
+                output_c.write('\n')
+        sources = [unit]
         if any(p['runtime'] for p in products):
             sources.append(runtime / 'runtime.c')
             symbols = stage / 'exports.map'

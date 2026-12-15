@@ -103,7 +103,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
           pure (if (e.tableSize? src).isSome then ByteTable.element view i.expression
             else e.layout.typedCell .bytes view i.expression true)
         | .host (.slice elem) =>
-          pure (e.layout.viewABI.element e.layout.namePrefix e.layout.hostViews view i.expression elem)
+          pure (e.layout.viewABI.element e.layout.hostPrefix e.layout.hostViews view i.expression elem)
         | _ => throw "expected a host slice"
       return i.bounds.check edges s!"{i.expression} < {view}.len" s!"{r dst} = {cell};"
     | .textEq x y =>
