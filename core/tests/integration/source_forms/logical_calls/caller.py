@@ -21,7 +21,7 @@ BYTE = c.POINTER(c.c_uint8)
 
 class Caller(unittest.TestCase):
     def setUp(self):
-        self.work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.source = self.work / "caller.vive"
         self.libraries = count()
 
