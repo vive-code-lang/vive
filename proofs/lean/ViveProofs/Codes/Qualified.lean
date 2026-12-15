@@ -128,18 +128,11 @@ theorem separate {family : String} (a b : String) (left : ':' ∉ a.toList) (rig
     have chars : s.toList = a.toList ++ ':'::':'::b.toList := by simp [s]
     rw [←chars]; exact Suffix.start _
   let i := 0 + width a.toList
-  have stop : Vive.Text.scan s (· != ':') = i := by
-    have pref : ∀ c ∈ a.toList, (c != ':') = true := by
-      simp only [bne_iff_ne]; exact fun _ hit eq => left (eq ▸ hit)
-    rw [win.scan,List.takeWhile_append_of_pos pref]
-    simp [i]
+  have stop : Vive.Text.scan s (· != ':') = i := win.scan_before left
   have root : s.extract 0 ⟨i⟩ = a := win.extract
   have lt : i < s.utf8ByteSize := win.advance.inside
   have sep : Suffix s (i+1) (':'::b.toList) := win.advance.tail
-  have end_ : Suffix s (i+2) b.toList := sep.tail
-  have tail_ : Suffix s (i+2) (b.toList ++ []) := by simpa
-  have key : s.extract ⟨i+2⟩ s.endPos = b := by
-    simpa only [String.endPos,end_.size] using tail_.extract
+  have key : s.extract ⟨i+2⟩ s.endPos = b := sep.tail.extract_rest
   have no : Vive.Text.hasPair b ':' = false :=
     Bool.eq_false_iff.mpr fun hit => right (((Text.hasPair_iff ..).mp hit).subset (by simp))
   change Codes.parts? s = _

@@ -303,6 +303,12 @@ private def trim (s : String) :=
 @[csimp] private theorem dropWhile_eq : String.dropWhile = dropPrefix := by
   funext s p; unfold dropPrefix; rw [← extract_eq]; rfl
 
+/-- Split at the first delimiter without interpreting the suffix. -/
+@[inline] def splitFirst? (s : String) (sep : Char) : Option (String × String) :=
+  let i := scan s (· != sep)
+  if i == s.utf8ByteSize then none
+  else some (s.extract 0 ⟨i⟩,s.extract ⟨i+sep.utf8Size⟩ s.endPos)
+
 /-- The prefix preceding the first delimiter, or the entire spelling. -/
 @[inline] def before (s : String) (delimiter : Char) : String :=
   s.takeWhile (· != delimiter)

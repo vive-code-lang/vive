@@ -55,30 +55,15 @@ theorem symbol_atom (h : Symbol n) : Application n n [] := by
 
 theorem atom (h : Header.Name n) : Application n n [] := symbol_atom (.inl h)
 
-private theorem partition (xs : List Char) : '<' ∉ xs ∨ ∃ left right, '<' ∉ left ∧ xs = left ++ '<' :: right := by
-  induction xs with
-  | nil => exact .inl (by simp)
-  | cons c xs ih =>
-    by_cases first : c = '<'
-    · exact .inr ⟨[],xs,by simp,by simp [first]⟩
-    rcases ih with h | ⟨l,r,clean,rfl⟩
-    · exact .inl (by simp [Ne.symm first,h])
-    · exact .inr ⟨c :: l,r,by simp [Ne.symm first,clean],rfl⟩
-
-private theorem clear {xs : List Char} (clean : '<' ∉ xs) : ∀ c ∈ xs, (c != '<') = true := by
-  intro c m
-  simp only [bne_iff_ne]
-  exact fun e => clean (e ▸ m)
-
 theorem takeAtom (clean : '<' ∉ (s : String).toList) : s.takeWhile (· != '<') = s := by
   rw [Text.takeWhile]
-  have h := List.takeWhile_append_of_pos (l₂ := []) (p := (· != '<')) (clear clean)
+  have h := List.takeWhile_append_of_pos (l₂ := []) (p := (· != '<')) (Text.Delimited.accepted clean)
   simp only [List.append_nil,List.takeWhile_nil] at h
   exact congrArg String.mk h
 
 theorem takeHead (spelling : (s : String).toList = head ++ '<' :: tail) (clean : '<' ∉ head) :
     s.takeWhile (· != '<') = String.mk head := by
-  rw [Text.takeWhile,spelling,List.takeWhile_append_of_pos (clear clean)]
+  rw [Text.takeWhile,spelling,List.takeWhile_append_of_pos (Text.Delimited.accepted clean)]
   simp
 
 private theorem smaller (spelling : (s : String).toList = head ++ '<' :: tail) : String.mk head ≠ s := by
@@ -87,20 +72,13 @@ private theorem smaller (spelling : (s : String).toList = head ++ '<' :: tail) :
   rw [←eq] at diff
   simp at diff
 
-private theorem back (spelling : (s : String).toList = before ++ [c]) : s.back = c := by
-  have h : Text.Suffix s (Text.width before) [c] := ⟨before,String.ext spelling,rfl⟩
-  change s.get (s.prev ⟨s.utf8ByteSize⟩) = _
-  rw [h.size,Text.width_cons,Text.width_nil,Nat.add_zero,h.prev]
-  exact h.char
-
 private theorem closed (spelling : (s : String).toList = head ++ '<' :: tail) :
     (s.back == '>') ↔ ∃ body, tail = body ++ ['>'] := by
-  rw [←List.getLast?_eq_some_iff]
+  rw [←List.getLast?_eq_some_iff,Text.lastChar,spelling]
   rcases List.eq_nil_or_concat tail with rfl | ⟨before,c,rfl⟩
-  · simp [back spelling]
-  · have end_ : s.toList = (head ++ '<' :: before) ++ [c] := by
-      simpa [List.concat_eq_append] using spelling
-    simp [back end_,List.concat_eq_append]
+  · simp
+  · rw [List.concat_eq_append,←List.cons_append,←List.append_assoc,List.getLast?_append]
+    simp
 
 private theorem body_iff (spelling : (s : String).toList = head ++ '<' :: (body ++ ['>'])) :
     TypeExpr.arguments s ⟨(String.mk head).utf8ByteSize + 1⟩ ⟨s.utf8ByteSize - 1⟩ = .ok args ↔
@@ -136,7 +114,7 @@ private theorem parsed_iff : typeApplication.read source = .ok (name,args) ↔ A
   rw [Application,eq]
   constructor
   · intro h
-    rcases partition source.trim.toList with clean | ⟨head,tail,clean,spell⟩
+    rcases Text.Delimited.partition source.trim.toList '<' with clean | ⟨head,tail,clean,spell⟩
     · obtain ⟨id_,rfl⟩ := (atom_iff clean).mp h
       exact .atom id_
     · have end_ : (source.trim.back == '>') := by

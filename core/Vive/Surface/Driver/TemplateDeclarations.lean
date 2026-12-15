@@ -764,9 +764,8 @@ private def overrideCells (fields values : List String) : List String × List (S
     v.map fun _ => (key.takeWhile (· != ':'),key)
   values.foldr (init := ([],[])) fun word (tail,other) => Id.run do
     let keep := (word :: tail,other)
-    let name := word.takeWhile (· != ':')
-    if name == word || word.front == '"' then return keep
-    let arg := word.drop (name.length + 1)
+    if word.front == '"' then return keep
+    let some (name,arg) := Source.annotation? word | return keep
     if arg.startsWith ":" then return keep
     let options := if let some col := labels.find? (·.1 == name) then [col]
       else labels.filter fun (key,_) => possibleLabel key name

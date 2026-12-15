@@ -15,10 +15,7 @@ structure CodeGroup.Builder where
   next : Nat
 
 @[inline] def CodeGroup.parseMember (line : Source.Line) (token : String) (next : Nat) : Except String (String × Nat) := do
-  let stop := Vive.Text.scan token (· != '=')
-  if stop == token.utf8ByteSize then return (token,next)
-  let member := token.extract 0 ⟨stop⟩
-  let raw := token.extract ⟨stop+1⟩ token.endPos
+  let some (member,raw) := Text.splitFirst? token '=' | return (token,next)
   if raw.contains '=' then invalidCodeRow line s!"invalid code '{token}'"
   let some (.ofNat n) := integerConstant? raw
     | invalidCodeRow line s!"expected a nonnegative integer or scalar member for '{member}', got '{raw}'"

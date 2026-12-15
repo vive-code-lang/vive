@@ -27,11 +27,11 @@ private theorem cols (data : Written xs) : Fields (constants xs) := by
     exact ⟨⟨key,by simpa using value⟩,by apply_assumption; exact tail⟩
   · obtain ⟨one,tail⟩ := List.forall_mem_cons.mp data
     unfold Fields
-    refine List.forall_mem_cons.mpr ⟨⟨one.takeWhile _,?_⟩,by apply_assumption; exact tail⟩
-    intro v eq
-    split at eq
-    · contradiction
-    · cases eq; exact one.drop _
+    refine List.forall_mem_cons.mpr ⟨?_,by apply_assumption; exact tail⟩
+    simp only [Vive.Text.splitFirst?]
+    split
+    · exact ⟨one,by simp⟩
+    · exact ⟨one.extract _ _,by intro _ eq; cases eq; exact one.extract _ _⟩
 
 private theorem split_cell (ok : Single source) : Written (splitCell source) := by
   unfold splitCell

@@ -73,9 +73,8 @@ def constants : List String → List (String × Option String)
   | [] => []
   | field :: "=" :: value :: rest => (field,some value) :: constants rest
   | field :: rest =>
-    let name := field.takeWhile (· != '=')
-    let value := if name == field then none else some (field.drop (name.length + 1))
-    (name,value) :: constants rest
+    let entry := (Text.splitFirst? field '=').elim (field,none) fun (name,value) => (name,some value)
+    entry :: constants rest
 
 /-- The next type on the schema row applies to each untyped name
     before it. Initializers belong to their own names. -/

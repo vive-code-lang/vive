@@ -103,9 +103,10 @@ private def entryText (paths : Paths) (owner : String) (physical : Bool) : Sourc
 
 private def exitText (paths : Paths) (owner token : String) : String :=
   if paths.isEmpty then displayType (displayPlace token) owner else
-    let name := token.takeWhile (· != ':')
-    if name == token then spelling paths token else
-      let (name,ty) := display paths name (token.drop (name.length+1)) owner
+    match Source.annotation? token with
+    | none => spelling paths token
+    | some (name,raw) =>
+      let (name,ty) := display paths name raw owner
       name ++ ":" ++ ty
 
 /-- Keep a worker call distinct from operations and contextual constructors.

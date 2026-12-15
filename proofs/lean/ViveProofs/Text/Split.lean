@@ -26,6 +26,18 @@ theorem total (src : List Char) (sep : Char) : ∃ fields, Delimited sep src fie
       | last h => exact ⟨_, .last (by simp [same,h])⟩
       | @more xs _ _ h tail => exact ⟨_, .more (xs := c :: xs) (by simp [same,h]) tail⟩
 
+/-- Separate the first field from all remaining text, including later delimiters. -/
+theorem partition (src : List Char) (sep : Char) :
+    sep ∉ src ∨ ∃ xs ys, sep ∉ xs ∧ src = xs ++ sep :: ys := by
+  obtain ⟨_,cuts⟩ := total src sep
+  cases cuts with
+  | last no => exact .inl no
+  | more no _ => exact .inr ⟨_,_,no,rfl⟩
+
+theorem accepted (plain : sep ∉ (xs : List Char)) : ∀ c ∈ xs, (c != sep) = true := by
+  simp only [bne_iff_ne]
+  exact fun _ mem eq => plain (eq ▸ mem)
+
 theorem nonempty (h : Delimited sep src fields) : fields ≠ [] := by cases h <;> simp
 
 theorem clean (h : Delimited sep src fields) : ∀ f ∈ fields, sep ∉ f.toList := by

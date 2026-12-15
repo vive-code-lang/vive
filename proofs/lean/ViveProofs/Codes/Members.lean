@@ -8,22 +8,21 @@ open Vive.Core.Result (bind_ok)
 
 theorem parse_iff : CodeGroup.parseMember line token n = .ok (key,value) ↔ Assigned token n key value := by
   unfold CodeGroup.parseMember Assigned
-  rw [← Text.scan_contains token '=']
-  by_cases plain : Vive.Text.scan token (· != '=') = token.utf8ByteSize
-  · simp [plain,pure,Except.pure,eq_comm]
-  · have marked : token.contains '=' := by rw [← Text.scan_contains,bne_iff_ne]; exact plain
-    let stop := Vive.Text.scan token (· != '=')
-    let name := token.extract 0 ⟨stop⟩
-    let raw := token.extract ⟨stop+1⟩ token.endPos
-    have parts (lit : String) : token.splitOn "=" = [key,lit] ↔ name = key ∧ raw = lit ∧ ¬ lit.contains '=' :=
-      Text.scan_pair token '=' marked
-    simp only [beq_iff_eq,bne_iff_ne,ne_eq,plain,not_false_eq_true,
-      ↓reduceIte,pure_bind,parts,← constant_iff]
-    by_cases multiple : raw.contains '='
-    · simp_all [raw,stop,invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
-    · cases read : integerConstant? raw with
-      | none => simp_all [name,raw,stop,invalidCodeRow,Vive.Surface.failAt]
-      | some val => cases val <;> simp_all [name,raw,stop,invalidCodeRow,Vive.Surface.failAt,pure,Except.pure,and_assoc] <;> omega
+  cases read : Vive.Text.splitFirst? token '=' with
+  | none =>
+    have bare := mt (Text.contains_iff ..).mp ((Text.first_none ..).mp read)
+    simp [bare,pure,Except.pure,eq_comm]
+  | some field =>
+    obtain ⟨k,raw⟩ := field
+    have hit : token.contains '=' := (Text.contains_iff ..).mpr (by rw [(Text.first_some _).mp read |>.1]; simp)
+    have pair (lit : String) : token.splitOn "=" = [key,lit] ↔ k = key ∧ raw = lit ∧ ¬lit.contains '=' := by
+      rw [show "=" = String.singleton '=' from rfl,Text.first_pair,read,Option.some.injEq,Prod.mk.injEq,and_assoc]
+    simp only [hit,↓reduceIte,pair,←constant_iff]
+    by_cases repeat_ : raw.contains '='
+    · simp_all [invalidCodeRow,Vive.Surface.failAt,bind,Except.bind]
+    · cases got : integerConstant? raw with
+      | none => simp_all [invalidCodeRow,Vive.Surface.failAt]
+      | some v => cases v <;> simp_all [invalidCodeRow,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure,and_assoc] <;> omega
 
 structure Model (b : CodeGroup.Builder) (xs : List Entry) (n : Nat) : Prop where
   index : Indexed b.byName xs

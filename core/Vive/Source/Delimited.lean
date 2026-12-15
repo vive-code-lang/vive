@@ -9,9 +9,7 @@ namespace Vive.Source
 /-- Only the first colon separates a slot name from its type. A symbolic
     width can use a qualified member such as `Axis::Last`. -/
 @[inline] def annotation? (token : String) : Option (String × String) :=
-  let pos := Vive.Text.scan token (· != ':')
-  if pos == token.utf8ByteSize then none else
-    some (token.extract 0 ⟨pos⟩,token.extract ⟨pos+1⟩ token.endPos)
+  Text.splitFirst? token ':'
 
 /-- Split on one scalar, preserving empty fields. -/
 abbrev splitFields (s : String) (c : Char) := s.splitOn (String.mk [c])

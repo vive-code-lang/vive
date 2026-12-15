@@ -50,50 +50,12 @@ theorem Name.unmarked {token : String} (known : Name name) (src : token.toList =
   ⟨noMark (c := '@') known src (by unfold Initial; decide),
    noMark (c := '%') known src (by unfold Initial; decide)⟩
 
-private theorem plainColon (xs : List Char) : (∀ c ∈ xs, (c != ':') = true) ↔ ':' ∉ xs := by
-  simp only [bne_iff_ne]
-  exact ⟨fun h mem => h _ mem rfl,fun h _ mem eq => h (eq ▸ mem)⟩
-
-theorem spelling_none (s : String) : Vive.Source.annotation? s = none ↔ ':' ∉ s.toList := by
-  simp only [Vive.Source.annotation?,beq_iff_eq,(Suffix.start s).scan_all,plainColon]
-  split <;> simp_all
-
-private theorem spelling (s : String) (field kind : List Char)
-    (shape : s.toList = field ++ ':' :: kind) (clean : ':' ∉ field) :
-    Vive.Source.annotation? s = some (String.mk field,String.mk kind) := by
-  have start : Suffix s 0 (field ++ ':' :: kind) := by rw [←shape];exact Suffix.start s
-  have mark := start.advance
-  have allowed : ∀ c ∈ field, (c != ':') = true := (plainColon _).mpr clean
-  have cut : Vive.Text.scan s (· != ':') = 0 + width field := by
-    rw [start.scan,List.takeWhile_append_of_pos allowed];simp
-  have rest : Suffix s (0+width field+1) (kind++[]) := by simpa using mark.tail
-  have end_ : s.endPos = ⟨0+width field+1+width kind⟩ := by
-    unfold String.endPos;rw [rest.size,List.append_nil]
-  unfold Vive.Source.annotation?
-  simp only [cut,beq_iff_eq,if_neg (Nat.ne_of_lt mark.inside),end_]
-  exact congrArg some (Prod.ext start.extract rest.extract)
+theorem spelling_none (s : String) : Vive.Source.annotation? s = none ↔ ':' ∉ s.toList :=
+  Text.first_none s ':'
 
 theorem spelling_some {s raw kind : String} :
-    Vive.Source.annotation? s = some (raw,kind) ↔ s.toList = raw.toList ++ ':' :: kind.toList ∧ ':' ∉ raw.toList := by
-  refine ⟨?_,fun h => spelling s _ _ h.1 h.2⟩
-  intro hit
-  let p := fun c => c != ':'
-  let first := s.toList.takeWhile p
-  have src : s.toList = first ++ s.toList.dropWhile p := List.takeWhile_append_dropWhile.symm
-  have cut : CoreSyntax.Cut p s.toList first (s.toList.dropWhile p) :=
-    cut_iff.mp (span_eq _ _)
-  have clean : ':' ∉ first := (plainColon _).mp cut.items
-  cases rest : s.toList.dropWhile p with
-  | nil =>
-    rw [rest,List.append_nil] at src
-    rw [(spelling_none s).mpr (by rw [src];exact clean)] at hit
-    cases hit
-  | cons c tail =>
-    have eq : c = ':' := by simpa [p] using cut.stop c tail rest
-    rw [rest,eq] at src
-    rw [spelling s first tail src clean] at hit
-    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj hit)
-    exact ⟨src,clean⟩
+    Vive.Source.annotation? s = some (raw,kind) ↔ s.toList = raw.toList ++ ':' :: kind.toList ∧ ':' ∉ raw.toList :=
+  Text.first_some ':'
 
 private theorem bare (cap : (mode == SlotMode.place && token.startsWith "@") = false)
     (grp : (mode == SlotMode.place && token.startsWith "%") = false) (shape : Vive.Source.annotation? token = none) :
