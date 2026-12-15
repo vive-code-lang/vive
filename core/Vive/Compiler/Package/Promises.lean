@@ -159,35 +159,46 @@ def checkOwners (old current : Json) (message : String) : Result _root_.Unit := 
   before.forM fun grant => do
     unless grant.coveredBy after do throw (message ++ toString grant.position)
 
-private def dependencyMap (key : String) :=
+namespace Template
+
+def dependencyMap (key : String) :=
   ["constants","columnTypes","referencedTypes","referencedFrames"].contains key
 
-/-- A new dependency can extend the report. The complete price or layout
-    for every saved name remains invariant. -/
-private def keepsFacts (old current : Json) :=
-  match old,current with
-  | .obj a,.obj _ => (fields a).all fun (k,v) => (current.getObjVal? k).toOption.any (same v)
-  | _,_ => same old current
+def additional (key : String) := dependencyMap key || key == "references"
 
-/-- Import order and repeated references can distinguish defaults that
-    reach the same set of types. Project onto the saved names in order. -/
-private def keepsReferences (old current : Json) :=
-  match old,current with
-  | .arr names,.arr observed => names == observed.filter names.contains
-  | _,_ => same old current
+def nested (key : String) := ["selections","expansions","inputs"].contains key
+
+/-- Project onto saved names without losing their order or repetitions. -/
+def project (key : α → String) (allow : String → Bool) (old current : List α) :=
+  let names := Std.HashSet.ofList (old.map key)
+  current.filter fun x => !allow (key x) || names.contains (key x)
+
+def label : Json → String
+  | .str name => name
+  | _ => ""
+
+/-- New prices, layouts and imported names can extend the report.
+    Every saved occurrence must keep its complete value. -/
+def dependencies (references : Bool) (old current : Json) :=
+  match references, old, current with
+  | true, .arr a, .arr b =>
+    let kept := project label (fun _ => true) a.toList b.toList
+    together (fun v _ w => same v w) a.toList kept (List.Subset.refl _)
+  | false, .obj a, .obj b =>
+    let kept := project Prod.fst (fun _ => true) (fields a) (fields b)
+    together (α := String × Json) (fun r _ s => r.1 == s.1 && same r.2 s.2) (fields a) kept (List.Subset.refl _)
+  | _, _, _ => same old current
 
 /-- Match dependency facts in the scopes that reported them. Every other
     aspect of the public declaration, including ordered control, is exact. -/
-private def keepsTemplate (old current : Json) : Bool :=
+def keeps (old current : Json) : Bool :=
   match old,current with
-  | .arr a,.arr b => together (fun v _ w => keepsTemplate v w) a.toList b.toList (List.Subset.refl _)
+  | .arr a,.arr b => together (fun v _ w => keeps v w) a.toList b.toList (List.Subset.refl _)
   | .obj a,.obj b =>
-    let visible := (fields b).filter fun (k,_) =>
-      !(dependencyMap k || k == "references") || (old.getObjVal? k).isOk
+    let visible := project Prod.fst additional (fields a) (fields b)
     together (fun r _ s => r.1 == s.1 &&
-      if dependencyMap r.1 then keepsFacts r.2 s.2
-      else if r.1 == "references" then keepsReferences r.2 s.2
-      else if ["selections","expansions","inputs"].contains r.1 then keepsTemplate r.2 s.2
+      if additional r.1 then dependencies (r.1 == "references") r.2 s.2
+      else if nested r.1 then keeps r.2 s.2
       else same r.2 s.2) (fields a) visible (List.Subset.refl _)
   | _,_ => same old current
 termination_by sizeOf old
@@ -198,11 +209,13 @@ decreasing_by
   · apply field_size
     assumption
 
+end Template
+
 def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
   let field := name ++ "." ++ key
   match key with
   | "frame" | "type" | "template" | "signature" | "referencedTypes" =>
-    unless same current old || key == "template" && keepsTemplate old current do
+    unless same current old || key == "template" && Template.keeps old current do
       throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
   | "requires" => checkNeeds old current (field ++ " now needs ")
   | "ownerReads" => checkOwners old current (field ++ " no longer preserves input ")

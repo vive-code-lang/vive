@@ -303,6 +303,12 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   `Contracts.coveredBy` gives the same result for the single-grant comparison at an unreachable call with growing types.
   Dispatch beyond the written graph and the provider’s machine code remain trusted.
 - [Package signatures](../../surface/spec/SPEC.md#s-tool-002) use [`checked_report`](ViveProofs/Signatures.lean) to relate sorted query rows to public names and [defining headers](ViveProofs/Signatures/Projection.lean). The inputs are the descriptors, declarations and templates supplied to the compiler. The acceptance theorem `query_iff` requires every selected template to produce a report, even if the request selects no procedures. [`manifest`](ViveProofs/Packages/Promises.lean) characterizes replacement of saved public offers. [`successive`](ViveProofs/Packages/Promises/Successive.lean) shows when successive replacements satisfy the first commitment.
+- For a [pinned declaration](../../core/design/packages.md#pin-a-public-promise),
+  [`Template.compared`](ViveProofs/Packages/Promises/Template.lean) relates
+  the compiler's comparison to the saved names, values and order in each
+  scope. `Template.Preserved.trans` composes two such comparisons.
+  These results concern the reported dependencies. They do not establish
+  that the reader found every possible dependency.
 
 - [Structural keys](../../core/spec/SPEC.md#keys-and-ordering) use `StructuralKeys.certify files root`. [`Site.locate`](ViveProofs/Libraries/StructuralKeys/Sites.lean#L16) follows a finite execution to its declared operation. [`Query.correct`](ViveProofs/Libraries/StructuralKeys/Sites/Model.lean#L152) gives the exact successor, visible slots and memory in the source expansion and selected graph, including self-comparisons and hashing into the operand. Inputs must have their declared shape and word-sized selected owners. [`Witness.compare_equal`](ViveProofs/Libraries/StructuralKeys/Capture.lean#L105) relates ties to equal contents and equal hash inputs. [`Witness.hash_agreement`](ViveProofs/Libraries/StructuralKeys/Capture.lean#L92) connects owning and borrowing. [Example](checks/StructuralKeys.lean)
 - For an [authored library](ViveProofs/Libraries/Authored.lean), inspect the coverage report of the concrete procedure for recognized operations and assumptions.
