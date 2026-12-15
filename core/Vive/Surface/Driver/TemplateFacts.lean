@@ -2042,9 +2042,53 @@ decreasing_by exact fewerFamilies _found
 private structure Region where
   env : Source.Headers.Scope := {}
   inputs : Captured := {}
-  settings : List Nat := []
+  named : List Nat := []
+  modes : List Nat := []
+  fallback? : Option Nat := none
 
 private instance : Inhabited Region := ⟨{}⟩
+
+private def Region.specific (r : Region) := r.modes ++ r.named
+private def Region.settings (r : Region) := r.fallback?.elim r.specific (· :: r.specific)
+
+/-- A nested `places:` overrides the enclosing fallback. The named
+    settings and arithmetic mode continue to apply independently. -/
+private def Region.setDefaults (r : Region) (j : Nat) (defaults : Frame.PlaceTypes) : Region :=
+  let next := {r with env.defaults := defaults}
+  if defaults.defaultHere && !r.env.defaults.defaultHere then {next with fallback? := some j}
+  else {next with named := j :: r.named}
+
+/-- A supplied keyword can give the same words different roles.
+    A record's derive clause, for example, can name logical inputs. -/
+private def Region.headingSettings (r : Region) (path : String) (defaults : Frame.PlaceTypes)
+    (p? : Option SelectedPattern) (symbolic : Bool) (sample : Array Token) : List Nat := Id.run do
+  if p?.any (·.inherits) then return r.settings
+  let head := sample[0]!
+  let masked := symbolic && head.text == "fn" &&
+    (Frame.Logical.afterInputs? sample (Frame.Logical.argumentStart sample)).any
+      (fun pos => sample[pos]?.any (·.text == "ok"))
+  let sample := if masked then sample.set! 0 {head with text := "proc"} else sample
+  -- Ordinary inputs and exits settle inheritance before building
+  -- a frame. Let the full reader handle masks and spliced groups.
+  let direct := sample[0]!.text == "fn" && sample[2]?.any (·.text == "(") &&
+    !sample.any (fun t => t.text == ".." || t.text == "%")
+  let sample := if direct then Frame.Logical.signaturePlaces sample 2 else sample
+  let read := fun d =>
+    if direct then
+      match Frame.Logical.readPorts d {path := path,tokens := sample,pos := 3,typeParams := d.parameters} with
+      | .ok ports _ => some (ports.failure.isEmpty && !ports.outputs.head?.any (·.ty.isEmpty))
+      | .error .. => none
+    else
+      (Frame.Logical.parseTokens path none sample r.env.signatures d).toOption.map fun h =>
+        h.failure.isEmpty && !h.needsResultType
+  let roles := {defaults with defaultType := none}
+  if !r.named.isEmpty && read {roles with named := {}} == some true then
+    return r.modes
+  if r.fallback?.isNone then return r.specific
+  let keep : Bool := match read roles with
+    | some explicit => !explicit
+    | none => p?.all (fun p => p.resolved == p.written) || (read defaults).isSome
+  return if keep then r.settings else r.specific
 
 private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
@@ -2096,7 +2140,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let starts := Frame.FamilyDirective.starts row
     starts "expand" || (!f.statements && (Source.Bodies.isPlaceDeclaration row ||
       Source.Bodies.isSignatureDeclaration row || ["pub","fn","proc","asm","arithmetic","static"].any starts || deferredHead row ||
-      (headerForm? f {} (row.takeWhile (!·.isWhitespace)).toString (headerForms ++ #["pub","asm","method","static","table"] ++ productForms)).isSome))
+      (headerForm? f {} (kindWord row) (headerForms ++ #["pub","asm","method","static","table","places"] ++ productForms)).isSome))
   let products := !f.statements && f.body.any fun s => dataHead s.toSubstring.trimLeft
   -- Capture types see all syntax inputs, including those fixed by a nested call.
   let known := Thunk.mk fun _ => fixedInputs f b passed passed?.isSome
@@ -2235,7 +2279,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if let some proc := Source.RowHead.after? (Source.Headers.Head.read raw).worker "proc" then
         let tail := proc.dropWhile fun c => c.isAlphanum || c == '_'
         if (Source.RowHead.after? tail.trimLeft "in").isSome then
-          unread := j :: region.settings ++ unread
+          unread := j :: region.specific ++ unread
           continue
     let (last,written) := Frame.FamilyBody.group f.body j
     -- Adjacent identical statement calls impose the same requirements.
@@ -2251,16 +2295,53 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let original := if !interpolated then .pure ts else Thunk.mk fun _ =>
       ((lex f.file written (j+1)).toOption.map Frame.rowTemplate).getD ts
     let header : Written := ⟨written,Thunk.mk fun _ => headingText original.get⟩
+    let choose := fun (i : Nat) forms => do
+      let token ← original.get[i]?
+      let loops := headerLoops j
+      let read := fun (known : Thunk Captured) name => (headerForm? f known.get name forms loops).toList
+      (fromLoops read (.pure local_) loops (selectorName token)).head?
+    let markedSetting := fun (spelling : Written) => Id.run do
+      let keys := Thunk.mk fun _ => group.elim identity.get (·.bindings)
+      if (memberPattern? spelling keys).isSome then return true
+      -- Another input can normalize to the same constructor. Keep
+      -- the one selected here, before the checked heading loses its origin.
+      if spelling.source.contains '<' then
+        let ts := original.get
+        for n in [1:ts.size] do
+          if ts[n]!.text == "<" && keys.get.contains ts[n-1]!.text then return true
+      return false
+    let selectedKind := top && !literalKind raw bound
+    -- A colon can mark a setting or its first name. Longer groups
+    -- can introduce a product unless the keyword or loop rules it out.
+    let afterName := ts[2]?.any (·.text == ":")
+    let selectedEdit := top && afterName && ts[1]!.text != "edit" &&
+      (choose 0 #["signature"]).isSome && (choose 1 #["edit"]).isSome
+    let supplied := selectedKind && original.get[0]?.any (fun t => t.text.contains '{' || bound t.text)
+    if selectedEdit || supplied && (Frame.Logical.isDefaults ts || afterName ||
+        ((choose 0 #["places"]).isSome && (choose 0 headerForms).isNone && (choose 0 productForms).isNone)) then
+      let setting := fun kind (words : Array Token) =>
+        let words := words.modify 0 fun t => {t with text := kind}
+        if selectedEdit && kind == "signature" then words.modify 1 fun t => {t with text := "edit"} else words
+      let read : String → Option (String × Frame.PlaceTypes) := fun kind => do
+        guard ((choose 0 #[kind]).isSome)
+        let parser := if kind == "places" then Frame.Logical.placeDefaults else Frame.Logical.signatureDefaults
+        let (defaults,_) ← (Pass.finish (parser env.defaults) {path := f.file,tokens := setting kind ts}).toOption
+        return (kind,defaults)
+      if let some (kind,defaults) := read "signature" <|> read "places" then
+        let text := headingText (setting kind original.get)
+        typedPatterns := typedPatterns.insert j {resolved := text,written := header.text.get}
+        if markedSetting ⟨text,.pure text⟩ then unread := j :: unread
+        regions := regions.set! k (region.setDefaults j defaults)
+        continue
     if !f.statements && Source.Bodies.isPlaceDeclaration raw then
-      let values := Thunk.mk fun _ => group.elim identity.get (·.bindings)
-      if (memberPattern? header values).isSome then unread := j :: unread
+      if markedSetting header then unread := j :: unread
       if let .ok (defaults,_) := Pass.finish (Frame.Logical.placeDefaults env.defaults) {path := f.file,tokens := ts} then
-        regions := regions.set! k {region with env.defaults := defaults,settings := j :: region.settings}
+        regions := regions.set! k (region.setDefaults j defaults)
       else unread := j :: unread
       continue
     if !f.statements then
       if let some mode := Frame.arithmeticMode? raw then
-        regions := regions.set! k {region with env.arithmetic := mode,settings := j :: region.settings}
+        regions := regions.set! k {region with env.arithmetic := mode,modes := j :: region.modes}
         continue
     if ts[0]?.any (·.text == "expand") then
       let site := if iterations then selectors.get.at? j else group
@@ -2416,13 +2497,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         if h : target.family.definitionId ∈ available.get then guards := (← review target h) ++ guards
       continue
     let keyword := if !top then 0 else if ts[0]?.any (·.text == "asm") then 1 else Frame.Logical.nameIndex ts - 1
-    let choose := fun (i : Nat) forms => do
-      let token ← original.get[i]?
-      let loops := headerLoops j
-      let read := fun (known : Thunk Captured) name => (headerForm? f known.get name forms loops).toList
-      (fromLoops read (.pure local_) loops (selectorName token)).head?
     let openHead := top && !ts[keyword]?.any (fun t => Frame.Substitution.procedureHead t.text)
-    if top && !literalKind raw bound then
+    if selectedKind then
       let selected? := fun i => selectedPattern? f.body j i original choose bound ctx env.defaults
       let heading? := if (choose 0 #["pub"]).isSome then
         let policy := (choose 1 #["policy"]).bind fun _ => selected? 2
@@ -2469,6 +2545,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let assembly := i == 1 && head.text == "fn" && Source.Headers.assemblyPrefix ts
       let signature := head.text == "signature"
       let emitted := top && !closure && (i == 0 || public_ || assembly || modifier)
+      let lexicalHeading := ts
       let ts := if emitted && !symbolic && !assembly && !signature then (Source.Headers.coreBody? ts).elim ts (·.header ts)
         else pre ++ tail
       let found? := if groups then
@@ -2480,8 +2557,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if !symbolic && emitted && signature then
         let current : Frame.HeaderScope := ⟨env.signatures,env.defaults⟩
         if Frame.Logical.isDefaults ts then
+          if markedSetting header then unread := j :: unread
           let next := (Frame.Logical.signatureScope current f.file ts).toOption.getD current
-          regions := regions.set! k {region with env.defaults := next.defaults,settings := j :: region.settings}
+          regions := regions.set! k (region.setDefaults j next.defaults)
           continue
         let mut next := current
         if let .ok (tokens,h) := Frame.Logical.readNamed {current with defaults} f.file ts then
@@ -2501,7 +2579,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           let form := if assembly then "asm fn" else if policy then "policy " ++ head.text else head.text
           let mode := if env.arithmetic == f.arithmetic then none else some env.arithmetic.text
           modify fun r => {r with headers := r.headers.push ⟨j,form,public_,inputs,mode,h,header⟩}
-      else if emitted then unread := j :: region.settings ++ unread
+      else if emitted then
+        let settings := if region.named.isEmpty && region.fallback?.isNone then region.modes else
+          let sample := if symbolic && interpolated then pre ++ lexicalHeading.extract (i+1) lexicalHeading.size else ts
+          region.headingSettings f.file defaults typedPatterns[j]? symbolic sample
+        unread := j :: settings ++ unread
       -- A physical header can borrow storage without naming any slot types.
       if (typed || (needed && emitted && written.contains '%')) && (closure || shape.isSome) then
         let p? := shape.bind fun h => h.declaration.procedure

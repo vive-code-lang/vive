@@ -831,6 +831,14 @@ default reaches all matching names in the scope of `Size_`. If
 the family declares `type Size_{tag}`, that sibling supplies the
 type. A caller can supply the declaration keyword. The resulting type,
 frame, code family or table belongs to the instance that wrote the row.
+When a caller supplies `places` or `signature`, type arguments and fixed
+counts in that setting keep their lexical scope. Within a family body,
+the report follows the nearest `places:` default if a selected heading
+can inherit it, including for an anonymous inline result. A typed input
+or a vacant physical slot is independent of this default. A written input
+type also supersedes a named signature role, including a caller-supplied
+`edit`. Adjacent typed groups retain each lexical annotation with or
+without commas.
 A supplied `record` or `variant` keyword can introduce indented fields
 or cases, including when the caller supplies only part of the keyword.
 The `pub` before a type or worker can come from an input in the same way.

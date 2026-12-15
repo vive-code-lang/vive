@@ -33,6 +33,11 @@ def write_files(root, files=FILES):
     return root/'entry.vive'
 
 
+def review_build(source):
+    return request("api", path="entry.vive", source="pub import owner (Build)",
+                   files={"owner.vive": source})
+
+
 class ContextFormats(unittest.TestCase):
     def test_complete_source_includes_unused_private_files_and_roundtrips(self):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as restored:
@@ -401,17 +406,14 @@ pub family Build name suffix rest verb visible enter hint key
       return ok
     end
 """
-        def review(source):
-            return request("api", path="entry.vive", source="pub import owner (Build)",
-                           files={"owner.vive": source})
 
-        api = review(owner)
+        api = review_build(owner)
         packet, _, _ = owner.partition("  static for kind")
-        self.assertEqual(set(review(packet)["aliases"]), {"owner.Lane", "owner.Wide"})
+        self.assertEqual(set(review_build(packet)["aliases"]), {"owner.Lane", "owner.Wide"})
         self.assertEqual(set(api["frames"]), {"owner.Other"})
         for old, new in [("    tag", "    id"), ("red blue", "blue red"),
                          ("    3", "    4"), ("    7", "    6")]:
-            self.assertNotEqual(api["fingerprint"], review(owner.replace(old, new))["fingerprint"])
+            self.assertNotEqual(api["fingerprint"], review_build(owner.replace(old, new))["fingerprint"])
 
         # With operand "codes", State in x:State comes from the provider.
         roles = """type Size = u64
@@ -421,7 +423,7 @@ pub family Build(name, type)
   pub proc name(x:State) ok(=) err(=)
     return
 """
-        self.assertEqual(set(review(roles)["aliases"]), {"owner.Size", "owner.State"})
+        self.assertEqual(set(review_build(roles)["aliases"]), {"owner.Size", "owner.State"})
 
         worker = """pub family Build name flag kind x count
   places: word
@@ -429,7 +431,7 @@ pub family Build(name, type)
     count := 1
     return
 """
-        self.assertEqual(review(worker), review(worker.replace("count := 1", "count := 2")))
+        self.assertEqual(review_build(worker), review_build(worker.replace("count := 1", "count := 2")))
 
         slots = """type Box<T> = T
 type Lane = u8
@@ -439,8 +441,62 @@ pub family Build kind leave
       leave ok  # item:Box<Lane> stays in its slot
     end
 """
-        self.assertEqual(set(review(slots)["aliases"]), {"owner.Box", "owner.Lane"})
-        self.assertEqual(review(slots), review(slots.replace("leave ok", "leave err")))
+        self.assertEqual(set(review_build(slots)["aliases"]), {"owner.Box", "owner.Lane"})
+        self.assertEqual(review_build(slots), review_build(slots.replace("leave ok", "leave err")))
+
+    def test_selected_heading_reads_its_place_default(self):
+        def changes(heading, setting="places: ", values=("u8", "u16")):
+            def read(value):
+                owner = f"pub family Build name kind slot\n  {setting}{value}\n  pub kind name{heading}\n"
+                return review_build(owner)["fingerprint"]
+            return read(values[0]) != read(values[1])
+
+        self.assertFalse(changes("(x:word):word => x"))
+        self.assertTrue(changes("(x:word) => 0"))
+        for setting in ("signature edit: x:", "signature {slot}: x:"):
+            self.assertFalse(changes("(x:word):word => x", setting))
+            self.assertTrue(changes("(x):word => word(x)", setting))
+        self.assertFalse(changes("(item) ok(=) err(=)\n    return"))
+        self.assertTrue(changes(" x:word {slot}\n    return"))
+        # A caller choosing fn makes derive, copy and forget three untyped inputs.
+        self.assertTrue(changes(" x:word derive copy forget"))
+        self.assertTrue(changes("(x:u8):u8 => x + 1", "signature: x:u16\n  arithmetic ",
+                                ("checked", "wrapping")))
+
+    def test_selected_default_reads_a_fixed_array_count(self):
+        owner = """codes Colors = Red Blue
+pub family Build cmd
+  {cmd}: word[Colors.len]
+  pub fn worker(x) -> n:word => 0
+"""
+        grouped = owner.replace("{cmd}: word", "pl{cmd} y x:word")
+        for source in (owner, grouped):
+            api = review_build(source)
+            self.assertEqual(api["templates"]["Build"]["constants"]["Colors.len"], 2)
+
+    def test_selected_place_type_keeps_its_lexical_arguments(self):
+        owner = """type Lane = u8
+type Row<T> = T
+pub family Build setting form
+  {setting}: Row<Lane>
+  pub form worker(x) -> n:word => word(x)
+"""
+        named = owner.replace("{setting}: Row<Lane>", "{setting}: x:Row<Lane>")
+        closed = owner.replace("{setting}: Row<Lane>\n  pub",
+                               "static for cmd in [places]\n    cmd y x:Row<Lane>\n    pub")
+        quoted = named.replace("setting form", "Lane").replace("pub form", "pub fn")
+        quoted = quoted.replace("{setting}: x:Row<Lane>", "signature: x:Row<`Lane`>")
+        nested = "type Outer = u32\n" + owner.replace(
+            "  {setting}: Row<Lane>\n  pub", "  places: Outer\n  namespace\n    {setting}: Row<Lane>\n    pub")
+        # Only the inherited input takes the supplied ref constructor.
+        mixed = owner.replace("setting form", "ref=Row").replace("{setting}: Row", "places: ref")
+        mixed = mixed.replace("pub form worker(x)", "pub fn worker(x,y:&Lane)")
+        spaced = owner.replace("  {setting}: Row<Lane>\n", "").replace(
+            "worker(x)", "worker(a:Row<word> x:Lane b:word)")
+        modified = spaced.replace("worker(", "worker [{setting}](")
+        for source in (owner, named, closed, quoted, nested, mixed, spaced, modified):
+            api = review_build(source)
+            self.assertEqual(set(api["aliases"]), {"owner.Lane", "owner.Row"})
 
     def test_catalog_cells_and_array_sizes_use_their_own_scope(self):
         owner = """codes Pick2 = Size=6

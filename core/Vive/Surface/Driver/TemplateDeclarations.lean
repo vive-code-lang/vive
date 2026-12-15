@@ -431,12 +431,14 @@ private def literalHeader (text : String) :=
     let words := (Source.catalogWords row).tail
     " ".intercalate (if Source.RowHead.begins row ["pub"] then "pub" :: words else words)
 
+def kindWord (row : Substring) := (row.takeWhile fun c => !c.isWhitespace && c != ':').toString
+
 /-- An input named after a keyword can still replace it.
     Only a fixed declaration kind can hide a lexical name. -/
 def literalKind (row : Substring) (bound : String → Bool) :=
   let bare := Source.RowHead.bare row
   let fixed := fun (s : Substring) =>
-    let key := (s.takeWhile (!·.isWhitespace)).toString
+    let key := kindWord s
     !key.contains '{' && !bound key
   (row.startPos == bare.startPos || !bound "pub") && fixed bare &&
     (Source.RowHead.after? bare "static" <|> Source.RowHead.after? bare "policy" <|>
@@ -1104,12 +1106,20 @@ def patternTypes (text : String) (bindings : Frame.Substitution.Bindings) : Stri
       | .ok (.group n) => slots := n :: slots
       | _ => pure ()
   let .ok tokens := lex "" text 1 | return (declarationKey text,slots.reverse)
+  -- Skip supplied modifiers before normalizing adjacent typed groups.
+  let first := Id.run do
+    for i in [Frame.Logical.argumentStart tokens:tokens.size] do
+      let t := tokens[i]!.text
+      if t == "(" || t == ":" then return i
+    return tokens.size
+  let tokens := Frame.Logical.Direct.finish tokens first
   let mut out := slots
   let read := Frame.Logical.annotation (")" :: "!" :: "->" :: Frame.Logical.headerEnd)
   for i in [:tokens.size] do
     unless tokens[i]!.text == ":" do continue
     if let .ok (some ty,_) := Pass.finish read {path := "",tokens,pos := i} then out := ty :: out
-  return (declarationKey text,if slots.isEmpty then out.reverse else Analysis.unique out.reverse)
+  let name := if Frame.Logical.isDefaults tokens then "" else declarationKey text
+  return (name,if slots.isEmpty then out.reverse else Analysis.unique out.reverse)
 
 structure Generated where
   scopes : Scopes := {}

@@ -4277,7 +4277,11 @@ checked target in `resolved`. A declaration family reports captured `roles`
 when its file supplies a default type or names with declared types.
 Each named role records its input type, edit permission, any field selection
 and the type available to body locals, if any. For example, changing
-`places: u16` to `places: u32` widens an unannotated generated input.
+`places: u16` to `places: u32` widens an unannotated logical input.
+When a caller supplies the declaration keyword, check whether any
+of the resulting headings uses that default. An input can also
+supply the setting itself. For `{kind}: Row<Lane>` with `kind` set
+to `places`, a change to the private `Lane` can widen a generated input.
 A template’s `constants` records scalar code reads in defaults, typed
 inputs and generated code columns. Adding a private code to `Sizes`
 changes the array accepted by `data:word[Sizes.len]`. When a family

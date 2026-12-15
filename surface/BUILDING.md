@@ -653,8 +653,13 @@ check `frames` for the provider’s layout too. A worker using
 A declaration keyword can come from a loop or a family operand. If an
 operand selects `record` or `proc`, look in `patterns` for the written
 heading. Check the type and frame inventories even if operands supply
-`in`, `ok` or `err`. If a field takes its type from `places`, check that
-declaration as well. For `..Colors:Lane` check the ordered labels
+`in`, `ok` or `err`. An operand can also supply `places` or `signature`.
+For `{setting}: Row<Lane>` with `setting` set to `places`, check both
+`Row` and `Lane` if a field, logical input or result takes that default.
+An inline `pub form worker(x:word) => 0` can inherit the result type. For a
+fixed array, also check the reported count, such as `Colors.len`.
+A vacant slot in `proc name(item) ok(=) err(=)` has no type to inherit.
+For `..Colors:Lane` check the ordered labels
 from `Colors`. A variable collection keyword also keeps its indented rows.
 
 Look under `expansions` for each known nested fragment’s input modes,
