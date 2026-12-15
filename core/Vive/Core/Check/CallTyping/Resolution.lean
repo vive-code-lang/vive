@@ -91,7 +91,7 @@ private theorem arguments (ok : checkFrameArgs (.ofProc d) requested target bs x
       exact ⟨.cons (fun v h => ⟨at_ v h,byte (by change w = some v at h; simp [h])⟩) seq,
         List.forall_mem_cons.mpr ⟨here,holds⟩⟩
 
-theorem resolved (ok : resolveCall p ms (.ofProc d) req ts xs = .ok op) (positions : Order 0 xs) :
+theorem resolved (ok : resolveCall p ms (.ofProc d) req ts xs tokens = .ok op) (positions : Order 0 xs) :
     Requirements.checkArguments p.records req (req.params.zip ts) = .ok () ∧
     ∃ f us, Destination p ms req ts f us ∧ op = .call f.name us (indices xs) (projections xs) ∧
       Sequence 0 xs f.args ∧ Checks p d f us xs := by
@@ -120,7 +120,7 @@ theorem resolved (ok : resolveCall p ms (.ofProc d) req ts xs = .ok op) (positio
       obtain ⟨_,position,ok⟩ := bind_ok ok
       cases ok
       simp only [view,if_false]
-      exact ⟨⟨yes,position⟩,True.intro⟩
+      exact ⟨⟨(checkWindowArgs_iff ..).mpr ((checkWindowArgs_iff _ _ tokens).mp yes),position⟩,True.intro⟩
   exact ⟨constraints,f,us,route,checked.2,seq,common.1,common.2,check_,checked.1⟩
 
 theorem Checks.permissions (h : Checks p d f ts xs) (seq : Sequence 0 xs f.args) :

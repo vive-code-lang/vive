@@ -75,8 +75,8 @@ theorem transfer_eq (h : Similar a b) (calls : LookupEq a.program b.program (nam
   rcases a with ⟨⟨rs,procs,methods⟩,d,slots,notes⟩
   rcases b with ⟨⟨_,ds,ms⟩,_,_,_⟩
   obtain ⟨rfl,rfl,rfl,rfl⟩ := h
-  cases op <;> try rfl
-  case destination v | object v | protocol v => cases v <;> try rfl
+  cases op
+  case destination v | object v | protocol v => cases v <;> rfl
   case caseOf src label fields borrowed => cases borrowed <;> rfl
   case fillRange _ first _ _ => cases first <;> rfl
   case call n ts args windows =>
@@ -97,6 +97,7 @@ theorem transfer_eq (h : Similar a b) (calls : LookupEq a.program b.program (nam
       cases h : arg.origins
       · simp only [Prod.map,id_eq,ori,h,mutable_eq,live_eq,reads_eq,head_,windows_eq] <;> rfl
       · simp only [Prod.map,id_eq,ori,h,mutable_eq,live_eq,loan_eq valid called h] <;> rfl
+  all_goals rfl
 
 structure Compatible (p q : Program) (code : Array Instr) : Prop where
   records : p.records = q.records

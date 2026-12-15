@@ -51,7 +51,7 @@ inductive Issued (p : Program) (s : ProcedureScope) (ms : MethodLookup) (d visib
   | mk (read : s.resolveAt d.layoutSite issuer n = .ok f) (positions : Order 0 xs)
       (bounds : ∀ a ∈ xs, Bounds (Homes.cells caller) a)
       (origin : caller.origin = visible.origin) (params : caller.params = visible.params)
-      (retained : Homes.cells caller <+: frame) (resolved : resolveCall p ms (.ofProc caller) f ts xs = .ok op) :
+      (retained : Homes.cells caller <+: frame) (resolved : resolveCall p ms (.ofProc caller) f ts xs tokens = .ok op) :
       Issued p s ms d visible frame op
 
 theorem Issued.extend (h : Issued p s ms d v base op) (pref : base <+: more) : Issued p s ms d v more op := by

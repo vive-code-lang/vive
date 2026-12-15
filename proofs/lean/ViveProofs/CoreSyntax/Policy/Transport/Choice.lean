@@ -38,7 +38,7 @@ abbrev Actual := Nat × Option CallWindow
 def operation (target : Proc) (types : List Ty) (args : List Actual) : Op :=
   .call target.name types (args.map Prod.fst) (args.filterMap Prod.snd)
 
-theorem resolved (ok : resolveCall p methods (.ofProc frame) decl ts args = .ok op) :
+theorem resolved (ok : resolveCall p methods (.ofProc frame) decl ts args inputs = .ok op) :
     ∃ target types, callTarget p methods decl ts = .ok (target,types) ∧ op = operation target types args := by
   unfold resolveCall at ok
   split at ok <;> try contradiction
@@ -68,7 +68,7 @@ structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodLookup)
   bound : inv.binding.bind key (ValueInputs.bindings d) decl.args.length = .ok inputs
   wiring : Arguments.Wired p.records d ln methods decl inputs spelled inferred actuals
   selected : callTarget p methods decl inferred = .ok (target,types)
-  issued : ∃ frame, resolveCall p methods (.ofProc frame) decl inferred actuals = .ok (operation target types actuals)
+  issued : ∃ frame, resolveCall p methods (.ofProc frame) decl inferred actuals inputs = .ok (operation target types actuals)
 
 theorem Choice.typed (c : Choice p scope methods d ln inv) :
     ∃ frame args, callTypes c.decl (.ofProc frame) c.spelled args methods = .ok c.inferred := by

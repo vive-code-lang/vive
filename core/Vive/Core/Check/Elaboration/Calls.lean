@@ -192,7 +192,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodLookup) 
   let types ← callTypes callee (frames.read b) spelled (operands.map Operand.actual?) methods
   let args ← materializeArgs p.records callee name types line pc edge (!d.labels.isEmpty) b operands
   let b ← args.rebindResults tokens matchResults
-  let op ← resolveCall p methods (frames.read b) callee types args.actuals.toList
+  let op ← resolveCall p methods (frames.read b) callee types args.actuals.toList tokens
   let atCall := b.lines.size + b.before.size
   let source := {source with operands := if args.names.isEmpty then none else some args.names.toList}
   let placed := b.addLine {line with

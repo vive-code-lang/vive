@@ -267,7 +267,13 @@ for its first incompatible successor. The
 [diagnostic proof](../Vive/Core/Check/CallTyping/WindowDiagnostics.lean)
 establishes `firstConflict_eq`, which equates this result with searching
 each operand's successors in source order. `firstConflict_none_iff`
-shows that every refused sweep has a witness.
+shows that every refused sweep has a witness. The checker names the
+array or buffer supplied at the call even when a temporary descriptor
+lends its elements. For example, `frame.rows[0,2]` and `frame.rows[1,n]`
+can overlap. The [array field example](../tests/integration/source_forms/logical_calls/windows.py)
+shows the diagnostic for that edit. When one binding borrows a field and
+then its elements, a later conflicting edit names the view still held
+by that binding.
 
 For a byte window retained on a prepared call,
 [`Choice.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Arguments/Index.lean)

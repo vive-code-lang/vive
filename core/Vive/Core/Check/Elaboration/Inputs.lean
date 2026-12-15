@@ -16,13 +16,6 @@ inductive Operand where
 def Operand.actual? : Operand → Option (Nat × Option CallWindow)
   | .discard => none | .place _ i w => some (i,w)
 
-/-- Split off the final window before resolving its parent. An opening
-    bracket inside quoted bytes belongs to the payload. -/
-@[inline] def splitActual (token : String) : String × String :=
-  if token.back != ']' then (token,"") else
-    let pos := (token.revFind (· == '[')).getD token.endPos
-    (token.extract 0 pos, token.extract pos token.endPos)
-
 /-- A lexical `<` starts type arguments. After the private linker
     separator `@`, angle brackets belong to the symbol itself. -/
 def resolvedName (spec : String) : String :=

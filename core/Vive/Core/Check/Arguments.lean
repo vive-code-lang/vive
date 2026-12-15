@@ -44,23 +44,32 @@ where
         checkCallArg d indices i t
         go (if unique then seen + 1 else seen) rest
 
-private def WindowActual.spelling (d : Caller) (a : WindowActual) : String :=
-  let name := (d.slot a.slot).name
-  let word : Arg → String := fun | .lit v => toString v | .reg i => (d.slot i).name
+/-- Split off the final window before resolving its parent. An opening
+    bracket inside quoted bytes belongs to the payload. -/
+@[inline] def Check.Elaboration.splitActual (token : String) : String × String :=
+  if token.back != ']' then (token,"") else
+    let pos := (token.revFind (· == '[')).getD token.endPos
+    (token.extract 0 pos, token.extract pos token.endPos)
+
+private def WindowActual.spelling (d : Caller) (name : String) (a : WindowActual) : String :=
+  let word : Arg → String := fun | .lit v => toString v | .reg i => d.label (d.slot i).name
   match a.window with
   | none => name
   | some w => s!"{name}[{word w.start},{word w.count}]"
 
-private def duplicateMessage (d : Caller) (args : List WindowActual) : String :=
+private def duplicateMessage (d : Caller) (args : List WindowActual) (tokens : List String) : String :=
   match WindowSeparation.firstConflict args with
   | some (earlier,later) =>
     if earlier.formal.isWindow && later.formal.isWindow then
-      s!"duplicate slot in call: cannot prove {earlier.spelling d} and {later.spelling d} disjoint"
+      let source := tokens[args.findIdx (·.slot == earlier.slot)]?
+      let root := (source.map fun t => (Check.Elaboration.splitActual t).1).getD (d.slot earlier.slot).name
+      let name := d.label root
+      s!"duplicate slot in call: cannot prove {earlier.spelling d name} and {later.spelling d name} disjoint"
     else "duplicate slot in call"
   | none => "duplicate slot in call"
 
-def checkWindowArgs (d : Caller) (args : List WindowActual) : Result Unit := do
-  if (WindowSeparation.conflict args).isSome then throw (duplicateMessage d args)
+def checkWindowArgs (d : Caller) (args : List WindowActual) (tokens : List String := []) : Result Unit := do
+  if (WindowSeparation.conflict args).isSome then throw (duplicateMessage d args tokens)
   args.forM fun a => checkCallType d a.slot a.formal
 
 def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=
@@ -156,7 +165,7 @@ def Check.checkFrameArgs (d : Caller) (requested target : Proc) (bindings : List
   | _, _ => throw s!"'{target.name}' expects {target.args.length} arguments"
 
 def Check.resolveCall (p : Program) (methods : MethodLookup) (d : Caller) (requested : Proc) (types : List Ty)
-    (actuals : List (Nat × Option CallWindow)) : Result Op := do
+    (actuals : List (Nat × Option CallWindow)) (tokens : List String := []) : Result Op := do
   unless requested.params.length == types.length do throw s!"'{requested.name}' expects {requested.params.length} type arguments"
   types.forM (validType (findDecl? p.records Record.name) d.params false)
   Requirements.checkArguments p.records requested (requested.params.zip types)
@@ -169,7 +178,7 @@ def Check.resolveCall (p : Program) (methods : MethodLookup) (d : Caller) (reque
     checkCallArgs d indices (callArguments indices callee.args bindings)
   else
     checkWindowArgs d (actuals.zipWith (fun (i, w) (f : Slot) =>
-      ⟨i, f.ty.subst bindings, w⟩) callee.args)
+      ⟨i, f.ty.subst bindings, w⟩) callee.args) tokens
     checkPositionWindows callee windows
   return .call callee.name types indices windows
 

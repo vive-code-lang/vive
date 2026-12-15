@@ -26,7 +26,8 @@ theorem CallsOnly.insert (known : CallsOnly table) (call : IsCall op) : CallsOnl
     exact call
   · exact known _ item (by simpa [Std.TreeMap.getElem?_insert,same,Ne.symm same] using hit)
 
-theorem resolvedCall (run : Check.resolveCall program methods (.ofProc d) callee types args = .ok op) : IsCall op := by
+theorem resolvedCall {tokens : List String}
+    (run : Check.resolveCall program methods (.ofProc d) callee types args tokens = .ok op) : IsCall op := by
   unfold Check.resolveCall at run
   repeat' first
     | cases Except.ok.inj run; exact .call

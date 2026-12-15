@@ -16,19 +16,29 @@ def TransferScope.slotLabel (scope : TransferScope) (i : Nat) : String :=
   let slot := (scope.slot i).name
   (scope.decl.sourceSlots.lookup slot).getD slot
 
-private def TransferScope.finishLoan (scope : TransferScope) (pc holder : Nat) : String :=
-  let origin := match scope.bindingSites pc holder with
+/-- A single binding can obtain a field reference and an element loan
+    before issuing the view the caller holds. Report that last reader. -/
+private def TransferScope.finishLoan (scope : TransferScope) (states : Array SlotState)
+    (pc holder : Nat) : String := Id.run do
+  let sites := scope.bindingSites pc holder
+  let mut held := holder
+  if !sites.isEmpty then
+    for _ in [:states.size] do
+      let some next := states.findIdx? (·.retains held) | break
+      unless scope.bindingSites pc next == sites do break
+      held := next
+  let origin := match sites with
     | [] => ""
     | [site] => s!" (bound at {site})"
     | sites => s!" (possible bindings at {String.intercalate ", " sites})"
-  s!". Finish using '{scope.slotLabel holder}'{origin} before this operation"
+  return s!". Finish using '{scope.slotLabel held}'{origin} before this operation"
 
 /-- Find the first blocking loan and where it was bound. Lookup runs
     only after the indexed permission check fails. -/
 def TransferScope.blockingLoan? (scope : TransferScope) (pc : Nat) (states : Array SlotState)
     (blocks : Nat → SlotState → Bool) : Option (SlotState × String) := Id.run do
   for h : i in [:states.size] do
-    if blocks i states[i] then return some (states[i],scope.finishLoan pc i)
+    if blocks i states[i] then return some (states[i],scope.finishLoan states pc i)
   return none
 
 def TransferScope.loanNote (scope : TransferScope) (pc : Nat) (states : Array SlotState)
@@ -46,7 +56,7 @@ def checkPlaceLoan (scope : TransferScope) (pc : Nat) (ps : Places)
   if loans.overlaps ps i then
     if let some holder := states.findIdx? (fun s => s.parents.any (ps.overlaps i)) then
       let other := (states[holder]!.parents.find? (ps.overlaps i)).get!
-      throw s!"'{(scope.slot i).name}' overlaps a live loan of '{(scope.slot other).name}'{scope.finishLoan pc holder}"
+      throw s!"'{(scope.slot i).name}' overlaps a live loan of '{(scope.slot other).name}'{scope.finishLoan states pc holder}"
 
 def checkPlaceOperands (scope : TransferScope) (ps : Places) (touched : List (IR.Role × Nat)) (i : Nat) : Result Unit :=
   match touched.find? (fun (_,j) => ps.overlaps i j) with

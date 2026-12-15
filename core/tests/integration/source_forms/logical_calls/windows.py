@@ -686,6 +686,37 @@ pub fn caller(i:word):word
         assert [observe(fn, i)[0] for i in range(4)] == [99, 42, 99, 99]
         self.check_framed("sourceProgram")
 
+    def test_incoming_reference_keeps_its_lender(self):
+        self.source.write_text("""record Box key:word derive copy forget
+pub fn replace(edit current:&Box, other:&Box)
+  current = &other
+""")
+        self.assert_rejected([VIVE, "check", self.source],
+                             "borrowed parameter 'current' cannot be rebound")
+
+    def test_overlap_reports_array_field_and_count(self):
+        self.source.write_text("""record Frame rows:u8[3] derive copy forget
+fn mirror(src:bytes, edit dst:mutbytes)
+  dst[0] = src[0]
+pub fn caller(n:word)
+  frame := Frame([11, 22, 33])
+  invoke mirror(frame.rows[..2], edit frame.rows[1,n])?
+""")
+        self.assert_rejected([VIVE, "check", self.source],
+                             "cannot prove frame.rows[0,2] and frame.rows[1,n] disjoint")
+
+    def test_overlap_reports_the_view_held_on_an_indexed_field(self):
+        self.source.write_text("""record Entry cells:u16[2] derive copy forget
+pub fn held(i:word):word
+  cells:u16[2] := [1 2]
+  entry := Entry(cells)
+  rows:Entry[2] := [entry entry]
+  selected:view<u16> := rows[i].cells[..]
+  rows[0].cells[0] = 3
+  return word(selected[0])
+""")
+        self.assert_rejected([VIVE, "check", self.source], "Finish using 'selected'")
+
     def test_mixed_windows_of_an_array_field(self):
         source = """record Frame rows:u16[2] derive copy forget
 fn score(cut:word):word

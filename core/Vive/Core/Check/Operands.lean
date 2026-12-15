@@ -101,7 +101,8 @@ def float (scope : OperandScope) (name : String) : Result (Nat × IEEE.Precision
 
 def loan (scope : OperandScope) (name : String) (ty : Ty) : Result Nat := do
   let i ← scope.typed name ty
-  if i < scope.arguments && (scope.slot i).origins.isNone then throw "a borrowed parameter cannot be rebound"
+  if i < scope.arguments && (scope.slot i).origins.isNone then
+    throw s!"borrowed parameter '{name}' cannot be rebound. Return a new loan and name its possible lenders with @."
   return i
 
 def ref (scope : OperandScope) (name : String) (ty : Ty) := scope.loan name (.ref ty)
@@ -113,10 +114,12 @@ def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
   return elem
 
+def Check.Caller.label (d : Caller) (name : String) := (d.labels.lookup name).getD name
+
 /-- Check a single slot against the permission of a call formal. -/
 def Check.checkCallType (d : Caller) (i : Nat) (formal : Ty) : Result Unit :=
   let slot := d.slot i
   if formal.acceptsCallArg slot.ty then .ok ()
-  else .error (typeMismatch slot formal ((d.labels.lookup slot.name).getD slot.name))
+  else .error (typeMismatch slot formal (d.label slot.name))
 
 end Vive.Core

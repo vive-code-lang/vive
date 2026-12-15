@@ -75,8 +75,8 @@ theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat}
   simp [checkPositionWindows, Proc.projectsPosition_eq, conflict] at ok
 
 /-- A projected call must pass both the pairwise permission test and each slot's type check. -/
-theorem checkWindowArgs_iff (d : Caller) (args : List WindowActual) :
-    checkWindowArgs d args = .ok () ↔
+theorem checkWindowArgs_iff (d : Caller) (args : List WindowActual) (tokens : List String := []) :
+    checkWindowArgs d args tokens = .ok () ↔
       args.Pairwise (fun a b => a.compatible b = true) ∧
       args.forM (fun a => checkCallType d a.slot a.formal) = .ok () := by
   rw [← WindowSeparation.conflict_none_iff]
