@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Projection.Expansion
+import ViveProofs.Parser.Family.Composed.Binding
 import ViveProofs.CodeColumns.Scope.Members
 import Vive.Surface.Frame.Family.Pass
 
@@ -134,8 +135,9 @@ theorem origin (plan : Rows grouped codes path lines sites env prev margin xs ys
     obtain ⟨one,more⟩ := List.forall_mem_cons.mp valid
     rcases List.mem_append.mp hit with h|h
     · have same : ((env.plan f lines).select values.1 values.2).source?.isSome = env.source?.isSome := by
-        simp [RowSelection.select, InstanceScope.plan]
+        cases owner : env.source? <;> cases sites : f.sites <;> simp [InstanceScope.plan,owner,sites]
       rw [←same]
+      rw [←Composed.row_values (rows := lines) env f values.1 values.2] at one
       exact left one h
     · exact right more h
 

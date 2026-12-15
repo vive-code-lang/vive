@@ -84,10 +84,13 @@ def InstanceScope.input? (s : InstanceScope) (owner : RowAuthor) (lines : Array 
   -- An explicit inner key must not inherit the bare outer key’s owner.
   | none => if k.front == '{' then keys.insert k {} else keys.erase k
 
-@[specialize sites] def InstanceScope.rowKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
-    (arg? : Option String) (sites : String → Option CellSite) (terms : List (String × String)) (line : SelectorLine := none) : LocalKeys :=
-  terms.foldl (fun keys (k,v) =>
-    bindKey keys k ((sites k).bind (fun cell => s.input? file lines arg? v cell.toSite line))) s.keys
+/-- Bind each literal cell and the lexical owner of its spelling together. -/
+def InstanceScope.cellRow (s : InstanceScope) (family : Family) (file : RowAuthor) (lines : Array String)
+    (line : SelectorLine) (values : Array String) (i : Nat) : Substitution.Bindings × LocalKeys :=
+  let sites := family.origins i
+  Substitution.foldColumns family.names values (s.values,s.keys) fun (env,keys) k v =>
+    let role := (sites.get? k).bind fun cell => s.input? file lines family.argument? v cell.toSite line
+    (env.insert k v,bindKey keys k role)
 
 /-- Resolve the shared selector once. An ordinal has no site. -/
 def InstanceScope.catalogKeys (s : InstanceScope) (file : RowAuthor) (lines : Array String)
@@ -104,16 +107,17 @@ structure RowSelection where
 /-- Share the catalog bindings or the literal selector’s source positions
     across the rows. Each row supplies its own values. -/
 @[inline] def InstanceScope.plan (s : InstanceScope) (family : Family) (rows : Array String) : RowSelection :=
-  let keys : Array String → Nat → LocalKeys := match s.source?, family.sites with
-    | some (file,lines), .common site index =>
-      let inherited := s.catalogKeys file lines site index family.names
-      fun _ _ => inherited
+  let source := s.source?.map fun (file,_) => (file,rows)
+  let bind (keys : LocalKeys) (values : Array String) (_ : Nat) : InstanceScope :=
+    ⟨Substitution.addColumns s.values family.names values,keys,source⟩
+  ⟨family, match s.source?, family.sites with
+    | some (file,lines), .common site index => bind (s.catalogKeys file lines site index family.names)
     | some (file,lines), .cells _ cells _ =>
       let line := selectorLine file lines cells
-      fun values i => s.rowKeys file lines family.argument? (family.origins i).get? (Substitution.columns family.names values) line
-    | _, _ => fun _ _ => s.keys
-  let source := s.source?.map fun (file,_) => (file,rows)
-  ⟨family, fun values i => ⟨Substitution.addColumns s.values family.names values,keys values i,source⟩⟩
+      fun values i =>
+        let (env,keys) := s.cellRow family file lines line values i
+        ⟨env,keys,source⟩
+    | _, _ => bind s.keys⟩
 
 def InstanceScope.selection (s : InstanceScope) (b : StaticBlock) :=
   s.plan b.family b.body.rows

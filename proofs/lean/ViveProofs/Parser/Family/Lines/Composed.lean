@@ -13,11 +13,8 @@ open Composed (Task Piece Child all extend)
 
 private theorem added {v : Array String × Nat} (env : Environment parent.values) (values : Written v.1.toList) :
     Environment (extend b parent v).values := by
-  apply many env
-  rintro ⟨k,x⟩ mem
-  obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp (List.mem_filter.mp mem).1
-  have value := List.mem_of_getElem? (List.getElem?_zip_eq_some.mp hit).2
-  exact values x value
+  rw [extend,Vive.Surface.Frame.FamilyOutput.InstanceScope.selection,Composed.row_values]
+  exact selectedColumns _ values env
 
 def Supplies : Task → Prop
   | .copies b env vs => Written b.body.rows.toList ∧ Environment env.values ∧ ∀ v ∈ vs, Written v.1.toList

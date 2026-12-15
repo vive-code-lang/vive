@@ -2,6 +2,7 @@
 import ViveProofs.Parser.Family.Lines.Projection.Selection
 import ViveProofs.Parser.Family.Lines.Templates
 import ViveProofs.Parser.Family.Fragment.Children
+import ViveProofs.Parser.Family.Composed.Binding
 
 /-! A selected row keeps the physical line of its template. Local constants
     and static table columns cannot introduce line breaks into its operands. -/
@@ -125,7 +126,9 @@ private theorem chosen (u : Use) (available : Projection.Available u.books) (env
           apply copies
           intro row mem
           rw [Array.toList_zipIdx] at mem
-          exact ih2 f row (selectedColumns _ (good row.1 (List.fst_mem_of_mem_zipIdx mem)) valid)
+          apply ih2 f row
+          rw [Composed.row_values]
+          exact selectedColumns _ (good row.1 (List.fst_mem_of_mem_zipIdx mem)) valid
 
 theorem provided (copy : Fragment.Provided u pad out) (template_ : Written u.family.body.toList)
     (bindings : Environment u.bindings) (available : Projection.Available u.books) (padding_ : Single pad) : OutputRows out := by

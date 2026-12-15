@@ -74,14 +74,21 @@ def columns (names values : Array String) : List (String × String) :=
 abbrev addColumns (env : Bindings) (names values : Array String) :=
   env.insertMany (columns names values)
 
+/-- Bind selected values and lexical roles in the same order. -/
+@[inline] def foldColumns (names values : Array String) (init : α) (step : α → String → String → α) :=
+  Analysis.Zipped.foldlArray names values init fun acc key value =>
+    if key != "_" then step acc key value else acc
+
+theorem foldColumns_eq (names values : Array String) (init : α) (step : α → String → String → α) :
+    foldColumns names values init step = (columns names values).foldl (fun acc (k,v) => step acc k v) init := by
+  rw [columns,List.foldl_filter,foldColumns,Analysis.Zipped.foldlArray,←Array.foldl_toList,Array.toList_zip]
+
 private def fill (env : Bindings) (names values : Array String) :=
-  Analysis.Zipped.foldlArray names values env fun acc key value =>
-    if key != "_" then acc.insert key value else acc
+  foldColumns names values env (·.insert · ·)
 
 @[csimp] private theorem addColumns_eq : addColumns = fill := by
   funext env names values
-  rw [addColumns,columns,Analysis.insertMany_foldl,List.foldl_filter,fill,Analysis.Zipped.foldlArray,
-    ←Array.foldl_toList,Array.toList_zip]
+  rw [addColumns,Analysis.insertMany_foldl,fill,foldColumns_eq]
 
 def environment (names values : Array String) : Bindings :=
   addColumns {} names values
