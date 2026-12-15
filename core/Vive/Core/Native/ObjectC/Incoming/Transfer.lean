@@ -44,8 +44,8 @@ theorem opening {count : Arg} (st : State ctx p base m s c) (shape : ElementsOf 
 
 theorem selecting (st : State ctx p base m s c) (shape : ElementsOf reg ctx e t)
     (dst_ : ctx.kind dst = .incoming t true) (arg : ctx.words.arg idx = some x)
-    (ran : runOp policy s m (.borrowCell dst e.source.slot idx) = .ok out) :
-    Follows ctx p base m c (.sequence (.item dst e x y (some n))) out y n := by
+    (ran : runOp policy s m (.borrowCell dst e.source.slot idx) = .ok out) (checked : edge = some n ∨ out.ok) :
+    Follows ctx p base m c (.sequence (.item dst e x y edge)) out y n := by
   obtain ⟨j,got,tail⟩ := Result.bind_ok ran
   obtain ⟨_,live,_⟩ := Result.bind_ok tail
   obtain ⟨d,cells,source,read,view⟩ := Ready.range st.ready shape.type_ live
@@ -62,6 +62,7 @@ theorem selecting (st : State ctx p base m s c) (shape : ElementsOf reg ctx e t)
       st.store.size,Machine.Scope.named dst_]
   · rw [getElem?_neg cells j.toNat (by rw [←view.length,←UInt64.lt_iff_toNat_lt]; exact hit)] at ran
     cases ran
+    rw [checked.resolve_right (by simp [Arrays.occurrence])]
     exact ⟨c,rfl,by simp [C.Objects.Incoming.item_step shape.descriptor read pos,hit,Arrays.occurrence],st⟩
 
 theorem Item.load (leaf : Item p base m d t v) (path : Path t fields a k) :
@@ -80,11 +81,13 @@ private theorem scalar {place : PlacePath} (seen : readPlace s src place = .ok v
     runOp policy s m (.scalar dst (.project src place)) = .ok ⟨true,s.set! dst (some v),m⟩ := by
   simp [runOp,scalarResult,seen,bind,Except.bind,pure,Except.pure]
 
-theorem transfer (st : State ctx p base m s c) (rule : Rule reg ctx op y n b) (ran : runOp policy s m op = .ok out) :
+theorem transfer (st : State ctx p base m s c) (rule : Rule reg ctx op y n b) (ran : runOp policy s m op = .ok out)
+    (safe : unchecked b → out.ok) :
     Follows ctx p base m c b out y n := by
   cases rule with
   | window shape dst fst snd => exact opening st shape dst fst snd ran
-  | item shape dst idx => exact selecting st shape dst idx ran
+  | item shape dst idx edge =>
+    exact selecting st shape dst idx ran (edge.imp_right fun missed => safe (by rw [missed]; rfl))
   | @copy root t dst _ _ x place via ptr from_ path kind_ bound =>
     obtain ⟨_,raw,_⟩ := Result.bind_ok ran
     obtain ⟨_,access,_⟩ := Result.bind_ok raw

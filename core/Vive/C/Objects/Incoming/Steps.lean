@@ -52,9 +52,9 @@ theorem window_step (kind : e.count = none) (src : view s e.source.slot = some v
 
 theorem item_step (kind : e.count = none) (src : view s e.source.slot = some v)
     (idx : (Machine.env vars s base).word x = some i) :
-    localStep vars base s m (.sequence (.item dst e x y (some n))) =
-      if i < v.length then Locals.write s m dst (.descriptor (item v i e.width)) y else some ⟨n,s,m⟩ := by
-  change (Action.item dst e x y (some n)).eval vars s [] base m = _
+    localStep vars base s m (.sequence (.item dst e x y n)) =
+      if i < v.length then Locals.write s m dst (.descriptor (item v i e.width)) y else n.map fun pc => ⟨pc,s,m⟩ := by
+  change (Action.item dst e x y n).eval vars s [] base m = _
   rcases located src with loc|⟨loc,rfl⟩
   · exact Arrays.item_incoming kind loc idx
   simp [Action.eval,idx,Elements.fetch,kind,loc,Arrays.null,UInt64.lt_iff_toNat_lt]

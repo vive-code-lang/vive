@@ -160,7 +160,11 @@ def storageReport (c : Rendered.ObjectStorage.Certificate p root u symbol []) (p
 def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (public_ : Bool) :=
   managedReport family.trees true public_
 
-def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
+/-- The protected-input certificate covers one lowered worker. Calls
+    between workers use the group proof. -/
+def sliceLeaf (q : CheckedProc) (l : Native.Lowering) :=
+  q.decl.args.any (fun a => a.ty matches .slice ..) &&
+    !(l.graph.findProc? q.decl.name).any Native.ScalarC.Workers.hasCalls
 
 /-- A local loan can span calls. To check its frame, the reader
     needs the C layout of any product stored there. -/
@@ -190,8 +194,8 @@ def renderedDescriptorWorker? (g : Checked) (l : Native.Lowering) (root : String
   guard (q.decl.args.any (·.ty.isLoanDescriptor) && !(objectWork g q))
   let code ← product.get.toOption
   guard (!C.Preprocessor.Projection.sensitive code.unit)
-  if q.decl.args.any (fun s => !s.live && (s.ty matches .slice ..)) then
-    if (Rendered.ObjectInputs.inspect g l root code.unit).isOk then return incomingReport false
+  if q.decl.args.any (fun s => !s.live && (s.ty matches .slice .. | .ref ..)) then
+    if sliceLeaf q l && (Rendered.ObjectInputs.inspect g l root code.unit).isOk then return incomingReport false
     guard (q.decl.args.any (·.ty.isByteView))
   plainWorker? g l root code.unit
 
@@ -224,7 +228,7 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
       return workerReport cert.baseline mode).toOption
     return report
   let plain := Thunk.mk fun _ => plainWorker? g l root emitted.unit
-  if hasSlice q then
+  if sliceLeaf q l then
     if ordinaryMembers g.records q then
       if let some report := plain.get then return report
     if (Rendered.ObjectInputs.inspect g l root emitted.unit).isOk then return incomingReport false

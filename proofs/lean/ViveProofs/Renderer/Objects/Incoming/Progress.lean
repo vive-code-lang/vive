@@ -2,6 +2,7 @@
 import Vive.Core.Native.ObjectC.Incoming.Transfer
 import Vive.Core.Native.ObjectC.Incoming.Image
 import Vive.Core.Native.ObjectC.Partition.Transfer
+import ViveProofs.Renderer.Objects.Group.Access
 import ViveProofs.Renderer.Objects.Progress
 import ViveProofs.Renderer.Objects.Locals.Progress
 
@@ -72,10 +73,11 @@ private theorem action (typed : Core.Typing.WellTyped p root notes)
       obtain ⟨_,_,rfl,store,change,read⟩ := ObjectC.Partition.projected st.store root bound dst run
       refine ⟨_,_,run,?_,⟨act,.op trace ins run,store,Ready.put st.ready (carries change) (by rw [dst]; trivial)⟩,.refl⟩
       simp [C.Objects.Incoming.eval,read]
-  | local_ rule =>
+  | local_ rule test =>
     have ready : Objects.Locals.Ordinary op := by cases rule <;> exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
     obtain ⟨effect,run,act⟩ := localActive (m := m) im ready typed here ins
     obtain ⟨src,mem,step,match_⟩ := ObjectC.Incoming.transfer st rule run
+      (fun un => Objects.Group.borrowed trace ins run act (test un))
     rw [label] at step
     refine ⟨effect,src,run,?_,⟨act,.op trace ins run,by rw [mem]; exact match_⟩,mem.symm ▸ Confined.refl⟩
     rw [C.Objects.Incoming.eval,show im.worker.worker.vars = im.scope.vars from rfl,step,mem]

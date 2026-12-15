@@ -41,8 +41,12 @@ pub fn edge(xs:word[], i:word) -> last value:word
   item rest := slice_split_last(xs)?
   guard i < rest.len
   return item, rest[i]
+pub fn selected(xs:word[], i:word) -> item:&word
+  guard i < xs.len
+  return &xs[i]
 """)
-    prove(probe, 'split_last', 'renderedWorker')
+    for name in ('split_last', 'selected'):
+        prove(probe, name, 'renderedWorker')
     for name in ('repeat', 'mid', 'edge'):
         prove(probe, name, 'renderedWorker', 'renderedExport')
     probe.write_text("""import std.word_byte_window (word_byte_window, word_byte_window_words)

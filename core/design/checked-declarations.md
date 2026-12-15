@@ -742,7 +742,9 @@ A caller of [`slice_split_last`](../std/slice.vive) receives an element
 pointer and the remaining slice. The reader resolves each result's
 declared lender to the caller's argument slot, then checks the call,
 its result destinations and every later read. This lets a scalar
-consumer carry the interval proof across the call.
+consumer carry the interval proof across the call. A worker returning
+`&xs[i]` directly uses the same protected interval and can rely on
+an earlier check of `i < xs.len`.
 
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`
