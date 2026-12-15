@@ -6,7 +6,7 @@ import Vive.Compiler.Correspondence.Framed.Publications
     current activation at any point in a hosted execution. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
-open Frame.Order.Serial (Stack Entry Visit Joint)
+open Frame.Order.Serial (Entry Visit)
 open Core.Reference.Machine (Span)
 
 namespace Repeat
@@ -30,21 +30,15 @@ theorem Body.Properties.serial_repeat {f : Machine.Frame} {b : Body s ctx g f.pr
     (program : readProgram s f.proc.decl.origin = .ok prog)
     (typed : Indexed.Typed g policy oracle ⟨root,args,mem,state⟩)
     (prefix_ : Provider.Prefix g policy oracle root args mem state f ks current host) :
-    ∃ i entry before issued events,
-      Stack g policy oracle ⟨root,args,mem,state⟩ ⟨f.proc,entry,before,issued⟩ ks ∧
-      Joint (Frame.Expansion.source b) policy oracle ⟨f.proc,entry,before,issued⟩ i f.pc f.slots events current host ∧
+    b.AtPrefix prefix_ fun p entry visit i =>
       ∀ w ∈ prog.repeats.toList, Capture.lookup b.script w.first = .ok i →
         ∃ x at_ call n seed, Repeat.Resolved w b.script f.proc x ∧
-          Repeat.Produced (Frame.Expansion.source b) policy oracle ⟨f.proc,entry,before,issued⟩ ks
-            ⟨f.pc,f.slots,events,current,host⟩ x at_ call n seed := by
-  have width := (typed _ _ _ _ prefix_).width
-  obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix width prefix_
-  refine ⟨i,entry,before,issued,events,saved,now,?_⟩
-  intro w member key
-  obtain ⟨x,resolved,route⟩ := claims.repeats prog program w member
-  cases Except.ok.inj (key.symm.trans resolved.first)
-  obtain ⟨pc,s,m,log,k,⟨call,site⟩,pref,span,here⟩ := (route _ now.reached).reaches typed saved now
-  obtain ⟨n,v,reply⟩ := site.reply (f:=⟨f.proc,pc,s⟩) (ks:=ks) resolved (typed.current saved here.active) here.active.actual
-  exact ⟨x,⟨pc,s,log,m,host⟩,call,n,v,resolved,pref,rfl,⟨k,span⟩,here,site,reply⟩
+          Repeat.Produced p policy oracle entry ks visit x at_ call n seed :=
+  b.observe typed prefix_ fun saved now w member key => by
+    obtain ⟨x,resolved,route⟩ := claims.repeats prog program w member
+    cases Except.ok.inj (key.symm.trans resolved.first)
+    obtain ⟨pc,s,m,log,k,⟨call,site⟩,pref,span,here⟩ := (route _ now.reached).reaches typed saved now
+    obtain ⟨n,v,reply⟩ := site.reply (f:=⟨f.proc,pc,s⟩) (ks:=ks) resolved (typed.current saved here.active) here.active.actual
+    exact ⟨x,⟨pc,s,log,m,host⟩,call,n,v,resolved,pref,rfl,⟨k,span⟩,here,site,reply⟩
 
 end Vive.Compiler.Correspondence.Framed

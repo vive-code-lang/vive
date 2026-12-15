@@ -8,7 +8,7 @@ import Vive.Compiler.Correspondence.Framed.Publications
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
 open Core.Reference.Machine (Span)
-open Frame.Order.Serial (Visit Entry Stack Joint)
+open Frame.Order.Serial (Visit Entry Stack)
 
 namespace Indexed.Views
 
@@ -47,15 +47,11 @@ theorem Body.Properties.serial_view {f : Machine.Frame} {b : Body s ctx g f.proc
     (program : readProgram s f.proc.decl.origin = .ok prog)
     (typed : Indexed.Typed g policy oracle ⟨root,args,mem,state⟩)
     (prefix_ : Provider.Prefix g policy oracle root args mem state f ks current host) :
-    ∃ i entry before issued events,
-      Stack g policy oracle ⟨root,args,mem,state⟩ ⟨f.proc,entry,before,issued⟩ ks ∧
-      Joint (Frame.Expansion.source b) policy oracle ⟨f.proc,entry,before,issued⟩ i f.pc f.slots events current host ∧
+    b.AtPrefix prefix_ fun p entry visit i =>
       ∀ x ∈ prog.views.toList, Capture.lookup b.script x.ready = .ok i →
-        ∃ r, Indexed.Views.Located x (Frame.Expansion.source b) f.proc r ∧
-          Indexed.Views.Reading (Frame.Expansion.source b) r policy oracle ⟨f.proc,entry,before,issued⟩ ks
-            ⟨f.pc,f.slots,events,current,host⟩ := by
-  have width := (typed _ _ _ _ prefix_).width
-  obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix width prefix_
-  exact ⟨i,entry,before,issued,events,saved,now,fun x hx marker => (claims.projected prog program x hx).read typed saved now marker⟩
+        ∃ r, Indexed.Views.Located x p f.proc r ∧
+          Indexed.Views.Reading p r policy oracle entry ks visit :=
+  b.observe typed prefix_ fun saved now x hx marker =>
+    (claims.projected prog program x hx).read typed saved now marker
 
 end Vive.Compiler.Correspondence.Framed

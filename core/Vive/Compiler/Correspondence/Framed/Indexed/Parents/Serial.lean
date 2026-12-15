@@ -6,7 +6,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Reply
     the serial provider machine, including inside nested workers. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
-open Frame.Order.Serial (Entry Stack Visit Joint)
+open Frame.Order.Serial (Entry Stack Visit)
 
 namespace Indexed.Parents
 
@@ -47,13 +47,9 @@ theorem Body.Properties.serial_enclosing {f : Machine.Frame} {b : Body s ctx g f
     (program : readProgram s f.proc.decl.origin = .ok prog)
     (typed : Indexed.Typed g policy oracle ⟨root,args,mem,state⟩)
     (prefix_ : Provider.Prefix g policy oracle root args mem state f ks current host) :
-    ∃ i entry before issued events,
-      Stack g policy oracle ⟨root,args,mem,state⟩ ⟨f.proc,entry,before,issued⟩ ks ∧
-      Joint (Frame.Expansion.source b) policy oracle ⟨f.proc,entry,before,issued⟩ i f.pc f.slots events current host ∧
-      Indexed.Parents.Observations prog (Frame.Expansion.source b) policy oracle
-        ⟨f.proc,entry,before,issued⟩ ks ⟨f.pc,f.slots,events,current,host⟩ i := by
-  have width := (typed _ _ _ _ prefix_).width
-  obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix width prefix_
-  exact ⟨i,entry,before,issued,events,saved,now,(claims.enclosing prog program).observations (claims.lookup prog program) typed saved now⟩
+    b.AtPrefix prefix_ fun p entry visit i =>
+      Indexed.Parents.Observations prog p policy oracle entry ks visit i :=
+  b.observe typed prefix_ fun saved now =>
+    (claims.enclosing prog program).observations (claims.lookup prog program) typed saved now
 
 end Vive.Compiler.Correspondence.Framed

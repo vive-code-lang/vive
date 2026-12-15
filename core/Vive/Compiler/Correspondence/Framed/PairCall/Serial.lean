@@ -9,7 +9,7 @@ import Vive.Compiler.Correspondence.Framed.Publications
     the handler's behavior on the requested child windows and state. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference FrameOccupancy
-open Frame.Order.Serial (Stack Entry Visit Joint)
+open Frame.Order.Serial (Stack Entry Visit)
 open Core.Reference.Machine (Span)
 namespace PairCall
 open EditCall (Roles frameOf advance)
@@ -75,26 +75,22 @@ theorem Body.Properties.serial_callbacks {f : Machine.Frame} {b : Body s ctx g f
     (inputs : Composition.Inputs g.records root.decl args)
     (supply : Provider.Supplies g oracle (Composition.Supply g.records))
     (prefix_ : Provider.Prefix g policy oracle root args mem state f ks current host) :
-    ∃ i slots before issued events,
-      let entry := Entry.mk f.proc slots before issued
-      let visit := Visit.mk f.pc f.slots events current host
-      let source := Frame.Expansion.source b
-      Stack g policy oracle ⟨root,args,mem,state⟩ entry ks ∧ visit.here source policy oracle entry i ∧
+    b.AtPrefix prefix_ fun p entry visit i =>
       (∀ w ∈ prog.editors.toList, (w.opening b.script).map (·.key) = .ok i →
-        ∃ r, EditCall.Resolved s w b.script f.proc r ∧ Nonempty (EditCall.Arrival source policy oracle entry ks visit w r)) ∧
+        ∃ r, EditCall.Resolved s w b.script f.proc r ∧ Nonempty (EditCall.Arrival p policy oracle entry ks visit w r)) ∧
       (∀ w ∈ prog.pairs.toList, (w.call.opening b.script).map (·.key) = .ok i →
-        ∃ r, PairCall.Resolved s w b.script f.proc r ∧ Nonempty (PairCall.Arrival source policy oracle entry ks visit w r)) := by
-  obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix (typed _ _ _ _ prefix_).width prefix_
-  refine ⟨i,entry,before,issued,events,saved,now,?_,?_⟩
-  · intro w member key
-    obtain ⟨r,resolved,route⟩ := claims.callbacks prog program w member
-    rw [resolved.key] at key
-    cases Except.ok.inj key
-    exact ⟨r,resolved,EditCall.arrives typed frames selected inputs supply saved now resolved (route _ now.reached)⟩
-  · intro w member key
-    obtain ⟨r,resolved,route⟩ := claims.pairs prog program w member
-    rw [resolved.key] at key
-    cases Except.ok.inj key
-    exact ⟨r,resolved,PairCall.arrives typed frames selected inputs supply saved now resolved (route _ now.reached)⟩
+        ∃ r, PairCall.Resolved s w b.script f.proc r ∧ Nonempty (PairCall.Arrival p policy oracle entry ks visit w r)) :=
+  b.observe typed prefix_ fun saved now => by
+    constructor
+    · intro w member key
+      obtain ⟨r,resolved,route⟩ := claims.callbacks prog program w member
+      rw [resolved.key] at key
+      cases Except.ok.inj key
+      exact ⟨r,resolved,EditCall.arrives typed frames selected inputs supply saved now resolved (route _ now.reached)⟩
+    · intro w member key
+      obtain ⟨r,resolved,route⟩ := claims.pairs prog program w member
+      rw [resolved.key] at key
+      cases Except.ok.inj key
+      exact ⟨r,resolved,PairCall.arrives typed frames selected inputs supply saved now resolved (route _ now.reached)⟩
 
 end Vive.Compiler.Correspondence.Framed

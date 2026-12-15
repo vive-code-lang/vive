@@ -10,7 +10,7 @@ open Core Reference
 open Interleaving (valid)
 open FrameOccupancy
 open Frame.Order (Visit)
-open Frame.Order.Serial (Joint Stack)
+open Frame.Order.Serial (Joint)
 variable {shape : ObjectShape}
 
 local instance : ByteOrigin.Measure := ByteOrigin.Measure.bytes
@@ -71,28 +71,24 @@ theorem Body.Properties.serial_store {f : Machine.Frame} {b : Body s ctx g f.pro
     (program : readProgram s f.proc.decl.origin = .ok prog)
     (objects : ObjectCodec.Plan g) (types : Indexed.Typed g policy oracle ⟨root,args,mem,state⟩)
     (prefix_ : Provider.Prefix g policy oracle root args mem state f ks current host) :
-    ∃ i entry before issued events,
-      Stack g policy oracle ⟨root,args,mem,state⟩ ⟨f.proc,entry,before,issued⟩ ks ∧
-      Joint (Frame.Expansion.source b) policy oracle ⟨f.proc,entry,before,issued⟩ i f.pc f.slots events current host ∧
+    b.AtPrefix prefix_ fun p entry visit i =>
       ∀ store ∈ prog.stores.toList, store.kind = "view" → Capture.lookup b.script store.rhsReady = .ok i →
         ∃ steps pc slots m log a first rest r seen,
-          events <+: log ∧
+          visit.events <+: log ∧
           Machine.Span g policy steps (.next f ks current) (.next ⟨f.proc,pc,slots⟩ ks m) ∧
-          Joint (Frame.Expansion.source b) policy oracle ⟨f.proc,entry,before,issued⟩ i pc slots log m host ∧
-          Indexed.Views.Ready store (Frame.Expansion.source b) f.proc pc policy (entrySlots f.proc entry) slots log a first rest r seen ∧
-          Indexed.Views.StoreEffect g f.proc policy pc slots m a first rest r seen := by
-  obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix (types _ _ _ _ prefix_).width prefix_
-  refine ⟨i,entry,before,issued,events,saved,now,?_⟩
-  intro store member kind_ marker
-  obtain ⟨a,prepared,code,_⟩ := claims.stores prog program store member
-  obtain ⟨first,rest,r,indices,origin,sites⟩ := code kind_
-  cases Except.ok.inj (marker.symm.trans prepared.2.2.1)
-  obtain ⟨pc,slots,m,log,n,at_,pref,span,here⟩ := (sites _ now.reached).reaches types saved now
-  have holds := types.current saved here.active
-  have actual := here.active.actual
-  have size := actual.size.symm.trans holds.width
-  obtain ⟨seen,staged⟩ := prepared.staged size here.lexical
-  have ready := Indexed.Views.Ready.mk prepared indices ⟨_,size,actual.visit⟩ holds.width staged origin at_
-  exact ⟨n,pc,slots,m,log,a,first,rest,r,seen,pref,span,here,ready,ready.effect objects holds⟩
+          Joint p policy oracle entry i pc slots log m host ∧
+          Indexed.Views.Ready store p f.proc pc policy (entrySlots f.proc entry.args) slots log a first rest r seen ∧
+          Indexed.Views.StoreEffect g f.proc policy pc slots m a first rest r seen :=
+  b.observe types prefix_ fun saved now store member kind_ marker => by
+    obtain ⟨a,prepared,code,_⟩ := claims.stores prog program store member
+    obtain ⟨first,rest,r,indices,origin,sites⟩ := code kind_
+    cases Except.ok.inj (marker.symm.trans prepared.2.2.1)
+    obtain ⟨pc,slots,m,log,n,at_,pref,span,here⟩ := (sites _ now.reached).reaches types saved now
+    have holds := types.current saved here.active
+    have actual := here.active.actual
+    have size := actual.size.symm.trans holds.width
+    obtain ⟨seen,staged⟩ := prepared.staged size here.lexical
+    have ready := Indexed.Views.Ready.mk prepared indices ⟨_,size,actual.visit⟩ holds.width staged origin at_
+    exact ⟨n,pc,slots,m,log,a,first,rest,r,seen,pref,span,here,ready,ready.effect objects holds⟩
 
 end Vive.Compiler.Correspondence.Framed

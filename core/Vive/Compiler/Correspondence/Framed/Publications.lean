@@ -200,5 +200,32 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
       }⟩
     else throw "tuple destinations differ from the declared results"
 
+open Frame.Order.Serial (Entry Visit Stack)
+
+variable {f : Machine.Frame} {oracle : Provider.Oracle σ}
+
+/-- A serial prefix reaches one lexical position in a saved activation.
+    All observations of that position use the same event history. -/
+abbrev AtPrefix (body : Body src ctx g f.proc) (_ : Provider.Prefix g policy oracle root args mem state f ks current host)
+    (claim : Frame.Order.Program → Entry σ → Visit σ → Nat → Prop) :=
+  ∃ i slots before issued events,
+    let entry := Entry.mk f.proc slots before issued
+    let visit := Visit.mk f.pc f.slots events current host
+    let source := Frame.Expansion.source body
+    Stack g policy oracle ⟨root,args,mem,state⟩ entry ks ∧ visit.here source policy oracle entry i ∧
+      claim source entry visit i
+
+theorem observe (body : Body src ctx g f.proc) (typed : Indexed.Typed g policy oracle ⟨root,args,mem,state⟩)
+    (prefix_ : Provider.Prefix g policy oracle root args mem state f ks current host)
+    (at_ : ∀ {i slots before issued events},
+      let entry := Entry.mk f.proc slots before issued
+      let visit := Visit.mk f.pc f.slots events current host
+      let source := Frame.Expansion.source body
+      Stack g policy oracle ⟨root,args,mem,state⟩ entry ks → visit.here source policy oracle entry i →
+        claim source entry visit i) :
+    AtPrefix body prefix_ claim := by
+  obtain ⟨_,_,_,_,i,saved,now⟩ := body.ordered.joint_prefix (typed _ _ _ _ prefix_).width prefix_
+  exact ⟨i,_,_,_,_,saved,now,at_ saved now⟩
+
 end Body
 end Vive.Compiler.Correspondence.Framed
