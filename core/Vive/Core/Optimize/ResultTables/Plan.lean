@@ -7,13 +7,15 @@ import Vive.Core.Optimize.ResultTables.Widths
     continuation or return the same status. -/
 namespace Vive.Core.ResultTables
 
-inductive Exit where
-  | next (pc : Nat)
-  | ret (ok : Bool)
-  deriving BEq
+inductive Stop (q : CheckedProc) : Nat → Nat → Prop where
+  | same : Stop q dest dest
+  | ret (a : q.code[pc]? = some (.ret ok)) (b : q.code[dest]? = some (.ret ok)) : Stop q pc dest
 
-def exit (q : CheckedProc) (pc : Nat) :=
-  if let some (.ret ok) := q.code[pc]? then Exit.ret ok else .next pc
+def stop? (q : CheckedProc) (pc dest : Nat) : Option (PLift (Stop q pc dest)) :=
+  if same : pc = dest then some ⟨by subst pc; exact .same⟩ else
+  match a : q.code[pc]?, b : q.code[dest]? with
+  | some (.ret x),some (.ret y) => if h : x = y then some ⟨.ret a (h ▸ b)⟩ else none
+  | _,_ => none
 
 abbrev Writes := List (Nat × UInt64)
 
@@ -42,66 +44,39 @@ structure Entry where
   miss : Nat
   deriving Inhabited
 
-private inductive Access where
-  | single
-  | terminal (finish : Nat) (write : Writes)
-  | shared
-  deriving Inhabited
-
-/-- Several keys may choose exactly the same terminal assignment.
-    Intern that complete result once. A longer shared body stays at
-    its original label. -/
-private def access (q : CheckedProc) : Array Access :=
-  q.incomingCounts.mapIdx fun pc count =>
-    if count == 1 then .single else
-    match q.code[pc]! with
-    | .step (.set dst (.lit value)) next _ =>
-      if q.code[next]? matches some (.ret _) then .terminal next [(dst,value)] else .shared
-    | _ => .shared
-
-private def follow (q : CheckedProc) (kind : Array Access) (writes : Bool) (pc : Nat) (acc : Writes) :
+/-- Follow a private path. Several keys can share one terminal write,
+    but longer shared tails must stay at their original labels. -/
+private def follow (q : CheckedProc) (edges : Array Nat) (writes : Bool) (pc : Nat) (acc : Writes) :
     Nat → Nat × Writes
   | 0 => (pc,acc.reverse)
   | n+1 =>
-    match kind[pc]! with
-    | .terminal next last => if writes && acc.isEmpty then (next,last) else (pc,acc.reverse)
-    | .shared => (pc,acc.reverse)
-    | .single =>
-      match q.code[pc]? with
-      | some (.jump next) => follow q kind writes next acc n
-      | some (.step (.set dst (.lit v)) next _) =>
-        if writes then follow q kind writes next ((dst,v)::acc) n else (pc,acc.reverse)
-      | _ => (pc,acc.reverse)
+    match q.code[pc]? with
+    | some (.jump next) =>
+      if edges[pc]! == 1 then follow q edges writes next acc n else (pc,acc.reverse)
+    | some (.step (.set dst (.lit v)) next _) =>
+      if writes && (edges[pc]! == 1 || acc.isEmpty && (q.code[next]? matches some (.ret _))) then
+        follow q edges writes next ((dst,v)::acc) n else (pc,acc.reverse)
+    | _ => (pc,acc.reverse)
 
-private def entry? (q : CheckedProc) (kind : Array Access) (pc : Nat) : Option Entry := do
+private def entry? (q : CheckedProc) (edges : Array Nat) (pc : Nat) : Option Entry := do
   let t ← test? q pc
-  let (hit,writes) := follow q kind true t.yes [] q.code.size
+  let (hit,writes) := follow q edges true t.yes [] q.code.size
   guard (!writes.isEmpty)
-  let (miss,_) := follow q kind false t.no [] q.code.size
+  let (miss,_) := follow q edges false t.no [] q.code.size
   return ⟨t.slot,t.key,writes,hit,miss⟩
 
 private def agrees (q : CheckedProc) (r s : Entry) :=
-  r.slot == s.slot && exit q r.hit == exit q s.hit && r.writes.map Prod.fst == s.writes.map Prod.fst
-
-private def collect (entries : Array (Option Entry)) (inside : Array Bool) (pc : Nat) (acc : List Entry) :
-    Nat → List Entry
-  | 0 => acc.reverse
-  | n+1 =>
-    match entries[pc]! with
-    | none => acc.reverse
-    | some row =>
-      let more := row :: acc
-      if inside[row.miss]! then collect entries inside row.miss more n else more.reverse
+  r.slot == s.slot && (inline (stop? q r.hit s.hit)).isSome && r.writes.isEqv s.writes (fun x y => x.1 == y.1)
 
 structure Run where
   pc : Nat
   entries : Array Entry
   otherwise? : Option Writes
 
-private def literalDefault? (q : CheckedProc) (kind : Array Access) (entries : Array Entry) : Option Writes := do
+private def literalDefault? (q : CheckedProc) (edges : Array Nat) (entries : Array Entry) : Option Writes := do
   let first := entries[0]!
-  guard (exit q first.hit == .ret true)
-  let (hit,writes) := follow q kind true entries.back!.miss [] q.code.size
+  guard (q.code[first.hit]? matches some (.ret true))
+  let (hit,writes) := follow q edges true entries.back!.miss [] q.code.size
   guard (agrees q first {first with hit,writes})
   return writes
 
@@ -113,23 +88,27 @@ def runs (q : CheckedProc) : Array Run := Id.run do
   if q.code.size < minimumArms then return #[]
   let mut sites := #[]
   for pc in [:q.code.size] do
-    if (test? q pc).isSome then sites := sites.push pc
+    if (inline (test? q pc)).isSome then sites := sites.push pc
   if sites.size < minimumArms then return #[]
-  let kind := access q
+  let edges := q.incomingCounts
   let mut entries := Array.replicate q.code.size none
-  for pc in sites do entries := entries.set! pc (entry? q kind pc)
+  for pc in sites do entries := entries.set! pc (entry? q edges pc)
   let mut inside := Array.replicate q.code.size false
   for pc in sites do
     let some row := entries[pc]! | continue
-    if (kind[row.miss]! matches .single) && entries[row.miss]!.any (agrees q row) then
+    if edges[row.miss]! == 1 && entries[row.miss]!.any (agrees q row) then
       inside := inside.set! row.miss true
   let mut out := #[]
   for pc in sites do
     if inside[pc]! then continue
-    let items := collect entries inside pc [] q.code.size
-    if items.length ≥ minimumArms then
-      let arms := items.toArray
-      out := out.push ⟨pc,arms,literalDefault? q kind arms⟩
+    let mut next := pc
+    let mut arms := #[]
+    for _ in [:q.code.size] do
+      let some row := entries[next]! | break
+      arms := arms.push row
+      next := row.miss
+      if !inside[next]! then break
+    if arms.size ≥ minimumArms then out := out.push ⟨pc,arms,literalDefault? q edges arms⟩
   return out
 
 structure Field where

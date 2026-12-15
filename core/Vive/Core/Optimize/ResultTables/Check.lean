@@ -42,16 +42,6 @@ private theorem outside (p : Plan) (key : UInt64) (bad : ¬ (key-p.base).toNat <
   · simp [Plan.value,getElem?_neg p.data.words (key-p.base).toNat bad]
   · simp [Nat.min_eq_right le]
 
-inductive Stop (q : CheckedProc) : Nat → Nat → Prop where
-  | same : Stop q dest dest
-  | ret (a : q.code[pc]? = some (.ret ok)) (b : q.code[dest]? = some (.ret ok)) : Stop q pc dest
-
-def stop? (q : CheckedProc) (pc dest : Nat) : Option (PLift (Stop q pc dest)) :=
-  if same : pc = dest then some ⟨by subst pc; exact .same⟩ else
-  match a : q.code[pc]?, b : q.code[dest]? with
-  | some (.ret x),some (.ret y) => if h : x = y then some ⟨.ret a (h ▸ b)⟩ else none
-  | _,_ => none
-
 abbrev Finish := Nat → Nat → Prop
 abbrev Find (ends : Finish) := (pc dest : Nat) → Option (PLift (ends pc dest))
 
