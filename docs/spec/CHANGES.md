@@ -4,6 +4,12 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 504 / contract 516 — Worker window grants and scheduler projections
+
+For VC-005 and VC-008, shared readers may start at the same cut and request different lengths. The parent checks every range before dispatch. If a range check fails, the parent refuses without starting any workers. The [scope’s `else`](../../surface/tests/concurrency/scopes/partition.vive) handles denial at launch.
+
+Lean clients of `Frame.WordGraph.view` must pair each procedure index with its `CheckedProc`, including its code. When a whole-frame call forwards distinct success and refusal rows, the scheduler projection checks the transfer against that code. If the rows agree, it retains the ordinary call so either outcome can map to success. This lookup change leaves Vive source and execution unchanged.
+
 ## Draft 503 / contract 515 — Lexical numeric conversions and selected method checks
 
 Under VC-001 and VC-012, a numeric type parameter `T` binds the conversion `T(n)` even when a worker named `T` is in scope. Quoting `T` still selects the conversion. Use the qualified worker name or an explicit `invoke` to call the worker. Pass the type as a syntax input to a fragment that should convert to the caller’s type. If a family declares a type parameter with the same name as a supplied call target, the supplied name resolves where the caller wrote it. To convert to the family’s type, write the conversion in its body.
@@ -11378,3 +11384,5 @@ Interface review at `06dc3b8f27655862dbe3c5eb892a5ecbbf5e6408`: Reviewed public 
 Interface review at `c8026d68940a3a2c01308b0aa057014fb6a4d7f0`: Reviewed checked draft arithmetic, constructor and worker migration, selected word widths, ordered loops and scoped object proofs.
 
 Interface review at `b33b47397a07d53e31179c31708484481d941611`: Reviewed lexical type parameters, draft worker migration, selected method and template checks, word and byte entry proofs, ordered storage and 1.x clients.
+
+Interface review at `ff753229118b02d6e14104a76c1bd901b777bbc7`: Reviewed window grants before dispatch, whole-frame scheduler lookup, task protocol profiles, shared tables and lexical target resolution.
