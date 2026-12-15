@@ -7,12 +7,12 @@ import Vive.Core.Tabulate
 namespace Vive.Core.Native
 
 def Lowering.definitions (l : Lowering) (inlineRoot : Option InlineRoot := none)
-    (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
-    (wrappers : List String := []) (direct : String → Bool := fun _ => false)
+    (tables : PreparedTables := .empty) (wrappers : List String := [])
+    (direct : String → Bool := fun _ => false)
     (inlineWorkers : Std.HashSet String := {})
     (tableReads : TableReads := {}) (providers : List LinkedWorker := [])
     (frames : BoundWorker.Frames := {}) : Result (List String) :=
-  let plan := l.planWorkers (tables.words l.graph) prepared
+  let plan := l.planWorkers (tables.read l.graph)
   WorkerBody.render plan inlineRoot (Scan.kernelDefinitions l.toModule) wrappers direct
     (plan.requestedInlines inlineWorkers) tableReads providers frames
 
@@ -21,18 +21,18 @@ def Lowering.wordHelpers (l : Lowering) : List String :=
     l.lanes.map fun (op,width) => C.laneHelper l.helperPrefix op width
 
 def Lowering.renderWithTypes (l : Lowering) (inlineRoot : Option InlineRoot := none)
-    (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
-    (wrappers : List String := []) (boundary : List Ty := [])
+    (tables : PreparedTables := .empty) (wrappers : List String := [])
+    (boundary : List Ty := [])
     (providerIncludes : List String := []) (inlineWorkers : Std.HashSet String := {})
     (locate := true) (tableReads : TableReads := {}) : Result (C.TranslationUnit × List TypeExtent) := do
   let (types,extents) ← l.layout.emitWithTypes l.graph boundary providerIncludes locate
-  let defs ← l.definitions inlineRoot tables prepared wrappers (inlineWorkers := inlineWorkers) (tableReads := tableReads)
+  let defs ← l.definitions inlineRoot tables wrappers (inlineWorkers := inlineWorkers) (tableReads := tableReads)
   return (⟨types :: l.wordHelpers,defs⟩,extents)
 
 def Lowering.render (l : Lowering) (inlineRoot : Option InlineRoot := none)
-    (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none)
-    (wrappers : List String := []) (boundary : List Ty := [])
+    (tables : PreparedTables := .empty) (wrappers : List String := [])
+    (boundary : List Ty := [])
     (providerIncludes : List String := []) (inlineWorkers : Std.HashSet String := {}) : Result C.TranslationUnit :=
-  Prod.fst <$> l.renderWithTypes inlineRoot tables prepared wrappers boundary providerIncludes inlineWorkers false
+  Prod.fst <$> l.renderWithTypes inlineRoot tables wrappers boundary providerIncludes inlineWorkers false
 
 end Vive.Core.Native

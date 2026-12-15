@@ -82,7 +82,7 @@ private theorem absent_resident (e : Emitter) (h : e.graph.residentEdits.lookup 
   cases e.banked <;> rfl
 
 private theorem instructions {l : Lowering} {w : WorkerPlan}
-    (member : w ∈ (l.planWorkers words kernels).workers)
+    (member : w ∈ (l.planWorkers words).workers)
     (route : Ordinary l w.proc) {j : Nat} (here : w.proc.decl.locals[j]? = some slot)
     (done : ({w with literalBytes := extra} : WorkerPlan).emit table sig sites = .ok text) :
     Diagnostics.Debug.Definition.Instructions {w with literalBytes := extra} table sites text := by
@@ -117,12 +117,12 @@ theorem Initializers.larger (ins : Initializers orig w text) (whole : Includes t
     locals of the input procedure, including context clones. -/
 theorem definitions {l : Lowering} {tables : PreparedTables}
     (prep : Lowering.prepare g rootName stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (made : l.definitions root tables kernels wrappers = .ok defs)
+    (made : l.definitions root tables wrappers = .ok defs)
     (kept : q ∈ l.graph.procs) (route : Ordinary l q) :
     ∃ p ∈ g.procs, q.decl = {p.decl with name := q.decl.name} ∧
-      ∃ w ∈ (l.planWorkers (tables.words l.graph) kernels).workers, w.proc = q ∧
+      ∃ w ∈ (l.planWorkers (tables.read l.graph)).workers, w.proc = q ∧
         w.bodies ≠ [] ∧ ∃ text ∈ defs, Initializers p w text := by
-  obtain ⟨w,member,rfl,_⟩ := Renderer.Selection.covered (words := tables.words l.graph) (kernels := kernels) prep kept
+  obtain ⟨w,member,rfl,_⟩ := Renderer.Selection.covered (words := tables.read l.graph) prep kept
   obtain ⟨p,orig,decl⟩ := Diagnostics.Debug.Optimization.source prep member
   obtain ⟨extra,sig,sites,_,text,_,_,emit,has,incl⟩ := Diagnostics.Debug.Unit.definition member route.1 made
   refine ⟨p,orig,decl,w,member,rfl,Renderer.Selection.available member,text,has,?_⟩
@@ -136,10 +136,10 @@ theorem definitions {l : Lowering} {tables : PreparedTables}
 
 theorem compiled {l : Lowering} {tables : PreparedTables}
     (prep : Lowering.prepare g rootName stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (made : l.render root tables kernels wrappers = .ok unit)
+    (made : l.render root tables wrappers = .ok unit)
     (kept : q ∈ l.graph.procs) (route : Ordinary l q) :
     ∃ p ∈ g.procs, q.decl = {p.decl with name := q.decl.name} ∧
-      ∃ w ∈ (l.planWorkers (tables.words l.graph) kernels).workers, w.proc = q ∧
+      ∃ w ∈ (l.planWorkers (tables.read l.graph)).workers, w.proc = q ∧
         w.bodies ≠ [] ∧ Initializers p w unit.render := by
   have rendered := Exports.rendered_defs l made
   obtain ⟨p,orig,decl,w,member,same,live,txt,found,init⟩ := definitions prep rendered kept route

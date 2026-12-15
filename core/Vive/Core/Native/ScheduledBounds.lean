@@ -99,7 +99,7 @@ theorem at_visit
     (found : l.graph.findProc? entry = some top) (size : args.size = top.decl.args.length)
     (live : Hosted.Visits input l.graph members exec top args task)
     (active : Hosted.focus route task = some a)
-    (w : WorkerPlan) (selected : w ∈ (l.planWorkers reader_ kernels).workers)
+    (w : WorkerPlan) (selected : w ∈ (l.planWorkers reader_).workers)
     (body : w.proc = a.frame.proc) :
     ∃ start, Provider.Arrival l.graph exec (supply l) top (entrySlots top args) w.proc start ∧
       Provider.History l.graph exec (supply l) w.proc start a.frame.pc a.frame.slots ∧

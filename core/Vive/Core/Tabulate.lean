@@ -64,16 +64,17 @@ def tabulateWords (p : Checked) (name : String) (count bits : Nat) : Result (Arr
   for i in [:count] do values ← appendResult values (← row i)
   return values
 
-/-- One source batch retains these lazy values across its independently specialized roots. -/
+/-- Select the initializer for a concrete worker in the requesting graph. -/
 structure PreparedTables where
   private mk ::
-  private entries : Std.HashMap (String × String) (Option (Thunk (Option (Result (Array UInt64)))))
-  private source? : Option (Thunk Checked)
+  read : Checked → TableReader
 
-def PreparedTables.empty : PreparedTables := ⟨{},none⟩
+def PreparedTables.empty : PreparedTables :=
+  ⟨fun p name spec => TableRows.ofWords <$> tabulateWords p name spec.count (spec.width.getD .u64).bits⟩
 
 /-- A package has concrete worker names and a separate initializer graph. -/
-def PreparedTables.forWorkers (source : Thunk Checked) : PreparedTables := ⟨{},some source⟩
+def PreparedTables.forWorkers (source : Thunk Checked) : PreparedTables :=
+  ⟨fun _ name spec => empty.read source.get name spec⟩
 
 /-- On a checked leaf these steps cannot mention a specialized procedure name.
     Other operations run on slots and memory without access to the frame's name. -/
@@ -82,9 +83,9 @@ def TableSpec.nameIndependentStep : Instr → Bool
   | .jump _ | .ret _ | .step _ .. => true
 
 private def sharedTableResult (source : Checked) (name : String) (spec : TableSpec) :
-    Option (Result (Array UInt64)) := do
+    Option (Result TableRows) := do
   let program ← (source.reachable name).toOption
-  let result := tabulateWords program name spec.count (spec.width.getD .u64).bits
+  let result := PreparedTables.empty.read program name spec
   if result.isOk then return result
   let proc ← program.findProc? name
   guard (!spec.sourceName.isEmpty && !spec.location.isEmpty && proc.code.all TableSpec.nameIndependentStep)
@@ -96,38 +97,19 @@ private def sharedTableResult (source : Checked) (name : String) (spec : TableSp
     independent of the requesting root. -/
 def PreparedTables.forExports (source : Checked) (shared : Bool) : PreparedTables := Id.run do
   unless shared do return .empty
-  let mut entries := empty.entries
+  let mut entries : Std.HashMap (String × String) (Thunk (Option (Result TableRows))) := {}
   for proc in source.procs do
     let some spec := proc.decl.tabulate | continue
     -- These two fields survive private renaming. Constructed declarations can
     -- reuse both, in which case neither initializer is shared.
     let key := (spec.location, spec.sourceName)
-    if entries.contains key then
-      entries := entries.insert key none
-    else
-      let values := Thunk.mk fun _ => sharedTableResult source proc.decl.name spec
-      entries := entries.insert key (some values)
-  return ⟨entries,none⟩
-
-def PreparedTables.words (tables : PreparedTables) (p : Checked) : TableReader := fun name spec => do
-  if let some (some values) := tables.entries[(spec.location, spec.sourceName)]? then
-    if let some result := values.get then return ← result
-  -- Calls and explicit faults can name the caller's actual specialization.
-  tabulateWords (tables.source?.elim p (·.get)) name spec.count (spec.width.getD .u64).bits
-
-structure TableResults (α : Type) where
-  private entries : Thunk (Std.HashMap (String × String) (Thunk (Option α)))
-
-/-- Share a derived value only when the batch has a successful, unambiguous
-    initializer. A missing result leaves the specialization's diagnostics intact. -/
-def PreparedTables.mapSuccess (tables : PreparedTables) (f : Array UInt64 → α) : TableResults α :=
-  ⟨Thunk.mk fun _ => tables.entries.filterMap fun _ entry => do
-    let values ← entry
-    return Thunk.mk fun _ => do
-      let .ok words ← values.get | none
-      return f words⟩
-
-def TableResults.find? (results : TableResults α) (spec : TableSpec) : Option α :=
-  results.entries.get[(spec.location,spec.sourceName)]?.bind fun cached => cached.get
+    let values := if entries.contains key then Thunk.pure none
+      else Thunk.mk fun _ => sharedTableResult source proc.decl.name spec
+    entries := entries.insert key values
+  return ⟨fun p name spec => do
+    if let some values := entries[(spec.location, spec.sourceName)]? then
+      if let some result := values.get then return ← result
+    -- Calls and explicit faults can name the caller's actual specialization.
+    empty.read p name spec⟩
 
 end Vive.Core

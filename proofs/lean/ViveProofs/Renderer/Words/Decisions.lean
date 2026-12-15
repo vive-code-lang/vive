@@ -69,7 +69,7 @@ theorem emits {e : Emitter} {gate : Option (GuardedAccess e.proc e.elisions.desc
 theorem target {l : Lowering} {w : WorkerPlan} {mode : Assumptions}
     {gate : Option (GuardedAccess w.proc w.elisions.descriptors)} {fp window : Bool}
     (checked : WordDecisions.certify l root = .ok (count,mode))
-    (selected : w ∈ (l.planWorkers reader_ kernels).workers)
+    (selected : w ∈ (l.planWorkers reader_).workers)
     (site : w.proc.code[pc]? = some (.step (.cmp cmp x y) yes no))
     (fixed : w.toProcedure.wordDecision? pc cmp x y = some take)
     (entry : l.graph.findProc? root = some first)
@@ -86,7 +86,7 @@ theorem target {l : Lowering} {w : WorkerPlan} {mode : Assumptions}
 theorem step {l : Lowering} {w : WorkerPlan} {mode : Assumptions}
     {gate : Option (GuardedAccess w.proc w.elisions.descriptors)} {fp window : Bool}
     (checked : WordDecisions.certify l root = .ok (count,mode))
-    (selected : w ∈ (l.planWorkers reader_ kernels).workers)
+    (selected : w ∈ (l.planWorkers reader_).workers)
     (site : w.proc.code[pc]? = some (.step (.cmp cmp x y) yes no))
     (fixed : w.toProcedure.wordDecision? pc cmp x y = some take)
     (entry : l.graph.findProc? root = some first)

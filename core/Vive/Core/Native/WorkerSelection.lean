@@ -28,9 +28,8 @@ structure SelectedWorkers where
   protectedWorkers : List WorkerPlan := []
 
 /-- Materialize the optimizer's selected frames in this translation unit. -/
-def Lowering.planWorkers (l : Lowering) (tableWords : TableReader)
-    (prepared : LinearByteFold.PreparedKernels) : SelectedWorkers :=
-  let tables := LinearByteFold.LocalTables.prepare l.graph tableWords prepared
+def Lowering.planWorkers (l : Lowering) (read : TableReader) : SelectedWorkers :=
+  let tables := LinearByteFold.LocalTables.prepare l.graph read
   let plans := Optimizer.Workers.select l.effects l.workerFrames tables
   let context := Optimizer.ArithmeticRegion.Context.ofProcs? l.graph.procs
   let workers := plans.map fun plan =>
@@ -44,7 +43,7 @@ def Lowering.planWorkers (l : Lowering) (tableWords : TableReader)
       if c.shared.contains w.proc.decl.name then
         some {w with localSymbols := l.protectedNames, fpEnvironment := true, admittedFP := l.admittedFP}
       else none
-  ⟨tables.words,workers,l.fpEnvironment,extra⟩
+  ⟨tables.read,workers,l.fpEnvironment,extra⟩
 
 def WorkerPlan.loopSelections (w : WorkerPlan) (goal : Loops.Goal) :=
   (⟨w.toFrame,w.bodies⟩ : Optimizer.Workers.WorkerPlan).loopSelections goal

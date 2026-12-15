@@ -351,7 +351,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
     if let some (owner,internal) := options.rows[image.symbol name]? then
       if owns owner then
         let proc := (← graph.procedure name).decl
-        definitions := (← ({image with internal}).definition l.toModule proc (tables.words graph)) :: definitions
+        definitions := (← ({image with internal}).definition l.toModule proc (tables.read graph)) :: definitions
   let direct := Std.HashSet.ofList recipe.directCalls
   -- A linked host needs no raw worker bridge when every path calls vv_exec.
   let bodies ← if recipe.host && recipe.sharedFrame then pure {l with workerFrames := []} else recipe.emitted routed

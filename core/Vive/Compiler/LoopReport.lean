@@ -55,7 +55,7 @@ private def instances (input : Opt.Root) (r : Request) (policy : PolicyFile) (op
   let (graph,renamed) ← input.concrete.get
   checkForeignOrigins graph r.trusted
   let entry ← Native.prepareCallable graph input.name "vive_loop_entry" false false policy options
-  let plan := entry.lowering.planWorkers (PreparedTables.empty.words entry.lowering.graph) (fun _ => none)
+  let plan := entry.lowering.planWorkers (PreparedTables.empty.read entry.lowering.graph)
   let origin := InstanceNames.reader renamed
   return plan.workers.map fun w =>
     let name := (w.callContext.map (·.source)).getD w.proc.decl.name

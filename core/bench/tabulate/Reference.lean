@@ -137,7 +137,7 @@ def main : IO Unit := do
     let lowered ← IO.ofExcept (lower name)
     let some root := lowered.findProc? name | throw (IO.userError name)
     let some spec := root.decl.tabulate | throw (IO.userError name)
-    unless (← IO.ofExcept (tables.words lowered name spec)) == expected do
+    unless (← IO.ofExcept (tables.read lowered name spec)).words == expected do
       throw (IO.userError s!"distinct initializer '{name}' used the wrong table")
   for i in [:hashes.size] do
     let (_, word) ← IO.ofExcept (runWords p "observe" [i.toUInt64])

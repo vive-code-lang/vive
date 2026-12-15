@@ -44,8 +44,8 @@ theorem worker_child {w : WorkerPlan} {plan : SelectedWorkers} (member : w ∈ p
 /-- A gate in a selected worker contributes the mask plan for its actual
     right child. Its terminating trampoline has no restoration point. -/
 theorem emitted_child {w : WorkerPlan} {l : Lowering} {tables : PreparedTables} (unit : Vive.C.TranslationUnit)
-    (made : l.definitions root tables prepared wrappers = .ok unit.definitions)
-    (member : w ∈ (l.planWorkers (tables.words l.graph) prepared).workers)
+    (made : l.definitions root tables wrappers = .ok unit.definitions)
+    (member : w ∈ (l.planWorkers (tables.read l.graph)).workers)
     (ordinary : w.proc.decl.nativeLeaf = none) (gate : pc ∈ Parallel.gates w.proc) :
     ∃ site intro_ args, Parallel.site w.proc pc = .ok site ∧
       let body := trampoline w.frames.channel (w.toEmitter.forkCall site true "frame->pair" args)

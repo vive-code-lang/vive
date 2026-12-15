@@ -24,7 +24,7 @@ structure Emission (r : Request) (source graph : Checked) (root : String)
   providers : product.providers = entry.providers
   runtime : product.runtime = entry.runtime
   definitions : let tables := PreparedTables.forExports source (r.symbols.length > 1)
-    ∃ chosen, entry.lowering.definitions chosen tables (tables.mapSuccess LinearByteFold.Analysis.ofWords).find?
+    ∃ chosen, entry.lowering.definitions chosen tables
       [entry.wrapper.code] = .ok product.unit.definitions
 
   declarations : ∃ body, entry.lowering.layout.emit entry.lowering.graph entry.wrapper.snapshots = .ok body ∧
@@ -34,9 +34,9 @@ structure Emission (r : Request) (source graph : Checked) (root : String)
 
 /-- Erasing the public type positions keeps both parts of the unit. -/
 private theorem parts (l : Native.Lowering)
-    (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok workers) :
+    (ran : l.render chosen tables wrappers boundary includes inlined = .ok workers) :
     (∃ body, l.layout.emit l.graph boundary includes = .ok body ∧ workers.declarations = [body] ++ l.wordHelpers) ∧
-    l.definitions chosen tables kernels wrappers (inlineWorkers := inlined) = .ok workers.definitions := by
+    l.definitions chosen tables wrappers (inlineWorkers := inlined) = .ok workers.definitions := by
   obtain ⟨_,product,unit⟩ := Result.bind_ok ran
   cases Except.ok.inj unit
   obtain ⟨⟨body,_⟩,layout,h⟩ := Result.bind_ok product
@@ -45,13 +45,13 @@ private theorem parts (l : Native.Lowering)
   exact ⟨⟨body,by unfold Native.Layout.emit; rw [layout]; rfl,rfl⟩,defs⟩
 
 theorem rendered_declarations (l : Native.Lowering)
-    (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok workers) :
+    (ran : l.render chosen tables wrappers boundary includes inlined = .ok workers) :
     ∃ body, l.layout.emit l.graph boundary includes = .ok body ∧ workers.declarations = [body] ++ l.wordHelpers :=
   (parts l ran).1
 
 theorem rendered_defs (l : Native.Lowering)
-    (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok workers) :
-    l.definitions chosen tables kernels wrappers (inlineWorkers := inlined) = .ok workers.definitions :=
+    (ran : l.render chosen tables wrappers boundary includes inlined = .ok workers) :
+    l.definitions chosen tables wrappers (inlineWorkers := inlined) = .ok workers.definitions :=
   (parts l ran).2
 
 /-- This also characterizes the request when it is one of many exports.
@@ -83,10 +83,10 @@ theorem selected {s : Surface.Selected input src catalog root} {r : Request}
   exact ⟨entry, linked⟩
 
 theorem wrapper_included (l : Native.Lowering)
-    (ok : l.definitions chosen tables kernels wrappers direct inlined reads provider frames = .ok definitions) :
+    (ok : l.definitions chosen tables wrappers direct inlined reads provider frames = .ok definitions) :
     ∀ x ∈ wrappers, x ∈ definitions := by
   unfold Native.Lowering.definitions Native.WorkerBody.render at ok
-  generalize l.planWorkers _ _ = plan at ok
+  generalize l.planWorkers _ = plan at ok
   rcases plan with ⟨read,workers⟩
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,_,done⟩ := Result.bind_ok ok
@@ -97,7 +97,7 @@ theorem wrapper_included (l : Native.Lowering)
 /-- Every supplied public adapter appears as a complete definition
 in the lowering's translation unit. -/
 theorem rendered_wrapper (l : Native.Lowering)
-    (ran : l.render chosen tables kernels wrappers boundary includes inlined = .ok unit)
+    (ran : l.render chosen tables wrappers boundary includes inlined = .ok unit)
     (present : code ∈ wrappers) : code ∈ unit.definitions :=
   wrapper_included l (rendered_defs l ran) _ present
 

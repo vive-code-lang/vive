@@ -26,7 +26,7 @@ open WordDemand (project)
 open Vive.Analysis (Visit)
 
 theorem selected (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (member : w ∈ (l.planWorkers words kernels).workers) (variant : Optimizer.Workers.WorkerVariant) :
+    (member : w ∈ (l.planWorkers words).workers) (variant : Optimizer.Workers.WorkerVariant) :
     let e := variantFrame variant w.toEmitter
     Chosen e.toProcedure ∧ Width.Scoped l.graph e.toProcedure := by
   unfold Lowering.planWorkers at member
@@ -42,7 +42,7 @@ theorem selected (ran : Lowering.prepare graph entry names observe fresh boundar
     caller-visible formals. Each step retains its operation's status
     and memory by Law.step. -/
 theorem execution (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (member : w ∈ (l.planWorkers words kernels).workers) (variant : Optimizer.Workers.WorkerVariant)
+    (member : w ∈ (l.planWorkers words).workers) (variant : Optimizer.Workers.WorkerVariant)
     (arity : args.size = w.proc.decl.args.length)
     (visit : Visit (RawStep w.proc mode) (entrySlots w.proc args) pc slots) :
     ∃ mask, Match (variantFrame variant w.toEmitter) mask ∧

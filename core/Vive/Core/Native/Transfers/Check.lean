@@ -212,7 +212,7 @@ theorem external (ready : ∀ w ∈ ws, WindowInputs f.slots xs w)
   exact .dispatch at_ prepared resolve native response
 
 end Call
-private theorem original {l : Lowering} (selected : w ∈ (l.planWorkers readTable prepared).workers) :
+private theorem original {l : Lowering} (selected : w ∈ (l.planWorkers readTable).workers) :
     ∃ f ∈ l.workerFrames, w.proc = f.proc ∧ w.slots = (l.emitter f).slots ∧
       w.callViews = (l.emitter f).callViews ∧ w.inputs = l.inputs ∧
       w.graph = l.graph := by
@@ -230,7 +230,7 @@ private theorem Call.reuse {c : Certificate l} (site : Call c e n xs ws q plan)
 
 /-- Variant selection changes how the worker reads its own formals.
     Outgoing calls still use the certified target's ABI. -/
-theorem Certificate.selected (c : Certificate l) (selected : w ∈ (l.planWorkers readTable prepared).workers)
+theorem Certificate.selected (c : Certificate l) (selected : w ∈ (l.planWorkers readTable).workers)
     {pc : Nat} (site : w.proc.code[pc]? = some (.step (.call n ts xs ws) y z))
     (variant : Optimizer.Workers.WorkerVariant) :
     ∃ q plan, Call c (variantFrame variant w.toEmitter) n xs ws q plan := by
@@ -240,7 +240,7 @@ theorem Certificate.selected (c : Certificate l) (selected : w ∈ (l.planWorker
 
 /-- Both workers of a checked fork consume the plans of the ordinary
     calls identified by the dispatch instruction. -/
-theorem Certificate.joined (c : Certificate l) (selected : w ∈ (l.planWorkers readTable prepared).workers)
+theorem Certificate.joined (c : Certificate l) (selected : w ∈ (l.planWorkers readTable).workers)
     (variant : Optimizer.Workers.WorkerVariant) (gate : Parallel.site w.proc pc = .ok fork)
     (arm : a = fork.left ∨ a = fork.right) :
     let e := variantFrame variant w.toEmitter
@@ -277,7 +277,7 @@ theorem preparedInputs
     | split
 
 private theorem Consistent.worker (consistent : Consistent l)
-    (selected : w ∈ (l.planWorkers readTable prepared).workers) :
+    (selected : w ∈ (l.planWorkers readTable).workers) :
     w.valueInputs = l.inputs.getD w.proc.decl.name [] := by
   obtain ⟨_,chosen,rfl⟩ := List.mem_map.mp selected
   obtain ⟨_,base,rfl⟩ := List.mem_map.mp chosen
@@ -287,7 +287,7 @@ private theorem Consistent.worker (consistent : Consistent l)
 /-- Ordinary, full and finite workers agree with their callers about
     pointer versus value transport. The checked variant has a private ABI. -/
 theorem Call.prototype {c : Certificate l} (site : Call c e n xs ws q plan)
-    (consistent : Consistent l) (target : w ∈ (l.planWorkers readTable prepared).workers)
+    (consistent : Consistent l) (target : w ∈ (l.planWorkers readTable).workers)
     (name : w.proc.decl.name = n) (ordinary : variant ≠ Optimizer.Workers.WorkerVariant.checked)
     {j : Nat} (item : plan[j]? = some a) :
     a.byValue = (variantFrame variant w.toEmitter).valueInputs.contains j := by

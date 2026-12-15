@@ -60,7 +60,7 @@ open Elision.Stream (Event Step Segment frame)
     formal positions and exits. Provider outputs remain arbitrary. -/
 theorem selected_step
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (worker : q ∈ (l.planWorkers reader_ kernels).workers)
+    (worker : q ∈ (l.planWorkers reader_).workers)
     (c : Loops.Ordered.Approved q.proc r) (holds : c.supported q.elisions.descriptors)
     (event : Event l.graph policy_ supply q.proc pc s dst t) :
     Step (frame c.requires) q.proc policy_ pc s dst t :=
@@ -70,7 +70,7 @@ theorem selected_step
     proof. This also binds moving cursors to the original word operand. -/
 theorem stream_bound
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs profile opts separate imports abi = .ok l)
-    (worker : q ∈ (l.planWorkers reader_ kernels).workers)
+    (worker : q ∈ (l.planWorkers reader_).workers)
     (c : Loops.Ordered.Approved q.proc r) (holds : c.supported q.elisions.descriptors)
     (field : {s // s ∈ c.spans})
     (skip : omits active (resolve q.toProcedure field.val.pc op body (stream sites c holds field cursor_)[field.val.pc]?).1)
@@ -94,7 +94,7 @@ theorem stream_bound
     loop steps and returning calls. -/
 theorem stream_borrow
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs profile opts separate imports abi = .ok l)
-    (worker : q ∈ (l.planWorkers reader_ kernels).workers)
+    (worker : q ∈ (l.planWorkers reader_).workers)
     (c : Loops.Ordered.Approved q.proc r) (holds : c.supported q.elisions.descriptors)
     (field : {s // s ∈ c.spans})
     (used : lends q.proc field.val.pc owner idx (stream sites c holds field cursor_)[field.val.pc]?)
@@ -185,7 +185,7 @@ theorem read_bound (w : Optimizer.Procedure) (layout : ByteLayout)
     omission uses the flag established on its latest external entry. -/
 theorem shared_bound
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs profile opts separate imports abi = .ok l)
-    (worker : q ∈ (l.planWorkers reader_ kernels).workers)
+    (worker : q ∈ (l.planWorkers reader_).workers)
     (c : Loops.Ordered.Shared q.proc r) (holds : c.supported q.elisions.descriptors)
     (field : {s // s ∈ c.spans})
     (skip : omits active (resolve q.toProcedure field.val.pc op body

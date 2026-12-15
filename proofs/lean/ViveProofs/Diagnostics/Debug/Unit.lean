@@ -76,7 +76,7 @@ theorem larger {e : Emitter} {frame : SelectedFrame e.proc e.storedWords}
     (at_ : Worker.Located e code sites plans frame pc text) (inc : Includes text whole) :
     Worker.Located e code sites plans frame pc whole := Emission.larger at_ inc
 
-private theorem hasDebug {l : Lowering} (member : w ∈ (l.planWorkers read_ prepared).workers) :
+private theorem hasDebug {l : Lowering} (member : w ∈ (l.planWorkers read_).workers) :
     w.debugInfo = l.debugInfo := by
   obtain ⟨_,_,rfl⟩ := List.mem_map.mp member
   rfl
@@ -94,9 +94,9 @@ def Recorded (w : WorkerPlan) (frame : SelectedFrame w.proc w.storedWords)
         Worker.Located e code sites plans frame pc text
 
 theorem emitted {unit : Vive.C.TranslationUnit} {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
-    (rendered : l.definitions root tables prepared wrappers = .ok unit.definitions)
-    (member : w ∈ (l.planWorkers (tables.words l.graph) prepared).workers) (enabled : l.debugInfo = some info) :
-    let plan := l.planWorkers (tables.words l.graph) prepared
+    (rendered : l.definitions root tables wrappers = .ok unit.definitions)
+    (member : w ∈ (l.planWorkers (tables.read l.graph)).workers) (enabled : l.debugInfo = some info) :
+    let plan := l.planWorkers (tables.read l.graph)
     ∃ sig sites, (w,sig) ∈ workerPrototypes plan.workers root ∧
       (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites ∧
       Emission.Output info w w.proc.decl.location w.proc.decl.body plan.read sig sites unit.render := by
@@ -107,9 +107,9 @@ theorem emitted {unit : Vive.C.TranslationUnit} {l : Lowering} {tables : Prepare
   exact Emission.output ((hasDebug member).trans enabled) (Renderer.Selection.available member) run (visible.trans include_)
 
 theorem final {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
-    (made : l.render root tables prepared wrappers = .ok unit)
-    (member : w ∈ (l.planWorkers (tables.words l.graph) prepared).workers) (enabled : l.debugInfo = some info) :
-    let plan := l.planWorkers (tables.words l.graph) prepared
+    (made : l.render root tables wrappers = .ok unit)
+    (member : w ∈ (l.planWorkers (tables.read l.graph)).workers) (enabled : l.debugInfo = some info) :
+    let plan := l.planWorkers (tables.read l.graph)
     ∃ sig sites, (w,sig) ∈ workerPrototypes plan.workers root ∧
       (Parallel.gates w.proc).mapM (Parallel.site w.proc) = .ok sites ∧
       Emission.Output info w w.proc.decl.location w.proc.decl.body plan.read sig sites unit.render := by
@@ -128,10 +128,10 @@ def Compiled (g : Checked) (info : DebugInfo) (plan : SelectedWorkers) (root : O
     markers and actual blocks for every selected variant. -/
 theorem compiled {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
     (prep : Lowering.prepare g entry stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (made : l.render root tables prepared wrappers = .ok unit)
+    (made : l.render root tables wrappers = .ok unit)
     (enabled : opts.debugInfo = some info)
-    (member : w ∈ (l.planWorkers (tables.words l.graph) prepared).workers) :
-    Compiled g info (l.planWorkers (tables.words l.graph) prepared) root w unit.render := by
+    (member : w ∈ (l.planWorkers (tables.read l.graph)).workers) :
+    Compiled g info (l.planWorkers (tables.read l.graph)) root w unit.render := by
   obtain ⟨src,original,decl⟩ := Optimization.source prep member
   obtain ⟨sig,sites,name,regions,route⟩ := final made member (Optimization.debugInfo prep enabled)
   refine ⟨src,original,decl,sig,sites,name,regions,?_⟩
@@ -142,10 +142,10 @@ theorem compiled {l : Lowering} {tables : PreparedTables} {w : WorkerPlan}
     three production forms to the final unit. -/
 theorem procedure {l : Lowering} {tables : PreparedTables} {q : CheckedProc}
     (prep : Lowering.prepare g entry stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (made : l.render root tables prepared wrappers = .ok unit)
+    (made : l.render root tables wrappers = .ok unit)
     (enabled : opts.debugInfo = some info)
     (member : q ∈ l.graph.procs) :
-    let plan := l.planWorkers (tables.words l.graph) prepared
+    let plan := l.planWorkers (tables.read l.graph)
     ∃ w ∈ plan.workers, w.proc = q ∧ Compiled g info plan root w unit.render := by
   obtain ⟨w,mem,rfl,_⟩ := Renderer.Selection.covered prep member
   exact ⟨w,mem,rfl,compiled prep made enabled mem⟩
@@ -169,8 +169,8 @@ theorem records {w : WorkerPlan} {frame : SelectedFrame w.proc w.storedWords} {s
     marker and its actual compiled block to the final stepping-mode
     translation unit, for each retained PC outside a parallel region. -/
 theorem translation {l : Lowering} {tables : PreparedTables} {w : WorkerPlan} {frame : SelectedFrame w.proc w.storedWords}
-    (made : l.render root tables prepared wrappers = .ok unit)
-    (member : w ∈ (l.planWorkers (tables.words l.graph) prepared).workers)
+    (made : l.render root tables wrappers = .ok unit)
+    (member : w ∈ (l.planWorkers (tables.read l.graph)).workers)
     (belongs : frame ∈ w.bodies) (ordinary : w.proc.decl.nativeLeaf = none)
     (enabled : l.debugInfo = some info) (step : info.stepping) :
     Recorded w frame w.proc.decl info unit.render := by
@@ -181,8 +181,8 @@ theorem translation {l : Lowering} {tables : PreparedTables} {w : WorkerPlan} {f
     location against the original declaration before optimizer passes. -/
 theorem prepared {l : Lowering} {tables : PreparedTables} {w : WorkerPlan} {frame : SelectedFrame w.proc w.storedWords}
     (prep : Lowering.prepare g entry stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (made : l.render root tables prepared_ wrappers = .ok unit)
-    (member : w ∈ (l.planWorkers (tables.words l.graph) prepared_).workers)
+    (made : l.render root tables wrappers = .ok unit)
+    (member : w ∈ (l.planWorkers (tables.read l.graph)).workers)
     (belongs : frame ∈ w.bodies) (ordinary : w.proc.decl.nativeLeaf = none)
     (enabled : opts.debugInfo = some info) (step : info.stepping) :
     ∃ p ∈ g.procs, w.proc.decl = {p.decl with name := w.proc.decl.name} ∧

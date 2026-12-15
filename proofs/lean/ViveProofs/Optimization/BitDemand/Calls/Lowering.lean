@@ -48,7 +48,7 @@ theorem prepared (ran : Lowering.prepare src root names observe_ fresh boundary 
   · exact law
   · exact fun w mem live => assign _ (members w mem) live
 
-theorem Lowered.worker {w : WorkerPlan} (h : Lowered l root fs policy) (chosen : w ∈ (l.planWorkers reader_ kernels).workers)
+theorem Lowered.worker {w : WorkerPlan} (h : Lowered l root fs policy) (chosen : w ∈ (l.planWorkers reader_).workers)
     (live : w.proc.decl.nativeLeaf.isNone) : Assigned l.graph fs policy (variantFrame variant w.toEmitter).toProcedure := by
   obtain ⟨f,mem,eq⟩ := Vive.Compiler.Optimization.WordDecisions.selected (variant := variant) chosen
   have same : (variantFrame variant w.toEmitter).toProcedure.proc.decl.nativeLeaf.isNone := live
@@ -72,7 +72,7 @@ open Reference (readByteView readArg)
 /-- The demanded bits in the chosen worker's actual C load are
 the ones belonging to the graph-wide policy. -/
 theorem Lowered.load {w : WorkerPlan} (shared : Lowered l root fs policy)
-    (member_ : w ∈ (l.planWorkers reader_ kernels).workers) (ordinary : w.proc.decl.nativeLeaf.isNone)
+    (member_ : w ∈ (l.planWorkers reader_).workers) (ordinary : w.proc.decl.nativeLeaf.isNone)
     (reach : ByteAccess.Justified w.toProcedure pc body s)
     (made : Native.Instructions.emitOp (variantFrame variant w.toEmitter) plans pc (.byteLoad dst src idx width) yes no body none fp win = .ok stmt)
     (len : input.length.toNat = view.length) (base : readByteView s src = .ok view)

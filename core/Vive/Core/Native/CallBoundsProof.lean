@@ -6,7 +6,7 @@ namespace Vive.Core.Native.Bounds
 open Reference Optimizer
 
 theorem Provenance.route (h : Provenance l root ctx)
-    (selected : w ∈ (l.planWorkers reader_ kernels).workers) : w.toFrame.Routed l.graph := by
+    (selected : w ∈ (l.planWorkers reader_).workers) : w.toFrame.Routed l.graph := by
   obtain ⟨_,worker,rfl⟩ := List.mem_map.mp selected
   exact Workers.select_routed h.routed worker
 
@@ -21,8 +21,8 @@ private theorem named (ok : linked l) (first : x ∈ l.graph.procs) (second : y 
     capacity for an owner supplied as an argument. -/
 theorem direct_dispatch
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (linked_ : linked l) (caller : w ∈ (l.planWorkers reader_ kernels).workers)
-    (callee : q ∈ (l.planWorkers reader_ kernels).workers)
+    (linked_ : linked l) (caller : w ∈ (l.planWorkers reader_).workers)
+    (callee : q ∈ (l.planWorkers reader_).workers)
     (direct : w.toFrame.usesDirect pc q.proc.decl.name args windows)
     (history : Provider.History l.graph exec grant w.proc start pc s)
     (shape : start.size = w.proc.decl.slots.length)
@@ -61,8 +61,8 @@ private theorem source_call (direct : Workers.Frame.usesDirect w pc name args wi
 theorem full_access
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).providerTables = true)
-    (caller : w ∈ (l.planWorkers reader_ kernels).workers)
-    (callee : q ∈ (l.planWorkers reader_ kernels).workers)
+    (caller : w ∈ (l.planWorkers reader_).workers)
+    (callee : q ∈ (l.planWorkers reader_).workers)
     (direct : w.toFrame.usesDirect pc q.proc.decl.name args windows)
     (rootAt : l.graph.procs.find? (·.decl.name == entry) = some root)
     (arity : values.size = root.decl.args.length)

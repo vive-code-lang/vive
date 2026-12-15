@@ -32,7 +32,7 @@ private theorem finite (e : Emitter) (row caller) :
   obtain ⟨⟨kind,_,_⟩,_,_⟩ := site
   cases kind <;> rfl
 
-private theorem selected (choice : w ∈ (l.planWorkers reader kernels).workers) :
+private theorem selected (choice : w ∈ (l.planWorkers reader).workers) :
     ∃ f ∈ l.workerFrames, w.toProcedure = f.toProcedure ∧
       Site.agreed w.toEmitter (pc,site) = Site.agreed (l.emitter f) (pc,site) := by
   obtain ⟨plan,fromPlan,rfl⟩ := List.mem_map.mp choice
@@ -59,7 +59,7 @@ private theorem independent :
   obtain ⟨⟨kind,_,_⟩,_,_⟩ := site
   cases kind <;> rfl
 
-theorem statement (ok : verify l = .ok n) (choice : w ∈ (l.planWorkers reader kernels).workers)
+theorem statement (ok : verify l = .ok n) (choice : w ∈ (l.planWorkers reader).workers)
     (hit : w.proc.code[pc]? = some (.step site.request.op site.yes site.no)) :
     ∃ stmt b, Instructions.emitOp (variantFrame v w.toEmitter) plans pc site.request.op site.yes site.no body gate fp win = .ok stmt ∧
       Parsed (variantFrame v w.toEmitter) site pc stmt b := by
@@ -84,7 +84,7 @@ theorem statement (ok : verify l = .ok n) (choice : w ∈ (l.planWorkers reader 
     rfl
 
 theorem Parsed.step (lowered : Lowering.prepare graph entry names observe fresh boundary layout inputs opts policy separate imports abi = .ok l)
-    (choice : w ∈ (l.planWorkers reader kernels).workers)
+    (choice : w ∈ (l.planWorkers reader).workers)
     (parsed : Parsed (variantFrame v w.toEmitter) site pc stmt b)
     (reach : Reachable l.graph pol root args initial w.proc pc slots)
     (inside : root ∈ l.graph.procs) (size : args.size = root.decl.args.length)

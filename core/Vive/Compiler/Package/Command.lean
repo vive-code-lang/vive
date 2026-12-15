@@ -330,7 +330,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let profiles ← paths.mapM fun path => do
         let recipe : Recipe ← read path
         let (graph,l) ← IO.ofExcept recipe.prepare
-        let workers := l.planWorkers ((recipe.tables graph).words l.graph) (fun _ => none)
+        let workers := l.planWorkers ((recipe.tables graph).read l.graph)
         pure (recipe.symbol,JsonOutput.encode (LoopReport.packageProfiles workers))
       return ← IO.FS.writeFile output (JsonOutput.object profiles).compress
     | "emit" => return ← discard (emit input output)

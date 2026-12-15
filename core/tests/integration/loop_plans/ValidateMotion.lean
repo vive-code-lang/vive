@@ -327,13 +327,12 @@ def main (args : List String) : IO Unit := do
   let controls ← IO.ofExcept (anticipationControls divProgram)
   let (graph,_) ← IO.ofExcept (program.reachableNamed root)
   let tables := PreparedTables.forExports program false
-  let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   let mut plans := #[]
   for enabled in [true,false] do
     let opts : Optimizer.Options := {loopLowering := enabled}
     let callable ← IO.ofExcept (Native.prepareCallable graph root symbol false false (options := opts))
     let lower := callable.lowering
-    let selected := lower.planWorkers (tables.words lower.graph) prepared.find?
+    let selected := lower.planWorkers (tables.read lower.graph)
     for w in selected.workers do
       for body in w.bodies do
         for (goal,s) in body.targets do

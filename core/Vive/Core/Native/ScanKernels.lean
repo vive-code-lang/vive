@@ -15,7 +15,7 @@ private def compileKernel (k : Kernel) (graph : Checked) : Result (List String) 
   let l ← Lowering.prepare graph root "vv_scan_body_" false (separate := true) (inputs := some (.ofList [(root,inputs)]))
   let m := {l.toModule with localSymbols := l.localSymbols.set! (l.toModule.procedureId root) "vv_rt_scan_body_entry"}
   let l : Lowering := {toModule := m, workerFrames := l.workerFrames, libraryScans := false}
-  let defs ← WorkerBody.render (l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)) none (fun _ => pure [])
+  let defs ← WorkerBody.render (l.planWorkers (PreparedTables.empty.read l.graph)) none (fun _ => pure [])
   return (String.intercalate "\n" defs).splitOn "vv_rt_scan_body_"
 
 -- Render bundled scans at elaboration. Closed-term extraction would also

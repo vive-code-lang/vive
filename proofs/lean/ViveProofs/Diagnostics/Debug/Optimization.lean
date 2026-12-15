@@ -54,7 +54,7 @@ theorem optimizer (ran : Optimizer.run g root fresh policy opts ctx = .ok out)
     (member : q ∈ out.graph.procs) : HasSource g q := declaration (optimized ran member)
 
 theorem selected {l : Lowering} (prov : Bounds.Provenance l root ctx)
-    (chosen : w ∈ (l.planWorkers read_ prepared).workers) : w.proc ∈ l.graph.procs := by
+    (chosen : w ∈ (l.planWorkers read_).workers) : w.proc ∈ l.graph.procs := by
   obtain ⟨out,mem,rfl⟩ := List.mem_map.mp chosen
   obtain ⟨frame,base,same⟩ := Optimizer.Workers.select_member mem
   change out.toProcedure.proc ∈ l.graph.procs
@@ -66,7 +66,7 @@ theorem selected {l : Lowering} (prov : Bounds.Provenance l root ctx)
     location and every body row are preserved even for context clones. -/
 theorem indexed
     (made : Lowering.prepare g root stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (chosen : w ∈ (l.planWorkers read_ prepared).workers) : Indexed g w.proc := by
+    (chosen : w ∈ (l.planWorkers read_).workers) : Indexed g w.proc := by
   obtain ⟨pr,ran,eq,prov⟩ := Bounds.prepared_program made
   have here := selected prov chosen
   rw [eq] at here
@@ -74,7 +74,7 @@ theorem indexed
 
 theorem source
     (made : Lowering.prepare g root stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)
-    (chosen : w ∈ (l.planWorkers read_ prepared).workers) : HasSource g w.proc := declaration (indexed made chosen)
+    (chosen : w ∈ (l.planWorkers read_).workers) : HasSource g w.proc := declaration (indexed made chosen)
 
 theorem debugInfo
     (made : Lowering.prepare g root stem watch fresh boundary layout inputs policy opts separate imports abi = .ok l)

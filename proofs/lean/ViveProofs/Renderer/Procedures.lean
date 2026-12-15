@@ -42,20 +42,20 @@ theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundar
   rfl
 
 theorem workers (l : Lowering) :
-    (l.planWorkers words kernels).workers.map (·.proc) = l.workerFrames.map (·.proc) := by
+    (l.planWorkers words).workers.map (·.proc) = l.workerFrames.map (·.proc) := by
   unfold Lowering.planWorkers Optimizer.Workers.select
   simp only [List.map_map]
   rfl
 
 theorem selected (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
-    (l.planWorkers words kernels).workers.map (·.proc) = l.graph.procs :=
+    (l.planWorkers words).workers.map (·.proc) = l.graph.procs :=
   (workers l).trans (prepared ran)
 
 /-- Every procedure in the optimized graph has a fallback frame
     available to the C renderer. -/
 theorem covered (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : q ∈ l.graph.procs) :
-    ∃ w ∈ (l.planWorkers words kernels).workers, w.proc = q ∧ (Has .ordinary w ∨ Has .checked w) := by
+    ∃ w ∈ (l.planWorkers words).workers, w.proc = q ∧ (Has .ordinary w ∨ Has .checked w) := by
   rw [←prepared ran] at member
   obtain ⟨f,frame,rfl⟩ := List.mem_map.mp member
   exact procedure l frame

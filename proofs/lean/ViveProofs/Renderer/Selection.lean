@@ -43,7 +43,7 @@ private theorem keep (v : WorkerVariant) (ordinary : v ≠ .finite)
     · exact found
 
 private theorem assignment (l : Lowering) :
-    ∃ select : Frame → WorkerPlan, (l.planWorkers words prepared).workers = l.workerFrames.map select ∧
+    ∃ select : Frame → WorkerPlan, (l.planWorkers words).workers = l.workerFrames.map select ∧
       ∀ f, (select f).proc = f.proc ∧ ∀ v ∈ f.variants, v ≠ .finite → Has v (select f) := by
   unfold Lowering.planWorkers Optimizer.Workers.select
   simp only [List.map_map]
@@ -57,9 +57,9 @@ private theorem assignment (l : Lowering) :
 /-- Every requested, non-finite dispatch variant for a frame contributes
     a body to this lowering's selected worker for that procedure. -/
 theorem frame (l : Lowering) (member : f ∈ l.workerFrames) :
-    ∃ w ∈ (l.planWorkers words prepared).workers, w.proc = f.proc ∧
+    ∃ w ∈ (l.planWorkers words).workers, w.proc = f.proc ∧
       ∀ v ∈ f.variants, v ≠ .finite → Has v w := by
-  obtain ⟨select,equation,point⟩ := assignment (words := words) (prepared := prepared) l
+  obtain ⟨select,equation,point⟩ := assignment (words := words) l
   rw [equation]
   exact ⟨select f,List.mem_map.mpr ⟨f,member,rfl⟩,point f⟩
 
@@ -69,23 +69,23 @@ theorem fallback (f : Frame) : WorkerVariant.ordinary ∈ f.variants ∨ WorkerV
   unfold Frame.variants
   repeat' first | split | simp
 
-theorem active {l : Lowering} (mem : w ∈ (l.planWorkers words prepared).workers) : Has .ordinary w ∨ Has .checked w := by
-  obtain ⟨select,equation,point⟩ := assignment (words := words) (prepared := prepared) l
+theorem active {l : Lowering} (mem : w ∈ (l.planWorkers words).workers) : Has .ordinary w ∨ Has .checked w := by
+  obtain ⟨select,equation,point⟩ := assignment (words := words) l
   rw [equation] at mem
   obtain ⟨f,_,rfl⟩ := List.mem_map.mp mem
   have variants := (point f).2
   exact (fallback f).imp (fun h => variants _ h (by intro bad; contradiction))
     (fun h => variants _ h (by intro bad; contradiction))
 
-theorem available {l : Lowering} (mem : w ∈ (l.planWorkers words prepared).workers) : w.bodies ≠ [] := by
+theorem available {l : Lowering} (mem : w ∈ (l.planWorkers words).workers) : w.bodies ≠ [] := by
   rcases active mem with ⟨f,hit,_⟩ | ⟨f,hit,_⟩ <;> exact List.ne_nil_of_mem hit
 
 theorem procedure (l : Lowering) (member : f ∈ l.workerFrames) :
-    ∃ w ∈ (l.planWorkers words prepared).workers, w.proc = f.proc ∧ (Has .ordinary w ∨ Has .checked w) := by
-  obtain ⟨w,mem,owner,_⟩ := frame l member (words := words) (prepared := prepared)
+    ∃ w ∈ (l.planWorkers words).workers, w.proc = f.proc ∧ (Has .ordinary w ∨ Has .checked w) := by
+  obtain ⟨w,mem,owner,_⟩ := frame l member (words := words)
   exact ⟨w,mem,owner,active mem⟩
 
-theorem arity {l : Lowering} {w : WorkerPlan} (member : w ∈ (l.planWorkers words prepared).workers) :
+theorem arity {l : Lowering} {w : WorkerPlan} (member : w ∈ (l.planWorkers words).workers) :
     w.argumentCount = w.proc.decl.args.length := by
   obtain ⟨_,_,rfl⟩ := List.mem_map.mp member
   rfl

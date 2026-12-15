@@ -28,7 +28,7 @@ private theorem render_frame (ok : problem l = none) (h : f ∈ l.workerFrames) 
   have mem : (pc,rs) ∈ f.freshOwners.toList := Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr plan
   simpa using List.find?_eq_none.mp absent _ mem
 
-private theorem shape (selected : w ∈ (l.planWorkers reader_ kernels).workers) :
+private theorem shape (selected : w ∈ (l.planWorkers reader_).workers) :
     ∃ f ∈ l.workerFrames, w.toProcedure = f.toProcedure ∧
       ∀ pc rs, rendered w.toEmitter pc rs = rendered (l.emitter f) pc rs := by
   obtain ⟨plan,fromPlan,rfl⟩ := List.mem_map.mp selected
@@ -39,7 +39,7 @@ private theorem shape (selected : w ∈ (l.planWorkers reader_ kernels).workers)
   exact ⟨frame,mem,rfl,fun _ _ => rfl⟩
 
 private theorem render_worker (ok : problem l = none)
-    (selected : w ∈ (l.planWorkers reader_ kernels).workers) (plan : w.freshOwners[pc]? = some rs) :
+    (selected : w ∈ (l.planWorkers reader_).workers) (plan : w.freshOwners[pc]? = some rs) :
     rendered w.toEmitter pc rs = true := by
   obtain ⟨f,h,eq,output⟩ := shape selected
   rw [output]
@@ -57,7 +57,7 @@ private theorem all_variants (h : rendered e pc rs) (variant : WorkerVariant) (s
   all_goals exact h.1.2
 
 private theorem allocations (ran : verify l = .ok count)
-    (selected : w ∈ (l.planWorkers reader_ kernels).workers) (plan : w.freshOwners[pc]? = some rs)
+    (selected : w ∈ (l.planWorkers reader_).workers) (plan : w.freshOwners[pc]? = some rs)
     (site : w.proc.code[pc]? = some (.step (.alloc i (.lit n)) y z)) (v : WorkerVariant) :
     (∃ regions, review l.graph ⟨w.proc.decl.name,y,i,[]⟩ n.toNat rs = .ok regions) ∧
       (Request.mk i n y z).valid (variantFrame v w.toEmitter) pc rs := by
@@ -83,7 +83,7 @@ def Parsed (e : Emitter) (r : Request) (rs : Initialization.ZeroRanges) (stmt : 
   r.Agrees e rs b ∧ ∀ s ∈ b.stores, Inside r.words.toNat s
 
 theorem statement (ran : verify l = .ok count)
-    (selected : w ∈ (l.planWorkers reader_ kernels).workers) (plan : w.freshOwners[pc]? = some rs)
+    (selected : w ∈ (l.planWorkers reader_).workers) (plan : w.freshOwners[pc]? = some rs)
     (site : w.proc.code[pc]? = some (.step (.alloc i (.lit n)) y z))
     (emitted : Instructions.emitOp (variantFrame v w.toEmitter) plans pc (.alloc i (.lit n)) y z body gate fp win = .ok stmt) :
     ∃ b, Parsed (variantFrame v w.toEmitter) ⟨i,n,y,z⟩ rs stmt b ∧

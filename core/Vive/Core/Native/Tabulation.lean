@@ -55,10 +55,10 @@ def RowImage.ctype (image : RowImage) (layout : Layout) (proc : Proc) :=
   | some width => s!"uint{width.bits}_t"
   | none => layout.ctype proc.args[1]!.ty
 
-def RowImage.definition (image : RowImage) (m : Module) (proc : Proc) (tableWords : TableReader) : Result String := do
+def RowImage.definition (image : RowImage) (m : Module) (proc : Proc) (read : TableReader) : Result String := do
   let some spec := proc.tabulate | throw "missing table initializer"
   let name := proc.name
-  let cells ← tableWords name spec
+  let cells := (← read name spec).words
   let symbol := image.symbol name
   let data ← match image.width? with
     | some width => pure (tableDeclaration cells width (some symbol))
@@ -78,14 +78,14 @@ def Emitter.tablePrefix (e : Emitter) (target symbol : String) (count : Nat) (co
     let miss := if complete then "\n  return false;" else ""
     "  if (" ++ key ++ " < UINT64_C(" ++ toString count ++ ")) { " ++ hit ++ " }" ++ miss
 
-def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result (List String) := do
+def Emitter.tabulation (e : Emitter) (read : TableReader) : Result (List String) := do
   if e.debugInfo.any (·.stepping) then return []
   let some spec := e.proc.decl.tabulate | return []
   let name := e.proc.decl.name
   let target := "(*" ++ e.formal 1 ++ ")"
   if let some image := e.rowImage? name then
     return [e.tablePrefix (image.target e) (image.symbol name) image.count]
-  let words ← tableWords name spec
+  let words := (← read name spec).words
   let (decl,target) ← match spec.width with
     | some width => pure (tableDeclaration words width,e.place 0)
     | none => do

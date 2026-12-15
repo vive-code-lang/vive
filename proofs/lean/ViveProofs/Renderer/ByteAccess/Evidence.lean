@@ -20,7 +20,7 @@ structure Justified (q : Procedure) (pc : Nat) (body : Body) (slots : Slots) : P
 theorem inspected
     (ran : Lowering.prepare graph rootName names observe fresh boundary alloc inputs policy opts separate imports abi = .ok l)
     (tables : (Bounds.inspect l).sourceTables)
-    (chosen : w ∈ (l.planWorkers table kernels).workers)
+    (chosen : w ∈ (l.planWorkers table).workers)
     (root_ : l.graph.procs.find? (·.decl.name == rootName) = some root)
     (arity : args.size = root.decl.args.length) (path : Reachable l.graph exec root args initial w.proc pc s)
     (guarded : body ≠ .ordinary → ∃ start, History l.graph exec w.proc start pc s ∧ Elision.dispatched w.toWorker start body) :
@@ -31,7 +31,7 @@ theorem inspected
 theorem closed
     (ran : Lowering.prepare graph rootName names observe fresh boundary alloc inputs policy opts separate imports abi = .ok l)
     (source : ReturnBounds.ClosedSource l.graph)
-    (chosen : w ∈ (l.planWorkers table kernels).workers)
+    (chosen : w ∈ (l.planWorkers table).workers)
     (root_ : l.graph.procs.find? (·.decl.name == rootName) = some root)
     (arity : args.size = root.decl.args.length) (calls : incomingArity l.graph w.proc)
     (path : Reachable l.graph exec root args initial w.proc pc s) :

@@ -14,26 +14,6 @@ def single (symbol : String) (trusted : List String) (placement : Vive.C.Placeme
     (policy : Loops.PolicyFile) (options : Optimizer.Options) : Request :=
   {symbol,placement,policy,options := {trusted,optimizer := options}}
 
-open Std.DHashMap.Internal in
-private theorem equivalent (f : (String × String) → β → Option γ) :
-    ((∅ : Std.HashMap (String × String) β).filterMap f).Equiv ∅ := by
-  let m := (Raw₀.emptyWithCapacity 8 : Raw₀ (String × String) (fun _ => β))
-  let n := (Raw₀.emptyWithCapacity 8 : Raw₀ (String × String) (fun _ => γ))
-  refine ⟨⟨⟨?_⟩⟩⟩
-  change (toListModel (m.filterMap f).1.buckets).Perm (toListModel n.1.buckets)
-  refine (Raw₀.toListModel_filterMap (m := m) (f := f)).trans ?_
-  simp [m,n]
-
-private theorem missing (f : (String × String) → β → Option γ) (k : String × String) :
-    ((∅ : Std.HashMap (String × String) β).filterMap f)[k]? = none := by
-  exact ((equivalent f).getElem?_eq (k := k)).trans Std.HashMap.getElem?_empty
-
-private theorem empty (f : Array UInt64 → α) :
-    (PreparedTables.empty.mapSuccess f).find? = fun _ => none := by
-  funext t
-  unfold TableResults.find? PreparedTables.mapSuccess PreparedTables.empty
-  simp [Thunk.get,missing]
-
 theorem single_emission (run : renderExport input target symbol trusted placement policy options = .ok out) :
     ∃ graph entry, lowerKeys input target = .ok graph ∧
       Exports.Emission (single symbol trusted placement policy options) input graph target entry out := by
@@ -49,8 +29,7 @@ theorem single_emission (run : renderExport input target symbol trusted placemen
     obtain ⟨body,layout,decls⟩ := Exports.rendered_declarations _ render
     refine ⟨graph,entry,choice,allowed,prepared,rfl,rfl,rfl,rfl,?_,⟨body,layout,?_⟩,objects⟩
     · change ∃ chosen, entry.lowering.definitions chosen PreparedTables.empty
-        (PreparedTables.empty.mapSuccess LinearByteFold.Analysis.ofWords).find? [entry.wrapper.code] = .ok workers.definitions
-      rw [empty]
+        [entry.wrapper.code] = .ok workers.definitions
       exact ⟨_,Exports.rendered_defs _ render⟩
     · rw [decls]
       rfl

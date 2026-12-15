@@ -11,7 +11,6 @@ open Native
 open Vive.Compiler.Rendered (Request)
 
 def tables (r : Request) (input : Checked) := PreparedTables.forExports input (r.symbols.length > 1)
-def kernels (r : Request) (input : Checked) := ((tables r input).mapSuccess LinearByteFold.Analysis.ofWords).find?
 
 /-- The stages used by one public export, with either single-root
     or shared table preparation, in its actual C translation unit. -/
@@ -29,7 +28,7 @@ structure Receipt (files : Vive.Source.Files) (input : Checked) (req : Request) 
   resolved : graph.findProc? root = some proc
   lowered : req.lower graph root proc = .ok entry.lowering
   chosen : Option InlineRoot
-  definition : entry.lowering.definitions chosen (tables req input) (kernels req input)
+  definition : entry.lowering.definitions chosen (tables req input)
     [entry.wrapper.code] = .ok product.unit.definitions
 
 private theorem make {mode : Selector} (compiled : Vive.Compiler.fromFiles files = .ok input)
@@ -62,7 +61,7 @@ namespace Receipt
 variable {files : Vive.Source.Files} {input : Checked} {req : Request} {root : String} {out : Vive.C.Export}
   {mode : Selector} (r : Receipt files input req root out mode)
 
-def plan := r.entry.lowering.planWorkers ((tables req input).words r.entry.lowering.graph) (kernels req input)
+def plan := r.entry.lowering.planWorkers ((tables req input).read r.entry.lowering.graph)
 
 private theorem initial : Lowering.prepare r.graph root (if req.embedded then embeddedPrefix req.symbol else "vv_")
     (req.binding.isNone && r.proc.decl.args.head?.any (fun s => s.live && s.ty == .owner))
@@ -70,7 +69,7 @@ private theorem initial : Lowering.prepare r.graph root (if req.embedded then em
     (viewABI := req.abi) = .ok r.entry.lowering := r.lowered
 
 theorem member (has : q ∈ r.entry.lowering.graph.procs) : ∃ w ∈ r.plan.workers, w.proc = q := by
-  obtain ⟨w,m,same,_⟩ := Renderer.Selection.covered (words := (tables req input).words r.entry.lowering.graph) (kernels := kernels req input) r.initial has
+  obtain ⟨w,m,same,_⟩ := Renderer.Selection.covered (words := (tables req input).read r.entry.lowering.graph) r.initial has
   exact ⟨w,m,same⟩
 
 theorem indexed (member : w ∈ r.plan.workers) : ContextCalls.Indexed r.graph w.proc :=

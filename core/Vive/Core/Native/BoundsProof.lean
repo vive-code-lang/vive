@@ -87,7 +87,7 @@ theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundar
   exact proof
 
 theorem Provenance.selected (h : Provenance l root ctx)
-    (selected : w ∈ (l.planWorkers reader_ kernels).workers) :
+    (selected : w ∈ (l.planWorkers reader_).workers) :
     w.elisions.Issued l.graph root (InputPlan.analyze l.graph)
       (EffectPlan.build l.graph (InputPlan.analyze l.graph) ctx) := by
   obtain ⟨chosen,member,rfl⟩ := List.mem_map.mp selected
@@ -127,7 +127,7 @@ theorem table_bound (issued : q.elisions.Issued prog entry inputs summaries)
 theorem selected_bound
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (source : ReturnBounds.ClosedSource l.graph)
-    (worker : w ∈ (l.planWorkers reader_ kernels).workers)
+    (worker : w ∈ (l.planWorkers reader_).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op body none).1 = .proved)
     (address : Access.ofOp op = some a)
     (rootLookup : l.graph.procs.find? (·.decl.name == entry) = some root)
@@ -142,7 +142,7 @@ theorem selected_bound
 theorem ordinary_bound
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (source : ReturnBounds.ClosedSource l.graph)
-    (worker : w ∈ (l.planWorkers reader_ kernels).workers)
+    (worker : w ∈ (l.planWorkers reader_).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op .ordinary none).1 = .proved)
     (address : Access.ofOp op = some a)
     (rootLookup : l.graph.procs.find? (·.decl.name == entry) = some root)
@@ -224,7 +224,7 @@ theorem inspected_facts (passed : (inspect l).sourceTables = true) (ctx : Effect
 theorem inspected_bound
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).sourceTables = true)
-    (worker : w ∈ (l.planWorkers reader_ kernels).workers)
+    (worker : w ∈ (l.planWorkers reader_).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op body none).1 = .proved)
     (address : Access.ofOp op = some a)
     (rootLookup : l.graph.procs.find? (·.decl.name == entry) = some root)
@@ -254,7 +254,7 @@ def supply (l : Lowering) := ReturnBounds.Supply (InputPlan.analyze l.graph) l.e
 theorem provider_frame
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).providerTables = true)
-    (worker : w ∈ (l.planWorkers reader_ kernels).workers)
+    (worker : w ∈ (l.planWorkers reader_).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op body none).1 = .proved)
     (address : Access.ofOp op = some a)
     (rootLookup : l.graph.procs.find? (·.decl.name == entry) = some root)
@@ -289,7 +289,7 @@ theorem provider_frame
 theorem provider_prefix
     (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).providerTables = true)
-    (worker : w ∈ (l.planWorkers reader_ kernels).workers)
+    (worker : w ∈ (l.planWorkers reader_).workers)
     (selected : (GuardedAccess.resolve w.toProcedure pc op .ordinary none).1 = .proved)
     (address : Access.ofOp op = some a)
     (rootLookup : l.graph.procs.find? (·.decl.name == entry) = some root)

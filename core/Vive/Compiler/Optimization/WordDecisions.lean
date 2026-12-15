@@ -100,7 +100,7 @@ theorem verified {w : Optimizer.Procedure} (ok : inspect l root mode = .ok n)
   have h := List.find?_eq_none.mp success _ (site (root := root) (mode := mode) frame found at_ fixed)
   simpa using h
 
-theorem selected {l : Lowering} {w : WorkerPlan} (worker : w ∈ (l.planWorkers reader_ kernels).workers) :
+theorem selected {l : Lowering} {w : WorkerPlan} (worker : w ∈ (l.planWorkers reader_).workers) :
     ∃ frame ∈ l.workerFrames, (variantFrame variant w.toEmitter).toProcedure = frame.toProcedure := by
   obtain ⟨chosen,member,rfl⟩ := List.mem_map.mp worker
   exact Optimizer.Workers.select_member member
