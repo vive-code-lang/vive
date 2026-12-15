@@ -45,3 +45,17 @@ instantiate Fold short Form::Short
 instantiate Fold live Form::Observe
 instantiate Fold refusal Form::Refuse
 instantiate Fold nonlinear Form::Nonlinear
+
+domain Index = 0..=31
+
+pub fn typed(data:bytes, seed:word):word
+  state := u32(seed & 0xffffffff)
+  for i in 0..data.len
+    j := Index(i)
+    state = state ^ u32(data[j])
+    for bit in 0..word(Index(8))
+      if (state & 1) == 1
+        state = (state >> 1) ^ 0xedb88320
+      else
+        state = state >> 1
+  return word(state)

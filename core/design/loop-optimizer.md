@@ -2716,10 +2716,14 @@ satisfy the selected client’s expectations.
 
 To check [linear byte folds](../tests/integration/loop_qualification/linear_fold.vive),
 run `./dev check loops --test core/tests/integration/loop_qualification/linear_fold.py`.
-For the benchmark and eight variants, the client inspects each selected
+For each recurrence the client inspects the selected
 plan and compares Reference and C with an independent bit-at-a-time calculation.
-The variants include shorter recurrences, a live bit, a byte-dependent refusal
-and nonlinear feedback, all of which must retain scalar execution.
+The fold also handles unsigned integer XOR, AND, right shifts, equality and
+casts when the symbolic lap preserves their values and cannot refuse. In
+`typed`, a checked index narrows the fast path's endpoint. Longer inputs
+run the original loop, including its first failing conversion. Shorter bit
+recurrences, a live bit, a byte-dependent refusal and nonlinear feedback
+keep scalar execution.
 
 For [affine transfers](../tests/integration/loop_affine/check.py), run
 `./dev check loops --test core/tests/integration/loop_affine/check.py`.

@@ -12,11 +12,13 @@ from core.tests.integration.reference_cases import Frame, check_native, load_fra
 
 MASK = (1 << 64) - 1
 POLYNOMIALS = {"castagnoli": 0x82f63b78, "feedback16": 0xa6bc}
-FOLDED = ("ieee_bits", "packed", *POLYNOMIALS, "wide")
+FOLDED = ("ieee_bits", "packed", *POLYNOMIALS, "wide", "typed")
 SCALAR = ("short", "live", "refusal", "nonlinear")
 
 
 def expected(name, data, seed):
+    if name == "typed" and len(data) > 32:
+        return None
     polynomial = POLYNOMIALS.get(name, 0xedb88320)
     state = seed if name == "wide" else seed & 0xffffffff
     bit = 0

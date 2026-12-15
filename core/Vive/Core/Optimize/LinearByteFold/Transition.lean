@@ -88,7 +88,6 @@ private def readCall (effects : EffectPlan) (view : Nat) (frame : Frame)
 
 private structure Context (p : CheckedProc) where
   effects : EffectPlan
-  table : SlotTable p
   region : Loops.Region
   view : Nat
   joins : Nat → Nat
@@ -99,6 +98,28 @@ private structure Work where
 
 private abbrev Walk := StateT Work Option
 private def lift? (x : Option α) : Walk α := StateT.lift x
+
+/-- A nominal transfer must preserve every bit for the entire versioned lap.
+    Restrict its endpoint for a narrow index. Never silently wrap a cast or
+    erase an observable failure. -/
+private def integer (op : IntOp) (x y : Value) : Walk Value := do
+  guard (!op.src.signed && !op.dst.rep.signed)
+  match op.fn with
+  | .set | .bits | .cast =>
+    guard (op.dst.lo == 0)
+    let high := intWord op.dst.hi
+    if x matches .index _ then modify fun w => {w with cap := min w.cap high}
+    guard (upper (← get).cap x ≤ high)
+    return x
+  | .band => lift? (binary .band x y)
+  | .xor => lift? (binary .xor x y)
+  | .shiftR | .shr =>
+    guard (op.dst.unrestricted && (← lift? y.number?).toNat < op.src.bits)
+    lift? (binary .shr x y)
+  | .eq =>
+    let bit ← lift? (compare (← get).cap .eq x y)
+    return ofForm ((Formula.literal 0).set! 0 bit)
+  | _ => failure
 
 /-- Single-lap symbolic execution. Unknown words propagate through pure
     assignments, but may never decide an edge. Dynamic affine diamonds are
@@ -132,6 +153,10 @@ private partial def walk (c : Context p) (pc stop : Nat) (s : Frame) : Walk Fram
         next join (merge pred a b)
     | .bin f dst a b => assign dst (do binary f (← read s a) (← read s b))
     | .set dst a => assign dst (read s a)
+    | .scalar dst (.wordOfBool i) | .scalar dst (.copy i) => assign dst (read s (.reg i))
+    | .scalar dst (.integer op a b) =>
+      let v ← integer op (← lift? (read s a)) (← lift? (read s b))
+      assign dst (some v)
     | .len dst v => guard (v == c.view); assign dst (some .extent)
     | .byteLoad dst v idx .u8 =>
       guard (v == c.view && read s idx == some (.index 0))
@@ -139,9 +164,7 @@ private partial def walk (c : Context p) (pc stop : Nat) (s : Frame) : Walk Fram
     | .call name [] args windows =>
       let dst ← lift? (readCall c.effects c.view s name args windows)
       assign dst (some (.bits (Formula.input 32 8)))
-    | .drop dst | .clear dst =>
-      guard ((c.table.val[dst]?).any (·.ty == .word))
-      assign dst none
+    | .drop dst | .clear dst => assign dst none
     | _ => failure
   | _ => failure
 
@@ -164,13 +187,15 @@ private def writes? (table : SlotTable p) (region : Loops.Region) (effects : Eff
         let r ← effects.exactAccess? name
         let .byteLoad d v (.lit 0) .u8 ← r.apply args | none
         pure (some d,some v)
+      | .scalar d (.integer ..) | .scalar d (.wordOfBool _) | .scalar d (.copy _) => pure (some d,none)
       | .cmp .. => pure (none,none)
       | _ => none
     if let some v := src then
       guard (view.all (· == v))
       view := some v
     if let some i := dst then
-      guard ((table.val[i]?).any fun slot => slot.ty == .word && slot.placeHome.isNone)
+      guard ((table.val[i]?).any fun slot => slot.placeHome.isNone &&
+        (slot.ty == .boolean || slot.ty.intDomain?.any (!·.rep.signed)))
       written := written ||| BitMask.bit i
   -- An addressable word can be observed through another live place.
   guard (p.code.all fun ins => match ins with
@@ -186,7 +211,10 @@ def find? (effects : EffectPlan) (p : CheckedProc) (outer inner : Loops.Region) 
   let body ← match cmp with | .lt => some yes | .eq => some no | _ => none
   let exit := if body == yes then no else yes
   guard (outer.contains body && !outer.contains exit)
-  guard (inner.members.any fun pc => p.code[pc]! matches .step (.bin .xor ..) ..)
+  guard (inner.members.any fun pc => match p.code[pc]! with
+    | .step (.bin .xor ..) .. => true
+    | .step (.scalar _ (.integer op ..)) .. => op.fn == .xor
+    | _ => false)
   let table := p.slotTable
   let (written,view) ← writes? table outer effects
   guard ((table.val[view]?).any (·.ty.isByteView))
@@ -196,8 +224,10 @@ def find? (effects : EffectPlan) (p : CheckedProc) (outer inner : Loops.Region) 
   -- be observable alongside the index.
   let state := visible.log2
   guard (visible == BitMask.bit state)
+  let domain ← table.val[state]!.ty.intDomain?
+  guard (domain.lo == 0 && domain.hi ≥ 0xffffffff)
   let joins ← joins? p inner
-  let context : Context p := {effects,table,region := outer,view,joins}
+  let context : Context p := {effects,region := outer,view,joins}
   let slots := Array.replicate table.val.size none
   let frame := (slots.set! state (some (.bits (Formula.input 0 32)))).set! index (some (.index 0))
   let (done,work) ← (walk context body outer.header frame).run {fuel := outer.members.size * 16}
