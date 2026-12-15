@@ -107,10 +107,19 @@ def _contracts(src):
         for row in declarations(src.tokens):
             head = row[int(row[0].text in ("pub", "private")):]
             if head[0].text in ("interface", "impl", "dynamic"):
-                yield head, head[-1].end
+                yield head
     else:
-        for _, head, body in _blocks(src):
-            yield head, (body[-1] if body else head)[-1].end
+        for _, head, _ in _blocks(src):
+            yield head
+
+
+def _public_interfaces(src, names):
+    members = defaultdict(set)
+    for worker, protocol in src.bindings["protocols"]:
+        if protocol in names:
+            members[protocol].add(worker)
+    for name in sorted(members):
+        yield name, sorted(members[name])
 
 
 def public_aliases(files, manifest):
@@ -125,21 +134,17 @@ def public_aliases(files, manifest):
         shared = {n for n in src.local_exports if names[src.module_prefix, n] > 1}
         if not shared:
             continue
-        for head, end in _contracts(src):
-            name = head[1].text
-            if head[0].text != "interface" or name not in shared:
-                continue
+        for name, workers in _public_interfaces(src, shared):
             label = dependency_alias(occupied, src.path.stem + "_" + name)
-            workers = sorted(s["name"] for s in src.signatures if s["scope"] == "local" and s["public"]
-                             and head[0].start <= src.offset(s["declaration"]["line"], s["declaration"]["column"]) < end)
             moves[str(src.path), name] = label, workers
     return moves
 
 
 def protocol_sites(src):
     """Locate authored protocol declarations, implementations and closures."""
-    sites, own = defaultdict(set), set()
-    for head, _ in _contracts(src):
+    sites = defaultdict(set)
+    own = {name for _, name in src.bindings["protocols"]}
+    for head in _contracts(src):
         if head[0].text == "interface":
             own.add(head[1].text)
             continue
@@ -166,35 +171,58 @@ def _qualified(src):
             yield at, line, target, owner, rows
 
 
-def select_aliases(src, selection, manifests, selected):
-    """Select an interface separately from a same-named type in a dependency."""
+def _select_aliases(src, manifests):
+    """Keep the imported interface distinct from a public type or a private interface."""
     from .edits import fresh
 
+    selection = manifests[src.manifest] if manifests else None
+    routes = selection.routes if selection else {}
     moves = {(path, name): move for provider in manifests.values() if provider is not selection
-             for (path, name), move in provider.interfaces.items() if path in selection.routes.get(name, {})}
+             for (path, name), move in provider.interfaces.items() if path in routes.get(name, {})}
+    owners = defaultdict(set)
+    for path, names in src.bindings["exports"]:
+        for n in names:
+            owners[n].add(path)
+    for n in src.private_types | {name for _, name in src.bindings["protocols"]}:
+        owners[n].add(str(src.path))
+    visible = {(s["declaration"]["file"], s["name"]) for s in src.signatures if s["scope"] == "imported"}
+    protocols = {}
+    for path in sorted({p for p, _ in visible}):
+        if provider := src.files.get(Path(path)):
+            for name, members in _public_interfaces(provider, provider.local_exports):
+                if any((path, worker) in visible for worker in members):
+                    protocols[path, name] = members
+                    owners[name].add(path)
+    for (path, name), members in protocols.items():
+        if len(owners[name]) > 1:
+            moves.setdefault((path, name), (name, members))
     if not moves:
         return {}
     own, sites = protocol_sites(src)
-    occupied = {t.text for t in src.tokens}
-    occupied.update(n for _, names in src.bindings["exports"] for n in names)
-    visible = {(s["declaration"]["file"], s["name"]) for s in src.signatures if s["scope"] == "imported"}
+    occupied = {t.text for t in src.tokens} | owners.keys()
+    declared = {s["name"] for s in src.signatures if s["scope"] == "local"}
     qualified = src.skipped_methods.keys() | {key for _, _, key, _, _ in _qualified(src)}
     workers = {}
     for (path, name), (alias, members) in moves.items():
-        module, package = selection.routes[name][path]
-        if name in own:
-            selected[module].discard(name)
-            continue
+        route = routes.get(name, {}).get(path)
+        if route and name in owners and owners[name] != {path}:
+            src.dependency_imports[route[0]].discard(name)
+        # A private interface shadows only the workers it declares.
+        members = [worker for worker in members if worker not in declared]
         if not any((path, worker) in visible for worker in members):
             continue
         calls = [offset for offset, (_, target, _, _, _, protocol) in src.trace("methods")
                  if protocol == name and target.partition("<")[0] in members]
-        positions = sites.get(name, ())
+        positions = () if name in own else sites.get(name, ())
         if not (positions or calls or qualified.intersection(members)):
             continue
-        selection.use(package, module)
         local = fresh(occupied, alias)
-        selected[module].add(alias if local == alias else f"{alias} as {local}")
+        if route:
+            module, package = route
+            selection.use(package, module)
+            src.dependency_imports[module].add(alias if local == alias else f"{alias} as {local}")
+        else:
+            src.catalog_aliases[local] = name, path
         for pos in positions:
             src.replace(pos, pos + len(name), local)
         for pos in calls:
@@ -203,11 +231,12 @@ def select_aliases(src, selection, manifests, selected):
     return workers
 
 
-def qualified_aliases(files, workers):
+def qualified_aliases(files, manifests):
     """Give a shared template the protocol selected in each calling file."""
     from .numbers import instance_arguments, observed_instance
     from .templates import NAME
 
+    workers = {src: _select_aliases(src, manifests) for src in files.values() if not manifests or not src.adapter}
     scopes = {path: {s["name"]: s["declaration"]["file"] for s in src.signatures}
               for path, src in files.items()}
     changed = set()
@@ -244,12 +273,14 @@ def qualified_aliases(files, workers):
             calls[use].add(aliases[key][1] if key in aliases else owner)
 
     for src, inputs in requests.items():
-        aliases = dict(workers.get(src, {}).values())
+        aliases = set(workers.get(src, {}).values())
         for span, (_, _, choices) in list(inputs.items()):
-            name = aliases.get(src.text[slice(*span)])
-            if name and all(row == {name} for row in choices.values()):
-                src.replace(*span, name)
-                del inputs[span]
+            names = set.union(*choices.values())
+            if len(names) == 1:
+                name = names.pop()
+                if (src.text[slice(*span)], name) in aliases:
+                    src.replace(*span, name)
+                    del inputs[span]
         for span, name in instance_arguments(src, inputs, caller_scope=True, unused="_").items():
             src.replace(*span, name)
 

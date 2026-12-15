@@ -281,6 +281,14 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
         (env.calls.firstMember? target).map (fun member => {member.origin with file := member.modulePath}) then
       syntaxNames := ((name,toJson origin.location),paths.contains (origin.file.getD path)) :: syntaxNames
   let linked := syntaxNames.filterMap fun ((name,_),local_) => if local_ then none else some name
+  -- A family can generate both the interface and its method names.
+  let mut protocols := frame.localScope.calls.own.toList.filterMap fun (n,c) =>
+    c.frame.member.map fun member => (n,member.protocol)
+  if let some m := files.declaredModule? path then
+    for d in m.declarations do
+      let some p := d.procedure | continue
+      if let some member := p.frame.member then
+        protocols := (Source.Targets.name p.name,member.protocol) :: protocols
   -- A skipped call has no lookup trace, but its receiver can still have
   -- a checked type. Type-specific workers take precedence over interfaces.
   let mut methods := #[]
@@ -297,7 +305,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
         if heads.any (fun h => (env.calls.find? (h ++ "_" ++ method)).isSome) then continue
         if let .ok (some target) := env.calls.boundMember? name method ty.referent then
           methods := methods.push (name,method,target)
-  let report := Json.mkObj [("boundMethods",toJson methods), ("callees",toJson callees), ("linkedTypes",toJson linked),
+  let report := Json.mkObj [("protocols",toJson protocols), ("boundMethods",toJson methods), ("callees",toJson callees), ("linkedTypes",toJson linked),
     ("aliasCatalogs",toJson aliasCatalogs), ("sharedCodes",toJson sharedCodes),
     ("privateTypes",toJson privateTypes.keys),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),

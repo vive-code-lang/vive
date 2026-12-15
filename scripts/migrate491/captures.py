@@ -1645,13 +1645,13 @@ def _linked_names(files, declared, casts):
                 src.catalog_aliases[name] = name, issuer
             else:
                 src.frame_aliases[name] = private_name(src, name, issuer, keep, "frame")
-        if src.dependency_routes:
+        if src.bindings["protocols"]:
             from .interfaces import protocol_sites
             own, protocols = protocol_sites(src)
             for name in sorted(own & syntax.keys()):
                 site = syntax[name]
                 origin = syntax_file(site)
-                if origin in src.dependency_routes.get(name, {}):
+                if origin and origin != here:
                     rename_type(src, name, origin, types.get(name), site)
                     applications.update((src.path, *src.position(pos)) for pos in protocols[name])
                     applications.update(src.authored(here, index, col) for index, (col, (key, _)) in src.trace("qualified_worker")

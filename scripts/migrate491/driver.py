@@ -61,8 +61,11 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         imports.prepare(src)
         numbers.type_arguments(src)
     # Resolve storage and provider names before reading each value signature.
-    workers = {src: import_dependencies(src, manifests) for src in files.values() if manifests and not src.adapter}
-    interfaces.qualified_aliases(files, workers)
+    if manifests:
+        for src in files.values():
+            if not src.adapter:
+                import_dependencies(src, manifests)
+    interfaces.qualified_aliases(files, manifests)
     for src in files.values():
         src.standard = standard
         for rule in FRAME_RULES:

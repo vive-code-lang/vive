@@ -273,7 +273,8 @@ def package_conflict(work, draft, vive):
     assert "language" not in manifest.read_text()
 
     # One caller uses the name for both a type and an interface.
-    workers.write_text("interface Editor\n  apply(self:&Self, x:word) -> :word\nstruct Counter n:word\n"
+    workers.write_text("family Declare Trait\n  interface {Trait}\n    apply(self:&Self, x:word) -> :word\n"
+                       "instantiate Declare Editor\nstruct Counter n:word\n"
                        "private fn offset(c:&Counter, x:word) -> :word = c.n +% x\n"
                        "impl Editor for Counter\n  apply = offset\n")
     client = work / "client"
@@ -287,15 +288,17 @@ def package_conflict(work, draft, vive):
                       "    static if enabled == 1\n      return {target}.{op}(item,input.bits)?\n")
     (client / "step.vive").write_text('import "apply.vive"\n'
                                       "type workers_Editor = word\n"
-                                      "private interface Editor\n  step(self:&Self, x:word) -> :word\n"
+                                      "static for Trait in [Editor]\n  private interface {Trait}\n"
+                                      "    step(self:&Self, x:word) -> :word\n"
                                       "pub fn next(x:Editor):word\n  using bump:Editor := fn n => n +% 1\n"
+                                      "  c := Counter(40)\n  guard Editor.apply(c,0)? == 40\n"
                                       "  using extra:Plus := fn n => n +% 2\n  expand Use Editor step bump x\n")
     caller = client / "lib.vive"
     caller.write_text('import "apply.vive"\n'
-                      "pub fn count(x:Editor):word\n  c := Counter(40)\n"
+                      "pub fn count(x:Editor):word\n  queue := Counter(40)\n"
                       "  using extra:Plus := fn n => n +% 41\n"
-                      "  static if 0\n    guard c.apply(0)? == 40\n"
-                      "  static for Trait in [Editor]\n    expand Use {Trait} apply c x\n")
+                      "  static if 0\n    guard queue.apply(0)? == 40\n"
+                      "  static for Trait in [Editor]\n    expand Use {Trait} apply queue x\n")
     assert main(["--write", str(client)], draft=draft, vive=vive) == 0
     for delta in (0, 1):
         if delta:

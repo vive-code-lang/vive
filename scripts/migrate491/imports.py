@@ -322,9 +322,16 @@ def rewrite(src):
         return
     info = src.bindings
     exports = dict(info["exports"])
+    for path, names in exports.items():
+        if provider := src.files.get(Path(path)):
+            # A caller can select the public method worker by its own name.
+            extra = {key for key, protocol in provider.bindings["protocols"] if protocol in names}
+            if extra:
+                exports[path] = [*names, *sorted(extra - set(names))]
     edges = dict(info["reexports"])
     originals = dict(info["origins"])
     own = set(exports.get(str(src.path), ())) | src.local_types.keys()
+    own.update(n for pair in info["protocols"] for n in pair)
     own.update(src.private_types.difference(src.selected_types.values()))
     needed = used_names(src) - own - src.catalog_aliases.keys()
     if src.braced:
@@ -466,6 +473,12 @@ def rewrite(src):
         if aliases.setdefault(name, None):
             src.review(start, f"The draft writes bytes through {name}. Rename the import "
                        f"qualifier {name} and update its module references.")
+
+    # A default module qualifier would capture dotted calls through a local place.
+    for proc in src.procedures:
+        if proc["origin"] == str(src.path):
+            for slot in (*proc["args"], *proc["locals"]):
+                aliases.setdefault(slot["name"], None)
 
     for carrier in collections.result_imports(src, selected, types, public, dependency_exports):
         extra[carrier["path"]] = carrier
