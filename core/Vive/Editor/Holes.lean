@@ -142,13 +142,14 @@ private def callerLimits (ctx : Requirements.Context) (applications : Thunk Appl
     return (calls.filterMap selected).map (·,goal)
   -- Inference uses isolation at the root and at recursive edges. A new
   -- effect can change precisely the workers that reach this selected body.
-  let edges := deferredIndex fun _ =>
-    CallPolicy.instanceEdges p (reached.filterMap fun (i,goal) =>
+  let back := deferredIndex fun _ => do
+    let links ← CallPolicy.instanceEdges p (reached.filterMap fun (i,goal) =>
       if goal matches .restricted .. then some i else none)
+    return Dependents.predecessors links
   return reached.foldl (fun table (i,goal) =>
     let mask := if !(goal matches .restricted ..) then ctx.isolation else deferredIndex fun _ => do
-      let changed ← dependents (← edges.get) [i]
-      return {isolation with selected := changed.foldl (fun t j => t.insert j true) isolation.selected}
+      let changed := Analysis.Reachable.visit (← back.get) {} [i]
+      return {isolation with selected := changed.fold (fun t j => t.insert j true) isolation.selected}
     let limit := CallerLimit.mk goal (ctx.procs[i.name]!.decl.params.zip i.types) mask
     Analysis.prependRow table (i.name,limit)) {}
 
