@@ -315,7 +315,9 @@ theorem staged_supply (l : Lowering) {args : Slots}
   obtain ⟨_,yes⟩ := Bool.and_eq_true_iff.mp previous
   constructor
   · intro i member
-    have hit := List.all_eq_true.mp kept i member
+    have claim := List.all_eq_true.mp kept i member
+    rw [(Foreign.promises d _).property,Foreign.promised] at claim
+    have hit := (Bool.and_eq_true_iff.mp claim).2
     cases slot : d.args[i]? with
     | none => simp [slot] at hit
     | some a =>

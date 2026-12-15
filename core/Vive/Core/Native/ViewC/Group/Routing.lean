@@ -221,9 +221,8 @@ def bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
       let ⟨guards⟩ ← require (site.tests = (plan.zip routes).flatMap fun (a,r) => tests a r) "different C window bounds"
       let ⟨flow⟩ ← require (C.Views.Control.Attached caller.worker site.yes y ∧
         C.Views.Control.Attached caller.worker site.no n ∧ C.Views.Control.Attached caller.worker site.refusal n) "different C continuations"
-      match kept : Analysis.Reachable.reachableFromRoots (required callee xs plan) (Transfers.children p) with
-      | .error why => .error why
-      | .ok claims => return ⟨direct,named,arity,plan,(Transfers.layout made arity).1,⟨claims,kept⟩,
-          routes,placed,binds,guards,flow.1,flow.2.1,flow.2.2⟩
+      let kept ← Transfers.Retention.inspect p (required callee xs plan)
+      return ⟨direct,named,arity,plan,(Transfers.layout made arity).1,kept,
+        routes,placed,binds,guards,flow.1,flow.2.1,flow.2.2⟩
 
 end Vive.Core.Native.ViewC.Group

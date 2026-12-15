@@ -39,8 +39,7 @@ def contract (d : Proc) (inputs : InputPlan) (returns : ReturnBounds.Calls) : Pr
   let yes := returns d.name true
   let no := returns d.name false
   let abi := d.callback.isNone && !(d.nativeLeaf matches some (.linked _)) &&
-    yes.isEmpty && no.isEmpty && retained.all (fun i => (d.args[i]?).any fun a =>
-      a.live && d.liveOnExit true a && d.liveOnExit false a)
+    yes.isEmpty && no.isEmpty && retained.all (Foreign.promises d retained.length).val
   ⟨d.name,symbol,retained,yes,no,abi⟩
 
 structure Report where

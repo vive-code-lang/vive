@@ -126,10 +126,9 @@ def edge (site : Invocation) (xs : List Nat) (ws : List CallWindow) (y n : Nat) 
       if routed : site.refusal = C.label n ∧ site.tests = plan.flatMap (tests src) ∧
           C.Objects.Group.routes src.vars callee.worker.worker.params site = some (plan.map (route src)) ∧
           ∀ pair ∈ plan.zipIdx, accepts src dst callee.proc.decl.args pair.2 pair.1 then
-        match cert : reachableFromRoots (demands callee xs plan) (Transfers.children p) with
-        | .error why => throw why
-        | .ok claims => return ⟨h.1,h.2.1,h.2.2.1,routed.1,plan,routed.2.1,
-          (Transfers.layout made arity).1,⟨claims,cert⟩,routed.2.2.1,arity,h.2.2.2.2,routed.2.2.2⟩
+        let kept ← Transfers.Retention.inspect p (demands callee xs plan)
+        return ⟨h.1,h.2.1,h.2.2.1,routed.1,plan,routed.2.1,
+          (Transfers.layout made arity).1,kept,routed.2.2.1,arity,h.2.2.2.2,routed.2.2.2⟩
       else throw "different argument cells, modes or window checks"
   else throw "different callee, arity or return labels"
 

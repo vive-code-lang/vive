@@ -1,4 +1,5 @@
 import Vive.Core.IR.ExitMasks
+import Vive.Analysis.Membership.Decide
 
 namespace Vive.Core.Foreign
 
@@ -53,5 +54,28 @@ theorem withRetainedInputs_eq (d : Proc) (read : (Nat → Bool) → α) :
   funext i
   simp only [retainedInput, List.getElem?_toArray, Proc.liveOnExit]
   cases inputSubset? d <;> simp
+
+/-- The C entry keeps a live slot on both exits. Linked workers also
+    publish the positions they retain. -/
+def promised (d : Proc) (j : Nat) : Bool :=
+  let retained := match d.nativeLeaf with | some (.linked w) => w.retained.contains j | _ => true
+  retained && (d.args[j]?).any fun a => a.live && d.liveOnExit true a && d.liveOnExit false a
+
+private def selected (d : Proc) (width : Nat)
+    (yes : {read // read = d.liveOnExit true}) (no : {read // read = d.liveOnExit false}) :
+    {read // read = promised d} := by
+  let slots := Analysis.Indexed.ordinals d.args
+  unfold promised
+  simp only [slots.property,←yes.property,←no.property]
+  split
+  · rename_i w _
+    let kept := Analysis.indexedMembers width w.retained
+    rw [←kept.property]
+    exact ⟨_,rfl⟩
+  · exact ⟨_,rfl⟩
+
+def promises (d : Proc) (width : Nat) : {read // read = promised d} :=
+  selected d width ⟨d.withExitMask true width (fun has s => has s.name),rfl⟩
+    ⟨d.withExitMask false width (fun has s => has s.name),rfl⟩
 
 end Vive.Core.Foreign

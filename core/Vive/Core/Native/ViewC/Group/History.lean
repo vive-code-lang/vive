@@ -28,9 +28,15 @@ theorem anyResponse : Compatible p (fun _ _ _ _ => True) := fun _ _ _ _ _ => Tru
 /-- The extent plan relies only on inputs that a native return
     retains on both exits. -/
 def RetainsInputs (p : Checked) (inputs : InputPlan) :=
-  ∀ q ∈ p.procs, q.decl.nativeLeaf.isSome → ∀ i ∈ inputs.getD q.decl.name [], Transfers.promised q.decl i
+  ∀ q ∈ p.procs, q.decl.nativeLeaf.isSome → ∀ i ∈ inputs.getD q.decl.name [], Foreign.promised q.decl i
 
-instance : Decidable (RetainsInputs p inputs) := by unfold RetainsInputs; infer_instance
+instance : Decidable (RetainsInputs p inputs) := by
+  letI (q : CheckedProc) : Decidable (∀ i ∈ inputs.getD q.decl.name [], Foreign.promised q.decl i) := by
+    let read := Foreign.promises q.decl q.decl.args.length
+    rw [←read.property]
+    infer_instance
+  unfold RetainsInputs
+  infer_instance
 
 theorem RetainsInputs.agree (h : RetainsInputs p inputs) : inputs.Agrees (Staged p) := by
   rintro _ args ok _ ⟨q,found,rfl,leaf,len,stages,rfl⟩ i used

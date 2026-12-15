@@ -62,10 +62,7 @@ structure Certificate (l : Lowering) where
 def inspect (l : Lowering) : Result (Certificate l) :=
   match workers : inspectWorkers l with
   | .error e => .error e
-  | .ok seeds =>
-    match checked : Analysis.Reachable.reachableFromRoots seeds (children l.graph) with
-    | .error e => .error e
-    | .ok claims => .ok ⟨seeds,workers,⟨claims,checked⟩⟩
+  | .ok seeds => (Retention.inspect l.graph seeds).map fun kept => ⟨seeds,workers,kept⟩
 
 structure Prepared (p : Checked) (root : String) where
   lowering : Lowering

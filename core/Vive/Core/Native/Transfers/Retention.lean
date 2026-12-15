@@ -29,25 +29,38 @@ def preservesInput (d : Proc) (i : Nat) : Instr → Bool
   | .step (.bank cmd) .. => ScalarInputs.formalKeeps d i (.bank cmd)
   | site => preserves i site
 
-def promised (d : Proc) (j : Nat) : Bool :=
-  let retained := match d.nativeLeaf with | some (.linked w) => w.retained.contains j | _ => true
-  retained && (d.args[j]?).any fun a => a.live && d.liveOnExit true a && d.liveOnExit false a
+open Foreign (promised)
 
-def children (p : Checked) (key : Formal) : Result (List Formal) :=
-  match p.findProc? key.1 with
+private def dependencies (key : Formal) : Option (CheckedProc × (Nat → Bool)) → Result (List Formal)
   | none => .error s!"{key.1}: no procedure for the proposed argument transfer"
-  | some q =>
-    if (!q.decl.nativeLeaf.isSome || promised q.decl key.2) && q.code.all (preservesInput q.decl key.2) then
+  | some (q,keeps) =>
+    if (!q.decl.nativeLeaf.isSome || keeps key.2) && q.code.all (preservesInput q.decl key.2) then
       .ok (q.code.toList.flatMap (forwards key.2))
     else .error s!"{key.1}: could not prove that argument {key.2} retains its value"
+
+def children (p : Checked) (key : Formal) : Result (List Formal) :=
+  dependencies key ((p.findProc? key.1).map fun q => (q,promised q.decl))
+
+private def batch (p : Checked) : {read // read = children p} :=
+  let prepare (q : CheckedProc) := deferredIndex fun _ =>
+    if q.decl.nativeLeaf.isSome then (q,(Foreign.promises q.decl q.decl.args.length).val)
+    else (q,promised q.decl)
+  let workers := deferredIndex fun _ => p.indexByName prepare
+  ⟨fun key => dependencies key (workers.get[key.1]?.map Thunk.get), by
+    funext key
+    simp only [workers,deferredIndex,Thunk.get,p.indexByName_eq,Option.map_map,children]
+    congr 2
+    funext q
+    simp only [Function.comp_apply,prepare,deferredIndex,Thunk.get,(Foreign.promises q.decl _).property,ite_self]⟩
 
 structure Retention (p : Checked) (seeds : List Formal) where
   claims : List Formal
   checked : reachableFromRoots seeds (children p) = .ok claims
 
 def Retention.inspect (p : Checked) (needed : List Formal) : Result (Retention p needed) :=
-  match h : reachableFromRoots needed (children p) with
-  | .ok claims => .ok ⟨claims,h⟩
+  let read := batch p
+  match h : reachableFromRoots needed read.val with
+  | .ok claims => .ok ⟨claims,read.property ▸ h⟩
   | .error why => .error why
 
 theorem Retention.seed (c : Retention p seeds) (h : item ∈ seeds) : item ∈ c.claims :=
@@ -58,7 +71,7 @@ theorem Retention.accepted (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
     (q.decl.nativeLeaf.isSome → promised q.decl i) ∧ q.code.all (preservesInput q.decl i) ∧
       ∀ f ∈ q.code.toList.flatMap (forwards i), f ∈ c.claims := by
   obtain ⟨_,ok,covered⟩ := (reachableFromRoots_exact c.checked).2.2 _ claim
-  simp only [children,found] at ok
+  simp only [children,found,Option.map,dependencies] at ok
   split at ok
   · rename_i permit
     cases Except.ok.inj ok
