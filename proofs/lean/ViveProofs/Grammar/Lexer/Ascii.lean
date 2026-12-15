@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Lexer
 import ViveProofs.Grammar.Identifier
+import ViveProofs.Grammar.IntegerBytes
 import ViveProofs.Text.Prefix
 
 /-! The scanner may test a leading UTF-8 byte for an ASCII character.
@@ -94,8 +95,9 @@ instance (pre : Option RadixPrefix) (c : Char) : Decidable (Digit pre c) := by u
 
 theorem lead_numeric (pre : Option RadixPrefix) (c : Char) :
     numericDigit (lead c) pre ↔ Digit pre c := by
+  rw [←Lexical.digitValue_present]
   rcases pre with _ | (_ | _) <;>
-    simp (disch := decide) [numericDigit, digit, hexDigit, lead_between, Digit, or_assoc]
+    simp (disch := decide) [Lexical.digitValue,Digit,apply_ite Option.isSome,←lead_between] <;> rfl
 
 theorem lead_digit (c : Char) : digit (lead c) ↔ Digit none c := lead_numeric none c
 

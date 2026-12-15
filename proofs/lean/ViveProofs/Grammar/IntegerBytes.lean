@@ -27,21 +27,14 @@ theorem digitValue_separator (pre : Option RadixPrefix) (b : UInt8) (h : b.toNat
     digitValue pre b = none := by
   rcases pre with _ | (_ | _) <;> simp [digitValue, h]
 
-private def decoded (pre : Option RadixPrefix) (b : UInt8) : Option Nat :=
-  if Lexer.numericDigit b pre then
-    some (if b ≤ 57 then (b - 48).toNat else (b ||| 32).toNat - 97 + 10)
-  else none
-
-private theorem decoded_eq (pre : Option RadixPrefix) (b : UInt8) : decoded pre b = digitValue pre b := by
-  have all : ∀ i : Fin 256, decoded pre (UInt8.ofFin i) = digitValue pre (UInt8.ofFin i) := by
+private theorem decoded_eq (pre : Option RadixPrefix) (b : UInt8) :
+    Lexer.digit? (Lexer.radix pre) b = digitValue pre b := by
+  have all : ∀ i : Fin 256, Lexer.digit? (Lexer.radix pre) (UInt8.ofFin i) = digitValue pre (UInt8.ofFin i) := by
     rcases pre with _ | (_ | _) <;> decide +kernel
   simpa only [UInt8.ofFin_toFin] using all b.toFin
 
 theorem digitValue_present (pre : Option RadixPrefix) (b : UInt8) :
-    (digitValue pre b).isSome = Lexer.numericDigit b pre := by
-  rw [← decoded_eq]
-  unfold decoded
-  cases Lexer.numericDigit b pre <;> rfl
+    (digitValue pre b).isSome = Lexer.numericDigit b pre := by rw [←decoded_eq]; rfl
 
 private theorem separator (b : UInt8) (need : Bool) :
     (b == 95 && !need) = true ↔ b.toNat = 95 ∧ need = false := by
@@ -57,17 +50,9 @@ theorem readDigits_eq (raw : String) (pre : Option RadixPrefix) (i n : Nat) (nee
           | none => none
           | some d => number.readDigits raw pre (i+1) (n * radix pre + d) false
       else if need then none else some n := by
-  rw [number.readDigits.eq_1]
-  split
-  · rename_i h
-    let b := raw.getUtf8Byte i h
-    change (if b == 95 && !need then _ else if Lexer.numericDigit b pre then _ else none) = _
-    simp only [separator]
-    rw [← decoded_eq]
-    unfold decoded
-    split
-    · rfl
-    · split <;> rfl
-  · rfl
+  have base : (Lexer.radix pre).toNat = radix pre := by rcases pre with _ | (_ | _) <;> rfl
+  rw [number.readDigits,number.readDigits.go]
+  simp only [show Lexer.ascii '_' = 95 from rfl,separator,decoded_eq,base,number.readDigits]
+  rfl
 
 end ViveProofs.Grammar.Lexical

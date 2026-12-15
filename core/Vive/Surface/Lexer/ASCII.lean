@@ -12,22 +12,27 @@ namespace Lexer
 
 @[inline] def ascii (c : Char) := c.toNat.toUInt8
 @[inline] def letter (b : UInt8) := (ascii 'A' ≤ b && b ≤ ascii 'Z') || (ascii 'a' ≤ b && b ≤ ascii 'z') || b == ascii '_'
-@[inline] def digit (b : UInt8) := ascii '0' ≤ b && b ≤ ascii '9'
-@[inline] def hexDigit (b : UInt8) := digit b || (ascii 'A' ≤ b && b ≤ ascii 'F') || (ascii 'a' ≤ b && b ≤ ascii 'f')
 
 inductive RadixPrefix where
   | hex | binary
   deriving DecidableEq
 
-@[inline] def numericDigit (b : UInt8) : Option RadixPrefix → Bool
-  | none => digit b
-  | some .hex => hexDigit b
-  | some .binary => ascii '0' ≤ b && b ≤ ascii '1'
-
-def radix : Option RadixPrefix → Nat
+@[inline] def radix : Option RadixPrefix → UInt8
   | none => 10
   | some .hex => 16
   | some .binary => 2
+
+/-- Decode ASCII digits and fold hexadecimal letters to lower case. -/
+@[inline] def digit? (base c : UInt8) : Option Nat :=
+  let d := c - ascii '0'
+  if d < min 10 base then some d.toNat else
+  let letter := (c ||| 32) - ascii 'a'
+  if base == 16 && letter < 6 then some (letter + 10).toNat else none
+
+@[inline] def numericDigit (b : UInt8) (pre : Option RadixPrefix) : Bool :=
+  (digit? (radix pre) b).isSome
+
+@[inline] def digit (b : UInt8) := numericDigit b none
 
 @[inline] def radixAt? (s : String) (pos : Nat) (first : UInt8) : Option RadixPrefix :=
   if first != ascii '0' then none else
@@ -40,17 +45,19 @@ def radix : Option RadixPrefix → Nat
 
 end Lexer
 
-open Lexer (ascii numericDigit radix RadixPrefix) in
-/-- Numeric tokens are ASCII. Accumulate directly while checking separators. -/
-def number.readDigits (raw : String) (pre : Option RadixPrefix) (i n : Nat) (needsDigit : Bool) : Option Nat :=
-  if h : i < raw.utf8ByteSize then
-    let c := raw.getUtf8Byte i h
-    if c == ascii '_' && !needsDigit then number.readDigits raw pre (i+1) n true
-    else if numericDigit c pre then
-      let d := if c ≤ ascii '9' then (c-ascii '0').toNat else (c ||| 32).toNat - 'a'.toNat + 10
-      number.readDigits raw pre (i+1) (n * radix pre + d) false
-    else none
-  else if needsDigit then none else some n
+open Lexer (ascii radix RadixPrefix) in
+/-- Accumulate digits in the selected radix while checking separators. -/
+@[inline] def number.readDigits (raw : String) (pre : Option RadixPrefix) (i n : Nat) (needsDigit : Bool) :=
+  go (radix pre) i n needsDigit
+where
+  go (base : UInt8) (i n : Nat) (need : Bool) : Option Nat :=
+    if h : i < raw.utf8ByteSize then
+      let c := raw.getUtf8Byte i h
+      if c == ascii '_' && !need then go base (i+1) n true
+      else match Lexer.digit? base c with
+        | none => none
+        | some d => go base (i+1) (n * base.toNat + d) false
+    else if need then none else some n
 
 @[inline] def number.prefix? (raw : String) : Option Lexer.RadixPrefix :=
   Lexer.radixAt? raw 0 (Lexer.byteAt raw 0)
