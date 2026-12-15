@@ -387,7 +387,8 @@ int main(void) {
     uint64_t width, expected = 1;
 #if defined(__x86_64__) && !defined(VIVE_DISABLE_ASM)
     if (__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512cd")) expected = 16;
-    else if (__builtin_cpu_supports("avx2")) expected = 8;
+    // NarrowLane(4) starts at 8 and expands IncludeBits(4).
+    else if (__builtin_cpu_supports("avx2")) expected = 12;
 #endif
     if (!vive_lanes(&width) || width != expected) return 15;
     uint8_t bytes[] = {1, 2, 3, 4};
@@ -459,7 +460,11 @@ int main(void) {
         archive = invoke(app, work/"cache", "build", "--header", app/"api.h", "--kind", "static")
         invoke(app, work/"cache", "emit", "-o", app/"headers")
         # Rebuild both entry points when increment starts refusing on overflow.
-        for cc, options in (("cc", ["-DVIVE_DISABLE_ASM"]), ("c++", ["-std=c++20", "-DEXTERNAL", *consumers, archive["output"]])):
+        clients = [("cc", ["-DVIVE_DISABLE_ASM"]), ("c++", ["-std=c++20", "-DEXTERNAL", *consumers, archive["output"]])]
+        if factor == 3:
+            # Exercise the narrow constant-writing variant even on AVX-512 hosts.
+            clients.append(("cc", ['-D__builtin_cpu_supports(f)=!__builtin_strcmp(f,"avx2")']))
+        for cc, options in clients:
             subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}", f"-DWRAP={int(factor == 3)}",
                             client, *options, "-lm", "-o", app/"client"], check=True)
             subprocess.run([app/"client"], check=True)
