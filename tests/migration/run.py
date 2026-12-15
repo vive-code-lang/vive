@@ -114,6 +114,7 @@ OUTCOMES = {
     "method_place": 63,
     "direct_operand": 42,
     "worker_operand": 42,
+    "worker_shadow": 73115,
     "fork_operand": 42,
     "float_alias": 257,
     "frame_operand": 42,

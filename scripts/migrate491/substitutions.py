@@ -661,20 +661,52 @@ def _rename_formals(src, header, fragment):
 
 
 def selected_labels(src):
-    # A numeric cell can leave a worker label literal while another
-    # row supplies its name. Preserve each checked signature.
+    """Preserve signatures when a binder is literal in only some checked rows."""
     choices, _ = src.member_inputs
+    labels = defaultdict(list)
+    cells = set(src.trace("worker_cell"))
     for pos, (owner, (rows, label)) in src.trace("worker_label"):
-        if not rows or pos in src.input_patterns or not (name := NAME.match(src.text, pos)):
+        if rows and pos not in src.input_patterns:
+            labels[pos].append((owner, rows, label))
+    for pos, uses in labels.items():
+        if not (name := NAME.match(src.text, pos)):
             continue
+        # A caller can supply the column that selects an otherwise literal name.
         options = choices.get(pos, ())
+        if (pos, name[0]) in cells:
+            actual = {label for _, _, label in uses}
+            if name[0] in actual and len(actual) > 1:
+                options = {False, True}
         if False in options and (True in options or name[0].startswith("{")):
-            yield name, owner, rows, label
+            for owner, rows, label in uses:
+                yield name, owner, rows, label
+
+
+def rename_inputs(src, columns):
+    """A selected column owns its binder and reads even when its formal is renamed."""
+    selected = set()
+    for at, end, name in columns:
+        src.replace(at, end, name)
+        selected.add(at)
+    if not src.renamed_formals:
+        return
+    selected.update(name.start() + int(name[0].startswith("{")) for name, *_ in selected_labels(src))
+    for _, line, edits, _, bindings in _origins(src):
+        aliases = src.renamed_formals.get(src.template_lines.get(line))
+        if not aliases:
+            continue
+        row = src.rows[line]
+        for i, t in enumerate(row):
+            key = braced_input(row, i, aliases) or t.text
+            if key not in aliases or key not in bindings or t.start in selected:
+                continue
+            if _replaced(t, edits) or i and row[i-1].text == "{":
+                src.replace(t.start, t.end, aliases[key].strip("{}"))
 
 
 def separate_inputs(files, fragments, rows, gaps):
     """Keep the caller's place name on implicit calls. Rename the conflicting binder."""
-    renamed, providers = defaultdict(dict), defaultdict(set)
+    providers = defaultdict(set)
     for site, fragment in fragments.items():
         conflict = {k for k in fragment.inputs if "{" + k + "}" in fragment.bound}
         fragment.conflicts.update("{" + k + "}" for k in conflict)
@@ -683,31 +715,17 @@ def separate_inputs(files, fragments, rows, gaps):
             continue
         src, row = rows[site]
         aliases = _rename_formals(src, row, fragment)
-        renamed[src][row[0].line] = aliases
+        src.renamed_formals[row[0].line] = aliases
         for call in fragment.callers:
             providers[call].update(aliases)
-    if not renamed:
+    if not any(src.renamed_formals for src in files.values()):
         return
-    for src, headers in renamed.items():
-        src.renamed_formals = headers
-        selected = {name.start() + int(name[0].startswith("{")) for name, *_ in selected_labels(src)}
-        for _, line, edits, _, bindings in _origins(src):
-            aliases = headers.get(src.template_lines.get(line))
-            if not aliases:
-                continue
-            row = rows[f"{src.path}:{line}"][1]
-            for i, t in enumerate(row):
-                key = braced_input(row, i, aliases) or t.text
-                if key not in aliases or key not in bindings or t.start in selected:
-                    continue
-                if _replaced(t, edits) or i and row[i-1].text == "{":
-                    src.replace(t.start, t.end, aliases[key].strip("{}"))
     # A range that supplied the old formal still passes that argument,
     # even if the surrounding template renamed its own input too.
     for src in files.values():
         for line, col, paren, required, optional in src.trace("template_ranges"):
             site = f"{src.path}:{line}"
-            enclosing = renamed.get(src, {}).get(src.template_lines.get(line), {})
+            enclosing = src.renamed_formals.get(src.template_lines.get(line), {})
             keys = required + optional
             if set(keys) & (providers[site] | enclosing.keys()):
                 sep = ", " if paren else " "

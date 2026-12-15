@@ -1,7 +1,7 @@
 """Make draft captures and transfers explicit in declaration order."""
 from collections import defaultdict
 
-from .substitutions import unpacked
+from .substitutions import rename_inputs, unpacked
 from .edits import fresh
 
 
@@ -189,7 +189,7 @@ def _shadowed(src, sites, projected):
             continue
         name = fresh(used, key + "_row")
         src.renamed_columns[(src.path, line, col), key] = name
-        src.replace(binder.start, binder.end, name)
+        yield binder.start, binder.end, name
         for at, term in sorted(positions):
             if term == ".." or at in selected:
                 continue
@@ -198,12 +198,12 @@ def _shadowed(src, sites, projected):
             if not src.text.startswith(term, at):
                 src.review(at, f"use {name} for the selected {key} column")
             elif term == key:
-                src.replace(at, at + len(key), name)
+                yield at, at + len(key), name
             else:
                 needle = "{" + key + "}"
                 for i in range(len(term)):
                     if term.startswith(needle, i):
-                        src.replace(at + i + 1, at + i + 1 + len(key), name)
+                        yield at + i + 1, at + i + 1 + len(key), name
 
 
 def rewrite(src):
@@ -214,7 +214,7 @@ def rewrite(src):
         sites[offset].add((kind, roles))
         if kind in ("mixed", "fields"):
             projected.add(offset)
-    _shadowed(src, sites, projected)
+    rename_inputs(src, _shadowed(src, sites, projected))
     _modes(src)
     _scalar_places(src)
     for offset, choices, root in unpacked(src):

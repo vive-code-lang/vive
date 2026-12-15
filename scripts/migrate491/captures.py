@@ -220,7 +220,12 @@ def _shared_worker_labels(files, owner, borrowed, replaced):
                 continue
             role, expanded = expand_name(token[0], dict(calls[0][1]))
             route = [f"{path}:{line}" for (path, line), _ in calls]
-            if role in home.bound and src.member_inputs[0].get(at) != {False}:
+            choices, _ = src.member_inputs
+            literal = choices.get(at) == {False}
+            if role in home.bound and (not literal or expanded == role):
+                # A numeric row can leave a caller-supplied label unchanged.
+                if literal and token[0] == role:
+                    choices[at] = {True}
                 yield home, role, route
             elif expanded == name or token[0].strip("{}") == name:
                 # The first part lends its scope to the whole binder.
