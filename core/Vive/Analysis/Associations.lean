@@ -13,6 +13,17 @@ namespace Associations
 abbrev ofList {κ α : Type} [BEq κ] [Hashable κ] [LawfulBEq κ] (xs : List (κ × α)) : Associations κ α :=
   ⟨fun k => xs.lookup k⟩
 
+/-- Looking up the first matching position recovers the first matching value. -/
+theorem lookup_first [Inhabited α] (xs : Array α) (p : α → Bool) :
+    (xs.findIdx? p).map (xs[·]!) = xs.find? p := by
+  rcases xs with ⟨ys⟩
+  simp only [List.findIdx?_toArray,List.find?_toArray,List.getElem!_toArray]
+  induction ys with
+  | nil => rfl
+  | cons y ys ih =>
+    rw [List.findIdx?_cons,List.find?_cons]
+    cases p y <;> simp [Option.map_map,Function.comp_def,←ih]
+
 /-- Index entries without allocating a list of key-value pairs. Earlier entries, including the initial table, win. -/
 @[inline] def indexBy {κ α β : Type} [BEq κ] [Hashable κ] (key : α → κ) (value : α → β)
     (xs : List α) (initial : Std.HashMap κ β := .emptyWithCapacity xs.length) : Std.HashMap κ β :=

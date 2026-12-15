@@ -114,23 +114,10 @@ def Locals.bind (pool : Locals) (bytes : Payload) (loc : String) : String × Loc
 theorem Locals.bind_eq (pool : Locals) (bytes : Payload) (loc : String) :
     let out := pool.bind bytes loc
     (out.1, out.2.data) = ByteLiterals.bind pool.data bytes loc := by
-  unfold Locals.bind
-  have match_ := pool.record_eq bytes (fun n => descriptor n bytes loc) (fun _ _ => rfl)
-  generalize pool.record bytes (fun n => descriptor n bytes loc) _ = pair at match_ ⊢
-  obtain ⟨index, next⟩ := pair
-  dsimp only at match_ ⊢
-  obtain ⟨ix, data⟩ := Prod.mk.inj match_
-  rw [ix, data, ByteLiterals.bind]
-  cases eq : pool.data.findIdx? (fun s => localMatch s bytes) with
-  | none =>
-    have no : pool.data.find? (fun s => localMatch s bytes) = none :=
-      Array.find?_eq_none.mpr (by simpa using Array.findIdx?_eq_none_iff.mp eq)
-    simp [no, getElem!_pos]
-  | some i =>
-    obtain ⟨inside, hit, before⟩ := Array.findIdx?_eq_some_iff_getElem.mp eq
-    have yes : pool.data.find? (fun s => localMatch s bytes) = some pool.data[i] :=
-      Array.find?_eq_some_iff_getElem.mpr ⟨hit, i, inside, rfl, by simpa using before⟩
-    simp [yes, getElem!_pos pool.data i inside]
+  refine (congrArg (fun x : Nat × Array Slot => (x.2[x.1]!.name,x.2))
+    (pool.record_eq bytes (fun n => descriptor n bytes loc) (fun _ _ => rfl))).trans ?_
+  rw [ByteLiterals.bind,←Analysis.Associations.lookup_first]
+  cases pool.data.findIdx? (fun s => localMatch s bytes) <;> simp [getElem!_pos]
 
 theorem Locals.fresh {pool next : Locals} (hit : pool.bind bytes loc = (name, next))
     (added : next.data.size ≠ pool.data.size) : next.data.back! = descriptor pool.data.size bytes loc := by
