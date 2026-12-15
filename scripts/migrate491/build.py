@@ -1,4 +1,5 @@
 """Build the migration observer from a Git snapshot of the last source draft."""
+import fcntl
 from pathlib import Path
 import shutil
 import subprocess
@@ -47,6 +48,13 @@ def prepare(directory: Path):
 def observer(*, lake="lake"):
     """Reuse Lake's cache when the checked-in migration reader changes."""
     directory = ROOT / ".research-cache" / "draft491"
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / "observer.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _refresh(directory, lake)
+
+
+def _refresh(directory, lake):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD:scripts/migrate491"], cwd=ROOT)
     stamp = directory / "observer-revision"
     if stamp.exists():
@@ -59,7 +67,6 @@ def observer(*, lake="lake"):
         if changed.returncode == 0:
             stamp.write_bytes(revision)
             return directory
-    directory.mkdir(parents=True, exist_ok=True)
     stamp.unlink(missing_ok=True)
     print("Building the draft 491 migration reader.", file=sys.stderr)
     prepare(directory)
