@@ -18,7 +18,8 @@ private theorem primitive (key : keyOperand? (.step op y z) = some x) : Check.Op
 theorem direct_permitted (ok : check raw = .ok p) (cb : CallbackTypes p) (inputs : entries ⊆ ordinary p)
     (chosen : p.instancesFrom entries = .ok all) (site : Direct p all key) : Permitted p.records key := by
   obtain ⟨k,t⟩ := key
-  obtain ⟨inst,mem,q,read_,⟨kind,slot⟩,use_,rfl,eq⟩ := site
+  obtain ⟨inst,mem,_,q,read_,⟨kind,slot⟩,use_,rfl,eq⟩ := site
+  have use_ := use_.source
   have lookup := Packages.Instances.procedure_iff.mp read_
   have auth := Packages.Resolution.authorized ok cb inputs chosen mem lookup
   have src := use_.typed ok (findDecl?_member lookup).1

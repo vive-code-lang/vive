@@ -69,6 +69,7 @@ def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × T
   | .fault => pure ([.text ["fault"]], none)
   | .jump target => pure ([.text ["jump", blockName target]], none)
   | .step op yes no => do
+    let direct := fun words => Vive.Source.Instruction.text (words ++ (continuation op yes yes).words)
     let invoke := fun target args => Vive.Source.Instruction.invoke ⟨target, ⟨some args, []⟩, continuation op yes no⟩
     match op with
     | .call name types args windows =>
@@ -104,13 +105,13 @@ def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × T
     | .compareKeys dst left right =>
       let t := keyTy left
       if t == .word then
-        pure ([.text ["value.cmp", slot dst, slot left, slot right], .text ["jump", blockName yes]], none)
-      else if left == right then pure ([.text ["set", slot dst, "1"], .text ["jump", blockName yes]], none)
+        pure ([direct ["value.cmp", slot dst, slot left, slot right]], none)
+      else if left == right then pure ([direct ["set", slot dst, "1"]], none)
       else pure ([.text ["set", slot dst, "1"],
         invoke (plan.keyName .compare t) [slot left, slot right, slot dst]], none)
     | .relateRefs relation dst left right =>
       let .ref t := keyTy left | throw "expected a borrowed key"
-      if left == right then pure ([.text ["set", slot dst, "1"], .text ["jump", blockName yes]], none)
+      if left == right then pure ([direct ["set", slot dst, "1"]], none)
       else pure ([.text ["set", slot dst, "1"], invoke (plan.keyName (.ofRef relation) t) [slot left, slot right, slot dst]], none)
     | .openScalar dst (.integer .set) [.endpoint upper] =>
       -- Substitute a known bound. As for other open operations, the

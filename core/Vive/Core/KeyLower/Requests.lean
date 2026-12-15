@@ -44,10 +44,18 @@ def collect (proc : CheckedProc) (bindings : List (String × Ty)) (sites : List 
   | (kind,slot) :: rest =>
     match argument proc bindings kind slot read with
     | .error err => { keys, error? := some err }
-    | .ok key => collect proc bindings rest (key::keys) read
+    | .ok key =>
+      collect proc bindings rest (if key == (.compare,.word) then keys else key::keys) read
+
+/-- Reflexive relations need a simple branch or constant, but still require lowering. -/
+@[inline] def workerOperand? (ins : Instr) : Option Operand :=
+  match ins with
+  | .step (.equal a b) .. | .step (.compareKeys _ a b) .. | .step (.relateRefs _ _ a b) .. =>
+    if a == b then none else keyOperand? ins
+  | _ => keyOperand? ins
 
 @[inline] def operands (proc : CheckedProc) : Result (List Operand) :=
-  proc.filterMapReachable fun ins _ => keyOperand? ins
+  proc.filterMapReachable fun ins _ => workerOperand? ins
 
 @[inline] def body (proc : CheckedProc) (args : List Ty) (keys : List Key) : Roots :=
   if proc.code.any (fun ins => (keyOperand? ins).isSome) then

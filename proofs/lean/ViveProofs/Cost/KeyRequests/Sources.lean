@@ -14,7 +14,7 @@ def events (p : Checked) (i : ProcInstance) : List (Result Key) :=
     if scans q then
       match operands q with
       | .error why => [.error why]
-      | .ok ops => ops.map fun x => argument q (q.decl.params.zip i.types) x.1 x.2
+      | .ok ops => (ops.map fun x => argument q (q.decl.params.zip i.types) x.1 x.2).filter keepEvent
     else []
 
 def Prefix (stream : List (Result Key)) (keys : List Key) : Option String → Prop
@@ -38,7 +38,7 @@ private theorem resume (h : Accumulates old first ⟨ys,none⟩) (g : Accumulate
   exact g
 
 private theorem collecting (q : CheckedProc) (binds : List (String × Ty)) (ops : List Operand) (old : List Key) :
-    Accumulates old (ops.map fun x=>argument q binds x.1 x.2) (collect q binds ops old) := by
+    Accumulates old ((ops.map fun x=>argument q binds x.1 x.2).filter keepEvent) (collect q binds ops old) := by
   induction ops generalizing old with
   | nil => exact List.append_nil _
   | cons head tail ih =>
@@ -47,7 +47,9 @@ private theorem collecting (q : CheckedProc) (binds : List (String × Ty)) (ops 
     cases argument q binds kind slot
     · exact halt
     rename_i key
-    simpa [Accumulates,List.map_append] using ih (key::old)
+    cases keep : key == (.compare,.word)
+    · simpa [keepEvent,keep,Accumulates,List.map_append] using ih (key::old)
+    simpa [keepEvent,keep] using ih old
 
 private theorem worker (qRead : p.procedure i.name = .ok q) (old : List Key) :
     Accumulates old (events p i) (body q i.types old) := by
@@ -94,10 +96,10 @@ private theorem events_iff (good : ∀ ev ∈ events p i, ev.isOk) :
   · simp only [seen,if_true] at good ⊢
     cases pick : operands q
     · simp [pick,Except.isOk,Except.toBool] at good
-    simp only [List.mem_map,operands_iff pick,argument_iff]
+    simp only [List.mem_filter,List.mem_map,operands_iff pick,argument_iff,and_comm]
   simp only [if_neg seen,List.not_mem_nil,false_iff]
-  rintro ⟨_,site,_⟩
-  exact seen site.scans
+  rintro ⟨_,_,site,_⟩
+  exact seen site.source.scans
 
 theorem roots_iff (ready : (gather p all []).error? = none) : key ∈ roots p all ↔ Direct p all key := by
   have same := gathered p all
@@ -149,7 +151,7 @@ private theorem worker_length (p : Checked) (i : ProcInstance) : size (events p 
   split
   · cases h : operands q
     · exact Nat.zero_le _
-    exact Nat.le_trans (List.length_filterMap_le ..) (by simpa using operands_length h)
+    exact Nat.le_trans (List.length_filterMap_le ..) (Nat.le_trans (List.length_filter_le ..) (by simpa using operands_length h))
   exact Nat.zero_le _
 
 theorem roots_length (p : Checked) (all : List ProcInstance) :
@@ -232,8 +234,8 @@ theorem origin (h : key ∈ roots p all) :
   rw [operands_eq] at ev
   cases reached : q.reachable <;> simp only [reached,Except.map] at ev
   · simp at ev
-  obtain ⟨op,inside,yes⟩ := List.mem_map.mp ev
+  obtain ⟨op,inside,yes⟩ := List.mem_map.mp (List.mem_filter.mp ev).1
   obtain ⟨⟨ins,pc⟩,member,at_⟩ := List.mem_filterMap.mp inside
-  exact ⟨i,hi,_,pick,_,reached,ins,pc,op,member,at_,(argument_iff ..).mp yes⟩
+  exact ⟨i,hi,_,pick,_,reached,ins,pc,op,member,worker_operand at_,(argument_iff ..).mp yes⟩
 
 end ViveProofs.Cost.KeyRequests

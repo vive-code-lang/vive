@@ -100,8 +100,8 @@ theorem readable (ok : check raw = .ok p) (found : p.instancesFrom entries = .ok
   obtain ⟨ops,read⟩ := selected bounds
   simp only [events,procedure_iff.mpr hit,read] at h
   split at h <;> try contradiction
-  obtain ⟨x,m,rfl⟩ := List.mem_map.mp h
-  exact ((operands_iff read).mp m).typed ok (findDecl?_member hit).1 |>.read
+  obtain ⟨x,m,rfl⟩ := List.mem_map.mp (List.mem_filter.mp h).1
+  exact ((operands_iff read).mp m).source.typed ok (findDecl?_member hit).1 |>.read
 
 theorem Parameter.type (app : Parameter q bs (k,i) (k,t))
     (ty : SourceType rs ps k (Check.slotAt q.decl i).ty) :
@@ -116,7 +116,8 @@ theorem mono (ok : check raw = .ok p) (found : p.instancesFrom entries = .ok all
     (keys : ∀ i ∈ all, ∀ q, p.findProc? i.name = some q → ∀ x, Site q x → q.decl.params = []) :
     ∃ out, requests p all = .ok out := by
   apply granted ok (readable ok found)
-  rintro ⟨k,t⟩ ⟨i,mem,q,hit,⟨kind,slot⟩,use_,rfl,eq⟩
+  rintro ⟨k,t⟩ ⟨i,mem,_,q,hit,⟨kind,slot⟩,use_,rfl,eq⟩
+  have use_ := use_.source
   have orig := procedure_iff.mp hit
   have empty := keys _ mem _ orig _ use_
   have s := use_.typed ok (findDecl?_member orig).1

@@ -7,10 +7,23 @@ namespace ViveProofs.Cost.KeyRequests
 
 open Vive.Core KeyLower KeyLower.Requests Result
 
+theorem worker_operand (h : workerOperand? ins = some op) : keyOperand? ins = some op := by
+  unfold workerOperand? at h
+  split at h <;> (try split at h) <;> first | contradiction | exact h
+
+/-- Preserve refusals in source order and omit the primitive word comparison. -/
+def keepEvent : Result Key → Bool
+  | .ok k => !(k == (.compare,.word))
+  | .error _ => true
+
 /-- A direct key operation in the input worker, before structural
     expansion. External declarations contribute no instructions. -/
-def Site (q : CheckedProc) (operand : Operand) :=
-  q.LocalBody ∧ ∃ pc ins, ProcFlow.Visited q.code pc ∧ q.code[pc]? = some ins ∧ keyOperand? ins = some operand
+def Site (q : CheckedProc) (operand : Operand) (select := keyOperand?) :=
+  q.LocalBody ∧ ∃ pc ins, ProcFlow.Visited q.code pc ∧ q.code[pc]? = some ins ∧ select ins = some operand
+
+theorem Site.source (s : Site q operand workerOperand?) : Site q operand := by
+  obtain ⟨loc,pc,ins,live,row,use_⟩ := s
+  exact ⟨loc,pc,ins,live,row,worker_operand use_⟩
 
 def Parameter (q : CheckedProc) (bindings : List (String × Ty)) (operand : Operand) (key : Key) :=
   operand.1 = key.1 ∧
@@ -34,7 +47,7 @@ theorem argument_iff (q : CheckedProc) (bindings) (operand : Operand) (key : Key
   simp [pure,Except.pure,bind,Except.bind]
 
 def Instantiates (p : Checked) (i : ProcInstance) (key : Key) :=
-  ∃ q, p.procedure i.name = .ok q ∧ ∃ op, Site q op ∧ Parameter q (q.decl.params.zip i.types) op key
+  keepEvent (.ok key) ∧ ∃ q, p.procedure i.name = .ok q ∧ ∃ op, Site q op workerOperand? ∧ Parameter q (q.decl.params.zip i.types) op key
 
 def Direct (p : Checked) (all : List ProcInstance) (key : Key) := ∃ i ∈ all, Instantiates p i key
 
@@ -48,7 +61,7 @@ theorem Site.scans (s : Site q operand) : KeyRequests.scans q := by
 /-- Fusing the key projection with selection saves the list of all
     reachable instructions and preserves the entire ordered result. -/
 theorem operands_eq (q : CheckedProc) :
-    operands q = q.reachable.map (List.filterMap fun row => keyOperand? row.1) := by
+    operands q = q.reachable.map (List.filterMap fun row => workerOperand? row.1) := by
   unfold operands CheckedProc.reachable CheckedProc.filterMapReachable
   cases q.bodyFlow
   · rfl
@@ -58,7 +71,7 @@ theorem operands_eq (q : CheckedProc) :
   funext pc
   split <;> rfl
 
-theorem operands_iff (found : operands q = .ok ops) : op ∈ ops ↔ Site q op := by
+theorem operands_iff (found : operands q = .ok ops) : op ∈ ops ↔ Site q op workerOperand? := by
   rw [operands_eq] at found
   cases hit : q.reachable <;> rw [hit] at found
   · cases found

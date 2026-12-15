@@ -1,6 +1,6 @@
 # Derived structural keys
 
-`value.hash` and `value.eq` lower to ordinary checked Vive procedures before the interpreter or native emitter runs. The compiler derives one worker for each requested operation and concrete type. The [SDK](../../std/structural_keys.vive) exposes the same word and owner operations for explicit calls.
+The compiler derives one checked worker for each key operation and concrete type that needs a traversal. A comparison of a slot with itself needs none. `value.cmp` on two words uses a primitive instruction even in a generic helper such as [`smaller`](../../tests/integration/integers/kernels.vive). The [SDK](../../std/structural_keys.vive) exposes the same word and owner operations for explicit calls.
 Debug stepping identifies each derived instruction by its generated worker and row. An explicit fault reports the original instruction in the submitted code.
 Derived integer comparisons read both values. The owner workers traverse the words in place. Their equality test checks the length first. Their ordering test stops on the first difference and compares lengths for equal prefixes.
 Allocation, layout and destruction use the C adapter.

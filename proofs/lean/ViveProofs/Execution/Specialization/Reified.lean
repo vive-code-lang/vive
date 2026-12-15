@@ -20,17 +20,13 @@ private theorem fixed {pair : ResultRows} (new : pair.1.all (fun cmd => !heads.c
   intro cmd mem
   exact Ground.plain (by simpa using List.all_eq_true.mp new cmd mem)
 
-private theorem plainWord (h : Ground w (raw line)) : Commands w ([.text (raw line)],extra) := by
+private theorem plainWord (h : Ground w ws) : Commands w ([.text ws],extra) := by
   simpa [Commands,Instruction.words]
 
 private theorem branch (h : Ground w (raw line)) : Commands w ([.text (raw line ++ ["->",a,b])],extra) := by
   intro cmd mem
   cases List.mem_singleton.mp mem
   exact h.suffix (by simp [heads])
-
-private theorem order (h : w left) : Commands w ([.text ["value.cmp",dst,left,right],.text ["jump",name]],extra) := by
-  simp only [Commands,List.forall_mem_cons,List.not_mem_nil,Instruction.words]
-  exact ⟨Ground.order h,Ground.plain (by simp [heads]),fun _ h => h.elim⟩
 
 private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Ordered w d bindings_ ins) :
     Ensures (Commands w) (reifyInstruction plan d bindings_ locals line ins rest) := by
@@ -57,7 +53,7 @@ private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Or
   all_goals repeat' first
     | simp only [ensures_bind,ensures_pure,ensures_throw]
     | exact fixed rfl
-    | exact order (cmp rfl (eq_of_beq (by assumption)))
+    | exact plainWord (Ground.order (cmp rfl (eq_of_beq (by assumption))))
     | split
     | intro _
 

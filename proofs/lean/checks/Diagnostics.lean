@@ -46,17 +46,18 @@ run_cmd
   discard <| IO.ofExcept (Diagnostics.certify algebra "set_trace")
 
 run_cmd
-  -- A lexical rename changes the selected entry symbol while
-  -- CRLF, a Unicode comment and an inline label determine its site.
+  -- A lexical rename changes the selected entry symbol.
+  -- A self-comparison requests no worker. CRLF, a Unicode comment
+  -- and an inline label determine the fault site.
   let path := "Δ: module.vive"
-  let text := "pub proc original in - ok - err -\r\n  # 三\r\n  doomed: fault\r\nend\r\n"
+  let text := "pub proc original in key:word ok = err =\r\n  value.eq key key -> doomed doomed\r\n  # 三\r\n  doomed: fault\r\nend\r\n"
   let names : Vive.Source.FileNames := {own := {procedures := Std.HashMap.ofList [("original","linked_entry")]}}
   let files : Vive.Source.Files := {texts := [(path,text)], names := Std.HashMap.ofList [(path,names)]}
   unless CoreSyntax.File.standalone text do throwError "expected physical Core text"
   let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
   unless Diagnostics.Specialization.noKeys g do throwError "unexpected structural key dependency"
-  let (report,_) ← IO.ofExcept (runHostObserved g "linked_entry" [])
-  unless report.fault == some "Δ: module.vive:3: fault in procedure 'original'" do
+  let (report,_) ← IO.ofExcept (runHostObserved g "linked_entry" [.word 2])
+  unless report.fault == some "Δ: module.vive:4: fault in procedure 'original'" do
     throwError "incorrect physical source fault {reprStr report.fault}"
 
 run_cmd

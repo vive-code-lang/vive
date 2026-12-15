@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Image
 import ViveProofs.Diagnostics.Specialization.Requests
+import Vive.Core.KeyLower.Reuse
 
 /-! VC-018. Locations of every concrete worker after selection, key synthesis, rechecking and pruning. -/
 namespace ViveProofs.Diagnostics.Specialization
@@ -22,7 +23,7 @@ inductive Point (input : Program) (g : Checked) (root loc : String) : Prop where
   | direct (b : Build g root) (which : req ∈ b.check.keys) (worker : w ∈ b.check.image.program.procs)
       (derived : KeySources.Direct (b.check.image.keyName req.1 req.2) w) (site : Position w loc)
 
-theorem Point.keyless (site : Point p g root loc) (absent : ¬Nonempty (Dependency g root)) :
+theorem Point.keyless (site : Point p g root loc) (absent : ¬Dependency g root) :
     OriginSite p.procs loc := by
   cases site with
   | source from_ => exact from_
