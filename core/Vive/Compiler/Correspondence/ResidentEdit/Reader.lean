@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Compiler.Correspondence.ResidentEdit.Cursor
 import Vive.Compiler.Correspondence.ResidentEdit.Cell
 import Vive.Compiler.Correspondence.ResidentEdit.Fixed
@@ -8,12 +9,13 @@ import Vive.Compiler.Correspondence.ResidentEdit.View
     Every symbol denotes a value of the original request or answer. -/
 namespace Vive.Compiler.Correspondence.ResidentEdit
 open Core Reference Library
+open Analysis.Premises (construct?)
 variable {b : Case} {s : Frame}
 
-private theorem atom (u : Given b) (h : s[i]? = some (.object o)) :
+private theorem atom (u : Given b) (o : Atom) (h : s[i]? = some (.object o)) :
     liveAt (u.env.slots s) i = .ok (u.env.object o) := u.env.live h rfl
 
-private theorem number (u : Given b) (h : s.number? pos = some (.ref n)) :
+private theorem number (u : Given b) (pos : Arg) (n : Word) (h : s.number? pos = some (.ref n)) :
     readArg (u.env.slots s) pos = .ok (u.x.number n) := u.env.arg h
 
 private theorem dropLoan (slot : liveAt slots i = .ok (.reference v)) :
@@ -36,156 +38,91 @@ def Case.exchanged? (b : Case) (op : Op) (s : Frame) (m : Nat) :
     if e : s[src]? = some (.object .front) ∧ s[d]? = some (.object .last) then
       return ⟨(s.set! src (.object .parked)).set! d (.object .old),fun u => by
         rw [Adapter.Env.put,Adapter.Env.put]
-        exact u.park h.1 h.2.1 (atom u e.1) (number u h.2.2) (atom u e.2)⟩
+        exact u.park h.1 h.2.1 (atom u .front e.1) (number u pos .index h.2.2) (atom u .last e.2)⟩
     else if e : s[src]? = some (.object .parked) ∧ s[d]? = some (.object .item) then
       return ⟨(s.set! src (.object .restored)).set! d (.object .tail),fun u => by
         rw [Adapter.Env.put,Adapter.Env.put]
-        exact u.restore (atom u e.1) (number u h.2.2) (atom u e.2)⟩
+        exact u.restore (atom u .parked e.1) (number u pos .index h.2.2) (atom u .item e.2)⟩
   none
+
+@[macro_inline] private def writeOne (b : Case) (s : Frame) (m : Nat) {op : Op} (ok : Bool) (i : Nat) (x : Cell)
+    (sound : ∀ u : Given b, runOp u.env.policy (u.env.slots s) (u.env.memory m) op =
+      .ok ⟨ok,if ok then (u.env.slots s).set! i (u.env.value x) else u.env.slots s,u.env.memory m⟩) :
+    Adapter.Effect (world b) op s m :=
+  ⟨ok,if ok then s.set! i x else s,m,fun u => by
+    dsimp only [world]
+    rw [sound u]
+    cases ok <;> simp only [Bool.false_eq_true,↓reduceIte,Adapter.Env.put]⟩
+
+@[macro_inline] private def writeTwo (b : Case) (s : Frame) (m : Nat) {op : Op} (ok : Bool)
+    (i : Nat) (x : Cell) (j : Nat) (y : Cell)
+    (sound : ∀ u : Given b, runOp u.env.policy (u.env.slots s) (u.env.memory m) op =
+      .ok ⟨ok,if ok then ((u.env.slots s).set! i (u.env.value x)).set! j (u.env.value y)
+        else u.env.slots s,u.env.memory m⟩) :
+    Adapter.Effect (world b) op s m :=
+  ⟨ok,if ok then (s.set! i x).set! j y else s,m,fun u => by
+    dsimp only [world]
+    rw [sound u]
+    cases ok <;> simp only [Bool.false_eq_true,↓reduceIte,Adapter.Env.put]⟩
 
 private def primitive (b : Case) (op : Op) (s : Frame) (m : Nat) : Option (Adapter.Effect (world b) op s m) :=
   match op with
   | .len d src =>
-    if h : b.kind = .buffer ∧ s[src]? = some (.object .owner) then
-      some ⟨true,s.set! d (.word (.ref .size)),m,fun u => by
-        obtain ⟨kind,slot⟩ := h
-        dsimp only [world]
-        rw [u.length kind (atom u slot)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun kind slot => writeOne b s m true d (.word (.ref .size))
+      fun u => u.length kind (atom u .owner slot))
   | .compactOpen d src pos =>
-    if h : b.kind.dense ∧ b.present = true ∧ s[src]? = some (.object .owner) ∧ s.number? pos = some (.ref b.kind.position) then
-      some ⟨true,(s.set! src .vacant).set! d (.object .opened),m,fun u => by
-        obtain ⟨kind,ok,slot,idx⟩ := h
-        dsimp only [world]
-        rw [u.start kind ok (atom u slot) (number u idx)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun kind ok slot idx => writeTwo b s m true src .vacant d (.object .opened)
+      fun u => u.start kind ok (atom u .owner slot) (number u pos b.kind.position idx))
   | .compactNext c d =>
-    if h : b.kind.dense ∧ b.present = true ∧ s[c]? = some (.object .opened) then
-      some ⟨true,(s.set! c (.object .taken)).set! d (.object .old),m,fun u => by
-        obtain ⟨kind,ok,slot⟩ := h
-        dsimp only [world]
-        rw [u.take kind ok (atom u slot)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun kind ok slot => writeTwo b s m true c (.object .taken) d (.object .old)
+      fun u => u.take kind ok (atom u .opened slot))
   | .compactKeep c src =>
-    if h : s[c]? = some (.object .taken) ∧ s[src]? = some (.object .item) then
-      some ⟨true,(s.set! c (.object .kept)).set! src .vacant,m,fun u => by
-        obtain ⟨slot,item⟩ := h
-        dsimp only [world]
-        rw [u.keep (atom u slot) (atom u item)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun slot item => writeTwo b s m true c (.object .kept) src .vacant
+      fun u => u.keep (atom u .taken slot) (atom u .item item))
   | .compactClose d c =>
-    if h : b.kind.dense ∧ b.present = true ∧ s[c]? = some (.object .kept) then
-      some ⟨true,(s.set! c .vacant).set! d (.object .updated),m,fun u => by
-        obtain ⟨kind,ok,slot⟩ := h
-        dsimp only [world]
-        rw [u.close kind ok (atom u slot)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun kind ok slot => writeTwo b s m true c .vacant d (.object .updated)
+      fun u => u.close kind ok (atom u .kept slot))
   | .cellStorage d src narrow =>
     let tag := if narrow then Atom.updated else .owner
-    if h : b.kind = .cell ∧ b.present = true ∧ s[src]? = some (.object tag) then
-      some ⟨true,(s.set! src .vacant).set! d (.object tag),m,fun u => by
-        obtain ⟨kind,ok,slot⟩ := h
-        dsimp only [world]
-        rw [u.storage kind ok (atom u slot)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun kind ok slot => writeTwo b s m true src .vacant d (.object tag)
+      fun u => u.storage (narrow := narrow) kind ok (atom u tag slot))
   | .take src d =>
-    if h : b.kind = .cell ∧ b.present = true ∧ s[src]? = some (.object .owner) then
-      some ⟨true,(s.set! src (.object .vacant)).set! d (.object .old),m,fun u => by
-        obtain ⟨kind,ok,slot⟩ := h
-        dsimp only [world]
-        rw [u.takeSingle kind ok (atom u slot)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun kind ok slot => writeTwo b s m true src (.object .vacant) d (.object .old)
+      fun u => u.takeSingle kind ok (atom u .owner slot))
   | .put d src =>
-    if h : b.kind = .cell ∧ b.present = true ∧ s[d]? = some (.object .vacant) ∧ s[src]? = some (.object .item) then
-      some ⟨true,(s.set! src .vacant).set! d (.object .updated),m,fun u => by
-        obtain ⟨kind,ok,slot,item⟩ := h
-        dsimp only [world]
-        rw [u.putSingle kind ok (atom u slot) (atom u item)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun kind ok slot item => writeTwo b s m true src .vacant d (.object .updated)
+      fun u => u.putSingle kind ok (atom u .vacant slot) (atom u .item item))
   | .stake src pos d =>
-    if h : b.kind = .sparse ∧ s[src]? = some (.object .owner) ∧ s.number? pos = some (.ref .index) then
-      some ⟨b.present,if b.present then (s.set! src (.object .vacant)).set! d (.object .old) else s,m,fun u => by
-        obtain ⟨kind,slot,idx⟩ := h
-        dsimp only [world]
-        rw [u.remove kind (atom u slot) (number u idx)]
-        by_cases present : b.present = true <;> simp only [present,↓reduceIte,Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun kind slot idx => writeTwo b s m b.present src (.object .vacant) d (.object .old)
+      fun u => u.remove kind (atom u .owner slot) (number u pos .index idx))
   | .sput src pos d =>
-    if h : b.kind = .sparse ∧ b.present = true ∧ s[src]? = some (.object .vacant) ∧ s.number? pos = some (.ref .index) ∧ s[d]? = some (.object .item) then
-      some ⟨true,(s.set! d .vacant).set! src (.object .updated),m,fun u => by
-        obtain ⟨kind,ok,slot,idx,item⟩ := h
-        dsimp only [world]
-        rw [u.insert kind ok (atom u slot) (number u idx) (atom u item)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun kind ok slot idx item => writeTwo b s m true d .vacant src (.object .updated)
+      fun u => u.insert kind ok (atom u .vacant slot) (number u pos .index idx) (atom u .item item))
   | .object (.openPrefix d src count) =>
-    if h : b.kind = .array count ∧ s[src]? = some (.object .owner) then
-      some ⟨true,(s.set! src .vacant).set! d (.object .owner),m,fun u => by
-        dsimp only [world]
-        rw [Given.openFixed (atom u h.2)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun (_ : b.kind = .array count) slot => writeTwo b s m true src .vacant d (.object .owner)
+      fun u => Given.openFixed (n := count) (atom u .owner slot))
   | .object (.popPrefix src d) =>
-    if h : b.kind = .array b.kind.length ∧ b.present = true ∧ s[src]? = some (.object .owner) then
-      some ⟨true,(s.set! src (.object .front)).set! d (.object .last),m,fun u => by
-        dsimp only [world]
-        rw [u.popFixed h.1 h.2.1 (atom u h.2.2)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun (kind : b.kind = .array b.kind.length) ok slot => writeTwo b s m true src (.object .front) d (.object .last)
+      fun u => u.popFixed kind ok (atom u .owner slot))
   | .object (.pushPrefix d src count) =>
-    if h : b.kind = .array count ∧ b.present = true ∧ s[d]? = some (.object .restored) ∧ s[src]? = some (.object .tail) then
-      some ⟨true,(s.set! src .vacant).set! d (.object .updated),m,fun u => by
-        obtain ⟨kind,ok,slot,item⟩ := h
-        dsimp only [world]
-        rw [u.pushFixed kind ok (atom u slot) (atom u item)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun (kind : b.kind = .array count) ok slot item => writeTwo b s m true src .vacant d (.object .updated)
+      fun u => u.pushFixed kind ok (atom u .restored slot) (atom u .tail item))
   | .object (.closePrefix d src count) =>
-    if h : b.kind = .array count ∧ s[src]? = some (.object .updated) then
-      some ⟨true,(s.set! src .vacant).set! d (.object .updated),m,fun u => by
-        dsimp only [world]
-        rw [u.closeFixed h.1 (atom u h.2)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun (kind : b.kind = .array count) slot => writeTwo b s m true src .vacant d (.object .updated)
+      fun u => u.closeFixed kind (atom u .updated slot))
   | .borrowCell d src pos =>
-    if h : b.kind = .array b.kind.length ∧ s[src]? = some (.object .owner) ∧ s.number? pos = some (.ref .index) then
-      some ⟨b.present,if b.present then s.set! d (.object .loan) else s,m,fun u => by
-        obtain ⟨kind,slot,idx⟩ := h
-        dsimp only [world]
-        rw [u.get kind (atom u slot) (number u idx)]
-        by_cases present : b.present = true <;> simp only [present,↓reduceIte,Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun (kind : b.kind = .array b.kind.length) slot idx => writeOne b s m b.present d (.object .loan)
+      fun u => u.get kind (atom u .owner slot) (number u pos .index idx))
   | .exchange src pos d =>
-    if h : b.kind = .array b.kind.length ∧ b.present = true ∧ s[src]? = some (.object .owner) ∧ s.number? pos = some (.ref .index) ∧ s[d]? = some (.object .item) then
-      some ⟨true,(s.set! src (.object .updated)).set! d (.object .old),m,fun u => by
-        obtain ⟨kind,ok,slot,idx,item⟩ := h
-        dsimp only [world]
-        rw [u.swap kind ok (atom u slot) (number u idx) (atom u item)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun (kind : b.kind = .array b.kind.length) ok slot idx item => writeTwo b s m true src (.object .updated) d (.object .old)
+      fun u => u.swap kind ok (atom u .owner slot) (number u pos .index idx) (atom u .item item))
   | .scalar d (.project src ⟨true,[]⟩) =>
-    if slot : s[src]? = some (.object .loan) then
-      some ⟨true,s.set! d (.object .old),m,fun u => by
-        dsimp only [world]
-        rw [project (atom u slot)]
-        simp only [Adapter.Env.put] <;> rfl⟩
-    else none
+    construct? (fun slot => writeOne b s m true d (.object .old) fun u => project (atom u .loan slot))
   | .object (.read d src pos fmt) =>
-    if h : m = 0 ∧ b.kind = .view fmt ∧ s[src]? = some (.object .owner) ∧ s.number? pos = some (.ref .index) then
-      some ⟨b.present,if b.present then s.set! d (.object .old) else s,0,fun u => by
-        obtain ⟨phase,kind,slot,idx⟩ := h
-        subst m
-        dsimp only [world]
-        rw [show u.env.memory 0 = u.x.mem from rfl,u.read kind (atom u slot) (number u idx)]
-        by_cases present : b.present = true <;> simp only [present,↓reduceIte,Adapter.Env.put] <;> rfl⟩
+    if phase : m = 0 then
+      phase.symm ▸ construct? (fun (kind : b.kind = .view fmt) slot idx =>
+        writeOne b s 0 b.present d (.object .old)
+          fun u => u.read kind (atom u .owner slot) (number u pos .index idx))
     else none
   | .object (.write d pos src fmt) =>
     if h : m = 1 ∧ b.kind = .view fmt ∧ b.present = true ∧ s[d]? = some (.object .owner) ∧ s.number? pos = some (.ref .index) ∧ s[src]? = some (.object .item) then
@@ -193,21 +130,18 @@ private def primitive (b : Case) (op : Op) (s : Frame) (m : Nat) : Option (Adapt
         obtain ⟨phase,kind,ok,slot,idx,item⟩ := h
         subst m
         dsimp only [world]
-        rw [show u.env.memory 1 = u.y.mem from rfl,u.write kind ok (atom u slot) (number u idx) (atom u item)]⟩
+        rw [show u.env.memory 1 = u.y.mem from rfl,u.write kind ok (atom u .owner slot) (number u pos .index idx) (atom u .item item)]⟩
     else none
   | .drop i =>
     if slot : s[i]? = some (.object .loan) then
-      some ⟨true,s.set! i .vacant,m,fun u => by
-        dsimp only [world]
-        rw [dropLoan (atom u slot),Adapter.Env.put]
-        rfl⟩
+      some (writeOne b s m true i .vacant fun u => dropLoan (atom u .loan slot))
     else match kind : b.kind with
       | .view fmt =>
         if h : m = 2 ∧ s[i]? = some (.object .item) then
           some ⟨true,s.set! i .vacant,3,fun u => by
             obtain ⟨rfl,slot⟩ := h
             dsimp only [world]
-            rw [u.drop kind (atom u slot),Adapter.Env.put]
+            rw [u.drop kind (atom u .item slot),Adapter.Env.put]
             rfl⟩
         else none
       | _ => none
