@@ -9,13 +9,16 @@ open Vive.Core Reference Library BTree
 namespace Tickets
 
 open BTree.Entry
+open IndexedSort (ref)
 
 structure Search (plan : StructuralKeys.Plan) extends TreeAt plan where
   needle : Needle v
 
-structure Change (plan : StructuralKeys.Plan) extends TreeAt plan where
+structure Held (plan : StructuralKeys.Plan) extends TreeAt plan where
   rank : Nat
   inside : rank<v.n
+
+structure Change (plan : StructuralKeys.Plan) extends Held plan where
   replacement : Value
 
 structure Empty (plan : StructuralKeys.Plan) extends Search plan where
@@ -24,7 +27,8 @@ structure Empty (plan : StructuralKeys.Plan) extends Search plan where
 
 abbrev Source : Method → StructuralKeys.Plan → Type
   | .occupied => Change
-  | .vacant => Empty
+  | .occupiedKey => Held
+  | .vacant | .vacantKey => Empty
   | _ => Search
 
 def reply (keep : Bool) (x : Search k) :=
@@ -42,6 +46,12 @@ def model : (op : Method) → Keyed.Model (Source op)
   | .exchange => fun _ x => x.toBudget.spec (Ticket.Exchange.args x.needle) (Ticket.Exchange.post x.needle x.mem)
   | .occupied => fun _ x => x.toBudget.exact_ (Ticket.Occupied.args x.v x.rank x.replacement) true
       (Ticket.Occupied.result (Replace.tree x.v x.rank x.inside x.replacement)) x.mem
+  | .occupiedKey => fun _ x =>
+      let t := ref (Ticket.occupied x.v x.rank)
+      x.toBudget.exact_ #[t,none] true #[t,ref (x.v.key x.rank)] x.mem
+  | .vacantKey => fun _ x =>
+      let t := ref (Ticket.vacant x.needle x.node x.pos)
+      x.toBudget.exact_ #[t,none] true #[t,ref x.needle.needle] x.mem
   | .vacant => fun _ x => x.toBudget.exact_ (Ticket.Vacant.args x.needle x.node x.pos) true (Ticket.Vacant.result x.needle) x.mem
 
 theorem applies (op : Method) (impl : op.Impl p q key) (x : Source op key) : (model op key x).run p q := by
@@ -64,6 +74,8 @@ theorem applies (op : Method) (impl : op.Impl p q key) (x : Source op key) : (mo
     have g : Ticket.Exchange.Layout p q x.v.projection := by rw [x.order];exact impl
     exact Ticket.Exchange.worker g x.needle x.valid
   | occupied => exact x.toBudget.proved (Ticket.Occupied.worker impl x.v x.inside x.replacement)
+  | occupiedKey => exact x.toBudget.proved (BTree.Field.worker impl (Ticket.occupied x.v x.rank) (x.v.key x.rank) rfl)
+  | vacantKey => exact x.toBudget.proved (BTree.Field.worker impl (Ticket.vacant x.needle x.node x.pos) x.needle.needle rfl)
   | vacant => exact x.toBudget.proved (Ticket.Vacant.worker impl.down x.needle x.node x.pos)
 
 def info (op : Method) : Description :=
@@ -82,6 +94,8 @@ def info (op : Method) : Description :=
       "Preserves the ordered tree shape and memory without releasing either key"⟩
   | .occupied => ⟨claim ++ "Occupied.worker","An occupied ticket for an original resident and a fresh value",
       "Restores the original key with the replacement value into its own slot","Always returns","Preserves the complete ordered tree shape and memory"⟩
+  | .occupiedKey => ⟨"BTree.Field.worker","An occupied ticket","Borrows the original key",total,"Preserves the ticket and memory"⟩
+  | .vacantKey => ⟨"BTree.Field.worker","A vacant ticket","Borrows the candidate key",total,"Preserves the ticket and memory"⟩
   | .vacant => ⟨claim ++ "Vacant.worker","A vacant ticket","Returns the original tree and candidate","Always returns",keep⟩
 
 def rule (op : Method) (rs : List Record) (key : Ty) :=

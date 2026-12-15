@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Mutable.State
+import ViveProofs.Libraries.BTree.Projection.Field
 
 namespace ViveProofs.Libraries.BTree
 
@@ -30,20 +31,15 @@ end Length
 
 namespace Key
 
-def code : List Instr :=
-  [.step (.borrow 1 0 ⟨true,[4]⟩) 1 1,
-   .ret true]
+abbrev code := Field.code [4]
 
 abbrev Layout (_p : Checked) (q : CheckedProc) := PLift (Body q code 0)
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := body? q code 0
 
 theorem worker (g : Layout p q) (outside : Nat) (v : Arena) (x : Interval) (s : Paths) (i : Nat) :
     ∃ cost, Returns p pol cost (Machine.frame q #[ref (ticketOf outside v x s i),none]) m true
-      #[ref (ticketOf outside v x s i),ref (v.key i)] m := by
-  apply Produces.returns
-  refine Produces.start g.down (n:=2) (s:=Bank.empty.set 0 (ref (ticketOf outside v x s i))) ?_ rfl
-  refine At.borrow (g.down.site 0) (v.key i) rfl ?_
-  exact At.finish (g.down.site 1) #[ref (ticketOf outside v x s i),ref (v.key i)] rfl ⟨rfl,rfl,rfl⟩
+      #[ref (ticketOf outside v x s i),ref (v.key i)] m :=
+  Field.worker g (ticketOf outside v x s i) (v.key i) rfl
 
 end Key
 

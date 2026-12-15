@@ -21,7 +21,7 @@ def Op.reader (op : Op) : Reader :=
   ⟨op.name,fun rs p q => Header rs p q op,fun rs p q => inspect rs p q op⟩
 
 def family : Family := ⟨Op.pair.reader, Op.value.reader,
-  [Op.member.reader, Op.bound.reader, Op.setBound.reader,
+  [Op.copy.reader, Op.member.reader, Op.bound.reader, Op.setBound.reader,
    Edge.reader false false, Edge.reader false true, Edge.reader true false, Edge.reader true true] ++
     Cursor.methods.map Cursor.reader ++ Range.methods.map Range.reader ++ Shared.ops.map Shared.reader ++
     Relations.methods.map Relations.reader ++ Algebra.methods.map Algebra.reader ++ Entry.methods.map Entry.reader ++
@@ -39,6 +39,7 @@ theorem Verified.found (g : Verified rs p q) (op : Op) (name : q.decl.sourceName
   cases op with
   | pair => exact g.natural name
   | value => exact g.byOrder name
+  | copy => exact g.extra Op.copy.reader (by simp [family]) name
   | member => exact g.extra Op.member.reader (by simp [family]) name
   | bound => exact g.extra Op.bound.reader (by simp [family]) name
   | setBound => exact g.extra Op.setBound.reader (by simp [family]) name

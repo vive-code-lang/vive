@@ -5,8 +5,9 @@ import ViveProofs.Libraries.BTree.Into.Capture
 /-! # Ordered map and set operations
 
 `BTree.certify files root` checks every retained `btree_get_key_value`,
-`btree_get`, `btree_set_get`, `btree_bound` and `btree_set_bound`,
-first and last readers for maps and sets, directional cursors and shared map ranges in the selected graph. `Verified.found` recovers the worker,
+`btree_get`, `btree_copy`, `btree_set_get`, `btree_bound` and `btree_set_bound`,
+first and last readers for maps and sets, cursors, shared ranges,
+iterators and tickets in the selected graph. `Verified.found` recovers the worker,
 its concrete key and payload types, its comparison procedure, and
 the order granted to that key by the source declarations.
 
@@ -20,7 +21,8 @@ sparse store stay in the map. The empty root may have no allocation.
 `Header.correct` proves the actual selected Reference call terminates
 for every valid query and map, preserving the complete input values
 and memory. An equality lookup returns the unique tied rank, borrowing
-the original pair, payload or set member. A bound returns the closest
+the original pair, payload or set member. `btree_copy` returns the
+payload by value when its type permits copying. A bound returns the closest
 eligible rank in its requested direction. Any nonzero flag selects
 exclusive or reverse behavior, respectively. If the requested rank
 is absent the worker refuses with a vacant result. These statements
@@ -102,7 +104,11 @@ ticket restores its key and the supplied value into the original
 slot. `Entry.Replace.valid` proves the resulting tree has the
 same ordered shape, and `Entry.Replace.at_` identifies the sole
 replaced payload. Closing a vacant ticket returns its tree and
-candidate intact. The two membership readers use the same path.
+candidate intact. `Field.worker` borrows the original key from an
+occupied ticket or the candidate from a vacant ticket.
+`Ticket.Exchange.worker` substitutes the equal candidate for the
+resident key in its original slot, returning the displaced key and
+preserving the payload. A miss returns a vacant ticket.
 
 `Verified.visit` and `Verified.setVisit` recover the owning cursors.
 `Mutable.Cursor.Start.worker` and `.Seek.worker` position an owned path

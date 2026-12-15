@@ -15,7 +15,9 @@ def args (j : Op) (x : Query v) (out : Option Value) :=
 def resident (op : Op) (v : Store) (i : Nat) := match op with
   | .pair | .bound => v.pair i
   | .member | .setBound => v.key i
-  | .value => v.value i
+  | .value | .copy => v.value i
+
+def result (j : Op) (v : Store) (i : Nat) := Get.project (j == .copy) (j.resident v i)
 
 def selects (op : Op) (x : Query v) (i : Nat) :=
   if op.hasFlags then x.Closest i else i < v.n ∧ v.Tied x.needle i
@@ -23,7 +25,7 @@ def selects (op : Op) (x : Query v) (i : Nat) :=
 def Result (j : Op) (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (x : Query v) :=
   ∃ (cost : Nat) (rank : Option Nat), (∀ i, rank = some i ↔ j.selects x i) ∧
     Returns p pol cost (Machine.frame q (j.args x none)) m rank.isSome
-      (j.args x (rank.map fun i => Value.reference (j.resident v.toStore i))) m
+      (j.args x (rank.map (j.result v.toStore))) m
 
 theorem correct {v : Arena} (j : Op) (g : j.Impl p q v.projection) (valid : Valid v) (x : Query v) :
     j.Result p pol q m x := by
@@ -35,7 +37,7 @@ theorem correct {v : Arena} (j : Op) (g : j.Impl p q v.projection) (valid : Vali
   | pair =>
     obtain ⟨cost,run_⟩ := GetPair.worker (m:=m) (pol:=pol) g exact_ valid
     exact ⟨cost,_,exact_.exact_,run_⟩
-  | value =>
+  | value | copy =>
     obtain ⟨cost,run_⟩ := Get.worker (m:=m) (pol:=pol) g exact_ valid
     exact ⟨cost,_,exact_.exact_,run_⟩
   | member =>

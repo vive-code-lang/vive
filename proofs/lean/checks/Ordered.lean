@@ -20,7 +20,9 @@ run_cmd
     let lib ← IO.ofExcept (discover (← Vive.Source.load path))
     let contracts := Catalog.Ordered.registry lib.checked.records
     let qs := (requests lib).filter fun r => wanted.contains r.proc.sourceName
-    let inputs := qs.map fun r => {r with types := r.types.map fun _ => Vive.Core.Ty.owner}
+    let inputs := qs.map fun r =>
+      let types := if r.proc.sourceName == "btree_copy" then [Vive.Core.Ty.owner,.word] else r.types.map fun _ => .owner
+      {r with types}
     for ans in batch lib inputs do
       let name := ans.1.proc.sourceName
       unless (assess contracts ans).verified do

@@ -15,15 +15,16 @@ structure Input (k : Plan) extends TreeAt k where
 def model (op : BTree.Op) : Keyed.Model Input := fun _ x =>
   x.toBudget.spec (op.args x.key none) fun ok vals m =>
     ∃ rank : Option Nat, (∀ i, rank = some i ↔ op.selects x.key i) ∧ ok = rank.isSome ∧
-      vals = op.args x.key (rank.map fun i => Value.reference (op.resident x.v.toStore i)) ∧ m = x.mem
+      vals = op.args x.key (rank.map (op.result x.v.toStore)) ∧ m = x.mem
 
 def info (op : BTree.Op) : Description :=
   let which := if op.hasFlags then "the closest eligible rank in the chosen direction" else "the unique equal rank"
   let part := match op with
     | .pair | .bound => "pair"
     | .member | .setBound => "key"
-    | .value => "payload"
-  ⟨"BTree.Op.correct",domain ++ " and valid needle", "Borrows the resident " ++ part ++ " at " ++ which,absent,keep⟩
+    | .value | .copy => "payload"
+  let action := if op == .copy then "Copies" else "Borrows"
+  ⟨"BTree.Op.correct",domain ++ " and valid needle", action ++ " the resident " ++ part ++ " at " ++ which,absent,keep⟩
 
 def named (op : BTree.Op) (rs : List Record) (key : Ty) :=
   keyed rs key (info op) (model op) (fun p q k => op.read p q k) fun {p q _} w x => by
@@ -41,7 +42,7 @@ def endName (set last : Bool) (rs : List Record) (key : Ty) :=
     fun w x => x.toBudget.proved (w.correct x.v x.valid)
 
 def registry (rs : List Record) : Registry := fun name tys =>
-  let choices : List BTree.Op := [.pair,.value,.member,.bound,.setBound]
+  let choices : List BTree.Op := [.pair,.value,.copy,.member,.bound,.setBound]
   let ends := [(false,false),(false,true),(true,false),(true,true)]
   match tys, choices.find? (·.name == name), ends.find? (fun (s,b) => Edge.name s b == name) with
   | key::_, some op, _ => some (named op rs key)

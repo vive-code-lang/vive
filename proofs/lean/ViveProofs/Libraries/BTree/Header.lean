@@ -52,7 +52,7 @@ def Schema.receiver? (rs : List Record) (p : Checked) (set : Bool) (ty : Ty) :
     return ⟨data,by simp [Receiver,eq,same]⟩
   else none
 
-inductive Op where | pair | value | member | bound | setBound
+inductive Op where | pair | value | copy | member | bound | setBound
   deriving DecidableEq
 
 namespace Op
@@ -60,6 +60,7 @@ namespace Op
 def name : Op → String
   | .pair => "btree_get_key_value"
   | .value => "btree_get"
+  | .copy => "btree_copy"
   | .member => "btree_set_get"
   | .bound => "btree_bound"
   | .setBound => "btree_set_bound"
@@ -68,23 +69,26 @@ def isSet (j : Op) := j == .member || j == .setBound
 def hasFlags (j : Op) := j == .bound || j == .setBound
 
 def output (s : Schema rs) : Op → Ty
-  | .pair | .bound => s.pairTy
-  | .value => s.valueTy
-  | .member | .setBound => s.keyTy
+  | .pair | .bound => .ref s.pairTy
+  | .value => .ref s.valueTy
+  | .copy => s.valueTy
+  | .member | .setBound => .ref s.keyTy
 
 def params (j : Op) (outer : Ty) (s : Schema rs) :=
-  [Ty.ref outer,.ref s.keyTy] ++ (if j.hasFlags then [.word,.word] else []) ++ [.ref (output s j)]
+  [Ty.ref outer,.ref s.keyTy] ++ (if j.hasFlags then [.word,.word] else []) ++ [output s j]
 
 def Impl (p : Checked) (q : CheckedProc) (k : StructuralKeys.Plan) : Op → Type
   | .pair => GetPair.Layout p q k
-  | .value => Get.Layout p q k
+  | .value => Get.Layout p q k false
+  | .copy => Get.Layout p q k true
   | .member => Set.Layout p q k false
   | .bound => Bound.Layout p q k
   | .setBound => Set.Layout p q k true
 
 def read (p : Checked) (q : CheckedProc) (k : StructuralKeys.Plan) : (j : Op) → Option (Impl p q k j)
   | .pair => GetPair.inspect p q k
-  | .value => Get.inspect p q k
+  | .value => Get.inspect p q k false
+  | .copy => Get.inspect p q k true
   | .member => Set.inspect p q k false
   | .bound => Bound.inspect p q k
   | .setBound => Set.inspect p q k true
