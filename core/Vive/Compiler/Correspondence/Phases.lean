@@ -11,6 +11,27 @@ structure Phase where
   first : Nat
   ready : Nat
 
+/-- Carry every previous end, even when a malformed stage ends
+    before it starts. Publication is a stage of zero duration. -/
+@[specialize] private def follows (phase : α → Phase) (lo : Nat) : List α → Bool
+  | [] => true
+  | x :: xs =>
+    let p := phase x
+    lo ≤ p.first && follows phase (max lo p.ready) xs
+
+private theorem follows_iff (phase : α → Phase) (lo : Nat) (xs : List α) :
+    follows phase lo xs ↔ (∀ x ∈ xs, lo ≤ (phase x).first) ∧
+      xs.Pairwise (fun a b => (phase a).ready ≤ (phase b).first) := by
+  induction xs generalizing lo with
+  | nil => simp [follows]
+  | cons x xs ih =>
+    simp only [follows,Bool.and_eq_true,decide_eq_true_eq,ih,List.forall_mem_cons,List.pairwise_cons,
+      Nat.max_le,forall_and,and_assoc]
+
+@[inline] def decideOrder (xs : List α) (phase : α → Phase) :
+    Decidable (xs.Pairwise (fun a b => (phase a).ready ≤ (phase b).first)) :=
+  decidable_of_iff (follows phase 0 xs) (by simp [follows_iff])
+
 structure Phases where
   list : List Phase
   stop : Nat
@@ -23,6 +44,11 @@ def start (xs : Phases) := (xs.list.head?.map (·.first)).getD xs.stop
 abbrev Ordered (xs : Phases) :=
   xs.start ≤ xs.stop ∧ (∀ x ∈ xs.list, xs.start ≤ x.first ∧ x.first ≤ x.ready ∧ x.ready ≤ xs.stop) ∧
     xs.list.Pairwise (fun x y => x.ready ≤ y.first)
+
+instance (xs : Phases) : Decidable xs.Ordered := by
+  letI : Decidable (xs.list.Pairwise (fun a b => a.ready ≤ b.first)) := decideOrder xs.list id
+  unfold Ordered
+  infer_instance
 
 abbrev Keeps (xs : Phases) (i j : Nat) :=
   xs.start < j → j ≤ xs.stop → xs.start ≤ i ∧ i < j ∧

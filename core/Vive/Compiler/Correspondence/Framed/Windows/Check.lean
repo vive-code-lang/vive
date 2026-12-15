@@ -98,6 +98,8 @@ def Plan.check (plan : Plan) (src : Frame.Source) (checks : Frame.Lifetime.Check
     let ⟨rows,origin,detail⟩ ← Certification.collect (one plan checks inv) plan.args.views
     if same : (InvocationPlan.namedCall plan.target src p inv).toOption = some (InvocationPlan.Invocation.operation inv) then
       if uses : rows.map Binding.window = inv.windows ∧ (inv.windows.map (·.position)).Nodup then
+        letI : Decidable ((samples rows).Pairwise (fun x y => x.ready ≤ y.first)) :=
+          Frame.Order.decideOrder (samples rows) fun x => ⟨x.first,x.ready⟩
         if ordered : (samples rows).Pairwise (fun x y => x.ready ≤ y.first) then
           if once : Sequence rows p inv.pc then return ⟨inv,rows,found,⟨same,origin,uses.1,uses.2,ordered,detail⟩,once⟩
           else throw "window coordinate evaluation can repeat or skip a lexical position"
