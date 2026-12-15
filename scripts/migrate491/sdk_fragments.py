@@ -136,7 +136,8 @@ def _observations(files, calls):
 
 def _family_workers(files):
     """Pass the selected draft workers as explicit SDK family inputs."""
-    roles = {"map_projections.vive": ("release_empty",),
+    roles = {"into_sequence.vive": ("pop_front", "pop_back", "len", "release_empty"),
+             "map_projections.vive": ("release_empty",),
              "byte_lookup_api.vive": ("byte_translate", "translate_row_blocks")}
     sites = {(src.path, n): (src, path) for src in files.values()
              for n, (provider, _) in src.trace("family_use")
@@ -164,6 +165,13 @@ def _family_workers(files):
                 break
             workers.extend(targets)
         else:
+            src.worker_imports.update(workers)
+            if path.name == "into_sequence.vive":
+                prefix = workers[0].removesuffix("_pop_front")
+                if workers != [prefix + "_" + role for role in roles[path.name]]:
+                    src.review(row[0].start, "IntoSequence needs one prefix for " + ", ".join(workers))
+                    continue
+                workers = [prefix]
             insert_inputs(src, row, 2, workers, False)
 
 

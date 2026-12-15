@@ -121,7 +121,7 @@ def _arguments(ts, i, separators=()):
 def _borrowed_workers(src, sdk, origins):
     # A caller instantiates the family under its own name. The checked
     # declaration still points into the SDK, unlike the binding origin.
-    families = {sdk / "byte_lookup_api.vive", sdk / "sha_stream.vive",
+    families = {sdk / "into_sequence.vive", sdk / "byte_lookup_api.vive", sdk / "sha_stream.vive",
                 sdk / "sha2_rounds.vive", sdk / "native/flushed_f32.vive"}
     for old in src.signatures:
         path = Path(old["declaration"]["file"])
@@ -129,6 +129,8 @@ def _borrowed_workers(src, sdk, origins):
             continue
         params = [dict(p, mode="read") if p["type"] == "mutbytes" and p["mode"] == "edit" else p
                   for p in old["parameters"]]
+        if path.name == "into_sequence.vive" and old["name"].endswith("into_len"):
+            params = [dict(p, mode="read", type="&" + p["type"]) for p in params]
         if params != old["parameters"]:
             name = old["name"]
             origins.setdefault(name, path.relative_to(sdk).as_posix())

@@ -145,6 +145,7 @@ OUTCOMES = {
     "sdk_lookups": 1223,
     "sdk_pairs": 32,
     "sdk_predicates": 8,
+    "sdk_sequence": 21193,
     "search_reads": 311131,
     "sequence_copy": 21,
     "sequence_growth": 17,

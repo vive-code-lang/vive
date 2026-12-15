@@ -130,10 +130,13 @@ the selected byte and row workers after the packing flag. The generated
 `byte_lookup` and `byte_lookup_rows` calls borrow a writable `mutbytes`
 window. Pass the destination without `edit`.
 
-An `IntoSequence` instantiation needs a collection prefix, such as
-`deque` in `instantiate IntoSequence Cursor Deque deq deque`.
-Review the generated `into_len` before changing callers. It borrows
-the iterator that the draft passed for editing.
+For [`IntoSequence`](../tests/migration/sdk_sequence.vive491), migration
+finds the prefix shared by the four selected workers. For example,
+`instantiate IntoSequence Cursor Deque deq deque` selects
+`deque_pop_front`, `deque_pop_back`, `deque_len` and `deque_release_empty`.
+The generated `into_len` takes `&iter`. If the workers use different
+prefixes or the length worker requires edit access, migration leaves
+the sources unchanged.
 
 A draft file can instantiate a [family](../tests/migration/width_workers.vive491)
 using public types from its [importer](../tests/migration/importer_types.vive491).
