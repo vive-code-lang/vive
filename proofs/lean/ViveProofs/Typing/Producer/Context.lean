@@ -47,17 +47,30 @@ structure Context (g h : Env) (code : Array Instr) : Prop where
   plan : g.plan = h.plan
   calls : ∀ n, Mentions code n → (g.callee n).map header = (h.callee n).map header ∧ g.withoutErr n = h.withoutErr n
 
+/-- The slot list uniquely determines the cached windows. -/
+private theorem sameEnv {a b : Env}
+    (rs : a.records = b.records) (cs : a.callee = b.callee)
+    (ws : a.withoutErr = b.withoutErr) (proc : a.caller = b.caller)
+    (slots : a.slots = b.slots) (plan : a.plan = b.plan) : a = b := by
+  rcases a with ⟨_,_,_,_,_,_,⟨f⟩⟩
+  rcases b with ⟨_,_,_,_,_,_,⟨g⟩⟩
+  cases rs; cases cs; cases ws; cases proc; cases slots; cases plan
+  congr 2
+  funext u
+  exact Subtype.ext ((f u).property.trans (g u).property.symm)
+
 theorem Context.withoutCall (c : Context g h code) (plain : name? op = none) :
     Producer.focus g op = Producer.focus h op := by
-  simp only [Producer.focus,plain,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
+  refine sameEnv c.records ?_ ?_ c.caller c.slots c.plan <;>
+    simp only [Producer.focus,plain,Option.bind,Option.any]
 
 theorem Context.focus (c : Context g h code) (active : ProcFlow.Visited code pc) (read : code[pc]? = some (.step op y n)) :
     Producer.focus g op = Producer.focus h op := by
   cases op <;> try exact c.withoutCall rfl
   case call name ts args ws =>
     obtain ⟨sig,policy⟩ := c.calls name ⟨_,_,_,_,_,_,active,read⟩
-    dsimp only [Producer.focus,name?,Option.bind,Option.any]
-    rw [c.records,c.caller,c.slots,c.plan,sig,policy]
+    refine sameEnv c.records ?_ ?_ c.caller c.slots c.plan <;>
+      simp only [Producer.focus,name?,Option.bind,Option.any,sig,policy]
 
 theorem Context.effects (c : Context g h code) (active : ProcFlow.Visited code pc) (hit : code[pc]? = some (.step op y n)) :
     updates g f op b = updates h f op b := by
@@ -127,7 +140,8 @@ theorem Context.principal (c : Context g h code) (best : PrincipalAssignment g c
   exact ⟨v,(Flow.restrict_some.mp at_).2,c.weaker ▸ fit⟩
 
 theorem Context.aggregates (c : Context g h code) (ok : AggregateBody g code) : AggregateBody h code := by
-  have same : localRegistry g = localRegistry h := by simp only [localRegistry,c.records,c.caller,c.slots]
+  have same : localRegistry g = localRegistry h :=
+    sameEnv c.records rfl rfl c.caller c.slots rfl
   have reduced (g : Env) : AggregateBody (localRegistry g) code = AggregateBody g code := by
     simp only [AggregateBody,AggregateTypes,localSignature]
     rfl
