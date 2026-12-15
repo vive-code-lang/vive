@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.BytePool.Replace.Model
 import Vive.Core.Reference.Library.Adapter.Specialize
 
@@ -14,15 +15,11 @@ private def compare (b : Bool) (op : IR.Cmp) (lhs rhs : Number Mark) : Option (C
 private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) :
     Option (Adapter.Effect (world b) op s m) :=
   match op with
-  | .len d i =>
-    if h : s.object? i=some (.atom .rows) then
-      some ⟨true,s.set! d (.word (.ref .count)),m,fun x => by
-        have hold : liveAt ((world b x).slots s) i=.ok (.buffer x.val.pool.rowCap x.val.cells) := (world b x).held h
-        have len : readLength ((world b x).slots s) i=.ok x.val.pool.entries.size := by
-          rw [readLength,hold];change Except.ok (x.val.pool.entries.map Entry.record).size=_
-          rw [Array.size_map]
-        dsimp only; simp only [runOp,len,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else none
+  | .len .. =>
+    s.length? (.atom .rows) .count fun x=>by
+      refine ⟨x.val.pool.entries.size,?_,rfl⟩
+      change Except.ok (x.val.pool.entries.map Entry.record).size=_
+      rw [Array.size_map]
   | .compactOpen d i ptr =>
     if h : b=true ∧ s.object? i=some (.atom .rows) ∧ s.number? ptr=some (.ref .id) then
       some ⟨true,(s.set! i .vacant).set! d (atom .opened),m,fun x => by
@@ -58,11 +55,7 @@ private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) :
           Array.map_setIfInBounds.symm
         dsimp only; simp only [runOp,readCompact,held,close,eq,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
     else none
-  | .drop i =>
-    if h : s.object? i=some (.atom .payload) ∧ m=0 then
-      some ⟨true,s.set! i .vacant,1,fun x => by
-        dsimp only; simp only [runOp,(world b x).held h.1,Env.put,h.2,bind,Except.bind,pure,Except.pure];rfl⟩
-    else none
+  | .drop .. => s.release? (.atom .payload) 0 1 (fun _=>rfl)
   | op => structured? (env b) op s m
 
 def reader (p : Checked) (b : Bool) : Reader (world b) p :=

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.WordSet.Read.Calls
 import Vive.Core.Reference.Library.WordSet.Read.Update
 
@@ -11,18 +12,9 @@ variable {K : Type} [Key K] [QueryKey K] [DecidableEq K]
 private def metric (b) : WordDeque.Image.Metrics (env (K:=K) b) .old K :=
   ⟨fun x => x.val.t.row,.ref .len,.ref .cap,fun _ => rfl,fun _ => rfl,fun _ => rfl⟩
 private def release? (b : Bool) (op : Op) (f : Frame) (m : Nat) : Option (Adapter.Effect (world K b) op f m) := match op with
-  | .drop j =>
-    if h : f.object? j = some (owner false) ∧ m=0 then
-      some ⟨true,f.set! j .vacant,1,fun x => by
-        obtain ⟨obj,rfl⟩ := h
-        have own : liveAt ((world K b x).slots f) j = .ok x.val.t.owner := (world K b x).held obj
-        dsimp only
-        simp only [runOp,own,Env.put,bind,Except.bind,pure,Except.pure]; rfl⟩
-    else if h : f.object? j = some (.atom .resident) ∧ m=0 then
-      some ⟨true,f.set! j .vacant,2,fun x => by
-        obtain ⟨obj,rfl⟩ := h
-        have own : liveAt ((world K b x).slots f) j = .ok (WordDeque.Resident.value x.val.key) := (world K b x).held obj
-        dsimp only;rw [runOp,own,Env.put];rfl⟩ else none
+  | .drop .. =>
+    f.release? (owner false) 0 1 (fun _=>rfl) <|>
+    f.release? (.atom .resident) 0 2 (fun _=>rfl)
   | _ => none
 variable [Hash.Select K] [Find.Compare K]
 private def reader (p : Checked) (b : Bool) : Reader (world K b) p where

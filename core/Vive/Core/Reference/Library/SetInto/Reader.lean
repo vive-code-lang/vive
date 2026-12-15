@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.SetInto.Loop
 
 namespace Vive.Core.Reference.Library.SetInto
@@ -50,15 +51,9 @@ private def close (b : Bool) (f : Frame) (i) (h : f.object? i=some (.atom .row))
 private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) : Option (Adapter.Effect (world b) op s m) :=
   match op with
   | .drop i =>
-    if h : s.object? i=some (.atom .dir) ∧ m=0 then
-      some ⟨true,s.set! i .vacant,1,fun x => by
-        have src : liveAt ((world b x).slots s) i=.ok x.val.dir := (world b x).held h.1
-        simp only [runOp,src,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else if h : s.object? i=some setPart ∧ m=0 then
-      some ⟨true,s.set! i .vacant,3,fun x => by
-        have src : liveAt ((world b x).slots s) i=.ok x.val.owner := (world b x).held h.1
-        simp only [runOp,src,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else structured? (env b) (.drop i) s m
+    s.release? (.atom .dir) 0 1 (fun _=>rfl) <|>
+    s.release? setPart 0 3 (fun _=>rfl) <|>
+    structured? (env b) (.drop i) s m
   | .slen n i =>
     if h : s.object? i=some (.atom .full) ∨ s.object? i=some (.ref (.atom .full)) ∨
         s.object? i=some (.ref (.atom .row)) then

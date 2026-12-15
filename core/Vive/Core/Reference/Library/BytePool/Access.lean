@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.BytePool.Model
 import Vive.Core.Reference.Library.Adapter.Structure
 import Vive.Core.Reference.Library.Adapter.Cases
@@ -100,17 +101,8 @@ private def entry := loan (.tuple [.word (.ref .start),.word (.ref .size),.atom 
 
 private def primitive (s : State) (op : Op) (f : Template Mark Data) (m : Nat) :
     Option (Adapter.Effect (world s) op f m) := match op with
-  | .len dst i =>
-    if h : f.object? i=some (.ref (.atom .rows)) then
-      some ⟨true,f.set! dst (.word (.ref .length)),m,fun y => by
-        have live : liveAt ((world s y).slots f) i=.ok (.reference y.r.pool.rows) := (world s y).held h
-        simp only [runOp,y.r.pool.length live,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else none
-  | .drop i =>
-    if h : f.object? i=some (.atom .index) ∧ m=0 then
-      some ⟨true,f.set! i .vacant,1,fun y => by
-        simp only [runOp,(world s y).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else structured? env (.drop i) f m
+  | .len .. => f.length? (.ref (.atom .rows)) .length (fun y=>⟨_,y.r.pool.length rfl,rfl⟩)
+  | .drop i => f.release? (.atom .index) 0 1 (fun _=>rfl) <|> structured? env (.drop i) f m
   | .borrowCell dst i a =>
     if h : f.object? i=some (.ref (.atom .rows)) ∧ f.number? a=some (.ref .id) then
       some ⟨s.live,if s.live then f.set! dst entry else f,m,fun y => by

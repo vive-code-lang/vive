@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.WordMap.Borrow
 import Vive.Core.Reference.Library.WordMap.Remove.Model
 import Vive.Core.Reference.Library.WordMap.Remove.Close.Kernel
@@ -121,13 +122,9 @@ def reader [QueryKey.Reader K] [Home.Select K] [DecidableEq Instr] (p : Checked)
         some ⟨true,out,m,fun x => by obtain ⟨rfl,store,pos⟩ := h; exact take x store pos⟩
       else none
     | .drop j =>
-      if h : f.object? j=some (.atom .key) ∧ m=0 then
-        some ⟨true,f.set! j .vacant,1,fun x => by
-          simp only [runOp,(env x).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-      else if h : f.object? j=some (.atom .query) ∧ m=0 then
-        some ⟨true,f.set! j .vacant,2,fun x => by
-          simp only [runOp,(env x).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-      else structured? values (.drop j) f m
+      f.release? (.atom .key) 0 1 (fun _=>rfl) <|>
+      f.release? (.atom .query) 0 2 (fun _=>rfl) <|>
+      structured? values (.drop j) f m
     | op => structured? values op f m
 
 end Remove

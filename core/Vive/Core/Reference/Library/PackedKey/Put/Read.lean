@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.PackedKey.Put.State
 import Vive.Core.Reference.Library.PackedKey.From.Read
 import Vive.Core.Reference.Library.PackedKey.Equal
@@ -32,18 +33,9 @@ private def worker (p : Checked) (s : Phase) : Summarize (env s) p := fun q f m 
 
 private def reader (p : Checked) (s : Phase) : Reader (env s) p where
   worker := worker p s
-  primitive op f m := match op with
-    | .len dst i =>
-      if h : f.object? i=some .bytes then
-        some ⟨true,f.set! dst len,m,fun x => by
-          have live : liveAt ((env s x).slots f) i=.ok (.byteView x.val.r.view) := (env s x).held h
-          simp only [runOp,readLength,live,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-      else none
-    | .drop i =>
-      if h : f.object? i=some .key ∧ m=2 then
-        some ⟨true,f.set! i .vacant,3,fun x => by
-          simp only [runOp,(env s x).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-      else none
+  primitive op f _ := match op with
+    | .len .. => f.length? .bytes () (fun _=>⟨_,rfl,rfl⟩)
+    | .drop .. => f.release? .key 2 3 (fun _=>rfl)
     | _ => none
 
 def paths (p : Checked) : Cases Request.spec Phase Unit Obj p :=

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.SetInto.Dispose
 
 namespace Vive.Core.Reference.Library.SetInto.Close
@@ -31,11 +32,8 @@ private def calls [DecidableEq Instr] (b : Bool) (p : Checked) : Summarize (worl
   none
 private def reader [DecidableEq Instr] (p : Checked) (b : Bool) : Reader (world b) p where
   worker := calls b p
-  primitive op s m := match op with
-    | .drop i => if h : s.object? i=some .key ∧ m=0 then
-        some ⟨true,s.set! i .vacant,1,fun x => by
-          have src : liveAt ((world b x).slots s) i=.ok x.val.r.item := (world b x).held h.1
-          simp only [runOp,src,Env.put,h.2,bind,Except.bind,pure,Except.pure];rfl⟩ else none
+  primitive op s _ := match op with
+    | .drop .. => s.release? .key 0 1 (fun _=>rfl)
     | _ => none
 private def checker [DecidableEq Instr] (p : Checked) : Flow.Flexible scheme p :=
   ⟨[false,true],by decide,reader p,sound⟩

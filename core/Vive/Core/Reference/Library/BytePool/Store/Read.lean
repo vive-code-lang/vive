@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.BytePool.Store.State
 import Vive.Core.Reference.Library.BytePool.Index.Intern.Read
 import Vive.Core.Reference.Library.BytePool.Replace.Read
@@ -45,12 +46,8 @@ private def primitive (cached : Bool) (s : Phase) (op : Op) (f : Frame) (m : Nat
     Option (Adapter.Effect (world cached s) op f m) :=
   match op with
   | .drop i =>
-    if h : f.object? i=some (unused (s.getD false)) ∧ m=1 then
-      some ⟨true,f.set! i .vacant,if s.getD false then 3 else 1,fun a => by
-        have held := (world cached s a).held h.1
-        dsimp only; simp only [runOp,held,h.2,Env.put,Env.value,bind,Except.bind,pure,Except.pure]
-        rw [discard]⟩
-    else structured? (env cached s) (.drop i) f m
+    f.release? (unused (s.getD false)) 1 (if s.getD false then 3 else 1) (fun x=>discard x (s.getD false)) <|>
+    structured? (env cached s) (.drop i) f m
   | op => structured? (env cached s) op f m
 
 def paths [DecidableEq Instr] (k : Kind) (cached : Bool) (p : Checked) : Cases (spec k cached) Phase Bool Part p :=

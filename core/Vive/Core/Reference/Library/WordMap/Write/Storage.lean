@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.WordMap.Write.Case
 import Vive.Core.Reference.Library.WordMap.Storage
 
@@ -94,17 +95,12 @@ def primitive (s : Case) (op : Op) (f : Frame) (m : Nat) :
         exact exchange x cell pos item⟩
     else none
   | .drop i =>
-    if h : f.object? i = some (.atom .proposal) ∧ m=0 then
-      some ⟨true,f.set! i .vacant,2,fun x => by
-        simp only [runOp,(env x).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else if h : f.object? i = some (.atom .resident) ∧ m=0 then
-      some ⟨true,f.set! i .vacant,3,fun x => by
-        simp only [runOp,(env x).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else if h : f.object? i = some (.atom .query) ∧ (m=0 ∨ m=2 ∨ m=3) then
-      some ⟨true,f.set! i .vacant,if m=0 then 4 else m+3,fun x => by
-        simp only [runOp,(env x).held h.1,Env.put,bind,Except.bind,pure,Except.pure]
-        rcases h.2 with rfl | rfl | rfl <;> rfl⟩
-    else structured? values (.drop i) f m
+    f.release? (.atom .proposal) 0 2 (fun _=>rfl) <|>
+    f.release? (.atom .resident) 0 3 (fun _=>rfl) <|>
+    (if h : m=0 ∨ m=2 ∨ m=3 then
+      f.release? (.atom .query) m (if m=0 then 4 else m+3) (fun _=>by rcases h with rfl | rfl | rfl <;>rfl)
+     else none) <|>
+    structured? values (.drop i) f m
   | op => Growth.primitive binding s op f m
 
 end Write

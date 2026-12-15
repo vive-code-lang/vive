@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.BytePool.Spelling.Image
 import Vive.Core.Reference.Library.BytePool.Access
 
@@ -82,15 +83,11 @@ private theorem projected (x : Input) (view : liveAt s i=.ok (.byteView x.pair.l
 
 private def primitive (b : Bool) (op : Op) (f : Template Mark Obj) (m : Nat) :
     Option (Adapter.Effect (world b) op f m) := match op with
-  | .len dst i =>
-    if h : f.object? i=some (.atom .slice) then
-      some ⟨true,f.set! dst (.word (.ref .size)),m,fun x => by
-        have len : readLength ((world b x).slots f) i=.ok x.val.item.size.toNat := by
-          rw [readLength,(world b x).held h]
-          change Except.ok (x.val.item.hi-x.val.item.lo)=_
-          rw [Entry.hi,Nat.add_sub_cancel_left]
-        simp only [runOp,len,Env.put,bind,Except.bind,pure,Except.pure,UInt64.ofNat_toNat];rfl⟩
-    else none
+  | .len .. =>
+    f.length? (.atom .slice) .size fun x=>by
+      refine ⟨x.val.item.size.toNat,?_,UInt64.ofNat_toNat⟩
+      change Except.ok (x.val.item.hi-x.val.item.lo)=_
+      rw [Entry.hi,Nat.add_sub_cancel_left]
   | .host (.shareBytes dst i) =>
     if h : f.object? i=some (.atom .slice) then
       some ⟨true,f.set! dst (atom .view),m,fun x => by
@@ -111,13 +108,7 @@ private def primitive (b : Bool) (op : Op) (f : Template Mark Obj) (m : Nat) :
           (Bytes.Order.Guard.result x.val.pair ((world b x).held h.1) right).trans (congrArg Except.ok x.property)
         dsimp only;rw [runOp,same,Env.put];rfl⟩
     else none
-  | .drop i =>
-    if h : f.object? i=some (.atom .view) then
-      some ⟨true,f.set! i .vacant,m,fun x => by
-        simp only [runOp,(world b x).held h,Env.put,bind,Except.bind,pure,Except.pure]
-        change Except.ok (Effect.mk true _ (release (.byteView _) _))=_
-        rw [release];rfl⟩
-    else none
+  | .drop .. => f.release? (.atom .view) m m (fun _=>by change release (.byteView _) _=_;rw [release])
   | op => structured? env op f m
 
 private def paths (p : Checked) : Cases spec Bool Mark Obj p where

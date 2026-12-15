@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.PackedKey.Set.Find
 import Vive.Core.Reference.Library.PackedKey.Set.Action
 
@@ -31,11 +32,7 @@ private def worker [DecidableEq Instr] (p : Checked) (b : Bool) :
 private def reader [DecidableEq Instr] (p : Checked) (b : Bool) : Reader (world b) p where
   worker := worker p b
   primitive op f m := match op with
-    | .drop j =>
-      if h : f.object? j=some (.atom .resident) ∧ m=0 then
-        some ⟨true,f.set! j .vacant,2,fun x => by
-          simp only [runOp,(world b x).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-      else structured? (env b) (.drop j) f m
+    | .drop j => f.release? (.atom .resident) 0 2 (fun _=>rfl) <|> structured? (env b) (.drop j) f m
     | op => structured? (env b) op f m
 
 def paths [DecidableEq Instr] (k : Kind) (p : Checked) : Cases (spec k) Bool Mark Part p :=

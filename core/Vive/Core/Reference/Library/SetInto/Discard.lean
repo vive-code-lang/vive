@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.SetInto.Reader
 import Vive.Core.Reference.Library.Call
 import Vive.Core.Reference.Library.Sparse.Release
@@ -108,12 +109,7 @@ private def calls [DecidableEq Instr] (p : Checked) : Summarize world p := fun q
   none
 
 private def primitive (op : Op) (f : Structured Bool Bool) (m : Nat) : Option (Adapter.Effect world op f m) := match op with
-  | .drop j =>
-    if h : f.object? j=some (.atom true) ∧ m=1 then
-      some ⟨true,f.set! j .vacant,2,fun x => by
-        have src : liveAt ((world x).slots f) j=.ok x.dir := (world x).held h.1
-        simp only [runOp,src,Env.put,h.2,bind,Except.bind,pure,Except.pure];rfl⟩
-    else none
+  | .drop .. => f.release? (.atom true) 1 2 (fun _=>rfl)
   | op => structured? env op f m
 
 def certify? [DecidableEq Instr] (wrapped : Bool) (p : Checked) (q : CheckedProc) :

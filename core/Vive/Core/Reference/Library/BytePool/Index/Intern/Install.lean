@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.BytePool.Index.Intern.Rollback
 import Vive.Core.Reference.Library.BytePool.Index.Intern.Frame
 
@@ -36,12 +37,10 @@ def primitive (cached : Bool) (s : Phase) (op : Op) (f : Frame) (m : Nat) :
         rw [WordMap.Backing.take cells idx fit (a.x.occupied placed),a.x.rollback placed,Env.put,Env.put];rfl⟩
     else none
   | .drop i =>
-    if h : f.object? i=some (row .count) then
-      some ⟨true,f.set! i .vacant,m,fun a => by
-        have held : liveAt ((world cached s a).slots f) i=.ok (a.x.write.item.bucket fields) := (world cached s a).held h
-        dsimp only; simp only [runOp,held,Env.put,bind,Except.bind,pure,Except.pure]
-        simp [WordMap.Pair.bucket,fields,release,Env.value]⟩
-    else structured? (env cached s) (.drop i) f m
+    f.release? (row .count) m m (fun a=>by
+      change release (a.x.write.item.bucket fields) _ = _
+      simp [WordMap.Pair.bucket,fields,release]) <|>
+    structured? (env cached s) (.drop i) f m
   | op => structured? (env cached s) op f m
 
 end Vive.Core.Reference.Library.BytePool.Index.Intern

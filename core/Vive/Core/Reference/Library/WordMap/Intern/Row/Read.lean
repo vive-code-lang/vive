@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.WordMap.Intern.Row.Worker
 
 namespace Vive.Core.Reference.Library.WordMap.Intern.Row
@@ -32,12 +33,9 @@ private theorem dispose (y : Run (K:=K) b) (ok : b.ok) (kept : !b.reserve) :
 private def primitive (b : Phase) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (world (K:=K) b) op f m) := match op with
   | .slen .. => f.indexedLength? (.atom .cells) .count fun _ => .direct
-  | .len dst i =>
-    if h : f.object? i=some (.atom .rows) ∨ f.object? i=some (.atom .room) then
-      some ⟨true,f.set! dst (reg .length),m,fun y => by
-        rcases h with h | h <;>
-          simp only [runOp,readLength,(world b y).held h,Env.put,bind,Except.bind,pure,Except.pure] <;>rfl⟩
-    else none
+  | .len .. =>
+    f.length? (.atom .rows) .length (fun _=>⟨_,rfl,rfl⟩) <|>
+    f.length? (.atom .room) .length (fun _=>⟨_,rfl,rfl⟩)
   | .put i j =>
     if h : b.reserve ∧ b.ok ∧ f.object? i=some (.atom .room) ∧ f.object? j=some (.atom .item) then
       some ⟨true,(f.set! j .vacant).set! i (atom .filled),m,fun y => by
@@ -48,14 +46,10 @@ private def primitive (b : Phase) (op : Op) (f : Frame) (m : Nat) :
         rw [put_at store item,if_pos (space y h.1 h.2.1),Env.put,Env.put];rfl⟩
     else none
   | .drop i =>
-    if h : f.object? i=some (.atom .query) ∧ m=0 then
-      some ⟨true,f.set! i .vacant,3,fun y => by
-        simp only [runOp,(world b y).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else if h : f.object? i=some (.atom .item) ∧ m=(if b.hit then 3 else 2) ∧ b.ok ∧ !b.reserve then
-      some ⟨true,f.set! i .vacant,4,fun y => by
-        have live : liveAt ((world b y).slots f) i=.ok y.x.rows.item := (world b y).held h.1
-        simp only [runOp,live,h.2.1,Env.put,bind,Except.bind,pure,Except.pure,dispose y h.2.2.1 h.2.2.2];rfl⟩
-    else structured? env (.drop i) f m
+    f.release? (.atom .query) 0 3 (fun _=>rfl) <|>
+    (if h : b.ok ∧ !b.reserve then f.release? (.atom .item) (if b.hit then 3 else 2) 4 (fun y=>dispose y h.1 h.2)
+     else none) <|>
+    structured? env (.drop i) f m
   | op => structured? env op f m
 
 variable [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr]

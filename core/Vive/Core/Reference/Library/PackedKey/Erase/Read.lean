@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Adapter.Objects
 import Vive.Core.Reference.Library.PackedKey.Erase.Model
 
 namespace Vive.Core.Reference.Library.PackedKey.Erase
@@ -45,11 +46,7 @@ private def worker? [DecidableEq Instr] (b : Bool) (p : Checked) :
 private def primitive (b : Bool) (op : Op) (f : WordMap.Remove.Frame) (m : Nat) :
     Option (Adapter.Effect (world b) op f m) :=
   match op with
-  | .drop j =>
-    if h : f.object? j=some (.atom .key) ∧ m=0 then
-      some ⟨true,f.set! j .vacant,1,fun x => by
-        simp only [runOp,(world b x).held h.1,h.2,Env.put,bind,Except.bind,pure,Except.pure];rfl⟩
-    else structured? (env b) (.drop j) f m
+  | .drop j => f.release? (.atom .key) 0 1 (fun _=>rfl) <|> structured? (env b) (.drop j) f m
   | op => structured? (env b) op f m
 
 def paths [DecidableEq Instr] (pair : Bool) (p : Checked) : Cases (spec pair) Bool Mark Part p :=
