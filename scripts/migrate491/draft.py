@@ -329,6 +329,7 @@ class Draft(Source):
         self.supplied_methods = {}
         self.value_calls = []
         self.bound_names = {}
+        self.index_terms = defaultdict(list)
         self.type_rows = defaultdict(list)
         self.selected_types = {}
         self.case_receivers = defaultdict(set)
@@ -533,10 +534,12 @@ class Draft(Source):
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
                 type_rows = None
-                if name in ("syntax_read", "catalog_read", "cast_read", "type_part") and isinstance(payload, list):
+                spelling = name in ("syntax_read", "catalog_read", "cast_read", "type_part",
+                                    "member_shadows", "column_label")
+                if spelling and isinstance(payload, list):
                     payload, type_rows = payload
-                if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read", "row_collection",
-                                      "catalog_read", "cast_read", "type_part", "all_fields", "cell_integer",
+                if member or spelling or name in ("shared_roles", "column_schemas", "signature_read",
+                                      "row_collection", "all_fields", "cell_integer",
                                       "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
                                       "case_owner", "worker_access", "receiver_defaults", "worker_place", "type_place"):
                     payload = (filename, line), payload
@@ -560,7 +563,10 @@ class Draft(Source):
                     sites = {self.authored(filename, line, column, argument=arg, single=arg) for arg in (False, True)}
                     for caller, at, col in sites:
                         if file := sources.get(caller):
-                            file._traces.setdefault("selected_" + name, []).append((file.offset(at, col), event))
+                            pos = file.offset(at, col)
+                            file._traces.setdefault("selected_" + name, []).append((pos, event))
+                            if name == "member_shadows" and type_rows:
+                                file.type_rows[pos, *event].append(type_rows)
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
                 if name == "row_collection" and path not in sources:
@@ -571,7 +577,21 @@ class Draft(Source):
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
-                    if type_rows is not None:
+                    if name == "column_label" or (name == "catalog_read" and not table
+                                                  and columns.dotted_read(src.text, payload[0])):
+                        pos, (at, label) = payload
+                        rows = type_rows or ()
+                        role = "catalog"
+                        if name == "column_label":
+                            src.index_terms[pos].append((at, rows, label))
+                            _, sep, label = label.rpartition("::")
+                            if not sep:
+                                continue
+                            role = "column"
+                        src._traces.setdefault("row_code", []).append((pos, (at, (rows, (role, label)))))
+                        if name == "column_label":
+                            continue
+                    if type_rows is not None and not member:
                         pos, (at, value) = payload
                         root = value.partition("<")[0].partition(".")[0]
                         src.type_rows[pos, at, root].append(type_rows)

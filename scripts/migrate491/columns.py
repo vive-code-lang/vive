@@ -890,6 +890,12 @@ class _Index(NamedTuple):
         return owner if self.worker == owner else owner + "::" + self.worker[len(owner) + 1:] + self.suffix
 
 
+def _bound_selector(src, match, calls):
+    src.member_labels.add(match.start())
+    src.input_patterns.update((match.start(), match.start(3)))
+    src.bound_names[match.span()] = [("selected_operand", calls)]
+
+
 def _choose_selector(src, match, i, uses, pattern=None):
     # A row binding can denote a local place in one row and a table in another.
     bound = re.compile(r"\{(\w+)\}")
@@ -926,9 +932,8 @@ def _choose_selector(src, match, i, uses, pattern=None):
     elif len(values := set(names.values())) == 1 and uniform:
         src.replace(*match.span(), values.pop())
     else:
-        src.member_labels.add(match.start())
-        calls = [(src, site, (), value) for site, _, value in uses]
-        src.bound_names[match.span()] = [("selected_operand", calls)]
+        _bound_selector(src, match, [(src, site, rows, value) for site, name, value in uses
+                                     for rows in src.type_rows.get((match.start(), site, name), [()])])
 
 
 def _number(src, worker, owner):
@@ -1197,10 +1202,17 @@ def unobserved(src, row, bindings):
     _selectors(src, reads, indexes, {}, set())
 
 
+def dotted_read(text, pos):
+    term = _count_reference(text, pos)
+    return term and (term[3] == "len" or OPEN_INDEX.match(text, term.end()))
+
+
 def _selectors(src, reads, indexes, places, extra):
     tokens = src.tokens
     cells = {}
-    for pos in sorted((extra | reads.keys() | indexes.keys()) - src.row_codes.keys()):
+    for pos in sorted(extra | reads.keys() | indexes.keys()):
+        if pos in src.row_codes and not dotted_read(src.text, pos):
+            continue
         labels = reads.get(pos, ())
         indexed = indexes.get(pos, ())
         shadow = places.get(pos, ())
@@ -1249,8 +1261,9 @@ def _selectors(src, reads, indexes, places, extra):
                 _choose_selector(src, match, j, [(r.site, r.worker, r.spelling(r.owner)) for r in indexed],
                                  root + "_" + suffix)
                 continue
+            selected = "{" in suffix or match.start(3) in src.index_terms
             if not shadow and len(tails) == 1 and all(
-                    r.worker != r.owner and ("{" in suffix or r.worker == r.owner + "_" + suffix)
+                    r.worker != r.owner and (selected or r.worker == r.owner + "_" + suffix)
                     for r in indexed):
                 start = _ungroup(src, pos, match.end(1))
                 _ungroup(src, start, match.end())
@@ -1285,6 +1298,11 @@ def _selectors(src, reads, indexes, places, extra):
         start = _ungroup(src, pos, match.end(1), covered=True)
         if indexed:
             _ungroup(src, start, match.end())
+            # A row can select either a record field or a catalog column.
+            # Preserve the resolved separator and field together.
+            if shadow and (terms := src.index_terms.get(match.start(3))):
+                _bound_selector(src, match, [(src, at, rows, term) for at, rows, term in terms])
+                continue
         _choose_selector(src, match, i, uses)
 
     def project(form, values, names):

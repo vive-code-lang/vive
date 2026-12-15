@@ -201,6 +201,26 @@ def scope_end(src, row, indent):
 
 def row_codes(src):
     """Retain every checked use when a supplied code name also binds a column."""
+    @cache
+    def arguments(file):
+        caller = src.files.get(src.path_for(file))
+        return {(line, key.strip("{}")) for line, args in caller.trace("template_actuals")
+                for key, (col, _) in args if col is not None} if caller else set()
+
+    @cache
+    def fields(file):
+        owner = src.files.get(file)
+        return {owner.position(owner.tokens[f["head"]].start): {key.strip("{}") for key in f["fields"]}
+                for f in owner.selectors} if owner else {}
+
+    @cache
+    def supplied_columns(path, line, column):
+        file, at, col = src.authored(path, line, column, dedented=False)
+        names = fields(file).get((at, col), ())
+        env = src.origins[path][line - 1][4]
+        return {n for key, value in env.items() if key.strip("{}") in names
+                for n in (key, key.strip("{}"), value)}
+
     shadowed = set()
     reads = defaultdict(list)
     for pos, (use, (rows, (role, value))) in src.trace("row_code"):
@@ -215,14 +235,25 @@ def row_codes(src):
         env = origins[index - 1][4] if origins else {}
         names = {key, "{" + key + "}"}
         supplied = {env[k] for k in names if k in env}
-        # A row introduced in the caller already passes its selected
-        # column through the helper inputs. Only a local row can rebind
-        # one of those inputs inside this expansion.
+        if not supplied:
+            continue
         calls = src.invocations.get((path, index))
-        if supplied and any(k in names or k in supplied
-                            for (line, _), (_, row) in rows if src.invocations.get((path, line)) == calls
-                            for k, _ in row):
-            shadowed.add(pos)
+        for (line, column), (_, row) in rows:
+            keys = names | supplied
+            if src.invocations.get((path, line)) != calls:
+                # Omitted inputs keep their lexical defaults. An explicit
+                # argument can refer to a column that itself binds an input.
+                if not calls:
+                    continue
+                (file, at), _ = calls[0]
+                if (at, key) not in arguments(file):
+                    continue
+                # A catalog follows its argument. A free name matching
+                # a distinct braced input stays in its caller's scope.
+                keys = (supplied if role == "catalog" else keys) & supplied_columns(path, line, column)
+            if any(k in keys for k, _ in row):
+                shadowed.add(pos)
+                break
     return {pos: uses for pos, uses in reads.items() if pos in shadowed}
 
 

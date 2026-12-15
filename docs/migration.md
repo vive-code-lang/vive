@@ -436,6 +436,9 @@ the [imported `Keep`](../tests/migration/price_rules.vive491) reads
 `End::Left` from the caller’s catalog. The patch carries the selected
 names in the row and quotes them so another column cannot change the
 price. The five prices still form the word 57418.
+If the row [forwards both names to a helper](../tests/migration/forward_price.vive491),
+the selected member travels with its catalog. Here the helper reads
+`End::End` (505). The earlier row's `Left` would give 504.
 A [column or mask](../tests/migration/price_columns.vive491) follows
 the selected member. Here `End::End.cents` is 57 and `End::End.mask`
 is 2, so the result is 572. A row can also select the suffix
@@ -447,6 +450,18 @@ the [imported helper](../tests/migration/guard_rates.vive491) still
 binds the inputs in the enclosing loop. The patch fills unused code
 cells with `_`. Repeated labels keep their positions, so the two
 active calls read 5, 4 and then 5, 5.
+
+The same rule covers [indexed prices](../tests/migration/index_prices.vive491).
+Each row uses the selected catalog for both `{book}.len` and
+`{book}.{rate}[0]`. The second call reads `Large::Large[0]` and
+`Small::Large[0]`, which are 6 and 4. The catalogs have two rows and
+one row respectively. The two calls still record 13, 13, 26 and 14.
+
+If a caller has a [local record named `Book`](../tests/migration/shadow_prices.vive491),
+the patch passes `Book.len`, `Book.standard` and `Book.price` for that call.
+The caller using the catalog passes `Book::*.len`, `Book::standard` and
+`Book::price`. The fragment indexes each selected column or record
+array at zero. The catalog gives 13 and 14, the record 79 and 78.
 
 The draft could select the same code member twice. In
 [this example](../tests/migration/inner_column.vive491),

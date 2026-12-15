@@ -7,14 +7,15 @@
 +  rawNames? : Option Nat := none
    logicalFrame : Bool := false
    fieldNames : NamedPlaces := {}
-@@ -81,4 +83,17 @@
+@@ -81,4 +83,18 @@
    unless Identifier.valid label.text do syntaxError label "expected a field name"
    return label
 +
 +def draftName (t : Token) (bound : Bool) (expression := false) : Parse Unit := do
 +  if expression && (bound || (← get).fieldNames.contains t.text) then
-+    let site := Lean.toJson ((← get).path,t.line,t.column)
-+    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "member_shadows",site,.str t.text]).compress)
++    let next := (← peekAt 1).text
++    let root := if next == "." || next == ")" then t else {t with migrationRows := []}
++    dbg_trace (syntaxRead (← get).path root (kind := "member_shadows"))
 +  if ["true","false"].contains t.text || (expression && ["if","match","spawn","await"].contains t.text) then
 +    let c ← get
 +    if let some offset := c.rawNames? then

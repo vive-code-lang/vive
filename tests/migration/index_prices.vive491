@@ -1,0 +1,19 @@
+codes Small columns Small:u8 Large:u8
+  Standard 3 4
+codes Large columns Small:u8 Large:u8
+  Standard 5 6
+  Special 7 8
+fragment Tally(dst,n:word)
+  dst = dst *% 100 +% n
+fragment Quote(dst,rate,group,{book})
+  static for rate in [Small]
+    static for (backup,group) in [(Large,{rate})]
+      static for book in [{rate},Small]
+        expand Tally(dst,word({book}.len) *% 10 +% word({book}.{rate}[0]))
+fragment Read(dst)
+  expand Quote(dst,Small,Small,Small)
+fn main():word
+  dst := 0
+  expand Read(dst)
+  expand Quote(dst,backup,Large,book)
+  return dst

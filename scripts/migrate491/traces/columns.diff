@@ -1,11 +1,23 @@
 --- a/core/Vive/Surface/Frame/Expressions/Place.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Place.lean
-@@ -106,6 +106,13 @@
+@@ -101,11 +101,24 @@
+ def indexedTable? (base : Expr) : Compile (Option TableRead) := do
+   let some (root,field) := tableBase? base | return none
+-  if !root.isColumn && (← nameType root.text).isSome then return none
++  let path := (← get).cursor.path
++  let read := fun sep (label : Token) =>
++    syntaxRead path label (root.text ++ sep ++ label.text) "column_label"
++  if !root.isColumn && (← nameType root.text).isSome then
++    if let .field _ label := base then dbg_trace (read "." label)
++    return none
+   let st ← get
+   match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
    | .error msg => problem root msg
    | .ok none => return none
    | .ok (some item) =>
 +    if !root.isColumn then
 +      dbg_trace (syntaxRead st.cursor.path root (kind := if field.isSome then "catalog_read" else "table_read"))
++      if let .field _ label := base then dbg_trace (read "::" label)
 +    if !root.isColumn && item.target.text.contains '_' then
 +      let site := Lean.Json.mkObj [("argument", Lean.toJson (st.cursor.path,root.line,root.column))]
 +      let pair := Lean.Json.arr #[Lean.toJson item.target.text,Lean.toJson (item.kind matches .bytes _)]
