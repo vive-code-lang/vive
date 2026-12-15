@@ -124,7 +124,7 @@ private theorem collected {native : Std.HashSet String} (hit : CallPolicy.collec
 
 theorem tested {p : Checked} (issued : p.callRestrictions instances policy = .ok r) (member : q ∈ p.procs) :
     ∃ issue, q.violation? policy r.nativeTypes = .ok issue := by
-  obtain ⟨_,_,_,_,run,_⟩ := Checked.restrictions_graph issued
+  obtain ⟨_,_,_,run,_⟩ := Checked.restrictions_graph issued
   exact collected run member
 
 theorem selected (sel : p.selectMethod req = .ok i) : destination p req = i := by

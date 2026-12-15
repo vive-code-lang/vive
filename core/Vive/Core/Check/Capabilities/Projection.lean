@@ -92,7 +92,7 @@ private theorem Projection.scheduled (map_ : Projection p graph) (on : scheduled
   exact List.any_eq_true.mpr ⟨_,(findDecl?_member found).1,(profile same).2.2.2 ▸ yes⟩
 
 private theorem Projection.covers (map_ : Projection p graph) (hit : p.faultingProcs = .ok names)
-    (seen : ∀ q ∈ graph.procs, visible q) : ∀ n ∈ Typing.Faults.potential graph, n ∈ Std.HashSet.ofList names := by
+    (seen : ∀ q ∈ graph.procs, visible q) : ∀ n ∈ Typing.Faults.potential graph, n ∈ names := by
   apply Typing.Faults.potential_least
   intro q mem
   obtain ⟨_,found,same⟩ := map_ q mem

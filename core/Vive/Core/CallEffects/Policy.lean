@@ -36,7 +36,7 @@ def allowed (kind : CallPolicy) (ins : Instr) : Prop :=
   | .step (.call ..) .. => True
   | .step (.destination _) .. => kind == .isolated → ins.nonblockingEffect?.isNone
   | .step (.protocol _) .. | .step .choice .. => (kind == .isolated) = false
-  | _ => (ins.faultArgs []).isNone
+  | _ => (ins.faultArgs {}).isNone
 
 def arguments (kind : CallPolicy) (external : Ty → Prop) : Instr → Prop
   | .step (.call _ types ..) .. => kind != .noFault → ∀ t ∈ types, ¬ external t

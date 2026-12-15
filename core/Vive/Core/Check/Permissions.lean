@@ -116,19 +116,17 @@ theorem External.headers (inputs : External p) (src : Admission.Origin.Produces 
 
 /-- Fault names reported by the source compiler suffice for the active
     table. Every subset admits the corresponding structural obligations. -/
-structure Supplied (p : Checked) (n : Notes) (names : List String) : Prop where
+structure Supplied (p : Checked) (n : Notes) (names : Std.HashSet String) : Prop where
   result : p.faultingProcs = .ok names
-  policy : Faults.Policy p n (.ofList names)
-  authorizes : ∀ s : Faults.Set, (∀ x ∈ s, x ∈ Std.HashSet.ofList names) →
+  policy : Faults.Policy p n names
+  authorizes : ∀ s : Faults.Set, (∀ x ∈ s, x ∈ names) →
     Contracts.Authorizes p.records (Contracts.roots p {n with faulty := s} declaredUses Typing.needs)
 
 theorem Inference.supplied (r : Inference p [] seeds table) (plain : p.methods = []) (vis : Visits p n)
     (cb : Callbacks p)
     (growth : Nominals.Admitted p.records) (hdr : ∀ q ∈ p.procs, Header p.records q) :
-    Supplied p n r.faults.names := by
-  obtain ⟨read_,orig⟩ := r.report
-  refine ⟨read_,named_policy read_ vis cb,fun s h => ?_⟩
-  rw [←orig] at h
+    Supplied p n r.faults.blocked := by
+  refine ⟨r.report,named_policy r.report vis cb,fun s h => ?_⟩
   exact r.authorizes_needs growth hdr vis (r.settled plain h)
 
 theorem Supplied.least (h : Supplied p n names) (selected : Faults.collect p n = n.faulty) :

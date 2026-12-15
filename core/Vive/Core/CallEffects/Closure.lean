@@ -56,18 +56,17 @@ private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
     incorporates local violations and each body's feasible call sites. -/
 theorem Checked.restrictions_graph {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
     let methods := CallPolicy.Methods.collect p.methods
-    r.blocked = .ofList r.names ∧ CallPolicy.native policy p = r.nativeTypes ∧ ∃ seeds edges,
+    CallPolicy.native policy p = r.nativeTypes ∧ ∃ seeds edges,
       CallPolicy.collectBodies policy r.nativeTypes p.procs [] methods.2 = .ok (seeds,edges) ∧
-      dependents edges (methods.1 ++ seeds) = .ok r.names ∧
+      r.blocked = Dependents.members edges (methods.1 ++ seeds) ∧
       CallPolicy.decisions p insts seeds = .ok r.instances ∧ r.selected = .ofList r.instances ∧
       CallPolicy.openEffects p seeds edges r.blocked = r.openEffects := by
   unfold Checked.callRestrictions CallPolicy.sources CallPolicy.propagate at issued
-  simp only [bind_assoc,pure_bind,CallPolicy.Sources.names] at issued
+  simp only [bind_assoc,pure_bind,CallPolicy.Sources.blocked] at issued
   obtain ⟨⟨seeds,edges⟩,collected,issued⟩ := Result.bind_ok issued
-  obtain ⟨_,walk,issued⟩ := Result.bind_ok issued
   obtain ⟨_,decisions,issued⟩ := Result.bind_ok issued
   cases Except.ok.inj issued
-  exact ⟨rfl,rfl,seeds,edges,collected,walk,decisions,rfl,rfl⟩
+  exact ⟨rfl,seeds,edges,collected,rfl,decisions,rfl,rfl⟩
 
 def CallRestrictions.Bound (r : CallRestrictions) (methods : MethodTable) : Prop :=
   ∀ n, n ∉ r.blocked → ¬ CallPolicy.Methods.Missing methods n ∧
@@ -75,28 +74,20 @@ def CallRestrictions.Bound (r : CallRestrictions) (methods : MethodTable) : Prop
 
 theorem Checked.restrictions_linked {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
     r.Closed policy p.procs ∧ r.Bound p.methods := by
-  obtain ⟨names,_,seeds,graph,run,closure,_⟩ := Checked.restrictions_graph issued
-  have member : ∀ a, a ∈ r.blocked ↔ a ∈ r.names := by
-    intro a
-    rw [names,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
-  have allowed : Allowed r seeds graph := by
-    intro n outside
-    have ok := unaffected_calls closure (mt (member n).mpr outside)
-    exact ⟨fun h => ok.1 (List.mem_append_right _ h),fun b e => mt (member b).mp (ok.2 b e)⟩
+  obtain ⟨_,seeds,graph,run,blocked,_⟩ := Checked.restrictions_graph issued
+  obtain ⟨roots,step⟩ := Dependents.closed graph ((CallPolicy.Methods.collect p.methods).1 ++ seeds)
+  rw [←blocked] at roots step
+  have allowed : Allowed r seeds graph := fun n outside =>
+    ⟨fun h => outside (roots n (List.mem_append_right _ h)),fun b e => mt (step n b e) outside⟩
   obtain ⟨edges,checked⟩ := collect_closed run allowed
   refine ⟨checked,?_⟩
   intro n outside
-  have ok := (unaffected_calls closure (mt (member n).mpr outside)).1
-  exact ⟨fun h => ok (List.mem_append_left _ ((CallPolicy.Methods.missing_iff _).mpr h)),
+  exact ⟨fun h => outside (roots n (List.mem_append_left _ ((CallPolicy.Methods.missing_iff _).mpr h))),
     fun k h => (edges n outside).2 k ((CallPolicy.Methods.dispatch_iff _).mpr h)⟩
-
-theorem Checked.restrictions_closed {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
-    r.blocked = .ofList r.names ∧ r.Closed policy p.procs :=
-  ⟨(Checked.restrictions_graph issued).1,(Checked.restrictions_linked issued).1⟩
 
 theorem Checked.callPolicy_closed {p : Checked} (_resolved : p.methods = [])
     (issued : p.callRestrictions [] policy = .ok r) : r.Closed policy p.procs :=
-  (Checked.restrictions_closed issued).2
+  (Checked.restrictions_linked issued).1
 
 private theorem bind_total {xs : Result α} {f : α → Result β} (run : ∃ x, xs = .ok x)
     (next : ∀ x, ∃ y, f x = .ok y) : ∃ z, (xs >>= f) = .ok z := by
@@ -137,30 +128,24 @@ theorem Checked.callRestrictions_iff (p : Checked) (policy : CallPolicy) :
     (∃ r, p.callRestrictions [] policy = .ok r) ↔ ∀ q ∈ p.procs, q.callSites.isOk := by
   constructor
   · rintro ⟨_,ran⟩
-    obtain ⟨_,_,_,_,collected,_⟩ := Checked.restrictions_graph ran
+    obtain ⟨_,_,_,collected,_⟩ := Checked.restrictions_graph ran
     exact (bodies_ok _).mp ⟨_,collected⟩
   intro all
   unfold Checked.callRestrictions CallPolicy.sources CallPolicy.propagate
-  simp only [bind_assoc,pure_bind,CallPolicy.Sources.names]
+  simp only [bind_assoc,pure_bind,CallPolicy.Sources.blocked]
   apply bind_total ((bodies_ok _).mpr all)
   rintro ⟨direct,edges⟩
-  apply bind_total (dependents_total _ _)
-  intro names
   exact bind_total ⟨[],rfl⟩ fun _ => ⟨_,rfl⟩
 
 /-- Name-only queries preserve the result and diagnostics of the full
     policy analysis. Building the open generic profile cannot fail. -/
 theorem Checked.excludedProcs_eq (p : Checked) (policy : CallPolicy) :
-    p.excludedProcs policy = (do return (← p.callRestrictions [] policy).names) := by
+    p.excludedProcs policy = (do return (← p.callRestrictions [] policy).blocked) := by
   unfold Checked.excludedProcs Checked.callRestrictions
-  cases policy.sources p
-  · rfl
-  rename_i s
-  obtain ⟨names,hit⟩ := dependents_total s.edges (s.missing ++ s.direct)
-  simp [CallPolicy.propagate,CallPolicy.Sources.names,CallPolicy.decisions,hit,bind,Except.bind,pure,Except.pure]
+  cases policy.sources p <;> rfl
 
 theorem Checked.faultingProcs_eq (p : Checked) :
-    p.faultingProcs = (do return (← p.callRestrictions [] .noFault).names) :=
+    p.faultingProcs = (do return (← p.callRestrictions [] .noFault).blocked) :=
   p.excludedProcs_eq .noFault
 
 end Vive.Core

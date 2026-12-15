@@ -46,11 +46,10 @@ def CallPolicy.openEffects (p : Checked) (direct : List String) (edges : List (S
 
 /-- Propagate local exclusions across selected instances and open methods. -/
 def CallPolicy.propagate (p : Checked) (instances : List ProcInstance) (s : Sources) : Result CallRestrictions := do
-  let names ← s.names
   let decisions ← CallPolicy.decisions p instances s.direct
-  let blocked := Std.HashSet.ofList names
+  let blocked := s.blocked
   let openEffects := CallPolicy.openEffects p s.direct s.edges blocked
-  return {names, blocked, nativeTypes := s.native, instances := decisions, openEffects}
+  return {blocked, nativeTypes := s.native, instances := decisions, openEffects}
 
 def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (policy : CallPolicy) :
     Result CallRestrictions := do

@@ -23,7 +23,7 @@ theorem Located.violation (hit : Located p r policy root d ps why)
   obtain ⟨_,_,q,path,read,_,_,issue,_⟩ := hit
   obtain ⟨member,name⟩ := findDecl?_member read
   refine ⟨_,path.needed closed,q,member,name,?_⟩
-  simp [CallPolicy.local_iff (Checked.restrictions_graph issued).2.1 issue]
+  simp [CallPolicy.local_iff (Checked.restrictions_graph issued).1 issue]
 
 def Concrete (p : Checked) (root : ProcInstance) :=
   ∀ src, Needed p [root] src → ∀ req, Requested p src req → Ground req.types
@@ -49,7 +49,7 @@ private theorem trace {p : Checked} (accepted : check program = .ok p)
       have same := findDecl?_named (check_unique accepted) mem
       rw [name,←here] at same
       cases Option.some.inj (same.symm.trans body)
-      exact (violates ((CallPolicy.local_iff (Checked.restrictions_graph issued).2.1 why).mpr rfl)).elim
+      exact (violates ((CallPolicy.local_iff (Checked.restrictions_graph issued).1 why).mpr rfl)).elim
   | caller member edge bad ih =>
     obtain ⟨q,issue,_,body,why,_⟩ := all _ member
     rw [← here] at body edge

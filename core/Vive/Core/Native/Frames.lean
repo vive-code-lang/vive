@@ -34,7 +34,7 @@ def Frames.forkLocals (frames : Frames) (name : String) : Nat :=
 def Frames.reserves (frames : Frames) (name : String) : Bool :=
   frames.arms.contains name && frames.forkLocals name != 0
 
-def Frames.lower (optimized : Optimizer.Program) (root : String) (inputs : InputPlan) (faulty : List String) (observe : Bool) (freshBanks := true)
+def Frames.lower (optimized : Optimizer.Program) (root : String) (inputs : InputPlan) (faulty : Std.HashSet String) (observe : Bool) (freshBanks := true)
     (reportBanks := false) : Frames := Id.run do
   let graph := optimized.graph
   let saves := !freshBanks || graph.procs.any fun p => p.code.any fun i => i matches .step (.bank (.save ..)) ..

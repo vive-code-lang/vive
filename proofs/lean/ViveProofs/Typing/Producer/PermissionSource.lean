@@ -18,9 +18,9 @@ structure Delivery (p : Checked) (support : Notes → Prop) : Prop where
     ∀ q ∈ p.procs, body q → ∀ pc ins, n.active q.decl.name pc → ProcFlow.Visited q.code pc → q.code[pc]? = some ins →
     ∀ pt, Local (env p q.decl n.plan) pt ins → ∀ v ∈ needs (env p q.decl n.plan) n q pc ins, Valid p.records v.1 v.2
 
-def Covered (names : List String) (n : Notes) := ∀ x ∈ n.faulty, x ∈ Std.HashSet.ofList names
-abbrev Rights (p : Checked) (names : List String) := Delivery p (Covered names)
-abbrev Chosen (p : Checked) (names : List String) := Delivery p (fun n =>
+def Covered (names : Std.HashSet String) (n : Notes) := ∀ x ∈ n.faulty, x ∈ names
+abbrev Rights (p : Checked) (names : Std.HashSet String) := Delivery p (Covered names)
+abbrev Chosen (p : Checked) (names : Std.HashSet String) := Delivery p (fun n =>
   Covered names n ∧ Requirements.Visits p n ∧ Faults.collect p n = n.faulty)
 
 theorem Rights.chosen (r : Rights p names) : Chosen p names :=
@@ -29,14 +29,12 @@ theorem Rights.chosen (r : Rights p names) : Chosen p names :=
 theorem inferred (r : Requirements.Inference p [] seeds table)
     (no : p.methods = []) (nom : Typing.Nominals.Admitted p.records)
     (hs : ∀ q ∈ p.procs, Requirements.Header p.records q) (types : Images.Signatures p) :
-    Rights p r.faults.names := by
+    Rights p r.faults.blocked := by
   refine ⟨fun _ _ m _ h => r.declarations m (hs _ m) h,?_,?_⟩
   · intro plan q m b pc op y z visit hit
     have inputs := inferred_positions r hs (fun c hc => types c hc plan) nom m b
     exact (of_decide_eq_true (inputs.2 pc op y z visit hit)).2
   intro n sub q mem impl pc ins active visit hit _ _ _ h
-  unfold Covered at sub
-  rw [←r.report.2] at sub
   have impl_ : q.LocalBody := by simpa [body,CheckedProc.LocalBody] using impl
   exact r.needs mem impl_ visit hit (r.settled no sub q mem pc ins impl_ active hit) h
 
@@ -63,7 +61,7 @@ theorem checked (accepted : Vive.Core.check raw = .ok p) (plain : Admission.Ordi
   cases active : Requirements.needsInference p with
   | true =>
     obtain ⟨_,⟨supplied⟩⟩ := check_inference accepted plain active
-    exact ⟨_,supplied.report.1,inferred supplied plain.1 nom hd sig⟩
+    exact ⟨_,supplied.report,inferred supplied plain.1 nom hd sig⟩
   | false =>
     obtain ⟨_,run,_⟩ := Protocol.admitted accepted plain
     exact ⟨_,run,direct source active nom (admitted_nominal accepted).fields hd sig⟩
@@ -77,7 +75,7 @@ theorem rechecked {image : KeyLower.ConcreteImage} (accepted : image.recheck = .
   cases active : Requirements.needsInference p with
   | true =>
     obtain ⟨_,⟨supplied⟩⟩ := image.recheck_inference accepted plain active
-    exact ⟨_,supplied.report.1,inferred supplied plain.1 nom hd sig⟩
+    exact ⟨_,supplied.report,inferred supplied plain.1 nom hd sig⟩
   | false =>
     obtain ⟨_,run,_⟩ := receipt
     exact ⟨_,run,direct source active nom (rechecked_nominal accepted).fields hd sig⟩

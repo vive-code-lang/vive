@@ -54,7 +54,7 @@ theorem requirements (c : Context g h b.code) (eq : unhide a = unhide b)
   all_goals split <;> first | rfl | rw [duty] | rw [work _ _ _ rfl]
 
 theorem Rights.selected (src : Rights p names) (map_ : Selection p g) (targets : Packages.Preparation.Targets g)
-    (sub : ∀ x ∈ Std.HashSet.ofList smaller, x ∈ Std.HashSet.ofList names) : Rights g smaller := by
+    (sub : ∀ x ∈ smaller, x ∈ names) : Rights g smaller := by
   constructor
   · intro plan b mem v hit
     obtain ⟨a,read_,same⟩ := map_.worker b mem

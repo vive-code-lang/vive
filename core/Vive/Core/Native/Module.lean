@@ -38,7 +38,7 @@ structure Module where
     let symbol := workerNames helperPrefix
     Array.ofFn fun i : Fin graph.procs.length => symbol i.val
   rowImage? : String → Option RowImage := fun _ => none
-  faulty : List String
+  faulty : Std.HashSet String
   widths : List WordWidth
   lanes : List (IR.LaneOp × IR.LaneWidth)
   fixedReads : Bool
@@ -131,7 +131,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let faulty ← graph.faultingProcs
   let frames := Frames.lower optimized root inputs faulty observe freshBanks reportBanks
   let interacting ← if graph.procs.any (fun q => q.decl.body.any (·.totalFork)) then
-      pure (Std.HashSet.ofList (← graph.excludedProcs .isolated))
+      graph.excludedProcs .isolated
     else pure {}
   let runStores ← intervalStores graph root layout
   -- A host checks reachable arithmetic. A linked worker inherits its ABI

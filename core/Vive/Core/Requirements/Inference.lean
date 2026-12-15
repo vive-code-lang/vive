@@ -13,7 +13,7 @@ def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : Li
 
 private theorem instances_eq {p : Checked} (run : p.callRestrictions instances policy = .ok r) :
     r.instances.map Prod.fst = instances := by
-  obtain ⟨_,_,_,_,_,_,decisions,_⟩ := Checked.restrictions_graph run
+  obtain ⟨_,_,_,_,_,decisions,_⟩ := Checked.restrictions_graph run
   unfold CallPolicy.decisions at decisions
   split at decisions
   · rename_i empty

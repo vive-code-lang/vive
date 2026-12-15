@@ -13,9 +13,8 @@ structure OpenCallEffects where
   dependent : Std.HashSet String
 
 structure CallRestrictions where
-  names : List String
+  blocked : Std.HashSet String
   instances : List (ProcInstance × Bool) := []
-  blocked : Std.HashSet String := .ofList names
   selected : Std.HashMap ProcInstance Bool := .ofList instances
   nativeTypes : Std.HashSet String := {}
   /-- Distinguish intrinsic restrictions from those depending on a selected method. -/

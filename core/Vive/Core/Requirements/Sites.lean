@@ -29,7 +29,7 @@ def select (procs : Std.HashMap String CheckedProc) (faults : CallRestrictions) 
       some ⟨pc, ins, if effect == .excluded then some args else none, bindings,
         if effect == .conditional then some (⟨name, types⟩, args) else none⟩
     | _ =>
-      let transferred := ins.faultArgs []
+      let transferred := ins.faultArgs {}
       let relevant := match ins with
         | .step (.openScalar ..) .. => true
         | .step (.object (.view _ _ _ _ ⟨_, .toBytes⟩)) .. => true

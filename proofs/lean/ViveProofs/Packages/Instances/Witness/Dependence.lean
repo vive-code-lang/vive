@@ -60,7 +60,7 @@ private theorem collected {native : Std.HashSet String} (ran : CallPolicy.collec
 
 private theorem dependent (issued : p.callRestrictions pool policy = .ok r)
     (profile : r.openEffects = some f) (hit : f.dependent.contains n) : ReachesMethod p n := by
-  obtain ⟨_,_,_,_,collect,_,_,_,read⟩ := Checked.restrictions_graph issued
+  obtain ⟨_,_,_,collect,_,_,_,read⟩ := Checked.restrictions_graph issued
   have closure := collected collect (fun _ m => m) (fun a b h _ =>
     choices ((CallPolicy.Methods.dispatch_iff p.methods).mp h).choice)
   rw [profile] at read

@@ -47,7 +47,7 @@ private theorem trace_name (index : WorkerLookup.Exact p)
   | violation member invalid =>
     obtain ⟨issue,why⟩ := tested issued member
     cases issue with
-    | none => exact (invalid ((CallPolicy.local_iff (Checked.restrictions_graph issued).2.1 why).mpr rfl)).elim
+    | none => exact (invalid ((CallPolicy.local_iff (Checked.restrictions_graph issued).1 why).mpr rfl)).elim
     | some => exact arrived path (atName _ member _ here plain) why
   | @caller q callee types member site denied ih =>
     obtain ⟨issue,why⟩ := tested issued member

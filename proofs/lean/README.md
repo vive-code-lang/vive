@@ -175,6 +175,12 @@ uses the set of callers reached from native faults and active fault sites.
 `Faults.potential` also includes inactive sites. Neither closure
 predicts that a particular execution will fault.
 
+[Call policies](../../core/Vive/Core/CallEffects/Paths.lean) retain one set of
+blocked names. By `Checked.restrictions_exact`, a name belongs to the set
+exactly when a possible call, callback or dispatch path from it ends at a
+local violation or an unbound method. `Checked.excludedProcs` and
+`Checked.faultingProcs` return sets without computing instance permissions.
+
 [Spawn authority](../../core/Vive/Core/Check/Spawn/Closure.lean) follows
 calls and method dispatches. [Bank write masks](ViveProofs/Packages/BankWrites/Masks.lean)
 list the demanded positions that lead to a bank conflict, in formal order.

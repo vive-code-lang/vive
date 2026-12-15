@@ -440,7 +440,7 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     (names : Std.HashMap String String := {})
     (published? : Option (String → List OwnerRead) := none) : MethodSelections :=
   let source := if names.isEmpty then id else fun n => names.getD n n
-  let ctx := deferredIndex fun _ => Effects.Context.mk p p.proceduresByName {names := []}
+  let ctx := deferredIndex fun _ => Effects.Context.mk p p.proceduresByName {blocked := {}}
   let index := deferredIndex fun _ => if names.isEmpty then ctx.get.procs else
     Analysis.toMap p.procs fun q => (source q.decl.name,q)
   -- Reuse the symbolic frame when several callers restrict the same helper.

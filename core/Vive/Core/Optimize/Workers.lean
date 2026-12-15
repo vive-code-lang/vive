@@ -10,7 +10,7 @@ import Vive.Core.CallBounds.Plan
 namespace Vive.Core.Optimizer.Workers
 
 def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
-    (banked : String → Bool) (faulty : List String) (finiteInputs : Bool) : List Frame :=
+    (banked : String → Bool) (faulty : Std.HashSet String) (finiteInputs : Bool) : List Frame :=
   let products := RecordFields.products graph
   let direct := CallBounds.directCalls <| procedures.filterMap fun w =>
     if banked w.proc.decl.name then none else some w.toWorker

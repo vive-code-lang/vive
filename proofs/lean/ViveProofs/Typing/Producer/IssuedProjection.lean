@@ -98,7 +98,7 @@ private theorem interfaces (old : ∀ plan q, q ∈ p.procs → Interface p plan
   rw [eq,size] at width
   exact ⟨child.decl,got,width⟩
 
-structure Ready (p : Checked) (names : List String) : Prop where
+structure Ready (p : Checked) (names : Std.HashSet String) : Prop where
   layout : Typing.Nominals.Admitted p.records
   records : ViveProofs.Typing.Nominals p.records
   interfaces : ∀ plan q, q ∈ p.procs → Interface p plan q
@@ -164,7 +164,7 @@ abbrev Typed (g : Checked) (root : String) := (∃ n, WellTyped g root n) ∧ (c
 
 theorem Ready.certified (r : Ready g names) (known : Packages.WorkerLookup.Exact g)
     (unique : (g.procs.map (·.decl.name)).Nodup) (reported : g.faultingProcs = .ok names)
-    (supplied : Protocol.Granted g (.ofList names)) (cb : Protocol.Callback.Providers g)
+    (supplied : Protocol.Granted g names) (cb : Protocol.Callback.Providers g)
     (source : ∀ b ∈ g.procs, body b → WorkerSource g b)
     (entry : g.findProc? root = some q) (impl : body q) : Typed g root := by
   let plan := CallFrame.infer g

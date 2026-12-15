@@ -104,7 +104,7 @@ private def unfinishedWorkers (ctx : Requirements.Context)
 private def callerLimits (ctx : Requirements.Context) (applications : Thunk Applications)
     (affected : Std.HashSet String) : Result Limits := do
   let isolation ← ctx.isolation.get
-  if isolation.names.isEmpty && isolation.nativeTypes.isEmpty then return {}
+  if isolation.blocked.isEmpty && isolation.nativeTypes.isEmpty then return {}
   let p := ctx.program
   let methods := p.methodReader affected.size
   let selected : ProcInstance → Option ProcInstance := fun site => do
@@ -116,7 +116,7 @@ private def callerLimits (ctx : Requirements.Context) (applications : Thunk Appl
   for name in affected.toList do
     let q := ctx.procs[name]!
     let uses ← Parallel.requirements p q
-    let held ← if ctx.faults.names.isEmpty || !q.decl.slots.any (·.ty.owns) then pure [] else
+    let held ← if ctx.faults.blocked.isEmpty || !q.decl.slots.any (·.ty.owns) then pure [] else
       q.filterMapReachable fun ins pc => do
         let .step (.call n ts args _) .. := ins | none
         let site : Requirements.Site := {pc,instruction := ins, transferred := none}

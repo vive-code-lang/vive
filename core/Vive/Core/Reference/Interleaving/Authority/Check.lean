@@ -100,10 +100,10 @@ theorem certifyUnwindWith_iff :
     grant contexts. The same full set is used for parked-frame checks. -/
 def certifyUnwind (p : Checked) : Certification.Result {plan : Plan p // FaultAware plan} := do
   let faults ← p.faultingProcs.mapError (Certification.Failure.mk "" none)
-  certifyUnwindWith p (.ofList faults)
+  certifyUnwindWith p faults
 
 theorem certifyUnwind_iff : (certifyUnwind p).isOk ↔
-    ∃ names, p.faultingProcs = .ok names ∧ ∃ plan : Plan p, plan.faulty = .ofList names ∧ FaultAware plan := by
+    ∃ names, p.faultingProcs = .ok names ∧ ∃ plan : Plan p, plan.faulty = names ∧ FaultAware plan := by
   cases found : p.faultingProcs <;>
     simp [certifyUnwind,found,Except.mapError,bind,Except.bind,certifyUnwindWith_iff]
   rfl

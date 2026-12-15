@@ -66,16 +66,14 @@ private theorem covers {p : Checked} {c : CallRestrictions} (h : c.Closed .noFau
   exact (allowed invoked (Std.HashSet.mem_iff_contains.mpr excluded)).elim
 
 theorem covers_visible {p : Checked} (ran : p.faultingProcs = .ok names) (mem : q ∈ p.procs) (vis : visible q) :
-    Typing.Faults.Covers (.ofList names) q := by
+    Typing.Faults.Covers names q := by
   rw [Checked.faultingProcs_eq] at ran
   obtain ⟨r,issued,reported⟩ := Result.bind_ok ran
   cases Except.ok.inj reported
-  obtain ⟨set,all⟩ := Checked.restrictions_closed issued
-  rw [←set]
-  exact covers all mem vis
+  exact covers (Checked.restrictions_linked issued).1 mem vis
 
 theorem covers_faults {p : Checked} (ran : p.faultingProcs = .ok names) (vis : ∀ q ∈ p.procs, visible q) :
-    ∀ n ∈ potential p, n ∈ Std.HashSet.ofList names :=
+    ∀ n ∈ potential p, n ∈ names :=
   Typing.Faults.potential_least (fun _ m => covers_visible ran m (vis _ m))
 
 end Vive.Core.Capabilities

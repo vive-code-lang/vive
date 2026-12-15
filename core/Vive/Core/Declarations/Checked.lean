@@ -16,10 +16,10 @@ def bodyRestrictions (workers : List CheckedProc) (methods : MethodTable) (recor
   let (direct,edges) ← CallPolicy.collect (CallPolicies.add native) workers ⟨[],[],[]⟩ []
   let choices := Std.HashSet.ofList (methods.map Prod.fst)
   let ordinary := edges.filter fun (_,callee) => !choices.contains callee
-  let blocked := fun seeds => (dependents ordinary seeds).map Std.HashSet.ofList
-  let faults ← blocked direct.faults
-  let workers ← if direct.workers == direct.faults then pure faults else blocked direct.workers
-  let isolation ← if direct.isolation == direct.workers then pure workers else blocked direct.isolation
+  let blocked := Dependents.members ordinary
+  let faults := blocked direct.faults
+  let workers := if direct.workers == direct.faults then faults else blocked direct.workers
+  let isolation := if direct.isolation == direct.workers then workers else blocked direct.isolation
   return ⟨faults,workers,isolation⟩
 
 def bodyExcludes (r : CallPolicies (Std.HashSet String)) (name : String) : List String :=

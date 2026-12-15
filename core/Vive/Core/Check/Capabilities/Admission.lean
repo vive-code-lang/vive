@@ -10,13 +10,13 @@ namespace Vive.Core.Capabilities
 
 def scheduled (p : Checked) := p.procs.any usesSchedule
 
-structure Solved (p : Checked) (faulty : List String) : Prop where
+structure Solved (p : Checked) (faulty : Std.HashSet String) : Prop where
   names : p.faultingProcs = .ok faulty
-  visits : ∀ q ∈ p.procs, ∃ held, states p (.ofList faulty) q = .ok held
+  visits : ∀ q ∈ p.procs, ∃ held, states p faulty q = .ok held
 
-theorem Solved.grants {names : List String} (ok : Solved p names) (mem : q ∈ p.procs) :
-    ∃ held, states p (.ofList names) q = .ok held ∧ Typing.Protocols p q held (.ofList names) ∧
-      ∀ i : Nat, held[i]? = (Typing.Authority.infer p q (.ofList names)).val[i]? := by
+theorem Solved.grants {names : Std.HashSet String} (ok : Solved p names) (mem : q ∈ p.procs) :
+    ∃ held, states p names q = .ok held ∧ Typing.Protocols p q held names ∧
+      ∀ i : Nat, held[i]? = (Typing.Authority.infer p q names).val[i]? := by
   obtain ⟨held,run⟩ := ok.visits q mem
   exact ⟨held,run,states_protocols run,fun _ => by rw [Typing.Authority.infer_eq run]⟩
 

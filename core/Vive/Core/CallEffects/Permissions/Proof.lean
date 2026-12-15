@@ -95,11 +95,10 @@ private theorem collect_projection (qs : List CheckedProc) (prior : CallPolicies
 private theorem propagate_native {native other : Std.HashSet String}
     (run : CallPolicy.propagate p insts ⟨native,missing,direct,edges⟩ = .ok r) :
     CallPolicy.propagate p insts ⟨other,missing,direct,edges⟩ = .ok {r with nativeTypes := other} := by
-  unfold CallPolicy.propagate CallPolicy.Sources.names at run ⊢
-  obtain ⟨names,walk,run⟩ := Result.bind_ok run
+  unfold CallPolicy.propagate CallPolicy.Sources.blocked at run ⊢
   obtain ⟨decisions,selected,run⟩ := Result.bind_ok run
   cases Except.ok.inj run
-  simp only [walk,selected,bind,Except.bind,pure,Except.pure]
+  simp only [selected,bind,Except.bind,pure,Except.pure]
 
 theorem Checked.withCallPolicies_eq (p : Checked) (insts : List ProcInstance)
     (finish : CallRestrictions → CallRestrictions → Thunk (Result CallRestrictions) → Result α) :

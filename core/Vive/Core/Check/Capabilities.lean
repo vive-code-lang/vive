@@ -97,7 +97,7 @@ def states (program : Checked) (faulty : Std.HashSet String) (p : CheckedProc) :
 
 def check (p : Checked) : Result Unit := do
   unless p.procs.any usesSchedule do return
-  let faulty := Std.HashSet.ofList (← p.faultingProcs)
+  let faulty ← p.faultingProcs
   for q in p.procs do discard <| states p faulty q
 
 end Vive.Core.Capabilities

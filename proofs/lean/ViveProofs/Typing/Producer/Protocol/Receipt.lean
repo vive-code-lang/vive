@@ -29,31 +29,31 @@ def Granted (p : Checked) (faults : Typing.Faults.Set) := ∀ q ∈ p.procs, ∃
 /-- The grant solver’s fault names are exactly the names that admit a
     feasible chain to a violation or an unbound implementation. -/
 theorem named {p : Checked} (run : p.faultingProcs = .ok names) :
-    x ∈ Std.HashSet.ofList names ↔ CallPolicy.Excludes .noFault p x := by
+    x ∈ names ↔ CallPolicy.Excludes .noFault p x := by
   rw [Checked.faultingProcs_eq] at run
   obtain ⟨r,issued,hit⟩ := Result.bind_ok run
-  rw [←Except.ok.inj hit,←(Checked.restrictions_closed issued).1]
+  rw [←Except.ok.inj hit]
   exact Checked.restrictions_exact issued
 
 theorem names {p : Checked} (ready : ∀ q ∈ p.procs, q.callSites.isOk) :
     ∃ ns, p.faultingProcs = .ok ns := by
   obtain ⟨r,issued⟩ := (Checked.callRestrictions_iff p .noFault).mpr ready
-  exact ⟨r.names,by rw [Checked.faultingProcs_eq,issued]; rfl⟩
+  exact ⟨r.blocked,by rw [Checked.faultingProcs_eq,issued]; rfl⟩
 
 theorem subset {p g : Checked} (map_ : Projection p g) (table : g.methods = p.methods)
     (old : p.faultingProcs = .ok parents) (new_ : g.faultingProcs = .ok chosen) :
-    ∀ x ∈ Std.HashSet.ofList chosen, x ∈ Std.HashSet.ofList parents := by
+    ∀ x ∈ chosen, x ∈ parents := by
   rw [Checked.faultingProcs_eq] at old
   obtain ⟨r,issued,hit⟩ := Result.bind_ok old
   obtain ⟨close,methods⟩ := Checked.restrictions_linked issued
-  rw [←Except.ok.inj hit,←(Checked.restrictions_closed issued).1]
-  have storage : CallPolicy.native .noFault g = r.nativeTypes := (Checked.restrictions_graph issued).2.1
+  rw [←Except.ok.inj hit]
+  have storage : CallPolicy.native .noFault g = r.nativeTypes := (Checked.restrictions_graph issued).1
   exact fun _ fault => (project map_ close).blocked (table.symm ▸ methods) storage ((named new_).mp fault)
 
-def Receipt (p : Checked) := ∃ ns, p.faultingProcs = .ok ns ∧ Granted p (.ofList ns)
+def Receipt (p : Checked) := ∃ ns, p.faultingProcs = .ok ns ∧ Granted p ns
 
 theorem Receipt.exact (h : Receipt p) : ∃ ns, p.faultingProcs = .ok ns ∧
-    (∀ k, k ∈ Std.HashSet.ofList ns ↔ CallPolicy.Excludes .noFault p k) ∧ Granted p (.ofList ns) := by
+    (∀ k, k ∈ ns ↔ CallPolicy.Excludes .noFault p k) ∧ Granted p ns := by
   obtain ⟨ns,run,ok⟩ := h
   exact ⟨ns,run,fun _ => named run,ok⟩
 
@@ -97,7 +97,7 @@ theorem Funding.receipt (workers : Funding base p) (accepted : Capabilities.chec
     obtain ⟨_,_,grants,_⟩ := proof_.grants m
     exact transport map_ copy (Typing.Faults.narrower_grants (subset map_ table proof_.names run) grants) (links q mem)
   have off := Bool.eq_false_iff.mpr on
-  obtain ⟨_,ok⟩ := (valid off).protocols (faults:=Std.HashSet.ofList ns) off m
+  obtain ⟨_,ok⟩ := (valid off).protocols (faults:=ns) off m
   exact transport map_ copy ok (links q mem)
 
 end ViveProofs.Typing.Producer.Protocol

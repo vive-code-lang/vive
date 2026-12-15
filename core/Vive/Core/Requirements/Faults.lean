@@ -15,7 +15,7 @@ def Callbacks (p : Checked) := ∀ q ∈ p.procs, q.decl.callback.isSome → ¬q
 theorem issued_policy {p : Checked} (read_ : p.callRestrictions [] .noFault = .ok r)
     (visit : Visits p n) (cb : Callbacks p) :
     Faults.Policy p n r.blocked := by
-  have closed := (Checked.restrictions_closed read_).2
+  have closed := (Checked.restrictions_linked read_).1
   constructor
   · intro q h has
     apply Decidable.byContradiction
@@ -40,16 +40,14 @@ theorem issued_policy {p : Checked} (read_ : p.callRestrictions [] .noFault = .o
 
 theorem named_policy {p : Checked} (reported : p.faultingProcs = .ok names)
     (visit : Visits p n) (cb : Callbacks p) :
-    Faults.Policy p n (.ofList names) := by
+    Faults.Policy p n names := by
   rw [Checked.faultingProcs_eq] at reported
   obtain ⟨r,issued,done⟩ := Result.bind_ok reported
   cases Except.ok.inj done
-  rw [←(Checked.restrictions_closed issued).1]
   exact issued_policy issued visit cb
 
 theorem Inference.report (r : Inference p [] seeds table) :
-    p.faultingProcs = .ok r.faults.names ∧ r.faults.blocked = .ofList r.faults.names := by
-  refine ⟨?_,(Checked.restrictions_closed r.effects).1⟩
+    p.faultingProcs = .ok r.faults.blocked := by
   rw [Checked.faultingProcs_eq,r.effects]; rfl
 
 /-- The least active fault set justifies all retained-slot disposals.

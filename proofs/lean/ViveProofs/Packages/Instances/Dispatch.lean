@@ -149,7 +149,7 @@ theorem callEffect_safe_iff {p : Checked} (unique : p.methods.Unique)
 theorem external_iff {p : Checked} (issued : p.callRestrictions instances policy = .ok r)
     (active : policy != .noFault) (types : List Ty) :
     r.external types = false ↔ ∀ t ∈ types, ¬ CallPolicy.Storage.External p.records t := by
-  have storage := (Checked.restrictions_graph issued).2.1
+  have storage := (Checked.restrictions_graph issued).1
   change types.any (CallPolicy.nativeInput r.nativeTypes) = false ↔ _
   simp [←CallPolicy.Storage.native_iff active storage]
 

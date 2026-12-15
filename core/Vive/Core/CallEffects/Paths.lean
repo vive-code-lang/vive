@@ -88,13 +88,14 @@ theorem CallRestrictions.Closed.blocked {r : CallRestrictions} (h : r.Closed pol
     independent of any per-instance decisions for the supplied tuples. -/
 theorem Checked.restrictions_exact {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
     name ∈ r.blocked ↔ CallPolicy.Excludes policy p name := by
-  obtain ⟨blocked,storage,_,_,run,solved,_⟩ := Checked.restrictions_graph issued
+  obtain ⟨storage,_,_,run,solved,_⟩ := Checked.restrictions_graph issued
   obtain ⟨closed,methods⟩ := Checked.restrictions_linked issued
   refine ⟨?_,closed.blocked methods storage⟩
-  rw [blocked,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
+  rw [solved]
+  intro hit
   obtain ⟨roots,steps⟩ := collected storage run (by simp) (by simp)
     (fun a b edge => CallPolicy.Excludes.dispatch ((CallPolicy.Methods.dispatch_iff _).mp edge))
-  apply dependents_generated solved _ ?_ steps
+  refine Dependents.generated hit ?_ steps
   intro n hit
   rcases List.mem_append.mp hit with left | right
   · exact .unbound ((CallPolicy.Methods.missing_iff _).mp left)

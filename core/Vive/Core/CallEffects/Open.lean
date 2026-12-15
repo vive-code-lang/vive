@@ -20,7 +20,7 @@ def CallRestrictions.Routes (r : CallRestrictions) (m : MethodTable) : Prop :=
     to the conservative name graph. -/
 theorem Checked.restrictions_routes {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
     r.Routes p.methods := by
-  obtain ⟨names,_,seeds,edges,_,walk,_,_,profile⟩ := Checked.restrictions_graph issued
+  obtain ⟨_,seeds,edges,_,walk,_,_,profile⟩ := Checked.restrictions_graph issued
   unfold CallRestrictions.Routes
   unfold CallPolicy.openEffects at profile
   dsimp only [Id.run] at profile
@@ -41,10 +41,10 @@ theorem Checked.restrictions_routes {p : Checked} (issued : p.callRestrictions i
     have set := Std.HashSet.mem_iff_contains.mp denied
     exact (Dependents.closed _ _).1 n (List.mem_filter.mpr ⟨dispatch.choice,by simp [set]⟩)
   · intro n mem
-    obtain ⟨roots,follows⟩ := dependents_closed walk
-    have included : n ∈ r.names := Dependents.generated (P := (· ∈ r.names)) mem
-      (fun _ h => roots (List.mem_append_right _ (List.mem_filter.mp h).1))
+    obtain ⟨roots,follows⟩ := Dependents.closed edges ((CallPolicy.Methods.collect p.methods).1 ++ seeds)
+    rw [←walk] at roots follows
+    exact Dependents.generated (P := (· ∈ r.blocked)) mem
+      (fun a h => roots a (List.mem_append_right _ (List.mem_filter.mp h).1))
       (fun a b e => follows a b (List.mem_filter.mp e).1)
-    simpa [names,Std.HashSet.mem_iff_contains] using included
 
 end Vive.Core

@@ -63,7 +63,7 @@ def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet Str
   | .step (.protocol _) .. | .step .choice .. =>
     if policy == .isolated then issue "protocol or external choice" else none
   | .fault => issue "reachable fault"
-  | _ => if (ins.faultArgs []).isSome then issue "faulting operation" else none
+  | _ => if (ins.faultArgs {}).isSome then issue "faulting operation" else none
 
 def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
     (native : Std.HashSet String) : Result (Option PolicyViolation) := do
@@ -105,13 +105,13 @@ def CallPolicy.sources (policy : CallPolicy) (p : Checked) : Result Sources := d
   let (direct,edges) ← CallPolicy.collectBodies policy native p.procs [] edges
   return ⟨native,missing,direct,edges⟩
 
-def CallPolicy.Sources.names (s : Sources) : Result (List String) :=
-  dependents s.edges (s.missing ++ s.direct)
+def CallPolicy.Sources.blocked (s : Sources) :=
+  Dependents.members s.edges (s.missing ++ s.direct)
 
 /-- For clients that need only procedure names, stop before resolving
     instance permissions and open generic effects. -/
-def Checked.excludedProcs (p : Checked) (policy : CallPolicy) : Result (List String) := do
-  (← policy.sources p).names
+def Checked.excludedProcs (p : Checked) (policy : CallPolicy) : Result (Std.HashSet String) := do
+  return (← policy.sources p).blocked
 
 def Checked.faultingProcs (p : Checked) := p.excludedProcs .noFault
 
