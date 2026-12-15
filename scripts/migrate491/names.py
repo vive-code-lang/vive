@@ -8,21 +8,23 @@ from .edits import fresh
 from .templates import NAME
 
 
-def private_workers(src, local, closures):
-    """Keep each type name and move competing private workers to fresh names."""
+def private_workers(src, local, closures, conflicts):
+    """Move private workers that conflict with a type or a generated callback."""
     types = set(src.bindings["typeHeads"]) | set(src.bindings["numeric"])
     # An expansion in another file can select a case hidden by a private
     # worker where the expression was written.
     types.update(name for _, ((path, _), (name, builtin)) in src.trace("value_ops")
                  if builtin and src.locate(path) != str(src.path))
+    blocked = types | conflicts
     workers = {(p["sourceName"], False) for p in src.procedures if p["private"] and
-               p["origin"] == str(src.path) and p["sourceName"] in types}
+               p["origin"] == str(src.path) and p["sourceName"] in blocked}
     types.update(src.private_types, src.package_types)
     types.update(n for p in src.signatures if p["scope"] == "local" for n in p["type_params"])
     workers.update((name, True) for name in closures if name in types)
     if not workers:
         return {}
-    used = {t.text.strip("`") for t in src.tokens} | local | {p["sourceName"] for p in src.procedures}
+    used = {t.text.strip("`") for t in src.tokens} | local | src.namespace_labels
+    used.update(p["sourceName"] for p in src.procedures)
     renamed = {key: fresh(used, key[0] + "_fn") for key in sorted(workers)}
     local.update(renamed.values())
     return renamed

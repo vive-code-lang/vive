@@ -10,7 +10,7 @@ import re
 from . import columns, substitutions, templates
 from .edits import fresh
 from .fields import bind_fields
-from .names import private_workers, quote_place, receiver_roles, storage_parts
+from .names import fresh_alias, private_workers, quote_place, receiver_roles, storage_parts
 from .templates import NAME, expand_name, parameter_tokens
 from .template_inputs import insert_inputs, parameter_range, shared_expansions
 
@@ -1797,6 +1797,21 @@ def _select_templates(files, targets, rows, scopes):
             src.replace(*span, name)
 
 
+def _authored_workers(src):
+    unit = getattr(src, "module_prefix", "")
+    return {p["name"]: p["sourceName"].removeprefix(unit) for p in src.procedures
+            if p["origin"] == str(src.path)}
+
+
+def _signature_sites(src):
+    prefixes = {(pos, path, i): prefix for pos, (path, i, prefix) in src.trace("signature_scope")}
+    for pos, (path, i, *_) in src.trace("signatures"):
+        rows = src.origins.get(path)
+        env = rows[i - 1][4] if rows else {}
+        if name := _name_input(src, pos, env)[1]:
+            yield pos, path, i, name.strip("`"), prefixes.get((pos, path, i), "")
+
+
 def _linked_names(files, declared, casts):
     """Keep a worker distinct from other declarations selected in the same caller."""
     selected, renamed, targets = {}, {}, defaultdict(dict)
@@ -2016,7 +2031,7 @@ def _linked_names(files, declared, casts):
     return selected, renamed, targets
 
 
-def _private_names(files, declared):
+def _private_names(files, declared, conflicts):
     """Send each name back to the expansion that declared the worker."""
     closures, bound = defaultdict(set), []
     for src in files.values():
@@ -2024,7 +2039,7 @@ def _private_names(files, declared):
             closures[w.site[0]].add(w.name)
             bound.append(((src, pos), (*w.site, w.name, False)))
     private = {src: own for src in files.values()
-               if (own := private_workers(src, declared[src], closures[str(src.path)]))}
+               if (own := private_workers(src, declared[src], closures[str(src.path)], conflicts[src]))}
     if not private:
         return private
     targets, local = {}, {}
@@ -2033,11 +2048,8 @@ def _private_names(files, declared):
             (local if closure else targets)[str(src.path), name] = alias
     reads = []
     for src in files.values():
-        for pos, (file, i, *_) in src.trace("signatures"):
-            rows = src.origins.get(file)
-            _, name = _name_input(src, pos, rows[i - 1][4] if rows else {})
-            if name:
-                reads.append(((src, pos), (file, i, name.strip("`"), False)))
+        for pos, file, i, name, prefix in _signature_sites(src):
+            reads.append(((src, pos), (file, i, name, bool(prefix))))
     _bind_roles(targets, reads, "worker")
     _bind_roles(local, bound, "worker")
     # A supplied name can also select the type, e.g. sizeof<symbol>().
@@ -2209,39 +2221,100 @@ def _procedure_parameters(files, families):
     return changes, scopes
 
 
-def _bind_callbacks(src, scopes):
-    """Draft callback operands named file workers even inside a namespace."""
-    src.file_callbacks = {}
-    via = {t.line: t for head, t in pairwise(src.tokens) if head.text == "via"}
-    if not via:
-        return
-    positions = {pos for pos, _ in src.trace("signatures")}
-    names = {t.line: t.text for t in src.tokens if t.start in positions}
-    own = {s["name"]: s for s in src.signatures if s["scope"] == "local"}
-    for provider, worker in src.call_graph[1]:
-        decl = own.get(provider)
-        if not decl or decl["kind"] != "foreign" or decl["declaration"]["file"] != str(src.path):
-            continue
-        line = decl["declaration"]["line"]
-        if line not in via or line not in names or not provider.endswith("_" + names[line]):
-            continue
-        prefix = provider.removesuffix(names[line])
-        if prefix + worker not in own:
-            continue
-        scope = scopes.get(f"{src.path}:{line}")
-        if not scope:
-            src.file_callbacks[line] = prefix
-        elif via[line].text == worker:
-            # An omitted default keeps the definition's scope across instantiations.
-            arg = via.pop(line)
-            role = fresh(scope.inputs | {t.text for t in src.tokens}, worker + "_callback")
-            src.replace(arg.start, arg.end, scope.member(role, worker, {}))
-
-
-def _value_operations(files, scopes, pending, declared):
-    """Route a checked worker back to its written operand or implicit argument."""
+def _worker_targets(files, local_names):
+    """The issuing unit can bind a callback written in an imported declaration."""
+    siblings, targets, conflicts = {}, {}, defaultdict(set)
+    if not any(src.trace("signature_scope") or src.trace("callback_target") for src in files.values()):
+        return siblings, targets, conflicts
+    qualified = defaultdict(dict)
+    callbacks = defaultdict(lambda: defaultdict(list))
     for src in files.values():
-        _bind_callbacks(src, scopes)
+        operands = {(path, i): (NAME.match(src.text, pos), name.partition("<")[0].strip("`"))
+                    for pos, (path, i, name) in src.trace("callback_target")}
+        for pos, path, i, name, prefix in _signature_sites(src):
+            line = src.position(pos)[0]
+            if prefix:
+                qualified[path][prefix + name, name] = f"{src.path}:{line}"
+            if operand := operands.get((path, i)):
+                arg, worker = operand
+                callbacks[path][prefix + name, worker].append((src, line, arg, prefix, i))
+    for caller in files.values():
+        path = str(caller.path)
+        direct = local_names[caller] | caller.bindings["typeHeads"].keys()
+        direct.update(name for name, _ in caller.bindings["callees"])
+        scoped = qualified[path]
+        for (full, short), site in scoped.items():
+            caller.namespace_labels.add(short)
+            siblings[path, full, short] = site, short in direct
+        if not (via := callbacks.get(path)):
+            continue
+        names = _authored_workers(caller)
+        bindings = dict(caller.call_graph[0])
+        for key, bound in caller.call_graph[1]:
+            provider, worker = names.get(key, key), names.get(bound, bound)
+            for src, line, arg, prefix, i in via.get((provider, worker), ()):
+                issuer = path if bound in names else bindings[bound][0].rpartition(":")[0]
+                supplied = caller != src and issuer != str(src.path)
+                shadow = issuer in (path, str(src.path)) and (prefix + worker, worker) in scoped
+                choices = targets.setdefault((src, line), (arg, {}))[1]
+                choices[caller, worker, i] = shadow, supplied
+                if shadow and bound in names:
+                    conflicts[caller].add(worker)
+    return siblings, targets, conflicts
+
+
+def _bind_callbacks(targets, scopes, linked):
+    """Omitted inputs keep lexical targets. Supply a caller-owned worker at its use."""
+    def binding(src, worker, shadow=False):
+        key = str(src.path), worker, False
+        if shadow and key not in linked:
+            # Select a public worker without changing its exported name.
+            alias = fresh_alias(src, worker + "_file", src.catalog_aliases.keys() | src.namespace_labels)
+            src.catalog_aliases[alias] = worker, str(src.path)
+            linked[key] = alias
+        return linked.get(key, worker)
+
+    for (src, line), (arg, choices) in targets.items():
+        raw = arg[0]
+        scope = scopes.get(f"{src.path}:{line}")
+        uses = []
+        for (caller, worker, i), (shadow, supplied) in choices.items():
+            moved = caller == src and raw != worker and binding(src, worker) != worker
+            uses.append((caller, worker, i, shadow or moved, supplied))
+        if not any(shadow or supplied for _, _, _, shadow, supplied in uses):
+            if (value := binding(src, raw)) != raw:
+                src.replace(*arg.span(), value)
+            continue
+        issued = defaultdict(list)
+        if scope:
+            for site, caller, args, _ in scope.instances:
+                issued[caller, expand_name(raw, args)[1]].append(site)
+                issued[caller, None].append(site)
+        # A loop can bind several workers at one instantiation. Supply them
+        # as columns, since its binder cannot name a family default.
+        indexed = any((caller, worker) not in issued for caller, worker, _ in choices)
+        inputs, roles = [], {}
+        for caller, worker, i, shadow, supplied in uses:
+            if scope:
+                key = worker if indexed else raw
+                if key not in roles:
+                    roles[key] = fresh_alias(src, worker + "_callback", scope.inputs)
+                overrides = {}
+                if supplied or caller == src and shadow and key != worker:
+                    sites = issued[caller, None if indexed else worker]
+                    overrides = dict.fromkeys(sites, binding(caller, worker, shadow))
+                value = scope.member(roles[key], binding(src, key), overrides)
+            else:
+                value = binding(caller, worker, shadow)
+            inputs.append((src, (str(caller.path), i), (), value))
+        if len({v for _, _, _, v in inputs}) > 1:
+            src.bound_names[arg.span()] = [("worker", inputs)]
+        elif value != raw:
+            src.replace(*arg.span(), value)
+
+
+def _value_operations(files, scopes, pending, declared, siblings):
+    """Route a checked worker back to its written operand or implicit argument."""
     choices = defaultdict(set)
     supplied = defaultdict(lambda: defaultdict(set))
     fallbacks, forced = {}, set()
@@ -2268,7 +2341,32 @@ def _value_operations(files, scopes, pending, declared):
             scope.share({role})
         return original[key]
 
+    def issued_calls(origin, operations):
+        # Siblings in one family can keep a short spelling across instantiations.
+        # A competing declaration requires the full worker in each emitted row.
+        reads, explicit = defaultdict(list), set()
+        for pos, source, name, callee, closure, quote in operations:
+            site, shadow = siblings.get((origin.locate(source[0]), callee, name), (None, False))
+            if not closure and site in scopes:
+                here = f"{origin.path}:{origin.position(pos)[0]}"
+                if scopes.get(here) is scopes[site]:
+                    if shadow:
+                        explicit.add(pos)
+                    else:
+                        callee = name
+            reads[pos].append((pos, source, name, callee, closure, quote))
+        for pos, uses in reads.items():
+            if pos in explicit:
+                inputs = [(origin, site, (), _worker_name(name, worker or name, True, quote))
+                          for _, site, name, worker, _, quote in uses]
+                origin.bound_names[NAME.match(origin.text, pos).span()] = [("worker", inputs)]
+            else:
+                yield from uses
+
+
     for origin, operations in pending.items():
+        if siblings and scopes:
+            operations = list(issued_calls(origin, operations))
         workers_at = defaultdict(set)
         for pos, _, name, callee, closure, _ in operations:
             workers_at[pos, name].add(callee if closure or _needs_full_name(origin, name, callee, declared) else name)
@@ -2453,6 +2551,7 @@ def rewrite(files, sdk=()):
         src.template_calls = calls
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
         src.template_binders = set()
+        src.namespace_labels = set()
         src.static_scopes = {}
         for loop in src.selectors:
             head, last = src.tokens[loop["head"]], src.tokens[loop["stop"] - 1]
@@ -2493,7 +2592,8 @@ def rewrite(files, sdk=()):
     casts = {((src.path, *src.position(pos)), site, value.partition("<")[0])
              for src in files.values() for pos, (site, value) in src.trace("cast_read")}
     linked, renamed, targets = _linked_names(files, local_names, casts)
-    private = _private_names(files, local_names)
+    siblings, callbacks, conflicts = _worker_targets(files, local_names)
+    private = _private_names(files, local_names, conflicts)
     receiver_roles(files, private, renamed)
     for src, own in private.items():
         linked.update(((str(src.path), *key), target) for key, target in own.items())
@@ -2503,7 +2603,8 @@ def rewrite(files, sdk=()):
         _skipped_private(src, names, operations)
     if not targets and not fragments and not sdk and not any(src.selectors or src.hidden_catalogs for src in files.values()):
         _procedure_parameters(files, {})
-        _value_operations(files, {}, operations, local_names)
+        _bind_callbacks(callbacks, {}, linked)
+        _value_operations(files, {}, operations, local_names, siblings)
         return WorkerBindings(files, {})
 
     rows, owner, families, words, gaps = {}, {}, {}, {}, {}
@@ -2632,8 +2733,7 @@ def rewrite(files, sdk=()):
                    for name in (p["name"], p["sourceName"])}
         # A named package module lowers local calls to generated procedure names.
         unit = getattr(src, "module_prefix", "")
-        authored = {p["name"]: p["sourceName"].removeprefix(unit) for p in src.procedures
-                    if unit and p["origin"] == str(src.path)}
+        authored = _authored_workers(src) if unit else {}
         for proc in src.procedures:
             _, home, formals = aliases.get((proc["origin"], proc["name"]), (None, None, ()))
             slots, labels = _frame(proc, facts)
@@ -2839,7 +2939,8 @@ def rewrite(files, sdk=()):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
     authored_gaps = gaps.copy()
     substitutions.separate_inputs(files, fragments, rows, gaps)
-    _value_operations(files, scopes | fragments, operations, local_names)
+    _bind_callbacks(callbacks, scopes | fragments, linked)
+    _value_operations(files, scopes | fragments, operations, local_names, siblings)
     shared_expansions(fragments, rows, authored_gaps, owner)
     for site, fragment in fragments.items():
         _expose(fragment, *rows[site], rows, gaps, scopes)

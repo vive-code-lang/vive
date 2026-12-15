@@ -41,7 +41,7 @@ OUTCOMES = {
     "storage_selectors": 52,
     "storage_verbs": 910,
     "family_siblings": 2251,
-    "namespace_targets": 7071111,
+    "namespace_targets": 7071275,
     "case_calls": 2353,
     "checked_slots": 3,
     "generated_workers": 9,
