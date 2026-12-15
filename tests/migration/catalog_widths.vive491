@@ -18,8 +18,13 @@ fn local_width() -> n:word
   expand Measure(n)
 fn declared_width() -> n:word
   expand Measure(n)
+proc size in xs:array<word,Book.len> n?:word ok xs n err xs
+  type.size n array<array<u8,Book.len>,Book.len>
+  return ok
+end
 fn main():word
   guard local_width()? == 27, declared_width()? == 22
   Book := Local(1, [4,5])
   xs:word[Book.len] := [7,19]
+  guard size(xs)? == 2 *% sizeof<array<u8,Book.len>>()
   return sizeof<Pair>() +% select(Book, xs)? +% First_read(Book)? +% Next_read(Book)?

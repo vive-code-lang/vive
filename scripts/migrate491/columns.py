@@ -6,6 +6,7 @@ from typing import NamedTuple
 import re
 
 from .edits import fresh, indent, source_lines
+from .products import TYPED, type_rows
 
 DIGITS = {"true": "1", "false": "0"}
 
@@ -871,20 +872,23 @@ def _number(src, worker, owner):
 
 def _dimension_reads(src):
     """Draft headers can fold an entire count before reporting its type tokens."""
-    from .builtins import type_args
+    from .builtins import layout_operand, type_args
 
-    yield from (pos for pos, (_, name) in src.trace("selected_syntax_read") if "." not in name)
+    observed = {pos for pos, (_, name) in src.trace("selected_syntax_read") if "." not in name}
+    yield from observed
     slots = {pos for pos, (_, part) in src.trace("type_part") if part in ("[", ",")}
-    typed = {row[0].line for head, _, body in src.declarations(
-        ("type", "record", "struct", "resource", "variant", "host")) for row in (head, *body)}
+    typed = {row[0].line for decl in src.declarations(TYPED) for row in type_rows(*decl) if row}
     for line, row in src.rows.items():
         commas = set()
         count = False
         for i, token in enumerate(row):
             if token.text == "<" and i and row[i-1].text == "array" and (args := type_args(row, i)):
                 commas.add(args[0])
+                if row[i-1].start in observed:
+                    slots.add(args[0])
             if token.text == "[" or token.start in commas:
-                count = line in typed or token.start in slots
+                count = (line in typed or token.start in slots or
+                         (start := layout_operand(row)) is not None and start < i)
             elif token.text in ("]", ">", ">>"):
                 count = False
             if count and token.text in ("[", ",", "(", "+", "-", "*", "/", "%") and i+1 < len(row):

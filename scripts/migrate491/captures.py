@@ -11,6 +11,7 @@ from . import columns, substitutions, templates
 from .edits import fresh
 from .fields import bind_fields
 from .names import fresh_alias, private_workers, quote_place, receiver_roles, storage_parts
+from .products import TYPED, type_rows
 from .templates import NAME, expand_name, parameter_tokens
 from .template_inputs import insert_inputs, parameter_range, shared_expansions
 
@@ -471,13 +472,8 @@ def _member_sites(src, sites, families, capture, catalogs):
             src.replace(pos, pos + len(pattern), role)
 
 
-_TYPED = ("type", "struct", "record", "resource", "variant", "host", "proc")
-
-
 def _type_terms(header, k, body):
-    if header[k].text == "proc":
-        body = [row for row in body if row[0].text in ("in", "locals")]
-    for row in (header[k+2:], *body):
+    for row in type_rows(header, k, body):
         depth = 0
         for marker, term in pairwise(row):
             token = marker.text
@@ -547,9 +543,9 @@ def _type_scope(src):
     """Collect typed declarations and the generic binders shadowing a name on each row."""
     binders = {}
     typed = []
-    kinds = (*_TYPED, "fn", "pub", "signature", "interface", "dynamic", "impl")
+    kinds = (*TYPED, "fn", "pub", "signature", "interface", "dynamic", "impl")
     for header, k, body in src.declarations(kinds):
-        if header[k].text in _TYPED:
+        if header[k].text in TYPED:
             typed.append((header, k, body))
         bound = {n for _, n in parameter_tokens([t.text for t in header], header)}
         if bound:
@@ -580,7 +576,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
 
     def sites(src):
         linked = set(src.bindings["linkedTypes"])
-        declarations = list(src.declarations(_TYPED))
+        declarations = list(src.declarations(TYPED))
         opaque = {row[k+1].text for row, k, _ in declarations
                   if row[0].text == "private" and row[k].text == "variant"}
         reads = chain(_syntax_sites(src, owner, files), _declaration_reads(src, owner, files, declarations))

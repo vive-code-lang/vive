@@ -9,6 +9,13 @@ def literal_table(row, k):
 
 PRODUCTS = frozenset(("type", "record", "resource", "variant", "struct", "opaque", "host",
                       "packed", "bytefields", "codes", "table", "frame", "layouts"))
+TYPED = ("type", "struct", "record", "resource", "variant", "host", "proc")
+
+
+def type_rows(header, k, body):
+    if header[k].text == "proc":
+        body = [row for row in body if row[0].text in ("in", "locals")]
+    return (header[k+2:], *body)
 
 
 def _data_header(row, kind, at, hidden):

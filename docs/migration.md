@@ -493,6 +493,9 @@ The second caller supplies 3 for both uses. In the same example,
 `Measure` forwards a default to `Use`. Both callers get the width 2.
 The value is 7 where a local `Book` supplies the field and 2 where
 the name selects the catalog.
+The physical procedure
+`size` also counts the codes in its input type and in both dimensions
+of the nested array passed to `type.size`.
 
 When no checked call uses a template, migration resolves catalog reads
 through its declaring file and default arguments. In the
