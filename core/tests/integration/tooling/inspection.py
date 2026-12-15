@@ -814,10 +814,11 @@ def vector_callers():
 
 
 def integer_order():
-    for file, name, operation in (("stdlib/order/client.vive", "run_min", "min"),
-                                  ("stdlib/order/client.vive", "run_private", "same"),
-                                  ("numeric/signed/source.vive", "less", "less")):
-        row, = query("coverage", "../surface/tests/" + file, name)["exports"]
+    for file, name, operation in (("tests/stdlib/order/client.vive", "run_min", "min"),
+                                  ("tests/stdlib/order/client.vive", "run_private", "same"),
+                                  ("tests/numeric/signed/source.vive", "less", "less"),
+                                  ("spec/examples/value-record.vive", "between", "within")):
+        row, = query("coverage", "../surface/" + file, name)["exports"]
         proof = row["proofs"]["librarySemantics"]
         assert proof["status"] == "proved" and proof["operation"] == "order." + operation
 

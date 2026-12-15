@@ -56,7 +56,7 @@ private def prepare? (r : Reader e p) (s : Template W V) (args : List Nat) :
 /-- The tests `x < y` and `y ≤ x` take opposite edges. Equality survives a swap. -/
 private def dual : IR.Cmp → IR.Cmp | .eq => .eq | .lt => .le | .le => .lt
 
-private def eitherOrder (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
+def eitherOrder (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
   r.compare f a b <|> do
     let ⟨v,eq⟩ ← r.compare (dual f) b a
     return ⟨if f == .eq then v else !v,fun x => by

@@ -58,18 +58,22 @@ private theorem octet (n : Int) (h : IntDomain.octet.rep.lower ≤ n ∧ n ≤ I
 def assign (d : IntDomain) (src : Nat) : ScalarInstr :=
   .integer ⟨.set,d.rep,d⟩ (.reg src) (.lit 0)
 
+theorem read {d : IntDomain} (range : d.rep.lower ≤ n ∧ n ≤ d.rep.upper)
+    (held : liveAt t i = .ok (integerValue d (intWord n))) :
+    readInteger t (.reg i) = .ok (intWord n) := by
+  rw [readInteger,held]
+  by_cases eq : d == .octet
+  · rw [integerValue,if_pos eq]
+    have same : d=IntDomain.octet := eq_of_beq eq
+    subst d
+    change Except.ok (intWord n).toUInt8.toUInt64=_
+    rw [octet n range]
+  · simp only [integerValue,if_neg eq,bind,Except.bind,pure,Except.pure]
+
 theorem Represents.assign (h : Represents (some d) v) (held : liveAt t i=.ok v) :
     runOp p t m (.scalar out (assign d i)) = .ok ⟨true,t.set! out (some v),m⟩ := by
   obtain ⟨n,range,rfl⟩ := h
-  have arg : readInteger t (.reg i)=.ok (intWord n) := by
-    rw [readInteger,held]
-    by_cases eq : d == .octet
-    · rw [integerValue,if_pos eq]
-      have same : d=IntDomain.octet := eq_of_beq eq
-      subst d
-      change Except.ok (intWord n).toUInt8.toUInt64=_
-      rw [octet n range]
-    · simp only [integerValue,if_neg eq,bind,Except.bind,pure,Except.pure]
+  have arg := read range held
   have eval : (IntOp.mk .set d.rep d).eval (intWord n) 0=some (intWord n) := by
     change some (intWord (d.rep.decode (intWord (d.rep.decode (intWord n)))))=_
     rw [d.rep.decode_intWord n range,d.rep.decode_intWord n range]

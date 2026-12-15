@@ -564,12 +564,18 @@ It refuses an empty vector and otherwise returns the last resident.
 The caller `skips_one` also refuses a one-element vector, so it has
 no proof of `vector.pop`.
 
-For [64-bit integers](../Vive/Core/Reference/Library/Order/Model.lean)
+For [integers](../Vive/Core/Reference/Library/Order/Model.lean)
 this reader can prove a minimum, maximum, equality, strict comparison or closed
-interval test. The report states how to interpret the inputs and any
-range the worker itself enforces. The C entry can reject an out-of-range input
-before the worker runs. Look for that guard in `renderedExport`, as in
-[`run_min`](../../surface/tests/stdlib/order/client.vive).
+interval test. The report gives the input width and signedness and any
+range the worker itself enforces. In
+[`between`](../../surface/spec/examples/value-record.vive), the three
+inputs are octets. The reader follows the bounds through the copied
+record and proves the interval is empty if the lower bound exceeds the
+upper one. The C parameters of `between` have type `uint8_t`, so they
+carry only values from 0 to 255. For a declared range smaller than
+its C type allows, as in
+[`run_min`](../../surface/tests/stdlib/order/client.vive), inspect
+`renderedExport` for the guard that rejects inputs before the worker runs.
 
 For an ordinary generic with a refusal-free default, `bodies` also
 includes its exact overrides. Checking their exits tells the reader
