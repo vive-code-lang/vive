@@ -12,13 +12,8 @@ private def numbered (stem name : String) : Bool :=
   name.startsWith stem && (name.drop stem.length).toNat?.isSome
 
 private def named (name : String) : Bool :=
-  ["uint8_t","uint32_t","vv_buffer","vv_slots","vv_compact","vv_mutbytes"].contains name ||
+  ["vv_slots","vv_compact","vv_mutbytes"].contains name ||
     ["vv_type_","vv_ref_","type_","ref_"].any (numbered · name) || name.startsWith "vv_obj_"
-
-def supports : CType → Bool
-  | .owner | .word | .flag | .text | .sequence => true
-  | .object name => named name
-  | .fixed _ | .vector | .product .. => false
 
 def typeName (ts : Tokens) : Option (CType × Tokens) := do
   let .name name :: rest := ts | none

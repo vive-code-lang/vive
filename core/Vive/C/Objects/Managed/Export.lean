@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Managed.Decode
+import Vive.C.Service.Body.Parser
 import Vive.C.Resources.Factory.Public
 
 namespace Vive.C.Objects.Managed
@@ -24,7 +25,7 @@ def invoke (u : TranslationUnit) (profile : Profile) (symbol : String) (args : L
     (dest : Nat) (caller : Store) (fuel : Nat) : Option Status := do
   let a ← C.Resources.Factory.wrapper u symbol
   guard (single a args.length)
-  let defs := parse u profile
+  let defs := Service.Body.Parser.translationAt u profile
   let init ← Worker.start defs a.target args
   let final ← Worker.run defs init permit fuel
   let (payload,_) ← Worker.observe init final fuel

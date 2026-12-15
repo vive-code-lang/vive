@@ -30,31 +30,18 @@ private def dispatch (w : Proc) : Option (Storage.Term × Call) → Proc
     let exec := Block.mk [] (.invoke site)
     {w with entry := "%dispatch",blocks := ("%dispatch",choose)::("%tail",exec)::w.blocks}
 
-/-- Read ordinary scalar labels with the typed storage grammar when
-    requested. Library expressions recognized by the scalar grammar
-    retain its intrinsic helper interpretation. -/
-private def labelBody (typed : Bool) (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
-  let result ← block vs ts
-  if typed && (result.1.last matches .raw _) then
-    if let some (op,rest) := block vs ts true then
-      if let .structured body := op.last then
-        if !body.calls (fun _ => true) then return (op,rest)
-  return result
-
-private def worker (typed : Bool) (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
+private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
   let source ← linkage tokens
   let (h,.symbol "{" :: tail) ← signature source | none
   guard (!h.reserved)
   let (vars,literals,ts) := locals h.params.length tail
   let (pre,ts) := (prologue (h.params++vars) ts).getD (none,ts)
-  let read := fun vs ts => forkBlock helpers vs ts <|> labelBody typed vs ts
+  let read := fun vs ts => forkBlock helpers vs ts <|> block vs ts
   let entries := Scalar.Parser.labelled read (skipUnlabelled := true)
   let plain := (Scalar.Parser.enter h.name h.params vars 0 ts).bind
     (Scalar.Parser.readBody Variable.name entries source)
-  let rich := fun rs => forkBlock helpers (h.params++vars) rs <|> block (h.params++vars) rs true
-  let (w,tempCount) ← plain <|> readControl h.name h.params vars ts rich
+  let (w,tempCount) ← plain <|> readControl h.name h.params vars ts (read (h.params++vars))
   guard ((w.name.startsWith "vv_rt_p_" || w.name.startsWith "p_") && allDistinct (w.vars.map Variable.slot))
-  guard (w.vars.all (fun v => Types.supports v.ty))
   return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
 
 def firstFunction (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × Tokens)
@@ -64,21 +51,19 @@ def firstFunction (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × T
     let height := if tok == .symbol "{" then level+1 else if tok == .symbol "}" then level-1 else level
     firstFunction height (tok::seen) rest
 
-private def members (typed : Bool) (catalog : Storage.Catalog) : Fuel → Tokens → Option (List Function)
+private def members (catalog : Storage.Catalog) : Fuel → Tokens → Option (List Function)
   | .done,_ => none
   | .more next,ts => do
     let (helpers,ts) ← trampolines ts
     let (fn,rest) ← firstFunction 0 [] ts
-    let w := { (← worker typed helpers fn) with catalog }
+    let w := { (← worker helpers fn) with catalog }
     if rest.isEmpty then return [w]
     if let some f := forwarding w rest then return [f]
-    return w :: (← members typed catalog (next ()) rest)
+    return w :: (← members catalog (next ()) rest)
 
-private def familyWith (context : Storage.Catalog) (text : String) (typed : Bool) : Option (List Function) := do
+def selectedFamily (context : Storage.Catalog) (text : String) : Option (List Function) := do
   let ts ← tokens text
-  members typed context (.length ts) ts
-
-def selectedFamily (context : Storage.Catalog) (text : String) := familyWith context text false
+  members context (.length ts) ts
 
 /-- A grouped definition may include the specialized worker followed
 by its dispatcher, or the private row adapter of a single worker. -/
@@ -98,7 +83,7 @@ private def layouts (texts : List String) (observe : Bool) : Storage.Catalog :=
     {types := Storage.initial observe,observed := observe}
 
 def catalog (declarations : List String) (profile : Vive.C.Service.Profile := {}) : Storage.Catalog :=
-  layouts (declarations.filterMap (original profile)) profile.observe
+  layouts (declarations.filterMap (declaration profile)) profile.observe
 
 def hasWalker (u : C.TranslationUnit) :=
   u.declarations.any (fun t => (t.splitOn "static void vv_drop_walk(").length > 1)
@@ -116,12 +101,10 @@ def linkWorkers (u : C.TranslationUnit) (src : Selection) (context : Storage.Cat
     (workers++extra).map Recursive.link
   else workers
 
-def compileWith (u : C.TranslationUnit) (src : Selection) (typed : Bool) : Definitions :=
+def compile (u : C.TranslationUnit) (src : Selection) : Definitions :=
   let context := catalogOf u src
-  let workers := src.definitions.flatMap (fun text => (familyWith context text typed).getD [])
+  let workers := src.definitions.flatMap (fun text => (selectedFamily context text).getD [])
   linkWorkers u src context workers
-
-def compile (u : C.TranslationUnit) (src : Selection) := compileWith u src false
 
 def translationAt (u : C.TranslationUnit) (profile : Vive.C.Service.Profile) := compile u (select u profile)
 

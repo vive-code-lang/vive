@@ -22,12 +22,11 @@ def contents (f : Frame) (w : World) (id : Nat) : Option Scalar.Cell := do
     if declared == some .word then
       let value := (get w f i).bind Datum.scalar
       return ⟨.u64,value.map (fun x => (x.toNat : Int)),true⟩
-    let some (.object name) := declared | none
-    let ty ← Storage.integer? name
+    let some (.fixed rep) := declared | none
     let value := (get w f i).bind fun d => do
       let .stored t bs := d | none
       return (← (← Storage.decode f.fn.types t bs).asNumber).val
-    return ⟨ty,value,true⟩
+    return ⟨.fixed rep,value,true⟩
   let b ← buffer w f i
   return ⟨.u64,some b.count,false⟩
 
@@ -47,7 +46,7 @@ private def complete (a : Active) (step : Scalar.Exit) : Option Status := do
     if v.ty == .word then
       let x ← step.store (2*v.slot+1)
       if let some n := x.contents then w ← set w f v.slot (.word (Core.intWord n))
-    else if let .object _ := v.ty then
+    else if let .fixed _ := v.ty then
       if let some {ty := scalar,contents := some n,..} := step.store (2*v.slot+1) then
         let ty := storageType v.ty
         w ← set w f v.slot (.stored ty (← Storage.encode f.fn.types ty (.number ⟨scalar,n⟩)))

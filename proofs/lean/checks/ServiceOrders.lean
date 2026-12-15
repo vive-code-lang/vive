@@ -33,6 +33,25 @@ run_cmd
   let definitions := definitions.map (·.replace "s1." "place1.")
   discard <| IO.ofExcept (Worker.stock c (Worker.backend {c.unit with definitions}))
 
+open Vive.Compiler.Service in
+run_cmd
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource "
+record Entry repr C tag:i16 size:word derive copy forget
+pub fn main():word
+  let rows:buffer<Entry>
+  buffer.repeat(rows,3,Entry(i16(-32768),66))?
+  using rows
+  last := rows[2]?
+  guard last.tag == i16(-32768)
+  return last.size - 24
+")
+  let c ← IO.ofExcept (product graph)
+  discard <| IO.ofExcept (Worker.stock c)
+  -- A signedness change preserves field offsets but invalidates the guard key.
+  let declarations := c.unit.declarations.map (·.replace "int16_t field_tag" "uint16_t field_tag")
+  if (Worker.stock c (Worker.backend {c.unit with declarations})).isOk then
+    throwError "accepted a typedef that disagrees with its guard"
+
 private def raceAfter (setup : String) := "import std.channel
 pub proc main in packet @tx @rx ok packet:word err packet:word !{spawn}
 " ++ setup ++ "

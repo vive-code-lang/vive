@@ -43,6 +43,13 @@ private def resultType (ts : Types) (op : Scalar.Binary) (a b : Ty) : Option Ty 
   if (target ts b).isSome && (numeric ts a).isSome && op == .add then return b
   return .ofNumber (op.type (← numeric ts a) (← numeric ts b))
 
+/-- Scalar helpers interpreted over the typed storage operands. -/
+def scalarResult? (name : String) : Option Ty :=
+  if name == "vv_select32" then some (.named "uint32_t")
+  else if name == "vv_word_index" then some .sizeT
+  else if ["vv_word_min","vv_word_max","vv_select"].contains name || (Scalar.Counter.parse? name).isSome then some .u64
+  else none
+
 def typeOf (ctx : Context α) (s : α) : Term → Option Ty
   | .literal v => some (.ofNumber v.ty)
   | .name id => (ctx.variable_ s id).map kind
@@ -60,8 +67,6 @@ def typeOf (ctx : Context α) (s : α) : Term → Option Ty
   | .size .. | .measure .. | .offset .. => some .sizeT
   | .bump x .. => typeOf ctx s x
   | .initializer name .. => some (.named name)
-  | .invoke fn _ =>
-    if fn == "vv_select32" then some (.named "uint32_t") else
-    if ["vv_word_min","vv_word_max","vv_select","vv_clz64","vv_ctz64"].contains fn then some .u64 else none
+  | .invoke fn _ => scalarResult? fn
 
 end Vive.C.Storage

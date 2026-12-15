@@ -677,9 +677,11 @@ def typed_services():
     worker = entry["proofs"]["serviceWorker"]
     assert worker["status"] == "proved" and worker["pendingProfiles"] == 0, worker
     assert 0 < worker["faultProfiles"] < worker["launchProfiles"], worker
-    entry, = query("coverage", "spec/examples/projected-owned-value.vive", "main")["exports"]
-    worker = entry["proofs"]["serviceWorker"]
-    assert worker["status"] == "proved" and worker["pendingProfiles"] == worker["faultProfiles"] == 0, worker
+    for source in ("spec/examples/projected-owned-value.vive", "spec/examples/static-named-rows.vive",
+                   "../surface/spec/examples/reserved-fill.vive"):
+        entry, = query("coverage", source, "main")["exports"]
+        worker = entry["proofs"]["serviceWorker"]
+        assert worker["status"] == "proved" and worker["pendingProfiles"] == worker["faultProfiles"] == 0, worker
 
 
 def stranded_join():

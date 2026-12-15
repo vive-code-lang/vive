@@ -8,7 +8,7 @@ namespace Vive.Compiler.Rendered.ObjectStorage
 open Core
 open Native.ObjectC.Managed (Agreement)
 open C.Service (Profile)
-open C.Service.Body.Parser (Selection)
+open C.Service.Body.Parser (Selection translationAt)
 abbrev ordinary : Profile := {observe := false}
 def initial (p : Checked) : Reference.Memory := {regions := p.byteData.map ByteArray.mk}
 
@@ -19,7 +19,7 @@ instance : Decidable (accepts q arity) := by unfold accepts; infer_instance
 
 abbrev Profiled (p : Checked) (q : CheckedProc) (u : C.TranslationUnit) (name : String)
     (xs : List UInt64) (fuel : Nat) (cfg : Profile) :=
-  Agreement p q (C.Objects.Managed.parse u cfg) name xs (initial p) fuel
+  Agreement p q (translationAt u cfg) name xs (initial p) fuel
 
 structure Certificate (p : Checked) (root : String) (u : C.TranslationUnit) (symbol : String) (xs : List UInt64) where
   proc : CheckedProc
@@ -30,35 +30,35 @@ structure Certificate (p : Checked) (root : String) (u : C.TranslationUnit) (sym
   covered : ∀ cfg, cfg.observe = false → Nonempty (Profiled p proc u symbol xs fuel cfg)
 
 abbrev Ordinary (u : C.TranslationUnit) (a : C.Service.Body.Definitions → Type) :=
-  a (C.Objects.Managed.parse u ordinary)
+  a (translationAt u ordinary)
 
 structure Profiles (u : C.TranslationUnit) (a : C.Service.Body.Definitions → Type) where
   primary : Ordinary u a
-  covered : ∀ cfg, cfg.observe = false → Nonempty (a (C.Objects.Managed.parse u cfg))
+  covered : ∀ cfg, cfg.observe = false → Nonempty (a (translationAt u cfg))
 
 /-- Pass the prepared reader into the traversal so every profile
     shares one normalization of the selected unit. -/
-private def validateProfiles (input : Selection.Reader (C.Objects.Managed.unguarded u))
+private def validateProfiles (input : Selection.Reader u)
     {a : C.Service.Body.Definitions → Type} (test : ∀ ds, Result (a ds)) : Result (Profiles u a) := do
-  let parse := fun key => C.Service.Body.Parser.compileWith u key (typed := true)
-  have same (cfg : Profile) : parse (input.read cfg) = C.Objects.Managed.parse u cfg := by
+  let parse := C.Service.Body.Parser.compile u
+  have same (cfg : Profile) : parse (input.read cfg) = translationAt u cfg := by
     rw [input.same cfg]
     rfl
   let first := input.read ordinary
   let base ← test (parse first)
-  let visit (cfg : Profile) : Result (PLift (cfg.observe = false → Nonempty (a (C.Objects.Managed.parse u cfg)))) := do
+  let visit (cfg : Profile) : Result (PLift (cfg.observe = false → Nonempty (a (translationAt u cfg)))) := do
     if disabled : cfg.observe = true then return ⟨by simp [disabled]⟩
     let key := input.read cfg
     let verified : a (parse key) ←
       if equal : key = first then pure (equal.symm ▸ base) else test (parse key)
     return ⟨fun _ => ⟨same cfg ▸ verified⟩⟩
   let proof ← Certification.all visit Profile.all
-  let primary : a (C.Objects.Managed.parse u ordinary) := same ordinary ▸ base
+  let primary : a (translationAt u ordinary) := same ordinary ▸ base
   return ⟨primary,fun cfg => proof.down cfg cfg.listed⟩
 
 def profiles (u : C.TranslationUnit) {a : C.Service.Body.Definitions → Type}
     (test : ∀ ds, Result (a ds)) : Result (Profiles u a) :=
-  validateProfiles (Selection.prepare (C.Objects.Managed.unguarded u)) test
+  validateProfiles (Selection.prepare u) test
 
 def inspect (p : Checked) (root : String) (u : C.TranslationUnit) (sym : String) (xs : List UInt64) (fuel := 100000) :
     Result (Certificate p root u sym xs) :=

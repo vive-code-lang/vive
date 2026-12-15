@@ -1940,6 +1940,17 @@ Across [C targets](../Vive/Compiler/Service/Worker/Targets.lean),
 the reader reuses a parsed worker only with the same observation mode,
 selected declarations and worker text. It checks the caller under each target.
 
+Run `./vive coverage surface/spec/examples/reserved-fill.vive main` for a
+[buffer of C records](../../surface/spec/examples/reserved-fill.vive).
+Services and managed exports use the same worker reader. It reads the
+typedef from each [guarded declaration](../Vive/C/Objects/Headers.lean),
+matches the guard to the declared shape and checks that the layout
+assertions name the declared fields in order. The C compiler enforces
+the asserted sizes, alignments and offsets. Scalar locals retain their
+declared integer widths and signedness. A worker can combine typed
+storage and scalar helpers, as in the
+[checked product with named rows](../spec/examples/static-named-rows.vive).
+
 Try `./vive coverage core/bench/utf8-ascii/pair.vive main` from the repository root.
 The [example](../bench/utf8-ascii/pair.vive) builds UTF-8 text and compares
 windows of the same owner. The worker checks integer conversions at the
