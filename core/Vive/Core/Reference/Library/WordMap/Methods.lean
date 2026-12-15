@@ -3,6 +3,7 @@ import Vive.Core.Reference.Library.MapScan.Seek
 import Vive.Core.Reference.Library.MapScan.Shared
 import Vive.Core.Reference.Library.MapInto.Methods
 import Vive.Core.Reference.Library.Adapter.Projection
+import Vive.Core.Reference.Library.WordMap.Update
 import Vive.Core.Reference.Library.WordMap.Merge
 import Vive.Core.Reference.Library.OwnerMap.Erase
 import Vive.Core.Reference.Library.OwnerMap.Write
@@ -27,22 +28,26 @@ open Adapter Adapter.Raw
 open ContentKey (Shape)
 variable [DecidableEq Instr]
 
-private def valid := "Distinct word keys and word values in a table with legal width, bounded load and reachable entries"
-private def keyedTable := "Distinct word keys and arbitrary values in a table with legal width, bounded load and reachable entries"
+private def table (keys : Shape) (values : String) :=
+  let layout := " in a table with legal width, bounded load and reachable entries"
+  match keys with
+  | .word => "Distinct word keys and "++values++layout
+  | .owner => "Owner keys with distinct contents and "++values++layout++". All key lengths fit in a word"
+  | .structured input => input++". The table has legal width, bounded load, reachable entries and "++values
+
+private def profile (keys : Shape) (words : Bool) :=
+  table keys (if words then "word values" else "arbitrary values")
+
 private def always := "Always succeeds"
 private def miss := "Refuses an absent key"
 private def noSpace := "Refuses unrepresentable capacity or denied allocation"
 private def resize := "Preserves the pairs and input words, with exact allocation and release effects"
-private def model (name success refusal frame unit : String) (input := valid) : Meaning :=
+private def model (name success refusal frame unit : String) (input := profile .word true) : Meaning :=
   ⟨"Vive.Core.Reference.Library.WordMap."++name,input,success,refusal,frame,unit⟩
 
 def init : Contract := ⟨model "Init.spec" "Creates an empty table at the least legal width with sufficient usable capacity"
   noSpace "Retains the reserve count and records any allocation request" "constant" "Any reserve word",
   _,Init.spec,fun p => (Init.paths p).certify?⟩
-
-private def ownerTable (words : Bool) :=
-  "Owner keys with distinct contents and "++(if words then "word values" else "arbitrary values")++
-    " in a table with legal width, bounded load and reachable entries. All key lengths fit in a word"
 
 private def entryRule (a : MapEntry.Action) : Contract :=
   let map := "An indexed map with an exact count, a word-sized width and the corresponding mask"
@@ -97,14 +102,6 @@ private def iterate (kind : MapScan.Query) : Contract :=
   rule "Vive.Core.Reference.Library.MapScan.Request.shared" req success failure
     "Retains the map, every pair and memory" "new 64-bucket groups through the next pair"
     (MapScan.Request.shared kind) (MapScan.Shared.certify? kind)
-
-private def profile (keys : Shape) (words : Bool) :=
-  match keys with
-  | .word => if words then valid else keyedTable
-  | .owner => ownerTable words
-  | .structured input =>
-    input++". The table has legal width, bounded load, reachable entries and "++
-    (if words then "word values" else "arbitrary values")
 
 private def probeWork (keys : Shape) :=
   if keys==.word then "skipped buckets" else "query length + skipped buckets + (1 + query length) × earlier equal digests"
@@ -231,6 +228,21 @@ private def numberPreset (item : Initializer.Item) : Method := fun keys K =>
     "Releases a duplicate key. Preserves prior bindings and rows and records the effects of both reservations"
     "maximum probe or rehash work" _ (fun p q => (Intern.Row.Fresh.paths (K:=K) item p).certify? q)
 
+private def update (roles : List Vive.Core.Slot) (k : Update.Mode) : Method := fun keys K =>
+  let input := if k=.advance then table keys "records holding one word" ++
+    ". The argument also holds one word. The state holds an increment"
+    else profile keys true ++ (if k=.replace then
+      ". The argument is a record holding only the target word" else ". The caller supplies the target word")
+  let (hit,miss_,refusal) := match k with
+    | .advance => ("increments the count and saves the prior count in the argument",
+        "keeps the argument", "Overflow or a zero result leaves the count unchanged. The argument still receives the prior count")
+    | .replace => ("stores the target and returns the previous word in the state", "keeps the state", always)
+    | .request => ("stores the target and returns the previous word", "returns a previous word of zero", always)
+  let text := model "Update.Input.spec" ("A hit returns 1, " ++ hit ++ ". A miss returns 0 and " ++ miss_)
+    refusal "Preserves keys, other residents, the increment or target, and memory" (probeWork keys) input
+  observe (if k=.request then none else loans? roles 5 [1]) text (fun x : Update.Input K => x.spec k)
+    (fun p => (Update.paths k p).family)
+
 private def keyed (graph : Option Checked) (roles : List Vive.Core.Slot) : String → Ty → Option Method
   | "map_get_disjoint_mut",_ => some disjoint
   | "map_filter_next",_ => some filterNext
@@ -323,6 +335,15 @@ def get (p : Option Checked) (roles : List Vive.Core.Slot) : Registry
     let selected := do
       let ty::args := types | none
       let method ← match name,args with
+        | "map_edit",[v,.word,.named arg ps] => do
+          let some graph := p | none
+          let some [.word] := ContentKey.fieldTypes? graph arg ps | none
+          match v with
+          | .word => some (update roles (if roles[3]?.any (·.ty == .word) then .request else .replace))
+          | .named name params => do
+            let some [.word] := ContentKey.fieldTypes? graph name params | none
+            some (update roles .advance)
+          | _ => none
         | "map_intern",[] => some number
         | _,[v] => keyed p roles name v
         | _,_ => none

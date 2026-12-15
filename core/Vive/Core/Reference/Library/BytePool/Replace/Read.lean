@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.BytePool.Replace.Model
+import Vive.Core.Reference.Library.Adapter.Specialize
 
 namespace Vive.Core.Reference.Library.BytePool.Replace
 open Machine Adapter
@@ -64,8 +65,12 @@ private def primitive (b : Bool) (op : Op) (s : Frame) (m : Nat) :
     else none
   | op => structured? (env b) op s m
 
+def reader (p : Checked) (b : Bool) : Reader (world b) p :=
+  {primitive:=primitive b,compare:=compare b}
+
 def paths (p : Checked) : Cases Input.spec Bool Mark Part p :=
-  ⟨[false,true],by decide,Input.found,world,pattern,meaning,fun b => {primitive:=primitive b,compare:=compare b}⟩
+  ⟨[false,true],by decide,Input.found,fun b=>world b ∘ site,pattern,
+   fun b s=>meaning b (site s),fun b=>(reader p b).specialize site⟩
 
 def certify? (p : Checked) (q : CheckedProc) := (paths p).certify? q
 

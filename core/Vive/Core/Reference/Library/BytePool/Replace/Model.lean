@@ -39,21 +39,29 @@ theorem guard_ : decide (x.id < x.pool.entries.size.toUInt64) = x.found := by
 
 end Input
 
-inductive Mark where | id | count | start | size deriving DecidableEq
-inductive Data where | arena | rows | payload | proposal | opened | taken | kept | updated deriving DecidableEq
+inductive Mark where | id | delta | count | start | size deriving DecidableEq
+inductive Data where | index | arena | rows | payload | proposal | opened | taken | kept | updated deriving DecidableEq
 abbrev Part := Payload Mark Data
 abbrev Slot := Symbol Mark Part
-abbrev State := Sample Input.found
+structure Site (found : Bool) where
+  val : Input
+  property : val.found=found
+  delta : UInt64 := 0
+
+def site (s : Sample Input.found b) : Site b := {val:=s.val,property:=s.property}
+
 abbrev Frame := Template Mark Part
 
-def env (b : Bool) (s : State b) : Env Mark Data :=
+def env (b : Bool) (s : Site b) : Env Mark Data :=
   let x := s.val
   {scalar
     | .id => x.id
+    | .delta => s.delta
     | .count => x.pool.entries.size.toUInt64
     | .start => x.old.start
     | .size => x.old.size
    object
+    | .index => x.index
     | .arena => x.pool.data
     | .rows => x.pool.rows
     | .payload => x.old.payload
@@ -73,7 +81,7 @@ def pattern (b : Bool) : Pattern Mark Part :=
   if b then ⟨args,true,#[pool .updated,.word (.ref .id),.vacant],1⟩
   else ⟨args,false,args,0⟩
 
-theorem meaning (b : Bool) (s : State b) : (pattern b).eval (world b s)=s.val.spec := by
+theorem meaning (b : Bool) (s : Site b) : (pattern b).eval (world b s)=s.val.spec := by
   unfold Input.spec;rw [s.property];cases b <;>rfl
 
 end Vive.Core.Reference.Library.BytePool.Replace

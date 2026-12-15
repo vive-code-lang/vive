@@ -87,6 +87,40 @@ bind byte_table_edit_value<Count,word> advance
 pub fn revise edit rows:ByteTable<Count>, id edit delta
   invoke byte_table_edit rows id delta ?
 
+pub mobile record Wrapping n:word
+
+fn wrap edit item:Wrapping, edit delta
+  item.n +%= delta
+  guard item.n != 0
+
+bind byte_table_edit_value<Wrapping,word> wrap
+
+pub fn revise_wrapping edit rows:ByteTable<Wrapping>, id edit delta
+  invoke byte_table_edit rows id delta ?
+
+fn track edit value delta, edit saved:Count
+  saved.n = value.n
+  invoke advance value delta ?
+
+bind maps.edit_value<Count,word,Count> track
+
+pub fn counted(edit m:maps.Map<owner,Count>, key:&owner, edit delta:word, edit saved:Count) -> hit:word
+  invoke maps.edit m key delta saved hit ?
+
+opaque record Change target:word derive copy forget
+
+fn set_count(edit resident:word, edit previous:word, edit request:Change)
+  previous = resident
+  resident = request.target
+
+bind maps.edit_value<Change,word,word> set_count
+
+pub fn replace_existing(edit m:maps.Map<word,word>, key target:word) -> hit old:word
+  request := Change(target)
+  previous := 0
+  found := maps.edit(edit m, &key, edit previous, edit request)?
+  return found previous
+
 places ids:maps.Map<owner,word> key:owner
 
 pub fn number edit ids take key -> selected ! key

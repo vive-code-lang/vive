@@ -105,6 +105,14 @@ Select `discounted` for a handler that changes the offer and has
 no such claim. For in-place edits, `sourceResidentEdit` describes
 the handler call and restoration of the edited slot.
 
+Run `./vive coverage core/tests/integration/tooling/ordinals.vive counted`
+or select `replace_existing` for two [map edit proofs](../Vive/Core/Reference/Library/WordMap/Update.lean).
+Both return a status of `0` on a miss. A hit in `counted` saves the old
+count in the caller’s record, even if the increment refuses.
+`replace_existing` returns the previous word on a hit and zero on a
+miss. Each proof checks the selected handler and probe. The `updated`
+theorem gives the lookup result for every key after a hit.
+
 [Full signatures](map.vive) · [General map operations](owned_map_core.vive) · [Packed byte queries](owned_hash_map.vive)
 
 | Operation and inputs | On success | On refusal |
@@ -1293,6 +1301,15 @@ The checked writes use the standard pool's matching and append procedures.
 For a user-defined edit, select `revise` and inspect `sourceResidentEdit`.
 A present row reaches the bound procedure once. Both exits restore its
 result to the row. The claim is conditional on that procedure's execution.
+
+For `revise`, `librarySemantics` also checks the selected
+[increment](../Vive/Core/Reference/Library/BytePool/Update.lean).
+A missing ID, overflow or a zero result refuses. The
+[arithmetic proof](../Vive/Core/Reference/Library/Adapter/Counter.lean)
+shows that refusal leaves the count unchanged. The index, other rows and
+the increment remain intact. Select `revise_wrapping` for a handler
+whose addition wraps. The report retains the conditional edit guarantee
+and omits the proof about overflow.
 
 [Byte pool](byte_pool.vive) · [Checked example](../tests/integration/objects/ordered_fields.vive)
 
