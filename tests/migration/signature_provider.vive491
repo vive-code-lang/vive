@@ -10,9 +10,14 @@ signature Args(x:word=3)
 family Build name=pick
   private fn name:Args -> score:word = x
 
-fragment Read dst suffix=s
-  inner := fn(..left:Arg{suffix}):word => left.x
-  dst = inner()?
+fn read_Args():word => 77
+fragment Read dst active=true prefix=Arg suffix=s
+  static if active
+    read_{prefix}{suffix} := fn(..left:Arg{suffix}):word => left.x
+  static else
+    read_Args := fn():word => 11
+  dst = read_{prefix}{suffix}()?
+  guard dst == read_Args()?
 
 fragment Extra dst
   expand Read dst

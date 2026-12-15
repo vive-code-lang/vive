@@ -2000,7 +2000,12 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
         for pos, worker in src.trace("worker"):
             site = f"{src.path}:{src.position(pos)[0]}"
             token = NAME.match(src.text, pos)
-            workers[scopes.get(site), worker.name].add(token[0] if token else None)
+            scope = scopes.get(site)
+            if scope and token and "{" in token[0]:
+                # Another static arm may declare the complete name literally.
+                scope.shared.add(worker.name)
+                _share_place_prefix(src, scope, pos, worker.site, worker.name)
+            workers[scope, worker.name].add(token[0] if token else None)
     resolved = defaultdict(set)
     # Two uses can have the same argument site but different workers in the body.
     for src, calls in operations.items():
@@ -2030,7 +2035,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                     binding = provider, selector["selector"], formal
                     if scope and name in scope.declared:
                         scope.share_local(name)
-                elif scope and (linked or moved or any(formal in args for _, _, args, _ in scope.instances)
+                elif scope and (linked or local or any(formal in args for _, _, args, _ in scope.instances)
                                 or composed and any(k == formal for _, (_, cells) in rows for k, _ in cells)):
                     # A static assignment in this fragment can supply the
                     # suffix of a worker declared by the importing caller.
@@ -2039,7 +2044,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                     continue
                 # A call assembled like its local binder already has that
                 # binder's scope. A separate row column would lose the scope.
-                same = composed and local and name == callee and workers[scope, name] == {term[0]}
+                same = local and name == callee and workers[scope, name] == {term[0]}
                 if local and not same:
                     scope.share_local(callee)
                 alias = name != callee and any(_needs_full_name(s, name, callee, declared) for s in (src, caller))
@@ -2058,7 +2063,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                     rebound[binding] = "selected_worker"
                 elif linked or explicit or local or (selector and closure) or (composed and (closure or alias or quote)):
                     rebound.setdefault(binding, "worker")
-                selected = closure and (not local or formal in scope.default_sources)
+                selected = closure and not same and (not local or formal in scope.default_sources)
                 target = _worker_name(name, callee, closure or alias, quote or explicit or selected)
                 importer = caller if alias and not closure else None
                 needed = target != name or (composed and not same)
