@@ -26,16 +26,16 @@ inductive Shape where
   | reference (d : Referent)
   | slice (d : Referent)
   | bytes (origin : Bounds) (write : Bool) (width : Nat)
-  | span | owner
+  | span | owner | opaque | boxed
   deriving Inhabited, DecidableEq
 
 structure Origin where
-  decl : Proc
+  editable : Nat → Bool
   slots : Slots
   sizes : Widths
 
 def Origin.valid (o : Origin) (m : Memory) : Prop :=
-  Backed o.sizes o.slots m ∧ Exclusive o.sizes o.decl o.slots
+  Backed o.sizes o.slots m ∧ ∀ i j, ExclusiveAt o.sizes o.slots i j (o.editable i)
 
 abbrev Frames := List Origin
 
@@ -47,7 +47,7 @@ theorem Origin.valid.first (h : Origin.valid o m) : Frames.valid [o] m :=
 def Bounded (o : Frames) (origins : Bounds) (write : Bool) (width : Nat) (v : ByteView) :=
   origins ≠ [] ∧ ∀ pos ∈ origins, ∃ f parent, o[pos.frame]? = some f ∧
     f.slots[pos.slot]! = some (.byteView parent) ∧ ByteOrigin.Within (extent (f.sizes pos.slot) parent) (extent width v) ∧
-    (write = true → Hosted.editable f.decl pos.slot) ∧ pos.coordinate.valid parent.start (extent width v)
+    (write = true → f.editable pos.slot) ∧ pos.coordinate.valid parent.start (extent width v)
 
 theorem Bounded.advance {step : Coordinate} (h : Bounded o roots w n v)
     (part : ByteOrigin.Within (extent n v) (extent k x)) (at_ : step.valid v.start (extent k x)) :
@@ -84,6 +84,8 @@ def Shape.holds (o : Frames) : Shape → Option Value → Prop
   | .bytes i w n, v => ∃ x, v = some (.byteView x) ∧ Bounded o i w n x
   | .span, v => ∃ xs, v = some (.span xs)
   | .owner, v => ∃ id xs, v = some (.owner id xs)
+  | .boxed, v => ∃ x, v = some (.record [x])
+  | .opaque, v => v.isSome = true ∧ ∀ b, v ≠ some (.byteView b)
 
 abbrev Shapes := Array Shape
 
@@ -109,12 +111,31 @@ theorem Fit.grow (fit : Fit o a s) (more : o <+: after) : Fit after a s :=
   | .span | .bytes .. => some c
   | _ => none
 
-abbrev initialized := Copies.known Shape.capture?
-abbrev locals := Copies.locals Shape.capture? .empty
+/-- The first origin holds the shared byte pool before the formal inputs.
+    A helper can read the same interned region without gaining a write grant. -/
+def literal (p : Checked) (lit : ByteLiteral) : Option Shape :=
+  if p.byteData[lit.region]?.map Array.size = some lit.data.size then
+    some (.bytes [⟨0,lit.region,.start⟩] false 1)
+  else none
 
-theorem Fit.enter (h : Fit o a s) (valid : initialized q a) :
-    Fit o (locals q a) (entrySlots q s) := by
-  apply Copies.enter Shape.capture? (blank := .empty) h valid rfl
+def anyLiteral (p : Checked) (test : ByteLiteral → Bool) :=
+  p.procs.any fun q => q.decl.locals.any fun slot => slot.byteLiteral.any test
+
+def Pool (p : Checked) (o : Frames) : Prop :=
+  ∀ q ∈ p.procs, ∀ slot ∈ q.decl.locals, ∀ lit shape, slot.byteLiteral = some lit →
+    literal p lit = some shape → Shape.holds o shape (initialView #[] (.literal lit))
+
+theorem Pool.grow (h : Pool p o) (more : o <+: after) : Pool p after :=
+  fun q here slot local_ b dst ref hit => (h q here slot local_ b dst ref hit).grow more
+
+abbrev initialized (p : Checked) := Copies.known Shape.capture? (literal p)
+abbrev locals (p : Checked) := Copies.locals Shape.capture? (literal p) .empty
+
+theorem Fit.enter (h : Fit o a s) (valid : initialized p q a) (pool : Pool p o)
+    (found : Machine.findProc p name = .ok q) :
+    Fit o (locals p q a) (entrySlots q s) := by
+  apply Copies.enter Shape.capture? (literal p) (blank := .empty) h valid rfl
+    (pool q (List.mem_of_find?_eq_some (procedure found)))
   intro c v dst held copy
   cases c <;> cases copy
   case span => obtain ⟨_,rfl⟩ := held; exact ⟨_,rfl⟩
@@ -124,7 +145,7 @@ def Fits (i : Nat) : Shape → Cell → Prop
   | .empty, .empty => True
   | .value d, .value t => d = t
   | .value (.product [d]), .boxed j item => i = j ∧ (item = none ∨ item = some d)
-  | .value _, .owned j => i = j
+  | .boxed, .boxed j none | .value _, .owned j | .opaque, .owned j => i = j
   | .bytes _ _ n, .bytes j _ m => i = j ∧ n = m
   | .span, .words j .span | .owner, .words j .owner => i = j
   | .reference d, .reference j fs | .slice d, .slice j fs => i = j ∧ ∀ f ∈ fs, d.field f.1 = some f.2
@@ -146,7 +167,9 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
     refine ⟨_,hv,rfl,?_⟩
     rcases shape with eq | eq <;> simp [eq]
     exact (Members.cons.mp fields).1
+  · cases h; obtain ⟨v,hv⟩ := ok; exact ⟨v,hv,rfl,by simp⟩
   · cases h; obtain ⟨v,hv,_⟩ := ok; exact ⟨rfl,by rw [hv]; rfl⟩
+  · cases h; exact ⟨rfl,ok.1⟩
   · obtain ⟨rfl,_⟩ := h; obtain ⟨v,hv,_⟩ := ok; exact ⟨v,hv,rfl⟩
   · cases h; exact ⟨rfl,ok⟩
   · cases h; exact ⟨rfl,ok⟩
@@ -227,6 +250,8 @@ theorem Shape.byte {shape : Shape} (used : shape.holds o (some (.byteView v))) :
     exact ⟨_,_,_,rfl,within⟩
   | span => obtain ⟨_,eq⟩ := used; cases eq
   | owner => obtain ⟨_,_,eq⟩ := used; cases eq
+  | «opaque» => exact (used.2 v rfl).elim
+  | boxed => obtain ⟨_,eq⟩ := used; cases eq
 
 theorem Fit.origin {i : Nat} (h : Fit o a s) (byte : s[i]! = some (.byteView v)) :
     ∃ roots w n, a[i]! = .bytes roots w n ∧ Bounded o roots w n v :=
@@ -282,28 +307,55 @@ theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Frames.valid
     (h.exclusive safe left.2) (h.exclusive safe right.2)
     (Fit.receives (h.gather _) left.1) (Fit.receives (h.gather _) right.1)
 
-def signature (p : Checked) (d : Proc) : Option Shapes :=
+/-- Unknown payloads can cross a fork intact. They cannot authorize
+    a projection, a byte access or a release. -/
+def signature (p : Checked) (d : Proc) : Shapes :=
   let paths := Thunk.mk fun _ => projections p.procs
   let target (t : Ty) := match Data.ofType p.records t with
     | some d => Referent.plain d
     | none => .fields (selectedFields p.records paths t)
-  d.args.toArray.mapIdxM fun i slot =>
-    if !slot.live then some Shape.empty else
+  d.args.toArray.mapIdx fun i slot =>
+    let view (edit : Bool) (n : Nat) := Shape.bytes [⟨0,p.byteData.size+i,.start⟩] edit n
+    if !slot.live then Shape.empty else
     match slot.ty with
-    | .ref t => some (.reference (target t))
-    | .slice t => some (.slice (target t))
-    | .bytes => some (.bytes [⟨0,i,.start⟩] false 1)
-    | .mutbytes => some (.bytes [⟨0,i,.start⟩] true 1)
-    | .packedBytes w _ => some (.bytes [⟨0,i,.start⟩] w 1)
-    | .view w t => some (.bytes [⟨0,i,.start⟩] w (objectWidth p.records t))
-    | .span => some .span
-    | .owner => some .owner
-    | t => (Data.ofType p.records t).map .value
+    | .ref t => .reference (target t)
+    | .slice t => .slice (target t)
+    | .bytes | .mutbytes | .packedBytes .. => view slot.ty.isExclusiveView 1
+    | .view w t => view w (objectWidth p.records t)
+    | .span => .span
+    | .owner => .owner
+    | t => match Data.ofType p.records t with
+      | some data => .value data
+      | none => if (singleField? p.records t).isSome then .boxed else .opaque
 
-def Origin.entry (p : Checked) (d : Proc) (s : Slots) : Origin := ⟨d,s,Hosted.width p.records d⟩
+def Origin.entry (p : Checked) (d : Proc) (s : Slots) : Origin :=
+  let pool : Slots := p.byteData.mapIdx fun i bs =>
+    if anyLiteral p (·.region == i) then some (.byteView ⟨i,0,bs.size⟩) else none
+  ⟨fun i => p.byteData.size ≤ i && Hosted.editable d (i-p.byteData.size), pool ++ s,
+    fun i => if i < p.byteData.size then 1 else Hosted.width p.records d (i-p.byteData.size)⟩
+
+theorem Pool.entry : Pool p [Origin.entry p d s] := by
+  intro q here slot local_ lit shape ref hit
+  have used : anyLiteral p (·.region == lit.region) :=
+    List.any_eq_true.mpr ⟨q,here,List.any_eq_true.mpr ⟨slot,local_,by simp [ref]⟩⟩
+  unfold literal at hit
+  split at hit <;> cases hit
+  obtain ⟨data,seen,len⟩ := Option.map_eq_some.mp ‹_›
+  obtain ⟨inside,equal⟩ := Array.getElem?_eq_some_iff.mp seen
+  let v : ByteView := ⟨lit.region,0,lit.data.size⟩
+  let base := Origin.entry p d s
+  have held : base.slots[lit.region]! = some (.byteView v) := by
+    simp [base,Origin.entry,v,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,
+      inside,equal,len,used]
+  refine ⟨v,rfl,by simp,fun pos member => ?_⟩
+  cases List.mem_singleton.mp member
+  refine ⟨base,v,rfl,held,?_,by simp,rfl⟩
+  have width : base.sizes lit.region = 1 := by simp [base,Origin.entry,inside]
+  rw [width]
+  exact .refl _
 
 def Arguments (p : Checked) (d : Proc) (s : Slots) (m : Memory) : Prop :=
-  ∃ a, signature p d = some a ∧ Fit [Origin.entry p d s] a s ∧ (Origin.entry p d s).valid m
+  Fit [Origin.entry p d s] (signature p d) s ∧ (Origin.entry p d s).valid m
 
 def Shape.slots : DataSlots Shape where
   empty := .empty

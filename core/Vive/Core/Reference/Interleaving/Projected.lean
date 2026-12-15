@@ -10,7 +10,7 @@ open Entry
 open Scheduler (Activation Task World)
 
 def authorized (o : Origin) : Addresses :=
-  fun r i => ∃ (pos : Nat) (v : ByteView), Hosted.editable o.decl pos ∧
+  fun r i => ∃ (pos : Nat) (v : ByteView), o.editable pos ∧
     o.slots[pos]! = some (.byteView v) ∧ covers (extent (o.sizes pos) v) r i
 
 theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,parents)))
@@ -71,29 +71,14 @@ private def route (p : Checked) (q : CheckedProc) : (n pc : Nat) → (row : Shap
       none
     | _ => none
 
-structure Certificate (p : Checked) (name : String) where
-  proc : CheckedProc
-  found : Machine.findProc p name = .ok proc
-  free : proc.decl.capabilities.entry.used = false
-  shape : Shapes
-  typed : signature p proc.decl = some shape
-  known : initialized proc shape = true
-  path : Route p proc 0 (locals proc shape)
+structure Certificate (p : Checked) (name : String) extends Caller p name where
+  path : Route p proc 0 (locals p proc args)
 
 def certify? (p : Checked) (name : String) : Option (Certificate p name) := do
-  match found : Machine.findProc p name with
-  | .error _ => none
-  | .ok q =>
-    if q.decl.nativeLeaf.isSome || q.decl.isMethod || (p.methods.lookup name).isSome then none
-    else if free : q.decl.capabilities.entry.used = false then
-      match typed : signature p q.decl with
-      | some row =>
-        if known : initialized q row then
-          let path ← route p q q.code.size 0 (locals q row)
-          return ⟨q,found,free,row,typed,known,path.down⟩
-        none
-      | none => none
-    else none
+  guard (p.methods.lookup name).isNone
+  let c ← (caller p name).toOption
+  let path ← route p c.proc c.proc.code.size 0 (locals p c.proc c.args)
+  return ⟨c,path.down⟩
 
 inductive Position (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args : Slots)
     (initial : Memory) : Task → Memory → Prop
@@ -186,11 +171,11 @@ private theorem Position.run {q : CheckedProc} (ready : Origin.valid (Origin.ent
 theorem prefixes {c : Certificate p name} (ready : Arguments p c.proc.decl args w.memory) (ticks : List Nat) :
     ∃ t v, Schedule.run p cfg policy (Execution.start c.proc args banks) w ticks = .ok (t,v) ∧
       Confined (authorized (Origin.entry p c.proc.decl args)) w.memory v.memory ∧ Position p policy c.proc args w.memory t v.memory := by
-  obtain ⟨_,h,fit,safe⟩ := ready
-  cases Option.some.inj (h.symm.trans c.typed)
+  obtain ⟨fit,safe⟩ := ready
+  rw [c.shape] at fit
   unfold Execution.start
   rw [Entry.ungranted _ c.free]
-  exact (Position.setup .entry (fit.enter c.known) c.path).run safe ticks
+  exact (Position.setup .entry (fit.enter c.known Pool.entry c.found) c.path).run safe ticks
 
 theorem Position.returned (h : Position p policy q args m t n) (exit : t = .returned stop resources banks) :
     ∃ tag slots, stop = .returned tag slots ∧ resources = noGrants ∧ ReturnedAt p policy q args slots tag := by

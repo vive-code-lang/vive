@@ -1720,6 +1720,15 @@ Some queries establish stronger or more specific results.
   A [worker certificate](../Vive/Core/Reference/Interleaving/Worker.lean)
   keeps its formal input row with a proof that the row equals `inputs p q`.
   Every launch checks its own captures and write permissions.
+  A caller or its helper can lend byte literals to workers. In
+  [worker-tail-readers](../spec/examples/worker-tail-readers.vive),
+  `main` shares a literal’s suffix through `pair`. In
+  [`sharedLiteral`](../examples/check-interleaving.lean), the helper
+  gives the same literal to both workers while one writes to a
+  separate destination. The proof assumes that the literal regions
+  used by the checked bodies are backed and disjoint from writable inputs.
+  Each literal retains its pool position and grants only read access.
+  A literal first introduced inside a worker needs a separate proof.
   When a worker constructs a variant with plain data, the proof follows
   the word tag and payload fields. In the [record example](../../surface/tests/concurrency/scopes/records.vive),
   both workers return saved variants and the parent matches them.
@@ -1793,6 +1802,15 @@ Some queries establish stronger or more specific results.
   `slice<Row<T>>`. Each row needs a word at the key position.
   The proof establishes no type for `item:T` and gives no right to
   move it.
+  An opaque value can cross a fork intact. It must be present and
+  cannot be a bare byte descriptor. In
+  [`keepJobs`](../examples/check-interleaving.lean), the worker opens
+  a single-field product and repacks its original `T`. Its peer
+  keeps a distinct value of that same unknown type. Neither has
+  the facts needed to inspect the payload. On a declaration graph,
+  `dispatchEntry` follows the named bodies. For example, the
+  [`visit` declaration](../bench/static-methods/duties.vive) forks.
+  Its `Ticket` binding selects `local_visit`, which returns directly.
   In [`settle`](../std/tests/sync/closures.vive), a closure
   consumes a mobile `Job` with one word field. The source checker enforces
   its move-only use. Both closure exits carry only scalars. When a worker

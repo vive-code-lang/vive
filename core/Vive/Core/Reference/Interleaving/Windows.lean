@@ -131,17 +131,17 @@ private inductive Received (s : Slots) : Option CallWindow → Option Value → 
 private theorem Received.shape {shape : Shape} (h : Received s win old new) (seen : Shape.holds o shape old)
     (cell : args[i]! = new) (picked : window ws i = win) (size : sizes i = shape.width)
     (units : ∀ w, win = some w → w.stride = shape.width) :
-    (shape.atWindow o.length d i win).holds (issued o ⟨d,args,sizes⟩ ws) new := by
+    (shape.atWindow o.length d i win).holds (issued o ⟨Hosted.editable d,args,sizes⟩ ws) new := by
   cases h with
   | whole => exact seen.grow issued_grows
   | part cut =>
     obtain ⟨roots,w,n,rfl,prior⟩ := Shape.byte seen
     have within := enclosed (win := some _) cut units
-    have narrow := (prior.grow (issued_grows (f := Origin.mk d args sizes) (ws := ws))).advance within (cut_coordinate cut)
+    have narrow := (prior.grow (issued_grows (f := Origin.mk (Hosted.editable d) args sizes) (ws := ws))).advance within (cut_coordinate cut)
     have someCut : ws.isEmpty = false := by cases ws <;> first | contradiction | rfl
     refine ⟨_,rfl,by simp,fun pos member => ?_⟩
     rcases List.mem_cons.mp member with rfl | earlier
-    · refine ⟨⟨d,args,sizes⟩,_,by simp [issued,someCut],cell,?_,?_⟩
+    · refine ⟨⟨Hosted.editable d,args,sizes⟩,_,by simp [issued,someCut],cell,?_,?_⟩
       · change sizes i = n at size
         dsimp only; rw [size]; exact .refl _
       · exact ⟨fun both => (Bool.and_eq_true_iff.mp both).2,rfl⟩
@@ -191,7 +191,7 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     (safe : Frames.valid o m) :
     prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
       let next := rebase o.length row f xs ws
-      let fresh := Origin.mk f args (strides next)
+      let fresh := Origin.mk (Hosted.editable f) args (strides next)
       Fit (issued o fresh ws) next args ∧ Origin.valid fresh m := by
   have ready (w : CallWindow) (member : w ∈ ws) : WindowInputs s xs w := by
     obtain ⟨inside,view,i,n,_⟩ := ok.2.2.2.1 w member
@@ -254,7 +254,7 @@ theorem callSetup (fit : Fit o row s) (safe : Frames.valid o m)
     (ok : ws.isEmpty = false → Windowed d row f xs ws) :
     prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
       let next := callShapes o.length row f xs ws
-      let context := issued o ⟨f,args,strides next⟩ ws
+      let context := issued o ⟨Hosted.editable f,args,strides next⟩ ws
       Fit context next args ∧ Frames.valid context m := by
   cases ws
   · simpa only [issued,callShapes,List.isEmpty_nil,↓reduceIte,List.append_nil] using

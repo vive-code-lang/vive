@@ -37,6 +37,18 @@ private def delegated := results.replace "fn arm("
    "  invoke check_flag reject flag ?\n  invoke relay job flag ok error ?\n" ++
    "fn check_flag(x:word) -> y:word\n  y = x\nfn relay(")
 
+private def keepJobs :=
+"pub mobile resource Job<T> item:T
+fn keep<T>(edit job:Job<T>)
+  unpack job x
+  pack job x
+fn hold<T>(edit item:T)
+  return
+pub fn pair<T>(edit job:Job<T>, edit item:T) !{spawn}
+  invoke parallel keep(edit job) | hold(edit item)?
+  return
+"
+
 private def genericKeys :=
 "record Row<T> item:T key:word derive copy forget
 fn at<T>(rows:slice<Row<T>>, index:word):word
@@ -47,6 +59,18 @@ pub fn pair<T>(row:&Row<T>, rows:slice<Row<T>>, index:word):word !{spawn}
   key := row.key
   invoke parallel first(key, a) | at(rows, index, b)?
   return a +% b
+"
+
+private def sharedLiteral :=
+"fn stamp(edit dst:mutbytes, src:bytes)
+  dst[0] = src[0]
+fn read(src:bytes):word
+  return src[0]
+fn stage(edit dst:mutbytes):word !{spawn}
+  invoke parallel stamp(edit dst,b\"*\") | read(b\"*\",x)?
+  return x
+pub fn caller(edit dst:mutbytes):word !{spawn}
+  return stage(edit dst)?
 "
 
 private def writers := "proc put(dst:mutbytes, x:word) ok = err =\n" ++
@@ -234,9 +258,13 @@ private def exercise : Result Unit := do
   site p "outcomes"
   site p "read_pair"
   site p "sum_point"
+  let jobs ← Vive.Compiler.fromSource keepJobs
+  let .ok _ := Interleaving.Entry.certify jobs "pair" | throw "cannot pass the two opaque inputs"
   let keys ← Vive.Compiler.fromSource genericKeys
   let .ok _ := Interleaving.Entry.certify keys "pair"
     | throw "cannot follow the declared keys across a generic parallel call"
+  let (label,_) ← (← Vive.Compiler.fromSource sharedLiteral).prepareRoots "caller"
+  let .ok _ := Interleaving.Entry.certify label "caller" | throw "cannot follow the helper’s byte literal"
   let nested ← Vive.Compiler.fromSource delegated
   site nested "outcomes"
   let forked ← Vive.Compiler.fromSource (include_str "../bench/concurrency/owned-channel/scalar-spawn.vive")
@@ -259,6 +287,19 @@ private def exercise : Result Unit := do
     | throw "a changed job payload earned the exact transfer certificate"
   unless gap.procedure == "relay" && gap.pc == some 1 do throw "lost the offending worker call site"
   for schedule in [some 0,some 1,none] do
+    let pool := label.byteData.map ByteArray.mk
+    let args : Slots := #[some (.byteView ⟨pool.size,0,1⟩),none]
+    for allowed in [true,false] do
+      let (ok,slots,m) ← run label "caller" args {regions := pool.push ⟨#[0]⟩} allowed schedule
+      let want := label.byteData.push #[if allowed then 42 else 0]
+      unless ok == allowed && m.regions.map ByteArray.data == want do throw "literal or destination changed unexpectedly"
+      if ok then
+        unless (← readArg slots (.reg 1)) == 42 do throw "wrong shared literal"
+    let inputs := #[some (Value.record [.record [.octet 3,.word 8]]),some (.record [.octet 5,.word 2])]
+    for allowed in [true,false] do
+      let (ok,slots,_) ← run jobs "pair" inputs {} allowed schedule
+      unless ok == allowed && (slots[0]! matches some (.record [.record [.octet 3,.word 8]])) &&
+          (slots[1]! matches some (.record [.octet 5,.word 2])) do throw "an opaque input changed hands"
     let row (key : UInt64) := Value.record [.record [.octet 17],.word key]
     for i in [0,1] do
       let inputs := #[some (Value.reference (row 7)), some (.slice #[row 19] 0 1), word i, none]

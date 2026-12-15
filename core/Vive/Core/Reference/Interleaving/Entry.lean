@@ -19,8 +19,8 @@ inductive Route (p : Checked) : (Nat → Bool → Shapes → Prop) → CheckedPr
       (plain : callee.decl.nativeLeaf.isSome = false) (cut : Capabilities.callCut q pc callee.decl = plainCut)
       (projected : ws.isEmpty = false → Windowed q.decl a callee.decl xs ws)
       (failure : (!ws.isEmpty) = true → Route p done q frame n a)
-      (known : initialized callee (callShapes frame a callee.decl xs ws))
-      (child : Route p returned callee (nextFrame frame ws) 0 (locals callee (callShapes frame a callee.decl xs ws)))
+      (known : initialized p callee (callShapes frame a callee.decl xs ws))
+      (child : Route p returned callee (nextFrame frame ws) 0 (locals p callee (callShapes frame a callee.decl xs ws)))
       (resume : ∀ fresh ok b, returned fresh ok b → Route p done q fresh (if ok then y else n) (resumed a xs ws b)) :
       Route p done q frame pc a
 
@@ -45,7 +45,7 @@ private theorem Before.advance
   exact .go step rfl (next bs)
 
 private theorem Route.reaches (r : Route p done q frame pc a) (size : frame = o.length)
-    (fit : Fit o a slots) (safe : Frames.valid o w.memory)
+    (fit : Fit o a slots) (safe : Frames.valid o w.memory) (pool : Pool p o)
     (base : ∀ {last ok row out bs v fresh}, o <+: fresh → q.code[last]? = some (.ret ok) → done fresh.length ok row →
       Fit fresh row out → Frames.valid fresh v.memory → Before p cfg policy ⟨⟨q,last,out⟩,stack,noGrants,bs,saved⟩ v) :
     Before p cfg policy ⟨⟨q,pc,slots⟩,stack,noGrants,banks,saved⟩ w := by
@@ -59,24 +59,25 @@ private theorem Route.reaches (r : Route p done q frame pc a) (size : frame = o.
     · rfl
   | finish site ok => exact base List.prefix_rfl site (size ▸ ok) fit safe
   | jump site _ ih =>
-    apply Before.go (v := w) _ rfl (ih (banks := banks) (saved := saved) size fit safe base)
+    apply Before.go (v := w) _ rfl (ih (banks := banks) (saved := saved) size fit safe pool base)
     simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site]
   | op site rule _ _ no ih =>
     rcases rule.sound (policy := policy) (mem := w.memory) (Shape.models _) fit with ⟨s,ok,typed⟩ | ⟨can,bad⟩
-    · exact Before.advance (CallTree.runs rule.serial site ok) fun _ => ih size typed safe base
-    · exact Before.advance (CallTree.runs rule.serial site bad) fun _ => no can size fit safe base
+    · exact Before.advance (CallTree.runs rule.serial site ok) fun _ => ih size typed safe pool base
+    · exact Before.advance (CallTree.runs rule.serial site bad) fun _ => no can size fit safe pool base
   | call site found plain cut projected _ known _ _ no enter resume =>
     cases size
     rcases callSetup fit safe projected with refused|⟨args,parents,take,shape,rights⟩
-    · exact .go (rejectedCall site refused) rfl (no (refusedWindow refused) rfl fit safe base)
+    · exact .go (rejectedCall site refused) rfl (no (refusedWindow refused) rfl fit safe pool base)
     obtain ⟨_,_,ran,unchanged⟩ := enterCall (cfg := cfg) (policy := policy) (w := w)
       (stack := stack) (banks := banks) (saved := saved) site take found plain cut
-    refine .go ran unchanged (enter issued_length.symm (shape.enter known) (unchanged.symm ▸ rights) ?_)
+    refine .go ran unchanged (enter issued_length.symm (shape.enter known (pool.grow issued_grows) found)
+      (unchanged.symm ▸ rights) (pool.grow issued_grows) ?_)
     intro last ok row out bs v fresh more stop returned typed valid
     have extended := issued_grows.trans more
     have published := (fit.grow extended).resume typed take
     exact Before.advance (ordinaryReturn stop parents) fun _ =>
-      resume _ ok row returned rfl published valid (fun next => base (extended.trans next))
+      resume _ ok row returned rfl published valid (pool.grow extended) (fun next => base (extended.trans next))
 
 private structure Arrival where
   frame : Nat
@@ -133,13 +134,13 @@ private def route (steps : Nat) (exit : Scope σ p q done)
           | .ok callee =>
             let child := callShapes frame row callee.decl xs ws
             if valid : callee.decl.nativeLeaf.isSome = false ∧ Capabilities.callCut q pc callee.decl = plainCut ∧
-                initialized callee child = true then
+                initialized p callee child = true then
               if loans : ws.isEmpty = false → Windowed q.decl row callee.decl xs ws then
                 let rejected ← failure n (!ws.isEmpty)
                 let returned ← Scope.open exit.workers callee
                   (fun fresh ok out => Route p done q fresh (if ok then y else n) (resumed row xs ws out))
                   (fun _ fresh ok out => route rest exit fresh (if ok then y else n) (resumed row xs ws out))
-                let next ← route rest returned (nextFrame frame ws) 0 (locals callee child)
+                let next ← route rest returned (nextFrame frame ws) 0 (locals p callee child)
                 return ⟨.call site found valid.1 valid.2.1 loans rejected.down valid.2.2 next.down (fun _ _ _ path => path)⟩
               throw (error "window arguments lack a backed, exclusive origin")
             throw (error "entry calls a foreign, granted or initialized frame before dispatch")
@@ -153,36 +154,43 @@ private def route (steps : Nat) (exit : Scope σ p q done)
   if share then exit.seen.modify (·.insert key ready)
   return ready
 
-structure Certificate (p : Checked) (entry : String) where
+/-- Entry setup and projected execution start with the same named
+    body, live arguments and initialized local holders. -/
+structure Caller (p : Checked) (entry : String) where
   proc : CheckedProc
   found : Machine.findProc p entry = .ok proc
   args : Shapes
-  shape : signature p proc.decl = some args
-  known : initialized proc args = true
+  shape : signature p proc.decl = args
+  known : initialized p proc args = true
   free : proc.decl.capabilities.entry.used = false
-  path : Route p (fun _ ok _ => ok = false) proc 1 0 (locals proc args)
 
-/-- An acyclic route through direct calls visits at most all the
-    instructions of the graph before refusal or first dispatch. -/
-def certifyWith (workers : WorkerCache p) (name : String) : Except Failure (Certificate p name) := do
+def caller (p : Checked) (name : String) : Except Failure (Caller p name) := do
   let error := Certification.Failure.mk name none
   match found : Machine.findProc p name with
   | .error why => throw (error why)
   | .ok q =>
     if q.decl.nativeLeaf.isSome || q.decl.isMethod then throw (error "no concrete caller body")
     if free : q.decl.capabilities.entry.used = false then
-      match shape : signature p q.decl with
-      | none => throw (error "caller input type outside the dispatch setup proof")
-      | some args =>
-        if known : initialized q args then
-          let steps := (p.procs.map (·.code.size)).sum
-          let path ← runST fun σ => ExceptT.run do
-            let finish ← Scope.open (σ := σ) workers q (fun _ ok _ => ok = false) fun pos _ ok _ =>
-              if early : ok = false then pure ⟨early⟩ else throw ⟨name,some pos,"entry succeeds before dispatch"⟩
-            route steps finish 1 0 (locals q args)
-          return ⟨q,found,args,shape,known,free,path.down⟩
-        throw (error "unsupported byte local before dispatch")
+      let args := signature p q.decl
+      if known : initialized p q args then
+        return ⟨q,found,args,rfl,known,free⟩
+      throw (error "unsupported byte local before dispatch")
     throw (error "caller starts with protocol grants")
+
+structure Certificate (p : Checked) (entry : String) extends Caller p entry where
+  path : Route p (fun _ ok _ => ok = false) proc 1 0 (locals p proc args)
+
+/-- An acyclic route through direct calls visits at most all the
+    instructions of the graph before refusal or first dispatch. -/
+def certifyWith (workers : WorkerCache p) (name : String) : Except Failure (Certificate p name) := do
+  let c ← caller p name
+  let q := c.proc
+  let steps := p.procs.foldl (fun n f => n + f.code.size) 0
+  let path ← runST fun σ => ExceptT.run do
+    let finish ← Scope.open (σ := σ) workers q (fun _ ok _ => ok = false) fun pos _ ok _ =>
+      if early : ok = false then pure ⟨early⟩ else throw ⟨name,some pos,"entry succeeds before dispatch"⟩
+    route steps finish 1 0 (locals p q c.args)
+  return ⟨c,path.down⟩
 
 def certify (p : Checked) (name : String) : Except Failure (Certificate p name) :=
   certifyWith {} name
@@ -199,10 +207,10 @@ theorem reaches (c : Certificate p name) (args : Arguments p c.proc.decl slots w
     Before p cfg policy
       {frame := Machine.frame c.proc slots, held := (Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model).initial 17,banks}
       w := by
-  obtain ⟨_,e,fit,safe⟩ := args
-  cases Option.some.inj (e.symm.trans c.shape)
+  obtain ⟨fit,safe⟩ := args
+  rw [c.shape] at fit
   rw [ungranted _ c.free]
-  apply c.path.reaches rfl (fit.enter c.known) safe.first
+  apply c.path.reaches rfl (fit.enter c.known Pool.entry c.found) safe.first Pool.entry
   intro pc ok row out bs v fresh more site refused _ _
   cases refused
   refine .declined (slots := out) (banks := bs) ?_

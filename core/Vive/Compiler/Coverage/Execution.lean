@@ -247,6 +247,15 @@ private def workerProgress (graph : Checked) (root : String) (checks : EntryChec
         (if a.linear.isOk then "linear" else if a.scoped.isOk then "scoped" else "destinations") a.report
     | _, _ => gap
 
+private def callerNeeds (c : Reference.Interleaving.Entry.Caller graph root) : List String :=
+  let literals := if graph.byteData.isEmpty || !Reference.Interleaving.Entry.anyLiteral graph (fun _ => true) then [] else
+    ["Byte literals in the checked bodies have valid backing outside every writable input range"]
+  let values := if c.args.any (· matches .opaque | .boxed) then
+    "Opaque inputs are live and have no top-level byte descriptor. Each opaque single-field product wraps one value" :: literals
+    else literals
+  if graph.methods.isEmpty then values else
+    "The scheduler uses the named bodies in this declaration graph. Other method bindings require a selected graph" :: values
+
 private def parallelExecution (graph : Checked) (root : String) (scheduled : Bool) (checks : EntryChecks graph root) : Value :=
   let assumptions := ["Typed, backed entry values and exclusive writable ranges", "The modeled scheduler and its primitive contracts"]
   match Reference.Interleaving.Execution.certify graph root with
@@ -257,11 +266,12 @@ private def parallelExecution (graph : Checked) (root : String) (scheduled : Boo
        "Nested or recursive dispatch preserves the split at every live node. Both ordinary exits satisfy the entry obligations"]
       assumptions
   | .error e =>
-    if scheduled && (Reference.Interleaving.Projected.certify? graph root).isSome then
-      proved ["Vive.Core.Reference.Interleaving.Projected.prefixes","Vive.Core.Reference.Interleaving.Projected.execute"]
+    match if scheduled then Reference.Interleaving.Projected.certify? graph root else none with
+    | some c => proved ["Vive.Core.Reference.Interleaving.Projected.prefixes","Vive.Core.Reference.Interleaving.Projected.execute"]
         ["A windowed entry preserves caller descriptors and confines nested worker writes to authorized byte ranges",
-         "Either ordinary return satisfies the entry contract, including preflight and launch refusal"] assumptions
-    else workerProgress graph root checks (unsupported graph e.procedure e.pc e.reason)
+         "Either ordinary return satisfies the entry contract, including preflight and launch refusal"]
+        (assumptions ++ callerNeeds c.toCaller)
+    | none => workerProgress graph root checks (unsupported graph e.procedure e.pc e.reason)
 
 /-- A worker prefix starts at a dispatch, not at the export's first
     instruction. Include the actual site, even in a specialized helper. -/
@@ -299,12 +309,12 @@ private def interleavings (graph : Checked) (root : String) (checks : EntryCheck
   let .object fields := result | unreachable!
   let setup := match Reference.Interleaving.Entry.certifyWith workers root with
     | .error e => unsupported graph e.procedure e.pc e.reason
-    | .ok _ => proved ["Vive.Core.Reference.Interleaving.Entry.reaches"]
+    | .ok c => proved ["Vive.Core.Reference.Interleaving.Entry.reaches"]
         ["The actual entry either refuses before launch or reaches its first dispatch with all worker preconditions",
          "Window preflight preserves the backing and separation of writable captures",
          "Every finite schedule from that dispatch preserves the two worker inventories through the join"]
-        ["Well-typed values and declared occupancy at the named entry",
-         "Input views are backed over their full byte extents and exclusive when writable"]
+        (["Well-typed values and declared occupancy at the named entry",
+         "Input views are backed over their full byte extents and exclusive when writable"] ++ callerNeeds c.toCaller)
   let scheduled := checks.frame >>= fun _ => Reference.Interleaving.Schedule.check graph
   let result := match scheduled with
     | .error e => unsupported graph e.procedure e.pc e.reason

@@ -110,7 +110,7 @@ private def projected (q : CheckedProc) : List (List Nat) :=
 
 def projections (qs : List CheckedProc) := (qs.flatMap projected).eraseDups
 
-private def singleField? (records : List Record) : Ty → Option Ty
+def singleField? (records : List Record) : Ty → Option Ty
   | .array 1 t => some t
   | .named name ps => do
     let r ← records.find? (·.name == name)
@@ -154,9 +154,7 @@ def selectedFields (records : List Record) (paths : Thunk (List (List Nat))) (t 
 
 def kind (records : List Record) (worker : Proc) (paths : Thunk (List (List Nat))) (ty : Ty) (i : Nat) : Cell :=
   match ty with
-  | .bytes => .bytes i false 1
-  | .mutbytes => .bytes i true 1
-  | .packedBytes w _ => .bytes i w 1
+  | .bytes | .mutbytes | .packedBytes .. => .bytes i ty.isExclusiveView 1
   | .view w t => .bytes i w (objectWidth records t)
   | .span => .words i .span
   | .owner => .words i .owner
@@ -313,51 +311,50 @@ theorem Realizes.incoming (ready : Realizes args (inputs p q) args)
   · contradiction
 
 namespace Copies
-variable {α : Type} [Inhabited α] (copy : α → Option α)
+variable {α : Type} [Inhabited α] (copy : α → Option α) (literal : ByteLiteral → Option α)
 
-private def initial (empty : α) (a : Array α) (slot : Slot) :=
-  match slot.byteSource with
-  | some (.input i) => (copy a[i]!).getD empty
-  | _ => empty
+@[inline] private def source (a : Array α) : ByteSource → Option α
+  | .input i => copy a[i]!
+  | .literal b => literal b
 
 @[inline] def known (q : CheckedProc) (a : Array α) := q.decl.locals.all fun slot =>
-  match slot.byteSource with
-  | some (.input i) => (copy a[i]!).isSome
-  | none => true
-  | some (.literal _) => false
+  slot.byteSource.all (fun src => (source copy literal a src).isSome)
 
 @[inline] def locals (empty : α) (q : CheckedProc) (a : Array α) :=
-  a ++ q.decl.locals.toArray.map (initial copy empty a)
+  a ++ q.decl.locals.toArray.map fun slot => (slot.byteSource.bind (source copy literal a)).getD empty
 
 theorem enter {rel : α → Option Value → Prop} (h : SlotRelation rel a s)
-    (allowed : known copy q a) (vacant : rel blank none)
+    (allowed : known copy literal q a) (vacant : rel blank none)
+    (backed : ∀ slot ∈ q.decl.locals, ∀ b dst, slot.byteLiteral = some b →
+      literal b = some dst → rel dst (initialView #[] (.literal b)))
     (kept : ∀ c v dst, rel c v → copy c = some dst → rel dst (v.filter Value.isView)) :
-    SlotRelation rel (locals copy blank q a) (entrySlots q s) := by
-  apply SlotRelation.enter h q (initial copy blank a)
+    SlotRelation rel (locals copy literal blank q a) (entrySlots q s) := by
+  apply SlotRelation.enter h q
   intro kind member
   have valid := List.all_eq_true.mp allowed kind member
-  unfold initial initialLocal
+  unfold initialLocal
   cases src : kind.byteSource with
   | none => exact vacant
-  | some source =>
-    cases source with
-    | literal _ => simp_all
+  | some x =>
+    simp only [src,Option.all_some] at valid
+    obtain ⟨dst,hit⟩ := Option.isSome_iff_exists.mp valid
+    change rel ((source copy literal a x).getD blank) (initialView s x)
+    rw [hit]
+    cases x with
+    | literal lit => exact backed kind member lit dst (by simp [Slot.byteLiteral,src]) hit
     | input j =>
-      simp only [src] at valid
-      obtain ⟨dst,hit⟩ := Option.isSome_iff_exists.mp valid
-      change rel ((copy a[j]!).getD blank) (initialView s (.input j))
-      rw [hit,initialView,←CallInventory.value_eq_join]
+      rw [initialView,←CallInventory.value_eq_join]
       exact kept _ _ dst (h.slot j) hit
 
 end Copies
 
 /-- A view copied at entry does not duplicate its input token. -/
-abbrev knownLocals := Copies.known Cell.capture?
-abbrev withLocals := Copies.locals Cell.capture? .empty
+abbrev knownLocals := Copies.known Cell.capture? (fun _ => none)
+abbrev withLocals := Copies.locals Cell.capture? (fun _ => none) .empty
 
 theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
     Realizes args (withLocals q a) (entrySlots q s) := by
-  apply Copies.enter Cell.capture? (blank := .empty) h valid rfl
+  apply Copies.enter Cell.capture? (fun _ => none) (blank := .empty) h valid rfl (by simp)
   intro c v dst held copy
   cases c <;> try contradiction
   case localSpan =>
