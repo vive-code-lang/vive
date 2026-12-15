@@ -1157,7 +1157,7 @@ private def namesHelper (call : NestedUse) (name column : String) :=
 private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (links : Thunk Links)
     (inputs : Thunk Keys) (loops : List Frame.Family)
     (words : Thunk (List (Array String))) (requirements : List (Array String) → List (List String))
-    (call? : Option NestedUse) (members : List Operand := []) : Array ColumnPath := Id.run do
+    (call? : Option NestedUse) (members : List String := []) : Array ColumnPath := Id.run do
   let role := Frame.Family.roleKey
   let composed := fun (k : String) => k.contains '{' && !Frame.Family.bracedName k
   -- Worker columns keep their written names. A caller can also
@@ -1200,8 +1200,8 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
       let caller := fun k => syntax_.contains k && role k == root && varies k
       -- Interpolation can remove protection from a forwarded name.
       -- The helper can then read another spelling of the same column.
-      if members.any (fun m => role m.text == root &&
-          (m.text.front == '`' && column != m.text || !groups.isEmpty &&
+      if members.any (fun m => role m == root &&
+          (m.front == '`' && column != m || !groups.isEmpty &&
            syntax_.keys.any (fun k => caller k && k.contains '`'))) then
         varying := addColumn varying {column,operand := marker root,depth? := some outer.length}
       if !groups.isEmpty && syntax_.keys.any caller then
@@ -1410,7 +1410,7 @@ private def callInputs (available : Links) (args : List Operand) (supply : Strin
 private structure SpellingSlots where
   members : List Operand := []
   columns : List Operand := []
-  alternatives : List Operand := []
+  alternatives : List String := []
 
 /-- A helper can use one argument as a whole member or as the
     start of a longer name. Read those choices from the operand's row. -/
@@ -1435,14 +1435,17 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     let supplied := (input? known n).isSome
     if f.statements && f.parameters.any (fun a => !a.input.captured && role a.key == key) then
       let related := names.filter (fun col => role col == key)
-      -- A caller can bind the marked slot while a bare argument
-      -- keeps its lexical name. A single private spelling stays fixed.
-      if !supplied && n == key && related.contains n &&
-          related.all (fun k => k == n || k.front == '{' && k != marker n && !known.contains k) then continue
+      if !supplied && n == key then
+        -- Matching the input's own column already varies this bare
+        -- argument between its lexical name and the selected cell.
+        if related.length == 1 && related.any known.contains then continue
+        -- An unrelated protected slot leaves a private name fixed.
+        if related.contains n &&
+            related.all (fun k => k == n || k.front == '{' && k != marker n && !known.contains k) then continue
       if related.length > 1 && related.any (· != key) ||
           !supplied && n.front != '{' && related.any (·.front == '{') then
         members := members.push {p with text := marker key}
-        alternatives := {p with text := n} :: alternatives
+        unless alternatives.contains n do alternatives := n :: alternatives
         continue
     let value := (argument? known n).elim key (·.text)
     let alias? := names.find? fun k =>
@@ -1462,13 +1465,34 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
       some {word with text := k,key := k}
   return {members := members.toList,columns,alternatives}
 
+private abbrev MemberPath := List (String × Option String)
+
+/-- Each forwarded member can use its raw argument. A bare and a
+    protected column in one tuple can also leave that member lexical.
+    Combine choices only for inputs the helper reads together. -/
+private def memberPaths (alternatives : List String) (loops : List Frame.Family)
+    (known : Captured) (joint : Thunk (List (List String))) : Array (Bool × MemberPath) := Id.run do
+  let mut paths : Array (Bool × MemberPath) := #[(true,[])]
+  for name in alternatives do
+    let root := Frame.Family.roleKey name
+    let compatible := paths.filter fun (_,path) => path.isEmpty || joint.get.any fun group =>
+      group.contains root && path.all (fun p => group.contains (Frame.Family.roleKey p.1))
+    let lexical := name.front != '{' && !known.contains name &&
+      loops.any (fun l => l.names.contains root && l.names.contains ("`" ++ root ++ "`"))
+    for text? in (if lexical then #[none,some root] else #[none]) do
+      paths := paths ++ compatible.map (fun (_,path) => (false,(name,text?) :: path))
+  return paths
+
 /-- Read an interpolated slot and any completed name that can bind to
     the selected column. Their spellings come from the same row. -/
 private def rowSpelling (site : Origin) (args : List Operand) (known : Captured) (links : Thunk Links)
-    (open_ : Bool) (members columns : List Operand) (p : Operand) : Option Spelling :=
+    (open_ : Bool) (path : MemberPath) (members columns : List Operand) (p : Operand) : Option Spelling :=
   let raw := (args.find? (·.key == p.key)).elim p.text operandText
-  let whole? := members.findSome? fun m =>
-    if m.key == p.key && m.text != p.text && !m.text.contains '{' then some m.text else none
+  let whole? := members.findSome? fun m => do
+    guard (m.key == p.key)
+    let text ← (path.find? (·.1 == raw)).elim (some m.text) (·.2)
+    guard (text != p.text && !text.contains '{')
+    return text
   let openPart := open_ && p.text != raw && (input? links.get raw).any (·.argument)
   let late := columns.filterMap fun col => do
     guard (col.key != Frame.Family.roleKey raw && col.key != col.text)
@@ -1480,7 +1504,7 @@ private def rowSpelling (site : Origin) (args : List Operand) (known : Captured)
     let value := (argument? known raw).elim raw (·.text)
     guard (if openPart then col.text == p.text else name != value && name.startsWith value)
     return (some name,selected)
-  if late.isEmpty && whole?.isNone then none else some {whole?,late,openPart}
+  if late.isEmpty && whole?.isNone then none else some {whole?,late,openPart := openPart && !late.isEmpty}
 
 private def inputBindings (f : Frame.DeclarationFamily) (b : Review) (passed : Captured)
     (links : Thunk Links) (known : Thunk Captured) (closed : Bool) :=
@@ -2308,13 +2332,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
           (Thunk.mk fun _ => relevantNames f loops call)
           (fun words => jointInputs b templates available.get call words) (some call) alternatives else #[[]]
         let declared := local_
-        -- A tuple with both protected and bare columns can leave
-        -- the forwarded name bound to its lexical declaration.
-        let lexicalMembers := alternatives.filterMap fun m =>
-          let root := Frame.Family.roleKey m.text
-          if m.text.front != '{' && !declared.contains m.text &&
-              loops.any (fun l => l.names.contains root && l.names.contains ("`" ++ root ++ "`")) then
-            some {m with text := root} else none
+        let spellingPaths := memberPaths alternatives loops declared (Thunk.mk fun _ =>
+          jointInputs b templates available.get target (target.operands.map fun a => #[operandText a]))
         -- A caller can match either the component or the assembled name.
         let both := !columns.isEmpty && (columns.any (fun c => (route.get[c.key]?).any (·.argument)) ||
           target.operands.any (fun p => !omitted p && !p.input.captured && (input? route.get (operandText p)).any (·.argument)))
@@ -2322,6 +2341,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let name? := if target.varies then some target.name else none
         let siblings := if g.assembly then selected.catalogs f.body.size true
           else if fields?.isNone || outer?.isSome then [] else selected.catalogs j
+        -- Fixed collections keep the same input scope. Several names
+        -- can select the same rows in that scope.
+        let fixed := !alternatives.isEmpty && loops.all (fun l => l.argument?.isNone && !l.rows.isEmpty)
+        let mut provided : Std.HashSet (Array (List String) × Option (List Actual)) := {}
         for pairs in choices_ do
           let use? := pairedSlots f local_ loops slots? pairs
           let (local_,rows) := operandRows local_ loops all use?
@@ -2344,18 +2367,19 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               (fixedArgument b f.definitionId keys true · ·) (fun _ => (false,[])) (fun _ _ => [])
             some ((fixedInputs g b args true,inputs),ids)
           else none
-          let spellings : Array (Bool × List Operand) := if both && !pairs.isEmpty || !alternatives.isEmpty then
-            #[(true,[]),(false,[])] else #[(true,[])]
-          let spellings := if lexicalMembers.isEmpty then spellings else spellings.push (false,lexicalMembers)
-          for (joined,literal) in spellings do
+          if fixed then
+            let frame := (rows.map (fun r => r.map (·.text)),before?.map Prod.snd)
+            if provided.contains frame then continue
+            provided := provided.insert frame
+          let spellings := if both && alternatives.isEmpty && !pairs.isEmpty then
+            spellingPaths.push (false,[]) else spellingPaths
+          for (joined,path) in spellings do
             for batch in rows do
               let (operands,hints) := if columns.isEmpty && members.isEmpty then (batch,[]) else
                 (batch.take target.operands.length,batch.drop target.operands.length)
               let spelled := if hints.isEmpty then fun _ => none else
-                let values := hints.take members.length
-                let values := if joined || alternatives.isEmpty then values else
-                  literal ++ values.filter fun m => !alternatives.any (·.key == m.key)
-                rowSpelling f.definitionId target.operands declared route joined values (hints.drop members.length)
+                rowSpelling f.definitionId target.operands declared route joined path
+                  (hints.take members.length) (hints.drop members.length)
               let (supplied,links,actuals) := callInputs (if g.assembly then lexical.get else links.get)
                 operands supply read (layoutTypes b f loops (.pure local_)) spelled
               -- Each sequence has the helper's declared arity.

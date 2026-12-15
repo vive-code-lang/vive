@@ -4481,6 +4481,9 @@ If the family passes an overridable label, check the other members too.
 For `expand Member(Ink_{shade})`, a key such as `book=Ink_B::Red`
 identifies a caller’s choice. The fragment can also read its own
 `Ink_B::Red`. Compare both prices.
+A default that reads `{book}::{item}` can pair a lexical catalog
+with a selected label, or the reverse. Each price appears in the
+corresponding expansion’s `constants`.
 Signatures, typed fragment inputs, generated headers, captured roles,
 aliases and visible fields can refer to types with no exported spelling.
 `referencedTypes` reports each accessible shape under its checked identity.

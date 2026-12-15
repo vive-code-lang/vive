@@ -640,6 +640,9 @@ For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default
 `word({key}.bit_width)` reads the lexical `T` if the caller
 omits `{T}` and `Right` if the caller passes `T`.
+A single default such as `word({book}::{item})` can use a lexical
+catalog with a selected label, or a selected catalog with a lexical
+label. The review includes the prices for those combinations.
 The report can include choices that no single call uses together.
 An ordinary statement expands its fragment calls before binding its
 iteration columns. A declaration row around a generated worker can

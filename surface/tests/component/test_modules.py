@@ -996,6 +996,36 @@ fragment Give(place dst,syntax key,n:word=word({key}.bit_width))
                 result = request('run', path='app.vive', source=app + call, files={'lib.vive': source}, entry='run')
                 self.assertEqual(result['observation']['result'], want)
 
+    def test_review_combines_lexical_and_selected_catalog_members(self):
+        header = """codes Book = Item=1 Mail=2
+codes Fees = Item=3 Mail=4
+fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
+  dst = n
+"""
+        pairs = """pub fragment Read(place dst,syntax Book=Base,syntax Item=Label)
+  static for (Book,`Book`) in [(Base,Fees)]
+    static for (Item,`Item`) in [(Label,Mail)]
+      expand Give(dst,`Book`,`Item`)
+"""
+        single = """pub fragment Read(place dst,syntax Book=Base,syntax `Item`=Label)
+  static for {Book} in [Fees]
+    static for `Item` in [Mail]
+      expand Give(dst,`Book`,Item)
+"""
+        app = 'import lib (Read)\npub fn run() -> dst:word\n'
+        for body, call, before, after in [
+            (pairs, '  static for {`Book`} in [Base]\n    expand Read(dst,{`Book`})', 'Mail=2', 'Mail=7'),
+            (pairs, '  static for {`Item`} in [Label]\n    expand Read(dst,..,{`Item`})', 'Item=3', 'Item=7'),
+            (single, '  expand Read(dst)', 'Item=1', 'Item=7'),
+        ]:
+            lib = header + body
+            report = request('api', path='lib.vive', source=lib)
+            source = lib.replace(before, after)
+            value = request('run', path='app.vive', source=app + call, files={'lib.vive': source}, entry='run')
+            self.assertEqual(value['observation']['result'], 7)
+            changed = request('api', path='lib.vive', source=source)
+            self.assertNotEqual(report['fingerprint'], changed['fingerprint'])
+
     def test_review_keeps_columns_that_are_distinct_after_substitution(self):
         for row, term, aliases, result in [
             ('(T,`T`) in [(Left,Right)]', 'T.bit_width + `T`.bit_width', {'Left', 'Right'}, 24),
