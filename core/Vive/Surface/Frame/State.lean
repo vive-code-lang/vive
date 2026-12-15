@@ -37,7 +37,7 @@ structure ObservedBody where
   lines : Array Source.Line
   matchGuards : Std.HashMap Nat (Array Source.Line)
   expressions : Observed
-  tickets : List String
+  tasks : List Source.TaskObservation
 
 structure ObservedFrame extends Observed where
   workers : Std.HashMap String ObservedBody := {}
@@ -205,7 +205,7 @@ structure State extends State.Procedure, State.Control, State.Scope, State.Worke
 def State.locals (s : State) := s.localSlots.map Prod.snd
 
 def State.observedBody (s : State) (o : ObservedFrame) : ObservedBody :=
-  ⟨s.locals,s.lines,s.matchGuards,o.toObserved,s.observations.values.map (·.ticket)⟩
+  ⟨s.locals,s.lines,s.matchGuards,o.toObserved,s.observations.values⟩
 
 abbrev Compile := Pass State
 

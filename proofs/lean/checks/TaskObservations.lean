@@ -20,11 +20,32 @@ run_cmd
     let table ← IO.ofExcept (Framed.TaskDuty.inventory cert)
     unless (table.val.map (·.bindings.length)).sum == count do throwError "missing scoped observation"
 
-/- Disposal is legal for an ordinary empty product. It cannot witness
-    consumption of an observation on the branch that skipped unpack. -/
+/- One branch drops a ticket and overwrites a returned value held by
+   the remaining ticket. The other returned value is still valid. -/
 run_cmd
-  let text := "record Ticket\npub fn run(n:word)\n  let t:Ticket\n  pack t\n  if n == 0\n    unpack t\n  else\n    drop t\n"
+  let text := "record Ticket
+fn split(n:word) -> a b:word
+  return n,n
+pub fn run(n:word):word
+  let a b skipped:Ticket
+  invoke split(n,saved,bonus)?
+  pack a
+  pack b
+  if false
+    pack skipped
+    unpack skipped
+  if n == 0
+    unpack a
+  else
+    drop a
+    saved = 5
+  unpack b
+  return saved +% bonus"
   let graph ← IO.ofExcept (Compiler.fromFiles {texts := [("manual.vive",text)]})
   let q ← IO.ofExcept (graph.procedure "run")
-  let some slot := Framed.TaskDuty.place q "t" | throwError "missing ticket"
-  if (Framed.TaskDuty.certify slot graph q).isOk then throwError "accepted disposal as observation"
+  for (ticket,results,valid) in [("skipped",[],true),("a",[],false),("b",["saved"],false),("b",["bonus"],true)] do
+    let some row := Framed.TaskDuty.place q q ⟨ticket,results⟩ | throwError "missing ticket or payload"
+    unless (Framed.TaskDuty.certify row graph q).isOk == valid do
+      throwError "unexpected observation for {ticket} with {results}"
+    if ticket == "b" && (Framed.TaskDuty.certify {row with sender := some "run"} graph q).isOk then
+      throwError "accepted a ticket without a matching dispatcher reply"
