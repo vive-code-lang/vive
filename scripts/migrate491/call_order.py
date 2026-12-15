@@ -1,4 +1,5 @@
 """Preserve draft late reads and locally handled selection failures."""
+from dataclasses import dataclass
 import re
 
 from .edits import indent, source_lines, split_tokens
@@ -48,7 +49,54 @@ def _expanded(args, forwards):
     return written
 
 
-def _rewrite(src, offset, event, args, suffix, names, receiver):
+@dataclass
+class _TestFrame:
+    calls: list
+    copy_order: dict | None = None
+
+    def label(self, src, offset, name, names):
+        if not any(rows for _, rows, _ in self.calls):
+            return name
+        # A static loop emits each copy in the same procedure's label scope.
+        from .numbers import instance_arguments, observed_instance
+        ids, ordinal = {}, 0
+        for site, rows, _ in self.calls:
+            _, use = observed_instance(src, *site, rows=rows)
+            if use in ids:
+                continue
+            while (label := f"{name}_{ordinal}") in names:
+                ordinal += 1
+            names.add(label)
+            ids[use] = {str(ordinal)}
+        request = {offset: (offset, "selected_operand", ids)}
+        index = instance_arguments(src, request, unused="_").get(offset)
+        return f"{name}_{{{index}}}" if index else name
+
+
+def _test_frames(src, events):
+    """Keep repeated selection failures and receiver reads in their own rows."""
+    tests = {i: [] for i, rule, order in events if rule is _residents or order["tested"]}
+    if not tests:
+        return {}
+    for at, (site, (rows, _, _, order)) in src.trace("worker_access"):
+        if at in tests:
+            tests[at].append((site, rows, order))
+    frames = {i: _TestFrame(calls) for i, calls in tests.items() if len(calls) > 1}
+    for at, frame in frames.items():
+        if at not in src.physical_receivers:
+            continue
+        orders = [order for _, _, order in frame.calls]
+        if not all(e and e["tested"] for e in orders):
+            continue
+        kinds = {e["inputs"][0][0]: e for e in orders}
+        if "place" in kinds and kinds.keys() <= {"place", "field", "snapshot"}:
+            copy = kinds.get("snapshot", kinds.get("field"))
+            if copy and all(e["late"] == copy["late"] and e["inputs"][1:] == copy["inputs"][1:] for e in orders):
+                frame.copy_order = copy
+    return frames
+
+
+def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
     fields = event["inputs"]
     last_copy = max((i + 1 for i, (kind, _) in enumerate(fields) if kind == "snapshot"), default=0)
     computed = event["late"] or last_copy > 0 or any(kind in ("value", "selected") for kind, _ in fields)
@@ -152,10 +200,10 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
     if not event["late"] and not last_copy and not checks:
         return
     valid = [" && ".join(dict.fromkeys(checks))] if checks else []
-    _stage(src, offset, suffix, steps, moves, valid, names)
+    _stage(src, offset, suffix, steps, moves, valid, names, frame, computed)
 
 
-def _residents(src, offset, event, args, suffix, names, _receiver):
+def _residents(src, offset, event, args, suffix, names, _receiver, frame):
     simple, rows = event
     if not simple:
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
@@ -187,10 +235,10 @@ def _residents(src, offset, event, args, suffix, names, _receiver):
         operands = operands.replace(selection, "_")
     if not re.fullmatch(r"[\w.,:]+", operands):
         raise ValueError("evaluate the arguments before checking the selected resident")
-    _stage(src, offset, suffix, [], [], checks, names)
+    _stage(src, offset, suffix, [], [], checks, names, frame)
 
 
-def _stage(src, offset, suffix, steps, moves, checks, names):
+def _stage(src, offset, suffix, steps, moves, checks, names, frame=None, computed=False):
     line, _ = src.position(offset)
     start = src.offset(line)
     prefix = src.text[start:offset].strip()
@@ -210,6 +258,8 @@ def _stage(src, offset, suffix, steps, moves, checks, names):
                 if code == margin + "else":
                     # Enter the same refusal arm before or after the call.
                     handler = fresh(names, "unavailable")
+                    if frame:
+                        handler = frame.label(src, offset, handler, names)
                     end = stop + len(row.rstrip("\n"))
                     src.replace(end, end, "\n" + margin + "  " + handler + ":")
                 elif code.startswith(margin + "else "):
@@ -228,15 +278,20 @@ def _stage(src, offset, suffix, steps, moves, checks, names):
 
     # Render inside enclosing rewrites, such as a method expanded to a direct call.
     lifted = {}
+    live = None
     for a, b, value in moves:
         def move(render, span=(a, b), name=value):
             lifted[span] = render(*span)
-            return name
+            return lifted[span] if name == live else name
         src.replace(a, b, move, order=-1)
 
-    def replacement(render):
+    def replacement(render, snapshot=True):
+        nonlocal live
+        # An editing worker still needs the original field at input zero.
+        live = None if snapshot else moves[0][2]
         body = render(start, stop)
-        before = [margin + text + lifted.get((a, b), "") for text, a, b in steps]
+        prefix_steps = steps if snapshot else steps[1:]
+        before = [margin + text + lifted.get((a, b), "") for text, a, b in prefix_steps]
         if loop:
             for check in checks:
                 condition = check if check.startswith("try ") else f"({check})"
@@ -253,7 +308,14 @@ def _stage(src, offset, suffix, steps, moves, checks, names):
                 before.append(margin + guard + " else " + handler)
         return "\n".join([*before, body])
 
-    src.replace(start, stop, replacement)
+    if computed and frame and frame.copy_order:
+        span = start + len(margin), stop
+        uses = [(src, site, rows, "0" if e["inputs"][0][0] == "place" else "1") for site, rows, e in frame.calls]
+        src.bound_names[span] = [("receiver_mode", uses)]
+        src.frame_variants[span] = line
+        src.receiver_variants[span] = lambda render, n: replacement(render, n).removeprefix(margin)
+    else:
+        src.replace(start, stop, replacement)
 
 
 def rewrite(src):
@@ -265,9 +327,13 @@ def rewrite(src):
     receivers.update(src.supplied_methods)
     forwards = {at: roles for at, (kind, roles) in src.trace("forwarding") if kind in ("mixed", "fields")}
     names = src.spellings.copy()
+    frames = _test_frames(src, events)
     seen = {}
     for offset, stage, event in sorted(events, key=lambda e: e[0]):
         at = offset
+        frame = frames.get(at)
+        if stage is _rewrite and frame and frame.copy_order:
+            event = frame.copy_order
         inline = stage is _rewrite and not event["late"] and not event["tested"] and at in src.direct_receivers
         if at in seen and not (inline and at in src.receiver_copies):
             if seen[at] != event:
@@ -305,7 +371,7 @@ def rewrite(src):
                         tokens = tokens[2:]
                     fields[j] = tokens[0].start, tokens[-1].end
             else:
-                stage(src, at, event, args, suffix, names, receiver)
+                stage(src, at, event, args, suffix, names, receiver, frame)
         except (IndexError, StopIteration):
             src.review(at, "locate each computed operand before this call")
         except ValueError as error:

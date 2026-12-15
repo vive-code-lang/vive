@@ -230,7 +230,11 @@ reads `box.item.n` and then calls `box.item.score(change(edit box)?)?`
 in the same array literal. A private function with a `val` input copies
 `box.item` at its original position, before `change` edits `box`.
 An editing worker still gets the original field. A call that tests both
-exits uses the selected frame’s input modes. In the
+exits uses the selected frame’s input modes. In the same example’s
+nested loop, `before` reads 3 and `after` reads 9 when the window fits.
+Both evaluate `change` before the length check. Each unrolled test has
+its own refusal label, so a short window takes that iteration’s `else`
+arm. In the
 [window example](../tests/migration/window_limits.vive491), the caller
 saves the inputs in order and increments `seen` even if the byte window
 is too short. The result place stays in the call.
