@@ -32,6 +32,8 @@ namespace FileImport
 
 def public_ (d : FileImport) := d.kind == .publish
 
+def standard (dep : FileImport) := !dep.relative && dep.name.startsWith "std."
+
 def protocol? (d : FileImport) : Option Vive.Std.Library :=
   if d.relative then none else Vive.Std.Library.all.find? (fun lib => d.name == "std." ++ lib.name)
 

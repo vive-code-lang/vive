@@ -90,18 +90,33 @@ abbrev FileSymbols := Analysis.NameIndex (Analysis.NameIndex String)
 
 def FileSymbols.plain : FileSymbols := ⟨fun _ => ⟨id⟩⟩
 
-/-- Use one physical prefix per imported file throughout header binding.
-    Manifest units use their package's symbol mapping. -/
+/-- A file imported through a dotted standard name keeps that name
+    when the SDK moves. Other imported files use relative paths. -/
+def Files.modulePrefixes (files : Files) (dir : System.FilePath) : Analysis.NameIndex String :=
+  let installed : Symbols := Id.run do
+    let mut names := {}
+    unless files.localImports do
+      for (path,src) in files.texts do
+        for (dep,file) in files.importsAt path src do
+          if dep.standard then names := names.insertIfNew file dep.name
+    return names
+  ⟨fun file => match installed[file]? with
+    | some name => "#`module_std_" ++ Identifier.component (name.drop 4) ++ "_"
+    | none => FileNames.modulePrefix (relativeImport file dir)⟩
+
+/-- Manifest units use their package’s symbol mapping. -/
 def Files.symbolsFor (files : Files) (symbol : FileSymbols := FileSymbols.plain) : FileSymbols :=
   if !files.owners.isEmpty then symbol else
   match files.texts with
   | [] => FileSymbols.plain
   | (root,_) :: deps =>
     let dir := (System.FilePath.mk root).parent.getD "."
-    sharedScopes (deps.map Prod.fst) fun file =>
-      if root == file then ⟨id⟩ else
-      let stem := FileNames.modulePrefix (relativeImport file dir)
-      ⟨(stem ++ ·)⟩
+    sharedScopes (deps.map Prod.fst) (scope root (files.modulePrefixes dir))
+where
+  scope (root : String) (prefixes : Analysis.NameIndex String) (file : String) : Analysis.NameIndex String :=
+    if root == file then ⟨id⟩ else
+    let stem := prefixes.get file
+    ⟨(stem ++ ·)⟩
 
 def Files.planImports (files : Files) : Except String ImportPlan := do
   let mut plan : ImportPlan := {}

@@ -2287,6 +2287,10 @@ type with no visible spelling, text export publishes the entry from its
 original file. C object labels beginning
 with `module_` or `mixed_` identify imports. Local types with those
 prefixes use escaped labels. Read the generated header for the C spelling.
+For standalone files, a dotted standard import such as `std.result`
+qualifies the selected file by module name. Its C labels are independent
+of the installation directory. A quoted path that selects a different
+physical file keeps a distinct identity.
 
 ```ebnf
 integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;

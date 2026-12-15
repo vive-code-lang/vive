@@ -42,6 +42,15 @@ class NativeLibraryGroup(LibraryCaller):
         library = self.build(source, ['make', 'sample'])
         self.consume(library, HERE / 'packet.c')
 
+    def test_standard_result_crosses_project_directories(self):
+        source = HERE / 'result.vive'
+        target = self.root / 'result.vive'
+        target.write_bytes(source.read_bytes())
+        maker = self.build(source, ['create'], extra=['--export-name', 'vive_create'])
+        reader = self.build(target, ['read'], extra=['--export-name', 'vive_read'])
+        self.consume(maker, HERE / 'result.c', ['-I', reader, '-Werror=incompatible-pointer-types'],
+                     links=[reader / 'libvive.so'])
+
     def test_custom_symbol_and_header(self):
         library = self.build(SINGLE / 'scalar.vive', ['run'], extra=['--export-name', 'vive_citrus'])
         self.consume(library, SINGLE / 'scalar.c',

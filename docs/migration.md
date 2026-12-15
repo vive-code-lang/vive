@@ -1445,6 +1445,11 @@ type name, use the name from the rebuilt header. For example, the
 or variant named `Ticket` carried as a snapshot uses
 `vv_snapshot_Ticket`. Single and grouped exports use the same names.
 
+Rebuild both libraries if they exchange a type from a dotted standard
+import. For example, `std.result` gives `Result<word,word>` the same C
+type name across installations. The [two-library caller](../surface/tests/build/library-group/result.c)
+passes the snapshot directly between the generated interfaces.
+
 In a `build-lib` [result struct](../core/spec/SPEC.md#returning-a-c-struct),
 a record or variant can occupy one snapshot field. Read success fields
 when `ok` is set. Read refusal fields when the header declares `refused`

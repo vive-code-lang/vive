@@ -1994,7 +1994,11 @@ have a private type. For an imported template expansion or an inferred
 type with no visible spelling, text export publishes the entry from its
 original file. C object labels beginning
 with <code>module_</code> or <code>mixed_</code> identify imports. Local types with those
-prefixes use escaped labels. Read the generated header for the C spelling.</p>
+prefixes use escaped labels. Read the generated header for the C spelling.
+For standalone files, a dotted standard import such as <code>std.result</code>
+qualifies the selected file by module name. Its C labels are independent
+of the installation directory. A quoted path that selects a different
+physical file keeps a distinct identity.</p>
 <pre><code class="language-ebnf">integer-type = &quot;i8&quot; | &quot;u8&quot; | &quot;i16&quot; | &quot;u16&quot; | &quot;i32&quot; | &quot;u32&quot; | &quot;i64&quot; | &quot;u64&quot; ;
 signed-bound = [ &quot;-&quot; ], NAT ;
 record-layout = [ &quot;open&quot;, &quot;in&quot;, PATH ], [ &quot;repr&quot;, &quot;C&quot; ], [ &quot;align&quot;, NAT ], [ &quot;allocator&quot;, &quot;c&quot;, C-SYMBOL, C-SYMBOL ],

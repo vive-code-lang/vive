@@ -35,10 +35,10 @@ class LibraryCaller(unittest.TestCase):
             self.assertEqual([row['entry'] for row in manifest['entries']], entries)
         return output
 
-    def consume(self, library, source, flags=()):
+    def consume(self, library, source, flags=(), *, links=()):
         executable = self.root / 'consumer'
         subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-I', library, *flags, source,
-                        library / 'libvive.so', '-o', executable], check=True)
+                        library / 'libvive.so', *links, '-o', executable], check=True)
         subprocess.run([executable], check=True)
 
 

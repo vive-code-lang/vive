@@ -38,8 +38,6 @@ def importPath (path : System.FilePath) (owner : Option String) (dep : FileImpor
   let dir := path.parent.getD "."
   (dep.label,(if dep.relative then dir else moduleRoot dir owner) / dep.label)
 
-def FileImport.standard (dep : FileImport) := !dep.relative && dep.name.startsWith "std."
-
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with
   | some text => pure text

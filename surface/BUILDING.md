@@ -322,6 +322,13 @@ For example, build [packets.vive](../core/tests/integration/objects/packets.vive
 with `--entries make sample`. The [C caller](tests/build/library-group/packet.c)
 takes a `vv_obj_Packet` from `vive_make` and passes its address to `vive_sample`.
 
+Two libraries that import `std.result` can exchange a `Result<word,word>`
+snapshot even if their projects or Vive installations are in different
+directories. In the [result example](tests/build/library-group/result.vive),
+select `--entry create --export-name vive_create` in one project and
+`--entry read --export-name vive_read` in the other. The [C caller](tests/build/library-group/result.c)
+passes the first result’s `out0` by address to the second library.
+
 ```sh
 out=$(mktemp -d)
 ./vive build-lib surface/tests/build/library-group/plain.vive \

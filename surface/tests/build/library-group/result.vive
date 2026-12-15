@@ -1,0 +1,9 @@
+import std.result (Result)
+
+pub fn create(v:word):Result<word,word> => Ok(v)
+
+pub fn read(answer:Result<word,word>):word
+  row := answer
+  match row
+    Ok(v) => return v
+    Err(v) => return 0

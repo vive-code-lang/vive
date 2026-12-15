@@ -199,9 +199,10 @@ private def Input.outputTypes (i : Input) (out : FilePath) (linked : Bool) : Fra
   let mut types := if linked then
       (Source.preferredNames (i.files.exports.getD root {}).nominals).map fun _ name => "_source." ++ name
     else i.typeNames.bindings
+  let prefixes := i.files.modulePrefixes out
   for (file,ns) in i.files.names do
     if ns.own.nominals.isEmpty || (!linked && file == root) then continue
-    let stem := Source.FileNames.modulePrefix (Source.relativeImport file out)
+    let stem := prefixes.get file
     for (name,symbol) in ns.own.nominals do
       if !types.contains symbol then types := types.insert symbol (stem ++ name)
   return types
