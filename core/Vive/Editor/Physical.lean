@@ -350,13 +350,21 @@ def Index.methodAt? (idx : Index) (number column : Nat) (target : String)
   let sym ← idx.callee? point key
   return (point,{sym with name := key})
 
+/-- Lift a worker's emitted receiver calls onto tokens of the rendered page. -/
+def Index.workerMethods (i : Index) (targets : Std.HashMap (Nat × Nat) String) : Std.HashMap Position Symbol := Id.run do
+  let aliases := i.lowered.get.aliases
+  let mut out := {}
+  for (site,key) in targets do
+    if let some (point,s) := i.methodAt? site.1 site.2 key aliases then out := out.insert point s
+  return out
+
 /-- Index the source spellings visible in this procedure. -/
 private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (source : FrameSource)
     (headers : Index) : Index × Range := Id.run do
   let declaration := headers.globals[p.sourceName]?
   let inputs := declaration.bind index.supplied?
   let caller? := inputs.bind (·.caller?)
-  let targets := index.lowered.get.calls[p.sourceName]?
+  let targets := headers.lowered.get.calls[p.sourceName]?
   let selected : Token → Option Callee := match inputs, targets with
     | some info, some calls => fun t => do
       let target ← calls[(t.line,t.column)]?
@@ -372,8 +380,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
     else {names := index.codes.names, tables := index.codes.tables, tokens := source.tokens}
   let index := {index with doc,codes,templates := .pure {}}
   let worker := {headers with doc}
-  let methods : Std.HashMap Position Symbol := (targets.getD {}).fold (fun found site key =>
-    (worker.methodAt? site.1 site.2 key index.lowered.get.aliases).elim found fun (point,s) => found.insert point s) {}
+  let methods := worker.workerMethods (targets.getD {})
   let selected := if methods.isEmpty then selected else fun t =>
     (methods[doc.start t]?).map (fun s => {key := s.name, symbol := s, receiver := true}) <|> selected t
   let labelsAt := worker.labelScope? bounds selected

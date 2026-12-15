@@ -198,6 +198,74 @@ theorem BodyOrigin.worker_method (source : BodyOrigin idx doc units file visible
     rw [eq] at link
     exact ⟨⟨i,page,emitted⟩,method_link link⟩
 
+theorem BodyOrigin.rendered_worker (source : BodyOrigin idx doc units file visible)
+    (hit : (({idx with doc := rendered} : Index).workerMethods (idx.lowered.get.calls[worker]?.getD {}))[p]? = some sym) :
+    ∃ i site key, i.doc = doc ∧ WorkerCall i units file visible worker site key ∧
+      MethodLink {idx with doc := rendered} site.1 key p sym := by
+  revert hit
+  unfold Index.workerMethods
+  index_loops
+  intro hit
+  suffices (∅ : Std.HashMap Pos Symbol)[p]? = some sym ∨ _ from this.resolve_left (by simp)
+  apply origin (fun m : Std.HashMap Pos Symbol => m[p]? = some sym) hit
+  intro ⟨site,key⟩ listed found got
+  simp only [Id.run] at got
+  split at got <;> try exact .inl got
+  next point entry link =>
+    rcases inserted got with old | ⟨rfl,rfl⟩
+    · exact .inl old
+    · have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mp listed
+      have target : workerTarget idx.lowered.get.calls worker site = some key := by
+        cases group : idx.lowered.get.calls[worker]? <;> simp_all [workerTarget]
+      obtain ⟨⟨i,page,call⟩,token⟩ := source.worker_method {idx with doc := rendered} rfl target link
+      exact .inr ⟨i,site,key,page,call,token⟩
+
+/-- The lexical name table belongs to an emitted procedure of this file. -/
+def LexicalTable (units : List Vive.Source.Module) (file : String) (visible : String → String)
+    (worker : String) (entries : List Vive.Source.ScopedPlace) :=
+  ∃ u ∈ units, ∃ d ∈ u.declarations, ∃ p, d.procedure = some p ∧ d.header.file = some file ∧
+    visible (d.sourceName?.getD (Vive.Source.Targets.name p.name)) = worker ∧ d.scopedPlaces? = some entries
+
+private theorem places (i : Index)
+    (hit : (i.bodyUses units file ns visible).lowered.get.places[worker]? = some entries) :
+    i.lowered.get.places[worker]? = some entries ∨ LexicalTable units file visible worker entries := by
+  let present := fun (sites : BodySites) => sites.places[worker]? = some entries
+  revert hit
+  unfold Index.bodyUses
+  index_loops
+  intro hit
+  apply origin present hit
+  intro u hu sites found
+  apply origin present found
+  intro d hd names seen
+  simp only [Id.run] at seen
+  split at seen <;> try exact .inl seen
+  next current =>
+    simp only [Bool.and_eq_true,beq_iff_eq] at current
+    have found := (origin present (Q := False) seen (by
+      intro line _ state same
+      exact .inl same)).resolve_right id
+    unfold present at found
+    cases saved : d.scopedPlaces?
+    · simpa only [saved,Option.elim_none] using (Or.inl found)
+    · simp only [saved,Option.elim_some,Std.HashMap.getElem?_insert] at found
+      split at found
+      · rename_i same
+        cases Option.some.inj found
+        cases proc : d.procedure
+        · simp [proc] at current
+        · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,_,proc,current.2,by simpa [proc] using same,saved⟩
+      · exact .inl found
+
+theorem BodyOrigin.lexical_table (source : BodyOrigin idx doc units file visible)
+    (hit : idx.lowered.get.places[worker]? = some entries) :
+    LexicalTable units file visible worker entries := by
+  obtain ⟨i,_,_,empty,_,sites⟩ := source
+  rw [sites] at hit
+  rcases places i hit with old | declared
+  · simp [empty] at old
+  · exact declared
+
 theorem image_sites :
     BodyOrigin (Project.index doc spec img deps a) doc a.modules
       (Project.documentKey spec.request doc.path) Vive.Identifier.short := by
