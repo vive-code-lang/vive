@@ -54,13 +54,9 @@ def Kernel.store (k : Kernel) (platform : ByteIO.Host) (args : Args) (i : UInt64
   guard ((platform.select (some ⟨width k.p,k.outputBig⟩)).isSome)
   Packed.store platform (args.views 1) args.heap offset.toUInt64 0 (layout k.p k.outputBig) (wordBits v)
 
-inductive Column (k : Kernel) (platform : ByteIO.Host) (env : Host σ) (args : Args) (i : UInt64) :
-    UInt64 → Raw k.p → σ → Raw k.p → σ → Prop where
-  | done {v : Raw k.p} (stop : ¬ j < args.values 3) : Column k platform env args i j v st v st
-  | step {v w out : Raw k.p} (enter : j < args.values 3)
-      (got : k.load.read k.p platform args (i * args.values 3 + j) = some x)
-      (ran : Ambient.Reduction.operation env k.p k.expr v [x] st w mid)
-      (tail : Column k platform env args i (j+1) w mid out last) : Column k platform env args i j v st out last
+def Column (k : Kernel) (platform : ByteIO.Host) (env : Host σ) (args : Args) (i : UInt64) :=
+  Loop env k.p k.expr (args.values 3) fun j =>
+    (k.load.read k.p platform args (i * args.values 3 + j)).map (fun x => [x])
 
 inductive Rows (k : Kernel) (platform : ByteIO.Host) (env : Host σ) : Args → UInt64 → σ → Heap → σ → Prop where
   | done (stop : ¬ i < args.values 2) : Rows k platform env args i st args.heap st

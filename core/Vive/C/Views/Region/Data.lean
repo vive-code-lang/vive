@@ -88,15 +88,18 @@ def Data.constants (d : Data) (values : Nat → UInt64) :=
 def Data.elements (d : Data) (platform : ByteIO.Host) (args : Args) (i : UInt64) :=
   (d.loaded platform args i).map (· ++ d.constants args.values)
 
-inductive Loop (d : Data) (platform : ByteIO.Host) (args : Args) (host : Host σ) :
-    UInt64 → Raw d.p → σ → Raw d.p → σ → Prop where
-  | finish {sum : Raw d.p} (exit_ : ¬ i < args.values d.limit) : Loop d platform args host i sum st sum st
-  | advance {sum value result : Raw d.p} (enter : i < args.values d.limit) (loaded : d.elements platform args i = some xs)
-      (compute : Ambient.Reduction.operation host d.p d.expr sum xs st value mid)
-      (rest : Loop d platform args host (i+1) value mid result after) : Loop d platform args host i sum st result after
+/-- Each step loads its words, then threads the host state through one arithmetic operation. -/
+inductive Loop (host : Host σ) (p : Precision) (expr : Expression) (limit : UInt64)
+    (load : UInt64 → Option (List UInt64)) : UInt64 → Raw p → σ → Raw p → σ → Prop where
+  | finish {sum : Raw p} (exit_ : ¬ i < limit) : Loop host p expr limit load i sum st sum st
+  | advance {sum value result : Raw p} (enter : i < limit) (loaded : load i = some xs)
+      (compute : Ambient.Reduction.operation host p expr sum xs st value mid)
+      (rest : Loop host p expr limit load (i+1) value mid result after) :
+      Loop host p expr limit load i sum st result after
 
 def Data.Runs (d : Data) (platform : ByteIO.Host) (args : Args) (host : Host σ) :=
-  Loop d platform args host (d.initial.eval args.values) (Ambient.bits d.p (d.seed.eval args.values))
+  Loop host d.p d.expr (args.values d.limit) (d.elements platform args)
+    (d.initial.eval args.values) (Ambient.bits d.p (d.seed.eval args.values))
 
 def Data.publishes (d : Data) (platform : ByteIO.Host) (args : Args) (host : Host σ) (st : σ) (result : UInt64) (last : σ) :=
   ∃ v, d.Runs platform args host st v last ∧ result = Ambient.wordBits v

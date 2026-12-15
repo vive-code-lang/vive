@@ -22,18 +22,16 @@ open C.Views.Region
 theorem increment {i l : UInt64} (before : i < l) : (i+1).toNat = i.toNat+1 :=
   Arithmetic.increment_below before
 
-variable {k : Kernel} {args : Args} {views : Nat → ByteView} {m : Memory} {p : Bool}
-variable {host : IEEE.Ambient.Formula.Host σ} {out : IEEE.Raw k.data.p} {last : σ}
-variable (matches_ : k.Agrees) (supplied : Inputs k.data args views m) (allowed : k.shape.admits args)
-include matches_ supplied allowed
-
-private theorem computes (n : Nat) (i : UInt64) (accum : IEEE.Raw k.data.p) (st : σ)
-    (lower : k.data.initial.eval args.values ≤ i) (todo : (args.values k.data.limit).toNat-i.toNat = n) :
-    Loop k.data ⟨some p,true⟩ args host i accum st out last ↔
-      fold host k.data.p k.data.expr (words k.data args.values views m) i.toNat accum n st out last := by
-  induction n generalizing i accum st with
+theorem loop_fold {host : IEEE.Ambient.Formula.Host σ} {first i limit : UInt64}
+    {samples : Nat → List UInt64} {load : UInt64 → Option (List UInt64)}
+    (ready : ∀ j, first ≤ j → j < limit → load j = some (samples j.toNat))
+    (lower : first ≤ i) :
+    Loop host p expr limit load i sum st out last ↔
+      fold host p expr samples i.toNat sum (limit.toNat - i.toNat) st out last := by
+  generalize todo : limit.toNat - i.toNat = n
+  induction n generalizing i sum st with
   | zero =>
-    have exit_ : ¬ i < args.values k.data.limit := by rw [UInt64.lt_iff_toNat_lt]; omega
+    have exit_ : ¬ i < limit := by rw [UInt64.lt_iff_toNat_lt]; omega
     constructor
     · intro seq
       cases seq with
@@ -42,33 +40,37 @@ private theorem computes (n : Nat) (i : UInt64) (accum : IEEE.Raw k.data.p) (st 
     · rintro ⟨rfl,rfl⟩
       exact .finish exit_
   | succ n ih =>
-    have enter : i < args.values k.data.limit := by rw [UInt64.lt_iff_toNat_lt]; omega
+    have enter : i < limit := by rw [UInt64.lt_iff_toNat_lt]; omega
     have next := increment enter
-    have ge : k.data.initial.eval args.values ≤ i+1 := by
+    have ge : first ≤ i+1 := by
       rw [UInt64.le_iff_toNat_le] at lower ⊢
       omega
-    have left : (args.values k.data.limit).toNat-(i+1).toNat = n := by omega
-    have after := fun v state => ih (i+1) v state ge left
+    have left : limit.toNat-(i+1).toNat = n := by omega
+    have after := fun v state => ih (sum := v) (st := state) ge left
     rw [next] at after
-    have read := elements (big := p) matches_ supplied allowed lower enter
+    have read := ready i lower enter
     constructor
     · intro seq
       cases seq with
       | finish => contradiction
-      | advance _ load calc_ run =>
-        cases Option.some.inj (load.symm.trans read)
+      | advance _ got calc_ run =>
+        cases Option.some.inj (got.symm.trans read)
         exact ⟨_,_,calc_,(after _ _).mp run⟩
     · rintro ⟨x,mid,step_,rest⟩
       exact .advance enter read step_ ((after _ _).mpr rest)
 
-omit matches_ supplied allowed in
 def reduction (d : Data) (values : Nat → UInt64) (views : Nat → ByteView) (m : Memory) (host : IEEE.Ambient.Formula.Host σ) :=
   let start := (d.initial.eval values).toNat
   let seed := bits d.p (d.seed.eval values)
   fold host d.p d.expr (words d values views m) start seed ((values d.limit).toNat - start)
 
+variable {k : Kernel} {args : Args} {views : Nat → ByteView} {m : Memory} {p : Bool}
+variable {host : IEEE.Ambient.Formula.Host σ} {out : IEEE.Raw k.data.p} {last : σ}
+variable (matches_ : k.Agrees) (supplied : Inputs k.data args views m) (allowed : k.shape.admits args)
+include matches_ supplied allowed
+
 theorem executes : k.data.Runs ⟨some p,true⟩ args host st out last ↔ reduction k.data args.values views m host st out last := by
-  exact computes matches_ supplied allowed _ _ _ _ (by simp) rfl
+  exact loop_fold (fun _ ge lt => elements matches_ supplied allowed ge lt) (by simp)
 
 theorem output {result : UInt64} (rt : C.Views.Runtime.Active env big header)
     (active : C.Preprocessor.Arithmetic.enabled rt.source.macros) :

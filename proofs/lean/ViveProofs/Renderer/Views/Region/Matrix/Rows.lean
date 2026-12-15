@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.Region.Matrix.Column
+import ViveProofs.Renderer.Views.Region.Matrix.Inputs
 
 /-!
 A matching fast invocation reads and writes the same rows as its reference fold. Only bytes within the destination can change. Every C outcome has a corresponding reference memory and conversely.
@@ -19,6 +19,13 @@ variable {host : IEEE.Ambient.Formula.Host σ} {last : σ} {out : Memory}
 variable (ok : C.Views.Region.Matrix.valid k) (active : k.admits args) (mem : Buffers args views m)
 variable {i : UInt64}
 include ok active mem
+
+theorem column {out : IEEE.Raw k.p} (row : i < args.values 2) :
+    Column k ⟨some big,true⟩ host args i 0 (bits k.p k.seed) st out last ↔
+      (recipe k).inner.sum (input args views m i) host st out last := by
+  apply loop_fold (first := 0) _ (by simp)
+  intro j _ lt
+  simp only [buffered ok active mem row lt,Option.map,samples]
 
 theorem evaluated (n : Nat) (todo : (args.values 2).toNat-i.toNat = n)
     (h : (recipe k).fold host (input args views m i) n st out last) :
