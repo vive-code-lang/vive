@@ -20,12 +20,15 @@ def rowValue? (e : Expr) (ty : Option Core.Ty) : Option Expr := Id.run do
 
 /-- Retain the written layout selectors when a subscript yields a
     descriptor. The reader supplies the slot at the operand position. -/
-def selectRow? {m} [Monad m] (capture : Expr → m (Option String)) : Expr → m (Option Expr)
-  | .field base key => do return (← selectRow? capture base).map (.field · key)
-  | .call key ⟨[base,order]⟩ => do
-    if key.indexedMethod?.isNone then return none
-    return (← selectRow? capture base).map fun row => .call key #[row,order]
-  | row@(.index ..) => do return (← capture row).map fun n => .name (row.site.token n)
-  | _ => pure none
+def selectRow? {m} [Monad m] (capture : Expr → m (Option String)) : Expr → m (Option Expr) :=
+  walk []
+where
+  walk (steps : List (Expr → Expr)) : Expr → m (Option Expr)
+    | .field base key => walk ((.field · key) :: steps) base
+    | .call key ⟨[base,order]⟩ =>
+      if key.indexedMethod?.isSome then walk ((fun e => .call key #[e,order]) :: steps) base else pure none
+    | row@(.index ..) => do
+      return (← capture row).map fun n => steps.foldl (fun e step => step e) (.name (row.site.token n))
+    | _ => pure none
 
 end Vive.Surface.Frame.ByteTable
