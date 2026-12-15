@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.C.Scalar.Execution
 import Vive.C.Views.Types
 import Vive.C.Views.Memory
@@ -104,10 +105,11 @@ private def binding (ts : Tokens) : Option (Variable × Tokens) := do
     return ({name := v.name,mode := ⟨kind,v.pointer⟩,word32 := v.ty == .u32},tail)
   let tail := match ts with | .name "const" :: rest => rest | _ => ts
   let .name ty :: rest := tail | none
-  if ty.startsWith "vv_ref_" then
+  let kind := unscoped ty
+  if kind.startsWith "vv_ref_" then
     let ((id,_),rest) ← Scalar.Parser.declarator .valueOnly rest
     return ({name := id, mode := ⟨.loan,false⟩, alias := some ty},rest)
-  if ty.startsWith "vv_type_" || ty.startsWith "type_" then
+  if kind.startsWith "vv_type_" || kind.startsWith "type_" then
     let ((id,ptr),rest) ← Scalar.Parser.declarator .restricted rest
     return ({name := id,mode := ⟨.aggregate,ptr⟩,alias := some ty},rest)
   let edit := ty == descriptor true

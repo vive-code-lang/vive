@@ -287,13 +287,14 @@ pub fn mark dst start count
 
   let name := "borrowed_call"
   let (selected,_) ← IO.ofExcept (masks.reachableNamed name)
-  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) selected name masks)
-  let u := a.product.unit
-  let width := u.declarations.map (·.replace "const uint64_t *vv_ref_" "const uint32_t *vv_ref_")
-  let conflict := u.definitions.map (·.replace "s6, &s5" "s6, &s4")
-  for changed in [{u with declarations := width},{u with definitions := conflict}] do
-    if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target changed).isOk then
-      throwError "accepted an invalid pointer to a captured word"
+  for value in [false,true] do
+    let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request value) selected name masks)
+    let u := a.product.unit
+    let width := u.declarations.map (·.replace "typedef const uint64_t *" "typedef const uint32_t *")
+    let conflict := u.definitions.map (·.replace "s6, &s5" "s6, &s4")
+    for changed in [{u with declarations := width},{u with definitions := conflict}] do
+      if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target changed).isOk then
+        throwError "accepted an invalid pointer to a captured word"
 
 open Vive.C.Views (Descriptor) in
 run_cmd

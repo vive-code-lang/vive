@@ -90,7 +90,7 @@ run_cmd
         ("->values","->name"),
         ("->ready","->amount"),
         ("->hits","->values.amount"),
-        ("vv_rt_p_1(&s11, &s12)", "vv_rt_p_1(&s11, &s13)")] do
+        ("p_1(&s11, &s12)", "p_1(&s11, &s13)")] do
       let changed := code.product.unit.definitions.map (·.replace before after_)
       if (Vive.Core.Native.MappedC.Bodies.inspect code.graph code.binding changed "inspect"
           code.wrapper.call.target).isOk then throwError "accepted a changed member or worker call"

@@ -694,6 +694,12 @@ typed octet cut is a byte window. The [worker proof](../../proofs/lean/ViveProof
 checks it as a window with one-byte elements. There are no object
 instructions to report under `renderedObjects`.
 
+The [borrowed word](../tests/integration/checked_optimizer/accesses.vive)
+in `borrowed_call` keeps its C pointer width and target in the
+[view proof](../../proofs/lean/checks/ViewServices.lean). For a
+by-value export the private C type includes the export symbol.
+The reader checks the declaration using that complete name.
+
 A byte export can also satisfy the object model. For example,
 [run](../tests/integration/source_forms/byte_effects.vive) has an
 object proof in `renderedExport`. Its full report keeps the byte
