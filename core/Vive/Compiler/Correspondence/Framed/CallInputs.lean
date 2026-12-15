@@ -2,7 +2,7 @@
 import Vive.Analysis.Indexed.Monadic
 import Vive.Compiler.Correspondence.Framed.Storage
 import Vive.Surface.Frame.CallScope.Methods
-import Vive.Surface.Frame.CallScope.Siblings
+import Vive.Compiler.Correspondence.Framed.Grants.Partition
 
 /-! A logical call separates evaluation of its live inputs from binding
     its destinations. An edit or a transfer names storage. A plain
@@ -583,20 +583,27 @@ def siblingCallee (site : Surface.Site) (loans : List String) (issue := true) : 
   return resolved (← syntaxContext) (site.token target) target decl
 
 def issueArguments (site : Surface.Site) (slots : List (Source.Formal × String))
-    (window? : Nat → Source.Formal → Option Surface.Frame.Sibling.Window) (mode : Surface.Frame.WindowEntry) : Read (Array String) := do
-  let calls := (← read).calls
-  let issue (loans args : List String) := do
-    let target ← siblingWorker site loans
-    let slots ← loans.mapM (temporary ·)
-    effect site "call" (target :: args ++ slots) .propagate
-    return slots
-  let single (f : Source.Formal) (src lo n : String) := do
-    let parent := (← typeOf src).getD (f.type.getD "")
-    let some (op,ty) := calls.argumentWindow? parent f | throw "missing window carrier"
-    let dst ← temporary ty
-    effect site op [dst,src,lo,n] .propagate
-    return dst
-  calls.lend slots window? mode (← get).scope.names.place typeOf issue single
+    (window? : Nat → Source.Formal → Option Surface.Frame.Sibling.Window) (mode : Surface.Frame.WindowEntry) : Read (Array String) :=
+  Grants.Partition.check slots window? (mode == .call) do
+    let calls := (← read).calls
+    let issue (loans args : List String) := do
+      let target ← siblingWorker site loans
+      let slots ← loans.mapM (temporary ·)
+      effect site "call" (target :: args ++ slots) .propagate
+      return slots
+    let single (f : Source.Formal) (src lo n : String) := do
+      let parent := (← typeOf src).getD (f.type.getD "")
+      let some (op,ty) := calls.argumentWindow? parent f | throw "missing window carrier"
+      let dst ← temporary ty
+      effect site op [dst,src,lo,n] .propagate
+      return dst
+    calls.lend slots window? mode (← get).scope.names.place typeOf issue single
+
+theorem issueArguments_exact
+    (run : ((issueArguments site slots window? mode).run ctx).run before = .ok (places,after)) :
+    ∃ steps, Grants.Partition.stages before.program.commands.size after.program.commands = some steps ∧
+      Grants.Partition.Exact slots window? (mode == .call) steps places :=
+  Grants.Partition.checked run
 
 def NamedInput.window? (x : NamedInput) (term : Expr) : Option Surface.Frame.Sibling.Window := do
   let g ← x.grant?

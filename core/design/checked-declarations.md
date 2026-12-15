@@ -1727,7 +1727,16 @@ has no window preflight and the callee has no failure return.
 For a tuple such as `return rows[..a], rows[a..b], rows[b..]`,
 the compiler and framed reader use the same [source partition as a call](../Vive/Surface/Frame/CallScope/Siblings.lean).
 The reader recovers each grant's operands, both exits and the final
-result places from the lexical body. Each temporary prefix counts the
+result places from the lexical body. For sibling grants in the caller,
+[`issueArguments_exact`](../Vive/Compiler/Correspondence/Framed/CallInputs.lean)
+checks the parent and both saved coordinates independently of the
+partition algorithm. It traces each changed operand backward through the
+issued commands, including tuples that publish their loans without another
+call. An uncut relay keeps the descriptor. A cut can count from the
+original base through whole descriptors or zero-offset prefixes.
+Given the saved coordinates and successful descriptor transfers,
+[`Partition.delivered`](../Vive/Compiler/Correspondence/Framed/Grants/Partition.lean)
+proves that the resulting descriptor is the requested cut of that parent. Each temporary prefix counts the
 original parent’s elements even if a result uses wider packed cells.
 For windows passed directly to a
 callee, the [grant proof](../Vive/Compiler/Correspondence/Framed/Grants/Siblings.lean)
