@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Coverage.Views
 import Vive.Compiler.Rendered.Authority
 
 /-!
@@ -53,9 +54,12 @@ def grantedExport (input graph : Checked) (q : CheckedProc) (types : Typing.Chec
   grantReport input graph q (payload input graph q types units)
 
 def publicReports (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
-    (units : Products) : List (String × Value) :=
-  match renderedExport input graph q types units with
-  | none => []
-  | some result => ("renderedExport",result) :: (grantedExport input graph q types units).toList.map ("grantedExport", ·)
+    (units : Products) (grants := true) : List (String × Value) :=
+  let views := renderedViews graph q types units
+  let result := if views.isSome && q.decl.args.all (·.ty == .word) then
+    views else renderedExport input graph q types units
+  let granted := if grants && result.isSome then grantedExport input graph q types units else none
+  result.toList.map ("renderedExport", ·) ++ granted.toList.map ("grantedExport", ·) ++
+    views.toList.map ("renderedViews", ·)
 
 end Vive.Compiler.Coverage

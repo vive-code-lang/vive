@@ -476,7 +476,7 @@ run_cmd
   let definitions := emitted.unit.definitions.map (·.replace "(*a1) + UINT64_C(1)" "(*a1) + UINT64_C(2)")
   if (read {emitted.unit with definitions}).isOk then throwError "accepted the wrong cursor increment"
 
-private def checkEdits (src : String) (changes : List (String × String)) :
+private def checkEdits (src : String) (changes : List (String × String)) (worker : String → String := id) :
     Lean.Elab.Command.CommandElabM (Vive.C.Views.Public.Edits × List String) := do
   let input ← IO.ofExcept (Vive.Compiler.fromSource src)
   let r : Request := {symbol := "vive_entry"}
@@ -485,9 +485,9 @@ private def checkEdits (src : String) (changes : List (String × String)) :
   let read := fun product => Views.readEdits g "step" r.symbol (.ok product) (r.candidate g "step")
   let a ← IO.ofExcept (read raw)
   for (before,after) in changes do
-    let definitions := raw.unit.definitions.map (·.replace before after)
+    let definitions := raw.unit.definitions.map fun t => worker (t.replace before after)
     if (read {raw with unit := {raw.unit with definitions}}).isOk then
-      throwError "accepted changed C for an edited word at {before}"
+      throwError "accepted changed C for a word input at {before}"
   return (a.header,raw.unit.definitions)
 
 run_cmd
@@ -515,6 +515,30 @@ run_cmd
   guard i < limit
   return old, i, limit"
     [("UINT64_C(24))) {\n    if ((uintptr_t)x1 % alignof(uint64_t)) return false;", "UINT64_C(24))) {")]
+
+  let (entry,_) ← checkEdits
+    "pub fn step(edit i:word, limit:word) -> low:word high:word
+  guard i < limit
+  return i, limit"
+    [("*x0, x1, &x2","x0, x1, &x2")]
+  unless entry.captures == [0] do throwError "lost the captured cursor"
+
+  let _ ← checkEdits
+    "pub fn step(edit i:word, limit:word) -> low:word high:word
+  i += 1
+  guard i < limit
+  return i, limit"
+    [("p_0(x0, x1, &x2","p_0(*x0, x1, &x2")]
+    (fun t => (t.replace "*restrict a0" "a0").replace "(*a0)" "a0")
+
+  let (entry,defs) ← checkEdits
+    "pub fn step(take left right:word) -> right left
+  return"
+    [("*result0 = x1;","*result0 = x0;")]
+  let h : ABI.Caller := ⟨fun _ => 16,[.word 19,.word 5],fun j => some ⟨0,8*j⟩,false⟩
+  let .returned (.flag true) after := ABI.Edits.call entry defs .specified 4 h #[ByteArray.mk (Array.replicate 16 0)]
+    | throwError "failed to return the taken words"
+  unless h.read 0 after == some 5 && h.read 1 after == some 19 do throwError "reordered taken words"
 
 private def checkObject (name src : String) (changes : List (String × String)) :
     Lean.Elab.Command.CommandElabM Unit := do

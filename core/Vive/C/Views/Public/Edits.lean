@@ -9,9 +9,13 @@ namespace Vive.C.Views.Public
 structure Edits where
   call : Wrapper
   words : List (Nat × String)
+  taken : List (Nat × String)
 
 def Edits.slots (e : Edits) := e.words.map Prod.fst
-def Edits.ranges (e : Edits) : Wrapper := {e.call with outputs := e.words.map Prod.snd ++ e.call.outputs}
+def Edits.sources (e : Edits) := e.taken.map Prod.fst
+def Edits.captures (e : Edits) := (e.slots.filter fun i => e.call.inputs[i]?.any (!·.pointer)) ++ e.sources
+def Edits.ranges (e : Edits) : Wrapper :=
+  {e.call with outputs := (e.words ++ e.taken).map Prod.snd ++ e.call.outputs}
 def Edits.aligned (e : Edits) (a : Addresses) :=
   (List.range e.words.length).all fun i => (a.result i).toNat % 8 == 0
 /-- A group has one writable input and zero-based result indices. In
@@ -94,6 +98,14 @@ private def groupedExtent (bytes : Guards.Extent) : Guards.Extent := fun ts => d
   let (.result j,rest) ← bytes ts | none
   return (if j == 0 then .view 0 true else .result (j-1),rest)
 
+/-- The wrapper can publish taken inputs directly, in source result order. -/
+private def assigned (names : List String) : List Scalar.Variable → Scalar.Tokens → Option (List (Nat × String))
+  | [],ts => if Scalar.Parser.stores [] ts then some [] else none
+  | v::vs,.symbol "*" :: .name dst :: .symbol "=" :: .name src :: .symbol ";" :: ts => do
+    guard (v.name == dst)
+    return (← names.findIdx? (· == src),dst) :: (← assigned names vs ts)
+  | _,_ => none
+
 def editWords (text : String) : Option Edits := do
   let (sig,cells,ts) ← editDeclaration text
   let bytes := extent {sig with outputs := cells.map Prod.snd}
@@ -108,14 +120,17 @@ def editWords (text : String) : Option Edits := do
   let names := (cells.take edits.length).map (fun (i,v) => (i,v.name))
   let outputs := (cells.drop edits.length).map Prod.snd
   let n := sig.inputs.length - outputs.length
-  guard (!names.isEmpty && sig.inputs.drop n == outputs.map (fun v => .scalar v.name))
-  let call ← finish {sig with inputs := sig.inputs.take n,outputs} false group cached tests ts
-  -- An unadorned name in the call already denotes a pointer.
-  let inputs ← call.inputs.zipIdx.mapM fun (mode,i) => do
-    if (names.lookup i).isNone then return mode
-    guard (!mode.pointer)
-    return {mode with pointer := true}
-  return ⟨{call with inputs},names⟩
+  guard (sig.inputs.drop n == outputs.map (fun v => .scalar v.name))
+  let sig := {sig with inputs := sig.inputs.take n,outputs}
+  if names.isEmpty then
+    guard (!outputs.isEmpty && sig.inputs.all (fun i => i matches .scalar _))
+    let (c,tail) ← workerCall sig cached ts []
+    guard (c.staged.isEmpty && c.actuals.all (!·.pointer))
+    let order ← assigned (sig.inputs.flatMap Input.names) outputs (← reject tail)
+    let w : Wrapper := ⟨sig.name,c.target,List.replicate n ⟨.word,false⟩,[],none,tests,group,c.status,false,none⟩
+    return ⟨w,[],order⟩
+  let call ← finish sig false group cached tests ts (names.map Prod.snd)
+  return ⟨call,names,[]⟩
 
 end Parser
 end Vive.C.Views.Public

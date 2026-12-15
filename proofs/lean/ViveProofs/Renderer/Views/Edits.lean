@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Views.Edits
+import ViveProofs.Renderer.Views.Captured
 import ViveProofs.Renderer.Views.ABI.Loans
 import ViveProofs.Renderer.Views.ABI.Results
 import ViveProofs.Renderer.Views.Packed.Host
@@ -20,7 +20,7 @@ def capture (e : Edits) (h : Caller) (heap : Heap) : Option (List C.Views.Value)
     return xs.set slot (.word x)) h.inputs
 
 def targets (e : Edits) (ok : Bool) :=
-  e.slots ++ if ok then (List.range e.call.outputs.length).map (e.call.inputs.length+·) else []
+  e.slots ++ if ok then e.sources ++ (List.range e.call.outputs.length).map (e.call.inputs.length+·) else []
 
 def finish (e : Edits) (h : Caller) : C.Views.Status → ABI.Result
   | .returned ok slots heap =>
@@ -100,10 +100,11 @@ private theorem entered (ok : Supplied a.header h m) :
 def words (e : Edits) (b : Bool) (raw : List (Option Reference.Value)) := (targets e b).map (field raw)
 
 private theorem capacity (e : Edits) (b) (raw) : (words e b raw).length ≤ e.ranges.outputs.length := by
-  cases b <;> simp [words,targets,C.Views.Public.Edits.slots,C.Views.Public.Edits.ranges]
+  cases b <;> simp [words,targets,Edits.slots,Edits.sources,Edits.ranges] <;> omega
 
 inductive Effect (e : Edits) (h : Caller) (m : Memory) : Observation → Memory → ABI.Reply → Heap → Prop where
   | completed {final : Memory} {heap : Heap}
+      (same : ∀ i v, i ∈ targets e b → i ∈ e.captures → h.inputs[i]? = some (.word v) → field raw i = v)
       (live : ∀ i ∈ targets e b, raw[i]? = some (some (.word (field raw i))))
       (worker : Interleaving.Confined (writable e.ranges h) m final)
       (store : publish h (words e b raw) final.regions = some heap)
@@ -118,6 +119,23 @@ theorem Effect.read (out : Effect e h m (some (b,raw)) final reply heap)
   rename_i live _ _ wrote
   refine ⟨live i (by rw [←at_]; exact List.getElem_mem _),?_⟩
   simpa [words,bound,at_] using wrote.read (i:=j) (by simpa [words] using bound)
+
+theorem Effect.captured (out : Effect e h m (some (b,raw)) final reply heap)
+    (at_ : (targets e b)[j]? = some i) (captured : i ∈ e.captures) (input : h.inputs[i]? = some (.word v)) :
+    h.read j heap = some v := by
+  have read := out.read at_
+  cases out
+  rename_i same _ _ _ _
+  rw [read.2,same i v (List.mem_of_getElem? at_) captured input]
+
+theorem Effect.transferred (out : Effect a.header h m (some (true,raw)) final reply heap)
+    (takes : a.header.sources ≠ []) (at_ : ((a.body.original.decl.hostResults []).yes.map Prod.snd)[j]? = some i)
+    (input : h.inputs[i]? = some (.word v)) : h.read j heap = some v := by
+  obtain ⟨edits,stages,order,_⟩ := a.original.2.2.1.resolve_left takes
+  rw [←order] at at_
+  apply out.captured _ _ input
+  · simpa [targets,edits,stages] using at_
+  · exact List.mem_append_right _ (List.mem_of_getElem? at_)
 
 theorem Effect.kept (out : Effect a.header h m (some (b,raw)) final reply heap)
     (ad : admitted a.header h) (mem : v ∈ a.header.ranges.regions)
@@ -145,6 +163,8 @@ theorem Effect.refused (out : Effect a.header h m (some (false,raw)) final reply
   exact kept.trans (preserved ad.2 worker mem (by simp) byte ptr)
 
 private theorem exposure (ok : Supplied a.header h m) (body : a.body.represents b c obs final)
+    (ran : C.Views.Program.invoke a.product.unit.definitions a.header.call.target fuel
+      (h.actuals a.header.call.outputs.length) m.regions = .returned b c final.regions)
     (changes : Interleaving.Confined (footprint a.body.image.definition.worker.params (h.actuals a.header.call.outputs.length)) m final) :
     ∃ reply heap, finish a.header h (.returned b c final.regions) = .returned reply heap ∧
       Effect a.header h m obs final reply heap := by
@@ -156,16 +176,40 @@ private theorem exposure (ok : Supplied a.header h m) (body : a.body.represents 
       C.Views.readWord c i = some (field raw i) := by
     intro i mem
     rcases List.mem_append.mp mem with edit | staged
-    · have live := a.target.2.2 i edit
+    · have live := a.target.2.2.2 i edit
       cases found : a.body.image.proc.decl.args[i]? with
       | none => simp [found] at live
       | some s =>
         simp [found] at live
         exact received body found live.1.1 (by cases b <;> first | exact live.2 | exact live.1.2)
-    · cases b <;> simp at staged
-      obtain ⟨j,below,rfl⟩ := staged
+    · cases b
+      · simp at staged
+      simp only [↓reduceIte,List.mem_append] at staged
+      rcases staged with supplied | vacant
+      · rcases a.target.2.2.1 with empty | ⟨_,_,_,active⟩
+        · simp [empty] at supplied
+        have live := active i supplied
+        cases found : a.body.image.proc.decl.args[i]? with
+        | none => simp [found] at live
+        | some s =>
+          simp [found] at live
+          exact received body found live.1.2 live.2
+      simp at vacant
+      obtain ⟨j,below,rfl⟩ := vacant
       obtain ⟨slot,hit,_,ty,live⟩ := (signature a.target.1).output j below
       exact received body hit ty live
+  have same : ∀ i v, i ∈ targets a.header b → i ∈ a.header.captures → h.inputs[i]? = some (.word v) → field raw i = v := by
+    intro i v live captured input
+    have valid := a.snapshots
+    simp only [Compiler.Rendered.Views.snapshots,Bool.or_eq_true,Bool.and_eq_true] at valid
+    rcases valid with empty | ⟨⟨direct,plain⟩,all_⟩
+    · simp [List.isEmpty_iff.mp empty] at captured
+    have kept := Captured.captured a.body.image.resolved plain direct (List.all_eq_true.mp all_ _ captured) ran
+    obtain ⟨below,word⟩ := List.getElem?_eq_some_iff.mp input
+    have got := (ready i live).2
+    rw [C.Views.readWord,kept,C.Views.initial,Array.getElem?_append_left (by simp [Caller.actuals]; omega)] at got
+    simp [C.Views.inherit,Caller.actuals,List.getElem?_append_left,below,word,C.Views.Value.inherit] at got
+    exact got.symm
   have fields : (targets a.header b).mapM (C.Views.readWord c) = some (words a.header b raw) :=
     mapValues (fun i hi => (ready i hi).2)
   have effects : Interleaving.Confined (writable a.header.ranges h) m final := by
@@ -182,7 +226,7 @@ private theorem exposure (ok : Supplied a.header h m) (body : a.body.represents 
   obtain ⟨out,store,written⟩ := publication (values := words a.header b raw)
     (fun k m => obj k (within m)) (fun k m j n => sep k (within m) j (within n))
   exact ⟨.flag b,out,by simp [finish,fields,store,C.Scalar.StatusTest.boolean],
-    .completed (fun i hi => (ready i hi).1) effects store written⟩
+    .completed same (fun i hi => (ready i hi).1) effects store written⟩
 
 variable (ok : Supplied a.header h m)
 include rt ok
@@ -191,7 +235,7 @@ theorem returns (done : Completed source a.body.original policy (h.logical a.hea
     ∃ fuel reply heap, run a.product clang header macros fuel h m.regions = .returned reply heap ∧
       Effect a.header h m obs final reply heap := by
   obtain ⟨fuel,b,slots,ran,body,changes⟩ := a.body.source_to_c (entry a ok) done
-  obtain ⟨reply,heap,end_,effect⟩ := exposure a ok body changes
+  obtain ⟨reply,heap,end_,effect⟩ := exposure a ok body ran changes
   exact ⟨fuel,reply,heap,by rw [entered a rt macros ok,ran]; exact end_,effect⟩
 
 theorem source_iff (policy : RunPolicy) :
@@ -204,7 +248,7 @@ theorem source_iff (policy : RunPolicy) :
     cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.call.target fuel (h.actuals a.header.call.outputs.length) m.regions <;>
       rw [ran] at ret <;> try contradiction
     obtain ⟨obs,final,src,rfl,body,changes⟩ := a.body.c_to_source (entry a ok) policy ran
-    obtain ⟨out,after,end_,effect⟩ := exposure a ok body changes
+    obtain ⟨out,after,end_,effect⟩ := exposure a ok body ran changes
     cases end_.symm.trans ret
     exact ⟨obs,final,src,effect⟩
   · rintro ⟨seen,after,done,effect⟩
@@ -224,7 +268,7 @@ theorem defined (fuel : Nat) : run a.product clang header macros fuel h m.region
   | undefined => exact (a.body.defined (entry a ok) policy fuel ran).elim
   | returned _ _ _ =>
     obtain ⟨_,_,_,rfl,body,changes⟩ := a.body.c_to_source (entry a ok) policy ran
-    obtain ⟨_,_,done,_⟩ := exposure a ok body changes
+    obtain ⟨_,_,done,_⟩ := exposure a ok body ran changes
     rw [done]
     simp
 

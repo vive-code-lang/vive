@@ -1885,6 +1885,20 @@ success and refusal keep preceding edits. Only success publishes
 the staged results. The sequential model compares the initial and
 final contents of each live word in native byte order.
 
+For an all-word entry with edited inputs, `renderedExport` and
+`renderedViews` report the same public call. Try
+`./vive coverage core/tests/fixtures/media/planar_color.vive sws_yuv_matrix`.
+The wrapper loads `kind` through its checked pointer and passes its value.
+The [worker proof](../../proofs/lean/ViveProofs/Renderer/Views/Captured.lean)
+checks that assignments and nested returns leave the slot unchanged on
+either exit. `Effect.captured` identifies that same value in caller storage.
+
+In `./vive coverage core/tests/integration/source_forms/logical_calls.vive exchange`,
+the results are two taken words. The wrapper saves their values, calls the
+worker and publishes inputs 1 and 0 on success. `counts.returnedInputs` counts
+these results. `Effect.transferred` follows the original declaration's success
+order. Overlapping result ranges refuse before the call.
+
 The scalar, numeric and typed-object readers under `renderedExport`
 require value inputs for scalars. The [export check](../../proofs/lean/checks/Exports.lean)
 rejects an address of a private copy in place of an edited input,

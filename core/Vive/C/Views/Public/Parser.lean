@@ -73,16 +73,33 @@ private def distinct (sig : Signature) (target : String) (descriptors tmp cached
   let ptr := if sig.result.isSome then [] else sig.outputs.map Scalar.Variable.name
   allDistinct (sig.name :: target :: args ++ ptr ++ descriptors ++ tmp ++ cached ++ reserved)
 
-def finish (sig : Signature) (strict : Bool) (grouped : Option Grouped)
-    (cached : List String) (tests : List Test) (ts : Tokens) : Option Wrapper := do
+private def editedActual (edits : List String) (a : Scalar.Actual) : Option Scalar.Actual := do
+  match a.place with
+  | .deref (.name name) =>
+    guard (name ∈ edits && !a.pointer)
+    return ⟨.name name,false⟩
+  | .name name =>
+    if name ∉ edits then return a
+    guard (!a.pointer)
+    return ⟨.name name,true⟩
+  | _ => none
+
+def workerCall (sig : Signature) (cached : List String) (ts : Tokens) (edits : List String) :
+    Option (Scalar.Parser.Tuple.Call × Tokens) := do
   let (inputs,descriptors,ts) ← locals sig.inputs ts
   let (call,ts) ← Scalar.Parser.Tuple.caller ts
+  let actuals ← if edits.isEmpty then pure call.actuals else call.actuals.mapM (editedActual edits)
+  let call := {call with actuals}
+  guard (distinct sig call.target descriptors (call.staged.map Scalar.Variable.name) cached)
+  guard (call.supplied inputs)
+  return (call,ts)
+
+def finish (sig : Signature) (strict : Bool) (grouped : Option Grouped)
+    (cached : List String) (tests : List Test) (ts : Tokens) (edits : List String := []) : Option Wrapper := do
+  let (call,ts) ← workerCall sig cached ts edits
   let out := call.staged
   guard (out.length == sig.outputs.length && out.all (·.ty == .u64))
   let outputs := sig.outputs.map Scalar.Variable.name
-  let tmp := out.map Scalar.Variable.name
-  guard (distinct sig call.target descriptors tmp cached)
-  guard (call.supplied inputs)
   let (errors,ts) ← Scalar.Parser.Tuple.failure sig.result sig.inputs.length out ts
   guard (Scalar.Parser.Tuple.publication sig.result sig.outputs out ts)
   let modes := (sig.inputs.map Input.kind).zipWith Mode.mk (call.actuals.map Scalar.Actual.pointer)

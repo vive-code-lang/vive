@@ -108,24 +108,25 @@ private structure PublicCall (graph : Checked) (root : String) where
   unit : C.TranslationUnit
   wrapper : C.Views.Public.Wrapper
   body : Rendered.Views.Body graph root wrapper.target unit
-  edits : Nat := 0
+  edits : Nat
+  taken : Nat
 
 private def readPublic (graph : Checked) (name : String) (r : Rendered.Request)
     (types : Typing.CheckResult graph name) (target : Rendered.Candidate)
     (edited : Bool) (output : Result C.Export) : Except (String × Bool) (PublicCall graph name) :=
   if edited then
     match Rendered.Views.readEdits graph name r.symbol output target types with
-    | .ok c => .ok ⟨c.product.unit,c.header.call,c.body,c.header.words.length⟩
+    | .ok c => .ok ⟨c.product.unit,c.header.call,c.body,c.header.words.length,c.header.taken.length⟩
     | .error why => .error (why,false)
   else
     match Rendered.Views.emission r graph name output with
     | .error why => .error (why,false)
     | .ok e => match Rendered.Views.inspect e target types with
-      | .ok c => .ok ⟨c.product.unit,c.header.wrapper,c.toBody,0⟩
+      | .ok c => .ok ⟨c.product.unit,c.header.wrapper,c.toBody,0,0⟩
       | .error why => .error (why,true)
 
 private def editRules :=
-  ["host","preflight","rejected","source_iff","returns","Effect.read","Effect.kept","Effect.refused","defined"].map
+  ["host","preflight","rejected","source_iff","returns","Effect.read","Effect.captured","Effect.transferred","Effect.kept","Effect.refused","defined"].map
     ("ViveProofs.Renderer.Views.ABI.Edits." ++ ·)
 
 private def describe (c : PublicCall graph name)
@@ -133,7 +134,7 @@ private def describe (c : PublicCall graph name)
   let copies := copies || ViewCopies.used c.body.image.all
   let (rules,requirements) := (helpers c.body.image.all extra).contract
   let w := c.wrapper
-  let edit := c.edits != 0
+  let edit := c.edits != 0 || c.taken != 0
   let control := if w.strict then ["ViveProofs.Renderer.Views.ABI.controlled_source_iff"] else []
   let configured := if profiles.isEmpty then [] else if edit then
     ["Vive.C.Preprocessor.Projection.body","Vive.Compiler.Rendered.Views.Profile.linked","Vive.Compiler.Rendered.Views.Profile.origin"]
@@ -141,8 +142,8 @@ private def describe (c : PublicCall graph name)
     ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
   let boundary := if edit then editRules else preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
     "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"]
-  let cursor := if edit then ["Preflight checks edit pointer alignment. On either status the caller observes the final value of each edited word"] else []
-  let backing := if edit then ["Edited inputs are writable uint64_t objects with eight-byte alignment. Reference starts with their values in native byte order. The comparison observes only the initial and final states of a sequential call"] else []
+  let cursor := if c.taken != 0 then ["Success publishes the returned inputs in the declared result order"] else if edit then ["Preflight checks edit pointer alignment. On either status the caller observes the final value of each edited word"] else []
+  let backing := if c.edits != 0 then ["Edited inputs are writable uint64_t objects with eight-byte alignment. Reference starts with their values in native byte order. The comparison observes only the initial and final states of a sequential call"] else []
   let report := proved (boundary ++ configured ++ control ++ ViewCopies.names copies ++ rules)
     (ranges ++ cursor ++ ViewNumeric.admission w.strict ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
@@ -153,14 +154,14 @@ private def describe (c : PublicCall graph name)
       "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ requirements)
   let mode := if profiles.length > 1 then "target profiles" else if c.body.path.isDirect then "direct" else "optimized"
   counted (withField report "comparison" (encode mode))
-    ([("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode (w.regions.length + c.edits))] ++
-      (if edit then [("editedWords",encode c.edits)] else []) ++ workerCounts c.body)
+    ([("inputs",encode w.inputs.length),("resultWords",encode (w.outputs.length + c.taken)),("regions",encode (w.regions.length + c.edits + c.taken))] ++
+      (if c.taken != 0 then [("returnedInputs",encode c.taken)] else if edit then [("editedWords",encode c.edits)] else []) ++ workerCounts c.body)
 
 def renderedViews (graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone && (Native.ViewC.shape q).isSome)
-  let edited := d.args.any (·.hostEdit)
+  let edited := d.args.any (·.hostEdit) || Native.ViewC.carriedWords d
   let read := readPublic graph d.name units.request types (Rendered.Candidate.from units.lowering) edited
   let fail := unsupported graph d.name none
   let raw := units.external.get

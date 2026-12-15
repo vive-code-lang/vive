@@ -142,7 +142,6 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     (service.map ServiceReports.wrapper).toList.map ("serviceWrapper", ·) ++
     (service.map ServiceReports.worker).toList.map ("serviceWorker", ·) ++
     publicReports p graph target checks.types units ++
-    (renderedViews graph target checks.types units).toList.map ("renderedViews", ·) ++
     (grantedViews p graph target units).toList.map ("grantedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
     resourceReports name units ++

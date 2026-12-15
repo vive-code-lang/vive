@@ -145,10 +145,7 @@ private theorem missing_pairs (rows : List Value) (k : String) (different : "sou
 
 private theorem publicReports_no_sourceProgram (p g q types units) :
     (publicReports p g q types units).lookup "sourceProgram" = none := by
-  unfold publicReports
-  split
-  · rfl
-  exact missing_pairs _ _ (by decide)
+  simp [publicReports,List.lookup_append,missing_pairs]
 
 private theorem skipped_cons (k : String) (v : Value) (rest : List (String × Value))
     (different : "sourceProgram" ≠ k) :
@@ -176,4 +173,3 @@ theorem entries_sourceProgram (done : entries p roots evidence brief = .ok outpu
     Correspondence.Reader.program_verdict,iff_self,implies_true,and_true]
 
 end Vive.Compiler.Coverage
-
