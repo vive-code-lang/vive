@@ -1,3 +1,4 @@
+import Vive.Analysis.Premises
 import Vive.Core.Optimize.ByteScan
 import Vive.Core.Optimize.PatternSteps
 import Vive.Core.Optimize.LiveOut
@@ -175,8 +176,7 @@ def prefix? (p : CheckedProc) (head next : Nat) : Option (Prefix p head) := do
     | _ => next
   let reads ← reads? p pc
   let latch ← latch? p pc reads
-  let loop : Loop p pc := ⟨reads,latch⟩
-  if h : loop.latch.head = head then return ⟨pc,loop,h⟩ else none
+  Analysis.Premises.construct? (@Prefix.mk p head pc ⟨reads,latch⟩)
 
 private def Header.singleStop? (h : Header p head body index bound) : Option Nat :=
   if bound.second.isNone then some h.first.stop else none

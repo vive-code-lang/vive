@@ -1,3 +1,4 @@
+import Vive.Analysis.Premises
 import Vive.Analysis.Indexed.Array
 import Vive.Core.IR.Program
 
@@ -21,9 +22,7 @@ structure Certificate (proc : CheckedProc) (pc cursor : Nat) : Type where
   edges : Analysis.Indexed.allArray proc.code (incoming pc cursor) = true
 
 def certify (proc : CheckedProc) (pc cursor : Nat) : Option (Certificate proc pc cursor) :=
-  if safe : pc ≠ 0 ∧ Analysis.Indexed.allArray proc.code (incoming pc cursor) = true then
-    some ⟨safe.1,safe.2⟩
-  else none
+  Analysis.Premises.construct? (@Certificate.mk proc pc cursor)
 
 def admits (proc : CheckedProc) (pc cursor : Nat) : Bool := (certify proc pc cursor).isSome
 

@@ -144,27 +144,16 @@ def header? (p : CheckedProc) (head finish control stop : Nat)
     Option (Header p head finish control stop) := do
   if room : 0 < head ∧ head+1 < finish then
     let counter ← readLap? p head finish control
-    match computed : run? p head with
-    | some env =>
-      match limitAt : env.arg (.reg stop) with
-      | some limit =>
-        match resolved : count? env.tests limit counter.stride with
-        | some count =>
-          if good : env.arg (.reg control) = some (.literal 0) ∧ ordered p head finish = true ∧
-              stable p head finish stop = true then
-            return ⟨source,room,good.2.1,good.2.2,counter,env,computed,good.1,limit,limitAt,count,resolved⟩
-        | none => pure ()
-      | none => pure ()
-    | none => pure ()
-  none
+    let ⟨env,computed⟩ ← (run? p head).attach
+    let ⟨limit,limitAt⟩ ← (env.arg (.reg stop)).attach
+    let ⟨count,resolved⟩ ← (count? env.tests limit counter.stride).attach
+    Analysis.Premises.construct? fun zero ordered frame =>
+      Header.mk source room ordered frame counter env computed zero limit limitAt count resolved
+  else none
 
 def field? {control : Nat} (setup : Header p head finish control stop) (view index : Nat) (address : Lap p head finish index) :
     Option (Field p) :=
-  if good : setup.env.arg (.reg index) = some (.literal 0) ∧ setup.env.original view = true ∧
-      stable p head finish view = true ∧
-      storageFits setup.env.tests setup.limit setup.count setup.counter.stride view address.stride = true then
-    some ⟨head,finish,control,stop,index,view,setup,address,good.1,good.2.1,good.2.2.1,good.2.2.2⟩
-  else none
+  Analysis.Premises.construct? (Field.mk head finish control stop index view setup address)
 
 def Field.admits (field : Field p) (pc view index width : Nat) :=
   view == field.view && index == field.index && inside field.head field.finish pc &&

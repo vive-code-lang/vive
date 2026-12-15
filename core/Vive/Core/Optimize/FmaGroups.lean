@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Core.IR.Program
 
 namespace Vive.Core.FmaGroups
@@ -121,22 +122,15 @@ structure Group (p : Checked) (f : CheckedProc) (pc : Nat) where
 def find? (p : Checked) (f : CheckedProc) (pc : Nat) : Option (Group p f pc) := do
   let t ← trace f pc 16
   let _ :: .call name .. :: _ := t.ops | none
-  match resolved : p.procs.find? (·.decl.name == name) with
-  | some worker =>
-    let leaf ← leaf? worker
-    match decoded : decodeAll name leaf.operands 8 t.ops with
-    | some lanes =>
-      let first ← lanes.head?
-      guard (first.offset + 32 ≤ 2^64 - 1)
-      guard (lanes.all fun l => l.left == first.left && l.right == first.right &&
-        l.index == first.index && l.acc != l.index && l.acc != l.left && l.acc != l.right)
-      if ordered : ∀ pair ∈ lanes.zipIdx, pair.1.offset = first.offset + 4 * pair.2 then
-        if distinct : (lanes.map (·.acc)).Nodup then
-          return ⟨name,worker,resolved,leaf,first,lanes,t.last,t.ops,t.path,decoded,distinct,ordered⟩
-        else none
-      else none
-    | none => none
-  | none => none
+  let ⟨worker,resolved⟩ ← (p.procs.find? (·.decl.name == name)).attach
+  let leaf ← leaf? worker
+  let ⟨lanes,decoded⟩ ← (decodeAll name leaf.operands 8 t.ops).attach
+  let first ← lanes.head?
+  guard (first.offset + 32 ≤ 2^64 - 1)
+  guard (lanes.all fun l => l.left == first.left && l.right == first.right &&
+    l.index == first.index && l.acc != l.index && l.acc != l.left && l.acc != l.right)
+  Analysis.Premises.construct? fun ordered distinct =>
+    Group.mk (p := p) name worker resolved leaf first lanes t.last t.ops t.path decoded distinct ordered
 
 theorem lane_in_bounds {start len i : Nat} (whole : start + 32 ≤ len) (lane : i < 8) :
     start + 4 * i + 4 ≤ len := by omega

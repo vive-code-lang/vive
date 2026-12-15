@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.C.Views.Copy.Bytes
 import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Worker.Route
@@ -53,15 +54,7 @@ structure Layout (w : Worker) (r : Route) (g : Range) : Prop where
   result : word? w.vars r.result = some (w.params.length-1)
   reserved : w.vars.all fun v => v.name != "elements" && v.name != "vv_copy_disjoint"
 
-def layout? (w : Worker) (r : Route) (g : Range) : Option (PLift (Layout w r g)) := do
-  let n := w.params.length
-  if h : g.dst+2 ≤ n ∧ n+3 < w.vars.length then
-    if a : view? w.vars (.name g.source) = some 0 ∧ view? w.vars (.name g.target) true = some g.dst then
-      if b : word? w.vars (.name g.size) = some n ∧ word? w.vars (.name g.read) = some (n+1) ∧
-          word? w.vars (.name g.written) = some (n+2) then
-        if c : word? w.vars r.sample = some (n+3) ∧ word? w.vars r.result = some (n-1) ∧
-            w.vars.all (fun v => v.name != "elements" && v.name != "vv_copy_disjoint") then
-          return ⟨⟨h.1,h.2,a.1,a.2,b.1,b.2.1,b.2.2,c.1,c.2.1,c.2.2⟩⟩
-  none
+def layout? (w : Worker) (r : Route) (g : Range) : Option (PLift (Layout w r g)) :=
+  Analysis.Premises.check? (@Layout.mk w r g)
 
 end Vive.C.Views.Mapping

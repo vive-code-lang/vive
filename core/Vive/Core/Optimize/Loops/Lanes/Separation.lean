@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Core.Optimize.Loops.Lanes.Body
 
 /-! Choose the physical streams for an admitted lane plan and determine
@@ -41,10 +42,7 @@ def Plan.pairedStreams? (plan : Plan p) (sharedView : Bool) : Option (PairedMap 
   guard (dst.contiguous && plan.body.windows.isEmpty && plan.tables.isEmpty &&
     (plan.stridedMapCandidate || (!sharedView && plan.convertedRow)) &&
     plan.compactionWidth?.isNone && plan.transfer.isNone)
-  if dense : ∀ s ∈ plan.spans, s.paired.contiguous ∧ s.cursor = plan.counter ∧
-      s.offset = 0 ∧ (sharedView = true → s.view = dst.view) ∧ s.layout = dst.layout then
-    return ⟨dst,dense⟩
-  none
+  Analysis.Premises.construct? (PairedMap.mk dst)
 
 /-- A one-dimensional zip pays to widen a pair when the other stream
     is contiguous. A whole row nest can share bounds for any of the

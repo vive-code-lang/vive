@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Certification.Traversal
 import Vive.Core.IR.Program
 import Vive.ControlFlow.Layout
@@ -39,9 +40,7 @@ structure Control (p : CheckedProc) where
 
 def Control.certify? (p : CheckedProc) (order : ControlFlow.Layout (p.code.map Instr.successors))
     (choices : Array (Option Choice)) : Option (Control p) :=
-  if h : choices[0]?.join.isSome ∧ Closed p order choices then
-    some ⟨order,choices,h.1,h.2⟩
-  else none
+  Analysis.Premises.construct? (Control.mk order choices)
 
 theorem Control.edges_at (c : Control p) (live : c.choices[pc]?.join.isSome = true) :
     ∃ edges, Choice.edges p c.choices pc = some edges ∧ c.order.position pc < c.order.order.size ∧

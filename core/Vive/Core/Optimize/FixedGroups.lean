@@ -1,3 +1,4 @@
+import Vive.Analysis.Premises
 import Vive.Core.Optimize.WordUpdate
 import Vive.Core.WrittenSlots
 
@@ -106,8 +107,6 @@ def readLap? (proc : CheckedProc) (head finish slot : Nat) : Option (Lap proc he
           if let some k := (phases[dst]?).join then guard (k == next)
           phases := phases.set! dst (some next)
   let some total := stride | none
-  if first : (phases[head+1]?).join = some 0 then
-    if valid : closed proc head finish slot total phases = true then return ⟨total,phases,first,valid⟩
-  none
+  Analysis.Premises.construct? (Lap.mk total phases)
 
 end Vive.Core.FixedGroups

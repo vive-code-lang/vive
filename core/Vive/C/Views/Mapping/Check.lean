@@ -31,12 +31,7 @@ structure Check (find : Program.Resolver) (w : Worker) (p : Plan) where
 def check? (find : Program.Resolver) (w : Worker) (p : Plan) : Option (Check find w p) := do
   let r ← propose p w
   let loc ← layout? w r p.guard_
-  if head_ : layout w r p ∧ initial w r p ∧ capture w r p then
-    if body : invoke w r p ∧ writes w r p ∧ publication w r p then
-      let ⟨method,helper⟩ ← (Method.read find w p).attach
-      if ok : eligible method ∧ Facts.compatible method r then
-        return ⟨r,method,helper,loc.down,head_.1,head_.2.1,head_.2.2,
-          body.1,body.2.1,body.2.2,ok.1,ok.2⟩
-  none
+  let ⟨method,helper⟩ ← (Method.read find w p).attach
+  Analysis.Premises.construct? (Check.mk r method helper loc.down)
 
 end Vive.C.Views.Mapping

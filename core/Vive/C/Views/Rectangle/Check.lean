@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.C.Views.Rectangle.Model
 import Vive.C.Views.Rectangle.Rule
 
@@ -44,10 +45,7 @@ def check? (find : Program.Resolver) (w : Worker) (p : Plan) : Option (Check fin
   let ⟨k,inner⟩ ← (target p w.vars p.inner).attach
   if shape : r.shape ∧ i ≠ k then
     let ⟨out,code⟩ ← span? p r.body (Context.start i k)
-    if ok : out.slots.lookup i = some row ∧ out.slots.lookup k = some next ∧ (out.edit.isSome → p.output.isSome) ∧
-        controlled p ∧ p.order.positive ∧ w.vars.all (fun v => !(v.name.startsWith "aff_")) then
-      let ⟨row_,next_,writes,injective,order,clean⟩ := ok
-      return ⟨r,picked,shape.1,i,k,outer,inner,shape.2,out,code,row_,next_,writes,injective,order,clean⟩
-  none
+    Analysis.Premises.construct? (Check.mk r picked shape.1 i k outer inner shape.2 out code)
+  else none
 
 end Vive.C.Views.Rectangle
