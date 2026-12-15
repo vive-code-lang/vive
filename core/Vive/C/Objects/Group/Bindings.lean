@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
+import Vive.Identifier.Distinct
 import Vive.C.Mapped.Worker.Products
 import Vive.C.Objects.Machine.Extents
 import Vive.C.Objects.Group.Exits
@@ -124,9 +126,8 @@ def child : Operand → Option Views.Call.Window
   | .child _ _ w => some w
   | _ => none
 
-/-- A read-only slice passes the descriptor of a caller-owned
-    array. Its relative frame depth is meaningful in the child. -/
-def restores (v : Variable) := !(v.constant && v.ty == "vv_slice")
+/-- Passing a const `vv_bytes` or `vv_slice` preserves the caller cell. -/
+def restores (v : Variable) := !(v.constant && (v.ty == "vv_slice" || v.ty == "vv_bytes"))
 
 def bindActual (vs : Vars) (arg : Operand) (formal : Variable) : Option Route := do
   let i ← index vs (parent arg).place
@@ -144,15 +145,42 @@ theorem bound {vs : Vars} (h : bindActual vs a v = some r) :
   obtain ⟨i,loc,_,_,_,rfl⟩ := h
   exact ⟨rfl,loc⟩
 
-/-- The value/result convention is sound for distinct reference
-    arguments. A const pointee keeps its caller cell. Bytes reached
-    through a mutable descriptor still share the caller heap. -/
+/-- Direct references passed to a const descriptor parameter. A
+    compound literal has its own cell and a value has no address. -/
+def readOnly (site : Invocation) (rs : List Route) :=
+  (site.args.zip rs).filterMap fun (a,r) =>
+    if (parent a).pointer && !r.pointer then some r.slot else none
+
+def writes (rs : List Route) := (rs.filter Route.pointer).map Route.slot
+
+/-- A returned cell can be addressed only once. Read-only
+    arguments may refer to the same descriptor. -/
 def routes (vs formals : Vars) (site : Invocation) : Option (List Route) := do
   guard (site.args.length == formals.length)
   let rs ← (site.args.zip formals).mapM fun (a,v) => bindActual vs a v
-  let direct_ := (site.args.map parent).filter Scalar.Actual.pointer
-  guard (decide ((direct_.map Scalar.Actual.place).Nodup))
+  let dest := writes rs
+  let edited := Std.HashSet.ofList dest
+  guard (allDistinct dest && (readOnly site rs).all fun i => !edited.contains i)
   return rs
+
+/-- Resolve each actual using the first declaration of its complete place.
+    The separation check uses the same declarations. -/
+private def prepared (vs formals : Vars) (site : Invocation) :
+    {rs // rs = routes vs formals site} := by
+  let slots := Analysis.Indexed.ordinals vs
+  let places := Analysis.Indexed.firstPositions vs Variable.place
+  have locate (p : Scalar.Place) : index vs p = places[p]? := by
+    simp only [places,Analysis.Indexed.firstPositions_eq,index,Scalar.Place.index?_eq,
+      List.idxOf?,List.findIdx?_map,Function.comp_def,Variable.place]
+  unfold routes bindActual
+  simp only [locate,slots.property]
+  exact ⟨_,rfl⟩
+
+private def readRoutes (vs formals : Vars) (site : Invocation) := (prepared vs formals site).val
+
+@[csimp] private theorem routes_eq : routes = readRoutes := by
+  funext vs formals site
+  exact (prepared vs formals site).property.symm
 
 /-- Execute both fields of the parsed literal. A zero count leaves
     the pointer at its parent, even at the upper window bound. -/

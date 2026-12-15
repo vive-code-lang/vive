@@ -88,6 +88,13 @@ pub fn count_words(xs:word[], logical at length:word) -> result:word
   return words.len
 """)
     prove(probe, 'count_words', 'renderedWorker', 'renderedExport')
+    probe.write_text("""record Row repr C value:word derive copy forget
+fn sum_at(a b:view<Row>, i j:word):word => a[i].value +% b[j].value
+pub fn pair_rows(rows:view<Row>, n i j:word):word
+  part := rows[..n]
+  return sum_at(part, part, i, j)?
+""")
+    prove(probe, 'pair_rows', 'renderedWorker', 'renderedExport')
     probe.write_text("""pub fn both(i x n m:word):word
   let row:array<word,2>
   array.fill row x

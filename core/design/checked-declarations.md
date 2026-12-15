@@ -755,6 +755,14 @@ proves that the slot still contains the original value at every step
 where the pointer is present. Its `allPointers` premise also applies
 when a speed profile selects the C labels.
 
+In [`pair_rows`](../tests/integration/object_views/proofs.py), the caller
+passes one row window to two read-only parameters. Both rendered claims
+cover this call. The reader checks that the callee retains both descriptors.
+[`routed` and `keepsDescriptor`](../Vive/C/Objects/Group/Parameters.lean)
+show that no writable argument names their caller cell and that this
+cell keeps its value on either return. The worker still assumes distinct
+entry slots and valid C `restrict` pointers.
+
 In [`reload` and `reread`](../tests/integration/object_views/proofs.py),
 a loan ends, its owner is updated, and a fresh loan reads the new value.
 In `reread_slice`, the slice stays live across both calls. Its descriptor
