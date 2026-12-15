@@ -101,8 +101,8 @@ File imports list the declarations the caller uses, including interfaces and the
 A draft `head tail := data[..a], edit data[b..]` opened the two windows
 in order. An unused `head` could expire before the edit. Migration
 [splits these declarations](../tests/migration/window_order.vive491)
-so an invalid prefix still skips later argument edits. If a later cut reads
-a name the tuple shadows, a `place` alias makes the new binding visible
+so an invalid prefix still skips later argument edits. If a later cut reads or
+forwards a name the tuple shadows, a `place` alias makes the new binding visible
 after the last initializer.
 
 A draft file can instantiate a [family](../tests/migration/width_workers.vive491)

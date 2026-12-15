@@ -2,6 +2,8 @@ fn tick(edit seen:word):word
   seen += 1
   return 1
 
+fn extent(a:word):word => a
+
 fn stamp(edit data:mutbytes, a b:word):word
   seen := 0
   on fail return 99 +% seen
@@ -9,7 +11,7 @@ fn stamp(edit data:mutbytes, a b:word):word
     head body := data[..a], edit data[a,tick(edit seen)?]
     body[0] = 9
   else
-    a body := data[..b], edit data[a..]
+    a body := data[..b], edit data[extent(..)?..]
     body[0] = 7
   return seen
 

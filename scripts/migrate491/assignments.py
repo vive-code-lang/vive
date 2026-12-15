@@ -180,12 +180,16 @@ def _sibling_windows(src, ts, eq, indices):
     if lead.strip():
         pad = expand_arm(src, src.tokens, indices[first.start], pad)
 
+    reads = [(t.start, t.text.strip("`")) for t in ts[eq + 1:]]
+    reads.extend((pos, key) for pos, (_, roles) in src.trace("forwarding")
+                 if first.start < pos < ts[-1].end for key, _ in roles)
+
     def declarations(render):
         used = {t.text for t in src.tokens}
         bindings, aliases = [], []
-        for i, (name, part) in enumerate(zip(names, operands)):
+        for name, part in zip(names, operands):
             slot = render(name.start, name.end)
-            if any(t.text == name.text for p in operands[i + 1:] for t in p):
+            if any(pos >= part[-1].end and key == name.text.strip("`") for pos, key in reads):
                 scratch = fresh(used, name.text + "_window")
                 aliases.append(f"place {slot} = {scratch}")
                 slot = scratch
