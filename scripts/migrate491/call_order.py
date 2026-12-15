@@ -104,6 +104,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
         moves.append((a, b, name))
         return name
 
+    minimum = {}
     windows = 0
     for i, (arg, forwarded) in enumerate(args):
         kind, ty = fields[i] if computed else ("place", "")
@@ -147,6 +148,11 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
         if mark == ".." and first != "0":
             steps.append((f"guard {first} <= {limit}", 0, 0))
         if event["tested"] and hi:
+            if first.isdecimal() and limit.isdecimal():
+                end = int(limit) if mark == ".." else int(first) + int(limit)
+                if end < 2**64:
+                    minimum[extent] = max(end, minimum.get(extent, 0))
+                    continue
             if mark == ".." or first == "0":
                 checks.append(f"{limit} <= {extent}")
             elif first == "1":
@@ -156,6 +162,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
 
     if windows != sum(kind == "window" for kind, _ in fields):
         raise ValueError("locate the expanded windows before testing this call")
+    checks.extend(f"{n} <= {extent}" for extent, n in minimum.items() if n)
     if not event["late"] and not last_copy and not checks:
         return
     valid = [" && ".join(dict.fromkeys(checks))] if checks else []

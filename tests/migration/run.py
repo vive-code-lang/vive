@@ -85,6 +85,7 @@ OUTCOMES = {
     "escaped_assignment": 764,
     "forwarded_selection": 7751,
     "shadowed_range": 291,
+    "window_limits": 21,
     "nested_operands": 190,
     "select_helper": 85,
     "braced_roles": 97,
