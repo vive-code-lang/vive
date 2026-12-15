@@ -95,7 +95,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         query = dict(packages=images.link_inputs(packages, needed), root=entry, inputs=args.inputs)
         if args.action == "run":
             query["nominals"] = list(module["nominals"].items())
-            query["bodySelectors"] = list(body_selectors(packages, images, needed))
+            query["bodySelectors"] = list(body_selectors(project, needed))
         if args.action == "run" and data.versions:
             refs = {r for p in packages for n, names in images.header(p).get("dataReads", {}).items()
                     if n in needed for r in names}
@@ -104,27 +104,39 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     return args.native.NativeBuild(session, args, project, data).run()
 
 
-def body_selectors(packages, images, needed):
+def body_selectors(project, needed):
     """Use a packed provider's published name when Reference needs a body."""
-    for pkg in packages:
+    for pkg in project.packages:
         if not pkg.binary:
             continue
-        header = images.header(pkg)
+        header = project.images.header(pkg)
         missing = {m["signature"]["name"] for m in header["members"] if not m["hasBody"]} & needed
         if not missing:
             continue
-        for field in ("core", "tables"):
-            for label, symbol in public_names(pkg.identity, header["logical"], field):
-                if symbol not in missing:
-                    continue
-                try:
-                    selected, _ = selected_member(pkg, header, label, checked_body=True)
-                except ValueError:
-                    # A module member and a table column can share this path.
-                    continue
-                if selected == symbol:
-                    yield symbol, (pkg.identity, label)
-                    missing.remove(symbol)
+        columns = {}
+        for symbol in missing:
+            parent, dot, field = symbol.rpartition(".")
+            if dot:
+                columns.setdefault(parent, []).append(field)
+
+        def candidates():
+            yield from public_names(pkg.identity, header["logical"], "core")
+            for name, owner in public_names(pkg.identity, header["logical"], "tables"):
+                yield name, owner
+                for field in columns.get(owner, ()):
+                    yield name + "." + field, owner + "." + field
+
+        for label, symbol in candidates():
+            if symbol not in missing:
+                continue
+            try:
+                selected, _ = selected_member(pkg, header, label, bodies=project.call_index)
+            except ValueError:
+                # A module member and a table column can share this path.
+                continue
+            if selected == symbol:
+                yield symbol, (pkg.identity, label)
+                missing.remove(symbol)
 
 
 def frame_annotations(frame):

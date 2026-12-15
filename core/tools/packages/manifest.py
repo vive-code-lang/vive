@@ -52,16 +52,17 @@ def public_names(identity, logical, field):
                 yield prefix + label.removeprefix(".."), symbol
 
 
-def selected_member(pkg, image, name, *, checked_body=False):
+def selected_member(pkg, image, name, *, bodies=None):
     logical = image.get("logical", {})
     module, _, label = name.rpartition(".")
     column = None
-    if checked_body and module:
+    if bodies and module:
         unit, _, table = module.rpartition(".")
         owner = logical.get(pkg.identity + "/" + unit)
-        key = table + "." + label
-        if owner and key in owner["tables"]:
-            column = owner["tables"][key], owner
+        if owner and (parent := owner["tables"].get(table)):
+            symbol = parent + "." + label
+            if symbol in bodies.calls and symbol not in bodies.private:
+                column = symbol, owner
     if api := logical.get(pkg.identity + "/" + module):
         for field in ("core", "tables"):
             if label in api[field]:

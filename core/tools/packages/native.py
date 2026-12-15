@@ -199,12 +199,12 @@ class NativeBuild:
                 artifacts[unit.symbol] = (self.session.store.get("object", unit.key), spec)
         header = self.project.images.header(self.root)
         # A private worker ID can end in a source filename, even in a mixed package.
-        private = self.project.call_index.private
+        index = self.project.call_index
         requested = {}
         for name in self.args.body:
             symbol = name
-            if name != "*" and name not in private:
-                symbol, _ = selected_member(self.root, header, name, checked_body=True)
+            if name != "*" and name not in index.private:
+                symbol, _ = selected_member(self.root, header, name, bodies=index)
             requested[symbol] = name
         return distribution.assemble(self.project, artifacts, requested, summaries=not self.args.no_summaries,
                                      target=self.tools.target, sources=lock(self.project.packages), data=self.data,
