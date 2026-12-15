@@ -146,20 +146,23 @@ def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (p
 
 def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
 
-/-- Worker and public checks can read signed fault exits, arrays
-    and byte windows even when the graph has no typed object statements. -/
-def objectWork (g : Checked) := g.procs.any fun q =>
-  q.decl.args.any (·.ty.isTypedView) || q.decl.locals.any (fun s => s.ty matches .array .. | .view ..) ||
-  q.code.any fun ins =>
-    match ins with
-    | .fault | .step (.object _) .. | .step (.equalViews ..) .. => true
-    | .step (.openWindow w) .. => w.series?.isNone
-    | _ => false
+/-- The object reader handles signed faults, arrays, windows and local
+    loans in leaf workers. Managed storage has two entry profiles. -/
+def objectWork (g : Checked) (root : CheckedProc) :=
+  closedStorage g root || indexedStorage g root || g.procs.any fun q =>
+    q.decl.args.any (·.ty.isTypedView) || q.decl.locals.any (fun s => s.ty matches .array .. | .view ..) ||
+    (q.decl.locals.any (fun s => s.ty matches .ref ..) && !Native.ScalarC.Workers.hasCalls q) ||
+    q.code.any fun ins =>
+      match ins with
+      | .fault | .step (.object _) .. | .step (.equalViews ..) .. => true
+      | .step (.openWindow w) .. => w.series?.isNone
+      | _ => false
 
 def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
     (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
-  let objects := objectWork g
-  let initialized := (g.findProc? root).any (·.decl.locals.any (·.byteLiteral.isSome))
+  let q ← g.findProc? root
+  let objects := objectWork g q
+  let initialized := q.decl.locals.any (·.byteLiteral.isSome)
   guard (objects || initialized)
   let emitted ← product.get.toOption
   if initialized && !C.Preprocessor.Projection.sensitive emitted.unit then
@@ -171,10 +174,10 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
          "LP64 C ABI, valid typed pointers and standard memcmp equality. The C compiler and machine execution are trusted"])
         [("blocks", encode im.proc.code.size), ("optimized", encode false)]
   guard objects
-  if (g.findProc? root).any (closedStorage g) then
+  if closedStorage g q then
     if let .ok cert := Rendered.ObjectStorage.inspect g root emitted.unit (l.toModule.symbol root) [] then
       return storageReport cert false
-  if (g.findProc? root).any (indexedStorage g) then
+  if indexedStorage g q then
     if let .ok cert := Rendered.ObjectStorage.Indexed.inspect g root emitted.unit (l.toModule.symbol root) then
       return indexReport cert false
   if C.Preprocessor.Projection.sensitive emitted.unit then
@@ -183,7 +186,7 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
       let cert ← t.inspect read
       return workerReport cert.baseline mode).toOption
     return report
-  if (g.findProc? root).any hasSlice && (Rendered.ObjectInputs.inspect g l root emitted.unit).isOk then
+  if hasSlice q && (Rendered.ObjectInputs.inspect g l root emitted.unit).isOk then
     return incomingReport false
   if (Rendered.BufferFactories.inspect g root (l.toModule.symbol root) emitted.unit).isSome then
     return factoryReport false

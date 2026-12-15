@@ -583,6 +583,13 @@ typed octet cut is a byte window. The [worker proof](../../proofs/lean/ViveProof
 checks it as a window with one-byte elements. There are no object
 instructions to report under `renderedObjects`.
 
+A [local field choice](../tests/integration/source_forms/logical_calls/scalars.py)
+borrows one of two signed fields in a `repr C` record. The object reader
+checks both field addresses, the read through the selected pointer and the
+sign extension to a word. The example has `renderedWorker` and
+`renderedExport` proofs. This reader can also check a local scalar loan
+whose pointer operations disappear under optimization.
+
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`
 follows the full byte view and the cut in sample units. When the bytes
@@ -1926,6 +1933,11 @@ checks the literal against the declared extent and matches the index
 and element type to the C address. If the refusal label disappears,
 the proof checks each incoming edge and uses the typed row length
 to rule out refusal at the borrow.
+
+In the [static order example](../spec/examples/static-order-policy.vive),
+`main` takes no inputs. It calls two scans that allocate buffers and
+check the order of their elements. The managed reader checks the worker
+and public entry even without a typed object statement.
 
 An index can also select a [record in an array literal](../tests/integration/object_views/proofs.py)
 stored in a buffer. The [managed worker reader](../Vive/Compiler/Rendered/ObjectStorage/Indexed.lean)

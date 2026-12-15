@@ -54,7 +54,7 @@ private def profileReport (g : Checked) (l : Native.Lowering) (name : String) (p
 
 /-- Public C wrappers for a graph using typed objects. -/
 def objectExport? (g : Checked) (q : CheckedProc) (units : Products) : Option Value := do
-  guard (objectWork g)
+  guard (objectWork g q)
   let name := q.decl.name
   let missing (why : String) := if Native.ObjectC.applicable g && q.decl.args.any (·.ty.isWindow)
     then some (unsupported g name none why) else none

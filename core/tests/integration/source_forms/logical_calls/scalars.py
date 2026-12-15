@@ -471,6 +471,17 @@ pub fn caller(n:i8):word
         assert not fn(-128, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
         self.check_framed("selectedExecution")
 
+    def test_rendered_choice_of_local_record_fields(self):
+        fn = self.export("""record Pair<T> repr C left:T right:T derive copy forget
+pub fn caller(p:bool,a b:i16):word
+  row := Pair(a,b)
+  r := if p then &row.left else &row.right
+  return r.bits
+""", [c.c_bool, c.c_int16, c.c_int16])
+        assert observe(fn, True, -2, 7)[0] == (1 << 64) - 2
+        assert observe(fn, False, -2, 7)[0] == 7
+        self.check_framed("renderedWorker", "renderedExport")
+
     def test_selected_loan_keeps_width_of_computed_field(self):
         fn = self.export("""record Box<T> value:T derive copy forget
 fn id<T>(x:T):T => x
