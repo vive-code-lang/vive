@@ -20,8 +20,9 @@ open Renderer.Optimization (Observation)
 variable {svc : Service σ}
 
 private theorem absent (h : providerFree graph) : catalog graph name = none := by
-  unfold catalog
-  apply List.findSome?_eq_none_iff.mpr
+  unfold catalog Native.External.catalog
+  rw [List.filterMap_eq_nil_iff.mpr ?_]
+  · rfl
   intro q mem
   have none_ := Option.isNone_iff_eq_none.mp (List.all_eq_true.mp h q mem)
   simp only [none_]
