@@ -16,8 +16,16 @@ def get (w : World) (f : Frame) (x : Nat) : Option Datum := do
   if let some i := rootSlot w loc then return ← w.cells[i]?.join
   Datum.unpack f.fn.types loc.ty (← Objects.bytes f.fn.types w loc)
 
+/-- Find the first declaration without rebuilding the frame's variable list. -/
+def Frame.declared? (f : Frame) (i : Nat) :=
+  let find := fun (vs : Mapped.Body.Vars) => Id.run <| vs.findM? (·.slot == i)
+  ((find f.fn.proc.params).or (find f.fn.proc.locals)).map (·.ty)
+
+@[simp] theorem Frame.declared_eq (f : Frame) (i : Nat) : f.declared? i = f.vars.type? i := by
+  simp [Frame.declared?,Frame.vars,Scalar.Worker.vars,Mapped.Body.Vars.type?,Mapped.Body.Vars.slot?,List.findM?_id,Id.run]
+
 def set (w : World) (f : Frame) (x : Nat) (v : Datum) : Option World := do
-  guard (v.hasType (← f.vars.type? x))
+  guard (v.hasType (← f.declared? x))
   let loc ← f.at? x
   guard (!loc.readOnly)
   if let some i := rootSlot w loc then

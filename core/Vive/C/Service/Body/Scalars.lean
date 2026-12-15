@@ -18,7 +18,7 @@ def contents (f : Frame) (w : World) (id : Nat) : Option Scalar.Cell := do
   guard (id ≠ 0)
   let i := (id-1)/2
   if id%2 = 1 then
-    let declared := (f.vars : Vars).type? i
+    let declared := f.declared? i
     if declared == some .word then
       let value := (get w f i).bind Datum.scalar
       return ⟨.u64,value.map (fun x => (x.toNat : Int)),true⟩
