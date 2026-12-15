@@ -112,7 +112,10 @@ only on success or refusal. These labels carry no import rights.
   To check an entry on its own, select the sibling's member explicitly.
   For example, `import "lib.vive" (TagA)` makes `TagA` available in both
   standalone and package checks. Selecting or re-exporting that same name
-  still refers to one declaration.
+  still refers to one declaration. If a static loop selects a sibling's generated
+  record fields, code members or table rows, import the name it selects. This
+  orders expansion even when both files appear in `sources`. Sibling files
+  at the same import depth publish their generated names together.
   In a whitespace-separated string, `sources = "reader codec/frame"` selects
   `reader.vive` and `codec/frame.vive`. Names with a suffix keep it.
   An array such as `sources = ["wire format.vive"]` lists literal paths.

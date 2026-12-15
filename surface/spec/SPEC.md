@@ -3807,6 +3807,12 @@ Inside a logical procedure, `static for name in Color` binds one name at a time 
 
 A top-level loop accepts single names and tuples. It can select an earlier family from the same file, an imported literal family or a resolved family in a package header. A dependency can export generated code families, tables and nominal types. Each is available through an import qualifier or explicit selection. Within an import cycle, generated names from another file become available to procedure bodies after declaration expansion. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
+File imports order declaration expansion within a package module. Siblings
+in an import cycle form one group. A group that imports no other siblings
+has depth zero. Each other group has depth one greater than the deepest
+group it imports. Expansion starts at depth zero. Groups at the same depth
+publish their generated names together, regardless of manifest order.
+
 For a code family with columns, `static for (member, event, cost, text) in Action` binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. `static for member in Action` selects only the member. Imported package headers provide the same rows to expansion. [Column example](../../core/design/packages.md#attach-attributes-to-named-codes) · [Row reader](../../proofs/lean/ViveProofs/Parser/Family/Table.lean)
 
 Inside a named tuple loop, calls accept both whitespace operands and parenthesized operands. For example, `invoke pair total value tmp ?` passes the current row’s `value` to `pair`. A bracketed table starts with `in [` after the binder.

@@ -83,6 +83,26 @@ private def declarations (row : Substring) :=
   Bodies.isNamespace row || projectedCollection row ||
     Surface.Frame.FamilyDirective.applies row || Surface.Frame.FamilyDirective.selection row
 
+private def Files.declarationSources (files : Files) :=
+  Std.HashMap.ofList (files.texts.filter fun (_,src) => Rows.any src declarations)
+
+/-- Literal copies do not read prior publications. Use the expansion
+    pass's own classifier to keep those siblings in one batch. -/
+private def Files.readsCollections (files : Files) (file src : String) := Id.run do
+  let doc := files.providers.read file src
+  for i in [:doc.lines.size] do
+    match Surface.Frame.FamilyPass.classify (doc.hidden.contains (i+1)) doc.lines i with
+    | .project | .instance_ | .iteration => return true
+    | .selection =>
+      let .ok block := Surface.Frame.StaticBlock.read file doc.lines i | return true
+      if Surface.Frame.FamilyOutput.composed doc.hidden.contains block then return true
+    | .hidden | .lookup | .definition | .literal => pure ()
+  return false
+
+/-- Sibling ordering needs both a generating file and a consumer. -/
+def Files.importOrder (files : Files) (pending := files.declarationSources) :=
+  files.dependencyBatches fun file => pending.size > 1 && pending[file]?.any (files.readsCollections file)
+
 /-- Local directives read preceding declarations. A literal selector in
     an imported template uses its provider's source or packed bindings. -/
 def Files.headerCatalog (files : Files) (index : Thunk Surface.Frame.Codes) (file : String) (importsOnly := true) :=
@@ -156,7 +176,7 @@ def Files.expansionIndex (files : Files) (index : Thunk Surface.Frame.Codes)
     dependent files. Each body reuses its original expansion. -/
 def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.TemplateScope)
     (external : Surface.Frame.Codes) (symbols : FileSymbols) : Except String ExpandedFiles := do
-  let pending := Std.HashMap.ofList (files.texts.filter fun (_,src) => Rows.any src declarations)
+  let pending := files.declarationSources
   let literal := Thunk.mk fun _ => files.inventories.foldl (init := external) fun acc (file,data) =>
     acc.includeDirect (readCatalog file data.catalog (files.names.getD file {}))
   let mut generated := []
@@ -167,7 +187,7 @@ def Files.expandHeaders (files : Files) (templates : String → Surface.Frame.Te
   unless pending.isEmpty do
     let original := Analysis.toMapArray files.inventories id
     let standalone := files.standalone
-    let groups := files.importOrder
+    let groups := files.importOrder pending
     let plans := Thunk.mk fun _ => files.importPlan.byBatch groups
     let entry := files.texts.head?.map Prod.fst
     let mut refresh := false

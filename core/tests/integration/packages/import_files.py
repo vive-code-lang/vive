@@ -102,6 +102,21 @@ pub fn read():word
     assert invoke(local, "run", "--entry", "client.read")["result"] == 258 + 513
 
 
+def generated_sibling(work):
+    pkg = package(work, "fields", """import "alias.vive" (Row)
+static for field i in Row
+  pub fn rank_{field}():word => i
+""")
+    (pkg / "alias.vive").write_text("pub type Row = Pair\n")
+    (pkg / "schema.vive").write_text("""static for name in [Pair]
+  pub opaque record {name} open in lib.vive left right:word
+""")
+    manifest = pkg / "vive.toml"
+    manifest.write_text(manifest.read_text().replace(
+        "[dependencies]", 'sources=["schema.vive","lib.vive","alias.vive"]\n[dependencies]'))
+    assert invoke(pkg, "run", "--entry", "rank_right")["result"] == 1
+
+
 def layout_peer(work):
     header = "pub opaque record Row open in edit-row.vive value:word\n"
     create = ("pub fn row_create(n:word):Row => Row(n)\n"
@@ -239,5 +254,5 @@ def packed_reexport(work):
 
 
 if __name__ == "__main__":
-    run(sibling_files, indexed_sibling, layout_imports, layout_peer, callable_peer,
+    run(sibling_files, indexed_sibling, layout_imports, generated_sibling, layout_peer, callable_peer,
         layout_origins, public_imports, packed_reexport)

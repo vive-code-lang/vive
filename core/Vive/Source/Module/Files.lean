@@ -291,17 +291,37 @@ where
         go gs (.ofList g) [g] (active.reverse :: done_)
       else go gs (seen.insertMany g) (g :: active) done_
 
-/-- Dependency-first batches of the captured file graph. -/
-def Files.importOrder (files : Files) : List (List String) :=
+/-- Put independent siblings at the same depth regardless of manifest
+    order. The component forest already lists dependencies first. -/
+private def byDepth (graph : Array (List Nat)) (groups : ImportComponents) := Id.run do
+  let mut depth := Array.replicate graph.size 0
+  for group in groups do
+    let level := (group.flatMap fun i => graph[i]!).foldl (fun n dep => max n depth[dep]!) 0
+    for i in group do depth := depth.set! i (level+1)
+  return groups.mergeSort fun a b => depth[a.head!]! ≤ depth[b.head!]!
+
+private def Files.layers (files : Files) (nodes : Array String)
+    (members : String → List String) (resolve : String → String) (siblings := false) :=
+  let positions := Std.HashMap.ofList nodes.toList.zipIdx
+  let graph := nodes.map fun node => (members node).flatMap fun file =>
+    (files.dependencies.getD file []).filterMap fun dep => positions[resolve dep]?
+  let components := (ControlFlow.components? graph).get!
+  let batches := importBatches graph (if siblings then byDepth graph components else components)
+  batches.map fun batch => batch.flatten.flatMap fun i => members nodes[i]!
+
+/-- Publish modules in dependency order. Explicit imports among a
+    module's entries also order their generated declarations. -/
+def Files.dependencyBatches (files : Files) (reads : String → Bool) : List (List String) :=
   let groups := files.texts.foldl (init := ({} : Std.HashMap String (List String))) fun index (path,_) =>
     let owner := files.owner path
     index.insert owner (path :: index.getD owner [])
-  let owners := groups.keys.toArray
-  let ids := Std.HashMap.ofList owners.toList.zipIdx
-  let graph := owners.map fun owner => groups[owner]!.flatMap fun file =>
-    (files.dependencies.getD file []).filterMap fun dep => ids[files.owner dep]?
-  let batches := importBatches graph (ControlFlow.components? graph).get!
-  batches.map fun batch => batch.flatten.flatMap fun i => groups[owners[i]!]!
+  let batches := files.layers groups.keys.toArray (fun owner => groups[owner]!) files.owner
+  if files.owners.isEmpty then batches else
+  let sibling := fun file => (files.dependencies.getD file []).any fun dep =>
+    files.owner file == files.owner dep
+  batches.flatMap fun batch =>
+    if batch.any sibling && batch.any reads then files.layers batch.toArray (fun file => [file]) id true
+    else [batch]
 
 /-- Resolve template IDs once. Local declarations take effect in the reader,
     while a nested invocation retains its defining file's complete scope. -/
