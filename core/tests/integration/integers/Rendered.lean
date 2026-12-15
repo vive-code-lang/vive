@@ -441,7 +441,7 @@ def main : IO Unit := do
   for q in graph.procs do
     -- A method gets its body when a concrete caller selects an implementation.
     if q.decl.isMethod || !q.decl.params.isEmpty then continue
-    let reachable ← IO.ofExcept (Optimizer.Calls.reachable graph q.decl.name)
+    let (reachable,_) ← IO.ofExcept (graph.prepareRoots q.decl.name)
     let l ← IO.ofExcept (Lowering.prepare reachable q.decl.name "" false)
     if ["update","wrapping","signed_less","flags_differ","unsigned","quotient","remainder","shift","magnitude",
       "negative","same_on_overflow"].contains q.decl.name then
