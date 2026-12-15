@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 500 / contract 512 — Common integer inputs, native tables and draft migration
+
+Under VC-001 and VC-007, a Boolean can share a bare generic value or read parameter with a structural integer that admits both 0 and 1. The integer supplies the width in inferred fields and array elements too. Use an explicit conversion for a nominal domain or a narrower range.
+
+For VC-013, a [native table initializer](../../core/bench/tabulate/native.vive) can run after copy or branch elimination. A single export and a group of exports use the same initializer rule. No source edit is required.
+
+When migrating draft 491, split a shared fragment index that counts [bytes in one expansion and cells in another](../migration.md). Supply each indexed operand at the call site, then rerun migration. The tool leaves ambiguous programs untouched.
+
+For VC-008, when upgrading from draft 491, update clients of the retired typed-profile `sourceTaskWindows` and `sourceTaskResults` claims. The first checked lexical launch windows and scalar arguments. The second accounted for lexical call outcomes, including nested launch denial. In [current reports](../../core/design/checked-declarations.md#check-proof-coverage), `sourceTaskObservations` tracks ticket issuance and consumption on ordinary returns. It does not assert both retired properties. Inspect the individual source and scheduler claims required by your caller.
+
 ## Draft 499 / contract 511 — Supplied worker headings and capture proofs
 
 Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001), a closure can receive its heading or a `:=` or `=>` token through a syntax input. Review the requested types and signatures in the file that supplied the heading. Its default keeps the inputs visible at the point of definition.
@@ -11328,3 +11338,5 @@ Interface review at `3011b148bd368a8f22764e1f9d5ab343adf632cf`: Reviewed the slo
 Interface review at `1adc522f3b9ca303a67aa874c7f23d59da2d8ffd`: Reviewed supplied local worker headings, generated editor references, borrowed numeric and callback migration, capture witnesses, loop discovery, and wider native proof readers.
 
 Interface review at `a0958bacb186e48234e64e744f5b2cf26450e62a`: Reviewed byte-prefix units, stored-word demand, native stride selection, B-tree split proofs, wide worker widths, and concurrent draft reader builds. Source rules are unchanged.
+
+Interface review at `7e9fb910cbf4715dae27bb35699c99240ddd8885`: Reviewed Boolean peers, literal and spelling tables, optimized native initializers, mixed draft index units and retired task evidence.
