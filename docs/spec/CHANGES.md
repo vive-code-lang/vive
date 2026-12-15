@@ -4,6 +4,12 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 493 / contract 505 — Named codes and retained worker evidence
+
+[S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003) accepts the conventional C macro for a hyphenated code family. With `c`, the family `paint-colors` exports `VIVE_CODES_PAINT_COLORS`. A row callback still sees the declared member spelling.
+
+When reopening a [retained header](../../proofs/lean/ViveProofs/Parser/Layout/Retained/Files.lean), unpack the text lookup and the local scope from `filePreparation` in `Retained.file_header`.
+
 ## Draft 492 / contract 504 — Source, library and proof interfaces
 
 This edition changes both Surface and handwritten Core. To upgrade from draft 491, [try `./vive migrate` on a copy](../migration.md#try-the-migration-on-a-copy) of your entry file or package. Review the edits and replay your original expectations. The converter uses the draft compiler to determine what the source meant.
@@ -11260,3 +11266,5 @@ Interface review at `7918dcf5febd3f099ad5c60884e7e325369ddca3`: Reviewed the pai
 Interface review at `243df05baafe66a51ef5438fb22db55df434bca9`: Reviewed the source, SDK, CPU interfaces and checked lowering changes from draft 491 with paired language fixtures, migration runs, native clients and Lean kernel replay.
 
 Interface review at `c7b55f4692dc523d01bdf96da9ad0fea8b09984b`: Verified that draft 492 retains the 0.1.0 package version, with the Git revision identifying the compiler wheel.
+
+Interface review at `c04778c91355fc08b704e0f7dcff5f8f77e13ced`: Reviewed named code macros, worker signatures, generated SDK calls, package codecs and the retained scope in the source proof reader.
