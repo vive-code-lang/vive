@@ -173,7 +173,7 @@ def TypeWord (stop : List String) (s : Cursor) (ty : String) (t : Cursor) (physi
         Vive.Surface.Frame.TypeNames.instantiate (Vive.Surface.Frame.Logical.annotationScope s).2 s.typeParams (Vive.Surface.Frame.TypeNames.expandNotation bound) = ty
 
 theorem typeWord_iff : Reads (typeWord stop physical) s ty t ↔ TypeWord stop s ty t physical := by
-  simp [typeWord,TypeWord,Operands.checkedType_iff,Operands.collectWord_iff,and_assoc,exists_and_left]
+  simp [typeWord,TypeWord,Operands.checkedType_iff,Operands.collectWord_iff,Operands.summary,and_assoc,exists_and_left]
   apply exists_congr
   intro raw
   split <;> simp_all [and_assoc,exists_and_left]

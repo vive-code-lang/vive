@@ -88,11 +88,29 @@ private theorem Reader.walk (h : Reader stops initial push value step finish) (w
     rw [List.foldl_cons, List.length_cons, forward_advance]
 
 private def pushWord (parts : Array String) (t : Token) := parts.push (Frame.symbolText t)
-private def textWord (first : Token) (parts : Array String) : Parse String := do
-  if parts.isEmpty then syntaxError first "expected an operand"
-  return parts.foldl (· ++ ·) ""
+/-- Keep the independent spelling rule in terms of the preceding
+    fragments. The production reader stores just their summary. -/
+def summary (parts : Array String) : Frame.OperandText :=
+  ⟨String.join parts.toList,parts.isEmpty,parts.contains "@"⟩
 
-private theorem parsed : Frame.parseWord stops = Frame.foldWord stops #[] pushWord textWord := rfl
+private theorem streamed (spelling : Frame.OperandText → Token → String) (xs : List Token) :
+    xs.foldl (Frame.OperandText.push spelling) {} =
+      summary (xs.foldl (fun parts t => parts.push (spelling (summary parts) t)) #[]) := by
+  rw [← show summary #[] = {} by simp [summary,String.join]]
+  apply List.foldl_hom summary
+  intro parts t
+  unfold Frame.OperandText.push
+  generalize spelling (summary parts) t = fragment
+  simp [summary,String.join,List.foldl_append]
+  simp only [Bool.beq_eq_decide_eq,eq_comm (a := fragment)]
+
+private def textWord (first : Token) (word : Frame.OperandText) : Parse String := do
+  if word.isEmpty then syntaxError first "expected an operand"
+  return word.text
+
+private abbrev plainText := Frame.OperandText.push (fun _ => Frame.symbolText)
+
+private theorem parsed : Frame.parseWord stops = Frame.foldWord stops {} plainText textWord := rfl
 
 private theorem spell (xs : List Token) (vals : Array String) :
     xs.foldl pushWord vals = vals ++ (xs.map Frame.symbolText).toArray := by
@@ -102,20 +120,26 @@ private theorem spell (xs : List Token) (vals : Array String) :
     rw [List.foldl_cons,ih,List.map_cons,List.toArray_cons,←Array.append_assoc,Array.append_singleton]
     rfl
 
+private theorem plain_stream (xs : List Token) :
+    xs.foldl plainText {} = summary (xs.map Frame.symbolText).toArray := by
+  rw [plainText,streamed]
+  change summary (xs.foldl pushWord #[]) = _
+  rw [spell,Array.empty_append]
+
 private theorem textWord_eq :
-    textWord first vals s = if vals.isEmpty then syntaxError first "expected an operand" s else .ok (String.join vals.toList) s := by
-  simp only [textWord, String.join, Array.foldl_toList]
+    textWord first (summary vals) s = if vals.isEmpty then syntaxError first "expected an operand" s else .ok (String.join vals.toList) s := by
+  simp only [textWord,summary]
   split <;> rfl
 
 private theorem at_cursor {next : Token} (segment : Segment s.tokens s.pos xs i) (hit : token (forward s xs.length) = next) (walk : Walk stops [] xs stack)
     (last : Terminal stops stack next) :
     (Frame.parseWord stops).finish s =
       (outcome stops s.path xs stack next).map (fun v => (v,forward s xs.length)) := by
-  obtain ⟨step,finish,h⟩ := reader stops #[] pushWord textWord
+  obtain ⟨step,finish,h⟩ := reader stops {} plainText textWord
   rw [Pass.finish, parsed, h.code]
   simp only [look, bind, EStateM.bind, peek_eq]
   rw [h.walk walk segment, loop]
-  simp only [bind, EStateM.bind, h.read, hit, spell, Array.empty_append]
+  simp only [bind, EStateM.bind, h.read, hit, plain_stream]
   by_cases done : Stop stops stack next
   · simp only [if_pos done, pure, EStateM.pure, h.emit, textWord_eq, hit, outcome]
     cases stack with
@@ -278,8 +302,8 @@ def Collected (stops : List String) (spell : Array String → Token → String)
     t = forward s xs.length
 
 theorem collectWord_iff : Reads (Frame.collectWord stops spelling) s text t ↔
-    Collected stops spelling s text t := by
-  let push := fun (parts : Array String) w => parts.push (spelling parts w)
+    Collected stops (fun parts w => spelling (summary parts) w) s text t := by
+  let push := fun (parts : Array String) w => parts.push (spelling (summary parts) w)
   have size (xs : List Token) (parts : Array String) :
       (xs.foldl push parts).size = parts.size + xs.length := by
     induction xs generalizing parts with
@@ -287,18 +311,19 @@ theorem collectWord_iff : Reads (Frame.collectWord stops spelling) s text t ↔
     | cons x xs ih => rw [List.foldl_cons,ih]; simp [push]; omega
   have filled (xs : List Token) (full : xs ≠ []) : (xs.foldl push #[]).isEmpty = false := by
     simp [Array.isEmpty, size, full]
-  change Reads (Frame.foldWord stops #[] push textWord) _ _ _ ↔ _
+  change Reads (Frame.foldWord stops {} (Frame.OperandText.push spelling) textWord) _ _ _ ↔ _
   rw [foldWord_iff]
   constructor
   · rintro ⟨xs,_,seg,eq,walk,stop,emit⟩
-    rw [Reads,textWord_eq] at emit
+    rw [Reads,streamed,textWord_eq] at emit
+    change (if (xs.foldl push #[]).isEmpty then _ else _) = _ at emit
     have full : xs ≠ [] := by rintro rfl; contradiction
     simp [filled xs full] at emit
     obtain ⟨rfl,rfl⟩ := emit
     exact ⟨xs,seg,⟨full,walk,stop⟩,rfl,eq⟩
   · rintro ⟨xs,seg,⟨full,walk,stop⟩,rfl,eq⟩
     refine ⟨xs,t,seg,eq,walk,stop,?_⟩
-    rw [Reads,textWord_eq,filled xs full]; rfl
+    rw [Reads,streamed,textWord_eq,filled xs full]; rfl
 
 theorem Collected.span (h : Collected stops spelling s x t) : Span s t := by
   obtain ⟨xs,_,_,_,rfl⟩ := h

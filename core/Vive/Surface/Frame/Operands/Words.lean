@@ -46,10 +46,24 @@ open scoped Vive.Surface.Pass.Recursion in
   if let expected :: _ := closers then Surface.syntaxError (← Surface.peek) s!"expected {expected}"
   finish start parts
 
-@[inline] def collectWord (stops : List String) (spelling : Array String → Token → String) : Parse String :=
-  foldWord stops #[] (fun parts t => parts.push (spelling parts t)) fun start parts => do
-    if parts.isEmpty then Surface.syntaxError start "expected an operand"
-    return parts.foldl (· ++ ·) ""
+/-- A compound operand can start with a place or end with a loan origin.
+    A fragment spelling exactly `@` starts the origin. -/
+structure OperandText where
+  text : String := ""
+  isEmpty : Bool := true
+  origin : Bool := false
+
+@[inline] def OperandText.push (spelling : OperandText → Token → String) (p : OperandText)
+    (t : Token) : OperandText :=
+  let part := spelling p t
+  -- Read the flag before appending so Lean can reuse the string.
+  let origin := p.origin || part == "@"
+  ⟨p.text ++ part,false,origin⟩
+
+@[inline] def collectWord (stops : List String) (spelling : OperandText → Token → String) : Parse String :=
+  foldWord stops {} (OperandText.push spelling) fun start word => do
+    if word.isEmpty then Surface.syntaxError start "expected an operand"
+    return word.text
 
 def parseWord (stops : List String) := collectWord stops (fun _ => symbolText)
 
@@ -69,8 +83,8 @@ def skipWord (stops : List String) : Parse Bool :=
     selects the physical input, even in an otherwise nominal type. -/
 def declaredWord (stops : List String) := typeOperand <| collectWord stops fun parts t =>
   match t.role with
-  | .groupInput path => if parts.contains "@" then t.text else path
-  | .spelling _ | .composed _ | .privateWord _ => symbolText (if parts.contains "@" then t.placeKey else t.operandName)
+  | .groupInput path => if parts.origin then t.text else path
+  | .spelling _ | .composed _ | .privateWord _ => symbolText (if parts.origin then t.placeKey else t.operandName)
   | _ => symbolText t
 
 /-- Bind types before joining tokens can erase the provider of an argument. -/

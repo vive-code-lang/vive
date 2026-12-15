@@ -66,7 +66,7 @@ def typeWord (stop : List String) (physical := false) : Parse String := do
   let start ← get
   -- Let expandNotation normalize type names and keep selectors in array counts.
   let raw ← typeOperand <| collectWord stop fun parts t =>
-    if t.text.front == '`' && parts.contains "@" then symbolText t else t.text
+    if t.text.front == '`' && parts.origin then symbolText t else t.text
   -- A whole physical slot marked vacant has no nominal type.
   if physical && (raw == "vacant" || raw == "`vacant`") then return "vacant"
   let scope := annotationScope start
