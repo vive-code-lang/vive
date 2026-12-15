@@ -102,7 +102,7 @@ OUTCOMES = {
     "forwarded_selection": 7751,
     "shadowed_range": 291,
     "window_limits": 21,
-    "nested_operands": 190,
+    "nested_operands": 242,
     "select_helper": 85,
     "braced_price": 275,
     "braced_roles": 97,

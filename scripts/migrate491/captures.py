@@ -2948,6 +2948,9 @@ def rewrite(files, sdk=()):
                         free = {n for n in skipped[fragment] & slots.keys() if slots[n] is not fragment}
                         fragment.observe(free, set(), free, set())
                     if fragment is home:
+                        # A selected row can supply the name of a worker formal.
+                        # Forward its spelling so an inner operand can bind to it.
+                        fragment.syntax.update(outer.intersection(formals, forwarded[site]))
                         outer.difference_update(formals)
                     elif home:
                         called.update(outer.intersection(formals))

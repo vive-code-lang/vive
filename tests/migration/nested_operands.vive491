@@ -8,6 +8,14 @@ fragment Sum dst
   static for cell in Names
     static for i, amount in 2..4
       dst +%= read(..)? +% {cell} +% i
+fragment AddSelected(dst, key)
+  static for key in [saved]
+    readKey := fn(key:word):word
+      n := 0
+      static for key in [amount count]
+        n +%= key
+      return n
+    dst +%= readKey(5)?
 fn main():word
   amount := 19
   count := 23
@@ -15,6 +23,9 @@ fn main():word
   static for cell in [amount]
     total +%= pass(static for amount in [3] => {cell})?
   expand Sum total
+  saved := 9
+  expand AddSelected(total, amount)
+  expand AddSelected(total, count)
   row := Pair(7,13)
   static for field in [lo hi]
     static for lo in [hi]
