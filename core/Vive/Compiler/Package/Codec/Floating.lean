@@ -8,11 +8,8 @@ namespace Vive
 open Lean
 open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
-deriving instance ToJson, FromJson for IEEE.Precision
-deriving instance ToJson, FromJson for IEEE.Binary
-deriving instance ToJson, FromJson for IEEE.Comparison
-deriving instance ToJson, FromJson for IEEE.Logical
-deriving instance ToJson, FromJson for IEEE.InputKind
+deriving instance ToJson, FromJson for IEEE.Precision, IEEE.Binary, IEEE.Comparison,
+  IEEE.Logical, IEEE.InputKind
 deriving instance ToJson for IEEE.Expression
 
 namespace Compiler.Package.TreeCodec

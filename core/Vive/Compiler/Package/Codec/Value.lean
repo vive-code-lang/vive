@@ -9,11 +9,7 @@ open Lean
 open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
 namespace Memory
-deriving instance ToJson, FromJson for Span
-deriving instance ToJson, FromJson for Mode
-deriving instance ToJson, FromJson for Loan
-deriving instance ToJson, FromJson for Action
-deriving instance ToJson, FromJson for Instr
+deriving instance ToJson, FromJson for Span, Mode, Loan, Action, Instr
 deriving instance ToJson for Program
 end Memory
 
