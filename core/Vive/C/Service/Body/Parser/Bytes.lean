@@ -15,15 +15,16 @@ open Read (after skip target number next)
 
 open Scalar (Expr)
 
-def octets (quoted : String) : Option (Array UInt8) := do
+@[inline] def foldLiteral (emit : σ → UInt8 → σ) (acc : σ) (quoted : String) : Option σ := do
   let '"' :: text := quoted.toList | none
-  let (bytes,[]) ← Octal.readBody text | none
-  return bytes.toArray
+  let (data,[]) ← Octal.foldBody emit acc text | none
+  return data
+
+def octets := foldLiteral Array.push #[]
 
 theorem octets_written (data : Array UInt8) : octets (Octal.literal data) = some data := by
   rw [Octal.literal_eq]
-  have decoded := Octal.readBody_iff.mpr (Octal.written (rest := []) data.toList)
-  simp [octets,decoded]
+  simp [-Array.foldl_toList,octets,foldLiteral,(Octal.written (rest := []) data.toList).fold,List.foldl_push]
 
 def byteInitializer : Parse (Array UInt8) := do
   let .symbol quoted ← after "= { (const uint8_t *)" next | failure

@@ -39,31 +39,41 @@ inductive Body : List Char → List UInt8 → List Char → Prop
   | more (value : Octet a b c byte) (tail : Body src bytes rest) :
       Body ('\\' :: a :: b :: c :: src) (byte :: bytes) rest
 
-def readBody : List Char → Option (List UInt8 × List Char)
-  | '"' :: rest => some ([],rest)
+/-- Consume the literal in order without recursing back through its bytes. -/
+@[specialize] def foldBody (emit : σ → UInt8 → σ) (acc : σ) : List Char → Option (σ × List Char)
+  | '"' :: rest => some (acc,rest)
   | '\\' :: a :: b :: c :: src => do
-    let byte ← octet? a b c
-    let (bytes,rest) ← readBody src
-    return (byte :: bytes,rest)
+    foldBody emit (emit acc (← octet? a b c)) src
   | _ => none
 
-private theorem Body.read (h : Body src bytes rest) : readBody src = some (bytes,rest) := by
-  induction h with
+theorem Body.fold (h : Body src bytes rest) (emit : σ → UInt8 → σ) (acc : σ) :
+    foldBody emit acc src = some (bytes.foldl emit acc,rest) := by
+  induction h generalizing acc with
   | endMark => rfl
-  | more value _ ih => simp [readBody,octet_iff.mpr value,ih]
+  | more value _ ih => simp [foldBody,octet_iff.mpr value,ih]
 
-private theorem of_read (ok : readBody src = some (bytes,rest)) : Body src bytes rest := by
-  unfold readBody at ok
+private theorem of_fold (ok : foldBody emit acc src = some (out,rest)) :
+    ∃ bytes, Body src bytes rest ∧ bytes.foldl emit acc = out := by
+  unfold foldBody at ok
   split at ok
-  · cases Option.some.inj ok; exact .endMark
+  · cases Option.some.inj ok; exact ⟨[],.endMark,rfl⟩
   · obtain ⟨byte,digit,tail⟩ := Option.bind_eq_some.mp ok
-    obtain ⟨⟨remaining,after⟩,more,eq⟩ := Option.bind_eq_some.mp tail
-    cases Option.some.inj eq
-    exact .more (octet_iff.mp digit) (of_read more)
+    obtain ⟨bs,more,eq⟩ := of_fold tail
+    exact ⟨byte::bs,.more (octet_iff.mp digit) more,eq⟩
   · contradiction
 termination_by src.length
 
-theorem readBody_iff : readBody src = some (bytes,rest) ↔ Body src bytes rest := ⟨of_read,Body.read⟩
+def readBody (src : List Char) : Option (List UInt8 × List Char) :=
+  (foldBody Array.push #[] src).map fun (bytes,rest) => (bytes.toList,rest)
+
+theorem readBody_iff : readBody src = some (bytes,rest) ↔ Body src bytes rest := by
+  constructor
+  · intro h
+    obtain ⟨⟨data,tail⟩,read,same⟩ := Option.map_eq_some'.mp h
+    obtain ⟨bs,body,rfl⟩ := of_fold read
+    cases same
+    simpa [List.foldl_push] using body
+  · intro h; simp [readBody,h.fold,List.foldl_push]
 
 def escape (b : UInt8) := (push "" b).data
 

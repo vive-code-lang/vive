@@ -15,7 +15,9 @@ private def quoted : List String → Option Tokens
   | code::raw::args => do
     let xs ← Scalar.Lexer.tokenize code
     let field := "\"" ++ raw ++ "\""
-    guard (raw.toNat?.any (toString · == raw) || (octets field).isSome)
+    -- Only the initializer needs to retain the decoded bytes.
+    unless raw.toNat?.any (toString · == raw) do
+      foldLiteral (fun _ _ => ()) () field
     return xs ++ [.symbol field] ++ (← quoted args)
   | _ => none
 
