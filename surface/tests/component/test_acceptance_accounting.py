@@ -327,6 +327,48 @@ class AcceptanceAccounting(unittest.TestCase):
                 self.assertFalse(report['conditional_sample_gate'])
             return report
 
+    def test_schedule_resumes_with_reversed_model_and_repetition_and_no_spend(self):
+        plan, _ = fixture()
+        plan.update(paired_order='alternating-v1', repetitions=2)
+        with TemporaryDirectory() as directory:
+            frozen = Path(directory) / 'plan.json'
+            frozen.write_text(json.dumps(dict(registration=plan)))
+            digest = self.run_cli(frozen, '--registration-only')['registration_sha256']
+            records = []
+            start = 0
+            while start is not None:
+                page = self.run_cli(frozen, '--registration-sha256', digest, '--schedule', str(start), '25')
+                records.extend(page['records'])
+                start = page['next_pair']
+            self.assertEqual(len(records), 192)
+            self.assertEqual([records[i]['language'] for i in (0, 1, 2, 48, 96, 144)],
+                             ['surface', 'core', 'core', 'core', 'core', 'surface'])
+            report = accounting.evaluate(plan, records)
+            self.assertFalse(report['conditional_sample_gate'])
+            self.assertEqual(report['models'][0]['treatments']['surface']['started'], 0)
+            records[2], records[3] = records[3], records[2]
+            with self.assertRaisesRegex(ValueError, 'order at pair 1'):
+                accounting.evaluate(plan, records)
+
+    def test_schedule_requires_frozen_order_digest_and_bounded_page(self):
+        plan, _ = fixture()
+        with TemporaryDirectory() as directory:
+            frozen = Path(directory) / 'plan.json'
+            for opt_in in (False, True):
+                if opt_in:
+                    plan['paired_order'] = 'alternating-v1'
+                frozen.write_text(json.dumps(dict(registration=plan)))
+                digest = self.run_cli(frozen, '--registration-only')['registration_sha256']
+                options = ['--registration-sha256', digest, '--schedule']
+                if not opt_in:
+                    self.run_cli(frozen, *options, '0', '1', exit_code=2)
+            for start, count in [('-1', '1'), ('48', '1'), ('0', '0'), ('0', '257')]:
+                self.run_cli(frozen, *options, start, count, exit_code=2)
+            self.run_cli(frozen, '--schedule', '0', '1', exit_code=2)
+            plan['tasks'].reverse()
+            frozen.write_text(json.dumps(dict(registration=plan)))
+            self.run_cli(frozen, *options, '0', '1', exit_code=2)
+
     def test_cli_frozen_match_commits_to_plan_not_attempts(self):
         registration, rows = fixture()
         registration['policy'] = dict(labels=['first', '\u03bb'], threshold=0.1, access=1)

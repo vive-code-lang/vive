@@ -1,0 +1,131 @@
+"""Exercise the package review on checked Surface and Core implementations."""
+import ctypes
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from core.tools.packages.build import compiler_binary
+from core.tools.packages.compiler import package_compiler
+from surface.tools.package_review import review, snapshot
+
+ROOT = Path(__file__).resolve().parents[3]
+MIXED = ROOT / 'core/tests/integration/packages/mixed'
+
+
+class PackageReview(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+        self.old = shutil.copytree(MIXED, self.work / 'old')
+        self.new = shutil.copytree(MIXED, self.work / 'new')
+
+    def driver(self, action, cache, *args):
+        return json.loads(subprocess.check_output([
+            sys.executable, '-B', '-m', 'core.tools.packages.build', action, self.new,
+            '--cache', self.work / cache, *args], cwd=ROOT))
+
+    def test_move_and_signature(self):
+        self.assertEqual(review(self.old, self.new)['changed_workers'], [])
+        self.driver('build', 'warm', '-o', self.work / 'original.so')
+        policy = self.new / 'policy.vive'
+        policy.rename(self.new / 'moved.vive')
+        for file, old, new in [('vive.toml', 'policy.vive', 'moved.vive'),
+                               ('interface.vive', 'index:word):bool', 'index extra:word):bool'),
+                               ('moved.vive', 'valid(src, pos)', 'valid(src, pos, extra)'),
+                               ('client.vive', 'index answer ?', 'index index answer ?')]:
+            path = self.new / file
+            path.write_text(path.read_text().replace(old, new))
+        cmd = [sys.executable, '-B', '-m', 'surface.tools.package_review', self.old, self.new]
+        run = subprocess.run([*cmd, '--check-contracts'], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        report = json.loads(run.stdout)
+        self.assertIn('packets@1/client.vive::packet.accept', report['affected_callers'])
+        self.assertIn('packets@1/moved.vive::packet.valid', report['changed_workers'])
+        self.assertEqual(report['changed_contracts']['packet.valid']['frame.logical']['after']['formals'][2],
+                         ['extra', 'read'])
+        cases = [(b'', 0, False), (bytes(4), 0, False), (b'\x01\0\0\0', 0, True),
+                 (b'\0\x01\0\0\0', 1, True), (b'abcd', 1, False), (b'abcd', 2**64-1, False)]
+        for data, offset, expected in cases:
+            observed = self.driver('run', 'warm', '--entry', 'packet.accept', '--inputs',
+                                   'hex:' + data.hex(), str(offset))
+            self.assertEqual(observed, {'status': 'ok', 'result': expected})
+        for cache in ('warm', 'clean'):
+            lib = self.work / (cache + '.so')
+            result = self.driver('build', cache, '-o', lib)
+            self.assertEqual(lib.stat().st_size, result['binary_bytes'])
+            word = ctypes.c_uint64
+            accept = ctypes.CDLL(str(lib)).vive_packet_accept
+            accept.argtypes = [ctypes.c_void_p, ctypes.c_size_t, word, ctypes.POINTER(word)]
+            accept.restype = ctypes.c_bool
+            for data, offset, expected in cases:
+                answer = word(99)
+                self.assertTrue(accept(data, len(data), offset, ctypes.byref(answer)))
+                self.assertEqual(answer.value, expected)
+
+    def test_provider_and_stale_inputs(self):
+        manifest = self.new / 'vive.toml'
+        manifest.write_text(manifest.read_text() + '\n[providers]\n"policy.vive"="policy-core.vive"\n')
+        report = review(self.old, self.new)
+        self.assertEqual(report['changed_providers']['packets@1']['after'], {'policy.vive': 'policy-core.vive'})
+        self.assertIn('packets@1/client.vive::packet.accept', report['affected_callers'])
+        binary = compiler_binary()
+        with package_compiler(binary) as compiler:
+            state = snapshot(self.new, (), binary, compiler, self.work)
+        (self.new / 'policy-core.vive').write_text('')
+        with self.assertRaisesRegex(ValueError, 'stale'):
+            state.verify()
+
+    def test_dependency_write_reaches_unchanged_caller(self):
+        for root in (self.old, self.new):
+            leaf = root / 'leaf'
+            leaf.mkdir()
+            (leaf / 'vive.toml').write_text('[package]\nlanguage="1"\nname="leaf"\nversion="1"\n')
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="app"\nversion="1"\n'
+                                             '[dependencies]\nleaf="leaf"\n')
+            (root / 'lib.vive').write_text('import leaf (touch)\n'
+                                           'pub proc forward in dst:mutbytes src:bytes i:word ok = err =\n'
+                                           '  call touch dst src i ?\n  return ok\nend\n')
+            op = 'bytes.load tmp dst i' if root == self.old else 'bytes.store dst i tmp'
+            (leaf / 'lib.vive').write_text('pub proc touch in dst:mutbytes src:bytes i:word ok = err =\n'
+                                           '  locals tmp:word\n  bytes.load tmp src i ?\n'
+                                           f'  {op} ?\n  return ok\nend\n')
+        report = review(self.old, self.new)
+        self.assertIn('app@1/lib.vive::forward', report['affected_callers'])
+        self.assertEqual(report['changed_effects']['forward']['during']['writes'], {'before': 0, 'after': 1})
+
+    def test_refusal_and_lost_loan(self):
+        for root in (self.old, self.new):
+            (root / 'vive.toml').write_text('[package]\nlanguage="1"\nname="loan"\nversion="1"\n')
+            (root / 'lib.vive').write_text('pub record Row n:word\n'
+                                           'pub fn lend(x:&Row) -> item:&word@x => &x.n\n'
+                                           'pub fn inc(x:word):word => x\n')
+        src = self.new / 'lib.vive'
+        initial = src.read_text()
+        src.write_text(initial.replace(':word => x\n', ':word => x + 1\n'))
+        report = review(self.old, self.new)
+        guarantees = report['changed_contracts']['inc']['ensures']
+        self.assertIn('withoutRefusal', guarantees['before'])
+        self.assertNotIn('withoutRefusal', guarantees['after'])
+        self.assertIsNone(report['changed_effects']['inc']['refusal']['before'])
+        self.assertFalse(report['changed_effects']['inc']['refusal']['after']['writes'])
+        src.write_text(initial.replace('inc(x:word):word => x',
+                                               'inc(x:word) -> out:word ! why:word\n'
+                                               '  on fail return 7\n  return x + 1'))
+        changes = review(self.old, self.new)['changed_contracts']
+        refusal = changes['inc']['frame.refusal']
+        self.assertEqual(refusal, {'before': ['x'], 'after': ['x', 'why']})
+        src.write_text(src.read_text().replace('@x', '@missing'))
+        result = subprocess.run([sys.executable, '-B', '-m', 'surface.tools.package_review', self.old, self.new],
+                                cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('missing', json.loads(result.stderr)['message'])
+        self.assertEqual(result.stdout, '')
+
+
+if __name__ == '__main__':
+    unittest.main()
