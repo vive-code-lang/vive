@@ -481,23 +481,6 @@ private def positions (affects : IndexEffects) (rhs? : Option Expr) (remaining :
     let rest ← positions affects rhs? count xs
     return ⟨(r,c)::rest.val,by simp only [List.map_cons,c,rest.property]⟩
 
-/-- Replace a nested value by rebuilding its enclosing elements from
-    the inside out. Each exchange occurs after its child succeeded. -/
-private def exchange (site : Site) (value root : String) : List (Subscript × String) → Read Unit
-  | [] => do
-    let old ← temporary ((← typeOf value).get!)
-    effect site "move" [root,old]
-    effect site "move" [value,root]
-    effect site "move" [old,value]
-  | (step, i) :: rest => do
-    let item ← if rest.isEmpty && step.fields.isEmpty then pure value else do
-      let tmp ← temporary step.element
-      cell site step root i tmp
-      exchange site value (".".intercalate (tmp :: step.fields)) rest
-      pure tmp
-    effect site (step.kind ++ ".exchange") [root,i,item] .propagate
-    if item != value then effect site "clear" [item]
-
 /-- The same route either exchanges a typed value or edits the bytes of
     its selected array. The latter's command plan is tied to the original
     assignment, including the selector used to recover its format. -/
@@ -532,7 +515,14 @@ private def editor (site : Site) (writing : WriteSource) (first : Subscript)
     | some w => effect site "edit.call" ([w.target, place] ++ indices ++ ["value"]) .propagate
     | none =>
       match writing with
-      | .exchange _ => exchange site "value" place (tail.zip indices)
+      | .exchange _ =>
+        if let leaf :: _ := tail then
+          effect site (leaf.kind ++ ".exchange") [place,indices.head!,"value"] .propagate
+        else
+          let old ← temporary ty
+          effect site "move" [place,old]
+          effect site "move" ["value",place]
+          effect site "move" [old,"value"]
       | .octets _ fmt =>
         let window ← temporary "mutbytes"
         effect site "view.open" [window,place,"start","count"] .propagate
@@ -629,7 +619,8 @@ private def replacement (affects : IndexEffects) (eval : Expr → Option String 
     edit site first tail p coords item target.toResidentSource
   else if first.kind == "view" then
     writeView site p item (saved.val.map Prod.snd)
-  else exchange site item p.root (p.steps.toList.zip (coords.map (·.saved)))
+  else
+    effect site (first.kind ++ ".exchange") [p.root,coords.head!.saved,item] .propagate
   let committed ← checkpoint site
   let refused := (← get).refusal?.getD ""
   unless direct do effect site "clear" [item]

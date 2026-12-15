@@ -78,28 +78,6 @@ private def sequenceFields (action : SequenceAction) : Compile Unit := do
       expect ","
     if ← accept ";" then break
 
-/-- Exchange through nested indexed values, committing inside out. The
-    replacement slot receives the old value. -/
-private def exchangePath (site : Site) (root target : String) (steps : Array IndexedStep)
-    (indices : Array String) (value : String) : Compile Unit := do
-  let mut place := root
-  let mut writes := []
-  for step in steps, idx in indices, i in [:steps.size] do
-    let whole := i + 1 == steps.size && step.fields.isEmpty
-    let tmp ← if whole then pure value else freshSlot step.elem
-    unless whole do readIndexed site step.kind step.elem place idx tmp
-    let op := step.kind ++ ".exchange"
-    writes := (op,place,idx,tmp) :: writes
-    place := String.intercalate "." (tmp :: step.fields)
-  if place != value then
-    let old ← freshSlot target
-    emit site ["move",place,old]
-    emit site ["move",value,place]
-    emit site ["move",old,value]
-  for (op,dst,idx,tmp) in writes do
-    emit site [op,dst,idx,tmp,"?"]
-    unless tmp == value do emit site ["clear",tmp]
-
 /-- Each owning collection lends its resident to the next editor. The
     same leaf is shared by paths with a common suffix. -/
 private def residentEditor (t : Token) (ty : String) (first : IndexedStep)
@@ -127,25 +105,29 @@ private def residentEditor (t : Token) (ty : String) (first : IndexedStep)
         emit t.toSite ["view.open",view,member,"start","count","?"]
         emit t.toSite ["bytes.write",view,"offset",fmt,"value","?"]
         emit t.toSite ["drop",view]
-      else exchangePath t.toSite member ty tail.toArray names.toArray "value"
+      else if let leaf :: _ := tail then
+        -- A nested field or another subscript would have its own editor.
+        emit t.toSite [leaf.kind ++ ".exchange",member,names.head!,"value","?"]
+      else
+        let old ← freshSlot ty
+        emit t.toSite ["move",member,old]
+        emit t.toSite ["move","value",member]
+        emit t.toSite ["move",old,"value"]
       emit t.toSite ["return","ok"]
     let (_,compiled) ← Pass.finish body {cursor := parent.cursor, signature := sig, file := parent.file, logical := default}
     return compiled.procedureBody (Source.Declaration.worker site name.declaration sig #[])
 
 private def storeResident (t : Token) (root : String) (path : IndexedPath)
-    (indices : Array String) (value : String) (packed? : Option String := none) : Compile Bool := do
-  let first :: tail := path.steps.toList | return false
+    (indices : Array String) (value : String) (packed? : Option String := none) : Compile Unit := do
+  let first :: tail := path.steps.toList | problem t "expected an indexed place"
   if first.kind == "slice" then problem t "shared slice elements are read-only"
-  unless residentExchange first.kind (packed?.isSome || !first.fields.isEmpty || !tail.isEmpty) do return false
-  let worker ← residentEditor t (if packed?.isSome then "word" else path.ty) first tail packed?
-  -- Materialize literals and distinct actuals even if both indices coincide.
-  let args ← indices.toList.mapM fun i => do
-    let tmp ← freshWord
-    emit t.toSite ["set",tmp,i]
-    pure tmp
-  emit t.toSite (["edit.call",worker.target,root] ++ args ++ [value,"?"])
+  if residentExchange first.kind (packed?.isSome || !first.fields.isEmpty || !tail.isEmpty) then
+    let worker ← residentEditor t (if packed?.isSome then "word" else path.ty) first tail packed?
+    -- Materialize literals and distinct actuals even if both indices coincide.
+    let args ← indices.toList.mapM fun i => captureWord t.toSite i
+    emit t.toSite (["edit.call",worker.target,root] ++ args ++ [value,"?"])
+  else emit t.toSite [first.kind ++ ".exchange",root,indices[0]!,value,"?"]
   emit t.toSite ["clear",value]
-  return true
 
 private def captureIndices (steps : Array IndexedStep) (later : Option Expr) : Compile (Array String) := do
   let lastEdit ← lastInputEdit steps IndexedStep.index
@@ -187,10 +169,8 @@ private def withFieldWriter (t : Token) (source : Expr)
       | _ => pure (input,"0",toString count)
     let put ← prepare input
     return ← put fun site offset layout bits => do
-      let saved ← freshWord
-      emit site ["set",saved,bits]
-      unless ← storeResident t root path (indices ++ #[start,size,offset]) saved (some (layout.getD "u8")) do
-        problem t "expected editable indexed storage"
+      let saved ← captureWord site bits
+      storeResident t root path (indices ++ #[start,size,offset]) saved (some (layout.getD "u8"))
   -- Open an explicit window before its relative index. A compound
   -- assignment must read and write through that same descriptor.
   if source matches .window .. then
@@ -210,9 +190,8 @@ def fieldSequence : Compile Unit := do
   else
     withFieldWriter base source fun _ => return fun put => sequenceFields (.write put)
 
-/-- Evaluate indices before the right side. Project mutable views or copy enclosing elements
-    from their current places and publish inside out, so refusal during
-    descent or a nested exchange never publishes a partial element. -/
+/-- Capture indices before the right side. Each enclosing editor commits
+    its child before returning the selected resident to its store. -/
 private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Option Token)
     (rhs? : Option Expr) (supply : String → Compile Unit) : Compile Unit := do
   let root ← writablePlace t
@@ -236,10 +215,8 @@ private def storeIndexed (t : Token) (lhs : Expr) (path : IndexedPath) (op : Opt
     return (indices,value,true)
   if view then
     accessView t.toSite root target steps (fun i _ => pure indices[i]!) .write value
-  else
-    if ← storeResident t root path indices value then return
-    exchangePath t.toSite root target steps indices value
-  if temporary then emit t.toSite ["clear",value]
+    if temporary then emit t.toSite ["clear",value]
+  else storeResident t root path indices value
 
 private def writableProjection (lhs : Expr) : Compile Unit := do
   unless lhs matches .field .. | .index .. do return
