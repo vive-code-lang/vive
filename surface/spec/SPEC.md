@@ -3458,6 +3458,8 @@ A choice between `.(...)` constructors takes the type of a concrete
 record or fixed array parameter.
 For `bytes` and shared packed byte formats, the list supplies octets.
 With `row:bytes<u16be> := [1 7]`, `row[0]` reads 263.
+In `bytes<…>` and `mutbytes<…>`, a built-in scalar format always selects
+that layout, even in a shared signature or with a same-named type in scope.
 The [packed callers](../../core/tests/integration/source_forms/logical_calls/packed.py)
 exercise this layout. Shared call inputs of type
 `view<T>` or `&T[n]` apply the same conversions and length rules as

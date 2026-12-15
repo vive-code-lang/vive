@@ -146,6 +146,7 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
   let qualified := ty.any (fun c => c == ':' || c == '.' || c == ',')
   let mut first := 0
   let mut arrays := []
+  let mut carrier := ""
   let mut result := ""
   while i < ty.utf8ByteSize do
     let c := Text.scalarAt ty i
@@ -153,11 +154,13 @@ def dimensionKey (expression : String) := "array," ++ countSpelling expression
     let raw := ty.extract ⟨first⟩ ⟨i⟩
     let name := raw.trim
     let dimension := c == '>' && arrays.head? == some true
-    let value := if dimension then env.getD (dimensionKey name) raw
+    let value := if c == '>' && (Core.TypeExpr.packed? carrier [.app name []]).isSome then raw
+      else if dimension then env.getD (dimensionKey name) raw
       else if !qualified || !name.contains ':' then rename name raw else raw
     if qualified then
       if c == '<' then arrays := (name == "array") :: arrays
       if c == '>' then arrays := arrays.drop 1
+    carrier := if c == '<' then name else ""
     result := (result ++ value).push c
     -- Each separator occupies one byte.
     first := i + 1

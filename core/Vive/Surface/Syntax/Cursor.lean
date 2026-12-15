@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.TypeGroups
+import Vive.Core.TypeSyntax
 import Vive.Surface.Syntax.Scope
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Lexer
@@ -321,12 +322,16 @@ def bindTypeNames (resolve : TypeLookup) (ts : List Token) : SyntaxResult String
   let mut out := ""
   let mut word := none
   let mut lender := false
+  let mut carrier := ""
   for token in ← resolve.counts ts do
     let t := if lender then token.placeKey.unquoted else token.callee.operandName.unquoted
     if !lender && (t.text.front.isAlphanum || t.text.front == '_' || t.text == ".") then
       word := some (word.elim t fun root => {root with text := root.text ++ t.text})
     else
-      out := out ++ (← flush word) ++ t.text
+      let name := word.elim "" (·.text)
+      let part ← if t.text == ">" && (Core.TypeExpr.packed? carrier [.app name []]).isSome then pure name else flush word
+      out := out ++ part ++ t.text
+      carrier := if t.text == "<" then name else ""
       word := none
       lender := lender || t.text == "@"
   return out ++ (← flush word)

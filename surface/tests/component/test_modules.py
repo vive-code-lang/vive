@@ -2187,6 +2187,20 @@ pub fn test():word => score<word>(65535, 3)?
         opened = opened.replace("Args(data:T)", "Args(row(..):T)").replace("65535, 3", ".(65535), 3")
         self.assertEqual(score(opened), 3)
 
+    def test_scalar_byte_formats_in_imported_signatures(self):
+        provider = """pub signature Row(data:bytes<u16be>)
+pub signature Field(data:bytes<u16be>):word
+pub fn read(..Row):word => data[0]
+"""
+        source = """import firm (read, Field)
+pub fn first:Field => data[0]
+pub fn run():word => read([1 7])? + first([3 7])?
+"""
+        for extra in ("", "type u16be = u8\n"):
+            result = request("run", path="app.vive", files={"firm.vive": provider + extra},
+                             source=source, entry="run")
+            self.assertEqual(result["observation"]["result"], 263 + 775)
+
     def test_reexported_roles_use_their_own_type_parameters(self):
         fixed = """pub type Item = u8
 pub fn second<U>(x:Item):Item => x
