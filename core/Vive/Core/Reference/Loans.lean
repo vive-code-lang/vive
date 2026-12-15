@@ -4,8 +4,8 @@ import Vive.Core.Reference.Views
 import Vive.Core.Reference.RegionStore
 
 /-! Materialize typed storage in the temporary region store. For octet
-    buffers the compiled evaluator uses a pair of array maps. The two
-    compiler substitutions agree with the object codec on all inputs. -/
+    buffers and fixed arrays, the compiled evaluator packs and restores
+    elements with array maps proved equivalent to the object codec. -/
 namespace Vive.Core.Reference
 
 /-- The payload of a shared slice excludes the rest of its backing array. -/
@@ -57,28 +57,22 @@ private theorem fill (xs : List Value) (base : Nat) (d : ByteArray) (fit : base+
       if i < base then d.data[i]? else xs[i-base]?.map raw := by
   induction xs generalizing base d with
   | nil =>
-    by_cases keep : i < base
-    · simp [keep]
-    · have gone : d.data[i]? = none := Array.getElem?_eq_none (by simp [ByteArray.size] at fit; omega)
-      simp [keep,gone]
+    have h : base = d.data.size := by simpa [ByteArray.size] using fit
+    by_cases inside : i < d.data.size <;> simp [h,inside]
   | cons x xs ih =>
+    have room : base < d.data.size := by simp [ByteArray.size] at fit; omega
     rw [List.zipIdx_cons,List.foldl_cons,ih _ _ (by simp [place,ByteArray.set!,ByteArray.size] at *; omega)]
-    by_cases old : i < base
-    · simp [old,Nat.lt_succ_of_lt old,place,ByteArray.set!,Array.set!_eq_setIfInBounds,
-        Array.getElem?_setIfInBounds_ne (by omega : base ≠ i)]
-    by_cases now : i = base
-    · subst i
-      have inside : base < d.data.size := by simp [ByteArray.size] at fit;omega
-      simp [place,ByteArray.set!,Array.set!_eq_setIfInBounds,inside]
-    have skip : ¬i < base+1 := by omega
-    simp [old,skip,show i-base=(i-(base+1))+1 by omega]
+    simp only [place,ByteArray.set!,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,room]
+    rcases Nat.lt_trichotomy i base with old | rfl | later
+    · simp [old,Nat.lt_succ_of_lt old,Nat.ne_of_gt old]
+    · simp
+    · simp [show ¬i<base+1 by omega,show ¬i<base by omega,show i-base=(i-(base+1))+1 by omega]
 
 theorem writeOctetBuffer (xs : Array Value) :
     writeObject (.array xs.size (.scalar .octet)) ⟨Array.replicate xs.size 0⟩ 0 (.record xs.toList) =
       ⟨xs.map raw⟩ := by
   rw [writeObject.eq_def]
   simp only [scalar,octet_size,Nat.mul_one,Nat.zero_add,Id.run]
-  change xs.toList.zipIdx.foldl place ⟨Array.replicate xs.size 0⟩ = _
   change ByteArray.mk (xs.toList.zipIdx.foldl place ⟨Array.replicate xs.size 0⟩).data = _
   congr 1
   apply Array.ext_getElem?
@@ -99,11 +93,8 @@ theorem readOctetBuffer (bs : ByteArray) (full : n = bs.size) :
   subst n
   rw [readObject.eq_def]
   simp [readOctet,octet_size]
-  have read (xs : List Nat) : xs.mapM (fun i => some (Value.octet bs[i]!)) =
-      some (xs.map fun i => Value.octet bs[i]!) := by
-    induction xs with
-    | nil => rfl
-    | cons x xs ih => simp [List.mapM_cons,ih]
+  have read := List.mapM_pure (m := Option) (l := List.range bs.size) (f := fun i => Value.octet bs[i]!)
+  simp only [pure] at read
   rw [read]
   simp
   apply List.ext_getElem
@@ -120,42 +111,56 @@ theorem restoreOctetBuffer (data : ByteArray) (same : xs.size = data.size) :
   apply Array.toList_inj.mp; simp
 
 private def fastRestore (extent : LoanExtent) (elem : Ty) (data : ByteArray) (value : Value) : Option Value :=
-  match extent,value with
-  | .buffer (.scalar .octet), .buffer cap xs =>
-    if xs.size == data.size then some (.buffer cap (data.data.map Value.octet))
+  let restoreOctets count wrap :=
+    if count == data.size then some (wrap (data.data.map Value.octet))
     else ElementLoan.restore extent elem data value
-  | _, _ => ElementLoan.restore extent elem data value
+  match extent,elem,value with
+  | .buffer (.scalar .octet), _, .buffer cap xs => restoreOctets xs.size (.buffer cap)
+  | .fixed n none, .octet, _ => restoreOctets n fun xs => .record xs.toList
+  | _, _, _ => ElementLoan.restore extent elem data value
 
 @[csimp] private theorem restore_eq : ElementLoan.restore = fastRestore := by
   funext ext elem data value
   unfold fastRestore
   split <;> try rfl
-  split <;> try rfl
-  rename_i full
-  exact restoreOctetBuffer data (eq_of_beq full)
+  all_goals dsimp only; split <;> try rfl
+  · rename_i full; exact restoreOctetBuffer data (eq_of_beq full)
+  · rename_i full; exact readOctetBuffer data (eq_of_beq full)
 
 private theorem octet_extent (n : Nat) : (ObjectShape.array n (.scalar .octet)).layout.size = n := by
   rw [ObjectShape.layout.eq_def]
   simp [octet_size]
 
+private def lend (mem : Memory) (xs : Array Value) : ByteView × Memory :=
+  (⟨mem.regions.size,0,xs.size⟩,{mem with regions := mem.regions.push ⟨xs.map raw⟩})
+
 private def fastLend (slots : Slots) (mem : Memory) (root : Nat) (extent : LoanExtent) (elem : Ty) :
     Result (ByteView × Memory) := do
-  if extent matches .buffer (.scalar .octet) then
+  match extent,elem with
+  | .buffer (.scalar .octet),_ =>
     let .buffer _ xs ← liveAt slots root | throw "reference: expected a buffer"
-    return (⟨mem.regions.size,0,xs.size⟩,{mem with regions := mem.regions.push ⟨xs.map raw⟩})
-  lendElements slots mem root extent elem
+    return lend mem xs
+  | .fixed n none,.octet =>
+    if let .record xs := (← liveAt slots root).referent then
+      let cells := xs.toArray
+      if n == cells.size then return lend mem cells
+    lendElements slots mem root extent elem
+  | _,_ => lendElements slots mem root extent elem
 
 @[csimp] private theorem lend_eq : lendElements = fastLend := by
   funext slots mem root extent elem
   unfold fastLend
-  split
-  · unfold lendElements
-    cases liveAt slots root with
-    | error e => rfl
-    | ok v =>
-      cases v <;> try rfl
-      simp only [↓reduceIte,bind,Except.bind,pure,Except.pure,ElementLoan.payload,LoanExtent.element,octet_extent,writeOctetBuffer]
-  · rfl
+  split <;> try rfl
+  all_goals unfold lendElements
+  all_goals cases h : liveAt slots root <;> try rfl
+  · rename_i value
+    cases value <;> try rfl
+    simp only [lend,bind,Except.bind,pure,Except.pure,ElementLoan.payload,LoanExtent.element,octet_extent,writeOctetBuffer]
+  · simp only [h,bind,Except.bind,ElementLoan.payload,LoanExtent.element,pure,Except.pure]
+    split <;> try rfl
+    split <;> try rfl
+    rename_i xs referent full
+    simpa [lend,octet_extent,referent,eq_of_beq full] using congrArg mem.regions.push (writeOctetBuffer xs.toArray)
 
 theorem lendOctetBuffer (bs : ByteArray) (live : liveAt slots root = .ok (.buffer cap (bs.data.map Value.octet))) :
     lendElements slots mem root (.buffer (.scalar .octet)) .octet =
@@ -163,7 +168,7 @@ theorem lendOctetBuffer (bs : ByteArray) (live : liveAt slots root = .ok (.buffe
   rw [lend_eq]
   have octets : (bs.data.map Value.octet).map raw = bs.data := by
     simp [Array.map_map,Function.comp_def,raw,ObjectCodec.raw?]
-  simp only [fastLend,live,bind,Except.bind,pure,Except.pure,↓reduceIte,Array.size_map,octets,ByteArray.size]
+  simp only [fastLend,lend,live,bind,Except.bind,pure,Except.pure,↓reduceIte,Array.size_map,octets,ByteArray.size]
 
 end ElementLoan
 
