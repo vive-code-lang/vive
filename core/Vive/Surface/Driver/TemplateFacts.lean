@@ -408,12 +408,14 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
       if b.sibling root catalog then continue
       let some group := codes.group? catalog | continue
       let name := catalogKey origin family target (writtenRoot root catalog)
-      if ref.member == "*" then
-        if (choices (Source.labelName (member field)) fun _ => #["len"]).contains "len" then
-          out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
-        continue
-      let members := choices (Source.labelName (member ref.member)) fun _ => group.members.map (·.1)
-      let fields := choices (member field) fun _ =>
+      let key := Source.labelName (member ref.member)
+      let attr := member field
+      if (choices key fun _ => #["*"]).contains "*" &&
+          (choices (Source.labelName attr) fun _ => #["len"]).contains "len" then
+        out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
+      if key == "*" then continue
+      let members := choices key fun _ => group.members.map (·.1)
+      let fields := choices attr fun _ =>
         let columns := group.columns.get.val.toOption.getD #[]
         #["mask"] ++ columns.filterMap fun (c,_) =>
           if c.encoding matches .unsigned _ then some (if c.field == "mask" then "`mask`" else c.field)

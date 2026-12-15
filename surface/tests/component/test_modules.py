@@ -1426,6 +1426,22 @@ pub family Typed name
         with self.assertRaisesRegex(Diagnostic, 'expected u8, found u16'):
             request('api', **common, source=use)
 
+    def test_template_input_can_count_a_private_catalog(self):
+        decl = """codes Book = West=8 East=1
+pub family Make name member
+  pub fn name(v:u8[Book::{member}.len]):word => v[0]
+"""
+        shared = dict(path='app.vive', files={'lib.vive': decl})
+        query = dict(shared, source='pub import lib (Make)')
+        call = dict(shared, source='import lib (Make)\ninstantiate Make(read, *)\n'
+                    'pub fn main():word\n  xs:u8[2] := [7,9]\n  return read(xs)?\n', entry='main')
+        old = request('api', **query)
+        self.assertEqual(request('run', **call)['observation']['result'], 7)
+        shared['files']['lib.vive'] = decl.replace('East=1', 'East=1 North=9')
+        with self.assertRaisesRegex(Diagnostic, 'expected array<u8,3>'):
+            request('run', **call)
+        self.assertNotEqual(request('api', **query)['fingerprint'], old['fingerprint'])
+
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7
 pub fragment Assign(place dst, input:word=(Bounds::End+Bounds::*.len))

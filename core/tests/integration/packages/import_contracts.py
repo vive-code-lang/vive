@@ -1231,8 +1231,11 @@ pub family Make name shade=R
     assert capture(table)["templates"] != capture(table.replace("Color 4", "Blue 4"))["templates"]
     length = tint + "  pub record name data:u8[Tint_{shade}::*.len] derive copy forget\n"
     assert capture(length)["templates"] != capture(length.replace("Color=4", "Color=4 Blue=5"))["templates"]
-    for suffix in ("`len`", "l{suffix}"):
-        size = length.replace("shade=R", "shade=R suffix=en").replace(".len]", "." + suffix + "]")
+    for size in (
+        length.replace(".len]", ".`len`]"),
+        length.replace("shade=R", "shade=R suffix=en").replace(".len]", ".l{suffix}]"),
+        length.replace("shade=R", "member shade=R").replace("::*.len]", "::{member}.len]"),
+    ):
         old = capture(size)["templates"]
         assert capture(size.replace("Color=4", "Color=4 Blue=5"))["templates"] != old
         assert capture(size.replace("Color=4", "Color=5"))["templates"] == old

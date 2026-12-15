@@ -4378,9 +4378,12 @@ the worker inherits the type from `places` or an earlier signature.
 For a size of `` `Keys`::Start.`mask` ``, look up that spelling in
 `constants`. The worker uses the declared `mask` column in `Keys`
 even if a family input named `Keys` defaults to another catalog.
-If `property` can select `len` in `u8[Tint_{shade}.{property}]`,
+If `property` can select `len` in `u8[Tint_{shade}::*.{property}]`,
 compare the counts under `Tint_R::*.len`, `Tint_B::*.len` and the other
 matching catalogs. Adding a label changes the array size.
+The same count appears for `Book::{member}.len` when the input can
+supply `*`. Changing a tag without changing the number of members
+leaves this count unchanged.
 An `asm fn` heading shows the roles a caller passes to the leaf.
 If it uses `static if` to select clauses or instructions, check
 `selections` and the `bindings`, rows and `constants` that supply

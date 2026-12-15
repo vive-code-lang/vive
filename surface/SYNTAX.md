@@ -2724,16 +2724,16 @@ Nest `static for key n in book` to read its entries. A name like
 Use `root.{field}` to supply the namespace and catalog separately.
 In a fixed array type, `u8[palette.Ink_{shade}::*.len]` uses one byte
 per label. The suffix can be quoted or supplied by a template
-input, as in `u8[palette.Ink_{shade}.{property}]` with `property=len`.
+input, as in `u8[palette.Ink_{shade}::*.{property}]` with `property=len`.
 In a static loop, `` in `book` `` selects the literal catalog even if
 a row binds `book`. Backticks also work in list entries such as
 `` `p`.Rows ``.
-In a fragment, `book.len`, `book::Key`, `nameof(book, n)` and
+In a fragment, `book::*.len`, `book::Key`, `nameof(book, n)` and
 `maskof(book Key)` read the selected catalog. Use `` `book` `` in
 those expressions to read the declaration visible to the fragment.
-In a value expression, a visible place still supplies its own length
-or indexed field. A caller variable that the fragment never received
-cannot hide the catalog, even in arithmetic or comparisons.
+A syntax input can supply the wildcard too. With `member` set to `*`,
+`book::{member}.len` counts every member of the selected catalog.
+A visible place named `book` supplies `book.len` and `book.field[i]`.
 [Generate rows with a shared prefix and suffix](../core/design/packages.md#derive-a-lookup-from-several-code-families)
 
 <a id="use-local-names-for-related-types"></a>

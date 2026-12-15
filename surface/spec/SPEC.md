@@ -746,7 +746,8 @@ nested calls. When a composed operand comes from another file, the
 key pairs the written input with the choice, as in `book=Tint_B::Color`.
 The fragment’s own `Tint_B::Color` can have a different value.
 The same rule covers scalar reads such as `Tint_{shade}::Color`,
-`Tint_{shade}::*.len`, a wildcard with an interpolated `len` suffix,
+`Tint_{shade}::*.len`, an input that can supply `*` in
+`Book::{member}.len` or `len` in `Book::*.{property}`,
 and the shorthand `Color` in a column of type
 `u8<Tint_{shade}>`. A loop such as `static for key n in Tint_{shade}`
 reports `collections` in its selection. Each key names a code family,
@@ -4957,7 +4958,7 @@ A template can use `{name}` for a parameter, result, loan origin, local, loop
 index or branch label. It can also form a name such as `byte_{root}` or
 `{head}{i}`. A name in a fixed array length must resolve to a static value.
 Each part of a dotted catalog name can include template inputs.
-In `u8[palette.Tint_{shade}.{property}]`, the length suffix resolves
+In `u8[palette.Tint_{shade}::*.{property}]`, the length suffix resolves
 to `len`. The quoted spelling `` .`len` `` selects the same count.
 For example, [WithScratch](../../core/std/scratch.vive) declares
 `fixed:Item[capacity] := ..0` and lends the caller a view named `{rows}`.
