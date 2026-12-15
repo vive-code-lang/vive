@@ -210,6 +210,14 @@ reuses the same type argument on each traversal. A field
 the reader’s parameter edges with the declaration checker’s edges in reverse
 order. [`Nominals.admits_iff`](../Vive/Core/Typing/Growth.lean) rules out
 a return path for any edge that adds a type constructor.
+
+Declaration order suffices when rank never falls along an edge and rises
+strictly along every growing edge. For other layouts the reader uses the
+same indexed component check as declaration admission.
+[`TypeGrowth.bad_iff`](../Vive/Core/TypeGrowth/Completeness.lean) and
+[`first?_eq`](../Vive/Core/TypeGrowth/Indexed.lean) identify the first
+growing edge on a cycle in the supplied order.
+
 [`CheckedRecords.admitted`](../Vive/Core/Check/NominalGrowth.lean)
 establishes this property for the ordered catalogue. Each
 [structural duty](../Vive/Core/Typing/Duties.lean) lists the component types

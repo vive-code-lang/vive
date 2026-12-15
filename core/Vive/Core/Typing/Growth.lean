@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Nominals
 import Vive.Core.Dependents.Closure
+import Vive.Core.TypeGrowth.Completeness
 
 /-! A growing parameter edge is legal only when its target cannot reach
     its source. Components containing only bare forwarding are legal. -/
@@ -44,6 +45,23 @@ theorem Ranked.admitted (ok : Ranked rs rank) : Admitted rs := by
   simp only [grows,if_true] at rises
   omega
 
+private theorem path (p : TypeGrowth.Path es x y n) : Path es x y := by
+  induction p with
+  | empty => exact .refl
+  | edge mem _ ih => exact .link mem ih
+
+theorem checked_iff : TypeGrowth.check (dependencies rs) = .ok () ↔ Admitted rs := by
+  constructor
+  · intro done
+    exact Ranked.admitted (rank := TypeGrowth.rank _) (fun _ mem => TypeGrowth.supports done mem)
+  intro ok
+  apply (TypeGrowth.indexed _).mpr
+  intro e mem
+  apply Bool.eq_false_iff.mpr
+  intro bad
+  obtain ⟨grow,_,cycle⟩ := (TypeGrowth.bad_iff mem).mp bad
+  exact ok e mem grow (path cycle)
+
 theorem admits_iff : admits rs ↔ Admitted rs := by
   simp only [admits]
   split
@@ -55,49 +73,15 @@ theorem admits_iff : admits rs ↔ Admitted rs := by
   · rename_i ranked
     have r : Ranked rs (fun v => (order rs).getD v.1 0) := fun e mem => of_decide_eq_true (List.all_eq_true.mp ranked e mem)
     exact ⟨fun _ => r.admitted,fun _ => rfl⟩
-  simp only [List.all_eq_true,Admitted]
-  apply forall_congr'; intro e
-  apply forall_congr'; intro _
-  obtain ⟨_,ok,spec⟩ := reaches (dependencies rs) e.src
-  have found : (Analysis.Reachable.visit (Dependents.predecessors (pairs (dependencies rs))) {} [e.src]).contains e.dst ↔
-      Path (dependencies rs) e.dst e.src :=
-    Std.HashSet.mem_iff_contains.symm.trans ((Dependents.members_iff ok _).trans (spec _))
-  unfold pairs at found
-  cases e.grows <;> simp [←found]
+  rw [Option.isNone_iff_eq_none,←TypeGrowth.check_ok _ TypeGrowth.why]
+  exact checked_iff
 
 instance : Decidable (Admitted rs) := decidable_of_iff _ admits_iff
-
-/-- Count parameter positions that this vertex cannot reach. Along a
-    growing edge at least the source itself becomes unreachable. -/
-private noncomputable def rankOf (es : List Edge) (vs : List Vertex) (u : Vertex) : Nat := by
-  classical
-  exact (vs.filter fun v => decide (¬Path es u v)).length
-
-private theorem step_rank (here : e ∈ es) (vs : List Vertex) :
-    rankOf es vs e.src ≤ rankOf es vs e.dst ∧
-      (e.src ∈ vs → ¬Path es e.dst e.src → rankOf es vs e.src < rankOf es vs e.dst) := by
-  classical
-  induction vs with
-  | nil => simp [rankOf]
-  | cons x xs ih =>
-    have incl : Path es e.dst x → Path es e.src x := Path.link here
-    by_cases a : Path es e.src x <;> by_cases b : Path es e.dst x <;>
-      simp [rankOf,a,b] at ih ⊢
-    · exact ⟨ih.1,fun hit no => hit.elim (fun eq => (no (eq ▸ b)).elim) (fun rest => ih.2 rest no)⟩
-    · constructor; omega; intro _ _; omega
-    · exact (a (incl b)).elim
-    exact ⟨ih.1,fun hit no => hit.elim (fun eq => (a (eq ▸ Path.refl)).elim) (fun rest => ih.2 rest no)⟩
 
 theorem Admitted.ranks (ok : Admitted rs) :
     ∃ rank limit, Ranked rs rank ∧ ∀ v, rank v ≤ limit := by
   let es := dependencies rs
-  let vs := es.map Edge.src
-  refine ⟨rankOf es vs,vs.length,?_,fun v => List.length_filter_le _ _⟩
-  intro e he
-  obtain ⟨le,lt⟩ := step_rank he vs
-  split
-  · rename_i grows
-    exact lt (List.mem_map_of_mem he) (ok _ he grows)
-  exact le
+  exact ⟨TypeGrowth.rank es,(TypeGrowth.index es).size,fun _ mem =>
+    TypeGrowth.supports (checked_iff.mpr ok) mem,TypeGrowth.rank_le es⟩
 
 end Vive.Core.Typing.Nominals

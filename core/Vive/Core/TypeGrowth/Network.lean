@@ -22,18 +22,38 @@ private theorem within (ok : Within ids) : Within (intern ids v) := by
     exact Nat.lt_of_lt_of_le (ok key (Std.HashMap.mem_of_mem_insertIfNew' mem prior))
       Std.HashMap.size_le_size_insertIfNew
 
+private structure Numbered (ids : IDs) : Prop where
+  bound : Within ids
+  distinct : ∀ x ∈ ids, ∀ y ∈ ids, ids[x]! = ids[y]! → x = y
+
+private theorem Numbered.intern (h : Numbered ids) : Numbered (intern ids v) := by
+  refine ⟨within h.bound,?_⟩
+  unfold TypeGrowth.intern
+  intro x hx y hy eq
+  rw [Std.HashMap.getElem!_insertIfNew,Std.HashMap.getElem!_insertIfNew] at eq
+  split at eq <;> split at eq
+  · rename_i a b
+    exact (beq_iff_eq.mp a.1).symm.trans (beq_iff_eq.mp b.1)
+  · rename_i _ b
+    exact ((Nat.ne_of_lt (h.bound y (Std.HashMap.mem_of_mem_insertIfNew' hy b))) eq.symm).elim
+  · rename_i a _
+    exact ((Nat.ne_of_lt (h.bound x (Std.HashMap.mem_of_mem_insertIfNew' hx a))) eq).elim
+  · rename_i a b
+    exact h.distinct _ (Std.HashMap.mem_of_mem_insertIfNew' hx a)
+      _ (Std.HashMap.mem_of_mem_insertIfNew' hy b) eq
+
 private theorem intern_size (ids) (v) : (intern ids v).size ≤ ids.size + 1 :=
   Std.HashMap.size_insertIfNew_le
 
-private theorem numbered (es : List Edge) (ids : IDs) (ok : Within ids) :
+private theorem numbered (es : List Edge) (ids : IDs) (ok : Numbered ids) :
     let all := es.foldl endpoints ids
-    Within all ∧ all.size ≤ ids.size + 2 * es.length ∧
+    Numbered all ∧ all.size ≤ ids.size + 2 * es.length ∧
       (∀ key ∈ ids, key ∈ all) ∧ (∀ e ∈ es, e.src ∈ all ∧ e.dst ∈ all) := by
   induction es generalizing ids with
   | nil => exact ⟨ok,by simp,fun _ h => h,by simp⟩
   | cons e es ih =>
     let next := endpoints ids e
-    have good : Within next := within (within ok)
+    have good : Numbered next := ok.intern.intern
     have cap : next.size ≤ ids.size + 2 := by
       have one := intern_size ids e.src
       have two := intern_size (intern ids e.src) e.dst
@@ -49,8 +69,8 @@ private theorem numbered (es : List Edge) (ids : IDs) (ok : Within ids) :
     · exact tail _ later
 
 private theorem numbering (es : List Edge) :
-    Within (index es) ∧ (index es).size ≤ 2 * es.length ∧ ∀ e ∈ es, e.src ∈ index es ∧ e.dst ∈ index es := by
-  obtain ⟨inside,bound,_,ends⟩ := numbered es (Std.HashMap.emptyWithCapacity es.length) (by simp [Within])
+    Numbered (index es) ∧ (index es).size ≤ 2 * es.length ∧ ∀ e ∈ es, e.src ∈ index es ∧ e.dst ∈ index es := by
+  obtain ⟨inside,bound,_,ends⟩ := numbered es (Std.HashMap.emptyWithCapacity es.length) (by constructor <;> simp [Within])
   exact ⟨inside,by simpa [index] using bound,ends⟩
 
 theorem size (es : List Edge) : (index es).size ≤ 2*es.length := (numbering es).2.1
@@ -59,7 +79,10 @@ theorem present (h : e ∈ es) : e.src ∈ index es ∧ e.dst ∈ index es :=
   (numbering es).2.2 _ h
 
 theorem index_bound (h : v ∈ index es) : (index es)[v]! < (index es).size :=
-  (numbering es).1 _ h
+  (numbering es).1.bound _ h
+
+theorem index_unique (a : x ∈ index es) (b : y ∈ index es) (same : (index es)[x]! = (index es)[y]!) : x = y :=
+  (numbering es).1.distinct _ a _ b same
 
 private theorem connect_size : (connect ids out e).size = out.size := by simp [connect]
 

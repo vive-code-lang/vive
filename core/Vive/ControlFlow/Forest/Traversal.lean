@@ -15,7 +15,7 @@ theorem index (hit : Marked seen i) : i < seen.size := (Array.getElem?_eq_some_i
   · subst i; simp [Marked]
   · simp [Marked,Array.getElem?_set,e,Ne.symm e]
 
-private theorem push_eq (xs : List Nat) (base : Stack) :
+theorem push_eq (xs : List Nat) (base : Stack) :
     xs.foldl (fun s d => Int.ofNat d :: s) base = xs.reverse.map Int.ofNat ++ base := by
   induction xs generalizing base with
   | nil => rfl
