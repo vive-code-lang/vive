@@ -31,6 +31,19 @@ Only `Width` is available by its short name here. `wire` selects the other publi
 | [`std.search`](search.vive) | On a readonly sorted span, `lower_bound` and `upper_bound` delimit the equal keys. `binary_search` returns the insertion index on refusal. |
 | [`std.utf8`](utf8.vive) | `utf8_validate` reports the valid prefix and the invalid sequence width, zero for an incomplete suffix. |
 
+Run `./vive coverage core/std/byte_width.vive write_be` to check the
+[byte order, field width and refusal paths](../Vive/Core/Reference/Library/Endian/Reader.lean).
+For a width from 1 through 8 and a stored byte view, a short view takes
+priority over overflow. Either refusal preserves all memory. A successful
+write leaves the suffix untouched.
+
+The [byte reader examples](../tests/integration/tooling/byte_readers.vive)
+return a named field result, a UTF-8 verdict, a Boolean and a comparison
+code. Run `./vive coverage core/tests/integration/tooling/byte_readers.vive scan`
+to see the reference instruction bound. The proof follows the selected
+worker and checks both exits. A caller that drops the UTF-8 error step
+loses that guarantee.
+
 Use `min(a, b)`, `max(a, b)`, `a == b`, `a < b` and `x in low..=high` directly.
 
 Pass a subspan as `words.total(data[first..last])?`. The interval includes

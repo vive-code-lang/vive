@@ -9,9 +9,12 @@ open JsonOutput (Value encode)
 def utf8? (p : Checked) (proc : CheckedProc) : Option Value := do
   for q in UTF8.Operation.all do
     if let some c := UTF8.certify? p proc q then
+      let failure := " Step 0 denotes truncation and 1..3 identify the first malformed header or continuation"
       let meaning := match q with
         | .valid => "Returns true exactly when the entire selected view encodes Unicode scalars in their shortest forms"
-        | .validate => "Returns Ok(length) or Err(prefix, step) after the longest prefix of whole scalars. Step 0 denotes truncation and 1..3 identify the first malformed header or continuation"
+        | .validate => "Returns Ok(length) or Err(prefix, step) after the longest prefix of whole scalars." ++ failure
+        | .tagged => "Tag 0 carries the full length. Tag 1 carries the longest valid prefix and a step." ++ failure
+        | .scan => "Succeeds with the full length or refuses with the longest valid prefix and a step." ++ failure
       let ns := "Vive.Core.Reference.Library.UTF8."
       let result := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
         ns ++ "exact_scan",ns ++ "scalar_iff",ns ++ "cause"]

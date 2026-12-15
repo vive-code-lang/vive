@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Endian.Phase
+import Vive.Core.Reference.Library.Adapter.Structure
 
 /-! Valid widths and loop counters are constants within their
     path. Only the view, decoded prefix and remaining digits
@@ -9,23 +10,26 @@ namespace Vive.Core.Reference.Library.Endian
 open Adapter
 inductive Mark where
   | input | len | rem (k : Nat) | digit (k : Nat) | acc (k : Nat) | part (k : Nat) | octet (k : Nat)
+  | low (n i : Nat) | raised (n i : Nat)
   deriving DecidableEq
 abbrev Key := Number Mark
-abbrev Frame := Template Mark Unit
-abbrev Slot := Symbol Mark Unit
+abbrev Part := Payload Mark (Option Nat)
+abbrev Frame := Structured Mark (Option Nat)
+abbrev Slot := Symbol Mark Part
 def key : Route → Key | .short w | .run w _ => .lit (size w).toUInt64 | _ => .ref .input
 def accumulator (k : Nat) : Key := if k=0 then .lit 0 else .ref (.acc k)
-def shifted (s : Format) (f : Octets) (i : Nat) :=
-  if s=.big then assembled .big f i <<< 8 else (f i).toUInt64 <<< (bits i).toUInt64
-def values (s : Format) (r : Request) : Env Mark Unit where
+def ordered (s : Format) (f : Octets) (n : Nat) := fun i => f (index s n i)
+def values (s : Format) (r : Request) : Env Mark (Option Nat) where
   scalar
     | .input => r.width | .len => r.view.length.toUInt64
     | .rem k => remaining r.value k | .digit k => (byte r.value k).toUInt64
-    | .acc k => assembled s r.data k | .part k => shifted s r.data k | .octet k => (r.data k).toUInt64
-  object _ := .byteView r.view
+    | .acc k => assembled s r.data k | .part k => assembled s r.data k <<< 8 | .octet k => (r.data k).toUInt64
+    | .low n i => assembled .little (ordered s r.data n) i
+    | .raised n i => (ordered s r.data n i).toUInt64 <<< (bits i).toUInt64
+  object | none => .byteView r.view | some i => .octet (byte r.value i)
   memory i := put s r.view r.x r.n r.mem i
   policy := r.policy
-abbrev env (s : Format) (t : Route) := fun x : Input t => values s x.val
+abbrev env (s : Format) (t : Route) := fun x : Input t => (values s x.val).structured
 
 theorem widthArg (s : Format) (t : Route) (x : Input t) : (env s t x).number (key t) = x.val.width := by
   cases t
@@ -38,7 +42,7 @@ theorem accArg (s : Format) (t : Route) (x : Input t) (i : Nat) :
     (env s t x).number (accumulator i) = assembled s x.val.data i := by cases i <;> rfl
 
 def args_ (q : Operation) (t : Route) (a b : Slot) : Frame :=
-  form q (.object ()) (.word (key t)) (.word (.ref (.rem 0))) a b
+  form q (.object (.atom none)) (.word (key t)) (.word (.ref (.rem 0))) a b
 def lit (n : UInt64) : Slot := .word (.lit n)
 def begin (q : Operation) (t : Route) := args_ q t .vacant .vacant
 def result (q : Operation) (t : Route) : Slot := if q = .read then .word (.ref (.acc (width t))) else .word (key t)
@@ -48,7 +52,7 @@ def answer (q : Operation) (t : Route) := match status q t with
   | .wide => args_ q t (lit 1) (lit 1)
   | .ready => args_ q t (lit 0) (result q t)
 def stores (q : Operation) (t : Route) := if status q t = .ready ∧ q=.write then width t else 0
-def pattern (q : Operation) (t : Route) : Pattern Mark Unit :=
+def pattern (q : Operation) (t : Route) : Pattern Mark Part :=
   ⟨begin q t,status q t != .invalid,answer q t,stores q t⟩
 
 private theorem given (s : Format) (t : Route) (x : Input t) :

@@ -15,28 +15,34 @@ private def reads (pc success : Nat) (i : Arg) (width : ByteLayout) : List Instr
 
 private def increment (n : UInt64) (next : Nat) : Instr := .step (.bin .add 5 (.reg 5) (.lit n)) next next
 
-private def code : List Instr :=
-  [.step (.len 3 0) 1 1, .step (.len 4 1) 2 2, .step (.cmp .eq (.reg 3) (.reg 4)) 3 43,
-   .step (.set 5 (.lit 0)) 4 4, .step (.cmp .le (.lit 8) (.reg 3)) 5 30] ++
-  reads 5 8 (.lit 0) .u64be ++
-  [.step (.set 5 (.lit 8)) 9 9,
-   .step (.cmp .lt (.reg 3) (.lit 136)) 10 30,
-   .step (.bin .sub 8 (.reg 3) (.lit 8)) 11 11,
-   .step (.cmp .lt (.reg 5) (.reg 8)) 12 27,
-   .step (.bin .sub 9 (.reg 8) (.lit 8)) 13 13,
-   .step (.cmp .lt (.reg 5) (.reg 9)) 14 23] ++
-  reads 14 17 (.reg 5) .u64be ++ [increment 8 18] ++
-  reads 18 21 (.reg 5) .u64be ++ [increment 8 22,.jump 13,.step (.cmp .lt (.reg 5) (.reg 8)) 24 27] ++
-  reads 24 27 (.reg 5) .u64be ++ reads 27 39 (.reg 8) .u64be ++
-  [.step (.cmp .lt (.reg 5) (.reg 3)) 31 39] ++ reads 31 34 (.reg 5) .u8 ++
-  [increment 1 35,.jump 30,.step (.cmp .lt (.reg 6) (.reg 7)) 37 41,
-   .step (.set 2 (.lit 0)) 38 38,.ret true,
-   .step (.set 2 (.lit 1)) 40 40,.ret true,
-   .step (.set 2 (.lit 2)) 42 42,.ret true,.ret false]
+private def less (proc : CheckedProc) (pc : Nat) (a b : Arg) (y n : Nat) : Instr :=
+  match proc.code[pc]? with
+  | some (.step (.cmp .le ..) ..) => .step (.cmp .le b a) n y
+  | _ => .step (.cmp .lt a b) y n
 
-abbrev Certificate (proc : CheckedProc) := Body proc code 7
+private def code (proc : CheckedProc) : List Instr :=
+  List.flatten [
+    [.step (.len 3 0) 1 1, .step (.len 4 1) 2 2, .step (.cmp .eq (.reg 3) (.reg 4)) 3 43,
+     .step (.set 5 (.lit 0)) 4 4, less proc 4 (.reg 3) (.lit 8) 30 5],
+    reads 5 8 (.lit 0) .u64be,
+    [.step (.set 5 (.lit 8)) 9 9,
+     less proc 9 (.reg 3) (.lit 136) 10 30,
+     .step (.bin .sub 8 (.reg 3) (.lit 8)) 11 11,
+     less proc 11 (.reg 5) (.reg 8) 12 27,
+     .step (.bin .sub 9 (.reg 8) (.lit 8)) 13 13,
+     less proc 13 (.reg 5) (.reg 9) 14 23],
+    reads 14 17 (.reg 5) .u64be, [increment 8 18],
+    reads 18 21 (.reg 5) .u64be, [increment 8 22,.jump 13,less proc 23 (.reg 5) (.reg 8) 24 27],
+    reads 24 27 (.reg 5) .u64be, reads 27 39 (.reg 8) .u64be,
+    [less proc 30 (.reg 5) (.reg 3) 31 39], reads 31 34 (.reg 5) .u8,
+    [increment 1 35,.jump 30,less proc 36 (.reg 6) (.reg 7) 37 41,
+     .step (.set 2 (.lit 0)) 38 38,.ret true,
+     .step (.set 2 (.lit 1)) 40 40,.ret true,
+     .step (.set 2 (.lit 2)) 42 42,.ret true,.ret false]]
 
-def certify? [DecidableEq Instr] (proc : CheckedProc) : Option (PLift (Certificate proc)) := body? proc code 7
+abbrev Certificate (proc : CheckedProc) := Body proc (code proc) 7
+
+def certify? [DecidableEq Instr] (proc : CheckedProc) : Option (PLift (Certificate proc)) := body? proc (code proc) 7
 
 def args (p : Pair) : Slots := #[view p.left,view p.right,none]
 
@@ -76,17 +82,28 @@ private theorem literal (at_ : proc.code[pc]? = some (.step (.set 2 (.lit v)) j 
 theorem equal (cert : Certificate proc) (p : Pair) (h : p.first = p.common) : Done k policy proc p 2 39 i sel t :=
   literal (cert.site 39) (cert.site 40) p ((p.prefix_eq.mpr h).symm)
 
+theorem test (op : proc.code[pc]? = some (less proc pc a b y n))
+    (one : readArg (work p i sel t) a = .ok x) (two : readArg (work p i sel t) b = .ok z)
+    (expected : IR.Cmp.lt.eval x z = ok)
+    (done : Done k policy proc p fuel (if ok then y else n) i sel t) :
+    Done k policy proc p (fuel+1) pc i sel t := by
+  unfold less at op
+  split at op
+  · have inverse : IR.Cmp.le.eval z x = !ok := by
+      simp [←expected,IR.Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt,←decide_not,Nat.not_lt]
+    have next : Done k policy proc p fuel (if !ok then n else y) i sel t := by cases ok <;> exact done
+    exact next.before (step (ok := !ok) op
+      (by simp [runOp,one,two,inverse,bind,Except.bind,pure,Except.pure]))
+  · exact done.before (step op (by simp [runOp,one,two,expected,bind,Except.bind,pure,Except.pure]))
+
 private theorem unequal (cert : Certificate proc) (p : Pair) (x y : UInt64) (h : choice x y = p.prefixOrder) :
     Done k policy proc p 3 36 i sel ⟨word x,word y⟩ := by
+  have op : proc.code[36]? = some (less proc 36 (.reg 6) (.reg 7) 37 41) := cert.site 36
   by_cases lt : x < y
-  · have test : IR.Cmp.lt.eval x y = true := decide_eq_true lt
-    rw [choice,if_pos lt] at h
-    exact (literal (cert.site 37) (cert.site 38) p h (sel := sel) (i := i) (t := ⟨word x,word y⟩)).before
-      (step (ok := true) (cert.site 36) (by rw [←test]; rfl))
-  · have test : IR.Cmp.lt.eval x y = false := decide_eq_false lt
-    rw [choice,if_neg lt] at h
-    exact (literal (cert.site 41) (cert.site 42) p h (sel := sel) (i := i) (t := ⟨word x,word y⟩)).before
-      (step (ok := false) (cert.site 36) (by rw [←test]; rfl))
+  · rw [choice,if_pos lt] at h
+    exact test op rfl rfl (decide_eq_true lt) (literal (cert.site 37) (cert.site 38) p h)
+  · rw [choice,if_neg lt] at h
+    exact test op rfl rfl (decide_eq_false lt) (literal (cert.site 41) (cert.site 42) p h)
 
 private theorem load (bound : j < UInt64.size) (room : j+w.bytes ≤ v.length)
     (src_ : readByteView s src = .ok v) (index : readArg s a = .ok j.toUInt64) :
@@ -133,12 +150,5 @@ theorem add (op : proc.code[pc]? = some (increment n.toUInt64 next))
     (done : Done k policy proc p fuel next (i+n) sel t) : Done k policy proc p (fuel+1) pc i sel t := by
   have sum : (i+n).toUInt64 = IR.Bin.add.eval i.toUInt64 n.toUInt64 := by simp [IR.Bin.eval]
   exact done.before (step (ok := true) op (by unfold work; rw [sum]; rfl))
-
-theorem test (op : proc.code[pc]? = some (.step (.cmp f a b) y n))
-    (one : readArg (work p i sel t) a = .ok x) (two : readArg (work p i sel t) b = .ok z)
-    (expected : f.eval x z = ok)
-    (done : Done k policy proc p fuel (if ok then y else n) i sel t) :
-    Done k policy proc p (fuel+1) pc i sel t :=
-  done.before (step op (by simp [runOp,one,two,expected,bind,Except.bind,pure,Except.pure]))
 
 end Vive.Core.Reference.Library.Bytes.Order.PrefixWorker

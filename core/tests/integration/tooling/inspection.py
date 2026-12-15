@@ -533,7 +533,7 @@ def check():
         assert row["proofs"].get("renderedExport", {}).get("status") == "proved", row["proofs"]["renderedViews"]
 
     groups = (package_entries, typed_services, stranded_join, transaction_service, scoped_frames, joined_workers,
-              isolation, library_protocols, owned_collections, byte_ordinals, vector_callers, slice_callers, word_spans, provider_clients, foreign_trust,
+              isolation, library_protocols, owned_collections, byte_readers, byte_ordinals, vector_callers, slice_callers, word_spans, provider_clients, foreign_trust,
               forward_inputs, deque_trials, reexported_coverage)
     with ThreadPoolExecutor() as pool:
         jobs = [pool.submit(group) for group in groups]
@@ -839,6 +839,26 @@ pub fn total(input:span):Amount
             worker.write_text(typed.replace("sum += Amount(value)", update))
             row, = query("coverage", worker, "total")["exports"]
             assert (row["proofs"].get("librarySemantics", {}).get("status") == "proved") == proved
+
+
+def byte_readers():
+    expected = {
+        "std/byte_width.vive": {"read_be": "be.read", "read_le": "le.read",
+                                "write_be": "be.write", "write_le": "le.write"},
+        "tests/integration/tooling/byte_readers.vive": {
+            "field": "be.read", "wrong_error": None, "scan": "utf8.validate", "lost_step": None,
+            "matches": "equal", "order": "compare", "swapped": None,
+        },
+    }
+    for source, roles in expected.items():
+        proofs = {row["sourceName"]: row["proofs"].get("librarySemantics")
+                  for row in query("coverage", source)["exports"]}
+        for name, role in roles.items():
+            proof = proofs[name]
+            if role is None:
+                assert proof is None, (name, proof)
+            else:
+                assert proof["status"] == "proved" and proof["operation"] == role, (name, proof)
 
 
 def byte_ordinals():

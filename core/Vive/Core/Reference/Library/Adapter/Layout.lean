@@ -11,7 +11,7 @@ inductive Place where
   | vacant
   | input (i : Nat)
   | output (i : Nat)
-  | box (place : Place)
+  | record (outputs : List Nat)
   | change (place : Place) (path : PlacePath) (borrow : Bool)
 
 def Place.loan (v : Place) := Place.change v {} true
@@ -20,11 +20,12 @@ def Place.field (v : Place) (i : Nat) := Place.change v {fieldsRev:=[i]} false
 
 private def get (v : Option Value) (path : PlacePath) (borrow : Bool) :=
   (readPlace #[v] 0 path).toOption.map (fun x => if borrow then .reference x else x)
+private def record (s : Slots) (is : List Nat) := (is.mapM (liveAt s)).toOption.map Value.record
 def select (a : Call) : Place → Option Value
   | .vacant => none
   | .input i => a.args[i]!
   | .output i => a.out[i]!
-  | .box v => (select a v).map fun t => Value.record [t]
+  | .record is => record a.out is
   | .change v path loan => get (select a v) path loan
 
 private def changeOp (path : PlacePath) (borrow : Bool) : Op :=
@@ -36,13 +37,19 @@ private theorem changed (h : runOp p #[v] m (changeOp path b) = .ok ⟨ok,t,m'�
     simp only [changeOp,Bool.false_eq_true,↓reduceIte,runOp,scalarResult,eq,
       bind,Except.bind,pure,Except.pure] at h <;> cases h <;> rfl
 
-private theorem boxed (h : runOp p #[v] m (.pack 0 [0]) = .ok ⟨ok,t,m'⟩) :
-    v.map (fun z => Value.record [z]) = t[0]! := by
-  cases v with
-  | none => contradiction
-  | some x =>
-    change (Except.ok ⟨true,#[some (.record [x])],m⟩ : Result Reference.Effect) = .ok ⟨ok,t,m'⟩ at h
-    cases h; rfl
+private theorem moved (s : Slots) (is : List Nat) :
+    (is.foldl (fun t i => t.setIfInBounds i none) s).size = s.size := by
+  induction is generalizing s with
+  | nil => rfl
+  | cons i is ih => simp [ih]
+
+private theorem packed (hs : 0 < u.size) (h : runOp p u m (.pack 0 is) = .ok ⟨ok,t,m'⟩) :
+    record u is = t[0]! := by
+  unfold record
+  cases found : is.mapM (liveAt u) <;> simp only [runOp,found,bind,Except.bind,pure,Except.pure] at h
+  · contradiction
+  · cases h
+    simp [Except.toOption,getElem!_pos,Array.set!_eq_setIfInBounds,moved,hs]
 
 variable {e : World I W V}
 private def choose? (r : Reader e p) (c : Pattern W V) (v : Place) :
@@ -51,12 +58,13 @@ private def choose? (r : Reader e p) (c : Pattern W V) (v : Place) :
   | .vacant => some ⟨.vacant,fun _ => rfl⟩
   | .input i => some ⟨c.args[i]!,fun x => (e x).read _ _⟩
   | .output i => some ⟨c.out[i]!,fun x => (e x).read _ _⟩
-  | .box v => do
-    let ⟨s,h⟩ ← choose? r c v
-    let f ← r.primitive (.pack 0 [0]) #[s] 0
-    return ⟨f.out[0]!,fun x => by
-      rw [select,h x,←(e x).read]
-      exact boxed (f.sound x)⟩
+  | .record is => do
+    if h : 0 < c.out.size then
+      let f ← r.primitive (.pack 0 is) c.out 0
+      return ⟨f.out[0]!,fun x => by
+        rw [select,←(e x).read]
+        exact packed (by simpa [Pattern.eval,Env.slots] using h) (f.sound x)⟩
+    none
   | .change v path b => do
     let ⟨s,h⟩ ← choose? r c v
     let f ← r.primitive (changeOp path b) #[s] 0

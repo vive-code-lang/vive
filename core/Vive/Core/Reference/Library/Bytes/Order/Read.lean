@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Bytes.Order.Compare
 import Vive.Core.Reference.Library.Bytes.Order.Guard.Loop
-import Vive.Core.Reference.Library.Adapter.Reader
+import Vive.Core.Reference.Library.Adapter.Structure
 
 /-! Check ordered comparisons and the equality bit through public wrappers. -/
 namespace Vive.Core.Reference.Library.Bytes.Order
@@ -13,8 +13,16 @@ inductive Query where | equal | compare
 
 def Query.answer (q : Query) (p : Pair) : UInt64 := match q with | .compare => p.order | .equal => p.equal
 
+def Query.shape (q : Query) (proc : CheckedProc) : Bool :=
+  let args : List (Ty × Bool) := proc.decl.args.map (fun s => (s.ty,s.live))
+  match args with
+  | [(.bytes,true),(.bytes,true),(.word,false)] => true
+  | [(.bytes,true),(.bytes,true),(.boolean,false)] => q == .equal
+  | [(.bytes,true),(.bytes,true),(.integer (.fixed _ ⟨false,.u64⟩),false)] => q == .compare
+  | _ => false
+
 structure Read (k : Checked) (proc : CheckedProc) (q : Query) where
-  signature : proc.decl.args.map (fun s => (s.ty,s.live)) = [(.bytes,true),(.bytes,true),(.word,false)]
+  signature : q.shape proc
   cost : Cost
   runs : ∀ (p : Pair), p.Sized → ∀ policy,
     Returns k policy (cost.bound p.common) (Machine.frame proc (args p)) p.memory true (outputs p (q.answer p)) p.memory
@@ -23,9 +31,9 @@ namespace Read
 private inductive Side where | left | right
   deriving DecidableEq
 
-private abbrev Frame := Template Unit Side
-private def inputs : Frame := #[.object .left,.object .right,.vacant]
-private def result (v : Number Unit) : Frame := #[.object .left,.object .right,.word v]
+private abbrev Frame := Structured Unit Side
+private def inputs : Frame := #[.object (.atom .left),.object (.atom .right),.vacant]
+private def result (v : Number Unit) : Frame := #[.object (.atom .left),.object (.atom .right),.word v]
 
 private structure Sample (status : Bool) where
   pair : Pair
@@ -33,7 +41,7 @@ private structure Sample (status : Bool) where
   same : Guard.same pair = status
   policy : RunPolicy
 
-private def env (d : Sample status) : Env Unit Side where
+private def values (d : Sample status) : Env Unit Side where
   scalar _ := d.pair.order
   object
     | .left => .byteView d.pair.left
@@ -41,6 +49,8 @@ private def env (d : Sample status) : Env Unit Side where
   policy := d.policy
   memory _ := d.pair.memory
   units := d.pair.common
+
+private abbrev env (d : Sample status) := (values d).structured
 
 private def summary (d : Compare.Certificate k proc) :
     Summary (env (status := status)) k (entry env proc inputs) m :=
@@ -58,7 +68,7 @@ private def reader [DecidableEq Instr] (status : Bool) (k : Checked) : Reader (e
   worker := worker? status k
   primitive op s m := match op with
     | .equalViews dst a b =>
-      if h : s.object? a = some .left ∧ s.object? b = some .right then
+      if h : s.object? a = some (.atom .left) ∧ s.object? b = some (.atom .right) then
         some ⟨true,s.set! dst (.word (.lit (if status then 1 else 0))),m,fun x => by
           have left : liveAt ((env x).slots s) a = .ok (.byteView x.pair.left) := Env.held (env x) h.1
           have right : readByteView ((env x).slots s) b = .ok x.pair.right := by
@@ -69,7 +79,7 @@ private def reader [DecidableEq Instr] (status : Bool) (k : Checked) : Reader (e
           simp only [runOp,test,Env.put,bind,Except.bind,pure,Except.pure]
           rfl⟩
       else none
-    | _ => none
+    | op => structured? values op s m
 
 private def out (q : Query) (status : Bool) := result <| match q with
   | .equal => .lit (if status then 1 else 0)
@@ -97,8 +107,7 @@ private theorem Admitted.ok (a : Admitted k proc q status) (d : Sample status) (
   exact ran
 
 def certify? [DecidableEq Instr] (k : Checked) (proc : CheckedProc) (q : Query) : Option (Read k proc q) := do
-  let signature ← if h : proc.decl.args.map (fun s => (s.ty,s.live)) = [(.bytes,true),(.bytes,true),(.word,false)] then
-    some (PLift.up h) else none
+  let signature ← if h : q.shape proc then some (PLift.up h) else none
   let different ← validate k proc q false
   let equal ← validate k proc q true
   return ⟨signature.down,different.cost.join equal.cost,by

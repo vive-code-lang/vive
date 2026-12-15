@@ -63,19 +63,30 @@ def form (r : Request) (v : Verdict) := #[Bytes.view r.view,word v.used.toUInt64
 def args (r : Request) := #[Bytes.view r.view,none,none]
 def spec (r : Request) : Call := ⟨args r,r.mem,r.policy,r.len,validated r.answer,form r r.answer,r.mem⟩
 
-inductive Operation where | validate | valid
+inductive Operation where | validate | valid | tagged | scan
   deriving DecidableEq
-def Operation.all : List Operation := [.validate,.valid]
-def Operation.name : Operation → String | .validate => "validate" | .valid => "valid"
-def Operation.shape (q : Operation) (proc : CheckedProc) :=
-  proc.decl.args.map (fun x => (x.ty,x.live)) = [(Ty.bytes,true)] ++ List.replicate (if q=.validate then 3 else 1) (.word,false)
-instance (q : Operation) (proc : CheckedProc) : Decidable (q.shape proc) := inferInstanceAs (Decidable (_ = _))
+def Operation.all : List Operation := [.validate,.valid,.tagged,.scan]
+def Operation.name : Operation → String | .validate | .tagged | .scan => "validate" | .valid => "valid"
+def Operation.shape (q : Operation) (proc : CheckedProc) : Bool :=
+  let args : List (Ty × Bool) := proc.decl.args.map (fun s => (s.ty,s.live))
+  match q,args with
+  | .validate,[(.bytes,true),(.word,false),(.word,false),(.word,false)]
+  | .valid,[(.bytes,true),(.word,false)] | .valid,[(.bytes,true),(.boolean,false)]
+  | .scan,[(.bytes,true),(.word,false),(.word,false)]
+  | .tagged,[(.bytes,true),(.named ..,false)] => true
+  | _,_ => false
 def Operation.args (r : Request) : Operation → Slots
   | .validate => #[Bytes.view r.view,none,none,none]
-  | .valid => #[Bytes.view r.view,none]
+  | .valid | .tagged => #[Bytes.view r.view,none]
+  | .scan => UTF8.args r
 def Operation.output (r : Request) (v : Verdict) : Operation → Slots
   | .validate => #[Bytes.view r.view,word (if validated v then 0 else 1),word v.used.toUInt64,word (v.error.getD 0).toUInt64]
   | .valid => #[Bytes.view r.view,word (if validated v then 1 else 0)]
-def Operation.spec (q : Operation) (r : Request) : Call := ⟨q.args r,r.mem,r.policy,r.len,true,q.output r r.answer,r.mem⟩
+  | .tagged => #[Bytes.view r.view,some (.record (if validated v then
+      [.word 0,.word v.used.toUInt64] else [.word 1,.word v.used.toUInt64,.word (v.error.getD 0).toUInt64]))]
+  | .scan => form r v
+def Operation.spec (q : Operation) (r : Request) : Call :=
+  let ok := match q with | .scan => validated r.answer | _ => true
+  ⟨q.args r,r.mem,r.policy,r.len,ok,q.output r r.answer,r.mem⟩
 
 end Vive.Core.Reference.Library.UTF8

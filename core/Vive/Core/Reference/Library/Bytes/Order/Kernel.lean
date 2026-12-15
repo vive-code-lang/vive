@@ -45,12 +45,12 @@ private theorem firstWord (c : Certificate proc) (p : Pair) (ready : Ready p) (w
 
 private theorem start (c : Certificate proc) (p : Pair) (ready : Ready p) :
     Done k policy proc p (6*p.common+4) 4 0 {} {} := by
-  have cmp : IR.Cmp.le.eval 8 p.common.toUInt64 = decide (8 ≤ p.common) := cmp_le (a := 8) (by decide) ready.size
+  have cmp : IR.Cmp.lt.eval p.common.toUInt64 8 = decide (p.common < 8) := cmp_lt (b := 8) ready.size (by decide)
   by_cases wide : 8 ≤ p.common
-  · rw [decide_eq_true wide] at cmp
+  · rw [decide_eq_false (Nat.not_lt.mpr wide)] at cmp
     have next := firstWord (k := k) (policy := policy) c p ready wide {}
     exact (test (c.site 4) rfl rfl cmp next).extend (by omega)
-  · rw [decide_eq_false wide] at cmp
+  · rw [decide_eq_true (Nat.lt_of_not_ge wide)] at cmp
     exact test (c.site 4) rfl rfl cmp (tail c p ready p.common (by omega) (by omega) {})
 
 private theorem setup (c : Certificate proc) (p : Pair) (ready : Ready p) :

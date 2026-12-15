@@ -29,6 +29,11 @@ private theorem fitsField (x : Input (.run w b)) : IR.Cmp.eq.eval (remaining x.v
   simp only [IR.Cmp.eval,beq_iff_eq,zero,←run_width x]
   exact works_ x
 
+private theorem bound (v : UInt8) (h : (255:UInt64) ≤ k) : IR.Cmp.le.eval v.toUInt64 k = true := by
+  apply decide_eq_true
+  rw [UInt64.le_iff_toNat_le,UInt8.toNat_toUInt64]
+  exact Nat.le_trans (Nat.le_of_lt_succ v.toNat_lt) (UInt64.le_iff_toNat_le.mp h)
+
 def compare (s : Format) (t : Route) (op : IR.Cmp) (a b : Key) : Option (Comparison (env s t) op a b) :=
   match s,t,op,a,b with
   | _,.zero,.le,.lit k,.ref .input => if h : k=1 then some ⟨false,fun x => by subst k; exact small x⟩ else none
@@ -38,12 +43,13 @@ def compare (s : Format) (t : Route) (op : IR.Cmp) (a b : Key) : Option (Compari
   | _,.run w _,.lt,.ref .len,.lit k => if h : k=(size w).toUInt64 then some ⟨false,fun x => by subst k; exact enough x⟩ else none
   | _,.run w r,.eq,.ref (.rem i),.lit k =>
     if h : k=0 ∧ i=size w then some ⟨works w r,fun x => by obtain ⟨rfl,rfl⟩ := h; exact fitsField x⟩ else none
+  | _,_,.le,.ref (.digit i),.lit k =>
+    if h : 255≤k then some ⟨true,fun x => bound (byte x.val.value i) h⟩ else none
+  | _,_,.le,.ref (.octet i),.lit k =>
+    if h : 255≤k then some ⟨true,fun x => bound (x.val.data i) h⟩ else none
   | .big,_,.le,.ref (.acc i),.lit k =>
     if h : k=maxWord >>> 8 ∧ i<8 then
       some ⟨true,fun x => by obtain ⟨rfl,lt⟩ := h; exact decide_eq_true (big_ok x.val.data lt)⟩ else none
-  | .little,_,.le,.ref (.octet i),.lit k =>
-    if h : k=maxWord >>> (bits i).toUInt64 ∧ i<8 then
-      some ⟨true,fun x => by obtain ⟨rfl,lt⟩ := h; exact decide_eq_true (little_ok x.val.data lt)⟩ else none
   | _,_,_,_,_ => none
 
 end Vive.Core.Reference.Library.Endian
