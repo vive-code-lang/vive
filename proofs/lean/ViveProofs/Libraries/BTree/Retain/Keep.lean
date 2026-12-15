@@ -35,7 +35,8 @@ theorem worker {u : State} {v : Arena} (g : Layout q) (s : Tape) (live : i < v.n
       #[none,some ((u.keep v i).image v s)] m := by
   let w := u.keep v i
   apply Produces.returns
-  refine Produces.start g.down (n:=18) (s:=Bank.empty.set 0 (some (u.read v s i))) ?_ rfl
+  refine Produces.start g.down (n:=18) (s:=Bank.empty.set 0 (some (u.read v s i))) ?_
+    (onlyInput (n:=2) (by decide) rfl 16)
   refine Records.unpack (g.down.site 0) (u.position v s i) rfl ?_
   refine Records.unpack (g.down.site 1) (u.parts v s) rfl ?_
   refine Records.unpack (g.down.site 2) (Mutable.Cursor.fields (u.map v) 0 s) rfl ?_

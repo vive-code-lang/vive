@@ -38,14 +38,15 @@ theorem worker {u : State} {v : Arena} (g : Layout q) (s : Tape) (live : i < v.n
       #[none,some (v.pair i),some ((u.take v i).image v s)] m := by
   let w := u.take v i
   apply Produces.returns
-  refine Produces.start g.down (n:=19) (s:=Bank.empty.set 0 (some (u.read v s i))) ?_ rfl
+  refine Produces.start g.down (n:=19) (s:=Bank.empty.set 0 (some (u.read v s i))) ?_
+    (onlyInput (n:=3) (by decide) rfl 16)
   refine Records.unpack (g.down.site 0) (u.position v s i) rfl ?_
   refine Records.unpack (g.down.site 1) (u.parts v s) rfl ?_
   refine Records.unpack (g.down.site 2) (Mutable.Cursor.fields (u.map v) 0 s) rfl ?_
   refine Records.unpack (g.down.site 3) (u.fields v) rfl ?_
   refine Resident.Stable.Indices.store (j:=u.free.toNat) (g.down.site 4) u.links rfl rfl
     (by rw [show u.free.toNat.toUInt64 = u.free from UInt64.ofNat_toNat]; rfl) room (v.slot_fit live) ?_
-  refine State.takeItem hit live (g.down.site 5) rfl rfl ?_
+  refine Sparse.takeItem (u:=u.toSparse) hit live (g.down.site 5) rfl rfl ?_
   refine At.bin (g.down.site 6) (inc (v.slot i)) rfl ?_
   refine At.write (g.down.site 7) 6 1 rfl ?_
   refine Records.pack (g.down.site 8) (w.fields v) rfl ?_

@@ -168,7 +168,12 @@ pair to the previous survivor. `Retain.Prefix.scanned` describes
 every slot and the live count after the prefix, including the
 untouched suffix. Each visit needs link space for the original
 slots and preserves memory. Exhaustion returns the original scan.
-Editing and rebuilding the index on finish are separate obligations.
+`Verified.filterEdit` also covers the map's editable visits.
+They transfer the original value and hold the key with its vacant
+slot. Keeping restores the key with the supplied value. Removing
+returns the key and links the hole. `Retain.Edit.mixed` allows
+read-only and editable visits in any order on the same scan.
+Rebuilding the node index on finish remains a separate obligation.
 
 `Into.Verified.projected` includes the consuming set, key and
 value projections. `Into.Projection.history` transfers the

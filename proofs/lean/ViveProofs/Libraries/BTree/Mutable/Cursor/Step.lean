@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.BTree.Traversal.Advance.Worker
-import ViveProofs.Libraries.BTree.Traversal.Position
+import ViveProofs.Libraries.BTree.Traversal.Advance.Current
 import ViveProofs.Libraries.BTree.Entry.Replace.Slot
 import ViveProofs.Libraries.BTree.Delegate
 
@@ -46,42 +45,49 @@ def code (step : String) : List Instr :=
 abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q code 14 (Advance.Layout p)
 def inspect (p : Checked) (q : CheckedProc) := delegate p q 3 code 14 (Advance.inspect p)
 
-def args (v : Arena) (r : UInt64) (s : Tape) : Option Nat → Slots
-  | none => #[word r,some (image v r s),none,none,none]
-  | some i => #[word r,some (cleared v r s i),reg (v.slot i),some (v.key i),some (v.value i)]
+def cursor (u : Sparse) (v : Arena) (r : UInt64) (s : Tape) := Value.record (fields (u.map v) r s)
 
-theorem worker (g : Layout p q) (ready : Current v r s k) :
-    Produces p pol (Machine.frame q (args v r s none)) m (stepPost args v r s k m) := by
-  let init := (Bank.empty.put 0 r).set 1 (some (image v r s))
-  let zone := region v r s.path.size
+def argsAt (u : Sparse) (v : Arena) (r : UInt64) (s : Tape) : Option Nat → Slots
+  | none => #[word r,some (cursor u v r s),none,none,none]
+  | some i => #[word r,some (cursor (u.hole v i) v r s),reg (v.slot i),some (v.key i),some (v.value i)]
+
+def args (v : Arena) := argsAt (Sparse.init v) v
+
+/-- The path still indexes the original nodes. Only the resident
+    selected by this step must remain in the physical sparse store. -/
+theorem selected (g : Layout p q) (u : Sparse) (ready : Current v r s k)
+    (hit : ∀ i, visit v r k = some i → u.holds v i) :
+    Produces p pol (Machine.frame q (argsAt u v r s none)) m (stepPost (argsAt u) v r s k m) := by
+  obtain ⟨_,out,done,pos,same,stable⟩ := Advance.current (pol:=pol) (m:=m) g.inner ready
+  let init := (Bank.empty.put 0 r).set 1 (some (cursor u v r s))
   refine Produces.start g.body (n:=19) (s:=init) ?_ rfl
-  refine Records.unpack (g.body.site 0) (fields v.object r s) rfl ?_
-  refine Records.unpack (g.body.site 1) (Replace.original v) rfl ?_
+  refine Records.unpack (g.body.site 0) (fields (u.map v) r s) rfl ?_
+  refine Records.unpack (g.body.site 1) (u.fields v) rfl ?_
   refine At.borrow (g.body.site 2) v.table rfl ?_
   cases sel : visit v r k with
   | none =>
-    have no := Current.spent ready sel
-    obtain ⟨_,done⟩ := Advance.empty (pol:=pol) (m:=m) g.inner zone s no
+    have eq := stable sel
+    subst out
+    rw [sel] at done
     refine At.call g.target (g.body.site 3) id done rfl (restore_keep rfl) ?_
     refine At.clear (g.body.site 14) 5 rfl ?_
-    refine Records.pack (g.body.site 10) (Replace.original v) rfl ?_
-    refine Records.pack (g.body.site 11) (fields v.object r s) rfl ?_
-    refine At.finish (g.body.site 12) (args v r s none) rfl ⟨s,?_⟩
-    simp [sel,after,ready,Resident.Stable.Indices.Same.refl]
+    refine Records.pack (g.body.site 10) (u.fields v) rfl ?_
+    refine Records.pack (g.body.site 11) (fields (u.map v) r s) rfl ?_
+    exact At.finish (g.body.site 12) (argsAt u v r s none) rfl ⟨s,by rw [sel];rfl,by rw [sel],rfl,pos,same,stable⟩
   | some i =>
-    obtain ⟨low,eq⟩ := live ready.stack.bound sel
-    have enter : Current v r s (at_ r i) := eq ▸ ready
-    obtain ⟨_,out,done,pos,changed⟩ := Advance.worker (pol:=pol) (m:=m) g.inner zone s enter low
-    have next_ : Current v r out (past r i) := Current.transfer pos changed.toSame
+    rw [sel] at done
     refine At.call g.target (g.body.site 3) (fun b => ((b.set 8 out.path.slot).set 9 (reg out.used)).set 2 (reg (v.slot i)))
       done rfl (Resident.restore_three rfl) ?_
     refine At.clear (g.body.site 13) 5 rfl ?_
-    refine Replace.take v low (g.body.site 4) rfl rfl ?_
+    refine Sparse.takeItem (hit i sel) (live ready.stack.bound sel).1 (g.body.site 4) rfl rfl ?_
     refine Records.unpack (g.body.site 5) [v.key i,v.value i] rfl ?_
-    refine Records.pack (g.body.site 6) (Replace.fields v (Replace.hole v i)) rfl ?_
-    refine Records.pack (g.body.site 7) (fields (Replace.pending v i) r out) rfl ?_
-    refine At.finish (g.body.site 8) (args v r out (some i)) rfl ⟨out,?_⟩
-    simp [sel,after,next_,changed.toSame]
+    refine Records.pack (g.body.site 6) ((u.hole v i).fields v) rfl ?_
+    refine Records.pack (g.body.site 7) (fields ((u.hole v i).map v) r out) rfl ?_
+    exact At.finish (g.body.site 8) (argsAt u v r out (some i)) rfl ⟨out,by rw [sel];rfl,by rw [sel],rfl,pos,same,stable⟩
+
+theorem worker (g : Layout p q) (ready : Current v r s k) :
+    Produces p pol (Machine.frame q (args v r s none)) m (stepPost args v r s k m) := by
+  exact selected g (Sparse.init v) ready fun i eq => v.resident i (live ready.stack.bound eq).1
 
 end Lend
 

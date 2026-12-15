@@ -87,7 +87,7 @@ private theorem step (h : Prefix v f k u) (live : k < v.n) :
 theorem scanned (v : Arena) (f : Choice) (ok : k ≤ v.n) : Prefix v f k (scan v f k) := by
   induction k with
   | zero =>
-    refine ⟨rfl,.refl _,by simp [scan,State.init,kept],?_,fun _ _ => rfl⟩
+    refine ⟨rfl,.refl _,by simp [scan,State.init,Sparse.init,kept],?_,fun _ _ => rfl⟩
     exact fun i live => v.resident i live
   | succ k ih => exact (ih (by omega)).step (by omega)
 

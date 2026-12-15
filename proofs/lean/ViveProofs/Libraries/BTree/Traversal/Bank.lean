@@ -30,6 +30,13 @@ theorem initialSlots (xs : Slots) (s : Bank) (pre : xs = packed n s)
   · rw [Array.getElem_append_right (show (packed n s).size ≤ i by simpa using Nat.le_of_not_gt low)]
     simp [vacant i (by omega)]
 
+theorem onlyInput {xs : Slots} {x : Value} (pos : 0 < n)
+    (pre : xs = packed n (Bank.empty.set 0 (some x))) (count : Nat) :
+    xs ++ Array.replicate count none = packed (n+count) (Bank.empty.set 0 (some x)) := by
+  refine initialSlots xs _ pre ?_ count
+  intro i low
+  simp [Bank.set,Bank.empty,show 0 ≠ i by omega]
+
 end Traversal
 
 end ViveProofs.Libraries.BTree

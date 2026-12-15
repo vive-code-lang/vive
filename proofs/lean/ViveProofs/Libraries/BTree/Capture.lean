@@ -10,7 +10,7 @@ import ViveProofs.Libraries.BTree.Entry.Header
 import ViveProofs.Libraries.BTree.Mutable.Header
 import ViveProofs.Libraries.BTree.Mutable.Cursor.Header
 import ViveProofs.Libraries.BTree.Mutable.Cursor.Set.Header
-import ViveProofs.Libraries.BTree.Retain.History
+import ViveProofs.Libraries.BTree.Retain.Edit.History
 
 namespace ViveProofs.Libraries.BTree
 
@@ -28,7 +28,8 @@ def family : Family := ⟨Op.pair.reader, Op.value.reader,
     Relations.methods.map Relations.reader ++ Algebra.methods.map Algebra.reader ++ Entry.methods.map Entry.reader ++
     Mutable.methods.map Mutable.reader ++ Mutable.Cursor.methods.map Mutable.Cursor.reader ++
     Mutable.Cursor.Set.methods.map Mutable.Cursor.Set.reader ++
-    Retain.methods.map (Retain.reader false) ++ Retain.methods.map (Retain.reader true)⟩
+    Retain.methods.map (Retain.reader false) ++ Retain.methods.map (Retain.reader true) ++
+    Retain.Edit.methods.map Retain.Edit.reader⟩
 
 abbrev applies := family.applies
 abbrev Verified := family.Verified
@@ -94,5 +95,9 @@ theorem Verified.retain (g : Verified rs p q) (set : Bool) (op : Retain.Method) 
   refine g.extra (Retain.reader set op) ?_ name
   cases set <;> simp only [family,List.mem_append,
     listed (Retain.reader false) op.listed,listed (Retain.reader true) op.listed,or_true,true_or]
+
+theorem Verified.filterEdit (g : Verified rs p q) (op : Retain.Edit.Method) (name : q.decl.sourceName = op.name) :
+    Nonempty (Retain.Edit.Header rs p q op) :=
+  g.extra (Retain.Edit.reader op) (by simp only [family,List.mem_append,listed Retain.Edit.reader op.listed,or_true]) name
 
 end ViveProofs.Libraries.BTree

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Catalog.Ordered.Direction
 import ViveProofs.Libraries.BTree.Retain.Step
+import ViveProofs.Libraries.BTree.Retain.Edit.Header
 
 namespace ViveProofs.Libraries.Authored.Catalog.Ordered
 
@@ -79,11 +80,65 @@ def info (set : Bool) (op : Method) : Description :=
 def rule (set : Bool) (op : Method) (rs : List Record) (key : Ty) :=
   keyed rs key (info set op) (model set op) (fun p q _ => op.read p q set) (applies set op)
 
+namespace Editable
+
+open BTree.Retain.Edit
+
+structure Change (k : StructuralKeys.Plan) extends Visit k where
+  value : Value
+
+def held (x : Visit k) := Edit.ticket x.state x.v x.path x.rank
+
+abbrev Input : Edit.Method → StructuralKeys.Plan → Type
+  | .next => Walk
+  | .key | .remove => Visit
+  | .keep => Change
+
+def model : (op : Edit.Method) → Keyed.Model (Input op)
+  | .next => fun _ x => x.toBudget.spec (Next.args x.state x.v x.path none)
+      (Next.post x.state x.v x.path x.cut x.mem)
+  | .key => fun _ x => x.toBudget.exact_ #[ref (held x),none] true #[ref (held x),ref (x.v.key x.rank)] x.mem
+  | .keep => fun _ x => x.toBudget.exact_ #[some (held x.toVisit),some x.value,none] true
+      #[none,none,some ((x.state.save x.v x.rank x.value).image x.v x.path)] x.mem
+  | .remove => fun _ x => x.toBudget.exact_ #[some (held x),none,none] true
+      #[none,some (x.v.key x.rank),some ((x.state.take x.v x.rank).image x.v x.path)] x.mem
+
+theorem applies (op : Edit.Method) (impl : op.Impl p q) (x : Input op plan) :
+    (model op plan x).run p q := by
+  cases op with
+  | next =>
+    exact Next.worker impl x.state x.ready
+      (fun live => (Prefix.scanned x.v x.choice (Nat.le_of_lt live)).holds live (Nat.le_refl _))
+  | key => exact x.toBudget.proved (Edit.Key.worker impl x.state x.v x.path x.rank)
+  | keep =>
+    exact x.toBudget.proved (Edit.Keep.worker impl x.path (Prefix.scanned x.v x.choice (Nat.le_of_lt x.live))
+      x.live x.space x.value)
+  | remove => exact x.toBudget.proved (Remove.worker impl x.path x.live x.room)
+
+def info (op : Edit.Method) : Description :=
+  let visit := "A visit holding the next original key and its vacant slot after filtering a prefix, with space for each slot link"
+  let claim := "BTree.Retain.Edit."
+  match op with
+  | .next => ⟨claim ++ "Next.worker",domain ++ " with a filtered prefix and a path at its end",
+      "Transfers the original value and holds the key with its vacant slot","Exhaustion returns the original scan",
+      "Advances the path and preserves its allocation and memory"⟩
+  | .key => ⟨claim ++ "Key.worker",visit,"Borrows the held key","Always returns","Preserves visit and memory"⟩
+  | .keep => ⟨claim ++ "Keep.worker",visit ++ " and a replacement value","Restores the key with the supplied value",
+      "Always returns","Links the original slot to the previous survivor and preserves path and memory"⟩
+  | .remove => ⟨claim ++ "Remove.worker",visit,"Transfers the held key","Always returns",
+      "Links the vacant slot to the free list and preserves path and memory"⟩
+
+def rule (op : Edit.Method) (rs : List Record) (key : Ty) :=
+  keyed rs key (info op) (model op) (fun p q _ => op.read p q) (applies op)
+
+end Editable
+
 def registry (rs : List Record) : Registry := fun name types =>
   let set := name.startsWith "btree_set_"
   match types, methods.find? (·.name set == name) with
   | key::_, some op => some (rule set op rs key)
-  | _,_ => none
+  | key::_, none => (Edit.methods.find? (·.name == name)).map fun op => Editable.rule op rs key
+  | [],_ => none
 
 end Filtering
 
