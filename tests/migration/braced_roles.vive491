@@ -15,8 +15,16 @@ fragment Read(dst, {item})
     expand Put(dst, item)
     dst +%= first *% 10
     expand Add(..)
+fragment Exact(dst, {item})
+  dst = {item} +% n
 fn main():word
   let out:word
   n := 7
   expand Read(out, n)
-  return out +% work()?
+  let dst:word
+  outer := 7
+  inner := 3
+  static for {item} in [outer]
+    static for item in [inner]
+      expand Exact(..)
+  return out +% work()? +% dst

@@ -123,7 +123,7 @@ def shared_expansions(fragments, rows, gaps):
         if len(heads) < 2:
             continue
         caller, args = rows[site]
-        gap = gaps.get(site)
+        gap, _ = gaps.get(site, (None, False))
         actuals = _actuals(caller, args)
         if not actuals:
             continue

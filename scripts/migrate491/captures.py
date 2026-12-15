@@ -133,7 +133,10 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         caller, args = rows[site]
         if not front and not fragment.supplied_names and site in gaps:
             last = args[-2] if args[-1].text == ")" else args[-1]
-            if last.column == gaps[site]:
+            # Explicit braced arguments can follow a draft's final
+            # marker. Append the new inputs after those operands.
+            column, trailing = gaps[site]
+            if last.column == column and not trailing:
                 continue
         first = templates.argument_start(args)
         insert_inputs(caller, args, first, arguments if syntax_only or front or site in gaps else [".."], front)
@@ -1835,15 +1838,15 @@ def rewrite(files, sdk=()):
                     active.default_names.update(re.findall(r"\w+", value))
             else:
                 active = None
-        for line, col, _, required, optional in src.trace("template_ranges"):
+        for line, col, _, prefix, tail in templates.forwarded_ranges(src):
             site = f"{src.path}:{line}"
-            gaps[site] = col
+            gaps[site] = col, bool(tail)
             if site in owner:
-                words[site].update(required + optional)
-        for (line, _), (_, (_, (member, (_, value)))) in src.trace("inner_operand"):
+                words[site].update(prefix + tail)
+        for (line, _), (_, (_, (member, (take, value)))) in src.trace("inner_operand"):
             # A draft row in an enclosing expansion can name a
             # caller's place without spelling it inside the helper.
-            if not member:
+            if not member and take is not None:
                 forwarded[f"{src.path}:{line}"].add(value)
         for pos, names in src.trace("fragment_roles"):
             forwarded[f"{src.path}:{src.position(pos)[0]}"].update(names)

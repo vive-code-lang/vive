@@ -5,6 +5,19 @@ import re
 from .products import indent_rows
 
 
+def forwarded_ranges(src):
+    braced = {(line, name[1:-1]) for line, (name, _) in src.trace("template_formal") if name.startswith("{")}
+    for line, col, paren, required, keys in src.trace("template_ranges"):
+        # The draft forwarded the exact spelling. A braced formal and
+        # a bare selection of the same name can supply different values.
+        header = src.template_lines.get(line)
+        for i, key in enumerate(required):
+            if key.startswith("{") or (header, key) in braced:
+                required, keys = required[:i], required[i:] + keys
+                break
+        yield line, col, paren, required, keys
+
+
 def rewrite(src):
     # Separate touching operands where the draft reader started another argument.
     arguments = {src.offset(line, col) for line, args in src.trace("template_actuals")
@@ -29,15 +42,7 @@ def rewrite(src):
         elif True in uses:
             src.replace(pos, pos, "expand ")
     ranges = {}
-    braced = {(line, name[1:-1]) for line, (name, _) in src.trace("template_formal") if name.startswith("{")}
-    for line, col, paren, required, keys in src.trace("template_ranges"):
-        # The draft forwarded the exact spelling. A braced formal and
-        # a bare selection of the same name can supply different values.
-        header = src.template_lines.get(line)
-        for i, key in enumerate(required):
-            if key.startswith("{") or (header, key) in braced:
-                required, keys = required[:i], required[i:] + keys
-                break
+    for line, col, paren, required, keys in forwarded_ranges(src):
         # A trailing draft default was forwarded too. Preserve that choice
         # with explicit operands, keeping the marker for any required prefix.
         names = ([".."] if required or line in src.shared_markers else []) + keys

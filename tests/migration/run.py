@@ -79,7 +79,7 @@ OUTCOMES = {
     "shadowed_range": 291,
     "nested_operands": 190,
     "select_helper": 85,
-    "braced_roles": 83,
+    "braced_roles": 97,
     "lanes": 5,
     "lengths": 1212,
     "loans": 10,
