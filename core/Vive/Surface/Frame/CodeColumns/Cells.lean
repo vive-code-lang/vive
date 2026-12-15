@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import Vive.Core.WordLiteral
 import Vive.Surface.Frame.Codes
 import Vive.Surface.Frame.Scalar
@@ -123,6 +124,13 @@ def projectedPiece (codes : Codes) (token : String) : Except String String := do
   let some attrs := group.attributes | throw s!"missing column '{table}'"
   columnToken group attrs (← readRow attrs table index) table token
 
+/-- Read the cells in schema order after checking the row width.
+    A static tuple starts with its member name. -/
+@[inline] def readCells (columns : List α) (items : List String) (initial : Array String)
+    (read : α → String → Except String String) :=
+  Analysis.Indexed.foldPairsM columns items initial fun values _ col raw => do
+    return values.push (← read col raw)
+
 def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (Array (Array String)) := do
   let some attrs := group.attributes | do
     unless arity == 2 do throw "expected a member or (member, value)"
@@ -132,12 +140,12 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
   let fields ← group.columns.get.val
   unless arity == fields.size + 1 do
     throw s!"bind the member name and {fields.size} columns of '{d.header.words[1]!}'"
+  let cols := fields.toList
   group.members.mapIdxM fun i (name,_) => do
     let row := d.body[i+1]!
-    let cells := row.words.tail.toArray
-    unless cells.size == fields.size do invalidCodeRow row (arityError name fields.size cells.toList)
-    let values ← cells.mapIdxM fun j raw => do
-      let col := fields[j]!.1
+    let inputs := row.words.tail
+    unless inputs.length == fields.size do invalidCodeRow row (arityError name fields.size inputs)
+    readCells cols inputs ((Array.mkEmpty arity).push name) fun (col,_) raw => do
       match attrs,col.encoding with
       | .compiled _,.bytes => pure (byteToken raw)
       | .source .., .bytes => do
@@ -145,6 +153,5 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
         return raw
       | .compiled _,_ => pure raw
       | .source .., _ => cell codes row col raw
-    return #[name] ++ values
 
 end Vive.Surface.Frame.CodeColumns

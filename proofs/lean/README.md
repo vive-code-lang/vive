@@ -247,7 +247,7 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   [`Codes.resolveWith_iff`](ViveProofs/Codes/Rewrite.lean) relates the token reader to the lexical rules for qualified members, masks, columns and subsets.
   [`Imports.visible_iff`](ViveProofs/Imports/Catalog.lean) follows the lexical binding to the selected family. [Tag lookup](ViveProofs/Imports/Visibility.lean) preserves the provider’s values under aliases.
   [`Codes.column_owner`](ViveProofs/Codes/Access.lean#L87) identifies the family of a qualified column read.
-  [`CodeColumns.elaborate_iff`](ViveProofs/CodeColumns/Document.lean#L97) gives the emitted header and numeric tables for attribute rows. [`CodeColumns.archive_roundtrip`](ViveProofs/CodeColumns/Archive.lean#L34) recovers their index.
+  [`CodeColumns.elaborate_iff`](ViveProofs/CodeColumns/Document.lean#L44) gives the emitted header and numeric tables for attribute rows. [`CodeColumns.archive_roundtrip`](ViveProofs/CodeColumns/Archive.lean#L34) recovers their index.
   [`Valid.archived_bytes`](ViveProofs/CodeColumns/Archive.lean#L63) recovers the physical bytes and length of an archived cell. [`Rendered.source_bytes`](ViveProofs/Parser/Family/Projection/Splice.lean#L211) proves that a source splice joins the selected bytes in row order.
   [`CodeColumns.exported_column`](ViveProofs/CodeColumns/Pool.lean#L109) relates the source and archived cells. Both recover the same [literal](ViveProofs/CodeColumns/Pool.lean#L53) and [indexed pool](ViveProofs/CodeColumns/Pool.lean#L67). If the total byte count fits a word, each [window](ViveProofs/CodeColumns/Pool.lean#L80) contains exactly that row's bytes.
 - [`nameof`](../../core/Vive/Compiler/Correspondence/Framed/CodeNames.lean) reads a spelling by tag.

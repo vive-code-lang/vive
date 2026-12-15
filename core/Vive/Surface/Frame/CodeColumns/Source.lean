@@ -190,14 +190,15 @@ def tables (d : Declaration) (locate : Line → Line := id) : Except String (Lis
   return fields.toList.filterMap fun field =>
     field.numericTable?.map fun (_,kind) => (family ++ "::" ++ field.field,kind)
 
-def Column.table (column : Column) (site : Line) (exported : Bool) (values : Array Line) (flat := false) : Option Declaration :=
-  column.width.map fun width =>
-    let words := ["table",column.name,s!"u{width.bits}"]
-    let header := {site with content := .text (if exported then words else "private" :: words)}
-    let ty := match column.encoding with
-      | .floating p => p.spelling
-      | _ => s!"u{width.bits}"
-    {header,body := values,tableType? := some (if flat then .cell ty else .column ty)}
+def Column.table (column : Column) (site : Line) (exported : Bool) (width : Core.IR.WordWidth)
+    (body : Array Line) (flat := false) : Declaration :=
+  let word := s!"u{width.bits}"
+  let words := ["table",column.name,word]
+  let header := {site with content := .text (if exported then words else "private" :: words)}
+  let ty := match column.encoding with
+    | .floating p => p.spelling
+    | _ => word
+  {header,body,tableType? := some (if flat then .cell ty else .column ty)}
 
 end CodeColumns
 end Vive.Surface.Frame

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Header
+import ViveProofs.CodeColumns.Values
 import ViveProofs.Parser.Family.Literal
 import ViveProofs.Parser.Path
 import ViveProofs.Text.Cursor
@@ -40,14 +41,11 @@ theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows)
   dsimp only at entry
   split at entry <;> try contradiction
   rename_i width
-  obtain ⟨cells,ok,eq⟩ := Vive.Core.Result.bind_ok entry
-  cases Except.ok.inj eq
-  have count := Vive.Core.Result.mapIdxM_size ok
+  obtain ⟨values,ok,same⟩ := (CodeColumns.readCells_iff ..).mp entry
+  have count := Vive.Core.Result.mapM_length ok
   simp only [beq_iff_eq] at arity width
-  constructor
-  · simp [Array.size_append,count,width,arity,Nat.add_comm]
-  · simp [nameAt]
-    rw [Array.getElem?_append_left (by simp)]; simp
+  rw [←Array.length_toList,←Array.getElem?_toList,same]
+  simp [count,width,arity,nameAt,Array.mkEmpty,Array.emptyWithCapacity,-List.length_tail]
 
 def Members (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat)
     (rows : Array (Array String)) :=

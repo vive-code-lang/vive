@@ -91,16 +91,13 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   have data := raw (qualify_items clean qual) i
   dsimp only at entry
   split at entry <;> try contradiction
-  obtain ⟨rest,vs,entry⟩ := bind_ok entry
-  cases entry
-  rw [Array.toList_append]
+  obtain ⟨rest,vs,same⟩ := (CodeColumns.readCells_iff ..).mp entry
+  rw [same]
   refine List.forall_mem_cons.mpr ⟨first,?_⟩
   intro v hit
-  obtain ⟨j,idx⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp hit)
-  obtain ⟨x,value,got⟩ := Vive.Core.Result.mapIdxM_source vs idx
-  rw [←Array.getElem?_toList] at value
-  have valid := data x (List.mem_of_mem_tail (List.mem_of_getElem? value))
-  generalize fields[j]!.1 = field at got
+  obtain ⟨j,idx⟩ := List.getElem?_of_mem hit
+  obtain ⟨⟨⟨field,_⟩,x⟩,value,got⟩ := Vive.Core.Result.mapM_source vs idx
+  have valid := data x (List.mem_of_mem_tail (List.of_mem_zip (List.mem_of_getElem? value)).2)
   cases field with
   | mk name_ field enc =>
     cases enc with
