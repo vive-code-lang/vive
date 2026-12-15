@@ -6,10 +6,11 @@ import re
 
 from .captures import Fragment, operands, worker_sites
 from .draft import _run
+from .numbers import instance_arguments, observed_instance
 from .template_inputs import insert_inputs
 
 
-def _apply(src, row, gap, before, after, slots, rebound):
+def _apply(src, row, gap, before, after, slots, rebound, children):
     name = before["name"]
     if after is None:
         src.review(row[0].start, f"the standard library no longer exports the fragment {name}")
@@ -18,12 +19,15 @@ def _apply(src, row, gap, before, after, slots, rebound):
     keys, names = [p["name"] for p in old], [p["name"] for p in new]
     first = 2 if row[0].text == "expand" else 1
     whole = [t.text for t in row[first:]] in ([".."], ["(", "..", ")"])
-    if keys != names[:len(keys)]:
+    first_old = names.index(keys[0]) if keys and keys[0] in names else 0
+    leading = names[:first_old]
+    if keys != names[first_old:first_old + len(keys)]:
         if whole and set(keys) <= set(names) and all("default" not in p for p in old):
             return set(names) - set(keys)
         src.review(row[0].start, f"pass {name}'s inputs in 1.0 order ({', '.join(names)})")
         return set()
 
+    new = new[first_old:]
     # Some draft defaults read the caller's place of the same name. A
     # trailing range preserves it when that input became required.
     required = {p["name"] for p, q in zip(old, new)
@@ -31,13 +35,38 @@ def _apply(src, row, gap, before, after, slots, rebound):
     added = new[len(old):]
     optional = {p["name"] for p in added if "default" in p}
     extra = [p["name"] for p in added if "default" not in p or optional & slots]
-    if not extra and not required:
+    if "child" in names and any(len(places) > 1 for places in children.values()):
+        src.review(row[0].start, f"{name}'s workers used different first places. "
+                   "Give each worker its own input in a local fragment.")
         return set()
+    selected = set().union(*children.values())
+    moved = "child" in leading + extra and any(n != "child" for n in selected)
+    explicit = []
+    if moved:
+        if len(selected) == 1:
+            child, = selected
+        else:
+            request = (row[0].start, "frame_storage", children)
+            child = instance_arguments(src, {"child": request}, caller_scope=True, unused="_").get("child")
+            if child is None:
+                return set()
+        if "child" in leading:
+            leading[leading.index("child")] = child
+        else:
+            i = extra.index("child")
+            extra[i] = child
+            explicit = extra[:i + 1]
+    if leading and (not whole or moved):
+        # A single leading range leaves all existing positional inputs intact.
+        positional = not moved and not gap and not added and all("default" not in p for p in old)
+        insert_inputs(src, row, first, [".."] if positional else leading, True)
+    if not extra and not required:
+        return set(leading)
     if not gap and not optional:
-        insert_inputs(src, row, first, [".."], False)
-    elif extra and (not whole or required or optional):
+        insert_inputs(src, row, first, [*explicit, ".."], False)
+    elif extra and (not whole or required or optional or explicit):
         insert_inputs(src, row, first, extra, False)
-    return set(extra) | required
+    return set(leading + extra) | required
 
 
 def _observations(files, calls):
@@ -50,11 +79,13 @@ def _observations(files, calls):
             name = aliases.get(key, p["sourceName"].rsplit(".", 1)[-1])
             workers[p["name"]] = name
             local[p["origin"], p["sourceName"]] = name
-    bodies = {}
+    bodies, indexed = {}, set()
     for path, uses in calls.items():
         starts = {line for _, _, line in uses}
         header = None
         for line, text in enumerate(path.read_text().splitlines(), 1):
+            if path.stem in {"indexed_sort", "indexed_heap"} and re.match(r"\s*\w+\s+(\.\.|child)\s", text):
+                indexed.add(f"{path}:{line}")
             if line in starts:
                 header = line
             elif header and text and not text[0].isspace():
@@ -62,7 +93,7 @@ def _observations(files, calls):
             elif header:
                 bodies[f"{path}:{line}"] = (path, header), text
     slots = {str(path): set() for path in calls}
-    literal = defaultdict(set)
+    literal, forwarded = defaultdict(set), defaultdict(set)
     # A draft selection such as `calls Short: min` leaves Short_min in
     # the checked body. The expression reader still saw the SDK's min.
     spellings = defaultdict(set)
@@ -77,6 +108,9 @@ def _observations(files, calls):
                 path = site.rpartition(":")[0]
                 if path in slots:
                     slots[path].update(names & operands(op))
+                if site in indexed and op["words"][0] == "call":
+                    _, target, child, *_ = op["words"]
+                    forwarded[proc["origin"], site, target].add(child)
                 if op["targets"] and site in bodies:
                     header, text = bodies[site]
                     called = {name for target in op["targets"]
@@ -84,7 +118,21 @@ def _observations(files, calls):
                     if called:
                         called.update(spellings[site])
                         literal[header].update(called.intersection(re.findall(r"\w+", text)))
-    return slots, literal
+    # Indexed workers used to forward their entire input prefix by name.
+    # The SDK now passes the first place explicitly.
+    children = defaultdict(lambda: defaultdict(set))
+    if forwarded:
+        for src in files.values():
+            for i, (column, (target, _)) in src.trace("worker_target"):
+                at = str(src.path), i
+                path, line, _ = src.authored(*at, column)
+                places = forwarded.get((at[0], f"{path}:{line}", target))
+                if places:
+                    _, use = observed_instance(src, *at)
+                    while use and use.site:
+                        children[use.site][use.parent].update(places)
+                        use = use.parent
+    return slots, literal, children
 
 
 def bind(files, signature):
@@ -95,17 +143,18 @@ def bind(files, signature):
             if path.is_relative_to(src.draft / "core/std"):
                 rebound = calls[path].setdefault((src, call, line), set())
                 rebound.update(name for name, value in bindings if value != name)
-    if not calls:
-        return []
+    return _expansions(files, signature, calls) if calls else ()
 
+
+def _expansions(files, signature, calls):
+    # Resolve the SDK inputs once the enclosing template scopes are known.
     # Only count slots used by the draft expansion. For example, UlebGroup
     # read the caller's policies only when its diagnostic branch was active.
-    slots, literal = _observations(files, calls)
+    slots, literal, children = _observations(files, calls)
     sources = {src for uses in calls.values() for src, _, _ in uses}
     rows = {(src, line): list(ts) for src in sources
             for line, ts in groupby(src.tokens, key=lambda t: t.line)}
     gaps = {(src, line) for src in sources for line, *_ in src.trace("template_ranges")}
-    expansions = []
     for path, uses in calls.items():
         draft = next(iter(uses))[0].draft
         before, _ = _run(draft, "surfaceCompiler", "signature", path)
@@ -116,13 +165,12 @@ def bind(files, signature):
                 continue  # Assembly rows have no fragment signature.
             selected = old[line]
             target = new.get(selected["name"])
-            added = _apply(src, rows[src, call], (src, call) in gaps, selected, target, slots[str(path)], rebound)
+            added = _apply(src, rows[src, call], (src, call) in gaps, selected, target,
+                           slots[str(path)], rebound, children[src.path, call])
             workers = literal[path, line]
             if target and workers:
                 syntax = {p["name"] for p in target["parameters"] if p["mode"] == "syntax"}
                 for worker in sorted(workers - syntax):
                     src.review(src.offset(call), f"draft {selected['name']} called your {worker}. "
                                "Put that calculation in a local fragment with an explicit syntax input.")
-            expansions.append(Fragment(callers={f"{src.path}:{call}"}, slots=slots[str(path)],
-                                       inputs=added, syntax=workers))
-    return expansions
+            yield Fragment(callers={f"{src.path}:{call}"}, slots=slots[str(path)], inputs=added, syntax=workers)

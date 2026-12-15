@@ -2271,7 +2271,7 @@ def rewrite(files, sdk=()):
     operations = {src: _operations(src, linked, renamed, casts) for src in files.values()}
     for src, names in private.items():
         _skipped_private(src, names, operations)
-    if not targets and not fragments and not any(src.selectors or src.hidden_catalogs for src in files.values()):
+    if not targets and not fragments and not sdk and not any(src.selectors or src.hidden_catalogs for src in files.values()):
         _value_operations(files, {}, operations, local_names)
         return WorkerBindings(files, {})
 
