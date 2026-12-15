@@ -133,7 +133,11 @@ private def physicalModule (files : Source.Files) (root : Source.Module) (progra
   for p in program.procs do
     if p.origin == origin then
       locals := locals.insert p.name p
-      if p.interfaceMember.isSome then members := true
+      if p.interfaceMember.isSome then
+        members := true
+        -- A plain method cannot infer a parameter absent from every slot.
+        retainSource := retainSource ||
+          p.params.any (fun name => !p.args.any (fun s => s.ty.anyTerm (· == .var name)))
       if p.isPrivate && p.args.any (fun a => Identifier.privateName a.name &&
           !(p.sourceSlots.lookup a.name).any (·.contains '.')) then retainSource := true
     else if !p.isPrivate then imported := imported.insert p.name

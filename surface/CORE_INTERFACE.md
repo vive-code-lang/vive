@@ -202,6 +202,10 @@ needs the public interface. An internal `--within` query runs separately.
 
 A saved interface retains the published method bindings, requirements and
 record layouts. Core checks the selected implementation in the linked program.
+For example, `interface View<Item,Tag>` can declare
+`fn read(self:&Self):Item`. No slot carries `Tag`. The emitted Core file
+imports the original module to retain the receiver's binding for `Tag`,
+even when the caller spells out all type arguments.
 
 ## Direct runtime scalar export
 

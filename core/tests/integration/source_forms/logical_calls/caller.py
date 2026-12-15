@@ -26,9 +26,10 @@ class Caller(unittest.TestCase):
         self.libraries = count()
 
     def saved(self, text):
-        self.source.write_text(text)
+        original = self.work / "original.vive"
+        original.write_text(text)
         saved = self.work / "saved.vive"
-        subprocess.run([SURFACE, "emit-core-export", self.source, "--entry", "caller",
+        subprocess.run([SURFACE, "emit-core-export", original, "--entry", "caller",
                         "--export-name", "caller", "-o", saved], check=True)
         return saved.read_text()
 

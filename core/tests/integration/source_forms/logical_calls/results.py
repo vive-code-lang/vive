@@ -81,6 +81,10 @@ pub fn caller(n:i8,x:u8) -> before after wrapped:word
         assert observe(fn, 127, 255) == (255, 0, WORD(-128).value)
         assert observe(fn, -1, 2) == (2, 3, 0)
         self.check_framed()
+        for call in ("read<Drawing>", "read"):
+            saved = self.saved(source.replace("read<Drawing>", call))
+            reopened = self.export(saved, [c.c_int8, c.c_uint8])
+            assert observe(reopened, -1, 2) == (2, 3, 0)
         self.source.write_text(source.replace("read<Drawing>", "read<Drawing,u16>"))
         self.assert_rejected([VIVE, "check", self.source], "no implementation")
 
