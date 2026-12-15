@@ -22,7 +22,7 @@ def Frame.declared? (f : Frame) (i : Nat) :=
   ((find f.fn.proc.params).or (find f.fn.proc.locals)).map (·.ty)
 
 @[simp] theorem Frame.declared_eq (f : Frame) (i : Nat) : f.declared? i = f.vars.type? i := by
-  simp [Frame.declared?,Frame.vars,Scalar.Worker.vars,Mapped.Body.Vars.type?,Mapped.Body.Vars.slot?,List.findM?_id,Id.run]
+  simp [Frame.declared?,Frame.vars_eq,Scalar.Worker.vars,Mapped.Body.Vars.type?,Mapped.Body.Vars.slot?,List.findM?_id,Id.run]
 
 def set (w : World) (f : Frame) (x : Nat) (v : Datum) : Option World := do
   guard (v.hasType (← f.declared? x))
