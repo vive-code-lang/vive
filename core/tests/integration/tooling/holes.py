@@ -270,6 +270,21 @@ pub proc choose(out?, x) -> out
 
 
 def repeated_operands(path):
+    draft = """fn peek<T>(n:&T):word => 1
+fn pair<T>(p:&T,n:T):word => 1
+fn ask(n:word):word => ??answer
+"""
+    path.write_text(draft)
+    assert "pair(&n, n)?" in options(query(path)[0])
+    assert not query(path, answer="pair(&n, n)?")
+    path.write_text(draft.replace("ask(n:word)", "ask(n:array<word,2>)"))
+    choices = options(query(path)[0])
+    assert "peek(&n)?" in choices and "pair(&n, n)?" not in choices
+    assert not query(path, answer="peek(&n)?")
+    path.write_text("record Pool p:destinations<word>\n" + draft.replace("ask(n:word)", "ask<T>(n:T)")
+                    + "fn relay(pool:Pool):word => ask(pool)?\n")
+    assert "peek(&n)?" not in options(query(path)[0])
+
     path.write_text("""fn right(x y:&word) -> n:&word@y => &y
 fn ask(take spare:word,x:&word) -> n:&word@x => ??answer
 """)

@@ -62,7 +62,7 @@ private structure CallInputs where
   indices : Array Nat
   operands : Array String
   borrowed : List (Ty × Nat)
-  copies : Array Nat
+  copies : Array (Nat × Ty)
   shared : Bool
 
 private structure CallOperand where
@@ -70,14 +70,17 @@ private structure CallOperand where
   position : Nat
   formal : Slot
   input : Source.Formal
+  loan : Bool
 
 private structure Reuse where
   position : Nat
   first : Surface.Frame.CallMode
   taken : Option Nat
 
+/-- A fresh loan gets its own place. Only direct uses of the same input
+    count toward the snapshots Surface inserts. -/
 private def occurrences (c : Surface.Frame.Callable) (indices : Array Nat) (bound : Array CallOperand) :=
-  let uses := Analysis.groupRows bound.toList fun a => (indices[a.position]!,a.position,c.mode a.input)
+  let uses := Analysis.groupRows (bound.toList.filter (!·.loan)) fun a => (indices[a.position]!,a.position,c.mode a.input)
   uses.filterMap fun _ rows => do
     let (k,mode) :: _ :: _ := rows | none
     return Reuse.mk k mode ((rows.find? (·.2 == .take)).map Prod.fst)
@@ -95,8 +98,22 @@ private def Frame.snapshot (f : Frame) (ty : Ty) (k : Nat) (kind : Surface.Frame
   return ty.requiresUniqueActual && (ty.useParams f.src.records .duplicate).isSome &&
     (ty.useParams f.src.records .forget).isSome
 
+private def Frame.pickInput (f : Frame) (name : String) (types : TypeBindings.Env)
+    (indices : Array Nat) (expected : Ty) :=
+  let fixed := TypeGrowth.isGround expected
+  let bind (i : Nat) : Option (Nat × TypeBindings.Env) := do
+    let actual := f.slots[i]!.ty
+    if fixed then
+      guard (expected == actual)
+      return (i,types)
+    let bs ← (TypeBindings.collect types expected actual).toOption
+    guard (expected.subst bs == actual)
+    return (i,bs)
+  select name f.available (fun i => if indices.contains i then none else bind i) <|>
+    (if indices.isEmpty then none else select name f.available bind)
+
 /-- Result types and lender origins constrain the inputs of a candidate. -/
-private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
+private def bindCall (ctx : Context) (f : Frame) (peer : Peer) : Option CallInputs := do
   let q := peer.worker
   let c := peer.call
   let outputs := c.successResults
@@ -126,27 +143,39 @@ private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
       continue
     let label := (labels[formal.name]? <|> q.decl.sourceSlots.lookup formal.name).getD formal.name
     let preferred := (parents.lookup formal.name).elim label (Surface.Frame.inputLabel f.labels)
-    let bind (index : Nat) : Option (Nat × TypeBindings.Env) := do
-      let slot := slots[index]!
-      let bs ← (TypeBindings.collect types formal.ty slot.ty).toOption
-      guard (formal.ty.subst bs == slot.ty)
-      return (index,bs)
-    let unused := select preferred f.available fun index => if indices.contains index then none else bind index
-    let (name,i,bindings) ← unused <|> (if indices.isEmpty then none else select preferred f.available bind)
-    if unused.isNone then shared := true
     let a ← inputs.find? (·.name == formal.name)
-    forward := forward && name == label && slots[i]!.name == formal.name
-    bound := bound.push ⟨name,k,formal,a⟩
+    let pick := f.pickInput preferred types indices
+    let direct := pick formal.ty
+    let (name,i,bindings) ← direct <|> do
+      let .ref ty := formal.ty | none
+      guard (c.mode a matches .read | .frame)
+      pick ty
+    shared := shared || indices.contains i
+    let loan := direct.isNone
+    forward := forward && !loan && name == label && slots[i]!.name == formal.name
+    bound := bound.push ⟨name,k,formal,a,loan⟩
     indices := indices.push i
     types := bindings
   -- A later argument can change how Surface prepares the first one.
   let uses := if shared then occurrences c indices bound else {}
-  for ⟨name,k,formal,a⟩ in bound do
+  for ⟨name,k,formal,a,loan⟩ in bound do
     let i := indices[k]!
     let reuse := if shared then uses[i]? else none
     let kind := c.mode a
     let readOnly := f.worker.decl.requiredReadOnly.contains i
     let slot := slots[i]!
+    let text := Surface.spellPlace name
+    if loan then
+      -- A new reference can expose writable destinations in a stored field,
+      -- even when only an existing caller supplies the concrete owner.
+      if readOnly && slot.ty.owns then
+        let arenas := ctx.effects.arenas.get.getD (.ofChecked ctx.program.checked)
+        guard (!arenas.contains slot.ty && (TypeGrowth.isGround slot.ty ||
+          (ctx.applications.get.getD f.body.name []).all fun ts =>
+            !arenas.contains (slot.ty.subst (f.body.params.zip ts))))
+      copies := copies.push (k,Ty.ref slot.ty)
+      args := args.push ("&" ++ text)
+      continue
     -- A physical worker can edit a private copy of a known scalar.
     -- A potentially owned input still lends its storage.
     let value := !c.logical && ScalarInputs.scalarType f.worker.decl slot.ty
@@ -156,11 +185,10 @@ private def bindCall (f : Frame) (peer : Peer) : Option CallInputs := do
       else value && slot.ty.requiresUniqueActual
     if fresh || (value && mode.isEmpty && c.captureMode a == .edit &&
         (!q.decl.liveOnExit true formal || !q.decl.liveOnExit false formal || SlotState.hasLoan f.live i)) then
-      copies := copies.push k
+      copies := copies.push (k,slot.ty)
     guard (!readOnly || mode.isEmpty || (slot.ty.isLoan && kind == .edit))
     if readOnly && !value && kind == .frame then
       borrowed := (slot.ty,k) :: borrowed
-    let text := Surface.spellPlace name
     args := args.push (if mode.isEmpty then text else mode ++ " " ++ text)
   return ⟨dst,types,indices,if forward then #[".."] else args,borrowed,copies,shared⟩
 
@@ -301,15 +329,14 @@ private def canFault (ctx : Context) (f : Frame) : Bool := Id.run do
 
 /-- Keep the source indices for obligations and reports. The transfer
     uses private indices for values and newly borrowed references. -/
-private def Frame.callFrame (f : Frame) (indices copies : Array Nat) (logical : Bool) :
+private def Frame.callFrame (f : Frame) (indices : Array Nat) (copies : Array (Nat × Ty)) (logical : Bool) :
     Option (Frame × Array Nat × List Ty) := do
   if copies.isEmpty then return (f,indices,[])
   let mut physical := indices
   let mut inputs := #[]
   let mut captured := []
-  for k in copies do
+  for (k,ty) in copies do
     let i := indices[k]!
-    let ty := f.slots[i]!.ty
     physical := physical.set! k (f.slots.size + inputs.size)
     inputs := inputs.push (i,ty)
     if logical && !ty.isLoan && !TypeGrowth.isGround ty then captured := ty :: captured
@@ -349,7 +376,7 @@ private def Frame.checkExits? (frame : Frame) (q : CheckedProc)
 /-- Validate the selected call, its residual obligations and both exits. -/
 private def call? (ctx : Context) (f : Frame) (loans : Thunk (List TypeBindings.Env)) (fault : Thunk Bool)
     (peer : Peer) : Option Suggestion := do
-  let ⟨dst,types,indices,args,borrowed,copies,shared⟩ ← bindCall f peer
+  let ⟨dst,types,indices,args,borrowed,copies,shared⟩ ← bindCall ctx f peer
   let q := peer.worker
   let slots := f.slots
   let (frame,physical,captured) ← f.callFrame indices copies peer.call.logical
