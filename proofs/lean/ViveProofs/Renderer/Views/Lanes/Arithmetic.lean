@@ -20,11 +20,13 @@ theorem assoc (op : Method) (x y z : UInt64) :
 @[simp] theorem neutral (op : Method) (x : UInt64) : op.combine x 0 = x := by cases op <;> simp [Method.combine]
 @[simp] theorem start (op : Method) (x : UInt64) : op.combine 0 x = x := by cases op <;> simp [Method.combine]
 
-def Budget : Method → UInt64 → Nat → Prop
-  | .add16,z,n => z.toNat+n*255 < 2^16
-  | .add32,z,n => z.toNat+n*255 < 2^32
+def Allowance : Method → UInt64 → Nat → Prop
+  | .add16,z,n => z.toNat+n < 2^16
+  | .add32,z,n => z.toNat+n < 2^32
   | .add64,_,_ => True
   | .xor8,z,_ => ∃ a : UInt8, z = a.toUInt64
+
+abbrev Budget (op : Method) (z : UInt64) (n : Nat) := Allowance op z (n*255)
 
 theorem reserve (ok : op.fits batch) : Budget op 0 (batch.size n) := by
   have bound (t) (h : batch.within t) : (batch.size n)*255 < t := by
@@ -32,7 +34,7 @@ theorem reserve (ok : op.fits batch) : Budget op 0 (batch.size n) := by
   cases op with
   | xor8 => exact ⟨0,rfl⟩
   | add64 => exact True.intro
-  | add16 | add32 => simpa [Budget] using bound _ ok
+  | add16 | add32 => simpa [Budget,Allowance] using bound _ ok
 
 private theorem intFit (z : UInt8) : CType.int.Fits z.toNat := by
   change -(2^31) ≤ (z.toNat : Int) ∧ (z.toNat : Int) ≤ 2^31-1
@@ -73,8 +75,8 @@ private theorem wide (a : UInt64) (b : UInt8) : Method.add64.step a b = some (a+
   change some (a+b.toUInt64).toNat.toUInt64 = _
   exact congrArg some UInt64.ofNat_toNat
 
-theorem pay (ok : Budget op z (n+1)) (x : UInt8) :
-    op.step z x = some (op.combine z x.toUInt64) ∧ Budget op (op.combine z x.toUInt64) n := by
+theorem pay (ok : Allowance op z (n+k)) (x : UInt8) (small : x.toNat ≤ k) :
+    op.step z x = some (op.combine z x.toUInt64) ∧ Allowance op (op.combine z x.toUInt64) n := by
   have := x.toNat_lt
   cases op with
   | xor8 =>
@@ -82,7 +84,7 @@ theorem pay (ok : Budget op z (n+1)) (x : UInt8) :
     exact ⟨byteXor a x,⟨a ^^^ x,rfl⟩⟩
   | add64 => exact ⟨wide z x,True.intro⟩
   | add16 | add32 =>
-    unfold Budget at ok ⊢
+    unfold Allowance at ok ⊢
     have bound : z.toNat+x.toNat < 2^64 := by omega
     constructor
     · first
@@ -94,12 +96,18 @@ theorem pay (ok : Budget op z (n+1)) (x : UInt8) :
 
 def fold (op : Method) := List.foldr (fun (a : UInt8) tail => op.combine a.toUInt64 tail) 0
 
-theorem subtotal (ok : Budget op z xs.length) : xs.foldlM op.step z = some (op.combine z (fold op xs)) := by
+theorem limited (ok : Allowance op z (xs.length*k)) (small : ∀ x ∈ xs, x.toNat ≤ k) :
+    xs.foldlM op.step z = some (op.combine z (fold op xs)) := by
   induction xs generalizing z with
   | nil => simp [fold]
   | cons x xs ih =>
-    obtain ⟨hit,left⟩ := pay ok x
-    simp only [List.foldlM_cons,hit,bind,Option.bind,ih left]
+    rw [List.length_cons,Nat.succ_mul] at ok
+    obtain ⟨hit,left⟩ := pay ok x (small x (.head _))
+    have rest := ih left (fun y mem => small y (.tail x mem))
+    simp only [List.foldlM_cons,hit,bind,Option.bind,rest]
     simp [fold,assoc]
+
+theorem subtotal (ok : Budget op z xs.length) : xs.foldlM op.step z = some (op.combine z (fold op xs)) :=
+  limited ok (fun x _ => by have := x.toNat_lt; omega)
 
 end ViveProofs.Renderer.Views.Lanes

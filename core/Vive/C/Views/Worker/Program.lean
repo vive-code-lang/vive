@@ -2,7 +2,7 @@
 import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Seeking.Path
 import Vive.C.Views.SpanCopy.Program
-import Vive.C.Views.Lanes.Path
+import Vive.C.Views.Lanes.Paired
 import Vive.C.Views.Prefix.Run
 import Vive.C.Views.Tiling.Run
 import Vive.C.Views.Relocate.WholeMove
@@ -214,10 +214,10 @@ def openSpanCopy (p : SpanCopy.Plan) :=
     else ordinary find w {f with label := p.fallback} stack host
 
 def openLanes (p : Lanes.Plan) :=
-  match p.run w.vars f.slots f.heap with
+  match p.replay w f.slots f.heap with
   | none => Next.undefined
   | some (0,_) => ordinary find w {f with label := p.fallback} stack host
-  | some (n+1,out) => delay w ⟨p.fallback,out,f.heap⟩ stack ((n+1)*Lanes.cost w p-1)
+  | some (n+1,out) => delay w ⟨p.fallback,out,f.heap⟩ stack n
 
 def openPrefix (p : Prefix.Plan) (enabled := true) :=
   guarded find w f stack host p.fallback (p.run w f enabled) fun (n,r) => pause f (update w stack r) (n-1)

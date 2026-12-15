@@ -11,7 +11,7 @@ open Lanes (word)
 
 /-- The scalar lap has no reduction and returns to the search prelude. -/
 abbrev Plan.lap (p : Plan) : Lanes.Plan :=
-  ⟨⟨p.last,[],.add64,none⟩,⟨none,p.cursor,p.limit,p.view⟩,[],p.head⟩
+  ⟨⟨p.last,[],.add64,none⟩,⟨none,p.cursor,p.limit,p.view⟩,[],p.head,none⟩
 
 def Query.permit (q : Query) (key : UInt64) (x : UInt8) := match q with
   | .needle => some (x.toUInt64 != key)

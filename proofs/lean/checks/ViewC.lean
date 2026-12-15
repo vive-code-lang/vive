@@ -312,6 +312,21 @@ run_cmd
     throwError "accepted a partial byte sum that could lose the high bit"
 
 run_cmd
+  let source ← Vive.Compiler.load "../../core/std/json.vive"
+  let name := "json_quoted_len"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph name (origin := source) (profile := some true))
+  let u := hot.product.unit
+  let read := Native.ViewC.Group.readGroup hot.graph name hot.header.wrapper.target
+  let _ ← IO.ofExcept (read u)
+  for (before,after_) in [("UINT64_C(1) : lv3","UINT64_C(0) : lv3"), ("last12 = lv4","last12 = lv3"),
+      ("const uint8_t lv1","const uint8_t later = (UINT64_C(0) && lv4); const uint8_t lv1"),
+      ("UINT64_C(4294967295)","UINT64_C(4294967296)")] do
+    let wrong := u.definitions.map (·.replace before after_)
+    if (read {u with definitions := wrong}).isOk then
+      throwError "accepted changed paired counts at {before}"
+
+run_cmd
   let source ← Vive.Compiler.load "../../core/std/byte_ranges.vive"
   for name in ["byte_move","byte_repeat_prefix"] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source name (profile := some true))

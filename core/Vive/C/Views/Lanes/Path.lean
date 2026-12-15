@@ -76,20 +76,27 @@ private def transition (p : Plan) (select : Choice) [∀ k e dir, Decidable (sel
     if ok : dst = p.range.cursor ∧ p.range.advances value then some ⟨(.advanced,l),ok.1.symm ▸ .step ok.2⟩ else none
   | _,_ => none
 
-inductive Path (w : Worker) (p : Plan) (select : Choice) (finish : String × Phase) : String → Phase → Nat → Prop where
-  | done : Path w p select finish finish.1 finish.2 0
-  | more (found : w.fetch l = some b) (step : Action p select k b k' next) (tail : Path w p select finish next k' n) : Path w p select finish l k (n+1)
+inductive Route (w : Worker) (edge : κ → Block → κ → String → Prop) (finish : String × κ) : String → κ → Nat → Prop where
+  | done : Route w edge finish finish.1 finish.2 0
+  | more (found : w.fetch l = some b) (step : edge k b k' dst) (tail : Route w edge finish dst k' n) :
+      Route w edge finish l k (n+1)
 
-def path (w : Worker) (p : Plan) (select : Choice) [∀ k e dir, Decidable (select k e dir)]
-    (finish : String × Phase) (label : String) (k : Phase) (fuel : Nat) : Option {n // Path w p select finish label k n} :=
+def route [DecidableEq κ] (w : Worker) {edge : κ → Block → κ → String → Prop}
+    (pick : (k : κ) → (b : Block) → Option {t : κ × String // edge k b t.1 t.2})
+    (finish : String × κ) (label : String) (k : κ) (fuel : Nat) : Option {n // Route w edge finish label k n} :=
   if stop : label = finish.1 ∧ k = finish.2 then some ⟨0,stop.1.symm ▸ stop.2.symm ▸ .done⟩ else
   match fuel with
   | 0 => none
   | n+1 => do
     let ⟨b,found⟩ ← (w.fetch label).attach
-    let step ← transition p select k b
-    let tail ← path w p select finish step.val.2 step.val.1 n
+    let step ← pick k b
+    let tail ← route w pick finish step.val.2 step.val.1 n
     return ⟨tail.val+1,.more found step.property tail.property⟩
+
+abbrev Path (w : Worker) (p : Plan) (select : Choice) := Route w (Action p select)
+
+def path (w : Worker) (p : Plan) (select : Choice) [∀ k e dir, Decidable (select k e dir)] :=
+  route w (transition p select)
 
 def cycle (w : Worker) (p : Plan) := path w p (chooses p) (p.fallback,.advanced) p.fallback .enter w.blocks.length
 

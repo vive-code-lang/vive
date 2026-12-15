@@ -742,6 +742,13 @@ entry. If none can reach the comparison, the jump may name either
 original successor. The [worker check](../../proofs/lean/checks/ViewC.lean)
 uses the same loop with a fixed mode and a variable mode.
 
+The speed profile of `./dev coverage std.json json_quoted_len` uses
+two 32-bit predicate counts. The [replay proof](../../proofs/lean/ViveProofs/Renderer/Views/Lanes/Paired.lean)
+checks the scalar path selected by each possible byte. It bounds
+each partial count by the batch size and matches both totals, the
+retained byte and flags, the cursor and the number of steps on the
+selected paths. `json_quote` calls the same loop before writing.
+
 In a typed copy loop, `i < n` leaves room to increase a word cursor
 by one. The [comparison proof](../Vive/Core/Difference/Comparison.lean)
 checks that the gap still holds at the increment. The
