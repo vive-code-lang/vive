@@ -19,12 +19,13 @@ inductive Certificate (source : Checked) (l : Native.Lowering) (root : String) w
 
 /-- Prefer the direct proof, which also preserves instruction fuel.
     Use optimizer correspondence for a changed sequence of blocks. -/
-def verify (source : Checked) (l : Native.Lowering) (root : String) (product := Emitted.read l) :
+def verify (source : Checked) (l : Native.Lowering) (root : String) (product := Emitted.read l)
+    (types := Typing.certify source root) :
     Result (Certificate source l root) := do
   let ⟨u,h⟩ ← product
   let symbol := l.toModule.symbol root
   if let .ok image := Native.ScalarC.inspectUnit source root symbol u then
-    if let .ok proof := (Native.ScalarC.Issued.mk u h image).verify then return .direct proof
+    if let .ok typed := types then return .direct ((Native.ScalarC.Issued.mk u h image).withTyping typed)
   return .optimized ⟨u,h,← compose source l.graph root symbol u (Optimization.choices l)⟩
 
 end Vive.Compiler.Rendered

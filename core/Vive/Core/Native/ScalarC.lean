@@ -22,12 +22,13 @@ structure Verified (p : Checked) (l : Lowering) (name : String) extends Issued p
   notes : Typing.Notes
   typed : Typing.WellTyped p name notes
 
-def Issued.verify (checked : Issued p l name) (types : Typing.Entries p := Typing.typedEntry p) : Result (Verified p l name) := do
-  let typed ← types name
-  return ⟨checked,typed.val,typed.property⟩
+def Issued.withTyping (checked : Issued p l name) (typed : {n // Typing.WellTyped p name n}) :
+    Verified p l name :=
+  ⟨checked,typed.val,typed.property⟩
 
 def verify (p : Checked) (l : Lowering) (name : String) (types : Typing.Entries p := Typing.typedEntry p) :
     Result (Verified p l name) := do
-  (← inspect p l name).verify types
+  let checked ← inspect p l name
+  return checked.withTyping (← types name)
 
 end Vive.Core.Native.ScalarC

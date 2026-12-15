@@ -149,7 +149,7 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String)
     let symbols := providers l
     if symbols.isEmpty then return group graph l root code
     return hosted graph l root symbols code
-  match Rendered.verify graph l root code with
+  match Rendered.verify graph l root code types with
   | .error why => return regions graph l root why code
   | .ok (.direct checked) =>
     let body := proved
