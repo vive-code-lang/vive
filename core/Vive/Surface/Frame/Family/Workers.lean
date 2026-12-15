@@ -120,7 +120,7 @@ private def atKeyword (candidate : String → Bool)
 
 /-- Only ungrouped inputs can supply a worker's binding or body arrow.
     Read these positions once, even when both operators are supplied. -/
-private def operatorInputs (inputs : Array String) (ts : Array Token) : Array Nat := Id.run do
+private def operatorInputs (inputs : Std.HashSet String) (ts : Array Token) : Array Nat := Id.run do
   if inputs.isEmpty then return #[]
   let mut positions := #[]
   let mut depth := depthAfter 0 ts[0]!.text
@@ -130,7 +130,7 @@ private def operatorInputs (inputs : Array String) (ts : Array Token) : Array Na
     if depth == 0 && input inputs.contains key then positions := positions.push i
   return positions
 
-private def workerHeads (candidate : String → Bool) (inputs : Array String)
+private def workerHeads (candidate : String → Bool) (inputs : Std.HashSet String)
     (ts : Array Token) (nested : Bool) :
     List Head := Id.run do
   -- Fragment arguments may themselves supply both worker operators.
@@ -162,6 +162,7 @@ private def workerHeads (candidate : String → Bool) (inputs : Array String)
 
 def collect (candidate : String → Bool) (inputs body : Array String)
     (rows : Array (Array Token)) : WorkerSites := Id.run do
+  let inputs := Std.HashSet.ofArray inputs
   let mut sites := #[]
   let mut stack : List (Nat × Head) := []
   let rows := rows.filter (·.size > 1)
