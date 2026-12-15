@@ -222,7 +222,7 @@ def Relocated (texts : Texts) (r : ExpandedRow) (line moved : Line) :=
       ∃ base edits leaf width, Printed base leaf edits ∧ r = align leaf width ∧
         ((Mapped raw base ∧ (line.column ≤ r.text.length+1 → moved.column ≤ raw.length+1)) ∨
           (Generated (line.file.getD "<source>") src base ∧
-            moved.column = ({leaf.origin with changes:=edits} : RowOrigin).column (unindent leaf width line.column)))
+            moved.column = (leaf.origin.withChanges edits).column (unindent leaf width line.column)))
 
 theorem locate {e : Image} {line : Line} (origin : Placed texts (line.file.getD "<source>") r)
     (site : e.site? line.number = some r.origin) : Relocated texts r line (e.locate line) := by

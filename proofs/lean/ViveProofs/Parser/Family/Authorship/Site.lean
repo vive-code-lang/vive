@@ -20,7 +20,7 @@ def Field (src : String) (n : Nat) (text : String) := 0 < n ∧ (src.splitOn "\n
 def Site (src : String) (n : Nat) := ∃ raw, Field src n raw
 
 def Mapped (raw : String) (r : ExpandedRow) :=
-  ∃ row ps, raw.length = row.length ∧ Assembly.Mapping row {r.origin with changes:=[]} r ps
+  ∃ row ps, raw.length = row.length ∧ Assembly.Mapping row (r.origin.withChanges []) r ps
 
 inductive Control : ExpandedRow → Prop where
   | family : Control (beginFamily n f)

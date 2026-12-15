@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Replacement
 import Vive.Source.Syntax
 import Vive.Surface.Frame.LocatedMessage
 import Vive.Surface.Frame.Family.Cells
@@ -9,18 +10,6 @@ namespace Vive.Surface.Frame
 /-- Read a character range without first copying the suffix. -/
 @[inline] def sourceSlice (text : String) (first width : Nat) :=
   ((text.toSubstring.drop first).take width).toString
-
-/-- A replacement in the coordinates of the line immediately before
-    the edit. Offsets and lengths count Unicode characters. -/
-structure Replacement where
-  start : Nat
-  removed : Nat
-  inserted : Nat
-
-def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
-  if offset < edit.start then offset
-  else if offset < edit.start + edit.inserted then edit.start
-  else offset - edit.inserted + edit.removed
 
 /-- A module loop can invoke the same written line several times.
     Its output position distinguishes the copies at that line. -/
@@ -190,7 +179,11 @@ structure RowOrigin where
   role : RowRole := .source
   caller : Substitution.Bindings := {}
   privateRoots : PrivateRoots := .pure {}
+  cache : Replacement.Cache changes := none
   deriving Inhabited
+
+@[inline] abbrev RowOrigin.withChanges (o : RowOrigin) (edits : List Replacement) :=
+  {o with changes := edits, cache := Replacement.cached edits}
 
 def GroupBoundary.at (sites : Array RowOrigin) (line : Nat) :=
   (sites[line-1]?.map (·.boundary)).getD .ordinary
@@ -203,22 +196,14 @@ def RowOrigin.atCall (o : RowOrigin) :=
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
   origin.changes.foldl (fun offset edit => edit.original offset) (col - 1) + 1
 
+@[inline] private def indexedColumn (origin : RowOrigin) (col : Nat) :=
+  Replacement.position origin.changes origin.cache (col-1) + 1
 
-/-- Replay edits until the token starts inside a replacement. Return
-    the authored range and the offset within the inserted text. -/
-@[specialize] def Replacement.lookup (changes : List Replacement) (off : Nat)
-    (literal : α) (inserted : Nat → Nat → Nat → α) : α :=
-  match changes with
-  | [] => literal
-  | e :: rest =>
-    if off < e.start then Replacement.lookup rest off literal inserted
-    else if off < e.start + e.inserted then
-      let first := rest.foldl (fun pos edit => edit.original pos) e.start
-      inserted first e.removed (off-e.start)
-    else Replacement.lookup rest (e.original off) literal inserted
+@[csimp] private theorem column_eq : RowOrigin.column = indexedColumn := rfl
 
-def Replacement.supplied (changes : List Replacement) (off : Nat) :=
-  Replacement.lookup changes off false fun _ _ offset => offset == 0
+@[inline] abbrev RowOrigin.lookup (o : RowOrigin) (off : Nat)
+    (literal : α) (inserted : Nat → Nat → Nat → α) :=
+  Replacement.read o.changes o.cache off literal inserted
 
 /-- Removing the indentation leaves the UTF-8 suffix unchanged.
     Count characters on the full row to recover the column. -/
@@ -241,8 +226,9 @@ inductive TokenOrigin where
   | caller
   | bound (name : String) (key? : Option LocalKey) (offset : Nat)
 
-def TokenOrigin.locate (scope : Option LocalRow) (changes : List Replacement) (off : Nat) : TokenOrigin :=
-  Replacement.lookup changes off .literal fun first width offset =>
+def TokenOrigin.locate (scope : Option LocalRow) (changes : List Replacement) (off : Nat)
+    (cache : Replacement.Cache changes := none) : TokenOrigin :=
+  Replacement.read changes cache off .literal fun first width offset =>
     match scope with
     | none => .caller
     | some r =>
@@ -260,11 +246,12 @@ def TokenOrigin.mark? : TokenOrigin → Option LocalMark
   | .caller => none
   | .bound _ entry offset => entry.bind fun key => if key.declared then literal else key.modules.lookup offset
 
-def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat) :=
-  (TokenOrigin.locate (some scope) changes off).mark?
+def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat)
+    (cache : Replacement.Cache changes := none) :=
+  (TokenOrigin.locate (some scope) changes off cache).mark?
 
 @[inline] def RowOrigin.token (row : RowOrigin) (column : Nat) :=
-  TokenOrigin.locate row.fragment row.changes (column-1)
+  TokenOrigin.locate row.fragment row.changes (column-1) row.cache
 
 def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
   let text ← o.caller[key]?
@@ -338,12 +325,48 @@ private def RowOrigin.offsets (row : RowOrigin) (source : TokenOrigin) (column :
         origin.offsets first (hi-lo) out
       if lo == 0 then out else row.offsets source column rest off start lo out
 
+private theorem RowOrigin.offsets_after (row : RowOrigin) (source : TokenOrigin) (column : Nat)
+    (xs : List Replacement) (off start width : Nat) (out : List Nat)
+    (clear : width = 0 ∨ Replacement.stop xs ≤ off) :
+    row.offsets source column xs off start width out = out := by
+  induction xs generalizing off start width with
+  | nil => rfl
+  | cons e xs ih =>
+    simp only [Replacement.stop] at clear
+    rw [RowOrigin.offsets]
+    by_cases before : off + width ≤ e.start
+    · simp only [before,↓reduceIte]
+      apply ih
+      omega
+    by_cases after : e.start + e.inserted ≤ off
+    · simp only [before,after,↓reduceIte]
+      apply ih
+      simp only [Replacement.original]
+      split <;> (try split) <;> omega
+    · have zero : width = 0 := by omega
+      subst width
+      simp [after,show ¬ off ≤ e.start by omega,show e.start-off=0 by omega]
+
+private abbrev RowOrigin.boundaries (row : RowOrigin) (source : TokenOrigin) (column width : Nat) :=
+  row.offsets source column row.changes (column-1) 0 width []
+
+@[inline] private def trailing (row : RowOrigin) (source : TokenOrigin) (column width : Nat) :=
+  if row.cache.beyond (column-1) then [] else row.boundaries source column width
+
+@[csimp] private theorem boundaries_eq : RowOrigin.boundaries = trailing := by
+  funext row src col width
+  unfold trailing
+  split
+  · rename_i clear
+    exact row.offsets_after src col _ _ _ _ _ (.inr (Replacement.Cache.beyond_stop clear))
+  · rfl
+
 def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source : TokenOrigin) : LocalMarks :=
   let first := row.holeAt? text fun _ => source
   let extra :=
     if row.fragment.isSome && text.length > 1 && Lexer.letter (Lexer.byteAt text 0) &&
         !first.any (·.width >= text.length) then
-      let positions := row.offsets source column row.changes (column-1) 0 text.length []
+      let positions := row.boundaries source column text.length
       positions.filterMap fun i => (row.suppliedHole? (column+i) (text.drop i)).map (i,·)
     else []
   match first with
@@ -398,7 +421,7 @@ def RowOrigin.module? (o : RowOrigin) (column : Nat) := (o.owner? column).map (�
 def RowOrigin.privateMark? (o : RowOrigin) (col : Nat) (text : String) : Option LocalMark := do
   let row ← o.fragment
   guard (text.startsWith privateStem)
-  let mark ← row.mark? o.changes (col-1)
+  let mark ← row.mark? o.changes (col-1) o.cache
   let width := mark.width
   guard (width == text.length || (privateStem.length < width && width < text.length &&
     (text.toSubstring.drop width).all fun c => c.isAlphanum || c == '_'))
@@ -434,7 +457,8 @@ structure ExpandedRow where
 /-- Record the change of width while adding the replacement to the row. -/
 def ExpandedRow.replace (row : ExpandedRow) (removed : Nat) (text : String) : ExpandedRow :=
   let edit := {start := row.text.length, removed, inserted := text.length : Replacement}
-  ⟨row.text ++ text, {row.origin with changes := edit :: row.origin.changes}⟩
+  let origin := row.origin.withChanges (edit :: row.origin.changes)
+  ⟨row.text ++ text,origin⟩
 
 structure Expansion where
   source : String

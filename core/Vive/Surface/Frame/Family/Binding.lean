@@ -68,7 +68,7 @@ private def shadow (env : Substitution.Bindings) (name : String) :=
 
 def interpolated (sources : Array RowOrigin) (t : Token) :=
   sources[t.sourceLine-1]?.any fun row =>
-    Replacement.lookup row.changes (t.sourceColumn-1) false fun first width offset =>
+    row.lookup (t.sourceColumn-1) false fun first width offset =>
       row.fragment.any fun origin =>
         let start := origin.source.toSubstring.drop first
         let hole := (start.take width).toString
@@ -310,9 +310,9 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
   t.isDelimiter || !(t.role matches .composed _) && !t.text.contains '{' && memberSite sources env ts i && match t.role with
   | .spelling _ => !interpolated sources t
   | _ => !privateName t.text && !sources[t.sourceLine-1]?.any fun row =>
-    Replacement.lookup row.changes (t.sourceColumn-1) false fun first width offset =>
+    row.lookup (t.sourceColumn-1) false fun first width offset =>
       offset == 0 || row.fragment.any fun origin =>
-        (origin.copiedHole? ((origin.source.drop first).take width) offset).isSome
+        (origin.copiedHole? (sourceSlice origin.source first width) offset).isSome
 
 @[inline] def Lexical.literal (lex : Lexical) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
   RowBinding.literal lex.rows env ts i t || !lex.headers.isEmpty && match t.role with

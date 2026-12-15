@@ -181,7 +181,7 @@ def align (r : ExpandedRow) (width : Nat) : ExpandedRow :=
   if width == old then r else
     let edit : Replacement := ⟨0,old,width⟩
     ⟨String.mk (List.replicate width ' ') ++ r.text.trimLeft,
-     {r.origin with changes := edit :: r.origin.changes}⟩
+     r.origin.withChanges (edit :: r.origin.changes)⟩
 
 def Placement.read (rs : Array ExpandedRow) (p : Placement rs.size) :=
   let r := rs[p.index]

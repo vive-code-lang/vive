@@ -347,7 +347,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
             edit.text.length != edit.original.length then
           -- A private name later on this line still belongs to the original token.
           let delta : Surface.Frame.Replacement := {start := edit.column, removed := edit.original.length, inserted := edit.text.length}
-          ctx.sites.set! first {site with changes := delta :: site.changes}
+          ctx.sites.set! first (site.withChanges (delta :: site.changes))
         else if ctx.sites.isEmpty || removed == added then ctx.sites else
           ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size
         let current ← match ({ctx with sites}).logical row' state header with
