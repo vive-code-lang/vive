@@ -84,6 +84,13 @@ class Draft(Source):
     member_inputs = cached_property(substitutions.member_inputs)
     row_codes = cached_property(substitutions.row_codes)
 
+    @cached_property
+    def caller_labels(self):
+        # Without a selecting row, each caller supplies the worker label.
+        choices, _ = self.member_inputs
+        return {pos for pos, (_, (rows, _)) in self.trace("worker_label")
+                if not rows and choices.get(pos) == {False, True}}
+
     def unquoted_names(self):
         return {name.strip("`") for name in self.spellings}
 

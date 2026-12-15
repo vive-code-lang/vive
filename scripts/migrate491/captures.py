@@ -225,6 +225,9 @@ def _shared_worker_labels(files, owner, borrowed, replaced):
                 continue
             role, expanded = expand_name(token[0], dict(calls[0][1]))
             route = [f"{path}:{line}" for (path, line), _ in calls]
+            # A forwarded place keeps this name after the formal is renamed.
+            if at in src.caller_labels and role in home.conflicts:
+                continue
             choices, _ = src.member_inputs
             literal = choices.get(at) == {False}
             if role in home.bound and (not literal or expanded == role):

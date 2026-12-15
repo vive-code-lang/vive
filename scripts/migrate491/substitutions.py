@@ -711,7 +711,7 @@ def selected_labels(src):
     labels = defaultdict(list)
     cells = set(src.trace("worker_cell"))
     for pos, (owner, (rows, label)) in src.trace("worker_label"):
-        if rows and pos not in src.input_patterns:
+        if pos not in src.input_patterns and (rows or pos in src.caller_labels):
             labels[pos].append((owner, rows, label))
     for pos, uses in labels.items():
         if not (name := NAME.match(src.text, pos)):

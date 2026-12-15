@@ -586,17 +586,19 @@ def _operand_ranges(src, requests):
 
 
 def _inner_operands(src):
-    edits, operands, codes = {}, {}, {}
+    edits, operands, codes, labels = {}, {}, {}, {}
     for span, member, leaves in src.inner_cells:
+        # Identical spellings can bind different places through a relay.
+        caller_label = member and span[0] in src.caller_labels
         targets = {src.renamed_columns.get(target, target[1]) for target, _, _ in leaves.values()}
-        if member and len(literals := {value for _, value, _ in leaves.values()}) == 1:
+        if member and not caller_label and len(literals := {value for _, value, _ in leaves.values()}) == 1:
             edits[span, False] = literals.pop()
             continue
         # Even a single catalog must resolve where the caller declared it.
         code = span[0] in src.row_codes
         caller_catalog = (code and not member
                           and any(src.locate(route[0][0]) != str(src.path) for route in leaves))
-        if len(targets) == 1 and not caller_catalog:
+        if len(targets) == 1 and not (caller_catalog or caller_label):
             edits[span, member] = targets.pop()
             continue
         values = defaultdict(set)
@@ -604,12 +606,13 @@ def _inner_operands(src):
             file, line = route[0]
             _, use = observed_instance(src, src.locate(file), line, span[0], rows)
             values[use].add(value)
-        requests = codes if code else operands
+        requests = labels if caller_label else codes if code else operands
         requests[span, member] = span[0], "selected_group" if caller_catalog else "selected_operand", values
-    ranges = list(_operand_ranges(src, operands | codes)) if operands or codes else []
+    ranges = list(_operand_ranges(src, operands | codes | labels)) if operands or codes or labels else []
     if ranges:
         src.column_inputs.sort(key=lambda form: form["selector"])
     edits.update(instance_arguments(src, operands))
+    edits.update(instance_arguments(src, labels, caller_scope=True))
     # The resolver records every active code read. Leave skipped calls
     # and row positions empty, even when two rows have identical cells.
     edits.update(instance_arguments(src, codes, unused="_"))
