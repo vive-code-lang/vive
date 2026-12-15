@@ -529,6 +529,12 @@ result on the selected body. When `graph` is `declaration`, this
 proof covers the unspecialized Reference body under the reported
 assumptions. Query a concrete caller to check its selected instances.
 
+In a generic caller, the checked call supplies its own type arguments.
+Try `./vive coverage core/tests/integration/tooling/vector.vive generic_last`.
+It refuses an empty vector and otherwise returns the last resident.
+The caller `skips_one` also refuses a one-element vector, so it has
+no proof of `vector.pop`.
+
 For an ordinary generic with a refusal-free default, `bodies` also
 includes its exact overrides. Checking their exits tells the reader
 whether a caller always receives a result. For example, `map_reserve`

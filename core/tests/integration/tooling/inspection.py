@@ -781,7 +781,7 @@ def vector_callers():
                          ("make_owners", "init"), ("reserve_owners", "reserve"),
                          ("join_tag", "append"), ("cut_reply", "split_off"), ("fit_tag", "resize_exact"),
                          ("put_tag", "insert"), ("add_room", "reserve_exact"),
-                         ("pop_owner", "pop"), ("swap_out", "swap_remove"), ("swap_owners", "swap"),
+                         ("pop_owner", "pop"), ("generic_last", "pop"), ("swap_out", "swap_remove"), ("swap_owners", "swap"),
                          ("replace_tag", "replace"), ("displaced", "replace"), ("seeded", "resize"),
                          ("trade", "exchange"),
                          ("put_owner", "insert"), ("offer_pair", "push"), ("rejected", "push"), ("try_owner", "push_reserved"),
@@ -796,7 +796,7 @@ def vector_callers():
         assert proofs[name]["status"] == "proved" and proofs[name]["operation"] == "vector." + method, name
     assert proofs["choose_pair"]["operation"] == "slice.get" and proofs["choose_pair"]["status"] == "proved"
     for name in ("misplaced_size", "inverted_size", "vector_len", "ignore_bytes", "total_room", "wrong_donor", "skip_output",
-                 "hide_tag", "hide_word", "next_word", "wrong_index",
+                 "hide_tag", "hide_word", "next_word", "wrong_index", "skips_one",
                  "wrong_status", "false_clear", "wrong_match", "first_check", "first_only", "ignore", "extra", "reversed", "overwrite", "backward"):
         assert proofs[name] is None, name
 

@@ -191,6 +191,14 @@ pub fn pop_owner(edit xs) -> result:Pick<owner>
   if try invoke v.pop(xs,old) return Item(move old)
   return Missing(0)
 
+pub fn generic_last<T>(edit data:v.Vector<T>) -> item:T
+  guard data.len != 0
+  return v.pop(edit data)?
+
+pub fn skips_one<T>(edit data:v.Vector<T>) -> item:T
+  guard data.len > 1
+  return v.pop(edit data)?
+
 pub fn replace_tag(edit rows:v.Vector<word>, at item:word) -> rc value:word
   if try invoke v.replace(rows,at,item,old) return 0,old
   return 1,0

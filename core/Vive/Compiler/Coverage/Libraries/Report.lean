@@ -21,18 +21,19 @@ def linearBound (rule name : String) (claim : Value) (cost : Reference.Library.A
   let bound := s!"{cost.fixed} + {cost.rate} per {unit}"
   operation rule name (withField claim "referenceInstructionBound" (encode bound))
 
-/-- Each concrete call proposes a model. Return the first one that
+/-- Each call proposes a model with its type arguments. Return the first one that
     certifies the whole caller, including its own exits and fuel. -/
 def firstCall? (p : Checked) (proc : CheckedProc) (named : InstanceNames.Rows)
     (select : CheckedProc → String → List Ty → Option Value) : Option Value := do
   let mut tried := #[]
   for instr in proc.code do
-    let .step (.call symbol ..) .. := instr | continue
-    if tried.contains symbol then continue
+    let .step (.call symbol types ..) .. := instr | continue
+    let call : ProcInstance := ⟨symbol,types⟩
+    if tried.contains call then continue
     let some worker := p.findProc? symbol | continue
-    let some instance_ := InstanceNames.instanceOf named symbol | continue
+    let some instance_ := if named.isEmpty then some call else InstanceNames.instanceOf named symbol | continue
     if let some proof := select worker (Identifier.short worker.decl.sourceName) instance_.types then return proof
-    tried := tried.push symbol
+    tried := tried.push call
   none
 
 def methodReport (text : Reference.Library.Adapter.Raw.Meaning)
