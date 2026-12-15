@@ -1938,7 +1938,8 @@ def rewrite(files, sdk=()):
                 src.template_lines[line] = header
                 labels = [t.text for t in row]
                 words[site] = {storage.get(t.start, t.text) for i, t in enumerate(row)
-                               if t.start not in src.member_labels and (not i or labels[i-1] != ".")}
+                               if t.start not in src.member_labels and (not i or labels[i-1] != ".")
+                               and not substitutions.braced_input(row, i, active.bound)}
                 if labels[:2] == ["codes", ":"]:
                     active.code_selectors.update(n for _, n in _name_tokens(src, row) if "{" in n)
                 if family:
@@ -1980,7 +1981,8 @@ def rewrite(files, sdk=()):
                 level, parameters = margin, []
                 family = any(t.text == "family" for t in row[:2])
                 begin = next((i+1 for i, t in enumerate(row) if t.text == "="), len(row))
-                active.default_names = {t.text for t in row[begin:]}
+                active.default_names = {t.text for i, t in enumerate(row[begin:], begin)
+                                        if not substitutions.braced_input(row, i, active.bound)}
                 if begin < len(row):
                     active.default_sources = _default_sources(src, row)
                 for value in src.qualified_defaults.get(line, {}).values():
@@ -2119,8 +2121,17 @@ def rewrite(files, sdk=()):
             # A token in a grouped argument or default can refer to a
             # local that the fragment creates before evaluating the input.
             path, body_line, _ = src.authored(*site, 1)
-            if (path, body_line) != (src.path, line) and (body := owner.get(f"{path}:{body_line}")):
+            body = owner.get(f"{path}:{body_line}")
+            if body and (path, body_line) != (src.path, line):
                 body.share_local(name)
+            if body and name in body.slots and (fragment := owner.get(authored)):
+                term = NAME.match(src.text, pos)
+                if term and "{" in term[0] and not term[0].startswith("{"):
+                    caller = files[Path(src.locate(site[0]))]
+                    stack = caller.invocations[tuple(site)]
+                    uses = [(route, dict(stack[-len(route)][1]))
+                            for route, _ in _expanded_uses(caller, site[1], fragment)]
+                    selections[caller].append((authored, pos, name, False, uses))
         # A worker may be nested in another worker's compact block.
         nested = {(src.position(pos)[0], name) for pos, (_, (name, _)) in src.trace("worker")}
         for pos, ((path, _), (name, (target, closure))) in src.trace("worker_alias"):

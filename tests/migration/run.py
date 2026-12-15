@@ -90,6 +90,7 @@ OUTCOMES = {
     "window_limits": 21,
     "nested_operands": 190,
     "select_helper": 85,
+    "braced_price": 275,
     "braced_roles": 97,
     "lanes": 5,
     "lengths": 1212,

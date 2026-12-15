@@ -624,6 +624,14 @@ def unpacked(src):
         yield pos, choices, root
 
 
+def braced_input(row, i, names):
+    """A braced argument and a bare read of its caller’s place can differ."""
+    if i and row[i-1].text == "{":
+        braced = "{" + row[i].text + "}"
+        if braced in names:
+            return braced
+
+
 def _rename_formals(src, header, fragment):
     from .template_inputs import parameter_range
 
@@ -634,21 +642,24 @@ def _rename_formals(src, header, fragment):
     renamed = {}
     for key in sorted(fragment.conflicts):
         if key in columns:
-            renamed[key] = fresh(taken, key + ("_local" if key in private else "_arg"))
+            name = fresh(taken, key.strip("{}") + ("_local" if key in private else "_arg"))
+            renamed[key] = "{" + name + "}" if key.startswith("{") else name
         else:
             src.review(header[0].start, f"pass the caller's place {key} as a separate input")
     # In n=n the default reads the caller. Later defaults can use the argument.
     literal = set(_members(header)[header[0].line])
     current = 0
-    for t in header:
+    for i, t in enumerate(header):
         if t.column in columns.values():
             current = t.column
-        if t.text not in renamed:
+        key = braced_input(header, i, renamed) or t.text
+        if key not in renamed:
             continue
-        declared = columns[t.text]
+        declared = columns[key]
         refers = current > declared and t not in literal and t.start not in src.member_labels
-        if t.column == declared or refers:
-            src.replace(t.start, t.end, renamed[t.text])
+        column = t.column if key == t.text else header[i-1].column
+        if column == declared or refers:
+            src.replace(t.start, t.end, renamed[key].strip("{}"))
     return renamed
 
 
@@ -668,6 +679,9 @@ def separate_inputs(files, fragments, rows, gaps):
     """Keep the caller's place name on implicit calls. Rename the conflicting binder."""
     renamed, providers = defaultdict(dict), defaultdict(set)
     for site, fragment in fragments.items():
+        conflict = {k for k in fragment.inputs if "{" + k + "}" in fragment.bound}
+        fragment.conflicts.update("{" + k + "}" for k in conflict)
+        fragment.syntax.update(conflict & fragment.supplied_columns)
         if not fragment.conflicts:
             continue
         src, row = rows[site]
@@ -686,10 +700,11 @@ def separate_inputs(files, fragments, rows, gaps):
                 continue
             row = rows[f"{src.path}:{line}"][1]
             for i, t in enumerate(row):
-                if t.text not in aliases or t.text not in bindings or t.start in selected:
+                key = braced_input(row, i, aliases) or t.text
+                if key not in aliases or key not in bindings or t.start in selected:
                     continue
                 if _replaced(t, edits) or i and row[i-1].text == "{":
-                    src.replace(t.start, t.end, aliases[t.text])
+                    src.replace(t.start, t.end, aliases[key].strip("{}"))
     # A range that supplied the old formal still passes that argument,
     # even if the surrounding template renamed its own input too.
     for src in files.values():
