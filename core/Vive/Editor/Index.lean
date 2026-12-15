@@ -450,42 +450,54 @@ def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
 def Index.references (i : Index) (target : Symbol) (definition : Location) : Array Location := Id.run do
   -- Several generated procedures can share one source range.
   let same := fun (s : Symbol) => s.target == target.target && s.location == some definition && s.worker? == target.worker?
-  let mut names := Std.HashSet.ofList [Identifier.short target.name]
-  for (n,s) in i.globals do
-    if same s then names := names.insert (Identifier.short n)
-  if target.kind == .function then
-    for (_,family) in i.families do
-      for (name,s) in family do
-        if same s then names := names.insert (Identifier.short name)
-    for (p,s) in i.methodSites do
-      unless same s do continue
-      if let some t := (i.doc.row (p.line + 1)).find? (fun t => i.doc.start t == p) then
-        names := names.insert (Identifier.short t.unquoted.text)
-  if target.kind == .enum then
-    for (alias,c) in i.codes.names do
-      if same c.family then names := names.insert (Identifier.short alias)
-  if target.kind == .module then
-    for (_,site) in i.modulePaths do
-      if same site.symbol then names := names.insert site.symbol.name
-  let localVariable := target.kind == .variable
-  let mut scopes := #[]
-  for (name,bs) in i.locals do
-    for b in bs do
-      if same b.symbol then
-        names := names.insert (Identifier.short name)
-        if localVariable then scopes := scopes.push b.scope
+  let key := Identifier.short target.name
+  let mut names := Std.HashSet.ofList [key]
+  let mut scopes := [i.doc.fileScope]
+  if target.kind == .variable then
+    -- Places and their argument labels have the same binding name.
+    let bindings := i.locals.getD target.name []
+    scopes := (bindings.filterMap fun b => if same b.symbol then some b.scope else none).mergeSort
+      (fun a b => a.start ≤ b.start)
+  else
+    for (n,s) in i.globals do
+      if same s then names := names.insert (Identifier.short n)
+    if target.kind == .function then
+      for (_,family) in i.families do
+        for (name,s) in family do
+          if same s then names := names.insert (Identifier.short name)
+      for (p,s) in i.methodSites do
+        unless same s do continue
+        if let some t := (i.doc.row (p.line + 1)).find? (fun t => i.doc.start t == p) then
+          names := names.insert (Identifier.short t.unquoted.text)
+    if target.kind == .enum then
+      for (alias,c) in i.codes.names do
+        if same c.family then names := names.insert (Identifier.short alias)
+    if target.kind == .module then
+      for (_,site) in i.modulePaths do
+        if same site.symbol then names := names.insert site.symbol.name
+    for (name,bs) in i.locals do
+      for b in bs do
+        if same b.symbol then
+          names := names.insert (Identifier.short name)
+          break
+  let aliases := names.size > 1
   let mut found := #[]
-  for row in i.doc.rows do
-    for t in row do
-      let word := if t.text.front == '`' then Identifier.short t.unquoted.text else t.text
-      unless names.contains word do continue
-      let p := i.doc.start t
-      -- A variable use can only resolve inside its binding.
-      if localVariable && !scopes.any (contains · p) then continue
-      let some (s,r) := i.resolveToken? t p | continue
-      if target.kind == .module && p != r.start then continue
-      let loc : Location := ⟨i.doc.uri,r⟩
-      if same s && loc != definition then found := found.push loc
+  -- Visit overlapping bindings in source order without repeating a token.
+  let mut visited : Position := ⟨0,0⟩
+  for scope in scopes do
+    let start := if scope.start < visited then visited else scope.start
+    if scope.end ≤ start then continue
+    visited := scope.end
+    for row in i.doc.rows[start.line:scope.end.line+1] do
+      for t in row do
+        let word := if t.text.front == '`' then Identifier.short t.unquoted.text else t.text
+        unless (if aliases then names.contains word else key == word) do continue
+        let p := i.doc.start t
+        unless start ≤ p && p < scope.end do continue
+        let some (s,r) := i.resolveToken? t p | continue
+        if target.kind == .module && p != r.start then continue
+        let loc : Location := ⟨i.doc.uri,r⟩
+        if same s && loc != definition then found := found.push loc
   return found
 
 private def completionKind : SymbolKind → Nat
