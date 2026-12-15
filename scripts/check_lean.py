@@ -22,7 +22,7 @@ def main():
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument('--with-core', action='store_true',
                        help='include every Core module in the same kernel replay')
-    scope.add_argument('--module', nargs='+', metavar='NAME',
+    scope.add_argument('--module', nargs='+', action='extend', metavar='NAME',
                        help='replay the named Vive or ViveProofs modules and their dependencies without file clients')
     args = parser.parse_args()
 
