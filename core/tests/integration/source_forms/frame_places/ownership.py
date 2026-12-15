@@ -99,7 +99,7 @@ def refusal_groups(work):
     source = work / 'limits.vive'
     source.write_text("""places: word
 places at:word
-fn limits(n:word) -> count:word ! count:word at tag code:u8
+fn limits(n:word) -> count:word ! count:word at, tag code:u8
   if n == 0 fail 256 257 255 128
   return n
 pub fn observe_limits(n:word):word
