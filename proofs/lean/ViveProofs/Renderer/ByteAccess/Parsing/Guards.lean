@@ -12,9 +12,6 @@ open Views.Transfer
     the data access and compares it to the transfer's index. -/
 inductive Extent (op : Operands) : Expr → Bounds → Prop where
   | checked : Extent op (.binary .lt op.index (.load (.outer (.field op.view "len")))) .checked
-  | conditional (flag : String) : Extent op
-      (.orElse (.load (.outer (.name flag))) (.binary .lt op.index (.load (.outer (.field op.view "len")))))
-      (.preflight flag)
 
 theorem extent_iff : extent op guard_ = some mode ↔ Extent op guard_ mode := by
   constructor
@@ -25,13 +22,6 @@ theorem extent_iff : extent op guard_ = some mode ↔ Extent op guard_ mode := b
       subst guard_
       cases Option.some.inj h
       exact .checked
-    split at h
-    · split at h
-      · rename_i eq
-        subst_vars
-        cases Option.some.inj h
-        exact .conditional _
-      · contradiction
     · contradiction
   · intro h
     cases h <;> simp [extent,Operands.room]

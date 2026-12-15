@@ -294,11 +294,11 @@ pub fn combine(src lut:bytes, edit dst:mutbytes)
         assert status == 0 and any(o["disposition"] == "selected" and o["recipe"] == recipe
                                    for p in data["profiles"] for o in p["plan"]["offers"])
 
-    # An effectful call in the inner loop keeps the shared-span execution path.
+    # Each entry to the inner loop checks both spans around an effectful call.
     status, spans = report(binary, TRANSFERS, "observe_spans", "shared_spans", "c")
     assert status == 0
     preflights = [(p, o["preflight"]) for p in spans["profiles"] for o in p["plan"]["offers"]
-                  if o["kind"] == "span" and o["disposition"] == "selected"]
+                  if o["kind"] == "ordered" and o["disposition"] == "selected" and o.get("preflight")]
     assert preflights
     for profile, preflight in preflights:
         region = next(r for r in profile["plan"]["regions"] if r["header"] == preflight["entry"])

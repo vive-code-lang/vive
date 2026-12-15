@@ -57,7 +57,7 @@ theorem Parsed.reads (p : Parsed ts t after) (action : t.action = .load out)
 /-- On success the parsed cast and the reference store write the
     same byte. A failed guard preserves the full original memory. -/
 theorem writes (t : Views.Transfer) (action : t.action = .store expr)
-    (env : Bindings t.toOperands t.checks.bounds lookup input)
+    (env : Bindings t.toOperands lookup input)
     (len : input.length.toNat = v.length) (base : readByteView s dst = .ok v)
     (position : readArg s idx = .ok input.pos) (value : readArg s val = .ok input.value) (backed : CopyBytes.Backed m v)
     (ok : BoundsOK input (mode t.checks.bounds) .u8) (small : FitsOK input (!t.checks.size) .u8) (external : v.external) :

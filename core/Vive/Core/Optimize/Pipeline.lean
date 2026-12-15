@@ -33,14 +33,13 @@ namespace Planning
 
 /-- Bounds and loop analysis both refer to the same worker in the final graph. -/
 structure Worker (graph : Checked) (inputs : InputPlan) extends CallBounds.Worker where
-  info : Loops.Info proc
   base : Elision.Simple proc graph inputs
 
 def workers (graph : Checked) (inputs : InputPlan) (options : Options) : List (Worker graph inputs) :=
   let addresses := Elision.AddressPlan.indexed graph inputs
   (CallBounds.plan graph).map fun w =>
     let observe := options.observeBounds == some w.proc.decl.name
-    ⟨w, Loops.discover w.proc, Elision.start w.proc graph inputs options.accesses addresses observe⟩
+    ⟨w, Elision.start w.proc graph inputs options.accesses addresses observe⟩
 
 private def chooseInputs (g : Checked) (root : String) (inputs : InputPlan) (effects : EffectPlan) (options : Options)
     (workers : List (Worker g inputs)) : Loops.Inputs :=

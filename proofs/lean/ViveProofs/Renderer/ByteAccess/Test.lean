@@ -17,7 +17,6 @@ structure Inputs where
   length : UInt64
   pos : UInt64
   value : UInt64 := 0
-  flags : String → Bool := fun _ => false
 
 inductive Test where
   | byteRoom
@@ -26,8 +25,6 @@ inductive Test where
   | tooShort (stop : UInt64)
   | field (width : Nat)
   | exceeds (max : UInt64)
-  | either (flag : String) (test : Test)
-  | unlessFlag (flag : String) (test : Test)
   deriving Repr, DecidableEq
 
 def Test.code (a : Names) : Test → String
@@ -37,8 +34,6 @@ def Test.code (a : Names) : Test → String
   | .tooShort stop => a.view ++ ".len < UINT64_C(" ++ toString stop ++ ")"
   | .field n => a.view ++ ".len < " ++ toString n ++ " || offset > " ++ a.view ++ ".len - " ++ toString n
   | .exceeds n => "value > UINT64_C(" ++ toString n ++ ")"
-  | .either flag t => "(" ++ flag ++ " || " ++ t.code a ++ ")"
-  | .unlessFlag flag t => "(!" ++ flag ++ " && (" ++ t.code a ++ "))"
 
 def Test.eval (v : Inputs) : Test → Bool
   | .byteRoom => decide (v.pos < v.length)
@@ -47,8 +42,6 @@ def Test.eval (v : Inputs) : Test → Bool
   | .tooShort stop => decide (v.length < stop)
   | .field n => v.length < n.toUInt64 || v.pos > v.length - n.toUInt64
   | .exceeds n => decide (v.value > n)
-  | .either flag t => v.flags flag || t.eval v
-  | .unlessFlag flag t => !v.flags flag && t.eval v
 
 /-- Extent expected by the reference machine, using mathematical
     addition even for the largest possible UInt64 offset. -/

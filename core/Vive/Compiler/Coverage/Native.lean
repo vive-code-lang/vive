@@ -62,7 +62,7 @@ private def bounds (l : Native.Lowering) (root : String) (report : Native.Bounds
     "Vive.Core.Native.GuardedAccess.selected_step","Vive.Core.Optimizer.Elision.Stream.execution",
     "Vive.Core.Optimizer.Elision.Stream.active","Vive.Core.Optimizer.Elision.Stream.Segment.unrestricted",
     "Vive.Core.Native.GuardedAccess.lap_bound","Vive.Core.Native.GuardedAccess.point_bound",
-    "Vive.Core.Native.GuardedAccess.read_bound","Vive.Core.Native.GuardedAccess.shared_bound",
+    "Vive.Core.Native.GuardedAccess.read_bound",
     "Vive.Core.Loops.Affine.Point.packed_bound","Vive.Core.Loops.Ordered.Approved.bulk_bound",
     "Vive.Core.Loops.Ordered.Elements.guard_bound",
     "Vive.Core.Loops.Lanes.Plan.read_bound","Vive.Core.Loops.Lanes.Plan.store_bound",

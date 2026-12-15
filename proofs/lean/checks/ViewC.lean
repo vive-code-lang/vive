@@ -276,16 +276,16 @@ run_cmd
       throwError "accepted a quotient with its divisor truncated before the zero test"
 
 run_cmd
-  -- With five trips and one accessible byte, a zero word step
-  -- would enable the flag past the end of the input.
-  let source ← Vive.Compiler.load "../../core/bench/byte-windows/borrowed.vive"
-  let root := "scanned_state"
+  -- A reset before the second outer lap needs a fresh check of both spans.
+  let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
+  let root := "shared_spans"
   let (graph,_) ← IO.ofExcept (source.prepareRoots root)
   for mode in [false,true] do
     let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) graph root (origin := source) (profile := some true))
-    let wrong := hot.product.unit.definitions.map (·.replace "UINT64_C(0), false, UINT64_C(1));" "UINT64_C(0), false, UINT64_C(0));")
+    let wrong := hot.product.unit.definitions.map
+      (·.replace "L8: s11 = a6; goto L9_entry;" "L8: s11 = a6; goto L9_ordered_0_9;")
     if (Native.ViewC.Group.readGroup hot.graph root hot.header.wrapper.target {hot.product.unit with definitions := wrong}).isOk then
-      throwError "accepted a hoisted flag with a constant address for a moving load"
+      throwError "accepted an inner loop without checking its entry bounds"
 
 run_cmd
   -- The column stride separates writes only when its row extent fits.
@@ -1249,8 +1249,8 @@ done:
         throwError "accepted an incorrect address or extent in a shortened field"
 
 run_cmd
-  -- The affine loop subtracts each pair from a private 32-bit
-  -- accumulator. Its column count must still come from the limit.
+  -- The fitted loop subtracts each pair from a private 32-bit
+  -- accumulator. Its preheader must use the loop's actual limit.
   let src ← IO.ofExcept (Vive.Compiler.fromSource "pub proc entry in data:bytes right:bytes count:word seed:word out?:word ok = out err =
   locals i:word v:word y:word sum:word
   set i 0
@@ -1272,9 +1272,9 @@ end
   let (graph,_) ← IO.ofExcept (src.prepareRoots "entry")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "entry" src (some true))
   let unit := a.product.unit
-  let defs := unit.definitions.map (·.replace "aff_columns = a2" "aff_columns = a3")
+  let defs := unit.definitions.map (·.replace "a2 > s5 ? a2 - s5" "a3 > s5 ? a3 - s5")
   if (Native.ViewC.Group.readGroup a.graph "entry" a.header.wrapper.target {unit with definitions := defs}).isOk then
-    throwError "accepted the seed as the column count"
+    throwError "accepted the seed as the trip limit"
 
 run_cmd
   -- The accumulator can wrap a full word while the final signed

@@ -908,7 +908,11 @@ mask and rejects one that retains the sign bit.
 
 An ordered byte loop can compute its stop in a local word. The
 [preheader reader](../Vive/C/Views/Preheader/Parser.lean) reads the
-count and capacity tests together. On the guarded path,
+count and capacity tests together. If the guard tests only capacity,
+the reader obtains the start and stop from the comparison in the
+guarded loop. [`direct_choose`](../../proofs/lean/ViveProofs/Renderer/Views/Preheader/Count.lean)
+shows that computing their distance preserves the branch chosen by
+the emitted tests. On the guarded path,
 [the proof](../../proofs/lean/ViveProofs/Renderer/Views/Ordinal/Activation.lean)
 uses the cursor, stop and view extent at that point in the worker.
 The count may use a constant if the guard proves it equals the

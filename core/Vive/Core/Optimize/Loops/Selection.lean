@@ -64,7 +64,9 @@ def Selection.implementationAt? (s : Selection p stored) (pc : Nat) := (s.offerA
 /-- The stored quote also supplies the guard for an unselected fallback.
     A known trip count needs no guard. -/
 def Selection.minimumTripsFor (s : Selection p stored) (id : Nat) : Nat :=
-  if s.offers[id]!.cost.trips.isSome then 0 else s.quotes[id]!.breakEven.getD 0
+  let o := s.offers[id]!
+  let direct := match o.implementation with | .ordered plan => plan.byteTest | _ => false
+  if o.cost.trips.isSome || direct then 0 else s.quotes[id]!.breakEven.getD 0
 
 def Selection.minimumTrips (s : Selection p stored) (entry : Nat) : Nat :=
   (s.entries[entry]?.map s.minimumTripsFor).getD 0

@@ -22,7 +22,7 @@ private def grouped : Read Block := do
 
 private def prelude : Read Block
   | ts@(.symbol "{" :: _) => ([
-      Block.relocate <$> Relocate.parse, Block.mark <$> Hoisted.Set.parse,
+      Block.relocate <$> Relocate.parse,
       Block.preheader <$> Preheader.Dispatch.parse, Block.tiled <$> Tiling.Strip.parse,
       Block.counted <$> Counted.Loop.parse, Block.seeking <$> Seeking.parse, grouped,
       Block.scan <$> Scan.parse, Block.affine <$> Affine.Parser.parse,

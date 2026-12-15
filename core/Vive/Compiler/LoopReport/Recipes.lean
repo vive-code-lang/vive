@@ -29,9 +29,6 @@ private def orderedRecipe (p : CheckedProc) (slot : Nat → String) (admitted : 
       s!"{base} {if s.offset < 0 then "-" else "+"} {s.offset.natAbs}"
     s!"{slot s.view} covers {s.width} {units} per lap at ^{s.pc} (start {start}, stride {s.step})"
   match ordered with
-  | .shared _ c =>
-    let guards := fixed c.guards ++ [s!"nonempty, nonwrapping trip at ^{c.trip.test} and all {c.spans.size} spans fit every lap"]
-    return { (recipe "shared-body span preflight" guards) with preflight := some (c.trip.test,c.spans) }
   | .motion _ motion =>
     let sites := String.intercalate ", " (motion.items.toList.map fun item => s!"^{item.pc}")
     return recipe s!"ordered invariant motion at {sites}" []
@@ -92,7 +89,10 @@ private def orderedRecipe (p : CheckedProc) (slot : Nat → String) (admitted : 
           | .view _, .fill _ => "bulk fill"
         | none => "element-counted scalar loop"
       | _ => "element-counted scalar loop"
-    return recipe label guards
+    let preflight := match variants.toList with
+      | [v] => if v.spans.isEmpty then none else some (v.trip.test, v.spans)
+      | _ => none
+    return { (recipe label guards) with preflight }
 
 private def laneRecipe (slots : Array Slot) (admitted : Bool) (minimum : Nat)
     (v : Lanes.Plan p) : Report.Recipe := Id.run do

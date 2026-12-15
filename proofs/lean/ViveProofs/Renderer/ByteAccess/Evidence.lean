@@ -46,12 +46,6 @@ private theorem source (h : readByteView slots src = .ok view) :
   cases Except.ok.inj ok
   exact .bytes live
 
-private theorem proof_used {q : Procedure} (used : granted input (GuardedAccess.resolve q pc op body none).1) :
-    (GuardedAccess.resolve q pc op body none).1 = .proved := by
-  unfold GuardedAccess.resolve at *
-  cases ver : Elision.sameAddress q.proc pc op <;> cases h : q.inBounds pc body <;>
-    simp [ver,h,AccessBounds.of,granted] at *
-
 theorem Justified.guard (h : Justified q pc body s)
     (site : Access.ofOp op = some ⟨.bytes,slot,idx,l.bytes⟩)
     (len : input.length.toNat = view.length) (base : readByteView s slot = .ok view)
@@ -59,7 +53,7 @@ theorem Justified.guard (h : Justified q pc body s)
     BoundsOK input (GuardedAccess.resolve q pc op body none).1 l := by
   intro granted
   rw [Room,len]
-  exact h.within (proof_used granted) site position (source base)
+  exact h.within granted site position (source base)
 
 theorem Justified.size (h : Justified q pc body s) (word : readArg s val = .ok input.value) :
     FitsOK input (q.storedWords.admits pc val l) l :=

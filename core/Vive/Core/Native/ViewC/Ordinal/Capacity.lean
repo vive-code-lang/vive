@@ -25,7 +25,7 @@ def capacity? (vars : Vars) (bound : Expr) (base : Form) : Clause → Option Win
 
 def capacities (vars : Vars) (g : Guard) (base : Form) : List Window :=
   match g.count with
-  | .inline bound _ => g.after.filterMap (capacity? vars bound base)
+  | .inline bound _ => (g.before.map Clause.scalar ++ g.after).filterMap (capacity? vars bound base)
   | .runtime .. => []
 
 end Vive.Core.Native.ViewC.Ordinal

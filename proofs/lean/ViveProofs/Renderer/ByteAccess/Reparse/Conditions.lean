@@ -17,13 +17,8 @@ def guards (check : Transfer.Checks) := need (mode check.bounds) ++ byte (!check
 def testText (a : Names) (check : Transfer.Checks) :=
   String.intercalate " && " ((guards check).map (Test.code a))
 
-def FlagName : Transfer.Bounds → Prop
-  | .preflight name_ => Valid name_
-  | _ => True
-
-structure WellFormed (op : Transfer.Operands) (check : Transfer.Checks) : Prop where
-  flag : FlagName check.bounds
-  width : check.size → ∃ v, op.action = .store v
+def WellFormed (op : Transfer.Operands) (check : Transfer.Checks) :=
+  check.size → ∃ v, op.action = .store v
 
 private theorem Spelled.address (code : Spelled a op) : Phrase 8 (Test.byteRoom.code a) op.room := by
   obtain ⟨_,idx⟩ := code.index
@@ -42,18 +37,12 @@ private theorem Spelled.size (code : Spelled a op) (writes : op.action = .store 
     (power := 8) (f := Expr.binary .le) rfl (by decide) (by decide)
   simpa [Test.code,small,String.append_assoc] using check
 
-private theorem Spelled.extent (h : Spelled a op) (flag : FlagName b) (active : b ≠ .omitted) :
+private theorem Spelled.extent (h : Spelled a op) (active : b ≠ .omitted) :
     ∃ guard_ expr, need (mode b) = [guard_] ∧
       Extent op expr b ∧ Phrase 8 (Test.code a guard_) expr := by
   cases b with
   | omitted => contradiction
   | checked => exact ⟨_,_,rfl,.checked,h.address⟩
-  | preflight s =>
-    have value := (ObjectCode.name (show Valid s from flag)).simple.power 8
-    have either := value.binary h.address "||" (Lexer.tokenize_iff.mp rfl) (power := 2) (f := Expr.orElse)
-      rfl (by decide) (by decide)
-    refine ⟨_,_,rfl,.conditional s,?_⟩
-    simpa [Test.code,Transfer.Operands.room,String.append_assoc] using (either.group (by decide)).power 8
 
 inductive Guard (a : Names) (op : Transfer.Operands) (c : Transfer.Checks) : Prop where
   | omitted (empty : guards c = []) (ok : Conditions op none c)
@@ -66,14 +55,14 @@ theorem Spelled.guard (h : Spelled a op) (formed : WellFormed op c) : Guard a op
   · subst b
     cases size_
     · exact .omitted rfl .absent
-    obtain ⟨v,write⟩ := formed.width rfl
+    obtain ⟨v,write⟩ := formed rfl
     exact .checked (by simp [guards,byte,mode,need]) (.width write) (n := 8) (by decide) (h.size write)
-  obtain ⟨test,expr,one,mode_,shown⟩ := h.extent formed.flag room
+  obtain ⟨test,expr,one,mode_,shown⟩ := h.extent room
   change need (mode b) = [test] at one
   cases size_
   · refine .checked (by simp [guards,one]) (.room mode_) (n := 8) (by decide) ?_
     simpa [testText,guards,byte,one,String.intercalate,String.intercalate.go] using shown
-  · obtain ⟨v,write⟩ := formed.width rfl
+  · obtain ⟨v,write⟩ := formed rfl
     have pair := shown.binary (h.size write) "&&" (Lexer.tokenize_iff.mp rfl) (power := 3) (f := Expr.andAlso)
       rfl (by decide) (by decide)
     refine .checked (by simp [guards,one]) (.both mode_ write) (n := 3) (by decide) ?_

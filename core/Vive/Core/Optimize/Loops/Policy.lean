@@ -17,7 +17,7 @@ def Goal.parse? : String → Option Goal
   | _ => none
 
 inductive Kind where
-  | ordered | span | lanes | affine | channels
+  | ordered | lanes | affine | channels
   | counted | version
   | copy | repeatStore | move | countShifts | byteRun | record
   | finiteFma | linearFold | counterCycle | predicate | equalFields
@@ -25,7 +25,7 @@ inductive Kind where
 
 /-- Public spellings shared by the report and the profile reader. -/
 def Kind.name : Kind → String
-  | .ordered => "ordered" | .span => "span" | .lanes => "lanes"
+  | .ordered => "ordered" | .lanes => "lanes"
   | .affine => "affine" | .channels => "channels"
   | .counted => "counted" | .version => "version"
   | .copy => "copy" | .repeatStore => "repeatStore" | .move => "move"
@@ -34,7 +34,7 @@ def Kind.name : Kind → String
   | .predicate => "predicate" | .equalFields => "equalFields"
 
 private def kindsByName : Std.HashMap String Kind :=
-  let supported : List Kind := [.ordered,.span,.lanes,.affine,.channels,.counted,
+  let supported : List Kind := [.ordered,.lanes,.affine,.channels,.counted,
     .version,.copy,.repeatStore,.move,.countShifts,.byteRun,.record,.finiteFma,.linearFold,.counterCycle,
     .predicate,.equalFields]
   Std.HashMap.ofList (supported.map fun k => (k.name,k))

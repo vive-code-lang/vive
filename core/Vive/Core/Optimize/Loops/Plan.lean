@@ -175,7 +175,6 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
   let inputWords := fun (r : Region) => words.getD r.header []
   let mut orderedCount := 0
-  let mut spanCount := 0
   let retained := Thunk.mk fun _ => StoredWord.retainedBounds effects.writtenActuals p
   let selectors := Thunk.mk fun _ => Lanes.selectorIndex effects slots.get
   let mut laneCount := 0
@@ -193,14 +192,13 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       let ordered := Ordered.select graph p r f defs source proved entry.ranges descriptors known
       for pc in ordered.proved do wordTests := wordTests.insert pc
       let schedule := ordered.offer.bind (·.validated? replay.val)
-      let priced := schedule.map fun candidate => (candidate,Offer.ordered candidate orderedCount known (regionWork r))
+      let priced := schedule.map fun candidate => (candidate,Offer.ordered candidate orderedCount known (regionWork r) f.effects)
       if let some (candidate,offer) := priced then
-        if let .counted _ #[c] := candidate then
-          if let some {transfer := .fill (.byte _), destination := .view s, remainder := .done, ..} := c.bulk then
-            if s.width == 1 && s.step == 1 && proved s.pc && short p.decl.name s.view offer.cost.lanes &&
-                (effects.summary p.decl.name).during.stableExtent s.view then
-              shortFields := shortFields.insert r.header
-              continue
+        if let some s := candidate.byteFill? then
+          if proved s.pc && short p.decl.name s.view offer.cost.lanes &&
+              (effects.summary p.decl.name).during.stableExtent s.view then
+            shortFields := shortFields.insert r.header
+            continue
       let admitRows := fun counter view dst inputs bytes =>
         f.effects.get.stableExtent view && EntrySpan.coversRows entry r counter view dst inputs bytes
       -- A caller can supply different literal selectors at different calls.
@@ -219,15 +217,13 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
           continue
       if let some (candidate,offer) := priced then
         offers := offers.push offer
-        if let some span := candidate.sharedSpan? then
-          offers := offers.push (Offer.ordered span spanCount known (regionWork r))
-          spanCount := spanCount + 1
         orderedCount := orderedCount + 1
         views := candidate.appendViews views
       match candidate with
       | none =>
         let some variants := Lanes.callChoices? selectors r values choose | continue
-        let some offer := Offer.callLanes? variants schedule r.members laneCount known (regionWork r) | continue
+        let orderedGrowth := (priced.map (·.2.cost.addedInstructions)).getD 0
+        let some offer := Offer.callLanes? variants orderedGrowth r.members laneCount known (regionWork r) | continue
         offers := offers.push offer
         laneCount := laneCount + 1
         views := variants.arms.foldr (fun plan v => plan.backingViews v) views

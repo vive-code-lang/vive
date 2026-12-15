@@ -60,9 +60,9 @@ def Instructions.index (e : Emitter) (pc : Nat) (op : Op) (arg : Arg) (body : Op
   ⟨arg,resolved.2.getD (e.arg arg),resolved.1⟩
 
 private def AccessBounds.check (bounds : AccessBounds) (edges : Edges) (test stmt : String) : Statement :=
-  match bounds.test? test with
-  | none => edges.success stmt
-  | some test => edges.guarded test stmt
+  match bounds with
+  | .proved => edges.success stmt
+  | .checked => edges.guarded test stmt
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)

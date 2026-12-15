@@ -83,4 +83,9 @@ def Guard.eval (g : Guard) (h : Helpers) (get : Lookup) : Option (Option UInt64)
 def Dispatch.choose (d : Dispatch) (get : Lookup) (h : Helpers := standard) :=
   (d.toGuard.eval h get).map fun ok => if ok.isSome then d.yes else d.no
 
+/-- For an extent-only gate the copied loop supplies the two trip
+    operands. Computing their distance cannot change the chosen edge. -/
+def Dispatch.direct (terms : List Expr) (hi lo : Expr) (dst : Edges) : Dispatch :=
+  ⟨⟨terms,.inline hi lo,[]⟩,dst.yes,dst.no⟩
+
 end Vive.C.Views.Preheader

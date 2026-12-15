@@ -16,26 +16,23 @@ open Vive.Core.Native (AccessBounds)
 def mode : Bounds → AccessBounds
   | .omitted => .proved
   | .checked => .checked
-  | .preflight flag => .preflight flag
 
 def block (c : Checks) := Block.inlineByte (need (mode c.bounds) ++ byte (!c.size))
 
-structure Bindings (op : Operands) (b : Bounds) (get : Lookup) (input : Inputs) : Prop where
+structure Bindings (op : Operands) (get : Lookup) (input : Inputs) : Prop where
   index : Word get op.index input.pos
   length : Word get (.load (.outer (.field op.view "len"))) input.length
   value : ∀ {x}, op.action = .store x → Word get x input.value
-  flag : ∀ {s}, b = .preflight s → Flag get (.load (.outer (.name s))) (input.flags s)
 
 variable {get : Lookup}
 
-private theorem Extent.eval (test : Extent op condition b) (bind : Bindings op b get input) :
+private theorem Extent.eval (test : Extent op condition b) (bind : Bindings op get input) :
     Renderer.Test get condition ((need (mode b)).all (ByteAccess.Test.eval input)) := by
   have room := Word.lt bind.index bind.length
   cases test with
   | checked => simpa [need,mode,ByteAccess.Test.eval] using room
-  | conditional flag => simpa [need,mode,ByteAccess.Test.eval] using Flag.or (bind.flag rfl) room
 
-private theorem Conditions.eval (test : Conditions op (some condition) c) (bind : Bindings op c.bounds get input) :
+private theorem Conditions.eval (test : Conditions op (some condition) c) (bind : Bindings op get input) :
     Renderer.Test get condition ((block c).permits input) := by
   cases test with
   | room r => simpa [block,Block.permits,byte] using r.eval bind
@@ -49,7 +46,7 @@ def proceeds (get : Lookup) : Option Expr → Option Bool
   | none => some true
   | some condition => ((Expr.unary .logicalNot condition).eval get).map (·.val == 0)
 
-theorem Conditions.proceeds (test : Conditions op guard_ c) (bind : Bindings op c.bounds get input) :
+theorem Conditions.proceeds (test : Conditions op guard_ c) (bind : Bindings op get input) :
     proceeds get guard_ = some ((block c).permits input) := by
   cases guard_ with
   | none => cases test; rfl
@@ -59,7 +56,7 @@ theorem Conditions.proceeds (test : Conditions op guard_ c) (bind : Bindings op 
     rw [Parsing.proceeds,Expr.eval,t]
     cases (block c).permits input <;> rfl
 
-theorem Parsed.branch (p : Parsed ts t after) (env : Bindings t.toOperands t.checks.bounds get input) :
+theorem Parsed.branch (p : Parsed ts t after) (env : Bindings t.toOperands get input) :
     ∃ guard_ first, Preamble ts guard_ first ∧ t.failure = guard_.map Prod.snd ∧
       proceeds get (guard_.map Prod.fst) = some ((block t.checks).permits input) := by
   cases p with

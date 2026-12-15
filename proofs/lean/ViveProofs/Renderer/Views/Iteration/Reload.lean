@@ -58,7 +58,7 @@ theorem reload (read : ViewC.Iteration.Reads f pc loc z e) :
     C.Views.value (C.Views.lookup f.worker.vars cs) z.expression = C.Views.value (C.Views.lookup f.worker.vars cs) e := by
   cases read with
   | @make r expr selected term model found =>
-    obtain ⟨entry,i,x,y,k,tr⟩ := cur.ordinals.counted r selected.1 cur.live selected.2.1
+    obtain ⟨entry,i,x,y,k,tr⟩ := cur.ordinals r selected.1 cur.live selected.2.1
     obtain ⟨j,last⟩ := tr.opened.finalTest
     have h := Renderer.Views.Ordinal.ordinal r.audit tr.opened last tr.size tr.path
     have val := calculated typed cur (known h.describes) model term
@@ -74,7 +74,7 @@ private theorem scaled (ok : Scaled f pc loc e k) :
     ∃ v, WordVal (C.Views.lookup f.worker.vars cs) e v ∧ 0 < k.toNat ∧ v.toNat*k.toNat < 2^64 := by
   cases ok
   rename_i r lane area term index active span pos
-  obtain ⟨entry,i,x,y,n,tr⟩ := cur.ordinals.counted r area.1 cur.live area.2.1
+  obtain ⟨entry,i,x,y,n,tr⟩ := cur.ordinals r area.1 cur.live area.2.1
   obtain ⟨j,last⟩ := tr.opened.finalTest
   have h := Renderer.Views.Ordinal.ordinal r.audit tr.opened last tr.size tr.path
   obtain ⟨w,member,eq⟩ := List.any_eq_true.mp span

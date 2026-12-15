@@ -5,7 +5,7 @@ import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Worker.Control
 import Vive.C.Views.Worker.Loans
 import Vive.C.Views.Worker.Labels
-import Vive.Core.Native.ViewC.Hoisted.Region
+import Vive.Core.Native.ViewC.Ordinal.Region
 import Vive.Core.Native.ViewC.Worker
 import Vive.Core.Native.Transfers.Retention
 import Vive.Core.Typing.Rules
@@ -53,7 +53,6 @@ structure Member (p : Checked) (texts : List String) where
   definition : C.Views.Program.Definition texts key.2
   layout : Group.layout proc definition.worker
   motion : Motion.Frame proc definition.worker
-  flags : Thunk (List (Hoisted.Region proc definition.worker))
   ordinals : Thunk (List (Ordinal.Region proc definition.worker))
   body : Typing.body proc
   callback : proc.decl.callback.isNone
@@ -88,7 +87,7 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
       let cert ← Motion.frame q d.worker
       let ⟨layout,body,callback,linked,widths,loans⟩ := good
       return ⟨key,gates,q,Native.callViews q,h,d,layout,cert,
-        Thunk.mk (fun _ => Hoisted.regions q d.worker),Thunk.mk (fun _ => Ordinal.regions q d.worker),
+        Thunk.mk (fun _ => Ordinal.regions q d.worker),
         body,callback,linked,widths,loans,fun l => ⟨index.lookup l,rfl⟩⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none => .error s!"{key.1}: missing worker"

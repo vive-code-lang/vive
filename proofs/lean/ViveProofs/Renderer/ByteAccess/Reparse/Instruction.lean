@@ -41,7 +41,7 @@ theorem read_at (issued : Native.Instructions.emitOp e plans pc (.byteLoad dst s
   let operands : Names := {view := name,pos := e.arg idx,dst := e.place dst}
   let checks := readChecks i.bounds
   have spelled : Spelled operands op := ⟨⟨_,addr⟩,⟨_,position⟩,⟨_,place⟩⟩
-  have ready : WellFormed op checks := ⟨flag_ok,by intro bad; contradiction⟩
+  have ready : WellFormed op checks := by intro bad; contradiction
   rw [byte_plan,original] at source
   refine ⟨expected op checks yes no,?_,name,view,pos,target,owner_,addr.parse,idx_,parsed,rfl⟩
   change plain uses stmt = direct operands .load (need i.bounds) yes no at source
@@ -62,7 +62,7 @@ theorem write_at (issued : Native.Instructions.emitOp e plans pc (.byteStore dst
   let operands : Names := {view := e.place dst,pos := e.arg idx,value := e.arg arg}
   let checks := writeChecks i.bounds fits
   have spelled : Spelled operands op := ⟨⟨_,place⟩,⟨_,position⟩,⟨_,word⟩⟩
-  have ready : WellFormed op checks := ⟨flag_ok,fun _ => ⟨val,rfl⟩⟩
+  have ready : WellFormed op checks := fun _ => ⟨val,rfl⟩
   dsimp only at source
   rw [original] at source
   refine ⟨expected op checks yes no,?_,view,pos,val,parsed,idx_,found,rfl⟩

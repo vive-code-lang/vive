@@ -47,7 +47,21 @@ def Guard.expression (ts : Tokens) : Option (Guard × Tokens) := do
 def Guard.parse (ts : Tokens) : Option (Guard × Tokens) := do
   Guard.expression (← Scalar.Ordered.preamble ts)
 
+/-- Literal trip tests finish with the ordinary comparison. The
+    body checker still validates every arm against the source test. -/
+private def original : Expr → Expr
+  | .cond _ _ rest => original rest
+  | test_ => test_
+
 def Dispatch.parse (ts : Tokens) : Option (Dispatch × Tokens) := do
+  if let .symbol "{" :: .name "if" :: .symbol "(" :: ts := ts then
+    let (parts,body) ← Scalar.Ordered.Guard.parts ts
+    let (edges,body) ← Ordered.destinations body
+    let .name label :: .symbol ":" :: .name "if" :: .symbol "(" :: expr := body | none
+    guard (label == edges.yes)
+    let (test_,.symbol ")" :: _) ← Scalar.Parser.expression {} expr | none
+    let .binary .lt lo hi := original test_ | none
+    return (Dispatch.direct (← parts.mapM term) hi lo edges,body)
   let (g,ts) ← Guard.parse ts
   let (edges,ts) ← Ordered.destinations ts
   return (⟨g,edges.yes,edges.no⟩,ts)

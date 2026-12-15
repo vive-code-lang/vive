@@ -3,7 +3,6 @@ import Vive.Core.Native.ViewC.Group.Discovery
 import Vive.Core.Native.ViewC.Group.External
 import Vive.Core.Native.ViewC.Projection.Body
 import Vive.Core.Native.ViewC.Group.Entry
-import Vive.Core.Native.ViewC.Hoisted.Access
 import Vive.Core.Native.ViewC.Iteration.Reload
 import Vive.Core.Native.ViewC.Group.Division
 import Vive.Core.Native.ViewC.Numeric
@@ -25,8 +24,6 @@ variable {p : Checked} {texts : List String}
 
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) : Instr → Block → Prop where
   | localStep (plan : AccessPlan p name f.proc) (h : Projection.Step false f plan pc loc ins b) : Rule name members f pc loc ins b
-  | flagged (plan : AccessPlan p name f.proc) (ok : Hoisted.Form f plan pc loc op y n b) :
-      Rule name members f pc loc (.step op y n) b
   | compound (form : Compound.forms p.records) (ok : Compound.test f pc y n op u) :
       Rule name members f pc loc (.step op y n) (.compound u)
   | omitted (form : Compound.forms p.records) (ok : Compound.fixed f pc) :
@@ -119,13 +116,8 @@ private def check (loc : String) (b : Block) : Result (PLift (Rule root all f pc
     | some p => if h : Produces f.worker x y p t then .ok ⟨.product src h⟩ else .error "different product bindings"
   | ins,b => localRule ins b
 where
-  flagged (ins : Instr) (b : Block) : Option (PLift (Rule root all f pc loc ins b)) :=
-    match ins with
-    | .step op y n => do return ⟨.flagged plan (← Hoisted.form? f plan pc loc op y n b).down⟩
-    | _ => none
   localRule (ins : Instr) (b : Block) : Result (PLift (Rule root all f pc loc ins b)) :=
     if let some h := Projection.step? f plan pc ins false loc b then .ok ⟨.localStep plan h.down⟩
-    else if let some h := flagged ins b then .ok h
     else if let some h := numerical all f pc loc ins b plan.stored then .ok h
     -- Only division needs an operation-specific diagnostic. Matching the C
     -- block first keeps the other cases shared across source operations.

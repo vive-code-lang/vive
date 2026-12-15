@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.BoundsProof
 import Vive.Core.Optimize.ElementCheckProof
+import Vive.Core.Optimize.Elision.OrderedProof
 import Vive.Core.Optimize.Elision.StreamCalls
 import Vive.Core.Native.GuardedAccess
 import Vive.Core.Optimize.Elision.Guarded
-import Vive.Core.Optimize.Elision.Shared
 import Vive.Core.Optimize.Elision.SpineProof
 import Vive.Core.Optimize.Loops.Affine.PointProof
 
@@ -12,34 +12,27 @@ namespace Vive.Core.Native.GuardedAccess
 open Optimizer Reference
 variable {pc : Nat} {w : Optimizer.Procedure}
 
-/-- A flag can skip the check only on its fitted path. -/
-def omits (active : String → Bool) : AccessBounds → Bool
-  | .proved => true
-  | .checked => false
-  | .preflight flag => active flag
-
-theorem selected (skip : omits active (resolve w pc op body gate).1)
+theorem selected (skip : (resolve w pc op body gate).1 = .proved)
     (emitted : Access.ofOp op = some a) :
     w.proc.code[pc]?.bind Access.atInstr = some a ∧
-    (w.inBounds pc body ∨ ∃ g, gate = some g ∧ g.pc = pc ∧ g.flag.all active) := by
+    (w.inBounds pc body ∨ ∃ g, gate = some g ∧ g.pc = pc) := by
   unfold resolve at skip
   cases match_ : Elision.sameAddress w.proc pc op
-  · simp [match_,omits] at skip
+  · simp [match_] at skip
   refine ⟨by simpa [Elision.sameAddress,emitted] using match_,?_⟩
   cases fit : w.inBounds pc body
   · right
     cases gate with
-    | none => simp [match_,fit,AccessBounds.of,omits] at skip
+    | none => simp [match_,fit,AccessBounds.of] at skip
     | some g =>
       by_cases same : g.pc = pc
-      · refine ⟨g,rfl,same,?_⟩
-        cases flag : g.flag <;> simp_all [Option.filter,AccessBounds.of,omits]
-      · simp [match_,fit,same,Option.filter,AccessBounds.of,omits] at skip
+      · exact ⟨g,rfl,same⟩
+      · simp [match_,fit,same,Option.filter,AccessBounds.of] at skip
   · exact Or.inl rfl
 
 theorem version_bound (v : Version w.proc) {g : GuardedAccess w.proc w.elisions.descriptors}
     (chosen : version? v pc = some g)
-    (skip : omits active (resolve w pc op body (version? v pc)).1) (emitted : Access.ofOp op = some a)
+    (skip : (resolve w pc op body (version? v pc)).1 = .proved) (emitted : Access.ofOp op = some a)
     (passed : Guard.passes start v.guard) (shape : w.proc.decl.slots.length ≤ start.size)
     (path : (v.guard.scope v.region).Path w.proc policy start pc s)
     (index : readArg s a.index = .ok i) (storage : Elision.Storage s a.owner a.kind n) :
@@ -73,7 +66,7 @@ theorem stream_bound
     (worker : q ∈ (l.planWorkers reader_).workers)
     (c : Loops.Ordered.Approved q.proc r) (holds : c.supported q.elisions.descriptors)
     (field : {s // s ∈ c.spans})
-    (skip : omits active (resolve q.toProcedure field.val.pc op body (stream sites c holds field cursor_)[field.val.pc]?).1)
+    (skip : (resolve q.toProcedure field.val.pc op body (stream sites c holds field cursor_)[field.val.pc]?).1 = .proved)
     (emitted : Access.ofOp op = some a)
     (shape : q.proc.decl.slots.length ≤ init.size) (start : Elision.Entered q.proc r.header (Loops.Ordered.members r) policy init)
     (passed : Elision.Stream.Guarded c.guards init)
@@ -127,7 +120,7 @@ theorem lap_sites (loop : CountedAccess.Loop p stored) {g : GuardedAccess p know
 
 theorem lap_bound (loop : CountedAccess.Loop w.proc stored) {g : GuardedAccess w.proc w.elisions.descriptors}
     (hit : (lap loop)[pc]? = some g)
-    (skip : omits check (resolve w pc op body (lap loop)[pc]?).1) (emitted : Access.ofOp op = some a)
+    (skip : (resolve w pc op body (lap loop)[pc]?).1 = .proved) (emitted : Access.ofOp op = some a)
     (visit : Analysis.Visit (RawStep w.proc policy) start loop.head init)
     (shape : w.proc.decl.slots.length ≤ init.size) (stop : readArg init loop.limit = .ok n)
     (control : readArg init (.reg loop.index) = .ok i) (active : i.toNat < n.toNat)
@@ -157,7 +150,7 @@ open Loops.Affine.Point (Guarded Coordinates rowAt columnAxis Visited events At 
 /-- The renderer and verifier consume the same point, including the setup
     before the column and any number of nested reduction iterations. -/
 theorem point_bound (plan : Approved w.proc) (u : Coordinates)
-    (skip : omits active (resolve w pc op body (point plan)[pc]?).1) (emitted : Access.ofOp op = some a)
+    (skip : (resolve w pc op body (point plan)[pc]?).1 = .proved) (emitted : Access.ofOp op = some a)
     (gate : Guarded plan.toRegion start rows cols) (member : stage ∈ plan.stages.toList)
     (shape : w.proc.decl.slots.length ≤ start.size) (i : rowAt stage u < rows) (j : (u (columnAxis stage)).toNat < cols)
     (past : Visited w.proc policy (events plan.toRegion) start s)
@@ -180,59 +173,26 @@ theorem read_bound (w : Optimizer.Procedure) (layout : ByteLayout)
     omega
 
 
-/-- If the independent worker table does not cover a shared site, every
-    omission uses the flag established on its latest external entry. -/
-theorem shared_bound
-    (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs profile opts separate imports abi = .ok l)
-    (worker : q ∈ (l.planWorkers reader_).workers)
-    (c : Loops.Ordered.Shared q.proc r) (holds : c.supported q.elisions.descriptors)
-    (field : {s // s ∈ c.spans})
-    (skip : omits active (resolve q.toProcedure field.val.pc op body
-      (shared sites c holds field)[field.val.pc]?).1)
-    (address : Access.ofOp op = some a) (shape : q.proc.decl.slots.length ≤ start.size)
-    (path : c.Flag (Event l.graph policy supply q.proc) start field.val.pc s (active (spanFlag r.header)))
-    (index : readArg s a.index = .ok i) (storage : Elision.Storage s a.owner a.kind size) :
-    q.inBounds field.val.pc body = true ∨ i.toNat + a.width ≤ size := by
-  obtain ⟨site,ordinary | ⟨flag,picked,_,on⟩⟩ := selected skip address
-  · exact .inl ordinary
-  right
-  simp only [shared,Std.HashMap.getElem?_insert_self,Option.some.injEq] at picked
-  subst flag
-  change active (spanFlag r.header) = true at on
-  rw [on] at path
-  simpa [storage.extent] using c.safe (Array.mem_toList_iff.mpr field.property) shape (path.map (selected_step ran worker c.toApproved holds)) site index
-
-
-private theorem flagged {flag : Option String} (origin : Origin p known pc flag cursor_) (some_ : flag.isSome) : cursor_ = none := by
-  cases origin <;> first | contradiction | rfl
-
-/-- A changed cursor always comes from an active guarded origin.
-    A dormant flag can remove a check only through the worker's own table,
-    and cannot replace the original operand. -/
-theorem authorization (skip : omits active (resolve w pc op body gate).1) (emitted : Access.ofOp op = some a) :
+/-- A cursor replacement comes from a fitted body at the original access. -/
+theorem authorization (skip : (resolve w pc op body gate).1 = .proved) (emitted : Access.ofOp op = some a) :
     w.proc.code[pc]?.bind Access.atInstr = some a ∧
     (((resolve w pc op body none).1 = .proved ∧ (resolve w pc op body gate).2 = none) ∨
-      ∃ g, gate = some g ∧ g.pc = pc ∧ g.flag.all active ∧
-        Origin w.proc w.elisions.descriptors pc g.flag (resolve w pc op body gate).2) := by
+      ∃ g, gate = some g ∧ g.pc = pc ∧
+        Origin w.proc w.elisions.descriptors pc (resolve w pc op body gate).2) := by
   obtain ⟨site,used⟩ := selected skip emitted
   have same : Elision.sameAddress w.proc pc op := by simp [Elision.sameAddress,emitted,site]
   refine ⟨site,?_⟩
-  by_cases hit : ∃ g, gate = some g ∧ g.pc = pc ∧ g.flag.all active
-  · obtain ⟨g,rfl,rfl,enabled⟩ := hit
+  by_cases hit : ∃ g, gate = some g ∧ g.pc = pc
+  · obtain ⟨g,rfl,rfl⟩ := hit
     right
-    exact ⟨g,rfl,rfl,enabled,by simpa [resolve,same,Option.filter] using g.origin⟩
+    exact ⟨g,rfl,rfl,by simpa [resolve,same,Option.filter] using g.origin⟩
   · left
     have fit := used.resolve_right hit
     refine ⟨by simp [resolve,same,AccessBounds.of,fit],?_⟩
     cases gate with
     | none => simp [resolve,same]
     | some g =>
-      by_cases pc_ : g.pc = pc
-      · have marked : g.flag.isSome := by
-          cases flag_ : g.flag
-          · exact False.elim (hit ⟨g,rfl,pc_,by simp [flag_]⟩)
-          · rfl
-        simp [resolve,same,Option.filter,pc_,flagged g.origin marked]
-      · simp [resolve,same,Option.filter,pc_]
+      have other : g.pc ≠ pc := fun eq => hit ⟨g,rfl,eq⟩
+      simp [resolve,same,Option.filter,other]
 
 end Vive.Core.Native.GuardedAccess

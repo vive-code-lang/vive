@@ -48,7 +48,7 @@ theorem fence_ (r : Region q w) (fetch : w.fetch src = some b) (edge : dst ∈ b
     (src = r.entry ∧ b = carrier r.gate r.cells ∧ dst = r.gate.yes) ∨ (src ∈ r.labels ∧ inside r.head dst b r.cells) := by
   simpa using edgeFence_incoming r.closed r.fetch fetch edge mem
 
-def regular (b : Block) := !(b matches .mark _ | .preheader _ | .opening _ | .increment _)
+def regular (b : Block) := !(b matches .preheader _ | .opening _ | .increment _)
 
 theorem primitive (ok : b.eval vars slots heap = some (.running out)) : regular b := by
   cases b <;> first | rfl | cases ok

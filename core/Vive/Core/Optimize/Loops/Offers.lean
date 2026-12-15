@@ -6,9 +6,6 @@ import Vive.Core.Optimize.Loops.Affine.Transpose
 /-! Estimate scalar, grouped and recovery costs for each loop candidate. -/
 namespace Vive.Core.Loops
 
-private def preflightWork (c : Ordered.Counted) : Work :=
-  {arithmetic := c.fit.size * 2 + c.motion.items.size, branches := c.fit.size + c.guards.length + 1}
-
 private def guardSavings (v : Ordered.Counted) := v.spans.size + v.arithmetic.tests.size + v.arithmetic.facts.size
 private def guardPrice (v : Ordered.Counted) := v.fit.size + v.arithmetic.bounded.toNat + v.fields.inputs.length
 
@@ -17,11 +14,15 @@ private def shortCopy (group : Nat) : Work :=
   {loads := 2, stores := 2, branches := group.log2 + 1}
 
 private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
-    (regionWork : Thunk Work) (size : Nat) : Cost := Id.run do
+    (regionWork : Thunk Work) (size : Nat) (effects : Thunk RegionEffects) : Cost := Id.run do
   let mut best : Cost := {scalar := {}, trips}
   let mut setup : Work := {}
   for v in variants do
     let bulk := v.bulk.isSome
+    setup := setup + {arithmetic := v.fit.size * 2, branches := guardPrice v}
+    -- One check rarely pays for duplicating the call and its writes.
+    if !bulk && guardSavings v == 1 && v.motion.items.isEmpty &&
+        regionWork.get.calls != 0 && (regionWork.get.stores != 0 || effects.get.footprint.writes != 0) then continue
     let scalar : Work := {branches := guardSavings v, arithmetic := v.motion.items.size +
       (if v.trip.step.natAbs == 1 then 0 else 1)}
     let lanes := if bulk then 8 else 1
@@ -35,11 +36,10 @@ private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
                      tailWork := tail
                      lanes, trips}
     if c.quote.score > best.quote.score then best := c
-    setup := setup + {arithmetic := v.fit.size * 2, branches := guardPrice v}
   return {best with entry := setup, dispatch := {branches := variants.size}, addedInstructions := size * variants.size}
 
 def Offer.ordered {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
-    (regionWork : Thunk Work) : Offer p stored := Id.run do
+    (regionWork : Thunk Work) (effects : Thunk RegionEffects) : Offer p stored := Id.run do
   let r := plan.region
   let elementsCost (width : Nat) (direct identity : Bool) : Cost :=
     let group := if direct then max 1 (16 / width) else 1
@@ -49,10 +49,6 @@ def Offer.ordered {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : 
      tailWork := if identity && group > 1 then .fixed (shortCopy group) else .original
      addedInstructions := r.size}
   let cost : Cost := match plan with
-    | .shared _ span =>
-      -- Keep one call site by sharing the body and testing the fit flag at each access.
-      let checks := span.spans.size
-      {scalar := {branches := checks}, entry := preflightWork span, trips, addedInstructions := 1 + (checks : Int)}
     | .elements _ m =>
       let copy := m.identity && m.input == m.output
       let cost := elementsCost m.input.bytes (m.identity || m.zeroIdentity) copy
@@ -72,7 +68,7 @@ def Offer.ordered {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : 
         let entry := fill.entry + {arithmetic := 1, branches := 1, loads := 1}
         {fill with grouped := {stores := 1}, entry, addedInstructions := fill.addedInstructions + 3}
       | _ => {price false with grouped := {stores := 1}}
-    | .counted _ variants => countedCost (variants.map (·.toCounted)) trips regionWork r.size
+    | .counted _ variants => countedCost (variants.map (·.toCounted)) trips regionWork r.size effects
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}
@@ -183,7 +179,7 @@ def Offer.splitLanes? {stored : StoredWord.Plan p} (split : Lanes.Split p) (memb
 
 /-- An alternative can run the displaced ordered schedule. Its body
     still counts against the worker's instruction budget. -/
-def Offer.callLanes? {stored : StoredWord.Plan p} (choices : Lanes.CallChoices p) (fallback : Option (Ordered.Plan p))
+def Offer.callLanes? {stored : StoredWord.Plan p} (choices : Lanes.CallChoices p) (orderedGrowth : Int)
     (members : Array Nat) (index : Nat) (trips : Option Nat) (regionWork : Thunk Work) : Option (Offer p stored) := do
   let first :: rest := choices.arms | none
   guard (rest.all (fun arm => arm.naturalBatch == first.naturalBatch))
@@ -196,10 +192,9 @@ def Offer.callLanes? {stored : StoredWord.Plan p} (choices : Lanes.CallChoices p
       {cost with addedInstructions := combined.addedInstructions,
                  expandedInstructions := combined.expandedInstructions}
     else combined) (price first)
-  let other := fallback.map fun plan => (Offer.ordered (stored := stored) plan index trips regionWork).cost
   let cost := {c with
     entry := c.entry + {branches := 2}
-    addedInstructions := c.addedInstructions + (other.map (·.addedInstructions)).getD 0}
+    addedInstructions := c.addedInstructions + orderedGrowth}
   return ⟨first.header,.callLanes choices,members,cost,index⟩
 
 def Offer.affine {stored : StoredWord.Plan p} (plan : Affine.Approved p) (index : Nat) : Offer p stored :=

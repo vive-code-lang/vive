@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.DeferredIndex
 import Vive.Core.RangeBounds
 import Vive.Core.Range.Search
-import Vive.Core.Optimize.BytePredicates
+import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Core.Range
 
@@ -37,17 +36,6 @@ private def accessSites (code : Array Instr) : List ((Nat × Nat) × Nat) := Id.
     if let some pair := access code[pc] then sites := (pair,pc) :: sites
   return sites.reverse
 
-/-- A byte search with a direct exit clips its own extent.
-    An entry bound would emit a second copy of the same scan. -/
-private def searchReads (proc : CheckedProc) : Array Nat := Id.run do
-  let loops := deferredIndex fun _ => Loops.discover proc
-  let mut covered := #[]
-  for pc in [:proc.code.size] do
-    let some src := ByteScan.Source.read? proc pc | continue
-    let some scan := BytePredicates.plan? proc src | continue
-    if (scan.byteRun? (loops.get.atHeader? pc)).isSome then covered := covered.push src.load
-  return covered
-
 private def candidates (accesses tests : List (Nat × Nat)) : List Rule := Id.run do
   let mut found := #[]
   for (s,i) in accesses do
@@ -60,7 +48,7 @@ private def candidates (accesses tests : List (Nat × Nat)) : List Rule := Id.ru
 /-- Match actual memory uses with comparisons of the same cursor. The forward
     solver independently checks both edges at every PC, including backedges.
     An entry guard is useful only when it removes a check the ungated proof kept. -/
-def select (proc : CheckedProc) : Plan proc := Id.run do
+def select (proc : CheckedProc) (info : Loops.Info proc := Loops.discover proc) : Plan proc := Id.run do
   unless Search.eligible proc do return {}
   let sites := accessSites proc.code
   if sites.isEmpty then return {}
@@ -73,7 +61,6 @@ def select (proc : CheckedProc) : Plan proc := Id.run do
   let gates := ((rules.filter (usableGate proc.decl)).map fun r => (r.storage,r.limit)).eraseDups
   let multi := gates.length > 1
   let byteView := fun i => (proc.decl.args[i]?).any (·.ty.isByteView)
-  let clipped := deferredIndex fun _ => searchReads proc
   let mut p : Plan proc := {}
   for r in rules do
     let uses := sites.filterMap fun (pair,pc) => if pair == (r.storage,r.index) then some pc else none
@@ -81,8 +68,13 @@ def select (proc : CheckedProc) : Plan proc := Id.run do
     if lengths.contains (r.storage,r.limit) then
       if let some known := certify proc r false uses then p := { p with known := known :: p.known }
     if (multi || byteView r.storage) && usableGate proc.decl r then
-      let pending := uses.filter fun pc =>
-        !p.admits false pc r.storage (.reg r.index) && onBackedge proc.code pc && !clipped.get.contains pc
+      -- Keep a single entry test when the body reads the bound
+      -- view's extent. Otherwise fit byte cursors at natural headers.
+      let observed := !multi && lengths.any (·.1 == r.storage)
+      let cyclic := if byteView r.storage && !observed then
+          fun pc => info.irreducible.any (·.binSearchContains pc (· < ·))
+        else onBackedge proc.code
+      let pending := uses.filter fun pc => !p.admits false pc r.storage (.reg r.index) && cyclic pc
       if let some gated := certify proc r true pending then p := { p with guarded := gated :: p.guarded }
   return if p.guards.length > 1 || p.guards.any (fun g => byteView g.1) then p else { p with guarded := [] }
 

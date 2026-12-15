@@ -222,9 +222,6 @@ def countedGuard (e : Operands) (c : Counted) (minimum : Nat) (needsCount := tru
     (c.fit.separate.toList.map (spanGuard e.place e.arg)).eraseDups ++ e.separate c.spans
   if conditions.isEmpty then "true" else String.intercalate " && " conditions
 
-def preflight (e : Operands) (c : Counted) (flag : String) (minimum : Nat) : Statement :=
-  Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c minimum ++ ";\n}")
-
 /-- Each outstanding access is a cell at the same ordinal. Its capacity
     is independent of the requested limit, even at a partial last cell. -/
 def clips (c : Counted) : Bool :=

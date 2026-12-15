@@ -2,8 +2,7 @@
 import ViveProofs.Renderer.Views.Group.Payloads
 import ViveProofs.Renderer.Views.Group.Selection
 import ViveProofs.Renderer.Views.Group.Motion
-import ViveProofs.Renderer.Views.Hoisted.Opening
-import ViveProofs.Renderer.Views.Hoisted.Transition
+import ViveProofs.Renderer.Views.Group.Primitive
 import ViveProofs.Renderer.Views.Group.Division
 import ViveProofs.Renderer.Views.Group.Numeric
 import ViveProofs.Renderer.Views.Numeric.Transfer
@@ -61,7 +60,6 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     (rule : Rule root im.all f pc loc ins b) : Ordinary cur stack edits := by
   cases rule with
   | localStep _ h => exact localStep typed cur stack edits site fetch same h
-  | flagged _ rule => exact Renderer.Views.Hoisted.advance typed cur stack edits site fetch same rule
   | compound form test => exact Payloads.execute typed cur stack edits site fetch same form test
   | omitted form test => exact Payloads.omitted typed cur stack edits site fetch same form test
   | wordCopy kind left dst =>
@@ -130,11 +128,6 @@ private theorem checkedDispatch {mode : Option (ViewC.Projection.Body cfg f)} {r
     obtain ⟨out,ran,next⟩ := stage cur fetch size live
     unfold AdvancesWith
     simp only [C.Views.Program.advance,fetch,C.Views.Program.openBatch,ran]
-    exact step_ next proof
-  | marked fetch ready here proof =>
-    obtain ⟨out,ok,next⟩ := Renderer.Views.Hoisted.set typed cur ready fetch here
-    unfold AdvancesWith
-    simp only [C.Views.Program.advance,fetch,C.Views.Program.mark,ok]
     exact step_ next proof
   | opening fetch ready yes no y n =>
     obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch yes no

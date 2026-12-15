@@ -73,15 +73,4 @@ theorem Word.narrow (x : Word get a v) :
     omega
   simpa only [eq] using eval_cast av (.fixed ⟨false,.u8⟩)
 
-/-- A preflight flag uses C truth, allowing every nonzero scalar. -/
-def Flag (get : Lookup) (expr : Expr) (value : Bool) :=
-  ∃ v, expr.eval get = some v ∧ (v.val != 0) = value
-
-theorem Flag.or (x : Flag get flag b) (y : Renderer.Test get test c) :
-    Renderer.Test get (.orElse flag test) (b || c) := by
-  obtain ⟨v,h,truth_⟩ := x
-  unfold Renderer.Test at *
-  rw [Expr.eval,h,y]
-  cases b <;> cases c <;> simp_all [truth]
-
 end ViveProofs.Renderer.ByteAccess.Parsing

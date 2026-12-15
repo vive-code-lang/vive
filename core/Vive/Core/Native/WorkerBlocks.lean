@@ -85,7 +85,6 @@ private structure BlockPlan (e : Emitter) where
   counted : Array (CountedAccess.Loop e.proc e.storedWords) := #[]
   versions : Array (Optimizer.Version e.proc) := #[]
   gates : Std.HashMap String (String × (Nat → Bool)) := {}
-  spanSites : GuardedAccess.Sites e.proc e.elisions.descriptors := {}
   rowGates : Std.HashMap Nat Statement := {}
   opens : Std.HashSet Nat
   closes : Std.HashSet Nat
@@ -122,12 +121,6 @@ private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.pro
     return {b with
       gates := b.gates.insert (label m.header) (entryGate m.header,parent.contains)
       rowGates := b.rowGates.insert m.header body}
-  | .ordered (.shared r c) =>
-    let flag := GuardedAccess.spanFlag r.header
-    let sites := if holds : c.supported e.elisions.descriptors then
-        c.spans.attach.foldl (fun sites access => GuardedAccess.shared sites c holds access) b.spanSites
-      else b.spanSites
-    return {b with spanSites := sites, declarations := b.declarations.push s!"  bool {flag} = false;"}
   | .version v =>
     let gate := label (versionGate v e.proc.code.size)
     let inside := fun pc => pc == v.header || v.region.contains pc
@@ -177,7 +170,7 @@ private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (clean
         | .named name args => (e.graph.findRecord? name).any fun r =>
             (r.fieldsAt args).any fun field => (field.ty matches .slots _)
         | _ => false) do continue
-    let guard ← e.instruction cleanups head e.proc.code[head]! mode b.spanSites[head]?
+    let guard ← e.instruction cleanups head e.proc.code[head]! mode none
     b := {b with gates := b.gates.insert (label head) (label head ++ "_lap_entry", (· == back))
                  rowGates := b.rowGates.insert head (guard ++ "\n")}
   return b
@@ -235,7 +228,7 @@ private def BlockPlan.block {e : Emitter} (b : BlockPlan e) (ins : Instr) (i nex
       let limit := e.arg key.limit
       pure (Statement.text s!"if ({index} < {limit}) {index} = {limit}; " ++ go key.finish)
     | .step .., some (.counterCycle (.jump target)) => pure (go target)
-    | _, _ => e.instruction b.cleanups i ins b.mode b.spanSites[i]?
+    | _, _ => e.instruction b.cleanups i ins b.mode none
   let mut scalar := match implementation with
     | some (.linearFold loop) => e.linearByteFold loop ++ "\n" ++ stmt
     | some (.countShifts loop) => e.countShifts loop

@@ -80,7 +80,7 @@ theorem inside (w f c ks) : C.Views.Program.inside w f c ks host = C.Views.Progr
 
 theorem advance (find w f ks) : C.Views.Program.advance find w f ks host = C.Views.Program.advance find w f ks := by
   simp only [C.Views.Program.advance,openSeeking,finishSeeking,openSpanCopy,openPrefix,openLanes,
-    openBatch,decideBranch,mark,opening,openMove,openRelocation,openScan,scan,openMap,Mapping.independent host,
+    openBatch,decideBranch,opening,openMove,openRelocation,openScan,scan,openMap,Mapping.independent host,
     openRectangle,openAffine,affine host,openPaint,startLoop,C.Views.Program.guarded,ordinary,step host,inside host]
 
 theorem runFrom (find n st) :

@@ -28,7 +28,7 @@ private theorem inline_op (a : Names) (form : Form) (required : List Test)
   cases required <;> simp [direct]
 
 private theorem positive (a : Names) (b : AccessBounds) :
-    (b.test? (Test.byteRoom.code a)).toList = (need b).map (Test.code a) := by
+    b.tests (Test.byteRoom.code a) = (need b).map (Test.code a) := by
   cases b <;> rfl
 
 private def extentText (a : Names) (l : ByteLayout) : Arg → Option String
@@ -69,7 +69,7 @@ theorem read_source (uses : Vive.C.Statement.Targets) (dst view : String)
     | some test => exact (absent _ (by rw [got]; rfl)).elim
 
 private theorem write_positive (a : Names) (b : AccessBounds) (fits : Bool) :
-    (b.test? (Test.byteRoom.code a)).toList ++ (if fits then [] else [Test.byteFits.code a]) =
+    b.tests (Test.byteRoom.code a) ++ (if fits then [] else [Test.byteFits.code a]) =
       (need b ++ byte fits).map (Test.code a) := by
   rw [List.map_append,positive]
   cases fits <;> rfl

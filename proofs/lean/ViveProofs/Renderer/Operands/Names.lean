@@ -13,7 +13,7 @@ open Vive.C.Scalar (CType)
 open Grammar.Lexical (Name Initial Subsequent)
 open Vive.Core.Native (Emitter)
 
-def stems := Places.stems ++ ["L","span_fit_"]
+def stems := Places.stems ++ ["L"]
 
 structure Valid (s : String) : Prop where
   name : Name s
@@ -56,7 +56,7 @@ private theorem number (stem : String) (i : Nat) (after : String) (h : stem ∈ 
 
 private theorem prefix_valid (allowed : stem ∈ stems) : Name stem ∧ ¬ ['_'] <+: stem.toList := by
   simp [stems,Places.stems] at allowed
-  rcases allowed with rfl|rfl|rfl|rfl|rfl|rfl <;> simp [Name,Initial,Subsequent,String.toList] <;> decide
+  rcases allowed with rfl|rfl|rfl|rfl|rfl <;> simp [Name,Initial,Subsequent,String.toList] <;> decide
 
 private theorem numbered_id (allowed : stem ∈ stems) (i : Nat) (tail : String) :
     identifier (stem ++ toString i ++ tail) := by

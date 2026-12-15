@@ -87,7 +87,7 @@ theorem Block.successor (run_ : b.eval vars s heap = some (.running u)) :
     cases Option.some.inj eq
     obtain ⟨next,bound⟩ := Compound.outcome ran
     exact ⟨next,.compound bound⟩
-  | seeking _ | prefixScan _ | spanCopy _ | lanes _ | scan _ | mapping _ | affine _ | rectangle _ | fill _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | call _ | tiled _ | counted _ | product _ | calculation _ => cases run_
+  | seeking _ | prefixScan _ | spanCopy _ | lanes _ | scan _ | mapping _ | affine _ | rectangle _ | fill _ | preheader _ | opening _ | increment _ | relocate _ | memmove _ | call _ | tiled _ | counted _ | product _ | calculation _ => cases run_
   | ret _ => cases run_
   | jump l => cases run_; exact ⟨.head _,.same⟩
   | window w y n =>

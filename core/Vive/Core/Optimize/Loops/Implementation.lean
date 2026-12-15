@@ -43,7 +43,6 @@ inductive Implementation (p : CheckedProc) (stored : StoredWord.Plan p) where
   deriving Inhabited
 
 def Implementation.kind : Implementation p stored → Kind
-  | .ordered (.shared ..) => .span
   | .ordered _ => .ordered
   | .lanes _ | .splitLanes _ | .callLanes .. => .lanes
   | .channels _ => .channels

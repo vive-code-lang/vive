@@ -359,10 +359,37 @@ uses 256 comparisons without nesting the C expression. The
 [reader](../Vive/C/Views/Seeking/Model.lean) follows each emitted decision
 before checking the skipped iterations.
 
-Before creating a second worker
-with a length check at entry, the [range planner](../Vive/Core/Range/Select.lean)
-looks for a check it can remove. The scan already checks its own
-window. Only other accesses can justify the extra worker.
+A natural byte loop checks its window on entry. For the ordered copy,
+`nativeBounds` cites [`GuardedAccess.stream_bound`](../Vive/Core/Native/GuardedBounds.lean).
+Retiring the `span` flag also removes its `GuardedAccess.shared_bound`
+entry from that report. The
+[range planner](../Vive/Core/Range/Select.lean) uses the same loop
+membership as the optimizer. It can keep a second byte worker for a
+cycle with multiple entries. For example, a
+[bounded copy](../bench/byte-ranges/scan.vive) can start at the store,
+bypassing the header. A bound at the worker entry can preserve the
+smaller loop even on that path. The
+[reverse copy](../tests/integration/typed_lanes/maps.vive) `copy_before_extent`
+also reads the source length to calculate each destination. When that
+source supplies the sole worker bound, the planner keeps one worker
+entry test and suppresses the equivalent local copy. The destination
+store still checks its own address. Several checks in a worker over
+owners or spans can also benefit from an entry bound.
+
+When the stop is an input, both profiles can share an ordered byte
+fill or a copy indexed by one byte cursor. A fixed parameter test
+or a locally computed stop keeps the ordinary size policy. The planner
+avoids copying a loop with calls and payload writes just to remove one
+check, including writes inside a helper. In Lean, pass the region
+effects to `Offer.ordered` and the resulting growth estimate to
+`Offer.callLanes?`. For the copy, the entry tests
+compare the stop with byte lengths. The size
+selector prefers any smaller schedule and charges the estimate against
+the growth budget. The [fill](../tests/integration/ordered_loops/transfers.vive)
+keeps its minimum trip count for the call to `memset`. The scalar
+copy retests its loop condition, so it needs no minimum even if the
+cost report gives a break-even estimate. A failed test takes the
+original loop and preserves the prefix written before refusal.
 
 For two byte views, [`text_equal`, `prefix_exit` and `observed`](../bench/optimizer/byte-equality/cases.vive)
 use ordinary indexed reads in a range or a checked `while` loop. The
@@ -668,7 +695,7 @@ test and the second copy of the lap.
 | Access | What establishes its bound |
 | --- | --- |
 | Ordinary or specialized worker | The [worker proof](../Vive/Core/Native/BoundsProof.lean) follows [retained inputs](../Vive/Core/Optimize/ReturnBounds/Frame.lean) through selection. [Incoming extents](../Vive/Core/Optimize/Loops/IncomingProof.lean) account for repeated arguments and subviews. [Direct calls](../Vive/Core/Native/CallBoundsProof.lean) establish specialized conditions from the caller's frame. [Provider inspection](../Vive/Core/Native/Bounds.lean) lists [per-exit promises](../Vive/Core/Optimize/ReturnBoundsProof.lean), including any the linked provider must uphold. |
-| Guarded copy or shared scalar body | The [guarded proof](../Vive/Core/Native/GuardedBounds.lean) follows the tested extent and actual path. Outside edges to a shared body must refresh its guard. A [helper](../Vive/Core/Optimize/Elision/StreamCalls.lean) may write the payload if the descriptor survives on continuing edges. If the same slot goes to two parameters, both must preserve it on that exit. A window at either position prevents this exemption. For ordered streams the wrapping cursor must match the source index on every iteration. |
+| Guarded copy | The [guarded proof](../Vive/Core/Native/GuardedBounds.lean) follows the tested extent and actual path. An external entry recomputes the guard. A [helper](../Vive/Core/Optimize/Elision/StreamCalls.lean) may write the payload if the descriptor survives on continuing edges. If the same slot goes to two parameters, both must preserve it on that exit. A window at either position prevents this exemption. For ordered streams the wrapping cursor must match the source index on every iteration. |
 | Affine nest or packed transpose | The [point checker](../Vive/Core/Optimize/Loops/Affine/Point.lean) and renderer share the instruction and counter order. The [proof](../Vive/Core/Optimize/Loops/Affine/PointProof.lean) covers packed transfers and scalar fringes inside the tested rectangle. |
 | Rows in byte views | The [row planner](../Vive/Core/Optimize/Loops/Lanes/Pitched.lean) recognizes each stream's fixed origin and signed pitch. The preflight fits the complete rows in each view. Overlapping views need equal pitches and compatible windows in the first row. For ordinary and paired cells, [the bounds proofs](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) establish capacity and same-row separation from the tested windows. They rely on the planner recognizing the source addresses and the native code carrying out the test. The native compiler chooses how many cells to group and interleave. The loop retains row order. A short or conflicting window falls back to the original checked path and preserves earlier writes. |
 | Hash directory | The [geometry check](../Vive/Core/Native/StorageBounds.lean) proves directory reads fit. A [successful cell borrow](../Vive/Core/Optimize/Loops/Storage/CarryProof.lean) can justify reading the next link ahead of a comparison. The linked cell itself keeps capacity and occupancy checks because publication analysis has limited information about prior mutations. |
@@ -1736,7 +1763,7 @@ establishes equivalence for every pair of word operands.
 | Report names | Why the alternatives differ |
 | --- | --- |
 | `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. [Fitted accesses](../Vive/Core/Optimize/CountedAccess/Plan.lean) require a unit advance and stable limit. |
-| `ordered`, `span` | An [ordered copy](../Vive/Core/Optimize/Loops/Ordered.lean) can move invariant work or replace a whole transfer. A shared body uses an entry flag at the original accesses. |
+| `ordered` | An [ordered copy](../Vive/Core/Optimize/Loops/Ordered.lean) can move invariant work or replace a whole transfer. Each copy checks its span on every external entry before omitting the corresponding checks. |
 | `predicate`, `byteRun`, `equalFields` | [Scan a prefix](../Vive/Core/Optimize/ByteScan.lean) while preserving the rejection edge and cursor position. Paired-field equality also reads a second view. |
 | `copy`, `move`, `repeatStore` | Preserve a bounded copy's partial prefix, prove the direction of an overlapping move, or prove a repeated value fits its layout. |
 | `lanes`, `channels`, `finiteFma` | Group independent operations, carry state between samples of each channel, or use a guarded FMA worker. |
@@ -1763,9 +1790,9 @@ place. When the only proposed change is to carry linear recurrences for
 at most two known visits, the native compiler sees the original arithmetic
 and can fold the two values.
 
-Remove `history` rows named `short`, `structured` or `strip` from saved profiles.
+Remove `history` rows named `short`, `structured`, `span` or `strip` from saved profiles.
 The [profile reader](../Vive/Compiler/LoopProfile.lean) rejects these
-names. Scalar code needs no history. For an old `strip` site, collect fresh
+names. Scalar code needs no history. For an old `strip` or `span` site, collect fresh
 counts for `ordered` because its guard admits different inputs. If a snapshot
 embeds the old profile, set `VIVE_LOOP_PROFILE` to the revised file when
 reading the snapshot.
@@ -1945,7 +1972,10 @@ The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
 the work of a partial group according to the schedule. A direct map
 can save a bounds check per remaining element. A short bulk copy can
 have a fixed cost. When the original loop handles the last elements,
-the planner credits no savings there.
+the planner credits no savings there. It also declines to copy an
+ordered loop with a call and a store just to hoist a single check.
+For example, the inner pixel loop in a column conversion keeps one
+copy of its helper call.
 
 If a fixed input selects a loop that calls a helper on varying data,
 the planner leaves the checks inside the loop when the new streams

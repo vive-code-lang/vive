@@ -56,4 +56,18 @@ theorem measured (ok : valid f pc n) : ∃ k, C.Views.Preheader.count standard (
       exact ⟨some v,by simp [active,val]⟩
     · exact ⟨none,by rw [if_neg active]⟩
 
+include typed cur in
+/-- The C branch tests only the emitted conditions. Reading the
+    distance from its successor cannot affect either edge. -/
+theorem direct_choose (ready : valid f pc (.inline hi lo)) :
+    (Dispatch.direct terms hi lo dst).choose (C.Views.lookup f.worker.vars cs) =
+      (every (test (context f cs none)) terms).map (fun b => if b then dst.yes else dst.no) := by
+  obtain ⟨k,defined⟩ := measured typed cur ready
+  obtain ⟨w,distance,_⟩ := Option.map_eq_some.mp defined
+  unfold Dispatch.choose Guard.eval Dispatch.direct
+  dsimp only [context] at *
+  cases e : every (test (local_ (C.Views.lookup f.worker.vars cs) none)) terms with
+  | none => simp [e]
+  | some b => cases b <;> simp [e,C.Views.Preheader.count,distance,every]
+
 end ViveProofs.Renderer.Views.Preheader

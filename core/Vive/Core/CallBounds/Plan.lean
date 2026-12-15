@@ -74,18 +74,20 @@ structure Worker where
   ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
   callers : List (String × Nat) := []
+  info : Loops.Info proc := Loops.discover proc
 
 private def planWorker (p : Checked) (proc : CheckedProc) (calls : List (Call p proc.decl.name)) : Worker := Id.run do
-  if proc.decl.nativeLeaf.isSome then return ⟨proc,{},none,[]⟩
-  let ranges := Range.select proc
-  let base : Worker := ⟨proc,ranges,none,[]⟩
+  let info := Loops.discover proc
+  if proc.decl.nativeLeaf.isSome then return {proc, info, ranges := {}}
+  let ranges := Range.select proc info
+  let base : Worker := {proc, ranges, info}
   if calls.isEmpty then return base
   let some full := Conserved.select proc ranges | return base
   let sites := calls.filterMap fun c =>
     if (certify p c.caller c.arity c.pc c.args c.cut full.config ranges.guards).isSome then
       some (c.caller.decl.name,c.pc) else none
   if sites.isEmpty then return base
-  return ⟨proc,ranges,some full,sites⟩
+  return {base with stores := some full, callers := sites}
 
 def plan (p : Checked) : List Worker :=
   let calls := clampedCalls p
@@ -98,16 +100,15 @@ def Authorized (p : Checked) (w : Worker) (name : String) (pc : Nat) :=
     caller.code[pc]? = some (.step (.call w.proc.decl.name types args []) yes no) ∧
     w.stores = some full ∧ Nonempty (Site p caller pc args full.config w.ranges.guards)
 
+private def Worker.discovered (w : Worker) := w.info = Loops.discover w.proc
+
 private theorem issued (p : Checked) (proc : CheckedProc) (calls : List (Call p proc.decl.name)) :
     let w := planWorker p proc calls
-    w.proc = proc ∧ ∀ name pc, (name,pc) ∈ w.callers → Authorized p w name pc := by
+    w.proc = proc ∧ w.discovered ∧ ∀ name pc, (name,pc) ∈ w.callers → Authorized p w name pc := by
   unfold planWorker
   dsimp only [Id.run,bind,pure,Id.instMonad]
-  split <;> try simp
-  split <;> try simp
-  split <;> try (solve | simp)
-  split <;> try (solve | simp)
-  refine ⟨rfl,?_⟩
+  iterate 4 split <;> try (solve | simp [Worker.discovered])
+  refine ⟨rfl,rfl,?_⟩
   intro name pc member
   obtain ⟨c,_,hit⟩ := List.mem_filterMap.mp member
   split at hit <;> try contradiction
@@ -125,7 +126,11 @@ theorem planned (member : w ∈ plan p) :
     w.proc ∈ p.procs ∧ ∀ name pc, (name,pc) ∈ w.callers → Authorized p w name pc := by
   obtain ⟨proc,mem,rfl⟩ := List.mem_map.mp member
   have h := issued p proc ((clampedCalls p).getD proc.decl.name [])
-  exact ⟨h.1.symm ▸ mem,h.2⟩
+  exact ⟨h.1.symm ▸ mem,h.2.2⟩
+
+theorem topology (member : w ∈ plan p) : w.info = Loops.discover w.proc := by
+  obtain ⟨_,_,rfl⟩ := List.mem_map.mp member
+  exact (issued ..).2.1
 
 theorem determined (l : x ∈ plan p) (r : y ∈ plan p) (same : x.proc = y.proc) : x = y := by
   obtain ⟨a,_,rfl⟩ := List.mem_map.mp l

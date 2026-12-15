@@ -92,14 +92,29 @@ run_cmd
   let base64 ← Vive.Compiler.load "../../core/std/base64.vive"
   discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) base64 "base64_encode_four")
 
-  -- The range version tests stop <= length once. Each loop
-  -- iteration loads start and then chases the byte it just read.
+  -- The first load overwrites its index. The second load must
+  -- check the byte it just read even when the loop limit fits.
   let loops ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"
   let chase ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) loops "chase_range")
-  let defs := chase.product.unit.definitions.map (·.replace "if (a2 <= a0.len) return" "if ((*a1) <= a0.len) return")
+  let defs := chase.product.unit.definitions.map (·.replace "L4: if (!((*a1) < a0.len))" "L4: if (!(a2 < a0.len))")
   let altered := {chase.product.unit with definitions := defs}
   if (Native.ViewC.Group.readGroup chase.graph "chase_range" chase.header.wrapper.target altered).isOk then
-    throwError "accepted a range version with a different loop limit"
+    throwError "accepted the loop limit as a bound on a loaded index"
+
+  -- The inner copy needs the source extent on every entry and
+  -- must use the same limit in its literal and ordinary tests.
+  let maps ← IO.ofExcept (Vive.Compiler.fromSource "pub fn copy(src:bytes, edit dst:mutbytes, n:word)
+  for _ in ..3
+    for i in ..n
+      dst[dst.len -% (i +% 1)] = src[i]
+")
+  let name := "copy"
+  for speed in [false,true] do
+    let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) maps name (profile := some speed))
+    for (test_,wrong) in [("a2 <= a0.len", "a2 <= a1.len"), ("a2 == UINT64_C(2) ?", "a2 == UINT64_C(3) ?")] do
+      let defs := a.product.unit.definitions.map (·.replace test_ wrong)
+      if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target {a.product.unit with definitions := defs}).isOk then
+        throwError "accepted the wrong bound {wrong}"
 
   -- The adjacent slices reach the fused copy through a nested call.
   let copy ← Vive.Compiler.load "../../core/bench/byte-copy/copy.vive"
@@ -202,12 +217,13 @@ end")
   -- An unsuccessful fast-path guard resumes the original stores.
   let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"
   let cfg := request false
-  let fill ← IO.ofExcept (ViveProofs.Renderer.Views.inspect cfg fills "fill" (profile:=some true))
-  let wrong := fill.product.unit.definitions.map fun text =>
-    (text.replace "if (a3 <= UINT8_MAX) {" "if (UINT64_C(0) <= UINT8_MAX) {").replace "(int)a3, bytes" "(int)UINT64_C(0), bytes"
-  let changed := {fill.product.unit with definitions := wrong}
-  if (Native.ViewC.Group.readGroup fill.graph "fill" fill.header.wrapper.target changed).isOk then
-    throwError "accepted a bulk fill whose byte differs from the ordinary store"
+  for speed in [false,true] do
+    let fill ← IO.ofExcept (ViveProofs.Renderer.Views.inspect cfg fills "fill" (profile:=some speed))
+    let wrong := fill.product.unit.definitions.map fun text =>
+      (text.replace "if (a3 <= UINT8_MAX) {" "if (UINT64_C(0) <= UINT8_MAX) {").replace "(int)a3, bytes" "(int)UINT64_C(0), bytes"
+    let changed := {fill.product.unit with definitions := wrong}
+    if (Native.ViewC.Group.readGroup fill.graph "fill" fill.header.wrapper.target changed).isOk then
+      throwError "accepted a bulk fill whose byte differs from the ordinary store"
 
   -- The range binding in the unary writer jumps to the store.
   -- Clearing its middle bytes must preserve both partial bytes.

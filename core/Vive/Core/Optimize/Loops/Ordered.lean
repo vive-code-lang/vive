@@ -154,27 +154,7 @@ def Plan.validated? (plan : Plan p) (defs : Thunk (Definitions p)) : Option (Pla
     let accepted := candidates.filter (·.validates defs.get)
     guard (!accepted.isEmpty)
     return .counted r accepted
-  | .shared _ c =>
-    guard (c.toApproved.validates defs.get)
-    return plan
   | _ => return plan
-
-/-- An entry preflight can remove checks while retaining the original loop
-    body. Keeping one call site lets the native compiler inline the same
-    helper on fitted and short inputs. All external entries refresh the fit. -/
-def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
-  let .counted r #[c] := plan | none
-  guard (c.trip.step.natAbs == 1 && c.bulk.isNone && c.motion.items.isEmpty && c.arithmetic.tests.isEmpty && c.arithmetic.facts.isEmpty)
-  guard (r.entries.all (·.target == r.header) &&
-    r.members.any fun pc => p.code[pc]! matches .step (.call ..) ..)
-  guard (!c.spans.isEmpty && c.spans.all fun s =>
-    s.scale == 1 && s.offset == 0 &&
-      (Optimizer.Access.atInstr p.code[s.pc]!).any (·.index == s.base))
-  let inside := members r
-  if safe : Optimizer.Elision.Stream.SingleEntry p r.header inside ∧
-      c.spans.toList.all (fun s => inside.contains s.pc) then
-    return .shared r ⟨individual p r c.toCounted c.requires c.projection c.contiguous c.literals,safe.1,safe.2⟩
-  none
 
 private def counted? (p : CheckedProc) (r : Region) (defs : Definitions p) (proved : Nat → Bool)
     (ranges : Thunk SSA.WordFacts.Context) (plain : Thunk Motion.Plan) (f : Facts p) : Option Counted := do

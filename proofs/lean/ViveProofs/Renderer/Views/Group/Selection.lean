@@ -41,9 +41,8 @@ def Offered (f : Member p texts) (s : Slots) (l : String) : C.Views.Block → Pr
   | _ => True
 
 theorem Offered.ordinals (ok : Offered f s l b) (cur : Current im notes policy scope m f start pc s cs loc mode)
-    (fetch : f.worker.fetch loc = some b) (edge : l ∈ b.targets) (ordinary : Hoisted.skips b) : Renderer.Views.Ordinal.Tracking f.proc f.worker policy l pc s cs := by
-  refine ⟨?_,Hoisted.Running.absent fetch edge ordinary⟩
-  refine cur.ordinals.counted.choose cur.live cur.frameWidth fetch edge (by intro o eq; cases eq; cases ok) ?_
+    (fetch : f.worker.fetch loc = some b) (edge : l ∈ b.targets) : Renderer.Views.Ordinal.Running f.proc f.worker policy l pc s cs := by
+  refine cur.ordinals.choose cur.live cur.frameWidth fetch edge (by intro o eq; cases eq; cases ok) ?_
   intro r eq pick
   subst b
   exact ok r rfl pick
@@ -55,7 +54,7 @@ theorem Current.selected (cur : Current im notes policy scope m f start pc s c l
   {cur with
     live := here
     pins := Loans.stay fetch edge cur.pins
-    ordinals := ok.ordinals cur fetch edge (by cases choice <;> rfl)
+    ordinals := ok.ordinals cur fetch edge
     memos := cur.retain fetch edge (by cases choice <;> rfl)}
 
 private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)

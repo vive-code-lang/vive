@@ -273,7 +273,6 @@ private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimiz
 def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (plan : Ordered.Plan e.proc) (minimum := 0) : Result Statement :=
   match plan with
-  | .shared region c => pure (preflight (operands e) c (GuardedAccess.spanFlag region.header) minimum)
   | .motion region scratch => emitMotion e cleanup mode region scratch
   | .objects _ transfer _ =>
     pure <| transferObjects (operands e) transfer fun dst =>

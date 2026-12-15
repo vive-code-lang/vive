@@ -48,6 +48,9 @@ def available (w : Optimizer.Procedure) (mode : Optimizer.Body) (banked : Bool)
     (o : Offer w.proc w.storedWords) : Bool :=
   match o.implementation with
   | .fitted l => !l.windows.isEmpty || l.rows.isSome || l.fields.any fun f => !w.inBounds f.pc mode
+  -- A worker gate covering the same bytes already supplies both paths.
+  | .ordered plan@(.counted _ #[c]) =>
+    !banked && (w.ranges.guarded.isEmpty || !plan.byteTest || c.spans.any fun s => !w.inBounds s.pc .guarded)
   | .ordered _ | .affine _ | .lanes _ | .splitLanes _ | .callLanes .. | .channels _ => !banked
   | _ => true
 

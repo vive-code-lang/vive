@@ -8,42 +8,34 @@ open Vive.Core
 
 open Native (AccessBounds)
 
-def granted (v : Inputs) : AccessBounds → Bool
-  | .checked => false
-  | .proved => true
-  | .preflight flag => v.flags flag
-
 /-- The dispatch or loop facts justify each active omitted check. -/
 def BoundsOK (v : Inputs) (bounds : AccessBounds) (l : ByteLayout) :=
-  granted v bounds = true → Room v l
+  bounds = .proved → Room v l
 
-theorem checked (v : Inputs) (l : ByteLayout) : BoundsOK v .checked l := by simp [BoundsOK,granted]
+theorem checked (v : Inputs) (l : ByteLayout) : BoundsOK v .checked l := by simp [BoundsOK]
 
 def FitsOK (v : Inputs) (fits : Bool) (l : ByteLayout) := fits = true → v.value ≤ l.maxValue
 
 def need : AccessBounds → List Test
   | .checked => [.byteRoom]
   | .proved => []
-  | .preflight name => [.either name .byteRoom]
 
 def refusal (t : Test) : AccessBounds → List Test
   | .checked => [t]
   | .proved => []
-  | .preflight name => [.unlessFlag name t]
 
 def byte (fits : Bool) : List Test := if fits then [] else [.byteFits]
 def size (l : ByteLayout) (fits : Bool) : List Test :=
   if fits || l.bytes == 8 then [] else [.exceeds l.maxValue]
 
 private theorem need_iff (b : AccessBounds) (v : Inputs) :
-    (need b).all (Test.eval v) = true ↔ granted v b = true ∨ Room v .u8 := by
+    (need b).all (Test.eval v) = true ↔ b = .proved ∨ Room v .u8 := by
   rw [←byte_room]
-  cases b <;> simp [need,granted,Test.eval]
+  cases b <;> simp [need,Test.eval]
 
 private theorem refuse_iff (b : AccessBounds) (v : Inputs) (t : Test) :
-    (refusal t b).any (Test.eval v) = false ↔ granted v b = true ∨ t.eval v = false := by
-  cases b <;> simp [refusal,granted,Test.eval]
-  case preflight flag => cases v.flags flag <;> simp
+    (refusal t b).any (Test.eval v) = false ↔ b = .proved ∨ t.eval v = false := by
+  cases b <;> simp [refusal,Test.eval]
 
 theorem need_room (ok : BoundsOK v b .u8) :
     (need b).all (Test.eval v) = true ↔ Room v .u8 := by

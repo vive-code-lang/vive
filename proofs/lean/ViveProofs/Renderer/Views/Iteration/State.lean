@@ -18,7 +18,7 @@ theorem updated (words : f.wordSuffix) (retains : Motion.Retains f.worker.vars c
     (memos : Motion.Recorded f.motion.plan f.worker dst cs)
     (seen : Trace p root notes policy f.proc start j s)
     (pins : Loans.Pinned f.worker dst cs)
-    (ordinal : Renderer.Views.Ordinal.Tracking f.proc f.worker policy dst j s out) :
+    (ordinal : Renderer.Views.Ordinal.Running f.proc f.worker policy dst j s out) :
     Current im notes policy scope m f start j s out dst mode := by
   have kept : Motion.Recorded f.motion.plan f.worker dst out := by
     apply Renderer.Motion.moved _ memos

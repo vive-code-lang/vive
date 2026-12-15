@@ -92,7 +92,7 @@ theorem positioned (hit : f.position plan pc loc op) : Positioned s op := by
   rcases Bool.or_eq_true_iff.mp hit with hit | h
   rotate_left
   · intro i idx width v x addr seen read
-    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,bound⟩ := cur.ordinals.counted.reached cur.live h addr read
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,bound⟩ := cur.ordinals.reached cur.live h addr read
     simpa [(byteStorage seen).extent] using bound
   rcases Bool.or_eq_true_iff.mp hit with h | h
   · obtain ⟨_,saved⟩ := arrival (grant := Staged p) stack (fun _ _ _ _ h => h)

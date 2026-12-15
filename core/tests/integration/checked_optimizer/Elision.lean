@@ -265,23 +265,6 @@ end"
     return
   throw (IO.userError "lost a stream across a payload write")
 
-private def reentry : IO Unit := do
-  let g ← Vive.Compiler.load "tests/integration/ordered_loops/transfers.vive"
-  let pr ← IO.ofExcept (run g "shared_spans")
-  let some w := pr.procedures.find? (·.proc.decl.name == "shared_spans") | throw (IO.userError "missing loop")
-  for o in w.loops.offers do
-    let .ordered (.shared r c) := o.implementation | continue
-    -- Bypass the preflight on the next outer lap after resetting the cursor.
-    let code := w.proc.code.mapIdx fun pc ins => match ins with
-      | .step op yes no =>
-        if yes == r.header && !r.contains pc then .step op c.trip.body no else ins
-      | _ => ins
-    let q := w.proc.withCode code
-    let some valid := c.toCounted.approve? q r | throw (IO.userError "changed the inner recurrence")
-    check (Loops.Ordered.Plan.counted r #[valid]).sharedSpan?.isNone "retained a stale preflight flag"
-    return
-  throw (IO.userError "no shared span")
-
 private def provider : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource "
 extern c proc observe = audit_index in i:word ok = err =
@@ -386,7 +369,6 @@ def BoundsTests.elision : IO Unit := do
   selectedBytes
   narrowStores
   independentEdits
-  reentry
   fixedStride
   loopCall
   specializedCall

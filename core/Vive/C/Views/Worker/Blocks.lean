@@ -3,7 +3,7 @@ import Vive.C.Scalar.Syntax
 import Vive.Identifier
 import Vive.Core.RowWindows
 import Vive.C.Views.Comparison
-import Vive.C.Views.Hoisted.Model
+import Vive.C.Views.Preheader.Parser
 import Vive.C.Views.Iteration.Cells
 import Vive.C.Views.Lanes.Syntax
 import Vive.C.Views.Mapping.Syntax
@@ -39,7 +39,6 @@ inductive Block where
   | fill (p : Paint.Plan)
   | counted (t : Counted.Loop)
   | tiled (s : Tiling.Strip)
-  | mark (t : Hoisted.Set)
   | opening (o : Iteration.Opening)
   | increment (i : Iteration.Increment)
   | preheader (p : Preheader.Dispatch)
@@ -120,26 +119,8 @@ def arrange (w : Worker) :=
   let locals := if budget = 0 then w.locals else (positioned w.params.length budget w.locals).getD w.locals
   {w with locals}
 
-private def names (w : Worker) := w.blocks.filterMap fun
-  | (_,Block.mark p) => some p.name
-  | _ => none
-
-abbrev declared (w : Worker) (flags : List String) :=
-  flags.Nodup ∧ (∀ f ∈ flags, f ∉ w.vars.map Variable.name) ∧ names w ⊆ flags
-
-private def bindFlag (flags : List String) : Block → Block
-  | .mark p => .mark {p with slot := flags.idxOf p.name}
-  | .byte check t => .byte (check.map (Hoisted.bind flags)) t
-  | .packed t => .packed {t with refusal := t.refusal.map (fun (e,l) => (Hoisted.bind flags e,l))}
-  | b => b
-
-private def bindFlags (w : Worker) :=
-  let xs := names w
-  let blocks := if xs.isEmpty then w.blocks else w.blocks.map fun (l,b) => (l,bindFlag xs b)
-  {w with blocks}
-
 def proposals (w : Worker) : Worker :=
-  let w := bindFlags (arrange w)
+  let w := arrange w
   let tags := Thunk.mk fun _ => w.blocks.filterMap fun (_,b) =>
     match b with | .compound t => t.tagUse | _ => none
   let base := w.blocks.map fun (l,b) => match b with
@@ -229,7 +210,7 @@ def Numeric.form : Block → Option Floating.Fragment
 
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
-  | .seeking _ | .prefixScan _ | .spanCopy _ | .lanes _ | .scan _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .seeking _ | .prefixScan _ | .spanCopy _ | .lanes _ | .scan _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .preheader _ | .opening _ | .increment _ | .relocate _ | .memmove _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .compound t =>

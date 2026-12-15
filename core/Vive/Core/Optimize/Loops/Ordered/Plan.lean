@@ -89,22 +89,30 @@ instance : CoeOut (Approved p r) Counted := ⟨Approved.toCounted⟩
 def Approved.supported (c : Approved p r) (local_ : Thunk CallFrame.Plan) :=
   c.requires.all fun k => local_.get.contains k
 
-structure Shared (p : CheckedProc) (r : Region) extends Approved p r where
-  single : Optimizer.Elision.Stream.SingleEntry p r.header (members r)
-  covered : spans.toList.all (fun s => (members r).contains s.pc)
-
-instance : CoeOut (Shared p r) (Approved p r) := ⟨Shared.toApproved⟩
-
 inductive Plan (p : CheckedProc) where
   | elements (region : Region) (map : Elements)
   | objects (region : Region) (transfer : ObjectTransfer) (accepted : objectTransfer? p region.header = some transfer)
   | counted (region : Region) (variants : Array (Approved p region))
-  | shared (region : Region) (preflight : Shared p region)
   | motion (region : Region) (scratch : Motion.Plan)
   deriving Inhabited
 
 def Plan.region : Plan p → Region
-  | .objects r _ _ | .elements r _ | .counted r _ | .motion r _ | .shared r _ => r
+  | .objects r _ _ | .elements r _ | .counted r _ | .motion r _ => r
+
+def Plan.byteFill? (plan : Plan p) : Option Span := do
+  let .counted _ #[c] := plan | none
+  let some {transfer := .fill (.byte _), destination := .view s, remainder := .done, ..} := c.bulk | none
+  guard (s.width == 1 && s.step == 1)
+  return s
+
+/-- The guarded copy keeps its scalar trip test. Each capacity test
+    compares the limit with a byte length, so it needs no lap count. -/
+def Plan.byteTest : Plan p → Bool
+  | .counted _ #[c] => c.bulk.isNone && c.guards.isEmpty && c.motion.items.isEmpty &&
+      c.fields.inputs.isEmpty && !c.arithmetic.bounded && c.fit.separate.isEmpty &&
+      c.spans.all (counterCell c.trip.counter) &&
+      !c.fit.windows.isEmpty && c.fit.windows.all fun w => w.fixed == 0 && w.rate == 1
+  | _ => false
 
 def allAccesses (p : CheckedProc) (region : Region) (covered : Nat → Bool) : Bool :=
   region.members.all fun pc => (Optimizer.Access.atInstr p.code[pc]!).isNone || covered pc

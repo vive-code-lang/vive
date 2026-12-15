@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Order
-import Vive.Core.Native.ViewC.Hoisted.Access
+import Vive.Core.Native.ViewC.Iteration.Selection
 
 /-! Dispatch at a source instruction. Each target must supply a checked
     statement for that same instruction at its physical label. -/
@@ -14,8 +14,6 @@ inductive DispatchAt (root : String) (f : Member p texts) (pc : Nat)
   | prepared (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
       (arity : f.wordSuffix) (label : C.Views.Control.Attached f.worker x.target pc)
       (step : at_ x.target)
-  | marked (fetch : f.worker.fetch loc = some (.mark o)) (ready : Hoisted.Ready f pc o)
-      (here : C.Views.Control.Attached f.worker o.target pc) (actual : at_ o.target)
   | opening (fetch : f.worker.fetch loc = some (.opening o))
       (ready : Iteration.Ready f pc o)
       (yes : C.Views.Control.Attached f.worker o.gate.yes pc) (no : C.Views.Control.Attached f.worker o.gate.no pc)
@@ -38,11 +36,6 @@ def dispatchAt (cfg : Fields p root) (projected : Bool) (f : Member p texts)
     if ok : f.wordSuffix ∧ C.Views.Control.Attached f.worker x.target pc then
       return ⟨.prepared fetch ok.1 ok.2 (← atTarget x.target).down⟩
     throw s!"{f.key.1}:{pc}: different motion frame or label"
-  | .mark o =>
-    let some h := Hoisted.ready? f pc o | throw s!"{f.key.1}:{pc}: unproved flag operands"
-    if ok : C.Views.Control.Attached f.worker o.target pc then
-      return ⟨.marked fetch h.down ok (← atTarget o.target).down⟩
-    throw s!"{f.key.1}:{pc}: different flag target"
   | .opening o =>
     let some valid := Iteration.ready? f pc o | throw s!"{f.key.1}:{pc}: unproved iteration operands"
     branches "iteration" o.gate.yes o.gate.no (.opening (at_ := label) fetch valid.down)

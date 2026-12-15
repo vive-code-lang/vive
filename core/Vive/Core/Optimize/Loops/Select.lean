@@ -15,10 +15,18 @@ private def Score.plus (a b : Score) : Score :=
 private def Score.better (a b : Score) : Bool :=
   a.primary > b.primary || (a.primary == b.primary && a.secondary > b.secondary)
 
-private def Quote.rank (q : Quote) (goal : Goal) : Score :=
+private def Quote.rank (q : Quote) (goal : Goal) (o : Offer p stored) : Score :=
   match goal with
   | .speed => ⟨q.score, -(q.growthBytes + q.setup + q.recovery)⟩
-  | .size => ⟨-q.growthBytes, q.score⟩
+  | .size =>
+    -- Share simple byte preflights between profiles. Charge the full
+    -- growth against the budget and prefer any smaller implementation.
+    let shared : Bool := match o.implementation with
+      | .ordered plan@(.counted _ #[c]) =>
+        let input := match c.trip.limit with | .reg k => (p.decl.args[k]?).any (·.live) | _ => false
+        input && c.guards.isEmpty && (plan.byteTest || plan.byteFill?.isSome)
+      | _ => false
+    ⟨if shared then 0 else -q.growthBytes, q.score⟩
 
 private structure Interval where
   offer : Nat
@@ -110,7 +118,7 @@ def Selector.choose (s : Selector p stored) (goal : Goal)
     let o := offers[i]
     let quote := quotes[i]!
     let growth := if includeData then quote.growthBytes else quote.growthBytes - o.cost.constantBytes
-    let score := quote.rank goal
+    let score := quote.rank goal o
     if !available o then reasons := reasons.set! i .unavailable
     else if !score.better {} then reasons := reasons.set! i .cost
     else if growth > (budget : Int) then reasons := reasons.set! i .budget

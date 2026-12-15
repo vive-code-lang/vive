@@ -8,25 +8,16 @@ namespace Vive.Core.Native
 
 open Vive.C (Statement go)
 
-/-- A span preflight proves the address on the fitted path through the
-    original loop. Value-width checks are independent of this proof. -/
+/-- A fitted address can omit its bound. Value-width checks are independent. -/
 inductive AccessBounds where
   | checked
   | proved
-  | preflight (flag : String)
 
-def AccessBounds.of (proved : Bool) (flag : Option String) : AccessBounds :=
-  if proved then .proved else flag.elim .checked .preflight
+def AccessBounds.of (proved : Bool) : AccessBounds := if proved then .proved else .checked
 
-def AccessBounds.test? : AccessBounds → String → Option String
-  | .checked, test => some test
-  | .proved, _ => none
-  | .preflight flag, test => some ("(" ++ flag ++ " || " ++ test ++ ")")
-
-private def AccessBounds.short : AccessBounds → String → List String
+def AccessBounds.tests : AccessBounds → String → List String
   | .checked, test => [test]
   | .proved, _ => []
-  | .preflight flag, test => ["(!" ++ flag ++ " && (" ++ test ++ "))"]
 
 namespace ByteAccess
 
@@ -54,11 +45,11 @@ private def completed (test : List String) (code : String) (yes no : Nat) : Stat
 def read (dst view : String) (i : Index) (f : BitDemand.Footprint) (octets : Bool) (yes no : Nat) : Statement := Id.run do
   let layout := f.logical
   if !octets && layout == .u8 then
-    let tests := (i.bounds.test? (i.expression ++ " < " ++ view ++ ".len")).toList
+    let tests := i.bounds.tests (i.expression ++ " < " ++ view ++ ".len")
     return completed tests (dst ++ " = " ++ view ++ ".data[" ++ i.expression ++ "];") yes no
   let address := if octets then "((const uint8_t *)" ++ view ++ ".data + offset)" else view ++ ".data + offset"
   let some short := short? view layout i | return go no
-  let guard := (i.bounds.short short).map fun (test : String) => ("  if (" ++ test ++ ") ") ++ go no
+  let guard := (i.bounds.tests short).map fun (test : String) => ("  if (" ++ test ++ ") ") ++ go no
   let address := if f.offset == 0 then address else s!"({address}) + {f.offset}"
   let value := if f.shift == 0 then "value" else s!"(value << {f.shift})"
   return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ i.expression ++ ";"] : List Statement) ++
@@ -66,11 +57,11 @@ def read (dst view : String) (i : Index) (f : BitDemand.Footprint) (octets : Boo
 
 def write (view : String) (i : Index) (layout : ByteLayout) (value : String) (fits : Bool) (yes no : Nat) : Statement := Id.run do
   if layout == .u8 then
-    let tests := (i.bounds.test? (i.expression ++ " < " ++ view ++ ".len")).toList ++
+    let tests := i.bounds.tests (i.expression ++ " < " ++ view ++ ".len") ++
       (if fits then [] else [value ++ " <= UINT8_MAX"])
     return completed tests (view ++ ".data[" ++ i.expression ++ "] = (uint8_t)" ++ value ++ ";") yes no
   let some short := short? view layout i | return go no
-  let tests := i.bounds.short short ++ (if fits then [] else (oversizedElement layout).toList)
+  let tests := i.bounds.tests short ++ (if fits then [] else (oversizedElement layout).toList)
   let guards := if tests.isEmpty then [] else ["  if (" ++ String.intercalate " || " tests ++ ") " ++ go no]
   return Statement.join "\n" <| (["{", "  const uint64_t offset = " ++ i.expression ++ ";",
     "  const uint64_t value = " ++ value ++ ";"] : List Statement) ++ guards ++

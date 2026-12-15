@@ -22,7 +22,6 @@ structure Operands where
 inductive Bounds where
   | omitted
   | checked
-  | preflight (name : String)
   deriving Repr, DecidableEq
 
 structure Checks where
@@ -73,10 +72,7 @@ def Operands.fits (op : Operands) : Option Expr :=
   | .store val => some (.binary .le val (.literal .int 255))
 
 def extent (op : Operands) (test : Expr) : Option Bounds :=
-  if test = op.room then some .checked
-  else match test with
-    | .orElse (.load (.outer (.name flag))) room => if room = op.room then some (.preflight flag) else none
-    | _ => none
+  if test = op.room then some .checked else none
 
 /-- Match the scalar expression AST against the descriptor, index
     and stored value of the parsed assignment. -/

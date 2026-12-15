@@ -41,7 +41,7 @@ theorem open_ (ready : ViewC.Iteration.Ready f pc o) (fetch : f.worker.fetch loc
     refine ⟨o.gate.no,cs,by simp [Opening.pick,run_],.inr rfl,
       updated cur width (.refl cur.storage.physical) fallback no (cur.retain fetch edge rfl) cur.trace
         (Loans.stay fetch edge cur.pins)
-        ⟨activated cur.live cur.frameWidth fetch edge ?_,Hoisted.Running.absent fetch edge rfl⟩⟩
+        (activated cur.live cur.frameWidth fetch edge ?_)⟩
     intro r same _ eq
     exact (r.separate (eq.symm.trans (congrArg (·.no) same.symm))).elim
   | some k =>
@@ -52,7 +52,7 @@ theorem open_ (ready : ViewC.Iteration.Ready f pc o) (fetch : f.worker.fetch loc
     refine ⟨o.gate.yes,out,by simp [Opening.pick,run_,C.Views.Iteration.initial,init,out,frame],.inl rfl,
       updated cur width retain.1 first_ yes (cur.retain fetch edge rfl) cur.trace
         (Loans.stay fetch edge cur.pins)
-        ⟨activated cur.live cur.frameWidth fetch edge ?_,Hoisted.Running.absent fetch edge rfl⟩⟩
+        (activated cur.live cur.frameWidth fetch edge ?_)⟩
     intro r same vals _
     have decl : Declared f.worker.vars o.locals r.lanes := by simpa [vals] using r.declared
     have expr := initial typed cur decl available
