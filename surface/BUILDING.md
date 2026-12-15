@@ -627,6 +627,8 @@ A caller’s protected column can supply a label even inside another
 row. If a helper receives the label as `key`, check `constants`
 for `Fees::{key}` and `Toll_{key}::Rate`. For `sizeof<Bytes_{key}>()`,
 look for the matching types in the inventory.
+For `sizeof<{key}>()`, inspect the type
+where the name came from, even after another helper rebinds the input.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other

@@ -1060,6 +1060,41 @@ pub fn run() -> dst:word
             after = request('api', path='lib.vive', source=source)
             self.assertNotEqual(before['fingerprint'], after['fingerprint'])
 
+    def test_a_rebound_name_keeps_its_type_scope_and_the_helpers_catalog(self):
+        cells = """type Right = u8[64]
+codes Fees = Right=2
+fragment Apply(place dst,syntax key,n:word=word(Fees::{key}),m:word=sizeof<{key}>())
+  dst = n +% m
+pub fragment Relay(place dst,syntax item)
+  static for item in [Pick]
+    expand Apply(dst,item)
+"""
+        lib = """import cells (Relay)
+type Right = u8[4]
+pub fragment Read(place dst,syntax S=Second)
+  static for S in [Right]
+    expand Relay(dst,`S`)
+"""
+        call = """import lib (Read)
+pub fn run() -> dst:word
+  static for {`S`} in [Other]
+    expand Read(dst,{`S`})
+"""
+
+        def observe(source, helper):
+            files = {'cells.vive': helper}
+            report = request('api', path='lib.vive', source=source, files=files)
+            run = request('run', path='app.vive', source=call, entry='run', files={**files, 'lib.vive': source})
+            return run['observation']['result'], report['fingerprint']
+
+        value, review = observe(lib, cells)
+        self.assertEqual(value, 6)
+        self.assertEqual(observe(lib, cells.replace('[64]', '[65]')), (value, review))
+        for outer, inner in [(lib.replace('[4]', '[5]'), cells), (lib, cells.replace('Right=2', 'Right=3'))]:
+            result, edited = observe(outer, inner)
+            self.assertEqual(result, 7)
+            self.assertNotEqual(edited, review)
+
     def test_review_of_independent_defaults_keeps_both_prices_in_each_row(self):
         source = """codes Fees = A=1 B=2 C=3 D=4 East=10 West=11 North=12 South=13
 fragment Count(place out,syntax a,syntax b,syntax c,syntax d,

@@ -683,6 +683,11 @@ even when an inner statement row binds the same input. For example,
 a helper receiving that input as `key` can read `Fees::{key}`,
 `Toll_{key}::Rate` or `sizeof<Bytes_{key}>()`. The review includes
 matching members, catalogs and types visible in the helper’s file.
+An intervening row such as `static for item in [Pick]` can rebind
+a forwarded name. A hole can still read the name supplied earlier.
+For `sizeof<{key}>()` that name carries the supplying file’s type
+scope. A matching type declared in the intervening file cannot
+replace it.
 An ordinary statement expands its fragment calls before binding its
 iteration columns. A declaration row around a generated worker can
 supply a fragment name. A row inside that worker can then supply a

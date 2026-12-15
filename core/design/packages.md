@@ -4500,6 +4500,9 @@ corresponding expansion’s `constants`.
 A protected column from the caller can supply a member or a suffix
 even when a statement row binds the same input. For `Toll_{item}::Rate`,
 compare the matching `Toll_` catalogs visible to the helper.
+If a forwarded name supplies the entire type in `sizeof<{item}>()`,
+look for the type from the file that supplied the name. An intervening
+row can select a second type by rebinding `item`.
 Signatures, typed fragment inputs, generated headers, captured roles,
 aliases and visible fields can refer to types with no exported spelling.
 `referencedTypes` reports each accessible shape under its checked identity.
