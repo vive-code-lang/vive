@@ -156,16 +156,17 @@ inductive Getter (p : Checked) (count : Nat) (name : String) : Prop where
 /-- Share the package's index and keep the certificate about the original provider. -/
 abbrev Lookup (p : Checked) := (name : String) → {hit : Option CheckedProc // p.findProc? name = hit}
 
+@[macro_inline] private instance (i : Option Instr) : Decidable (i = some (.ret false)) :=
+  decidable_of_iff (i matches some (.ret false)) (by split <;> simp_all)
+
 private def getter? (find : Lookup p) (count : Nat) (name : String) : Option (PLift (Getter p count name)) :=
   match find name with
   | ⟨some q,h⟩ =>
     if localBody : q.decl.linkageOrigin.isNone ∧ q.decl.nativeLeaf.isNone then
       match first : (q.code[0]? : Option Instr) with
       | some (.step (.lookup 0 t) _ no) =>
-        if fits : t.words.size ≤ count then
-          match deny : (q.code[no]? : Option Instr) with
-          | some (.ret false) => some ⟨.intro h localBody.1 localBody.2 first fits deny⟩
-          | _ => none
+        if h' : t.words.size ≤ count ∧ q.code[no]? = some (.ret false) then
+          some ⟨.intro h localBody.1 localBody.2 first h'.1 h'.2⟩
         else none
       | _ => none
     else none
@@ -198,48 +199,39 @@ inductive Fails (p : Checked) (q : CheckedProc) (count : Nat) : Nat → Context 
       (deny : mayRefuse op = true → q.code[no]? = some (.ret false))
       (rest : Fails p q count yes next) : Fails p q count pc c
 
-private def denial? (q : CheckedProc) (n : Nat) : Option (PLift (q.code[n]? = some (.ret false))) :=
-  match q.code[n]? with
-  | some (.ret false) => some ⟨rfl⟩
-  | _ => none
-
-private def certify? (find : Lookup p) (q : CheckedProc) (count fuel pc : Nat) (c : Context) :
-    Option (PLift (Fails p q count pc c)) := do
+/-- The proof of the visited prefix is erased, so the path walk can tail call. -/
+private def certify? (find : Lookup p) (q : CheckedProc) (count fuel pc : Nat) (c : Context)
+    {goal : Prop} (done : Fails p q count pc c → goal) : Option (PLift goal) := do
   match fuel with
   | 0 => none
   | fuel + 1 =>
     match hit : q.code[pc]? with
-    | some (.ret false) => return ⟨.deny hit⟩
+    | some (.ret false) => return ⟨done (.deny hit)⟩
     | some (.step (.cmp cmp a b) yes no) =>
       match known : exteriorTest c count cmp a b with
-      | some take =>
-        let ⟨rest⟩ ← certify? find q count fuel (if take then yes else no) c
-        return ⟨.test hit known rest⟩
+      | some take => certify? find q count fuel (if take then yes else no) c fun rest => done (.test hit known rest)
       | none => none
     | some (.step (.lookup i table) _ no) =>
-      if ok : c.cells[i]? = some .ordinal ∧ table.words.size ≤ count then
-        let ⟨deny⟩ ← denial? q no
-        return ⟨.read hit ok.1 ok.2 deny⟩
+      if ok : c.cells[i]? = some .ordinal ∧ table.words.size ≤ count ∧ q.code[no]? = some (.ret false) then
+        return ⟨done (.read hit ok.1 ok.2.1 ok.2.2)⟩
       else none
     | some (.step (.call name [] [i] []) _ no) =>
-      if alias : c.cells[i]? = some .ordinal then
+      if ok : c.cells[i]? = some .ordinal ∧ q.code[no]? = some (.ret false) then
         let ⟨lookup⟩ ← getter? find count name
-        let ⟨deny⟩ ← denial? q no
-        return ⟨.call hit alias lookup deny⟩
+        return ⟨done (.call hit ok.1 lookup ok.2)⟩
       else none
+    | some (.step (.call ..) ..) => none
     | some (.step op yes no) =>
       let ⟨next,proc⟩ ← step? c op
-      let ⟨rest⟩ ← certify? find q count fuel yes next
-      if stop : mayRefuse op then
-        let ⟨deny⟩ ← denial? q no
-        return ⟨.step hit proc (fun _ => deny) rest⟩
-      else return ⟨.step hit proc (fun h => (stop h).elim) rest⟩
+      if deny : ¬ mayRefuse op ∨ q.code[no]? = some (.ret false) then
+        certify? find q count fuel yes next fun rest => done (.step hit proc (fun h => deny.resolve_left (· h)) rest)
+      else none
     | _ => none
 
 abbrev Outside (p : Checked) (q : CheckedProc) (count : Nat) (inPlace := false) :=
   Fails p q count 0 (initial q.decl.locals.length inPlace)
 
 def outside? (find : Lookup p) (q : CheckedProc) (count : Nat) (inPlace := false) : Option (PLift (Outside p q count inPlace)) :=
-  certify? find q count q.code.size 0 (initial q.decl.locals.length inPlace)
+  certify? find q count q.code.size 0 (initial q.decl.locals.length inPlace) id
 
 end Vive.Core.TableDomain

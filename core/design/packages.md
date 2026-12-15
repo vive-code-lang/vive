@@ -822,7 +822,8 @@ that refusal directly and omit the initializer. For example, with
 `tabulate 256` and a word index `i`, `guard i < 256` rejects the
 entire remaining range. If the guard allows `i == 256`, the worker
 keeps the ordinary body. The [range proof](../Vive/Core/Reference/TableDomain.lean)
-also covers a guard on a copy of the index.
+also covers a guard on a copy of the index. The [checker](../Vive/Core/TableDomain.lean)
+follows long paths to the guard without adding a stack frame per instruction.
 
 When such a table returns a fixed array of scalars, a native caller can
 read its elements directly from the selected row. The compiler checks

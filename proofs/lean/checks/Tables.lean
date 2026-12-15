@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Core.TableDomain
 import Vive.Source.Module
 import ViveProofs.Tables
 
@@ -31,3 +32,19 @@ run_cmd
   let some parsed := Vive.C.Scalar.Parser.parseWorker wrong | throwError "expected a valid word calculation"
   if (Vive.Core.Native.ScalarC.Workers.certify image.proc parsed).isOk then
     throwError "accepted the wrong step for a wrapping table"
+
+open Vive.Core in
+run_cmd
+  -- A long initializer tests the copied ordinal before returning.
+  let size := 16384
+  let copies : Array SSA.Site := (Array.range size).map fun i =>
+    {instruction := .step (.set (.place ⟨2⟩) (.load ⟨0⟩)) (i + 1) (size + 2)}
+  let p : Checked := default
+  let find : TableDomain.Lookup p := fun n => ⟨p.findProc? n,rfl⟩
+  for limit in [2,3] do
+    let sites := copies ++ #[{instruction := .step (.cmp .lt (.load ⟨2⟩) (.literal limit)) (size + 1) (size + 2)},
+                             {instruction := .ret true}, {instruction := .ret false}]
+    let decl := {(default : Proc) with locals := [default]}
+    let q : CheckedProc := {decl, graph := SSA.Graph.ofSites sites #[] #[] #[] {}}
+    unless (TableDomain.outside? find q 2).isSome == (limit == 2) do
+      throwError "incorrect refusal beyond the computed prefix for limit {limit}"
