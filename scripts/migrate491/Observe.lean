@@ -51,15 +51,65 @@ private def proc (p : Core.Proc) : Json :=
     ("args",toJson (p.args.map slot)), ("locals",toJson (p.locals.map slot)),
     ("ok",toJson p.yes), ("err",toJson p.no), ("body",.arr body)]
 
+open Surface.Frame in
+private abbrev WorkerInstances :=
+  Std.HashMap (String × Nat) (List (Substitution.Bindings × Callables))
+
+/-- An instantiation can supply a worker from the caller's file. -/
+private def workerInstances (files : Source.Files) : WorkerInstances := Id.run do
+  let mut names : WorkerInstances := {}
+  for (file,frame) in files.preparedFrames.toList do
+    let some e := frame.expansion | continue
+    for row in e.sites do
+      let source := row.file.getD file
+      if row.caller.isEmpty && source == file then continue
+      let key := (source,row.number)
+      names := names.insert key ((row.caller,frame.scope.calls) :: names.getD key [])
+  return names
+
+open Surface Surface.Frame in
+/-- Skipped statements lack resolved place bindings. Locate explicit invokes
+    and possible shorthand calls using the draft's own operand grammar. -/
+private def workerChoices (path : String) (tokens : Array Token) (calls : Callables)
+    (instances : WorkerInstances) := Id.run do
+  let mut sites := #[]
+  for i in [:tokens.size-1] do
+    let t := tokens[i]!
+    if t.column == 1 || t.line != tokens[i+1]!.line then continue
+    if i != 0 && tokens[i-1]!.line == t.line then
+      let prev := tokens[i-1]!.text
+      let label := prev == ":" && (i == 2 || tokens[i-3]!.line != t.line)
+      unless label || prev == "try" do continue
+    let cursor : Cursor := {path,tokens,pos := i}
+    let .ok (policy,end_) := Pass.finish (CallPrefix.parse false) cursor | continue
+    if policy matches .invoke then continue
+    let last := tokens[end_.pos-1]!
+    if end_.pos > i && last.text == "invoke" then
+      sites := sites.push ((t.line,t.column),some (last.line,last.column))
+      continue
+    if policy matches .infer then
+      let some j := Logical.Calls.first? tokens i (Logical.Rows.stop tokens i) | continue
+      let name := String.join ((tokens.extract i j).toList.map symbolText)
+      let physical := fun (scope : Callables) target =>
+        if target != "tail" && Source.Call.direct target then true else
+        (scope.find? (Source.Targets.name target)).any fun c =>
+          if tokens[j]!.text == "(" then argumentRole cursor c false matches .frame | .tuple _
+          else Logical.Calls.atom tokens j
+      let selected := fun (env,scope) =>
+        let target := Substitution.text name env
+        physical scope target || physical calls target
+      unless physical calls name || (instances.getD (path,t.line) []).any selected do continue
+    sites := sites.push ((t.line,t.column),none)
+  return sites
+
 open Surface.Driver in
-private def signatures (files : Source.Files) (path : String) (frontend? : Option Surface.Frontend) :
-    Except String Json := do
-  let env ← files.authoringScope path
-  let authored := AuthoredFrames.ofFiles files frontend? path env.calls
-  let types := fileTypeNames files env.calls
-  let physical := authored.entries.toArray.map fun (name,c) => frameSignatureInfo env.calls name c types
+private def signatures (files : Source.Files) (path : String) (frontend? : Option Surface.Frontend)
+    (calls : Surface.Frame.Callables) : Json :=
+  let authored := AuthoredFrames.ofFiles files frontend? path calls
+  let types := fileTypeNames files calls
+  let physical := authored.entries.toArray.map fun (name,c) => frameSignatureInfo calls name c types
   let values := (frontend?.map fun p => scalarSignatureInfos {toFrontend := p}).getD #[]
-  return .arr ((physical ++ values).map SignatureInfo.report)
+  .arr ((physical ++ values).map SignatureInfo.report)
 
 private structure ColumnInputs where
   head : Nat
@@ -159,16 +209,21 @@ private def shared (files : Source.Files) (checked : Core.Checked) (exports : Me
     ("columns",toJson (fileColumns files)), ("spawn",toJson parents),
     ("arguments",arguments), ("invocations",invocations), ("staticCallers",callers), ("origins",Json.mkObj sites)]
 
-private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)
-    (names : Json) (frontend? : Option Surface.Frontend := none) : Except String Json := do
-  let views ← if files.texts.any (·.1 == path) then signatures files path frontend? else pure (.arr #[])
+private def fileReport (files : Source.Files) (checked : Core.Checked) (instances : WorkerInstances)
+    (path source label : String) (names : Json) (frontend? : Option Surface.Frontend) : Except String Json := do
   let (ts,catalogs) ← tokens path source
+  let braced := Surface.Preamble.present source
+  let (views,choices) ← if files.texts.any (·.1 == path) then do
+    let calls := (← files.authoringScope path).calls
+    let sites := if braced then #[] else workerChoices path ts calls instances
+    pure (signatures files path frontend? calls,toJson sites)
+    else pure (.arr #[],.arr #[])
   let own := checked.procs.filter fun p =>
     p.decl.origin == label || p.decl.location.startsWith (label ++ ":")
   let labels := (files.surfaceCaptures[path]?.map (·.logicalFiles)).getD #[]
   return Json.mkObj [("labels",toJson labels), ("imports",.arr ((files.importsAt path source).map importInfo)),
-    ("bindings", names),
-    ("braced",toJson (Surface.Preamble.present source)), ("signatures",views),
+    ("bindings", names), ("workerChoices",choices),
+    ("braced",toJson braced), ("signatures",views),
     ("embedded",← embedded files path source),
     ("tokens",.arr (ts.pop.map fun t => toJson [t.line,t.column,t.width])),
     ("separators",separators ts),
@@ -200,7 +255,8 @@ def report (root : String) (libraries : List String) : IO Json := do
   let frontend? := snapshot.frontends?.bind (·[path]?)
   let exports := fileNames files modules (checked.procs.map (·.decl)) id
   let names := (bindings files path checked source path exports).1
-  let report ← IO.ofExcept (fileReport files checked path source path names frontend?)
+  let inspect := fileReport files checked (workerInstances files)
+  let report ← IO.ofExcept (inspect path source path names frontend?)
   let providers := frontend?.map (·.providers.toList) |>.getD []
   let quiet := Thunk.mk fun _ => checked.withoutErr
   let plans := providers.map fun (name,p) =>
@@ -227,14 +283,14 @@ def report (root : String) (libraries : List String) : IO Json := do
     -- caller. Observe that provider on its own before assuming the binding.
     let (scope,lexical) := bindings files child checked text child exports
     if lexical then
-      let view ← IO.ofExcept (fileReport files checked child text child scope)
+      let view ← IO.ofExcept (inspect child text child scope none)
       reports := (child,view) :: reports
   -- Brace imports that only declare types may have no stand-alone entry.
   -- Reuse the names and representations that the importing graph checked.
   if let some front := frontend? then
     for (u,tree) in ← IO.ofExcept (importedTypes front sdk) do
       let scope := (bindings files u.path checked u.source u.label exports).1
-      let view ← IO.ofExcept (fileReport files checked u.path u.source u.label scope)
+      let view ← IO.ofExcept (inspect u.path u.source u.label scope none)
       reports := (u.path,view.setObjVal! "migration" tree) :: reports
   return (shared files checked exports).mergeObj <|
     Json.mkObj [("inherited",Json.mkObj inherited),("files",Json.mkObj reports)]
@@ -313,12 +369,13 @@ private def packageReport (r : SourceRequest) (input : LoadedSources) (checked :
       for (u,tree) in ← IO.ofExcept (importedTypes front) do
         views := views.insert u.path tree
   let mut reports := []
+  let inspect := fileReport input.files checked (workerInstances input.files)
   for path in paths.eraseDups do
     let disk := path.drop (r.directory.length + 1)
     let label := r.identity ++ "/" ++ disk
     let source ← IO.FS.readFile path
     let names := (bindings input.files path checked source label exports).1
-    let report ← IO.ofExcept <| fileReport input.files checked path source label names frontends[path]?
+    let report ← IO.ofExcept <| inspect path source label names frontends[path]?
     let report ← if Surface.Preamble.present source && r.logicalFiles.contains disk then do
       let tree ← IO.ofExcept (migrationTree r input disk path source)
       pure (report.setObjVal! "migration" tree)

@@ -105,7 +105,7 @@ class Draft(Source):
             return []
         heads = dict(self.trace("inactive_worker"))
         calls = []
-        for header, _, body in products.declarations(self, {"proc", "fn", "fragment"}):
+        for header, k, body in products.declarations(self, {"proc", "fn", "fragment"}):
             for row in body:
                 if f"{self.path}:{row[0].line}" in self.emitted:
                     continue
@@ -122,6 +122,13 @@ class Draft(Source):
                     i = 2 if len(row) > 1 and row[1].text == "!" else 1
                     if len(row) > i + 1 and row[i].text == "try":
                         row = row[i+1:]
+                site = (row[0].line, row[0].column)
+                if header[k].text == "fn" and site in self.worker_choices:
+                    explicit = self.worker_choices[site]
+                    if explicit is None:
+                        self.review(row[0].start, "select this statement to resolve its shorthand worker call")
+                        continue
+                    row = row[bisect_left(row, tuple(explicit), key=lambda t: (t.line, t.column)):]
                 if len(row) < 2 or not (NAME.match(row[1].text) or row[1].text in {".", "{"}):
                     continue
                 op = row[0].text.partition(".")[0]
@@ -237,6 +244,7 @@ class Draft(Source):
         self.arguments = {(file, line, col): (single, (Path(dest), row, offset))
                           for (file, (line, col)), (single, (dest, (row, offset))) in report["arguments"]}
         self.signatures = report["signatures"]
+        self.worker_choices = {tuple(site): explicit for site, explicit in report["workerChoices"]}
         self.shared_roles = {}
         self.parameter_groups = {}
         self.forwarded_heads = {}

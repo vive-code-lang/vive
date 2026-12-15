@@ -1669,10 +1669,15 @@ def check(draft, vive):
                 assert unused.read_text() == source
             if name == "worker_operand":
                 source = path.read_text()
-                skipped = source.replace("stop with?", "stop {Place}?").replace("Launch(with, 1)", "Launch(with, 0)")
-                path.write_text(skipped)
-                assert main(["--write", str(path)], draft=draft, vive=vive)
-                assert path.read_text() == skipped
+                family = source.replace("Launch(Place, Selected)", "Launch(Place, Selected, Worker)")
+                family = family.replace("Launch(with, 1)", "Launch(with, 0, bump)")
+                for call in ("invoke stop {Place}?", "permit[] invoke stop with?",
+                             "n := 11\n      let out:word\n      Worker(n,out)?"):
+                    skipped = family.replace("invoke stop with?", call)
+                    path.write_text(skipped)
+                    assert run(old, "run", path, "--entry", "main")["value"] == 42
+                    assert main(["--write", str(path)], draft=draft, vive=vive)
+                    assert path.read_text() == skipped
                 path.write_text(source)
             if name == "skipped_launch":
                 workers = path.with_name("skipped_workers.vive")
