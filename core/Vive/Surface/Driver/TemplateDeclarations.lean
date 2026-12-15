@@ -615,19 +615,21 @@ private def distinct (uses : Array Json) : Array Json := Id.run do
     | .ok (.arr xs) => xs
     | _ => #[]
   let mut printed : Std.HashMap Json Nat := {}
-  let mut output : Array Json := #[]
+  -- Keep the growing position list outside the JSON key. Rebuilding
+  -- a shared JSON array on each use copies all earlier positions.
+  let mut output : Array (Json × List Json) := #[]
   for e in uses do
     let steps := positions e
     let key := if steps.isEmpty then e else e.setObjVal! "steps" .null
     let (earlier,next) := printed.getThenInsertIfNew? key output.size
     printed := next
-    if let some i := earlier then
-      unless steps.isEmpty do
-        output := output.modify i fun old =>
-          let seen := positions old
-          if seen.back? == steps[0]? then old else old.setObjVal! "steps" (.arr (seen ++ steps))
-    else output := output.push e
-  return output
+    let i := earlier.getD output.size
+    if earlier.isNone then output := output.push (key,[])
+    for step in steps do
+      output := output.modify i fun (row,seen) =>
+        (row,if seen.head? == some step then seen else step :: seen)
+  return output.map fun (row,seen) =>
+    if seen.isEmpty then row else row.setObjVal! "steps" (.arr seen.reverse.toArray)
 
 def addExpansions (row : Json) (uses : Array Json) : Json :=
   if uses.isEmpty then row else row.setObjVal! "expansions" (.arr (distinct uses))
