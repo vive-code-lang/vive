@@ -301,6 +301,26 @@ private def sharedCleanup (early : Bool) : Bool := Id.run do
 #guard sharedCleanup true
 #guard sharedCleanup false
 
+-- With x = 18 the outer loop exits immediately. With x = 17 each
+-- refusal enters another loop. The innermost write then reaches
+-- the return through every backedge.
+#guard Id.run do
+  let d : Proc := {(default : Proc) with args := [slot "x",slot "y",slot "n"], yes := ["x"]}
+  let count := 4096
+  let mut code := #[step 0 (.set 0 (.reg 1)), .jump 2]
+  for k in [:count] do
+    let outer := 2*count+3-k
+    code := code.push (.step (.cmp .lt (.lit 17) (.reg 0)) outer (k+3))
+  code := code.push (step (count+2) (.set 0 (.reg 2)))
+  for k in [:count] do code := code.push (.jump (count+1-k))
+  let g := SSA.build d (code.push (.ret true))
+  let enter := fun y => g.enter (.from 1 .success) (({} : SSA.Environment).insert (.input 1) y |>.insert (.input 2) 23)
+  let read := fun env => g.sites[code.size]!.returns.map (fun arg => SSA.Environment.read env arg.value)
+  let mut env := enter 17
+  for k in [:count] do env := g.enter (.from (k+2) .refusal) env
+  for k in [:count] do env := g.enter (.from (count+3+k) .success) env
+  return read (enter 18) == [some 18] && read env == [some 23]
+
 -- Read a late merge whose other input comes from all the earlier
 -- merges. After one write to y, its original copy in x survives.
 #guard Id.run do

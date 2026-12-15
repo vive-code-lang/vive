@@ -244,193 +244,206 @@ private def Region.loop {rule : Changes α β} (r : Region rule cfg pc back seen
     have param := (body _ .parameter).last
     exact body v (Named.backedge order src (.kept onBack param))⟩
 
-/-- Extend through forward branches and loops with one entering
-    predecessor and one backedge. Other edges need ordinary joins. -/
-private structure Entry (rule : Changes α β) (cfg : CFG) (start k : Nat) (ws : α) where
-  edges : List Edge
-  earlier : allWithin start k edges
-  exit : Nat
-  ordered : k ≤ exit
-  writes : α
-  kept : ∀ i tag, rule.kept writes i tag → rule.kept ws i tag ∧
-    ∀ v, (∀ e ∈ edges, Incoming cfg e i v) → Carries cfg k exit i v
+/-- A site's earlier inputs either determine its name directly or
+    enter a loop whose body must preserve the name on the backedge. -/
+private inductive Arrival (cfg : CFG) (start k : Nat) where
+  | direct (edges : List Edge) (within : allWithin start k edges)
+      (reach : ∀ i v, (∀ e ∈ edges, Incoming cfg e i v) → Named cfg k i v)
+  | loop (back : Nat) (first : Edge) (within : allWithin start k [first])
+      (order : cfg.predecessors[k]! = [.from back .success,first])
 
-@[inline] private def enterRegion? (rule : Changes α β) (cfg : CFG) (start k : Nat) (ws : α)
-    (body? : ∀ back, Option (Region rule cfg k back (rule.kept ws))) :
-    Option (Entry rule cfg start k ws) :=
+@[inline] private def arrive? (cfg : CFG) (start k : Nat) : Option (Arrival cfg start k) :=
   match fork : cfg.predecessors[k]! with
   | e :: es =>
     if h : allWithin start k (e :: es) then
-      some ⟨e::es,h,k,by omega,ws,fun _ _ miss => ⟨miss,fun _ all =>
-        Carries.atSite (Named.uniform fork (all e (by simp)) (fun _ h => all _ (List.mem_cons_of_mem _ h)))⟩⟩
+      some (.direct (e :: es) h fun _ _ all =>
+        Named.uniform fork (all e (by simp)) (fun _ m => all _ (List.mem_cons_of_mem _ m)))
     else match edge : e,tail : es with
       | .from back .success,[first] =>
-        if h : within start k first ∧ k ≤ back then do
-          let body ← body? back
-          let loop := body.loop (first:=first) (by simpa only [edge,tail] using fork)
-          return ⟨[first],by simpa [allWithin] using h.1,back,h.2,loop.val,fun i tag miss =>
-            let old := loop.property i tag miss
-            ⟨old.1,fun v all => old.2 v (all first (by simp))⟩⟩
+        if h : within start k first ∧ k ≤ back then
+          some (.loop back first (by simpa [allWithin] using h.1) (by simpa only [edge,tail] using fork))
         else none
       | _,_ => none
   | [] => none
 
-private def coverRegion? (rule : Changes α β) (cfg : CFG) (start stop k : Nat) {initial : Nat → β → Prop}
-    (prior : Region rule cfg start k initial) : Option (Region rule cfg start stop initial) :=
-  if done : k = stop then some (done ▸ prior) else
-  let pc := k+1
-  if more : pc ≤ stop ∧ pc < cfg.predecessors.size then
-    let before := prior.leave
-    let body back := if back ≤ stop then
-      coverRegion? rule cfg pc back pc (beginRegion rule cfg pc before.val) else none
-    match enterRegion? rule cfg start pc before.val body with
-    | none => none
-    | some next =>
-      have hi := next.ordered
-      let thru : Region rule cfg start next.exit initial := ⟨next.writes,fun i tag h => by
-        obtain ⟨h,reach⟩ := next.kept i tag h
-        obtain ⟨miss,walk⟩ := before.property i tag h
-        refine ⟨miss,fun v src => ?_⟩
-        have path := walk v src
-        obtain ⟨_,last,rest⟩ := reach v (path.inputs next.earlier)
-        refine ⟨src,last,fun j lower upper => ?_⟩
-        by_cases front : j < pc
-        · exact path j lower front
-        · exact rest j (by omega) upper⟩
-      coverRegion? rule cfg start stop next.exit thru
-  else none
-termination_by cfg.predecessors.size - k
-decreasing_by all_goals omega
+/-- Each pending header remembers the enclosing interval and how
+    every name preserved so far reaches the loop's entering edge. -/
+private inductive OpenLoops {β : Type} (cfg : CFG) (start stop : Nat)
+    (initial : Nat → β → Prop) : Nat → Nat → (Nat → β → Prop) → Nat → Type where
+  | root : OpenLoops cfg start stop initial start stop initial 0
+  | body {outer last pc back here seen n e}
+      (order : cfg.predecessors[pc]! = [.from back .success,e])
+      (enter : ∀ i tag, seen i tag → here i tag ∧
+        ∀ v, Named cfg outer i v → Prefix cfg outer pc i v ∧ Incoming cfg e i v)
+      (rest : OpenLoops cfg start stop initial outer last here n) :
+      OpenLoops cfg start stop initial pc back seen (n+1)
 
-/-- Two refusals can enter the same cleanup on opposite sides of a
-    branch. Find the first predecessor needed by either path. -/
-private def Cleanup.first (cfg : CFG) (start stop : Nat) : Nat :=
-  if _h : start < stop then
-    let first := cfg.predecessors[stop]!.foldl (fun n e =>
-      match e with | .from pc _ => min n pc | .entry => n) start
-    Cleanup.first cfg first (stop - 1)
-  else start
-termination_by stop
+/-- Scan sites in source order. Closing a backedge restores the
+    enclosing interval without a recursive call through the body. -/
+private def coverRegion? (rule : Changes α β) (cfg : CFG) (start stop : Nat) (ws : α) :
+    Option (Region rule cfg start stop (rule.kept ws)) :=
+  walk .root (beginRegion rule cfg start ws)
+where
+  walk {first last pos seen n}
+      (pending : OpenLoops cfg start stop (rule.kept ws) first last seen n)
+      (current : Region rule cfg first pos seen) : Option (Region rule cfg start stop (rule.kept ws)) :=
+    if done : pos = last then
+      match (generalizing := true) pending with
+      | .root => some (done ▸ current)
+      | .body order enter rest =>
+        let loop := current.loop (done.symm ▸ order)
+        walk (pos:=pos) rest ⟨loop.val,fun i tag h => by
+          obtain ⟨h,reach⟩ := loop.property i tag h
+          obtain ⟨miss,before⟩ := enter i tag h
+          refine ⟨miss,fun v src => ?_⟩
+          obtain ⟨path,input⟩ := before v src
+          obtain ⟨_,last,body⟩ := reach v input
+          refine ⟨src,last,fun j low high => ?_⟩
+          by_cases left : j < first
+          · exact path j low left
+          · exact body j (by omega) high⟩
+    else
+      let pc := pos+1
+      if _more : pc ≤ last ∧ pc < cfg.predecessors.size then
+        let before := current.leave
+        match arrive? cfg first pc with
+        | some (.direct _ inside reach) =>
+          walk (pos:=pc) pending ⟨before.val,fun i tag h => by
+            obtain ⟨h,next⟩ := before.property i tag h
+            exact ⟨h,fun v src => ⟨src,reach i v ((next v src).inputs inside),next v src⟩⟩⟩
+        | some (.loop back _ inside order) =>
+          if back ≤ last then
+            walk (.body order (fun i tag h => by
+              obtain ⟨h,next⟩ := before.property i tag h
+              exact ⟨h,fun v src => ⟨next v src,(next v src).inputs inside _ (by simp)⟩⟩) pending)
+              (beginRegion rule cfg pc before.val)
+          else none
+        | none => none
+      else none
+  termination_by (cfg.predecessors.size - pos,n)
+  decreasing_by
+    · exact Prod.Lex.right _ (Nat.lt_succ_self _)
+    all_goals apply Prod.Lex.left; omega
 
-/-- Sites needed to explain the entering edges, indexed from the
-    start of the interval. Each earlier request remains in the mask. -/
-private structure Needed (cfg : CFG) (start stop : Nat) (old : Array Bool) (edges : List Edge) where
-  sites : Array Bool
-  bound : stop - start < sites.size
-  kept : ∀ j : Nat, old[j]? = some true → sites[j]? = some true
-  incoming : ∀ i v, (∀ j, sites[j-start]? = some true → start ≤ j → j < stop → Unchanged cfg j i v) →
-    ∀ e ∈ edges, Incoming cfg e i v
+private structure CleanupInputs (cfg : CFG) (k : Nat) (ws : Occupancy) where
+  edges : List Edge
+  earlier : allWithin 0 k edges
+  writes : Occupancy
+  kept : ∀ i, writes.contains i = false → ws.contains i = false ∧
+    ∀ v, (∀ e ∈ edges, Incoming cfg e i v) → Named cfg k i v
 
-private def markInputs (cfg : CFG) (start stop : Nat) (need : Array Bool)
-    (bound : stop - start < need.size) (edges : List Edge) (ok : allWithin start stop edges) :
-    Needed cfg start stop need edges :=
+@[inline] private def enterCleanup? (cfg : CFG) (k : Nat) (ws : Occupancy) :
+    Option (CleanupInputs cfg k ws) := do
+  match ← arrive? cfg 0 k with
+  | .direct edges inside reach => return ⟨edges,inside,ws,fun i h => ⟨h,reach i⟩⟩
+  | .loop back first inside order =>
+    let body ← coverRegion? masked cfg k back ws
+    let loop := body.loop order
+    return ⟨[first],inside,loop.val,fun i h =>
+      let kept := loop.property i () h
+      ⟨kept.1,fun v all => (kept.2 v (all first (by simp))).first⟩⟩
+
+private abbrev Needs (cfg : CFG) (top stop : Nat) (sites : Array Bool) (i : Nat) (v : Value) :=
+  ∀ j, j < stop → sites[top-j]? = some true → Unchanged cfg j i v
+
+/-- Earlier sites are stored farther from the latest entering edge.
+    New predecessors can extend the interval on demand. -/
+@[inline] private def request (sites : Array Bool) (rank : Nat) :
+    {next : Array Bool // next[rank]? = some true ∧ ∀ j : Nat, sites[j]? = some true → next[j]? = some true} :=
+  if h : rank < sites.size then
+    ⟨sites.set rank true h,by simp,fun j old => by simp [Array.getElem?_set,old]⟩
+  else
+    let more := if rank = sites.size then sites else Array.rightpad rank false sites
+    have size : more.size = rank := by unfold more; split <;> simp_all
+    ⟨more.push true,by simp [←size],fun j old => by
+      obtain ⟨lt,val⟩ := Array.getElem?_eq_some_iff.mp old
+      simp only [Array.getElem?_push,show j < more.size by omega,if_pos]
+      unfold more
+      split <;> simp [Array.getElem?_append,lt,old]⟩
+
+private def enterSites (cfg : CFG) (top : Nat) (sites : Array Bool) (edges : List Edge)
+    (earlier : allWithin 0 stop edges) :
+    {next : Array Bool // ∀ i v, Needs cfg top stop next i v →
+      Needs cfg top stop sites i v ∧ ∀ e ∈ edges, Incoming cfg e i v} :=
   match edges with
-  | [] => ⟨need,bound,by simp,by simp⟩
-  | .entry :: _ => by simp [allWithin,within] at ok
-  | .from k via :: tail =>
-    have earlier : start ≤ k ∧ k < stop ∧ allWithin start stop tail := by
-      simpa [allWithin,within,and_assoc] using ok
-    let next := need.set (k-start) true (by omega)
-    let rest := markInputs cfg start stop next (by simpa [next] using bound) tail earlier.2.2
-    ⟨rest.sites,rest.bound,fun j old => rest.kept j (by
-      simp [next,Array.getElem?_set,old]),fun i v names e mem => by
-      rcases List.mem_cons.mp mem with rfl | more
-      · have hit := rest.kept (k-start) (by simp [next])
-        exact (names k hit earlier.1 earlier.2.1).2 via
-      · exact rest.incoming i v names e more⟩
+  | [] => ⟨sites,by simp⟩
+  | .entry :: _ => by simp [allWithin,within] at earlier
+  | .from k side :: rest =>
+    have h : k < stop ∧ allWithin 0 stop rest := by simpa [allWithin,within] using earlier
+    let one := request sites (top-k)
+    let next := enterSites cfg top one.val rest h.2
+    ⟨next.val,fun i v names => by
+      obtain ⟨now,other⟩ := next.property i v names
+      refine ⟨fun j lo mem => now j lo (one.property.2 _ mem), fun e mem => ?_⟩
+      rcases List.mem_cons.mp mem with rfl | mem
+      · exact (now k h.1 one.property.1).2 side
+      · exact other e mem⟩
 
 /-- Early successes can drop owners that sibling refusals still need.
-    Scan backwards from the cleanup edges and mark writes only where
-    they are needed to justify one of those incoming names. -/
-private def Path.cover? (p : Path cfg (Incoming cfg edge)) (seen : Cleanups cfg) (start : Nat)
-    (order : cfg.predecessors[pc]! = edge :: rest) (lo : start ≤ stop)
-    (earlier : allWithin start stop rest)
-    (enter : ∀ i, p.writes.contains i = false → ∀ v, Unchanged cfg stop i v → Incoming cfg edge i v) :
-    Option (Cleanup cfg pc) :=
-  let head := stop - start
-  let need := (Array.replicate (head+1) false).set head true (by simp)
-  let req := markInputs cfg start stop need (by simp [need,head]) rest earlier
-  walk head p.writes req.sites req.bound fun i miss v names => by
-    have last := names stop (req.kept head (by simp [need])) lo (by omega)
-    exact Named.uniform order (enter i miss v last)
-      (req.incoming i v (fun k m l h => names k m l (by omega)))
-where
-  walk (offset : Nat) (ws : Occupancy) (need : Array Bool) (bound : offset < need.size)
-      (finish : ∀ i, ws.contains i = false → ∀ v,
-        (∀ j, need[j-start]? = some true → start ≤ j → j ≤ start + offset → Unchanged cfg j i v) → Named cfg pc i v) :
-      Option (Cleanup cfg pc) :=
-    match offset with
-    | 0 =>
-      let out := masked.mark cfg start ws
-      some ⟨start,out.val,fun i h v src => finish i (out.property i () h).1 v fun j _ a b => by
-        have eq : j = start := by omega
-        subst j
-        exact (out.property i () h).2 v src⟩
-    | n+1 =>
-      let k := start + (n+1)
-      if hit : need[n+1] then
-        let out := masked.mark cfg k ws
-        let body back := coverRegion? masked cfg k back k (beginRegion masked cfg k out.val)
-        match enterRegion? masked cfg start k out.val body with
-        | some before =>
-          let req := markInputs cfg start k need (by omega) before.edges before.earlier
-          walk n before.writes req.sites (by have := req.bound; omega) fun i miss v names => by
-            obtain ⟨miss,enter⟩ := before.kept i () miss
-            obtain ⟨keep,step⟩ := out.property i () miss
-            refine finish i keep v fun j mem a b => ?_
-            by_cases eq : j = k
-            · subst j
-              have atK := enter v (req.incoming i v (fun t m x y => names t m x (by omega)))
-              exact step v atK.first
-            exact names j (req.kept _ mem) a (by omega)
-        | none => do
-          -- A nested release jumps back from beyond this interval.
-          -- Its earlier summary excludes writes on that path too.
-          let prior ← seen.get? k
-          if h : start ≤ prior.start ∧ prior.start < k then
-            let next := need.set (prior.start-start) true (by omega)
-            let joined := Occupancy.narrow (out.val.mask ||| prior.writes.mask)
-            walk n joined next (by simp [next]; omega) fun i miss v names => by
-              simp [joined,Nat.testBit_or] at miss
-              obtain ⟨keep,step⟩ := out.property i () miss.1
-              refine finish i keep v fun j mem a b => ?_
-              by_cases eq : j = k
-              · subst j
-                have src := names prior.start (by simp [next]) h.1 (by omega)
-                exact step v (prior.kept i miss.2 v src.1)
-              exact names j (by simp [next,Array.getElem?_set,mem]) a (by omega)
-          else none
-      else
-        walk n ws need (by omega) fun i miss v names => finish i miss v fun j mem a b => by
-          have ne : j ≠ k := by rintro rfl; simp [show k-start = n+1 by omega,bound,hit] at mem
-          exact names j mem a (by omega)
-
+    Work back from the cleanup edges, visiting only the sites needed
+    to justify a common name. -/
 private def Cleanup.extend? (cfg : CFG) (seen : Cleanups cfg) (pc : Nat) : Option (Cleanup cfg pc) := do
   match order : cfg.predecessors[pc]! with
   | e :: rest =>
     let some (.from start .refusal) := rest.getLast? | none
     guard (start < pc)
     let p ← Cleanup.incoming? cfg seen pc e
-    let cover := fun fromPC =>
-      if h : fromPC ≤ p.start ∧ allWithin fromPC p.start rest then
-        p.cover? seen fromPC order h.1 h.2 (fun i miss v src => p.kept i miss v src.1)
-      else match e with
-        -- Several temporary releases can jump to the same cleanup.
-        -- Include the last jump so its siblings fit in the interval.
-        | .from last .success =>
-          if h : fromPC ≤ last ∧ allWithin fromPC last rest then
-            p.cover? seen fromPC order h.1 h.2 (fun _ _ _ src => src.2 .success)
+    -- A backedge from a refusal in the loop body supplies no
+    -- earlier origin for the header itself.
+    guard (p.start < pc)
+    let some (.from last _) := rest.head? | none
+    let top := max p.start last
+    if within : allWithin 0 (top+1) rest then
+      let span := top - min start p.start + 1
+      let origin := request (Array.replicate span false) (top-p.start)
+      let inputs := enterSites cfg top origin.val rest within
+      walk top top (by omega) inputs.val p.writes fun i miss v names => by
+        obtain ⟨src,others⟩ := inputs.property i v names
+        exact Named.uniform order (p.kept i miss v (src p.start (by omega) origin.property.1).1) others
+    else none
+  | [] => none
+where
+  walk (top k : Nat) (bound : k ≤ top) (sites : Array Bool) (ws : Occupancy)
+      (complete : ∀ i, ws.contains i = false → ∀ v, Needs cfg top (k+1) sites i v → Named cfg pc i v) :
+      Option (Cleanup cfg pc) :=
+    if skip : 0 < k ∧ sites[top-k]? ≠ some true then
+      walk top (k-1) (by omega) sites ws fun i h v names => complete i h v fun j lt m => by
+        have ne : j ≠ k := by rintro rfl; exact skip.2 m
+        exact names j (by omega) m
+    else
+      let out := masked.mark cfg k ws
+      have finish : ∀ i, out.val.contains i = false → ∀ v, Needs cfg top k sites i v →
+          Named cfg k i v → Named cfg pc i v := by
+        intro i miss v names here
+        obtain ⟨h,step⟩ := out.property i () miss
+        refine complete i h v fun j lt mem => ?_
+        by_cases same : j = k
+        · subst j; exact step v here
+        · exact names j (by omega) mem
+      if prior : 0 < k ∧ top-k+1 < sites.size then
+        match enterCleanup? cfg k out.val with
+        | some before =>
+          let req := enterSites cfg top sites before.edges before.earlier
+          walk top (k-1) (by omega) req.val before.writes fun i h v names => by
+            obtain ⟨miss,reach⟩ := before.kept i h
+            obtain ⟨others,inputs⟩ := req.property i v (fun j lt => names j (by omega))
+            exact finish i miss v others (reach v inputs)
+        | none => do
+          -- A nested release can jump back from beyond this interval.
+          let nested ← seen.get? k
+          if lo : nested.start < k then
+            let next := request sites (top-nested.start)
+            let both := Occupancy.narrow (out.val.mask ||| nested.writes.mask)
+            walk top (k-1) (by omega) next.val both fun i h v names => by
+              simp [both,Nat.testBit_or] at h
+              exact finish i h.1 v (fun j lt m => names j (by omega) (next.property.2 _ m))
+                (nested.kept i h.2 v (names nested.start (by omega) next.property.1).1)
           else none
-        | _ => none
-    cover start <|> do
-      -- A direct refusal may follow the one that entered the tail.
-      let last := rest.foldl (fun hi e => match e with
-        | .from k .refusal => max hi k
-        | _ => hi) p.start
-      let first := Cleanup.first cfg start last
-      guard (first < start)
-      cover first
-  | _ => none
+      else
+        some ⟨k,out.val,fun i h v => finish i h v fun j lt mem => by
+          have := (Array.getElem?_eq_some_iff.mp mem).1
+          omega⟩
+  termination_by k
 
 private def Cleanup.index (cfg : CFG) : Cleanups cfg := Id.run do
   let mut seen := {}
@@ -500,7 +513,7 @@ termination_by last - pc
     write. Resume the ordinary search there for any slot changed en route. -/
 private def Chain.across {start : Nat} (prior : Chain cfg start) (saved : Chains cfg) (pc : Nat) : Current cfg := Id.run do
   let rule := indexed pc prior.start
-  let some region := coverRegion? rule cfg start pc start (beginRegion rule cfg start prior.writes)
+  let some region := coverRegion? rule cfg start pc prior.writes
     | return ⟨pc,beginChain cfg pc,saved⟩
   let next : Chain cfg pc := ⟨prior.start,region.writes,by
     intro i v src
