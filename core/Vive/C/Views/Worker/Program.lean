@@ -134,7 +134,7 @@ def openMove (p : Relocate.Whole) : Next :=
     | some j =>
       match p.finish j w f.slots f.heap with
       | none => .undefined
-      | some target => delay w target stack (7*j.laps.toNat)
+      | some target => delay w target stack (p.project.lapSteps w*j.laps.toNat)
 
 def openRelocation (p : Relocate.Plan) : Next :=
   match p.capture w.vars f.slots with
@@ -143,7 +143,7 @@ def openRelocation (p : Relocate.Plan) : Next :=
     if j.test p.minimum then
       match p.finish j w f.slots f.heap with
       | none => .undefined
-      | some target => delay w target stack (p.cost j)
+      | some target => delay w target stack (p.cost w j)
     else ordinary find w {f with label := p.fallback} stack host
 
 def openPaint (p : Paint.Plan) : Next :=

@@ -31,7 +31,7 @@ private theorem publish (same : c.route.sample = p.sample) (b : UInt8) :
 theorem finished (slots : c.route.sample = p.sample) (exit : c.route.exit = p.exit) (take : j.direct)
     (ready : Covered j.view base m) :
     ∃ target, p.finish j w s m = some target ∧
-      Passage find C.Views.Packed.portable (7*j.laps.toNat+1) (.go w ⟨p.project.fallback,s,m⟩ ks) (.go w target ks) := by
+      Passage find C.Views.Packed.portable (p.project.lapSteps w*j.laps.toNat+1) (.go w ⟨p.project.fallback,s,m⟩ ks) (.go w target ks) := by
   obtain ⟨_,_,room⟩ := steady.mp take
   have le := Nat.le_refl j.laps.toNat
   obtain ⟨next,trace,_⟩ := reached room ready le

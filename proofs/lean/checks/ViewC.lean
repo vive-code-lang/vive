@@ -548,6 +548,29 @@ run_cmd
       throwError "accepted changed paired counts at {before}"
 
 run_cmd
+  -- Each ordinary word update wraps. The destination advances first.
+  let source ← IO.ofExcept (Vive.Compiler.fromSource "pub proc move in out:mutbytes i:word j:word left:word ok = err =
+  locals x:word
+head: eq left 0 -> done load
+load: bytes.read x out i u8 ?
+  bytes.write out j u8 x ?
+  sub j j 18446744073709551615
+  jump advance
+advance: add i 1 i
+  add left left 18446744073709551615
+  jump head
+done: return ok
+end")
+  let (graph,_) ← IO.ofExcept (source.prepareRoots "move")
+  let cold ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "move" source (some false))
+  let u := cold.product.unit
+  unless u.definitions.any (fun t => (t.splitOn "memmove(").length > 1) do
+    throwError "missed the directional move"
+  let wrong := u.definitions.map (·.replace "UINT64_C(1) + (*a1)" "UINT64_C(2) + (*a1)")
+  if (Native.ViewC.Group.readGroup cold.graph "move" cold.header.wrapper.target {u with definitions := wrong}).isOk then
+    throwError "accepted a move whose source cursor skips a byte"
+
+run_cmd
   let source ← Vive.Compiler.load "../../core/std/byte_ranges.vive"
   for name in ["byte_move","byte_repeat_prefix"] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) source name (profile := some true))

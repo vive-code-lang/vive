@@ -31,13 +31,14 @@ structure Step (p : CheckedProc) (pc : Nat) where
 @[inline] def Step.at? (s : Step p pc) (i : Nat) (n : UInt64) : Option (PLift (At p pc i n s.yes s.no)) :=
   if h : s.slot = i ∧ s.delta = n then some ⟨h.1 ▸ h.2 ▸ s.atPC⟩ else none
 
-/-- Paired updates retain the original order and success edges. -/
-inductive Pair (p : CheckedProc) (first second stop i j : Nat) (x y : UInt64) : Prop where
-  | forward (a : At p first i x second no₁) (b : At p second j y stop no₂)
-  | reverse (a : At p first j y second no₁) (b : At p second i x stop no₂)
+/-- The second update starts at the first one's success edge by default.
+    A caller following a jump supplies and connects the actual entry. -/
+inductive Pair (p : CheckedProc) (first second stop i j : Nat) (x y : UInt64) (entry : Nat := second) : Prop where
+  | forward (a : At p first i x second no₁) (b : At p entry j y stop no₂)
+  | reverse (a : At p first j y second no₁) (b : At p entry i x stop no₂)
 
-def Step.pair? (a : Step p first) (b : Step p a.yes) (i j : Nat) (x y : UInt64) :
-    Option (PLift (Pair p first a.yes b.yes i j x y)) :=
+def Step.pair? (a : Step p first) (b : Step p entry) (i j : Nat) (x y : UInt64) :
+    Option (PLift (Pair p first a.yes b.yes i j x y entry)) :=
   (do return ⟨.forward (← a.at? i x).down (← b.at? j y).down⟩) <|>
   (do return ⟨.reverse (← a.at? j y).down (← b.at? i x).down⟩)
 

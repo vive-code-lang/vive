@@ -2061,7 +2061,14 @@ For a complete directional move, C tests the lower endpoints of both
 ranges. If subtracting the count wraps either descending cursor, the
 span cannot fit. The [guard proof](../../proofs/lean/ViveProofs/Renderer/Views/Relocate/WholeExpr.lean)
 covers these inputs. When the guard has its own label, the C reader
-uses the actual scalar loop to check the move.
+checks the move against the scalar loop. The two cursors can advance
+in either order. Both updates precede the byte read in a descending
+scan and follow the store in an ascending scan. For ordinary wrapping
+words, `1 + i` and `i - 18446744073709551615` advance by one.
+The [row proof](../../proofs/lean/ViveProofs/Renderer/Views/Relocate/Rows.lean)
+checks each cursor and the countdown in the order emitted. A jump
+before a load, store or update also counts as a step each time the
+scalar loop takes it.
 
 [Window analysis](../Vive/Core/Optimize/Loops/Backing.lean) keeps each
 successful byte borrow attached to its allocation. A nested window adds

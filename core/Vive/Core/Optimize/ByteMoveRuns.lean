@@ -1,4 +1,6 @@
+import Vive.Analysis.Premises
 import Vive.Core.Optimize.PatternSteps
+import Vive.Core.Optimize.WordUpdate
 
 /-! A same-view byte scan may read its earlier writes. Match every successful
     instruction and successor in the loop; the native guard separately checks
@@ -8,88 +10,75 @@ namespace Vive.Core.ByteMoveRuns
 inductive Direction where | forward | backward
   deriving DecidableEq, Inhabited
 
-private inductive Action where
-  | inc (i : Nat) | dec (i : Nat)
-  | read (v data i : Nat) | write (data i v : Nat)
-  deriving DecidableEq, Inhabited
-
-private def Action.op : Action → Op
-  | .inc i => .bin .add i (.reg i) (.lit 1)
-  | .dec i => .bin .sub i (.reg i) (.lit 1)
-  | .read v d i => .byteLoad v d (.reg i) .u8
-  | .write d i v => .byteStore d (.reg i) (.reg v) .u8
-
-private def decode : (op : Op) → Option {a : Action // a.op = op}
-  | .bin .add d (.reg s) (.lit n) =>
-    if h : d = s ∧ n = 1 then some ⟨.inc d, by simp [Action.op,h.1,h.2]⟩ else none
-  | .bin .sub d (.reg s) (.lit n) =>
-    if h : d = s ∧ n = 1 then some ⟨.dec d, by simp [Action.op,h.1,h.2]⟩ else none
-  | .byteLoad v data (.reg i) .u8 => some ⟨.read v data i,rfl⟩
-  | .byteStore data (.reg i) (.reg v) .u8 => some ⟨.write data i v,rfl⟩
-  | _ => none
-
-private inductive Path (p : CheckedProc) : Nat → List Action → Nat → Prop where
-  | done : Path p pc [] pc
-  | step (edge : p.DirectOrJump pc j) (hit : p.code[j]? = some (.step a.op yes no))
-      (rest : Path p yes steps last) : Path p pc (a::steps) last
-
-private structure Seen (p : CheckedProc) (pc : Nat) where
-  actions : List Action
-  last : Nat
-  path : Path p pc actions last
-
-private def trace (p : CheckedProc) (pc : Nat) : Nat → Option (Seen p pc)
-  | 0 => some ⟨[],pc,.done⟩
-  | n+1 => do
-    let j := p.followJump pc
-    let ⟨.step op yes _, hit⟩ ← p.instruction? j.val | none
-    let a ← decode op
-    let more ← trace p yes n
-    return ⟨a.val :: more.actions,more.last,.step j.property (a.property.symm ▸ hit) more.path⟩
-
-structure Scan where
-  direction : Direction
+structure Cursors where
   data : Nat
   src : Nat
   dst : Nat
-  left : Nat
   value : Nat
 
-private def Scan.actions (s : Scan) : List Action :=
-  let rw := [.read s.value s.data s.src, .write s.data s.dst s.value]
-  match s.direction with
-  | .forward => rw ++ [.inc s.src,.inc s.dst,.dec s.left]
-  | .backward => [.dec s.src,.dec s.dst] ++ rw ++ [.dec s.left]
+structure Scan extends Cursors where
+  direction : Direction
+  left : Nat
 
-private def candidate (left : Nat) : List Action → Option Scan
-  | [.read v data a,.write _ b _,.inc _,.inc _,.dec _] =>
-    some ⟨.forward,data,a,b,left,v⟩
-  | [.dec a,.dec b,.read v data _,.write ..,.dec _] =>
-    some ⟨.backward,data,a,b,left,v⟩
-  | _ => none
+private abbrev site (p : CheckedProc) (pc : Nat) := (p.followJump pc).val
 
-/-- Every register comes from the checked instructions. All five actions and
-    the back edge are witnessed, and the four live words cannot coincide. -/
+private def Transfer (p : CheckedProc) (s : Cursors) (pc stop : Nat) :=
+  ∃ next err₁ err₂,
+    p.code[site p pc]? = some (.step (.byteLoad s.value s.data (.reg s.src) .u8) next err₁) ∧
+    p.code[site p next]? = some (.step (.byteStore s.data (.reg s.dst) (.reg s.value) .u8) stop err₂)
+
+private def transfer? (p : CheckedProc) (pc : Nat) :
+    Option { r : Cursors × Nat // Transfer p r.1 pc r.2 } := do
+  let ⟨.step (.byteLoad v data (.reg src) .u8) next _,r⟩ ← p.instruction? (site p pc) | none
+  let ⟨.step (.byteStore out (.reg dst) (.reg val) .u8) stop _,w⟩ ← p.instruction? (site p next) | none
+  if h : out = data ∧ val = v then
+    return ⟨(⟨data,src,dst,v⟩,stop),_,_,_,r,by rwa [h.1,h.2] at w⟩
+  none
+
+private def Bumps (p : CheckedProc) (s : Cursors) (pc stop : Nat) (n : UInt64) :=
+  ∃ mid, WordUpdate.Pair p (site p pc) mid stop s.src s.dst n n (site p mid)
+
+private inductive Path (p : CheckedProc) (s : Cursors) (first : Nat) : Direction → Nat → Prop where
+  | up (load : Transfer p s first mid)
+      (updates : Bumps p s mid last 1) : Path p s first .forward last
+  | down (updates : Bumps p s first mid (-1))
+      (load : Transfer p s mid last) : Path p s first .backward last
+
+/-- The only updates are wrapping word operations. The two accesses
+    use one descriptor and the scan has four distinct words. -/
 structure Loop (p : CheckedProc) (head : Nat) extends Scan where
   finish : Nat
   first : Nat
   last : Nat
   test : p.zeroBranch? head = some (left,finish,first)
-  private path : Path p first toScan.actions last
+  private path : ∃ pc no, Path p toCursors first direction pc ∧ WordUpdate.At p (site p pc) left (-1) last no
   private back : p.DirectOrJump last head
   distinct : [data,src,dst,left,value].Nodup
   private mutableView : (p.decl.slots[data]?).any (·.ty.byteCarrier == .mutbytes) = true
 
+private def update (p : CheckedProc) (pc : Nat) := WordUpdate.read? p (site p pc)
+
 def find? {p : CheckedProc} (test : p.zeroBranch? head = some (left,finish,first)) :
     Option (Loop p head) := do
-  let seen ← trace p first 5
-  let scan ← candidate left seen.actions
-  let last := p.followJump seen.last
-  if h : scan.left = left ∧ seen.actions = scan.actions ∧ last.val = head ∧
-      [scan.data,scan.src,scan.dst,scan.left,scan.value].Nodup ∧
-      (p.decl.slots[scan.data]?).any (·.ty.byteCarrier == .mutbytes) = true then
-    return ⟨scan, finish, first, seen.last, by simpa only [h.1] using test,
-      h.2.1 ▸ seen.path, h.2.2.1 ▸ last.property, h.2.2.2.1, h.2.2.2.2⟩
-  none
+  if let some ⟨(s,pc),copy⟩ := transfer? p first then
+    let a ← update p pc
+    let b ← update p a.yes
+    let bumps ← a.pair? b s.src s.dst 1 1
+    close s .forward b.yes (.up copy ⟨_,bumps.down⟩)
+  else
+    let a ← update p first
+    let b ← update p a.yes
+    let ⟨(s,pc),copy⟩ ← transfer? p b.yes
+    let bumps ← a.pair? b s.src s.dst (-1) (-1)
+    close s .backward pc (.down ⟨_,bumps.down⟩ copy)
+where
+  close (s : Cursors) (d : Direction) (pc : Nat) (path : Path p s first d pc) : Option (Loop p head) := do
+    let t ← update p pc
+    let done ← t.at? left (-1)
+    let back := p.followJump t.yes
+    if hit : back.val = head then
+      Analysis.Premises.construct? (Loop.mk ⟨s,d,left⟩ finish first t.yes test
+        ⟨pc,_,path,done.down⟩ (hit ▸ back.property))
+    else none
 
 end Vive.Core.ByteMoveRuns

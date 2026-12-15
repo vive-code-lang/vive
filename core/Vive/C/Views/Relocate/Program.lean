@@ -23,7 +23,26 @@ def Plan.publish (t : Plan) (j : Job) (vars : Vars) (s : Slots) (n : Nat) := do
   let s ← putWord vars s t.write (j.pos j.dst n)
   putWord vars s t.read (j.pos j.src n)
 
-def Plan.front (t : Plan) := if t.down then 3 else 1
+/-- Each scalar action can have a separate incoming jump label. -/
+def actionAt (w : Worker) (loc : String) : Option Block × Nat :=
+  match w.fetch loc with
+  | some (.jump next) => (w.fetch next,2)
+  | row => (row,1)
+
+def successor : Option Block → Option String
+  | some (.assign _ _ next) => some next
+  | some (.byte _ b) => some b.success
+  | _ => none
+
+def actionCost (w : Worker) (loc : String) : Nat → Nat
+  | 0 => 0
+  | n+1 =>
+    let row := actionAt w loc
+    row.2 + (successor row.1).elim 0 (fun next => actionCost w next n)
+
+def Plan.front (t : Plan) (w : Worker) := actionCost w t.body (if t.down then 3 else 1)
+/-- One test and the back edge surround the two accesses and three updates. -/
+def Plan.lapSteps (t : Plan) (w : Worker) := 2 + actionCost w t.body 5
 
 def Plan.copied (t : Plan) (j : Job) := match t.terminal? with
   | none => j.skip
@@ -37,13 +56,13 @@ def Plan.resume (t : Plan) (j : Job) (w : Worker) (s : Slots) (heap : Heap) : Op
     let s ← t.publish j w.vars s j.laps.toNat
     return ⟨exit,s,heap⟩
   let fixed ← t.publish j w.vars s j.skip
-  let .running f := Views.run w t.front ⟨t.body,fixed,heap⟩ | none
+  let .running f := Views.run w (t.front w) ⟨t.body,fixed,heap⟩ | none
   return f
 
 def Plan.finish (t : Plan) (j : Job) (w : Worker) (s : Slots) (heap : Heap) : Option Frame :=
   (j.history heap (t.copied j)).bind (fun out => t.resume j w s out.heap)
 
-def Plan.cost (t : Plan) (j : Job) :=
-  if t.terminal?.isSome then 7*j.laps.toNat else 7*j.skip + t.front
+def Plan.cost (t : Plan) (w : Worker) (j : Job) :=
+  if t.terminal?.isSome then t.lapSteps w*j.laps.toNat else t.lapSteps w*j.skip + t.front w
 
 end Vive.C.Views.Relocate

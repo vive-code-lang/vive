@@ -41,7 +41,7 @@ private theorem published (b : UInt8) :
 
 theorem replay (take : j.test p.minimum) (ready : Covered j.view base m) :
     ∃ target, p.finish j w s m = some target ∧
-      Passage find C.Views.Packed.portable (p.cost j + 1) (.go w ⟨p.fallback,s,m⟩ ks) (.go w target ks) := by
+      Passage find C.Views.Packed.portable (p.cost w j + 1) (.go w ⟨p.fallback,s,m⟩ ks) (.go w target ks) := by
   obtain ⟨_,room,atLeast⟩ := takes.mp take
   rcases c.complete with part_ | all
   · have lt : j.skip < j.laps.toNat := by unfold Job.skip; omega
@@ -50,7 +50,7 @@ theorem replay (take : j.test p.minimum) (ready : Covered j.view base m) :
     have path := iterations a room j.skip (Nat.le_of_lt lt) has
     have final_ := (active a (last:=valueOf c s o) lt).then_ (front a room lt read)
     have chain := (path.then_ final_).pass (find := find) (ks:=ks)
-    have len : p.front+1+7*j.skip = p.cost j + 1 := by simp [Plan.cost,part_]; omega
+    have len : p.front w+1+p.lapSteps w*j.skip = p.cost w j + 1 := by simp [Plan.cost,part_]; omega
     refine ⟨_,lastLane a part_ room lt has read,?_⟩
     simpa only [point,a.initial,Route.label,len] using chain
   · obtain ⟨state,trace,_⟩ := reached room ready (Nat.le_refl _)

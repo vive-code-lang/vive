@@ -12,7 +12,7 @@ variable (a : Inputs c j s)
 include a
 
 theorem iterations (room : Room j) (k : Nat) (le : k ≤ j.laps.toNat) (ran : j.history m k = some o) :
-    Steps c s (7*k) .test (frame j 0 (previous c s)) m .test (cursor c s j k o) o.heap := by
+    Steps c s (p.lapSteps w*k) .test (frame j 0 (previous c s)) m .test (cursor c s j k o) o.heap := by
   induction k generalizing o with
   | zero => cases Option.some.inj ran; exact .done
   | succ k ih =>
@@ -22,7 +22,7 @@ theorem iterations (room : Room j) (k : Nat) (le : k ≤ j.laps.toNat) (ran : j.
     cases Option.some.inj e
     have path := ih (by omega) was
     have turn := cycle a (last:=valueOf c s before) room (show k < j.laps.toNat by omega) read write
-    rw [show 7*(k+1) = 7+7*k by omega]
+    rw [Nat.mul_succ, Nat.add_comm]
     exact path.then_ turn
 
 private theorem lastTest (t : Cells) (end_ : t.laps = 0) :
@@ -31,7 +31,7 @@ private theorem lastTest (t : Cells) (end_ : t.laps = 0) :
 
 theorem completed (room : Room j) (trace : j.history m j.laps.toNat = some state)
     (value : state.last = some x) :
-    C.Views.Program.Passage find C.Views.Packed.portable (7*j.laps.toNat+1)
+    C.Views.Program.Passage find C.Views.Packed.portable (p.lapSteps w*j.laps.toNat+1)
       (.go w ⟨p.fallback,s,m⟩ ks)
       (.go w ⟨c.route.exit,board c s (frame j j.laps.toNat (wordValue x.toUInt64)),state.heap⟩ ks) := by
   let post := frame j j.laps.toNat (wordValue x.toUInt64)

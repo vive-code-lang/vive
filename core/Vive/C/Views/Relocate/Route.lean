@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Relocate.Program
+import Vive.Analysis.Premises
 
 /-! Recover the ordinary cycle from its parsed labels. Descending
     loops decrement before the two transfers. Ascending loops
@@ -10,14 +11,24 @@ open Scalar (Place Expr)
 open Counted (constant operand)
 
 inductive Phase where
-  | test | fetch | put | advanceSrc | advanceDst | decrement | latch
+  | test | fetch | put | advanceFirst | advanceSecond | decrement | latch
   deriving Repr, DecidableEq
 
-def phases := [Phase.test,.fetch,.put,.advanceSrc,.advanceDst,.decrement,.latch]
+def phases := [Phase.test,.fetch,.put,.advanceFirst,.advanceSecond,.decrement,.latch]
+
+inductive Update where
+  | add | addLeft | sub
+
+def Update.expr (style : Update) (down : Bool) (p : Place) : Expr :=
+  let amount := if down then -1 else (1 : UInt64)
+  match style with
+  | .add => .binary .add (operand p) (constant amount)
+  | .addLeft => .binary .add (constant amount) (operand p)
+  | .sub => .binary .sub (operand p) (constant (-amount))
 
 structure Route where
-  advanceSrc : String
-  advanceDst : String
+  advanceFirst : String
+  advanceSecond : String
   fetch : String
   put : String
   decrement : String
@@ -28,22 +39,26 @@ structure Route where
   loadFail : Option String
   storeFail : Option String
   countdown : Countdown
-  deriving Repr, DecidableEq
+  writeFirst : Bool
+  (firstOp secondOp countOp : Update)
 
 def Route.label (r : Route) (p : Plan) : Phase → String
   | .test => p.fallback
   | .fetch => r.fetch
   | .put => r.put
-  | .advanceSrc => r.advanceSrc
-  | .advanceDst => r.advanceDst
+  | .advanceFirst => r.advanceFirst
+  | .advanceSecond => r.advanceSecond
   | .decrement => r.decrement
   | .latch => r.latch
 
-def firstPhase (down : Bool) : Phase := if down then .advanceSrc else .fetch
-def afterPut (down : Bool) : Phase := if down then .decrement else .advanceSrc
+def firstPhase (down : Bool) : Phase := if down then .advanceFirst else .fetch
+def afterPut (down : Bool) : Phase := if down then .decrement else .advanceFirst
 def afterAdvance (down : Bool) : Phase := if down then .fetch else .decrement
 
-def inc (neg : Bool) (p : Place) := Expr.binary (if neg then .sub else .add) (operand p) (constant 1)
+def advance (t : Plan) (writer : Bool) (u : Update) (next : String) : Block :=
+  let x := if writer then t.write else t.read
+  .assign x (u.expr t.down x) next
+
 def guard_ (view index : Place) := Expr.binary .lt (operand index) (operand (.field view "len"))
 def accessRow (v i : Place) (action : Transfer.Action) (ok : String) (fail : Option String) : Block :=
   let cond_ := if fail.isSome then some (guard_ v i) else none
@@ -56,32 +71,44 @@ def Route.block (r : Route) (t : Plan) : Phase → Block
   | .test => (r.countdown.branch t.laps r.exit t.body).block
   | .fetch => accessRow t.view t.read (.load r.sample) r.put r.loadFail
   | .put => accessRow t.view t.write (.store r.value) (r.label t (afterPut t.down)) r.storeFail
-  | .advanceSrc => .assign t.read (inc t.down t.read) r.advanceDst
-  | .advanceDst => .assign t.write (inc t.down t.write) (r.label t (afterAdvance t.down))
-  | .decrement => .assign t.laps (inc true t.laps) r.latch
+  | .advanceFirst => advance t r.writeFirst r.firstOp r.advanceSecond
+  | .advanceSecond => advance t (!r.writeFirst) r.secondOp (r.label t (afterAdvance t.down))
+  | .decrement => .assign t.laps (r.countOp.expr true t.laps) r.latch
   | .latch => .jump t.fallback
 
-private def nextLabel (w : Worker) (loc : String) := do
-  match ← w.fetch loc with
-  | .assign _ _ next => some next
-  | .byte _ b => some b.success
-  | _ => none
+def Route.row (r : Route) (w : Worker) (p : Plan) (ph : Phase) :=
+  let loc := r.label p ph
+  match ph with
+  | .test | .latch => (w.fetch loc,1)
+  | _ => actionAt w loc
+
+private def update? (w : Worker) (loc : String) : Option (Place × String × Update) := do
+  let .assign p e next ← (actionAt w loc).1 | none
+  return (p,next,match e with
+    | .binary .sub .. => .sub
+    | .binary .add (.literal ..) _ => .addLeft
+    | _ => .add)
+
+private def fromPairs (w : Worker) (p : Plan) (d : Countdown) (exit bump fetch : String) : Option Route := do
+  let .byte _ r ← (actionAt w fetch).1 | none
+  let .load sample := r.action | none
+  let .byte _ s ← (actionAt w r.success).1 | none
+  let widened := s.action matches .store (.cast .u64 _)
+  let (dst,next,first) ← update? w bump
+  let (_,after_,second) ← update? w next
+  let dec := if p.down then s.success else after_
+  let (_,latch,count) ← update? w dec
+  return ⟨bump,next,fetch,r.success,dec,latch,exit,sample,widened,r.failure,s.failure,d,
+    dst == p.write,first,second,count⟩
 
 def route? (w : Worker) (p : Plan) : Option Route := do
   let .branch test_ yes no ← w.fetch p.fallback | none
   let countdown ← Countdown.read? p.laps test_
-  let (exit,l1) := countdown.order yes no
-  let l2 ← nextLabel w l1
-  let l3 ← nextLabel w l2
-  let l4 ← nextLabel w l3
-  let l5 ← nextLabel w l4
-  let l6 ← nextLabel w l5
-  let (a,b,x,y) := if p.down then (l1,l2,l3,l4) else (l3,l4,l1,l2)
-  let .byte _ get ← w.fetch x | none
-  let .load sample := get.action | none
-  let .byte _ set ← w.fetch y | none
-  let widened := set.action matches .store (.cast .u64 _)
-  return ⟨a,b,x,y,l5,l6,exit,sample,widened,get.failure,set.failure,countdown⟩
+  let (exit,first) := countdown.order yes no
+  let next := fun loc => successor (actionAt w loc).1
+  let second ← next (← next first)
+  let (bump,fetch) := if p.down then (first,second) else (second,first)
+  fromPairs w p countdown exit bump fetch
 
 inductive Port where
   | read | write | laps | sample
@@ -101,17 +128,17 @@ def Plan.reserved (p : Plan) := ["laps","bytes",if p.terminal?.isSome then "tail
 
 structure Check (w : Worker) (p : Plan) where
   route : Route
-  complete : p.terminal? = none ∨ p.terminal? = some (route.sample,route.exit)
   view : Nat
   index : Port → Nat
   first : p.body = route.label p (firstPhase p.down)
-  row : ∀ ph, w.fetch (route.label p ph) = some (route.block p ph)
+  row : ∀ ph, (route.row w p ph).1 = some (route.block p ph)
   descriptor : view? w.vars p.view = some view
   mutable : view? w.vars p.view true = some view
   separate : owner index view = none
   number : ∀ u, number? w.vars (route.place p u) = some (index u)
   full : ∀ u, word32 w.vars (index u) → u = .sample ∧ route.widened
   unique : ∀ u, owner index (index u) = some u
+  complete : p.terminal? = none ∨ p.terminal? = some (route.sample,route.exit)
   fresh : w.vars.all fun v => !p.reserved.contains v.name
 
 theorem Check.word (c : Check w p) (u : Port) (ok : u ≠ .sample := by decide) :
@@ -119,20 +146,20 @@ theorem Check.word (c : Check w p) (u : Port) (ok : u ≠ .sample := by decide) 
   have wide : word32 w.vars (c.index u) = false := Bool.eq_false_iff.mpr fun on => ok (c.full u on).1
   simp [word?,c.number u,wide]
 
-private theorem allPorts (u : Port) : u ∈ ports := by cases u <;> simp [ports]
-private theorem allPhases (ph : Phase) : ph ∈ phases := by cases ph <;> simp [phases]
+private def every [DecidableEq α] (xs : List α) (all : ∀ a, a ∈ xs)
+    (f : α → Prop) [DecidablePred f] : Decidable (∀ a, f a) :=
+  decidable_of_iff (∀ a ∈ xs, f a) ⟨fun h a => h a (all a),fun h a _ => h a⟩
+
+local instance (f : Port → Prop) [DecidablePred f] : Decidable (∀ a, f a) :=
+  every ports (by intro a; cases a <;> simp [ports]) f
+
+local instance (f : Phase → Prop) [DecidablePred f] : Decidable (∀ a, f a) :=
+  every phases (by intro a; cases a <;> simp [phases]) f
 
 def inspect (w : Worker) (p : Plan) : Option (Check w p) := do
   let r ← route? w p
   let i ← view? w.vars p.view true
   let idx := fun u => (number? w.vars (r.place p u)).getD 0
-  if path : p.body = r.label p (firstPhase p.down) ∧ ∀ ph ∈ phases, w.fetch (r.label p ph) = some (r.block p ph) then
-    if view : view? w.vars p.view = some i ∧ view? w.vars p.view true = some i ∧ owner idx i = none then
-      if words : ∀ u ∈ ports, number? w.vars (r.place p u) = some (idx u) ∧ (word32 w.vars (idx u) → u = .sample ∧ r.widened) ∧ owner idx (idx u) = some u then
-        if valid : (p.terminal? = none ∨ p.terminal? = some (r.sample,r.exit)) ∧
-            (w.vars.all fun v => !p.reserved.contains v.name) then
-          return ⟨r,valid.1,i,idx,path.1,fun ph => path.2 ph (allPhases ph),view.1,view.2.1,view.2.2,
-            fun u => (words u (allPorts u)).1,fun u => (words u (allPorts u)).2.1,fun u => (words u (allPorts u)).2.2,valid.2⟩
-  none
+  Analysis.Premises.construct? (Check.mk (w:=w) (p:=p) r i idx)
 
 end Vive.C.Views.Relocate
