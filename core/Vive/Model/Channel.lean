@@ -44,7 +44,7 @@ private theorem receipts {d : List Nat} {t : System.Ctx} {rows : System.State}
     exact List.mem_map_of_mem (f := System.Val.kind ∘ System.Row.val) member
   have h := rep.accounted r member
   cases hv : r.val with
-  | vacant | word => simpa [System.Accounted, hv, System.Val.liveEpochs] using h
+  | vacant | variant | word => simpa [System.Accounted, hv, System.Val.liveEpochs] using h
   | owner epoch cells => exact False.elim (empty (by simpa [hv, System.Val.kind] using hk))
 
 /-- The theorem runs the parser's actual instruction image. Every finite

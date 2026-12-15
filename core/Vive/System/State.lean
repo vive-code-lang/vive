@@ -54,19 +54,23 @@ theorem modify_eq_set_of_slot {x : State} (hx : x[i]? = some old) (f : Row → R
   letI : Inhabited Row := ⟨old⟩
   simp [List.modify_eq_set, hx]
 
-theorem Rep.setWord (h : Rep d t x) (hw : writable t i = true) (v : Word) :
-    Rep d (t.set i .word) (putWord x i v) := by
+theorem Rep.setValue (h : Rep d t x) (hw : writable t i = true) (v : Val) (hv : v.kind ≠ .owner) :
+    Rep d (t.set i v.kind) (putValue x i v) := by
   cases ht : t[i]? with
-  | none => simp [writable, ht] at hw
+  | none => simp [writable,ht] at hw
   | some k =>
-    obtain ⟨r, hx, hk⟩ := h.slotAt ht
-    have noOwner : r.val.liveEpochs = [] := by
-      cases hv : r.val <;> simp_all [Val.kind, Val.liveEpochs, writable]
-    have acct : Accounted {r with val := .word v} := by
-      change r.receipts.Perm (List.range r.next)
-      simpa only [Accounted, noOwner, List.nil_append] using h.rowAccounted hx
-    rw [putWord, modify_eq_set_of_slot hx]
-    exact h.setRow (fresh := {r with val := .word v}) hx rfl acct
+    obtain ⟨r,hx,hk⟩ := h.slotAt ht
+    have empty (v : Val) (ok : v.kind ≠ .owner) : v.liveEpochs = [] := by
+      cases v <;> simp_all [Val.kind,Val.liveEpochs]
+    have src : r.val.kind ≠ .owner := by simpa [writable,ht,hk] using hw
+    have acct : Accounted {r with val := v} := by
+      simpa [Accounted,empty v hv,empty r.val src] using h.rowAccounted hx
+    rw [putValue,modify_eq_set_of_slot hx]
+    exact h.setRow (fresh := {r with val := v}) hx rfl acct
+
+theorem Rep.setWord (h : Rep d t x) (hw : writable t i = true) (v : Word) :
+    Rep d (t.set i .word) (putWord x i v) :=
+  h.setValue hw (.word v) (by simp [Val.kind])
 
 theorem initial_rep (n : Nat) : Rep (List.range n) (List.replicate n .vacant) (initial n) := by
   refine ⟨?_, ?_, List.nodup_range, ?_⟩

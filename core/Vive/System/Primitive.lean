@@ -1,4 +1,4 @@
-import Vive.System.State
+import Vive.System.Variants
 import Vive.SystemView
 
 namespace Vive.System
@@ -72,6 +72,7 @@ theorem primitive_sound {t : Ctx} {d : List Nat} {x : State} (rep : Rep d t x)
     (op : Op) (env : Bool) {outs : Option Ctx × Option Ctx} (admitted : checkOp op t = some outs) :
     ∃ b y u, exec op x env = some (b,y) ∧ Language.pick outs b = some u ∧ Rep d u y := by
   cases op with
+  | variant v => exact VariantOp.sound rep admitted
   | set dst a =>
     simp [checkOp] at admitted
     obtain ⟨⟨wd, aa⟩, rfl⟩ := admitted

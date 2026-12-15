@@ -43,7 +43,7 @@ theorem Guard.operands {g : Guard} (typed : g.typed ctx = true) (rep : Rep terri
   intro s member
   obtain ⟨r, present, kind⟩ := rep.slotAt (beq_iff_eq.mp (List.all_eq_true.mp owners s member))
   cases tag : r.val with
-  | vacant | word => simp [tag, Val.kind] at kind
+  | vacant | variant | word => simp [tag, Val.kind] at kind
   | owner e cells => exact ⟨r,e,cells,present,tag⟩
 
 /-- Distinct banks and positive owner lengths provide the native adapter's

@@ -3,6 +3,7 @@ import Vive.Analysis.Membership
 import Vive.Certification
 import Vive.Model.Encoding
 import Vive.Elaborate
+import Vive.Core.IR.CaseFields
 import Vive.Core.Check.Capabilities
 import Vive.Core.Check.Refusals
 
@@ -17,7 +18,7 @@ structure View where
   origins : Array Nat
 
 private def compact (entry : Standard.Ctx) (exits : Standard.Ctx × Standard.Ctx)
-    (code : Array (Option Instruction)) : View := Id.run do
+    (code : Array (Option Instruction)) (locals : List Nat) : View := Id.run do
   let mut blocks := #[]
   let mut origins := #[]
   for h : pc in [:code.size] do
@@ -29,22 +30,47 @@ private def compact (entry : Standard.Ctx) (exits : Standard.Ctx × Standard.Ctx
     for h : i in [:origins.size] do
       targets := targets.set! origins[i] i
     blocks := blocks.map fun instr => instr.retarget (targets[·]!)
+  if !locals.isEmpty then
+    for i in [:blocks.size] do
+      if let some (.ret ok) := blocks[i]? then
+        let label := blocks.size
+        blocks := (blocks.set! i (.step (.inl (.system (.variant (.clear locals)))) label label)).push (.ret ok)
+        origins := origins.push origins[i]!
   return ⟨⟨entry, exits, blocks.toList⟩, origins⟩
 
 open Core
 
+private def variantKind (rs : List Core.Record) (t : Core.Ty) : Option (List Nat) := do
+  let .named name args := t | none
+  let r ← rs.find? (·.name == name)
+  guard (!r.isHostOwned && !r.cases.isEmpty)
+  let rows := r.payloadTypes args
+  guard (rows.all fun row => row.all fun ty => ty == .word || ty == .boolean || ty.intDomain?.any (· != .octet))
+  return rows.map List.length
+
+def variantOp? (q : Core.Proc) (rs : List Core.Record) : Core.Op → Option System.VariantOp
+  | .inject dst k ids => do
+    let arms ← row dst
+    guard (k.toUInt64.toNat == k)
+    return .inject dst arms k.toUInt64 ids
+  | .caseOf src k ids false => (row src).map fun _ => .openArm src k ids
+  | .scalar dst (.copy i) => (row i).map fun _ => .copy i dst
+  | _ => none
+where row i := q.slots[i]?.bind fun s => variantKind rs s.ty
+
 /-- Resolve slot kinds once. Equal return masks can still carry different protocol grants. -/
-private def boundaries (p : Proc) : Result (Standard.Ctx × Standard.Ctx × Standard.Ctx) := do
+private def boundaries (p : Proc) (rs : List Record) (scratch : Nat) : Result (Standard.Ctx × Standard.Ctx × Standard.Ctx) := do
   let slots ← p.args.mapM fun s => do
     let kind ← match s.ty with
       | .word | .boolean => pure System.Kind.word
       | .owner => pure System.Kind.owner
       | ty =>
         if ty.intDomain?.any (· != .octet) then pure System.Kind.word
-        else throw s!"slot '{s.name}' has type {s.ty.spelling}, outside the scheduler's word and owner rows"
+        else if let some arms := variantKind rs ty then pure (.variant arms)
+        else throw s!"slot '{s.name}' has type {s.ty.spelling}, outside the scheduler's word, variant and owner rows"
     return (s,kind)
   let row := fun (live : Slot → Bool) =>
-    slots.map fun (s,kind) => if live s then kind else .vacant
+    (slots.map fun (s,kind) => if live s then kind else .vacant) ++ List.replicate scratch .vacant
   let exit := fun names =>
     Analysis.withMembers slots.length names fun live => row (fun s => live s.name)
   let yes := exit p.yes
@@ -70,7 +96,7 @@ private def operation (p : Proc) : Op → Option Standard.Op
   | .bin f dst a b => system (.bin f dst a b)
   | .cmp f a b => system (.test f a b)
   | .move src dst => system (.move src dst)
-  | .drop i => system (if p.args[i]!.ty == .owner then .release i else .clear i)
+  | .drop i => system (if p.slots[i]!.ty == .owner then .release i else .clear i)
   | .alloc dst n => system (.allocate dst n)
   | .reserve i n => system (.grow i n)
   | .load dst i n => system (.load dst i n)
@@ -78,10 +104,10 @@ private def operation (p : Proc) : Op → Option Standard.Op
   | _ => none
 where system (op : System.Op) := some (.inl (.system op))
 
-private def instruction (p : CheckedProc) (lookup : String → Result (Nat × CheckedProc)) (pc : Nat) : Result Instruction := do
+private def instruction (rs : List Record) (scratch : Nat) (p : CheckedProc) (lookup : String → Result (Nat × CheckedProc)) (pc : Nat) : Result Instruction := do
   -- Vacant, untouched locals have no row in the projected bank. Check
   -- explicit slot operands and word indices before indexing the formal row.
-  if !p.decl.locals.isEmpty then
+  if scratch == 0 && !p.decl.locals.isEmpty then
     if let .step op .. := p.code[pc]! then
       let localAt := fun (i : Nat) => if i < p.decl.args.length then none else some i
       let used := op.foldOperands none (fun found _ i => found <|> localAt i)
@@ -103,7 +129,9 @@ private def instruction (p : CheckedProc) (lookup : String → Result (Nat × Ch
         let split := d.yes.length != d.no.length || !(Analysis.withMembers d.yes.length d.no d.yes.all)
         if split && d.fixedExit callee.code then return .tail id
     let cut := Capabilities.callCut p pc callee.decl
-    return .call ((slots.length,cut.1.2),cut.2) id a b
+    if scratch != 0 && slots.length != p.decl.args.length then
+      throw "call operands must include the whole frame before the scratch rows"
+    return .call ((slots.length + scratch,cut.1.2),cut.2) id a b
   | .step .joinStart .. => do
     unless p.decl.body[pc]!.totalFork do throw "fork can refuse launch"
     let site ← Parallel.site p pc
@@ -115,27 +143,32 @@ private def instruction (p : CheckedProc) (lookup : String → Result (Nat × Ch
     return .fork ((site.left.slots.length,cut.1.2),cut.2) l r site.both site.neither
   | .step (.call ..) .. => throw "call uses window preflight"
   | .step op a b =>
+    if !rs.isEmpty then
+      if let some v := variantOp? p.decl rs op then return .step (.inl (.system (.variant v))) a b
     let some op := operation p.decl op | throw "operation has no scheduler projection"
     return .step op a b
   | .fault => throw "explicit fault has no scheduler projection"
 
-partial def view (p : CheckedProc) (lookup : String → Result (Nat × CheckedProc)) : Certification.Result View := do
+/-- Project one procedure. Variant calls share the same vacant scratch suffix. -/
+partial def view (p : CheckedProc) (lookup : String → Result (Nat × CheckedProc))
+    (rs : List Record := []) (scratch : Nat := 0) : Certification.Result View := do
   let failed := Certification.Failure.mk p.decl.name
   if p.decl.nativeLeaf.isSome then throw (failed none "native leaf has no scheduler body")
   if p.decl.isMethod then throw (failed none "method requires a selected implementation")
   if let some s := p.decl.locals.find? (fun s => s.live || s.byteSource.isSome) then
     throw (failed none s!"procedure has an initialized local slot '{s.name}'")
-  let (entry, exits) ← (boundaries p.decl).mapError (failed none)
+  let (entry, exits) ← (boundaries p.decl rs scratch).mapError (failed none)
   let mut code : Array (Option Instruction) := Array.replicate p.code.size none
   let mut work := [0]
   while !work.isEmpty do
     let pc :: rest := work | break
     work := rest
     if code[pc]!.isSome then continue
-    let lowered ← (instruction p lookup pc).mapError (failed (some pc))
+    let lowered ← (instruction rs scratch p lookup pc).mapError (failed (some pc))
     code := code.set! pc (some lowered)
     work := lowered.destinations ++ work
-  return compact entry exits code
+  let locals := if scratch == 0 then [] else List.range' p.decl.args.length p.decl.locals.length
+  return compact entry exits code locals
 
 /-- Build the name table on the first call or fork. Keep thunk construction
     outside the specialized lookup so all sites share that table. -/
@@ -147,6 +180,10 @@ def ofChecked (graph : Core.Checked) : Certification.Result (List View) :=
   let lookup := fun n => match byName.get[n]? with
     | some q => .ok q
     | none => .error s!"unknown procedure '{n}'"
-  graph.procs.mapM (view · lookup)
+  -- A variant call forwards the same vacant scratch suffix as its callee.
+  -- Each return discards the local values before the declared output mask.
+  let nominal := !graph.records.isEmpty && graph.procs.any fun q => q.decl.args.any (·.ty matches .named ..)
+  let scratch := if nominal then graph.procs.foldl (fun n q => max n q.decl.locals.length) 0 else 0
+  graph.procs.mapM (view · lookup (if nominal then graph.records else []) scratch)
 
 end Vive.Frame.WordGraph

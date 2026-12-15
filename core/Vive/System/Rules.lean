@@ -19,7 +19,40 @@ def _root_.Vive.Core.IR.Arg.typed (t : Ctx) : Arg → Bool
   | .lit _ => true
   | .reg i => t[i]? == some .word
 
+def writable (t : Ctx) (i : Nat) := t[i]?.any (· != .owner)
+
+inductive VariantOp where
+  | inject (dst : Nat) (arms : List Nat) (tag : UInt64) (fields : List Nat)
+  | openArm (src tag : Nat) (fields : List Nat)
+  | copy (src dst : Nat)
+  | clear (slots : List Nat)
+  deriving Repr
+
+def replaceKinds : List (Nat × Kind) → Ctx → Option Ctx
+  | [],t => some t
+  | (i,k)::rest,t => if writable t i && k != .owner then replaceKinds rest (t.set i k) else none
+
+def VariantOp.check (t : Ctx) : VariantOp → Option (Option Ctx × Option Ctx)
+  | .inject d arms tag ids => do
+    guard (arms[tag.toNat]? == some ids.length && ids.all (fun i => t[i]? == some .word))
+    let u ← replaceKinds (ids.map (·,.vacant) ++ [(d,.variant arms)]) t
+    return (some u,none)
+  | .openArm src tag ids => do
+    let some (.variant arms) := t[src]? | none
+    guard (arms[tag]? == some ids.length)
+    let u ← replaceKinds ((src,.vacant)::ids.map (·,.word)) t
+    return (some u,some t)
+  | .copy i d => do
+    let k ← t[i]?
+    guard (k != .vacant)
+    let u ← replaceKinds [(d,k)] t
+    return (some u,none)
+  | .clear ids => do
+    let u ← replaceKinds (ids.map (·,.vacant)) t
+    return (some u,none)
+
 inductive Op where
+  | variant (v : VariantOp)
   | set (dst : Nat) (value : Arg)
   | ctz (dst : Nat) (value : Arg)
   | bin (fn : Bin) (dst : Nat) (a b : Arg)
@@ -38,13 +71,13 @@ inductive Op where
   | views (slot : Nat) (body : Memory.Program)
   deriving Repr
 
-def writable (t : Ctx) (i : Nat) := t[i]?.any (· != .owner)
 def present (t : Ctx) (i : Nat) := t[i]?.isSome
 
 def checkOp (op : Op) (t : Ctx) : Option (Option Ctx × Option Ctx) :=
   let yes (s : Ctx) := (some s, none)
   let both (s : Ctx) := (some s, some t)
   match op with
+  | .variant v => v.check t
   | .set d a => if writable t d && a.typed t then some (yes (t.set d .word)) else none
   | .ctz d a => if writable t d && a.typed t then some (yes (t.set d .word)) else none
   | .bin _ d a b => if writable t d && a.typed t && b.typed t then some (yes (t.set d .word)) else none

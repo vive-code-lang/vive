@@ -29,7 +29,7 @@ theorem load_success_bound {dst s : Nat} {idx : Arg}
     | none => simp [exec, v, row] at step
     | some r =>
       cases val : r.val with
-      | vacant | word _ => simp [exec, v, row, val, Val.kind] at step
+      | vacant | variant | word _ => simp [exec, v, row, val, Val.kind] at step
       | owner epoch cells =>
         by_cases bound : v'.toNat < cells.size
         · exact ⟨r, epoch, cells, v', row, val, v, bound⟩
@@ -51,7 +51,7 @@ theorem store_effect (step : exec (.store s i a) x env = some (ok, y)) :
   simp only [exec, Option.bind_eq_bind, Option.bind_eq_some] at step
   obtain ⟨offset, hi, word, hv, row, hit, step⟩ := step
   cases owner : row.val with
-  | vacant | word _ => simp [owner, Val.kind] at step
+  | vacant | variant | word _ => simp [owner, Val.kind] at step
   | owner e cells =>
     by_cases bound : offset.toNat < cells.size
     · simp [Val.kind, Row.write?, owner, bound] at step
@@ -220,7 +220,7 @@ private theorem grow_success (step : exec (.grow s a) x env = some (true, y)) :
     | none => simp [exec, ev, hit] at step
     | some r =>
       cases owner : r.val with
-      | vacant | word _ => simp [exec, ev, hit, owner, Val.kind] at step
+      | vacant | variant | word _ => simp [exec, ev, hit, owner, Val.kind] at step
       | owner e cells =>
         cases env <;> simp [exec, ev, hit, owner, Val.kind, Row.grow?] at step
         exact ⟨v, r, e, cells, rfl, rfl, owner, step.symm⟩

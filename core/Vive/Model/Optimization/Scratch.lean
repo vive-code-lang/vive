@@ -24,7 +24,7 @@ private def localFlow : Standard.Op → LocalFlow
     | .move s d => .swap s d
     | .set .. | .ctz .. | .bin .. | .test .. | .allocate .. | .grow ..
     | .load .. | .store .. | .copy .. | .release .. | .clear .. | .cleanup
-    | .restore .. | .views .. => .localOnly
+    | .variant .. | .restore .. | .views .. => .localOnly
   | .inl (.channel _) | .inl (.sendWord ..) | .inl (.recvWord ..) | .inr _ => .localOnly
 
 private def pushes (code : Code) : Slots := Id.run do

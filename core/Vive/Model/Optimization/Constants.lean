@@ -52,6 +52,9 @@ private def sysEdges (s : Facts) (yes no : Nat) : Op → List (Nat × Facts)
   | .move src dst => [(yes, (s.setIfInBounds src none).setIfInBounds dst s[src]?.join)]
   | .clear i | .release i => [(yes, s.setIfInBounds i none)]
   | .cleanup => [(yes, Array.replicate s.size none)]
+  | .variant _ =>
+    let blank := Array.replicate s.size none
+    [(yes,blank),(no,blank)]
   | .allocate d _ | .load d .. | .restore d _ => [(yes, s.setIfInBounds d none), (no, s)]
   | .test .eq a b => [(yes, onEqual s a b), (no, s)]
   | .save .. => [(yes, s)]
@@ -271,6 +274,9 @@ private theorem sysEdges_sound (accurate : Holds s x) (ran : exec op x env = som
     simpa only [getWord?, hf, List.getElem?_set_self bound] using word
   case clear => obtain ⟨_,_,rfl,rfl⟩ := ran; exact ⟨_, .head _, forgetRow accurate _⟩
   case release => obtain ⟨_,_,_,_,rfl,rfl⟩ := ran; exact ⟨_, .head _, forgetRow accurate _⟩
+  case variant =>
+    refine ⟨Array.replicate s.size none,?_,entryHolds _⟩
+    cases b <;> simp [pick,sysEdges]
   case cleanup =>
     obtain ⟨rfl,rfl⟩ := ran
     exact ⟨_, .head _, entryHolds _⟩

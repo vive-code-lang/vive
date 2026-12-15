@@ -54,7 +54,7 @@ theorem bound_of_value (lt : (Term.word i).val x < (Term.size s).val x)
   | some r =>
     cases r with | mk bank next val receipts saved =>
       cases val with
-      | vacant | word => simp [Term.val, extent, hit] at lt
+      | vacant | variant | word => simp [Term.val, extent, hit] at lt
       | owner epoch cells =>
         exact ⟨_,epoch,cells,v,hit,rfl,atIndex,by simpa [Term.val, extent, value, hit, atIndex] using lt⟩
 

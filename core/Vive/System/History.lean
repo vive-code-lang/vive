@@ -41,15 +41,24 @@ private theorem set_issuer {x : State} (hx : x[i]? = some r) {out : Row}
   change (issuers x).set i _ = issuers x
   rw [← h, List.set_getElem_self hi]
 
-private theorem word_issuers (x : State) (i : Nat) (v : Word) :
-    issuers (putWord x i v) = issuers x := by
+private theorem value_issuers (x : State) (i : Nat) (v : Val) :
+    issuers (putValue x i v) = issuers x := by
   cases hx : x[i]? with
   | none =>
     have bound := List.getElem?_eq_none_iff.mp hx
-    rw [putWord, List.modify_eq_self bound]
+    rw [putValue, List.modify_eq_self bound]
   | some row =>
-    rw [putWord, modify_eq_set_of_slot hx]
+    rw [putValue, modify_eq_set_of_slot hx]
     exact set_issuer hx rfl
+
+private theorem word_issuers (x : State) (i : Nat) (v : Word) :
+    issuers (putWord x i v) = issuers x := value_issuers x i (.word v)
+
+private theorem overwrite_issuers (updates : List (Nat × Val)) (x : State) :
+    issuers (overwrite updates x) = issuers x := by
+  induction updates generalizing x with
+  | nil => rfl
+  | cons p rest ih => exact (ih (putValue x p.1 p.2)).trans (value_issuers x p.1 p.2)
 
 private theorem write_issuer (h : Row.write? r i w = some out) : issuer out = issuer r := by
   cases hv : r.val <;> simp [Row.write?, hv] at h
@@ -83,6 +92,10 @@ private theorem swap_issuers {x : State} {i j : Nat} (hi : x[i]? = some a)
 theorem exec_issuers (hr : exec op x env = some (b,y)) :
     (issuers y).Perm (issuers (afterIssue op b x)) := by
   cases op with
+  | variant v =>
+    obtain ⟨⟨_,_⟩,_,eq⟩ := Option.map_eq_some'.mp (show v.exec x = some (b,y) from hr)
+    cases eq
+    simp [afterIssue,overwrite_issuers]
   | set d a =>
     cases hd : x[d]? <;> cases ha : a.eval x <;> simp [exec, hd, ha] at hr
     obtain ⟨rfl, rfl⟩ := hr

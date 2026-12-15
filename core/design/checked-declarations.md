@@ -526,7 +526,7 @@ and `sourceContract.status` are `proved` with the element type `T`
 left symbolic. `dequeRead.status` is also `proved`. It identifies the element
 returned by a successful read and its refusal conditions under the stated
 ring assumptions. `scheduler.status` is `unsupported` because the
-scheduler's word and owner slots cannot represent `ref<Deque<T>>`.
+projected scheduler has no slot for `ref<Deque<T>>`.
 The direct read proof accepts either operand order when adding the
 head and index. The symbolic library reader also recognizes both
 orders for word addition, multiplication and bitwise AND, OR and
@@ -2297,6 +2297,18 @@ Some queries establish stronger or more specific results.
   operations on two literals and preserves the bits of full-width copies.
   It declines slots stored as octets. This projection checks the slot kind.
   The `typing` result covers the declared scalar type.
+  A plain variant slot carries a tag and scalar payloads stored as
+  Reference words. The scheduler checks arm arity. `typing` checks the
+  nominal declaration. Try
+  `./vive coverage surface/tests/results/forwarded.vive constant_error`.
+  The [callee](../../surface/tests/results/returned.vive) returns
+  `Err(20)` on the successful procedure edge. In this projection,
+  calls with scratch slots must pass the whole argument frame.
+  Each return leaves the scratch slots vacant.
+  The [variant step proof](../../proofs/lean/ViveProofs/Protocols/Variants.lean)
+  compares construction, copying and consuming case tests with Reference.
+  Each admitted step takes the same edge, produces the same values and
+  preserves the heap.
   In [`calculate`](../tests/integration/tooling/middle.vive), the
   increment uses the whole frame and cannot refuse. Both call exits
   lead directly to a successful return. When their live slots differ,

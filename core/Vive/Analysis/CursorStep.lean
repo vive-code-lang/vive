@@ -124,7 +124,7 @@ theorem changeOp_sound {op : Op} (step : exec op x env = some (ok,y)) :
     | true => exact ⟨store_terms step, value_of_bound (Bounds.store_success_next_bound step)⟩
     | false => exact store_others step
   | copy => exact copy_others step
-  | move | cleanup | save | restore | views => trivial
+  | variant | move | cleanup | save | restore | views => trivial
 
 def change : Bounds.Effect → Change
   | .unchanged => .keep

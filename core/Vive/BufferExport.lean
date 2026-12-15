@@ -95,7 +95,7 @@ private theorem result_of_rep {p : Model.Scheduler.Checked} (e : Entry p)
   obtain ⟨row, atSlot, kind⟩ := h.1.1.slotAt (i := 0) (k := .owner) rfl
   refine ⟨?_, h.1.1.wordAt (i := 1) rfl, ?_⟩
   · cases val : row.val with
-    | vacant | word _ => simp [val, System.Val.kind] at kind
+    | vacant | variant | word _ => simp [val, System.Val.kind] at kind
     | owner epoch cells => exact ⟨row, epoch, cells, atSlot, val⟩
   · let stop : System.Ctx := .vacant :: .word :: List.replicate e.scratch .vacant
     have checked : System.checkOp (.release 0) (output e.scratch).1.1 =

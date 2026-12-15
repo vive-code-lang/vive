@@ -1429,8 +1429,9 @@ bytes and which result the caller returns if every launch is denied.
 
 For [`constant_success`](../surface/tests/results/returned.vive),
 `scheduledOwnership` proves ownership through successful Reference
-scheduler steps. The separate `scheduler` check reports `unsupported`
-because its word and owner slots cannot hold the typed `Answer` variant.
+scheduler steps. The projected `scheduler` also proves typing, world
+validity and the declared exit. Its frame carries the tag and scalar
+payload of `Answer`. See the [scheduler profile](../core/design/checked-declarations.md#check-proof-coverage).
 
 ## Replace draft SDK value wrappers
 

@@ -8,9 +8,20 @@ namespace Vive.System
 
 abbrev Word := UInt64
 
+structure Variant where
+  arms : List Nat
+  tag : UInt64
+  payload : List UInt64
+  live : arms[tag.toNat]? = some payload.length
+  deriving DecidableEq, Repr
+
+def variant? (arms : List Nat) (tag : UInt64) (payload : List UInt64) : Option Variant :=
+  if live : arms[tag.toNat]? = some payload.length then some ⟨arms,tag,payload,live⟩ else none
+
 inductive Val where
   | vacant
   | word (v : Word)
+  | variant (v : Variant)
   | owner (epoch : Nat) (cells : Array Word)
   deriving DecidableEq, Repr
 
@@ -18,6 +29,7 @@ def Val.kind : Val → Kind
   | .vacant => .vacant
   | .word _ => .word
   | .owner .. => .owner
+  | .variant v => .variant v.arms
 
 def Val.liveEpochs : Val → List Nat
   | .owner e _ => [e]

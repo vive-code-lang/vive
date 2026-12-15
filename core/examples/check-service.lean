@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
 import Vive.Compiler.Scheduler
 import Vive.Core.Reference.Machine
 import Vive.Standard
@@ -8,7 +9,7 @@ editable pilot with its Lean witness, including every opcode and edge. -/
 open Vive
 
 -- Structural comparison of both instruction trees, including scoped view bodies.
-deriving instance DecidableEq for Memory.Program, Vive.Core.IR.LaneOp, Vive.Core.IR.LaneWidth, Vive.Core.IR.Bin, System.Op,
+deriving instance DecidableEq for Memory.Program, Vive.Core.IR.LaneOp, Vive.Core.IR.LaneWidth, Vive.Core.IR.Bin, System.VariantOp, System.Op,
   LinkProgram.Op, Interface.Settlement.Action, ProtocolLibrary.Op, AtomicLibrary.Op, Language.Instr
 
 private instance : DecidableEq (Language.Instr Standard.Op Standard.Cut) := inferInstance
@@ -72,3 +73,23 @@ private def checkModuleCalls : IO Unit := IO.FS.withTempDir fun dir => do
     | .error msg => unless msg.endsWith "requires 'import std.transaction'" do throw (IO.userError msg)
 
 #eval checkModuleCalls
+
+-- Forwarding Err preserves its payload on the successful edge.
+private def returnedArm : IO Unit := do
+  let src ← Compiler.load "../surface/tests/results/forwarded.vive"
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "constant_error")
+  let p ← IO.ofExcept (Compiler.Scheduler.project graph)
+  let id ← IO.ofExcept (Frontend.nameIndex "procedure" "constant_error" p.names)
+  let some decl := p.core[id]? | throw (IO.userError "missing procedure")
+  let x : Standard.Local := ((System.initial decl.entry.1.1.length,{owned := decl.entry.1.2}),none,none)
+  let turns := List.replicate 10 (⟨[],true,(true,true),1,⟨none,false⟩⟩ : Language.Turn Standard.Event)
+  let some (s,_) := Language.run (Standard.runtime 1 Standard.ticket) p.image
+    (.active id 0 x) Standard.shared turns | throw (IO.userError "scheduler fault")
+  let some (true,out) := s.result? | throw (IO.userError "missing return")
+  let System.Val.variant v :: rest := out.1.1.map System.Row.val | throw (IO.userError "missing error arm")
+  unless v.tag == 1 && v.payload == [20] && rest.all (· == .vacant) do
+    throw (IO.userError "wrong result or live scratch slot")
+
+#eval returnedArm
+#guard (System.checkOp (.variant (.inject 0 [1,1] 2 [1])) [.vacant,.word]).isNone
+#guard (System.checkOp (.variant (.openArm 0 1 [])) [.variant [1,1]]).isNone

@@ -24,10 +24,31 @@ def _root_.Vive.Core.IR.Arg.eval (x : State) : Arg → Option Word
 
 def putWord (x : State) (i : Nat) (v : Word) := x.modify i fun r => {r with val := .word v}
 
+def putValue (x : State) (i : Nat) (v : Val) := x.modify i fun r => {r with val := v}
+
+def overwrite (writes : List (Nat × Val)) (x : State) :=
+  writes.foldl (fun r (i,v) => putValue r i v) x
+
+def VariantOp.writes (x : State) : VariantOp → Option (Bool × List (Nat × Val))
+  | .inject dst arms tag ids => do
+    let val ← variant? arms tag (← ids.mapM (getWord? x))
+    return (true,ids.map (·,.vacant) ++ [(dst,.variant val)])
+  | .openArm src tag ids => do
+    let .variant v := (← x[src]?).val | none
+    if v.tag.toNat != tag then return (false,[])
+    guard (ids.length == v.payload.length)
+    return (true,(src,.vacant)::ids.zip (v.payload.map .word))
+  | .copy i d => do return (true,[(d,(← x[i]?).val)])
+  | .clear ids => some (true,ids.map (·,.vacant))
+
+def VariantOp.exec (x : State) (v : VariantOp) : Option (Bool × State) :=
+  (v.writes x).map fun (b,updates) => (b,overwrite updates x)
+
 /-- The raw machine checks runtime representations and actual array bounds. A valid
 owner with a bad dynamic index takes the error edge; a bad tag or absent owner faults. -/
 def exec (op : Op) (x : State) (env : Bool) : Option (Bool × State) := do
   match op with
+  | .variant v => v.exec x
   | .set d a =>
     let _ ← x[d]?
     return (true, putWord x d (← a.eval x))

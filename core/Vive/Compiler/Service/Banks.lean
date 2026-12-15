@@ -19,7 +19,7 @@ open Vive.C.Service.Banks (Table)
 def encode (row : System.Row) : Row where
   bank := row.bank.toUInt64
   next := row.next.toUInt64
-  word := match row.val with | .word v => some v | .vacant => some 0 | .owner .. => none
+  word := match row.val with | .word v => some v | .vacant => some 0 | _ => none
   saved := row.saved
   receipts := row.receipts.map UInt64.ofNat
 

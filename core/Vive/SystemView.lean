@@ -47,7 +47,7 @@ private theorem runView_inv {p : Program} {r out : Row} {choice : Bool}
       Memory.run? #[old.size] (readCells old) (viewTrace p (rootView old.size) choice) = some mem ∧
       out = {r with val := .owner e (materialize old.size mem)} := by
   cases hv : r.val with
-  | vacant | word => simp [runView?, hv] at h
+  | vacant | word | variant => simp [runView?, hv] at h
   | owner e old =>
     refine ⟨old, e, ?_⟩
     by_cases hc : p.checkRoot #[old.size] (rootView old.size) = true
