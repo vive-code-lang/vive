@@ -19,14 +19,19 @@ open Core Native
 open Rendered (Request)
 open ScalarC.Hosted (ports positions Prototype)
 
-def Prototyped (decls : List String) (d : Proc) :=
+def Prototyped (decls : ScalarC.Hosted.Signatures) (d : Proc) :=
   match d.nativeLeaf with
-  | some (.external name) => C.Scalar.Foreign.declaration decls name = some ((positions (ports d)).map Option.isNone)
+  | some (.external name) => decls.lookup name = some ((positions (ports d)).map Option.isNone)
   | _ => True
 
 instance : Decidable (Prototyped decls d) := by unfold Prototyped; split <;> infer_instance
 
-abbrev Linked (p : Checked) (ds : List String) := ∀ q ∈ p.procs, Prototyped ds q.decl
+def Linked (p : Checked) (ds : List String) :=
+  ∀ q ∈ p.procs, Prototyped (C.Scalar.Foreign.declarations ds) q.decl
+
+instance : Decidable (Linked p ds) :=
+  let headers := C.Scalar.Foreign.declarations ds
+  inferInstanceAs (Decidable (∀ q ∈ p.procs, Prototyped headers q.decl))
 
 structure IssuedExport (p : Checked) (root : String) (output : Result C.Export) where
   product : C.Export
@@ -38,7 +43,7 @@ theorem prototype (cert : IssuedExport p root output) (a : FloatingC.Hosted.Word
     Prototype cert.product.unit.declarations a.handler := by
   have found : p.procs.find? (·.decl.name == name) = some a.proc := by simpa using a.selected
   have known := cert.linked _ (List.mem_of_find?_eq_some found)
-  simpa [Prototyped,a.external,Prototype,a.shape.1] using known
+  simpa [Prototyped,a.external,Prototype,ScalarC.Hosted.Matches,a.shape.1] using known
 
 def readPublic (graph : Checked) (name : String) (output : Result C.Export) : Result (IssuedExport graph name output) := do
   match output with

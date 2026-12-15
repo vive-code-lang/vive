@@ -52,13 +52,13 @@ private def adapter (t : FloatingC.Ambient.Tables texts) (q : CheckedProc) (foun
     return ⟨leaf,Option.some.inj (leaf.selected.symm.trans found),n⟩
   throw s!"{sym}: numerical handler arity"
 
-private def bindSite (idx : Foreign.Index texts) (t : FloatingC.Ambient.Tables texts) (reg : Catalog) (headers : Foreign.Headers ds)
+private def bindSite (idx : Foreign.Index texts ds) (t : FloatingC.Ambient.Tables texts) (reg : Catalog)
     (q : CheckedProc) (selected : p.findProc? q.decl.name = some q) (f : Member p texts) (loc : String)
     (xs : List Nat) (ws : List CallWindow) (y n : Nat) : Result (PLift (Bound reg ds f loc q xs ws y n)) :=
   match found : f.worker.fetch loc with
   | some (.call site) => do
     if missing : (t.resolve site.symbol).isNone then
-      let b ← Foreign.binding idx reg headers f loc q selected xs ws y n
+      let b ← Foreign.binding idx reg f loc q selected xs ws y n
       have eq := C.Views.Block.call.inj (Option.some.inj (b.found.symm.trans found))
       have absent : C.Floating.Ambient.resolve texts b.site.symbol = none := by rw [eq,t.spec]; exact Option.isNone_iff_eq_none.mp missing
       return ⟨.data b absent⟩
@@ -69,10 +69,10 @@ private def bindSite (idx : Foreign.Index texts) (t : FloatingC.Ambient.Tables t
     throw s!"{site.symbol}: numerical handler also resolves to a worker"
   | _ => .error s!"{q.decl.name}: missing provider call"
 
-def calls (reg : Catalog) (headers : Foreign.Headers ds) (idx : Foreign.Index texts) :
+def calls (reg : Catalog) (idx : Foreign.Index texts ds) :
     Group.ProviderReader (p := p) (texts := texts) (rule reg ds) :=
   let numeric := FloatingC.Ambient.Tables.prepare texts
   Group.provided fun q sel f loc xs ws y n =>
-    (bindSite idx numeric reg headers q sel f loc xs ws y n).map some
+    (bindSite idx numeric reg q sel f loc xs ws y n).map some
 
 end Vive.Core.Native.ViewC.Ambient

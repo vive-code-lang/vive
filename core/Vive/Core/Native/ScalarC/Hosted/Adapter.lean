@@ -25,8 +25,25 @@ instance : Decidable (Copies h ps ok) := by
 abbrev Signature (h : Handler) (ps : Ports) :=
   h.operands = positions ps ∧ h.params.length = ps.length ∧ Copies h ps true ∧ Copies h ps false
 
-abbrev Prototype (decls : List String) (h : Handler) :=
-  Vive.C.Scalar.Foreign.declaration decls h.symbol = some (h.operands.map Option.isNone)
+abbrev Signatures := Vive.C.Scalar.Foreign.Prototypes Bool
+
+abbrev Matches (table : Signatures) (h : Handler) :=
+  table.lookup h.symbol = some (h.operands.map Option.isNone)
+
+abbrev Prototype (ds : List String) (h : Handler) :=
+  Matches (Vive.C.Scalar.Foreign.declarations ds) h
+
+abbrev Declared (ds : Option (List String)) (h : Handler) :=
+  ∀ rows ∈ ds.toList, Prototype rows h
+
+abbrev Headers (ds : Option (List String)) := {t // t = ds.map Vive.C.Scalar.Foreign.declarations}
+
+/-- Internal readers may omit declarations. With a complete C unit the
+    shared table decides the same premise over the supplied strings. -/
+def Headers.check (t : Headers ds) (h : Handler) : Decidable (Declared ds h) :=
+  decidable_of_iff (t.val.all fun rows => decide (Matches rows h)) (by
+    rw [t.property]
+    cases ds <;> simp [Declared,Prototype,Option.all])
 
 structure Adapter (registry : Catalog) (p : Checked) (texts : List String) (name symbol : String) where
   proc : CheckedProc

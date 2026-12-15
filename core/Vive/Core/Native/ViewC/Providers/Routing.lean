@@ -42,9 +42,10 @@ structure Binding (registry : Catalog) (decls : List String) (f : Member p texts
 abbrev rule (registry : Catalog) (ds : List String) : Group.ExternalRule p texts :=
   fun f loc q xs ws y n => ws = [] ∧ Nonempty (Binding registry ds f loc q xs y n)
 
-abbrev Index := Group.Handlers C.Scalar.Foreign.Parser.read
+abbrev Index (texts ds : List String) :=
+  Group.Handlers C.Scalar.Foreign.Parser.read texts (C.Scalar.Foreign.declarations ds)
 
-private def binding (idx : Index texts) (registry : Catalog) (ds : List String) (f : Member p texts) (loc : String)
+private def binding (idx : Index texts ds) (registry : Catalog) (f : Member p texts) (loc : String)
     (q : CheckedProc) (xs : List Nat) (y n : Nat) : Result (Binding registry ds f loc q xs y n) :=
   match found : f.worker.fetch loc with
   | some (.call site) => do
@@ -53,26 +54,28 @@ private def binding (idx : Index texts) (registry : Catalog) (ds : List String) 
     match placed : site.routes f.worker.vars (C.Views.Provider.parameters a.handler) with
     | none => throw s!"{q.decl.name}: cannot resolve the word provider arguments"
     | some routes =>
-      if ok : (site.preflight.isNone && (idx.workers.get C.Views.Callable.name site.symbol).isNone) ∧ Prototype ds a.handler ∧
+      if ok : (site.preflight.isNone && (idx.workers.get C.Views.Callable.name site.symbol).isNone) ∧
+          ScalarC.Hosted.Matches idx.headers a.handler ∧
           Routes f.worker.vars.length routes xs (ports a.proc.decl) ∧
           C.Views.Control.Attached f.worker site.yes y ∧ C.Views.Control.Attached f.worker site.no n then
         have hit : C.Views.Provider.pending texts f.worker loc = some site := by
           have primary := ok.1
           rw [C.Views.Program.resolved] at primary
           simp [C.Views.Provider.pending,found,primary,guard]
-        return ⟨site,found,hit,a,ok.2.1,routes,placed,ok.2.2.1,ok.2.2.2.1,ok.2.2.2.2⟩
+        return ⟨site,found,hit,a,by simpa only [Prototype,idx.complete] using ok.2.1,
+          routes,placed,ok.2.2.1,ok.2.2.2.1,ok.2.2.2.2⟩
       throw s!"{q.decl.name}: incorrect word provider invocation or return edge"
   | _ => .error s!"{q.decl.name}: missing word provider call"
 
 abbrev Image (registry : Catalog) (p : Checked) (name sym : String) (u : C.TranslationUnit) :=
   Group.Image p name sym u .entire (rule registry u.declarations)
 
-def calls (reg : Catalog) (ds : List String) (idx : Index texts) :
+def calls (reg : Catalog) (idx : Index texts ds) :
     Group.ProviderReader (p := p) (texts := texts) (rule reg ds) :=
   Group.provided fun q _ f loc xs ws y n =>
     match ws with
     | [] => do
-      let link ← binding idx reg ds f loc q xs y n
+      let link ← binding idx reg f loc q xs y n
       return some ⟨rfl,⟨link⟩⟩
     | _ => .ok none
 

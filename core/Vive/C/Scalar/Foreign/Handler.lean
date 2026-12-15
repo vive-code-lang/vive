@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 import Vive.C.Scalar.Worker.Calls
 import Vive.C.Reader
 import Vive.Analysis.Indexed.Tables
@@ -135,6 +136,14 @@ def declarationWith (item : TokenReader α) (texts : List String) (symbol : Stri
   Scalar.Parser.findPrototype texts [.name symbol] (TokenReader.formals item)
 
 def declaration := declarationWith Parser.mode
+
+abbrev Prototypes (α : Type) := Analysis.Associations String (List α)
+
+/-- Keep the first complete prototype for each symbol in the supplied C unit. -/
+def declarationsWith (item : TokenReader α) (texts : List String) : Prototypes α :=
+  .ofList (texts.flatMap fun text => (Scalar.Parser.prototypes Read.named (TokenReader.formals item) text).toList)
+
+abbrev declarations := declarationsWith Parser.mode
 
 def resolve (texts : List String) (symbol : String) : Option Handler :=
   texts.findSome? fun text => (Parser.read text).filter (·.name == symbol)

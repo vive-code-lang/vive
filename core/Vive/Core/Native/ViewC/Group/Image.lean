@@ -184,13 +184,15 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
       throw "byte worker graph requires concrete headers"
     throw "missing or unproved C declaration"
 
-structure Handlers (read : String → Option α) (texts : List String) where
+structure Handlers (read : String → Option α) (texts : List String) (declared : β) where
   workers : C.Views.Program.Index texts
   handlers : C.Scalar.DefinitionIndex read texts
+  headers : β
+  complete : headers = declared
 
-def Handlers.prepare {read : String → Option α} {texts : List String} (idx : C.Views.Program.Index texts) :
-    Handlers read texts :=
-  ⟨idx,C.Scalar.DefinitionIndex.prepare read texts⟩
+def Handlers.prepare {read : String → Option α} {texts : List String} {declared : β}
+    (idx : C.Views.Program.Index texts) : Handlers read texts declared :=
+  ⟨idx,C.Scalar.DefinitionIndex.prepare read texts,declared,rfl⟩
 
 abbrev Package (p : Checked) (name symbol : String) (unit : C.TranslationUnit) :=
   (cfg : Fields p name) × Image p name symbol unit cfg
