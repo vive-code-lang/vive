@@ -205,13 +205,15 @@ def resolve (statements assembly : Bool) (params : Array TemplateFormal) (rows :
     let plan := entries.map (prepareHead reserved commands)
     let dynamic := plan.filterMap (·.tokens?)
     let selected? := if !dynamic.isEmpty then
+      -- A literal `in` ends the head unless an input or column can supply it.
+      let separator := !commands.contains "{in}" && (Family.explicit? commands "in").isNone
       let words := dynamic.foldl (fun (words : Std.HashSet String) ts =>
         ts.foldl (fun out t => out.insert (Source.memberName t.text)) words
-          (stop := ts.findIdx fun t => t.text == ":=" || t.text == "in")) {}
+          (stop := ts.findIdx fun t => t.text == ":=" || separator && t.text == "in")) {}
       let stop := Analysis.Indexed.foldlArray params 0 fun stop i f =>
         if f.default?.isSome && words.contains (Family.roleKey f.key) then i+1 else stop
       let pending := commands.fold (init:=#[]) fun out name _ =>
-        if !reserved.contains name && words.contains (Source.memberName name) then out.push name else out
+        if words.contains (Family.roleKey name) then out.push name else out
       some {written := keys, reserved, stop, rows := plan, commands := pending : FragmentHeads}
     else none
     let keys := keys ++ (infer reserved (plan.flatMap (·.names)).toList).toArray

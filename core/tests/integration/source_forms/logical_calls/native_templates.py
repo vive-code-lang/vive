@@ -2813,6 +2813,20 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 14646)
         self.check_framed("sourceProgram")
 
+    def test_selected_input_named_in_keeps_the_loop_column_private(self):
+        fn = self.export("""fragment Sum(place dst, syntax {in}, syntax operand)
+  {in} for k in [7]
+    dst +%= k +% operand
+pub fn caller():word
+  k := 9
+  x := 0
+  static expand op in [static]
+    expand Sum(x, op, k)
+  return x *% 10 +% k
+""", [])
+        self.assertEqual(observe(fn)[0], 169)
+        self.check_framed("sourceProgram")
+
     def test_selected_range_headers_keep_generated_locals(self):
         fn = self.export("""fn f_5_1():word => 1
 fn f_5_2():word => 2

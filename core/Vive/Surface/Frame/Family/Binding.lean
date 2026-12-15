@@ -763,20 +763,20 @@ def localToken (aliases : Substitution.Bindings) (written : Token → Bool) (t :
 def delayed? (header : RowOrigin) (outer : Substitution.Bindings) : Option Substitution.Bindings := Id.run do
   let some select := header.privateRoots.selected? | return none
   let some scope := header.fragment | return none
-  let args := header.caller.fold (init := none) fun (env : Option Substitution.Bindings) key name =>
-    let private_ := name.startsWith privateStem && (scope.keys.find? key).any (fun r => !r.marks.isEmpty)
-    let name := if private_ then privateSymbol name else name
-    let supplied : Option String := do
-      let input ← scope.keys[key]?
-      let site ← input.modules.lookup 0
-      let address ← (← site.inputs?).address?
-      outer[delayedSymbol address (Family.unbraced name)]?
-    let value := supplied.getD (bindName outer name)
-    if value == name then env else some ((env.getD header.caller).insert key value)
-  let args := select.commands.foldl (init:=args) fun updates key =>
-    if header.caller.contains key then updates else
-      (outer[delayedSymbol select.address key]?).elim updates fun value =>
-        some ((updates.getD header.caller).insert key value)
+  let args := select.commands.foldl (init := none) fun (env : Option Substitution.Bindings) key =>
+    let bind := fun value => some ((env.getD header.caller).insert key value)
+    match header.caller[key]? with
+    | none => (outer[delayedSymbol select.address key]?).elim env bind
+    | some name =>
+      let private_ := name.startsWith privateStem && (scope.keys.find? key).any (fun r => !r.marks.isEmpty)
+      let name := if private_ then privateSymbol name else name
+      let supplied : Option String := do
+        let input ← scope.keys[key]?
+        let site ← input.modules.lookup 0
+        let address ← (← site.inputs?).address?
+        outer[delayedSymbol address (Family.unbraced name)]?
+      let value := supplied.getD (bindName outer name)
+      if value == name then env else bind value
   let some args := args | return none
   let picked := select.names args
   let slot := fun key => (header.caller[key]?).filter fun name =>
