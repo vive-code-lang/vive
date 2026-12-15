@@ -98,6 +98,8 @@ def applicationRequirements (uses : List Requirements.Use) (forwarded : List Inp
   if forwarded.isEmpty then duties else
   let shared := uses.filterMap fun u => match u.goal with
     | .sharedBank _ i => some i | _ => none
+  let required := forwarded.filterMap fun
+    | .ownerRead none i => some i | _ => none
   let read := fun (kind : String) (input position : Nat) => some <| object [
     ("kind",encode kind),("position",encode position),("ifReadOnly",encode input)]
   duties ++ forwarded.filterMap fun
@@ -105,7 +107,8 @@ def applicationRequirements (uses : List Requirements.Use) (forwarded : List Inp
       if shared.contains position then none else some <| object [
         ("kind",encode "sharedBank"),("position",encode position),("ifShared",encode input)]
     | .readOnly input position => read "readOnly" input position
-    | .ownerRead (some input) position => read "ownerRead" input position
+    | .ownerRead (some input) position =>
+      if required.contains position then none else read "ownerRead" input position
     | .ownerRead none position => some <| object [("kind",encode "ownerRead"),("position",encode position)]
 
 def requirement := requirementAs id

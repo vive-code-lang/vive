@@ -1644,6 +1644,11 @@ pub proc watch(edit row:p.Box<p.Pool>,edit alt:p.Box<p.Pool>) ok = err =
   return ok
 end
 """
+    # Both positions need preservation on every call. Changing which
+    # public input supplies each slot adds no condition to the method.
+    both = conditional.replace("edit ", "").replace("read a:Box<T>,b", "read a:Box<T>,read b")
+    assert capture(both) == capture(both.replace("helper<T> row alt", "helper<T> alt row"))
+
     dormant = conditional.replace("  call helper", "  return ok\nunused:\n  call helper")
     direct = conditional.replace("  call choose", "  locals key:ref<T>\n  ref.local key a.item\n  drop key\n  call choose")
     for source, changed, caller, worker, fact in (

@@ -4577,7 +4577,8 @@ query also uses these body fields for ordinary procedures.
 For example, `{"kind":"ownerRead","ifReadOnly":0,"position":1}` means that
 preserving input 0 also requires the selected worker to preserve input 1.
 Without `ifReadOnly`, a declared read needs that position preserved
-even when the caller supplies editable storage. The selected target can
+even when the caller supplies editable storage. In that case the report
+lists the duty once for that position and type tuple. The selected target can
 preserve that position even if another target writes it.
 `bodyWithoutDestinations` lists mandatory restrictions imposed by this
 body and its ordinary callees. A binding can skip a private read
