@@ -133,7 +133,7 @@ private def operatorInputs (inputs : Std.HashSet String) (ts : Array Token) : Ar
   return positions
 
 private def workerHeads (candidate : String → Bool) (inputs : Std.HashSet String)
-    (ts : Array Token) (nested : Bool) :
+    (ts : Array Token) (nested : Bool) (commands? : Option (Std.HashMap String Bool) := none) :
     List Head := Id.run do
   -- Fragment arguments may themselves supply both worker operators.
   if ts[0]!.text == "expand" && keywordAt ts 1 && !candidate "expand" then return []
@@ -142,6 +142,12 @@ private def workerHeads (candidate : String → Bool) (inputs : Std.HashSet Stri
   if ts[0]!.text == "static" && (ts[1]!.text matches "for" | "expand") &&
       !candidate "static" && !candidate ts[1]!.text then return []
   let binding := ts.findIdx? (·.text == ":=")
+  -- A fixed call opener cannot introduce a worker. Statement commands
+  -- include static columns, which may supply `fn` or `move` here.
+  if let some commands := commands? then
+    if let some i := binding then
+      let key := ts[i+1]!.text
+      unless (key matches "fn" | "move") || commands.contains key || input candidate key do return []
   let supplied := operatorInputs inputs ts
   let written := nested || ts.any (·.text == "=>")
   let mut heads := []
@@ -170,7 +176,7 @@ def headings (inputs : Std.HashSet String) (ts : Array Token) (nested : Bool)
     return (h.binding,h.start,h.words)
 
 def collect (candidate : String → Bool) (inputs body : Array String)
-    (rows : Array (Array Token)) (statement := false) : WorkerSites := Id.run do
+    (rows : Array (Array Token)) (commands? : Option (Std.HashMap String Bool) := none) : WorkerSites := Id.run do
   let inputs := Std.HashSet.ofArray inputs
   let mut sites := #[]
   let mut line : (text : String) × SourcePositions text := ⟨"",none⟩
@@ -185,7 +191,7 @@ def collect (candidate : String → Bool) (inputs body : Array String)
       (t.text matches "=>" | ":=") || !inputs.isEmpty && (t.text == "{" || inputs.contains (Source.memberName t.text))
     if stack.isEmpty && !header then continue
     let ts := rowTemplate row
-    let workers := if header then workerHeads candidate inputs ts nested else []
+    let workers := if header then workerHeads candidate inputs ts nested commands? else []
     if stack.isEmpty && !workers.any (fun w => w.inherits || !w.roles.isEmpty) then continue
     for i in [:ts.size] do
       for w in workers do
@@ -197,7 +203,7 @@ def collect (candidate : String → Bool) (inputs body : Array String)
       for (indent,w) in stack do
         let role? := w.roles[name]?
         -- Typed places use public labels. Text and columns keep their spelling.
-        let written := role?.any fun key => key == t.text || statement && !inputs.contains name
+        let written := role?.any fun key => key == t.text || commands?.isSome && !inputs.contains name
         if written || role?.isNone && w.inherits && candidate name then
           if indent == first.column && w.types.contains i then continue
           let annotations := if indent == first.column then [] else typed
