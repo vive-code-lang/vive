@@ -155,6 +155,10 @@ private def suppliedPath? (args : Captured) (root name : String) :=
 private def fixedPath (site : Origin) (args : Captured) (root name : String) :=
   (suppliedPath? args root name).getD (some {site,text := name})
 
+private def boundTypes (args : Captured) (text : String) (lookup : String → Option Fixed) :=
+  (typeRoots [text] args.contains).flatMap fun n =>
+    (lookup n).toList.flatMap Fixed.refs
+
 /-- In `Cell<Item>`, the constructor and its argument can come from
     different files. Keep each type's scope when forwarding the expression. -/
 private def fixedName (site : Origin) (args : Captured) (text : String) : Option Fixed :=
@@ -163,12 +167,9 @@ private def fixedName (site : Origin) (args : Captured) (text : String) : Option
     | some value => value
     | none => fixedPath site args (leadingName name) name
   if !text.contains '[' && !text.contains '<' then lookup text else
-  let known := args.toList.filterMap fun (key,value) => value.map fun a => (key,a.text)
-  let quoted := text.contains '`'
-  let pattern := if quoted then Frame.Substitution.text text (markers args) else text
-  let refs := (typeRoots [Frame.TypeNames.expandNotation pattern]).flatMap fun n =>
-    if quoted && !n.contains '{' then [(site.1,n)] else (lookup n).toList.flatMap Fixed.refs
-  some {site,text := Frame.Substitution.text text (.ofList known),refs? := some refs}
+  let known := args.filterMap fun _ value => value.map (·.text)
+  let refs := boundTypes args text lookup
+  some {site,text := Frame.Substitution.text text known,refs? := some refs}
 
 private structure Review extends Source.HeaderBindings where
   sibling : String → String → Bool := fun _ _ => false
@@ -319,9 +320,8 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
       let refs? := a.refs?.map (·.map fun (file,ty) => (file,bound fixed ty))
       {a with text := codeValues b a.site (.pure args) (bound fixed a.text),refs?}
   let value := if usesScopes && (word.contains '[' || word.contains '<') then value.map fun a =>
-      let refs := (typeRoots [Frame.TypeNames.expandNotation word]).flatMap fun n =>
-        let ref := if n.contains '{' then composedName site args n else fixedName site args n
-        ref.toList.flatMap Fixed.refs
+      let refs := boundTypes args word fun n =>
+        if n.contains '{' then composedName site args n else fixedName site args n
       {a with refs? := some refs} else value
   if closed && !args.contains key && (Identifier.valid (Source.labelName key) true || fixedList args key) then
     value.map fun a => {a with literal := true}

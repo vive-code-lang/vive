@@ -289,21 +289,26 @@ private def groupParameters (inputs : PublishedInputs) (types : TypeNames) (spel
     let param : SignatureParameter := ⟨name,spell ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
     reportOpening param.report p.opening?
 
-/-- A template can name a fixed element type while its array length
-    still depends on the caller. Only constructor arguments name types. -/
-def typeRoots (types : List String) : List String :=
+/-- Read type arguments without treating a literal array length as a
+    type. A written input can supply the constructor itself. -/
+def typeRoots (types : List String) (input : String → Bool := fun _ => false) : List String :=
   types.flatMap fun t => names t.length (unanchored t)
 where
   names : Nat → String → List String
     | 0, _ => []
-    | fuel+1, t =>
-      -- An import qualifier is still part of the name at this point.
+    | fuel+1, t => Id.run do
+      if t.front == '&' then return names fuel (t.drop 1)
+      if t.back == ']' then
+        let item := (t.toSubstring.dropRightWhile (· != '[')).dropRight 1
+        return names fuel item.toString
       let head := Text.before t '<'
       let args := if head == t then [] else (Core.TypeExpr.applicationArgs t head).toOption.getD []
-      match head.trim,args with
-      | "array",[elem,_] => names fuel elem
-      | "range",_ => []
-      | name,ts => name :: ts.flatMap (names fuel)
+      let name := head.trim
+      let kind := Source.memberName name
+      if kind == "array" && !input name then
+        if let [item,_] := args then return names fuel item
+      if kind == "range" && !input name then return []
+      return name :: args.flatMap (names fuel)
 
 /-- Physical masks can supply types on either exit. A group keeps its
     marker so a public template can reach the defining layout. Logical

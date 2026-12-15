@@ -586,6 +586,10 @@ still reads the file’s type in that condition.
 For `static if Alias<Lane>.bit_width < 12`, check that the printed
 condition keeps the first `<` next to `Alias`. The second `<`
 compares the width with 12. Both `Alias` and `Lane` are reached.
+If a fragment takes `` syntax `T`=Left `` and loops with
+`` static for {`T`} in Names ``, `` Alias<`T`> `` uses the input
+and `` Alias<{`T`}> `` uses the column. With `Names=[Right]`,
+look for both `Left` and `Right` in the inventory.
 With `static Byte=3`, write `` `Byte`.max `` to select the file’s type.
 Look for `Lane`, `Alias` and `Byte` in the inventory.
 For `place T, syntax Names=[Small]`, a default `sizeof<T>()`

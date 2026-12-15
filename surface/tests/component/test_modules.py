@@ -1076,6 +1076,55 @@ pub fragment Read(place dst,syntax Tags=T)
             self.assertEqual(result['observation']['result'], answer)
         self.assertEqual(len(fingerprints), 3)
 
+    def test_an_applied_type_keeps_a_protected_input_distinct_from_a_column(self):
+        source = """type Id<X> = X
+type Left = u16
+type Right = u8
+fragment Assign(place out,n:word)
+  out = n
+pub fragment Read(place dst, syntax `T`=Left, syntax Names=[Right])
+  static for {`T`} in Names
+    static bits := Id<`T`>.bit_width + Id<{`T`}>.bit_width
+    expand Assign(dst,bits)
+"""
+        view = request('api', path='model.vive', source=source)
+        self.assertEqual(set(view['aliases']), {'Id', 'Left', 'Right'})
+        client = 'import model (Read)\npub fn go() -> dst:word\n  expand Read(dst)'
+        row = request('run', path='app.vive', source=client, files={'model.vive': source}, entry='go')
+        self.assertEqual(row['observation']['result'], 24)
+
+    def test_forwarded_column_keeps_the_other_type_argument_quoted(self):
+        model = """type T = u16
+type Other = u8
+type LowBits = u8
+type HighBits = u32
+record Pair<A,B> left:A right:B derive copy forget
+fragment Get(place dst, syntax T, syntax P, n:word=(sizeof<Pair<`T`,{P}Bits>>()))
+  dst = n
+pub fragment Build(place dst, syntax tag=High)
+  static for {tag} in [Low]
+    expand Get(dst, Other, tag)
+"""
+        for formal, reached in [('T', 'T'), ('`T`', 'Other')]:
+            with self.subTest(formal=formal):
+                source = model.replace('syntax T,', f'syntax {formal},')
+                view = request('api', path='model.vive', source=source)
+                self.assertIn('LowBits', view['aliases'])
+                self.assertEqual({'T', 'Other'} & view['aliases'].keys(), {reached})
+
+    def test_an_input_can_select_a_constructor_with_two_type_arguments(self):
+        model = """type Lane = u8
+type Count = u16
+record Pair<A,B> x:A y:B derive copy forget
+pub fragment Build(place dst, syntax array=Pair, n:word=(sizeof<array<Lane,Count>>()))
+  dst = n
+"""
+        literal = model.replace('syntax array=Pair', 'static Count=2')
+        literal = literal.replace('array<Lane,Count>', '`array`<Lane,`Count`>')
+        for text, reached in [(model, {'Lane', 'Count'}), (literal, {'Lane'})]:
+            view = request('api', path='model.vive', source=text)
+            self.assertEqual(set(view['aliases']), reached)
+
     def test_caller_row_can_change_a_type_suffix_beside_a_live_place(self):
         source = """type T = u8
 type BitsSmall = u8

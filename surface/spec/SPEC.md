@@ -499,6 +499,12 @@ A numeric property in a static selector or binding reads the type
 even if a live input has the same name.
 In `bindings` and `selections`, the report keeps an applied type
 such as `Alias<Lane>` together and spaces comparison operators.
+The review binds each written type argument before removing quotes.
+A protected input and an explicitly braced column with the same
+name can supply different types in one expression.
+A literal array length is a value. When a syntax input supplies
+a two-parameter record, both arguments name types, even when
+the input is named `array`.
 Quoting a property owner can select the lexical type when a static
 input or a loop binds the same name.
 
