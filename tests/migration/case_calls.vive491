@@ -11,6 +11,7 @@ fn extract(take r:Report):word
     u8(v) => return v
     Valid(v) => return v
 fn main():word
+  guard local_case()? == 19
   sum:word := 0
   expand ReadRows
   guard sum == 15

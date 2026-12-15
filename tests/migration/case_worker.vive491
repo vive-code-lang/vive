@@ -1,4 +1,9 @@
+private fn Valid(n:word):word => n + 10
+fn local_case():word => Valid(9)?
+
 fragment ReadRows
+  plain:Report := Valid(3)?
+  guard extract(move plain)? == 3
   static for Tail in [lue lid]
     item:Report := Va{Tail}(7)?
     sum += extract(move item)?

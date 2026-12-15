@@ -8,8 +8,13 @@ from .edits import fresh
 def private_workers(src, local, closures):
     """Keep each type name and move competing private workers to fresh names."""
     types = set(src.bindings["typeHeads"]) | set(src.bindings["numeric"])
+    # An expansion in another file can select a case hidden by a private
+    # worker where the expression was written.
+    types.update(name for _, ((path, _), (name, builtin)) in src.trace("value_ops")
+                 if builtin and src.locate(path) != str(src.path))
     workers = {(p["sourceName"], False) for p in src.procedures if p["private"] and
                p["origin"] == str(src.path) and p["sourceName"] in types}
+    types.update(src.private_types)
     types.update(n for p in src.signatures if p["scope"] == "local" for n in p["type_params"])
     workers.update((name, True) for name in closures if name in types)
     if not workers:
