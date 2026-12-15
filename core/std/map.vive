@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-pub import std.owned_map_storage (
+pub import std.owned_map_core (
   HashMap as Map, map_init as init, map_len as len, map_capacity as capacity,
   map_reserve as reserve, map_shrink_to as shrink_to, map_shrink_to_fit as shrink_to_fit,
   map_clear as clear, map_get as get, map_get_key_value as get_key_value, map_copy as copy,
@@ -10,9 +10,7 @@ pub import std.owned_map_storage (
   map_intern as intern, map_intern_row as intern_row, map_intern_empty_row as intern_empty_row,
   map_copy_or_insert as copy_or_insert, map_remove as remove, map_remove_entry as remove_entry,
   MapEntry as OccupiedEntry, map_open as occupied_open,
-  map_occupied_remove as occupied_remove, map_close as occupied_close
-)
-pub import std.owned_map_core (
+  map_occupied_remove as occupied_remove, map_close as occupied_close,
   HashMapLookup as Lookup, MapVacant as VacantEntry, map_entry as entry,
   map_occupied_key as occupied_key, map_vacant_key as vacant_key,
   map_vacant_insert as vacant_insert, map_vacant_close as vacant_close,
