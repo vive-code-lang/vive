@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.MemberNames
+import Vive.C.MemberParser
 import Vive.C.Objects.Declarations
 import Vive.C.Resources.Shape
 import Vive.C.Scalar.Header.Tokens
@@ -22,33 +22,20 @@ inductive Layout where
   deriving Repr,DecidableEq
 
 abbrev Types := List (String × Layout)
-private def fields (offset : Nat) (acc : List String) : Tokens → Option (List String × Tokens)
-  | .name ty :: .name field :: .symbol ";" :: ts =>
-    if field = memberName offset then fields (offset+1) (ty :: acc) ts else none
-  | .symbol "}" :: ts => if acc.isEmpty then none else some (acc.reverse,ts)
-  | _ => none
 
 private def alias_ (form : Layout) : Tokens → Option (String × Layout)
   | [.name alias,.symbol ";"] => if Scalar.Lexer.identifier alias then some (alias,form) else none
   | _ => none
 
-private def arms : Nat → Nat → Tokens → Option (List (List String) × Tokens)
-  | _,_,.symbol "}" :: .symbol ";" :: .symbol "}" :: rest => some ([],rest)
-  | n+1,i,.name "struct" :: .symbol "{" :: ts => do
-    let (row,.symbol ";" :: ts) ← fields i [] ts | none
-    let (tail,rest) ← arms n (i+row.length) ts
-    return (row :: tail,rest)
-  | _,_,_ => none
-
 private def tagged (discr : String) : Tokens → Option (String × Layout)
   | .name "union" :: .symbol "{" :: ts => do
-    let (rows,rest) ← arms ts.length 0 ts
+    let (rows,rest) ← MemberParser.arms ts
     alias_ (.tagged discr rows) rest
   | .symbol "}" :: rest => alias_ (.tagged discr []) rest
   | _ => none
 
 private def product (ts : Tokens) : Option (String × Layout) := do
-  let (row,tail) ← fields 0 [] ts
+  let (row,tail) ← MemberParser.row 0 ts
   alias_ (.product row) tail
 
 private def structure_ : Tokens → Option (String × Layout)
@@ -59,7 +46,7 @@ private def structure_ : Tokens → Option (String × Layout)
   | .name arr :: .name "f0" :: .symbol ";" :: .name "size_t" :: .name "len" :: .symbol ";" :: .symbol "}" :: ts =>
     alias_ (.arrayPrefix arr) ts
   | .name "union" :: .symbol "{" :: ts => do
-    let ([fields],rest) ← arms ts.length 0 ts | none
+    let ([fields],rest) ← MemberParser.arms ts | none
     alias_ (.nullable fields) rest
   | .name disc :: .name "tag" :: .symbol ";" :: ts => tagged disc ts
   | ts => product ts
@@ -148,3 +135,4 @@ def Types.members (types : Types) : Shapes → List String → Bool
 end
 
 end Vive.C.Resources
+

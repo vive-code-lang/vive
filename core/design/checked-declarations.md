@@ -1529,6 +1529,12 @@ descriptor. An out-of-range guarded load takes the refusal branch. An
 inaccessible address inside the window leaves the proof unsupported.
 The allocation-failure profile faults and the ordinary profile returns.
 
+The [projected owner example](../spec/examples/projected-owned-value.vive)
+branches on a lookup result. On the modeled LP64 target, a byte tag
+precedes a union of tuples of 64-bit unsigned words. Each arm starts at
+offset 8 and the longest arm determines the size. The projected fields
+`f0` and `f2` in this example occupy the same word.
+
 The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
 and the parsed worker share [launch domains](../Vive/Compiler/Service/Scope.lean).
 Each representative covers launches with the same [answers along that path](../Vive/Compiler/Service/Step.lean).

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.TokenReader
 import Vive.C.Storage.Layout
+import Vive.C.MemberParser
 
 /-! Read the typedef prefix of a group of C declarations. A worker's
 generated nominal names resolve only through the declarations in its
@@ -31,9 +32,23 @@ private def member : Read (String × Ty) := fun ts => do
     | _ => none
   return ((id,ty),rest)
 
+/-- With a byte tag and word-only arms, each tuple begins at offset 8. -/
+private def wordChoice : Read (String × Layout) := fun ts => do
+  let .name "uint8_t" :: .name "tag" :: .symbol ";" :: .name "union" :: .symbol "{" :: tail := ts | none
+  let (rows,.name id :: .symbol ";" :: rest) ← MemberParser.arms tail | none
+  guard (!rows.isEmpty && rows.all fun row => row.all (· == "uint64_t"))
+  let mut fs := #[Field.mk "tag" .u8 0]
+  let mut size := 8
+  for row in rows do
+    for i in [:row.length] do
+      fs := fs.push ⟨memberName (fs.size-1),.u64,8*(1+i)⟩
+    size := max size (8*(1+row.length))
+  return ((id,⟨size,8,.record id fs.toList⟩),rest)
+
 def typedef (seen : Types) : Read (String × Layout) := fun ts => do
   let .name "typedef" :: ts := ts | none
   if let .name "struct" :: .symbol "{" :: ts := ts then
+    if let some grouped := wordChoice ts then return grouped
     let (fs,.symbol "}" :: .name id :: .symbol ";" :: rest) := Scalar.TokenReader.many member ts | none
     return ((id,← seen.record id fs),rest)
   let (ty,.name id :: .symbol ";" :: rest) ← ctype ts | none
@@ -45,3 +60,4 @@ def group : Nat → Types → Tokens → Types × Tokens
     if let some (entry,rest) := typedef seen ts then group n (entry::seen) rest else (seen,ts)
 
 end Vive.C.Storage.Parser
+
