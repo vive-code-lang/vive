@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.511 / contract 523<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/90bc81a476a6c27010d30f24f8183b738c1c8b85">90bc81a</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.512 / contract 524<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a817efb01ab2505034eec04a2b1b6ece1a5deb02">a817efb</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -699,7 +699,7 @@ the enclosing scope. Within each scope the reader keeps identical
 expansion entries once, in order of first use.
 An entry’s <code>constants</code> reports code reads in input types and selected
 defaults, including choices passed as a complete operand such as
-<code>Fee::{color}</code> or <code>Ink_{shade}.len</code>. The supplying file binds the
+<code>Fee::{color}</code> or <code>Ink_{shade}::*.len</code>. The supplying file binds the
 catalog in that operand.
 When a fragment supplies rows to a projected catalog, the entry also
 describes those rows under <code>patterns</code>, with their <code>selections</code> and
@@ -721,7 +721,7 @@ nested calls. When a composed operand comes from another file, the
 key pairs the written input with the choice, as in <code>book=Tint_B::Color</code>.
 The fragment’s own <code>Tint_B::Color</code> can have a different value.
 The same rule covers scalar reads such as <code>Tint_{shade}::Color</code>,
-<code>Tint_{shade}.len</code>, an interpolated suffix that can select <code>len</code>,
+<code>Tint_{shade}::*.len</code>, a wildcard with an interpolated <code>len</code> suffix,
 and the shorthand <code>Color</code> in a column of type
 <code>u8&lt;Tint_{shade}&gt;</code>. A loop such as <code>static for key n in Tint_{shade}</code>
 reports <code>collections</code> in its selection. Each key names a code family,
@@ -1678,8 +1678,13 @@ destination gets the corresponding result type. A definition of
 <code>select_vps</code> with the same logical signature accepts the same call.
 Authorizing the foreign provider requires a grant for its declaring
 module. <a href="https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive">HEVC bindings</a></p>
-<p>Refusal selects the places listed after <code>!</code>. A taken input named there
-remains at the supplied place. For a single result in the same slot,
+<p>Refusal selects the places listed after <code>!</code>. In
+<code>-&gt; stamp:u16 ! stamp code bit:u8</code>, <code>stamp</code> keeps its success type.
+The trailing <code>:u8</code> supplies the type of both fresh outputs, even if
+<code>places code:word</code> is in scope. To use that default, separate the
+groups as <code>! stamp code, bit:u8</code>.</p>
+<p>A taken input named on refusal remains at the supplied place. For a
+single result in the same slot,
 <code>return move msg</code> and <code>fail move msg</code> give the owner back without a
 physical move. For example, <code>fn process(take msg:Packet) -&gt; msg ! msg</code>
 can edit <code>msg</code> and return it on either exit. The selected place must
@@ -1714,11 +1719,11 @@ count, with or without parentheses. If a family sets <code>width</code> to <code
 <code>array&lt;u8,width&gt;</code> has three elements. The count
 must be positive and fit the declared integer type.
 A missing catalog or code is reported at its use in a field,
-signature, alias or layout query. In <code>type Row = u8[1+Missing.len]</code>
+signature, alias or layout query. In <code>type Row = u8[1+Missing::*.len]</code>
 the error identifies <code>Missing</code>. For <code>p.Color::Blue</code> it names the
 whole selection and points to <code>p</code>. If the file imports a catalog such
 as <code>Index</code> and its declaration fails to expand, a direct count
-like <code>Index.len</code> leaves that declaration’s error intact.
+like <code>Index::*.len</code> leaves that declaration’s error intact.
 In an imported template whose
 catalog has no member <code>C</code>, the error in <code>Arg::B + K::C</code> points to
 <code>K::C</code> in the template.
@@ -1738,17 +1743,17 @@ each query uses its own count. After <code>import metrics as type</code>, the va
 expression <code>type.size(3,xs[K.`len`]?)?</code> calls <code>metrics.size</code>. If a
 local array shares the name <code>K</code>, this index uses the array’s length.
 In <code>n = match key</code>, the same call can supply an arm’s value.
-A statement arm such as <code>0 =&gt; type.size(n,array&lt;u8,K.len&gt;)</code> uses
+A statement arm such as <code>0 =&gt; type.size(n,array&lt;u8,K::*.len&gt;)</code> uses
 the catalog count in the layout instruction. A tested query such as
-<code>for item in pair where try type.size m array&lt;u8,K.len+1&gt;</code> uses the same rule.
-With a two-member code family <code>Width</code>, <code>sizeof&lt;u8[(Width.len+1)*2]&gt;()</code>
+<code>for item in pair where try type.size m array&lt;u8,K::*.len+1&gt;</code> uses the same rule.
+With a two-member code family <code>Width</code>, <code>sizeof&lt;u8[(Width::*.len+1)*2]&gt;()</code>
 returns 6. Spaces around operators and parentheses are optional.
 Keep each identifier or integer in one token. <code>sizeof&lt;u 8&gt;()</code> cannot
 select <code>u8</code>. Write <code>u8[12]</code> for twelve
 octets or <code>u8[1 + 2]</code> for three. The value <code>[1 2]</code> contains two elements.
 Counts can reference an imported code family. Given
 <code>pub codes Width = First=3 Last=7</code> and a selection of <code>Width</code>,
-<code>pub type Row = u8[(Width.len + Width::First) * 2]</code> declares 10 octets.</p>
+<code>pub type Row = u8[(Width::*.len + Width::First) * 2]</code> declares 10 octets.</p>
 <p>In an expression, write <code>&lt;</code> immediately after a name to open type
 arguments. The angles must balance and the closing angle must precede
 <code>(</code> or <code>.</code>. Given <code>type Sample&lt;T&gt; = T</code>, <code>Sample&lt;i8&gt;.min</code> is −128
@@ -2220,7 +2225,7 @@ Each packed input uses its own cell width at the common index.</p>
 <p>An indexed array or buffer such as <code>rows[i]</code> or <code>rows[i].data</code>
 supplies its whole window. On a mutable native view, <code>edit rows[i].data</code>
 opens an exclusive window. <code>rows[i].data.u16be</code> selects complete packed
-cells. An indexed byte descriptor such as <code>Label.message[i]</code> supplies the row by value.
+cells. An indexed byte descriptor such as <code>Label::message[i]</code> supplies the row by value.
 The row lookup runs once before any bounds. A named <code>place</code> keeps its
 saved coordinates and permissions.</p>
 <p>The loop opens each selected window once in input order, before
@@ -3377,7 +3382,7 @@ If a binder shadows the column name, write <code>lookup read_color by `label`</c
 to use the column named <code>label</code>.
 Generating rows from a private table keeps the source table private.
 After <code>import palette as p</code>, use <code>p.Color::Blue</code> for the member,
-<code>p.Color.width[i]</code> for a column and <code>static for n in p.Sizes</code> for
+<code>p.Color::width[i]</code> for a column and <code>static for n in p.Sizes</code> for
 table rows. The same qualified names work in array counts, field
 spreads, code columns, <code>match</code>, <code>maskof</code> and <code>nameof</code>.</p>
 <p>Backticks in a code family header protect its name from substitution,
@@ -3427,24 +3432,25 @@ after each colon uses the ordinary value scope.</p>
 For example,
 <code>Color::Blue.mask</code> is <code>maskof(Color, Blue)</code>. The code is checked against the same 64-bit bound
 before expansion. <code>Color::Blue</code> still denotes the assigned code, including
-when it indexes a column named <code>mask</code> as in <code>Color.mask[Color::Blue]</code>.</p>
+when it indexes a column named <code>mask</code> as in <code>Color::mask[Color::Blue]</code>.</p>
 <p>A repeated member sets one bit if any occurrence includes it. Each
 condition runs once in source order, even when an earlier occurrence
 set the bit. Refusal stops evaluation at that condition and follows
 the usual refusal continuation. Each selected code must be below 64,
 even with a false condition or wrapping arithmetic.</p>
-<p>In an indented logical procedure, <code>Family.len</code> gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A place named <code>Family</code> takes precedence if it is visible at that
-site. In a fragment, <code>Family.len</code> and <code>Family.field[i]</code> can select a
-private local or an input. A local function can also use fields opened
-by its own signature. Opening the caller's fields
-with <code>place row(..)</code> leaves a fragment's <code>Family.len</code> and <code>Size.max.bits</code>
-unchanged. Pass the field as an input to use it there. In
-<code>Family::Member.field</code> and the count of <code>u8[Family.len]</code>, the name
-selects the catalog.</p>
-<p>The <a href="../../core/spec/SPEC.html#computed-tables">computed table directive</a> accepts a decimal count or <code>Family.len</code>. In this directive the family name is resolved at compile time. <code>tabulate Family.len</code> evaluates the procedure for consecutive indices starting at zero. It takes the table element type from the fresh result. Outside that interval the ordinary body determines the outcome. <a href="../../core/design/packages.md#tabulate-an-indexed-value">Inline C and C++ callers</a> can share the compiled table.</p>
+<p>In an indented logical procedure or fixed array count, <code>Family::*.len</code> is
+the number of declared members as a word literal. It includes projected
+members and counts sparse tags once each. <code>Family::len</code> selects a member
+named <code>len</code>. The complete family <code>Family::*</code> also supplies a membership test.</p>
+<p>A visible place named <code>Family</code> keeps its own <code>Family.len</code> and
+<code>Family.field[i]</code>. Opening fields with <code>place row(..)</code> cannot redirect
+<code>Family::*.len</code>, <code>Family::field[i]</code> or <code>Family::Member.field</code>. A fragment
+uses its defining file's catalogs unless the caller supplies the name
+through a syntax input.</p>
+<p>The <a href="../../core/spec/SPEC.html#computed-tables">computed table directive</a> accepts a decimal count or <code>Family::*.len</code>. In this directive the family name is resolved at compile time. <code>tabulate Family::*.len</code> evaluates the procedure for consecutive indices starting at zero. It takes the table element type from the fresh result. Outside that interval the ordinary body determines the outcome. <a href="../../core/design/packages.md#tabulate-an-indexed-value">Inline C and C++ callers</a> can share the compiled table.</p>
 <p>In an indented logical procedure, <code>nameof(Family, tag)</code> evaluates the word expression <code>tag</code> once. It borrows the exact member spelling as immutable <code>bytes</code> from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any <code>bytes</code> column used for lookup.</p>
 <p>A visible variant also supplies a code family. For <code>variant Answer = Empty | Data value:word</code>,
-<code>Answer::Empty</code> is 0, <code>Answer::Data</code> is 1 and <code>Answer.len</code> is 2. Read
+<code>Answer::Empty</code> is 0, <code>Answer::Data</code> is 1 and <code>Answer::*.len</code> is 2. Read
 <code>answer.tag</code> for the active ordinal. This preserves the value and any
 payload, even through a shared reference or an indexed field. The
 read has the visibility rules of matching. A product field called
@@ -3465,10 +3471,7 @@ parameter or row has the same spelling. In <code>root.{field}</code>, the enclos
 scope supplies the namespace and catalog. A selected catalog retains
 its name and scope in length, member, <code>nameof</code> and <code>maskof</code> queries.
 A quoted root retains the declaration’s scope even when the caller
-supplies the same name. In value expressions a visible place takes
-precedence for lengths and indexed fields. A caller place outside the
-fragment’s scope cannot hide a catalog in arithmetic or comparisons.
-A static <code>nameof</code> accepts a qualified path from a row.
+supplies the same name. A static <code>nameof</code> accepts a qualified path from a row.
 Quoting also works in <code>match i as Rate</code>. In that match,
 the arm label <code>`unit-cost`</code> selects 1. A qualifier such as
 <code>prices.`rate-kind`</code> keeps the lookup in the imported family.
@@ -3484,8 +3487,8 @@ uses exact integers with ordinary precedence. Division truncates toward
 zero. Divisors must be nonzero and the final length must be positive.
 A single count accepts the same integer spellings as an expression.
 For example, <code>u8[0x10]</code> and <code>u8[1_6]</code> each hold 16 octets.
-<code>u32[Color.len*Answer.len]</code> has six elements and
-<code>u32[Color::Blue]</code> has two. Parentheses let an array count span lines in an alias, field or case. In a type, including a local function’s parameter type, <code>Color.len</code> denotes
+<code>u32[Color::*.len*Answer::*.len]</code> has six elements and
+<code>u32[Color::Blue]</code> has two. Parentheses let an array count span lines in an alias, field or case. In a type, including a local function’s parameter type, <code>Color::*.len</code> denotes
 the family size. In a call such as <code>probe(i: rows[Color.len + Color::Red])</code>,
 a visible place named <code>Color</code> supplies the length. <code>Color::count</code> requires
 a member named <code>count</code>.</p>
@@ -3569,7 +3572,7 @@ macro checks needs an explicit name.</p>
 <p>The optional <code>c VIVE_CODES_COLOR</code> emits an X-macro in the package’s C header. Its name must begin with <code>VIVE_CODES_</code>, contain a suffix and exclude consecutive underscores. For this family, <code>VIVE_CODES_COLOR(ITEM)</code> expands to <code>ITEM(Red, 0) ITEM(Green, 1) ITEM(Blue, 2)</code>. The generated macro and the Vive expressions use the same order. The family is available through file imports and archived package dependencies. <a href="../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller">C and C++ example</a> · <a href="../../core/tests/integration/packages/interop_codes.py">Archive client</a></p>
 <p>An optional trailing <code>lookup read_color</code> declares <code>fn read_color name:bytes -&gt; tag:word</code> in the current namespace. It returns the assigned value of a complete, case-sensitive name. An empty input, a partial name, an embedded zero byte or another unknown spelling refuses with the result vacant. A requested lookup compares literal words for small vocabularies. When the compiler can reduce dependent probes within the current storage budget, it selects one candidate using a directory and packed rows, then compares the complete name against a byte table. The sorted bucket search uses four tables. Each private table fits the 65,536-element limit. <a href="../../core/Vive/Surface/Frame/Family/Lookup.lean">Lookup strategy</a> · <a href="../../core/Vive/Surface/Frame/Family/Lookup/Single.lean">Single-candidate placement</a> · <a href="../../core/std/code_lookup.vive">Search bodies</a></p>
 <h3 id="attach-columns-to-a-code-family">Attach columns to a code family</h3>
-<p>Under <code>columns</code>, each data row gives a name and one value per varying attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the <code>Event</code> declaration above, <code>Action::Begin</code> is 0 and <code>Action.event[Action::Begin]</code> is 32.</p>
+<p>Under <code>columns</code>, each data row gives a name and one value per varying attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the <code>Event</code> declaration above, <code>Action::Begin</code> is 0 and <code>Action::event[Action::Begin]</code> is 32.</p>
 <pre><code class="language-text">codes Action c VIVE_CODES_ACTION lookup action
   columns event:u8&lt;Event&gt; cost:u16 label:bytes
   Begin Start 40 &quot;begin stream&quot;
@@ -3577,16 +3580,16 @@ macro checks needs an explicit name.</p>
 
 fn event_for name:bytes -&gt; code:word
   row = action(name)?
-  return Action.event[row]
+  return Action::event[row]
 </code></pre>
 <p>A named member supplies its index to a declared column of its own family.
-<code>Action::Begin.cost</code> reads <code>Action.cost[Action::Begin]</code> and yields 40.
+<code>Action::Begin.cost</code> reads <code>Action::cost[Action::Begin]</code> and yields 40.
 The same rule applies to floating-point and byte columns. A member's
 family identifies the column even if a local place shares that family's
 name. A quoted suffix selects a declared column.
 <code>Family::Member.mask</code> denotes the member's bit mask.
 <code>Family::Member.`mask`</code> reads the column named <code>mask</code> at that member.
-Use <code>Family.mask[index]</code> when the index is a value.</p>
+Use <code>Family::mask[index]</code> when the index is a value.</p>
 <p>An attributed row can start with a nonempty parenthesized group of names.
 Both the name list and a parenthesized byte cell can span lines.
 A dedent ends the catalog only outside those groups.
@@ -3655,11 +3658,11 @@ Include separators in the contributing cells. To insert one cell, use
 number and the field must have type <code>bytes</code>. Both pieces can use loop
 bindings, as in <code>(Kind::tag.annotation ..Arg{kind}.label)</code>. The resulting cell is a literal for
 indexing, lookup and export. <a href="../SYNTAX.md#read-code-columns">Example</a> · <a href="../../proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean">Splice order</a></p>
-<p>Write <code>Family.column[row]</code> in a logical procedure to read an attribute by index.
-A local place named <code>Family</code> takes precedence. Otherwise the family follows
-the same visibility and short-name rules as a qualified member. The index
+<p>Write <code>Family::column[row]</code> in a logical procedure to read an attribute by index.
+The family follows the same visibility rules as a qualified member.
+A local place named <code>Family</code> keeps its dotted field selection. The index
 is evaluated once. An out-of-range read refuses.</p>
-<p>Each unsigned column generates a <code>Family.column</code> table in source row order. The procedure <code>event_for</code> returns 255 on <code>"End"</code> and refuses on an unknown name. A <code>bytes</code> column takes a <a href="#s-lex-001">text or byte literal</a>, including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable <code>bytes</code>. The result accepts the usual byte selectors and windows directly, as in <code>Action.label[row].len</code>, <code>Action::End.label[0]</code> or <code>Action.label[row][1..]</code>. The row is selected before the next coordinate is evaluated. Underscores are part of names. <code>A_B.cost[row]</code>, <code>A.B_cost[row]</code> and <code>A_B_cost[row]</code> select three distinct declarations. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. <a href="../../core/design/packages.md#attach-attributes-to-named-codes">C++ example</a></p>
+<p>Each unsigned column generates a <code>Family.column</code> table in source row order. The procedure <code>event_for</code> returns 255 on <code>"End"</code> and refuses on an unknown name. A <code>bytes</code> column takes a <a href="#s-lex-001">text or byte literal</a>, including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable <code>bytes</code>. The result accepts the usual byte selectors and windows directly, as in <code>Action::label[row].len</code>, <code>Action::End.label[0]</code> or <code>Action::label[row][1..]</code>. The row is selected before the next coordinate is evaluated. Underscores are part of names. <code>A_B::cost[row]</code>, <code>A::B_cost[row]</code> and <code>A_B_cost[row]</code> select three distinct declarations. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. <a href="../../core/design/packages.md#attach-attributes-to-named-codes">C++ example</a></p>
 <p>Write <code>codes Action c VIVE_CODES_ACTION lookup action by label</code> to select the <code>label:bytes</code> column as the lookup key. With this header, <code>event_for</code> returns 255 on <code>"end stream"</code>. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. <a href="../../proofs/lean/ViveProofs/Codes/Lookup.lean">All-input lookup theorem</a> · <a href="../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean">Column keys</a></p>
 <p>In a declaration <code>family</code> or <code>static for</code>, a numeric table can take
 its name, column names, widths and row values from the template. The
@@ -3675,10 +3678,12 @@ and defaults belong to <code>codes</code>. A default applies only to its named c
 For example, <code>columns count:u16 mode:u8&lt;Mode&gt;=Slow</code> takes <code>count</code> from
 the row and defaults <code>mode</code> to <code>Mode::Slow</code>.
 Imports and archives expose the resolved schema.
-Index a numeric column with <code>table.label[i]</code>. The table name and
-column label remain separate identifiers. For example, <code>A_B.x[i]</code>
-and <code>A.B_x[i]</code> select different columns. Neither creates a source
-binding named <code>A_B_x</code>.</p>
+Index a numeric column with <code>table::label[i]</code>. The table name and
+column label remain separate identifiers. For example, <code>A_B::x[i]</code>
+and <code>A::B_x[i]</code> select different columns. Neither creates a source
+binding named <code>A_B_x</code>. In one file, a code family and a numeric table
+can share a name if their column labels are distinct. Each declaration
+has its own visibility.</p>
 <p>A floating column uses <code>f32</code> or <code>f64</code>. Each cell in a code family or
 numeric table accepts a decimal such as <code>16</code>, <code>-0.0</code> or <code>1e3</code>, or
 an integer ratio such as <code>1/3</code> or <code>-22/7</code>. Write the numerator and
@@ -3755,7 +3760,7 @@ that supplied it. For <code>Lane&lt;Arg&gt;.max.bits</code>, the template can su
 only once visible. In <code>Unit:Unit := Unit.max</code>, the initializer reads
 the type's limit. The same scope rule applies to <code>Unit.from_bits(x)</code>,
 <code>type.size n Unit</code> and each family in an array count. When the client
-passes <code>Lane</code> for <code>Arg</code> in <code>u8[Lane.len + Arg::First]</code>, the two terms
+passes <code>Lane</code> for <code>Arg</code> in <code>u8[Lane::*.len + Arg::First]</code>, the two terms
 can refer to different families. Parentheses preserve each name’s scope,
 so <code>(Lane).len</code> still uses the template’s family even if the client uses
 the same spelling. In <code>type.size(n, Unit[(Lane).len + (Arg).len])</code>,
@@ -3900,7 +3905,7 @@ the decimal integers 1, 2 and 3 in order. As in an ordinary count loop,
 the lower bound defaults to zero. <code>..</code> excludes the upper bound.
 <code>..=</code> includes it, even when it is the largest word.
 Either bound can be an integer, a static binding, a code such as
-<code>Span::First</code>, a property such as <code>Color.len</code>, or an expression such as
+<code>Span::First</code>, a property such as <code>Color::*.len</code>, or an expression such as
 <code>(width / 2)</code>. A member, column or property name may be quoted. Inside parentheses
 a line break can precede the range marker or separate a member from its
 qualifier. In a declaration or procedure body, the full range or named
@@ -3908,7 +3913,7 @@ selection belongs on the logical line of <code>static for</code> or <code>static
 A new row beginning with <code>..</code> after a named selection belongs to the body. The bounds read the enclosing
 scope in source order.
 Computed bounds follow the word arithmetic and conditional evaluation
-rules of a static initializer. For example, <code>static for i in 1..Color.len</code>
+rules of a static initializer. For example, <code>static for i in 1..Color::*.len</code>
 skips ordinal zero, regardless of the family's assigned integers.
 A start above the limit produces no rows. At equal endpoints,
 <code>..</code> gives zero rows and <code>..=</code> gives one. In
@@ -3933,7 +3938,7 @@ delimiter its binders shadow outer names. A range <code>..</code> can select
 the bound place even when no fragment input shares its name.</p>
 <p>In a logical procedure body, <code>{(</code> begins a computed word. After static
 substitution the expression through the closing <code>}</code> must contain only
-integer literals, parentheses, <code>Family.len</code> for a selected code family
+integer literals, parentheses, <code>Family::*.len</code> for a selected code family
 and binary <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code> or <code>%</code>. As for array dimensions, arithmetic
 is exact and division truncates toward zero. A zero divisor or a final
 result outside 0 through 2⁶⁴ − 1 is an error. The decimal digits form
@@ -4044,9 +4049,9 @@ type such as <code>row:T[count]</code> or <code>part:view&lt;T&gt;</code>. Suppl
 earlier static input. A literal type name belongs to the declaration,
 even inside an application or array. For example, <code>Lane&lt;Tag&gt;.max.bits</code>
 uses the declared type <code>Tag</code> even if a runtime input or private place
-shares its name. A catalog in <code>Tag::Member</code> or <code>u8[Tag.len]</code> follows
+shares its name. A catalog in <code>Tag::Member</code> or <code>u8[Tag::*.len]</code> follows
 the same rule inside <code>static expand</code>. If you pass <code>Tag</code> for <code>syntax Alias</code>,
-the count in <code>u8[Alias.len]</code> uses the caller's catalog. A place named
+the count in <code>u8[Alias::*.len]</code> uses the caller's catalog. A place named
 <code>x4</code> leaves <code>0x4</code> intact, and <code>0 x4</code> remains two tokens. Substitution preserves
 grouping and private names through <code>..</code>. With <code>syntax read</code>, the argument
 <code>(next(edit counter)?)</code> changes the counter each time execution reaches
@@ -4522,13 +4527,13 @@ no loan. A byte literal’s <code>.len</code> and <code>.stride</code> are const
 expressions. For this marker, <code>static n := marker.len</code> binds 4 and
 <code>marker.stride</code> is 1. A call that uses <code>marker</code> as a view follows the
 ordinary rules for a literal argument.</p>
-<p>In a static expression, <code>Family.len</code> counts the members of a visible
+<p>In a static expression, <code>Family::*.len</code> counts the members of a visible
 code family. The count is independent of their assigned integers.
-For <code>codes Level = First=8 Last=3</code>, <code>static n := Level.len</code> binds 2.
+For <code>codes Level = First=8 Last=3</code>, <code>static n := Level::*.len</code> binds 2.
 Static rows can supply the whole property. Inside
-<code>static for prop in [Level.len u8.max]</code>, <code>static n := prop</code> binds 2
+<code>static for prop in [Level::*.len u8.max]</code>, <code>static n := prop</code> binds 2
 in the first copy and 255 in the second. A number bound to <code>len</code>
-leaves <code>Level.len</code> unchanged.
+leaves <code>Level::*.len</code> unchanged.
 After <code>static Last := true</code>, <code>maskof(Level, Last: Last)</code>
 sets bit 3. Use explicit interpolation to include a number in a spelling,
 as in <code>Level::Item{i}</code>.</p>
@@ -4695,7 +4700,7 @@ edit. <a href="../../core/tests/integration/object_views/access.vive">Worked cal
 <p>A <a href="../../core/design/packages.md#attach-attributes-to-named-codes">numeric table</a>
 uses the zero-based row index as its key. With <code>table Price</code> and
 <code>columns unit:f32 group:u16</code>, each row supplies both values.
-<code>Price.unit[i]</code> returns an <code>f32</code> and <code>Price.group[i]</code> returns a word.
+<code>Price::unit[i]</code> returns an <code>f32</code> and <code>Price::group[i]</code> returns a word.
 When <code>Price</code> names neither a place nor a code family, these expressions
 select the visible numeric tables <code>Price_unit</code> and <code>Price_group</code>.
 <code>table Rate f64</code> accepts several values on one line. Each value takes
@@ -4964,7 +4969,7 @@ code-member = member-name, [ &quot;=&quot;, ( INT | scalar-member | template-key
 code-name = IDENT | reserved-word ;
 catalog-name = place-path | [ place-path, &quot;.&quot; ], family-name, { &quot;.&quot;, name-part } ;
 code-value = catalog-name, code-selector ;
-code-selector = &quot;::&quot;, ( CORE-NAME | family-name ) ;
+code-selector = &quot;::&quot;, ( CORE-NAME | family-name | &quot;*&quot; ), { &quot;.&quot;, ( CORE-NAME | family-name ) } ;
 code-number = INT | code-value ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
 code-set = catalog-name, &quot;::&quot;, ( &quot;*&quot; | &quot;[&quot;, [ CORE-NAME, { &quot;,&quot;, CORE-NAME } ], &quot;]&quot; ) ;
@@ -5099,8 +5104,8 @@ static-family-number = &quot;-&quot;, INT | ( &quot;word&quot; | integer-type ),
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], &quot;{&quot;, CORE-NAME, &quot;}&quot;, { code-name | INT | &quot;{&quot;, CORE-NAME, &quot;}&quot; } ;
 family-symbol = ( CORE-NAME | family-name ), { &quot;.&quot;, ( CORE-NAME | family-name ) },
-                ( &quot;::&quot;, ( CORE-NAME | family-name | &quot;*&quot; ), { &quot;.&quot;, ( CORE-NAME | family-name ) }
-                | { &quot;[&quot;, [ &quot;@&quot; ], ( CORE-NAME | code-number ), &quot;]&quot;, { &quot;.&quot;, ( CORE-NAME | family-name ) } } ) ;
+                [ code-selector ],
+                { &quot;[&quot;, [ &quot;@&quot; ], ( CORE-NAME | code-number ), &quot;]&quot;, { &quot;.&quot;, ( CORE-NAME | family-name ) } } ;
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ &quot;-&quot; ], INT ;
 (* A selected integer must expand to a literal or an integer limit. *)
@@ -9428,5 +9433,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 90bc81a476a6c27010d30f24f8183b738c1c8b85 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: a817efb01ab2505034eec04a2b1b6ece1a5deb02 -->
 </body></html>

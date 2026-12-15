@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 512 / contract 524 — Explicit catalog selection and grouped refusal types
+
+Write `Book::*.len` for the number of declared members in `Book`. Use `Book::field[i]` to index a code or table column. Keep `book.len` and `book.field[i]` for a field on a value. Keep `file.table[i]` for an imported scalar table. For example, the fixed count `K::*.len + 1` uses the catalog length even when a value has the same name. Use different labels when a code family and a table in one file share a name. Each has its own visibility. Update fragment operands and their defaults too. [Draft migration](../migration.md) uses the original program to choose the spelling and to rename shared column labels.
+
+In a refusal list, the type at the end of a group applies to every new name in that group. To retain a different place default for an earlier name, end its group with a comma. Draft migration spells out the original types for mixed groups. Reused inputs and success outputs keep their declared types.
+
+Tools reading inferred vector edits and transfers should use the SDK model, its claims and the typed bound fields. The first claim describes the caller’s reply encoding. Rule and operation names stay the same.
+
 ## Draft 511 / contract 523 — Namespace siblings and receiver calls
 
 Inside `namespace lane`, a short call to `advance` can name a sibling declared in that namespace. An exact import keeps its selection. A top-level `lane_advance` does not create a sibling. If both a sibling and an unselected file declaration match, use `lane_advance` in the namespace or make the short call outside it. Review bare calls, callbacks and `via` targets in migrated families.
@@ -11468,3 +11476,5 @@ Interface review at `a8e4af197d5520b4cf18a5297e6c4be31fadb49a`: Reviewed saved w
 Interface review at `ad84ac0634eae5a116c85d83b5bd59bb3d997cbc`: Reviewed namespace lookup, imported and supplied callback scopes, ambiguous variant cases, selected receiver origins and the new primary grammar against earlier accepted 491 programs and explicit refusal pairs. Checked receiver effects, closure defaults, scalar forwarding grants, selected IntoPairs and retained input storage. Reviewed parser totality, the qualified method theorem and regenerated both paired references.
 
 Interface review at `90bc81a476a6c27010d30f24f8183b738c1c8b85`: Rechecked the draft 511 namespace and variant rules with direct and reloaded receivers, sibling module case labels and two declaration orders. The correspondence edit selects a different worker while a namespace-only edit preserves the binding. Reviewed the paired references and new source pins. This review leaves the language rules unchanged.
+
+Interface review at `a817efb01ab2505034eec04a2b1b6ece1a5deb02`: Reviewed catalog selection, lexical visibility, grouped refusal types and typed vector reply claims against both specifications and the draft migration fixtures.
