@@ -13,7 +13,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "f188738c1e9f81e96dd31ac43dd655fc62e5cd8b",
+  "reviewed_core_revision": "472154901eed68ad1a619369b2cda11fcbf3649d",
   "settled_decisions": [
     "SD-001",
     "SD-002",
@@ -74,7 +74,7 @@
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "reviewed_core_revision": "f188738c1e9f81e96dd31ac43dd655fc62e5cd8b",
+    "reviewed_core_revision": "472154901eed68ad1a619369b2cda11fcbf3649d",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py",
     "cpu_profiles": "docs/spec/CPU.md",

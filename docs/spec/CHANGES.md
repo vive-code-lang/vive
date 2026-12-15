@@ -10,6 +10,8 @@ For VC-005 and VC-007, an `integer` or `float` bound supplies `forget`. A [choic
 
 When reopening [a retained literal table](../../proofs/lean/README.md), use the `owner`, `site` and `named` fields of `Tables.Definition`. Its `source` theorem recovers the original `Retained` proposition. Pass the site certificate to `Physical.Interpretation.table`. Drop the graph lookup proof from calls to `Instance.interpret`.
 
+In `BufferRepeat.Overwrite.Vars`, read `remainder` for the last division. It replaces `rest` and `residue`.
+
 ## Draft 493 / contract 505 — Named codes and retained worker evidence
 
 [S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003) accepts the conventional C macro for a hyphenated code family. With `c`, the family `paint-colors` exports `VIVE_CODES_PAINT_COLORS`. A row callback still sees the declared member spelling.
@@ -11278,3 +11280,5 @@ Interface review at `c04778c91355fc08b704e0f7dcff5f8f77e13ced`: Reviewed named c
 Interface review at `02891836958ab370ac685457f7daeb719ee1fe1c`: Reviewed generated headings and lexical defaults, borrowed arguments in the editor, omitted results in the C reader, and the package fixture for pre-release compilers.
 
 Interface review at `f188738c1e9f81e96dd31ac43dd655fc62e5cd8b`: Reviewed generic numeric loans and initialization, literal table identity, live values after copies, the stable slice scan and public word adapters.
+
+Interface review at `472154901eed68ad1a619369b2cda11fcbf3649d`: Reviewed the vector fill, B-tree rebuild and stable scan witnesses, ordered append, overlapping copies and direct external adapters.
