@@ -127,6 +127,7 @@ structure Catalog where
   family : Symbol
   labels : Thunk (Std.HashMap String Token)
   member : String → Token → Symbol
+  columns : Thunk (Std.HashMap String Symbol)
 
 def Catalog.member? (c : Catalog) (key : String) := (c.labels.get[key]?).map (c.member key)
 
@@ -135,6 +136,9 @@ structure Catalogs where
   /-- One representative per authored declaration, keyed by its last row. -/
   rows : Std.TreeMap Nat Catalog := {}
   tokens : Array Token := #[]
+  tables : Std.HashMap String Catalog := {}
+
+def Catalogs.isEmpty (c : Catalogs) := c.names.isEmpty && c.tables.isEmpty
 
 structure BodySites where
   methods : Std.HashMap Position Symbol := {}
@@ -390,8 +394,10 @@ def Catalogs.memberOwner? (ts : Array Token) (k : Nat) : Option Nat := do
   guard (first ≥ 3 && ts[first-1]!.text == "[" && ts[first-2]!.text == "::")
   return first-3
 
-def Catalogs.offset (codes : Catalogs) (t : Token) :=
-  Analysis.partitionPoint codes.tokens fun u => u.line < t.line || u.line == t.line && u.column < t.column
+private def labelOffset (ts : Array Token) (t : Token) :=
+  Analysis.partitionPoint ts fun u => u.line < t.line || u.line == t.line && u.endColumn ≤ t.column
+
+def Catalogs.offset (codes : Catalogs) := labelOffset codes.tokens
 
 def Catalogs.next (codes : Catalogs) (k : Nat) :=
   Surface.Frame.Logical.Calls.through codes.tokens.size (fun n => codes.tokens[n]!.text == ")") (k+1)
@@ -402,29 +408,42 @@ def Index.extentReceiver (i : Index) (k : Nat) (name : String) :=
   row[j]?.any (·.text == ".") && row[j+1]?.any fun t =>
     t.unquoted.text == "len" && (!(i.globals[name ++ ".len"]?).any (·.kind == .function) || !i.doc.isCallee t)
 
-private def indexedLabel (row : Array Token) (k : Nat) :=
-  k < row.size && row[(Surface.Frame.Template.entry row k).1]?.any (·.text == "[")
+private def afterMember (ts : Array Token) (k : Nat) :=
+  k ≥ 4 && ts[k-1]!.text == "." && ts[k-3]!.text == "::"
 
 def Index.catalogSymbol? (i : Index) (t : Token) (name : String) : Option Symbol := do
   let codes := i.codes
-  guard (!codes.names.isEmpty)
+  guard (!codes.isEmpty)
   let p := i.doc.start t
   if let some (_,c) := codes.rows.getEntryGE? t.line then
     if c.family.range.start.line < t.line then
       if c.family.declaredAt i.doc p then return c.family
       if let some m := c.member? t.unquoted.text then
         if m.declaredAt i.doc p then return m
+      if let some f := c.columns.get[t.unquoted.text]? then
+        if f.declaredAt i.doc p then return f
       if i.templates.get.contains t.line then
+        for (_,f) in c.columns.get do
+          if f.declaredAt i.doc p then return f
         for (key,m) in c.labels.get do
           if m.line == t.line && m.column ≤ t.column && t.column < m.endColumn then return c.member key m
   let row := codes.tokens
   let k := codes.offset t
-  let owner := Catalogs.memberOwner? row k
-  guard (!(owner.isSome && indexedLabel row k))
+  let named := afterMember row k &&
+    row[k-2]!.text != "*" && t.text != "mask" && !row[k+1]?.any (·.text == "(")
+  let owner := if named then some (k-4) else Catalogs.memberOwner? row k
+  let field := named || (owner.isSome && row[k+1]?.any (·.text == "["))
   let explicit := owner.isSome || row[k+1]?.any (·.text == "::")
+  if !explicit && row[k+1]?.any (·.text == "[") then
+    let c ← codes.tables[name]?
+    guard (c.columns.get.isEmpty && !(i.lookup? (i.visible? p) name).any
+      (fun s => s.kind == .variable || s.kind == .field))
+    return {c.family with name}
   guard (explicit || i.extentReceiver k name)
   if explicit && i.templates.get.contains t.line then
-    let kind := if owner.isSome then SymbolKind.enumMember else .enum
+    if owner.isNone && row[k+3]?.any (·.text == "[") then
+      if let some s := i.localKind? .constant p name then return s
+    let kind := if field then SymbolKind.property else if owner.isSome then .enumMember else .enum
     if let some s := i.localKind? kind p name then return s
   let n := owner.getD k
   let first := pathStart row n
@@ -439,7 +458,12 @@ def Index.catalogSymbol? (i : Index) (t : Token) (name : String) : Option Symbol
     let head ← (i.doc.receiverSlice? row j first).bind Surface.Frame.catalogName?
     pure (head,head.text ++ name)
   if explicit then
+    if !named && row[n+3]?.any (·.text == "[") then
+      if let some c := codes.tables[name]? then
+        if let some f := c.columns.get[row[n+2]!.unquoted.text]? then
+          return if owner.isSome then f else {c.family with name}
     let c ← codes.names[name]?
+    if field then return ← c.columns.get[t.unquoted.text]?
     if owner.isSome then return ← c.member? t.unquoted.text
     return {c.family with name}
   -- A local field can share the name of an imported type and catalog.
@@ -449,13 +473,12 @@ def Index.catalogSymbol? (i : Index) (t : Token) (name : String) : Option Symbol
   let slot ← (i.visible? p key).filter (·.kind == .variable)
   i.lookup? (fun s => if s == key then some slot else none) name
 
-/-- Literal counts and schema fields cannot fall back to a local place. -/
+/-- An explicit selection cannot fall back to a place, including the
+    built-in count and member mask that have no declaration. -/
 private def Index.catalogProperty (i : Index) (t : Token) : Bool :=
   let ts := if i.codes.tokens.isEmpty then i.doc.row t.line else i.codes.tokens
-  let k := Analysis.partitionPoint ts fun u => u.line < t.line || u.line == t.line && u.column < t.column
-  (k > 0 && ts[k-1]!.text == "::" && indexedLabel ts k) ||
-  (ts[k+1]?.any (·.text == "::") && indexedLabel ts (k+2)) ||
-  (t.unquoted.text == "len" && k ≥ 3 && ts[k-1]!.text == "." && ts[k-2]!.text == "*" && ts[k-3]!.text == "::")
+  let k := labelOffset ts t
+  afterMember ts k || (k > 0 && ts[k-1]!.text == "::") || ts[k+1]?.any (·.text == "::")
 
 def Index.referenceToken (i : Index) (t : Token) (key : String) :=
   nameToken t && !i.catalogProperty t && !i.valueOperation t key &&
@@ -466,6 +489,7 @@ def Index.referenceToken (i : Index) (t : Token) (key : String) :=
 def Index.namedSite? (i : Index) (t : Token) (name : String) (start : Position) : Option Binding :=
   i.modulePaths[start]? <|> do
     let symbol ← i.catalogSymbol? t name
+    let start := if symbol.kind == .property then i.doc.start t else start
     return ⟨symbol,if symbol.declaredAt i.doc start then symbol.range else ⟨start,i.doc.stop t⟩⟩
 
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol × Range) := do
@@ -506,8 +530,9 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
         unless same s do continue
         if let some t := (i.doc.row (p.line + 1)).find? (fun t => i.doc.start t == p) then
           names := names.insert (Identifier.short t.unquoted.text)
-    if target.kind == .enum then
-      for (alias,c) in i.codes.names do
+    if target.kind == .enum || target.kind == .constant then
+      let providers := if target.kind == .enum then i.codes.names else i.codes.tables
+      for (alias,c) in providers do
         if same c.family then names := names.insert (Identifier.short alias)
     if target.kind == .module then
       for (_,site) in i.modulePaths do

@@ -274,7 +274,7 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
   let documents := deps.foldl (init := img.docs) fun ds dep => ds.insertMany dep.docs
   let mut idx := fileIndex doc spec.request img scope calls a.sources.scope names documents
-  let codes := (scope.map (·.names.codes)).getD {}
+  let keys := (scope.map (·.names)).getD {}
   let source? := a.sources.direct[file]?
   let prefixes := source?.elim #[] fun source => doc.headerNamespaces file source.headers source.expansion
   -- A public child header is published separately from its private workers.
@@ -294,7 +294,7 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
       (fun s => (s.headers,s.expansion)) worker}
   for dep in all do
     if let some source := dep.admitted then
-      idx := idx.frameTypes documents source.modules dep.unit.records file codes fun path =>
+      idx := idx.frameTypes documents source.modules dep.unit.records file keys fun path =>
         (source.sources.direct[path]?).bind (·.expansion)
     else idx := idx.archiveTypes dep.unit.records file
   let inputs? := a.sources.lexical[file]?.bind (·.inputs?)

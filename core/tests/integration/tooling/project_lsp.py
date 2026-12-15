@@ -170,7 +170,7 @@ def main(project):
         assert values[4]["uri"] == doc("middle")["uri"] and values[4]["range"]["start"] == at(4, 7)
 
     # One alias names a type, a code family, a member and a local array.
-    (project / "arithmetic.vive").write_text("module arithmetic\npub type K = u16\npub codes K = A B Key\npub fn len():word => 7\n")
+    (project / "arithmetic.vive").write_text("module arithmetic\npub type K = u16\npub codes K = A B Key\npub fn len():word => 7\npub table Quantity u16\n  11\n")
     (project / "middle.vive").write_text("""module middle
 import arithmetic (K as Key), arithmetic as t
 pub fn caller() -> n:word
@@ -189,12 +189,16 @@ codes Book columns cost:u8
   cost 9
 pub fn charge():word
   cost := 1
-  return cost +% Book::cost[0] +% Book::cost
-static for k in [1]
-  pub table Prices
+  return cost +% Book::cost[0] +% Book::cost.cost +% t.Quantity[0]
+static for k head in [1 table]
+  pub {head} Prices
     columns cost{k}:u16
     7
   pub fn read{k}(Prices:word):word => Prices::cost{k}[Prices]
+  codes Flags{k} columns mask:u8
+    Hit{k} 9
+  pub fn flags{k}(Hit{k}:Bits):word => Flags{k}::Hit{k}.mask +% Hit{k}.mask +% Flags{k}::Hit{k}.`mask`
+record Bits mask:word derive copy forget
 """)
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
@@ -209,7 +213,12 @@ static for k in [1]
         ask(11, "references", "middle", 17, 3, context={"includeDeclaration": False}),
         ask(12, "references", "middle", 15, 3, context={"includeDeclaration": False}),
         ask(13, "references", "middle", 23, 17, context={"includeDeclaration": False}),
-        message("shutdown", id=14), message("exit"),
+        ask(14, "references", "middle", 14, 19, context={"includeDeclaration": False}),
+        ask(15, "definition", "middle", 23, 38), ask(16, "definition", "middle", 23, 46),
+        ask(17, "definition", "middle", 18, 55),
+        ask(18, "references", "middle", 27, 12, context={"includeDeclaration": False}),
+        ask(19, "references", "middle", 24, 25, context={"includeDeclaration": False}),
+        message("shutdown", id=20), message("exit"),
     ]):
         assert values[2]["uri"] == doc("arithmetic")["uri"] and values[2]["range"]["start"] == at(1, 9)
         assert values[3]["uri"] == doc("middle")["uri"] and values[3]["range"]["start"] == at(3, 2)
@@ -223,6 +232,12 @@ static for k in [1]
         assert [r["range"]["start"] for r in values[11]] == [at(18, 9)]
         assert [r["range"]["start"] for r in values[12]] == [at(18, 40)]
         assert [r["range"]["start"] for r in values[13]] == [at(23, 54)]
+        assert [r["range"]["start"] for r in values[14]] == [at(18, 23), at(18, 45)]
+        assert values[15]["range"]["start"] == at(20, 13)
+        assert values[16]["range"]["start"] == at(21, 12)
+        assert values[17]["uri"] == doc("arithmetic")["uri"] and values[17]["range"]["start"] == at(4, 10)
+        assert [r["range"]["start"] for r in values[18]] == [at(26, 64)]
+        assert [r["range"]["start"] for r in values[19]] == [at(26, 96)]
 
     # Labels name the provider's places even when a destination repeats
     # the label or an earlier type annotation.
