@@ -365,62 +365,51 @@ private structure CallGraph where
 
 private def methodCalls (v : RequirementView) (graph : CallGraph)
     (project : ProcInstance → List Effects.Permit → Grants) (base : MethodSelections) : MethodSelections :=
+  let method := fun n => (v.methods.lookup n).isSome
   let sites := graph.sites
   let dormant := graph.dormant
   let written := fun n => dormant.get.getD n [] ++ sites n
   let forward := fun (calls : Sites) (a : ProcInstance) => (v.procedures[a.name]?).elim [] fun d =>
-    if (v.methods.lookup a.name).isSome then [] else ProcInstance.atSites (calls a.name) (d.params.zip a.types)
+    if method a.name then [] else ProcInstance.atSites (calls a.name) (d.params.zip a.types)
   -- Admission checked finite specialization. Visit swapped arguments on
   -- recursive calls, then reuse this symbolic result for each caller.
   let mandatory := fun (a : ProcInstance) =>
     let d := v.procedures[a.name]!
-    if d.requiredReadOnly.isEmpty || (v.methods.lookup a.name).isSome then [] else
+    if d.requiredReadOnly.isEmpty || method a.name then [] else
     let types := d.params.zip a.types
     (base.inputs a.name).forwarded.toList.flatMap fun (site,duties) =>
       duties.filterMap fun
-        | .ownerRead none j => some (site.subst types,j)
+        | .ownerRead none j => some (site.subst types,some j)
         | _ => none
   let choices := fun (calls : Sites) => v.procedures.map fun n d => Thunk.mk fun _ =>
-    let app := ProcInstance.mk n (d.params.map Ty.var)
-    let walk := fun (root : ProcInstance) => (root.reachableFrom fun a => .ok (forward calls a)).toOption.getD []
-    let called := if (v.methods.lookup n).isNone then walk app else
-      (calls n).flatMap fun (target,types) => walk ⟨target,types⟩
-    let selected := called.filter fun a => (v.methods.lookup a.name).isSome
-    let reads := deferredIndex fun _ => if selected.isEmpty then [] else called.flatMap mandatory
-    (selected,reads)
+    let roots := if !method n then [ProcInstance.mk n (d.params.map Ty.var)]
+      else (calls n).map fun (target,types) => ⟨target,types⟩
+    let called := (ProcInstance.reachableFromRoots roots fun a => .ok (forward calls a)).toOption.getD []
+    let selected := called.filter fun a => method a.name
+    if selected.isEmpty then [] else
+    selected.map (·,none) ++ called.flatMap mandatory
   -- Admission can inspect more calls than execution. Keep resource
   -- policies on the executable graph and share it when both agree.
   let live := choices sites
   let checked := deferredIndex fun _ => if dormant.get.isEmpty then live else choices written
-  let via := fun (review : Bool) (a : ProcInstance) =>
-    if (v.methods.lookup a.name).isSome then [a] else
-    let rows := if review then checked.get else live
-    (rows[a.name]?).elim [] fun calls => calls.get.1.map (·.subst (v.procedures[a.name]!.params.zip a.types))
-  -- A private read can constrain a selection even when its owner
-  -- is local to a helper or the public caller accepts an edit.
-  let inputs := fun name => Id.run do
-    let mut out := base.inputs name
-    for (n,ts) in written name do
-      if (v.methods.lookup n).isSome then continue
-      let some calls := checked.get[n]? | continue
-      let types := v.procedures[n]!.params.zip ts
-      for (site,j) in calls.get.2.get do
-        out := out.require (site.subst types) (.ownerRead none j)
-    return out
-  let calls := fun (review : Bool) name =>
-    (if review then written name else sites name).flatMap fun (n,ts) => via review ⟨n,ts⟩
-  -- An executable call can specialize a method without lending an input.
-  -- Track the slot as well as the tuple when a private worker needs a read.
   let requests := fun (review : Bool) (n : String) =>
     let table := if review then checked.get else live
-    (table[n]?).elim [] fun row =>
-      let (apps,reads) := row.get
-      apps.map (fun a => (a,none)) ++ reads.get.map fun (a,j) => (a,some j)
+    (table[n]?).elim [] Thunk.get
+  let via := fun (review : Bool) (a : ProcInstance) =>
+    if method a.name then [(a,none)] else
+    (requests review a.name).map fun (site,j) => (site.subst (v.procedures[a.name]!.params.zip a.types),j)
+  -- A call can reach a selection without lending an input. Carry the
+  -- selection and each mandatory private read through the same helper.
+  let inherited := fun n => (written n).flatMap fun (target,ts) => via true ⟨target,ts⟩
+  let applications := fun (xs : List StorageInputs.Selection) => xs.filterMap fun (a,i) =>
+    if i.isNone then some a else none
+  let inputs := fun n =>
+    (inherited n).foldl (fun out (site,j) => j.elim out fun i => out.require site (.ownerRead none i)) (base.inputs n)
   let domain := deferredIndex fun _ => v.procedures.map fun n _ => deferredIndex fun _ =>
     let active := Std.HashSet.ofList (requests false n)
     Std.HashSet.ofList ((requests true n).filter (!active.contains ·))
   let checkedBy := deferredIndex fun _ =>
-    let stop := fun n => (v.methods.lookup (graph.source n)).isSome
+    let stop := method ∘ graph.source
     let reached := fun n =>
       let key := graph.source n
       if stop n then [(ProcInstance.mk key (v.procedures[key]!.params.map Ty.var),none)] else
@@ -441,9 +430,9 @@ private def methodCalls (v : RequirementView) (graph : CallGraph)
       if blocked.contains (app,j) then some (checkedBy.get.getD (n,app,j) []) else none⟩
   {base with
     inputs := inputs
-    calls := calls true
+    calls := applications ∘ inherited
     review := review
-    permissions := permissions v (via false) project}
+    permissions := permissions v (applications ∘ via false) project}
 
 /-- Follow checked calls up to the next method, including generated slice
     workers under their source names. Choices own their nested calls. -/
