@@ -282,7 +282,7 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
   -- A static row carries the type resolved at the initializer.
   if let .integer ty := t.role then return some ty
   if localWorker && privateName t.text then return some t.text
-  let parameter := s.parameters.contains t.text
+  let parameter := s.parameters.contains t.text && !Core.primitiveConversion t.text
   if parameter then
     -- A supplied nominal can share the parameter’s spelling and keep a distinct key.
     let ty := s.typeAt? t.toSite t.text
