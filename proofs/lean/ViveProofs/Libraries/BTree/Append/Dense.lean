@@ -31,6 +31,13 @@ theorem previous (s : Dense) : Repack.previous s.toStore s.n = s.n := by
   | zero => rfl
   | succ i => rw [Repack.previous_next,s.index _ (by omega)]
 
+theorem params (s : Dense) (links w : Resident.Stable.Indices) (root top : UInt64) :
+    (s.source links).args w root top = #[w.slot,links.slot,reg s.n,reg s.n,reg 1,word root,word top] := by
+  unfold Repack.Source.args
+  change #[_,_,reg (Repack.previous s.toStore s.n),_,_,_,_] = _
+  rw [s.previous]
+  rfl
+
 theorem vacant (s : Dense) (room : s.n < s.cells.size) : s.cells[s.n]? = some none := by
   cases eq : s.cells[s.n]? with
   | none => simp [room] at eq

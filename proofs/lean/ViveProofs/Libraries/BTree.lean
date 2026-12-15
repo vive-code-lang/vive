@@ -10,7 +10,7 @@ import ViveProofs.Libraries.BTree.Repack.Stock
 `BTree.certify files root` checks every retained `btree_get_key_value`,
 `btree_get`, `btree_copy`, `btree_set_get`, `btree_bound` and `btree_set_bound`,
 first and last readers for maps and sets, cursors, shared ranges,
-iterators, filters, append, insertion, erasure and tickets in the selected graph.
+iterators, filters, append, split, insertion, erasure and tickets in the selected graph.
 `Verified.found` recovers the worker,
 its concrete key and payload types, its comparison procedure, and
 the order granted to that key by the source declarations.
@@ -201,6 +201,25 @@ allocated page occurs exactly once between word 20 and the new
 end. Recording the new root and end, clearing the spare list
 and retaining the insertion reserve establishes the page
 precondition for subsequent insertions (`Repack.Built.stock`).
+
+`Verified.splitOff` covers both map and set partitioning.
+For a ready query and `Insert.Available` tree, `Divide.split`
+returns two trees with the same allocation invariant. Keys
+strictly below the query stay in the receiver. All others,
+including a key tied with the query, belong to the output.
+`Divide.Outcome.bindings` identifies both sequences in their
+original order. `Divide.Outcome.border` relates them to the query.
+
+A lower-bound search counts complete subtrees on one side of
+its path. The smaller side moves into dense slots. If the sides
+tie in a nonempty tree, the lower side moves. Every other pair
+keeps its original sparse address. An empty side needs zero
+capacity. A nonempty side reserves at least four slots. A
+refusal leaves the receiver untouched and the output absent
+with no extra elements held. After allocation the proof covers
+both repeated endpoint collection and the bulk walk, which
+uses the new node storage for its spine, rebuilds both indexes
+and recycles the old slot addresses.
 
 `Verified.append` gives map and set append on trees with the
 same key order, space for the consuming paths and a reusable

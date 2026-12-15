@@ -10,13 +10,6 @@ open Resident.Stable (Indices)
 
 def args (a b : Arena) := #[some a.object,some b.object]
 
-private theorem params (d : Dense) (links w : Indices) (root top : UInt64) :
-    (d.source links).args w root top = #[w.slot,links.slot,reg d.n,reg d.n,reg 1,word root,word top] := by
-  unfold Repack.Source.args
-  change #[_,_,reg (Repack.previous d.toStore d.n),_,_,_,_] = _
-  rw [d.previous]
-  rfl
-
 theorem rebuild (g : Layout p q k) (res spare : Arena) (d : Dense) (room : 40+5*d.n ≤ res.nodes.size)
     (done : ∀ h out stop, (proof : Repack.Built d.toStore res.nodes 20 40 0 d.n h out stop) →
       P true (args (rebuilt res d out stop proof.size) spare) m) :
@@ -25,7 +18,7 @@ theorem rebuild (g : Layout p q k) (res spare : Arena) (d : Dense) (room : 40+5*
     Repack.worker (p:=p) (pol:=pol) (m:=m) g.build (d.source res.links)
       res.nodes res.root.toUInt64 res.topNode room res.words
   subst mem
-  rw [params,params] at run_
+  rw [Dense.params,Dense.params] at run_
   let final_ := rebuilt res d out stop built.size
   intro s
   refine At.write (g.body.site 83) 18 d.n.toUInt64 rfl ?_
