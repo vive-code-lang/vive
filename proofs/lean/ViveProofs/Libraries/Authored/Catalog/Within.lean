@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Rule
+import ViveProofs.Libraries.WordCopy.Worker
 import Vive.Core.Reference.Library.Collection.Cloning.Within.History
 import Vive.Core.Reference.Library.Collection.Cloning.Within.Reader
 import Vive.Compiler.Correspondence.Equality
 
-/-! Models of the vector extension role, whose source interval
-    is fixed before reservation. -/
+/-! Copies within a word owner and extension from an original vector interval. -/
 namespace ViveProofs.Libraries.Authored
 open Vive.Core
 
@@ -25,7 +25,21 @@ def borrow_ := model "source" scan "lends the next original resident" "exhaustio
 def put_ := model "append_" scan "appends the supplied clone" "exhaustion or no capacity preserves both role and clone" pure_ append_ append?
 def finish_ (early : Bool) := model "finish" scan "returns the vector with all supplied clones"
   (if early then "total" else "a pending original retains the role") pure_ (finish early) (finish? early)
+structure Words extends WordCopy.Input where
+  mem : Reference.Memory
+  policy : RunPolicy
+
+def Words.spec (r : Words) : Requirement :=
+  ⟨r.toInput.fields r.w,r.mem,r.policy,r.toInput.post r.mem⟩
+
+def words := relation "WordCopy.worker" "a word owner of representable size and any source, destination and count"
+  "copies each original source word to the destination, including overlaps in either direction"
+  "either extent outside the owner refuses before any write"
+  "preserves other words, owner identity and size, arguments and memory" Words.spec
+  (fun _ q => (WordCopy.inspect q).map fun g => ⟨fun r => WordCopy.worker g r.toInput⟩)
+
 def registry : Registry
+  | "word_copy_within",[] => some words
   | "vector_extend_from_within",[_] => some begin_
   | "vector_extend_copy_within",[_] => some copy
   | "vector_extend_within_source",[_] => some borrow_
