@@ -1650,16 +1650,22 @@ def later_catalog(work, draft, vive):
 instantiate Probe price
 fn quoted() -> n:word
   expand Read(n)
+fn totals():word
+  n := 0
+  expand Sum(n, Fee)
+  return n
 fn main():word => 100 *% quoted()? +% price()?
 """)
     old = draft / "core/.lake/build/bin/surfaceCompiler"
     assert run(old, "run", client, "--entry", "main")["value"] == 705
+    assert run(old, "run", client, "--entry", "totals")["value"] == 163
     _, edits = propose([client], draft, vive=vive)
     assert main(["--write", str(provider)], draft=draft, vive=vive) == 0
     client.write_text(edits[client])
-    assert run(vive, "run", client, "--entry", "main")["result"] == 705
-    provider.write_text(edits[provider])
-    assert run(vive, "run", client, "--entry", "main")["result"] == 705
+    for source in (provider.read_text(), edits[provider]):
+        provider.write_text(source)
+        assert run(vive, "run", client, "--entry", "main")["result"] == 705
+        assert run(vive, "run", client, "--entry", "totals")["result"] == 163
 
 
 def reviewed_utf8(path, draft, vive):

@@ -14,3 +14,11 @@ family Probe name
       Book := [9,8,7]
     return sizeof<u8[Book.len]>() +% Book.len
 fn unit():word => 1
+
+record Pair x y:word derive copy forget
+codes Fee = x=7 y=11 z=23 w=29
+fragment Sum(dst, picks, shape=Pair)
+  static for key tail in [shape ook, picks ook]
+    dst +%= B{tail}.len
+    static for field i in key
+      dst +%= Fee::{field} +% i

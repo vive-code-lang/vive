@@ -48,6 +48,20 @@ def input_values(src, head, field):
             return form, _values(src, form, form["fields"].index(field))
 
 
+def source_rows(src, form, bindings):
+    """Keep the cells of each authored row together before a template is used."""
+    from .templates import NAME, expand_name
+    fields = form["fields"]
+    if form["cells"] or form["rows"]:
+        rows = zip(*(_values(src, form, i) for i in range(len(fields))))
+    else:
+        word = NAME.match(src.text, src.tokens[form["selector"]].start)
+        if not word:
+            return []
+        rows = src.bindings["tables"].get(expand_name(word[0], bindings)[1], ())
+    return [dict(zip(fields, row)) for row in rows if len(fields) == len(row)]
+
+
 def add(src, form, name, values):
     """Append a column once, including the delimiters between ungrouped rows."""
     extra = form.setdefault("extra", {})

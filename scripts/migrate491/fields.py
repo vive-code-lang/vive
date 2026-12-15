@@ -8,6 +8,89 @@ from .edits import fresh
 from .templates import NAME, expand_name, parameter_tokens
 
 
+def _providers(src):
+    from .imports import _visible
+    # Shared draft reports may include exports from other clients.
+    edges = {str(s.path): [r["path"] for r in s.imports] + s.libraries for s in src.files.values()}
+    return _visible(str(src.path), dict(src.bindings["exports"]), edges)
+
+
+def _enclosing(src, index, raw):
+    loops = [s for s in reversed(src.selectors) if s["first"] <= index < s["stop"]]
+    loop, field = next(((s, key) for s in loops for key in s["fields"]
+                        if key == raw or _symbol(key) in raw), (None, None))
+    return loops, loop, field
+
+
+def lexical_rows(src, rows):
+    """Resolve catalog reads and row selectors without a checked invocation."""
+    products = ("record", "resource", "host", "type")
+    providers = cache(_providers)
+
+    @cache
+    def lexical(name):
+        site = src.bindings["syntax"].get(name)
+        if site is not None:
+            return isinstance(site, str)
+        # A composed default may be the only read of an imported nominal.
+        owners = providers(src).get(name, ())
+        if len(owners) == 1 and (provider := src.files.get(Path(next(iter(owners))))):
+            if any(row[0].column == 1 and row[k + 1].text == name for row, k, _ in provider.declarations(products)):
+                return True
+
+    def spellings(index, raw):
+        # A row can supply the next table and part of its selected name.
+        # Keep those cells together while resolving the name.
+        _, loop, _ = _enclosing(src, index, raw)
+        if not loop:
+            yield raw, {}
+            return
+        at = loop["head"]
+        source = NAME.match(src.text, src.tokens[loop["selector"]].start)
+        parents = spellings(at, source[0]) if source else [("", {})]
+        for _, parent in parents:
+            bindings = defaults | {k: expand_name(v, defaults)[1] for k, v in parent.items()}
+            cells = columns.source_rows(src, loop, bindings)
+            if not cells:
+                yield raw, parent
+            for row in cells:
+                context = parent | row
+                text = expand_name(raw, context)[1]
+                for value, before in spellings(at, text):
+                    yield value, before | context
+
+    current = None
+    for header, row, bindings in rows:
+        columns.unobserved(src, row, bindings)
+        if not src.selectors:
+            continue
+        if current is None:
+            sites = {src.tokens[s["selector"]].start: s["selector"] for s in src.selectors}
+            siblings = {r[0].line: (r[k].text, r[k + 1]) for r, k, _ in src.declarations((*products, "codes", "table"))}
+        if header != current:
+            current, emitted = header, {}
+        defaults = {k: v or (k if k in emitted else "?") for k, v in bindings.items()}
+        if pair := siblings.get(row[0].line):
+            kind, token = pair
+            if symbol := NAME.match(src.text, token.start):
+                name = expand_name(symbol[0], defaults)[1]
+                if "?" not in name:
+                    emitted[name] = kind in products and emitted.get(name, lexical(name)) is not False
+        for t in row:
+            if t.start not in sites or not (word := NAME.match(src.text, t.start)):
+                continue
+            names = {cell: expand_name(cell, defaults)[1] for cell, _ in spellings(sites[t.start], word[0])}
+            for cell, name in names.items():
+                kind = emitted.get(name, lexical(name))
+                if kind is not None:
+                    src.bindings["used"].append(name)
+                    if not kind and (owner := src.hidden_catalogs.get(name)):
+                        src.catalog_aliases[name] = src.private_codes.get((name, owner), name), owner
+                # A caller can supply an entire selector. Keep that cell
+                # unchanged even when another cell names a known product.
+                yield t.start, ((str(src.path), cell), bool(kind))
+
+
 def _shadowed_fields(files, rows, scopes, catalogs, operands):
     reads = defaultdict(set, operands)
     arities = dict.fromkeys(operands, 1)
@@ -24,6 +107,8 @@ def _shadowed_fields(files, rows, scopes, catalogs, operands):
             key = src, pos
             arities[key] = width
             choices[key].add(((src.locate(path), name), product))
+        for pos, item in src.lexical_rows:
+            choices[src, pos].add(item)
     if not reads and not choices:
         return
     for site, (src, row) in rows.items():
@@ -75,14 +160,7 @@ def _catalogs(files, scopes):
     # can also read an imported table while emitting a table of the same name.
     # Only selectors that read the earlier declaration need that import.
     catalogs, prior = {}, defaultdict(dict)
-    links = {str(s.path): [r["path"] for r in s.imports] + s.libraries for s in files.values()}
-
-    # A shared draft report includes exports from other clients.
-    # Draft selectors could follow even a private transitive file import.
-    @cache
-    def earlier(caller):
-        from .imports import _visible
-        return _visible(str(caller.path), dict(caller.bindings["exports"]), links)
+    earlier = cache(_providers)
 
     for src in files.values():
         for name, owner in src.hidden_catalogs.items():
@@ -185,9 +263,15 @@ def bind_fields(rows, scopes, selections, prefix):
         return pattern
 
     def choose(src, raw, template, names, params, width, before, named=False):
+        # An unchanged product default can carry its own opening even
+        # when another cell of the same column selects a code family.
+        if products and template and template.instances and all(
+                raw in defaults and (str(c.path), expand_name(raw, bs)[1]) in products
+                for _, c, bs, defaults in template.instances):
+            return raw + "(..)"
         # A type selection leaves the provider's codes in scope. A newly
         # emitted table of the same name needs the earlier binding explicitly.
-        external = (named or products) and raw not in src.local_exports
+        external = raw not in src.local_exports and (named or any(n in names for _, n in products))
         literal = external or before and template and any(
             owners[c, name] != str(src.path) or name in c.local_exports
             for _, c, _, _ in template.instances for name in imports(c, names))
@@ -241,9 +325,7 @@ def bind_fields(rows, scopes, selections, prefix):
         # A list may use each authored spelling to name a worker as well
         # as select a catalog. Carry the chosen binding beside it.
         ts = src.tokens
-        loops = [s for s in reversed(src.selectors) if s["first"] <= index < s["stop"]]
-        loop, field = next(((s, key) for s in loops for key in s["fields"]
-                            if key == raw or _symbol(key) in raw), (None, None))
+        loops, loop, field = _enclosing(src, index, raw)
         if not loop:
             values = names
             if from_cell:

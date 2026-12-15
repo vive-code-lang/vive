@@ -9,7 +9,7 @@ import re
 
 from . import columns, substitutions, templates
 from .edits import all_spellings, fresh
-from .fields import bind_fields
+from .fields import bind_fields, lexical_rows
 from .names import fresh_alias, private_workers, quote_place, receiver_roles, storage_parts
 from .products import TYPED, type_rows
 from .templates import NAME, expand_name, parameter_tokens
@@ -2481,6 +2481,7 @@ def unobserved_rows(src):
     unseen = {line for line in src.trace("template_headers") if not src.template_calls.get((src.path, line))}
     if not unseen:
         return
+    loops = {src.tokens[form["head"]].line: form for form in src.selectors}
     scope = []
     for line, row in src.rows.items():
         indent = row[0].column
@@ -2533,7 +2534,15 @@ def unobserved_rows(src):
             nested = loop[2]
         local = []
         if nested:
-            bindings = bindings | dict.fromkeys(nested)
+            resolved = dict.fromkeys(nested)
+            if loop:
+                values = {k: v or "?" for k, v in bindings.items()}
+                cells = columns.source_rows(src, loops[line], values)
+                for key in loops[line]["fields"]:
+                    names = {expand_name(r[key], values)[1] for r in cells}
+                    if len(names) == 1:
+                        resolved[key] = names.pop()
+            bindings = bindings | resolved
         elif ":=" in labels or labels[0] in ("let", "using", "place"):
             first = int(labels[0] in ("static", "let", "using", "place"))
             end = next((i for i, t in enumerate(row) if t.text in (":=", "=", ":")), len(row))
@@ -2595,8 +2604,7 @@ def rewrite(files, sdk=()):
                 if value != name or name in defaults:
                     f.rebound.add(name)
     for src in files.values():
-        for _, row, bindings in unobserved_rows(src):
-            columns.unobserved(src, row, bindings)
+        src.lexical_rows = list(lexical_rows(src, unobserved_rows(src)))
     local_names = {src: {s["name"] for s in src.signatures if s["scope"] == "local"} for src in files.values()}
     # A successful worker lookup can precede a scalar cast. Keep the
     # evaluator's choice at each expansion of the same written operand.

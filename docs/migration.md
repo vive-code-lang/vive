@@ -314,8 +314,19 @@ name and the selector, even when a call also uses the name as a type.
 For installed templates such as `std.record_fields.CopyFields`,
 migration passes the selector at the call. Other uses of the record
 name keep their meaning.
+
+For a template with no calls in the selected files, migration uses
+written defaults, visible declarations and literal rows to recover
+field selectors and code counts. An input whose kind depends on
+the caller can still take a whole selector such as `Pair(..)`.
+Migrate the library and its clients together when calls supply
+different kinds or a default names a declaration the call creates.
+For example, if a family with `shape=Pair` emits `Pair` and loops
+over `shape(..)`, the client can pass `Pair` explicitly.
+
 If a loop chose an imported code family or table with the same name
-as a local type, migration imports the collection under a fresh name.
+as a local type, migration keeps the collection in scope, giving it
+a fresh name when needed.
 A draft family could emit a table named `Weight` and still read an
 imported `Weight` in the same call. Migration makes that earlier choice
 explicit by passing the imported table under a fresh name. Selectors
