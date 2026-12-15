@@ -42,7 +42,9 @@ def Frame.Source.expression (s : Frame.Source) (input : Checked) (named : Select
   let body ← expressionRows (ps.map (·.name)) s.body
   let callee? := fun (t : Surface.Token) => do
     guard (!t.isIntrinsic && !t.isConstructor && !t.isReceiver)
-    let target ← s.resolve t.text
+    let calls := s.environment.calls
+    let authored ← (calls.definitionTarget? logical.qualifier t).toOption
+    let target ← s.resolve (authored.getD (calls.resolveTarget logical.qualifier t.text).1)
     let symbol ← Selection.symbolOf named ⟨target,[]⟩
     let q ← input.findProc? target
     let out ← q.decl.args.getLast?

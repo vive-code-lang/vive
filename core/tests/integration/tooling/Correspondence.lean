@@ -80,7 +80,7 @@ private def testValues : IO Unit := do
       throw (IO.userError s!"certified {edit} against {original}")
   packaged files "example"
 
-private def testPhysical : IO Unit := do
+private def testRetained : IO Unit := do
   let text := "codes Axis columns width:u8=0
   First
   Last width: 1
@@ -100,6 +100,10 @@ pub proc keep<T> in x:T row:&word[Axis::Last + 1] ok = err =
   return ok
 end
 pub fn query<T>(x:&T):word => 1
+fn offset(x:word):word => x + 7
+fn lane_offset(x:word):word => x + 8
+namespace
+  pub fn lane_read(x:word) -> out:word => offset(x)?
 pub opaque record Count n:word derive zero(n: 7)
 type Ticket = owner
 pub table decode u8
@@ -124,12 +128,13 @@ end"
     proved (reader.claims p [] q {}) "sourceContract"
   let prepare := p.prepareRoots
   let zero := "#`zero_5_Count"
-  for entry in ["read","relay",zero,"decode","widen","Axis.width"] do
+  for entry in ["read","lane_read","relay",zero,"decode","widen","Axis.width"] do
     let (graph,named) ← IO.ofExcept (prepare entry)
     let q ← IO.ofExcept (graph.procedure entry)
     let rows := reader.claims graph named q {}
     for key in ["sourceContract","sourceOwnership","sourceEvaluation"] do proved rows key
-  for (entry,edited) in [(zero,text.replace "n: 7" "n: 9"),("Axis.width",text.replace "width: 1" "width: 2"),
+  for (entry,edited) in [("lane_read",text.replace "namespace\n  pub fn lane_read" "namespace lane\n  pub fn read"),
+      (zero,text.replace "n: 7" "n: 9"),("Axis.width",text.replace "width: 1" "width: 2"),
       ("decode",text.replace "4 5" "4 6"),("widen",text.replace "u16be" "u16le")] do
     let (changed,_) ← unit edited
     let (graph,named) ← IO.ofExcept (prepare entry)
@@ -137,7 +142,7 @@ end"
     let rows := (report changed p).claims graph named q {}
     proved rows "sourceContract"
     let some (.string "unsupported") := Compiler.ProofReport.verdict? "sourceEvaluation" rows
-      | throw (IO.userError s!"accepted edited data or byte order in {entry}")
+      | throw (IO.userError s!"accepted edited source in {entry}")
   let (graph,named) ← IO.ofExcept (prepare "read")
   let q ← IO.ofExcept (graph.procedure "read")
   let selected ← IO.ofExcept (Selection.validate reader.src p graph named q.decl.name)
@@ -644,7 +649,7 @@ private def testPlatformClock : IO Unit := do
 def ProgramTests.correspondence : IO Unit := do
   testPlatformClock
   testValues
-  testPhysical
+  testRetained
   testScalarOrder
   testFrames
   testCalls

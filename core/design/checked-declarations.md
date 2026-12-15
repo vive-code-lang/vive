@@ -730,6 +730,12 @@ without importing the type name. Coverage keeps the defining module’s
 type for that local. Generated locals can also share a trailing type,
 as in [`flushed_products`](../tests/integration/packages/ambient/client.vive).
 
+The [reader for word expressions](../Vive/Compiler/Correspondence/Expression/Framed.lean)
+checks each call in its lexical scope. When `lane_offset` is visible,
+the short call `offset(x)?` in `namespace lane` selects `lane_offset`.
+A worker named literally in an imported family still belongs to the
+family’s defining file.
+
 In the [tasks package](../tests/integration/packages/scopes/tasks.vive),
 `tasks.run` spawns `right`, which the module interface declares privately.
 Coverage resolves the child’s call in the module that owns `tasks.vive`,
