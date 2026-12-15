@@ -118,11 +118,11 @@ private structure ReviewSite where
   caller : Proc
   args : Array Nat
   actuals : Array Ty
-  width : Nat
+  inputs : Array Slot
   active : Bool
 
 private def ReviewSite.forward (s : ReviewSite) (layouts : Layouts) : ReadTrigger → List (List ReadTrigger)
-  | .input i => (s.args[i]?).toList.filterMap fun j => if j < s.width then some [.input j] else none
+  | .input i => (s.args[i]?).toList.filterMap fun j => if j < s.inputs.size then some [.input j] else none
   | .scalar i => scalarTriggers s.caller s.actuals[i]!
   | .storage i => storageTriggers layouts s.caller s.actuals[i]!
 
@@ -135,9 +135,9 @@ private def ReviewSite.requests (s : ReviewSite) (layouts : Layouts) (roles : Li
     options.flatMap fun row => next.map (combine row)) [[]]
 
 private def reviewSites (q : CheckedProc) :=
-  let width := q.decl.args.length
+  let inputs := q.decl.args.toArray
   (foldCalls q [] fun out n ts args live =>
-    (n,ReviewSite.mk q.decl args.toArray ts.toArray width live) :: out).reverse
+    (n,ReviewSite.mk q.decl args.toArray ts.toArray inputs live) :: out).reverse
 
 private abbrev Scope (α : Type) := List ReadTrigger × α
 abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
@@ -165,12 +165,22 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
       if prior.any (covers · (scope,target)) then [] else
       -- A general scalar proof leaves only checks of stored actuals.
       (Analysis.Indexed.filterMapArray site.args fun j i =>
-        if i >= site.width then none else
+        if i >= site.inputs.size then none else
+        let guarded := fun (tests : List (List ReadTrigger)) => some (tests.map
+          fun guards => (site.caller,ReadTrigger.input i :: combine scope guards,target))
         match visits.get.check name j with
         | .never => none
-        | .always => some [(site.caller,ReadTrigger.input i :: scope,target)]
-        | .unlessScalar k => some ((site.forward layouts (.storage k)).map
-            fun guards => (site.caller,ReadTrigger.input i :: combine scope guards,target))).flatten
+        | .unlessScalar k => guarded (site.forward layouts (.storage k))
+        | .always =>
+          let ty := site.inputs[i]!.ty
+          let permits := fun n => !visits.get.needsBody n ty j
+          -- No plain owner needs this check if all registered bodies grant it.
+          let plain := ty.owns && (!p.methods.isEmpty || TypeGrowth.isGround ty) &&
+            (permits name || (reader.context.val.methods.get.read.lookup name).any fun b =>
+              let bodies := b.implementations
+              !b.hasDefault && !bodies.isEmpty && bodies.all permits)
+          if plain then guarded (scalarTriggers site.caller ty ++ storageTriggers layouts site.caller ty)
+          else some [(site.caller,ReadTrigger.input i :: scope,target)]).flatten
   let sites := p.procs.flatMap reviewSites
   let seeds := sites.flatMap fun (n,site) => if site.active then [] else
     carry n site [] [] ((active n).flatMap (lift n site))

@@ -32,8 +32,9 @@ theorem Position.member (m : Position g k) : k ∈ positions g.procs := by
     ⟨k.2,List.mem_range.mpr bound,Prod.ext (eq_of_beq (List.find?_some (p := fun x : CheckedProc => x.decl.name == k.1) hit)) rfl⟩⟩
 
 /-- The budget for a declared position suffices to visit the root. -/
-theorem Position.visited (m : Position g k) : k ∈ forwardingPlan g k := by
-  have retain (n q s) : s ⊆ (ScalarInputs.Frontier.walk (children g) n q s).1 := by
+theorem Position.first (m : Position g k) (next : Formal → List Formal) :
+    k ∈ (ScalarInputs.Frontier.walk next (Capacity g) ([k],.ofList [k]) []).1 := by
+  have retain (n q s) : s ⊆ (ScalarInputs.Frontier.walk next n q s).1 := by
     induction n generalizing q s with
     | zero => exact fun {_} x => x
     | succ n ih =>
@@ -43,10 +44,11 @@ theorem Position.visited (m : Position g k) : k ∈ forwardingPlan g k := by
       | cons j xs => exact fun {_} x => ih _ _ (List.mem_cons_of_mem j x)
   have pos := List.length_pos_of_mem m.member
   rw [capacity] at pos
-  change k ∈ (ScalarInputs.Frontier.walk (children g) (Capacity g) ([k],.ofList [k]) []).1
   cases h : Capacity g with
   | zero => omega
   | succ n => rw [ScalarInputs.Frontier.walk]; exact retain _ _ _ (.head _)
+
+theorem Position.visited (m : Position g k) : k ∈ forwardingPlan g k := m.first _
 
 def Traversal (g : Checked) (r j : Formal) := Reach [r] (fun k => .ok (children g k)) j
 

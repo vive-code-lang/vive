@@ -146,11 +146,11 @@ private def selectedInputs (e : Effects p) (target : CheckedProc) (types : List 
     some ({p with procs := workers}, (dispatch.names.rename chosen).name)
   else do
     let bindings := target.decl.params.zip types
-    let eligible := ScalarInputs.instanceInput (.ofChecked p)
+    let eligible := ScalarInputs.instanceInput (.ofChecked p) (!p.methods.isEmpty)
     let reads := target.decl.args.zipIdx.filterMap fun (arg,i) =>
       if arg.live && eligible (arg.ty.subst bindings) then some (site,i) else none
     let roots := p.methodRoots ++ if typed then [chosen] else []
-    let extra := e.scalars.instancesForReads reads
+    let extra := e.scalars.readVisits.roots reads
     -- An unused selection can be missing for one input while another
     -- has a complete preservation path.
     let all ← (instances (roots ++ extra)).toOption <|>

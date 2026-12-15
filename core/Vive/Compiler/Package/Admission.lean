@@ -69,7 +69,7 @@ private def selectReads? (p : Checked) (known roots : List ProcInstance) : Optio
     guard (Core.Requirements.infer graph visits).isOk
     return ⟨instances,graph,visits,sources,h⟩
 
-/-- A dormant call can preserve a public scalar at a concrete type.
+/-- A dormant call can preserve a public input at a concrete type.
     Visiting the worker may itself require other reads. -/
 def optionalReads? (p : Checked) : Option (ReadSelection p) := do
   guard (p.procs.any fun q => !q.unreachableGenerics.isEmpty)
@@ -78,7 +78,8 @@ def optionalReads? (p : Checked) : Option (ReadSelection p) := do
     if q.decl.isPrivate || !q.decl.params.isEmpty then [] else
     let calls := deferredIndex fun _ => ScalarInputs.bodyUses q
     q.decl.args.zipIdx.flatMap fun (s,i) =>
-      if s.live && s.ty.isScalar && !q.decl.requiredReadOnly.contains i
+      if s.live && (s.ty.isScalar || (!p.methods.isEmpty && StorageInputs.eligible q.decl s)) &&
+          !q.decl.requiredReadOnly.contains i
       then (calls.get[i]?.join).getD [] else []
   guard !reads.isEmpty
   let reader : ScalarInputs.Reader p := {}

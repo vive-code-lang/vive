@@ -4820,6 +4820,19 @@ can use the same proof when `U` is a scalar. For an open `U`, a
 `storage` condition limits the row to substitutions that store destinations.
 The [readCheck theorem](../../proofs/lean/ViveProofs/Inputs/Scalar/Obligations.lean)
 derives the scalar preservation obligations for the reused permission.
+
+An owner with no destination storage can also have a permission
+that covers every choice. If a private forwarding call leaves the
+choice open, Vive uses the actual types to find the selected body.
+For example, `read t:Token` can pass through a private generic call
+when the binding for `Token` preserves that input. A dormant call
+can then have separate `scalar` and `storage` rows for the same input.
+A record `Token` with one `word` field satisfies neither condition.
+An executable call still checks the selected worker’s mandatory reads.
+Repack an opaque worker’s archive to publish a new grant. The companion
+`ownerCheck` theorem rules out direct writes to that input in the
+selected worker when the check skips specialization. An opaque
+worker must promise the read.
 Calls deeper in the forwarding path can need their own checks.
 
 Read checks include unreachable instructions. For example, a

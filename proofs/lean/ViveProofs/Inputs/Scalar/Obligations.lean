@@ -103,4 +103,30 @@ theorem readCheck (reader : ScalarInputs.Reader p)
     exact uncached _ grant
   · exact (reuse rfl).elim
 
+open StorageInputs in
+/-- Skipping a plain owner's specialization excludes exclusive access and
+    direct writes in the selected worker. Opaque workers need a header grant. -/
+theorem ownerCheck {p : Checked} (reader : ScalarInputs.Reader p)
+    (found : p.findProc? n = some q) (slot : q.decl.args[i]? = some s)
+    (reuse : (reader.readVisits prior known unreachable).needsBody n ty i = false) :
+    ty.owns = true ∧ (Arenas.ofChecked p).contains ty = false ∧ exclusive q.decl s = false ∧
+    (if q.decl.isMethod || q.decl.nativeLeaf.isSome then headerRead q.decl s i = true else
+      ∀ ins ∈ q.code, i ∉ writes (loans p q.decl) ins) := by
+  have m : Position p (n,i) := ⟨q,found,(List.getElem?_eq_some_iff.mp slot).1⟩
+  have first (follow) : (n,i) ∈ (ScalarInputs.Frontier.closure reader.context.val follow (n,i)).1 := by
+    rw [reader.context.property]
+    exact m.first _
+  simp only [ScalarInputs.Reader.readVisits,Bool.or_eq_false_iff,Bool.not_eq_false'] at reuse
+  obtain ⟨⟨owned,plain⟩,all⟩ := reuse
+  have permit : StorageInputs.permits (StorageInputs.checked p (.forLoans p)) (n,i) :=
+    List.all_eq_true.mp all _ (first _)
+  simp only [StorageInputs.permits,StorageInputs.checked,Checked.indexByName_eq,found] at permit
+  have grant : (checkedSlots p q (.forLoans p))[i]? = some true := beq_iff_eq.mp permit
+  simp only [checkedSlots,Array.getElem?_mapIdx,List.getElem?_toArray,slot] at grant
+  refine ⟨owned,plain,?_⟩
+  split at grant <;> rename_i h
+  · simpa [h] using grant
+  · simp only [h,if_false]
+    simpa [changes,Std.HashSet.contains_ofList,List.mem_flatMap] using grant
+
 end ViveProofs.Inputs.Scalar

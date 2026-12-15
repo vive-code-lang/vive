@@ -64,16 +64,18 @@ def Checked.maySpecializeReads (p : Checked) : Bool :=
   p.procs.any fun q => !q.decl.params.isEmpty && q.decl.args.any (abstractInput q.decl) &&
     calls.get.contains q.decl.name
 
-/-- Collect scalar reads, including literals, projections and shared actuals.
+/-- Collect reads, including literals, projections and shared actuals.
     An arena can require a read check in the worker even if the caller can edit it. -/
-private def readDemands (q : CheckedProc) (arena : Option StorageInputs.Arenas := none) : List (ProcInstance × Nat) :=
+private def readDemands (q : CheckedProc) (arena : Option StorageInputs.Arenas := none)
+    (selecting := false) : List (ProcInstance × Nat) :=
   let slots := deferredIndex fun _ => (ValueInputs.bodyScope q.decl).slots.toArray
   let first := if arena.isSome then 0 else q.decl.requiredReadOnly.foldl min q.decl.args.length
   (ScalarInputs.candidateCalls q q.decl.slotCount first).flatMap fun (_,site,args) =>
     let declared := args.zipIdx.filter fun x => q.decl.requiredReadOnly.contains x.1
     let actuals := ScalarInputs.candidateArguments slots.get q.decl.args.length args
     let reads := (declared ++ actuals).filterMap fun (slot,i) =>
-      if slots.get[slot]!.ty.isScalar then some (site,i) else none
+      let ty := slots.get[slot]!.ty
+      if ty.isScalar || (selecting && ty.owns) then some (site,i) else none
     arena.elim reads fun stored => reads ++ args.zipIdx.filterMap fun (slot,i) =>
       let ty := slots.get[slot]!.ty
       if ty.owns && stored.contains ty then some (site,i) else none
@@ -133,9 +135,9 @@ def ScalarInputs.Reader.fixedForReads {p : Checked} (reader : ScalarInputs.Reade
     (ProcInstance.atSites (openSites ++ (← q.callSites)) bindings).mapM select
   return closed.isOk
 
-/-- Substitution can change read permissions on scalars and arena owners. -/
-def ScalarInputs.instanceInput (stored : StorageInputs.Arenas) (ty : Ty) :=
-  ty.isScalar || (ty.owns && stored.contains ty)
+/-- Methods can also change the permission on a plain owner. -/
+def ScalarInputs.instanceInput (stored : StorageInputs.Arenas) (selecting : Bool) (ty : Ty) :=
+  ty.isScalar || (ty.owns && (selecting || stored.contains ty))
 
 /-- A proved read of a bare formal still needs an instance for storage. -/
 inductive ScalarInputs.ReadCheck where
@@ -147,14 +149,15 @@ inductive ScalarInputs.ReadCheck where
     that may need to be tried independently. -/
 structure ScalarInputs.ReadVisits where
   check : String → Nat → ScalarInputs.ReadCheck
+  needsBody : String → Ty → Nat → Bool
   roots : List (ProcInstance × Nat) → List ProcInstance
 
 /-- Open helpers forward through the finite set of written calls. For
     an instance, follow input positions across unreachable calls only
     when admission can check the corresponding finite typed bodies. -/
 def ScalarInputs.Reader.readVisits {p : Checked} (reader : ScalarInputs.Reader p)
-    (prior : List ProcInstance) (known : Std.HashSet ProcInstance) (hasUnreachable : Bool) :
-    ScalarInputs.ReadVisits :=
+    (prior : List ProcInstance := []) (known := Std.HashSet.ofList prior)
+    (hasUnreachable := p.procs.any (!·.unreachableGenerics.isEmpty)) : ScalarInputs.ReadVisits :=
   let uses := readTable reader
   let growing := deferredIndex fun _ => p.unreachableGrowth
   let next := fun (name : String) (i : Nat) =>
@@ -172,54 +175,62 @@ def ScalarInputs.Reader.readVisits {p : Checked} (reader : ScalarInputs.Reader p
     | .always => true
     | .never => false
     | .unlessScalar k => !site.types[k]!.isScalar
-  let eligible := ScalarInputs.instanceInput (.ofChecked p)
-  let required := fun (site : ProcInstance) => (reader.context.val.find? site.name).elim [] fun q =>
+  let stored := StorageInputs.Arenas.ofChecked p
+  let eligible := ScalarInputs.instanceInput stored (!p.methods.isEmpty)
+  let owners := deferredIndex fun _ => StorageInputs.checked p (.forLoans p)
+  let ctx := reader.context.val
+  let choice := fun site => ctx.methods.get.read.choice site ProcedureBindings.fixedReceiver?
+  -- Ground calls select the same body independently of the caller.
+  -- Only open choices can require another owner specialization here.
+  let forward := fun ((name,i) : ScalarInputs.Formal) =>
+    (next name i).filterMap fun (site,j) =>
+      if site.types.all TypeGrowth.isGround then none else
+      let target := ((choice site).resolve site).toOption.getD site
+      some (target.name,j)
+  let needsBody := fun (name : String) (ty : Ty) (i : Nat) =>
+    !ty.owns || stored.contains ty ||
+    let scope := (ScalarInputs.Frontier.closure ctx forward (name,i)).1
+    !scope.all (StorageInputs.permits owners.get)
+  let required := fun (site : ProcInstance) => (ctx.find? site.name).elim [] fun q =>
     let bindings := q.decl.params.zip site.types
     q.decl.requiredReadOnly.filterMap fun i =>
       if eligible (q.decl.args[i]!.ty.subst bindings) then some (site,some i) else none
   let roots := fun (reads : List (ProcInstance × Nat)) => Id.run do
     let methods := p.methodReader reads.length
     let entries := reads.map demand ++ if hasUnreachable then prior.flatMap required else []
-    let called := Analysis.Reachable.reachableFromRoots entries fun (site,pos) => do
-      -- With no input position, visit a newly selected worker's own
-      -- read obligations and its reachable callees.
+    let callees := fun site => p.methodCallees site ctx.find? methods.select
+    let visit := fun (site,pos) => Id.run do
+      -- With no input position, visit the selected worker's own read
+      -- obligations and its executable callees.
       let some i := pos | do
-        if known.contains site then return []
-        let active := (p.methodCallees site reader.context.val.find? methods.select).toOption.getD []
-        return required site ++ active.map (·,none)
-      let typed := if hasUnreachable then reader.fixedForReads site growing else site.types.all TypeGrowth.isGround
-      unless typed do
-        match (methods.lookup site.name).map (·.choose site.types ProcedureBindings.fixedReceiver?) with
-        | some (MethodChoice.forward worker) => return [(worker,pos)]
-        | _ => return (next site.name i).map demand
-      unless hasUnreachable do return []
-      let .ok selected := methods.selectMethod site | return []
-      let some q := reader.context.val.find? selected.name | return []
-      let bindings := q.decl.params.zip selected.types
-      let deps := (next selected.name i).filterMap fun (child,j) =>
-        if growing.get.contains (selected.name,child) then none
+        if known.contains site then return ([],none)
+        let active := (callees site).toOption.getD []
+        return (required site ++ active.map (·,none),none)
+      let fixed := reader.fixedForReads site growing
+      let openDeps := if fixed && (hasUnreachable || site.types.all TypeGrowth.isGround) then [] else
+        match choice site with
+        | .forward worker => [(worker,pos)]
+        | _ => (next site.name i).map demand
+      unless fixed do return (openDeps,none)
+      let .ok target := methods.selectMethod site | return (openDeps,none)
+      let some q := ctx.find? target.name | return (openDeps,none)
+      let bindings := q.decl.params.zip target.types
+      let ty := q.decl.args[i]!.ty.subst bindings
+      let need := needed site i && needsBody target.name ty i
+      let root := if need && !site.types.isEmpty then some (site,target,ty.owns) else none
+      unless hasUnreachable do return (openDeps,root)
+      let deps := (next target.name i).filterMap fun ((child,j) : ProcInstance × Nat) =>
+        if growing.get.contains (target.name,child) then none
         else some (child.subst bindings,some j)
-      return if !known.contains selected && needed site i then (selected,none) :: deps else deps
-    let mut seen := known
-    let mut roots := []
-    for (site,pos) in called.toOption.getD [] do
-      let some i := pos | continue
-      if seen.contains site || site.types.isEmpty || !reader.fixedForReads site growing || !needed site i then continue
-      if let .ok target := methods.selectMethod site then
-        -- An unused template or an unreachable call can still lack a binding.
-        -- Only add an optional arena instance when its callees are available.
-        let q := (reader.context.val.find? target.name).get!
-        let ty := q.decl.args[i]!.ty.subst (q.decl.params.zip target.types)
-        if ty.owns && !(p.instanceReader.instancesFrom [target]).isOk then continue
-        seen := seen.insert site
-        roots := target :: roots
-    return roots.reverse
-  {check,roots}
-
-def ScalarInputs.Reader.instancesForReads {p : Checked} (reader : ScalarInputs.Reader p)
-    (reads : List (ProcInstance × Nat)) (prior : List ProcInstance := [])
-    (known := Std.HashSet.ofList prior) (hasUnreachable := p.procs.any (!·.unreachableGenerics.isEmpty)) :
-    List ProcInstance := (reader.readVisits prior known hasUnreachable).roots reads
+      return (if need && !known.contains target then (target,none) :: deps else deps,root)
+    let collect := fun (seen,roots) (_,request) => Id.run do
+      let some (site,target,owner) := request | return (seen,roots)
+      -- An optional owner instance can still lack a binding.
+      if seen.contains site || (owner && !(target.reachableFrom callees).isOk) then return (seen,roots)
+      return (seen.insert site,target :: roots)
+    let called := Analysis.Reachable.foldFromRoots entries visit (fun row => .ok row.1) collect (known,[])
+    return (called.toOption.map (·.value.2.reverse)).getD []
+  {check,needsBody,roots}
 
 private def requestedInstances (p : Checked) (earlier : Result (List ProcInstance)) : List ProcInstance := Id.run do
   let .ok prior := earlier | return []
@@ -242,8 +253,8 @@ private def requestedInstances (p : Checked) (earlier : Result (List ProcInstanc
     | _ => false) do return []
   let arena := p.arenaReads?
   let reads := p.procs.flatMap fun q =>
-    if !hasUnreachable && q.decl.params.isEmpty then [] else readDemands q arena
-  return reader.instancesForReads reads prior known.get hasUnreachable
+    if !hasUnreachable && q.decl.params.isEmpty then [] else readDemands q arena (!p.methods.isEmpty)
+  return (reader.readVisits prior known.get hasUnreachable).roots reads
 
 def Checked.ordinaryRoots (p : Checked) := p.procs.filterMap fun q =>
   if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none

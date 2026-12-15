@@ -357,18 +357,7 @@ end
         f.write('scalars={artifact="../scalars.vpkg"}\n[native]\ntrust=["scalars@1/lib.vive"]\n')
     # Both concrete workers forward a scalar only in an unused block.
     # Reading the second scalar would also require an invalid owner loan.
-    dormant = OWNER_LOAN + """proc bridge<T,U>(ctx:U) ok = err =
-  locals m:Maybe<T>
-  return ok
-unused:
-  inject m Empty
-  call inspect<T,U> m ctx -> clear clear
-clear:
-  case m Empty -> done clear
-done:
-  return ok
-end
-pub proc hold(ctx:word,other:word) ok = err =
+    dormant = OWNER_LOAN + DORMANT_BRIDGE + """pub proc hold(ctx:word,other:word) ok = err =
   call bridge<word,word> ctx ?
   call bridge<destinations<word>,word> other ?
   return ok
@@ -818,6 +807,65 @@ proc inspect<T,U>(read m:Maybe<T>,ctx:U) ok = err =
 end
 
 """
+DORMANT_BRIDGE = """proc bridge<T,U>(ctx:U) ok = err =
+  locals m:Maybe<T>
+  return ok
+unused:
+  inject m Empty
+  call inspect<T,U> m ctx -> clear clear
+clear:
+  case m Empty -> done clear
+done:
+  return ok
+end
+"""
+
+
+def plain_owners(work):
+    source = OWNER_LOAN + """pub record Token n:word
+method keep<P,T,U>(read m:Maybe<T>,ctx:U) ok = err =
+proc exact(read m:Maybe<word>,ctx:word) ok = err =
+  return ok
+end
+bind keep<Token,_,_> inspect
+bind keep<Token,word,word> exact
+""" + DORMANT_BRIDGE.replace("inspect<T,U>", "keep<Token,T,U>") + """pub proc via<T,U>(ctx:U) ok = err =
+  return ok
+unused:
+  call bridge<T,U> ctx ?
+  return ok
+end
+pub proc hold(ctx:Token) ok = err =
+  call via<destinations<word>,Token> ctx ?
+  return ok
+end
+"""
+    client = """import tokens as p
+pub proc watch<T>(read t:p.Token) ok = err =
+  call p.hold t ?
+  call p.via<word,p.Token> t ?
+  return ok
+end
+"""
+    # The chosen body preserves Token without checking the dormant loan of m.
+    verify, pin = loan_clients(work, "tokens", "hold", client, native=True)
+
+    def checks_inner():
+        api = [ROOT / "vive", "api", work / "tokens/lib.vive", "--entry", "via"]
+        site = json.loads(subprocess.check_output(api))["bindings"][0]["applications"][0]
+        return [{"input": 0}] in site["checkedBy"]
+
+    verify(source)
+    assert not checks_inner()
+    # An active call checks m once its enclosing worker is specialized.
+    verify(source.replace("  return ok\nunused:\n  inject", "  inject"), "requires edit")
+    assert checks_inner()
+    pin({"ownerReads": [{"position": 0, "withoutDestinations": []}], "requires": []})
+    verify(source)
+    changed = source.replace("  locals r:ref<Maybe<T>>", "  locals r:ref<Maybe<T>> tmp:U\n  move ctx tmp\n  move tmp ctx")
+    verify(changed, "hold.ownerReads no longer preserves input 0")
+
+
 POSITIONAL_LOAN = OWNER_LOAN.replace("ctx:U", "ctx:Maybe<U>") + """proc hidden<T,U,V>(read ctx:Maybe<U>,read carry:Maybe<V>) ok = err =
   locals m:Maybe<T>
   return ok
@@ -2475,6 +2523,6 @@ if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports,
         forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, positional_loans,
+        policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, plain_owners, positional_loans,
         export_promises, exposed_frame, review_shapes, nominal_promises, referenced_promises,
         template_promises, saved_template_dependencies)
