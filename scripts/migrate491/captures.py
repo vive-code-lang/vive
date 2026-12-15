@@ -2034,8 +2034,14 @@ def _private_names(files, declared, conflicts):
         for pos, w in src.trace("worker"):
             closures[w.site[0]].add(w.name)
             bound.append(((src, pos), (*w.site, w.name, False)))
-    private = {src: own for src in files.values()
-               if (own := private_workers(src, declared[src], closures[str(src.path)], conflicts[src]))}
+    private = {}
+    for src in files.values():
+        own = private_workers(src, declared[src], closures[str(src.path)], conflicts[src])
+        if own:
+            private[src] = own
+        if src.braced:
+            # Value bodies are rebuilt from the checked tree, including their calls.
+            src.value_workers = {name: alias for (name, closure), alias in own.items() if not closure}
     if not private:
         return private
     targets, local = {}, {}
@@ -2045,7 +2051,7 @@ def _private_names(files, declared, conflicts):
     reads = []
     for src in files.values():
         for pos, file, i, name, prefix in _signature_sites(src):
-            reads.append(((src, pos), (file, i, name, bool(prefix))))
+            reads.append(((src, pos), (src.locate(file), i, name, bool(prefix))))
     _bind_roles(targets, reads, "worker")
     _bind_roles(local, bound, "worker")
     # A supplied name can also select the type, e.g. sizeof<symbol>().

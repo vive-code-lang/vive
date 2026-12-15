@@ -92,6 +92,7 @@ class Module:
             self.parents[n] = parents
             if origin := f.get("template_instance"):
                 self.modes.setdefault(self.lexical(origin["declaration"]), modes)
+        self.value_workers = {}
         self.scalar_calls = {}
         self.needs_result = False
 
@@ -288,9 +289,10 @@ class Function:
                     args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
                 elif typ == "word" and self.expr_type(e["args"][pos]) in m.domains:
                     args[pos] = f"word({args[pos]})"
-            call = f"{name}({', '.join(args)})?"
+            call = f"{m.value_workers.get(key, name)}({', '.join(args)})?"
             return f"{result}({call})" if result in m.domains else call
         elif key in m.modes:
+            name = m.value_workers.get(key, name)
             suffix = "?"
         elif key in m.domains or name in self.binders or name == "Word":
             name = self.ty(name, checked=False)
@@ -672,7 +674,8 @@ class Function:
             result = reference(d["result"]) if d["result"] else f.get("result")
             if result is None or (d["exits"] and self.name not in self.module.value_bodies):
                 raise Review(f"preserve the exit mapping of {self.name}")
-            header = f"{visibility}fn {self.name}{types}{policy}({', '.join(params)})"
+            target = self.module.value_workers.get(self.name, self.name)
+            header = f"{visibility}fn {target}{types}{policy}({', '.join(params)})"
             if loan:
                 parent = f["parameters"][loan["parentInput"]][0]
                 cell, code = map(self.ty, f["result"]["Result"])
@@ -710,6 +713,8 @@ def prepare(src, arithmetic):
     report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
     module.names = {t.text for t in src.tokens}
+    module.value_workers = src.value_workers
+    module.names.update(module.value_workers.values())
     module.scalar_calls = src.scalar_calls
     if "valid" in module.scalar_calls.values():
         module.validator = fresh(module.names, "utf8_valid")
