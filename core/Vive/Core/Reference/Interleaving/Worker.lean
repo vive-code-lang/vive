@@ -341,23 +341,51 @@ private def update (p : Checked) (q : CheckedProc) (replies : Replies) (points :
       let prior := table.getD i.scope []
       if prior.contains (ok,i.row) then table else table.insert i.scope ((ok,i.row)::prior)
 
-/-- Discover a least fixed point of exits, starting with none. A self-call
-    can reuse its entry immediately. No continuation is assumed safe until
-    checking closure over every reachable return from that entry. -/
+/-- Repeated calls on distinct input loans can expose one new entry
+    per walk. Precompute leaf exits for the entry row. A caller can
+    use them only if its actual inputs and permissions match. -/
+private def prepare (p : Checked) (q : CheckedProc) (start : Point) (initial : Replies) : Replies := Id.run do
+  let .ok flow := q.graph.flow.get | return initial
+  -- Use the entry row in serial workers. A nested dispatch needs a
+  -- fresh partition at its gate and may fall outside this certificate.
+  if flow.calls.length ≤ initial.size || q.code.any (· matches .step .joinStart ..) then return initial
+  let mut fresh := tokens start.scope.input
+  for (k,_) in initial do
+    for i in tokens k.input do fresh := fresh.erase i
+  let mut table := initial
+  for h : pc in [:q.code.size] do
+    if fresh.isEmpty then break
+    let .step (.call name _ xs []) .. := q.code[pc] | continue
+    unless flow.live[pc]! && xs.any fresh.contains do continue
+    let some callee := body p name | continue
+    let f := callee.proc
+    unless f.graph.flow.get.toOption.any (·.calls.isEmpty) do continue
+    let k := start.child f name xs
+    for i in xs do fresh := fresh.erase i
+    let .ok points := Analysis.Reachable.reachableFromRoots [k.start f] (expand p q {}) | continue
+    table := update p q table points
+  return table
+
+/-- Check closure from the actual root, revisiting call sites as their
+    reachable returns become known. On refusal preserve discovery order
+    by resuming with the table from before precomputation. -/
 private def solve (p : Checked) (q : CheckedProc) (plain : q.decl.nativeLeaf.isSome = false)
-    (replies : Replies) :
+    (start : Point) (here : start = (Scope.root p q).start q)
+    (replies : Replies) (retry : Option Replies) :
     Option (Except Failure (Worker p q)) :=
-  match run : Analysis.Reachable.reachableFromRoots [(Scope.root p q).start q] (expand p q replies) with
-  | .error message => some (.error (Id.run do
-    let index :: names := message.splitOn " " | return ⟨q.decl.name,none,message⟩
-    let some pc := index.toNat? | return ⟨q.decl.name,none,message⟩
-    let n := String.intercalate " " names
-    let f := (p.findProc? n).getD q
-    return ⟨n,some pc,boundary f.code[pc]?⟩))
+  match run : Analysis.Reachable.reachableFromRoots [start] (expand p q replies) with
+  | .error message =>
+    if let some prior := retry then solve p q plain start here prior none
+    else some (.error (Id.run do
+      let index :: names := message.splitOn " " | return ⟨q.decl.name,none,message⟩
+      let some pc := index.toNat? | return ⟨q.decl.name,none,message⟩
+      let n := String.intercalate " " names
+      let f := (p.findProc? n).getD q
+      return ⟨n,some pc,boundary f.code[pc]?⟩))
   | .ok points =>
     if done : Complete p q replies points then
       have reached := Analysis.Reachable.reachableFromRoots_exact run
-      some (.ok ⟨plain,replies,points,(reached.2.1 _).mpr (.root (by simp)),done,by
+      some (.ok ⟨plain,replies,points,(reached.2.1 _).mpr (.root (by simp [here])),done,by
         intro i member
         obtain ⟨xs,hit,closed⟩ := reached.2.2 i member
         unfold expand at hit
@@ -366,12 +394,17 @@ private def solve (p : Checked) (q : CheckedProc) (plain : q.decl.nativeLeaf.isS
         | some proof =>
           simp only [checked,Option.elim_some,Except.ok.injEq] at hit
           exact ⟨xs,hit ▸ proof.property,closed⟩⟩)
-    else solve p q plain (update p q replies points)
+    else
+      let learned := update p q replies points
+      if replies.isEmpty then
+        let table := prepare p q start learned
+        solve p q plain start here table (if table.size == learned.size then none else some learned)
+      else solve p q plain start here learned retry
 partial_fixpoint
 
 def worker (p : Checked) (q : CheckedProc) : Except Failure (Worker p q) :=
   if plain : q.decl.nativeLeaf.isSome = false then
-    (solve p q plain {}).getD (.error ⟨q.decl.name,none,"worker analysis incomplete"⟩)
+    (solve p q plain _ rfl {} none).getD (.error ⟨q.decl.name,none,"worker analysis incomplete"⟩)
   else .error ⟨q.decl.name,none,"worker has no Reference body"⟩
 
 end Vive.Core.Reference.Interleaving
