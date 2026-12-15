@@ -200,7 +200,7 @@ writer. Start at a byte offset with `bits_le_begin(at)?`, then use
 32 bits. `bits_le_position(writer)?` reads the bit position.
 `if try invoke bits_le_finish(dst, writer, used)` consumes the writer
 on success and returns the end offset after padding with high zeros.
-On refusal, retry with enough room or call `bits_le_cancel(take writer)?`.
+On refusal, retry with enough room or call `bits_le_cancel(move writer)?`.
 Words written by earlier appends stay in the destination.
 
 ## Copy a byte window
