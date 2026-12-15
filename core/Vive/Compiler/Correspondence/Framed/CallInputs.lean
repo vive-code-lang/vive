@@ -705,7 +705,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         effect site "le" [d,a] .propagate
         mark site pass
     let separate := separate || !residents.isEmpty
-    if separate || (cuts?.isNone && actual.size ≥ 3 && original.any Surface.Frame.Sibling.namedCut) then
+    if separate || (cuts?.isNone && actual.size ≥ 2 && original.any Surface.Frame.Sibling.namedCut) then
       actual ← lend site fields actual residents original.toArray separate
     consumes held.reads.toList
     let mut owners := (owed.advance (← get).scope.rescue.closing).owners

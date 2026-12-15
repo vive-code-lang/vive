@@ -43,11 +43,19 @@ def Sibling.namedCut : Expr → Bool
   | .window _ _ (.name ..) _ | .unary _ (.window _ _ (.name ..) _) => true
   | _ => false
 
+@[inline] def Sibling.startsAtZero : Expr → Bool
+  | .window _ _ (.literal _ 0) _ | .unary _ (.window _ _ (.literal _ 0) _) => true
+  | _ => false
+
 /-- Literal cuts and unrelated places fit the ordinary frame call. -/
 @[specialize] def Sibling.maySplit (args : List α) (get : α → CallOperand) : CallOperand → Bool
-  | .window root (.name ..) _ => args.countP (fun a => match get a with
-      | .window src .. => src == root
-      | _ => false) ≥ 3
+  | .window root (.name ..) _ =>
+      let n := args.countP fun a => match get a with
+        | .window src .. => src == root
+        | _ => false
+      n ≥ 3 || (n == 2 && !args.any fun a => match get a with
+        | .window src (.literal _ 0) _ => src == root
+        | _ => false)
   | _ => false
 
 private def plain : Expr → Expr
@@ -94,54 +102,60 @@ private structure Partition where
   first : Nat
   cuts : List Cut
 
-/-- Follow each named cut to the next window. Keep the written roles
-    even if the caller distributes alternating windows to two workers. -/
-private def Sibling.partition? (values : List Expr) (loans : List Core.Ty) : Option Partition := do
-  let head :: _ :: _ :: _ := values | none
-  guard (values.any Sibling.namedCut)
-  let .window root site _ stop := plain head | none
-  let all := values.zip loans
-  let (_,edit) ← all.find? fun (e,ty) =>
-    ty.isExclusiveView && !(plain e matches .window _ _ _ (.literal _ 0))
-  guard (loans.all (·.acceptsCallArg edit))
-  let order := if suffix stop then all.zipIdx.reverse else all.zipIdx
-  -- A repeated label can give an empty window before the next cut.
-  let (empty,rest) := order.partition fun ((e,_),_) => match plain e with
-    | .window _ _ a n => (n matches .literal _ 0) || n.windowEnd?.any (same a)
-    | _ => false
+def Sibling.bounds? (value : Expr) : Option (Expr × Expr) :=
+  if let .window _ _ a n := plain value then some (a,n) else none
+
+/-- Follow equal endpoints in address order. Keep the written role of
+    each window, including empty windows at a repeated cut. -/
+def Sibling.sequence? (whole : Bool) (ranges : List (Expr × Expr)) : Option (List Nat) := do
+  let (first,stop) ← ranges.head?
+  let zero := Expr.literalAt first.site 0
+  let order := if suffix stop then ranges.zipIdx.reverse else ranges.zipIdx
+  let (empty,rest) := order.partition fun ((a,n),_) =>
+    (n matches .literal _ 0) || n.windowEnd?.any (same a)
   let mut pending := empty ++ rest
-  let mut cursor := Expr.literalAt site 0
-  let mut first := 0
-  let mut cuts : List Cut := []
-  let mut left := edit
-  let count := all.length
-  for j in [:count] do
-    let last := j+1 == count
-    let k ← pending.findIdx? fun ((e,_),_) => match plain e with
-      | .window _ _ a n => same cursor a && suffix n == last
-      | _ => false
-    let ((e,right),pos) ← pending[k]?
-    let .window _ _ a n := plain e | none
-    pending := pending.eraseIdx k
-    if j == 0 then first := pos
-    else cuts := ⟨cursor,left,right,pos⟩ :: cuts
-    -- A prefix can write if any window in it can.
-    if j == 0 || right.isExclusiveView then left := right
-    unless last do
-      cursor ← match a,n with
-        | _, .unary {text := "window end", ..} b => some b
-        | .literal _ 0, b => some b
-        | .literal _ i, .literal t k => some (.literal t (i+k))
-        | _, _ => none
-  -- Empty prefixes can already use the ordinary grant.
-  guard (!cuts.tail.all (·.point matches .literal _ 0))
-  return ⟨root,first,cuts⟩
+  let mut cursor := zero
+  if !whole && !ranges.any (same zero ·.1) then
+    let (lo,_) ← ranges.find? fun (lo,_) => !rest.any (fun ((a,n),_) => (after? a n).any (same lo))
+    cursor := lo
+  let mut positions := #[]
+  for _ in ranges do
+    let last := pending.tail.isEmpty
+    let i ← pending.findIdx? fun ((a,n),_) => same cursor a && (if last then !whole || suffix n else !suffix n)
+    let ((a,n),pos) ← pending[i]?
+    pending := pending.eraseIdx i
+    positions := positions.push pos
+    unless last do cursor ← after? a n
+  return positions.toList
 where
   suffix (e : Expr) := e.windowEnd?.getD e matches .name {text := "..", ..}
   same : Expr → Expr → Bool
     | .literal _ x, .literal _ y => x == y
     | .name x, .name y => x.text == y.text
     | _, _ => false
+  after? (a n : Expr) := n.windowEnd? <|> match a,n with
+    | .literal _ 0, b => some b
+    | .literal _ i, .literal t k => some (.literal t (i+k))
+    | _, .literal _ 0 => some a
+    | _, _ => none
+
+private def Sibling.partition? (values : List Expr) (loans : List Core.Ty) (whole := true) : Option Partition := do
+  guard (values.length ≥ (if whole then 3 else 2) && values.any Sibling.namedCut)
+  let .window root .. := plain values.head! | none
+  let (_,edit) ← (values.zip loans).find? fun (e,ty) =>
+    ty.isExclusiveView && !(plain e matches .window _ _ _ (.literal _ 0))
+  guard (loans.all (·.acceptsCallArg edit))
+  let ranges ← values.mapM bounds?
+  let first :: others ← sequence? whole ranges | none
+  let mut left := loans[first]!
+  let mut cuts : List Cut := []
+  for pos in others do
+    let right := loans[pos]!
+    cuts := ⟨ranges[pos]!.1,left,right,pos⟩ :: cuts
+    if right.isExclusiveView then left := right
+  -- Prefix pairs and empty prefixes already fit the ordinary grant.
+  guard (!(ranges[first]!.1 matches .literal _ 0) || !cuts.tail.all (·.point matches .literal _ 0))
+  return ⟨root,first,cuts⟩
 
 -- Publish each right child and split the remaining prefix.
 @[specialize] private def Partition.fold {m : Type → Type} [Monad m] (p : Partition)
@@ -162,12 +176,12 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
     (issue : List String → List String → m (List String)) : m (Option (List String)) := do
   let loans := loans group ty
   let split? : Option (Partition × Array Window) := do
-    guard (group.size ≥ 3)
+    guard (group.size > 2 || !group.any fun x => x.window?.any (·.start == "0"))
     let windows ← group.mapM (·.window?)
     let values := windows.toList.map Window.term
-    let plan ← partition? values loans
+    let plan ← partition? values loans false
     -- A writable prefix and readers sharing one cut already fit the ordinary call rule.
-    guard (plan.cuts.any fun c => c.right.isExclusiveView || windows[c.position]!.start != windows[plan.first]!.count)
+    guard (windows[plan.first]!.start != "0" || plan.cuts.any fun c => c.right.isExclusiveView || windows[c.position]!.start != windows[plan.first]!.count)
     return (plan,windows)
   let some (p,bounds) := split? | do
     unless required do return none
@@ -179,9 +193,9 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
     let ty := calls.spelling left
     let pair ← issue [ty,calls.spelling right] [s!"{parent}[0,{w.start}]",w.actual parent]
     let first := bounds[p.first]!
-    if last && first.count != w.start then
-      -- An intervening edit can change a named cut. The captured
-      -- prefix still has to fit before the next window.
+    if last && (first.start != "0" || first.count != w.start) then
+      -- Check the first captured interval inside the last prefix,
+      -- including any change to the shared cut between arguments.
       let own ← issue [ty] [first.actual pair.head!]
       return own ++ pair.tail
     return pair
@@ -197,18 +211,17 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
   let pending := slots.zipIdx.filterMap fun ((f,src),i) =>
     (window? i f).map fun w => (i,f,src,w)
   if pending.isEmpty then return places
-  let needed := if required then 2 else 3
   let mut groups : Std.HashMap String (Array (Nat × Source.Formal)) :=
     Std.HashMap.ofList (pending.map fun (_,_,src,_) => (src,#[]))
   for ((f,src),i) in slots.zipIdx do groups := groups.modify src (·.push (i,f))
   for (i,f,src,w) in pending do
     if let some members := groups[src]? then
       groups := groups.erase src
-      let group := if members.size < needed then #[] else
+      let group := if members.size < 2 then #[] else
         members.filterMap fun (j,arg) => do
           let ty ← (arg.type.bind calls.storageType?).filter Core.Ty.isWindow
           return Sibling.mk j ty (window? j arg)
-      if group.size ≥ needed && group.any (·.ty.isExclusiveView) then
+      if group.size ≥ 2 && group.any (·.ty.isExclusiveView) then
         let ty := (← typeOf src).bind calls.storageType?
         if let some children ← Sibling.grant calls group src ty required issue then
           for v in group, dst in children do places := places.set! v.position dst

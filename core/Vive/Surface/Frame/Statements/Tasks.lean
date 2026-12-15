@@ -6,10 +6,17 @@ import Vive.Surface.Frame.Expressions.Lower
 namespace Vive.Surface.Frame.Tasks
 open Expressions
 
+structure Window extends Sibling.Window where
+  name : String
+  root : String
+  edit? : Option String
+  deriving Inhabited
+
 structure Arm where
   target : String
   slots : List (Source.Formal × String)
   joined : Bool := false
+  windows : List Window := []
   deriving Inhabited
 
 def Arm.results (a : Arm) := a.slots.filter (!·.1.live)
@@ -63,13 +70,20 @@ private def job? (mode : String) : Compile (Option Job) := do
   return some ⟨names,call⟩
 
 /-- Give every argument a unique name in a combined worker frame. -/
-def Arm.worker (i : Nat) (target : String) (frame : List (Source.Formal × String)) : Arm :=
+def Arm.worker (i : Nat) (target : String) (frame : List (Source.Formal × String))
+    (ranges : Extents) : Arm := Id.run do
   let key := fun j : Nat => s!"p{i}_{j}"
-  let names := Std.HashMap.ofList (frame.mapIdx fun j (f,_) => (f.name, key j))
-  let slots := frame.mapIdx fun j (f,x) =>
-    let ty := f.type.map fun t => reanchor t (fun n => names.getD n n)
-    ({f with name := key j, type := ty},x)
-  ⟨target,slots,false⟩
+  let names := Thunk.mk fun _ => Std.HashMap.ofList (frame.mapIdx fun j (f,_) => (f.name,key j))
+  let mut slots := #[]
+  let mut windows := #[]
+  for (f,x) in frame do
+    let ty := f.type.map fun t => reanchor t (fun n => names.get.getD n n)
+    let dest := {f with name := key slots.size,type := ty}
+    let w := ranges[f.name]?
+    slots := slots.push (dest,w.elim x (·.actual x))
+    if let some v := w then
+      windows := windows.push ⟨v,dest.name,x,if f.mode == .edit then ty else none⟩
+  return ⟨target,slots.toList,false,windows.toList⟩
 
 /-- Pass the shared window captures through the ordinary call binder.
     Each worker gets private formal names in the combined physical frame. -/
@@ -79,8 +93,8 @@ private def prepareJobs (jobs : Array Job) : Compile (Array Arm) := do
   for job in jobs do
     let p ← evaluator.prepareCall job.call none (captures? := some cuts)
     cuts := p.captures
-    let (target,frame) ← p.workerFrame job.call.target
-    arms := arms.push (Arm.worker arms.size target frame)
+    let ((target,frame),windows) ← p.workerFrame job.call.target
+    arms := arms.push (Arm.worker arms.size target frame windows)
   return arms
 
 def denialFlag : Source.Formal :=
@@ -100,50 +114,53 @@ private def join (site : Site) (left right : Arm) (peer : Bool) : Compile Arm :=
     [gate,["right_only:"]] ++ peerFailure ++ [["both:"],["return","ok"],["left_only:"]] ++ drop left ++
     [["refused:"],["set","denied","0"],["return","err"],
      ["unstarted:"],["set","denied","1"],["return","err"]]
-  return ⟨target,slots,true⟩
-
-private structure Window where
-  name : String
-  root : String
-  first : String
-  width : String
-  edit? : Option String
-  deriving Inhabited
-
-private def window? (slot : Source.Formal × String) : Option Window := do
-  let [root,tail] := slot.2.splitOn "[" | none
-  let [first,width] := (tail.dropRight 1).splitOn "," | none
-  return ⟨slot.1.name,root,first,width,if slot.1.mode == .edit then slot.1.type else none⟩
+  return ⟨target,slots,true,right.windows ++ left.windows⟩
 
 /-- Core can split a dynamic prefix and suffix at one shared cut. To
     split more windows, lend a prefix up to the next cut, then split that
     prefix in the next frame. All window checks precede the first launch. -/
 private def splitPrefix (arm : Arm) (ty : String) (front next : List Window) (c : Window) :
     List (Source.Formal × String) × List String := Id.run do
-  let a := front.head!
   let b := next.head!
+  -- With no leading window, lend the first interval inside a prefix
+  -- ending at the next cut. No worker receives the skipped bytes.
+  let a := front.headD b
   let cut := b.name ++ "_cut"
   let word := fun n => ({name := n,type := some "word",live := true} : Source.Formal)
   let mut slots := #[]
   let mut inner := #[]
   for (f,x) in arm.slots do
+    if f.name == a.name then
+      slots := slots.push ({f with mode := .edit,type := some ty},s!"{a.root}[0,{c.start}]")
     if front.any (·.name == f.name) then
-      if f.name == a.name then
-        slots := slots.push ({f with mode := .edit,type := some ty},s!"{a.root}[0,{c.first}]")
       inner := inner.push s!"{a.name}[0,{cut}]"
     else if let some w := next.find? (·.name == f.name) then
       let width := w.name ++ "_width"
-      if w.name == b.name then slots := slots.push (word cut,b.first)
-      slots := slots.push (word width,w.width)
+      if w.name == b.name then slots := slots.push (word cut,b.start)
+      slots := slots.push (word width,w.count)
       inner := inner.push s!"{a.name}[{cut},{width}]"
     else
       slots := slots.push (f,x)
       inner := inner.push f.name
   return (slots.toList, (inner.push "denied").toList)
 
+/-- Readers at the same cut can have different lengths. A leading
+    prefix bounds their group when the endpoints do not form a chain. -/
+private def order? (ws : List Window) : Option (Array (List Window)) := do
+  let ws := if ws.head!.start == "0" then ws else ws.reverse
+  let cuts := (ws.splitBy fun a b => a.edit?.isNone && b.edit?.isNone && a.start == b.start).toArray
+  guard (cuts.size > 1)
+  let initial := cuts[0]!.head!.start == "0" && cuts[0]!.all (·.count == cuts[1]!.head!.start)
+  if initial && cuts.size ≤ 3 then return cuts
+  let ranges : Option (List (Expr × Expr)) := cuts.toList.mapM (fun g => Sibling.bounds? g.head!.term)
+  if let some order := ranges.bind (Sibling.sequence? false) then
+    return order.toArray.map (cuts[·]!)
+  guard initial
+  return cuts
+
 def splitWindows [Monad m] (arm : Arm)
     (wrap : List Source.Formal → String → List String → m String) : m Arm := do
-  let windows := arm.slots.filterMap window?
+  let windows := arm.windows
   let mut roots : Std.HashSet String := {}
   let mut result := arm
   for w in windows do
@@ -151,18 +168,15 @@ def splitWindows [Monad m] (arm : Arm)
     if roots.contains w.root then continue
     roots := roots.insert w.root
     let ws := windows.filter (·.root == w.root)
-    if ws.length < 3 || ws.all (fun r => r.first.toNat?.isSome && r.width.toNat?.isSome) then continue
-    let ws := if ws.head!.first == "0" then ws else ws.reverse
-    -- Readers starting at the same cut can overlap. Lend them together
-    -- and check each width against the next cut.
-    let cuts := (ws.splitBy fun a b => a.edit?.isNone && b.edit?.isNone && a.first == b.first).toArray
-    if cuts.size < 3 then continue
+    if ws.length < 2 || ws.all (fun r => r.start.toNat?.isSome && r.count.toNat?.isSome) then continue
+    let some cuts := order? ws | continue
+    let initial := cuts[0]!.head!.start == "0"
     let front := cuts[0]!
-    if front.head!.first != "0" || front.any (·.width != cuts[1]!.head!.first) then continue
-    for i in [1:cuts.size-1] do
-      let (slots,inner) := splitPrefix result ty front cuts[i]! cuts[i+1]!.head!
+    if initial && front.any (·.count != cuts[1]!.head!.start) then continue
+    for i in [initial.toNat:cuts.size-1] do
+      let (slots,inner) := splitPrefix result ty (if i == 0 then [] else front) cuts[i]! cuts[i+1]!.head!
       let target ← wrap (slots.map Prod.fst ++ [denialFlag]) result.target inner
-      result := ⟨target,slots,true⟩
+      result := ⟨target,slots,true,[]⟩
   return result
 
 /-- A scope lends repeated references and slices inside the arm. -/
@@ -222,7 +236,7 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
     let children := jobs.zip arms
     let initial : Arm ← match arms[jobs.size]? with
       | some arm => pure arm
-      | none => do pure ⟨← helper site [] [["return","ok"]],[],false⟩
+      | none => do pure ⟨← helper site [] [["return","ok"]],[],false,[]⟩
     let mut left := initial
     for (child,right) in children.reverse do
       left ← join child.call.target.toSite left right (front.isSome || left.joined)

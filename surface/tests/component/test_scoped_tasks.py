@@ -169,6 +169,22 @@ pub fn run():word !{spawn}
                                'fourth := spawn count(data[low..])')
         self.native(spill, [((0, 1, 2), '70000008 0 99 99')], '-DPARTITION')
 
+    def test_partial_partition_starts_at_the_written_end(self):
+        self.native((CASES / 'partial.vive').read_text(), [
+            ((0, 1, 2), 'LLJJ 70002038 1 0 11'),
+            ((2, 1, 2), 'LXJ 70000038 1 1 0'),
+            ((1, 3, 2), '70000008 0 99 99'),
+        ], '-DPARTITION')
+
+    def test_last_two_cuts_can_run_out_of_address_order(self):
+        source = (CASES / 'partition.vive').read_text()
+        source = source.replace('last := spawn paint(edit data[high..],3)?',
+                                'endPart := spawn paint(edit data[5..],4)?\n'
+                                '    last := spawn paint(edit data[high..5],3)?\n'
+                                '    await endPart')
+        self.native(source, [((0, 1, 3), 'LLLLJJJJ 71223348 1 0 122'),
+                             ((4, 1, 3), 'LLLXJJJ 71220048 1 1 0')], '-DPARTITION')
+
     def test_lone_child_transfers_a_mandatory_result(self):
         source = """mobile resource Handle serial:word
 fn issue(src:bytes):Handle

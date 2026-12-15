@@ -40,9 +40,14 @@ private def prepare (row : Phrase) (ordinal : Nat) (prior : Windows.Saved) :
   let (inputs,next) ← c.taskInputs given prior
   modify fun s => {s with scope.rescue.closing := inputs.untilEntry ++ s.scope.rescue.closing}
   let frame ← CallFrame.prepare site c.signature inputs.row none none declared
-  let cuts := inputs.inputs.map fun x => (x.formal,x.bounds?.getD x.actual)
-  let (target,slots) ← workerFrame site c.target.text frame.signature {frame with inputs := cuts}.row
-  return (keys,spawn,site,Arm.worker ordinal target slots,next)
+  let (target,slots) ← workerFrame site c.target.text frame.signature frame.row
+  let windows : List (String × Surface.Frame.Sibling.Window) := inputs.inputs.filterMap fun x => do
+    let grant ← x.grant?
+    guard grant.opened?.isNone
+    let (a,n) ← grant.bounds?
+    let (i,k) ← grant.extent?
+    return (x.formal,⟨i.saved,k.saved,.window (.name (site.token x.actual)) site a.expr n.expr⟩)
+  return (keys,spawn,site,Arm.worker ordinal target slots (Std.HashMap.ofList windows),next)
 
 private def create (site : Site) (entry : List Source.Formal) (body : List Command) : Read String := do
   let state ← get
@@ -66,7 +71,7 @@ private def gate (site : Site) (left child : Arm) (peer : Bool) : Read Arm := do
     [.label "ok",.finish true,.label "left"] ++ drop left ++
     [.label "neither",.effect "set" ["denied","0"] .next,.finish false,
      .label "denied",.effect "set" ["denied","1"] .next,.finish false]
-  return ⟨← create site (slots.map Prod.fst ++ [denialFlag]) body,slots,true⟩
+  return ⟨← create site (slots.map Prod.fst ++ [denialFlag]) body,slots,true,child.windows ++ left.windows⟩
 
 private def ticketType : Read String := do
   let ctx ← read
@@ -102,7 +107,7 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
     if children.isEmpty then throw "expected a child call"
     let start : Arm ← match foreground with
       | some (_,arm) => pure arm
-      | none => do pure ⟨← create site [] [.finish true],[],false⟩
+      | none => do pure ⟨← create site [] [.finish true],[],false,[]⟩
     let dispatch ← children.foldlM
       (fun left (_,origin,child) => gate origin left child (foreground.isSome || left.joined)) start
     let dispatch ← splitWindows dispatch fun entry target args =>

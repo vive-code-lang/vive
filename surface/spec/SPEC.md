@@ -7135,11 +7135,14 @@ lends two windows of `data` and one of `extra`. Evaluate the bounds of
 this grant in order and check them all before lending any window.
 On each parent, a pair with an exclusive member must be provably disjoint.
 
-An exclusive partition can cover one parent with three or more consecutive
-windows. Repeat the same name or integer literal at each cut. When those
-endpoints identify consecutive ranges, the windows can appear in any
-order. Surface can split the whole range and then each remaining prefix.
-The prefix needs write access only if one of its windows does. Thus
+An exclusive partition can lend two or more consecutive windows of one
+parent. Repeat the same name or integer literal at each cut. When those
+endpoints identify a chain, the windows can appear in any order. They
+can omit either end of the parent. For example, `mid tail := edit data[a..b], data[b..stop]`
+requires `0 ≤ a ≤ b ≤ stop ≤ data.len`. The first window must fit
+within the prefix ending at `b`.
+
+A temporary prefix needs write access only if one of its windows does. Thus
 `lo mid hi := data[..a], edit data[a..b], data[b..]` requires
 `0 ≤ a ≤ b ≤ data.len` and lends only the middle window for writing.
 No result becomes visible until every cut succeeds. The same rule
@@ -7834,7 +7837,9 @@ pub fn norm3(a b c:word):word !{spawn}
 <a id="s-task-002"></a>
 #### S-TASK-002 - Disjoint mutable byte windows
 
-Workers can edit disjoint windows of one mutable byte view. For a packed view, each cut counts complete cells in the declared layout. A worker may use a type alias for the view without changing the partition. For example, pass `edit data[..low]`, `edit data[low..high]` and `edit data[high..]` in ascending or descending address order. All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. An intervening edit ends that sharing. Empty windows are valid.
+Workers can edit disjoint windows of one mutable byte view. For a packed view, each cut counts complete cells in the declared layout. A worker may use a type alias for the view without changing the partition. When repeated names or integer literals connect consecutive windows, the calls can appear in any order. Children still launch in written order. The [partial partition](../tests/concurrency/scopes/partial.vive) launches a worker on `edit data[high..]` before one on `edit data[low..high]`. Neither receives the prefix before `low`.
+
+All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. An intervening edit ends that sharing. Empty windows are valid.
 
 Shared readers can overlap. Several workers can read the same prefix. After a cut, adjacent readers with the same start can have different lengths up to the next cut or the end of the view. The [packed reader example](../tests/concurrency/scopes/readers.vive) launches two pairs of readers and edits the remaining cells in the foreground.
 

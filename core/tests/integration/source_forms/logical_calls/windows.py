@@ -896,6 +896,26 @@ pub fn caller(edit data:mutbytes, start limit:{ty}):word
             assert list(data) == [4, 5, 2, 7]
             self.check_framed("sourceOwnership")
 
+    def test_partial_partition_checks_the_earlier_endpoint(self):
+        fn = self.export("""fn change(edit cut:word next:word):word
+  cut = next
+  return cut
+fn stamp(edit left:mutbytes, tag:word, edit right:mutbytes):word
+  left[0] = tag
+  right[0] = tag
+  return left.len +% right.len
+pub fn caller(edit data:mutbytes, start high next:word):word
+  cut := high
+  return stamp(edit data[start..cut], change(edit cut,next)?, edit data[cut..])?
+""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+        data = (c.c_uint8 * 6)()
+        assert observe(fn, data, 6, 1, 3, 4)[0] == 4
+        assert list(data) == [0, 4, 0, 0, 4, 0]
+        value = WORD(99)
+        assert not fn(data, 6, 1, 3, 2, c.byref(value), None, None)
+        assert value.value == 99 and list(data) == [0, 4, 0, 0, 4, 0]
+        self.check_framed("sourceOwnership")
+
     def test_returned_partition_keeps_the_original_byte_offsets(self):
         fn = self.export("""pub record Row repr C data:u8[8] derive copy forget
 fn split(edit rows:mutview<Row>, i a b:word) -> lo mid hi:mutbytes<u16be>

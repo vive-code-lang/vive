@@ -495,7 +495,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   -- Open caller windows here. Resident labels denote places in the
   -- editor and can coincide with unrelated names in the caller.
   let separate := separate || !residents.rows.isEmpty
-  if (separate && !windows.isEmpty) || (captures?.isNone && windows.size ≥ 3 && args.any Sibling.namedCut) then
+  if (separate && !windows.isEmpty) || (captures?.isNone && windows.size ≥ 2 &&
+        (windows.size > 2 || !args.any Sibling.startsAtZero) && args.any Sibling.namedCut) then
     let fields := if residents.rows.isEmpty then callee.inputs else
       callee.inputs.filter fun f => !residents.rows.any (fun r => (r.paths.lookup f.name).isSome)
     let slots := fields.map fun f => (f,names.get! f.name)
@@ -653,14 +654,15 @@ def PreparedCall.branch (p : PreparedCall) (t : Token) (yes no : String) : Compi
   let active ← p.openPositions t.toSite
   branchInputs t.toSite enclosed (fun a b => active.enter t (.branch a b)) yes no
 
-def PreparedCall.workerFrame (p : PreparedCall) (t : Token) (deferWindows := false) : Compile WorkerFrame := do
+def PreparedCall.workerFrame (p : PreparedCall) (t : Token) : Compile (WorkerFrame × Extents) := do
   unless p.residents.isEmpty do
     problem t "pass an incoming view to a parallel worker"
-  let args := frameArguments p.callee.frame.formals (·.name) p.names (if deferWindows then {} else p.windows)
-  Frame.workerFrame t.toSite t.text p.callee args
+  let args := p.callee.frame.formals.map (fun f => p.names.get! f.name)
+  return (← Frame.workerFrame t.toSite t.text p.callee args, p.windows)
 
 def PreparedCall.worker (p : PreparedCall) (t : Token) : Compile WorkerOperands := do
-  return .declared (← p.workerFrame t true) p.windows
+  let (slots,windows) ← p.workerFrame t
+  return .declared slots windows
 
 def workerReader (site : Site) (src ty : String) (open? : Option String) : Compile String := do
   let dst ← freshSlot ty

@@ -2915,7 +2915,7 @@ The [task library](../std/sync.md) consumes two jobs on launch and returns their
 
 #### Lowering scoped work from Surface
 
-Surface [S-TASK-001](../../surface/spec/SPEC.md#s-task-001) prepares the typed arguments of a group, then calls a private dispatcher. [S-TASK-002](../../surface/spec/SPEC.md#s-task-002) uses checked prefix splits to admit adjacent mutable byte windows before the first launch. Repeated readers of a span or typed slice receive separate loans.
+Surface [S-TASK-001](../../surface/spec/SPEC.md#s-task-001) prepares the typed arguments of a group, then calls a private dispatcher. [S-TASK-002](../../surface/spec/SPEC.md#s-task-002) uses checked prefix splits to admit adjacent mutable byte windows before the first launch. If the first interval starts inside the parent, a dispatcher checks its captured offset and length within the prefix ending at the next cut. These splits keep the original worker roles and launch order. Repeated readers of a span or typed slice receive separate loans.
 
 Each binary gate runs its child in the right arm. The left arm starts the remaining children and finally runs the optional foreground. On success the dispatcher returns the result places. Without a foreground, the innermost left arm only returns success. A lone child can therefore return a mandatory result. On refusal the dispatcher drops any completed peer results and distinguishes failure to start from worker refusal. A worker refusal overrides a nested launch denial. The five continuations, thread safety and custody checks apply to each gate. All started workers have joined before either parent continuation runs.
 
