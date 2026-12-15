@@ -165,6 +165,9 @@ method. In a project this includes private procedures visible in the
 current file. Signature help shows the receiver and highlights the
 parameter for `step`. In `if try`, it also tracks destinations after
 omitted inputs. **Find All References** includes calls through the receiver.
+If the method returns a record, type `meters[i].read(step)?.` to see its
+fields. In `(meters[i].read(step)?).total`, **Go to Definition** on
+`total` opens the field of the selected method’s result.
 
 ## Typed holes
 

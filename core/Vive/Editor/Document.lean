@@ -117,6 +117,7 @@ def Document.nameAt (d : Document) (t : Token) (part := t.unquoted.text) (row :=
   let (name,j) := pathName row n part
   (name,d.start (if j == n then t else row[j]!))
 
+open Surface.Frame.Logical in
 /-- A parenthesized value can itself receive a selector. -/
 def receiverStart? (row : Array Token) (stop : Nat) : Option Nat := do
   let mut depth := 0
@@ -126,9 +127,11 @@ def receiverStart? (row : Array Token) (stop : Nat) : Option Nat := do
     if text == ")" || text == "]" then depth := depth + 1
     else if depth > 0 then
       if text == "(" || text == "[" then depth := depth - 1
-      if depth == 0 && text == "(" &&
-          (j == 0 || !nameToken row[j-1]! && !(row[j-1]!.text matches ">" | ">>")) then
-        return j
+      if depth == 0 && text == "(" then
+        if j == 0 then return j
+        let prev := row[j-1]!
+        if !nameToken prev && !(prev.text matches ">" | ">>") then return j
+        if Calls.reserved.contains prev.text && (j == 1 || Calls.inlineStart row 0 stop == j-1) then return j
     else if text != "?" && text != "." then
       guard (nameToken row[j]!)
       if j > 0 && row[j-1]!.text == "." then continue

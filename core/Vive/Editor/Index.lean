@@ -235,11 +235,15 @@ def Callee.frame? (c : Callee) (calls : Surface.Frame.Callables) :=
   i.locals[name]?.bind fun bs =>
     (bs.find? (fun b => b.symbol.kind == kind && contains b.scope p)).map (·.symbol)
 
-/-- A namespace abbreviation uses its full declaration key. Imported
-    procedures use the caller's spelling for signature lookup. -/
+/-- A selected receiver keeps the caller's import alias. A namespace
+    abbreviation keeps its full declaration key. -/
+@[inline] def Index.localCallee (i : Index) (name : String) (s : Symbol) (generated := true) : Callee :=
+  let receiver := generated && name.contains '.' && !i.globals.contains name
+  {key := if receiver then s.name else s.target, symbol := s, receiver}
+
 @[inline] def Index.authoredCall? (i : Index) (p : Position) (name : String) : Option Callee :=
   let local_ := i.localKind? .function p name <|> (i.familyAt p)[name]?
-  local_.map (fun s => {key := s.target, symbol := s}) <|>
+  local_.map (fun s => i.localCallee name s) <|>
     ((i.globals[name]?).filter (·.kind == .function)).map fun s => {key := name, symbol := s}
 
 def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
@@ -359,14 +363,17 @@ private def Document.receiver? (doc : Document) (dot : Position) : Option Surfac
   let row := doc.row (dot.line + 1)
   doc.receiverSlice? row j stop
 
-private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr → Option Core.Ty
+private def Index.declared? (i : Index) (doc : Document) (names : SymbolLookup) : Surface.Expr → Option Core.Ty
   | .name t => do
     let s ← names t.text
     guard (s.kind == .variable)
     s.placeType? <|> i.calls.storageType? s.typeName
-  | .propagate _ e => i.declared? names e
+  | .propagate _ e => i.declared? doc names e
   | .call t _ => do
-    let some c := (names t.unquoted.text).bind (·.lexical?) <|> (i.calls.lookup t.text).toOption.join | none
+    let site := t.selectorSite
+    let member ← (doc.row site.line).find? (·.column == site.column)
+    let callee ← i.resolveCall? member (doc.nameAt member).1
+    let c ← callee.frame? i.calls
     let [result] := c.successResults | none
     guard c.typeParams.isEmpty
     i.calls.storageType? (← result.type)
@@ -385,7 +392,7 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
     return fun key => names key <|>
       if key == name && !name.contains '.' then i.fieldSite? doc key start else none
   let some e := doc.receiver? start | return names
-  let declared := i.declared? names
+  let declared := i.declared? doc names
   let view := Id.run (i.calls.byteReceiver? (fun v => pure (declared v)) e)
   let some ty := view.map Prod.snd <|> declared e | return names
   return fun key => names key <|>

@@ -133,12 +133,12 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let generated := checked.templates.get.contains site.callee.line
   let bound : Option Callee := do
     guard (generated || i.error.isSome)
-    let receiver := generated && site.name.contains '.' && !checked.globals.contains site.name
     let word ← i.doc.wordIn? (i.doc.span (site.callee,site.callee))
     let s ← checked.localKind? .function (i.doc.start word) (i.doc.nameAt word).1
-    guard (receiver || s.lexical?.isSome || (generated && !checked.families.isEmpty))
-    guard (receiver || s.location.any (·.uri == i.doc.uri))
-    return {key := if receiver then s.name else s.target, symbol := s, receiver}
+    let call := checked.localCallee site.name s generated
+    guard (call.receiver || s.lexical?.isSome || (generated && !checked.families.isEmpty))
+    guard (call.receiver || s.location.any (·.uri == i.doc.uri))
+    return call
   let callee ← bound <|> i.resolveCall? site.callee site.name <|> previous.bind (·.resolveCall? site.callee site.name)
   let mut s := callee.symbol
   let mut active := site.argument
