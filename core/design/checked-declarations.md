@@ -697,7 +697,7 @@ For [`row_cells`](../tests/integration/ambient_f32/rows.vive),
 `renderedViews` remains `unsupported` because the ambient operations
 need permission. `grantedViews` is `conditional` for this worker.
 To emit it, keep the same pass settings and use
-`--trust-foreign-module` for each path in `requiredGrants`.
+`--trust-foreign-module core/std/ambient_f32.vive`.
 
 For `view<u8>` and `mutview<u8>`, the public wrapper checks a byte
 range. In the [typed octet example](../tests/integration/source_forms/logical_calls/windows.py),
@@ -2386,6 +2386,10 @@ the listed assumptions about the provider. `renderedExport.status` is
 declaring `vive_probe_words`. `grantedExport.status` is `conditional`.
 Read `grantedExport.requiredGrants` to see which module the host would
 have to trust. The coverage query leaves that decision to the host.
+For either granted report, a plain path in `requiredGrants` takes
+`--trust-foreign-module FILE`. Use `--trust-asm-module FILE` for
+`asm:FILE` and `--trust-region-module FILE` for `region:FILE`.
+A single file can require more than one kind of grant.
 
 Lean readers can call `Coverage.publicReports` in
 `Vive.Compiler.Coverage.Granted` for both `grantedExport` and
