@@ -142,6 +142,9 @@ using the parent's `.stride` where that conversion can overflow.
 Overflow takes the enclosing failure path and skips later arguments.
 If both conversions succeed, a window beyond the parent's extent
 still takes the call's local refusal path after all arguments run.
+Under [`if !try`](../tests/migration/call_loop.vive491), a short window
+enters the first arm without transferring the caller's resource. If the
+worker runs and returns the resource on refusal, that same arm sees its edits.
 
 A draft frame call could read a saved window coordinate from a shadowing
 local. Calls could also take a packed window's stride from that local.

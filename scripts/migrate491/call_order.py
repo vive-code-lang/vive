@@ -380,22 +380,36 @@ def _stage(src, offset, suffix, plans, names, frame, choices):
 
     stop = src.offset(line) + len(src.text[start:].split("\n", 1)[0])
     either = prefix in ("", "invoke") and suffix and suffix[0].text == "either"
+
+    def indentation(at):
+        child = src.tokens[src.index_at(at)]
+        return re.match(r"[ \t]*", src.text[src.offset(child.line):child.start]).group()
+
+    def unavailable(at, inline=False):
+        # The extent test and the worker both enter the same refusal arm.
+        label = fresh(names, "unavailable")
+        if frame:
+            label = frame.label(src, offset, label, names)
+        if inline:
+            inner = margin + "  "
+            end = start + len(src.text[start:at].rstrip())
+            src.replace(end, at, f"\n{inner}{label}:\n{inner}")
+        else:
+            src.replace(at, at, f"\n{indentation(at)}{label}:")
+        return label
+
     handler = None
     loop = not suffix and prefix.split() in (["while", "try"], ["while", "try", "invoke"])
     if loop:
-        child = next(row for row in source_lines(src.text[stop:]) if row.partition("#")[0].strip())
-        pad = re.match(r"[ \t]*", child).group()[len(margin):]
+        pad = indentation(stop)[len(margin):]
+    elif checks and prefix in ("if !try", "if !try invoke"):
+        handler = unavailable(suffix[0].start, inline=True) if suffix else unavailable(stop)
     elif checks and (prefix in ("if try", "if try invoke") or either):
         for row in source_lines(src.text[stop:]):
             code = row.partition("#")[0].rstrip()
             if code and not row.startswith(margin + " "):
                 if code == margin + "else":
-                    # Enter the same refusal arm before or after the call.
-                    handler = fresh(names, "unavailable")
-                    if frame:
-                        handler = frame.label(src, offset, handler, names)
-                    end = stop + len(row.rstrip("\n"))
-                    src.replace(end, end, "\n" + margin + "  " + handler + ":")
+                    handler = unavailable(stop + len(row.rstrip("\n")))
                 elif code.startswith(margin + "else "):
                     raise ValueError("send a failed selection to this test's else arm")
                 break
