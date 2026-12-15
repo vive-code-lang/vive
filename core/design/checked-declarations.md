@@ -666,6 +666,13 @@ assuming byte offsets. The proof covers the destination bytes and the
 writer returned on refusal. In-place member edits and public wrappers
 that pass a resource require separate evidence.
 
+For an immutable input slice in its own protected allocation, the object
+reader checks that the C descriptor length is the logical element count.
+This covers the [word-byte window](../std/word_byte_window.vive) constructor
+and the worker and public wrapper for
+[`offset_progression`](../std/strided_range.vive). A returned sub-slice
+needs separate evidence of its backing allocation and offset.
+
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`
 follows the full byte view and the cut in sample units. When the bytes

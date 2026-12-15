@@ -139,7 +139,7 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String)
     if (outside l.graph).isSome then
       if let some report := providerAdapter? graph l root product then return report
       if let some report := viewWorker? graph l root types product then return report
-      if let some report := renderedByteWorker? graph l root product then return report
+      if let some report := renderedDescriptorWorker? graph l root product then return report
       return unsupported graph root pc why
   let code := product.get
   if let some paired := variants? graph l root code then return paired

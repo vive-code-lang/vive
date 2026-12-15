@@ -179,12 +179,14 @@ private def plainWorker? (g : Checked) (l : Native.Lowering) (root : String)
   let cert ← (Rendered.ObjectWorkers.inspect g l root unit).toOption
   return workerReport cert .plain
 
-/-- Try the object reader on a plain byte worker outside the view reader's
-    vocabulary, including bounded scalars and partial edits. -/
-def renderedByteWorker? (g : Checked) (l : Native.Lowering) (root : String)
+/-- Plain byte workers and immutable slice inputs can use the object
+    reader. A new slice result needs its own allocation and offset proof. -/
+def renderedDescriptorWorker? (g : Checked) (l : Native.Lowering) (root : String)
     (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
   let q ← g.findProc? root
-  guard (q.decl.args.any (·.ty.isByteView) && !(objectWork g q))
+  let eligible := q.decl.args.any (·.ty.isByteView) ||
+    (hasSlice q && q.decl.args.all (fun s => s.live || !(s.ty matches .slice ..)))
+  guard (eligible && !(objectWork g q))
   let code ← product.get.toOption
   guard (!C.Preprocessor.Projection.sensitive code.unit)
   plainWorker? g l root code.unit

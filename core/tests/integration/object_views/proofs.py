@@ -173,7 +173,9 @@ if __name__ == '__main__':
     prove(SOURCE, 'replace_reading', 'renderedWorker', 'renderedExport')
     for name in ('bits_le_append', 'bits_le_finish'):
         prove(CORE / 'std/bit_packer.vive', name, 'renderedWorker')
-    prove(CORE / 'std/word_byte_window.vive', 'word_byte_window_get', 'renderedWorker')
+    for name in ('word_byte_window', 'word_byte_window_get'):
+        prove(CORE / 'std/word_byte_window.vive', name, 'renderedWorker')
+    prove(CORE / 'std/strided_range.vive', 'offset_progression', 'renderedWorker', 'renderedExport')
     conditions = CORE.parent / 'surface/tests/control-flow/direct-conditions/typed.vive'
     prove(conditions, 'partial', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'copy_entry', 'renderedObjects', 'renderedDestruction')

@@ -171,7 +171,7 @@ def Scope.destination (s : Scope) (i : Nat) (layout : ByteLayout) :=
   else s.address i
 
 def Scope.len (s : Scope) (a : Nat) (e : Expr) :=
-  (s.kind a).descriptor ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
+  (s.kind a matches .view .. | .external ..) ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
 
 instance : Decidable (Scope.len s a x) := by unfold Scope.len; infer_instance
 

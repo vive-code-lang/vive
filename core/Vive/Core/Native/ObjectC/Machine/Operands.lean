@@ -80,15 +80,19 @@ theorem Store.arg (st : Match ctx bases m slots c) (slot : readArg slots a = .ok
 theorem Store.length (st : Match ctx bases m slots c) (slot : readLength slots i = .ok n_)
     (expr : ctx.len i t) : Eval ctx c t .u64 n_.toUInt64.toNat := by
   obtain ⟨_,live,eq⟩ := Result.bind_ok slot
-  obtain ⟨_,pos,val⟩ := st.live (Scope.visible (fun eq => by have := expr.1; simp [eq,Kind.descriptor] at this)) live
+  obtain ⟨_,pos,val⟩ := st.live (Scope.visible (fun eq => by have := expr.1; simp [eq] at this)) live
   have valid := expr.1
   generalize ctx.kind i = k at val valid
+  obtain ⟨p,home,rfl⟩ := Option.map_eq_some'.mp expr.2
   cases val with
-  | words | number | packed | loan | slice | empty | external | «section» | sectionEmpty | element | incoming => contradiction
   | view ok =>
     cases eq
-    obtain ⟨p,home,rfl⟩ := Option.map_eq_some'.mp expr.2
     simp [Eval,Expr.eval,C.Objects.Machine.lookup,C.Objects.Machine.descriptor,location home pos,logical]
+  | @external d _ _ xs _ _ _ len _ =>
+    cases eq
+    simp [Eval,Expr.eval,C.Objects.Machine.lookup,C.Objects.Machine.descriptor,location home pos,
+      ←show xs.size = xs.stop-xs.start from rfl,←len]
+  | _ => contradiction
 
 theorem Store.set (st : Match ctx bases m slots c) (home : ctx.home i = some p) (item : Datum) :
     C.Objects.Machine.set ctx.vars c p item = some (c.set! i (some item)) := by
