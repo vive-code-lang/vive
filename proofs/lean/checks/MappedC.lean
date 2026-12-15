@@ -472,6 +472,26 @@ run_cmd
 
 open Vive.C.Mapped.Body in
 run_cmd
+  let input ← IO.ofExcept (Vive.Compiler.fromSource "pub host Row key:word
+pub fn lookup(rows:Row[], first stop key:word) -> found:word
+  for i in first..stop
+    if rows[i].key == key return i
+  return stop")
+  let req : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
+  let cert ← IO.ofExcept (Vive.Compiler.Rendered.Host.Profile.read input "lookup" req (req.emit input "lookup"))
+  let hot := cert.hot.artifact
+  let defs := parseUnit hot.product.unit.definitions
+  let cells := [Datum.sequence ⟨4096,5⟩,.word 4,.word 2,.word 0]
+  let .returned true result := Vive.C.Mapped.Body.run backing defs 16
+    (start defs hot.result.image.wrapper.call.target (cells[·]?)) | throwError "empty lookup failed"
+  unless result 4 == some (.word 2) do throwError "lookup started past the stop"
+  let bad := hot.product.unit.definitions.map (·.replace "a2 <= (*a0).len" "a1 <= (*a0).len")
+  let inv := Vive.Core.Native.MappedC.Bodies.inventory hot.graph hot.binding bad
+  if (Vive.Core.Native.MappedC.Bodies.attach inv "lookup" hot.result.image.wrapper).isOk then
+    throwError "accepted a capacity check against the starting cursor"
+
+open Vive.C.Mapped.Body in
+run_cmd
   let name := "sum_pairs"
   let files ← Vive.Source.load (dir ++ "/hosts.vive")
   let cert ← IO.ofExcept (Host.Profile.verifyFiles files name)

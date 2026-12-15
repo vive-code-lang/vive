@@ -20,15 +20,13 @@ structure Cursor where
 def Cursor.active (c : Cursor) := c.i < c.limit
 def Cursor.next (c : Cursor) := {c with lap := c.lap+1, i := c.i+1}
 
-structure Balance (c : Cursor) : Prop where
-  range : c.i.toNat ≤ c.limit.toNat
-  order : c.lap.toNat ≤ c.laps.toNat
-  distance : c.laps.toNat-c.lap.toNat = c.limit.toNat-c.i.toNat
+/-- Natural subtraction gives zero remaining iterations even past the stop. -/
+def Balance (c : Cursor) := c.laps.toNat-c.lap.toNat = c.limit.toNat-c.i.toNat
 
 variable {ctx : Cursor} {s : Cells} {vs : Vars} {forms : Forms} {r : Region}
 
 theorem Balance.same (h : Balance ctx) : ctx.lap < ctx.laps ↔ ctx.i < ctx.limit := by
-  obtain ⟨_,_,_⟩ := h
+  unfold Balance at h
   simp only [UInt64.lt_iff_toNat_lt]
   omega
 
@@ -38,8 +36,9 @@ theorem Balance.next (h : Balance ctx) (active : ctx.active) : Balance ctx.next 
   have := ctx.laps.toNat_lt
   change ctx.i.toNat < ctx.limit.toNat at active
   change ctx.lap.toNat < ctx.laps.toNat at seq
-  obtain ⟨_,_,_⟩ := h
-  constructor <;> simp [Cursor.next,UInt64.toNat_add] <;> omega
+  unfold Balance at h ⊢
+  simp [Cursor.next,UInt64.toNat_add]
+  omega
 
 def Base (g : Gate) (c : Cursor) (s : Cells) :=
   s g.limit = some (.word c.limit) ∧ s g.view = some (.sequence c.view) ∧ c.limit ≤ c.view.count / g.scale

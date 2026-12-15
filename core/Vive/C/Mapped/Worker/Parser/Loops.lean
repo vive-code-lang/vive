@@ -17,27 +17,40 @@ private def label (vs : Vars) (ts : Tokens) : Option ((String × Block) × Token
   let (b,ts) ← block vs ts
   return ((key,b),ts)
 
+private def fit (vs : Vars) (counter : Nat) (minimum : UInt64) (hi size width : Scalar.Expr) : Option Gate := do
+  let .reg limit ← operand vs hi | none
+  let .lit scale ← operand vs width | none
+  return ⟨counter,limit,minimum,← extent vs size,scale⟩
+
 private def gate (vs : Vars) (local_ : String) (g : Scalar.Ordered.Guard) : Option Gate := do
   let ⟨[],.inline hi lo,[.binary .ge laps min_,.binary .le bound (.binary .div size width)]⟩ := g | none
   guard (decide (hi = bound ∧ laps = .load (.outer (.name local_))))
   let .reg counter ← operand vs lo | none
-  let .reg limit ← operand vs hi | none
   let .lit minimum ← operand vs min_ | none
-  let .lit scale ← operand vs width | none
-  return ⟨counter,limit,minimum,← extent vs size,scale⟩
+  fit vs counter minimum hi size width
 
 private def fallback (vs : Vars) (ts : Tokens) : Option Branch := do
   let ((_,.branch test yes no),_) ← label vs ts | none
   return ⟨test,yes,no⟩
 
-private def simple (vs : Vars) (entry : String) (ts : Tokens) : Option (Labels × Tokens) := do
-  let (g,.symbol "{" :: ts) ← Scalar.Ordered.Guard.parse ts | none
+private def simple (vs : Vars) (entry : String) (ts : Tokens) (accept : Test → Option Gate) :
+    Option (Labels × Tokens) := do
   let (first,ts) ← Scalar.Parser.jump ts
   let (body,.symbol "}" :: .symbol "}" :: rest) := Scalar.TokenReader.many (label vs) ts | none
   let some (.branch test yes no) := body.lookup first | none
-  let loop : Region := ⟨← gate vs "laps" g,none,← fallback vs rest,⟨test,yes,no⟩⟩
+  let loop : Region := ⟨← accept test,none,← fallback vs rest,⟨test,yes,no⟩⟩
   let entries := body.map fun (key,b) => (key,if key == first then Block.ordered loop false else b)
   return ((entry,.ordered loop true)::entries,rest)
+
+/-- A capacity-only dispatch gets its cursor from the selected comparison.
+    Its threshold is zero even when the cursor starts past the limit. -/
+private def direct (vs : Vars) (entry : String) (ts : Tokens) : Option (Labels × Tokens) := do
+  let .symbol "{" :: .name "if" :: .symbol "(" :: ts := ts | none
+  let (.binary .le hi (.binary .div size width),.symbol ")" :: .symbol "{" :: body) ←
+    Scalar.Parser.expression {} ts | none
+  simple vs entry body fun test => do
+    let .cmp .lt (.reg counter) _ := test | none
+    fit vs counter 0 hi size width
 
 private def automatic (vs : Vars) (first : Nat) (xs : List Scalar.Variable) : Option Vars :=
   xs.zipIdx.mapM fun (v,i) => do
@@ -75,8 +88,10 @@ private def portion (r : Thunk Resources.Registry) (vs : Vars) (first : Nat) (ts
     guard (Scalar.Lexer.identifier entry)
     if let some head := Scalar.Ordered.preamble body then
       guard (vs.all fun v => v.name != "laps" && v.name != "lap")
-      if let some (code,rest) := simple vs entry head then return ([],code,rest)
+      if let some (g,.symbol "{" :: tail) := Scalar.Ordered.Guard.parse head then
+        if let some (code,rest) := simple vs entry tail (fun _ => gate vs "laps" g) then return ([],code,rest)
       return ← counted vs first entry body
+    if let some (code,rest) := direct vs entry body then return ([],code,rest)
     let (one,ts) ← block vs body
     return ([],[(entry,resolve r vs body one)],ts)
   -- A proved branch may leave its original body without a label. Parse

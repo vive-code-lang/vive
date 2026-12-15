@@ -40,8 +40,7 @@ def initialized (g : Gate) (row : Row) :=
 instance : Decidable (initialized g row) := by unfold initialized; infer_instance
 
 def Legal (vs : Vars) (row : Row) (r : Region) (forms : Forms) :=
-  r.gate.minimum ≠ 0 ∧ r.gate.scale ≠ 0 ∧
-  r.slow.test = slowTest r.gate ∧ r.fast.test = fastTest r ∧
+  r.gate.scale ≠ 0 ∧ r.slow.test = slowTest r.gate ∧ r.fast.test = fastTest r ∧
   initialized r.gate row ∧ disjoint (row.map Prod.fst) (Vive.C.Mapped.Body.destinations r.iteration) ∧
   seed vs r = some forms ∧ (r.gate.counter,.coordinate) ∈ forms ∧ privateCells r forms
 instance : Decidable (Legal vs row r forms) := by unfold Legal; infer_instance

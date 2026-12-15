@@ -29,7 +29,7 @@ private theorem hot (eq : r.execute entry space s vs .specified = r.fast.run spa
     Realizes space vs m s (.ordered r entry) (head r.slow) pre := by
   intro pt done
   obtain ⟨lhs,rhs⟩ := tests (space := space) legal ready
-  obtain ⟨_,_,_,_,_,_,start,_,_⟩ := legal
+  obtain ⟨_,_,_,_,_,start,_,_⟩ := legal
   by_cases yes : ctx.i < ctx.limit
   · have actual : (Block.ordered r entry).execute space s vs = some ⟨r.fast.yes,pre⟩ := by
       simp [Block.execute,eq,Branch.run,rhs,yes]

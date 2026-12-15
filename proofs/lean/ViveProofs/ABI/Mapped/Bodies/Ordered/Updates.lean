@@ -51,7 +51,7 @@ theorem seed_known (at_ : s r.gate.counter = some (.word ctx.i)) (zero : ctx.lap
     (plan : Legal vs row r forms) :
     ∃ after_, Body.seed .specified vs s ctx.laps r.iteration = some after_ ∧
       Clock r.iteration ctx after_ ∧ Known forms after_ ctx.i := by
-  obtain ⟨_,_,_,_,_,_,ok,key,cells⟩ := plan
+  obtain ⟨_,_,_,_,_,ok,key,cells⟩ := plan
   cases h : r.iteration with
   | none =>
     simp [Native.MappedC.Bodies.Ordered.seed,initial,h,written] at ok

@@ -938,6 +938,12 @@ checks that the gap still holds at the increment. The
 [loop example](../../proofs/lean/checks/ViewC.lean) verifies the resulting
 unconditional C edge and rejects removing the overflow check for `i += 2`.
 
+For a host slice, `renderedHost` can check a loop selected by its
+capacity test alone. Both copies of the loop must compare the same
+cursor with the checked stop. In the [record lookup](../../proofs/lean/checks/MappedC.lean),
+a cursor already past the stop reads no record, even if the capacity
+test selects the loop without bounds checks.
+
 For a standard module, use its import name. From the checkout root,
 `./dev coverage std.search lower_bound` checks the lower bound search.
 If a standalone client uses `import proc adjust`, pass `--core-library

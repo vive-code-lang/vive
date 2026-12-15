@@ -51,8 +51,7 @@ private theorem distance (lo hi : UInt64) : (Gate.distance lo hi).toNat = hi.toN
   unfold Gate.distance
   split <;> simp [UInt64.lt_iff_toNat_lt,UInt64.toNat_sub] at * <;> omega
 
-private theorem probe (current : Holds schema space mem row s slots) (read : initialized g row)
-    (minimum : g.minimum ≠ 0) (scale : g.scale ≠ 0) :
+private theorem probe (current : Holds schema space mem row s slots) (read : initialized g row) (scale : g.scale ≠ 0) :
     g.select s = some none ∨ ∃ ctx, g.select s = some (some ctx.laps) ∧
       s g.counter = some (.word ctx.i) ∧ ctx.lap = 0 ∧ Base g ctx s ∧ Balance ctx := by
   obtain ⟨lo,hi,v,left,right,slot⟩ := load current read
@@ -64,15 +63,7 @@ private theorem probe (current : Holds schema space mem row s slots) (read : ini
   · right
     refine ⟨⟨lo,hi,v,0,count⟩,?_,left,rfl,⟨right,slot,ok⟩,?_⟩
     · simp [guard,Gate.select,ofCell left,ofCell right,slot,short,scale,ok,count]
-    · have nz : 0 < g.minimum.toNat := by
-        have neq : g.minimum.toNat ≠ 0 := fun eq => minimum (UInt64.toNat_inj.mp eq)
-        omega
-      have ge := short
-      rw [UInt64.lt_iff_toNat_lt,distance] at ge
-      constructor
-      · change lo.toNat ≤ hi.toNat; omega
-      · exact Nat.zero_le _
-      · exact distance lo hi
+    · exact distance lo hi
   · left
     simp [guard,Gate.select,ofCell left,ofCell right,slot,short,scale,ok]
 
@@ -85,10 +76,10 @@ theorem prepare (current : Holds schema space mem row s slots) (sound : Sound mo
     (legal : Legal vs row r forms) (valid : Always vs mode r forms entry) :
     Prepared space vs row r entry forms s := by
   have plan := legal
-  obtain ⟨minimum,scale,_,_,loaded,private_,_,_,cells⟩ := legal
+  obtain ⟨scale,_,_,loaded,private_,_,_,cells⟩ := legal
   cases entry with
   | true =>
-    rcases probe current loaded minimum scale with cold | ⟨c,go,tick,zero,base,balance⟩
+    rcases probe current loaded scale with cold | ⟨c,go,tick,zero,base,balance⟩
     · left; simp [Region.execute,cold]
     · right
       obtain ⟨after_,ran,clocks,known⟩ := seed_known tick zero plan
@@ -110,7 +101,7 @@ theorem prepare (current : Holds schema space mem row s slots) (sound : Sound mo
 theorem tests (legal : Legal vs row r forms) (ready : Ready r forms ctx s) :
     r.slow.test.eval space s = some (decide (ctx.i < ctx.limit)) ∧
     r.fast.test.eval space s = some (decide (ctx.i < ctx.limit)) := by
-  obtain ⟨_,_,slow,fast,_,_,_,key,_⟩ := legal
+  obtain ⟨_,slow,fast,_,_,_,key,_⟩ := legal
   have counter : s r.gate.counter = some (.word ctx.i) := by simpa using ready.known key
   have ok : (slowTest r.gate).eval space s = some (decide (ctx.i < ctx.limit)) := by
     simp [slowTest,Body.Test.eval,ofCell counter,ofCell ready.base.1,Body.compare]
