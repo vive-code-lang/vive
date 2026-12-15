@@ -98,31 +98,38 @@ theorem Area.bounds (h : Area ts col first body) : first < body.stop ∧ body.st
 
 /-- A sibling can close a private binding when it leaves the invocation.
     A static alternative still belongs with the condition it follows. -/
-def bindingColumn (codes : Frame.Family.Scope) (ts : Array Token) (i j : Nat) :=
+def returnColumn (codes : Frame.Family.Scope) (ts : Array Token) (i j : Nat) :=
   let key := ts[i+1]!.text
   let col := ts[i]!.column
   if Frame.privateName key && (codes.privateRoots ts[i]!.line).owns key && ts[j]!.column == col then
     if (codes.privateRoots ts[j]!.line).owns key || (ts[j]!.text == "static" && Frame.Logical.Static.alternative ts j) then col-1 else col
   else col-1
 
+/-- A later shared binding keeps the ordinary sibling extent. -/
+def bindingColumn (codes : Frame.Family.Scope) (ts : Array Token) (i first : Nat) : Nat → Nat :=
+  let close := returnColumn codes ts i
+  if Frame.Logical.Static.sharedSuffix codes ts i first (untilColumn ts close first) then
+    fun _ => ts[i]!.column-1
+  else close
+
 private theorem binding_area (codes : Frame.Family.Scope) (local_ : Frame.FamilyDirective.operation ts i = "let") :
     Frame.Logical.Static.area codes path ts i first =
-      .ok ⟨untilColumn ts (bindingColumn codes ts i) first,0⟩ := by
+      .ok ⟨untilColumn ts (bindingColumn codes ts i first) first,0⟩ := by
   have col : ((Frame.Logical.Static.privateColumn? codes ts i).getD fun _ => ts[i]!.column-1) =
-      bindingColumn codes ts i := by
+      returnColumn codes ts i := by
     funext j
-    simp only [Frame.Logical.Static.privateColumn?,bindingColumn,withPtrEq]
+    simp only [Frame.Logical.Static.privateColumn?,returnColumn,withPtrEq]
     by_cases a : Frame.privateName ts[i+1]!.text
     · by_cases b : (codes.privateRoots ts[i]!.line).owns ts[i+1]!.text
       · by_cases c : ts[j]!.column = ts[i]!.column <;> simp [a,b,c]
       · simp [a,b]
     · simp [a]
-  simp only [Frame.Logical.Static.area,local_,beq_self_eq_true,↓reduceIte,←col]
-  cases Frame.Logical.Static.privateColumn? codes ts i <;> rfl
+  simp only [Frame.Logical.Static.area,bindingColumn,local_,beq_self_eq_true,↓reduceIte,←col]
+  cases Frame.Logical.Static.privateColumn? codes ts i <;> dsimp only [Option.getD] <;> split <;> rfl
 
 /-- The suffix of a binding includes siblings and can be empty. -/
 def Extent (codes : Frame.Family.Scope) (ts : Array Token) (i first : Nat) (body : Region) :=
-  if Frame.FamilyDirective.operation ts i = "let" then Interval ts (bindingColumn codes ts i) first body.stop ∧ body.shift = 0
+  if Frame.FamilyDirective.operation ts i = "let" then Interval ts (bindingColumn codes ts i first) first body.stop ∧ body.shift = 0
   else Area ts ts[i]!.column first body
 
 theorem area_iff : Frame.Logical.Static.area codes path ts i first = .ok body ↔ Extent codes ts i first body := by
@@ -130,7 +137,7 @@ theorem area_iff : Frame.Logical.Static.area codes path ts i first = .ok body �
   split
   · rename_i local_
     rw [binding_area codes local_]
-    have full := extent ts (bindingColumn codes ts i) first
+    have full := extent ts (bindingColumn codes ts i first) first
     constructor
     · intro h; cases h; exact ⟨full,rfl⟩
     · rintro ⟨size,delta⟩

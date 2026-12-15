@@ -4583,6 +4583,9 @@ A static binder in a fragment remains private even if its name is also
 a statement keyword. In a fragment that declares `static read := 7`,
 `static if read == 7` selects the body. After the expansion, a caller's
 `read` still names its own place.
+A later sibling constant declared through a syntax input remains
+visible in the caller's scope, including when the supplied name is
+private to the caller.
 A private static binder can also supply any part of a composed spelling.
 In `{op}_{part}`, nested loops may bind `op` and `part` separately.
 The first part determines the scope in which the completed name resolves.

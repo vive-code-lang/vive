@@ -4232,6 +4232,9 @@ when an enclosing row supplies the declaration keyword. In a method
 call such as `cell_{i}.bump()?`, the receiver
 is the private place. To let the caller read `part_0`, declare `syntax cell_`
 and pass `part_` to the fragment.
+With `syntax m`, a fragment named `Set` can write `static n := 7` followed by
+`static m := n+1`. After `expand Set(result)`, the caller can read
+8 from `result` and still use its own `n`.
 To choose complete names, pass a list such as `[first last]` to
 `syntax names`. Under `static expand name in names`, write
 `name:word := 17`. For a private list written in the fragment,

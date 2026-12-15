@@ -60,7 +60,7 @@ theorem Selected.binding (s : Selected codes path ts i (.family f) first body) (
     ∃ key t text, BindingPrefix path ts i key t ∧
       Initializer codes.constants path (ts.extract t.pos first) ts[i]!.toSite text ∧
       f = {names := #[key], rows := #[#[text]]} ∧
-      Interval ts (bindingColumn codes ts i) first body.stop ∧ body.shift = 0 := by
+      Interval ts (bindingColumn codes ts i first) first body.stop ∧ body.shift = 0 := by
   have h := s.header
   rw [Header,if_pos local_] at h
   obtain ⟨_,_,⟨_,bind,_,value⟩,eq⟩ := h

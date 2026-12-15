@@ -2712,6 +2712,22 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 7762)
         self.check_framed("sourceProgram")
 
+    def test_shared_constant_survives_an_earlier_private_binding(self):
+        fn = self.export("""fragment Set(syntax m)
+  static n := 7
+  static m := n+1
+fragment Wrap(place dst) local copy
+  expand Set(copy)
+  dst = copy
+pub fn caller() -> shared nested:word
+  static n := 2
+  expand Set(result)
+  shared = result +% n
+  expand Wrap(nested)
+""", [])
+        self.assertEqual(observe(fn)[:2], (10, 8))
+        self.check_framed("sourceProgram")
+
     def test_private_constant_keeps_a_callers_static_else(self):
         fn = self.export("""fragment Add(place dst, syntax value)
   dst +%= value

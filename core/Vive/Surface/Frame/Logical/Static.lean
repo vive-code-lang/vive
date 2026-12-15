@@ -60,10 +60,23 @@ def region (path : String) (tokens : Array Token) (anchor : Token) (first : Nat)
       if same || (t.text == "static" && alternative tokens j) then plain else head.column
   else none
 
+/-- The nested slice also contains later sibling constants. Keep the
+    caller's suffix if one of those bindings crosses the return. -/
+def sharedSuffix (tables : Family.Scope) (ts : Array Token) (i first stop : Nat) : Bool := Id.run do
+  if stop+1 ≥ ts.size || ts[stop]!.column != ts[i]!.column then return false
+  for j in [first:stop] do
+    let t := ts[j]!
+    if t.column == ts[i]!.column && t.text == "static" && FamilyDirective.operation ts j == "let" then
+      let name := ts[j+1]!.text
+      if !privateName name || (tables.privateRoots ts[stop]!.line).owns name then return true
+  return false
+
 def area (tables : Family.Scope) (path : String) (tokens : Array Token) (i first : Nat) : Except String Region :=
   if FamilyDirective.operation tokens i == "let" then
     let stop := match privateColumn? tables tokens i with
-      | some col => Rows.untilColumn tokens col first
+      | some col =>
+        let cut := Rows.untilColumn tokens col first
+        if sharedSuffix tables tokens i first cut then limit tokens (tokens[i]!.column-1) first else cut
       | none => limit tokens (tokens[i]!.column-1) first
     .ok ⟨stop,0⟩
   else region path tokens tokens[i]! first
