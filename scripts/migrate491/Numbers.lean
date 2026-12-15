@@ -368,6 +368,12 @@ decreasing_by
 private def aggregate (ty : Core.Ty) : Bool :=
   ty matches .named _ (_ :: _) | .array ..
 
+private def qualifiedCase (s : State) (owner label : String) : Bool :=
+  match qualifiedMember? label with
+  | some (scope,tag,"") => s.calls.nominals.resolve scope == owner &&
+      ((s.shapes.lookup? owner).bind (·.case? tag)).isSome
+  | _ => false
+
 private def typedPeer? (s : State) (ty : Core.Ty) : Expr → Option (Token × List String)
   | .propagate _ e => typedPeer? s ty e
   | .call t xs => do
@@ -376,11 +382,8 @@ private def typedPeer? (s : State) (ty : Core.Ty) : Expr → Option (Token × Li
       return ← xs.attach.findSome? fun a => typedPeer? s elem a.val
     let name := s.calls.nominals.resolve t.text
     if let .named owner args := ty then
-      let empty := match qualifiedMember? t.text with
-        | some (scope,tag,"") => xs.isEmpty && s.calls.nominals.resolve scope == owner &&
-            ((s.shapes.lookup? owner).bind (·.case? tag)).isSome
-        | _ => false
-      if (name == owner || empty) && !args.isEmpty then return (t,args.map Core.Ty.spelling)
+      if !args.isEmpty && (name == owner || xs.isEmpty && qualifiedCase s owner t.text) then
+        return (t,args.map Core.Ty.spelling)
     -- An alias can reorder parameters. A generic producer can return the whole row.
     let scope := s.calls.typeScope
     let (params,formal) ← scope.alias? name <|> do
@@ -435,10 +438,10 @@ def constructor (hint : Expr → Compile String) (t : Token) (inferred packing :
     -- The draft destination can supply alias keys that vanish from
     -- the storage type used to specialize the surrounding worker.
     unless packing do return
-    let name := ctx.calls.nominals.resolve t.text
-    let some (params,body) := ctx.calls.typeScope.alias? name | return
     let .ok (owner,args) := Core.typeApplication result.1 | return
-    if owner == name && params.any (fun p => !needsTypeArgument [p] body.spelling) then
+    let some (params,body) := ctx.calls.typeScope.alias? owner | return
+    if (ctx.calls.nominals.resolve t.text == owner || qualifiedCase ctx owner t.text) &&
+        params.any (fun p => !needsTypeArgument [p] body.spelling) then
       specialization t args true
     return
   let mut pin := false

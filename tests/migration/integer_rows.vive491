@@ -68,6 +68,8 @@ fragment CopyItem source lhs rhs dst
   expand Carried source lhs rhs dst
 type Flags<X,I> = Columns<Mark<I>,Mark<X>>
 fn key_sizes<X,I>(a b:Flags<X,I>, x:X, y:I):word => sizeof<X>() *% 16 +% sizeof<I>()
+type Flagged<I> = Reading<Mark<I>>
+fn case_size<I>(a b:Flagged<I>, value:I):word => sizeof<I>() +% word(a.tag)
 fn selected_width(flag:bool):word
   x:u8 := 255
   item := Entry(if flag then Pair(x,x) else Pair(255,255),255).value
@@ -123,6 +125,8 @@ pub fn main():word
   lower:Reading<Mark<f32>> := Reading.Full(small)
   vacant := [Reading.Empty(),forward(lower)?,other][0]
   guard word(vacant.tag) == 0
+  known:Flagged<f64> := other
+  guard case_size(prefer(Container(Reading.Full(small)).value,Flagged.Empty())?,known,1.0)? == 9
   sample := Sample(if small == 1 then Reading.Empty() else Reading.Full(small),other,16777217.0).value
   guard batch.bits == measured.bits, paired.bits == measured.bits, sample.bits == measured.bits
   tag:Mark<u8> := 255
