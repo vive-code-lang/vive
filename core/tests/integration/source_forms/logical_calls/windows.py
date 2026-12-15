@@ -793,6 +793,32 @@ pub fn caller(edit xs ys:mutbytes, skip:word):word !{spawn}
         assert list(xs) == [17, 3, 31, 19] and list(ys) == [31, 9]
         self.check_framed("workerSeparation", "dispatchEntry", "interleaving")
 
+    def test_workers_match_a_copied_and_a_borrowed_variant(self):
+        fn = self.export("""record Point value:word weight:word derive copy forget
+variant Mark = Missing | Scored point:Point derive copy forget
+fn score(take mark:Mark):word
+  match mark
+    Missing => return 1
+    Scored(p) => return p.value +% p.weight
+fn describe(mark:&Mark) -> kind weight:word
+  kind = mark.tag
+  match mark
+    Missing => weight = 9
+    Scored(p) => weight = p.weight
+pub fn caller(x:word) -> total kind:word !{spawn}
+  let mark:Mark
+  if x == 0
+    mark = Missing()
+  else
+    mark = Scored(Point(x, 3))
+  row := mark
+  invoke parallel score(move row, a) | describe(&mark, kind, b)?
+  total = a +% b
+""", [WORD])
+        assert observe(fn, 0)[:2] == (10, 0)
+        assert observe(fn, 7)[:2] == (13, 1)
+        self.check_framed("workerSeparation", "scheduledReturn", "dispatchEntry", "interleaving")
+
     def test_worker_reads_and_returns_a_mobile_record(self):
         fn = self.export("""pub record Score code:word fallback:word derive copy forget
 mobile resource Job score:Score

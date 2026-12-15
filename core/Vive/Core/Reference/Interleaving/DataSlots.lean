@@ -54,8 +54,8 @@ def scalar? (c : α) : Option Scalar :=
 def word (a : Array α) (x : Arg) := Scalar.operand (fun i => k.scalar? a[i]!) x = some .word
 instance (a x) : Decidable (k.word a x) := by unfold word; infer_instance
 def clear (a : Array α) (ids : List Nat) := ids.foldl (fun row i => row.set! i k.empty) a
-def unpack (a : Array α) (dst : List Nat) (ds : List Entry.Data) :=
-  (dst.zip ds).foldl (fun row (i,d) => row.set! i (k.value d)) a
+def unpack (a : Array α) (dst : List Nat) (ds : List Entry.Data) (borrowed := false) :=
+  (dst.zip ds).foldl (fun row (i,d) => row.set! i (if borrowed then k.ref d else k.value d)) a
 
 def BuildsSlice (rel : α → Option Value → Prop) (elem : α) :=
   ∀ xs lo hi, Residents rel elem (xs.toSubarray lo hi) → rel (k.subslice elem) (some (.slice xs lo hi))
@@ -206,9 +206,12 @@ private theorem Models.storage (m : k.Models rel) (h : SlotRelation rel a s)
   exact ⟨_,.slice (liveAt_iff.mpr loc),each,wrap⟩
 
 private theorem Models.unpack (m : k.Models rel) (h : SlotRelation rel a s)
-    (values : Entry.Members ds vs) (dst : List Nat) :
-    SlotRelation rel (k.unpack a dst ds) ((dst.zip vs).foldl (fun slots (i,x) => slots.set! i (some x)) s) :=
-  h.unpack dst values.1.symm fun _ _ hit => m.write (values.2 _ hit)
+    (values : Entry.Members ds vs) (dst : List Nat) (borrowed := false) :
+    SlotRelation rel (k.unpack a dst ds borrowed)
+      ((dst.zip vs).foldl (fun slots (i,x) => slots.set! i (some (if borrowed then .reference x else x))) s) := by
+  cases borrowed
+  · exact h.unpack dst values.1.symm fun d x hit => m.write (values.2 (d,x) hit)
+  · exact h.unpack dst values.1.symm fun d x hit => m.borrow (values.2 (d,x) hit)
 
 @[inline] private def putWord (k : DataSlots α) (a : Array α) (i : Nat) :=
   a.set! i (k.value (.scalar .word))
@@ -231,27 +234,59 @@ private def project? (k : DataSlots α) (a : Array α)
     else none
   | _ => none
 
-/-- A variant carries a word tag before its plain data payload. -/
+private def assembled (tag : Option Nat) (vs : List Value) : Value :=
+  .record (tag.elim vs fun n => .word n.toUInt64 :: vs)
+
+/-- A packed array can infer its repeated element from the supplied
+    fields. A variant selects a payload of the declared sum type. -/
+private def packedShape? (rs : List Record) (ty : Ty) (ds : List Entry.Data) :
+    (tag : Option Nat) → Option {d : Entry.Data // ∀ vs, Entry.Members ds vs → d.accepts (assembled tag vs)}
+  | none =>
+    let item := packed rs ty ds
+    some ⟨item.val,fun vs valid => (Entry.Data.accepts_parts item.property).mpr ⟨vs,rfl,valid⟩⟩
+  | some n =>
+    match Entry.Data.ofType rs ty with
+    | some (.choice arms) =>
+      if hit : arms[n.toUInt64.toNat]? = some (.product ds) then
+        some ⟨.choice arms,fun vs valid => .tag hit ((Entry.Data.accepts_parts rfl).mpr ⟨vs,rfl,valid⟩)⟩
+      else none
+    | _ =>
+      -- The selected fields can be plain even when another arm carries
+      -- an owner. Only its physical tag and fields are known here.
+      some ⟨.product (.scalar .word :: ds),fun _ valid =>
+        (Entry.Data.accepts_parts rfl).mpr ⟨_,rfl,Entry.Members.cons.mpr ⟨.scalar (k := .word) trivial,valid⟩⟩⟩
+
 @[inline] private def pack? (k : DataSlots α) (p : Checked) (q : CheckedProc) (a : Array α)
     (d : Nat) (xs : List Nat) (tag : Option Nat) :
     Option (k.Rule a (tag.elim (.pack d xs) (fun t => .inject d t xs))) :=
   match fields : xs.mapM (fun i => k.data? a[i]!) with
-  | some ds =>
-    let row := if tag.isSome then .scalar .word :: ds else ds
-    let item := packed p.records (Check.slotAt q.decl d).ty row
-    some ⟨(k.clear a xs).set! d (k.value item.val),false,by cases tag <;> rfl,fun m h => by
+  | some ds => do
+    let item ← packedShape? p.records (Check.slotAt q.decl d).ty ds tag
+    return ⟨(k.clear a xs).set! d (k.value item.val),false,by cases tag <;> rfl,fun m h => by
       obtain ⟨vs,loc,typed⟩ := Entry.Data.collect fields (fun i _ found => by
         obtain ⟨v,hit,valid⟩ := m.read (h.slot i) found
         exact ⟨v,liveAt_iff.mpr hit,valid⟩)
-      let payload := tag.elim vs (fun t => .word t.toUInt64 :: vs)
-      have members : Entry.Members row payload := by
-        cases tag
-        · exact typed
-        · exact Entry.Members.cons.mpr ⟨.scalar trivial,typed⟩
-      have data := (Entry.Data.accepts_parts item.property).mpr ⟨payload,rfl,members⟩
-      refine .inl ⟨_,?_,(h.clear _ _ _ m.vacant).put _ (m.write data)⟩
-      cases tag <;> simp [payload,runOp,loc] <;> rfl⟩
+      have data := item.property vs typed
+      cases tag <;> exact .inl ⟨_,by simp [runOp,loc] <;> rfl,(h.clear _ _ _ m.vacant).put _ (m.write data)⟩⟩
   | none => none
+
+private theorem Models.variant (m : k.Models rel) (h : SlotRelation rel a s)
+    (kind : k.projected a[i]! borrowed [] = some (.choice arms)) :
+    ∃ (t : Nat) (vs : List Value) (arm : Entry.Data),
+      variantAt s i borrowed = .ok (t,vs) ∧ arms[t]? = some arm ∧ arm.accepts (.record vs) := by
+  obtain ⟨_,loc,valid⟩ := m.projection h kind
+  cases valid with
+  | fields shape => contradiction
+  | @tag d vs t _ active payload =>
+    refine ⟨_,_,_,?_,active,payload⟩
+    obtain ⟨_,here,val⟩ := Result.bind_ok loc
+    cases val
+    obtain ⟨v,src,hit⟩ := Result.bind_ok here
+    cases borrowed
+    · cases hit
+      simp [variantAt,src] <;> rfl
+    · cases v <;> cases hit
+      simp [variantAt,src] <;> rfl
 
 @[inline] def rule? (k : DataSlots α) (p : Checked) (q : CheckedProc) (a : Array α) :
     (op : Op) → Option (k.Rule a op)
@@ -420,6 +455,12 @@ private def project? (k : DataSlots α) (a : Array α)
         obtain ⟨_,loaded,ok⟩ := m.projection h kind
         exact .inl ⟨_,by simp [runOp,scalarResult,loaded] <;> rfl,h.put _ (m.write ok)⟩⟩
     | none => none
+  | .scalar d (.tag i borrowed) => match kind : k.projected a[i]! borrowed [] with
+    | some (.choice _) =>
+      some ⟨k.putWord a d,false,rfl,fun m h => by
+        obtain ⟨t,_,_,read,_,_⟩ := m.variant h kind
+        exact .inl ⟨_,by simp [runOp,scalarResult,read] <;> rfl,m.putWord h d t.toUInt64⟩⟩
+    | _ => none
   | .scalar d (.copy i) =>
     if live : k.present a[i]! then
       -- Copy the data in a protected payload. Its transfer token
@@ -467,6 +508,26 @@ private def project? (k : DataSlots α) (a : Array α)
     | none => none
   | .inject d tag xs => k.pack? p q a d xs (some tag)
   | .pack d xs => k.pack? p q a d xs none
+  | .caseOf i tag xs borrowed => match kind : k.projected a[i]! borrowed [] with
+    | some (.choice arms) =>
+      match arm : arms[tag]? with
+      | some (.product ds) =>
+        let frame := if borrowed then a else a.set! i k.empty
+        some ⟨k.unpack frame xs ds borrowed,true,rfl,fun {rel _ slots _} m h => by
+          obtain ⟨t,vs,d,read,active,payload⟩ := m.variant h kind
+          by_cases same : t = tag
+          · rw [same,arm] at active
+            cases active
+            obtain ⟨_,eq,typed⟩ := (Entry.Data.accepts_parts rfl).mp payload
+            cases eq
+            have start : SlotRelation rel frame (if borrowed then slots else slots.set! i none) := by
+              cases borrowed
+              · exact h.put i m.vacant
+              · exact h
+            exact .inl ⟨_,by simp [runOp,read,same] <;> rfl,m.unpack start typed xs borrowed⟩
+          · exact .inr ⟨rfl,by simp [runOp,read,same] <;> rfl⟩⟩
+      | _ => none
+    | _ => none
   | .unpack i xs => match shape : (k.data? a[i]!).bind Entry.Data.parts with
     | some ds =>
       some ⟨k.unpack (a.set! i k.empty) xs ds,false,rfl,fun m h => by

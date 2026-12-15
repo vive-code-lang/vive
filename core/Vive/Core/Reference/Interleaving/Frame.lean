@@ -105,6 +105,7 @@ theorem tokens_toList (a : Row) : tokens a = a.toList.filterMap Cell.token := by
 private def projected (q : CheckedProc) : List (List Nat) :=
   (q.code.filterMap fun
     | .step (.scalar _ (.project _ ⟨true,fields⟩)) .. | .step (.borrow _ _ ⟨true,fields⟩) .. => some fields
+    | .step (.caseOf _ _ _ true) .. | .step (.scalar _ (.tag _ true)) .. => some []
     | _ => none).toList.eraseDups
 
 private def singleField? (records : List Record) : Ty → Option Ty
@@ -122,9 +123,12 @@ def Entry.Data.ofType (records : List Record) (ty : Ty) (worker? : Option Proc :
   match ty with
   | .named n params =>
     let r ← records.find? (·.name == n)
-    guard (r.cases.isEmpty && !r.isHostOwned && !r.isHostView)
+    guard (!r.isHostOwned && !r.isHostView)
     guard (worker?.all fun d => r.derives.contains .duplicate || d.args.all fun s =>
       (Scalar.ofType s.ty).isSome || (!d.liveOnExit true s && !d.liveOnExit false s))
+    unless r.cases.isEmpty do
+      return .choice (← (r.payloadTypes params).mapM fun ts => do
+        return .product (← ts.mapM fun t => Entry.Data.ofType records t none))
     return .product (← (r.fieldsAt params).mapM fun f => Entry.Data.ofType records f.ty none)
   | .array n t => return .array n (← Entry.Data.ofType records t worker?)
   | t => return .scalar (← Scalar.ofType t)
@@ -135,6 +139,8 @@ private def fieldKind (records : List Record) : Ty → List Nat → Option Entry
   | .array n t, i :: rest => if i < n then fieldKind records t rest else none
   | .named n args, i :: rest => do
     let r ← records.find? (·.name == n)
+    -- Variant fields only exist after selecting the active arm.
+    guard r.cases.isEmpty
     let field ← (r.fieldsAt args)[i]?
     fieldKind records field.ty rest
   | _, _ => none

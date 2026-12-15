@@ -32,6 +32,7 @@ inductive Data where
   | atom (t : Ty)
   | array (n : Nat) (elem : Data)
   | product (fields : List Data)
+  | choice (arms : List Data)
   deriving Inhabited, Repr
 
 namespace Data
@@ -41,7 +42,7 @@ mutual
     | .scalar a, .scalar b => a == b
     | .atom a, .atom b => a == b
     | .array n a, .array m b => n == m && equal a b
-    | .product xs, .product ys => equalFields xs ys
+    | .product xs, .product ys | .choice xs, .choice ys => equalFields xs ys
     | _, _ => false
   private def equalFields : List Data → List Data → Bool
     | [], [] => true
@@ -70,6 +71,8 @@ def parts : Data → Option (List Data)
 inductive accepts : Data → Value → Prop where
   | scalar (ok : k.accepts v) : accepts (.scalar k) v
   | atom (ok : ObjectCodec.Scalar t v raw) : accepts (.atom t) v
+  | tag {active : UInt64} {arms : List Data} (hit : arms[active.toNat]? = some arm)
+      (payload : accepts arm (.record vs)) : accepts (.choice arms) (.record (.word active :: vs))
   | fields (shape : d.parts = some ds) (size : vs.length = ds.length)
       (each : ∀ k x, (k,x) ∈ ds.zip vs → accepts k x) : accepts d (.record vs)
 
@@ -86,7 +89,7 @@ theorem Data.accepts_parts (shape : d.parts = some ds) :
   constructor
   · intro held
     cases held with
-    | scalar | atom => contradiction
+    | scalar | atom | tag => contradiction
     | fields ps size each =>
       cases Option.some.inj (ps.symm.trans shape)
       exact ⟨_,rfl,size,fun _ pair => each _ _ pair⟩
@@ -97,12 +100,17 @@ theorem Data.shape (ok : Data.accepts d v) : v matches .word .. | .octet .. | .f
   cases ok with
   | @scalar k _ _ => cases k <;> cases v <;> first | rfl | contradiction
   | atom atom => cases atom.carrier <;> rfl
-  | fields => rfl
+  | fields | tag => rfl
 
 theorem Data.release (ok : Data.accepts d v) : Reference.release v m = m := by
   induction ok generalizing m with
   | @scalar k v _ => cases k <;> cases v <;> first | contradiction | simp [Reference.release]
   | atom atom => cases atom.carrier <;> simp [Reference.release]
+  | tag _ _ ih =>
+    have payload := ih (m := m)
+    rw [Reference.release.eq_def] at payload ⊢
+    simp only [List.foldr_cons,payload]
+    simp [Reference.release]
   | @fields ds d vs ps size all ih =>
     clear ps all
     rw [Reference.release.eq_def]
