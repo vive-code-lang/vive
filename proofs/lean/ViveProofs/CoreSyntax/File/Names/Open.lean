@@ -64,7 +64,7 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
   unfold Blocks.State.header at step
   dsimp only at step
   rw [declaration_eq] at step
-  generalize init : types.declaration (File.layout line) = base at step
+  generalize init : File.layout line = base at step
   split at step
   case h_1 | h_2 =>
     rename_i args words
@@ -75,8 +75,7 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
   case h_3 =>
     rename_i args words
     have proc : ProcedureBlock base := by simp [ProcedureBlock,words]
-    have original : base = File.layout line := init.symm.trans (plain_header types rfl (init ▸ proc))
-    have same : base = {header := line} := original.trans (layout_proc (original ▸ proc))
+    have same : base = {header := line} := init.symm.trans (layout_proc (init.symm ▸ proc))
     rw [same] at step proc
     obtain ⟨p,parsed,done⟩ := Vive.Core.Result.bind_ok step
     cases done
@@ -88,13 +87,12 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
   case h_4 =>
     rename_i n fs words
     have frame : FrameBlock base := ⟨n,fs,words⟩
-    have same : base = File.layout line := init.symm.trans (plain_kind types rfl (.inr rfl) (init ▸ frame.head))
     obtain ⟨_,_,done⟩ := Vive.Core.Result.bind_ok step
     cases done
     refine ⟨?_,fun _ mem _ => mem⟩
     intro _ hit _
     cases Option.some.inj hit
-    exact .inr ⟨frame,same⟩
+    exact .inr ⟨frame,init.symm⟩
   case h_5 =>
     rename_i args words
     obtain ⟨p,_,done⟩ := Vive.Core.Result.bind_ok step
@@ -104,13 +102,18 @@ theorem admits (clear : s.current = none) (step : s.header types line = .ok t) :
     cases Option.some.inj hit
     have key := signatureTag (d := {base with procedure := some p}) types rfl (k := "asm") (congrArg List.head? words)
     have tag := proc.head
+    simp only [Option.getD_none] at tag
     rw [key] at tag
     simp at tag
   case h_6 =>
     cases step
     rename_i foreign method proc_ layout asm_
-    have other : ¬NamedBlock base := by
-      rintro (proc | ⟨_,_,eq⟩)
+    have other : ¬NamedBlock (types.declaration base) := by
+      intro mark
+      have none_ : base.procedure = none := by rw [←init]; rfl
+      have stable := mark.head.elim (plain_kind types none_ (.inl rfl)) (plain_kind types none_ (.inr rfl))
+      rw [stable] at mark
+      rcases mark with proc | ⟨_,_,eq⟩
       · obtain ⟨_,h⟩ := List.head?_eq_some_iff.mp proc
         exact proc_ _ h
       · exact layout _ _ eq

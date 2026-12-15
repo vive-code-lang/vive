@@ -278,7 +278,7 @@ def frame (text : String) (types : HeaderBindings) (out : State) : FrameSource :
   let frames := Std.HashMap.ofList (s.frames.rev.map fun f =>
     let key := types.types.getD f.name f.name
     (key,{f with key}))
-  {headers := out.headers,inferred := out.inferred,interfaces := out.interfaces,privateTables := s.privateTables,privateCases := s.privateCases,
+  {headers := out.headers,procedures := s.procedures,inferred := out.inferred,interfaces := out.interfaces,privateTables := s.privateTables,privateCases := s.privateCases,
    implementations := s.implementations,scope := {calls := {calls with frames},shapes := s.shapes,tables := s.tables,codes := s.codes}}
 
 def Bound (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)

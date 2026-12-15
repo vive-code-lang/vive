@@ -18,6 +18,7 @@ namespace Bodies
 structure Context extends lexical : FrameInterface where
   file : Option String
   headers : Headers
+  procedures : Procedures := {}
   interfaces : Interfaces
   /-- The original interface for declarations outside templates. -/
   raw : FrameInterface
@@ -152,8 +153,8 @@ private def Context.typedOperands (ctx : Context) (row : Rows.Row) (current : Op
     (line : Line) : Except String Line := do
   let calls := ctx.calls
   if current.isNone && line.words.head? != some "bind" then
-    let d : Declaration := {header := ← Headers.physicalHeader calls.typeName? row line}
-    return (← ctx.headerWorker row d).header
+    let header := (ctx.procedures[row.number]?.map Prod.fst).getD line
+    return (← ctx.headerWorker row {header}).header
   if current.any (·.procedure.isNone) then return line
   let (label,op :: args) := statement line.words | return line
   let mut targets := Targets.indices (op :: args)
@@ -181,11 +182,15 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
   else if ctx.calls.nominals.counts.isEmpty then .ok line
   else (ctx.typedOperands row current line).map fun _ => line
 
-def Context.headerScope (ctx : Context) (r : Rows.Row) : Blocks.HeaderScope :=
-  if ctx.sites.isEmpty then id else fun p =>
-    Headers.rawFrames ctx.calls.typeName? ctx.path r p
+def Context.headerScope (ctx : Context) (r : Rows.Row) (current : Option Declaration) :=
+  if ctx.sites.isEmpty || current.isSome then none else ctx.procedures[r.number]?.map Prod.snd
 
 def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
+  let read (view : Rows.Row) (last : Nat) (skip : Rows.Extent) : Step := do
+    ctx.requirePlain row.number last
+    let blocks ← state.blocks.read ctx.calls.nominals ctx.file view
+      (ctx.bindOperands view state.blocks.current) (ctx.headerScope view state.blocks.current)
+    return ({state with blocks},skip)
   match directive ctx.headers ctx.interfaces row state.blocks.current with
   | some .fileGroup =>
     if ctx.sites[row.number-1]?.any (fun site => !site.changes.isEmpty) then
@@ -199,13 +204,8 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     return (state,extent)
   | some .continued =>
     let (view,stop) ← Rows.openRow ctx.path row
-    ctx.requirePlain row.number stop.number
-    let blocks ← state.blocks.read ctx.calls.nominals ctx.file view (ctx.bindOperands view state.blocks.current) (ctx.headerScope view)
-    return ({state with blocks},row.after.extent stop)
-  | none =>
-    ctx.requirePlain row.number row.number
-    let blocks ← state.blocks.read ctx.calls.nominals ctx.file row (ctx.bindOperands row state.blocks.current) (ctx.headerScope row)
-    return ({state with blocks},{})
+    read view stop.number (row.after.extent stop)
+  | none => read row row.number {}
   | some (.instructions decl) => ctx.instructions row state decl
   | some .metadata => return (state,{})
   | some (.interface stop ds) => return (← ds.foldlM (ctx.elaborate row) state, row.after.extent stop)

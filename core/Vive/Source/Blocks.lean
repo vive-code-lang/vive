@@ -34,28 +34,30 @@ def declaration (line : Line) : Declaration :=
   let public_ := line.words matches "pub" :: "frame" :: _ :: _
   {header := if public_ then {line with content := .text line.words.tail} else line, exported := public_}
 
-abbrev HeaderScope := Except String Procedure → Except String Procedure
-
 def State.header (s : State) (types : Surface.Frame.TypeNames) (line : Line)
-    (capture : HeaderScope := id) : Except String State := do
-  let d := types.declaration (declaration line)
+    (capture : Option Procedure := none) : Except String State := do
+  let d := declaration line
+  let worker (body asm : Bool) : Except String State := do
+    -- Assembly admits a stricter signature than declaration lookup.
+    let proc ← if asm then do
+        let p ← d.parseAssembly
+        pure (capture.getD p)
+      else match capture with
+        | some p => .ok p
+        | none => d.parseProcedure
+    let d := types.declaration {d with procedure := some proc}
+    return if body then {s with current := some d} else s.publish d
   match d.words with
-  | "extern" :: _ | "method" :: _ =>
-    let proc ← capture d.parseProcedure
-    return s.publish (types.declaration {d with procedure := some proc})
-  | "proc" :: _ =>
-    let d := {d with procedure := some (← capture d.parseProcedure)}
-    return {s with current := some (types.declaration d)}
+  | "extern" :: _ | "method" :: _ => worker false false
+  | "proc" :: _ => worker true false
   | "frame" :: _ :: fields =>
     (forM fields (fun w => discard (SourceSlots.parse w))).mapError fun e => s!"{line.location}: {e}"
     return {s with current := some d}
-  | "asm" :: _ =>
-    let d := {d with procedure := some (← capture d.parseAssembly)}
-    return {s with current := some (types.declaration d)}
-  | _ => return s.publish d
+  | "asm" :: _ => worker true true
+  | _ => return s.publish (types.declaration d)
 
 def State.add (s : State) (types : Surface.Frame.TypeNames) (line : Line)
-    (capture : HeaderScope := id) : Except String State := do
+    (capture : Option Procedure := none) : Except String State := do
   if line.words.isEmpty then return s
   let some d := s.current | return ← s.header types line capture
   if line.words == ["end"] then
@@ -85,7 +87,7 @@ def frameEnd (r : Rows.Row) :=
   | none => s
 
 def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row)
-    (issue : Line → Except String Line := pure) (capture : HeaderScope := id) :=
+    (issue : Line → Except String Line := pure) (capture : Option Procedure := none) :=
   let line := instruction s.current file row
   if s.current.isNone && row.slice.front.isWhitespace && !line.words.isEmpty then
     line.problem "start a declaration at column 1"

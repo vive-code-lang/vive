@@ -44,6 +44,7 @@ structure Settings where
 structure Scope extends Settings where
   parents : List Settings := []
   physicalBody : Bool := false
+  procedures : Bodies.Procedures := {}
   frames : Frontend.Layouts.Registry := {}
   privateTables : Frame.Tables := {}
   privateCases : Frame.Codes := {}
@@ -428,15 +429,16 @@ def Context.physical (ctx : Context) (s : Scope) (r : Row) (words : List String)
     let frame := {frame with logical := some {success := op.outputNames}}
     let (n,c) ← Frame.Callable.ofProcedure line ⟨name,frame,false⟩
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
-  let header ← physicalHeader ctx.typeName? r line
-  let proc ← rawFrames ctx.typeName? ctx.path r (Declaration.parseProcedure {header})
+  let (header,proc) ← physicalProcedure ctx.typeName? r line words
   let s := s.annotateSlots (Frame.TypeNames.hasSlotNotation r.slice)
   let types := {ctx.types with annotatedSlots := s.calls.nominals.annotatedSlots}
   let d := types.declaration {header,procedure := some proc}
   let (n,c) ← Frame.Callable.ofProcedure header d.procedure.get!
   let c := {c with frame := c.frame.bindFrames ctx.types.bindings}
   let c := if ctx.typeName?.isNone then c else {c with binders := rawBinders r c.typeParams}
-  return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := body}
+  let procedures := if ctx.sites.isEmpty || ctx.exportedOnly then s.procedures
+    else s.procedures.insert r.number (header,proc)
+  return {s with calls := s.calls.declare n c ctx.exportedOnly, physicalBody := body,procedures}
 
 /-- In a grouped entry the raw `ok` clause follows `)`.
     Parenthesized exit masks still belong to the logical procedure. -/

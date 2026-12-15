@@ -200,12 +200,6 @@ private def memberTypes (route? : Option TypeLookup) (path kind : String)
     return (w,updated::out,sources)
   return (result.reverse,sources.reverse)
 
-/-- Adjacent typed slots can come from different lexical scopes.
-    Keep each outer comma so the word reader retains the next column. -/
-private def physicalWords (r : Row) :=
-  let ws := lineTokens r.slice
-  if ws.contains "(" then ws.flatMap Signature.groupWords else ws
-
 /-- Each storage field owns an annotation. Keep the full row, including
     visibility, until the word reader has recovered each type's site. -/
 def layoutHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except String Line := do
@@ -213,27 +207,21 @@ def layoutHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except S
   let (words,_) ← memberTypes route? (line.file.getD "<source>") "proc" r line.words skip
   return {line with content := .text words}
 
-/-- Both physical passes see the same annotations before grouping formals. -/
-def physicalHeader (route? : Option TypeLookup) (r : Row) (line : Line) : Except String Line := do
-  let some route := route? | return line
-  let d : Declaration := {header := line}
-  if d.words.head? == some "frame" then return ← layoutHeader (some route) r line
-  unless d.words.head?.any (["proc","extern","method","asm"].contains ·) do return line
-  let raw := physicalWords r
+/-- Bind the types and frame names of a physical declaration at the
+    authored columns. Keep commas until both kinds of names have sites. -/
+def physicalProcedure (route? : Option TypeLookup) (r : Row) (line : Line) (words : List String) :
+    Except String (Line × Procedure) := do
+  let some route := route? | return (line,← Declaration.parseProcedure {header := line})
+  let raw := if words.contains "(" then words.flatMap Signature.groupWords else words
   let before := raw.takeWhile fun w => w != "in" && w != "("
   let name := (before.find? (·.contains '<')).getD ""
-  let (words,_) ← memberTypes (some (withParameters route r name)) (line.file.getD "<source>")
-    "proc" r raw before.length (r.slice.contains '\n')
-  return {line with content := .text (visibleHeader words)}
-
-/-- Recover the site of each physical marker, including adjacent
-    typed groups. The raw parser has already checked their spelling. -/
-def rawFrames (route? : Option TypeLookup) (path : String) (r : Row)
-    (parsed : Except String Procedure) : Except String Procedure := do
-  let some route := route? | parsed
-  let p ← parsed
-  unless p.frame.hasGroups do return p
-  let keys ← foldWords r (physicalWords r) (r.slice.contains '\n') #[] fun keys _ line col w => do
+  let path := line.file.getD "<source>"
+  let grouped := r.slice.contains '\n'
+  let (bound,_) ← memberTypes (some (withParameters route r name)) path "proc" r raw before.length grouped
+  let header := {line with content := .text (visibleHeader bound)}
+  let p ← Declaration.parseProcedure {header}
+  unless p.frame.hasGroups do return (header,p)
+  let keys ← foldWords r raw grouped #[] fun keys _ line col w => do
     unless hasMarker w '%' do return keys
     let key ← Frame.Logical.issuedFrame route path (Site.atPosition line (col+1)) (w.drop 1)
     return keys.push ("%" ++ key)
@@ -245,7 +233,7 @@ def rawFrames (route? : Option TypeLookup) (path : String) (r : Row)
       | f => pure f
     let exit := fun (e : Exit) => do return {e with fields := ← e.fields.mapM use}
     return {p.frame with entry,ok := ← exit p.frame.ok,err := ← exit p.frame.err}
-  return {p with frame := bind.run' 0}
+  return (header,{p with frame := bind.run' 0})
 
 /-- Brackets on a packed field hold a byte offset. -/
 private def packedOffset (field : String) : String := Id.run do

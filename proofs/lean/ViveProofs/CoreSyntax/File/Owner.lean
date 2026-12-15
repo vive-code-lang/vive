@@ -10,7 +10,7 @@ open Header (bind_iff)
 private theorem opening_file (read : (s : Blocks.State).header types line capture = .ok t) : t.result.file = s.result.file := by
   unfold Blocks.State.header at read
   dsimp only at read
-  split at read <;> (try obtain ⟨_,_,read⟩ := bind_iff.mp read) <;> cases read <;> rfl
+  cases capture <;> split at read <;> (try obtain ⟨_,_,read⟩ := bind_iff.mp read) <;> cases read <;> rfl
 
 private theorem closing_file (read : Blocks.finishBlock m d = .ok unit) : unit.file = m.file := by
   unfold Blocks.finishBlock at read

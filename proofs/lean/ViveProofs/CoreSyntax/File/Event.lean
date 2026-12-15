@@ -16,7 +16,7 @@ open Header (bind_iff)
 
 def PhysicalStep (ctx : Context) (r : Row) (s t : State) :=
   ∃ ws blocks, Words s.blocks.current r ws ∧ Margin s.blocks.current r ws ∧
-    (ctx.bindOperands r s.blocks.current (located ctx.file r ws) >>= fun ln => s.blocks.add ctx.calls.nominals ln (ctx.headerScope r)) = .ok blocks ∧
+    (ctx.bindOperands r s.blocks.current (located ctx.file r ws) >>= fun ln => s.blocks.add ctx.calls.nominals ln (ctx.headerScope r s.blocks.current)) = .ok blocks ∧
       {s with blocks := blocks.dedent r} = t
 
 def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
@@ -53,7 +53,7 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
   | some .metadata => t = s ∧ skip = {}
 
 theorem physical_iff (at_ : Lexed r) (ctx : Context) (s t : State) :
-    PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r (ctx.bindOperands r s.blocks.current) (ctx.headerScope r) =
+    PhysicalStep ctx r s t ↔ ∃ b, s.blocks.read ctx.calls.nominals ctx.file r (ctx.bindOperands r s.blocks.current) (ctx.headerScope r s.blocks.current) =
       .ok b ∧ {s with blocks := b} = t := by
   constructor
   · rintro ⟨ws,b,lex,margin,run,eq⟩

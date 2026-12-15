@@ -16,6 +16,7 @@ def isHeaderDirective (s : Substring) :=
   isNamespace s || isNamespaceEnd s || isPlaceDeclaration s || RowHead.begins s ["arithmetic"] ||
     LocalNames.starts s || isSignatureDeclaration s
 
+abbrev Procedures := Std.HashMap Nat (Line × Procedure)
 abbrev Headers := Std.HashMap Nat Surface.Frame.Logical.Header
 abbrev Interfaces := Std.HashMap Nat (Nat × String.Pos × Array Declaration)
 

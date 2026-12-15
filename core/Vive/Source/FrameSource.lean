@@ -107,11 +107,12 @@ structure ImplementationSite extends Rows.Row where
   qualifier : String
   headers : Surface.Frame.HeaderScope
 
-/-- The logical declarations and their bodies share an expansion and line
-    numbering. Keep their parsed headers until the bodies have been lowered. -/
+/-- Bodies share their expansion and row numbers with prepared declarations.
+    Physical procedures retain their lexically resolved slots and frame names. -/
 structure FrameSource where
   expansion : Option Surface.Frame.Expansion := none
   headers : Bodies.Headers := {}
+  procedures : Bodies.Procedures := {}
   inferred : List Nat := []
   interfaces : Bodies.Interfaces := {}
   scope : FrameInterface := {}

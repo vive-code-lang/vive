@@ -56,7 +56,7 @@ def Plain (ctx : Context) (rows : List Row) :=
   ∀ r ∈ rows, Local ctx r ∧ ctx.requirePlain r.number r.number = .ok ()
 
 def Block (ctx : Context) (row : Row) (s t : Blocks.State) :=
-  s.read ctx.calls.nominals ctx.file row (ctx.bindOperands row s.current) (ctx.headerScope row) = .ok t
+  s.read ctx.calls.nominals ctx.file row (ctx.bindOperands row s.current) (ctx.headerScope row s.current) = .ok t
 
 theorem Block.original (step : Block ctx r s t) (empty : ctx.sites = #[]) :
     s.read ctx.calls.nominals ctx.file r = .ok t := by
@@ -67,7 +67,7 @@ theorem Block.original (step : Block ctx r s t) (empty : ctx.sites = #[]) :
     split
     · simp [eq_comm]
     · exact mapped _
-  have frames : ctx.headerScope r = id := by simp [Context.headerScope,empty]
+  have frames : ctx.headerScope r s.current = none := by simp [Context.headerScope,empty]
   simp only [Block,Blocks.State.read,frames] at step ⊢
   split at step
   · rename_i start
