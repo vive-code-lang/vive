@@ -48,7 +48,7 @@ private def versionGate (v : Optimizer.Version p) (n : Nat) : Nat :=
 /-- The fast copy uses the same instruction renderer as its fallback. Its
     additional bounds facts hold only after the lowering plan's guard. -/
 private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version e.proc)
-    (code : List (Instr × Nat)) (plans : List (List Nat)) (redirect : Nat → Statement → Statement) :
+    (plans : List (List Nat)) (redirect : Nat → Statement → Statement) :
     Result (List Statement) := do
   let n := e.proc.code.size
   let gate := versionGate v n
@@ -61,9 +61,8 @@ private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version e.proc)
       let limit := e.arg g.limit
       (n + v.header, e.place g.index ++ " <= " ++ limit ++ " && " ++ limit ++ " < " ++ e.place g.owner ++ ".len")
   let mut hot := [e.atPC v.header (Statement.mark (label gate) ++ " if (" ++ test ++ ") " ++ go pass ++ " " ++ go v.header)]
-  for (ins,pc) in code do
-    unless v.region.contains pc do continue
-    let shifted := ins.retarget (v.region.target v.header n (gate != n+v.header) true pc)
+  for pc in v.region.ordered do
+    let shifted := e.proc.code[pc]!.retarget (v.region.target v.header n (gate != n+v.header) true pc)
     let stmt ← e.instruction plans pc shifted .ordinary (GuardedAccess.version? v pc)
     hot := e.atPC pc (Statement.mark (label (n+pc)) ++ " " ++ redirect pc stmt) :: hot
   return hot.reverse
@@ -267,7 +266,7 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     body := body.push (e.atPC i text)
     next := cursor
   let countedBodies ← b.counted.toList.mapM (e.countedBody plans mode b.redirect)
-  let fast ← b.versions.toList.mapM (fun v => e.versionBody v code plans b.redirect)
+  let fast ← b.versions.toList.mapM (fun v => e.versionBody v plans b.redirect)
   return ⟨Statement.join "\n" b.declarations.toList, .jump (b.enter none (label 0)), body.toList,
     Statement.join "\n" (fast.flatten ++ countedBodies)⟩
 

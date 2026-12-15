@@ -118,10 +118,11 @@ def Recipes.plan (info : Info p) (facts : Array (Facts p)) (slots : Thunk (SlotT
   if sites.isEmpty then return #[]
   let mut offers := lapOffers p stored info
   for (row,index) in (Optimizer.loopVersions info facts slots proved).zipIdx do
-    let elided := row.region.pcs.countP row.unchecked
     let tests := match row.guard with | .iteration g => g.owners.length+1 | .entry _ => 2
-    let cost : Cost := {scalar := {branches := elided}, entry := {branches := tests}, addedInstructions := row.region.pcs.size}
-    offers := offers.push ⟨row.header,.version row,row.region.pcs.push row.header,cost,index⟩
+    let cost : Cost := {
+      scalar := {branches := row.sites.pcs.size}, entry := {branches := tests},
+      addedInstructions := row.region.ordered.size}
+    offers := offers.push ⟨row.header,.version row,row.region.ordered.push row.header,cost,index⟩
   offers := appendPatterns info sites offers
   for r in info.regions do
     if let some scan := TableScans.comparison? procedures p r.header then

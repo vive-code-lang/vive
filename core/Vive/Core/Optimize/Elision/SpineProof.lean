@@ -107,8 +107,10 @@ private def Here (loop : CountedAccess.Loop p stored) (policy : RunPolicy)
 private theorem Here.next {loop : CountedAccess.Loop p stored} (prev : Here loop policy start init pc s)
     (here : pc ∈ loop.head :: loop.body) (there : dst ∈ loop.head :: loop.body)
     (edge : RawStep p policy pc s dst t) : Here loop policy start init dst t := by
-  exact ⟨prev.1.next edge,fun r => (prev.2 r).edge
-    (by simpa [IndexedRows.Plan.scope] using here) (by simpa [IndexedRows.Plan.scope] using there) edge⟩
+  refine ⟨prev.1.next edge,fun r => (prev.2 r).edge ?_ ?_ edge⟩
+  all_goals
+    change ((Std.HashSet.ofList loop.body).insert loop.head).contains _ = true
+    simp [eq_comm (a := loop.head), ←List.mem_cons, here, there]
 
 private theorem Here.walk {loop : CountedAccess.Loop p stored} (ran : Runs p policy stop pcs s t)
     (before : Here loop policy start init (pcs.head?.getD stop) s)

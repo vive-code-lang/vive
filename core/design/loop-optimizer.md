@@ -82,6 +82,16 @@ The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
+The [guarded loop planner](../Vive/Core/Optimize/Versions.lean) stops a
+copied path at any instruction it cannot clone. Execution resumes there
+in the original loop. The [projection](../Vive/Core/Optimize/Loops/Projection.lean)
+retains the reached set for edge lookups and lists its members in source
+order. Bounds search, certificate checking and C emission share that
+order. Lean proves that checking this list covers every in-scope
+predecessor obligation in the original code. The
+[proof graph](../Vive/Core/Optimize/Loops/ProjectionProof.lean)
+numbers the entry zero even when another member comes earlier in the source.
+
 The [C worker](../Vive/Core/Native/WorkerBlocks.lean) can check a
 complete fill or move once, on entry. A
 [field countdown](../bench/optimizer/repeated-stores/README.md) that

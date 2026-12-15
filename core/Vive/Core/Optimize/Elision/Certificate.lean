@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification.Traversal
+import Vive.Core.Optimize.Loops.Projection
 import Vive.Core.Optimize.Elision.Address
 import Vive.Core.Optimize.Elision.Rule
 import Std.Data.TreeMap.Basic
@@ -151,9 +152,11 @@ abbrev Hints := Std.HashMap Nat (List Nat)
 /-- Unguarded workers start at PC zero. A guarded copy starts after its
     gate and can use those premises only inside that copy. -/
 structure Scope where
-  start : Nat := 0
   entry : Row := []
-  member : Nat → Bool := fun _ => true
+  region : Option Loops.Projection := none
+
+abbrev Scope.start (s : Scope) : Nat := s.region.elim 0 (·.first)
+abbrev Scope.member (s : Scope) (pc : Nat) := s.region.all (·.contains pc)
 
 /-- With no terms to cancel or hinted factors, a constant travels
     unchanged to entry. Subtracting descriptor lower bounds cannot
@@ -164,11 +167,14 @@ structure Scope where
 
 /-- Each fact at the target of a selected edge must follow from its source row.
     Passing the slot count keeps its computation outside the instruction loop. -/
-def Transfers (len : Nat) (inputs : Frames) (code : Array Instr)
+private def EdgesHold (len : Nat) (inputs : Frames) (dst : Nat → Prop)
+    (rows : Rows) (facts : Nat → Row) (hints : Nat → List Nat) (pc : Nat) (ins : Instr) : Prop :=
+  ∀ edge ∈ edges len inputs ins, dst edge.1 →
+    ∀ g ∈ facts edge.1, edge.2.Justifies (rows.getD pc []) (hints pc) g
+
+abbrev Transfers (len : Nat) (inputs : Frames) (code : Array Instr)
     (src dst : Nat → Prop) (rows : Rows) (facts : Nat → Row) (hints : Nat → List Nat) : Prop :=
-  Certification.Every code fun pc ins => src pc →
-    ∀ edge ∈ edges len inputs ins, dst edge.1 →
-      ∀ g ∈ facts edge.1, edge.2.Justifies (rows.getD pc []) (hints pc) g
+  Certification.Every code fun pc ins => src pc → EdgesHold len inputs dst rows facts hints pc ins
 
 /-- Skip unrelated successors before computing either exit's frame effects. -/
 @[inline] private def transfer (dst : Nat → Prop) [DecidablePred dst] (rows : Rows)
@@ -190,29 +196,24 @@ private theorem transfer_ok {dst : Nat → Prop} [DecidablePred dst] :
   · cases facts target <;> simp_all [List.all_eq_true]
   · simp_all
 
-attribute [local instance high] instDecidableForall in
-@[inline] instance [DecidablePred src] [DecidablePred dst] :
-    Decidable (Transfers len inputs code src dst rows facts hints) := by
-  let test (pc : Nat) (ins : Instr) :=
+@[inline] instance [DecidablePred dst] :
+    Decidable (EdgesHold len inputs dst rows facts hints pc ins) := by
+  let test :=
     let check := transfer dst rows facts hints pc
     let same := match ins with
       | .step op y n => y == n && sameBounds op
       | _ => false
     allEdges ins (fun d => check d fun _ => unchanged) fun d ok op =>
       (!ok && same) || check d (fun _ => .ofOp len inputs op ok)
-  letI (pc : Nat) (ins : Instr) :
-      Decidable (∀ edge ∈ edges len inputs ins, dst edge.1 →
-        ∀ g ∈ facts edge.1, edge.2.Justifies (rows.getD pc []) (hints pc) g) :=
-    decidable_of_iff (test pc ins) (by
-      cases ins with
-      | jump _ | ret _ | fault => simp [test,allEdges,transfer_ok,edges]
-      | step op y n =>
-        by_cases same : y = n ∧ sameBounds op
-        · obtain ⟨rfl,both⟩ := same
-          simp [test,allEdges,transfer_ok,edges,both,sameBounds_eq both]
-        · simp [test,allEdges,transfer_ok,edges,same])
-  unfold Transfers
-  infer_instance
+  exact decidable_of_iff test (by
+    unfold EdgesHold
+    cases ins with
+    | jump _ | ret _ | fault => simp [test,allEdges,transfer_ok,edges]
+    | step op y n =>
+      by_cases same : y = n ∧ sameBounds op
+      · obtain ⟨rfl,both⟩ := same
+        simp [test,allEdges,transfer_ok,edges,both,sameBounds_eq both]
+      · simp [test,allEdges,transfer_ok,edges,same])
 
 /-- Validate all predecessor obligations using only checked frame code.
     A cyclic argument is legitimate only if every entering edge establishes
@@ -221,6 +222,12 @@ abbrev Closed (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
   let inside := fun pc => scope.member pc = true
   (∀ g ∈ rows.getD scope.start [], scope.entry.entails g) ∧
     Transfers p.decl.slots.length inputs p.code inside inside rows (rows.getD · []) (hints.getD · [])
+
+@[inline] instance : Decidable (Closed p inputs scope hints rows) := by
+  refine @instDecidableAnd _ _ inferInstance ?_
+  rcases scope with ⟨_,_ | r⟩
+  · infer_instance
+  · exact r.decideWithin p.code _
 
 structure Certificate (p : CheckedProc) (inputs : Frames) (scope : Scope) where
   rows : Rows
@@ -231,7 +238,7 @@ def Certificate.admits (proof : Certificate p inputs scope) (pc : Nat) (a : Acce
 
 def verify (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (rows : Rows) : Option (Certificate p inputs scope) :=
-  if rows.isEmpty then some ⟨{},hints,by simp [Closed,Transfers,Certification.Every]⟩
+  if rows.isEmpty then some ⟨{},hints,by simp [Closed,Transfers,EdgesHold,Certification.Every]⟩
   else if ok : Closed p inputs scope hints rows then some ⟨rows,hints,ok⟩ else none
 
 /-- Only an inspected worker retains the rows behind its approved PCs. -/

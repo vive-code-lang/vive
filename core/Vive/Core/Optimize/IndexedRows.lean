@@ -62,7 +62,7 @@ def Need.condition (limit : Arg) (n : Need) : Form :=
   size.plus (.arg limit) (-(n.stride : Int))
 
 def Plan.scope (r : Plan) (s : Loops.Spine p) : Scope :=
-  ⟨s.head,r.needs.map (Need.condition s.limit),(Std.HashSet.ofList (s.head :: s.body)).contains⟩
+  ⟨r.needs.map (Need.condition s.limit),some (.ofSet s.head (.ofList s.body))⟩
 
 def predicate : Instr → Option Form
   | .step (.cmp .lt i j) .. => some (Rule.order i j 1).before

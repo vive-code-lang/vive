@@ -19,9 +19,9 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
   let mut incoming := Array.replicate p.code.size []
   let mut headers : Std.HashSet Nat := {}
   let len := p.decl.slots.length
-  for h : pc in [:p.code.size] do
-    unless scope.member pc do continue
-    for (dst,e) in searchEdges len inputs p.code[pc] do
+  for i in [:scope.region.elim p.code.size (·.ordered.size)] do
+    let pc := scope.region.elim i (·.ordered[i]!)
+    for (dst,e) in searchEdges len inputs p.code[pc]! do
       if scope.member dst then
         incoming := incoming.modify dst ((pc,e) :: ·)
         if dst ≤ pc then headers := headers.insert dst

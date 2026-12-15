@@ -70,19 +70,18 @@ private def versions (p : CheckedProc) (slots : Array Slot) (proved : Nat → Bo
               (by simpa [entry.1,entry.2,LoopVersion.ordered,g] using source)
               (by simp [first,isIteration])⟩
           none)
-      let members := r.members.filter reached.contains
-      let region ← Loops.Projection.ofPCs first members
-      let claims := accesses.filter fun k => reached.contains k && (p.code[k]?.bind Access.atInstr).isSome
-      let sites := Elision.selectSites p .opaque (g.val.scope region.val) {} claims
-      let plan : Version p := ⟨pc,region.val,g.val,region.property.symm ▸ g.property,sites⟩
-      let count := claims.countP fun k => !proved k && plan.unchecked k
+      -- Only word loads and stores are clonable stream sites.
+      let claims := accesses.filter reached.contains
+      let region := Loops.Projection.ofSet first reached
+      let sites := Elision.selectSites p .opaque (g.val.scope region) {} claims
+      let count := claims.countP fun k => !proved k && sites.pcs.contains k
       guard (count ≥ needed)
-      return plan
+      return ⟨pc,region,g.val,g.property,sites⟩
     | _ => none
   return (version true false).toList ++ (version true true).toList ++ (version false false).toList
 
-/-- Each header offers its own guarded version. Sparse membership, local solver
-    numbering and exits all refer to this particular natural loop. -/
+/-- Each header offers its own guarded version. The solver, cost model and
+    emitted copy traverse the same program counters. -/
 def loopVersions (info : Loops.Info p) (facts : Array (Loops.Facts p)) (layout : Thunk (SlotTable p))
     (proved : Nat → Bool) : List (Version p) :=
   if info.regions.isEmpty then [] else

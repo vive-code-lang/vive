@@ -17,7 +17,7 @@ def Guard.conditions : Guard → Elision.Row
       .within g.owner g.limit 1,.within g.owner (.reg g.index) 1]
 
 def Guard.scope (g : Guard) (r : Loops.Projection) : Elision.Scope :=
-  ⟨r.first,g.conditions,r.contains⟩
+  ⟨g.conditions,some r⟩
 
 /-- The guard either enters at the actual equality header or predicts a
     comparison edge using the original operands in their original order. -/

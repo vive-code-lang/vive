@@ -1,53 +1,41 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.HashMap.Lemmas
+import Std.Data.HashSet.Lemmas
 import Vive.Analysis.LoopGuard
+import Vive.Certification.Traversal
 
 namespace Vive.Core.Loops
 
-/-- A guarded traversal numbers its entry zero and retains the original PCs of
-    all the other instructions. Leaving this set resumes the checked graph. -/
+/-- Retain the reached set for edge membership and enumerate it in source order. -/
 structure Projection where
   private mk ::
   first : Nat
-  pcs : Array Nat
-  private positions : Std.HashMap Nat Nat
-  private indexed : ∀ (pc i : Nat), positions[pc]? = some i → pcs[i]? = some pc
-  private entry : positions[first]? = some 0
+  ordered : Array Nat
+  private members : Std.HashSet Nat
+  private entry : first ∈ members
+  private covers : ∀ pc, pc ∈ members ↔ pc ∈ ordered
 
-private structure Index where
-  pcs : Array Nat := #[]
-  positions : Std.HashMap Nat Nat := {}
-  indexed : ∀ (pc i : Nat), positions[pc]? = some i → pcs[i]? = some pc := by simp
+namespace Projection
 
-private def Index.insert (xs : Index) (pc : Nat) : Index :=
-  if xs.positions.contains pc then xs else
-  { pcs := xs.pcs.push pc
-    positions := xs.positions.insert pc xs.pcs.size
-    indexed := by
-      intro k i found
-      by_cases same : pc = k
-      · subst k
-        simp at found
-        subst i
-        simp
-      · have old : xs.positions[k]? = some i := by simpa [Std.HashMap.getElem?_insert, same] using found
-        have atPC := xs.indexed k i old
-        have inside := (Array.getElem?_eq_some_iff.mp atPC).1
-        simpa [Array.getElem?_push, inside, Nat.ne_of_lt inside] using atPC }
+def ofSet (first : Nat) (members : Std.HashSet Nat) : Projection :=
+  let pcs := members.insert first
+  ⟨first,pcs.toList.mergeSort.toArray,pcs,by simp [pcs],by simp⟩
 
-def Projection.ofPCs (first : Nat) (members : Array Nat) : Option { r : Projection // r.first = first } := do
-  let index := members.foldl Index.insert (({} : Index).insert first)
-  if h : index.positions[first]? = some 0 then return ⟨⟨first,index.pcs,index.positions,index.indexed,h⟩,rfl⟩
-  none
+@[inline] def contains (r : Projection) (pc : Nat) := r.members.contains pc
 
-@[inline] def Projection.position? (r : Projection) (pc : Nat) := r.positions[pc]?
-@[inline] def Projection.contains (r : Projection) (pc : Nat) := r.positions.contains pc
+/-- Check every in-scope obligation against the original array. -/
+@[inline] def decideWithin (r : Projection) (xs : Array α) (P : Nat → α → Prop)
+    [∀ i x, Decidable (P i x)] : Decidable (Certification.Every xs fun pc x => r.contains pc → P pc x) :=
+  decidable_of_iff (r.ordered.all fun pc => (xs[pc]?).all fun x => decide (P pc x)) (by
+    simp only [Array.all_eq_true_iff_forall_mem, ← r.covers, Std.HashSet.mem_iff_contains, Certification.Every]
+    constructor
+    · intro h i x hit live
+      simpa [hit] using h i live
+    · intro h i live
+      cases hit : xs[i]?
+      · rfl
+      · exact decide_eq_true (h hit live))
 
-theorem Projection.position_hit (r : Projection) (atPC : r.position? pc = some i) :
-    r.pcs[i]? = some pc := r.indexed pc i atPC
+def target (r : Projection) := Analysis.LoopVersion.target r.contains
 
-theorem Projection.position_first (r : Projection) : r.position? r.first = some 0 := r.entry
-
-def Projection.target (r : Projection) := Analysis.LoopVersion.target r.contains
-
+end Projection
 end Vive.Core.Loops
