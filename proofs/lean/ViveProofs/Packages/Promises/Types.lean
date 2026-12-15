@@ -81,25 +81,95 @@ namespace ViveProofs.Packages.Contracts.Typed
 open Vive.Core Vive.Compiler.Package.Promises
 open Requirements (Property)
 
+/-- Scalars are destination-free. An active loan of a fixed destination
+    permits no assignment of type arguments. -/
+structure AllowedLoans (old : List Need) (checks : Option (List ReadTrigger)) (plain : Nat → Prop) : Prop where
+  scalar : ∀ i, Need.applies (some [.scalar i]) checks → plain i
+  storage : ∀ i, Need.applies (some [.storage i]) checks → ¬plain i
+  required : ∀ k scope, .loan k scope ∈ old → Need.applies scope checks → k.elim False plain
+
 def Entails (old : List Need) : Need → Prop
-  | .loan k gs => ∃ hs, .loan k hs ∈ old ∧ Need.applies hs gs
+  | .loan k gs => ∀ checks plain, AllowedLoans old checks plain → Need.applies gs checks → k.elim False plain
   | .limit n => Integer.Entails (old.filterMap Need.limit?) n
   | .property k t gs => ∃ p hs, .property p t hs ∈ old ∧ Need.provides p k ∧ hs ⊆ gs
+
+private theorem applies_trans (pre : Need.applies scope roles) (hit : Need.applies roles checks) :
+    Need.applies scope checks := by
+  cases scope <;> cases roles <;> cases checks <;>
+    simp [Need.applies,List.all_eq_true] at *
+  exact fun _ r => hit _ (pre _ r)
+
+private theorem applies_refl : Need.applies gs gs := by cases gs <;> simp [Need.applies,List.all_eq_true]
+
+/-- Permitted checks require the same loan unless its own scalar condition discharges it. -/
+theorem Entails.activeLoan (h : Entails old (.loan k roles)) (hit : Need.applies roles checks)
+    (valid : AllowedLoans old checks plain) :
+    k.any (fun i => Need.applies (some [.scalar i]) roles) ∨
+      ∃ scope, .loan k scope ∈ old ∧ Need.applies scope checks := by
+  let requested := fun i => Need.applies (some [.scalar i]) roles ∨
+    ∃ scope, .loan (some i) scope ∈ old ∧ Need.applies scope checks
+  have grant : AllowedLoans old roles requested := by
+    refine ⟨fun _ h => .inl h,?_,?_⟩
+    · rintro i uses (scalar | ⟨scope,mem,active⟩)
+      · exact valid.storage i (applies_trans uses hit) (valid.scalar i (applies_trans scalar hit))
+      · exact valid.storage i (applies_trans uses hit) (valid.required _ _ mem active)
+    intro j scope mem pre
+    have active := applies_trans pre hit
+    cases j with
+    | none => exact valid.required _ _ mem active
+    | some i => exact .inr ⟨scope,mem,active⟩
+  have prior := h roles requested grant applies_refl
+  cases k with
+  | none => exact False.elim prior
+  | some i => exact prior
+
+private theorem condition : r ∈ gs.getD [] ↔ Need.applies (some [r]) gs := by
+  cases gs <;> simp [Need.applies]
 
 private theorem covered_iff : Need.covered old need ↔ Entails old need := by
   cases need with
   | limit n => exact Integer.covered_iff
   | loan k gs =>
-    simp only [Need.covered,List.any_eq_true,Entails]
+    simp only [Need.covered,Bool.or_eq_true,List.any_eq_true]
+    rw [or_comm]
     constructor
-    · rintro ⟨a,ha,ok⟩
-      cases a with
+    · intro grant checks plain valid hit
+      have enough (i) (free : plain i) (cover : some i == k || Need.applies (some [.storage i]) gs) :
+          k.elim False plain := by
+        simp only [Bool.or_eq_true,beq_iff_eq] at cover
+        rcases cover with rfl | use
+        · exact free
+        · exact False.elim (valid.storage i (applies_trans use hit) free)
+      rcases grant with ⟨r,mem,cover⟩ | ⟨n,mem,cover⟩
+      · cases r with
+        | input _ | storage _ => contradiction
+        | scalar i => exact enough i (valid.scalar i (applies_trans (condition.mp mem) hit)) cover
+      cases n with
       | limit _ | property _ _ _ => contradiction
       | loan j hs =>
-        simp only [Bool.and_eq_true,beq_iff_eq] at ok
-        exact ⟨hs,ok.1 ▸ ha,ok.2⟩
-    · rintro ⟨hs,m,ok⟩
-      exact ⟨.loan k hs,m,by simp [ok]⟩
+        obtain ⟨pre,args⟩ := Bool.and_eq_true_iff.mp cover
+        have free := valid.required _ _ mem (applies_trans pre hit)
+        cases j with
+        | none => exact False.elim free
+        | some i => exact enough i free args
+    · intro h
+      apply Classical.byContradiction
+      intro denied
+      have grant : AllowedLoans old gs (fun i => ¬Need.applies (some [.storage i]) gs) := by
+        refine ⟨?_,fun _ hit free => free hit,?_⟩
+        · intro i scalar stores
+          exact denied (.inl ⟨.scalar i,condition.mpr scalar,by simp [stores]⟩)
+        · intro j scope mem active
+          cases j with
+          | none => exact denied (.inr ⟨_,mem,by simp [active]⟩)
+          | some i =>
+            intro stores
+            exact denied (.inr ⟨_,mem,by simp [stores,active]⟩)
+      rcases h.activeLoan applies_refl grant with auto | ⟨hs,m,pre⟩
+      · cases k with
+        | none => contradiction
+        | some i => exact denied (.inl ⟨.scalar i,condition.mpr auto,by simp⟩)
+      · exact denied (.inr ⟨_,m,by cases k <;> simp [pre]⟩)
   | property k t gs =>
     simp only [Need.covered,List.any_eq_true,Entails]
     constructor
@@ -114,7 +184,7 @@ private theorem covered_iff : Need.covered old need ↔ Entails old need := by
 
 theorem member (h : n ∈ old) : Entails old n := by
   cases n with
-  | loan k gs => exact ⟨gs,h,by cases gs <;> simp [Need.applies,List.all_eq_true]⟩
+  | loan k gs => exact fun _ _ valid hit => valid.required k gs h hit
   | limit n => exact Integer.member (List.mem_filterMap.mpr ⟨_,h,rfl⟩)
   | property k t gs => exact ⟨k,gs,h,by simp [Need.provides],fun _ h => h⟩
 
@@ -131,20 +201,12 @@ private theorem provides_trans (a : Need.provides p q) (b : Need.provides q n) :
   all_goals simp_all
   rcases b with rfl|rfl <;> simp
 
-/-- Each activated loan was already required under the same checks. -/
-theorem Entails.activeLoan (h : Entails old (.loan k roles)) (hit : Need.applies roles checks) :
-    ∃ scope, .loan k scope ∈ old ∧ Need.applies scope checks := by
-  obtain ⟨scope,mem,pre⟩ := h
-  refine ⟨scope,mem,?_⟩
-  cases scope <;> cases roles <;> cases checks <;>
-    simp [Need.applies,List.all_eq_true] at *
-  exact fun _ r => hit _ (pre _ r)
-
 theorem Entails.trans (a : ∀ n ∈ mid, Entails old n) (b : Entails mid need) : Entails old need := by
   cases need with
   | loan k gs =>
-    obtain ⟨scope,hq,conds⟩ := b
-    exact (a _ hq).activeLoan conds
+    intro checks plain valid active
+    apply b checks plain _ active
+    exact ⟨valid.scalar,valid.storage,fun j scope mem hit => a _ mem checks plain valid hit⟩
   | limit n =>
     apply Integer.Entails.trans _ b
     intro q hit

@@ -329,8 +329,10 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   [`Loans.Path.safe`](ViveProofs/Packages/Loans.lean) shows that any type-dependent shared loan reached through whole-input calls,
   provider callbacks and declared reads under those substitutions stores no destination arena. Both compiler queries agree.
   Whole instances inherit restrictions through executable calls. Input positions follow all written calls.
-  [`Typed.Entails.activeLoan`](ViveProofs/Packages/Promises/Types.lean) finds a prior loan obligation for each new one activated by the same input and type conditions.
-  This checks the published conditions. Completeness of positional triggers for specialization remains open.
+  For loan duties, [`Typed.checked`](ViveProofs/Packages/Promises/Types.lean) accepts exactly the replacements that preserve every permitted assignment of checks and destination-free type arguments.
+  A scalar check requires a destination-free argument, and a storage check requires a destination. On permitted checks, `Typed.Entails.activeLoan` finds the same active duty in the pin unless its own scalar condition discharges it.
+  [`Relaxes.loans`](ViveProofs/Packages/Promises/Bounds.lean) applies that result to supplied types when `Ty.isScalar` and `Arenas.ofChecked` confirm the active type checks.
+  Completeness of positional triggers for specialization remains open.
   [`Path.typedCall` and `typedSafe`](ViveProofs/Packages/Loans/Instances.lean) derive the substitutions for calls and loans from Core admission and [instance authorization](ViveProofs/Packages/Resolution/Authorizations.lean).
   `Path.typedCallback` uses the callback types bound by the source loader.
   For instances reached from ordinary roots, `Path.sourceSafe` derives authorization from `fromFiles`.

@@ -866,19 +866,36 @@ end
     changed = source.replace("  locals r:ref<Maybe<T>>", "  locals r:ref<Maybe<T>> tmp:U\n  move ctx tmp\n  move tmp ctx")
     verify(changed, "hold.ownerReads no longer preserves input 0")
 
+    def loan(t):
+        return DORMANT_BRIDGE.replace("proc bridge", "pub proc hold").replace(
+            "Maybe<T>", f"Maybe<{t}>").replace("inspect<T,U>", f"inspect<{t},U>")
+
+    def checked(k):
+        pin({"requires": [
+            {"withoutDestinations": k, "ifChecked": [{"input": 0}, {kind: 1}]}
+            for kind in ("scalar", "storage")
+        ]})
+
     # A caller of inspect keeps its promise when an unused binding disappears.
-    pin({"requires": [
-        {"withoutDestinations": 0, "ifChecked": [{"input": 0}, {kind: 1}]}
-        for kind in ("scalar", "storage")
-    ]})
-    direct = DORMANT_BRIDGE.replace("proc bridge", "pub proc hold")
+    checked(0)
+    direct = loan("T")
     verify(owner + choices + direct)
     verify(owner + direct)
 
+    # A fixed destination excludes every substitution under these checks.
+    fixed = owner + loan("destinations<word>")
+    verify(fixed, "hold.requires now needs")
+    checked(None)
+    verify(fixed)
+    verify(owner + direct)
+
     # One argument fills both roles. Its scalar case already satisfies the loan.
-    shared = owner + direct.replace("Maybe<T>", "Maybe<U>").replace("inspect<T,U>", "inspect<U,U>")
+    shared = owner + loan("U")
     pin({"requires": [{"withoutDestinations": 1, "ifChecked": [{"input": 0}, {"storage": 1}]}]})
     verify(shared)
+    # The old row excludes a stored destination in U when the input is checked.
+    verify(owner.replace("ctx:U", "read ctx:U") + direct)
+    verify(owner + direct, "hold.requires now needs")
     pin({"requires": []})
     verify(shared, "hold.requires now needs")
 

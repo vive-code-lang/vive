@@ -27,7 +27,7 @@ private theorem indexed (names : List String) (args : List Ty)
 def Satisfies (rs : List Record) (args : List Ty) (deps : List (Option Nat)) :=
   ∀ k ∈ deps, k.elim False fun j => ∀ t, args[j]? = some t → ArenaFree rs t
 
-private theorem scalarFree (scalar : t.isScalar) : ArenaFree rs t := by
+theorem scalarFree (scalar : t.isScalar) : ArenaFree rs t := by
   have empty : children rs t = .ok [] := by cases t <;> simp_all [Ty.isScalar,children,pure,Except.pure]
   have onlyRoot : ∀ u, Stored rs [t] u → u = t := by
     intro u seen

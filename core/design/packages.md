@@ -4848,12 +4848,20 @@ names a type argument that must be scalar. Since scalars store no
 destinations, Vive omits a row with `scalar` and `withoutDestinations`
 on the same argument. The [duties theorem](../../proofs/lean/ViveProofs/Packages/Loans/Arguments.lean)
 shows that omitting these rows preserves the permitted substitutions.
+An older archive may still contain such a row. The row adds no
+requirement when Vive compares it with your pin.
 
 All conditions in one row apply together. An empty list leaves the
 check private. The rows describe possible checks. Admission resolves the
 actual types and method bindings. An unconditional obligation covers
 a checked one for the same argument. A replacement can add conditions
 to a checked obligation because fewer substitutions must then satisfy it.
+When `withoutDestinations` is `null`, the loan reaches fixed destination
+storage. The pin excludes every substitution that triggers the check,
+so a replacement can name a type argument under the same or narrower
+conditions. The same reasoning applies when a pinned duty excludes
+destinations in an argument and a replacement’s checks require
+destinations in that argument.
 
 A read of a known scalar can use a permission proved for every choice
 of the worker. Changing a private input from `ctx:U` to `ctx:word`

@@ -97,9 +97,15 @@ def applies (prior next : Option (List ReadTrigger)) : Bool :=
   prior.all fun scope => next.any fun roles => scope.all roles.contains
 
 def covered (old : List Need) : Need → Bool
-  | .loan k gs => old.any fun
-    | .loan j hs => j == k && applies hs gs
-    | _ => false
+  | .loan k gs =>
+    -- A scalar or a prior loan requires plain storage. If the new checks
+    -- require a destination there, no earlier substitution can trigger them.
+    let covers := fun i => some i == k || applies (some [.storage i]) gs
+    old.any (fun
+      | .loan j hs => applies hs gs && j.all covers
+      | _ => false) || (gs.getD []).any fun
+        | .scalar i => covers i
+        | _ => false
   | .limit n => IntegerNeed.covered (old.filterMap limit?) n
   | .property k t gs => old.any fun
     | .property p u hs => t == u && provides p k && hs.all gs.contains

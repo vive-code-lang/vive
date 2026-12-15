@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.TreeMap.Lemmas
 import ViveProofs.Packages.Promises.Change
+import ViveProofs.Packages.Loans.Arguments
 
 /-! A contract publishes a set of serialized open obligations and a
     ceiling on effects after projecting private allocation sites. -/
@@ -170,6 +171,37 @@ theorem Replaces.required (h : Replaces m x n y) (use : Obligations n j) :
     intro d before
     obtain ⟨i,known,read⟩ := List.mem_filterMap.mp (List.mem_reverse.mp before)
     exact Typed.member (List.mem_filterMap.mpr ⟨i,inside known,read⟩)
+
+/-- When the compiler's storage queries justify the active type checks,
+    comparing the two serialized requirement lists preserves every loan on
+    the concrete substitution. Input checks can be chosen arbitrarily. -/
+theorem Relaxes.loans {p : Checked} (h : Relaxes (.arr a) (.arr b)) (args : List Ty)
+    (scalar : ∀ i, Need.applies (some [.scalar i]) checks → (args[i]?).any Ty.isScalar)
+    (storage : ∀ i, Need.applies (some [.storage i]) checks →
+      (args[i]?).any (StorageInputs.Arenas.ofChecked p).contains)
+    (prior : ∀ k gs, Need.loan k gs ∈ (Need.partition a).2 → Need.applies gs checks →
+      Loans.Satisfies p.records args [k]) :
+    ∀ k gs, Need.loan k gs ∈ (Need.partition b).2 → Need.applies gs checks →
+      Loans.Satisfies p.records args [k] := by
+  obtain ⟨_,_,old,new,_,covers⟩ := h
+  cases Json.arr.inj old
+  cases Json.arr.inj new
+  let safe := fun (i : Nat) => ∀ t, args[i]? = some t → Storage.ArenaFree p.records t
+  have entitled : Typed.AllowedLoans (Need.partition a).2 checks safe := by
+    refine ⟨?_,?_,?_⟩
+    · intro i hit t arg
+      apply Loans.scalarFree
+      simpa [arg] using scalar i hit
+    · intro i hit clear
+      have shared := storage i hit
+      cases arg : args[i]? with
+      | none => simp [arg] at shared
+      | some t => simp [arg,Storage.checkedFree (clear t arg)] at shared
+    · intro k scope hit active
+      exact prior k scope hit active k (by simp)
+  intro k scope hit active
+  simp only [Loans.Satisfies,List.mem_singleton,forall_eq]
+  exact covers _ hit checks safe entitled active
 
 def publicEvent (e : Effects.Event) :=
   {e with resource := Promises.external e.resource, mode := Promises.external e.mode}
