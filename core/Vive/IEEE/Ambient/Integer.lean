@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IntegerBounds
 import Vive.IEEE.Truncation
 
 /-!
@@ -30,7 +31,8 @@ namespace IntKind
   | .u64 => 64
 
 def contains (k : IntKind) (n : Int) : Prop :=
-  (if k.signed then -(2^k.power) else 0) ≤ n ∧ n < 2^k.power
+  let limit := Core.IntegerBounds.pow2 k.power
+  (if k.signed then -limit else 0) ≤ n ∧ n < limit
 
 instance (k : IntKind) (n : Int) : Decidable (k.contains n) := inferInstanceAs (Decidable (_ ∧ _))
 

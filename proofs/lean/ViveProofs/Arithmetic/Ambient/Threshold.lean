@@ -221,7 +221,7 @@ theorem truncate_of_bound (p : Precision) (bits : Raw p) (dst : IntKind) (fits :
     rw [decode_eq, value, if_pos finite, integral]
   have allowed : dst.contains z := by
     have cap : (q : Int) < 2^dst.power := by exact_mod_cast room
-    unfold IntKind.contains z
+    unfold IntKind.contains Vive.Core.IntegerBounds.pow2 z
     by_cases neg : v.negative
     · rcases sign neg with signed | tiny
       · simp only [signed,neg,↓reduceIte]; omega

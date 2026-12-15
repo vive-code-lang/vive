@@ -61,7 +61,7 @@ theorem truncate_nonnegative (p : Precision) (bits : Raw p) (k : Nat) (hk : k �
   have room : whole m e < 2^kind.power := Nat.lt_of_lt_of_le lt (Nat.pow_le_pow_right (by decide) fits)
   have valid : kind.contains (whole m e) := by
     have limit : (whole m e : Int) < 2^kind.power := by exact_mod_cast room
-    unfold IntKind.contains
+    unfold IntKind.contains Core.IntegerBounds.pow2
     split <;> omega
   simp [truncate?,decoded,integral,valid,wire,← UInt64.toNat_inj,BitVec.toNat_ofInt]
   rfl
@@ -79,7 +79,7 @@ theorem truncate_signed (p : Precision) (bits : Raw p) (kind : IntKind) (hs : ki
     obtain ⟨m,e,decoded,lt⟩ := truncMagnitude_lt p bits kind.power hk small
     rw [decoded,integral]
     refine ⟨_,rfl,?_⟩
-    simp only [IntKind.contains,hs,↓reduceIte]
+    simp only [IntKind.contains,Core.IntegerBounds.pow2,hs,↓reduceIte]
     have limit : (whole m e : Int) < 2^kind.power := by exact_mod_cast lt
     split <;> omega
   · have eq : bits = BitVec.ofNat p.width (2^(p.width-1) + p.integerLimit kind.power) := by
