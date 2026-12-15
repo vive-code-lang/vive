@@ -254,9 +254,6 @@ def validName (name : String) : Bool := Identifier.valid name && !reserved name
 def spellName (name : String) : String :=
   if validName name then name else "`" ++ name ++ "`"
 
-/-- A following type name distinguishes a sum declaration from a function named sum. -/
-def startsSum (head next : String) : Bool := head == "sum" && validName next
-
 /-- Receiver selections follow the member. An indexed suffix already
     starts there and a dotted call keeps its original root location. -/
 def Token.selectorSite (t : Token) :=
@@ -271,19 +268,5 @@ def callName (root : Token) (fields : Array Token) : Token :=
       | _ => root.constructorName
     {root with text := String.intercalate "." (root.text :: fields.toList.map (·.text)),
                role := .qualified fields.back!.toSite spelling}
-
-/-- Recover the spelling represented by a source coordinate in an editor diagnostic.
-    Field reads have separate tokens; a qualified function call carries one name. -/
-def tokenAtColumn (tokens : Array Token) (column : Nat) : Option Token := do
-  let i ← tokens.findIdx? (·.column == column)
-  let root := tokens[i]!
-  let mut j := i+1
-  let mut fields := #[]
-  while (tokens[j]?).any (·.text == ".") do
-    let some field := tokens[j+1]? | break
-    unless validName field.text do break
-    fields := fields.push field
-    j := j+2
-  return if (tokens[j]?).any (·.text == "(") then callName root fields else root
 
 end Vive.Surface
