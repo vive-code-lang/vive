@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.StorageInputs
 import Vive.Core.Typing.FieldSubstitution
-import ViveProofs.Packages.Storage
+import ViveProofs.Packages.Records.Bounds
 
 /-! Follow representation edges after substituting the fields of each applied layout. -/
 namespace ViveProofs.Packages.Storage
@@ -146,10 +146,101 @@ private theorem forLoans (p : Checked) (t : Ty) : (StorageInputs.Arenas.forLoans
   let targets := p.procs.flatMap fun q => q.decl.slots.filterMap (·.ty.inner?)
   exact congrFun (TypeQuery.memo targets id (fun ty => ty.anyTerm named) (storedArena p.records)).property t
 
-theorem declaredFree {p : Checked} (free : ArenaFree p.records t) : (StorageInputs.Arenas.forLoans p).contains t = false := by
-  change (if t.anyTerm named then (t.anyTerm arena || _) && (StorageInputs.Arenas.forLoans p).stored t
-    else t.anyTerm arena) = false
+private theorem contains_eq (p : Checked) (t : Ty) :
+    (StorageInputs.Arenas.forLoans p).contains t = (StorageInputs.Arenas.ofChecked p).contains t := by
+  unfold StorageInputs.Arenas.contains
   rw [forLoans]
+  rfl
+
+theorem declaredFree {p : Checked} (free : ArenaFree p.records t) : (StorageInputs.Arenas.forLoans p).contains t = false := by
+  rw [contains_eq]
   exact checkedFree free
+
+private theorem substitute (t : Ty) {bs : List (String × Ty)}
+    (actual : ∀ n u, bs.lookup n = some u → u.anyTerm arena = false) :
+    t.anyTerm arena = false → (t.subst bs).anyTerm arena = false := by
+  induction t using Ty.rec (motive_2 := fun ts =>
+    Ty.anyTerms arena ts = false → Ty.anyTerms arena (ts.map (·.subst bs)) = false)
+  case var n =>
+    cases hit : bs.lookup n <;> simp [Ty.subst,hit]
+    exact fun _ => actual n _ hit
+  all_goals simp [Ty.subst,Ty.anyTerm,Ty.anyTerms,arena,Ty.inner?]
+  all_goals try assumption
+  case cons hd tl ph pt yes =>
+    simp [Ty.anyTerms] at yes
+    exact ⟨ph yes.1,pt yes.2⟩
+
+private theorem lookup {ns : List String} {ts : List Ty} (hit : (ns.zip ts).lookup n = some ty) : ty ∈ ts := by
+  obtain ⟨_,_,eq,_⟩ := List.lookup_eq_some_iff.mp hit
+  have mem : (n,ty) ∈ ns.zip ts := by rw [eq]; simp
+  exact (List.of_mem_zip mem).2
+
+private def Absent (rs : List Record) (t : Ty) :=
+  t.anyTerm arena = false ∧
+    (t.anyTerm named = false ∨ ∀ r ∈ rs, ∀ f ∈ r.fields, f.ty.anyTerm arena = false)
+
+private theorem keep (ok : Records.Valid rs) (s : Absent rs parent)
+    (edge : children rs parent = .ok targets) (hit : x ∈ targets) : Absent rs x := by
+  cases parent
+  case named n args =>
+    have ds := s.2.resolve_left (by simp [Ty.anyTerm,named])
+    refine ⟨?_,.inr ds⟩
+    cases found : (Record.byName rs)[n]? with
+    | none => simp [children,found,pure,Except.pure] at edge; subst targets; contradiction
+    | some r =>
+      have row : findDecl? rs Record.name n = some r := by
+        simpa [Record.byName,Vive.Analysis.toMap,indexed_findDecl? ok.distinct,findDecl?,List.findM?_id] using found
+      simp [children,found,pure,Except.pure] at edge
+      rw [← edge,Record.fieldsAt,List.map_map] at hit
+      obtain ⟨f,mem,rfl⟩ := List.mem_map.mp hit
+      have clear : ∀ a ∈ args, a.anyTerm arena = false := by simpa [Ty.anyTerm,Ty.anyTerms_eq,arena] using s.1
+      exact substitute f.ty (fun _ _ h => clear _ (lookup h)) (ds r (findDecl?_member row).1 f mem)
+  all_goals
+    simp only [children,pure,Except.pure,Except.ok.injEq] at edge
+    rw [← edge] at hit
+    simp at hit
+  all_goals
+    subst x
+    simp [Absent,Ty.anyTerm,named,arena,Ty.inner?] at s ⊢
+  all_goals exact s
+
+private theorem free (ok : Records.Valid rs) (absent : Absent rs root) : ArenaFree rs root := by
+  have clear {t} (seen : Stored rs [root] t) : Absent rs t := by
+    induction seen with
+    | root mem => rwa [List.mem_singleton.mp mem]
+    | step _ edge hit ih => exact keep ok ih edge hit
+  intro e hit
+  have none := (clear hit).1
+  simp [Ty.anyTerm,arena] at none
+
+private def fields (rs : List Record) := rs.any fun r => r.fields.any fun f => f.ty.anyTerm arena
+
+/-- The syntactic checks can bypass storage traversal only when no stored
+    field can introduce a destination. On validated records the traversal
+    terminates for every seed, including previously unseen substitutions. -/
+theorem ofChecked_iff {p : Checked} (ok : Records.Valid p.records) (t : Ty) :
+    (StorageInputs.Arenas.ofChecked p).contains t = false ↔ ArenaFree p.records t := by
+  refine ⟨?_,checkedFree⟩
+  intro h
+  change (if t.anyTerm named then
+    (t.anyTerm arena || fields p.records) &&
+    (Ty.storedTypes (Record.byName p.records) [t]).toOption.any (·.any arena)
+    else t.anyTerm arena) = false at h
+  split at h
+  · by_cases possible : (t.anyTerm arena || fields p.records) = true
+    · obtain ⟨ts,done⟩ := Records.stored_types ok [t]
+      apply (noDestinations_iff done).mp
+      rw [possible,done,Bool.true_and] at h
+      exact h
+    · apply free ok
+      have absence : t.anyTerm arena = false ∧ fields p.records = false := by simpa using possible
+      exact ⟨absence.1,.inr (by simpa [fields] using absence.2)⟩
+  · rename_i plain
+    exact free ok ⟨h,.inl (by simpa using plain)⟩
+
+theorem forLoans_iff {p : Checked} (ok : Records.Valid p.records) (t : Ty) :
+    (StorageInputs.Arenas.forLoans p).contains t = false ↔ ArenaFree p.records t := by
+  rw [contains_eq]
+  exact ofChecked_iff ok t
 
 end ViveProofs.Packages.Storage

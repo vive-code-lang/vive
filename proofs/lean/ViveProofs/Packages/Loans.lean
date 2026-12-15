@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ScalarInputs.Requests
 import ViveProofs.Packages.Loans.Calls
 import ViveProofs.Packages.Loans.Layouts
 
-/-! Check a generic owner loan along an arbitrary finite path of written calls. -/
+/-! Direct shared loans and substitutions along finite paths of written calls. -/
 namespace ViveProofs.Packages.Loans
 open Vive.Core Storage
 
@@ -12,14 +13,17 @@ private theorem loan {α} (f : Nat → Nat → Option α)
   unfold StorageInputs.withLoan? at *
   split at hit <;> cases hit <;> rfl
 
+/-- A shared loan of a live formal, at any concrete or generic type. -/
+def Shared (q : CheckedProc) (i : Nat) (ty : Ty) :=
+  ∃ src dst target op yes no,
+    q.decl.args[i]? = some src ∧ src.live ∧ src.ty.owns ∧
+    q.decl.slots[dst]? = some target ∧ (target.ty = .ref ty ∨ target.ty = .slice ty) ∧
+    .step op yes no ∈ q.code.toList ∧
+    StorageInputs.withLoan? (fun d j => some (d,j)) op = some (dst,i)
+
 /-- A shared, type-dependent loan of a live input. -/
 def Borrows (q : CheckedProc) (i : Nat) (ty : Ty) :=
-  !q.decl.params.isEmpty ∧ !TypeGrowth.isGround ty ∧
-    ∃ src dst target op yes no,
-      q.decl.args[i]? = some src ∧ src.live ∧ src.ty.owns ∧
-      q.decl.slots[dst]? = some target ∧ (target.ty = .ref ty ∨ target.ty = .slice ty) ∧
-      .step op yes no ∈ q.code.toList ∧
-      StorageInputs.withLoan? (fun d j => some (d,j)) op = some (dst,i)
+  !q.decl.params.isEmpty ∧ !TypeGrowth.isGround ty ∧ Shared q i ty
 
 private theorem active {p : Checked} (member : q ∈ p.procs) (b : Borrows q i ty) :
     p.arenaReads?.isSome := by
@@ -46,6 +50,90 @@ private theorem slotAt (slots : List Slot) {i : Nat} {s : Slot} (slot : slots[i]
   obtain ⟨h,e⟩ := List.getElem?_eq_some_iff.mp slot
   rw [getElem!_pos _ _ (by simpa using h)]
   simpa using e
+
+private def changes (g : StorageInputs.LoanTypes) (dst src : Nat) :=
+  let (slots,a) := g.get
+  let writable := match slots[dst]!.ty with
+    | .ref t | .slice t => a.contains t
+    | t => t.isExclusiveView
+  (if writable then some src else none).toList
+
+private theorem writes (g : StorageInputs.LoanTypes)
+    (loan : StorageInputs.withLoan? (fun d i => some (d,i)) op = some (dst,src)) :
+    StorageInputs.writes g (.step op y n) = dst :: changes g dst src := by
+  unfold StorageInputs.withLoan? at loan
+  split at loan <;> cases loan
+  all_goals try rfl
+
+  rename_i series
+  cases series <;> rfl
+
+private theorem used {p : Checked} (ctx : ScalarInputs.Forwarding p) (g)
+    (loan : StorageInputs.withLoan? (fun d i => some (d,i)) op = some (dst,src)) :
+    StorageInputs.uses ctx g (.step op y n) = StorageInputs.writes g (.step op y n) := by
+  unfold StorageInputs.withLoan? at loan
+  split at loan <;> cases loan <;> rfl
+
+private theorem retain {p : Checked} (ctx : ScalarInputs.Forwarding p) (fuel todo done)
+    (seen : k ∈ done) : k ∈ ScalarInputs.collectWith ctx (ScalarInputs.visit ctx) fuel todo done := by
+  induction fuel generalizing todo done with
+  | zero => exact seen
+  | succ m ih =>
+    cases todo with
+    | nil => exact seen
+    | cons x xs =>
+      rw [ScalarInputs.collectWith]
+      exact ih _ _ (List.mem_cons_of_mem _ seen)
+
+private theorem zero (qs : List CheckedProc) (m : Nat)
+    (bound : qs.foldl (fun n q => n + q.decl.args.length) m = 0) :
+    m = 0 ∧ ∀ q ∈ qs, q.decl.args.length = 0 := by
+  induction qs generalizing m with
+  | nil => exact ⟨bound,by simp⟩
+  | cons q qs ih =>
+    obtain ⟨total,rest⟩ := ih (m + q.decl.args.length) bound
+    refine ⟨by omega,?_⟩
+    intro v hv
+    rcases List.mem_cons.mp hv with rfl | mem
+    · omega
+    · exact rest v mem
+
+private theorem entry {p : Checked} (q : CheckedProc) (member : q ∈ p.procs) (slot : i < q.decl.args.length) :
+    (q.decl.name,i) ∈ ScalarInputs.forwardingPlan p (q.decl.name,i) (.indexed p) := by
+  let ctx := ScalarInputs.Forwarding.indexed p
+  unfold ScalarInputs.forwardingPlan ScalarInputs.collect
+  cases size : ctx.bound.get with
+  | zero =>
+    have empty := (zero p.procs 0 size).2 q member
+    omega
+  | succ n =>
+    rw [ScalarInputs.collectWith]
+    exact retain _ _ _ _ (by simp)
+
+/-- Successful review of an ordinary body excludes writable destination
+    storage from direct loans at the reviewed type. -/
+theorem Shared.safe {p : Checked} {q : CheckedProc} (layouts : Records.Valid p.records)
+    (found : p.findProc? q.decl.name = some q) (body : !q.decl.isMethod && q.decl.nativeLeaf.isNone)
+    (plan : StorageInputs.ReadPlan (.indexed p) q i) (shared : Shared q i ty) :
+    Storage.ArenaFree p.records ty := by
+  obtain ⟨src,dst,target,op,y,n,input,_,_,slot,kind,member,loan⟩ := shared
+  let g := StorageInputs.loans p q.decl
+  have here : IR.Instruction.step op y n ∈ q.code := Array.mem_toList.mp member
+  have no : i ∉ StorageInputs.writes g (.step op y n) := by
+    rcases plan with local_ | followed
+    · rw [← used (.indexed p) _ loan]
+      exact local_ _ here
+    have seen := entry q (findDecl?_member found).1 (List.getElem?_eq_some_iff.mp input).1
+    have hit : (ScalarInputs.Forwarding.indexed p).find? q.decl.name = some q :=
+      (p.proceduresByName_eq _).trans found
+    exact followed _ _ _ seen hit body _ here
+  rw [writes g loan] at no
+  apply (Storage.forLoans_iff layouts ty).mp
+  apply Bool.eq_false_iff.mpr
+  intro yes
+  have atDst := slotAt _ slot
+  rcases kind with kind | kind
+  all_goals simp [g,StorageInputs.loans,deferredIndex,Thunk.get,changes,atDst,kind,yes] at no
 
 theorem seed (b : Borrows q i ty) (exposed : k ∈ StorageInputs.exposed layouts q.decl ty) :
     ((q.decl.name,some i),k) ∈ StorageInputs.openLoans layouts q := by
