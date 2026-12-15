@@ -622,13 +622,13 @@ pub fn check_quote(src expected:bytes): word
 | `T[N]` | Fixed inline. `ids := [3 5 8]` gives `word[3]`. Type narrower elements explicitly. Separate expressions as `[x, -y]`. |
 | `T[]` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. |
 | `view<T>`, `mutview<T>` | Shared or exclusive contiguous native storage. `.stride` counts bytes per element. `.len` counts view or array elements. `rows[i] = item` retains `item:T` without `copy`. `edit rows[..n][i].data[j..]` lends a suffix. |
-| `span` | Read-only words. Borrow a span whole or `xs[first..stop]` from a span or word owner. |
+| `span` | Read-only words. Borrow a span. Slice spans or word owners with `xs[first..stop]`. |
 | `owner` | Owned words. Read `a[i]`, `row.data[i]` or `rows[r].data[i]`. |
 | `buffer<T>` | Owned growable storage with a live prefix. `len` and `capacity` differ. |
 | `slots<T>` | Sparse storage. In-range slots can be vacant. |
 | `cell<T>` | Owns one item at a stable address (index zero). |
 
-Readers share spans, overlapping views and, in logical calls, references. Calls, joins and tuples partition arrays (`rows[i].data`), buffers or views. Try `mid hi := edit data[a..b], data[b..]`. Tuples can mix parents. Cuts count parent elements or packed cells. Signed indices must be nonnegative **after** evaluation at declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
+Readers share spans, overlapping views and, in logical calls, references. Calls, joins and tuples partition arrays, buffers or views. Workers open writable `grid[i].rows` once. Try `mid hi := edit data[a..b], data[b..]`. Tuples can mix parents. Cuts count parent elements or packed cells. Signed indices must evaluate as nonnegative at their declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
 
 A `rows:bytes[]` binding or parameter borrows both regions of `[header payload[..n]]`. `rows[i][..n]` checks the row first. `part := (if use then data[start..] else rows[i])[..n]` evaluates one source. Choices between typed field cuts infer their lenders.
 

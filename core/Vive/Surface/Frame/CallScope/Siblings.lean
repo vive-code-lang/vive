@@ -79,6 +79,8 @@ structure Sibling.Row where
   parents : List (Expr × Expr)
   leaf : Expr
   edits : List Expr
+  pin : Bool
+  grouped : Bool
   changes : String → Bool := fun _ => true
 
 /-- A word already held in a temporary, or untouched by later arguments,
@@ -86,42 +88,11 @@ structure Sibling.Row where
 def Sibling.Row.after (row : Row) (edits : InputEdits) (i : Nat) : Row :=
   {row with changes := fun place => edits.contains none || edits.changesAfter i place}
 
-/-- Share a projection when any peer edits it. For different fields,
-    share just the edited row and the arrays on its indexed path.
-    Resolve packed layouts in the caller before comparing units. -/
-@[specialize] def Sibling.openings {m} [Monad m] (args : Array Expr) (i : Nat) (hold : Bool)
-    (typed? : Option (Expr × Core.Ty)) (project : Expr → m (Option (Expr × Core.Ty))) :
-    m (Option Nat × Option Row) := do
-  unless args.size > 1 && args.any (· matches .unary {text := "edit", ..} (.window ..)) do return (none,none)
-  let e := plain args[i]!
-  let (leaf,_) := fieldPath (residentRoot e)
-  let parent? := if let .index p .. := leaf then some p else none
-  unless typed?.isSome || ((e matches .window ..) && parent?.isSome) do return (none,none)
-  let parent? := parent?.filter fun p => (e matches .window ..) && (hold || (fieldPath p).1 matches .index ..)
-  let mut first := none
-  let mut edited := false
-  let mut other := false
-  let mut edits := []
-  for j in [:args.size] do
-    let a := args[j]!
-    let w := plain a
-    let same := i == j || sameWindowParent e w
-    if !edited then
-      let peer ← if i == j then pure true else match typed?, w with
-        | some (item,layout), .window root .. => do
-          pure ((← project root).any fun (src,ty) => ty == layout && sameSelector src item)
-        | some _, _ => pure false
-        | none, _ => pure same
-      if peer then
-        if first.isNone then first := some j
-        edited := a matches .unary ..
-        if edited && parent?.isNone then return (first,none)
-    if parent?.isSome && (w matches .window ..) && sharesResident e w true then
-      other := other || !same
-      if a matches .unary .. then edits := residentRoot w :: edits
-  let row? := if !other || edits.isEmpty then none else
-    parent?.map fun p => ({parents := ancestors p p,leaf,edits} : Row)
-  return (if edited then first else none,row?)
+/-- A packed layout name is resolved in the operand’s lexical scope. -/
+@[specialize] private def packedPeer {m} [Monad m] (selected : Expr × Core.Ty)
+    (w : Expr) (project : Expr → m (Option (Expr × Core.Ty))) : m Bool := do
+  let .window root .. := w | return false
+  return (← project root).any fun (src,ty) => ty == selected.2 && sameSelector src selected.1
 
 structure Sibling.Rows where
   indices : List (Expr × String) := []
@@ -132,14 +103,14 @@ private def prior (e : Expr) (xs : List (Expr × String)) :=
 
 /-- Open each shared ancestor at its first use. Retain a selected
     subscript across effects when a peer writes in that row. -/
-@[specialize] def Sibling.Row.lend {m} [Monad m] (row : Row) (held : Rows) (pin write : Bool)
+@[specialize] def Sibling.Row.lend {m} [Monad m] (row : Row) (held : Rows) (write : Bool)
     (index : Nat → m String) (copy : String → m String) (open_ : Nat → Option String → String → Bool → m String) :
     m (String × Rows) := do
   let written := fun key => row.edits.any (selects key)
   let sub (held : Rows) (e : Expr) (j : Nat) := do
     if let some pos := prior e held.indices then return (pos,held)
     let src ← index j
-    unless pin && (e matches .index _ _ (.name ..)) && written e do return (src,held)
+    unless row.pin && (e matches .index _ _ (.name ..)) && written e do return (src,held)
     let pos ← if row.changes src then copy src else pure src
     return (pos,{held with indices := (e,pos)::held.indices})
   let mut parent? := none
@@ -156,24 +127,72 @@ private def prior (e : Expr) (xs : List (Expr × String)) :=
   let (pos,next) ← sub saved row.leaf j
   return (← open_ j parent? pos write,next)
 
-/-- The first worker to select a writable array field opens its parent.
+/-- The first operand to select a writable array field opens its parent.
     Later cuts can read new coordinates while borrowing that same view. -/
 structure WorkerField (α : Type) where
   window : Expr
   view? : Option α := none
+  grouped : Bool := false
+  indices : List (Expr × String) := []
 
-def WorkerField.edit? (arg : Expr) : Option (WorkerField α) := do
-  let value := (namedArgument? arg).elim arg Prod.snd
-  let .unary {text := "edit", ..} window@(.window parent ..) := value | none
-  guard ((fieldPath parent).1 matches .index ..)
-  return {window}
+def WorkerField.edits (args : Array Expr) : Array (WorkerField α) :=
+  let value := fun arg => (namedArgument? arg).elim arg Prod.snd
+  args.filterMap fun arg => do
+    let .unary {text := "edit", ..} window@(.window parent ..) := value arg | none
+    guard (parent matches .field .. | .index ..)
+    let grouped := args.size > 1 && args.any fun a =>
+      let peer := plain (value a)
+      siblingWindows window peer && !sameWindowParent window peer
+    return {window,grouped}
 
-def WorkerField.index? (fields : Array (WorkerField α)) (arg : Expr) :=
-  fields.findIdx? fun f => sameWindowParent f.window (plain arg)
+def WorkerField.remember (f : WorkerField α) (view : α) (rows : Sibling.Rows) : WorkerField α :=
+  let indices := if f.view?.isSome then f.indices else rows.indices.filter (fun (i,_) => selects i (residentRoot f.window))
+  {f with view? := some view,indices}
+
+@[specialize] def WorkerField.index? {m} [Monad m] (fields : Array (WorkerField α)) (arg : Expr)
+    (typed : m (Option (Expr × Core.Ty))) (project : Expr → m (Option (Expr × Core.Ty))) : m (Option Nat) := do
+  if fields.isEmpty then return none
+  if let some selected ← typed then
+    for h : j in [:fields.size] do
+      if ← packedPeer selected fields[j].window project then return some j
+    return none
+  return fields.findIdx? fun f => sameWindowParent f.window (plain arg)
+
+/-- A writable array on the path to two fields can be opened only once.
+    Share that array across jobs. Each distinct field still selects its
+    own index in source order. -/
+def WorkerField.row? (fields : Array (WorkerField α)) (arg : Expr) (args : Array Expr)
+    (held : Sibling.Rows) (worker shares pin : Bool) : Option Sibling.Row := do
+  guard (!fields.isEmpty)
+  let w@(.window src ..) := plain arg | none
+  let leaf := (fieldPath src).1
+  let .index p .. := leaf | none
+  let parents := ancestors p p
+  let grouped := worker && shares && fields.any (fun f => f.grouped && siblingWindows w f.window)
+  let together := (pin || !held.indices.isEmpty || !parents.isEmpty) &&
+    args.any (fun a => (plain a matches .window ..) && editsResident w true a) &&
+    args.any (fun a => (plain a matches .window ..) && !sameWindowParent w (plain a) && sharesResident w (plain a) true)
+  let edits := fields.toList.map fun f => residentRoot f.window
+  guard (grouped || together || (worker && parents.any (fun (_,array) => edits.any (selects array))))
+  return {parents,leaf,edits,grouped,pin := grouped || (pin && together)}
 
 structure WorkerWindows (α β : Type) where
   cuts : Std.HashMap (String × Nat) α := {}
   fields : Array (WorkerField β) := #[]
+  arrays : List (Expr × String) := []
+
+/-- A later job can take two fields of a previously selected row.
+    Both use the held subscript, even if the new field comes first. -/
+@[specialize] def WorkerWindows.rows {m} [Monad m] (w : WorkerWindows α β) (args : Array Expr)
+    (project : Expr → m (Option (Expr × Core.Ty))) : m Sibling.Rows := do
+  let mut rows : Sibling.Rows := {arrays := w.arrays}
+  unless w.fields.any (fun f => !f.indices.isEmpty) do return rows
+  for arg in args do
+    let window@(.window src ..) := plain arg | continue
+    unless args.any (editsResident window true) do continue
+    if let some j ← WorkerField.index? w.fields arg (project src) project then
+      if let some f := w.fields[j]? then rows := {rows with indices := rows.indices ++ f.indices}
+  return rows
 
 def Sibling.bounds? (value : Expr) : Option (Expr × Expr) :=
   if let .window _ _ a n := plain value then some (a,n) else none
@@ -368,10 +387,6 @@ private def WorkerOperands.words (worker : WorkerOperands) (places : List String
   | .declared frame _ markers => workerCut frame.1 (restoreMarkers markers places)
   | .raw words => words
 
-def WorkerOperands.joined (left right : WorkerOperands) (places : Array String) :=
-  let size := left.slots.length
-  left.words (places.extract 0 size).toList ++ "|" :: right.words (places.extract size places.size).toList
-
 private def Callables.viewInputs (calls : Callables) (caller : Source.Signature) : Std.HashSet String := Id.run do
   let mut shared := {}
   let mut types : Std.HashMap String Bool := {}
@@ -421,6 +436,28 @@ where
             return ← go rest (i+1) captured seen (args.set! i (← lend x loan op))
       go rest (i+1) captured seen args
 
+/-- Workers can reuse a formal name. Look up each cut in the
+    corresponding frame, after both sets of operands are captured. -/
+def WorkerOperands.joined [Monad m] (left right : WorkerOperands) (calls : Callables) (caller : Source.Signature)
+    (typeOf : String → m (Option String)) (lend : String → String → Option String → m String)
+    (prepare : List (Source.Formal × String) → (Nat → Source.Formal → Option Sibling.Window) → m (Array String)) :
+    m (List String) := do
+  let slots := left.slots ++ right.slots
+  let size := left.slots.length
+  let places ← if left.windows.isEmpty && right.windows.isEmpty then pure (slots.map Prod.snd).toArray
+    else prepare slots fun i f => (if i < size then left.windows else right.windows)[f.name]?
+  let places ← calls.workerReaders slots places (some caller) typeOf lend
+  return left.words (places.extract 0 size).toList ++ "|" :: right.words (places.extract size places.size).toList
+
+/-- A complete partition uses the first parent for every cut. Even when
+    field spellings agree, a caller and its template can name different layouts. -/
+private def Callables.sameLayouts (calls : Callables) : Expr → Expr → Bool
+  | .field a x, .field b y =>
+    let format (t : Token) := ((calls.layoutName? t).bind calls.storageType?).bind Core.Ty.packedFormat?
+    format x == format y && calls.sameLayouts a b
+  | .index a .., .index b .. => calls.sameLayouts a b
+  | _, _ => true
+
 /-- Repeated parents need a common grant when a sibling can write. -/
 def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
     (placeType : String → m (Option String)) (valueType : Expr → m String)
@@ -453,6 +490,7 @@ def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
   let complete : Option (Expr × List (Expr × Expr) × List Nat) := do
     guard (values.length > 2 && values.any namedCut && windows.tail.all (sameWindowParent windows.head!))
     let .window root .. := windows.head! | none
+    guard (calls.aliases.isEmpty || windows.tail.all (fun w => calls.sameLayouts root (residentRoot w)))
     let (_,edit) ← (windows.zip loans).find? fun (e,ty) =>
       ty.isExclusiveView && !(e matches .window _ _ _ (.literal _ 0))
     guard (loans.all (·.acceptsCallArg edit))

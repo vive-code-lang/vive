@@ -51,12 +51,18 @@ def workerReader (site : Site) (src ty : String) (open? : Option String) : Read 
   else effect site "borrow.place" [dst,src]
   return dst
 
+def Arguments.windows (a : Arguments) : Surface.Frame.Extents := Id.run do
+  let mut windows := {}
+  for x in a.inputs, e in a.expanded do
+    if let some w := x.window? e then windows := windows.insert x.formal w
+  return windows
+
 def workerSlots (site : Site) (target : String) (sig : Surface.Frame.Callable)
-    (places : List String) : Read Surface.Frame.WorkerOperands := do
+    (places : List String) (windows : Surface.Frame.Extents) : Read Surface.Frame.WorkerOperands := do
   unless sig.frame.entry.length == places.length do return .raw (workerCut target places)
   let layout := sig.layout
   let (_,individuals) := layout.individuals 0 places
-  return .declared (← workerFrame site target sig individuals) {} (layout.markers places)
+  return .declared (← workerFrame site target sig individuals) windows (layout.markers places)
 
 structure WorkerOperands where
   frame : Surface.Frame.WorkerOperands
@@ -65,33 +71,10 @@ structure WorkerOperands where
 private def WorkerOperands.preparing (w : WorkerOperands) (op : Read α) : Read α :=
   w.bindings?.elim op (fun (args,_) => args.preparing op)
 
-private def WorkerOperands.roles (w : WorkerOperands) :=
-  w.bindings?.elim [] (·.2.signature.inputs)
-
-private def WorkerOperands.inputs (w : WorkerOperands) :=
-  w.bindings?.elim [] (·.1.inputs)
-
-/-- Windows replace visible inputs. The final physical frame also
-    includes the hidden captures of a lexical function. -/
-private def WorkerOperands.granted (w : WorkerOperands) (inputs : Array NamedInput) : Array String :=
-  (w.frame.slots.map fun (f,src) =>
-    match inputs.find? (·.formal == f.name) with
-    | some x => if x.slot != x.actual then x.slot else src
-    | none => src).toArray
-
 def parallelWorkers (site : Site) (left right : WorkerOperands) : Read (List String) := do
-  let inputs := left.inputs ++ right.inputs
-  let slots := left.frame.slots ++ right.frame.slots
-  let places ← if inputs.any (·.bounds?.isSome) then do
-      let roles := left.roles ++ right.roles
-      let terms (w : WorkerOperands) := w.bindings?.elim [] (·.1.expanded)
-      let loans ← left.preparing (right.preparing (lend site roles inputs.toArray #[] (terms left ++ terms right).toArray))
-      let size := left.inputs.length
-      pure (left.granted (loans.extract 0 size) ++ right.granted (loans.extract size loans.size))
-    else pure (slots.map Prod.snd).toArray
   let ctx ← read
-  let places ← ctx.calls.workerReaders slots places (some ctx.source.signature) typeOf (workerReader site)
-  return left.frame.joined right.frame places
+  left.frame.joined right.frame ctx.calls ctx.source.signature typeOf (workerReader site)
+    fun slots cuts => left.preparing (right.preparing (issueArguments site slots cuts .grant))
 
 private def WorkerOperands.release (w : WorkerOperands) : Surface.Frame.WorkerRelease :=
   w.bindings?.elim {} fun (args,frame) => .prepare frame.signature args.owners
@@ -101,7 +84,7 @@ private def worker (site : Site) (op : Operation) (ready : Option FrameInputs) (
   if let some p := ready then
     let (args,next) ← p.callee.taskInputs p.inputs cuts (some p.outputs)
     let frame ← CallFrame.physical site p.callee.signature args.row p.outputs
-    let operands ← workerSlots site p.callee.target.text frame.signature frame.row
+    let operands ← workerSlots site p.callee.target.text frame.signature frame.row args.windows
     return (⟨operands,some (args,frame)⟩,next)
   let target ← liftM ((← read).targetAt op.callee)
   let args ← actuals site op target
@@ -111,7 +94,7 @@ def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := 
   let l ← lhs.frameInputs? site .next true
   let r ← rhs.frameInputs? site .next true
   let fields (ready : Option FrameInputs) : Array (Surface.Frame.WorkerField NamedInput) :=
-    ready.elim #[] fun p => (p.inputs.filterMap (Surface.Frame.WorkerField.edit? ∘ Input.term)).toArray
+    ready.elim #[] fun p => Surface.Frame.WorkerField.edits (p.inputs.map Input.term).toArray
   let (left,cuts) ← worker site lhs l {fields := fields l ++ fields r}
   let (right,_) ← left.preparing (worker site rhs r cuts)
   let args ← parallelWorkers site left right

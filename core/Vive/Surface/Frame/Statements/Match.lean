@@ -252,7 +252,7 @@ private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : C
   let first ← matchedCall
   let peer? ← if parallel then do expect "|"; some <$> matchedCall else pure none
   let cuts? : Option Expressions.WorkerCaptures := peer?.map fun b =>
-    {fields := first.args.filterMap WorkerField.edit? ++ b.args.filterMap WorkerField.edit?}
+    {fields := WorkerField.edits first.args ++ WorkerField.edits b.args}
   let t := first.target
   let left ← Expressions.evaluator.prepareCall first none (captures? := cuts?)
   let order := if parallel then #["ok, ok","ok, err","err, ok","err, err","unstarted"] else #["ok","err"]

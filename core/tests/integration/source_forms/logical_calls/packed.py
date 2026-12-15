@@ -322,6 +322,22 @@ instantiate Mix caller Cell
         self.source.write_text(source.replace("u16be", "u16le"))
         self.assert_rejected([VIVE, "check", self.source])
 
+    def test_complete_partition_keeps_the_layout_of_each_cut(self):
+        (self.work / "wire.vive").write_text("""type Cell = bytes<u16be>
+pub family Split name layout
+  pub fn {name}(edit data:mutbytes, a b:word) -> x y z:mutbytes<u16be>
+    return data.Cell[..a], data.{layout}[a..b], data.Cell[b..]
+""")
+        source = """import "wire.vive" (Split)
+type Cell = bytes<u16be>
+instantiate Split caller Cell
+"""
+        self.source.write_text(source)
+        self.check_framed("sourceOwnership")
+        for other in ("u16le", "u32le"):
+            self.source.write_text(source.replace("u16be", other))
+            self.assert_rejected([VIVE, "check", self.source])
+
     def test_window_of_packed_row(self):
         layout = """packed Packet items:u24be
 record Box repr C payload:u8[7] derive copy forget

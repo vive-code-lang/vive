@@ -81,7 +81,7 @@ def Arm.worker (i : Nat) (target : String) (frame : List (Source.Formal × Strin
     Each worker gets private formal names in the combined physical frame. -/
 private def prepareJobs (jobs : Array Job) : Compile (Array Arm) := do
   let mut arms := #[]
-  let mut cuts : WorkerCaptures := {fields := jobs.flatMap fun job => job.call.args.filterMap WorkerField.edit?}
+  let mut cuts : WorkerCaptures := {fields := jobs.flatMap fun job => WorkerField.edits job.call.args}
   for job in jobs do
     let p ← evaluator.prepareCall job.call none (captures? := some cuts)
     cuts := p.captures

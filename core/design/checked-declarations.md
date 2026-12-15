@@ -1863,7 +1863,11 @@ Some queries establish stronger or more specific results.
   exact transfer proof.
   In [`joined_vector`](../bench/concurrency/joined-scalar-views/vector.vive),
   the worker proof follows the word selected by a key comparison.
-  `dispatchEntry` does not cover that caller's initial allocation.
+  `dispatchEntry` requires the reference memory to stay unchanged
+  during preparation, so it excludes this initial allocation. Opening
+  packed windows on an inline array can also require
+  [`lend elements`](../Vive/Core/Reference/Loans.lean), which creates a
+  fresh reference region. An incoming byte view already has backing.
   In `snapshot_point`, `dispatchEntry` follows a copy
   for the first worker and a helper that edits the original while
   preparing the second worker. In `split_heads`, it follows the checks

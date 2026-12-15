@@ -51,13 +51,7 @@ private def prepare (job : Job) (ordinal : Nat) (prior : WorkerCaptures) :
   modify fun s => {s with scope.rescue.closing := inputs.untilEntry ++ s.scope.rescue.closing}
   let frame ← CallFrame.prepare site c.signature inputs.row none none declared
   let (target,slots) ← workerFrame site c.target.text frame.signature frame.row
-  let windows : List (String × Surface.Frame.Sibling.Window) := inputs.inputs.filterMap fun x => do
-    let grant ← x.grant?
-    guard grant.opened?.isNone
-    let (a,n) ← grant.bounds?
-    let (i,k) ← grant.extent?
-    return (x.formal,⟨i.saved,k.saved,.window (.name (site.token x.actual)) site a.expr n.expr⟩)
-  return (keys,spawn,site,Arm.worker ordinal target slots (Std.HashMap.ofList windows),next)
+  return (keys,spawn,site,Arm.worker ordinal target slots inputs.windows,next)
 
 private def create (site : Site) (entry : List Source.Formal) (body : List Command) : Read String := do
   let state ← get
@@ -109,7 +103,7 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
     let mut children := []
     let mut foreground := none
     let launches ← rows.mapM launch
-    let fields := launches.toArray.flatMap fun job => job.args.filterMap Surface.Frame.WorkerField.edit?
+    let fields := launches.toArray.flatMap fun job => Surface.Frame.WorkerField.edits job.args
     let mut cuts : WorkerCaptures := {fields}
     for (row,index) in launches.zipIdx do
       let (keys,spawn,origin,arm,next) ← prepare row index cuts

@@ -275,11 +275,11 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
       let .binary op lhs rhs := selector | throw "expected two workers"
       unless op.text == "|" do throw "expected worker separator"
       let fields (e : Expr) : Array (Surface.Frame.WorkerField NamedInput) :=
-        if let .call _ raw := e then raw.filterMap Surface.Frame.WorkerField.edit? else #[]
+        if let .call _ raw := e then Surface.Frame.WorkerField.edits raw else #[]
       let (a,first,l,cuts) ← matchFrame lhs none {fields := fields lhs ++ fields rhs}
-      let left ← workerSlots a.target.toSite a.target.text l.signature l.row
+      let left ← workerSlots a.target.toSite a.target.text l.signature l.row first.windows
       let (b,second,r,_) ← first.preparing (matchFrame rhs none cuts)
-      let right ← workerSlots b.target.toSite b.target.text r.signature r.row
+      let right ← workerSlots b.target.toSite b.target.text r.signature r.row second.windows
       let jobs ← parallelWorkers a.target.toSite ⟨left,some (first,l)⟩ ⟨right,some (second,r)⟩
       effect site "parallel" (jobs ++ ["->"] ++ targets)
       pure [(l,first),(r,second)]

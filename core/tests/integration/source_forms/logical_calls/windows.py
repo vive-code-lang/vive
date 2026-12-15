@@ -821,6 +821,103 @@ pub fn caller(edit data:mutbytes, a b:word):word
         assert observe(fn, data, 6, 1, 4)[0] == 3 and data[4] == 7
         self.check_framed("byteAuthority", "renderedExport")
 
+    def test_nested_workers_share_the_array_and_select_each_field_in_order(self):
+        (self.work / "wire.vive").write_text("""type Cell = bytes<u16be>
+pub record Row repr C left:u8[4] right:u8[4] derive copy forget
+pub record Grid repr C rows:Row[2] derive copy forget
+pub fn advance(edit i j:word):word
+  i +%= 1
+  j +%= 1
+  return j
+pub fn count(x:Cell, tag:word):word => x.len +% tag
+pub fn paint(edit x:mutbytes<u16be>):word
+  x[0] = 258
+  return x.len
+pub family Work name layout
+  pub fn {name}(edit grid:mutview<Grid>, edit i j:word):word !{spawn}
+    scope
+      a := spawn count(grid[i].rows[j].left.Cell[..1], advance(edit i, edit j)?)?
+      b := spawn paint(edit grid[i].rows[j].left.{layout}[1..])?
+      c := foreground paint(edit grid[i].rows[j].right.Cell[..])?
+      return (await a) +% (await b) +% c
+""")
+        source = """import "wire.vive" (Row,Grid,Work)
+type Pair = bytes<u16be>
+instantiate Work caller Pair
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, OUT, OUT])
+        data, i, j = (c.c_uint8 * 16)(), WORD(), WORD()
+        assert observe(fn, data, 1, c.byref(i), c.byref(j))[0] == 5
+        assert (i.value, j.value) == (1, 1)
+        want = bytes(2) + bytes([1, 2]) + bytes(8) + bytes([1, 2]) + bytes(2)
+        assert bytes(data) == want
+        i.value, result = 0, WORD(37)
+        assert not fn(data, 1, c.byref(i), c.byref(j), c.byref(result), None, None)
+        assert (i.value, j.value, result.value) == (1, 2, 37) and bytes(data) == want
+        self.check_framed("sourceTaskObservations", "dispatchEntry", "workerSeparation")
+        self.source.write_text(source.replace("Pair", "Cell").replace("u16be", "u32le"))
+        self.assert_rejected([VIVE, "check", self.source])
+
+    def test_reused_worker_cut_pins_its_sibling_index(self):
+        fn = self.export("""pub record Row repr C left:u8[4] middle:u8[4] right:u8[4] derive copy forget
+pub record Grid repr C rows:Row[2] derive copy forget
+fn next(edit j:word):word
+  j +%= 1
+  return j
+fn first(head:bytes, n:word, edit side:mutbytes):word
+  side[0] = 1
+  return head.len +% n
+fn last(edit middle tail:mutbytes):word
+  middle[0] = 3
+  tail[0] = 2
+  return 1
+pub fn caller(edit grid:mutview<Grid>, edit j:word):word !{spawn}
+  invoke parallel first(grid[0].rows[j].left[..2], next(edit j)?, edit grid[0].rows[1].right[..], a) | last(edit grid[0].rows[j].middle[..], edit grid[0].rows[j].left[2..], b)?
+  return a +% b
+""", [BYTE, c.c_size_t, OUT])
+        data, j = (c.c_uint8 * 24)(), WORD()
+        assert observe(fn, data, 1, c.byref(j))[0] == 4 and j.value == 1
+        assert bytes(data) == bytes([0, 0, 2, 0, 3]) + bytes(15) + bytes([1, 0, 0, 0])
+        self.check_framed("dispatchEntry", "workerSeparation")
+
+    def test_worker_keeps_two_earlier_field_selections(self):
+        fn = self.export("""pub record Row repr C x:u8[2] y:u8[2] z:u8[2] derive copy forget
+fn next(edit i:word):word
+  i +%= 1
+  return i
+fn mark(edit a:mutbytes, n:word)
+  a[0] = n
+fn finish(edit z y x:mutbytes)
+  z[0] = 3
+  y[0] = 4
+  x[0] = 5
+pub fn caller(edit rows:mutview<Row>, edit i:word):word !{spawn}
+  scope
+    a := spawn mark(edit rows[i].x[..1], next(edit i)?)?
+    b := spawn mark(edit rows[i].y[..1], next(edit i)?)?
+    foreground finish(z: edit rows[i].z[..], y: edit rows[i].y[1..], x: edit rows[i].x[1..])?
+    await a
+    await b
+    return i
+""", [BYTE, c.c_size_t, OUT])
+        data, i = (c.c_uint8 * 12)(), WORD()
+        assert observe(fn, data, 2, c.byref(i))[0] == 2
+        assert bytes(data) == bytes([1, 5, 0, 0, 0, 0, 0, 0, 2, 4, 3, 0])
+        self.check_framed("sourceTaskObservations", "workerSeparation")
+
+    def test_workers_cut_a_byte_view_in_packed_cells(self):
+        fn = self.export("""type Cell = bytes<u16be>
+fn count(x:Cell):word => x.len
+fn stamp(edit x:mutbytes<u16be>)
+  x[0] = 258
+pub fn caller(edit data:mutbytes, n:word):word !{spawn}
+  invoke parallel count(data.Cell[..n], a) | stamp(edit data.u16be[n..])?
+  return a
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 5)(9, 8, 7, 6, 5)
+        assert observe(fn, data, 5, 1)[0] == 1 and bytes(data) == bytes([9, 8, 1, 2, 5])
+        self.check_framed("dispatchEntry", "workerSeparation")
+
     def test_workers_keep_the_first_selected_row_across_an_index_edit(self):
         client = """pub record Row repr C data:u8[8] derive copy forget
 fn advance(edit i:word):word

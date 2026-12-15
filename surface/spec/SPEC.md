@@ -5207,6 +5207,9 @@ In `bytes.write dst Packet.kind value ?`, a local named `Packet` leaves
 the field selector unchanged. `value` names the place visible at the write.
 A later local cannot change an earlier `set n Packet.extent`.
 In a template, each layout name uses the scope of the token that supplied it.
+This applies to every cut of a tuple. If a caller and a family both
+declare `Cell`, their cuts can use one packed partition only when
+the layouts agree.
 [Scoped reads and writes](../../core/tests/integration/source_forms/logical_calls/packed.py)
 
 In `data[start()?,count][i] += delta`, Vive opens the window once,
@@ -8051,7 +8054,9 @@ pub fn norm3(a b c:word):word !{spawn}
 
 Workers can edit disjoint windows of one mutable byte view. For a packed view, each cut counts complete cells in the declared layout. A worker may use a type alias for the view without changing the partition. When repeated names or integer literals connect consecutive windows, the calls can appear in any order. Children still launch in written order. The [partial partition](../tests/concurrency/scopes/partial.vive) launches a worker on `edit data[high..]` before one on `edit data[low..high]`. Neither receives the prefix before `low`.
 
-An indexed array field can supply the same partition. For `rows[i].data` of type `u8[8]`, each cut counts octets even if a worker interprets its window as `bytes<u16be>`. If any window needs an edit, the workers share the [first selection](#lending-bytes-to-a-call).
+An indexed array field can supply the same partition. For `rows[i].data` of type `u8[8]`, cuts count octets even if a worker interprets its window as `bytes<u16be>`. With `type Cell = bytes<u16be>`, a cut on `rows[i].data.Cell` counts two-byte cells. Over a writable byte view, `data.Cell[..n]` and `edit data.u16be[n..]` share the same layout and split at cell `n`. The layout name is resolved where the operand was written. If any window needs an edit, the workers share the [first selection](#lending-bytes-to-a-call).
+
+In the [nested example](../../core/tests/integration/source_forms/logical_calls/windows.py), passing `grid[i].rows[j].left` and `grid[i].rows[j].right` to separate workers acts like opening `grid[i].rows` once and selecting the fields from that array. An intervening edit to `i` leaves this array fixed. An edit to `j` changes the index for the first cut of `right`. Later cuts of `left` keep its original index. If one worker combines that cut with a new sibling field of the same row and edits either one, the sibling uses the held index. Fields already opened in separate jobs keep their respective selections. If they hold different indices, the new sibling uses the index of the first such field in the worker’s declared input order. Use a different subscript name, as in `grid[i].rows[k].middle`, to select that field independently.
 
 All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. Editing the cut forces the next window to read its new value. Empty windows are valid.
 
