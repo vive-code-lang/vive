@@ -141,8 +141,8 @@ theorem offerings (read : columns d locate = .ok fields) :
     tables d locate = .ok (fields.toList.filterMap (offered d.header.words[1]!)) := by
   rw [tables,read]
   have one (family : String) (c : Column) :
-      c.numericTable?.map (fun (_,k) => (family ++ "::" ++ c.field,k)) = offered family c := by
-    cases w : c.width <;> simp [Column.numericTable?,w,offered,kind]; rfl
+      c.numericKind?.map (fun k => (family ++ "::" ++ c.field,k)) = offered family c := by
+    rcases c with ⟨_,_,_ | w | (_ | _)⟩ <;> rfl
   rcases fields with ⟨_ | ⟨c,cs⟩⟩
   · rfl
   · simp [bind,Except.bind,one,pure,Except.pure]

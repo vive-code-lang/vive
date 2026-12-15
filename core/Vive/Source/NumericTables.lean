@@ -50,8 +50,8 @@ def declare (tables : Surface.Frame.Tables) (decl : Declaration)
     for col in ← columns decl do
       if (group?.bind (·.column? col.field)).isSome then
         decl.header.problem s!"duplicate column '{owner}::{col.field}' in codes and table"
-      let some (name,kind) := col.numericTable? | decl.header.problem "expected a numeric table"
-      tables := tables.insert name kind
+      let some kind := col.numericKind? | decl.header.problem "expected a numeric table"
+      tables := tables.insert col.name kind
     return tables
   | _ => .ok tables
 

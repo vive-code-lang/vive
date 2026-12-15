@@ -191,7 +191,7 @@ def tables (d : Declaration) (locate : Line → Line := id) : Except String (Lis
   if fields.isEmpty then return []
   let family := d.header.words[1]!
   return fields.toList.filterMap fun field =>
-    field.numericTable?.map fun (_,kind) => (family ++ "::" ++ field.field,kind)
+    field.numericKind?.map fun kind => (family ++ "::" ++ field.field,kind)
 
 def Column.table (column : Column) (site : Line) (exported : Bool) (width : Core.IR.WordWidth)
     (body : Array Line) (flat := false) : Declaration :=

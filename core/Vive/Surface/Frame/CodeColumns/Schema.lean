@@ -121,9 +121,11 @@ def columns (d : Declaration) (locate : Line → Line) : Except String (Array Co
 def byteIndex? (fields : Array Column) (name : String) :=
   fields.findIdx? fun col => col.name == name && (col.encoding matches .bytes)
 
-def Column.numericTable? (c : Column) : Option (String × TableKind) :=
-  c.width.map fun _ =>
-    (c.name, match c.encoding with | .floating p => .floating p | _ => .word)
+def Column.numericKind? (c : Column) : Option TableKind :=
+  match c.encoding with
+  | .bytes => none
+  | .unsigned _ => some .word
+  | .floating p => some (.floating p)
 
 end CodeColumns
 end Vive.Surface.Frame
