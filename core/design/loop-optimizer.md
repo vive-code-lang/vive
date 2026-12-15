@@ -207,6 +207,12 @@ same decision. The planner skips the span test for that loan. This
 can remove an entire duplicate loop, as in the dimension check in
 [`byte_layout_axes`](../std/strided_layout.vive).
 
+For `for x y in left right`, the procedure checks that the two
+element counts agree. The [element proof](../Vive/Core/Optimize/ElementCheckProof.lean)
+then uses the loop index comparison for both slices. The equality
+must hold on every path to the loads. If either count or descriptor
+changes, the earlier facts about it no longer apply.
+
 In `signed_zip`, iteration `i` reads `left[i]` and `right[i]` from two
 `i64[]` inputs and writes their difference at byte offset `8*i`. The
 ordered plan fits `count` **elements** in each input and `8*count`

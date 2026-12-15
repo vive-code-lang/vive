@@ -722,6 +722,9 @@ validates the timestamp. The
 exchanges already made when a later row fails that check.
 The same two proofs for [`byte_layout_axes`](../std/strided_layout.vive)
 include the dimension checks and the sort of the retained axes.
+[`byte_layout_envelope`](../std/strided_range.vive) walks the shape
+and strides together. Its worker and export proofs check both reads
+against the shared element count.
 
 For byte inputs, the object reader also checks plain C workers and
 public wrappers with bounded scalar values. In

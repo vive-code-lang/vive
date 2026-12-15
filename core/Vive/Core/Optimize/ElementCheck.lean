@@ -74,14 +74,18 @@ def demand (p : CheckedProc) : Demand := Id.run do
     if seen.contains idx then used := used.insert idx
     else seen := seen.insert idx
   if borrows.isEmpty || lengths.isEmpty then return {repeated := used}
-  let mut measured := {}
-  let mut compared := {}
+  let mut measured : Indices := {}
+  let mut compared : Indices := {}
   for ins in p.code do
     let .step op .. := ins | continue
+    if let .cmp .eq a@(.reg _) b@(.reg _) := op then
+      if lengths.contains a && lengths.contains b then
+        measured := (measured.insert a).insert b
     let some (idx,len,_) := less? op | continue
     if borrows.contains idx && lengths.contains len then
       measured := measured.insert len
       compared := compared.insert idx
+  if compared.isEmpty then return {repeated := used}
   return ⟨used,measured,compared,dense⟩
 
 def observe? (used : Demand) (op : Op) (ok : Bool) : Option Fact := do
@@ -89,20 +93,36 @@ def observe? (used : Demand) (op : Op) (ok : Bool) : Option Fact := do
   guard (used.repeated.contains idx)
   return ⟨⟨store,[]⟩,idx,.tested ok⟩
 
-def derive? (used : Demand) (op : Op) (ok : Bool) (facts : List Fact) : Option Fact := do
-  if let .len dst table := op then
-    guard (ok && dst != table && used.measured.contains (.reg dst) && used.dense table)
-    return ⟨⟨table,[]⟩,.reg dst,.length⟩
-  let (idx,limit,edge) ← less? op
-  guard (edge == ok && used.compared.contains idx)
-  let length ← facts.find? fun f => f.claim == .length && f.index == limit
-  return ⟨length.table,idx,.within⟩
-
 def remember (facts : List Fact) : Option Fact → List Fact
   | none => facts
   | some f =>
     if facts.contains f then facts
     else (f :: facts).take Analysis.factLimit
+
+@[inline] def learn (facts : List Fact) (select : Fact → Bool) (make : Fact → Fact) :=
+  facts.foldl (fun acc f => if select f then remember acc (some (make f)) else acc) facts
+
+/-- Equality shares a length under both registers. A comparison with
+    either register then bounds the index in both tables. -/
+def derive (used : Demand) (op : Op) (ok : Bool) (facts : List Fact) : List Fact :=
+  match op with
+  | .cmp .eq (.reg a) (.reg b) =>
+    if ok then
+      learn facts (fun f => f.claim == .length && (f.index == .reg a || f.index == .reg b))
+        fun f => ⟨f.table,if f.index == .reg a then .reg b else .reg a,.length⟩
+    else facts
+  | .len dst table =>
+    if ok && dst != table && used.measured.contains (.reg dst) && used.dense table then
+      remember facts (some ⟨⟨table,[]⟩,.reg dst,.length⟩)
+    else facts
+  | _ =>
+    match less? op with
+    | some (idx,limit,edge) =>
+      if edge == ok && used.compared.contains idx then
+        learn facts (fun f => f.claim == .length && f.index == limit)
+          fun f => ⟨f.table,idx,.within⟩
+      else facts
+    | none => facts
 
 def carry (op : Op) (ok : Bool) (f : Fact) : Option Fact := do
   return {f with table := ← f.table.indexedAfter? f.index op ok}
@@ -123,7 +143,7 @@ def carryAll (op : Op) (ok : Bool) (facts : List Fact) :=
 def next (used : Demand) (op : Op) (ok : Bool) (facts : List Fact) :=
   let ready := remember facts (observe? used op ok)
   let saved := carryAll op ok ready
-  remember saved (derive? used op ok saved)
+  derive used op ok saved
 
 def edges (q : CheckedProc) (used : Demand) (pc : Nat) (facts : List Fact) :=
   CallFrame.outcomes q.code[pc]? facts fun op ok => next used op ok facts

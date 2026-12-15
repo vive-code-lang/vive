@@ -124,30 +124,69 @@ private theorem comparison (raw : runOp policy s m op = .ok out)
     have h : a.toNat ≠ 0 := by simpa [IR.Cmp.eval,←UInt64.toNat_inj] using side.symm
     simpa using (show 0 < a.toNat by omega)
 
-private theorem derived (old : Known facts out.slots) (raw : runOp policy s m op = .ok out)
-    (hit : derive? used op out.ok facts = some f) : Holds out.slots f := by
-  unfold derive? at hit
-  split at hit
-  · rename_i dst table
-    obtain ⟨_,yes,eq⟩ := Option.bind_eq_some.mp hit
-    cases eq
-    have k : out.ok = true ∧ dst ≠ table ∧ used.measured.contains (.reg dst) ∧ used.dense table := by
-      simpa [guard,and_assoc] using yes
-    exact measurement raw k.2.1
-  · obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp hit
-    obtain ⟨⟨idx,limit,edge⟩,cmp,more⟩ := Option.bind_eq_some.mp rest
-    obtain ⟨_,yes,more⟩ := Option.bind_eq_some.mp more
-    obtain ⟨prev,loc,eq⟩ := Option.bind_eq_some.mp more
-    cases Option.some.inj eq
-    have k : edge = out.ok ∧ used.compared.contains idx := by simpa [guard] using yes
-    have matched := List.find?_some loc
-    change (prev.claim == .length && prev.index == limit) = true at matched
-    obtain ⟨kind,key⟩ := Bool.and_eq_true_iff.mp matched
-    obtain ⟨root,placed,value⟩ := old prev (List.mem_of_find?_eq_some loc)
-    rw [beq_iff_eq.mp kind,beq_iff_eq.mp key] at value
+private theorem aligned (known : Holds s f) (kind : f.claim = .length)
+    (here : readArg s f.index = .ok x) (other : readArg s k = .ok x) :
+    Holds s ⟨f.table,k,.length⟩ := by
+  obtain ⟨root,placed,value⟩ := known
+  refine ⟨root,placed,?_⟩
+  intro i at_
+  cases Except.ok.inj (at_.symm.trans other)
+  rw [kind] at value
+  exact value x here
+
+private theorem learned (old : Known facts s)
+    (ready : ∀ f ∈ facts, select f = true → Holds s (make f)) :
+    Known (learn facts select make) s := by
+  refine List.foldlRecOn (motive := fun fs => Known fs s) _ _ old ?_
+  intro acc held f mem
+  dsimp
+  split
+  · rename_i yes
+    apply remembered held
+    intro g hit
+    cases hit
+    exact ready f mem yes
+  · exact held
+
+private theorem derived (old : Known facts out.slots) (raw : runOp policy s m op = .ok out) :
+    Known (derive used op out.ok facts) out.slots := by
+  unfold derive
+  split
+  · rename_i a b
+    split <;> try assumption
+    rename_i ok
+    apply learned old
+    intro f mem yes
+    obtain ⟨x,left,more⟩ := Result.bind_ok raw
+    obtain ⟨y,right,done⟩ := Result.bind_ok more
+    cases done
+    have eq : x = y := by simpa [IR.Cmp.eval] using ok
+    subst y
+    by_cases h : f.index = .reg a
+    · simp [h] at yes ⊢
+      exact aligned (old f mem) yes (by rw [h]; exact left) right
+    · simp [h] at yes ⊢
+      exact aligned (old f mem) yes.1 (by rw [yes.2]; exact right) left
+  · rename_i d table
+    split <;> try assumption
+    rename_i ok
+    simp at ok
+    apply remembered old
+    intro f hit
+    cases hit
+    exact measurement raw ok.1.1.2
+  · split <;> try assumption
+    rename_i idx limit edge cmp
+    split <;> try assumption
+    rename_i side
+    apply learned old
+    intro f mem yes
+    simp at side yes
+    obtain ⟨root,placed,value⟩ := old f mem
+    rw [yes.1,yes.2] at value
     refine ⟨root,placed,?_⟩
     intro i pos
-    obtain ⟨n,word,lt⟩ := comparison raw cmp k.1 pos
+    obtain ⟨n,word,lt⟩ := comparison raw cmp side.1 pos
     obtain ⟨size,measured,narrow⟩ := value n word
     exact ⟨size,measured,Nat.lt_of_lt_of_le lt (by rw [narrow]; exact Nat.mod_le size _)⟩
 
@@ -192,7 +231,7 @@ private theorem retained (old : Known facts s) (raw : runOp policy s m op = .ok 
   have before : Known (remember facts (observe? used op out.ok)) s := remembered old (fun _ => recorded raw)
   have after := moved before (ok := out.ok) (op := op)
     (fun _ h => CallFrame.primitive_frame raw h) (fun h x => SlotRestore.relocated raw h x)
-  exact remembered after (fun _ => derived after raw)
+  exact derived after raw
 
 private def external : Op → Bool
   | .borrowCell .. | .shas .. | .stake .. | .pack .. | .unpack .. | .len .. | .cmp .. => false
@@ -202,12 +241,11 @@ private theorem foreign (old : Known facts s) (kind : external op) (keep : Uncha
     Known (next used op ok facts) t := by
   have no : lookup? op = none := by unfold lookup?; split <;> first | contradiction | rfl
   have cmp : less? op = none := by unfold less?; split <;> first | contradiction | rfl
-  have empty : ∀ xs, derive? used op ok xs = none := by
+  have empty : ∀ xs, derive used op ok xs = xs := by
     intro xs
-    unfold derive?
-    split
-    · contradiction
-    · rw [cmp]; rfl
+    unfold derive
+    split <;> try contradiction
+    rw [cmp]
   simp only [next,empty,observe?,no,remember,bind,Option.bind]
   exact moved old keep (by
     intro h g x place

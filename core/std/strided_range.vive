@@ -94,14 +94,12 @@ pub fragment MeasureLayout width place shape place strides place origin place ex
     return ..0
   guard width != 0
   origin, extent = 0, width
-  for i, stride in strides
-    cells := shape[i]
+  for stride cells in strides shape
     if cells <= 1
       guard cells == 1
       continue
     count := word(cells)
-    let raw:word
-    int.bits raw stride
+    raw := stride.bits
     expand MeasureAxis extent count raw shift extent ..
     origin +%= shift
     axis := LayoutAxis(magnitude count)
