@@ -469,6 +469,11 @@ start, max)` selects radix 10. `ascii_signed(src, start, radix)` returns
 a signed 64-bit integer as a two's-complement word and saturates at the
 corresponding signed limit.
 
+The shared [`AsciiMagnitude` fragment](ascii_radix.vive) reads its two
+limits as unsigned word encodings. For a signed 8-bit scan, pass
+`i8.max` and `128`. The negative limit is a magnitude. `i8.min.bits`
+sign-extends to 64 bits.
+
 Both readers skip ASCII whitespace and accept one optional sign. Digits
 include letters in either case. Radix 16 recognizes `0x` or `0X` and
 radix 2 recognizes `0b` or `0B` only before a valid digit. A bare prefix

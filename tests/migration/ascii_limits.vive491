@@ -1,0 +1,14 @@
+import std/ascii.vive
+import std/ascii_radix.vive
+places: word
+
+fn scan src:bytes start -> next value overflow
+  AsciiMagnitude 10 i8.max 128
+  return pos, n, large
+
+fn main():word
+  pos, n, large = scan("-129", 0)?
+  guard pos == 4, n == 128, large == 1
+  pos, n, large = scan("128", 0)?
+  guard pos == 3, large == 1
+  return n

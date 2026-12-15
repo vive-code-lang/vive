@@ -121,6 +121,7 @@ OUTCOMES = {
     "fragment_choice": 5,
     "field_capture": 12,
     "opened_fields": 86,
+    "ascii_limits": 127,
     "selected_index": 17,
     "member_slot": 30,
     "keyword_index": 132,

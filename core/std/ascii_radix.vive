@@ -17,7 +17,7 @@ pub fragment AsciiMagnitude syntax radix syntax positive syntax negative place s
   neg = c == 45
   if neg != 0 || c == 43
     pos++
-  cap := if neg != 0 then negative else positive
+  cap := if neg != 0 then negative.bits else positive.bits
   if radix == 10
     let end value over:word
     if !try invoke ascii_uint(src, pos, cap, end, value, over) return start, 0, 0
