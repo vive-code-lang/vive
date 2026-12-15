@@ -85,10 +85,15 @@ private theorem updated (ok : Header d) : Header (worker name helpers kind t d) 
 private theorem every {xs : List Slot} (ok : xs.all (·.placeHome.isNone)) : Free xs := by
   simpa only [Free,List.all_eq_true,Option.isNone_iff_eq_none] using ok
 
+private theorem integer (k t name) : Header (Keys.integerTraversal k t name) := by
+  unfold Keys.integerTraversal
+  cases (t == Ty.word) <;> cases k <;> exact blocks (every rfl) (every rfl)
+
 private theorem derived (lib : ∀ d ∈ source.procs, Header d)
     (made : Derived source rs name rename req q) : Header q := by
   cases made with
-  | owned k | integer k | record k => cases k <;> exact blocks (every rfl) (every rfl)
+  | integer k => exact integer ..
+  | owned k | record k => cases k <;> exact blocks (every rfl) (every rfl)
   | template _ _ h => exact updated (lib _ (List.mem_of_find?_eq_some h))
 
 theorem headers (h : Keys.generate rs requests name helpers = .ok out)

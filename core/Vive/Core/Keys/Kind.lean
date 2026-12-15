@@ -24,17 +24,13 @@ def Kind.name : Kind → String
   | .equal => "equal"
   | .compare => "compare"
 
-/-- Borrowed words use the SDK workers checked by collection readers. -/
-def Kind.integerLeaf (k : Kind) : Ty → Bool
-  | .word => k == .equal || k == .compare
-  | .octet | .integer _ => true
-  | _ => false
+def integerLeaf (t : Ty) := t matches .word | .integer _ | .octet
 
 /-- Owning operations use a borrowed traversal except for integer relations. -/
 def Kind.borrowed? (k : Kind) (t : Ty) : Option Kind := match k with
   | .hash => some .hashRef
-  | .equal => if k.integerLeaf t then none else some .equalRef
-  | .compare => if k.integerLeaf t then none else some .compareRef
+  | .equal => if integerLeaf t then none else some .equalRef
+  | .compare => if integerLeaf t then none else some .compareRef
   | _ => none
 
 def Kind.ofRef : RefRelation → Kind

@@ -102,18 +102,26 @@ def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : P
   let output := slot "out" .word (!testing)
   let args := operands.map (slot · (if direct then ty else .ref ty) true) ++ if testing then [] else [output]
   let entry := if folding then
-    ([slot "x" ty,slot "keyBits" .word],[["dup","x","key"],["int.bits","keyBits","x"],
-      ["xor","out","out","keyBits"],["mul","out","out","1099511628211"]])
+    let bits := slot "keyBits" .word
+    let (locals,load) := if ty == .word then ([bits],[["dup","keyBits","key"]])
+      else ([slot "x" ty,bits],[["dup","x","key"],["int.bits","keyBits","x"]])
+    (locals,load ++ [["xor","out","out","keyBits"],["mul","out","out","1099511628211"]])
   else
     let order := kind == .compare || kind == .compareRef
     let (x,y) := if direct then ("left","right") else ("x","y")
-    let locals := (if testing then [output] else []) ++ [slot "test" .boolean] ++
-      (if order then [slot "strict" .word] else []) ++ if direct then [] else [slot x ty,slot y ty]
+    let values := if direct then [] else [slot x ty,slot y ty]
     let load := if direct then [] else [["dup",x,"left"],["dup",y,"right"]]
-    let test := fun op dst => [[op,"test",y,x],["bool-word",dst,"test"]]
-    let result := if order then test "int.le" "out" ++ test "int.lt" "strict" ++ [["add","out","strict","out"]]
-      else test "int.eq" "out"
-    (locals,load ++ result)
+    -- Collection readers recognize these word primitives on projected values.
+    if !direct && ty == .word then
+      let result := if order then ["value.cmp","out",x,y] else ["select.eq","out",x,y,"1","0"]
+      (values,load ++ [result])
+    else
+      let locals := (if testing then [output] else []) ++ [slot "test" .boolean] ++
+        (if order then [slot "strict" .word] else []) ++ values
+      let test := fun op dst => [[op,"test",y,x],["bool-word",dst,"test"]]
+      let result := if order then test "int.le" "out" ++ test "int.lt" "strict" ++ [["add","out","strict","out"]]
+        else test "int.eq" "out"
+      (locals,load ++ result)
   let check := if testing then [["eq","out","1","else","refused"]] else []
   fromBlocks (name kind ty) "" args entry.1 (args.map (·.name))
     ([("entry",entry.2 ++ check ++ [["return","ok"]])] ++ if testing then [("refused",[["return","err"]])] else [])
@@ -139,7 +147,7 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     (name : Kind → Ty → String) (helperName : String → String) : Result (Proc × List String) := do
   if let some read := kind.borrowed? ty then return (owned kind read ty name, [])
   if kind != .hashRef then
-    if kind.integerLeaf ty then return (integerTraversal kind ty name, [])
+    if integerLeaf ty then return (integerTraversal kind ty name, [])
     if let .named n ts := ty then
       let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
       return (recordTraversal kind r ts name, [])

@@ -1,7 +1,7 @@
 # Derived structural keys
 
-`value.hash` and `value.eq` lower to ordinary checked Vive procedures before the interpreter or native emitter runs. [The library](../../std/structural_keys.vive) supplies the seed and finalizer and the borrowed workers for words and owners.
-The compiler derives record traversals and compares two integer values directly. Allocation, layout and destruction use the C adapter.
+`value.hash` and `value.eq` lower to ordinary checked Vive procedures before the interpreter or native emitter runs. [The library](../../std/structural_keys.vive) supplies the hash pipeline, seed, finalizer and borrowed owner traversals.
+The compiler derives record and integer workers. It compares two integer values directly. For references to words, the worker reads both words and uses the same comparison as the library, without loading a template. Allocation, layout and destruction use the C adapter.
 
 `value.cmp out left right` compares structural keys and writes 0, 1 or 2 for less, equal or greater. Words use unsigned order. Owners compare lexicographically and a proper prefix sorts first. Records compare fields in declaration order until the first difference. Both keys remain live. A word result may alias an input, and comparing an input with itself yields 1. The checker applies the same `K:key` restriction as hashing and equality. Concrete word comparison is non-faulting, so it can run while an unrelated resource is live. The checker conservatively applies fault custody to comparison of distinct owner, record or generic slots.
 

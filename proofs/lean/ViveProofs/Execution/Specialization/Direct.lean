@@ -37,7 +37,12 @@ private theorem groundedWorker (src : KeySources.Direct name d) : Grounded d := 
   obtain ⟨pc,hit⟩ := Array.mem_iff_getElem?.mp mem
   obtain ⟨ws,ok,rfl⟩ := src.atPC pc row hit
   have plain : ∀ h ∈ KeySources.vocabulary, h ∉ heads := by decide
-  exact Ground.plain (plain _ (List.contains_iff_mem.mp ok))
+  rcases Bool.or_eq_true_iff.mp ok with op | order
+  · exact Ground.plain (plain _ (List.contains_iff_mem.mp op))
+  unfold KeySources.wordOrder at order
+  split at order
+  · exact Ground.order (List.contains_iff_mem.mp order)
+  · contradiction
 
 theorem owned (k read ty name) : PreparedKeys (Keys.owned k read ty name) :=
   ⟨groundedWorker (KeySources.owned ..), List.nil_subset _⟩

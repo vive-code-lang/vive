@@ -3,7 +3,7 @@ import ViveProofs.Cost.Materialization.Helpers
 import ViveProofs.Cost.KeyRequests.Recipes
 import ViveProofs.Diagnostics.KeySources.Library
 
-/-! A program-independent library condition covers all possible scalar templates and every helper they need. All record and integer workers are synthesized directly. -/
+/-! A program-independent library condition covers the hash pipeline, owner traversals and their helpers. Record and integer relations and folds are synthesized directly. -/
 namespace ViveProofs.Cost.Materialization
 
 open Vive.Core KeyLower
@@ -16,9 +16,8 @@ open Helpers (Has Closed)
 namespace Library
 
 private def kinds : List Kind := [.foldRef,.equalRef,.compareRef]
-private def scalars : List Ty := [.word,.owner]
 
-def templates := "structural_hash_pipeline" :: kinds.flatMap (fun k => scalars.map (spelling k))
+def templates := "structural_hash_pipeline" :: kinds.map (spelling · .owner)
 
 structure Ready (lib : Program) : Prop where
   primary : ∀ n ∈ templates, Has lib n
@@ -39,12 +38,10 @@ def certify : Result (PLift Available) :=
     if h : Ready (Keys.recipes src.program) then .ok ⟨⟨src,read,h⟩⟩
     else .error "incomplete structural key templates"
 
-private theorem Ready.base (r : Ready lib) (primitive : KeyRequests.Primitive k t)
-    (indirect : k.integerLeaf t = false) (small : t ∈ scalars) :
-    Has lib (spelling k t) := by
-  have kind : k ∈ kinds := by
-    cases k <;> simp_all [KeyRequests.Primitive,Kind.borrowed?,kinds]
-  exact r.primary _ (List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨_,kind,List.mem_map_of_mem small⟩))
+private theorem Ready.base (r : Ready lib) (primitive : KeyRequests.Primitive k .owner) :
+    Has lib (spelling k .owner) := by
+  apply r.primary
+  cases k <;> simp_all [KeyRequests.Primitive,Kind.borrowed?,integerLeaf,templates,kinds]
 
 private def Emitted (lib : Program) (read : Result (Proc × List String)) :=
   ∃ out, read = .ok out ∧ ∀ n ∈ out.2, Has lib n
@@ -66,7 +63,7 @@ private theorem prepare (r : Ready (supplied lib)) (body_ : Recipe rs (k,t) chil
     simp [Keys.derive,op.1,op.2,row,bind,Except.bind]
     exact leaf _
   | scalar op val =>
-    by_cases direct : k.integerLeaf t = true
+    by_cases direct : integerLeaf t = true
     · simp [Keys.derive,op.1,op.2,direct,bind,Except.bind]
       exact leaf _
     have indirect := Bool.eq_false_iff.mpr direct
@@ -74,8 +71,7 @@ private theorem prepare (r : Ready (supplied lib)) (body_ : Recipe rs (k,t) chil
     all_goals simp only [Keys.derive,op.1,indirect,Bool.false_eq_true,if_false]
     all_goals simp only [show (k != Kind.hashRef) = true from bne_iff_ne.mpr op.2,if_true,pure_bind]
     all_goals apply fetch r
-    all_goals apply r.base op indirect
-    all_goals simp [scalars]
+    all_goals exact r.base op
 
 private theorem collected (ready : Ready (supplied lib)) (req : List (Kind × Ty)) (rev : List Proc)
     (seen : List (Template (supplied lib))) (values : ∀ key ∈ req, Concrete rs key.2) :
