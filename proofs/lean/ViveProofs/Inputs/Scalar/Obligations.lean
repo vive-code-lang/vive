@@ -105,17 +105,16 @@ theorem readCheck (reader : ScalarInputs.Reader p)
     Assured p (n,i) := by
   apply obligations _ found
   rw [← indexed]
-  simp only [ScalarInputs.Reader.readVisits,reader.context.property,indexed,
-    ScalarInputs.Forwarding.direct,found] at reuse
+  change ((p.indexByName _)[n]?).elim ScalarInputs.ReadCheck.never _ ≠ .always at reuse
+  rw [Checked.indexByName_eq,found] at reuse
+  dsimp only [Option.map,Option.elim,Prod.casesOn] at reuse
   split at reuse
   · rename_i test
     have grant := (Bool.and_eq_true_iff.mp test).2
-    change ((p.indexByName _)[n]?).any _ = true at grant
-    rw [Checked.indexByName_eq,found] at grant
     let permission := fun j => ScalarInputs.acceptsReadOnly p q j (.indexed p)
     have uncached (query : {k // k = permission}) (ok : query.val i) : permission i := by
       rwa [query.property] at ok
-    dsimp only [Option.map,Option.any,deferredIndex,Thunk.get,ScalarInputs.Reader.withInputs] at grant
+    dsimp only [deferredIndex,Thunk.get,ScalarInputs.Reader.withInputs] at grant
     exact uncached _ grant
   · exact (reuse rfl).elim
 

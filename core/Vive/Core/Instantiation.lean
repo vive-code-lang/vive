@@ -92,16 +92,16 @@ private def inputQuery (n : Nat) (allowed : Nat → Bool) : {query : Nat → Boo
     funext i
     by_cases h : i < n <;> simp [query,checks,deferredIndex,Thunk.get,Array.getElem?_ofFn,h]⟩
 
-/-- Prepare each demanded worker once, including its scalar write footprint. -/
+/-- Index each declaration with its deferred scalar permissions. -/
 private def readTable {p : Checked} (reader : ScalarInputs.Reader p) :=
-  deferredIndex fun _ => p.indexByName fun q => deferredIndex fun _ =>
+  deferredIndex fun _ => p.indexByName fun q => (q.decl,deferredIndex fun _ =>
     reader.withInputs q fun allowed =>
-      InputUses.mk (Thunk.mk fun _ => ScalarInputs.bodyUses q) (inputQuery q.decl.args.length allowed).val
+      InputUses.mk (Thunk.mk fun _ => ScalarInputs.bodyUses q) (inputQuery q.decl.args.length allowed).val)
 
 private def unresolvedRead (p : Checked) :=
   let uses := readTable (p := p) {}
   p.procs.any fun q => (readDemands q).any fun (site,i) =>
-    (uses.get[site.name]?).any fun worker => !worker.get.allowed i
+    (uses.get[site.name]?).any fun (_,worker) => !worker.get.allowed i
 
 /-- Open type arguments may leave every slot and selection fixed.
     An optional alias must also have all its reachable implementations. -/
@@ -158,16 +158,16 @@ def ScalarInputs.Reader.readVisits {p : Checked} (reader : ScalarInputs.Reader p
   let uses := readTable reader
   let growing := deferredIndex fun _ => p.unreachableGrowth
   let next := fun (name : String) (i : Nat) =>
-    ((uses.get[name]?.bind fun worker => worker.get.calls.get[i]?.join).getD [])
+    ((uses.get[name]?.bind fun (_,worker) => worker.get.calls.get[i]?.join).getD [])
   let demand := fun (u : ProcInstance × Nat) => (u.1,some u.2)
-  let check := fun (name : String) (i : Nat) => Id.run do
-    let some q := reader.context.val.find? name | return ScalarInputs.ReadCheck.never
-    let s := q.decl.args[i]!
-    unless ScalarInputs.scalarCandidate q.decl i s && (uses.get[name]?).any (·.get.allowed i) do
-      return .always
-    if ScalarInputs.scalarType q.decl s.ty then return .never
-    if let .var n := s.ty then return .unlessScalar (q.decl.params.idxOf n)
-    return .always
+  let check := fun (name : String) (i : Nat) =>
+    (uses.get[name]?).elim ScalarInputs.ReadCheck.never fun (d,worker) =>
+      let s := d.args[i]!
+      if ScalarInputs.scalarCandidate d i s && worker.get.allowed i then
+        if ScalarInputs.scalarType d s.ty then .never
+        else if let .var n := s.ty then .unlessScalar (d.params.idxOf n)
+        else .always
+      else .always
   let needed := fun (site : ProcInstance) (i : Nat) => match check site.name i with
     | .always => true
     | .never => false
