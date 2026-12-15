@@ -4625,7 +4625,8 @@ body, a match arm or the value of a static element. In a procedure,
 `static for select choose in [static for]` makes `select choose n in [7]`
 a nested loop. In an annotation such as `value:Ty`,
 `Ty` can name a template input even when an enclosing worker binds
-`Ty`. The selected arrow ends this header. A static row
+`Ty`. Adjacent typed groups follow the same binding rule whether
+separated by a space or a comma. The selected arrow ends this header. A static row
 can supply the worker keyword. When a statement row supplies `move`,
 a template input can supply `fn` before `()`, `(item:Ty)` or
 `(..Args)`. A compact `item(field):Record` binds `item` and opens

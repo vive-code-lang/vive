@@ -4178,7 +4178,9 @@ The worker binds `item` even if an input supplies the expression arrow. If a fra
 syntax input. Use a literal `fn`
 for an indented `using` worker with no result signature when a static
 column supplies its keyword. Only a role written in the header
-shadows a syntax input. For an implicitly opened
+shadows a syntax input. In `fn(x:Ty y:Ty) -> a:Ty b:Ty`, the
+worker binds `x`, `y`, `a` and `b`. All four annotations can
+use the same supplied `Ty`. For an implicitly opened
 field, write `row.value` or open `value` explicitly.
 The same rule holds in a `family` and a module-level `static for`.
 A family can supply the worker header tokens inside the loop.

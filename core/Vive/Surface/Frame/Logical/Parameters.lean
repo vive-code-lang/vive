@@ -171,11 +171,18 @@ def workerNames (ts : Array Token) (first : Nat := 0) : List Token × List Nat :
     if (prev == ".." && !ts[i+1]?.any (·.text == ":")) || prev == "=" then
       annotations := i :: annotations
     else if t.text == ":" then
-      if let .ok _ end_ := (annotation (")" :: "!" :: headerEnd)) {path := "",tokens:=ts,pos:=i} then
-        stop := end_.pos
-        for j in [i+1:stop] do
-          if ts[j]!.text == "@" then break
-          annotations := j :: annotations
+      -- Find the next parameter where signature normalization would
+      -- insert a comma. The annotation may still contain syntax inputs.
+      let mut g : Direct.Group := {kind := if inputs then .bare else .exits, closed := true}
+      let mut lender := false
+      for j in [i+1:ts.size] do
+        let u := ts[j]!
+        if g.nesting == 0 && (u.text matches "," | ")" | "!" | "->" || headerEnd.contains u.text) then break
+        if ts[j+1]?.any (Direct.separator g ts[j-1]! u) then break
+        g := Direct.consume g ts[j-1]! u
+        lender := lender || u.text == "@"
+        unless lender do annotations := j :: annotations
+        stop := j+1
     else
       names := t :: names
       if ts[i+1]?.any startsSelector then

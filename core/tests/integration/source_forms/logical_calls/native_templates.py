@@ -29,6 +29,19 @@ pub fn caller() -> out:word
         self.assertEqual(observe(fn)[0], 54)
         self.check_framed("sourceProgram")
 
+    def test_adjacent_worker_groups_keep_type_inputs_and_bind_roles(self):
+        fn = self.export("""fragment Compute(place dst, syntax Ty, syntax y)
+  f := fn(x:{Ty} y:{Ty}) -> a:Ty b:Ty
+    a = x +% y
+    b = 7
+  first second := f(4,9)?
+  dst = first +% second
+pub fn caller() -> out:word
+  expand Compute(out,word,41)
+""", [])
+        self.assertEqual(observe(fn)[0], 20)
+        self.check_framed("sourceProgram")
+
     def test_qualified_index_after_local_return_type(self):
         fn = self.export("""codes Slot = Pick=1
 fn add(item:word):word => item +% 10
