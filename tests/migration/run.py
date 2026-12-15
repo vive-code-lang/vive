@@ -108,6 +108,7 @@ OUTCOMES = {
     "window_limits": 21,
     "nested_operands": 242,
     "select_helper": 85,
+    "braced_catalog": 7237,
     "braced_price": 275,
     "braced_roles": 97,
     "lanes": 5,

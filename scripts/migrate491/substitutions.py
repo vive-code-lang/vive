@@ -210,11 +210,18 @@ def row_codes(src):
         reads[pos].append((term, use, rows, role, value))
         if not rows or pos in shadowed:
             continue
-        origins = src.origins.get(src.locate(use[0]))
-        env = origins[use[1] - 1][4] if origins else {}
+        path, index = src.locate(use[0]), use[1]
+        origins = src.origins.get(path)
+        env = origins[index - 1][4] if origins else {}
         names = {key, "{" + key + "}"}
         supplied = {env[k] for k in names if k in env}
-        if supplied and any(k in supplied or k in names for _, (_, row) in rows for k, _ in row):
+        # A row introduced in the caller already passes its selected
+        # column through the helper inputs. Only a local row can rebind
+        # one of those inputs inside this expansion.
+        calls = src.invocations.get((path, index))
+        if supplied and any(k in names or k in supplied
+                            for (line, _), (_, row) in rows if src.invocations.get((path, line)) == calls
+                            for k, _ in row):
             shadowed.add(pos)
     return {pos: uses for pos, uses in reads.items() if pos in shadowed}
 

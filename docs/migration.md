@@ -408,7 +408,11 @@ can occur in a caller. An omitted default, a literal and a deferred
 hole can reach the same helper at different stages. The patch keeps
 each call’s original choice. If an inner loop
 [selects a caller’s slot](../tests/migration/selected_places.vive491),
-migration passes that slot to the helper that reads it.
+migration passes that slot to the helper that reads it. In
+[Quote](../tests/migration/braced_catalog.vive491), the caller’s
+row supplies `Book` while the helper’s input `{Book}` defaults to
+`Web`. Outside that row, `Book` names the declared catalog and
+the caller passes `Shop` for `{Book}`.
 
 A deferred hole can also delay joining adjacent pieces of a name.
 In [this example](../tests/migration/adjacent_columns.vive491),
