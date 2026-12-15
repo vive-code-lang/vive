@@ -521,6 +521,14 @@ Its `librarySemantics` proof checks the selected operation and how the
 caller returns its result. A direct `&xs[i]` or `xs[i]` on a shared
 vector or slice can have this proof without a named library call.
 
+You can also select the library declaration itself. Try
+`./vive coverage core/std/vector.vive iter` or
+`./vive coverage core/std/deque.vive pop_front`. The name and declared
+type parameters suggest an operation. The reader must prove its
+result on the selected body. When `graph` is `declaration`, this
+proof covers the unspecialized Reference body under the reported
+assumptions. Query a concrete caller to check its selected instances.
+
 For an ordinary generic with a refusal-free default, `bodies` also
 includes its exact overrides. Checking their exits tells the reader
 whether a caller always receives a result. For example, `map_reserve`

@@ -91,10 +91,11 @@ private def byInput (p : Checked) (proc : CheckedProc) (named : InstanceNames.Ro
   | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc <|>
     Libraries.firstCall? p proc named (Libraries.wordHash? p proc)
   | _ =>
+    let sequence name types :=
+      Libraries.dequeCaller? p proc name types <|> Libraries.sequenceCaller? p proc name types
     Libraries.firstCall? p proc named (fun worker name types =>
-      Libraries.wordHash? p proc worker name types <|>
-      Libraries.dequeCaller? p proc name types <|>
-      Libraries.sequenceCaller? p proc name types) <|>
+      Libraries.wordHash? p proc worker name types <|> sequence name types) <|>
+    sequence (Identifier.short proc.decl.sourceName) (proc.decl.params.map Ty.var) <|>
     Libraries.indexedRead? p proc <|>
     Libraries.vector? p proc <|> Libraries.deque? p proc <|> Libraries.order? p proc
 

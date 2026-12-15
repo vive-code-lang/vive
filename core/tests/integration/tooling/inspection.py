@@ -762,6 +762,10 @@ def package_entries():
 
 
 def vector_callers():
+    for source, entry, method in (("vector", "iter", "vector.iter"), ("deque", "pop_front", "deque.pop_front"),
+                                  ("slice", "slice_sub", "slice.sub")):
+        row = query("coverage", f"std/{source}.vive", entry)["exports"][0]
+        assert row["graph"] == "declaration" and row["proofs"]["librarySemantics"]["operation"] == method
     rows = query("coverage", "tests/integration/tooling/vector.vive")["exports"]
     seeded = next(row["proofs"] for row in rows if row["sourceName"] == "seeded")
     for key in ("renderedDestruction", "renderedRelease"):
@@ -791,7 +795,7 @@ def vector_callers():
                          ("filled", "filled"), ("order", "compare_at")):
         assert proofs[name]["status"] == "proved" and proofs[name]["operation"] == "vector." + method, name
     assert proofs["choose_pair"]["operation"] == "slice.get" and proofs["choose_pair"]["status"] == "proved"
-    for name in ("misplaced_size", "inverted_size", "ignore_bytes", "total_room", "wrong_donor", "skip_output",
+    for name in ("misplaced_size", "inverted_size", "vector_len", "ignore_bytes", "total_room", "wrong_donor", "skip_output",
                  "hide_tag", "hide_word", "next_word", "wrong_index",
                  "wrong_status", "false_clear", "wrong_match", "first_check", "first_only", "ignore", "extra", "reversed", "overwrite", "backward"):
         assert proofs[name] is None, name

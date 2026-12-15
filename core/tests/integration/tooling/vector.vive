@@ -64,6 +64,10 @@ pub fn packed_size(xs:&v.Vector<owner>) -> count:Pair
 pub fn inverted_size(xs:&v.Vector<owner>) -> count:Pair
   return Pair(1,xs.len)
 
+namespace vector
+  pub fn len<T>(xs:&buffer<T>) -> count:word
+    return xs.capacity
+
 pub fn copies(src:Pair[], n:word) -> dst:v.Vector<Pair> => v.from_slice(src,n)?
 pub fn once(src:Pair[]) -> dst:v.Vector<Pair> => v.from_slice(src)?
 pub fn filled(n:word, seed:Pair) -> dst:v.Vector<Pair> => v.filled(n,seed)?
