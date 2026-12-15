@@ -74,7 +74,17 @@ its generated name.
 
 If a public file import would also export `reader.sample_flag`, migration writes a sibling such as `lib_exports.vive`. The manifest selects that file to keep the original package names. The file import still works for other callers.
 
-Migration selects previously implicit dependency calls and types by name, even when the dependency declares only types. A named dependency import includes both the package and module, such as `import helper.tools as t`. For the standard library, it uses a selected module that exports the name or adds the defining module to `std.modules`. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. Repack dependencies that export templates so their interfaces include local function roles and selected cell names. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).
+Migration selects previously implicit dependency calls and types by name, even when the dependency declares only types. A named dependency import includes both the package and module, such as `import helper.tools as t`. For the standard library, it uses a selected module that exports the name or adds the defining module to `std.modules`. Check alternate features and provider choices separately.
+
+**Repack every draft `.vpkg` from migrated source, even if the compiler accepts the old archive.**
+A draft interface can omit local function roles or selected cell names.
+For example, an exported fragment can pass `..` inside a local function.
+If both the fragment and the function supply `i`, an old archive can
+forward the fragment input even when the function owns that name.
+The archive lacks the source needed to migrate it. Run
+`./vive package pack LIBRARY -o library.vpkg` in the new checkout,
+keeping your [publication options](../core/design/packages.md#what-a-library-publishes).
+Rebuild and test callers against the new archive.
 
 A draft client could use `Small` from its own `codec` dependency and
 `Wide` from a second version reached through `bridge`. Migration keeps
