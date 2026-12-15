@@ -13,16 +13,16 @@ private def add (places : Option Places) (slots : Array Slot) (read : Contents) 
 
 private theorem scanned (places : Option Places) (slots : Array Slot) (state : Array SlotState) :
     ofState places slots state = (List.range state.size).foldl (add places slots (state[·]!)) {} := by
-  let f := add places slots (state[·]!)
-  simp [-List.forIn'_yield_eq_foldl,ofState,Std.Range.forIn'_eq_forIn'_range',Id.run]
-  apply Eq.trans (b := forIn' (m := Id) (List.range state.size) {} (fun i _ prev => ForInStep.yield (f prev i)))
-  · apply List.forIn'_congr List.range_eq_range'.symm rfl
-    intro i hi prev
-    unfold f add changeMany
-    dsimp only
-    rw [getElem!_pos state i (List.mem_range.mp hi)]
-    cases state[i]'(List.mem_range.mp hi) <;> rfl
-  · rw [List.forIn'_yield_eq_foldl,List.foldl_attach (f:=f)]
+  have pairs : state.toList.zipIdx = (List.range state.size).map (fun i => (state[i]!,i)) := by
+    refine List.ext_getElem (by simp) ?_
+    intro i h k; simp [List.getElem_zipIdx,getElem!_pos state i (by simpa using h)]
+  unfold ofState Analysis.Indexed.foldlArray Analysis.Indexed.foldlArrayM
+  rw [←List.foldl_eq_foldlM,pairs,List.foldl_map]
+  congr 1
+  funext loans i
+  dsimp only [add,changeMany]
+  cases state[i]! <;> try rfl
+  rename_i roots; cases roots <;> rfl
 
 private theorem range_counts (places : Option Places) (slots : Array Slot) (read : Contents) (n : Nat) :
     Counts places ((List.range n).foldl (add places slots read) {}) slots n read := by

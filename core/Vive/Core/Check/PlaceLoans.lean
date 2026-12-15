@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Core.Loans.Projection
 import Vive.Core.Check.PlaceKeys
 import Vive.Core.Check.Flow.Operands
@@ -40,12 +41,14 @@ def PlaceLoans.changeMany (loans : PlaceLoans) (places : Option Places)
   let exclusive := slot.ty.isExclusiveView
   parents.foldl (fun t p => t.change places exclusive p add) loans
 
-def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Array SlotState) : PlaceLoans := Id.run do
-  let mut loans : PlaceLoans := {}
-  for h : i in [:state.size] do
-    if state[i] matches .vacant | .live | .maybeScalar then continue
-    loans := loans.changeMany places slots[i]! state[i].parents true
-  return loans
+/-- Build the index in one pass. For a single exact parent the update
+    does not need a temporary list. -/
+def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Array SlotState) : PlaceLoans :=
+  Analysis.Indexed.foldlArray state {} fun loans i slot =>
+    if slot matches .vacant | .live | .maybeScalar then loans
+    else match slot with
+    | .child p _ | .loan (.exact p _) => loans.change places slots[i]!.ty.isExclusiveView p true
+    | _ => loans.changeMany places slots[i]! slot.parents true
 
 @[inline] def PlaceLoans.writes (op : Op) := op.foldOperands []
   (fun xs role i => if Flow.changed role then i :: xs else xs) (fun xs _ => xs)
