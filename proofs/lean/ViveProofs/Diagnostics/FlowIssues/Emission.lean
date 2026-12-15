@@ -38,9 +38,9 @@ theorem emission_eq (c : Config) (pc : Nat) (input : Payload) (rest : List Edge)
   | fault | jump _ => rfl
   | ret ok => exact done ok _ _
   | step op y n =>
-    simp only [outcomes_eq,forwarded]
+    simp only [accepted_eq,outcomes_eq,forwarded]
     cases FlowIssues.outcomes c pc input.live input.loans op with
-    | error e => rfl
+    | error e => cases c.possible pc op <;> rfl
     | ok ys =>
       simp only [publish_ok,bind,Except.bind]
       by_cases enabled : c.possible pc op

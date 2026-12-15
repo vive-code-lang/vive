@@ -174,28 +174,6 @@ def outcomes (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
   let loans := if c.loanStates then loans.after c.places c.slots s next op else loans
   ⟨next,bits,(if c.places.isSome then afterOccupancy cleanup next op true else bits),loans⟩
 
-/-- Issue feasible edges in refusal, success order. The worklist
-    preserves this order where their priorities agree. -/
-def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (List Edge) := do
-  let d := c.scope.decl
-  let finish := fun live ok => checkReturn d live ok c.scope.program.records c.returnPlan c.scope.names
-  match c.code[pc]! with
-  | .ret ok =>
-    d.atInstruction pc (finish input.live ok)
-    return rest
-  | .fault => return rest
-  | .jump dst => return (dst,input) :: rest
-  | .step op yes no =>
-    let (onYes,onNo) ← outcomes c pc input.live input.loans op
-    let work := (yes,child c input op onYes) :: rest
-    if c.possible pc op then
-      -- Report an illegal propagated exit at its operation.
-      if d.body[pc]!.words.getLast? == some refusalLabel && (c.code[no]? matches some (.ret false)) then
-        d.atInstruction pc ((finish onNo false).mapError fun e =>
-          s!"{e} when '?' returns err from procedure '{d.sourceName}'")
-      return (no,child c input op onNo) :: work
-    return work
-
 private def singleSlotFrame (c : Config) (occupancy cleanup : Occupancy) (loans : PlaceLoans)
     (i : Nat) (before : SlotState) (next : Live) : Payload :=
   let value := next[i]!
@@ -239,33 +217,44 @@ private theorem successState_eq (c : Config) (input : Payload) : successState c 
     apply child_one
   all_goals first | (intros; rfl) | (rename_i expr; cases expr <;> intros <;> rfl)
 
-/-- Calls retain the join with a failed preflight. A possible refusal
-    still receives its own outgoing frame. -/
-private def singleExit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (List Edge) := do
-  let .step op yes _ := c.code[pc]! | emit c pc input rest
-  if (op matches .call ..) || c.possible pc op then return ← emit c pc input rest
-  access c pc input.live input.loans op
-  let held := if c.loanStates then input.loans.roots.contains else fun _ => false
-  let next ← c.scope.decl.atInstruction pc (successState c pc held input op)
-  return (yes,next) :: rest
+/-- A window preflight still joins both states even with a single edge. -/
+def accepted (c : Config) (pc : Nat) (input : Payload) (op : Op) : Result Payload :=
+  if op matches .call _ _ _ (_ :: _) then
+    (outcomes c pc input.live input.loans op).map (fun r => child c input op r.1)
+  else do
+    access c pc input.live input.loans op
+    let held := if c.loanStates then input.loans.roots.contains else fun _ => false
+    c.scope.decl.atInstruction pc (successState c pc held input op)
 
-@[csimp] private theorem emit_singleExit : emit = singleExit := by
-  funext c pc input rest
-  cases input
-  unfold singleExit
-  simp only [pure_bind,bind_pure]
-  split <;> try rfl
-  rename_i op yes no step
-  split <;> try rfl
-  rename_i noncall
-  cases certain : c.possible pc op <;> simp only [Bool.false_or,Bool.false_eq_true,↓reduceIte,pure_bind,bind_pure]
-  simp only [emit,step,outcomes,successState_eq,certain,Bool.false_eq_true,↓reduceIte]
+theorem accepted_eq (c : Config) (input : Payload) :
+    accepted c pc input op = (outcomes c pc input.live input.loans op).map (fun r => child c input op r.1) := by
+  unfold accepted
+  split <;> simp only [Bool.false_eq_true,↓reduceIte]
+  simp only [outcomes,successState_eq]
   generalize access _ _ _ _ _ = read
   generalize transfer _ _ _ _ _ = moved
-  cases read <;> cases moved <;> try rfl
-  split
-  · exact (noncall _ _ _ _ rfl).elim
-  · rfl
+  cases read <;> cases moved <;> rfl
+
+/-- Issue feasible edges in refusal, success order. The worklist
+    preserves this order where their priorities agree. -/
+def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (List Edge) := do
+  let d := c.scope.decl
+  let finish := fun live ok => checkReturn d live ok c.scope.program.records c.returnPlan c.scope.names
+  match c.code[pc]! with
+  | .ret ok =>
+    d.atInstruction pc (finish input.live ok)
+    return rest
+  | .fault => return rest
+  | .jump dst => return (dst,input) :: rest
+  | .step op yes no =>
+    if c.possible pc op then
+      let (onYes,onNo) ← outcomes c pc input.live input.loans op
+      -- Report an illegal propagated exit at its operation.
+      if d.body[pc]!.words.getLast? == some refusalLabel && (c.code[no]? matches some (.ret false)) then
+        d.atInstruction pc ((finish onNo false).mapError fun e =>
+          s!"{e} when '?' returns err from procedure '{d.sourceName}'")
+      return (no,child c input op onNo) :: (yes,child c input op onYes) :: rest
+    return (yes,← accepted c pc input op) :: rest
 
 open Analysis.Worklist
 

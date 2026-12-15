@@ -213,7 +213,7 @@ private theorem emit_eq {c : Config} (ok : Compatible c.scope.program q c.code) 
   case step op y n =>
     rw [e] at here
     change LookupEq c.scope.program q (name op) at here
-    simp only [outcomes_eq ok here]
+    simp only [accepted_eq,outcomes_eq ok here]
     rfl
 
 private theorem visit_eq {c : Config} (ok : Compatible c.scope.program q c.code) :

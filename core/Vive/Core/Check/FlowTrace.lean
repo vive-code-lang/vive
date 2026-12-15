@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Walk
 import Vive.Core.Check.Flow.Merged
+import Vive.Core.Result.Bind
 import Vive.Core.Result.Lists
 
 /-! Exact worklist obligations sent by a successful operation. The
@@ -71,14 +72,16 @@ theorem emitted (ok : emit c pc input rest = .ok more) :
     exact ⟨_,.jump,(Except.ok.inj ok).symm⟩
   · rename_i op y n eq
     rw [eq]
-    obtain ⟨⟨a,b⟩,sent,pending⟩ := Result.bind_ok ok
-    refine ⟨_,.step sent,?_⟩
-    by_cases possible : c.possible pc op
-    · simp only [branches,possible,if_true] at pending ⊢
-      split at pending <;> split at pending <;>
-        obtain ⟨_,_,returned⟩ := Result.bind_ok pending <;>
-        exact (Except.ok.inj returned).symm
-    · simpa [branches,possible,pure,Except.pure,bind,Except.bind] using pending.symm
+    simp only [accepted_eq] at ok
+    cases sent : outcomes c pc input.live input.loans op with
+    | error e => split at ok <;> simp [sent,Except.map,bind,Except.bind,pure,Except.pure] at ok
+    | ok r =>
+      refine ⟨_,.step sent,?_⟩
+      by_cases possible : c.possible pc op
+      · simp only [sent,Result.ok_bind,branches,possible,if_true] at ok ⊢
+        split at ok <;> split at ok <;> obtain ⟨_,_,returned⟩ := Result.bind_ok ok <;>
+          exact (Except.ok.inj returned).symm
+      · simpa [branches,possible,sent,pure,Except.pure,bind,Except.bind,Except.map] using ok.symm
 
 private theorem refusal (d : Proc) (op : Op) : d.mayRefuse quiet pc op → op.canTakeFailure := by
   unfold Proc.mayRefuse
