@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame.Model
+import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.Refusals
 import Vive.Core.DeferredIndex
 import Vive.Core.IR.Operands
@@ -15,10 +16,13 @@ structure Env where
   caller : Proc
   slots : Array Slot
   plan : CallFrame.Plan
+  windows : Thunk {rows // rows = Check.Flow.namedWindows slots}
 
 abbrev Env.ofLookup (p : Checked) (plan : CallFrame.Plan) (callee : String → Option Proc)
     (quiet : String → Bool) (methods : String → Option ProcedureBindings) (d : Proc) : Env :=
-  ⟨p.records,callee,fun n => quiet n && (methods n).all (·.fixedExits quiet),d,d.slots.toArray,plan⟩
+  let slots := d.slots.toArray
+  ⟨p.records,callee,fun n => quiet n && (methods n).all (·.fixedExits quiet),d,slots,plan,
+    Thunk.mk fun _ => ⟨_,rfl⟩⟩
 
 def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
   Env.ofLookup p plan (fun n => (p.findProc? n).map (·.decl))

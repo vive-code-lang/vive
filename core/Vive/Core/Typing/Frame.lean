@@ -6,7 +6,6 @@ import Vive.Analysis.Membership.Decide
 import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Origins
 import Vive.Core.Typing.Records
-import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.ChildLoans
 import Vive.Core.Check.PlaceKeys
 import Vive.Core.ValueInputs
@@ -38,11 +37,11 @@ def reader : SlotState → Bool
 def returnedWindows (g : Env) :=
   (List.range g.slots.size).filter fun i => (g.ty i).isWindow && (g.slot i).origins.isSome
 
-private def windowSlots (g : Env) := Check.Flow.namedWindows g.slots
+private def windowSlots (g : Env) := g.windows.get.val
 
 @[csimp] private theorem returnedWindows_eq : returnedWindows = windowSlots := by
   funext g
-  rw [returnedWindows,windowSlots,Check.Flow.namedWindows_eq]
+  rw [returnedWindows,windowSlots,g.windows.get.property,Check.Flow.namedWindows_eq]
   congr 1
   funext i
   cases h : g.slots[i]? <;> simp [Env.ty,Env.slot,getElem!_def,h]

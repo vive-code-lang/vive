@@ -288,6 +288,12 @@ every formal. In the same module, `CallWindow.byPosition_eq` proves
 that the index used by typing and native call planning returns the
 first window at each argument position.
 
+When a loan ends, [typing](../Vive/Core/Typing/Frame.lean) checks the
+surviving windows. Each [typing environment](../Vive/Core/Typing/Environment.lean)
+collects the indices of windows with named origins on first use.
+`returnedWindows_eq` proves that reusing this list is equivalent to
+scanning the current procedure's slots.
+
 A trap has its own unwind path. Error pairing, cleanup before an early
 return and the choice of finalizer belong to the frontend and library.
 See the [paired cleanup example](../../surface/tests/resources/cleanup-policy.vive)
