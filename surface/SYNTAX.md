@@ -4224,7 +4224,9 @@ Within a loop, `static size_{i} := 3` binds a private constant.
 It shadows a place of the same name in later expressions and loop bounds.
 In a static loop, `cell_{i}:word := i` makes `cell_` private.
 Inside the fragment, `{cell_}0` refers to the place created at
-`i = 0`. In a method call such as `cell_{i}.bump()?`, the receiver
+`i = 0`. A separate declaration of `cell_0` keeps its own slot, even
+when an enclosing row supplies the declaration keyword. In a method
+call such as `cell_{i}.bump()?`, the receiver
 is the private place. To let the caller read `part_0`, declare `syntax cell_`
 and pass `part_` to the fragment.
 To choose complete names, pass a list such as `[first last]` to

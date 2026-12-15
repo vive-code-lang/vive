@@ -233,6 +233,50 @@ theorem selected_disjoint {u : Use} (hit : (u.scoped first active).privateRoots.
   intro eq
   exact (Nat.ne_of_lt fixed) (privateIndexed_address eq).2.2.2.1
 
+private theorem tagged (a b : Bool) (x y l r : String)
+    (eq : toString x.length ++ ((if a then "Q" else "N") ++ (x ++ l)) =
+          toString y.length ++ ((if b then "Q" else "N") ++ (y ++ r))) :
+    a = b ∧ x = y ∧ l = r := by
+  have cut (n : Nat) (tag : Bool) (text : String) :
+      (toString n ++ ((if tag then "Q" else "N") ++ text)).toList.takeWhile Char.isDigit =
+        (toString n).toList := by
+    change List.takeWhile _ ((toString n).toList ++ _) = _
+    rw [List.takeWhile_append_of_pos]
+    · cases tag <;> exact List.append_nil _
+    · exact (Wire.Numeral.rendered n).digits
+  have lengths := congrArg (fun s : String => s.toList.takeWhile Char.isDigit) eq
+  dsimp only at lengths
+  rw [cut,cut] at lengths
+  have size := congrArg String.toNat? (String.ext lengths)
+  rw [(Wire.Numeral.rendered x.length).parse,(Wire.Numeral.rendered y.length).parse] at size
+  have h := Option.some.inj size
+  rw [h] at eq
+  have tagged := List.append_cancel_left (congrArg String.toList eq)
+  have sign : a = b := by
+    have first := congrArg List.head? tagged
+    cases a <;> cases b
+    · rfl
+    · change some 'N' = some 'Q' at first
+      contradiction
+    · change some 'Q' = some 'N' at first
+      contradiction
+    · rfl
+  subst b
+  have body := List.append_cancel_left tagged
+  obtain ⟨name,suffix⟩ := List.append_inj body h
+  exact ⟨rfl,String.ext name,String.ext suffix⟩
+
+/-- A generated suffix cannot change a selected root, its spelling
+    class, or the invocation and ordinal that own it. -/
+theorem delayed_address
+    (eq : RowBinding.delayedSymbol (privateSymbol (localValue first active i)) x ++ left =
+          RowBinding.delayedSymbol (privateSymbol (localValue second other j)) y ++ right) :
+    first = second ∧ active.root = other.root ∧ active.parents.map Prod.snd = other.parents.map Prod.snd ∧
+    i = j ∧ (x.front == '`') = (y.front == '`') ∧ Vive.Source.memberName x = Vive.Source.memberName y ∧ left = right := by
+  simp only [RowBinding.delayedSymbol,String.append_assoc] at eq
+  obtain ⟨h₁,h₂,h₃,h₄,names⟩ := privateIndexed_address eq
+  exact ⟨h₁,h₂,h₃,h₄,tagged _ _ _ _ _ _ names⟩
+
 /-- An explicit interpolation may select a protected parameter. -/
 def Registered (key name : String) :=
   key = name ∨ key = "{" ++ name ++ "}" ∨ key = "`" ++ name ++ "`" ∨

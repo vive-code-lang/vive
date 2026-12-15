@@ -2720,6 +2720,27 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 10)
         self.check_framed("sourceProgram")
 
+    def test_selected_private_roots_can_share_a_completed_spelling(self):
+        fn = self.export("""fragment Add(place dst, syntax outer, syntax inner)
+  dst +%= outer *% 10 +% inner
+fragment Pick(place dst, syntax loop, syntax decl, syntax sep, syntax key, syntax digit)
+  loop fresh_{key} sep 3..5
+    loop fresh_1 sep 1..3
+      expand Add(dst,fresh_{key},fresh_1)
+  decl slot_{digit}:word
+  slot_{digit} = 4
+  decl slot_1:word
+  slot_1 = 6
+  dst = dst *% 100 +% slot_{digit} *% 10 +% slot_1
+pub fn caller():word
+  x := 0
+  static expand a b c k in [for let in 1]
+    expand Pick(x,a,b,c,k,1)
+  return x
+""", [])
+        self.assertEqual(observe(fn)[0], 14646)
+        self.check_framed("sourceProgram")
+
     def test_selected_range_headers_keep_generated_locals(self):
         fn = self.export("""fn f_5_1():word => 1
 fn f_5_2():word => 2

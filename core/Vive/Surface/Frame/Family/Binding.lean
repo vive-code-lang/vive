@@ -162,7 +162,10 @@ def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex
     fun i mark key =>
       let binder := cellKey env (markedKey mark key)
       match lex.binding? env t i key binder with
-      | none => (key,true)
+      | none =>
+        -- Keep the written offsets for suffixes of a newly private root.
+        let root := if i == 0 && mark.width < t.text.length then mark.spelling?.filter privateName else none
+        (root.getD key,true)
       | some value =>
         if binder.front == '{' && binder == value then (key,true)
         else (Substitution.spelling (key != t.text) value,false)
@@ -623,10 +626,11 @@ private def assembled (t : Token) : Bool :=
   | .composed _ => true
   | _ => t.text.contains '{' && !Family.bracedName t.text
 
-/-- A newly visible earlier declaration must not renumber other slots. -/
-private def delayedSymbol (address : String) (key : String) :=
-  let part := if key.front == '`' then "Q" ++ Source.memberName key else "N" ++ key
-  address ++ part
+/-- Earlier selections keep their addresses. The width separates the
+    written root from any suffix supplied by an interpolation. -/
+def delayedSymbol (address : String) (key : String) :=
+  let name := Source.memberName key
+  address ++ toString name.length ++ (if key.front == '`' then "Q" else "N") ++ name
 
 /-- A worker keeps its own bare input name in the selector. Match an
     explicit hole only against that invocation's address. -/
@@ -705,7 +709,8 @@ def localToken (aliases : Substitution.Bindings) (written : Token → Bool) (t :
     if !written t then t else match original? aliases raw with
     | some key => {t with text := key}
     | none => if aliases.contains ("`" ++ raw ++ "`") then {t with text := raw, role := .ordinary} else t
-  else if let some key := original? aliases t.text then
+  -- A generated word can spell a different, literal declaration.
+  else if let some key := if assembled t then none else original? aliases t.text then
     if written t then {t with role := .privateWord key} else t
   else
     let parts := if t.text.contains '{' then holeMarks aliases written t else []
@@ -731,9 +736,10 @@ def localToken (aliases : Substitution.Bindings) (written : Token → Bool) (t :
         let parts := marks.map remap
         let size := marks.head?.elim 0 (·.1)
         let root := t.text.take size
-        if let some slot := (aliases[root]?).filter (fun _ => written t) then
-          compose t ((0,⟨size,some root⟩) :: parts) id fun i _ name => (if i == 0 then slot else name,true)
-        else {t with role := .composed parts}
+        let parts := if let some slot := (aliases[root]?).filter (fun _ => written t) then
+            (0,⟨size,some slot⟩) :: parts
+          else parts
+        {t with role := .composed parts}
 
 def delayed? (header : RowOrigin) (outer : Substitution.Bindings) : Option Substitution.Bindings := Id.run do
   let some select := header.privateRoots.selected? | return none

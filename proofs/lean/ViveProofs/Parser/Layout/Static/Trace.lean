@@ -116,10 +116,7 @@ private theorem aliased (aliases written t) : Located t (Frame.RowBinding.localT
       · exact .refl
       · apply branch
         · exact keep _ _
-        · dsimp only
-          split
-          · exact keep _ _
-          · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+        · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
 private theorem renamed (lex) (pending : Frame.RowBinding.PendingNames) (t) :
     Located t (Frame.RowBinding.rename lex pending t) := by
