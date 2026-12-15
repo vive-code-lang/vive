@@ -56,7 +56,7 @@ private def profileReport (g : Checked) (l : Native.Lowering) (name : String) (p
 def objectExport? (g : Checked) (q : CheckedProc) (units : Products) : Option Value := do
   let objects := objectWork g q
   unless objects do
-    guard (q.decl.args.any (·.ty.isByteView))
+    guard (q.decl.args.any (·.ty.isLoanDescriptor))
     guard (units.external.get.toOption.any fun e => !C.Preprocessor.Projection.sensitive e.unit)
   let name := q.decl.name
   let missing (why : String) := if Native.ObjectC.applicable g && q.decl.args.any (·.ty.isWindow)

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.Blocks
 import Vive.Core.Native.ObjectC.Command
+import Vive.Core.Typing.Origins
 
 namespace Vive.Core.Native.ObjectC.Machine
 open C.Objects (Storage Variable)
@@ -83,11 +84,22 @@ def alignment : Instr → Option Nat
   | .step (.object (.view _ _ _ _ l)) .. => if l.byElement then none else some l.layout.alignment
   | _ => none
 
-/-- Classify a window or element by its source slot. The instruction
-    rules check the actual source and destination kinds at every site. -/
-private def sources (q : CheckedProc) : Array (Option Nat) :=
+/-- Find the lender of a window or element, including a callee's
+    named origin at its actual slot. Each instruction and call checks
+    the resulting kinds before the reader issues a certificate. -/
+private def sources (q : CheckedProc) (program : Option Checked) : Array (Option Nat) :=
   q.code.foldl (fun acc ins => match ins with
     | .step (.openSlice dst src ..) .. | .step (.borrowCell dst src _) .. => acc.setIfInBounds dst (some src)
+    | .step (.call name _ args _) .. =>
+      match program.bind (·.findProc? name) with
+      | none => acc
+      | some child =>
+        let read := Typing.formalReader child.decl args
+        (child.decl.args.zip args).foldl (fun acc (s,dst) =>
+          if s.live then acc else
+          match (read.val s).bind LoanOrigin.exact? with
+          | some src => acc.setIfInBounds dst (some src)
+          | none => acc) acc
     | _ => acc) (Array.replicate q.decl.slots.length none)
 
 /-- Word temporaries past the last C declaration have no address.
@@ -95,12 +107,11 @@ private def sources (q : CheckedProc) : Array (Option Nat) :=
 abbrev Scope.discarded (s : Scope) (i : Nat) :=
   s.vars.length ≤ i ∧ s.slots[i]?.any (fun v => v.ty == .word && v.placeHome.isNone)
 
-/-- Group calls supply their own alignments. Inlining lets them skip
-    the scan of `q.code` for the unused local list. -/
-@[inline] def scope (q : CheckedProc) (rs : List Record) (w : Code) : Scope :=
-  let inputs := borrowed q
-  ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,⟨q.code.toList.filterMap alignment,inputs⟩,
-    if inputs.isEmpty then #[] else sources q, q.decl.slots⟩
+/-- Group members share the entry's borrowed regions and alignments. -/
+@[inline] def scope (q : CheckedProc) (rs : List Record) (w : Code)
+    (req : Requirements := ⟨q.code.toList.filterMap alignment,borrowed q⟩) (program : Option Checked := none) : Scope :=
+  ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,req,
+    if req.borrowed.isEmpty then #[] else sources q program, q.decl.slots⟩
 
 private def Scope.incoming (s : Scope) (i : Nat) :=
   s.alignments.borrowed.contains i || s.sources[i]?.join.any s.alignments.borrowed.contains

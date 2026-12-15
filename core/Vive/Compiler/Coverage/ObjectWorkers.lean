@@ -187,13 +187,12 @@ private def plainWorker? (g : Checked) (l : Native.Lowering) (root : String)
 def renderedDescriptorWorker? (g : Checked) (l : Native.Lowering) (root : String)
     (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
   let q ← g.findProc? root
-  let bytes := q.decl.args.any (·.ty.isByteView)
-  guard ((bytes || hasSlice q) && !(objectWork g q))
+  guard (q.decl.args.any (·.ty.isLoanDescriptor) && !(objectWork g q))
   let code ← product.get.toOption
   guard (!C.Preprocessor.Projection.sensitive code.unit)
   if q.decl.args.any (fun s => !s.live && (s.ty matches .slice ..)) then
     if (Rendered.ObjectInputs.inspect g l root code.unit).isOk then return incomingReport false
-    guard bytes
+    guard (q.decl.args.any (·.ty.isByteView))
   plainWorker? g l root code.unit
 
 def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)

@@ -23,7 +23,9 @@ def prove_indices(probe):
 """)
     prove(probe, 'choose', 'renderedWorker', 'renderedExport')
     prove(CORE / 'tests/integration/tooling/slices.vive', 'read_word', 'renderedWorker', 'renderedExport')
-    probe.write_text("""pub fn repeat(xs:word[], i:word) -> v:word
+    probe.write_text("""import std.slice (slice_split_last)
+
+pub fn repeat(xs:word[], i:word) -> v:word
   a := xs[i]
   return a +% xs[i]
 pub fn mid(xs:word[], start n i:word) -> v:word
@@ -35,10 +37,22 @@ pub fn split_last(xs:word[]) -> item:&word, rest:word[]
   guard n != 0
   k := n -% 1
   return &xs[k], xs[..k]
+pub fn edge(xs:word[], i:word) -> last value:word
+  item rest := slice_split_last(xs)?
+  guard i < rest.len
+  return item, rest[i]
 """)
     prove(probe, 'split_last', 'renderedWorker')
-    for name in ('repeat', 'mid'):
+    for name in ('repeat', 'mid', 'edge'):
         prove(probe, name, 'renderedWorker', 'renderedExport')
+    probe.write_text("""import std.word_byte_window (word_byte_window, word_byte_window_words)
+pub fn count_words(xs:word[], logical at length:word) -> result:word
+  window := word_byte_window(xs logical at length)?
+  using window
+  head words tail := word_byte_window_words(xs window)?
+  return words.len
+""")
+    prove(probe, 'count_words', 'renderedWorker', 'renderedExport')
     probe.write_text("""pub fn both(i x n m:word):word
   let row:array<word,2>
   array.fill row x

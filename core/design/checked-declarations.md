@@ -732,7 +732,15 @@ worker proof covers the interval at its actual address. The same
 reader follows the input count when a worker splits a slice or returns
 an end element with the remaining interval. An empty returned interval
 uses a null descriptor. A public wrapper carrying the opaque window
-needs a separate argument proof.
+needs a separate argument proof. A scalar caller that constructs the
+window locally can get both worker and public wrapper proofs, as in
+[`count_words`](../tests/integration/object_views/proofs.py).
+
+A caller of [`slice_split_last`](../std/slice.vive) receives an element
+pointer and the remaining slice. The reader resolves each result's
+declared lender to the caller's argument slot, then checks the call,
+its result destinations and every later read. This lets a scalar
+consumer carry the interval proof across the call.
 
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`

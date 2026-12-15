@@ -59,7 +59,7 @@ def alignments (all : List (Member p u)) : Machine.Requirements :=
    all.head?.elim [] (fun f => Machine.borrowed f.proc)⟩
 
 def Member.scope (f : Member p u) (required : Machine.Requirements) : Scope :=
-  {Machine.scope f.proc p.records f.worker with alignments := required}
+  Machine.scope f.proc p.records f.worker required p
 
 def literal (ctx : Scope) (slot : Nat) (w : CallWindow) : Option C.Views.Call.Window := do
   return ⟨←ctx.home slot,←ctx.words.arg w.start,←ctx.words.arg w.count,w.stride⟩
