@@ -285,10 +285,10 @@ def publish (path : String) (lines : Array String) (statements : Bool) (s : Stat
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
   if hidden.contains (s.pos+1) then return {s with pos:=s.pos+1}
   let row := lines[s.pos]!.toSubstring
-  -- Skip explicit tables, which can span several unindented header rows.
-  if FamilyDirective.selection row && !StaticBlock.needsScope (FamilyBody.group lines s.pos).2 then
-    let block ← StaticBlock.read path lines s.pos
-    return {s with pos := block.body.stop}
+  -- The expansion pass checks the selector in its lexical scope.
+  if FamilyDirective.selection row then
+    let (_,first) ← StaticBlock.header path lines s.pos
+    return {s with pos := FamilyBody.limit lines first}
   if FamilyDirective.defines row then
     publish path lines (FamilyDirective.statement row) s
   else
