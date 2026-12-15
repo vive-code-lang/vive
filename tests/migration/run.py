@@ -1128,6 +1128,10 @@ def code_columns(work, draft, vive):
   A "a"
   B "bc"
 codes Tint = Red=8
+table Ink
+  columns units:u8
+  6
+end
 table Price_A u8 offsets Ends u8
   7 9
   4
@@ -1149,8 +1153,12 @@ static codes Marks columns color:u8 text:bytes
 fn main():word
   guard sizeof<Swatch>() == 1
   guard Tags::Red_0 == 5 && Tags::Red_1 == 18
+  guard Ink_units[0] == Ink::Red + 1
   return 100 * Colors::First.rank + 10 * Colors::First.color + Marks::Warm.color
 fn spelling():word => Marks::Warm.text.len + Marks::Warm.text[3]
+table Band u8
+  7 3
+end
 table Fee u8
   4
 end

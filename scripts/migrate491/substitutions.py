@@ -2,6 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass, field
 from functools import cache
+from itertools import chain
 import re
 
 from . import columns, literals
@@ -329,6 +330,58 @@ def _row_expressions(reads):
 _SLOT = re.compile(r"\{(\w+)\}")
 
 
+def _catalog_alias(scope, name, issuer, suffix):
+    if issuer == str(scope.path):
+        return name
+    member = name, issuer
+    for alias, ref in scope.catalog_aliases.items():
+        if ref == member:
+            return alias
+    alias = name
+    if name in scope.hidden_catalogs or scope.bindings["syntax"].get(name) != [issuer, name]:
+        alias = fresh(all_spellings(scope.files.values()) | scope.catalog_aliases.keys(), name + suffix)
+    scope.catalog_aliases[alias] = member
+    return alias
+
+
+def _table_operand(scope, name, supplier):
+    site = scope.bindings["syntax"].get(name)
+    if isinstance(site, list):
+        issuer, _ = site
+        # A caller can re-create a private variant's codes. The issuer's
+        # own default can still use the variant and its table together.
+        if issuer not in (str(scope.path), str(supplier)) and scope.bindings["variantTags"].get(name, ((), False))[1]:
+            scope.hidden_catalogs.setdefault(name, issuer)
+        if name in scope.bindings["pairedCodes"] and name not in scope.hidden_catalogs:
+            return _catalog_alias(scope, name, issuer, "_fields")
+    if issuer := scope.hidden_catalogs.get(name):
+        return _catalog_alias(scope, name, issuer, "_fields")
+
+
+def _column_name(scope, column):
+    code = scope.bindings["pairedCodes"][column.owner]
+    ref = scope.bindings["syntax"].get(column.worker)
+    issuer = ref[0] if isinstance(ref, list) else code
+    alias = _catalog_alias(scope, column.owner, issuer, "_codes" if issuer == code else "_table")
+    return column.spelling(column.owner, alias)
+
+
+def _enclosing_reads(uses):
+    # The family can be fixed before an inner loop selects its members.
+    # Draft rows run from innermost to outermost.
+    for depth in range(max(len(rows) for _, _, rows, _, _ in uses)):
+        enclosing = {}
+        for term, site, rows, role, value in uses:
+            rows = rows[-depth:] if depth else ()
+            route = site, tuple((tuple(head), i) for head, (i, _) in rows)
+            if route in enclosing and enclosing[route][-2:] != (role, value):
+                break
+            enclosing[route] = term, site, rows, role, value
+        else:
+            return list(enclosing.values())
+    return uses
+
+
 def row_codes(src, selectors=None):
     """Retain every checked use when a supplied code name also binds a column."""
     shadowed = set()
@@ -340,7 +393,16 @@ def row_codes(src, selectors=None):
             shadowed.add(src.offset(line, col))
     selected = set()
     reads, operands = defaultdict(list), defaultdict(list)
-    for pos, (use, (rows, (role, value, at))) in src.trace("row_code"):
+    paired = {str(s.path): s for s in src.files.values() if s.bindings["pairedCodes"]}
+    # An enumeration reads the family. Keep each checked row, including
+    # uses of the same input by callers without conflicting imports.
+    chosen = src.trace("row_collection") if paired else ()
+    aliases = {pos for pos, (site, (name, (_, product))) in chosen
+               if not product and site[0] in paired and name in paired[site[0]].bindings["pairedCodes"]}
+    collections = [(pos, (site, (rows, ("catalog", name, None))))
+                   for pos, (site, (name, (_, product))) in chosen if pos in aliases and not product
+                   for rows in src.type_rows.get((pos, site, name), [()])]
+    for pos, (use, (rows, (role, value, at))) in chain(src.trace("row_code"), collections):
         term = NAME.match(src.text, pos)
         if pos in src.input_patterns or not term:
             continue
@@ -359,11 +421,30 @@ def row_codes(src, selectors=None):
             _, (file, line, col) = actual
             caller = src.files.get(file)
             written = caller and NAME.match(caller.text, caller.offset(line, col))
+        alias = None
+        if scope := paired.get(path):
+            codes = scope.bindings["pairedCodes"]
+            if role == "catalog" and value in codes:
+                alias = _catalog_alias(scope, value, codes[value], "_codes")
+                if alias != term[0] or src != scope:
+                    aliases.add(pos)
+            if role == "table" and selectors and not columns.dotted_read(src.text, pos):
+                for column in selectors[src].indexed.get(pos, ()):
+                    if column.worker == value and column.site == use and column.owner != value and column.owner in codes:
+                        alias = _column_name(scope, column)
+                        aliases.add(pos)
+                        break
         if at is not None and raw and not NAME.fullmatch(raw):
             offset = at - _expanded_column(src, pos, path, index)
             if offset >= 0 and (token := NAME.match(raw, offset)):
                 bound = next((v for _, (_, row) in rows for k, v in row if k == token[0]), None)
-                if role == "table":
+                if role == "table" and not alias and (scope := src.files.get(src.path_for(path))):
+                    alias = _table_operand(scope, value, actual[1][0] if actual else src.path)
+                if alias:
+                    value = alias
+                    selected.add(pos)
+                    bound = token[0]
+                elif role == "table":
                     if not selectors or not (value := selectors[src].worker(pos, value, use)):
                         continue
                     if written and bound:
@@ -385,9 +466,11 @@ def row_codes(src, selectors=None):
                         and columns.caller_catalog(caller, path, value)):
                     selected.add(pos)
                 continue
-        if role == "table":
+        if role == "table" and not alias:
+            if paired and selectors and (column := selectors[src].worker(pos, value, use)):
+                reads[pos].append((term, use, rows, role, column))
             continue
-        reads[pos].append((term, use, rows, role, value))
+        reads[pos].append((term, use, rows, role, alias or value))
         if not rows or pos in shadowed:
             continue
         if written:
@@ -407,7 +490,8 @@ def row_codes(src, selectors=None):
     # A forwarded label and its catalog can be selected by different rows.
     # Project the complete checked read when either spelling is shadowed.
     shadowed |= {pos for group in src.qualified_reads.values() if group & shadowed for pos in group}
-    return ({pos: uses for pos, uses in reads.items() if pos in shadowed}
+    return ({pos: uses if pos in shadowed else _enclosing_reads(uses)
+             for pos, uses in reads.items() if pos in shadowed or pos in aliases}
             | {pos: _row_expressions(data) for pos, data in operands.items() if pos in selected})
 
 
@@ -936,7 +1020,7 @@ def selected_labels(src):
         if pos not in src.input_patterns:
             for name, owner, rows, role, label in reads:
                 value = label if role == "expression" else _code_label(role, label)
-                yield name, owner, rows, role not in ("expression", "catalog"), value
+                yield name, owner, rows, role not in ("expression", "catalog", "table"), value
 
 
 def rename_inputs(src, columns):

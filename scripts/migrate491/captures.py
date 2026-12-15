@@ -1468,6 +1468,7 @@ def _row_selections(files, scopes, rows):
               for src in files.values() for pos, (site, name) in src.trace("table_read")}
     hidden = {(file, name) for src, _, (file, _), name in tables
               if (caller := files.get(src.path_for(file))) and name in caller.hidden_catalogs}
+    hidden.update((str(src.path), name) for src in files.values() for name in src.bindings["pairedCodes"])
     loops = {(src.path, src.tokens[loop["head"]].line):
              (src, loop, {key: j for j, key in enumerate(loop["fields"])})
              for src in files.values() for loop in src.selectors}
@@ -1592,7 +1593,7 @@ def _row_selections(files, scopes, rows):
                         reads[home, offset].add(name)
                     continue
             elif (site[0], name) in hidden:
-                continue  # The variant keeps its members when the table needs an alias.
+                continue  # A code read has its own issuer even if the table needs an alias.
             if cells:
                 # A row cell can carry a whole code expression. Edit its
                 # catalog in the cell instead of replacing the loop binder.

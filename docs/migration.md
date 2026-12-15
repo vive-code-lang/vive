@@ -357,6 +357,15 @@ sum, 8, even though it belongs to a third file. The rows in
 `Total` select `Sale` and `Full` in turn. Both reads of `rate`
 use the renamed table, giving 7 and 9.
 
+Different files could also supply a table and a code family with
+the same name. The caller in this example owns a flat table `Band`.
+Migration imports the family as `Band_codes`. The `quote` default
+adds `Band[0]` to `Band_codes::Low`. The inner loop visits the
+members of `Order` and `Band_codes` in their respective rows.
+`Band_cents` selects the family's `Band_codes::cents` column.
+The caller also owns the codes `Ink`, so it keeps `Ink::Red`
+and imports the table for `Ink_units` as `Ink_table`.
+
 A draft `columns:` directive supplied types to subsequent tables.
 Migration puts the resolved types on each schema. In the
 [defaults example](../tests/migration/column_defaults.vive491),

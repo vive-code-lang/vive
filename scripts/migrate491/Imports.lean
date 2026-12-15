@@ -239,6 +239,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let collection (owns : Source.FrameSource → Bool) :=
     let found := fun file => owns (files.preparedFrames.getD file {})
     direct.find? found <|> (exports.names.find? fun (file,_) => paths.contains file && found file).map Prod.fst
+  let codeOwner (family : String) := collection (·.scope.codes.direct.contains family)
   -- The type issuer need not own the identically spelled code family.
   let symbols := (used.insertMany frame.scope.codes.direct.keys).toList
   let typeHeads := symbols.filterMap fun name => do
@@ -252,7 +253,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     return (name,toJson tags.keys)
   let variantTags := symbols.filterMap fun name => do
     let group ← env.codes.group? name
-    let file ← collection (·.scope.codes.direct.contains group.family)
+    let file ← codeOwner group.family
     let scope := (files.preparedFrames.getD file {}).scope
     let site ← (scope.calls.typeOrigins.getD group.family []).head?
     guard ((Source.recordModifiers site.words).2.2.head? == some "variant")
@@ -264,7 +265,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
       let owner := collection (·.scope.tables.contains target)
       return some (owner,toJson target)
     if let some group := env.codes.group? target then
-      let owner := collection (·.scope.codes.direct.contains group.family) <|>
+      let owner := codeOwner group.family <|>
         (exports.names.find? fun (file,members) => file != path && members.contains group.family).map Prod.fst
       return some (owner,toJson group.family)
     if let some (.table table) := env.codes.namedRows? target then
@@ -273,6 +274,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     return none
   -- A type selection and a catalog read can use the same short name.
   let mut aliasCatalogs := []
+  let mut pairedCodes := []
   let mut sharedCodes := []
   let mut typeOwners := []
   let mut localTypes := []
@@ -281,6 +283,17 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     let target := (lexical[name]? <|> types.opened? name).getD (names.resolve name)
     let nominal := privateTypes[name]? <|> (env.calls.typeOrigins.getD target []).head?
     let mut site := catalog? target
+    -- A code family and a numeric table could have separate issuers.
+    -- A table with named columns registers its workers, not its heading.
+    if name == target && (env.codes.group? name).any (·.family == name) then
+      let flat := env.tables.contains name || frame.privateTables.contains name
+      let table := if flat then site.bind Prod.fst else if numericSites.any (·.2 == name) then some path else
+        collection fun p => p.interfaces.values.any fun (_,_,ds) => ds.any fun d => !d.isPrivate && d.words == ["table",name]
+      if let (some book,some table) := (codeOwner name,table) then
+        if book != table && nominal.bind (·.file) != some book then
+          pairedCodes := (name,toJson book) :: pairedCodes
+          site := some (some (if book == path then book else table),toJson name)
+          if flat && book == path then aliasCatalogs := (name,some table) :: aliasCatalogs
     if name != target then
       if let some (owner,member) := catalog? name then
         if owner == some path then site := some (owner,member)
@@ -333,7 +346,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
         if let .ok (some target) := env.calls.boundMember? name method ty.referent then
           methods := methods.push (name,method,target)
   let report := Json.mkObj [("protocols",toJson protocols), ("boundMethods",toJson methods), ("callees",toJson callees), ("linkedTypes",toJson linked),
-    ("aliasCatalogs",toJson aliasCatalogs), ("sharedCodes",toJson sharedCodes),
+    ("pairedCodes",Json.mkObj pairedCodes), ("aliasCatalogs",toJson aliasCatalogs), ("sharedCodes",toJson sharedCodes),
     ("numeric",toJson (words.toList.filter fun n => n != "bool" && (Core.TypeExpr.builtinAtom n).any (·.isScalar))),
     ("privateTypes",toJson privateTypes.keys), ("privateTables",toJson frame.privateTables.keys),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),

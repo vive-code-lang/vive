@@ -657,7 +657,8 @@ def _operand_roles(src, pos, readings, names):
         calls[key, owner.site].add(value)
     # A name fixed at each call can travel in the expression itself.
     varying = {key for (key, _), values in calls.items() if len(values) > 1}
-    requests = {k: (pos, "selected_operand", targets[k]) for k in sorted(varying)}
+    requests = {k: (pos, "selected_group" if k[-1] == "catalog" else "selected_operand", targets[k])
+                for k in sorted(varying)}
     roles = instance_arguments(src, requests, unused="_")
     if roles and (line := src.template_lines.get(src.position(pos)[0])):
         # Name the column at the caller as well. Its spelling must be

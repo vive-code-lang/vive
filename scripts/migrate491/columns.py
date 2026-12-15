@@ -928,9 +928,9 @@ class _Index(NamedTuple):
     suffix: str = ""
     supplied: bool = True
 
-    def spelling(self, owner):
+    def spelling(self, owner, alias=None):
         # Splitting a checked worker introduces a name that a bare template input could capture.
-        return owner if self.worker == owner else f"`{owner}`::{self.worker[len(owner) + 1:]}{self.suffix}"
+        return owner if self.worker == owner else f"`{alias or owner}`::{self.worker[len(owner) + 1:]}{self.suffix}"
 
 
 def _bound_selector(src, match, calls):

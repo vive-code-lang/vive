@@ -121,6 +121,8 @@ def _shadowed_fields(files, rows, scopes, catalogs, operands):
                 names = reads.get((src, t.start))
                 kinds = choices.get((src, t.start), ())
                 products = {key for key, product in kinds if product}
+                if not products and (selected := src.row_codes.get(t.start)) and selected[0][3] in ("catalog", "expression"):
+                    continue  # This checked operand already selects its own catalog.
                 if products:
                     names = {name for (_, name), _ in kinds}
                     if len(products) == len(kinds):
