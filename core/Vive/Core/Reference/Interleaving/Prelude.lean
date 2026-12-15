@@ -168,19 +168,12 @@ def Receives (p : Checked) (f : CheckedProc) (picked : Shapes) : Prop :=
 
 instance (p f picked) : Decidable (Receives p f picked) := by unfold Receives; infer_instance
 
-theorem Fit.receives (actual : Fit o a s) (ok : Receives p f a) : Realizes s (inputs p f) s := by
-  refine ⟨ok.1.trans actual.size, fun i => ?_⟩
-  by_cases inside : i < a.size
-  · exact Fits.capture (ok.2 ⟨i,inside⟩) (actual.slot i)
-  · rw [getElem!_neg (inputs p f) i (ok.1.symm ▸ inside),getElem!_neg s i (actual.size ▸ inside)]
-    rfl
+theorem Fit.receives (actual : Fit o a s) (ok : Receives p f a) : Realizes s (inputs p f) s :=
+  SlotRelation.ofWidth ok.1 actual.size.symm rfl fun i h => Fits.capture (ok.2 ⟨i,h⟩) (actual.slot i)
 
-theorem Receives.widths (ok : Receives p f a) : Interleaving.widths (inputs p f) = strides a := by
-  funext i
-  by_cases inside : i < a.size
-  · exact (ok.2 ⟨i,inside⟩).width
-  · simp only [Interleaving.widths,strides,getElem!_neg a i inside,getElem!_neg (inputs p f) i (ok.1.symm ▸ inside)]
-    rfl
+theorem Receives.widths (ok : Receives p f a) : Interleaving.widths (inputs p f) = strides a :=
+  funext (SlotRelation.ofWidth (rel := fun c s => c.width = s.width)
+    ok.1 (s := a) rfl rfl fun i h => (ok.2 ⟨i,h⟩).width).slot
 
 def Shape.separate : Shape → Shape → Prop
   | .bytes left _ _, .bytes right _ _ => ∃ x ∈ left, ∃ y ∈ right, x.frame = y.frame ∧ (x.slot ≠ y.slot ∨ x.coordinate.separate y.coordinate)

@@ -71,19 +71,10 @@ theorem Matches.unpack (seen : Matches records args a s) (dst : List Nat)
     (shape : Shaped records (.product ts) (.record vs))
     (bound : ∀ deps, basis = some deps → ∀ v ∈ vs, Bound args deps v) :
     Matches records args (unpack records a dst ts basis) ((dst.zip vs).foldl (fun frame (i,v) => frame.set! i (some v)) s) := by
-  induction dst generalizing a s ts vs with
-  | nil => exact seen
-  | cons i dst ih =>
-    cases shape with
-    | product size each =>
-      cases ts <;> cases vs <;> simp only [List.length_cons,List.length_nil,Nat.succ.injEq] at size
-      · exact seen
-      · contradiction
-      · contradiction
-      · rename_i t ts v vs
-        have head := each t v (.head _)
-        exact ih (seen.put i (Fact.related head (fun _ h => bound _ h _ (.head _))))
-          (.product size (fun t v h => each t v (.tail _ h))) (fun _ h x m => bound _ h x (.tail _ m))
+  cases shape with
+  | product size each =>
+    exact SlotRelation.unpack seen dst size fun t v hit =>
+      Fact.related (each t v hit) (fun _ h => bound _ h v (List.of_mem_zip hit).2)
 
 theorem aggregate_sound (seen : Matches records args a s)
     (ran : runOp policy s mem op = .ok out) (known : aggregate records a typed op = some edges) :

@@ -15,19 +15,10 @@ private theorem borrowed (seen : Matches rs args a s) (held : Fact.Holds rs args
     (paths : ∀ x ∈ vs, Projection parent (.reference x))
     (product : Shaped rs (.product ts) (.record vs)) (ids : List Nat) :
     Matches rs args (borrowFields src a ids ts) (borrowValues s ids vs) := by
-  induction ids generalizing a s ts vs with
-  | nil => exact seen
-  | cons i rest ih =>
-    cases product with
-    | product width each =>
-      cases vs <;> cases ts <;> simp only [List.length_nil,List.length_cons,Nat.succ.injEq] at width
-      · exact seen
-      · contradiction
-      · contradiction
-      · rename_i x xs t ty
-        have child := Fact.project held (paths x (.head _)) (.reference (each t x (.head _)))
-        exact ih (seen.put i child) (fun y hit => paths y (.tail _ hit))
-          (.product width (fun t v hit => each t v (.tail _ hit)))
+  cases product with
+  | product size each =>
+    exact SlotRelation.unpack seen ids size fun t v hit =>
+      Fact.project held (paths v (List.of_mem_zip hit).2) (.reference (each t v hit))
 
 private theorem nonowning (a : Asset) (ids : List Nat) (vs : List Value) (s : Slots)
     (distinct : ids.Nodup) (ready : ∀ i ∈ ids, a.slot s[i]! = 0) :

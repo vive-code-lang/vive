@@ -20,6 +20,16 @@ private theorem missing (h : SlotRelation rel a s) : rel default default := by
   rw [getElem!_neg a _ (by omega),getElem!_neg s _ (by simp [h.size])] at hit
   exact hit
 
+/-- Checking the declared positions suffices if default reads also agree. -/
+theorem ofWidth (left : a.size = n) (right : s.size = n)
+    (past : rel default default) (inside : ∀ i : Nat, i < n → rel a[i]! s[i]!) :
+    SlotRelation rel a s := by
+  refine ⟨left.trans right.symm,fun i => ?_⟩
+  by_cases h : i < n
+  · exact inside i h
+  · rw [getElem!_neg a i (left.symm ▸ h),getElem!_neg s i (right.symm ▸ h)]
+    exact past
+
 theorem put (h : SlotRelation rel a s) (i : Nat) (ok : rel cell value) :
     SlotRelation rel (a.set! i cell) (s.set! i value) := by
   refine ⟨by simp [Array.set!_eq_setIfInBounds,h.size], fun j => ?_⟩
@@ -28,6 +38,12 @@ theorem put (h : SlotRelation rel a s) (i : Nat) (ok : rel cell value) :
     Array.getElem?_setIfInBounds,h.size] at old ⊢
   split <;> try exact old
   split <;> first | exact ok | exact h.missing
+
+theorem replace (h : SlotRelation rel a s) (i : Nat) (ok : rel a[i]! value) :
+    SlotRelation rel a (s.set! i value) := by
+  have keep : a.set! i a[i]! = a := by
+    by_cases fit : i < a.size <;> simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,getElem!_pos,fit]
+  simpa only [keep] using h.put i ok
 
 theorem gather (h : SlotRelation rel a s) (ids : List Nat) :
     SlotRelation rel (gatherArgs a ids) (gatherArgs s ids) := by
@@ -43,15 +59,31 @@ theorem clear (h : SlotRelation rel a s) (ids : List Nat) (vacant : α) (empty :
   | nil => exact h
   | cons i ids ih => exact ih (h.put i ok)
 
-theorem restore (h : SlotRelation rel a s) (ids : List Nat) (out : SlotRelation rel b t) :
-    SlotRelation rel (restoreArgs a ids b) (restoreArgs s ids t) := by
-  unfold restoreArgs
+/-- Place corresponding members in the same destination order,
+    transforming both the member facts and the carried values. -/
+theorem unpack {fact : γ → α} {value : δ → β} (h : SlotRelation rel a s)
+    (dst : List Nat) {fs : List γ} {vs : List δ} (size : fs.length = vs.length)
+    (each : ∀ f v, (f,v) ∈ fs.zip vs → rel (fact f) (value v)) :
+    SlotRelation rel ((dst.zip fs).foldl (fun r (i,f) => r.set! i (fact f)) a)
+      ((dst.zip vs).foldl (fun r (i,v) => r.set! i (value v)) s) := by
+  induction dst generalizing a s fs vs with
+  | nil => exact h
+  | cons i dst ih =>
+    cases fs <;> cases vs <;> first | exact h | contradiction | skip
+    exact ih (h.put i (each _ _ (.head _))) (Nat.succ.inj size) (fun f v hit => each f v (.tail _ hit))
+
+theorem restoreWith {fact : Nat → α} {value : Nat → β} (h : SlotRelation rel a s)
+    (ids : List Nat) (out : ∀ j, rel (fact j) (value j)) :
+    SlotRelation rel (ids.zipIdx.foldl (fun r (i,j) => r.set! i (fact j)) a)
+      (ids.zipIdx.foldl (fun r (i,j) => r.set! i (value j)) s) := by
   generalize ids.zipIdx = writes
   induction writes generalizing a s with
   | nil => exact h
-  | cons pair rest ih =>
-    obtain ⟨i,j⟩ := pair
-    exact ih (h.put i (out.slot j))
+  | cons pair rest ih => exact ih (h.put pair.1 (out pair.2))
+
+theorem restore (h : SlotRelation rel a s) (ids : List Nat) (out : SlotRelation rel b t) :
+    SlotRelation rel (restoreArgs a ids b) (restoreArgs s ids t) :=
+  h.restoreWith ids out.slot
 
 theorem append (h : SlotRelation rel a s) (k : SlotRelation rel b t) :
     SlotRelation rel (a ++ b) (s ++ t) := by

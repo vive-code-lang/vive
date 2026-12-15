@@ -69,13 +69,7 @@ theorem scheduled_kept (held : preserves p d i (.step op y n))
   case cleared =>
     dsimp only [preserves] at held
     have outside : i ∉ Provider.cleanup d := by simpa using held
-    generalize Provider.cleanup d = ids at outside ⊢
-    induction ids generalizing s with
-    | nil => rfl
-    | cons j rest ih =>
-      simp only [List.mem_cons,not_or] at outside
-      change (moveArgs (s.set! j none) rest)[i]? = _
-      rw [ih outside.2, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne (Ne.symm outside.1)]
+    simp [moveArgs_slot,outside]
   all_goals rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne (bne_iff_ne.mp held)]
 
 theorem descriptor_kept (cover : ∀ proc ∈ p.procs, proc.code.all (stable p proc) = true)

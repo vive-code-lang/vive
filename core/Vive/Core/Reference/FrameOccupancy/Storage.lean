@@ -16,14 +16,8 @@ theorem Matches.value (seen : Matches rs args a s) (h : a[i]!.fits shape)
   exact typed
 
 theorem Matches.update (seen : Matches rs args a s) (place : a[i]! = .data shape)
-    (typed : Shaped rs shape v) : Matches rs args a (s.set! i (some v)) := by
-  have extended := seen.put i (f := a[i]!) (v := some v) (by rw [place]; exact ⟨v,rfl,typed⟩)
-  have unchanged : a.set! i a[i]! = a := by
-    by_cases h : i < a.size
-    · rw [getElem!_pos a i h]
-      simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,h]
-    · simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,h]
-  simpa only [unchanged] using extended
+    (typed : Shaped rs shape v) : Matches rs args a (s.set! i (some v)) :=
+  SlotRelation.replace seen i (by rw [place]; exact ⟨v,rfl,typed⟩)
 
 theorem cells {f : Value → Prop} {xs : Array (Option Value)}
     (h : ∀ v, some v ∈ xs → f v) (fresh : ∀ v, x = some v → f v) :

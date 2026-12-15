@@ -20,17 +20,7 @@ theorem Matches.views (seen : Matches records args a s) (views : List (Nat × By
     obtain ⟨i,view⟩ := v
     have byte := typed i List.mem_cons_self
     apply ih (s := s.set! i (some (.byteView view))) _ (fun j hit => typed j (.tail _ hit))
-    refine ⟨by simp [Array.set!_eq_setIfInBounds,seen.size], fun j => ?_⟩
-    by_cases same : i = j
-    · subst j
-      rw [byte]
-      have inside : i < s.size := by
-        rw [← seen.size]
-        by_cases h : i < a.size
-        · exact h
-        · rw [getElem!_neg a i h] at byte; contradiction
-      exact ⟨view,Slots.set_here inside,Resources.admits_all _⟩
-    · simpa only [Slots.set_other same] using seen.slot j
+    exact SlotRelation.replace seen i (by rw [byte]; exact ⟨view,rfl,Resources.admits_all _⟩)
 
 private theorem Fact.subst_holds (seen : Matches records args actuals values)
     (returned : Fact.Holds records values v f) : (f.subst actuals).Holds records args v := by
@@ -49,16 +39,8 @@ private theorem Fact.subst_holds (seen : Matches records args actuals values)
 
 theorem Matches.resume (seen : Matches records args a s) (xs : List Nat)
     (entered : Matches records args (gatherArgs a xs) values) (done : Matches records values out returned) :
-    Matches records args (resume a xs out) (restoreArgs (moveArgs s xs) xs returned) := by
-  have applyWrites {f : Facts} {slots : Slots} (writes : List (Nat × Nat)) (before : Matches records args f slots) :
-      Matches records args (writes.foldl (fun frame (i,j) => frame.set! i (out[j]!.subst (gatherArgs a xs))) f)
-        (writes.foldl (fun frame (i,j) => frame.set! i returned[j]!) slots) := by
-    induction writes generalizing f slots with
-    | nil => exact before
-    | cons pair tail ih =>
-      obtain ⟨i,j⟩ := pair
-      exact ih (before.put i (Fact.subst_holds entered (done.slot j)))
-  exact applyWrites xs.zipIdx (seen.clear xs)
+    Matches records args (resume a xs out) (restoreArgs (moveArgs s xs) xs returned) :=
+  SlotRelation.restoreWith (seen.clear xs) xs (fun j => Fact.subst_holds entered (done.slot j))
 
 theorem Inputs.captured [Resources] (input : Inputs records d args) (accepted : (ByteSource.input i).admitted d.args ty) :
     ∃ v, initialView args (.input i) = some v ∧ Shaped records (layout records ty) v := by
@@ -104,54 +86,51 @@ private theorem Inputs.shapeOf {i : Nat} (h : Inputs records d args) (read : arg
 
 theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (entered : Realizes live (entrySlots proc args)) :
     Matches records args (initial records proc.decl live) (entrySlots proc args) := by
-  refine ⟨by simp [Composition.initial,entered.size_eq], fun i => ?_⟩
-  by_cases inside : i < live.size
-  · rw [getElem!_pos (Composition.initial records proc.decl live) i (by simpa [Composition.initial] using inside)]
-    simp only [Composition.initial,Array.getElem_ofFn,Fin.getElem_fin]
-    have atSlot := entered.present i live[i] (getElem?_pos live i inside)
-    rw [← CallInventory.value_eq_join] at atSlot
-    cases known : live[i].present with
-    | none => trivial
-    | some b =>
-      have occupied := atSlot b known
-      cases b with
-      | false => simpa [Fact.Holds] using occupied
-      | true =>
-        by_cases formal : i < proc.decl.args.length <;> simp only [formal,ite_true,ite_false]
-        · have same : (entrySlots proc args)[i]! = args[i]! := by
-            simp only [entrySlots_value (inputs.arity.symm ▸ formal)]
-          rw [same] at occupied
-          obtain ⟨v,here⟩ := Option.isSome_iff_exists.mp occupied
-          have shape := inputs.shapeOf here
-          have carried : Fact.Holds records args (entrySlots proc args)[i]!
-              (.loan [.payload i] (layout records proc.decl.args[i]!.ty)) :=
-            ⟨v,same.trans here,shape,fun _ valid => valid (.payload i) (by simp) v here⟩
-          split <;> first
-            | exact ⟨same,v,same.trans here,shape⟩
-            | exact carried
-            | rw [same,here]; exact Fact.stored shape
-        · have past : args.size ≤ i := by rw [inputs.arity]; omega
-          have within : i < (entrySlots proc args).size := entered.size_eq.symm ▸ inside
-          have valid : i - args.size < proc.decl.locals.length := by
-            simp only [entrySlots,Array.size_append,Array.size_map,List.size_toArray] at within
-            omega
-          let s := proc.decl.locals[i-args.size]
-          have actual : (entrySlots proc args)[i]! = initialLocal args s :=
-            entrySlots_local_value past (getElem?_pos proc.decl.locals _ valid)
-          rw [actual,initialLocal] at occupied ⊢
-          rw [←inputs.arity, getElem!_pos proc.decl.locals _ valid]
-          cases src : s.byteSource with
-          | none => simp [src] at occupied
-          | some b =>
-            cases b with
-            | literal => exact ⟨_,rfl,Resources.admits_all _⟩
-            | input j =>
-              simp only [src,Option.bind] at occupied
-              obtain ⟨v,got⟩ := Option.isSome_iff_exists.mp occupied
-              have here := (CallInventory.value_eq_join args j).trans (Option.filter_eq_some.mp got).1
-              simpa [s,src,got] using Fact.stored (inputs.shapeOf here)
-  · rw [getElem!_neg (Composition.initial records proc.decl live) i (by simpa [Composition.initial] using inside)]
-    trivial
+  refine SlotRelation.ofWidth (by simp [Composition.initial]) entered.size_eq.symm trivial fun i inside => ?_
+  rw [getElem!_pos (Composition.initial records proc.decl live) i (by simpa [Composition.initial] using inside)]
+  simp only [Composition.initial,Array.getElem_ofFn,Fin.getElem_fin]
+  have atSlot := entered.present i live[i] (getElem?_pos live i inside)
+  rw [← CallInventory.value_eq_join] at atSlot
+  cases known : live[i].present with
+  | none => trivial
+  | some b =>
+    have occupied := atSlot b known
+    cases b with
+    | false => simpa [Fact.Holds] using occupied
+    | true =>
+      by_cases formal : i < proc.decl.args.length <;> simp only [formal,ite_true,ite_false]
+      · have same : (entrySlots proc args)[i]! = args[i]! := by
+          simp only [entrySlots_value (inputs.arity.symm ▸ formal)]
+        rw [same] at occupied
+        obtain ⟨v,here⟩ := Option.isSome_iff_exists.mp occupied
+        have shape := inputs.shapeOf here
+        have carried : Fact.Holds records args (entrySlots proc args)[i]!
+            (.loan [.payload i] (layout records proc.decl.args[i]!.ty)) :=
+          ⟨v,same.trans here,shape,fun _ valid => valid (.payload i) (by simp) v here⟩
+        split <;> first
+          | exact ⟨same,v,same.trans here,shape⟩
+          | exact carried
+          | rw [same,here]; exact Fact.stored shape
+      · have past : args.size ≤ i := by rw [inputs.arity]; omega
+        have within : i < (entrySlots proc args).size := entered.size_eq.symm ▸ inside
+        have valid : i - args.size < proc.decl.locals.length := by
+          simp only [entrySlots,Array.size_append,Array.size_map,List.size_toArray] at within
+          omega
+        let s := proc.decl.locals[i-args.size]
+        have actual : (entrySlots proc args)[i]! = initialLocal args s :=
+          entrySlots_local_value past (getElem?_pos proc.decl.locals _ valid)
+        rw [actual,initialLocal] at occupied ⊢
+        rw [←inputs.arity, getElem!_pos proc.decl.locals _ valid]
+        cases src : s.byteSource with
+        | none => simp [src] at occupied
+        | some b =>
+          cases b with
+          | literal => exact ⟨_,rfl,Resources.admits_all _⟩
+          | input j =>
+            simp only [src,Option.bind] at occupied
+            obtain ⟨v,got⟩ := Option.isSome_iff_exists.mp occupied
+            have here := (CallInventory.value_eq_join args j).trans (Option.filter_eq_some.mp got).1
+            simpa [s,src,got] using Fact.stored (inputs.shapeOf here)
 
 theorem occupied_kind (slot : Slot) (i : Nat) (root : Option Nat) :
     (occupied records d slot i root).kind = some (layout records slot.ty) := by
@@ -170,12 +149,9 @@ private theorem occupied_present (slot : Slot) (i : Nat) (root : Option Nat) :
 theorem Outputs.ofFormals (empty : d.locals = []) (size : slots.size = d.args.length)
     (formals : ∀ (i : Nat) a, d.args[i]? = some a → (result records d ok i a).Holds records args slots[i]!) :
     Outputs records d args ok slots := by
-  refine ⟨by simp [outputs,empty,size],fun i => ?_⟩
-  by_cases inside : i < d.args.length
-  · rw [getElem!_pos (outputs records d ok) i (by simpa [outputs,empty] using inside)]
-    simpa [outputs,empty,inside] using formals i _ (getElem?_pos d.args i inside)
-  · rw [getElem!_neg (outputs records d ok) i (by simpa [outputs,empty] using inside)]
-    trivial
+  refine SlotRelation.ofWidth (by simp [outputs,empty]) size trivial fun i inside => ?_
+  rw [getElem!_pos (outputs records d ok) i (by simpa [outputs,empty] using inside)]
+  simpa [outputs,empty,inside] using formals i _ (getElem?_pos d.args i inside)
 
 theorem Outputs.formal (done : Outputs records d args ok slots) (found : d.args[i]? = some a) :
     (result records d ok i a).Holds records args slots[i]! := by

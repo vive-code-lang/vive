@@ -11,11 +11,7 @@ theorem gather_at (s : Slots) (arm : Parallel.Arm) (j : Fin arm.slots.length) :
 
 private theorem gather_origin (seen : (gather s arm)[j]! = some x) :
     ∃ h : j < arm.slots.length, s[arm.slots[j]]! = some x := by
-  have inside : j < arm.slots.length := by
-    by_cases h : j < arm.slots.length
-    · exact h
-    · rw [getElem!_neg _ _ (by simpa [gather] using h)] at seen
-      contradiction
+  have inside : j < arm.slots.length := by simpa [gather] using Ownership.inFrame seen
   exact ⟨inside,(gather_at s arm ⟨j,inside⟩).symm.trans seen⟩
 
 /-- Distinct live caller views cannot share a byte when one has exclusive

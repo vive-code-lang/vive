@@ -207,13 +207,8 @@ private theorem Models.storage (m : k.Models rel) (h : SlotRelation rel a s)
 
 private theorem Models.unpack (m : k.Models rel) (h : SlotRelation rel a s)
     (values : Entry.Members ds vs) (dst : List Nat) :
-    SlotRelation rel (k.unpack a dst ds) ((dst.zip vs).foldl (fun slots (i,x) => slots.set! i (some x)) s) := by
-  induction dst generalizing s a ds vs with
-  | nil => exact h
-  | cons i dst ih =>
-    cases ds <;> cases vs <;> first | exact h | cases values.1 | skip
-    obtain ⟨head,tail⟩ := Entry.Members.cons.mp values
-    exact ih (h.put i (m.write head)) tail
+    SlotRelation rel (k.unpack a dst ds) ((dst.zip vs).foldl (fun slots (i,x) => slots.set! i (some x)) s) :=
+  h.unpack dst values.1.symm fun _ _ hit => m.write (values.2 _ hit)
 
 @[inline] private def putWord (k : DataSlots α) (a : Array α) (i : Nat) :=
   a.set! i (k.value (.scalar .word))

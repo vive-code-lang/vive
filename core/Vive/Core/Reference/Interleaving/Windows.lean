@@ -202,19 +202,14 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
   rcases prepared ready ok.2.1 with bad|⟨args,kept,hit,ready⟩
   · exact .inl bad
   have size := prepare_size hit
-  have bounded (i : Nat) (v : ByteView) (value : args[i]! = some (.byteView v)) : i < xs.length := by
-    by_cases h : i < args.size
-    · exact size ▸ h
-    · rw [getElem!_neg args i h] at value; contradiction
+  have bounded (i : Nat) (v : ByteView) (value : args[i]! = some (.byteView v)) : i < xs.length :=
+    size ▸ Ownership.inFrame value
   refine .inr ⟨args,kept,hit,?_,?_,?_⟩
-  · refine ⟨by simp [rebase,size],fun j => ?_⟩
-    by_cases valid : j < xs.length
-    · rw [getElem!_pos (rebase o.length row f xs ws) j (by simp [rebase,valid])]
-      simp only [rebase,Array.getElem_ofFn]
-      have size := rebase_width (frame := o.length) (d := f) (row := row) (ws := ws) ⟨j,valid⟩
-      exact (ready ⟨j,valid⟩).shape (fit.slot _) rfl rfl size (ok.advance ⟨j,valid⟩)
-    · rw [getElem!_neg (rebase o.length row f xs ws) j (by simpa [rebase] using valid), getElem!_neg args j (by omega)]
-      rfl
+  · refine SlotRelation.ofWidth (by simp [rebase]) size rfl fun j valid => ?_
+    rw [getElem!_pos (rebase o.length row f xs ws) j (by simp [rebase,valid])]
+    simp only [rebase,Array.getElem_ofFn]
+    have size := rebase_width (frame := o.length) (d := f) (row := row) (ws := ws) ⟨j,valid⟩
+    exact (ready ⟨j,valid⟩).shape (fit.slot _) rfl rfl size (ok.advance ⟨j,valid⟩)
   · intro i v seen
     change args[i]! = _ at seen
     have atIndex := ready ⟨i,bounded _ _ seen⟩
