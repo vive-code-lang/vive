@@ -18,11 +18,11 @@ def Plan.cost (s : Plan p q) : Nat → Nat
   | 0 => s.empty.cost.fixed
   | n+1 => s.enter.cost.fixed+s.iterations n
 
-private def at_ (s : Plan p q) (x : UInt64) (n : Nat) (saved : Slots) : Machine.Frame :=
-  ⟨q,s.layout.pc,s.layout.inst x n.toUInt64 saved⟩
+private def at_ (s : Plan p q) (x i : UInt64) (n : Nat) (saved : Slots) : Machine.Frame :=
+  ⟨q,s.layout.pc,s.layout.inst x n.toUInt64 i (i+n.toUInt64) saved⟩
 
 private theorem output_val (d : Case phase) (val : Num) :
-    (env d).slots (output val) = worked true (.word (apply val d.x d.n)) := by cases val <;> rfl
+    (env d).slots (output val) = worked true (.word (apply val d.x d.n d.i)) := by cases val <;> rfl
 
 private theorem nonzero (h : n+1 < 2^64) : ((n+1).toUInt64 == 0) = false := by
   simp [←UInt64.toNat_inj]; omega
@@ -32,52 +32,61 @@ private theorem pred_ (n : Nat) : (n+1).toUInt64-1 = n.toUInt64 := by
 
 private theorem lead (h : n+1 < 2^64) (x : UInt64) :
     ∃ saved, Leads p policy s.enter.cost.fixed (Machine.frame q (workArgs (job x (n+1).toUInt64))) m
-      (at_ s x (n+1) saved) m := by
-  let d : Case .start := ⟨x,(n+1).toUInt64,nonzero h,policy,m,#[]⟩
+      (at_ s x 0 (n+1) saved) m := by
+  let d : Case .start := ⟨x,(n+1).toUInt64,0,by simp,nonzero h,policy,m,#[]⟩
   obtain ⟨saved,path⟩ := s.enter.reaches d
   rw [Layout.interpret] at path
+  simp only [at_,UInt64.zero_add]
   exact ⟨saved,path⟩
 
-private theorem more (h : n+2 < 2^64) (x : UInt64) (saved : Slots) :
-    ∃ next, Leads p policy s.next.cost.fixed (at_ s x (n+2) saved) m
-      (at_ s (apply s.step x (n+2).toUInt64) (n+1) next) m := by
+private theorem more {i : UInt64} (h : i.toNat+n+2 < 2^64) (x : UInt64) (saved : Slots) :
+    ∃ next, Leads p policy s.next.cost.fixed (at_ s x i (n+2) saved) m
+      (at_ s (apply s.step x (n+2).toUInt64 i) (i+1) (n+1) next) m := by
   have rem_ : allowed .more (n+2).toUInt64 := by
     change ((n+2).toUInt64-1 == 0) = false
     rw [pred_ (n+1)]
     exact nonzero (by omega)
-  let d : Case .more := ⟨x,(n+2).toUInt64,rem_,policy,m,saved⟩
+  have later : i+1 < i+(n+2).toUInt64 := by
+    change (i+1).toNat < (i+(n+2).toUInt64).toNat
+    simp [UInt64.toNat_add]
+    omega
+  let d : Case .more := ⟨x,(n+2).toUInt64,i,fun _ => decide_eq_true later,rem_,policy,m,saved⟩
   obtain ⟨next,path⟩ := s.next.reaches d
   simp only [Layout.here,Adapter.site,Layout.present,Layout.interpret] at path
-  rw [show apply previous d.x d.n = (n+1).toUInt64 from pred_ (n+1)] at path
+  rw [show apply previous d.x d.n d.i = (n+1).toUInt64 from pred_ (n+1)] at path
+  have same : i+1+(n+1).toUInt64 = i+(n+2).toUInt64 := by
+    rw [UInt64.add_assoc,UInt64.add_comm 1]
+    simp [Nat.toUInt64,UInt64.ofNat_add,UInt64.add_assoc]
+  simp only [at_,same]
   exact ⟨next,path⟩
 
-private theorem last (x : UInt64) (saved : Slots) :
-    Returns p policy s.last.cost.fixed (at_ s x 1 saved) m true (worked true (.word (apply s.step x 1))) m := by
-  let d : Case .finish := ⟨x,1,rfl,policy,m,saved⟩
+private theorem last (x i : UInt64) (saved : Slots) :
+    Returns p policy s.last.cost.fixed (at_ s x i 1 saved) m true (worked true (.word (apply s.step x 1 i))) m := by
+  let d : Case .finish := ⟨x,1,i,fun _ => decide_eq_false (by simp),rfl,policy,m,saved⟩
   have path := s.last.runs d
   simp only [Layout.here,Adapter.site,Layout.present,output_val] at path
   exact path
 
-private theorem loop (h : n+1 < 2^64) (x : UInt64) (saved : Slots) :
-    Returns p policy (s.iterations n) (at_ s x (n+1) saved) m true
-      (worked true (.word (iterate s.step x (n+1)))) m := by
-  induction n generalizing saved x with
+private theorem loop {i : UInt64} (h : i.toNat+n+1 < 2^64) (x : UInt64) (saved : Slots) :
+    Returns p policy (s.iterations n) (at_ s x i (n+1) saved) m true
+      (worked true (.word (visit s.step x i (n+1)))) m := by
+  induction n generalizing saved x i with
   | zero =>
     simp only [Plan.iterations,Nat.mul_zero,Nat.zero_add]
-    exact last s x saved
+    exact last s x i saved
   | succ n ih =>
     obtain ⟨next,reach⟩ := more s h x saved
     rw [show s.iterations (n+1) = s.next.cost.fixed+s.iterations n by simp [Plan.iterations,Nat.mul_succ]; omega]
-    exact reach (ih (by omega) _ next)
+    exact reach (ih (i := i+1) (by simp [UInt64.toNat_add]; omega) _ next)
 
 private theorem run (h : n < 2^64) (x : UInt64) :
     Returns p policy (s.cost n) (Machine.frame q (workArgs (job x n.toUInt64))) m true
       (worked true (.word (iterate s.step x n))) m := by
   cases n with
-  | zero => exact s.empty.runs ⟨x,0,rfl,policy,m,#[]⟩
+  | zero => exact s.empty.runs ⟨x,0,0,by simp,rfl,policy,m,#[]⟩
   | succ n =>
     obtain ⟨saved,reach⟩ := lead s h x
-    exact reach (loop s h x saved)
+    exact reach (loop s (i := 0) (by simpa using h) x saved)
 
 theorem Plan.returns (x n : UInt64) :
     Returns p policy (s.cost n.toNat) (Machine.frame q (workArgs (job x n))) m true

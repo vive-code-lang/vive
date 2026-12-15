@@ -170,6 +170,15 @@ def library_protocols():
         assert proof["status"] == "conditional", proof["firstUnsupported"]
         assert {name, "task_group"} <= {row["sourceName"] for row in proof["instances"]}
 
+    # A worker that executes a different number of rounds still uses task_group.
+    group = CORE / "bench/concurrency/destinations/group.vive"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / group.name
+        path.write_text(group.read_text().replace("repeat rounds", "repeat (rounds +% 1)"))
+        entry, = query("coverage", path, "group")["exports"]
+        instances = {row["sourceName"] for row in entry["proofs"]["libraryProtocols"]["instances"]}
+        assert "task_group" in instances and "group" not in instances
+
     jobs = CORE / "examples/resource/read-jobs.vive"
     entry, = query("coverage", jobs, "read_jobs")["exports"]
     proof = entry["proofs"]["libraryProtocols"]

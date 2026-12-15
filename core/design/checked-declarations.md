@@ -1561,6 +1561,9 @@ Both readers use [unsigned comparison bounds](../Vive/Core/IR/Comparison/Proof.l
 to check the cancellation flag and worker count. At dispatch the group requests
 the smaller of the queue length and the supplied worker limit. A worker
 can split its request only when its count exceeds one.
+For the checksum client, the [task reader](../Vive/Core/Reference/Library/TaskGroup/Repeated/Paths.lean)
+checks a captured limit and increasing index or a decreasing count. It derives
+the scalar update and Reference step bound from the selected loop.
 In `grouped`, after a successful group each input request appears exactly
 once at its original index across the remaining queue and the tagged results.
 
