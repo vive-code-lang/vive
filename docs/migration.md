@@ -475,6 +475,12 @@ Here the outer row supplies `Shop` as the member, and the inner row
 supplies `Shop` as the catalog. Migration keeps both selections at
 the helper's read. `Shop::Shop` returns 445. Substituting the
 caller's `item` catalog would return 145.
+In the [indexed read](../tests/migration/qualified_column.vive491),
+`Store::cost[0]` returns 113 even though another column is named
+`Store`. Its catalog has one entry, so the sum is 114.
+A [caller](../tests/migration/qualified_length.vive491) can also
+request only the count. The [imported helper](../tests/migration/qualified_rates.vive491)
+selects `Shop::*.len` (2). Following the earlier `item` would give 1.
 A [column or mask](../tests/migration/price_columns.vive491) follows
 the selected member. Here `End::End.cents` is 57 and `End::End.mask`
 is 2, so the result is 572. A row can also select the suffix

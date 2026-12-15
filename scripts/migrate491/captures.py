@@ -1414,7 +1414,7 @@ def _row_selections(files, scopes, rows):
                 for (home, offset), at in supplied(src, pos, site, name, env, (steps,)):
                     home._traces.setdefault("signature_read", []).append((offset, (at, (file, name, decl, ()))))
         for (pos, site, name), paths in src.type_rows.items():
-            if any(paths) and (src, pos, site, name) not in tables:
+            if any(paths) and pos not in src.row_codes and (src, pos, site, name) not in tables:
                 env = bindings(src, site)
                 for (home, offset), at in supplied(src, pos, site, name, env, paths):
                     type_cells[home][offset, (at, name)] = None

@@ -558,7 +558,8 @@ class Draft(Source):
                 src = sources.get(Path(site))
             else:
                 argument = isinstance(site, dict)
-                filename, (line, column) = site["argument"] if argument else site
+                filename, head = site["argument"] if argument else site
+                line, column = head
                 if name == "worker_reads":
                     payload = (filename, line), payload[1]
                 body = self.authored(filename, line, column) if name in ("worker_alias", "value_ops") else None
@@ -573,9 +574,11 @@ class Draft(Source):
                 type_rows = None
                 spelling = name in ("syntax_read", "catalog_read", "cast_read", "type_part",
                                     "member_shadows", "column_label")
+                if name in ("row_code", "column_label"):
+                    head, payload = payload
                 if spelling and isinstance(payload, list):
                     payload, type_rows = payload
-                if member or spelling or name in ("shared_roles", "column_schemas", "signature_read",
+                if member or spelling or name in ("shared_roles", "row_code", "column_schemas", "signature_read",
                                       "row_collection", "all_fields", "cell_integer",
                                       "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
                                       "case_owner", "worker_access", "receiver_defaults", "resident_order",
@@ -604,7 +607,13 @@ class Draft(Source):
                     # A substitution may supply the whole read or just its root.
                     # Retain the expansion and both possible sites of its selector.
                     event = ((filename, line), payload) if name == "columns" else payload
-                    sites = {self.authored(filename, line, column, argument=arg, single=arg) for arg in (False, True)}
+                    home = self.authored(filename, line, column)
+                    sites = {home}
+                    # A written column indexes in the body. An argument supplying
+                    # just its catalog does not also name the flat table.
+                    if not (name == "columns" and (author := sources.get(home[0]))
+                            and columns.dotted_read(author.text, author.offset(*home[1:]))):
+                        sites.add(self.authored(filename, line, column, argument=True, single=True))
                     for caller, at, col in sites:
                         if file := sources.get(caller):
                             pos = file.offset(at, col)
@@ -633,26 +642,25 @@ class Draft(Source):
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
-                    if name == "row_code":
-                        pos, (head, (rows, (role, label))) = payload
-                        src.qualified_reads[filename, *head].add(pos)
-                        payload = pos, ((filename, site[1][0]), (rows, (role, label, label_at)))
                     if length:
                         pos, (at, label) = payload
                         src.member_terms[pos].append((at, type_rows or (), label + "::*.len"))
-                    if name == "column_label" or (name == "catalog_read" and not table
-                                                  and (dotted or columns.dotted_read(src.text, payload[0]))):
+                    if name in ("row_code", "column_label") or (
+                            name == "catalog_read" and not table and (dotted or columns.dotted_read(src.text, payload[0]))):
                         pos, (at, label) = payload
                         rows = type_rows or ()
                         role = "catalog"
-                        if name == "column_label":
+                        if name == "row_code":
+                            rows, (role, label) = label
+                        elif name == "column_label":
                             src.member_terms[pos].append((at, rows, label))
                             _, sep, label = label.rpartition("::")
                             if not sep:
                                 continue
                             role = "column"
+                        src.qualified_reads[filename, *head].add(pos)
                         src._traces.setdefault("row_code", []).append((pos, (at, (rows, (role, label, label_at)))))
-                        if name == "column_label":
+                        if name != "catalog_read":
                             continue
                     if type_rows is not None and not member:
                         pos, (at, value) = payload

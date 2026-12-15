@@ -278,26 +278,6 @@ def _row_expressions(reads):
 
 def row_codes(src):
     """Retain every checked use when a supplied code name also binds a column."""
-    @cache
-    def arguments(file):
-        caller = src.files.get(src.path_for(file))
-        return {(line, key.strip("{}")) for line, args in caller.trace("template_actuals")
-                for key, (col, _) in args if col is not None} if caller else set()
-
-    @cache
-    def fields(file):
-        owner = src.files.get(file)
-        return {owner.position(owner.tokens[f["head"]].start): {key.strip("{}") for key in f["fields"]}
-                for f in owner.selectors} if owner else {}
-
-    @cache
-    def supplied_columns(path, line, column):
-        file, at, col = src.authored(path, line, column, dedented=False)
-        names = fields(file).get((at, col), ())
-        env = src.origins[path][line - 1][4]
-        return {n for key, value in env.items() if key.strip("{}") in names
-                for n in (key, key.strip("{}"), value)}
-
     shadowed = set()
     # The reader selected this row. Passing the bare name instead can
     # expand a different input of the template that introduced it.
@@ -340,20 +320,12 @@ def row_codes(src):
         supplied = {env[k] for k in names if k in env}
         if not supplied:
             continue
-        for (line, column), (_, row) in rows:
-            keys = names | supplied
-            if src.invocations.get((path, line)) != calls:
-                # Omitted inputs keep their lexical defaults. An explicit
-                # argument can refer to a column that itself binds an input.
-                if not calls:
-                    continue
-                (file, at), _ = calls[0]
-                if (at, key) not in arguments(file):
-                    continue
-                # A catalog follows its argument. A free name matching
-                # a distinct braced input stays in its caller's scope.
-                keys = (supplied if role == "catalog" else keys) & supplied_columns(path, line, column)
-            if any(k in keys for k, _ in row):
+        for (head, _), (_, bindings) in rows:
+            # A forwarded name can also be a rename of the caller's
+            # binder. Keep the checked label in either scope.
+            caller = origins[head - 1][4]
+            keys = names | supplied | {caller[k] for k in names if k in caller}
+            if any(k in keys for k, _ in bindings):
                 shadowed.add(pos)
                 break
     # A forwarded label and its catalog can be selected by different rows.

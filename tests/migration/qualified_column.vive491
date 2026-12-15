@@ -1,0 +1,14 @@
+codes Store columns cost:u16 Store:u16
+  C0 113 117
+fragment Take(dst,catalog,field)
+  dst = word(catalog.field[0]) +% word(catalog.len)
+fragment Nested(dst,allow,cost,{shop},group)
+  static for cost shop in [Store Store]
+    static for group in [{cost}]
+      static if allow == 1
+        expand Take(dst,shop,{shop})
+fn main():word
+  dst := 0
+  expand Nested(dst,0,Other,shop,Store)
+  expand Nested(dst,1,Store,cost,Other)
+  return dst

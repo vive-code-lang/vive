@@ -1,0 +1,5 @@
+import "qualified_rates.vive"
+fragment Read(dst)
+  expand Nested(dst,item,other)
+fn main() -> dst:word
+  expand Read(dst)

@@ -1,12 +1,14 @@
 --- a/core/Vive/Surface/Frame/Expressions/Place.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Place.lean
-@@ -101,11 +101,24 @@
+@@ -101,11 +101,26 @@
  def indexedTable? (base : Expr) : Compile (Option TableRead) := do
    let some (root,field) := tableBase? base | return none
 -  if !root.isColumn && (← nameType root.text).isSome then return none
 +  let path := (← get).cursor.path
 +  let read := fun sep (label : Token) =>
-+    syntaxRead path label (root.text ++ sep ++ label.text) "column_label"
++    let site := Lean.toJson (path,label.line,label.column)
++    let data := Lean.toJson ((root.line,root.column),root.text ++ sep ++ label.text,label.migrationRows)
++    "VIVE491 " ++ (Lean.Json.arr #[.str "column_label",site,data]).compress
 +  if !root.isColumn && (← nameType root.text).isSome then
 +    if let .field _ label := base then dbg_trace (read "." label)
 +    return none
