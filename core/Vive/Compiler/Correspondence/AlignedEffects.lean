@@ -58,7 +58,8 @@ private theorem mutualRefusal (left : Alignment.refusal p p op) (right : Alignme
   rename_i name types ids ws
   cases ws <;> try rfl
   cases a : p.findProc? name <;> cases b : q.findProc? name <;>
-    simp only [Alignment.refusal,a,b,Bool.or_self,Bool.and_self,Bool.or_eq_true,Bool.and_eq_true] at left right ⊢
+    simp only [Alignment.refusal,a,b,Option.all,Bool.or_true,←Bool.or_assoc,Bool.or_self,Bool.and_self,
+      Bool.or_eq_true,Bool.and_eq_true] at left right ⊢
   rcases left with hl|hl <;> rcases right with hr|hr <;> simp [hl,hr]
 
 private theorem Actual.skip (run : Actual p q₀ policy start pc slots events) (n : Nat) :

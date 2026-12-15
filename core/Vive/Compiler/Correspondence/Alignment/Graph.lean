@@ -19,14 +19,12 @@ def skip (q : CheckedProc) : Nat → Nat → Nat
 
 def head (q : CheckedProc) (pc : Nat) := skip q q.code.size pc
 
-/-- Follow possible reference outcomes on both sides. A local call
+/-- Keep the refusal edge for missing or native callees. A local call
     without a window needs a refusal PC in both bodies to return false. -/
 def refusal (left right : Checked) : Op → Bool
-  | .call n _ _ [] =>
-    match left.findProc? n,right.findProc? n with
-    | some a,some b => a.decl.nativeLeaf.isSome || b.decl.nativeLeaf.isSome ||
-        (a.code.any (· matches .ret false) && b.code.any (· matches .ret false))
-    | _,_ => true
+  | .call n _ _ [] => (left.findProc? n).all fun a =>
+    a.decl.nativeLeaf.isSome || (right.findProc? n).all fun b =>
+      b.decl.nativeLeaf.isSome || (a.code.any (· matches .ret false) && b.code.any (· matches .ret false))
   | op => CallFrame.canRefuse op
 
 private def branches (left right : Checked) (op : Op) (y n y' n' : Nat) :=

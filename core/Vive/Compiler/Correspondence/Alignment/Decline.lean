@@ -19,7 +19,7 @@ private theorem flags {pc : Nat} (c : Certificate p q root) (pair : Body p q c.n
   rename_i n ts xs ws
   cases ws <;> try rfl
   obtain ⟨x,y,left,right,same⟩ := c.lookup n (pair.calls fetch)
-  simp only [refusal,Checked.declined_find,left,right,Option.map]
+  simp only [refusal,Checked.declined_find,left,right,Option.map,Option.all]
   by_cases h : x.decl.isAssembly
   · obtain ⟨hx,cx⟩ := CheckedProc.assembly_declined h
     obtain ⟨hy,cy⟩ := CheckedProc.assembly_declined (same.assembly ▸ h)

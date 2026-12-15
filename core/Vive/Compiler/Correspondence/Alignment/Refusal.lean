@@ -23,20 +23,15 @@ theorem preflight (bad : prepareCall slots args ws = .ok none) :
 
 theorem foreign (found : p.findProc? n = some a) (leaf : a.decl.nativeLeaf = some op) :
     refusal p q (.call n ts args ws) = true := by
-  cases ws
-  · simp only [refusal,found]; cases q.findProc? n <;> simp [leaf]
-  · rfl
+  cases ws <;> simp only [refusal,found,Option.all,leaf] <;> rfl
 
 def canFail (a b : CheckedProc) := (.ret false : Instr) ∈ a.code ∧ (.ret false : Instr) ∈ b.code
 
 theorem canFail.refusal (returned : canFail a b) (left : p.findProc? n = some a)
     (right : q.findProc? n = some b) : refusal p q (.call n ts args ws) = true := by
-  have holds (d : CheckedProc) (hit : (.ret false : Instr) ∈ d.code) :
-      d.code.any (· matches .ret false) = true :=
-    Array.any_eq_true'.mpr ⟨_,hit,rfl⟩
   cases ws
-  · simp only [Alignment.refusal,left,right,Bool.or_eq_true,Bool.and_eq_true]
-    exact .inr ⟨holds a returned.1,holds b returned.2⟩
+  · simp only [Alignment.refusal,left,right,Option.all,Bool.or_eq_true,Bool.and_eq_true]
+    exact .inr (.inr ⟨Array.any_eq_true'.mpr ⟨_,returned.1,rfl⟩,Array.any_eq_true'.mpr ⟨_,returned.2,rfl⟩⟩)
   · rfl
 
 theorem localRefusal {pc : Nat} (found : p.findProc? n = some a) (ret : a.code[pc]? = some (.ret false)) :
