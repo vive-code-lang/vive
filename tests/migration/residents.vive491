@@ -3,6 +3,20 @@ private fn increment(edit a b:word, accept:word)
   guard accept != 0
   b += 3
 
+private fn readback(edit xs:slots<word>, i:word)
+  spare := 0
+  if try increment(edit xs[i], edit spare, xs[i])
+    guard spare == 3
+
+private fn reversed(accept:word, edit b a:word)
+  increment(edit a, edit b, accept)?
+
+private fn route(edit table:word[2][2])
+  spare := 0
+  static for row action in [0 increment, 0 reversed, 2 reversed]
+    if try invoke action(table[row][row], spare, table[row][row])
+      guard spare != 0
+
 private fn reset(edit i:word):word
   i = 0
   return 1
@@ -14,6 +28,8 @@ fn run(i accept:word):word
   using sparse
   n := 7
   slots.put sparse 0 n ?
+  if try readback(edit sparse, 1)
+    fail
   j := 2
   if try increment(edit dense[j], edit sparse[j], reset(edit j)?)
     fail
@@ -23,6 +39,11 @@ fn run(i accept:word):word
   return 20 + dense[0]
 
 fn main():word
+  let table:word[2][2] = ..0
+  table[0][0] = 1
+  if try route(edit table)
+    fail
+  guard table[0][0] == 3
   a := run(0, 1)?
   b := run(0, 0)?
   c := run(1, 1)?

@@ -1,7 +1,24 @@
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -140,4 +140,38 @@
-     return Source.Declaration.worker site name.declaration (frame.signature callee) body
+@@ -90,2 +90,10 @@
+ 
++private def residentKind (ty : Option Core.Ty) (index : Option Nat := none) :=
++  match ty with
++  | some (.array n _) => if index.any (· < n) then "valid" else "dense"
++  | some (.cell _) => if index == some 0 then "valid" else "cell"
++  | some (.slots _) => "sparse"
++  | some (.buf _) => "dense"
++  | _ => "view"
++
+ private def ResidentRow.select (previous : Array ResidentRow) (eval : Expr → Compile String)
+@@ -118,2 +126,6 @@
+       emit index.site ["set",saved,value]
++      if !t.migrationRows.isEmpty && (index matches .literal ..) then
++        let site := ((← get).cursor.path,t.line,t.column)
++        let ref := (rs.size,residentKind ((← get).calls.storageType? ty),index.site.line,index.site.column)
++        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "resident_index",Lean.toJson site,Lean.toJson (t.migrationRows,ref)]).compress)
+       rs := rs.push {parent?,store,ty,coordinate := coord,index := saved,elem}
+@@ -141,2 +153,29 @@
    return worker.target
 +
 +private def Residents.reportSelection (inputs : Residents) (t : Token) (c : Callable)
@@ -13,39 +30,29 @@
 +    let some (alias,_) := state.bindings.toList.find? (fun (key,_) =>
 +      !key.startsWith "#" && state.path key == root) | return name
 +    return ".".intercalate (alias :: fields)
-+  let mut selected : Array String := #[]
 +  let mut checks := #[]
 +  let mut simple := c.retainsOnRefusal && inputs.windows.suffixes.isEmpty
 +  for row in inputs.rows do
 +    let i := row.coordinate.getD ""
 +    if i.toNat?.isNone && (← placeType i).bind state.calls.storageType? != some .word then
 +      simple := false
-+    let ty := state.calls.storageType? row.ty
-+    let kind := match ty with
-+      | some (.array n _) => if i.toNat?.any (· < n) then "valid" else "dense"
-+      | some (.cell _) => if i == "0" then "valid" else "cell"
-+      | some (.slots _) => "sparse"
-+      | some (.buf _) => "dense"
-+      | _ => "view"
-+    let store := match row.parent? with
-+      | none => written row.store
-+      | some p => if row.store.isEmpty then selected[p]! else selected[p]! ++ "." ++ row.store
-+    let index := written i
-+    checks := checks.push #[kind,store,index]
-+    selected := selected.push (store ++ "[" ++ index ++ "]")
-+  if inputs.windows.suffixes.isEmpty && checks.all (·[0]! == "valid") then return
++    let kind := residentKind (state.calls.storageType? row.ty) i.toNat?
++    let store := if row.parent?.isSome then row.store else written row.store
++    checks := checks.push (row.parent?,#[kind,store,written i])
++  -- Keep even an in-bounds expansion. It can edit a different operand.
++  let active := !inputs.windows.suffixes.isEmpty || checks.any (·.2[0]! != "valid")
 +  let site := (state.cursor.path,t.line,t.column)
-+  let event := Lean.Json.arr #[Lean.toJson "resident_order",Lean.toJson site,Lean.toJson (simple,checks)]
++  let roles := c.frame.formals.map fun f =>
++    (f.name, inputs.rows.findIdx? (fun row => (row.paths.lookup f.name).isSome))
++  let payload := Lean.Json.arr #[Lean.toJson active,Lean.toJson simple,Lean.toJson checks,Lean.toJson roles]
++  let event := Lean.Json.arr #[Lean.Json.str "resident_order",Lean.toJson site,Lean.toJson (t.migrationRows,payload)]
 +  dbg_trace ("VIVE491 " ++ event.compress)
-
- private def Residents.operation (inputs : Residents) (t : Token) (callee : Callable)
-@@ -359,4 +393,5 @@
-   let enclosing := (← get).closing
+ 
+@@ -360,2 +399,3 @@
    let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
 +  residents.reportSelection t callee test?.isSome
    let mut names := places
-   let callee ← inferResultStorage residents t callee names dests expected args
-@@ -541,2 +576,3 @@
+@@ -541,2 +581,3 @@
    let bound ← places.mapM resolveArgument
 +  residents.reportSelection target c ((← peek).text != "?")
    return .editor (← residents.operation target c bound)

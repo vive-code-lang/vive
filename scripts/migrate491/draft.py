@@ -119,6 +119,10 @@ class Draft(Source):
         return self.bindings["caseTags"].get(name, self.package_types.get(name, ()))
 
     @cached_property
+    def worker_call_sites(self):
+        return {at for at, _ in self.trace("worker_access")}
+
+    @cached_property
     def direct_receivers(self):
         # A field copy must happen before a later operand can edit its owner.
         uses, lexical = defaultdict(list), set()
@@ -555,8 +559,12 @@ class Draft(Source):
                 if member or spelling or name in ("shared_roles", "column_schemas", "signature_read",
                                       "row_collection", "all_fields", "cell_integer",
                                       "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
-                                      "case_owner", "worker_access", "receiver_defaults", "worker_place", "type_place"):
+                                      "case_owner", "worker_access", "receiver_defaults", "resident_order",
+                                      "worker_place", "type_place"):
                     payload = (filename, line), payload
+                if name == "resident_index":
+                    expansion, (slot, (kind, pos)) = payload
+                    payload = (filename, line), expansion, slot, kind, self.authored(filename, *pos)
                 if name == "byte_index":
                     payload = (filename, line, column), payload
                 if name == "numbers":

@@ -200,14 +200,71 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
     if not event["late"] and not last_copy and not checks:
         return
     valid = [" && ".join(dict.fromkeys(checks))] if checks else []
-    _stage(src, offset, suffix, steps, moves, valid, names, frame, computed)
+    plans = [(steps, moves, valid)]
+    choices = ()
+    if computed and frame and frame.copy_order:
+        # An editing worker needs the original field at input zero.
+        plans.append((steps[1:], moves[1:], valid))
+        choices = [(site, rows, int(e["inputs"][0][0] == "place")) for site, rows, e in frame.calls]
+    _stage(src, offset, suffix, plans, names, frame, choices)
 
 
-def _residents(src, offset, event, args, suffix, names, _receiver, frame):
-    simple, rows = event
+def _instance(site, expansion):
+    return site, tuple((tuple(pos), i, tuple(map(tuple, env))) for pos, (i, env) in expansion)
+
+
+def _resident_orders(src):
+    events = src.trace("resident_order")
+    # Unrolling turns a written index into one literal per row.
+    indices = {}
+    for at, (site, expansion, slot, layout, (file, line, column)) in src.trace("resident_index"):
+        if file == src.path and (token := src.token_at(src.offset(line, column))):
+            end = src.text.index("}", token.end) + 1 if token.text == "{" else token.end
+            indices.setdefault((at, _instance(site, expansion), slot), set()).add((src.text[token.start:end], layout))
+    needed = {(at, i, parent, store, kind) for at, (_, (_, (_, _, rows, _))) in events
+              for i, (parent, (kind, store, _)) in enumerate(rows) if kind != "valid"}
+    for at, (site, (expansion, (active, simple, rows, roles))) in events:
+        instance = _instance(site, expansion)
+        observed = []
+        for i, (parent, (kind, store, index)) in enumerate(rows):
+            names = indices.get((at, instance, i), ())
+            if index.isdecimal() and len(names) == 1:
+                index, layout = next(iter(names))
+                # If only some copies are in bounds, keep their common test.
+                if kind == "valid" and (at, i, parent, store, layout) in needed:
+                    kind = layout
+            observed.append((kind, store, index, parent))
+        yield at, (site, expansion, active, simple, observed, roles)
+
+
+def _resident_stages(src):
+    groups = {}
+    for at, (site, expansion, active, simple, rows, roles) in _resident_orders(src):
+        event = simple, tuple(rows), tuple(map(tuple, roles))
+        groups.setdefault(at, []).append((site, expansion, active, event))
+    for at, uses in groups.items():
+        needed = {e for _, _, active, e in uses if active}
+        if needed:
+            yield at, _residents, [(site, rows, e if e in needed else None) for site, rows, _, e in uses]
+
+
+def _residents(src, offset, uses, args, suffix, names, _receiver, frame):
+    # Valid rows may use a different worker. Calls without a resident
+    # emit no selection at all. Neither should inherit another worker's edits.
+    if frame:
+        issued = {_instance(site, rows) for site, rows, _ in uses}
+        uses.extend((site, rows, None) for site, rows, _ in frame.calls
+                    if _instance(site, rows) not in issued)
+    events = {}
+    choices = [(site, rows, events.setdefault(e, len(events))) for site, rows, e in uses]
+    plans = [_resident_inputs(src.worker_call_sites, e, args, names) if e else ([], [], []) for e in events]
+    _stage(src, offset, suffix, plans, names, frame, choices if len(plans) > 1 else ())
+
+
+def _resident_inputs(calls, event, args, names):
+    simple, rows, roles = event
     if not simple:
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
-    written = ["".join(t.text for t in arg) for arg in args]
     steps, moves, coordinates = [], [], {}
 
     def save(tokens, base, name=None):
@@ -218,38 +275,70 @@ def _residents(src, offset, event, args, suffix, names, _receiver, frame):
         moves.append((a, b, name))
         return name
 
-    # The draft captured leading coordinates, ran the argument calls,
-    # then checked which residents were available.
-    n = len(rows)
-    if n < len(args) and written[n].endswith(")?"):
-        for arg, (_, store, index) in zip(args, rows):
-            place = arg[1:] if arg[0].text == "edit" else arg
-            if "".join(t.text for t in place) != f"{store}[{index}]":
-                raise ValueError("locate the resident before evaluating its later arguments")
-            if not index.isdecimal():
-                left = next(i for i, t in enumerate(place) if t.text == "[")
-                coordinates[index] = save(place[left + 1:-1], "coord", coordinates.get(index))
-        calls = {at for at, _ in src.trace("worker_access")}
-        for j in range(n, len(args)):
-            if not written[j].endswith(")?") or args[j][0].start not in calls:
-                break
-            written[j] = save(args[j], "arg")
-    operands = ",".join(written)
-    checks, loans, selections = [], {}, []
-    tables = {store for kind, store, _ in rows if kind == "sparse"}
-    for kind, store, index in rows:
-        selection = f"{store}[{index}]"
-        if selection not in operands:
+    def root(store, parent, paths):
+        if parent is None:
+            return store
+        return paths[parent] + (f".{store}" if store else "")
+
+    paths = []
+    for _, store, index, parent in rows:
+        paths.append(f"{root(store, parent, paths)}[{index}]")
+
+    # Bind by formal position. A separate read of the very same path
+    # can refuse the caller before the resident's availability test.
+    by_name = {name: j for j, (name, _) in enumerate(roles)}
+    actuals = []
+    for j, arg in enumerate(args):
+        if len(arg) > 1 and arg[1].text == ":":
+            j = by_name.get(arg[0].text, j)
+            arg = arg[2:]
+        row = roles[j][1] if j < len(roles) else None
+        call = row is None and any(t.start in calls for t in arg)
+        actuals.append((j, row, arg, call))
+    last = max((j for j, _, _, call in actuals if call), default=-1)
+    shared = {}
+    for j, row, arg, call in sorted(actuals, key=lambda a: a[0]):
+        if row is None:
+            text = "".join(t.text for t in arg)
+            if call or "[" in text:
+                if arg[0].text in ("edit", "move"):
+                    raise ValueError("preserve this argument's mode while testing the resident")
+                save(arg, "arg")
+                shared.clear()
+            elif not re.fullmatch(r"[\w.]+", text) or (j < last and not text.isdecimal()):
+                raise ValueError("evaluate the arguments before checking the selected resident")
+            continue
+        place = arg[1:] if arg[0].text in ("edit", "&") else arg
+        text = "".join(t.text for t in place)
+        if text != paths[row] and not text.startswith(paths[row] + "."):
             raise ValueError("locate the resident and its captured index before testing this call")
-        selections.append(selection)
-        index = coordinates.get(index, index)
+        # A store keeps its first coordinate across edits. Other stores
+        # can share that coordinate until an intervening operand runs.
+        for k, token in enumerate(place):
+            if token.text == "[":
+                left = k + 1
+            elif token.text == "]":
+                path = "".join(t.text for t in place[:k + 1])
+                index = "".join(t.text for t in place[left:k])
+                if index.isdecimal() or (j > last and path not in coordinates):
+                    continue
+                previous = coordinates.get(path, shared.get(index))
+                coordinates[path] = save(place[left:k], "coord", previous)
+                if previous is None:
+                    shared[index] = coordinates[path]
+
+    checks, parents = [], []
+    tables = {parent for kind, _, _, parent in rows if kind == "sparse"}
+    for row, (kind, store, index, parent) in enumerate(rows):
+        store = root(store, parent, parents)
+        index = coordinates.get(paths[row], index)
+        child = f"{store}[{index}]"
         if kind == "sparse":
-            store = loans.get(store, store)
             if "[" in store:
                 raise ValueError("borrow this nested table before testing its occupied slots")
-            if selection in tables:
-                loans[selection] = fresh(names, "resident")
-                checks.append(f"try slots.borrow({loans[selection]}, {store}, {index})")
+            if row in tables:
+                child = fresh(names, "resident")
+                checks.append(f"try slots.borrow({child}, {store}, {index})")
             else:
                 checks.append(f"try slots.has({store}, {index})")
         elif kind == "dense":
@@ -258,15 +347,12 @@ def _residents(src, offset, event, args, suffix, names, _receiver, frame):
             checks.append(f"{index} == 0")
         elif kind != "valid":
             raise ValueError("check the selected view element before testing this call")
-    # Validate outer rows before their children, then remove whole paths first.
-    for selection in reversed(selections):
-        operands = operands.replace(selection, "_")
-    if not re.fullmatch(r"[\w.,:]+", operands):
-        raise ValueError("evaluate the arguments before checking the selected resident")
-    _stage(src, offset, suffix, steps, moves, checks, names, frame)
+        parents.append(child)
+    return steps, moves, checks
 
 
-def _stage(src, offset, suffix, steps, moves, checks, names, frame=None, computed=False):
+def _stage(src, offset, suffix, plans, names, frame, choices):
+    checks = any(checks for _, _, checks in plans)
     line, _ = src.position(offset)
     start = src.offset(line)
     prefix = src.text[start:offset].strip()
@@ -307,21 +393,22 @@ def _stage(src, offset, suffix, steps, moves, checks, names, frame=None, compute
     # Keep the following newline and comments outside an enclosing static branch.
     stop = src.tokens[src.index_at(stop) - 1].end
     # Render inside enclosing rewrites, such as a method expanded to a direct call.
-    lifted = {}
-    live = None
-    for a, b, value in moves:
-        def move(render, span=(a, b), name=value):
+    lifted, active = {}, {}
+    spans = dict.fromkeys((a, b) for _, moves, _ in plans for a, b, _ in moves)
+    for a, b in spans:
+        def move(render, span=(a, b)):
             lifted[span] = render(*span)
-            return lifted[span] if name == live else name
+            return active.get(span, lifted[span])
         src.replace(a, b, move, order=-1)
 
-    def replacement(render, snapshot=True):
-        nonlocal live
-        # An editing worker still needs the original field at input zero.
-        live = None if snapshot else moves[0][2]
+    def replacement(render, choice=0):
+        nonlocal active
+        steps, moves, checks = plans[choice]
+        active = {(a, b): name for a, b, name in moves}
         body = render(start, stop)
-        prefix_steps = steps if snapshot else steps[1:]
-        before = [margin + text + lifted.get((a, b), "") for text, a, b in prefix_steps]
+        if not steps and not checks:
+            return body
+        before = [margin + text + lifted.get((a, b), "") for text, a, b in steps]
         if loop:
             for check in checks:
                 condition = check if check.startswith("try ") else f"({check})"
@@ -338,10 +425,9 @@ def _stage(src, offset, suffix, steps, moves, checks, names, frame=None, compute
                 before.append(margin + guard + " else " + handler)
         return "\n".join([*before, body])
 
-    if computed and frame and frame.copy_order:
+    if choices:
         span = start + len(margin), stop
-        roles = [(site, rows, e["inputs"][0][0] != "place") for site, rows, e in frame.calls]
-        select_receiver(src, span, roles, lambda render, copy: replacement(render, copy).removeprefix(margin))
+        select_receiver(src, span, choices, lambda render, n: replacement(render, n).removeprefix(margin))
     else:
         src.replace(start, stop, replacement)
 
@@ -354,7 +440,7 @@ def rewrite(src):
         src.review(at, f"draft 491 used {seen}-byte units for a window on {word!r}. "
                        f"Its cells are {stored} bytes wide. Select the intended byte range or rename the inner binding.")
     events = [(at, _rewrite, e) for at, e in src.trace("call_order")]
-    events.extend((at, _residents, e) for at, e in src.trace("resident_order"))
+    events.extend(_resident_stages(src))
     if not events:
         return
     receivers = {at: method.partition("<")[0] for at, (method, *_) in src.trace("methods")}
