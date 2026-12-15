@@ -454,10 +454,12 @@ def retype_export(work):
         manifest.write('trust=["identity@1/lib.vive"]\n')
     (src / "lib.vive").write_text('pub import "value.vive" (Pair, Pair as Cell)\n'
                                   "pub interface Transform\n"
-                                  "  fn apply(self:&Self, x:Pair) -> out:Pair\n"
+                                  "  fn apply(self:&Self, x:Pair, take data:buffer<word>) -> out:Pair\n"
                                   "pub dynamic Port = Transform\n"
                                   "pub fn same(port:&Port, x:Pair) -> result:Pair\n"
-                                  "  return port.apply(x)?\n")
+                                  "  let data:buffer<word>\n"
+                                  "  buffer.init data 1 ?\n"
+                                  "  return port.apply(x, move data)?\n")
     product = work / "transform.so"
     vive.build(src, product, cc=CC, cache=work / "cache")
     api = Bindings(C.CDLL(str(product)), "identity_api")
@@ -465,7 +467,8 @@ def retype_export(work):
     apply = dict(table._fields_)["call_apply"]
 
     @apply
-    def transform(state, x, out):
+    def transform(state, x, data, out):
+        data.drop(data.store)
         if x.tag == 0:
             return False
         out[0] = cell(x.tag, x.value + 1)

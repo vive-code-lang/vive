@@ -428,7 +428,12 @@ method's borrowing and ownership rules. Write the outputs required by the
 chosen exit and return `True` for success or `False` for refusal. Handle
 Python exceptions inside the callback. When the pointee has a known layout,
 callbacks receive a typed `ctypes` pointer. Opaque pointers are addresses.
-Supply `types` for any by-value carrier missing a generated layout.
+A method that takes an owner receives a record with `store` and `drop`
+fields. Before returning, even on refusal, call `arg.drop(arg.store)`
+unless you moved the value into another owner. The store address expires
+when the callback returns. The disposer follows the library handle’s
+GIL convention. Use `types` to override this layout or supply a missing
+by-value type.
 
 ## Keep a Vive value between calls
 

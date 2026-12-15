@@ -81,8 +81,7 @@ class Bindings:
         self._owners = {}
         if names := document.get("owners"):
             layouts = ((C.c_size_t * 3) * len(names)).in_dll(library, "vv_owners_" + symbol)
-            prototype = C.PYFUNCTYPE if isinstance(library, C.PyDLL) else C.CFUNCTYPE
-            drop_type = prototype(None, C.c_void_p)
+            drop_type = self._disposer()
             for name, (size, align, offset) in zip(names, layouts):
                 _, kind, label = name.split("_", 2)
                 owned = kind == "owned"
@@ -103,6 +102,10 @@ class Bindings:
                     self._owners[alias.split("_", 2)[2]] = self._owners[target.split("_", 2)[2]]
         for name, layout in (types or {}).items():
             self._types[self._canonical(name)] = layout
+
+    def _disposer(self):
+        prototype = C.PYFUNCTYPE if isinstance(self.library, C.PyDLL) else C.CFUNCTYPE
+        return prototype(None, C.c_void_p)
 
     def _canonical(self, name: str) -> str:
         # Qualifiers and array dimensions belong to the spelling around the typedef.
@@ -148,10 +151,16 @@ class Bindings:
         if name.endswith("]"):
             item, count = name[:-1].rsplit(" [", 1)
             return self.ctype(item) * int(count)
-        # ctypes calls from_param before passing a record by value.
-        fields = [("field_from_param" if k == "from_param" else k, self._field(t))
-                  for k, t in self._fields[name]]
-        record = type(name.removeprefix("struct "), (C.Structure,), {"_fields_": fields})
+        label = name.removeprefix("struct ")
+        if label.startswith(("vv_take_", "vv_buffer_take_", "vv_slot_take_")):
+            if name != label:
+                return self.ctype(label)
+            fields = [("store", C.c_void_p), ("drop", self._disposer())]
+        else:
+            # ctypes calls from_param before passing a record by value.
+            fields = [("field_from_param" if k == "from_param" else k, self._field(t))
+                      for k, t in self._fields[name]]
+        record = type(label, (C.Structure,), {"_fields_": fields})
         return self._types.setdefault(name, record)
 
     @contextmanager
