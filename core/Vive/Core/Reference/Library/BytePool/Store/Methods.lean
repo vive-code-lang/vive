@@ -24,15 +24,4 @@ def store (k : Kind) (cached : Bool) :=
      else "Returns the next ordinal on insertion or the original ordinal on a hit, releasing the duplicate proposal")
     refuse frame (units cached) (spec k cached) (certify? k cached)
 
-def get : Registry
-  | "byte_index_intern",[.named _ [_],_] => some (index false)
-  | "byte_index_intern_hashed",[.named _ [_],_] => some (index true)
-  | "byte_pool_intern",[_] => some (store .pool false)
-  | "byte_pool_intern_hashed",[_] => some (store .pool true)
-  | "byte_table_intern",[_] => some (store .table false)
-  | "byte_table_intern_hashed",[_] => some (store .table true)
-  | "byte_table_put",[_] => some (store .put false)
-  | "byte_table_put_hashed",[_] => some (store .put true)
-  | _,_ => none
-
 end Vive.Core.Reference.Library.BytePool.Store

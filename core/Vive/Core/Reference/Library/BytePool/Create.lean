@@ -28,11 +28,5 @@ def index := project
    "Refuses unrepresentable capacity or denied allocation","Retains the reserve and records any allocation request","constant"⟩
   WordMap.Init.returned WordMap.Init.spec WordMap.Init.paths
 
-def get : Registry
-  | "byte_table_new",[_] => some (empty true)
-  | "byte_pool_new",[_] => some (empty false)
-  | "byte_pool_index",[_] | "byte_index_init",[_] => some index
-  | _,_ => none
-
 end Create
 end Vive.Core.Reference.Library.BytePool

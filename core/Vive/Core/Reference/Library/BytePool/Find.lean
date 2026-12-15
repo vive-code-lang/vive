@@ -16,11 +16,4 @@ def lookup (roles : List Vive.Core.Slot) (table cached : Bool) : Contract :=
     "Refuses exactly when no indexed spelling matches","Preserves the inputs and memory",work⟩
     (Index.Find.spec table cached) (fun p => (Index.Find.query table cached p).family)
 
-def get (roles : List Vive.Core.Slot) : Registry
-  | "byte_table_get",[_] => some (lookup roles true false)
-  | "byte_table_get_hashed",[_] => some (lookup roles true true)
-  | "byte_index_get",[.named _ [_]] => some (lookup roles false false)
-  | "byte_index_get_hashed",[.named _ [_]] => some (lookup roles false true)
-  | _,_ => none
-
 end Vive.Core.Reference.Library.BytePool.Find

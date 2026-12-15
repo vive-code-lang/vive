@@ -31,14 +31,4 @@ def pair (table : Bool) := rule "Vive.Core.Reference.Library.BytePool.Pair.spec"
   arena "Lends the exact spelling and payload at the requested ordinal" miss frame "constant"
   (Pair.spec table) (Access.certify? (.pair table))
 
-def get (roles : List Vive.Core.Slot) : Registry
-  | "byte_table_len",[_] => some (len roles true)
-  | "byte_pool_len",[_] => some (len roles false)
-  | "byte_table_finish",[_] => some finish
-  | "byte_pool_value",[_] => some value
-  | "byte_pool_key",[_] => some key
-  | "byte_table_at",[_] => some (pair true)
-  | "byte_pool_at",[_] => some (pair false)
-  | _,_ => none
-
 end Vive.Core.Reference.Library.BytePool.Read

@@ -25,10 +25,4 @@ def update := rule "Vive.Core.Reference.Library.BytePool.Update.Input.spec"
   "Preserves the increment, the index, every spelling, other rows, capacities and memory" "constant"
   Update.Input.spec Update.certify?
 
-def get [DecidableEq Instr] : Registry
-  | "byte_pool_reserve",[_] => some reserve
-  | "byte_table_edit",[.named ..,.word] => some update
-  | "byte_pool_replace",[_] => some replace
-  | _,_ => none
-
 end Vive.Core.Reference.Library.BytePool.Edit
