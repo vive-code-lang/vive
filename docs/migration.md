@@ -1142,6 +1142,12 @@ return the two words from a wrapper and export it under the old symbol.
 The [scoped worker example](../surface/tests/concurrency/scopes/source.vive)
 shows the two-word result.
 
+If you rely on [`renderedViews`](../core/design/checked-declarations.md#check-proof-coverage),
+check the exported function because the proof also covers its byte operations.
+One way to retain the proof is to put the loop and domain checks in
+`paint_c(edit lane:mutbytes, value mode:word) -> tag payload:word`,
+then call it from the typed function to build the `Result`.
+
 A record uses field order. A stored variant uses the tag's position in
 the declaration, starting at zero, followed by its active payload and
 zero padding. The word entry checks incoming tags, payload domains and
