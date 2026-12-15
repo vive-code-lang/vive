@@ -484,7 +484,10 @@ set the array length. The index in `xs[Book.len]` still reads the local
 record’s `len` field and selects element 1. The family `Read` uses
 its input for both a length and a local field. Migration supplies
 `Book::*.len` as a separate count and keeps `Book.len` for the field.
-The second caller supplies 3 for both uses.
+The second caller supplies 3 for both uses. In the same example,
+`Measure` forwards a default to `Use`. Both callers get the width 2.
+The value is 7 where a local `Book` supplies the field and 2 where
+the name selects the catalog.
 
 When no checked call uses a template, migration resolves catalog reads
 through its declaring file and default arguments. In the

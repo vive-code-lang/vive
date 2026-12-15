@@ -777,7 +777,8 @@ def _selected_cells(src):
             # A static table reads a complete storage marker as one quoted cell.
             table = kind == "frame_storage" and len({t for _, _, _, t in calls}) > 1
             for owner, site, rows, target in calls:
-                _, use = observed_instance(owner, *site, rows=rows)
+                pos = span[0] if owner is src and kind == "selected_operand" else None
+                _, use = observed_instance(owner, *site, pos=pos, rows=rows)
                 choices[use].add(f"`{target}`" if table and target.startswith("%") else target)
             requests[span, i] = span[0], kind, choices
     selected = defaultdict(list)
