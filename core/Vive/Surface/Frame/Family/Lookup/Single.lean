@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.BytePool
 import ViveCodeLookup
 import Vive.Identifier
 import Vive.Core.IR.Declarations
@@ -259,13 +260,13 @@ def generate? (names : Array Item) : Option Image := do
     return image
 
 /-- Flatten the original spellings once for the table declaration. -/
-def Image.bytes (t : Image) :=
-  t.spellings.foldr (fun (key,_) tail => key.foldr (fun b xs => b.toNat :: xs) tail) []
+def Image.bytes (t : Image) : Array Nat :=
+  t.spellings.foldl (fun data (key,_) => key.foldl (fun out b => out.push b.toNat) data) #[]
 
 def Image.render (t : Image) (group : String) :=
   Packing.table group "selectors" t.selectors.toList t.selectorBound ++
   Packing.table group "rows" t.rows.toList (t.rows.foldl max 0) ++
-  Packing.table group "names" t.bytes 255
+  #[s!"table {group}_names u8", "  " ++ BytePool.words t.bytes 1]
 
 def Shape.parameters (s : Shape) :=
   let layout := if s.width == 1 then "u8" else s!"u{8*s.width}le"

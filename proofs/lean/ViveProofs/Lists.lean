@@ -2,6 +2,14 @@
 /-! Expansion, coverage and first-match lookup for named rows. -/
 namespace ViveProofs.Lists
 
+/-- Each step appends its output after the rows already read. -/
+theorem folded {step : σ → α → σ} {read : σ → List β} {emit : α → List β}
+    (shape : ∀ out c, read (step out c) = read out ++ emit c) (xs : List α) (out : σ) :
+    read (xs.foldl step out) = read out ++ xs.flatMap emit := by
+  induction xs generalizing out with
+  | nil => simp
+  | cons x xs ih => simp [ih,shape,List.append_assoc]
+
 /-- Appending each group directly preserves source and member order. -/
 theorem append_groups (xs : Array α) (f : α → List β) :
     xs.foldl (fun (out : Array β) x => out ++ f x) (Array.mkEmpty xs.size) = (xs.toList.flatMap f).toArray := by

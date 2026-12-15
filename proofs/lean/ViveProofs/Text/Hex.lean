@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Hex
+import ViveProofs.Lists
 
 namespace ViveProofs.Text.Hex
 open Vive.Core.ByteLiterals (hex appendHexByte)
@@ -78,17 +79,16 @@ theorem injective {xs ys} (h : encode xs = encode ys) : xs = ys := by
   have eq := congrArg (fun s : String => decode s.toList) h
   simpa only [roundtrip,Option.some.injEq] using eq
 
-private theorem folded (data : List UInt8) (acc : String) :
-    data.foldl (fun prefix_ b => prefix_ ++ b.toBitVec.toHex) acc = acc ++ encode data := by
-  induction data generalizing acc with
-  | nil => simp [encode]
-  | cons b bs ih =>
-    rw [List.foldl_cons,ih,two_digits,String.append_assoc]
-    rfl
+theorem encode_fold (data : List UInt8) (acc : String) :
+    data.foldl appendHexByte acc = acc ++ encode data := by
+  apply String.ext
+  apply Lists.folded (emit := digits)
+  intro text b
+  simp [append_byte,two_digits]
 
 theorem appended (data : Array UInt8) (acc : String) :
     data.foldl appendHexByte acc = acc ++ encode data.toList := by
-  rw [append_byte,←Array.foldl_toList,folded]
+  rw [←Array.foldl_toList,encode_fold]
 
 theorem appended_window (bs : ByteArray) (acc : String) (ordered : lo ≤ hi) (bound : hi ≤ bs.size) :
     bs.foldl appendHexByte acc lo hi = acc ++ encode (bs.extract lo hi).data.toList := by
@@ -116,6 +116,6 @@ theorem appended_bytes (bs : ByteArray) (acc : String) :
 
 theorem encoded (data : Array UInt8) :
     data.foldl (fun out b => out ++ b.toBitVec.toHex) "" = encode data.toList := by
-  rw [← Array.foldl_toList,folded,String.empty_append]
+  rw [←append_byte,appended,String.empty_append]
 
 end ViveProofs.Text.Hex

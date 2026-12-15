@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Window
 import ViveProofs.Codes.Spelling.Rows
+import ViveProofs.Lists
 
 /-! The two literals emitted by nameof contain cumulative endpoints
     and the concatenated UTF-8 spellings in key order. -/
@@ -71,12 +72,9 @@ private def bytes (item : Entry) := item.1.toUTF8.data.toList
 
 private theorem utf8 (rows : List Entry) :
     (String.join (rows.map Prod.fst)).toUTF8.data.toList = rows.flatMap bytes := by
-  have scan (pre : String) :
-      ((rows.map Prod.fst).foldl (· ++ ·) pre).toUTF8.data.toList = pre.toUTF8.data.toList ++ rows.flatMap bytes := by
-    induction rows generalizing pre with
-    | nil => simp
-    | cons row rest ih => simp only [List.map_cons,List.foldl_cons,ih,concat_bytes,List.flatMap_cons,bytes,List.append_assoc]
-  exact scan ""
+  unfold String.join
+  rw [List.foldl_map]
+  exact Lists.folded (read := fun s : String => s.toUTF8.data.toList) (fun out (row : Entry) => concat_bytes out row.1) rows ""
 
 private theorem length (rows : List Entry) :
     (String.join (rows.map Prod.fst)).utf8ByteSize = (rows.flatMap bytes).length := by

@@ -10,7 +10,7 @@ open ViveProofs.Grammar.ByteLiterals
 
 def escaped (b : UInt8) := ['\\','x'] ++ digits b
 
-private theorem escape_byte (b : UInt8) (tail : Body true rest bs) :
+theorem escape_byte (b : UInt8) (tail : Body true rest bs) :
     Body true (escaped b ++ rest) (b :: bs) := by
   have valid (d : Nat) (h : d < 16) : Nibble d.digitChar d :=
     hex_iff.mp ((by decide : ∀ i : Fin 16, Vive.Core.ByteLiterals.hex i.val.digitChar = some i.val) ⟨d,h⟩)

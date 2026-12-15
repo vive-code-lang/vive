@@ -3,6 +3,7 @@ import ViveProofs.Parser.Family.Lines.Catalog
 import ViveProofs.Parser.Family.Lines.Templates
 import ViveProofs.Parser.Family.Lookup.Expand
 import ViveProofs.Codes.Lookup.Producer.Rows
+import ViveProofs.Codes.Spelling.Packed
 import ViveProofs.Wire.Component
 
 /-! Literal and indexed lookups occupy one physical line per
@@ -118,7 +119,11 @@ private theorem selected (img : Vive.Surface.Frame.CodeLookup.Single.Image) (gro
     Written (img.render g).toList := by
   unfold Vive.Surface.Frame.CodeLookup.Single.Image.render
   rw [Array.toList_append,Array.toList_append]
-  exact ((table group (by decide)).append (table group (by decide))).append (table group (by decide))
+  refine ((table group (by decide)).append (table group (by decide))).append ?_
+  have data : Single (Vive.Surface.Frame.BytePool.words img.bytes 1) :=
+    fun hit => (Grammar.ByteLiterals.decode_iff.mp (Codes.packed_literal img.bytes 1)).token.1 _ hit rfl
+  simp [Written]
+  repeat' first | apply And.intro | exact group | exact data | apply Single.append | decide
 
 private theorem parameters (shape : Vive.Surface.Frame.CodeLookup.Single.Shape) : Written shape.parameters := by
   unfold Vive.Surface.Frame.CodeLookup.Single.Shape.parameters

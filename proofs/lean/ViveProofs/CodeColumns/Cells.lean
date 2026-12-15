@@ -111,9 +111,7 @@ theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
       ∃ data, Grammar.ByteCells.Literal raw data ∧ text = Text.Hex.encode data := by
   rw [cell_ok]
   change Vive.Surface.Frame.CodeColumns.foldBytes raw Vive.Core.ByteLiterals.appendHexByte "" = .ok text ↔ _
-  have enc (xs : List UInt8) : xs.foldl Vive.Core.ByteLiterals.appendHexByte "" = Text.Hex.encode xs := by
-    simpa using Text.Hex.appended xs.toArray ""
-  simp only [Grammar.ByteCells.fold_iff,enc]
+  simp only [Grammar.ByteCells.fold_iff,Text.Hex.encode_fold,String.empty_append]
 
 /-- Decoding an admitted header cell recovers every byte of its physical
     source literal, including zero and unpaired non-UTF-8 bytes. -/
