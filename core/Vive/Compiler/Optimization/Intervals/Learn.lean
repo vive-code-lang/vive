@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Integer.Identity
 import Vive.Core.StoredWord.Transfer.Proof
 import Vive.Compiler.Optimization.Intervals.Row
 import Vive.Core.CopyBytes.Fields
@@ -20,7 +21,7 @@ theorem restricted (p : Holds fs s) (rel : WordRelation) (a_ : readArg s a = .ok
     (test : rel.holds x.toNat y.toNat) : Holds (restrict fs rel a b) s := by
   cases a with
   | lit => exact empty _
-  | reg i => exact one (narrowed (p.read a_) (p.read b_) rel test) (fun _ v => Except.ok.inj (v.symm.trans a_))
+  | reg i => exact one (narrowed (p.read a_) (p.read b_) rel test) (fun _ v => Except.ok.inj (v.symm.trans (integer_of_word a_)))
 
 private theorem onArm_matches (h : Holds fs s) (rel : WordRelation)
     (a_ : readArg s a = .ok x) (b_ : readArg s b = .ok y) (test : rel.holds x.toNat y.toNat)
@@ -52,7 +53,8 @@ def learn (fs : Row) (op : Op) (ok : Bool) : Row :=
   | .set d a => [(d,get a)]
   | .countZeros side d a => [(d,countKnown side (get a))]
   | .scalar d (.wordOfOctet _) => [(d,SSA.WordFacts.interval 0 255)]
-  | .scalar d (.integer f _ _) =>
+  | .scalar d (.integer f a _) =>
+    if f.keepsWord then [(d,get a)] else
     if f.transfersToWord ok then [(d,SSA.WordFacts.interval 0 f.src.upper.toNat.toUInt64)] else []
   | .byteLoad d _ _ layout => if ok then [(d,SSA.WordFacts.interval 0 layout.maxValue)] else []
   | .bin f d a b => [(d,binKnown f (get a) (get b))]
@@ -66,9 +68,12 @@ def learn (fs : Row) (op : Op) (ok : Bool) : Row :=
     restrict fs rel a b ++ restrict fs rel.flip b a
   | _ => []
 
-private theorem wrote {i : Nat} (v : UInt64) (h : readArg (s.set! i (some (.word x))) (.reg i) = .ok v) : v = x := by
-  have inside : i < s.size := by simpa using readArg_reg_inside h
-  exact Except.ok.inj (h.symm.trans (readArg_set_word_self inside x))
+private theorem wrote {i : Nat} (v : UInt64)
+    (h : readInteger (s.set! i (some (.word x))) (.reg i) = .ok v) : v = x := by
+  obtain ⟨item,slot,val⟩ := Result.bind_ok h
+  have eq := Option.some.inj (Slots.written (liveAt_iff.mp slot))
+  subst item
+  exact Except.ok.inj val.symm
 
 private theorem learned_div (raw : runOp policy s m (.divmod q r a b) = .ok out) (h : Holds fs s) :
     Holds (learn fs (.divmod q r a b) out.ok) out.slots := by
@@ -91,21 +96,40 @@ private theorem learned_div (raw : runOp policy s m (.divmod q r a b) = .ok out)
   refine one (SSA.WordFacts.divmod (h.read l) (h.read k) pos true) ?_
   intro v val
   apply wrote (s := s) (i := q) v
-  rwa [readArg_set_word_other (.reg q) (by simpa using sep)] at val
+  have ne : r ≠ q := fun eq => sep (by simp [eq])
+  have other (t : Slots) (z : UInt64) :
+      readInteger (t.set! r (some (.word z))) (.reg q) = readInteger t (.reg q) := by
+    simp [readInteger,liveAt,Array.set!_eq_setIfInBounds,ne]
+  rwa [other] at val
+
+private theorem learned_integer (raw : runOp policy s m (.scalar d (.integer f a b)) = .ok out)
+    (h : Holds fs s) : Holds (learn fs (.scalar d (.integer f a b)) out.ok) out.slots := by
+  dsimp only [learn]
+  split
+  · rename_i keeps
+    have dst : f.dst ≠ .octet := by
+      intro eq
+      simp [IntOp.keepsWord,eq,IntDomain.octet,IntDomain.full] at keeps
+    obtain ⟨_,get,done⟩ := Result.bind_ok raw
+    obtain ⟨x,first,get⟩ := Result.bind_ok get
+    obtain ⟨y,_,get⟩ := Result.bind_ok get
+    simp [f.keptWord keeps,pure,Except.pure,integerValue,dst] at get
+    cases get
+    cases done
+    exact one (h.integer first) wrote
+  split
+  · rename_i converted
+    obtain ⟨w,effect,bound⟩ := StoredWord.transfer_word raw converted
+    rw [effect]
+    exact one (SSA.WordFacts.within UInt64.zero_le bound) wrote
+  · exact empty _
 
 theorem learned (h : Holds fs s) (raw : runOp policy s m op = .ok out) : Holds (learn fs op out.ok) out.slots := by
   cases op <;> try exact empty _
   case divmod => exact learned_div raw h
   case scalar d op =>
     cases op <;> try exact empty _
-    case integer f a b =>
-      dsimp only [learn]
-      split
-      · rename_i converted
-        intro p in_ z hit
-        cases List.mem_singleton.mp in_
-        exact SSA.WordFacts.within UInt64.zero_le (StoredWord.transfer_value raw hit converted)
-      · exact empty _
+    case integer => exact learned_integer raw h
     case wordOfOctet i =>
       obtain ⟨_,val,out_⟩ := Result.bind_ok raw
       obtain ⟨v,slot,val⟩ := Result.bind_ok val

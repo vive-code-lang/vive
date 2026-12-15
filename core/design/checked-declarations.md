@@ -2729,6 +2729,11 @@ call to `byte_fill` passes 170. The plan fixes its `value <= 255` comparison
 even though the fill loop is in another worker. In [`edit_child`](../tests/integration/objects/storage.vive),
 the caller selects `store[index]` only when `index == 0`. The generated
 helper can use zero for the cell index because every call passes that value.
+In [`insert_first`](../tests/integration/tooling/wrapped.vive), the zero
+index passes through a `Count` and back to a word. A full-width
+reinterpretation preserves every bit, so the planner can fix the
+`index <= len` branch even in the called vector worker. With a variable
+index, `insert_at` keeps the comparison.
 A specialized C body can still keep the check. The report omits
 `nativeWordDecisions` if no ordinary worker plan fixes a comparison.
 

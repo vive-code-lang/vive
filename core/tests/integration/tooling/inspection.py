@@ -935,6 +935,8 @@ def owned_collections():
                      ("index_of", "vector.find"), ("member", "vector.contains"), ("quote", "hashmap.get")):
         claim = rows[name]["librarySemantics"]
         assert claim["status"] == "proved" and claim["operation"] == op
+    assert rows["insert_first"]["nativeWordDecisions"]["status"] == "proved"
+    assert "nativeWordDecisions" not in rows["insert_at"]
     for name in ("reversed", "zero", "discard_price", "backwards"):
         assert "librarySemantics" not in rows[name], name
 

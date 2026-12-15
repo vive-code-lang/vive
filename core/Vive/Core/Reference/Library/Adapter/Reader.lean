@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Integer.Identity
 import Vive.Core.Reference.Library.Adapter.Words
 import Vive.Core.IR.Comparison.Proof
 
@@ -205,12 +206,11 @@ private def unsignedResult? (r : Reader e p) (signed : Bool) (fn : IntFn) (hi : 
   | s,f => if h : hi = IntDomain.word.hi then h.symm ▸ r.full? s a f b else none
 
 private def integer? (r : Reader e p) (f : IntOp) (a b : Number W) : Option (Integer e f a b) :=
+  if h : f.keepsWord then some ⟨some a,fun _ => f.keptWord h _ _⟩ else
   match f,a,b with
   | f,.lit x,.lit y =>
     some ⟨(f.eval x y).map Number.lit,fun _ => by change f.eval x y = _; cases f.eval x y <;> rfl⟩
   | ⟨fn,⟨src,.u64⟩,⟨⟨sign,.u64⟩,lo,hi⟩⟩,a,b => do
-    if h : fn matches .bits | .set then
-      return ⟨some a,fun _ => by cases fn <;> simp_all [IntOp.eval,IntRep.canonical,IntRep.encode_decode64]⟩
     if h : sign = false ∧ lo = 0 then
       let result ← r.unsignedResult? src fn hi a b
       return (by obtain ⟨rfl,rfl⟩ := h;exact result)

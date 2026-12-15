@@ -58,3 +58,10 @@ pub fn discard_price(view prices:Prices, val key:Count):Result<Count,word>
 
 pub fn backwards(edit left right:Batch):Result<word,word>
   return join(edit right,edit left)?
+
+pub fn insert_at(edit xs:v.Vector<word>, val i:Count):word
+  if try v.insert(edit xs, word(i), 5) return 1
+  return 0
+
+pub fn insert_first(edit xs:v.Vector<word>):word
+  return insert_at(edit xs, 0)?

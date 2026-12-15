@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Integer.Identity
 import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Incoming.Certificate
@@ -135,6 +136,8 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
       pure n
     | .result pc home true => do
       match p.graph.sites[pc]!.instruction with
+      | .step (.scalar d (.integer f a _)) .. =>
+        if d.home == home && f.keepsWord then read a else pure none
       | .step (.bin op d a c) .. =>
         let x ← read a
         let y ← read c

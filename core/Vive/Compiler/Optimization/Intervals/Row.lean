@@ -11,19 +11,21 @@ open SSA.WordFacts (Known Matches)
 abbrev Fact := Nat × Known
 abbrev Row := List Fact
 
+/-- Typed operations can read an octet or a word. Each bound must also
+    hold when the next consumer reinterprets the integer. -/
 def Holds (facts : Row) (s : Slots) : Prop :=
-  ∀ p ∈ facts, ∀ x, readArg s (.reg p.1) = .ok x → Matches p.2 x
+  ∀ p ∈ facts, ∀ x, readInteger s (.reg p.1) = .ok x → Matches p.2 x
 
 def bound (facts : Row) : Arg → Known
   | .reg i => (facts.lookup i).getD {}
   | .lit v => SSA.WordFacts.literal v
 
 private theorem Holds.lookup (h : Holds facts s) (hit : facts.lookup i = some k)
-    (read : readArg s (.reg i) = .ok x) : Matches k x := by
+    (read : readInteger s (.reg i) = .ok x) : Matches k x := by
   obtain ⟨_,_,rfl,_⟩ := List.lookup_eq_some_iff.mp hit
   exact h (i,k) (by simp) _ read
 
-theorem Holds.read (h : Holds facts s) (val : readArg s a = .ok v) : Matches (bound facts a) v := by
+theorem Holds.integer (h : Holds facts s) (val : readInteger s a = .ok v) : Matches (bound facts a) v := by
   cases a with
   | lit n => cases val; exact SSA.WordFacts.exact_value _
   | reg i =>
@@ -31,6 +33,17 @@ theorem Holds.read (h : Holds facts s) (val : readArg s a = .ok v) : Matches (bo
     cases hit : facts.lookup i
     · exact SSA.WordFacts.unknown _
     · exact h.lookup hit val
+
+theorem integer_of_word (read : readArg s a = .ok x) : readInteger s a = .ok x := by
+  cases a with
+  | lit n => exact read
+  | reg i => simp [readInteger,liveAt,readArg_reg_iff.mp read,bind,Except.bind,pure,Except.pure]
+
+theorem Holds.read (h : Holds facts s) (val : readArg s a = .ok v) : Matches (bound facts a) v :=
+  h.integer (integer_of_word val)
+
+private theorem integer_same (eq : t[i]? = s[i]?) : readInteger t (.reg i) = readInteger s (.reg i) := by
+  simp only [readInteger,liveAt,eq]
 
 def choose (fs : Row) (cmp : Cmp) (a b : Arg) : Option Bool :=
   SSA.WordFacts.compare? cmp (bound fs a) (bound fs b)
@@ -52,8 +65,8 @@ theorem started (initial : Homes.Holds facts s) : Holds (seed facts) s := by
     cases same
     have eq := initial _ hit
     change liveAt s i = .ok (.word x) at eq
-    rw [liveAt_iff,CallInventory.value_eq_join,Option.join_eq_some,readArg_reg_iff.mp read] at eq
-    cases eq
+    simp only [readInteger,eq,bind,Except.bind,pure,Except.pure] at read
+    cases read
     exact SSA.WordFacts.exact_value _
 
 /-- Retain slots common to both rows, preserving their order in the first. -/
@@ -73,13 +86,13 @@ theorem Holds.filter {keep : Fact → Bool} (h : Holds fs s) (same : ∀ p, keep
     Holds (fs.filter keep) t := by
   intro p mem v read
   obtain ⟨hit,ok⟩ := List.mem_filter.mp mem
-  exact h _ hit _ ((readArg_reg_congr (same _ ok)).symm.trans read)
+  exact h _ hit _ ((integer_same (same _ ok)).symm.trans read)
 
 theorem Holds.append (a : Holds left s) (b : Holds right s) : Holds (left ++ right) s := by
   intro p h; exact (List.mem_append.mp h).elim (a p) (b p)
 
 theorem empty (s : Slots) : Holds [] s := by simp [Holds]
-theorem one (match_ : Matches k x) (seen : ∀ v, readArg s (.reg i) = .ok v → v = x) :
+theorem one (match_ : Matches k x) (seen : ∀ v, readInteger s (.reg i) = .ok v → v = x) :
     Holds [(i,k)] s := by
   intro p hit v read
   cases List.mem_singleton.mp hit

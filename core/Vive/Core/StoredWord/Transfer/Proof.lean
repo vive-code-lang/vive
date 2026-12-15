@@ -87,6 +87,37 @@ private theorem unsigned_transfer (fn : IntFn) (hf : fn matches .set | .cast | .
   simp [IntRep.lower, hs] at range
   omega
 
+/-- Recover the exact write as well as the bound on the stored word. -/
+theorem transfer_word (raw : runOp policy s m (.scalar d (.integer op a b)) = .ok out)
+    (converted : op.transfersToWord out.ok) :
+    ∃ w, out.slots = s.set! d (some (.word w)) ∧ w ≤ op.src.upper.toNat.toUInt64 := by
+  have upper (src : IntRep) (w : UInt64) (bound : w.toNat ≤ src.upper.toNat) : w ≤ src.upper.toNat.toUInt64 := by
+    rw [UInt64.le_iff_toNat_le]
+    have fits : src.upper.toNat < 2 ^ 64 := by
+      obtain ⟨sg,width⟩ := src
+      cases sg <;> cases width <;> decide
+    change _ ≤ src.upper.toNat % 2^64
+    rwa [Nat.mod_eq_of_lt fits]
+  obtain ⟨fn,src,dst⟩ := op
+  simp [IntOp.transfersToWord] at converted
+  obtain ⟨⟨hf,hs⟩,hd⟩ := converted
+  subst dst
+  obtain ⟨value,run,done⟩ := Result.bind_ok raw
+  obtain ⟨x,_,run⟩ := Result.bind_ok run
+  obtain ⟨y,_,run⟩ := Result.bind_ok run
+  rcases hs with unsigned | ⟨ok,cast⟩
+  · obtain ⟨result,bound⟩ := unsigned_transfer fn hf src unsigned x y
+    simp [result, pure, Except.pure] at run
+    subst value
+    cases done
+    exact ⟨_,rfl,upper _ _ bound⟩
+  · have : fn = .cast := by cases fn <;> first | contradiction | rfl
+    subst fn
+    cases h : (IntOp.mk .cast src .word).eval x y <;> simp [h,pure,Except.pure] at run
+    all_goals subst value; cases done
+    · contradiction
+    exact ⟨_,rfl,upper _ _ (word_cast_bound src h).2⟩
+
 private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op = .ok out)
     (chosen : learned facts op out.ok = some (slot,w)) : Range.word out.slots slot ≤ w := by
   cases op <;> try contradiction
@@ -177,25 +208,11 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
   case scalar d inst =>
     cases inst <;> try contradiction
     case integer op a b =>
-      obtain ⟨fn,src,dst⟩ := op
-      simp [learned,IntOp.transfersToWord] at chosen
-      obtain ⟨⟨⟨hf,hs⟩,hd⟩,rfl,rfl⟩ := chosen
-      subst dst
-      obtain ⟨value,run,done⟩ := Result.bind_ok raw
-      obtain ⟨x,_,run⟩ := Result.bind_ok run
-      obtain ⟨y,_,run⟩ := Result.bind_ok run
-      rcases hs with unsigned | ⟨ok,cast⟩
-      · obtain ⟨result,bound⟩ := unsigned_transfer fn hf src unsigned x y
-        simp [result, pure, Except.pure] at run
-        subst value
-        cases done
-        exact Nat.le_trans (Range.set_word_le _ _) bound
-      · have : fn = .cast := by cases fn <;> first | contradiction | rfl
-        subst fn
-        cases h : (IntOp.mk .cast src .word).eval x y <;> simp [h,pure,Except.pure] at run
-        all_goals subst value; cases done
-        · contradiction
-        exact Nat.le_trans (Range.set_word_le _ _) (word_cast_bound src h).2
+      simp [learned] at chosen
+      obtain ⟨converted,rfl,rfl⟩ := chosen
+      obtain ⟨_,effect,bound⟩ := transfer_word raw converted
+      rw [effect]
+      exact Nat.le_trans (Range.set_word_le _ _) (Nat.le_trans (UInt64.le_iff_toNat_le.mp bound) (Nat.mod_le _ _))
   case byteLoad d src idx layout =>
     obtain ⟨v,_,next⟩ := Result.bind_ok raw
     obtain ⟨off,_,done⟩ := Result.bind_ok next
@@ -214,16 +231,9 @@ theorem learned_initial (raw : runOp policy s m op = .ok out)
 theorem transfer_value (raw : runOp policy s m (.scalar d (.integer f a b)) = .ok out)
     (hit : readArg out.slots (.reg d) = .ok z) (converted : f.transfersToWord out.ok) :
     z ≤ f.src.upper.toNat.toUInt64 := by
-  have bound := learned_initial raw (slot := d) (w := f.src.upper.toNat)
-    (by simp [learned,converted])
-  rw [Range.seen hit] at bound
-  rw [UInt64.le_iff_toNat_le]
-  have fits : f.src.upper.toNat < 2 ^ 64 := by
-    obtain ⟨sg,w⟩ := f.src
-    cases sg <;> cases w <;> decide
-  change _ ≤ f.src.upper.toNat % 2^64
-  rw [Nat.mod_eq_of_lt fits]
-  exact bound
+  obtain ⟨_,effect,bound⟩ := transfer_word raw converted
+  rw [effect] at hit
+  rwa [readArg_written hit]
 
 theorem get_forget (facts : Frame) (written : List Nat) (i : Nat) :
     (forget facts written).get? i = (facts.get? i).map (fun old => if i ∈ written then 0 else old) := by
