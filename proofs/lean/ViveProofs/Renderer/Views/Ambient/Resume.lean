@@ -29,7 +29,7 @@ open FrameOccupancy.Composition (Inputs)
 
 include typed cur site opened in
 theorem inputs : Inputs p.records q.decl (passed b s) :=
-  cur.typed.arguments typed (Group.concrete im) site opened (by simpa using b.adapter.selected)
+  cur.typed.arguments typed (Group.concrete im typed) site opened (by simpa using b.adapter.selected)
 
 variable {out : Effect} {ret : C.Scalar.Store}
 
@@ -49,7 +49,7 @@ theorem resume (post : Renderer.Floating.Hosted.Published (route b.adapter.leaf)
     rwa [a.same] at h
   have promise : Typed.PromisedExit q.decl (passed b s) out.ok out.slots := by
     simp [Typed.PromisedExit,Proc.withoutRefusal,native]
-  have act := cur.typed.foreign typed (Group.dispatch im) (Group.concrete im) site opened selected native promise spec
+  have act := cur.typed.foreign typed (Group.dispatch im typed) (Group.concrete im typed) site opened selected native promise spec
   have stage : Native.ViewC.Group.Staged p q.decl (passed b s) out.ok out.slots :=
     ⟨q,a.selected,rfl,by simp [native],init.arity,_,publish⟩
   have hist := cur.history.native site opened selected native stage

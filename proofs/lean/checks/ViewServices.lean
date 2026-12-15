@@ -238,8 +238,9 @@ pub fn mark dst start count
   let name := "write_then_refuse"
   let a ← IO.ofExcept <| ViveProofs.Renderer.Views.inspect (request false) raw name
   for (before,after) in [("a0.data[a1]","a0.data[a2]"),("return false;","return true;")] do
-    let u := { a.product.unit with definitions := [a.image.definition.text.replace before after] }
-    if (Native.ViewC.inspectUnit a.graph name a.header.wrapper.target u).isOk then throwError "accepted altered byte worker"
+    let definitions := a.product.unit.definitions.map (·.replace before after)
+    let u := {a.product.unit with definitions}
+    if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target u).isOk then throwError "accepted altered byte worker"
 
   -- Named fields commit the kind byte before the count can refuse.
   -- The native copy and portable stores must encode the same order.

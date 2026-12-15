@@ -76,7 +76,7 @@ include typed in
 theorem transfer (ins : f.proc.code[pc]? = some (.step op y n)) (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
     (good : atom op) (known : ∀ out, runOp policy s m op = .ok out → Follows b f.worker.vars m c y n (display mode out) (some ⟨f.worker.params.length,f.worker.vars⟩)) :
     Ordinary cur stack edits := by
-  obtain ⟨e,raw,act⟩ := activeStep (m := m) good typed (dispatch im) cur.typed ins
+  obtain ⟨e,raw,act⟩ := activeStep (m := m) good typed (dispatch im typed) cur.typed ins
   exact continuing cur stack edits fetch same act (cur.history.op ins raw) (.op ins raw) (Library.advance_step ins raw) (known e raw)
 
 abbrev AdvancesWith (_cur : Current im notes policy scope m f start pc s c loc mode)

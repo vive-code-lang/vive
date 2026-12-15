@@ -5,8 +5,8 @@ import ViveProofs.Renderer.Views.Comparison
 
 namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Native
-open C.Views (Vars Block Worker)
-variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots} {b : Block} {q : CheckedProc} {w : Worker}
+open C.Views (Vars Block)
+variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots} {b : Block}
 
 /-- Primitives with a typed Reference successor in both byte and object workers. -/
 def atom : Op → Bool
@@ -74,44 +74,5 @@ theorem follows (h : Storage vars.length m s c homes) [Named homes vars] (rule :
     cases op <;> try exact False.elim rule
     rw [rule.1]
     exact compareStep h rule.2.1 rule.2.2.1 rule.2.2.2 ran
-
-private theorem plain (rule : ViewC.operation vars y n op b) :
-    ∀ name sig args wins, op ≠ .call name sig args wins := by
-  rintro name sig args wins rfl
-  exact Bool.false_ne_true (atomic rule)
-
-theorem corresponding (fit : ViewC.Fits q w) (h : Storage w.vars.length m s c)
-    (ran : Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok next) :
-    match next with
-    | .stop (.returned ok slots) after => slots = s ∧ after = m ∧
-        C.Views.step w ⟨C.label pc,c,m.regions⟩ = .returned ok c m.regions
-    | .next f stack after => f.proc = q ∧ stack = [] ∧
-        ∃ d, C.Views.step w ⟨C.label pc,c,m.regions⟩ = .running ⟨C.label f.pc,d,after.regions⟩ ∧
-          Storage w.vars.length after f.slots d ∧ Effects w.vars c d m after
-    | .stop (.fault _) _ => False := by
-  cases site : q.code[pc]? with
-  | none => simp [Machine.advance,site] at ran
-  | some ins =>
-    obtain ⟨b,fetch,rule⟩ := fit.site site
-    cases ins with
-    | fault => cases b <;> contradiction
-    | jump dst =>
-      simp [Machine.advance,site,pure,Except.pure] at ran
-      cases ran
-      cases b <;> try contradiction
-      cases rule
-      exact ⟨rfl,rfl,c,by simp [C.Views.step,fetch,Block.eval],h,.refl⟩
-    | ret ok =>
-      simp [Machine.advance,site,pure,Except.pure] at ran
-      cases ran
-      cases b <;> try contradiction
-      cases rule
-      exact ⟨rfl,rfl,by simp [C.Views.step,fetch,Block.eval]⟩
-    | step op y n =>
-      rw [Machine.advance_primitive (f := ⟨q,pc,s⟩) site (plain rule)] at ran
-      obtain ⟨effect,raw,e⟩ := Result.bind_ok ran
-      cases e
-      obtain ⟨d,go,state,edits⟩ := follows h rule raw
-      exact ⟨rfl,rfl,d,by simp [C.Views.step,fetch,go],state,edits⟩
 
 end ViveProofs.Renderer.Views

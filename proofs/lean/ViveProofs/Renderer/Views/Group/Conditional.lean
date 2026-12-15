@@ -57,7 +57,7 @@ theorem selectConditional {get : C.Views.Program.Resolver} (typed : Core.Typing.
   simp only [advance,fetch]
   cases h <;> try contradiction
   case gate ready =>
-    obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im) cur.typed site cur.storage (operandExists projection) ready
+    obtain ⟨l,pick,taken⟩ := chooses typed (dispatch im typed) cur.typed site cur.storage (operandExists projection) ready
     exact ⟨l,taken,rfl,by simp only [pick,C.Views.Program.decideBranch]⟩
   case preheader ready =>
     obtain ⟨l,pick,taken⟩ := preheader typed cur ready
@@ -66,7 +66,7 @@ theorem selectConditional {get : C.Views.Program.Resolver} (typed : Core.Typing.
     cases same
     exact Renderer.Views.Ordinal.admitted typed cur ready r.separate (yes ▸ pick) r.parsed
   case capacity ready spec =>
-    obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im) cur.typed site
+    obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im typed) cur.typed site
     obtain ⟨_,a,rest⟩ := Result.bind_ok raw
     obtain ⟨_,b,_⟩ := Result.bind_ok rest
     obtain ⟨_,a'⟩ := operandExists projection a

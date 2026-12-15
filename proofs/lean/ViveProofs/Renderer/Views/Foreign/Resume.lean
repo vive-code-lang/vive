@@ -28,7 +28,7 @@ variable {values : C.Views.Slots} {reply : Output}
 
 include typed cur site opened in
 theorem inputs : Inputs p.records q.decl (passed b s) :=
-  cur.typed.arguments typed (Group.concrete im) site opened (by simpa using b.adapter.selected)
+  cur.typed.arguments typed (Group.concrete im typed) site opened (by simpa using b.adapter.selected)
 
 include typed cur stack bounds site opened in
 theorem resume (vals : Storage b.adapter.handler.params.length m (passed b s) values)
@@ -47,7 +47,7 @@ theorem resume (vals : Storage b.adapter.handler.params.length m (passed b s) va
   have lookup : p.procs.find? (·.decl.name == q.decl.name) = some q := by simpa using b.adapter.selected
   have promise : Typed.PromisedExit q.decl (passed b s) reply.words.ok (answer q (passed b s) reply.words) := by
     simp [Typed.PromisedExit,Proc.withoutRefusal,b.adapter.external]
-  have act := cur.typed.foreign typed (Group.dispatch im) (Group.concrete im) site opened lookup
+  have act := cur.typed.foreign typed (Group.dispatch im typed) (Group.concrete im typed) site opened lookup
     b.adapter.external promise (parameters b.adapter init give)
   have hist := cur.history.native site opened lookup b.adapter.external (staged (r := reply.words) b init.arity)
   have child : Storage b.adapter.endpoint.vars.length (edited m reply) (answer q (passed b s) reply.words) output := by

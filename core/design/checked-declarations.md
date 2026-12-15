@@ -803,6 +803,12 @@ open, the interval proof accounts for every call from the requested
 entry. If none can reach the comparison, the jump may name either
 original successor. The [worker check](../../proofs/lean/checks/ViewC.lean)
 uses the same loop with a fixed mode and a variable mode.
+A fixed comparison can leave a call without a C label. The selected
+graph needs [concrete procedure headers](../Vive/Core/Native/ViewC/Group/Image.lean).
+[Source typing](../Vive/Core/Reference/Typing/Code.lean) then resolves
+the calls, including those on the eliminated path. The reader still
+checks each retained label and its target. The example that selects
+binary32 or binary64 addition rejects a redirected call.
 
 A byte worker can use fixed-width casts such as `u8.from_bits`,
 `word(u32.max)` and a checked conversion from a signed integer to

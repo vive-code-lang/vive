@@ -35,7 +35,7 @@ theorem refusal {target : Endpoint p} (b : Bridge f target site xs ws y n)
   | cons w ws =>
     have edge : site.refusal ∈ (C.Views.Block.call site).targets := by simp [C.Views.Block.targets]
     let state : Current im notes policy scope m f start n s c site.refusal :=
-      ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,b.refused,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,
+      ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,b.refused,cur.typed.preflight typed (dispatch im typed) ins no,.windowRefused cur.history ins no,
         Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.ordinals.more cur.live fetch edge rfl (fun _ _ => rfl) (.windowRefused ins),cur.retain fetch edge rfl⟩
     refine ⟨_,_,?_,?_,.next state stack edits⟩
     · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
@@ -54,7 +54,7 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   rcases preflight b cur.storage ready with ⟨reject,no⟩ | ⟨accept,valid,parents,got⟩
   · exact refusal typed b ins fetch cur stack edits reject no
   · simp only [representedBy] at got
-    have inputs := cur.typed.arguments typed (concrete im) ins got (source g)
+    have inputs := cur.typed.arguments typed (concrete im typed) ins got (source g)
     obtain ⟨args,given,st,access_⟩ := gather b cur.pins inputs ready valid cur.storage
     obtain ⟨h,belongs,pick,form,test_⟩ := choice im member b.direct inputs st
     let target := C.Views.inherit args ++ Array.replicate h.worker.locals.length none
@@ -103,7 +103,7 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     (point : h.proc.code[ret]? = some (.ret ok)) (edits : Confined scope initial m) :
     ∃ src, Machine.advance p policy ⟨h.proc,ret,out⟩ (parked b pc s parents :: ks) m = .ok src ∧
       Related im notes policy scope initial src (C.Views.Program.leave ok dest m.regions (saved b c :: ls)) := by
-  have full := before.typed.call typed (dispatch im) (concrete im) ins opened (source g) (localBody g)
+  have full := before.typed.call typed (dispatch im typed) (concrete im typed) ins opened (source g) (localBody g)
     (by unfold Typed.Literals; intros; trivial)
   have typed_ := cur.typed
   have path := cur.history

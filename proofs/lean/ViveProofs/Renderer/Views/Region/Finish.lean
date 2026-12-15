@@ -51,7 +51,7 @@ theorem resume {result : Machine.Stop} {answer : Completion}
     have ⟨yes,eq⟩ := Machine.Stop.returned.inj seen
     subst ok
     have existing : Position p root notes policy f.proc origin 0 (entrySlots f.proc args) := ⟨cur.typed,cur.history⟩
-    obtain ⟨pc,ret,tracked⟩ := returned t typed (Group.dispatch im) (Group.concrete im) existing ran
+    obtain ⟨pc,ret,tracked⟩ := returned t typed (Group.dispatch im typed) (Group.concrete im typed) existing ran
     have arity : f.proc.decl.args.length = f.worker.params.length := f.endpoint.arity
     rw [arity] at eq
     have edit := reply.edits.weaken cur.permits

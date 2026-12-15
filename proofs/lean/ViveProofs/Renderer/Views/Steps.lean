@@ -9,8 +9,6 @@ open C.Views (Vars Block)
 open Workers (WordVal word_cast)
 variable {vars : Vars} {m : Memory} {s : Slots} {c : C.Views.Slots}
 
-def PossiblyWritten (m after : Memory) := Interleaving.Confined (fun _ _ => True) m after
-
 def Follows (b : Block) (vars : Vars) (m : Memory) (c : C.Views.Slots) (yes no : Nat) (effect : Effect) (homes : Locations := none) :=
   ∃ out, b.eval vars c m.regions =
     some (.running ⟨C.label (if effect.ok then yes else no),out,effect.mem.regions⟩) ∧

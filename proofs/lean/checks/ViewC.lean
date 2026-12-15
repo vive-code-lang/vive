@@ -110,6 +110,27 @@ run_cmd do
     throwError "accepted a changed predicate scan"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "fn narrow(x:word):word
+  a := f32.from_bits(x)?
+  y := a + a
+  return y.bits
+fn wide(x:word):word
+  a := f64.from_bits(x)
+  y := a + a
+  return y.bits
+fn twice(x mode:word):word
+  if mode == 4 return narrow(x)?
+  return wide(x)?
+pub fn head(src:bytes):word => twice(src.u32le[@0],4)?")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "head")
+  let req : Request := {symbol := "vive_bytes", options := {optimizer := {contexts := false}}}
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect req graph "head" src)
+  for (before,after) in [("L0: goto L1;", "L0: goto L3;"), ("if (vv_rt_p_2(", "if (vv_rt_p_3(")] do
+    let definitions := a.product.unit.definitions.map (·.replace before after)
+    if (Native.ViewC.Group.readGroup a.graph "head" a.header.wrapper.target {a.product.unit with definitions}).isOk then
+      throwError "accepted a different floating call at {before}"
+
+run_cmd
   -- The copied loop captures the XOR once and increments its
   -- private byte address. A short final field still refuses.
   let input ← IO.ofExcept (Vive.Compiler.fromSource "pub proc lanes in slots:mutbytes base:word planes:word seed:word ok = err =
@@ -462,7 +483,10 @@ pub fn both(frame:bytes, tail:word) -> value:word
   for root in ["head","route","marker","both"] do
     let (graph,_) ← IO.ofExcept (input.prepareRoots root)
     let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph root (origin := input))
-    if (checked.graph.findProc? "last").isSome != (root != "head") then
+    -- The proof may compare directly to a source graph containing
+    -- eliminated callees. Check the workers selected from the actual C.
+    let emitted := checked.image.all.any (fun f => f.proc.decl.name == "last")
+    if emitted != (root != "head") then
       throwError "incorrect specialization of public byte selector in {root}"
 
 run_cmd

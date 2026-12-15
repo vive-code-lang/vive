@@ -122,7 +122,7 @@ theorem primitiveStep (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fet
     obtain ⟨l,ran,mark⟩ := Targets.running src
     have live := nextLabel fetch ran mark
     have next : Current im notes policy scope m f start k s c l mode :=
-      ⟨cur.member,continueAt cur.gates fetch ran,cur.received,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,
+      ⟨cur.member,continueAt cur.gates fetch ran,cur.received,live,cur.typed.jump typed (dispatch im typed) site,.jump cur.history site,
         Loans.stay fetch (Block.successor ran).1 cur.pins,cur.normalized,cur.storage,cur.permits,
         cur.stepOrdinal fetch ran (.jump site),cur.written fetch ran⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
@@ -197,7 +197,7 @@ private theorem load (site : f.proc.code[pc]? = some (.step (.byteLoad dst src i
     (h : permittedRead cfg.read f plan pc loc dst src i l y n original mode.isSome) : OrdinaryWith cur stack edits := by
   let pick := cfg.read f.proc.decl.name pc
   let op := Op.byteLoad dst src i l
-  have step_ (mem : Memory) := activeStep (m := mem) (op := op) rfl typed (dispatch im) cur.typed site
+  have step_ (mem : Memory) := activeStep (m := mem) (op := op) rfl typed (dispatch im typed) cur.typed site
   obtain ⟨e,raw,_⟩ := step_ m
   obtain ⟨alt,explain⟩ := ViveProofs.Optimization.BitDemand.explain raw pick (by
     intro v read

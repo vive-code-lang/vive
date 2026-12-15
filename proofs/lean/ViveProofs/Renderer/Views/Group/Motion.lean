@@ -36,7 +36,7 @@ theorem cached (site : f.proc.code[pc]? = some (.step op y n))
     (fetch : f.worker.fetch loc = some (.calculation (.saved x)))
     (spec : ViewC.Motion.Source mode.isSome f.proc pc f.motion.plan loc f.worker.vars (.step op y n) x) :
     Ordinary cur stack edits := by
-  obtain ⟨eff,raw,act⟩ := activeStep (m:=m) (scalarAtom spec.effect) typed (dispatch im) cur.typed site
+  obtain ⟨eff,raw,act⟩ := activeStep (m:=m) (scalarAtom spec.effect) typed (dispatch im typed) cur.typed site
   let used := ViewC.Motion.Tracked f.motion.plan x
   obtain ⟨⟨out,eval,st,edit⟩,exact_⟩ :
       Follows (ViewC.Motion.assignment x spec.value) f.worker.vars m c y n (display mode eff)

@@ -42,7 +42,7 @@ theorem guardedStore (typed : Core.Typing.WellTyped p root notes)
     (good : atom op) (verified : ∀ out, runOp policy s m op = .ok out → GuardResult f.worker.vars s m c i g out) :
     ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧
       Related im notes policy scope initial next (calculate (.guarded g) f.worker ⟨loc,c,m.regions⟩ ls) := by
-  obtain ⟨_,ran,act⟩ := activeStep (m:=m) good typed (dispatch im) cur.typed site
+  obtain ⟨_,ran,act⟩ := activeStep (m:=m) good typed (dispatch im typed) cur.typed site
   cases verified _ ran with
   | refuse step_ =>
     have edge : g.refusal ∈ (C.Views.Block.calculation (.guarded g)).targets := .tail _ (.head _)

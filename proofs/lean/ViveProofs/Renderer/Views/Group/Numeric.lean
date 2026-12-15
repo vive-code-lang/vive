@@ -22,7 +22,7 @@ theorem numerical (typed : Core.Typing.WellTyped p root notes)
     (edits : Confined scope initial m) (site : f.proc.code[pc]? = some (.step (.scalar d op) y n))
     (fetch : f.worker.fetch loc = some b) (spec : ViewC.Numeric.site f.worker loc d op y n) :
     Ordinary cur stack edits := by
-  obtain ⟨eff,raw,act⟩ := activeStep (m:=m) (op:=.scalar d op) rfl typed (dispatch im) cur.typed site
+  obtain ⟨eff,raw,act⟩ := activeStep (m:=m) (op:=.scalar d op) rfl typed (dispatch im typed) cur.typed site
   unfold ViewC.Numeric.site ViewC.Numeric.form? at spec
   rw [fetch] at spec
   simp only [Option.some_bind] at spec

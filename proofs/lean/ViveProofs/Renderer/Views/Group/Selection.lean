@@ -36,7 +36,7 @@ variable {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body c
 private theorem operands (typed : Core.Typing.WellTyped p root notes) (cur : Current im notes policy scope m f start pc s cs loc mode)
     (site : f.proc.code[pc]? = some (.step (.cmp cmp (.reg i) j) y n)) :
     ∃ x z, readArg s (.reg i) = .ok x ∧ readArg s j = .ok z := by
-  obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im) cur.typed site
+  obtain ⟨_,raw,_⟩ := activeStep (m:=m) (op:=.cmp _ _ _) rfl typed (dispatch im typed) cur.typed site
   obtain ⟨_,a,rest⟩ := Result.bind_ok raw
   obtain ⟨_,b,_⟩ := Result.bind_ok rest
   exact ⟨_,_,a,b⟩

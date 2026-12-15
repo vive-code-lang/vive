@@ -8,29 +8,7 @@ import Vive.Core.Reference.Library.Execution
     Reference successor on every reached input. -/
 namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Native
-open C.Views (Worker)
-variable {q : CheckedProc} {w : Worker}
-
-private theorem atomAt {pc : Nat} (fit : ViewC.Fits q w) (site : q.code[pc]? = some (.step op y n)) : atom op := by
-  obtain ⟨_,_,rule⟩ := fit.site site
-  exact atomic rule
-
-private theorem single (im : ViewC.Image p root sym unit) (here : Vive.Core.Typing.Reached p root notes q pc) :
-    q = im.proc := by
-  induction here with
-  | enter found => exact Option.some.inj (found.symm.trans im.found)
-  | next _ _ _ ih => exact ih
-  | callback _ site _ _ _ _ ih | call _ site _ _ ih =>
-    rw [ih] at site
-    have := atomAt im.fits site
-    contradiction
-
-theorem dispatch (im : ViewC.Image p root sym unit) : Typed.Dispatch p root notes := by
-  constructor
-  intro q pc nm ts ids ws y n callee reach site
-  rw [single im reach.reached] at site
-  have := atomAt im.fits site
-  contradiction
+variable {q : CheckedProc}
 
 open Vive.Core.Typing Reference.FrameOccupancy.Composition Reference.Typed
 
@@ -74,27 +52,5 @@ theorem activeStep (good : atom op) (typed : WellTyped p root notes) (control : 
   have st := here.physical.retire op
   obtain ⟨out,ran⟩ := (st.forget.facts (args := #[])).runs (policy := policy) (mem := m) (ready good sig types reads)
   exact ⟨out,ran,here.op typed control site ran (preserve good st types reads ran)⟩
-
-theorem progress (fit : ViewC.Fits q w) (typed : WellTyped p root notes) (control : Dispatch p root notes)
-    (here : Active p root notes policy q start pc s) :
-    ∃ next, Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok next ∧ match next with
-      | .stop (.returned ok slots) _ => Parameters p.records q.decl (q.decl.liveOnExit ok) slots
-      | .next f .. => Active p root notes policy q start f.pc f.slots
-      | .stop (.fault _) _ => False := by
-  have claim := here.position.reached
-  obtain ⟨_,_,ins,site,_,_,_⟩ := Typed.site typed claim
-  cases ins with
-  | fault =>
-    obtain ⟨b,_,rule⟩ := fit.site site
-    cases b <;> contradiction
-  | ret ok =>
-    refine ⟨.stop (.returned ok s) m,?_,here.outputs typed site⟩
-    simp [Machine.advance,site,pure,Except.pure]
-  | jump dst =>
-    refine ⟨.next ⟨q,dst,s⟩ [] m,?_,here.jump typed control site⟩
-    simp [Machine.advance,site,pure,Except.pure]
-  | step op y n =>
-    obtain ⟨_,ran,next⟩ := activeStep (atomAt fit site) typed control here site
-    exact ⟨_,Reference.Library.advance_step site ran,next⟩
 
 end ViveProofs.Renderer.Views

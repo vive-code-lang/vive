@@ -136,6 +136,11 @@ private def procedure (read : ProviderReader rule) (cfg : Fields p root) (callee
       exact ⟨i,hit,.inl (.projected cert)⟩⟩
   Certification.all (point read cfg callees f plan) (locations f)
 
+/-- Concrete headers also resolve source calls on paths that the native
+    worker eliminates. Check each retained call at its actual C label. -/
+def concreteHeaders (p : Checked) :=
+  p.procs.all fun q => q.decl.params.isEmpty && (!q.decl.isMethod || q.decl.nativeLeaf.isSome)
+
 structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) (cfg : Fields p name := .entire)
     (rule : ExternalRule p unit.definitions := disabled) where
   all : List (Member p unit.definitions)
@@ -148,6 +153,7 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   aliases : ∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker
   separation : Transfers.Separation.Certificate p name (copyPairs all)
   helpers : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers
+  headers : concreteHeaders p
   proofs : ∀ f ∈ all, ∀ loc ∈ locations f, PointWith rule cfg all f loc
 
 def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
@@ -161,7 +167,9 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
     if links : C.Views.Wide top.worker.params ∧ (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
         (∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers) then
       let separation ← Transfers.Separation.inspect p name (copyPairs all)
-      return ⟨all,top,known,congrArg Prod.fst key,congrArg Prod.snd key,links.1,choices.down,links.2.1,separation,links.2.2,rules.down⟩
+      if headers : concreteHeaders p then
+        return ⟨all,top,known,congrArg Prod.fst key,congrArg Prod.snd key,links.1,choices.down,links.2.1,separation,links.2.2,headers,rules.down⟩
+      throw "byte worker graph requires concrete headers"
     throw "missing or unproved C word helper"
 
 structure Handlers (read : String → Option α) (texts : List String) where
@@ -205,36 +213,9 @@ theorem Image.siteWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? 
     Landing cfg im.all f pc ins loc ∨ Provided rule f loc ins := by
   exact im.body mem site (attached site live)
 
-theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
-    (∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b) ∨
-      (∃ loc, Provided rule f loc (.step (.call target ts xs ws) y n)) := by
-  have someRule {l} (h : At cfg im.all f pc (.step (.call target ts xs ws) y n) l) :
-      ∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b := by
-    obtain ⟨b,_,_,rule⟩ := h
-    cases rule with | regular _ h => exact ⟨_,_,h⟩
-  let op : Instr := .step (.call target ts xs ws) y n
-  obtain ⟨loc,step⟩ : ∃ loc, Landing cfg im.all f pc op loc ∨ Provided rule f loc op := by
-    cases names : C.Views.Control.labels (C.Views.Control.copies f.worker) pc with
-    | nil => exact ⟨_,im.body mem site (located site (.inl ⟨by simp [needed,site,names],rfl⟩))⟩
-    | cons l _ => exact ⟨l,im.body mem site (located site (.inr (by simp [names])))⟩
-  rcases step with ordinary | given
-  · left
-    cases ordinary with
-    | projected c => have bad := c.width site; cases bad
-    | dispatch run =>
-      cases run with
-      | direct h | prepared _ _ _ h | marked _ _ _ h => exact someRule h
-      | opening _ _ _ _ h _ | choose _ _ _ _ _ h _ => exact someRule h
-  · exact .inr ⟨loc,given⟩
-
 theorem Image.site (im : Image p name symbol unit cfg) {pc : Nat} (mem : f ∈ im.all)
     (site : f.proc.code[pc]? = some ins) (live : C.Views.Control.Attached f.worker loc pc) :
     Landing cfg im.all f pc ins loc :=
   (im.siteWith mem site live).resolve_right Provided.impossible
-
-theorem Image.call (im : Image p name symbol unit cfg) {pc : Nat} (mem : f ∈ im.all)
-    (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
-    ∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b :=
-  (im.callWith mem site).resolve_right (fun ⟨_,h⟩ => h.impossible)
 
 end Vive.Core.Native.ViewC.Group

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Step
-import ViveProofs.Renderer.Views.Typed
 
 /-! The entire worker group matches the selected machine in lockstep.
     A completed invocation publishes every required slot, and its
@@ -21,8 +20,13 @@ private theorem fromSource_next (step : ViveProofs.Optimization.BitDemand.advanc
   rw [fromSource,ViveProofs.Optimization.BitDemand.exec,step]
   cases next <;> rfl
 
-abbrev Outcome (p : Checked) (q : CheckedProc) (w : C.Views.Worker) :=
-  OutcomeFor (Projection.Published w) p q
+def Outcome (p : Checked) (q : CheckedProc) (w : C.Views.Worker) (m : Memory) (rights : Interleaving.Addresses)
+    (ran : Result (Machine.Stop × Memory)) : C.Views.Status → Prop
+  | .undefined => False
+  | .running _ => ran = .error "value execution exhausted its instruction fuel"
+  | .returned ok values heap => ∃ slots after, ran = .ok (.returned ok slots,after) ∧
+      Typed.Parameters p.records q.decl (q.decl.liveOnExit ok) slots ∧
+      heap = after.regions ∧ Projection.Published w after slots values ∧ Interleaving.Confined rights m after
 
 private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : Related im notes policy scope initial src tgt) (fuel : Nat) :
     Outcome p im.proc im.definition.worker initial scope (fromSource cfg policy fuel src)

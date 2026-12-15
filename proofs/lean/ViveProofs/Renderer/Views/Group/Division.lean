@@ -103,7 +103,7 @@ theorem division {words : ScalarC.Workers.Bounds f.proc} (typed : Core.Typing.We
     (fetch : f.worker.fetch loc = some (.calculation (.division t))) (spec : Divides words pc mode.isSome f.worker q r x y yes no t) :
     ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧
       Related im notes policy scope initial next (calculate (.division t) f.worker ⟨loc,c,m.regions⟩ ls) := by
-  obtain ⟨_,raw,act⟩ := activeStep (m:=m) (op := .divmod _ _ _ _) rfl typed (dispatch im) cur.typed site
+  obtain ⟨_,raw,act⟩ := activeStep (m:=m) (op := .divmod _ _ _ _) rfl typed (dispatch im typed) cur.typed site
   obtain ⟨a,left,tail⟩ := Result.bind_ok raw
   obtain ⟨b,right,_⟩ := Result.bind_ok tail
   obtain ⟨width,l,v,quot,rem,then_,else_⟩ := spec

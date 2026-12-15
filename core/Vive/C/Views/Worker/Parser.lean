@@ -212,12 +212,4 @@ def contents (vars : Vars) (ts : Tokens) : Option (Scalar.Parser.Contents Block 
 def worker (text : String) : Option Worker := Scalar.Parser.readFunction declarations contents text Packed.tokens
 end Parser
 
-abbrev Definition := Scalar.Worker.DefinitionWith Parser.worker
-def locate := Scalar.Worker.locateWith Parser.worker
-
-def runWorker (text : String) (fuel : Nat) (args : Slots) (heap : Heap) : Status :=
-  match Parser.worker text with
-  | none => .undefined
-  | some w => run w fuel (initial w args heap)
-
 end Vive.C.Views

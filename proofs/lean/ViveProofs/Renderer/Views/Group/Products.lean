@@ -63,12 +63,12 @@ theorem multiplication (typed : Core.Typing.WellTyped p root notes)
     (fetch : f.worker.fetch loc = some (.product t)) (spec : Produces f.worker x y pair t) :
     ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧
       Related im notes policy scope initial next (first t f.worker ⟨loc,c,m.regions⟩ ls) := by
-  obtain ⟨_,raw,act₁⟩ := activeStep (m:=m) (op := .bin _ _ _ _) rfl typed (dispatch im) cur.typed site
+  obtain ⟨_,raw,act₁⟩ := activeStep (m:=m) (op := .bin _ _ _ _) rfl typed (dispatch im typed) cur.typed site
   obtain ⟨a,left,tail⟩ := Result.bind_ok raw
   obtain ⟨b,right,_⟩ := Result.bind_ok tail
   obtain ⟨_,_,_,_,_,at_,one,two,_⟩ := Product.operations (m := m) (policy := policy) match_ left right
   cases Except.ok.inj (one.symm.trans raw)
-  obtain ⟨_,ran,act⟩ := activeStep (m:=m) (op := .bin _ _ _ _) rfl typed (dispatch im) act₁ at_
+  obtain ⟨_,ran,act⟩ := activeStep (m:=m) (op := .bin _ _ _ _) rfl typed (dispatch im typed) act₁ at_
   cases Except.ok.inj (two.symm.trans ran)
   obtain ⟨l,r,hi,lo,live⟩ := spec
   have fields := captures (t := t) (cur.storage.arg left l) (cur.storage.arg right r)

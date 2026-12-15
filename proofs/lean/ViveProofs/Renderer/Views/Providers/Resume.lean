@@ -22,7 +22,7 @@ variable {q : CheckedProc} {xs : List Nat} {y z : Nat} (b : Binding reg u.declar
 
 include typed cur hit in
 theorem inputs : Frame b s :=
-  cur.typed.arguments typed (Group.concrete im) hit (prepare_empty ..) (by simpa using b.adapter.selected)
+  cur.typed.arguments typed (Group.concrete im typed) hit (prepare_empty ..) (by simpa using b.adapter.selected)
 
 private theorem staged (given : Frame b s) :
     Native.ViewC.Group.Staged p b.adapter.proc.decl (gatherArgs s xs) reply.ok (result b s reply) := by
@@ -41,7 +41,7 @@ theorem resume (writes : Writes (profile b) reply) :
   have lookup : p.procs.find? (·.decl.name == q.decl.name) = some b.adapter.proc := by simpa using b.adapter.selected
   have promise : Typed.PromisedExit b.adapter.proc.decl (gatherArgs s xs) reply.ok (result b s reply) := by
     simp [Typed.PromisedExit,Proc.withoutRefusal,b.adapter.external]
-  have act := cur.typed.foreign typed (Group.dispatch im) (Group.concrete im) hit (prepare_empty ..) lookup
+  have act := cur.typed.foreign typed (Group.dispatch im typed) (Group.concrete im typed) hit (prepare_empty ..) lookup
     b.adapter.external promise (parameters b out)
   have hist := cur.history.native hit (prepare_empty ..) lookup b.adapter.external (staged (reply := reply) b args)
   have edge : b.site.toInvocation.exit reply.ok ∈ (C.Views.Block.call b.site).targets := by
