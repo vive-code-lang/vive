@@ -4,6 +4,10 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 495 / contract 507 — Private loans in package requirements
+
+[S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001) includes loans needed while checking an input to an unreachable call. Inspect `bodyConditionalReads` before accepting a changed package pin. When every condition in `ifChecked` applies, the type argument at `withoutDestinations` must contain no destination arena. An empty condition list means the check is private to the body.
+
 ## Draft 494 / contract 506 — Numeric loans and literal table proofs
 
 For VC-005 and VC-007, an `integer` or `float` bound supplies `forget`. A [choice of loans](../../surface/spec/SPEC.md#match-values) can hold a computed number through its last read. In a fixed array or product, `..0` initializes a float with positive zero at the selected precision. An integer domain must admit zero.
@@ -11282,3 +11286,5 @@ Interface review at `02891836958ab370ac685457f7daeb719ee1fe1c`: Reviewed generat
 Interface review at `f188738c1e9f81e96dd31ac43dd655fc62e5cd8b`: Reviewed generic numeric loans and initialization, literal table identity, live values after copies, the stable slice scan and public word adapters.
 
 Interface review at `472154901eed68ad1a619369b2cda11fcbf3649d`: Reviewed the vector fill, B-tree rebuild and stable scan witnesses, ordered append, overlapping copies and direct external adapters.
+
+Interface review at `43fc928e94e52d3bba12d37a1080a823291d0cf7`: Reviewed private loans from input checks, fixed column substitutions, native fixed views, widening and indexed loans, and the migration of refusal labels.

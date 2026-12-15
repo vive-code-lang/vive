@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "472154901eed68ad1a619369b2cda11fcbf3649d",
+  "reviewed_commit": "43fc928e94e52d3bba12d37a1080a823291d0cf7",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed the vector fill, B-tree rebuild and stable scan witnesses, ordered append, overlapping copies and direct external adapters.",
+  "review_reason": "Reviewed private loans from input checks, fixed column substitutions, native fixed views, widening and indexed loans, and the migration of refusal labels.",
   "paths": [
     ".github/workflows/wheels.yml",
     "Makefile",
