@@ -1228,6 +1228,28 @@ def packed_family(path, draft, vive):
     assert main(args, draft=draft, vive=vive) == 0
     assert run(vive, "run", path, "--entry", "main")["result"] == 0x0302 + 0x0203
 
+    mixed = """type Half = bytes<u16le>
+fragment Grab total dest
+  total += dest
+fragment Put total dest
+  dest = total
+fragment Dispatch op total data layout idx
+  expand op total data.layout[idx]
+
+pub fn edit_both(edit data:mutbytes,i:word):word
+  sum := 0
+  expand Dispatch Grab sum data u16le i
+  expand Dispatch Put sum data Half i
+  return sum
+"""
+    path.write_text(mixed)
+    assert main(args, draft=draft, vive=vive) == 1
+    assert path.read_text() == mixed
+    path.write_text(mixed.replace("Dispatch Grab sum data u16le i", "Grab sum data.u16le[i]"))
+    assert main(args, draft=draft, vive=vive) == 0
+    result = run(vive, "run", path, "--entry", "edit_both", "--inputs", "hex:01234567", "1")
+    assert result["result"] == 0x4523 and result["mutableBytes"] == [[1, 0x23, 0x23, 0x45]]
+
 
 def captured_type(path, draft, vive):
     fields = """type T = u16

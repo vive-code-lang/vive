@@ -20,6 +20,12 @@ cp tests/migration/packed.vive491 "$work/input.vive"
 
 Expect `"status":"ok"` and `"result":3082`. The draft used bytes for a built-in packed selector and cells for a named layout. The new brackets count cells by default. The patch marks the byte offset in `data.u16le[@1]` and keeps `data.Half[1]` in cells, even though both expressions pass through the same two fragments.
 
+If one fragment index counts bytes in one expansion and cells in another,
+the command leaves the files untouched. Give each call its own indexed
+argument. For example, pass `data.u16le[i]` to the reader and
+`data.Half[i]` to the writer in the draft. Migration can then mark just
+the reader’s index with `@`.
+
 ## Upgrade your program
 
 1. Save the draft sources. Run your own draft tests and record the public signatures and results that callers rely on.

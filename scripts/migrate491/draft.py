@@ -375,6 +375,8 @@ class Draft(Source):
                                       "catalog_read", "cast_read", "type_part", "all_fields", "cell_integer",
                                       "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding"):
                     payload = (filename, line), payload
+                if name == "byte_index":
+                    payload = (filename, line, column), payload
                 if name == "numbers":
                     ty, (reason, (end, rows)) = payload
                     last = (self.locate(end[0]), *end[1]) if end else None

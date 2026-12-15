@@ -42,30 +42,32 @@ def subscripts(src, inside):
 
 
 def rewrite(src):
-    events = {(site, *mode) for site, mode in src.trace("byte_index")}
+    events = {(site, origin, *mode) for site, (origin, mode) in src.trace("byte_index")}
     # Place declarations and frame operands locate the expression inside
     # the brackets. Ordinary loads and stores locate the opening bracket.
-    inside = {site for site, _, _, inner in events if inner}
+    inside = {site for site, _, _, _, inner in events if inner}
     enclosing, explicit, possible = subscripts(src, inside)
 
     modes = defaultdict(set)
-    for site, kind, byte, inner in sorted(events):
+    for site, origin, kind, byte, inner in sorted(events):
         opening = enclosing.get(site) if inner else site
         if opening is None or src.text[opening:opening + 1] != "[":
             if byte:
                 src.review(site, "locate the generated packed byte offset and mark it with @")
             continue
-        modes[opening].add((kind, byte))
+        modes[opening].add((origin, kind, byte))
 
     for opening in sorted(possible - modes.keys()):
         src.review(opening, "the draft did not resolve this index. Include a caller that expands it "
                    "or check whether it needs a byte offset [@i]")
 
     for opening, uses in modes.items():
-        # A compound store generates a read at its computed byte offset.
-        # The store retains the unit of the authored index.
-        units = {byte for kind, byte in uses if kind == "write"} or {byte for _, byte in uses}
+        # A compound store generates a byte read at the same expanded
+        # coordinate. A read in another expansion has its own unit.
+        writes = {origin for origin, kind, _ in uses if kind == "write"}
+        units = {byte for origin, kind, byte in uses if kind != "read" or origin not in writes}
         if len(units) != 1:
-            src.review(opening, "this index counts bytes in some expansions and cells in others")
+            src.review(opening, "this index counts bytes in some expansions and cells in others. "
+                       "Pass each indexed expression as a separate argument")
         elif True in units and opening not in explicit:
             src.replace(opening, opening + 1, "[@")
