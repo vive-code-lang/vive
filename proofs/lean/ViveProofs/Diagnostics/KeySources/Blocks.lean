@@ -41,12 +41,12 @@ private theorem installed (name : String) (blocks : List Block) (s : State) :
     simp only [Array.length_toList,List.length_append,rows,List.length_map,List.length_zipIdx] at size
     rw [List.foldl_cons,ih,before,size,List.flatMap_cons,appended,List.append_assoc]
 
-theorem assembled (name origin args locals returns) (blocks : List Block) :
-    (Keys.fromBlocks name origin args locals returns blocks).body.toList = rows name 0 (blocks.flatMap Prod.snd) := by
+theorem assembled (name origin kind ty dstName locals) (blocks : List Block) :
+    (Keys.fromBlocks name origin kind ty dstName locals blocks).body.toList = rows name 0 (blocks.flatMap Prod.snd) := by
   simp only [Keys.fromBlocks,Id.run,pure_bind,List.forIn_pure_yield_eq_foldl]
   exact installed name blocks ⟨#[],[]⟩
 
-theorem atPC {i : Nat} (hit : (Keys.fromBlocks name origin args locals returns blocks).body[i]? = some line) :
+theorem atPC {i : Nat} (hit : (Keys.fromBlocks name origin kind ty dstName locals blocks).body[i]? = some line) :
     ∃ words, (blocks.flatMap Prod.snd)[i]? = some words ∧ line = issue name i words := by
   rw [←Array.getElem?_toList,assembled,rows,List.getElem?_map] at hit
   obtain ⟨⟨words,pos⟩,read,rfl⟩ := Option.map_eq_some'.mp hit

@@ -14,22 +14,23 @@ open Vive.Core Vive.Core.Typing KeyLower Check.Homes Result
 
 private def Header (d : Proc) := d.params = [] ∧ Clean d
 
-private theorem blocks (args : Free xs) (locals : Free ys) :
-    Header (Keys.fromBlocks name src xs ys outs parts_) := ⟨rfl,args,locals⟩
-
 private theorem every {xs : List Slot} (ok : xs.all (·.placeHome.isNone)) : Free xs := by
   simpa only [Free,List.all_eq_true,Option.isNone_iff_eq_none] using ok
 
+private theorem blocks (locals : Free ys) :
+    Header (Keys.fromBlocks name src kind ty dstName ys parts_) := by
+  cases kind <;> exact ⟨rfl,every rfl,locals⟩
+
 private theorem integer (k t name) : Header (Keys.integerTraversal k t name) := by
   unfold Keys.integerTraversal
-  cases (t == Ty.word) <;> cases k <;> exact blocks (every rfl) (every rfl)
+  cases (t == Ty.word) <;> cases k <;> exact blocks (every rfl)
 
 theorem keyHeader (h : Keys.generate rs wanted name = .ok out) (d) (mem : d ∈ out) : d.params = [] ∧ Clean d := by
   obtain ⟨_,_,made⟩ := (ViveProofs.Diagnostics.KeySources.generated h).member mem
   cases made with
-  | pipeline => exact blocks (every rfl) (every rfl)
+  | pipeline => exact blocks (every rfl)
   | integer => exact integer ..
-  | owner k | owned k | record k => cases k <;> exact blocks (every rfl) (every rfl)
+  | owner k | owned k | record k => cases k <;> exact blocks (every rfl)
 
 theorem built_headers (made : ConcreteImage.build p name all wanted = .ok image) : Headers image.program := by
   obtain ⟨_,source,each⟩ := ConcreteImage.headers made

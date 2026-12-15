@@ -35,7 +35,7 @@ private theorem copied (src : CheckedForms p) (run : KeyLower.clone (.build p na
   obtain ⟨d,m,_,kind,leaf⟩ := clone run
   unfold Separate;rw [kind,leaf];exact src d m
 
-private theorem block : Separate (Keys.fromBlocks name src args locals outs parts_) := fun _ => rfl
+private theorem block : Separate (Keys.fromBlocks name src kind ty dstName locals parts_) := fun _ => rfl
 
 private theorem separate_keys (h : Keys.generate rs wanted name = .ok out) : ∀ d ∈ out, Separate d := by
   intro d mem

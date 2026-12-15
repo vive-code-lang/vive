@@ -10,9 +10,18 @@ private abbrev Block := String × List (List String)
 private def slot (name : String) (ty : Ty) (live := false) : Slot :=
   { name, ty, live }
 
-/-- Emit the labeled blocks of a synthesized key traversal. -/
-def fromBlocks (name origin : String) (args locals : List Slot)
-    (returns : List String) (blocks : List Block) : Proc := Id.run do
+private def inputs : Kind → List String
+  | .hash | .hashRef | .foldRef => ["key"]
+  | _ => ["left","right"]
+
+private def byValue (k : Kind) := k matches .hash | .equal | .compare
+
+/-- Every key worker retains its inputs and any scalar result on both exits. -/
+def fromBlocks (name origin : String) (kind : Kind) (ty : Ty) (result : String)
+    (locals : List Slot) (blocks : List Block) : Proc := Id.run do
+  let operand := if byValue kind then ty else .ref ty
+  let args := (inputs kind).map (slot · operand true) ++ if kind == .equal then [] else [slot result .word true]
+  let returns := args.map (·.name)
   let mut body : Array Line := #[]
   let mut labels := []
   for (label, lines) in blocks do
@@ -30,16 +39,14 @@ private def call (callee : String) (args : List String) (failure : String) : Lis
 def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   let hashing := kind == .hash
   let testing := kind == .equal
-  let operands := if hashing then ["key"] else ["left","right"]
+  let operands := inputs kind
   let views := operands.map (· ++ "Ref")
   let result := if hashing then "state" else "order"
-  let output := slot result .word (!testing)
-  let args := operands.map (slot · ty true) ++ (if testing then [] else [output])
-  let locals := views.map (slot · (.ref ty)) ++ (if testing then [output] else [])
+  let locals := views.map (slot · (.ref ty)) ++ (if testing then [slot result .word] else [])
   let borrow := (views.zip operands).map fun (dst,src) => ["ref.local",dst,src]
   let body := borrow ++ (if testing then [["set",result,"1"]] else []) ++
     [call (name read ty) (views ++ [result]) "refused"] ++ (if testing then [["eq",result,"1","else","refused"]] else [])
-  fromBlocks (name kind ty) "" args locals (args.map (·.name))
+  fromBlocks (name kind ty) "" kind ty result locals
     [("entry",body ++ [["return","ok"]]), ("refused",[["return","err"]])]
 
 private def seed := "14695981039346656037"
@@ -52,8 +59,7 @@ private def finish : List (List String) :=
   shift "30" ++ mul "13787848793156543929" ++ shift "27" ++ mul "10723151780598845931" ++ shift "31"
 
 def pipeline (ty : Ty) (name : Kind → Ty → String) : Proc :=
-  let args := [slot "key" (.ref ty) true,slot "out" .word true]
-  fromBlocks (name .hashRef ty) "" args [slot "t" .word] ["key","out"]
+  fromBlocks (name .hashRef ty) "" .hashRef ty "out" [slot "t" .word]
     [("entry",[["set","out",seed],call (name .foldRef ty) ["key","out"] "mix"]),
      ("mix",finish ++ [["return","ok"]])]
 
@@ -62,12 +68,9 @@ def pipeline (ty : Ty) (name : Kind → Ty → String) : Proc :=
 def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   let testing := kind == .equal
   let hashing := kind == .hash || kind == .hashRef
-  let direct := testing || kind == .hash || kind == .compare
+  let direct := byValue kind
   let word := ty == .word
   let folding := kind == .foldRef
-  let operands := if folding || hashing then ["key"] else ["left","right"]
-  let output := slot "out" .word (!testing)
-  let args := operands.map (slot · (if direct then ty else .ref ty) true) ++ if testing then [] else [output]
   let entry := if hashing || folding then
     let t := slot "t" .word
     let (locals,x,load) := if direct then ([t],"key",[])
@@ -86,39 +89,35 @@ def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : P
       let result := if order then ["value.cmp","out",x,y] else ["select.eq","out",x,y,"1","0"]
       (values,load ++ [result])
     else
-      let locals := (if testing then [output] else []) ++ [slot "test" .boolean] ++
+      let locals := (if testing then [slot "out" .word] else []) ++ [slot "test" .boolean] ++
         (if order then [slot "strict" .word] else []) ++ values
       let test := fun op dst => [[op,"test",y,x],["bool-word",dst,"test"]]
       let result := if order then test "int.le" "out" ++ test "int.lt" "strict" ++ [["add","out","strict","out"]]
         else test "int.eq" "out"
       (locals,load ++ result)
   let check := if testing then [["eq","out","1","else","refused"]] else []
-  fromBlocks (name kind ty) "" args entry.1 (args.map (·.name))
+  fromBlocks (name kind ty) "" kind ty "out" entry.1
     ([("entry",entry.2 ++ check ++ [["return","ok"]])] ++ if testing then [("refused",[["return","err"]])] else [])
 
 def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     (name : Kind → Ty → String) : Proc :=
   let folding := kind == .foldRef
-  let operands := if folding then ["key"] else ["left","right"]
   let result := if folding then "state" else "order"
   let ty := Ty.named r.name ts
-  let args := operands.map (slot · (.ref ty) true) ++ [slot result .word true]
   let fields := if kind == .compareRef then r.orderFieldsAt ts else r.fieldsAt ts
   let initial := if folding then [] else [["set",result,"1"]]
   let lines := initial ++ fields.flatMap fun field =>
-    let places := operands.map fun n => n ++ "." ++ field.name
+    let places := (inputs kind).map fun n => n ++ "." ++ field.name
     call (name kind field.ty) (places ++ [result]) "done" ::
       (if folding then [] else [["eq",result,"1","else","done"]])
-  fromBlocks (name kind ty) r.origin args [] (args.map (·.name))
+  fromBlocks (name kind ty) r.origin kind ty result []
     [("entry",lines),("done",[["return","ok"]])]
 
 /-- Compare equal prefixes one pair at a time. Folding reads the
     length before the elements, including for an empty owner. -/
 def ownerTraversal (kind : Kind) (name : Kind → Ty → String) : Proc :=
   let folding := kind == .foldRef
-  let operands := if folding then ["key"] else ["left","right"]
   let result := if folding then "state" else "order"
-  let args := operands.map (slot · (.ref .owner) true) ++ [slot result .word true]
   let start := ["set","i","0"]
   let next := [["add","i","i","1"],["jump","test"]]
   let done := ["return","ok"]
@@ -144,7 +143,7 @@ def ownerTraversal (kind : Kind) (name : Kind → Ty → String) : Proc :=
       ("longer",set "2"),("compare",[["eq","a","b","->","next","decide"]]),
       ("decide",[["select.lt","order","a","b","0","2"],done]),("next",next),
       ("prefix",[len "m" "right",["select.eq","order","i","m","1","0"],done])])
-  fromBlocks (name kind .owner) "" args (locals.map (slot · .word)) (args.map (·.name)) blocks
+  fromBlocks (name kind .owner) "" kind .owner result (locals.map (slot · .word)) blocks
 
 /-- Each request emits exactly one worker. -/
 @[inline] def derive (records : List Record) (kind : Kind) (ty : Ty)

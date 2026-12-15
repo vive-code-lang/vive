@@ -26,7 +26,7 @@ structure Direct (symbol : String) (proc : Proc) : Prop where
 
 private def valid (d : Proc) (bs : List Block) := (bs.flatMap Prod.snd).all (allowed d)
 
-private theorem direct (ok : valid (Keys.fromBlocks n src args locals returns bs) bs) : Direct n (Keys.fromBlocks n src args locals returns bs) := by
+private theorem direct (ok : valid (Keys.fromBlocks n src kind ty dstName locals bs) bs) : Direct n (Keys.fromBlocks n src kind ty dstName locals bs) := by
   refine ⟨rfl,rfl,rfl,?_⟩
   intro i row hit
   obtain ⟨words,source,rfl⟩ := atPC hit

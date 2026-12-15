@@ -15,7 +15,7 @@ namespace Claim
 
 variable {claim : Claim}
 
-private theorem blocks : claim.Holds (Keys.fromBlocks name src xs ys outs parts_) := ordinary rfl rfl rfl rfl
+private theorem blocks : claim.Holds (Keys.fromBlocks name src kind ty dstName ys parts_) := ordinary rfl rfl rfl rfl
 
 private theorem keys (made : Keys.generate rs needs_ gen = .ok out) : claim.Inputs out := by
   intro p mem
