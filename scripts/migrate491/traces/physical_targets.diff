@@ -6,7 +6,10 @@
 +import Vive.Source.Call
  import Vive.Surface.Frame.TypeNames
  import Vive.Surface.Frame.RecordShapes
-@@ -79,2 +80,22 @@
+@@ -75,8 +76,28 @@
+   else lineTokens slice
+   {number := row.number, content := .text words, file}
+
 -def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row) :=
 -  s.add types (instruction s.current file row)
 +def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row) : Except String State := do
@@ -31,3 +34,6 @@
 +        let event := Lean.Json.arr #[.str "direct_marker",site,Lean.toJson (op == "fork",args.all (·.startsWith "@"))]
 +        dbg_trace s!"VIVE491 {event.compress}"
 +  s.add types ln
+
+ def State.finished (s : State) : Except String Module := do
+   if let some d := s.current then

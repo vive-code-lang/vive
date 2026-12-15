@@ -25,10 +25,11 @@ def prepare(directory: Path):
                        cwd=ROOT, check=True, stdout=archive)
         archive.seek(0)
         subprocess.run(["tar", "xf", "-"], stdin=archive, cwd=directory, check=True)
+    traces = sorted((HERE / "traces").glob("*.diff"))
+    # Apply at the extracted root even in an ignored subdirectory of the checkout.
+    subprocess.run(["git", "--work-tree=.", "apply", *traces], cwd=directory, check=True)
     files = set()
-    for diff in sorted((HERE / "traces").glob("*.diff")):
-        subprocess.run(["patch", "-s", "-f", "-F", "0", "-p1", "-i", diff],
-                       cwd=directory, stdout=sys.stderr, check=True)
+    for diff in traces:
         for row in diff.read_text().splitlines():
             if row.startswith("+++ b/") and row.endswith(".lean"):
                 files.add(directory / row[6:])

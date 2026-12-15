@@ -1,6 +1,9 @@
 --- a/core/Vive/Surface/Frame/Family/Header.lean
 +++ b/core/Vive/Surface/Frame/Family/Header.lean
-@@ -165,8 +165,9 @@
+@@ -162,14 +162,15 @@
+       return n
+   numericBound scope part
+
 -def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
 +def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) (firstOnly := false) : Parse (Array (Array String)) := do
    let first ← peek
@@ -12,6 +15,9 @@
 -  return rangeRows lo (← rangeBound scope "limit")
 +  let hi ← rangeBound scope "limit"
 +  return rangeRows lo (if firstOnly then min hi (lo+1) else hi)
+
+ /-- Stop at the selector so outer bindings cannot replace a new binder. -/
+ def loopHead (joined splice : Bool) : Parse Binders := do
 --- a/core/Vive/Surface/Frame/Family/Instances.lean
 +++ b/core/Vive/Surface/Frame/Family/Instances.lean
 @@ -3,2 +3,3 @@

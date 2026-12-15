@@ -45,10 +45,16 @@
 -  return {names,windows,residents,owners}
 +  return {names,windows,residents,owners,cells}
  
-@@ -418 +421,2 @@
+@@ -415,7 +418,8 @@
+   -- before allocating vacant result storage and substituting loan origins.
+   let declared := (← get).newlyDeclared
+   let enclosing := (← get).closing
 -  let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
 +  let ⟨places,windows,residents,owners,cells⟩ ← eval.captureInputs t callee args hints
 +  reportOrder t callee args cells (.inl call.args) test?.isSome (test?.any fun test => !test.outputs.isEmpty)
+   residents.reportSelection t callee test?.isSome (.inl (call.args,args))
+   let mut names := places
+   let callee ← inferResultStorage residents t callee names dests expected args
 @@ -558,3 +562,4 @@
        let width := windowCount (.name (target.toSite.token actual)) actual count
 -      let (value,next) ← windowActual eval.coordinateInput actual first width (edits > 0) saved
