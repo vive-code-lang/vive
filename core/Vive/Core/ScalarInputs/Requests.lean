@@ -45,6 +45,62 @@ theorem reviewed (pass : review ctx q i = none) : ReadPlan ctx q i := by
     simp [this] at safe
   · exact .inr (fun _ _ _ used found body => covered pass used found body)
 
+private theorem noChange (ok : (changes p q shared).contains i = false) :
+    q.code.findIdx? (fun ins => (writes (loans p q.decl shared) ins).contains i) = none := by
+  apply Array.findIdx?_eq_none_iff.mpr
+  simpa [changes,Std.HashSet.contains_ofList,List.mem_flatMap] using ok
+
+private theorem fromIndex (ok : permits (checked p arena) (n,i)) :
+    ∃ q, (ScalarInputs.Forwarding.indexed p).find? n = some q ∧ (checkedSlots p q arena)[i]? = some true := by
+  change ∃ q, p.proceduresByName[n]? = some q ∧ _
+  rw [Checked.proceduresByName_eq]
+  simp only [permits,checked,Checked.indexByName_eq] at ok
+  change ((p.findProc? n).map _).any _ = true at ok
+  cases hit : p.findProc? n with
+  | none => rw [hit] at ok; contradiction
+  | some q => rw [hit] at ok; exact ⟨q,rfl,beq_iff_eq.mp ok⟩
+
+theorem verified (ok : (ScalarInputs.forwardingPlan p key (.indexed p)).all (permits (checked p arena))) :
+    violation? (.indexed p) key arena = none := by
+  unfold violation?
+  apply List.findSome?_eq_none_iff.mpr
+  rintro ⟨n,i⟩ reached
+  obtain ⟨q,found,read⟩ := fromIndex (List.all_eq_true.mp ok _ reached)
+  simp only [found,Option.get!_some,Id.run,pure]
+  simp only [checkedSlots,Array.getElem?_mapIdx,List.getElem?_toArray] at read
+  cases slot : q.decl.args[i]? with
+  | none => simp [slot] at read
+  | some s =>
+    have real : q.decl.args[i]! = s := by simp [List.getElem!_eq_getElem?_getD,slot]
+    by_cases h : (q.decl.isMethod || q.decl.nativeLeaf.isSome) = true
+    · simp only [h,if_true] at read ⊢
+      simp [slot] at read
+      simp [real,read.1,read.2]
+    · simp only [h,if_false] at read ⊢
+      simp [slot] at read
+      simp only [real,read.1,Bool.false_eq_true,if_false,noChange read.2]
+      rfl
+
+/-- The batch check preserves the whole result, including the first diagnostic. -/
+theorem checkBatch_eq {p : Checked} (calls : ScalarInputs.Requests p) (q : CheckedProc)
+    (input : Slot) (i : Nat) (used : Candidates) :
+    checkBatch (.indexed p) calls.val (deferredIndex fun _ => checked p used.arenas) q input i used =
+      check (.indexed p) q input i used := by
+  rw [checkBatch,ite_eq_right_iff]
+  intro ok
+  simp only [Bool.and_eq_true,Bool.or_eq_true] at ok
+  have yes : review (.indexed p) q i used = none := by
+    unfold review
+    split
+    · rfl
+    · rename_i needed
+      apply verified
+      have covered := ok.2.resolve_left needed
+      rw [calls.property] at covered
+      rw [← ScalarInputs.Forwarded.plan_eq]
+      exact covered
+  simp [check,ok.1.1,yes,pure,Except.pure]
+
 end Vive.Core.StorageInputs
 
 namespace Vive.Core.ScalarInputs
@@ -85,9 +141,11 @@ theorem admittedReads (ok : checkRequiredReadOnly p = .ok ()) :
   · intro yes
     simpa [yes] using scalar
   · intro owns
+    have prior := (StorageInputs.checkBatch_eq (⟨_,rfl⟩ : Requests p) q arg i
+      (StorageInputs.candidates (.indexed p) q)).symm.trans storage
     apply StorageInputs.reviewed
     cases cause : StorageInputs.review (.indexed p) q i with
     | none => rfl
-    | some why => simp [StorageInputs.check,owns,cause] at storage
+    | some why => simp [StorageInputs.check,owns,cause] at prior
 
 end Vive.Core.ScalarInputs

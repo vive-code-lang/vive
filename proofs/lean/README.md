@@ -240,6 +240,7 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   [`Both.byLabel`](ViveProofs/Codes/CHeader.lean#L115) equates each hit with the corresponding header bytes. The host supplies C preprocessing and evaluation.
 - For [pinned owner permissions](../../core/design/packages.md#pin-a-public-promise),
   [`Publication.ABI.owner`](ViveProofs/Packages/Publication.lean) ties each `ownerReads` position to a live, nonexclusive owner and the checked read plan.
+  For declared reads, [`StorageInputs.checkBatch_eq`](../../core/Vive/Core/ScalarInputs/Requests.lean) shows that reusing the call and write indexes preserves the entire owner check, including its first diagnostic.
   `ABI.ownerConditions` and `ABI.requiredConditions` start from an allowed owner grant or the mandatory conditions on a generic worker.
   [`Storage.stored_subst`](ViveProofs/Packages/Storage/Substitution.lean) follows instantiated fields, so a phantom argument adds no storage.
   For validated records, `Storage.ofChecked_iff` and `forLoans_iff` show that both compiler queries return true exactly when a type’s representation includes a destination arena.

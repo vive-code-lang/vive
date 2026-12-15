@@ -86,23 +86,6 @@ def ownedInput (d : Proc) (s : Slot) :=
 def eligible (d : Proc) (s : Slot) :=
   ownedInput d s && !exclusive d s
 
-def changes (p : Checked) (q : CheckedProc) (arena : Arenas) :=
-  Std.HashSet.ofList (q.code.toList.flatMap (writes (loans p q.decl arena)))
-
-/-- Check every slot in one pass over the worker's writes. -/
-def checkedSlots (p : Checked) (q : CheckedProc) (arena : Arenas) : Array Bool :=
-  let d := q.decl
-  let changed := changes p q arena
-  d.args.toArray.mapIdx fun i s => !exclusive d s &&
-    if d.isMethod || d.nativeLeaf.isSome then headerRead d s i else !changed.contains i
-
-abbrev Checks := Std.HashMap String (Thunk (Array Bool))
-def checked (p : Checked) (shared : Arenas) : Checks :=
-  p.indexByName fun q => deferredIndex fun _ => checkedSlots p q shared
-
-def permits (rows : Checks) (key : ScalarInputs.Formal) :=
-  (rows[key.1]?).any fun slots => slots.get[key.2]? == some true
-
 structure Reader (p : Checked) where
   forwarding : ScalarInputs.Reader p := {}
   arenas : Arenas := .forLoans p

@@ -154,6 +154,7 @@ private def preparedInputs {p : Checked} (reader : Reader p) (q : CheckedProc) (
 def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,rfl⟩) : Result Unit := do
   let ctx := Forwarding.indexed program
   let arenas := StorageInputs.Arenas.forLoans program
+  let owners := deferredIndex fun _ => StorageInputs.checked program arenas
   for proc in program.procs do
     let args := proc.decl.args.toArray
     let requests := readPositions proc.decl
@@ -166,7 +167,7 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
         throw s!"{proc.decl.location}: invalid readonly input position {i}"
       unless input.live do
         throw s!"{proc.decl.location}: readonly input '{input.name}' must be live"
-      StorageInputs.check ctx proc input i storage
+      StorageInputs.checkBatch ctx cache.val owners proc input i storage
       if input.ty.isScalar && !requestedInput ctx cache proc args share writes i then
         throw s!"{input.location.getD proc.decl.location}: input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update the caller's place or 'val {input.name}' to work on a copy."
 

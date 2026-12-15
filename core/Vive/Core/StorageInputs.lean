@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ScalarInputs.Forwarding
+import Vive.Core.ScalarInputs.Uses
 import Vive.Core.IR.Operands
 import Vive.Core.IR.StoredTypes
 import Vive.Core.Requirements.Structural
@@ -129,5 +129,31 @@ def acceptsCopy (ctx : Forwarding p) (q : CheckedProc) (i : Nat) : Bool :=
   if input.ty.owns then
     if let some cause := review ctx q i used then
       throw s!"{input.location.getD q.decl.location}: input '{input.name}' requires edit. {cause} Declare 'edit {input.name}' to update the caller's place. If the type permits copying, use 'val {input.name}' to work on a copy."
+
+def changes (p : Checked) (q : CheckedProc) (arena : Arenas) :=
+  Std.HashSet.ofList (q.code.toList.flatMap (writes (loans p q.decl arena)))
+
+/-- Check every slot in one pass over the worker's writes. -/
+def checkedSlots (p : Checked) (q : CheckedProc) (arena : Arenas) : Array Bool :=
+  let d := q.decl
+  let changed := changes p q arena
+  d.args.toArray.mapIdx fun i s => !exclusive d s &&
+    if d.isMethod || d.nativeLeaf.isSome then headerRead d s i else !changed.contains i
+
+abbrev Checks := Std.HashMap String (Thunk (Array Bool))
+def checked (p : Checked) (shared : Arenas) : Checks :=
+  p.indexByName fun q => deferredIndex fun _ => checkedSlots p q shared
+
+def permits (rows : Checks) (key : ScalarInputs.Formal) :=
+  (rows[key.1]?).any fun slots => slots.get[key.2]? == some true
+
+/-- Share forwarding positions and writes across declared owner reads.
+    Short lists cost less to walk directly. Refusals keep their first cause. -/
+@[inline] def checkBatch {p : Checked} (ctx : Forwarding p) (calls : Thunk ScalarInputs.Forwarded.Index)
+    (rows : Thunk Checks) (q : CheckedProc) (input : Slot) (i : Nat) (used : Candidates) : Result Unit :=
+  if input.ty.owns && (q.decl.requiredReadOnly matches _ :: _ :: _ :: _) &&
+     (used.slots.get.any (fun slots => !slots.contains i) ||
+      (calls.get.plan ctx (q.decl.name,i)).all (permits rows.get))
+  then .ok () else check ctx q input i used
 
 end Vive.Core.StorageInputs
