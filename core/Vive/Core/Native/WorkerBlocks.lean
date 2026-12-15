@@ -279,36 +279,35 @@ def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
 
 /-- Reserve the named operands of calls, loans and IEEE scalar operations.
     Other bounded loop accumulators can use 32-bit locals. -/
-def Emitter.wordStorage (e : Emitter) : WordNarrow.Selection :=
+def Emitter.wordStorage (e : Emitter) : WordNarrow.Selection := Id.run do
+  let low := e.lowWords
   if e.debugInfo.isSome || e.narrowWords.isEmpty || e.loops.info.regions.isEmpty ||
-      e.proc.decl.nativeLeaf.isSome then e.lowWords else
-    let reserved := Thunk.mk fun _ => e.proc.code.foldl reserve {}
-    let extra := (accumulators e).filter fun i =>
-      e.narrowWords.contains i && !e.lowWords.contains i && !reserved.get.contains i
-    if extra.isEmpty then e.lowWords else
-      let mask := if e.lowWords.isEmpty then Array.replicate e.narrowWords.mask.size false else e.lowWords.mask
-      { e.lowWords with mask := extra.foldl (fun slots i => slots.setIfInBounds i true) mask }
+      e.proc.decl.nativeLeaf.isSome then return low
+  let mut extra := []
+  let mut exposed := []
+  for h : pc in [:e.proc.code.size] do
+    let ins := e.proc.code[pc]
+    let .step op .. := ins | continue
+    if exposes op then
+      exposed := op :: exposed
+      continue
+    if (inline (WordDemand.reads op)).isNone then return low
+    if let some d := WordNarrow.accumulator? ins then
+      if e.narrowWords.contains d && !low.contains d && (e.loops.info.owner? pc).isSome then
+        extra := d :: extra
+  if !extra.isEmpty && !exposed.isEmpty then
+    let reserved := exposed.foldl (fun (slots : Std.HashSet Nat) op =>
+      SlotUse.fold op slots (fun ids _ i => ids.insert i)) {}
+    extra := extra.filter (!reserved.contains ·)
+  if extra.isEmpty then return low
+  let mask := if low.isEmpty then Array.replicate e.narrowWords.mask.size false else low.mask
+  return {low with mask := extra.foldl (fun slots i => slots.setIfInBounds i true) mask}
 where
   exposes : Op → Bool
     | .scalar _ expr => expr.floating
     | .call .. | .openWindow .. | .endLoans .. | .openSlice .. | .openSpan .. |
       .borrow .. | .borrowCell .. => true
     | _ => false
-  reserve (ids : Std.HashSet Nat) : Instr → Std.HashSet Nat
-    | .step op .. =>
-      if exposes op then SlotUse.fold op ids (fun s _ i => s.insert i) else ids
-    | _ => ids
-  accumulators (e : Emitter) : List Nat := Id.run do
-    let info := e.loops.info
-    let mut ids := []
-    for h : pc in [:e.proc.code.size] do
-      let ins := e.proc.code[pc]
-      let .step op .. := ins | continue
-      if exposes op then continue
-      if (WordDemand.reads op).isNone then return []
-      if let some d := WordNarrow.accumulator? ins then
-        if (info.owner? pc).isSome then ids := d :: ids
-    return ids
 
 /-- A table bypasses the tested keys and literal writes. Keep any arm
     reached by another edge. Parallel and loop bodies can enter through
