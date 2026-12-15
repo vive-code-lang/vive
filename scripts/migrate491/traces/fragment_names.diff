@@ -30,11 +30,29 @@
          else (n.text,s.closing.map (fun step => (step.onSuccess,step.words))) :: s.labelCleanup
 --- a/core/Vive/Surface/Frame/Expressions/Lower.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Lower.lean
-@@ -112,3 +112,6 @@
+@@ -99,6 +99,12 @@
+   let value ← evaluator.coordinateInput (placeCoordinate (← get).cursor position)
+-  if (← get).logical.any (·.readOnly.contains value) then return .saved value
++  let s ← get
++  let traceIndex := fun (kind key : String) =>
++    let site := Lean.toJson (s.cursor.path,position.site.line,position.site.column)
++    let name := if kind == "place_input" then inputLabel (inputLabels s.signature.logical) key else key
++    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str kind,site,Lean.toJson (s.procedure,name)]).compress)
++    PlaceIndex.saved key
++  if s.logical.any (·.readOnly.contains value) then return traceIndex "place_input" value
+   let saved ← freshWord
+   emit position.site ["set",saved,value]
+-  return .saved saved
++  return traceIndex "place_index" saved
+ 
+@@ -112,3 +118,9 @@
    for (alias,path) in names do
 +    let site := Lean.toJson (s.cursor.path, alias.line, alias.column)
 +    let key := Lean.Json.arr #[.str alias.text,.bool (!(b.names matches .alias _)),.str path.spelling]
 +    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "frame_alias", site, key]).compress)
++    let owner := ".".intercalate (path.root :: path.fields)
++    if !path.items.isEmpty && s.path b.path == owner then
++      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "place_owner",site,Lean.toJson (s.procedure,owner,b.path)]).compress)
      if (← get).scope.contains alias.text then problem alias s!"duplicate local '{alias.text}'"
      modify fun st => {(st.bindPlace alias.text path) with scope := st.scope.insert alias.text}
 --- a/core/Vive/Surface/Syntax/Cursor.lean

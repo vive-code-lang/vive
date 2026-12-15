@@ -1,3 +1,5 @@
+struct Pair left right:word
+
 private fn increment(edit a b:word, accept:word)
   a += 1
   guard accept != 0
@@ -45,9 +47,22 @@ fn run(i accept:word):word
     else
       guard row == 2
   j := 2
+  let pairs:Pair[2] = ..0
+  previous := j
+  place pending = sparse[reset(edit previous)?], x = pairs[previous].left, a = dense[j -% previous], y = pairs[previous].right
+  previous = 9
+  if try increment(edit x, edit y, 1)
+    guard y == 3
+  else
+    fail
   if try increment(edit dense[j], edit sparse[j], reset(edit j)?)
     fail
   guard j == 0
+  if accept != 0
+    let dense:word[3] = ..0
+    b := 0
+    if try increment(.. accept: 1)
+      fail
   if try increment(edit dense[i], edit sparse[i], accept)
     return sparse[0]
   return 20 + dense[0]

@@ -18,18 +18,21 @@
 +        let ref := (rs.size,residentKind ((← get).calls.storageType? ty),index.site.line,index.site.column)
 +        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "resident_index",Lean.toJson site,Lean.toJson (t.migrationRows,ref)]).compress)
        rs := rs.push {parent?,store,ty,coordinate := coord,index := saved,elem}
-@@ -189,2 +201,54 @@
+@@ -189,2 +201,57 @@
    | _ => (a,"")
 +
 +private def Residents.reportSelection (inputs : Residents) (t : Token) (c : Callable)
 +    (tested : Bool) (actuals : (Array Expr × Array Expr) ⊕ (List FrameActual × List FrameActual)) : Compile Unit := do
 +  if inputs.rows.isEmpty || (!tested && c.retainsOnRefusal) then return
 +  let state ← get
-+  let written := fun (name : String) => Id.run do
++  let labels := inputLabels state.signature.logical
++  let written := fun (name : String) (owner : Bool) => Id.run do
 +    let root :: fields := name.splitOn "." | return name
-+    let some (alias,_) := state.bindings.toList.find? (fun (key,_) =>
-+      !key.startsWith "#" && state.path key == root) | return name
-+    return ".".intercalate (alias :: fields)
++    let alias := state.bindings.toList.find? fun (key,_) => !key.startsWith "#" && state.path key == root
++    let slot := (alias.map Prod.fst).getD root
++    let path := ".".intercalate (slot :: fields)
++    if owner && (!state.cursor.placeNames.contains slot || state.path path != name) then return "#" ++ name
++    return ".".intercalate (inputLabel labels slot :: fields)
 +  let mut checks := #[]
 +  let mut simple := c.retainsOnRefusal && inputs.windows.suffixes.isEmpty
 +  for row in inputs.rows do
@@ -37,8 +40,8 @@
 +    if i.toNat?.isNone && (← placeType i).bind state.calls.storageType? != some .word then
 +      simple := false
 +    let kind := residentKind (state.calls.storageType? row.ty) i.toNat?
-+    let store := if row.parent?.isSome then row.store else written row.store
-+    checks := checks.push (row.parent?,#[kind,store,written i])
++    let store := if row.parent?.isSome then row.store else written row.store true
++    checks := checks.push (row.parent?,#[kind,store,written i false])
 +  -- Keep even an in-bounds expansion. It can edit a different operand.
 +  let active := !inputs.windows.suffixes.isEmpty || checks.any (·.2[0]! != "valid")
 +  let site := (state.cursor.path,t.line,t.column)
@@ -69,19 +72,19 @@
 +      let row := inputs.rows.findIdx? fun r => (r.paths.lookup f.name).isSome
 +      some (Lean.Json.arr #[slot,Lean.toJson address,Lean.toJson row,.str (if f.live then kind else "out")])
 +  simple := simple && assigned.isSome && fields.length == kinds.length
-+  let payload := Lean.Json.arr #[Lean.toJson active,Lean.toJson simple,Lean.toJson checks,Lean.toJson roles]
++  let payload := Lean.Json.arr #[Lean.toJson active,Lean.toJson simple,Lean.toJson checks,Lean.toJson roles,Lean.toJson state.procedure]
 +  let event := Lean.Json.arr #[Lean.Json.str "resident_order",Lean.toJson site,Lean.toJson (t.migrationRows,payload)]
 +  dbg_trace ("VIVE491 " ++ event.compress)
  
-@@ -360,2 +424,3 @@
+@@ -360,2 +427,3 @@
    let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
 +  residents.reportSelection t callee test?.isSome (.inl (call.args,args))
    let mut names := places
-@@ -459,2 +524,3 @@
+@@ -459,2 +527,3 @@
    let mut args ← syntaxP (scopedCallOperands (← get).operand)
 +  let written := args
    let mut callee? := none
-@@ -541,2 +607,3 @@
+@@ -541,2 +610,3 @@
    let bound ← places.mapM resolveArgument
 +  residents.reportSelection target c ((← peek).text != "?") (.inr (written,args))
    return .editor (← residents.operation target c bound)

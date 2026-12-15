@@ -208,17 +208,157 @@ def _instance(site, expansion):
     return site, tuple((tuple(pos), i, tuple(map(tuple, env))) for pos, (i, env) in expansion)
 
 
+def _indices(tokens):
+    depth = 0
+    for i, t in enumerate(tokens):
+        if t.text == "[":
+            if not depth:
+                start = i + 1
+            depth += 1
+        if t.text == "]":
+            depth -= 1
+            if not depth:
+                yield start, i
+
+
+@dataclass(frozen=True)
+class _Resident:
+    kind: str
+    store: str
+    index: str
+    parent: int | None
+    coordinate: tuple | None
+    owner: tuple | None
+
+
+def _place_sites(src):
+    """Find the declaration of a captured index or a shadowed collection."""
+    spans = {}
+    for kind in ("place_input", "place_index", "place_owner"):
+        for at, (proc, slot) in src.trace(kind):
+            row = src.rows[src.position(at)[0]]
+            if row[0].text != "place":
+                continue
+            head = row[0].start
+            row = next((item for item, _ in split_tokens(row[1:], {","})
+                        if item and item[0].start <= at < item[-1].end), ())
+            if kind == "place_owner":
+                owner, _ = slot
+                slot = "#" + owner
+                left = next((i + 1 for i, t in enumerate(row) if t.text == "="), 0)
+                right = next((i for i, t in enumerate(row) if t.text == "["), 0)
+                if right <= left:
+                    continue
+            else:
+                bounds = next(((i, j) for i, j in _indices(row) if row[i].start <= at < row[j].start), None)
+                if not bounds:
+                    continue
+                left, right = bounds
+            span = head, row[left].start, row[right - 1].end, "owner" if kind == "place_owner" else "coord"
+            spans.setdefault((proc, slot), {})[span] = kind
+
+    def locate(proc, slot, at):
+        choices = spans.get((proc, slot), {})
+        if len(choices) <= 1:
+            return next(iter(choices), None)
+        # An input or whole owner can appear in several declarations.
+        # Reuse a binding whose scope still includes the call.
+        if "place_index" in choices.values():
+            return None
+        stop = src.position(at)[0]
+        for span in sorted(choices):
+            line, column = src.position(span[0])
+            if line < stop and all(row[0].column >= column
+                                   for n in range(line + 1, stop + 1) if (row := src.rows.get(n))):
+                return span
+
+    return locate
+
+
+def _shared_rows(items, aliases, names):
+    """Keep each shared grant even when a sibling's index needs its own
+    statement. Match the physical row in every observed expansion."""
+    groups = {}
+    for item, root in items:
+        paths = [path for t in item for path in aliases.get(t.start, ())]
+        picks = list(_indices(item))
+        if not paths or any(path.count("]") < len(picks) for path in paths):
+            continue
+        for n, (_, end) in enumerate(picks):
+            key = tuple(path.rsplit("]", len(picks) - n)[0] for path in paths)
+            spelling = tuple(t.text for t in item[root:end + 1])
+            groups.setdefault((key, spelling), []).append((item[0].start, item[end].end))
+    # If the same siblings share several consecutive indices, name
+    # only their deepest common row.
+    shared = {tuple(at for at, _ in uses): uses for uses in groups.values() if len(uses) > 1}
+    for uses in shared.values():
+        name = fresh(names, "row")
+        for i, (_, end) in enumerate(uses):
+            yield end, end, "row" if i == 0 else "reuse", name
+
+
+def _stage_places(src, saved, names):
+    """Snapshot in binding order. Earlier siblings may edit an index
+    or supply a place used to compute it."""
+    if not saved:
+        return
+    declarations, aliases = {}, {}
+    for (at, a, b, role), name in saved.items():
+        declarations.setdefault(at, []).append((a, b, role, name))
+    for at, (_, _, path) in src.trace("frame_alias"):
+        aliases.setdefault(at, []).append(path)
+    for at, edits in declarations.items():
+        line, _ = src.position(at)
+        row = src.rows[line]
+        nl = "\n" + src.text[src.offset(line):at]
+        items = [(item, next((i + 1 for i, t in enumerate(item) if t.text == "="), 0))
+                 for item, _ in split_tokens(row[1:], {","}) if item]
+        if len(items) > 1:
+            edits.extend(_shared_rows(items, aliases, names))
+        edits.sort()
+        start = at
+        for item, root in items:
+            first, lo, hi = item[0].start, item[root].start, item[-1].end
+            cuts = [e for e in edits if lo <= e[0] <= hi]
+            prefix = "" if start == at else nl
+
+            def bind(render, first=first, lo=lo, hi=hi, cuts=cuts, prefix=prefix, nl=nl):
+                target = render(first, lo)
+                before, body = [], []
+                for a, b, role, name in cuts:
+                    body.append(render(lo, a))
+                    if role in ("row", "reuse"):
+                        if role == "row":
+                            before.append(f"place {name} = " + "".join(body))
+                        body = [name]
+                    else:
+                        head = f"place {name} = " if role == "owner" else f"{name} := "
+                        before.append(head + render(a, b))
+                        body.append(name)
+                    lo = b
+                body.append(render(lo, hi))
+                return prefix + nl.join([*before, "place " + target + "".join(body)])
+
+            if cuts:
+                src.replace(start, hi, bind)
+            start = hi
+
+
 def _resident_orders(src):
     events = src.trace("resident_order")
+    if not events:
+        return
+    locate = _place_sites(src)
     # Unrolling turns a written index into one literal per row.
+    # An alias instead locates its synthesized literal at the call.
     indices = {}
     for at, (site, expansion, slot, layout, (file, line, column)) in src.trace("resident_index"):
-        if file == src.path and (token := src.token_at(src.offset(line, column))):
+        if file == src.path and (token := src.token_at(src.offset(line, column))) and token.start != at:
             end = src.text.index("}", token.end) + 1 if token.text == "{" else token.end
             indices.setdefault((at, _instance(site, expansion), slot), set()).add((src.text[token.start:end], layout))
-    needed = {(at, i, parent, store, kind) for at, (_, (_, (_, _, rows, _))) in events
+    needed = {(at, i, parent, store, kind) for at, (_, (_, (_, _, rows, _, _))) in events
               for i, (parent, (kind, store, _)) in enumerate(rows) if kind != "valid"}
-    for at, (site, (expansion, (active, simple, rows, roles))) in events:
+    for at, (site, (expansion, (active, simple, rows, roles, proc))) in events:
         instance = _instance(site, expansion)
         observed = []
         for i, (parent, (kind, store, index)) in enumerate(rows):
@@ -228,11 +368,11 @@ def _resident_orders(src):
                 # If only some copies are in bounds, keep their common test.
                 if kind == "valid" and (at, i, parent, store, layout) in needed:
                     kind = layout
-            observed.append((kind, store, index, parent))
+            observed.append(_Resident(kind, store, index, parent, locate(proc, index, at), locate(proc, store, at)))
         yield at, (site, expansion, active, simple, observed, roles)
 
 
-def _resident_stages(src):
+def _resident_stages(src, saved):
     groups = {}
     for at, (site, expansion, active, simple, rows, roles) in _resident_orders(src):
         # Grouped operands may lose their separating space when a row
@@ -247,11 +387,12 @@ def _resident_stages(src):
     for at, uses in groups.items():
         needed = {e for _, _, active, e in uses if active}
         if needed:
-            yield at, _residents, (at, [(site, rows, e if e in needed else None) for site, rows, _, e in uses])
+            uses = [(site, rows, e if e in needed else None) for site, rows, _, e in uses]
+            yield at, _residents, (at, uses, saved)
 
 
 def _residents(src, offset, group, args, suffix, names, _receiver, frame):
-    at, uses = group
+    at, uses, saved = group
     # Valid rows may use a different worker. Calls without a resident
     # emit no selection at all. Neither should inherit another worker's edits.
     if frame:
@@ -261,11 +402,11 @@ def _residents(src, offset, group, args, suffix, names, _receiver, frame):
     events = {}
     choices = [(site, rows, events.setdefault(e, len(events))) for site, rows, e in uses]
     sites = [at, *(arg[0].start for arg in args if arg and arg[0].text == "..")] if len(events) == 1 else []
-    plans = [_resident_inputs(src, e, args, names, sites) if e else ([], [], []) for e in events]
+    plans = [_resident_inputs(src, e, args, names, sites, saved) if e else ([], [], []) for e in events]
     _stage(src, offset, suffix, plans, names, frame, choices if len(plans) > 1 else ())
 
 
-def _resident_inputs(src, event, args, names, sites):
+def _resident_inputs(src, event, args, names, sites, saved):
     simple, rows, roles = event
     if not simple:
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
@@ -279,14 +420,10 @@ def _resident_inputs(src, event, args, names, sites):
         moves.append((a, b, name))
         return name
 
-    def root(store, parent, paths):
-        if parent is None:
-            return store
-        return paths[parent] + (f".{store}" if store else "")
-
-    paths = []
-    for _, store, index, parent in rows:
-        paths.append(f"{root(store, parent, paths)}[{index}]")
+    def declared(span):
+        if span not in saved:
+            saved[span] = fresh(names, span[-1])
+        return saved[span]
 
     # Bind by formal position. A separate read of the very same path
     # can refuse the caller before the resident's availability test.
@@ -305,10 +442,8 @@ def _resident_inputs(src, event, args, names, sites):
     last = max((i for i, (_, _, _, call) in enumerate(actuals) if call), default=-1)
     shared = {}
     for j, (row, kind, arg, call) in enumerate(actuals):
-        if isinstance(arg, str):
-            if row is not None:
-                raise ValueError("spell out the forwarded resident and its captured index")
-            elif kind == "read":
+        if isinstance(arg, str) and row is None:
+            if kind == "read":
                 places = [(at, value) for at in sites for value in src.forwarded_places.get((at, arg), ())]
                 if len(places) != 1 or not places[0][1]:
                     raise ValueError("spell out the forwarded read before testing this resident")
@@ -328,30 +463,45 @@ def _resident_inputs(src, event, args, names, sites):
             elif not re.fullmatch(r"[\w.]+", text) or (kind == "value" and j < last and not text.isdecimal()):
                 raise ValueError("evaluate the arguments before checking the selected resident")
             continue
-        place = arg[1:] if arg[0].text in ("edit", "&") else arg
-        text = "".join(t.text for t in place)
-        if text != paths[row] and not text.startswith(paths[row] + "."):
-            raise ValueError("locate the resident and its captured index before testing this call")
+        # Each written selector supplies the corresponding child coordinate.
+        # A named place can replace the parent, or the entire selection.
+        place = () if isinstance(arg, str) else arg
+        picks = []
+        for left, stop in reversed(list(_indices(place))):
+            tokens = place[left:stop]
+            index = "".join(t.text for t in tokens)
+            if row is None or index != rows[row].index:
+                raise ValueError("locate the resident and its captured index before testing this call")
+            picks.append((row, index, tokens))
+            row = rows[row].parent
+        while row is not None:
+            r = rows[row]
+            if r.coordinate:
+                coordinates[row] = declared(r.coordinate)
+            elif not r.index.isdecimal():
+                raise ValueError("write the selected place's saved coordinate before testing this call")
+            row = r.parent
         # A store keeps its first coordinate across edits. Other stores
         # can share that coordinate until an intervening operand runs.
-        for k, token in enumerate(place):
-            if token.text == "[":
-                left = k + 1
-            elif token.text == "]":
-                path = "".join(t.text for t in place[:k + 1])
-                index = "".join(t.text for t in place[left:k])
-                if index.isdecimal() or (j > last and path not in coordinates):
-                    continue
-                previous = coordinates.get(path, shared.get(index))
-                coordinates[path] = save(place[left:k], "coord", previous)
-                if previous is None:
-                    shared[index] = coordinates[path]
+        for row, index, tokens in reversed(picks):
+            if index.isdecimal() or (j > last and row not in coordinates):
+                continue
+            previous = coordinates.get(row, shared.get(index))
+            coordinates[row] = save(tokens, "coord", previous)
+            if previous is None:
+                shared[index] = coordinates[row]
 
     checks, parents = [], []
-    tables = {parent for kind, _, _, parent in rows if kind == "sparse"}
-    for row, (kind, store, index, parent) in enumerate(rows):
-        store = root(store, parent, parents)
-        index = coordinates.get(paths[row], index)
+    tables = {r.parent for r in rows if r.kind == "sparse"}
+    for row, r in enumerate(rows):
+        kind, store = r.kind, r.store
+        if store.startswith("#"):
+            if not r.owner:
+                raise ValueError("give the outer collection its own place name before testing this call")
+            store = declared(r.owner)
+        if r.parent is not None:
+            store = parents[r.parent] + (f".{store}" if store else "")
+        index = coordinates.get(row, r.index)
         child = f"{store}[{index}]"
         if kind == "sparse":
             if "[" in store:
@@ -474,8 +624,9 @@ def rewrite(src):
         src.review(at, f"draft 491 used {seen}-byte units for a window on {word!r}. "
                        f"Its cells are {stored} bytes wide. Select the intended byte range or rename the inner binding.")
     events = [(at, _rewrite, e) for at, e in src.trace("call_order")]
+    saved = {}
     covered = {}
-    for at, stage, group in _resident_stages(src):
+    for at, stage, group in _resident_stages(src, saved):
         events.append((at, stage, group))
         covered[at] = {_instance(site, rows) for site, rows, plan in group[1] if plan}
     if not events:
@@ -544,3 +695,4 @@ def rewrite(src):
             src.review(at, "locate each computed operand before this call")
         except ValueError as error:
             src.review(at, str(error))
+    _stage_places(src, saved, names)
