@@ -32,7 +32,7 @@ abbrev Demanded (lookup : Bodies) (needs : List Formal) := Reach needs fun k => 
 
 abbrev Requested (p : Checked) := Demanded (bodies p) (p.procs.flatMap fun q => demands q.code)
 
-private theorem nonempty_roots (h : Demanded lookup needs f) : needs.isEmpty = false := by
+theorem Demanded.nonempty (h : Demanded lookup needs f) : needs.isEmpty = false := by
   induction h with
   | root mem => cases needs <;> simp_all
   | step _ _ _ ih => exact ih
@@ -50,24 +50,19 @@ theorem inferFrom_reached (hit : k ∈ inferFrom lookup needs) : Demanded lookup
   simp only [inferFrom,discoveryIndex_eq] at hit
   split at hit
   · simp at hit
-  have found := drain_subset hit
-  simp only [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem] at found
-  obtain ⟨i,mem,out⟩ := List.mem_flatMap.mp found
+  have mem := Scheduling.seeded_iff.mp (drain_subset hit)
   cases d : discovery lookup needs with
   | error _ => simp [d,Except.toOption] at mem
   | ok xs =>
     simp only [d,Except.toOption,Option.getD_some] at mem
-    have asked := ((reachableFromRoots_exact d).2.1 i).mp mem
-    rcases (by simpa [exits] using out : k = (i.1,i.2,true) ∨ k = (i.1,i.2,false)) with rfl|rfl <;> exact asked
+    exact ((reachableFromRoots_exact d).2.1 _).mp mem
 
 theorem inferFrom_greatest_reached (discovery_ : discovery lookup needs = .ok work) (asked : Demanded lookup needs (formal k))
     (valid : closed lookup plan) (contains : k ∈ plan) : k ∈ inferFrom lookup needs := by
   obtain ⟨_,exact_,more⟩ := reachableFromRoots_exact discovery_
-  have nonempty := nonempty_roots asked
-  have initial : Extends work plan (Std.HashSet.ofList (work.flatMap exits)) := by
-    rintro ⟨name,i,side⟩ needed _
-    simp only [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_flatMap]
-    exact ⟨(name,i),needed,by cases side <;> simp [exits]⟩
+  have nonempty := asked.nonempty
+  have initial : Extends work plan (Std.HashSet.ofList (work.flatMap exits)) :=
+    fun _ needed _ => Scheduling.seeded_iff.mpr needed
   have closed_ : ∀ f ∈ work, children lookup f ⊆ work := by
     intro f h
     obtain ⟨_,ok,subs⟩ := more _ h

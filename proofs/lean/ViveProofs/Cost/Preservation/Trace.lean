@@ -18,7 +18,7 @@ abbrev History := List Visit
 
 /-- An execution in which the empty queue certifies every surviving claim. -/
 inductive Run (lookup : Bodies) (work : List Formal) : Plan → Queue → History → Plan → Prop where
-  | finish (ready : plan.toList.find? (fun k => !checks lookup plan k) = none) :
+  | finish (ready : CallFrame.closed lookup plan) :
       Run lookup work plan ([],queued) [] plan
   | keep (valid : ¬Bad lookup plan k) (rest : Run lookup work plan (todo,queued.erase k) history final) :
       Run lookup work plan (k::todo,queued) (⟨plan,k,todo.length+1,false⟩::history) final
@@ -65,13 +65,10 @@ theorem traced (run : discovery lookup needs = .ok work) : ∃ trace, ResultOf l
     have nil_ : work = [] := by
       apply List.eq_nil_iff_forall_not_mem.mpr
       intro k mem
-      have h := ((Vive.Analysis.Reachable.reachableFromRoots_exact run).2.1 _).mp mem
-      clear mem
-      induction h with
-      | root m => contradiction
-      | step _ _ _ ih => exact ih
+      have noRoot := Demanded.nonempty (((Vive.Analysis.Reachable.reachableFromRoots_exact run).2.1 k).mp mem)
+      contradiction
     subst work
-    exact ⟨[],.finish (by simp)⟩
+    exact ⟨[],.finish (by simp [CallFrame.closed])⟩
   have once := (Vive.Analysis.Reachable.reachableFromRoots_exact run).1
   simpa only [inferFrom,discoveryIndex_eq,if_neg empty,run,Except.toOption,Option.getD_some]
     using drain_trace (lookup:=lookup) (initial once)

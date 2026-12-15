@@ -46,14 +46,8 @@ theorem demanded (seed : Seeded code i) (called : .step (.call name ts args wind
 
 theorem projected (need : (name,j) ∈ needs) :
     (name,j,ok) ∈ CallFrame.projected plan needs ↔ plan.contains (name,j,ok) := by
-  constructor
-  · intro h
-    obtain ⟨⟨n,i⟩,_,m⟩ := List.mem_flatMap.mp h
-    exact (List.mem_filter.mp m).2
-  intro h
-  apply List.mem_flatMap.mpr
-  refine ⟨(name,j),need,?_⟩
-  exact List.mem_filter.mpr ⟨by cases ok <;> simp,h⟩
+  rw [CallFrame.projected,←List.filter_flatMap,List.mem_filter,CallFrame.claims_iff]
+  exact and_iff_right need
 
 def Projected (code : Array Instr) (x y : CallFrame.Plan) :=
   CallFrame.projected x (CallFrame.demands code) = CallFrame.projected y (CallFrame.demands code)

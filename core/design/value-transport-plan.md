@@ -127,7 +127,7 @@ covers both ordinary exits. Without a write summary, every explicit
 operand loses eligibility. If the primitive can reach other slots, every
 formal loses eligibility. `clobbers_unlisted` proves per-slot agreement.
 
-The [forwarding walk](../Vive/Core/ScalarInputs/Forwarding.lean) marks positions on enqueue and reuses the marks for membership tests. If the budget runs out, only visited positions count. The [preservation check](../Vive/Core/CallFrame/Schedule.lean) uses the same queue for both exits. Removing a claim clears its mark, so a later invalidation can schedule it again.
+The [forwarding walk](../Vive/Core/ScalarInputs/Forwarding.lean) marks positions on enqueue and reuses the marks for membership tests. If the budget runs out, only visited positions count. The [preservation check](../Vive/Core/CallFrame/Schedule.lean) uses the same queue for both exits. Clearing a mark allows a later invalidation to schedule that claim again. When the queue empties, [every surviving claim is valid](../Vive/Core/Preservation.lean).
 
 A missing input invalidates each rule that needs it. Losing the last
 rule for a position schedules its dependents. Each step either removes

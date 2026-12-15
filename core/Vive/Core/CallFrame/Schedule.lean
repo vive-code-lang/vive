@@ -5,11 +5,8 @@ import Vive.Core.CallFrame.Checks
 /-! The generated parent index schedules every invalidated preservation claim before its queue empties. -/
 namespace Vive.Core.CallFrame.Scheduling
 
-theorem exits_iff (k : Claim) (i : Formal) : k ∈ exits i ↔ formal k = i := by
-  rcases k with ⟨_,_,side⟩; cases i; cases side <;> simp [exits,formal]
-
-theorem claims_iff {xs : List Formal} : k ∈ xs.flatMap exits ↔ formal k ∈ xs := by
-  simp [exits_iff]
+theorem seeded_iff {xs : List Formal} : k ∈ (Std.HashSet.ofList (xs.flatMap exits)) ↔ formal k ∈ xs := by
+  simp only [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,claims_iff]
 
 theorem claims_length (xs : List Formal) : (xs.flatMap exits).length = 2*xs.length := by
   induction xs with
@@ -57,15 +54,12 @@ theorem initial {work : List Formal} (once : work.Nodup) :
     Scheduled lookup work (.ofList claims) (claims,.ofList claims) := by
   dsimp
   have sync := Synced.initial (claims_nodup once)
-  exact ⟨sync,fun k m=>claims_iff.mp ((sync.queued k).mp m),fun _ m=>claims_iff.mp m,
+  exact ⟨sync,fun _ m=>seeded_iff.mp m,fun _ m=>claims_iff.mp m,
     fun k m no => (no ((sync.queued k).mp m)).elim⟩
 
 theorem Scheduled.finish (ok : Scheduled lookup work plan ([],queued)) :
-    plan.toList.find? (fun k => !checks lookup plan k) = none := by
-  apply List.find?_eq_none.mpr
-  intro k mem
-  have safe := ok.approved k (Std.HashSet.mem_toList.mp mem) (by simp)
-  simp [safe]
+    CallFrame.closed lookup plan :=
+  List.all_eq_true.mpr fun k mem => ok.approved k (Std.HashSet.mem_toList.mp mem) (by simp)
 
 def Bad (lookup : Bodies) (plan : Plan) (k : Claim) := k ∈ plan ∧ checks lookup plan k = false
 
@@ -108,8 +102,7 @@ theorem Scheduled.drop (ok : Scheduled lookup work plan (k :: rest,queued)) :
 theorem Scheduled.closed (ok : Scheduled lookup work plan (todo,queued)) :
     CallFrame.closed lookup (drain lookup (parents lookup work) plan todo queued) := by
   fun_induction drain lookup (parents lookup work) plan todo queued
-  · rw [drain]
-    simpa [CallFrame.closed,List.all_eq_true,List.find?_eq_none] using ok.finish
+  · rw [drain]; exact ok.finish
   · rename_i bad _ ih
     rw [drain,dif_pos bad]
     exact ih ok.drop

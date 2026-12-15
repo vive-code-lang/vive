@@ -84,6 +84,12 @@ abbrev Parents := Std.HashMap Formal (List Formal)
 def exits (k : Formal) : List Claim := [(k.1,k.2,true),(k.1,k.2,false)]
 def formal (k : Claim) : Formal := (k.1,k.2.1)
 
+theorem exits_iff (k : Claim) (i : Formal) : k ∈ exits i ↔ formal k = i := by
+  rcases k with ⟨_,_,side⟩; cases i; cases side <;> simp [exits,formal]
+
+theorem claims_iff {xs : List Formal} : k ∈ xs.flatMap exits ↔ formal k ∈ xs := by
+  simp [exits_iff]
+
 @[inline] def addParents (back : Parents) (parent : Formal) (targets : List Formal) :=
   targets.foldl (fun back child => back.alter child fun old => some (parent :: old.getD [])) back
 
@@ -93,7 +99,7 @@ def revisit (back : Parents) (k : Claim) (todo : List Claim) (queued : Plan) :=
   (back.getD (formal k) []).foldl (init := (todo,queued)) fun acc parent =>
     (exits parent).foldl Scheduling.send acc
 
-theorem erase_smaller (p : Plan) (h : k ∈ p) : (p.erase k).size < p.size := by
+theorem loss (p : Plan) (h : k ∈ p) : (p.erase k).size + 1 = p.size := by
   have live := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr ⟨k,h⟩
   rw [Std.HashSet.isEmpty_eq_size_eq_zero,beq_eq_false_iff_ne] at live
   rw [Std.HashSet.size_erase,if_pos h]
@@ -110,7 +116,7 @@ def drain (lookup : Bodies) (back : Parents) (plan : Plan) (pending : List Claim
     else drain lookup back plan ks (queued.erase k)
 termination_by (plan.size,pending.length)
 decreasing_by
-  · exact Prod.Lex.left _ _ (erase_smaller _ _bad.1)
+  · exact Prod.Lex.left _ _ (by have := loss plan _bad.1; omega)
   · exact Prod.Lex.right _ (Nat.lt_succ_self _)
 
 def discovery (lookup : Bodies) (needs : List Formal) :=
@@ -139,6 +145,6 @@ def infer (p : Checked) : Plan :=
 
 /-- Admission cache keys include only outcomes used at these call sites. -/
 def projected (plan : Plan) (needs : List Formal) : List Claim :=
-  needs.flatMap fun (name,i) => [(name,i,true),(name,i,false)].filter plan.contains
+  needs.flatMap fun k => (exits k).filter plan.contains
 
 end Vive.Core.CallFrame

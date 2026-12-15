@@ -21,12 +21,6 @@ private theorem room {s} (h : Scheduled lookup work plan s) : s.1.length ≤ 2*w
     (fun i m _ => claims_iff.mpr (h.pending i m))
   simpa only [Worklist.weight_one,claims,claims_length] using le
 
-private theorem after (h : k ∈ (s : Plan)) : (s.erase k).size + 1 = s.size := by
-  have present := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr ⟨k,h⟩
-  rw [Std.HashSet.isEmpty_eq_size_eq_zero,beq_eq_false_iff_ne] at present
-  rw [Std.HashSet.size_erase,if_pos h]
-  omega
-
 structure Account (lookup : Bodies) (work : List Formal) (plan : Plan) (s : Queue) (history : History) (out : Plan) : Prop where
   pops : history.length ≤ s.1.length + 2*notifications (parents lookup work) history
   weighted : notifications (parents lookup work) history + credits out (links lookup work) = credits plan (links lookup work)
@@ -49,7 +43,7 @@ theorem Run.account (r : Run lookup work plan q visits out) (ok : Scheduled look
     obtain ⟨pops,weighted,lost,peak⟩ := ih ok.drop
     have cost := (revisited ok.queue.pop k (parents lookup work)).2.2
     have charged := spent bad.1 (links lookup work)
-    have removed := after bad.1
+    have removed := CallFrame.loss plan bad.1
     constructor
     · simp only [List.length_cons,notifications,if_true,nextQueue] at *
       omega
