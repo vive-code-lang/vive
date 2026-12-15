@@ -542,8 +542,9 @@ The report gives each grouped field its type, so `x y:word`
 appears as `x:word y:word`.
 When a syntax input builds a keyword such as `pub` or `fn`, look
 for the written heading in `patterns`. For `f{tail} name(..Inputs)` with
-`tail=n`, the `signatures` list also describes `Inputs`. A closure such
-as `f := move fn ..Inputs -> result:word => n` lists its input group too.
+`tail=n`, the `signatures` list also describes `Inputs`. For `f bind worker arrow n` with
+`syntax worker=fn:Read`, supplying `:=` and `=>` makes `f` a local
+function. Look for `Read` in `signatures` even across a helper call.
 For a worker declared as `fn name:Sig`, compare the worker in
 `headers` with `Sig` in `signatures`. If `Sig<T>` uses
 `firm.Item` and you import `Item as T`, both show `firm.Item`

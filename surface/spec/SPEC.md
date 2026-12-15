@@ -579,6 +579,9 @@ declaration selectors, initializers and generated code columns.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 contracts used in generated headers or closures, in order of use.
+A closure can receive `:=`, `=>` or its heading through syntax inputs.
+A default heading retains its earlier inputs and the types and
+signatures from the file that supplied them.
 A generated worker that inherits a whole signature distinguishes
 declared types from parameters using the same names as the signature.
 A generic worker that splices an input group also publishes its

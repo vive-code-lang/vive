@@ -40,7 +40,7 @@ private structure Spelling where
   caller := false
   deriving BEq, Hashable
 
-private structure Fixed where
+private structure Binding where
   site : Origin
   text : String
   refs? : Option (List (String × String)) := none
@@ -50,6 +50,11 @@ private structure Fixed where
   spelling? : Option Spelling := none
   /-- Catalogs supplied by an earlier declaration when this operand was passed. -/
   siblings : List String := []
+  deriving BEq, Hashable
+
+private structure Fixed extends Binding where
+  /-- A whole local heading binds in the issuing scope, before later defaults. -/
+  worker? : Option (Origin × String × List (String × Option Binding)) := none
   deriving BEq, Hashable
 
 private abbrev Captured := Std.HashMap String (Option Fixed)
@@ -298,6 +303,23 @@ private def composedName (site : Origin) (args : Captured) (name : String) : Opt
     if literal then none else some {whole? := some text}
   return {ref with text,refs? := none,literal,spelling?}
 
+private def selectedForm? (args : Captured) (key : String)
+    (forms : Array String) (possible : String → Bool) : Option String := do
+  if forms.contains key then return key
+  if key.contains '{' then
+    let names := choices (bindLiterals args key) fun _ => forms
+    return ← names.find? forms.contains
+  guard (possible key)
+  if let some arg := args[key]?.join then
+    if arg.literal then return ← forms.find? (· == arg.text)
+  forms[0]?
+
+private def workerText? (args : Captured) (text : String) : Option String := do
+  guard (text.contains '(' || text.contains ':')
+  let head := text.takeWhile fun c => c != '(' && c != ':'
+  guard (selectedForm? args head #["fn"] args.contains).isSome
+  return "fn _" ++ text.drop head.length
+
 /-- Each type root in a supplied array or application keeps its own
     scope even if a later helper refers to the whole type by name. -/
 private def fixedArgument (b : Review) (site : Origin) (args : Captured)
@@ -324,6 +346,12 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
       let refs := boundTypes args word fun n =>
         if n.contains '{' then composedName site args n else fixedName site args n
       {a with refs? := some refs} else value
+  let value := match workerText? args word with
+    | none => value
+    | some text =>
+      let earlier := args.toList.map fun (key,arg) => (key,arg.map (·.toBinding))
+      let arg := value.getD {site,text := word}
+      some {arg with worker? := some (site,text,earlier)}
   if closed && !args.contains key && (Identifier.valid (Source.labelName key) true || fixedList args key) then
     value.map fun a => {a with literal := true}
   else value
@@ -1675,16 +1703,10 @@ private def headerForms := #["fn","proc","signature"]
 /-- A syntax input can supply all or part of a header keyword. Read
     the groups it can use without presenting one possible worker as fixed. -/
 private def headerForm? (f : Frame.DeclarationFamily) (args : Captured) (key : String)
-    (forms : Array String) (loops : List Frame.Family := []) : Option String := do
-  if forms.contains key then return key
-  if key.contains '{' then
-    let names := choices (bindLiterals args key) fun _ => forms
-    return ← names.find? forms.contains
-  guard (f.parameters.any (fun p => p.key == key && p.input matches .text) ||
-    loops.any (fun l => (l.rows.isEmpty || l.argument?.isSome) && l.names.contains key))
-  if let some arg := args[key]?.join then
-    if arg.literal then return ← forms.find? (· == arg.text)
-  forms[0]?
+    (forms : Array String) (loops : List Frame.Family := []) : Option String :=
+  selectedForm? args key forms fun n =>
+    f.parameters.any (fun p => p.key == n && p.input matches .text) ||
+    loops.any (fun l => (l.rows.isEmpty || l.argument?.isSome) && l.names.contains n)
 
 /-- Test the lexical spellings against a counted selector without
     enumerating a possibly large range. Repeated holes share one value. -/
@@ -2083,6 +2105,23 @@ private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
 termination_by available.size
 decreasing_by exact fewerFamilies _found
 
+/-- A syntax default or nested call may supply an entire local heading.
+    Its private types and signatures belong to the issuing file. -/
+private def reviewWorkerValue (templates : Thunk Source.FamilyMap) (b : Review)
+    (scope : Source.InputTemplates) (arg : Fixed) : StateM Reads Unit := do
+  let some (site,text,earlier) := arg.worker? | return
+  let some owner := (templates.get.getD site.1 {}).values.find? (·.definitionId == site) | return
+  let .ok ts := lex owner.file text owner.firstLine | return
+  let ts := Frame.rowTemplate ts
+  let inputs : Captured := .ofList <| earlier.filterMap fun (k,v) =>
+    if owner.parameters.any (fun p => p.input.captured && p.key == k) then none else
+    some (k,v.map fun t => {toBinding := t})
+  let uses := readSignatures owner scope inputs (.pure []) text 1 (.pure ts) (ts.extract 0 2) ts
+  let refs := Thunk.mk fun _ =>
+    let (name,types) := patternTypes text {}
+    headingTypes owner b (Thunk.mk fun _ => markers inputs) inputs none (fun _ => false) ⟨text,.pure text⟩ name types
+  modify fun r => {r with signatures := r.signatures ++ uses.getD #[], types := refs :: r.types}
+
 private structure Region where
   env : Source.Headers.Scope := {}
   inputs : Captured := {}
@@ -2158,7 +2197,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let lexical := if passed?.isNone then links else links.map fun values =>
     values.filterMap fun key a => if a.argument then some ({text := key,kind := a.kind} : Link) else none
   let groups := b.inputs?.isSome && (!passed.isEmpty || !(scope.imports.definitions.getD f.file {}).isEmpty)
-  let mut owner := if needed && f.body.any (·.contains ':') then b.providers f.file else {}
+  let mut owner := if needed && (f.body.any (·.contains ':') ||
+    f.parameters.any (fun p => p.default?.any (·.contains ':'))) then b.providers f.file else {}
   -- Without defaults, a literal annotation must contain the first letter
   -- of a defining name. Avoid lexing unrelated template bodies.
   if !owner.isEmpty && !f.parameters.any (·.default?.isSome) then
@@ -2177,7 +2217,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   -- Capture types see all syntax inputs, including those fixed by a nested call.
   let known := Thunk.mk fun _ => fixedInputs f b passed passed?.isSome
   -- A value or place named Lane does not change the meaning of n:Lane.
-  let typeInputs := Thunk.mk fun _ => inputBindings f b passed links known passed?.isSome
+  let typeInputs := Core.deferredIndex fun _ => inputBindings f b passed links known passed?.isSome
   if needed && f.statements then
     let annotations := f.parameters.toList.filterMap fun p => match p.input with
       | .capture (.value (some ty)) => some ty.val
@@ -2204,9 +2244,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static"))
   let selectors := scopedSelectors rowsOf b local_ identity outer? defs
   let inputs : Thunk Keys := Thunk.mk fun _ => syntaxKeys f
+  let workerKeys := Core.deferredIndex fun _ => Std.HashSet.ofArray (f.names.map Frame.Family.roleKey)
   let columns := statementScopes f local_ selectors
   let selected : Scopes := if symbolic then {} else selectors.get
-  let headerRows := Thunk.mk fun _ =>
+  let headerRows := Core.deferredIndex fun _ =>
     if rowsOf.statements && selectors.get.sites.isEmpty then
       (scopedSelectors {f with statements := false} b local_ identity outer?).get else selectors.get
   let headerLoops := fun j => if j == 0 then [] else (headerRows.get.at? j).elim [] (·.loops)
@@ -2327,11 +2368,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let original := if !interpolated then .pure ts else Thunk.mk fun _ =>
       ((lex f.file written (j+1)).toOption.map Frame.rowTemplate).getD ts
     let header : Written := ⟨written,Thunk.mk fun _ => headingText original.get⟩
-    let choose := fun (i : Nat) forms => do
-      let token ← original.get[i]?
+    let select := fun name forms =>
       let loops := headerLoops j
       let read := fun (known : Thunk Captured) name => (headerForm? f known.get name forms loops).toList
-      (fromLoops read (.pure local_) loops (selectorName token)).head?
+      (fromLoops read (.pure local_) loops name).head?
+    let choose := fun (i : Nat) forms => original.get[i]?.bind fun token => select (selectorName token) forms
     let markedSetting := fun (spelling : Written) => Id.run do
       let keys := Thunk.mk fun _ => group.elim identity.get (·.bindings)
       if (memberPattern? spelling keys).isSome then return true
@@ -2538,33 +2579,27 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         unread := j :: (if heading.inherits then region.settings ++ unread else unread)
       else if dataHead raw then
         typedPatterns := typedPatterns.insert j {resolved := header.text.get,written := header.text.get}
-    for i in [:ts.size] do
-      let head := ts[i]!
+    let workers := if top || !(typed || groups) then #[] else
+      let next := Frame.FamilyBody.next f.body Frame.FamilyBody.content last
+      let nested := f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!)
+      Frame.WorkerSites.headings workerKeys.get original.get nested fun key op => (select key #[op]).isSome
+    -- An emitted heading may have a public or a public policy prefix.
+    for n in [:(if top then min 3 ts.size else workers.size)] do
+      let closure := !top
+      let (i,words) := if closure then workers[n]! else (n,ts)
+      let head := words[i]!
+      if closure then
+        if let some arg := argument? local_ (selectorName head) then
+          reviewWorkerValue templates b scope arg
       let modifier := openHead && i != keyword &&
         ((i == 1 && (choose 0 #["pub","asm"]).isSome) ||
           (i == 2 && (choose 0 #["pub"]).isSome && (choose 1 #["policy"]).isSome)) &&
         original.get[i+1]?.any (fun t => headingName t.text)
-      let literal := Frame.Substitution.procedureHead head.text
-      let generated := modifier || (top && i == keyword)
-      let assigned := !literal && i > 0 && (ts[i-1]!.text == ":=" || ts[i-1]!.text == "=")
-      unless literal || generated || assigned do continue
-      let moved := assigned && ts[i+1]?.any (fun n => Identifier.valid n.text true) &&
-        (choose i #["move"]).isSome && (choose (i+1) #["fn"]).isSome
-      -- A literal fn is visited on its own. Advance past a generated capture only once.
-      if moved && ts[i+1]!.text == "fn" then continue
-      let i := if moved then i+1 else i
-      let head := ts[i]!
+      let literal := if closure then head.text == "fn" else Frame.Substitution.procedureHead head.text
+      unless closure || literal || modifier || i == keyword do continue
       let symbolic := modifier || !literal
-      let heading := if symbolic then original.get else ts
-      let closure := (head.text == "fn" || assigned) &&
-        heading[i+1]?.any (fun n => (n.text matches "(" | ":" | "..") ||
-          (!generated && i > 0 && Identifier.valid n.text true))
-      unless literal || generated || closure do continue
+      let heading := if !closure && symbolic then original.get else words
       let tail := heading.extract (i+1) heading.size
-      -- With no body, a caller-supplied name and `..args` can be a record-forwarding call.
-      if closure && !Frame.Logical.hasBodyMarker tail then
-        let next := Frame.FamilyBody.next f.body Frame.FamilyBody.content last
-        unless f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!) do continue
       let some head := if literal then some head else
           (choose i (if closure then #["fn"] else headerForms)).map fun form => {head with text := form}
         | continue
@@ -2618,6 +2653,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let p? := shape.bind fun h => h.declaration.procedure
         let annotations := p?.elim [] fun p => frameTypes p.frame true
         let scope := if f.statements && j > 0 then headerRows.get.at? j else group
+        let header := if closure then {header with text := Thunk.mk fun _ => headingText ts} else header
         let args := Thunk.mk fun _ =>
           if typed then
             headingTypes f b identity typeInputs.get scope (issued j) header (p?.elim "" (·.name)) annotations

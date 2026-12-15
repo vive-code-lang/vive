@@ -552,6 +552,22 @@ pub family Build prefix label
         self.assertEqual(api["templates"]["Build"]["constants"],
                          {"A::First": 2, "A::Paid": 3, "B::Free": 4, "B::Paid": 5})
 
+    def test_local_worker_reads_provider_types_through_fragment_syntax(self):
+        source = '''type Lane = u8
+signature Add(x:Lane):Lane
+fragment Run(place dst, syntax bind, syntax worker, syntax arrow) local f
+  f bind worker arrow x +% 1
+  dst = word(f(255)?)
+pub fragment Build(place dst, syntax bind, syntax arrow, syntax Group=Add, syntax impl=fn:Group)
+  expand Run(dst,bind,impl,arrow)
+'''
+        direct = source.replace('worker arrow', 'worker(x:Lane):Lane arrow').replace('fn:Group', 'fn')
+        assembled = source.replace('Group=Add, syntax impl=fn:Group', 'tail=n, syntax T=Lane, syntax impl=f{tail}(x:T):T')
+        for owner in (source, direct, assembled):
+            api = review_build(owner)
+            self.assertNotEqual(review_build(owner.replace('u8', 'u16'))['fingerprint'], api['fingerprint'])
+            self.assertEqual(review_build(owner.replace('x +% 1', 'x +% 2')), api)
+
     def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
         owner = """type Hidden = u8
 frame State value:Hidden
