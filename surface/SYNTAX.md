@@ -4413,15 +4413,18 @@ precision preserves every bit. Ordinary conversion rounds once to nearest with
 ties to even. Under ambient arithmetic, a runtime conversion uses the caller's
 floating environment and requires the module's native grant. An explicit decimal
 literal such as `f32(18014399583223809)` rounds directly to the selected
-precision at compile time in either mode. For `f32(7 / 2)` the integer division
-yields 3 before the conversion. A transparent alias such as `type Sample = f32`
-also works as `Sample(x)`. A visible procedure of the same name takes precedence.
+precision at compile time in either mode. The target also sets the precision
+of an untyped floating expression. For example, `f32((16777216.0 + 1) - 16777216)`
+gives zero. With `f64(16777216)` as the first operand, the sum and difference
+use binary64 and the conversion returns 1. In `f32(7 / 2)` the integer division
+yields 3. A transparent alias such as `type Sample = f32` also works as
+`Sample(x)`. A visible procedure named `Sample` takes precedence.
 
 In a logical procedure, use `sqrt(x)` for a square root. Use `fma(a, b, c)`
 to round the product plus the addend once. For example,
 `fn magnitude(x y:f32):f32 => sqrt(fma(x, x, y * y))` rounds
 `y * y` first. Both calls follow the enclosing floating-point policy.
-A visible procedure or constructor of the same name takes precedence.
+To call a declared procedure named `sqrt` or `fma`, enclose its name in backticks.
 
 Use `F:float` for either precision. To convert between two independently
 selected precisions, write `pub fn cast<F:float,G:float>(x:F):G => G(x)`.

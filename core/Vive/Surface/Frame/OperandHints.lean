@@ -441,6 +441,11 @@ private def OperandContext.defaultInteger (ty : String) :=
   ty == "word" || ty == "i64" || (ty.back == '>' &&
     (h.shapes.scalar? ty).any fun t => t == .word || t == .integer (.structural (.full ⟨true,.u64⟩)))
 
+/-- A float target can receive a bare decimal or floating arithmetic whose
+    precision is still open. Integer subexpressions keep their own domain. -/
+@[inline] def OperandContext.untypedFloat (e : Expr) : m Bool := do
+  return (decimalAtom? e).isSome || ((← h.evidence e) matches .floating)
+
 def OperandContext.untypedInteger (e : Expr) (ty : Option String := none) : m Bool := do
   unless takesPrecision e do return false
   if contextualInteger e then return true

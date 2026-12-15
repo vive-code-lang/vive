@@ -246,7 +246,7 @@ def Callee.writtenInputs (c : Callee) (terms : List Term) : Read (List Input) :=
   terms.mapM Term.callInput
 
 private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Option String) : Read String := do
-  if (Surface.Frame.decimalAtom? arg.term).isSome then return ← arg.readAs dst (some ty)
+  if ← (operandContext (← read) (← get)).untypedFloat arg.term then return ← arg.readAs dst (some ty)
   let x ← arg.numberInput
   let host := (← get).scope.ambient
   let source := (← typeOf x).getD "word"

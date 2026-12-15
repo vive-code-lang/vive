@@ -101,6 +101,12 @@ pub fn composed(a b c:f32) -> fused separate root:word
 
 fn identity<T>(item:T):T => item
 
+pub fn targets() -> narrow wide constant quotient:word
+  a := f32(identity(1.0000000596046448)? + 0)
+  b := f32(identity<f64>(1.0000000596046448)? + 0)
+  c := Sample(static(16777216 + 1 - 16777216))
+  return a.bits, b.bits, c.bits, f32(identity(7 / 2)?).bits
+
 fn peer<F:float>(x:F):F
   product := fma(identity(identity(1.00000005960464477539062500001)? * 1)?, x, 0)
   return product - identity(1)?
@@ -153,6 +159,10 @@ def check(work):
     lib.vive_generic.restype = C.c_bool
     assert lib.vive_generic(*(C.byref(x) for x in values))
     assert [v.value for v in values] == [0x3f800001, 0x3ff0000010000000, 0, 0x3ff0000000000000]
+    lib.vive_targets.argtypes = lib.vive_generic.argtypes
+    lib.vive_targets.restype = C.c_bool
+    assert lib.vive_targets(*(C.byref(x) for x in values))
+    assert [v.value for v in values] == [0x3f800001, 0x3f800000, 0, 0x40400000]
     lib.vive_widths.argtypes = [C.c_uint64, C.POINTER(C.c_uint64), C.POINTER(C.c_uint64)]
     lib.vive_widths.restype = C.c_bool
     signaling = 0xfff0000000000123
