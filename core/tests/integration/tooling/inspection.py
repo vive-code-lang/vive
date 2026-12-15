@@ -1163,6 +1163,13 @@ pub fn pick(deq:&Deque<word>, index:word) -> item:&word@deq
 
 
 def foreign_trust():
+    scalar, = query("coverage", "tests/integration/ambient_f32/rows.vive",
+                    "row_cells", "--without", "loop-lowering")["exports"]
+    assert scalar["proofs"]["renderedViews"]["status"] == "unsupported"
+    granted = scalar["proofs"]["grantedViews"]
+    assert granted["status"] == "conditional", granted
+    assert granted["requiredGrants"] == [str(CORE / "std/ambient_f32.vive")]
+
     window, = query("coverage", "bench/foreign/readonly-view/views.vive", "window")["exports"]
     gap = window["proofs"]["referenceFrame"]["firstUnsupported"]
     assert gap["procedure"] == "read" and gap["pc"] is None

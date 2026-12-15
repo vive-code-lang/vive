@@ -28,7 +28,7 @@ private def FileInput.external (input : FileInput) (name : String) (passes : Lis
   let q ← graph.procedure key
   let units := products p graph key options
   let types := Typing.certify graph q.decl.name
-  let claims := publicReports p graph q types units false ++
+  let claims := publicReports p graph q types units ++
     (renderedHost p graph q units).toList.map ("renderedHost", ·)
   if claims.isEmpty then throw s!"no public export reader for '{name}'"
   let row := JsonOutput.object (entryLabel q.decl ++ [("proofs",JsonOutput.object claims)])

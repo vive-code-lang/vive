@@ -675,7 +675,7 @@ before the result widens to a word.
 | `--typing` | One typing decision for the linked declarations, including open generics. Read `typing.status`. |
 | `DIRECTORY --recursive` | Tracked `.vive` files as independent inputs. With `--typing`, one declaration decision per file. `--report PATH` saves one JSON line per file including failures. Query projects separately when a file needs package context. |
 | `FILE PROCEDURE --waits` or `PROJECT MEMBER --waits` | Interaction progress for the named concrete entry. |
-| `FILE PROCEDURE --without PASS` | Check the selected public C export. Repeat `--without PASS` to disable more passes. The report lists the symbol, disabled passes and applicable `renderedExport`, `renderedViews` or `renderedHost` claims. |
+| `FILE PROCEDURE --without PASS` | Check the selected public C export. Repeat `--without PASS` to disable more passes. The report lists the symbol, disabled passes and applicable `renderedExport`, `renderedViews`, `renderedHost`, `grantedExport` and `grantedViews` claims. |
 
 If the reader cannot validate an optimized loop, try its scalar body.
 Use the same options for coverage and C emission.
@@ -691,6 +691,13 @@ The report names the export in `symbol` and the disabled passes in
 `renderedExport` are `proved` for this request. Omit
 `--without loop-lowering` to check the default export and read
 the source and graph claims.
+
+For [`row_cells`](../tests/integration/ambient_f32/rows.vive),
+`--without loop-lowering` selects the scalar worker.
+`renderedViews` remains `unsupported` because the ambient operations
+need permission. `grantedViews` is `conditional` for this worker.
+To emit it, keep the same pass settings and use
+`--trust-foreign-module` for each path in `requiredGrants`.
 
 For `view<u8>` and `mutview<u8>`, the public wrapper checks a byte
 range. In the [typed octet example](../tests/integration/source_forms/logical_calls/windows.py),
@@ -2382,8 +2389,9 @@ have to trust. The coverage query leaves that decision to the host.
 
 Lean readers can call `Coverage.publicReports` in
 `Vive.Compiler.Coverage.Granted` for both `grantedExport` and
-`grantedViews`. When both apply, they inspect the same preview
-and report their conclusions separately.
+`grantedViews`. Pass the selected `Products` as the last argument.
+Both readers inspect the same preview for that request and report
+their conclusions separately.
 
 A direct external word declaration also emits a private C adapter. Try
 `./vive coverage benchmarks/cases/stdlib/slices/std_slice_common/clock.vive slice_elapsed`.

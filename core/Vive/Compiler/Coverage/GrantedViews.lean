@@ -5,7 +5,7 @@ import Vive.Compiler.Coverage.ViewNumeric
 import Vive.Compiler.Rendered.Views.Region
 
 /-! Check an explicitly authorized view export against its original
-    source graph. The default request retains its own verdict. -/
+    source graph. The request without grants keeps its own verdict. -/
 namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode)
@@ -97,11 +97,11 @@ private def ordinary (choices : List Optimization.Worker)
   | _,act => check act
 
 open Rendered.Views in
-private def regionReport (g : Checked) (l : Native.Lowering) (root : String) (product : C.Export) (why : String) : Value :=
+private def regionReport (req : Rendered.Request) (g : Checked) (l : Native.Lowering) (root : String) (product : C.Export) (why : String) : Value :=
   let gap := unsupported g root none
   let choices := Optimization.choices l
   let read := fun fast =>
-    let on := Region.read publicRequest g l.graph root (Arithmetic.emit true (some fast) (.ok product)) choices
+    let on := Region.read req g l.graph root (Arithmetic.emit true (some fast) (.ok product)) choices
     let off := ordinary choices on rfl
     let without := match off with
       | .ok a => describe a [fast] (region := .disabled)
@@ -127,13 +127,13 @@ def inspectGrantedViews (g : Checked) (root : String) (units : Products) (produc
     let bytes := g.procs.any (fun p => p.decl.nativeLeaf.isSome && p.decl.args.any (·.ty.isByteView))
     let ambient := g.procs.any (fun q => match q.decl.nativeLeaf with | some (.ambient _) => true | _ => false)
     let protocol : C.Views.Foreign.Protocol := if ambient then .ambient else if bytes then .borrowed else .words
-    let read := fun mode => Rendered.Views.Providers.read publicRequest g l.graph root
+    let read := fun mode => Rendered.Views.Providers.read units.request g l.graph root
       (Rendered.Views.Profile.output mode (.ok product)) (Optimization.choices l) protocol
     match read none with
     | .ok a => return describe a []
     | .error e =>
       if ambient && product.unit.definitions.any C.Preprocessor.Arithmetic.relevant then
-        return regionReport g l root product e
+        return regionReport units.request g l root product e
       unless C.Preprocessor.Projection.sensitive product.unit do return gap e
       let cold := read (some false)
       let hot := read (some true)

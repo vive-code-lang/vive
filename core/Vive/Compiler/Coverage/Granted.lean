@@ -6,7 +6,7 @@ import Vive.Compiler.Rendered.Authority
 /-!
 # Conditional public exports
 
-The regular report describes the default host request. Its companion
+The regular report describes the selected request. Its companion
 uses a preview with the precise declaration-origin list and checks
 the public semantics of that product. The authority theorem governs
 every choice of grants by the host, including the empty list.
@@ -42,22 +42,22 @@ private def qualified (names : List String) : Value → Value
   | report => report
 
 /-- The public payload and view inspections use the same granted product. -/
-private def preview (input graph : Checked) (root : String) : Option ((C.Export → Value) → Value) :=
+private def preview (req : Rendered.Request) (input graph : Checked) (root : String) : Option ((C.Export → Value) → Value) :=
   match required : Rendered.Authority.required graph with
   | .error _ | .ok [] => none
   | .ok names =>
-    match Rendered.Authority.preview publicRequest input graph root required with
+    match Rendered.Authority.preview req input graph root required with
     | .ok p => some fun inspect => qualified names (inspect p.product)
     | .error e => some fun _ => withField (unsupported graph root none e) "requiredGrants" (encode names)
 
 def publicReports (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
-    (units : Products) (grants := true) : List (String × Value) :=
+    (units : Products) : List (String × Value) :=
   let reports := viewReports graph q types units
   let views := reports.map (·.views)
   let onlyWords := views.isSome && q.decl.args.all (·.ty == .word)
   let result := if onlyWords then views else renderedExport input graph q types units
-  let scalar := grants && views.isSome && (Native.ViewC.shape q).isSome
-  let preview? := if grants && (result.isSome || scalar) then preview input graph q.decl.name else none
+  let scalar := views.isSome && (Native.ViewC.shape q).isSome
+  let preview? := if result.isSome || scalar then preview units.request input graph q.decl.name else none
   let granted := if result.isSome then preview?.map (· (payload input graph q types units)) else none
   let grantedView := if scalar then preview?.map (· (inspectGrantedViews graph q.decl.name units)) else none
   let linked := if onlyWords then none else reports.bind (fun r => r.linked ())
