@@ -2,7 +2,7 @@
 import Vive.Source.HeaderKinds
 import ViveProofs.Grammar.Lexer.Ascii
 import ViveProofs.Text.StripPrefix
-import ViveProofs.Text.Replace.Match
+import ViveProofs.Text.UTF8.Scalar
 
 /-! Recognition of a keyword at the start of a physical source
     window. Its separator is a nonempty maximal whitespace run.
@@ -10,7 +10,7 @@ import ViveProofs.Text.Replace.Match
 namespace ViveProofs.CoreSyntax.Headers.Prefix
 open Vive.Source.RowHead (after? firstByte)
 open Vive.Surface.Lexer (byteAt)
-open Text (Suffix window width)
+open Text (Suffix window width utf8)
 
 def Gap (xs : List Char) := xs.head?.any Char.isWhitespace
 
@@ -56,23 +56,35 @@ private theorem sameStart {key : String} (src : Suffix text i (raw++extra)) (wor
       right
       exact beq_iff_eq.mpr (src.byte.trans (Suffix.start (String.mk (c::cs))).byte.symm)
 
+theorem matched {s key : String} :
+    Vive.Source.RowHead.byteMatch s i key ↔ ∃ (stop : i + key.utf8ByteSize ≤ s.utf8ByteSize),
+      ∀ j (hj : j < key.utf8ByteSize), s.getUtf8Byte (i+j) (by omega) = key.getUtf8Byte j hj := by
+  unfold Vive.Source.RowHead.byteMatch
+  split
+  · simp_all only [Nat.all_eq_finRange_all,List.all_eq_true,Fin.forall_iff,List.finRange,List.mem_ofFn,
+      exists_eq,true_implies,beq_iff_eq,exists_true_left]
+  · exact ⟨by simp,by rintro ⟨_,_⟩; contradiction⟩
+
 private theorem bounded {key : String} (src : Suffix text i (raw++extra)) :
-    key.endPos.byteIdx ≤ (window text i raw).bsize ∧ text.substrEq ⟨i⟩ key 0 key.endPos.byteIdx ↔
+    key.endPos.byteIdx ≤ (window text i raw).bsize ∧ Vive.Source.RowHead.byteMatch text i key ↔
       ∃ rest, raw = key.toList ++ rest := by
-  rw [src.substrEq]
-  change width key.toList ≤ i + width raw - i ∧ _ ↔ _
-  rw [Nat.add_sub_cancel_left]
+  change key.utf8ByteSize ≤ i + width raw - i ∧ _ ↔ _
+  have word : key.toList <+: raw ↔ ∃ rest, raw = key.toList ++ rest := by simp [List.IsPrefix,eq_comm]
+  rw [Nat.add_sub_cancel_left,matched,←word,←Text.UTF8.prefix_iff,List.isPrefix_iff_getElem]
+  have n : (utf8 key.toList).length = key.utf8ByteSize := Text.encoded_length _
+  have length_ := Text.encoded_length raw
   constructor
-  · rintro ⟨fits,rest,eq⟩
-    rcases List.append_eq_append_iff.mp eq with ⟨as,keyEq,_⟩ | ⟨bs,rawEq,_⟩
-    · rw [keyEq,Text.width_append] at fits
-      by_cases empty : as = []
-      · exact ⟨[],by simpa [empty] using keyEq.symm⟩
-      have := Text.width_pos empty
-      omega
-    · exact ⟨bs,rawEq⟩
-  · rintro ⟨rest,rfl⟩
-    exact ⟨by simp [Text.width_append],_,List.append_assoc ..⟩
+  · rintro ⟨room,stop,h⟩
+    refine ⟨by omega,?_⟩
+    intro j hj
+    rw [←src.encodedByte (by omega)]
+    exact (h j (by omega)).symm
+  · rintro ⟨room,h⟩
+    have stop : i + key.utf8ByteSize ≤ text.utf8ByteSize := by rw [src.size,Text.width_append]; omega
+    refine ⟨by omega,stop,?_⟩
+    intro j hj
+    rw [src.encodedByte _ (by omega)]
+    exact (h j (by omega)).symm
 
 /-- The byte bound keeps the match inside this physical row. -/
 theorem dropPrefix_eq (src : Suffix text i (raw++extra)) :

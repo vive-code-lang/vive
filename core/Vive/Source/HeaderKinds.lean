@@ -10,14 +10,14 @@ def RowHead.anyWord (row : Substring) : List String → Bool
   | [] => false
   | key :: rest => (RowHead.after? row key).isSome || RowHead.anyWord row rest
 
-private def startsWord (row : Substring) (word : String) : Bool :=
+def RowHead.startsWord (row : Substring) (word : String) : Bool :=
   (RowHead.dropPrefix? row word).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
 
 def publicImport (row : Substring) : Bool :=
-  (RowHead.after? row "pub").any fun tail => startsWord tail "import"
+  (RowHead.after? row "pub").any fun tail => RowHead.startsWord tail "import"
 
 def fileGroupDirective (row : Substring) : Bool :=
-  (startsWord row "import" && !RowHead.begins row ["import","proc"]) || publicImport row
+  (RowHead.startsWord row "import" && !RowHead.begins row ["import","proc"]) || publicImport row
 
 @[inline] private def roleHeader (s : Substring) (key : String) :=
   (RowHead.dropPrefix? s key).any fun tail =>

@@ -77,4 +77,25 @@ theorem decodeChar_iff (src : ByteArray) (i : Nat) (c : Char) :
   split <;> try split <;> try split
   all_goals simp [step, and_assoc, ←exists_and_left, and_left_comm, and_comm, Nat.add_assoc]
 
+/-- A prefix of complete UTF-8 encodings determines the same scalar prefix. -/
+theorem prefix_iff (xs ys : List Char) : utf8 xs <+: utf8 ys ↔ xs <+: ys := by
+  constructor
+  · intro hit
+    induction xs generalizing ys with
+    | nil => simp
+    | cons x xs ih =>
+      cases ys with
+      | nil => have := hit.length_le; simp [encoded_length,Nat.ne_of_gt x.utf8Size_pos] at this
+      | cons y ys =>
+        let bytes : ByteArray := ⟨(utf8 (y::ys)).toArray⟩
+        have a : String.utf8EncodeChar x <+: utf8 (y::ys) :=
+          (List.prefix_append _ (utf8 xs)).trans hit
+        have b : String.utf8EncodeChar y <+: utf8 (y::ys) := List.prefix_append _ _
+        have same : x = y := Option.some.inj <|
+          ((UTF8.decodeChar_iff bytes 0 x).mpr a).symm.trans ((UTF8.decodeChar_iff bytes 0 y).mpr b)
+        subst y
+        obtain ⟨rest,h⟩ := hit
+        exact List.cons_prefix_cons.mpr ⟨rfl,ih _ ⟨rest,by simpa [utf8,List.append_assoc] using h⟩⟩
+  · rintro ⟨zs,rfl⟩;simp [utf8]
+
 end ViveProofs.Text.UTF8

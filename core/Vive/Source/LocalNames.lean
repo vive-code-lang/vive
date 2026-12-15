@@ -7,14 +7,12 @@ import Vive.Surface.Frame.TypeNames
 /-! Header names required before elaborating procedures. -/
 namespace Vive.Source.Bodies
 
-def isNamespace (s : Substring) :=
-  RowHead.firstByte s == Surface.Lexer.ascii 'n' &&
-    (s == "namespace".toSubstring || RowHead.begins s ["namespace"])
+def isNamespace (s : Substring) := RowHead.startsWord s "namespace"
 
 /-- The declaration renderer emits this row at a namespace dedent. -/
 def namespaceEnd := "end namespace"
 
-def isNamespaceEnd (s : Substring) := s == namespaceEnd.toSubstring
+def isNamespaceEnd (s : Substring) := (RowHead.dropPrefix? s namespaceEnd).any Substring.isEmpty
 
 def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
   match lineTokens s with

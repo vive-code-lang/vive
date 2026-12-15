@@ -109,6 +109,7 @@ theorem step_eq {r : Rules} (live : i < body.rows.size) :
   simp only [all_eq,beginBlock,grouped,view_child,bind_assoc,pure_bind]
   by_cases h : Vive.Source.Bodies.isNamespace (directive body r.writer.mask i) <;> simp only [h, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
+attribute [local irreducible] Vive.Source.RowHead.after? in
 theorem Walk.executes (h : Walk r task s t rows) :
     walk r task s = .ok t ∧ Flow s.rows rows t.rows := by
   induction h with

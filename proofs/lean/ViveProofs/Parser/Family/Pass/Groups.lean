@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Step
-import ViveProofs.Text.Prefix
 import Vive.Source.Headers
 
 /-! Every emitted declaration block has lexical boundaries. Reading
@@ -17,14 +16,7 @@ inductive Groups : List ExpandedRow → Prop
       Groups (([row] ++ body) ++ [dedent row.origin.number])
   | append (first : Groups xs) (rest : Groups ys) : Groups (xs ++ ys)
 
-private theorem same (text : String) : (text.toSubstring == text.toSubstring) := by
-  have suffix : Text.Suffix text 0 (text.toList ++ []) := by simpa using Text.Suffix.start text
-  have exact_ := (suffix.eq_window text).mpr rfl
-  rw [Nat.zero_add] at exact_
-  exact exact_
-
-private theorem blockHeader : Bodies.isNamespace "namespace".toSubstring := by
-  simp [Bodies.isNamespace,show RowHead.firstByte "namespace".toSubstring = ascii 'n' by decide +kernel,same]
+private theorem blockHeader : Bodies.isNamespace "namespace".toSubstring := by decide +kernel
 
 private theorem flat (h : Output.Copies file b values rows) : Groups rows := by
   induction h with
@@ -73,7 +65,10 @@ theorem opened (ctx : Headers.Context) (s : Headers.Scope) (r : Rows.Row)
     next_.parents = s.toSettings :: s.parents ∧
     next_.arithmetic = (GroupBoundary.at ctx.sites r.number).mode s.arithmetic ∧
     ctx.toHeaderBindings.enter (GroupBoundary.at ctx.sites r.number) s.defaults = .ok next_.defaults := by
-  have n : RowHead.firstByte r.slice = ascii 'n' := beq_iff_eq.mp (Bool.and_eq_true_iff.mp header).1
+  have n : RowHead.firstByte r.slice = ascii 'n' := by
+    apply Decidable.byContradiction; intro ne
+    simp [Bodies.isNamespace,RowHead.startsWord,RowHead.dropPrefix?,ne,
+      show "namespace".isEmpty = false by decide,show byteAt "namespace" 0 = ascii 'n' by decide +kernel] at header
   have local_ : ¬ RowHead.begins r.slice ["import","proc"] := by
     simp [RowHead.begins,RowHead.after?,RowHead.dropPrefix?,n,
       show "import".isEmpty = false by decide,show (ascii 'n' == byteAt "import" 0) = false by decide +kernel]
@@ -102,7 +97,7 @@ theorem restored (ctx : Headers.Context) (before pending : Headers.Scope) (r : R
     after_.toSettings = {before.toSettings with defaults.groups := pending.defaults.groups} := by
   unfold Headers.Context.ordinary at ok
   dsimp only at ok
-  have end_ : Bodies.isNamespaceEnd Bodies.namespaceEnd.toSubstring := same _
+  have end_ : Bodies.isNamespaceEnd Bodies.namespaceEnd.toSubstring := by decide +kernel
   rw [close,if_neg (by decide),if_neg (by decide),if_pos end_] at ok
   simp only [pure_bind] at ok
   by_cases valid : (GroupBoundary.at ctx.sites r.number).closes

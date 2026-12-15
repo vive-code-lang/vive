@@ -154,18 +154,34 @@ theorem Suffix.extract (h : Suffix s i (xs ++ ys)) :
 def lead (c : Char) : UInt8 :=
   (String.utf8EncodeChar c)[0]'(by simp [c.utf8Size_pos])
 
-private theorem encoded_length (xs : List Char) : (xs.flatMap String.utf8EncodeChar).length = width xs :=
-  (String.size_toUTF8 (String.mk xs))
+abbrev utf8 (xs : List Char) := xs.flatMap String.utf8EncodeChar
+
+theorem encoded_length (xs : List Char) : (utf8 xs).length = width xs := String.size_toUTF8 (String.mk xs)
+
+/-- Read inside an aligned window without slicing the source. -/
+theorem Suffix.encodedByte (src : Suffix s i (xs++rest))
+    (ok : i+j < s.utf8ByteSize) (hit : j < (utf8 xs).length) :
+    s.getUtf8Byte (i+j) ok = (utf8 xs)[j] := by
+  obtain ⟨before,rfl,rfl⟩ := src
+  change ((before ++ (xs ++ rest)).flatMap _)[width before+j]'_ = _
+  simp only [List.flatMap_append,←encoded_length before]
+  rw [List.getElem_append_right (Nat.le_add_right ..)]
+  simp only [Nat.add_sub_cancel_left]
+  exact List.getElem_append_left hit
+
+theorem Suffix.bound (h : Suffix s i (c :: cs)) (off : j < c.utf8Size) :
+    i + j < s.utf8ByteSize := by
+  rw [h.size, width_cons]
+  omega
+
+theorem Suffix.getByteAt (h : Suffix s i (c :: cs)) (off : j < c.utf8Size) :
+    s.getUtf8Byte (i+j) (h.bound off) = (String.utf8EncodeChar c)[j]'(by simpa using off) := by
+  have src : Suffix s i ([c]++cs) := h
+  simpa [utf8] using src.encodedByte (h.bound off) (by simpa [utf8] using off)
 
 theorem Suffix.getByte (h : Suffix s i (c :: cs)) (bound : i < s.utf8ByteSize) :
     s.getUtf8Byte i bound = lead c := by
-  obtain ⟨before, rfl, rfl⟩ := h
-  change ((before ++ c :: cs).flatMap String.utf8EncodeChar)[width before]'_ = _
-  simp only [List.flatMap_append, List.flatMap_cons, ← encoded_length before]
-  rw [List.getElem_append_right (Nat.le_refl _)]
-  simp only [Nat.sub_self]
-  rw [List.getElem_append_left (by simp [c.utf8Size_pos])]
-  rfl
+  simpa [lead] using h.getByteAt c.utf8Size_pos
 
 theorem Suffix.not_end (h : Suffix s 0 (c :: cs)) : (0 : String.Pos) ≠ s.endPos := by
   have inside : (0 : String.Pos) < s.endPos := h.inside

@@ -49,21 +49,6 @@ theorem encodeScalar_eq (c : Char) :
       Nat.reduceMod, and_true]
     omega
 
-theorem Suffix.bound (h : Suffix s i (c :: cs)) (off : j < c.utf8Size) :
-    i + j < s.utf8ByteSize := by
-  rw [h.size, width_cons]
-  omega
-
-theorem Suffix.getByteAt (h : Suffix s i (c :: cs)) (off : j < c.utf8Size) :
-    s.getUtf8Byte (i+j) (h.bound off) = (String.utf8EncodeChar c)[j]'(by simpa using off) := by
-  obtain ⟨before,rfl,rfl⟩ := h
-  have size : (before.flatMap String.utf8EncodeChar).length = width before := String.size_toUTF8 (String.mk before)
-  change ((before ++ c :: cs).flatMap String.utf8EncodeChar)[width before+j]'_ = _
-  simp only [List.flatMap_append, List.flatMap_cons]
-  rw [List.getElem_append_right (by omega)]
-  simp only [size, Nat.add_sub_cancel_left]
-  rw [List.getElem_append_left (by simpa using off)]
-
 def ContinuationByte (n : Nat) : Prop := 0x80 ≤ n ∧ n ≤ 0xbf
 
 /-- Canonical encoding of one scalar. The restricted second bytes
