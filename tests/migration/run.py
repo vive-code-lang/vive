@@ -73,6 +73,7 @@ OUTCOMES = {
     "field_reads": 411,
     "fixed_rows": 47,
     "fragment_bindings": 64,
+    "disjoint_callbacks": 79,
     "fragment_choice": 5,
     "field_capture": 12,
     "selected_index": 17,

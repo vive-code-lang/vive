@@ -2236,7 +2236,7 @@ def rewrite(files, sdk=()):
             src.replace(t.start, t.end, explicit or "{" + name + "}")
     substitutions.separate_inputs(files, fragments, rows, gaps)
     _value_operations(files, scopes | fragments, operations, local_names)
-    shared_expansions(fragments, rows, gaps)
+    shared_expansions(fragments, rows, gaps, owner)
     for site, fragment in fragments.items():
         _expose(fragment, *rows[site], rows, gaps, scopes)
     _select_templates(targets, rows, scopes)

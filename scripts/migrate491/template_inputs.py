@@ -112,7 +112,7 @@ def before_defaults(src, head, sites, rows):
     return positions
 
 
-def shared_expansions(fragments, rows, gaps):
+def shared_expansions(fragments, rows, gaps, owner):
     targets = defaultdict(set)
     for head, fragment in fragments.items():
         if all(t.text != "fragment" for t in rows[head][1][:2]):
@@ -122,6 +122,18 @@ def shared_expansions(fragments, rows, gaps):
     for site, heads in targets.items():
         if len(heads) < 2:
             continue
+        # Different callbacks can use disjoint caller places. Pass a
+        # spelling through each wrapper until the chosen fragment binds it.
+        required = [fragments[h].inputs for h in heads]
+        pending = [(site, set.union(*required) - set.intersection(*required))]
+        while pending:
+            call, names = pending.pop()
+            if parent := owner.get(call):
+                names = names & parent.inputs - parent.syntax - parent.written
+                if names:
+                    for name in sorted(names):
+                        parent.member(name, name, {})
+                    pending.extend((s, names) for s in parent.callers)
         caller, args = rows[site]
         gap, _ = gaps.get(site, (None, False))
         actuals = _actuals(caller, args)
