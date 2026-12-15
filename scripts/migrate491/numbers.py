@@ -541,7 +541,7 @@ def _inner_cells(src):
                 inner[route] = inner.get(parent, (None, written))
             leaves.pop(parent, None)
             leaves[route] = inner[route], value, rows
-        if not member and span in hidden:
+        if not member and span in hidden and span[0] not in src.row_codes:
             # Include instances that read the same input without a
             # second selection. Their original argument remains valid.
             supplied = expansions[src.position(span[0])[0]]
@@ -579,14 +579,15 @@ def _operand_ranges(src, requests):
 
 
 def _inner_operands(src):
-    edits, requests = {}, {}
+    edits, operands, codes = {}, {}, {}
     for span, member, leaves in src.inner_cells:
         targets = {src.renamed_columns.get(target, target[1]) for target, _, _ in leaves.values()}
         if member and len(literals := {value for _, value, _ in leaves.values()}) == 1:
             edits[span, False] = literals.pop()
             continue
         # Even a single catalog must resolve where the caller declared it.
-        caller_catalog = (not member and span[0] in src.row_codes
+        code = span[0] in src.row_codes
+        caller_catalog = (code and not member
                           and any(src.locate(route[0][0]) != str(src.path) for route in leaves))
         if len(targets) == 1 and not caller_catalog:
             edits[span, member] = targets.pop()
@@ -596,11 +597,15 @@ def _inner_operands(src):
             file, line = route[0]
             _, use = observed_instance(src, src.locate(file), line, span[0], rows)
             values[use].add(value)
+        requests = codes if code else operands
         requests[span, member] = span[0], "selected_group" if caller_catalog else "selected_operand", values
-    ranges = list(_operand_ranges(src, requests)) if requests else []
+    ranges = list(_operand_ranges(src, operands | codes)) if operands or codes else []
     if ranges:
         src.column_inputs.sort(key=lambda form: form["selector"])
-    edits.update(instance_arguments(src, requests))
+    edits.update(instance_arguments(src, operands))
+    # The resolver records every active code read. Leave skipped calls
+    # and row positions empty, even when two rows have identical cells.
+    edits.update(instance_arguments(src, codes, unused="_"))
     for (span, member), name in edits.items():
         src.input_patterns.add(span[0])
         src.replace(*span, "{" + name + "}" if member and not name.startswith("{") else name)

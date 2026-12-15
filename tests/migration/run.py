@@ -54,6 +54,7 @@ OUTCOMES = {
     "row_prices": 57418,
     "price_columns": 572,
     "selected_mask": 229,
+    "price_guards": 5455,
     "initial_column": 1413,
     "crossed_column": 442,
     "adjacent_columns": 1311150390,

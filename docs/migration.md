@@ -424,6 +424,9 @@ is 2, so the result is 572. A row can also select the suffix
 itself. In [these two calls](../tests/migration/selected_mask.vive491),
 the first uses the built-in mask (2) even though the catalog has a
 column named `mask`. The second reads the `Price` column (29).
+When a [guard skips a row or an entire call](../tests/migration/price_guards.vive491),
+the patch fills unused cells with `_`. Repeated labels keep their
+positions, so the two active calls read 5, 4 and then 5, 5.
 
 The draft could select the same code member twice. In
 [this example](../tests/migration/inner_column.vive491),
