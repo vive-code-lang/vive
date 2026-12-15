@@ -179,7 +179,7 @@ structure EffectPlan where
   private indices : Thunk ReturnBounds.Index
   private inputs : InputPlan
   private ctx : EffectContext
-  private observers : Thunk (Result (Std.HashSet String))
+  private observers : Thunk (Std.HashSet String)
 
 def EffectPlan.protocolUsers (plan : EffectPlan) := plan.observers.get
 

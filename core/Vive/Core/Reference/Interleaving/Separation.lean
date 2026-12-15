@@ -106,8 +106,8 @@ private theorem Partitions.link {pc : Nat} (cert : Partitions p names) (known : 
     q.decl.name ∈ cert.reaches ∧ xs.length = child.decl.args.length ∧ Windows xs ws ∧
       ∃ origins, Selections p q pc child xs ws (WindowFact.rows p q origins) := by
   obtain ⟨origins,h⟩ := cert.site known atPC
-  simp only [partitionSite,target,Option.any_some,List.contains_iff_mem.mpr needed,
-    Bool.not_true,Bool.false_or,Bool.and_eq_true,List.contains_iff_mem,beq_iff_eq,decide_eq_true_eq,and_assoc] at h
+  simp only [partitionSite,target,Option.any_some,Std.HashSet.mem_iff_contains.mp needed,
+    Bool.not_true,Bool.false_or,Bool.and_eq_true,←Std.HashSet.mem_iff_contains,beq_iff_eq,decide_eq_true_eq,and_assoc] at h
   exact ⟨h.1,h.2.1,h.2.2.1,origins,h.2.2.2⟩
 
 theorem Partitions.transfer {pc : Nat} (cert : Partitions p names) (known : Registered p names q)
@@ -132,7 +132,7 @@ theorem Partitions.split (cert : Partitions p names) (here : Live source p names
   obtain ⟨_,site,⟨_,ls⟩,⟨_,rs,_⟩⟩ := ParallelReturn.site_calls _ _ _ dispatch
   have known := here.site.known
   obtain ⟨origins,cut⟩ := cert.site known site
-  simp only [partitionSite,dispatch,Bool.and_eq_true,List.contains_iff_mem,Except.toOption,Option.any_some,
+  simp only [partitionSite,dispatch,Bool.and_eq_true,←Std.HashSet.mem_iff_contains,Except.toOption,Option.any_some,
     found left,found right,decide_eq_true_eq] at cut
   obtain ⟨_,_,past⟩ := here.history
   obtain ⟨first,last⟩ := WindowFact.arms ⟨_,_,safe,stable,known⟩ past site ls

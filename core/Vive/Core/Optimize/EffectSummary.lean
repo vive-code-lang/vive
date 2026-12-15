@@ -322,8 +322,8 @@ def EffectPlan.build (graph : Checked) (inputs : InputPlan)
       Thunk.mk fun _ =>
         let observers := graph.procs.filterMap fun p =>
           if p.code.any (· matches .step (.protocol _) ..) then some p.decl.name else none
-        (callerClosure graph.procs observers).map Std.HashSet.ofList
-    else Thunk.pure (.ok {})
+        callerClosure graph.procs observers
+    else Thunk.pure {}
   ⟨order,procedures,Thunk.mk (fun _ => indexWorkers order.get ⟨keptScalar,inputs,ctx,fun n => procedures.get[n]?⟩),
     Thunk.mk (fun _ => ReturnBounds.Index.assemble (order.get.map (·.members)) (importedBounds ctx) inputs), inputs,ctx,users⟩
 

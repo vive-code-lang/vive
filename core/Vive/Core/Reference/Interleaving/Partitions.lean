@@ -59,7 +59,7 @@ def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site
     decide (let row := facts.atPC pc
             Gates (descriptors p q) p.records (Roots.available p.records q row) gate l r)
 
-@[inline] def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc)
+@[inline] def partitionSite (p : Checked) (reaches : Std.HashSet String) (q : CheckedProc)
     (facts : WindowFact.Rows) (pc : Nat) : Instr → Bool
   | .step (.call name _ xs ws) .. => (p.findProc? name).any fun child =>
       !reaches.contains child.decl.name || (reaches.contains q.decl.name && xs.length == child.decl.args.length && decide (Windows xs ws) &&
@@ -71,23 +71,23 @@ def grantedGate (p : Checked) (q : CheckedProc) (pc : Nat) (gate : Parallel.Site
 
 /-- Share the analysis across the whole body. Derive origins only if
     the sibling pairs alone cannot justify its dispatches. -/
-@[inline] private def dividedBody (p : Checked) (reaches : List String) (q : CheckedProc) (origins : Bool) :=
+@[inline] private def dividedBody (p : Checked) (reaches : Std.HashSet String) (q : CheckedProc) (origins : Bool) :=
   Analysis.Indexed.allArray q.code (partitionSite p reaches q (WindowFact.rows p q origins))
 
-private def dividedSites (p : Checked) (names : List String) (bodies : List CheckedProc) (reaches : List String) :=
+private def dividedSites (p : Checked) (names : List String) (bodies : List CheckedProc) (reaches : Std.HashSet String) :=
   bodies.length == names.length && bodies.all fun q =>
     dividedBody p reaches q false || dividedBody p reaches q true
 
 /-- Only callers that can dispatch workers need to propagate exclusivity.
     The reader independently checks closure on every concrete call edge. -/
 structure Partitions (p : Checked) (names : List String) where
-  reaches : List String
+  reaches : Std.HashSet String
   closed : dividedSites p names (names.filterMap p.findProc?) reaches = true
 
 def divideFor (p : Checked) (name : String) (names : List String) : Except Failure (Partitions p names) := do
   let bodies := names.filterMap p.findProc?
   let seeds := (bodies.filter Parallel.hasGate).map (·.decl.name)
-  let reaches ← (callerClosure bodies seeds).mapError fun why => ⟨name,none,why⟩
+  let reaches := callerClosure bodies seeds
   if proof : dividedSites p names bodies reaches then return ⟨reaches,proof⟩
   for q in bodies do
     let checkAt := partitionSite p reaches q (WindowFact.rows p q true)

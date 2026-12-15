@@ -66,7 +66,7 @@ theorem scheduled (effect : Provider.Observed d op s ok slots) (safe_ : SafeOp p
   exact unchanged (fun i h => by
     rw [CallInventory.value_eq_join,CallInventory.value_eq_join,Interleaving.Schedule.scheduled_kept (safe_ i h) effect])
 
-def Change (names : List String) (d : Proc) (stage : Stage) (m : Memory) (cost : Counts) :=
+def Change (names : Std.HashSet String) (d : Proc) (stage : Stage) (m : Memory) (cost : Counts) :=
   ∃ next, Ledger next m cost ∧ (d.name ∉ names → current next = current stage)
 
 private theorem stay (h : Ledger stage m cost) : Change names d stage m cost := ⟨_,h,fun _ => rfl⟩

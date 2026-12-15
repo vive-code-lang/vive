@@ -10,8 +10,8 @@ def CheckedProc.callTargets (q : CheckedProc) : List String :=
   (q.code.filterMap fun | .step (.call name ..) .. => some name | _ => none).toList
 
 /-- Include the seeds and every caller that can reach them through these bodies. -/
-def callerClosure (bodies : List CheckedProc) (seeds : List String) : Result (List String) :=
-  if seeds.isEmpty then .ok [] else
-    dependents (bodies.flatMap fun q => q.callTargets.map (q.decl.name, ·)) seeds
+def callerClosure (bodies : List CheckedProc) (seeds : List String) : Std.HashSet String :=
+  if seeds.isEmpty then {} else
+    Dependents.members (bodies.flatMap fun q => q.callTargets.map (q.decl.name, ·)) seeds
 
 end Vive.Core

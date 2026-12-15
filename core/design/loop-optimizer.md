@@ -1660,6 +1660,11 @@ and reuse `defs.facts` across the regions in `info`. A pass that reads
 [call effects](../Vive/Core/Optimize/EffectPlan.lean) can import
 `Vive.Core.Optimize.EffectPlan` without loading the analyses that infer
 [published summaries](../Vive/Core/Optimize/CallSummary.lean).
+`effects.protocolUsers` returns the set of workers that might observe a
+protocol. The [caller search](../Vive/Core/CallTargets.lean) and the
+arena and interleaving certificates also use sets. Test membership
+with `.contains name`. The [closure law](../Vive/Core/Dependents/Closure.lean)
+relates that membership to the ordered walk over the same edges.
 Use `EffectPlan.standalone p` only when examining a procedure in isolation.
 It has no contracts for other workers.
 

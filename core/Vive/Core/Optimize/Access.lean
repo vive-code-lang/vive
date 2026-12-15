@@ -55,11 +55,10 @@ private def protocolBounds (p : CheckedProc) (users : Std.HashSet String) : Elis
   return Elision.selectSites p .opaque {} {} pcs
 
 def simplifyAccesses (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) : Result CheckedProc := do
-  let users ← summary.protocolUsers
   let slots := p.decl.indexedSlots
   let owned := fun i => (slots.get[i]?).any (·.ty == .owner)
   let reads := p.code.any (fun | .step (.load _ s _) .. => owned s | _ => false)
-  let proven := (protocolBounds p users).pcs
+  let proven := (protocolBounds p summary.protocolUsers).pcs
   unless reads || !proven.isEmpty do return ← prune p
   let forwards := if reads then (ForwardLoads.infer (cellEffects p slots.get inputs summary) id).getD #[] else #[]
   let mut code := p.code

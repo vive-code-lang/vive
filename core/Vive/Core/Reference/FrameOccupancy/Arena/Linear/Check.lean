@@ -14,7 +14,7 @@ def placed (e : Proc) (xs : List Nat) := (arguments e).map (fun j => xs[j]!)
 /-- Every tracked parameter has a final, whole position on return.
     Untracked arguments may repeat. Creators run without borrowed
     tickets or views in their callers. -/
-def Route (issuers : List String) (d e : Proc) (xs : List Nat) (ws : List CallWindow) :=
+def Route (issuers : Std.HashSet String) (d e : Proc) (xs : List Nat) (ws : List CallWindow) :=
   (e.name ∈ issuers → d.name ∈ issuers ∧ registers d = []) ∧
   (registers d).Perm (outside d xs ++ placed e xs) ∧
   (arguments e ≠ [] → ws.isEmpty) ∧
@@ -29,7 +29,7 @@ def Empty (row : Facts) (d : Proc) (except : Option Nat) :=
 instance : Decidable (Empty row d except) := by unfold Empty; infer_instance
 instance : Decidable (Present row i) := by unfold Present; infer_instance
 
-def OperationOK (issuers : List String) (d : Proc) (row : Facts) : Operation → Prop
+def OperationOK (issuers : Std.HashSet String) (d : Proc) (row : Facts) : Operation → Prop
   | .prepare pool _ => d.name ∈ issuers ∧ Kind d pool .pool ∧ Empty row d none
   | .finish dst pool => d.name ∈ issuers ∧ Kind d pool .pool ∧ Present row pool ∧
       Empty row d (some pool) ∧ dst ∉ registers d
@@ -39,7 +39,7 @@ def OperationOK (issuers : List String) (d : Proc) (row : Facts) : Operation →
   | .cancel view ticket => Kind d view .view ∧ Present row view ∧ Kind d ticket .ticket ∧ Present row ticket
 instance : Decidable (OperationOK issuers d row op) := by cases op <;> unfold OperationOK <;> infer_instance
 
-def SafeOp (p : Checked) (issuers : List String) (t : Ty) (d : Proc) (row : Facts) (op : Op) : Prop :=
+def SafeOp (p : Checked) (issuers : Std.HashSet String) (t : Ty) (d : Proc) (row : Facts) (op : Op) : Prop :=
   match op with
   | .destination access => element d access = t ∧ OperationOK issuers d row access
   | .endLoans xs => ∀ j ∈ registers d, j ∈ xs → role d j = some .view
@@ -50,7 +50,7 @@ def SafeOp (p : Checked) (issuers : List String) (t : Ty) (d : Proc) (row : Fact
 
 instance : Decidable (SafeOp p names t d row op) := by unfold SafeOp; split <;> infer_instance
 
-def connected (p : Checked) (issuers : List String) (q : CheckedProc) (pc : Nat) : Instr → Bool
+def connected (p : Checked) (issuers : Std.HashSet String) (q : CheckedProc) (pc : Nat) : Instr → Bool
   | .step (.call name _ xs ws) .. => (p.findProc? name).any fun child => decide (Route issuers q.decl child.decl xs ws)
   | .step .joinStart .. =>
     match Parallel.site q pc with
@@ -58,11 +58,11 @@ def connected (p : Checked) (issuers : List String) (q : CheckedProc) (pc : Nat)
     | .error _ => true
   | _ => true
 
-def safe (p : Checked) (issuers : List String) (t : Ty) (d : Proc) (row : Facts) : Instr → Bool
+def safe (p : Checked) (issuers : Std.HashSet String) (t : Ty) (d : Proc) (row : Facts) : Instr → Bool
   | .step op .. => decide (SafeOp p issuers t d row op)
   | _ => true
 
-private abbrev operands (p : Checked) (issuers : List String) (t : Ty) : OperandRules p where
+private abbrev operands (p : Checked) (issuers : Std.HashSet String) (t : Ty) : OperandRules p where
   connected := connected p issuers
   safe := fun q _ => safe p issuers t q.decl
   routeGap
@@ -80,13 +80,13 @@ private abbrev operands (p : Checked) (issuers : List String) (t : Ty) : Operand
     | _ => "operation may replace a scoped arena operand"
 
 structure Certificate (c : Arena.Certificate src p entry) where
-  issuers : List String
+  issuers : Std.HashSet String
   ty : Ty
   control : Hosted.Control p c.names
   root : arguments c.root.decl = []
   valid : (operands p issuers ty).Valid c
 
-private def creators (p : Checked) : Result (List String) :=
+private def creators (p : Checked) : Std.HashSet String :=
   let seeds := p.procs.filterMap fun q =>
     if q.code.any (fun ins => ins matches .step (.destination (.prepare ..)) .. | .step (.destination (.finish ..)) ..)
     then some q.decl.name else none
@@ -96,7 +96,7 @@ def certify (c : Arena.Certificate src p entry) : Result (Certificate c) := do
   let t := (p.procs.findSome? fun q => q.code.toList.findSome? fun ins => match ins with
     | .step (.destination op) .. => some (element q.decl op)
     | _ => none).getD .word
-  let issuers ← creators p
+  let issuers := creators p
   if valid : Hosted.Control p c.names ∧ arguments c.root.decl = [] then
     let all ← (operands p issuers t).check c
     return ⟨issuers,t,valid.1,valid.2,all.down⟩

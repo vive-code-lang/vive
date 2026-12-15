@@ -9,7 +9,7 @@ open Interleaving
 /-- The callee's ticket and its named view occupy the corresponding
     caller slots, even when the caller also holds another view of that pool. -/
 def Route (d e : Proc) (xs : List Nat) (ws : List CallWindow) :=
-  Linear.Route [] d e xs ws ∧ ∀ j ∈ arguments e,
+  Linear.Route {} d e xs ws ∧ ∀ j ∈ arguments e,
     itemType d xs[j]! = itemType e j ∧ parent d xs[j]! = (parent e j).map (fun i => xs[i]!) ∧
       (parent e j).all ((arguments e).contains ·)
 

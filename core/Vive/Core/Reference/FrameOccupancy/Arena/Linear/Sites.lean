@@ -30,7 +30,7 @@ theorem Certificate.fork (law : Certificate c) (here : Registered c q) (site : P
   have gates : connected p law.issuers q i _ := law.valid.site here launch
   have nameL : l.decl.name = gate.left.name := by simpa using List.find?_some (procedure lf)
   have nameR : r.decl.name = gate.right.name := by simpa using List.find?_some (procedure rf)
-  simpa [connected,site,nameL,nameR] using gates
+  simpa [connected,site,nameL,nameR,Std.HashSet.mem_iff_contains] using gates
 
 def pile (ks : List Continuation) : Counts :=
   fun a k => weight (fun x => count x.caller.proc.decl x.caller.slots a k) ks
@@ -53,7 +53,7 @@ theorem Certificate.issuer (law : Certificate c) (start : Began c root args)
     simp only [pile,weight.cons,noSlots empty_,Nat.zero_add]
     exact congrFun (congrFun clean a) k
 
-def Alone (names : List String) (d : Proc) (other : Counts) := d.name ∈ names → other = nothing
+def Alone (names : Std.HashSet String) (d : Proc) (other : Counts) := d.name ∈ names → other = nothing
 
 theorem Certificate.alone (law : Certificate c) (h : Active c policy root args a supply) (idle : Alone law.issuers root.decl other) :
     Alone law.issuers a.frame.proc.decl (plus (pile a.stack) other) := by
