@@ -4,6 +4,14 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 498 / contract 510 — Shared row selection and UTF-8 cursors
+
+For VC-002 and VC-005, a [call or tuple](../../core/spec/SPEC.md#byte-windows-and-call-arguments) selects an indexed row once when disjoint field windows include an edit. Later siblings using the same index name keep the first selection. Use distinct locals for deliberately different indices. Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001), review requests for catalogs, members and types supplied by a caller’s column even when a nested statement row rebinds the input. Declare `read ctx:word` if callers rely on a generic helper preserving `ctx`. When the grant depends on checking a generic forwarding path in an unreachable block, publish the wrapper with `--body hold`.
+
+For VC-012 and VC-013, [migrate draft UTF-8 searches](../migration.md). Use `utf8_str_find_byte` for `utf8_str_find_edge_byte`, `utf8_str_matches` for `utf8_str_match_indices` and `utf8_str_rmatches` for `utf8_str_rmatch_indices`. Keep `utf8_match_indices_next` to obtain the offset and view. Regenerate any host binding that embeds `Utf8Split` because the cursor drops its ASCII mask.
+
+In the [Lean package proofs](../../proofs/lean/README.md), pass `Catalog.publisher` to physical certificates and bodies. Use `package_header` in place of `package_scope` to recover the declaration and scope from the same image. Give `Tables.inventory` and `Tables.report` a pool selected by linked name.
+
 ## Draft 497 / contract 509 — Caller names and borrowed template inputs
 
 Under [S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003), a template can declare a constant using a name supplied by its caller. That name stays visible to later siblings in the caller’s scope, even after a private binding. [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001) follows the item type in a borrowed template input when reviewing package requirements. Review the inferred requirements when updating a package pin.
@@ -11306,3 +11314,5 @@ Interface review at `592c316ed4519171c1a9c6ff186ea3194afba7d8`: Reviewed trusted
 Interface review at `96658cee1eb3bcea2d486a5f64a9fbd853e6af5e`: Reviewed borrowed template requirements, caller names, word equality, grouped exits, shared host types, package storage proofs, UTF-8 matching and both target workflows.
 
 Interface review at `43c3733dad6f8ab5bd38ecb2e2ca10ffa6707619`: Reviewed the proof that a specialized literal retains its original SSA identity after extracting the lexical row predicate. The language and caller requirements are unchanged.
+
+Interface review at `56ff780ae2346e38ddec2940c3681ced0ba33517`: Reviewed shared typed row selection, package read grants and publisher identities, byte searches, table and arithmetic plans, and native clients on both CPU targets.
