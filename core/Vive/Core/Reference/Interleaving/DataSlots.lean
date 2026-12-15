@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import Vive.Core.Result.Bind
 import Vive.Core.Span
 import Vive.Core.Reference.Primitive.Words
@@ -54,8 +55,9 @@ def scalar? (c : α) : Option Scalar :=
 def word (a : Array α) (x : Arg) := Scalar.operand (fun i => k.scalar? a[i]!) x = some .word
 instance (a x) : Decidable (k.word a x) := by unfold word; infer_instance
 def clear (a : Array α) (ids : List Nat) := ids.foldl (fun row i => row.set! i k.empty) a
-def unpack (a : Array α) (dst : List Nat) (ds : List Entry.Data) (borrowed := false) :=
-  (dst.zip ds).foldl (fun row (i,d) => row.set! i (if borrowed then k.ref d else k.value d)) a
+@[inline] def unpack (a : Array α) (dst : List Nat) (ds : List Entry.Data) (borrowed := false) :=
+  let put := if borrowed then k.ref else k.value
+  Id.run (Analysis.Indexed.foldPairsM dst ds a fun row _ i d => row.set! i (put d))
 
 def BuildsSlice (rel : α → Option Value → Prop) (elem : α) :=
   ∀ xs lo hi, Residents rel elem (xs.toSubarray lo hi) → rel (k.subslice elem) (some (.slice xs lo hi))
@@ -209,6 +211,7 @@ private theorem Models.unpack (m : k.Models rel) (h : SlotRelation rel a s)
     (values : Entry.Members ds vs) (dst : List Nat) (borrowed := false) :
     SlotRelation rel (k.unpack a dst ds borrowed)
       ((dst.zip vs).foldl (fun slots (i,x) => slots.set! i (some (if borrowed then .reference x else x))) s) := by
+  simp [DataSlots.unpack,Analysis.Indexed.foldPairsM_unindexed,Id.run]
   cases borrowed
   · exact h.unpack dst values.1.symm fun d x hit => m.write (values.2 (d,x) hit)
   · exact h.unpack dst values.1.symm fun d x hit => m.borrow (values.2 (d,x) hit)

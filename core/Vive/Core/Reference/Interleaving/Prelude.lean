@@ -276,12 +276,12 @@ theorem Fit.inputs {c : Certificate p q pc} (h : Fit o a s) (safe : Frames.valid
     (h.exclusive safe left.2) (h.exclusive safe right.2)
     (Fit.receives (h.gather _) left.1) (Fit.receives (h.gather _) right.1)
 
-def signature (p : Checked) (d : Proc) : Option Shapes := do
+def signature (p : Checked) (d : Proc) : Option Shapes :=
   let paths := Thunk.mk fun _ => projections p.procs
   let target (t : Ty) := match Data.ofType p.records t with
     | some d => Referent.plain d
     | none => .fields (selectedFields p.records paths t)
-  let shapes ← d.args.zipIdx.mapM fun (slot,i) =>
+  d.args.toArray.mapIdxM fun i slot =>
     if !slot.live then some Shape.empty else
     match slot.ty with
     | .ref t => some (.reference (target t))
@@ -293,7 +293,6 @@ def signature (p : Checked) (d : Proc) : Option Shapes := do
     | .span => some .span
     | .owner => some .owner
     | t => (Data.ofType p.records t).map .value
-  return shapes.toArray
 
 def Origin.entry (p : Checked) (d : Proc) (s : Slots) : Origin := ⟨d,s,Hosted.width p.records d⟩
 
