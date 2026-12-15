@@ -62,6 +62,14 @@ class ExportGroups(unittest.TestCase):
                             words = [] if value is None else [int(value)]
                         self.assertEqual(words, case['words'])
 
+    def test_bundle_accepts_hyphenated_public_names(self):
+        source = self.base / 'entry.vive'
+        source.write_text('pub import "program.vive" (square as `square-it`)\n')
+        output = self.base / 'exports'
+        groups.publish(groups.prepare(source, ['square-it'], bundle=True, output_dir=output), output)
+        called = request('run', path=output / 'exports.vive', entry='bundle_entry_0', inputs=[4])
+        self.assertEqual(called['observation'], dict(status='ok', result=16))
+
     def test_invalid_final_selection_never_publishes(self):
         output = self.base / 'group'
         args = [VIVE, 'emit-core-exports', self.source, '--entry', 'square', '--output-dir', output, '--entry']

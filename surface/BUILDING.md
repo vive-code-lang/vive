@@ -317,6 +317,13 @@ If a selected entry needs Core’s frame runtime, the C compiler sees the runtim
 
 On Linux, the linker retains the system math library (`libm`) when a generated operation needs it. The [floating-point caller](tests/build/library-group/math.c) combines [fused multiply-add and square root](../core/tests/integration/typed_lanes/maps.vive) through `libvive.so`.
 
+The `--entry` option takes the public Vive name. For a quoted name such
+as `` `next-value` ``, use `--entry next-value` with `build-lib` or
+`emit-core-exports`. A single native export defaults to `vive_entry`.
+For a native group, give it a C-compatible alias in the source, such as
+``pub import "client.vive" (`next-value` as next_value)``, and select
+`--entries next_value`.
+
 To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. Core checks the complete source graph, including unused declarations, before it renders any selected entry. The builder compiles the selected entries together in one C translation unit. Each entry has a private prefix for its workers and internal types. The builder waits for the host C compiler and linker to finish the whole selection. It then checks the source files and import targets against the captured graph before publishing the manifest.
 
 A local `repr C` record has the same C name with `--entry` and `--entries`.

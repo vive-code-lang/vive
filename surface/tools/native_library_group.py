@@ -22,7 +22,8 @@ class Selection:
             return cls([args.entry or 'main'], [symbol], False)
         if args.entry is not None or args.export_name is not None:
             raise ValueError('--entries cannot be combined with --entry or --export-name')
-        export_groups.validate_entries(args.entries)
+        if not args.entries or any(not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*', name) for name in args.entries):
+            raise export_groups.ExportGroupError('S_EXPORT_GROUP', 'select public entries with ASCII C names')
         if len({name.casefold() for name in args.entries}) != len(args.entries):
             raise export_groups.ExportGroupError('S_EXPORT_GROUP', 'native group header names must be distinct ignoring case')
         return cls(args.entries, ['vive_' + entry for entry in args.entries], True)

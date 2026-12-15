@@ -69,7 +69,10 @@ class NativeLibraryGroup(LibraryCaller):
                      links=[reader / 'libvive.so'])
 
     def test_custom_symbol_and_header(self):
-        library = self.build(SINGLE / 'scalar.vive', ['run'], extra=['--export-name', 'vive_citrus'])
+        (self.root / 'scalar.vive').write_bytes((SINGLE / 'scalar.vive').read_bytes())
+        source = self.root / 'entry.vive'
+        source.write_text('pub import "scalar.vive" (run as `next-value`)\n')
+        library = self.build(source, ['next-value'], extra=['--export-name', 'vive_citrus'])
         self.consume(library, SINGLE / 'scalar.c',
                      ['-DVIVE_HEADER="vive_citrus.h"', '-DVIVE_FN=vive_citrus',
                       '-DVIVE_RESULT=vive_citrus_result'])

@@ -4,7 +4,6 @@ from contextlib import contextmanager, suppress
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 
@@ -27,12 +26,6 @@ def fresh(plan):
         raise ExportGroupError('S_STALE','source or import target changed during export planning')
 
 
-def validate_entries(entries):
-    if not entries or any(not isinstance(e,str) or
-            not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',e) for e in entries) or len(set(entries))!=len(entries):
-        raise ExportGroupError('S_EXPORT_GROUP','select distinct public entry names')
-
-
 def query_provider(read, *args, **options):
     try:
         return read(*args, **options)
@@ -41,7 +34,6 @@ def query_provider(read, *args, **options):
 
 
 def read_group(operation, source, entries, providers=(), *, query=request, engine='surface', lake=None, **options):
-    validate_entries(entries)
     paths = CommandPaths(source, providers)
     reply = query(operation, path=str(paths.entry.resolve(strict=True)), entries=entries, includeSources=True,
                   providerFiles=paths.providers, **options)
@@ -63,6 +55,8 @@ def read_group(operation, source, entries, providers=(), *, query=request, engin
 def prepare(source, entries, *, bundle=False, providers=(), output_dir=None):
     if not isinstance(bundle, bool):
         raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
+    if not entries or len(set(entries)) != len(entries):
+        raise ExportGroupError('S_EXPORT_GROUP', 'select distinct public entry names')
     plan = read_group('export-group', source, entries, providers, bundle=bundle,
                       outputDir=str(output_dir or Path.cwd()))
     manifest = plan['manifest']
