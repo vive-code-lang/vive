@@ -255,7 +255,7 @@ int main(void) {
     for providers in (source, packed):
         manifest.write_text(providers)
         invoke(app, "build", "--profile", "release", "--kind", "shared", "-o", lib, "--header", app / "api.h")
-        subprocess.run(["cc", "-std=c11", client, lib, "-o", exe], check=True)
+        subprocess.run(["cc", "-std=c11", client, lib, f"-Wl,-rpath,{lib.parent}", "-o", exe], check=True)
         subprocess.run([exe], check=True)
 
 

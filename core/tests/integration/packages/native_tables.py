@@ -106,7 +106,7 @@ int main(int argc, char**) {
         invoke(project, cache, "build", "--kind", "shared", "--profile", "release",
                "--header", work/"palette.h", "-o", library)
         subprocess.run([shutil.which("clang++") or "c++", "-Werror", "-O2", "-std=c++20", "-I", ROOT/"core"/"runtime",
-                        client, library, "-o", exe], check=True)
+                        client, library, f"-Wl,-rpath,{library.parent}", "-o", exe], check=True)
         subprocess.run([exe, *(["white"] if extra else [])], check=True)
 
 

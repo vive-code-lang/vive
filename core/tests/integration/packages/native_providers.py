@@ -34,7 +34,7 @@ def ambient_calls(work):
     assert plan["imported_bodies"]["vive_samples"]
     signed, = plan["imported_bodies"]["vive_convert_samples"]
     assert signed.endswith(b"ambient_f32_from_i32".hex())
-    subprocess.run(["cc", "-I", work, HERE / "ambient/client.c", lib, "-lm", "-o", exe], check=True)
+    subprocess.run(["cc", "-I", work, HERE / "ambient/client.c", lib, f"-Wl,-rpath,{lib.parent}", "-lm", "-o", exe], check=True)
     subprocess.run([exe], check=True)
 
     # Changing only the defining policy should re-elaborate the imported family.
