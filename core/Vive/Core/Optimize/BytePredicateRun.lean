@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Optimize.ByteScan
 
 namespace Vive.Core.BytePredicateRun
@@ -25,12 +26,8 @@ def certify? (t : Test) : Option (Certificate t) := do
     let bit := BitVec.twoPow 8 i
     if t.accepts (base ^^^ bit) then mask else mask ||| bit
   let m : Mask := ⟨bits,base &&& bits⟩
-  if h : Nat.all 256 (fun i _ => m.accepts (.ofNat 8 i) == t.accepts (.ofNat 8 i)) then
-    return ⟨m, fun x => by
-      let i : Fin 256 := ⟨x.toNat,x.isLt⟩
-      rw [Nat.all_eq_finRange_all] at h
-      have mem : i ∈ List.finRange 256 := List.mem_ofFn.mpr ⟨i,rfl⟩
-      simpa [i] using beq_iff_eq.mp (List.all_eq_true.mp h i mem)⟩
+  if h : ∀ b : Fin 256, m.accepts ⟨b⟩ = t.accepts ⟨b⟩ then
+    return ⟨m, fun x => h x.toFin⟩
   else none
 
 def word (a b c d e f g h : BitVec 8) : BitVec 64 := a ++ b ++ c ++ d ++ e ++ f ++ g ++ h

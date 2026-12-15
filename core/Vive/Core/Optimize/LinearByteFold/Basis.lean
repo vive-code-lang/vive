@@ -1,12 +1,6 @@
-import Init.Data.BitVec.Lemmas
-import Init.Data.List.Range
+import Vive.Core.Optimize.LinearByteFold.Recurrence
 
 namespace Vive.Core.LinearByteFold
-
-/-- Apply a matrix over GF(2) from its columns, numbered least-significant bit first. -/
-def sumBits (column : Nat → BitVec m) (x : BitVec n) : Nat → BitVec m
-  | 0 => 0
-  | k+1 => sumBits column x k ^^^ (if x.getLsbD k then column k else 0)
 
 private theorem singleton_bits (x : BitVec n) (used i : Nat) (bound : used ≤ n) :
     (sumBits (BitVec.twoPow n) x used).getLsbD i = (decide (i < used) && x.getLsbD i) := by
@@ -14,7 +8,7 @@ private theorem singleton_bits (x : BitVec n) (used i : Nat) (bound : used ≤ n
   | zero => simp [sumBits]
   | succ k ih =>
     have kn : k < n := by omega
-    simp only [sumBits, BitVec.getLsbD_xor, ih (by omega)]
+    simp only [sumBits_succ, BitVec.getLsbD_xor, ih (by omega)]
     by_cases same : i = k
     · subst i
       cases h : x.getLsbD k <;> simp [h, BitVec.getLsbD_twoPow, kn]
@@ -45,7 +39,7 @@ private theorem map_sum (f : XorMap n m) (x : BitVec n) (k : Nat) :
   induction k with
   | zero => simp [sumBits, f.zero]
   | succ k ih =>
-    simp only [sumBits, f.add, ih]
+    simp only [sumBits_succ, f.add, ih]
     cases h : x.getLsbD k <;> simp [h,f.zero]
 
 /-- Agreement on all one-bit inputs suffices for every input of these two maps. -/
@@ -57,7 +51,7 @@ theorem XorMap.eq_of_columns (f g : XorMap n m)
       sumBits (fun i => g.eval (BitVec.twoPow n i)) x k := by
     induction k with
     | zero => rfl
-    | succ k ih => simp only [sumBits, ih (by omega), same k (by omega)]
+    | succ k ih => simp only [sumBits_succ, ih (by omega), same k (by omega)]
   calc
     f.eval x = f.eval (sumBits (BitVec.twoPow n) x n) := by rw [reconstruct]
     _ = _ := map_sum f x n
@@ -127,18 +121,7 @@ theorem XorMap.slice_basis (n width shift i : Nat) (inside : i < n) :
 
 /-- Carry-less multiplication by a fixed value is the XOR of its shifted copies. -/
 def XorMap.columns (column : Nat → BitVec m) : XorMap n m :=
-  ⟨fun x => sumBits column x n, fun x y => by
-    suffices h : ∀ k, sumBits column (x ^^^ y) k = sumBits column x k ^^^ sumBits column y k from h n
-    intro k
-    induction k with
-    | zero => simp [sumBits]
-    | succ k ih =>
-      simp only [sumBits, BitVec.getLsbD_xor, ih]
-      rw [show (sumBits column x k ^^^ (if x.getLsbD k then column k else 0)) ^^^
-               (sumBits column y k ^^^ (if y.getLsbD k then column k else 0)) =
-            (sumBits column x k ^^^ sumBits column y k) ^^^
-               ((if x.getLsbD k then column k else 0) ^^^ (if y.getLsbD k then column k else 0)) by ac_rfl]
-      cases x.getLsbD k <;> cases y.getLsbD k <;> simp⟩
+  ⟨fun x => sumBits column x n, fun x y => sumBits_xor column x y n⟩
 
 theorem XorMap.columns_basis (column : Nat → BitVec m) (i : Nat) (inside : i < n) :
     (XorMap.columns column : XorMap n m).eval (BitVec.twoPow n i) = column i := by
@@ -148,9 +131,9 @@ theorem XorMap.columns_basis (column : Nat → BitVec m) (i : Nat) (inside : i <
     | succ k ih =>
       by_cases eq : i = k
       · subst i
-        simp [sumBits, ih, BitVec.getLsbD_twoPow, inside]
+        simp [sumBits_succ, ih, BitVec.getLsbD_twoPow, inside]
       · have below : (i < k + 1) ↔ i < k := by omega
-        simp [sumBits, ih, BitVec.getLsbD_twoPow, inside, eq, below]
+        simp [sumBits_succ, ih, BitVec.getLsbD_twoPow, inside, eq, below]
   simpa [inside] using partialSum n
 
 end Vive.Core.LinearByteFold

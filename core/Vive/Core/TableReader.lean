@@ -10,11 +10,11 @@ def Kernel.ofWords? (words : Array UInt64) : Option Kernel := do
   let table : Table := fun byte => words[byte.toNat]!.toUInt32.toBitVec
   let _ ← certify? table
   -- Row j contains the contribution of a byte with j bytes to its right.
-  let mut row := words.map fun word => word.toUInt32.toBitVec
-  let mut result := Array.emptyWithCapacity (width * 256)
-  for _ in [:width] do
-    result := result ++ row.map (fun word => word.toNat.toUInt64)
-    row := row.map fun word => step table word 0
+  -- Advancing entry i writes the same byte in the next row at i+256.
+  let mut result := Array.emptyWithCapacity (width * 256) ++ words
+  for i in [:(width - 1) * 256] do
+    let next := step table result[i]!.toUInt32.toBitVec 0
+    result := result.push next.toNat.toUInt64
   return result
 
 end LinearByteFold
