@@ -204,6 +204,24 @@ def scope_end(src, row, indent):
     return src.tokens[end - 1]
 
 
+def next_arm(src, row):
+    """The end of this arm and its following else, if any."""
+    column = row[0].column
+    stop = scope_end(src, row, column + 1).end
+    i = src.index_at(stop)
+    if i < len(src.tokens):
+        t = src.tokens[i]
+        if t.column == column and t.text == "else":
+            return stop, src.rows[t.line]
+    return stop, ()
+
+
+def chain_end(src, row):
+    while row:
+        stop, row = next_arm(src, row)
+    return stop
+
+
 def _code_label(role, label):
     # Tables already carry their qualifier. A quoted mask denotes a column.
     if role == "table" or role == "field" and label == "mask":

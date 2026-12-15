@@ -927,12 +927,7 @@ def _stage_branches(src, line, groups):
     alternative = row[0].text == "else"
     head = row[1] if alternative else row[0]
     if head.text in ("if", "while"):
-        for token in src.tokens:
-            if token.line <= row[-1].line:
-                continue
-            if token.column < row[0].column or (token.column == row[0].column and token.text != "else"):
-                break
-            end = token.end
+        end = substitutions.chain_end(src, row)
     layouts = defaultdict(dict)
     for span in groups:
         _, counts = src.bound_names[span][0]
@@ -964,7 +959,9 @@ def _stage_branches(src, line, groups):
             body = pad + render(head.start, end) if alternative else render(start, end)
             result.append(f"static if {condition}\n" + indent(body, "  "))
         joined = pad + ("\n" + pad).join(result)
-        return pad + "else\n" + indent(joined, "  ") if alternative else joined
+        if alternative:
+            return render(start, head.start).rstrip() + "\n" + indent(joined, "  ")
+        return joined
     src.replace(start, end, branches, order=-3)
 
 

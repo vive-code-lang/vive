@@ -23,7 +23,9 @@ private fn reversed(accept:word, edit b a:word)
 private fn route(edit table:word[2][2])
   spare := 0
   static for row action in [0 increment, 0 reversed, 2 reversed]
-    if try invoke action table[row][row] spare table[row][row]
+    if try invoke increment table[row][row] spare 0
+      fail
+    else if try invoke action table[row][row] spare table[row][row]
       guard spare != 0
 
 private fn reset(edit i:word, value:word=0):word
@@ -83,7 +85,7 @@ fn main():word
   table[0][0] = 1
   if try route(edit table)
     fail
-  guard table[0][0] == 3
+  guard table[0][0] == 5
   a := run(0, 1)?
   b := run(0, 0)?
   c := run(1, 1)?

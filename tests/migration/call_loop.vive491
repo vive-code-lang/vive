@@ -15,8 +15,12 @@ fragment Probe(item, data, first=start)
     index := {point}Index
     if !try invoke peek(move item, data[{point}Index,1], 0)
       guard (index == 1 && item.visits == 1) || (index >= 3 && item.visits == 0)
-    else
-      guard index < 3, index != 1, item.visits == 1
+      while !try invoke peek(move item, data[index,1], 0)
+        index = 0
+      guard index == 0, item.visits != 0
+    else if try invoke peek(move item, data[index,2], 0)
+      guard index == 0, item.visits == 2
+    else guard index == 2, item.visits == 1
     item.visits = 0
 
 pub fn caller(seed:word):word

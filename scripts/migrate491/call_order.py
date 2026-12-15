@@ -3,7 +3,8 @@ from dataclasses import dataclass
 import re
 
 from .calls import call_arguments, operands_at
-from .edits import indent, source_lines, split_tokens
+from .edits import indent, split_tokens
+from .substitutions import chain_end, next_arm
 from .names import type_names
 from .methods import receiver_call, select_receiver
 from .values import fresh
@@ -83,7 +84,7 @@ def _unlabel(src, tokens, labeled=False):
     return tokens
 
 
-def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
+def _rewrite(src, event, args, names, receiver, frame):
     fields = event["inputs"]
     last_copy = max((i + 1 for i, (kind, _) in enumerate(fields) if kind == "snapshot"), default=0)
     computed = event["late"] or last_copy > 0 or any(kind in ("value", "selected") for kind, _ in fields)
@@ -201,7 +202,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
         # An editing worker needs the original field at input zero.
         plans.append((steps[1:], moves[1:], valid))
         choices = [(site, rows, int(e["inputs"][0][0] == "place")) for site, rows, e in frame.calls]
-    _stage(src, offset, suffix, plans, names, frame, choices)
+    return plans, choices
 
 
 def _instance(site, expansion):
@@ -391,7 +392,7 @@ def _resident_stages(src, saved):
             yield at, _residents, (at, uses, saved)
 
 
-def _residents(src, offset, group, args, suffix, names, _receiver, frame):
+def _residents(src, group, args, names, _receiver, frame):
     at, uses, saved = group
     # Valid rows may use a different worker. Calls without a resident
     # emit no selection at all. Neither should inherit another worker's edits.
@@ -403,7 +404,7 @@ def _residents(src, offset, group, args, suffix, names, _receiver, frame):
     choices = [(site, rows, events.setdefault(e, len(events))) for site, rows, e in uses]
     sites = [at, *(arg[0].start for arg in args if arg and arg[0].text == "..")] if len(events) == 1 else []
     plans = [_resident_inputs(src, e, args, names, sites, saved) if e else ([], [], []) for e in events]
-    _stage(src, offset, suffix, plans, names, frame, choices if len(plans) > 1 else ())
+    return plans, choices if len(plans) > 1 else ()
 
 
 def _resident_inputs(src, event, args, names, sites, saved):
@@ -528,61 +529,73 @@ def _resident_inputs(src, event, args, names, sites, saved):
     return steps, moves, checks
 
 
-def _stage(src, offset, suffix, plans, names, frame, choices):
-    checks = any(checks for _, _, checks in plans)
-    line, _ = src.position(offset)
-    start = src.offset(line)
-    prefix = src.text[start:offset].strip()
-    margin = re.match(r"[ \t]*", src.text[start:]).group()
+def _nest_else(src, row):
+    # Keep any staged calls and the rest of this chain inside the else.
+    margin = src.text[src.offset(row[0].line):row[0].start]
+    start, arm = row[0].end, row[1].start
+    stop = chain_end(src, row)
 
-    stop = src.offset(line) + len(src.text[start:].split("\n", 1)[0])
+    def block(render):
+        label = render(start, arm).rstrip()
+        return label + "\n" + indent(margin + render(arm, stop), "  ")
+
+    src.replace(start, stop, block)
+
+
+def _stage(src, offset, suffix, names, frame, nested, plans, choices):
+    checks = any(checks for _, _, checks in plans)
+    line = src.position(offset)[0]
+    row = src.rows[line]
+    start, stop = src.offset(line), row[-1].end
+    margin = src.text[start:row[0].start]
+    chained = row[0].text == "else" and row[1].text == "if"
+    if chained:
+        nested.add(line)
+        start = row[1].start
+    head = (t.text for t in row if start <= t.start < offset)
+    prefix = " ".join(head).removesuffix(" invoke")
     either = prefix in ("", "invoke") and suffix and suffix[0].text == "either"
 
     def indentation(at):
         child = src.tokens[src.index_at(at)]
-        return re.match(r"[ \t]*", src.text[src.offset(child.line):child.start]).group()
+        return src.text[src.offset(child.line):child.start]
 
-    def unavailable(at, inline=False):
+    def unavailable(arm, tail):
         # The extent test and the worker both enter the same refusal arm.
         label = fresh(names, "unavailable")
         if frame:
             label = frame.label(src, offset, label, names)
-        if inline:
+        if tail:
+            first = tail[1] if tail[0].text == "then" else tail[0]
+            if arm[0].text == "else" and first.text == "if":
+                nested.add(first.line)
             inner = margin + "  "
-            end = start + len(src.text[start:at].rstrip())
-            src.replace(end, at, f"\n{inner}{label}:\n{inner}")
+            src.replace(arm[-len(tail) - 1].end, first.start, f"\n{inner}{label}:\n{inner}")
         else:
+            at = src.text.index("\n", arm[-1].end)
             src.replace(at, at, f"\n{indentation(at)}{label}:")
         return label
 
     handler = None
-    loop = not suffix and prefix.split() in (["while", "try"], ["while", "try", "invoke"])
+    loop = not suffix and prefix in ("while try", "while ! try")
     if loop:
         pad = indentation(stop)[len(margin):]
-    elif checks and prefix in ("if !try", "if !try invoke"):
-        handler = unavailable(suffix[0].start, inline=True) if suffix else unavailable(stop)
-    elif checks and (prefix in ("if try", "if try invoke") or either):
-        for row in source_lines(src.text[stop:]):
-            code = row.partition("#")[0].rstrip()
-            if code and not row.startswith(margin + " "):
-                if code == margin + "else":
-                    handler = unavailable(stop + len(row.rstrip("\n")))
-                elif code.startswith(margin + "else "):
-                    raise ValueError("send a failed selection to this test's else arm")
-                break
-            stop += len(row)
+    elif checks and prefix == "if ! try":
+        handler = unavailable(row, suffix)
+    elif checks and (prefix == "if try" or either):
+        stop, other = next_arm(src, row)
+        if other:
+            handler = unavailable(other, other[1:])
     elif checks:
         match [t.text for t in suffix]:
             case ["else", label, *_] | ["->", _, ",", label] if prefix in ("", "invoke"):
                 handler = label
             case _:
                 raise ValueError("preserve the local refusal continuation for a failed selection")
-    elif prefix not in ("", "invoke", "return", "if try", "if !try"):
+    elif prefix not in ("", "invoke", "return", "if try", "if ! try"):
         if not re.fullmatch(r"\w+(\s*,\s*\w+)*\s*:?=", prefix):
             raise ValueError("stage the editing expression before this call")
 
-    # Keep the following newline and comments outside an enclosing static branch.
-    stop = src.tokens[src.index_at(stop) - 1].end
     # Render inside enclosing rewrites, such as a method expanded to a direct call.
     lifted, active = {}, {}
     spans = dict.fromkeys((a, b) for _, moves, _ in plans for a, b, _ in moves)
@@ -599,14 +612,21 @@ def _stage(src, offset, suffix, plans, names, frame, choices):
         body = render(start, stop)
         if not steps and not checks:
             return body
+        if chained:
+            body = margin + body
         before = [margin + head + lifted.get(span, "") + tail for head, span, tail in steps]
         if loop:
-            for check in checks:
-                condition = check if check.startswith("try ") else f"({check})"
-                before.append(margin + "if !" + condition + " break")
-            before.append(margin + "if !" + body.split(None, 1)[1])
-            before.append(margin + pad + "break")
-            return margin + "while true\n" + indent("\n".join(before), pad)
+            test = body.lstrip().removeprefix("while").lstrip()
+            # A negative test breaks only after the worker succeeds.
+            if test.startswith("!"):
+                test = test[1:].lstrip()
+            else:
+                for check in checks:
+                    condition = check if check.startswith("try ") else f"({check})"
+                    before.append(margin + "if !" + condition + " break")
+                test = "!" + test
+                checks = ()
+            body = margin + "if " + test + "\n" + margin + pad + "break"
         if handler is None:
             for condition in reversed(checks):
                 body = margin + "if " + condition + "\n" + indent(body, "  ")
@@ -614,10 +634,13 @@ def _stage(src, offset, suffix, plans, names, frame, choices):
             for condition in checks:
                 guard = condition[4:] if condition.startswith("try ") else "guard " + condition
                 before.append(margin + guard + " else " + handler)
-        return "\n".join([*before, body])
+        staged = "\n".join([*before, body])
+        if loop:
+            return margin + "while true\n" + indent(staged, pad)
+        return staged.removeprefix(margin) if chained else staged
 
     if choices:
-        span = start + len(margin), stop
+        span = start if chained else row[0].start, stop
         select_receiver(src, span, choices, lambda render, n: replacement(render, n).removeprefix(margin))
     else:
         src.replace(start, stop, replacement)
@@ -643,6 +666,7 @@ def rewrite(src):
     forwards = {at: roles for at, (kind, roles) in src.trace("forwarding") if kind in ("mixed", "fields")}
     names = src.spellings.copy()
     frames = _test_frames(src, events)
+    nested = set()
     separators = src.separators.keys() | src.receiver_prefixes.keys() | src.order_labels
     seen = {}
     for offset, stage, event in sorted(events, key=lambda e: e[0]):
@@ -696,10 +720,13 @@ def rewrite(src):
                         raise ValueError("supply the field to copy explicitly")
                     tokens = _unlabel(src, tokens)
                     fields[j] = tokens[0].start, tokens[-1].end
-            else:
-                stage(src, at, event, args, suffix, names, receiver, frame)
+            elif planned := stage(src, event, args, names, receiver, frame):
+                _stage(src, at, suffix, names, frame, nested, *planned)
         except (IndexError, StopIteration):
             src.review(at, "locate each computed operand before this call")
         except ValueError as error:
             src.review(at, str(error))
+    # A frame with several layouts already nests each arm in its own static test.
+    for line in sorted(nested.difference(src.frame_variants.values())):
+        _nest_else(src, src.rows[line])
     _stage_places(src, saved, names)
