@@ -37,7 +37,7 @@ def list_index(call):
     return catalog[0]
 
 
-def physical(engine, out, initial, final):
+def physical(engine, out, initial, final, *, logs=None):
     from indexed_reopen_stock import posting_pairs, require
     from rust_index_postings import INDEX_PREFIX, REVERSE_PREFIX, active_postings, observe
 
@@ -47,7 +47,7 @@ def physical(engine, out, initial, final):
     checked, dumps = {}, {}
     for stage, rows in [('first-stop', initial), ('second-stop', final)]:
         receipt = observe(engine, out / stage)
-        (out / f'{stage}-observer.json').write_text(json.dumps(receipt, indent=2) + '\n')
+        ((logs or out) / f'{stage}-observer.json').write_text(json.dumps(receipt, indent=2) + '\n')
         require('failure' not in receipt and receipt['dump']['exit'] == 0, f'{stage}: {receipt.get("failure")}')
         require(roles_match(receipt, rows), f'{stage}: wrong persisted roles')
         lines = receipt['dump']['stdout'].split('\n')

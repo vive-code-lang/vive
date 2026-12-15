@@ -24,9 +24,16 @@ def pairs(rows):
 def history(engine, binary, corpus, out, *, create_index, list_index, checkpoint):
     for name, digest in CORPUS_FILES.items():
         verified(corpus / name, digest)
+    return exercise(engine, binary, corpus, out, create_index=create_index,
+                    list_index=list_index, checkpoint=checkpoint)
+
+
+def exercise(engine, binary, corpus, out, *, create_index, list_index, checkpoint, wrap=None):
     sys.path.insert(0, str(corpus))
     from indexed_reopen_stock import execution_fetches, request, require, server
 
+    if wrap is not None:
+        server, request = wrap(server, request)
     out.mkdir()
     store = out / 'store'
     store.mkdir()
