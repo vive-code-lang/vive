@@ -714,6 +714,13 @@ These reports cite [`Group.Current.referent`](../../proofs/lean/ViveProofs/Rende
 for the protected pointers. Worker execution and return proofs still
 cover the whole group. The proposal changes no generated instructions.
 
+[`order_rows`](../tests/integration/object_views/access.vive) sorts by
+page and line. The [ordering proof](../../proofs/lean/ViveProofs/Libraries/IndexedSort.lean)
+checks the declared keys and the insertion budget. Each row read also
+validates the timestamp. The
+`renderedWorker` and `renderedExport` proofs cover
+exchanges already made when a later row fails that check.
+
 For byte inputs, the object reader also checks plain C workers and
 public wrappers with bounded scalar values. In
 [`partial`](../../surface/tests/control-flow/direct-conditions/typed.vive),

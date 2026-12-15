@@ -27,11 +27,14 @@ pub fn order_nested(rows:mutview<TimedEnvelope>)
   let wordClient := text ++ "\npub fn order_words(child:mutview<word>)\n  view_sort_unstable(child)?\n"
   let files ← Vive.Source.load path [(path.toString,wordClient)]
   let _ ← IO.ofExcept (certifyWords files "order_words")
-  let indexed ← IO.FS.realPath "../../core/std/indexed_heap.vive"
-  let algorithm ← IO.FS.readFile indexed
-  let altered := algorithm.replace "if order == 0" "if order == 2"
-  let broken ← Vive.Source.load path [(path.toString,wordClient),(indexed.toString,altered)]
-  let _ ← IO.ofExcept (Vive.Compiler.fromFiles broken)
-  if (certifyWords broken "order_words").isOk then
-    throwError "certified heap descent that chooses the smaller child"
-  IO.println "indexed sort: verified word, projected and nested record orders and rejected reversed heap choice"
+  for (file,before,after) in [
+      ("indexed_heap.vive","if order == 0","if order == 2"),
+      ("view_sort.vive","if moved > limit","if moved >= limit")] do
+    let library ← IO.FS.realPath ("../../core/std/" ++ file)
+    let algorithm ← IO.FS.readFile library
+    let altered := algorithm.replace before after
+    if altered == algorithm then throwError "missing ordering test in {file}"
+    let broken ← Vive.Source.load path [(path.toString,wordClient),(library.toString,altered)]
+    let _ ← IO.ofExcept (Vive.Compiler.fromFiles broken)
+    if (certifyWords broken "order_words").isOk then throwError "certified changed ordering test in {file}"
+  IO.println "indexed sort: verified word, projected and nested record orders and rejected changed heap and insertion tests"
