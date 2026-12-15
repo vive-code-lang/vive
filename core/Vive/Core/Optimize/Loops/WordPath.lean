@@ -17,10 +17,6 @@ inductive WordPath.Assignment where
   | set (dst : Nat) (a : Arg)
   | bin (f : IR.Bin) (dst : Nat) (a b : Arg)
 
-def WordPath.Assignment.op : Assignment → Op
-  | .set d a => .set d a
-  | .bin f d a b => .bin f d a b
-
 /-- The operations on an actual returning scalar path. Jumps contribute a
     machine step and preserve the frame. Assignments follow their success edge. -/
 inductive WordPath (p : CheckedProc) : Nat → List WordPath.Assignment → Prop where
