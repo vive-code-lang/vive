@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Motion.Plan
+import Vive.Analysis.Premises
 
 namespace Vive.C.Objects.Motion
 open Scalar.Motion (Need Memo)
 open Machine (Vars)
+open Analysis.Premises
 
 inductive Matches (p : Plan) (vs : Vars) (l : String) : Block → Group.Statement → Prop where
   | same (idle : p = ordinary) : Matches p vs l (.plain b) b
@@ -21,41 +23,31 @@ inductive Matches (p : Plan) (vs : Vars) (l : String) : Block → Group.Statemen
 
 def project (p : Plan) (vs : Vars) (l : String) : (hot : Block) → Option {old // Matches p vs l hot old}
   | .plain (.atom (.ret _)) => some ⟨_,.finish⟩
-  | .plain (.atom (.jump dst)) =>
-    if h : (p.need l).covers (p.need dst) then some ⟨_,.jump h⟩ else none
-  | .plain (.atom (.branch _ y n)) =>
-    if h : ∀ dst ∈ [y,n], (p.need l).covers (p.need dst) then some ⟨_,.branch h⟩ else none
-  | .plain (.call site false) =>
-    if h : (p.need l).covers (p.need site.refusal) ∧ ∀ flag, Lends vs site (p.need l) (p.need (site.exit flag)) then
-      some ⟨_,.call h.1 h.2⟩ else none
-  | .plain (.atom (.assign dst e next)) =>
-    if h : Assigns vs dst e (p.need l) (p.need next) then some ⟨_,.assign h⟩ else none
+  | .plain (.atom (.jump _)) => witness? Matches.jump
+  | .plain (.atom (.branch ..)) => witness? Matches.branch
+  | .plain (.call _ false) => witness? Matches.call
+  | .plain (.atom (.assign ..)) => witness? Matches.assign
   | .load dst key next =>
     match found : (p.need l).saved.find? (·.key == key) with
     | none => none
     | some m =>
-      if h : Assigns vs dst m.expr (p.need l) (p.need next) then
-        have id : m.key = key := by simpa using List.find?_some found
-        some ⟨.atom (.assign dst m.expr (p.label next)),id ▸ Matches.reuse m (List.mem_of_find?_eq_some found) h⟩
-      else none
+      have id : m.key = key := by simpa using List.find?_some found
+      id ▸ witness? (Matches.reuse m (dst := dst) (next := next) (List.mem_of_find?_eq_some found))
   | _ => none
 
 private def checkMatch (p : Plan) (vs : Vars) (l : String) (hot : Block) (cold : Group.Statement) : Option (PLift (Matches p vs l hot cold)) := do
-  let ⟨out,ok⟩ ← project p vs l hot
-  if h : out = cold then return ⟨h ▸ ok⟩
-  none
+  let projected ← project p vs l hot
+  matches? cold projected.property
 
 inductive Prior (p : Plan) (l : String) : Block → String → Prop where
   | skip (cover : (p.need l).covers (p.need next)) : Prior p l (.plain (.atom (.jump next))) next
   | capture (m : Memo) (known : Remembers m (p.need l) (p.need next)) : Prior p l (.save m.key m.expr next) next
 
 private def advance (p : Plan) (l : String) : (b : Block) → Option {next // Prior p l b next}
-  | .plain (.atom (.jump next)) =>
-    if h : (p.need l).covers (p.need next) then some ⟨next,.skip h⟩ else none
+  | .plain (.atom (.jump _)) => witness? Prior.skip
   | .save key expr next => do
     let m : Memo := ⟨key,expr,(← Scalar.Motion.Formula.read expr).down⟩
-    if h : Remembers m (p.need l) (p.need next) then return ⟨next,.capture m h⟩
-    none
+    witness? (Prior.capture m (next := next))
   | _ => none
 
 inductive Point (p : Plan) (h : Body) (l : String) : Option Block → Option Group.Statement → Prop where

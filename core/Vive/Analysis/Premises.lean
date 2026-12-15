@@ -3,7 +3,7 @@ namespace Vive.Analysis
 
 /-- Check a rule constructor's remaining decidable premises in declaration order.
     The default instances let the expected conclusion determine the constructor's indices. -/
-class Premises (rule conclusion : Prop) where
+class Premises (rule conclusion : Sort u) where
   check? : rule → Option (PLift conclusion)
 
 namespace Premises
@@ -25,6 +25,10 @@ namespace Premises
     (rule : p) [Premises p (R value)] : Option { x // R x } := do
   let ok ← check? (conclusion := R value) rule
   return ⟨value,ok.down⟩
+
+/-- Check the remaining premises of a certificate constructor. -/
+@[macro_inline] def construct? {α : Type} (rule : p) [Premises p α] : Option α :=
+  (check? (conclusion := α) rule).map PLift.down
 
 end Premises
 

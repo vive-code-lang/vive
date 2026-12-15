@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Partition.Plan
+import Vive.Analysis.Premises
 import Vive.Core.Native.ObjectC.Machine.Integers
 import Vive.Core.Native.ScalarC.Words
 import Vive.C.Objects.Group.Bindings
@@ -53,45 +54,34 @@ inductive Rule (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) : Core.Op �
   | word (copy : Rule ctx p pc pins (.scalar dst (.copy src)) y stmt) :
       Rule ctx p pc pins (.set dst (.reg src)) y stmt
 
+open Analysis.Premises in
 private def aggregate (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) (y : Nat) :
     (op : Core.Op) → (stmt : Statement) → Option (PLift (Rule ctx p pc pins op y stmt))
-  | .scalar d (.project i ⟨false,[j]⟩),.product move next =>
+  | .scalar _ (.project i ⟨false,[_]⟩),.product .. =>
     match root : ctx.kind i with
-    | .words n =>
-      if h : move = ⟨false,i,[d],j⟩ ∧ next = C.label y ∧ j < n ∧ ctx.kind d = .number Machine.wide ∧
-          Locals.free pins (some d) ∧ retains ctx p pc (.step (.scalar d (.project i ⟨false,[j]⟩)) y y) then
-        some ⟨by obtain ⟨rfl,rfl,hit,dst,free,keep⟩ := h; exact .project root hit dst free keep⟩
-      else none
+    | .words _ => matches? _ (Rule.project root)
     | _ => none
-  | .pack i ids,.product move next =>
-    if h : move = ⟨true,i,ids,0⟩ ∧ next = C.label y ∧ words ctx p pc y pins move then
-      some ⟨by obtain ⟨rfl,rfl,ok⟩ := h; exact .store ok⟩
-    else none
-  | .unpack i ids,.product move next =>
-    if h : move = ⟨false,i,ids,0⟩ ∧ next = C.label y ∧ words ctx p pc y pins move then
-      some ⟨by obtain ⟨rfl,rfl,ok⟩ := h; exact .load ok⟩
-    else none
+  | .pack ..,.product .. => matches? _ Rule.store
+  | .unpack ..,.product .. => matches? _ Rule.load
   | .unpack i fields,.atom (.jump label) =>
     (phase p y).pbind fun row hit =>
-      if ok : valid ctx row ∧ phase p pc = none ∧ row.owner = i ∧ row.slots = fields ∧ C.label y = label then
-        some ⟨by obtain ⟨yes,no,rfl,rfl,rfl⟩ := ok; exact .unpack row yes no hit⟩
+      if ok : row.owner = i ∧ row.slots = fields ∧ C.label y = label then
+        ok.1 ▸ ok.2.1 ▸ ok.2.2 ▸ check? (Rule.unpack row (opened := hit))
       else none
   | .pack i fields,.atom (.jump label) =>
     (phase p pc).pbind fun row hit =>
-      if ok : valid ctx row ∧ phase p y = none ∧ row.owner = i ∧ row.slots = fields ∧ C.label y = label then
-        some ⟨by obtain ⟨yes,no,rfl,rfl,rfl⟩ := ok; exact .pack row yes hit no⟩
+      if ok : row.owner = i ∧ row.slots = fields ∧ C.label y = label then
+        ok.1 ▸ ok.2.1 ▸ ok.2.2 ▸ check? (Rule.pack row (open_ := hit))
       else none
-  | .scalar d (.copy src),.local_ (.copy i x w k label) =>
+  | .scalar d (.copy _),.local_ (.copy i _ _ _ label) =>
     (phase p pc).pbind fun row hit =>
-      if h : member ctx row src d x w k ∧ Locals.free pins (some d) ∧
-          retains ctx p pc (.step (.scalar d (.copy src)) y y) ∧ d = i ∧ C.label y = label then
-        some ⟨by obtain ⟨where_,free,next,rfl,rfl⟩ := h; exact .read row hit where_ free next⟩
+      if ok : d = i ∧ C.label y = label then
+        ok.1 ▸ ok.2 ▸ check? (Rule.read row hit)
       else none
-  | .scalar field (.boolSet b),.local_ (.flagField owner off value next) =>
+  | .scalar _ (.boolSet b),.local_ (.flagField owner _ value next) =>
     (phase p pc).pbind fun row hit =>
-      if h : valid ctx row ∧ phase p y = some row ∧ row.owner ∉ pins ∧ maps row field off ∧
-          row.owner = owner ∧ b = value ∧ C.label y = next then
-        some ⟨by obtain ⟨ok,more,free,match_,rfl,rfl,rfl⟩ := h; exact .flag row ok hit more free match_⟩
+      if ok : row.owner = owner ∧ b = value ∧ C.label y = next then
+        ok.1 ▸ ok.2.1 ▸ ok.2.2 ▸ check? (Rule.flag row (open_ := hit))
       else none
   | _,_ => none
 
