@@ -2796,6 +2796,9 @@ A column keeps the labels and values of the module that defined it.
 Names selected by a template use the selector's scope. In a family,
 `` static for T in `Widths` `` uses the provider's types. Passing
 `` `Widths` `` as the collection argument selects the caller's types.
+If you pass `Channel` for `Arg`, the unsigned cell `Arg::*.len`
+and the default in `columns size:u8=Arg::*.len` both use the
+number of members in your `Channel`.
 
 Mark a template for export with `pub family`, `pub fragment` or
 `pub asm fragment`. The marker applies to the template name. Each

@@ -58,14 +58,18 @@ instantiate Sizes caller `size<Width>` Width
         provider = self.work / "provider.vive"
         body = """pub family Sizes Arg
   pub fn remote():word => sizeof<u8[(K::*.len) * 10 + (Arg::*.len)]>()
+  pub codes Counts
+    columns row fallback:u8=Arg::*.len
+    Both Arg::*.len
 """
         provider.write_text("codes K = A B\n" + body)
         fn = self.export("""import provider (Sizes)
 codes K = X Y Z
 instantiate Sizes K
-pub fn caller() -> here there:word => sizeof<u8[(K::*.len) * 10 + (K::*.len)]>(), remote()?
+pub fn caller() -> here there cells:word
+  return sizeof<u8[(K::*.len) * 10 + (K::*.len)]>(), remote()?, Counts::Both.row *% 10 +% Counts::Both.fallback
 """, [])
-        assert observe(fn)[:2] == (33, 23)
+        assert observe(fn) == (33, 23, 33)
         self.check_framed()
         provider.write_text(body)
         self.assert_rejected([VIVE, "check", self.source], "'K' is not in the template's defining scope")
