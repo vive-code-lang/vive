@@ -53,7 +53,7 @@ private structure Fixed where
 private abbrev Captured := Std.HashMap String (Option Fixed)
 private structure Projection where
   origin : Origin
-  fields : List String
+  fields : List (List String)
   inputs : List (String × Option Fixed)
   siblings : List String := []
   deriving BEq, Hashable
@@ -575,7 +575,7 @@ private def projectedCodes (f : Frame.DeclarationFamily) (b : Review) (before : 
   let mut inside := false
   for i in [:f.body.size] do
     let here := g.at? i
-    let some fields := outer?.map (·.fields) <|> here.bind (·.fields?) | continue
+    let some schemas := outer?.map (·.fields) <|> here.bind (·.fields?) | continue
     let text := f.body[i]!
     if projectedDirective text.toSubstring.trimLeft then continue
     let values := Source.tokens text
@@ -599,11 +599,12 @@ private def projectedCodes (f : Frame.DeclarationFamily) (b : Review) (before : 
       bytes := fromLoops (selectableBytes b f.definitionId fixed) known loops word ++ bytes
     let keys := here.elim ids.get (·.bindings)
     let values := if fixed.isEmpty then values else values.map fun v => Frame.Substitution.text v fixed
-    for term in projectedTerms known loops fields keys values do
-      let key := (g.sites[i]?.getD 0,term)
-      if cells.contains key then continue
-      cells := cells.insert key
-      columns := selectedCodes column site inputs loops term (cell := true) ++ columns
+    for fields in schemas do
+      for term in projectedTerms known loops fields keys values do
+        let key := (g.sites[i]?.getD 0,term)
+        if cells.contains key then continue
+        cells := cells.insert key
+        columns := selectedCodes column site inputs loops term (cell := true) ++ columns
   return {direct := out,cells := columns,bytes}
 
 private def matched (names : Frame.TypeNames) (lookup : String → Option String) (term : String) :
@@ -794,8 +795,8 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     let reads := control.layouts ++ terms.flatMap (·.layouts)
     unless reads.isEmpty do layouts := reads :: layouts
     let header := match g.fields?,parent.fields? with
-      | some fields,none => (Frame.CodeColumns.constants fields).flatMap fun (_,value) =>
-          value.toList.flatMap (selectedCodes b f.definitionId known parent.loops (cell := true))
+      | some choices,none => (choices.flatMap Frame.CodeColumns.constants).flatMap fun (_,value) =>
+          value.toList.flatMap (selectedCodes (before g.site) f.definitionId known parent.loops (cell := true))
       | _,_ => control.direct
     out := header ++ cells.flatMap (collect parent.loops) ++ terms.flatMap (·.direct) ++ out
   for (d,_) in r.data do
@@ -815,7 +816,8 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
   for (site,text) in r.patterns do
     unless outer?.isSome do
       let staged := Source.projectedCollection f.body[site]!.toSubstring.trimLeft
-      if staged && !text.contains '<' then continue
+      let deferred := staged && (r.scopes.columns? (site+1)).isSome
+      if deferred && !text.contains '<' then continue
       let layout := r.typedPatterns[site]?.elim text (·.resolved)
       let head := layout.toSubstring
       if staged || Source.codesHead head || Source.staticTable head || Source.Headers.numericTableHead head then
@@ -823,20 +825,23 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
         let group := r.scopes.at? site
         let loops := group.elim [] (·.loops)
         let select := fun term cell => selectedCodes (before site) f.definitionId known loops term (cell := cell)
-        unless staged do out := select text false ++ out
+        unless deferred do out := select text false ++ out
         unless layout.contains '<' && !(r.scopes.columns? (site+1)).any (!·.isEmpty) do continue
         let keys := group.elim (placeholders f) (·.bindings)
         let supplied := suppliedWord keys.contains "columns"
         let lines := (layout.splitOn "\n").toArray
         let words := Source.catalogWords lines[0]!.toSubstring
         let words := if words.head? == some "static" then words.tail else words
-        let inline? := selectedColumns? words supplied
-        let rows := Frame.CodeLookup.vocabulary f.file lines 0 (inline?.getD words)
+        let choices := selectedColumns words keys.contains
+        let head := choices.head?.elim words (words.take 2 ++ ·)
+        let rows := Frame.CodeLookup.vocabulary f.file lines 0 head
         let schema := (rows[0]?.map (·.words)).getD []
         if schema.head?.any (fun key => key == "columns" || supplied key) then
+          let alternatives := ("columns" :: schema.tail) :: choices.tail
           for row in rows.extract 1 rows.size do
-            for term in projectedTerms known loops ("columns" :: schema.tail) keys row.words do
-              out := select term true ++ out
+            for columns in alternatives do
+              for term in projectedTerms known loops columns keys row.words do
+                out := select term true ++ out
         continue
       out := atSite site text ++ out
       if text.contains '.' && Source.Headers.productHead head then

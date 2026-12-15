@@ -4276,8 +4276,10 @@ A template’s `constants` records scalar code reads in defaults, typed
 inputs and generated code columns. Adding a private code to `Sizes`
 changes the array accepted by `data:word[Sizes.len]`. When a family
 declares `columns cost:u8<Price>` and the caller supplies the member,
-the report includes each price the caller can select. The file that
-wrote `Price` supplies the catalog, unless this instance declares it.
+the report includes each price the caller can select. When inputs
+supply catalog options, a positional cell can fall in different
+columns. Check `constants` for the members each layout reads. The file
+that wrote `Price` supplies the catalog, unless this instance declares it.
 To use a catalog from the caller, make its name a template parameter.
 If `shade` defaults to `R`, a caller can still select `Tint_B` for
 `data:u8[Tint_{shade}::Color]`. Changing `Tint_B::Color` changes the

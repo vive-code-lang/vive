@@ -431,6 +431,17 @@ pub family Build(name, type)
 """
         self.assertEqual(review(worker), review(worker.replace("count := 1", "count := 2")))
 
+        slots = """type Box<T> = T
+type Lane = u8
+pub family Build kind leave
+  static for (enter, success, failed) in [(in, ok, err)]
+    pub kind worker enter item:Box<Lane> success = failed =
+      leave ok  # item:Box<Lane> stays in its slot
+    end
+"""
+        self.assertEqual(set(review(slots)["aliases"]), {"owner.Box", "owner.Lane"})
+        self.assertEqual(review(slots), review(slots.replace("leave ok", "leave err")))
+
     def test_catalog_cells_and_array_sizes_use_their_own_scope(self):
         owner = """codes Pick2 = Size=6
 codes Pick3 = Size=8 Fee=6
@@ -446,9 +457,9 @@ pub family Build name index verb suffix
     codes Pick{n} = Size=3
   pub proc name(x:u8[Pick{index}::Size], y:u8[Book::Item.feeA]) ok(=) err(=)
     return
-pub family Choose label tag
-  pub static codes Offer columns {label}A:u8<Prices>=Free {label}B:u8<Pick3>=Size
-    Item fee{tag}:Fee
+pub family Choose label tag option query key marker
+  pub static codes Offer option query read key columns marker columns:bytes {label}A:u8<Prices>=Free {label}B:u8<Pick3>=Size
+    Item "x" fee{tag}:Fee
   pub proc other(x:u8[Offer::Item.feeA], y:u8[Offer::Item.feeB]) ok(=) err(=)
     return
 """
@@ -457,6 +468,30 @@ pub family Choose label tag
         self.assertEqual(api["templates"]["Build"]["constants"], {"Pick3::Size": 8, "Prices::Fee": 5})
         self.assertEqual(api["templates"]["Choose"]["constants"],
                          {"Prices::Free": 2, "Prices::Fee": 5, "Pick3::Size": 8, "Pick3::Fee": 6})
+
+    def test_catalog_prefix_can_also_supply_the_first_column(self):
+        owner = """codes A = First=2 Paid=3
+codes B = Free=4 Paid=5
+pub family Keyed option
+  pub static codes Book lookup read option key columns key:bytes cost:u8
+    Item "x" B::Paid
+  codes A = First=9
+  pub static codes Tier columns n:u8=A::First
+    static for row in [One]
+      row
+pub family Build prefix label
+  pub static codes Book prefix {label} a:u8<A> b:u8<B>=Free key:bytes
+    static for name in [Item]
+      name First Paid "x"
+  pub proc worker(x:u8[Book::Item.a], y:u8[Book::Item.b]) ok(=) err(=)
+    return
+"""
+        # Both "c columns" and "columns extra" accept the same row.
+        api = request("api", path="entry.vive", source="pub import owner (Build, Keyed)",
+                      files={"owner.vive": owner})
+        self.assertEqual(api["templates"]["Keyed"]["constants"], {"B::Paid": 5})
+        self.assertEqual(api["templates"]["Build"]["constants"],
+                         {"A::First": 2, "A::Paid": 3, "B::Free": 4, "B::Paid": 5})
 
     def test_generated_call_keeps_provider_and_caller_frames_distinct(self):
         owner = """type Hidden = u8

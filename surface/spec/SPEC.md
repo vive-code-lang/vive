@@ -776,9 +776,10 @@ name can shadow the file catalog, the report includes dependent
 reads through either collection. A collection passed through a
 loop retains its caller’s scope. Cells and field spreads
 follow declaration order. Array dimensions can use a later catalog
-from the same invocation. When an input supplies `codes` or `columns`,
-a bare member still refers to the column’s catalog at the declaration
-site. For a named override, the report uses the column’s label in
+from the same invocation. Inputs can supply `codes`, `columns` or
+a catalog option. For each schema the caller can select, a bare member
+refers to its column’s catalog at the declaration site. For a named
+override, the report uses the column’s label in
 each known row. If a caller can select several
 columns, it includes their possible members and defaults. Array
 dimensions omit file catalogs shadowed by definite declarations in

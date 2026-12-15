@@ -19,12 +19,14 @@ structure Scope where
   indent : Nat
   bindings : Frame.Substitution.Bindings
   selector : String := ""
+  site : Nat := 0
   /-- Read each control in the enclosing scope, before its own bindings. -/
   test? : Thunk (Option Bool) := .pure none
   bounds? : Thunk (Option (Nat × Nat)) := .pure none
   alternatives : List Frame.Family := []
   fixed : Thunk Frame.Substitution.Bindings := .pure {}
-  fields? : Option (List String) := none
+  /-- Possible column schemas inside a projection. -/
+  fields? : Option (List (List String)) := none
   rows? : Option (Array (Array String)) := none
   dependency : String := ""
   collections : List (String × Array (Array String)) := []
@@ -329,13 +331,21 @@ private def composedWord (word literal : String) :=
 def suppliedWord (bound : String → Bool) (literal word : String) :=
   bound word || composedWord word literal
 
-/-- The schema marker follows the catalog name and any lookup or C options. -/
-def selectedColumns? (words : List String) (supplied : String → Bool) :=
-  (words.zipIdx.drop 2).findSome? fun (w,i) => do
-    guard (supplied w)
-    let head := words.set i "columns"
-    guard (Source.catalog head).schema?.isSome
-    return head
+def headingName (name : String) := Frame.Family.namedSource name || name.contains '{'
+
+private def columnName (w : String) := headingName (w.takeWhile fun c => c != ':' && c != '=')
+
+/-- A caller can supply both option names and column labels.
+    Each possible schema gives positional cells their own roles. -/
+def selectedColumns (words : List String) (bound : String → Bool) : List (List String) :=
+  let can := fun (i : Nat) key => words[i]?.any fun w => w == key || suppliedWord bound key w
+  let symbol := fun (w : String) => w.startsWith "VIVE_CODES_" || bound w || w.contains '{'
+  let starts := if !can 2 "c" then [2] else if words[3]?.any symbol then [4,3,2] else [3,2]
+  let markers := starts.flatMap fun i =>
+    if !can i "lookup" then [i] else if can (i+2) "by" then [i+4,i+2,i] else [i+2,i]
+  markers.eraseDups.filterMap fun i => do
+    guard (can i "columns" && words[i+1]?.any columnName)
+    (Source.catalog (words.take 2 ++ "columns" :: words.drop (i+1))).schema?
 
 private def stagedCodes? (s : Substring) (bound : String → Bool) : Option Substring := do
   guard (Source.Rows.topLevel s)
@@ -350,34 +360,11 @@ private def stagedCodes? (s : Substring) (bound : String → Bool) : Option Subs
     return body
   ((after s "pub").bind read) <|> read s
 
-/-- Literal projected rows have the same heading as an ordinary
-    catalog. Keep directives and caller-dependent storage symbolic. -/
-private def projectedFields? (source : Array String) (site : Nat) (s : Substring)
+private def columnBlock (s : Substring) := s.front == 'c' && Source.lineTokens s == ["columns"]
+
+private def deferredFields? (fields : List String) (dynamic : Bool) (body : Thunk (List String))
     (keys : Frame.Substitution.Bindings) (resolve : String → Option String) : Option (List String) := do
-  let projected := Source.projectedCollection s
-  let literal := projected || Source.codesHead s
-  let opened? := if literal then none else stagedCodes? s keys.contains
-  guard (literal || opened?.isSome)
-  let raw := Source.catalogWords (opened?.getD s)
-  let header := if projected then raw.tail else raw
-  let projected := projected || opened?.isSome
-  if header.head? == some "table" then return []
-  let body := Thunk.mk fun _ => (declarationRows source site true).toList.drop 1
-  let dynamic := fun row : String =>
-    let bare := row.toSubstring.trimLeft
-    projectedDirective bare || (bare.front == 'c' && Source.lineTokens bare == ["columns"])
-  let mut deferred := projected && body.get.any dynamic
-  if projected && !deferred && body.get.any (·.contains '(') then
-    deferred := body.get.any fun row => (Source.tokens row).any fun w =>
-      let key := if keys.contains w then w else Frame.Family.unbraced w
-      (spliceTerm? w).isSome || (keys.contains key && (resolve key).any fun t => (spliceTerm? t).isSome)
-  let supplied := suppliedWord keys.contains "columns"
-  let header := if deferred then (selectedColumns? header supplied).getD header else header
-  let schema := ((Source.catalog header).schema?).getD <|
-    let members := (body.get.filter Frame.FamilyBody.content).map fun text => Frame.ExpandedRow.mk text {number := 0}
-    ((Frame.CodeProjection.collectColumns members).head?.map (Source.tokens ·.text)).getD []
-  let schema := if deferred && schema.head?.any supplied then "columns" :: schema.tail else schema
-  let "columns" :: fields := schema | if deferred && opened?.isNone then some [] else none
+  let mut deferred := dynamic
   if !deferred && fields.any (·.contains '=') && fields.any (·.contains '<') then
     deferred := fields.any (·.contains '{') || body.get.any (fun row => row.contains '{' && row.contains ':')
   let mut result := #["columns"]
@@ -401,6 +388,38 @@ private def projectedFields? (source : Array String) (site : Nat) (s : Substring
     result := result.push raw
   guard deferred
   return result.toList
+
+/-- Literal projected rows have the same heading as an ordinary
+    catalog. Keep directives and caller-dependent storage symbolic. -/
+private def projectedFields? (source : Array String) (site : Nat) (s : Substring)
+    (keys : Frame.Substitution.Bindings) (resolve : String → Option String) : Option (List (List String)) := do
+  let projected := Source.projectedCollection s
+  let literal := projected || Source.codesHead s
+  let opened? := if literal then none else stagedCodes? s keys.contains
+  guard (literal || opened?.isSome)
+  let raw := Source.catalogWords (opened?.getD s)
+  let header := if projected then raw.tail else raw
+  let projected := projected || opened?.isSome
+  if header.head? == some "table" then return []
+  let body := Thunk.mk fun _ => (declarationRows source site true).toList.drop 1
+  let dynamic := fun row : String =>
+    let bare := row.toSubstring.trimLeft
+    projectedDirective bare || columnBlock bare
+  let mut deferred := projected && body.get.any dynamic
+  if projected && !deferred && body.get.any (·.contains '(') then
+    deferred := body.get.any fun row => (Source.tokens row).any fun w =>
+      let key := if keys.contains w then w else Frame.Family.unbraced w
+      (spliceTerm? w).isSome || (keys.contains key && (resolve key).any fun t => (spliceTerm? t).isSome)
+  let choices := if deferred then selectedColumns header keys.contains else []
+  unless choices.isEmpty do
+    return choices.filterMap (fun schema => deferredFields? schema.tail true body keys resolve)
+  let schema := ((Source.catalog header).schema?).getD <|
+    let members := (body.get.filter Frame.FamilyBody.content).map fun text => Frame.ExpandedRow.mk text {number := 0}
+    ((Frame.CodeProjection.collectColumns members).head?.map (Source.tokens ·.text)).getD []
+  let supplied := suppliedWord keys.contains "columns"
+  unless schema.head?.any (fun w => w == "columns" || deferred && supplied w) do
+    if deferred && opened?.isNone then return [] else none
+  return [← deferredFields? schema.tail deferred body keys resolve]
 
 def Scopes.columns? (s : Scopes) (site : Nat) := (s.at? site).bind (·.fields?)
 
@@ -555,7 +574,8 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
   let worker := fun s => Source.Bodies.functionHead s && expands.get
   if !fragment && (f.statements || !f.body.any (fun s =>
       let row := s.toSubstring.drop f.indent
-      Frame.FamilyDirective.starts (Source.RowHead.bare row.trimLeft) "static" || Source.Bodies.isNamespace row || Source.codesHead row || Frame.variantHead row ||
+      Frame.FamilyDirective.starts (Source.RowHead.bare row.trimLeft) "static" || columnBlock row.trimLeft ||
+        Source.Bodies.isNamespace row || Source.codesHead row || Frame.variantHead row ||
         Source.RowHead.begins (Source.RowHead.bare row) ["asm","fn"] || worker row)) then return {}
   let mut groups : Array Scope :=
     #[{indent := f.indent,bindings := identity.get,assembly := f.assembly,body? := if fragment then some 0 else none}]
@@ -611,7 +631,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       | .ok (.rows _ value) => value
       | _ => none
     let scope : Scope :=
-      {parent,indent,selector,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
+      {parent,indent,selector,site := i,test?,fixed := g.fixed,body? := if op == "asm" || op == "worker" then some i else g.body?,
        assembly := op == "asm" || g.assembly,
        bindings := g.bindings,loops := g.loops,fields? := fields? <|> g.fields?}
     let previous := earlier
@@ -769,6 +789,9 @@ private def overrideCells (fields values : List String) : List String × List (S
 def projectedCells (fields : List String) (keys : Frame.Substitution.Bindings) (values : List String) :
     List String := Id.run do
   unless fields.any (·.contains '<') do return []
+  -- An open option can also spell a group of required columns.
+  if fields.length > values.length &&
+      (Frame.CodeColumns.constants fields).countP (·.2.isNone) > values.length then return []
   let schema : Source.Line := ⟨1,.text fields,none,1⟩
   let (values,other) := overrideCells fields values
   let row := {schema with content := .text values}
@@ -781,7 +804,9 @@ def projectedCells (fields : List String) (keys : Frame.Substitution.Bindings) (
   let groups := rows[0]!.words.tail.map role
   let others := other.map fun (col,item) => (role col,item)
   for data in rows.extract 1 rows.size do
-    for (group,key) in groups.zip data.words.tail ++ others do
+    let cells := data.words.tail
+    if cells.length != groups.length then continue
+    for (group,key) in groups.zip cells ++ others do
       let some (name,mask) := group | continue
       let key := if keys.contains key then "{" ++ key ++ "}" else key
       let key := if mask then (if key == "0" then "[]" else key ++ ".mask") else key
@@ -911,8 +936,6 @@ def rawSlots? (row : Substring) (bound : String → Bool := fun _ => false) : Op
     guard (args.head?.any (can "in") && yes.tail.any (can "err"))
   return words
 
-def headingName (name : String) := Frame.Family.namedSource name || name.contains '{'
-
 def productForms := Frame.TypeNames.dataKinds.toArray ++ #["frame","codes"]
 
 def withKeyword (word : Substring) (form : String) :=
@@ -939,7 +962,7 @@ def defaultFields? (ctx : Source.Headers.Context) (defaults : Frame.PlaceTypes)
 private def completeColumns (ctx : Source.Headers.Context) (text : String) :=
   let first := ({} : Source.Rows.Cursor).row text
   let (_,d) := Source.Headers.codeDeclaration text first.after (ctx.line first)
-  let items := Frame.CodeColumns.complete d.body
+  let items := Frame.CodeColumns.complete (Frame.CodeColumns.annotate d.body)
   let arity := items[0]?.elim 0 (·.words.length)
   items.all (fun row => row.words.length == arity) 1
 
@@ -959,33 +982,48 @@ def selectedPattern? (body : Array String) (site keyword : Nat) (tokens : Thunk 
     let end_ := (last.takeWhile (!·.isWhitespace)).stopPos
     let form := if keyword == 0 then form else "pub " ++ form
     withKeyword {row with stopPos := end_} form
-  if let some form := choose keyword #["proc","method"] then
-    let group := (declarationRows body site false).set! 0 (head form 1)
-    if let some (_,text) := pattern group 0 then
-      if (rawSlots? text.toSubstring bound).isSome then
-        return some {resolved := text,written := headingText tokens.get}
-  if keyword > 1 || tokens.get.any (fun t => t.text == "->" || t.text == "=>") then return none
   let rows := Thunk.mk fun _ => declarationRows body site true
+  let first : Thunk (Option String) := Thunk.mk fun _ =>
+    body[Frame.FamilyBody.next body Frame.FamilyBody.content (site+1)]?.filter
+      (fun s => Frame.FamilyBody.padding s > Frame.FamilyBody.padding body[site]!)
+  let firstRow := first.map (·.map fun s => Source.lineTokens s.toSubstring)
+  let schema := fun (ws : List String) =>
+    ws.head?.any (fun key => key == "columns" || suppliedWord bound "columns" key) &&
+      ws.tail.head?.all columnName
+  let indented := Thunk.mk fun _ => first.get.any (·.contains ':') &&
+    firstRow.get.any (fun ws => schema ws && ws.any (·.contains ':'))
+  let columns := fun n => selectedColumns (Source.catalogWords (head "codes" n).toSubstring.trimLeft) bound
+  let options := fun n =>
+    if token (n+1) == "<eof>" then is_ n "c" && firstRow.get.any schema else
+    (choose (keyword+n) #["lookup","columns","c"]).isSome && headingName (token (n+1))
+  if let some form := choose keyword #["proc","method"] then
+    -- Each group ends in a typed column. A generic slot before
+    -- physical exit masks alone does not establish a schema.
+    let typed := fun (fields : List String) =>
+      (Frame.CodeColumns.constants fields.tail).getLast?.any (·.1.contains ':')
+    let layout := fun n => options (n+1) &&
+      (indented.get || (columns n).head?.any typed)
+    let catalog := (row.contains ':' || indented.get) &&
+      (is_ 0 "codes" && layout 1 || is_ 0 "static" && is_ 1 "codes" && layout 2)
+    unless catalog do
+      let group := (declarationRows body site false).set! 0 (head form 1)
+      if let some (_,text) := pattern group 0 then
+        if (rawSlots? text.toSubstring bound).isSome then
+          return some {resolved := text,written := headingText tokens.get}
+  if keyword > 1 || tokens.get.any (fun t => t.text == "->" || t.text == "=>") then return none
   let data := fun form n => nominalText (rows.get.set! 0 (head form n))
   let accept := fun text => (ctx.get.plan {} (({} : Source.Rows.Cursor).row text)).isOk
   let full := fun text => some ({resolved := text,written := nominalText rows.get} : SelectedPattern)
-  let options := fun n => (choose (keyword+n) #["lookup","columns","c"]).isSome && headingName (token (n+1))
-  let firstRow := fun (_ : Unit) =>
-    let i := Frame.FamilyBody.next rows.get Frame.FamilyBody.content 1
-    rows.get[i]?.map fun s => Source.lineTokens s.toSubstring
-  let schema := fun (ws : List String) =>
-    ws.head?.any (fun key => key == "columns" || suppliedWord bound "columns" key) &&
-      ws.tail.head?.all fun w => headingName (w.takeWhile fun c => c != ':' && c != '=')
   if is_ 0 "static" && headingName (token 2) && (token 3 == "<eof>" || token 3 == "=" || options 3) then
     for kind in ["table","codes"] do
       unless is_ 1 kind do continue
       let text := data (if kind == "codes" then kind else "static table") 2
-      if options 3 || token 3 == "=" || (firstRow ()).any schema ||
+      if options 3 || token 3 == "=" || firstRow.get.any schema ||
           rows.get.any (fun s => (control? s.toSubstring.trimLeft).isSome) 1 ||
           accept text then return some {resolved := text,written := projectedText rows.get}
   if is_ 0 "table" then
     let supplied := fun (s : String) => bound s || s.contains '{'
-    if let some items := firstRow () then
+    if let some items := firstRow.get then
       let cell := fun (s : String) =>
         s.front.isDigit || s.front == '-' || Core.ByteLiterals.quoted s || Core.ByteLiterals.packed s || supplied s
       let typed := (choose (keyword+2) #["u8","u16","u32","u64","word","f32","f64"]).isSome
@@ -995,12 +1033,12 @@ def selectedPattern? (body : Array String) (site keyword : Nat) (tokens : Thunk 
     -- With two caller-selected words this can also be a compact
     -- worker header. Check an ambiguous inline column schema.
     let worker := keyword == 0 && is_ 0 "pub" && (choose 1 #["fn","proc"]).isSome
-    if worker && !tokens.get.any (·.text == "columns") 3 then
-      let schema := (next (next (next tail))).toString
+    if worker && !tokens.get.any (·.text == "columns") 3 && !indented.get then
       let book := "codes " ++ token 1
       let read := fun name => nominalText (rows.get.set! 0 name)
-      let possible := if schema.contains ':' then
-        completeColumns ctx.get (read (book ++ " columns " ++ schema)) else accept (read book)
+      let choices := columns 1
+      let possible := if choices.isEmpty then accept (read book) else
+        choices.any fun fields => completeColumns ctx.get (read (book ++ " " ++ " ".intercalate fields))
       unless possible do return none
     return full (data "codes" 1)
   let some form := choose keyword productForms | return none

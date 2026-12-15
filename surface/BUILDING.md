@@ -465,8 +465,11 @@ member uses the family’s column, so look for that value on the family.
 Check the order of declarations in that family. An earlier catalog
 can supply a loop’s rows. A cell read before that declaration can
 come from the defining file. An array size can use the later catalog.
-A supplied `columns` keyword still lets `Fee` in a `u8<Prices>`
-column read `Prices::Fee` at that point. For `fee{tag}: Paid{tag}`,
+A `u8<Prices>` column reads `Fee` as `Prices::Fee` at that point.
+If the caller supplies `c`, `lookup`, `by` or `columns`, check where
+the schema starts. For example, `c columns` and `columns extra`
+give the same positional cell different columns. The report covers
+both layouts when the row fits both. For `fee{tag}: Paid{tag}`,
 check the members that the column’s catalog supplies for those rows.
 If the caller can select either `feeA` or `feeB`, the report includes
 both columns’ possible members and defaults.
