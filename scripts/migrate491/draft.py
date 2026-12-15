@@ -77,7 +77,7 @@ class Draft(Source):
 
     @cached_property
     def direct_receivers(self):
-        # A shared field needs its own copy in the calls that read its earlier value.
+        # A field copy must happen before a later operand can edit its owner.
         uses, lexical = defaultdict(list), set()
         for pos, (site, (rows, local, mode, order)) in self.trace("worker_access"):
             if pos not in self.receiver_targets:
@@ -90,7 +90,7 @@ class Draft(Source):
             # A full invoke gets its access modes from the frame.
             uses[pos].append((site, rows, ("" if pos in self.physical_receivers else mode, copies)))
         return {i: roles for i, roles in uses.items()
-                if i in lexical or len(roles) > 1 and any(copies for _, _, (_, copies) in roles)}
+                if i in lexical or any(copies for _, _, (_, copies) in roles)}
 
     def supplied_method(self, start, head, spelling):
         if not (targets := self.receiver_targets.get(start)):

@@ -219,10 +219,11 @@ selected a local `Counter_local` taking `&Counter`, the patch writes
 as a syntax input. If the workers access the receiver differently, a
 static branch keeps each call in the scope where its place and indices
 were written. The [receiver example](../tests/migration/receivers.vive491)
-passes `box.item` before a later argument edits `box`. The patch uses a
-private function with a `val` input to save the earlier value where the
-draft did. An editing worker still gets the original field. A call that
-tests both exits uses the selected frame’s input modes.
+reads `box.item.n` and then calls `box.item.score(change(edit box)?)?`
+in the same array literal. A private function with a `val` input copies
+`box.item` at its original position, before `change` edits `box`.
+An editing worker still gets the original field. A call that tests both
+exits uses the selected frame’s input modes.
 When a shared fragment or family calls different interfaces, the patch
 passes each caller’s choice as an input. The
 [counter and closure](../tests/migration/delegation.vive491) both use

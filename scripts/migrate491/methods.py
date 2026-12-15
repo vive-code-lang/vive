@@ -115,8 +115,8 @@ def rewrite(src):
                 # A complete frame takes each place in the selected worker's mode.
                 direct[offset].add((name, name, None if offset in explicit else ""))
             continue
-        if offset in explicit:
-            direct[offset].add((method, target, mode))
+        if offset in explicit and not protocol:
+            direct[offset].add((method, target, None))
             continue
         automatic = (offset, target) in bound
         method, target, receiver = (s.partition("<")[0] for s in (method, target, receiver))
@@ -134,8 +134,8 @@ def rewrite(src):
         if offset in physical or not automatic:
             src.bindings["used"].append(owner)
             src.bindings["origins"].append([owner, origin])
-        if offset in physical:
-            direct[offset].add((method, target, mode))
+        if offset in physical or offset in explicit:
+            direct[offset].add((method, target, None if offset in explicit else mode))
         else:
             by_name[method].add((offset, target, mode, automatic))
 

@@ -268,8 +268,7 @@ def rewrite(src):
     seen = {}
     for offset, stage, event in sorted(events, key=lambda e: e[0]):
         at = offset
-        inline = (stage is _rewrite and not event["late"] and not event["tested"]
-                  and at in src.supplied_methods and at in src.direct_receivers)
+        inline = stage is _rewrite and not event["late"] and not event["tested"] and at in src.direct_receivers
         if at in seen and not (inline and at in src.receiver_copies):
             if seen[at] != event:
                 src.review(at, "expanded calls need different argument snapshots")
