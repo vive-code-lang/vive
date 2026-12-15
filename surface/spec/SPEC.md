@@ -386,13 +386,17 @@ include forwarded positions in unreachable Core instructions. A required
 read can select a finite instance there even if no reachable call selects it.
 An application found only on these paths carries `"reachable":false`.
 The marker is absent if an executable path also selects that tuple.
+An `ownerRead` duty on that tuple can still carry `"reachable":false` if
+only these checks request the read. On either entry `checkedBy` lists
+alternative paths. Each uses the same conditions as `ifChecked`.
 
 A `readOnly` duty covers a scalar. An `ownerRead` duty covers a stored
 owner. `ifReadOnly` names the caller input and `position` names the
 selected method’s input, both in source slots. When the caller needs
 its input preserved, the method must preserve the indicated position. An
-`ownerRead` duty without `ifReadOnly` applies to every call of that
-body, including those through a private helper. `bodyScalarWrites`
+`ownerRead` duty without `ifReadOnly` comes from a declared read. If
+the duty is executable, it applies to every call of that body, including
+those through a private helper. `bodyScalarWrites`
 and `bodyOwnerWrites` list inputs whose scalar value or owned storage
 the body or its ordinary callees may change. A choice also lists
 owner inputs reserved for an edit or a take. `bodyOwnerReads` lists

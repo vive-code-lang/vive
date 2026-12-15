@@ -30,11 +30,14 @@ structure ConditionalRead where
   deriving Ord, Repr, Inhabited
 
 /-- Frame projection can hide a physical coordinate from the public caller. -/
-def projectRead (positions : List Nat → List Nat) : ConditionalRead → List ConditionalRead
-  | ⟨.input i :: roles,k⟩ =>
+def projectTriggers (positions : List Nat → List Nat) : List ReadTrigger → List (List ReadTrigger)
+  | .input i :: roles =>
     match positions [i] with
-    | [] => [⟨roles,k⟩]
-    | slots => slots.map fun j => ⟨.input j :: roles,k⟩
-  | duty => [duty]
+    | [] => [roles]
+    | slots => slots.map fun j => .input j :: roles
+  | roles => [roles]
+
+def projectRead (positions : List Nat → List Nat) (duty : ConditionalRead) : List ConditionalRead :=
+  (projectTriggers positions duty.ifChecked).map fun roles => {duty with ifChecked := roles}
 
 end Vive.Core

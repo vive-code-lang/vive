@@ -58,6 +58,7 @@ private structure Selection where
   kind? : Option String := none
   uses : List Core.Requirements.Use := []
   inputs : List Core.Declarations.InputDuty := []
+  requested : Core.Declarations.ApplicationReview := {}
   position : Nat := 0
   body : List (String × Json) := []
 
@@ -71,9 +72,9 @@ private def Selection.describe (label : String → String) (workers : Source.Sym
   let fields := match s.kind? with
     | none =>
       let caller := named "caller" (s.public? <|> worker)
-      let duties := Core.Declarations.applicationRequirements s.uses s.inputs
+      let duties := Core.Declarations.applicationRequirements integerJson s.requested s.uses s.inputs
       if duties.isEmpty then caller else
-        ("requires",ordered (duties.map (Core.Declarations.asJson integerJson))) :: caller
+        ("requires",ordered duties) :: caller
     | some kind =>
       let hidden := if s.public?.isSome then none else some s.worker
       ("kind",toJson kind) :: ("requires",obligations label s.uses hidden) :: named "worker" worker
@@ -177,17 +178,18 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
   let mut calls : Std.HashMap String (List Selection) := {}
   for n in Std.HashSet.ofList workers do
     let some p := view.procedures[n]? | continue
-    let checks := Core.deferredIndex fun _ => (selections.permissions n,(selections.inputs n).forwarded,selections.inactive n)
+    let checks := Core.deferredIndex fun _ => (selections.permissions n,(selections.inputs n).forwarded,selections.review n)
     let hidden := if names.contains n then [] else p.params.zip (params p)
     for (a,j) in (view.applications n selections).zipIdx do
       if (view.methods.lookup a.name).isNone then continue
-      let (duties,forwarded,inactive) := checks.get
-      let body := if inactive.any (·.contains a) then [("reachable",toJson false)] else []
+      let (duties,forwarded,review) := checks.get
+      let requested := review a
+      let body := requested.fields none
       let inputs := forwarded.getD a []
       let uses := duties.getD a []
       let uses := if hidden.isEmpty then uses else uses.map (·.subst hidden)
       let a := if hidden.isEmpty then a else a.subst hidden
-      let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, inputs, body, position := j}
+      let site : Selection := {worker := n, public? := names[n]?, types := a.types, uses, inputs, requested, body, position := j}
       calls := calls.alter a.name fun xs => some (site :: xs.getD [])
   let choice := fun (kind target : String) (ts : List Core.Ty) =>
     let p := view.procedures[target]!

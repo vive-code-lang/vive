@@ -550,10 +550,7 @@ pub fn watch(n:word):word => p.hold<destinations<word>>(n)?
     invoke(lib, error="hold.requires now needs")
 
 
-def positional_loans(work):
-    # Reviewing the forwarded carry reaches both private workers. Using
-    # the other input adds a second type condition on that review.
-    source = """variant Maybe<T> = Empty | Full data:T
+POSITIONAL_LOAN = """variant Maybe<T> = Empty | Full data:T
 
 proc inspect<T,U>(read m:Maybe<T>,ctx:Maybe<U>) ok = err =
   locals r:ref<Maybe<T>>
@@ -596,6 +593,12 @@ done:
   return ok
 end
 """
+
+
+def positional_loans(work):
+    # Reviewing the forwarded carry reaches both private workers. Using
+    # the other input adds a second type condition on that review.
+    source = POSITIONAL_LOAN
     moved = source.replace("inspect<T,U> m ctx", "inspect<T,V> m carry")
     lib = package(work, "positions", source)
     client = """import positions as p
@@ -1895,14 +1898,52 @@ end
 bind inspect<word> quiet
 """
     inactive = live.replace("  inject m Empty", "  ref.word value row\n  return ok\nunused:\n  inject m Empty")
-    client.write_text("import lib as p\npub fn watch(n:word):word => p.hold<destinations<word>>(n)?\n")
-    earlier = capture(inactive)["procedures"]["hold"]["applications"]
-    binding = json.loads(subprocess.check_output(api))["bindings"]
-    subprocess.run(check, check=True, stdout=subprocess.DEVNULL)
-    assert earlier != capture(live)["procedures"]["hold"]["applications"]
-    assert binding != json.loads(subprocess.check_output(api))["bindings"]
-    failure = subprocess.run(check, capture_output=True)
-    assert failure.returncode and b"requires edit" in failure.stderr, failure
+
+    # A caller can select a worker at <T,U> without lending its input.
+    # A dormant private read can also require that worker to preserve it.
+    mixed = POSITIONAL_LOAN.replace(
+        "variant Maybe", "pub record Pool p:destinations<word>\npub variant Maybe"
+    ).replace(
+        "proc inspect<T,U>(read m:", "proc select<T,U>(m:"
+    ).replace(
+        "hold<T,U,V>()", "hold<T,U,V>(m:Maybe<T>,n:Maybe<T>,aux:Maybe<word>,other:Maybe<U>)"
+    ).replace("  inject token Empty", """  call inspect<T,word> m aux ?
+  call inspect<T,word> n aux ?
+  inject token Empty""") + """
+proc inspect<T,U>(read m:Maybe<T>,ctx:Maybe<U>) ok = err =
+  call select<T,U> m ctx ?
+  return ok
+end
+proc fixed(m:Maybe<Pool>,ctx:Maybe<word>) ok = err =
+  return ok
+end
+bind select<Pool,word> fixed
+"""
+    watch = """pub proc watch(m:p.Maybe<p.Pool>,n:p.Maybe<p.Pool>,aux:p.Maybe<word>,other:p.Maybe<p.Pool>) ok = err =
+  call p.hold<p.Pool,p.Pool,p.Pool> m n aux other ?
+  return ok
+end
+"""
+    active = mixed.replace("  inject token Empty", "  call select<T,U> m other ?\n  inject token Empty")
+    unchecked, editable = (s.replace("dormant<T,U,V>(read carry", "dormant<T,U,V>(carry")
+                           for s in (mixed, active))
+    for before, after, caller in (
+        (inactive, live, "pub fn watch(n:word):word => p.hold<destinations<word>>(n)?\n"),
+        (unchecked, mixed, watch),
+        (editable, active, watch),
+        # A dormant declared read must leave the active input visible.
+        (editable.replace("select<T,U> m other", "select<T,U> n other"), editable,
+         watch.replace("watch(m:", "watch(read m:")),
+        (editable, editable.replace("  return ok\nunused:\n", ""), watch),
+    ):
+        client.write_text("import lib as p\n" + caller)
+        earlier = capture(before)["procedures"]["hold"]["applications"]
+        binding = json.loads(subprocess.check_output(api))["bindings"]
+        subprocess.run(check, check=True, stdout=subprocess.DEVNULL)
+        assert earlier != capture(after)["procedures"]["hold"]["applications"]
+        assert binding != json.loads(subprocess.check_output(api))["bindings"]
+        failure = subprocess.run(check, capture_output=True)
+        assert failure.returncode and b"requires edit" in failure.stderr, failure
 
     # An integer parameter has no fixed scalar representation in the ABI.
     pair = "pub fn pair<T:integer>(edit a b:T)\n"

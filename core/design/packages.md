@@ -4639,9 +4639,9 @@ query also uses these body fields for ordinary procedures.
 For example, `{"kind":"ownerRead","ifReadOnly":0,"position":1}` means that
 preserving input 0 also requires the selected worker to preserve input 1.
 Without `ifReadOnly`, a declared read needs that position preserved
-even when the caller supplies editable storage. In that case the report
-lists the duty once for that position and type tuple. The selected target can
-preserve that position even if another target writes it.
+even when the caller supplies editable storage. An executable read of
+that position subsumes any conditions on the caller’s inputs. The selected
+target can preserve that position even if another target writes it.
 `bodyWithoutDestinations` lists mandatory restrictions imposed by this
 body, its executable ordinary callees and its declared callbacks. A binding can skip a private read
 inside the default but cannot skip a second read in the caller.
@@ -4653,6 +4653,16 @@ the executable call graph. An input check can still consult the selected
 worker. If the same method and type tuple occur on an executable path,
 the marker is absent. Activating the call can impose the worker’s own
 requirements, even when the forwarded positions stay the same.
+
+A caller can execute a method with editable storage. An input check can
+visit another call of that method at the same types. If only the second
+call requires a read, look for `"reachable":false` on the `ownerRead`
+duty itself. For example,
+`{"kind":"ownerRead","position":0,"reachable":false,"checkedBy":[[{"storage":1},{"storage":2}]]}`
+requests preservation of selected input 0 if both type arguments 1
+and 2 store destinations. A `checkedBy` list on the application
+describes paths to the selection itself. Each inner list gives the
+conditions for one possible path, using the indices of `ifChecked` below.
 
 Checking one input can specialize a worker at an unreachable call.
 The worker’s mandatory read may concern a different input, including

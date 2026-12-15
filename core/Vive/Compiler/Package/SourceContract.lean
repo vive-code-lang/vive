@@ -51,16 +51,17 @@ private def View.requirements (v : View) (m : Member) (offer : LinkedWorker) (na
     else v.selections.inputs m.signature.name
   let inputs := if ordinary then {inputs with bankWrites := [], ownerWrites := []} else inputs
   let checks := Core.deferredIndex fun _ =>
-    (v.selections.permissions m.signature.name,v.selections.inactive m.signature.name)
+    (v.selections.permissions m.signature.name,v.selections.review m.signature.name)
   let apps := selections.filterMap fun app => do
-    let (duties,inactive) := checks.get
-    let dormant := inactive.any (·.contains app)
-    let uses := Declarations.applicationRequirements (duties.getD app []) (inputs.forwarded.getD app [])
-    guard (dormant || !uses.isEmpty || !named.contains app)
+    let (duties,review) := checks.get
+    let requested := review app
+    let fields := requested.fields none
+    let uses := Declarations.applicationRequirements toJson requested (duties.getD app []) (inputs.forwarded.getD app [])
+    guard (!fields.isEmpty || !uses.isEmpty || !named.contains app)
     let row := toJson {app with name := reference v.declarations.procedures[app.name]!}
-    let row := if dormant then row.setObjVal! "reachable" (toJson false) else row
+    let row := fields.foldl (fun out (k,value) => out.setObjVal! k value) row
     if uses.isEmpty then return row
-    return row.setObjVal! "requires" (Promises.unique (uses.map toJson))
+    return row.setObjVal! "requires" (Promises.unique uses)
   let blocked := if ordinary then [] else Declarations.bodyExcludes v.restrictions m.signature.name
   let guarded := if ordinary then m.workerSafe && !m.abi.isolated && !m.signature.isMethod
     else Declarations.checksResources v.restrictions m.signature.name

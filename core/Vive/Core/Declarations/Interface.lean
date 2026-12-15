@@ -15,6 +15,11 @@ inductive InputDuty where
   | readOnly (input position : Nat)
   | ownerRead (input : Option Nat) (position : Nat)
 
+/-- `none` requests the whole method. A position requests a read.
+    Only a request outside the executable graph has positional paths. -/
+structure ApplicationReview where
+  paths? : Option Nat → Option (List (List ReadTrigger)) := fun _ => none
+
 structure InputUse where
   bankWrites : List Nat := []
   scalarWrites : List Nat := []

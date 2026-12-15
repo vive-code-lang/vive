@@ -25,6 +25,38 @@ decreasing_by
     simp at this ⊢
     omega
 
+open Lean in
+def ApplicationReview.fields [ToJson ReadTrigger] (r : ApplicationReview) (position : Option Nat) :
+    List (String × Json) :=
+  match r.paths? position with
+  | none => []
+  | some scopes =>
+    let paths := (scopes.mergeSort fun a b => compare a b != .gt).eraseReps
+    [("reachable",toJson false)] ++ if paths.isEmpty then [] else [("checkedBy",toJson paths)]
+
+open Lean in
+/-- An executable sharing or read duty subsumes the corresponding caller condition. -/
+def applicationRequirements [ToJson ReadTrigger] (number : Int → Json) (review : ApplicationReview)
+    (uses : List Requirements.Use) (forwarded : List InputDuty) : List Json :=
+  let duties := uses.map fun u => asJson number (applicationRequirement u)
+  if forwarded.isEmpty then duties else
+  let shared := uses.filterMap fun u => match u.goal with
+    | .sharedBank _ i => some i | _ => none
+  let required := forwarded.filterMap fun
+    | .ownerRead none i => if (review.paths? (some i)).isNone then some i else none
+    | _ => none
+  let read := fun (kind : String) (input position : Nat) => some <| Json.mkObj [
+    ("kind",toJson kind),("position",toJson position),("ifReadOnly",toJson input)]
+  duties ++ forwarded.filterMap fun
+    | .sharedBank input position =>
+      if shared.contains position then none else some <| Json.mkObj [
+        ("kind",toJson "sharedBank"),("position",toJson position),("ifShared",toJson input)]
+    | .readOnly input position => read "readOnly" input position
+    | .ownerRead (some input) position =>
+      if required.contains position then none else read "ownerRead" input position
+    | .ownerRead none position => some <| Json.mkObj <|
+      ("kind",toJson "ownerRead") :: ("position",toJson position) :: review.fields (some position)
+
 private def fromOutput [JsonOutput.Encode α] (x : α) := asJson Lean.toJson (JsonOutput.encode x)
 
 instance : Lean.ToJson JsonOutput.Value := ⟨asJson Lean.toJson⟩

@@ -107,73 +107,105 @@ private structure ReviewSite where
   width : Nat
   active : Bool
 
-private def ReviewSite.inputs (s : ReviewSite) :=
-  s.args.toList.filterMap fun j => if j < s.width then some [ReadTrigger.input j] else none
-
 private def ReviewSite.forward (s : ReviewSite) (layouts : Layouts) : ReadTrigger → List (List ReadTrigger)
   | .input i => (s.args[i]?).toList.filterMap fun j => if j < s.width then some [.input j] else none
   | .scalar i => scalarTriggers s.caller s.actuals[i]!
   | .storage i => storageTriggers layouts s.caller s.actuals[i]!
 
 private def combine (a b : List ReadTrigger) :=
-  ((a ++ b).mergeSort fun x y => compare x y != .gt).eraseDups
+  ((a ++ b).mergeSort fun x y => compare x y != .gt).eraseReps
 
-private def ReviewSite.apply (s : ReviewSite) (layouts : Layouts) (k : Parameter) (roles : List ReadTrigger) :
-    List (String × ConditionalRead) :=
-  -- Reaching a private check through an inactive worker needs an
-  -- incoming position. A forwarded input already names that position.
-  let start := if s.active || (roles matches .input _ :: _) then [[]] else s.inputs
-  let via := roles.foldl (fun options role =>
+private def ReviewSite.requests (s : ReviewSite) (layouts : Layouts) (roles : List ReadTrigger) :=
+  roles.foldl (fun options role =>
     let next := s.forward layouts role
-    options.flatMap fun row => next.map (combine row)) start
-  let targets := k.elim [none] fun i => exposed layouts s.caller s.actuals[i]!
-  targets.flatMap fun j => via.map fun row => (s.caller.name,⟨row,j⟩)
+    options.flatMap fun row => next.map (combine row)) [[]]
 
-private def reviewSites (q : CheckedProc) (stop : String → Bool) :=
+private def reviewSites (q : CheckedProc) :=
   let d := q.decl
   let active := activeCalls q
   let width := d.args.length
   let site := fun (n : String) (ts : List Ty) (args : List Nat) (live : Bool) =>
-    if stop n then none else some (n,ReviewSite.mk d args.toArray ts.toArray width live)
-  let driver := d.callback.bind fun (n,ts) => site n ts [] true
+    (n,ReviewSite.mk d args.toArray ts.toArray width live)
+  let driver := d.callback.map fun (n,ts) => site n ts [] true
   driver.toList ++ q.code.toList.filterMap fun
-    | .step (.call n ts args _) .. => site n ts args (active n ts)
+    | .step (.call n ts args _) .. => some (site n ts args (active n ts))
     | _ => none
 
-/-- Follow positional reviews separately from executable instance requests.
-    Parameter indices keep the reverse walk finite, even at recursive sites. -/
-def reviewLoans (p : Checked) (active : Thunk Loans) (stop : String → Bool := fun _ => false) : Reviews := Id.run do
-  if p.procs.all (fun q => q.allReachable.toOption.getD true) then return {}
-  let facts := active.get
-  if facts.isEmpty then return {}
-  let layouts := Record.byName p.records
-  let sites := p.procs.flatMap (reviewSites · stop)
-  let seeds := sites.flatMap fun (n,site) => if site.active then [] else
-    (facts.getD (n,none) []).flatMap fun k => site.apply layouts k []
-  if seeds.isEmpty then return {}
-  let calls := sites.foldl (init := ({} : Std.HashMap String (List ReviewSite))) fun acc (n,site) =>
-    acc.alter n fun entries => some (site :: entries.getD [])
-  let workers := p.proceduresByName
+private abbrev Scope (α : Type) := List ReadTrigger × α
+abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
+
+/-- Reverse the calls an input check can reach. The goal is either a
+    mandatory read or a method selection in the caller's type arguments. -/
+@[specialize] private def reviewPaths [BEq α] (p : Checked) (layouts : Layouts) (active : String → List α)
+    (lift : String → ReviewSite → α → List α) (keep : String → α → Bool)
+    (stop : String → Bool) : ReviewPaths α := Id.run do
   -- A weaker trigger covers all its extensions. Inactive recursion
   -- would otherwise enumerate combinations of irrelevant positions.
-  let covers := fun (a b : ConditionalRead) =>
-    a.withoutDestinations == b.withoutDestinations && a.ifChecked.all b.ifChecked.contains
-  let visit : Analysis.Worklist.Visitor (String × ConditionalRead) Reviews := fun (n,row) rest seen => do
-    let k := row.withoutDestinations
+  let covers := fun (a b : Scope α) => a.2 == b.2 && a.1.all b.1.contains
+  let carry := fun (site : ReviewSite) (roles : List ReadTrigger) (prior : List (Scope α)) (targets : List α) =>
+    let via := site.requests layouts roles
+    targets.flatMap fun target => via.flatMap fun scope =>
+      -- Reaching a private check through an inactive worker needs an
+      -- incoming position. The type conditions alone may cover every position.
+      if site.active || (roles matches .input _ :: _) then [(site.caller,scope,target)] else
+      if prior.any (covers · (scope,target)) then [] else
+      site.args.toList.filterMap fun i =>
+        if i < site.width then some (site.caller,ReadTrigger.input i :: scope,target) else none
+  let sites := p.procs.flatMap reviewSites
+  let seeds := sites.flatMap fun (n,site) => if site.active then [] else
+    carry site [] [] ((active n).flatMap (lift n site))
+  if seeds.isEmpty then return {}
+  let calls := sites.foldl (init := ({} : Std.HashMap String (List ReviewSite))) fun acc (n,site) =>
+    if stop n then acc else acc.alter n fun entries => some (site :: entries.getD [])
+  let visit : Analysis.Worklist.Visitor (Proc × Scope α) (ReviewPaths α) := fun (d,row) rest seen => do
+    let n := d.name
+    let (roles,k) := row
     let prior := seen.getD n []
-    if (facts.getD (n,none) []).contains k || prior.any (covers · row) then return (rest,seen)
-    let seen := seen.insert n (row :: prior.filter fun old => !covers row old)
-    let mut out := rest
-    if let .input i :: guards := row.ifChecked then
-      let d := workers[n]!.decl
+    if prior.any (covers · row) || !keep n k then return (rest,seen)
+    -- Record a declared read's triggers together before following a
+    -- recursive call that can permute the type arguments.
+    let mut requests := [row]
+    if let .input i :: guards := roles then
       if d.requiredReadOnly.contains i then
         let t := d.args[i]!.ty
         let triggers := scalarTriggers d t ++ storageTriggers layouts d t
-        out := triggers.map (fun origin => (n,ConditionalRead.mk (combine guards origin) k)) ++ out
+        requests := triggers.map (fun origin => (combine guards origin,k)) ++ requests
+    let mut rows := prior
+    let mut fresh := []
+    for item in requests do
+      if rows.any (covers · item) then continue
+      rows := item :: rows.filter fun old => !covers item old
+      fresh := item.1 :: fresh
+    let seen := seen.insert n rows
+    let mut out := rest
     for site in calls.getD n [] do
-      out := site.apply layouts k row.ifChecked ++ out
+      let prior := seen.getD site.caller.name []
+      let targets := lift n site k
+      out := fresh.flatMap (fun scope => carry site scope prior targets) ++ out
     return (out,seen)
   return (Analysis.Worklist.run seeds {} visit).toOption.getD {}
+
+/-- Parameter indices keep the reverse walk finite. -/
+def reviewLoans (p : Checked) (active : Thunk Loans) (stop : String → Bool := fun _ => false) : Reviews := Id.run do
+  let facts := active.get
+  if facts.isEmpty || p.procs.all (fun q => q.allReachable.toOption.getD true) then return {}
+  let layouts := Record.byName p.records
+  let goals := fun n => facts.getD (n,none) []
+  let lift := fun (_ : String) (s : ReviewSite) (k : Parameter) =>
+    k.elim [none] fun i => exposed layouts s.caller s.actuals[i]!
+  let seed := fun n => if stop n then [] else goals n
+  let paths := reviewPaths p layouts seed lift (fun n k => !(goals n).contains k) stop
+  return paths.map fun _ rows => rows.map fun (scope,k) => ⟨scope,k⟩
+
+abbrev Selection := ProcInstance × Option Nat
+
+/-- Only propagate method tuples already present in the finite selection
+    graph. A method's own default retains its nested calls. -/
+def reviewMethods (p : Checked) (workers : Std.HashMap String CheckedProc) (active : String → List Selection)
+    (keep : String → Selection → Bool) (stop : String → Bool) : ReviewPaths Selection :=
+  let lift := fun n (s : ReviewSite) (goal : Selection) =>
+    [(goal.1.subst (workers[n]!.decl.params.zip s.actuals.toList),goal.2)]
+  reviewPaths p (Record.byName p.records) active lift keep stop
 
 def ownedInput (d : Proc) (s : Slot) :=
   s.live && s.ty.owns && !ScalarInputs.scalarType d s.ty
