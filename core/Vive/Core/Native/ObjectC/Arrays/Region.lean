@@ -55,14 +55,14 @@ theorem resolve (st : Match ctx base m s c) (frozen : Frozen ctx c outer pins)
       have none_ : ∀ i, ¬ i < q.length := by simp [q,C.Objects.Arrays.null]
       have image : Segment t q xs := ⟨z.symm,by simp [Machine.sized,q,C.Objects.Arrays.null],by simp [q,C.Objects.Arrays.null],fun i h => (none_ i h).elim⟩
       exact ⟨q,xs,.slice xs,by simp [Elements.fetch,count,Option.join_eq_some.mp hit,q],fun h => (none_ 0 h).elim,image⟩
-    · exact ⟨p,xs,.slice xs,by simp [Elements.fetch,count,Option.join_eq_some.mp hit,origin.2,match_.extent,seg.fits,guard],fun _ => origin,seg⟩
+    · exact ⟨p,xs,.slice xs,by simp [Elements.fetch,count,Option.join_eq_some.mp hit,Loan.current_eq origin.2,match_.extent,seg.fits,guard],fun _ => origin,seg⟩
   | some n =>
     simp only [basis,count] at from_
     obtain ⟨p,item,where_,h,old⟩ := Locals.owner st frozen from_.1 read
     obtain ⟨vs,rfl,len⟩ := Locals.card old.fields
     have room : p.off+n*t.layout.size ≤ p.captured.size := by simpa [ObjectShape.layout] using old.extent
     refine ⟨{p with length := n},vs.toArray.toSubarray,h.symm ▸ represented _ vs,?_,fun _ => old.origin,total old.fields len (by simpa [count] using match_.size) room⟩
-    simp [Elements.fetch,count,C.Objects.Locals.Source.locate,where_,from_.2,old.origin.2,room,match_.extent,guard]
+    simp [Elements.fetch,count,C.Objects.Locals.Source.locate,where_,from_.2,room,match_.extent,guard]
 
 theorem contained (img : Segment t p cells) (inside : i+n ≤ cells.size) :
     (C.Objects.Arrays.narrow p i n t.layout.size).off + n*t.layout.size ≤ p.captured.size := by

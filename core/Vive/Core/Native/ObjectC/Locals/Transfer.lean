@@ -158,6 +158,32 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (r
     cases ran
     refine ⟨_,rfl,?_,loaned dst st bound img⟩
     simp [Block.eval,C.Objects.Locals.write,st.size,source,bound]
+  | @address t i _ _ x via off source dst =>
+    have bound := Scope.named dst
+    obtain ⟨_,got,_⟩ := Result.bind_ok ran
+    obtain ⟨v,live⟩ := present got
+    simp [runOp,readPlace,plain,readRoot,readFields,live,bind,Except.bind,pure,Except.pure] at ran
+    cases ran
+    unfold Scope.scalar at source
+    cases form : stage (.scalar t) <;> simp only [form] at source
+    obtain ⟨_,at_,held⟩ := st.live (Scope.named source.1) live
+    rw [source.1] at held
+    cases held with
+    | @number _ raw _ val stored =>
+      let p := Loan.mk x.slot 0 (.scalar (ObjectShape.scalar t).layout.size raw) 0 1
+      have size : p.captured.size = (ObjectShape.scalar t).layout.size := by
+        simp [p,Loan.captured,C.Objects.Machine.Backing.bytes,ByteArray.size]
+      have origin : Bound ctx c outer (x.slot::pins) p :=
+        ⟨fun _ => ⟨source.1.symm ▸ Home.scalar form,.head _⟩,Option.join_eq_some.mpr at_⟩
+      have img : Holds ctx c outer (x.slot::pins) p (.scalar t) v :=
+        ⟨origin,by simp [size,p],by
+          refine .scalar ⟨val,by simpa [form] using stored⟩ ?_
+          intro j small
+          simp [p,Loan.captured,C.Objects.Machine.Backing.bytes,ObjectCodec.fetch,ObjectCodec.lane,small]⟩
+      refine ⟨_,rfl,?_,loaned dst st bound img⟩
+      simp [Block.eval,C.Objects.Locals.Source.locate,C.Objects.Locals.Source.owner,via,off,at_,
+        C.Objects.Machine.Backing.get?,p,guard,Loan.captured,C.Objects.Machine.Backing.bytes,ByteArray.size,
+        C.Objects.Locals.write,st.size,bound]
   | @cell count elem _ _ _ _ _ _ x parent start dst idx test =>
     obtain ⟨j,read,rest⟩ := Result.bind_ok ran
     obtain ⟨_,live,_⟩ := Result.bind_ok rest

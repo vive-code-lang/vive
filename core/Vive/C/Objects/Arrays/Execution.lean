@@ -6,7 +6,7 @@ namespace Vive.C.Objects.Arrays
 open Machine (Loan Slots Frame)
 open Locals (Piece)
 
-def null : Loan := ⟨0,0,ByteArray.empty,0,0⟩
+def null : Loan := ⟨0,0,.inline ByteArray.empty,0,0⟩
 
 def Elements.fetch (e : Elements) (s : Slots) (outer : List Slots) : Option Loan := do
   match e.count with
@@ -16,10 +16,10 @@ def Elements.fetch (e : Elements) (s : Slots) (outer : List Slots) : Option Loan
   | none =>
     match ← s[e.source.slot]?.join with
     | .emptySlice => return null
-    | .loan p =>
-      let .inline data ← Machine.slot s outer p.depth p.slot | none
-      guard (p.off+p.length*e.width ≤ data.size)
-      return {p with captured := data}
+    | .loan old =>
+      let p ← old.current s outer
+      guard (p.off+p.length*e.width ≤ p.captured.size)
+      return p
     | _ => none
 
 def narrow (p : Loan) (i n width : Nat) : Loan :=

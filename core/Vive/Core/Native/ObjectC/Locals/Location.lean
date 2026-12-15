@@ -19,21 +19,26 @@ def wrapped (indirect : Bool) (v : Value) := if indirect then Value.reference v 
 
 theorem owner (match_ : Match ctx base m slots c) (sig_ : Frozen ctx c outer pins)
     (par : Parent ctx x t) (live : liveAt slots x.slot = .ok v) :
-    ∃ p item, x.owner c = some (p.slot,p.off,p.depth) ∧ v = wrapped x.indirect item ∧ Holds ctx c outer (x.slot::pins) p t item := by
+    ∃ p item, (∀ width, x.owner c outer width = some p) ∧ v = wrapped x.indirect item ∧ Holds ctx c outer (x.slot::pins) p t item := by
   have vis := Machine.Scope.named par.1 (by unfold kind; split <;> intro e <;> cases e)
   obtain ⟨_,where_,held⟩ := match_.live vis live
   rw [par.1] at held
   cases via : x.indirect <;> simp only [kind,via,Bool.false_eq_true,if_false,if_true] at held
   · cases held with
     | @packed _ _ data size body =>
-      refine ⟨⟨x.slot,0,data,0,1⟩,v,by simp [C.Objects.Locals.Source.owner,via],rfl,?_,by simp [size],body⟩
-      exact ⟨fun _ => ⟨⟨t,by simpa [kind,via] using par.1⟩,.head _⟩,Option.join_eq_some.mpr where_⟩
+      refine ⟨⟨x.slot,0,.inline data,0,1⟩,v,?_,rfl,?_,by simp [size],body⟩
+      · intro width
+        simp [C.Objects.Locals.Source.owner,via,where_,C.Objects.Machine.Backing.get?]
+      · have ty : ctx.kind x.slot = .object t := by simpa [kind,via] using par.1
+        exact ⟨fun _ => ⟨ty.symm ▸ Home.object,.head _⟩,Option.join_eq_some.mpr where_⟩
   · cases held with
     | @loan _ _ ptr h body =>
-      refine ⟨_,_,by simp [C.Objects.Locals.Source.owner,via,where_],rfl,?_,h,body⟩
-      exact (sig_.extend (next := x.slot::pins) (fun _ h => .tail _ h) _ _ (Option.join_eq_some.mpr where_)).2
+      have root := (sig_.extend (next := x.slot::pins) (fun _ h => .tail _ h) _ _ (Option.join_eq_some.mpr where_)).2
+      refine ⟨ptr,_,?_,rfl,root,h,body⟩
+      intro width
+      simp [C.Objects.Locals.Source.owner,via,where_,Loan.current_eq root.2]
 
-theorem child {p : Loan} (found : x.owner c = some (p.slot,p.off,p.depth)) (old : Holds ctx c outer pins p t v)
+theorem child {p : Loan} (found : ∀ width, x.owner c outer width = some p) (old : Holds ctx c outer pins p t v)
     (path : ObjectCodec.Path t fields child_ (x.offset+delta)) (ok : ObjectCodec.aligned t) :
     ∃ q item, readFields v fields = .ok item ∧ x.locate c outer delta child_.layout.size = some q ∧ Holds ctx c outer pins q child_ item := by
   obtain ⟨item,read,rep⟩ := path.load old.fields
@@ -41,7 +46,7 @@ theorem child {p : Loan} (found : x.owner c = some (p.slot,p.off,p.depth)) (old 
   let q := {p with off := p.off+x.offset+delta,length := 1}
   have fit : p.off+x.offset+delta+child_.layout.size ≤ p.captured.size := by have := old.extent; omega
   refine ⟨q,item,read,?_,old.origin,fit,?_⟩
-  · simp [C.Objects.Locals.Source.locate,found,old.origin.2,fit,guard,q]
+  · simp [C.Objects.Locals.Source.locate,found,fit,guard,q]
   · simpa only [q,Nat.add_assoc] using rep
 
 theorem use (match_ : Match ctx base m slots c) (sig_ : Frozen ctx c outer pins)
@@ -64,8 +69,7 @@ theorem pin {p : Loan} (root : Bound ctx c outer pins p) (dest : (ctx.kind i).po
   rw [←root.2]
   cases dep : p.depth with
   | zero =>
-    obtain ⟨_,ty⟩ := (root.1 dep).1
-    have diff : i ≠ p.slot := by intro eq; rw [eq,ty] at dest; cases dest
+    have diff : i ≠ p.slot := by intro eq; rw [eq,(root.1 dep).1.separate] at dest; cases dest
     simp [C.Objects.Machine.slot,diff]
   | succ n => rfl
 

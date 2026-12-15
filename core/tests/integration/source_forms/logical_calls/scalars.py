@@ -487,6 +487,15 @@ pub fn caller(p:bool,a b:{ty}):word
             assert observe(fn, False, a, b)[0] == WORD(b).value
             self.check_framed("renderedWorker", "renderedExport")
 
+    def test_rendered_choice_of_scalar_addresses(self):
+        fn = self.export("""pub fn caller(p:bool,a b:i8):word
+  r := if p then &a else &b
+  return r.bits
+""", [c.c_bool, c.c_int8, c.c_int8])
+        assert observe(fn, True, -128, 127)[0] == WORD(-128).value
+        assert observe(fn, False, -128, 127)[0] == 127
+        self.check_framed("renderedWorker", "renderedExport")
+
     def test_selected_loan_keeps_width_of_computed_field(self):
         fn = self.export("""record Box<T> value:T derive copy forget
 fn id<T>(x:T):T => x

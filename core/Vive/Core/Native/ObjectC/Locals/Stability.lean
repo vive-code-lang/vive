@@ -7,12 +7,18 @@ open Machine (Scope Cells Change)
 open C.Objects.Machine (Loan slot)
 variable {ctx : Scope} {c d : Cells} {outer : List Cells} {pins next : List Nat} {p : Loan}
 
-/-- A local loan denotes a named object in the current C activation
+inductive Home : Machine.Kind → C.Objects.Machine.Backing → Prop where
+  | object : Home (.object t) (.inline data)
+  | scalar (typed : stage (.scalar t) = some k) : Home (.number k) (.scalar (ObjectShape.scalar t).layout.size raw)
+
+theorem Home.separate (h : Home ty b) : ty.points = false := by cases h <;> rfl
+
+/-- A local loan denotes an object or scalar in the current C activation
     or one of the still suspended callers. Current-frame backing
     slots appear in the set protected at this program point. -/
 def Bound (ctx : Scope) (c : Cells) (outer : List Cells) (pins : List Nat) (p : Loan) :=
-  (p.depth = 0 → (∃ t, ctx.kind p.slot = .object t) ∧ p.slot ∈ pins) ∧
-    slot c outer p.depth p.slot = some (.inline p.captured)
+  (p.depth = 0 → Home (ctx.kind p.slot) p.backing ∧ p.slot ∈ pins) ∧
+    slot c outer p.depth p.slot = some p.backing.datum
 
 def Placed (ctx : Scope) (c : Cells) (outer : List Cells) (pins : List Nat) (i : Nat) (p : Loan) :=
   (ctx.kind i).points ∧ Bound ctx c outer pins p
@@ -21,7 +27,7 @@ def Signal (ctx : Scope) (c : Cells) (outer : List Cells) (pins : List Nat) (idx
   ∀ i, idx = some i → ∀ p, c[i]?.join = some (.loan p) → Placed ctx c outer pins i p
 
 /-- Every pointer present in the physical slots, even after retiring
-    its logical reference, points to the original aggregate. -/
+    its logical reference, still denotes the same value in its home. -/
 def Frozen (ctx : Scope) (c : Cells) (outer : List Cells) (pins : List Nat) :=
   ∀ i p, c[i]?.join = some (.loan p) → Placed ctx c outer pins i p
 

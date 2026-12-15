@@ -52,12 +52,12 @@ theorem activations (c : Certificate p l root u) (init : Initial c base args m) 
   Group.state c.link.image c.link.target.checked.typed init.entry fuel
 
 /-- Each physical local pointer, at any prefix, still denotes the
-    original bytes in its owner slot. The owning activation can be
+    original value in its owner slot. The owning activation can be
     the current one or any of its suspended callers. -/
 theorem referent {i : Nat} (c : Certificate p l root u) (init : Initial c base args m)
     (at_ : C.Objects.Group.state u (l.toModule.symbol root) base fuel (arguments args) m.regions = .go code f stack)
     (ptr : f.slots[i]?.join = some (.loan a)) :
-    C.Objects.Machine.slot f.slots (stack.map C.Objects.Group.Saved.slots) a.depth a.slot = some (.inline a.captured) := by
+    C.Objects.Machine.slot f.slots (stack.map C.Objects.Group.Saved.slots) a.depth a.slot = some a.backing.datum := by
   obtain ⟨_,pair,_⟩ := activations c init {} fuel
   rw [at_] at pair
   cases pair with | active cur _ => exact (cur.frozen _ _ ptr).2.2

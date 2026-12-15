@@ -72,7 +72,7 @@ theorem Item.load (leaf : Item p base m d t v) (path : Path t fields a k) :
   have extent := leaf.origin.live.resident.bound
   simp [leaf.one] at extent
   have usable : d.start.toNat+k+a.layout.size ≤ m.regions[d.region]!.size := by omega
-  let ptr := C.Objects.Machine.Loan.mk d.region (d.start.toNat+k) m.regions[d.region]! 0 1
+  let ptr := C.Objects.Machine.Loan.mk d.region (d.start.toNat+k) (.inline m.regions[d.region]!) 0 1
   refine ⟨x,_,pick,?_,Locals.materialize (p := ptr) form align usable⟩
   simp [C.Objects.Incoming.load,leaf.origin.live.resident.region,guard,usable,ptr,C.Objects.Locals.copy]
 

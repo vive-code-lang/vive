@@ -7,18 +7,18 @@ open Machine (Slots Datum Loan Frame Bases Code)
 /-- Dereference the actual owner slot. A freshly constructed loan
     remembers the backing at formation, while a later operation
     fetches the bytes currently stored in that home. -/
-def Source.owner (src : Source) (s : Slots) : Option (Nat × Nat × Nat) := do
+def Source.owner (src : Source) (s : Slots) (outer : List Slots) (width : Nat) : Option Loan := do
   if src.indirect then
     let .loan p ← s[src.slot]?.join | none
-    return (p.slot,p.off,p.depth)
-  return (src.slot,0,0)
+    return ← p.current s outer
+  let backing ← Machine.Backing.get? width (← s[src.slot]?.join)
+  return ⟨src.slot,0,backing,0,1⟩
 
 def Source.locate (src : Source) (s : Slots) (outer : List Slots) (delta width : Nat) : Option Loan := do
-  let (root,begin,depth) ← src.owner s
-  let .inline data ← Machine.slot s outer depth root | none
-  let pos := begin+src.offset+delta
-  guard (pos+width ≤ data.size)
-  return ⟨root,pos,data,depth,1⟩
+  let p ← src.owner s outer width
+  let pos := p.off+src.offset+delta
+  guard (pos+width ≤ p.captured.size)
+  return {p with off := pos,length := 1}
 
 def copyAt (k : Option Storage) (data : ByteArray) (off width : Nat) :=
   match k with

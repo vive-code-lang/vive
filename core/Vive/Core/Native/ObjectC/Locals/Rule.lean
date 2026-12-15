@@ -31,6 +31,9 @@ inductive Rule (ctx : Scope) : Core.Op → String → String → Block → Prop 
       Rule ctx (.scalar i expr) y n (.copy i x v.leaf.layout.size (stage v.leaf) y)
   | borrow {x : Source} (v : Selection ctx x place) (dst : ctx.kind i = .reference v.leaf) :
       Rule ctx (.borrow i x.slot place) y n (.borrow i x v.leaf.layout.size y)
+  | address {x : Source} (direct : x.indirect = false) (whole : x.offset = 0)
+      (source : ctx.scalar x.slot t) (dst : ctx.kind i = .reference (.scalar t)) :
+      Rule ctx (.borrow i x.slot plain) y n (.borrow i x (ObjectShape.scalar t).layout.size y)
   | cell {x : Source} (parent : Parent ctx x (.array count elem)) (start : x.offset = 0)
       (dst : ctx.kind i = .reference elem) (index_ : ctx.words.arg j = some term)
       (test : cellEdge count j n no) :
@@ -80,11 +83,17 @@ def inspect (ctx : Scope) (y n : String) : (op : Core.Op) → (b : Block) → Op
           else none
         else none
   | .borrow d src place,.borrow i x width yes => do
-    let sel ← select ctx x place
-    if h : d = i ∧ src = x.slot ∧ width = sel.leaf.layout.size ∧ yes = y then
-      if dst : ctx.kind i = .reference sel.leaf then
-        return ⟨by obtain ⟨rfl,rfl,rfl,rfl⟩ := h; exact .borrow sel dst⟩
-      else none
+    if h : d = i ∧ src = x.slot ∧ yes = y then
+      if let some sel := select ctx x place then
+        if hit : width = sel.leaf.layout.size ∧ ctx.kind i = .reference sel.leaf then
+          return ⟨by obtain ⟨rfl,rfl,rfl⟩ := h; obtain ⟨rfl,dst⟩ := hit; exact .borrow sel dst⟩
+      match place,dst : ctx.kind i with
+      | ⟨false,[]⟩,.reference (.scalar t) =>
+        if hit : width = (ObjectShape.scalar t).layout.size ∧
+            x.indirect = false ∧ x.offset = 0 ∧ ctx.scalar x.slot t then
+          return ⟨by obtain ⟨rfl,rfl,rfl⟩ := h; obtain ⟨rfl,via,off,ty⟩ := hit; exact .address via off ty dst⟩
+        else none
+      | _,_ => none
     else none
   | .borrowCell d src j,.cell i x term count width yes no => do
     let .array _ t ← body (ctx.kind src) | none

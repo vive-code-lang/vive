@@ -39,7 +39,7 @@ include st shape count direct in
 private theorem initial (read : liveAt s e.source.slot = .ok v) :
     ∃ vs data, v = .record vs ∧ vs.length = n ∧
       ctx.kind e.source.slot = .object (.array n t) ∧ data.size = (ObjectShape.array n t).layout.size ∧
-      Packed data (.array n t) 0 (.record vs) ∧ e.fetch c outer = some ⟨e.source.slot,0,data,0,n⟩ := by
+      Packed data (.array n t) 0 (.record vs) ∧ e.fetch c outer = some ⟨e.source.slot,0,.inline data,0,n⟩ := by
   have pro := shape.parent
   simp only [basis,count,Locals.Parent,Locals.kind,direct,Bool.false_eq_true,↓reduceIte] at pro
   obtain ⟨_,where_,hold⟩ := st.live (Machine.Scope.named pro.1.1) read
@@ -49,7 +49,7 @@ private theorem initial (read : liveAt s e.source.slot = .ok v) :
     obtain ⟨vs,rfl,len⟩ := Locals.card image
     refine ⟨vs,data,rfl,len,pro.1.1,size,image,?_⟩
     have extent : n*e.width ≤ data.size := by simp [size,shape.extent,ObjectShape.layout]
-    simp [Elements.fetch,count,C.Objects.Locals.Source.locate,C.Objects.Locals.Source.owner,direct,C.Objects.Machine.slot,
+    simp [Elements.fetch,count,C.Objects.Locals.Source.locate,C.Objects.Locals.Source.owner,direct,C.Objects.Machine.Backing.get?,
       pro.2,where_,extent,guard]
 
 private theorem install {i j : Nat} (st : Match ctx base m s c) (read : liveAt s j = .ok v)
@@ -91,7 +91,7 @@ theorem exchanged (elem : ctx.kind val = target t) (idx : ctx.words.arg j = some
       rw [extent,ObjectShape.layout]
       exact Nat.mul_le_mul_right _ hit
     obtain ⟨bytes,put,sz,field_⟩ := install st rhs elem shape.extent shape.storage image shape_ hit room
-    let ptr : Loan := ⟨e.source.slot,i.toNat*t.layout.size,data,0,1⟩
+    let ptr : Loan := ⟨e.source.slot,i.toNat*t.layout.size,.inline data,0,1⟩
     let value := C.Objects.Locals.copy (stage t) ptr t.layout.size
     let interim := c.set! e.source.slot (some (.inline bytes))
     have alloc : Machine.Holds ctx.alignments base m (ctx.kind e.source.slot) (.record (vs.set i.toNat v)) (.inline bytes) := by

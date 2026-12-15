@@ -7,15 +7,29 @@ open Scalar (CType Expr Number Place)
 abbrev Vars := List Variable
 abbrev Bases := Nat → UInt64
 
-/-- A reference into an inline frame object. The activation depth, slot
+inductive Backing where
+  | inline (bytes : ByteArray)
+  | scalar (width : Nat) (bits : UInt64)
+
+/-- A scalar occupies its low bytes in little-endian order. Keep the
+    whole carrier so the owner proof also identifies the exact slot value. -/
+def Backing.bytes : Backing → ByteArray
+  | .inline a => a
+  | .scalar n w => ⟨Array.ofFn fun i : Fin n => (w >>> (8 * i.val).toUInt64).toUInt8⟩
+
+/-- A reference into a frame object or scalar. The activation depth, slot
     and byte offset determine a dereference. The captured bytes record its
     initial referent for the lifetime proof. -/
 structure Loan where
   slot : Nat
   off : Nat
-  captured : ByteArray
+  backing : Backing
   depth : Nat
   length : Nat := 1
+
+abbrev Loan.captured (p : Loan) := p.backing.bytes
+
+@[simp] theorem Loan.captured_inline : (Loan.mk i pos (.inline data) d n).captured = data := rfl
 
 /-- Scalars carry their complete low representation in a machine
     word. Loads interpret it at the physical C declaration's type. -/
@@ -27,6 +41,18 @@ inductive Datum where
   | loan (p : Loan)
   | array (items : List Datum)
 
+def Backing.datum : Backing → Datum
+  | .inline a => .inline a
+  | .scalar _ w => .number w
+
+def Backing.get? (width : Nat) : Datum → Option Backing
+  | .inline a => some (.inline a)
+  | .number w => some (.scalar width w)
+  | _ => none
+
+@[simp] theorem Backing.restore (p : Backing) : get? p.bytes.size p.datum = some p := by
+  cases p <;> simp [datum,get?,bytes,ByteArray.size]
+
 abbrev Slots := Array (Option Datum)
 /-- Fixed storage in an activation, addressed relative to the active
     frame. Calls pass the same pointer by increasing its depth. -/
@@ -37,6 +63,15 @@ def lift : Datum → Datum
 def inherit (args : Slots) := args.map (Option.map lift)
 
 def slot (s : Slots) (outer : List Slots) (d i : Nat) := ((s::outer)[d]?).bind (·[i]?.join)
+
+def Loan.current (p : Loan) (s : Slots) (outer : List Slots) : Option Loan := do
+  let value ← Machine.slot s outer p.depth p.slot
+  let backing ← Backing.get? p.captured.size value
+  return {p with backing}
+
+theorem Loan.current_eq {p : Loan} (h : Machine.slot s outer p.depth p.slot = some p.backing.datum) :
+    p.current s outer = some p := by
+  simp [current,h,Loan.captured]
 
 def index (vars : Vars) (p : Place) := p.index? vars Variable.name Variable.pointer
 def get (vars : Vars) (s : Slots) (p : Place) := (index vars p).bind (fun i => s[i]?.join)

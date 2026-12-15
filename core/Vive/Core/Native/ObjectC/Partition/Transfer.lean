@@ -39,12 +39,13 @@ theorem cell (test : Locals.cellEdge count j no edge) (st : Match ctx base m s c
   obtain ⟨v,hit,img⟩ := path.load packed
   have limit := (path.form aligned).2
   have fit : x.offset + k*t.layout.size + t.layout.size ≤ data.size := by omega
-  let q : C.Objects.Machine.Loan := ⟨x.slot,x.offset+k*t.layout.size,data,0,1⟩
+  let q : C.Objects.Machine.Loan := ⟨x.slot,x.offset+k*t.layout.size,.inline data,0,1⟩
   have slot_ : C.Objects.Machine.slot c outer 0 x.slot = some (.inline data) := by
     simp [C.Objects.Machine.slot,root,parent]
   refine ⟨q,v,Locals.selected vs hit,?_,?_,fit,img⟩
-  · simp [C.Objects.Locals.Source.locate,C.Objects.Locals.Source.owner,direct,slot_,guard,fit,q]
-  · exact ⟨fun _ => ⟨⟨row.shape,by simpa only [q,root] using (held.2 row rfl).1.1⟩,.head _⟩,slot_⟩
+  · simp [C.Objects.Locals.Source.locate,C.Objects.Locals.Source.owner,C.Objects.Machine.Backing.get?,direct,root,parent,guard,fit,q]
+  · have ty : ctx.kind q.slot = .object row.shape := by simpa only [q,root] using (held.2 row rfl).1.1
+    exact ⟨fun _ => ⟨ty.symm ▸ Locals.Home.object,.head _⟩,slot_⟩
 
 theorem transfer (rule : Rule ctx plan pc pins op y stmt) (st : Match ctx base m s c) (held : Ready ctx (phase plan pc) s c)
     (frozen : Frozen ctx c outer pins) (ran : runOp policy s m op = .ok out) :
@@ -85,7 +86,7 @@ theorem transfer (rule : Rule ctx plan pc pins op y stmt) (st : Match ctx base m
     cases ran
     refine ⟨rfl,rfl,_,st.updated bound (spec.symm ▸ val),more,kept,?_⟩
     simp [perform,C.Objects.Locals.Block.eval,C.Objects.Locals.Source.locate,C.Objects.Locals.Source.owner,
-      direct,root,C.Objects.Machine.slot,parent,room,guard,C.Objects.Locals.write,st.size,bound,C.Objects.Locals.copy,value]
+      direct,root,C.Objects.Machine.Backing.get?,parent,room,guard,C.Objects.Locals.write,st.size,bound,C.Objects.Locals.copy,value]
   | @flag _ dst off b row ok before after_ free target =>
     cases ran
     rw [before] at held

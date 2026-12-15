@@ -16,7 +16,7 @@ theorem Covers.inside (h : Covers p v stride) (part : ByteOrigin.Within (v.exten
     Covers p w width := fun r i hit => h r i (Interleaving.covers.inside part hit)
 
 def capture (m : Memory) (d : View) : Loan :=
-  ⟨d.region,d.start.toNat,m.regions[d.region]!,0,d.length.toNat⟩
+  ⟨d.region,d.start.toNat,.inline m.regions[d.region]!,0,d.length.toNat⟩
 
 /-- The protected set consists of byte coordinates. Different
     disjoint intervals may designate the very same allocation. -/

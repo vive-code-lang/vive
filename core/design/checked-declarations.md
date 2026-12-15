@@ -583,14 +583,19 @@ typed octet cut is a byte window. The [worker proof](../../proofs/lean/ViveProof
 checks it as a window with one-byte elements. There are no object
 instructions to report under `renderedObjects`.
 
-A [local field choice](../tests/integration/source_forms/logical_calls/scalars.py)
-borrows one of two fields in a `repr C` record. The object reader checks
-both addresses and the read through the selected pointer. Reading `.bits`
-sign-extends a signed integer to a word. For `f32` and `f64` it preserves
-the IEEE encoding, including the sign of zero and the NaN payload. These
-examples have `renderedWorker` and `renderedExport` proofs. This reader
-can also check a local scalar loan whose pointer operations disappear
-under optimization.
+The [local loan examples](../tests/integration/source_forms/logical_calls/scalars.py)
+select a scalar with `r := if p then &a else &b` or select one of
+two fields in a `repr C` record. The object reader checks both addresses
+and the read through the chosen pointer. Reading `.bits` sign-extends
+a signed integer to a word. For `f32` and `f64` it preserves the IEEE
+encoding, including the sign of zero and the NaN payload.
+
+These examples have `renderedWorker` and `renderedExport` proofs.
+An address names a slot in the current frame or a suspended caller.
+The reader models the slot's value as inline bytes or a normalized
+scalar at its declared width. [`referent`](../../proofs/lean/ViveProofs/Renderer/Objects/Compiled.lean)
+proves that the slot still contains the original value at every step
+where the pointer is present.
 
 For byte inputs, the object reader also checks plain C workers and
 public wrappers with bounded scalar values. In
