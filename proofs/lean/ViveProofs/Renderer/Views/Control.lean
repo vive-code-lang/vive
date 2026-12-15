@@ -47,7 +47,7 @@ private theorem compareStep (h : Storage vars.length m s c homes) [Named homes v
     refine ⟨_,?_,h.updated (number_bound (wide dst).1) .word,.assign _ _⟩
     simp [Block.eval,got,get,compareBytes enc enc' live live',eq,h.target dst]
 
-theorem follows (h : Storage vars.length m s c homes) [Named homes vars] (rule : ViewC.operation vars y n op b)
+theorem follows (h : Storage vars.length m s c homes) [Named homes vars] (layout : Descriptors vars s) (rule : ViewC.operation vars y n op b)
     (ran : runOp policy s m op = .ok effect) : Follows b vars m c y n effect homes := by
   cases b <;> try exact False.elim rule
   case jump =>
@@ -63,7 +63,7 @@ theorem follows (h : Storage vars.length m s c homes) [Named homes vars] (rule :
       exact cleared h _
   case assign =>
     rw [rule.1]
-    exact assignments h rule.2 ran
+    exact assignments h layout rule.2 ran
   case branch =>
     cases op <;> try exact False.elim rule
     rw [rule.1,rule.2.1]

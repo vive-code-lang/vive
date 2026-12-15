@@ -101,6 +101,14 @@ theorem update (pins : Pinned w label s) (change_ : touched w.vars b k) {v : C.V
 
 theorem changed (pins : Pinned w label s) (safe : anchored w b) (action : Update w.vars s b t) : Pinned w dst t := by
   cases action with
+  | compound bound =>
+    constructor
+    intro i home x seen
+    rcases bound i with kept | ⟨_,_,⟨_,hit⟩ | ⟨_,hit,_⟩⟩
+    · apply carry fetch next (pins.bound (kept ▸ seen))
+      intro no
+      exact (bound home).resolve_right fun h => no (List.contains_iff_mem.mpr h.1)
+    all_goals rw [hit] at seen; cases seen
   | same => exact stay fetch next pins
   | word loc put =>
     obtain ⟨i,_,number,_,rfl⟩ := storedSlot put

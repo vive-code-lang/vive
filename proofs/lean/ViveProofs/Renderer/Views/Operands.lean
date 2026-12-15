@@ -178,11 +178,11 @@ theorem Storage.arg (h : Storage n m s c homes) [Named homes vars] (read : readA
     cases v <;> cases got
     simp [readInteger,live,bind,Except.bind,pure,Except.pure]
 
-theorem Storage.extent (h : Storage n m s c homes) (read : readLength s i = .ok x) (source : ViewC.length vars i e) :
+theorem Storage.extent (h : Storage n m s c homes) (read : readLength s i = .ok x) (layout : Descriptors vars s) (source : ViewC.length vars i e) :
     WordVal (C.Views.lookup vars c) e x.toUInt64 := by
   unfold ViewC.length at source
   split at source
-  · obtain ⟨d,found,eq⟩ := h.length read
+  · obtain ⟨d,found,eq⟩ := h.length read (fun _ => layout source)
     rw [←eq]
     exact sizeField (by simp [getView,source,found])
   · contradiction

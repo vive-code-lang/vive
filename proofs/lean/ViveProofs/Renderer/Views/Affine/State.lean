@@ -57,7 +57,7 @@ private theorem current {b : Block} (simple : Plain b) (ran : b.eval vars s heap
   generalize f.slots = out at h ⊢
   cases h with
   | same => rfl
-  | ref | view => contradiction
+  | ref | view | compound => contradiction
   | word known made =>
     obtain ⟨n,_,where_,_,rfl⟩ := storedSlot made
     have ne : n ≠ j := by simpa [known,where_] using other

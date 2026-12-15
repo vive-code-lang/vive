@@ -43,6 +43,7 @@ def repAt (vars : Vars) (i : Nat) :=
   | some (.fixed r) => r
   | _ => Core.IntDomain.word.rep
 
+def aggregate? (vars : Vars) (p : Place) := typed? vars p .aggregate
 def loan? (vars : Vars) (p : Place) := typed? vars p .loan
 def flag? (vars : Vars) (p : Place) := typed? vars p .flag
 
@@ -56,6 +57,25 @@ def view? (vars : Vars) (p : Place) (store := false) : Option Nat :=
     match v.mode.kind with
     | .bytes edit => !store || edit
     | _ => false
+
+/-- Each mapped operand came from a position in the parsed fragment. -/
+theorem assigned {f : α → Option β} {ps : List α} (mapped : ps.mapM f = some ids) (here : i ∈ ids) :
+    ∃ p ∈ ps, f p = some i := by
+  induction ps generalizing ids with
+  | nil => cases mapped; cases here
+  | cons p ps ih =>
+    rw [List.mapM_cons] at mapped
+    obtain ⟨j,hit,rest⟩ := Option.bind_eq_some.mp mapped
+    obtain ⟨tail,more,same⟩ := Option.bind_eq_some.mp rest
+    cases Option.some.inj same
+    rcases List.mem_cons.mp here with eq | h
+    · exact ⟨p,.head _,eq ▸ hit⟩
+    · obtain ⟨q,pos,found⟩ := ih more h
+      exact ⟨q,.tail _ pos,found⟩
+
+theorem placed {f : α → Option β} {ps : List α} (mapped : ps.mapM f = some ids) (i) (here : i ∈ ids) :
+    ∃ p, f p = some i :=
+  (assigned mapped here).imp (fun _ h => h.2)
 
 theorem named_number (h : number? vars p = some i) : namedAt vars i :=
   named_index (Option.filter_eq_some.mp h).1
@@ -78,6 +98,9 @@ private def binding (ts : Tokens) : Option (Variable × Tokens) := do
   if ty.startsWith "vv_ref_" then
     let ((id,_),rest) ← Scalar.Parser.declarator .valueOnly rest
     return ({name := id, mode := ⟨.loan,false⟩, alias := some ty},rest)
+  if ty.startsWith "vv_type_" || ty.startsWith "type_" then
+    let ((id,ptr),rest) ← Scalar.Parser.declarator .restricted rest
+    return ({name := id,mode := ⟨.aggregate,ptr⟩,alias := some ty},rest)
   let edit := ty == descriptor true
   guard (edit || ty == descriptor false)
   let ((id,pointer),rest) ← Scalar.Parser.declarator .restricted rest
@@ -91,8 +114,35 @@ def declarations : Scalar.Parser.Declarations Variable where
   name := Variable.name
 end Parser
 
+inductive Field where
+  | word (n : UInt64)
+  | fields (values : List Field)
+  deriving Repr
+
+namespace Field
+mutual
+  def equal : Field → Field → Bool
+    | .word a,.word b => a == b
+    | .fields xs,.fields ys => members xs ys
+    | _,_ => false
+  def members : List Field → List Field → Bool
+    | [],[] => true
+    | x::xs,y::ys => equal x y && members xs ys
+    | _,_ => false
+end
+
+private theorem same (a b : Field) : equal a b ↔ a = b := by
+  induction a using Field.rec (motive_2 := fun xs => ∀ ys, members xs ys = true ↔ xs = ys) generalizing b
+  case nil ys => cases ys <;> dsimp only [members] <;> simp
+  case cons _ _ _ _ ys => cases ys <;> dsimp only [members] <;> simp_all
+  all_goals cases b <;> dsimp only [equal] <;> simp_all
+
+instance : DecidableEq Field := fun a b => decidable_of_iff (equal a b) (same a b)
+end Field
+
 inductive Value where
   | word (value : UInt64)
+  | aggregate (values : List Field)
   | loan (localSlot : Option Nat) (captured : UInt64)
   | view (value : Descriptor)
   deriving DecidableEq, Repr

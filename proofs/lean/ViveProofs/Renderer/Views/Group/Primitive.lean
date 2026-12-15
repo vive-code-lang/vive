@@ -68,7 +68,7 @@ theorem followPrimitive (site : f.proc.code[pc]? = some (.step op y n))
   cases rule with
   | plain h =>
     rw [←eq]
-    exact convertedStep mode cur.normalized (follows cur.storage h pref)
+    exact convertedStep mode cur.normalized (follows cur.storage cur.descriptors h pref)
   | access h =>
     rw [←eq]
     exact convertedStep mode cur.normalized <| testedByte cur.storage h.1 h.2.1 h.2.2.1
@@ -86,7 +86,7 @@ theorem followPrimitive (site : f.proc.code[pc]? = some (.step op y n))
     have check : Accurate plan.words.rows p policy f.proc start := plan.words.valid im.found entered
     cases mode with
     | none => exact scalarWith check typed cur.typed site cur.storage cur.normalized h cur.history ran
-    | some _ => exact Projection.scalar check typed cur.typed site cur.storage cur.normalized h cur.history ran pref eq
+    | some _ => exact Projection.scalar check typed cur.typed site cur.storage cur.descriptors cur.normalized h cur.history ran pref eq
 
 variable {projected : Bool}
 
@@ -122,7 +122,7 @@ theorem primitiveStep (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fet
     obtain ⟨l,ran,mark⟩ := Targets.running src
     have live := nextLabel fetch ran mark
     have next : Current im notes policy scope m f start k s c l mode :=
-      ⟨cur.member,cur.gates,cur.received,live,cur.typed.jump typed (dispatch im typed) site,.jump cur.history site,
+      ⟨cur.member,cur.gates,cur.received,live,cur.trace.advance (cur.typed.jump typed (dispatch im typed) site) (.jump cur.history site) (.jump site),
         Loans.stay fetch (Block.successor ran).1 cur.pins,cur.normalized,cur.storage,cur.permits,
         cur.stepOrdinal fetch ran (.jump site),cur.written fetch ran⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩

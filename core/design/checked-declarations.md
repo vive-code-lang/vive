@@ -867,6 +867,15 @@ word. On a mismatch the worker resumes just after loading the
 first rejected byte. At the bound it resumes the original loop
 test, including any failing load that follows.
 
+Private byte workers can pass records and variants with unsigned
+64-bit integers, Booleans and nested records or variants. The reader
+checks C type declarations, field order, tag tests and any empty
+destructor. When a worker omits a tag test, the proof must establish
+the active arm from earlier steps. For example, the
+[variable-length integer reader](../../surface/tests/algorithms/storage-uvarint/source.vive)
+returns the width and value of the `Found` arm. The public byte entry
+keeps its ordinary signature.
+
 The speed profile of `./dev coverage std.json json_quoted_len` uses
 two 32-bit predicate counts. The [replay proof](../../proofs/lean/ViveProofs/Renderer/Views/Lanes/Paired.lean)
 checks the scalar path selected by each possible byte. It bounds

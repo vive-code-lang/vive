@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Group.Trace
 import Vive.C.Views.Worker.Delivery
 import Vive.C.Views.Worker.Writes
 import ViveProofs.Optimization.BitDemand.Machine
@@ -58,8 +59,7 @@ structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
   gates : Allowed f.gates start
   received : Received p f.proc start
   live : C.Views.Control.Attached f.worker loc pc
-  typed : Typed.Active p root notes policy f.proc start pc s
-  history : StagedPath p policy f.proc start pc s
+  trace : Trace p root notes policy f.proc start pc s
   pins : Loans.Pinned f.worker loc c
   normalized : C.Views.Normalized f.worker.vars c
   storage : FrameStore f.worker m (representedBy mode s) c
@@ -70,6 +70,26 @@ structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typin
 section
 variable {cfg : Fields p root} {im : Image p root sym unit cfg extraRule}
 variable {f : Member p unit.definitions} {mode : Option (ViewC.Projection.Body cfg f)}
+
+theorem Current.typed (cur : Current im notes policy scope m f start pc s c loc mode) :
+    Typed.Active p root notes policy f.proc start pc s := cur.trace.typed
+
+theorem Current.history (cur : Current im notes policy scope m f start pc s c loc mode) :
+    StagedPath p policy f.proc start pc s := cur.trace.history
+
+theorem Current.descriptors (cur : Current im notes policy scope m f start pc s c loc mode) : Descriptors f.worker.vars (representedBy mode s) := by
+  intro place i xs ref got
+  apply Views.descriptors f.layout.2.1 f.layout.2.2.1 cur.typed (xs := xs) ref
+  cases mode with
+  | none => exact got
+  | some _ =>
+    simp only [representedBy,Projection.represented,WordDemand.project,Array.getElem?_mapIdx] at got
+    cases hit : s[i]? with
+    | none => simp [hit] at got
+    | some item =>
+      cases item with
+      | none => simp [hit,WordDemand.projectCell] at got
+      | some v => cases v <;> simp [hit,WordDemand.projectCell] at got <;> simp_all
 
 theorem Current.frameWidth (cur : Current im notes policy scope m f start pc s c loc mode) :
     f.proc.decl.slots.length ≤ s.size := by
@@ -224,7 +244,7 @@ theorem Related.adjust (h : Related im notes policy scope m src base)
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c loc) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c loc :=
-  ⟨cur.member,cur.gates,cur.received,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits,cur.ordinals,cur.memos⟩
+  ⟨cur.member,cur.gates,cur.received,cur.live,cur.trace,cur.pins,cur.normalized,cur.storage.after edit,cur.permits,cur.ordinals,cur.memos⟩
 
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
     Stack im notes policy scope next f start ks ls := by

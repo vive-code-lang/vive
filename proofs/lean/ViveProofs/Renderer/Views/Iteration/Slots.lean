@@ -88,6 +88,9 @@ theorem kept {b : Block} (change_ : C.Views.Update vars s b t) : Keeps vars s t 
       readWord (s.set! j v) (vars.length+i) = readWord s (vars.length+i) := by
     simp [readWord,show j ≠ vars.length+i by omega]
   cases change_ with
+  | compound bound =>
+    have same := (bound (vars.length+i)).resolve_right (fun h => by have := h.2.1; omega)
+    simp [readWord,same]
   | same => rfl
   | word _ put =>
     obtain ⟨_,_,pos,_,rfl⟩ := storedSlot put

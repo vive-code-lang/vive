@@ -13,6 +13,7 @@ def object : Ty → Option C.Views.Kind
   | .integer t =>
     let r := t.storage.rep
     some (if r == IntDomain.word.rep || r == ⟨false,.u32⟩ then .word else .fixed r)
+  | .named .. => some .aggregate
   | .ref .word => some .loan
   | ty => kind? ty
 

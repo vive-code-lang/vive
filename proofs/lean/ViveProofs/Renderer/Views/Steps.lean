@@ -93,7 +93,7 @@ private theorem boolean (h : Storage vars.length m s c homes) [Named homes vars]
     exact assignFlag h dst (Words.cmp cmp (readUnsigned h aa left) (readUnsigned h bb right))
   · contradiction
 
-theorem assignments (h : Storage vars.length m s c homes) [Named homes vars] (source : ViewC.assignments vars target expr op)
+theorem assignments (h : Storage vars.length m s c homes) [Named homes vars] (layout : Descriptors vars s) (source : ViewC.assignments vars target expr op)
     (ran : runOp policy s m op = .ok effect) :
     Follows (.assign target expr (C.label yes)) vars m c yes no effect homes := by
   unfold ViewC.assignments at source
@@ -107,7 +107,7 @@ theorem assignments (h : Storage vars.length m s c homes) [Named homes vars] (so
     exact assigned h source.1 (integer (h.binary source.2 left right))
   · obtain ⟨_,read,e⟩ := Result.bind_ok ran
     cases e
-    exact assigned h source.1 (integer (h.extent read source.2))
+    exact assigned h source.1 (integer (h.extent read layout source.2))
   · exact boolean h source ran
   · contradiction
 

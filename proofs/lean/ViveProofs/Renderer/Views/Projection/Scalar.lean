@@ -18,7 +18,7 @@ open ViewC.Group (ScalarRule Accurate StagedPath)
 theorem scalar (correct : Accurate rows p policy q start) (typed : Core.Typing.WellTyped p root notes)
     (here : Typed.Active p root notes policy q start pc s)
     (site : q.code[pc]? = some (.step op yes no)) (state : Storage vars.length m (represented vars s) c locs) [Named locs vars]
-    (norm : C.Views.Normalized vars c) (rule : ScalarRule true rows q pc vars (.step op yes no) b)
+    (layout : Descriptors vars (represented vars s)) (norm : C.Views.Normalized vars c) (rule : ScalarRule true rows q pc vars (.step op yes no) b)
     (history : StagedPath p policy q start pc s) (ran : runOp policy s m op = .ok effect)
     (pref : runOp policy (represented vars s) m op = .ok alt) (same : display vars alt = display vars effect) :
     Follows b vars m c yes no (display vars effect) locs := by
@@ -42,7 +42,7 @@ theorem scalar (correct : Accurate rows p policy q start) (typed : Core.Typing.W
     rw [←same]
     obtain ⟨x,read,e⟩ := Result.bind_ok pref
     cases e
-    simpa only [display,write] using Group.assignedAs state bind_ (integer (state.extent read value_))
+    simpa only [display,write] using Group.assignedAs state bind_ (integer (state.extent read layout value_))
   | copied plan perm bind_ value_ =>
     rw [←same]
     obtain ⟨x,read,e⟩ := Result.bind_ok pref

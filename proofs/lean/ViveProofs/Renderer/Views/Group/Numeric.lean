@@ -33,13 +33,13 @@ theorem numerical (typed : Core.Typing.WellTyped p root notes)
     obtain ⟨match_,yes,no⟩ := spec
     have pos := match_.2.2.1
     have edge := Numeric.edges parsed
-    have path : StagedPath p policy f.proc start (if eff.ok then y else n) eff.slots := .op cur.history site raw
+    have path := cur.trace.primitive site raw act
     have simple : Renderer.Views.Ordinal.regular b := by cases b <;> first | rfl | cases parsed
     have action := Numeric.execute Renderer.Floating.reference_contract cur.storage match_ raw
     cases action with
     | refuse check run =>
       have next : Current im notes policy scope m f start n s c (ViewC.Numeric.refusal form) :=
-        ⟨cur.member, cur.gates, cur.received, no check, act, path,
+        ⟨cur.member, cur.gates, cur.received, no check, path,
           Loans.stay fetch (edge.2 check) cur.pins, cur.normalized, cur.storage, cur.permits,cur.ordinals.more cur.live fetch (edge.2 check) simple (fun _ _ => rfl) (.op site raw),
           Numeric.record cur.memos f.motion.accepted fetch parsed run (edge.2 check) (Motion.stay _ _ _)⟩
       refine ⟨_,Library.advance_step site raw,?_⟩
@@ -50,7 +50,7 @@ theorem numerical (typed : Core.Typing.WellTyped p root notes)
       have pinned : Loans.Pinned f.worker form.next out :=
         Loans.update fetch edge.1 cur.pins (Numeric.touched parsed pos) (by simp)
       have next : Current im notes policy scope m f start y (s.set! d (some v)) out form.next :=
-        ⟨cur.member,cur.gates,cur.received,yes,act,path,pinned,C.Views.Normalized.put cur.normalized put,
+        ⟨cur.member,cur.gates,cur.received,yes,path,pinned,C.Views.Normalized.put cur.normalized put,
           cur.storage.updated (number_bound pos) enc,fun r i h => cur.permits r i ((Effects.assign (m:=m) d word).permits r i h),cur.ordinals.more cur.live fetch edge.1 simple (fun _ => Renderer.Views.Iteration.Keeps.write (number_bound pos)) (.op site raw),
           Numeric.record cur.memos f.motion.accepted fetch parsed run edge.1 (Motion.changed (Numeric.touched parsed pos))⟩
       refine ⟨_,Library.advance_step site raw,?_⟩

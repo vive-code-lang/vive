@@ -47,9 +47,13 @@ private theorem evaluates (src : Inputs rs proc.decl args) (st : Storage n m arg
   | @bound i x j y l r live =>
     obtain ⟨w,read⟩ := wordInput src live.2
     obtain ⟨v,view_⟩ := viewInput src live.1
-    have size : readLength args j = .ok v.length := by simp [readLength,view_,bind,Except.bind,pure,Except.pure]
-    obtain ⟨d,_,enc,_⟩ := st.view (show readByteView args j = .ok v by simp [readByteView,view_,bind,Except.bind,pure,Except.pure])
-    have eval := (asWord (st.arg read l)).le (asWord (st.extent size r))
+    obtain ⟨d,found,enc,_⟩ := st.view (show readByteView args j = .ok v by simp [readByteView,view_,bind,Except.bind,pure,Except.pure])
+    have size : Workers.WordVal (C.Views.lookup vars c) y d.len := by
+      unfold ViewC.length at r
+      split at r
+      · exact sizeField (by simp [C.Views.getView,r,found])
+      · contradiction
+    have eval := (asWord (st.arg read l)).le (asWord size)
     obtain ⟨value,word_,_⟩ := Result.bind_ok read
     have lim := (Range.word_eq (entry (proc := proc) word_)).trans (Range.seen read)
     have length : Range.extent (entrySlots proc args) j = v.length := by

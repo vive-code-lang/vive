@@ -64,7 +64,7 @@ theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBlock) (sa
   obtain ⟨edge,upd⟩ := C.Views.Block.successor eval
   have pinned := Loans.changed fetch edge cur.pins (Member.anchors fetch) upd
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out physical mode :=
-    ⟨cur.member,cur.gates,cur.received,nextLabel fetch eval mark,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h),
+    ⟨cur.member,cur.gates,cur.received,nextLabel fetch eval mark,cur.trace.advance act history edge_,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h),
       cur.stepOrdinal fetch eval edge_,cur.written fetch eval⟩
   refine ⟨_,go,?_⟩
   rw [advanced fetch eval]
@@ -84,6 +84,5 @@ abbrev AdvancesWith (_cur : Current im notes policy scope m f start pc s c loc m
 abbrev OrdinaryWith (cur : Current im notes policy scope m f start pc s c loc mode)
     (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m) :=
   Ordinary cur stack edits (ViveProofs.Optimization.BitDemand.advance cfg.read p policy ⟨f.proc,pc,s⟩ ks m)
-
 
 end ViveProofs.Renderer.Views.Group

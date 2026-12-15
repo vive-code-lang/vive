@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Fields
 import Vive.C.Mapped.Vectors.Parser
 import Vive.C.Mapped.Owners.Parser
 import Vive.C.Mapped.Worker.Parser.Wrapped
@@ -74,12 +75,17 @@ def invoke (site : Scalar.Invocation Actual) (fault? : Option String := none) : 
 
 private def aggregate (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   let (f,tail) ← Scalar.Parser.fragment ts
-  if let some b := tagged vs f then return (b,tail)
-  let op ← transfer vs f
-  if !op.pack && (vs.type? op.object matches some (.product _ (.arms ..))) then
-    return (.extract op.object op.first op.fields f.next none,tail)
-  guard (vs.type? op.object matches some (.product _ (.fields _)))
-  return (.product op f.next,tail)
+  let row ← Scalar.Fields.readWith vs.id? f
+  let i := row.base
+  let ids := row.args
+  if let some tag := row.tag then
+    return (match row.miss with
+      | none => .inject i tag row.first ids row.next
+      | some no => .extract i row.first ids row.next (some (tag,no)),tail)
+  if !row.pack && (vs.type? i matches some (.product _ (.arms ..))) then
+    return (.extract i row.first ids row.next none,tail)
+  guard (vs.type? i matches some (.product _ (.fields _)))
+  return (.product ⟨row.pack,i,ids,row.first⟩ row.next,tail)
 
 def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   if vs.any (·.ty == .vector) then

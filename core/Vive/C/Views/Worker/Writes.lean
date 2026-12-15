@@ -2,7 +2,7 @@
 import Vive.C.Views.Worker.Width
 import Vive.C.Views.Worker.Labels
 
-/-! A direct transfer writes at most one local object in the
+/-! Track the objects a direct transfer can change in the
     automatic frame. Byte stores update their backing allocation. -/
 namespace Vive.C.Views
 variable {vars : Vars} {s : Slots} {f u : Frame} {b : Block}
@@ -19,6 +19,7 @@ def Block.output : Block → Option Scalar.Place
 
 inductive Update (vars : Vars) (s : Slots) : Block → Slots → Prop where
   | same : Update vars s code s
+  | compound {u : Compound} (ok : Compound.Replaced vars (u.writes vars) s t) : Update vars s (.compound u) t
   | word (target : code.output = some p) (put : putWord vars s p n = some t) : Update vars s code t
   | view {w : Call.ByteWindow} (dst : view? vars w.dst = some i) : Update vars s (.window w yes no) (s.set! i (some (.view child)))
   | ref (made : capture vars s dst src = some t) : Update vars s (.borrow dst src label) t
@@ -32,7 +33,6 @@ theorem captured (h : capture vars s dst src = some t) :
   obtain ⟨_,inside,eq⟩ := Option.bind_eq_some.mp next
   cases eq
   exact ⟨i,j,x,dst_,src_,read,by unfold guard at inside; split at inside <;> first | assumption | contradiction,rfl⟩
-
 
 private theorem byte_step {t : Transfer} (h : C.Views.access vars cond_ t s m = some u) :
     u.label ∈ t.success :: t.failure.toList ∧ Update vars s (.byte cond_ t) u.slots := by
@@ -82,6 +82,11 @@ private theorem packed_step {t : Packed} (h : C.Views.packed host vars s m t = s
 theorem Block.successor (run_ : b.eval vars s heap = some (.running u)) :
     u.label ∈ b.targets ∧ Update vars s b u.slots := by
   cases b with
+  | compound t =>
+    obtain ⟨⟨loc,row⟩,ran,eq⟩ := Option.bind_eq_some.mp run_
+    cases Option.some.inj eq
+    obtain ⟨next,bound⟩ := Compound.outcome ran
+    exact ⟨next,.compound bound⟩
   | seeking _ | prefixScan _ | spanCopy _ | lanes _ | scan _ | mapping _ | affine _ | rectangle _ | fill _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | call _ | tiled _ | counted _ | product _ | calculation _ => cases run_
   | ret _ => cases run_
   | jump l => cases run_; exact ⟨.head _,.same⟩
@@ -135,6 +140,12 @@ theorem Normalized.statement (state : Normalized vars s) (ran : b.eval vars s he
   generalize f.slots = after at *
   cases change_ with
   | same => intro i x h; exact state h
+  | compound bound =>
+    intro i x h
+    rcases bound i with kept | ⟨_,_,⟨xs,hit⟩ | ⟨_,_,wide⟩⟩
+    · exact state (kept ▸ h)
+    · rw [hit] at h; cases h
+    · simp [Fits,wide]
   | word _ put => intro i x h; exact state.put put h
   | view _ => intro j x seen; exact state.nonword _ (by simp) seen
   | ref cap =>

@@ -10,6 +10,45 @@ namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Native
 variable {q : CheckedProc}
 
+private theorem object_view (h : ViewC.object t = some (.bytes edit)) : t.octetCarrier.isByteView := by
+  unfold ViewC.object at h
+  split at h <;> try {simp at h}
+  · dsimp only at h; split at h <;> simp at h
+  · unfold ViewC.kind? at h
+    split at h <;> simp_all [Ty.isByteView]
+
+theorem descriptors {w : C.Views.Worker} (entry : ViewC.types q.decl.args w.params)
+    (locals : ViewC.types (q.decl.locals.take w.locals.length) w.locals)
+    (here : Typed.Active p root notes policy q start pc s) : Descriptors w.vars s := by
+  intro place i xs ref src
+  have tagged := (Option.filter_eq_some.mp ref).2
+  cases key : w.vars[i]? <;> simp [key] at tagged
+  rename_i v
+  cases mode : v.mode.kind <;> simp [mode] at tagged
+  rename_i edit
+  have all : ViewC.types (q.decl.args ++ q.decl.locals.take w.locals.length) w.vars := by
+    unfold ViewC.types at *
+    simp [C.Scalar.Worker.vars,entry,locals]
+  have match_ := congrArg (·[i]?) all
+  simp only [List.getElem?_map,key,Option.map_some,mode] at match_
+  obtain ⟨slot,read,ty⟩ := Option.map_eq_some'.mp match_
+  change ViewC.object slot.ty = some v.mode.kind at ty
+  rw [mode] at ty
+  have pos : q.decl.slots[i]? = some slot := by
+    unfold Proc.slots
+    by_cases arg : i < q.decl.args.length
+    · simpa only [List.getElem?_append_left arg] using read
+    · have low := Nat.le_of_not_gt arg
+      rw [List.getElem?_append_right low,List.getElem?_take] at read
+      split at read <;> try contradiction
+      simpa [List.getElem?_append_right low] using read
+  have cell : s[i]! = some (.record xs) := by simp [getElem!_def,src]
+  have value := (here.physical.slot i).typed _ cell
+  have bytes : ((Typing.env p q.decl notes.plan).ty i).octetCarrier.isByteView := by
+    simpa [Typing.Env.ty,Typing.Env.slot,Typing.env,pos] using object_view ty
+  rw [Typed.octet_layout bytes] at value
+  cases value
+
 open Vive.Core.Typing Reference.FrameOccupancy.Composition Reference.Typed
 
 theorem readWordUse (typed : WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)

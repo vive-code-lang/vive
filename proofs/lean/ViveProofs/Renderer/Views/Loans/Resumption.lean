@@ -21,7 +21,7 @@ private theorem indirect {arg : Operand} {r : Route} (placed : arg.route vars fo
   rename_i arg _
   have pointer : arg.pointer = formal.mode.pointer := by
     unfold guard at check
-    split at check <;> first | simpa using ‹(arg.pointer == formal.mode.pointer) = true› | contradiction
+    split at check <;> simp_all
   have target : index? vars arg.place = some i := (Option.filter_eq_some.mp at_).1
   change formal.mode.pointer = true at put
   simp [addressed,pointer,put,target]

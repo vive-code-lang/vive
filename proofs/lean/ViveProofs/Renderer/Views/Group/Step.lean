@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Group.Payloads
 import ViveProofs.Renderer.Views.Group.Selection
 import ViveProofs.Renderer.Views.Group.Motion
 import ViveProofs.Renderer.Views.Hoisted.Opening
@@ -35,6 +36,8 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
   cases rule with
   | localStep _ h => exact localStep typed cur stack edits site fetch same h
   | flagged _ rule => exact Renderer.Views.Hoisted.advance typed cur stack edits site fetch same rule
+  | compound form test => exact Payloads.execute typed cur stack edits site fetch same form test
+  | omitted form test => exact Payloads.omitted typed cur stack edits site fetch same form test
   | numericCopy h =>
     exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=false) typed cur.typed site cur.storage h)
   | numericMove h =>

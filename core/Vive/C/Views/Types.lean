@@ -6,6 +6,7 @@ namespace Vive.C.Views
 inductive Kind where
   | word
   | loan
+  | aggregate
   | bytes (edit : Bool)
   | flag
   | fixed (rep : Core.IntRep)

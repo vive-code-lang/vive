@@ -41,6 +41,7 @@ def word (h : Caller) (i : Nat) : UInt64 := match h.inputs[i]? with
 
 def operand (h : Caller) : Kind × Nat → C.Views.Value
   | (.word,i) | (.flag,i) | (.fixed _,i) => .word (word h i)
+  | (.aggregate,_) => .aggregate []
   | (.loan,i) => .loan none (word h i)
   | (.bytes _,i) => .view (h.view i)
 

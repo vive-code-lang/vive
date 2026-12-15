@@ -19,6 +19,7 @@ import Vive.C.Views.Tiling.Syntax
 import Vive.C.Views.Worker.Calculation
 import Vive.C.Views.Worker.Capacity
 import Vive.C.Views.Worker.Product
+import Vive.C.Views.Worker.Compound
 
 /-! A mixed C worker contains word computations, byte transfers and
     specialized traversal blocks. `proposals` assigns staged slots and
@@ -46,6 +47,7 @@ inductive Block where
   | memmove (p : Relocate.Whole)
   | calculation (d : Calculation)
   | product (p : Product)
+  | compound (t : Compound)
   | call (site : Call.Site)
   | jump (target : String)
   | borrow (dst src : Place) (target : String)
@@ -138,7 +140,10 @@ private def bindFlags (w : Worker) :=
 
 def proposals (w : Worker) : Worker :=
   let w := bindFlags (arrange w)
+  let tags := Thunk.mk fun _ => w.blocks.filterMap fun (_,b) =>
+    match b with | .compound t => t.tagUse | _ => none
   let base := w.blocks.map fun (l,b) => match b with
+    | .compound t => (l,Block.compound (t.specialize tags.get))
     | .seeking p => (l,Block.seeking {p with head := l})
     | .scan p => (l,Block.scan {p with head := l, path? := Scan.hint w p})
     | .memmove p => (l,Block.memmove (if p.labeledFallback then p else {p with fallback := l}))
@@ -227,6 +232,9 @@ def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.H
   | .seeking _ | .prefixScan _ | .spanCopy _ | .lanes _ | .scan _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
+  | .compound t =>
+    let (loc,next) ← t.step vars s
+    return .running ⟨loc,next,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩
   | .window w yes no =>
     match ← w.child? vars s m with

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Fields
 import Vive.C.Mapped.Worker.Transfers
 import Vive.C.Mapped.Worker.Typedefs
 
@@ -7,50 +8,10 @@ automatic C structs. The rest of the frame is disjoint from the
 automatic struct or restricted struct parameter. -/
 namespace Vive.C.Mapped.Body
 
-structure Member where
-  pack : Bool
-  object : Nat
-  label : String
-  variable_ : Nat
-
-private def member (slot : Scalar.Place → Option Nat) : Scalar.Action → Option Member
-  | .assign (.outer (.field p label)) (.load (.outer q)) => do
-    return ⟨true,← slot p,label,← slot q⟩
-  | .assign (.outer q) (.load (.outer (.field p label))) => do
-    return ⟨false,← slot p,label,← slot q⟩
-  | _ => none
-
-/-- Parse every member assignment, retaining the source or destination
-of each write in C statement order. -/
 @[inline] def transferWith (slot : Scalar.Place → Option Nat) (f : Scalar.Fragment) : Option ProductMove := do
-  guard f.declarations.isEmpty
-  let ops ← f.body.mapM (member slot)
-  let op :: more := ops | none
-  let first ← memberIndex? op.label
-  guard ((more.zipIdx (first+1)).all (fun (p,i) => p.pack == op.pack && p.object == op.object && p.label == memberName i))
-  return ⟨op.pack,op.object,ops.map Member.variable_,first⟩
-
-def transfer (vs : Vars) := transferWith vs.id?
-
-/-- A discriminant write or test and all payload transfers must
-refer to the same struct. Member ordinals retain their physical order. -/
-def tagged (vs : Vars) (f : Scalar.Fragment) : Option Block := do
-  guard f.declarations.isEmpty
-  let head :: tail := f.body | none
-  let (place,tag,miss) ← match head with
-    | .assign (.outer (.field p "tag")) (.literal _ (.ofNat tag)) => some (p,tag,none)
-    | .branch (.unary .logicalNot (.binary .eq (.load (.outer (.field p "tag"))) (.literal _ (.ofNat tag)))) no =>
-      some (p,tag,some no)
-    | _ => none
-  guard (tag < 256)
-  let i ← vs.id? place
-  let (first,ids) ← if tail.isEmpty then some (0,[]) else do
-    let op ← transfer vs {f with body := tail}
-    guard (op.pack == miss.isNone && i == op.object)
-    pure (op.first,op.fields)
-  return match miss with
-    | none => .inject i tag first ids f.next
-    | some no => .extract i first ids f.next (some (tag,no))
+  let row ← Scalar.Fields.readWith slot f
+  guard row.tag.isNone
+  return ⟨row.pack,row.base,row.args,row.first⟩
 
 private def stored : CType → Option String
   | .word => some "uint64_t"

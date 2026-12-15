@@ -28,6 +28,7 @@ def Block.targets : Block → List String
   | .preheader p => [p.yes,p.no]
   | .jump l | .assign _ _ l | .equal _ _ _ l => [l]
   | .branch _ y n | .window _ y n => [y,n]
+  | .compound t => t.targets
   | .borrow _ _ l => [l]
   | .byte _ t => t.success :: t.failure.toList
   | .packed t => t.success :: (t.refusal.map Prod.snd).toList

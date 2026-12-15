@@ -34,6 +34,7 @@ private theorem resolveCall {f : Member p texts}
     | reload r => have := scalarAtom r.effect; contradiction
     | cached _ h | primitive h => have := primitiveAtom h; contradiction
   | flagged _ h => have := flaggedAtom h; contradiction
+  | compound _ h => contradiction
   | loan h => have := Loans.atomic h; contradiction
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 

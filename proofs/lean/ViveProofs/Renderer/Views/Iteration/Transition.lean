@@ -29,8 +29,7 @@ theorem advance (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc
     obtain ⟨out,run_,retained,_⟩ := tick r.declared spec (h.cells sel.2.2.1) cur.storage.physical
     have live := repeat_ cur.ordinals.counted cur.live fetch (.jump site) cur.storage.physical run_
     have state := updated cur sel.2.2.2 retained attached within (cur.retain fetch (.head _) rfl)
-      (cur.typed.jump typed (Renderer.Views.Group.dispatch im typed) site)
-      (.jump cur.history site) (Loans.stay fetch (.head _) cur.pins) ⟨live,Hoisted.Running.absent fetch (.head _) rfl⟩
+      (cur.trace.advance (cur.typed.jump typed (Renderer.Views.Group.dispatch im typed) site) (.jump cur.history site) (.jump site)) (Loans.stay fetch (.head _) cur.pins) ⟨live,Hoisted.Running.absent fetch (.head _) rfl⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
     simp only [C.Views.Program.ordinary,fetch,C.Views.Program.increment,run_]
     exact .next state stack edits

@@ -21,7 +21,9 @@ def Route.pointer (r : Route) := if r.writes then some r.slot else none
 
 def Operand.route (vars : Vars) (formal : Variable) : Operand → Option Route
   | .actual arg => do
-    guard (arg.pointer == formal.mode.pointer)
+    guard (arg.pointer == formal.mode.pointer &&
+      (formal.mode.kind != .aggregate ||
+        ((index? vars arg.place).bind (vars[·]?)).bind Variable.alias == formal.alias))
     return ⟨← typed? vars arg.place formal.mode.kind,formal.mode.pointer,none⟩
   | .copy ty p => do
     guard (formal.mode == ⟨.word,true⟩ && ty == (if formal.word32 then .u32 else .u64))
@@ -84,20 +86,6 @@ theorem Operand.addressable {a : Operand} (h : a.route vars mode = some r) : nam
     obtain ⟨i,slot,eq⟩ := Option.bind_eq_some.mp h
     cases Option.some.inj eq
     first | exact named_number slot | exact named_index (Option.filter_eq_some.mp slot).1
-
-private theorem assigned {pairs : List (Operand × Variable)} (h : pairs.mapM (fun (a,p) => a.route vars p) = some rs)
-    (mem : r ∈ rs) : ∃ pair ∈ pairs, pair.1.route vars pair.2 = some r := by
-  induction pairs generalizing rs with
-  | nil => cases h; contradiction
-  | cons a as ih =>
-    rw [List.mapM_cons] at h
-    obtain ⟨q,pos,rest⟩ := Option.bind_eq_some.mp h
-    obtain ⟨tail,more,eq⟩ := Option.bind_eq_some.mp rest
-    cases Option.some.inj eq
-    rcases List.mem_cons.mp mem with rfl | t
-    · exact ⟨a,.head _,pos⟩
-    · obtain ⟨pair,member,read⟩ := ih more t
-      exact ⟨pair,.tail _ member,read⟩
 
 theorem Site.routed {s : Site} (h : s.routes vars params = some rs) (mem : r ∈ rs) :
     ∃ pair ∈ s.args.zip params, pair.1.route vars pair.2 = some r := by

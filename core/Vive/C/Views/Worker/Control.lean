@@ -21,6 +21,7 @@ def byte (t : Transfer) := {t with success := name t.success, failure := t.failu
 def packed (t : Packed) := {t with success := name t.success, refusal := t.refusal.map (fun p : Scalar.Expr × String => (p.1,name p.2))}
 
 def target : Block → Block
+  | .compound t => .compound (t.rename name)
   | .jump l => .jump (name l)
   | .window w y n => .window w (name y) (name n)
   | .borrow p q l => .borrow p q (name l)

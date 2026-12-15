@@ -65,7 +65,7 @@ theorem resume (vals : Storage b.adapter.handler.params.length m (passed b s) va
       (Group.restored s xs parents (answer q (passed b s) reply.words))
       (C.Views.Call.restore c output b.plan.routes) (b.site.toInvocation.exit reply.words.ok) :=
     ⟨cur.member,cur.gates,cur.received,by cases reply.words.ok <;> first | exact b.plan.yes | exact b.plan.no,
-      act,hist,Loans.restore_of cur.pins remote b.plan.placed b.found edge,C.Views.Normalized.restore cur.normalized b.plan.placed (C.Views.Normalized.wide b.adapter.wide),
+      cur.trace.advance act hist (.call site _ _),Loans.restore_of cur.pins remote b.plan.placed b.found edge,C.Views.Normalized.restore cur.normalized b.plan.placed (C.Views.Normalized.wide b.adapter.wide),
       st,area,cur.calledOrdinal b.found edge b.plan.placed (.call site _ _),cur.resume b.found edge b.plan.placed⟩
   simp only [continuation,C.Views.Foreign.continueWith,valid b.adapter give,if_true]
   exact .next parent (stack.after edit) (bounds.trans edit)

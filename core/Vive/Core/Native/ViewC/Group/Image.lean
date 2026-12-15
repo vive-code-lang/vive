@@ -9,6 +9,7 @@ import Vive.Core.Native.ViewC.Group.Division
 import Vive.Core.Native.ViewC.Numeric
 import Vive.Core.Native.ViewC.Integer
 import Vive.Core.Native.ViewC.Group.Product
+import Vive.Core.Native.ViewC.Group.Compound
 import Vive.Core.Native.ViewC.Group.Table
 import Vive.Core.Native.ViewC.Group.Scalars
 import Vive.C.Scalar.Header.WordHelper
@@ -26,6 +27,10 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
   | localStep (plan : AccessPlan p name f.proc) (h : Projection.Step false f plan pc loc ins b) : Rule name members f pc loc ins b
   | flagged (plan : AccessPlan p name f.proc) (ok : Hoisted.Form f plan pc loc op y n b) :
       Rule name members f pc loc (.step op y n) b
+  | compound (form : Compound.forms p.records) (ok : Compound.test f pc y n op u) :
+      Rule name members f pc loc (.step op y n) (.compound u)
+  | omitted (form : Compound.forms p.records) (ok : Compound.fixed f pc) :
+      Rule name members f pc loc (.step (.caseOf i k [] false) y n) (.jump (C.label y))
   | numericCopy (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
       Rule name members f pc loc (.step (.scalar d (.copy i)) y n) (.assign z (.load (.outer x)) (C.label y))
   | numericMove (ok : Numeric.transport f.proc f.worker.vars i d prec x z) :
@@ -81,6 +86,13 @@ private def check (loc : String) (b : Block) : Result (PLift (Rule root all f pc
       let route ← bridge f child site xs ws y n
       have named : child.key.1 = name := congrArg (·.1.1) key
       return ⟨named ▸ Rule.call child known route⟩
+  | .step op y n,.compound u =>
+    if h : Compound.forms p.records ∧ Compound.test f pc y n op u then .ok ⟨.compound h.1 h.2⟩
+    else .error "different aggregate members or edges"
+  | .step (.caseOf _ _ [] false) y _,.jump l =>
+    if h : Compound.forms p.records ∧ Compound.fixed f pc ∧ C.label y = l then
+      .ok ⟨h.2.2 ▸ Rule.omitted h.1 h.2.1⟩
+    else .error "unproved empty variant case"
   | .step (.lookup i t) yes no,.calculation (.guarded g) =>
     if h : Indexes f.worker i t yes no g then .ok ⟨.table h⟩ else .error "different lookup array or edges"
   | .step (.bin op dst x y) next _,.product t =>
@@ -150,7 +162,7 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   direct : top.gates = []
   params : C.Views.Wide top.worker.params
   choices : ∀ f ∈ all, Dispatches all f
-  aliases : ∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker
+  aliases : Compound.declared unit.declarations all
   separation : Transfers.Separation.Certificate p name (copyPairs all)
   helpers : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers
   headers : concreteHeaders p
@@ -164,13 +176,13 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
   | some ⟨top,known,key⟩ =>
     let choices ← Certification.all (dispatches callees) all
     let rules ← Certification.all (procedure read cfg callees (accessContext p name)) all
-    if links : C.Views.Wide top.worker.params ∧ (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
+    if links : C.Views.Wide top.worker.params ∧ (Compound.declared unit.declarations all) ∧
         (∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers) then
       let separation ← Transfers.Separation.inspect p name (copyPairs all)
       if headers : concreteHeaders p then
         return ⟨all,top,known,congrArg Prod.fst key,congrArg Prod.snd key,links.1,choices.down,links.2.1,separation,links.2.2,headers,rules.down⟩
       throw "byte worker graph requires concrete headers"
-    throw "missing or unproved C word helper"
+    throw "missing or unproved C declaration"
 
 structure Handlers (read : String → Option α) (texts : List String) where
   workers : C.Views.Program.Index texts

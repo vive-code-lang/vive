@@ -35,7 +35,7 @@ theorem refusal {target : Endpoint p} (b : Bridge f target site xs ws y n)
   | cons w ws =>
     have edge : site.refusal ∈ (C.Views.Block.call site).targets := by simp [C.Views.Block.targets]
     let state : Current im notes policy scope m f start n s c site.refusal :=
-      ⟨cur.member,cur.gates,cur.received,b.refused,cur.typed.preflight typed (dispatch im typed) ins no,.windowRefused cur.history ins no,
+      ⟨cur.member,cur.gates,cur.received,b.refused,cur.trace.advance (cur.typed.preflight typed (dispatch im typed) ins no) (.windowRefused cur.history ins no) (.windowRefused ins),
         Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.ordinals.more cur.live fetch edge rfl (fun _ _ => rfl) (.windowRefused ins),cur.retain fetch edge rfl⟩
     refine ⟨_,_,?_,?_,.next state stack edits⟩
     · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
@@ -63,7 +63,7 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
       exact C.Views.Normalized.gather cur.normalized b.placed given
     have held : Storage h.worker.params.length m (Transfers.enter s b.plan) args := by rwa [form.params]
     have ok : Current im notes policy scope m h (input b s) 0 (input b s) target h.worker.entry := by
-      refine ⟨belongs,test_,?_,startLabel h,?_,.entry,Loans.initial _ _ _,C.Views.Normalized.initial norm.inherited held.inherit.size,?_,?_,Renderer.Views.Ordinal.Tracking.begin_ _ _ _ _,Motion.entry h.motion (by rwa [form.proc]) held⟩
+      refine ⟨belongs,test_,?_,startLabel h,.begin_ ?_,Loans.initial _ _ _,C.Views.Normalized.initial norm.inherited held.inherit.size,?_,?_,Renderer.Views.Ordinal.Tracking.begin_ _ _ _ _,Motion.entry h.motion (by rwa [form.proc]) held⟩
       · rw [form.proc]
         exact ⟨_,inputs,rfl⟩
       · rw [form.proc]
@@ -122,7 +122,7 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   have pinned := Loans.restore_of before.pins (fun i k v hi => cur.remote i k v (count ▸ hi)) b.placed fetch edge
   let parent : Current im notes policy scope m f start (if ok then y else n) (restored s xs parents out)
       (C.Views.Call.restore c dest b.routes) (site.toInvocation.exit ok) :=
-    ⟨before.member,before.gates,before.received,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed child,st,use_,before.calledOrdinal fetch edge b.placed (.call ins _ _),before.resume fetch edge b.placed⟩
+    ⟨before.member,before.gates,before.received,by cases ok <;> first | exact b.no | exact b.yes,before.trace.advance act hist (.call ins _ _),pinned,C.Views.Normalized.restore before.normalized b.placed child,st,use_,before.calledOrdinal fetch edge b.placed (.call ins _ _),before.resume fetch edge b.placed⟩
   simp only [C.Views.Program.leave,saved]
   refine ⟨_,?_,.next parent earlier edits⟩
   simp [Machine.advance,point,parked,restored,pure,Except.pure]

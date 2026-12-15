@@ -50,6 +50,7 @@ private theorem packed_map (t : Packed) :
 theorem eval (b : Block) :
     (target b).eval vars slots heap host = (b.eval vars slots heap host).map status := by
   cases b with
+  | compound t => simp [target,Block.eval,Compound.renamed,Option.bind_map,Option.map_bind,Function.comp_def,status,frame]
   | seeking _ | spanCopy _ | prefixScan _ | lanes _ | scan _ | mapping _ | affine _ | rectangle _ | fill _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | tiled _ | counted _ | product _ | calculation _ | call _ | jump _ | ret _ => rfl
   | borrow _ _ _ | assign _ _ _ | equal _ _ _ _ => simp [Function.comp_def,target,Block.eval,status,frame]
   | window w y n =>

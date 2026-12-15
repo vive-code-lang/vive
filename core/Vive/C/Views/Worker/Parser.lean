@@ -42,12 +42,14 @@ private def block : Tokens → Option (Block × Tokens)
 where
   readOperation (ts : Tokens) : Option (Block × Tokens) := do
     if let some (f,tail) := Scalar.Parser.fragment ts then
+      if let some t := Scalar.Fields.read f then return (.compound (.move t false),tail)
       if let some op := Counted.Statement.scalar f then return (op.block,tail)
       if let some d := Calculation.read f then return (.calculation d,tail)
       if let some prod := Product.read f then return (.product prod,tail)
     if let some code := prelude ts then return code
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (b,y,n,tail) := Call.Parser.byteWindow ts then return (.window b y n,tail)
+    if let some (t,tail) := Compound.readClean ts then return (.compound t,tail)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
     if let some (.outer dst,.symbol "=" :: expr) := Scalar.Parser.object {} ts then
       if let some (.borrow false src,.symbol ";" :: rest) := Call.Parser.operand expr then

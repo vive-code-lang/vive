@@ -430,6 +430,21 @@ run_cmd
     throwError "accepted a reversed signed limit"
 
 run_cmd
+  let src ← Vive.Compiler.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "read")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "read" src (profile := some true))
+  let unit := a.product.unit
+  let read := Native.ViewC.Group.readGroup a.graph "read" a.header.wrapper.target
+  let _ ← IO.ofExcept (read unit)
+  -- The second arm has no tag test. Its ordered payload is available
+  -- only when the first test refused the other arm.
+  for (old,new) in [(".tag == 0",".tag == 1"),(".f0; ",".f1; ")] do
+    if (read {unit with definitions := unit.definitions.map (·.replace old new)}).isOk then
+      throwError "accepted a different arm or payload at {old}"
+  let declarations := unit.declarations.map (·.replace "uint64_t f1;" "uint8_t f1;")
+  if (read {unit with declarations}).isOk then throwError "accepted a narrow payload field"
+
+run_cmd
   let source ← Vive.Compiler.load "../../core/std/json.vive"
   let name := "json_quoted_len"
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)

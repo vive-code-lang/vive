@@ -21,6 +21,7 @@ def viewOf (d : Descriptor) : ByteView :=
 
 def logical : C.Views.Value → Reference.Value
   | .word x | .loan _ x => .word x
+  | .aggregate xs => .record (xs.map fieldValue)
   | .view d => .byteView (viewOf d)
 
 def Caller.logical (h : Caller) (n : Nat) : Slots :=

@@ -11,9 +11,25 @@ namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Interleaving
 open C.Views (Vars)
 
+def fieldValue : C.Views.Field → Reference.Value
+  | .word n => .word n
+  | .fields xs => .record (xs.map fieldValue)
+
+private theorem dropField (x : C.Views.Field) (m : Reference.Memory) : Reference.release (fieldValue x) m = m := by
+  induction x using C.Views.Field.rec
+      (motive_2 := fun xs => (xs.map fieldValue).foldr (fun v t => Reference.release v t) m = m)
+  case word => simp [fieldValue,Reference.release]
+  case fields _ ih => simpa [fieldValue,Reference.release] using ih
+  case nil => rfl
+  case cons _ _ head rest => simp [rest,head]
+
+def Descriptors (vars : Vars) (s : Reference.Slots) :=
+  ∀ {p i xs}, C.Views.view? vars p = some i → s[i]? ≠ some (some (.record xs))
+
 inductive Holds (m : Reference.Memory) : Reference.Value → C.Views.Value → Prop where
   | octet : Holds m (.octet n) (.word n.toUInt64)
   | fp : Holds m (.fp p bits) (.word bits.toNat.toUInt64)
+  | aggregate : Holds m (.record (xs.map fieldValue)) (.aggregate xs)
   | loan : Holds m (.reference (.word x)) (.loan home x)
   | word : Holds m (.word x) (.word x)
   | view (encoded : Encodes d v) (backed : Backed m v) : Holds m (.byteView v) (.view d)
@@ -110,13 +126,15 @@ theorem view (h : Storage n m s c homes) (read : readByteView s i = .ok v) :
   cases eq with
   | view enc backed => exact ⟨_,by simp [C.Views.readView,c],enc,backed⟩
 
-theorem length {len : Nat} (h : Storage n m s c homes) (read : readLength s i = .ok len) :
+theorem length {len : Nat} (h : Storage n m s c homes) (read : readLength s i = .ok len)
+    (shape : ∀ xs, s[i]? ≠ some (some (.record xs))) :
     ∃ d, C.Views.readView c i = some d ∧ d.len = len.toUInt64 := by
   obtain ⟨value,live,e⟩ := Result.bind_ok read
   obtain ⟨_,c,eq⟩ := h.paired (Workers.live_cell live) (by intro w eq; subst value; contradiction)
   cases eq with
   | word => contradiction
   | fp | octet => contradiction
+  | aggregate => exact (shape _ (Workers.live_cell live)).elim
   | loan => contradiction
   | @view d v enc backed =>
     cases e
@@ -126,7 +144,9 @@ theorem release (h : Storage n m s c homes) (live : liveAt s i = .ok v) : Refere
   by_cases word_ : ∃ x, v = .word x
   · obtain ⟨_,rfl⟩ := word_; rw [Reference.release]
   obtain ⟨_,_,eq⟩ := h.paired (Workers.live_cell live) fun x eq => (word_ ⟨x,eq⟩).elim
-  cases eq <;> simp [Reference.release]
+  cases eq <;> try {simp [Reference.release]}
+  rename_i xs _
+  simpa only [fieldValue] using dropField (.fields xs) m
 
 theorem clear (h : Storage n m s c homes) (i) : Storage n m (s.set! i none) c homes := by
   refine ⟨by simpa using h.width,h.size,?_⟩
@@ -146,6 +166,7 @@ theorem inherit (h : Storage n m s c homes) : Storage n m s (C.Views.inherit c) 
   cases align with
   | octet => exact .octet
   | fp => exact .fp
+  | aggregate => exact .aggregate
   | loan => exact .loan
   | word => exact .word
   | view enc back => exact .view enc back
@@ -170,6 +191,7 @@ theorem after (h : Storage n m s c homes) (edit : Confined range m m') : Storage
   cases cell with
   | octet => exact .octet
   | fp => exact .fp
+  | aggregate => exact .aggregate
   | loan => exact .loan
   | word => exact .word
   | view enc bound => exact .view enc (bound.imp_right edit.valid)

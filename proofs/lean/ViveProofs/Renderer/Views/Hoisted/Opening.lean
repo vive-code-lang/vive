@@ -21,7 +21,7 @@ theorem set (ready : ViewC.Hoisted.Ready f pc o) (fetch : f.worker.fetch loc = s
   obtain ⟨k,run_⟩ := Renderer.Views.Preheader.computed typed cur guard
   obtain ⟨retains,flag⟩ := written cur.storage.physical o.slot k.isSome
   have edge : o.target ∈ (C.Views.Block.mark o).targets := .head _
-  refine ⟨_,by simp [C.Views.Hoisted.Set.run,run_],Iteration.updated cur width retains here within (cur.retain fetch edge rfl) cur.typed cur.history
+  refine ⟨_,by simp [C.Views.Hoisted.Set.run,run_],Iteration.updated cur width retains here within (cur.retain fetch edge rfl) cur.trace
     (Loans.stay fetch edge cur.pins)
     (.mark fetch (Running.set fetch cur.live cur.frameWidth flag ?_))⟩
   intro on r eq

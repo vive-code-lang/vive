@@ -16,6 +16,9 @@ variable {b : Block}
 
 theorem stable (upd : C.Views.Update vars s b t) : Stable vars b s t := by
   cases upd with
+  | compound bound =>
+    intro i no
+    exact (bound i).resolve_right fun h => no (List.contains_iff_mem.mpr h.1)
   | same => exact stay _ _ _
   | word loc ran =>
     apply stablePut _ ran
