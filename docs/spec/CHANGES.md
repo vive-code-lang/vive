@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 509 / contract 521 — Shared type parameters and inclusive window grants
+
+Under VC-001 and VC-012, a shared signature or place must declare the type parameters it uses. For example, after `pub signature Item<T>(x:T)`, a procedure can consume the role with `fn copy<T:integer>(..Item):T => x`. With no parameter, `signature Item(x:T)` refers to the type visible at the declaration. An unknown type is an error even in an unused role.
+
+In shared place and mode declarations, use `places<T> item:T`, `places<T>: T` or `signature<T> edit: dst:T` when each consumer supplies `T`. Give a fragment an explicit syntax argument if it needs a type from its caller. In [draft migration](../migration.md), inspect added parameters, syntax arguments and aliases.
+
+For VC-005, shared readers can overlap and each keeps its declared endpoints. In `head mid tail := data[..=a], data[a..b], edit data[b..]`, both readers include `a`. The tuple requires `a < b ≤ data.len`. Earlier drafts could shorten the first reader and permit a write at `a` when `a == b`. Review code and outputs that used an inclusive reader with an adjacent writer.
+
+When a caller gives two columns the same name or reuses a name in a selector, review each affected default in the package API. The review follows both the supplied name and its components through the selected helper.
+
+For Lean clients, `SavedSlots.Plan` is now a set. Use `closure_exact` and `Scratch.analyze_exact` with `FromSave`. Use `Reachable.Path` and `visit_exact` for import and bit-demand reachability.
+
 ## Draft 508 / contract 520 — Callable names and window selection
 
 Under VC-001 and VC-012, a visible type reserves its name in its file. A procedure, interface or local closure needs a different name, even if one declaration is private. A closure cannot take the name of an enclosing type parameter. Rename the callable and its uses, or choose a different import alias. An inline `dynamic` declaration supplies its own receiver type. A `bytefields` layout may still share a procedure name.
@@ -11426,3 +11438,5 @@ Interface review at `e15b08f8d917cb369f58eed62196101e7ea7def6`: Reviewed public 
 Interface review at `e266645499f7f81e0e78c1887a524370274ad351`: Reviewed public layouts and lexical column bindings, library fragment migration, shared slice writes, selector lookup and source observations.
 
 Interface review at `31f07ae75b96239b0ca1240bb34f9f6c7539f2c6`: Reviewed callable reservations against file and import scopes, private draft aliases, ordered and shared window selections and native owner grants. Reviewed nested C records, scalar reads through unreachable calls, counted repeats, checked projection, hash and countdown readers against independent worker and export cases.
+
+Interface review at `e6294a29eb0510a92411b4a9419f8746b2bcdb1f`: Reviewed lexical type parameters and syntax arguments across SDK and draft clients, overlapping readers and inclusive tuple preflight, catalog defaults, typed worker linkage and finite reachability. Rechecked concrete task and ordered readers, temporary owners, transfers, immutable slices and the selected scalar evidence. Saved Core window calls remain under separate repair.

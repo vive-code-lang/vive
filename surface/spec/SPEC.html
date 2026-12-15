@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.508 / contract 520<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/31f07ae75b96239b0ca1240bb34f9f6c7539f2c6">31f07ae</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.509 / contract 521<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/e6294a29eb0510a92411b4a9419f8746b2bcdb1f">e6294a2</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -652,6 +652,13 @@ later row can bind the complete name.
 A single default such as <code>word({book}::{item})</code> can use a lexical
 catalog with a selected label, or a selected catalog with a lexical
 label. The review includes the prices for those combinations.
+A caller can give two columns the same name or supply a name
+that occurs in a later selector. With <code>First</code> supplied for <code>T</code>,
+<code>static for T in [Left]</code> can make <code>Ink_{First}</code> select <code>Ink_Left</code>.
+A selector can also retain a supplied name while a later helper
+reads its rebound value. The review follows both columns when a
+default uses the selected catalog and label together. The same
+rule applies to the parts of a type in <code>sizeof&lt;{a}_{b}&gt;()</code>.
 The report can include choices that no single call uses together.
 A caller’s column can fill a member or a hole after a literal prefix
 even when an inner statement row binds the same input. For example,
@@ -1005,14 +1012,17 @@ declares one parameter. <code>&lt;T,T&gt;</code> repeats the name and is invalid
 <a href="../../proofs/lean/ViveProofs/Parser/Headers/Procedure.lean">Binder proof</a>
 A <code>%Frame</code> or <code>@grant</code> still requires the frame or grant at the implementation.
 Core callers use the resulting physical signature directly.</p>
-<p>An unbound type in a shared signature or place names a type parameter
-of the consuming declaration. For example, <code>pub signature Item(x:T)</code>
-works in <code>fn copy&lt;T:integer&gt;(..Item):T =&gt; x</code>. A client alias named
-<code>T</code> cannot supply that parameter. Unused places require no binding.
-A qualified type such as <code>q.Index</code> must resolve where the signature
-is declared, including on either exit and inside <code>q.Index[]</code>. This
-also applies to unused input groups and private signatures.</p>
-<p>If <code>T</code> is already a declared type, the shared role keeps that type
+<p>Declare a shared type parameter where its type is written.
+For example, after <code>pub signature Item&lt;T&gt;(x:T)</code>,
+<code>fn copy&lt;T:integer&gt;(..Item):T =&gt; x</code> binds the input to the procedure’s
+<code>T</code>. Adding a type named <code>T</code> in either file leaves the input unchanged.
+Use <code>places&lt;T&gt; item:T</code> for a named place, <code>places&lt;T&gt;: T</code> for a
+default type, or <code>signature&lt;T&gt; edit: dst:T</code> for a shared input mode.
+Those declarations supply types to consumers with matching parameters.
+Each other type name must resolve in its defining scope, even in unused
+roles. This covers qualified types such as <code>q.Index</code>, both exits and
+elements such as <code>q.Index[]</code>.</p>
+<p>Without a parameter, <code>T</code> selects a declared type. A shared role keeps it
 in the defining file as well as its importers. With <code>type T = u16</code>
 and <code>signature Args(x:T)</code>, <code>fn f&lt;T&gt;(..Args, y:T)</code> takes a <code>u16</code>
 and a value of the procedure’s type parameter. A whole signature
@@ -1031,12 +1041,16 @@ declared pixels even inside a procedure with a type parameter named <code>Pixel<
 In a host path such as <code>table.rows[i].value</code>, each intermediate record keeps
 its declared host type and the accessor belongs to that record.
 These rules also apply when a closure borrows a private signature
-inside an imported family. The enclosing procedure can supply a
-type parameter left free in that signature.
+inside an imported family. When a closure or an interface method borrows
+a generic signature, the enclosing declaration must supply every type
+parameter and bound. An interface supplies <code>Self</code> and its associated
+types. For example, a method can borrow
+<code>signature Read&lt;Self&gt;(self:&amp;Self) -&gt; value:word</code>.
 <a href="../../proofs/lean/ViveProofs/Parser/Headers/Signature.lean">Binding rules</a></p>
 <p>Each slot type and loan root must be well formed at the declaration,
 including annotations in the <code>ok(...)</code> and <code>err(...)</code> masks.
-Only a nonempty input group with no following clause can be spliced.
+Only a nonempty input group with no following clause or parameter
+bounds can be spliced. Declare any bounds on the consuming procedure.
 Write <code>..q.Read</code> to splice its inputs or <code>..left:q.Read</code> to prefix their
 names with <code>left.</code>. The import qualifier names the provider. Lenders
 refer to the resulting input paths.
@@ -1045,9 +1059,8 @@ with the same name can be selected or re-exported together. Each use picks
 the appropriate definition. Source and archive consumers reuse the same
 resolved contract. <a href="../SYNTAX.md#share-a-signature-across-procedures">Examples</a></p>
 <p>To reuse a whole signature, write <code>fn echo:Echo =&gt; x</code> after
-<code>signature Echo&lt;T&gt;(x:T):T</code>. The type parameter can instead belong to
-the function. Then write <code>signature Echo(x:T):T</code> and
-<code>fn echo&lt;T&gt;:Echo =&gt; x</code>. Declare it once. A <code>cold</code> hint on either
+<code>signature Echo&lt;T&gt;(x:T):T</code>. The procedure inherits the parameter
+and any bounds. A <code>cold</code> hint on either
 declaration applies to the procedure. Importers see each public
 procedure’s expanded contract.</p>
 <p>A named signature supplies its parenthesized inputs. If it leaves an
@@ -2746,7 +2759,9 @@ name to the lexical scope of the defining file or its callers.</p>
 supplies the type of an unannotated final field group on the header or
 an indented line. For example, with <code>places: word</code>, <code>record Span tag:u8
 base count</code> expands as <code>record Span tag:u8 base count:word</code>. An explicit
-annotation supplies the type of its whole group. Named defaults in
+annotation supplies the type of its whole group. To share a generic
+field type, write <code>places&lt;T&gt;: T</code> before <code>record Pair&lt;T&gt; left right</code>.
+Named defaults in
 <code>signature:</code> and <code>places name:T</code> apply to procedures only.</p>
 <p>A record, resource, host type, variant, packed layout or type alias can
 quote its name. For example, <code>record `slot-box`&lt;T&gt; value:T</code> declares the type
@@ -3736,9 +3751,9 @@ when the type operand of a logical call contains spaces. To select a client’s 
 it as an argument. Shared interface inputs, member signatures, receivers
 and associated types in <code>impl</code> or <code>dynamic</code> follow the same rule.</p>
 <p>A type parameter, including an interface’s <code>Self</code>, shadows named types
-in the scope that supplied the parameter name. A free type in a
-template can name a parameter of the consuming declaration. It cannot
-select a client’s nominal type by spelling alone. For example, a
+in the scope that supplied the parameter name. A literal from another
+scope must resolve there. Pass a type argument to a template to use
+the caller’s parameter in that scope. For example, a
 fragment’s private <code>Tag = u8</code> keeps its width inside a caller with
 <code>&lt;Tag:integer&gt;</code>. Passing the caller’s <code>Tag</code> as <code>Shape</code> selects the
 parameter. In a family, <code>&lt;{Bound}:integer&gt;</code> uses the supplied name as
@@ -6788,8 +6803,14 @@ evaluation. When splitting at successive cuts, the grants start with the
 last range in address order. Readers that start at the same cut
 can occupy different argument positions and have different lengths.
 For example, <code>count(data[a..b], edit data[b..], data[a,n])?</code> requires
-<code>n ≤ b - a</code>. Each range must fit its remaining prefix before the
-callee or any worker starts.</p>
+<code>n ≤ b - a</code>. Leading readers at different offsets can share an
+endpoint. For example, <code>count(edit data[b..], data[a..b], data[..b])?</code>
+requires <code>a ≤ b ≤ data.len</code>. A cut of the form <code>data[b..b]</code> leaves
+both adjacent ranges available. All leading readers must fit
+within the prefix ending at the first writer. The tuple
+<code>head mid tail := data[..=a], data[a..b], edit data[b..]</code>
+requires <code>a &lt; b ≤ data.len</code>. The readers both include element <code>a</code>.
+Each range must fit its prefix before the callee or any worker starts.</p>
 <p>A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
 length counts elements. Two disjoint byte inputs may each lend a
@@ -7477,7 +7498,7 @@ pub fn norm3(a b c:word):word !{spawn}
 <p>An indexed array field can supply the same partition. For <code>rows[i].data</code> of type <code>u8[8]</code>, cuts count octets even if a worker interprets its window as <code>bytes&lt;u16be&gt;</code>. With <code>type Cell = bytes&lt;u16be&gt;</code>, a cut on <code>rows[i].data.Cell</code> counts two-byte cells. Over a writable byte view, <code>data.Cell[..n]</code> and <code>edit data.u16be[n..]</code> share the same layout and split at cell <code>n</code>. The layout name is resolved where the operand was written. If any window needs an edit, the workers share the <a href="#lending-bytes-to-a-call">first selection</a>.</p>
 <p>In the <a href="../../core/tests/integration/source_forms/logical_calls/windows.py">nested example</a>, passing <code>grid[i].rows[j].left</code> and <code>grid[i].rows[j].right</code> to separate workers acts like opening <code>grid[i].rows</code> once and selecting the fields from that array. An intervening edit to <code>i</code> leaves this array fixed. An edit to <code>j</code> changes the index for the first cut of <code>right</code>. Later cuts of <code>left</code> keep its original index. If one worker combines that cut with a new sibling field of the same row and edits either one, the sibling uses the held index. Fields already opened in separate jobs keep their respective selections. If they hold different indices, the new sibling uses the index of the first such field in the worker’s declared input order. Use a different subscript name, as in <code>grid[i].rows[k].middle</code>, to select that field independently.</p>
 <p>All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. Editing the cut forces the next window to read its new value. Empty windows are valid.</p>
-<p>Shared readers can overlap. Several workers can read the same prefix. Readers starting at the same cut can have different lengths up to the next cut or the end of the view. Other workers can launch between these readers. The <a href="../tests/concurrency/scopes/readers.vive">packed reader example</a> launches two pairs of readers and edits the remaining cells in the foreground.</p>
+<p>Shared readers can overlap. Several workers can read the same prefix. Readers starting at one cut can have different lengths. When a writer follows, leading readers fit before its cut. Later readers fit before the next cut or the end of the view. Other workers can launch between these readers. The <a href="../tests/concurrency/scopes/readers.vive">packed reader example</a> launches two pairs of readers and edits the remaining cells in the foreground.</p>
 <p>For a six-byte view with cuts 1 and 3, the <a href="../tests/concurrency/scopes/partition.vive">three workers</a> paint one, two and three bytes. Denying the third launch still leaves the first three bytes painted. Reversing the launch order changes which bytes have been written. A reversed interval refuses before any worker starts. <a href="../tests/component/test_scoped_tasks.py">Launch and partial-write tests</a></p>
 <h4 id="evidence-for-earlier-task-profiles">Evidence for earlier task profiles</h4>
 <p>The <a href="../tests/concurrency/scalar-pair/README.md">scalar pair</a>, <a href="../tests/concurrency/scalar-pair/ORDERED.md">ordered holdout</a> and <a href="../tests/concurrency/scalar-pair/QUALIFIED.json">qualification</a> cover the two-worker profile, including a Linux <code>EAGAIN</code> launch refusal. Separate fixtures cover <a href="../tests/concurrency/joined-propagation/QUALIFIED.json">joined propagation</a>, <a href="../tests/concurrency/result-workers/QUALIFIED.json">Result workers</a>, <a href="../tests/concurrency/result-workers/STATUS.md#mixed-width-workers">mixed widths</a>, <a href="../tests/concurrency/disjoint-byte-workers/QUALIFIED.md">two mutable windows</a> and <a href="../tests/concurrency/disjoint-byte-modules/QUALIFIED.md">imported workers</a>. Each receipt identifies its own inputs and observations. <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#tasks-observations-and-results">Original counts and revision history</a></p>
@@ -9384,5 +9405,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 31f07ae75b96239b0ca1240bb34f9f6c7539f2c6 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: e6294a29eb0510a92411b4a9419f8746b2bcdb1f -->
 </body></html>
