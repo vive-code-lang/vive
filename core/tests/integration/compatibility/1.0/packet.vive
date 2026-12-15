@@ -14,3 +14,11 @@ pub fn copy_packet(src:bytes, edit dst:mutbytes, cursor:word):word
   for i in ..payload.len
     dst[i] = payload[i]
   return pos
+
+fn advance(edit dst:mutbytes):word
+  dst[0] += 1
+  return dst[0]
+
+pub fn edit_packet(edit dst:mutbytes, order:word):word
+  dst.u16(order)[dst[0]] ^= advance(edit dst)?
+  return dst.BE16[1]

@@ -76,6 +76,11 @@ python3 scripts/specs.py --client source-1.0 --fixture source-1.0-drop-owner sou
 
 The [packet reader](../../core/tests/integration/compatibility/1.0/packet.vive) starts one byte into the source. A short payload leaves the destination intact. A short destination retains the bytes written before refusal. The [quote](../../core/tests/integration/compatibility/1.0/quote.vive) reads the first argument before the second edits it and distinguishes a default fee from a fee supplied by a record. The [ticket](../../core/tests/integration/compatibility/1.0/ticket.vive) returns a taken resource on each exit. Reference and generated C must agree with the original expectations. The two rejection cases protect a linear obligation and a loan origin.
 
+`edit_packet` uses the cursor in byte zero to select a 16-bit cell. Its
+right-hand side advances the cursor. The update still reaches the original
+cell in either byte order, and the caller reads back a big-endian word.
+If the cell is incomplete, the read fails before the cursor advances.
+
 The [partition caller](../../core/tests/integration/compatibility/1.0/partition.vive)
 lends the two sides of a byte window to parallel workers as `mutview<u8>`.
 After launch, each nonempty side keeps its mark even when either worker

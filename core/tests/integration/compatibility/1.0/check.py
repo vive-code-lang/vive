@@ -17,6 +17,10 @@ def check_regions(work):
     # Start at byte 1 to distinguish byte offsets from field ordinals.
     packet = b"\x99\0\x03abc"
     frames = [
+        # Mask 2 flips the low byte of cell 1 from '-' to '/'.
+        Frame("edit_packet", (), b"\x01---", (0,), True, b"\x02-/-", 0x2F2D),
+        Frame("edit_packet", (), b"\x01---", (1,), True, b"\x02--/", 0x2D2F),
+        Frame("edit_packet", (), b"\x01--", (0,), False, b"\x01--"),
         Frame("copy_packet", (packet,), b"----", (1,), True, b"abc-", 6),
         Frame("copy_packet", (packet,), b"--", (1,), False, b"ab"),
         Frame("copy_packet", (packet[:-1],), b"----", (1,), False, b"----"),
