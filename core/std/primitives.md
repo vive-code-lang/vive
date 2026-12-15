@@ -1013,7 +1013,10 @@ parameter. For paired operations, `columns` is a positive number of pairs
 per row. The join fills complete destination rows and advances both source
 views by `pitch` bytes per row. The split consumes complete source rows
 and fills exactly twice their byte length.
-[Portable layouts](bfloat16_rows_api.vive), [native provider](native/bfloat16_rows.vive)
+The [portable](bfloat16_rows.vive) and [native](native/bfloat16_rows.vive)
+providers instantiate [`BfloatLayouts`](bfloat16_rows_api.vive).
+The family checks the byte lengths before passing a whole word buffer
+to its private conversion fragments.
 
 For example, two planes can have padding after each source row.
 Store the number of columns and the distance between row starts in
