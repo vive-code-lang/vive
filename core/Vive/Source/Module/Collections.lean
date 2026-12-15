@@ -8,13 +8,13 @@ namespace Vive.Source
 
 /-- Collect named rows before generating declarations. Only visible rows
     from declaration sections contribute to the catalog. -/
-def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (names : Symbols)
+def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (names : FileExports)
     (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.Codes := {}) : Surface.Frame.Codes :=
-  let qualify := fun n => names.getD n n
+  let qualify := fun n => names.codes.getD n n
   rows.foldl (init := ({} : Surface.Frame.Codes)) fun state r => Id.run do
     if staticTable r.slice && !tableProjection r.slice then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.bodyEnd r.slice.str r.after).byte⟩
-      let .ok d := Surface.Frame.LiteralTable.read file text r.number qualify | return state
+      let .ok d := Surface.Frame.LiteralTable.read file text r.number (fun n => names.tables.getD n n) | return state
       return state.includeTable (expansion.elim d (locateDeclaration · d))
     let words := catalogWords r.slice
     let head := (nominalHeader words).2
@@ -31,7 +31,7 @@ def codeHeaders (file : String) (rows : Array Rows.HeaderRow) (names : Symbols)
     let d := {raw with header,body := Surface.Frame.CodeColumns.expandMembers body}
     let .ok d := Surface.Frame.FamilyColumns.read scope (expansion.elim #[] (·.sites)) r.toRow stop d | return state
     let d := expansion.elim d (locateDeclaration · d)
-    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state d names | return state
+    let .ok (updated,_) := Surface.Frame.CodeColumns.declare state d names.codes | return state
     return updated
 
 /-- Only lexical selections enter source lookup. Column cells use their
@@ -51,12 +51,10 @@ def FileNames.catalog (ns : FileNames) (index : Thunk Surface.Frame.Codes) (impo
    inheritedRows? := rows, provider? := fun id => index.get.group? id,
    providerRows? := fun id => index.get.namedRows? id}
 
-def FileNames.catalogNames (ns : FileNames) := FileExports.overlay ns.codes ns.tables
-
 def readCatalog (file : String) (rows : LocalNames.Catalog) (ns : FileNames)
     (expansion : Option Surface.Frame.Expansion := none) (scope : Surface.Frame.Codes := {}) : Surface.Frame.Codes :=
   if ns.own.codes.isEmpty && ns.own.tables.isEmpty then {} else
-  let names := ns.catalogNames
+  let names := ns.toFileExports
   (codeHeaders file rows.public_ names expansion scope).includeDirect (codeHeaders file rows.private_ names expansion scope)
 
 /-- Keep the authored text and the imported rows that produced its

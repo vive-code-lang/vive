@@ -1,0 +1,15 @@
+codes Book columns cost:bytes
+  Hit "xyz"
+family Prices name label
+  table {name}
+    columns {label}:u16 cost_number:u8
+    2 7
+  end
+instantiate Prices Book cost
+instantiate Prices Other fee
+fn main():word
+  total := 0
+  static for key in [cost cost_number]
+    total = total *% 10 +% Book_{key}[0]
+  guard Other_fee[0] == 2
+  return 1000 *% total +% 100 *% Book_cost[0] +% 10 *% Book.cost[0].len +% Book::Hit.cost.len

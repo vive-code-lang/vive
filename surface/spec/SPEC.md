@@ -3900,10 +3900,7 @@ parameter or row has the same spelling. In `root.{field}`, the enclosing
 scope supplies the namespace and catalog. A selected catalog retains
 its name and scope in length, member, `nameof` and `maskof` queries.
 A quoted root retains the declaration’s scope even when the caller
-supplies the same name. In value expressions a visible place takes
-precedence for lengths and indexed fields. A caller place outside the
-fragment’s scope cannot hide a catalog in arithmetic or comparisons.
-A static `nameof` accepts a qualified path from a row.
+supplies the same name. A static `nameof` accepts a qualified path from a row.
 Quoting also works in `match i as Rate`. In that match,
 the arm label `` `unit-cost` `` selects 1. A qualifier such as
 `` prices.`rate-kind` `` keeps the lookup in the imported family.
@@ -4167,7 +4164,9 @@ Imports and archives expose the resolved schema.
 Index a numeric column with `table::label[i]`. The table name and
 column label remain separate identifiers. For example, `A_B::x[i]`
 and `A::B_x[i]` select different columns. Neither creates a source
-binding named `A_B_x`.
+binding named `A_B_x`. In one file, a code family and a numeric table
+can share a name if their column labels are distinct. Each declaration
+has its own visibility.
 
 A floating column uses `f32` or `f64`. Each cell in a code family or
 numeric table accepts a decimal such as `16`, `-0.0` or `1e3`, or

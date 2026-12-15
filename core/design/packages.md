@@ -1295,7 +1295,9 @@ Read a numeric or byte column with `Family::column[i]`. This selects
 the declared column even beside a local `Family`. Use `Family.column[i]`
 for an indexed field of that local. `A_B::cost[i]`, `A::B_cost[i]`
 and `A_B_cost[i]` can read three distinct declarations. An out-of-range
-index refuses. Private numeric workers cannot serve as host entries.
+index refuses. A code family and a numeric table in one file may share
+a name if their column labels are distinct. Mark either or both `pub`.
+Private numeric workers cannot serve as host entries.
 Both `word` and `u64` store all 64 bits.
 
 Declare a floating column as `f32` or `f64`. Write a decimal such

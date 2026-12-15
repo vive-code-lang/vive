@@ -779,6 +779,9 @@ pub fn caller(i:word):word
         assert observe(fn, 1)[0] == 422
         assert not fn(2, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed()
+        self.source.write_text('codes Book columns cost:bytes\n  Hit "xyz"\n'
+                               'table Book\n  columns cost:u16\n  2\n')
+        self.assert_rejected([VIVE, "check", self.source], "duplicate column 'Book::cost'")
 
     def test_indexed_columns(self):
         (self.work / "books.vive").write_text(r"""pub codes DeviceBook columns code_text:bytes u8:u8 code_cost:u8 bits:u8=4

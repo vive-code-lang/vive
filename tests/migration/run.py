@@ -19,6 +19,7 @@ import scopes
 
 OUTCOMES = {
     "catalog_places": 249212,
+    "column_names": 27233,
     "bindings": 524,
     "bit_writes": 35,
     "borrowed_views": 446,

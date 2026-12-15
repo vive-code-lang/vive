@@ -24,7 +24,7 @@ def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : 
     ((scopes[file]?.map (·.nominals)) <|> (archived[file]?.map (·.nominals))).getD {}
   let books := fun file => (archived[file]?).elim (codes file) (codes file).inDefinition
   let base : HeaderScopes := fun file =>
-    {types := types file,catalogNames := (scopes.getD file {}).catalogNames,
+    {types := types file,catalogNames := (scopes.getD file {}).toFileExports,
      providers := names,books,issued := issued.getD file {}}
   let mut providers : Array InputGroups.Provider := #[]
   let mut available : FamilyMap := {}

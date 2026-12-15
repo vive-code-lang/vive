@@ -676,7 +676,7 @@ def _field_end(tokens, i, spelling, bindings):
     return None if spelling else i
 
 
-def _schema(tokens, i, fields, literal, bindings):
+def _schema(tokens, i, fields, literal, bindings, renamed):
     """Match selected fields to authored names, types and constants."""
     marker = i - 1
     names = []
@@ -686,7 +686,8 @@ def _schema(tokens, i, fields, literal, bindings):
         if end is None:
             return
         label = tokens[i] if end == i + 1 and bindings.get(tokens[i].text) == name else None
-        pos = (tokens[end - 1].end, label) if field == name else None
+        rename = renamed.get(name, "")
+        pos = (tokens[end - 1].end, label, rename, field == name) if field == name or rename else None
         names.append((pos, typed[len(name):]))
         rest = field[len(name):] + ("=" + value if value is not None else "")
         i = _field_end(tokens, end, rest, bindings)
@@ -697,7 +698,7 @@ def _schema(tokens, i, fields, literal, bindings):
         start = marker
         while start and tokens[start - 1].line == tokens[marker].line:
             start -= 1
-        return (((tokens[marker].start, None), "\n" + " " * (tokens[start].column + 1)),)
+        return (((tokens[marker].start, None, "", True), "\n" + " " * (tokens[start].column + 1)),)
     return tuple(reversed(names))
 
 
@@ -710,11 +711,16 @@ def _annotate(src, line, rows):
     for column in zip(*(schema for _, schema in rows)):
         pos = column[0][0]
         following, suffixes = suffixes, tuple(suffix for _, suffix in column)
-        if pos is None or suffixes == following:
+        if pos is None:
             continue
-        end, label = pos
-        if label:
+        end, label, rename, inferred = pos
+        annotate = inferred and suffixes != following
+        if label and (rename or annotate):
             src.replace(label.start, end, "{" + label.text + "}")
+        if rename:
+            src.replace(end, end, rename, order=-1)
+        if not annotate:
+            continue
         if len(set(suffixes)) > 1:
             src.column_types[end] = {(*site, suffix[1:]) for (site, _), suffix in zip(rows, suffixes)}
         else:
@@ -726,14 +732,47 @@ def _annotate(src, line, rows):
             src.replace(start, end, suffix)
 
 
-def _schemas(src):
+def disambiguate(sources):
+    """A draft byte column and numeric worker can share both owner and label."""
+    tables, used, byte_fields = {}, set(), set()
+    for src in sources.values():
+        file = str(src.path)
+        tables.update(((file, row), (file, owner)) for row, owner in src.bindings["numericSites"])
+        for worker, (owner, byte) in src.column_scopes[1]:
+            if worker != owner:
+                field = ((file, owner), worker[len(owner) + 1:])
+                used.add(field)
+                if byte:
+                    byte_fields.add(field)
+    renames = defaultdict(dict)
+    for src in sources.values():
+        # A single authored label can create several tables. Keep their
+        # spellings consistent when one of the expansions needs a new name.
+        labels = defaultdict(set)
+        for start, (site, (_, fields)) in src.trace("column_schemas"):
+            if provider := tables.get(site):
+                for j, ((name, _), _) in enumerate(fields):
+                    labels[start, j].add((provider, name.partition(":")[0]))
+        for fields in labels.values():
+            if fields.isdisjoint(byte_fields):
+                continue
+            suffix = "_number"
+            while any((owner, name + suffix) in used for owner, name in fields):
+                suffix += "_"
+            for owner, name in fields:
+                renames[owner][name] = suffix
+                used.add((owner, name + suffix))
+    return {site: renames[owner] for site, owner in tables.items() if owner in renames}, renames
+
+
+def _schemas(src, sites):
     # One template row can expand in files with different lexical selections.
     uses = {}
     for start, (site, (selected, fields)) in src.trace("column_schemas"):
         line = src.position(start)[0]
         literal = line in src.code_blocks and all(":" not in ty for _, ty in fields)
         uses.setdefault(line, []).append((site, selected, literal, fields))
-    uses = {line: group for line, group in uses.items() if any(s or lit for _, s, lit, _ in group)}
+    uses = {line: group for line, group in uses.items() if any(s or lit or site in sites for site, s, lit, _ in group)}
     if not uses:
         return
     starts = {}
@@ -745,7 +784,8 @@ def _schemas(src):
         for site, _, literal, fields in group:
             file, row = site
             bindings = src.origins[file][row - 1][4] if src.origins.get(file) else {}
-            found = {_schema(src.tokens, i, fields, literal, bindings) for i in starts.get(line, ())} - {None}
+            found = {_schema(src.tokens, i, fields, literal, bindings, sites.get(site, {}))
+                     for i in starts.get(line, ())} - {None}
             if len(found) != 1:
                 src.review(src.offset(line), "Write the selected column names and types directly on this schema")
                 break
@@ -777,12 +817,13 @@ class _Index(NamedTuple):
     root: str
     owner: str
     flat: str
+    suffix: str = ""
 
     def spelling(self, owner):
-        return owner if self.worker == owner else owner + "::" + self.worker[len(owner) + 1:]
+        return owner if self.worker == owner else owner + "::" + self.worker[len(owner) + 1:] + self.suffix
 
 
-def _choose_selector(src, match, i, uses):
+def _choose_selector(src, match, i, uses, pattern=None):
     # A row binding can denote a local place in one row and a table in another.
     bound = re.compile(r"\{(\w+)\}")
     loops = [f for f in src.column_inputs if f["first"] <= i < f["stop"]]
@@ -801,7 +842,8 @@ def _choose_selector(src, match, i, uses):
             env = dict(zip(form["fields"], row))
             for key, value in aliases:
                 env[key] = env.get(value.strip("{}"), value)
-            result.append(substitute(names.get(term, term), env))
+            key = substitute(pattern, env) if pattern else term
+            result.append(substitute(names.get(key, term), env))
         return result
 
     uses = [(site, name, substitute(value, src.origins[site[0]][site[1]-1][4]))
@@ -810,7 +852,10 @@ def _choose_selector(src, match, i, uses):
     uniform = len(names) == len({(name, value) for _, name, value in uses})
     if uniform and any(key.strip("{}") == src.tokens[i].text for f in loops for key in f["fields"]):
         _bind(src, {i: names}, "selector", set(), project)
-        src.replace(match.end(1), match.end(), "")
+        if pattern:
+            src.replace(match.start(), match.start(3), "")
+        else:
+            src.replace(match.end(1), match.end(), "")
     elif len(values := set(names.values())) == 1 and uniform:
         src.replace(*match.span(), values.pop())
     else:
@@ -819,8 +864,13 @@ def _choose_selector(src, match, i, uses):
         src.bound_names[match.span()] = [("selected_operand", calls)]
 
 
-def rewrite(src):
-    _schemas(src)
+def rewrite(src, sites, renames):
+    _schemas(src, sites)
+
+    def number(worker, owner):
+        provider = src.bindings["syntax"].get(owner, (str(src.path), owner))
+        return renames.get(tuple(provider), {}).get(worker[len(owner) + 1:], "")
+
     owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
     reads, indexes, places = defaultdict(set), defaultdict(set), defaultdict(set)
     used = set(src.bindings["used"])
@@ -833,7 +883,8 @@ def rewrite(src):
                      if at == site and worker.startswith(name + "_")}
             for root in roots or {owner}:
                 group = root if byte else owner
-                indexes[pos].add(_Index(site, worker, root, group, owner))
+                suffix = "" if byte else number(worker, owner)
+                indexes[pos].add(_Index(site, worker, root, group, owner, suffix))
                 used.add(group)
     for pos, data in src.trace("selected_member_shadows"):
         if pos in reads or pos in indexes:
@@ -850,7 +901,8 @@ def rewrite(src):
         if at and t.start > at and tokens[i+1].text == "." and i+3 < len(tokens) and tokens[i+3].text == "[":
             worker = t.text + "_" + tokens[i+2].text
             if owners.get((worker, False)) == t.text and t.text not in src.text[src.offset(t.line):at]:
-                indexes[t.start].add(_Index((str(src.path), t.line), worker, t.text, t.text, t.text))
+                indexes[t.start].add(_Index((str(src.path), t.line), worker, t.text, t.text,
+                                           t.text, number(worker, t.text)))
 
     cells = {}
     for pos in sorted(extra | reads.keys() | indexes.keys()):
@@ -863,10 +915,12 @@ def rewrite(src):
         if tokens[i].text == "{":
             i += 1
         match = _REFERENCE.match(src.text, pos)
-        if not match and indexed and (shadow or src.text[pos] == "{"):
+        if not match and indexed:
             for r in sorted(indexed):
+                if not (shadow or src.text[pos] == "{" or src.text.startswith(r.owner + "_{", pos)):
+                    continue
                 field = r.worker[len(r.owner) + 1:]
-                pattern = re.compile(r"([\w{}`]+)(_)(" + re.escape(field) + r")(?=\s*\[)")
+                pattern = re.compile(r"([\w{}`]+)(_)(" + re.escape(field) + r"|\{\w+\}[\w{}]*)(?=\s*\[)")
                 if field and (match := pattern.match(src.text, pos)):
                     break
         if not match:
@@ -894,15 +948,24 @@ def rewrite(src):
                 at = match.end() + opening.end() - 1
                 src._traces.setdefault("byte_index", []).extend(
                     (at, (r.site, ("read", False, False))) for r in indexed)
-            if not shadow and all(r.worker != r.owner and ("{" in suffix or r.worker == r.owner + "_" + suffix)
-                                  for r in indexed):
+            tails = {r.suffix for r in indexed}
+            if not shadow and len(tails) > 1 and re.fullmatch(r"\{\w+\}", suffix):
+                j = src.index_at(match.start(3) + 1)
+                _choose_selector(src, match, j, [(r.site, r.worker, r.spelling(r.owner)) for r in indexed],
+                                 root + "_" + suffix)
+                continue
+            if not shadow and len(tails) == 1 and all(
+                    r.worker != r.owner and ("{" in suffix or r.worker == r.owner + "_" + suffix)
+                    for r in indexed):
                 _ungroup(src, pos, match.end(1))
                 src.replace(*match.span(2), "::")
+                if tail := tails.pop():
+                    src.replace(match.end(), match.end(), tail)
                 continue
             uses = []
             for r in sorted(indexed):
                 root = r.root if "{" in suffix else r.worker.removesuffix("_" + suffix)
-                value = root + "::" + suffix if root == r.owner and "{" in suffix else r.spelling(r.owner)
+                value = root + "::" + suffix + r.suffix if root == r.owner and "{" in suffix else r.spelling(r.owner)
                 uses.append((r.site, root, value))
         elif not shadow:
             _ungroup(src, pos, match.end(1))

@@ -61,7 +61,7 @@ inline = true
     (project / "colors.vive").write_text("""places: word
 arithmetic wrapping
 pub codes Queries = shade alternate
-codes Tint columns base:u8
+pub codes Tint columns base:u8
   Start 3
 table Tint
   columns step:u8

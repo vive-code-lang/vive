@@ -40,13 +40,16 @@ private def columns (decl : Declaration) : Except String (Array Column) := do
     unless col.width.isSome do schema.problem s!"expected a numeric type for '{col.name}'"
   return fields
 
-def declare (tables : Surface.Frame.Tables) (decl : Declaration) : Except String Surface.Frame.Tables :=
+def declare (tables : Surface.Frame.Tables) (decl : Declaration)
+    (group? : Option Surface.Frame.CodeGroup := none) : Except String Surface.Frame.Tables :=
   match decl.words with
   | ["table",name,ty] => .ok (tables.insert name (kind ty))
   | ["table",name,_,"offsets",offsets,_] => .ok ((tables.insert name (.rows offsets)).insert offsets .word)
-  | ["table",_] => do
+  | ["table",owner] => do
     let mut tables := tables
     for col in ← columns decl do
+      if (group?.bind (·.column? col.field)).isSome then
+        decl.header.problem s!"duplicate column '{owner}::{col.field}' in codes and table"
       let some (name,kind) := col.numericTable? | decl.header.problem "expected a numeric table"
       tables := tables.insert name kind
     return tables

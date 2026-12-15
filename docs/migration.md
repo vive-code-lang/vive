@@ -463,6 +463,10 @@ returns 92. Separate syntax inputs let the shared fragment use both
 pairs. The same distinction applies to a selected row in a static loop.
 
 For an indexed column, migration selects the table or code family that declared it.
+A draft [byte column and numeric table](../tests/migration/column_names.vive491)
+can share both the owner and label. Migration gives the numeric column a
+fresh label and rewrites its reads. When a template supplies the label,
+all its expansions use the same suffix. The byte column keeps its name.
 The [column example](../tests/migration/columns.vive491) changes a
 fragment's default from `Tags_val` to `Tags::val`. A local byte view
 named `Tags_val` keeps its original subscript. In a static loop's

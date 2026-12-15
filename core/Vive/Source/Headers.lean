@@ -125,11 +125,11 @@ def Products.read (p : Products) (path : String) (rows : LocalNames.Members) (ty
   | some r => add p r
   | none => rows.foldl (fun acc (_,_,row) => add acc row) p
 
-private def Context.catalogKey (ctx : Context) (n : String) := ctx.catalogNames.getD n n
+private def Context.catalogKey (ctx : Context) (n : String) := ctx.catalogNames.codes.getD n n
 
-private def Context.catalogMember? (ctx : Context) (s : Scope) (lookup : Frame.Codes → String → Option α)
-    (name : String) : Option α :=
-  let id := ctx.catalogKey name
+private def Context.catalogMember? (ctx : Context) (s : Scope) (keys : Symbols)
+    (lookup : Frame.Codes → String → Option α) (name : String) : Option α :=
+  let id := keys.getD name name
   lookup s.codes id <|> lookup s.privateCases id <|> lookup ctx.imported name
 
 /-- Header-only queries must see the same family as a linked body. -/
@@ -144,7 +144,7 @@ def Context.codes (ctx : Context) (s : Scope) (d : Declaration) : Except String 
   ctx.freshFamily s d
   let d := {d with header := LocalNames.nameCodes ctx.catalogKey d.header,
                    sourceName? := d.header.words[1]?}
-  let (codes,group) ← Frame.CodeColumns.declare (if d.exported then s.codes else s.privateCases) d ctx.catalogNames
+  let (codes,group) ← Frame.CodeColumns.declare (if d.exported then s.codes else s.privateCases) d ctx.catalogNames.codes
   let mut tables := if d.exported then s.tables else s.privateTables
   for (n,kind) in ← Frame.CodeColumns.tables d ctx.locate do tables := tables.insert n kind
   let next := if d.exported then {s with codes,tables} else {s with privateCases := codes,privateTables := tables}
@@ -201,7 +201,7 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     let (_,d) := codeBody text r.after (Blocks.declaration {line with content := .text (line.words.map slot)})
     return ({s with frames := ← Frontend.Layouts.schema (ctx.file.getD "") s.frames d},#[d])
   if staticTable row then
-    let d ← Frame.LiteralTable.read ctx.file text first ctx.catalogKey
+    let d ← Frame.LiteralTable.read ctx.file text first (fun n => ctx.catalogNames.tables.getD n n)
     let name := d.header.words[2]!
     if s.codes.staticTables.contains name || s.privateCases.staticTables.contains name then
       failAt ctx.path (Site.atPosition first 1) "S_SYNTAX" s!"duplicate static table '{name}'"
@@ -212,8 +212,8 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       Frame.Interface.indented ctx.file text first ⟨s.signatures, s.defaults⟩ ctx.typeName?
     else
       let codes := {s.codes with
-        inheritedRows? := ctx.catalogMember? s Frame.Codes.namedRows?
-        indirect := some (ctx.catalogMember? s Frame.Codes.group?)}
+        inheritedRows? := ctx.catalogMember? s ctx.catalogNames.tables Frame.Codes.namedRows?
+        indirect := some (ctx.catalogMember? s ctx.catalogNames.codes Frame.Codes.group?)}
       pure #[← indentedProduct ctx.file text first s.defaults codes
         (route? := ctx.typeName?) (spread? := ctx.spread? ctx.file)]
   if Frame.variantHead row then return (← ctx.variant s ds[0]!, ds.map ctx.types.declaration)
@@ -388,7 +388,10 @@ def Context.mapping (ctx : Context) (s : Scope) (r : Row) : Except String (Scope
 def Context.numeric (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Array Declaration) := do
   let d ← NumericTables.header r (ctx.line r)
   let tables := if d.isPrivate then s.privateTables else s.tables
-  let tables ← NumericTables.declare tables d
+  let group? := match d.words with
+    | ["table",name] => if ctx.catalogNames.codes.contains name then (ctx.books ctx.path).group? name else none
+    | _ => none
+  let tables ← NumericTables.declare tables d group?
   let next := if d.isPrivate then {s with privateTables := tables} else {s with tables}
   return (next,#[d])
 

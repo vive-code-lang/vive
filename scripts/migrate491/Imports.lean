@@ -125,6 +125,11 @@ where
 def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (source label : String)
     (exports : Members) : Json × Bool := Id.run do
   let frame := files.preparedFrames.getD path {}
+  let mut numericSites := #[]
+  for (_,_,_,decls) in frame.interfaces do
+    for d in decls do
+      if let ["table",name] := d.words then
+        numericSites := numericSites.push (d.body[0]!.number,name)
   let env := (files.frameImports.getD path {}).includeProvider frame.localScope
   let mut used : Std.HashSet String := {}
   for p in checked.procs do
@@ -316,6 +321,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     ("privateTypes",toJson privateTypes.keys),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),
+    ("numericSites",toJson numericSites),
     ("selected",toJson selected), ("used",toJson used.toList), ("columns",toJson (columns frame true)),
     ("caseTags",Json.mkObj caseTags),
     ("variantTags",Json.mkObj variantTags), ("localTypes",toJson localTypes), ("typeHeads",Json.mkObj typeHeads),
