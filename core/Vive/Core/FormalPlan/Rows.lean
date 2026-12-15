@@ -23,6 +23,10 @@ abbrev Rows := Uses String
 @[noinline] def clearWritten (slots : Uses α) (changed : List Nat) :=
   changed.foldl (fun rows i => rows.setIfInBounds i none) slots
 
+/-- Without a write footprint no position can qualify. -/
+@[inline] def applyWrites (slots : Uses α) (changed : Option (List Nat)) :=
+  changed.elim #[] (clearWritten slots)
+
 namespace Rows
 
 def Ready (p : Edge → Prop) (xs : Rows) (i : Nat) :=
@@ -68,6 +72,12 @@ theorem drop (changed : List Nat) (xs : Rows) :
     Ready p (changed.foldl (fun rows i => rows.setIfInBounds i none) xs) i ↔ Ready p xs i ∧ i ∉ changed := by
   rw [process _ (i ≠ ·) (fun rows _ => disabled rows)]
   exact and_congr_right' ⟨fun h m => h i m rfl, fun h _ m eq => h (eq ▸ m)⟩
+
+theorem written (xs : Rows) (changed : Option (List Nat)) :
+    Ready p (applyWrites xs changed) i ↔ Ready p xs i ∧ changed.any (!·.contains i) := by
+  cases changed with
+  | none => simp [applyWrites,Ready]
+  | some ds => simp [applyWrites,clearWritten,drop]
 
 theorem forwarded (args : List Nat) :
     Ready p (forward name w xs args) i ↔ Ready p xs i ∧

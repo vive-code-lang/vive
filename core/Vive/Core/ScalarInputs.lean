@@ -55,53 +55,29 @@ private def requested {p : Checked} (ctx : Forwarding p) (cache : Requests p)
     requested (.indexed p) cache share q i = acceptsReadOnly p q i (.indexed p) := by
   simp only [requested,acceptsReadOnly,cache.property,deferredIndex,Thunk.get,Forwarded.authorizes_eq,ite_self]
 
-private def directWrites : Instr → Option (List Nat)
-  | .step op .. => Range.writtenSlots true op
-  | _ => some []
-
-private theorem directWrites_eq (i : Nat) : (fun ins => (directWrites ins).any (!·.contains i)) = keeps i := by
-  funext ins
-  cases ins <;> rfl
-
-/-- Share the ordinary preservation test across declared inputs. A known
-    footprint covers both edges. Forwarded or possibly modified parameters
-    still go through their original checks. -/
-private def localWrites (ctx : Forwarding p) (q : CheckedProc) (size : Nat)
-    (positions := readPositions q.decl) : Option (Std.HashSet Nat) :=
+/-- A local pass can answer several reads without building the forwarding
+    graph. Specializations and foreign entries need their own checks. -/
+private def localReads (ctx : Forwarding p) (q : CheckedProc) (positions := readPositions q.decl) : FormalPlan.Rows :=
   if !positions.tail.isEmpty && q.decl.nativeLeaf.isNone && !q.decl.isMethod &&
-      (ctx.specializations q.decl.name).isEmpty then
-    q.code.foldlM (collectWrites size directWrites) {}
-  else none
+      (ctx.specializations q.decl.name).isEmpty then Forwarded.directInputs q else #[]
 
 private def requestedInput {p : Checked} (ctx : Forwarding p) (cache : Requests p)
-    (q : CheckedProc) (args : Array Slot) (share : Thunk Bool) (writes : Option (Std.HashSet Nat)) (i : Nat) :=
-  (writes.any (!·.contains i) && args[i]?.any (scalarCandidate q.decl i)) ||
-    requested ctx cache share.get q i
+    (q : CheckedProc) (share : Thunk Bool) (direct : FormalPlan.Rows) (i : Nat) :=
+  direct[i]?.join.isSome || requested ctx cache share.get q i
 
 @[simp] private theorem requestedInput_eq (cache : Requests p) q positions share i :
-    requestedInput (.indexed p) cache q q.decl.args.toArray share
-      (localWrites (.indexed p) q q.decl.args.length positions) i = acceptsReadOnly p q i (.indexed p) := by
-  unfold requestedInput
-  rw [←List.size_toArray]
+    requestedInput (.indexed p) cache q share (localReads (.indexed p) q positions) i =
+      acceptsReadOnly p q i (.indexed p) := by
+  unfold requestedInput localReads
   rw [requested_eq]
-  apply Bool.eq_iff_iff.mpr
-  simp only [Bool.or_eq_true,Bool.and_eq_true]
-  apply or_iff_right_of_imp
-  rintro ⟨kept,arg⟩
-  unfold localWrites at kept
-  split at kept <;> try contradiction
+  split
+  case isFalse => simp
   rename_i ordinary
-  simp only [Bool.and_eq_true,Bool.not_eq_true'] at ordinary
-  obtain ⟨⟨⟨_,leaf⟩,meth⟩,spec⟩ := ordinary
-  have inside : i < q.decl.args.toArray.size := by
-    cases hit : q.decl.args.toArray[i]? with
-    | none => rw [hit] at arg; contradiction
-    | some v => exact (Array.getElem?_eq_some_iff.mp hit).choose
-  have live : eligible q i := by
-    simpa [eligible,Option.isNone_iff_eq_none.mp leaf,meth] using arg
-  rw [←Array.foldlM_toList,collectWrites_eq inside,directWrites_eq,Array.all_toList] at kept
-  have all := (Bool.and_eq_true_iff.mp kept).2
-  simp [acceptsReadOnly,acceptsWith,withGrant,withGrants,Option.isNone_iff_eq_none.mp leaf,through,spec,readOnly,live,all]
+  simp only [Bool.and_eq_true,Option.isNone_iff_eq_none] at ordinary
+  apply Bool.eq_iff_iff.mpr
+  rw [Bool.or_eq_true,or_iff_right_iff_imp,Forwarded.directInputs_eq]
+  intro kept
+  simp [acceptsReadOnly,acceptsWith,withGrant,withGrants,ordinary.1.1.2,through,ordinary.2,kept]
 
 /-- A batch of inspections shares procedure lookup and forwarding evidence. -/
 structure Reader (p : Checked) where
@@ -112,21 +88,16 @@ structure Reader (p : Checked) where
 abbrev Reader.withInputs {p : Checked} (_reader : Reader p) (q : CheckedProc) (use : (Nat → Bool) → α) : α :=
   use (fun i => acceptsReadOnly p q i (.indexed p))
 
-/-- A retained word certificate can answer every query. Compute the local
-    write footprint only if the caller asks for an individual permission. -/
+/-- Defer the direct scan until the caller needs an individual permission. -/
 private def preparedInputs {p : Checked} (reader : Reader p) (q : CheckedProc) (use : (Nat → Bool) → α) : α :=
-  let facts := deferredIndex fun _ =>
-    let args := q.decl.args.toArray
-    let share := deferredIndex fun _ => sharedCalls q
-    (args,share,localWrites reader.context.val q args.size)
-  use fun i =>
-    let (args,share,writes) := facts.get
-    requestedInput reader.context.val reader.cache q args share writes i
+  let share := deferredIndex fun _ => sharedCalls q
+  let direct := deferredIndex fun _ => localReads reader.context.val q
+  use fun i => requestedInput reader.context.val reader.cache q share direct.get i
 
 @[csimp] private theorem withInputs_eq : @Reader.withInputs = @preparedInputs := by
   funext α p reader q use
   unfold Reader.withInputs preparedInputs
-  simp only [deferredIndex,Thunk.get,List.size_toArray,reader.context.property]
+  simp only [deferredIndex,Thunk.get,reader.context.property]
   congr 1
   funext i
   exact (requestedInput_eq _ _ _ _ _).symm
@@ -141,9 +112,9 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
     let args := proc.decl.args.toArray
     let requests := readPositions proc.decl
     let inputs := requests.filter fun i => args[i]?.any (·.ty.isScalar)
-    let writes := localWrites ctx proc args.size inputs
-    let share := deferredIndex fun _ => sharedCalls proc fun name =>
-      !inputs.tail.isEmpty || (ctx.find? name).any fun q =>
+    let direct := localReads ctx proc inputs
+    let share := deferredIndex fun _ => !inputs.tail.isEmpty || sharedCalls proc fun name =>
+      (ctx.find? name).any fun q =>
         let reads := readPositions q.decl
         !reads.isEmpty && (!reads.tail.isEmpty || sharedCalls q)
     let storage := StorageInputs.candidates ctx proc arenas
@@ -153,7 +124,7 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
       unless input.live do
         throw s!"{proc.decl.location}: readonly input '{input.name}' must be live"
       StorageInputs.checkBatch ctx cache.val owners proc input i storage
-      if input.ty.isScalar && !requestedInput ctx cache proc args share writes i then
+      if input.ty.isScalar && !requestedInput ctx cache proc share direct i then
         throw s!"{input.location.getD proc.decl.location}: input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update the caller's place or 'val {input.name}' to work on a copy."
 
 def requireReadOnly {p : Checked} (ctx : Forwarding p) (cache : Requests p)

@@ -30,8 +30,8 @@ theorem primitiveKeeps_eq (i : Nat) (op : Op) :
   | none => simp only [primitiveKeeps, h, clobbers_unlisted h]
   | some ds => simp [primitiveKeeps, clobbers, h]
 
-open FormalPlan (Rows clearWritten)
-open FormalPlan.Rows (Ready drop disabled)
+open FormalPlan (Rows)
+open FormalPlan.Rows (Ready disabled)
 
 theorem permits_call (has : Formal → Bool) :
     permitsWith keep has i (.step (.call name ts args windows) yes no) ↔
@@ -53,9 +53,7 @@ theorem retainWords_ready (xs : Rows) (op : Instr) (has : Formal → Bool) :
   · rename_i op yes no call_ other
     rw [permitsWith.eq_2 _ _ _ _ _ _ call_]
     simp only [formalKeeps,other,primitiveKeeps_eq]
-    cases clobbers true op with
-    | none => simp [Ready]
-    | some ds => simp [clearWritten,drop]
+    exact Rows.written _ _
   · rw [permitsWith.eq_3] <;> first | assumption | simp
 
 private theorem step (xs : Rows) (op : Instr) (has : Formal → Bool) :

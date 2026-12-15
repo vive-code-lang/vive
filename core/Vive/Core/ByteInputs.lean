@@ -25,10 +25,7 @@ def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
     contributes every receiving position, even for repeated actuals. -/
 @[inline] private def scan (rows : Rows) : Instr → Rows
   | .step (.call name _ args _) .. => FormalPlan.forward name (fun _ => false) rows args
-  | .step op .. =>
-    match Range.writtenSlots true op with
-    | some writes => FormalPlan.clearWritten rows writes
-    | none => #[]
+  | .step op .. => FormalPlan.applyWrites rows (Range.writtenSlots true op)
   | _ => rows
 
 def initial (q : CheckedProc) : Rows :=
@@ -74,10 +71,7 @@ private theorem scanned (xs : Rows) (ins : Instr) :
     simp [Allows]
   · rename_i op y n ordinary
     rw [Allows.eq_2 _ _ _ _ _ ordinary]
-    unfold Range.preservesSlot
-    cases Range.writtenSlots true op with
-    | none => simp [Ready]
-    | some ds => simp [FormalPlan.clearWritten,Rows.drop]
+    exact Rows.written _ _
   · rw [Allows.eq_3] <;> first | assumption | simp
 
 private theorem eligible (q : CheckedProc) :

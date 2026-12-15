@@ -5,33 +5,6 @@ import Vive.Core.ScalarInputs.Plan
 
 namespace Vive.Core.ScalarInputs
 
-private def mark (size : Nat) (changed : Std.HashSet Nat) (i : Nat) :=
-  if i < size then changed.insert i else changed
-
-private theorem mark_eq (lt : i < size) (xs : List Nat) (start : Std.HashSet Nat) :
-    (xs.foldl (mark size) start).contains i = (start.contains i || xs.contains i) := by
-  induction xs generalizing start with
-  | nil => simp
-  | cons j xs ih =>
-    rw [List.foldl_cons,ih]
-    by_cases h : j = i
-    · simp [mark,h,lt]
-    · by_cases inside : j < size <;> simp [mark,Ne.symm h,beq_eq_false_iff_ne.mpr h,inside,Std.HashSet.contains_insert]
-
-/-- Record only writes within the argument prefix. An unknown operand
-    footprint leaves the per-input checks in charge. -/
-@[inline] def collectWrites (size : Nat) (writes : α → Option (List Nat))
-    (changed : Std.HashSet Nat) (x : α) : Option (Std.HashSet Nat) :=
-  (writes x).map (·.foldl (mark size) changed)
-
-theorem collectWrites_eq (lt : i < size) (xs : List α) (writes : α → Option (List Nat)) (start : Std.HashSet Nat) :
-    (xs.foldlM (collectWrites size writes) start).any (!·.contains i) =
-      (!start.contains i && xs.all fun x => (writes x).any (!·.contains i)) := by
-  induction xs generalizing start with
-  | nil => simp
-  | cons x xs ih =>
-    cases h : writes x <;> simp [List.foldlM_cons,collectWrites,h,ih,mark_eq lt,Bool.and_assoc]
-
 namespace Forwarded
 
 private def calls : Instr → List (Nat × Formal)
@@ -57,8 +30,11 @@ structure Worker where
   follow : Nat → List Formal
   valid : (Formal → Bool) → Nat → Bool
 
+/-- Share the eligibility scan between direct and forwarded reads. -/
+@[noinline] private def initialSlots (q : CheckedProc) := inputRows q fun _ => true
+
 private def rows (q : CheckedProc) :=
-  q.code.foldl (retainWords q.decl) (inputRows q fun _ => true)
+  q.code.foldl (retainWords q.decl) (initialSlots q)
 
 private def admitted (rs : FormalPlan.Rows) (has : Formal → Bool) (i : Nat) :=
   rs[i]?.join.any (·.all has)
@@ -73,11 +49,32 @@ private theorem admitted_iff (rs : FormalPlan.Rows) (has : Formal → Bool) (i :
   | some r => cases r <;> simp [List.all_eq_true]
 
 private theorem start_iff (q : CheckedProc) :
-    Ready p (inputRows q fun _ => true) i ↔ eligible q i := by
-  simp only [inputRows,withAllowedSlots_eq,Ready,Array.getElem?_mapIdx,List.getElem?_toArray]
+    Ready p (initialSlots q) i ↔ eligible q i := by
+  simp only [initialSlots,inputRows,withAllowedSlots_eq,Ready,Array.getElem?_mapIdx,List.getElem?_toArray]
   cases hit : q.decl.args[i]? with
   | none => simp [eligible,Foreign.retainedInput,hit]
   | some _ => cases eligible q i <;> simp
+
+private def directStep (slots : FormalPlan.Rows) : Instr → FormalPlan.Rows
+  | .step op .. => FormalPlan.applyWrites slots (Range.writtenSlots true op)
+  | _ => slots
+
+private theorem directStep_eq (slots : FormalPlan.Rows) (ins : Instr) :
+    Ready p (directStep slots ins) i ↔ Ready p slots i ∧ keeps i ins := by
+  cases ins <;> simp [directStep,keeps,untouched,Range.preservesSlot,FormalPlan.Rows.written]
+
+/-- Check the direct footprint of every input in one pass. -/
+def directInputs (q : CheckedProc) :=
+  q.code.foldl directStep (initialSlots q)
+
+theorem directInputs_eq (q : CheckedProc) (i : Nat) : (directInputs q)[i]?.join.isSome = readOnly q i := by
+  apply Bool.eq_iff_iff.mpr
+  have active (xs : FormalPlan.Rows) : xs[i]?.join.isSome ↔ Ready (fun _ => True) xs i := by
+    simp [Ready,Option.isSome_iff_exists,Option.bind_eq_some]
+  unfold directInputs
+  rw [active,←Array.foldl_toList,FormalPlan.Rows.process directStep (fun ins => keeps i ins)
+    directStep_eq,start_iff]
+  simp only [readOnly,Bool.and_eq_true,←Array.all_toList,List.all_eq_true]
 
 private theorem rows_eq (q : CheckedProc) (has : Formal → Bool) (i) :
     admitted (rows q) has i = (eligible q i && q.code.all (permitsWith (formalKeeps q.decl) has i)) := by

@@ -105,12 +105,19 @@ Use cross-object callers with and without link-time optimization. Inspect the ge
 ## Solver and adoption limits
 
 The [scalar](../Vive/Core/ScalarInputs/Rules.lean) and
-[descriptor](../Vive/Core/ByteInputs.lean) rules use the same
-[row operations](../Vive/Core/FormalPlan/Rows.lean). To pass a
-forwarded input by value, every matching callee position must also
-qualify. A descriptor can stay intact even when its bytes change.
+[descriptor](../Vive/Core/ByteInputs.lean) rules apply writes to
+[one row per input](../Vive/Core/FormalPlan/Rows.lean). A descriptor
+can stay intact even when its bytes change.
 
-The [shared scalar checker](../Vive/Core/ScalarInputs/Uses.lean) collects the same call obligations and writes. It keeps the calls in order even for an ineligible input. Calls with many windows share an index of the projected positions. A source read can hold when the worker needs the input’s address. For a primitive without a write summary, its explicit operands lose eligibility. If that primitive can also reach other slots in the frame, every formal loses eligibility. `clobbers_unlisted` proves that this footprint gives the same per-slot answer on either edge.
+The [direct scalar check](../Vive/Core/ScalarInputs/Uses.lean) treats
+passing an input to a callee as a possible write. It agrees with
+checking each position separately. The forwarding check follows every
+matching callee position in order, even for an ineligible input.
+A worker passes that input by value only if every position qualifies.
+Calls with many windows share an index of the projected positions.
+A source read can hold when the worker needs the input’s address.
+
+For a primitive without a write summary, its explicit operands lose eligibility. If that primitive can also reach other slots in the frame, every formal loses eligibility. `clobbers_unlisted` proves that this footprint gives the same per-slot answer on either edge.
 
 The [forwarding walk](../Vive/Core/ScalarInputs/Forwarding.lean) marks positions on enqueue and reuses the marks for membership tests. If the budget runs out, only visited positions count. The [preservation check](../Vive/Core/CallFrame/Schedule.lean) uses the same queue for both exits. Removing a claim clears its mark, so a later invalidation can schedule it again.
 

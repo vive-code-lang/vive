@@ -5,7 +5,7 @@ import Vive.Core.ScalarInputs.Forwarding
 
 namespace Vive.Core.ScalarInputs
 
-open FormalPlan (Uses Rows clearWritten)
+open FormalPlan (Uses Rows)
 
 /-- Start with eligible inputs. The native plan also restricts their types. -/
 @[inline] def inputRows (q : CheckedProc) (candidate : Slot → Bool) : Rows :=
@@ -33,10 +33,7 @@ def addressed? : Instr → Option Nat
       FormalPlan.forward (target name ts) projected slots args
   | .step (.bank cmd) .. =>
     slots.mapIdx fun i row => if bankKeeps d cmd i then row else none
-  | .step op .. =>
-    match clobbers true op with
-    | some changed => clearWritten slots changed
-    | none => #[] -- No formal can regain eligibility.
+  | .step op .. => FormalPlan.applyWrites slots (clobbers true op)
   | _ => slots
 
 /-- For each input, a local write or the typed positions that must preserve it. -/
