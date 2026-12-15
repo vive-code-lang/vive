@@ -56,4 +56,24 @@ theorem Cmp.edge_iff (cmp : Cmp) (ok : Bool) (a b : UInt64) :
 theorem Cmp.edge_sound (cmp : Cmp) (a b : UInt64) : (cmp.edge (cmp.eval a b)).holds a.toNat b.toNat :=
   (cmp.edge_iff _ a b).mpr rfl
 
+theorem Cmp.zeroEdge_eval {cmp : Cmp} (hit : cmp.zeroEdge? k reversed = some z) (x : UInt64) :
+    (if reversed then cmp.eval k x else cmp.eval x k) = (if x == 0 then z else !z) := by
+  have holds : (if reversed then (cmp.edge (cmp.eval k x)).flip else cmp.edge (cmp.eval x k)).holds
+      x.toNat k.toNat := by
+    cases reversed
+    · exact cmp.edge_sound x k
+    · exact WordRelation.flip_sound (cmp.edge_sound k x)
+  have upper := WordRelation.upper_sound holds x.toNat_lt
+  cases reversed <;> simp only [Cmp.zeroEdge?,Bool.false_eq_true,↓reduceIte,beq_iff_eq] at *
+  all_goals
+    split at hit <;> cases hit
+    rename_i bound
+    split
+    · subst x; rfl
+    · rename_i nz
+      apply Bool.eq_not_of_ne
+      intro same
+      rw [same,bound] at upper
+      exact nz (UInt64.toNat_inj.mp (Nat.eq_zero_of_le_zero upper))
+
 end Vive.Core.IR

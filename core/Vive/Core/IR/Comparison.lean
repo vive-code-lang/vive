@@ -62,4 +62,11 @@ end WordRelation
 @[inline] def Cmp.strictCandidate? (fn : Cmp) (a b : α) :=
   (fn.edge true).strictOperands? a b <|> (fn.edge false).strictOperands? a b
 
+/-- Which edge of a word comparison against a constant means exactly zero?
+    Take the edge reached by zero, then ask whether its upper bound is zero. -/
+@[inline] def Cmp.zeroEdge? (cmp : Cmp) (k : UInt64) (reversed : Bool) : Option Bool :=
+  let z := if reversed then cmp.eval k 0 else cmp.eval 0 k
+  let edge := cmp.edge z
+  if (if reversed then edge.flip else edge).upperBound k.toNat == 0 then some z else none
+
 end Vive.Core.IR
