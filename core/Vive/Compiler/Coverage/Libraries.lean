@@ -18,8 +18,8 @@ private def searchClaim : Search.Query → String
   | .bound .lower => "First index whose value is at least the key, or the length"
   | .bound .upper => "First index whose value exceeds the key, or the length"
   | .binary => "Success at the first match, or ordinary refusal carrying the insertion index"
-  | .find => "Tag 0 at the first match, or tag 1 with the insertion index"
-  | .bounds => "Tag 1 with the half-open range of all matches, or tag 0 with two equal insertion indexes"
+  | .find | .position => "Tag 0 at the first match, or tag 1 with the insertion index"
+  | .bounds | .interval => "Tag 1 with the half-open range of all matches, or tag 0 with two equal insertion indexes"
 
 private def search (p : Checked) (proc : CheckedProc) : Option Value := do
   let assumption := "A nondecreasing unsigned word span of length < 2^64 and a word key"

@@ -37,8 +37,8 @@ def effect (s t : Slots) (dst y n : Nat) : Op → Prop
   | .load k i a => (dst = y ∧ ∃ v, t = write s k v) ∨ (dst = n ∧ (extent s i).toNat ≤ (read s a).toNat)
   | _ => True
 
-def transition (pc : Nat) (s : Slots) (dst : Nat) (t : Slots) :=
-  match Kernel.code[pc]? with
+def transition (l : Scratch) (pc : Nat) (s : Slots) (dst : Nat) (t : Slots) :=
+  match (Kernel.code l)[pc]? with
   | some (.step op y n) => effect s t dst y n op
   | some (.jump j) => dst = j ∧ t = s
   | _ => False
@@ -76,7 +76,7 @@ private theorem result (run : runOp p s m op = .ok out) :
       exact Nat.le_trans (Nat.mod_le _ _) bound
     · cases run; exact .inl ⟨rfl,_,rfl⟩
 
-theorem move (k : Kernel proc) (step : RawStep proc p pc s dst t) : transition pc s dst t := by
+theorem move (k : Kernel proc l) (step : RawStep proc p pc s dst t) : transition l pc s dst t := by
   cases step with
   | op hit ran => simp only [transition,←k.site,hit]; exact result ran
   | jump hit => simp [transition,←k.site,hit]

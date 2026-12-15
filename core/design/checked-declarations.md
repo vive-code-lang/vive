@@ -723,6 +723,14 @@ PROVIDER` to select the file that publishes `adjust`. This works with
 a named entry, `--entries` and `--typing`. For package dependencies,
 query the [project](packages.md).
 
+In the [search client](../tests/integration/tooling/intervals.vive),
+`window` returns a tagged pair of domain indexes from `input[first..last]`.
+Its `windowed bounds` claim requires sorted words only inside that window.
+Both indexes are relative to `first`. They delimit all matches or coincide
+at the insertion index. An empty window yields two zeros. Invalid endpoints
+refuse before any call or element access. The `swapped` entry uses the
+endpoints in reverse order and gets no such claim.
+
 To check a generic library operation at a concrete type, save this
 client as `/tmp/iter_probe.vive`. It reads the iterator's length while
 the borrow from `deq` is live.

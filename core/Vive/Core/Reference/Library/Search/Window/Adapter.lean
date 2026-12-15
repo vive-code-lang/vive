@@ -36,7 +36,7 @@ private structure Sample (state : State) where
   policy : RunPolicy
   memory : Memory
 
-private def env (q : Query) (d : Sample status) : Env Mark View where
+private def values (q : Query) (d : Sample status) : Env Mark View where
   scalar
     | .first => d.first
     | .last => d.last
@@ -50,18 +50,20 @@ private def env (q : Query) (d : Sample status) : Env Mark View where
   policy := d.policy
   memory := fun _ => d.memory
 
-private abbrev Frame := Template Mark View
-private abbrev arg (m : Mark) : Symbol Mark View := .word (.ref m)
-private def role : Parameter → Symbol Mark View
-  | .parent => .object .parent
+private abbrev env (q : Query) (d : Sample status) := (values q d).structured
+private abbrev Frame := Structured Mark View
+private abbrev arg (m : Mark) : Symbol Mark (Payload Mark View) := .word (.ref m)
+private def role : Parameter → Symbol Mark (Payload Mark View)
+  | .parent => .object (.atom .parent)
   | .first => arg .first
   | .last => arg .last
   | .key => arg .key
 
-private def fields (q : Query) : Frame := (Array.range q.fields).map (fun i => arg (.field i))
+private def fields (q : Query) : Frame :=
+  q.symbols ((List.range q.width).map (fun i => .ref (.field i)))
 
 private theorem field_values (d : Sample status) :
-    (env q d).slots (fields q) = ((q.payload d.child d.key).map word).toArray := by
+    (env q d).slots (fields q) = q.result d.child d.key := by
   cases q <;> first | rfl | (rename_i side; cases side <;> rfl)
 
 private theorem roles (d : Sample status) (params : Order) :
@@ -87,17 +89,17 @@ private theorem concreteOut (d : Sample status) :
   rw [←roles d params (q := q),←field_values d (q := q)]
   simp [Env.slots]
 
-private def directArgs (q : Query) : Frame := #[.object .child,arg .key] ++ Array.replicate q.fields .vacant
-private def directOut (q : Query) : Frame := #[.object .child,arg .key] ++ fields q
+private def directArgs (q : Query) : Frame := #[.object (.atom .child),arg .key] ++ Array.replicate q.fields .vacant
+private def directOut (q : Query) : Frame := #[.object (.atom .child),arg .key] ++ fields q
 
 private def summary (d : Direct p proc q) (public_ : q ≠ .binary) :
     Summary (env q (status := .ready)) p (entry (env q) proc (directArgs q)) m :=
   ⟨true,directOut q,m,⟨d.steps,0⟩,false,fun x => by
     have before : (env q x).slots (directArgs q) = q.args x.child x.key := by
-      simp [directArgs,Env.slots,Env.value,Query.args,arg,env,Env.number]
+      simp [directArgs,Env.slots,Env.value,Query.args,arg,env,values,Env.structured,Payload.value,Env.number]
     have after : (env q x).slots (directOut q) = q.out x.child x.key := by
       rw [Query.out,←field_values x]
-      simp [directOut,Env.slots,Env.value,arg,env,Env.number]
+      simp [directOut,Env.slots,Env.value,arg,env,values,Env.structured,Payload.value,Env.number]
     have res := d.returns x.child (representable x.facts.1) x.facts.2 x.key x.policy x.memory
     simp only [Query.exit,if_neg public_] at res
     simp only [entry,before,after]
@@ -136,42 +138,48 @@ private def compare? (state : State) (q : Query) (f : IR.Cmp) (a b : Number Mark
     if h : state ≠ .reversed then some ⟨state == .ready,fun x => inside x h⟩ else none
   | _,_,_ => none
 
-private def openChild {s : Frame} (source : s.object? src = some .parent)
+private def openChild (ordered : state ≠ .reversed) {s : Frame} (source : s.object? src = some (.atom .parent))
     (start : s.number? a = some (.ref .first)) (count : s.number? b = some (.ref .width)) :
-    Adapter.Effect (env q (status := .ready)) (.openSpan dst src a b) s m :=
-  ⟨true,s.set! dst (.object .child),m,fun x => by
+    Adapter.Effect (env q (status := state)) (.openSpan dst src a b) s m :=
+  let ok := state == .ready
+  ⟨ok,if ok then s.set! dst (.object (.atom .child)) else s,m,fun x => by
     have parent : readWords ((env q x).slots s) src = .ok x.parent := by
       simp only [readWords,Env.held _ source,bind,Except.bind]; rfl
     have first : readArg ((env q x).slots s) a = .ok x.first := Env.arg _ start
     have width : readArg ((env q x).slots s) b = .ok (x.last-x.first) := Env.arg _ count
-    have selected := (projected x.facts.1).2.2
-    simp only [runOp,parent,first,width,selected,bind,Except.bind,pure,Except.pure,Env.put]
-    rfl⟩
+    simp only [runOp,parent,first,width,bind,Except.bind,pure,Except.pure]
+    cases state
+    case reversed => contradiction
+    case ready =>
+      rw [(projected x.facts.1).2.2]
+      simp only [show ok = true from rfl,↓reduceIte,Env.put]; rfl
+    case beyond =>
+      have h := UInt64.le_iff_toNat_le.mp x.facts.1
+      have outside := x.facts.2
+      rw [UInt64.toNat_sub_of_le _ _ h,Span.project,dif_neg (by omega)]
+      rfl⟩
 
 private def primitive (q : Query) (state : State) (op : Op) (s : Frame) (m : Nat) :
     Option (Adapter.Effect (env q (status := state)) op s m) := do
   match op with
   | .len dst src =>
-    if h : s.object? src = some .parent then
+    if h : s.object? src = some (.atom .parent) then
       return ⟨true,s.set! dst (arg .size),m,fun x => by
         have size : readLength ((env q x).slots s) src = .ok x.parent.size := by
           unfold readLength; rw [Env.held _ h]; rfl
         simp only [runOp,size,Env.put,bind,Except.bind,pure,Except.pure]; rfl⟩
     none
   | .openSpan _ src first count =>
-    match state with
-    | .ready =>
-      if g : s.object? src = some .parent ∧ s.number? first = some (.ref .first) ∧
-          s.number? count = some (.ref .width) then
-        return openChild g.1 g.2.1 g.2.2
-      none
-    | _ => none
+    if g : state ≠ .reversed ∧ s.object? src = some (.atom .parent) ∧ s.number? first = some (.ref .first) ∧
+        s.number? count = some (.ref .width) then
+      return openChild g.1 g.2.1 g.2.2.1 g.2.2.2
+    none
   | .drop i =>
-    let ⟨v,h⟩ ← Reader.object s i
+    let ⟨.atom v,h⟩ ← Reader.object s i | none
     return ⟨true,s.set! i .vacant,m,fun x => by
       simp only [runOp,Env.held _ h,Env.put,bind,Except.bind,pure,Except.pure]
-      cases v <;> simp [env,release,Env.value]⟩
-  | _ => none
+      cases v <;> simp [env,values,Env.structured,Payload.value,release,Env.value]⟩
+  | op => structured? (values q) op s m
 
 private def reader [DecidableEq Instr] (p : Checked) (q : Query) (state : State) :
     Reader (env q (status := state)) p where
@@ -239,7 +247,7 @@ def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Query) 
 
 def inspect? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (params : Order := order) :
     Option (Σ q, Certificate p proc q params) := do
-  for q in [Query.bound .lower,.bound .upper,.find,.bounds] do
+  for q in Query.all.erase .binary do
     if let some cert := certify? p proc q params then return ⟨q,cert⟩
   none
 

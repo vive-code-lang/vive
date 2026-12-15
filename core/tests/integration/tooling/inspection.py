@@ -812,6 +812,13 @@ def slice_callers():
 
 
 def word_spans():
+    rows = {r["sourceName"]: r["proofs"] for r in
+            query("coverage", "tests/integration/tooling/intervals.vive")["exports"]}
+    for entry, operation in (("locate", "find"), ("bounds", "bounds"), ("window", "windowed bounds")):
+        claim = rows[entry]["librarySemantics"]
+        assert claim["status"] == "proved" and claim["operation"] == operation
+    assert "librarySemantics" not in rows["swapped"]
+
     for file in ("std/words.vive", "../surface/tests/stdlib/words/policy.vive"):
         rows = {r["sourceName"]: r for r in query("coverage", file)["exports"]}
         for name in ("total", "count", "find"):

@@ -8,15 +8,17 @@ namespace Vive.Core.Reference.Library.Adapter
 open Machine
 
 /-- A path consisting only of input and length checks up to return. -/
-def guardOp : Op → Bool
-  | .set .. | .len .. | .cmp .. | .bin .. | .clear .. => true
+def guardOp (ok : Bool) : Op → Bool
+  | .set .. | .len .. | .cmp .. | .bin .. | .clear ..
+  | .scalar _ (.copy _) | .scalar _ (.integer ⟨.bits,_,_⟩ ..) => true
+  | .openSpan .. => !ok
   | _ => false
 
 inductive Preflight (policy : RunPolicy) : Machine.Frame → Memory → Prop where
   | ret (site : q.code[pc]? = some (.ret ok)) : Preflight policy ⟨q,pc,s⟩ m
   | jump (site : q.code[pc]? = some (.jump j)) (rest : Preflight policy ⟨q,j,s⟩ m) :
       Preflight policy ⟨q,pc,s⟩ m
-  | step (site : q.code[pc]? = some (.step op y n)) (allowed : guardOp op = true)
+  | step (site : q.code[pc]? = some (.step op y n)) (allowed : guardOp ok op = true)
       (effect : runOp policy s m op = .ok ⟨ok,t,m'⟩)
       (rest : Preflight policy ⟨q,if ok then y else n,t⟩ m') : Preflight policy ⟨q,pc,s⟩ m
 

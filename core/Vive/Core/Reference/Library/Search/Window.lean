@@ -80,12 +80,8 @@ abbrev Order := List Parameter
 
 def order : Order := [.parent,.first,.last,.key]
 
-def signature (proc : CheckedProc) (q : Query) (params : Order) :=
-  proc.decl.args.map (fun s => (s.ty,s.live)) =
-    params.map (fun r => (r.ty,true)) ++ List.replicate q.fields (.word,false)
-
-instance (proc : CheckedProc) (q : Query) (params : Order) : Decidable (signature proc q params) := by
-  unfold signature; infer_instance
+abbrev signature (proc : CheckedProc) (q : Query) (params : Order) :=
+  q.signature proc (params.map Parameter.ty)
 
 def arguments (params : Order) (parent : Words) (first last key : UInt64) :=
   (params.map (Parameter.value parent first last key)).toArray
@@ -94,7 +90,7 @@ def inputs (params : Order) (q : Query) (parent : Words) (first last key : UInt6
   arguments params parent first last key ++ Array.replicate q.fields none
 
 def outputs (params : Order) (q : Query) (parent child : Words) (first last key : UInt64) : Slots :=
-  arguments params parent first last key ++ ((q.payload child key).map word).toArray
+  arguments params parent first last key ++ q.result child key
 
 structure Certificate (p : Checked) (proc : CheckedProc) (q : Query) (params : Order) where
   signature : signature proc q params

@@ -44,7 +44,7 @@ theorem jump (h : q.code[pc]? = some (.jump dst)) :
     fun ok x tail => a.preflight ok x (.jump h tail)⟩
 
 theorem step (h : q.code[pc]? = some (.step op y n)) (effect : Effect e op out final) :
-    Progress e p q f m (if effect.ok then y else n) effect.out effect.final cost.next (guardOnly && guardOp op) :=
+    Progress e p q f m (if effect.ok then y else n) effect.out effect.final cost.next (guardOnly && guardOp effect.ok op) :=
   ⟨a.next (fun x _ => advance_step h (effect.sound x)),fun ok x tail =>
     a.preflight (Bool.and_eq_true_iff.mp ok).1 x (.step h (Bool.and_eq_true_iff.mp ok).2 (effect.sound x) tail)⟩
 
