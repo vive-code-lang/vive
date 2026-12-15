@@ -145,13 +145,18 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 
 /* Clang can discover a constant after resolving __builtin_constant_p
    and fold exact cancellation to +0 under downward rounding. Keep
-   operands opaque even when the source reads them from a variable.
+   floating operands opaque even when the source uses a variable.
    GCC also needs to order inputs and results against memory effects. */
 #if defined(__GNUC__)
 #if defined(__clang__)
 #define VV_IEEE_TIE(reg, x) __asm__("" : "+" reg (x))
+/* An exact integer cast has no rounding-dependent zero sign. Preserve
+   range information for the strict conversion of a masked word. */
+#define VV_IEEE_INTEGER_OPERAND(value) (value)
 #else
 #define VV_IEEE_TIE(reg, x) __asm__ __volatile__("" : "+" reg (x) : : "memory")
+/* Integer-to-float casts can consume a general or floating register. */
+#define VV_IEEE_INTEGER_OPERAND(value) VV_IEEE_EVAL_AS("r" VV_IEEE_REGISTER, value)
 #endif
 #define VV_IEEE_EVAL_AS(reg, value) __extension__ ({ \
     __typeof__(+(value)) vv_operand = (value); \
@@ -159,8 +164,6 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
     vv_operand; \
 })
 #define VV_IEEE_EVAL(value) VV_IEEE_EVAL_AS(VV_IEEE_REGISTER, value)
-/* Integer-to-float casts can consume a general or floating register. */
-#define VV_IEEE_INTEGER_OPERAND(value) VV_IEEE_EVAL_AS("r" VV_IEEE_REGISTER, value)
 /* Comparisons and conversions to integers produce ordinary word results. */
 #define VV_IEEE_EVAL_WORD(value) VV_IEEE_EVAL_AS("r", value)
 #else
