@@ -4,8 +4,9 @@ import Vive.Core.IR.Program
     when its only early exit is an ordinary refusal and it changes only locals. -/
 namespace Vive.Core.BytePrefix
 
-def testOp (op : Cmp) (dst : Nat) (word : UInt64) (left : Bool) : Op :=
-  if left then .cmp op (.lit word) (.reg dst) else .cmp op (.reg dst) (.lit word)
+def fieldTest (last : Option Nat) : Arg → Arg → Bool
+  | .reg dst,.lit _ | .lit _,.reg dst => last == some dst
+  | _,_ => false
 
 inductive Chain (proc : CheckedProc) (source failure : Nat) :
     Nat → Option Nat → Nat → Nat → Prop where
@@ -14,9 +15,9 @@ inductive Chain (proc : CheckedProc) (source failure : Nat) :
       (localWord : proc.decl.args.length ≤ dst) (slot : dst < proc.decl.slots.length)
       (away : dst ≠ source) (rest : Chain proc source failure yes (some dst) need count) :
       Chain proc source failure pc last (max (i.toNat + layout.bytes) need) (count+1)
-  | test (hit : proc.code[pc]? = some (.step (testOp op dst w left) yes failure))
-      (rest : Chain proc source failure yes (some dst) need count) :
-      Chain proc source failure pc (some dst) need (count+1)
+  | test (hit : proc.code[pc]? = some (.step (.cmp op x y) yes failure))
+      (valid : fieldTest last x y) (rest : Chain proc source failure yes last need count) :
+      Chain proc source failure pc last need (count+1)
 
 structure Prefix (proc : CheckedProc) (source failure pc : Nat) (last : Option Nat) where
   need : Nat
@@ -35,15 +36,10 @@ private def collect (proc : CheckedProc) (source failure pc : Nat) (last : Optio
         return ⟨max (i.toNat+layout.bytes) rest.need, rest.count+1,
           .read (h.2.1 ▸ h.1 ▸ hit) h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2 rest.checked⟩
       return ⟨0,0,.stop⟩
-    | some (.step (.cmp _ (.reg dst) (.lit _)) yes no) =>
-      if h : last = some dst ∧ no = failure ∧ yes = pc+1 then
-        let rest := collect proc source failure yes (some dst) fuel
-        return ⟨rest.need,rest.count+1,h.1.symm ▸ .test (left := false) (h.2.1 ▸ hit) rest.checked⟩
-      return ⟨0,0,.stop⟩
-    | some (.step (.cmp _ (.lit _) (.reg dst)) yes no) =>
-      if h : last = some dst ∧ no = failure ∧ yes = pc+1 then
-        let rest := collect proc source failure yes (some dst) fuel
-        return ⟨rest.need,rest.count+1,h.1.symm ▸ .test (left := true) (h.2.1 ▸ hit) rest.checked⟩
+    | some (.step (.cmp _ x y) yes no) =>
+      if h : fieldTest last x y ∧ no = failure ∧ yes = pc+1 then
+        let rest := collect proc source failure yes last fuel
+        return ⟨rest.need,rest.count+1,.test (h.2.1 ▸ hit) h.1 rest.checked⟩
       return ⟨0,0,.stop⟩
     | _ => return ⟨0,0,.stop⟩
 

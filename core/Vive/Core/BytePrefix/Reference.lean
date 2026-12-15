@@ -37,18 +37,18 @@ private theorem before {failure : Nat} (step : advance p policy ⟨proc,pc,slots
   rw [show steps+1+fuel = (steps+fuel)+1 by omega]
   simpa only [exec,step,bind,Except.bind] using run fuel
 
-private theorem testStep (hit : proc.code[pc]? = some (.step (testOp op dst w left) yes no))
-    (read : readArg slots (.reg dst) = .ok value) :
+private theorem testStep (hit : proc.code[pc]? = some (.step (.cmp op x y) yes no))
+    (used : fieldTest last x y) (ready : Ready slots last) :
     ∃ pass : Bool, advance p policy ⟨proc,pc,slots⟩ stack mem =
       .ok (.next ⟨proc,if pass then yes else no,slots⟩ stack mem) := by
-  have lit : readArg slots (.lit w) = .ok w := rfl
-  cases left with
-  | false =>
-    refine ⟨op.eval value w, ?_⟩
-    simp [advance,hit,testOp,runOp,read,lit,bind,Except.bind,pure,Except.pure]
-  | true =>
-    refine ⟨op.eval w value, ?_⟩
-    simp [advance,hit,testOp,runOp,read,lit,bind,Except.bind,pure,Except.pure]
+  have inputs : ∃ a b, readArg slots x = .ok a ∧ readArg slots y = .ok b := by
+    cases x <;> cases y <;> simp [fieldTest] at used
+    all_goals subst last; obtain ⟨v,read⟩ := ready
+    · exact ⟨_,v,rfl,read⟩
+    · exact ⟨v,_,read,rfl⟩
+  obtain ⟨a,b,left,right⟩ := inputs
+  refine ⟨op.eval a b, ?_⟩
+  simp [advance,hit,runOp,left,right,bind,Except.bind,pure,Except.pure]
 
 theorem Chain.short {failure : Nat} (fields : Chain proc src failure pc last need count)
     (seen : liveAt slots src = .ok (.byteView view)) (ready : Ready slots last)
@@ -76,12 +76,11 @@ theorem Chain.short {failure : Nat} (fields : Chain proc src failure pc last nee
     · have stepped : advance p policy ⟨proc,pc,slots⟩ stack mem = .ok (.next ⟨proc,failure,slots⟩ stack mem) := by
         simp [advance,hit,raw,fit,bind,Except.bind,pure,Except.pure]
       exact before stepped (fun _ _ => rfl) here
-  | test hit rest ih =>
-    obtain ⟨value,read⟩ := ready
-    obtain ⟨pass,step⟩ := testStep (p := p) (policy := policy) (stack := stack) (mem := mem) hit read
+  | test hit used rest ih =>
+    obtain ⟨pass,step⟩ := testStep (p := p) (policy := policy) (stack := stack) (mem := mem) hit used ready
     cases pass with
     | false => exact before (by simpa using step) (fun _ _ => rfl) here
-    | true => exact before (by simpa using step) (fun _ _ => rfl) (ih seen ⟨value,read⟩ frameSize short)
+    | true => exact before (by simpa using step) (fun _ _ => rfl) (ih seen ready frameSize short)
 
 private theorem SameArgs.set (same : SameArgs count s t) (j : Nat) (v : Option Value) :
     SameArgs count (s.set! j v) (t.set! j v) := by
