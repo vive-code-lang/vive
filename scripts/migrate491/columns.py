@@ -797,6 +797,7 @@ def _schemas(src, sites):
 
 
 _REFERENCE = re.compile(r"([\w{}`]+(?:\s*\.\s*[\w{}`]+)*)(?:\s*\))*\s*(\.)\s*([\w{}`]+)")
+_OPERAND = re.compile(r"((?:\(\s*)*)(" + _REFERENCE.pattern + r"|[\w{}`]+(?=\s*\[))")
 
 
 def _ungroup(src, start, end, *, covered=False):
@@ -938,6 +939,17 @@ class _Selectors:
         if pos in self.reads or pos in self.counts:
             return "count"
 
+    def spellings(self, pos, site, value, dimension=False):
+        role = self.role(pos, site)
+        if role == "column":
+            names = {r.spelling(r.owner) for r in self.indexed[pos] if r.site == site}
+            if names:
+                return sorted(names)
+        if role == "count" or (dimension and not role):
+            if (m := _REFERENCE.fullmatch(value)) and m[3] == "len":
+                return [m[1] + "::*.len"]
+        return [value]
+
 
 def selector_sites(sources, arguments, renames):
     """Keep one spelling at the call and pass distinct inputs to its other reads."""
@@ -947,7 +959,7 @@ def selector_sites(sources, arguments, renames):
         src.column_renames = renames
         src.column_owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
     selected = {s: _Selectors(s) for s in sources.values()}
-    calls = defaultdict(set)
+    calls = defaultdict(dict)
     split, shared = set(), set()
     for (file, line, col), (_, (path, row, at)) in arguments.items():
         if not (src := sources.get(path)):
@@ -960,10 +972,14 @@ def selector_sites(sources, arguments, renames):
         site = file, line
         if not (want := used.role(pos, site)):
             continue
-        calls[body, pos].add(site)
+        starts = calls[body, pos]
+        starts[site] = min(col, starts.get(site, col))
         arg = src.offset(row, at)
         if not (m := _REFERENCE.match(src.text, arg)):
             continue
+        formal = NAME.match(body.text, pos)
+        if formal and expand_name(formal[0], body.origins[file][line - 1][4])[1].startswith("("):
+            want = supplied.role(arg, site) or want
         if m[3] != "len" and (want != "field" or arg not in supplied.indexed):
             continue
         role = supplied.role(arg)
@@ -974,18 +990,34 @@ def selector_sites(sources, arguments, renames):
             # A folded dimension can be the only use of a caller's catalog.
             src._traces.setdefault("selector_reads", []).append(((row, at), m[1]))
             supplied.counts.add(arg)
+
+    def spellings(used, pos, site, first, value):
+        if not value.startswith("("):
+            return used.spellings(pos, site, value)
+
+        # Each token of a grouped argument maps to the same body parameter.
+        # The expanded column identifies its original selector in the argument.
+        def project(match):
+            if ref := arguments.get((*site, first + match.start(2))):
+                _, (path, row, at) = ref
+                src = sources[path]
+                names = selected[src].spellings(src.offset(row, at), site, match[2], pos in used.counts)
+                if len(names) == 1 and names[0] != match[2]:
+                    # Drop only the parentheses surrounding the original owner.
+                    groups = match[1].count("(") - match[2].count(")")
+                    return "(" * groups + names[0]
+            return match[0]
+        return [_OPERAND.sub(project, value)]
+
     for body, pos in sorted(split, key=lambda k: (k[0].path, k[1])):
         used = selected[body]
         role = "selected_operand" if pos in used.operations or pos in used.places else "catalog_count"
         term = NAME.match(body.text, pos)
         sites = []
-        for file, line in sorted(calls[body, pos]):
+        for site, first in sorted(calls[body, pos].items()):
+            file, line = site
             _, value = expand_name(term[0], body.origins[file][line - 1][4])
-            kind = used.role(pos, (file, line))
-            if kind == "count" and value.endswith(".len"):
-                value = value[:-4] + "::*.len"
-            choices = {r.spelling(r.owner) for r in used.indexed[pos] if r.site == (file, line)} if kind == "column" else set()
-            sites.extend((body, (file, line), (), v) for v in sorted(choices or {value}))
+            sites.extend((body, site, (), v) for v in spellings(used, pos, site, first, value))
         body.bound_names[term.span()] = [(role, sites)]
     for src, arg in shared:
         supplied = selected[src]

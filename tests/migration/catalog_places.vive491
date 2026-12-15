@@ -2,7 +2,8 @@ codes Book columns cost:u8
   First 3
   Next 4
 record Local len:word cost:word[2] derive copy forget
-fragment Read(key,field)
+fragment Read(key,field,subtotal=(Book.len +% Book.cost[1]))
+  guard subtotal == key.len +% key.{field}[1]
   return 10 *% key.len +% key.{field}[1]
 fn first():word
   expand Read(Book,cost)

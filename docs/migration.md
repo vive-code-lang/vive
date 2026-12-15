@@ -505,7 +505,11 @@ In the [two-caller example](../tests/migration/catalog_places.vive491),
 the first caller supplies `Book::*.len` and `Book::cost` and returns 24.
 The second supplies the record fields `Book.len` and `Book.cost` and
 returns 92. Separate syntax inputs let the shared fragment use both
-pairs. The same distinction applies to a selected row in a static loop.
+pairs. The shared default `(Book.len +% Book.cost[1])` also uses
+both selections. Migration gives the first caller the expression
+`(Book::*.len +% Book::cost[1])` and keeps the record fields for
+the second. The same distinction applies to a selected row in a
+static loop.
 
 In the [array example](../tests/migration/catalog_widths.vive491),
 `word[Book.len]` becomes `word[Book::*.len]` because the two codes
