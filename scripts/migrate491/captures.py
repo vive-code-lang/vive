@@ -3403,7 +3403,7 @@ def rewrite(files, sdk=()):
     def places(fragment, site):
         for key, values in defaults.get(site, {}).items():
             earlier, _ = fragment.default_sources.get(key, (None, None))
-            if not earlier and key in fragment.bound and len(values) == 1:
+            if not earlier and key in fragment.bound and key not in fragment.conflicts and len(values) == 1:
                 value, = values
                 if value in fragment.slots:
                     yield key, value

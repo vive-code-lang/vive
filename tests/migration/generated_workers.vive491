@@ -51,13 +51,25 @@ fragment Open(dst,i,j) local f
   f := fn(v(..):Cells):word
     expand Mix(..)
   dst = f(Cells(7,5))?
+fragment Check(i=i)
+  guard value(..)? == 7
 fragment Argument(i)
   return value(i)?
 fragment Route(dst,i) local f
   static for S in [First]
     f := fn:S
+      expand Check()
       expand Argument(..)
     dst = f(7)?
+fragment Two(i)
+  return value(..)? *% 100 +% i
+fn ordinary(i:word):word
+  expand Two(11)
+fragment Column(dst,i) local f
+  f := fn(v(..):Cells):word
+    static for i in [j]
+      expand Two(i)
+  dst = f(Cells(7,5))?
 fn main() -> out:word
   total := 0
   expand Pair total 40
@@ -77,6 +89,8 @@ fn main() -> out:word
   guard total == 7
   expand Route(total,11)
   guard total == 11
+  expand Column(total,i)
+  guard total +% ordinary(2)? == 916
   bias := 1
   Read(out,1)
   out = out +% made()? +% picked()?

@@ -188,6 +188,50 @@ def _supplied_columns(src, head, key, header):
                 yield raw.span(), field, names | {field}
 
 
+def _project_formals(src, uses, selected):
+    """A helper's explicit operand can follow a column in only some calls."""
+    formals = {(line, key) for line, (key, _) in src.trace("template_formal")}
+    columns = defaultdict(dict)
+    for (head, key), positions in uses.items():
+        for pos, term in positions:
+            if term == key and pos not in selected and (name := src.column_reads.get((pos, key))):
+                columns[pos][head, key] = name
+    for pos, choices in columns.items():
+        wrapped = src.text[pos] == "{"
+        t = src.token_at(pos + int(wrapped))
+        if not t:
+            continue
+        header = src.template_lines.get(t.line)
+        hole = "{" + t.text + "}"
+        if (header, t.text) not in formals and (header, hole) not in formals:
+            continue
+        formal = hole if wrapped and (header, hole) in formals else t.text
+        fallback = src.renamed_formals.get(header, {}).get(formal, formal).strip("{}")
+        for site, bindings in src.expanded_bindings[t.line].items():
+            reads = src.range_reads.get((pos, *site), ())
+            active = {name for role, name in choices.items() if role in reads}
+            # Unchanged spellings can be absent from the trace. Match an
+            # actual to the supplied binder in its nearest enclosing row.
+            calls = src.invocations.get(site, ())
+            for depth, ((file, line), _) in enumerate(calls):
+                if active:
+                    break
+                path = src.path_for(file)
+                outer = dict(calls[depth+1][1]) if depth+1 < len(calls) else {}
+                for ((origin, row, _), key), name in choices.items():
+                    if path == origin and outer.get(key, key) == bindings.get(formal):
+                        scope = src.files[path].static_scopes.get(f"{path}:{row}")
+                        if scope and scope[0].line < line <= scope[1].line:
+                            active.add(name)
+            if len(active) > 1:
+                src.review(pos, "choose which selected column supplies this argument")
+                continue
+            name = active.pop() if active else fallback
+            grants = src.worker_roles.grants[t.line].setdefault(site, {})
+            grants[t.start, t.text] = name if wrapped else "{" + name + "}"
+        selected.add(pos)
+
+
 def _shadowed(src, sites, projected):
     """Give a static column its own name when a draft range read the outer slot."""
     uses = defaultdict(set)
@@ -217,6 +261,8 @@ def _shadowed(src, sites, projected):
             src.review(at, "spell out the forwarded places in this static row")
     used = src.spellings | set(src.forwarded_columns.values())
     selected = {span[0] for span, _, _ in src.inner_cells}
+    if src.column_reads:
+        _project_formals(src, uses, selected)
     for (head, key), positions in uses.items():
         path, line, col = head
         name = src.forwarded_columns.get((head, key))
