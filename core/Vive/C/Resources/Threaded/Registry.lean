@@ -16,14 +16,12 @@ private def leaf (p : Program) (r : Registry) (ty : String) : Act → Option Pla
     guard (ty = stage.mode.cType)
     return .link (p.loops.length + e.pc)
 
-private def groups (depth : Nat) : List Clause → Option (List (Selector × List Clause))
-  | [] => some []
-  | c :: cs => do
+private def groups (depth : Nat) (xs : List Clause) : Option (List (Selector × List Clause)) :=
+  xs.foldrM (fun c rest => do
     let key ← c.path[depth]?
-    let rest ← groups depth cs
-    if let (first,tail) :: tail_ := rest then
-      if first = key then return (key,c :: tail) :: tail_
-    return (key,[c]) :: rest
+    if let (first,tail) :: more := rest then
+      if first = key then return (key,c :: tail) :: more
+    return (key,[c]) :: rest) []
 
 private def memberAt (fields : Array String) (origin : Nat) : Selector → Option (Nat × String)
   | .field i => do

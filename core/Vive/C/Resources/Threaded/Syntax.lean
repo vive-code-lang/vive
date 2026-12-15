@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Threaded.Frame
+import Vive.Identifier.Distinct
 
 /-! Labels, member calls, and dispatch tables recovered from the
 recursive destructor. Each descent needs a unique return label,
@@ -64,12 +65,13 @@ structure Program where
 
 def Program.sites (p : Program) := p.loops.flatMap Loop.sites
 
-def Program.returns (p : Program) (e : Site) := do
-  let s ← p.loops[e.target]?
-  s.dispatch[e.ticket]?
+attribute [local instance] decideDistinct
 
 def Program.closed (p : Program) :=
-  p.loops.all Loop.safe && decide ((p.sites.map (·.pc)).Nodup) && p.sites.all fun e => p.returns e == some e.pc
+  let sites := p.sites
+  let dispatch := p.loops.toArray.map (·.dispatch.toArray)
+  p.loops.all Loop.safe && decide ((sites.map (·.pc)).Nodup) &&
+    sites.all fun e => dispatch[e.target]?.bind (·[e.ticket]?) == some e.pc
 
 theorem Program.safe {p : Program} (ok : p.closed) (stage : s ∈ p.loops) : s.safe := by
   have a := (Bool.and_eq_true_iff.mp ok).1
@@ -79,6 +81,7 @@ theorem Program.destination {p : Program} (ok_ : p.closed) (used : e ∈ p.sites
     ∃ child, p.loops[e.target]? = some child ∧ child.dispatch[e.ticket]? = some e.pc := by
   obtain ⟨_,ok⟩ := Bool.and_eq_true_iff.mp ok_
   have result := eq_of_beq (List.all_eq_true.mp ok _ used)
-  exact Option.bind_eq_some.mp result
+  simp only [Array.getElem?_map,Option.bind_map] at result
+  simpa using Option.bind_eq_some.mp result
 
 end Vive.C.Resources.Threaded

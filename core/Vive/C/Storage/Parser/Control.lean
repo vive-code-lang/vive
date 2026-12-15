@@ -74,7 +74,7 @@ mutual
       match ← get with
       | .symbol "{" :: ts =>
         set ts
-        return .scope (← statements native k)
+        return .scope (← statements native [] k)
       | .name "if" :: .symbol "(" :: ts =>
         set ts
         let cond_ ← test
@@ -84,7 +84,7 @@ mutual
       | .name "switch" :: .symbol "(" :: ts =>
         set ts
         let selector ← test
-        let body ← Read.after "{ case 0 :" (statements native k)
+        let body ← Read.after "{ case 0 :" (statements native [] k)
         return .choose (.binary .eq selector (.literal ⟨.int,0⟩)) body .nil
       | .name "while" :: .symbol "(" :: ts =>
         set ts
@@ -104,22 +104,20 @@ mutual
         return .scope (.seq first (.repeat_ cond_ true (← statement native k) last))
       | _ => simple
 
-  private def statements (native : Read α) : Nat → Read (Statement α)
-    | _,.symbol "}" :: rest => some (.nil,rest)
+  private def statements (native : Read α) (rev : List (Statement α)) : Nat → Read (Statement α)
+    | _,.symbol "}" :: rest => some (rev.foldl (fun tail op => .seq op tail) .nil,rest)
     | 0,_ => none
     | k+1,.name id :: .symbol ":" :: ts => do
       guard (Scalar.Lexer.identifier id)
-      let (tail,rest) ← statements native k ts
-      return (.seq (.mark id) tail,rest)
+      statements native (.mark id :: rev) k ts
     | k+1,ts => do
       let (op,ts) ← match native ts with
         | some (operation,rest) => some (Statement.native operation,rest)
         | none => filling ts <|> statement native k ts
-      let (tail,rest) ← statements native k ts
-      return (.seq op tail,rest)
+      statements native (op :: rev) k ts
 end
 
 def control (native : Read α) (ts : Tokens) : Option (Statement α) :=
-  Read.complete (statements native (2*ts.length+1)) ts
+  Read.complete (statements native [] (2*ts.length+1)) ts
 
 end Vive.C.Storage.Parser

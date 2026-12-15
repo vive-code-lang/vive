@@ -182,18 +182,14 @@ private def emitStore (l : Layout) (s : Plan) : List String := Id.run do
         "  if (!(" ++ small ++ ")) " ++ extra ++ " = resume;"],
        ["  up = (void *)(" ++ link ++ " & ~" ++ mask ++ ");",
         "  resume = " ++ small ++ " ? (" ++ link ++ " & " ++ mask ++ ") : " ++ extra ++ ";"])
-  let mut lines := [name s "enter" ++ ":", "  base = " ++ data ++ ";"]
-  if s.kind == .slots then
-    lines := lines ++ ["  if (!" ++ tag ++ ") " ++ member l s "cap" ++ " = 0;"]
-  lines := lines ++ suspend ++ (if cell then [] else [name s "next" ++ ":"]) ++ nextElement l s
-  for (action,i) in s.actions.zipIdx do
+  let actions := s.actions.zipIdx.flatMap fun (action,i) =>
     match action with
-    | .arm ty path active => lines := lines ++ ["  if (" ++ l.tag ty (elementPlace l s.elem path) ++ " == " ++ toString active ++ ") {"]
-    | .endArm => lines := lines ++ ["  }"]
-    | .ordinary t path => lines := lines ++ ["  " ++ l.drop t (elementPlace l s.elem path)]
+    | .arm ty path active => ["  if (" ++ l.tag ty (elementPlace l s.elem path) ++ " == " ++ toString active ++ ") {"]
+    | .endArm => ["  }"]
+    | .ordinary t path => ["  " ++ l.drop t (elementPlace l s.elem path)]
     | .descend target path route =>
       let pc := toString (s.firstTag + i)
-      lines := lines ++ ["  up = frame;", "  frame = &(" ++ elementPlace l s.elem path ++ ");",
+      ["  up = frame;", "  frame = &(" ++ elementPlace l s.elem path ++ ");",
         "  resume = " ++ toString route ++ (if s.kind == .compact then " + phase;" else ";"), "  goto s" ++ toString target ++ "_enter;",
         "resume_" ++ pc ++ ":"] ++ restore l s path
   let release := match s.kind with
@@ -201,13 +197,16 @@ private def emitStore (l : Layout) (s : Plan) : List String := Id.run do
     | .buffer => l.storeFree s.elem false "(vv_buffer *)frame"
     | .slots => l.storeFree s.elem true "(vv_slots *)frame"
     | .compact => l.storeFree s.elem false "&((vv_compact *)frame)->storage"
-  if !cell then lines := lines ++ ["  goto " ++ name s "next" ++ ";", name s "finish" ++ ":"]
   let dispatch := s.returns.toList.zipIdx.map fun ((pc,phase),i) =>
     s!"    case {i}: phase = {phase}; goto resume_{pc};"
-  return lines ++ ["  child = frame;"] ++ recover ++
-    (if cell then [] else ["  " ++ data ++ " = base;"]) ++
-    ["  " ++ release, "  if (!up) return;", "  frame = up;", "  switch (resume) {"] ++
-    dispatch ++ ["  }", "  return;"]
+  return [
+    [name s "enter" ++ ":", "  base = " ++ data ++ ";"],
+    if s.kind == .slots then ["  if (!" ++ tag ++ ") " ++ member l s "cap" ++ " = 0;"] else [],
+    suspend, if cell then [] else [name s "next" ++ ":"], nextElement l s, actions,
+    if cell then [] else ["  goto " ++ name s "next" ++ ";", name s "finish" ++ ":"],
+    ["  child = frame;"], recover, if cell then [] else ["  " ++ data ++ " = base;"],
+    ["  " ++ release, "  if (!up) return;", "  frame = up;", "  switch (resume) {"],
+    dispatch, ["  }", "  return;"]].flatten
 
 def walkName (l : Layout) := l.namePrefix ++ "drop_walk"
 

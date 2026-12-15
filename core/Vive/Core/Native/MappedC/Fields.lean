@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.C.Mapped.Worker.Projection
 import Vive.Core.Native.MappedC.Public
 import Vive.Core.Native.MappedC.Owners.Contents
@@ -62,7 +63,7 @@ def Schema.fits (s : Schema) (aliases : List (String × RecordShape String)) : N
   | 0,_,_ => false
   | n+1,ty,c => (s.shape ty).any fun layout =>
     layout.widths.map (List.filter (· != 0)) == c.widths && layout.members.length == c.members.length &&
-      (layout.members.zip c.members).all fun (t,name) => match t with
+      Analysis.Zipped.all layout.members c.members fun t name => match t with
         | .word => name == "uint64_t"
         | .octet => name == "uint8_t"
         | .fixed r => name == r.ctype

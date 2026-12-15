@@ -228,6 +228,20 @@ pub fn caller(src:&Batch):word => src.tag
 """)
         self.check_proofs("workerSafety", "renderedDestruction")
 
+    def test_wide_recursive_destruction(self):
+        arms = "\n".join(f"  Item{i} data:buffer<word>" for i in range(32768))
+        self.source.write_text(f"""pub opaque variant Tree
+  End
+  Link child:cell<Tree>
+{arms}
+pub fn main():word
+  using tree:Tree := End()
+  return tree.tag
+""")
+        report = subprocess.check_output([VIVE, "coverage", self.source, "main"])
+        drop = json.loads(report)["exports"][0]["proofs"]["renderedDestruction"]
+        assert drop["status"] == "proved", drop["firstUnsupported"]
+
     def test_wide_callback_edited_slot(self):
         slots = "x:word " * 262144
         self.source.write_text(f"pub record T vtable run {slots}edit out?:word\n")

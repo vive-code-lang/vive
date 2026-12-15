@@ -9,7 +9,7 @@ namespace Vive.C.Resources
 inductive Selector where
   | field (index : Nat)
   | item (index : Nat)
-  deriving DecidableEq,Repr
+  deriving DecidableEq,Repr,Hashable
 
 def Selector.render : Selector → String
   | .field i => memberName i
