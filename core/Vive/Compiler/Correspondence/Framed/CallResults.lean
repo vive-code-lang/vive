@@ -484,7 +484,8 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
     let actuals := operands frame ranges 0 ++ captures.map Prod.fst
     let target := c.applied worker
-    let some (c,layout) := Surface.Frame.ResidentCall.layout? args.residents cuts args.scope.shapes args.scope.names.place ctx.calls target c actuals
+    let some (c,layout) := Surface.Frame.ResidentCall.layout? args.residents cuts args.scope.shapes
+        args.scope.names.place ctx.calls ctx.source.signature target c actuals
       | throw "missing resident call layout"
     discard <| liftM (Grants.Partition.editor args actuals c layout)
     if separate then

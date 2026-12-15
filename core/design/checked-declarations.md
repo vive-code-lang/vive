@@ -1539,9 +1539,11 @@ also identify the editor, even if no frame slot uses those types. Each caller su
 its own indices and bounds. On reuse within a caller, the reader compares
 the physical header, locals and instructions with the earlier body.
 A [nested view edit](../tests/integration/source_forms/logical_calls/places.py)
-that first binds a result to a different slot keeps its outer adapter
-local to the caller. This lets Clang eliminate copies of untouched
-fields. The example checks writeback and padding on both exits.
+can forward a result directly to a vacant slot in the caller's entry
+frame. When the caller stores a result in a local, the outer adapter
+stays local too, so Clang can eliminate copies of untouched fields.
+The example uses the same name for a callee result and a caller local.
+It checks writeback and padding on both exits.
 The [nested window example](../tests/integration/source_forms/logical_calls/windows.py)
 uses one editor for two cuts of `data` and another for `spare`.
 `sourceFramed` independently follows the index evaluations and checks

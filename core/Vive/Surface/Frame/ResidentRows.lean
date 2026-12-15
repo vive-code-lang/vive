@@ -206,8 +206,8 @@ private def relayFields (calls : Callables) (target : String) (c : Callable) (ar
     its child stores and sibling fields together so the inner call never
     receives both a parent and part of that parent. -/
 def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows) (shapes : RecordShapes)
-    (place : String → String) (calls : Callables) (target : String) (callee : Callable) (actuals : List String) :
-    Option (Callable × ResidentCall) := Id.run do
+    (place : String → String) (calls : Callables) (caller : Source.Signature) (target : String)
+    (callee : Callable) (actuals : List String) : Option (Callable × ResidentCall) := Id.run do
   let (callee,fields) := relayFields calls target callee actuals
   let mut rows := []
   let mut row := Identifier.privatePrefix ++ "row"
@@ -263,9 +263,10 @@ def ResidentCall.layout? (rs : Array ResidentRow) (cuts : ResidentWindows) (shap
     key := frame.editorKey key roles i
     let frame := {frame with identity := key}
     if i == 0 then
-      -- If a nested view edit sends results to different slots, keep its
+      -- If a nested view edit keeps a result in local storage, leave its
       -- outer adapter local so Clang can elide copies of untouched fields.
-      let captures := !inner.isEmpty && kept.any (fun (f,x) => !f.live && x.any (· != f.name)) &&
+      let forwarded := fun name => caller.entry.any fun | .slot f => !f.live && f.name == name | _ => false
+      let captures := !inner.isEmpty && kept.any (fun (f,x) => !f.live && x.any (!forwarded ·)) &&
         (calls.storageType? r.ty matches some (.view ..))
       let outer := {frame with shared := shared && !captures}
       return some (callee,⟨inner,outer,r,rest.filterMap Prod.snd ++ carried⟩)

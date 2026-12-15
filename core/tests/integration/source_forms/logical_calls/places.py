@@ -553,10 +553,10 @@ pub fn caller(n i:word):word
     def test_nested_view_edit_preserves_writeback_and_padding(self):
         fn = self.export("""pub record Row repr C count:word tag:u8 derive copy forget
 pub record Box repr C rows:Row[2] derive copy forget
-fn bump(edit count:word, stop:word):word
+fn bump(edit count:word, stop:word) -> b:word
   count +%= 1
   guard count < stop
-  return count
+  b = count
 fn forward(edit boxes:mutview<Box>, i stop:word):word
   return bump(edit boxes[0].rows[i].count, stop)?
 pub fn caller(edit boxes:mutview<Box>, i stop:word):word
