@@ -1301,6 +1301,11 @@ this copy. Within the fitted span, neither an address sum nor the
 cursor increment can wrap. The proof accepts either operand order
 and checks the same branches as the scalar loop. When the destination
 overlaps a later source byte, subsequent reads see the earlier writes.
+Folding a conditional assignment can leave an unreachable jump in the
+ordered loop. The [ordinal check](../Vive/Core/Native/ViewC/Ordinal/Flow.lean)
+requires facts at the loop entry and every in-loop successor of a row
+with facts. The [path proof](../../proofs/lean/ViveProofs/Renderer/Views/Ordinal/Path.lean)
+shows that this covers every step inside the guarded loop.
 For an unconditional single-byte map with literal operands, the C worker
 stages fixed groups. GCC at `-O2` can then vectorize a transformation such
 as `(src[i] + 7) & 255` even when the full prefix length is unknown.

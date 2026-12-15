@@ -110,6 +110,22 @@ run_cmd
   for fast in [false,true] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph name src (some fast))
 
+  -- Folding the conditional removes both arms but leaves a dead labeled jump.
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn scan(src:bytes, edit dst:mutbytes, count seed:word):word
+  last := seed
+  i := 0
+  while i < count
+    x := src[i]?
+    if last == x
+      last = 1
+    else
+      last = 0
+    dst[i] = (last +% x) & 255
+    i +%= 1
+  return last")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "scan")
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "scan" src (some true))
+
   let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn change(edit data:mutbytes, first count:word) -> n:word
   range := edit data[first, count]
   if count > 0

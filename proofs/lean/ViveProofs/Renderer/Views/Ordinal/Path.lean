@@ -24,8 +24,12 @@ structure Holds (row : Mark) (start : Slots) (last lap : Nat) (s : Slots) : Prop
   active : row.active → lap < last
   describes : Describes row.fields start lap s
 
+private theorem present {rows : Marks} {pc : Nat} {p : Mark → Bool} (hit : rows[pc]?.any p) :
+    rows[pc]? = some (rows.getD pc {}) ∧ p (rows.getD pc {}) := by
+  cases found : rows[pc]? <;> simp_all [Std.HashMap.getD_eq_getD_getElem?]
+
 theorem Holds.enter (cert : Audit q head members l) (opened : Opened l s x y k) : Holds (cert.rows.getD head {}) s j 0 s := by
-  have first := (Bool.and_eq_true_iff.mp cert.valid).1
+  have first := (present (Bool.and_eq_true_iff.mp cert.valid).1).2
   obtain ⟨pass,check⟩ := Bool.and_eq_true_iff.mp first
   refine ⟨Nat.zero_le _,fun h => ?_,?_⟩
   · change (!(cert.rows.getD head {}).active) = true at pass
@@ -60,15 +64,17 @@ theorem Holds.step (cur : Holds row start j i s) (opened : Opened l start x y k)
 theorem ordinal (cert : Audit q head members l) (opened : Opened l start x y k) (final : FinalTest l x y k j)
     (shape : q.decl.slots.length ≤ start.size) (path : Path q head members policy start i pc s) :
     Holds (cert.rows.getD pc {}) start j i s := by
-  suffices q.decl.slots.length ≤ s.size ∧ Holds (cert.rows.getD pc {}) start j i s by exact this.2
+  suffices cert.rows[pc]? = some (cert.rows.getD pc {}) ∧
+      q.decl.slots.length ≤ s.size ∧ Holds (cert.rows.getD pc {}) start j i s by exact this.2.2
   induction path with
-  | enter => exact ⟨shape,Holds.enter cert opened⟩
+  | enter => exact ⟨(present (Bool.and_eq_true_iff.mp cert.valid).1).1,shape,Holds.enter cert opened⟩
   | edge prev here there step ih =>
-    obtain ⟨ins,e,code,edge,run_⟩ := crossed step ih.1
+    obtain ⟨ins,e,code,edge,run_⟩ := crossed step ih.2.1
     have checked := List.all_eq_true.mp (Bool.and_eq_true_iff.mp cert.valid).2 _ here
-    rw [code,Option.any_some] at checked
+    rw [ih.1,Option.all_some,code,Option.any_some] at checked
     have proof := List.all_eq_true.mp checked _ edge
     simp only [List.contains_iff_mem.mpr there,Bool.not_true,Bool.false_or] at proof
-    exact ⟨(Optimizer.Elision.same_size step) ▸ ih.1,ih.2.step opened final run_ proof⟩
+    obtain ⟨known,after⟩ := present proof
+    exact ⟨known,(Optimizer.Elision.same_size step) ▸ ih.2.1,ih.2.2.step opened final run_ after⟩
 
 end ViveProofs.Renderer.Views.Ordinal

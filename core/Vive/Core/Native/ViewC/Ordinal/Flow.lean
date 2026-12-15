@@ -25,11 +25,13 @@ abbrev Marks := Std.HashMap Nat Mark
 def starts (l : Schedule) (v : Variable) (x : Lane) :=
   x.first == .term v || l.pins.any fun (key,w) => key == v && x.first == .literal w.toNat
 
+/-- A folded selection can leave a dead jump among the physical labels.
+    Require a mark at entry and at every in-region successor of a marked row. -/
 def closed (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) (rows : Marks) :=
-  let first := rows.getD head {}
-  (!first.active && first.fields.all (fun (v,x) => starts l v x)) &&
-    members.all fun pc => q.code[pc]?.any fun i => (edges q.decl.slots.length i).all fun (dst,e) =>
-      !members.contains dst || (rows.getD pc {}).after l e (dst == head) (rows.getD dst {})
+  (rows[head]?.any fun first => !first.active && first.fields.all (fun (v,x) => starts l v x)) &&
+    members.all fun pc => rows[pc]?.all fun row =>
+      q.code[pc]?.any fun i => (edges q.decl.slots.length i).all fun (dst,e) =>
+        !members.contains dst || rows[dst]?.any (row.after l e (dst == head))
 
 structure Audit (q : CheckedProc) (head : Nat) (members : List Nat) (l : Schedule) where
   rows : Marks
