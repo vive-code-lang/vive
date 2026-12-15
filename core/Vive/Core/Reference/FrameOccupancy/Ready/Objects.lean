@@ -30,36 +30,28 @@ private theorem Matches.arrayPrefix (seen : Matches rs args row slots)
 
 theorem Matches.runsObject (seen : Matches rs args row slots) (ok : ObjectOperands row op) :
     ∃ outcome, runOp policy slots mem (.object op) = .ok outcome := by
-  cases op with
-  | beginPrefix => exact ⟨_,rfl⟩
-  | closePrefix | popPrefix =>
+  cases op
+  case beginPrefix => exact ⟨_,rfl⟩
+  case' closePrefix | popPrefix =>
     obtain ⟨_,value⟩ := seen.arrayPrefix ok
-    simp only [runOp,objectOp,value,bind,Except.bind]
-    split <;> exact ⟨_,rfl⟩
-  | pushPrefix =>
+  case' pushPrefix =>
     obtain ⟨_,value⟩ := seen.arrayPrefix ok.1
     obtain ⟨_,item⟩ := seen.live ok.2
-    simp only [runOp,objectOp,value,item,bind,Except.bind]
-    split <;> exact ⟨_,rfl⟩
-  | reborrow | openPrefix | fill =>
+  case' reborrow | openPrefix | fill =>
     obtain ⟨_,value⟩ := seen.live ok
-    simp [runOp,objectOp,value,bind,Except.bind,pure,Except.pure]
-  | view =>
+  case' view =>
     obtain ⟨_,view⟩ := seen.byteView ok.1
     obtain ⟨_,start⟩ := seen.word ok.2.1
     obtain ⟨_,len⟩ := seen.word ok.2.2
-    simp only [runOp,objectOp,view,start,len,bind,Except.bind]
-    repeat' first | exact ⟨_,rfl⟩ | split
-  | read | project =>
+  case' read | project =>
     obtain ⟨_,view⟩ := seen.byteView ok.1
     obtain ⟨_,index⟩ := seen.word ok.2
-    simp only [runOp,objectOp,view,index,bind,Except.bind,pure,Except.pure]
-    repeat' first | exact ⟨_,rfl⟩ | split
-  | write =>
+  case' write =>
     obtain ⟨_,view⟩ := seen.byteView ok.1
     obtain ⟨_,index⟩ := seen.word ok.2.1
     obtain ⟨_,value⟩ := seen.live ok.2.2
-    simp only [runOp,objectOp,view,index,value,bind,Except.bind]
-    split <;> exact ⟨_,rfl⟩
+  all_goals
+    simp only [runOp,objectOp,Result.pure_ok,Result.ok_bind, *]
+    repeat' first | exact ⟨_,rfl⟩ | split
 
 end Vive.Core.Reference.FrameOccupancy.Composition

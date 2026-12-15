@@ -8,6 +8,7 @@ import Vive.Core.Reference.FrameOccupancy.Slices
 /-! Host field and sequence access require physical layouts. Text
     comparison additionally reads two entries of the region table. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
+open scoped Result
 
 private def field (rs : List Record) (kind : Option Layout) (j : Nat) : Bool :=
   match kind with
@@ -52,7 +53,7 @@ theorem Matches.runsHost (seen : Matches rs inputs row s) (ok : HostOperands rs 
   | shareBytes d i =>
     obtain ⟨_,_,read,source,items⟩ := seen.sharedSource ok
     obtain ⟨_,packed,_⟩ := sharedOctets_exact source items
-    simp [runOp,hostOp,hostResult,read,packed,bind,Except.bind,pure,Except.pure]
+    simp [runOp,hostOp,hostResult,read,packed]
   | table dst home rows =>
     have live : ∀ i ∈ rows, ∃ v, liveAt s i = .ok v := by
       intro i hit
@@ -74,7 +75,7 @@ theorem Matches.runsHost (seen : Matches rs inputs row s) (ok : HostOperands rs 
       cases item with
       | @product _ vs width _ =>
         have pos : j < vs.length := width ▸ of_decide_eq_true ok
-        simp [runOp,hostOp,hostResult,read,pos,bind,Except.bind,pure,Except.pure]
+        simp [runOp,hostOp,hostResult,read,pos]
   | get _ src index =>
     obtain ⟨kind,i⟩ := ok
     split at kind <;> try contradiction
@@ -83,13 +84,13 @@ theorem Matches.runsHost (seen : Matches rs inputs row s) (ok : HostOperands rs 
     cases shape with
     | @slice cells _ first stop _ _ =>
       by_cases large : first + value.toNat ≥ stop <;>
-        simp [runOp,hostOp,hostResult,read,n,large,bind,Except.bind,pure,Except.pure]
+        simp [runOp,hostOp,hostResult,read,n,large]
 
 /-- Given byte-view operands, both region lookups are required for an
     ordinary result, even when the two declared lengths differ. -/
 theorem textEq_iff {m : Memory} (left : readByteView slots i = .ok x) (right : readByteView slots j = .ok y) :
     (runOp policy slots m (.host (.textEq i j))).isOk ↔ x.region.valid m.regions ∧ y.region.valid m.regions := by
   by_cases hx : x.region.valid m.regions <;> by_cases hy : y.region.valid m.regions <;>
-    simp [runOp,hostOp,hostResult,left,right,ByteRegion.get?_valid,hx,hy,bind,Except.bind,pure,Except.pure,Except.isOk,Except.toBool]
+    simp [runOp,hostOp,hostResult,left,right,ByteRegion.get?_valid,hx,hy,bind,Except.bind,Except.isOk,Except.toBool]
 
 end Vive.Core.Reference.FrameOccupancy.Composition

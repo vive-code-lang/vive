@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Bind
 import Vive.Core.Reference.FrameOccupancy.Facts
 
 /-! A reached frame realizes its flow facts. A definite operand fact
     establishes that reading the physical slot succeeds. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
+open scoped Result
 
 theorem Matches.live (seen : Matches rs args a s) (present : a[i]!.present = some true) :
     ∃ v, liveAt s i = .ok v := by
@@ -23,19 +25,19 @@ theorem Matches.word (seen : Matches rs args a s) (typed : WordOperand a x) :
   | reg i =>
     obtain ⟨_,held,shape⟩ := seen.operand typed
     cases shape with
-    | @word n => exact ⟨n,by simp [readArg,held,bind,Except.bind,pure,Except.pure]⟩
+    | @word n => exact ⟨n,by simp [readArg,held]⟩
 
 theorem Matches.byteView (seen : Matches rs args a s) (typed : a[i]!.fits .bytes) :
     ∃ v, readByteView s i = .ok v := by
   obtain ⟨_,held,shape⟩ := seen.operand typed
   cases shape with
-  | @bytes v => exact ⟨v,by simp [readByteView,held,bind,Except.bind,pure,Except.pure]⟩
+  | @bytes v => exact ⟨v,by simp [readByteView,held]⟩
 
 theorem Matches.textView (seen : Matches rs args a s) (typed : a[i]!.fits .text) :
     ∃ v, readByteView s i = .ok v := by
   obtain ⟨_,held,shape⟩ := seen.operand typed
   cases shape with
-  | @text v _ => exact ⟨v,by simp [readByteView,held,bind,Except.bind,pure,Except.pure]⟩
+  | @text v _ => exact ⟨v,by simp [readByteView,held]⟩
 
 theorem traverseList (xs : List α) (s : β) {f : α → β → Result (ForInStep β)}
     (take : ∀ x ∈ xs, ∀ s, ∃ y, f x s = .ok y) :

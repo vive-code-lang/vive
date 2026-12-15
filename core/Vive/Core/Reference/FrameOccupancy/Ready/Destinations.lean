@@ -19,46 +19,40 @@ def DestinationOperands (row : Facts) : DestinationOp Nat Arg → Prop
 instance (row op) : Decidable (DestinationOperands row op) := by
   cases op <;> unfold DestinationOperands <;> infer_instance
 
+open scoped Result in
 private theorem Matches.pool {i : Nat} (seen : Matches rs inputs row slots) (typed : poolKind row[i]!.kind) :
     ∃ id, arena slots i = .ok id := by
   unfold poolKind at typed
   split at typed
   · obtain ⟨_,read,shape⟩ := seen.operand (.inr (by assumption))
     cases shape
-    simp [arena,read,bind,Except.bind,pure,Except.pure]
+    simp [arena,read]
   · obtain ⟨_,read,shape⟩ := seen.operand (.inr (by assumption))
     cases shape with
     | reference v =>
       cases v
-      simp [arena,read,bind,Except.bind,pure,Except.pure]
+      simp [arena,read]
   · contradiction
 
 theorem Matches.runsDestination (seen : Matches rs inputs row slots) (ok : DestinationOperands row op) :
     ∃ out, runOp policy slots m (.destination op) = .ok out := by
-  cases op with
-  | prepare _ count =>
+  cases op
+  case' prepare _ count =>
     obtain ⟨_,count⟩ := seen.word ok
-    simp only [runOp,destinationOp,count,bind,Except.bind]
-    split <;> exact ⟨_,rfl⟩
-  | claim =>
+  case' claim =>
     obtain ⟨_,view⟩ := seen.pool ok.1
     obtain ⟨_,index⟩ := seen.word ok.2
-    simp only [runOp,destinationOp,view,index,bind,Except.bind]
-    split <;> exact ⟨_,rfl⟩
-  | fill =>
+  case' fill =>
     obtain ⟨_,view⟩ := seen.pool ok.1
     obtain ⟨_,ticket⟩ := seen.word ok.2.1
     obtain ⟨_,item⟩ := seen.live ok.2.2
-    simp only [runOp,destinationOp,view,ticket,item,bind,Except.bind]
-    exact ⟨_,rfl⟩
-  | cancel =>
+  case' cancel =>
     obtain ⟨_,view⟩ := seen.pool ok.1
     obtain ⟨_,ticket⟩ := seen.word ok.2
-    simp only [runOp,destinationOp,view,ticket,bind,Except.bind]
-    exact ⟨_,rfl⟩
-  | finish =>
+  case' finish =>
     obtain ⟨_,view⟩ := seen.pool ok
-    simp only [runOp,destinationOp,view,bind,Except.bind]
-    exact ⟨_,rfl⟩
+  all_goals
+    simp only [runOp,destinationOp,Result.pure_ok,Result.ok_bind, *]
+    first | exact ⟨_,rfl⟩ | split <;> exact ⟨_,rfl⟩
 
 end Vive.Core.Reference.FrameOccupancy.Composition

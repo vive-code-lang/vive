@@ -3,6 +3,7 @@ import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 
 /-! Read the physical storage required by an instruction through at most one shared reference. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
+open scoped Result
 
 /-- Operand families consumed by the storage primitives. -/
 inductive StorageRead
@@ -74,6 +75,6 @@ theorem Matches.observe (seen : Matches rs args a s) (operand : StorageOperand r
   all_goals
     cases b <;> cases shape <;> try contradiction
     all_goals simp [StorageRead.Observed, readWords, readBuffer, readIndexed, readLength, readSlice,
-      readCompact, variantAt, h, bind, Except.bind, pure, Except.pure]
+      readCompact, variantAt, h]
 
 end Vive.Core.Reference.FrameOccupancy.Composition

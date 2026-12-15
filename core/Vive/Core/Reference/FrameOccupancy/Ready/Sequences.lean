@@ -17,39 +17,29 @@ def SequenceOperands (rs : List Record) (a : Facts) : Op → Prop
 theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperands rs row op) :
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction
-  case openSlice =>
+  case' openSlice =>
     obtain ⟨b, _, _, valid, shape, v⟩ := seen.storage ok.1
     obtain ⟨_, x⟩ := seen.word ok.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2
     cases b <;> cases shape <;> try contradiction
-    all_goals
-      simp only [runOp, v, x, y, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
-      split <;> exact ⟨_, rfl⟩
-  case copyFromSlice =>
+  case' copyFromSlice =>
     obtain ⟨_, _, buf⟩ := seen.observe ok.1
     obtain ⟨_, view⟩ := seen.observe ok.2.1
     obtain ⟨_, x⟩ := seen.word ok.2.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2.2
-    simp only [runOp, buf, view, x, y, bind, Except.bind]
-    split <;> exact ⟨_, rfl⟩
-  case appendSlice =>
+  case' appendSlice =>
     obtain ⟨_, _, buf⟩ := seen.observe ok.1
     obtain ⟨_, view⟩ := seen.observe ok.2
-    simp only [runOp, buf, view, bind, Except.bind]
-    split <;> exact ⟨_, rfl⟩
-  case compactOpen =>
+  case' compactOpen =>
     obtain ⟨_, _, buf⟩ := seen.observe ok.1
     obtain ⟨_, x⟩ := seen.word ok.2
-    simp only [runOp, buf, x, bind, Except.bind]
-    split <;> exact ⟨_, rfl⟩
-  case compactKeep =>
+  case' compactKeep =>
     obtain ⟨_, _, cursor⟩ := seen.observe ok.1
     obtain ⟨_, item⟩ := seen.live ok.2
-    simp only [runOp, cursor, item, bind, Except.bind]
-    split <;> exact ⟨_, rfl⟩
-  case compactClose | compactNext | compactNextBack | compactLast =>
+  case' compactClose | compactNext | compactNextBack | compactLast =>
     obtain ⟨_, _, cursor⟩ := seen.observe ok
-    simp only [runOp, cursor, bind, Except.bind]
-    split <;> exact ⟨_, rfl⟩
+  all_goals
+    simp only [runOp, Result.pure_ok, Result.ok_bind, Bool.false_eq_true, ↓reduceIte, *]
+    repeat' first | exact ⟨_, rfl⟩ | split
 
 end Vive.Core.Reference.FrameOccupancy.Composition

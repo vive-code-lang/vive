@@ -18,34 +18,28 @@ def ProductOperands (rs : List Record) (a : Facts) : Op → Prop
 theorem Matches.runsProduct (seen : Matches rs args a s) (ok : ProductOperands rs a op) :
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction
-  case move | drop =>
+  case' move | drop =>
     obtain ⟨_, v⟩ := seen.live ok
-    simp [runOp, v, bind, Except.bind, pure, Except.pure]
-  case pack | inject =>
+  case' pack | inject =>
     have each i h := seen.live (ok i h)
     obtain ⟨_, all⟩ := readList each
-    simp [runOp, all, bind, Except.bind, pure, Except.pure]
-  case unpack i _ =>
+  case' unpack i _ =>
     simp only [ProductOperands] at ok
     split at ok <;> try contradiction
     rename_i ts found
     obtain ⟨_, v, shape⟩ := seen.operand (.inr found)
     cases shape
-    simp [runOp, v, bind, Except.bind, pure, Except.pure]
-  case caseOf =>
+  case' caseOf =>
     obtain ⟨_, _, variant⟩ := seen.observe ok
-    simp only [runOp, variant, bind, Except.bind]
-    split <;> exact ⟨_, rfl⟩
-  case borrow =>
+  case' borrow =>
     obtain ⟨_, selected⟩ := Option.isSome_iff_exists.mp ok
     obtain ⟨_, v, _⟩ := seen.projects selected
-    simp [runOp, v, bind, Except.bind, pure, Except.pure]
-  case borrowCell =>
+  case' borrowCell =>
     obtain ⟨b, _, _, valid, shape, v⟩ := seen.storage ok.1
     obtain ⟨_, x⟩ := seen.word ok.2
     cases b <;> cases shape <;> try contradiction
-    all_goals
-      simp only [runOp, v, x, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
-      split <;> exact ⟨_, rfl⟩
+  all_goals
+    simp only [runOp, Result.pure_ok, Result.ok_bind, Bool.false_eq_true, ↓reduceIte, *]
+    first | exact ⟨_, rfl⟩ | split <;> exact ⟨_, rfl⟩
 
 end Vive.Core.Reference.FrameOccupancy.Composition

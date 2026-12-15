@@ -5,6 +5,7 @@ import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 
 /-! Compare two views of scalar storage. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
+open scoped Result
 
 def integerSlice (row : Facts) (i : Nat) : Bool :=
   match row[i]!.kind with | some (.slice t) => (Ty.slice t).isIntegerSlice | _ => false
@@ -28,9 +29,9 @@ theorem Matches.compareViews (seen : Matches rs args row slots) (ok : compares r
   · obtain ⟨_,read,shape⟩ := seen.operand left
     obtain ⟨_,view⟩ := seen.byteView right
     cases shape
-    simp [equalViewValues,read,view,bind,Except.bind,pure,Except.pure]
+    simp [equalViewValues,read,view]
   · obtain ⟨_,_,_,x⟩ := readsIntegers seen left
     obtain ⟨_,_,_,y⟩ := readsIntegers seen right
-    simp [equalViewValues,readSlice,x,y,bind,Except.bind,pure,Except.pure]
+    simp [equalViewValues,readSlice,x,y]
 
 end Vive.Core.Reference.FrameOccupancy.Composition
