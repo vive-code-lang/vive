@@ -40,7 +40,7 @@ def substitute (p : Checked) (updated : List CheckedProc) : Option Checked := do
 
 def propose (p : Checked) (root symbol : String) (unit : C.TranslationUnit)
     (index := Literals.scalarWorkers unit) : Option Checked := do
-  let members ← (Group.gather p unit.definitions root symbol index.get).toOption
+  let members ← Literals.scalarGroup p root symbol unit index
   substitute p (members.filterMap compact)
 
 def arguments (graph : Checked) (root : String) (choices : List Optimization.Worker) : List Optimization.Worker :=

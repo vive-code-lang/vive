@@ -30,7 +30,7 @@ def read (r : Request) (src tgt : Checked) (root : String) (action : Result C.Ex
     let workers := C.Views.Program.index u.definitions
     let _ ← ViewC.Group.definition workers (root,w.target)
     let inspect := fun g (_ : Core.Typing.Notes) => ViewC.Providers.read v src g root w.target u workers
-    let c ← composeWith src tgt root w.target u inspect choices .byValue
+    let c ← composeWith src tgt root w.target u inspect choices .byValue (.pure workers)
     if ok : c.image.definition.worker.params.map C.Views.Variable.mode = w.modes ∧
         ViewC.shape c.image.proc = some (w.inputs.map C.Views.Mode.kind,w.outputs.length) ∧
         w.errors = c.image.proc.decl.errorSlots w.byValue then

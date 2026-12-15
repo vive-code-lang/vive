@@ -29,25 +29,28 @@ structure Chain (source optimized : Checked) (root symbol : String) (unit : C.Tr
 
 def composeWith (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
     {ImageOf : Checked → Typing.Notes → Type} (inspect : ∀ p notes, Result (ImageOf p notes))
-    (choices : List Optimization.Worker := []) (mode := Optimization.Assumptions.frame) :
+    (choices : List Optimization.Worker := []) (mode := Optimization.Assumptions.frame)
+    (views := Literals.viewWorkers unit) :
     Result (Chain source optimized root symbol unit ImageOf mode) := do
   match h : source.findProc? root with
   | none => throw s!"missing source worker '{root}'"
   | some original =>
     let workers := Literals.scalarWorkers unit
-    let graph := Literals.candidate optimized root symbol unit workers
+    let graph := Literals.candidate optimized root symbol unit workers views
+    have same : Literals.candidate optimized root symbol unit = graph :=
+      congrArg (@Literals.candidate optimized root symbol unit workers) (Literals.sameViews views)
     let attempt (g : Checked) (recovered : Decisions.Derived optimized root symbol unit g)
         (params : List Optimization.Worker) : Result (Chain source optimized root symbol unit ImageOf mode) := do
       let target ← (Typing.reconstruct g root (CallFrame.infer g)).mapError (·.reason)
       let image ← inspect target.graph target.notes
       let optimization ← (Optimization.validate source target.graph root (choices := params) (mode := mode)).mapError (·.reason)
       return ⟨original,h,g,recovered,target,optimization,image⟩
-    let initial := attempt graph (.inl rfl) choices
+    let initial := attempt graph (.inl same) choices
     match initial with
     | .ok _ => initial
     | .error _ =>
       match eq : Decisions.propose graph root symbol unit workers with
-      | some folded => attempt folded (.inr eq) (Decisions.arguments optimized root choices)
+      | some folded => attempt folded (.inr (by rw [same]; exact eq)) (Decisions.arguments optimized root choices)
       | none => initial
 
 def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)

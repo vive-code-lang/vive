@@ -45,7 +45,7 @@ def readBody (source : Checked) (name symbol : String) (unit : C.TranslationUnit
     if let .ok ⟨cfg,im⟩ := reader source t.val then
       return ⟨im.proc,im.found,source,.direct,⟨_,t.property⟩,cfg,im⟩
   let _ ← ViewC.Group.definition workers (name,symbol)
-  let chain ← composeWith source (← optimized.graph.get) name symbol unit reader optimized.choices.get
+  let chain ← composeWith source (← optimized.graph.get) name symbol unit reader optimized.choices.get (views := .pure workers)
   return ⟨chain.original,chain.selected,_,.optimized chain.optimization,
     ⟨_,chain.target.checked.typed⟩,chain.image.1,chain.image.2⟩
 

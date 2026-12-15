@@ -37,15 +37,41 @@ private def viewWrites (w : C.Views.Worker) : Nat → Bool :=
 def scalarWorkers (unit : C.TranslationUnit) : Thunk (Worker.Index unit.definitions) :=
   .mk fun _ => DefinitionIndex.prepare Parser.parseWorker unit.definitions
 
+def viewWorkers (unit : C.TranslationUnit) : Thunk (C.Views.Program.Index unit.definitions) :=
+  .mk fun _ => C.Views.Program.index unit.definitions
+
+/-- Every index stores the complete parse, including its declaration order. -/
+theorem sameViews (views : Thunk (C.Views.Program.Index unit.definitions)) : viewWorkers unit = views := by
+  rcases views with ⟨read⟩
+  apply congrArg Thunk.mk
+  funext x
+  rcases read x with ⟨_,rfl⟩
+  rfl
+
+/-- A scalar worker signature needs storage for every argument.
+    Delay reading the whole unit when no such signature can match. -/
+def scalarGroup (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
+    (index : Thunk (Worker.Index unit.definitions)) : Option (List (Group.Member p unit.definitions)) := do
+  let proc ← p.findProc? name
+  guard (proc.decl.args.all fun arg => (Workers.storage arg.ty).isSome)
+  (Group.gather p unit.definitions name symbol index.get).toOption
+
+private def proposes (q : CheckedProc) := q.code.any fun ins => (offer q ins).isSome
+
 private def symbols (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
-    (index : Worker.Index unit.definitions) : List (String × (Nat → Bool)) :=
-  match Group.gather p unit.definitions name symbol index with
-  | .ok members => members.map fun x => (x.key.1,written x.worker)
-  | .error _ =>
+    (index : Thunk (Worker.Index unit.definitions)) (views : Thunk (C.Views.Program.Index unit.definitions)) :
+    List (String × (Nat → Bool)) :=
+  match scalarGroup p name symbol unit index with
+  | some members => members.map fun x => (x.key.1,written x.worker)
+  | none =>
     let skip := fun callee => (p.findProc? callee).any (·.decl.nativeLeaf.isSome)
-    match Native.ViewC.Group.members p unit.definitions (name,symbol) skip with
+    match Native.ViewC.Group.members p unit.definitions (name,symbol) skip views.get with
     | .ok members => members.map fun x => (x.key.1,viewWrites x.worker)
-    | .error _ => (index.get (·.name) symbol).toList.map fun w => (name,written w)
+    | .error _ =>
+      -- Without a complete group only the root can contribute assignments.
+      if p.procs.any (fun q => q.decl.name == name && proposes q) then
+        (index.get.get (·.name) symbol).toList.map fun w => (name,written w)
+      else []
 
 -- The optimizer fills dead program counters with refusal returns.
 -- Recover a total worker when its emitted branches cannot reach any.
@@ -58,10 +84,10 @@ private def total (q : CheckedProc) : CheckedProc := Id.run do
 /-- Propose a select only at a comparison whose emitted label has an
 assignment. Higher priority branch decisions keep their original PCs. -/
 def candidate (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
-    (index := scalarWorkers unit) : Checked :=
+    (index := scalarWorkers unit) (views := viewWorkers unit) : Checked :=
   let p := {p with procs := p.procs.map total}
-  if p.procs.any (fun q => q.code.any (fun ins => (offer q ins).isSome)) then
-    let workers := symbols p name symbol unit index.get
+  if p.procs.any proposes then
+    let workers := symbols p name symbol unit index views
     {p with procs := p.procs.map fun q =>
       (workers.find? (·.1 == q.decl.name)).elim q fun (_,sites) => (assignments q sites).getD q}
   else p
