@@ -89,6 +89,9 @@ where
       simp +zetaDelta only [String.next'_eq]
       repeat first | exact token.lt_next _ | apply Nat.lt_trans _ (token.lt_next _)
 
+/-- Count decoded octets, starting at the preceding row's endpoint if supplied. -/
+def measure (token : String) (base := 0) : Result Nat := fold token (fun n _ => n+1) base
+
 def decode (token : String) : Result (Array UInt8) := fold token Array.push #[]
 
 @[inline] def packed (token : String) :=

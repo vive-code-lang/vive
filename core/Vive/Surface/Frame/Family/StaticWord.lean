@@ -582,7 +582,7 @@ def computed (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
 def initializer (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
     Except String String :=
   if ts.size == 1 && Core.ByteLiterals.quoted ts[0]!.text then
-    match Core.ByteLiterals.decode ts[0]!.text with
+    match Core.ByteLiterals.measure ts[0]!.text with
     | .ok _ => .ok ts[0]!.text
     | .error msg => failAt path ts[0]!.toSite "S_SYNTAX" msg
   else computed scope path ts site

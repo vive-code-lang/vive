@@ -168,19 +168,11 @@ def Initializer (books : Frame.StaticWord.Scope) (path : String) (ts : Array Tok
 theorem initializer_iff : initializer books path ts site = .ok text ↔ Initializer books path ts site text := by
   unfold initializer Initializer
   split
-  · cases read : Vive.Core.ByteLiterals.decode ts[0]!.text with
-    | ok bytes =>
-      constructor
-      · intro h; cases h
-        exact ⟨rfl,_,Grammar.ByteLiterals.decode_iff.mp read⟩
-      · rintro ⟨rfl,_⟩; rfl
-    | error msg =>
-      constructor
-      · intro h; cases h
-      · rintro ⟨rfl,bytes,h⟩
-        have ok := (Grammar.ByteLiterals.decode_iff (bytes := bytes.toArray)).mpr h
-        rw [read] at ok
-        contradiction
+  · by_cases eq : text = ts[0]!.text
+    · subst text
+      rw [←Grammar.ByteLiterals.measured]
+      cases Vive.Core.ByteLiterals.measure ts[0]!.text <;> simp [failAt,Except.isOk,Except.toBool]
+    · cases Vive.Core.ByteLiterals.measure ts[0]!.text <;> simp [failAt,eq,Ne.symm eq]
   · rw [computed_iff]
     constructor
     · rintro ⟨n,value⟩; exact ⟨n,value.fits,value⟩

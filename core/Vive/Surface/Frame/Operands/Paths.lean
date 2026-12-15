@@ -31,8 +31,8 @@ def rangeArgument (e : Expr) := (operandRange? e).isSome || (namedArgument? e).i
 def byteLiteralProperty? (base : Expr) (property : String) : Core.Result (Option Nat) := do
   let .name t := base | return none
   unless Core.ByteLiterals.quoted t.text && (property == "len" || property == "stride") do return none
-  let bytes ← Core.ByteLiterals.decode t.text
-  return some (if property == "len" then bytes.size else 1)
+  let size ← Core.ByteLiterals.measure t.text
+  return some (if property == "len" then size else 1)
 
 def fieldPath (e : Expr) := e.members Token.text
 

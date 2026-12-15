@@ -163,7 +163,7 @@ private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
   unfold Frame.Family.value
   apply Total.After.bind _ _ Total.After.take
   intro t
-  cases Vive.Core.ByteLiterals.decode t.text <;> resolve fieldsEnd, label
+  cases Vive.Core.ByteLiterals.measure t.text <;> resolve fieldsEnd, label
 
 private theorem rowValue : Ends Frame.Family.rowValue := by
   intro base term

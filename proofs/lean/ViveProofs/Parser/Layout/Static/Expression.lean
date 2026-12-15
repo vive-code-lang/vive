@@ -81,13 +81,13 @@ theorem byteProperty_iff : Frame.byteLiteralProperty? base key = .ok (some n) �
     · rename_i t
       by_cases prop : Vive.Core.ByteLiterals.quoted t.text ∧ (key = "len" ∨ key = "stride")
       · simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,if_pos prop,pure_bind] at h
-        obtain ⟨bs,read,eq⟩ := Vive.Core.Result.bind_ok h
-        refine ⟨t,_,rfl,prop.1,prop.2,Grammar.ByteLiterals.decode_iff.mp read,?_⟩
-        simpa using (Option.some.inj (Except.ok.inj eq)).symm
+        obtain ⟨_,read,eq⟩ := Vive.Core.Result.bind_ok h
+        obtain ⟨_,lit,rfl⟩ := Grammar.ByteLiterals.measure_iff.mp read
+        exact ⟨t,_,rfl,prop.1,prop.2,lit,by simpa using (Option.some.inj (Except.ok.inj eq)).symm⟩
       · simp [prop,pure,Except.pure] at h
     · cases h
   · rintro ⟨t,bytes,rfl,quote,key_,lit,rfl⟩
-    have read := (Grammar.ByteLiterals.decode_iff (bytes:=bytes.toArray)).mpr lit
+    have read := (Grammar.ByteLiterals.measure_iff (start := 0)).mpr ⟨_,lit,rfl⟩
     simp [Frame.byteLiteralProperty?,quote,key_,read,pure,Except.pure,bind,Except.bind]
 
 def Property (books : Frame.StaticWord.Scope) (owner : Expr) (key : Token) (v : Int) : Prop :=

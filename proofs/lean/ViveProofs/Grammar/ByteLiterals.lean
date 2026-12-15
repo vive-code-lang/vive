@@ -183,15 +183,23 @@ theorem decode_iff : decode text = .ok bytes ↔ Literal text bytes.toList := by
   rw [decode,fold_iff]
   cases bytes; simp
 
-theorem decoded : (decode s).isOk ↔ ∃ bs, Literal s bs := by
-  constructor
-  · intro h
-    cases e : decode s with
-    | error _ => rw [e] at h; cases h
-    | ok result => exact ⟨_,decode_iff.mp e⟩
-  · rintro ⟨bs,lit⟩
-    have ok : decode s = .ok bs.toArray := decode_iff.mpr (by simpa using lit)
-    rw [ok]; rfl
+theorem measure_iff : measure s start = .ok n ↔ ∃ bs, Literal s bs ∧ n = start + bs.length := by
+  have size (bs : List UInt8) (k : Nat) : bs.foldl (fun n _ => n+1) k = k + bs.length := by
+    induction bs generalizing k with
+    | nil => simp
+    | cons b bs ih => rw [List.foldl_cons,ih]; simp; omega
+  simp only [Vive.Core.ByteLiterals.measure,fold_iff,size]
+
+private theorem accepts {emit : α → UInt8 → α} :
+    (fold s emit acc).isOk ↔ ∃ bs, Literal s bs := by
+  have success (r : Vive.Core.Result α) : r.isOk ↔ ∃ n, r = .ok n := by
+    cases r <;> simp [Except.isOk,Except.toBool]
+  rw [success]
+  simp only [fold_iff,exists_comm (α := α),exists_and_left,exists_eq,and_true]
+
+theorem decoded : (decode s).isOk ↔ ∃ bs, Literal s bs := accepts
+
+theorem measured : (measure s).isOk ↔ ∃ bs, Literal s bs := accepts
 
 /-- A decoded literal cannot cross a physical line. -/
 theorem Literal.token (h : Literal s bytes) : Token s bytes := by

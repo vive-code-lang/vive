@@ -14,7 +14,7 @@ def arguments (d : Declaration) : List String :=
 
 def advance (width location : String) (count : Nat) (item : String) : Except String Nat :=
   if width == "u8" && Core.ByteLiterals.quoted item then
-    (Core.ByteLiterals.fold item (fun n _ => n+1) count).mapError fun msg => s!"{location}: {msg}"
+    (Core.ByteLiterals.measure item count).mapError fun msg => s!"{location}: {msg}"
   else .ok (count+1)
 
 def point (row : Line) (count : Nat) : Line := {row with content := [toString count]}

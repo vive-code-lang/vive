@@ -89,7 +89,7 @@ def groupCell (s : String) :=
 def value (bare := false) : Parse String := do
   let t ← take
   if Core.ByteLiterals.quoted t.text then
-    if let .error e := Core.ByteLiterals.decode t.text then syntaxError t e
+    if let .error e := Core.ByteLiterals.measure t.text then syntaxError t e
     return t.text
   if placeCell t.text then
     qualified t (← cellFields t.text) bare

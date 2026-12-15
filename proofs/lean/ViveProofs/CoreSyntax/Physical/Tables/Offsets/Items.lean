@@ -12,19 +12,12 @@ open Vive.Core (WordWidth)
 abbrev Values (w : WordWidth) (row : Line) := Series (Entry w) row.words
 abbrev Decoding (w : WordWidth) := Types.Each (Values w)
 
-private theorem size (bs : List UInt8) (n : Nat) :
-    bs.foldl (fun n _ => n+1) n = n + bs.length := by
-  induction bs generalizing n with
-  | nil => simp
-  | cons b bs ih => rw [List.foldl_cons,ih]; simp; omega
-
 private theorem step (src : Entry w item vals) :
     advance (spelling w) loc count item = .ok (count + vals.length) := by
   cases src with
   | one s _ => simp [advance,s.unquoted]
   | bytes src =>
-    have total := (Grammar.ByteLiterals.fold_iff (emit := fun n _ => n+1) (acc := count)).mpr
-      ⟨_,src,(size _ count).symm⟩
+    have total := (Grammar.ByteLiterals.measure_iff (start := count)).mpr ⟨_,src,rfl⟩
     simp [advance,spelling,src.quoted,total,Except.mapError]
 
 theorem count (src : Series (Entry w) tokens vals) (pos : Nat) :

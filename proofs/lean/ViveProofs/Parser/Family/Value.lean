@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Family.Cells
 import ViveProofs.Parser.Path
 import ViveProofs.Parser.Layout.Template.Parts
 import ViveProofs.Parser.Number
+import ViveProofs.Grammar.ByteLiterals
 
 /-! A literal family cell retains its spelling. A symbol collects
     its maximal dotted path and any code member or wildcard. -/
@@ -204,7 +205,8 @@ theorem value_iff : Reads (Frame.Family.value bare) s v t ↔ Value s v t bare :
   simp only [and_assoc,exists_and_left,exists_eq_left']
   by_cases q : Vive.Core.ByteLiterals.quoted (token s).text
   · simp only [q,↓reduceIte]
-    cases Vive.Core.ByteLiterals.decode (token s).text <;> simp [Except.isOk,Except.toBool]
+    rw [Grammar.ByteLiterals.decoded,←Grammar.ByteLiterals.measured]
+    cases Vive.Core.ByteLiterals.measure (token s).text <;> simp [Except.isOk,Except.toBool]
   · simp only [if_neg q,pure_bind]
     by_cases id : Vive.Surface.Frame.Family.placeCell (token s).text
     · simp only [id,↓reduceIte,reads_bind,cellFields_iff,qualified_iff]
