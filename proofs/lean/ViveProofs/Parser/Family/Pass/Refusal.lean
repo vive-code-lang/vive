@@ -19,6 +19,18 @@ theorem bind_failed {read : Except ε α} {f : α → Except ε β} :
     (read >>= f) = .error msg ↔ read = .error msg ∨ ∃ x, read = .ok x ∧ f x = .error msg := by
   cases read <;> simp [bind,Except.bind]
 
+/-- A block can fail during preparation, indexing or deferred selection. -/
+theorem iteration_failed :
+    Vive.Surface.Frame.FamilyPass.iteration path lines mask s = .error msg ↔
+      selection path lines mask s.pos = .error msg ∨
+        ∃ read, selection path lines mask s.pos = .ok (.scoped read) ∧
+          (s.books.advance path s.output = .error msg ∨
+            ∃ books, s.books.advance path s.output = .ok books ∧ read books.codes = .error msg) := by
+  unfold Vive.Surface.Frame.FamilyPass.iteration
+  cases selection path lines mask s.pos with
+  | error => simp [bind,Except.bind]
+  | ok pick => cases pick <;> simp [bind_failed,pure,Except.pure]
+
 private theorem branch_failed {q : Bool} {a b : Except ε α} :
     (if q then a else b) = .error msg ↔ (q ∧ a = .error msg) ∨ (¬q ∧ b = .error msg) := by
   cases q <;> simp
@@ -30,18 +42,11 @@ def Problem (path : String) (lines : Array String) (mask : Nat → Prop) (fs : T
   match route mask lines s.pos with
   | .lookup => expand path lines s.pos = .error msg
   | .project => Vive.Surface.Frame.CodeProjection.expand path lines s.pos s.output s.books fs = .error msg
-  | .iteration =>
-      s.books.advance path s.output = .error msg ∨ ∃ books, s.books.advance path s.output = .ok books ∧
-        let read := Vive.Surface.Frame.FamilyPass.iteration books.codes path (original n head.2)
-        read = .error msg ∨ ∃ f, read = .ok f ∧ (Vive.Surface.Frame.FamilyBody.read path lines head.1 = .error msg ∨
-          ∃ b, Body lines head.1 b ∧ instances books.codes path fs (masked mask) ⟨f,b⟩ {}
-            #[] = .error msg)
-  | .selection => StaticBlock.read path lines s.pos = .error msg ∨
-      ∃ b, Block path lines s.pos b ∧
-        ((Composed.Needed (masked mask) b ∧ (s.books.advance path s.output = .error msg ∨
-          ∃ books, s.books.advance path s.output = .ok books ∧
-            instances books.codes path fs (masked mask) b {} #[] = .error msg)) ∨
-        (¬ Composed.Needed (masked mask) b ∧ selected path b s.output = .error msg))
+  | .selection => Vive.Surface.Frame.FamilyPass.iteration path lines (masked mask) s = .error msg ∨
+      ∃ b scope, Iteration path lines (masked mask) s b scope ∧
+        match scope with
+        | none => selected path b s.output = .error msg
+        | some books => instances books.codes path fs (masked mask) b {} #[] = .error msg
   | .instance_ => application path head.2 n fs = .error msg ∨
       ∃ u, Declared.Document (Declared.UseSpec fs false) path head.2 n u ∧
         ((Composed.Loops u ∧ (s.books.advance path s.output = .error msg ∨
@@ -59,8 +64,8 @@ theorem problem_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.siz
     visit path lines hidden fs s = .error msg ↔ Problem path lines mask fs s msg := by
   simp only [Problem,visit,route_eq ok,copies_eq]
   cases route mask lines s.pos <;>
-    simp [masked_eq ok,bind_failed,Declared.application_iff,Block.read_iff live,Body.read_iff,pure,Except.pure,
-      branch_failed,Composed.loops_iff,Composed.needed_iff]
+    simp [masked_eq ok,bind_failed,Declared.application_iff,Prod.exists,Option.exists,iteration_iff live,
+      pure,Except.pure,branch_failed,Composed.loops_iff]
   cases Vive.Surface.Frame.FamilyAssembly.leafEnd? lines s.pos <;>
     simp [bind_failed,Staged.rejected_iff,pure,Except.pure]
 

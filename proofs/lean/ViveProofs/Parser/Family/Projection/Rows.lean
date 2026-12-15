@@ -23,13 +23,12 @@ theorem headers_eq (path lines first stop) : (headers path lines first stop).rea
   index_eq _ _ _
 
 /-- Projected rows use the same staged selector as assembly fragments. -/
-def Selected (codes : Codes) (path : String) (row : ExpandedRow)
+def Selected (codes : Codes) (path : String) (ts : Array Token)
     (env : Substitution.Bindings) (f : Family) :=
-  ∃ ts, lex path row.text row.origin.number = .ok ts ∧
-    Staged.Loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env f codes.fragmentSites
+  Staged.Loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env f codes.fragmentSites
 
-theorem selected_iff : select codes path row env = .ok f ↔ Selected codes path row env f := by
-  simp only [select,selectTokens,Selected,Layout.bind_result,Staged.loop_iff]
+theorem selected_iff : selectTokens codes path ts env = .ok f ↔ Selected codes path ts env f :=
+  Staged.loop_iff
 
 /-- The selected header includes every authored row through its closing delimiter.
     A condition or binding sees the same preceding codebooks as a loop. -/
@@ -40,7 +39,7 @@ inductive Choice (codes : Codes) (path : String) (lines : Array String) (i : Nat
       Choice codes path lines i env previous none
   | loop (key : keyword? lines i == some "for")
       (capture : Block.Capture path lines i ts stop)
-      (family : Selected codes path ⟨Block.source lines i stop,{number:=i+1}⟩ env f) :
+      (family : Selected codes path ts env f) :
       Choice codes path lines i env previous (some (stop, .rows f none))
   | staged (key : (keyword? lines i).any (["let", "if", "else"].contains ·))
       (use_ : Staged.Request path (FamilyBody.group lines i true).2
@@ -75,8 +74,7 @@ private theorem choice (h : action codes path lines i env prev = .ok d) (live : 
     have capture := (Block.capture_iff live).mp header_
     obtain ⟨f,parsed,h⟩ := bind_ok h
     cases h
-    exact .loop sel capture
-      (selected_iff.mp (by simpa only [select,scanned_iff.mpr (capture.scan live),bind,Except.bind] using parsed))
+    exact .loop sel capture (selected_iff.mp parsed)
   · by_cases key : FamilyDirective.staged (keyword? lines i)
     · rw [staged_action sel key] at h
       obtain ⟨d,use_,h⟩ := bind_ok h
@@ -94,9 +92,7 @@ theorem choice_iff (live : i < lines.size) :
   | plain outside none_ =>
     simp only [action,readHeader,Thunk.get,FamilyDirective.staged,if_neg outside,if_neg none_,pure_bind]; rfl
   | loop key capture header_ =>
-    have ok := selected_iff.mpr header_
-    simp only [select,scanned_iff.mpr (capture.scan live),bind,Except.bind] at ok
-    simp only [loop_action key,(Block.capture_iff live).mpr capture,bind,Except.bind,ok]
+    simp only [loop_action key,(Block.capture_iff live).mpr capture,bind,Except.bind,selected_iff.mpr header_]
     rfl
   | staged key use_ =>
     have outside : ¬ (keyword? lines i == some "for") := by

@@ -18,40 +18,60 @@ structure State where
   books : CodeProjection.Prefix := {}
 
 inductive Kind where
-  | hidden | lookup | project | definition | instance_ | selection | iteration | literal
+  | hidden | lookup | project | definition | instance_ | selection | literal
   deriving BEq, DecidableEq
 
-def classify (masked : Bool) (lines : Array String) (i : Nat) : Kind :=
-  let row := lines[i]!.toSubstring
+def classify (masked : Bool) (line : String) : Kind :=
+  let row := line.toSubstring
   if masked then .hidden
   else if hasCodeLookup row then .lookup
   else if Source.projectedCollection row then .project
   else if FamilyDirective.defines row then .definition
   else if FamilyDirective.applies row then .instance_
-  else if Source.Bodies.isNamespace row then .iteration
-  else if FamilyDirective.selection row then if StaticBlock.needsScope (FamilyBody.group lines i).2 then .iteration else .selection
+  else if Source.Bodies.isNamespace row || FamilyDirective.selection row then .selection
   else .literal
 
 def original (line : Nat) (text : String) : ExpandedRow := ⟨text,{number:=line}⟩
 
-def iteration (codes : Codes) (path : String) (header : ExpandedRow) :=
-  if Source.Bodies.isNamespace header.text.toSubstring then .ok FamilyOutput.once
-  else CodeProjection.select codes path header {}
+inductive Selection where
+  | literal (block : StaticBlock)
+  | scoped (read : Codes → Except String StaticBlock)
+
+/-- An importer can ask whether the block needs preceding declarations
+    without resolving its selector or reading the contents of a namespace. -/
+def selection (path : String) (lines : Array String) (mask : Nat → Bool) (i : Nat) :
+    Except String Selection := do
+  if Source.Bodies.isNamespace lines[i]!.toSubstring then
+    return .scoped fun _ => do return ⟨FamilyOutput.once,← FamilyBody.read path lines (FamilyBody.groupEnd lines i)⟩
+  let (ts,first) ← StaticBlock.header path lines i
+  let (binders,c) ← Pass.finish (Family.loopHead false false) {path,tokens:=ts}
+  if Family.namedSource c.tokenAt.text || Family.Range.computed ts c.pos then
+    return .scoped fun codes => do
+      let f ← CodeProjection.selectTokens codes path ts {}
+      return ⟨f,← FamilyBody.read path lines first⟩
+  let (f,_) ← Pass.finish (binders.select none <* Surface.expect "<eof>") c
+  let b : StaticBlock := ⟨f,← FamilyBody.read path lines first⟩
+  return if FamilyOutput.composed mask b then .scoped (fun _ => .ok b) else .literal b
+
+def iteration (path : String) (lines : Array String) (mask : Nat → Bool) (s : State) :
+    Except String (StaticBlock × Option CodeProjection.Prefix) := do
+  match ← selection path lines mask s.pos with
+  | .literal b => return (b,none)
+  | .scoped read =>
+    let books ← s.books.advance path s.output
+    return (← read books.codes,some books)
 
 def enclose (header : ExpandedRow) (b : Buffer) : Buffer :=
   if Source.Bodies.isNamespace header.text.toSubstring then
     (#[header] ++ b).push (FamilyOutput.dedent header.origin.number)
   else b
 
-private def State.finish (s : State) (stop : Nat) (books : CodeProjection.Prefix) (rows : Buffer) : State :=
-  ⟨stop,s.output ++ rows,true,books⟩
-
 def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (families : TemplateScope)
     (s : State) : Except String State := do
   let first := s.pos+1
   let line := lines[s.pos]!
   let out := s.output
-  match classify (hidden.contains first) lines s.pos with
+  match classify (hidden.contains first) line with
   | .hidden => return ⟨first,out.push (original first line),s.expanded,s.books⟩
   | .lookup =>
     let generated ← CodeLookup.expand path lines s.pos
@@ -67,20 +87,11 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (fam
       let books ← s.books.advance path out
       return ⟨head.1,← FamilyOutput.namedSelection books.codes path families use {line := first} out,true,books⟩
     return ⟨head.1,← FamilyOutput.named use {line := first} out,true,s.books⟩
-  | .iteration =>
-    let books ← s.books.advance path out
-    let head := FamilyBody.group lines s.pos
-    let header := original first head.2
-    let family ← iteration books.codes path header
-    let body ← FamilyBody.read path lines head.1
-    let rows ← FamilyOutput.instances (books.codes (family.rows.size > 1)) path families hidden.contains ⟨family,body⟩ {} #[]
-    return s.finish body.stop books (enclose (original first line) rows)
   | .selection =>
-    let b ← StaticBlock.read path lines s.pos
-    if FamilyOutput.composed hidden.contains b then
-      let books ← s.books.advance path out
+    let (b,scope?) ← iteration path lines hidden.contains s
+    if let some books := scope? then
       let rows ← FamilyOutput.instances (books.codes (b.family.rows.size > 1)) path families hidden.contains b {} #[]
-      return s.finish b.body.stop books rows
+      return ⟨b.body.stop,out ++ enclose (original first line) rows,true,books⟩
     else
       let rows ← FamilyOutput.selected path b out
       return ⟨b.body.stop,rows,true,s.books⟩

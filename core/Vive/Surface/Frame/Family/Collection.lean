@@ -9,13 +9,6 @@ import Vive.Analysis.ResultOrder
     through its direct imports. A definition retains its source
     body and the lexical settings in effect at its header. -/
 namespace Vive.Surface.Frame
-/-- Named selectors and computed ranges consult the declarations at
-    their use site. Literal tables may span several unindented rows. -/
-def StaticBlock.needsScope (line : String) : Bool := Id.run do
-  let .ok tokens := lex "" line 1 | return false
-  let .ok (_,c) := Pass.finish (Family.loopHead false false) {path := "",tokens} | return false
-  return Family.namedSource c.tokenAt.text || Family.Range.computed tokens c.pos
-
 namespace FragmentLocals
 
 /-- Only the traversal binders are needed. Its input expressions can

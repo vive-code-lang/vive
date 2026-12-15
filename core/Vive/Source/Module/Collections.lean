@@ -89,11 +89,11 @@ private def Files.declarationSources (files : Files) :=
 private def Files.readsCollections (files : Files) (file src : String) := Id.run do
   let doc := files.providers.read file src
   for i in [:doc.lines.size] do
-    match Surface.Frame.FamilyPass.classify (doc.hidden.contains (i+1)) doc.lines i with
-    | .project | .instance_ | .iteration => return true
+    match Surface.Frame.FamilyPass.classify (doc.hidden.contains (i+1)) doc.lines[i]! with
+    | .project | .instance_ => return true
     | .selection =>
-      let .ok block := Surface.Frame.StaticBlock.read file doc.lines i | return true
-      if Surface.Frame.FamilyOutput.composed doc.hidden.contains block then return true
+      let .ok (.literal _) := Surface.Frame.FamilyPass.selection file doc.lines doc.hidden.contains i | return true
+      pure ()
     | .hidden | .lookup | .definition | .literal => pure ()
   return false
 

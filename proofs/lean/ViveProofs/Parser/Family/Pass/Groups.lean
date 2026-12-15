@@ -41,17 +41,14 @@ private theorem composed (h : Composed.Walk rules (.copies b env values) s t row
 
 theorem Step.groups (h : Step path lines mask fs s e t)
     (selected : match e.cause with
-      | .instance_ _ | .repeated _ | .selection _ | .instances _ | .iteration => True
+      | .instance_ _ | .repeated _ | .selection _ | .instances _ => True
       | _ => False) : Groups e.rows := by
   cases h with
   | instance_ _ _ _ made _ | repeated _ _ _ _ made _ =>
     obtain ⟨_,_,rfl⟩ := made
     exact .one blockHeader
-  | selection _ _ _ made _ => exact flat made
-  | instances _ _ _ _ made =>
-    obtain ⟨_,walk⟩ := made
-    exact composed walk
-  | iteration _ _ _ _ made =>
+  | selection _ _ made _ => exact flat made
+  | instances _ _ made =>
     dsimp only
     rw [enclose_rows]
     split

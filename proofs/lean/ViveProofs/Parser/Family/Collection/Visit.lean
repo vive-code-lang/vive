@@ -16,12 +16,6 @@ namespace Collection
 
 def Mask (hidden : Std.HashSet Nat) (f : Nat → Prop) := ∀ i, hidden.contains i ↔ f i
 
-/-- Only the selector after the complete binder can request a catalog. -/
-theorem needsScope_after (scan : Scanned "" line 1 ts)
-    (head : LoopHead false false {path := "",tokens := ts} b c) :
-    StaticBlock.needsScope line = (Vive.Surface.Frame.Family.namedSource c.tokenAt.text || Vive.Surface.Frame.Family.Range.computed ts c.pos) := by
-  simp [StaticBlock.needsScope, Id.run, scanned_iff.mpr scan, finish_iff.mpr (loopHead_iff.mpr head)]
-
 abbrev Selects (lines : Array String) (i : Nat) := Directive.Selection lines[i]!.toList []
 
 def Kind (row : String) (stmt : Bool) := stmt = true ↔ Directive.Statement row.toList []

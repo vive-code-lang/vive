@@ -244,10 +244,6 @@ def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Subst
     Except String Family :=
   FamilyDirective.loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env codes.fragmentSites
 
-def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
-    Except String Family := do
-  selectTokens codes path (← lex path row.text row.origin.number) env
-
 def indent (row : ExpandedRow) := FamilyBody.padding row.text
 
 /-- A table tuple keeps each row's token gaps, including the attached

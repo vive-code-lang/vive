@@ -20,7 +20,6 @@ inductive Cause where
   | hidden
   | lookup (generated : List String)
   | project
-  | iteration
   | definition
   | instance_ (use : Use)
   | repeated (use : Use)
@@ -41,15 +40,90 @@ structure Event where
 
 def copy (lines : Array String) (i : Nat) := original (i+1) lines[i]!
 
-def Iteration (codes : Vive.Surface.Frame.Codes) (path : String) (row : ExpandedRow) (f : Vive.Surface.Frame.Family) :=
-  if Vive.Source.Bodies.isNamespace row.text.toSubstring then f = once
-  else Projection.Selected codes path row {} f
+section
+open Vive.Surface
 
-theorem iteration_iff : Vive.Surface.Frame.FamilyPass.iteration codes path row = .ok f ↔ Iteration codes path row f := by
-  unfold Vive.Surface.Frame.FamilyPass.iteration Iteration
-  split
-  · simp [eq_comm]
-  · exact Projection.selected_iff
+/-- Only the selector after the complete binder can request a catalog. -/
+def Scoped (ts : Array Token) (c : Cursor) :=
+  Frame.Family.namedSource c.tokenAt.text || Frame.Family.Range.computed ts c.pos
+
+def Iteration (path : String) (lines : Array String) (mask : Nat → Bool) (s : State)
+    (b : StaticBlock) (p : Option Frame.CodeProjection.Prefix) :=
+  if Vive.Source.Bodies.isNamespace lines[s.pos]!.toSubstring then
+    ∃ books, s.books.advance path s.output = .ok books ∧ ∃ body,
+      Body lines (FamilyBody.groupEnd lines s.pos) body ∧ (⟨once,body⟩,some books) = (b,p)
+  else ∃ ts first, Block.Capture path lines s.pos ts first ∧
+    ∃ fields c, LoopHead false false {path,tokens:=ts} fields c ∧
+    if Scoped ts c then
+      ∃ books, s.books.advance path s.output = .ok books ∧ ∃ f, Projection.Selected books.codes path ts {} f ∧
+        ∃ body, Body lines first body ∧ (⟨f,body⟩,some books) = (b,p)
+    else Block path lines s.pos b ∧ match p with
+      | none => ¬ Composed.Needed mask b
+      | some books => Composed.Needed mask b ∧ s.books.advance path s.output = .ok books
+
+private theorem remaining (h : LoopHead false false {path,tokens:=ts} fields c) :
+    Vive.Surface.Pass.finish (Frame.familyHeader none <* expect "<eof>") {path,tokens:=ts} =
+    Vive.Surface.Pass.finish (fields.select none <* expect "<eof>") c := by
+  have got := loopHead_iff.mpr h
+  unfold Reads at got
+  simp only [Frame.familyHeader,Option.isSome_none,seqLeft_eq_bind,bind_assoc,Vive.Surface.Pass.finish,bind,EStateM.bind,got]
+
+theorem iteration_iff (live : s.pos < lines.size) :
+    Frame.FamilyPass.iteration path lines mask s = .ok (b,p) ↔ Iteration path lines mask s b p := by
+  unfold Frame.FamilyPass.iteration Frame.FamilyPass.selection Iteration
+  split <;> simp only [bind_assoc,pure_bind]
+  · simp only [Layout.bind_result,Body.read_iff,pure,Except.pure,Except.ok.injEq]
+  simp only [Layout.bind_result,Prod.exists,Block.capture_iff live,finish_iff,loopHead_iff]
+  refine exists_congr fun ts => exists_congr fun first => and_congr_right fun cap => ?_
+  refine exists_congr fun fields => exists_congr fun c => and_congr_right fun head => ?_
+  by_cases wants : Scoped ts c <;> unfold Scoped at wants ⊢ <;>
+    simp only [wants,↓reduceIte,bind_assoc,pure_bind]
+  · simp only [Layout.bind_result,Body.read_iff,Projection.selected_iff,pure,Except.pure,Except.ok.injEq,
+      exists_eq_left',exists_and_left,bind_assoc]
+  simp only [← Block.read_iff live,StaticBlock.read,(Block.capture_iff live).mpr cap,bind,Except.bind,remaining head]
+  cases picked : Vive.Surface.Pass.finish (fields.select none <* expect "<eof>") c <;>
+    cases body : Frame.FamilyBody.read path lines first <;> simp [picked,body,pure,Except.pure]
+  rename_i pickedFamily part
+  by_cases same : (⟨pickedFamily.1,part⟩ : StaticBlock) = b <;>
+    by_cases needs : Frame.FamilyOutput.composed mask ⟨pickedFamily.1,part⟩ <;>
+    cases p <;> cases index : s.books.advance path s.output <;> simp_all [←Composed.needed_iff]
+
+/-- Import ordering can recognize a flat copy before preceding catalogs are available. -/
+theorem unscoped_iff (live : s.pos < lines.size) :
+    Frame.FamilyPass.selection path lines mask s.pos = .ok (.literal b) ↔ Iteration path lines mask s b none := by
+  rw [← iteration_iff live]
+  unfold Frame.FamilyPass.iteration
+  cases Frame.FamilyPass.selection path lines mask s.pos with
+  | error => simp [bind,Except.bind]
+  | ok pick => cases pick <;> simp [Layout.bind_result,pure,Except.pure]
+
+theorem Iteration.bounds (h : Iteration path lines mask s b p) (live : s.pos < lines.size) :
+    s.pos < b.body.stop ∧ b.body.stop ≤ lines.size := by
+  unfold Iteration at h
+  split at h
+  · obtain ⟨_,_,_,body,eq⟩ := h; cases eq
+    have : s.pos < FamilyBody.groupEnd lines s.pos := (FamilyBody.group_bounds live).1
+    obtain ⟨_,_,_⟩ := body.bounds
+    dsimp only; omega
+  obtain ⟨_,_,cap,_,_,_,h⟩ := h
+  split at h
+  · obtain ⟨_,_,_,_,_,body,eq⟩ := h; cases eq
+    have := cap.range live
+    obtain ⟨_,_,_⟩ := body.bounds
+    dsimp only; omega
+  obtain ⟨_,_,_⟩ := h.1.bounds live
+  omega
+
+theorem Iteration.flat (h : Iteration path lines mask s b none) : Block path lines s.pos b := by
+  unfold Iteration at h
+  split at h
+  · simp at h
+  obtain ⟨_,_,_,_,_,_,h⟩ := h
+  split at h
+  · simp at h
+  exact h.1
+
+end
 
 theorem enclose_rows (row : ExpandedRow) (b : Buffer) :
     (enclose row b).toList = if Vive.Source.Bodies.isNamespace row.text.toSubstring
@@ -95,24 +169,16 @@ inductive Step (path : String) (lines : Array String) (mask : Nat → Prop) (fs 
       (loops : Composed.Loops u) (indexed : s.books.advance path s.output = .ok books)
       (emit : Composed.Expanded books.codes path fs u {line := s.pos+1} rows) (state : Output.Flow s.output rows b) :
       Step path lines mask fs s ⟨s.pos,(FamilyBody.group lines s.pos).1,.repeated u,rows⟩ ⟨(FamilyBody.group lines s.pos).1,b,true,books⟩
-  | iteration (at_ : route mask lines s.pos = .iteration)
-      (indexed : s.books.advance path s.output = .ok books)
-      (family : Iteration books.codes path (original (s.pos+1) (FamilyBody.group lines s.pos).2) f)
-      (body : Body lines (FamilyBody.group lines s.pos).1 part)
-      (made : Composed.Plan books.codes path fs (masked mask) ⟨f,part⟩ buf.toList) :
-      Step path lines mask fs s ⟨s.pos,part.stop,.iteration,(enclose (copy lines s.pos) buf).toList⟩
-        ⟨part.stop,s.output ++ enclose (copy lines s.pos) buf,true,books⟩
   | selection (at_ : route mask lines s.pos = .selection)
-      (block : Block path lines s.pos b) (plain : ¬ Composed.Needed (masked mask) b)
+      (block : Iteration path lines (masked mask) s b none)
       (emit : Output.Selection path b rows) (state : Output.Flow s.output rows buf) :
       Step path lines mask fs s ⟨s.pos,b.body.stop,.selection b,rows⟩
         ⟨b.body.stop,buf,true,s.books⟩
   | instances (at_ : route mask lines s.pos = .selection)
-      (block : Block path lines s.pos b) (nested : Composed.Needed (masked mask) b)
-      (indexed : s.books.advance path s.output = .ok books)
+      (block : Iteration path lines (masked mask) s b (some books))
       (made : Composed.Plan books.codes path fs (masked mask) b buf.toList) :
-      Step path lines mask fs s ⟨s.pos,b.body.stop,.instances b,buf.toList⟩
-        ⟨b.body.stop,s.output ++ buf,true,books⟩
+      Step path lines mask fs s ⟨s.pos,b.body.stop,.instances b,(enclose (copy lines s.pos) buf).toList⟩
+        ⟨b.body.stop,s.output ++ enclose (copy lines s.pos) buf,true,books⟩
   | assembly (at_ : route mask lines s.pos = .literal) (picked : leafEnd? lines s.pos = some stop)
       (indexed : s.books.advance path s.output = .ok books)
       (emits : Staged.Output (leafUse path lines s.pos stop books.codes) "" rows) :
@@ -132,8 +198,8 @@ theorem Step.span (h : Step path lines mask fs s e t) : e.first = s.pos ∧ e.st
 theorem Step.written (h : Step path lines mask fs s e t) :
     t.output.toList = s.output.toList ++ e.rows := by
   cases h with
-  | hidden | lookup | project | iteration | definition | instances | assembly => simp [append]
-  | instance_ _ _ _ _ flow | repeated _ _ _ _ _ flow | literal _ _ flow | selection _ _ _ _ flow => exact flow
+  | hidden | lookup | project | definition | instances | assembly => simp [append]
+  | instance_ _ _ _ _ flow | repeated _ _ _ _ _ flow | literal _ _ flow | selection _ _ _ flow => exact flow
 
 theorem Step.expanded (h : Step path lines mask fs s e t) : t.expanded = (s.expanded || e.cause.changed) := by
   cases h <;> simp [Cause.changed]
@@ -141,11 +207,7 @@ theorem Step.expanded (h : Step path lines mask fs s e t) : t.expanded = (s.expa
 theorem Step.forward (h : Step path lines mask fs s e t) (live : s.pos < lines.size) :
     s.pos < t.pos ∧ t.pos ≤ lines.size := by
   cases h with
-  | selection _ block | instances _ block => obtain ⟨_,_,_⟩ := block.bounds live; dsimp only; omega
-  | iteration _ _ _ body _ =>
-    have := FamilyBody.group_bounds live
-    obtain ⟨_,_,_⟩ := body.bounds
-    dsimp only; omega
+  | selection _ block | instances _ block => exact block.bounds live
   | @project group _ _ => exact group.progress
   | assembly _ picked => exact Staged.leaf_span live picked
   | instance_ | repeated => exact FamilyBody.group_bounds live

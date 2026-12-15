@@ -34,20 +34,13 @@ theorem Step.run {hidden : Std.HashSet Nat} (ok : Collection.Mask hidden mask) (
     rw [at_]; dsimp only
     rw [Declared.application_iff.mpr call]
     simp only [bind,Except.bind,if_pos (Composed.loops_iff.mpr loops),index,made]; rfl
-  | iteration at_ index family body made =>
-    rw [at_]; dsimp only
-    unfold copy at family
-    simp only [index,iteration_iff.mpr family,Body.read_iff.mpr body,bind,Except.bind,masked_eq ok,Composed.built_iff.mpr made]
-    rfl
-  | selection at_ block plain emit state =>
+  | selection at_ block emit state =>
     have made := Output.selected_iff.mpr ⟨_,emit,state⟩
     rw [at_]; dsimp only
-    rw [(Block.read_iff live).mpr block]
-    simp only [bind,Except.bind,masked_eq ok,if_neg (mt Composed.needed_iff.mp plain),made]; rfl
-  | instances at_ block nested index made =>
+    simp only [masked_eq ok,(iteration_iff live).mpr block,bind,Except.bind,made]; rfl
+  | instances at_ block made =>
     rw [at_]; dsimp only
-    rw [(Block.read_iff live).mpr block]
-    simp only [bind,Except.bind,masked_eq ok,if_pos (Composed.needed_iff.mpr nested),index,Composed.built_iff.mpr made]; rfl
+    simp only [masked_eq ok,(iteration_iff live).mpr block,bind,Except.bind,Composed.built_iff.mpr made]; rfl
   | assembly at_ picked indexed emits =>
     simp only [at_,picked,indexed,bind,Except.bind,Staged.render_iff.mpr emits]; rfl
   | literal at_ plain state => simp only [at_,plain,←Output.flow_iff.mpr state]; rfl
@@ -90,27 +83,20 @@ theorem visit_iff (ok : Collection.Mask hidden mask) (live : s.pos < lines.size)
       obtain ⟨_,plan,flow⟩ := Output.named_iff.mp emit
       cases end_
       exact ⟨_,.instance_ at_ used (mt Composed.loops_iff.mpr (by assumption)) plan flow⟩
-  case iteration =>
-    obtain ⟨books,index,h⟩ := bind_ok h
-    obtain ⟨f,family,h⟩ := bind_ok h
-    obtain ⟨body,read,h⟩ := bind_ok h
-    obtain ⟨buf,made,eq⟩ := bind_ok h
-    cases eq
-    rw [masked_eq ok] at made
-    exact ⟨_,.iteration at_ index (iteration_iff.mp family) (Body.read_iff.mp read) (Composed.built_iff.mp made)⟩
   case selection =>
-    obtain ⟨u,call,pass⟩ := bind_ok h
-    have block := (Block.read_iff live).mp call
-    rw [masked_eq ok] at pass
-    split at pass
-    · obtain ⟨books,index,emit⟩ := bind_ok pass
-      obtain ⟨rows,made,eq⟩ := bind_ok emit
+    rw [masked_eq ok] at h
+    obtain ⟨⟨u,scope⟩,call,pass⟩ := bind_ok h
+    have block := (iteration_iff live).mp call
+    cases scope with
+    | some books =>
+      obtain ⟨rows,made,eq⟩ := bind_ok pass
       cases eq
-      exact ⟨_,.instances at_ block (Composed.needed_iff.mp (by assumption)) index (Composed.built_iff.mp made)⟩
-    · obtain ⟨buf,emit,eq⟩ := bind_ok pass
+      exact ⟨_,.instances at_ block (Composed.built_iff.mp made)⟩
+    | none =>
+      obtain ⟨buf,emit,eq⟩ := bind_ok pass
       cases eq
       obtain ⟨rs,plan,flow⟩ := Output.selected_iff.mp emit
-      exact ⟨_,.selection at_ block (mt Composed.needed_iff.mpr (by assumption)) plan flow⟩
+      exact ⟨_,.selection at_ block plan flow⟩
   case literal =>
     cases site : Vive.Surface.Frame.FamilyAssembly.leafEnd? lines s.pos <;> simp only [site] at h
     · cases h; exact ⟨_,.literal at_ site (Output.flow_iff.mp rfl)⟩

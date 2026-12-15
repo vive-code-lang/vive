@@ -73,7 +73,7 @@ theorem Document.copied (h : Document path text deps p lines es last codes) (at_
     Block path lines e.first b ∧ Output.Selection path b e.rows := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   cases step <;> cases pick
-  exact ⟨by assumption,by assumption⟩
+  exact ⟨Iteration.flat (by assumption),by assumption⟩
 
 theorem Document.ordinal (h : Document path text deps p lines es last codes) (at_ : e ∈ es)
     (pick : e.cause = .selection b) (hit : e.rows[k]? = some r) :

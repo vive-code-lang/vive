@@ -31,14 +31,13 @@ noncomputable def route (mask : Nat → Prop) (lines : Array String) (i : Nat) :
     else if Vive.Source.projectedCollection line.toSubstring then .project
     else if Directive.Defines line then .definition
     else if Directive.Applies line.toList [] then .instance_
-    else if Vive.Source.Bodies.isNamespace line.toSubstring then .iteration
-    else if Directive.Selection line.toList [] then if StaticBlock.needsScope (Vive.Surface.Frame.FamilyBody.group lines i).2 then .iteration else .selection
+    else if Vive.Source.Bodies.isNamespace line.toSubstring ∨ Directive.Selection line.toList [] then .selection
     else .literal
 
 theorem route_eq {lines : Array String} (ok : Collection.Mask hidden mask) :
-    classify (hidden.contains (i+1)) lines i = route mask lines i := by
+    classify (hidden.contains (i+1)) lines[i]! = route mask lines i := by
   classical
-  simp only [route,classify,ok (i+1),lookup_row,Directive.defines_row,Directive.applies_row,Directive.selection_row]
+  simp only [route,classify,ok (i+1),lookup_row,Directive.defines_row,Directive.applies_row,Bool.or_eq_true,Directive.selection_row]
 
 theorem hidden_iff : route mask lines i = .hidden ↔ mask (i+1) := by
   unfold route
