@@ -22,7 +22,17 @@ proc size in xs:array<word,Book.len> n?:word ok xs n err xs
   type.size n array<array<u8,Book.len>,Book.len>
   return ok
 end
+codes bytes = One Two
+codes array = One Two Three
+fragment Combined(out, items, op=bytes.len)
+  op out items
+  out = out +% op
 fn main():word
+  let a b:word
+  pair := [9,5]
+  expand Combined(a, "ab")
+  expand Combined(b, pair, array.len)
+  guard a == 4, b == 5
   guard local_width()? == 27, declared_width()? == 22
   Book := Local(1, [4,5])
   xs:word[Book.len] := [7,19]

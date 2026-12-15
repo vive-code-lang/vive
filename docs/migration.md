@@ -508,6 +508,12 @@ The physical procedure
 `size` also counts the codes in its input type and in both dimensions
 of the nested array passed to `type.size`.
 
+`Combined` uses `bytes.len` to read a string's length and to count the
+members of a catalog called `bytes`. Migration passes the instruction
+separately and writes the count as `bytes::*.len`. Its second caller uses
+`array.len` and `array::*.len`. Migrate templates that mix these uses
+together with their callers so the reader can distinguish the two roles.
+
 When no checked call uses a template, migration resolves catalog reads
 through its declaring file and default arguments. In the
 [standalone provider](../tests/migration/catalog_provider.vive491),

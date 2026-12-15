@@ -896,37 +896,48 @@ def _dimension_reads(src):
 
 
 def dimension_reads(sources, arguments):
-    """An emitted declaration can take a whole count from another file."""
+    """Resolve a count at each use of a supplied template operand."""
     from .templates import NAME, expand_name
 
     reads = {s: set(_dimension_reads(s)) for s in sources.values()}
     shadow = {(s, p) for s in reads for p, _ in s.trace("selected_member_shadows")}
     calls = defaultdict(set)
-    split = set()
+    operations = {(s, p) for s in reads for p, (_, name) in s.trace("selected_syntax_read")
+                  if name.endswith(".len")}
+    counts = {(s, p) for s in reads for p, _ in s.trace("selected_catalog_read")} if operations else set()
+    split = {}
     for (file, line, col), (_, (path, row, at)) in arguments.items():
         if not (src := sources.get(path)):
             continue
         home, ln, offset = src.authored(file, line, col, dedented=False)
-        if not (body := sources.get(home)) or (pos := body.offset(ln, offset)) not in reads[body]:
+        if not (body := sources.get(home)):
+            continue
+        pos = body.offset(ln, offset)
+        if pos not in reads[body] and (body, pos) not in operations:
             continue
         calls[body, pos].add((file, line))
         arg = src.offset(row, at)
         if (m := _REFERENCE.match(src.text, arg)) and m[3] == "len":
-            if (src, arg) in shadow:
-                split.add((body, pos))
+            if (body, pos) in operations:
+                if (src, arg) in counts or arg in reads[src]:
+                    split[body, pos] = "selected_operand"
+            elif (src, arg) in shadow:
+                split[body, pos] = "array_count"
                 reads[src].discard(arg)
             else:
                 reads[src].add(arg)
-    # One input can set a width and read a local field. Leave the argument
-    # with the local read and pass the count separately for each instance.
+    # Preserve an opcode before rewriting its argument as a count.
+    # For a shadowing local place, keep the argument and pass the width.
     for body, pos in sorted(split, key=lambda k: (k[0].path, k[1])):
+        role = split[body, pos]
         term = NAME.match(body.text, pos)
         sites = []
         for file, line in sorted(calls[body, pos]):
             _, value = expand_name(term[0], body.origins[file][line - 1][4])
-            count = value[:-4] + "::*.len" if value.endswith(".len") else value
-            sites.append((body, (file, line), (), count))
-        body.bound_names[term.span()] = [("array_count", sites)]
+            if role == "array_count" and value.endswith(".len"):
+                value = value[:-4] + "::*.len"
+            sites.append((body, (file, line), (), value))
+        body.bound_names[term.span()] = [(role, sites)]
     return reads
 
 
