@@ -48,7 +48,7 @@ def Owned (us : Images) := ∀ u ∈ us, Admitted u.records
 
 theorem Owned.at_ (ok : Owned us) (i : Nat) : Admitted (scope us i) := by
   cases hit : us[i]?
-  · simp [scope,hit,Admitted,dependencies]
+  · simp [scope,hit,Admitted,show dependencies [] = [] by rfl]
   · rename_i u
     simpa [scope,hit] using ok u (List.mem_of_getElem? hit)
 
