@@ -7,7 +7,7 @@ import Vive.Core.Typing.Rules
     bound on the number of times an instruction can execute. -/
 namespace Vive.Core.Typing
 
-attribute [local instance] decideDistinct
+attribute [local instance] decideDistinct decideImplication
 
 export Certification (Failure)
 
@@ -42,7 +42,21 @@ theorem preflight_edge (refusal : preflight op = true) :
   · exact .preflight (by simpa using refusal)
   · contradiction
 
-private def checkInstruction (g : Env) (notes : Notes) (size pc : Nat) (s : Point) (ins : Instr) : Verdict :=
+private structure SlotFacts (g : Env) where
+  unowned : AbsentType g Ty.owns
+  shared : AbsentType g Ty.isExclusiveView
+  plain : Decidable (!g.slots.any (·.placeHome.isSome))
+  addresses : Thunk (Addresses g)
+
+@[inline] private def decideReads (facts : SlotFacts g) : Decidable (Reads g f op) := by
+  letI : Decidable (ExclusiveReads g f op) :=
+    if yes : facts.shared.val then .isTrue (.inr (by simp [facts.shared.property yes])) else inferInstance
+  letI := facts.plain
+  letI : Decidable (SeparatePlaces g f op) := decidePlaces (fun _ => facts.addresses.get)
+  unfold Reads Separates
+  infer_instance
+
+private def checkInstruction (g : Env) (facts : SlotFacts g) (notes : Notes) (size pc : Nat) (s : Point) (ins : Instr) : Verdict :=
   let fault := Certification.Failure.mk g.caller.name (some pc)
   let fits := fun k t => k < size ∧ Flows g notes k t
   match ins with
@@ -53,13 +67,13 @@ private def checkInstruction (g : Env) (notes : Notes) (size pc : Nat) (s : Poin
     -- Inline the type and occupancy decisions to share the traversal of the operands.
     @require (fault "operand type, projection, or call frame") (HasOperands g op) (inline inferInstance)
     require (fault "returned window has no surviving lender") (Retirable g s.frame op)
-    @require (fault "operand occupancy or conflicting loan") (Reads g (retire g s.frame op) op) (inline inferInstance)
+    @require (fault "operand occupancy or conflicting loan") (Reads g (retire g s.frame op) op) (decideReads facts)
     require (fault "success disagrees with target context") (fits a (advance g s op true))
     require (fault "refusal disagrees with target context") (refuses g pc s op → fits b (advance g s op false))
     require (fault "window preflight disagrees with target context") (preflight op → fits b s)
 
 private theorem checkInstruction_iff :
-    checkInstruction g notes size pc s ins = .ok () ↔ Local g s ins ∧
+    checkInstruction g facts notes size pc s ins = .ok () ↔ Local g s ins ∧
       ∀ k t, Next g pc s ins k t → k < size ∧ Flows g notes k t := by
   cases ins <;> simp only [checkInstruction, sequence_iff, require_iff]
   case fault =>
@@ -83,17 +97,18 @@ private theorem checkInstruction_iff :
         exact ⟨types,valid,reads,edges _ _ .success,fun h => edges _ _ (.refusal h),
           fun h => edges _ _ (preflight_edge h)⟩
 
-private def checkSite (g : Env) (notes : Notes) (q : CheckedProc) (pc : Nat) : Verdict :=
+private def checkSite (g : Env) (facts : SlotFacts g) (notes : Notes) (q : CheckedProc) (pc : Nat) : Verdict :=
   match notes.point q.decl.name pc with
   | none => .ok ()
   | some s => do
+    letI : Decidable (Recorded g q pc s) := decideRecorded facts.unowned
     require ⟨q.decl.name,some pc,"context disagrees with admission or unwind mask"⟩ (Recorded g q pc s)
     let some ins := q.code[pc]? | .error ⟨q.decl.name,some pc,"missing instruction"⟩
     require ⟨q.decl.name,some pc,"unjustified structural permission or fault effect"⟩ (Permitted g notes q pc ins)
-    checkInstruction g notes q.code.size pc s ins
+    checkInstruction g facts notes q.code.size pc s ins
 
 private theorem checkSite_iff :
-    checkSite g notes q pc = .ok () ↔ ∀ s, notes.point q.decl.name pc = some s → Site g notes q pc s := by
+    checkSite g facts notes q pc = .ok () ↔ ∀ s, notes.point q.decl.name pc = some s → Site g notes q pc s := by
   cases point : notes.point q.decl.name pc <;> cases ins : q.code[pc]? <;>
     simp [checkSite,Site,point,ins,checkInstruction_iff]
 
@@ -107,7 +122,9 @@ private def checkProc (p : Checked) (notes : Notes) (get : {r // r = (env p · n
     require (issue "ill-formed slot or signature") (Boundary g notes)
     if body q then
       require (issue "missing or incompatible entry context") (0 < q.code.size ∧ Flows g notes 0 ⟨entry g,none⟩)
-      each (checkSite g notes q) (List.range q.code.size)
+      let facts : SlotFacts g := ⟨absentType g Ty.owns rfl,absentType g Ty.isExclusiveView rfl,
+        inferInstance,Thunk.mk fun _ => ⟨_,rfl⟩⟩
+      each (checkSite g facts notes q) (List.range q.code.size)
     else require (issue "expected a declaration without a body") (q.code.isEmpty = true)
 
 private theorem checkProc_iff (get : {r // r = (env p · notes.plan)}) (records : RecordIndex p.records) :

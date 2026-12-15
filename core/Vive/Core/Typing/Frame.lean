@@ -18,6 +18,10 @@ open Analysis (indexedMembers)
 
 abbrev Frame := Array SlotState
 
+-- Inline implication to avoid a closure for each formal and borrowed slot.
+@[inline] local instance decideImplication {p} (P : p → Prop) [Decidable p] [∀ h, Decidable (P h)] :
+    Decidable (∀ h, P h) := inline (forall_prop_decidable P)
+
 def Env.windowHomes (g : Env) := WindowHomes.ofSlots g.slot g.records
 
 def entry (g : Env) : Frame :=
@@ -235,31 +239,38 @@ def SeparatePlaces (g : Env) (f : Frame) (op : Op) : Prop :=
     let overlap := placeOverlap (Slot.addresses g.slots)
     PlaceAccess overlap op fun a => ∀ t ∈ f.toList, ∀ i ∈ t.parents, overlap a i = false
 
+abbrev Addresses (g : Env) := {table // table = Slot.addresses g.slots}
+
 /-- When an operand can modify a place, share its address table with
     the other operands and the search for retained parents. -/
-instance : Decidable (SeparatePlaces g f op) := by
+@[inline] def decidePlaces [Decidable (!g.slots.any (·.placeHome.isSome))]
+    (get : Unit → Addresses g) : Decidable (SeparatePlaces g f op) := by
   unfold SeparatePlaces
   repeat' refine @instDecidableOr _ _ inferInstance ?_
   if reads : (operands op).1.all (fun a => a.1 matches .read | .address) then
     exact isTrue fun a h writes => Bool.noConfusion ((List.all_eq_true.mp reads a h).symm.trans writes)
   else
-    generalize Slot.addresses g.slots = locations
+    let locations := get ()
+    rw [←locations.property]
     refine @decidePlaceAccess _ _ _ ?_
     intro a
-    exact decidable_of_iff (f.all fun t => t.parents.all fun i => !placeOverlap locations a i)
+    exact decidable_of_iff (f.all fun t => t.parents.all fun i => !placeOverlap locations.val a i)
       (by rw [Array.all_eq_true_iff_forall_mem]; simp)
+
+instance : Decidable (SeparatePlaces g f op) := decidePlaces (fun _ => ⟨_,rfl⟩)
 
 def Separates (g : Env) (f : Frame) (op : Op) : Prop := ExclusiveReads g f op ∧ SeparatePlaces g f op
 
-instance : Decidable (Separates g f op) := by
-  unfold Separates ExclusiveReads
-  refine @instDecidableAnd _ _ ?_ inferInstance
+instance : Decidable (ExclusiveReads g f op) := by
+  unfold ExclusiveReads
   refine @instDecidableOr _ _ inferInstance ?_
   refine @decideIndexed _ f _ ?_
   intro pair
   if empty : pair.1.parents.isEmpty then
     exact isTrue (by simp [List.isEmpty_iff.mp empty])
   else infer_instance
+
+instance : Decidable (Separates g f op) := by unfold Separates; infer_instance
 
 def cleanSlot (g : Env) (i : Nat) :=
   ValueInputs.clears (ValueInputs.retained g.caller i) (g.ty i)

@@ -14,7 +14,7 @@ import Vive.Core.Typing.Grants
 namespace Vive.Core.Typing
 open Analysis (indexedMembers decideMembers)
 
-attribute [local instance] equalFrame decideDistinct
+attribute [local instance] equalFrame decideDistinct decideImplication
 
 structure Point where
   frame : Frame
@@ -89,18 +89,41 @@ def Recorded (g : Env) (q : CheckedProc) (pc : Nat) (s : Point) : Prop :=
       List.not_mem_nil,false_implies,implies_true,and_true]
     infer_instance
 
-instance : Decidable (Recorded g q pc s) := by
+/-- Exclude a class of slot types once for the whole procedure. -/
+abbrev AbsentType (g : Env) (test : Ty → Bool) := {absent : Bool // absent → ∀ i, test (g.ty i) = false}
+
+@[inline] def absentType (g : Env) (test : Ty → Bool) (missing : test (default : Slot).ty = false) :
+    AbsentType g test :=
+  ⟨g.slots.all (fun slot => !test slot.ty), by
+    intro h i
+    unfold Env.ty Env.slot
+    cases e : g.slots[i]? with
+    | none => exact missing
+    | some slot =>
+      have known := Array.all_eq_true_iff_forall_mem.mp h slot (Array.mem_of_getElem? e)
+      simpa using known⟩
+
+def decideRecorded (empty : AbsentType g Ty.owns) : Decidable (Recorded g q pc s) := by
   letI := decideParents s.frame.size
-  unfold Recorded CheckedProc.occupiedAt Env.ty Env.slot
+  unfold Recorded CheckedProc.occupiedAt
   -- Check whether the slot can need unwinding before looking up its type.
   simp only [and_comm (a := Ty.owns _)]
   generalize q.occupancy[pc]? = mask
   cases q.unwindAt pc
-  case' nil => simp only [List.nodup_nil,List.not_mem_nil,false_iff,false_implies,implies_true,true_and]
+  case' nil =>
+    simp only [List.nodup_nil,List.not_mem_nil,false_iff,false_implies,implies_true,true_and]
+    cases h : empty.val
+    case' true => simp only [empty.property h,Bool.false_eq_true,and_false,not_false_eq_true,and_true]
   case' cons i rest =>
-    let owners := indexedMembers (i :: rest).length (i :: rest)
-    letI := decideMembers owners
+    cases rest
+    case' nil => simp only [List.nodup_cons,List.not_mem_nil,List.nodup_nil,List.mem_singleton,forall_eq,true_and]
+    case' cons j tail =>
+      let owners := indexedMembers (i :: j :: tail).length (i :: j :: tail)
+      letI := decideMembers owners
+  all_goals try unfold Env.ty Env.slot
   all_goals repeat' first | exact decideIndexed s.frame _ | refine @instDecidableAnd _ _ inferInstance ?_
+
+instance : Decidable (Recorded g q pc s) := decideRecorded ⟨false,by simp⟩
 
 def advance (g : Env) (s : Point) (op : Op) (ok : Bool) : Point :=
   ⟨result g (retire g s.frame op) op ok, (VacantSuffix.effect s.vacancy ok op g.plan).join⟩
