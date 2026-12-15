@@ -72,6 +72,28 @@ blocks you get a conservative 95% sign-test interval. Inspect wall and
 CPU time separately, then use the per-build counts of checked procedures,
 planned exports and compiled objects to locate repeated work.
 
+### Use two wheel runs
+
+You can run [Compare Vive](../../../../.github/workflows/compare.yml)
+manually in GitHub Actions. Choose two successful **Vive wheels** runs
+on `main` that still have the Linux x86-64 and macOS ARM64 wheels.
+The workflow runs on those native targets. It has read access to source
+and build artifacts.
+
+| Input | Value |
+| --- | --- |
+| `baseline_run`, `candidate_run` | Numeric IDs from the two wheel run URLs. |
+| `candidate_revision` | Full commit ID shown by the candidate wheel run. |
+| `draft_sources` | Enable this to time draft 491 workloads with a compatible baseline wheel. Only the baseline source checkout changes. |
+| `study` | Choose `builds` for package builds, `native` for [program runtime](../../../README.md#compare-different-source-revisions), or `both`. |
+
+The artifact for each platform records the two wheel commits and the
+source commits in `BASELINE.json` and `CANDIDATE.json`. Check these
+before interpreting the results. `tools.txt` identifies the running
+study revision and toolchain. The `builds/` and `native/` directories
+contain separate reports. When both run, the library build timings
+finish before preparation of the runtime suite.
+
 ## Wide calls
 
 These shapes keep the public entry small and forward `size` values
