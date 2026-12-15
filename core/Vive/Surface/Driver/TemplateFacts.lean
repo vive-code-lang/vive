@@ -561,10 +561,10 @@ private def Review.withSiblings (b : Review) (inputs : Thunk Captured) (local_ :
 
 /-- A shorthand member reads the catalog from the enclosing schema.
     Explicit selectors belong to the author of the contributing row. -/
-private def projectedCodes (f : Frame.DeclarationFamily) (b : Review) (before : Nat → Review)
+private def projectedCodes (f : Frame.DeclarationFamily) (ids : Thunk Frame.Substitution.Bindings)
+    (b : Review) (before : Nat → Review)
     (known : Thunk Captured) (g : Scopes) (outer? : Option Projection) : CatalogReads := Id.run do
   if outer?.isNone && !g.groups.any (·.fields?.isSome) then return {}
-  let ids := Thunk.mk fun _ => placeholders f
   let fixed := if outer?.isSome then literals known.get else {}
   let supplied := outer?.isSome && known.get.values.any (·.any fun a => a.text.contains ':')
   let site := outer?.elim f.definitionId (·.origin)
@@ -814,7 +814,8 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
           if value.contains ':' && !seen.contains value then
             seen := seen.insert value
             out := select value ++ out
-  let projected := projectedCodes f b before known r.scopes outer?
+  let identity := placeholders f
+  let projected := projectedCodes f identity b before known r.scopes outer?
   let mut fields := []
   let mut seen : Std.HashSet (Nat × String) := {}
   for (site,text) in r.patterns do
@@ -831,7 +832,7 @@ private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
         let select := fun term cell => selectedCodes (before site) f.definitionId known loops term (cell := cell)
         unless deferred do out := select text false ++ out
         unless layout.contains '<' && !(r.scopes.columns? (site+1)).any (!·.isEmpty) do continue
-        let keys := group.elim (placeholders f) (·.bindings)
+        let keys := group.elim identity.get (·.bindings)
         let supplied := suppliedWord keys.contains "columns"
         let lines := (layout.splitOn "\n").toArray
         let words := Source.catalogWords lines[0]!.toSubstring
@@ -1297,7 +1298,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
   return #[fixed] ++ changes.map (· ++ fixed)
 
 private def memberBody (f : Frame.DeclarationFamily) (b : Review) (known : Captured) (project? : Option Projection) : Reads :=
-  let scopes := scopedSelectors {f with statements := false} b known (Thunk.mk fun _ => placeholders f) project?
+  let scopes := scopedSelectors {f with statements := false} b known (placeholders f) project?
   {patterns := #[(0,projectedText f.body)],scopes := scopes.get}
 
 private def linkBindings (values : Links) :=
@@ -1803,7 +1804,8 @@ private def headingFrames (f : Frame.DeclarationFamily) (b : Review) (known : Ca
 
 /-- Mark substitutions before reading type names. Only the spellings
     supplied by an input can replace a lexical declaration. -/
-private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Captured)
+private def headingTypes (f : Frame.DeclarationFamily) (b : Review)
+    (identity : Thunk Frame.Substitution.Bindings) (known : Captured)
     (scope? : Option TemplateDeclarations.Scope) (issued : String → Bool)
     (header : Written) (binder : String) (types : List String) : List TypeSelection := Id.run do
   let written := header.source
@@ -1828,7 +1830,7 @@ private def headingTypes (f : Frame.DeclarationFamily) (b : Review) (known : Cap
       (written.contains '<' && (supplied "array" || supplied "range")) do
     return frames ++ normal roots
   let text := header.text.get
-  let (marks,loops,authored) := headingScope (scope?.elim (placeholders f) (·.bindings)) loops known
+  let (marks,loops,authored) := headingScope (scope?.elim identity.get (·.bindings)) loops known
   let restore := fun n => if authored.isEmpty then n else Frame.Substitution.text n authored
   let terms := typeRoots (patternTypes text marks).2
   let explicit := terms.map fun n =>
@@ -2002,7 +2004,7 @@ private def jointInputs (b : Review) (templates : Thunk Source.FamilyMap)
     let given := call.operands.foldl (init := ({} : Captured)) fun m p =>
       if omitted p then m else m.insert p.key none
     fixedInputs f b given true
-  let selectors := Thunk.mk fun _ => (scopedSelectors f b scope.get (Thunk.mk fun _ => placeholders f) none).get
+  let selectors := Thunk.mk fun _ => (scopedSelectors f b scope.get (placeholders f) none).get
   let mut endRow := 0
   for j in [:f.body.size] do
     if j < endRow then continue
@@ -2056,7 +2058,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         op == "if" || op == "for"
       let selected := if !test then none else
         let inputs := fixedInputs f b (passed?.elim {} (·.arguments)) passed?.isSome
-        some (scopedSelectors f b inputs (Thunk.mk fun _ => placeholders f) none).get
+        some (scopedSelectors f b inputs (placeholders f) none).get
       let scopes? := (selected.map (·.guarded [])).filter Scopes.active
       if passed?.isNone then modify fun r => {r with scopes := scopes?.getD {}}
       -- Literal rows and counted loops are symbolic. Named collections
@@ -2108,7 +2110,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   unless f.assembly || groups || typed || products || f.body.any (fun s => candidate s.toSubstring) do return none
   -- A caller can override a public default. A nested invocation fixes omitted arguments.
   let local_ := known.get
-  let identity := Thunk.mk fun _ => placeholders f
+  let identity := placeholders f
   let lexicalTargets := Thunk.mk fun _ =>
     f.locals.keys.foldl (init := early?.elim local_ (·.1)) fun inputs k =>
       inputs.insert k (some {site := f.definitionId,text := Source.memberName k})
@@ -2200,7 +2202,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         regions := regions.set! k {region with env := next}
         let header := nominalSource f.body j
         let refs : String × List String → List TypeSelection := fun (name,ts) =>
-          headingTypes f b local_ group (issued j) header name
+          headingTypes f b identity local_ group (issued j) header name
             (ts.map Frame.TypeNames.expandNotation)
         if Source.RowHead.begins (Source.RowHead.bare row.slice) ["frame"] then
           if let frame :: _ := next.frames.rev then
@@ -2499,7 +2501,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let annotations := p?.elim [] fun p => frameTypes p.frame true
         let scope := if f.statements && j > 0 then headerRows.get.at? j else group
         let args := Thunk.mk fun _ =>
-          if typed then headingTypes f b typeInputs.get scope (issued j) header (p?.elim "" (·.name)) annotations
+          if typed then
+            headingTypes f b identity typeInputs.get scope (issued j) header (p?.elim "" (·.name)) annotations
           else headingFrames f b local_ (scope.elim [] (·.loops)) (issued j) header annotations
         modify fun r => {r with types := args :: r.types}
       if let some found := found? then
@@ -2513,7 +2516,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let group := selected.at? site
       let env := group.elim (if text.contains '{' then identity.get else {}) (·.bindings)
       let (name,types) := patternTypes text env
-      let args := headingTypes f b local_ group (issued site) ⟨text,.pure text⟩ name types
+      let args := headingTypes f b identity local_ group (issued site) ⟨text,.pure text⟩ name types
       modify fun r => {r with types := .pure args :: r.types}
 
   let selected := if guards.isEmpty then selected else selectors.get

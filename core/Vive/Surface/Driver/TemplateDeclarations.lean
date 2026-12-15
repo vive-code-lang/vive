@@ -75,8 +75,9 @@ def Scopes.at? (g : Scopes) (i : Nat) := g.sites[i]?.map fun k => g.groups[k]!
 
 def marker (key : String) := "{" ++ Frame.Family.unbraced key ++ "}"
 
-def placeholders (f : Frame.DeclarationFamily) : Frame.Substitution.Bindings :=
-  .ofList (f.names.toList.map fun key => (key,Frame.Family.unbraced key))
+/-- Keep one lazy map across repeated keyword and operand lookups. -/
+@[noinline] def placeholders (f : Frame.DeclarationFamily) : Thunk Frame.Substitution.Bindings :=
+  Thunk.mk fun _ => .ofList (f.names.toList.map fun key => (key,Frame.Family.unbraced key))
 
 def Scope.column? (s : Scope) (name : String) : Option (List String) :=
   s.loops.findSome? fun loop => do
@@ -288,7 +289,7 @@ def fragmentContent (f : Frame.DeclarationFamily) : FragmentContent := Id.run do
   unless f.statements && !f.assembly &&
     f.parameters.all (fun p => p.input matches .text | .capture .constant) do return .statements
   let declared := Thunk.mk fun _ => Frame.FragmentLocals.declared f.parameters #[]
-  let keys := Thunk.mk fun _ => (placeholders f).insertMany
+  let keys := (placeholders f).map fun names => names.insertMany
     (f.locals.keys.map fun n => (n,Frame.Family.unbraced n))
   let mut stop := 0
   let mut seen : Std.HashSet String := {}
@@ -1130,7 +1131,7 @@ def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFam
   let ⟨g,headers,data,frames,patterns⟩ := issued
   if !g.active && headers.isEmpty && data.isEmpty && frames.isEmpty && patterns.isEmpty then return (row,[])
   let bound := fun site key => (g.at? site).elim (f.names.contains key) (·.bindings.contains key)
-  let identity := Thunk.mk fun _ => placeholders f
+  let identity := placeholders f
   let names := fun site header label =>
     let text := f.body[site]!
     let key := if !text.contains '{' then "" else
