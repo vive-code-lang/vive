@@ -134,11 +134,17 @@ def editsResident (place : String → String) (arg : Expr) (byRef : Bool) : Expr
   | .unary op e => op.text == "edit" && sharesResident place arg e (byRef || !(e matches .window ..))
   | _ => false
 
-/-- A bare edit transfers the resident. Open its sibling windows in that
-    editor so the caller need not hold a live loan on the selected store. -/
-def exchangesResident (place : String → String) (arg : Expr) : Expr → Bool
-  | .unary _ (.window ..) => false
-  | e => editsResident place arg true e
+/-- Plain edits exchange a resident. A cut or byte projection can
+    borrow a field in place unless a sibling exchanges that row. -/
+@[specialize] def residentEdits {m} [Monad m] (peers : Array Expr)
+    (projection : Expr → m (Option α)) : m (Array Expr) := do
+  let mut rows := #[]
+  for peer in peers do
+    let .unary {text := "edit", ..} e := peer | continue
+    if e matches .window .. then continue
+    let some row := firstResident e | continue
+    if (← projection e).isNone then rows := rows.push row
+  return rows
 
 def memberPath? (symbols : Option ValueNames) (path : String) (site : Site := default) : Option Expr := do
   guard (symbols.any (·.selected?.isSome) && path.contains '.')

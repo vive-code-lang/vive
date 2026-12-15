@@ -350,6 +350,7 @@ def selectionWith (affects : IndexEffects) (e : Expr) (base : Term) (index : Opt
     ((readPlace (affects ctx s) e base index coordinates dst contextual).run ctx).run s
   {scalar e (select false) with
     coordinates, element? := whole, sequence? := some (sequencePlace e coordinates),
+    indexReads := if index.isSome then #[] else coordinates.map Input.coordinateInput,
     produce? := if coordinates.isEmpty then none else some (fun _ => select true)}
 
 def CapturedLookup (e : Expr) (snapshot : Bool) (dst : String) (s : Environment) :=

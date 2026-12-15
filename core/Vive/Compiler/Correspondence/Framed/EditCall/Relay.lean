@@ -28,7 +28,7 @@ def operand? (place : String → String) (args : List Expr) (arg : Expr) (opened
   | .unary op field =>
     if op.text == "&" && args.any (Surface.Frame.editsResident place field true) then selected? field opened
     else path? arg opened
-  | .window .. => if args.any (Surface.Frame.editsResident place arg false) then selected? arg opened else none
+  | .window .. | .field .. => if args.any (Surface.Frame.editsResident place arg false) then selected? arg opened else none
   | _ => none
 
 theorem path_written (hit : path? e opened = some p) :
@@ -49,7 +49,9 @@ theorem path_written (hit : path? e opened = some p) :
 /-- A whole issued descriptor is already an input. Only bare
     resident edits and their requested cuts enter the adapter. -/
 private def residents (args : Arguments) :=
-  (args.inputs.zip args.expanded).filter fun (x,_) => x.grant?.all (·.extent?.isSome)
+  (args.inputs.zip args.expanded).filter fun (x,e) =>
+    if e matches .field .. then args.residents.any fun r => (r.paths.lookup x.formal).isSome
+    else x.grant?.all (·.extent?.isSome)
 
 /-- The first saved coordinate identifies the resident's receiver. -/
 private def opening (args : Arguments) (input : NamedInput) : Option String :=

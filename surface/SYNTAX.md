@@ -1512,6 +1512,13 @@ With [packed elements](#read-or-edit-packed-fields-in-place) such as
 The cuts count cells. Two names for the same layout can share a
 selection. Layouts with different widths or byte orders cannot.
 
+A whole packed field keeps its trailing bytes. If `data` has five bytes,
+`rows[i].data.Cell` lends all five and its `.len` is two.
+`rows[i].data.Cell[..]` lends four bytes. A call that also edits a
+plain field of the row lends from the row snapshot. The
+[packed field example](../core/tests/integration/source_forms/logical_calls/windows.py)
+copies the last byte through `.bytes` and keeps the write on refusal.
+
 If both inputs accept windows, use `[..]` to pass one whole field
 alongside a window of its sibling. In
 `touch(data[..a], tick(edit i)?, edit data[a..])?`, the windows

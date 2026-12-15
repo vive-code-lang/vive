@@ -504,11 +504,16 @@ def Input.residentWindow? (x : Input) : Option (ResultPath Input) := do
 def Input.resident? (x : Input) (others : List Expr := []) (opened : Option String := none) : Read (Option EditCall.Path) := do
   let place := (← get).scope.names.place
   let some path := EditCall.operand? place others x.actual opened | return none
+  let transferred : Read Bool := do
+    let rows ← Surface.Frame.residentEdits others.toArray byteProjection?
+    return rows.any (Surface.Frame.sharesResident place path.written · true)
   if let some w := x.window? then
     let root := ((← byteProjection? w.parent).map Prod.fst).getD w.parent
-    if (← arrayField? root).isSome && !others.any (Surface.Frame.exchangesResident place path.written) then return none
-  else if let .unary {text := "edit", ..} e := x.actual then
-    if (← byteProjection? e).isSome then return none
+    if (← arrayField? root).isSome && !(← transferred) then return none
+  else if x.actual matches .unary {text := "edit", ..} _ | .field .. then
+    if (← byteProjection? path.written).isSome then
+      unless ← transferred do return none
+    else if x.actual matches .field .. then return none
   return some path
 
 /-- Reuse a saved index only for the same store within the same parent.
@@ -549,11 +554,10 @@ private def captureRows (scope : PlaceScope) (previous : Array Surface.Frame.Res
       indices := indices.push index
     pathFields := fields
   let some last := parent? | throw "missing indexed resident"
-  if let some w := arg.window? then
-    if let some (root,layout) ← byteProjection? w.parent then
-      pathFields := (Surface.Frame.fieldPath root).2
-      let src := Core.Ty.bytesOf (arg.actual matches .unary ..) layout.packedFormat?
-      unless (f.type.bind (← read).calls.storageType?).all src.lendsView do throw "resident layout differs"
+  if let some (root,layout) ← byteProjection? path.rebuild then
+    pathFields := (Surface.Frame.fieldPath root).2
+    let src := Core.Ty.bytesOf (arg.actual matches .unary ..) layout.packedFormat?
+    unless (f.type.bind (← read).calls.storageType?).all src.lendsView do throw "resident layout differs"
   rows := rows.modify last fun row => {row with paths := (f.name,pathFields) :: row.paths}
   return (rows,indices,held)
 

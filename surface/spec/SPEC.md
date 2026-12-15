@@ -3513,6 +3513,11 @@ lends windows of that row, both edits use the snapshot.
 For example, `stamp(rows[i].data.u16be[..a], edit rows[i].data.u16be[a..b],
 rows[i].data.u16be[b..], edit rows[i].n, mode)?` counts two-byte
 cells in `data` and edits `n` on the same row.
+An uncut projection such as `edit rows[i].data.u16be` lends the
+whole field, including trailing bytes. It follows the same snapshot
+rule when another operand edits `rows[i].n`. For `data:u8[5]`,
+`data.u16be` exposes five bytes and `data.u16be[..]` exposes four.
+Both have two complete cells.
 [Both forms and their exits](../../core/tests/integration/object_views/access.vive)
 
 A `cell<T>` has a single resident. `&box[0]` lends it and

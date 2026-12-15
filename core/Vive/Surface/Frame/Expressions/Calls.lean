@@ -4,7 +4,7 @@ import Vive.Surface.Frame.CallScope.Siblings
 import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.ResidentRows
 import Vive.Surface.Frame.Operations
-import Vive.Surface.Frame.Expressions.Evaluator
+import Vive.Surface.Frame.Expressions.Selection
 import Vive.Source.Procedure
 import Vive.Surface.Spelling
 
@@ -239,15 +239,15 @@ private def Residents.add (inputs : Residents) (eval : Expr → Compile String)
   let root := residentRoot arg
   let (rows,i) ← ResidentRow.select inputs.rows eval t c f ((projection?.map Prod.fst).getD root) mode
   let saved := if mayEdit root then {} else saved
-  let .window _ _ first count := arg | return ({inputs with rows},saved)
-  let parent := capturedParent (← get) (ResidentRow.coordinates rows rows[i]!) root
-  let width := windowCount parent "" count true
   let packed ← if let some (_,layout) := projection? then do
     let source := Core.Ty.bytesOf (mode == "edit") layout.packedFormat?
     if let some ty := f.type.bind (← get).calls.storageType? then
       unless source.lendsView ty do problem t s!"expected {ty.spelling}, found {source.spelling}"
     pure layout.packedFormat?
-  else cellFormat? (← fieldType? root)
+  else if arg matches .window .. then cellFormat? (← fieldType? root) else pure none
+  let .window _ _ first count := arg | return ({inputs with rows},saved)
+  let parent := capturedParent (← get) (ResidentRow.coordinates rows rows[i]!) root
+  let width := windowCount parent "" count true
   let stride := packed.elim 1 (·.layout.bytes)
   let (from_,n,next) ← windowBounds eval first width later saved stride
   return ({inputs with rows,windows := inputs.windows.add f.name from_ n arg},next)
@@ -260,10 +260,11 @@ private def inputOperand (a : Expr) : Expr × String :=
 /-- Expression calls and explicit frames acquire the same loan at the
     operand's position, before any subsequent operand runs. -/
 private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callable) (f : Source.Formal)
-    (a arg : Expr) (mode : String) (hint grant : Option String) : Compile String := do
-  if let some (parent,_) ← byteProjection? a then
+    (a arg : Expr) (mode : String) (hint grant : Option String) (projection? : Option (Expr × Core.Ty)) :
+    Compile String := do
+  if let some (parent,ty) := projection? then
     discard <| callInputPlace? t callee f a.site (ResidentRow.path parent).1 mode
-    return ← eval.value a none hint
+    return ← eval.readByteView a parent ty none hint
   if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then
     if mode == "&" then
       let refType := f.type.filter (← get).calls.reborrows
@@ -369,6 +370,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut rows ← shared.rows place args byteProjection?
   let mut views := shared.fields
   let peers := Core.deferredIndex fun _ => args.filter (· matches .unary {text := "edit", ..} _)
+  let mut editors : Option (Array Expr) := none
   let mut scan := captures?.isNone && args.size > 1
   let mut saved := shared.cuts
   let s ← get
@@ -403,13 +405,19 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let range := if bits then none else some arg
     let source := residentRoot arg
     let row := (fieldPath source).1 matches .index ..
-    let typed? ← if (row && mode == "edit") || (range matches some (.window ..)) then
-      byteProjection? source else pure none
-    let mut indexed := row && (typed?.isNone || (range matches some (.window ..)))
+    let cut := range matches some (.window ..)
+    let typed? ← byteProjection? (if cut then source else a)
+    let mut exchange := false
+    if row && args.size > 1 && (cut || typed?.isSome) then
+      let edits ← editors.elim (residentEdits peers.get byteProjection?) pure
+      editors := some edits
+      exchange := edits.any (sharesResident place arg · true)
+    let whole := !cut && typed?.isSome
+    let mut indexed := row && (!whole || exchange)
     let mut selected := none
     let mut opened? := none
     if let some (.window parent site first count) := range then
-      if (row || typed?.isSome) && !(row && peers.get.any (exchangesResident place arg)) then
+      if (row || typed?.isSome) && !exchange then
         let edits := mayEdit arg
         let pin := i < lastCut || edits
         if scan then
@@ -449,7 +457,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let shared := mode == "&" && f.type.any (← get).calls.reborrows
     let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
       peers.get.any (editsResident place arg shared)
-    if (indexed && mode == "edit") || sibling then
+    if (indexed && (mode == "edit" || whole)) || sibling then
       let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < lastCut) saved typed?
       residents := next
       saved := bounds
@@ -500,7 +508,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let before := if (f.byValue || (reader && mode.isEmpty && grant.isNone)) && !hint.any prior.isScalar
       then some prior.types else none
     let operand := do
-      unless temporary do return ← eval.callInput t callee f a arg mode hint grant
+      unless temporary do return ← eval.callInput t callee f a arg mode hint grant typed?
       if let some v ← eval.application? arg hint none then return v
       let ty ← hint.elim (bindingType arg) pure
       eval.value arg (some (← freshSlot ty))

@@ -1005,6 +1005,36 @@ pub fn caller(edit rows:mutview<Row>, i a b mode:word):word
         self.source.write_text(source.replace("mutbytes<u16be>", "mutbytes<u16le>"))
         self.assert_rejected([VIVE, "check", self.source], "expected mutbytes<u16le>, found mutbytes<u16be>")
 
+    def test_whole_packed_projections_keep_trailing_bytes_in_an_edited_row(self):
+        source = """type Cell = bytes<u16be>
+pub record Row repr C n:word body:u8[5] head:u8[3] derive copy forget
+fn stamp(head:bytes<u16be>, edit data:mutbytes<u16be>, edit n:word, mode:word):word
+  n = head.bytes.len +% data.bytes.len
+  data[0] = head[0]
+  data.bytes[4] = head.bytes[2]
+  if mode == 2
+    fault()
+  guard mode == 0
+  return data.len
+pub fn caller(edit rows:mutview<Row>, i mode:word):word
+  on fail return 99
+  return stamp(rows[i].head.Cell, edit rows[i].body.Cell, edit rows[i].n, mode)?
+"""
+        fn = self.export(source, [OUT, c.c_size_t, WORD, WORD])
+        row = (WORD * 2)(9, 0)
+        payload = (c.c_uint8 * 8).from_buffer(row, 8)
+        payload[:] = [4, 5, 6, 7, 8, 1, 2, 3]
+        before = bytes(row)
+        out = WORD(71)
+        assert not fn(row, 1, 0, 2, c.byref(out), None, None)
+        assert bytes(row) == before and out.value == 71
+        assert observe(fn, row, 1, 0, 1)[0] == 99
+        assert row[0] == 8 and list(payload) == [1, 2, 6, 7, 3, 1, 2, 3]
+        assert observe(fn, row, 1, 0, 0)[0] == 2
+        self.check_framed("sourceOwnership")
+        self.source.write_text(source.replace("mutbytes<u16be>", "mutbytes<u16le>"))
+        self.assert_rejected([VIVE, "check", self.source], "expected mutbytes<u16le>, found mutbytes<u16be>")
+
     def test_partition_indexed_octets_across_an_edit(self):
         source = """pub record Row repr C data:u8[5] derive copy forget
 fn advance(edit i:word):word
