@@ -1040,6 +1040,8 @@ expand`, or when selecting rows from a named family. Write a single
 as tuples, e.g. `static for (name, bias) in [(plain, 0), (raised, 2)]`.
 These row boundaries also apply when an outer column supplies a loop
 keyword. Naming an outer column `in` leaves the inner separator in place.
+If the outer `sep` supplies `in`, then `static for name sep sep [A 7]`
+reads the separator from the outer row and binds `sep` to 7 in the body.
 Inside the loop, `x in [0 bias]` tests two integers even
 when the row supplies a signed or typed constant for `bias`.
 

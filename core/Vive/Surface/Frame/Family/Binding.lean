@@ -248,7 +248,7 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
   let parse := fun tokens pos =>
     (Pass.finish (Family.binders true <* expect "in") {path := "",tokens,pos}).toOption
   let (head,start) ← ((parse ts (i+2)).map fun (head,cursor) => (head,cursor.pos)) <|> do
-    let stop ← Family.separator? ts (i+2) (fun t => (token outer t).text)
+    let stop ← Family.loopSeparator? ts (i+2) (fun t => (token outer t).text == "in")
     let fields := (ts.extract (i+2) stop).push {ts[stop]! with text := "in"}
     let (head,_) ← parse fields 0
     return (head,stop+1)
@@ -620,7 +620,8 @@ def placeSite (t : Token) := match t.role with
     if i >= s.body then
       if s.workerTypes?.any (fun types => types.contains i || interpolated sources t) then s.outer else s.inner
     else if i < s.binder || i >= s.selector then s.outer
-    else if ts[i-1]!.text == "{" || i+1 == s.selector && t.text == "in" then {} else s.inner
+    else if i+1 == s.selector then if t.text == "in" then {} else s.outer
+    else if ts[i-1]!.text == "{" then {} else s.inner
 
 /-- A contract supplied by a cell retains its lexical module. -/
 @[noinline] private def contractToken (lex : Lexical) (env : Substitution.Bindings)

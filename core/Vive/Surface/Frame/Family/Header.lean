@@ -163,16 +163,27 @@ def Binders.located (b : Binders) (rows : Array (Array (String × CellSite))) : 
   {b.family (rows.map (·.map Prod.fst)) with
     sites := .cells (Analysis.Indexed.positions b.fields.toList id) rows b.covers}
 
-/-- Leave the declarations alone when a template selects the separator. -/
-@[inline] def separator? (ts : Array Token) (pos : Nat) (read : Token → String) : Option Nat := Id.run do
+private def sourceFollows (ts : Array Token) (pos : Nat) :=
+  ts[pos]?.any (·.text == "[") ||
+    (Pass.finish (reference <* opened) {path := "",tokens := ts,pos}).toOption.any fun (_,c) =>
+      (c.tokenAt.text matches "=>" | "<eof>") || Logical.Rows.breakBefore ts c.pos
+
+/-- A column can have the same name as the input that supplies the
+    separator. Prefer the occurrence introducing a collection. -/
+@[inline] def loopSeparator? (ts : Array Token) (pos : Nat) (supplied : Token → Bool) : Option Nat := Id.run do
+  let mut first? := none
   let mut depth := Logical.Rows.depthAfter ts[pos]!.text 0
   for i in [pos+1:ts.size] do
     let t := ts[i]!
     if depth == 0 then
       if Logical.Rows.breakBefore ts i then break
-      if read t == "in" && !Logical.Calls.nameFollows ts[i-1]! then return some i
+      if !Logical.Calls.nameFollows ts[i-1]! then
+        if t.text == "in" then return some i
+        if supplied t then
+          if sourceFollows ts (i+1) then return some i
+          if first?.isNone then first? := some i
     depth := Logical.Rows.depthAfter t.text depth
-  return none
+  return first?
 
 def binders (joined : Bool) (role := roleKey) : Parse Binders := do
   let tuple ← accept "("

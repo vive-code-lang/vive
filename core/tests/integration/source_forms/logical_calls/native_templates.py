@@ -2632,17 +2632,18 @@ pub fn caller(value:word) -> total nested outside:word
   inner := 0
   static if true
     static value := 3
-    static for _ amount in Entries
-      static value := 5
-      sum +%= {amount}
-    static for value in [6]
-      inner +%= pair(static for _ amount in Entries => pass(static for value in [7] => amount)?)?
+    static for amount in [in]
+      static for _ amount amount Entries
+        static value := 5
+        sum +%= {amount}
+    static for value amount in [6 in]
+      inner +%= pair(static for _ amount amount Entries => pass(static for value in [7] => amount)?)?
     static for label in Key
       sum +%= Key::{label}
   return sum, inner, pair(static for _ amount in Entries => amount)?
 """
         assert observe(self.export(source, [WORD]), 9) == (22, 94, 94)
-        inline = source.replace("in Entries", "in [First value, Second 4]")
+        inline = source.replace(" Entries", " [First value, Second 4]")
         assert observe(self.export(inline, [WORD]), 9) == (16, 64, 94)
 
     def test_helper_defaults_keep_their_scope_in_a_callers_loop(self):

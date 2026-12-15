@@ -1201,6 +1201,15 @@ pub fragment Visit syntax x syntax y syntax sep=in
     assert capture(nested) != capture(nested.replace("B return", "B fail").replace("act 7", "act"))
     block = nested.replace("if true", "..body\n      if true")
     assert capture(block) == capture(block.replace("[B return]", "[\n      B return,\n    ]"))
+    layered = """pub fragment Visit
+  static for link in [in]
+    static for intro kind sep link [static for in]
+      intro kind name act sep [A return]
+        if true act 7
+"""
+    original = capture(layered)
+    assert original != capture(layered.replace("A return", "A fail").replace("act 7", "act"))
+    assert original == capture(layered.replace("[static for in]", "[\n      static for in,\n    ]"))
     fields = supplied.replace("static table Choices\n  1 4, 2 5", "record Choices a b:u8 derive copy forget")
     fields = fields.replace("sep Choices", "sep Choices(..)")
     assert capture(fields) != capture(fields.replace("a b:u8", "a b c:u8"))

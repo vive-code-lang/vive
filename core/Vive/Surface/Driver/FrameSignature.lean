@@ -459,15 +459,7 @@ def iterationSeparator? (ts : Array Token) (bound : String → Bool) : Option Na
   guard (ts[0]!.text == "static" || open_ ts[0]!)
   let op := ts[1]!.text
   guard (op == "for" || op == "expand" || open_ ts[1]!)
-  -- In an ungrouped tuple, several fields can themselves be inputs.
-  -- Prefer the separator immediately before a named collection or list.
-  let source := fun pos => ts[pos]?.any (·.text == "[") ||
-    (Pass.finish (reference <* Frame.Family.opened <* expect "<eof>") {path := "", tokens := ts, pos}).toOption.isSome
-  -- The first field may be called `in`, even after a position index.
-  let first := if ts[3]!.text == "," then 4 else 2
-  Frame.Family.separator? ts first (·.text) <|>
-    Frame.Logical.Layout.Line.firstIndex? ts (fun i t => open_ t && source (i+1)) (first+1) <|>
-    Frame.Family.separator? ts first (fun t => if open_ t then "in" else t.text)
+  Frame.Family.loopSeparator? ts 2 open_
 
 def literalIteration? (ts : Array Token) (bound : String → Bool) : Option Nat := do
   guard (ts[ts.size-2]?.any (·.text == "]"))

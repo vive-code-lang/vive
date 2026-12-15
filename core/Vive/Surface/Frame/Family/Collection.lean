@@ -68,7 +68,7 @@ private def selectedHeads (env : Substitution.Bindings) (ts : Array Token) := Id
       return ts
     pos := pos+1
   else if op != "for" then return ts
-  let some i := Family.separator? ts pos (fun t => bindName env t.text) | return ts
+  let some i := Family.loopSeparator? ts pos (fun t => bindName env t.text == "in") | return ts
   return ts.modify i fun t => {t with text := "in"}
 
 /-- Inspect the binding heads of a logical row. Calls and projections
