@@ -8,42 +8,30 @@ namespace ViveProofs.CoreSyntax.Body
 open Vive.Core
 open Vive.Frontend.Body
 
-private abbrev CallState := MProd (Array String) (MProd Proc (Array (String × String)))
-
 private theorem stage_emits (place : (line : Line).location = (source : Line).location)
     (emitted : ∀ ws suffix out, emit ws suffix = .ok out → Stamp source out)
     (h : Syntax.stageResults p line name args suffix emit = .ok q) : Emission source p q := by
   unfold Syntax.stageResults at h
   simp only [pure_bind] at h
   obtain ⟨raw,_,h⟩ := Result.bind_ok h
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
   obtain ⟨state,loop,h⟩ := Result.bind_ok h
-  have first : Emission source p state.2.1 := by
-    apply forIn_keeps (inv := fun s : CallState => Emission source p s.2.1) _ _ loop
-    · exact .same _
+  have first : Writes source p.body state := by
+    apply forIn_keeps (inv := Writes source p.body) _ _ loop
+    · exact .nil _
     · intro x s prev tr ok
-      split at ok
-      · split at ok
-        · contradiction
-        · cases ok
-          exact prev.trans (.straight rfl (.one (.generated (by exact place) (different "set" (by decide)))) rfl)
-      · cases ok
-        exact prev
-  split at h
-  · obtain ⟨_,write,h⟩ := Result.bind_ok h
-    cases h
-    exact first.trans (.push _ (emitted _ _ _ write))
-  · obtain ⟨_,write,h⟩ := Result.bind_ok h
-    obtain ⟨body,writebacks,h⟩ := Result.bind_ok h
-    rw [←Array.forIn_toList] at writebacks
-    have code : Writes source state.2.1.body body := by
-      apply forIn_keeps (inv := fun a : Array Line => Writes source state.2.1.body a) _ _ writebacks
-      · exact .one (emitted _ _ _ write)
-      · intro x s prev tr ok
-        cases ok
-        exact prev.push (.generated (by exact place) (different "set" (by decide)))
-    split at h <;> cases h
-    all_goals refine first.trans (.straight rfl ?_ rfl)
-    all_goals first | exact code | exact code.push (.generated (by exact place) (different "jump" (by decide)))
+      cases ok; exact prev.push (.generated place (different "set" (by decide)))
+  obtain ⟨_,write,h⟩ := Result.bind_ok h
+  obtain ⟨body,writebacks,h⟩ := Result.bind_ok h
+  have code : Writes source p.body body := by
+    apply forIn_keeps (inv := Writes source p.body) _ _ writebacks
+    · exact first.push (emitted _ _ _ write)
+    · intro x s prev tr ok
+      cases ok
+      exact prev.push (.generated place (different "set" (by decide)))
+  split at h <;> cases h
+  all_goals refine .straight rfl ?_ rfl
+  all_goals first | exact code | exact code.push (.generated place (different "jump" (by decide)))
 
 theorem appendCall_emits (h : Syntax.appendCall p line name args = .ok q) : Emission line p q := by
   unfold Syntax.appendCall at h

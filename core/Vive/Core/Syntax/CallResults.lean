@@ -17,28 +17,25 @@ def resultWord (callee : String) (pc : Nat) (src dst : String) :=
 def stageResults (p : Proc) (line : Line) (callee : String) (args edge : List String)
     (emit : List String → List String → Result Line) : Result Proc := do
   let plain := fun words => ({ location := line.location, content := .text words } : Line)
-  let mut proc := p
-  let mut actuals := #[]
-  let mut results : Array (String × String) := #[]
-  for (src, dst?) in ← Vive.Source.Call.resultArguments args do
+  let inputs ← Vive.Source.Call.resultArguments args
+  let mut seen : Std.HashSet String := {}
+  for (_,dst?) in inputs do
     if let some dst := dst? then
-      if results.any (fun result => result.1 == dst) then throw s!"duplicate scalar call result '{dst}'"
-      let word := resultWord callee p.body.size src dst
-      proc := { proc with locals := proc.locals ++ [{ name := word, ty := .word, location := some line.location }] }
-      proc := {proc with body := proc.body.push (plain ["set",word,src])}
-      actuals := actuals.push word
-      results := results.push (dst, word)
-
-    else actuals := actuals.push src
-  if results.isEmpty then
-    return { proc with body := proc.body.push (← emit actuals.toList edge) }
-  let (suffix, success) := match edge with
-    | ["->", yes, no] => (["else", no], some yes)
-    | _ => (edge, none)
-  let mut body := proc.body.push (← emit actuals.toList suffix)
-  for (dst, word) in results do body := body.push (plain ["set", dst, word])
-  if let some label := success then body := body.push (plain ["jump", label])
-  return { proc with body }
+      if seen.contains dst then throw s!"duplicate scalar call result '{dst}'"
+      seen := seen.insert dst
+  let plan := inputs.map fun arg => (arg.2.elim arg.1 (resultWord callee p.body.size arg.1), arg)
+  let writes := plan.filterMap fun (word,src,dst?) => dst?.map (word,src,·)
+  let mut body := p.body
+  for (word,src,_) in writes do
+    body := body.push (plain ["set",word,src])
+  let (suffix, success) := match writes, edge with
+    | _ :: _, ["->", yes, no] => (["else", no], some yes)
+    | _, _ => (edge, none)
+  body := body.push (← emit (plan.map Prod.fst) suffix)
+  for (word,_,dst) in writes do body := body.push (plain ["set",dst,word])
+  if let some label := success then body := body.push (plain ["jump",label])
+  let slots := writes.map fun (name,_,_) => ({ name, ty := .word, location := some line.location } : Slot)
+  return { p with body, locals := p.locals ++ slots }
 
 /-- Pass an input through a private word, then publish the result on success.
     Source labels are bound before the copies and after all writebacks. -/

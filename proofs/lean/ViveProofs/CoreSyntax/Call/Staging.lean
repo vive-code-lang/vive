@@ -124,22 +124,6 @@ theorem Placement.grow {later : Array Line} (h : Placement start code row) (pref
 def Emitted (pc : Nat) (line : Line) (callee : String) (args : List String) (out : Array Line) :=
   ∃ gs, Groups args gs ∧ ∃ l, Placement pc out l ∧ Staged pc line callee gs l
 
-private abbrev State := MProd (Array String) (MProd Proc (Array (String × String)))
-
-private theorem accumulated {step : Input → State → Result (ForInStep State)} {xs : List Input}
-    (ok : forIn xs first step = .ok last)
-    (one_ : ∀ x s t, step x s = .ok t → ∃ next, t = .yield next ∧ next.1 = s.1.push (actual name pc x) ∧
-      s.2.1.body.size ≤ next.2.1.body.size) :
-    last.1.toList = first.1.toList ++ xs.map (actual name pc) ∧ first.2.1.body.size ≤ last.2.1.body.size := by
-  induction xs generalizing first with
-  | nil => rw [List.forIn_nil] at ok; cases ok; simp
-  | cons x xs ih =>
-    rw [List.forIn_cons] at ok
-    obtain ⟨tr,h,run⟩ := Result.bind_ok ok
-    obtain ⟨next,rfl,eq,lo⟩ := one_ _ _ _ h
-    obtain ⟨words,size⟩ := ih run
-    exact ⟨by rw [words,eq]; simp,Nat.le_trans lo size⟩
-
 private theorem Emitted.push (h : Emitted pc line callee args out) (x : Line) : Emitted pc line callee args (out.push x) := by
   obtain ⟨gs,g,row,mem,ok⟩ := h
   exact ⟨gs,g,row,mem.grow (by simp),ok⟩
@@ -162,38 +146,35 @@ private theorem stage (ok : Vive.Core.Syntax.stageResults p row callee args edge
   simp only [pure_bind] at ok
   obtain ⟨gs,result,ok⟩ := Result.bind_ok ok
   have gs_ := groups_iff.mp result
+  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨state,collect,ok⟩ := Result.bind_ok ok
-  have mapped : state.1.toList = gs.map (actual callee p.body.size) ∧ p.body.size ≤ state.2.1.body.size := by
-    apply accumulated collect
-    intro x s t h
-    obtain ⟨src,dst⟩ := x
-    cases dst with
-    | none =>
-      cases h
-      exact ⟨_,rfl,rfl,by simp⟩
-    | some dst =>
-      dsimp only at h
-      split at h
-      · cases h
-      · cases h
-        exact ⟨_,rfl,rfl,by simp⟩
-  have produced (tail : List String) (out : Line) (suffix : tail = edge ∨ tail = failure edge)
-      (make : emit state.1.toList tail = .ok out) : Emitted p.body.size line callee args (state.2.1.body.push out) := by
-    rw [mapped.1] at make
-    exact ⟨gs,gs_,_,.pushed mapped.2 _,issued gs _ _ gs_ suffix make⟩
-  split at ok
-  · obtain ⟨l,build,ok⟩ := Result.bind_ok ok
-    cases ok; exact produced _ l (.inl rfl) build
-  · obtain ⟨l,build,ok⟩ := Result.bind_ok ok
-    obtain ⟨out,writes,ok⟩ := Result.bind_ok ok
-    have final_ : Emitted p.body.size line callee args out := by
-      rw [←Array.forIn_toList] at writes
-      apply Body.forIn_keeps (inv := Emitted p.body.size line callee args) _ _ writes
-      · exact produced _ l (.inr rfl) build
-      · intro x s e tr h
-        cases h; exact e.push _
-    split at ok <;> cases ok
-    all_goals first | exact final_ | exact final_.push _
+  have lo : p.body.size ≤ state.size := by
+    apply Body.forIn_keeps (inv := fun s : Array Line => p.body.size ≤ s.size) _ _ collect
+    · exact Nat.le_refl _
+    · intro x s bound tr h
+      cases h; simpa using Nat.le_succ_of_le bound
+  obtain ⟨l,build,ok⟩ := Result.bind_ok ok
+  have placed : Staged p.body.size line callee gs l := by
+    have same : (gs.map fun arg => (arg.2.elim arg.1 (Vive.Core.Syntax.resultWord callee p.body.size arg.1),arg)).map Prod.fst =
+        gs.map (actual callee p.body.size) := by
+      rw [List.map_map]
+      congr 1
+      funext arg
+      obtain ⟨src,dst⟩ := arg
+      cases dst <;> rfl
+    rw [same] at build
+    refine issued _ _ _ gs_ ?_ build
+    split
+    · right; rfl
+    · left; rfl
+  obtain ⟨out,writes,ok⟩ := Result.bind_ok ok
+  have final_ : Emitted p.body.size line callee args out := by
+    apply Body.forIn_keeps (inv := Emitted p.body.size line callee args) _ _ writes
+    · exact ⟨gs,gs_,_,.pushed lo _,placed⟩
+    · intro x s e tr h
+      cases h; exact e.push _
+  split at ok <;> cases ok
+  all_goals first | exact final_ | exact final_.push _
 
 theorem append (shape : (line : Line).content = .text ("call" :: callee :: args)) (ok : appendCall p line callee args = .ok q) :
     Emitted p.body.size line callee (before args) q.body := by
