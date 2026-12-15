@@ -303,17 +303,17 @@ private partial def split (w : Worker) (post : Option (Nat → Nat)) (active : O
   let right ← if w.context.joinStore && b.body.stores.isEmpty then mergedStore? test left right else pure right
   let joined := {right with body := {right.body with tests := prior}}
   let joined := conditionalTests joined test left.body.tests prior.size
-  let mut joined := conditionalTests joined other right.body.tests prior.size
+  let joined := conditionalTests joined other right.body.tests prior.size
   -- The second arm already supplies every unchanged or unavailable binding.
   let returning := join == w.proc.code.size
   let count := if returning then w.proc.decl.args.length else left.frame.size
-  for i in [:count] do
-    if returning && !w.proc.decl.liveOnExit true w.slots[i]! then continue
-    let some b := joined.frame[i]! | continue
-    match left.frame[i]! with
-    | some a => if a != b then joined := joined.term i (.select test a b)
-    | none => joined := joined.bind i none
-  return joined
+  return count.fold (fun i _ s =>
+    if returning && !w.proc.decl.liveOnExit true w.slots[i]! then s else
+    match s.frame[i]! with
+    | none => s
+    | some b => match left.frame[i]! with
+      | none => s.bind i none
+      | some a => if a == b then s else s.term i (.select test a b)) joined
 
 private partial def enter (context : Context) (stack : List String) (active : Option Test)
     (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) (first : Nat := 0) : Option Lap := do

@@ -544,8 +544,9 @@ private def Plan.chooseExtent (plan : Plan p) (stored : StoredWord.Plan p) (admi
       [1,2,4,8].contains s.layout.bytes && p.occupiedAt plan.header s.view) do return .separate
   return if single then .batch width (upper == width) else .clipped none
 
-private def selectsLoad (p : CheckedProc) (pc : Nat) : Bool :=
+private def uniformSite (p : CheckedProc) (pc : Nat) : Bool :=
   match p.code[pc]? with
+  | some (.step (.len ..) ..) => true
   | some (.step (.cmp ..) yes no) =>
     (p.code[yes]? matches some (.step (.byteLoad ..) ..)) &&
     (p.code[no]? matches some (.step (.byteLoad ..) ..))
@@ -621,7 +622,7 @@ def compileChoice? (effects : EffectPlan) (table : SlotTable p) (region : Region
       if plan.storedPrefix.any PrefixPlan.sharedPublication then
         return .inl plan
   let uniform : Option (Plan p) := do
-    guard (members.any (fun pc => selectsLoad p pc || p.code[pc]! matches .step (.len ..) ..))
+    guard (members.any (uniformSite p))
     return (← arm none).1
   if let some plan := uniform then
     if !plan.streams.fitsPresence && plan.streams.choices.isEmpty then return .inl plan
