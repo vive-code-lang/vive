@@ -969,8 +969,9 @@ Ordinary narrowing rounds these inputs to the smallest normal BF16
 of the corresponding sign. The flush form canonicalizes all NaNs,
 including low payloads, to `0x7fc0`.
 
-The `bfloat16_bits` module exports scalar `_bits` and complete `_row`
-conversions in both directions. The flush form of widening sends BF16
+The scalar calls take `bits` and return `result`. The row names re-export
+the [complete row conversions](bfloat16_bits.vive), so coverage reports
+their names in `std.bfloat16_bits`. The flush form of widening sends BF16
 `0x807f` to binary32 `0x80000000` and `0x8080` to `0x80800000`.
 
 The [conversion laws](../../proofs/lean/ViveProofs/Arithmetic/BFloat16/Result.lean)

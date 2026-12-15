@@ -51,16 +51,15 @@ def unsigned (up) := rule "Arithmetic.Conversion.unsignedResult" "an arbitrary b
   (Unsigned.spec up) (Unsigned.read? up)
 private def windows := "two disjoint, representable byte windows with backed destination"
 private def preserves := "preserves both descriptors and all bytes outside the destination"
-def row (alias_ : Bool) (f : Rows.Format) := rule "Numbers.Rows.Windows.output_map" windows
+def row (f : Rows.Format) := rule "Numbers.Rows.Windows.output_map" windows
   "maps the numerical conversion over every original little-endian field"
   "partial fields or unequal element counts preserve the complete initial memory"
   preserves "number of fields"
-  (Rows.spec f) (if alias_ then Rows.Alias.read? f else Rows.read? f)
-def finiteRow (alias_ : Bool) := rule "Numbers.Rows.Finite.output_map" windows
+  (Rows.spec f) (Rows.read? f)
+def finiteRow := rule "Numbers.Rows.Finite.output_map" windows
   "stores nearest-even bfloat16 values when every binary32 input and its rounded result are finite"
   "partial fields or unequal counts preserve memory. Numerical refusal writes every raw rounded field"
-  preserves "number of binary32 fields" Rows.Finite.spec
-  (if alias_ then Rows.Alias.forward? Rows.Finite.read? else Rows.Finite.read?)
+  preserves "number of binary32 fields" Rows.Finite.spec Rows.Finite.read?
 private def order (p : Precision) : String → Option Rule
   | "compare_key" => some (rule "Arithmetic.Order.comparisonKey" "raw encoding, NaN sentinel and zero policy"
       "NaNs return the supplied sentinel. Signed zeros share a key unless a nonzero policy ranks -0 just below +0"
@@ -75,18 +74,12 @@ private def order (p : Precision) : String → Option Rule
   | "to_raw_f16_bits" => some (narrow p true) | "to_f16_bits" => some (narrow p false)
   | _ => none
 def method : String → Option Rule
-  | "widen_bits_row" => some (row true (.widen false))
-  | "widen_canonical_row" => some (row true (.widen true))
-  | "widen_flush_row" => some (row true .widenFlush)
-  | "narrow_row" => some (row true .narrow)
-  | "narrow_flush_row" => some (row true .flush)
-  | "narrow_finite_row" => some (finiteRow true)
-  | "bf16_to_f32_row" => some (row false (.widen false))
-  | "bf16_to_canonical_f32_row" => some (row false (.widen true))
-  | "bf16_to_f32_flush_row" => some (row false .widenFlush)
-  | "f32_to_bf16_row" => some (row false .narrow)
-  | "f32_to_bf16_flush_row" => some (row false .flush)
-  | "f32_to_finite_bf16_row" => some (finiteRow false)
+  | "bf16_to_f32_row" => some (row (.widen false))
+  | "bf16_to_canonical_f32_row" => some (row (.widen true))
+  | "bf16_to_f32_flush_row" => some (row .widenFlush)
+  | "f32_to_bf16_row" => some (row .narrow)
+  | "f32_to_bf16_flush_row" => some (row .flush)
+  | "f32_to_finite_bf16_row" => some finiteRow
   | "i64_to_f64" => some signed
   | "f64_ceil_u64" => some (unsigned true)
   | "f64_trunc_u64" => some (unsigned false)

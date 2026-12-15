@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import std.bfloat16_bits as raw
+pub import std.bfloat16_bits as raw (
+  bf16_to_f32_row as widen_bits_row,
+  bf16_to_canonical_f32_row as widen_canonical_row,
+  bf16_to_f32_flush_row as widen_flush_row,
+  f32_to_bf16_row as narrow_row,
+  f32_to_bf16_flush_row as narrow_flush_row,
+  f32_to_finite_bf16_row as narrow_finite_row
+)
 
+# Both directions name their scalar output `result` so callers can forward it with `..`.
 static for name source target in [
   widen_bits bf16 f32, widen_canonical bf16 canonical_f32, widen_flush bf16 f32_flush,
   narrow f32 bf16, narrow_flush f32 bf16_flush
 ]
   pub fn name(bits:word) -> result:word => raw.{source}_bits_to_{target}_bits(bits)?
-  pub fn {name}_row(dst:mutbytes, src:bytes)
-    raw.{source}_to_{target}_row(..)?
-
-pub fn narrow_finite_row(dst:mutbytes, src:bytes)
-  raw.f32_to_finite_bf16_row(..)?
