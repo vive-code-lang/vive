@@ -1,7 +1,7 @@
 """Preserve draft procedure slots across lexical bindings and jumps."""
 from collections import defaultdict
 
-from .edits import indent
+from .edits import fresh, indent, split_tokens
 from .returns import expand_arm
 
 
@@ -156,6 +156,45 @@ def local_sites(src, flag):
                 yield line, col, slot["name"]
 
 
+def _sibling_windows(src, ts, eq, indices):
+    """Draft tuple initializers opened each window at its written position."""
+    names = [t for t in ts[:eq] if t.text != ","]
+    operands = [p for p, _ in split_tokens(ts[eq + 1:], {","}, src.separators)]
+    if len(names) != len(operands) or len(names) < 2:
+        return
+    parents, edited = [], set()
+    for part in operands:
+        words = [t.text for t in part if t.text not in ("(", ")")]
+        if not words or words[-1] != "]" or not (".." in words or "," in words):
+            return
+        write = words[0] == "edit"
+        parent = words[1] if write else words[0]
+        parents.append(parent)
+        if write:
+            edited.add(parent)
+    if not any(parents.count(key) > 1 for key in edited):
+        return
+    first = ts[0]
+    lead = src.text[src.offset(first.line):first.start]
+    pad = lead[:len(lead) - len(lead.lstrip())]
+    if lead.strip():
+        pad = expand_arm(src, src.tokens, indices[first.start], pad)
+
+    def declarations(render):
+        used = {t.text for t in src.tokens}
+        bindings, aliases = [], []
+        for i, (name, part) in enumerate(zip(names, operands)):
+            slot = render(name.start, name.end)
+            if any(t.text == name.text for p in operands[i + 1:] for t in p):
+                scratch = fresh(used, name.text + "_window")
+                aliases.append(f"place {slot} = {scratch}")
+                slot = scratch
+            bindings.append(f"{slot} := {render(part[0].start, part[-1].end)}")
+        return ("\n" + pad).join(bindings + aliases)
+
+    src.replace(first.start, ts[-1].end, declarations)
+
+
 def initializers(src, rows):
     indices = {t.start: i for i, t in enumerate(src.tokens)}
     labels = {pos for pos, _ in src.trace("jump_labels")}
@@ -216,6 +255,8 @@ def initializers(src, rows):
                 else:
                     src.replace(ts[0].start, ts[eq].end, words[first] + " =")
                 continue
+        if ":=" in words and "edit" in words and words.index(":=") > 1:
+            _sibling_windows(src, ts, words.index(":="), indices)
         if words[0] not in ("let", "using"):
             continue
         if "=" not in words:

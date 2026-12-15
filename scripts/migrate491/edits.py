@@ -10,6 +10,19 @@ from typing import Callable
 Render = Callable[[int, int], str]
 
 
+def split_tokens(tokens, marks, separators=()):
+    depth, start = 0, 0
+    for i, t in enumerate(tokens):
+        if depth == 0 and t.start in separators:
+            yield tokens[start:i], ","
+            start = i
+        elif depth == 0 and t.text in marks:
+            yield tokens[start:i], t.text
+            start = i + 1
+        depth += (t.text in ("(", "[")) - (t.text in (")", "]"))
+    yield tokens[start:], ""
+
+
 def source_lines(text):
     """Keep LF endings. Unicode separators can occur inside a literal or comment."""
     return StringIO(text).readlines()

@@ -2,23 +2,10 @@
 from collections import defaultdict
 import re
 
-from .edits import indent, source_lines
+from .edits import indent, source_lines, split_tokens
 from .imports import type_names
 from .methods import receiver_call
 from .values import fresh
-
-
-def _split(tokens, marks, separators=()):
-    depth, start = 0, 0
-    for i, t in enumerate(tokens):
-        if depth == 0 and t.start in separators:
-            yield tokens[start:i], ","
-            start = i
-        elif depth == 0 and t.text in marks:
-            yield tokens[start:i], t.text
-            start = i + 1
-        depth += (t.text in ("(", "[")) - (t.text in (")", "]"))
-    yield tokens[start:], ""
 
 
 def _arguments(tokens, separators):
@@ -30,7 +17,7 @@ def _arguments(tokens, separators):
         for i in range(opening + 1, len(tokens)):
             depth += (tokens[i].text == "(") - (tokens[i].text == ")")
             if not depth:
-                return [ts for ts, _ in _split(tokens[opening + 1:i], {","}, separators)], tokens[i + 1:]
+                return [ts for ts, _ in split_tokens(tokens[opening + 1:i], {","}, separators)], tokens[i + 1:]
     # A whitespace call can forward other places on either side of a cut.
     args, depth = [], 0
     for i, t in enumerate(tokens):
@@ -132,7 +119,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver):
         path = arg[:left]
         if path and path[0].text == "edit":
             path = path[1:]
-        parts = list(_split(arg[left + 1:-1], {",", ".."}))
+        parts = list(split_tokens(arg[left + 1:-1], {",", ".."}))
         if len(parts) != 2 or not path:
             raise ValueError("check this selected window at its original call site")
         (lo, mark), (hi, _) = parts

@@ -98,6 +98,13 @@ TOML table, the patch inserts new entries inside the braces.
 
 File imports list the declarations the caller uses, including interfaces and the types of newly declared locals. To preserve a [late read](../tests/migration/call_order.vive491), migration evaluates the intervening argument before `invoke` and selects any [imported aliases](../tests/migration/call_order_provider.vive491) needed to bind its original type. For a call into a separate value module, the reader takes the argument modes from the published signature. If the draft reached a provider through another package, the patch adds a direct dependency with the same SDK selection or relative manifest path and features. When two dependencies have the same short name, the patch can introduce an alias such as `std.native.flushed_f32 as native_flushed_f32`. For example, `types Lane: Box` and `calls lane: measure` can become `import "lane.vive" (LaneBox as Box, lane_measure as measure)`. For a wildcard, migration selects the names resolved by the draft reader. A public import lists the names previously re-exported. A separate private import can shorten them inside that file. Review generated names in templates with the callers you intend to support.
 
+A draft `head tail := data[..a], edit data[b..]` opened the two windows
+in order. An unused `head` could expire before the edit. Migration
+[splits these declarations](../tests/migration/window_order.vive491)
+so an invalid prefix still skips later argument edits. If a later cut reads
+a name the tuple shadows, a `place` alias makes the new binding visible
+after the last initializer.
+
 A draft file can instantiate a [family](../tests/migration/width_workers.vive491)
 using public types from its [importer](../tests/migration/importer_types.vive491).
 Migration adds a named import of those types. If the entries select different
