@@ -15,7 +15,10 @@ def index (xs : List Json) : Index := Std.TreeMap.ofList (xs.map fun x => (x.com
 
 def canonical (xs : List Json) := ((index xs).toList.map Prod.snd).toArray
 
-theorem unique (xs : List Json) : Promises.unique xs = .arr (canonical xs) := rfl
+theorem unique (xs : List Json) : Promises.unique xs = .arr (canonical xs) := by
+  cases xs with
+  | nil => rfl
+  | cons x tail => cases tail <;> rfl
 
 private theorem origins {t : Index} {xs : List (String × Json)} (read : (t.insertMany xs)[key]? = some v) :
     (key,v) ∈ xs ∨ t[key]? = some v := by
@@ -147,6 +150,7 @@ theorem Replaces.required (h : Replaces m x n y) (use : Obligations n j) :
     (∃ k need, Obligations n k ∧ k.compress = j.compress ∧ Need.read? k = some need ∧
       Typed.Entails ((Promises.needs m).filterMap Need.read?) need) := by
   obtain ⟨a,b,old,cur,exact_,typed⟩ := h.requirements
+  simp only [demands,unique] at old cur
   cases Json.arr.inj old
   cases Json.arr.inj cur
   simp only [partition,arrays,items,List.toList_toArray,List.mem_reverse] at exact_ typed

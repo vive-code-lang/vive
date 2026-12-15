@@ -1,9 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeMap.Basic
 import Vive.Compiler.Package.Codec.Provider.Export
 import Vive.Core.ExclusiveSlices.Children
 
 namespace Vive.Compiler
 open Lean
+
+/-- Canonicalize rows by their published JSON. -/
+def Package.Promises.unique (items : List Json) : Json :=
+  match items with
+  | [] => .arr #[]
+  | [j] => .arr #[j]
+  | rows =>
+    let keys := Std.TreeMap.ofList <| rows.map fun j => (j.compress,j)
+    .arr (keys.toList.map Prod.snd).toArray
 
 /-- The host contract of a published worker, shared by file and package readers. -/
 def providerFacts? (d : Core.Proc) : Option Json :=

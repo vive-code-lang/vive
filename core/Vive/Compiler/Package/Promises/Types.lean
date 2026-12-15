@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.TreeMap.Basic
+import Vive.Compiler.ProviderFacts
 import Vive.Compiler.Package.Image
 
 /-! Compare type requirements by the callers they admit. For each
@@ -45,9 +45,6 @@ def covered (old : List IntegerNeed) (need : IntegerNeed) : Bool :=
     relevant.any fun a => (claims r a.limit).any (·.implies c)
 
 end IntegerNeed
-
-def unique (items : List Json) : Json :=
-  .arr ((Std.TreeMap.ofList (items.map fun x => (x.compress,x))).toList.map Prod.snd).toArray
 
 def guarded (goal : Json) (defaults : List ProcInstance) : Json :=
   if defaults.isEmpty then goal

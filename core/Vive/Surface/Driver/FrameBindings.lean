@@ -10,17 +10,11 @@ import Vive.Surface.Driver.FrameSignature
 namespace Vive.Surface.Driver.FrameRequest
 open Lean
 open Core.Declarations (RequirementView)
-
-private def ordered : List Json → Json
-  | [] => .arr #[]
-  | [j] => .arr #[j]
-  | rows =>
-    let keys := Std.TreeMap.ofList <| rows.map fun j => (j.compress,j)
-    .arr (keys.toList.map Prod.snd).toArray
+open Compiler.Package.Promises (unique)
 
 private def obligations (label : String → String) (uses : List Core.Requirements.Use)
     (hidden? : Option String := none) : Json :=
-  ordered <| uses.map fun u =>
+  unique <| uses.map fun u =>
     let row := Core.Declarations.asJson integerJson (Core.Declarations.requirementAs label false u)
     -- A private implementation's deferred check belongs to this choice.
     if u.selectedBody.any (fun a => hidden? == some a.name) then row.setObjVal! "procedure" .null else row
@@ -46,7 +40,7 @@ def Input.bodyFields (i : Input) (calls : Core.Declarations.MethodSelections) :
     if blocked.isEmpty then writes else
     let effects := if Core.Declarations.checksResources policies worker then calls.effects n else none
     writes ++ ("bodyExcludes",toJson blocked) :: effects.toList.map fun es =>
-      ("bodyEffects",ordered (Compiler.bodyEffects i.requirements.get.2.procedures[n]! es))
+      ("bodyEffects",unique (Compiler.bodyEffects i.requirements.get.2.procedures[n]! es))
 
 private def named (key : String) (name : Option String) :=
   name.toList.map fun n => (key,toJson n)
@@ -74,7 +68,7 @@ private def Selection.describe (label : String → String) (workers : Source.Sym
       let caller := named "caller" (s.public? <|> worker)
       let duties := Core.Declarations.applicationRequirements integerJson s.requested s.uses s.inputs
       if duties.isEmpty then caller else
-        ("requires",ordered duties) :: caller
+        ("requires",unique duties) :: caller
     | some kind =>
       let hidden := if s.public?.isSome then none else some s.worker
       ("kind",toJson kind) :: ("requires",obligations label s.uses hidden) :: named "worker" worker
@@ -88,7 +82,7 @@ private structure Policy where
 private def Policy.describe (label : String → String) (workers : Source.Symbols) (p : Policy) :=
   let describe := Selection.describe label workers
   json <| named "name" p.name? ++ [
-    ("applications",ordered (p.applications.map describe)),("choices",ordered (p.choices.map describe))]
+    ("applications",unique (p.applications.map describe)),("choices",unique (p.choices.map describe))]
 
 private def ordinal (i : Nat) := "#" ++ toString (i+1)
 
@@ -214,6 +208,6 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
   let (hidden,more) := bindingTypes publicTypes reached label rows
   let label := fun n => hidden.getD n (label n)
   let describe := Policy.describe label (workerLabels label rows)
-  return ([("bindings",ordered (rows.map describe))],more)
+  return ([("bindings",unique (rows.map describe))],more)
 
 end Vive.Surface.Driver.FrameRequest
