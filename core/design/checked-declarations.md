@@ -674,12 +674,14 @@ when a speed profile selects the C labels.
 
 In [`reload` and `reread`](../tests/integration/object_views/proofs.py),
 a loan ends, its owner is updated, and a fresh loan reads the new value.
-An inactive C pointer can still hold the old snapshot. If the full
-check fails, the reader can use checked occupancy to propose which
-pointers need protection at each block. It checks every pointer access
-and call argument. Each transition must preserve the needed owners and
-carry each needed pointer forward or assign it afresh. These reports
-cite [`Group.Current.referent`](../../proofs/lean/ViveProofs/Renderer/Objects/Group/States.lean)
+In `reread_slice`, the slice stays live across both calls. Its descriptor
+points into the caller's allocation while the worker updates its local
+copy of the selected word. An inactive C pointer can still hold the old
+snapshot. If the full check fails, the reader can use checked occupancy
+to propose which pointers need protection at each block. It checks every
+pointer access and call argument. Each transition must preserve the
+needed owners and carry each needed pointer forward or assign it afresh.
+These reports cite [`Group.Current.referent`](../../proofs/lean/ViveProofs/Renderer/Objects/Group/States.lean)
 for the protected pointers. Worker execution and return proofs still
 cover the whole group. The proposal changes no generated instructions.
 

@@ -285,7 +285,8 @@ def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Resul
       return ⟨forms,all,f,first,key,valid.down⟩
   let complete := check all
   if complete.isOk then return ← complete
-  let narrow := all.map fun f => {f with anchors := f.anchors.restrict f.proc}
+  let req := Thunk.mk fun _ => alignments all
+  let narrow := all.map fun f => {f with anchors := f.anchors.restrict f.proc (fun _ => f.scope req.get)}
   if narrow.all (·.anchors.reads.isNone) then return ← complete
   check narrow <|> complete
 

@@ -76,8 +76,14 @@ pub fn reread(n:word):word
   x +%= 1
   s := read(&x,x)?
   return s +% r
+pub fn reread_slice(xs:word[], i:word):word
+  x := xs[i]
+  r := read(&x,x)?
+  x +%= 1
+  s := read(&x,x)?
+  return s +% r +% xs.len
 """)
-    for name in ('reload', 'reread'):
+    for name in ('reload', 'reread', 'reread_slice'):
         result = prove(probe, name, 'renderedWorker', 'renderedExport')
         methods = result['renderedWorker']['theorems']
         assert 'ViveProofs.Renderer.Objects.Group.Current.referent' in methods

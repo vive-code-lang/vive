@@ -70,11 +70,13 @@ def protect (q : CheckedProc) (aliases : Partition.Plan) : Result Plan := do
 
 /-- Use checked occupancy to propose a smaller pointer set only when a
     home can be overwritten. Each use and edge is checked independently. -/
-def Plan.restrict (t : Plan) (q : CheckedProc) : Plan := Id.run do
+def Plan.restrict (t : Plan) (q : CheckedProc) (resolve : Unit → Machine.Scope) : Plan := Id.run do
   for ins in q.code, pc in [:q.code.size] do
     if let .step op .. := ins then
       if (Machine.writesSlot op).any ((guards t pc).contains ·) then
-        let pointers := q.decl.slots.zipIdx.filterMap fun (slot,i) => if slot.ty.isLoan then some i else none
+        let ctx := resolve ()
+        let pointers := Analysis.Indexed.filterMapArray ctx.kinds fun i k =>
+          if k.points && (ctx.kind i).points then some i else none
         let reads := q.occupancy.map fun mask => pointers.filter mask.contains
         let kept := t.homes.mapIdx fun site xs => if (reads[site]?.getD []).isEmpty then [] else xs
         return ⟨kept,some reads⟩
