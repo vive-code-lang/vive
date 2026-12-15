@@ -34,25 +34,26 @@ def _apply(src, row, gap, before, after, slots, rebound, children):
     added = new[len(old):]
     optional = {p["name"] for p in added if "default" in p}
     extra = [p["name"] for p in added if "default" not in p or optional & slots]
-    if "child" in names and any(len(places) > 1 for places in children.values()):
+    role = "store" if "store" in names else "child"
+    if role in names and any(len(places) > 1 for places in children.values()):
         src.review(row[0].start, f"{name}'s workers used different first places. "
                    "Give each worker its own input in a local fragment.")
         return set()
     selected = set().union(*children.values())
-    moved = "child" in leading + extra and any(n != "child" for n in selected)
+    moved = role in leading + extra and any(n != role for n in selected)
     explicit = []
     if moved:
         if len(selected) == 1:
             child, = selected
         else:
             request = (row[0].start, "frame_storage", children)
-            child = instance_arguments(src, {"child": request}, caller_scope=True, unused="_").get("child")
+            child = instance_arguments(src, {role: request}, caller_scope=True, unused="_").get(role)
             if child is None:
                 return set()
-        if "child" in leading:
-            leading[leading.index("child")] = child
+        if role in leading:
+            leading[leading.index(role)] = child
         else:
-            i = extra.index("child")
+            i = extra.index(role)
             extra[i] = child
             explicit = extra[:i + 1]
     if leading and (not whole or moved):
@@ -82,13 +83,14 @@ def _observations(files, calls):
             name = aliases.get(key, p["sourceName"].rsplit(".", 1)[-1])
             workers[p["name"]] = name
             local[p["origin"], p["sourceName"]] = name
-    bodies, indexed = {}, set()
+    bodies, indexed = {}, {}
     for path, uses in calls.items():
         starts = {line for _, _, line in uses}
         header = None
         for line, text in enumerate(path.read_text().splitlines(), 1):
-            if path.stem in {"indexed_sort", "indexed_heap"} and re.match(r"\s*\w+\s+(\.\.|child)\s", text):
-                indexed.add(f"{path}:{line}")
+            if path.stem in {"indexed_sort", "indexed_heap", "indexed_select"}:
+                if arg := re.match(r"\s*\w+\s+(\.\.|child)\s", text):
+                    indexed[f"{path}:{line}"] = arg[1]
             if line in starts:
                 header = line
             elif header and text and not text[0].isspace():
@@ -124,12 +126,18 @@ def _observations(files, calls):
     # Indexed workers used to forward their entire input prefix by name.
     # The SDK now passes the first place explicitly.
     children = defaultdict(lambda: defaultdict(set))
-    if forwarded:
+    if indexed:
         for src in files.values():
+            parameters = {s["name"]: s["parameters"] for s in src.signatures}
             for i, (column, (target, _)) in src.trace("worker_target"):
                 at = str(src.path), i
                 path, line, _ = src.authored(*at, column)
-                places = forwarded.get((at[0], f"{path}:{line}", target))
+                site = f"{path}:{line}"
+                places = forwarded.get((at[0], site, target))
+                # Exclusive slice calls split the first argument into several
+                # physical slots. Leading '..' used the logical input name.
+                if not places and indexed.get(site) == ".." and (args := parameters.get(target)):
+                    places = {args[0]["name"]}
                 if places:
                     _, use = observed_instance(src, *at)
                     while use and use.site:
