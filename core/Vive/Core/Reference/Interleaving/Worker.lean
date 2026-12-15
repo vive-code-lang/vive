@@ -291,14 +291,20 @@ private def result? (p : Checked) (q : CheckedProc) (i : Point) : Option Bool :=
 private def Complete (p : Checked) (q : CheckedProc) (replies : Replies) (points : List Point) : Prop :=
   ∀ i ∈ points, ∀ ok ∈ result? p q i, (ok,i.row) ∈ replies.getD i.scope []
 
-private instance (p q replies points) : Decidable (Complete p q replies points) :=
-  decidable_of_iff (points.all fun i => (result? p q i).all fun ok => (replies.getD i.scope []).contains (ok,i.row))
-    (by
-      unfold Complete
-      rw [List.all_eq_true]
-      apply forall_congr'
-      intro i
-      cases result? p q i <;> simp)
+private def known (p : Checked) (q : CheckedProc) (replies : Replies) (i : Point) :=
+  (result? p q i).all fun ok => (replies.getD i.scope []).contains (ok,i.row)
+
+private theorem complete_of_empty (done : points.dropWhile (known p q replies) = []) :
+    Complete p q replies points := by
+  induction points with
+  | nil => simp [Complete]
+  | cons i rest ih =>
+    rw [List.dropWhile_cons] at done
+    split at done
+    · simp only [Complete,List.forall_mem_cons]
+      refine ⟨?_,ih done⟩
+      cases h : result? p q i <;> simp_all [known]
+    · contradiction
 
 structure Worker (p : Checked) (q : CheckedProc) where
   ordinary : q.decl.nativeLeaf.isSome = false
@@ -385,10 +391,12 @@ private def solve (p : Checked) (q : CheckedProc) (plain : q.decl.nativeLeaf.isS
       let f := (p.findProc? n).getD q
       return ⟨n,some pc,boundary f.code[pc]?⟩))
   | .ok points =>
-    if done : Complete p q replies points then
+    -- The known prefix would leave the reply table unchanged.
+    let pending := points.dropWhile (known p q replies)
+    if done : pending = [] then
       have reached := Analysis.Reachable.reachableFromRoots_exact run
       have shape : start.scope.input = inputs p q := by rw [here]; rfl
-      some (.ok ⟨plain,replies,points,⟨_,shape⟩,(reached.2.1 _).mpr (.root (by simp [here])),done,by
+      some (.ok ⟨plain,replies,points,⟨_,shape⟩,(reached.2.1 _).mpr (.root (by simp [here])),complete_of_empty done,by
         intro i member
         obtain ⟨xs,hit,closed⟩ := reached.2.2 i member
         unfold expand at hit
@@ -398,7 +406,7 @@ private def solve (p : Checked) (q : CheckedProc) (plain : q.decl.nativeLeaf.isS
           simp only [checked,Option.elim_some,Except.ok.injEq] at hit
           exact ⟨xs,hit ▸ proof.property,closed⟩⟩)
     else
-      let learned := update p q replies points
+      let learned := update p q replies pending
       if replies.isEmpty then
         let table := prepare p q start learned
         solve p q plain start here table (if table.size == learned.size then none else some learned)
