@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.ViewCopies
-import Vive.Compiler.Coverage.Granted
+import Vive.Compiler.Coverage.Views
 import Vive.Compiler.Coverage.ViewNumeric
 import Vive.Compiler.Rendered.Views.Region
 
@@ -86,7 +86,7 @@ private def regionReport (g : Checked) (l : Native.Lowering) (root : String) (pr
   let pair := fun size speed => Value.object [("sizeOrUnoptimized",size),("speed",speed)]
   withField (withField all "regionDisabled" (pair withoutCold withoutHot)) "regionEnabled" (pair withCold withHot)
 
-private def inspect (g : Checked) (root : String) (units : Products) (product : C.Export) : Value := Id.run do
+def inspectGrantedViews (g : Checked) (root : String) (units : Products) (product : C.Export) : Value := Id.run do
   let gap := unsupported g root none
   match units.lowering.get with
   | .error e => return gap e
@@ -110,11 +110,6 @@ private def inspect (g : Checked) (root : String) (units : Products) (product : 
         | .ok x, .ok both => describe x [false,true] (ViewNumeric.primitives both.chain.image.all) (ViewCopies.used both.chain.image.all)
         | _,_ => gap e
       return withField all "profiles" (.object [("sizeOrUnoptimized",a),("speed",b)])
-
-def grantedViews (input graph : Checked) (q : CheckedProc) (units : Products) : Option Value := do
-  let d := q.decl
-  guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone && (Native.ViewC.shape q).isSome)
-  grantReport input graph q (inspect graph d.name units)
 
 end Vive.Compiler.Coverage
 

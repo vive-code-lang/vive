@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Public
-import Vive.Compiler.Coverage.Views
+import Vive.Compiler.Coverage.GrantedViews
 import Vive.Compiler.Rendered.Authority
 
 /-!
@@ -41,17 +41,14 @@ private def qualified (names : List String) : Value → Value
     .object (("requiredGrants",encode names) :: fields)
   | report => report
 
-def grantReport (input graph : Checked) (q : CheckedProc) (inspect : C.Export → Value) : Option Value :=
+/-- The public payload and view inspections use the same granted product. -/
+private def preview (input graph : Checked) (root : String) : Option ((C.Export → Value) → Value) :=
   match required : Rendered.Authority.required graph with
   | .error _ | .ok [] => none
   | .ok names =>
-    match Rendered.Authority.preview publicRequest input graph q.decl.name required with
-    | .ok p => some (qualified names (inspect p.product))
-    | .error e => some (withField (unsupported graph q.decl.name none e) "requiredGrants" (encode names))
-
-def grantedExport (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
-    (units : Products) : Option Value :=
-  grantReport input graph q (payload input graph q types units)
+    match Rendered.Authority.preview publicRequest input graph root required with
+    | .ok p => some fun inspect => qualified names (inspect p.product)
+    | .error e => some fun _ => withField (unsupported graph root none e) "requiredGrants" (encode names)
 
 def publicReports (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) (grants := true) : List (String × Value) :=
@@ -59,13 +56,16 @@ def publicReports (input graph : Checked) (q : CheckedProc) (types : Typing.Chec
   let views := reports.map (·.views)
   let onlyWords := views.isSome && q.decl.args.all (·.ty == .word)
   let result := if onlyWords then views else renderedExport input graph q types units
-  let granted := if grants && result.isSome then grantedExport input graph q types units else none
+  let scalar := grants && views.isSome && (Native.ViewC.shape q).isSome
+  let preview? := if grants && (result.isSome || scalar) then preview input graph q.decl.name else none
+  let granted := if result.isSome then preview?.map (· (payload input graph q types units)) else none
+  let grantedView := if scalar then preview?.map (· (inspectGrantedViews graph q.decl.name units)) else none
   let linked := if onlyWords then none else reports.bind (fun r => r.linked ())
   let entry := result.orElse fun _ => linked
   let views := match result, linked with
     | some _, some l => views.map (withField · "linked" l)
     | _, _ => views
   entry.toList.map ("renderedExport", ·) ++ granted.toList.map ("grantedExport", ·) ++
-    views.toList.map ("renderedViews", ·)
+    views.toList.map ("renderedViews", ·) ++ grantedView.toList.map ("grantedViews", ·)
 
 end Vive.Compiler.Coverage

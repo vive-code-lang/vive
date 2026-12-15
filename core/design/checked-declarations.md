@@ -2341,6 +2341,11 @@ declaring `vive_probe_words`. `grantedExport.status` is `conditional`.
 Read `grantedExport.requiredGrants` to see which module the host would
 have to trust. The coverage query leaves that decision to the host.
 
+Lean readers can call `Coverage.publicReports` in
+`Vive.Compiler.Coverage.Granted` for both `grantedExport` and
+`grantedViews`. When both apply, they inspect the same preview
+and report their conclusions separately.
+
 A direct external word declaration also emits a private C adapter. Try
 `./vive coverage benchmarks/cases/stdlib/slices/std_slice_common/clock.vive slice_elapsed`.
 `renderedWorker` checks how the adapter passes inputs to the named
