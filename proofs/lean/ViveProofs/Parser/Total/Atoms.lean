@@ -96,7 +96,7 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   rw [Vive.Surface.Parser.primary.eq_def]
   unfold Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
   split
-  all_goals try solve | resolve leading, After.argument, forward.argument, After.brackets
+  all_goals try solve | resolve leading, pure_bind, After.argument, forward.argument, After.brackets
   split
   · resolve After.number
   split
