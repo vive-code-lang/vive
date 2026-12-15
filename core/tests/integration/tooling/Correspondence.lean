@@ -403,6 +403,12 @@ pub fn encode edit msg:mutbytes start -> tail
   if (Whole.certify (packageCatalog [changed] p units) selected).isOk then
     throw (IO.userError "accepted a write at a different offset")
 
+  let different := overlay.insert (dir / "tables.vive").toString (tables.replace "3 4" "3 5")
+  let next ← Compiler.Package.admitSources request [] [] (some different)
+  allClaims p (reportPackage units [a,next] p) [entry]
+  if (Whole.certify (packageCatalog [next,a] p units) selected).isOk then
+    throw (IO.userError "table header and payload came from different snapshots")
+
 /-- The inner read names its byte layout and publishes its staged
     output only after successful access. Changing byte order must fail. -/
 private def testLayout : IO Unit := do

@@ -26,8 +26,15 @@ def Retained (names : Definitions) (modules : Modules) (symbol : String) (raw : 
 structure Definition (names : Definitions) (modules : Modules) where
   symbol : String
   raw : Vive.Source.Declaration
-  source : Retained names modules symbol raw
   table : Thunk (Result {t : WordTable // image raw = .ok t}) := Thunk.mk fun _ => Result.attach (image raw)
+  owner : Vive.Source.Module
+  site : ∃ ms, modules = .ok ms ∧ owner ∈ ms ∧ raw ∈ owner.declarations
+  named : ∃ n w, raw.words = ["table",n,w] ∧ names.resolve (owner.file.getD "") n = some symbol
+
+theorem Definition.source (d : Definition names modules) : Retained names modules d.symbol d.raw := by
+  obtain ⟨ms,ready,mem,hit⟩ := d.site
+  obtain ⟨n,w,header,found⟩ := d.named
+  exact ⟨ms,d.owner,n,w,ready,mem,Array.mem_toList.mpr hit,header,found⟩
 
 private def collect (names : Definitions) (modules : Modules) : Std.HashMap String (Definition names modules) := Id.run do
   match modules with
@@ -35,13 +42,14 @@ private def collect (names : Definitions) (modules : Modules) : Std.HashMap Stri
   | .ok ms =>
     let mut result := {}
     for ⟨m,file⟩ in ms.attach do
-      for ⟨raw,decl⟩ in m.declarations.toList.attach do
+      for ⟨raw,decl⟩ in m.declarations.attach do
         match header : raw.words with
         | ["table",n,w] =>
           match found : names.resolve (m.file.getD "") n with
           | none => pure ()
           | some symbol =>
-            result := result.insert symbol {symbol,raw,source := ⟨ms,m,n,w,rfl,file,decl,header,found⟩}
+            result := result.insertIfNew symbol
+              {symbol, raw, owner := m, site := ⟨ms,rfl,file,decl⟩, named := ⟨n,w,header,found⟩}
         | _ => pure ()
     return result
 

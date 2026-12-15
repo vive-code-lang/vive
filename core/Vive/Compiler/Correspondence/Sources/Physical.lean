@@ -129,6 +129,8 @@ structure Certificate (catalog : Catalog) (q : CheckedProc) where
   retained : Retained catalog q source
   contract : Frame.Contract source q
   original : originalPortsAgree source
+  payload : ∀ t, catalog.tables.index.get[q.decl.name]? = some t →
+    source.declaration = {t.raw with procedure := source.declaration.procedure}
 
 /-- Expanding the identified header gives the checked entry and both exit masks. -/
 theorem Certificate.ports (cert : Certificate catalog q) :
@@ -217,34 +219,54 @@ theorem Certificate.binding (cert : Certificate catalog q) (generated : dispatch
   obtain ⟨i,inside,hit⟩ := bound
   exact ⟨ms,m,m.declarations[i],read,mem,file,Array.getElem_mem inside,hit⟩
 
+private def atSite? (catalog : Catalog) (q : CheckedProc) (read : catalog.tables.modules.get = .ok ms)
+    (m : Source.Module) (mem : m ∈ ms) (file : m.file = some q.decl.origin)
+    (d : Source.Declaration) (decl : d ∈ m.declarations)
+    (sameRow : ∀ t, catalog.tables.index.get[q.decl.name]? = some t → d = t.raw) :
+    Option (Result (Certificate catalog q)) := do
+  if site : d.header.location = q.decl.location then
+    let ⟨name,spelled⟩ ← d.words[1]?.attach
+    let ⟨key,named⟩ ← (Result.attach (workerName d name)).toOption
+    let child := projection? catalog q.decl
+    if target : identifies catalog q.decl key.name child then
+      guard (d.words.head?.any (["proc","map","table"].contains ·))
+      return do
+        let ⟨p,parsed⟩ ← Result.attach (header d (catalog.implementation q.decl))
+        if roles : key.params = q.decl.params ∧ p.frame.logical.map (·.consumed.names) = q.decl.takenInputs? then
+          let ⟨s,ready⟩ ← Result.attach (frame catalog q.decl.name m d p key.params child)
+          let c ← Frame.contract s q
+          have same : p.name = name := Option.some.inj ((header_name parsed).symm.trans spelled)
+          if orig : originalPortsAgree s then
+            if bound : !dispatcher d || m.declarations.any (methodBinding d) then
+              return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,roles⟩,ready,bound⟩,c,orig,by
+                intro t found
+                obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
+                rw [attached,sameRow t found]⟩
+            throw "missing variant method binding at the generated procedure site"
+          throw "source and exclusive worker slots differ before expansion"
+        throw "source type parameters or consumed inputs differ"
+    else none
+  else none
+
 def certify? (catalog : Catalog) (q : CheckedProc) : Option (Result (Certificate catalog q)) := do
   let ⟨ms,read⟩ ← (Result.attach catalog.tables.modules.get).toOption
-  -- Skip unrelated rows before allocating their full location strings.
-  let number ← (q.decl.location.toSubstring.takeRightWhile Char.isDigit).toNat?
-  let child := projection? catalog q.decl
-  ms.attach.findSome? fun ⟨m,mem⟩ => do
-    if file : m.file = some q.decl.origin then
-      m.declarations.attach.findSome? fun ⟨d,decl⟩ => do
-        guard (d.header.number == number)
-        if site : d.header.location = q.decl.location then
-          let ⟨name,spelled⟩ ← d.words[1]?.attach
-          let ⟨key,named⟩ ← (Result.attach (workerName d name)).toOption
-          if target : identifies catalog q.decl key.name child then
-            guard (d.words.head?.any (["proc","map","table"].contains ·))
-            return do
-              let ⟨p,parsed⟩ ← Result.attach (header d (catalog.implementation q.decl))
-              if roles : key.params = q.decl.params ∧ p.frame.logical.map (·.consumed.names) = q.decl.takenInputs? then
-                let ⟨s,ready⟩ ← Result.attach (frame catalog q.decl.name m d p key.params child)
-                let c ← Frame.contract s q
-                have same : p.name = name := Option.some.inj ((header_name parsed).symm.trans spelled)
-                if orig : originalPortsAgree s then
-                  if bound : !dispatcher d || m.declarations.any (methodBinding d) then
-                    return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,roles⟩,ready,bound⟩,c,orig⟩
-                  throw "missing variant method binding at the generated procedure site"
-                throw "source and exclusive worker slots differ before expansion"
-              throw "source type parameters or consumed inputs differ"
-          else none
-        else none
+  match hit : catalog.tables.index.get[q.decl.name]? with
+  | some t =>
+    if file : t.owner.file = some q.decl.origin then
+      have here : t.owner ∈ ms ∧ t.raw ∈ t.owner.declarations := by
+        obtain ⟨_,ready,mem,decl⟩ := t.site
+        cases Except.ok.inj (ready.symm.trans read)
+        exact ⟨mem,decl⟩
+      atSite? catalog q read t.owner here.1 file t.raw here.2 (by simp [hit])
     else none
+  | none =>
+    -- Skip unrelated rows before allocating their full location strings.
+    let number ← (q.decl.location.toSubstring.takeRightWhile Char.isDigit).toNat?
+    ms.attach.findSome? fun ⟨m,mem⟩ =>
+      if file : m.file = some q.decl.origin then
+        m.declarations.attach.findSome? fun ⟨d,decl⟩ => do
+          guard (d.header.number == number)
+          atSite? catalog q read m mem file d decl (by simp [hit])
+      else none
 
 end Vive.Compiler.Correspondence.Physical

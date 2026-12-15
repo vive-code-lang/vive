@@ -73,7 +73,7 @@ private def worker (catalog : Catalog) (v : Selection.Validation src linked grap
           .original raw,.ok ⟨0,rfl⟩⟩
       | some (.error why) => throw why
       | some (.ok w) =>
-        let ⟨proc,typed⟩ ← w.interpret graph (by rwa [checkedName]) bindings
+        let ⟨proc,typed⟩ ← w.interpret graph bindings
         have h := typed.name.trans checkedName
         return ⟨proc,chosen,actual,none,by rwa [h],by rwa [h],by rwa [h],true,.physical raw typed,.ok ⟨0,rfl⟩⟩
     | .ok (some s) =>

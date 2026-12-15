@@ -130,7 +130,7 @@ private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Se
     (bindings : Thunk (Frame.Bindings ctx.linked graph)) : Value := Id.run do
   let kind := cert.source.declaration.words.head?
   if kind == some "table" then
-    match Tables.certify catalog.tables graph ctx.named q.decl.name with
+    match cert.lookup q with
     | .error e => return unsupported q.decl e
     | .ok _ =>
       return proved ["Tables.Certificate.read","Tables.Certificate.exec_iff"]

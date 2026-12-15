@@ -773,7 +773,10 @@ Two declarations imply a fixed physical signature and an execution rule.
   valid index becomes its decoded element. An invalid index refuses
   without changing the word. Here index 2 becomes 5 and index 5 refuses.
   Both outcomes preserve memory. `sourceEvaluation` proves this rule
-  for the selected table. `sourceTables` covers all selected literal tables.
+  for the declaration at the worker’s site. If a Lean caller supplies
+  several snapshots of the same table to `reportPackage`, the first
+  declaration supplies both the header and the elements. `sourceTables`
+  covers all selected literal tables.
   A numeric code column expands to a table with a qualified name. Try
   `./dev coverage core/std/byte_layouts.vive LECells.width`. Its four
   entries are 1, 2, 4 and 8.

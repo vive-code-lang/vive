@@ -158,12 +158,22 @@ def select? (catalog : Catalog) (ctx : Selection.Context) (q : CheckedProc) :
     return read.map fun c => ⟨i,inst,original,found,captured,c⟩
   else none
 
+/-- Check the decoded image cached for this exact physical declaration. -/
+def Certificate.lookup (c : Certificate catalog q) (worker : CheckedProc) :
+    Result (Tables.Certificate c.source.declaration worker) := do
+  let some ⟨t,hit⟩ := catalog.tables.index.get[q.decl.name]?.attach | throw "missing resolved table declaration"
+  let checked ← Tables.check t worker
+  have image : Tables.image c.source.declaration = Tables.image t.raw := by
+    rw [c.payload t hit]
+    rfl
+  return ⟨checked.lookup,checked.frame,image.trans checked.table⟩
+
 /-- An interpreted instruction body or a table with a checked lookup rule. -/
 inductive Interpretation (w : Instance catalog ctx q) (graph : Checked) : CheckedProc → Prop where
   | commands (header : Frame.Contract (w.cert.source.specialize w.key.types) q)
       (t : Translation w.cert ctx graph q w.key.types) : Interpretation w graph t.proc
   | table (kind : w.cert.source.declaration.words.head? = some "table")
-      (entry : Tables.Entry catalog.tables graph ctx.named q.decl.name) (eq : entry.proc = q) :
+      (entry : Tables.Certificate w.cert.source.declaration q) :
       Interpretation w graph q
 
 theorem Interpretation.name {w : Instance catalog ctx q} (s : Interpretation w graph proc) : proc.decl.name = q.decl.name := by
@@ -171,11 +181,11 @@ theorem Interpretation.name {w : Instance catalog ctx q} (s : Interpretation w g
   | commands _ t => exact t.name
   | table => rfl
 
-def Instance.interpret (w : Instance catalog ctx q) (graph : Checked) (found : graph.findProc? q.decl.name = some q)
+def Instance.interpret (w : Instance catalog ctx q) (graph : Checked)
     (bindings : Thunk (Frame.Bindings ctx.linked graph)) : Result {proc // Interpretation w graph proc} := do
   if kind : w.cert.source.declaration.words.head? = some "table" then
-    let item ← Tables.certify catalog.tables graph ctx.named q.decl.name
-    return ⟨q,.table kind item (Option.some.inj (item.found.symm.trans found))⟩
+    let item ← w.cert.lookup q
+    return ⟨q,.table kind item⟩
   let header ← Frame.contract (w.cert.source.specialize w.key.types) q
   let t ← translate w.cert ctx graph bindings.get q w.key.types
   return ⟨t.proc,.commands header t⟩
