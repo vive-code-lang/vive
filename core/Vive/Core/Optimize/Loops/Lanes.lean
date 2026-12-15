@@ -7,7 +7,10 @@ namespace Vive.Core.Loops.Lanes
 def choice? (effects : EffectPlan) (table : SlotTable p) (region : Region) (facts : Facts p)
     (admit : RowAdmission) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p := none)
     (retained : HeaderBounds := Thunk.pure none) (helperSelected := false) : Option (Choice p) := do
-  let cursors := facts.unitCursors
+  -- This is only a candidate. The completed lap must advance it by one.
+  let cursors := match p.code[region.header]? with
+    | some (.step (.scalar _ (.integer ⟨.lt,_,_⟩ (.reg i) _)) ..) => #[i]
+    | _ => facts.unitCursors
   guard (!cursors.isEmpty)
   guard (region.members.any fun pc => match p.code[pc]! with
     | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) .. => true

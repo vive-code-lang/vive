@@ -127,3 +127,14 @@ done:
   set result last
   return ok
 end
+
+pub domain Offset = word
+
+pub fn copy_nominal(edit data:mutbytes, displacement:Offset, count:Offset):word
+  i:Offset := 0
+  last := 999
+  while i < count
+    last = data[i]
+    data[displacement + i] = last
+    i = i + 1
+  return last

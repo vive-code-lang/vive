@@ -9,6 +9,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.loop_report import selected
 from core.tests.integration.reference_cases import check_accesses
 
 
@@ -35,6 +36,8 @@ def cases():
 
 
 def copy_cases():
+    offers = selected(CORE / ".lake/build/bin", HERE / "overlap.vive", "copy_nominal")
+    assert any(o["kind"] == "lanes" for o in offers), offers
     before = bytes((i * 19 + 7) % 251 for i in range(77))
     for pitch in (0, 1, 2, 5, -2, 2**63 + 1):
         for count in (0, 1, 4, 16, 33, 34):
@@ -51,7 +54,7 @@ def copy_cases():
                 after[target:target + 2] = field
             yield "copy_pitched", before, pitch % 2**64, count, result, bytes(after)
     for name, stride, width in (("copy_fields", 2, 2), ("copy_strided", 4, 2),
-                                ("copy_until", 1, 1), ("copy_before_wrap", 1, 1)):
+                                ("copy_nominal", 1, 1), ("copy_until", 1, 1), ("copy_before_wrap", 1, 1)):
         if name == "copy_before_wrap":
             arguments = (0, 2**64 - 17, 2**64 - 1)
         else:

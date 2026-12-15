@@ -1517,6 +1517,16 @@ The [native code](../Vive/Core/Native/LoopLanes.lean) tests the original
 condition once, then fits only the selected map's streams. The scalar
 header resumes at the first unprocessed lane, including on a short view.
 
+A nominal unsigned 64-bit counter can use the same lane map as a word.
+The planner reads the integer comparison, its private flags and the branch
+together. It checks the unit increment and includes checked additions in
+the lap's overflow tests. In
+[`copy_nominal`](../tests/integration/loop_qualification/overlap.vive)
+the source and destination can overlap. The transfer reads earlier writes
+in order and replays the last fitted lap, so the final byte and any partial
+writes before refusal remain visible. Run
+`./dev check loops --test core/tests/integration/loop_qualification/overlap.py`.
+
 In [`selected_inputs`](../tests/integration/typed_lanes/maps.vive), each
 of two independent conditions chooses the view for a load. The two arms
 agree on the cell, index, result and continuation. The planner binds each

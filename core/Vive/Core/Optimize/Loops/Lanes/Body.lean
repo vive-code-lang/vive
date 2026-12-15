@@ -6,6 +6,7 @@ import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.Loops.Backing.Descriptor
 import Vive.Core.StoredWordPlan
 import Vive.Core.DeferredIndex
+import Vive.Core.SlotUse
 
 /-! Build schedules from complete laps. The constructors stay private so
 changes to a plan keep its cached bounds and transfer evidence in sync. -/
@@ -18,6 +19,26 @@ inductive MapExtent where
   | batch (width : Nat) (fromZero : Bool)
   | rows (count : Nat) (check : Option (Span × Span))
   deriving BEq
+
+/-- Read the branch of a nominal unsigned word comparison when both
+    intermediate flags are private to this test. Resumption starts at
+    the original integer comparison so even the final test is replayed. -/
+def headerTest? (p : CheckedProc) (head : Nat) : Option Instr := do
+  let ins ← p.code[head]?
+  if ins matches .step (.cmp ..) .. then return ins
+  let .step (.scalar flag (.integer op (.reg i) limit)) conv _ := ins | none
+  guard (op.fn == .lt && op.src == IntDomain.word.rep)
+  let .step (.scalar bits (.wordOfBool src)) test _ ← p.code[conv]? | none
+  let .step (.cmp .eq (.reg cond) (.lit 1)) yes no ← p.code[test]? | none
+  let arity := p.decl.args.length
+  let localFlag := fun s => s ≥ arity && (p.decl.locals[s-arity]?).any (·.placeHome.isNone)
+  guard (flag == src && bits == cond && localFlag flag && localFlag bits)
+  guard (bits != i && limit != .reg bits)
+  guard (Analysis.Indexed.allArray p.code fun pc line =>
+    pc == head || pc == conv || pc == test || match line with
+      | .step op .. => SlotUse.disjoint flag op && SlotUse.disjoint bits op
+      | _ => true)
+  return .step (.cmp .lt (.reg i) limit) yes no
 
 /-- A lane plan enters at the source test and resumes it at the first
     unprocessed iteration. Grouped stores validate their predicates before
@@ -43,7 +64,7 @@ structure Plan (p : CheckedProc) where
   expandedInstructions : Nat
   streams : StreamReads
   testAt : ∃ cmp left right yes no,
-    p.code[header]? = some (.step (.cmp cmp left right) yes no)
+    headerTest? p header = some (.step (.cmp cmp left right) yes no)
   commitLanes : Option Nat := none
   mapExtent : MapExtent := .separate
   transfer : Option Transfer
@@ -281,7 +302,7 @@ private abbrev ArmPlanner (p : CheckedProc) := Option Arm → Bool → Option (P
     a recognized stored prefix. -/
 private def compileLap (effects : EffectPlan) (table : SlotTable p) (region : Region)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (cmp : Cmp) (left right : Arg) (yes no : Nat)
-    (h : p.code[region.header]? = some (.step (.cmp cmp left right) yes no)) (helperSelected : Bool) : Option (ArmPlanner p) := do
+    (h : headerTest? p region.header = some (.step (.cmp cmp left right) yes no)) (helperSelected : Bool) : Option (ArmPlanner p) := do
   let head := region.header
   let taken := region.contains yes
   guard (taken != region.contains no)
@@ -348,7 +369,7 @@ private def compileLap (effects : EffectPlan) (table : SlotTable p) (region : Re
 
 private def prepareArms? (effects : EffectPlan) (table : SlotTable p) (region : Region)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (helperSelected := false) : Option (ArmPlanner p) :=
-  match h : p.code[region.header]? with
+  match h : headerTest? p region.header with
   | some (.step (.cmp cmp left right) yes no) => compileLap effects table region unitCursors known cmp left right yes no h helperSelected
   | _ => none
 

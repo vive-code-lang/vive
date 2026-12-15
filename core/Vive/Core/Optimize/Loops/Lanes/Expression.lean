@@ -331,6 +331,11 @@ private def Lap.integer? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Option
     guard (op.dst.lo == 0)
     let v ← if op.src.upper ≤ op.dst.hi then pure lap else lap.test ⟨.le,x,.literal (intWord op.dst.hi),true⟩
     return v.bind d x
+  | .add =>
+    guard (op.dst == IntDomain.word)
+    let (lap,sum) := lap.value (.binary .add x y)
+    let lap ← lap.test ⟨.le,x,sum,true⟩
+    return lap.bind d sum
   | .band => return lap.term d (.binary .band x y)
   | .bor => return lap.term d (.binary .bor x y)
   | .xor => return lap.term d (.binary .xor x y)
