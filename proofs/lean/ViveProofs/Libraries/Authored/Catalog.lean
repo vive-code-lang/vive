@@ -56,7 +56,7 @@ namespace ViveProofs.Libraries.Authored
 open Vive.Core
 
 private def families : List Registry :=
-  [Catalog.basic,Catalog.hash,Catalog.Vector.get,Catalog.Deque.get,
+  [Catalog.Vector.get,Catalog.Deque.get,
    Catalog.Windows.registry,Catalog.Linked.registry,Catalog.LinkedOwned.registry,Catalog.Storage.registry,
    Catalog.Partitions.registry,
    Catalog.Allocation.registry,
@@ -86,17 +86,19 @@ private def families : List Registry :=
    Catalog.Numbers.registry,
    Catalog.Retention.registry,Catalog.MutableRing.registry]
 
-def declared (rs : List Record) : Registry := fun name types =>
+def declared (scope : Option Checked) : Registry := fun name types =>
+  let rs := (scope.map (·.records)).getD []
   let group := Catalog.Priority.registry rs ::
     Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs ::
     Catalog.Separator.registry rs :: Catalog.Decision.registry rs :: Catalog.SliceSearch.registry rs ::
-    Catalog.DequeSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
+    Catalog.DequeSearch.registry rs :: Membership.registry rs :: Structural.registry ::
+    Catalog.basic :: Catalog.hash scope :: families
   Catalog.Ordered.registry rs name types <|> group.findSome? (fun family => family name types)
-def registry : Registry := declared []
+def registry : Registry := declared none
 /-- Keep the original module spelling when an import renames a procedure. -/
 def Inventory.rules (lib : Inventory files) : Registry :=
   let own := lib.declarations.program.procs.filter (fun p => p.origin == lib.root)
-  let lookup := declared lib.checked.records
+  let lookup := declared (some lib.checked)
   fun name types =>
     match own.find? (·.sourceName == name) with
     | none => lookup name types

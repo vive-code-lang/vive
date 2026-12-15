@@ -83,6 +83,10 @@ run_cmd
     let q ← IO.ofExcept (lib.query ctor [.owner])
     let some model := chooseRule lib.rules q | throwError "missing empty constructor for {path}"
     discard <| IO.ofExcept (model.certify q)
+  withClient "map-entry/pending" "entry_trace" "owned_map_core" fun lib root => do
+    let q ← IO.ofExcept (lib.query "map_entry" [.named "EntryKey" [],.named "EntryPending" []])
+    let some model := chooseRule lib.rules q | throw (IO.userError "missing structural entry model")
+    discard <| IO.ofExcept (root.certify q model)
   let src ← Vive.Source.load "../../core/std/sparse_clear.vive"
   let lib ← IO.ofExcept (discover src)
   let req ← IO.ofExcept (lib.query "sparse_clear" [.owner])

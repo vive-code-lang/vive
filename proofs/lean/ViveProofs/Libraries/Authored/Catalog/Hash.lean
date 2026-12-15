@@ -6,7 +6,6 @@ import Vive.Core.Reference.Library.HashMethods
 namespace ViveProofs.Libraries.Authored.Catalog
 open Vive.Core.Reference.Library
 
-def hash : Registry := fun name types =>
-  (hashMethods none [] name types).map Rule.ofCounted
+def hash (scope : Option Vive.Core.Checked) := Rule.countedRegistry (hashMethods scope [])
 
 end ViveProofs.Libraries.Authored.Catalog
