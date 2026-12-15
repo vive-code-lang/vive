@@ -18,7 +18,7 @@ structure Names where
 
 def validated (p : Checked) (names : Names) (proc : CheckedProc) : Sites :=
   if names.typed then
-    (information p.declarations p proc (kept:=preserved p .byValue)).site p.records proc.decl
+    (information p.declarations p proc (kept:=preserved p .byValue)).site p.records proc
   else readings p proc
 
 abbrev Required (p : Checked) (name : String) (names : Names) :=
@@ -79,7 +79,7 @@ theorem Support.holds (h : Support p policy names (some (.active a,w)))
       have steps := visited (mode:=.byValue) (past.transport published)
       have initial : Correspondence.Frame.Homes.Holds [] start := by simp [Correspondence.Frame.Homes.Holds]
       have values := (WordFlow.onVisitState steps arity initial).2
-      refine ⟨⟨args,?_⟩,values.words,Loans.onVisit steps arity,values.cells,Intervals.onVisit steps initial,values.fields⟩
+      refine ⟨⟨args,?_⟩,values.words,Loans.onVisit steps arity,values.cells,Intervals.onVisit steps initial,values.fields,facts.guard⟩
       change FrameOccupancy.Composition.Matches p.records args
         (FrameOccupancy.Composition.factsAt p.records a.frame.proc.decl
          ((Check.flowStates p.declarations a.frame.proc.decl a.frame.proc.code p.withoutErr (CallFrame.infer p)).toOption.getD #[]) a.frame.pc) a.frame.slots

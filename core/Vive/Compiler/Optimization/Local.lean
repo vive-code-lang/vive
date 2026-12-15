@@ -6,6 +6,7 @@ import Vive.Core.Reference.Machine
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 import Vive.Compiler.Correspondence.Homes
 import Vive.Compiler.Optimization.FieldWords
+import Vive.Compiler.Optimization.WordGuards
 import Vive.Compiler.Optimization.Cells
 import Vive.Compiler.Optimization.Intervals.Row
 
@@ -26,6 +27,8 @@ structure Point where
   cells : Thunk Cells.Facts
   intervals : Thunk Intervals.Row
   fieldWords : Thunk FieldWords.Facts
+  worker : CheckedProc
+  pc : Nat
 
 structure Holds (facts : Point) (s : Slots) : Prop where
   typed : ∃ args, FrameOccupancy.Composition.Matches facts.records args facts.shape.get s
@@ -34,6 +37,7 @@ structure Holds (facts : Point) (s : Slots) : Prop where
   cells : Cells.Holds facts.cells.get s
   intervals : Intervals.Holds facts.intervals.get s
   fieldWords : FieldWords.Holds facts.fieldWords.get s
+  guard : WordGuards.Holds facts.worker facts.pc s
 
 structure After where
   pc : Nat
@@ -250,6 +254,19 @@ private def checkSame (m : Hidden) (positions : Positions) (shape : Point) (op :
       some ⟨.same h.1 h.2.1 h.2.2⟩
     else none
 
+theorem Local.guarded (ord : ordinary (.step op y n)) (hit : WordGuards.selected facts.worker facts.pc op)
+    (same : Local m next facts (.step op y y) (.step op y y)) :
+    Local m next facts (.step op y n) (.step op y y) := by
+  refine ⟨ord,same.right,?_⟩
+  intro s t mem policy known eq
+  have redirected : perform (.step op y n) policy s mem = perform (.step op y y) policy s mem := by
+    simp only [perform]
+    cases run : runOp policy s mem op with
+    | error _ => rfl
+    | ok e => simp only [Except.map,known.guard hit run,↓reduceIte]
+  rw [redirected]
+  exact same.step known eq
+
 def checkLocal (m : Hidden) (next : Positions) (shape : Point) (i j : Instr) : Option (PLift (Local m next shape i j)) :=
   match i, j with
   | .jump a,.jump b =>
@@ -260,6 +277,8 @@ def checkLocal (m : Hidden) (next : Positions) (shape : Point) (i j : Instr) : O
     else none
   | .step op y n, other =>
     if h : other = .step op y n then (checkSame m next shape op y n).map fun v => ⟨by rw [h]; exact v.down⟩
+    else if h : ordinary (.step op y n) ∧ other = .step op y y ∧ WordGuards.selected shape.worker shape.pc op then
+      (checkSame m next shape op y y).map fun v => ⟨by rw [h.2.1]; exact .guarded h.1 h.2.2 v.down⟩
     else none
   | _,_ => none
 

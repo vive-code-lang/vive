@@ -420,7 +420,17 @@ pub fn folded(a:word, pick:bool):word
             assert row["proofs"][key]["status"] == "proved", row["proofs"][key]
 
 
+def callable_bounds():
+    for case in ("bounds-only", "effects", "join"):
+        row, = query("coverage", f"bench/optimizer/reach-memory/{case}.vive", "probe")["exports"]
+        graph = row["proofs"]["optimizedGraph"]
+        selected = row["proofs"]["selectedExecution"]
+        assert graph["status"] == "proved" and graph["semantics"] == "serial", graph
+        assert selected["status"] == "proved" and selected["sourceCallable"] and selected["targetCallable"], selected
+
+
 def check():
+    callable_bounds()
     with tempfile.TemporaryDirectory() as directory:
         package_selectors(Path(directory))
         sibling_layout(Path(directory) / "layout")

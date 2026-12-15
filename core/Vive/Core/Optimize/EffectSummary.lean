@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.DeferredIndex
+import Vive.Core.CallTargets
 import Vive.Core.IR.AmbientSignature
 import Vive.Core.Check.PlaceKeys
 import Vive.Core.ScalarInputs
@@ -317,8 +318,14 @@ def EffectPlan.build (graph : Checked) (inputs : InputPlan)
   let procedures := Thunk.mk fun _ => graph.proceduresByName
   let forwarding := ScalarInputs.Forwarding.indexed graph procedures
   let keptScalar := fun n i => (forwarding.find? n).any (ScalarInputs.acceptsReadOnly graph · i forwarding)
+  let users := if ctx.hostEntry then
+      Thunk.mk fun _ =>
+        let observers := graph.procs.filterMap fun p =>
+          if p.code.any (· matches .step (.protocol _) ..) then some p.decl.name else none
+        (callerClosure graph.procs observers).map Std.HashSet.ofList
+    else Thunk.pure (.ok {})
   ⟨order,procedures,Thunk.mk (fun _ => indexWorkers order.get ⟨keptScalar,inputs,ctx,fun n => procedures.get[n]?⟩),
-    Thunk.mk (fun _ => ReturnBounds.Index.assemble (order.get.map (·.members)) (importedBounds ctx) inputs), inputs,ctx⟩
+    Thunk.mk (fun _ => ReturnBounds.Index.assemble (order.get.map (·.members)) (importedBounds ctx) inputs), inputs,ctx,users⟩
 
 /-- Plan one procedure with no retained inputs or linked worker contracts. -/
 def EffectPlan.standalone (p : CheckedProc) : EffectPlan :=

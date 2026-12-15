@@ -2,6 +2,7 @@
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Prune
 import Vive.Core.Optimize.EffectPlan
+import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.DeferredIndex
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Analysis.ForwardLoads.Flow
@@ -42,22 +43,38 @@ private def cellEffects (p : CheckedProc) (slots : Array Slot) (inputs : InputPl
     | _ => (ScalarInputs.clobbers ok op).elim .unknown frame
   p.code.map fun ins => Instr.edges ins .unchanged effect
 
-/-- A forwarded word comes from the closed cell table at the actual load.
-    Other accesses keep both successors until the final worker is validated. -/
+/-- A declared grant already precludes host admission. Otherwise a local
+    word bound can make a protocol unreachable. Treat callees as opaque
+    and leave native guard selection to the final worker. -/
+private def protocolBounds (p : CheckedProc) (users : Std.HashSet String) : Elision.Sites p .opaque := Id.run do
+  unless !users.isEmpty && users.contains p.decl.name && !p.decl.capabilities.used do return {}
+  let mut pcs := #[]
+  for h : pc in [:p.code.size] do
+    let .step op yes no := p.code[pc] | continue
+    if yes != no && (op matches .load .. | .store ..) then pcs := pcs.push pc
+  return Elision.selectSites p .opaque {} {} pcs
+
 def simplifyAccesses (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) : Result CheckedProc := do
+  let users ← summary.protocolUsers
   let slots := p.decl.indexedSlots
   let owned := fun i => (slots.get[i]?).any (·.ty == .owner)
-  unless p.code.any (fun | .step (.load _ s _) .. => owned s | _ => false) do return ← prune p
-  let forwards := (ForwardLoads.infer (cellEffects p slots.get inputs summary) id).getD #[]
+  let reads := p.code.any (fun | .step (.load _ s _) .. => owned s | _ => false)
+  let proven := (protocolBounds p users).pcs
+  unless reads || !proven.isEmpty do return ← prune p
+  let forwards := if reads then (ForwardLoads.infer (cellEffects p slots.get inputs summary) id).getD #[] else #[]
   let mut code := p.code
   let mut changed := false
   for h : pc in [:p.code.size] do
-    let .step (.load dst s i) yes _ := p.code[pc] | continue
-    unless owned s do continue
-    let available := IR.Arg.onRegister fun r =>
-      p.occupiedAt pc r && (slots.get[r]?).any (·.ty == .word)
-    if let some v := (forwards[pc]?).join.bind (ForwardLoads.select · available s i) then
-      code := code.set! pc (.step (.set dst v) yes yes)
+    let .step op yes _ := p.code[pc] | continue
+    let forwarded : Option Op := do
+      let .load dst s i := op | none
+      guard (owned s)
+      let available := IR.Arg.onRegister fun r =>
+        p.occupiedAt pc r && (slots.get[r]?).any (·.ty == .word)
+      let v ← (forwards[pc]?).join.bind (ForwardLoads.select · available s i)
+      return .set dst v
+    if forwarded.isSome || (!proven.isEmpty && proven.contains pc) then
+      code := code.set! pc (.step (forwarded.getD op) yes yes)
       changed := true
   if changed then return p.withCode (← pruneCode code) (inputs.getD · [])
   prune p

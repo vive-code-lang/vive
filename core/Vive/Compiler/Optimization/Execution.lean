@@ -59,6 +59,7 @@ private theorem Evidence.atSite (prior : Provider.Prefix p policy oracle a args 
   · exact facts.cells
   · exact Intervals.onVisit (visited path) (cert.parameters left inputs saved paired)
   · exact facts.fields
+  · exact WordGuards.valid path.toRaw count
 
 theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :
     Ready source p cert.workers.entries n f ks ls policy m := by

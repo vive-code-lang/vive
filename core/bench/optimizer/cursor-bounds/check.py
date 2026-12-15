@@ -86,14 +86,23 @@ def check_exports(backend, runtime, work):
 
 def check_guard(backend, runtime, work):
     # An unreachable library operation may be omitted from a word-buffer export.
+    work = work / "guard"
+    work.mkdir()
     text = (HERE / "select-odd.vive").read_text()
     store = "owner.store work kept word else drop"
     guarded = work / "guarded.vive"
     guarded.write_text("import std.channel\n" + text.replace(store, store.replace("else drop", "else channel"))
                        .replace("drop:\n", "channel:\n  channel.peer-closed -> drop drop\ndrop:\n"))
     probe = entry(backend, runtime, work, guarded, "select_odd")
-    for words in [(0,), (4, 11, 2, 7, 1), (2, 7)]:
+    inputs = [(0,), (4, 11, 2, 7, 1), (2, 7)]
+    for words in inputs:
         check_call(probe, words, odd(words))
+    assert raw(guarded, "select_odd", inputs) == list(map(odd, inputs))
+
+    # The same channel remains reachable from a truncated input copy.
+    shared = work / "shared.vive"
+    shared.write_text(guarded.read_text().replace("copy work 0 data 1 n else drop",
+                                                 "copy work 0 data 1 n else channel"))
 
     # A failing read still has an observable effect and cannot be elided.
     failing = work / "failing.vive"
@@ -101,8 +110,10 @@ def check_guard(backend, runtime, work):
     failing.write_text("import std.channel\n" + compact_text.replace("owner.load word data read else failed",
                        "owner.load word data read else channel").replace("failed:\n",
                        "channel:\n  channel.peer-closed -> failed failed\nfailed:\n"))
-    result = subprocess.run([backend, "export", failing, "compact", "vive_probe"], capture_output=True, text=True)
-    assert result.returncode == 1 and "library operations (channel)" in result.stderr, result
+    for source, name in [(shared, "select_odd"), (failing, "compact")]:
+        result = subprocess.run([backend, "export", source, name, "vive_probe"], capture_output=True, text=True)
+        assert result.returncode == 1 and "library operations (channel)" in result.stderr, result
+    return len(inputs)
 
 
 def scan(words):
@@ -157,7 +168,7 @@ if __name__ == "__main__":
     backend = (opts.backend or CORE / ".lake/build/bin/nativeC").resolve()
     with tempfile.TemporaryDirectory(prefix="vive-cursor-") as tmp:
         calls, machine = check_exports(backend, opts.runtime.resolve(), Path(tmp))
-        check_guard(backend, opts.runtime.resolve(), Path(tmp))
-        print(f"{calls} ABI cases matched independent algorithms; {machine} inputs matched raw Core.")
+        guards = check_guard(backend, opts.runtime.resolve(), Path(tmp))
+        print(f"{calls + guards} ABI cases matched independent algorithms. {machine + guards} inputs matched raw Core.")
         calls, machine = check_ranges(backend, opts.runtime.resolve(), Path(tmp))
         print(f"{calls} equality-loop ABI inputs matched; {machine} also matched raw Core.")

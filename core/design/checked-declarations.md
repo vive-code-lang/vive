@@ -1961,6 +1961,17 @@ It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.
 
+In the [word buffer example](../bench/optimizer/reach-memory/effects.vive),
+a successful read proves that a later store has room. Its refusal would
+have reached a channel. The host can call the worker once that path
+is ruled out. The [word access proof](../Vive/Compiler/Optimization/WordGuards.lean)
+rechecks the bound in the worker whose history the validator follows.
+It establishes that the primitive cannot refuse at that site, even
+without a contract for the values returned by a callee.
+Check `selectedExecution.scheduleOptions` when the prepared graph no
+longer needs the scheduler. In [this allocating worker](../bench/optimizer/reach-memory/bounds-only.vive),
+the comparison with serial execution uses the default scheduler options.
+
 When both arms of a [conditional branch](../Vive/Compiler/Optimization/Convergence.lean)
 reach the same label, the reader follows each arm through the original
 instructions. Every discarded operation, including a

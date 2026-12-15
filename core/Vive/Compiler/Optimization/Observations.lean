@@ -10,7 +10,7 @@ private def unpreserved : Thunk CallFrame.Plan := Thunk.pure {}
 can supply initial tag facts in addition to the written values. -/
 def observedAt (records : List Record) (b : CheckedProc) (initial : Tags.Table) (seed : Correspondence.Frame.Homes.Facts := []) : Sites :=
   let table := Thunk.mk fun _ => Tags.tracker.inferWith unpreserved b initial Tags.join
-  (Information.track b unpreserved seed (.pure #[]) (some table)).site records b.decl
+  (Information.track b unpreserved seed (.pure #[]) (some table)).site records b
 
 private theorem sized (h : Analysis.Visit (RawStep b policy) s pc slots) :
     Analysis.Visit (CallFrame.SizedStep unpreserved.get b policy) s pc slots := by
@@ -44,7 +44,7 @@ theorem observations (path : Analysis.Visit (RawStep b policy) start pc s)
   have facts := (WordFlow.onVisitState held arity words).2
   exact ⟨⟨#[],Tags.matched (Tags.tracker.onVisitWith held arity init Tags.joined) size⟩,
     facts.words, Loans.onVisit held arity, facts.cells,
-    Intervals.onVisit held words,facts.fields⟩
+    Intervals.onVisit held words,facts.fields,WordGuards.valid path arity⟩
 
 open Visibility in
 theorem unmasked (eq : Agree [] s t) : s = t := by

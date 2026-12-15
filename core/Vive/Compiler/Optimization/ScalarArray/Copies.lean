@@ -29,7 +29,7 @@ private theorem sameValue (a : Arg) (visible : Visibility.argument m.visible a) 
 theorem extended (known : Optimization.Holds facts s) (agree : Agree m s t) (extra : Homes.Holds copies t) :
     Optimization.Holds (extend facts copies m) s := by
   unfold extend; split <;> try exact known
-  refine ⟨known.typed,?_,known.places,known.cells,known.intervals,known.fieldWords⟩
+  refine ⟨known.typed,?_,known.places,known.cells,known.intervals,known.fieldWords,known.guard⟩
   rintro ⟨d,a⟩ hit
   rcases List.mem_append.mp hit with here | prior
   · obtain ⟨mem,visible,readable⟩ := Homes.retained here

@@ -50,10 +50,11 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     | none, c => pure (.direct c)
   let copied := binding.isNone && decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
   let l ← Native.Lowering.prepare p proc namePrefix copied (boundary := .host) (policy := policy) (options := options) (viewABI := viewABI)
-  if copied then
+  let admission := Capabilities.checkCallable l.graph
+  if copied && !admission.isOk then
     let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
-  Capabilities.checkCallable l.graph
+  admission
   Native.HostABI.checkSymbol symbol
   let runtime := copied || l.frames.runtime
   let providers ← Native.checkForeignSymbols l symbol

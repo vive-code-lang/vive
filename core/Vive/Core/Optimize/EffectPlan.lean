@@ -18,6 +18,8 @@ def Op.writesPayloadOnly (op : Op) (i : Nat) : Bool := match op with
     projections. A representation-independent summary assumes a projection
     can run provider code. Native compilation supplies its actual accessor ABI. -/
 structure EffectContext where
+  /-- A callable host entry supplies no service grants. -/
+  hostEntry : Bool := false
   admittedFields : Bool := false
   lookup : String → Nat → CallSummary := fun _ => CallSummary.unknown
   isCallback : Array Slot → HostView.Op → Bool → Bool := fun _ _ _ => true
@@ -176,6 +178,9 @@ structure EffectPlan where
   private indices : Thunk ReturnBounds.Index
   private inputs : InputPlan
   private ctx : EffectContext
+  private observers : Thunk (Result (Std.HashSet String))
+
+def EffectPlan.protocolUsers (plan : EffectPlan) := plan.observers.get
 
 def EffectPlan.imageCount? (plan : EffectPlan) := plan.ctx.imageCount?
 

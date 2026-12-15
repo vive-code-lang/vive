@@ -167,7 +167,7 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
   | some a, some b =>
     if headers : Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf then
       let info := information source.program p a cache.frames cache.kept w.seed source.mode
-      let views := info.site p.records a.decl
+      let views := info.site p.records a
       if leaf : a.decl.nativeLeaf.isSome then
         let positions : Positions := fun _ => []
         return ⟨a,b,left,right,⟨positions,visible positions,fun _ => rfl,fun h => h,headers.1,headers.2,fun internal => by simp [internal] at leaf⟩⟩
@@ -189,7 +189,7 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
                       exact absent
                     return ⟨fun possible => (never possible).elim⟩
                   else throw (bad "unproved operand, instruction or successor after optimization")
-              have expected : views = sites source p a w.seed := by rw [show views = info.site p.records a.decl from rfl]; dsimp only [info]; rw [calculated]; rfl
+              have expected : views = sites source p a w.seed := by rw [show views = info.site p.records a from rfl]; dsimp only [info]; rw [calculated]; rfl
               return ⟨fun _ => ⟨i,j,l,r,by simpa only [exit,expected] using rule.down⟩⟩
             | _,_ => throw (bad "missing instruction in linked or optimized worker")
           return ⟨a,b,left,right,⟨pair.positions,pair.relation,pair.initial,pair.agrees,headers.1,headers.2,fun _ pc h =>

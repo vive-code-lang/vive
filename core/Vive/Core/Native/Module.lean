@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed.Tables
 import Vive.Core.DeferredIndex
+import Vive.Core.Native.CallBoundary
 import Vive.Core.Native.WorkerControls
 import Vive.Core.Native.TableShape
 import Vive.Core.CLayout.Types
@@ -13,19 +14,6 @@ import Vive.Core.Optimize.CallPlacement
 import Vive.Core.Optimize.ContextCalls.Index
 
 namespace Vive.Core.Native
-
-/-- The caller determines which worker preconditions hold throughout a unit. -/
-inductive CallBoundary where
-  | bare
-  | host
-  | worker (strict : Bool)
-
-def CallBoundary.admitsByteLoans (boundary : CallBoundary) := !(boundary matches .bare)
-
-def CallBoundary.context (boundary : CallBoundary)
-    (imported : String → Nat → CallSummary) (abi : HostView.ABI) : EffectContext :=
-  { lookup := imported, isCallback := abi.isCallback,
-    admittedFields := if abi matches .callbacks then false else boundary.admitsByteLoans }
 
 /-- Keep private code inside the runtime namespace. Embedded groups and
     scan kernels retain their qualifier after the common `vv_` stem. -/

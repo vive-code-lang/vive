@@ -62,13 +62,10 @@ private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do
       ("left",operand x),("right",operand y),("decision",toJson (w.wordDecision? pc cmp x y))]
   return Json.mkObj [("boundsAvailableInProduction",toJson w.storedWords.isSome),("guards",toJson rows)]
 
-private def context (boundary : Native.CallBoundary) : EffectContext :=
-  boundary.context (fun _ => CallSummary.unknown) (.direct none)
-
 private def Selection.plan (s : Selection) (r : Request) (trace : Bool)
     (boundary : Native.CallBoundary := .bare) : Result Procedure := do
   let options := {r.options with observeBounds := if trace then some s.worker else none}
-  let some w ← Optimizer.runWorker? s.graph s.root s.worker r.policy options (context boundary)
+  let some w ← Optimizer.runWorker? s.graph s.root s.worker r.policy options boundary.context
     | throw s!"unknown reachable worker '{s.worker}'"
   return w
 
@@ -92,10 +89,10 @@ def Selection.inspect (s : Selection) (r : Request) : Result Report := do
     if stage == .input then return ← s.input r.site r.json
     let input ← s.graph.procedure s.worker
     let retained := Optimizer.retainedInputs s.graph
-    let p ← rewriteThrough input retained (EffectPlan.build s.graph retained (context .bare)) r.options stage
+    let p ← rewriteThrough input retained (EffectPlan.build s.graph retained Native.CallBoundary.bare.context) r.options stage
     return base p (← selected p r.site)
   if r.stage == "calls" then
-    let plan ← throughCalls s.graph s.root true r.options (context .bare)
+    let plan ← throughCalls s.graph s.root true r.options Native.CallBoundary.bare.context
     let p ← plan.called.graph.procedure s.worker
     return base p (← selected p r.site)
   if r.stage == "guards" then

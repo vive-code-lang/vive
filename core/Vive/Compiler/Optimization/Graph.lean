@@ -46,11 +46,13 @@ when a proposed rewrite needs its result. -/
   let rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
   Information.track a kept seed rows (if mode = .unrestricted then some (Tags.table p a kept) else none)
 
-def Information.site (f : Information) (records : List Record) (proc : Proc) (pc : Nat) : Point where
+def Information.site (f : Information) (records : List Record) (worker : CheckedProc) (pc : Nat) : Point where
   records
+  worker
+  pc
   shape := Thunk.mk fun _ => match f.tags with
-    | none => Composition.factsAt records proc f.rows.get pc
-    | some table => Tags.shape (Flow.row table.get pc) proc.slots.length
+    | none => Composition.factsAt records worker.decl f.rows.get pc
+    | some table => Tags.shape (Flow.row table.get pc) worker.decl.slots.length
   copies := Thunk.mk fun _ => (Flow.row f.values.get pc).words
   fieldWords := Thunk.mk fun _ => (Flow.row f.values.get pc).fields
   loans := Thunk.mk fun _ => Flow.row f.loans.get pc
@@ -58,7 +60,7 @@ def Information.site (f : Information) (records : List Record) (proc : Proc) (pc
   intervals := Thunk.mk fun _ => Flow.row f.intervals.get pc
 
 def shapes (source : Scope) (p : Checked) (a : CheckedProc) (pc : Nat) (seed : Homes.Facts := []) :=
-  (information source.program p a (kept := preserved p source.mode) (seed := seed) (mode := source.mode)).site p.records a.decl pc
+  (information source.program p a (kept := preserved p source.mode) (seed := seed) (mode := source.mode)).site p.records a pc
 
 def sites (source : Scope) (p : Checked) (a : CheckedProc) (seed : Homes.Facts) : Sites :=
   fun pc => shapes source p a pc seed
