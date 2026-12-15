@@ -1343,6 +1343,10 @@ Check field names and return types in the regenerated bindings.
   `width` is the first field, replace `item.f0` with `item.field_width`
   or `item.width` under [`members = "source"`](../python/README.md#generate-c-for-an-existing-build).
   Keep the ordinal names in private carriers and variant payloads.
+- For a [host method that edits a mobile record](../core/design/packages.md#edit-a-mobile-record-from-a-host-method),
+  update the C or C++ loan type and helper names. For `Image`, replace
+  `vv_loan_Image` with `vv_value_Image_loan`. Use the new name with
+  the same `_bind`, `_open` and `_close` suffixes.
 - In [borrowing Rust bindings](../core/tools/native.md#c-and-rust-exports),
   replace `(ok, value)` with a match on `Ok(value)` and `Err(value)`.
   Several values form a tuple inside each branch. An empty refusal payload
