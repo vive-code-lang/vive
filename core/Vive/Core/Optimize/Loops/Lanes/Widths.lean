@@ -85,8 +85,9 @@ def Value.integer32? (x : Value) (ranges : WordRanges) (signed : Bool) : Option 
 def Term.rangeAt (bounds : StoredWord.Bounds) (facts : Array WordRange) (term : Term) : WordRange :=
   term.range facts (StoredWord.argBound bounds (.reg facts.size))
 
-def Body.wordRanges (body : Body) (bounds : StoredWord.Bounds := body.upperBounds) : WordRanges :=
-  {facts := body.terms.foldl (fun facts node => facts.push (node.rangeAt bounds facts)) #[]}
+def Body.wordRanges (body : Body) (bounds : StoredWord.Bounds := body.upperBounds)
+    (prior : WordRanges := {}) : WordRanges :=
+  {facts := body.terms.foldl (fun facts node => facts.push (node.rangeAt bounds facts)) prior.facts prior.facts.size}
 
 /-- The unsigned bound can exclude every negative representative. -/
 def WordRange.negativeRadius (r : WordRange) := if r.upper < 2^63 then 0 else r.radius

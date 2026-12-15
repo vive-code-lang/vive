@@ -2,7 +2,6 @@
 import Vive.Analysis.Indexed.Monadic
 import Vive.Core.IR.SlotCounts
 import Vive.Core.Optimize.Loops.Lanes.Primitive
-import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.EffectPlan
 import Vive.ControlFlow.Joins
 import Vive.IEEE.Bits
@@ -82,7 +81,9 @@ private def unary (op : Value → Term) (active : Option Test) (s : Lap) : Optio
 private def narrowInteger (p : IEEE.Precision) (signed : Bool)
     (active : Option Test) (s : Lap) : Option Lap := do
   let (s,x) ← operand active s 0
-  let narrow ← x.integer32? s.body.wordRanges signed
+  let s := s.withLimits
+  let s := {s with ranges := s.body.wordRanges s.limits s.ranges}
+  let narrow ← x.integer32? s.ranges signed
   return s.term 1 (.fromInt32 p narrow x)
 
 /-- Lift primitive ambient operations supported by the loop planner.

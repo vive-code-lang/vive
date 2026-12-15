@@ -311,29 +311,35 @@ theorem Body.values_bounded_with (body : Body) (known : input.limits limit) (got
   rw [Body.upperWith,Array.size_empty,← Array.foldl_toList]
   exact fold_bounds known body.terms.toList ⟨rfl,by simp⟩ got
 
+theorem fold_push_size (xs : List Term) (f : Array α → Term → α) (bs : Array α) :
+    (xs.foldl (fun old t => old.push (f old t)) bs).size = bs.size + xs.length := by
+  induction xs generalizing bs with
+  | nil => simp
+  | cons h t ih =>
+    rw [List.foldl_cons,ih]
+    simp only [Array.size_push,List.length_cons]
+    omega
+
+/-- Each term contributes one fact. Resume at the first unexamined term. -/
+theorem fold_push_resume (xs ys : Array Term) (step : Array α → Term → α) :
+    let f := fun (bs : Array α) t => bs.push (step bs t)
+    (xs ++ ys).foldl f (xs.foldl f #[]) (xs.foldl f #[]).size = (xs ++ ys).foldl f #[] := by
+  dsimp only
+  have full : (xs.foldl (fun bs t => bs.push (step bs t)) #[]).size = xs.size := by
+    rw [← Array.foldl_toList,fold_push_size]
+    simp
+  rw [full, Array.foldl_append, Array.foldl_eq_foldlM, Array.foldlM_start_stop,
+    Array.size_append, Array.extract_append_right, ← Array.foldl_eq_foldlM]
+  simp
+
 /-- A helper may append terms to an already bounded prefix. Resuming the
     calculation gives the same bounds as starting at the first term. -/
 theorem Body.upperWith_append (body joined : Body) (next : Array Term) (limit : Nat → Nat)
     (extend : joined.terms = body.terms ++ next) :
     joined.upperWith limit (body.upperWith limit) = joined.upperWith limit := by
-  let f := fun (bs : StoredWord.Bounds) (node : Term) =>
-    bs.push (StoredWord.encode (node.boundWith bs limit))
-  have size (xs : List Term) (bs : StoredWord.Bounds) :
-      (xs.foldl f bs).size = bs.size + xs.length := by
-    induction xs generalizing bs with
-    | nil => simp
-    | cons h t ih =>
-      rw [List.foldl_cons,ih]
-      simp only [f,Array.size_push,List.length_cons]
-      omega
-  have full : (body.terms.foldl f #[]).size = body.terms.size := by
-    rw [← Array.foldl_toList, size]
-    simp
-  change joined.terms.foldl f (body.terms.foldl f #[]) (body.terms.foldl f #[]).size =
-    joined.terms.foldl f #[]
-  rw [extend, full, Array.foldl_append, Array.foldl_eq_foldlM, Array.foldlM_start_stop,
-    Array.size_append, Array.extract_append_right, ← Array.foldl_eq_foldlM]
-  simp
+  unfold Body.upperWith
+  rw [extend]
+  exact fold_push_resume body.terms next (fun bs t => StoredWord.encode (t.boundWith bs limit))
 
 /-- Every value supplied by a successfully prepared lane fits the cap used
     by native temporary sizing, comparison narrowing and grouped reduction. -/

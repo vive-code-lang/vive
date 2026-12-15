@@ -428,7 +428,7 @@ private theorem Body.ranges_valid (body : Body) {initial : Body}
   have caps : (initial.terms.toList ++ rest).foldl (fun old t => old.push (recordCap old t)) #[] = body.upperBounds := by
     rw [eq,Body.upperBounds_eq,←Array.foldl_toList]; rfl
   rw [caps] at all
-  simp only [Body.wordRanges]
+  simp only [Body.wordRanges,Array.size_empty]
   rw [← Array.foldl_toList,← eq,List.foldl_append]
   have old := all.value v observed
   cases v with
@@ -437,6 +437,51 @@ private theorem Body.ranges_valid (body : Body) {initial : Body}
     obtain ⟨present,_⟩ := Array.getElem?_eq_some_iff.mp observed
     rw [all.size_eq] at present
     simpa only [Value.range, fold_preserves rest (Term.rangeAt body.upperBounds) _ i present] using old
+
+/-- Additional unsigned bounds have no effect on the existing signed facts. -/
+private theorem range_prefix (xs : List Term) (facts : Array WordRange) (caps more : StoredWord.Bounds)
+    (same : ∀ i < facts.size + xs.length, more[i]? = caps[i]?) :
+    xs.foldl (fun old t => old.push (t.rangeAt more old)) facts =
+      xs.foldl (fun old t => old.push (t.rangeAt caps old)) facts := by
+  induction xs generalizing facts with
+  | nil => rfl
+  | cons t xs ih =>
+    have atHead := same facts.size (by simp)
+    have step : t.rangeAt more facts = t.rangeAt caps facts := by
+      simp [Term.rangeAt,StoredWord.argBound,atHead]
+    rw [List.foldl_cons,List.foldl_cons,step]
+    apply ih
+    intro i hi
+    apply same
+    simp only [Array.size_push,List.length_cons] at *
+    omega
+
+/-- Resuming the signed facts at a bounded prefix gives the same
+    operand ranges as interpreting the entire extended term graph. -/
+theorem Body.wordRanges_append (body joined : Body) (next : Array Term)
+    (extend : joined.terms = body.terms ++ next) :
+    joined.wordRanges joined.upperBounds body.wordRanges = joined.wordRanges := by
+  have caps : joined.upperBounds =
+      next.toList.foldl (fun bs t => bs.push (recordCap bs t)) body.upperBounds := by
+    rw [Body.upperBounds_eq, extend,Array.foldl_append,Body.upperBounds_eq,←Array.foldl_toList]
+    rfl
+  have size : body.upperBounds.size = body.terms.size := by
+    rw [Body.upperBounds_eq,←Array.foldl_toList,fold_push_size]
+    simp
+  have old : body.wordRanges joined.upperBounds = body.wordRanges := by
+    simp only [Body.wordRanges,Array.size_empty]
+    congr 1
+    rw [←Array.foldl_toList,←Array.foldl_toList]
+    apply range_prefix
+    intro i hit
+    rw [caps]
+    apply fold_preserves
+    simpa [size] using hit
+  rw [← old]
+  unfold Body.wordRanges
+  rw [extend]
+  congr 1
+  exact fold_push_resume body.terms next (Term.rangeAt joined.upperBounds)
 
 /-- Sign-extending a field in a dword agrees with the original word shifts. -/
 theorem shift_field (w : UInt64) (k : Nat) (lo : 32 ≤ k) (hi : k < 64) :

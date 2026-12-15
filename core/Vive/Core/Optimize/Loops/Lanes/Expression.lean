@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Terms
+import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.IR.Operands
 import Vive.Core.SSA.WordFacts.Domain
 
@@ -30,6 +30,8 @@ structure Lap where
   /-- Limits of an already inspected term prefix. Helper expansion
       appends terms and forwards this prefix with the body. -/
   limits : StoredWord.Bounds := #[]
+  /-- Signed bounds through the last narrowed ambient cast. -/
+  ranges : WordRanges := {}
 
 /-- Shared work allowance for interpreting helpers or branching on a stable
     input. A split also accounts for the frame it must keep for each arm. -/

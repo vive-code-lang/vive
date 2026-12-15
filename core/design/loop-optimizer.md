@@ -1288,6 +1288,13 @@ uses each term’s unsigned bound to compute its signed range. It traces
 back to their operands. A store of at most four bytes needs only the low
 32 bits. Another use of the same value may still need all 64 bits.
 
+When helpers convert 64-bit integers to binary32, the planner extends
+the bounds through each new term. With unchanged input limits,
+[`Body.upperWith_append`](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
+proves that resuming the unsigned pass gives the same bounds as a fresh pass.
+[`Body.wordRanges_append`](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+proves the same for signed ranges under the default input limits.
+
 To size a comparison and its selected result, the emitter carries bounds
 of fixed words through the lane expressions. In `shift_fields`, one loop reads a
 32-bit bias before entry and XORs it with each 32-bit cell. The comparison
