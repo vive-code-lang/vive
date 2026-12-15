@@ -154,7 +154,8 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
   -- would otherwise enumerate combinations of irrelevant positions.
   let covers := fun (a b : Scope α) => a.2 == b.2 && a.1.all b.1.contains
   let reader : ScalarInputs.Reader p := {}
-  let check := deferredIndex fun _ => (reader.readVisits [] {} true).check
+  -- Deferring just the curried lookup rebuilds the table at each position.
+  let visits := deferredIndex fun _ => reader.readVisits [] {} true
   let carry := fun name (site : ReviewSite) (roles : List ReadTrigger) (prior : List (Scope α)) (targets : List α) =>
     let via := site.requests layouts roles
     targets.flatMap fun target => via.flatMap fun scope =>
@@ -165,7 +166,7 @@ abbrev ReviewPaths (α : Type) := Std.HashMap String (List (Scope α))
       -- A general scalar proof leaves only checks of stored actuals.
       (Analysis.Indexed.filterMapArray site.args fun j i =>
         if i >= site.width then none else
-        match check.get name j with
+        match visits.get.check name j with
         | .never => none
         | .always => some [(site.caller,ReadTrigger.input i :: scope,target)]
         | .unlessScalar k => some ((site.forward layouts (.storage k)).map
