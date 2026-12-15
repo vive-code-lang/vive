@@ -162,7 +162,7 @@ def checkOwners (old current : Json) (message : String) : Result _root_.Unit := 
 def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
   let field := name ++ "." ++ key
   match key with
-  | "frame" | "type" | "template" | "signature" => unless same current old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
+  | "frame" | "type" | "template" | "signature" | "referencedTypes" => unless same current old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
   | "requires" => checkNeeds old current (field ++ " now needs ")
   | "ownerReads" => checkOwners old current (field ++ " no longer preserves input ")
   | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")

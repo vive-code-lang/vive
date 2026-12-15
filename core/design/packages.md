@@ -4765,9 +4765,11 @@ In `requires`, `binding.method` names a required method and `binding.types` list
 
 Each row of `frame.logical.formals` pairs a source label with its declared mode. Pinning `frame` preserves argument names, defaults and permissions even when a worker renames its internal slots or leaves an edited input unchanged. A reexport pins the defining worker’s contract under the name you publish. For an exclusive child slice, `signature` and `contract` count only source slots. The backing store and interval coordinates of the generated worker are private. A pinned call to a child worker keeps the same callee identity and grant positions when you add an unrelated procedure.
 
-Pin `type` under a public name to preserve a record or variant’s visible field names and order, constructor defaults, cases and payloads. An alias reports its parameters and resolved target. `vive package contract --entry Row` reports that shape even if `Row` is a reexport. An opaque record’s private constructor defaults can still change.
+Pin `type` under a public name to preserve a record or variant’s visible field names and order, constructor defaults, cases and payloads. An alias reports its parameters and resolved target. The pin follows the layouts reachable through aliases, visible fields and case payloads. `vive package contract --entry Row` reports that shape even if `Row` is a reexport. An opaque record’s private constructor defaults can still change.
 
 Suppose `charge` defaults `fee` to 7 and `row` supplies only `amount`. Adding `fee:word=9` to `Row` makes `charge(..row)` select 9. Pinning `Row.type` catches that addition. Pinning `charge.frame` alone preserves the callee's default but leaves the caller's fields free to change.
+
+If only `price` is exported, a client can still pass its result to `charge(..row)`. Renaming the returned record’s `amount` field breaks that call. The procedure’s `referencedTypes` lists types reachable from slots whose type has no public name in this package. Pin this field to preserve those layouts. A later reexport of the type gives it a separate `type` row and keeps the earlier procedure pin valid.
 
 Pin `signature` to keep a public input group, such as `pub signature Quantity(..Defaults)`. If a private group supplies `fee:word=7`, a change to that default can silently change every caller that omits the argument. Use the public name `Quantity` to inspect and pin it. A fragment with the same name has its own `template` field.
 

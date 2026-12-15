@@ -35,24 +35,28 @@ private def nominalIndex (records : List Record) (frames : List Source.Declarati
     if d.procedure.isSome then none else (dataName? d).map (·,d))
   Analysis.toMap records fun r => (r.name,Thunk.mk fun _ => nominalShape records r headers[r.name]?)
 
-/-- Close each form over its own type and frame references. Adding an unrelated declaration
-    cannot change another form's pin. -/
-private def includeTypes (frames : FrameNames) (scope : TypeScope) (records : List Record)
-    (shape : String → Option Json) : Json → List String → Json :=
+/-- Only layouts reachable from the selected declaration affect its promises. -/
+private def referencedTypes (scope : Thunk TypeScope) (records : List Record)
+    (shape : String → Option Json) : List String → Option String → List (String × Json) :=
   let edges := Thunk.mk fun _ => Declarations.typeEdges (records.map (Declarations.nominal records none))
-  fun row types => Id.run do
-    let roots := Surface.Driver.typeRoots types
-    if roots.isEmpty then return row
-    let (layouts,slots) := frames.section [] roots false
-    let used := Declarations.typeClosure edges.get scope (roots ++ Surface.Driver.typeRoots slots)
-    let shapes := used.toList.filterMap fun name => (shape name).map (name,·)
-    -- The family's generated layouts already occupy "frames".
-    let row := layouts.foldl (fun r (_,v) => r.setObjVal! "referencedFrames" v) row
-    return if shapes.isEmpty then row else row.setObjVal! "referencedTypes" (Json.mkObj shapes)
+  fun roots own =>
+    if roots.isEmpty then [] else
+    let used := Declarations.typeClosure edges.get scope.get roots
+    let facts := (own.elim used used.erase).toList.filterMap fun name => (shape name).map (name,·)
+    if facts.isEmpty then [] else [("referencedTypes",Json.mkObj facts)]
+
+private def includeTypes (frames : FrameNames) (refs : List String → Option String → List (String × Json)) :
+    Json → List String → Json := fun row types =>
+  let roots := Surface.Driver.typeRoots types
+  let (layouts,slots) := frames.section [] roots false
+  -- The family's generated layouts already occupy "frames".
+  let frames := layouts.map fun (_,v) => ("referencedFrames",v)
+  row.mergeObj (Json.mkObj (frames ++ refs (roots ++ Surface.Driver.typeRoots slots) none))
 
 /-- Admission and inspection use the same retained definitions, even at a reexport. -/
 def published (identity : String) (modules : List Surface.Package.Interface) (units : List Unit)
-    (templates : Surface.Package.Templates) (bindings : Surface.Package.TemplateBindings) :
+    (templates : Surface.Package.Templates) (bindings : Surface.Package.TemplateBindings)
+    (pinned? : Option Json := none) :
     List Published × DeclarationRows :=
   let frames := units.flatMap fun u => u.headers.flatMap (·.declarations.toList)
   let workers := publish identity modules (units.flatMap (·.members)) frames (units.flatMap (·.slices))
@@ -72,12 +76,24 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
     let shape := fun name =>
       (index.get[name]?).map (·.get) <|> (scope.get.alias? name).map fun (params,ty) =>
         Json.mkObj [("params",toJson params),("resolved",toJson (Declarations.typeJson ty))]
-    let types := (Surface.Package.exportedNames identity modules (·.nominals)).filterMap fun e => do
+    let refs := referencedTypes scope records shape
+    let exports := Surface.Package.exportedNames identity modules (·.nominals)
+    let named := Std.HashSet.ofList (exports.map (·.symbol))
+    let params := workers.flatMap fun w =>
+      if !wanted w.name then [] else
+      -- A newly public name must not drop an earlier pin of its unnamed layout.
+      let saved := pinned?.bind fun p => ((p.getObjVal? w.name).bind (·.getObjVal? "referencedTypes")).toOption
+      let roots := (Declarations.typeReferences (w.worker.signature.args.map (·.ty))).filter fun n =>
+        !named.contains n || saved.any fun s => (s.getObjVal? n).isOk
+      (refs roots none).map fun (k,v) => (w.name,k,v)
+    let types := exports.filterMap fun e => do
       guard (wanted e.name)
-      return (e.name,"type",← shape e.symbol)
+      let self ← shape e.symbol
+      return (e.name,"type",self.mergeObj (Json.mkObj (refs [e.symbol] (some e.symbol))))
+    let types := params ++ types
     if selected.isEmpty then return types
     let (shapes,_) ← Surface.Driver.templateFacts files (.ofList (selected.map fun e => (e.1,e.1)))
-      (close := includeTypes {layouts := files.publicCalls.frames} scope.get records shape)
+      (close := includeTypes {layouts := files.publicCalls.frames} refs)
     return types ++ selected.filterMap fun (key,name,kind) =>
       (shapes.getObjVal? key).toOption.map (name,kind,·))
 

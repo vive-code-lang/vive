@@ -52,6 +52,35 @@ pub fn main():word
         assert invoke(archive, "contract", "--entry", entry) == {entry: promises[entry]}
 
 
+def referenced_promises(work):
+    source = """pub record Price amount:word=35 derive copy forget
+pub type Row = Price
+pub fn price():Price => Price(35)
+"""
+    dep = package(work, "costs", source)
+    lib = package(work, "shop", "pub import costs (Row, price)\n", "costs")
+    offers = invoke(lib, "contract")
+    archive = work / "shop.vpkg"
+    invoke(lib, "pack", "-o", archive)
+    spec = lib / "api.json"
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    body = dep / "lib.vive"
+    for name, field in [("Row", "type"), ("price", "referencedTypes")]:
+        assert invoke(archive, "contract", "--entry", name) == {name: offers[name]}
+        spec.write_text(json.dumps({name: {field: offers[name][field]}}))
+        body.write_text(source)
+        invoke(lib)
+        body.write_text(source.replace("amount", "cost"))
+        invoke(lib, error=name + "." + field + " changed")
+    # Publishing the previously hidden name must keep the worker's existing promise.
+    body.write_text(source)
+    (lib / "lib.vive").write_text("pub import costs (Price, Row, price)\n")
+    invoke(lib)
+    body.write_text(source.replace("amount", "cost"))
+    invoke(lib, error="price.referencedTypes changed")
+
+
 def template_promises(work):
     source = """codes Tax = Local=7 Other=9
 fragment Taxed(place dst, static rate, n:word=rate)
@@ -2067,4 +2096,4 @@ if __name__ == "__main__":
         forwarded_role, forwarded_scalar, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, positional_loans,
-        export_promises, exposed_frame, review_shapes, nominal_promises, template_promises)
+        export_promises, exposed_frame, review_shapes, nominal_promises, referenced_promises, template_promises)

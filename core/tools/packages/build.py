@@ -28,6 +28,7 @@ from .manifest import SDK_ROOT, lock, manifest_path, selected_member, public_nam
 from .regions import Regions
 
 CORE = SDK_ROOT
+LINKED_TYPE = re.compile(r"#`mixed_\w+")
 
 
 @dataclass
@@ -138,13 +139,12 @@ def frame_annotations(frame):
 
 def hidden_type_names(packages, images, request):
     """Find defining labels for linked types with no published spelling."""
-    linked = re.compile(r"#`mixed_\w+")
     wanted = {n for _, rows in request["headers"] for d in rows
-              for ty in frame_annotations(d["procedure"]["frame"]) if ty and "#" in ty for n in linked.findall(ty)}
+              for ty in frame_annotations(d["procedure"]["frame"]) if ty and "#" in ty for n in LINKED_TYPE.findall(ty)}
     wanted.update(key for bindings, _ in request["headers"] for _, key in bindings)
     for _, family in request["templates"]:
         if signature := family.get("signature"):
-            wanted.update(linked.findall(json.dumps(signature)))
+            wanted.update(LINKED_TYPE.findall(json.dumps(signature)))
     for _, scope in request["templateBindings"]:
         wanted.update(scope.get("nominals", {}).values())
     if not wanted:
@@ -189,12 +189,13 @@ def declaration_query(packages, images, entry, *, contract):
         return {s for n, s in public_names(root.identity, logical, field) if entry is None or entry == n}
 
     needed = symbols("core")
-    nominals = symbols("nominals") if contract else set()
+    nominals = contract and bool(symbols("nominals"))
     targets = set()
     templates = symbols("templates")
     request.update(templates=[], templateBindings=[])
     if contract:
         request["units"] = []
+        visible = {s for _, s in public_names(root.identity, logical, "nominals")}
     else:
         request["headers"] = []
         if entry and "#" in entry:
@@ -223,8 +224,6 @@ def declaration_query(packages, images, entry, *, contract):
                 request["templates"].extend(image.get("templates", ()))
                 request["templateBindings"].extend(image.get("templateBindings", ()))
                 continue
-            if nominals:
-                unit["records"] = image["records"]
         if templates:
             # Keep every definition of a selected key in this image. The
             # compiler applies the same collision rule on import and query.
@@ -261,6 +260,12 @@ def declaration_query(packages, images, entry, *, contract):
                         if d["childWindows"] or d["name"] in adapters:
                             selected.append(m)
             unit.update(members=selected, slices=slices)
+            if names and not nominals:
+                declarations = [m["signature"] for m in selected] + [s["source"] for s in slices]
+                slots = [a["ty"] for d in declarations for a in d["args"]]
+                nominals = any(n not in visible for n in LINKED_TYPE.findall(json.dumps(slots)))
+            if nominals:
+                unit["records"] = image["records"]
         for file in image["headers"]:
             rows = [d for d in file["declarations"]
                     if (declaration_name(d["procedure"]["name"]) in names if d["procedure"] else nominals)]

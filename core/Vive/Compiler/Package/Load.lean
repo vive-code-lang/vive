@@ -89,7 +89,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
     let interfaces := prepared.scope.modules.toList.map Prod.snd
     let forms := prepared.templates ++ r.templateImports.getD []
     let bindings := linkedTemplates prepared.templateBindings result.image.templateMembers ++ r.templateBindings.getD []
-    let (published,shapes) := Promises.published r.identity interfaces units forms bindings
+    let (published,shapes) := Promises.published r.identity interfaces units forms bindings (some expected)
     IO.ofExcept ((Promises.check published expected shapes).mapError fun err => s!"{path}: {err}")
   return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none,localFiles⟩
 

@@ -102,7 +102,7 @@ theorem checkNeeds : Promises.checkNeeds old cur msg = .ok () ↔ Relaxes old cu
     rfl
 
 def Preserves (key : String) (old cur : Json) : Prop := match key with
-  | "frame" | "type" | "template" | "signature" => Frame.Agree cur old
+  | "frame" | "type" | "template" | "signature" | "referencedTypes" => Frame.Agree cur old
   | "requires" => Relaxes old cur
   | "ownerReads" => OwnerRows old cur
   | "ensures" | "readOnly" => Subset old cur
