@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Catalog.Ordered.Tickets
+import ViveProofs.Libraries.Authored.Catalog.Ordered.Shared
 import ViveProofs.Libraries.BTree.Mutable.Cursor.Header
 
 namespace ViveProofs.Libraries.Authored.Catalog.Ordered
@@ -35,6 +35,8 @@ structure Change (plan : StructuralKeys.Plan) extends Visit plan where
   value : Value
 
 abbrev Source : Method → StructuralKeys.Plan → Type
+  | .start _ => TreeAt
+  | .seek _ => Ordered.Shared.Single
   | .next | .close => Walk
   | .key => Visit
   | .keyWord => WordKey
@@ -42,6 +44,14 @@ abbrev Source : Method → StructuralKeys.Plan → Type
   | .put => Change
 
 def model : (op : Method) → Keyed.Model (Source op)
+  | .start b => fun _ x =>
+      let r := Range.dir b
+      x.toBudget.spec (Start.args x.v r none)
+        (openPost (Start.args x.v r) x.v r (Traversal.first r 0 x.v.n) x.policy x.z x.mem)
+  | .seek b => fun _ x =>
+      let e := x.bound.query b
+      x.toBudget.spec (Seek.args e none) fun ok vals mem =>
+        ∃ i, e.Cut i ∧ openPost (Seek.args e) x.v e.reverse i x.policy x.z x.mem ok vals mem
   | .next => fun _ x => x.toBudget.spec (Next.args x.v x.dir x.path none)
       (stepPost Next.args x.v x.dir x.path x.cut x.mem)
   | .key => fun _ x => x.toBudget.exact_ #[ref x.item,none] true #[ref x.item,ref (x.v.key x.rank)] x.mem
@@ -55,6 +65,13 @@ def model : (op : Method) → Keyed.Model (Source op)
 
 theorem applies (op : Method) (impl : op.Impl p q key) (x : Source op key) : (model op key x).run p q := by
   cases op with
+  | start b => exact Start.worker impl x.tree
+  | seek b =>
+    let e := x.bound.query b
+    have g : Seek.Layout p q x.v.projection (Range.dir b) := by rw [x.order];exact impl
+    obtain ⟨i,pos⟩ := e.exists_cut
+    obtain ⟨n,ok,vals,m,ran,proof⟩ := Seek.worker (pol:=x.policy) (m:=x.mem) e g pos x.tree
+    exact ⟨n,ok,vals,m,ran,i,pos,proof⟩
   | next => exact Next.worker impl x.ready
   | key => exact x.toBudget.proved (Key.worker impl x.v x.dir x.path x.rank)
   | keyWord => exact x.toBudget.proved (KeyWord.worker impl x.v x.dir x.path x.key)
@@ -69,6 +86,11 @@ def info (op : Method) : Description :=
   let visit := "A visit holding the original key, its vacant slot and the advanced cursor"
   let claim := "BTree.Mutable.Cursor."
   match op with
+  | .start _ => ⟨claim ++ "Start.worker",domain,"Opens the cursor at the selected endpoint",
+      "Path allocation is refused and returns the map","Preserves the map with an exact allocation receipt"⟩
+  | .seek _ => ⟨claim ++ "Seek.worker",domain ++ " and a valid key bound",
+      "Opens the cursor at the exact directional cut","Path allocation is refused and returns the map",
+      "Preserves the query and map with an exact allocation receipt"⟩
   | .next => ⟨claim ++ "Next.worker",cursor,"Transfers the next value and returns a visit with its key and slot",
       "Exhaustion returns the original cursor","Preserves memory and the path allocation"⟩
   | .key => ⟨claim ++ "Key.worker",visit,"Borrows the original key","Always returns",keep⟩
