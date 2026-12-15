@@ -19,6 +19,21 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core Core.Reference
 open Frame.Order (Actual Reached Projected)
 
+/-- Establish the same lexical origin for a worker's projected member
+    at the end of argument preparation, before the joint grant. -/
+def WorkerProjection.Valid (x : WorkerProjection) (p : Frame.Order.Program) (q : CheckedProc) :=
+  ∃ stop slot, Capture.lookup p.script x.input.ready = .ok stop ∧
+    Capture.operand p.script x.input.actual = .ok (.reg slot) ∧
+    Nonempty (Grants.Opened x.scope x.term x.input p q stop slot {})
+
+private def WorkerProjection.verify (x : WorkerProjection) (sites : Frame.Order.Positions p q) :
+    Result (PLift (x.Valid p q)) := do
+  let ⟨stop,ready⟩ ← (Capture.lookup p.script x.input.ready).attach
+  let ⟨.reg slot,loc⟩ ← (Capture.operand p.script x.input.actual).attach
+    | throw "missing projected worker input"
+  let opening ← Grants.opened x.scope x.term x.input sites stop slot {}
+  return ⟨stop,slot,ready,loc,⟨opening⟩⟩
+
 def ReturnSite.Verified (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc) : Prop :=
   ∀ row, site.tuple? = some row → row.result.Verified s q
 
@@ -109,6 +124,7 @@ structure Properties (b : Body src ctx g q) : Prop where
   loans : ∀ p, readProgram src q.decl.origin = .ok p → LoanOrder.Valid b.script p.calls.toList
   lookup : ∀ p, readProgram src q.decl.origin = .ok p → ∀ x ∈ p.lookups.toList, x.Valid (Frame.Expansion.source b) q
   projected : ∀ p, readProgram src q.decl.origin = .ok p → ∀ x ∈ p.views.toList, x.Valid (Frame.Expansion.source b) q
+  workerProjections : ∀ p, readProgram src q.decl.origin = .ok p → ∀ x ∈ p.workerProjections.toList, x.Valid (Frame.Expansion.source b) q
   residents : ∀ p, readProgram src q.decl.origin = .ok p → ∀ x ∈ p.residentReads.toList, x.Valid (Frame.Expansion.source b) q
   enclosing : ∀ p, readProgram src q.decl.origin = .ok p → Indexed.Parents.CheckedInputs p (Frame.Expansion.source b) q
   editor : ∀ p, readProgram src q.decl.origin = .ok p → Indexed.Edits.Workers.Recognized g q p.origin
@@ -164,6 +180,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let loans ← LoanOrder.check body.script plan.calls.toList
     let lookup ← Indexed.Cells.all sites plan.lookups.toList
     let projected ← Indexed.Views.all sites plan.views.toList
+    let workerProjections ← Certification.all (fun x => x.verify positions) plan.workerProjections.toList
     let residents ← Indexed.Residents.all sites plan.residentReads.toList
     let enclosing ← Indexed.Parents.all plan sites
     let editor ← Indexed.Edits.Workers.certify g q plan.origin
@@ -185,6 +202,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
         loans := selected loans.down
         lookup := selected lookup.down
         projected := selected projected.down
+        workerProjections := selected workerProjections.down
         residents := selected residents.down
         enclosing := selected enclosing.down
         editor := selected editor.down

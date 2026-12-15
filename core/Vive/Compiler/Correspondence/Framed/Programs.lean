@@ -51,6 +51,12 @@ structure CommandRows extends Surface.Frame.OperandSpans where
 def CommandRows.append (p part : CommandRows) : CommandRows :=
   ⟨p.toOperandSpans.appendAt part.toOperandSpans p.commands.size, p.commands ++ part.commands⟩
 
+/-- A job can reuse an earlier opening while preparing its own cut. -/
+structure WorkerProjection where
+  scope : PlaceScope
+  term : Surface.Expr
+  input : NamedInput
+
 structure Program extends CommandRows where
   origin : FrameOrigin := .authored
   scopePath : List Nat := []
@@ -61,6 +67,7 @@ structure Program extends CommandRows where
   exits : Array ReturnSite := #[]
   calls : Array InvocationPlan := #[]
   views : Array Indexed.Views.Query := #[]
+  workerProjections : Array WorkerProjection := #[]
   fieldReads : Array Indexed.Fields.Query := #[]
   residentReads : Array Indexed.Residents.Query := #[]
   lookups : Array Indexed.Cells.Query := #[]

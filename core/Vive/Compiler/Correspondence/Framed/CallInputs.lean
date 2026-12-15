@@ -365,17 +365,21 @@ private def parameter (scope : PlaceScope)
   let e := match arg.term with
     | .unary {text := "edit", ..} e => e
     | e => e
-  let issued (where_ : String) (request : Grant) (state : Windows.Saved) := do
+  let issued (where_ : String) (request : Grant) (state : Windows.Saved) (projected := false) := do
     let producer? := latest.bind fun call =>
       let origin := scope.path? ((arg.window?.map (·.parent)).getD e)
       call.resultPlace? ((origin.map Prod.fst).getD where_)
     let ready ← checkpoint arg.term.site
-    return (NamedInput.mk f.name where_ none first ready (some {request with producer?,windowRoot?}),state,false)
+    let input := NamedInput.mk f.name where_ none first ready (some {request with producer?,windowRoot?})
+    if worker && projected then
+      modify fun s => {s with program.workerProjections := s.program.workerProjections.push ⟨scope,arg.term,input⟩}
+    return (input,state,false)
   if let some w := arg.window? then
     let edit := arg.term matches .unary {text := "edit", ..} _
     let mut saved := if mayWrite w.parent then {saved with slots := {}} else saved
     let mut w := w
     let mut projection? := none
+    let mut projected := false
     let array? ← arrayField? w.parent
     let typed? ← if array?.isSome then pure none else byteProjection? w.parent
     if array?.isSome || typed?.isSome then
@@ -385,6 +389,7 @@ private def parameter (scope : PlaceScope)
           let field? ← typed?.bindM fun pair => arrayField? pair.1
           pure (field? <|> array?)
         else pure array?
+      projected := array?.isSome
       let writable := edit || field?.isSome
       let view ← if let some prior := field?.bind (·.view?) then do
         projection? := some prior.opening
@@ -398,7 +403,7 @@ private def parameter (scope : PlaceScope)
           pure v
         else p.lend e.site w.indexReads elem writable dst? f.type
       else w.acquire (if writable then some arg.term.site else none)
-      if typed?.isNone && w.entire then return ← issued view {indices := [],projection?} saved
+      if typed?.isNone && w.entire then return ← issued view {indices := [],projection?} saved projected
       w := w.fromSlot view
     w ← if let some (.window _ site lo count) := selected then
       let whole := {w with start := lo,readStart := pure "0",count}
@@ -410,7 +415,7 @@ private def parameter (scope : PlaceScope)
     let child := (scope.inputViews ctx).child
     let endpoint := f.type.any child && w.count.windowEnd?.isSome && c.inputs[1]?.any (fun x => x.type.any child)
     let (root,grant,next) ← w.evaluate later saved (endpoint := endpoint)
-    return ← issued root {grant with projection?} next
+    return ← issued root {grant with projection?} next projected
   let slots ← InputEdits.survivingCuts scope.names.place (editedOperands none) arg.term saved.slots
   let next := {saved with slots}
   if let some place := addressWindow? e then

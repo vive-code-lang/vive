@@ -291,6 +291,10 @@ and each named or literal subscript, including saved copies and exact
 conversions to word. Given a visit at the next use, `Assignment.observed`
 recovers a successful assignment whose value is still there. Computed
 subscripts rely on the ordinary expression reading.
+For a joined or scoped worker,
+[`WorkerProjection.Valid`](../Vive/Compiler/Correspondence/Framed/Publications.lean)
+checks the same origin when the caller finishes preparing an indexed
+array window. This witness ends before the workers receive their loans.
 For a direct invocation followed through admission,
 [`Route.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Route.lean)
 traces each allocated window to that source operand. The worker's

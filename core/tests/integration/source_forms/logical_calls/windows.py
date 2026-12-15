@@ -859,6 +859,22 @@ pub fn caller(edit books:mutview<Book>, i a b:word):word
         assert data[16:24] == [41, 41, 41, 0, 12, 0, 12, 0] and rows[3] == 3
         self.check_framed("sourceProgram")
 
+    def test_joined_windows_keep_distinct_stores(self):
+        fn = self.export("""pub record Row repr C data:u8[4] derive copy forget
+fn paint(edit part:mutbytes, tag:word):word
+  part[0] = tag
+  return part.len
+pub fn caller(edit a b:mutview<Row>, i j cut:word):word !{spawn}
+  on fail return 99
+  invoke parallel paint(edit a[i].data[..cut],42,n) | paint(edit b[j].data[cut..],17,m)?
+  return n +% m
+""", [BYTE, c.c_size_t, BYTE, c.c_size_t, WORD, WORD, WORD])
+        left, right = (c.c_uint8 * 8)(), (c.c_uint8 * 8)()
+        assert observe(fn, left, 2, right, 2, 1, 0, 2)[0] == 4
+        assert left[4] == 42 and right[2] == 17 and left[6] == 0
+        assert observe(fn, left, 2, right, 2, 0, 2, 2)[0] == 99 and left[0] == 0
+        self.check_framed("sourceProgram", "workerSeparation")
+
     def test_nested_grants_follow_distinct_arrays_and_typed_subscripts(self):
         fn = self.export("""pub record Block repr C data:u8[8] derive copy forget
 pub record Row repr C left:Block[2] right:Block[2] derive copy forget
