@@ -517,7 +517,11 @@ The default for `Cell` also names an indexed column. In `last`,
 `field[field - 1]` reads `Book::len[Book::*.len - 1]` and returns 5.
 In `select_len`, `field` still reads `Book.len` from the record.
 
-In the same example,
+In the same example, both calls to `Item` omit `field=Book.len`.
+The first reads element 1 of the record’s array, which is 9. The
+second reads the column at row 1, which is 5. Both add the size
+of `u8[Book::*.len]`, giving 11 and 7.
+
 `Measure` forwards a default to `Use`. Both callers get the width 2.
 The value is 7 where a local `Book` supplies the field and 2 where
 the name selects the catalog.

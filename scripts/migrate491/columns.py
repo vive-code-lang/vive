@@ -896,35 +896,56 @@ def _dimension_reads(src):
                 yield row[i+1].start
 
 
+def _indexes(src, reads):
+    owners = src.column_owners
+    indexes = defaultdict(set)
+    for pos, (site, (worker, byte)) in src.trace("selected_columns"):
+        # An imported template's default can refer to its caller's catalog.
+        scope = owners if (worker, byte) in owners else src.files[Path(site[0])].column_owners
+        if owner := scope.get((worker, byte)):
+            # A.B_x and A_B.x share a flat key. A byte view already selected its family.
+            roots = {name for at, name in reads.get(pos, ())
+                     if at == site and worker.startswith(name + "_")}
+            for root in roots or {owner}:
+                group = root if byte else owner
+                suffix = "" if byte else _number(src, worker, owner)
+                indexes[pos].add(_Index(site, worker, root, group, owner, suffix))
+    return indexes
+
+
 class _Selectors:
     def __init__(self, src):
-        src.column_owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
         self.counts = set(_dimension_reads(src))
         self.operations = {p for p, (_, name) in src.trace("selected_syntax_read") if name.endswith(".len")}
-        self.indexed = {p for p, _ in src.trace("selected_columns")}
         self.reads, self.places = defaultdict(set), defaultdict(set)
         for pos, data in src.trace("selected_catalog_read"):
             self.reads[pos].add(data)
         for pos, data in src.trace("selected_member_shadows"):
             self.places[pos].add(data)
+        self.indexed = _indexes(src, self.reads)
 
     def role(self, pos, site=None):
         # An indexed argument keeps its column spelling. Otherwise a field
         # keeps its local spelling. The worker site resolves any shadow.
         if site and pos in self.operations:
             return "opcode"
+        if site and any(at == site for at, _ in self.places.get(pos, ())):
+            return "field"
         if pos in self.indexed:
             return "column"
-        if pos in self.places and (not site or any(at == site for at, _ in self.places[pos])):
+        if not site and pos in self.places:
             return "field"
         if pos in self.reads or pos in self.counts:
             return "count"
 
 
-def selector_sites(sources, arguments):
+def selector_sites(sources, arguments, renames):
     """Keep one spelling at the call and pass distinct inputs to its other reads."""
     from .templates import NAME, expand_name
 
+    for src in sources.values():
+        src.column_renames = renames
+        src.column_owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
     selected = {s: _Selectors(s) for s in sources.values()}
     calls = defaultdict(set)
     split, shared = set(), set()
@@ -941,7 +962,9 @@ def selector_sites(sources, arguments):
             continue
         calls[body, pos].add(site)
         arg = src.offset(row, at)
-        if not (m := _REFERENCE.match(src.text, arg)) or m[3] != "len":
+        if not (m := _REFERENCE.match(src.text, arg)):
+            continue
+        if m[3] != "len" and (want != "field" or arg not in supplied.indexed):
             continue
         role = supplied.role(arg)
         if role and role != want:
@@ -956,9 +979,11 @@ def selector_sites(sources, arguments):
         sites = []
         for file, line in sorted(calls[body, pos]):
             _, value = expand_name(term[0], body.origins[file][line - 1][4])
-            if value.endswith(".len") and used.role(pos, (file, line)) == "count":
+            kind = used.role(pos, (file, line))
+            if kind == "count" and value.endswith(".len"):
                 value = value[:-4] + "::*.len"
-            sites.append((body, (file, line), (), value))
+            choices = {r.spelling(r.owner) for r in used.indexed[pos] if r.site == (file, line)} if kind == "column" else set()
+            sites.extend((body, (file, line), (), v) for v in sorted(choices or {value}))
         body.bound_names[term.span()] = [(role, sites)]
     for src, arg in shared:
         supplied = selected[src]
@@ -970,25 +995,12 @@ def selector_sites(sources, arguments):
     return selected
 
 
-def rewrite(src, sites, renames, selected):
+def rewrite(src, sites, selected):
     extra, reads = selected.counts, selected.reads
     _schemas(src, sites)
-    src.column_renames = renames
-    owners = src.column_owners
-    indexes = defaultdict(set)
+    owners, indexes = src.column_owners, selected.indexed
     used = set(src.bindings["used"])
-    for pos, (site, (worker, byte)) in src.trace("selected_columns"):
-        # An imported template's default can refer to its caller's catalog.
-        scope = owners if (worker, byte) in owners else src.files[Path(site[0])].column_owners
-        if owner := scope.get((worker, byte)):
-            # A.B_x and A_B.x share a flat key. A byte view already selected its family.
-            roots = {name for at, name in reads.get(pos, ())
-                     if at == site and worker.startswith(name + "_")}
-            for root in roots or {owner}:
-                group = root if byte else owner
-                suffix = "" if byte else _number(src, worker, owner)
-                indexes[pos].add(_Index(site, worker, root, group, owner, suffix))
-                used.add(group)
+    used.update(r.owner for group in indexes.values() for r in group)
 
     # A fixed dimension reads the owner. An opcode reads the full name, e.g. bytes.len.
     extra.update(src.offset(*at) for at, _ in src.trace("selector_reads"))

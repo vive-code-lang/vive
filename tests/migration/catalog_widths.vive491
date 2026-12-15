@@ -14,6 +14,11 @@ family Cell(field=Book.len)
   fn last():word => word(field[field - 1])
   fn select_len(Book:Local):word => field
 instantiate Cell()
+record Items len:u8[2] derive copy forget
+family Item(name, place, field=Book.len)
+  fn {name}({place}:Items):word => word(field[1]) +% sizeof<u8[field]>()
+instantiate Item(local_cell, Book)
+instantiate Item(column_cell, Other)
 fragment Measure(out, width=Book.len)
   expand Use(out, width)
 fragment Use(out, width)
@@ -42,6 +47,8 @@ fn main():word
   guard local_width()? == 27, declared_width()? == 22
   Book := Local(1, [4,5])
   guard last()? == 5, select_len(Book)? == 1
+  items := Items([3,9])
+  guard local_cell(items)? == 11, column_cell(items)? == 7
   xs:word[Book.len] := [7,19]
   guard size(xs)? == 2 *% sizeof<array<u8,Book.len>>()
   return sizeof<Pair>() +% select(Book, xs)? +% First_read(Book)? +% Next_read(Book)?
