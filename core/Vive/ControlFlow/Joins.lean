@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.ControlFlow.Forest
+import Std.Data.HashMap
 
 namespace Vive.ControlFlow
 
@@ -11,7 +11,7 @@ private structure Link where
 
 /-- With one extra pointer per block, merge equal jumps under the new
     edge. Each depth has a fixed jump length of the form 2^k − 1. -/
-private def Link.below (tree : Array Link) (parent : Nat) : Link :=
+private def Link.below (tree : Std.HashMap Nat Link) (parent : Nat) : Link :=
   let p := tree[parent]!
   let j := tree[p.jump]!
   let jump := if p.depth - j.depth == j.depth - tree[j.jump]!.depth then j.jump else parent
@@ -19,7 +19,7 @@ private def Link.below (tree : Array Link) (parent : Nat) : Link :=
 
 /-- At equal depth, different jump targets lie strictly below the nearest
     common ancestor. If the targets coincide, take just the parent edge. -/
-private def Link.common (tree : Array Link) (left right : Nat) : Nat := Id.run do
+private def Link.common (tree : Std.HashMap Nat Link) (left right : Nat) : Nat := Id.run do
   let mut a := left
   let mut b := right
   while a != b do
@@ -37,22 +37,35 @@ private def Link.common (tree : Array Link) (left right : Nat) : Nat := Id.run d
       b := y.jump
   return a
 
-/-- In finish order, the immediate postdominator is the nearest common
-    ancestor of the successors. If one is unfinished the projection has
-    a cycle. Unreachable sites and terminal blocks use the synthetic exit. -/
-def acyclicJoins? (edges : Array (List Nat)) (root : Nat) : Option (Array Nat) := do
-  let order ← Forest.order? edges root
-  let exit := edges.size
-  let mut tree := Array.replicate (exit+1) (⟨exit,exit,0⟩ : Link)
-  for pc in order.reverse do
-    let mut parent := exit
-    if let dst :: more := edges[pc]! then
-      guard (tree[dst]!.depth != 0)
-      parent := dst
-      for other in more do
-        guard (tree[other]!.depth != 0)
-        parent := Link.common tree parent other
-    tree := tree.set! pc (Link.below tree parent)
-  return tree.pop.map (·.parent)
+private inductive Visit where
+  | enter (pc : Nat)
+  | finish (site : Nat) (edges : List Nat)
+
+/-- Compute immediate postdominators in one depth-first walk. A site
+    at depth zero is still on the path. The synthetic exit at `stop`
+    is also the default for sites outside the projection. -/
+def acyclicJoins? (stop first budget : Nat) (next : Nat → List Nat) : Option (Nat → Nat) := do
+  let exit : Link := ⟨stop,stop,0⟩
+  let mut tree := ({} : Std.HashMap Nat Link).insert stop exit
+  let mut stack := [Visit.enter first]
+  repeat
+    let visit :: rest := stack | break
+    stack := rest
+    match visit with
+    | .enter pc =>
+      let (old,updated) := tree.getThenInsertIfNew? pc exit
+      tree := updated
+      if let some link := old then
+        guard (link.depth != 0)
+      else
+        guard (pc < stop && tree.size ≤ budget+1)
+        let edges := next pc
+        stack := edges.foldl (fun s q => .enter q :: s) (.finish pc edges :: rest)
+    | .finish pc edges =>
+      let parent := match edges with
+        | [] => stop
+        | dst :: more => more.foldl (Link.common tree) dst
+      tree := tree.insert pc (Link.below tree parent)
+  return fun pc => (tree.getD pc exit).parent
 
 end Vive.ControlFlow

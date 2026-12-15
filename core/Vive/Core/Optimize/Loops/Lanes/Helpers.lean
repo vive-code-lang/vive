@@ -25,25 +25,9 @@ abbrev Joins := Thunk (Option (Nat → Nat))
 
 /-- Project the part of the graph needed by the first unresolved branch. -/
 private def joinsFrom? (p : CheckedProc) (first budget : Nat) (continues : Nat → Bool) :
-    Option (Nat → Nat) := do
-  let mut pcs := #[first]
-  let mut ids := ({} : Std.HashMap Nat Nat).insert first 0
-  let mut edges := #[]
-  while edges.size < pcs.size do
-    guard (pcs.size ≤ budget)
-    let pc := pcs[edges.size]!
-    let mut next := []
-    if continues pc then
-      for dst in successors p p.code[pc]! do
-        let (known,updated) := ids.getThenInsertIfNew? dst pcs.size
-        ids := updated
-        let i := known.getD pcs.size
-        if known.isNone then pcs := pcs.push dst
-        next := i :: next
-    edges := edges.push next.reverse
-  let post ← ControlFlow.acyclicJoins? edges 0
-  let stop := p.code.size
-  return fun pc => pcs[post[ids[pc]!]!]?.getD stop
+    Option (Nat → Nat) :=
+  ControlFlow.acyclicJoins? p.code.size first budget (fun pc =>
+    if continues pc then successors p p.code[pc]! else [])
 
 /-- A lap stops at its header and exits. -/
 def lapJoins? (p : CheckedProc) (inside : Nat → Bool) (head first : Nat) :

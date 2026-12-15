@@ -166,7 +166,8 @@ arm can replay it with the same inputs. Both walkers record tests
 with the operands they already resolved.
 
 When an unresolved branch needs a join, [the search](../Vive/ControlFlow/Joins.lean)
-visits successors first. Their nearest common ancestor in the
+records only reached instructions and counts each one once against the
+visit budget. It finishes successors first. Their nearest common ancestor in the
 postdominator tree is the first block all projected paths must reach.
 A reachable cycle prevents this match. Paths with separate returns meet
 at a synthetic exit. [Byte folds](../Vive/Core/Optimize/LinearByteFold/Transition.lean)

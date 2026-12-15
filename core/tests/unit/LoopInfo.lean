@@ -57,11 +57,17 @@ private def dag := discover <| CheckedProc.ofCode default
   #[.jump 3, .ret true, .jump 2, .jump 1]
 #guard dag.regions.isEmpty && dag.irreducible.isEmpty
 
--- Both paths join at 7 before the common tail. Block 9 is unreachable.
-#guard Vive.ControlFlow.acyclicJoins? #[[4,5],[6],[3],[7],[1],[2],[7],[8],[],[9]] 0 ==
-  some #[7,6,3,7,1,2,7,8,10,10]
-#guard Vive.ControlFlow.acyclicJoins? #[[0],[2,3],[],[4],[]] 1 == some #[5,5,5,4,5]
-#guard (Vive.ControlFlow.acyclicJoins? #[[1],[2,0],[]] 0).isNone
+private def joins? (edges : Array (List Nat)) (root budget : Nat) := do
+  let join ← Vive.ControlFlow.acyclicJoins? edges.size root budget (edges[·]!)
+  return (Array.range edges.size).map join
+
+-- The two paths meet at 7. Their shared tail counts once against the
+-- budget, and the unreachable cycle at 9 contributes nothing.
+private def diamond := #[[4,5],[6],[3],[7],[1],[2],[7],[8],[],[9]]
+#guard joins? diamond 0 9 == some #[7,6,3,7,1,2,7,8,10,10]
+#guard (joins? diamond 0 8).isNone
+#guard joins? #[[0],[2,3],[],[4],[]] 1 4 == some #[5,5,5,4,5]
+#guard (joins? #[[1],[2,0],[]] 0 3).isNone
 
 private def refusedCall : Bool := Id.run do
   let args : List Slot := [{name := "data", ty := .bytes, live := true},

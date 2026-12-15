@@ -84,7 +84,7 @@ private structure Context (p : CheckedProc) where
   table : SlotTable p
   region : Loops.Region
   view : Nat
-  joins : Array Nat
+  joins : Nat → Nat
 
 private structure Work where
   fuel : Nat
@@ -118,7 +118,7 @@ private partial def walk (c : Context p) (pc stop : Nat) (s : Frame) : Walk Fram
       if pred == Formula.one then next yes s else if pred == 0 then next no s
       else
         if yes == no then return ← next yes s
-        let join ← lift? c.joins[pc]?
+        let join := c.joins pc
         guard (c.region.contains join && pc != join)
         let a ← walk c yes join s
         let b ← walk c no join s
@@ -141,12 +141,9 @@ private partial def walk (c : Context p) (pc stop : Nat) (s : Frame) : Walk Fram
 /-- Build a one-iteration projection for reconverging diamonds. Dropping
     outgoing edges here only proposes joins: execution must still prove that
     each actual path reaches its proposed join using admissible operations. -/
-private def joins? (p : CheckedProc) (inner : Loops.Region) := do
-  let mut edges := Array.replicate p.code.size []
-  for pc in inner.members do
-    let successors := Instr.successors p.code[pc]!
-    edges := edges.set! pc (successors.filter fun dst => dst != inner.header && inner.contains dst)
-  ControlFlow.acyclicJoins? edges inner.header
+private def joins? (p : CheckedProc) (inner : Loops.Region) :=
+  ControlFlow.acyclicJoins? p.code.size inner.header p.code.size (fun pc =>
+    (Instr.successors p.code[pc]!).filter fun dst => dst != inner.header && inner.contains dst)
 
 private def writes? (table : SlotTable p) (region : Loops.Region) (effects : EffectPlan) : Option (BitMask × Nat) := do
   let mut written : BitMask := 0
