@@ -49,8 +49,14 @@ static for name K Size in [byte_result u8 u16, half_result u16 word]
     expand Forward tag saved out
     return out
 record Tagged<T> tag:Mark<T> value:T derive copy forget
+record Measure<I> small large:Mark<I> value:I derive copy forget
+fn loan<T>(x:&T):&T@x => &x
 record Raw tag:u8 value:u8 derive copy forget
 pub fn main():word
+  small:Mark<f32> := 1
+  large:Mark<f64> := 1
+  measured := Measure(loan(small)?,large,16777217.0).value
+  guard measured.bits == 4715268810125344768
   tag:Mark<u8> := 255
   half:Mark<u16> := 1
   chosen := right(tag,half)?

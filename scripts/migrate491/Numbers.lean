@@ -349,7 +349,9 @@ def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
     inferredField hint e field
     if field.contains '<' then
       if let .ok actual _ := hint e ctx then
-        if field != actual && ctx.calls.storageType? field == ctx.calls.storageType? actual then
+        let read := ctx.shapes.integerRead ctx.calls.storageType? (some actual) (some field)
+        if field != actual && (ctx.calls.storageType? field == ctx.calls.storageType? actual ||
+            (read.referent?.isSome && read.fit matches .identity)) then
           pin := true
   if let .ok (_,args) := Core.typeApplication result.1 then specialization t args pin
 
