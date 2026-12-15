@@ -113,52 +113,62 @@ def ComputedSize (codes : Frame.Codes) (ts out : Array Token) (size : String) :=
     Phrase 1 {path := "",tokens := out.push {ts.back! with text := "<eof>"}} e c ∧
     (token c).text = "<eof>" ∧ CodeScope.Constant (Frame.Dimension.length? codes) e n ∧ size = toString n
 
-theorem computed_size_iff : Frame.Dimension.evaluate codes ts = some (out,size) ↔
+theorem computed_size_iff : Frame.Dimension.evaluate codes ts = .ok (out,size) ↔
     ComputedSize codes ts out size := by
   constructor
   · intro hit
-    obtain ⟨ws,words,m⟩ := Option.bind_eq_some.mp hit
-    obtain ⟨⟨e,t⟩,read,q⟩ := Option.bind_eq_some.mp m
-    obtain ⟨n,eval,answer⟩ := Option.bind_eq_some.mp q
-    cases Option.some.inj answer
+    unfold Frame.Dimension.evaluate at hit
+    obtain ⟨ws,words,m⟩ := except_bind_ok_iff.mp hit
+    split at m <;> try contradiction
+    rename_i e t read
+    split at m <;> try contradiction
+    rename_i n eval
+    cases Except.ok.inj m
+    have ref : Words codes "" ts out := by
+      rw [← bound_words]
+      cases h : codes.bindReferences ts (some (unsignedCell codes)) <;> simp_all [Except.mapError,Except.toOption]
     rw [toOption_ok,finish_iff] at read
     change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _ at read
     simp [and_assoc,exists_and_left] at read
     obtain ⟨_,c,parsed,close,rfl,rfl⟩ := read
-    exact ⟨bound_words.mp words,_,_,_,phrase_iff.mp parsed,close,CodeScope.computed_iff.mp eval,rfl⟩
+    exact ⟨ref,_,_,_,phrase_iff.mp parsed,close,CodeScope.computed_iff.mp eval,rfl⟩
   · rintro ⟨words,e,c,n,parsed,close,eval,rfl⟩
-    refine Option.bind_eq_some.mpr ⟨out,bound_words.mpr words,?_⟩
-    refine Option.bind_eq_some.mpr ⟨(e,advance c),?_,?_⟩
-    · rw [toOption_ok,finish_iff]
+    have read : Frame.Dimension.phrase ts out = some (e,advance c) := by
+      rw [toOption_ok,finish_iff]
       change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _
       simp [and_assoc,exists_and_left]
       exact ⟨_,c,phrase_iff.mpr parsed,close,rfl,rfl⟩
-    · exact Option.bind_eq_some.mpr ⟨n,CodeScope.computed_iff.mpr eval,rfl⟩
+    have ref := toOption_ok.mp (bound_words.mpr words)
+    simp [Frame.Dimension.evaluate,ref,read,CodeScope.computed_iff.mpr eval,
+      Except.mapError,Bind.bind,Except.bind,pure,Except.pure]
 
 /-- If no computed count exists, only a whole checked primitive cell
     can supply the size. The stored spelling keeps its original sites. -/
-theorem readCount_iff : Frame.Dimension.readCount codes ts = some (out,size) ↔
+theorem readCount_iff : Frame.Dimension.readCount codes ts = .ok (out,size) ↔
     ComputedSize codes ts out size ∨
     (∀ ws s, ¬ ComputedSize codes ts ws s) ∧ ts = out ∧
       ∃ n, Family.PrimitiveNumber (String.join (ts.toList.map (·.text))) n ∧ toString n = size := by
   simp only [← computed_size_iff, ← Family.primitive_iff]
-  change (Frame.Dimension.evaluate codes ts <|>
-    (Frame.primitiveCell? (String.join (ts.toList.map (·.text)))).map fun n => (ts,toString n)) = _ ↔ _
+  unfold Frame.Dimension.readCount
   cases Frame.Dimension.evaluate codes ts with
-  | some pair => cases pair; simp
-  | none => cases Frame.primitiveCell? (String.join (ts.toList.map (·.text))) <;> simp
+  | ok pair => cases pair; simp
+  | error issue =>
+    simp only [reduceCtorEq,false_or]
+    split <;> rename_i hit <;>
+      change Frame.primitiveCell? (String.join (ts.toList.map (·.text))) = _ at hit <;> simp [hit]
 
 theorem required_size :
-    (Frame.Dimension.required codes ts).toOption = (Frame.Dimension.readCount codes ts).map Prod.snd := by
+    (Frame.Dimension.required codes ts).toOption = (Frame.Dimension.readCount codes ts).toOption.map Prod.snd := by
   unfold Frame.Dimension.required
-  cases Frame.Dimension.readCount codes ts with
-  | none => rfl
-  | some pair => cases pair; rfl
+  cases Frame.Dimension.readCount codes ts <;> rfl
 
-theorem required_code_issue (bad : Frame.Dimension.readCount codes ts = none)
+theorem required_code_issue (bad : (Frame.Dimension.readCount codes ts).toOption = none)
     (failed : codes.bindReferences ts (some (unsignedCell codes)) = .error issue) :
     Frame.Dimension.required codes ts = .error issue := by
-  simp [Frame.Dimension.required,bad,failed,Id.run]
+  have ev : Frame.Dimension.evaluate codes ts = .error (some issue) := by
+    simp [Frame.Dimension.evaluate,failed,Except.mapError,Bind.bind,Except.bind]
+  simp only [Frame.Dimension.required,Frame.Dimension.readCount,ev] at bad ⊢
+  split <;> simp_all [Except.map,Except.toOption]
 
 theorem readAt_iff : Frame.Dimension.readAt path codes ts = .ok n ↔
     ∃ size, Frame.Dimension.required codes ts = .ok size ∧ n = some size := by
@@ -171,8 +181,8 @@ theorem readAt_iff : Frame.Dimension.readAt path codes ts = .ok n ↔
 theorem generated_count {ts probe : Array Token}
     (generated : ts.any (fun t => (codes.definition? t.toSite).isSome)) :
     let site := fun (xs : Array Token) => (xs[0]!.sourceLine,xs[0]!.sourceColumn)
-    Frame.Dimension.bound? (Frame.Dimension.bind codes types ts) probe =
-      if site ts = site probe then (Frame.Dimension.readCount codes ts).map Prod.snd
+    Frame.Dimension.bound? (Frame.Dimension.bind codes known types ts) probe =
+      if site ts = site probe then (Frame.Dimension.readCount codes ts).toOption.map Prod.snd
       else Frame.Dimension.bound? types probe := by
   intro site
   simp only [Frame.Dimension.bind,generated,↓reduceIte,pure,Bind.bind,Id.run,
@@ -186,8 +196,8 @@ theorem generated_count {ts probe : Array Token}
     can record its issue only at its own position. -/
 theorem ordinary_count {ts : Array Token}
     (ordinary : ts.any (fun t => (codes.definition? t.toSite).isSome) = false) :
-    let next := (Frame.Dimension.bind codes types ts).counts
-    next = types.counts ∨ (Frame.Dimension.readCount codes ts = none ∧
+    let next := (Frame.Dimension.bind codes known types ts).counts
+    next = types.counts ∨ ((Frame.Dimension.readCount codes ts).toOption = none ∧
       ∀ p, (next[p]?).map Thunk.get =
         if (ts[0]!.sourceLine,ts[0]!.sourceColumn) = p then
           some (Frame.Dimension.required codes ts) else (types.counts[p]?).map Thunk.get) := by
@@ -195,14 +205,25 @@ theorem ordinary_count {ts : Array Token}
   split
   · exact .inl rfl
   cases r : Frame.Dimension.readCount codes ts with
-  | some pair => cases pair; exact .inl rfl
-  | none =>
+  | ok pair => cases pair; exact .inl rfl
+  | error issue =>
+    dsimp only
+    split
+    · exact .inl rfl
     refine .inr ⟨rfl,?_⟩
     intro p
     simp only [Std.HashMap.getElem?_insert,beq_iff_eq]
     by_cases same : (ts[0]!.sourceLine,ts[0]!.sourceColumn) = p
-    · erw [if_pos same,if_pos same]; rfl
+    · erw [if_pos same,if_pos same]; simp [Frame.Dimension.required,r,Except.map]; rfl
     · erw [if_neg same,if_neg same]
+
+/-- The defining file can diagnose an invalid catalog before a
+    dependent count reports that its known supplier is missing. -/
+theorem unavailable_catalog (ordinary : ts.any (fun t => (codes.definition? t.toSite).isSome) = false)
+    (failed : Frame.Dimension.readCount codes ts = .error issue)
+    (named : known issue.token.text = true) (missing : codes.groupAt? issue.token = none) :
+    Frame.Dimension.bind codes known types ts = types := by
+  simp [Frame.Dimension.bind,ordinary,failed,named,missing]
 
 def NamedValue (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) (v : Frame.StaticWord.Constant) :=
   let ts := punctuated (Frame.selectOperands ts) site

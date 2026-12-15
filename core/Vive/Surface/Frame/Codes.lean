@@ -170,7 +170,9 @@ abbrev ColumnReader := CodeGroup → String → Nat → Except String String
 
 def Codes.expand (codes : Codes) (result : Array Token) (token : Token)
     (name member : String) (read := CodeRead.ordinal) (readCell : Option ColumnReader := none) : SyntaxResult (Array Token) := do
-  let fail {α : Type} (msg : String) : SyntaxResult α := .error ⟨token,msg⟩
+  -- A dotted family can span several tokens. Keep its full name at
+  -- the first token's site when reporting a failed reference.
+  let fail {α : Type} (msg : String) : SyntaxResult α := .error ⟨{token with text := name},msg⟩
   let some group := codes.group? name
     | fail (Codes.unknownFamily name (if member == "[" then none else some member))
   if member == "[" && result.back?.any (·.text == "in") then

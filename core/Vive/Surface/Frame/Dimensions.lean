@@ -64,18 +64,9 @@ def fold (length? : Token → Option Nat) : Expr → Option Int
 def length? (codes : Codes) (t : Token) :=
   (codes.groupAt? t).map (·.members.size)
 
-private abbrev phrase (ts expanded : Array Token) :=
+abbrev phrase (ts expanded : Array Token) :=
   let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
   (Pass.finish run {path := "",tokens := expanded.push {ts.back! with text := "<eof>"}}).toOption
-
-def evaluate (codes : Codes) (ts : Array Token) : Option (Array Token × String) := do
-  let expanded ← (codes.bindReferences ts (some (CodeColumns.unsignedCell codes))).toOption
-  let (e,_) ← phrase ts expanded
-  let n ← fold (length? codes) e
-  return (expanded,toString n)
-
-def readCount (codes : Codes) (ts : Array Token) :=
-  evaluate codes ts <|> (primitiveCell? (countText ts)).map fun n => (ts,toString n)
 
 private def missing? (codes : Codes) : Expr → Option Token
   | .field base f => do
@@ -86,19 +77,26 @@ private def missing? (codes : Codes) : Expr → Option Token
   | .binary _ a b => missing? codes a <|> missing? codes b
   | _ => none
 
-/-- Use the same expression for diagnostics so grouped and qualified
-    catalog names retain the token that supplied them. -/
-def required (codes : Codes) (ts : Array Token) : SyntaxResult String :=
-  match readCount codes ts with
-  | some (_,value) => .ok value
-  | none => .error <| Id.run do
-    let expanded := codes.bindReferences ts (some (CodeColumns.unsignedCell codes))
-    if let .error e := expanded then return e
-    if let some (e,_) := expanded.toOption.bind (phrase ts) then
-      if let some t := missing? codes e then
-        if (codes.definition? t.toSite).isSome then return SyntaxIssue.missing t
-        return ⟨t,s!"unknown catalog '{t.text}' in array count"⟩
-    return ⟨ts[0]!,s!"cannot evaluate array count '{countText ts}' as a fixed integer"⟩
+/-- Report a failed count from the same tokens and expression that
+    supplied the code references, catalog lengths and arithmetic. -/
+def evaluate (codes : Codes) (ts : Array Token) : Except (Option SyntaxIssue) (Array Token × String) := do
+  let out ← (codes.bindReferences ts (some (CodeColumns.unsignedCell codes))).mapError some
+  let some (e,_) := phrase ts out | throw none
+  if let some n := fold (length? codes) e then return (out,toString n)
+  throw <| (missing? codes e).map fun t =>
+    if (codes.definition? t.toSite).isSome then SyntaxIssue.missing t
+    else ⟨t,s!"unknown catalog '{t.text}' in array count"⟩
+
+def readCount (codes : Codes) (ts : Array Token) : SyntaxResult (Array Token × String) :=
+  match evaluate codes ts with
+  | .ok result => .ok result
+  | .error issue =>
+    let text := countText ts
+    match primitiveCell? text with
+    | some n => .ok (ts,toString n)
+    | none => .error (issue.getD ⟨ts[0]!,s!"cannot evaluate array count '{text}' as a fixed integer"⟩)
+
+def required (codes : Codes) (ts : Array Token) := (readCount codes ts).map Prod.snd
 
 def readAt (path : String) (codes : Codes) (ts : Array Token) :=
   (SyntaxResult.inFile path (required codes ts)).map some
@@ -107,15 +105,20 @@ private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColum
 
 /-- A generated count can mix names from the caller and the template.
     Bind it at its own site. Only the file's other counts share a spelling. -/
-def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := Id.run do
-  unless ts.any (fun t => (codes.definition? t.toSite).isSome) do
+def bind (codes : Codes) (known : String → Bool) (types : TypeNames) (ts : Array Token) : TypeNames :=
+  let here := fun value => {types with counts := types.counts.insert (location ts) value}
+  if ts.any (fun t => (codes.definition? t.toSite).isSome) then
+    here (Thunk.mk fun _ => required codes ts)
+  else
     let name := key ts
-    if types.bindings.contains name then return types
-    if let some (expanded,literal) := readCount codes ts then
-      return (types.insert name literal).insert (key expanded) literal
-  -- A bracket can index a value. Report a failed count only at a type site.
-  let value := Thunk.mk fun _ => required codes ts
-  return {types with counts := types.counts.insert (location ts) value}
+    if types.bindings.contains name then types else
+    match readCount codes ts with
+    | .ok (expanded,literal) => (types.insert name literal).insert (key expanded) literal
+    | .error issue =>
+      -- A catalog that failed to expand still owns its name. Let its
+      -- declaration report the cause before any use of its length.
+      if known issue.token.text && (codes.groupAt? issue.token).isNone then types
+      else here (Thunk.pure (.error issue))
 
 def bound? (env : TypeNames) (ts : Array Token) :=
   match env.counts[location ts]? with

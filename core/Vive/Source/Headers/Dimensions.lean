@@ -43,7 +43,7 @@ where
 
 /-- Read complete groups even when a count continues past the last
     opening delimiter. Resume after the lexer's last row. -/
-def dimensions (src : String) (catalog : Thunk Frame.Codes) : Frame.TypeNames :=
+def dimensions (src : String) (catalog : Thunk Frame.Codes) (known : String → Bool) : Frame.TypeNames :=
   scan (countPrefix src) {} {}
 where
   collect (counts : Frame.TypeNames) (r : Row) : Frame.TypeNames × Rows.Extent := Id.run do
@@ -62,7 +62,7 @@ where
         -- whether to use its header counts when it reads that body.
         Frame.RowBinding.typedCounts ts true header
     let next := uses.foldl (fun env c =>
-      if c.isPrefix ts[c.first]! then env else Frame.Dimension.bind catalog.get env (ts.extract c.first c.stop)) counts
+      if c.isPrefix ts[c.first]! then env else Frame.Dimension.bind catalog.get known env (ts.extract c.first c.stop)) counts
     return (next,r.after.extent last)
   scan (stop : Nat) (c : Rows.Cursor) (counts : Frame.TypeNames) : Frame.TypeNames :=
     if _h : c.byte < stop then
