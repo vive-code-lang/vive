@@ -146,7 +146,7 @@ end"
     let (graph,named) ← IO.ofExcept (prepare entry)
     let q ← IO.ofExcept (graph.procedure entry)
     let rows := reader.claims graph named q {}
-    for key in ["sourceContract","sourceOwnership","sourceEvaluation","sourceProgram"] do proved rows key
+    for key in ["sourceContract","sourceOwnership","sourceEvaluation","sourceProgram","sourceSafety"] do proved rows key
   for (entry,edited) in [("lane_read",text.replace "namespace\n  pub fn lane_read" "namespace lane\n  pub fn read"),
       ("read",text.replace "xor x saved mask" "add x saved mask"),(zero,text.replace "n: 7" "n: 9"),
       ("Axis.width",text.replace "width: 1" "width: 2"),

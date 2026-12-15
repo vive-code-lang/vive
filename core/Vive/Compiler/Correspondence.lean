@@ -76,25 +76,27 @@ private def ownership (graph : Checked) (root : String) (checks : ProofReport.En
 
 /-- Transport the whole translation certificate through the available
     concrete execution semantics. A provider's behavior remains a premise. -/
-private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option Value :=
+private def sourceSafety (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) : Option Value :=
   let direct := ["Vive.Compiler.Correspondence.Whole.Certificate.safe"]
   let assumptions := ["The sourceProgram assumptions and initially typed, funded resources"]
   let claims := ["Ordinary source returns meet the checked exit. Both returns and faults conserve resources"]
   let proof := match checks.tree with
-    | some (.ok (.unwind _)) => "Vive.Compiler.Correspondence.Whole.Certificate.unwinds"
-    | _ => "Vive.Compiler.Correspondence.Whole.Certificate.scheduled"
+    | some (.ok (.unwind _)) => "Vive.Compiler.Correspondence.Frame.Ordered.unwinds"
+    | _ => "Vive.Compiler.Correspondence.Frame.Ordered.scheduled"
   let ordered := [proof,
     "Vive.Compiler.Correspondence.Frame.Ordered.returned","Vive.Compiler.Correspondence.Frame.Contract.returned"]
-  let schedule := ["Every successful scheduler prefix preserves source action order in each activation and ownership across the task tree",
+  let schedule := ["Every successful scheduler prefix preserves ownership across the task tree and action order in activations with a command interpretation",
     "Release records persist. With byteAuthority, original storage stays backed and writes stay within mutable inputs",
     "A returning entry reaches its authored exit with the declared ownership and exact-root references"]
+  -- A literal lookup has a two-step return rule and no authored command sequence.
+  let tracked := !Tables.declared q && checks.tree.any (·.isOk)
   if checks.frame.isOk then
-    if checks.tree.any (·.isOk) then some (ProofReport.proved (direct ++ ordered) (claims ++ schedule) assumptions)
+    if tracked then some (ProofReport.proved (direct ++ ordered) (claims ++ schedule) assumptions)
     else some (ProofReport.proved direct claims assumptions)
-  else if checks.tree.any (·.isOk) then
+  else if tracked then
     some (ProofReport.conditional ordered schedule (assumptions ++ ["The hostedExecution provider contracts"]))
   else if let some (.ok a) := checks.arena then
-    some (a.report ["Vive.Compiler.Correspondence.Whole.Certificate.arena",
+    some (a.report ["Vive.Compiler.Correspondence.Frame.Ordered.arena",
       "Vive.Compiler.Correspondence.Frame.Ordered.returned"] schedule assumptions)
   else if checks.hosted.any (·.isOk) then some (ProofReport.conditional direct claims
     (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
@@ -161,8 +163,7 @@ private def sourceClaims (transitive : Bool) (r : Reader) (graph : Checked)
   let catalog := r.catalog
   let input := r.input
   let source := catalog q.decl.name
-  let safe := if transitive && (source matches .ok (some _)) then sourceSafety checks else none
-  let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)] ++ safe.toList.map ("sourceSafety", ·)
+  let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)]
   let fail := unsupported q.decl
   let symbolic := !q.decl.params.isEmpty
   let bad := fun e => if symbolic then [] else pair (fail e) (fail e)
@@ -414,7 +415,9 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     | .error e => return report_ (selected reader.packageInput) (unsupported q.decl e) false none
     | .ok cert =>
       let extra := if scheduled then some (schedule q.decl cert) else none
-      return framed cert q.decl bindings ++ report_ (selected reader.packageInput) (whole cert) true extra ++
+      let retained := cert.members.any fun m => m.proc.decl.name == q.decl.name && (m.retainedCore || m.authored.isSome)
+      let safe := if retained then (sourceSafety q checks).toList.map ("sourceSafety", ·) else []
+      return framed cert q.decl bindings ++ report_ (selected reader.packageInput) (whole cert) true extra ++ safe ++
         Iteration.report cert ++ ResidentEdit.report cert ++ SlicePair.report cert ++ Framed.TaskDuty.report cert
 
 def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String) : Result Value := do

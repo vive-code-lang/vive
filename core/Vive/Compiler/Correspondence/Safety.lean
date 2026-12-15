@@ -111,76 +111,58 @@ theorem Ordered.returned (order : Ordered graph policy q args (.returned stop he
     obtain ⟨_,_,visit,actual,authored⟩ := path _ _ t
     exact ⟨_,_,_,_,_,rfl,actual,authored,t.ordered.exit visit exit,outputs⟩
 
-end Frame
-
-namespace Whole
 open Reference.Interleaving
-variable {v : Selection.Validation src linked graph named root}
-
-def Translated (ctx : Selection.Context) (p : Checked) (q source : CheckedProc) (s : Frame.Source) :=
-  ∃ body : Frame.Translation (s.specialize []) ctx p q, body.proc = source
-
-theorem Certificate.authored (all_ : Certificate catalog v)
-    (readFrom : catalog root = .ok (some s)) (entry : graph.findProc? root = some q) :
-    ∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph q proc s := by
-  obtain ⟨_,here,body,first⟩ := all_.framed all_.forward.rootMem v.instance_ readFrom
-  cases Option.some.inj (here.symm.trans entry)
-  exact ⟨_,first,body,rfl⟩
 
 /-- The suspended caller and every active or retired worker have ordered
     histories under their individual source translations. This is a
     per-activation observation, with no assumed serial order of writes. -/
-theorem Certificate.scheduled (all_ : Certificate catalog v)
+theorem Ordered.scheduled
     {c : Hosted.Certificate input graph root} {w : Scheduler.World}
-    (source : catalog root = .ok (some s))
     (inputs : Composition.Inputs graph.records c.proc.decl args)
     (answers : Hosted.Respondent graph c.frame.names driver)
     (accounts : Hosted.Accounted driver graph bank)
     (funds : Asset.capacity.frame args + bank host .capacity ≤ w.memory.held)
     (ran : Hosted.run driver graph cfg policy (Execution.start c.proc args banks)
       (w,host) ticks admit = .ok (task,m,next)) :
-    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.proc proc s) ∧
-      Frame.Ordered graph policy c.proc args task ∧
+    Ordered graph policy c.proc args task ∧
       Hosted.Inventory input graph c.proc args task ∧
       Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧
       Ownership.Appends w.memory m.memory ∧
       (Hosted.permissions graph c.frame.names → Hosted.Protected graph.records c.proc args w.memory m.memory) := by
   obtain ⟨frames,trace⟩ := Hosted.prefixes inputs answers ran
-  exact ⟨all_.authored source c.resolved,Frame.ordered (frames.visits c.control),frames.inventory,
+  exact ⟨ordered (frames.visits c.control),frames.inventory,
     Hosted.balanced inputs answers accounts funds ran,trace.receipts,fun permits =>
       Hosted.protectedBytes inputs permits answers ran⟩
 
 /-- The last observation of a faulting root is the typed stack just
     before disposal. There are no active frames after that transition. -/
-theorem Certificate.unwinds (all_ : Certificate catalog v)
+theorem Ordered.unwinds
     {c : Hosted.Unwind input graph root} {w : Scheduler.World}
-    (source : catalog root = .ok (some s))
     (inputs : Composition.Inputs graph.records c.proc.decl args)
     (answers : Hosted.Respondent graph c.frame.names driver)
     (accounts : Hosted.Accounted driver graph bank)
     (funds : Asset.capacity.frame args + bank host .capacity ≤ w.memory.held)
     (ran : Hosted.run driver graph cfg policy (Execution.start c.proc args banks)
       (w,host) ticks admit = .ok (task,m,next)) :
-    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.proc proc s) ∧
-      Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧
+    Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧
       (Hosted.permissions graph c.frame.names → Hosted.Protected graph.records c.proc args w.memory m.memory) ∧
       Ownership.Appends w.memory m.memory ∧
-      ((Frame.Ordered graph policy c.proc args task ∧ Hosted.Inventory input graph c.proc args task) ∨
-       ∃ a before, Frame.Ordered graph policy c.proc args (.active a) ∧
+      ((Ordered graph policy c.proc args task ∧ Hosted.Inventory input graph c.proc args task) ∨
+       ∃ a before, Ordered graph policy c.proc args (.active a) ∧
         Hosted.Inventory input graph c.proc args (.active a) ∧ Hosted.Terminal graph policy a before task m) := by
-  refine ⟨all_.authored source c.resolved,c.balanced inputs answers accounts funds ran,
+  refine ⟨c.balanced inputs answers accounts funds ran,
     fun permits => c.protectedBytes inputs permits answers ran,?_⟩
   rcases (c.prefixes inputs answers ran).outcome with ⟨live,path⟩ | ⟨a,before,path,live,stop⟩
-  · exact ⟨path.receipts,.inl ⟨Frame.ordered (live.visits c.control),live.inventory⟩⟩
-  · refine ⟨?_,.inr ⟨a,before,Frame.ordered (live.visits c.control),live.inventory,stop⟩⟩
+  · exact ⟨path.receipts,.inl ⟨ordered (live.visits c.control),live.inventory⟩⟩
+  · refine ⟨?_,.inr ⟨a,before,ordered (live.visits c.control),live.inventory,stop⟩⟩
     cases stop
     exact path.receipts.trans (Ownership.Appends.dispose ..)
 
 /-- Destination cells can own payloads between worker settlement and
     collection. Include that pending store in the same source account. -/
-theorem Certificate.arena (all_ : Certificate catalog v)
+theorem Ordered.arena
     {c : Ownership.Arena.Certificate input graph root} {w : Scheduler.World}
-    (source : catalog root = .ok (some s)) (control : Hosted.Control graph c.names)
+    (control : Hosted.Control graph c.names)
     (inputs : Composition.Inputs graph.records c.root.decl args)
     (store : Ownership.Arena.Valid graph.records tags w.memory)
     (answers : Hosted.Respondent graph c.names driver) (accounts : Hosted.Accounted driver graph bank)
@@ -189,16 +171,15 @@ theorem Certificate.arena (all_ : Certificate catalog v)
       (Execution.start c.root args banks) (w,host) ticks)
     (ran : Hosted.run driver graph cfg policy (Execution.start c.root args banks)
       (w,host) ticks admit = .ok (task,m,next)) :
-    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.root proc s) ∧
-      Frame.Ordered graph policy c.root args task ∧ Hosted.Inventory input graph c.root args task ∧
+    Ordered graph policy c.root args task ∧ Hosted.Inventory input graph c.root args task ∧
       Ownership.Arena.Valid graph.records tags m.memory ∧
       Ownership.Arena.Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧
       Ownership.Appends w.memory m.memory ∧
       (Hosted.permissions graph c.names → Hosted.Protected graph.records c.root args w.memory m.memory) := by
   obtain ⟨frames,trace,valid,balance⟩ := c.parallel control inputs store answers accounts funds authorized ran
-  exact ⟨all_.authored source c.resolved,Frame.ordered (frames.visits control),frames.inventory,
+  exact ⟨ordered (frames.visits control),frames.inventory,
     valid,balance,trace.receipts,fun permits => c.protectedBytes control permits inputs store answers accounts funds authorized ran⟩
 
-end Whole
+end Frame
 end Vive.Compiler.Correspondence
 

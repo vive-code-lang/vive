@@ -729,6 +729,13 @@ header nor a body certificate. When using the Lean API, pass `some {}`
 as the overlay to `Compiler.Package.admitSources` to keep the lexical
 scope needed to substitute declarations throughout the graph.
 
+For a retained entry, `sourceSafety` carries the whole-program proof
+through the available Reference execution model. Check `main` above
+for serial returns and faults. A literal table has a separate two-step
+lookup rule. For a scheduled entry, the report states the assumptions
+for each worker’s action order, resource conservation and provider replies.
+An entry that has only a checked definition does not receive this claim.
+
 Run `./dev coverage core/spec/examples/storage-nested-split.vive --entries`
 to see the workers for `inspect_grandchildren`. The callee and its adapter
 share that source name. Select the callee by its `procedure` to see how
