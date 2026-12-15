@@ -175,6 +175,69 @@ theorem window_equal_pair_lane (word : BitVec 64) (a b : BitVec 8) (k : Nat) (hk
 
 #print axioms window_equal_pair_lane
 
+private def bits (get : Nat → Bool) (w : Nat) : BitVec w :=
+  (BitVec.ofBoolListLE (List.ofFn (fun i : Fin w => get i.val))).setWidth w
+
+private theorem bits_at (get : Nat → Bool) (w i : Nat) (h : i < w) :
+    (bits get w).getLsbD i = get i := by
+  rw [bits, BitVec.getLsbD_setWidth, BitVec.getLsb_ofBoolListLE]
+  simp [h, List.getD_eq_getElem?_getD]
+
+-- A diagonal mask selects bit k of the replicated byte in lane k.
+private def scatter (flags : BitVec 8) : BitVec 64 :=
+  equalLanes (((~~~flags).setWidth 64 * ones) &&& 0x8040201008040201) 0
+
+private theorem scatter_high : ∀ flags (k : Fin 8),
+    (scatter flags).getLsbD (8*k.val+7) = flags.getLsbD k.val := by decide +kernel
+
+private def gather (flags : BitVec 64) : BitVec 8 :=
+  (flags * 0x0002040810204081).extractLsb' 56 8
+
+private theorem gather_scatter : ∀ b, gather (scatter b) = b := by decide +kernel
+
+private theorem low_lane_bit : ∀ (i : Fin 64), laneMask.getLsbD i.val = (i.val % 8 != 7) := by decide
+
+private theorem lane_low (w : BitVec 64) (j : Nat) (hj : j < 64) (h : j % 8 ≠ 7) :
+    (equalLanes w 0).getLsbD j = false := by
+  have low : laneMask.getLsbD j = true := by rw [low_lane_bit ⟨j,hj⟩]; simp [h]
+  dsimp [laneMask] at low
+  unfold equalLanes
+  rw [BitVec.getLsbD_not, BitVec.getLsbD_or]
+  simp [low]
+
+private theorem packed_lane (w : BitVec 64) (k : Nat) (hk : k < 8) :
+    (gather (equalLanes w 0)).extractLsb' k 1 = (equalLanes w 0).extractLsb' (8*k+7) 1 := by
+  let flags := bits (fun j => (equalLanes w 0).getLsbD (8*j+7)) 8
+  have spread : scatter flags = equalLanes w 0 := by
+    apply BitVec.eq_of_getLsbD_eq
+    intro j hj
+    by_cases high : j % 8 = 7
+    · have atLane := scatter_high flags ⟨j/8, by omega⟩
+      simpa [flags, bits_at _ 8 _ (by omega : j / 8 < 8),
+        show 8 * (j/8) + 7 = j by omega] using atLane
+    · rw [scatter, lane_low _ _ hj high, lane_low _ _ hj high]
+  rw [show gather (equalLanes w 0) = flags by rw [← spread, gather_scatter]]
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  have : j = 0 := by omega
+  subst j
+  simp [flags, bits_at _ _ _ hk]
+
+/-- In the packed result, bit k marks a match of all three octets at lane k. -/
+theorem window_triple_bit (x y z : BitVec 64) (a b c : BitVec 8) (k : Nat) (hk : k < 8) :
+    let wrong := (x ^^^ (a.setWidth 64 * ones)) ||| (y ^^^ (b.setWidth 64 * ones)) ||| (z ^^^ (c.setWidth 64 * ones))
+    (gather (equalLanes wrong 0)).extractLsb' k 1 = 1 ↔
+      x.extractLsb' (8*k) 8 = a ∧ y.extractLsb' (8*k) 8 = b ∧ z.extractLsb' (8*k) 8 = c := by
+  dsimp only
+  rw [packed_lane _ _ hk, window_equal_lane _ _ _ hk]
+  simp only [BitVec.extractLsb'_or, BitVec.extractLsb'_xor, repeated_byte a ⟨k,hk⟩,
+    repeated_byte b ⟨k,hk⟩, repeated_byte c ⟨k,hk⟩]
+  exact (BitVec.or_eq_zero_iff.trans (and_congr
+    (BitVec.or_eq_zero_iff.trans (and_congr BitVec.xor_eq_zero_iff BitVec.xor_eq_zero_iff))
+    BitVec.xor_eq_zero_iff)).trans and_assoc
+
+#print axioms window_triple_bit
+
 def main (args : List String) : IO Unit := do
   let [source, tape, entry] := args | throw (IO.userError "expected window source, tape and entry")
   let worker ← IO.ofExcept (prepareHostEntry (← Vive.Compiler.load source) entry)

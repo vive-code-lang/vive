@@ -51,6 +51,14 @@ for each of the seven possible starts in one word. The
 [packed window replay](check_word_window.py) compares both directions with
 Rust on nested windows, including pairs that cross a word boundary.
 
+The [literal matcher](../../std/utf8_search.vive) uses Two-Way search
+for literals of at least three bytes. When 64 alignments fit, it marks
+candidates by comparing three adjacent bytes near the critical split.
+`window_triple_bit` proves that each bit of a packed mask byte represents
+three equal octets at that lane. The matcher checks the rest of the
+literal. The [search](check_search.py), [match](check_matches.py) and
+[split](check_split_iter.py) replays compare complete results with Rust.
+
 ## Find a text study
 
 The following studies track edits, search and traversal over several storage revisions. The original report preserves each compiler pin, input, counted interval and result. It includes experiments on the former packed-word representation. Use the linked clients to inspect the operation for each study.

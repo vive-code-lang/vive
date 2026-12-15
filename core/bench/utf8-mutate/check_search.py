@@ -27,6 +27,12 @@ def cases():
             for mid in (needle+b'##'+needle,b'#'+needle+b'#',b'ba'*11+b'!',needle[:-1]+b'?'):
                 text=b'.'*i+mid+b'#'
                 put(text,(i,i+len(mid)),pattern,(j,j+len(needle)))
+    # Cross each candidate lane in both directions after a long run of near misses.
+    for letters, key in [('ab', 'abaaab'), ('аб', 'абаааб')]:
+        edge, needle = letters.encode() * 71, key.encode()
+        for pad in range(64):
+            text = edge + b'_' * pad + needle + b'_' * (63 - pad) + edge
+            put(text, (0, len(text)), needle, (0, len(needle)))
     for text in [b'',b'a',b'aaaaabaaaaa',b'ababababa','aé中🙂πé中🙂'.encode(),b'x\0xy\0x']:
         boundaries=[i for i in range(len(text)+1) if i==len(text) or text[i]&192!=128]
         spans=[(i,j) for i in boundaries for j in boundaries if j>=i]
