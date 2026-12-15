@@ -1298,7 +1298,6 @@ def _type_reads(files):
 def _bind_frames(files):
     from .calls import frame_calls
     from .numbers import observed_instance
-    from .signatures import headers
 
     layouts = {(str(s.path), n): a for s in files.values() for n, a in s.frame_aliases.items()}
     bodies = {(src.path, line) for src in files.values() for line, _ in src.trace("frame_operands")}
@@ -1321,9 +1320,8 @@ def _bind_frames(files):
         places = {src.tokens[i + 1]: (line, src.tokens[i].start)
                   for line, _, markers in frame_calls(src) for i in markers}
         fragments = {row[0].line for _, _, body in products.declarations(src, {"fragment"}) for row in body}
-        masks = (term for h in headers(src) for marker, term in pairwise(h.tokens) if marker.text == "%")
         positions = defaultdict(list)
-        uses = {term: [] for term in chain(masks, places)}
+        uses = {term: [] for term in chain(src.frame_masks.values(), places)}
         for term in uses:
             positions[term.line].append((term, ()))
         for term, caller, name, index, _ in _projected_terms(src, positions, files.values()):

@@ -14,8 +14,11 @@ def frame_calls(src):
     sites = list(src.trace("frame_operands"))
     sites.extend((row[0].line, None) for _, row in src.skipped_calls)
     for line, words in sites:
-        markers = [i for i, depth in src.call_positions(line)
-                   if ts[i].text == "%" and (not depth or ts[i - 1].text in {"(", ","})]
+        positions = list(src.call_positions(line))
+        flat = not any(depth for _, depth in positions)
+        markers = [i for i, depth in positions
+                   if ts[i].text == "%" and ts[i] not in src.frame_masks
+                   and (flat or depth and ts[i - 1].text in {"(", ",", ":"})]
         yield line, words, markers
 
 
@@ -28,7 +31,8 @@ def _frame_operands(src):
         def matches(bindings):
             def word(h):
                 return f"%{expand_name(h['frame'], bindings)[1]}.{expand_name(h['state'], bindings)[1]}"
-            return sorted(map(word, hits)) == sorted(words)
+            # The reader emits one event per call. An inline branch can call twice.
+            return set(words).issubset(map(word, hits))
 
         if words is None or matches({}) or any(matches(env) for _, _, env in src.frame_rows.get(line, ())) or any(
             matches(args) for file, rows in src.origins.items()

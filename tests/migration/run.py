@@ -359,20 +359,23 @@ def linked_package(app, draft, vive):
 
 def sibling_frame(work, draft, vive):
     work.mkdir()
-    (work / "vive.toml").write_text('[package]\nname="counter"\nversion="1"\nsources=["lib.vive", "peer.vive"]\n'
+    (work / "vive.toml").write_text('[package]\nname="counter"\nversion="1"\nsources=["peer.vive"]\n'
+                                    '[[module]]\nname="sample"\nsurface=["lib.vive"]\n'
                                     '[[module]]\nname="meter"\ncore=["frame.vive"]\n')
     (work / "peer.vive").write_text("record Counter value:word\n"
                                     "proc bump in n:word ok = err =\n  add n n 1\n  return ok\nend\n"
                                     "fragment Bump\n  static for layout in [Counter Spare]\n"
-                                    "    invoke bump(%{layout}.ready)?\n"
+                                    "    if try invoke bump(%{layout}.ready) then invoke bump(%{layout})?\n"
                                     "pub fn residue(Counter:word):word\n"
-                                    "  n := 17 % Counter\n  invoke bump(%Counter)?\n  expand Bump\n  return n\n")
+                                    "  n := 0\n  if try invoke bump(n: %Counter.ready) then n = n + 17 % Counter\n"
+                                    "  expand Bump\n  return n\n")
     (work / "frame.vive").write_text("frame Counter n:word\nexpose n\nstate ready n\nend\n"
                                      "frame Spare n:word\nexpose n\nstate ready n\nend\n")
-    (work / "lib.vive").write_text("pub fn hold(%Counter.ready)\n  return\n")
+    (work / "lib.vive").write_text("frame module sample;\nfn keep(%Counter.ready) { return; }\n"
+                                   "pub fn hold(\n  %Counter.ready) { invoke keep(%Counter.ready)?; return; }\n")
     assert main(["--write", str(work)], draft=draft, vive=vive) == 0
-    assert run(vive, "run", work, "--entry", "residue", "--inputs", "5")["result"] == 5
-    row, = run(vive, "signature", work, "--entry", "hold")["signatures"]
+    assert run(vive, "run", work, "--entry", "residue", "--inputs", "5")["result"] == 7
+    row, = run(vive, "signature", work, "--entry", "sample.hold")["signatures"]
     assert row["frame"]["entry"] == ["%meter.Counter.ready"]
 
 

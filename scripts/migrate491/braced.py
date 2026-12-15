@@ -230,7 +230,8 @@ def _alternatives(ts):
 def rewrite(src, ts, frames):
     start, end = ts[0].start, ts[-1].end
     modifier = ts[0].text
-    op = ts[int(modifier in ("pub", "private", "policy"))].text
+    keyword = ts[int(modifier in ("pub", "private", "policy"))]
+    op = keyword.text
     rows = [r for r in frames if start <= src.offset(r["line"], r["column"]) < end]
     explicit = src.tokens[0].text == "frame"
     exported = modifier == "pub" or explicit and modifier != "private"
@@ -276,7 +277,9 @@ def rewrite(src, ts, frames):
         return
     if op in {"interface", "impl"} or op == "dynamic" and not named:
         interfaces.braced(src, ts)
-    if op == "fn":
+    if op == "fn" and sig and sig["kind"] == "physical":
+        src.replace(keyword.start, keyword.end, "proc")
+    elif op == "fn":
         arrow = next((i for i, t in enumerate(head) if t.text == "->"), None)
         if arrow and sig and len(sig["success"]) == 1 and not sig["success"][0]["name"]:
             out = arrow + 1 + int(head[arrow + 1].text == ":")

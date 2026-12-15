@@ -1,6 +1,7 @@
 """Read source decisions from the draft compiler and locate them before expansion."""
 from bisect import bisect_left
 from functools import cached_property
+from itertools import pairwise, takewhile
 import json
 import os
 from pathlib import Path
@@ -74,8 +75,21 @@ class Draft(Source):
             if t.line > line and not depth:
                 break
             line = t.line
-            depth += (t.text == "(") - (t.text == ")")
+            depth = max(0, depth + (t.text == "(") - (t.text == ")"))
             yield i, depth
+
+    @cached_property
+    def frame_masks(self):
+        """Declared states stay on the header, including on a braced call's line."""
+        from . import braced, signatures
+
+        if self.braced:
+            physical = {pos for pos, header in self.trace("signatures") if header[-1]}
+            heads = (takewhile(lambda t: t.text != "{", ts) for ts in braced.declarations(self.tokens)
+                     if any(t.start in physical for t in ts[:3]))
+        else:
+            heads = (h.tokens for h in signatures.headers(self))
+        return {m: t for head in heads for m, t in pairwise(head) if m.text == "%"}
 
     @cached_property
     def skipped_calls(self):

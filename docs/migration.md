@@ -497,10 +497,14 @@ same name and layout.
 If a worker, type or catalog already uses `Counter`, migration can
 import a frame as `Counter_frame` and use `%Counter_frame.ready`.
 A call that passes the frame’s storage uses `invoke bump(%Counter_frame)?`.
+The same rule applies to labeled operands such as
+`invoke bump(n: %Counter_frame)?`. A braced `fn hold(%Counter.ready)`
+becomes `proc hold(%Counter_frame.ready)` and keeps its declared state.
 If a fragment makes that call, its caller passes the whole storage
 operand as a syntax input, for example `expand Bump %Counter_frame`.
 If it becomes a static table cell, backticks group it as one symbol.
-A remainder such as `17 % Counter` keeps its original divisor.
+A remainder such as `17 % Counter` keeps its original divisor even
+when it shares a line with the call.
 A private worker import can use `Counter_call`. A family can take
 the selected frame name as an additional input. If a module publishes
 two declarations under the same name, rename one and update its uses

@@ -63,6 +63,8 @@ def declarations(src, kinds=PRODUCTS):
         if k == len(row):
             continue
         kind = row[k].text
+        if src.braced and row[0] == src.tokens[0]:
+            continue  # The preamble can start with `frame module`.
         if kind == "static":
             k += 1
             kind = row[k].text
