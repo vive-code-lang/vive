@@ -1606,6 +1606,8 @@ fn main():word => 100 *% quoted()? +% price()?
     assert main(["--write", str(provider)], draft=draft, vive=vive) == 0
     client.write_text(edits[client])
     assert run(vive, "run", client, "--entry", "main")["result"] == 705
+    provider.write_text(edits[provider])
+    assert run(vive, "run", client, "--entry", "main")["result"] == 705
 
 
 def reviewed_utf8(path, draft, vive):

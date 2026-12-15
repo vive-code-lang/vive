@@ -1,7 +1,11 @@
 codes Book columns cost:u8
   Hit 5
   Other 9
+codes bytes = One Two
 fragment Read(dst, owner=Book)
+  let length:word
+  bytes.len length "ok"
+  guard length == bytes.len
   dst = owner.len +% owner.cost[0]
 family Probe name
   fn {name}():word

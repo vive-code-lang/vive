@@ -891,7 +891,8 @@ def rewrite(src, sites, renames):
         if pos in reads or pos in indexes:
             places[pos].add(data)
 
-    extra = {pos for pos, _ in src.trace("syntax_read")}
+    # A fixed dimension reads the owner. An opcode reads the full name, e.g. bytes.len.
+    extra = {pos for pos, (_, name) in src.trace("syntax_read") if "." not in name}
     extra.update(src.offset(*at) for at, _ in src.trace("selector_reads"))
     skipped = {line: src.offset(line, col) for line, (_, col) in src.trace("inactive_fn") if col}
     tokens = src.tokens
@@ -948,6 +949,11 @@ def unobserved(src, row, bindings):
             indexes[pos] = [_Index(site, worker, name if field else owner, owner, owner, suffix)]
             src.bindings["used"].append(owner)
         elif field in ("len", "stride"):
+            if stop < row[-1].end:
+                following = src.tokens[src.index_at(stop)].text
+                head = not i or row[i - 1].text in ("try", "then", "else", "=>")
+                if following == "(" or head and (following.isidentifier() or following in ("{", "`")):
+                    continue
             catalog = src.bindings["syntax"].get(name)
             if isinstance(catalog, list) and isinstance(catalog[1], str):
                 reads[pos] = [(site, name)]

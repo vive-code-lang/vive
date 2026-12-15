@@ -473,7 +473,9 @@ pairs. The same distinction applies to a selected row in a static loop.
 When no checked call uses a template, migration resolves catalog reads
 through its declaring file and default arguments. In the
 [standalone provider](../tests/migration/catalog_provider.vive491),
-`Read` defaults to the code family `Book`. In `Probe`, the first
+`Read` defaults to the code family `Book`. Its `bytes.len` instruction
+measures a byte view. The same spelling in the guard becomes
+`bytes::*.len` and counts the codes in `bytes`. In `Probe`, the first
 `Book.len` sets a type dimension and the second measures a local array.
 Include clients in the migration if their arguments change these selections.
 
