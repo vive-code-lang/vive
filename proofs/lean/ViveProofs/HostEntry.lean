@@ -117,16 +117,21 @@ private theorem dropLiterals (graph : Checked) (m : Memory) :
   split <;> simp_all
 
 
+private theorem mapError_ok {r : Except α β} : r.mapError f = .ok v ↔ r = .ok v := by
+  cases r <;> simp [Except.mapError]
+
 /-- The argument frame and store produced by the public binding loop. -/
-theorem bound (make : prepareHostEntry p name = .ok entry) :
+theorem bound (make : prepareHostEntry p name objects select = .ok entry) :
     entry.bind inputs = .ok (args,m) ↔ Initial entry.program entry.proc.decl inputs args m := by
-  have prep := Prepared.checked make
-  generalize graph : entry.program = graph' at prep
-  generalize decl : entry.proc = proc at prep
-  obtain ⟨⟨g, lower, rfl⟩, closed, hit, caps, results⟩ := prep
-  simp only [prepareHostEntry, lower, closed, Machine.findProc, hit, caps, results,
-    bind, Except.bind, pure, Except.pure] at make
-  cases make
+  unfold prepareHostEntry at make
+  obtain ⟨g, _, make⟩ := Result.bind_ok make
+  simp only [pure_bind] at make
+  split at make
+  · cases make
+  obtain ⟨proc, _, make⟩ := Result.bind_ok make
+  obtain ⟨_, _, make⟩ := Result.bind_ok make
+  obtain ⟨_, _, out⟩ := Result.bind_ok make
+  cases out
   simp only [Vive.Core.HostEntry.bind, Vive.Core.HostEntry.bindWith]
   by_cases count : (proc.decl.args.filter Slot.live).length = inputs.length
   · simp only [count, beq_self_eq_true, ↓reduceIte, pure_bind]
@@ -138,27 +143,25 @@ theorem bound (make : prepareHostEntry p name = .ok entry) :
       simp [notLive, pure, Except.pure, bind, Except.bind]
     · intro s args mem x xs out live
       simp only [live, ↓reduceIte]
-      cases h : bindHostInput g.declineAssembly s.ty x mem with
-      | error why =>
-        simp only [Except.mapError, bind, Except.bind, reduceCtorEq, false_iff]
-        rintro ⟨v, added, b, _⟩
-        have := (bind_iff (p := g.declineAssembly)).mpr ⟨added, b, rfl⟩
-        rw [h] at this
-        cases this
-      | ok result =>
-        obtain ⟨v, next⟩ := result
-        simp only [Except.mapError, bind, Except.bind, pure, Except.pure, Except.ok.injEq]
-        constructor
-        · rintro rfl
-          obtain ⟨added, b, rfl⟩ := bind_iff.mp h
-          exact ⟨_, _, b, rfl⟩
-        · rintro ⟨w, added, b, rfl⟩
-          have got := (bind_iff (p := g.declineAssembly)).mpr ⟨added, b, rfl⟩
-          cases h.symm.trans got
-          rfl
+      simp only [except_bind_ok_iff, Prod.exists, mapError_ok, bind_iff, pure, Except.pure, Except.ok.injEq]
+      constructor
+      · rintro ⟨v, _, ⟨added, b, rfl⟩, rfl⟩
+        exact ⟨v, added, b, rfl⟩
+      · rintro ⟨v, added, b, rfl⟩
+        exact ⟨v, _, ⟨added, b, rfl⟩, rfl⟩
   · simp only [beq_iff_eq, count, ↓reduceIte, throw, MonadExceptOf.throw, bind, Except.bind, reduceCtorEq, false_iff]
     rintro ⟨_, given, _⟩
     exact count given.arity.symm
+
+/-- Invalid public inputs are refused before execution, regardless of the result type. -/
+theorem rejects (make : prepareHostEntry p name objects select = .ok entry)
+    (bad : ¬ ValidInputs entry.program.records entry.proc.decl.args xs) :
+    ∃ e, entry.bind xs = .error e ∧ entry.runObserved xs fuel policy = .error e := by
+  cases got : entry.bind xs with
+  | error e => exact ⟨e, rfl, by simp [Vive.Core.HostEntry.runObserved, got, bind, Except.bind]⟩
+  | ok pair =>
+    obtain ⟨_, args, _⟩ := (bound make).mp got
+    exact (bad args.valid).elim
 
 /-- Public decoding agrees with the receipt and region specification. -/
 theorem reported (make : prepareHostEntry p name = .ok entry) :

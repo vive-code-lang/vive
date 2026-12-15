@@ -47,9 +47,15 @@ loses that guarantee.
 In the same file, `fill` and `reverse` edit an entire byte view one
 element at a time. The [loop proof](../Vive/Core/Reference/Library/Bytes/Edit/Kernel.lean)
 tracks the edited prefix or both ends and preserves memory outside
-the view. On an odd reversal the middle byte stays put. The `fill_word`
-caller also proves that values above 255 refuse before accessing the
-bytes.
+the view. On an odd reversal the middle byte stays put.
+
+For `field` and `fill`, the
+[Reference host entry](../../proofs/lean/ViveProofs/HostEntry.lean)
+rejects a width outside 1 through 8 or an octet above 255 before
+calling the worker. `HostEntry.rejects` proves this for public inputs.
+The worker proofs assume the declared ranges. The `fill_word` worker
+accepts a full word and itself refuses values above 255 before
+accessing the bytes.
 
 Run `./vive coverage core/std/bytes.vive reverse` for the SDK
 implementation. It reverses pairs of eight-byte words, then finishes
