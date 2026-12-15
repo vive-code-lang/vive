@@ -5,9 +5,9 @@ import Vive.Core.Reference.Library.WordDeque.Transfer.Restore
 namespace Vive.Core.Reference.Library.WordDeque.Transfer.Loop
 open Vive.Core Reference Library WordDeque
 variable (g : Kernel p q) (r : Run)
-def open_ (scap dcap src dst : Option Value) := r.args ++ #[scap,dcap,src,dst,none]
+def open_ (scap dcap src dst : Option Value) := r.args ++ #[scap,dcap,src,dst,none,none]
 def cursor (src dst : UInt64) := open_ r (word r.src.cap.toUInt64) (word r.dst.cap.toUInt64) (word src) (word dst)
-def fuel (n : Nat) := 15+7*n
+def fuel (n : Nat) := 16+8*n
 
 private theorem sendSrc (a b) : ([7,5].map fun i => (cursor r a b)[i]!).toArray =
     #[word a,word r.src.cap.toUInt64] := rfl
@@ -20,23 +20,20 @@ private theorem recvDst (a b c) : restoreArgs (cursor r a b) [8,6]
 
 include g in
 private theorem counted :
-    Returns p pol (3+7*r.count) ⟨q,6,cursor r (r.from_ 0).toUInt64 (r.to_ 0).toUInt64⟩ m true r.output m := by
+    Returns p pol (4+8*r.count) ⟨q,6,cursor r (r.from_ 0).toUInt64 (r.to_ 0).toUInt64⟩ m true r.output m := by
   let before := cursor r (r.from_ 0).toUInt64 (r.to_ 0).toUInt64
-  have set_ : runOp pol before m (.set 9 (.reg 4))=.ok ⟨true,state r 0,m⟩ := by
+  let captured := before.set! 9 (word r.count.toUInt64)
+  have bound : runOp pol before m (.set 9 (.reg 4))=.ok ⟨true,captured,m⟩ := rfl
+  have zero : runOp pol captured m (.set 10 (.lit 0))=.ok ⟨true,state r 0,m⟩ := by
     unfold state bank;rw [r.first,r.empty];rfl
-  have cmp : runOp pol (state r 0) m (.cmp .lt (.lit 0) (.reg 4))=.ok ⟨decide (0<r.count),state r 0,m⟩ := by
-    change Except.ok (Effect.mk (IR.Cmp.lt.eval (0:Nat).toUInt64 r.count.toUInt64) _ _)=_
-    rw [cmp_lt (by decide) r.fits]
-  have switch_ : (if decide (0<r.count) then 8 else 15)=pc r 0 := by
-    simp only [pc,decide_eq_true_eq];split <;> split <;> omega
   have rest := loop (pol:=pol) (m:=m) g r 0 (by omega)
-  simp only [Nat.sub_zero,←switch_] at rest
-  rw [show 3+7*r.count=(1+7*r.count)+2 by omega]
-  exact rest.before ((step (g.body.site 6) set_).trans (step (g.body.site 7) cmp))
+  simp only [Nat.sub_zero] at rest
+  rw [show 4+8*r.count=(2+8*r.count)+2 by omega]
+  exact rest.before ((step (g.body.site 6) bound).trans (step (g.body.site 7) zero))
 
 include g in
 private theorem positioned :
-    Returns p pol (11+7*r.count) ⟨q,4,cursor r r.first_.toUInt64 r.end_.toUInt64⟩ m true r.output m := by
+    Returns p pol (12+8*r.count) ⟨q,4,cursor r r.first_.toUInt64 r.end_.toUInt64⟩ m true r.output m := by
   let orig := cursor r r.first_.toUInt64 r.end_.toUInt64
   let src := cursor r (r.from_ 0).toUInt64 r.end_.toUInt64
   let dst := cursor r (r.from_ 0).toUInt64 (r.to_ 0).toUInt64
@@ -49,7 +46,7 @@ private theorem positioned :
   rw [r.wrap_dst] at b
   have both := g.wrap.call (s:=src) (ready:=dst) (g.body.site 5)
     (sendDst r _ _) b (Nat.le_refl _) (recvDst r _ _ _) (counted g r)
-  rw [show 11+7*r.count=3+1+(3+1+(3+7*r.count)) by omega]
+  rw [show 12+8*r.count=3+1+(3+1+(4+8*r.count)) by omega]
   exact g.wrap.call (s:=orig) (ready:=src) (g.body.site 4) (sendSrc r _ _) a (Nat.le_refl _) (recvSrc r _ _ _) both
 
 include g in
@@ -65,7 +62,7 @@ theorem executes : Returns p pol (fuel r.count) (Machine.frame q r.args) m true 
   have dc : runOp pol a m (.scap 6 2)=.ok ⟨true,b,m⟩ := Image.Holds.capacity (s:=r.dst.image) (.inl rfl)
   have from_ : runOp pol b m (.set 7 (.reg 1))=.ok ⟨true,c,m⟩ := rfl
   have to_ : runOp pol c m (.set 8 (.reg 3))=.ok ⟨true,final,m⟩ := rfl
-  rw [Machine.frame,entry_vacant_locals g.body.vacant,fuel,show 15+7*r.count=(11+7*r.count)+4 by omega]
+  rw [Machine.frame,entry_vacant_locals g.body.vacant,fuel,show 16+8*r.count=(12+8*r.count)+4 by omega]
   exact (positioned g r).before ((step (g.body.site 0) sc).trans ((step (g.body.site 1) dc).trans
     ((step (g.body.site 2) from_).trans (step (g.body.site 3) to_))))
 end Vive.Core.Reference.Library.WordDeque.Transfer.Loop

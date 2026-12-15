@@ -7,10 +7,6 @@ import Vive.Compiler.Correspondence.Framed.Programs
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
 
-inductive Repetition where
-  | times (count : Phrase)
-  | post (test : Phrase)
-
 inductive Flow where
   | atom (words : Phrase)
   | label (token : Part)
@@ -24,7 +20,7 @@ inductive Flow where
   | choose (site : Site) (test : Phrase) (yes no : List Flow)
   | loop (site : Site) (test : Phrase) (body : List Flow)
   | each (site : Site) (header : Phrase) (body : List Flow)
-  | repeatBody (site : Site) (ending : Repetition) (body : List Flow)
+  | repeatBody (site : Site) (test : Phrase) (body : List Flow)
   | retry (site : Site) (body : List Flow)
   | handler (site : Site) (body : List Flow)
   | fallback (site : Site) (miss evaluation : Phrase)
@@ -58,8 +54,7 @@ private def walk : List Flow → Sites → Sites
         let stmt? := i?.filter fun i => ts[i-1]!.text == "="
         let heads := stmt?.elim seen.statements fun i => seen.statements.push (test.take (i+1))
         walk body {seen with tests := seen.tests.push test,statements := heads}
-      | .loop _ test body
-      | .repeatBody _ (.times test) body | .repeatBody _ (.post test) body =>
+      | .loop _ test body | .repeatBody _ test body =>
         walk body {seen with tests := seen.tests.push test}
       | .scope body | .ambient body | .openRecord _ _ body | .arm _ body
       | .retry _ body | .handler _ body => walk body seen

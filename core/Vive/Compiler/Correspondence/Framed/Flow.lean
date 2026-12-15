@@ -66,12 +66,11 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
     | "with", header =>
       if header.map (·.val.text) == ["ambient"] then return ← after.insert (.ambient body)
       after.insert (.openRecord site header body)
-    | "for", header => after.insert (.each site header body)
     | "repeat", [] =>
       let .atom (k :: test) :: rest ← after.complete | throw "missing repeat condition"
       unless k.val.text == "until" do throw "missing repeat condition"
-      return ⟨none, .repeatBody site (.post test) body :: rest⟩
-    | "repeat", count => after.insert (.repeatBody site (.times count) body)
+      return ⟨none, .repeatBody site test body :: rest⟩
+    | "for", _ | "repeat", _ => after.insert (.each site head body)
     | "retry", [] => after.insert (.retry site body)
     | "or", [] =>
       let [.atom miss,.atom evaluation] := body | throw "expected one evaluation with a fallback"

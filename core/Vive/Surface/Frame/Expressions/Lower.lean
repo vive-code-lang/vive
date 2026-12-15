@@ -124,7 +124,4 @@ def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit
 
 def operand : Compile String := do evaluator.word (← syntaxP valueExpression)
 
-def expressionInto (dest : String) : Compile Unit := do
-  discard <| evaluator.value (← syntaxP valueExpression) (some dest)
-
 end Vive.Surface.Frame

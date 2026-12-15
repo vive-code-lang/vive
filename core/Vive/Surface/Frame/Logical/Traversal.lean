@@ -60,6 +60,7 @@ def traversalSources (first : ItemBinder) (rest : Array ItemBinder) :
 
 inductive TraversalExtent where
   | whole
+  | count -- the source gives the number of visits, with no item to bind
   | interval (stop : Expr) (inclusive : Bool) -- the source is the lower endpoint
   | over (first stop : Expr) (inclusive : Bool)
 
@@ -68,7 +69,7 @@ def TraversalExtent.bounds? : TraversalExtent → Option (Expr × Expr)
   | _ => none
 
 def TraversalExtent.inclusive : TraversalExtent → Bool
-  | .whole => false
+  | .whole | .count => false
   | .interval _ yes | .over _ _ yes => yes
 
 structure TraversalHead where
@@ -90,6 +91,10 @@ private def lower (site : Site) : Parse Expr := do
   valueExpression
 
 def traversalHead : Parse TraversalHead := do
+  let marker ← Surface.peek
+  if ← Surface.accept "repeat" then
+    return ⟨none, {item := marker}, ← valueExpression, #[], .count⟩
+  Surface.expect "for"
   let ordinal ← if (← Surface.peekAt 1).text == "," then do
       let name ← parseName
       Surface.expect ","
@@ -115,7 +120,7 @@ def traversalHead : Parse TraversalHead := do
 def filterTest? (line : Array Token) : Option Nat := do
   guard (line[0]!.text == "for" && line.any (·.text == "try"))
   let tokens := line.push (line.back!.toSite.token "<eof>")
-  let .ok _ rest := traversalHead {path := "",tokens,pos := 1} | none
+  let .ok _ rest := traversalHead {path := "",tokens} | none
   guard (line[rest.pos]?.any (·.text == "where"))
   let i := rest.pos + 1
   let marker := if line[i]?.any (·.text == "!") then i+1 else i

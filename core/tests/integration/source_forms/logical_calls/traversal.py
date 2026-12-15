@@ -99,6 +99,25 @@ pub fn caller(a b count:word) -> total last done:word
         assert observe(fn, 1, 0, 2) == (14, 2, 0)
         assert observe(fn, 0, 1, 0) == (0, 9, 1)
 
+    def test_captured_repeat(self):
+        fn = self.export("""fn bound(edit calls:word, n:word):word
+  calls +%= 1
+  return n
+pub fn caller(count:word) -> visits total calls:word
+  visits total calls = ..0
+  n := count
+  repeat bound(edit calls, n)?
+    n = 0
+    visits +%= 1
+    if visits == 2 continue
+    if visits == 4 break
+    total +%= visits
+""", [WORD])
+        self.check_framed("sourceTraversal")
+        assert observe(fn, 0) == (0, 0, 1)
+        assert observe(fn, 3) == (3, 4, 1)
+        assert observe(fn, 2**64 - 1) == (4, 4, 1)
+
     def test_inclusive_range(self):
         fn = self.export("""pub fn caller(first last:word, src:bytes) -> count:word sum:word first_two:word
   visits := 0

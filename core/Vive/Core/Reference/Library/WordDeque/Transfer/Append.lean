@@ -73,7 +73,7 @@ private theorem returned :
     exact ⟨f,(step (g.body.site 10) pack).trans (ret (g.body.site 11)),rfl⟩
   · exact successful g a ok
 
-def cost : Adapter.Cost := ⟨g.reserve.cert.cost.fixed+25,7⟩
+def cost : Adapter.Cost := ⟨g.reserve.cert.cost.fixed+26,8⟩
 include g in
 theorem executes : a.spec.runs p q ((cost g).bound a.spec.units) := by
   let first := a.args ++ Array.replicate 7 none

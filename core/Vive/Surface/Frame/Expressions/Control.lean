@@ -196,6 +196,10 @@ private def bounds (lo hi : Expr) : Compile (String × String) := do
 /-- Only a whole traversal checks every length before binding the items.
     An explicit range leaves each access to check its own index. -/
 private def visits (s : Site) (h : Logical.TraversalHead) : Compile Visits := do
+  if h.extent matches .count then
+    let limit ← freshWord
+    expressionTo limit h.source
+    return ⟨"0",limit,← freshWord,none,pure (),none⟩
   let src ← prepareSelection h.source
   let binder := h.first.item
   if let .interval stop _ := h.extent then
@@ -287,27 +291,22 @@ partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List Pl
       if next.text == "if" then discard <| structured? next block itemBody else block
       if fall then mark s done_
     else mark s no
-  | "repeat" =>
-    discard take
-    let body ← freshLabel
-    let test ← freshLabel
-    let stop ← freshLabel
-    let count ← if (← peek).text == "<indent>" then pure none else do
-      let left ← freshWord
-      expressionInto left
-      emit s ["lt","0",left,"else",stop]
-      pure (some left)
-    mark s body
-    loopBody stop test block
-    mark s test
-    if let some left := count then
-      emit s ["sub",left,left,"1"]
-      emit s ["eq",left,"0","->",stop,body]
-    else
+  | "repeat" | "for" =>
+    if tok.text == "repeat" && (← peekAt 1).text == "<indent>" then
+      discard take
+      let body ← freshLabel
+      let test ← freshLabel
+      let stop ← freshLabel
+      mark s body
+      loopBody stop test block
+      mark s test
       expect "until"
       loopBody stop test (condition stop body)
       expect ";"
-    mark s stop
+      mark s stop
+    else
+      let inputs ← syntaxP Logical.traversalHead
+      counted s inputs (if inputs.extent matches .count then block else itemBody inputs.fields)
   | "while" =>
     discard take
     let test ← freshLabel
@@ -320,10 +319,6 @@ partial def structured? (tok : Token) (block : Compile Unit) (itemBody : List Pl
       block
     if ← fallsThrough then jump s test
     mark s stop
-  | "for" =>
-    discard take
-    let inputs ← syntaxP Logical.traversalHead
-    counted s inputs (itemBody inputs.fields)
   | "break" | "continue" =>
     unless (← peekAt 1).text == ";" do return false
     discard take

@@ -104,6 +104,10 @@ private def items (site : Site) (ordinal : Option Token) (item : Surface.Frame.L
 
 private def RangeSource.bounds (r : RangeSource) (site : Site) : Read Extent := do
   let {ordinal,first,source,companions,extent} := r.inputs
+  if extent matches .count then
+    let limit ← temporary
+    discard <| valueInto source limit
+    return ⟨"0",limit,← temporary,none,pure (),none⟩
   if let .interval hi _ := extent then
     let (start,stop) ← endpoints source hi
     let dst ← introduce first.item.text "word"
@@ -163,24 +167,14 @@ def each (site : Site) (header : Phrase) (body : RangeSource → Read Unit) : Re
       goto site test
       mark site exit_
 
-def repeatBody (site : Site) (ending : Repetition) (body : Read Unit) : Read Unit := do
+def repeatBody (site : Site) (words : Phrase) (body : Read Unit) : Read Unit := do
   let begin ← label
   let test ← label
   let done_ ← label
-  let after ← match ending with
-    | .post words => pure (iteration test done_ (condition words done_ begin))
-    | .times words => do
-      let count ← liftM (words.read (← syntaxContext) Surface.Frame.valueExpression)
-      let remaining ← temporary
-      discard <| valueInto count remaining
-      effect site "lt" ["0", remaining] (.otherwise done_)
-      pure (do
-        effect site "sub" [remaining, remaining, "1"]
-        effect site "eq" [remaining, "0"] (.branch done_ begin))
   mark site begin
   iteration test done_ (scopedBody body)
   mark site test
-  after
+  iteration test done_ (condition words done_ begin)
   mark site done_
 
 end Vive.Compiler.Correspondence.Framed

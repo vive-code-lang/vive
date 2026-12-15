@@ -101,7 +101,7 @@ private theorem allocate (ok : fits r) :
   rw [show budget g+Loop.fuel (size r)+8=(budget g+1+(Loop.fuel (size r)+6))+1 by omega]
   exact call.before (step (g.body.site 3) calc_)
 
-def cost : Adapter.Cost := ⟨26+budget g,7⟩
+def cost : Adapter.Cost := ⟨27+budget g,8⟩
 include g in
 theorem executes : (spec r).runs p q ((cost g).bound (spec r).units) := by
   let f := args r ++ Array.replicate 7 none
