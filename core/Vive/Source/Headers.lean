@@ -366,8 +366,6 @@ def Context.ordinary (ctx : Context) (s : Scope) (r : Row) : Except String Scope
     let (defaults,_) ← Pass.finish (Frame.Logical.placeDefaults s.defaults)
       {path := ctx.path,tokens := ← ctx.tokens r,typeName? := ctx.typeName?}
     return {s with defaults}
-  if starts ["implements"] then
-    return {s with implementations := s.implementations.push ⟨r,s.qualifier,⟨s.signatures,s.defaults⟩⟩}
   return s
 
 def mapHead (row : Substring) := RowHead.begins (RowHead.bare row) ["map"]
@@ -512,12 +510,17 @@ def Context.group (ctx : Context) (s : Scope) (r : Row) : Except String (Scope �
   else if logicalHead slice then ctx.logical s r
   else do return (← ctx.ordinary s r,.skip)
 
+def Scope.implement (s : Scope) (r : Row) (rest : Substring) : Scope :=
+  {s with physicalBody := (implementationFrame? rest).isSome
+          implementations := s.implementations.push ⟨r,s.qualifier,⟨s.signatures,s.defaults⟩⟩}
+
 def Context.plan (ctx : Context) (s : Scope) (r : Row) : Except String (Scope × Entry) :=
   let slice := r.slice
   if s.physicalBody then
     let next := s.annotateSlots (annotatedOperands slice)
     .ok ({next with physicalBody := procedureRow true slice},.skip)
   else if !Rows.topLevel slice then .ok (s,.skip)
+  else if let some rest := RowHead.after? slice "implements" then .ok (s.implement r rest,.skip)
   else
     let head := Head.read slice
     -- Plain layouts supply grants without replacing any physical rows.

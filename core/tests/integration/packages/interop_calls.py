@@ -335,9 +335,10 @@ def package_shared_requirements(tmp):
     interface.write_text('pub fn run(x:word):word !{spawn}\n')
     body = project / 'body.vive'
     body.write_text(
+        'pub signature Step(v:word) -> out:word\n'
         'fn idle()\n  return\n'
-        'implements run in x y?\n  parallel idle | idle -> done done done done done\n'
-        'done:\n  set y x\n  return ok\nend\n')
+        'implements run in x y?\n  parallel idle | idle -> places places places places places\n'
+        'places:\n  set y x\nsignature: return ok\nend\n')
     cache = tmp / 'parallel-cache'
     invoke(project, cache, 'check')
     interface.write_text(interface.read_text().replace(' !{spawn}', ''))

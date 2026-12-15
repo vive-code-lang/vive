@@ -134,6 +134,7 @@ def Plan (text : String) (ctx : Context) (r : Row) (s t : Scope) (entry : Entry)
     let next := s.annotateSlots (Vive.Source.Headers.annotatedOperands r.slice)
     t = {next with physicalBody := Vive.Source.procedureRow true r.slice} ∧ entry = .skip
   else if !topLevel r.slice then t = s ∧ entry = .skip
+  else if let some rest := Vive.Source.RowHead.after? r.slice "implements" then t = s.implement r rest ∧ entry = .skip
   else if let some ws := layoutHeader? (Head.read r.slice).bare then
     if scopedFields ws then ∃ stop ds, IndentedGroup text ctx r s t stop ds ∧ entry = .group stop ds
     else
@@ -153,6 +154,9 @@ theorem plan_iff (row : File.Authored text r) (at_ : CursorAt text r.after) (ctx
   · simp [eq_comm]
   split
   · simp [eq_comm]
+  cases Vive.Source.RowHead.after? r.slice "implements"
+  case some rest => simp [eq_comm]
+  dsimp only
   cases found : layoutHeader? (Head.read r.slice).bare
   case some ws =>
     dsimp only
@@ -224,6 +228,8 @@ theorem Plan.group (h : Plan text ctx r s t (.group stop ds)) :
   · cases h.2
   refine ⟨by simpa using ‹¬(!topLevel r.slice) = true›,?_⟩
   split at h
+  · cases h.2
+  split at h
   · rename_i ws found
     split at h
     · rename_i typed
@@ -269,6 +275,8 @@ theorem Plan.logical (h : Plan text ctx r s t (.logical head)) :
   split at h
   · cases h.2
   refine ⟨by simpa using ‹¬(!topLevel r.slice) = true›,?_⟩
+  split at h
+  · cases h.2
   split at h
   · split at h <;> obtain ⟨_,_,_,e⟩ := h <;> cases e
   split at h

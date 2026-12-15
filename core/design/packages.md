@@ -463,7 +463,8 @@ Local types, named signatures and short calls use the Surface body’s scope. Fo
 `namespace api` declares `pub fn run(n:word):word`, write
 `implements api_run(x) => step(x)?`. In `namespace lane` this calls
 `lane_step` if it is visible, otherwise `step`.
-Labelled instructions keep their own arithmetic rules.
+Labelled instructions keep their own arithmetic rules. Until `end`,
+labels such as `places:` and `signature:` leave the file’s defaults unchanged.
 A private shared function is visible to the other files of its module.
 The [implementation proof](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
 shows why a later file cannot supply a second body for the same header.

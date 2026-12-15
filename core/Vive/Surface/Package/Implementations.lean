@@ -22,8 +22,8 @@ structure Claim where
   expression : Array Token := #[]
 
 def Claim.read (file : String) (row : Source.Rows.Row) : Result Claim := do
-  if let "implements" :: name :: "in" :: actuals := Source.lineTokens row.slice then
-    return {name := Source.labelName name,actuals,raw := true}
+  if let some (name,slots) := (Source.RowHead.after? row.slice "implements").bind Source.implementationFrame? then
+    return {name := Source.labelName name.toString,actuals := Source.lineTokens slots,raw := true}
   let (tokens,after_) ← Source.Rows.tokens file row
   let parse : Parse Claim := do
     expect "implements"

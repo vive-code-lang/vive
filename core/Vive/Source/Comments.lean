@@ -9,11 +9,22 @@ import Vive.Source.AssemblyText
     import readers see their original line and scalar coordinates. -/
 namespace Vive.Source
 
+/-- Distinguish a labelled implementation from a parenthesized body.
+    Only the binder needs to tokenize the frame operands. -/
+@[inline] def implementationFrame? (rest : Substring) : Option (Substring × Substring) := do
+  let name := rest.takeWhile fun c => c != '(' && !c.isWhitespace
+  let tail := ({rest with startPos := name.stopPos} : Substring).trimLeft
+  let args ← RowHead.dropPrefix? tail "in"
+  guard (args.isEmpty || args.front.isWhitespace || args.front == '#')
+  return (name,args)
+
 /-- At the left margin, a physical instruction label can use any
     directive name. -/
 def procedureRow (body : Bool) (row : Substring) : Bool :=
   if body then
     !codeEnd row.trimLeft
+  else if let some rest := RowHead.after? row "implements" then
+    (implementationFrame? rest).isSome
   else if Bodies.functionHead row then
     let tail := row.dropWhile (· != '=')
     !tail.isEmpty && (tail.drop 1).front != '>' &&
