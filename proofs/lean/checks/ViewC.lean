@@ -2,7 +2,7 @@
 import Lean
 import Vive.Compiler.Load
 import Vive.Compiler.Entries
-import Vive.Compiler.Coverage.Products
+import Vive.Compiler.Coverage.Views
 import Vive.C.RuntimeHeader
 import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.Objects
@@ -482,8 +482,16 @@ private def checkEdits (src : String) (changes : List (String × String)) (worke
   let r : Request := {symbol := "vive_entry"}
   let g ← IO.ofExcept (Objects.specialize r input "step")
   let raw ← IO.ofExcept (r.emit input "step")
-  let read := fun product => Views.readEdits g "step" r.symbol (.ok product) (r.candidate g "step")
+  let read := fun product => (Views.editHeader r.symbol (.ok product)).bind fun h =>
+    Views.readEdits g "step" h (r.candidate g "step")
   let a ← IO.ofExcept (read raw)
+  let entry := {raw with unit := {raw.unit with definitions := [a.text]}}
+  let units := {Vive.Compiler.Coverage.products input g "step" with external := .pure (.ok entry)}
+  let some report := Vive.Compiler.Coverage.viewReports g a.body.original (Typing.certify g _) units
+    | throwError "missing edit admission report"
+  let .object fields := report.views | throwError "missing edit admission report"
+  unless (fields.lookup "established").isSome && (report.linked ()).isNone do
+    throwError "expected only pointer preflight without a worker"
   for (before,after) in changes do
     let definitions := raw.unit.definitions.map fun t => worker (t.replace before after)
     if (read {raw with unit := {raw.unit with definitions}}).isOk then

@@ -23,7 +23,7 @@ def editing (q : CheckedProc) (e : Edits) :=
 
 instance : Decidable (editing q e) := by unfold editing; infer_instance
 
-structure Editor (source : Checked) (root symbol : String) (output : Result C.Export) where
+structure EditHeader (symbol : String) (output : Result C.Export) where
   product : C.Export
   generated : output = .ok product
   text : String
@@ -33,14 +33,8 @@ structure Editor (source : Checked) (root symbol : String) (output : Result C.Ex
   named : header.call.name = symbol
   pointers : header.call.byValue = false
   checks : header.guarded
-  body : Body source root header.call.target product.unit
-  original : editing body.original header
-  target : editing body.image.proc header
-  arguments : body.image.definition.worker.params.map C.Views.Variable.mode = header.call.modes
-  retains : Transfers.Retention body.graph (header.captures.map (root,·))
 
-def readEdits (source : Checked) (root symbol : String) (output : Result C.Export) (optimized : Candidate)
-    (types := Typing.certify source root) : Result (Editor source root symbol output) := do
+def editHeader (symbol : String) (output : Result C.Export) : Result (EditHeader symbol output) := do
   match output with
   | .error why => throw why
   | .ok product =>
@@ -52,13 +46,26 @@ def readEdits (source : Checked) (root symbol : String) (output : Result C.Expor
       | some h =>
         if form : h.call.name = symbol ∧ h.call.byValue = false then
           if guards : h.guarded then
-            let body ← readBody source root h.call.target product.unit optimized types
-            if edits : editing body.original h ∧ editing body.image.proc h ∧
-                body.image.definition.worker.params.map C.Views.Variable.mode = h.call.modes then
-              let retained ← Transfers.Retention.inspect body.graph (h.captures.map (root,·))
-              return ⟨product,rfl,text,last,h,parsed,form.1,form.2,guards,body,edits.1,edits.2.1,edits.2.2,retained⟩
-            throw "input or result slots differ from the source or worker"
+            return ⟨product,rfl,text,last,h,parsed,form.1,form.2,guards⟩
           throw "incomplete or excessive word and view range tests"
         throw "different public pointer entry"
+
+structure Editor (source : Checked) (root symbol : String) (output : Result C.Export)
+    extends EditHeader symbol output where
+  body : Body source root header.call.target product.unit
+  original : editing body.original header
+  target : editing body.image.proc header
+  arguments : body.image.definition.worker.params.map C.Views.Variable.mode = header.call.modes
+  retains : Transfers.Retention body.graph (header.captures.map (root,·))
+
+def readEdits (source : Checked) (root : String) (e : EditHeader symbol output) (optimized : Candidate)
+    (types := Typing.certify source root) : Result (Editor source root symbol output) := do
+  let h := e.header
+  let body ← readBody source root h.call.target e.product.unit optimized types
+  if edits : editing body.original h ∧ editing body.image.proc h ∧
+      body.image.definition.worker.params.map C.Views.Variable.mode = h.call.modes then
+    let retained ← Transfers.Retention.inspect body.graph (h.captures.map (root,·))
+    return ⟨e,body,edits.1,edits.2.1,edits.2.2,retained⟩
+  throw "input or result slots differ from the source or worker"
 
 end Vive.Compiler.Rendered.Views

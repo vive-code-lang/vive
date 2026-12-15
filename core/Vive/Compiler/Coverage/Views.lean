@@ -14,7 +14,9 @@ namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode)
 
-private def preflight := ["ViveProofs.Renderer.Views.Emission.linked","ViveProofs.Renderer.Views.ABI.rejected"]
+private def preflight (edited : Bool) :=
+  if edited then ["ViveProofs.Renderer.Views.ABI.Edits.preflight","ViveProofs.Renderer.Views.ABI.Edits.rejected"]
+  else ["ViveProofs.Renderer.Views.Emission.linked","ViveProofs.Renderer.Views.ABI.rejected"]
 private def ranges := [
   "Admission checks every nonempty view and result address. Read-only views may overlap. Writable regions are disjoint from other regions",
   "A failed preflight returns refusal before entering the worker, preserving every caller byte"]
@@ -114,16 +116,14 @@ private structure PublicCall (graph : Checked) (root : String) where
 private def readPublic (graph : Checked) (name : String) (r : Rendered.Request)
     (types : Typing.CheckResult graph name) (target : Rendered.Candidate)
     (edited : Bool) (output : Result C.Export) : Except (String × Bool) (PublicCall graph name) :=
-  if edited then
-    match Rendered.Views.readEdits graph name r.symbol output target types with
-    | .ok c => .ok ⟨c.product.unit,c.header.call,c.body,c.header.words.length,c.header.taken.length⟩
-    | .error why => .error (why,false)
-  else
-    match Rendered.Views.emission r graph name output with
-    | .error why => .error (why,false)
-    | .ok e => match Rendered.Views.inspect e target types with
-      | .ok c => .ok ⟨c.product.unit,c.header.wrapper,c.toBody,0,0⟩
-      | .error why => .error (why,true)
+  if edited then do
+    let e ← (Rendered.Views.editHeader r.symbol output).mapError (·,false)
+    let c ← (Rendered.Views.readEdits graph name e target types).mapError (·,true)
+    return ⟨c.product.unit,c.header.call,c.body,c.header.words.length,c.header.taken.length⟩
+  else do
+    let e ← (Rendered.Views.emission r graph name output).mapError (·,false)
+    let c ← (Rendered.Views.inspect e target types).mapError (·,true)
+    return ⟨c.product.unit,c.header.wrapper,c.toBody,0,0⟩
 
 private def editRules :=
   ["host","preflight","rejected","source_iff","returns","Effect.read","Effect.captured","Effect.transferred","Effect.kept","Effect.refused","defined"].map
@@ -157,7 +157,7 @@ private def describe (c : PublicCall graph name)
     ["Vive.C.Preprocessor.Projection.body","Vive.Compiler.Rendered.Views.Profile.linked","Vive.Compiler.Rendered.Views.Profile.origin"]
     else
     ["Vive.C.Preprocessor.Projection.body","ViveProofs.Renderer.Views.ABI.configured_eq","ViveProofs.Renderer.Views.ABI.configured_source_iff"]
-  let boundary := if edit then editRules else preflight ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
+  let boundary := if edit then editRules else preflight false ++ ["ViveProofs.Renderer.Views.ABI.source_iff","ViveProofs.Renderer.Views.ABI.refusal",
     "ViveProofs.Renderer.Views.ABI.Response.load","ViveProofs.Renderer.Views.ABI.defined"]
   let cursor := if c.taken != 0 then ["Success publishes the returned inputs in the declared result order"] else if edit then ["Preflight checks edit pointer alignment. On either status the caller observes the final value of each edited word"] else []
   let backing := if c.edits != 0 then ["Edited inputs are writable uint64_t objects with eight-byte alignment. Reference starts with their values in native byte order. The comparison observes only the initial and final states of a sequential call"] else []
@@ -187,7 +187,7 @@ def viewReports (graph : Checked) (q : CheckedProc) (types : Typing.CheckResult 
   match read raw with
   | .ok c => return describe c
   | .error (why,guarded) =>
-    let gap : ViewReports := {views := if guarded then withField (fail why) "established" (proved preflight ranges header) else fail why}
+    let gap : ViewReports := {views := if guarded then withField (fail why) "established" (proved (preflight edited) ranges header) else fail why}
     let .ok unit := raw | return gap
     unless (guarded || edited) && C.Preprocessor.Projection.sensitive unit.unit do return gap
     let variant := fun fast => read (Rendered.Views.Profile.output (some fast) raw)

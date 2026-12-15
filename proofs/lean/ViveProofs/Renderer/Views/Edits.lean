@@ -12,7 +12,7 @@ namespace ViveProofs.Renderer.Views.ABI.Edits
 open Vive Vive.Core Reference
 open C.Views (Admitted Heap)
 open C.Views.Public (Edits Wrapper)
-open Compiler.Rendered.Views (Editor)
+open Compiler.Rendered.Views (EditHeader Editor)
 open Renderer.Optimization (Observation Completed)
 
 def capture (e : Edits) (h : Caller) (heap : Heap) : Option (List C.Views.Value) :=
@@ -61,17 +61,17 @@ structure Supplied (e : Edits) (h : Caller) (m : Memory) : Prop where
 section Worker
 
 variable {source : Checked} {root sym header : String} {output : Core.Result C.Export} {clang : Bool}
-variable (a : Editor source root sym output) (rt : C.Views.Runtime.Checked clang header) (macros : C.Scalar.Helpers)
+variable (boundary : EditHeader sym output) (a : Editor source root sym output) (rt : C.Views.Runtime.Checked clang header) (macros : C.Scalar.Helpers)
 variable {h : Caller} {m final : Memory} {obs : Observation} {reply : Reply} {heap : Heap} {fuel : Nat}
 
 include rt in
-theorem preflight : a.header.admit h.addresses (rt.library.link macros) ↔ admitted a.header h := by
-  exact a.header.linked a.checks (Runtime.linked rt macros) h.addresses
+theorem preflight : boundary.header.admit h.addresses (rt.library.link macros) ↔ admitted boundary.header h := by
+  exact boundary.header.linked boundary.checks (Runtime.linked rt macros) h.addresses
 
 include rt in
-theorem rejected (bad : ¬ admitted a.header h) :
-    run a.product clang header macros fuel h heap = .returned (.flag false) heap := by
-  simp [run,call,a.last,a.parsed,rt.parsed,preflight a rt macros,bad]
+theorem rejected (bad : ¬ admitted boundary.header h) :
+    run boundary.product clang header macros fuel h heap = .returned (.flag false) heap := by
+  simp [run,call,boundary.last,boundary.parsed,rt.parsed,preflight boundary rt macros,bad]
 
 private theorem subset : a.header.call.regions ⊆ a.header.ranges.regions := by
   have mode : a.header.ranges.byValue = false := a.pointers
@@ -96,7 +96,7 @@ include rt in
 private theorem entered (ok : Supplied a.header h m) :
     run a.product clang header macros fuel h m.regions = finish a.header h
       (C.Views.Program.invoke a.product.unit.definitions a.header.call.target fuel (h.actuals a.header.call.outputs.length) m.regions) := by
-  have pass := (preflight a rt macros).mpr ok.good
+  have pass := (preflight a.toEditHeader rt macros).mpr ok.good
   simp [run,call,a.last,a.parsed,rt.parsed,pass,ok.initial,invoke,a.body.image.resolved,a.arguments,
     C.Views.Program.invoke,C.Views.Program.resolved]
 

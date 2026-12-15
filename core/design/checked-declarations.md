@@ -2086,6 +2086,13 @@ For both writers, the linked entry also has a `renderedExport` verdict.
 Try `./vive coverage std.ascii_prefix ascii_prefix` for an edited
 input whose two speed profiles must pass independently.
 
+If the worker check stops after the reader validates the public entry,
+`renderedViews.established` records the [pointer preflight
+proof](../../proofs/lean/ViveProofs/Renderer/Views/Edits.lean).
+It covers the alignment of edited word pointers, separation of writable
+ranges and preservation of caller memory when admission fails. The full
+`renderedViews` verdict remains unsupported.
+
 Both worker readers follow [long sequences of word edits](../tests/integration/source_forms/logical_calls/declarations.py)
 in label order. In the view reader, a `continue` targets the
 [innermost C loop](../../proofs/lean/ViveProofs/Renderer/Views/Forever.lean).
