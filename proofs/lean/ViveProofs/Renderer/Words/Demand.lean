@@ -54,38 +54,64 @@ theorem execution (ran : Lowering.prepare graph entry names observe fresh bounda
   rw [law.entry arity] at stored
   exact ⟨m,link,stored,fun _ h => law.returned h⟩
 
-open Emitter.wordStorage (reserve exposes)
+open Emitter.wordStorage (exposes)
 
-private def exposed : Instr → List Nat
-  | .step op .. =>
-    if exposes op then (Typing.operands op).1.map Prod.snd ++ (Typing.operands op).2 else []
-  | _ => []
+private def inputs (op : Op) := (Typing.operands op).1.map Prod.snd ++ (Typing.operands op).2
 
-private theorem reserved (ids : Std.HashSet Nat) (ins : Instr) (i : Nat) :
-    (reserve ids ins).contains i ↔ ids.contains i ∨ i ∈ exposed ins := by
-  cases ins with
-  | step op _ _ => ?_
-  | _ => simp [reserve,exposed]
-  by_cases holds : exposes op <;> simp only [reserve,exposed,holds,↓reduceIte]
-  · unfold SlotUse.fold
-    apply Operation.foldOperands_rel op (fun (seen : Std.HashSet Nat) (xs : Typing.Traversal.Indices) =>
-      seen.contains i ↔ ids.contains i ∨ i ∈ xs.1.map Prod.snd ++ xs.2)
-    · simp
-    · intro role k seen xs ih
-      simp only [Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,ih,List.map_cons,List.cons_append,List.mem_cons]
-      simp only [eq_comm,or_comm,or_left_comm,or_assoc]
-    · intro k seen xs ih
-      cases k
-      · exact ih
-      · simp only [Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,ih,List.mem_append,List.mem_cons]
-        simp only [eq_comm,or_comm,or_left_comm,or_assoc]
+private def reserve (ids : Std.HashSet Nat) (op : Op) :=
+  SlotUse.fold op ids (fun seen _ i => seen.insert i)
+
+private theorem reserved (ids : Std.HashSet Nat) (op : Op) (i : Nat) :
+    (reserve ids op).contains i ↔ ids.contains i ∨ i ∈ inputs op := by
+  unfold reserve SlotUse.fold inputs
+  apply Operation.foldOperands_rel op (fun (seen : Std.HashSet Nat) (xs : Typing.Traversal.Indices) =>
+    seen.contains i ↔ ids.contains i ∨ i ∈ xs.1.map Prod.snd ++ xs.2)
   · simp
+  · intro role k seen xs ih
+    simp only [Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,ih,List.map_cons,List.cons_append,List.mem_cons]
+    simp only [eq_comm,or_comm,or_left_comm,or_assoc]
+  · intro k seen xs ih
+    cases k
+    · exact ih
+    · simp only [Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,ih,List.mem_append,List.mem_cons]
+      simp only [eq_comm,or_comm,or_left_comm,or_assoc]
 
-private theorem reservations (xs : List Instr) (ids : Std.HashSet Nat) (i : Nat) :
-    (xs.foldl reserve ids).contains i ↔ ids.contains i ∨ i ∈ xs.flatMap exposed := by
+private theorem reservations (xs : List Op) (ids : Std.HashSet Nat) (i : Nat) :
+    (xs.foldl reserve ids).contains i ↔ ids.contains i ∨ i ∈ xs.flatMap inputs := by
   induction xs generalizing ids with
   | nil => simp
   | cons a xs ih => simp only [List.foldl_cons,ih,reserved,List.flatMap_cons,List.mem_append,or_assoc]
+
+/-- The scan may stop early. A completed scan accounts for every PC. -/
+private theorem scanned {xs : List Nat} {step : (pc : Nat) → pc ∈ xs → α → Id (ForInStep α)}
+    (run : forIn' xs init step = out) (ready : List Nat → α → Prop) (stop : α → Prop)
+    (start : ready xs init)
+    (move : ∀ pc h s rest, ready (pc :: rest) s →
+      ForInStep.casesOn (motive := fun _ => Prop) (step pc h s).run stop (ready rest)) : stop out ∨ ready [] out := by
+  cases run
+  induction xs generalizing init with
+  | nil => exact .inr start
+  | cons pc rest ih =>
+    rw [List.forIn'_cons]
+    have here := move pc (by simp) init rest start
+    cases act : step pc (by simp) init <;> rw [act] at here
+    · exact .inl here
+    · exact ih here (fun a m => move a (List.mem_cons_of_mem _ m))
+
+private def exposures : Instr → List Op
+  | .step op .. => if exposes op then [op] else []
+  | _ => []
+
+private def Seen (e : Emitter) (todo : List Nat) (ops : List Op) : Prop :=
+  ∀ pc (h : pc < e.proc.code.size), pc ∉ todo → exposures e.proc.code[pc] ⊆ ops
+
+private theorem Seen.advance (h : pc < e.proc.code.size) (known : Seen e (pc :: rest) ops)
+    (was : ops ⊆ next) (now : exposures e.proc.code[pc] ⊆ next) : Seen e rest next := by
+  intro q bound done op hit
+  by_cases same : q = pc
+  · subst q
+    exact now hit
+  · exact was (known q bound (by simp [same,done]) hit)
 
 private theorem untouched (extra : List Nat) (mask : Array Bool) (away : i ∉ extra) :
     (extra.foldl (fun slots index => slots.setIfInBounds index true) mask)[i]? = mask[i]? := by
@@ -96,33 +122,92 @@ private theorem untouched (extra : List Nat) (mask : Array Bool) (away : i ∉ e
     rw [List.foldl_cons,ih _ away.2]
     simp [Ne.symm away.1]
 
+private theorem amendment (e : Emitter) (extra : List Nat) (i : Nat) :
+    (if extra.isEmpty then e.lowWords else { e.lowWords with
+      mask := extra.foldl (fun slots k => slots.setIfInBounds k true)
+        (if e.lowWords.isEmpty then Array.replicate e.narrowWords.mask.size false else e.lowWords.mask) }).contains i =
+      e.lowWords.contains i ∨ i ∈ extra := by
+  by_cases hit : i ∈ extra
+  · exact .inr hit
+  left
+  split
+  · rfl
+  rw [WordNarrow.Selection.contains]
+  dsimp only [Thunk.get]
+  rw [untouched extra _ hit,WordNarrow.Selection.contains]
+  by_cases empty : e.lowWords.mask.isEmpty
+  · have zero : e.lowWords.mask = #[] := Array.isEmpty_iff.mp empty
+    by_cases below : i < e.narrowWords.mask.size <;> simp [WordNarrow.Selection.isEmpty,zero,below]
+  · simp [WordNarrow.Selection.isEmpty,empty]
+
 /-- Every new narrow home fits on each visit and is absent from every call and loan. -/
 private theorem storage_choice {e : Emitter} {i : Nat} :
     e.wordStorage.contains i = e.lowWords.contains i ∨
-      i ∈ e.narrowWords ∧ i ∉ e.proc.code.toList.flatMap exposed := by
-  unfold Emitter.wordStorage
+      i ∈ e.narrowWords ∧ ∀ (pc : Nat) op yes no,
+        e.proc.code[pc]? = some (.step op yes no) → exposes op → i ∉ inputs op := by
+  simp only [Emitter.wordStorage,Id.run,Std.Range.forIn'_eq_forIn'_range',Id.instMonad]
   split
   · exact .inl rfl
-  dsimp only
+  generalize run : forIn' (m := Id) (_ : List Nat) _ _ = state
+  -- On early exit the worker keeps exactly its original storage. Otherwise
+  -- candidates are bounded and every exposed operation is recorded.
+  have checked := scanned run (fun todo s =>
+      s.fst = none ∧ (i ∈ s.snd.snd → i ∈ e.narrowWords) ∧ Seen e todo s.snd.fst)
+    (fun s => s.fst = some e.lowWords) (by
+      refine ⟨rfl,by simp,?_⟩
+      intro pc h absent
+      simp [←List.range_eq_range',Std.Range.size,h] at absent) (by
+      intro pc h s rest before
+      obtain ⟨_,small,seen⟩ := before
+      have bound : pc < e.proc.code.size := by simpa [←List.range_eq_range',Std.Range.size] using h
+      have advance {next} := Seen.advance (next := next) bound seen
+      dsimp only [Id.run]
+      generalize current : e.proc.code[pc] = ins at advance ⊢
+      cases ins with
+      | step op yes no => ?_
+      | _ => exact ⟨rfl,small,advance (by simp) (by simp [exposures])⟩
+      dsimp only
+      split
+      · rename_i held
+        exact ⟨rfl,small,advance (by simp) (by simp [exposures,held])⟩
+      rename_i unheld
+      have seen' : Seen e rest s.snd.fst := advance (by simp) (by simp [exposures,unheld])
+      split
+      · rfl
+      split
+      · split
+        · rename_i add
+          simp only [Bool.and_eq_true] at add
+          refine ⟨rfl,?_,seen'⟩
+          intro hit
+          rcases List.mem_cons.mp hit with rfl | old
+          · exact WordNarrow.Selection.contains_iff_mem.mp add.1.1
+          · exact small old
+        · exact ⟨rfl,small,seen'⟩
+      · exact ⟨rfl,small,seen'⟩)
+  rcases checked with stop | ⟨go,small,seen⟩
+  · simp [stop]
+  simp only [go]
+  have recorded {pc : Nat} {op yes no} (site : e.proc.code[pc]? = some (.step op yes no))
+      (hold : exposes op) : op ∈ state.snd.fst := by
+    obtain ⟨h,eq⟩ := Array.getElem?_eq_some_iff.mp site
+    exact seen pc h (by simp) (by simp [eq,exposures,hold])
   split
-  · exact .inl rfl
-  let extra := (Emitter.wordStorage.accumulators e).filter fun j =>
-    e.narrowWords.contains j && !e.lowWords.contains j && !(e.proc.code.foldl reserve {}).contains j
-  by_cases hit : i ∈ extra
-  · right
-    have free := (List.mem_filter.mp hit).2
-    simp only [Bool.and_eq_true,Bool.not_eq_true'] at free
-    refine ⟨WordNarrow.Selection.contains_iff_mem.mp free.1.1,?_⟩
-    intro inFrame
-    simp [←Array.foldl_toList,(reservations _ {} _).mpr (.inr inFrame)] at free
-  · left
-    rw [WordNarrow.Selection.contains]
-    dsimp only [Thunk.get]
-    rw [untouched extra _ hit,WordNarrow.Selection.contains]
-    by_cases empty : e.lowWords.mask.isEmpty
-    · have zero : e.lowWords.mask = #[] := Array.isEmpty_iff.mp empty
-      by_cases below : i < e.narrowWords.mask.size <;> simp [WordNarrow.Selection.isEmpty,zero,below]
-    · simp [WordNarrow.Selection.isEmpty,empty]
+  · let extra := state.snd.snd.filter (!(state.snd.fst.foldl reserve {}).contains ·)
+    rcases amendment e extra i with same | hit
+    · exact .inl same
+    have ⟨member,free⟩ := List.mem_filter.mp hit
+    refine .inr ⟨small member,?_⟩
+    intro pc op yes no site hold passed
+    have used := (reservations _ {} i).mpr (.inr (List.mem_flatMap.mpr ⟨op,recorded site hold,passed⟩))
+    simp [used] at free
+  · rename_i skip
+    rcases amendment e state.snd.snd i with same | hit
+    · exact .inl same
+    refine .inr ⟨small hit,?_⟩
+    intro pc op yes no site hold _
+    have touched := recorded site hold
+    simp [List.ne_nil_of_mem hit,List.ne_nil_of_mem touched] at skip
 
 /-- Call windows and borrows retain both their addressed operands and their
     dynamic index and length operands at the original carrier width. -/
@@ -135,8 +220,7 @@ theorem storage_exposed {e : Emitter} {pc : Nat} (chosen : Chosen e.toProcedure)
     obtain ⟨mask,rules,link⟩ := chosen
     rw [same,link,rules.unhandled site stop]
     simp [WordDemand.narrow]
-  · have hit := List.mem_of_getElem? (show e.proc.code.toList[pc]? = some _ by simpa using site)
-    exact False.elim (away (List.mem_flatMap.mpr ⟨_,hit,by simpa [exposed,held] using passed⟩))
+  · exact False.elim (away _ _ _ _ site held passed)
 
 /-- At every reached instruction the extra narrowing stores the same
     value as the checked projection. This includes both call exits. -/

@@ -48,7 +48,7 @@ theorem merged (enabled : e.debugInfo = some info)
     (out : e.mergedCode code sites plans frame = .ok body) :
     Positions e (indices sites code) body.blocks := by
   unfold Emitter.mergedCode at out
-  have same : e.wordStorage = e.lowWords := by simp [Emitter.wordStorage,enabled]
+  have same : e.wordStorage = e.lowWords := by simp [Emitter.wordStorage,enabled,Id.run]
   rw [same] at out
   cases targets : frame.targets with
   | nil => rw [targets] at out; cases out
