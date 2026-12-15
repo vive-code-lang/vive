@@ -109,6 +109,7 @@ pub fn main():word
   large:Mark<f64> := 1
   earlier:Flags<f64,f32> := Grid(large,small)
   guard key_sizes([forward(earlier)?,.(small,0)][0],earlier,1.0,1.0)? == 132
+  guard key_sizes(prefer(Container(Grid(large,small)).value,Flags(0,small))?,earlier,1.0,1.0)? == 132
   guard key_sizes(prefer(Flags(small,0),Flags(0,large))?,earlier,1.0,1.0)? == 132
   guard key_sizes(right(Flags(small,0),Flags(0,large))?,earlier,1.0,1.0)? == 132
   guard key_sizes(with_witness(Flags(small,0),earlier)?,earlier,1.0,1.0)? == 132
@@ -119,6 +120,9 @@ pub fn main():word
   pair64:Pair<Mark<f64>> := Pair(large,large)
   paired := Paired(Pair(loan(small)?,loan(small)?),pair64,16777217.0).value
   other:Reading<Mark<f64>> := Reading.Full(large)
+  lower:Reading<Mark<f32>> := Reading.Full(small)
+  vacant := [Reading.Empty(),forward(lower)?,other][0]
+  guard word(vacant.tag) == 0
   sample := Sample(if small == 1 then Reading.Empty() else Reading.Full(small),other,16777217.0).value
   guard batch.bits == measured.bits, paired.bits == measured.bits, sample.bits == measured.bits
   tag:Mark<u8> := 255
