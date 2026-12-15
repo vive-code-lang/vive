@@ -127,7 +127,7 @@ OUTCOMES = {
     "forwarded_selection": 7751,
     "shadowed_range": 291,
     "window_limits": 21,
-    "nested_operands": 619,
+    "nested_operands": 887,
     "select_helper": 85,
     "braced_catalog": 7237,
     "joined_catalog": 23111,

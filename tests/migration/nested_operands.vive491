@@ -18,6 +18,7 @@ fn main():word
     total +%= pass(static for amount in [3] => {cell})?
   expand Sum total
   expand Sum(total,5,count)
+  expand Sum(total,3,i,amount)
   static for cell extra in [amount 2, count 3, 7 2]
     static for amount in 0x2..(Span.len + extra)
       total +%= cell

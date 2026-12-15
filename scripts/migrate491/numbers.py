@@ -501,6 +501,18 @@ def _observed_tables(src, forms):
     return tables
 
 
+def _numeric_rows(src):
+    """Block selectors whose value and optional position are both numeric."""
+    ts = src.tokens
+    for loop in src.selectors:
+        if len(loop["fields"]) != 1 or ts[loop["first"] - 1].text == "=>":
+            continue
+        terms = [t.text for t in ts[loop["selector"]:loop["first"]]]
+        if ".." in terms or terms[0] == "[" and all(t.isdecimal() or t in ("[", ",", "]") for t in terms):
+            head = ts[loop["head"]]
+            yield (src.path, head.line, head.column), loop
+
+
 def _inner_cells(src):
     """Follow the checked substitutions of a single name or hole at each use."""
     def path(owner, rows):
@@ -513,6 +525,11 @@ def _inner_cells(src):
 
     sites = defaultdict(dict)
     workers = set(src.trace("worker_cell"))
+    renamed = {site for site, _ in src.forwarded_columns
+               if site in src.numeric_rows and site[1] in src.template_lines}
+    forwarded = {at for at, (site, (_, term)) in src.trace("range_columns")
+                 if site in renamed and term != ".."
+                 and src.template_lines[site[1]] == src.template_lines.get(src.position(at)[0])}
     hidden = set()
     for at, (owner, (rows, (member, (take, value)))) in src.trace("inner_operand"):
         pos = src.offset(*at)
@@ -545,7 +562,8 @@ def _inner_cells(src):
             # A written hole read the inner bare column. Keep the
             # formal so each invocation still supplies its own name.
             target = key
-        elif supplied not in outer and key not in outer and "{" + key + "}" not in outer:
+        elif (supplied not in outer and key not in outer and "{" + key + "}" not in outer
+              and (pos not in forwarded or member)):
             continue
         else:
             target = name[0] if take in (name[0], key) else take
@@ -560,6 +578,15 @@ def _inner_cells(src):
     for name, owner, rows, member, label in substitutions.selected_labels(src):
         hidden.add(name.span())
         sites[name.span(), member][path(owner, rows)] = None, label, rows
+
+    # A literal read may select a row in one call and an unchanged
+    # caller input in another. Neither read needs a second substitution.
+    for pos in sorted(forwarded):
+        name = NAME.match(src.text, pos)
+        if (name and name[0].strip("{}").isidentifier() and pos not in src.input_patterns
+                and pos not in src.row_codes and (name.span(), True) not in sites):
+            hidden.add(name.span())
+            sites.setdefault((name.span(), False), {})
 
     @cache
     def enclosing():
@@ -612,7 +639,8 @@ def _inner_cells(src):
             selected = {(src.locate(file), i) for (file, i), *_ in reads}
             for use in sorted(supplied.keys() - selected):
                 env = supplied[use]
-                if value := env.get(written, env.get(written.strip("{}"))):
+                fallback = written if span[0] in forwarded else None
+                if value := env.get(written, env.get(written.strip("{}"), fallback)):
                     if code:
                         value = substitutions.RowExpression(use, value)
                     for route, rows in enclosing().get(use, {(use,): []}).items():
@@ -677,37 +705,61 @@ def _range_operand(src, span, leaves, ranges):
     """Let each enclosing row choose a place without unrolling the numeric range."""
     ts = src.tokens
     i = src.index_at(span[0])
-    loop = next((f for f in reversed(src.selectors) if f["first"] <= i < f["stop"]), None)
-    if not loop or len(loop["fields"]) != 1 or ts[loop["first"] - 1].text == "=>":
+    loops = {site: loop for site, loop in src.numeric_rows.items() if loop["first"] <= i < loop["stop"]}
+    if not loops:
         return
-    if not any(t.text == ".." for t in ts[loop["selector"]:loop["first"]]):
-        return
-    head = ts[loop["head"]]
-    site = src.path, head.line, head.column
-    field, = loop["fields"]
-    labels = src.static_scopes[f"{src.path}:{head.line}"][2]
-    ordinal = labels[0] if len(labels) == 2 else ""
+    outside = ts[next(iter(loops.values()))["head"]]
+    at = outside.start
     written = src.text[slice(*span)]
     key = written.strip("{}")
-    choices = {}
+    choices, required = {}, set()
     for route, (target, value, rows) in leaves.items():
-        name = next((v for _, (_, row) in rows[1:] for k, v in row if k.strip("{}") == key), None)
-        if target[0] not in (site, None) or not name:
+        if target[0] and target[0] not in loops:
             return
         file, line = route[0]
-        _, use = observed_instance(src, src.locate(file), line, span[0], rows[1:])
-        if value == name:
-            place = written
-        elif dict(rows[0][1][1]).get(name) == value:
-            index = expand_name(ordinal, dict(use.bindings))[1]
-            place = src.renamed_columns.get((site, name), ordinal if name == index else field)
+        file = src.locate(file)
+        scopes = {src.authored(file, *tag, dedented=False): (j, dict(row))
+                  for j, (tag, (_, row)) in enumerate(rows)}
+        n = max((j + 1 for site, (j, _) in scopes.items() if site in loops), default=0)
+        outer = rows[n:]
+        _, use = observed_instance(src, file, line, span[0], outer)
+        env = dict(use.bindings)
+        name = next((v for _, (_, row) in outer for k, v in row if k.strip("{}") == key), None)
+        if name is None:
+            if outside.line not in src.template_lines:
+                return
+            at = src.rows[src.template_lines[outside.line]][0].start
+            name = expand_name(written, env)[1]
+        observed = src.range_reads.get((span[0], file, line), ())
+        for site in reversed(loops):
+            labels = src.static_scopes[f"{site[0]}:{site[1]}"][2]
+            roles = {expand_name(k, env)[1]: k for k in labels}
+            field = name if name in roles else name.strip("{}")
+            # A direct read has only a column site. After another
+            # substitution, match the final value on this exact row.
+            bound = (site, field) in observed if value == name else (
+                site in scopes and scopes[site][1].get(field) == value)
+            if field in roles and bound:
+                role = roles[field]
+                place = src.renamed_columns.get((site, role.strip("{}")), role)
+                required.add(site)
+                break
         else:
-            return
+            if value != name:
+                return
+            place = written
         if choices.setdefault(use, place) != place:
             return
+    if not required:
+        return
     if len(set(choices.values())) == 1:
         return next(iter(choices.values()))
 
+    # All places must be in scope when the selected name is bound.
+    site = max(required, key=lambda s: loops[s]["first"])
+    loop = loops[site]
+    head = ts[loop["head"]]
+    field, = loop["fields"]
     prefix = "picked_"
     while any(prefix in f.text for f in src.files.values()):
         prefix += "_"
@@ -717,7 +769,7 @@ def _range_operand(src, span, leaves, ranges):
         prefix += (binder if "{" in binder else "{" + binder + "}") + "_"
     slots = ranges[ts[loop["first"]], ts[loop["stop"] - 1], prefix]
     marks = {use: {slots.setdefault(place, str(len(slots)))} for use, place in choices.items()}
-    request = {span: (head.start, "selected_operand", marks)}
+    request = {span: (at, "selected_operand", marks)}
     if mark := instance_arguments(src, request, unused="_").get(span):
         return prefix + "{" + mark + "}"
 
@@ -726,6 +778,8 @@ def _inner_operands(src):
     edits, operands, selected, callers = {}, {}, {}, {}
     ranges = defaultdict(dict)
     for span, member, leaves in src.inner_cells:
+        if not leaves:  # Every expansion skipped this arm.
+            continue
         if not member and (span in src.bound_names or span[0] in src.varying_selectors):
             continue
         # Identical spellings can bind different places through a relay.
@@ -783,6 +837,7 @@ def _caller_rows(src, methods):
     # A projected column can carry a place local to the fragment's
     # caller. Supply the original selector there, before inner rows.
     src.renamed_columns = {}
+    src.numeric_rows = dict(_numeric_rows(src))
     src.inner_cells, src.skipped_inputs = _inner_cells(src)
     if src.inner_cells or src.trace("inner_operand"):
         reads = {src.offset(*at) for at, _ in src.trace("inner_operand")}

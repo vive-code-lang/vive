@@ -170,16 +170,22 @@ def implicit_columns(files):
     return {(head, key): names[key] for head, key in rows}, inputs
 
 
-def _supplied_column(src, head, key, header):
+def _supplied_columns(src, head, key, header):
+    """An ordinal and a value can exchange their labels across calls."""
     path, line, _ = head
     calls = src.template_calls.get((path, src.template_lines.get(line)), ())
-    if calls and (scope := src.static_scopes.get(f"{path}:{line}")):
-        for field in scope[2]:
-            labels = {expand_name(field, dict(args))[1].strip("{}") for _, args in calls}
-            if key in labels:
-                for t in header:
-                    if (raw := NAME.match(src.text, t.start)) and raw[0] == field:
-                        yield t._replace(end=raw.end()), labels | {field.strip("{}")}
+    if not calls or not (scope := src.static_scopes.get(f"{path}:{line}")):
+        return
+    labels = {field: {expand_name(field, dict(args))[1].strip("{}") for _, args in calls}
+              for field in scope[2]}
+    if not any(key in names for names in labels.values()):
+        return
+    for token in header:
+        raw = NAME.match(src.text, token.start)
+        if raw and (names := labels.get(raw[0])):
+            field = raw[0].strip("{}")
+            if key in names or (head in src.numeric_rows and names != {field}):
+                yield raw.span(), field, names | {field}
 
 
 def _shadowed(src, sites, projected):
@@ -225,16 +231,22 @@ def _shadowed(src, sites, projected):
             if not binder and (head, key) in src.renamed_columns:
                 continue
             name = name or fresh(used, key + "_row")
-            if not binder and len(matches := list(_supplied_column(src, head, key, header[:end]))) == 1:
-                # One formal binds different labels. The selected reads can
-                # follow it in each call, while literal reads can still vary.
-                token, labels = matches[0]
-                if all(term == ".." or at in selected for k in labels for at, term in uses.get((head, k), ())):
-                    binder = token
-                    src.input_patterns.add(binder.start)
-                    src.renamed_columns.update({(head, k): name for k in labels})
             if not binder:
-                src.review(src.offset(line, col), f"rename the column that shadows the forwarded {key} input")
+                matches = list(_supplied_columns(src, head, key, header[:end]))
+                if not matches or any(at not in selected for _, _, labels in matches
+                                      for k in labels for at, term in uses.get((head, k), ()) if term != ".."):
+                    src.review(src.offset(line, col), f"rename the column that shadows the forwarded {key} input")
+                    continue
+                for span, field, labels in matches:
+                    if (head, field) in src.renamed_columns:
+                        continue
+                    if len(matches) > 1:
+                        # Only the lexical binder uniquely identifies this column.
+                        labels = {field}
+                        name = fresh(used, (field if field.isidentifier() else key) + "_row")
+                    src.input_patterns.add(span[0])
+                    src.renamed_columns.update({(head, k): name for k in labels})
+                    yield span[0], span[1], name
                 continue
             yield binder.start, binder.end, name
         src.renamed_columns[head, key] = name

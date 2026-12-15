@@ -368,6 +368,7 @@ class Draft(Source):
         self.supplied_methods = {}
         self.value_calls = []
         self.bound_names = {}
+        self.range_reads = defaultdict(set)
         self.member_terms = defaultdict(list)
         self.qualified_reads = defaultdict(set)
         self.type_rows = defaultdict(list)
@@ -730,6 +731,11 @@ class Draft(Source):
                         pos, (method, target, origin, _, _, protocol) = payload
                         pair = method.partition("<")[0], target.partition("<")[0]
                         src.receiver_targets.setdefault(pos, {})[pair] = origin, protocol
+                    if name == "range_columns":
+                        pos, (group, (keys, term)) = payload
+                        if term != "..":
+                            at = pos, self.locate(filename), head[0]
+                            src.range_reads[at].update((group, k) for k in keys)
                     if name == "worker_place":
                         pos, (at, (root, (_, rows))) = payload
                         src.type_rows[pos, at, root].append(rows)
