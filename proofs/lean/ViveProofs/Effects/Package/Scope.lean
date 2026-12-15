@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Manifest
+import Vive.Core.Result.Lists
 
 /-! An image may carry a transitive dependency. A source import can name
     it only through an explicit manifest key or a selected SDK module. -/
@@ -21,11 +22,7 @@ private theorem installed (labels : List String) (prior : HashMap String String)
   | nil => simp
   | cons n ns ih =>
     rw [List.foldl_cons,ih,HashMap.getElem?_insert]
-    by_cases mem : name ∈ ns
-    · simp [mem]
-    · by_cases same : n = name
-      · simp [same,mem]
-      · simp [same,Ne.symm same,mem]
+    by_cases mem : name ∈ ns <;> simp [mem,eq_comm (a := n)]
 
 def Direct (deps : List (String × String)) (m : Interface) (name : String) : Prop :=
   (name,m.origin) ∈ deps ∨ ∃ alias, (alias,m.package) ∈ deps ∧ m.under alias = name
@@ -42,73 +39,49 @@ theorem import_selected (s : Scope) (deps : List (String × String)) (m : Interf
   · simp [direct.mp yes]
   · simp [mt direct.mpr yes]
 
-private def step (deps : List (String × String)) (s : Scope) (j : Lean.Json) : Result Scope := do
-  return s.importModule (dependencyAliases deps) (← Interface.fromApi j)
-
-private theorem provenance (external : List Lean.Json) (prior : Scope)
-    (run : external.foldlM (step deps) prior = .ok s) (hit : s.names[name]? = some key) :
-    (∃ j ∈ external, ∃ m, Interface.fromApi j = .ok m ∧ m.origin = key ∧ Direct deps m name) ∨
-    prior.names[name]? = some key := by
-  induction external generalizing prior with
-  | nil => cases run; exact .inr hit
-  | cons j js ih =>
-    rw [List.foldlM_cons] at run
-    cases decoded : Interface.fromApi j with
-    | error e => simp [step,decoded,bind,Except.bind] at run
-    | ok m =>
-      simp only [step,decoded,bind,Except.bind,pure,Except.pure] at run
-      rcases ih _ run with ⟨k,mem,rest⟩|installed
-      · exact .inl ⟨k,List.mem_cons_of_mem _ mem,rest⟩
-      rcases (import_selected prior deps m).mp installed with ⟨label,eq⟩|⟨_,old⟩
-      · exact .inl ⟨j,List.mem_cons_self,m,decoded,eq,label⟩
-      · exact .inr old
+private theorem imported_inv (run : importedScope external deps = .ok s) (P : Scope → Prop) (empty_ : P {})
+    (add : ∀ j ∈ external, ∀ prev m, P prev → Interface.fromApi j = .ok m →
+      P (prev.importModule (dependencyAliases deps) m)) : P s := by
+  refine Vive.Core.Result.foldlM_inv run P empty_ ?_
+  intro j mem prev out ok read
+  obtain ⟨m,decoded,step⟩ := Vive.Core.Result.bind_ok read
+  cases step
+  exact add j mem prev m ok decoded
 
 theorem imported_only (run : importedScope external deps = .ok s) (hit : s.names[name]? = some key) :
     ∃ j ∈ external, ∃ m, Interface.fromApi j = .ok m ∧ m.origin = key ∧ Direct deps m name := by
-  rcases provenance external {} run hit with found|empty
-  · exact found
-  · simp at empty
+  revert hit
+  refine imported_inv run (fun prev => prev.names[name]? = some key → _) (by simp) ?_
+  intro j mem prev m prior decoded found
+  rcases (import_selected prev deps m).mp found with ⟨label,eq⟩ | ⟨_,old⟩
+  · exact ⟨j,mem,m,decoded,eq,label⟩
+  · exact prior old
 
 /-- A selected origin always indexes a module under its canonical key. -/
 def Registered (s : Scope) :=
   ∀ (label key : String), s.names[label]? = some key →
     ∃ m, s.modules[key]? = some m ∧ m.origin = key
 
-theorem Registered.add (prior : Registered s) (m : Interface) (localModule : Bool) :
-    Registered (s.add m localModule) := by
+private theorem Registered.install (prior : Registered s) (m : Interface) (labels : List String) :
+    Registered {modules := s.modules.insert m.origin m, names := labels.foldl (·.insert · m.origin) s.names} := by
   intro label key hit
   by_cases own : m.origin = key
-  · exact ⟨m,by simp [Scope.add,own],own⟩
-  let alias := if localModule then m.name else m.qualifiedName
-  change (s.names.insert alias m.origin)[label]? = some key at hit
-  rw [HashMap.getElem?_insert] at hit
+  · exact ⟨m,by simp [own],own⟩
+  rw [installed] at hit
   split at hit
-  · exact False.elim (own (Option.some.inj hit))
+  · exact (own (Option.some.inj hit)).elim
   obtain ⟨old,found,origin⟩ := prior label key hit
-  exact ⟨old,by simp [Scope.add,HashMap.getElem?_insert,own,found],origin⟩
+  exact ⟨old,by simp [HashMap.getElem?_insert,own,found],origin⟩
+
+theorem Registered.add (prior : Registered s) (m : Interface) (localModule : Bool) :
+    Registered (s.add m localModule) :=
+  prior.install m [if localModule then m.name else m.qualifiedName]
 
 theorem Registered.importModule (prior : Registered s) (deps) (m : Interface) :
-    Registered (s.importModule (dependencyAliases deps) m) := by
-  intro label key hit
-  by_cases own : m.origin = key
-  · exact ⟨m,by simp [Scope.importModule,own],own⟩
-  obtain ⟨_,hit⟩ := ((import_selected s deps m).mp hit).resolve_left (fun h => own h.2)
-  obtain ⟨old,found,origin⟩ := prior label key hit
-  exact ⟨old,by simp [Scope.importModule,HashMap.getElem?_insert,own,found],origin⟩
-
-private theorem registered (external : List Lean.Json) (ok : Registered prior)
-    (run : external.foldlM (step deps) prior = .ok s) : Registered s := by
-  induction external generalizing prior with
-  | nil => cases run; exact ok
-  | cons j js ih =>
-    rw [List.foldlM_cons] at run
-    cases decoded : Interface.fromApi j with
-    | error e => simp [step,decoded,bind,Except.bind] at run
-    | ok m =>
-      simp only [step,decoded,bind,Except.bind,pure,Except.pure] at run
-      exact ih (ok.importModule deps m) run
+    Registered (s.importModule (dependencyAliases deps) m) :=
+  prior.install m _
 
 theorem imported_registered (run : importedScope external deps = .ok s) : Registered s :=
-  registered external (by simp [Registered]) run
+  imported_inv run Registered (by simp [Registered]) fun _ _ _ m ok _ => ok.importModule deps m
 
 end ViveProofs.Effects.Package
