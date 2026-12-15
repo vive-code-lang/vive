@@ -1026,6 +1026,24 @@ fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
             changed = request('api', path='lib.vive', source=source)
             self.assertNotEqual(report['fingerprint'], changed['fingerprint'])
 
+    def test_review_of_independent_defaults_keeps_both_prices_in_each_row(self):
+        source = """codes Fees = A=1 B=2 C=3 D=4 East=10 West=11 North=12 South=13
+fragment Count(place out,syntax a,syntax b,syntax c,syntax d,
+    w:word=word(Fees::{a}),x:word=word(Fees::{b}),y:word=word(Fees::{c}),z:word=word(Fees::{d}))
+  out = w +% x +% y +% z
+pub fragment Read(place out,syntax A=E,syntax B=W,syntax C=N,syntax D=S)
+  static for (A,`A`) in [(E,East)]
+    static for (B,`B`) in [(W,West)]
+      static for (C,`C`) in [(N,North)]
+        static for (D,`D`) in [(S,South)]
+          expand Count(out,`A`,`B`,`C`,`D`)
+"""
+        report = request('api', source=source, path='lib.vive')['templates']['Read']
+        while 'selections' in report:
+            report = report['selections'][0]
+        prices = {v for use in report['expansions'] for v in use.get('constants', {}).values()}
+        self.assertEqual(prices, {1, 2, 3, 4, 10, 11, 12, 13})
+
     def test_review_keeps_columns_that_are_distinct_after_substitution(self):
         for row, term, aliases, result in [
             ('(T,`T`) in [(Left,Right)]', 'T.bit_width + `T`.bit_width', {'Left', 'Right'}, 24),

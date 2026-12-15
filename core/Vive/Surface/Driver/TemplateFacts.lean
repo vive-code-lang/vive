@@ -2306,7 +2306,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         unless item.layouts.isEmpty do modify fun r => {r with layouts := item.layouts ++ r.layouts}
         let row := item.report call.row b.display
         guards ← record row (if branch then some call.names else none) (← get).expansions.size guards
-      let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) : StateM Reads (List GuardCall) := do
+      -- Iterate choices with one review state. A chain of StateM
+      -- actions here keeps a call frame for each matching row.
+      let review (target : NestedUse) (_found : target.family.definitionId ∈ available.get) : StateM Reads (List GuardCall) := fun r => Id.run do
+        let mut r := r
         let g := target.family
         let enclosing? := target.enclosing?
         let local_ := enclosing?.elim local_ (·.1)
@@ -2339,7 +2342,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         -- A caller can match either the component or the assembled name.
         let both := !columns.isEmpty && (columns.any (fun c => (route.get[c.key]?).any (·.argument)) ||
           target.operands.any (fun p => !omitted p && !p.input.captured && (input? route.get (operandText p)).any (·.argument)))
-        if delegates && fragmentContent g == .members then modify fun r => {r with delegated := true}
+        if delegates && fragmentContent g == .members then r := {r with delegated := true}
         let name? := if target.varies then some target.name else none
         let siblings := if g.assembly then selected.catalogs f.body.size true
           else if fields?.isNone || outer?.isSome then [] else selected.catalogs j
@@ -2387,24 +2390,25 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
               -- Each sequence has the helper's declared arity.
               let actuals := before?.elim actuals fun (_,ids) => actuals ++ ids
               let use := (g.definitionId,actuals,project?,name?)
-              let cached? := (← get).reports[use]?
+              let cached? := r.reports[use]?
               let seen := cached?.any (·.1 == b.subject)
               if seen && !branch then continue
-              let pos := (← get).expansions.size
-              let selectors? ← if seen then pure none else follow g ⟨supplied,links,before?.map Prod.fst⟩ project? _found
+              let pos := r.expansions.size
+              let (selectors?,next) := if seen then (none,r) else
+                follow g ⟨supplied,links,before?.map Prod.fst⟩ project? _found r
               let item := cached?.elim (expansion g b operands supplied links project? selectors?) (·.2)
               let row := name?.elim item.row fun n => item.row.setObjVal! "name" (.str n)
               -- Each branch has its own input requirements and instructions.
               let required? := if branch then item.required? else none
               let names? := required?.map fun refs => target.operands.filterMap fun p =>
                 if !omitted p && refs.contains (Frame.Family.unbraced p.key) then some (operandText p) else none
-              calls ← record row names? pos calls
+              (calls,r) := record row names? pos calls next
               if seen then continue
-              modify fun r => {r with
+              r := {r with
                 reports := r.reports.insert use (b.subject,item)
                 cells := item.cells ++ r.cells
                 layouts := item.layouts ++ r.layouts}
-        return calls
+        return (calls,r)
       for target in targets do
         if h : target.family.definitionId ∈ available.get then guards := (← review target h) ++ guards
       continue
