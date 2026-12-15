@@ -26,18 +26,10 @@ private theorem promised {p q : CallFrame.Plan} (l : Supply.Includes a p.contain
     · have diff := released clear_ pos
       simp at diff
     exact has
-  have eq (x j : Nat) (mem : (x,j) ∈ args.zipIdx) :
-      (x != i || (p.contains (name,j,side) && !ws.any (·.position == j))) =
-      (x != i || (q.contains (name,j,side) && !ws.any (·.position == j))) := by
-    by_cases here : x = i
-    · subst x
-      rw [l _ (both mem),r _ (both mem)]
-    simp [bne_iff_ne.mpr here]
-  apply Bool.eq_iff_iff.mpr
-  simp only [CallFrame.keeps,List.all_eq_true]
-  constructor <;> rintro ok ⟨slot,index⟩ pair <;> have has := ok (slot,index) pair
-  · simpa only [eq _ _ pair] using has
-  simpa only [eq _ _ pair] using has
+  simp only [CallFrame.keeps]
+  apply ScalarInputs.keepsActual_congr
+  intro j mem
+  exact (l _ (both mem)).trans (r _ (both mem)).symm
 
 private theorem congruent {p q : CallFrame.Plan} (first : Supply.Includes a p.contains) (second : Supply.Includes a q.contains)
     (r : ReadMap) (ready : stable (r.operation op) ∨ forwards code k a side (r.operation op)) :

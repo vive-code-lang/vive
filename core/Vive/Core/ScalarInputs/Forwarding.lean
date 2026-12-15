@@ -86,8 +86,8 @@ def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
 
 abbrev Formal := CallFrame.Formal
 
-def primitiveKeeps (i : Nat) (op : Op) : Bool :=
-  match written true op with
+def primitiveKeeps (i : Nat) (op : Op) (ok := true) : Bool :=
+  match written ok op with
   | some changed => !changed.contains i
   | none => SlotUse.disjoint i op
 
@@ -111,9 +111,28 @@ def bankKeeps (d : Proc) (cmd : IR.Bank) (i : Nat) : Bool :=
   | .bank cmd => bankKeeps d cmd i
   | op => primitiveKeeps i op
 
+/-- A caller keeps its slot if every matching formal retains it and
+    receives the whole argument. -/
+abbrev keepsActual (args : List Nat) (ws : List CallWindow) (i : Nat) (held : Nat → Bool) :=
+  Analysis.Indexed.all args fun j a => a != i || (held j && !ws.any (·.position == j))
+
+theorem keepsActual_iff :
+    keepsActual args ws i held ↔ ∀ j, (i,j) ∈ args.zipIdx → held j ∧ ws.any (·.position == j) = false := by
+  simp [keepsActual,Analysis.Indexed.all,List.all_eq_true,Prod.forall,Decidable.or_iff_not_imp_left]
+  exact ⟨fun h j m => h i j m rfl,fun h _ j m eq => h j (eq ▸ m)⟩
+
+theorem keepsActual_congr {args : List Nat} {left right : Nat → Bool}
+    (eq : ∀ j, (i,j) ∈ args.zipIdx → left j = right j) :
+    keepsActual args ws i left = keepsActual args ws i right := by
+  rw [Bool.eq_iff_iff,keepsActual_iff,keepsActual_iff]
+  constructor <;> intro h j m <;> simpa only [eq j m] using h j m
+
+@[simp] theorem keepsActual_map {edit : CallWindow → CallWindow} (same : ∀ w, (edit w).position = w.position) :
+    keepsActual args (ws.map edit) i held = keepsActual args ws i held := by
+  simp [keepsActual,Function.comp_def,same]
+
 @[inline] def permitsWith (kept : Nat → Op → Bool) (has : Formal → Bool) (i : Nat) : Instr → Bool
-  | .step (.call name _ args windows) .. => Analysis.Indexed.all args fun j a =>
-      a != i || (has (name,j) && !windows.any (·.position == j))
+  | .step (.call name _ args windows) .. => keepsActual args windows i fun j => has (name,j)
   | .step op .. => kept i op
   | _ => true
 

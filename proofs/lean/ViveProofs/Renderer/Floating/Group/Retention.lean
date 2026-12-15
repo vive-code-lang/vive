@@ -28,9 +28,8 @@ abbrev Kept (r : Transfers.Retention p seeds) (f : Member p u) (start out : Slot
 theorem Kept.same : Kept r f s s := fun _ _ => rfl
 
 private theorem scalar_safe (h : Transfers.preservesInput d i (.step (.scalar dst op) yes no) = true) : dst ≠ i := by
-  have h' : CallFrame.keeps {} i true (.scalar dst op) := (Bool.and_eq_true_iff.mp h).1
-  apply Ne.symm
-  simpa [CallFrame.keeps, Range.writtenSlots, beq_eq_false_iff_ne] using h'
+  change (!([dst].contains i)) = true at h
+  simpa [ne_comm] using h
 
 private theorem keeps {start last : Machine.Frame}
     (step : Machine.Permitted p policy start [] mem (.next last [] after))

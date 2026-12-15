@@ -27,20 +27,9 @@ theorem window_layout (view : ByteView) (mem : Memory) (start offset : Nat) (lay
 theorem untouched_step (source : proc.code[pc]? = some (.step op yes no))
     (kept : ScalarInputs.untouched slot op = true)
     (edge : Reference.RawStep proc policy pc before dst after) : after[slot]? = before[slot]? := by
-  cases edge with
-  | jump actual => simp [source] at actual
-  | scheduled site event =>
-    rw [source] at site; cases site
-    cases event <;> contradiction
-  | denied | windowRefused => rfl
-  | op actual executed =>
-    rw [source] at actual
-    cases actual
-    exact Range.preservesSlot_sound executed kept
-  | call actual _ returned =>
-    rw [source] at actual
-    cases actual
-    apply Range.call_other
-    simpa [ScalarInputs.untouched,Range.writtenSlots,List.contains_iff_mem] using kept
+  apply WordInputs.step_kept edge
+  intro ins site
+  cases Option.some.inj (site.symm.trans source)
+  exact kept
 
 end Vive.Core.ReadWindows

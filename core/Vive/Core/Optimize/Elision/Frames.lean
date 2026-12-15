@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame
+import Vive.Core.CallFrameProof
 import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Optimize.Elision.Reference
@@ -118,26 +119,22 @@ private theorem restored (valid : Authorized prog plan)
     observe (restoreArgs (moveArgs s args) args (restoreParents parents returned)) i = observe s i := by
   apply ScalarInputs.restore_projection (callee := q) _ prepared
   intro j pair
-  have passed := List.all_eq_true.mp test (i,j) pair
-  have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
-  obtain ⟨code,available,all⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ both.1)
+  obtain ⟨held,plain⟩ := CallFrame.keeps_call.mp test _ pair
+  obtain ⟨code,available,all⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ (Std.HashSet.mem_toList.mpr held))
   obtain ⟨src,read,rfl⟩ := Option.map_eq_some'.mp available
   rw [addressCode_eq] at all
   obtain ⟨_,lookup,rfl⟩ := CallFrame.body_of read
   cases Option.some.inj (lookup.symm.trans found)
   obtain ⟨h,trace,same⟩ := body j
-  exact ⟨both.2,same (by simpa [CallFrame.intact,exits,addressInstr] using all pc h trace)⟩
+  exact ⟨plain,same (by simpa [CallFrame.intact,exits,addressInstr] using all pc h trace)⟩
 
 private theorem external_call (valid : Authorized prog plan)
     (found : prog.procs.find? (·.decl.name == name) = some q) (leaf : q.decl.nativeLeaf = some provider)
     (test : addressKept plan i ok (.call name types args ws)) : i ∉ args := by
   intro used
   obtain ⟨j,h⟩ := List.mem_iff_getElem?.mp used
-  have checked := List.all_eq_true.mp test (i,j) (List.mem_zipIdx_iff_getElem?.mpr h)
-  have present : (name,j,ok) ∈ plan.toList := by
-    simp only [bne_self_eq_false,Bool.false_or,Bool.and_eq_true] at checked
-    simpa using checked.1
-  obtain ⟨_,available,_⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ present)
+  have held := (CallFrame.keeps_call.mp test _ (List.mem_zipIdx_iff_getElem?.mpr h)).1
+  obtain ⟨_,available,_⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ (Std.HashSet.mem_toList.mpr held))
   have no := CallFrame.bodies_none found (by simp [leaf])
   simp [addressBodies,no] at available
 
@@ -200,10 +197,7 @@ theorem Frames.callWrites_eq (inputs : Frames) (types : List Ty) :
     cases kept : addressKept (inputs.payload name) i ok (.call name types args ws)
     · rfl
     obtain ⟨j,pair,_⟩ := InputPlan.mem_writes.mp member
-    have ok_ := List.all_eq_true.mp kept (i,j) pair
-    simp only [bne_self_eq_false,Bool.false_or,Bool.and_eq_true] at ok_
-    have live := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr
-      ⟨(name,j,ok),Std.HashSet.mem_iff_contains.mpr ok_.1⟩
+    have live := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr ⟨_,(CallFrame.keeps_call.mp kept j pair).1⟩
     rw [no] at live
     contradiction
   · split

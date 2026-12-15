@@ -48,7 +48,7 @@ theorem keeps_eq (r : ReadMap) (op : Op) (prim : stable op) :
   case object o => cases o <;> rfl
   case restore _ _ _ _ edit => cases edit <;> first | contradiction | rfl
   case' caseOf _ _ _ edit => cases edit
-  all_goals simp [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id,CallFrame.keeps,Range.writtenSlots]
+  all_goals simp +unfoldPartialApp [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,Id.run,List.mapM_id,CallFrame.keeps]
 
 theorem seed_eq (r : ReadMap) (ins : Instr) : VacantSuffix.seeds (r.instruction ins) = VacantSuffix.seeds ins := by
   cases ins <;> try rfl

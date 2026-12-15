@@ -117,7 +117,15 @@ A worker passes that input by value only if every position qualifies.
 Calls with many windows share an index of the projected positions.
 A source read can hold when the worker needs the input’s address.
 
-For a primitive without a write summary, its explicit operands lose eligibility. If that primitive can also reach other slots in the frame, every formal loses eligibility. `clobbers_unlisted` proves that this footprint gives the same per-slot answer on either edge.
+The [frame check](../Vive/Core/CallFrame/Model.lean) and scalar forwarding
+require every occurrence of an actual to remain unprojected and retain
+the input. The [bounds check](../Vive/Core/Optimize/Elision/Provider.lean)
+inspects every retained input in one pass. It accepts a projected window
+when the callee retains its input and the caller restores the parent.
+For a primitive, [the success footprint](../Vive/Core/ScalarForwarding.lean)
+covers both ordinary exits. Without a write summary, every explicit
+operand loses eligibility. If the primitive can reach other slots, every
+formal loses eligibility. `clobbers_unlisted` proves per-slot agreement.
 
 The [forwarding walk](../Vive/Core/ScalarInputs/Forwarding.lean) marks positions on enqueue and reuses the marks for membership tests. If the budget runs out, only visited positions count. The [preservation check](../Vive/Core/CallFrame/Schedule.lean) uses the same queue for both exits. Removing a claim clears its mark, so a later invalidation can schedule it again.
 

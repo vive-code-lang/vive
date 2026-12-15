@@ -24,9 +24,9 @@ theorem clobbers_unlisted (unknown : written ok op = none) :
     apply Bool.eq_iff_iff.mpr
     cases arg <;> simp [SlotUse.argUses, ← h, and_comm]
 
-theorem primitiveKeeps_eq (i : Nat) (op : Op) :
-    primitiveKeeps i op = (clobbers true op).any (fun ds => !ds.contains i) := by
-  cases h : written true op with
+theorem primitiveKeeps_eq (i : Nat) (op : Op) (ok := true) :
+    primitiveKeeps i op ok = (clobbers ok op).any (fun ds => !ds.contains i) := by
+  cases h : written ok op with
   | none => simp only [primitiveKeeps, h, clobbers_unlisted h]
   | some ds => simp [primitiveKeeps, clobbers, h]
 
@@ -36,9 +36,7 @@ open FormalPlan.Rows (Ready disabled)
 theorem permits_call (has : Formal → Bool) :
     permitsWith keep has i (.step (.call name ts args windows) yes no) ↔
     ∀ j, args[j]? = some i → has (name,j) ∧ windows.any (·.position == j) = false := by
-  simp [permitsWith,Analysis.Indexed.all,List.all_eq_true,Prod.forall,
-    List.mk_mem_zipIdx_iff_getElem?,Decidable.or_iff_not_imp_left]
-  exact ⟨fun h j hit => h i j hit rfl,fun h _ j hit eq => h j (eq ▸ hit)⟩
+  simp only [permitsWith,keepsActual_iff,List.mk_mem_zipIdx_iff_getElem?]
 
 /-- A step keeps a ready input exactly when its per-slot check succeeds. -/
 theorem retainWords_ready (xs : Rows) (op : Instr) (has : Formal → Bool) :

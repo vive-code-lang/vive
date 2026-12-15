@@ -29,14 +29,8 @@ where
 /-- Check every occurrence of an actual, including forwarded captures. An
     unrelated window cannot replace the descriptor of a plain formal. -/
 def keeps (plan : Plan) (i : Nat) (ok : Bool) : Op → Bool
-  | .call name _ args windows => Analysis.Indexed.all args fun j a =>
-      a != i || (plan.contains (name,j,ok) && !windows.any (·.position == j))
-  -- Taking a shared address creates a descriptor without replacing its root.
-  | .borrow dst .. => i != dst
-  | op =>
-    match Range.writtenSlots ok op with
-    | some changed => !changed.contains i
-    | none => ScalarInputs.primitiveKeeps i op
+  | .call name _ args windows => ScalarInputs.keepsActual args windows i fun j => plan.contains (name,j,ok)
+  | op => ScalarInputs.primitiveKeeps i op ok
 
 /-- An opaque protocol refusal can leave the selected graph. A path
     beyond that edge cannot rely on further callee claims. -/

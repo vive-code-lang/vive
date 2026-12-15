@@ -14,11 +14,17 @@ private theorem selected_keeps {proc : CheckedProc} {i : Nat} (selected : i ∈ 
     exact (Bool.and_eq_true_iff.mp eligible).2
   · contradiction
 
-private theorem kept_at {proc : CheckedProc} {i pc yes no : Nat} {op : Op}
-    (all : proc.code.all (keeps i) = true) (atPC : proc.code[pc]? = some (.step op yes no)) :
-    untouched i op = true := by
-  obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
-  simpa [same,keeps] using (Array.all_eq_true.mp all) pc bound
+/-- An instruction with a known footprint outside the input keeps it,
+    even if an ordinary call supplies arbitrary values on return. -/
+theorem step_kept (edge : RawStep proc policy pc s dst t)
+    (safe : ∀ ins, proc.code[pc]? = some ins → keeps i ins) : t[i]? = s[i]? := by
+  cases edge with
+  | scheduled site event =>
+    have known := safe _ site
+    cases event <;> contradiction
+  | jump | denied | windowRefused => rfl
+  | op site raw => exact Range.preservesSlot_sound raw (safe _ site)
+  | call site _ returned => exact Range.call_other _ _ _ _ (by simpa [keeps,untouched] using safe _ site)
 
 /-- A selected input retains its actual slot value and occupancy on every
     reachable reference-machine visit. A returning call may replace all
@@ -28,16 +34,7 @@ theorem reference_kept (all : proc.code.all (keeps i) = true)
   induction trace with
   | entry => rfl
   | next _ edge prior =>
-    apply Eq.trans _ prior
-    cases edge with
-    | scheduled site event =>
-      have known := kept_at all site
-      cases event <;> contradiction
-    | jump | denied | windowRefused => rfl
-    | op atPC raw => exact Range.preservesSlot_sound raw (kept_at all atPC)
-    | call atPC _ returned =>
-      apply Range.call_other
-      simpa [untouched,List.contains_iff_mem] using kept_at all atPC
+    exact (step_kept edge fun _ site => Array.all_eq_true'.mp all _ (Array.mem_of_getElem? site)).trans prior
 
 theorem reference_slot (selected : i ∈ select proc)
     (trace : Analysis.Visit (Reference.RawStep proc policy) start pc s) : s[i]? = start[i]? :=

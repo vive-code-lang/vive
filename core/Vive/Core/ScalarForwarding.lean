@@ -8,22 +8,6 @@ import Vive.Core.Reference.Preparation
 namespace Vive.Core.ScalarInputs
 open Reference
 
-private theorem written_on_edge {op : Op} {i : Nat}
-    (kept : (written true op).any (fun changed => !changed.contains i)) (ok : Bool) :
-    ∃ changed, written ok op = some changed ∧ i ∉ changed := by
-  have policy : written ok op = written true op ∨
-      (written ok op = Range.writtenSlots ok op ∧ written true op = Range.writtenSlots true op) := by
-    unfold written
-    split <;> first | exact .inl rfl | exact .inr ⟨rfl,rfl⟩
-  rcases policy with same | ⟨edge,success⟩
-  · rw [same]
-    cases h : written true op with
-    | none => simp [h] at kept
-    | some xs => exact ⟨xs,rfl,by simpa [h,List.contains_iff_mem] using kept⟩
-  · rw [edge]
-    rw [success] at kept
-    exact Range.preservesSlot_on_edge kept ok
-
 /-- Identical operands need only the result initialization. The other
     expansion can restore only its three actuals, on either return edge. -/
 theorem relation_lowering_keeps (slots returned : Slots) (dst a b i : Nat)
@@ -81,17 +65,11 @@ theorem restore_projection (proj : Option Value → α) (prepared : prepareCall 
   apply Range.restore_observation proj
   intro j pair
   obtain ⟨none,kept⟩ := same j pair
-  have plain : ∀ w ∈ windows, w.position ≠ j := by
-    intro w member equal
-    have present : windows.any (·.position == j) = true :=
-      List.any_eq_true.mpr ⟨w,member,by simp [equal]⟩
-    rw [none] at present
-    contradiction
-  have outside := (prepare_plain prepared plain).2
+  have plain : ∀ w ∈ windows, w.position ≠ j := by simpa [List.any_eq_false] using none
   rw [prepare_entry prepared plain (List.mem_zipIdx_iff_getElem?.mp pair)] at kept
   change (returned[j]?).map proj = some (proj s[i]!) at kept
   obtain ⟨v,read,eq⟩ := Option.map_eq_some'.mp kept
-  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Reference.restoreParents_other _ _ outside,read]
+  rw [restore_plain_value prepared plain,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,read]
   exact eq
 
 theorem restore_plain (prepared : prepareCall s args windows = .ok (some (values,parents)))
@@ -110,17 +88,27 @@ theorem forwarded {fs : List Formal}
     (name,j) ∈ fs ∧ ws.any (·.position == j) = false := by
   simpa using List.all_eq_true.mp ok _ arg
 
-theorem primitive_keeps (raw : runOp policy s m op = .ok out)
-    (rule : primitiveKeeps i op = true) : out.slots[i]? = s[i]? := by
-  cases summary : written true op with
-  | some changed =>
-    have kept : (written true op).any (fun xs => !xs.contains i) := by
-      simpa [primitiveKeeps, summary] using rule
-    obtain ⟨js, known, outside⟩ := written_on_edge kept out.ok
-    exact reference_writes raw known i outside
+/-- The success footprint covers both return edges. -/
+theorem primitiveKeeps_on_edge (safe : primitiveKeeps i op) (ok : Bool) :
+    primitiveKeeps i op ok := by
+  have shape : written ok op = some [] ∨ written ok op = written true op := by
+    unfold written
+    split <;> first | exact .inr rfl | exact Range.writes_on_edge op ok
+  rcases shape with empty | same
+  · simp [primitiveKeeps,empty]
+  · simpa only [primitiveKeeps,same] using safe
+
+theorem primitive_keeps_edge (raw : runOp policy s m op = .ok out)
+    (rule : primitiveKeeps i op out.ok) : out.slots[i]? = s[i]? := by
+  cases summary : written out.ok op with
+  | some changed => exact reference_writes raw summary i (by simpa [primitiveKeeps,summary] using rule)
   | none =>
     have unknown : Range.writtenSlots true op = none := by cases op <;> first | exact summary | rfl | contradiction
-    exact SlotUse.unlisted_frame unknown (by simpa [primitiveKeeps, summary] using rule) raw
+    exact SlotUse.unlisted_frame unknown (by simpa [primitiveKeeps,summary] using rule) raw
+
+theorem primitive_keeps (raw : runOp policy s m op = .ok out)
+    (rule : primitiveKeeps i op) : out.slots[i]? = s[i]? :=
+  primitive_keeps_edge raw (primitiveKeeps_on_edge rule out.ok)
 
 theorem scheduled_keeps (obs : Provider.Observed d op s ok out) (kept : formalKeeps d i op) :
     out[i]? = s[i]? := by

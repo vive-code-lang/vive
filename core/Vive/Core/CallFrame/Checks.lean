@@ -115,6 +115,13 @@ theorem discovered (p : Checked) (roots : List Formal) : ∃ found, discovery (b
   obtain ⟨q,place,rfl⟩ := body_of hit
   exact List.mem_map_of_mem (List.mem_of_find?_eq_some place)
 
+theorem keeps_call :
+    keeps plan i ok (.call name ts args ws) ↔
+      ∀ j, (i,j) ∈ args.zipIdx → (name,j,ok) ∈ plan ∧ ws.any (·.position == j) = false := by
+  change ScalarInputs.keepsActual args ws i (fun j => plan.contains (name,j,ok)) ↔ _
+  rw [ScalarInputs.keepsActual_iff]
+  simp only [Std.HashSet.mem_iff_contains]
+
 /-- Only forwarded inputs on a route out of this procedure can affect
     the rule. A stronger set of callee facts can only retain more values. -/
 def Extends (scope : List Formal) (s t : Plan) : Prop :=
@@ -125,20 +132,12 @@ private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwar
     keeps t i side op = true := by
   cases op <;> try exact retained
   case call label ts args ws =>
-    apply List.all_eq_true.mpr
-    rintro ⟨k,j⟩ operand
-    have held := List.all_eq_true.mp retained (k,j) operand
-    change (k != i || (t.contains (label,j,side) && !ws.any (·.position == j))) = true
-    by_cases same : k = i
-    · subst k
-      have use : formal (label,j,side) ∈ forwards code (· == i) := by
-        apply forwards_iff.mpr
-        have codeMem : (.step (.call label ts args ws) y n : Instr) ∈ code.toList :=
-          List.mem_of_getElem? (by simpa only [Array.getElem?_toList] using site)
-        exact ⟨_,_,_,_,_,i,codeMem,operand,by simp⟩
-      have ⟨present,plain⟩ : (label,j,side) ∈ s ∧ ws.any (·.position == j) = false := by simpa using held
-      simpa using And.intro (has _ use present) plain
-    · simp [same]
+    rw [keeps_call] at retained ⊢
+    intro j operand
+    obtain ⟨prior,plain⟩ := retained _ operand
+    refine ⟨has _ ?_ prior,plain⟩
+    apply forwards_iff.mpr
+    exact ⟨_,_,_,_,_,i,Array.mem_toList.mpr (Array.mem_of_getElem? site),operand,by simp⟩
 
 theorem edge (atPC : code[pc]? = some (.step op yes no)) (legal : ok = true ∨ canRefuse op) :
     ((if ok then yes else no),carries plan i held op ok) ∈ advance code plan i pc held :=

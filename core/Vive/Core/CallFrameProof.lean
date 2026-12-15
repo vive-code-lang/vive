@@ -8,17 +8,8 @@ namespace Vive.Core.CallFrame
 open Reference
 
 theorem keeps_call_empty : keeps {} i ok (.call name ts args ws) ↔ i ∉ args := by
-  constructor
-  · intro keep passed
-    obtain ⟨j,at_⟩ := List.mem_iff_getElem?.mp passed
-    have test := List.all_eq_true.mp keep (i,j) (List.mem_zipIdx_iff_getElem?.mpr at_)
-    simp at test
-  · intro outside
-    apply List.all_eq_true.mpr
-    rintro ⟨a,j⟩ member
-    have passed : a ∈ args := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp member)
-    have ne : a ≠ i := fun same => outside (same ▸ passed)
-    simp [ne]
+  simp only [keeps_call,List.mk_mem_zipIdx_iff_getElem?]
+  simp [List.mem_iff_getElem?]
 
 /-- Without a callee preservation plan, the grouped write footprint
     agrees with the individual slot test on both exits. -/
@@ -30,33 +21,15 @@ theorem keeps_empty (op : Op) (ok : Bool) (i : Nat) :
     apply Bool.eq_iff_iff.mpr
     change keeps {} i ok (.call name ts args ws) ↔ (!args.contains i)
     simp [keeps_call_empty]
-  · rename_i dst src path
-    change (i != dst) = ![dst].contains i
-    apply Bool.eq_iff_iff.mpr
-    simp
-  · rw [ScalarInputs.primitiveKeeps_eq]
-    cases op <;> rfl
+  · exact ScalarInputs.primitiveKeeps_eq i op ok
 
 theorem unpassed (kept : keeps {} i ok (.call name types args ws)) :
     (restoreArgs (moveArgs s args) args out)[i]? = s[i]? :=
   Range.call_other s out args i (keeps_call_empty.mp kept)
 
-private theorem primitive (raw : runOp policy s m op = .ok out)
-    (test : (match Range.writtenSlots out.ok op with
-      | some changed => !changed.contains i
-      | none => ScalarInputs.primitiveKeeps i op) = true) : out.slots[i]? = s[i]? := by
-  cases writes : Range.writtenSlots out.ok op with
-  | some changed => exact Range.reference_writes raw writes i (by simpa [writes] using test)
-  | none => exact ScalarInputs.primitive_keeps raw (by simpa [writes] using test)
-
 theorem primitive_frame (raw : runOp policy s m op = .ok out)
     (kept : keeps plan i out.ok op = true) : out.slots[i]? = s[i]? := by
-  cases op <;> try exact primitive raw kept
-  case call => cases raw
-  case borrow dst src path =>
-    obtain ⟨_,_,done⟩ := Result.bind_ok raw
-    cases done
-    exact Range.set_other dst _ i (by simpa [keeps] using kept)
+  cases op <;> first | exact ScalarInputs.primitive_keeps_edge raw kept | cases raw
 
 theorem scheduled_frame (obs : Provider.Observed d op s ok t)
     (kept : keeps plan i ok op = true) : t[i]? = s[i]? := by
@@ -172,10 +145,9 @@ theorem returned_frame {parents : List (Nat × ByteView)} (accepted : validates 
   intro i test
   apply ScalarInputs.restore_plain (callee := callee) prepared
   intro j pair
-  have passed := List.all_eq_true.mp test (i,j) pair
-  have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
-  have valid := List.all_eq_true.mp accepted (name,j,ok) both.1
-  exact ⟨both.2,on_exit valid found child exits⟩
+  obtain ⟨has,plain⟩ := keeps_call.mp test _ pair
+  have valid := List.all_eq_true.mp accepted _ (Std.HashSet.mem_toList.mpr has)
+  exact ⟨plain,on_exit valid found child exits⟩
 
 /-- A validated plan restricts promises about native leaves to
     positions outside their actual arguments. -/
@@ -188,9 +160,8 @@ theorem native_frame {parents : List (Nat × ByteView)} (accepted : validates p 
   apply Range.call_other
   intro hit
   obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp hit
-  have passed := List.all_eq_true.mp test (i,j) (List.mem_zipIdx_iff_getElem?.mpr here)
-  have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
-  obtain ⟨_,available,_⟩ := checks_iff.mp (List.all_eq_true.mp accepted _ both.1)
+  have held := (keeps_call.mp test j (List.mem_zipIdx_iff_getElem?.mpr here)).1
+  obtain ⟨_,available,_⟩ := checks_iff.mp (List.all_eq_true.mp accepted _ (Std.HashSet.mem_toList.mpr held))
   simp [bodies_none found (by simp [leaf])] at available
 
 def SizedStep (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) (i : Nat) (s : Slots) (j : Nat) (t : Slots) :=

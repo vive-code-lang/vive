@@ -56,18 +56,9 @@ theorem Agrees.matching (all : Agrees code a b) : Matching code a b :=
 private theorem Matching.call {pc : Nat} (claims : Matching code a b) (yes : Tracked code i) (active : ProcFlow.Visited code pc)
     (site : code[pc]? = some (.step (.call name ts args ws) y n)) :
     CallFrame.keeps a i side (.call name ts args ws) = CallFrame.keeps b i side (.call name ts args ws) := by
-  have eq (x j : Nat) (mem : (x,j) ∈ args.zipIdx) :
-      (x != i || (a.contains (name,j,side) && !ws.any (·.position == j))) =
-      (x != i || (b.contains (name,j,side) && !ws.any (·.position == j))) := by
-    by_cases here : x = i
-    · subst x
-      rw [claims.get active site yes mem]
-    simp [bne_iff_ne.mpr here]
-  apply Bool.eq_iff_iff.mpr
-  simp only [CallFrame.keeps,List.all_eq_true]
-  constructor <;> rintro ok ⟨slot,index⟩ pair <;> have has := ok (slot,index) pair
-  · simpa only [eq _ _ pair] using has
-  simpa only [eq _ _ pair] using has
+  simp only [CallFrame.keeps]
+  apply ScalarInputs.keepsActual_congr
+  exact fun _ mem => claims.get active site yes mem
 
 private theorem Matching.kept {pc : Nat} {r : ReadMap} (claims : Matching code a b) (yes : Tracked code i) (active : ProcFlow.Visited code pc)
     (site : code[pc]? = some (.step (r.operation op) y n)) (types : ResolvedCode g code) (map : r.Typed g.slots) :

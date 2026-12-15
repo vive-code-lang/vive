@@ -21,7 +21,7 @@ def forwards (i : Nat) : Instr → List Formal
 def preserves (i : Nat) : Instr → Bool
   | .step (.call ..) .. => true
   | .step (.restore _ _ _ _ false) .. => true
-  | .step op .. => CallFrame.keeps {} i true op && CallFrame.keeps {} i false op
+  | .step op .. => ScalarInputs.primitiveKeeps i op
   | _ => true
 
 /-- Scheduled bank operations use the callee's original input layout. -/
@@ -109,9 +109,7 @@ theorem primitive (safe : preserves i (.step op y z) = true)
     rw [show out.slots = slots from same]
   · rename_i excluded eq
     cases eq
-    apply CallFrame.primitive_frame (plan := {}) ran
-    obtain ⟨yes,no⟩ := Bool.and_eq_true_iff.mp safe
-    cases out.ok <;> assumption
+    exact ScalarInputs.primitive_keeps ran safe
   · rename_i impossible
     exact (impossible _ _ _ rfl).elim
 
@@ -122,20 +120,11 @@ theorem primitiveInput (safe : preservesInput d i (.step op y z) = true)
 
 theorem scheduled (safe : preserves i (.step op y z) = true)
     (obs : Provider.Observed d op s ok out) : out[i]? = s[i]? := by
-  have both : (CallFrame.keeps {} i true op && CallFrame.keeps {} i false op) = true := by
-    cases obs <;> exact safe
-  apply CallFrame.scheduled_frame (plan := {}) obs
-  obtain ⟨yes,no⟩ := Bool.and_eq_true_iff.mp both
-  cases ok <;> assumption
+  exact ScalarInputs.scheduled_keeps obs (by cases obs <;> first | exact safe | contradiction)
 
 private theorem scheduledInput (safe : preservesInput d i (.step op y z) = true)
     (obs : Provider.Observed d op s ok out) : out[i]? = s[i]? := by
-  unfold preservesInput at safe
-  split at safe
-  · rename_i e
-    cases e
-    exact ScalarInputs.scheduled_keeps obs safe
-  · exact scheduled safe obs
+  exact ScalarInputs.scheduled_keeps obs (by cases obs <;> exact safe)
 
 theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (cover : i ∈ xs → actual.size ≤ returned.size ∧ ∀ j : Nat, (i,j) ∈ xs.zipIdx →

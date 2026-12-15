@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.CallIndexProof
 import Vive.Core.Optimize.Elision.Retention
 import Vive.Core.Reference.Provider.Prefix
-import Vive.Core.CallFrameProof
+import Vive.Core.ScalarForwarding
 import Vive.Core.Reference.Preparation
 
 namespace Vive.Core.Reference.Provider
@@ -81,12 +81,11 @@ theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees suppli
   refine ⟨grant,?_⟩
   have atPC {q i} {pc : Nat} {ins} (member : q ∈ p.procs)
       (used : i ∈ inputs.getD q.decl.name []) (site : q.code[pc]? = some ins) :
-      retains inputs q.decl (inputs.getD q.decl.name []) ins := by
-    have row := List.all_eq_true.mp checked q member
-    rcases Bool.or_eq_true_iff.mp row with empty|row
-    · simp [List.isEmpty_iff.mp empty] at used
-    obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
-    simpa [eq] using Array.all_eq_true.mp row pc bound
+      retains inputs q.decl (inputs.getD q.decl.name []).contains ins := by
+    have pass := List.all_eq_true.mp checked q member
+    simp only [List.isEmpty_iff,Analysis.withMembers,Bool.or_eq_true] at pass
+    have ok := pass.resolve_left (fun nil_ => by simp [nil_] at used)
+    exact Array.all_eq_true'.mp ok _ (Array.mem_of_getElem? site)
   intro proc start pc s policy member h
   induction h with
   | entry => intro _ _; rfl
@@ -96,17 +95,25 @@ theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees suppli
     apply Eq.trans _ (prior member i used)
     have test := atPC member used site
     cases step <;> try rfl
-    case cleared => exact Range.moved_other _ _ i (by simpa [retains] using List.all_eq_true.mp test i used)
-    all_goals apply Range.set_other; simpa [retains,ne_comm] using List.all_eq_true.mp test i used
+    case cleared =>
+      apply Range.moved_other
+      simp [retains,List.any_eq_false] at test
+      exact fun hit => test _ hit used
+    all_goals
+      apply Range.set_other
+      simp [retains] at test
+      intro hit
+      exact test (List.mem_singleton.mp hit ▸ used)
   | @op q start pc s op yes no m out _ site raw prior =>
     intro i used
     apply Eq.trans _ (prior member i used)
     have test := atPC member used site
-    have both : (CallFrame.keeps {} i true op && CallFrame.keeps {} i false op) = true := by
-      cases op <;> first | exact List.all_eq_true.mp test i used | cases raw
-    apply CallFrame.primitive_frame (plan := {}) raw
-    rcases Bool.and_eq_true_iff.mp both with ⟨yes,no⟩
-    cases out.ok <;> assumption
+    have clean : (ScalarInputs.clobbers true op).any (!·.any (inputs.getD q.decl.name []).contains) := by
+      cases op <;> first | exact test | cases raw
+    apply ScalarInputs.primitive_keeps raw
+    rw [ScalarInputs.primitiveKeeps_eq]
+    cases h : ScalarInputs.clobbers true op <;> simp [h,List.any_eq_false] at clean ⊢
+    exact fun hit => clean _ hit used
   | call _ site prepared found _ _ prev child =>
     intro i used
     apply Eq.trans _ (prev member i used)

@@ -58,23 +58,15 @@ theorem projected (need : (name,j) ∈ needs) :
 def Projected (code : Array Instr) (x y : CallFrame.Plan) :=
   CallFrame.projected x (CallFrame.demands code) = CallFrame.projected y (CallFrame.demands code)
 
-private theorem all_same {l : List α} {f g : α → Bool} (h : ∀ x ∈ l, f x = g x) : l.all f = l.all g := by
-  rw [Bool.eq_iff_iff,List.all_eq_true,List.all_eq_true]
-  exact ⟨fun ok x m => (h x m) ▸ ok x m, fun ok x m => (h x m).symm ▸ ok x m⟩
-
 theorem keeps (p : Projected code a b) (seed : Seeded code i) (mem : .step op y n ∈ code) :
     CallFrame.keeps a i ok op = CallFrame.keeps b i ok op := by
   cases op <;> try rfl
   case call name ts args windows =>
-    apply all_same
-    intro ⟨index,j⟩ occurrence
-    by_cases eq : index = i
-    · subst index
-      have in_ := demanded seed mem occurrence
-      have yes : a.contains (name,j,ok) = b.contains (name,j,ok) := by
-        rw [Bool.eq_iff_iff,← projected in_,← projected in_,p]
-      simp only [yes]
-    · simp [bne_iff_ne.mpr eq]
+    simp only [CallFrame.keeps]
+    apply ScalarInputs.keepsActual_congr
+    intro j occurrence
+    have in_ := demanded seed mem occurrence
+    exact Bool.eq_iff_iff.mpr (by rw [← projected in_,← projected in_,p])
 
 def Good (code : Array Instr) (f : Option Fact) :=
   ∀ fact, f = some fact → Seeded code fact.table
