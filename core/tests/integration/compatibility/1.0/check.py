@@ -82,6 +82,7 @@ if __name__ == "__main__":
         Probe("purchase", [Word, Word, Word], Word,
               [(100, 30, 5, 68), (35, 30, 5, 3), (34, 30, 5, 34), (29, 30, 5, 29),
                (2**64 - 1, 2**64 - 1, 0, (2**64 - 1) // 10)], HERE / "purchase.vive"),
+        Probe("order", [], Word, [(1245,)], HERE / "traversal.vive"),
         # Both digits enter the trace in order. Reading 9 refuses if the predicate needs it.
         Probe("ones", [Word, Word, Word], Word,
               [(1, 2, 9, 129), (1, 1, 9, None), (0, 1, 9, 19), (0, 2, 9, None), (0, 2, 1, 21)],

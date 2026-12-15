@@ -100,6 +100,8 @@ lengths before writing. An explicit `over` can write a prefix before
 refusing. A `set` binder updates before the filter and keeps its old value
 on empty input. `each` constructs both rows in order. `all` and `any`
 skip the second read once the first decides the result.
+With statically expanded operands, `order` returns 1245. The calls for
+1, 2, 4 and 5 update the trace in that order. Those for 3 and 6 never run.
 
 The [purchase](../../core/tests/integration/compatibility/1.0/purchase.vive)
 forwards the item and shipping prices together. The worker debits a
