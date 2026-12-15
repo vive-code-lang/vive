@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Parser.Expressions
+import Vive.C.Scalar.Target.Tree
 
 namespace Vive.C.Mapped.Body
 namespace Parser
-def expanded := "#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__) && defined(__GNUC__) && !defined(__clang__)"
+def expanded := Scalar.Preprocessor.Directive.simple.line
 
 /-- Keep both transfers and the exact directive rows. Tokens from
     either branch contribute to the worker's helper references. -/

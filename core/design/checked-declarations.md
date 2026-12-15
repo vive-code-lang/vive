@@ -2910,7 +2910,7 @@ possible exit. The C jump over the copy counts as one step, just
 like the Core move.
 
 A constructor can also write a nested record directly into a chain
-of one-field wrappers. For the conditional GCC speed expansion,
+of one-field wrappers. For the conditional speed expansion,
 the reader checks both branches and their common successor. Each
 field assignment must copy the corresponding source path. The
 [constructor proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Wrapped.lean)
