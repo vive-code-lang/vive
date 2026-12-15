@@ -22,20 +22,14 @@ abbrev Ready (f : Member p texts) (pc : Nat) (op : Opening) :=
     (∀ var ∈ f.worker.vars, var.name ∉ C.Views.Iteration.names op.locals) ∧
     (∀ m ∈ op.locals, Group.Preheader.Term f pc false m.initial) ∧ ∃ lanes, Declared f.worker.vars op.locals lanes
 
-private def available? (f : Member p texts) (pc : Nat) :
-    (xs : List Memo) → Option (PLift (∀ x ∈ xs, Group.Preheader.Term f pc false x.initial))
-  | [] => some ⟨by simp⟩
-  | m::rest => do
-    let h ← Group.Preheader.term? f pc false m.initial
-    let t ← available? f pc rest
-    return ⟨List.forall_mem_cons.mpr ⟨h.down,t.down⟩⟩
-
 def ready? (f : Member p texts) (pc : Nat) (op : Opening) : Option (PLift (Ready f pc op)) := do
   if outside : ¬(withinFrame f op.gate.yes ∧ withinFrame f op.gate.no) then none else
   if ok : f.wordSuffix ∧ (∀ var ∈ f.worker.vars, var.name ∉ C.Views.Iteration.names op.locals) then
     let lanes ← declared? f.worker.vars op.locals
     have q := Decidable.byContradiction outside
-    return ⟨q.1,q.2,ok.1,(← Group.Preheader.ready? f pc op.gate.toGuard).down,ok.2,(← available? f pc op.locals).down,lanes.val,lanes.property⟩
+    let gate ← Group.Preheader.ready? f pc op.gate.toGuard
+    let locals ← Certification.all (fun m : Memo => Group.Preheader.term? f pc false m.initial) op.locals
+    return ⟨q.1,q.2,ok.1,gate.down,ok.2,locals.down,lanes.val,lanes.property⟩
   none
 
 def normal (cmp : Cmp) (b : Bool) (a c : Arg) : Ordinal.Test := ⟨a,c,cmp.edge b⟩
