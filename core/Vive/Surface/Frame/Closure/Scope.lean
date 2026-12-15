@@ -274,7 +274,8 @@ def Candidates.modes (cs : Candidates) (s : Callables) (file : Option String)
     Each reader subsequently determines which places the body uses. -/
 def Enclosing.inputs (s : Enclosing) (hide : String → Bool) (storage : List String)
     (aliases : List (String × NamedPlace)) (declared? : Option (List Capture)) (stored : Bool) : Inputs := Id.run do
-  let shadow := fun key => hide key || aliases.any (·.1 == key)
+  let bound := Std.HashSet.ofList (aliases.map Prod.fst)
+  let shadow := fun key => hide key || !aliases.isEmpty && bound.contains key
   let size := s.visible.size + (declared?.getD []).length
   let grouped := declared?.any fun gs => !gs.isEmpty || s.visible.any (Source.hasMarker · '%')
   let mut captures : Array Capture := .mkEmpty size
