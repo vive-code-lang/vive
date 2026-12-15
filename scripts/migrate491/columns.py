@@ -915,6 +915,7 @@ class _Index(NamedTuple):
     owner: str
     flat: str
     suffix: str = ""
+    supplied: bool = True
 
     def spelling(self, owner):
         # Splitting a checked worker introduces a name that a bare template input could capture.
@@ -1003,9 +1004,11 @@ def _dimension_reads(src, observed):
 
 
 def _indexes(src, reads):
+    from .templates import NAME
+
     owners = src.column_owners
     indexes = defaultdict(set)
-    for pos, (site, (worker, byte)) in src.trace("selected_columns"):
+    for pos, (site, (worker, byte), argument) in src.trace("selected_columns"):
         # An imported template's default can refer to its caller's catalog.
         scope = owners if (worker, byte) in owners else src.files[Path(site[0])].column_owners
         if owner := scope.get((worker, byte)):
@@ -1015,7 +1018,18 @@ def _indexes(src, reads):
             for root in roots or {owner}:
                 group = root if byte else owner
                 suffix = "" if byte else _number(src, worker, owner)
-                indexes[pos].add(_Index(site, worker, root, group, owner, suffix))
+                supplied = False
+                if argument and (caller := src.files.get(argument[0])):
+                    at = caller.offset(*argument[1:])
+                    if field := _REFERENCE.match(caller.text, at):
+                        # A reusable stem supplies the separator even when the
+                        # expansion appends more letters to the column name.
+                        stem = group + "_" + field[3]
+                        supplied = ("{" in field[3] or worker == stem or
+                                    field[1] == group and not suffix and worker.startswith(stem))
+                    elif name := NAME.match(caller.text, at):
+                        supplied = name[0] == worker
+                indexes[pos].add(_Index(site, worker, root, group, owner, suffix, supplied))
     return indexes
 
 
@@ -1300,6 +1314,37 @@ def _input_member(src, pos, field, indexed, shadow):
     _bound_operand(src, term, selected)
 
 
+def _forward_index(src, pos, indexed, shadow):
+    """Pass the selected column when the input or static row supplied only part of its name."""
+    from .templates import NAME
+
+    if not shadow and all(r.supplied for r in indexed):
+        return False
+    term = NAME.match(src.text, pos)
+    if not term or not OPEN_INDEX.match(src.text, term.end()) or any(
+            r.worker in (r.owner, term[0]) for r in indexed):
+        return False
+
+    members = defaultdict(list)
+    for site, rows, name in src.member_terms.get(pos, ()):
+        members[site, name.partition(".")[0]].append((rows, name))
+    uses = []
+    for site, name in sorted(shadow):
+        terms = members.get((site, name))
+        if not terms:
+            terms = [(rows, name) for rows in src.type_rows.get((pos, site, name), [()])]
+        uses.extend((src, site, rows, value) for rows, value in terms)
+    for r in sorted(indexed):
+        # The same column can have both dotted and flat reads at one site.
+        key = r.owner + "::" + r.worker[len(r.owner) + 1:]
+        groups = [rows for rows, _ in members.get((r.site, key), ())]
+        groups.extend(src.type_rows.get((pos, r.site, r.worker), ()))
+        uses.extend((src, r.site, rows, r.spelling(r.owner)) for rows in groups or [()])
+        src.files[Path(r.site[0])].bindings["used"].append(r.owner)
+    _bound_operand(src, term, uses)
+    return True
+
+
 def _selectors(src, reads, indexes, places, extra):
     tokens = src.tokens
     cells, counts = {}, {}
@@ -1323,6 +1368,8 @@ def _selectors(src, reads, indexes, places, extra):
                 pattern = re.compile(r"([\w{}`]+)(_)(" + re.escape(field) + r"|\{\w+\}[\w{}]*)(?=\s*\[)")
                 if field and (match := pattern.match(src.text, pos)):
                     break
+        if not match and indexed and _forward_index(src, pos, indexed, shadow):
+            continue
         if not match and pos in src.member_terms and (field := _field(src, i, tokens[i].text)):
             if names := _input_member(src, pos, field, indexed, shadow):
                 (cells if indexed else counts)[i] = names
@@ -1354,7 +1401,8 @@ def _selectors(src, reads, indexes, places, extra):
                 continue
             selected = "{" in suffix or match.start(3) in src.member_terms
             if not shadow and len(tails) == 1 and all(
-                    r.worker != r.owner and (selected or r.worker == r.owner + "_" + suffix)
+                    r.worker != r.owner and (selected or r.worker == r.owner + "_" + suffix or
+                                             r.supplied and root == r.owner and r.worker.startswith(root + "_" + suffix))
                     for r in indexed):
                 start = _ungroup(src, pos, match.end(1))
                 _ungroup(src, start, match.end())

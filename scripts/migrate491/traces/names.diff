@@ -14,7 +14,7 @@
 +def draftName (t : Token) (bound : Bool) (expression := false) : Parse Unit := do
 +  if expression && (bound || (← get).fieldNames.contains t.text) then
 +    let next := (← peekAt 1).text
-+    let root := if next == "." || next == ")" then t else {t with migrationRows := []}
++    let root := if next == "." || next == ")" || next == "[" then t else {t with migrationRows := []}
 +    dbg_trace (syntaxRead (← get).path root (kind := "member_shadows"))
 +  if ["true","false"].contains t.text || (expression && ["if","match","spawn","await"].contains t.text) then
 +    let c ← get

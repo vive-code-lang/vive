@@ -59,6 +59,7 @@ OUTCOMES = {
     "operand_prices": 1306314249902534,
     "price_columns": 572,
     "index_prices": 13132614,
+    "joined_prices": 444343436365,
     "shadow_prices": 13147978,
     "selected_mask": 229,
     "price_guards": 5455,

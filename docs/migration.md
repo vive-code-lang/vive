@@ -509,6 +509,13 @@ Each row uses the selected catalog for both `{book}.len` and
 `Small::Large[0]`, which are 6 and 4. The catalogs have two rows and
 one row respectively. The two calls still record 13, 13, 26 and 14.
 
+A [joined column name](../tests/migration/joined_prices.vive491)
+can also arrive through an input. Appending `PlusTax` to `Fare.base`
+or `Fare_base` selects `Fare::basePlusTax`. Appending it to
+`local_base` selects the local array `local_basePlusTax`. Migration
+passes the selected operand through each static row to `Read`.
+The three calls record 4443, 4343 and 6365.
+
 If a caller has a [local record named `Book`](../tests/migration/shadow_prices.vive491),
 the patch passes `Book.len`, `Book.standard` and `Book.price` for that call.
 The caller using the catalog passes `Book::*.len`, `Book::standard` and

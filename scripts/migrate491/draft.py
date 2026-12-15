@@ -606,15 +606,16 @@ class Draft(Source):
                 if not table and name in ("syntax_read", "catalog_read", "member_shadows", "columns"):
                     # A substitution may supply the whole read or just its root.
                     # Retain the expansion and both possible sites of its selector.
-                    event = ((filename, line), payload) if name == "columns" else payload
-                    home = self.authored(filename, line, column)
-                    sites = {home}
+                    home = actual = self.authored(filename, line, column)
                     # A written column indexes in the body. An argument supplying
                     # just its catalog does not also name the flat table.
                     if not (name == "columns" and (author := sources.get(home[0]))
                             and columns.dotted_read(author.text, author.offset(*home[1:]))):
-                        sites.add(self.authored(filename, line, column, argument=True, single=True))
-                    for caller, at, col in sites:
+                        actual = self.authored(filename, line, column, argument=True, single=True)
+                    event = payload
+                    if name == "columns":
+                        event = (filename, line), payload, actual if actual != home else None
+                    for caller, at, col in {home, actual}:
                         if file := sources.get(caller):
                             pos = file.offset(at, col)
                             file._traces.setdefault("selected_" + name, []).append((pos, event))
@@ -653,6 +654,15 @@ class Draft(Source):
                         if name == "row_code":
                             rows, (role, label) = label
                         elif name == "column_label":
+                            # If one input supplied both sides of the separator,
+                            # the checked operand belongs to the entire name.
+                            origin, row, col = self.authored(filename, *head)
+                            if origin == path and row == line:
+                                term = NAME.match(src.text, src.offset(row, col))
+                                if (term and term.start() <= pos < term.end()
+                                        and columns.OPEN_INDEX.match(src.text, term.end())):
+                                    src.member_terms[term.start()].append((at, rows, label))
+                                    continue
                             src.member_terms[pos].append((at, rows, label))
                             _, sep, label = label.rpartition("::")
                             if not sep:
