@@ -419,14 +419,23 @@ private def Cleanup.index (cfg : CFG) : Cleanups cfg := Id.run do
       seen := seen.insert pc summary
   return seen
 
-/-- The last separate arm entered from each block. Shared failure
-    cleanups have their own summaries. -/
+/-- The last arm entered from a test, including a direct jump to
+    the merge when the other arm falls through. -/
 private def siblingSites (cfg : CFG) : Array Nat := Id.run do
   let mut tests := Array.replicate cfg.predecessors.size 0
   for h : pc in [:cfg.predecessors.size] do
-    if let [.from test _] := cfg.predecessors[pc] then
-      if test + 1 < pc then tests := tests.set! cfg.heads[test]! pc
+    let incoming := cfg.predecessors[pc]
+    let jumps := match incoming with
+      | .from last .success :: rest => if last+1 == pc then rest else incoming
+      | _ => incoming
+    if let [.from test _] := jumps then
+      if test+1 < pc then tests := tests.set! cfg.heads[test]! pc
   return tests
+
+/-- A skipped arm rejoins at the sibling entry. A jump across
+    a separate sibling reads no operands. -/
+@[inline] private def merges (cfg : CFG) (sibling : Nat) : Bool :=
+  cfg.effects[sibling-1]!.reads.isEmpty || (cfg.predecessors[sibling]! matches _ :: _ :: _)
 
 private structure Renaming (s : Type) where
   cfg : CFG
@@ -520,8 +529,8 @@ private def Renaming.takeChain (r : Renaming s) (pc : Nat) : ST s (Chain r.cfg p
 
 private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : ST s (Current r.cfg) := do
   let some p := parent? r.cfg pc |
-    -- The jump over the sibling identifies the merge of both arms.
-    -- Interior joins must leave the enclosing index in place.
+    -- The site before the sibling can jump across it or fall through
+    -- to the same merge. Interior joins keep the enclosing index.
     if let edges@(_ :: _ :: _) := r.cfg.predecessors[pc]! then
       if c.pc != c.chain.start && allWithin c.pc pc edges then
         let sibling := r.siblings.get[c.pc]!
@@ -552,7 +561,7 @@ private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : S
     -- jump to the merge. Cover both arms there in one pass.
     if c.pc != c.chain.start then
       let sibling := r.siblings.get[c.pc]!
-      if sibling != 0 && r.cfg.effects[sibling-1]!.reads.isEmpty then return c
+      if sibling != 0 && merges r.cfg sibling then return c
     if regionExit r.cfg c.pc head then
       -- A fallible operation in the first arm may follow earlier
       -- branches. Its sibling needs the writes up to the last test.
@@ -563,7 +572,7 @@ private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : S
           if sibling != 0 then
             let prior := if c.pc == branch then c else c.chain.across c.saved branch
             -- A direct exit or jump needs no separate copy of the index.
-            if sibling == pc+1 || r.cfg.effects[sibling-1]!.reads.isEmpty then return prior
+            if sibling == pc+1 || merges r.cfg sibling then return prior
             return prior.chain.across (prior.saved.insert prior.pc prior.chain) pc
       return c.chain.across c.saved pc
     unless (parent? r.cfg head).isSome && (r.cfg.predecessors[head]! matches [_]) do return c
