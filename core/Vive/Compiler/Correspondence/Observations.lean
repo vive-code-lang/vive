@@ -125,7 +125,7 @@ theorem Performs.enabled (ran : Performs g dec policy s op sample ok t) (failed 
   cases ran with
   | primitive raw => exact Alignment.refused raw failed
   | denied eligible => cases Provider.mayDeny eligible <;> rfl
-  | scheduled event => cases event <;> rfl
+  | scheduled event => cases event <;> first | rfl | contradiction
   | declined => rfl
   | returned reply =>
     cases reply with

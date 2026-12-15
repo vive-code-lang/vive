@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Alignment.Graph
 import Vive.Core.Reference.CallFrame
-import Vive.Core.Reference.Refusal
+import Vive.Core.CallFrame.Outcomes
 
 /-! Relate the refusal edges used by the alignment to primitive,
     window, provider and local return failures in Reference. -/
@@ -11,7 +11,7 @@ variable {p q : Checked} {a b : CheckedProc}
 
 theorem refused (ran : runOp policy slots m op = .ok e) (fail : e.ok = false) :
     refusal p q op = true := by
-  have possible := (runOp_outcome ran).resolve_left (by simp [fail])
+  have possible := (CallFrame.ordinary ran).resolve_left (by simp [fail])
   unfold refusal
   split <;> first | exact possible | rfl | cases ran
 

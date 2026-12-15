@@ -149,6 +149,7 @@ pub fn caller() -> n:word
   n +%= v
 """, [])
         self.assertEqual(observe(fn)[0], 15)
+        self.check_framed("sourceProgram")
         for body, issue in [
             ("record Row derive copy forget\n  cells:u8[K::B + K::C]\n"
              "pub fn caller():word => sizeof<Row>()", ":3:19: S_SYNTAX: unknown code 'K::C'"),
@@ -172,6 +173,7 @@ pub fn caller() -> n:word
   n = s
 """, [])
         self.assertEqual(observe(fn)[0], 10)
+        self.check_framed("sourceProgram", "sourceTraversal")
 
     def test_generated_layout_reports_the_failing_code_reference(self):
         (self.work / "provider.vive").write_text("""codes K = A B

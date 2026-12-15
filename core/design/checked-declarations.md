@@ -807,6 +807,14 @@ provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+In `if try type.size(m,word) then n = m`, the query assigns 8 to
+`m`. That assignment always succeeds, so specialization can drop
+the `else` branch. [Program alignment](../Vive/Compiler/Correspondence/Alignment/Graph.lean)
+and [traversal](../Vive/Compiler/Correspondence/Iteration/Check.lean)
+follow only the success edge for that assignment. The
+[outcome proofs](../Vive/Core/CallFrame/Outcomes.lean) still allow
+a checked operation to refuse and an opaque protocol to report failure.
+
 A key operation can expand into several assignments and a library call.
 The [layout proof](../Vive/Compiler/Correspondence/Selection/Layout.lean)
 shows that the assignments form an ordered path from the original PC to

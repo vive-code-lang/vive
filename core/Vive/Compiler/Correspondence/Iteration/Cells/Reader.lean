@@ -45,7 +45,7 @@ def edges (at_ : Nat × Facts) : Result (List (Nat × Facts)) := do
   | some (.step op yes no) =>
     if !decide (rule p l c name pc facts op) then throw s!"PC {pc}: parent or callback coordinates differ"
     let out := next p.script c.index n facts op
-    return if refuses p.graph op then [(yes,out),(no,out)] else [(yes,out)]
+    return if Alignment.refusal p.graph p.graph op then [(yes,out),(no,out)] else [(yes,out)]
   | _ => return []
 
 abbrev reached (pc : Nat) (facts : Facts) :=
@@ -84,11 +84,11 @@ private theorem edge (seen : reached p l n c name pc facts) (site : p.read pc = 
     reached p l n c name (if ok then y else z) (next p.script c.index n facts op) := by
   let out := next p.script c.index n facts op
   have found : edges p l n c name (pc,facts) =
-      .ok (if refuses p.graph op then [(y,out),(z,out)] else [(y,out)]) := by
+      .ok (if Alignment.refusal p.graph p.graph op then [(y,out),(z,out)] else [(y,out)]) := by
     simp [out,edges,site,condition,pure,Except.pure,bind,Except.bind]
   apply Analysis.Reachable.Reach.step seen found
   cases ok
-  · simp [possible ran rfl,out]
+  · simp [ran.enabled rfl,out]
   · split <;> simp [out]
 
 structure Inputs (l : Layout) (initial : Slots) (req : Request) : Prop where

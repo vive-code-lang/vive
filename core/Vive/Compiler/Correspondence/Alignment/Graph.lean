@@ -2,6 +2,7 @@
 import Vive.Analysis.Membership.Decide
 import Vive.Analysis.Reachable.Certify
 import Vive.Analysis.Reachable.QueryProof
+import Vive.Core.CallFrame.Edges
 import Vive.Compiler.Correspondence.Link.Pairs
 import Vive.Compiler.Correspondence.ProviderEquality
 
@@ -18,16 +19,15 @@ def skip (q : CheckedProc) : Nat → Nat → Nat
 
 def head (q : CheckedProc) (pc : Nat) := skip q q.code.size pc
 
-/-- A call can use either edge on a failed window or an external return.
-    For a local call, returning false needs a refusal PC on both sides. -/
+/-- Follow possible reference outcomes on both sides. A local call
+    without a window needs a refusal PC in both bodies to return false. -/
 def refusal (left right : Checked) : Op → Bool
-  | op@(.scalar ..) | op@(.divmod ..) => op.canTakeFailure
   | .call n _ _ [] =>
     match left.findProc? n,right.findProc? n with
     | some a,some b => a.decl.nativeLeaf.isSome || b.decl.nativeLeaf.isSome ||
         (a.code.any (· matches .ret false) && b.code.any (· matches .ret false))
     | _,_ => true
-  | _ => true
+  | op => CallFrame.canRefuse op
 
 private def branches (left right : Checked) (op : Op) (y n y' n' : Nat) :=
   if (y = n ∧ y' = n') ∨ refusal left right op = false then [(y,y')]

@@ -48,11 +48,11 @@ private theorem successor (path : r.reached p pc phase) (guard : r.control p pc 
     r.reached p (if ok then y else n) (r.at (if ok then y else n) (r.after pc op ok phase)) := by
   let left := (y,r.at y (r.after pc op true phase))
   let right := (n,r.at n (r.after pc op false phase))
-  have next : r.edges p (pc,phase) = .ok (if refuses p.graph op then [left,right] else [left]) := by
+  have next : r.edges p (pc,phase) = .ok (if Alignment.refusal p.graph p.graph op then [left,right] else [left]) := by
     simp [Range.edges,guard,site,left,right,pure,Except.pure,bind,Except.bind]
   apply Analysis.Reachable.Reach.step path next
   cases ok
-  · simp [possible step rfl,right]
+  · simp [step.enabled rfl,right]
   · split <;> simp [left]
 
 private theorem arrive (held : r.tracks phase s cursor) : r.tracks (r.at dst phase) s cursor := by

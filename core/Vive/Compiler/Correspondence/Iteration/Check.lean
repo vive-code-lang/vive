@@ -246,8 +246,6 @@ instance : Decidable (Range.control r s pc phase) := by unfold Range.control; in
 
 def Range.at (r : Range) (dst : Nat) (phase : Phase) := if dst = r.stop then Phase.outside else phase
 
-def refuses (g : Checked) (op : Op) := !(op matches .set ..) && Alignment.refusal g g op
-
 def Range.edges (r : Range) (s : Order.Program) (at_ : Nat × Phase) :
     Result (List (Nat × Phase)) := do
   let (pc,phase) := at_
@@ -257,7 +255,7 @@ def Range.edges (r : Range) (s : Order.Program) (at_ : Nat × Phase) :
   | some (.step op y n) =>
     let yes := (y,r.at y (r.after pc op true phase))
     let no := (n,r.at n (r.after pc op false phase))
-    return if refuses s.graph op then [yes,no] else [yes]
+    return if Alignment.refusal s.graph s.graph op then [yes,no] else [yes]
   | _ => return []
 
 abbrev Range.reached (r : Range) (s : Order.Program) (pc : Nat) (phase : Phase) :=
