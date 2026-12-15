@@ -347,7 +347,7 @@ def row_codes(src):
                 indexed = "[" in raw
                 if (bound is not None and (calls in scopes or role != "catalog" or indexed)
                         or indexed and role == "catalog" and written and written[0] == value
-                        and columns.caller_catalog(src, path, value)):
+                        and columns.caller_catalog(caller, path, value)):
                     selected.add(pos)
                 continue
         reads[pos].append((term, use, rows, role, value))

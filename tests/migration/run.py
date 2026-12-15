@@ -1069,6 +1069,7 @@ fn total():word
 
 def code_columns(work, draft, vive):
     shutil.copyfile(HERE / "palette.vive491", work / "palette.vive")
+    (work / "check_price.vive").write_text("fragment CheckPrice(rate)\n  guard rate == 8\n")
     (work / "glyphs.vive").write_text("""codes Glyph columns text:bytes
   A "a"
   B "bc"
@@ -1079,7 +1080,8 @@ table Price_A u8 offsets Ends u8
 end
 """)
     src = work / "colors.vive"
-    src.write_text("""import palette.vive
+    src.write_text("""import check_price.vive
+import palette.vive
 import glyphs.vive
 codes Order = A B
 codes Ink = Red=5

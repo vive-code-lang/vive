@@ -342,9 +342,11 @@ caller. Migration selects the table in the import and passes the name
 or the indexed default through the expansion. In the
 [palette example](../tests/migration/palette.vive491), `Prices` selects
 `Price_{key}` from the caller, and `Total` reads the first row. The
-offset `Ends[1]` still counts cells. The forwarded default `Price_A[0]`
-reads 7 from the caller's table. Migration gives the table and the private
-variant separate names, so `Price_A::Full` retains its value.
+offset `Ends[1]` still counts cells. In the `first` default,
+`Price_A[0]` reads 7 from the caller's table. `Price_A::Full` selects
+the private variant's second case in the file that wrote the default.
+Migration gives the table its own name. `CheckPrice` receives the
+sum, 8, even though it belongs to a third file.
 
 A draft `columns:` directive supplied types to subsequent tables.
 Migration puts the resolved types on each schema. In the

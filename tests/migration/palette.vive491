@@ -18,11 +18,11 @@ fragment CellNames(first, second)
       {label}_{i}=number
 private variant Price_A = Sale | Full
 private variant Fee = Rate | Tax
-fragment Prices(out, key, unit=rows, start=(Price_{key}[0] + Ends[1]), first=Price_A[0])
+fragment Prices(out, key, unit=rows, start=(Price_{key}[0] + Ends[1]), first=(Price_A[0] + Price_A::Full))
   static for source in [Price_{key}]
     expand Total(out, source, unit, start, first)
 fragment Total(out, price, unit, start, first)
-  guard first == 7
+  expand CheckPrice(first)
   sum := start
   for v in price.{unit}[0]
     sum +%= v
