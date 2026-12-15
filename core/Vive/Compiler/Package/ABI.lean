@@ -129,6 +129,7 @@ def WorkerABIs.entry (a : WorkerABIs graph) (name symbol : String)
     readOnly := scalarPermissions graph worker retained a.reader.forwarding
     ownerReads := StorageInputs.permissions a.reader worker
     withoutDestinations := StorageInputs.requirements worker a.reader.loans
+    conditionalReads? := a.reader.reviews.get[name]?
     mayFault := a.policies.faults.blocked.contains name
     banks := a.banked name, byteBankWrites := a.bankWrites.getD name []
     fp := bits.testBit 1, clobbersFP := bits.testBit 4, parallel := bits.testBit 2

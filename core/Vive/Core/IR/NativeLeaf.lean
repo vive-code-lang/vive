@@ -40,6 +40,7 @@ structure LinkedWorker where
   ownerReads : List OwnerRead
   /-- A mandatory read can already see an arena in fixed storage (none). -/
   withoutDestinations : List (Option Nat)
+  conditionalReads? : Option (List ConditionalRead) := none
   mayFault : Bool
   banks : Bool
   /-- Byte formals whose auxiliary bank can change, independently of writes to the bytes. -/

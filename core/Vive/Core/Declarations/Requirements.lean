@@ -268,6 +268,7 @@ structure MethodSelections where
   effects : String → Option (Nat × List Effects.Event) := fun _ => none
   inputs : String → InputUse := fun _ => {}
   withoutDestinations : String → List (Option Nat) := fun _ => []
+  conditionalReads : String → List ConditionalRead := fun _ => []
   inactive : String → Option (Std.HashSet ProcInstance) := fun _ => none
 
 /-- Intersect a granted input path with the resource actually passed to
@@ -436,8 +437,9 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
         guard (prove q i)
         return children.filter (!blocked ·))
   let scalars := deferredIndex fun _ => indexedBodies (fun q i => ScalarInputs.preserves p q i) ScalarInputs.bodyUses
-  let ownLoans := deferredIndex fun _ =>
-    StorageInputs.parameterLoans p fun n => (v.methods.lookup (source n)).isSome
+  let stop := fun n => (v.methods.lookup (source n)).isSome
+  let ownLoans := deferredIndex fun _ => StorageInputs.parameterLoans p stop
+  let reviews := deferredIndex fun _ => StorageInputs.reviewLoans p ownLoans stop
   let targets := deferredIndex fun _ => Analysis.toMap p.methods fun (n,b) =>
     (source n,if b.hasDefault then n :: b.implementations else b.implementations)
   let owner := if p.methods.isEmpty && published?.isSome then none else some <| deferredIndex fun _ =>
@@ -474,7 +476,10 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
         (owner.isSome && d.args.any (StorageInputs.ownedInput d)))) then
       (paths.get[n]?.map (·.get)).getD {} else {}
   let withoutDestinations := fun n => (index.get[n]?).elim [] fun q => StorageInputs.requirements q ownLoans
-  let base : MethodSelections := {effects,inputs,withoutDestinations}
+  let conditionalReads := fun n => (index.get[n]?).elim [] fun q =>
+    let checks := reviews.get.getD q.decl.name []
+    (v.frames[n]?).elim checks fun frame => checks.flatMap (projectRead frame.positions)
+  let base : MethodSelections := {effects,inputs,withoutDestinations,conditionalReads}
   if p.methods.isEmpty then base else
   let bodies := index.get
   let v := if names.isEmpty then v else

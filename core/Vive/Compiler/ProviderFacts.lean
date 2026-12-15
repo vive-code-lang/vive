@@ -12,10 +12,14 @@ def providerFacts? (d : Core.Proc) : Option Json :=
     ("callbackPrefix",toJson d.callbackPrefix),("effect",toJson d.providerEffect)]
 
 /-- Report owner permissions and mandatory reads up to the next selection. -/
-def bodyReads (grants : List Core.OwnerRead) (requires : List (Option Nat)) : List (String × Json) :=
+def bodyReads (grants : List Core.OwnerRead) (requires : List (Option Nat))
+    (checked : List Core.ConditionalRead) : List (String × Json) :=
   let indices := requires.mergeSort fun a b => compare a b != .gt
   (if grants.isEmpty then [] else [("bodyOwnerReads",toJson grants)]) ++
-  (if indices.isEmpty then [] else [("bodyWithoutDestinations",toJson indices)])
+  (if indices.isEmpty then [] else [("bodyWithoutDestinations",toJson indices)]) ++
+  (if checked.isEmpty then [] else
+    let rows := checked.mergeSort fun a b => compare a b != .gt
+    [("bodyConditionalReads",toJson rows)])
 
 /-- Input permissions distinguish paths to incoming resources. Other
     identities cannot match a grant and can include private allocation sites. -/

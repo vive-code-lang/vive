@@ -82,18 +82,30 @@ open Vive.Core Vive.Compiler.Package.Promises
 open Requirements (Property)
 
 def Entails (old : List Need) : Need → Prop
+  | .loan k gs => ∃ hs, .loan k hs ∈ old ∧ Need.applies hs gs
   | .limit n => Integer.Entails (old.filterMap Need.limit?) n
   | .property k t gs => ∃ p hs, .property p t hs ∈ old ∧ Need.provides p k ∧ hs ⊆ gs
 
 private theorem covered_iff : Need.covered old need ↔ Entails old need := by
   cases need with
   | limit n => exact Integer.covered_iff
+  | loan k gs =>
+    simp only [Need.covered,List.any_eq_true,Entails]
+    constructor
+    · rintro ⟨a,ha,ok⟩
+      cases a with
+      | limit _ | property _ _ _ => contradiction
+      | loan j hs =>
+        simp only [Bool.and_eq_true,beq_iff_eq] at ok
+        exact ⟨hs,ok.1 ▸ ha,ok.2⟩
+    · rintro ⟨hs,m,ok⟩
+      exact ⟨.loan k hs,m,by simp [ok]⟩
   | property k t gs =>
     simp only [Need.covered,List.any_eq_true,Entails]
     constructor
     · rintro ⟨a,ha,ok⟩
       cases a with
-      | limit _ => contradiction
+      | limit _ | loan _ _ => contradiction
       | property p u hs =>
         simp only [Bool.and_eq_true,beq_iff_eq,List.all_eq_true,List.contains_iff_mem] at ok
         exact ⟨p,hs,ok.1.1 ▸ ha,ok.1.2,ok.2⟩
@@ -102,6 +114,7 @@ private theorem covered_iff : Need.covered old need ↔ Entails old need := by
 
 theorem member (h : n ∈ old) : Entails old n := by
   cases n with
+  | loan k gs => exact ⟨gs,h,by cases gs <;> simp [Need.applies,List.all_eq_true]⟩
   | limit n => exact Integer.member (List.mem_filterMap.mpr ⟨_,h,rfl⟩)
   | property k t gs => exact ⟨k,gs,h,by simp [Need.provides],fun _ h => h⟩
 
@@ -118,8 +131,20 @@ private theorem provides_trans (a : Need.provides p q) (b : Need.provides q n) :
   all_goals simp_all
   rcases b with rfl|rfl <;> simp
 
+/-- Each activated loan was already required under the same checks. -/
+theorem Entails.activeLoan (h : Entails old (.loan k roles)) (hit : Need.applies roles checks) :
+    ∃ scope, .loan k scope ∈ old ∧ Need.applies scope checks := by
+  obtain ⟨scope,mem,pre⟩ := h
+  refine ⟨scope,mem,?_⟩
+  cases scope <;> cases roles <;> cases checks <;>
+    simp [Need.applies,List.all_eq_true] at *
+  exact fun _ r => hit _ (pre _ r)
+
 theorem Entails.trans (a : ∀ n ∈ mid, Entails old n) (b : Entails mid need) : Entails old need := by
   cases need with
+  | loan k gs =>
+    obtain ⟨scope,hq,conds⟩ := b
+    exact (a _ hq).activeLoan conds
   | limit n =>
     apply Integer.Entails.trans _ b
     intro q hit

@@ -487,6 +487,87 @@ pub fn watch(n:word):word => p.hold<destinations<word>>(n)?
     invoke(lib, error="hold.requires now needs")
 
 
+def positional_loans(work):
+    # Reviewing the forwarded carry reaches both private workers. Using
+    # the other input adds a second type condition on that review.
+    source = """variant Maybe<T> = Empty | Full data:T
+
+proc inspect<T,U>(read m:Maybe<T>,ctx:Maybe<U>) ok = err =
+  locals r:ref<Maybe<T>>
+  ref.local r m
+  drop r
+  return ok
+end
+
+proc hidden<T,U,V>(read ctx:Maybe<U>,read carry:Maybe<V>) ok = err =
+  locals m:Maybe<T>
+  return ok
+unused:
+  inject m Empty
+  call inspect<T,U> m ctx -> clear clear
+clear:
+  case m Empty -> done clear
+done:
+  return ok
+end
+
+proc dormant<T,U,V>(read carry:Maybe<V>) ok = err =
+  locals a:Maybe<U>
+  return ok
+unused:
+  inject a Empty
+  call hidden<T,U,V> a carry -> first first
+first:
+  case a Empty -> done first
+done:
+  return ok
+end
+
+pub proc hold<T,U,V>() ok = err =
+  locals token:Maybe<V>
+  inject token Empty
+  call dormant<T,U,V> token -> clear clear
+clear:
+  case token Empty -> done clear
+done:
+  return ok
+end
+"""
+    moved = source.replace("inspect<T,U> m ctx", "inspect<T,V> m carry")
+    lib = package(work, "positions", source)
+    client = """import positions as p
+pub proc watch() ok = err =
+  call p.hold<destinations<word>,word,destinations<word>> ?
+  return ok
+end
+"""
+    app = package(work, "watch", client, "positions")
+    artifact = package(work, "reader", client)
+    with (artifact / "vive.toml").open("a") as f:
+        f.write('positions={artifact="../positions.vpkg"}\n')
+    baseline = invoke(lib, "contract", "--entry", "hold")
+    for body, error in ((source, None), (moved, "requires edit")):
+        (lib / "lib.vive").write_text(body)
+        invoke(app, error=error)
+        invoke(lib, "pack", "--no-summaries", "-o", str(work / "positions.vpkg"))
+        invoke(artifact, error=error)
+
+    (lib / "api.json").write_text(json.dumps(baseline))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+    invoke(lib, error="hold.requires now needs")
+    # Requiring both type conditions again weakens the obligation.
+    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract", "--entry", "hold")))
+    (lib / "lib.vive").write_text(source)
+    invoke(lib)
+    # Executing both calls makes the same loan unconditional.
+    (lib / "lib.vive").write_text(source.replace("  return ok\nunused:\n", ""))
+    invoke(lib, error="hold.requires now needs")
+    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract", "--entry", "hold")))
+    (lib / "lib.vive").write_text(moved)
+    invoke(lib)
+
+
 def export_promises(work):
     # No caller instantiates T. An edit can strengthen the open obligation
     # even when the result slots and present-day specializations agree.
@@ -1797,4 +1878,5 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports, forwarded_role, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
-        policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, export_promises, exposed_frame, review_shapes)
+        policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, positional_loans,
+        export_promises, exposed_frame, review_shapes)

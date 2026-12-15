@@ -399,11 +399,19 @@ owner inputs reserved for an edit or a take. `bodyOwnerReads` lists
 conditional permissions. Each names a `position` and the type argument
 indices `withoutDestinations`. These arguments must contain no
 destination arena in storage. `bodyWithoutDestinations` lists the
-same restriction for mandatory reads in this body, its ordinary
+same restriction for mandatory reads in this body, its executable ordinary
 callees and its `via` callbacks under their bound type arguments. A `null` index means the loan reaches a destination in fixed
 storage. The frame and the choices for the actual type tuple still
 apply. If every choice grants the read unconditionally, the file API
 can omit its forwarding duty.
+
+`bodyConditionalReads` describes mandatory reads reached by checking
+an input at an unreachable call. Each row pairs a `withoutDestinations`
+index with an `ifChecked` list. An `input` index names a checked position.
+A `scalar` or `storage` index names a type argument that is scalar or
+stores a destination, respectively. All conditions in a row apply
+together. An empty list indicates a private check. Package pins include
+these conditional rows in `requires`.
 
 A function or choice can list `faultFree`, `workerSafe` or `isolated`
 in `bodyExcludes` if its own instructions or ordinary callees rule

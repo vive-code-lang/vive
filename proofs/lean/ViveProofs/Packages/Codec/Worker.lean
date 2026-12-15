@@ -89,8 +89,12 @@ variant_codec ForeignMode
 record_codec ChildWindow
 variant_codec Vive.Std.Library
 record_codec OwnerRead
+variant_codec ReadTrigger
+record_codec ConditionalRead
+attribute [local simp] lookup_optional optional_default List.lookup_append in
 record_codec LinkedWorker
 payload_codec LinkedWorker
+attribute [local simp] lookup_optional optional_default List.lookup_append in
 record_codec LinkedCall
 
 variant_codec Assembly.Arch

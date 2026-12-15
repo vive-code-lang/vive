@@ -28,14 +28,15 @@ private def reference (d : Proc) :=
 private def View.applications (v : View) (name : String) :=
   (v.declarations.applications name v.selections).filter fun app => (v.declarations.methods.lookup app.name).isSome
 
-private def View.requirements (v : View) (m : Member) (name : String) (source? : Option Proc := none) : List (String × Json) :=
+private def View.requirements (v : View) (m : Member) (offer : LinkedWorker) (name : String)
+    (source? : Option Proc := none) : List (String × Json) :=
   let rename := fun n => if n == m.signature.name then name else
     (v.declarations.procedures[n]?).elim n reference
   let exposed := v.declarations.forProcedure m.signature
   let duties := exposed.map fun u =>
     let u := u.rename rename
     if u.selectedBody.isSome then toJson (Declarations.requirement false u) else Promises.requirement u
-  let requires := Promises.unique (Promises.needs {m with requirements := []} ++ duties)
+  let requires := Promises.unique (Promises.needs {m with abi := offer, requirements := []} ++ duties)
   -- A private method can appear as a check of the visible caller. Retain
   -- the actual type tuple that selects one of its implementations.
   let named := Std.HashSet.ofList <| exposed.filterMap fun u => match u.reported with
@@ -66,7 +67,8 @@ private def View.requirements (v : View) (m : Member) (name : String) (source? :
   let effects := if guarded && m.abi.resourceFlow.isNone then v.selections.effects m.signature.name else none
   ("requires",requires) :: (if apps.isEmpty then [] else [("applications",Promises.unique apps)]) ++
     (if blocked.isEmpty then [] else [("bodyExcludes",toJson blocked)]) ++
-    inputs.writes ++ (if ordinary then [] else bodyReads inputs.ownerReads reads) ++
+    inputs.writes ++ (if ordinary then [] else
+      bodyReads inputs.ownerReads reads (v.selections.conditionalReads m.signature.name)) ++
     Json.opt "bodyEffects" (effects.map fun es => Promises.unique (bodyEffects (source?.getD m.signature) es))
 
 /-- A re-export can expose a specialization without selecting its worker.
@@ -76,7 +78,7 @@ private def View.target (v : View) (caller n : String) : Json :=
   let d := v.declarations.procedures[n]!
   let m := if v.declarations.frames.contains n then sliceMember d worker else worker
   let name := if d.isPrivate then none else some (reference d)
-  Json.mkObj <| Json.opt "definition" name ++ v.requirements worker caller (some d) ++ [
+  Json.mkObj <| Json.opt "definition" name ++ v.requirements worker m.abi caller (some d) ++ [
     ("ensures",toJson (Promises.guarantees m)),
     ("trust",toJson m.abi.grants.mergeSort),("effects",toJson (Promises.effects m)),
     ("readOnly",toJson m.abi.readOnly),("ownerReads",toJson m.abi.ownerReads),("bankWrites",toJson m.abi.byteBankWrites),
@@ -100,7 +102,7 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let methods := (v.declarations.methods.lookup worker.signature.name).map (v.bindings name)
   let facts := Promises.offer {m with requirements := []} shape
   facts.mergeObj <| Json.mkObj <|
-    v.requirements worker name slice? ++ Json.opt "bindings" methods ++ Json.opt "provider" (providerFacts? d) ++
+    v.requirements worker m.abi name slice? ++ Json.opt "bindings" methods ++ Json.opt "provider" (providerFacts? d) ++
     Json.opt "arithmetic" (h.bind (·.wordArithmetic)) ++
     Json.opt "flow" m.abi.resourceFlow ++
     [("definition",toJson (d.linkageOrigin.getD d.origin,d.sourceName)),

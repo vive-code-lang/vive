@@ -42,6 +42,7 @@ structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : 
   ownerReads : a.ownerReads = StorageInputs.permissions ({} : StorageInputs.Reader selected) selected.proceduresByName[n]!
   withoutDestinations : a.withoutDestinations =
     StorageInputs.requirements selected.proceduresByName[n]! ({} : StorageInputs.Reader selected).loans
+  conditionalReads : a.conditionalReads? = ({} : StorageInputs.Reader selected).reviews.get[n]?
   mayFault : ∃ r, selected.callRestrictions [] .noFault = .ok r ∧ a.mayFault = r.blocked.contains n
   safe : ∃ r, selected.callRestrictions [] .concurrent = .ok r ∧ a.workerSafe = !r.blocked.contains n
   isolated : ∃ r, selected.callRestrictions [] .isolated = .ok r ∧ a.isolated = !r.blocked.contains n
@@ -97,7 +98,7 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
   refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,⟨_,cleanup,rfl⟩,rfl,rfl,rfl⟩⟩
   exact ⟨rfl,Grants.ordered _,fun k => (Grants.ordered_mem _).trans (Grants.originGrants_iff computed),Environment.environment_iff _ _ _,
     fun _ => BankWrites.required_iff writes,Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,
-    Environment.environment_iff _ _ _,rfl,rfl,rfl,rfl,⟨policies.faults,faults,rfl⟩,
+    Environment.environment_iff _ _ _,rfl,rfl,rfl,rfl,rfl,⟨policies.faults,faults,rfl⟩,
     ⟨policies.workers,safety,rfl⟩,⟨policies.isolation,isolation,rfl⟩⟩
 
 def FromRow (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.HashSet String) (row : Admission.Row) (m : Member) :=

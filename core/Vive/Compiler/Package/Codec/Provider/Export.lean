@@ -40,7 +40,7 @@ instance : ToJson RegionOp where
 
 deriving instance ToJson for Effects.Wait, Effects.Provider, Effects.Identity,
   Effects.Event, Effects.Node, Effects.Flow, ForeignMode, CastEvaluation, ExpressionPolicy,
-  AmbientOp, OwnerRead, LinkedWorker, LinkedCall, NativeLeaf, Foreign.CType, Foreign.CInput,
+  AmbientOp, ReadTrigger, ConditionalRead, OwnerRead, LinkedWorker, LinkedCall, NativeLeaf, Foreign.CType, Foreign.CInput,
   Foreign.CResult, Foreign.CCall
 
 end Vive

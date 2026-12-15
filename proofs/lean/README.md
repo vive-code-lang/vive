@@ -251,6 +251,9 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   [`Loans.inferred`](ViveProofs/Packages/Loans/Graph.lean) equates the computed conditions with reachability in the reverse call graph.
   [`Loans.Path.safe`](ViveProofs/Packages/Loans.lean) shows that any type-dependent shared loan reached through whole-input calls,
   provider callbacks and declared reads under those substitutions stores no destination arena. Both compiler queries agree.
+  Whole instances inherit restrictions through executable calls. Input positions follow all written calls.
+  [`Typed.Entails.activeLoan`](ViveProofs/Packages/Promises/Types.lean) finds a prior loan obligation for each new one activated by the same input and type conditions.
+  This checks the published conditions. Completeness of positional triggers for specialization remains open.
   [`Path.typedCall` and `typedSafe`](ViveProofs/Packages/Loans/Instances.lean) derive the substitutions for calls and loans from Core admission and [instance authorization](ViveProofs/Packages/Resolution/Authorizations.lean).
   `Path.typedCallback` uses the callback types bound by the source loader.
   For instances reached from ordinary roots, `Path.sourceSafe` derives authorization from `fromFiles`.

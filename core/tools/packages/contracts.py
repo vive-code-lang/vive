@@ -98,6 +98,8 @@ def contract_index(image):
                                      m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"],
                                      m["abi"]["resourceFlow"], m["abi"]["grants"], m["abi"]["ownerReads"],
                                      m["abi"]["withoutDestinations"]]
+        if checks := m["abi"].get("conditionalReads"):
+            index[kind + s["name"]].append(checks)
     for r in image["records"]:
         name = r["name"]
         if name in selected_fields:

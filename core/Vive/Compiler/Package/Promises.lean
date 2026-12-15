@@ -38,12 +38,11 @@ def requirement (u : Core.Requirements.Use) : Json :=
     | goal => toJson goal
   guarded pred u.selectedBodies
 
-def withoutDestinations (i : Option Nat) := Json.mkObj [("withoutDestinations",toJson i)]
-
 def needs (m : Member) : List Json :=
   let bounds := (Core.Requirements.bounds (clientSignature m.signature)).map fun (k,n) =>
     toJson (Core.Requirements.Predicate.property k (.var n))
-  let bounds := bounds ++ m.abi.withoutDestinations.map withoutDestinations
+  let bounds := bounds ++ m.abi.withoutDestinations.map withoutDestinations ++
+    (m.abi.conditionalReads?.getD []).map toJson
   let bounds := if m.signature.spawn? == some true then toJson "spawn" :: bounds else bounds
   m.requirements.foldl (fun acc u => requirement u :: acc) bounds
 

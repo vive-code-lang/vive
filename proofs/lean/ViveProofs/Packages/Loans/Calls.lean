@@ -9,17 +9,26 @@ open Vive.Core Storage
 def arguments (layouts : Std.HashMap String Record) (d : Proc) (ts : List Ty) :=
   ts.toArray.map fun ty => deferredIndex fun _ => StorageInputs.exposed layouts d ty
 
-def passes (d : Proc) (args : List Nat) : Option Nat → Option Nat → Prop
-  | none,none => True
+def passes (d : Proc) (args : List Nat) (invoked : Prop) : Option Nat → Option Nat → Prop
+  | none,none => invoked
   | some i,some j => args[j]? = some i ∧ (d.args[i]?).any (·.ty.owns)
   | _,_ => False
 
 def Written (q : CheckedProc) (slot : Option Nat) (target : Key) (types : List Ty) :=
   ∃ args flags yes no, .step (.call target.1 types args flags) yes no ∈ q.code.toList ∧
-    passes q.decl args slot target.2
+    passes q.decl args ((target.1,types) ∈ q.callSites.toOption.getD []) slot target.2
 
 def Forwards (q : CheckedProc) (slot : Option Nat) (target : Key) (types : List Ty) :=
   Written q slot target types ∨ slot = none ∧ target.2 = none ∧ q.decl.callback = some (target.1,types)
+
+private theorem called (q : CheckedProc) (invoked : (n,ts) ∈ q.callSites.toOption.getD []) :
+    StorageInputs.activeCalls q n ts := by
+  unfold StorageInputs.activeCalls CheckedProc.callSites at *
+  cases run : q.bodyFlow with
+  | error _ => rfl
+  | ok flow =>
+    have mem : (n,ts) ∈ flow.calls := by simpa [run,Except.map,Except.toOption] using invoked
+    cases h : flow.allReachable <;> simp [Except.toOption,Option.all,h,mem]
 
 private theorem folded (items : List α) (f : β → α → β) (test : β → Prop) (hit : α → Prop)
     (ok : ∀ x s, test (f s x) ↔ test s ∨ hit x) (initial : β) :
@@ -59,17 +68,20 @@ private theorem sends (d : Proc) (n : String) (vars : Arguments) (out : Edges) (
     folded args.zipIdx (fun acc x => send d n vars acc x.2 x.1) (fun e => row ∈ e.getD target []) hit each out]
   simp [hit,List.mk_mem_zipIdx_iff_getElem?]
 
-private def enter (d : Proc) (n : String) (args : List Nat) (vars : Arguments) (out : Edges) :=
-  Vive.Analysis.Indexed.foldl args (link out (n,none) ((d.name,none),vars)) (send d n vars)
+private def enter (active : Bool) (d : Proc) (n : String) (args : List Nat) (vars : Arguments) (out : Edges) :=
+  Vive.Analysis.Indexed.foldl args (if active then link out (n,none) ((d.name,none),vars) else out) (send d n vars)
 
-private theorem enters (d : Proc) (n : String) (args : List Nat) (vars : Arguments) (out : Edges) :
-    row ∈ (enter d n args vars out).getD target [] ↔
-      row ∈ out.getD target [] ∨ target.1 = n ∧ ∃ i, passes d args i target.2 ∧ row = ((d.name,i),vars) := by
-  rw [enter,sends,linked]
+private theorem enters (active : Bool) (d : Proc) (n : String) (args : List Nat) (vars : Arguments) (out : Edges) :
+    row ∈ (enter active d n args vars out).getD target [] ↔
+      row ∈ out.getD target [] ∨ target.1 = n ∧ ∃ i, passes d args active i target.2 ∧ row = ((d.name,i),vars) := by
+  have start : row ∈ (if active then link out (n,none) ((d.name,none),vars) else out).getD target [] ↔
+      row ∈ out.getD target [] ∨ active ∧ target = (n,none) ∧ row = ((d.name,none),vars) := by
+    cases active <;> simp [linked]
+  rw [enter,sends,start]
   constructor
-  · rintro ((old | ⟨rfl,rfl⟩) | ⟨i,j,actual,owner,rfl,rfl⟩)
+  · rintro ((old | ⟨live,rfl,rfl⟩) | ⟨i,j,actual,owner,rfl,rfl⟩)
     · exact .inl old
-    · exact .inr ⟨rfl,none,True.intro,rfl⟩
+    · exact .inr ⟨rfl,none,live,rfl⟩
     · exact .inr ⟨rfl,some i,⟨actual,owner⟩,rfl⟩
   · rintro (old | ⟨same,i,pass,rfl⟩)
     · exact .inl (.inl old)
@@ -77,22 +89,22 @@ private theorem enters (d : Proc) (n : String) (args : List Nat) (vars : Argumen
     change key = n at same
     subst key
     cases i <;> cases j <;> try contradiction
-    · exact .inl (.inr ⟨rfl,rfl⟩)
+    · exact .inl (.inr ⟨pass,rfl,rfl⟩)
     · exact .inr ⟨_,_,pass.1,pass.2,rfl,rfl⟩
 
-private def step (layouts : Std.HashMap String Record) (stop : String → Bool) (d : Proc) (out : Edges) : Instr → Edges
-  | .step (.call n ts args _) .. => if stop n then out else enter d n args (arguments layouts d ts) out
+private def step (live : String → List Ty → Bool) (layouts : Std.HashMap String Record) (stop : String → Bool) (d : Proc) (out : Edges) : Instr → Edges
+  | .step (.call n ts args _) .. => if stop n then out else enter (live n ts) d n args (arguments layouts d ts) out
   | _ => out
 
-private def emits (layouts : Std.HashMap String Record) (stop : String → Bool)
+private def emits (live : String → List Ty → Bool) (layouts : Std.HashMap String Record) (stop : String → Bool)
     (d : Proc) (target : Key) (row : Caller) : Instr → Prop
   | .step (.call n ts args _) .. =>
-      !stop n ∧ target.1 = n ∧ ∃ i, passes d args i target.2 ∧ row = ((d.name,i),arguments layouts d ts)
+      !stop n ∧ target.1 = n ∧ ∃ i, passes d args (live n ts) i target.2 ∧ row = ((d.name,i),arguments layouts d ts)
   | _ => False
 
 private theorem emitted (d : Proc) (ins : Instr) (out : Edges) :
-    row ∈ (step layouts stop d out ins).getD target [] ↔
-      row ∈ out.getD target [] ∨ emits layouts stop d target row ins := by
+    row ∈ (step live layouts stop d out ins).getD target [] ↔
+      row ∈ out.getD target [] ∨ emits live layouts stop d target row ins := by
   unfold step emits
   split
   · split <;> rename_i h
@@ -101,7 +113,7 @@ private theorem emitted (d : Proc) (ins : Instr) (out : Edges) :
   · simp
 
 private def callback (layouts : Std.HashMap String Record) (stop : String → Bool) (d : Proc) (out : Edges) :=
-  d.callback.elim out fun (n,ts) => if stop n then out else enter d n [] (arguments layouts d ts) out
+  d.callback.elim out fun (n,ts) => if stop n then out else enter true d n [] (arguments layouts d ts) out
 
 private def receives (layouts : Std.HashMap String Record) (stop : String → Bool)
     (d : Proc) (target : Key) (row : Caller) :=
@@ -120,14 +132,14 @@ private theorem received (d : Proc) (out : Edges) :
     cases h : stop n <;> simp [h,enter,Vive.Analysis.Indexed.foldl,linked]
 
 private def body (layouts : Std.HashMap String Record) (stop : String → Bool) (out : Edges) (q : CheckedProc) :=
-  q.code.foldl (step layouts stop q.decl) (callback layouts stop q.decl out)
+  q.code.foldl (step (StorageInputs.activeCalls q) layouts stop q.decl) (callback layouts stop q.decl out)
 
 private theorem body_emits (q : CheckedProc) (out : Edges) :
     row ∈ (body layouts stop out q).getD target [] ↔
       row ∈ out.getD target [] ∨ receives layouts stop q.decl target row ∨
-        ∃ i ∈ q.code.toList, emits layouts stop q.decl target row i := by
+        ∃ i ∈ q.code.toList, emits (StorageInputs.activeCalls q) layouts stop q.decl target row i := by
   unfold body
-  rw [← Array.foldl_toList, folded q.code.toList (step layouts stop q.decl)
+  rw [← Array.foldl_toList, folded q.code.toList (step (StorageInputs.activeCalls q) layouts stop q.decl)
     (fun e => row ∈ e.getD target []) _ (emitted q.decl),received,or_assoc]
 
 theorem caller {p : Checked} (member : q ∈ p.procs) (call : Forwards q i target ts)
@@ -138,7 +150,10 @@ theorem caller {p : Checked} (member : q ∈ p.procs) (call : Forwards q i targe
   apply (folded p.procs (body layouts stop) (fun e => row ∈ e.getD target []) _ body_emits {}).mpr
   refine .inr ⟨q,member,?_⟩
   rcases call with ⟨args,flags,yes,no,site,pass⟩ | ⟨rfl,role,cb⟩
-  · exact .inr ⟨_,site,by simp [emits,follow]; exact ⟨i,pass,rfl⟩⟩
+  · have allowed : passes q.decl args (StorageInputs.activeCalls q target.1 ts) i target.2 := by
+      cases i <;> cases j : target.2 <;> simp only [j,passes] at pass ⊢
+      all_goals first | exact called q pass | exact pass
+    exact .inr ⟨_,site,by simp [emits,follow]; exact ⟨i,allowed,rfl⟩⟩
   · left
     unfold receives
     rw [cb]

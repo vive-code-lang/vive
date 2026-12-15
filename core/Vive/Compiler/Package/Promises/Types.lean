@@ -53,7 +53,10 @@ def guarded (goal : Json) (defaults : List ProcInstance) : Json :=
   if defaults.isEmpty then goal
   else Json.mkObj [("goal",goal),("when",unique (defaults.map toJson))]
 
+def withoutDestinations (i : Option Nat) := Json.mkObj [("withoutDestinations",toJson i)]
+
 inductive Need where
+  | loan (parameter : Option Nat) (roles : Option (List ReadTrigger))
   | limit (need : IntegerNeed)
   | property (kind : Requirements.Property) (ty : Ty) (guards : List ProcInstance)
   deriving DecidableEq, Hashable
@@ -64,7 +67,13 @@ def read? (j : Json) : Option Need := do
   let (goal,guards) ← match j.getObjVal? "when" with
     | .ok apps => do pure (← (j.getObjVal? "goal").toOption, ← (fromJson? apps).toOption)
     | .error _ => pure (j,[])
-  guard ((goal.getObjVal? "property").isOk || (goal.getObjVal? "integerLimit").isOk)
+  unless (goal.getObjVal? "property").isOk || (goal.getObjVal? "integerLimit").isOk do
+    let index ← (j.getObjVal? "withoutDestinations").toOption
+    let k ← (fromJson? index).toOption
+    let roles ← match j.getObjVal? "ifChecked" with
+      | .ok xs => some <$> (fromJson? xs).toOption
+      | .error _ => pure none
+    return .loan k roles
   match ← (fromJson? (α := Requirements.Predicate) goal).toOption with
   | .integerLimit ty lim => return .limit ⟨ty,guards,lim⟩
   | .property k ty => return .property k ty guards
@@ -87,13 +96,20 @@ def provides (prior next : Requirements.Property) : Bool :=
     prior = .integer ∧ (next = .key ∨ next = .order) ∨
     prior = .key ∧ next = .order)
 
+def applies (prior next : Option (List ReadTrigger)) : Bool :=
+  prior.all fun scope => next.any fun roles => scope.all roles.contains
+
 def covered (old : List Need) : Need → Bool
+  | .loan k gs => old.any fun
+    | .loan j hs => j == k && applies hs gs
+    | _ => false
   | .limit n => IntegerNeed.covered (old.filterMap limit?) n
   | .property k t gs => old.any fun
     | .property p u hs => t == u && provides p k && hs.all gs.contains
     | _ => false
 
 def describe : Need → Json
+  | .loan k gs => gs.elim (withoutDestinations k) fun roles => toJson (ConditionalRead.mk roles k)
   | .limit n => guarded (toJson (Requirements.Predicate.integerLimit n.ty n.limit)) n.guards
   | .property k t gs => guarded (toJson (Requirements.Predicate.property k t)) gs
 

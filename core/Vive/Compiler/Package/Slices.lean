@@ -46,6 +46,7 @@ def sliceMember (d : Proc) (m : Member) : Member :=
   let abi := {m.abi with
     retained, readOnly := p.positions m.abi.readOnly
     ownerReads := m.abi.ownerReads.flatMap fun r => (p.positions [r.position]).map fun i => {r with position := i}
+    conditionalReads? := m.abi.conditionalReads?.map (·.flatMap (projectRead p.positions))
     byteBankWrites := p.positions m.abi.byteBankWrites
     resourceFlow := m.abi.resourceFlow.map (sourceFlow p)}
   {m with signature := d, retained, abi, body := none, effects := none, calls := []}

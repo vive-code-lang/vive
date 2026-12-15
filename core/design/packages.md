@@ -4637,7 +4637,7 @@ even when the caller supplies editable storage. In that case the report
 lists the duty once for that position and type tuple. The selected target can
 preserve that position even if another target writes it.
 `bodyWithoutDestinations` lists mandatory restrictions imposed by this
-body and its ordinary callees. A binding can skip a private read
+body, its executable ordinary callees and its declared callbacks. A binding can skip a private read
 inside the default but cannot skip a second read in the caller.
 The report can omit a forwarding duty if every choice grants the read
 unconditionally.
@@ -4647,6 +4647,24 @@ the executable call graph. An input check can still consult the selected
 worker. If the same method and type tuple occur on an executable path,
 the marker is absent. Activating the call can impose the worker’s own
 requirements, even when the forwarded positions stay the same.
+
+Checking one input can specialize a worker at an unreachable call.
+The worker’s mandatory read may concern a different input, including
+private storage. The file API lists those duties in `bodyConditionalReads`.
+The release report separates a method’s own duties from its choices.
+In a package pin, look for `ifChecked` in `requires`.
+
+For example, `{"withoutDestinations":0,"ifChecked":[{"storage":1},{"storage":2}]}`
+can arise when two successive private reads forward to unreachable
+calls. Both type arguments 1 and 2 must store destinations for these
+checks to require argument 0 to store none. An `input` condition names
+a position whose check can reach the worker. A `scalar` condition
+names a type argument that must be scalar. All conditions in one row
+apply together. An empty list leaves the check private. These rows
+describe possible checks. Admission still resolves the actual types and
+method bindings. An unconditional obligation covers a checked one for
+the same argument. A replacement can add conditions to a checked
+obligation because fewer substitutions then need to satisfy it.
 
 Read checks include unreachable instructions. For example, a
 call to `loop<T,cell<U>>` in an unreachable block of `loop<T,U>`

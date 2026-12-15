@@ -61,6 +61,7 @@ structure Linked (w : Workers) (c : Convention) (grants : Links) (name : String)
   ownerReads : abi.ownerReads = StorageInputs.permissions ({} : StorageInputs.Reader w.graph) w.byName[name]!
   withoutDestinations : abi.withoutDestinations =
     StorageInputs.requirements w.byName[name]! ({} : StorageInputs.Reader w.graph).loans
+  conditionalReads : abi.conditionalReads? = ({} : StorageInputs.Reader w.graph).reviews.get[name]?
   mayFault : ∃ r, w.graph.callRestrictions [] .noFault = .ok r ∧ abi.mayFault = r.blocked.contains name
   banks : abi.banks = c.banked name
   writes : ∃ table, BankEffects.byteBankWrites w.graph w.byName c.banked = .ok table ∧
@@ -138,7 +139,7 @@ private theorem configured (ran : Placement.prepare p exports trusted config = .
   dsimp only
   rw [cached]
   apply made _ header
-  exact ⟨rfl,rfl,rfl,rfl,rfl,⟨policies.faults,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨policies.workers,workers,rfl⟩,
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,⟨policies.faults,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨policies.workers,workers,rfl⟩,
     ⟨policies.isolation,isolation,rfl⟩,rfl⟩
 
 theorem derived (ran : Placement.prepare p exports trusted config = .ok l) :
