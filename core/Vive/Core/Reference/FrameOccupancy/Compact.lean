@@ -12,7 +12,7 @@ private theorem Matches.cursorItems (seen : Matches rs args a s) (shape : a[i]! 
     (read : readCompact s i = .ok (cap,c)) :
     (∀ v ∈ c.contents, Shaped rs (layout rs t) v) ∧ s[i]! = some (.compact cap c) := by
   obtain ⟨_,held,contents⟩ := Result.bind_ok read
-  cases seen.value (shape := .cursor t) (.inr (by rw [shape];rfl)) held
+  cases seen.data shape held
   cases contents
   exact ⟨by assumption,source_slot held⟩
 

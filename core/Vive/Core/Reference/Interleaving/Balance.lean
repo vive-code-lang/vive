@@ -104,8 +104,8 @@ private theorem Forest.balance {w : World} (live : Forest source p names policy 
     have accounted := event.balance safe accounted live funds
     exact accounted.trans (ih next (accounted.funded funds) rest)
 
-private theorem held_start (proc : CheckedProc) (args : Slots) (a : Asset) :
-    held (Execution.start proc args banks) a = a.frame args := a.entry proc args
+theorem total_start : total bond (Execution.start q args banks) host = (fun a => a.frame args + bond host a) :=
+  funext fun a => congrArg (· + bond host a) (a.entry q args)
 
 /-- Every successful finite schedule accounts for incoming and created
     owners even while a sibling, caller, or provider holds them. -/
@@ -114,10 +114,7 @@ theorem balanced {c : Certificate source p name} {w : World} (typed : Compositio
     (funds : Asset.capacity.frame args + bond host .capacity ≤ w.memory.held)
     (ran : run driver p cfg policy (Execution.start c.proc args banks) (w,host) ticks admit = .ok (t,v,next)) :
     Balance (fun a => a.frame args + bond host a) w.memory (total bond t next) v.memory := by
-  have initial : total bond (Execution.start c.proc args banks) host = (fun a => a.frame args + bond host a) :=
-    funext fun a => by rw [total,held_start]
-  have input : Began source p c.frame.names c.proc args := ⟨⟨name,c.frame.root,c.resolved,⟨c.frame⟩⟩,c.ordinary,typed⟩
-  rw [← initial]
-  exact Forest.balance (.active input ⟨_,.root,.entry⟩) c.control answers accounted (by rwa [initial]) ran
+  rw [←total_start (q := c.proc) (banks := banks)]
+  exact Forest.balance (c.began typed).start c.control answers accounted (by rwa [total_start]) ran
 
 end Vive.Core.Reference.Interleaving.Hosted

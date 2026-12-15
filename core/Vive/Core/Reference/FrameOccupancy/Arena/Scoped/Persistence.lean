@@ -111,10 +111,8 @@ theorem Certificate.collectedInput {tag : Bool}
   obtain ⟨later,grown,allowed,done,_⟩ := law.authorized typed initial store answers accounted funds ran
   have closed := law.consumed initial store grown _ owned done.returned exit
   have start := law.start typed initial store (banks := banks) (policy := policy)
-  have here : Hosted.total bond (Execution.start c.root args banks) host .capacity + pending .capacity w.memory ≤ w.memory.held := by
-    change Asset.capacity.frame (entrySlots _ _) + _ + _ ≤ _
-    rwa [Asset.entry]
-  rcases start.forest.retains law.control (grown.valid store) answers accounted here allowed ran stored with kept|published
+  rcases start.forest.retains law.control (grown.valid store) answers accounted
+    (by rwa [Hosted.total_start]) allowed ran stored with kept|published
   · exact (kept.opened closed).elim
   · exact published
 

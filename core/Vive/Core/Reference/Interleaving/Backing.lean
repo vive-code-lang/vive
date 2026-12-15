@@ -54,11 +54,11 @@ theorem protectedBytes {c : Certificate source p name} (typed : Composition.Inpu
     (grants : permissions p c.frame.names) (answers : Respondent p c.frame.names driver)
     (ran : run driver p cfg policy (Execution.start c.proc args banks) (w,host) ticks admit = .ok (t,v,next)) :
     Protected p.records c.proc args w.memory v.memory := by
-  have input : Began source p c.frame.names c.proc args := ⟨⟨name,c.frame.root,c.resolved,⟨c.frame⟩⟩,c.ordinary,typed⟩
+  have input := c.began typed
   intro original valid
   let k : Watch p.records := ⟨original,offers p.records c.proc args original.region⟩
   have first := startShield (k := k) typed.arity (has_rights grants input.registered) (fun _ h => h)
-  exact (Forest.protects (.active input ⟨_,.root,.entry⟩) c.control grants answers (.active first) valid ran).2
+  exact (Forest.protects input.start c.control grants answers (.active first) valid ran).2
 
 def Separate (rs : List Record) (q : CheckedProc) (args : Slots) :=
   ∀ (i j : Nat) u v, i ≠ j → editable q.decl i →

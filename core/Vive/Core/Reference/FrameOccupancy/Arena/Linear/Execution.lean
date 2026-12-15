@@ -82,15 +82,12 @@ theorem Certificate.authorized (law : Certificate c) (typed : Inputs p.records c
     (ran : Hosted.run driver p cfg policy (Execution.start c.root args banks) (w,host) ticks admit = .ok (last,v,after)) :
     Authorized (fun _ => law.ty) driver p cfg policy admit (Execution.start c.root args banks) (w,host) ticks ∧
     Reserved p c.root last v.memory := by
-  have first : Began c c.root args := ⟨⟨_,c.included,c.resolved⟩,by simpa using c.local_,typed⟩
-  have start : Forest c policy c.root args (Execution.start c.root args banks) :=
-    .active ⟨first,first.enter,⟨_,.root,.entry⟩⟩
   have free := (law.valid.locals c.registered).entry typed
   have claims : Reserved p c.root (Execution.start c.root args banks) w.memory :=
     ⟨none,empty_,fun k => by
       simp [holdings,Execution.start,worker,pile,Machine.frame,plus,free.zero law.root,nothing,expected]⟩
-  refine law.path answers accounted start claims (by intro i _ hit; rw [empty_ i] at hit; contradiction) ?_ ran
-  simpa [Hosted.total,Hosted.held,Interleaving.contents,heldSlots,Execution.start,Machine.frame,Asset.entry,empty_.noPending] using funds
+  refine law.path answers accounted (c.began typed).start claims (by intro i _ hit; rw [empty_ i] at hit; contradiction) ?_ ran
+  simpa [Hosted.total_start,empty_.noPending] using funds
 
 theorem Certificate.parallel (law : Certificate c) (typed : Inputs p.records c.root.decl args)
     (empty_ : Closed w.memory) (answers : Hosted.Respondent p c.names driver)

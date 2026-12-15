@@ -15,6 +15,10 @@ theorem Matches.value (seen : Matches rs args a s) (h : a[i]!.fits shape)
   cases same
   exact typed
 
+theorem Matches.data (seen : Matches rs args a s) (direct : a[i]! = .data shape)
+    (read : liveAt s i = .ok v) : Shaped rs shape v :=
+  seen.value (.inr (by rw [direct]; rfl)) read
+
 theorem Matches.update (seen : Matches rs args a s) (place : a[i]! = .data shape)
     (typed : Shaped rs shape v) : Matches rs args a (s.set! i (some v)) :=
   SlotRelation.replace seen i (by rw [place]; exact ⟨v,rfl,typed⟩)
@@ -35,7 +39,7 @@ theorem Matches.table (seen : Matches rs args a s) (src : a[i]! = .data (.indexe
     (read : readIndexed s i = .ok (n,xs)) :
     (∀ v, some v ∈ xs → Shaped rs (layout rs t) v) ∧ occupiedCells xs = n ∧ s[i]! = some (.indexed n xs) := by
   obtain ⟨v,hv,more⟩ := Result.bind_ok read
-  have holds := seen.value (shape := .indexed t) (.inr (by rw [src]; rfl)) hv
+  have holds := seen.data src hv
   cases holds
   cases more
   exact ⟨by assumption,by assumption,source_slot hv⟩
@@ -47,7 +51,7 @@ theorem Matches.bufferItems (seen : Matches rs args row s) (direct : row[i]! = .
     (read : readBuffer s i = .ok (cap,xs)) :
     (∀ v ∈ xs, Shaped rs (layout rs t) v) ∧ s[i]! = some (.buffer cap xs) := by
   obtain ⟨_,held,data⟩ := Result.bind_ok read
-  cases seen.value (.inr (show row[i]!.kind = some (.buffer t) by rw [direct]; rfl)) held
+  cases seen.data direct held
   cases data
   exact ⟨by assumption,source_slot held⟩
 

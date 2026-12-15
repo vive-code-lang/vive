@@ -42,16 +42,13 @@ theorem copies_effect (seen : Matches rs args a s) (raw : runOp policy s m op = 
   cases op <;> cases copy
   all_goals
     obtain ⟨⟨cap,xs⟩,read,more⟩ := Result.bind_ok raw
-    obtain ⟨_,held,done⟩ := Result.bind_ok read
-    cases seen.value (shape := .buffer t) (.inr (by rw [kind];rfl)) held
-    rename_i items
-    cases done
+    obtain ⟨items,held⟩ := seen.bufferItems kind read
     repeat' obtain ⟨_,read,more⟩ := Result.bind_ok more
     try dsimp only at more
     split at more
     · rename_i updated applied
       cases more
-      apply written seen kind (source_slot held) items
+      apply written seen kind held items
       first
       | unfold IndexedBuffer.copyWithin at applied
       | unfold IndexedBuffer.extendWithin at applied

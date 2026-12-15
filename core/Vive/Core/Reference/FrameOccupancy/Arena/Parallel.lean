@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Arena.Action
 import Vive.Core.Reference.FrameOccupancy.Arena.Access
-import Vive.Core.Reference.Interleaving.Execution
+import Vive.Core.Reference.Interleaving.Balance
 
 namespace Vive.Core.Reference.Ownership.Arena
 open Interleaving
@@ -10,6 +10,9 @@ open Scheduler (World Task Activation)
 open FrameOccupancy.Composition (Inputs)
 
 variable {c : Certificate src p entry}
+
+theorem Began.start (h : Began c q args) : Forest c policy q args (Execution.start q args banks) :=
+  .active h.active
 
 private theorem received {r : Hosted.Request p a} (receipt : Hosted.Receipt driver r m host out next)
     (h : Active c policy q args a) (accounted : Hosted.Accounted driver p bond) :
@@ -22,15 +25,8 @@ private theorem received {r : Hosted.Request p a} (receipt : Hosted.Receipt driv
   have kept : Unchanged m out.mem := by rw [frame]; exact ⟨rfl,rfl⟩
   obtain ⟨_,saved,path⟩ := h.past
   refine ⟨⟨h.start,⟨_,back _ _ (.inr (by simp [r.native])) ret,stack⟩,
-    ⟨_,saved,.native path r.site r.prepared (procedure r.found) r.native receipt.supplied⟩⟩,kept,Balance.lift ?_ kept⟩
-  have heldEq (x : Asset) : x.held out.mem = x.held m := by rw [frame]; cases x <;> rfl
-  have releases (x : Asset) : x.released out.mem = x.released m := by rw [frame]; cases x <;> rfl
-  refine ⟨by rw [frame]; exact Nat.le_refl _,fun asset => ?_⟩
-  have credit := accounted.call _ _ _ _ _ _ receipt asset
-  have enter := capture.entered asset
-  have leave := capture.returned asset ret
-  simp only [total,held,Interleaving.contents,Hosted.heldSlots_weight,Hosted.Request.resume,Provider.resume,heldEq,releases,leave]
-  omega
+    ⟨_,saved,.native path r.site r.prepared (procedure r.found) r.native receipt.supplied⟩⟩,kept,
+    Balance.lift (receipt.balanceOfCapture capture accounted) kept⟩
 
 theorem event (step : Hosted.Event driver p cfg policy t w host u v next) (control : Hosted.Control p c.names)
     (accounted : Hosted.Accounted driver p bond) (before : Forest c policy q args t)
@@ -72,6 +68,28 @@ def Authorized (tags : Tags) (driver : Hosted.Driver σ) (p : Checked) (cfg : Ru
       Hosted.step driver p cfg policy tick w t (admit tick) = .ok (next,world) →
         Authorized tags driver p cfg policy admit next world rest
 
+/-- Carry a property of the workers and memory along the admitted steps. -/
+theorem Forest.ranWith (live : Forest c policy q args t) (control : Hosted.Control p c.names)
+    (answers : Hosted.Respondent p c.names driver) (accounted : Hosted.Accounted driver p bond)
+    (store : Valid p.records tags w.memory)
+    (funds : total bond t host .capacity + pending .capacity w.memory ≤ w.memory.held)
+    (allowed : Authorized tags driver p cfg policy admit t (w,host) ticks)
+    (ran : Hosted.run driver p cfg policy t (w,host) ticks admit = .ok (last,v,after))
+    (holds : Task → Memory → Prop) (initial : holds t w.memory)
+    (kept : ∀ {a x from_ b y to_}, Forest c policy q args a →
+      Hosted.Event driver p cfg policy a x from_ b y to_ → holds a x.memory → holds b y.memory) :
+    holds last v.memory ∧ Forest c policy q args last ∧ Hosted.Trace driver p cfg policy t w host last v after ∧
+      Valid p.records tags v.memory ∧ Balance (total bond t host) w.memory (total bond last after) v.memory := by
+  induction ticks generalizing t w host with
+  | nil => cases ran; exact ⟨initial,live,.empty,store,same (fun _ => rfl)⟩
+  | cons tick rest ih =>
+    obtain ⟨⟨_,_,_⟩,step,more⟩ := Result.bind_ok ran
+    have selected := live.event control answers step
+    obtain ⟨advanced,valid,first⟩ := Arena.event selected control accounted live allowed.1 store (by omega)
+    obtain ⟨seen,done,trace,ok,balance⟩ :=
+      ih advanced valid (first.funded funds) (allowed.2 _ _ step) more (kept live selected initial)
+    exact ⟨seen,done,.step selected trace,ok,first.trans balance⟩
+
 theorem Forest.ran (live : Forest c policy q args t) (control : Hosted.Control p c.names)
     (answers : Hosted.Respondent p c.names driver) (accounted : Hosted.Accounted driver p bond)
     (store : Valid p.records tags w.memory)
@@ -79,15 +97,9 @@ theorem Forest.ran (live : Forest c policy q args t) (control : Hosted.Control p
     (allowed : Authorized tags driver p cfg policy admit t (w,host) ticks)
     (ran : Hosted.run driver p cfg policy t (w,host) ticks admit = .ok (last,v,after)) :
     Forest c policy q args last ∧ Hosted.Trace driver p cfg policy t w host last v after ∧
-      Valid p.records tags v.memory ∧ Balance (total bond t host) w.memory (total bond last after) v.memory := by
-  induction ticks generalizing t w host with
-  | nil => cases ran; exact ⟨live,.empty,store,same (fun _ => rfl)⟩
-  | cons tick rest ih =>
-    obtain ⟨⟨_,_,_⟩,step,more⟩ := Result.bind_ok ran
-    have selected := live.event control answers step
-    obtain ⟨advanced,valid,first⟩ := Arena.event selected control accounted live allowed.1 store (by omega)
-    obtain ⟨done,trace,ok,balance⟩ := ih advanced valid (first.funded funds) (allowed.2 _ _ step) more
-    exact ⟨done,.step selected trace,ok,first.trans balance⟩
+      Valid p.records tags v.memory ∧ Balance (total bond t host) w.memory (total bond last after) v.memory :=
+  (live.ranWith control answers accounted store funds allowed ran
+    (fun _ _ => True) trivial (fun _ _ _ => trivial)).2
 
 /-- Every admitted prefix realizes the source flow rows, including
     parked callers. Its owner and heap totals include pending values,
@@ -101,14 +113,8 @@ theorem Certificate.parallel (c : Certificate src p entry) (control : Hosted.Con
     Forest c policy c.root args last ∧
       Hosted.Trace driver p cfg policy (Execution.start c.root args banks) w host last v after ∧
       Valid p.records tags v.memory ∧ Balance (fun a => a.frame args + bond host a) w.memory (total bond last after) v.memory := by
-  have first : Began c c.root args := ⟨⟨_,c.included,c.resolved⟩,by simpa using c.local_,typed⟩
-  have start : Forest c policy c.root args (Execution.start c.root args banks) :=
-    .active ⟨first,first.enter,⟨_,.root,.entry⟩⟩
-  have cost : total bond (Execution.start c.root args banks) host = (fun a => a.frame args + bond host a) :=
-    funext fun a => congrArg (· + bond host a) (a.entry c.root args)
-  obtain ⟨live,trace,result⟩ := start.ran control answers accounted store (by rw [cost]; exact funds) allowed ran
-  rw [cost] at result
-  exact ⟨live,trace,result⟩
+  rw [←Hosted.total_start (q := c.root) (banks := banks)]
+  exact (c.began typed).start.ran control answers accounted store (by rwa [Hosted.total_start]) allowed ran
 
 def checkNeeds (tags : Tags) (m : Memory) (t : Task) : Result (PLift (Needs tags m t)) := do
   match t with

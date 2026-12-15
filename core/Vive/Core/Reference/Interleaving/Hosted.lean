@@ -90,12 +90,19 @@ theorem Forest.run (live : Forest source p names policy q args t) (safe : Contro
     obtain ⟨last,trace⟩ := ih next rest
     exact ⟨last,.step event trace⟩
 
+theorem Certificate.began (c : Certificate source p name mode) (typed : Composition.Inputs p.records c.proc.decl args) :
+    Began source p c.frame.names c.proc args :=
+  ⟨⟨name,c.frame.root,c.resolved,⟨c.frame⟩⟩,c.ordinary,typed⟩
+
+theorem Began.start (h : Began source p names q args) :
+    Forest source p names policy q args (Execution.start q args banks) :=
+  .active h ⟨_,.root,.entry⟩
+
 theorem prefixes {c : Certificate source p name} (typed : Composition.Inputs p.records c.proc.decl args)
     (answers : Respondent p c.frame.names driver)
     (ran : run driver p cfg policy (Execution.start c.proc args banks) (w,host) ticks admit = .ok (t,v,next)) :
     Forest source p c.frame.names policy c.proc args t ∧
       Trace driver p cfg policy (Execution.start c.proc args banks) w host t v next := by
-  have start : Began source p c.frame.names c.proc args := ⟨⟨name,c.frame.root,c.resolved,⟨c.frame⟩⟩,c.ordinary,typed⟩
-  exact Forest.run (.active start ⟨_,.root,.entry⟩) c.control answers ran
+  exact Forest.run (c.began typed).start c.control answers ran
 
 end Vive.Core.Reference.Interleaving.Hosted

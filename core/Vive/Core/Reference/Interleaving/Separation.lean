@@ -233,8 +233,8 @@ theorem separated {c : Certificate source p name} (typed : Composition.Inputs p.
     (answers : Respondent p c.frame.names driver)
     (ran : run driver p cfg policy (Execution.start c.proc args banks) (w,host) ticks admit = .ok (t,v,next)) :
     Captures p w.memory (Isolated p.records) c.proc args t v.memory := by
-  have input : Began source p c.frame.names c.proc args := ⟨⟨name,c.frame.root,c.resolved,⟨c.frame⟩⟩,c.ordinary,typed⟩
-  exact Forest.workers (.active input ⟨_,.root,.entry⟩) c.control grants answers
+  have input := c.began typed
+  exact Forest.workers input.start c.control grants answers
     (Captures.start input.registered typed grants)
     (fun _ own => own.isolated plan c.control (Bool.and_eq_true_iff.mp grants).1 input.registered (fun _ => given)) ran
 

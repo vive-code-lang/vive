@@ -28,10 +28,7 @@ theorem Scheduled.returned (s : Scheduled c policy args outside tags (.returned 
 theorem Certificate.start (law : Certificate c) (typed : Inputs p.records c.root.decl args)
     (initial : Initial tags c.root.decl args m outside) (store : Valid p.records tags m) :
     Scheduled c policy args outside tags (Execution.start c.root args banks) m := by
-  have first : Began c c.root args := ⟨⟨_,c.included,c.resolved⟩,by simpa using c.local_,typed⟩
-  have live : Forest c policy c.root args (Execution.start c.root args banks) :=
-    .active ⟨first,first.enter,⟨_,.root,.entry⟩⟩
-  exact ⟨live,⟨by simpa [holdings,Execution.start,worker,pile,Machine.frame,law.entered typed] using initial.1,initial.2⟩,store⟩
+  exact ⟨(c.began typed).start,⟨by simpa [holdings,Execution.start,worker,pile,Machine.frame,law.entered typed] using initial.1,initial.2⟩,store⟩
 
 theorem Scheduled.step (s : Scheduled c policy args outside tags task w.memory) (law : Certificate c)
     (event : Hosted.Event driver p cfg policy task w host last v after) (accounted : Hosted.Accounted driver p bond)
@@ -75,10 +72,8 @@ theorem Certificate.authorized (law : Certificate c) (typed : Inputs p.records c
       Scheduled c policy args outside later last v.memory ∧
       Hosted.Trace driver p cfg policy (Execution.start c.root args banks) w host last v after ∧
       Arena.Balance (fun a => a.frame args + bond host a) w.memory (Hosted.total bond last after) v.memory := by
-  have cost : Hosted.total bond (Execution.start c.root args banks) host = (fun a => a.frame args + bond host a) :=
-    funext fun a => congrArg (· + bond host a) (a.entry c.root args)
-  rw [←cost]
-  exact (law.start typed initial store).path law answers accounted (by rw [cost]; exact funds) ran
+  rw [←Hosted.total_start (q := c.root) (banks := banks)]
+  exact (law.start typed initial store).path law answers accounted (by rwa [Hosted.total_start]) ran
 
 theorem Certificate.returned (law : Certificate c) (typed : Inputs p.records c.root.decl args)
     (initial : Initial tags c.root.decl args w.memory outside) (store : Valid p.records tags w.memory)

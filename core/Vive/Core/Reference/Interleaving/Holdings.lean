@@ -112,12 +112,10 @@ theorem joinedHoldings (a : Asset) (site : Parallel.Site) (caller : Activation)
   simp only [held,contents,heldSlots_weight,joined,suspend,exactSize]
   omega
 
-theorem Receipt.balance {r : Request p actor} (receipt : Receipt driver r m before out after)
-    (input : Began source p names q args)
-    (atPC : Current p policy q args actor.frame actor.stack) (accounted : Accounted driver p bond) :
+theorem Receipt.balanceOfCapture {r : Request p actor} (receipt : Receipt driver r m before out after)
+    (capture : Ownership.Capture p.records r.callee.decl actor.frame.slots r.xs r.actual r.parents)
+    (accounted : Accounted driver p bond) :
     Balance (total bond (.active actor) before) m (total bond (.active (r.resume out)) after) out.mem := by
-  obtain ⟨_,_,foundRoot,⟨cert⟩⟩ := input.body
-  have capture := cert.called foundRoot input.valid atPC.typed r.site r.found r.prepared
   have ret := receipt.supplied.1 r.typed
   have frame := receipt.confined.frame
   have heldEq (a : Asset) : a.held out.mem = a.held m := by rw [frame]; cases a <;> rfl
@@ -128,5 +126,12 @@ theorem Receipt.balance {r : Request p actor} (receipt : Receipt driver r m befo
   have leave := capture.returned asset ret
   simp only [total,held,contents,heldSlots_weight,Request.resume,Provider.resume,heldEq,releases,leave]
   omega
+
+theorem Receipt.balance {r : Request p actor} (receipt : Receipt driver r m before out after)
+    (input : Began source p names q args)
+    (atPC : Current p policy q args actor.frame actor.stack) (accounted : Accounted driver p bond) :
+    Balance (total bond (.active actor) before) m (total bond (.active (r.resume out)) after) out.mem := by
+  obtain ⟨_,_,foundRoot,⟨cert⟩⟩ := input.body
+  exact receipt.balanceOfCapture (cert.called foundRoot input.valid atPC.typed r.site r.found r.prepared) accounted
 
 end Vive.Core.Reference.Interleaving.Hosted

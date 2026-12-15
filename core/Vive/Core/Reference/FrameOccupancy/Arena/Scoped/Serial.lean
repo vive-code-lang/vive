@@ -21,8 +21,7 @@ structure Serial (c : Arena.Certificate src p entry) (policy : RunPolicy) (args 
 private theorem Certificate.begin (law : Certificate c) (typed : Inputs p.records c.root.decl args)
     (valid : Initial tags c.root.decl args m exterior) (store : Valid p.records tags m) :
     Serial c policy args exterior tags (frame c.root args) [] m := by
-  have start : Began c c.root args := ⟨⟨_,c.included,c.resolved⟩,by simpa using c.local_,typed⟩
-  refine ⟨⟨start,start.enter,⟨_,.root,.entry⟩⟩,store,?_,valid.2⟩
+  refine ⟨(c.began typed).active,store,?_,valid.2⟩
   simpa only [worker,frame,pile,plus_nothing,law.entered typed] using valid.1
 
 /-- Output types and ownership agree with the declared exit. The complete

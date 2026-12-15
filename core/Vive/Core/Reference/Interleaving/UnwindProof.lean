@@ -90,8 +90,7 @@ theorem prefixes (c : Unwind source p name) (typed : Composition.Inputs p.record
     (answers : Respondent p c.frame.names driver)
     (ran : run driver p cfg policy (Execution.start c.proc args banks) (w,host) ticks admit = .ok (u,v,after)) :
     Prefix c args driver cfg policy (Execution.start c.proc args banks) w host u v after := by
-  have input : Began source p c.frame.names c.proc args := ⟨⟨name,c.frame.root,c.resolved,⟨c.frame⟩⟩,c.ordinary,typed⟩
-  exact runPrefix (.active input ⟨_,.root,.entry⟩) answers ran
+  exact runPrefix (c.toCertificate.began typed).start answers ran
 
 theorem Prefix.outcome (steps : Prefix c args driver cfg policy t w host u v after) :
     (Forest source p c.frame.names policy c.proc args u ∧ Trace driver p cfg policy t w host u v after) ∨
@@ -130,10 +129,8 @@ theorem balanced (c : Unwind source p name) (typed : Composition.Inputs p.record
     (funds : Asset.capacity.frame args + bond host .capacity ≤ w.memory.held)
     (ran : run driver p cfg policy (Execution.start c.proc args banks) (w,host) ticks admit = .ok (u,v,after)) :
     Balance (fun a => a.frame args + bond host a) w.memory (total bond u after) v.memory := by
-  have init : total bond (Execution.start c.proc args banks) host = fun a => a.frame args + bond host a :=
-    funext fun a => congrArg (· + bond host a) (a.entry c.proc args)
-  rw [←init]
-  exact (c.prefixes typed answers ran).balance accounted (by rwa [init])
+  rw [←total_start (q := c.proc) (banks := banks)]
+  exact (c.prefixes typed answers ran).balance accounted (by rwa [total_start])
 
 private theorem Prefix.guards {k : Watch p.records} (steps : Prefix c args driver cfg policy t w host u v after)
     (rights : permissions p c.frame.names) (held : Shield k post t) (initial : valid w.memory k.view) :

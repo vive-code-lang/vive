@@ -23,9 +23,8 @@ structure Serial (law : Certificate c) (policy : RunPolicy) (args : Slots)
 
 private theorem Certificate.begin (law : Certificate c) (typed : Inputs p.records c.root.decl args) (empty_ : Closed m) :
     Serial law policy args (frame c.root args) [] m := by
-  have start : Began c c.root args := ⟨⟨_,c.included,c.resolved⟩,by simpa using c.local_,typed⟩
   have free := (law.valid.locals c.registered).entry typed
-  refine ⟨⟨start,start.enter,⟨_,.root,.entry⟩⟩,⟨none,empty_,?_⟩,?_⟩
+  refine ⟨(c.began typed).active,⟨none,empty_,?_⟩,?_⟩
   · intro k
     simp [worker,frame,pile,plus,free.zero law.root,nothing,expected]
   · intro i _ hit

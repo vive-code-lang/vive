@@ -75,7 +75,7 @@ theorem cell_consumed (seen : Matches rs args a s) (kind : a[src]! = .data (.cel
       (Room s dst ∧ Asset.capacity.frame s ≤ m.held) := by
   obtain ⟨_,read,done⟩ := Result.bind_ok raw
   obtain ⟨_,found,contents⟩ := Result.bind_ok read
-  cases seen.value (shape := .cell t) (.inr (by rw [kind];rfl)) found with
+  cases seen.data kind found with
   | @cell _ v item =>
     cases contents
     cases done
@@ -149,48 +149,41 @@ theorem dense_sound (seen : Matches rs args a s)
     split at check <;> cases check
     rename_i ty kind
     obtain ⟨⟨old,xs⟩,read,next⟩ := Result.bind_ok raw
-    obtain ⟨_,found,contents⟩ := Result.bind_ok read
-    cases seen.value (shape := .buffer ty) (.inr (by rw [kind];rfl)) found with
-    | buffer items =>
-      cases contents
-      obtain ⟨n,_,done⟩ := Result.bind_ok next
-      dsimp only at done
-      split at done
-      · cases done; exact ⟨seen,fun _ => unchanged _ _⟩
-      let target := max xs.size n.toNat
-      cases issue : Reference.request policy m (max xs.size n.toNat) with
-      | mk ok fresh =>
-        cases ok <;> simp only [issue,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at done <;> cases done
-        · exact ⟨⟨_,rfl,seen⟩,fun _ => refused issue⟩
-        refine ⟨seen.update kind (.buffer items),fun enough => ?_⟩
-        have held := source_slot found
-        have cap := Asset.capacity.bounded (inFrame held)
-        simp only [held,Asset.some,Asset.buffer,Asset.quota,if_true] at cap
-        obtain ⟨owners,charged,ids,handles⟩ := requested issue
-        refine ⟨by simp [owners],fun key => ?_⟩
-        have resized := key.set s (inFrame held) (some (.buffer target xs))
-        simp only [held,Asset.some,Asset.buffer] at resized
-        cases key <;> simp [target,Asset.quota,Asset.released,Asset.held,owners,charged,ids,handles] at resized ⊢ <;> omega
+    obtain ⟨items,held⟩ := seen.bufferItems kind read
+    obtain ⟨n,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done
+    · cases done; exact ⟨seen,fun _ => unchanged _ _⟩
+    let target := max xs.size n.toNat
+    cases issue : Reference.request policy m (max xs.size n.toNat) with
+    | mk ok fresh =>
+      cases ok <;> simp only [issue,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at done <;> cases done
+      · exact ⟨⟨_,rfl,seen⟩,fun _ => refused issue⟩
+      refine ⟨seen.update kind (.buffer items),fun enough => ?_⟩
+      have cap := Asset.capacity.bounded (inFrame held)
+      simp only [held,Asset.some,Asset.buffer,Asset.quota,if_true] at cap
+      obtain ⟨owners,charged,ids,handles⟩ := requested issue
+      refine ⟨by simp [owners],fun key => ?_⟩
+      have resized := key.set s (inFrame held) (some (.buffer target xs))
+      simp only [held,Asset.some,Asset.buffer] at resized
+      cases key <;> simp [target,Asset.quota,Asset.released,Asset.held,owners,charged,ids,handles] at resized ⊢ <;> omega
   case swap buf _ _ | reverseRange buf _ _ =>
     simp only [dense] at check
     split at check <;> cases check
     rename_i ty kind
     obtain ⟨⟨cap,xs⟩,read,next⟩ := Result.bind_ok raw
-    obtain ⟨_,found,contents⟩ := Result.bind_ok read
-    cases seen.value (shape := .buffer ty) (.inr (by rw [kind];rfl)) found with
-    | buffer items =>
-      cases contents
-      obtain ⟨_,_,next⟩ := Result.bind_ok next
-      obtain ⟨_,_,done⟩ := Result.bind_ok next
-      try dsimp only at done
-      split at done
-      · rename_i moved transition
-        cases done
-        have perm : moved.toList.Perm xs.toList := by
-          first | exact IndexedBuffer.swap_perm transition | exact IndexedBuffer.reverseRange_perm transition
-        refine ⟨seen.update kind (.buffer (fun v hit => items v (by simpa using perm.mem_iff.mp (by simpa using hit)))),?_⟩
-        exact fun _ => preserved fun key => key.replace (by simp [source_slot found,weight.perm _ perm])
-      · cases done; exact .no seen
+    obtain ⟨items,held⟩ := seen.bufferItems kind read
+    obtain ⟨_,_,next⟩ := Result.bind_ok next
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    try dsimp only at done
+    split at done
+    · rename_i moved transition
+      cases done
+      have perm : moved.toList.Perm xs.toList := by
+        first | exact IndexedBuffer.swap_perm transition | exact IndexedBuffer.reverseRange_perm transition
+      refine ⟨seen.update kind (.buffer (fun v hit => items v (by simpa using perm.mem_iff.mp (by simpa using hit)))),?_⟩
+      exact fun _ => preserved fun key => key.replace (by simp [held,weight.perm _ perm])
+    · cases done; exact .no seen
   case exchange buf idx item =>
     simp only [dense] at check
     split at check <;> try contradiction
@@ -201,7 +194,7 @@ theorem dense_sound (seen : Matches rs args a s)
       split at check <;> cases check
       rename_i compatible
       obtain ⟨v,read,next⟩ := Result.bind_ok raw
-    · cases seen.value (shape := .product shape) (.inr (by rw [hit];rfl)) read with
+    · cases seen.data hit read with
       | @product _ vs width items =>
         apply recordExchange seen raw hit fit read
         intro i old v oldAt held
@@ -213,7 +206,7 @@ theorem dense_sound (seen : Matches rs args a s)
         rw [same,getElem!_pos vs i idx,(List.getElem?_eq_some_iff.mp oldAt).2] at oldType
         exact ⟨oldType,record⟩
     · rename_i cap
-      cases seen.value (shape := .arrayPrefix cap shape) (.inr (by rw [hit];rfl)) read with
+      cases seen.data hit read with
       | arrayPrefix room items =>
         apply recordExchange seen raw hit fit read
         rw [←beq_iff_eq.mp compatible]
@@ -223,7 +216,7 @@ theorem dense_sound (seen : Matches rs args a s)
         rcases List.mem_or_eq_of_mem_set member with prev | rfl
         · exact items x prev
         · exact held
-    · cases seen.value (shape := .buffer shape) (.inr (by rw [hit];rfl)) read with
+    · cases seen.data hit read with
       | @buffer xs _ cap items =>
         obtain ⟨_,_,next⟩ := Result.bind_ok next
         obtain ⟨pair,store,more⟩ := Result.bind_ok next

@@ -16,6 +16,14 @@ structure Active (c : Certificate src p entry) (policy : RunPolicy) (q : Checked
   now : Current c q s a.frame a.stack
   past : Provider.Current p policy supply q (entrySlots q s) a.frame a.stack
 
+theorem Certificate.began (c : Certificate src p entry)
+    (typed : FrameOccupancy.Composition.Inputs p.records c.root.decl args) : Began c c.root args :=
+  ⟨⟨_,c.included,c.resolved⟩,by simpa using c.local_,typed⟩
+
+theorem Began.active (h : Began c q s) :
+    Active c policy q s {frame := Machine.frame q s,held,banks} supply :=
+  ⟨h,h.enter,⟨_,.root,.entry⟩⟩
+
 def Registered (c : Certificate src p entry) (q : CheckedProc) :=
   Hosted.Registered p c.names q ∧ q.decl.nativeLeaf.isNone
 

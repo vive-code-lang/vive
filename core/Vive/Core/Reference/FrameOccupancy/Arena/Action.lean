@@ -81,8 +81,7 @@ theorem action (event : Hosted.Action p policy m task next n) (safe : Hosted.Con
     cases live with | active here =>
       obtain ⟨_,now,_⟩ := here.now
       obtain ⟨l,r⟩ := now.workers site lf rf
-      refine ⟨.joining here site lf rf (.active ⟨l,l.enter,⟨_,.root,.entry⟩⟩)
-        (.active ⟨r,r.enter,⟨_,.root,.entry⟩⟩),world,same ?_⟩
+      refine ⟨.joining here site lf rf (.active l.active) (.active r.active),world,same ?_⟩
       intro x
       rw [Hosted.joining,Hosted.splitHoldings x _ _ (here.bounds safe site lf rf)]
       simp only [held,Interleaving.contents,Machine.frame,heldSlots,Asset.entry]
