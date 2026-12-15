@@ -2744,7 +2744,8 @@ Indent procedures under `namespace lane` to prefix their names with
 keeps the enclosing prefix. Each block inherits the file or parent
 block’s place types and arithmetic. Dedenting restores them.
 A short call such as `step(x)?` can name a sibling declared in the
-same namespace of this file. Exact import selections keep their bindings.
+same namespace of this file. A sibling cannot shadow an exact import selection or
+a qualified interface call such as `Read.get(x)?`.
 If both a file-level `step` and a sibling match, write `lane_step(x)?`
 inside the namespace or `step(x)?` outside it.
 For a quoted name such as `` `step-by` ``, quote the full name

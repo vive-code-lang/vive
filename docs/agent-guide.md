@@ -1373,7 +1373,7 @@ pub fn both(n:word) -> low high:word => cap_small(n)?, cap_large(n)?
 - `static for i in 1..4` scopes 1–3 separately. `1..=4` includes 4. Try `..Color::*.len` or `..(2 * n)`. Use `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. Private `lane1` stays distinct from `static lane{i} := 3`. Rows supply keywords like `fn`. In `fn(i:word)`, `{i}` reads the column. In `static for item in [row.value]`, `bump(..)?` and `invoke bump(..)?` forward `row.value`. `static expand` shares one scope.
 - Iterate tables or codes. Pair `static if` with `static else`. Use `u8(255)` for `top` or `static top := u8.max`. Code cells read 255, `mask{top}` spells `mask255` and `top +% 1` gives 0. Instances inherit arithmetic, place types and header roles. Pass signatures visible at definition by name and expressions as `(x + y)`.
 - `book::Key` and `book.len` read the selected catalog. Only visible places override `.len` and indexed fields.
-- Under `namespace wire`, siblings call `pub fn read` as `read`. `import io (wire_read as read)` keeps its binding. Unnamed namespaces keep prefixes. Set `places:` and `arithmetic` once per scope. Static declaration branches and iterations may shadow place types. Dedenting restores settings.
+- Under `namespace wire`, siblings call `pub fn read` as `read`. `import io (wire_read as read)` and `Reader.read` stay bound. Unnamed namespaces keep prefixes. Set `places:` and `arithmetic` once per scope. Static declaration branches and iterations may shadow place types. Dedenting restores settings.
 
 ## 12. Write a native command and join work
 

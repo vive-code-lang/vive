@@ -1105,8 +1105,13 @@ pub fn caller(n:word) -> observed original other:word
         (self.work / "tools.vive").write_text("pub fn tip(n:word):word => n *% 2\n")
         source = """import tools (tip)
 fn plain(n:word):word => n
+interface Read
+  fn get(self:&Self):word
 namespace lane
-  fn tip(n:word):word => n +% 1
+  fn Read_get(n:word):word => 51
+  fn tip(n:word):word
+    using f:Read := fn => n
+    return Read.get(&f)? +% 1
   fn bare(n:word):word => plain(n)?
   fn read(n:word):word => tip(n)?
 fn lane_plain(n:word):word => 51

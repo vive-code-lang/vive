@@ -384,8 +384,9 @@ def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)
   construct? eval.payload eval.byteTableRow (bindingHint true) t args context dest checked bare?
 
 def Evaluator.callResult? (eval : Evaluator) (t : Token) (args : Array Expr)
-    (context dest : Option String) (checked : Bool) : Compile (Option String) := do
-  if let some call ← resolveCall? t args then
+    (context dest : Option String) (checked : Bool) (target : Option String := none) :
+    Compile (Option String) := do
+  if let some call ← resolveCall? t args true target then
     -- A declared destination already contributes its type to inference.
     let hint := if dest.isSome then none else context
     let results ← eval.callResults call (dest.map fun n => #[Destination.place n]) hint

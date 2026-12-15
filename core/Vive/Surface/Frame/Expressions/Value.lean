@@ -360,7 +360,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         if ← (operandContext (← get)).untypedFloat a then discard <| eval.value a (some dst)
         else discard <| toFloat t.toSite ty (← eval.numberInput a) (some dst)
     return ← eval.convertInteger t.toSite a ty dest expected true
-  if let some result ← eval.callResult? t args context dest checked then return result
+  if let some result ← eval.callResult? t args context dest checked (some t.text) then return result
   requireVisibleCall t
   let env ← get
   -- Failed alias binding leaves valid constructors out of the layout index.
