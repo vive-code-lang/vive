@@ -31,15 +31,15 @@ private theorem walk (l r : Nat) : Next p pol q w m data lo hi pivot up l r := b
   · intro done
     have last : r = l := by omega
     subst r
-    refine At.set (g.body.site 16) l.toUInt64 rfl ?_
-    exact At.finish (g.body.site 17) (args w data lo hi pivot up (some l)) rfl ⟨some l,rfl,rfl,rfl,range⟩
+    refine At.set (g.body.site 13) l.toUInt64 rfl ?_
+    exact At.finish (g.body.site 14) (args w data lo hi pivot up (some l)) rfl ⟨some l,rfl,rfl,rfl,range⟩
 termination_by r-l
 decreasing_by all_goals omega
 
 theorem worker (within : lo ≤ hi) : ∃ fuel v, Returns p pol fuel (Machine.frame q (args w data lo hi pivot up none)) m
     v.isSome (args w data lo hi pivot up v) m ∧ response w data lo hi pivot up v := by
   have out : Produces p pol (Machine.frame q (args w data lo hi pivot up none)) m (result w data lo hi pivot up m) := by
-    refine Produces.start g.body (s := base w data lo hi pivot up Bank.empty) (n := 16) ?_ (by
+    refine Produces.start g.body (s := base w data lo hi pivot up Bank.empty) (n := 15) ?_ (by
       apply Array.toList_inj.mp
       simp only [args,Array.toList_append,Array.toList_replicate,packed,List.toList_toArray]
       rfl)

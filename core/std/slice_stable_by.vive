@@ -11,15 +11,14 @@ places child:mutslice<T> p:owner
 places policy:&P data:T[]
 
 namespace stable
-  # Binary-search a sorted run relative to one pivot in the original child.
-  # An upper bound retains earlier equal residents on the left of the merge.
+  # A lower bound passes strict predecessors (code 0). An upper bound
+  # passes ties too (code 1), keeping residents from the left run first.
 
   fn bound<P,T> edit child, policy first end pivot upper -> cut
     lo, hi := first, end
     while lo < hi
       mid := lo +% (hi -% lo >> 1)
-      order := slice_order_code_at(.., mid, pivot)?
-      if order == 0 || (upper == 1 && order == 1)
+      if slice_order_code_at(.., mid, pivot)? <= upper
         lo = mid +% 1
       else
         hi = mid
@@ -36,27 +35,35 @@ namespace stable
 
   # Rotating two adjacent blocks preserves the order of members within either block.
   fn rotate_runs<T> edit child, first middle end
-    if first != middle && middle != end
+    if first < middle && middle < end
       reverse_run .. middle ?
       reverse_run .. middle end ?
       reverse_run(..)?
 
+  # A recursive split can leave either run empty. Only compare nonempty runs.
   fn merge_runs<P,T> edit child, policy first middle end
-    if first == middle || middle == end || slice_order_code_at(.., middle -% 1, middle)? != 2 return
-    left := middle -% first
-    right := end -% middle
-    if left == 1 && right == 1
-      slice.swap child first middle ?
-      return
+    if first != middle && middle != end
+      join_runs(..)?
+
+  fn join_runs<P,T> edit child, policy first middle end
+    if slice_order_code_at(.., middle -% 1, middle)? == 2
+      if middle -% first == 1 && end -% middle == 1
+        slice.swap child first middle ?
+      else
+        merge_crossed(..)?
+
+  fn merge_crossed<P,T> edit child, policy first middle end
     if slice_order_code_at(.., end -% 1, first)? == 0
       return rotate_runs(..)?
+    left := middle -% first
+    right := end -% middle
     let cut_left cut_right
-    if right < left
-      cut_left = first +% (left >> 1)
-      invoke bound .. middle end cut_left 0 cut_right ?
-    else
+    if left <= right
       cut_right = middle +% (right >> 1)
       invoke bound .. middle cut_right 1 cut_left ?
+    else
+      cut_left = first +% (left >> 1)
+      invoke bound .. middle end cut_left 0 cut_right ?
     rotate_runs .. cut_left middle cut_right ?
     boundary := cut_left +% (cut_right -% middle)
     merge_runs .. cut_left boundary ?

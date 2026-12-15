@@ -9,8 +9,8 @@ open Vive.Core Reference Library IndexedSort
 namespace Rotate
 
 def code (reverse_ : String) : List Instr :=
-  [.step (.cmp .eq (.reg 3) (.reg 4)) 5 1,
-   .step (.cmp .eq (.reg 4) (.reg 5)) 5 2,
+  [.step (.cmp .lt (.reg 3) (.reg 4)) 1 5,
+   .step (.cmp .lt (.reg 4) (.reg 5)) 2 5,
    .step (.call reverse_ [] [0, 1, 2, 3, 4] []) 3 6,
    .step (.call reverse_ [] [0, 1, 2, 4, 5] []) 4 6,
    .step (.call reverse_ [] [0, 1, 2, 3, 5] []) 5 6,
@@ -66,12 +66,12 @@ theorem worker : ∃ fuel ys, Returns p pol fuel (Machine.frame q (args w data l
     have middle := Nat.lt_of_le_of_lt r high
     have low := Nat.lt_of_le_of_lt l middle
     refine Produces.start g.body (s := base w data lo mid hi Bank.empty) (n := 6) ?_ rfl
-    refine testEq (g.body.site 0) rfl rfl low middle ?_ ?_
-    · intro one; exact done g valid l r (.inl one.symm) rfl
+    refine At.lt (g.body.site 0) low middle rfl rfl ?_ ?_
     · intro _
-      refine testEq (g.body.site 1) rfl rfl middle high ?_ ?_
-      · intro one; exact done g valid l r (.inr one) rfl
+      refine At.lt (g.body.site 1) middle high rfl rfl ?_ ?_
       · intro _; exact flip g valid l r top Bank.empty
+      · intro emptyRight; exact done g valid l r (.inr (by omega)) rfl
+    · intro emptyLeft; exact done g valid l r (.inl (by omega)) rfl
   obtain ⟨fuel,_,_,_,ran,ys,rfl,rfl,rfl,post⟩ := out
   exact ⟨fuel,ys,ran,post⟩
 
