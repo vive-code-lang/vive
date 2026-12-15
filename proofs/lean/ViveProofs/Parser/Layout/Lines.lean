@@ -78,7 +78,7 @@ theorem Span.follows (x : Span ts within row d i j) (lo : i ≤ k) (hi : k < j)
 
 def qualifier (ts : Array Token) (i : Nat) :=
   let word := ts[i]!.text
-  arrayHead word && ts[i+1]?.any (·.text == "<") || word.contains ':' && !(word matches ":" | ":=")
+  word.front == '`' || arrayHead word && ts[i+1]?.any (·.text == "<") || word.contains ':' && !(word matches ":" | ":=")
 
 def Qualified (ts : Array Token) (lo hi : Nat) := ∃ i, lo ≤ i ∧ i < hi ∧ qualifier ts i
 

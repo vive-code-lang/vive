@@ -41,9 +41,13 @@ def Ending.opens : Ending → Bool
   | _ => false
 
 /-- Evaluate a count before column references become value indexes. -/
-def typeCounts (path : String) (codes : Codes) (ts : Array Token) (indented : Bool) : Except String (Array Token) :=
+def typeCounts (path : String) (codes : Codes) (ts : Array Token) (indented : Bool) (kind : RowKind) : Except String (Array Token) :=
   if !ts.any (fun t => t.text == "[" || Rows.arrayHead t.text) then .ok ts else
-  Dimension.substitute ts (RowBinding.typedCounts ts indented) (Dimension.readAt path codes)
+  Dimension.substitute ts (RowBinding.typedCounts ts indented (kind := kind)) (Dimension.readAt path codes)
+
+/-- A statement arm can use an unqualified bracket count after its arrow. -/
+def armQuery (line : Array Token) (kind : RowKind) :=
+  kind == .arm && !(RowBinding.layoutTypes line kind).isEmpty
 
 /-- Resolve any family labels, and require a deeper child for a block
     header. The pending delimiter still carries the header's location. -/
@@ -51,7 +55,9 @@ def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : 
     (qualified : Bool) (kind : RowKind) : Except String Emission := do
   let indented := stop+1 < tokens.size && tokens[stop]!.column > tokens[start]!.column
   let line := tokens.extract start stop
-  let input := if qualified then typeCounts path codes line indented >>= codes.resolve path else .ok line
+  let input := if qualified || armQuery line kind then
+      typeCounts path codes line indented kind >>= codes.resolve path
+    else .ok line
   let line ← input
   let emission ← emit path (placeInlineCall line kind) indented kind
   if emission.ending.opens && !indented then

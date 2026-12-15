@@ -227,7 +227,7 @@ def appliedAt? (s : Callables) (t : Token) (spelling : String) : Option String :
 /-- Headers use indexed counts. The expanded body evaluates counts
     after static substitution, while each token still has its owner. -/
 def typeName? (s : Callables) (bindCounts := Dimension.lookup s.nominals) : Option TypeLookup :=
-  if s.definitions.isEmpty then none
+  if s.definitions.isEmpty then Dimension.pending? s.nominals bindCounts
   else
     let parameter := bindParameter s.bodySites fun site n => (s.nominalsAt site).nominal? n
     let frameNames? := fun site => (s.scopeAt? site).map fun scope name => scope.nominals[name]?

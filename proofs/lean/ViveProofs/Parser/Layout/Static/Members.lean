@@ -175,19 +175,34 @@ theorem generated_count {ts probe : Array Token}
       if site ts = site probe then (Frame.Dimension.readCount codes ts).map Prod.snd
       else Frame.Dimension.bound? types probe := by
   intro site
-  simp only [Frame.Dimension.bind,generated,↓reduceIte,pure,Id.run,
+  simp only [Frame.Dimension.bind,generated,↓reduceIte,pure,Bind.bind,Id.run,
     Frame.Dimension.bound?,Std.HashMap.getElem?_insert,beq_iff_eq]
   by_cases same : site ts = site probe
   · erw [if_pos same,if_pos same]
     exact required_size
   · erw [if_neg same,if_neg same]
 
-/-- Ordinary counts leave all generated positions intact. -/
+/-- Successful ordinary counts preserve every site. An unresolved count
+    can record its issue only at its own position. -/
 theorem ordinary_count {ts : Array Token}
     (ordinary : ts.any (fun t => (codes.definition? t.toSite).isSome) = false) :
-    (Frame.Dimension.bind codes types ts).counts = types.counts := by
-  simp only [Frame.Dimension.bind,ordinary,Bool.false_eq_true,↓reduceIte]
-  repeat' first | rfl | split
+    let next := (Frame.Dimension.bind codes types ts).counts
+    next = types.counts ∨ (Frame.Dimension.readCount codes ts = none ∧
+      ∀ p, (next[p]?).map Thunk.get =
+        if (ts[0]!.sourceLine,ts[0]!.sourceColumn) = p then
+          some (Frame.Dimension.required codes ts) else (types.counts[p]?).map Thunk.get) := by
+  simp only [Frame.Dimension.bind,ordinary,Bool.false_eq_true,↓reduceIte,pure,Bind.bind,Id.run]
+  split
+  · exact .inl rfl
+  cases r : Frame.Dimension.readCount codes ts with
+  | some pair => cases pair; exact .inl rfl
+  | none =>
+    refine .inr ⟨rfl,?_⟩
+    intro p
+    simp only [Std.HashMap.getElem?_insert,beq_iff_eq]
+    by_cases same : (ts[0]!.sourceLine,ts[0]!.sourceColumn) = p
+    · erw [if_pos same,if_pos same]; rfl
+    · erw [if_neg same,if_neg same]
 
 def NamedValue (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) (v : Frame.StaticWord.Constant) :=
   let ts := punctuated (Frame.selectOperands ts) site

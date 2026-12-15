@@ -27,7 +27,7 @@ namespace Vive.Surface.Frame.Logical.Rows
 @[inline] def arrayHead (word : String) := word == "array" || word == "`array`"
 
 /-- End of a logical row. The flag selects rows that may need
-    code or explicit array count resolution. Sites stay on their authored
+    code or count resolution before quotes are removed. Sites stay on their authored
     physical lines for binding and diagnostics. -/
 @[specialize] def scan (tokens : Array Token) (row : Nat) (codes : Bool) (pos : Nat) (qualified : Bool)
     (inside : Nat → Bool := fun i => i < tokens.size-1) (depth := 0) : Nat × Bool :=
@@ -36,7 +36,8 @@ namespace Vive.Surface.Frame.Logical.Rows
     if tok.line == row || depth != 0 || continued tokens pos then
       let word := tok.text
       let found := qualified || codes &&
-        (arrayHead word && tokens[pos+1]?.any (·.text == "<") || word.contains ':' && !(word matches ":" | ":="))
+        (word.front == '`' || arrayHead word && tokens[pos+1]?.any (·.text == "<") ||
+          word.contains ':' && !(word matches ":" | ":="))
       scan tokens tok.line codes (pos+1) found inside (depthAfter tok.text depth)
     else (pos,qualified)
   else (pos,qualified)

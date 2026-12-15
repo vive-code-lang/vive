@@ -148,9 +148,8 @@ private def bindType (route : Surface.TypeLookup) (path op : String) (target : B
   let ty ← Headers.memberType route path (w.drop offset) t.line (t.column+offset)
   return {t with text := w.take offset ++ ty}
 
-def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Declaration)
+private def Context.typedOperands (ctx : Context) (row : Rows.Row) (current : Option Declaration)
     (line : Line) : Except String Line := do
-  if ctx.sites.isEmpty then return line
   let calls := ctx.calls
   if current.isNone && line.words.head? != some "bind" then
     let d : Declaration := {header := ← Headers.physicalHeader calls.typeName? row line}
@@ -173,6 +172,14 @@ def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Decl
     words := words.push {t with text}
   let args ← calls.fieldArgs op words.toList
   return {line with content := .text (line.words.take head ++ args)}
+
+/-- The ordinary reader uses the original words. Check any pending
+    counts before a physical annotation loses the site of its operand. -/
+def Context.bindOperands (ctx : Context) (row : Rows.Row) (current : Option Declaration)
+    (line : Line) : Except String Line :=
+  if !ctx.sites.isEmpty then ctx.typedOperands row current line
+  else if ctx.calls.nominals.counts.isEmpty then .ok line
+  else (ctx.typedOperands row current line).map fun _ => line
 
 def Context.headerScope (ctx : Context) (r : Rows.Row) : Blocks.HeaderScope :=
   if ctx.sites.isEmpty then id else fun p =>

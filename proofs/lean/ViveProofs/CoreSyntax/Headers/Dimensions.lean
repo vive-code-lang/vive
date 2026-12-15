@@ -10,7 +10,7 @@ import ViveProofs.Parser.Layout.Sites
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Surface (Token)
 open Vive.Surface.Frame (TypeNames)
-open Vive.Surface.Frame.RowBinding (typedCounts typeShape inType)
+open Vive.Surface.Frame.RowBinding (typedCounts typeShape argumentSites layoutTypes)
 open Vive.Source.Headers (dimensionTokens)
 namespace Dimensions
 open Vive.Surface.Frame.Dimension
@@ -86,10 +86,15 @@ theorem candidates (ts : Array Token) {suffixes : Bool} {body : Nat} :
     | exact added h (by simp_all) (by assumption) (by assumption)
     | split
 
-theorem typed_iff : c ∈ typedCounts ts deeper header ↔ c ∈ uses ts ∧
+theorem typed_iff : c ∈ typedCounts ts deeper header kind ↔ c ∈ uses ts ∧
     (header = ts.size ∨ c.owner < header ∨
-      (header = 0 ∨ ts[c.first]!.line = ts[c.stop]!.line) ∧ inType {} (typeShape ts (uses ts)) c.owner deeper) := by
-  by_cases full : header = ts.size <;> simp [typedCounts,full]
+      (∃ r ∈ layoutTypes ts kind, r.1 ≤ c.owner ∧ c.owner < r.2) ∨
+      (header = 0 ∨ ts[c.first]!.line = ts[c.stop]!.line) ∧
+        (argumentSites (typeShape ts (uses ts)) header deeper)[c.owner]?.getD false) := by
+  by_cases empty : (uses ts).isEmpty
+  · simp [typedCounts,Array.isEmpty_iff.mp empty]
+  by_cases full : header = ts.size <;>
+    simp [typedCounts,full,empty,Vive.Core.deferredIndex,Thunk.get,and_assoc,or_assoc]
 
 private theorem replay {xs : List α} {f : α → σ → Except ε (ForInStep σ)}
     {g : α → σ → Id (ForInStep σ)}
@@ -147,7 +152,7 @@ private theorem finish (hit : (ts : Array Token)[i]? = some t) (keep : Kept i t 
 
 theorem kept {i : Nat} (hit : (ts : Array Token)[i]? = some t)
     (before : ∀ u ∈ uses ts, i < u.first) (deeper : Bool) (header : Nat) (read : Array Token → Option String) :
-    (Id.run (substitute ts (typedCounts ts deeper header) read))[i]? = some t := by
+    (Id.run (substitute ts (typedCounts ts deeper header kind) read))[i]? = some t := by
   simp only [substitute,←Array.forIn_toList]
   apply finish hit
   apply loop (Kept i t) (.inl rfl)
@@ -180,7 +185,7 @@ private theorem finish_sites {ts : Array Token} {s : Rewrite} (src : Sites p ts.
     exact ⟨h,src.extract _ _⟩
 
 theorem sites {ts : Array Token} (src : Sites p ts.toList) (deeper : Bool) (header : Nat) (read : Array Token → Option String) :
-    Sites p (Id.run (substitute ts (typedCounts ts deeper header) read)).toList := by
+    Sites p (Id.run (substitute ts (typedCounts ts deeper header kind) read)).toList := by
   simp only [substitute,←Array.forIn_toList]
   apply finish_sites src
   apply loop (fun s : Rewrite => Sites p s.1.toList) (by simp)

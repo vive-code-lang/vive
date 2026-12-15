@@ -47,14 +47,13 @@ theorem first_site (h : Codes.Rewrite codes path [] (first :: tail) (.ok result)
     obtain ⟨xs,rfl⟩ := carry more rfl
     exact ⟨_,_,rfl,site⟩
 
-/-- A resolved row preserves the original tokens when its lookahead
-    finds no array or qualified spelling. -/
-def Resolved (codes : Frame.Codes) (path : String) (hit deeper : Bool) (xs ys : Array Token) : Prop :=
-  if hit then ∃ ts, typeCounts path codes xs deeper = .ok ts ∧ Codes.Rewrite codes path [] ts.toList (.ok ys.toList)
+/-- Only rows selected for operand resolution can change their tokens. -/
+def Resolved (codes : Frame.Codes) (path : String) (hit deeper : Bool) (kind : Frame.Logical.Layout.RowKind) (xs ys : Array Token) : Prop :=
+  if hit then ∃ ts, typeCounts path codes xs deeper kind = .ok ts ∧ Codes.Rewrite codes path [] ts.toList (.ok ys.toList)
   else xs = ys
 
-theorem resolved_iff : (if hit then typeCounts path codes xs deeper >>= codes.resolve path else Except.ok xs) = .ok ys ↔
-    Resolved codes path hit deeper xs ys := by
+theorem resolved_iff : (if hit then typeCounts path codes xs deeper kind >>= codes.resolve path else Except.ok xs) = .ok ys ↔
+    Resolved codes path hit deeper kind xs ys := by
   cases hit
   · simp [Resolved]
   · simp only [Resolved,↓reduceIte,except_bind_ok_iff]
@@ -63,7 +62,7 @@ theorem resolved_iff : (if hit then typeCounts path codes xs deeper >>= codes.re
     cases codes.resolve path ts <;> simp [Except.map]
 
 open CoreSyntax.Headers.Dimensions in
-private theorem count_head (pos : 0 < (xs : Array Token).size) (ok : typeCounts path codes xs deeper = .ok ts) :
+private theorem count_head (pos : 0 < (xs : Array Token).size) (ok : typeCounts path codes xs deeper kind = .ok ts) :
     ts[0]? = some xs[0] := by
   unfold typeCounts at ok
   split at ok
@@ -75,7 +74,7 @@ private theorem count_head (pos : 0 < (xs : Array Token).size) (ok : typeCounts 
     obtain ⟨_,eq,_⟩ := candidates xs u mem
     omega
 
-theorem Resolved.head (h : Resolved codes path hit deeper xs ys) (pos : 0 < xs.size) :
+theorem Resolved.head (h : Resolved codes path hit deeper kind xs ys) (pos : 0 < xs.size) :
     0 < ys.size ∧ ys[0]!.toSite = xs[0]!.toSite := by
   cases hit
   · cases h
@@ -89,7 +88,7 @@ theorem Resolved.head (h : Resolved codes path hit deeper xs ys) (pos : 0 < xs.s
     simp [same,site,getElem!_pos xs 0 pos]
 
 theorem Resolved.origin (raw : Line ts i j) (live : i+1 < ts.size)
-    (h : Resolved codes path hit deeper (ts.extract i j) line) : 0 < line.size ∧ line[0]!.toSite = ts[i]!.toSite := by
+    (h : Resolved codes path hit deeper kind (ts.extract i j) line) : 0 < line.size ∧ line[0]!.toSite = ts[i]!.toSite := by
   have bound := raw.bound
   have step := raw.progress live
   have pos : 0 < (ts.extract i j).size := by simp; omega

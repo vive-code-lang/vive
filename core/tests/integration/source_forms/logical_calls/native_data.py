@@ -131,6 +131,48 @@ pub fn caller() -> n:word
 """, [])
         self.assertEqual(observe(fn)[0], 128)
 
+    def test_direct_counts_keep_their_source_sites(self):
+        (self.work / "metrics.vive").write_text("pub fn size(a:word,b:word):word => a +% b\n")
+        fn = self.export("""import metrics as type
+codes K = A B
+pub fn caller() -> n:word
+  K:u8[1] := [0]
+  xs:word[3] := [5,7,9]
+  v := match 1
+    1 => type.size(3,xs[K.`len`]?)?
+    _ => 0
+  if try type.size(m,u8[K.`len`]) then type.size(n,u8[1+2])
+  else n = 0
+  match n
+    3 => type.size n array<u8,K.len+3>
+    _ => n = 0
+  n +%= v
+""", [])
+        self.assertEqual(observe(fn)[0], 15)
+        for body, issue in [
+            ("record Row derive copy forget\n  cells:u8[K::B + K::C]\n"
+             "pub fn caller():word => sizeof<Row>()", ":3:19: S_SYNTAX: unknown code 'K::C'"),
+            ("pub fn caller() -> n:word\n  type.size(n, array<u8,K::B / 0>)",
+             ":3:25: S_SYNTAX: cannot evaluate array count 'K::B/0'"),
+        ]:
+            self.source.write_text("codes K = A B\n" + body + "\n")
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], issue)
+
+    def test_grouped_counts_in_a_worker_and_traversal(self):
+        fn = self.export("""codes K = A B
+pub fn caller() -> n:word
+  let pair:array<u8,K.len>, page:u8[(K).`len`+2]
+  pair = ..0
+  page = ..0
+  read := fn(p:&u8[K.len*2]):word
+    return p.len
+  s := read(&page)?
+  for item in pair where try type.size m array<u8,K.len+1>
+    s +%= m
+  n = s
+""", [])
+        self.assertEqual(observe(fn)[0], 10)
+
     def test_generated_layout_reports_the_failing_code_reference(self):
         (self.work / "provider.vive").write_text("""codes K = A B
 pub family Read Arg

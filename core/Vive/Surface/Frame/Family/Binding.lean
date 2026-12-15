@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed.Array
+import Vive.Core.DeferredIndex
 import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.StaticWord
-import Vive.Surface.Frame.Logical.Parameters
+import Vive.Surface.Frame.Logical.Traversal
 import Vive.Surface.Frame.Substitution
 import Vive.Surface.Column
 import Vive.Text.Scan
@@ -416,13 +417,58 @@ def typeShape (ts : Array Token) (counts : Array Dimension.Count) : Array Token 
       for j in [c.first:c.stop] do out := out.set! j (ts[j]!.toSite.token "1")
   return out
 
-/-- Keep multiline counts in an inline body until layout has seen their parentheses. -/
-def typedCounts (ts : Array Token) (indented : Bool) (header := 0) :=
+/-- A layout instruction takes a place and a type. The last statement
+    already has its row limit. A test stops before the inline branch. -/
+def layoutOperand? (ts : Array Token) (j : Nat) (last? : Option Nat := none) : Option (Nat × Nat) := do
+  guard (j+3 < ts.size && ts[j]!.text == "type" && ts[j+1]!.text == "." &&
+      (Source.LayoutQuery.fromOp? ("type." ++ ts[j+2]!.text)).isSome)
+  let stop := last?.getD (Logical.Calls.segmentEnd ts j (some j))
+  let first := if ts[j+3]!.text == "(" then
+      (Logical.Calls.through stop (fun k => ts[k]!.text != ",") (j+4))+1
+    else Logical.Calls.through stop (Logical.Calls.adjacent ts) (j+4)
+  return (first,stop)
+
+/-- Index the type positions once per row. A declaration can type
+    several groups before the initializer. Other colons label value
+    arguments. Only a complete application opens a type argument. -/
+def argumentSites (ts : Array Token) (header : Nat) (indented : Bool) : Array Bool := Id.run do
+  let mut sites := #[]
+  let mut annotation := false
+  let mut stop := 0
+  for i in [header:ts.size] do
+    if stop ≤ i then
+      let t := ts[i]!
+      match t.text with
+      | ":=" => annotation := Logical.Layout.Line.functionBody ts (i+1) indented
+      | "=" | "=>" => annotation := false
+      | ":" => annotation := annotation || i > 0 && localInBody {} ts (i-1)
+      | "<" =>
+        if !annotation && i > 0 then stop := (Parser.applicationEnd ts i ts[i-1]! t).getD 0
+      | _ => pure ()
+    if annotation || i < stop then
+      if sites.isEmpty then sites := Array.replicate ts.size false
+      sites := sites.set! i true
+  return sites
+
+/-- A value call can select an imported function named `type.size`.
+    Only the tested and the inline instruction heads select a type. -/
+def layoutTypes (ts : Array Token) (kind : Logical.Layout.RowKind) :=
+  if kind matches .valueArm then [] else
+  let first := (Logical.callMarker? ts kind).elim 0 (·+1)
+  if first ≥ ts.size then [] else
+  let test := (Logical.Calls.testHead? ts first).bind (fun j => layoutOperand? ts j)
+  let body := layoutOperand? ts (Logical.Calls.inlineStart ts first ts.size) (some ts.size)
+  test.toList ++ body.toList
+
+def typedCounts (ts : Array Token) (indented : Bool) (header := 0) (kind := Logical.Layout.RowKind.statement) :=
   let counts := Dimension.uses ts
-  if header == ts.size then counts else
+  if header == ts.size || counts.isEmpty then counts else
   let shape := typeShape ts counts
+  let roles := Core.deferredIndex fun _ => argumentSites shape header indented
+  let layouts := Core.deferredIndex fun _ => layoutTypes ts kind
   counts.filter fun c => c.owner < header ||
-    (header == 0 || ts[c.first]!.line == ts[c.stop]!.line) && inType {} shape c.owner indented
+    layouts.get.any (fun (a,b) => a ≤ c.owner && c.owner < b) ||
+    (header == 0 || ts[c.first]!.line == ts[c.stop]!.line) && roles.get[c.owner]?.getD false
 
 /-- The row may supply both the loop keyword and the separator. -/
 private def selectorStart (env : Substitution.Bindings) (ts : Array Token) (j : Nat) :=

@@ -63,7 +63,8 @@ def bindWorkers (text : String) (calls : Surface.Frame.Callables) : Surface.Fram
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (bindings : HeaderBindings := {}) (locate : Line → Line := id)
     (imported : Surface.Frame.Codes := {}) : Except String FrameSource := do
-  let ctx : Headers.Context := {bindings with file,exportedOnly,locate,imported}
+  let typeName? := bindings.typeName? <|> Surface.Frame.Dimension.pending? bindings.types
+  let ctx : Headers.Context := {bindings with file,exportedOnly,locate,imported,typeName?}
   let out ← Rows.foldM source ctx.step {} ctx.initial
   let s := out.scope
   let calls := bindWorkers source s.calls

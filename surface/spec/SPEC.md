@@ -1759,9 +1759,11 @@ counts split across lines. A typed integer literal can supply the whole
 count, with or without parentheses. If a family sets `width` to `u8(3)`,
 `array<u8,width>` has three elements. The count
 must be positive and fit the declared integer type.
-In an imported fragment, `1+Missing.len` identifies `Missing` if that
-catalog is absent. If the defining catalog has no member `C` in
-`Arg::B + K::C`, the error points to `K::C` in the template.
+A missing catalog or code is reported at its use in a field,
+signature, alias or layout query. In `type Row = u8[1+Missing.len]`
+the error identifies `Missing`. In an imported template whose
+catalog has no member `C`, the error in `Arg::B + K::C` points to
+`K::C` in the template.
 A zero divisor or an out-of-range typed literal,
 such as `1/0` or `u8(256)`, gives an error showing the whole count.
 In `array<array<T,n>,prefix>`, the last argument marks the initialized
@@ -1770,6 +1772,14 @@ template declares a type named `prefix`.
 Backticks can protect a type name or a name in its count. For example,
 if a family supplies a number named `array`, use
 ``sizeof<`array`<u8,array>>()`` to protect the constructor.
+In ``if try type.size(m,u8[K.`len`]) then type.size(n,u8[1+2])``,
+each query uses its own count. After `import metrics as type`, the value
+expression ``type.size(3,xs[K.`len`]?)?`` calls `metrics.size`. If a
+local array shares the name `K`, this index uses the array’s length.
+In `n = match key`, the same call can supply an arm’s value.
+A statement arm such as `0 => type.size(n,array<u8,K.len>)` uses
+the catalog count in the layout instruction. A tested query such as
+`for item in pair where try type.size m array<u8,K.len+1>` uses the same rule.
 With a two-member code family `Width`, `sizeof<u8[(Width.len+1)*2]>()`
 returns 6. Spaces around operators and parentheses are optional.
 Keep each identifier or integer in one token. `sizeof<u 8>()` cannot

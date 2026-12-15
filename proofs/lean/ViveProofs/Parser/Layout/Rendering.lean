@@ -25,7 +25,7 @@ instance : Decidable (Deeper ts pos stop) := by unfold Deeper; infer_instance
 
 theorem render_iff :
     render path ts codes i j hit kind = .ok e ↔
-      ∃ line, Resolved codes path hit (decide (Deeper ts i j)) (ts.extract i j) line ∧
+      ∃ line, Resolved codes path (hit || armQuery (ts.extract i j) kind) (decide (Deeper ts i j)) kind (ts.extract i j) line ∧
         emit path (placeInlineCall line kind) (decide (Deeper ts i j)) kind = .ok e ∧ (e.ending.opens → Deeper ts i j) := by
   unfold render
   dsimp only
@@ -68,7 +68,7 @@ structure Printed (path : String) (ts : Array Token) (codes : Frame.Codes) (kind
     (i j : Nat) (e : Emission) : Prop where
   extent : Line ts i j
   expanded : ∃ hit line, (hit = true ↔ Qualified ts i j) ∧
-    Resolved codes path hit (decide (Deeper ts i j)) (ts.extract i j) line ∧ Emission.Emitted (placeInlineCall line kind) (decide (Deeper ts i j)) kind e
+    Resolved codes path (hit || armQuery (ts.extract i j) kind) (decide (Deeper ts i j)) kind (ts.extract i j) line ∧ Emission.Emitted (placeInlineCall line kind) (decide (Deeper ts i j)) kind e
   child : e.ending.opens → Deeper ts i j
 
 theorem print_iff (live : i+1 < ts.size) :

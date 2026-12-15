@@ -108,14 +108,14 @@ private def location (ts : Array Token) := (ts[0]!.sourceLine,ts[0]!.sourceColum
 /-- A generated count can mix names from the caller and the template.
     Bind it at its own site. Only the file's other counts share a spelling. -/
 def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := Id.run do
-  if ts.any (fun t => (codes.definition? t.toSite).isSome) then
-    -- A bracket in a generated body may index a value. Read only counts used in types.
-    let value := Thunk.mk fun _ => required codes ts
-    return {types with counts := types.counts.insert (location ts) value}
-  let name := key ts
-  if types.bindings.contains name then return types
-  let some (expanded,literal) := readCount codes ts | return types
-  return (types.insert name literal).insert (key expanded) literal
+  unless ts.any (fun t => (codes.definition? t.toSite).isSome) do
+    let name := key ts
+    if types.bindings.contains name then return types
+    if let some (expanded,literal) := readCount codes ts then
+      return (types.insert name literal).insert (key expanded) literal
+  -- A bracket can index a value. Report a failed count only at a type site.
+  let value := Thunk.mk fun _ => required codes ts
+  return {types with counts := types.counts.insert (location ts) value}
 
 def bound? (env : TypeNames) (ts : Array Token) :=
   match env.counts[location ts]? with
@@ -127,7 +127,8 @@ def bound? (env : TypeNames) (ts : Array Token) :=
 @[inline] def Count.isPrefix (c : Count) (t : Token) :=
   c.first != c.owner && c.stop == c.first+1 && (t.text == "prefix" || t.text == "`prefix`")
 
-/-- Leave the closing bracket and the first count token's position intact. -/
+/-- Keep the first token's site and span the whole count so the next
+    delimiter still adjoins its operand in a spaced instruction. -/
 @[specialize] def substitute [Monad m] (ts : Array Token) (counts : Array Count)
     (read : Array Token → m (Option String)) : m (Array Token) := do
   let mut out := #[]
@@ -137,7 +138,7 @@ def bound? (env : TypeNames) (ts : Array Token) :=
     let marker := c.isPrefix t
     let some value ← if marker then pure (some "prefix") else read (ts.extract c.first c.stop) | continue
     let role := if marker then .signatureType value else t.role
-    out := (out ++ ts.extract start c.first).push {t with text := value, role}
+    out := (out ++ ts.extract start c.first).push {t.through ts[c.stop-1]! with text := value, role}
     start := c.stop
   return if start == 0 then ts else out ++ ts.extract start ts.size
 
@@ -152,6 +153,10 @@ def lookup (env : TypeNames) (name? : Site → String → Option String) : TypeL
     match env.counts[location count]? with
     | some value => value.get.map some
     | none => pure env.bindings[key count]?
+
+/-- A file without a template needs only the count reader. -/
+@[inline] def pending? (env : TypeNames) (bindCounts := lookup env) : Option TypeLookup :=
+  if env.counts.isEmpty then none else some (bindCounts fun _ name => some name)
 
 /-- Resolve before a stored role loses its token sites. A missing catalog
     cannot then acquire a count from the importing file. -/

@@ -269,7 +269,8 @@ theorem declared_grants (s : Callables) (bound declared : Callable) :
 
 def start (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (codes : Codes) : Context :=
-  {types with file,exportedOnly := exports,locate,imported := codes}
+  let typeName? := types.typeName? <|> Vive.Surface.Frame.Dimension.pending? types.types
+  {types with file,exportedOnly := exports,locate,imported := codes,typeName?}
 
 def frame (text : String) (types : HeaderBindings) (out : State) : FrameSource :=
   let s := out.scope

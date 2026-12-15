@@ -60,11 +60,24 @@ def Block (ctx : Context) (row : Row) (s t : Blocks.State) :=
 
 theorem Block.original (step : Block ctx r s t) (empty : ctx.sites = #[]) :
     s.read ctx.calls.nominals ctx.file r = .ok t := by
-  have same : ctx.bindOperands r s.current = pure := by
-    funext x
+  have same (line w : Line) : ctx.bindOperands r s.current line = .ok w → w = line := by
+    have mapped (m : Except String Line) : m.map (fun _ => line) = .ok w → w = line := by
+      cases m <;> simp [Except.map,eq_comm]
     simp [Context.bindOperands,empty]
+    split
+    · simp [eq_comm]
+    · exact mapped _
   have frames : ctx.headerScope r = id := by simp [Context.headerScope,empty]
-  simpa only [Block,same,frames] using step
+  simp only [Block,Blocks.State.read,frames] at step ⊢
+  split at step
+  · rename_i start
+    rw [if_pos start]; exact step
+  · rename_i start
+    rw [if_neg start]
+    generalize he : ctx.bindOperands r s.current _ = issued at step
+    cases issued with
+    | error e => simp [Except.bind,Except.map,Bind.bind] at step
+    | ok w => rw [same _ _ he] at step; exact step
 
 private def Lift (ctx : Context) (r : Row) (s t : State) := ∃ b, Block ctx r s.blocks b ∧ t = {s with blocks := b}
 
