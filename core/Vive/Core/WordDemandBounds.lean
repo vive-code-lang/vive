@@ -275,8 +275,7 @@ private theorem binary_inputs (input : Inputs mask (p := p) bounds pc s t values
     have eq : [(a,Need.full)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses
     rw [input.exact (need := .full) left (ok _ (by simp)) trivial]
-    have count := LowWord.mod_congr (input.low right) (show 64 ∣ 2^32 by decide)
-    simp only [IR.Bin.eval,IR.WordWidth.signedShift,Id.run,IR.WordWidth.bits,count]
+    simp [IR.Bin.eval,IR.WordWidth.signedShift,IR.WordWidth.bits,count_eq (input.low right)]
   | mulHi | order | lanes =>
     have eq : [(a,Need.full),(b,.full)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses

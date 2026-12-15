@@ -1280,6 +1280,12 @@ counter before updating it. Both C profiles cover this loop. `mark`
 increments an independent counter. If that increment overflows, the
 loop refuses and keeps the bytes it already wrote.
 
+The interpreter sign-extends the low field before an arithmetic right
+shift. [`WordWidth.signedShift_bits`](../Vive/Core/IR/Word/ShiftProof.lean)
+relates the shift to signed division by a power of two with rounding
+toward negative infinity. `WordWidth.signedShift_field` shows that
+shifting a field up to the sign bit and back sign-extends the field.
+
 A [signed lane](../Vive/Core/Native/LoopLanes/Operands.lean) can keep the low
 32 bits of a sign-extended word. The generated C narrows it on assignment
 and restores the sign on a full-word read. The [width analysis](../Vive/Core/Optimize/Loops/Lanes/Widths.lean)

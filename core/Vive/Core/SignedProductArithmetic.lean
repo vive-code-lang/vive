@@ -1,4 +1,5 @@
 import Vive.Core.IR.Program
+import Vive.Core.IR.Word.ShiftProof
 
 namespace Vive.Core.SignedProduct
 
@@ -11,12 +12,6 @@ def encode (x : Int) : UInt64 := UInt64.ofBitVec (BitVec.ofInt 64 x)
 
 private theorem encode_nat (x : Int) : (encode x).toNat = (x % (2^64 : Int)).toNat := by
   exact BitVec.toNat_ofInt x
-
-private theorem encode_written (x : Int) : (x % (2^64 : Int)).toNat.toUInt64 = encode x := by
-  apply UInt64.toNat_inj.mp
-  have bound := (encode x).toNat_lt
-  rw [encode_nat] at bound ⊢
-  exact Nat.mod_eq_of_lt bound
 
 private theorem operand_eq (v : UInt64) :
     operand v = (((v.toNat+32768)%65536 : Nat) : Int) - 32768 := by
@@ -57,29 +52,12 @@ private theorem encoded_fits (lo : -32768 ≤ x) (hi : x < 32768) : Fits (encode
 
 private theorem shift_fits_aux (raw count : UInt64) (width : WordWidth) (bits : width = .u8 ∨ width = .u16) :
     Fits (width.signedShift raw count).toNat := by
-  let modulus := 2^width.bits
-  let v := raw.toNat % modulus
-  let s : Int := if v < modulus/2 then (v : Int) else (v : Int) - (modulus : Int)
-  let d : Int := ((2^(count.toNat % width.bits) : Nat) : Int)
-  have hv : v < modulus := Nat.mod_lt _ (Nat.two_pow_pos _)
-  have small : -32768 ≤ s ∧ s < 32768 := by
-    rcases bits with rfl | rfl
-    all_goals
-      simp only [s,v,modulus,IR.WordWidth.bits] at hv ⊢
-      split <;> omega
-  have pos : 0 < d := by
-    dsimp only [d]
-    exact_mod_cast Nat.two_pow_pos (count.toNat % width.bits)
-  have one : 1 ≤ d := by omega
-  change Fits ((s/d % (2^64 : Int)).toNat.toUInt64).toNat
-  rw [encode_written]
-  apply encoded_fits
-  · apply (Int.le_ediv_iff_mul_le pos).2
-    have h := Int.mul_le_mul_of_nonpos_left (by decide : (-32768 : Int) ≤ 0) one
-    omega
-  · apply (Int.ediv_lt_iff_lt_mul pos).2
-    have h := Int.mul_le_mul_of_nonneg_left one (by decide : (0 : Int) ≤ 32768)
-    omega
+  rw [←UInt64.toNat_toBitVec,IR.WordWidth.signedShift_bits,←BitVec.toInt_sshiftRight]
+  let x := (raw.toBitVec.setWidth width.bits).sshiftRight (count.toNat % width.bits)
+  have bound : (2 : Int) ^ (width.bits - 1) ≤ 32768 := by rcases bits with rfl | rfl <;> decide
+  have lo := BitVec.le_toInt x
+  have hi := BitVec.toInt_lt (x := x)
+  exact encoded_fits (x := x.toInt) (by omega) (by omega)
 
 theorem shift8_fits (raw count : UInt64) : Fits (IR.WordWidth.u8.signedShift raw count).toNat :=
   shift_fits_aux raw count _ (.inl rfl)

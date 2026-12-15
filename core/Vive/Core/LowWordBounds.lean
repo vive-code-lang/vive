@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.LowWord.Rules
+import Vive.Core.IR.Word.ShiftProof
 
 namespace Vive.Core.LowWord
 open IR (Bin WordWidth)
@@ -29,9 +30,11 @@ theorem shift_congr (small : signedLow (.ashr width) = true)
     width.signedShift x y = width.signedShift u v := by
   have divisors : 2^width.bits ∣ 2^32 ∧ width.bits ∣ 2^32 := by
     cases width <;> simp [signedLow,IR.WordWidth.bits] at * <;> decide
-  have value := mod_congr a divisors.1
-  have count := mod_congr b divisors.2
-  simp only [IR.WordWidth.signedShift,Id.run, value, count]
+  have same : x.toBitVec.setWidth width.bits = u.toBitVec.setWidth width.bits := by
+    apply BitVec.eq_of_toNat_eq
+    simpa using mod_congr a divisors.1
+  apply UInt64.toBitVec_inj.mp
+  simp only [WordWidth.signedShift_bits,same,mod_congr b divisors.2]
 
 theorem mask_congr (h : x.toUInt32 = y.toUInt32) (small : mask.toNat < 2^32) :
     x &&& mask = y &&& mask := by

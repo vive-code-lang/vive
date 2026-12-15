@@ -23,12 +23,13 @@ def WordWidth.bits : WordWidth → Nat
 
 /-- Interpret the low bits as a signed integer, shift toward negative infinity
     and encode the result in a full word. The count is reduced modulo the width. -/
-def WordWidth.signedShift (width : WordWidth) (raw count : UInt64) : UInt64 := Id.run do
-  let modulus := 2 ^ width.bits
-  let value := raw.toNat % modulus
-  let signed : Int := if value < modulus / 2 then .ofNat value else Int.ofNat value - .ofNat modulus
-  let shifted := signed / Int.ofNat (2 ^ (count.toNat % width.bits))
-  return (shifted % Int.ofNat (2^64)).toNat.toUInt64
+def WordWidth.signedShift (width : WordWidth) (raw count : UInt64) : UInt64 :=
+  let signed := match width with
+    | .u8 => raw.toUInt8.toInt8.toInt64
+    | .u16 => raw.toUInt16.toInt16.toInt64
+    | .u32 => raw.toUInt32.toInt32.toInt64
+    | .u64 => raw.toInt64
+  (signed >>> (count % width.bits.toUInt64).toInt64).toUInt64
 
 inductive Bin where
   | add | sub | mul | band | bor | xor | shl | shr | mulHi | order

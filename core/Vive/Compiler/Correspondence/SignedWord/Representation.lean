@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.SignedWord
-import Vive.Core.IR.Word
+import Vive.Core.IR.Word.ShiftProof
 
 /-! Two's complement encodes integers modulo the size of the word.
     Values in the signed interval decode exactly. Arithmetic right
@@ -58,8 +58,9 @@ theorem encode_neg (x : Int) : encode (-x) = -encode x := by
   rw [←Int.zero_sub,encode_sub]; rfl
 
 theorem ashr_value (x c : UInt64) : (Bin.ashr .u64).eval x c = encode (integer x / 2^(c.toNat%64)) := by
-  rw [integer_eq]
-  simp [Bin.eval,WordWidth.signedShift,WordWidth.bits,Nat.mod_eq_of_lt x.toNat_lt,Int.natCast_pow,encode,Id.run]
+  apply UInt64.toNat_inj.mp
+  rw [encode_nat,← UInt64.toNat_toBitVec,Bin.eval,WordWidth.signedShift_bits]
+  simp [integer,WordWidth.bits,Int.shiftRight_eq_div_pow,Int.natCast_pow]
 
 def extension (x : UInt64) := (Bin.ashr .u64).eval x 63
 

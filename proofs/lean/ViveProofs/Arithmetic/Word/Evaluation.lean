@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Packed.Evaluation
 import ViveProofs.Arithmetic.Representation
+import Vive.Core.IR.Word.ShiftProof
 
 /-!
 # VC-001 · Word arithmetic
@@ -37,10 +38,10 @@ private theorem high_fits (a b : UInt64) : a.toNat * b.toNat / 2 ^ 64 < 2 ^ 64 :
   exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left _ (Nat.le_of_lt b.toNat_lt))
     (Nat.mul_lt_mul_of_pos_right a.toNat_lt (Nat.two_pow_pos _))
 
-private theorem signed_input (w : WordWidth) (a : Nat) :
-    (let low := a % 2 ^ w.bits
-     if low < 2 ^ w.bits / 2 then Int.ofNat low else Int.ofNat low - Int.ofNat (2 ^ w.bits)) =
-      represent ⟨true, w⟩ a := by
+private theorem signed_input (w : WordWidth) (a : UInt64) :
+    (a.toBitVec.setWidth w.bits).toInt = represent ⟨true, w⟩ a.toNat := by
+  rw [BitVec.toInt_eq_toNat_cond,BitVec.toNat_setWidth,UInt64.toNat_toBitVec]
+  have bound := a.toNat_lt
   cases w <;> simp [WordWidth.bits, represent, IntRep.bits] <;> omega
 
 /-- The complete binary instruction set agrees with its mathematical
@@ -58,9 +59,8 @@ theorem eval_eq (op : Bin) (a b : UInt64) :
     simp only [UInt64.lt_iff_toNat_lt, ← UInt64.toNat_inj]
     split <;> first | rfl | split <;> rfl
   case ashr w =>
-    unfold WordWidth.signedShift
-    simp only [signed_input]
-    simp [Int.natCast_pow, Id.run]
-    omega
+    rw [←UInt64.toNat_toBitVec,WordWidth.signedShift_bits,BitVec.toNat_ofInt,
+      signed_input,Int.shiftRight_eq_div_pow,Int.natCast_pow]
+    rfl
 
 end ViveProofs.Arithmetic.Word

@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Lanes.TermBounds
 import Vive.Core.IR.Comparison.Proof
+import Vive.Core.IR.Word.ShiftProof
 
 namespace Vive.Core.Loops.Lanes
 
@@ -91,24 +92,6 @@ private theorem Within.fits (h : Within x radius) : Fits x (2*radius) := by
   refine ⟨z,?_,eq⟩
   cases z <;> simp [WordRange.zigzag] at * <;> omega
 
-/-- Core decodes the low bits as signed before shifting and re-encoding. -/
-private theorem signedShift_bits (width : IR.WordWidth) (x k : UInt64) :
-    (width.signedShift x k).toBitVec =
-      BitVec.ofInt 64 ((x.toBitVec.setWidth width.bits).toInt >>> (k.toNat % width.bits)) := by
-  have sign : (let m := 2 ^ width.bits; let v := x.toNat % m
-      if v < m/2 then Int.ofNat v else Int.ofNat v - Int.ofNat m) =
-      (x.toBitVec.setWidth width.bits).toInt := by
-    rw [BitVec.toInt_eq_toNat_cond,BitVec.toNat_setWidth,UInt64.toNat_toBitVec]
-    have even : 2 ^ width.bits % 2 = 0 := by cases width <;> decide
-    dsimp
-    split <;> split <;> omega
-  apply BitVec.eq_of_toNat_eq
-  simp only [IR.WordWidth.signedShift,Id.run,pure,sign,Int.shiftRight_eq_div_pow,
-    UInt64.toNat_toBitVec,UInt64.toNat_ofNat',BitVec.toNat_ofInt]
-  apply Nat.mod_eq_of_lt
-  exact (Int.toNat_lt (Int.emod_nonneg _ (by decide : Int.ofNat (2^64) ≠ 0))).2
-    (Int.emod_lt_of_pos _ (by decide : 0 < Int.ofNat (2^64)))
-
 section
 open IEEE
 
@@ -120,7 +103,7 @@ private theorem signed_input32 (x : UInt64) (fit : x.toNat < 2^32) :
     simp only [BitVec.toInt_eq_toNat_cond, BitVec.toNat_setWidth, UInt64.toNat_toBitVec,
       Nat.mod_eq_of_lt fit,Nat.shiftRight_eq_div_pow]
     split <;> omega
-  rw [signedShift_bits]
+  rw [IR.WordWidth.signedShift_bits]
   change (BitVec.ofInt 64 ((x.toBitVec.setWidth 32).toInt >>> 0)).toInt = _
   rw [Int.shiftRight_zero, low,Nat.shiftRight_eq_div_pow]
   rw [BitVec.toInt_ofInt_eq_self (by decide) (by omega) (by omega)]
@@ -224,7 +207,7 @@ private theorem Fits.signedShift (a : Fits x cap) (width : IR.WordWidth) (k : UI
     rw [Nat.mul_left_comm,Nat.shiftRight_eq_div_pow]
     exact Nat.mul_le_mul_left 2 (Nat.le_trans
       (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) hs)) (Nat.div_mul_le_self ..))
-  refine ⟨_,?_,signedShift_bits width x k⟩
+  refine ⟨_,?_,IR.WordWidth.signedShift_bits width x k⟩
   have small := a.low width
   change _ ≤ r at small
   generalize hz : (x.toBitVec.setWidth width.bits).toInt = z at *
@@ -487,35 +470,19 @@ theorem Body.wordRanges_append (body joined : Body) (next : Array Term)
 theorem shift_field (w : UInt64) (k : Nat) (lo : 32 ≤ k) (hi : k < 64) :
     IR.WordWidth.u64.signedShift (w <<< k.toUInt64) k.toUInt64 =
     IR.WordWidth.u32.signedShift (w <<< (k-32).toUInt64) (k-32).toUInt64 := by
-  have fac : 2^k = 2^(k-32) * 2^32 := by rw [←Nat.pow_add]; congr 1; omega
-  have norm : (w.toNat * 2^k) % 2^64 = ((w.toNat * 2^(k-32)) % 2^32) * 2^32 := by
-    rw [fac,←Nat.mul_assoc,show 2^64=2^32 * 2^32 by decide,Nat.mul_mod_mul_right]
-  simp only [IR.WordWidth.signedShift, IR.WordWidth.bits,Id.run,pure,UInt64.toNat_shiftLeft,UInt64.toNat_ofNat',Nat.shiftLeft_eq]
-  simp only [Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt (show k < 2^64 by omega),
-    Nat.mod_eq_of_lt (show k - 32 < 2^64 by omega), Nat.mod_eq_of_lt (show k - 32 < 64 by omega),
-    Nat.mod_eq_of_lt (show k - 32 < 32 by omega), Nat.mod_mod,
-    Nat.mod_mod_of_dvd _ (show 2^32 ∣ 2^64 by decide)]
-  rw [norm]
-  have scale (v : Nat) :
-      (if v * 2^32 < 2^64/2 then Int.ofNat (v*2^32) else Int.ofNat (v*2^32) - Int.ofNat (2^64)) =
-      (if v < 2^32/2 then Int.ofNat v else Int.ofNat v - Int.ofNat (2^32)) * (2^32 : Int) := by
-    simp only [Int.ofNat_eq_coe]
-    split <;> split <;> omega
-  rw [scale, fac, show Int.ofNat (2^(k-32)*2^32) = Int.ofNat (2^(k-32)) * (2^32 : Int) by simp,
-    Int.mul_ediv_mul_of_pos_left _ _ (show (0:Int)<2^32 by decide)]
+  apply UInt64.toBitVec_inj.mp
+  rw [IR.WordWidth.signedShift_field .u64 _ _ hi,IR.WordWidth.signedShift_field .u32 _ _ (by change k-32 < 32; omega)]
+  rw [show IR.WordWidth.u64.bits-k = IR.WordWidth.u32.bits-(k-32) by simp [IR.WordWidth.bits];omega]
 
 /-- Typed bitcasts select the low field and restore its canonical signed value. -/
 theorem low_field (x : UInt64) (width : IR.WordWidth) (small : width.bits ≤ 32) :
     IR.WordWidth.u32.signedShift (x <<< (32-width.bits).toUInt64) (32-width.bits).toUInt64 =
     width.signedShift x 0 := by
-  have byte := Nat.mul_mod_mul_right 16777216 x.toNat 256
-  have half := Nat.mul_mod_mul_right 65536 x.toNat 65536
-  have ibyte := congrArg Int.ofNat byte
-  have ihalf := congrArg Int.ofNat half
-  cases width <;>
-    simp [IR.WordWidth.bits,IR.WordWidth.signedShift,UInt64.toNat_shiftLeft,Nat.shiftLeft_eq,Int.ofNat_eq_coe] at * <;>
-    simp only [byte,half,ibyte,ihalf,Id.run] <;>
-    split <;> split <;> congr 2 <;> omega
+  have positive : 0 < width.bits := by cases width <;> decide
+  apply UInt64.toBitVec_inj.mp
+  rw [IR.WordWidth.signedShift_field .u32 _ _ (by change 32-width.bits < 32;omega),IR.WordWidth.signedShift_bits,
+    show IR.WordWidth.u32.bits - (32-width.bits) = width.bits by change 32 - (32 - _) = _;omega]
+  simp [BitVec.signExtend]
 
 /-- The fitted lane consumes the mathematical integer of the original wide
     conversion, including sign-extended negatives and unsigned high bits.
