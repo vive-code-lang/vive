@@ -28,4 +28,17 @@ structure Step (p : CheckedProc) (pc : Nat) where
     if same : i = j then some ⟨i,-n,yes,no,_,hit,by subst j; exact .sub i n⟩ else none
   | _ => none
 
+@[inline] def Step.at? (s : Step p pc) (i : Nat) (n : UInt64) : Option (PLift (At p pc i n s.yes s.no)) :=
+  if h : s.slot = i ∧ s.delta = n then some ⟨h.1 ▸ h.2 ▸ s.atPC⟩ else none
+
+/-- Paired updates retain the original order and success edges. -/
+inductive Pair (p : CheckedProc) (first second stop i j : Nat) (x y : UInt64) : Prop where
+  | forward (a : At p first i x second no₁) (b : At p second j y stop no₂)
+  | reverse (a : At p first j y second no₁) (b : At p second i x stop no₂)
+
+def Step.pair? (a : Step p first) (b : Step p a.yes) (i j : Nat) (x y : UInt64) :
+    Option (PLift (Pair p first a.yes b.yes i j x y)) :=
+  (do return ⟨.forward (← a.at? i x).down (← b.at? j y).down⟩) <|>
+  (do return ⟨.reverse (← a.at? j y).down (← b.at? i x).down⟩)
+
 end Vive.Core.WordUpdate

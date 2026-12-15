@@ -64,7 +64,8 @@ private def indexedOutput? (p : CheckedProc) (head i finish : Nat) (src : Read) 
     guard (discarded == value)
     pure advance
   let step ← WordUpdate.read? p (← p.followJumps? next)
-  guard (step.slot == i && step.delta == 1 && (← p.followJumps? step.yes) == head)
+  let _ ← step.at? i 1
+  guard ((← p.followJumps? step.yes) == head)
   let dst := match src.input with
     | .copy source loan => ObjectOutput.copy view i finish source src.value loan
     | .fill item => .fill view i finish step.yes item (if src.temporary then some src.value else none)

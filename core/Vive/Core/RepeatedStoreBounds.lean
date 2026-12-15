@@ -67,7 +67,7 @@ theorem Loop.selected_store (loop : Loop p head) (view : ByteView) (beginning : 
   have safe : ¬ addr.toNat + loop.layout.bytes > view.length := by omega
   exact run_store_field descriptor index read (by omega) valueFits external
 
-private theorem Updates.run (updates : Updates p first second latch index count stride)
+private theorem pairRun (updates : WordUpdate.Pair p first second latch index count stride (-1))
     (different : index ≠ count) (cursor : readArg s (.reg index) = .ok pos)
     (counter : readArg s (.reg count) = .ok left) :
     let next := (s.set! index (some (.word (pos+stride)))).set! count (some (.word (left-1)))
@@ -77,11 +77,11 @@ private theorem Updates.run (updates : Updates p first second latch index count 
         .ok (.next ⟨p,latch,next⟩ stack m) := by
   dsimp only
   cases updates with
-  | cursorFirst bump down =>
+  | forward bump down =>
     have same : readArg (s.set! index (some (.word (pos+stride)))) (.reg count) = .ok left := by
       simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,different] using counter
     exact ⟨_,bump.advanceWord cursor,by simpa [UInt64.sub_eq_add_neg] using down.advanceWord same⟩
-  | countFirst down bump =>
+  | reverse down bump =>
     have same : readArg (s.set! count (some (.word (left-1)))) (.reg index) = .ok pos := by
       simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,Ne.symm different] using cursor
     refine ⟨s.set! count (some (.word (left-1))),
@@ -167,7 +167,7 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
   let mem := writeField view m first value loop.layout
   have ne : loop.index ≠ loop.count := by
     simpa using (List.nodup_cons.mp (List.nodup_cons.mp loop.distinct).2).1
-  obtain ⟨middle,b,c⟩ := updates.run ne index counter (program := program) (policy := policy)
+  obtain ⟨middle,b,c⟩ := pairRun updates ne index counter (program := program) (policy := policy)
     (stack := stack) (m := mem)
   have last := (loop.read_exit s (first.toUInt64 + loop.layout.bytes.toUInt64) (left-1)
     (readArg_reg_inside index) (readArg_reg_inside counter)).2

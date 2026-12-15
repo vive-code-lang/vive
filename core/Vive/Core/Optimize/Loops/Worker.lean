@@ -12,17 +12,17 @@ namespace Vive.Core.Loops.Worker
 def finite (graph : Checked) (workers : List Optimizer.Procedure) (inputs : InputPlan) (supported : Bool)
     (eligible : Optimizer.Procedure → Bool) : FiniteFma.Plan := Id.run do
   unless supported do return {}
-  let byName := Std.HashMap.ofList (workers.map fun w => (w.proc.decl.name, w))
-  let headers := fun name => (byName[name]?).elim #[] (fun w => w.loops.info.regions.map (·.header))
+  let byName := Thunk.mk fun _ => Std.HashMap.ofList (workers.map fun w => (w.proc.decl.name, w))
+  let headers := fun name => (byName.get[name]?).elim #[] (fun w => w.loops.info.regions.map (·.header))
   let enclosing := fun name pc => do
-    let w ← byName[name]?
+    let w ← byName.get[name]?
     (w.loops.info.regions.zip w.loops.facts).findSome? fun (region, f) => do
       guard (region.contains pc)
       let t ← f.trip
       let .reg limit := t.limit | none
       guard ((w.proc.decl.args[limit]?).any fun s => s.ty == .word && s.live)
       return limit
-  return FiniteFma.build graph inputs headers enclosing fun name => byName[name]?.any eligible
+  return FiniteFma.build graph inputs headers enclosing fun name => byName.get[name]?.any eligible
 
 /-- These alternatives depend on a worker's visible outputs or its specialized
     call context. All other alternatives come directly from the checked body. -/

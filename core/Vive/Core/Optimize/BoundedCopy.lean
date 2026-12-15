@@ -20,12 +20,11 @@ structure Loop (p : CheckedProc) (head : Nat) where
   postTest : Nat
   distinct : [read, written, byte].Nodup
   stable : ∀ i ∈ [read, written, byte], readStop ≠ .reg i ∧ writeStop ≠ .reg i
-  path : ∃ load store first second loadNo storeNo firstNo secondNo a b,
+  path : ∃ load store first second loadNo storeNo,
     p.code[head]? = some (.step (.cmp .lt (.reg read) readStop) load readExit) ∧
     p.code[load]? = some (.step (.byteLoad byte src (.reg read) .u8) store loadNo) ∧
     p.code[store]? = some (.step (.byteStore dst (.reg written) (.reg byte) .u8) first storeNo) ∧
-    WordUpdate.At p first a 1 second firstNo ∧ WordUpdate.At p second b 1 postTest secondNo ∧
-    ((a = read ∧ b = written) ∨ (a = written ∧ b = read)) ∧
+    WordUpdate.Pair p first second postTest read written 1 1 ∧
     p.code[postTest]? = some (.step (.cmp .lt (.reg written) writeStop) head writeExit)
 
 def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
@@ -35,14 +34,13 @@ def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
   let a ← WordUpdate.read? p first
   let b ← WordUpdate.read? p a.yes
   let ⟨.step (.cmp .lt (.reg j) writeStop) back writeExit, testAt⟩ ← p.instruction? b.yes | none
-  if shape : i = read ∧ value = byte ∧ j = written ∧ back = head ∧ a.delta = 1 ∧ b.delta = 1 ∧
-      ((a.slot = read ∧ b.slot = written) ∨ (a.slot = written ∧ b.slot = read)) then
+  if shape : i = read ∧ value = byte ∧ j = written ∧ back = head then
+    let updates ← a.pair? b read written 1 1
     if live : [read,written,byte].Nodup ∧
         ∀ k ∈ [read,written,byte], readStop ≠ .reg k ∧ writeStop ≠ .reg k then
       return ⟨src,dst,read,written,byte,readStop,writeStop,readExit,writeExit,b.yes,live.1,live.2,by
-        obtain ⟨rfl,rfl,rfl,rfl,firstOne,secondOne,order⟩ := shape
-        exact ⟨load,store,first,a.yes,loadNo,storeNo,a.no,b.no,a.slot,b.slot,
-          header,readAt,writeAt,firstOne ▸ a.atPC,secondOne ▸ b.atPC,order,testAt⟩⟩
+        obtain ⟨rfl,rfl,rfl,rfl⟩ := shape
+        exact ⟨load,store,first,a.yes,loadNo,storeNo,header,readAt,writeAt,updates.down,testAt⟩⟩
   none
 
 structure Site (p : CheckedProc) where

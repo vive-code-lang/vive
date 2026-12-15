@@ -52,6 +52,16 @@ private def group? (p : Checked) (helper : CheckedProc) : Option Group := do
   guard (g.first.offset == 0 && g.first.index ≥ helper.decl.args.length)
   return (g.first,g.lanes)
 
+private def latch? (f : CheckedProc) (pc head count : Nat) (r : Registers) : Option Nat := do
+  let i ← WordUpdate.read? f pc
+  let j ← WordUpdate.read? f i.yes
+  guard (i.pair? j r.first r.second 32 32).isSome
+  let remaining ← WordUpdate.read? f j.yes
+  guard (remaining.at? count (-1)).isSome
+  let .jump target ← f.code[remaining.yes]? | none
+  guard (target == head)
+  return remaining.yes
+
 private def row? (groups : Groups) (f : CheckedProc) (head : Nat) : Option Row := do
   let (count,finish,body) ← (f.code[head]?).bind guard?
   let call ← (f.code[body]?).bind call?
@@ -59,15 +69,8 @@ private def row? (groups : Groups) (f : CheckedProc) (head : Nat) : Option Row :
   let (first,lanes) ← (← groups[call.name]?).get
   let r ← registers? call first lanes
   guard ([r.left,r.right,r.first,r.second,count] ++ r.accs).Nodup
-  let i ← WordUpdate.read? f call.next
-  let j ← WordUpdate.read? f i.yes
-  guard (i.delta == 32 && j.delta == 32 &&
-    ((i.slot == r.first && j.slot == r.second) || (i.slot == r.second && j.slot == r.first)))
-  let remaining ← WordUpdate.read? f j.yes
-  guard (remaining.slot == count && remaining.delta == -1)
-  let .jump target ← f.code[remaining.yes]? | none
-  guard (target == head)
-  return ⟨f.decl.name,head,remaining.yes,finish,r.left,r.right,r.first,r.second,count,r.accs⟩
+  let back ← latch? f call.next head count r
+  return ⟨f.decl.name,head,back,finish,r.left,r.right,r.first,r.second,count,r.accs⟩
 
 private def byteInput (f : CheckedProc) (inputs : InputPlan) (i : Nat) : Bool :=
   (f.decl.args[i]?).any (fun slot => slot.ty.byteCarrier == .bytes && slot.live) &&
@@ -102,21 +105,21 @@ def Caller.restrict (c : Caller) (selected : String → Bool) : Option Caller :=
 
 def build (p : Checked) (inputs : InputPlan) (headers : String → Array Nat)
     (enclosing? : String → Nat → Option Nat) (eligible : String → Bool) : Plan := Id.run do
-  if !p.procs.any (fun f => f.code.any fun
-      | .step (.scalar _ (.fma .binary32 ..)) .. => true | _ => false) then return {}
-  if p.procs.any (fun f => f.decl.nativeLeaf.isSome || f.code.any fun
-      | .step .joinStart .. => true | _ => false) then return {}
-  -- Rows can call the same eight-lane group. Decode each such helper once.
+  -- A matched leaf in FmaGroups already contains an f32 FMA.
+  -- Decode only the groups called by candidate rows.
   let groups : Groups := p.procs.foldl (fun groups helper =>
     if helper.decl.args.length == 10 && helper.decl.args.all (·.live) then
       groups.insert helper.decl.name (Thunk.mk fun _ => group? p helper)
     else groups) {}
+  if groups.isEmpty then return {}
   let mut rows : Std.HashMap String Row := {}
   for f in p.procs do
     let some row := (headers f.decl.name).findSome? (row? groups f) | continue
     if byteInput f inputs row.left && byteInput f inputs row.right then
       rows := rows.insert row.name row
   if rows.isEmpty then return {}
+  if p.procs.any (fun f => f.decl.nativeLeaf.isSome || f.code.any fun
+      | .step .joinStart .. => true | _ => false) then return {}
   let mut used : Std.HashSet String := {}
   let mut callers := {}
   for f in p.procs do

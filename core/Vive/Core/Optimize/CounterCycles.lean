@@ -23,9 +23,9 @@ private def leg? (p : CheckedProc) (pc : Nat) : Option (Leg p pc) := do
   let ⟨.step (.cmp .lt (.reg i) limit) inc finish,head⟩ ← p.instruction? pc | none
   let bump ← WordUpdate.read? p inc
   let ⟨.jump next,latch⟩ ← p.instruction? bump.yes | none
-  if shape : bump.slot = i ∧ bump.delta = 1 ∧ limit ≠ .reg i then
-    return ⟨⟨i,limit,finish⟩,next,shape.2.2,
-      inc,bump.yes,bump.no,head,shape.1 ▸ shape.2.1 ▸ bump.atPC,latch⟩
+  let step ← bump.at? i 1
+  if stable : limit ≠ .reg i then
+    return ⟨⟨i,limit,finish⟩,next,stable,inc,bump.yes,bump.no,head,step.down,latch⟩
   none
 
 private def closedAt (p : CheckedProc) (keys : Std.HashMap Nat Key) (row : Nat × Key) :=
