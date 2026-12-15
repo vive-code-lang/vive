@@ -301,20 +301,21 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     let layout := ["type",name,"packed"] ++ (rest ++ fields.reverse).map (packedOffset ∘ fieldName)
     return {header := {header with content := .text layout}}
   let members := recordMembers rest labelName
-  if !fields.isEmpty && !members.fields.isEmpty then
-    header.problem s!"put {kind} fields on the header or in an indented block"
+  let body ← if fields.isEmpty then complete header members.fields initial
+    else if members.fields.isEmpty then pure fields.reverse
+    else header.problem s!"put {kind} fields on the header or in an indented block"
   let settings := header.words.take (header.words.length - members.fields.length - members.derives.length)
   let settings := if members.allocator.isSome || members.disposer.isSome || members.viaField.isSome || members.paired.isSome then
       settings.map labelName else settings
   let settings := if members.alignment.isSome then settings.map number.decimal else settings
-  let body := (← complete header members.fields initial) ++ fields.reverse
   let body := if body.any (·.front == '`') then body.map fieldName else body
   -- Early indices need case names before staged field sources are available.
   if indexOnly then return {header := {header with content := .text (settings ++ body)}}
   let body ← if kind == "variant" then
       (variantBody header body defaultType codes).run' (initial ++ sites.reverse)
     else pure body
-  completeHeader header (settings ++ body ++ members.derives ++ traits)
+  let derives := members.derives ++ traits
+  completeHeader header (settings ++ if derives.isEmpty then body else body ++ derives)
 
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaults : Frame.PlaceTypes)
     (codes : Frame.Codes := {}) (indexOnly := false) (route? : Option TypeLookup := none)
