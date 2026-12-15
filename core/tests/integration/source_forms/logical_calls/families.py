@@ -541,6 +541,34 @@ pub fn caller(n:word):word
         self.assertEqual(observe(fn, 7), (17,))
         self.check_framed("sourceEvaluation")
 
+    def test_workers_construct_and_select_captured_aggregates(self):
+        fn = self.export("""record Cell value:word derive copy forget
+variant Choice = Empty | Full value:word derive copy forget
+pub fn caller(n:word):word
+  point := Cell(1)
+  let choice:Choice
+  choice = Empty()
+  make := fn(v:word):word
+    next := v +% 1
+    item := v
+    pack point item
+    if next == 9 then fail
+    inject choice Full next
+    return 0
+  ignored := make(n)? or return point.value
+  lo := 0
+  hi := 0
+  split := fn():word
+    unpack point lo
+    if try case(choice,Full,hi) return 0
+    clear(choice)
+    fail
+  ignored = split()?
+  return lo +% hi
+""", [WORD], outputs=1)
+        self.assertEqual([observe(fn, n)[0] for n in (7, 8)], [15, 8])
+        self.check_framed("sourceEvaluation")
+
     def test_spliced_worker_writes_captured_storage(self):
         fn = self.export("""fragment Insert(place mark, mode:word)
   app := fn(data:word):word

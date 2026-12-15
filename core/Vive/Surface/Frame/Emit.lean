@@ -91,8 +91,9 @@ def CallMode.updates (op dst : String) (args : List String) : List (String × Ca
   if !Source.StorageOp.isVerb op then [] else
   match op, args with
   | "eq", _ | "lt", _ | "le", _ | "bool-eq", _ | "str-eq", _ | "value.eq", _ | "slots.has", _ => []
-  | "case", _ | "unpack", _ => [] -- these readers handle the selected payload
-  | "pack", fields | "inject", _ :: fields => fields.map (·,.take)
+  | "unpack", fields | "case", _ :: fields =>
+    (fields.takeWhile Source.Call.argument).map (·,.edit)
+  | "pack", fields | "inject", _ :: fields => (dst,.edit) :: fields.map (·,.take)
   | "slots.fill", ticket :: item :: _ => [(ticket,.take),(item,.take)]
   | "slots.cancel", ticket :: _ => [(ticket,.take)]
   | "drop", _ | "clear", _ | "release", _ | "slots.release_empty", _ | "buffer.release_empty", _ => [(dst,.take)]

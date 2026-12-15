@@ -8881,7 +8881,9 @@ A local function needs edit access to a captured place that a storage
 primitive writes. For example, `set(x,n)` edits `x` and
 `array.exchange(row,0,item)?` edits both `row` and `item`.
 `buffer.put(data, item)?` and `slots.put(data, index, item)?` require
-edit access to a captured `data`. The destination and any named offer
+edit access to a captured `data`. `pack` and `inject` edit their
+destination and take the named fields. `unpack` and a successful `case`
+write their payload destinations. The destination and any named offer
 retain their lexical bindings. Reading the length or testing occupancy
 requires only read access to the collection.
 
