@@ -81,9 +81,7 @@ theorem Bindings.homes_eq {w : Worker} (vars : Bindings w) : vars.homes = layout
   simp only [homes,layout,vars.property]
 
 def Bindings.read {w : Worker} (vars : Bindings w) (i : Nat) : Option {v // binding w i = some v} :=
-  match h : vars.val i with
-  | none => none
-  | some v => some ⟨v,vars.property ▸ h⟩
+  (vars.val i).attachWith _ fun _ hit => vars.property ▸ hit
 
 def Bindings.hasType (vars : Bindings w) (i : Nat) (ty : CType) : Decidable (HasType w i ty) :=
   decidable_of_iff ((vars.val i).map Variable.ty = some ty) (by rw [vars.property])

@@ -26,15 +26,10 @@ def Divides (plan : ScalarC.Workers.Bounds proc) (pc : Nat) (ctx : Scope) (q r :
     Precision (plan.get.upper? pc) (small frag) a b ∧
     frag = workerBlock (check b) x z d e (C.label y) (C.label n) (small frag)
 
-private def lookup (m : Option α) : Option {x // m = some x} :=
-  match m with
-  | some x => some ⟨x,rfl⟩
-  | none => none
-
 def division (plan : ScalarC.Workers.Bounds proc) (pc : Nat) (ctx : Scope) (q r : Nat) (a b : Arg) (y n : Nat) (frag : Fragment) :
     Option (PLift (Divides plan pc ctx q r a b y n frag)) := do
-  let ⟨x,left⟩ ← lookup (ctx.words.arg a)
-  let ⟨z,right⟩ ← lookup (ctx.words.arg b)
+  let ⟨x,left⟩ ← (ctx.words.arg a).attach
+  let ⟨z,right⟩ ← (ctx.words.arg b).attach
   let ⟨d,quot⟩ ← divisionHome ctx q
   let ⟨e,rem⟩ ← divisionHome ctx r
   if h : Precision (plan.get.upper? pc) (small frag) a b ∧

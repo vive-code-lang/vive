@@ -38,9 +38,7 @@ structure Description (reg : Registry) (e : Emitter) (op : Op) where
   represented : Physical reg (e.layout.ctype ty) shape
 
 def describe (reg : Registry) (e : Emitter) (op : Op) : Option (Description reg e op) :=
-  match selected : neededType e op with
-  | none => none
-  | some ty =>
+  (neededType e op).pbind fun ty selected =>
     match h : ObjectShape.ofType e.graph.records ty with
     | .error _ => none
     | .ok s =>

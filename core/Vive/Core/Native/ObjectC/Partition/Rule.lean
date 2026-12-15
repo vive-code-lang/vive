@@ -43,31 +43,23 @@ inductive Rule (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) : Core.Op �
 private def aggregate (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) (y : Nat) :
     (op : Core.Op) → (stmt : Statement) → Option (PLift (Rule ctx p pc pins op y stmt))
   | .unpack i fields,.atom (.jump label) =>
-    match hit : phase p y with
-    | none => none
-    | some row =>
+    (phase p y).pbind fun row hit =>
       if ok : valid ctx row ∧ phase p pc = none ∧ row.owner = i ∧ row.slots = fields ∧ C.label y = label then
         some ⟨by obtain ⟨yes,no,rfl,rfl,rfl⟩ := ok; exact .unpack row yes no hit⟩
       else none
   | .pack i fields,.atom (.jump label) =>
-    match hit : phase p pc with
-    | none => none
-    | some row =>
+    (phase p pc).pbind fun row hit =>
       if ok : valid ctx row ∧ phase p y = none ∧ row.owner = i ∧ row.slots = fields ∧ C.label y = label then
         some ⟨by obtain ⟨yes,no,rfl,rfl,rfl⟩ := ok; exact .pack row yes hit no⟩
       else none
   | .scalar d (.copy src),.local_ (.copy i x w k label) =>
-    match hit : phase p pc with
-    | none => none
-    | some row =>
+    (phase p pc).pbind fun row hit =>
       if h : member ctx row src d x w k ∧ Locals.free pins (some d) ∧
           retains ctx p pc (.step (.scalar d (.copy src)) y y) ∧ d = i ∧ C.label y = label then
         some ⟨by obtain ⟨where_,free,next,rfl,rfl⟩ := h; exact .read row hit where_ free next⟩
       else none
   | .scalar field (.boolSet b),.local_ (.flagField owner off value next) =>
-    match hit : phase p pc with
-    | none => none
-    | some row =>
+    (phase p pc).pbind fun row hit =>
       if h : valid ctx row ∧ phase p y = some row ∧ row.owner ∉ pins ∧ maps row field off ∧
           row.owner = owner ∧ b = value ∧ C.label y = next then
         some ⟨by obtain ⟨ok,more,free,match_,rfl,rfl,rfl⟩ := h; exact .flag row ok hit more free match_⟩

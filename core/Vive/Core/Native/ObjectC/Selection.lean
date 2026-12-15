@@ -48,17 +48,11 @@ structure Certificate (e : Emitter) (op : Op) (yes no text : String) where
   agrees : expected (ScalarC.homes e) op yes no mode = some command
 
 def certify? (e : Emitter) (op : Op) (yes no text : String) : Option (Certificate e op yes no text) := do
-  if typed : Typing.Object (types e) op then
-    if format : Inspectable op then
-      match profile : context e op with
-      | none => none
-      | some ctx =>
-        match recovered : recover ctx text with
-        | none => none
-        | some cmd =>
-          let ⟨mode,agreement⟩ ← matchCommand? (ScalarC.homes e) op yes no cmd
-          return ⟨ctx,cmd,mode,typed,format,profile,recovered,agreement⟩
-    else none
+  if ok : Typing.Object (types e) op ∧ Inspectable op then
+    let ⟨ctx,profile⟩ ← (context e op).attach
+    let ⟨cmd,recovered⟩ ← (recover ctx text).attach
+    let ⟨mode,agreement⟩ ← matchCommand? (ScalarC.homes e) op yes no cmd
+    return ⟨ctx,cmd,mode,ok.1,ok.2,profile,recovered,agreement⟩
   else none
 
 def rendered (e : Emitter) (pc : Nat) (op : Op) (yes no : Nat) : Result String := do
