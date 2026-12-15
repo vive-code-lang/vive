@@ -8,6 +8,10 @@ open C.Objects.Machine (Block)
 open ScalarC.Workers (Write Rendered)
 open C.Scalar (Expr)
 
+/-- A 32-bit destination requires a bound at the successful successor. -/
+def Scope.wordResult (s : Scope) (plan : ScalarC.Workers.Bounds q) (next dst : Nat) :=
+  if s.cell half dst ∧ ScalarC.Workers.fits32 plan.get next (.reg dst) then s.home dst else s.address dst
+
 def Scope.comparison (s : Scope) (cmp : Cmp) (x y : Arg) : Option Expr := do
   return ScalarC.Workers.compare cmp (← s.words.arg x) (← s.words.arg y)
 
@@ -63,7 +67,7 @@ inductive Rule (q : CheckedProc) (pc : Nat) (s : Scope) : Instr → Block → Pr
   | plain (ok : plain s i b) : Rule q pc s i b
   | decided (plan : ScalarC.Workers.Bounds q) (edge : ScalarC.Workers.decided plan pc f x z y n = some target) :
       Rule q pc s (.step (.cmp f x z) y n) (.jump (C.label target))
-  | compute (w : Write op) (place : s.address w.dst = some p) (expr : Rendered q pc s.words s.words w.formula x) :
+  | compute {plan : ScalarC.Workers.Bounds q} (w : Write op) (place : s.wordResult plan y w.dst = some p) (expr : Rendered q pc s.mixedWords (s.mixedWords false) w.formula x) :
       Rule q pc s (.step op y n) (.assign p x (C.label y))
   | load (plan : GapPlan.Plan q) (bound : plan.proves (.indexed pc src arg 1)) (layout : byte s dst src arg y t) :
       Rule q pc s (.step (.byteLoad dst src arg .u8) y n) (.byte none t)
@@ -97,8 +101,8 @@ private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (
     return ⟨Rule.integer proof.down⟩
   | .step op y _,.assign target x label => do
     let w ← ScalarC.Workers.writes op
-    if eq : s.address w.dst = some target ∧ C.label y = label then
-      let formula ← ScalarC.Workers.checkTarget a.bounds pc s.words s.words w.formula x
+    if eq : s.wordResult a.bounds y w.dst = some target ∧ C.label y = label then
+      let formula ← ScalarC.Workers.checkTarget a.bounds pc s.mixedWords (s.mixedWords false) w.formula x
       return ⟨eq.2 ▸ Rule.compute w eq.1 formula.down⟩
     else none
   | .step (.byteLoad dst src arg .u8) y _,.byte none t =>

@@ -2006,6 +2006,16 @@ gives that destination on every visit. The [object worker proof](../../proofs/le
 rules out all incoming edges to the omitted refusal label. The packed
 write still checks that the sum fits in the field.
 
+The [`sum_halves` worker](../tests/integration/object_views/proofs.py)
+reads two bytes and refuses if either is missing. The second byte cannot
+reach 256, so the early return loses its assignment label. The [worker reader](../Vive/Core/Native/ObjectC/Group/Image.lean)
+checks that no incoming edge can reach it. Calls and faults keep their
+labels for callee lookup and unwinding. The worker halves the first
+byte in a 32-bit slot, then widens that result to add half of `n`.
+The [word expression proof](../../proofs/lean/ViveProofs/Renderer/Objects/Step.lean)
+checks the shift and conversion. It uses the bound at the next
+instruction to show that the intermediate result fits its C slot.
+
 Run the same command with `byte_windows` to check two writes through
 byte views. A nonempty subview receives 19 in its last byte. After
 releasing it, the worker writes 5 to the first byte of the whole view

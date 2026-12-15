@@ -10,20 +10,31 @@ open ScalarC.Workers (Formula Rendered)
 open C.Objects.Machine (Block)
 variable {ctx : Scope} {c : Cells} {s : Slots} {m : Memory}
 
-theorem compute (h : Match ctx base m s c) (trace : Reference.History p policy q init pc s)
-    (val : Words.Readable s f) (src : runOp policy s m (f.source d) = .ok out) (dst : ctx.address d = some target)
-    (chosen : Rendered q pc ctx.words ctx.words f term) :
+theorem compute {plan : ScalarC.Workers.Bounds q} (h : Match ctx base m s c) (trace : Reference.History p policy q init pc s)
+    (site : q.code[pc]? = some (.step (f.source d) yes no))
+    (val : Words.Readable s f) (src : runOp policy s m (f.source d) = .ok out) (dst : ctx.wordResult plan yes d = some target)
+    (chosen : Rendered q pc ctx.mixedWords (ctx.mixedWords false) f term) :
     Follows ctx base m c (writesSlot (f.source d)) out y n ((Block.assign target term y).eval ctx.vars c m.regions base) := by
   obtain ⟨num,value⟩ := Words.formula_reads_of val
-  have reads : Words.OperandValues ctx.words (C.Objects.Machine.lookup ctx.vars c) s f :=
-    fun _ _ _ _ arg read => h.arg read arg
+  have reads : Words.OperandValues ctx.mixedWords (C.Objects.Machine.lookup ctx.vars c) s f :=
+    fun _ _ _ _ arg read => h.wordArg read arg
   obtain ⟨ty,got⟩ := Words.Narrow.rendered_of (fun plan => plan.upper_on_visit trace.toRaw) reads
-    (fun _ pos _ _ place read => ⟨.u64,reads _ pos place read⟩) chosen value
+    (fun _ _ _ _ place read => (h.operand read place).imp fun _ v => v.1) chosen value
+  have raw := src
   rw [Words.formula_run value] at src
   cases src
   have index_ : writesSlot (f.source d) = some d := by cases f <;> rfl
   rw [index_]
-  exact assigned h dst got
+  unfold Scope.wordResult at dst
+  split at dst
+  · rename_i fits
+    have inside := h.width.symm ▸ Nat.lt_of_lt_of_le (Scope.bound dst) h.fits
+    have next := trace.toRaw.next (.op site raw)
+    have cap := Words.Narrow.below (plan.get.upper_on_visit next) fits.2 (readArg_set_word_self inside num)
+    obtain ⟨write_,keep⟩ := h.assign32 fits.1 dst cap
+    refine ⟨_,?_,keep,id,.set trivial⟩
+    simp [Block.eval,got,write_]
+  · exact assigned h dst got
 
 /-- A move clears the source in Reference. A copy retains it.
     The same C assignment represents both resulting slot maps. -/
@@ -73,6 +84,6 @@ theorem transfer (h : Match ctx base m s c) (trace : Reference.History p policy 
   | object ok format found => exact h.object ok format found src
   | compute w place expr =>
     obtain ⟨dst,form,rfl⟩ := w
-    exact compute h trace (Views.Group.formulaReadable typed here form site) src place expr
+    exact compute h trace site (Views.Group.formulaReadable typed here form site) src place expr
 
 end ViveProofs.Renderer.Objects

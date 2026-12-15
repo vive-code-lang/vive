@@ -8,10 +8,12 @@ from check import CORE, PACKED, SOURCE, VIVE
 
 
 def prove(source, name, *additional):
-    proof = json.loads(subprocess.check_output([VIVE, 'coverage', source, name]))
+    report = json.loads(subprocess.check_output([VIVE, 'coverage', source, name]))
+    proofs = report['exports'][0]['proofs']
     for claim in ('sourceFramed', *additional):
-        result = proof['exports'][0]['proofs'][claim]
+        result = proofs[claim]
         assert result['status'] == 'proved', (name, result)
+    return proofs
 
 
 def prove_indices(probe):
@@ -94,6 +96,9 @@ pub fn sum_pairs(rows:view<PackedRow>, i:word):word
   return total
 type Triples = bytes<u24le>
 pub fn count_triples(rows:view<u8[8]>, i:word):word => rows[i].Triples.len
+pub fn sum_halves(data:bytes, n:word):word
+  if data[1] >= 256 return 0
+  return (n >>% 1) + (data[0] >>% 1)
 pub fn twice(a b:word):word
   values:word[2] := [a,b]
   return values[1] +% values[1]
@@ -103,6 +108,8 @@ pub fn twice(a b:word):word
     prove(probe, 'copy_tag', 'renderedWorker', 'renderedExport')
     prove(probe, 'sum_pairs', 'renderedWorker', 'renderedExport')
     prove(probe, 'count_triples', 'renderedWorker', 'renderedExport')
+    halves = prove(probe, 'sum_halves', 'nativeWordDecisions', 'renderedWorker', 'renderedExport')
+    assert 'Vive.Compiler.Rendered.ObjectExports.readArtifact' in halves['renderedExport']['theorems']
     prove(probe, 'twice', 'renderedWorker', 'renderedExport')
 
 

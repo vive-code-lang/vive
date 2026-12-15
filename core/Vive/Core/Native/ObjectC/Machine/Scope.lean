@@ -152,7 +152,10 @@ def Scope.words (s : Scope) : Homes := ⟨s.address,fun _ => false⟩
 def Scope.mixedAddress (s : Scope) (i : Nat) :=
   if s.cell half i then s.home i else s.address i
 
-def Scope.mixedWords (s : Scope) : Homes := ⟨s.mixedAddress,fun i => decide (s.cell half i)⟩
+/-- A word operation consumes a widened slot or its original C value
+    when the expression itself performs the conversion. -/
+def Scope.mixedWords (s : Scope) (widen := true) : Homes :=
+  ⟨s.mixedAddress,fun i => widen && decide (s.cell half i)⟩
 
 def Scope.destination (s : Scope) (i : Nat) (layout : ByteLayout) :=
   if s.cell half i then

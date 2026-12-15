@@ -201,9 +201,10 @@ def Site (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) :
   ∃ ins stmt, f.proc.code[pc]? = some ins ∧ C.Objects.Group.lookup f.worker (C.label pc) = some stmt ∧
     Rule root all f pc ins stmt
 
-/-- When every incoming edge is excluded, native code can omit the label. -/
+/-- Callee lookup and fault unwinding need explicit sites. Every
+    other missing label requires proof that no edge can reach it. -/
 def omittable (ins : Instr) :=
-  ins matches .ret _ | .step (.endLoans ..) .. | .step (.scalar ..) ..
+  !(ins matches .fault | .step (.call ..) ..)
 
 def Landing (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) :=
   Site root all f pc ∨ f.proc.code[pc]?.any omittable ∧ ∃ plan : ViewC.Group.AccessPlan p root f.proc, excluded plan pc
