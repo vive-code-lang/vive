@@ -22,9 +22,6 @@ structure ExitTypes where
   defaults : PlaceTypes
   known : PlaceTable
 
-def ExitTypes.contains (types : ExitTypes) (n : String) :=
-  types.known.contains n || types.defaults.named.contains n
-
 def results (types : ExitTypes) : Parse (List Parameter) := do
   let stop := "!" :: headerEnd
   if ← Surface.accept ":" then
@@ -42,7 +39,7 @@ def failureFields (types : ExitTypes) (outputs : PlaceTable)
   let last := names.getLast?
   names.map fun n =>
     let declared := ty.isSome && last != some n &&
-      (types.contains n || outputs.contains n)
+      (types.known.contains n || outputs.contains n)
     (n,if declared then none else ty)
 
 def failureGroup (types : ExitTypes) (outputs : PlaceTable) : Parse (List FailurePlace) := do

@@ -1,0 +1,13 @@
+family Build worker
+  signature Read_{worker}() -> stamp:u16 ! stamp code bit:u8
+  fn worker:Read_{worker}
+    fail 300, 255 +% 1, 7
+instantiate Build first
+places code:u16
+instantiate Build second
+fn main():word
+  if try invoke first(x,y,z)
+    return 0
+  if try invoke second(a,b,c)
+    return 0
+  return word(x) +% word(y) +% word(z) +% word(a) +% word(b) +% word(c)

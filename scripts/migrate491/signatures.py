@@ -325,6 +325,9 @@ def _annotations(src, tokens, inferred, shared):
                 src.review(first.start, "write the selected fields and types explicitly in this signature")
                 continue
             roles = [(ty, mode) for _, ty, mode, _ in fields]
+            if written == "!":
+                # The last name already has a written annotation.
+                roles[-1] = ("", "")
         elif first.start in inferred:
             holes, (written, default) = inferred[first.start]
             roles = [("word" if hole else "", written) for hole in holes]
@@ -389,7 +392,7 @@ def _family_types(src, declarations):
 
     families = {head for f in src.files.values()
                 for _, (owner, (head, _)) in f.trace("family_use") if f.locate(owner) == str(src.path)}
-    slots = {t.start: (h, i) for h in declarations if h.kind == "fn" and not h.physical
+    slots = {t.start: (h, i) for h in declarations if h.kind in ("fn", "signature") and not h.physical
              and src.template_lines.get(h.tokens[0].line) in families
              for i, t in enumerate(h.tokens)}
     observations = defaultdict(set, sorted(src.column_types.items()))
@@ -404,8 +407,9 @@ def _family_types(src, declarations):
     for pos, (site, (used, _, _, roles)) in src.trace("shared_roles"):
         if not used and pos in slots:
             h, i = slots[pos]
-            labels[pos] = h.tokens[i:i + len(roles)]
-            for t, (_, ty, _, _) in zip(labels[pos], roles):
+            names = h.tokens[i:i + len(roles)]
+            labels[site, pos] = names, roles
+            for t, (_, ty, _, _) in zip(names, roles):
                 observations[t.start].add((*site, ty))
     selected = _instance_choices(src, observations, "T")
     for end in src.column_types.keys() & selected.keys():
@@ -536,7 +540,7 @@ def _bind_parameters(src, reads, bodies):
             src.replace(end, end, "<" + ",".join(sorted(names)) + ">")
 
 
-def _layouts(src, declarations, inferred, shared):
+def _layouts(src, declarations, inferred, shared, callers):
     """Name different layouts and put captured annotations beside their binder."""
     contracts = {h.tokens[0].line: h for h in declarations if h.kind == "signature"}
     roles = {line: [t.start for t in h.tokens if t.start in shared] for line, h in contracts.items()}
@@ -566,11 +570,6 @@ def _layouts(src, declarations, inferred, shared):
     if not conflicts and not binders and not published:
         return set()
 
-    # Expanded rows distinguish callers of the same authored template.
-    callers = defaultdict(set)
-    for pos, ((file, _), (row, mode, default, fields)) in src.trace("shared_roles"):
-        if row:
-            callers[(file, row), pos].add((mode, default, tuple(map(tuple, fields))))
     reads, targets = defaultdict(set), {}
     for pos, (caller, (file, name, site)) in src.trace("signature_read"):
         if site:
@@ -734,19 +733,34 @@ def rewrite(src):
     declarations = headers(src)
     widths, labels = _family_types(src, declarations)
     observed = defaultdict(lambda: (set(), set()))
+    callers = defaultdict(set)
     for pos, ((file, row), (caller, mode, default, roles)) in src.trace("shared_roles"):
         used = caller is not None
-        if not used and pos in widths:
+        # Reuse the declaration's type column when this caller selected
+        # the same roles in that expansion.
+        names, original = labels.get(((file, row), pos), ((), None))
+        if pos in widths and roles == original:
             fields = []
-            for label, (name, ty, access, opening) in zip(labels[pos], roles):
+            for label, (name, ty, access, opening) in zip(names, roles):
                 if name != label.text and src.origins[file][row - 1][4].get(label.text) == name:
                     name = label.text
                     src.replace(label.start, label.end, "{" + name + "}")
                 fields.append((name, widths.get(label.start, ty), access, opening))
             roles = fields
             used = True
-        observed[pos][used].add((mode, default, tuple(map(tuple, roles))))
-    annotated = widths.keys() | _layouts(src, declarations, groups, observed)
+        selection = mode, default, tuple(map(tuple, roles))
+        observed[pos][used].add(selection)
+        if caller is not None:
+            callers[(file, caller), pos].add(selection)
+    annotated = widths.keys() | _layouts(src, declarations, groups, observed, callers)
+    for pos, (declared, used) in observed.items():
+        selected = used or declared
+        # In a draft refusal, a named place default could override the
+        # group's trailing type. Keep that type as a separate annotation.
+        if any(mode == "!" and any(t and t != roles[-1][1] for _, t, _, _ in roles)
+               for mode, _, roles in selected):
+            observed[pos] = (), selected
+            annotated.add(pos)
     for h in declarations:
         inherited = widths.get(h.start)
         shared = observed if h.kind == "signature" or any(t.start in annotated for t in h.tokens) else {}

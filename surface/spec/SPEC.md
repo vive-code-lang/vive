@@ -1825,8 +1825,14 @@ destination gets the corresponding result type. A definition of
 Authorizing the foreign provider requires a grant for its declaring
 module. [HEVC bindings](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive)
 
-Refusal selects the places listed after `!`. A taken input named there
-remains at the supplied place. For a single result in the same slot,
+Refusal selects the places listed after `!`. In
+`-> stamp:u16 ! stamp code bit:u8`, `stamp` keeps its success type.
+The trailing `:u8` supplies the type of both fresh outputs, even if
+`places code:word` is in scope. To use that default, separate the
+groups as `! stamp code, bit:u8`.
+
+A taken input named on refusal remains at the supplied place. For a
+single result in the same slot,
 `return move msg` and `fail move msg` give the owner back without a
 physical move. For example, `fn process(take msg:Packet) -> msg ! msg`
 can edit `msg` and return it on either exit. The selected place must

@@ -33,6 +33,19 @@ pub fn caller(n:word):word
         assert observe(fn, 2)[0] == 23
         self.check_framed()
 
+    def test_grouped_refusal_keeps_the_success_place_and_fresh_types(self):
+        fn = self.export("""signature Read() -> stamp:u16 ! stamp code bit:u8
+places code:word
+fn attempt:Read
+  fail 300, 255 +% 1, 7
+pub fn caller():word
+  if try invoke attempt(x,y,z)
+    return 0
+  return word(x) +% word(y) +% word(z)
+""", [])
+        assert observe(fn)[0] == 307
+        self.check_framed()
+
     def test_borrowed_selector(self):
         fn = self.export("""fn suffix(text:bytes) -> view:bytes@text
   return text[1..]

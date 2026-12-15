@@ -148,6 +148,7 @@ OUTCOMES = {
     "sequence_reads": 114,
     "sha_stream": 0xba7816bf,
     "shared_exits": 42,
+    "refusal_types": 870,
     "shared_roles": 66050,
     "shared_variables": 6,
     "captured_roles": 262144,
