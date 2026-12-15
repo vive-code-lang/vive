@@ -25,6 +25,7 @@ abbrev localStep (vars : Vars) (base : Bases) (s : Slots) (m : Memory) (b : Loca
 
 def eval (vars : Vars) (base : Bases) (s : Slots) (m : Memory) : Group.Statement → Option Status
   | .atom block => block.eval vars s m base
+  | .product move y => (Group.product move s).map fun cells => .running ⟨y,cells,m⟩
   | .local_ block => (localStep vars base s m block).map .running
   | _ => none
 
@@ -51,7 +52,10 @@ theorem block {label : String} {w : Code} (seen : Group.lookup w label = some b)
     obtain ⟨s,ran,rfl⟩ := Option.map_eq_some'.mp go
     change b.eval _ _ [] _ _ = some s at ran
     simp [Group.perform,ran,Group.Next.visible]
-  | call | product | fault => contradiction
+  | product move y =>
+    obtain ⟨_,ran,rfl⟩ := Option.map_eq_some'.mp go
+    simp [Group.perform,ran,Group.Next.visible]
+  | call | fault => contradiction
 
 def run (u : TranslationUnit) (name : String) (base : Bases) (fuel : Nat) (s : Slots) (heap : Memory) : Status :=
   match Machine.parse u name with

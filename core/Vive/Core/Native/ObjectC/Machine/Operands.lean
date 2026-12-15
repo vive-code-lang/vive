@@ -86,12 +86,13 @@ theorem Store.length (st : Match ctx bases m slots c) (slot : readLength slots i
   generalize ctx.kind i = k at val valid
   obtain ⟨p,home,rfl⟩ := Option.map_eq_some'.mp expr.2
   cases val <;> try contradiction
-  case' external | «section» =>
-    rename_i len _
+  case' incoming e => cases e <;> try contradiction
+  case' incoming.range len | external len _ | «section» len _ =>
     unfold Subarray.size at len
     dsimp only at eq
     rw [←len] at eq
-  case' sectionEmpty nil =>
+  case' sectionEmpty | incoming.empty =>
+    rename_i nil
     unfold Subarray.size at nil
     dsimp only at eq
     rw [nil] at eq

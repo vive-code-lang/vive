@@ -712,7 +712,19 @@ successful borrow can serve the same purpose. The reader verifies that
 the earlier result still applies to this slice and index at the borrow.
 A checked subrange has its own count, including zero for the null
 descriptor of an empty interval. Returning a subrange to the caller
-requires separate evidence of its backing allocation and offset.
+requires evidence of its backing allocation and offset.
+
+Run `./vive coverage core/std/word_byte_window.vive word_byte_window_words`
+to see how the protected-input reader checks a returned interval. It
+follows the window's two declared word fields, the choice of leading
+byte count and the call to `vv_slice_open`. The worker returns the
+leading byte count, the interval of complete words and the remaining
+byte count. The input bytes must stay protected from writers. The
+worker proof covers the interval at its actual address. The same
+reader follows the input count when a worker splits a slice or returns
+an end element with the remaining interval. An empty returned interval
+uses a null descriptor. A public wrapper carrying the opaque window
+needs a separate argument proof.
 
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`

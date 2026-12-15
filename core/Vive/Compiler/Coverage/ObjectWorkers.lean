@@ -30,6 +30,11 @@ def ObjectProfile.assumptions (mode : ObjectProfile) (borrowed : List Nat) :=
     slices ++ ["The active range copy helper implements the checked runtime header. Nonempty views have non-null pointers, and storage and fill values have the modeled bytes"]
   else slices
 
+private def ordinaryMembers (rs : List Record) (q : CheckedProc) :=
+  !rs.isEmpty && q.decl.slots.any fun s => match s.ty with
+    | .named name _ => (rs.find? (·.name == name)).any (!·.reprC)
+    | _ => false
+
 private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mode : ObjectProfile) :=
   let members := c.link.image.all
   let borrowed := c.link.image.borrowed
@@ -67,10 +72,7 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
       ["ViveProofs.Renderer.Objects.Arrays.linkedDescriptor","Vive.Core.Native.ObjectC.Arrays.incomingWindow"])
     else []
   let sliceClaim := if slices then ["When the active header passes Vive.C.Objects.Arrays.Helper.checked, its vv_slice_open constructs the exact element interval. Empty slices have a null pointer. Each other slice still addresses the original allocation and represents every selected element, including through nested calls"] else []
-  let ordered := !l.graph.records.isEmpty && members.any fun f =>
-    f.proc.decl.slots.any fun s => match s.ty with
-      | .named name _ => (l.graph.records.find? (·.name == name)).any (!·.reprC)
-      | _ => false
+  let ordered := members.any fun f => ordinaryMembers l.graph.records f.proc
   let body := proved (methods ++ sliceProofs) (extra ++ sliceClaim ++ prefixes ++
     ["Each reached C worker parses from its named definition in the emitted translation unit. " ++
        (if ordered then "Ordinary structs match the declared sequence of uint64_t members. Member transfers use field names and assume no struct byte offsets"
@@ -180,16 +182,18 @@ private def plainWorker? (g : Checked) (l : Native.Lowering) (root : String)
   let cert ← (Rendered.ObjectWorkers.inspect g l root unit).toOption
   return workerReport cert .plain
 
-/-- Plain byte workers and immutable slice inputs can use the object
-    reader. A new slice result needs its own allocation and offset proof. -/
+/-- The protected-input reader follows returned intervals at their
+    actual addresses. Group workers reserve regions for incoming slices. -/
 def renderedDescriptorWorker? (g : Checked) (l : Native.Lowering) (root : String)
     (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
   let q ← g.findProc? root
-  let eligible := q.decl.args.any (·.ty.isByteView) ||
-    (hasSlice q && q.decl.args.all (fun s => s.live || !(s.ty matches .slice ..)))
-  guard (eligible && !(objectWork g q))
+  let bytes := q.decl.args.any (·.ty.isByteView)
+  guard ((bytes || hasSlice q) && !(objectWork g q))
   let code ← product.get.toOption
   guard (!C.Preprocessor.Projection.sensitive code.unit)
+  if q.decl.args.any (fun s => !s.live && (s.ty matches .slice ..)) then
+    if (Rendered.ObjectInputs.inspect g l root code.unit).isOk then return incomingReport false
+    guard bytes
   plainWorker? g l root code.unit
 
 def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
@@ -220,10 +224,13 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
       let cert ← t.inspect read
       return workerReport cert.baseline mode).toOption
     return report
-  if hasSlice q && (Rendered.ObjectInputs.inspect g l root emitted.unit).isOk then
-    return incomingReport false
+  let plain := Thunk.mk fun _ => plainWorker? g l root emitted.unit
+  if hasSlice q then
+    if ordinaryMembers g.records q then
+      if let some report := plain.get then return report
+    if (Rendered.ObjectInputs.inspect g l root emitted.unit).isOk then return incomingReport false
   if (Rendered.BufferFactories.inspect g root (l.toModule.symbol root) emitted.unit).isSome then
     return factoryReport false
-  plainWorker? g l root emitted.unit
+  plain.get
 
 end Vive.Compiler.Coverage

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Incoming.Transfer
 import Vive.Core.Native.ObjectC.Incoming.Image
+import Vive.Core.Native.ObjectC.Partition.Transfer
 import ViveProofs.Renderer.Objects.Progress
 import ViveProofs.Renderer.Objects.Locals.Progress
 
@@ -31,12 +32,11 @@ theorem dispatch (im : Image p root sym u) : Typed.Dispatch p root notes := by
   obtain ⟨_,_,at_⟩ := im.site site
   exact (notCall at_).elim
 
-private theorem localActive (im : Image p root sym u) (rule : Rule im.worker.registry im.scope op yes no b)
+private theorem localActive (im : Image p root sym u) (ready : Objects.Locals.Ordinary op)
     (typed : Core.Typing.WellTyped p root notes) (h : Typed.Active p root notes policy im.proc input pc slots)
     (ins : im.proc.code[pc]? = some (.step op y n)) :
     ∃ effect, runOp policy slots m op = .ok effect ∧
       Typed.Active p root notes policy im.proc input (if effect.ok then y else n) effect.slots := by
-  have ready : Objects.Locals.Ordinary op := by cases rule <;> exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
   obtain ⟨types,reads⟩ := Typed.local_operands typed h.position.reached ins
   have sig := (typed.atProc _ (List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ im.named))).1.1
   have st := h.physical.retire op
@@ -65,8 +65,16 @@ private theorem action (typed : Core.Typing.WellTyped p root notes)
     rw [label] at step
     have ⟨ready,edit⟩ := Ready.ordinary st ok here run change
     exact ⟨effect,src,run,step,⟨act,.op trace ins run,match_,ready⟩,edit⟩
+  | member check =>
+    cases check with
+    | project root bound dst _ _ =>
+      obtain ⟨effect,run,act⟩ := localActive (m := m) im (by exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩) typed here ins
+      obtain ⟨_,_,rfl,store,change,read⟩ := ObjectC.Partition.projected st.store root bound dst run
+      refine ⟨_,_,run,?_,⟨act,.op trace ins run,store,Ready.put st.ready (carries change) (by rw [dst]; trivial)⟩,.refl⟩
+      simp [C.Objects.Incoming.eval,read]
   | local_ rule =>
-    obtain ⟨effect,run,act⟩ := localActive (m := m) im rule typed here ins
+    have ready : Objects.Locals.Ordinary op := by cases rule <;> exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩
+    obtain ⟨effect,run,act⟩ := localActive (m := m) im ready typed here ins
     obtain ⟨src,mem,step,match_⟩ := ObjectC.Incoming.transfer st rule run
     rw [label] at step
     refine ⟨effect,src,run,?_,⟨act,.op trace ins run,by rw [mem]; exact match_⟩,mem.symm ▸ Confined.refl⟩

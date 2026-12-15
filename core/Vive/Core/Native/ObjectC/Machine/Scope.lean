@@ -169,7 +169,7 @@ def Scope.destination (s : Scope) (i : Nat) (layout : ByteLayout) :=
   else s.address i
 
 abbrev Scope.len (s : Scope) (a : Nat) (e : Expr) :=
-  (s.kind a matches .view .. | .external .. | .section ..) ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
+  (s.kind a matches .view .. | .external .. | .section .. | .incoming _ false) ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
 
 def Scope.word (s : Scope) : Arg → Prop
   | .lit _ => True

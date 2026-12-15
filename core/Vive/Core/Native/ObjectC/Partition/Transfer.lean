@@ -120,6 +120,29 @@ private theorem untouched {ids : List Nat} (root : ctx.kind i = .words ids.lengt
   ⟨Nat.ne_of_lt (Nat.lt_of_lt_of_le (Scope.named root) (inSuffix.mp h).1),
     fun hit => Nat.not_le.mpr (Scope.named (words j hit)) (inSuffix.mp h).1⟩
 
+/-- Read the same declared member and carrier in both frames. -/
+theorem projected (st : Match ctx base m s c) (root : ctx.kind i = .words n)
+    (bound : j < n) (dst : ctx.kind d = .number Machine.wide)
+    (ran : runOp policy s m (.scalar d (.project i ⟨false,[j]⟩)) = .ok out) :
+    ∃ v vals, out = ⟨true,s.set! d (some v),m⟩ ∧ Match ctx base m out.slots vals ∧
+      Machine.Change c (some d) none vals ∧ C.Objects.Group.product ⟨false,i,[d],j⟩ c = some vals := by
+  obtain ⟨_,val,_⟩ := Result.bind_ok ran
+  obtain ⟨_,read,_⟩ := Result.bind_ok val
+  obtain ⟨_,base_,_⟩ := Result.bind_ok read
+  obtain ⟨_,live,_⟩ := Result.bind_ok base_
+  obtain ⟨_,hit,form⟩ := st.live (Scope.named root) live
+  rw [root] at form
+  cases form with
+  | @words vs ds _ fields len =>
+    have room : j < ds.length := by omega
+    obtain ⟨v,b,tail,got,at_,carrier⟩ := lookup fields room
+    have success : runOp policy s m (.scalar d (.project i ⟨false,[j]⟩)) = .ok ⟨true,s.set! d (some v),m⟩ := by
+      simp [runOp,scalarResult,readPlace,readRoot,live,readFields,got,bind,Except.bind,pure,Except.pure]
+    cases Except.ok.inj (success.symm.trans ran)
+    refine ⟨v,c.set! d (some (.number b)),rfl,st.updated (Scope.named dst) (dst.symm ▸ .number carrier (Machine.wide_word b)),
+      .set trivial,?_⟩
+    simp [C.Objects.Group.product,hit,guard,show j+1 ≤ ds.length from room,at_]
+
 theorem transfer (rule : Rule ctx plan pc pins op y stmt) (st : Match ctx base m s c) (held : Ready ctx (phase plan pc) s c)
     (frozen : Frozen passed need ctx c outer pins) (ran : runOp policy s m op = .ok out) :
     out.ok = true ∧ out.mem = m ∧ ∃ vals, Match ctx base m out.slots vals ∧ Ready ctx (phase plan y) out.slots vals ∧
@@ -132,24 +155,10 @@ theorem transfer (rule : Rule ctx plan pc pins op y stmt) (st : Match ctx base m
     obtain ⟨v,src,read⟩ := Result.bind_ok live
     cases v <;> cases read
     simpa [runOp,scalarResult,src,bind,Except.bind,pure,Except.pure] using step
-  | @project i _ j d _ root bound dst free next =>
-    obtain ⟨_,val,_⟩ := Result.bind_ok ran
-    obtain ⟨_,read,_⟩ := Result.bind_ok val
-    obtain ⟨_,base_,_⟩ := Result.bind_ok read
-    obtain ⟨_,live,_⟩ := Result.bind_ok base_
-    obtain ⟨_,hit,form⟩ := st.live (Scope.named root) live
-    rw [root] at form
-    cases form with
-    | @words vs ds _ fields len =>
-      have room : j < ds.length := by omega
-      obtain ⟨v,b,tail,got,at_,carrier⟩ := lookup fields room
-      have success : runOp policy s m (.scalar d (.project i ⟨false,[j]⟩)) = .ok ⟨true,s.set! d (some v),m⟩ := by
-        simp [runOp,scalarResult,readPlace,readRoot,live,readFields,got,bind,Except.bind,pure,Except.pure]
-      cases Except.ok.inj (success.symm.trans ran)
-      have change : Machine.Change c (some d) none (c.set! d (some (.number b))) := .set trivial
-      refine ⟨rfl,rfl,_,st.updated (Scope.named dst) (dst.symm ▸ .number carrier (Machine.wide_word b)),
-        carry held next ran change,frozen.update change free (fun _ h => h) (Locals.silent rfl),?_⟩
-      simp [perform,C.Objects.Group.product,hit,guard,show j+1 ≤ ds.length from room,at_]
+  | project root bound dst free next =>
+    obtain ⟨_,_,rfl,store,change,read⟩ := projected st root bound dst ran
+    exact ⟨rfl,rfl,_,store,carry held next ran change,frozen.update change free (fun _ h => h) (Locals.silent rfl),
+      by simp [perform,read]⟩
   | @store _ i ids ok =>
     obtain ⟨root,words,free,before,after_⟩ := ok
     obtain ⟨vs,read,done⟩ := Result.bind_ok ran

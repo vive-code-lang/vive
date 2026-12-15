@@ -30,7 +30,13 @@ pub fn mid(xs:word[], start n i:word) -> v:word
   part := xs[start,n]
   guard i < part.len
   return part[i]
+pub fn split_last(xs:word[]) -> item:&word, rest:word[]
+  n := xs.len
+  guard n != 0
+  k := n -% 1
+  return &xs[k], xs[..k]
 """)
+    prove(probe, 'split_last', 'renderedWorker')
     for name in ('repeat', 'mid'):
         prove(probe, name, 'renderedWorker', 'renderedExport')
     probe.write_text("""pub fn both(i x n m:word):word
@@ -184,7 +190,7 @@ if __name__ == '__main__':
     prove(SOURCE, 'replace_reading', 'renderedWorker', 'renderedExport')
     for name in ('bits_le_append', 'bits_le_finish'):
         prove(CORE / 'std/bit_packer.vive', name, 'renderedWorker')
-    for name in ('word_byte_window', 'word_byte_window_get'):
+    for name in ('word_byte_window', 'word_byte_window_get', 'word_byte_window_words'):
         prove(CORE / 'std/word_byte_window.vive', name, 'renderedWorker')
     prove(CORE / 'std/strided_range.vive', 'offset_progression', 'renderedWorker', 'renderedExport')
     conditions = CORE.parent / 'surface/tests/control-flow/direct-conditions/typed.vive'

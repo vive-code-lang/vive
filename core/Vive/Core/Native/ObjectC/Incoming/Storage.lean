@@ -41,7 +41,7 @@ inductive Physical (p : Addresses) (base : Bases) (m : Memory) (t : ObjectShape)
   | empty {xs : Subarray Value} (z : xs.size = 0) : Physical p base m t false (.slice xs.array xs.start xs.stop) .emptySlice
   | item (h : Item p base m d t v) : Physical p base m t true (.reference v) (.descriptor d)
 
-theorem Physical.basic (h : Physical p base m t ref_ v d) : External v d := by
+theorem Physical.basic (h : Physical p base m t ref_ v d) : External ref_ v d := by
   cases h with
   | range h => exact .range h.cells.length
   | blank z len => exact .range (by simp [z,len])

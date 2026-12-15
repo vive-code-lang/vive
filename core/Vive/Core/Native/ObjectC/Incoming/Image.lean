@@ -15,6 +15,8 @@ instance : Decidable (permits ctx p q ins) := by unfold permits; split <;> infer
 
 inductive At (p : Checked) (q : CheckedProc) (pc : Nat) (ctx : Machine.Scope) (reg : Registry) : Instr → Statement → Prop where
   | atom (match_ : Machine.Rule q pc ctx ins b) (valid : permits ctx p q ins) : At p q pc ctx reg ins (.atom b)
+  | member (valid : Partition.Rule ctx [] pc [] (.scalar d (.project i field)) y (.product move next)) :
+      At p q pc ctx reg (.step (.scalar d (.project i field)) y n) (.product move next)
   | local_ (valid : Rule reg ctx op (C.label y) (C.label n) b) : At p q pc ctx reg (.step op y n) (.local_ b)
 
 private def reader (p : Checked) (q : CheckedProc) (analysis : Machine.Analysis q) (pc : Nat)
@@ -24,6 +26,9 @@ private def reader (p : Checked) (q : CheckedProc) (analysis : Machine.Analysis 
       let known ← Machine.rule analysis pc ctx i b
       return ⟨.atom known.down h⟩
     none
+  | .step (.scalar d (.project i field)) y _,.product move next => do
+    let known ← Partition.check ctx [] pc [] y (.scalar d (.project i field)) (.product move next)
+    return ⟨.member known.down⟩
   | .step op y n,.local_ block => do
     let known ← localRule reg ctx (C.label y) (C.label n) op block
     return ⟨.local_ known.down⟩
@@ -48,7 +53,7 @@ structure Image (p : Checked) (root symbol : String) (u : C.TranslationUnit) whe
   worker : Code
   parsed : C.Objects.Machine.parse u symbol = some worker
   entry : Machine.layout proc worker
-  types : Machine.Declared p.records proc worker
+  types : Machine.Declared p.records proc worker (C.Mapped.Body.products u.declarations)
   records : Group.represented p.records
   code : ∀ pc ∈ List.range proc.code.size, Site p proc worker pc
 
@@ -64,7 +69,7 @@ def inspect (p : Checked) (root sym : String) (u : C.TranslationUnit) : Certific
   match named : p.findProc? root, parsed : C.Objects.Machine.parse u sym with
   | some q,some w =>
     if h : Machine.layout q w ∧ Group.represented p.records then
-      let types ← Machine.types p.records q w
+      let types ← Machine.types p.records q w (.mk fun _ => C.Mapped.Body.products u.declarations)
       let code ← Certification.all (check p q {} w _ rfl) (List.range q.code.size)
       return ⟨q,named,w,parsed,h.1,types.down,h.2,code.down⟩
     throw ⟨root,none,"invalid incoming worker signature or records"⟩
