@@ -498,7 +498,11 @@ Arguments evaluate from left to right. In
 last inputs see the clock before and after the edit. This also applies
 if you name its type with `type Tick = word`, pass it through a generic
 procedure, or change a slice boundary in a later argument. A record
-passed by `val` also keeps its earlier field values.
+passed by `val` also keeps its earlier field values. For example, in
+`combine(p, row.u16be[offset +% reset(edit p, edit row)?])?`, a `val value:Item`
+parameter gets the original `p`. The packed read uses the original fixed
+array. The caller keeps the changes from
+`reset`, even when the [index has many terms](../core/tests/integration/source_forms/logical_calls/declarations.py).
 In `tick(clock, edit clock)?` the first input keeps the scalar value
 while the worker edits its place. A lexical worker that captures and
 edits `clock` can receive its current value with `tick(clock)?`.

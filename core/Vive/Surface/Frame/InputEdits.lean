@@ -16,21 +16,28 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
   unless arity == 1 do return false
   return (← shapes.numericConstructor? types bound name).isSome
 
-@[specialize] private def writes {m} [Monad m] (builtin : Token → Nat → m Bool) : Expr → m Bool
-  | .call t args => do
-    unless t.role matches .integer _ do
-      unless ← builtin t args.size do return true
-    for arg in args do
-      if ← writes builtin arg then return true
-    return false
-  | .unary op e => if op.text == "move" then pure true else writes builtin e
-  | .propagate _ e | .field e _ => writes builtin e
-  | .index a _ b => writes builtin a <||> writes builtin b
+/-- Visit calls and moves in operand order. A call under an index
+    can be a byte selector. Infix prefixes use the expression stack. -/
+@[specialize] private def effects {m} [Monad m] (call : Bool → Token → Array Expr → m Unit)
+    (move : Expr → m Unit) (e : Expr) (indexed := false) : m Unit := do
+  match e with
+  | .call t args =>
+    call indexed t args
+    for arg in args do effects call move arg
+  | .unary op a =>
+    if op.text == "move" then move a
+    effects call move a
+  | .propagate _ a | .field a _ => effects call move a
+  | .index a _ b => effects call move a true *> effects call move b
   | .binary op a b =>
-    Expr.foldInfix (fun _ => true) op a b (fun arg _ => writes builtin arg)
-      fun _ _ _ left right => if left then pure true else right
-  | .window a _ b c => writes builtin a <||> writes builtin b <||> writes builtin c
-  | _ => pure false
+    Expr.foldInfix (fun _ => true) op a b (fun arg _ => effects call move arg) fun _ _ _ _ right => right
+  | .window a _ b c => effects call move a *> effects call move b *> effects call move c
+  | _ => pure ()
+
+@[specialize] private def writes {m} [Monad m] (builtin : Token → Nat → m Bool) (e : Expr) : m Bool := do
+  let call (_ : Bool) (t : Token) (args : Array Expr) : OptionT m Unit := do
+    unless t.role matches .integer _ do guard (← liftM (builtin t args.size))
+  return (← (effects call (fun _ => failure) e).run).isNone
 
 /-- Loan decisions keep every call, even a numeric conversion. -/
 def mayEdit (e : Expr) := Id.run (writes (fun _ _ => pure false) e)
@@ -135,22 +142,12 @@ def unresolved (shapes : RecordShapes) (types : TypeNames) (t : Token) (args : A
 abbrev Application (m : Type → Type u) := (indexed : Bool) → Token → Array Expr → m (List (Option String))
 
 private def visit {m} [Monad m] (path : String → String) (call : Application m)
-    (index : Nat) (edits : InputEdits) (e : Expr) (indexed := false) : m InputEdits := do
-  match e with
-  | .call t args =>
-    let mut out := (← call indexed t args).foldl (fun acc n => acc.insert n index) edits
-    for arg in args.attach do out ← visit path call index out arg.val
-    return out
-  | .unary t a =>
-    let out := if t.text == "move" then edits.insert (place? path a) index else edits
-    visit path call index out a
-  | .propagate _ a | .field a _ => visit path call index edits a
-  | .index a _ b => visit path call index (← visit path call index edits a true) b
-  | .binary _ a b => visit path call index (← visit path call index edits a) b
-  | .window a _ b c => visit path call index (← visit path call index (← visit path call index edits a) b) c
-  | _ => pure edits
-termination_by sizeOf e
-decreasing_by all_goals first | (have := Array.sizeOf_lt_of_mem arg.property; simp_wf; omega) | (simp_wf; omega)
+    (index : Nat) (edits : InputEdits) (e : Expr) : m InputEdits := do
+  let invoke (indexed : Bool) (t : Token) (args : Array Expr) : StateT InputEdits m Unit := do
+    let targets ← liftM (call indexed t args)
+    modify fun acc => targets.foldl (fun out n => out.insert n index) acc
+  let move := fun arg => modify (fun xs : InputEdits => xs.insert (place? path arg) index)
+  return (← (effects invoke move e).run edits).2
 
 /-- The selected storage starts at the last named place before indexing.
     Applying a lexical alias may itself introduce subscripts. -/

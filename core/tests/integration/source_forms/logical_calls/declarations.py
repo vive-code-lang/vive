@@ -129,6 +129,23 @@ fn relay(x y:u8[]) => tail<u8>(x, y)?
         self.source.write_text(f"signature Tail item:word\npub fn caller({' '.join(names)}:word, ..tail:Tail):word => tail.item\n")
         assert [p["name"] for p in self.signature("caller")["parameters"]] == [*names, "tail.item"]
 
+    def test_long_index_edit_keeps_the_earlier_value(self):
+        index = "0 +% " * 65536 + "reset(edit p, edit row)?"
+        self.source.write_text(f"""record Item n:word derive copy forget
+fn reset(edit p:Item, edit row:u8[2]):word
+  p.n = 1
+  row[0] = 22
+  return 0
+fn combine(val value:Item, n:word):word => value.n +% n
+pub fn caller():word
+  p := Item(7)
+  row:u8[2] := [7 8]
+  n := combine(p, row.u16be[{index}])?
+  return n +% p.n +% word(row[0])
+""")
+        result = subprocess.check_output([VIVE, "run", self.source, "caller", "--fuel", "131072"])
+        assert json.loads(result) == {"status": "ok", "result": 7 + 0x0708 + 1 + 22}
+
     def test_long_infix_operands(self):
         condition = "n == 0 || " * 65536 + "1 / n == 0"
         self.source.write_text(f"pub fn caller(n:word):word\n  guard {condition}\n  return 7\n")
