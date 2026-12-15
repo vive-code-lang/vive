@@ -59,15 +59,17 @@ private def observed (left right : UInt64) (replace recur : Option UInt64 := non
   return facts.valueAt 1 (.reg 0) == .lit 7
 
 -- Tentative constants at each loop exit must settle before they exhaust
--- propagation in later loops. The independent tag survives every backedge.
-#guard Id.run do
+-- propagation in later loops, whether the body precedes or follows its test.
+#guard [false,true].all fun before => Id.run do
   let names := ["i","n","sum","tag"]
   let mut code : Array Instr := #[.step (.set 2 (.lit 17)) 1 1]
   for _ in [:96] do
     let h := code.size
-    code := code ++ #[.step (.cmp .eq (.reg 0) (.reg 1)) (h+4) (h+1),
+    let test : Instr := .step (.cmp .eq (.reg 0) (.reg 1)) (h+4) (h+1)
+    code := code ++ #[if before then .jump (h+3) else test,
       .step (.bin .add 2 (.reg 2) (.reg 0)) (h+2) (h+2),
-      .step (.bin .add 0 (.reg 0) (.lit 1)) (h+3) (h+3), .jump h]
+      .step (.bin .add 0 (.reg 0) (.lit 1)) (h+3) (h+3),
+      if before then test else .jump h]
   let p := CheckedProc.ofCode {(default : Proc) with args := names.map (word ·), yes := names}
     (code.push (.ret true))
   let seed := ({} : SSA.Environment).insert (.input 3) 42

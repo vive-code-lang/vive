@@ -198,9 +198,12 @@ through the same immutable input, even when the temporary holding the first
 read is overwritten. [Constant propagation](../Vive/Core/Optimize/Constants.lean)
 identifies a field by its owner’s SSA value and projection path. It keeps
 only facts common to every incoming edge. At an unresolved equality
-test with a backward edge, it favors the arm starting nearest before
-that edge. This can settle loop-carried values before later loops
-inherit them. The [solver](../Vive/Analysis/Flow/Solver.lean) checks
+join, it looks for an incoming value defined on the refusal arm.
+If that arm precedes the test, the definition must be in its first
+block. Otherwise it uses the nearest arm starting at or before
+the definition. Visiting the refusal arm first in these cases can
+settle loop-carried values before later loops inherit them.
+The [solver](../Vive/Analysis/Flow/Solver.lean) checks
 the resulting table against every reachable edge. The
 [translation validator](../Vive/Compiler/Optimization/FieldWords.lean) checks
 each replacement using the original frame and drops a fact when the owner
