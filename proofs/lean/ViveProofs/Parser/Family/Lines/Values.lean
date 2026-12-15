@@ -100,7 +100,7 @@ private theorem qualified (q : Qualified root bare stem s v t) (place : Single r
     have clean := selections path head h
     unfold Frame.Family.placePath
     split
-    · rename_i key role
+    · rename_i key _formal role
       split
       · exact clean
       · have root_ : Single key := by simpa [Token.placeKey,role] using place
