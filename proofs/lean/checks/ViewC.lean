@@ -543,6 +543,36 @@ run_cmd
     throwError "accepted a count with a different guarded limit"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "variant Reply = Missing | Found present:bool derive copy forget
+fn read_flag(view data:bytes, val active:bool):Reply
+  if data.len == 0 return Reply.Missing()
+  return Reply.Found(active)
+fn get_flag(val cell:Reply):bool
+  if cell.tag == Reply::Missing return false
+  match cell
+    Missing =>
+      return false
+    Found(v) =>
+      return v
+pub fn decide(view data:bytes, val enabled:bool):bool
+  cell := read_flag(data, enabled)?
+  return get_flag(cell)?")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "decide")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "decide" src)
+  let u := a.product.unit
+  for n in [0,1] do
+    for b in [0,1] do
+      let h : ABI.Caller := ⟨fun j => if j == 0 then 16 else 32,[.view ⟨some ⟨0,0⟩,n⟩,.word b],fun _ => some ⟨1,0⟩,false⟩
+      let .returned (.flag true) out := ABI.call u.definitions a.header.wrapper .specified 100 h
+        #[ByteArray.mk #[19],ByteArray.mk (Array.replicate 8 193)] | throwError "missing variant reply"
+      let active := if n == 0 then 0 else b.toUInt8
+      unless out[1]!.data == (Array.replicate 8 0).set! 0 active do throwError "wrong flag payload"
+  for (old,new) in [("= (*a1);","= false;"),("= (*a0);","= (*a0).f0;"),(".tag;",".f0;")] do
+    let definitions := u.definitions.map (·.replace old new)
+    if (Native.ViewC.Group.readGroup a.graph "decide" a.header.wrapper.target {u with definitions}).isOk then
+      throwError "accepted a changed variant transfer at {old}"
+
+run_cmd
   let src ← Vive.Compiler.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
   let (graph,_) ← IO.ofExcept (src.prepareRoots "read")
   let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "read" src (profile := some true))

@@ -3,6 +3,25 @@ import ViveProofs.Renderer.Views.Group.Transition
 import Vive.Core.Reference.Typing.Aggregate
 
 namespace ViveProofs.Renderer.Views
+open Vive C.Views in
+/-- Copying either C Boolean value agrees with assignment conversion. -/
+theorem copyBoolean (dst : flag? vars p = some i) (src : flag? vars q = some j)
+    (target : field? vars p = some i) (operand : field? vars q = some j)
+    (s : C.Views.Slots) (bound : i < s.size) (b : Bool)
+    (hit : s[j]? = some (some (.word (if b then 1 else 0)))) :
+    Compound.step vars s (.copy p q l) = (do
+      let x ← value (lookup vars s) (.load (.outer q))
+      return (l,← putWord vars s p x)) := by
+  have got : value (lookup vars s) (.load (.outer q)) = some (if b then 1 else 0) := by
+    have no := (flagSlot src).2
+    cases q with
+    | field => simp [flag?] at src
+    | name | deref =>
+      cases b <;> simp [value,C.Scalar.Expr.eval,lookup,no,src,readWord,hit,toWord] <;> rfl
+  have no := (flagSlot dst).2
+  cases b <;> cases size : word32 vars i <;>
+    simp [Compound.step,Compound.source,readField,Field.cell,operand,target,hit,got,putWord,no,dst,bound,guard,size,convert] <;> rfl
+
 open Vive.Core Reference Typing Typed
 open FrameOccupancy.Composition (family)
 variable {p : Checked} {q : CheckedProc} {notes : Typing.Notes}
@@ -64,6 +83,15 @@ private theorem observed (link : Holds m v u_) (valid : Compound.field shape)
   case aggregate xs => exact ⟨.fields xs,by simp [fieldValue],rfl⟩
   all_goals cases typed <;> cases valid
 
+private theorem read (st : Storage vars.length m s c homes) (known : ValuesAt p.records f.proc.decl s)
+    (slot : C.Views.field? vars a = some i) (valid : Compound.field (Compound.shapeAt f i))
+    (src : liveAt s i = .ok v) :
+    ∃ x, C.Views.readField c i = some x ∧ fieldValue x = v := by
+  obtain ⟨_,hit,held⟩ := st.has (Workers.live_cell src)
+    (Named.named _ (C.Views.named_index (Option.filter_eq_some.mp slot).1))
+  obtain ⟨x,rfl,rfl⟩ := observed held valid (known i v src)
+  exact ⟨x,by cases x <;> simp [C.Views.readField,C.Views.Field.cell,hit],rfl⟩
+
 private theorem gather {ids : List Nat} (st : Storage vars.length m s c homes)
     (known : ValuesAt p.records f.proc.decl s)
     (types : ∀ j ∈ ids, Compound.field (Compound.shapeAt f j))
@@ -78,11 +106,9 @@ private theorem gather {ids : List Nat} (st : Storage vars.length m s c homes)
     obtain ⟨rest,used,result⟩ := Result.bind_ok more
     cases Except.ok.inj result
     obtain ⟨a,slot⟩ := named i (.head _)
-    obtain ⟨_,hit,held⟩ := st.has (Workers.live_cell src)
-      (Named.named _ (C.Views.named_index (Option.filter_eq_some.mp slot).1))
-    obtain ⟨x,rfl,rfl⟩ := observed held (types i (.head _)) (known i v src)
+    obtain ⟨x,hit,rfl⟩ := read st known slot (types i (.head _)) src
     obtain ⟨xs,ok,rfl⟩ := ih (fun j h => types j (.tail _ h)) (fun j h => named j (.tail _ h)) used
-    exact ⟨x :: xs,by cases x <;> simp [List.mapM_cons,C.Views.readField,C.Views.Field.cell,hit,ok],rfl⟩
+    exact ⟨x :: xs,by simp [List.mapM_cons,hit,ok],rfl⟩
 
 private theorem built (st : Storage vars.length m s c homes) (known : ValuesAt p.records f.proc.decl s)
     (base : C.Views.aggregate? vars r.base = some i) (keys : C.Views.Compound.keys vars r = some ids)
@@ -181,14 +207,9 @@ private theorem size {xs : List C.Views.Field} (current : ValuesAt p.records f.p
     | product len _ => simpa [active,len] using where_.1.symm
 
 omit [Named homes vars] in
-private theorem take_ (st : Storage vars.length m s c homes) (known : ValuesAt p.records f.proc.decl s)
-    (base : C.Views.aggregate? vars r.base = some i) (keys : C.Views.Compound.keys vars r = some ids)
-    (next : r.next = C.label y) (get : r.pack = false)
-    (arm : Compound.payload (Compound.shapeAt f i) tag r.first ids.length) (small : tag < 256)
-    (test : (r.tag = some tag ∧ r.miss = some (C.label n)) ∨ (r.tag = none ∧ e.ok = true))
-    (ran : runOp policy s m (.caseOf i tag ids false) = .ok e) :
-    Matches vars homes c m (.move r true) y n e := by
-  obtain ⟨pair,read,eq⟩ := Result.bind_ok ran
+private theorem variant (st : Storage vars.length m s c homes) (read : variantAt s i false = .ok pair) :
+    ∃ x xs, liveAt s i = .ok (.record (.word x :: xs.map fieldValue)) ∧
+      c[i]? = some (some (.aggregate (.word x :: xs))) ∧ pair = (x.toNat,xs.map fieldValue) := by
   obtain ⟨v,found,rest⟩ := Result.bind_ok read
   cases v <;> try contradiction
   obtain ⟨xs,hit,rfl⟩ := stored st found
@@ -199,22 +220,34 @@ private theorem take_ (st : Storage vars.length m s c homes) (known : ValuesAt p
     case fields xs => contradiction
     rename_i x
     cases Except.ok.inj rest
-    by_cases accepted : x.toNat = tag
-    · have eqTag : x = tag.toUInt64 := by rw [←accepted]; simp
-      have len : ids.length = xs.length := size known found (accepted.symm ▸ arm)
-      simp only [accepted,bne_self_eq_false,Bool.false_eq_true,↓reduceIte] at eq
-      cases Except.ok.inj eq
-      obtain ⟨after,eff⟩ := spread (st.clear i) ids xs (placed keys)
-      refine ⟨_,?_,after,eff,rfl⟩
-      rcases test with ⟨test,_⟩ | ⟨test,_⟩ <;>
-        simp [C.Views.Compound.step,base,keys,get,hit,C.Views.Compound.take_,test,next,eqTag,len,guard]
-    · have diff : x ≠ tag.toUInt64 := by
-        intro eq_; apply accepted
-        rw [eq_,UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
-      simp [accepted] at eq
-      cases eq
-      obtain ⟨tag_,miss⟩ := test.resolve_right (by simp)
-      exact ⟨c,by simp [C.Views.Compound.step,base,keys,get,hit,C.Views.Compound.take_,tag_,miss,diff],st,.refl,rfl⟩
+    exact ⟨x,xs,found,hit,rfl⟩
+
+omit [Named homes vars] in
+private theorem take_ (st : Storage vars.length m s c homes) (known : ValuesAt p.records f.proc.decl s)
+    (base : C.Views.aggregate? vars r.base = some i) (keys : C.Views.Compound.keys vars r = some ids)
+    (next : r.next = C.label y) (get : r.pack = false)
+    (arm : Compound.payload (Compound.shapeAt f i) tag r.first ids.length) (small : tag < 256)
+    (test : (r.tag = some tag ∧ r.miss = some (C.label n)) ∨ (r.tag = none ∧ e.ok = true))
+    (ran : runOp policy s m (.caseOf i tag ids false) = .ok e) :
+    Matches vars homes c m (.move r true) y n e := by
+  obtain ⟨pair,read,eq⟩ := Result.bind_ok ran
+  obtain ⟨x,xs,found,hit,rfl⟩ := variant st read
+  by_cases accepted : x.toNat = tag
+  · have eqTag : x = tag.toUInt64 := by rw [←accepted]; simp
+    have len : ids.length = xs.length := size known found (accepted.symm ▸ arm)
+    simp only [accepted,bne_self_eq_false,Bool.false_eq_true,↓reduceIte] at eq
+    cases Except.ok.inj eq
+    obtain ⟨after,eff⟩ := spread (st.clear i) ids xs (placed keys)
+    refine ⟨_,?_,after,eff,rfl⟩
+    rcases test with ⟨test,_⟩ | ⟨test,_⟩ <;>
+      simp [C.Views.Compound.step,base,keys,get,hit,C.Views.Compound.take_,test,next,eqTag,len,guard]
+  · have diff : x ≠ tag.toUInt64 := by
+      intro eq_; apply accepted
+      rw [eq_,UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
+    simp [accepted] at eq
+    cases eq
+    obtain ⟨tag_,miss⟩ := test.resolve_right (by simp)
+    exact ⟨c,by simp [C.Views.Compound.step,base,keys,get,hit,C.Views.Compound.take_,tag_,miss,diff],st,.refl,rfl⟩
 
 private theorem agreement (st : Storage f.worker.vars.length m s c homes) [Named homes f.worker.vars]
     (known : ValuesAt p.records f.proc.decl s) (checked : Compound.test f pc y n op u)
@@ -235,6 +268,24 @@ private theorem agreement (st : Storage f.worker.vars.length m s c homes) [Named
     exact take_ st known base keys next get arm small (test.imp_right (fun t => ⟨t.1,fixed _ _ _ rfl t.2⟩)) ran
   · obtain ⟨⟨base,keys⟩,next,get,plain,rfl⟩ := checked
     exact project st base keys next get plain ran
+  · obtain ⟨dst,src,rfl,kind⟩ := checked
+    obtain ⟨_,copy,done⟩ := Result.bind_ok ran
+    obtain ⟨_,live,eq⟩ := Result.bind_ok copy
+    cases eq
+    cases done
+    obtain ⟨v,hit,rfl⟩ := read st known src kind live
+    exact ⟨_,by simp [C.Views.Compound.step,dst,C.Views.Compound.source,src,hit],
+      st.updated (index_bound (Option.filter_eq_some.mp dst).1) (paired v),assigned _ v,rfl⟩
+  · obtain ⟨dst,src,rfl,_⟩ := checked
+    obtain ⟨_,tag,done⟩ := Result.bind_ok ran
+    obtain ⟨_,live,eq⟩ := Result.bind_ok tag
+    obtain ⟨x,xs,_,hit,rfl⟩ := variant st live
+    cases eq
+    cases done
+    simp only [show x.toNat.toUInt64 = x from UInt64.ofNat_toNat]
+    refine ⟨_,?_,st.updated (index_bound (Option.filter_eq_some.mp dst).1) .word,assigned _ (.word x),rfl⟩
+    have plain (base) : C.Views.field? f.worker.vars (.field base "tag") = none := rfl
+    simp [C.Views.Compound.step,dst,C.Views.Compound.source,plain,src,hit,C.Views.Field.cell]
   · obtain ⟨base,rfl⟩ := checked
     exact drop st base ran
   · contradiction

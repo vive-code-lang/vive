@@ -8,6 +8,7 @@ open Scalar (Fields Place Tokens)
 
 inductive Compound where
   | move (fields : Fields) (variant : Bool)
+  | copy (dst src : Place) (target : String)
   | clean (helper : String) (arg : Place) (target : String)
   deriving Repr, DecidableEq
 
@@ -34,8 +35,9 @@ def readClean (ts : Tokens) : Option (Compound × Tokens) := do
   return (.clean name p dst,tail)
 
 def tagUse : Compound → Option Place
+  | .copy _ (.field p "tag") _ => some p
   | .move f _ => f.tag.map fun _ => f.base
-  | .clean .. => none
+  | _ => none
 
 def specialize (tags : List Place) : Compound → Compound
   | .move f _ => .move f (tags.contains f.base)
@@ -43,12 +45,13 @@ def specialize (tags : List Place) : Compound → Compound
 
 def targets : Compound → List String
   | .move f _ => f.next :: f.miss.toList
-  | .clean _ _ k => [k]
+  | .copy _ _ k | .clean _ _ k => [k]
 
 def keys (vars : Vars) (r : Fields) := r.args.mapM (field? vars)
 
 def writes (vars : Vars) : Compound → List Nat
   | .move r _ => if r.pack then (aggregate? vars r.base).toList else (keys vars r).getD []
+  | .copy dst .. => (field? vars dst).toList
   | .clean .. => []
 
 def scatter (s : Slots) (ids : List Nat) (values : List Field) :=
@@ -64,9 +67,22 @@ def take_ (r : Fields) (variant : Bool) (s : Slots) (ids : List Nat) (xs : List 
     guard (ids.length ≤ vs.length)
     return (r.next,scatter s ids vs)
 
+/-- Assignments between the same C type copy its active value.
+    A tag read selects only the discriminant of the named variant. -/
+def source (vars : Vars) (s : Slots) (p : Place) : Option Field := do
+  if let some i := field? vars p then return ← readField s i
+  let .field base "tag" := p | none
+  let i ← aggregate? vars base
+  let .aggregate (.word k :: _) ← s[i]?.join | none
+  return .word k
+
 /-- A variant stores the discriminant and only its active payload.
     The reader checks which C member starts that payload. -/
 def step (vars : Vars) (s : Slots) : Compound → Option (String × Slots)
+  | .copy dst src k => do
+    let i ← field? vars dst
+    let v ← source vars s src
+    return (k,s.set! i (some v.cell))
   | .clean _ _ k => some (k,s)
   | .move r variant => do
     let base ← aggregate? vars r.base
@@ -107,6 +123,14 @@ theorem room (position : index? vars p = some i) : i < vars.length := by
   | none => simp [namedAt,hit] at found
   | some _ => exact (List.getElem?_eq_some_iff.mp hit).1
 
+private theorem stored (mem : i ∈ ids) (slot : field? vars p = some i) (x : Field) :
+    Replaced vars ids s (s.set! i (some x.cell)) := by
+  obtain ⟨idx,full⟩ := Option.filter_eq_some.mp slot
+  refine .set mem (room idx) ?_
+  cases x with
+  | fields xs => exact .inl ⟨xs,rfl⟩
+  | word v => exact .inr ⟨v,rfl,by simpa using (Bool.and_eq_true_iff.mp full).1⟩
+
 theorem scattered (keys_ : ∀ i ∈ ids, ∃ p, field? vars p = some i) :
     Replaced vars ids s (scatter s ids xs) := by
   induction ids generalizing s xs with
@@ -116,12 +140,7 @@ theorem scattered (keys_ : ∀ i ∈ ids, ∃ p, field? vars p = some i) :
     | nil => exact .same
     | cons x xs =>
       obtain ⟨p,hit⟩ := keys_ i (.head _)
-      obtain ⟨idx,full⟩ := Option.filter_eq_some.mp hit
-      have first : Replaced vars (i::ids) s (s.set! i (some x.cell)) := by
-        refine .set (.head _) (room idx) ?_
-        cases x with
-        | fields xs => exact .inl ⟨xs,rfl⟩
-        | word v => exact .inr ⟨v,rfl,by simpa using (Bool.and_eq_true_iff.mp full).1⟩
+      have first := stored (s := s) (List.Mem.head ids) hit x
       change Replaced vars (i::ids) s (scatter (s.set! i (some x.cell)) ids xs)
       intro j
       rcases ih (s := s.set! i (some x.cell)) (xs := xs) (fun k hit => keys_ k (.tail _ hit)) j with eq | ⟨mem,rest⟩
@@ -131,6 +150,11 @@ theorem scattered (keys_ : ∀ i ∈ ids, ∃ p, field? vars p = some i) :
 theorem outcome (ran : step vars s u = some (l,t)) :
     l ∈ u.targets ∧ Replaced vars (writes vars u) s t := by
   cases u with
+  | copy =>
+    obtain ⟨i,dst,more⟩ := Option.bind_eq_some.mp ran
+    obtain ⟨v,_,eq⟩ := Option.bind_eq_some.mp more
+    cases eq
+    exact ⟨.head _,stored (by simp [writes,dst]) dst v⟩
   | clean => cases ran; exact ⟨by simp [targets],.same⟩
   | move r tag =>
     obtain ⟨i,base,more⟩ := Option.bind_eq_some.mp ran
@@ -156,12 +180,14 @@ theorem outcome (ran : step vars s u = some (l,t)) :
 
 def rename (label : String → String) : Compound → Compound
   | .move r variant => .move {r with next := label r.next, miss := r.miss.map label} variant
+  | .copy dst src k => .copy dst src (label k)
   | .clean f p next => .clean f p (label next)
 
 theorem renamed (label : String → String) (u : Compound) :
     step vars s (rename label u) = (step vars s u).map (fun x => (label x.1,x.2)) := by
   cases u with
   | clean => rfl
+  | copy => simp [rename,step,Option.map_bind,Function.comp_def]
   | move r tag =>
     cases r with
     | mk pack base first args arm miss next =>

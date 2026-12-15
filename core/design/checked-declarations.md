@@ -895,9 +895,14 @@ test, including any failing load that follows.
 
 Private byte workers can pass records and variants with unsigned
 64-bit integers, Booleans and nested records or variants. The reader
-checks C type declarations, field order, tag tests and any empty
-destructor. When a worker omits a tag test, the proof must establish
-the active arm from earlier steps. For example, the
+checks C type declarations, field order and any empty destructor.
+A direct assignment between objects of the same nominal type preserves
+the active payload. Reading `.tag` returns its discriminant. For
+both legal C Boolean values, [copying a flag](../../proofs/lean/ViveProofs/Renderer/Views/Group/Payloads.lean)
+agrees with assignment conversion. When a worker omits a tag test,
+the proof must establish the active arm from earlier steps. Lean readers
+of `Vive.C.Views.Compound` handle `.copy dst src next` for an object
+or a variant’s `.tag` field. For example, the
 [variable-length integer reader](../../surface/tests/algorithms/storage-uvarint/source.vive)
 returns the width and value of the `Found` arm. The public byte entry
 keeps its ordinary signature.

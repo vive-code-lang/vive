@@ -174,12 +174,18 @@ def transfer (enclosing : List String) : Tokens → Option (Block × Tokens)
     return (.jump (← enclosing.head?),skip rest)
   | ts => labeled ts
 
-/-- An assignment from a declared byte descriptor copies the complete
-    struct. Keep scalar expressions on the ordinary assignment path. -/
+/-- Resolve a bare assignment by the declared C types. A Boolean
+    or nominal object can only copy directly to the same type. -/
 def descriptor (vars : Vars) : Block → Block
+  | b@(.assign dst (.load (.outer src@(.field _ "tag"))) label) =>
+    if (word? vars dst).isSome then .compound (.copy dst src label) else b
   | b@(.assign dst (.load (.outer src)) label) =>
     match (index? vars src).bind (vars[·]?) with
     | some {mode := {kind := .bytes edit, ..}, ..} => .window ⟨dst,edit,src,none⟩ label label
+    | some v =>
+      if (v.mode.kind matches .flag | .aggregate) &&
+          ((index? vars dst).bind (vars[·]?)).any (fun w => w.mode.kind == v.mode.kind && w.alias == v.alias)
+      then .compound (.copy dst src label) else b
     | _ => b
   | b => b
 

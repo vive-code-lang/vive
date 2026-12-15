@@ -9,7 +9,7 @@ import Vive.C.Resources.Registry
     Each C type, field ordinal and empty destructor comes from the unit. -/
 namespace Vive.Core.Native.ViewC.Group.Compound
 open Reference FrameOccupancy FrameOccupancy.Composition
-open C.Views (Worker aggregate?)
+open C.Views (Worker aggregate? field?)
 variable {p : Checked} {texts : List String}
 
 private def members (names : List (Ty × String)) (ts : List Ty) : Option (List String) :=
@@ -87,6 +87,12 @@ def test (f : Member p texts) (pc y n : Nat) : Op → C.Views.Compound → Prop
       ((r.tag = some tag ∧ r.miss = some (C.label n)) ∨ (r.tag = none ∧ fixed f pc))
   | .scalar d (.project i ⟨false,[k]⟩),.move r false =>
     places f.worker r i [d] ∧ r.next = C.label y ∧ r.pack = false ∧ r.tag = none ∧ r.first = k
+  | .scalar d (.copy i),.copy dst src next =>
+    field? f.worker.vars dst = some d ∧ field? f.worker.vars src = some i ∧
+      next = C.label y ∧ field (shapeAt f i)
+  | .scalar d (.tag i false),.copy dst (.field src "tag") next =>
+    field? f.worker.vars dst = some d ∧ aggregate? f.worker.vars src = some i ∧
+      next = C.label y ∧ (shapeAt f i matches .choice _) ∧ C.Views.word? f.worker.vars dst = some d
   | .drop i,.clean _ arg next => aggregate? f.worker.vars arg = some i ∧ next = C.label y
   | _,_ => False
 
