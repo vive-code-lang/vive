@@ -770,6 +770,41 @@ def window_arguments(work, draft, vive):
     assert reply["status"] == "err" and reply["mutableBytes"] == [[101, 102, 30, 40]]
 
 
+def linked_sdk(work, draft, vive):
+    sdk = work / "reader"
+    sdk.mkdir(parents=True)
+    for layer in ("core", "surface"):
+        (sdk / layer).symlink_to(draft / layer, target_is_directory=True)
+
+    single = work / "single"
+    std = single / "core/std"
+    std.mkdir(parents=True)
+    (std.parent / ".lake").symlink_to(draft / "core/.lake", target_is_directory=True)
+    (std / "swap.vive").symlink_to(draft / "core/std/swap.vive")
+    swap = ("import std/swap.vive\npub fn main():word\n  left := 7\n  right := 9\n"
+            "  swap(edit left, edit right)?\n  return left * 10 + right\n")
+    order = (HERE / "slice_order.vive491").read_text()
+    client = work / "sort.vive"
+    for reader, text, expected in ((sdk, order, OUTCOMES["slice_order"]), (single, swap, 97)):
+        client.write_text(text)
+        _, edits = propose([client], reader, vive=vive)
+        assert set(edits) == {client}
+        client.write_text(edits[client])
+        assert run(vive, "run", client)["result"] == expected
+
+    app = work / "minima"
+    app.mkdir()
+    source, manifest = app / "lib.vive", app / "vive.toml"
+    source.write_text("module minima; import std.order; pub lesser(a b:word) -> word => order.min(a,b);\n")
+    manifest.write_text('[package]\nname="minima"\nversion="1"\n[dependencies]\nstd={modules=["std.order"]}\n'
+                        '[[module]]\nname="minima"\nsurface=["lib.vive"]\n')
+    _, edits = propose([app], sdk, vive=vive)
+    assert set(edits) == {source, manifest}
+    for path in (source, manifest):
+        path.write_text(edits[path])
+    assert run(vive, "run", app, "--entry", "minima.lesser", "--inputs", "7", "11")["result"] == 7
+
+
 def collection_owners(work, draft, vive):
     direct, bag = work / "direct", work / "bag"
     archived("surface/tests/collections/direct", direct, ("identities.surface.vive", "deque.surface.vive"))
@@ -1770,6 +1805,7 @@ def check(draft, vive):
         composed_owners(Path(tmp), draft, vive)
         stored_delivery(Path(tmp), draft, vive)
         window_arguments(Path(tmp), draft, vive)
+        linked_sdk(Path(tmp) / "linked_sdk", draft, vive)
         collection_owners(Path(tmp), draft, vive)
         bundled_values(Path(tmp), draft, vive)
         value_library(Path(tmp), draft, vive)

@@ -164,7 +164,7 @@ def scalar_sdk(src, module, calls):
     if module != "std.order" and not hasattr(src, "manifest"):
         worker, file = ("utf8_validate", "utf8") if module == "std.utf8" else ("byte_equal", "byte_order")
         owners = {Path(p) for p, names in src.bindings["exports"] if worker in names}
-        if owners != {src.draft / "core/std" / (file + ".vive")}:
+        if owners != {(src.sdk.core_std / (file + ".vive")).resolve()}:
             return False
     return True
 

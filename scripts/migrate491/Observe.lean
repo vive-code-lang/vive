@@ -212,6 +212,7 @@ private def shared (files : Source.Files) (checked : Core.Checked) (exports : Me
       return (worker,toJson name)
     return (file,Json.mkObj entries)
   Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)), ("moduleSymbols",Json.mkObj symbols),
+    ("redirects",toJson (files.aliases.filter fun (path,selected) => path != selected)),
     ("templates",toJson exports.templates), ("frameSlots",Json.mkObj exports.frameSlots),
     ("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
     ("callGraph",toJson (locations,edges)),
@@ -396,6 +397,7 @@ private def packageReport (r : SourceRequest) (input : LoadedSources) (checked :
   return (shared input.files checked exports).setObjVal! "files" (Json.mkObj reports)
 
 structure PackageInput extends Compiler.Package.SourceRequest where
+  bundled : Bool
   exports : List String
   deriving FromJson
 
@@ -432,7 +434,6 @@ private def nativeExports (selectors : List String) (checked : Core.Checked)
 
 /-- Each package receives exactly the closure selected by the draft manifest reader. -/
 def packages (requests : Array PackageInput) : IO Json := do
-  let sdk ← Surface.ModuleGraph.libraries
   let mut admitted : Std.HashMap String Compiler.Package.Admitted := {}
   let mut reports := #[]
   let mut catalogs : Std.HashMap String Json := {}
@@ -445,9 +446,8 @@ def packages (requests : Array PackageInput) : IO Json := do
     let r := {request with
       templateImports := some (deps.flatMap (·.sources.templates)),
       logicalImports := some logicalImports}
-    let bundled := [sdk.core,sdk.surface].any fun dir => r.directory.startsWith (dir.toString ++ "/")
     IO.eprintln ("VIVE491 " ++ (toJson ["package", r.directory, r.identity]).compress)
-    let input ← Compiler.Package.loadSources r units (if bundled then none else some {})
+    let input ← Compiler.Package.loadSources r units (if entry.bundled then none else some {})
     let result ← input.admit r units []
     admitted := admitted.insert r.identity result
     let label := fun (file : String) => r.identity ++ file.drop r.directory.length
@@ -464,7 +464,7 @@ def packages (requests : Array PackageInput) : IO Json := do
     let catalog := Json.mkObj [("members",toJson members), ("columns",toJson (fileColumns input.files)),
       ("exports",toJson exports.names), ("edges",toJson input.files.publicEdges.toList)]
     catalogs := catalogs.insert r.identity catalog
-    unless bundled do
+    unless entry.bundled do
       let checked ← IO.ofExcept <| Compiler.Package.link (result.product.image :: units)
       let dependencies := r.imports.map fun key => (key,catalogs[key]!)
       let report ← packageReport r input checked exports

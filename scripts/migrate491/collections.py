@@ -272,7 +272,7 @@ def result_imports(src, selected, types, public, exports):
         if local := src.stored_replacements.get(op):
             row = src.set_result(src, spec, True)
             selected[row["path"]].add(spec.worker + " as " + local)
-        for path in ("std." + spec.module, str(src.draft / "core/std" / (spec.module + ".vive"))):
+        for path in ("std." + spec.module, str((src.sdk.core_std / (spec.module + ".vive")).resolve())):
             names = {n: key for n in selected.get(path, ()) if (key := n.partition(" as ")[0]) in spec.retired}
             heads = {n: key for n, (_, head) in types.get(path, {}).items()
                      if (key := head.partition("<")[0]) in spec.retired}
@@ -310,7 +310,7 @@ def _hash_replacement(src, t, i):
         case _:
             return False
     provider = dict(src.bindings["origins"]).get("set_replace_result")
-    if provider != str(src.draft / "core/std/owned_hash_set.vive"):
+    if provider != str((src.sdk.core_std / "owned_hash_set.vive").resolve()):
         return False
     start = next((j for j in reversed(range(call)) if ts[j].text in ("proc", "end")), call)
     end = next((j for j in range(i, len(ts)) if ts[j].text == "end"), len(ts))

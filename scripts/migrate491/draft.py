@@ -12,6 +12,7 @@ from typing import NamedTuple
 from . import columns, products, scoped_codes, substitutions
 from .assignments import relocate, result_slot
 from .edits import Source
+from .project import SDK
 from .templates import NAME
 
 
@@ -300,9 +301,10 @@ class Draft(Source):
     def physical_receivers(self):
         return {i for i, kind in self.trace("calls") if kind == "receiver"}
 
-    def __init__(self, path: Path, draft: Path, report: dict):
+    def __init__(self, path: Path, sdk: SDK, report: dict):
         super().__init__(path, path.read_bytes().decode())
-        self.draft = draft
+        self.draft = sdk.root
+        self.sdk = sdk
         self.files = {self.path: self}
         self.braced = report["braced"]
         self.embedded = report["embedded"]
@@ -315,8 +317,9 @@ class Draft(Source):
                                   for symbol, name in report["moduleSymbols"].get(r["path"], {}).items()}
         self.labels = dict(report["labels"])
         self._paths = {}
-        self.value_modules = {label.removesuffix(".vive").replace("/", "."): "std." + Path(file).stem
-                              for label, file in self.labels.items() if Path(file).parent == draft / "surface/std"}
+        self.value_modules = {label.removesuffix(".vive").replace("/", "."): "std." + module.stem
+                              for label, file in self.labels.items()
+                              if (module := sdk.origin(Path(file))).parent == sdk.surface_std}
         self.bindings = report["bindings"] | {"exports": report["exports"], "reexports": report["reexports"]}
         self.separators = {self.offset(line, col): mode for line, (col, mode) in report["separators"]}
         self.column_scopes = report["columns"], self.bindings["columns"]
@@ -430,9 +433,10 @@ class Draft(Source):
     def bundled(self, file, layer="core"):
         """Name an SDK module only when the patch does not include its source."""
         path = Path(file)
-        library = self.draft / layer / "std"
-        if path not in self.files and path.is_relative_to(library):
-            return path.relative_to(library).as_posix()
+        library = self.sdk.core_std if layer == "core" else self.sdk.surface_std
+        origin = self.sdk.origin(path)
+        if path not in self.files and origin.is_relative_to(library):
+            return origin.relative_to(library).as_posix()
 
     def path_for(self, name):
         # SDK adapters can move a file and rebind its import labels.
@@ -815,8 +819,10 @@ def locate_site(site, locate):
 
 def load_file(path, draft, libraries=()):
     report, events = _run(draft, "observe491", path, *libraries)
+    sdk = SDK(draft)
+    sdk.record(report.pop("redirects"))
     views = report.pop("files")
-    files = {Path(p): Draft(Path(p), draft, report | view) for p, view in views.items()}
+    files = {Path(p): Draft(Path(p), sdk, report | view) for p, view in views.items()}
     src = files[path]
     src.files = files
     for kind, site, row in events:
@@ -902,7 +908,7 @@ def observe_files(paths, draft: Path, libraries=()):
         # The root has already resolved its closure. Revisiting an ancestor
         # from a provider must not replace that original selection.
         for p in map(Path, src.sources):
-            if p not in captured and not p.is_relative_to(draft):
+            if p not in captured and not src.sdk.includes(p):
                 captured.add(p)
                 if p in src.files and p not in sources:
                     sources[p] = src.files[p]

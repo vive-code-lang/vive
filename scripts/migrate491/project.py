@@ -8,6 +8,35 @@ import subprocess
 import sys
 
 
+class SDK:
+    """Physical paths of the libraries installed with the draft reader."""
+    def __init__(self, root):
+        self.root = root
+        self.core_std = (root / "core/std").resolve()
+        self.surface_std = (root / "surface/std").resolve()
+        self.packages = (root / "core/packages").resolve()
+        self.links = {}
+
+    def record(self, redirects):
+        """Recover the installed name of a linked module. Failed lookups
+        also occur in the reader's redirects, so require the actual file."""
+        roots = {self.root / "core/std": self.core_std, self.root / "surface/std": self.surface_std,
+                 self.core_std: self.core_std, self.surface_std: self.surface_std}
+        for requested, selected in redirects:
+            path, target = Path(requested), Path(selected)
+            for prefix, home in roots.items():
+                if path.is_relative_to(prefix) and path.resolve() == target:
+                    self.links[target] = home / path.relative_to(prefix)
+                    break
+
+    def origin(self, path):
+        return self.links.get(path, path)
+
+    def includes(self, path):
+        path = self.origin(path)
+        return any(path.is_relative_to(home) for home in (self.root, self.core_std, self.surface_std, self.packages))
+
+
 def plan(draft, root, features):
     # The two editions' Python modules have the same names. Keep their imports separate.
     args = [sys.executable, "-I", __file__, draft, root, *features]
@@ -37,13 +66,15 @@ def requests(draft, root, features):
     sys.path.insert(0, str(draft / "core"))
     from tools.packages.manifest import closure, resolve
 
+    sdk = SDK(draft)
     for package in resolve(root, features):
         if package.binary:
             raise ValueError(f"migrate {package.path} from source and repack it")
-        if not package.sdk:
+        bundled = sdk.includes(package.path.parent)
+        if not bundled:
             locate_sources(package, ("core", "surface"))
         deps = [p.identity for p in closure(package)]
-        yield dict(package.source_request(), imports=deps, manifest=str(package.path),
+        yield dict(package.source_request(), bundled=bundled, imports=deps, manifest=str(package.path),
                    name=package.name, version=package.version, direct=[p.identity for p in package.dependencies],
                    features=package.features, exports=list(package.exports))
 
@@ -74,8 +105,8 @@ def dependency_keys(package, packages):
 class Selections:
     """Make the used members of a draft dependency closure direct imports."""
 
-    def __init__(self, draft, package, routes, keys, native, selectors):
-        self.draft, self.directory = draft, package["directory"]
+    def __init__(self, sdk, package, routes, keys, native, selectors):
+        self.sdk, self.directory = sdk, package["directory"]
         self.package = package
         self.routes, self.keys = routes, keys
         self.relocated = set()
@@ -92,11 +123,11 @@ class Selections:
 
     def use(self, provider, module):
         root = Path(provider["directory"])
-        if root == self.draft / "core/std":
+        if root == self.sdk.core_std:
             self.modules.add(module.removeprefix("std."))
             return
         name = provider["name"]
-        if root == self.draft / "core/packages" / name:
+        if root == self.sdk.packages / name:
             edge = {"sdk": True}
         else:
             manifest = Path(provider["manifest"])
@@ -114,7 +145,7 @@ def _standard_module(file):
     return "std." + ".".join(file.with_suffix("").parts)
 
 
-def providers(catalogs, packages, draft, modules, keys, sources):
+def providers(catalogs, packages, sdk, modules, keys, sources):
     """Find each dependency declaration's source and public module routes."""
     from .imports import _visible
 
@@ -128,7 +159,7 @@ def providers(catalogs, packages, draft, modules, keys, sources):
         # A named unit owns its draft workers and catalogs even when an
         # optional root happens to re-export them. Only std selects modules
         # by file, so a standard re-export can choose the module to add.
-        if root == draft / "core/std":
+        if root == sdk.core_std:
             edges = dict(catalog["edges"])
             for file in package["sources"] + package["templates"]:
                 path = str(root / file)
@@ -140,7 +171,7 @@ def providers(catalogs, packages, draft, modules, keys, sources):
         # An indirectly loaded file contributes public types and catalogs as well as workers.
         for path, names in exports.items():
             names.update(getattr(sources.get(Path(path)), "package_members", {}).values())
-            if root == draft / "core/std":
+            if root == sdk.core_std:
                 module = _standard_module(Path(path).relative_to(root))
             else:
                 module = (keys[key] + "." + modules.get(Path(path), "")).rstrip(".")
@@ -266,7 +297,7 @@ def qualify_imports(src, report, packages, selection):
         identity, module = target
         package = selection.keys[identity]
         provider = packages[identity]
-        if Path(provider["directory"]) == src.draft / "surface/std":
+        if Path(provider["directory"]) == src.sdk.surface_std:
             src.value_modules[row["path"]["text"]] = module
             continue
         name = module if package == "std" else package + "." + module
@@ -449,7 +480,8 @@ def observe_project(path: Path, draft: Path, features=()):
     inputs = plan(draft, path.resolve(), features)
     packages = {r["identity"]: r for r in inputs}
     roots = {key: Path(pkg["directory"]) for key, pkg in packages.items()}
-    local = [r for r in inputs if not roots[r["identity"]].is_relative_to(draft)]
+    sdk = SDK(draft)
+    local = [r for r in inputs if not r["bundled"]]
     reports, events = _run(draft, "observe491", "--packages", request=json.dumps(inputs, ensure_ascii=False))
 
     def locate(label, home=None):
@@ -483,15 +515,16 @@ def observe_project(path: Path, draft: Path, features=()):
         keys = dependency_keys(package, packages)
         aliases = {name: issuer for key, name in keys.items()
                    if name != (issuer := key.partition("@")[0])}
-        routes = providers(catalogs, packages, draft, modules, keys, sources)
+        routes = providers(catalogs, packages, sdk, modules, keys, sources)
         native = [{n: locate(p) for n, p in group} for group in report.pop("nativeExports")]
-        manifests[manifest] = Selections(draft, package, routes, keys, native, report.pop("nativeSelectors"))
+        manifests[manifest] = Selections(sdk, package, routes, keys, native, report.pop("nativeSelectors"))
         units = {}
         for dep in package["imports"]:
             for unit in packages[dep]["logicalModules"]:
                 name = unit["name"]
                 units[name] = name if name.startswith("std.") else keys[dep] + "." + name
         units.update((u["name"], u["name"]) for u in package["logicalModules"])
+        sdk.record(report.pop("redirects"))
         files = report.pop("files")
         for _, decl in report["callGraph"][0]:
             decl[0] = locate(decl[0])
@@ -532,7 +565,7 @@ def observe_project(path: Path, draft: Path, features=()):
                 site = sig["declaration"]
                 site["file"] = locate(site["file"])
             file = Path(name)
-            src = sources[file] = Draft(file, draft, {**report, **info})
+            src = sources[file] = Draft(file, sdk, {**report, **info})
             src.manifest = manifest
             src.frame_issuers = {name: locate(owner) for name, owner in src.frame_issuers.items()}
             src.private_prefix = f"{package['identity']}/{file.relative_to(manifest.parent)}::"
@@ -574,8 +607,9 @@ def observe_project(path: Path, draft: Path, features=()):
     for name, site, payload in events:
         if name == "package":
             home = Path(site)
+            bundled = packages[payload]["bundled"]
             continue
-        if home.is_relative_to(draft):
+        if bundled:
             continue
         if name in ("fragment_use", "family_use"):
             scope = payload[0][1]

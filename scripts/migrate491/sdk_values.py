@@ -73,11 +73,11 @@ def attach(files, draft, directory, manifests):
         if all(imports.scalar_sdk(s, module, names) for s, _, _, names in clients):
             continue
         short = module.rpartition(".")[2]
-        path = draft / "surface/std" / (short + ".vive")
+        first = clients[0][0]
+        path = first.sdk.surface_std / (short + ".vive")
         src, events = load_file(path, draft, providers)
         src.collect(events, src.files)
         select(src, set().union(*(names for _, _, _, names in clients)))
-        first = clients[0][0]
         src.path = packages.adapter_path(files, manifests, first, directory, short + "_values")
         src.adapter = True
         if manifests:
@@ -92,5 +92,5 @@ def attach(files, draft, directory, manifests):
 
 def workers(src):
     for key in src.qualifiers:
-        file = Path(key).relative_to(src.draft / "core/std")
+        file = src.sdk.origin(Path(key)).relative_to(src.sdk.core_std)
         yield ".".join(file.with_suffix("").parts)

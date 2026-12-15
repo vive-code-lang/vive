@@ -213,12 +213,12 @@ def _expansions(files, signature, calls):
     sources = {src for uses in calls.values() for src, _, _ in uses}
     gaps = {(src, line) for src in sources for line, *_ in src.trace("template_ranges")}
     for path, uses in calls.items():
-        draft = next(iter(uses))[0].draft
-        before, _ = _run(draft, "surfaceCompiler", "signature", path)
+        caller = next(iter(uses))[0]
+        before, _ = _run(caller.draft, "surfaceCompiler", "signature", path)
         if "templates" not in before:  # The SDK file contains only assembly rows.
             continue
         old = {t["declaration"]["line"]: t for t in before["templates"] if t["scope"] == "local"}
-        new = {t["name"]: t for t in signature(path.relative_to(draft)).get("templates", ()) if t["public"]}
+        new = {t["name"]: t for t in signature("core/std/" + caller.bundled(path)).get("templates", ()) if t["public"]}
         for (src, call, line), rebound in uses.items():
             if line not in old:
                 continue  # Assembly rows have no fragment signature.
