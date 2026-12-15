@@ -690,7 +690,12 @@ def _caller_columns(files, owner, words, rows):
                 if key in env:
                     source, token = f.default_origin(key, omitted)
                     if source is None:
-                        parts[value].append((token.text, None))
+                        # A literal prefix such as L in L{tail} stands
+                        # on its own. Read a complete braced default.
+                        spelling = token.text
+                        if spelling == "{":
+                            spelling = NAME.match(rows[site][0].text, token.start)[0]
+                        parts[value].append((spelling, None))
                     else:
                         passed.add(env[source])
                 if first := term.partition("{")[0]:
@@ -786,8 +791,8 @@ def _name_tokens(src, row):
 
 
 def _selected_binders(src, fragment, row, labels, selected):
-    """A draft input could select a public static column in the body."""
-    if not fragment.instances:
+    """Record the binding scope and expose columns selected by a caller."""
+    if fragment is not None and not fragment.instances:
         return
     names = list(_name_tokens(src, row))
     if len(names) < 2:
@@ -796,7 +801,8 @@ def _selected_binders(src, fragment, row, labels, selected):
     def keyword(index, *values):
         # An input can itself name a column selected by the enclosing row.
         name = names[index][1]
-        return fragment.keyword(name, *values) or bool(selected) and all(
+        literal = fragment.keyword(name, *values) if fragment else name in values
+        return literal or bool(selected) and all(
             expand_name(expand_name(name, env)[1], env)[1] in values for env in selected)
 
     if not keyword(0, "static"):
@@ -806,15 +812,19 @@ def _selected_binders(src, fragment, row, labels, selected):
     elif keyword(1, "for", "expand"):
         stop = next((i for i in range(3, len(names)) if keyword(i, "in")), 2)
         binders = names[2:stop]
-        literal = names[0][1] == "static" and names[1][1] in ("for", "expand")
-        if binders and selected and not (literal and names[stop][1] == "in"):
-            # The literal selector inventory missed this indented loop.
-            head = row[0]
-            end = bisect_left(src.tokens, row[-1].end, key=lambda t: t.start)
-            while end < len(src.tokens) and src.tokens[end].column > head.column:
-                end += 1
-            src.selected_loops[f"{src.path}:{head.line}"] = head, src.tokens[end - 1], [n for _, n in binders]
     else:
+        return
+    head = row[0]
+    at = f"{src.path}:{head.line}"
+    if binders and at not in src.static_scopes:
+        # A loop binds its body. A static assignment also binds the
+        # following statements at its own indentation.
+        indent = head.column if ":=" in labels else head.column + 1
+        end = bisect_left(src.tokens, row[-1].end, key=lambda t: t.start)
+        while end < len(src.tokens) and src.tokens[end].column >= indent:
+            end += 1
+        src.static_scopes[at] = head, src.tokens[end - 1], [n for _, n in binders]
+    if fragment is None:
         return
     inputs = {value for _, _, args, _ in fragment.instances for value in args.values()}
     for t, name in binders:
@@ -827,7 +837,10 @@ def _selected_binders(src, fragment, row, labels, selected):
             fragment.supplied_columns.update(args[name] for _, _, args, _ in fragment.instances if name in args)
             continue
         hole = "{" + name + "}"
-        if not any(hole in value or name in syntax_names(value) for value in inputs):
+        # A helper can resolve a forwarded hole against its own columns.
+        last = src.static_scopes[at][1]
+        passed = any(t.line < call <= last.line for call in src.forwarded_holes.get(hole, ()))
+        if not passed and not any(hole in value or name in syntax_names(value) for value in inputs):
             continue
         # A nested helper can select the braced spelling independently.
         fragment.supplied_columns.add(name)
@@ -1750,7 +1763,14 @@ def rewrite(files, sdk=()):
     for src in files.values():
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
         src.template_binders = set()
-        src.selected_loops = {}
+        src.static_scopes = {}
+        for loop in src.selectors:
+            head, last = src.tokens[loop["head"]], src.tokens[loop["stop"] - 1]
+            # Keep the ordinal and joined labels such as {root}eft.
+            labels = src.tokens[loop["head"] + 2:loop["selector"] - 1]
+            names = [n for _, n in _name_tokens(src, labels)]
+            src.static_scopes[f"{src.path}:{head.line}"] = head, last, names
+        src.forwarded_holes = defaultdict(set)
         src.observed_rows = columns.observed_rows(src)
         src.row_workers = columns.selected_workers(src)
         src.exposed_inputs = set()
@@ -1767,6 +1787,8 @@ def rewrite(files, sdk=()):
             defaults = {key for key, (col, _) in actuals.get(call, ()) if col is None}
             f.instances.append((site, src, dict(bindings), defaults))
             for name, value in bindings:
+                if value.startswith("{") and value.endswith("}"):
+                    src.forwarded_holes[value].add(call)
                 f.bound.add(name)
                 if value != name or name in defaults:
                     f.rebound.add(name)
@@ -1849,6 +1871,8 @@ def rewrite(files, sdk=()):
                     active.default_names.update(re.findall(r"\w+", value))
             else:
                 active = None
+                if row[0].text == "static" and site not in src.static_scopes:
+                    _selected_binders(src, None, row, [t.text for t in row], selected_headers[line])
         for line, col, _, prefix, tail in templates.forwarded_ranges(src):
             site = f"{src.path}:{line}"
             gaps[site] = col, bool(tail)

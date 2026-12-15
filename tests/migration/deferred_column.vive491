@@ -1,0 +1,14 @@
+codes Rate = P0=1 P5=2 P6=4 P7=3 Pn=8
+fragment Read(dst,late,early)
+  static for n in [5]
+    dst +%= Rate::P{late} *% 100 +% Rate::P{early} *% 10 +% late
+fragment Pick(dst)
+  static n := 6
+  expand Read(dst,{n},n)
+  static for n in [7]
+    expand Read(dst,{n},n)
+fn main() -> out:word
+  out = 0
+  expand Pick(out)
+  static for n, _ in 7..8
+    expand Read(out,{n},n)

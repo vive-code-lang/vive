@@ -158,10 +158,8 @@ def _save_inputs(src, head, last, roles):
     for form in src.column_inputs:
         if (src.tokens[form["head"]] == head and src.tokens[form["stop"] - 1] == last
                 and len(form.get("cells", ())) == 1 and not form.get("extra")):
-            # A label such as {root}eft can become one field after
-            # specialization. The draft inventory can count two.
-            first, stop = src.tokens[form["head"] + 2].start, src.tokens[form["selector"] - 1].start
-            if [m[0] for m in NAME.finditer(src.text, first, stop)] != form["fields"]:
+            # The draft cell inventory can split a joined label.
+            if src.static_scopes[f"{src.path}:{head.line}"][2] != form["fields"]:
                 break
             for key, name in roles.items():
                 columns.add(src, form, name, [key])
@@ -176,12 +174,8 @@ def _save_inputs(src, head, last, roles):
 
 
 def eager_names(files, owner, rows):
-    """The draft could assemble get_B before a loop selected A for B."""
-    headers = {f"{src.path}:{t.line}": (t, src.tokens[f["stop"] - 1], f["fields"])
-               for src in files.values() for f in src.column_inputs
-               for t in [src.tokens[f["head"]]]}
-    for src in files.values():
-        headers.update(src.selected_loops)
+    """The draft could assemble get_B before a static binding selected A for B."""
+    headers = {site: row for src in files.values() for site, row in src.static_scopes.items()}
     if not headers:
         return
     parts = {site: xs for site, row in rows.items() if (xs := list(_segments(*row)))}

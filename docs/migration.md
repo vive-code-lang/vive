@@ -219,8 +219,11 @@ becomes `get_A`. Migration saves the original inputs and passes them
 separately to helpers that assemble names. When the loop has one
 written row, that row can carry the saved inputs alongside its cells.
 A [joined label](../tests/migration/joined_selector.vive491) like
-`{root}eft` can form one column and select several rows. Migration
-keeps those rows separate. In
+`{root}eft` can form one column and select several rows. When
+`root=L`, the example reads the widths 7 and 31 from the two
+successive selections of `Left`. The draft had already assembled
+`BookLeft` from the default `key=Left`. Migration keeps that
+spelling, so each row adds 2 to the width and the sum is 42. In
 [this example](../tests/migration/initial_column.vive491) the default
 still calls `get_B`, and a caller passing `{outer}` still calls `get_A`.
 The [first selection](../tests/migration/crossed_column.vive491)
@@ -749,6 +752,7 @@ derive `copy` or `forget`.
 | [A forwarded input and a static column shared a name](../tests/migration/shadowed_range.vive491) | A bare `..` in a call or `invoke` now sees the selected input place. This includes a [call passed to an imported fragment](../tests/migration/deferred_range.vive491). Write `` pass(`item`)? `` there to keep the literal caller place. If the draft forwarded a local or worker input named `item`, migration renames the column to `item_row` and updates its explicit uses. The range or a rewritten `..row..` fallback still selects the outer `item`. |
 | [A selected path indexed an array using a caller’s place](../tests/migration/selected_index.vive491) | Migration passes the index explicitly. For example, `[rows[choose]]` needs a `choose` input even when the caller supplies `rows`. [A field label](../tests/migration/member_slot.vive491) such as `box.choose` needs no `choose` input. |
 | [A row supplied a worker label](../tests/migration/worker_labels.vive491) | The numeric row keeps the input name `alpha` from the call. The next row names that input `beta`. Migration adds a column for the label. The body reads 3 and then the worker argument 7. Both calls to `pass(..)` still receive the caller’s `item`. In `Again`, the draft selected `low`, then `high`, through both spellings of `item`. Each caller supplies those places and the worker label. |
+| [A caller passed both `{n}` and `n` to a fragment](../tests/migration/deferred_column.vive491) | The draft resolved `{n}` inside the helper, where `n` selected 5. It assembled `Pn` from the bare spelling before the caller selected 6, 7 or the ordinal 0. Migration passes the column name explicitly and saves the earlier spelling before the caller’s first static binding. Each of the three calls adds 285. |
 | [A caller bound a separate braced column](../tests/migration/inner_column.vive491) | Inside `static for {n} in [7, 11]`, the caller passes bare `n` as `key`. The draft read the inner `static for key in [4, 5]` through `{key}`. Migration writes `key` for that operand to preserve each inner value. |
 | [A fragment input named a static column](../tests/migration/supplied_binders.vive491) | The draft substituted the caller’s name for the entire `{item}` in `static for {item} in [word]`. Migration writes `static for item in [word]` so `slot:item` still declares a word. Bare `item` also selects a place in the next loop and the constant 5 after `static item := 5`. If an enclosing loop supplied the keywords, migration recovers the binder and its scope. It saves names assembled before that loop, such as `f_n` here. If a helper reads both `n` and `{n}`, it passes the shadowed outer column through a separate input. |
 | [A template substituted a worker body](../tests/migration/generated_workers.vive491) | The draft kept the input role `item` but substituted a number in the body. Migration writes `{item}` there. With argument 7, the fragment, family and declaration loop still return 2, 3 and 4. |

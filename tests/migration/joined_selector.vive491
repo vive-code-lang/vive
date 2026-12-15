@@ -1,11 +1,13 @@
+codes Price = BookLeft=2 BookRight=8 BookLast=10
 codes Left = Width=3
 codes Right = Width=7
 codes Last = Width=31
 fragment Read(dst,book)
   dst +%= L{book}::Width
-fragment Choose(dst,root=L)
+fragment Choose(dst,root=L,key=Left)
   static for {root}eft in [Right Last]
     expand Read(dst,eft)
+    dst +%= Price::Book{key}
 fn main():word
   out := 0
   expand Choose(out)
