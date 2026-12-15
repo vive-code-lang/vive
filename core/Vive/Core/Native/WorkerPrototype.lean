@@ -223,7 +223,10 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
       -- public library calls too, even if the worker delegates the length query.
       let specialized := !fixed.isEmpty && (if program then fixed.contains true
         else lengths.any fun i => fixed[i]?.getD false)
-      chosen := chosen.insert name ⟨name, if specialized then .always else .clones⟩
+      -- Let a lone producer build the host's returned aggregate directly.
+      let returned := !program && calls.isEmpty &&
+        frame.proc.decl.args.any (fun s => !s.live && (s.ty matches .named .. | .array ..))
+      chosen := chosen.insert name ⟨name, if specialized || returned then .always else .clones⟩
       let calls := if program && specialized then
         let forward := fun i => fixed[i]?.getD false &&
           (!(frame.slots[i]!.ty matches .slice _) || frame.supplied.val.contains i)
