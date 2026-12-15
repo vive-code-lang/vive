@@ -1,3 +1,11 @@
+fragment Two dest
+  n := 1
+  dest := n + n
+
+fn two():word
+  Two result
+  return result
+
 record Inner n:word derive copy forget
 record Cell n:word inner:Inner derive copy forget
 
@@ -9,7 +17,7 @@ instantiate Read(grouped, row)
 
 record Box child:Cell derive copy forget
 fn main():word
-  ..part := Inner(2)
+  ..part := Inner(two()?)
   row := Cell(7,part)
   xs := [Box(row)]
   total := 0

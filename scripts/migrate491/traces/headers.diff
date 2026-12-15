@@ -1,0 +1,27 @@
+--- a/core/Vive/Source/Module/Binding.lean
++++ b/core/Vive/Source/Module/Binding.lean
+@@ -125,7 +125,11 @@
+ 
+ def HeaderDraft.provider : HeaderDraft → Except String FrameInterface
+   | .declared m => FrameInterface.ofModule m true
+-  | .logical _ _ _ initial => FrameSource.scope <$> initial.get
++  | .logical _ _ _ initial => do
++    dbg_trace "VIVE491 [\"header_read\",\"begin\"]"
++    let frame ← initial.get
++    dbg_trace "VIVE491 [\"header_read\",\"end\"]"
++    return frame.scope
+ 
+ def statementRule? (src : String) (templates : Surface.Frame.TemplateScope) (local_ : Surface.Frame.DeclarationFamilies)
+     (env? : Option FrameInterface) (initial : FrameSource) : Option Surface.Frame.StatementRule := do
+@@ -139,7 +143,10 @@
+     (codes : Surface.Frame.Codes) (select : FrameSource → Option Surface.Frame.StatementRule)
+     (draft : Except String FrameSource) : Except String FrameSource := do
+   let initial ← draft
+-  let some rule := select initial | return initial
++  let some rule := select initial |
++    dbg_trace "VIVE491 [\"header_read\",\"keep\"]"
++    return initial
++  dbg_trace "VIVE491 [\"header_read\",\"replace\"]"
+   prepareFrame src (some file) (templates.withRule (some rule)) false bindings codes
+ 
+ def bindStatements (available : FamilyMap) (select : String → Surface.Frame.TemplateScope)

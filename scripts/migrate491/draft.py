@@ -1,6 +1,6 @@
 """Read source decisions from the draft compiler and locate them before expansion."""
 from bisect import bisect_left
-from collections import defaultdict
+from collections import defaultdict, deque
 from functools import cached_property
 from itertools import pairwise, takewhile
 import json
@@ -42,6 +42,29 @@ class Rejected(ValueError):
     """The draft compiler could not admit this input."""
 
 
+def bound_events(events):
+    """Map only retained header reads through the final expansion.
+
+    readProviders and bindStatements visit the same logical drafts in
+    order. A bare statement fragment can make the binder reread a header
+    against a different expansion. Source paths may repeat.
+    """
+    headers, chunks = deque(), [[]]
+    for event in events:
+        if event[0] != "header_read":
+            chunks[-1].append(event)
+        elif event[1] == "begin":
+            chunks.append([])
+            headers.append(chunks[-1])
+        elif event[1] == "end":
+            chunks.append([])
+        elif event[1] == "replace":
+            headers.popleft().clear()
+        else:
+            headers.popleft()
+    return [event for chunk in chunks for event in chunk]
+
+
 def _run(draft, tool, *args, cwd=None, request=None):
     exe = draft / "core/.lake/build/bin" / tool
     result = subprocess.run([exe, *args], cwd=cwd, text=True, capture_output=True,
@@ -53,7 +76,8 @@ def _run(draft, tool, *args, cwd=None, request=None):
                        f"{exe} exited with status {result.returncode}")
     # Signature and syntax requests use only the JSON response.
     lines = result.stderr.split("\n") if tool == "observe491" else ()
-    return json.loads(result.stdout), [json.loads(s[len(prefix):]) for s in lines if s.startswith(prefix)]
+    traces = (json.loads(s[len(prefix):]) for s in lines if s.startswith(prefix))
+    return json.loads(result.stdout), bound_events(traces)
 
 
 class Draft(Source):
