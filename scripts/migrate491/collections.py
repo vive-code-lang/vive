@@ -88,14 +88,18 @@ _LABELS = {
 }
 
 
+ROW_FAMILIES = {"transpose_api.vive", "float16_rows_api.vive", "bfloat16_rows_api.vive", "int32_rows_api.vive"}
+
+
 def _borrowed_workers(src, origins):
     # A caller instantiates the family under its own name. The checked
     # declaration still points into the SDK, unlike the binding origin.
     families = {"into_sequence.vive", "byte_lookup_api.vive", "sha_stream.vive",
-                "sha2_rounds.vive", "native/flushed_f32.vive"}
+                "sha2_rounds.vive", "native/flushed_f32.vive"} | ROW_FAMILIES
     for old in src.signatures:
         module = src.bundled(old["declaration"]["file"])
-        if module not in families or old["kind"] != "logical" or not old["public"]:
+        # A layout declared private by a row family is callable at the instantiation.
+        if old["kind"] != "logical" or module not in (families if old["public"] else ROW_FAMILIES):
             continue
         params = [dict(p, mode="read") if p["type"] == "mutbytes" and p["mode"] == "edit" else p
                   for p in old["parameters"]]

@@ -1,8 +1,9 @@
-"""Supply the new inputs of a fragment selected from the bundled SDK."""
+"""Supply the new inputs of templates selected from the bundled SDK."""
 from collections import defaultdict
 import re
 
 from .captures import Fragment, operands, worker_sites
+from .collections import ROW_FAMILIES
 from .draft import _run
 from .numbers import instance_arguments, observed_instance
 from .template_inputs import insert_inputs
@@ -11,11 +12,11 @@ from .template_inputs import insert_inputs
 def _apply(src, row, gap, before, after, slots, rebound, children):
     name = before["name"]
     if after is None:
-        src.review(row[0].start, f"the standard library no longer exports the fragment {name}")
+        src.review(row[0].start, f"the standard library no longer exports the {before['kind']} {name}")
         return set()
     old, new = before["parameters"], after["parameters"]
     keys, names = [p["name"] for p in old], [p["name"] for p in new]
-    first = 2 if row[0].text == "expand" else 1
+    first = 2 if row[0].text in ("expand", "instantiate") else 1
     whole = [t.text for t in row[first:]] in ([".."], ["(", "..", ")"])
     first_old = names.index(keys[0]) if keys and keys[0] in names else 0
     leading = names[:first_old]
@@ -71,8 +72,12 @@ def _observations(files, calls):
     # Map a checked target to the caller's name for it, including closures.
     aliases = {key: name for key, name, _ in worker_sites(files)}
     workers, local = {}, {}
+    providers = {str(path) for path in calls if path.name in ROW_FAMILIES}
     for src in files.values():
         for p in src.procedures:
+            # Instantiated SDK workers inherit the caller's origin.
+            if p["location"].rpartition(":")[0] in providers:
+                continue
             key = p["sourceName"], p["location"]
             name = aliases.get(key, p["sourceName"].rsplit(".", 1)[-1])
             workers[p["name"]] = name
@@ -137,6 +142,7 @@ def _family_workers(files):
     """Pass the selected draft workers as explicit SDK family inputs."""
     roles = {"into_sequence.vive": ("pop_front", "pop_back", "len", "release_empty"),
              "map_projections.vive": ("release_empty",),
+             "int32_rows_api.vive": (),
              "byte_lookup_api.vive": ("byte_translate", "translate_row_blocks")}
     sites = {(src.path, n): (src, path) for src in files.values()
              for n, (provider, _) in src.trace("family_use")
@@ -146,18 +152,25 @@ def _family_workers(files):
     bodies = {p: p.read_text().splitlines() for p in {path for _, path in sites.values()}}
     choices = defaultdict(set)
     for src in files.values():
-        for i, (col, (target, _)) in src.trace("worker_target"):
+        for i, (col, (target, rows)) in src.trace("worker_target"):
             path, line, column = src.authored(str(src.path), i, col)
             if path in bodies:
                 # A draft prefix can redirect the name written at this SDK call.
                 written = bodies[path][line - 1][column - 1:]
-                name = re.match(r"(?:invoke\s+)?(\w+)", written)[1]
+                if path.name == "int32_rows_api.vive":
+                    if not written.startswith("int32_{provider}_integer_layout"):
+                        continue
+                    name = dict(rows[-1][1][1])["provider"]
+                else:
+                    name = re.match(r"(?:invoke\s+)?(\w+)", written)[1]
                 _, use = observed_instance(src, str(src.path), i)
                 choices[use.site, name].add(src.qualified_symbols.get(target, target))
     for site, (src, path) in sites.items():
         row = src.rows[site[1]]
+        # Int32Rows takes complete layout names in the existing provider list.
+        layouts = [t for t in row[2:] if (site, t.text) in choices] if path.name == "int32_rows_api.vive" else []
         workers = []
-        for name in roles[path.name]:
+        for name in roles[path.name] or [t.text for t in layouts]:
             targets = choices[site, name]
             if len(targets) != 1:
                 src.review(row[0].start, f"pass {row[1].text} the selected {name} worker")
@@ -165,6 +178,10 @@ def _family_workers(files):
             workers.extend(targets)
         else:
             src.worker_imports.update(workers)
+            if path.name == "int32_rows_api.vive":
+                for token, worker in zip(layouts, workers):
+                    src.replace(token.start, token.end, worker)
+                continue
             if path.name == "into_sequence.vive":
                 prefix = workers[0].removesuffix("_pop_front")
                 if workers != [prefix + "_" + role for role in roles[path.name]]:
@@ -178,11 +195,13 @@ def bind(files, signature):
     _family_workers(files)
     calls = defaultdict(dict)
     for src in files.values():
-        for call, (provider, (line, bindings)) in src.trace("fragment_use"):
-            path = src.path_for(provider)
-            if src.bundled(path):
-                rebound = calls[path].setdefault((src, call, line), set())
-                rebound.update(name for name, value in bindings if value != name)
+        for kind in ("fragment_use", "family_use"):
+            for call, (provider, (line, bindings)) in src.trace(kind):
+                path = src.path_for(provider)
+                module = src.bundled(path)
+                if module and (kind == "fragment_use" or module in ROW_FAMILIES):
+                    rebound = calls[path].setdefault((src, call, line), set())
+                    rebound.update(name for name, value in bindings if value != name)
     return _expansions(files, signature, calls) if calls else ()
 
 

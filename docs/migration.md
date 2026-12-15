@@ -1549,6 +1549,12 @@ when adapting a call by hand or replacing a local wrapper.
   borrow writable byte views. Migration removes `edit` from those calls
   even when you choose the stream's name. It keeps the declared roles
   of your own compression worker.
+- [Row conversion and transpose families](../tests/migration/row_family.vive491)
+  borrow the destination view, including in private layouts. Migration
+  removes `edit` at calls to those generated workers and forwards the new
+  family inputs. For `Int32Rows`, the provider list names the workers
+  selected by the draft. Here `[custom]` becomes
+  `[int32_custom_integer_layout]`. Your own layout keeps its declared roles.
 - Pass a plain writable view to [file reads and page operations](../core/std/native-services.md).
   For a native `F32RowWorker` or `F32InputWorker`, keep `edit` on the
   worker and omit it from the output view.
