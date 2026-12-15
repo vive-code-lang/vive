@@ -896,8 +896,8 @@ pub fn probe(cell index:word) -> seen value:word
 
 | Primitive | Success |
 | --- | --- |
-| `dst := buffer.init<T>(cap)?`, `buffer.reserve dst cap ?` | Create empty, or grow to **total capacity** cap. |
-| `buffer.repeat(dst, count, seed)?` | Evaluate the seed once and store copies. |
+| `dst := buffer.init<T>(cap)?`, `buffer.reserve dst cap ?` | Create empty or reserve **total capacity**. |
+| `buffer.repeat(dst, count, seed)?` | Fill fresh storage from one seed evaluation. |
 | `buffer.put(dst, item)?`, `item := buffer.take(dst)?` | Append within capacity or pop. |
 | `store := slots.init<T>(cap)?` | Create vacancies. `.len` counts occupants. Index below `.capacity`. |
 | `slots.put(store, i, item)?`, `item := slots.take(store, i)?` | Fill a vacancy or take its item. |
@@ -937,14 +937,14 @@ pub fn last(): word
 
 The set consumes duplicates. Popping yields 4. Empty pop refuses. `set_try_insert` refuses duplicates. `set_replace` yields `None` or `Some(old)`. Both return the offer on refusal.
 
-`v.Vector<T>` aliases `buffer<T>`. Create an empty vector with `v.init<T>(cap)?` or type the destination. Fill with `v.filled(n, x)?` and `v.from_slice(src[..], n)?`. Slice copies default to one.
+`v.Vector<T>` aliases `buffer<T>`. Use `v.init<T>(cap)?`, `v.filled(n,x)?` or `v.from_slice(src[..],n)?` (default once). `v.fill_reserved(edit xs,i,n,x)?` fills `[i,i+n)` within capacity.
 
 | Call | Effect |
 | --- | --- |
-| `v.reserve(edit xs, extra)?` | Reserve once for **additional** items. May relocate. |
+| `v.reserve(edit xs, extra)?` | Reserve **additional** items. May relocate. |
 | `v.push(edit xs, move x)?` | Append. Refusal preserves both inputs. `v.push_reserved` never grows. |
 | `v.insert(edit xs, i, move x)?` | Insert at or before the end. |
-| `v.remove(edit xs, i)?` | Return the resident and shift the suffix. `v.swap_remove` fills from the end. |
+| `v.remove(edit xs, i)?` | Take one item, shifting the suffix. `v.swap_remove` fills from the end. |
 | `v.swap(edit xs, i, j)?` | Exchange residents, even move-only ones. Equal indices work. |
 | `v.exchange(edit xs, i, edit x)?` | Swap with a live local. |
 | `v.replace(edit xs, i, x)?` | Copy in x and return the old resident. |

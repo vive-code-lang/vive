@@ -51,7 +51,7 @@ private theorem roles (h : Primitive op) : Roles op := by
   all_goals try { apply retained; rw [Traversal.operands_eq]; rfl }
   all_goals
     simp [Roles,Local,Disjoint,Gains,Loses,Traversal.operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,
-      Traversal.recordSlot_run,Traversal.recordArg_run,OpenArg.reads_state,Traversal.slots_run,Traversal.args_run]
+      Traversal.recordSlot_run,Traversal.recordArg_run,Traversal.optional_run,OpenArg.reads_state,Traversal.slots_run,Traversal.args_run]
   case move => exact fun _ ty same => ty.1 same.symm
   case pack | inject => exact fun _ ty => (List.nodup_cons.mp ty.1).1
   case caseOf.false | unpack =>

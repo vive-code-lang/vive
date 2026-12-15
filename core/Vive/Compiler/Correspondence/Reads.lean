@@ -45,8 +45,9 @@ theorem run_mapReads (arg : ∀ a, readArg s (r a) = readArg s a)
     cases o <;> first
     | rfl
     | simp only [mapReads,remap,Operation.mapOperands,Operation.traverse,Id.run,bind,pure,runOp,objectOp,arg]
+  case' fillRange _ first _ _ => cases first
   all_goals simp only [mapReads,remap,Operation.mapOperands,Operation.traverse,Id.run,bind,pure,
-    runOp,List.mapM_id,List.map_id',apply_ite (readArg s),arg]
+    runOp,Option.mapM,List.mapM_id,List.map_id',apply_ite (readArg s),arg]
 
 /-- Refusal precedes allocation. Compare the exact kind, destination and
     requested size, or the values of every ordered word. -/

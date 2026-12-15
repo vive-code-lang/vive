@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IndexedBuffer.Operations
 
-/-! A nonempty initialized prefix doubles until its next copy
+/-! Slice repetition doubles its nonempty prefix until the next copy
     would reach the requested length. The final copy takes exactly
     the remaining number of elements. -/
 namespace Vive.Core.Reference.Library.BufferRepeat
@@ -42,16 +42,18 @@ theorem rounds_bound (n : UInt64) : rounds n.toNat 1 ≤ 64 := by
   rw [rounds_le (by decide),Nat.one_mul]
   exact Nat.le_of_lt n.toNat_lt
 
-theorem replicates (x : α) (upper : k ≤ n) :
-    IndexedBuffer.extendWithin (Array.replicate k x) n 0 (copied n k) = some (Array.replicate (grown n k) x) := by
-  have fit : 0 ≤ copied n k ∧ copied n k ≤ (Array.replicate k x).size ∧ (Array.replicate k x).size+(copied n k-0) ≤ n := by
-    simp only [copied,Array.size_replicate]
-    omega
-  rw [IndexedBuffer.extendWithin,if_pos fit]
-  congr 1
-  apply Array.ext
-  · simp [grown,copied]
-  intro i _ _
-  simp [Array.getElem_append]
+def room (n : UInt64) (k : Nat) := n-k.toUInt64
+def width (n : UInt64) (k : Nat) := if room n k < k.toUInt64 then room n k else k.toUInt64
+
+theorem cast {n : UInt64} (le : k ≤ n.toNat) : k.toUInt64.toNat = k :=
+  UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt le n.toNat_lt)
+
+theorem room_eq {n : UInt64} (le : k ≤ n.toNat) : (room n k).toNat = n.toNat-k := by
+  have prior : k.toUInt64 ≤ n := UInt64.le_iff_toNat_le.mpr (by rwa [cast le])
+  rw [room,UInt64.toNat_sub_of_le _ _ prior,cast le]
+
+theorem width_eq {n : UInt64} (le : k ≤ n.toNat) : (width n k).toNat = copied n.toNat k := by
+  simp only [width,UInt64.lt_iff_toNat_lt,cast le,room_eq le,copied]
+  split <;> first | rw [room_eq le]; omega | rw [cast le]; omega
 
 end Vive.Core.Reference.Library.BufferRepeat

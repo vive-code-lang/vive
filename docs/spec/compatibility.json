@@ -2358,6 +2358,56 @@
       ]
     },
     {
+      "id": "storage-fill-range",
+      "path": "core/spec/examples/storage-fill-range.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 9933,
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "storage-fill-loan",
+      "path": "core/spec/examples/storage-fill-loan.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "has a live read span or reference",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "reserved-fill",
+      "path": "surface/spec/examples/reserved-fill.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 38,
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "storage-fill-forget",
+      "path": "core/spec/examples/storage-fill-forget.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "requires explicit transfer or disposal",
+      "contracts": [
+        "VC-005",
+        "VC-007"
+      ]
+    },
+    {
       "id": "storage-copy-from-slice",
       "path": "core/spec/examples/storage-copy-from-slice.vive",
       "profile": "storage",

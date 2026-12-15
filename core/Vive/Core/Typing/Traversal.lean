@@ -24,6 +24,10 @@ theorem operands_eq (op : Op) : operands op = ((op.traverse recordSlot recordArg
 theorem recordSlot_run : (recordSlot r i).run s = (i, (⟨r,i⟩ :: s.1, s.2)) := rfl
 theorem recordArg_run : (recordArg x).run s = (x, (s.1, registers x ++ s.2)) := rfl
 
+theorem optional_run (arg : Option Arg) (s : Indices) :
+    (arg.mapM recordArg).run s = (arg, (s.1, (arg.map registers).getD [] ++ s.2)) := by
+  cases arg <;> rfl
+
 theorem args_run (args : List Arg) (s : Indices) :
     (args.mapM recordArg).run s = (args, (s.1, args.reverse.flatMap registers ++ s.2)) := by
   induction args generalizing s with

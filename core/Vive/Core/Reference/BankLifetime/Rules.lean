@@ -15,7 +15,7 @@ instance (rs d) : Decidable (ClosedInputs rs d) := by unfold ClosedInputs; infer
 
 def structural : Op → Bool
   | .pack .. | .inject .. | .compactOpen .. | .compactClose .. | .compactKeep .. | .compactLast ..
-  | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice ..
+  | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .fillRange .. | .copyFromSlice .. | .appendSlice ..
   | .borrowCell .. | .restore .. | .init .. | .put .. | .releaseEmpty .. | .sinit .. | .sput .. | .smove .. => true
   | _ => false
 

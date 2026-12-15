@@ -40,6 +40,8 @@ structure Region where
   elem : Storage.Ty
   count : Nat
   data : Std.HashMap Nat Storage.Data := {}
+  /-- Untouched elements below this index contain all-zero bytes. -/
+  zeroed : Nat := 0
   flags : Bool := false
   deriving DecidableEq
 

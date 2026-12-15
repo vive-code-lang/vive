@@ -93,13 +93,19 @@ theorem Realizes.dense_step (st : Realizes g f s) (shape : Shape g op) (reads : 
 theorem copy_source (shape : Shape g op) (reads : Reads g f op)
     (site : FrameOccupancy.Composition.copyTarget op = some (d,src)) :
     ∃ t, (row g f)[d]! = .data (.buffer t) ∧
-      (src.all fun i => decide ((row g f)[i]!.fits (.slice t))) ∧ (.copy,t) ∈ usedBy g op := by
+      ((src.input? t).all fun (i,ty) => decide ((row g f)[i]!.fits (layout g.records ty))) ∧ (.copy,t) ∈ usedBy g op := by
   have refs := sources reads
-  cases op <;> cases site
+  cases op
+  case' fillRange _ first _ _ => cases first
+  all_goals cases site
   all_goals
     operand_facts at refs
     dsimp only [Shape] at shape
     dsimp only [usedBy]
+  case fillRange.none | fillRange.some =>
+    refine ⟨_,by rw [refs.2,shape];rfl,?_,by simp [shape]⟩
+    simp only [FrameOccupancy.Composition.CopySource.input?,Option.all_some,decide_eq_true_eq,refs.1]
+    exact data_fits
   case copyWithin | extendWithin =>
     split at shape <;> try contradiction
     rename_i t kind
@@ -111,7 +117,7 @@ theorem copy_source (shape : Shape g op) (reads : Reads g f op)
     rw [incoming] at fromSlice
     have slice_ := (Option.some.inj fromSlice).symm
     refine ⟨t,by rw [refs.2,incoming]; rfl,?_,by simp [incoming]⟩
-    simp only [Option.all_some, decide_eq_true_eq, refs.1, slice_]
+    simp only [FrameOccupancy.Composition.CopySource.input?,Option.all_some,decide_eq_true_eq,refs.1,slice_]
     exact data_fits
 
 theorem Realizes.copies (st : Realizes g f s) (shape : Shape g op) (reads : Reads g f op)

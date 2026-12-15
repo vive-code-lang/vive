@@ -100,6 +100,9 @@ private theorem runRecord (w t role k b) : (record w t role k).run b = (k,(editi
 private theorem pureList (xs : List α) : (xs.mapM pure : StateM Edit (List α)) = pure xs := by
   simpa using List.mapM_pure (m := StateM Edit) (l := xs) (f := id)
 
+private theorem pureOption (x : Option α) : (x.mapM pure : StateM Edit (Option α)) = pure x := by
+  cases x <;> rfl
+
 def group (xs : List Nat) (w : Nat → SlotState) := xs.reverse.map fun i => (i,w i)
 
 private theorem write_group (xs : List Nat) :
@@ -121,7 +124,7 @@ private theorem actual_group (xs : List Nat) : xs.reverse.filterMap (editing w t
   simp [editing]
 
 macro "delta_facts" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic|
-  simp [-List.filterMap_reverse,traversal,Operation.traverse,ScalarOp.traverse,runBind,runMap,runPure,runRecord,OpenArg.reads_state,many,pureList,
+  simp [-List.filterMap_reverse,traversal,Operation.traverse,ScalarOp.traverse,runBind,runMap,runPure,runRecord,OpenArg.reads_state,many,pureList,pureOption,
     write_group,take_group,clear_group,actual_group,editing] $[$loc]?)
 
 @[simp] theorem changes_endLoans : changes (.endLoans xs) w t = group xs (fun _ => .vacant) := by delta_facts
@@ -165,6 +168,7 @@ theorem changes_remap (map : ReadMap) (op : Op) : changes (map.operation op) w t
   case borrow _ _ path => obtain ⟨edit,_⟩ := path; cases edit <;> rfl
   case' openWindow win => cases win; rename_i d src first size extra; cases extra
   case' caseOf _ _ _ loan => cases loan
+  case fillRange _ first _ _ => cases first <;> rfl
   all_goals first
     | rfl
     | simp [ReadMap.operation,Operation.mapOperands,ReadMap.operand,Operation.traverse,Id.run,List.mapM_id,List.map_id_fun]

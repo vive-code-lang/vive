@@ -32,10 +32,16 @@ theorem resolve_iff : resolveBufferOp s ws = .ok op ↔ Meaning s ws op := by
   all_goals simp only [↓slice_iff,bind_iff,elem_iff,slot_iff,typed_iff,word_iff,ref_iff]
   all_goals simp only [pure,Except.pure,Except.ok.injEq,one,two,three,four,Transfer,Visible,exists_and_right,exists_and_left,Prod.exists]
   all_goals try rfl
+  all_goals try
+    constructor
+    · rintro ⟨i,⟨_,place,_⟩,x,w,t,ty,j,val,e⟩
+      exact ⟨i,x,j,⟨t,⟨place,ty⟩,val⟩,w,e⟩
+    · rintro ⟨i,x,j,⟨t,buf,value⟩,w,e⟩
+      exact ⟨i,⟨t,buf⟩,x,w,t,buf.2,j,value,e⟩
   constructor
-  · rintro ⟨i,⟨_,place,_⟩,x,w,t,ty,j,val,e⟩
-    exact ⟨i,x,j,⟨t,⟨place,ty⟩,val⟩,w,e⟩
-  · rintro ⟨i,x,j,⟨t,buf,value⟩,w,e⟩
-    exact ⟨i,⟨t,buf⟩,x,w,t,buf.2,j,value,e⟩
+  · rintro ⟨i,⟨_,place,_⟩,x,left,y,right,t,ty,j,val,e⟩
+    exact ⟨i,x,y,j,⟨t,⟨place,ty⟩,val⟩,left,right,e⟩
+  · rintro ⟨i,x,y,j,⟨t,buf,value⟩,left,right,e⟩
+    exact ⟨i,⟨t,buf⟩,x,left,y,right,t,buf.2,j,value,e⟩
 
 end ViveProofs.CoreSyntax.StorageOp.Buffer

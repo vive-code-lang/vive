@@ -61,11 +61,12 @@ def disposeArray (ts : Types) (kind : Kind) (w : World) (ptr : Location) : Optio
   store ts w ptr (← kind.descriptor none 0 0 0)
 
 inductive Resize where
-  | init | reserve | shrink
+  | init | zeroed | reserve | shrink
   deriving DecidableEq
 
 def resize? : String → Option (Kind × Resize)
   | "vv_buffer_init" => some (.dense,.init)
+  | "vv_buffer_zeroed" => some (.dense,.zeroed)
   | "vv_buffer_reserve" => some (.dense,.reserve)
   | "vv_buffer_shrink_to" => some (.dense,.shrink)
   | "vv_slots_init" | "vv_slots_init_runs" => some (.sparse,.init)
@@ -77,7 +78,8 @@ private def resized (old : Region) (count : Nat) : Region :=
     let data := old.data.fold (init := {}) fun (out : Std.HashMap Nat Storage.Data) i v =>
       out.insert (if i < old.count then i else i-old.count+count) v
     {old with count,data}
-  else if count < old.count then {old with count,data := old.data.filter (fun i _ => i < count)}
+  else if count < old.count then
+    {old with count,zeroed := min count old.zeroed,data := old.data.filter (fun i _ => i < count)}
   else {old with count}
 
 def previous (ts : Types) (kind : Kind) (w : World) (v : Value) (elem : Ty) :
@@ -92,6 +94,9 @@ def previous (ts : Types) (kind : Kind) (w : World) (v : Value) (elem : Ty) :
   guard (len ≤ cap && r.count == cap && ts.same r.elem elem && r.flags == flags)
   return (r,id,len)
 
+private def Resize.commit (mode : Resize) (old : Region) (len target : Nat) : Nat × Region :=
+  if mode == .zeroed then (target,{old with count := target,zeroed := target}) else (len,resized old target)
+
 def resize (ts : Types) (w : World) (allow : Bool) (kind : Kind) (mode : Resize)
     (args : Arguments) (values : List Value) : Outcome := do
   let [.pointer ptr,n,b] := values | none
@@ -100,19 +105,21 @@ def resize (ts : Types) (w : World) (allow : Bool) (kind : Kind) (mode : Resize)
   let size ← ts.size elem
   guard ((← b.asNat) == size)
   let count ← n.asNat
-  let initial ← if mode == .init then kind.descriptor none 0 0 size else load ts w ptr
+  let fresh := mode == .init || mode == .zeroed
+  let initial ← if fresh then kind.descriptor none 0 0 size else load ts w ptr
   let (old,id,len) ← previous ts kind w initial elem
   let cap := old.count
   let target := if mode == .shrink then min cap (max count len) else max cap count
   if target == cap then
-    if mode == .init then return ← answer (← store ts w ptr initial) true
+    if fresh then return ← answer (← store ts w ptr initial) true
     return ← answer w true
   if target == 0 then return ← answer (← disposeArray ts kind w ptr) true
   let bytes := target * (size + (if old.flags then 1 else 0))
   if !allow || 2^64 ≤ bytes then return ← answer w false
   let w ← reclaim w id
-  let v ← kind.descriptor (some w.regions.size) len target size
-  let w := {w with regions := w.regions.push (some (resized old target))}
+  let next := mode.commit old len target
+  let v ← kind.descriptor (some w.regions.size) next.1 target size
+  let w := {w with regions := w.regions.push (some next.2)}
   answer (← store ts w ptr v) true
 
 def slice (ts : Types) (w : World) (values : List Value) : Outcome := do

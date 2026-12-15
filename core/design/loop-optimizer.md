@@ -2094,9 +2094,10 @@ them in registers. Variants and foreign layouts move as units.
 Unoptimized and size builds use whole-record assignments.
 
 For a buffer, the initialized length can itself advance the loop.
-For example, [`vector_extend_to`](../std/owned-vector.md) fills each
-new element with the same value. A byte fill uses `memset`. For a wider
-scalar the native compiler sees consecutive typed stores. A copy can
+In [`push_until`](../tests/integration/ordered_loops/transfers.vive),
+each successful append advances toward the requested end. A byte fill
+uses `memset`. For a wider scalar the native compiler sees consecutive
+typed stores. A copy can
 read `src[rows.len]` at the same index it appends to. If the loop appends
 a whole scalar slice each time, a one-element slice can supply the fill
 value. The worker reads it once if at least two appends fit. Otherwise it
@@ -2107,7 +2108,11 @@ only for a one-element source.
 The compiler batches the prefix that fits the requested length, the
 reserved capacity and any source. It resumes the original loop at
 the new length, so the first failed read or put takes its usual exit.
-An overlapping copy stays in source order. To inspect these plans
+An overlapping copy stays in source order.
+[`vector_extend_to`](../std/owned-vector.md) uses one checked fill with
+an up-front capacity test. If there is too little capacity, it refuses
+before writing. The [fill certificate](checked-declarations.md#what-does-the-native-plan-preserve)
+covers its typed stores and length update. To inspect the ordinary loop plans
 in the [buffer examples](../tests/integration/ordered_loops/transfers.vive),
 run these commands from `core/`.
 

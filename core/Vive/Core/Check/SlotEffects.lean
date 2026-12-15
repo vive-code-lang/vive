@@ -280,7 +280,8 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
   | .reverseRange buf start count => unchanged do
     read buf; availableIn buf ((ChildLoans.window? d buf start count).map List.singleton)
     word start; word count; pure s
-  | .copyFromSlice buf first stop src => unchanged do
+  | .fillRange buf none stop src => unchanged do need buf; word stop; read src; pure s
+  | .fillRange buf (some first) stop src | .copyFromSlice buf first stop src => unchanged do
     need buf; word first; word stop; read src; pure s
   | .appendSlice buf src => unchanged do need buf; read src; pure s
   | .shas cells idx => unchanged do read cells; word idx; pure s

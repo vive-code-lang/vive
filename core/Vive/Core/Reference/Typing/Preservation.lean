@@ -38,7 +38,7 @@ theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records
   case scalar => simpa only [pass] using st.scalar types reads ran
   case object | lend | restore => exact st.objects types.1 ran pass reads fresh rfl
   case host => exact st.hostSlots forms types.1 ran pass
-  case copyWithin | copyFromSlice | appendSlice | extendWithin => exact st.copies types.1 reads ran rfl
+  case copyWithin | copyFromSlice | appendSlice | extendWithin | fillRange => exact st.copies types.1 reads ran rfl
   all_goals first
     | exact st.simple types.1 reads ran pass rfl
     | exact (st.transfer forms tags types reads ran rfl).success pass

@@ -18,7 +18,7 @@ def plain : Op → Bool
   | .endLoans .. | .len .. | .capacity ..
   | .compactOpen .. | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast ..
   | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin ..
-  | .copyFromSlice .. | .appendSlice .. | .sfind .. | .smask .. | .scap .. | .slen .. | .shas .. | .sput ..
+  | .fillRange .. | .copyFromSlice .. | .appendSlice .. | .sfind .. | .smask .. | .scap .. | .slen .. | .shas .. | .sput ..
   | .exchangeField .. | .stake .. | .srotate .. | .smoveWithin .. | .smove .. => true
   | _ => false
 

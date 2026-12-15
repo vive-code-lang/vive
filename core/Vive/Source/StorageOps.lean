@@ -158,10 +158,10 @@ def bufferOps : Section where
     family "buffer.len" ["buffer.capacity","buffer.put","buffer.take","buffer.from_cell","buffer.extend_from_slice"]
       [.place,.place],
     family "buffer.borrow" [] [.place,.place,.word],
-    family "buffer.exchange" ["buffer.repeat"] [.place,.word,.place],
+    family "buffer.exchange" ["buffer.repeat","buffer.extend_to"] [.place,.word,.place],
     family "buffer.swap" ["buffer.extend_within","buffer.reverse_range"] [.place,.word,.word],
     family "buffer.copy_within" [] [.place,.word,.word,.word],
-    family "buffer.copy_from_slice" [] [.place,.word,.word,.place],
+    family "buffer.copy_from_slice" ["buffer.fill"] [.place,.word,.word,.place],
     family "buffer.release_empty" [] [.place],
     family "compact.open" ["compact.len","compact.close","compact.last"] [.place,.place],
     family "compact.open" [] [.place,.place,.word],

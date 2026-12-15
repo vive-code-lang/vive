@@ -25,7 +25,8 @@ if __name__ == '__main__':
     prove(SOURCE, 'marked_code', 'sourceEvaluation', 'nativeBounds')
     prove(SOURCE, 'read_selected', 'byteOrigins', 'byteAuthority', 'nativeBounds')
     prove(CORE.parent / 'surface/spec/examples/observations.vive', 'skip', 'byteOrigins', 'byteAuthority', 'nativeBounds')
-    prove(COPIES, 'last_repeated')
+    prove(COPIES, 'last_repeated', 'renderedFills')
+    prove(CORE / 'std/tests/collections/indices.vive', 'main', 'serviceWorker', 'renderedFills')
     # The ordered cursor unpacks a local whose places declaration names an imported KeyValue.
     prove(CORE / 'bench/packed-bytes/probe.vive', 'prefix_map')
     for name in ('assembled', 'prefixes', 'read_grid', 'read_cell'):

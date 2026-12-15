@@ -1,0 +1,10 @@
+proc alias in rows:buffer<word> seed:word ok = err =
+  locals cell:ref<word>
+  buffer.borrow cell rows 0 ?
+  buffer.fill rows 0 1 seed else failed
+  drop cell
+  return ok
+failed:
+  drop cell
+  return err
+end

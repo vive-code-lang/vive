@@ -56,30 +56,29 @@ end Collection.Cloning.Repeat
 
 namespace BufferRepeat.Filled
 
-structure Request (wordCopy : Bool) where
+structure Request where
   n : UInt64
   value : Value
-  ready : Seed wordCopy value
   policy : RunPolicy
   mem : Memory
 
-def Request.slots (x : Request wordCopy) (dst : Option Value := none) : Slots :=
+def Request.slots (x : Request) (dst : Option Value := none) : Slots :=
   #[word x.n,some x.value,dst]
 
-def Request.spec (x : Request wordCopy) : Call :=
+def Request.spec (x : Request) : Call :=
   let r := Reference.request x.policy x.mem x.n.toNat
   ⟨x.slots,x.mem,x.policy,0,r.1,x.slots (result none r.1 x.n x.value),r.2⟩
 
-private def workerSpec (x : Request w) : Call :=
+private def workerSpec (x : Request) : Call :=
   let s := x.spec
   {s with args := args none x.n x.value, out := args (result none s.ok x.n x.value) x.n x.value}
 
-private def worker? (p : Checked) (w : Bool) (q : CheckedProc) :
-    Option (Implementation (workerSpec (w:=w)) p q) := do
-  let h ← body? q (code w) 4
-  return ⟨⟨391,0⟩,fun x => Worker.bounded h.down x.ready⟩
+private def worker? (p : Checked) (q : CheckedProc) :
+    Option (Implementation workerSpec p q) := do
+  let h ← BufferRepeat.worker? q
+  return ⟨⟨3,0⟩,fun _ => Worker.bounded h.down⟩
 
-private def choices (w : Bool) (p : Checked) : Cases (Request.spec (wordCopy:=w)) Bool Empty Empty p where
+private def choices (p : Checked) : Cases Request.spec Bool Empty Empty p where
   all := [false,true]
   covers := by decide
   classify x := x.spec.ok
@@ -89,14 +88,14 @@ private def choices (w : Bool) (p : Checked) : Cases (Request.spec (wordCopy:=w)
   reader b := {
     worker := Collection.Delegate.service (spec:=workerSpec) 0
       ⟨#[.vacant,.saved 0,.saved 1],b,#[.saved 2,.saved 0,.saved 1],1⟩
-      (·.val) (fun _ => Nat.le_refl _) (by rintro ⟨x,rfl⟩;rfl) (worker? p w) }
+      (·.val) (fun _ => Nat.le_refl _) (by rintro ⟨x,rfl⟩;rfl) (worker? p) }
 
-def method (wordCopy : Bool) :=
+def method :=
   Raw.rule "BufferRepeat.Filled.Request.spec" "A word count and a copyable seed"
     "Returns a vector of copies of the seed, with length and capacity equal to the count"
     "A refused allocation leaves the result vacant"
     "Retains the count and seed. Zero length needs no allocation." "constant"
-    (Request.spec (wordCopy:=wordCopy)) (fun p => (choices wordCopy p).certify?)
+    Request.spec (fun p => (choices p).certify?)
 
 end BufferRepeat.Filled
 

@@ -49,9 +49,9 @@ def usedBy (g : Env) : Op → List Permit
   | .hashRef _ a | .relateRefs .equal _ a _ => [(.key,(g.ty a).referent)]
   | .relateRefs .compare _ a _ => [(.order,(g.ty a).referent)]
   | .equalViews _ a _ => match g.ty a with | .slice t => [(.integer,t)] | _ => []
-  | .copyWithin a .. | .copyFromSlice a .. =>
+  | .copyWithin a .. | .copyFromSlice a .. | .fillRange a (some _) .. =>
     match g.ty a with | .buf t => [(.copy,t),(.forget,t)] | _ => []
-  | .extendWithin a .. | .appendSlice a .. =>
+  | .extendWithin a .. | .appendSlice a .. | .fillRange a none .. =>
     match g.ty a with | .buf t => [(.copy,t)] | _ => []
   | _ => []
 

@@ -139,6 +139,7 @@ theorem primitive (one : simple op) :
     cases expr
     case' integer _ a b => cases a <;> cases b
     case' octetOfWord a | fromBits _ a | ofInt _ _ a => cases a
+  case' fillRange _ first _ _ => cases first
   case' openWindow w =>
     obtain ⟨d,src,i,k,series⟩ := w
     cases series

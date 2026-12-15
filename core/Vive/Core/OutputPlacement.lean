@@ -103,7 +103,7 @@ private def permits (d : Proc) (full : Bool) : Op → Bool
   | .compactKeep .. | .compactLast .. | .slen .. | .scap .. | .pack .. | .unpack .. | .store ..
   | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .openSpan .. | .openSlice ..
   | .equalViews .. | .exchange .. | .swap .. | .copyWithin .. | .smoveWithin .. | .srotate ..
-  | .extendWithin .. | .reverseRange .. | .copyFromSlice .. | .appendSlice .. | .shas ..
+  | .extendWithin .. | .reverseRange .. | .fillRange .. | .copyFromSlice .. | .appendSlice .. | .shas ..
   | .sput .. | .stake .. | .smove .. => true
   | _ => false
 

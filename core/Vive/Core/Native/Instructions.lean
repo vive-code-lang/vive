@@ -305,6 +305,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return edges.branch ((← e.indexedStore i).bulk "copy_within" [a first,a stop,a dest])
   | .extendWithin i first stop =>
     return edges.branch ((← e.indexedStore i).bulk "extend_within" [a first,a stop])
+  | .fillRange i first stop src => e.fillBuffer edges i first stop src
   | .copyFromSlice i first stop src =>
     return edges.branch ((← e.indexedStore i).bulk "copy_from_slice" [a first,a stop,"&" ++ r src])
   | .appendSlice i src =>

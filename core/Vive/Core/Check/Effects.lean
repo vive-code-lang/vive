@@ -33,14 +33,16 @@ theorem Check.borrowed_word_backing (p : Program) (d : Proc) (s : Check.Live)
   cases read : requireState d s root true <;>
     simp [Check.effect,Check.transfer, read, held, bind, Except.bind, pure, Except.pure, throw]
 
-/-- A retained buffer cannot be reserved, have an element replaced, or receive a
-    copy from a read-only slice. The retaining slot can have several possible origins. -/
+/-- A retained buffer cannot be reserved, exchanged, filled or written from a
+    read-only slice. The retaining slot can have several possible origins. -/
 theorem Check.retained_buffer_excludes_writes (p : Program) (d : Proc) (s : Live)
     (holder root source item : Nat) (state : SlotState) (found : s[holder]? = some state)
     (ownsLoan : state.retains root = true) (first stop : Arg) (edges : Live × Live) :
     effect p d s (.reserve root stop) ≠ .ok edges ∧
     effect p d s (.exchange root first item) ≠ .ok edges ∧
-    effect p d s (.copyFromSlice root first stop source) ≠ .ok edges := by
+    effect p d s (.copyFromSlice root first stop source) ≠ .ok edges ∧
+    effect p d s (.fillRange root (some first) stop item) ≠ .ok edges ∧
+    effect p d s (.fillRange root none stop item) ≠ .ok edges := by
   have held : SlotState.hasLoan s root = true :=
     Array.any_eq_true'.mpr ⟨state, Array.mem_of_getElem? found, ownsLoan⟩
   cases ready : requireState d s root true <;>

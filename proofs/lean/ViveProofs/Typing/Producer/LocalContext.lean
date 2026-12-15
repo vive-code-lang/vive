@@ -76,7 +76,7 @@ private theorem focused_header (g : Env) (op : Op) : CalleeSignature (focus g op
 
 theorem focused_uses (g : Env) (op : Op) : usedBy (focus g op) op = usedBy g op := by
   cases op <;> try rfl
-  case object sub | scalar _ sub | relateRefs sub _ _ _ => cases sub <;> rfl
+  case object sub | scalar _ sub | relateRefs sub _ _ _ | fillRange _ sub _ _ => cases sub <;> rfl
   case call n ts args ws =>
     dsimp only [usedBy,focus,name?,Option.bind]
     cases g.callee n <;> rfl

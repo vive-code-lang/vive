@@ -10,12 +10,12 @@ open Library.Compaction
 def growthCode (fill : ProcInstance) : List Instr :=
   [.step (.reserve 0 (.reg 1)) 1 3,.step (callOp fill [0,1,2]) 2 3,.ret true,.ret false]
 
-structure Grows (p : Checked) (q : CheckedProc) (w : Bool) where
-  fill : Library.Worker p (fun q => PLift (Fill.Worker q w))
+structure Grows (p : Checked) (q : CheckedProc) where
+  fill : Library.Worker p (fun q => PLift (Fill.Worker q))
   body : Body q (growthCode fill.target) 0
 
-def Grows.read? [DecidableEq Instr] (w : Bool) (p : Checked) (q : CheckedProc) : Option (Grows p q w) := do
-  let fill ← Library.Worker.find? p q 1 (Fill.worker? w)
+def Grows.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Grows p q) := do
+  let fill ← Library.Worker.find? p q 1 Fill.worker?
   let body ← body? q (growthCode fill.target) 0
   return ⟨fill,body.down⟩
 
@@ -34,8 +34,9 @@ private theorem reserve (r : Request w) (reply : ticket true r=(ok,after)) :
     simp only [runOp,vec,stop,fit,Value.growth,bind,pure,Except.bind,Except.pure,large,
       ↓reduceIte,reply]
     cases ok <;> rfl
-theorem Grows.executes (c : Grows p q w) (r : Request w) :
-    (grow true r).runs p q (8+5*(grow true r).units) := by
+
+theorem Grows.executes (c : Grows p q) (r : Request w) :
+    (grow true r).runs p q 5 := by
   unfold grow
   generalize reply : ticket true r = award
   obtain ⟨ok,after⟩ := award
@@ -46,9 +47,8 @@ theorem Grows.executes (c : Grows p q w) (r : Request w) :
   · let cap := capacity true r
     let start := args r cap r.live
     let out := args r cap (extended r)
-    obtain ⟨kept,room,fit⟩ := bounds true r
-    have filled : Returns p r.policy (5*added r+5) (frame c.fill.proc start) after true out after :=
-      Fill.Worker.fills c.fill.cert.down r.seed fit (Nat.le_trans r.valid kept) room
+    have filled : Returns p r.policy 2 (frame c.fill.proc start) after true out after :=
+      Fill.Worker.fills c.fill.cert.down (bounds true r).2.1
     have tail : Returns p r.policy 1 ⟨q,2,out⟩ after true out after := ⟨out,ret (c.body.site 2),rfl⟩
     have pass : ([0,1,2].map fun i => start[i]!).toArray=start := rfl
     have done := c.fill.call (c.body.site 1) pass filled (by change 3≤3; decide) rfl tail
@@ -56,7 +56,7 @@ theorem Grows.executes (c : Grows p q w) (r : Request w) :
 
 def grow? [DecidableEq Instr] (w : Bool) (p : Checked) (q : CheckedProc) :
     Option (Adapter.Implementation (grow (w:=w) true) p q) := do
-  let c ← Grows.read? w p q
-  return ⟨⟨8,5⟩,c.executes⟩
+  let c ← Grows.read? p q
+  return ⟨⟨5,0⟩,fun r => by simpa [Adapter.Cost.bound] using c.executes r⟩
 
 end Vive.Core.Reference.Library.BufferRepeat.Resize

@@ -17,8 +17,8 @@ def Permitted (records : List Record) (scope : OperandScope) (i : Nat) (uses : L
   ∃ elem, (scope.slot i).ty = .buf elem ∧ ∀ use_ ∈ uses, use_.check records elem = .ok ()
 
 def Bulk (records : List Record) (scope : OperandScope) : Op → Prop
-  | .copyWithin dst .. | .copyFromSlice dst .. => Permitted records scope dst [.duplicate,.forget]
-  | .extendWithin dst .. | .appendSlice dst .. => Permitted records scope dst [.duplicate]
+  | .copyWithin dst .. | .copyFromSlice dst .. | .fillRange dst (some _) .. => Permitted records scope dst [.duplicate,.forget]
+  | .extendWithin dst .. | .appendSlice dst .. | .fillRange dst none .. => Permitted records scope dst [.duplicate]
   | _ => True
 
 private theorem unique (p : Unit → Prop) : (∃ x, p x) ↔ p () := ⟨fun ⟨_,h⟩ => h,fun h => ⟨_,h⟩⟩
@@ -30,7 +30,9 @@ theorem bulk_iff (r : List Record) (s : OperandScope) (input : Op) :
         properties.forM (fun k => k.check r elem)
       return input) = .ok result ↔ Bulk r s input ∧ input = result := by
   have needs (u : Op) : Bulk r s u ↔ (match bulkUses u with | none => True | some (i,ks) => Permitted r s i ks) := by
-    cases u <;> rfl
+    cases u
+    case' fillRange _ first _ _ => cases first
+    all_goals rfl
   rw [needs]
   rcases bulkUses input with _ | ⟨dst,uses⟩
   all_goals simp only [bind_iff,elem_iff,Permitted,pure,Except.pure,Except.ok.injEq,exists_and_right,true_and]

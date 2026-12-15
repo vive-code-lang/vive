@@ -10,6 +10,7 @@ macro "dutyCases " op:ident " at " req:ident : tactic => `(tactic| (
   case' scalar => cases ‹ScalarOp Nat Arg›
   case' object => cases ‹ObjectOp Nat Arg›
   case' relateRefs => cases ‹RefRelation›
+  case' fillRange => cases ‹Option Arg›
   all_goals try exact (List.not_mem_nil $req).elim
   all_goals dsimp only [usedBy] at $req:ident
 ))

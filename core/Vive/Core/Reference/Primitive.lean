@@ -36,6 +36,18 @@ theorem copyFromSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
   by_cases fits : a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size <;>
     simp [runOp, dest, start, stopAt, source, IndexedBuffer.copyFromSlice, fits, bind, Except.bind, pure, Except.pure]
 
+/-- Copying the seed has no allocation effects. The whole interval
+    must fit before any part of the live prefix changes. -/
+theorem fillRange_at (root : readBuffer slots buf = .ok (cap,live))
+    (start : (first : Option Arg).mapM (readArg slots) = .ok a)
+    (stopAt : readArg slots stop = .ok b) (seed : liveAt slots src = .ok v) :
+    runOp policy slots mem (.fillRange buf first stop src) =
+      match IndexedBuffer.fillRange live cap (a.map UInt64.toNat) b.toNat v with
+      | some next => .ok ⟨true,slots.set! buf (some (.buffer cap next)),mem⟩
+      | none => .ok ⟨false,slots,mem⟩ := by
+  cases filled : IndexedBuffer.fillRange live cap (a.map UInt64.toNat) b.toNat v <;>
+    simp [runOp,root,start,stopAt,seed,filled,bind,Except.bind,pure,Except.pure]
+
 /-- Reversal changes only the buffer slot. Refusal preserves the whole frame
     and both outcomes preserve allocator state. -/
 theorem reverseRange_at (root : liveAt slots buf = .ok (.buffer cap live))

@@ -43,7 +43,7 @@ theorem used (src : Matches g s) (targets : Packages.Preparation.Targets g)
     usedBy (env s r.decl plan) op = usedBy (env g q.decl plan) op := by
   rw [←frame.decl]
   cases op <;> try rfl
-  case object sub | scalar _ sub | relateRefs sub _ _ _ => cases sub <;> rfl
+  case object sub | scalar _ sub | relateRefs sub _ _ _ | fillRange _ sub _ _ => cases sub <;> rfl
   case call name ts args ws =>
     have found := (targets _ mem impl name ts ⟨pc,_,_,_,_,active,hit⟩).2
     have same : (env s q.decl plan).callee name = (env g q.decl plan).callee name := callee src found

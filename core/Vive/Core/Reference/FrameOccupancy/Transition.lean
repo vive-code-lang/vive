@@ -45,7 +45,7 @@ inductive Family where
   | .scalar .. => .scalar
   | .object .. | .lend .. | .restore .. => .object
   | .host .. => .host
-  | .copyWithin .. | .extendWithin .. | .appendSlice .. | .copyFromSlice .. => .copy
+  | .copyWithin .. | .extendWithin .. | .appendSlice .. | .copyFromSlice .. | .fillRange .. => .copy
   | _ => .simple
 
 def products (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) :=

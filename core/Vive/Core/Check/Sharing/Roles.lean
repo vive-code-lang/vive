@@ -55,6 +55,7 @@ private theorem footprint (op : Op) (known : (written true op).isSome) :
     simp [passes]
   case object e | protocol e =>
     cases e <;> first | exact fun _ x => x | contradiction | skip
+  case fillRange _ first _ _ => cases first <;> exact fun _ h => h
   case openWindow w =>
     obtain ⟨d,a,x,n,series⟩ := w
     cases series <;> exact fun _ h => h

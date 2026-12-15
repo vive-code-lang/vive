@@ -14,11 +14,11 @@ def zeroedCode (name : String) : List Instr := [
   .ret true, .ret false]
 
 structure Zeroed (p : Checked) (q : CheckedProc) where
-  target : Library.Worker p (fun q => PLift (BufferRepeat.Worker q false))
+  target : Library.Worker p (fun q => PLift (BufferRepeat.Worker q))
   body : Body q (zeroedCode target.name) 1
 
 def zeroed? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Zeroed p q) := do
-  let target ← Library.Worker.find? p q 1 (fun w => body? w (code false) 4)
+  let target ← Library.Worker.find? p q 1 BufferRepeat.worker?
   let ⟨body⟩ ← body? q (zeroedCode target.name) 1
   return ⟨target,body⟩
 
@@ -36,7 +36,7 @@ theorem began (z : Zeroed p q) :
   change run p policy q m _ 0 (entrySlots q (inputs n dst)) = _
   rw [entry_vacant_locals z.body.vacant]
   change run p policy q m _ 0 #[word n,dst,none] = _
-  rw [succeeds (z.body.site 0) cleared]
+  exact step (z.body.site 0) cleared
 
 theorem returned (z : Zeroed p q) :
     Returns p policy 1 ⟨q,if ok then 2 else 3,ready n dst⟩ m ok (inputs n dst) m := by
@@ -45,16 +45,16 @@ theorem returned (z : Zeroed p q) :
   · exact ⟨_,Library.ret (z.body.site 2),rfl⟩
 
 theorem returns (z : Zeroed p q) (req : Reference.request policy m n.toNat = (ok,after)) :
-    Returns p policy (cost ok n+3) (Machine.frame q (inputs n dst)) m ok
+    Returns p policy (cost ok+3) (Machine.frame q (inputs n dst)) m ok
       (inputs n (result dst ok n (.octet 0))) after := by
-  have worker := z.target.cert.down.returns (p:=p) (dst:=dst) (v:=.octet 0) (by simp [Seed]) req
+  have worker := z.target.cert.down.returns (p:=p) (dst:=dst) (v:=.octet 0) req
   have rest := z.returned (n:=n) (ok:=ok) (dst:=result dst ok n (.octet 0)) (policy:=policy) (m:=after)
   have call_ := z.target.call (s:=ready n dst) (z.body.site 1) rfl worker (Nat.le_refl 3) rfl rest
   exact call_.before z.began
 
 theorem bounded (z : Zeroed p q) :
     let reply := Reference.request policy m n.toNat
-    Returns p policy 394 (Machine.frame q (inputs n dst)) m reply.1
+    Returns p policy 6 (Machine.frame q (inputs n dst)) m reply.1
       (inputs n (result dst reply.1 n (.octet 0))) reply.2 :=
   (z.returns rfl).extend (Nat.add_le_add_right (cost_bound ..) 3)
 

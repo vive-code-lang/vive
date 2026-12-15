@@ -22,7 +22,8 @@ def object (w : World) (ts : Types) (cell life : Nat) (ty : Ty) : Option Data :=
 def regionData (ts : Types) (r : Region) (i : Nat) : Option Data := do
   guard (i < r.count)
   if let some x := r.data[i]? then return x
-  return Storage.blank (← ts.size r.elem)
+  let size ← ts.size r.elem
+  return if i < r.zeroed then Array.replicate size (.bits 0) else Storage.blank size
 
 private def wordData (buf : Buffer) (i : Nat) : Option Data := do
   guard (i < buf.count)

@@ -1,0 +1,5 @@
+record Counter repr C n:word derive copy
+proc replace in rows:buffer<Counter> seed:Counter ok = err =
+  buffer.fill rows 0 1 seed ?
+  return ok
+end

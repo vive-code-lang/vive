@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Library.ByteCopy.Plain
 import Vive.Core.Reference.Library.BufferRepeat.Zeroed
 
-/-! Both linear filling and doubling an initialized prefix produce
+/-! Both linear filling and the bulk initialization worker produce
     the same zero-filled sequence under one allocation request. -/
 namespace Vive.Core.Reference.Library.ByteCopy
 
@@ -12,9 +12,9 @@ def source (n : UInt64) (m : Memory) (policy : RunPolicy) : Request :=
   ⟨⟨0,0,n.toNat⟩,n.toNat_lt,m,policy⟩
 private theorem out (r : Request) : Mode.zero.out r=BufferRepeat.full r.count (.octet 0) := by
   change Value.buffer r.len (pack (fun _ => 0) r.len)=_
-  simp [zeros,BufferRepeat.full,BufferRepeat.buffer]
+  simp [zeros,BufferRepeat.full]
 def repeated (c : Zeroed p q) : Adapter.Implementation (spec .zero) p q where
-  cost := ⟨394,0⟩
+  cost := ⟨6,0⟩
   executes r := by
     have h := c.bounded (n:=r.count) (dst:=none) (m:=r.mem) (policy:=r.policy)
     rw [r.size] at h

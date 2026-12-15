@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Storage.Control
+import Vive.C.Storage.Parser.Filling
 import Vive.C.Storage.Parser.Block
 import Vive.C.Reader
 
@@ -47,6 +47,9 @@ private def declaration : Read (Statement α) := fun ts => do
 private def simple : Read (Statement α)
   | .symbol ";" :: rest => some (.nil,rest)
   | .name "return" :: .symbol ";" :: rest => some (.finish (.result 0),rest)
+  | .name "return" :: ts@(.name "vv_buffer_zeroed" :: _) => do
+    let (call@(.invoke "vv_buffer_zeroed" _),.symbol ";" :: rest) ← expression ts | none
+    return (.choose call (.finish (.result 1)) (.finish (.result 0)),rest)
   | .name "break" :: .symbol ";" :: rest => some (.leave false,rest)
   | .name "continue" :: .symbol ";" :: rest => some (.leave true,rest)
   | ts => do
@@ -111,7 +114,7 @@ mutual
     | k+1,ts => do
       let (op,ts) ← match native ts with
         | some (operation,rest) => some (Statement.native operation,rest)
-        | none => statement native k ts
+        | none => filling ts <|> statement native k ts
       let (tail,rest) ← statements native k ts
       return (.seq op tail,rest)
 end

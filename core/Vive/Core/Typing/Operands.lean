@@ -281,7 +281,7 @@ def Shape (g : Env) : Op → Prop
   | .reserve a _ => (g.ty a matches .owner | .buf _ | .slots _)
   | .len d a => g.ty d = .word ∧ sized (g.ty a)
   | .capacity d a => g.ty d = .word ∧ ((g.ty a).referent matches .buf _)
-  | .put a e | .take a e => g.ty a = .buf (g.ty e)
+  | .put a e | .take a e | .fillRange a _ _ e => g.ty a = .buf (g.ty e)
   | .exchange a _ e => (g.ty a matches .array .. | .arrayPrefix .. | .buf _) ∧ element (g.ty a) = some (g.ty e)
   | .copyFromSlice a _ _ s | .appendSlice a s =>
       (g.ty a matches .buf _) ∧ (element (g.ty a)).map Ty.slice = some (g.ty s)

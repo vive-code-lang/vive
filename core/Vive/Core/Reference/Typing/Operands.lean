@@ -29,7 +29,7 @@ theorem wordArgs (types : HasOperands g op) (h : Reads g f op) (other : scalarIn
   rw [live_fact (h.1 i hit), word]
   exact .inr rfl
 
-export Typing.Traversal (registers Indices recordSlot recordArg operands_eq recordSlot_run recordArg_run args_run slots_run)
+export Typing.Traversal (registers Indices recordSlot recordArg operands_eq recordSlot_run recordArg_run optional_run args_run slots_run)
 
 theorem word_registers : (∀ i ∈ registers arg, WordOperand a (.reg i)) ↔ WordOperand a arg := by
   cases arg <;> simp [registers, WordOperand]
@@ -45,7 +45,7 @@ theorem word_args_list {xs : List Arg} : (∀ i ∈ xs.reverse.flatMap registers
 /-- Reduce the allocation traversal to the physical inputs of a constructor. -/
 macro "operand_facts" loc:Lean.Parser.Tactic.location : tactic =>
   `(tactic| simp [Sources, WordArgs, operands_eq, Operation.traverse, ScalarOp.traverse, consumes,
-    StateT.run_bind, StateT.run_pure, recordSlot_run, recordArg_run, args_run, slots_run,
+    StateT.run_bind, StateT.run_pure, recordSlot_run, recordArg_run, optional_run, args_run, slots_run,
     -List.mem_append, -List.mem_flatMap, List.forall_mem_append, word_args_list, word_registers] $loc)
 
 end Vive.Core.Reference.Typed

@@ -11,8 +11,8 @@ namespace Vive.Core.Requirements
 /-- Appending fills vacancies. Overwriting an initialized range also forgets
     its previous elements, even if the source and destination overlap. -/
 def bulkUses : Op → Option (Nat × List Property)
-  | .copyWithin dst .. | .copyFromSlice dst .. => some (dst,[.duplicate,.forget])
-  | .extendWithin dst .. | .appendSlice dst .. => some (dst,[.duplicate])
+  | .copyWithin dst .. | .copyFromSlice dst .. | .fillRange dst (some _) .. => some (dst,[.duplicate,.forget])
+  | .extendWithin dst .. | .appendSlice dst .. | .fillRange dst none .. => some (dst,[.duplicate])
   | _ => none
 
 private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Option (List String) :=

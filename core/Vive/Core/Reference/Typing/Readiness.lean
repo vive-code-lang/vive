@@ -33,6 +33,7 @@ theorem ready (forms : (op matches .host .. | .caseOf ..) → RecordForms g.reco
     (types : HasOperands g op) (reads : Reads g f op) (plain : direct op) (text_ : readsText op = false) :
     Ready g.records (row g f) op := by
   cases op <;> try contradiction
+  case' fillRange _ first _ _ => cases first
   case scalar => exact scalar_inputs types reads
   case destination => exact destination_inputs types reads
   case host => exact host_inputs (forms rfl) types reads text_
@@ -78,6 +79,8 @@ theorem ready (forms : (op matches .host .. | .caseOf ..) → RecordForms g.reco
   case shas => exact ⟨storage_input refs (indexed_input shape), args⟩
   case smask => exact ⟨storage_input refs (indexed_input shape.2), args⟩
   case sfind => exact ⟨storage_input refs (indexed_input shape.2), args.2, args.1⟩
+  case fillRange.none | fillRange.some =>
+    simp [StorageOperand,refs,shape,StorageRead.accepts,Fact.kind,layout,args,Fact.present] <;> exact True.intro
   case copyFromSlice | appendSlice =>
     obtain ⟨buf, src⟩ := shape
     split at buf <;> try contradiction

@@ -2981,6 +2981,44 @@ This interpretation assumes valid disjoint typed homes, a backing
 extent that fits `size_t`, and host assignment or `memcpy` of the
 declared element. [Packet reader](../../proofs/lean/ViveProofs/Renderer/BufferEnd/Read.lean) · [Endpoint execution](../../proofs/lean/ViveProofs/Renderer/BufferEnd/Step.lean)
 
+Run `./dev coverage core/spec/examples/storage-fill-range.vive main` for
+`renderedFills`. For each selected `buffer.fill` or `buffer.extend_to`,
+the [reader](../Vive/C/Filling.lean) checks the complete C label, including
+the range test, empty path, seed, stores, length update and both exits.
+The [worker certificate](../Vive/Compiler/Optimization/Filling.lean)
+checks the Core operands and both type layouts in every service profile.
+If C constructs the seed snapshot field by field, the reader also checks
+every initializer against its position in the declared layout.
+In the [execution model](../../proofs/lean/ViveProofs/Renderer/Filling.lean),
+the result represents every live Core resident. Only the length and the
+written leaves inside the interval may change. Refusal preserves the entire
+frame, and either outcome preserves the memory ledger. The same result
+holds for overlapping [store groups](../../proofs/lean/ViveProofs/Renderer/Filling/Stores.lean)
+at any alignment and for disjoint [copies of an initialized prefix](../../proofs/lean/ViveProofs/Renderer/Filling/Prefix.lean)
+of whole residents. The speed plan for numeric elements wider than a
+byte reuses up to 16 KiB of source elements, or a single element if it
+is wider. Every copied element must already have been written.
+The [managed C interpreter](../Vive/C/Storage/Parser/Filling.lean)
+uses abstract addresses. It runs a completely recognized fill in index
+order. [`run_ordered`](../../proofs/lean/ViveProofs/Renderer/Filling/Memory.lean)
+proves the edge, word store and typed heap are independent of this
+choice. Physical store counts can differ.
+
+The model assumes valid distinct homes, an initialized
+seed and live prefix, a backing byte extent that fits `size_t`, and host
+implementations of typed copies, address arithmetic and `memcpy`. The
+certificate starts at the individual label, after any SDK preparation or
+disposal. If any statement or element layout is outside the reader's
+supported forms, the row reports the procedure and PC.
+
+For an all-zero seed a `buffer.repeat` worker can return through
+[`vv_buffer_zeroed`](../runtime/vive_buffers.h) before reaching that label.
+The [service worker](../Vive/C/Service/Body/Objects/Arrays.lean)
+models a successful nonempty request as one allocation with every
+resident initialized to zero bytes. An empty request succeeds without allocating, and
+refusal leaves the output untouched. Try
+`./vive coverage core/std/tests/collections/indices.vive main`.
+
 `renderedExchanges` lists each `buffer.exchange`, `array.exchange`,
 `buffer.swap`, `buffer.reverse_range` and `slots.exchange_field` in
 the selected ordinary workers. Try

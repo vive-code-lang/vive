@@ -314,6 +314,9 @@ inductive Operation (Slot Word : Type) where
   | extendWithin (buf : Slot) (first stop : Word)
   | reverseRange (buf : Slot) (first count : Word)
   | copyFromSlice (buf : Slot) (first stop : Word) (source : Slot)
+  /-- An explicit first index may replace residents. Without one, only
+      the vacant suffix up to the requested end is initialized. -/
+  | fillRange (buf : Slot) (first : Option Word) (stop : Word) (seed : Slot)
   | appendSlice (buf source : Slot)
   | compactOpen (dst buf : Slot) (start : Word) | compactClose (dst cursor : Slot)
   | compactNext (cursor dst : Slot) | compactNextBack (cursor dst : Slot) | compactKeep (cursor elem : Slot) | compactLast (dst cursor : Slot)
@@ -338,7 +341,7 @@ inductive Operation (Slot Word : Type) where
 abbrev Op := Operation Nat Arg
 
 namespace Op
-export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalViews borrow borrowCell relateRefs cellNew cellTake cellStorage exchangeField init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
+export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalViews borrow borrowCell relateRefs cellNew cellTake cellStorage exchangeField init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice fillRange appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
 end Op
 
 /-- Read a value from its typed place. A direct word keeps its SSA assignment. -/
@@ -363,7 +366,7 @@ def Operation.mayFail : Op → Bool
   | .bank (.restore ..) | .bank (.views ..) | .bank (.copy ..) => true
   | .protocol .. | .choice | .joinStart | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .octetLoad .. | .octetFind .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .cellNew .. | .exchangeField .. | .init .. | .reserve .. | .shrinkTo ..
-  | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+  | .put .. | .take .. | .exchange .. | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .fillRange .. | .appendSlice .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true
   | _ => false
 

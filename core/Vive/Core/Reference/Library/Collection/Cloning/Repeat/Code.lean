@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Cloning.Repeat.Model
-import Vive.Core.Reference.Library.BufferRepeat.State
+import Vive.Core.Reference.Library.Body
 
 namespace Vive.Core.Reference.Library.Collection.Cloning.Repeat
 

@@ -85,15 +85,27 @@ def dense (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Optio
     else none
   | _ => none
 
-def copyable (rs : List Record) (row : Facts) (buf : Nat) (src : Option Nat) : Bool :=
+inductive CopySource where
+  | within
+  | slice (slot : Nat)
+  | seed (slot : Nat)
+
+def CopySource.input? (src : CopySource) (t : Ty) : Option (Nat × Ty) :=
+  match src with
+  | .within => none
+  | .slice i => some (i,.slice t)
+  | .seed i => some (i,t)
+
+def copyable (rs : List Record) (row : Facts) (buf : Nat) (src : CopySource) : Bool :=
   match row[buf]! with
   | .data (.buffer t) =>
-    disposable rs (Fact.store (layout rs t)) && src.all fun i => decide (row[i]!.fits (.slice t))
+    disposable rs (Fact.store (layout rs t)) && (src.input? t).all fun (i,ty) => decide (row[i]!.fits (layout rs ty))
   | _ => false
 
-def copyTarget : Op → Option (Nat × Option Nat)
-  | .copyWithin buf .. | .extendWithin buf .. => some (buf,none)
-  | .appendSlice buf src | .copyFromSlice buf _ _ src => some (buf,some src)
+def copyTarget : Op → Option (Nat × CopySource)
+  | .copyWithin buf .. | .extendWithin buf .. => some (buf,.within)
+  | .appendSlice buf src | .copyFromSlice buf _ _ src => some (buf,.slice src)
+  | .fillRange buf _ _ seed => some (buf,.seed seed)
   | _ => none
 
 def copies (rs : List Record) (row : Facts) (op : Op) : Option Edges := do

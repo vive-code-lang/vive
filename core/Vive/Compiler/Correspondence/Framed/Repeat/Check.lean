@@ -35,7 +35,7 @@ private def places (w : Plan) (s : Frame.Script) (q : CheckedProc) : Result {x /
   | _,_,_,_ => .error "missing source operand of buffer.repeat"
 
 structure Call (g : Checked) where
-  worker : Library.Worker g Library.BufferRepeat.Selected
+  worker : Library.Worker g (fun q => PLift (Library.BufferRepeat.Worker q))
   count : Nat
   seed : Nat
   yes : Nat
@@ -46,8 +46,7 @@ def Call.args (call : Call g) (x : Places) := [x.dest,call.count,call.seed]
 abbrev Usable (q : CheckedProc) (pc : Nat) (call : Call g) (rows : Rows) :=
   (state rows pc).size = q.decl.slots.length →
     let facts := factsAt g.records q.decl rows pc
-    facts[call.count]!.fits .word ∧ facts[call.seed]!.present = some true ∧
-      (call.worker.cert.val = true → facts[call.seed]!.fits .word)
+    facts[call.count]!.fits .word ∧ facts[call.seed]!.present = some true
 
 structure Selected (q : CheckedProc) (pc : Nat) (x : Places) (call : Call g) : Prop where
   instruction : q.code[pc]? = some (.step (.call call.worker.name [] (call.args x) []) call.yes call.no)

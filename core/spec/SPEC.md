@@ -2471,11 +2471,11 @@ storage-buffer-op = ( "buffer.init" | "buffer.reserve" | "buffer.shrink_to" ), p
                   | ( "buffer.len" | "buffer.capacity" | "buffer.put" | "buffer.take" | "buffer.from_cell" | "buffer.extend_from_slice" ),
                     place, place
                   | "buffer.borrow", place, place, storage-word
-                  | ( "buffer.exchange" | "buffer.repeat" ), place, storage-word, place
+                  | ( "buffer.exchange" | "buffer.repeat" | "buffer.extend_to" ), place, storage-word, place
                   | ( "buffer.swap" | "buffer.extend_within" | "buffer.reverse_range" ),
                     place, storage-word, storage-word
                   | "buffer.copy_within", place, storage-word, storage-word, storage-word
-                  | "buffer.copy_from_slice", place, storage-word, storage-word, place
+                  | ( "buffer.copy_from_slice" | "buffer.fill" ), place, storage-word, storage-word, place
                   | "buffer.release_empty", place
                   | ( "compact.open" | "compact.len" | "compact.close" | "compact.last" ), place, place
                   | "compact.open", place, place, storage-word
@@ -2548,7 +2548,7 @@ The two members of a private `paired` position may each be anchored to an immuta
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.grow`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
 | Initialized cell | `cell.new`, `cell.borrow`, `cell.take`, `cell.from_buffer` |
-| Initialized prefix | `buffer.init`, `buffer.repeat`, `buffer.reserve`, `buffer.shrink_to`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.from_cell`, `buffer.exchange`, `buffer.swap`, `buffer.reverse_range`, `buffer.copy_within`, `buffer.copy_from_slice`, `buffer.extend_within`, `buffer.extend_from_slice`, `buffer.release_empty` |
+| Initialized prefix | `buffer.init`, `buffer.repeat`, `buffer.extend_to`, `buffer.fill`, `buffer.reserve`, `buffer.shrink_to`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.from_cell`, `buffer.exchange`, `buffer.swap`, `buffer.reverse_range`, `buffer.copy_within`, `buffer.copy_from_slice`, `buffer.extend_within`, `buffer.extend_from_slice`, `buffer.release_empty` |
 | Compaction cursor | `compact.open`, `compact.len`, `compact.next`, `compact.next_back`, `compact.keep`, `compact.last`, `compact.close`; retain selected elements and close contiguous live storage |
 | Sparse owned slots | `slots.init`, `slots.reserve`, `slots.len`, `slots.capacity`, `slots.find`, `slots.mask`, `slots.has`, `slots.put`, `slots.take`, `slots.exchange_field`, `slots.move`, `slots.move_within`, `slots.rotate`, `slots.release_empty` |
 | Scoped access | `slice.open`, `slice.len`, `slice.get` for typed ranges; `span.open`, `span.len`, `span.load`, `bytes.len`, `bytes.load`, `bytes.read`, `bytes.store`, `bytes.write`; `ref.local`, `buffer.borrow`, `slots.borrow`, `ref.field`, `ref.word`, `ref.len`, `ref.load` under VC-005 |
@@ -2560,6 +2560,25 @@ When a typed operation can refuse, specify `-> yes no`, `else no` with success a
 A failed insertion retains the original element and storage. A `buffer<T>` owns its initialized prefix; `slots<T>` owns each occupied cell. Moving between sparse slots checks source/destination before altering either. `buffer.exchange buf index item` swaps a live caller item with a resident; `buffer.swap buf left right` swaps residents, with equal valid indices leaving the element in place. Both preserve length/capacity, allocate and dispose nothing, and leave the original positions unchanged on refusal. Empty-storage release requires zero residents, not zero capacity.
 
 `buffer.repeat dst count seed ?` initializes a vacant `buffer<T>` with `count` copies of a live, copyable `T`. The seed can require explicit disposal. Success sets both length and capacity to `count`. A zero count creates an empty buffer. Refusal leaves the destination vacant. Both exits preserve the count and seed, including floating-point bits. Named success and refusal edges are available. [Initialization](../std/owned-vector.md)
+
+<a id="buffer-fill-range"></a>
+#### Filling reserved storage
+
+Use [vector fills](../std/owned-vector.md) for a count or a computed seed.
+The spaced storage instructions take an exclusive end and a live seed of the
+buffer's element type. They retain the seed and capacity on both exits.
+An outstanding loan of the buffer excludes the edit.
+
+- `buffer.extend_to dst stop seed ?` requires copy. It initializes
+  the vacant suffix up to `stop` and leaves a longer prefix alone.
+- `buffer.fill dst first stop seed ?` requires copy and forget. It
+  replaces residents in `[first,stop)` and initializes any part of
+  the interval beyond the live prefix. Exterior residents stay intact.
+
+A gap, reversed interval or end past capacity refuses without writing.
+A fitted empty range succeeds. Neither instruction requests storage.
+[Cross the old end](examples/storage-fill-range.vive) or
+[check an outstanding loan](examples/storage-fill-loan.vive).
 
 <a id="buffer-reverse-range"></a>
 #### Reversing an initialized interval

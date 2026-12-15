@@ -63,7 +63,7 @@ theorem State.advance (h : State g s) (forms : RecordForms g.records) (tags : Ty
   case smove | smoveWithin | srotate | sput | stake | exchangeField => exact h.sparse shape ran rfl
   case put | take | shrinkTo | swap | reverseRange => exact h.dense shape ran rfl
   case compactOpen | compactClose | compactNext | compactNextBack | compactKeep | compactLast => exact h.compact shape ran rfl
-  case copyWithin | copyFromSlice | appendSlice | extendWithin => exact h.copies shape ran rfl
+  case copyWithin | copyFromSlice | appendSlice | extendWithin | fillRange => exact h.copies shape ran rfl
   case borrow => exact h.borrow shape ran
   case borrowCell => exact h.borrowCell shape ran
   case openSlice => exact h.openSlice shape ran

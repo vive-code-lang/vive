@@ -42,7 +42,7 @@ structure Reply (g : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : Lis
   bound : x.dest < f.slots.size
   resume :
     let (ok,after) := Reference.request policy m n.toNat
-    ∃ steps ≤ cost ok n + 1, Span g policy steps (.next f ks m)
+    ∃ steps ≤ cost ok + 1, Span g policy steps (.next f ks m)
       (.next ⟨f.proc,if ok then call.yes else call.no,x.replace f.slots ok n v⟩ ks after)
 
 theorem Selected.reply {f : Machine.Frame} {call : Call g} (site : Selected f.proc f.pc x call)
@@ -50,16 +50,11 @@ theorem Selected.reply {f : Machine.Frame} {call : Call g} (site : Selected f.pr
     (path : Frame.Order.Actual g f.proc policy start f.pc f.slots log) :
     ∃ n v, Reply g policy f ks m x call n v := by
   obtain ⟨_,fits⟩ := now.slots
-  obtain ⟨word,live,typed⟩ := site.usable (fits.realizes.size_eq.trans now.width)
+  obtain ⟨word,live⟩ := site.usable (fits.realizes.size_eq.trans now.width)
   obtain ⟨_,qty,shape⟩ := fits.operand word
   cases shape with
   | @word n =>
     obtain ⟨v,seed⟩ := fits.live live
-    have kind : Library.BufferRepeat.Seed call.worker.cert.val v := by
-      intro selected
-      obtain ⟨_,read,shape⟩ := fits.operand (typed selected)
-      cases shape with
-      | @word value => exact ⟨value,Except.ok.inj (seed.symm.trans read)⟩
     have known := CallOperands.available_holds (path.size.symm.trans now.width) path
     have count := (CallOperands.agrees_value site.count known).symm.trans (source_slot qty)
     have item := (CallOperands.agrees_value site.seed known).symm.trans (source_slot seed)
@@ -69,7 +64,7 @@ theorem Selected.reply {f : Machine.Frame} {call : Call g} (site : Selected f.pr
     let dst := f.slots[x.dest]!
     have passed : ((call.args x).map fun i => f.slots[i]!).toArray = Library.BufferRepeat.args dst n v := by
       simp [Call.args,Library.BufferRepeat.args,source_slot qty,source_slot seed,dst]
-    have worker := call.worker.cert.property.returns (p:=g) (dst:=dst) kind req
+    have worker := call.worker.cert.down.returns (p:=g) (dst:=dst) (v:=v) req
     have span := Span.invoke (ks:=ks) call.worker site.instruction passed worker (Nat.le_refl 3)
     have out : restoreArgs (moveArgs f.slots (call.args x)) (call.args x) (Library.BufferRepeat.args (result dst ok n v) n v) =
         x.replace f.slots ok n v := by

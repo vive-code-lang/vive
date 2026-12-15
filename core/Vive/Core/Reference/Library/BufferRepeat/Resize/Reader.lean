@@ -98,22 +98,15 @@ private def prepare (g : Implementation Reserve p q) (big : b.order=.gt) :
     simp only [Nat.zero_mul,Nat.add_zero,grow]
     by_cases h : b.ok <;> simp only [h,↓reduceIte] at run ⊢ <;> exact run,by intro z;contradiction⟩
 
-private def refill (g : Fill.Worker q w) (big : b.order=.gt) (yes : b.ok) :
+private def refill (g : Fill.Worker q) :
     Summary (env (w:=w) (e:=false) (b:=b)) p (entry env q (full w .reserved)) 1 :=
-  ⟨true,full w .longer,1,⟨5,5⟩,false,fun x => by
+  ⟨true,full w .longer,1,⟨2,0⟩,false,fun (x : Input w false b) => by
     let r := x.val
-    have ok : (ticket false r).1 := (awarded x).trans yes
-    obtain ⟨kept,room,fit⟩ := bounds false r
-    have run := Fill.Worker.fills (p:=p) (policy:=r.policy) (m:=(resize false r).final) g r.seed fit
-      (Nat.le_trans r.valid kept) room
-    change Returns _ _ (5+5*(resize false r).units)
+    change Returns _ _ (2+0*(resize false r).units)
       (Machine.frame q ((values false r).slots (full w .reserved))) _ _
       ((values false r).slots (full w .longer)) _
-    have count : (resize false r).units = added r := by
-      rw [resize,if_neg (Nat.not_lt.mpr (large x big))]
-      simp only [grow,ok,↓reduceIte]
-    rw [seeded,seeded,count,Nat.add_comm]
-    exact run,by intro z;contradiction⟩
+    rw [seeded,seeded,Nat.zero_mul,Nat.add_zero]
+    exact Fill.Worker.fills g (bounds false r).2.1,by intro z;contradiction⟩
 
 private theorem exactGrow (big : b.order≠.lt) (x : Input w true b) :
     (pattern w b).eval (env x) = grow true x.val := by
@@ -130,9 +123,9 @@ private def growth [DecidableEq Instr] (w : Bool) (p : Checked) (b : Label) (e :
     if h : b.order=.gt ∧ f=pair .original .count ∧ m=0 then
       let g ← provider? p q
       return h.2.1 ▸ h.2.2 ▸ prepare g h.1
-    if h : b.order=.gt ∧ b.ok ∧ f=full w .reserved ∧ m=1 then
-      let g ← Fill.worker? w q
-      return h.2.2.1 ▸ h.2.2.2 ▸ refill g.down h.1 h.2.1
+    if h : f=full w .reserved ∧ m=1 then
+      let g ← Fill.worker? q
+      return h.1 ▸ h.2 ▸ refill g.down
     none
   | true =>
     if h : b.order≠.lt then (pattern w b).worker Subtype.val (exactGrow h) (grow? w p)

@@ -15,6 +15,7 @@ def repeated : Op → Bool
 theorem simple (free : repeated op = false) :
     Ensures (Both c op s) (transfer c pc held s op) := by
   cases op
+  case' fillRange _ first _ _ => cases first
   case' bank a | host a | protocol a | destination a | object a => cases a
   all_goals try contradiction
   all_goals dsimp only [transfer]

@@ -38,7 +38,7 @@ private theorem written (seen : Matches rs args row s) (buf : row[d]! = .data (.
 
 theorem copies_effect (seen : Matches rs args a s) (raw : runOp policy s m op = .ok out)
     (copy : copyTarget op = some (d,src)) (kind : a[d]! = .data (.buffer t))
-    (source : src.all fun i => decide (a[i]!.fits (.slice t))) : Copied rs args a s m out t := by
+    (source : (src.input? t).all fun (i,ty) => decide (a[i]!.fits (layout rs ty))) : Copied rs args a s m out t := by
   cases op <;> cases copy
   all_goals
     obtain ⟨⟨cap,xs⟩,read,more⟩ := Result.bind_ok raw
@@ -52,10 +52,15 @@ theorem copies_effect (seen : Matches rs args a s) (raw : runOp policy s m op = 
       first
       | unfold IndexedBuffer.copyWithin at applied
       | unfold IndexedBuffer.extendWithin at applied
+      | unfold IndexedBuffer.fillRange at applied; dsimp only at applied
       | unfold IndexedBuffer.copyFromSlice at applied
       | unfold IndexedBuffer.appendSlice at applied
       split at applied <;> cases applied
       repeat' first | apply append | exact items | exact extract xs items
+      all_goals try
+        intro v hv
+        obtain ⟨_,rfl⟩ := Array.mem_replicate.mp hv
+        exact seen.value (of_decide_eq_true source) read
       all_goals
         obtain ⟨_,sliceRead,src⟩ := Result.bind_ok read
         cases seen.value (of_decide_eq_true source) sliceRead with

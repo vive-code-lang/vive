@@ -173,6 +173,15 @@ where
 @[inline] def equalBytes (x y : ByteArray) : Bool :=
   equalElements x.size y.size fun i hi hj => x[i] == y[i]
 
+/-- Copy one live seed over a fitted interval. A missing first index
+    means initialize only the vacant suffix, never shorten a longer buffer. -/
+def fillRange (live : Array α) (cap : Nat) (first : Option Nat) (stop : Nat) (seed : α) :
+    Option (Array α) :=
+  let start := first.getD (min live.size stop)
+  if start ≤ live.size ∧ start ≤ stop ∧ stop ≤ cap then
+    some (splice live start stop (Array.replicate (stop-start) seed))
+  else none
+
 /-- Replace precisely the initialized interval, or leave the buffer untouched. -/
 @[inline] def copyFromSlice (live : Array α) (first stop : Nat) (source : Subarray α) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ stop - first = source.size then

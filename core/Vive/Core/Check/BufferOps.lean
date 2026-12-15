@@ -56,6 +56,12 @@ def resolveBufferOp (d : OperandScope) (words : List String) : Result Op := do
     let (buf, src) ← correspondingSlice a b "buffer.extend_from_slice"
     return .appendSlice buf src
   | ["buffer.reverse_range", a, first, count] => return .reverseRange (← buffer a) (← w first) (← w count)
+  | ["buffer.fill", a, first, stop, seed] =>
+    let j ← buffer a
+    return .fillRange j (some (← w first)) (← w stop) (← d.typed seed (← bufferElem d j))
+  | ["buffer.extend_to", a, stop, seed] =>
+    let j ← buffer a
+    return .fillRange j none (← w stop) (← d.typed seed (← bufferElem d j))
   | ["buffer.copy_from_slice", a, first, stop, b] =>
     let (buf, src) ← correspondingSlice a b "buffer.copy_from_slice"
     return .copyFromSlice buf (← w first) (← w stop) src

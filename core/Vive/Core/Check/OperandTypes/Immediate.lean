@@ -16,8 +16,8 @@ def Immediate (g : Env) : Op → Prop
   | .hash _ a | .equal a _ | .compareKeys _ a _ => Valid g.records .key (g.ty a)
   | .hashRef _ a | .relateRefs .equal _ a _ => Valid g.records .key (g.ty a).referent
   | .relateRefs .compare _ a _ => Valid g.records .order (g.ty a).referent
-  | .copyWithin dst .. | .copyFromSlice dst .. => ∃ t, g.ty dst = .buf t ∧ Valid g.records .copy t ∧ Valid g.records .forget t
-  | .extendWithin dst .. | .appendSlice dst .. => ∃ t, g.ty dst = .buf t ∧ Valid g.records .copy t
+  | .copyWithin dst .. | .copyFromSlice dst .. | .fillRange dst (some _) .. => ∃ t, g.ty dst = .buf t ∧ Valid g.records .copy t ∧ Valid g.records .forget t
+  | .extendWithin dst .. | .appendSlice dst .. | .fillRange dst none .. => ∃ t, g.ty dst = .buf t ∧ Valid g.records .copy t
   | _ => True
 
 theorem Immediate.copies (yes : Immediate g op) : Copies g op := by
@@ -43,13 +43,13 @@ theorem Immediate.used (yes : Immediate g op) (local_ : delayed op = false) (req
     Valid g.records k.1 k.2 := by
   dutyCases op at req
   case equalViews => exact compared yes req
-  case copyWithin | copyFromSlice =>
+  case copyWithin | copyFromSlice | fillRange.some =>
     obtain ⟨t,ty,copy,forget⟩ := yes
     rw [ty] at req
     rcases List.mem_cons.mp req with rfl | rest
     · exact copy
     · cases List.mem_singleton.mp rest; exact forget
-  case extendWithin | appendSlice =>
+  case extendWithin | appendSlice | fillRange.none =>
     obtain ⟨t,ty,copy⟩ := yes
     rw [ty] at req
     cases List.mem_singleton.mp req; exact copy
@@ -62,6 +62,7 @@ private theorem mapped {r : ReadMap} (ty : r.Typed g.slots) (op : Op) :
     Immediate g (r.operation op) = Immediate g op ∧ usedBy g (r.operation op) = usedBy g op := by
   cases op
   case' scalar _ expr => cases expr
+  case' fillRange _ first _ _ => cases first
   case' object op | host op | protocol op | bank op | destination op => cases op
   case' relateRefs relation _ _ _ => cases relation
   case' object.fill | hashRef | relateRefs.equal | relateRefs.compare | equalViews =>
@@ -85,7 +86,9 @@ theorem immediate_place (valid : Valid g.records .copy (g.ty dst)) : Immediate g
 theorem bulk (found : Requirements.bulkUses op = some (dst,ks)) (ty : g.ty dst = .buf t)
     (copy : Requirements.Property.duplicate ∈ ks → Valid g.records .copy t)
     (forget : Requirements.Property.forget ∈ ks → Valid g.records .forget t) : Immediate g op := by
-  cases op <;> cases found
+  cases op
+  case' fillRange _ first _ _ => cases first
+  all_goals cases found
   all_goals first
     | exact ⟨t,ty,copy List.mem_cons_self,forget (List.mem_cons_of_mem _ List.mem_cons_self)⟩
     | exact ⟨t,ty,copy List.mem_cons_self⟩

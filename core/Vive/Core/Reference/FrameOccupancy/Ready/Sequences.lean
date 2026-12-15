@@ -6,6 +6,9 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 
 def SequenceOperands (rs : List Record) (a : Facts) : Op → Prop
   | .openSlice _ i x y => StorageOperand rs a i .window ∧ WordOperand a x ∧ WordOperand a y
+  | .fillRange i first stop seed =>
+      StorageOperand rs a i .buffer ∧ WordOperand a (first.getD (.lit 0)) ∧
+        WordOperand a stop ∧ a[seed]!.present = some true
   | .copyFromSlice i x y src =>
       StorageOperand rs a i .buffer ∧ StorageOperand rs a src .slice ∧ WordOperand a x ∧ WordOperand a y
   | .appendSlice i src => StorageOperand rs a i .buffer ∧ StorageOperand rs a src .slice
@@ -22,6 +25,12 @@ theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperan
     obtain ⟨_, x⟩ := seen.word ok.2.1
     obtain ⟨_, y⟩ := seen.word ok.2.2
     cases b <;> cases shape <;> try contradiction
+  case' fillRange _ first _ _ =>
+    obtain ⟨_, _, buf⟩ := seen.observe ok.1
+    obtain ⟨_, x⟩ := seen.word ok.2.1
+    obtain ⟨_, y⟩ := seen.word ok.2.2.1
+    obtain ⟨_, seed⟩ := seen.live ok.2.2.2
+    cases first <;> simp only [Option.getD] at x
   case' copyFromSlice =>
     obtain ⟨_, _, buf⟩ := seen.observe ok.1
     obtain ⟨_, view⟩ := seen.observe ok.2.1
@@ -39,7 +48,7 @@ theorem Matches.runsSequence (seen : Matches rs args row s) (ok : SequenceOperan
   case' compactClose | compactNext | compactNextBack | compactLast =>
     obtain ⟨_, _, cursor⟩ := seen.observe ok
   all_goals
-    simp only [runOp, Result.pure_ok, Result.ok_bind, Bool.false_eq_true, ↓reduceIte, *]
+    simp only [runOp, Option.mapM, Result.pure_ok, Result.ok_bind, Bool.false_eq_true, ↓reduceIte, *]
     repeat' first | exact ⟨_, rfl⟩ | split
 
 end Vive.Core.Reference.FrameOccupancy.Composition

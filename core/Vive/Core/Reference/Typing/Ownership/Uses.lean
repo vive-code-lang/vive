@@ -35,7 +35,7 @@ theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : Has
     apply (slot _ ?_).representation
     operand_facts at bounds
     first | assumption | exact bounds.1 | exact bounds.2
-  case copyWithin | copyFromSlice | extendWithin | appendSlice =>
+  case copyWithin | copyFromSlice | extendWithin | appendSlice | fillRange.some | fillRange.none =>
     split at copy <;> try contradiction
     rename_i elem eq
     simp at copy

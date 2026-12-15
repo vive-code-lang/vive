@@ -81,6 +81,9 @@ variant_codec (DestinationOp α β)
 variant_codec (ScalarOp α β)
 variant_codec (IR.Instruction α)
 
+-- The absent first index of a fill uses JSON null. Every IR.Arg is a payload.
+variable [Payload β]
+
 set_option maxHeartbeats 2400000 in
 variant_codec (Operation α β)
 

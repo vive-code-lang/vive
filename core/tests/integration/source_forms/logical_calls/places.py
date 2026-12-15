@@ -221,6 +221,60 @@ pub fn caller(key:word):word
         assert [observe(fn, n)[0] for n in range(6)] == [1, 12, 23, 34, 91, 92]
         self.check_framed("sourceOwnership", "selectedExecution")
 
+    def test_reserved_fill_reads_index_and_count_before_the_seed(self):
+        fn = self.export("""import std.vector as v
+record Cell repr C value:word derive copy forget
+fn tick(edit i:word):word
+  i++
+  return i
+pub fn caller(n:word):word
+  using rows := buffer.init<Cell>(2)?
+  v.extend_to(edit rows, 2, Cell(9))?
+  i := 0
+  if try v.fill_reserved(edit rows, i, tick(edit i)? -% n, Cell(tick(edit i)?))
+    return 10 * i + rows[0].value
+  return 100 * i + rows[0].value
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (0, 1, 2)] == [22, 29, 209]
+        self.check_framed("sourceOwnership", "selectedExecution", "renderedFills")
+
+    def test_imported_fill_calls_never_edit_their_read_only_buffer(self):
+        (self.work / "ops.vive").write_text("""pub fn fill(rows:&buffer<word>, lo hi seed:word)
+  guard lo <= hi
+pub fn extend_to(rows:&buffer<word>, stop seed:word)
+  guard stop <= rows.capacity
+""")
+        fn = self.export("""import std.vector as v
+import ops as buffer
+pub fn caller(n:word):word
+  using rows := buffer.init<word>(2)?
+  v.extend_to(edit rows, 1, 1)?
+  v.fill_reserved(edit rows, 0, 1, 10)?
+  seed := 7
+  buffer.fill rows 0 1 seed ?
+  if !try buffer.extend_to(rows,n,seed) return 9
+  return rows.len * 10 + rows[0]
+""", [WORD])
+        assert [observe(fn, n)[0] for n in (1, 2, 3)] == [20, 20, 9]
+        self.check_framed("renderedFills")
+
+    def test_buffer_receiver_keeps_its_parenthesized_calls(self):
+        fn = self.export("""record Run limit:word derive copy forget
+fn Run_fill(r:Run, n:word)
+  guard n < r.limit
+fn Run_extend_to(r:Run, n:word)
+  guard n > 0
+pub fn caller(n:word):word
+  buffer := Run(3)
+  if try buffer.fill(n)
+    on fail return 8
+    buffer.extend_to(n)?
+    return 7
+  return 9
+""", [WORD])
+        assert [observe(fn, i)[0] for i in (0, 1, 3)] == [8, 7, 9]
+        self.check_framed()
+
     def test_repeat_keeps_a_seed_that_requires_disposal(self):
         fn = self.export("""opaque record Entry value:word derive copy
 pub fn caller(n:word):word

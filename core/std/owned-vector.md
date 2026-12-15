@@ -119,9 +119,15 @@ an empty buffer. A record can grant `derive copy` alone. The caller
 releases a temporary seed of that type on both exits. Keep a named
 seed under `using` or transfer or dispose of it yourself.
 
-The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
+The checked worker initializes the whole prefix after one allocation
+request. Native code can request zeroed storage when every scalar
+field of the seed has all-zero bits. Other seeds, including negative
+zero, take ordinary typed copies. Page allocation depends on the allocator.
 
-The `sourceFramed` certificate covers the generic seed copy and the assignment selected for a live `word` seed. The [worker proof](../Vive/Core/Reference/Library/BufferRepeat/Worker.lean) bounds both forms by 391 reference-machine steps, including allocation refusal. [Check the last word in a repeated buffer](../tests/integration/place_values/copy_elements.vive).
+The `sourceFramed` certificate connects the supplied count and seed to
+the [worker](../Vive/Core/Reference/Library/BufferRepeat/Worker.lean).
+It takes three Reference instructions on success and two on refusal.
+[Check the last word in a repeated buffer](../tests/integration/place_values/copy_elements.vive).
 
 Write `using rows := v.filled(n, seed)?` to infer the element type
 from the seed. [vector_filled.vive](vector_filled.vive) supplies just this
@@ -195,21 +201,19 @@ After reserving storage, call `v.extend_to(edit rows, stop, seed)?`
 to fill the uninitialized suffix up to length `stop` with copies of
 `seed`. If the buffer is already that long, it stays unchanged. If
 `stop` exceeds capacity, the call refuses before writing. It never
-reallocates or truncates the buffer. Scalar fills can use the
-[typed range optimization](../design/loop-optimizer.md#copying-and-filling-typed-ranges).
+reallocates or truncates the buffer. A record seed needs `derive copy`.
 The [Reference contract](../Vive/Core/Reference/Library/BufferRepeat/Fill.lean)
-checks the selected worker for a live length at most its capacity, both below
-$2^{64}$. Its bound is $5+5k$ steps for $k$ added residents. A record seed
-needs `derive copy`. The worker disposes of a copy if its append refuses.
+takes two instructions on either exit when length is at most capacity,
+both below $2^{64}$. One instruction can write many elements.
 A loop of individual `buffer.put` operations keeps every successful append.
 
 For the same length and capacity assumptions, the
 [resize model](../Vive/Core/Reference/Library/BufferRepeat/Resize/Model.lean)
 specifies the resulting items, capacity, seed and memory on each exit.
 Let $k$ count added or removed residents. The Reference bounds are
-$8+5k$ for `vector_grow_to` and $12+5k$ for `vector_resize_exact`.
-`vector_resize_copy` adds the selected reserve worker's constant bound
-to $12+5k$. [Truncation](../Vive/Core/Reference/Library/Compaction/Truncate.lean)
+$5$ for `vector_grow_to` and $9+3k$ for `vector_resize_exact`.
+With the standard reserve worker, `vector_resize_copy` takes at most
+$24+3k$ instructions. [Truncation](../Vive/Core/Reference/Library/Compaction/Truncate.lean)
 releases the suffix in order within $4+3k$ steps. Clearing delegates
 to truncation at zero and takes at most $7+3k$. These bounds apply to
 the checked workers matched by the proof, including their calls.
@@ -413,13 +417,14 @@ Starting with four live bytes `abcd` and capacity six,
 Filling two positions at index one with `u8(33)` then yields `a!!yz`.
 [Run the copy and fill examples](tests/byte_buffer/main.vive).
 
-For a long fill of a multi-byte value, the library writes a short run
-and reuses it as the source of bulk copies. The [vector fill benchmark](../../benchmarks/cases/stdlib/vectors/std_vector_fill/README.md)
-measures this on initialized storage and on the reserved tail.
-The [fill model](../Vive/Core/Reference/Library/BufferRepeat/Overwrite/Model.lean)
-covers both paths, including repeated copies from the filled prefix.
-The selected worker takes at most $37+15n$ Reference steps for $n$
-elements filled. A refusal writes nothing and takes at most 37 steps.
+When a fill crosses the old end, the worker checks capacity before
+discarding the covered suffix. The [fill model](../Vive/Core/Reference/Library/BufferRepeat/Overwrite/Model.lean)
+accounts for that disposal. The selected worker takes at most $17+3n$
+Reference instructions for $n$ elements filled. A refusal writes
+nothing and takes at most 17 instructions. The [native fill certificate](../design/checked-declarations.md#what-does-the-native-plan-preserve)
+starts at the range write after any disposal. The
+[vector fill benchmark](../../benchmarks/cases/stdlib/vectors/std_vector_fill/README.md)
+measures native writes to initialized storage and the reserved tail.
 
 ## Follow one record through both exits
 

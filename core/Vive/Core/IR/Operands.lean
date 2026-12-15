@@ -138,6 +138,8 @@ def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
   | .extendWithin a i j => return .extendWithin (← s .update a) (← w i) (← w j)
   | .reverseRange a i n => return .reverseRange (← s .update a) (← w i) (← w n)
   | .copyFromSlice d i j a => return .copyFromSlice (← s .update d) (← w i) (← w j) (← s .read a)
+  | .fillRange d i j a =>
+    return .fillRange (← s .update d) (← i.mapM w) (← w j) (← s .read a)
   | .appendSlice d a => return .appendSlice (← s .update d) (← s .read a)
   | .compactOpen d a i => return .compactOpen (← s .write d) (← s .take a) (← w i)
   | .compactClose d a => return .compactClose (← s .write d) (← s .take a)

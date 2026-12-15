@@ -7,6 +7,8 @@ import Vive.C.Compaction.Header.Reader
 import Vive.C.Objects.Arrays.Helper
 import Vive.Compiler.Rendered.Compaction.Drain.Ordered
 import Vive.C.Exchange.Locator
+import Vive.Compiler.Optimization.Filling
+import Vive.Compiler.Rendered.ObjectStorage
 import ViveProofs.Renderer.BufferEnd.Read
 import ViveProofs.ABI.Resources.Aligned.Public
 import ViveProofs.ABI.Resources.Sites.Public
@@ -115,6 +117,37 @@ run_cmd
   let .error why := Compiler.Rendered.Releases.validate l { unit with definitions := ds }
       | throwError "missed a conditional destructor change"
   unless why.reason.startsWith "ordinary/speed/swap:" do throwError "{why.reason}"
+
+run_cmd
+  let source ← Compiler.load "../../surface/spec/examples/reserved-fill.vive"
+  let (src,_) ← IO.ofExcept (source.prepareRoots "main")
+  let l ← IO.ofExcept (Native.Lowering.prepare src "main" "vv_" true)
+  let survey := Compiler.Optimization.Filling.survey
+  let .ok v := survey.verify l "main" | throwError "missing typed fill"
+  let .ok _ := Compiler.Rendered.ObjectStorage.inspect src "main" v.product.unit (l.toModule.symbol "main") []
+    | throwError "missing managed fill worker"
+  for (before,after) in [("count = end - start","count = end"),(".len = end;",".cap = end;"),
+      ("dst[k + j] =","dst[j] ="),("count-k : 2048","count-k : 2049"),("*dst++ =","*dst =")] do
+    let ds := v.product.unit.definitions.map (·.replace before after)
+    if (survey.validate l {v.product.unit with definitions := ds}).isOk then
+      throwError "accepted a fill with {after}"
+
+run_cmd
+  let code := "record Pair repr C left right:word derive copy forget\n" ++
+    "pub fn filled(edit rows:buffer<Pair>, n:word, seed:Pair)\n  buffer.fill rows 0 n seed ?\n"
+  let .ok source := Compiler.fromSource code | throwError "no pair procedure"
+  let (src,_) ← IO.ofExcept (source.prepareRoots "filled")
+  let l ← IO.ofExcept (Native.Lowering.prepare src "filled" "vv_" true)
+  let survey := Compiler.Optimization.Filling.survey
+  let .ok v := survey.verify l "filled" | throwError "missing pair fill"
+  let unit := v.product.unit
+  let reversed := unit.definitions.map fun t =>
+    (t.replace ".field_left," ".field_right,").replace ".field_right};" ".field_left};"
+  let shifted := unit.definitions.map (·.replace "dst+k, dst," "dst+k, dst+1,")
+  let empty := unit.definitions.map (·.replace "if (n > 1024) n = 1024;" "if (n > 0) n = 0;")
+  for ds in [reversed,shifted,empty] do
+    if (survey.validate l {unit with definitions := ds}).isOk then
+      throwError "accepted a changed seed or an invalid prefix copy"
 
 run_cmd
   let source ← Compiler.load "../../core/tests/integration/objects/packets.vive"

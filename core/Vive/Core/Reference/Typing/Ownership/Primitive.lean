@@ -29,7 +29,7 @@ theorem Realizes.cost (forms : RecordForms g.records) (tags : WordTags g.records
   case scalar => exact st.scalar_cost dups types reads ran
   case object | lend | restore => exact st.object_cost perm dups types reads enough ran rfl
   case host => exact st.host_cost forms nominals types reads enough ran
-  case copyWithin | copyFromSlice | appendSlice | extendWithin => exact st.copy_cost dups types.1 reads ran rfl
+  case copyWithin | copyFromSlice | appendSlice | extendWithin | fillRange => exact st.copy_cost dups types.1 reads ran rfl
   all_goals first
     | exact st.simple_cost (d := g.caller) perm types reads rfl enough ran
     | exact (st.transfer forms tags types reads ran rfl).balance st perm types reads rfl enough

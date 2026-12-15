@@ -48,13 +48,13 @@ def remove (words : Bool) :=
   rule "Collection.Dense.Edit.Request.remove" (dense words)
     "transfers the indexed resident and keeps the order of every other resident" bad held "suffix length"
     (Collection.Dense.Edit.selected (w:=words)) (Collection.Dense.Edit.remove? words)
-def fill (wordCopy : Bool) :=
+def fill :=
   Raw.Contract.forwardWidth (rule "BufferRepeat.Overwrite.Request.spec"
     "a vector with length ≤ capacity < 2^64, a word index and count, and a seed the checker allows copying and forgetting"
     "repeats the seed over the range, retaining any surrounding residents"
     "a gap or mathematical end past capacity leaves the vector and memory intact"
     "retains capacity and seed, accounting for any suffix trimmed before growth" "residents filled"
-    (BufferRepeat.Overwrite.Request.spec (w:=wordCopy)) (BufferRepeat.Overwrite.read? wordCopy)) 4
+    BufferRepeat.Overwrite.Request.spec BufferRepeat.Overwrite.read?) 4
     (fun _ => ⟨rfl,rfl⟩)
 def extendTo (wordCopy : Bool) :=
   Raw.Contract.forwardWidth (rule "Vive.Core.Reference.Library.BufferRepeat.Fill.Request.spec" "A vector with length ≤ capacity < 2^64, a target length and a copyable seed"
@@ -179,7 +179,7 @@ def popRemove :=
     "Returns the prefix. The caller retains the removed resident."
     "Always succeeds" unchanged "constant" VectorPop.remove VectorPop.remove?
 def get : Registry
-  | "vector_filled",[t] => some (BufferRepeat.Filled.method (t == .word))
+  | "vector_filled",[_] => some BufferRepeat.Filled.method
   | "vector_init",[.word] => some (initAt false)
   | "vector_push",[_] => some (insertion true false)
   | "vector_insert",[_] => some (insertion true true)
@@ -198,7 +198,7 @@ def get : Registry
   | "vector_pop_if_remove",[_] => some popRemove
   | "vector_swap_remove",[t] => some (edit .swapRemove (t == .word))
   | "vector_swap",[_] => some (edit .swap false)
-  | "vector_fill_reserved",[t] => some (fill (t == .word))
+  | "vector_fill_reserved",[_] => some fill
   | "vector_extend_to",[t] => some (extendTo (t == .word))
   | "vector_grow_to",[t] => some (grow (t == .word))
   | "vector_resize_exact",[t] => some (resize (t == .word) true)

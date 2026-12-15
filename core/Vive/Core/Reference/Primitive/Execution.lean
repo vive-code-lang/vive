@@ -412,6 +412,12 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) (op : Op) : Result
     let start ← readArg slots first
     let endAt ← readArg slots stop
     editBuffer buf cap fun _ => IndexedBuffer.extendWithin live cap start.toNat endAt.toNat
+  | .fillRange buf first stop src => do
+    let (cap, live) ← readBuffer slots buf
+    let start ← first.mapM (readArg slots)
+    let endAt ← readArg slots stop
+    let value ← liveAt slots src
+    editBuffer buf cap fun _ => IndexedBuffer.fillRange live cap (start.map UInt64.toNat) endAt.toNat value
   | .copyFromSlice buf first stop src => do
     let (cap, live) ← readBuffer slots buf
     let start ← readArg slots first

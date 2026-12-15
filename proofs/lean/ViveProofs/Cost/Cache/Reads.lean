@@ -78,6 +78,7 @@ theorem transfer_eq (h : Similar a b) (calls : LookupEq a.program b.program (nam
   cases op <;> try rfl
   case destination v | object v | protocol v => cases v <;> try rfl
   case caseOf src label fields borrowed => cases borrowed <;> rfl
+  case fillRange _ first _ _ => cases first <;> rfl
   case call n ts args windows =>
     simp only [Check.transfer]
     apply before

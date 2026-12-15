@@ -8,7 +8,7 @@ namespace ViveProofs.Execution.Domains
 open Vive.Core Reference Typing
 open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 
-open FrameOccupancy.Composition (copyTarget base_array)
+open FrameOccupancy.Composition (copyTarget CopySource base_array)
 variable {g : Env}
 
 private theorem All.extract (h : All rs t xs) : All rs t (xs.extract lo hi) := by
@@ -34,8 +34,10 @@ private theorem State.materialized (h : State g s) (shape : g.ty src = .slice t)
 
 theorem State.copies (h : State g s) (shape : Shape g op) (run : runOp policy s m op = .ok out)
     (copy : copyTarget op = some (d,src)) : Values g.records g.slots out.slots := by
-  have types : ∃ t, g.ty d = .buf t ∧ ∀ a, src = some a → g.ty a = .slice t := by
+  have types : ∃ t, g.ty d = .buf t ∧ ∀ a ty, src.input? t = some (a,ty) → g.ty a = ty := by
     cases op <;> cases copy
+    case fillRange =>
+      exact ⟨_,shape,by simp [CopySource.input?]⟩
     all_goals
       simp only [Shape] at shape
       first
@@ -43,10 +45,10 @@ theorem State.copies (h : State g s) (shape : Shape g op) (run : runOp policy s 
         split at kind <;> try contradiction
         rename_i t buf
         rw [buf] at ty
-        exact ⟨t,buf,fun _ e => by cases e; exact (Option.some.inj ty).symm⟩
+        exact ⟨t,buf,fun _ _ e => by cases e; exact (Option.some.inj ty).symm⟩
       | split at shape <;> try contradiction
         rename_i t buf
-        exact ⟨t,buf,by simp⟩
+        exact ⟨t,buf,by simp [CopySource.input?]⟩
   obtain ⟨t,kind,source⟩ := types
   cases op <;> cases copy
   all_goals
@@ -62,9 +64,15 @@ theorem State.copies (h : State g s) (shape : Shape g op) (run : runOp policy s 
     first
     | unfold IndexedBuffer.copyWithin at applied
     | unfold IndexedBuffer.extendWithin at applied
+    | unfold IndexedBuffer.fillRange at applied; dsimp only at applied
     | unfold IndexedBuffer.copyFromSlice at applied
     | unfold IndexedBuffer.appendSlice at applied
     split at applied <;> cases applied
-    repeat' first | apply All.append | exact items | exact items.extract | exact h.materialized (source _ rfl) read
+    repeat' first | apply All.append | exact items | exact items.extract | exact h.materialized (source _ _ rfl) read
+    all_goals
+      intro x hx
+      obtain ⟨_,rfl⟩ := Array.mem_replicate.mp hx
+      rw [←source _ _ rfl]
+      exact h.read read
 
 end ViveProofs.Execution.Domains

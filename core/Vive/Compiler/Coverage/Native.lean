@@ -297,6 +297,7 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
         cursor.consuming.toList.map ("renderedVectorInto", ·) ++
         cursor.drain.toList.map ("renderedVectorDrain", ·) ++
         (exchangeWorkers l root product).toList.map ("renderedExchanges", ·) ++
+        (fillWorkers l root product).toList.map ("renderedFills", ·) ++
         (tagDecisions l root workerChecks).toList.map ("nativeTagDecisions", ·) ++
         (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
         (scheduledBounds l root workerChecks report).toList.map ("scheduledBounds", ·)

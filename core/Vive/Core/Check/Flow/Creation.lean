@@ -38,6 +38,7 @@ theorem produced (p : Parents c g) (fixed : Edits.repeated op = false) (apart : 
   cases op
   case' bank a | host a | protocol a | destination a | object a => cases a
   case' openWindow w => cases w
+  case' fillRange _ first _ _ => cases first
   case' borrow _ _ path => obtain ⟨edit,_⟩ := path; cases edit
   all_goals try contradiction
   all_goals dsimp only [transfer]
