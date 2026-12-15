@@ -244,92 +244,72 @@ def Traversal.run? (walk : Traversal p) (start : Lap) (arm : Option Arm)
     | _ => ({lap := start,pc := walk.first},{})
   let origin := entry.visited
   let helpers := entry.lap.mapperSteps
-  let mut lap := entry.lap
-  let mut cursor := entry.toLapCursor
-  let mut choices := #[]
-  let mut decision := trace
-  for _ in [origin:count] do
+  let rec run (steps : Nat) (lap : Lap) (cursor : LapCursor) (choices : Array ReadChoice)
+      (decision : SplitTrace) : Option (Lap × SplitTrace × StreamReads) :=
     let pc := cursor.pc
-    if pc == head then break
-    guard (inside pc)
-    match ← p.code[pc]? with
-    | .jump dst => cursor := cursor.advance dst
-    | .step (.cmp c x y) next other =>
-      let t := Test.mk c (← lap.read x) (← lap.read y) true
-      if let some taken := t.constant? then
-        cursor := cursor.advance (if taken then next else other)
-        continue
-      if next == other then
-        cursor := cursor.advance next
-        continue
-      let success := inside next
-      let refusal := inside other
-      if success != refusal then
-        lap ← lap.test {t with takeTrue := success}
-        cursor := cursor.advance (if success then next else other)
-      else if ordinal.any t.ordinalZero then
-        let (result,finish) ← Helpers.branchAt? walk.effects p slots walk.post pc lap
-        guard (inside finish)
-        lap := result
-        cursor := cursor.advance finish
-      else if let some (result,finish,view) := lap.endRead? t ty p.code[other]! then
-        guard (success && refusal)
-        lap := result
-        cursor := {cursor.advance finish with present := cursor.present.push view, endpoint := true}
-      -- Select the arm before its first ambient operation. A later
-      -- pure branch can join the arithmetic through a selection.
-      else if let some test := (Condition.ofTest? lap.body t).filter
-          (fun test => if arm.isNone then !test.hasExtent else !lap.body.ambient) then
-        if let some path := arm then
-          let taken := cursor.advance next
-          let (take,tests) ← path.follow? decision test ⟨taken,lap⟩ budget
-          decision := tests
-          cursor := if take then taken else {taken with pc := other}
-        else if let some (result,choice,join) := lap.chooseRead? p ty test next other then
-          lap := result
-          cursor := cursor.advance join
-          choices := choices.push choice
+    if pc == head then do
+      guard (!lap.body.reads.isEmpty || lap.body.wordStore?.isSome)
+      guard (!cursor.branched || !lap.body.terms.any Term.changesFPStatus)
+      let work := decision.work + (cursor.visited-origin) + (helpers-lap.mapperSteps)
+      return (lap,{decision with work},← lap.streamReads? p head cursor.present choices cursor.endpoint)
+    else match steps with
+    | 0 => none
+    | n+1 => do
+      guard (inside pc)
+      let follow (dst : Nat) (s : Lap) := run n s (cursor.advance dst) choices decision
+      match ← p.code[pc]? with
+      | .jump dst => follow dst lap
+      | .step (.cmp c x y) next other =>
+        let t := Test.mk c (← lap.read x) (← lap.read y) true
+        let branch (store : Bool) := Helpers.branchAt? walk.effects p slots walk.post pc lap store
+        let resume (joined : Lap × Nat) := if inside joined.2 then follow joined.2 joined.1 else none
+        if let some taken := t.constant? then follow (if taken then next else other) lap
+        else if next == other then follow next lap
         else
-          guard joinStore
-          let (result,finish) ← Helpers.branchAt? walk.effects p slots walk.post pc lap true
-          guard (inside finish)
-          lap := result
-          cursor := cursor.advance finish
-      else if let some (result,finish) := Helpers.branchAt? walk.effects p slots walk.post pc lap then
-        guard (inside finish)
-        lap := result
-        cursor := cursor.advance finish
-      else
-        guard (success && refusal)
-        let view ← t.equalExtent? lap.body (.literal 0)
-        cursor := {cursor.advance other with present := cursor.present.push view, branched := true}
-    | .step (.call name _ actuals windows) next _ =>
-      if let some expanded := Helpers.expand walk.effects name lap actuals windows (allowAmbient := true) then
-        lap := expanded
-      else
-        let path ← arm
-        let want := path matches .matching ..
-        let (nextLap,test) ← Helpers.expandEntry? walk.effects name lap actuals windows want
-        let condition ← Condition.ofTest? nextLap.body test
-        let (take,tests) ← path.follow? decision condition ⟨cursor,lap⟩ budget
-        guard (take == want)
-        decision := tests
-        lap := nextLap
-      cursor := cursor.advance next
-    | .step op next _ =>
-      if let .borrowCell loan view key := op then
-        if onCell.isNone then
-          let (result,finish) ← walk.cellImage? lap next loan view key
-          lap := result
-          cursor := cursor.advance finish
-          continue
-      lap ← (onCell.bind fun f => f lap op) <|> lap.primitive ty op
-      cursor := cursor.advance next
-    | _ => return ← none
-  let ⟨pc,visited,present,endpoint,branched⟩ := cursor
-  guard (pc == head && (!lap.body.reads.isEmpty || lap.body.wordStore?.isSome))
-  guard (!branched || !lap.body.terms.any Term.changesFPStatus)
-  let work := decision.work + (visited-origin) + (helpers-lap.mapperSteps)
-  return (lap,{decision with work},← lap.streamReads? p head present choices endpoint)
+          let success := inside next
+          let refusal := inside other
+          if success != refusal then
+            follow (if success then next else other) (← lap.test {t with takeTrue := success})
+          else if ordinal.any t.ordinalZero then resume (← branch false)
+          else if let some (s,dst,view) := lap.endRead? t ty p.code[other]! then
+            guard (success && refusal)
+            run n s {cursor.advance dst with present := cursor.present.push view, endpoint := true} choices decision
+          -- Select the arm before its first ambient operation. A later
+          -- pure branch can join the arithmetic through a selection.
+          else if let some test := (Condition.ofTest? lap.body t).filter
+              (fun test => if arm.isNone then !test.hasExtent else !lap.body.ambient) then
+            if let some path := arm then
+              let taken := cursor.advance next
+              let (take,tests) ← path.follow? decision test ⟨taken,lap⟩ budget
+              run n lap (if take then taken else {taken with pc := other}) choices tests
+            else if let some (s,choice,dst) := lap.chooseRead? p ty test next other then
+              run n s (cursor.advance dst) (choices.push choice) decision
+            else
+              guard joinStore
+              resume (← branch true)
+          else if let some joined := branch false then resume joined
+          else
+            guard (success && refusal)
+            let view ← t.equalExtent? lap.body (.literal 0)
+            run n lap {cursor.advance other with present := cursor.present.push view, branched := true} choices decision
+      | .step (.call name _ actuals windows) next _ =>
+        if let some expanded := Helpers.expand walk.effects name lap actuals windows (allowAmbient := true) then
+          follow next expanded
+        else
+          let path ← arm
+          let want := path matches .matching ..
+          let (s,test) ← Helpers.expandEntry? walk.effects name lap actuals windows want
+          let condition ← Condition.ofTest? s.body test
+          let (take,tests) ← path.follow? decision condition ⟨cursor,lap⟩ budget
+          guard (take == want)
+          run n s (cursor.advance next) choices tests
+      | .step op next _ =>
+        match op,onCell with
+        | .borrowCell loan view key,none =>
+          let (s,dst) ← walk.cellImage? lap next loan view key
+          follow dst s
+        | _,_ => follow next (← (onCell.bind fun f => f lap op) <|> lap.primitive ty op)
+      | _ => none
+  run (count-origin) entry.lap entry.toLapCursor #[] trace
 
 end Vive.Core.Loops.Lanes
