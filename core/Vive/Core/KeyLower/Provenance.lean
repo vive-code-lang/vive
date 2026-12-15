@@ -49,14 +49,15 @@ order can change, preserving the full layout and nominal name of each record. -/
 theorem lowerKeys_records (done : lowerKeys p name keep = .ok graph) : graph.records.Perm p.records := by
   unfold lowerKeys at done
   obtain ⟨_, _, done⟩ := bind_ok done
-  split at done <;> obtain ⟨_, made, eq⟩ := bind_ok done <;> cases eq
-  · obtain ⟨maybe,reused,done⟩ := bind_ok made
-    cases maybe with
-    | some g =>
-      cases done
-      rw [(KeyLower.sourceGraphWith_results reused).1]
-    | none => exact KeyLower.lowerInstances_records done
-  exact KeyLower.lowerInstances_records made
+  split at done
+  case' isTrue =>
+    obtain ⟨bodies, _, done⟩ := bind_ok done
+    cases bodies
+    case some => cases done; rfl
+  all_goals
+    obtain ⟨_, made, eq⟩ := bind_ok done
+    cases eq
+    exact KeyLower.lowerInstances_records made
 
 /-- Every emitted literal descriptor indexes its complete original data. -/
 theorem lowerKeys_interned (done : lowerKeys p name = .ok graph) : ByteLiterals.Interned graph := by

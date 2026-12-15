@@ -20,7 +20,10 @@ end
 
 proc medium in x:word ok = err =
   tabulate u16 7
-  add x x 500
+  locals saved:word
+  set saved x
+  add x saved 500
+  le x x ?
   return ok
 end
 

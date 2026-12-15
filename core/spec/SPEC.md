@@ -5204,6 +5204,8 @@ is the index, and a table row cannot contain a reference. Both forms
 use the same count and fuel bounds. Structural key operations in the
 initializer and its helpers are lowered before evaluating any row.
 This includes [comparing a value with itself](../bench/tabulate/Reference.lean).
+A native export can evaluate the [optimized initializer](../bench/tabulate/native.vive)
+after eliminating redundant copies and branches.
 
 The [table emitter](../Vive/Core/Tabulate.lean) runs the initializer on
 each index from zero through `count - 1`. Each row starts with fresh

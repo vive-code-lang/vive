@@ -56,12 +56,14 @@ def KeyLower.selectInstances (p : Checked) (lookup : SourceLookup p)
   if let some graph ← sourceGraphWith p lookup.val reuse all then return (graph,[])
   lowerInstances p entry all others lookup
 
-/-- Specialize a concrete reference entry. Table evaluation can keep a
-    closed graph of ordinary instructions, including the table declaration. -/
+/-- Tables can run ordinary checked bodies after optimization, even if an
+    instruction became unreachable. Rechecking their source would lose those edits. -/
 def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
   let all ← concreteInstances p entry
-  let graph ← if keepConcrete then
-    KeyLower.selectInstances p (.indexed p) (KeyLower.ordinaryCode p) all entry
+  let graph ← if keepConcrete then do
+      match ← KeyLower.sourceBodies p.instanceReader.procedure (KeyLower.ordinaryCode p) all [] with
+      | some procs => pure ({p with procs}, [])
+      | none => KeyLower.lowerInstances p entry all
     else KeyLower.lowerInstances p entry all
   return graph.1
 
