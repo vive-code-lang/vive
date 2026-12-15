@@ -197,6 +197,50 @@ def operands(op):
     return {n for arg in arguments for n in re.split(r"[\[\],]", arg)}
 
 
+def _shared_worker_labels(files, owner, borrowed, replaced):
+    """Make worker binders visible where the draft captured a supplied name."""
+    for src in files.values():
+        plain = ((at, head, name, name, name)
+                 for at, (head, (_, name)) in src.trace("worker_label"))
+        opened = ((at, head, name, slot, field)
+                  for at, (head, (name, (slot, field))) in src.trace("worker_open"))
+        for at, head, name, slot, field in chain(plain, opened):
+            home = owner.get(f"{src.path}:{src.position(at)[0]}")
+            calls = src.invocations.get(tuple(head))
+            if not home or not calls:
+                continue
+            inputs = replaced[home, slot]
+            if slot not in borrowed[home] and not any(
+                    key in inputs and field in syntax_names(value) for key, value in calls[0][1]):
+                continue
+            token = NAME.match(src.text, at)
+            if not token:
+                continue
+            role, expanded = expand_name(token[0], dict(calls[0][1]))
+            route = [f"{path}:{line}" for (path, line), _ in calls]
+            if role in home.bound and src.member_inputs[0].get(at) != {False}:
+                yield home, role, route
+            elif expanded == name or token[0].strip("{}") == name:
+                # The first part lends its scope to the whole binder.
+                prefix = token[0].partition("{")[0] or token[0]
+                role = prefix.strip("{}")
+                # A literal binder may share a spelling with an unrelated
+                # default in this template or a forwarding template.
+                src.replace(at, at + len(prefix), "{" + role + "}")
+                scope = home
+                for depth, site in enumerate(route):
+                    if role in scope.bound:
+                        if depth and role not in scope.conflicts and dict(calls[depth][1]).get(role) == role:
+                            yield scope, role, route[depth:]
+                            break
+                        scope.conflicts.add(role)
+                        scope.inputs.add(role)
+                    scope.share({role})
+                    scope = owner.get(site)
+                    if not scope:
+                        break
+
+
 def worker_sites(files):
     for src in files.values():
         for pos, worker in src.trace("worker"):
@@ -316,9 +360,9 @@ def _frame(proc, facts):
     return {s["name"]: None for s in proc["args"]} | slots, labels[key]
 
 
-def _observe_slots(op, fragment, written, slots, labels):
+def _observe_slots(op, used, fragment, written, slots, labels):
     outer = set()
-    for name in operands(op) & slots.keys():
+    for name in used & slots.keys():
         home = slots[name]
         if home is not fragment:
             outer.add(name)
@@ -1352,7 +1396,7 @@ def _skipped_workers(workers, selections):
                         selections[caller].append((site, pos, name, True, [((use,), env)]))
 
 
-def _selected_names(foreign, selections, scopes, rows, marks, prefix):
+def _selected_names(foreign, selections, scopes, rows, marks, prefix, labels):
     """Keep selected names in each caller's scope, including omitted inputs."""
     prefixes = defaultdict(set)
     actuals = {f"{src.path}:{at}": dict(args) for src in {p for p, _ in rows.values()}
@@ -1457,6 +1501,8 @@ def _selected_names(foreign, selections, scopes, rows, marks, prefix):
             provider.review(row[0].start, f"Pass the caller's '{target}' as a template input")
         caller.bindings["used"].extend(sorted(used))
 
+    for fragment, key, route in labels:
+        select(fragment, key, route)
     for (fragment, key, value, site), routes in defaults.items():
         role = prefix(rows[site][0], scopes[site], value, routes)
         fragment.member(key, value, {site: role})
@@ -2738,6 +2784,8 @@ def rewrite(files, sdk=()):
     for declaration in headers:
         _capture_parameters(*declaration, braces)
     facts = _owners(files, owner, words, rows)
+    cells = {f"{src.path}:{src.position(at)[0]}" for src in files.values() for at, _ in src.trace("worker_cell")}
+    borrowed, replaced = defaultdict(set), defaultdict(set)
     declarations = {key: (name, owner.get(key[1]), formals)
                     for key, name, formals in worker_sites(files)}
     foreign = defaultdict(set)
@@ -2760,7 +2808,18 @@ def rewrite(files, sdk=()):
             for op in proc["body"]:
                 site = op["location"]
                 fragment = owner.get(site)
-                outer = _observe_slots(op, fragment, words.get(site, ()), slots, labels)
+                used = operands(op)
+                if home:
+                    # A supplied block or static cell can reach a worker
+                    # slot even through another closure or a packed field.
+                    roots = {arg.partition(".")[0] for arg in used}
+                    for key in roots.intersection(formals):
+                        name = groups.get(key, key)
+                        if fragment is home and site not in cells:
+                            replaced[home, name].update(t.text for t in rows[site][1] if t.text in home.bound)
+                        else:
+                            borrowed[home].add(name)
+                outer = _observe_slots(op, used, fragment, words.get(site, ()), slots, labels)
                 called = set()
                 for target in op["targets"]:
                     if worker := aliases.get((proc["origin"], target)):
@@ -2786,6 +2845,8 @@ def rewrite(files, sdk=()):
                         fragment.observe(free, set(), free, set())
                     if fragment is home:
                         outer.difference_update(formals)
+                    elif home:
+                        called.update(outer.intersection(formals))
                     called.update(groups[n] for n in outer & groups.keys())
                     # A selected index reads a caller slot on an expanded body row.
                     fragment.observe(outer, called, words[site] | (fragment.indices & outer), forwarded[site])
@@ -2864,7 +2925,8 @@ def rewrite(files, sdk=()):
                 template.share({name})
     _lexical_workers(files, scopes, operations, local_names, origins, owner, selections)
     _skipped_workers(workers, selections)
-    prefixes = _selected_names(foreign, selections, templates_by_site, rows, braces, capture)
+    labels = _shared_worker_labels(files, templates_by_site, borrowed, replaced)
+    prefixes = _selected_names(foreign, selections, templates_by_site, rows, braces, capture, labels)
     _locals(files, fragments, owner, rows)
     # A draft default could read a place from the caller, bypassing
     # even a same-named argument on the surrounding fragment.

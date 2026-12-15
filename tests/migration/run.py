@@ -47,6 +47,7 @@ OUTCOMES = {
     "checked_slots": 3,
     "generated_workers": 9,
     "worker_labels": 2072,
+    "worker_capture": 30704,
     "supplied_binders": 183,
     "fragment_blocks": 675,
     "inner_column": 1818565624312424,

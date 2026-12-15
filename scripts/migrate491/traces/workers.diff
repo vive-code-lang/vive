@@ -1,6 +1,6 @@
 --- a/core/Vive/Surface/Frame/Closure.lean
 +++ b/core/Vive/Surface/Frame/Closure.lean
-@@ -104,6 +104,36 @@
+@@ -104,6 +104,62 @@
    let captures := used ++ (flag?.map fun flag => (⟨resume,flag,"word",.edit⟩ : Capture)).toList
    let decl := h.declaration
    let (_,c) ← liftM <| Callable.ofProcedure decl.header decl.procedure.get!
@@ -15,9 +15,35 @@
 +  let siteOf := fun (x : Token) => Lean.toJson (parent.cursor.path, x.line, x.column)
 +  for x in b.params do
 +    if x.text == "=>" then break
-+    if names.contains x.text then
++    if names.contains x.text || h.inputGroups.widths.contains x.text then
 +      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_label",siteOf x,Lean.toJson ((parent.cursor.path,x.line),x.migrationRows,x.text)]).compress)
 +      pure ()
++  let header := b.params.takeWhile (·.text != "=>")
++  let expose := fun (x : Token) (slot alias : String) =>
++    let binding := Lean.toJson ((parent.cursor.path,b.fn.line),x.text,slot,alias)
++    "VIVE491 " ++ (Lean.Json.arr #[.str "worker_open",siteOf x,binding]).compress
++  let mut selectors : Std.HashMap String Token := {}
++  if header[0]?.any (·.text == ":") then
++    for name in Logical.inputRoots (h.inputs ++ h.outputs) do
++      selectors := selectors.insert name header[1]!
++  for i in [1:header.size] do
++    if header[i-1]!.text == ".." && !header[i+1]?.any (·.text == ":") then
++      let x := header[i]!
++      let params := #[x.toSite.token "(",header[i-1]!,x,x.toSite.token ")"]
++      if let .ok group := Logical.localHeader parent.cursor.path site.file h.headers b.fn worker params then
++        for name in Logical.inputRoots group.inputs do
++          selectors := selectors.insert name x
++  for (name,x) in selectors do
++    dbg_trace (expose x name name)
++    pure ()
++  for p in h.inputs do
++    if let some opening := p.opening? then
++      if let .ok fields := opening.resolve compiled.calls compiled.shapes compiled.types {} p.name [] then
++        for (field,_) in fields do
++          let x := (selectors[p.name]? <|> header.find? (·.text == field.text) <|>
++            header.find? (·.text == p.name)).getD opening.target
++          dbg_trace (expose x p.name field.text)
++          pure ()
 +  let reads := Lean.toJson (parent.cursor.path, names, tokens.map fun x => (x.line,x.column))
 +  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_reads",siteOf b.fn,reads]).compress)
 +  for x in b.params ++ tokens do
