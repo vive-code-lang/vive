@@ -59,27 +59,8 @@ private def numerical (all : List (Member p texts)) (f : Member p texts) (pc : N
 
 variable {all : List (Member p texts)}
 
-inductive Action (r : BitDemand.Flow.Reads) (root : String) (all : List (Member p texts)) (f : Member p texts)
-    (pc : Nat) (loc : String) : Instr → Block → Prop where
-  | regular (intact : BitDemand.Flow.original r f.proc.decl.name pc ins) (step : Rule root all f pc loc ins b) :
-      Action r root all f pc loc ins b
-  | selected (plan : AccessPlan p root f.proc) (alias : Iteration.Alias f pc loc (.packed t) (.packed original))
-      (h : permittedRead r f plan pc loc dst src index l y n original) :
-      Action r root all f pc loc (.step (.byteLoad dst src index l) y n) (.packed t)
-
-def RuleAt (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (loc : String) :=
-  match cfg with
-  | .entire => Rule root all f pc loc
-  | .chosen r _ => Action r root all f pc loc
-
-theorem RuleAt.action {cfg : Fields p root} {f : Member p texts} (r : RuleAt cfg all f pc loc ins b) :
-    Action cfg.read root all f pc loc ins b := by
-  cases cfg
-  · exact .regular (fun _ _ => rfl) r
-  · exact r
-
-def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) :=
-  ∃ b, plain b ∧ f.worker.fetch loc = some b ∧ RuleAt cfg all f pc loc ins (C.Views.Control.target b)
+abbrev At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) :=
+  cfg.atLabel false f pc loc (Rule root all f pc loc) ins
 
 inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) : Prop where
   | projected (cert : Projection.Body cfg f)
@@ -138,31 +119,9 @@ where
       | .step op y n,b => if h : loan f.proc f.worker.vars y n op b then .ok ⟨.loan h⟩ else .error "unrecognized block"
       | _,_ => .error "unrecognized block"
 
-private def checkAt (loc : String) (b : Block) : Result (PLift (RuleAt cfg all f pc loc ins b)) :=
-  match cfg with
-  | .entire => check callees f plan pc ins loc b
-  | .chosen r _ => do
-    if same : BitDemand.Flow.original r f.proc.decl.name pc ins then
-      let h ← check callees f plan pc ins loc b
-      return ⟨.regular same h.down⟩
-    match ins,b with
-    | .step (.byteLoad dst src index l) y n,.packed t =>
-      let ⟨.packed original,alias⟩ := (Iteration.alias? f pc loc (.packed t)).getD ⟨_,.direct⟩
-        | throw "different field operation"
-      if h : permittedRead r f plan pc loc dst src index l y n original then return ⟨.selected plan alias h⟩
-      else throw "unproved shortened field access"
-    | _,_ => throw "inconsistent selected field"
-
 private def ordinaryAt (loc : String) (site := f.lookup loc) :
     Result (PLift (At cfg all f pc ins loc)) :=
-  let ⟨row,get⟩ := site
-  match row with
-  | none => .error s!"{f.key.1}:{pc}: missing block"
-  | some b => do
-    if simple : plain b then
-      let rule ← (checkAt cfg callees f plan pc ins loc (C.Views.Control.target b)).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
-      return ⟨b,simple,get,rule.down⟩
-    throw s!"{f.key.1}:{pc}: unproved loop dispatch"
+  cfg.readAt false f plan pc loc ins (check callees f plan pc ins loc) site
 
 private def branches (kind yes no : String) (ok : C.Views.Control.Attached f.worker yes pc →
     C.Views.Control.Attached f.worker no pc → At cfg all f pc ins yes → At cfg all f pc ins no → r) : Result (PLift r) := do
@@ -300,7 +259,7 @@ theorem Image.callWith {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? 
   have someRule {l} (h : At cfg im.all f pc (.step (.call target ts xs ws) y n) l) :
       ∃ loc b, Rule name im.all f pc loc (.step (.call target ts xs ws) y n) b := by
     obtain ⟨b,_,_,rule⟩ := h
-    cases rule.action with | regular _ h => exact ⟨_,_,h⟩
+    cases rule with | regular _ h => exact ⟨_,_,h⟩
   let op : Instr := .step (.call target ts xs ws) y n
   obtain ⟨loc,step⟩ : ∃ loc, Landing cfg im.all f pc op loc ∨ Provided rule f loc op := by
     cases names : C.Views.Control.labels (C.Views.Control.copies f.worker) pc with

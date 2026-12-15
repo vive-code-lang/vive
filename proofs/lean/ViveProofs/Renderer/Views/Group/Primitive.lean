@@ -3,6 +3,8 @@ import ViveProofs.Renderer.Views.Group.Transition
 import ViveProofs.Renderer.Views.Group.Division
 import ViveProofs.Renderer.Views.Group.Conditional
 import ViveProofs.Renderer.Views.Group.Prefix
+import ViveProofs.Renderer.Views.Group.Fields
+import ViveProofs.Optimization.BitDemand.Realization
 import ViveProofs.Renderer.Views.Iteration.Opening
 import ViveProofs.Renderer.Views.Iteration.Transition
 import ViveProofs.Renderer.Views.Iteration.Reload
@@ -53,6 +55,13 @@ private theorem boundedWord (mode : Option (ViewC.Projection.Body cfg f)) (fits 
   | none => exact fits
   | some _ => exact Projection.bounded fits
 
+private theorem retained (mode : Option (ViewC.Projection.Body cfg f)) (e : Effect) :
+    display mode e = Packed.retained mode.isSome f.worker.vars e := by cases mode <;> rfl
+
+private theorem frame_twice (mode : Option (ViewC.Projection.Body cfg f)) :
+    mode.isSome = true → Projection.represented f.worker.vars (representedBy mode s) = representedBy mode s := by
+  cases mode <;> simp [representedBy,Projection.represented,WordDemand.project_twice]
+
 include typed cur stack in
 theorem followPrimitive (site : f.proc.code[pc]? = some (.step op y n))
     (rule : Primitive mode.isSome f plan pc loc (.step op y n) b) (ran : runOp policy s m op = .ok effect) :
@@ -70,12 +79,10 @@ theorem followPrimitive (site : f.proc.code[pc]? = some (.step op y n))
   | field h =>
     rw [←eq]
     obtain ⟨_,_,field,room,size⟩ := h
-    have conv : display mode alt = Packed.retained mode.isSome f.worker.vars alt := by cases mode <;> rfl
-    rw [conv]
+    rw [retained]
     exact (Packed.transfer cur.storage field
       (fun off => position mode (positioned cur stack plan (room off)))
-      (fun off => boundedWord mode (narrow cur plan (size off))) pref (by
-        cases mode <;> simp [representedBy,Projection.represented,WordDemand.project_twice])).follows
+      (fun off => boundedWord mode (narrow cur plan (size off))) pref (frame_twice mode)).follows
   | scalar h =>
     obtain ⟨_,entered⟩ := arrival (grant := Compiler.Optimization.Assumptions.unrestricted.grant p) stack anyResponse
     have check : Accurate plan.words.rows p policy f.proc start := plan.words.valid im.found entered
@@ -143,21 +150,104 @@ theorem localStep (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch l
     obtain ⟨next,go,relation⟩ := division typed cur stack edits site fetch spec
     exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using relation⟩
 
+open ViveProofs.Optimization.BitDemand (adjust publish)
+
+private theorem keep_adjust (m : WordDemand.Mask) (d : Nat) (x : UInt64) (f : BitDemand.Footprint) :
+    WordDemand.stored m d (Optimization.BitDemand.project f (WordDemand.stored m d x)) =
+      WordDemand.stored m d (Optimization.BitDemand.project f x) := by
+  unfold WordDemand.stored
+  split
+  · simp only [Optimization.BitDemand.project,UInt64.toUInt32_and,UInt32.toUInt32_toUInt64]
+  · rfl
+
+private theorem adjust_projected (m : WordDemand.Mask) (s : Slots) (d : Nat) (f : BitDemand.Footprint) :
+    WordDemand.project m (adjust (WordDemand.project m s) d f) = WordDemand.project m (adjust s d f) := by
+  have cell : (WordDemand.project m s)[d]? = Option.map (WordDemand.projectCell m d) s[d]? := by
+    simp [WordDemand.project]
+  unfold adjust
+  rw [cell]
+  cases s[d]? with
+  | none => exact WordDemand.project_twice m s
+  | some v =>
+    cases v with
+    | none => exact WordDemand.project_twice m s
+    | some v =>
+      cases v <;> try exact WordDemand.project_twice m s
+      simp only [Option.map,Option.join,Option.bind,id,WordDemand.project_set,WordDemand.project_twice,
+        WordDemand.projectCell,keep_adjust]
+
+/-- Projecting a local before selecting bytes leaves the projected payload unchanged. -/
+private theorem projected_publish (mode : Option (ViewC.Projection.Body cfg f)) (pick : Optimization.BitDemand.Choice) (op : Op) (e : Effect) :
+    display mode (publish pick op (display mode e)) = display mode (publish pick op e) := by
+  cases mode with
+  | none => rfl
+  | some b =>
+    by_cases ok : e.ok
+    · cases hit : BitDemand.Flow.loadSite op with
+      | none => simp only [display,representedBy,Projection.represented,publish,ok,↓reduceIte,hit,WordDemand.project_twice]
+      | some v => cases v; simp only [display,representedBy,Projection.represented,publish,ok,↓reduceIte,hit,adjust_projected]
+    · simp [display,representedBy,Projection.represented,publish,ok,WordDemand.project_twice]
+
+include typed in
+private theorem load (site : f.proc.code[pc]? = some (.step (.byteLoad dst src i l) y n))
+    (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = .packed t) (plan : AccessPlan p root f.proc)
+    (alias : ViewC.Iteration.Alias f pc loc (.packed t) (.packed original))
+    (h : permittedRead cfg.read f plan pc loc dst src i l y n original mode.isSome) : OrdinaryWith cur stack edits := by
+  let pick := cfg.read f.proc.decl.name pc
+  let op := Op.byteLoad dst src i l
+  have step_ (mem : Memory) := activeStep (m := mem) (op := op) rfl typed (dispatch im) cur.typed site
+  obtain ⟨e,raw,_⟩ := step_ m
+  obtain ⟨alt,explain⟩ := ViveProofs.Optimization.BitDemand.explain raw pick (by
+    intro v read
+    have get : readByteView (representedBy mode s) src = .ok v := by
+      cases mode with
+      | none => exact read
+      | some _ => exact WordDemand.project_view _ read
+    obtain ⟨_,_,enc,_⟩ := cur.storage.view get
+    exact enc.external)
+  obtain ⟨_,seen,act⟩ := step_ alt
+  cases Except.ok.inj (explain.symm.trans seen)
+  obtain ⟨mask,foot⟩ := demanded cfg (List.mem_of_find?_eq_some (source f)) site
+  obtain ⟨_,check,bound⟩ := h
+  obtain ⟨physical,run,eq⟩ := translate mode site cur.history raw
+  have use_ := Packed.selectedLoad cur.storage check foot
+    (fun omitted => position mode (positioned cur stack plan (bound omitted))) run (frame_twice mode)
+  rw [←retained,←projected_publish mode pick op physical,eq,projected_publish] at use_
+  have history := cur.history.op site explain
+  have edge := RawStep.op site explain
+  obtain ⟨out,ran,st,change_⟩ := use_.follows
+  refine continuing cur stack edits (e := publish pick op e) fetch same act history edge ?_
+    ⟨out,(Renderer.Views.Iteration.alias typed cur alias).trans ran,st,change_⟩
+  dsimp only [op] at raw
+  simp only [ViveProofs.Optimization.BitDemand.advance,site,ViveProofs.Optimization.BitDemand.calls,
+    Bool.false_eq_true,↓reduceIte,ViveProofs.Optimization.BitDemand.operation,raw,op,Except.map]
+  rfl
+
+include typed in
+theorem mapped (site : f.proc.code[pc]? = some ins) (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = b)
+    {rule : Instr → Block → Prop} (checked : Action cfg mode.isSome f pc loc rule ins b)
+    (regular : rule ins b → Ordinary cur stack edits) : OrdinaryWith cur stack edits := by
+  cases checked with
+  | regular shape r =>
+    unfold OrdinaryWith
+    rw [ViveProofs.Optimization.BitDemand.intact (f := ⟨f.proc,pc,s⟩) site shape]
+    exact regular r
+  | selected plan alias proof => exact load typed cur stack edits site fetch same plan alias proof
+
 variable {body : ViewC.Projection.Body cfg f}
 
 include typed in
 private theorem atProjected (cur : Current im notes policy scope m f start pc s c loc (some body))
     (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m)
-    (site : f.proc.code[pc]? = some ins) (at_ : ViewC.Projection.At f body.plan pc loc ins) : Ordinary cur stack edits := by
+    (site : f.proc.code[pc]? = some ins) (at_ : ViewC.Projection.At cfg f body.plan pc loc ins) : OrdinaryWith cur stack edits := by
   obtain ⟨b,_,fetch,h⟩ := at_
-  exact localStep typed cur stack edits site fetch rfl h
+  exact mapped typed cur stack edits site fetch rfl h (localStep typed cur stack edits site fetch rfl)
 
 include typed in
 theorem projectedStep (cur : Current im notes policy scope m f start pc s c loc (some body))
     (stack : Stack im notes policy scope m f start ks ls) (edits : Confined scope initial m)
     (site : f.proc.code[pc]? = some ins) : AdvancesWith cur stack edits := by
   unfold AdvancesWith
-  rw [ViveProofs.Optimization.BitDemand.intact (f := ⟨f.proc,pc,s⟩) site (body.intact site)]
   cases body.atLabel site cur.live with
   | direct h =>
     have run_ := atProjected typed cur stack edits site h
@@ -166,7 +256,7 @@ theorem projectedStep (cur : Current im notes policy scope m f start pc s c loc 
     exact run_
   | opening fetch ready y n yes no =>
     obtain ⟨l,out,ok,side,next⟩ := Renderer.Views.Iteration.open_ typed cur ready fetch y n
-    have at_ : ViewC.Projection.At f body.plan pc l ins := by rcases side with rfl | rfl <;> assumption
+    have at_ : ViewC.Projection.At cfg f body.plan pc l ins := by rcases side with rfl | rfl <;> assumption
     simp only [C.Views.Program.advance,fetch,C.Views.Program.opening,ok]
     exact atProjected typed next stack edits site at_
   | prefixScan fetch ready here at_ =>
@@ -179,7 +269,7 @@ theorem projectedStep (cur : Current im notes policy scope m f start pc s c loc 
   | choice fetch kind ready y n yes no =>
     obtain ⟨l,taken,offer_,match_⟩ := selectConditional (get:=C.Views.Program.resolve unit.definitions) (ls:=ls) typed cur site fetch ready kind
     have edge := ready.includes (List.mem_cons.mpr (taken.imp_right (List.mem_singleton.mpr ·)))
-    obtain ⟨here,at_⟩ : C.Views.Control.Attached f.worker l pc ∧ ViewC.Projection.At f body.plan pc l ins := by
+    obtain ⟨here,at_⟩ : C.Views.Control.Attached f.worker l pc ∧ ViewC.Projection.At cfg f body.plan pc l ins := by
       rcases taken with rfl | rfl
       · exact ⟨y,yes⟩
       · exact ⟨n,no⟩

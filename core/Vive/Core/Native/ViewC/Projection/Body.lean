@@ -29,21 +29,21 @@ inductive Step (projected : Bool) (f : Member p texts) (plan : AccessPlan p root
       Step projected f plan pc loc (.step op y n) b
   | iteration (valid : Iteration.Step f pc loc ins b) : Step projected f plan pc loc ins b
 
-def At (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) :=
-  ∃ b, Group.plain b ∧ f.worker.fetch loc = some b ∧ Step true f plan pc loc i (C.Views.Control.target b)
+abbrev At (cfg : Fields p root) (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) :=
+  cfg.atLabel true f pc loc (Step true f plan pc loc) i
 
 def conditional (b : Block) := b matches .preheader _ | .capacity _
 
-inductive Landing (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) : Prop where
-  | direct (h : At f plan pc loc i)
+inductive Landing (cfg : Fields p root) (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (loc : String) (i : Instr) : Prop where
+  | direct (h : At cfg f plan pc loc i)
   | choice (fetch : f.worker.fetch loc = some b) (kind : conditional b) (ok : Group.Choice root f pc i b d)
       (y : C.Views.Control.Attached f.worker d.yes pc) (n : C.Views.Control.Attached f.worker d.no pc)
-      (yes : At f plan pc d.yes i) (no : At f plan pc d.no i)
+      (yes : At cfg f plan pc d.yes i) (no : At cfg f plan pc d.no i)
   | prefixScan (fetch : f.worker.fetch loc = some (.prefixScan t)) (ready : Native.ViewC.Prefix.Ready f pc t)
-      (here : C.Views.Control.Attached f.worker t.fallback pc) (at_ : At f plan pc t.fallback i)
+      (here : C.Views.Control.Attached f.worker t.fallback pc) (at_ : At cfg f plan pc t.fallback i)
   | opening (fetch : f.worker.fetch loc = some (.opening op)) (ok : Iteration.Ready f pc op)
       (y : C.Views.Control.Attached f.worker op.gate.yes pc) (n : C.Views.Control.Attached f.worker op.gate.no pc)
-      (yes : At f plan pc op.gate.yes i) (no : At f plan pc op.gate.no i)
+      (yes : At cfg f plan pc op.gate.yes i) (no : At cfg f plan pc op.gate.no i)
 
 section
 variable (f : Member p texts) (plan : AccessPlan p root f.proc) (pc : Nat) (ins : Instr)
@@ -62,48 +62,45 @@ def step? (projected : Bool) (loc : String) (b : Block) : Option (PLift (Step pr
       return ⟨.cached valid step_.down⟩
     | _ => none
 
+variable (cfg : Fields p root)
+
 private def ordinary? (loc : String) (site := f.lookup loc) :
-    Option (PLift (At f plan pc loc ins)) :=
-  let ⟨row,fetch⟩ := site
-  match row with
-  | none => none
-  | some b => do
-    if simple : Group.plain b then
-      return ⟨b,simple,fetch,(← step? f plan pc ins true loc (C.Views.Control.target b)).down⟩
-    none
+    Option (PLift (At cfg f plan pc loc ins)) :=
+  (cfg.readAt true f plan pc loc ins (rule := Step true f plan pc loc)
+    (fun t => (step? f plan pc ins true loc t).elim (.error "unrecognized projected block") Except.ok) site).toOption
 
 private def branches (loc yes no : String)
     (proof : C.Views.Control.Attached f.worker yes pc → C.Views.Control.Attached f.worker no pc →
-      At f plan pc yes ins → At f plan pc no ins → Landing f plan pc loc ins) :
-    Option (PLift (Landing f plan pc loc ins)) := do
+      At cfg f plan pc yes ins → At cfg f plan pc no ins → Landing cfg f plan pc loc ins) :
+    Option (PLift (Landing cfg f plan pc loc ins)) := do
   if h : C.Views.Control.Attached f.worker yes pc ∧ C.Views.Control.Attached f.worker no pc then
-    return ⟨proof h.1 h.2 (← ordinary? f plan pc ins yes).down (← ordinary? f plan pc ins no).down⟩
+    return ⟨proof h.1 h.2 (← ordinary? f plan pc ins cfg yes).down (← ordinary? f plan pc ins cfg no).down⟩
   none
 
-private def landed? (loc : String) : Option (PLift (Landing f plan pc loc ins)) :=
+private def landed? (loc : String) : Option (PLift (Landing cfg f plan pc loc ins)) :=
   let ⟨row,fetch⟩ := f.lookup loc
   match row with
   | none => none
   | some (.opening op) => do
     let ready ← Iteration.ready? f pc op
-    branches f plan pc ins loc op.gate.yes op.gate.no (.opening fetch ready.down)
+    branches f plan pc ins cfg loc op.gate.yes op.gate.no (.opening fetch ready.down)
   | some (.prefixScan t) => do
     if h : C.Views.Control.Attached f.worker t.fallback pc then
-      return ⟨.prefixScan fetch (← Native.ViewC.Prefix.check f pc t) h (← ordinary? f plan pc ins t.fallback).down⟩
+      return ⟨.prefixScan fetch (← Native.ViewC.Prefix.check f pc t) h (← ordinary? f plan pc ins cfg t.fallback).down⟩
     none
   | some b => do
     if kind : conditional b then
       let ⟨d,ok⟩ ← Group.choice? f plan.words pc ins b
-      branches f plan pc ins loc d.yes d.no (.choice fetch kind ok)
-    else return ⟨.direct (← ordinary? f plan pc ins loc ⟨some b,fetch⟩).down⟩
+      branches f plan pc ins cfg loc d.yes d.no (.choice fetch kind ok)
+    else return ⟨.direct (← ordinary? f plan pc ins cfg loc ⟨some b,fetch⟩).down⟩
 
 end
 
-private def point (f : Member p texts) (plan : AccessPlan p root f.proc) (row : Nat × String) :
-    Result (PLift (∃ ins, f.proc.code[row.1]? = some ins ∧ Landing f plan row.1 row.2 ins)) :=
+private def point (cfg : Fields p root) (f : Member p texts) (plan : AccessPlan p root f.proc) (row : Nat × String) :
+    Result (PLift (∃ ins, f.proc.code[row.1]? = some ins ∧ Landing cfg f plan row.1 row.2 ins)) :=
   match f.proc.code[row.1]? with
   | some i => do
-    let some spec := landed? f plan row.1 i row.2 | throw "unrecognized projected block"
+    let some spec := landed? f plan row.1 i cfg row.2 | throw "unrecognized projected block"
     return ⟨i,rfl,spec.down⟩
   | none => .error "missing projected block"
 
@@ -111,21 +108,19 @@ structure Body (cfg : Fields p root) (f : Member p texts) where
   plan : AccessPlan p root f.proc
   wide : C.Views.Wide f.worker.params
   width : WordDemand.ValidMask (mask f.worker.vars) plan.stored.get
-  intact : Certification.Every f.proc.code (BitDemand.Flow.original cfg.read f.proc.decl.name)
-  rows : ∀ row ∈ Group.locations f, ∃ ins, f.proc.code[row.1]? = some ins ∧ Landing f plan row.1 row.2 ins
+  rows : ∀ row ∈ Group.locations f, ∃ ins, f.proc.code[row.1]? = some ins ∧ Landing cfg f plan row.1 row.2 ins
 
 def inspect (cfg : Fields p root) (f : Member p texts) (plan : AccessPlan p root f.proc) : Option (Body cfg f) := do
   guard (f.worker.vars.any (·.word32))
   let storage := mask f.worker.vars
   if wide : C.Views.Wide f.worker.params then
     if widths : WordDemand.ValidMask storage plan.stored.get then
-      if fields : Certification.Every f.proc.code (BitDemand.Flow.original cfg.read f.proc.decl.name) then
-        let rows ← (Certification.all (point f plan) (Group.locations f)).toOption
-        return ⟨plan,wide,widths,fields,rows.down⟩
+      let rows ← (Certification.all (point cfg f plan) (Group.locations f)).toOption
+      return ⟨plan,wide,widths,rows.down⟩
   none
 
 theorem Body.atLabel (h : Body cfg f) (site : f.proc.code[pc]? = some ins)
-    (live : C.Views.Control.Attached f.worker loc pc) : Landing f h.plan pc loc ins := by
+    (live : C.Views.Control.Attached f.worker loc pc) : Landing cfg f h.plan pc loc ins := by
   obtain ⟨_,known,at_⟩ := h.rows (pc,loc) (Group.attached site live)
   cases Option.some.inj (site.symm.trans known)
   exact at_

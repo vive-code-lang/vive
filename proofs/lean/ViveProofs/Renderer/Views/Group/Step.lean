@@ -64,44 +64,10 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     simpa [C.Views.Program.ordinary,fetch,actual] using post
 
 include typed in
-private theorem load (site : f.proc.code[pc]? = some (.step (.byteLoad dst src i l) y n))
-    (fetch : f.worker.fetch loc = some rawBlock) (same : target rawBlock = .packed t) (plan : AccessPlan p root f.proc)
-    (alias : ViewC.Iteration.Alias f pc loc (.packed t) (.packed original))
-    (h : permittedRead cfg.read f plan pc loc dst src i l y n original) : OrdinaryWith cur stack edits := by
-  let pick := cfg.read f.proc.decl.name pc
-  let op := Op.byteLoad dst src i l
-  have step_ (mem : Memory) := activeStep (m := mem) (op := op) rfl typed (dispatch im) cur.typed site
-  obtain ⟨e,raw,_⟩ := step_ m
-  obtain ⟨alt,explain⟩ := ViveProofs.Optimization.BitDemand.explain raw pick (by
-    intro v read
-    obtain ⟨_,_,enc,_⟩ := cur.storage.view read
-    exact enc.external)
-  obtain ⟨_,seen,act⟩ := step_ alt
-  cases Except.ok.inj (explain.symm.trans seen)
-  obtain ⟨mask,foot⟩ := demanded cfg (List.mem_of_find?_eq_some (source f)) site
-  obtain ⟨_,check,bound⟩ := h
-  have use_ := Packed.selectedLoad cur.storage check foot (fun omitted => positioned cur stack plan (bound omitted)) raw
-  have history := cur.history.op site explain
-  have edge := RawStep.op site explain
-  obtain ⟨out,ran,st,change_⟩ := use_.follows
-  refine continuing cur stack edits (e := ViveProofs.Optimization.BitDemand.publish pick op e) fetch same act history edge ?_
-    ⟨out,(Renderer.Views.Iteration.alias typed cur alias).trans ran,st,change_⟩
-  dsimp only [op] at raw
-  simp only [ViveProofs.Optimization.BitDemand.advance,site,ViveProofs.Optimization.BitDemand.calls,
-    Bool.false_eq_true,↓reduceIte,ViveProofs.Optimization.BitDemand.operation,raw,op,Except.map]
-  rfl
-
-include typed in
 private theorem mappedStep (site : f.proc.code[pc]? = some ins) (at_ : At cfg im.all f pc ins loc) :
     OrdinaryWith cur stack edits := by
   obtain ⟨block,_,fetch,rule⟩ := at_
-  generalize same : target block = b at rule
-  cases rule.action with
-  | regular shape r =>
-    unfold OrdinaryWith
-    rw [ViveProofs.Optimization.BitDemand.intact (f := ⟨f.proc,pc,s⟩) site shape]
-    exact regular typed cur stack edits site fetch same r
-  | selected plan alias proof => exact load typed cur stack edits site fetch same plan alias proof
+  exact mapped typed cur stack edits site fetch rfl rule (regular typed cur stack edits site fetch rfl)
 
 include typed in
 private theorem fullStep (site : f.proc.code[pc]? = some ins) (land : Landing cfg im.all f pc ins loc) :
