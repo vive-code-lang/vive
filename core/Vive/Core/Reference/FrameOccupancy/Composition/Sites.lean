@@ -20,6 +20,36 @@ private theorem can_return (hit : .ret ok ∈ proc.code ∨ proc.decl.nativeLeaf
     for each window and pair of repeated arguments. -/
 private def exitRow (yes no : Thunk Facts) (ok : Bool) := (if ok then yes else no).get
 
+/-- Check earlier occurrences of a repeated argument in both returned frames. -/
+private def repeats (accept : Nat × Nat → Bool) (xs : List (Nat × Nat)) :=
+  xs.foldr (fun p (s : Std.HashSet Nat × Bool) =>
+    let hit := s.1.containsThenInsert p.1
+    (hit.2, s.2 && (!hit.1 || accept p))) ({},true)
+
+private theorem repeats_eq (accept : Nat × Nat → Bool) (xs : List (Nat × Nat)) :
+    (∀ i, (repeats accept xs).1.contains i ↔ i ∈ xs.map Prod.fst) ∧
+    ((repeats accept xs).2 ↔ xs.Pairwise fun p q => p.1 ≠ q.1 ∨ accept p) := by
+  simp only [repeats,Std.HashSet.containsThenInsert_snd,Std.HashSet.containsThenInsert_fst]
+  induction xs with
+  | nil => simp
+  | cons p xs ih =>
+    rw [List.foldr_cons,List.pairwise_cons]
+    constructor
+    · intro i
+      simp only [Std.HashSet.contains_insert,Bool.or_eq_true,beq_iff_eq,List.map_cons,List.mem_cons,ih.1]
+      rw [eq_comm (a := p.1)]
+    · simp only [Bool.and_eq_true,Bool.or_eq_true,Bool.not_eq_true',Bool.eq_false_iff,ih.1,ih.2]
+      rw [and_comm]
+      by_cases valid : accept p
+      · simp [valid]
+      · simp only [ih.1,valid,Bool.false_eq_true,List.mem_map,not_exists,not_and,or_false,ne_eq,eq_comm (a := p.1)]
+
+private instance checkAliases (rs : List Record) (out : Bool → Facts) (row : Facts) (ids : List Nat) :
+    Decidable (Aliases rs out row ids) :=
+  let valid := fun p : Nat × Nat => Ownership.disposable rs row[p.1]! ∧ ∀ ok : Bool, Ownership.disposable rs (out ok)[p.2]!
+  decidable_of_iff (repeats (fun p => decide (valid p)) ids.zipIdx).2
+    (by simpa [Aliases,valid] using (repeats_eq (fun p => decide (valid p)) ids.zipIdx).2)
+
 private def checkStep (program : Checked) (names : List String) (d : Proc) (a yes no : Facts)
     (op : Op) : Result (PLift (Step program names d a yes no op)) := do
   match op with

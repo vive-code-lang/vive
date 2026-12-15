@@ -23,7 +23,8 @@ instance (d xs ws) : Decidable (Routed d xs ws) := by unfold Routed; infer_insta
 
 def Links (p : Checked) (names : List String) (caller : Proc) : Instr → Bool
   | .step (.call name _ xs ws) .. =>
-    names.contains name && xs.all (· < caller.slots.length) &&
+    let width := caller.slots.length
+    names.contains name && xs.all (· < width) &&
       (p.findProc? name).any (fun q => !q.decl.nativeLeaf.isSome || decide (Routed q.decl xs ws))
   | _ => true
 

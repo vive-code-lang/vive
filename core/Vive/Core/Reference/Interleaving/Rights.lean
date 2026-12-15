@@ -17,7 +17,12 @@ def Delegates (rs : List Record) (parent : Proc) (child : CheckedProc) (xs : Lis
   ∀ pos ∈ xs.zipIdx, editable child.decl pos.2 = true →
     editable parent pos.1 = true ∧ width rs parent pos.1 = width rs child.decl pos.2
 
-instance (rs d f xs) : Decidable (Delegates rs d f xs) := by unfold Delegates; infer_instance
+instance (rs d f xs) : Decidable (Delegates rs d f xs) := by
+  let parent := Check.Ordinals.ofArray d _ rfl
+  let child := Check.Ordinals.ofArray f.decl _ rfl
+  unfold Delegates editable width
+  simp only [←parent.property,←child.property]
+  infer_instance
 
 /-- A store needs a mutable descriptor. Publishing an exclusive
     subwindow or passing one on cannot upgrade a read-only source. -/

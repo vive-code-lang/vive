@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
+import Vive.Analysis.Membership
 
 namespace Vive.Core.FormalPlan
 
@@ -18,9 +19,30 @@ theorem index_lookup (plan : Plan) (name : String) : (index plan)[name]? = plan.
 def accepted (has : String → Nat → Bool) (rows : Rules) : List Nat :=
   (rows.filter fun (_,needs) => needs.all fun (name,pos) => has name pos).map (·.1)
 
-def prune (summaries : Summaries) (plan : Plan) : Plan :=
+private abbrev withPositions (plan : Plan) (use : (String → Nat → Bool) → α) :=
   let entries := index plan
-  summaries.map fun (name,rows) => (name,accepted (fun k i => (entries[k]?).any (·.contains i)) rows)
+  use fun name i => entries[name]?.any (·.contains i)
+
+private structure Positions where
+  contains : Nat → Bool
+
+/-- A wide worker's prerequisite positions are shared once first requested. -/
+@[inline] private def withIndexed (plan : Plan) (use : (String → Nat → Bool) → α) :=
+  let entries := Analysis.Associations.indexBy Prod.fst
+    (fun p => Thunk.mk fun _ => Analysis.withMembers p.2.length p.2 Positions.mk) plan
+  use fun name i => entries[name]?.any (fun member => member.get.contains i)
+
+@[csimp] private theorem withPositions_eq : @withPositions = @withIndexed := by
+  funext α plan use
+  simp only [withPositions,withIndexed]
+  congr 1
+  funext name i
+  change ((Analysis.Associations.indexBy Prod.fst Prod.snd plan)[name]?).any _ = _
+  simp only [Analysis.Associations.lookup_indexBy]
+  cases plan.find? (fun x => x.fst == name) <;> rfl
+
+def prune (summaries : Summaries) (plan : Plan) : Plan :=
+  withPositions plan fun has => summaries.map fun (name,rows) => (name,accepted has rows)
 
 abbrev Rule := Edge × List Edge
 abbrev Counts := Std.HashMap Edge Nat
@@ -107,9 +129,8 @@ private abbrev admitsAll (s : Summaries) (plan : Plan) :=
     Reuse the first-match index and specialize the three short-circuiting
     traversals with `allM`, without allocating another plan. -/
 private def allCovered (s : Summaries) (plan : Plan) : Bool :=
-  let entries := index plan
-  Id.run <| s.allM fun (_,rules) => rules.allM fun (_,needs) =>
-    needs.allM fun (name,i) => pure ((entries[name]?).any (·.contains i))
+  withPositions plan fun has =>
+    Id.run <| s.allM fun (_,rules) => rules.allM fun (_,needs) => needs.allM fun (name,i) => pure (has name i)
 
 private theorem allM_eq (p : α → Bool) (xs : List α) :
     List.allM (m := Id) p xs = xs.all p := by
@@ -129,7 +150,7 @@ private theorem complete_iff {xs : List α} {p : α → Bool} {f : α → β} :
 @[csimp] private theorem admitsAll_eq : admitsAll = allCovered := by
   funext s plan
   apply Bool.eq_iff_iff.mpr
-  simp only [admitsAll,allCovered,Id.run,allM_eq,pure,Id.instMonad,beq_iff_eq,prune,
+  simp only [admitsAll,allCovered,withPositions,Id.run,allM_eq,pure,Id.instMonad,beq_iff_eq,prune,
     candidates,List.map_inj_left,List.all_eq_true,Prod.mk.injEq,true_and,accepted,complete_iff]
 
 /-- A locally eligible graph already closed under forwarding keeps every

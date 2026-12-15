@@ -80,8 +80,11 @@ private theorem returns (prepared : prepareCall s args ws = .ok (some (actual,pa
 theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees supplied) : Held p inputs supplied := by
   refine ⟨grant,?_⟩
   have atPC {q i} {pc : Nat} {ins} (member : q ∈ p.procs)
-      (used : i ∈ inputs.getD q.decl.name []) (site : q.code[pc]? = some ins) : retains inputs q.decl i ins := by
-    have row := List.all_eq_true.mp (List.all_eq_true.mp checked q member) i used
+      (used : i ∈ inputs.getD q.decl.name []) (site : q.code[pc]? = some ins) :
+      retains inputs q.decl (inputs.getD q.decl.name []) ins := by
+    have row := List.all_eq_true.mp checked q member
+    rcases Bool.or_eq_true_iff.mp row with empty|row
+    · simp [List.isEmpty_iff.mp empty] at used
     obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
     simpa [eq] using Array.all_eq_true.mp row pc bound
   intro proc start pc s policy member h
@@ -93,14 +96,14 @@ theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees suppli
     apply Eq.trans _ (prior member i used)
     have test := atPC member used site
     cases step <;> try rfl
-    case cleared => exact Range.moved_other _ _ i (by simpa [retains] using test)
-    all_goals apply Range.set_other; simpa [retains,ne_comm] using test
+    case cleared => exact Range.moved_other _ _ i (by simpa [retains] using List.all_eq_true.mp test i used)
+    all_goals apply Range.set_other; simpa [retains,ne_comm] using List.all_eq_true.mp test i used
   | @op q start pc s op yes no m out _ site raw prior =>
     intro i used
     apply Eq.trans _ (prior member i used)
     have test := atPC member used site
     have both : (CallFrame.keeps {} i true op && CallFrame.keeps {} i false op) = true := by
-      cases op <;> first | exact test | cases raw
+      cases op <;> first | exact List.all_eq_true.mp test i used | cases raw
     apply CallFrame.primitive_frame (plan := {}) raw
     rcases Bool.and_eq_true_iff.mp both with ⟨yes,no⟩
     cases out.ok <;> assumption
@@ -111,7 +114,7 @@ theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees suppli
     intro j pair
     have kept := List.all_eq_true.mp (atPC member used site) (i,j) pair
     have named := List.find?_some found; simp only [beq_iff_eq] at named
-    exact (child (List.mem_of_find?_eq_some found) j (by simpa [named] using kept)).trans (entered_arg prepared pair)
+    exact (child (List.mem_of_find?_eq_some found) j (by simpa [named,used] using kept)).trans (entered_arg prepared pair)
   | native _ site prepared found _ given prev =>
     intro i used
     apply Eq.trans _ (prev member i used)
@@ -119,7 +122,7 @@ theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees suppli
     intro j pair
     have kept := List.all_eq_true.mp (atPC member used site) (i,j) pair
     have named := List.find?_some found; simp only [beq_iff_eq] at named
-    exact grant _ _ _ _ given j (by simpa [named] using kept)
+    exact grant _ _ _ _ given j (by simpa [named,used] using kept)
 
 theorem Held.call (h : Held p inputs grant) (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (found : p.procs.find? (·.decl.name == name) = some q)
