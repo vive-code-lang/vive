@@ -33,7 +33,7 @@ theorem local_count (h : layout q w) : w.locals.length ≤ q.decl.locals.length 
   simp only [List.length_map,List.length_take] at h
   omega
 
-private def carrierWidth (formal : Bool) (x : Slot × Variable) :=
+@[inline] private def carrierWidth (formal : Bool) (x : Slot × Variable) :=
   match x.1.ty with
   | .fp .binary32 => x.2.word32
   | .fp .binary64 => !x.2.word32
@@ -41,6 +41,18 @@ private def carrierWidth (formal : Bool) (x : Slot × Variable) :=
 
 abbrev Widths (proc : CheckedProc) (w : Worker) :=
   (proc.decl.args.zip w.params).all (carrierWidth true) ∧ (proc.decl.locals.zip w.locals).all (carrierWidth false)
+
+private def carrierWidths (formal : Bool) : List Slot → List Variable → Bool
+  | s::ss,v::vs => carrierWidth formal (s,v) && carrierWidths formal ss vs
+  | _,_ => true
+
+private theorem carrierWidths_eq (ss : List Slot) (vs : List Variable) :
+    carrierWidths f ss vs = (ss.zip vs).all (carrierWidth f) := by
+  induction ss generalizing vs <;> cases vs <;> simp_all [carrierWidths]
+
+private instance : Decidable (Widths q w) :=
+  decidable_of_iff (carrierWidths true q.decl.args w.params ∧ carrierWidths false q.decl.locals w.locals)
+    (by simp only [carrierWidths_eq,Widths])
 
 structure Member (p : Checked) (texts : List String) where
   key : Key
