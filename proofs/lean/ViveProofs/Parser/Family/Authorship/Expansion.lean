@@ -19,6 +19,18 @@ open Fragment (Hop Chain)
 open Vive.Source (expandFrame)
 open Vive.Source.Rows (all)
 
+private theorem iterated (h : Pass.Iteration path lines mask s b p) : ∃ i, Body lines i b.body := by
+  unfold Pass.Iteration at h
+  split at h
+  · obtain ⟨_,_,_,part,eq⟩ := h; cases eq
+    exact ⟨_,part⟩
+  obtain ⟨_,_,_,_,_,_,h⟩ := h
+  split at h
+  · obtain ⟨_,_,_,_,_,part,eq⟩ := h; cases eq
+    exact ⟨_,part⟩
+  obtain ⟨_,_,_,part⟩ := h.1
+  exact ⟨_,part⟩
+
 theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size)
     (defs : Scope texts fs) (src : (path,text) ∈ texts) (read : Input text lines) : All texts path e.rows := by
   obtain ⟨raw,where_,_⟩ := authored read live
@@ -36,12 +48,9 @@ theorem step (h : Pass.Step path lines mask fs s e t) (live : s.pos < lines.size
   | lookup _ exp => exact lookup exp src read live
   | repeated _ call _ _ emit _ => exact repeated emit defs call.resolves.1 src ⟨raw,where_⟩
   | instance_ _ call _ emit _ => exact named emit defs call.resolves.1 src ⟨raw,where_⟩
-  | selection _ region _ emit _ => exact selection emit region read src
-  | instances _ region _ _ built =>
-    obtain ⟨_,_,_,part⟩ := region
-    dsimp only
-    exact composed built part read defs src
-  | iteration _ _ _ part built =>
+  | selection _ region emit _ => exact selection emit region.flat read src
+  | instances _ region built =>
+    obtain ⟨_,part⟩ := iterated region
     dsimp only
     have content := composed built part read defs src
     rw [Pass.enclose_rows]
