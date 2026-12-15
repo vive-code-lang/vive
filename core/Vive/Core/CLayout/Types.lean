@@ -120,10 +120,21 @@ structure Layout where
   productNames := TypeQuery.memo types id (· matches .array .. | .named ..) objectName
   privateIds := TypeQuery.memo types id (!·.isScalar) fun t => Vive.Identifier.component (Naming.typeLabel t)
 
-/-- The C portion of a public declaration. Products also carry their layout. -/
+/-- A function pointer's physical ABI, shared by the header and host bindings. -/
+structure Object.Callback where
+  name : String
+  arguments : List String
+
+def Object.Callback.result := "bool"
+
+inductive Object.Members
+  | product (form : C.Objects.Declarations.Form)
+  | table (methods : List Object.Callback)
+
+/-- The C portion of a public declaration and its ordered members. -/
 structure Object.PublicType where
   ty : Ty
-  form? : Option C.Objects.Declarations.Form
+  members : Members
   body : String
 
 /-- Identical named fragments can be shared across host entries. -/

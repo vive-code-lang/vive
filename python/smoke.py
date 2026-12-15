@@ -450,6 +450,34 @@ def retype_export(work):
         result = same(row)
         assert result.ok and [(p.tag, p.value) for p in result.out_result.data] == [(0, 0), (3, 1 << 48)]
 
+    with (src / "vive.toml").open("a") as manifest:
+        manifest.write('trust=["identity@1/lib.vive"]\n')
+    (src / "lib.vive").write_text('pub import "value.vive" (Pair, Pair as Cell)\n'
+                                  "pub interface Transform\n"
+                                  "  fn apply(self:&Self, x:Pair) -> out:Pair\n"
+                                  "pub dynamic Port = Transform\n"
+                                  "pub fn same(port:&Port, x:Pair) -> result:Pair\n"
+                                  "  return port.apply(x)?\n")
+    product = work / "transform.so"
+    vive.build(src, product, cc=CC, cache=work / "cache")
+    api = Bindings(C.CDLL(str(product)), "identity_api")
+    cell, table = api.ctype("vv_obj_Cell"), api.ctype("vv_table_vv_obj_Port")
+    apply = dict(table._fields_)["call_apply"]
+
+    @apply
+    def transform(state, x, out):
+        if x.tag == 0:
+            return False
+        out[0] = cell(x.tag, x.value + 1)
+        return True
+
+    methods = table(transform)
+    port = api.ctype("vv_obj_Port")(None, C.addressof(methods))
+    same = api.bind("vive_same")
+    reply = same(C.byref(port), cell(3, 1 << 48))
+    assert reply.ok and reply.out_result.value == (1 << 48) + 1
+    assert not same(C.byref(port), cell()).ok
+
     (src / "lib.vive").write_text("pub fn same(x:word) -> result:word => missing_slot\n")
     try:
         vive.build(src, product, cc=CC, cache=work / "cache")

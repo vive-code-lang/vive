@@ -179,7 +179,7 @@ structure Emission where
   inlineOffsets : List (String × Nat)
   signatures : List (String × List String)
   results : List (String × List (String × String))
-  objects : List (String × List (String × String))
+  objects : List (String × List (String × Json))
   typeExtents : List Native.TypeExtent
   foreignFunctions? : Option ForeignFunctions
   deriving ToJson
@@ -196,7 +196,7 @@ def emit (input output : String) (headers : ProviderHeaders := {}) (signatures :
   let api := if signatures then product.prototypes else []
   let types := api.map fun p => (p.symbol,p.types)
   let results := api.filterMap fun p => if p.resultFields.isEmpty then none else some (p.result,p.resultFields)
-  return ⟨offsets,types,results,api.flatMap (·.layouts),product.typeExtents,product.foreignFunctions?⟩
+  return ⟨offsets,types,results,api.flatMap (·.layouts Json.str toJson),product.typeExtents,product.foreignFunctions?⟩
 
 private def emitTogether (job : EmitJob) (headers : ProviderHeaders)
     (positions : List Nat) (recent : Array Recipe) : IO Emission := do

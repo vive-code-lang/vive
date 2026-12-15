@@ -198,7 +198,14 @@ ordered `[member, type]` pairs. `objects` uses the same format for plain
 `repr C` products and fixed arrays in the public declarations. An array
 contains one member, for example `["data", "vv_obj_Pair [2]"]`. Nested
 members use the same public type names as the prototypes. Use the header
-for explicitly aligned products (`align` greater than one) and interfaces.
+for explicitly aligned products (`align` greater than one).
+
+For a dynamic interface, `objects` includes the receiver and its method
+table. A function pointer member's type is a row of indexes into `types`,
+like an entry in `functions`. The result comes first, then the state
+pointer and the remaining physical arguments in declaration order.
+[Python can construct the table](../../python/README.md#implement-a-dynamic-interface)
+from these rows.
 
 `owners` lists the C carrier names for [opaque owners](#own-a-private-record-in-the-caller)
 and [snapshots](#keep-a-value-after-its-store-changes), including snapshots

@@ -100,15 +100,21 @@ class Regions:
             for _, t in units[unit].get("results", {}).get(args[0], ()):
                 if t.startswith("vv_snapshot_"):
                     owners.setdefault(spelling(t), unit)
-        document = dict(types=list(types), functions=functions)
+        def member(t):
+            if isinstance(t, list):
+                return [types.setdefault(spelling(arg), len(types)) for arg in t]
+            return spelling(t)
+
+        document = dict(functions=functions)
         if synonyms:
             document["aliases"] = synonyms
         for kind in ("results", "objects"):
             layouts = {key: fields for info in units.values()
                        for key, fields in info.get(kind, {}).items()}
             if layouts:
-                document[kind] = {spelling(key): [(field, spelling(t)) for field, t in fields]
+                document[kind] = {spelling(key): [(field, member(t)) for field, t in fields]
                                   for key, fields in layouts.items()}
+        document["types"] = list(types)
         key = {"prototypes": True}
         if owners:
             document["owners"] = list(owners)

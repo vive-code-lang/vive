@@ -70,9 +70,12 @@ def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) (find : String 
   | .writeBytes => ["uint8_t *", "size_t"]
   | .callback _ => [ty]
 
-private def functionPointer (params : List Foreign.Param) (binder ctx : String) (find : String → Option Record := fun _ => none) : String :=
-  let args := params.flatMap fun p => foreignArguments p (find := find)
-  "bool (*" ++ binder ++ ")(" ++ HostABI.cParameters (ctx :: args) ++ ")"
+private def functionPointer (params : List Foreign.Param) (binder ctx : String)
+    (find : String → Option Record := fun _ => none) : Object.Callback :=
+  ⟨binder,ctx :: params.flatMap fun p => foreignArguments p (find := find)⟩
+
+private def Object.Callback.declaration (m : Object.Callback) :=
+  Object.Callback.result ++ " (*" ++ m.name ++ ")(" ++ HostABI.cParameters m.arguments ++ ")"
 
 def methodWord (s : Ty × MethodMode) :=
   (match s.2 with | .input => "i" | .output => "o" | .edit => "e") ++ Naming.typeLabel s.1
@@ -208,8 +211,11 @@ private def hostMethods (find : String → Option Record) (name : String) (metho
 /-- A callback table has its own namespace even when a product's name ends in `_vtable`. -/
 def tableName (object : String) := "vv_table_" ++ object
 
+@[inline] def receiverFields (table : String) (field : String → String → α) :=
+  [field "state" "const void *",field "vtable" ("const " ++ table ++ " *")]
+
 def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (methods : List (String × MethodSlots))
-    (header : Bool) : String × Option String :=
+    (header : Bool) : String × Option String × List Object.Callback :=
   let find := (RecordIndex.forMethods records methods).val
   let inputs := match methods with
     | [(_, slots)] =>
@@ -217,8 +223,9 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
       if sig == "void" then [] else ["#ifdef __cplusplus", "  using vv_inputs = " ++ sig ++ ";", "#endif"]
     | _ => []
   let table := tableName name
-  let fields := methods.map fun (member,slots) =>
-    "  " ++ functionPointer (slots.map (Foreign.tableParam find)) ("call_" ++ member) "const void *" find ++ ";"
+  let callbacks := methods.map fun (member,slots) =>
+    functionPointer (slots.map (Foreign.tableParam find)) ("call_" ++ member) "const void *" find
+  let fields := callbacks.map fun m => "  " ++ m.declaration ++ ";"
   -- If two generated headers disagree on slot order or type, C should
   -- diagnose conflicting typedefs instead of silently reusing the first.
   -- A nominal slot can name a C product in one table and a private
@@ -249,19 +256,19 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
   let body := String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_] ++
     shared ++ forward ++ ["typedef struct {"] ++ fields ++
     ["} " ++ table ++ ";", "typedef struct " ++ name ++ " {"] ++ inputs ++
-    ["  const void *state;", "  const " ++ table ++ " *vtable;",
-     "} " ++ name ++ ";", "#endif"]
+    (receiverFields table fun label ty => "  " ++ ty ++ label ++ ";") ++
+    ["} " ++ name ++ ";", "#endif"]
   let extra := if header then
     let values := owners.filterMap cppValueAlias?
     some (String.intercalate "\n" ["#ifndef VV_METHODS_" ++ name,methodList name methods,
       hostMethods find name methods values,"#endif"])
     else none
-  (body,extra)
+  (body,extra,callbacks)
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
   HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>
     if let .callback slots := p then
-      [functionPointer (slots.map Foreign.methodParam) "" "void *", "void *"]
+      [(functionPointer (slots.map Foreign.methodParam) "" "void *").declaration, "void *"]
     else foreignArguments p symbol i)
 
 private def recordDefinitions (symbol : String) (params : List Foreign.Param) : String :=

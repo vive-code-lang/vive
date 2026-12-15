@@ -71,7 +71,7 @@ class Bindings:
         self.library = library
         data = C.c_uint8.in_dll(library, symbol)
         document = json.loads(C.string_at(C.addressof(data)))
-        spellings = document["types"]
+        self._spellings = spellings = document["types"]
         self.signatures = {name: tuple(spellings[i] for i in row)
                            for name, row in document["functions"].items()}
         self._aliases = document.get("aliases", {})
@@ -114,8 +114,30 @@ class Bindings:
     def owner_types(self):
         return tuple(self._owners)
 
+    def _callback_type(self, spelling):
+        name = self._canonical(spelling)
+        if name in self._types:
+            ty = self._types[name]
+            if isinstance(ty, _OwnerArgument):
+                return Reader if ty.shared else C.c_void_p
+            return ty
+        bare = name.removeprefix("const ").removeprefix("struct ")
+        if bare != name:
+            return self._callback_type(bare)
+        if name.endswith("*"):
+            item = name[:-1].rstrip()
+            if item in self._fields or item in self._types or item.endswith("*"):
+                return C.POINTER(self._callback_type(item))
+            return C.c_void_p
+        return self.ctype(name)
+
+    def _field(self, t):
+        if isinstance(t, list):
+            return C.CFUNCTYPE(*(self._callback_type(self._spellings[i]) for i in t))
+        return self.ctype(t)
+
     def ctype(self, name: str):
-        """Resolve a C spelling, constructing product and result types on first use."""
+        """Resolve a C spelling, constructing records and callbacks on first use."""
         name = self._canonical(name)
         if name in self._types:
             return self._types[name]
@@ -127,7 +149,7 @@ class Bindings:
             item, count = name[:-1].rsplit(" [", 1)
             return self.ctype(item) * int(count)
         # ctypes calls from_param before passing a record by value.
-        fields = [("field_from_param" if k == "from_param" else k, self.ctype(t))
+        fields = [("field_from_param" if k == "from_param" else k, self._field(t))
                   for k, t in self._fields[name]]
         record = type(name.removeprefix("struct "), (C.Structure,), {"_fields_": fields})
         return self._types.setdefault(name, record)

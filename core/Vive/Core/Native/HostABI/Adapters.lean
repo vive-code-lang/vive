@@ -48,14 +48,24 @@ def Prototype.types (p : Prototype) : List String :=
   p.result :: p.parameters.flatMap (Parameter.physical fun ty _ => ty.trimRight)
 
 /-- An explicitly aligned typedef needs more than the ordered C fields. -/
-def Prototype.layouts (p : Prototype) : List (String × List (String × String)) :=
-  p.objects.filterMap fun d => do
-    let name ← d.name
-    match ← (← d.publicType?).form? with
-    | .array e n => some (name, [("data", s!"{e} [{n}]")])
-    | .record 1 [] => some (name, [("unused","unsigned char")])
-    | .record 1 fs => some (name, fs.map fun f => (f.name,f.type_))
-    | .record .. => none
+@[inline] def Prototype.layouts (p : Prototype) (value : String → α) (callback : List String → α) :
+    List (String × List (String × α)) := Id.run do
+  let mut layouts := []
+  for d in p.objects do
+    let some name := d.name | continue
+    let some type_ := d.publicType? | continue
+    let fields ← match type_.members with
+      | .product (.array e n) => pure [("data",value s!"{e} [{n}]")]
+      | .product (.record 1 []) => pure [("unused",value "unsigned char")]
+      | .product (.record 1 fs) => pure (fs.map fun f => (f.name,value f.type_))
+      | .product (.record ..) => continue
+      | .table methods =>
+        let table := tableName name
+        let entries := methods.map fun m => (m.name,callback (Object.Callback.result :: m.arguments))
+        layouts := (table,entries) :: layouts
+        pure (receiverFields table fun label ty => (label,value ty))
+    layouts := (name,fields) :: layouts
+  return layouts.reverse
 
 private def spanType (ty : String) (bytes : Bool) :=
   (if bytes then "detail::bytes" else "std::span") ++ s!"<{ty}>"

@@ -389,6 +389,47 @@ the build with the same inputs and cache yields an empty list. For a larger
 example, the [installed-wheel test](smoke.py) calls an export from a
 [mixed Surface and Core package](../core/tests/integration/packages/mixed/vive.toml).
 
+## Implement a dynamic interface
+
+In the packet example, add the following declarations alongside `Pair`.
+Add `measure = "vive_measure"` under `[exports]` and
+`trust = ["packet@1/reader.vive"]` under `[native]` to allow the foreign call.
+
+```vive
+pub interface Scale
+  fn scale(self:&Self, pair:Pair) -> amount:word
+pub dynamic Port = Scale
+pub fn measure(port:&Port, pair:Pair) -> amount:word
+  return port.scale(pair)?
+```
+
+```python
+vive.build("packet", "scale.so", cc="clang")
+api = Bindings(C.CDLL("./scale.so"), "packet_api")
+Pair = api.ctype("vv_obj_Pair")
+Port = api.ctype("vv_obj_Port")
+Table = api.ctype("vv_table_vv_obj_Port")
+Scale = dict(Table._fields_)["call_scale"]
+
+@Scale
+def scale(state, pair, out):
+    out[0] = pair.field_tag * pair.field_value
+    return True
+
+table = Table(scale)
+port = Port(None, C.addressof(table))
+out = C.c_uint64()
+assert api.bind("vive_measure")(C.byref(port), Pair(7, 23), C.byref(out))
+assert out.value == 161
+```
+
+Keep the table, callbacks and state alive for every call. Follow the C
+method's borrowing and ownership rules. Write the outputs required by the
+chosen exit and return `True` for success or `False` for refusal. Handle
+Python exceptions inside the callback. When the pointee has a known layout,
+callbacks receive a typed `ctypes` pointer. Opaque pointers are addresses.
+Supply `types` for any by-value carrier missing a generated layout.
+
 ## Keep a Vive value between calls
 
 In `palette/lib.vive`, let a palette own its colors and lend them to a reader.

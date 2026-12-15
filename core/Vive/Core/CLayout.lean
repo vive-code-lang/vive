@@ -76,8 +76,8 @@ def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape
   let public_ := l.isPublicObject t
   let declare (text : String) : Object.Declaration :=
     if public_ || header then .named name text else {text}
-  let shared (body : String) (extra : Option String) (form? : Option C.Objects.Declarations.Form) :=
-    let publicType? := if public_ && header then some ({ty := t, form?, body} : Object.PublicType) else none
+  let shared (body : String) (extra : Option String) (members : Object.Members) :=
+    let publicType? := if public_ && header then some ({ty := t, members, body} : Object.PublicType) else none
     let text := match extra with | none => body | some more => body.push '\n' ++ more
     {declare text with publicType?}
   let product (form : C.Objects.Declarations.Form) (fields : List C.Objects.Declarations.Field)
@@ -90,14 +90,14 @@ def objectDeclaration (p : Checked) (l : Layout) (sizes : TypeQuery (ObjectShape
     let mut text := finish (text ++ "\nstatic_assert(alignof(" ++ name) size.alignment
     let member := "\nstatic_assert(offsetof(" ++ name ++ ", "
     for f in fields, offset in size.offsets do text := finish (text ++ member ++ f.name) offset
-    return shared text projection (some form)
+    return shared text projection (.product form)
   match t with
   | .array n e => product (.array (l.ctype e) n) [] none
   | .named n args => do
     let some r := l.products[n]? <|> p.findRecord? n | throw s!"unknown type '{n}'"
     if !r.vtable.isEmpty then
-      let (body,methods) := interfaceDeclaration p.records l name r.vtable header
-      return shared body methods none
+      let (body,extra,methods) := interfaceDeclaration p.records l name r.vtable header
+      return shared body extra (.table methods)
     if let some host := l.hostBinding t then
       let decl := "typedef struct { _Alignas(" ++ toString host.alignment ++ ") unsigned char bytes[" ++ toString host.size ++ "]; } " ++ name ++ ";\n" ++
         s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
