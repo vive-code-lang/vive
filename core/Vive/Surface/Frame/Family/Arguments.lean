@@ -283,12 +283,10 @@ def defaultOperand (s : Cursor) (f : TemplateFormal) : Option Operand := do
   guard (!src.contains '\n')
   return ⟨f,src,s,s,some {}⟩
 
-/-- A required name occupies the range marker, including for a capture. -/
-def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
-  if optional f then return ← defaultOperand gap.begin_ f
-  let (raw,roles) := binding origin f.key
-  let text ← (readLine textual gap.begin_.path raw gap.site.line).toOption
-  let roles := origin.elim roles fun row =>
+/-- A range inside a worker also offers the lexical role at the marker. -/
+@[inline] def rangeRoles (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal)
+    (text : String) (roles : LocalKey) : LocalKey :=
+  origin.elim roles fun row =>
     if row.fragment.any (fun scope => !scope.workerInputs.isEmpty &&
         scope.workerInputs.contains (scope.positions.suffix (row.column gap.site.column - 1)).bsize) then
       let name := Family.roleKey f.key
@@ -296,6 +294,13 @@ def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Op
       let alias := (roleAlias? row.input? name).getD label
       roles.offer ⟨label,0,row.file,row.instance?,row.statement?,text.length,some alias⟩
     else roles
+
+/-- A required name occupies the range marker, including for a capture. -/
+def supply (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) : Option Operand := do
+  if optional f then return ← defaultOperand gap.begin_ f
+  let (raw,roles) := binding origin f.key
+  let text ← (readLine textual gap.begin_.path raw gap.site.line).toOption
+  let roles := rangeRoles origin gap f text roles
   return {gap with toTemplateFormal := f, text, supplied? := some roles}
 
 def defaultsHere (paren : Bool) (n : Nat) (f : TemplateFormal) (s : Cursor) :=

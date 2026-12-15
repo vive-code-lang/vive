@@ -2,19 +2,19 @@
 import ViveProofs.Parser.Family.Named.Document
 
 /-! A supplied range retains the explicitly parsed prefix and suffix.
-    Required names preserve the marker and the caller's bindings.
+    Required names preserve the marker and add its worker roles to the caller's bindings.
     Optional inputs keep the same defaults as a positional call. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 open Frame (TemplateFormal RowOrigin)
-open Frame.DeclarationFamily (Operand readLine textual optional defaultOperand supply binding provided layout fill readRange arguments)
+open Frame.DeclarationFamily (Operand readLine textual optional defaultOperand supply binding rangeRoles provided layout fill readRange arguments)
 
 namespace Declared
 
 def Inserted (origin : Option RowOrigin) (gap : Operand) (f : TemplateFormal) (x : Operand) :=
   if optional f then Default gap.begin_ f x else
     ∃ text, Document Textual gap.begin_.path (binding origin f.key).1 gap.site.line text ∧
-      x = {gap with toTemplateFormal:=f, text, supplied?:=some (binding origin f.key).2}
+      x = {gap with toTemplateFormal:=f, text, supplied?:=some (rangeRoles origin gap f text (binding origin f.key).2)}
 
 theorem inserted_iff : supply origin gap f = some x ↔ Inserted origin gap f x := by
   unfold supply Inserted
