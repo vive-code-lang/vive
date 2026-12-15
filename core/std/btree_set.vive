@@ -203,22 +203,24 @@ namespace btree_set_is
 pub resource BTreeSetIntoIter<K> inner:BTreeIntoIter<K,word>
 
 namespace btree
-  pub fn set_into_iter<K>(take set) -> iter:BTreeSetIntoIter<K> ! set
+  places iter:BTreeSetIntoIter<K>
+
+  pub fn set_into_iter<K> take set -> iter ! set
     with move set as ..
       return .(into_iter(move map)?)
 
-  pub fn set_into_len<K>(iter:&BTreeSetIntoIter<K>) -> n => into_len(&iter.inner)?
+  pub fn set_into_len<K> &iter -> n => into_len(&iter.inner)?
 
   static for step _ in IterSteps
-    pub fn set_into_{step}<K>(edit iter:BTreeSetIntoIter<K>) -> key:K
+    pub fn set_into_{step}<K> edit iter -> key:K
       pair := into_{step}(edit iter.inner)?
       unpack pair key unit
 
-  pub fn set_into_release_empty<K>(take iter:BTreeSetIntoIter<K>) ! iter
+  pub fn set_into_release_empty<K> take iter ! iter
     with move iter as ..
       into_release_empty(move inner)?
 
-  pub fn set_into_reuse_empty<K>(take iter:BTreeSetIntoIter<K>) -> set ! iter
+  pub fn set_into_reuse_empty<K> take iter -> set ! iter
     with move iter as ..
       return .(into_reuse_empty(move inner)?)
 
@@ -226,7 +228,7 @@ namespace btree
     pub fn set_{op}<K>(edit set)
       btree_{op}(edit set.map)?
 
-  pub fn set_into_drop<K>(take iter:BTreeSetIntoIter<K>)
+  pub fn set_into_drop<K> take iter
     unpack iter ..
     into_drop(move inner)?
 
