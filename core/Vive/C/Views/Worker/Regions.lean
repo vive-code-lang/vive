@@ -57,7 +57,7 @@ structure Regions (w : Worker) where
 
 private def key (label : String) := match label.splitOn "_" with
   | [base,"ordered",_,_] => base ++ "_entry"
-  | [_,"bounded",id] => "L" ++ id
+  | [_,"bounded",id] => "L" ++ id ++ "_entry"
   | _ => ""
 
 private def empty (w : Worker) : Regions w := ⟨fun _ => [],rfl,by simp⟩

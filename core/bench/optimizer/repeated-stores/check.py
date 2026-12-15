@@ -134,7 +134,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        counted_cases = [counted(work, width, order) for width in (1, 2, 3, 4, 8)
+        counted_cases = [counted(work, width, order) for width in (1, 2, 3, 4, 6, 8)
                          for order in (("little",) if width == 1 else ("little", "big"))]
         counted_cases.extend(counted(work, 2, "little", mode) for mode in ("changing", "modular", "count-first", "nonzero"))
         indexed_cases = [indexed(work, mode) for mode in

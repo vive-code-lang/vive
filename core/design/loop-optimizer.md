@@ -79,6 +79,14 @@ The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
+The [C worker](../Vive/Core/Native/WorkerBlocks.lean) can check a
+complete fill or move once, on entry. A
+[field countdown](../bench/optimizer/repeated-stores/README.md) that
+exceeds its destination still writes each field that fits. The scalar
+backedge skips the failed check of the complete span. The check stays
+inside the loop if a branch can restart the run or a failed memory
+access can advance to the next iteration.
+
 When a guard or a resolved comparison restricts a loop, the planner
 records the remaining outcomes at each reached instruction. A join
 checks both the outcome and its destination, even when success and
@@ -1922,6 +1930,12 @@ either operand order. The complete ordered shortcut needs at least two
 fitted bytes and reads the high destination byte going forward or the low
 byte going backward. Run `./vive coverage core/bench/byte-ranges/scan.vive observe_down`
 to see each profile’s helper and its assumptions.
+
+For a complete directional move, C tests the lower endpoints of both
+ranges. If subtracting the count wraps either descending cursor, the
+span cannot fit. The [guard proof](../../proofs/lean/ViveProofs/Renderer/Views/Relocate/WholeExpr.lean)
+covers these inputs. When the guard has its own label, the C reader
+uses the actual scalar loop to check the move.
 
 [Window analysis](../Vive/Core/Optimize/Loops/Backing.lean) keeps each
 successful byte borrow attached to its allocation. A nested window adds

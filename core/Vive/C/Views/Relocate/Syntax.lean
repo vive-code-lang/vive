@@ -99,12 +99,11 @@ private def ending (laps read write : Place) (down : Bool) (count : String) : Re
 private def resume (view read write laps : Place) (down : Bool) (min : UInt64) : Read Plan := do
   let (count,sample) ← copy view read write down
   let next ← ending laps read write down count
-  let fallback ← Read.label
-  let some prev := sample | return ⟨view,read,write,laps,down,min,next,fallback,none⟩
+  let some prev := sample | return ⟨view,read,write,laps,down,min,next,← Read.label,none⟩
   -- The prefix has an inner laps > 1 check. A complete copy must
   -- establish the same bound before it reads the last byte.
   guard (min > 1)
-  let some (.branch _ yes no,_) := Counted.Statement.parse ((← get).drop 2) | failure
+  let (fallback,_,yes,no) ← Counted.fallback
   let body := if yes == next then no else yes
   return ⟨view,read,write,laps,down,min,body,fallback,some (prev,next)⟩
 

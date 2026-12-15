@@ -60,10 +60,8 @@ def Emitter.shortLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimize
 
 private def countedLabel (head : Nat) (adjacent : Bool) (pc : Nat) :=
   label pc ++ (if adjacent then "_adjacent_" else "_bounded_") ++ toString head
-def countedScalar (head : Nat) := label head ++ "_bounded_scalar"
 
-def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords)
-    (scalar : Statement) : Statement := Id.run do
+def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords) : Statement := Id.run do
   let count := "(" ++ e.arg loop.limit ++ " - " ++ e.place loop.index ++ ")"
   let active := e.place loop.index ++ " < " ++ e.arg loop.limit
   let needs := e.loops.remainingNeeds loop
@@ -97,7 +95,7 @@ def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.stored
   let adjacent := match loop.adjacent? with
     | none => ""
     | some pitches => gate true (pitches.map fun (stride,width) => s!"{e.arg stride} == UINT64_C({width})")
-  return adjacent ++ gate false [] ++ Statement.mark (countedScalar loop.head) ++ " " ++ scalar
+  return adjacent ++ gate false []
 
 def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
     (mode : Optimizer.Body)

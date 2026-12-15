@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Relocate.WholeSyntax
 
-/-! Give the scalar residual loop a separate set of labels for
+/-! When the guard shares its label with the scalar test, copy the cycle for
     proving the memmove. The direct edge retains the actual C
     labels, including their backedge to the guarded preheader. -/
 namespace Vive.C.Views.Relocate
@@ -24,6 +24,7 @@ private def cycle (get : String → Option Statement) (head : String) : Nat → 
       | none => []
 
 def entries (p : Whole) (get : String → Option Statement) (fuel : Nat) :=
+  if p.labeledFallback then [] else
   let first := p.countdown.branch p.laps p.exit
   (p.direct,first p.body) :: (p.project.fallback,first p.project.body) :: cycle get p.fallback fuel p.body
 

@@ -5,7 +5,7 @@ import Vive.Core.Native.Scan
 
 /-! Lower a checked finite-FMA loop and its caller admission. -/
 namespace Vive.Core.Native
-open Vive.C (Statement label go)
+open Vive.C (Statement go)
 
 def Emitter.finitePrelude (e : Emitter) (c : FiniteFma.Caller) : Statement := Id.run do
   let n := e.place c.bound
@@ -15,7 +15,7 @@ def Emitter.finitePrelude (e : Emitter) (c : FiniteFma.Caller) : Statement := Id
   let test := String.intercalate " && " ([n ++ " >= 8"] ++ affordable ++ scans)
   return .whenTarget Target.finiteFma ("  const bool vv_finite_inputs = " ++ test ++ ";")
 
-def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : Statement) : Statement := Id.run do
+def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) : Statement := Id.run do
   let left := e.place row.left
   let right := e.place row.right
   let first := e.place row.first
@@ -33,7 +33,7 @@ def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : Statement
     readValue .u32le (s!"{view}.data + {pos} + group * {stride} + {4*lane}")
   let stores := variables.zipIdx.map fun (v,k) => s!"{v} = bits[{k}];"
   let advance := [s!"{first} += {stride} * {n};", s!"{second} += {stride} * {n};", n ++ " = 0;"]
-  let fast := Statement.text (String.intercalate "\n" ([
+  return Statement.text (String.intercalate "\n" ([
     "if (" ++ test ++ ") {",
     s!"typedef uint32_t pack_words __attribute__((ext_vector_type({lanes})));",
     s!"typedef float pack_f32 __attribute__((ext_vector_type({lanes})));",
@@ -43,6 +43,5 @@ def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : Statement
     s!"for (uint64_t group = 0; group < {n}; ++group) " ++ "{",
     s!"  acc = __builtin_elementwise_fma((pack_f32){load left first}, (pack_f32){load right second}, acc);",
     "}", "bits = (pack_words)acc;"] ++ stores ++ advance)) ++ "\n" ++ go row.finish ++ "\n}\n}"
-  return fast ++ Statement.mark (label row.head ++ "_scalar") ++ " " ++ original
 
 end Vive.Core.Native

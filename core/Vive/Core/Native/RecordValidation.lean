@@ -12,8 +12,6 @@ private def Emitter.recordReturn (e : Emitter) (words : List Nat) (exit : Termin
   let stores := writes.map fun (i,_) => s!"{e.place i} = value_{i};"
   "{ " ++ String.intercalate " " (values ++ stores ++ [s!"return {exit.ok};"]) ++ " }"
 
-def recordScalar (pc : Nat) := C.label pc ++ "_record_scalar"
-
 private def Emitter.recordOp (e : Emitter) : RecordValidation.RowOp → String
   | .copy dst a => s!"{e.place dst} = {e.arg a};"
   | .binary op dst a b =>

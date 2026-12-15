@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Reader
 import Vive.C.Views.Packed.Memory
 import Vive.C.Views.Worker.Variables
 
@@ -36,5 +37,12 @@ def Statement.parse (ts : Tokens) : Option (Statement × Tokens) := do
   if let some (b,rest) := Statement.bytes ts then return (b,rest)
   let (f,rest) ← Scalar.Parser.fragment ts
   return (← Statement.scalar f,rest)
+
+/-- Inspect the following labeled branch without consuming it.
+    The worker reads and checks the original scalar body separately. -/
+def fallback : Read (String × Expr × String × String) := do
+  let l ← Read.label
+  let some (.branch c yes no,_) := Statement.parse ((← get).drop 2) | failure
+  return (l,c,yes,no)
 
 end Vive.C.Views.Counted

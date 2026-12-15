@@ -75,9 +75,8 @@ structure WorkerCode where
 
 private def entryGate (pc : Nat) := label pc ++ "_entry"
 
-/-- Entry gates control jumps into optimized loops. Latches select the
-    scalar backedge after a failed preflight. The indexed facts belong to
-    this worker and this target's selection. -/
+/-- Each guarded loop names its entry and the source PCs that can
+    jump directly to its scalar body. -/
 private structure BlockPlan (e : Emitter) where
   choice : Loops.Selection e.proc e.storedWords
   mode : Optimizer.Body
@@ -85,8 +84,7 @@ private structure BlockPlan (e : Emitter) where
   declarations : Array Statement
   counted : Array (CountedAccess.Loop e.proc e.storedWords) := #[]
   versions : Array (Optimizer.Version e.proc) := #[]
-  latches : Std.HashMap Nat (Loops.Implementation e.proc e.storedWords) := {}
-  gates : Std.HashMap String (String × (Option Nat → Bool)) := {}
+  gates : Std.HashMap String (String × (Nat → Bool)) := {}
   spanSites : GuardedAccess.Sites e.proc e.elisions.descriptors := {}
   rowGates : Std.HashMap Nat Statement := {}
   opens : Std.HashSet Nat
@@ -96,7 +94,7 @@ private structure BlockPlan (e : Emitter) where
 
 private def BlockPlan.enter (b : BlockPlan e) (source : Option Nat) (name : String) : String :=
   match b.gates[name]? with
-  | some (gate, eligible) => if eligible source then gate else name
+  | some (gate,inside) => if source.any inside then name else gate
   | none => name
 
 private def BlockPlan.redirect (b : BlockPlan e) (pc : Nat) (stmt : Statement) : Statement :=
@@ -106,10 +104,9 @@ private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.pro
     Result (BlockPlan e) := do
   if let .lanes plan := o.implementation then
     if LoopLanes.unreachableScan e plan (b.choice.minimumTrips o.entry) then return b
-  let b := if o.entersFrom none then
-      {b with gates := b.gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)}
+  let b := if let some repeats := o.scalarEdges? e.loops.info then
+      {b with gates := b.gates.insert (label o.entry) (entryGate o.entry,repeats)}
     else b
-  let latch := fun pc => b.latches.insert pc o.implementation
   match o.implementation with
   | .lanes plan =>
     let b := match e.loops.columns? e.effects b.choice plan with
@@ -122,9 +119,8 @@ private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.pro
     if b.choice.covered parent.header then return b
     let some m := plan.pitched? parent.header | return b
     let body ← RepeatedLanes.pitched e plan m b.cleanups b.mode (b.choice.minimumTrips o.entry)
-    let outside := fun (src : Option Nat) => src.all fun pc => !parent.contains pc
     return {b with
-      gates := b.gates.insert (label m.header) (entryGate m.header,outside)
+      gates := b.gates.insert (label m.header) (entryGate m.header,parent.contains)
       rowGates := b.rowGates.insert m.header body}
   | .ordered (.shared r c) =>
     let flag := GuardedAccess.spanFlag r.header
@@ -134,11 +130,9 @@ private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.pro
     return {b with spanSites := sites, declarations := b.declarations.push s!"  bool {flag} = false;"}
   | .version v =>
     let gate := label (versionGate v e.proc.code.size)
-    let outside := fun (src : Option Nat) => src.all fun pc => pc != v.header && !v.region.contains pc
-    return {b with versions := b.versions.push v, gates := b.gates.insert (label v.header) (gate,outside)}
-  | .lap (.fitted l) => return {b with counted := b.counted.push l, latches := latch l.latch}
-  | .copy l => return {b with latches := latch l.loop.postTest}
-  | .finiteFma row => return {b with latches := latch row.back}
+    let inside := fun pc => pc == v.header || v.region.contains pc
+    return {b with versions := b.versions.push v, gates := b.gates.insert (label v.header) (gate,inside)}
+  | .lap (.fitted l) => return {b with counted := b.counted.push l}
   | _ => return b
 
 private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (cleanups : List (List Nat))
@@ -162,10 +156,14 @@ private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (clean
 /-- Prepend the optimized entry to the original block. Internal jumps can
     still reach the original block without repeating the preflight. -/
 private def BlockPlan.withEntry {e : Emitter} (b : BlockPlan e) (i : Nat)
-    (implementation : Option (Loops.Implementation e.proc e.storedWords)) (original : Statement) :
+    (implementation : Option (Loops.Implementation e.proc e.storedWords)) (body : Statement) :
     Result Statement := do
+  let mark := Statement.mark (label i) ++ " "
+  let original := mark ++ body
   let gate := fun (fast : Statement) => Statement.mark (entryGate i) ++ " " ++ fast
   let before := fun (fast : Statement) => gate fast ++ "\n" ++ original
+  let run := fun (fast : Statement) =>
+    if b.gates.contains (label i) then before fast else mark ++ (fast ++ "\n" ++ body)
   match implementation with
   | some (.ordered plan) =>
     return before (← LoopOrdered.render e b.cleanups b.mode plan (b.choice.minimumTrips i))
@@ -178,6 +176,12 @@ private def BlockPlan.withEntry {e : Emitter} (b : BlockPlan e) (i : Nat)
       | none => pure (Statement.text (LoopLanes.render e plan minimum b.sharedFP))
     return before (b.rowGates.getD i (.text "") ++ repeated ++ worker)
   | some (.exchange loop) => return before (e.exchangeRun loop)
+  | some (.move loop) => return run (e.byteMove loop)
+  | some (.copy site) => return before (e.boundedCopy site)
+  | some (.repeatStore loop) => return run (e.repeatedStore loop)
+  | some (.lap (.fitted loop)) => return before (e.countedGate loop)
+  | some (.finiteFma row) => return before (e.finiteLoop row)
+  | some (.record words plan) => return before (Statement.text (e.recordGate words plan))
   | some (.callLanes cases) =>
     let fallback ← LoopOrdered.displaced e b.cleanups b.mode b.choice b.alternatives i
     return before (LoopLanes.renderChoices e cases (b.choice.minimumTrips i) fallback)
@@ -196,7 +200,6 @@ private def BlockPlan.block {e : Emitter} (b : BlockPlan e) (ins : Instr) (i nex
     Result (Statement × Nat) := do
   let mut next := next
   let implementation := b.choice.implementationAt? i
-  let latch := b.latches[i]?
   let stmt ← match ins, implementation with
     | .step .., some (.counterCycle (.advance key)) =>
       let index := e.place key.index
@@ -204,15 +207,9 @@ private def BlockPlan.block {e : Emitter} (b : BlockPlan e) (ins : Instr) (i nex
       pure (Statement.text s!"if ({index} < {limit}) {index} = {limit}; " ++ go key.finish)
     | .step .., some (.counterCycle (.jump target)) => pure (go target)
     | _, _ => e.instruction b.cleanups i ins b.mode b.spanSites[i]?
-  let stmt := match latch with
-    | some (.copy site) => Statement.target Target.speed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
-    | _ => stmt
   let mut scalar := match implementation with
     | some (.linearFold loop) => e.linearByteFold loop ++ "\n" ++ stmt
-    | some (.copy site) => e.boundedCopy site stmt
-    | some (.repeatStore loop) => e.repeatedStore loop stmt
     | some (.countShifts loop) => e.countShifts loop
-    | some (.move loop) => e.byteMove loop stmt
     | _ => stmt
   if i ≥ next then
     if let .step (.load _ source (.lit _)) _ failure := ins then
@@ -221,32 +218,14 @@ private def BlockPlan.block {e : Emitter} (b : BlockPlan e) (ins : Instr) (i nex
         next := i + group.reads.length
   let text ← match implementation with
     | some (.lap (.structured l)) => e.structuredLap b.cleanups b.mode l
+    | some (.scan scan) => pure (Scan.render e i scan scalar)
     | _ => pure scalar
-  let text := match latch with
-    | some (.lap (.fitted l)) => text.retarget (label l.head) (countedScalar l.head)
-    | some (.finiteFma row) => text.retarget (label row.head) (label row.head ++ "_scalar")
-    | _ => text
-  let text := match implementation with
-    | some (.lap (.fitted l)) => e.countedGate l text
-    | some (.finiteFma row) => e.finiteLoop row text
-    | _ => text
-  let text := match ins with
-    | .jump dst => match b.choice.implementationAt? dst with
-      | some (.record _ plan) => if plan.back == i then text.retarget (label dst) (recordScalar dst) else text
-      | _ => text
-    | _ => text
-  let text := match implementation with
-    | some (.record words plan) =>
-      Statement.text (e.recordGate words plan) ++ .mark (recordScalar i) ++ " " ++ text
-    | some (.scan scan) => Scan.render e i scan text
-    | _ => text
   let text := if b.closes.contains i then Statement.text "continue; }"
     else if b.opens.contains i then
       Statement.text (";\n#if defined(__clang__) && " ++ Target.speed ++
         "\n#pragma clang loop unroll(enable)\n#endif\nfor (;;) {\n") ++ text
     else text
-  let original := Statement.mark (label i) ++ " " ++ text
-  let text ← b.withEntry i implementation original
+  let text ← b.withEntry i implementation text
   return (b.redirect i text,next)
 
 def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))

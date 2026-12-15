@@ -27,10 +27,6 @@ private def guard? : Instr → Option (Nat × Nat × Nat)
     if n == 0 then some (count,exit,body) else none
   | _ => none
 
-private def jump? : Instr → Option Nat
-  | .jump target => some target
-  | _ => none
-
 private structure Registers where
   left : Nat
   right : Nat
@@ -56,29 +52,22 @@ private def group? (p : Checked) (helper : CheckedProc) : Option Group := do
   guard (g.first.offset == 0 && g.first.index ≥ helper.decl.args.length)
   return (g.first,g.lanes)
 
-private def distinct (slots : List Nat) : Bool := decide slots.Nodup
-
-private def back? (f : CheckedProc) (head count next : Nat) (r : Registers) : Option Nat := do
-  guard (distinct ([r.left,r.right,r.first,r.second,count] ++ r.accs))
-  let i ← WordUpdate.read? f next
-  let j ← WordUpdate.read? f i.yes
-  guard (i.delta == 32 && j.delta == 32 &&
-    ((i.slot == r.first && j.slot == r.second) || (i.slot == r.second && j.slot == r.first)))
-  let remaining ← WordUpdate.read? f j.yes
-  guard (remaining.slot == count && remaining.delta == -1)
-  let back := remaining.yes
-  let target ← (f.code[back]?).bind jump?
-  guard (target == head)
-  return back
-
 private def row? (groups : Groups) (f : CheckedProc) (head : Nat) : Option Row := do
   let (count,finish,body) ← (f.code[head]?).bind guard?
   let call ← (f.code[body]?).bind call?
   guard (call.windows.length == 2 && call.args.length == 10 && call.args.Nodup)
   let (first,lanes) ← (← groups[call.name]?).get
   let r ← registers? call first lanes
-  let back ← back? f head count call.next r
-  return ⟨f.decl.name,head,back,finish,r.left,r.right,r.first,r.second,count,r.accs⟩
+  guard ([r.left,r.right,r.first,r.second,count] ++ r.accs).Nodup
+  let i ← WordUpdate.read? f call.next
+  let j ← WordUpdate.read? f i.yes
+  guard (i.delta == 32 && j.delta == 32 &&
+    ((i.slot == r.first && j.slot == r.second) || (i.slot == r.second && j.slot == r.first)))
+  let remaining ← WordUpdate.read? f j.yes
+  guard (remaining.slot == count && remaining.delta == -1)
+  let .jump target ← f.code[remaining.yes]? | none
+  guard (target == head)
+  return ⟨f.decl.name,head,remaining.yes,finish,r.left,r.right,r.first,r.second,count,r.accs⟩
 
 private def byteInput (f : CheckedProc) (inputs : InputPlan) (i : Nat) : Bool :=
   (f.decl.args[i]?).any (fun slot => slot.ty.byteCarrier == .bytes && slot.live) &&

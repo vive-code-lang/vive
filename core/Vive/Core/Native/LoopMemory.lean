@@ -9,7 +9,7 @@ import Vive.Core.Optimize.LoadRunPlan
 
 /-! Memory loop emission consumes admitted bounds, layouts and alias facts. -/
 namespace Vive.Core.Native
-open Vive.C (Statement label go)
+open Vive.C (Statement go)
 
 def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
     (fallback : Statement) : Result Statement := do
@@ -29,34 +29,28 @@ def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.pr
   let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
   return "if (" ++ test ++ ") { " ++ Statement.join " " (assignments.map Statement.text ++ [go group.finish]) ++ " } " ++ fallback
 
-private def fillBytes (dest value count : String) : String :=
-  "(memset)(" ++ dest ++ ", (uint8_t)(" ++ value ++ "), (size_t)(" ++ count ++ "));"
-
 /-- Lower the admitted stores together, retaining the scalar instructions for partial runs. -/
-def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p head) (scalar : Statement) : Statement :=
+def Emitter.repeatedStore (e : Emitter) (loop : RepeatedStores.Loop p head) : Statement :=
   let view := e.place loop.view
   let index := e.place loop.index
   let count := e.place loop.count
   let width := toString loop.layout.bytes
-  let packed := loop.layout.bytes == 3
   let address := view ++ ".data + start + " ++ width ++ "*i"
   let bounds := ["count != 0", "start <= " ++ view ++ ".len",
     "count <= (" ++ view ++ ".len - start) / " ++ width]
   let fits := if e.storedWords.admits head loop.value loop.layout then [] else
     (oversizedElement loop.layout).toList.map fun test => "!(" ++ test ++ ")"
   let header := "for (uint64_t i = 0; i < count; ++i) {"
-  let scalarStores := [header] ++ writeElement loop.layout address ++ ["}"]
   let stores := if loop.layout == .u8 then
-      [fillBytes (view ++ ".data + start") "value" "count"]
-    else if packed then
+      [s!"(memset)({view}.data + start, (uint8_t)(value), (size_t)(count));"]
+    else if loop.layout.bytes == 3 then
       ["uint8_t pattern[3];"] ++ writeElement loop.layout "pattern" ++
         [header, "    (memcpy)(" ++ address ++ ", pattern, sizeof pattern);", "}"]
-    else scalarStores
-  let fast := Statement.join "\n" <| (["{",
+    else [header] ++ writeElement loop.layout address ++ ["}"]
+  Statement.join "\n" <| (["{",
     "const uint64_t start = " ++ index ++ ", count = " ++ count ++ ", value = " ++ e.arg loop.value ++ ";",
     "if (" ++ String.intercalate " && " (bounds ++ fits) ++ ") {"] ++ stores).map Statement.text ++
     ([index ++ " = start + " ++ width ++ "*count;", count ++ " = 0;", go loop.finish, "}", "}"] : List Statement)
-  fast ++ "\n" ++ scalar
 
 /-- Emit one private helper per specialized unit. The caller has at least
     eight input bytes before its limit. -/
@@ -79,7 +73,7 @@ private def Emitter.separateArgs (e : Emitter) (src dst : Nat) : Bool :=
 
 /-- Copy up to the first limit or view boundary. After a short view, the
     scalar header performs the original failing read or write. -/
-def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (scalar : Statement) : Statement :=
+def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) : Statement :=
   let loop := site.loop
   let srcView := e.place loop.src
   let dstView := e.place loop.dst
@@ -94,32 +88,31 @@ def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (scalar :
     "  if (n) {",
     s!"    {i} += n; {j} += n;",
     s!"    {e.place loop.byte} = {srcView}.data[{i} - 1];",
-    "    if (" ++ j ++ " == write_stop) " ++ go loop.writeExit ++ " " ++ .jump (label site.head ++ "_copy_scalar"),
+    "    if (" ++ j ++ " == write_stop) " ++ go loop.writeExit,
     "  }", "}", "}"]
-  Statement.whenTarget Target.speed fast ++ "\n" ++
-    Statement.mark (label site.head ++ "_copy_scalar") ++ " " ++ scalar
+  Statement.whenTarget Target.speed fast
 
 /-- A certified sequential scan can use a snapshot move only in the matching
     direction and only when every source and destination access will succeed.
     Other cases execute the original CFG, including its partial refusal state. -/
-def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (scalar : Statement) : Statement := Id.run do
+def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) : Statement := Id.run do
   let view := e.place scan.data
   let src := e.place scan.src
   let dst := e.place scan.dst
   let left := e.place scan.left
   let value := e.place scan.value
-  let (guards, firstSrc, firstDst, lastRead, change) := match scan.direction with
-    | .forward =>
-      ([s!"{dst} <= {src}", s!"{src} <= {view}.len", s!"{left} <= {view}.len - {src}"],
-        src, dst, s!"{src} + {left} - 1", "+=")
-    | .backward =>
-      ([s!"{src} <= {dst}", s!"{dst} <= {view}.len", s!"{left} <= {src}"],
-        s!"({src} - {left})", s!"({dst} - {left})", s!"{src} - {left}", "-=")
-  let checks := String.intercalate " && " (s!"{left} != 0" :: guards)
+  let down := scan.direction matches .backward
+  let lower := fun v => if down then s!"((uint64_t){v} - {left})" else v
+  let firstSrc := lower src
+  let firstDst := lower dst
+  let (a,b) := if down then (firstSrc,firstDst) else (firstDst,firstSrc)
+  let checks := s!"{left} != 0 && {a} <= {b} && {b} <= {view}.len && {left} <= {view}.len - {b}"
+  let lastRead := if down then firstSrc else s!"{src} + {left} - 1"
+  let change := if down then "-=" else "+="
   let work : List Statement := [s!"{value} = {view}.data[{lastRead}];",
     s!"memmove({view}.data + {firstDst}, {view}.data + {firstSrc}, (size_t){left});",
     s!"{src} {change} {left};", s!"{dst} {change} {left};", s!"{left} = 0;", go scan.finish]
-  return "if (" ++ checks ++ ") { " ++ Statement.join " " work ++ " } " ++ scalar
+  return "if (" ++ checks ++ ") { " ++ Statement.join " " work ++ " }"
 
 /-- Rotate the carrier through a complete interval. Its last resident goes
     back into the carrier while the overlapping move advances the prefix. -/

@@ -164,12 +164,13 @@ end")
   for name in ["observe_up","observe_down"] do
     for speed in [false,true] do
       let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) scans name (profile:=some speed))
-      let broken := checked.product.unit.definitions.map fun text =>
-        if speed then text.replace "const uint64_t skip = laps - 1;" "const uint64_t skip = laps;"
-        else text.replace "memmove(" "memcpy("
-      let wrong := {checked.product.unit with definitions := broken}
-      if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
-        throwError "accepted a different copy of overlapping bytes"
+      let changes := if speed then [("const uint64_t skip = laps - 1;", "const uint64_t skip = laps;")]
+        else [("memmove(", "memcpy("), (".len - ", ".len + ")]
+      for (pattern,invalid) in changes do
+        let broken := checked.product.unit.definitions.map (·.replace pattern invalid)
+        let wrong := {checked.product.unit with definitions := broken}
+        if (Native.ViewC.Group.readGroup checked.graph name checked.header.wrapper.target wrong).isOk then
+          throwError "accepted a different copy or extent for overlapping bytes"
 
   -- The true edge can lead back into the loop.
   let source ← IO.FS.readFile path

@@ -26,6 +26,22 @@ private theorem nonzero (h : WordVal get e x) : Test get (.binary .ne e (.litera
 private theorem sub (a : WordVal get e x) (b : WordVal get f y) : WordVal get (.binary .sub e f) (x-y) :=
   (eval_binary .sub a b).trans (Words.sub x y)
 
+private theorem backwards (a : WordVal get e x) (b : WordVal get f y) :
+    WordVal get (.binary .sub (.cast .u64 e) f) (x-y) :=
+  sub (eval_cast_eq a (word_range x)) b
+
+/-- If either subtraction wraps, the larger lower endpoint leaves
+    too little room for the complete span. -/
+private theorem lowGuard (x y n len : UInt64) :
+    ((x-n ≤ y-n && y-n ≤ len && n ≤ len-(y-n)) : Bool) = (x ≤ y && y ≤ len && n ≤ x) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.and_eq_true,decide_eq_true_eq,UInt64.le_iff_toNat_le,UInt64.toNat_sub]
+  have := x.toNat_lt
+  have := y.toNat_lt
+  have := n.toNat_lt
+  have := len.toNat_lt
+  omega
+
 private theorem plus (a : WordVal get e x) (b : WordVal get f y) : WordVal get (.binary .add e f) (x+y) :=
   (eval_binary .add a b).trans (Words.add x y)
 
@@ -52,12 +68,15 @@ theorem conditionValue : test (lookup w.vars s) p.guard_ = some j.direct := by
   let n := laps a
   let k := len a
   have nz := nonzero n
-  unfold Whole.guard_ Job.direct
+  unfold Whole.guard_ Whole.lower Job.direct
   rw [order a]
   cases j.down
   · have v := eval_and (eval_and (eval_and nz (less y x)) (less x k)) (less n (sub k x))
     simpa [Bool.and_assoc] using condition v
-  · have v := eval_and (eval_and (eval_and nz (less x y)) (less y k)) (less n x)
+  · let src := backwards x n
+    let dst := backwards y n
+    have v := eval_and (eval_and (eval_and nz (less src dst)) (less dst k)) (less n (sub k dst))
+    rw [←lowGuard]
     simpa [Bool.and_assoc] using condition v
 
 theorem lastValue : WordVal (lookup w.vars s) p.finalIndex j.last := by
@@ -65,7 +84,7 @@ theorem lastValue : WordVal (lookup w.vars s) p.finalIndex j.last := by
   rw [order a]
   cases j.down
   · exact dec (plus (rd a) (laps a))
-  · exact sub (rd a) (laps a)
+  · exact backwards (rd a) (laps a)
 
 private theorem lower (val : WordVal (lookup w.vars s) (operand key) n) (fit : j.fits n) :
     WordVal (lookup w.vars s) (p.lower key) (j.low n j.laps.toNat).toUInt64 := by
@@ -75,7 +94,7 @@ private theorem lower (val : WordVal (lookup w.vars s) (operand key) n) (fit : j
   · simpa using val
   · have ok := (show j.laps.toNat ≤ n.toNat ∧ _ from by simpa [Job.fits,eq] using fit).1
     have index_ : (n.toNat-j.laps.toNat).toUInt64 = n-j.laps := by simpa using UInt64.ofNat_sub ok
-    simpa [index_] using sub val (laps a)
+    simpa [index_] using backwards val (laps a)
 
 theorem sources (go : j.direct) :
     WordVal (lookup w.vars s) (p.lower p.read) (j.low j.src j.laps.toNat).toUInt64 ∧

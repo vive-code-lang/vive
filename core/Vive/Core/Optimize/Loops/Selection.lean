@@ -15,12 +15,29 @@ structure Offer (p : CheckedProc) (stored : StoredWord.Plan p) where
 
 def Offer.kind (o : Offer p stored) := o.implementation.kind
 
-/-- A whole-loop fast path tests its assumptions on an outside edge. Its
-    scalar tail, a replay and all subsequent scalar backedges use the original
-    header without retrying the same speculative guard. -/
-def Offer.entersFrom (o : Offer p stored) (source : Option Nat) : Bool :=
-  ((o.kind matches .ordered | .span | .lanes | .affine | .channels | .short) ||
-    (o.implementation matches .exchange _)) && source.all fun pc => !o.members.contains pc
+/-- A scalar cycle can skip the guard if every entry reaches the
+    header first. Two internal outcomes can start a new run, even
+    through the same final jump. -/
+private def Info.scalarCycle? (info : Info p) (head : Nat) : Option (Nat → Bool) := do
+  let r ← info.atHeader? head
+  let forks := fun pc => match p.code[pc]! with
+    | .step op yes no => op.canTakeFailure && r.contains no && r.contains yes
+    | _ => false
+  guard (!r.members.any forks)
+  return r.contains
+
+/-- Predecessors that resume the original scalar body past the preflight. -/
+def Offer.scalarEdges? (o : Offer p stored) (info : Info p) : Option (Nat → Bool) :=
+  let latch := fun i : Nat => some (fun pc => pc == i)
+  match o.implementation with
+  | .copy site => latch site.loop.postTest
+  | .lap (.fitted loop) => latch loop.latch
+  | .finiteFma row => latch row.back
+  | .record _ plan => latch plan.back
+  | .move _ | .repeatStore _ => info.scalarCycle? o.entry
+  | .ordered _ | .lanes _ | .splitLanes _ | .callLanes .. | .affine _ |
+      .channels _ | .exchange _ | .lap (.peeled _) => some o.members.contains
+  | _ => none
 
 inductive Disposition where
   | selected | unavailable | cost | budget | overlap

@@ -10,7 +10,6 @@ namespace Vive.C.Views.Relocate
 
 open Scalar (Expr Place)
 open Read (skip arg load target)
-open Scalar.Parser (jump)
 open Counted (operand constant)
 
 /-- Keep the parsed comparison and the edge that exhausts the count. -/
@@ -50,28 +49,32 @@ structure Whole extends Plan where
   sample : Place
   exit : String
   countdown : Countdown
+  labeledFallback : Bool
   deriving Repr, DecidableEq
 
 namespace Whole
+
 def label (l : String) := l ++ "_@move"
-def project (p : Whole) := {p.toPlan with fallback := label p.fallback,body := label p.body}
-def direct (p : Whole) := p.fallback ++ "_@fallback"
+def project (p : Whole) :=
+  let copy := if p.labeledFallback then id else label
+  {p.toPlan with fallback := copy p.fallback, body := copy p.body}
+def direct (p : Whole) := if p.labeledFallback then p.fallback else p.fallback ++ "_@fallback"
 def edges (p : Whole) : Edges := ⟨p.project.fallback,p.direct⟩
 
 def lower (p : Whole) (key : Place) :=
-  if p.down then Expr.binary .sub (operand key) (operand p.laps) else operand key
+  if p.down then Expr.binary .sub (.cast .u64 (operand key)) (operand p.laps) else operand key
 
 def finalIndex (p : Whole) :=
   if p.down then p.lower p.read else Expr.binary .sub (.binary .add (operand p.read) (operand p.laps)) (.literal .int 1)
 
 def guard_ (t : Whole) : Expr :=
   let n := operand t.laps
-  let a := operand t.read
-  let b := operand t.write
+  let src := t.lower t.read
+  let dst := t.lower t.write
+  let (a,b) := if t.down then (src,dst) else (dst,src)
   let len := operand (.field t.view "len")
-  let test := fun x y limit => Expr.andAlso (.andAlso (.andAlso (.binary .ne n (.literal .int 0))
-    (.binary .le x y)) (.binary .le y len)) (.binary .le n limit)
-  if t.down then test a b a else test b a (.binary .sub len a)
+  Expr.andAlso (.andAlso (.andAlso (.binary .ne n (.literal .int 0))
+    (.binary .le a b)) (.binary .le b len)) (.binary .le n (.binary .sub len b))
 
 private def address (v : Place) : Read Expr := do
   guard ((← load) == .field v "data")
@@ -111,19 +114,19 @@ private def ending (n : Place) : Read (Bool × Place × Place × String) := do
   guard (down == rev && (← load) == n)
   return (down,rd,wr,← target "= 0;")
 
-private def resume (n : Place) (exit : String) : Read (Countdown × String) := do
-  let some t := Countdown.read? n (← arg "} if (") | failure
-  let (done,body) := t.order (← target ")") (← jump)
-  guard (done = exit)
-  return (t,body)
-
 def parse : Read Whole := do
   let cond_ ← arg "if ("
   let (sample,view,addr) ← readByte
   let (to_,from_,n) ← move view
   let (down,rd,wr,exit) ← ending n
-  let (countdown,body) ← resume n exit
-  let t : Whole := ⟨⟨view,rd,wr,n,down,0,body,"",none⟩,sample,exit,countdown⟩
+  skip "}"
+  let (fallback,test_,yes,no) ← Counted.fallback <|> do
+    let .branch c yes no ← Counted.Statement.parse | failure
+    return ("",c,yes,no)
+  let some countdown := Countdown.read? n test_ | failure
+  let (stop,body) := countdown.order yes no
+  guard (stop = exit)
+  let t : Whole := ⟨⟨view,rd,wr,n,down,0,body,fallback,none⟩,sample,exit,countdown,!fallback.isEmpty⟩
   guard (cond_ = t.guard_ ∧ addr = t.finalIndex ∧ from_ = t.lower rd ∧ to_ = t.lower wr)
   return t
 
