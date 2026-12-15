@@ -63,15 +63,11 @@ private def paths [DecidableEq Instr] (p : Checked) : Flow.Flexible (scheme (α:
                 primitive := fun op f m => action k op f m <|> structured? (values k) op f m }
   sound := sound
 abbrev Worker (α : Type) [Resident α] (p : Checked) (proc : CheckedProc) := Implementation (spec (α:=α)) p proc
-private def make (h : VacantLocals proc 15) (c : Flow.Proof (scheme (α:=α)).invariant p proc) : Worker α p proc where
-  cost := ⟨c.rate,c.rate⟩
-  executes x := by
-    change Returns p x.policy (c.rate+c.rate*x.d.cost) (Machine.frame proc (params x.d)) x.mem
-      (decide (¬x.d.active)) (result x) x.mem
-    rw [Machine.frame,entry_vacant_locals h,show c.rate+c.rate*x.d.cost=c.rate*(x.d.cost+1) by rw [Nat.mul_add,Nat.mul_one,Nat.add_comm]]
-    exact c.runs ⟨_,begin x⟩
-def raw? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Worker α p proc) :=
-  if h : VacantLocals proc 15 then (Flow.Flexible.certify? (paths p) proc).map (make h) else none
+def raw? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Worker α p proc) := do
+  if h : VacantLocals proc 15 then
+    let c ← Flow.Flexible.certify? (paths (α:=α) p) proc
+    return c.implementation h 1 fun x => ⟨⟨_,begin x⟩,rfl,rfl,rfl,rfl⟩
+  none
 
 end Drain.Close
 

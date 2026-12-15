@@ -101,4 +101,21 @@ private theorem iterate {g : Invariant I} (step : g.localStep p q rate) (h : g.p
 def Proof.ofSteps {rate : Nat} {g : Invariant I} (step : g.localStep p q rate) : Proof g p q :=
   ⟨rate,fun _ => iterate step rfl⟩
 
+/-- Each modeled call begins at an invariant state with the same return and
+    one unit of potential per work item plus a fixed allowance. -/
+def Proof.implementation {g : Invariant I} {spec : X → Call}
+    (c : Proof g p q) (vacant : VacantLocals q n) (base : Nat)
+    (enters : ∀ x, let a := spec x
+      ∃ i, g.At i a.policy ⟨a.ok,a.out,a.final⟩
+        ⟨0,a.args ++ Array.replicate n none,a.initial⟩ (a.units + base)) :
+    Implementation spec p q where
+  cost := ⟨c.rate * base,c.rate⟩
+  executes x := by
+    obtain ⟨i,cfg,out,start,fuel⟩ := enters x
+    have h := c.runs i
+    rw [Invariant.run,cfg,out,start,fuel,Nat.mul_add,Nat.add_comm] at h
+    unfold Call.runs
+    rw [Machine.frame,entry_vacant_locals vacant]
+    exact h
+
 end Vive.Core.Reference.Library.Adapter.Flow

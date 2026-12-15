@@ -92,20 +92,11 @@ private def path (p : Checked) (k) : Reader (world K k) p where
   primitive := structured? (env k)
   worker := worker p k
 private def checker (p : Checked) : Flow.Flexible (scheme K) p := ⟨phases,covers,path p,sound⟩
-private def price (rate : Nat) : Cost := ⟨rate,rate⟩
-omit [Hash.Select K] [Find.Compare K] in
-private theorem run (c : Flow.Proof (scheme K).invariant p q) (vac : VacantLocals q 11) (x : Cursor K) :
-    (spec x).runs p q ((price c.rate).bound x.run.2) := by
-  have r := c.runs (entered x)
-  have eq : (scheme K).invariant.potential (entered x)=1+x.run.2 := rfl
-  rw [eq,Nat.mul_add,Nat.mul_one] at r
-  unfold Call.runs
-  rw [Machine.frame,entry_vacant_locals vac]
-  exact r
+
 private def loop? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) := do
   if v : VacantLocals q 11 then
     let c ← (checker (K:=K) p).certify? q
-    return ⟨price c.rate,run c v⟩
+    return c.implementation v 1 fun x => ⟨entered x,rfl,rfl,rfl,Nat.add_comm ..⟩
   none
 def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) :=
   Adapter.Visit.certify? Cursor.visit (loop? p) q

@@ -66,20 +66,13 @@ def paths (p : Checked) : Flow.Flexible scheme p where
   reader := reader p
   sound := sound
 
-private def worker (h : VacantLocals q 20) (c : Flow.Proof scheme.invariant p q) :
-    Implementation Input.spec p q where
-  cost := ⟨c.rate*2,c.rate⟩
-  executes x := by
-    have run := c.runs (node (first x))
-    unfold Flow.Invariant.run at run
-    rw [state] at run
-    change Returns p x.policy (c.rate*2+c.rate*x.count) (Machine.frame q (x.args none))
-      x.mem true (x.args (word x.reply)) x.mem
-    rw [Machine.frame,entry_vacant_locals h,show c.rate*2+c.rate*x.count=c.rate*(x.count+2) by rw [Nat.mul_add,Nat.add_comm]]
-    exact run
-
-def certify? (p : Checked) (q : CheckedProc) :=
-  if h : VacantLocals q 20 then ((paths p).certify? q).map (worker h) else none
+def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Input.spec p q) := do
+  if h : VacantLocals q 20 then
+    let c ← (paths p).certify? q
+    return c.implementation h 2 fun x => by
+      refine ⟨node (first x),rfl,rfl,?_,rfl⟩
+      rw [state]; rfl
+  none
 def rule := Raw.rule "Vive.Core.Reference.Library.PackedKey.Starts.Input.spec"
   "Two packed keys with exactly ceil(byte count / 8) words each"
   "Returns one exactly when the second key is a byte prefix of the first, ignoring padding"

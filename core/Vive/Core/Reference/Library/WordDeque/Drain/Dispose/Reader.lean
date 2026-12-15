@@ -62,16 +62,11 @@ private def reader [DecidableEq Instr] (p : Checked) (b : Bool) : Reader (env (�
 private def check [DecidableEq Instr] (p : Checked) : Flow.Check (scheme (α:=α)) p :=
   ⟨[false,true],by intro s; cases s <;> decide,reader p,sound⟩
 
-private def recovers (h : VacantLocals proc 1) (c : Flow.Proof (scheme (α:=α)).invariant p proc) :
-    Implementation (closeAll (α:=α)) p proc where
-  cost := ⟨c.rate,c.rate⟩
-  executes r := by
-    change Returns p r.policy (c.rate+c.rate*releaseCost r.d) (Machine.frame proc (Close.params r.d))
-      r.mem true (out r) (settled r)
-    rw [Machine.frame,entry_vacant_locals h,Nat.add_comm,←Nat.mul_succ]
-    exact c.runs ⟨_,choose r⟩
-def closeAll? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Implementation (closeAll (α:=α)) p proc) :=
-  if h : VacantLocals proc 1 then ((check p).certify? proc).map (recovers h) else none
+def closeAll? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Implementation (closeAll (α:=α)) p proc) := do
+  if h : VacantLocals proc 1 then
+    let c ← (check (α:=α) p).certify? proc
+    return c.implementation h 1 fun x => ⟨⟨_,choose x⟩,rfl,rfl,rfl,rfl⟩
+  none
 
 def disposal [DecidableEq Instr] (p : Checked) (b : Bool) : Summarize (env (α:=α) true b) p := fun proc f m => do
   if h : f = raw ∧ m = 0 then

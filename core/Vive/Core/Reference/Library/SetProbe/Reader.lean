@@ -58,23 +58,15 @@ def linkReader (p : Checked) (k : Phase) : Reader (world K k) p :=
 
 private def checker (compare? : Compare K p) : Flow.Flexible (scheme K) p :=
   ⟨phases,covers,reader compare?,sound⟩
-private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-private theorem run_ (c : Flow.Proof (scheme K).invariant p q) (vac : VacantLocals q 2) (r : Query K) :
-    (spec r).runs p q ((price c.rate).bound r.work) := by
-  have h := c.runs (entered r)
-  have eq : (scheme K).invariant.potential (entered r) = 2+r.work := by
-    change 1+(1+K.work r.key)*(r.cut.before.length+1)=2+r.work
-    unfold Query.work
-    rw [Nat.mul_succ];omega
-  rw [eq,Nat.mul_add] at h
-  unfold Call.runs
-  rw [Machine.frame,entry_vacant_locals vac]
-  exact h
 
 def certify? (compare? : Compare K p) (q : CheckedProc) : Option (Implementation (spec (k:=K)) p q) := do
   if v : VacantLocals q 2 then
     let c ← (checker compare?).certify? q
-    return ⟨price c.rate,run_ c v⟩
+    return c.implementation v 2 fun x => by
+      refine ⟨entered x,rfl,rfl,rfl,?_⟩
+      change 1+(1+K.work x.key)*(x.cut.before.length+1)=x.work+2
+      unfold Query.work
+      rw [Nat.mul_succ]; omega
   none
 
 end Vive.Core.Reference.Library.SetProbe

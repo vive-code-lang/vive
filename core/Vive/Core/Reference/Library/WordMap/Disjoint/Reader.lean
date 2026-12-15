@@ -57,20 +57,10 @@ def reader (p : Checked) (k : Phase) : Reader (world K k) p where
     | _,_,_,_ => none
 
 private def checker (p : Checked) : Flow.Flexible (scheme K) p := ⟨phases,covers,reader K p,sound⟩
-private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-omit [QueryKey.Reader K] [DecidableEq Instr] in
-private theorem run (c : Flow.Proof (scheme K).invariant p q) (vac : VacantLocals q 15) (x : Request K) :
-    x.result.runs p q ((price c.rate).bound x.result.units) := by
-  have h := c.runs (start x)
-  have le : c.rate*(scheme K).invariant.potential (start x) ≤ (price c.rate).bound x.result.units := by
-    change c.rate*(x.work+x.r.n+2) ≤ c.rate*2+c.rate*(x.work+x.r.n)
-    rw [Nat.mul_add];omega
-  unfold Call.runs;rw [Machine.frame,entry_vacant_locals vac]
-  exact h.extend le
 
 def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (Request.result (K:=K)) p q) := do
   if vac : VacantLocals q 15 then
     let c ← (checker p).certify? q
-    return ⟨price c.rate,run c vac⟩
+    return c.implementation vac 2 fun x => ⟨start x,rfl,rfl,rfl,rfl⟩
   none
 end Vive.Core.Reference.Library.WordMap.Disjoint

@@ -64,17 +64,11 @@ end
 
 abbrev Worker (p : Checked) (proc : CheckedProc) (K : Type := UInt64) [Key K] :=
   Implementation (spec (K:=K)) p proc
-private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-private theorem run (c : Flow.Proof (scheme K).invariant p q) (vac : VacantLocals q 15) (x : Input K) :
-    (spec x).runs p q ((price c.rate).bound (work x.t.slots)) := by
-  have eq : c.rate*(scheme K).invariant.potential (entered x) = (price c.rate).bound (work x.t.slots) := by
-    change c.rate*(work x.t.slots+2)=c.rate*2+c.rate*work x.t.slots
-    rw [Nat.mul_add,Nat.add_comm]
-  rw [←eq,Call.runs,Machine.frame,entry_vacant_locals vac]; exact c.runs (entered x)
+
 def raw? [Hash.Select K] (p : Checked) (proc : CheckedProc) : Option (Worker p proc K) := do
   if h : VacantLocals proc 15 then
     let c ← (checker (K:=K) p).certify? proc
-    return ⟨price c.rate,run c h⟩
+    return c.implementation h 2 fun x => ⟨entered x,rfl,rfl,rfl,rfl⟩
   none
 
 end Vive.Core.Reference.Library.WordSet.Rehash

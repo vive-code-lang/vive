@@ -66,20 +66,12 @@ private def reader [DecidableEq Instr] (k : Mode) (p : Checked) (b : Bool) : Rea
 
 private def checker [DecidableEq Instr] (k : Mode) (p : Checked) : Flow.Check (scheme k) p :=
   ⟨[false,true],by decide,reader k p,sound k⟩
-private def run (v : VacantLocals q 2) (c : Flow.Proof (scheme k).invariant p q) :
-    Implementation k.spec p q where
-  cost := ⟨c.rate,c.rate⟩
-  executes x := by
-    change Returns p x.policy (c.rate+c.rate*x.remaining) (Machine.frame q (k.args x))
-      x.mem true (k.out x.t.width) (k.final x.t.width x.disposed)
-    rw [Machine.frame,entry_vacant_locals v,Nat.add_comm,←Nat.mul_succ]
-    have proof := c.runs (node x)
-    cases k <;> exact proof
-
 private def loop? [DecidableEq Instr] (k : Mode) (p : Checked) (q : CheckedProc) : Option (Implementation k.spec p q) := do
   if vac : VacantLocals q 2 then
     let c ← (checker k p).certify? q
-    return run vac c
+    return c.implementation vac 1 fun x => by
+      refine ⟨node x,?_⟩
+      cases k <;> exact ⟨rfl,rfl,rfl,rfl⟩
   none
 
 private def env (k : Mode) (x : Cursor) : Env Unit Bool where

@@ -73,19 +73,11 @@ private def reader [Hash.Select K] [Find.Compare K] (p : Checked) (k : Phase) : 
     | _,_,_,_ => none
 
 private def checker [Hash.Select K] [Find.Compare K] (p : Checked) : Flow.Flexible (scheme K) p := ⟨phases,covers,reader p,sound⟩
-private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-private theorem run (c : Flow.Proof (scheme K).invariant p q) (vac : VacantLocals q 5) (v : Visit K) :
-    v.spec.runs p q ((price c.rate).bound v.units) := by
-  have h := c.runs (entered v)
-  have le : c.rate*(scheme K).invariant.potential (entered v) ≤ (price c.rate).bound v.units := by
-    change c.rate*(v.units+2) ≤ c.rate*2+c.rate*v.units
-    rw [Nat.mul_add];omega
-  unfold Call.runs; rw [Machine.frame,entry_vacant_locals vac];exact h.extend le
 
 def certify? [Hash.Select K] [Find.Compare K] (p : Checked) (q : CheckedProc) : Option (Implementation (Visit.spec (K:=K)) p q) := do
   if vac : VacantLocals q 5 then
     let c ← (checker (K:=K) p).certify? q
-    return ⟨price c.rate,run c vac⟩
+    return c.implementation vac 2 fun x => ⟨entered x,rfl,rfl,rfl,rfl⟩
   none
 
 end Vive.Core.Reference.Library.WordSet.Relation.Walk

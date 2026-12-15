@@ -85,20 +85,13 @@ def reader (p : Checked) (k : Phase) : Reader (world k) p where
 
 private def checker (own : Bool) (p : Checked) : Flow.Flexible (scheme own) p :=
   ⟨phases,covers,reader p,sound own⟩
-private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-private theorem run (c : Flow.Proof (scheme own).invariant p q) (vac : VacantLocals q (locals own)) (v : Request) :
-    (payload own v).runs p q ((price c.rate).bound (payload own v).units) := by
-  have h := c.runs (entered v)
-  have le : c.rate*(scheme own).invariant.potential (entered v) ≤ (price c.rate).bound v.hit.1 := by
-    change c.rate*(v.hit.1+2) ≤ c.rate*2+c.rate*v.hit.1
-    rw [Nat.mul_add];omega
-  unfold Call.runs; rw [Machine.frame,entry_vacant_locals vac]
-  cases own <;> exact h.extend le
 
 private def loop? (own : Bool) (p : Checked) (q : CheckedProc) : Option (Implementation (payload own) p q) := do
   if vac : VacantLocals q (locals own) then
     let c ← (checker own p).certify? q
-    return ⟨price c.rate,run c vac⟩
+    return c.implementation vac 2 fun x => by
+      refine ⟨entered x,?_⟩
+      cases own <;> exact ⟨rfl,rfl,rfl,rfl⟩
   none
 def scan? (p : Checked) (q : CheckedProc) : Option (Implementation spec p q) := loop? false p q
 def visit? (p : Checked) (q : CheckedProc) : Option (Implementation (Adapter.Visit.call ∘ Request.visit) p q) :=

@@ -36,19 +36,11 @@ private def reader (p : Checked) (k : Phase) : Reader (world k) p where
     | _,_,_ => none
 
 private def checker (p : Checked) (pc : Nat) : Flow.Flexible (scheme pc) p := ⟨phases,covers,reader p,sound pc⟩
-private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-private theorem run (c : Flow.Proof (scheme pc).invariant p q) (vac : VacantLocals q 4) (x : Request) :
-    (spec .next x).runs p q ((price c.rate).bound x.units) := by
-  have h:=c.runs (entered x)
-  have le : c.rate*(scheme pc).invariant.potential (entered x) ≤ (price c.rate).bound x.units := by
-    change c.rate*(x.units+2) ≤ c.rate*2+c.rate*x.units
-    rw [Nat.mul_add];omega
-  unfold Call.runs;rw [Machine.frame,entry_vacant_locals vac];exact h.extend le
 
 def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (spec .next) p q) := do
   if vac : VacantLocals q 4 then
     let pc ← q.code.findSome? fun | .step (.stake ..) _ retry => some retry | _ => none
     let c ← (checker p pc).certify? q
-    return ⟨price c.rate,run c vac⟩
+    return c.implementation vac 2 fun x => ⟨entered x,rfl,rfl,rfl,rfl⟩
   none
 end Vive.Core.Reference.Library.SetInto.Walk

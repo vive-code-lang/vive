@@ -37,18 +37,11 @@ private def reader [DecidableEq Instr] (p : Checked) (b : Bool) : Reader (world 
     | _ => none
 private def checker [DecidableEq Instr] (p : Checked) : Flow.Flexible scheme p :=
   ⟨[false,true],by decide,reader p,sound⟩
-private def price (rate : Nat) : Cost := ⟨rate,rate⟩
-private theorem run (c : Flow.Proof scheme.invariant p q) (vac : VacantLocals q 1) (x : Drain) :
-    x.close.runs p q ((price c.rate).bound x.units) := by
-  have r := c.runs (node x)
-  have le : c.rate*scheme.invariant.potential (node x) ≤ (price c.rate).bound x.units := by
-    change c.rate*(x.units+1) ≤ c.rate+c.rate*x.units
-    rw [Nat.mul_add];omega
-  unfold Call.runs;rw [Machine.frame,entry_vacant_locals vac];exact r.extend le
+
 private def loop [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation Drain.close p q) := do
   if vac : VacantLocals q 1 then
     let c ← (checker p).certify? q
-    return ⟨price c.rate,run c vac⟩
+    return c.implementation vac 1 fun x => ⟨node x,rfl,rfl,rfl,rfl⟩
   none
 private def useLoop (c : Implementation Drain.close p q) : Summary context p (entry context q args) 0 :=
   ⟨true,out,2,c.cost,false,c.executes,by intro h;contradiction⟩

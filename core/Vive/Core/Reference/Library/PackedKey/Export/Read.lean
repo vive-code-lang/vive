@@ -34,17 +34,11 @@ private theorem initial (x : Request) (h : VacantLocals q 25) :
   change Flow.Site.mk 0 ((values (first x)).slots (row.enter 25)) (x.after 0)=_
   rw [x.zero,Env.enter _ _ h];rfl
 
-private def worker (h : VacantLocals q 25) (c : Flow.Proof scheme.invariant p q) :
-    Implementation Request.spec p q where
-  cost := ⟨c.rate*2,c.rate⟩
-  executes x := by
-    have run := c.runs (node (first x))
-    unfold Flow.Invariant.run at run
-    rw [initial x h] at run
-    change x.spec.runs p q (c.rate*2+c.rate*x.groups)
-    rw [show c.rate*2+c.rate*x.groups=c.rate*(x.groups+2) by rw [Nat.mul_add,Nat.add_comm]]
-    exact run
-
-def certify? (p : Checked) (q : CheckedProc) :=
-  if h : VacantLocals q 25 then ((paths p).certify? q).map (worker h) else none
+def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Request.spec p q) := do
+  if h : VacantLocals q 25 then
+    let c ← (paths p).certify? q
+    return c.implementation h 2 fun x => by
+      refine ⟨node (first x),rfl,rfl,?_,rfl⟩
+      rw [initial x h,entry_vacant_locals h]; rfl
+  none
 end Vive.Core.Reference.Library.PackedKey.Export

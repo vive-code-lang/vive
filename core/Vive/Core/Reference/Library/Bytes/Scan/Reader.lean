@@ -156,20 +156,12 @@ private def reader (p : Checked) : (s : Mode) → (k : Phase s) → Reader (env 
   | .common,k => {Formula.reader p (values k.stage) (tree k.stage) k.route with primitive := paired k}
 
 private def checker (s : Mode) (p : Checked) : Flow.Flexible (scheme s) p := ⟨phases s,covers,reader p s,sound s⟩
-private def price (rate : Nat) : Cost := ⟨rate*5,rate⟩
-private theorem run (c : Flow.Proof (scheme s).invariant p q) (vac : VacantLocals q 24) (x : s.Request) :
-    (spec s x).runs p q ((price c.rate).bound (s.length x)) := by
-  have h := c.runs (entered s x)
-  have n : c.rate*(scheme s).invariant.potential (entered s x) = (price c.rate).bound (s.length x) := by
-    change c.rate*(s.length x+5) = c.rate*5+c.rate*(s.length x)
-    rw [Nat.mul_add,Nat.add_comm]
-  unfold Flow.Invariant.run at h
-  rw [n] at h
-  unfold Call.runs; rw [Machine.frame,entry_vacant_locals vac]; cases s <;> exact h
 
 def raw? (s : Mode) (p : Checked) (q : CheckedProc) : Option (Implementation (spec s) p q) := do
   if v : VacantLocals q 24 then
     let c ← (checker s p).certify? q
-    return ⟨price c.rate,run c v⟩
+    return c.implementation v 5 fun x => by
+      refine ⟨entered s x,?_⟩
+      cases s <;> exact ⟨rfl,rfl,rfl,rfl⟩
   none
 end Vive.Core.Reference.Library.Bytes.Scan

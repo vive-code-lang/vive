@@ -30,19 +30,13 @@ private theorem initial (x : Input) (h : VacantLocals q 52) :
   change Flow.Site.mk 0 ((values (first x)).slots ((row .dest).enter 52)) x.mem=_
   rw [Env.enter _ _ h];rfl
 
-private def worker (h : VacantLocals q 52) (c : Flow.Proof scheme.invariant p q) :
-    Implementation Input.spec p q where
-  cost:=⟨c.rate*5,c.rate⟩
-  executes x:=by
-    have run := c.runs (node (first x))
-    unfold Flow.Invariant.run at run
-    rw [initial x h] at run
-    change x.spec.runs p q (c.rate*5+c.rate*x.groups)
-    rw [show c.rate*5+c.rate*x.groups=c.rate*(x.groups+5) by rw [Nat.mul_add,Nat.add_comm]]
-    exact run
-
-def certify? (p : Checked) (q : CheckedProc) :=
-  if h : VacantLocals q 52 then ((paths p).certify? q).map (worker h) else none
+def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Input.spec p q) := do
+  if h : VacantLocals q 52 then
+    let c ← (paths p).certify? q
+    return c.implementation h 5 fun x => by
+      refine ⟨node (first x),rfl,rfl,?_,rfl⟩
+      rw [initial x h,entry_vacant_locals h]; rfl
+  none
 def rule := Raw.rule "Vive.Core.Reference.Library.PackedKey.Copy.Input.spec"
   "Two packed keys with exactly ceil(byte count / 8) words each"
   "Copies the selected source bytes into the destination interval. Zero padding stays zero on padded inputs"

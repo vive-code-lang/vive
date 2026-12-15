@@ -89,22 +89,16 @@ private def reader (p : Checked) (k) : Reader (world K k) p where
     | _,_,_,_ => none
 
 private def checker (p : Checked) (loc : Sites) : Flow.Flexible (scheme K loc) p := ⟨phases,covers,reader p,sound loc⟩
-private def price (rate : Nat) : Cost := ⟨rate,rate⟩
-private theorem run (c : Flow.Proof (scheme K loc).invariant p q) (vac : VacantLocals q 10) (x : Cursor K) :
-    (spec x).runs p q ((price c.rate).bound x.units) := by
-  have r := c.runs (entered x)
-  have eq : (scheme K loc).invariant.potential (entered x)=1+x.units := by
-    simp only [entered];split <;> first | rfl | split <;> rfl
-  rw [eq,Nat.mul_add,Nat.mul_one] at r
-  unfold Call.runs
-  rw [Machine.frame,entry_vacant_locals vac]
-  simp only [entered] at r;split at r <;> first | exact r | split at r <;> exact r
+
 private def loop? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) := do
   if v : VacantLocals q 10 then
     let back ← q.code.findIdx? (· matches .step (.shas ..) ..)
     let seek ← q.code.findIdx? (· matches .step (.stake ..) ..)
     let c ← (checker (K:=K) p ⟨back,seek⟩).certify? q
-    return ⟨price c.rate,run c v⟩
+    return c.implementation v 1 fun x => by
+      refine ⟨entered x,?_⟩
+      simp only [entered]
+      split <;> (try split) <;> exact ⟨rfl,rfl,rfl,Nat.add_comm ..⟩
   none
 private inductive Arg where | iter | visit | item deriving DecidableEq
 private def caller (b : Bool) (v : Sample (Cursor.live (K:=K)) b) : Env Unit Arg :=
