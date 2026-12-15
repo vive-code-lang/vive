@@ -77,7 +77,7 @@ theorem boundToken {t : Token} (h : Environment env) (clean : SingleToken t) :
     | some v => exact h _ _ hit
   unfold bound?
   split
-  · rename_i key _
+  · rename_i key _formal _
     cases hit : env[key]? with
     | none => exact clean
     | some v => exact SingleToken.plain rfl (h _ _ hit)
