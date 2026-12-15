@@ -4535,7 +4535,9 @@ the helper’s input type. Within a scope, identical expansion
 entries appear once, in order of first use.
 Both `static for` and `static expand` show rows that constrain a call.
 The review reads a bracketed list across line breaks as one selector
-and keeps its row order.
+and keeps its row order. In `static for i, in act in [A return]`,
+`i` is the position, `in` names the first field and `act` selects
+`return`.
 A nested row reads its selector before it binds its columns.
 With a public `syntax {book}=Left` and `static for book in [Right]`,
 an inner `static for item in [{book}]` selects the public input.

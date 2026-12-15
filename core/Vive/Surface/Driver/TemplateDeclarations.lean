@@ -175,13 +175,6 @@ private def cell : Parse String := do
   if name.contains '{' || label?.any (·.contains '{') then
     Frame.DeclarationFamily.textual else Frame.Family.rowValue
 
-private def Scope.iteration? (g : Scope) (ts : Array Token) : Option (Array Token) := do
-  let pos ← iterationSeparator? ts g.bindings.contains
-  let op := ts[1]!.text
-  let ts := ts.modify 0 fun t => {t with text := "static"}
-  let ts := ts.modify 1 fun t => {t with text := if op == "expand" then op else "for"}
-  return ts.modify pos fun t => {t with text := "in"}
-
 private structure WrittenLoop where
   binders : Frame.Family.Binders
   cursor : Cursor
@@ -193,8 +186,15 @@ private structure WrittenLoop where
 private def literalRows (arity : Nat) (c : Cursor) :=
   (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
 
-private def writtenLoop (path : String) (tokens : Array Token) : Option WrittenLoop := do
-  let splice := tokens[1]?.any (·.text == "expand")
+private def writtenLoop (path : String) (original : Array Token) (bound : String → Bool) : Option WrittenLoop := do
+  let pos ← iterationSeparator? original bound
+  let splice := original[1]!.text == "expand"
+  let op := if splice then "expand" else "for"
+  let supplied := original[0]!.text != "static" || original[1]!.text != op || original[pos]!.text != "in"
+  let tokens := if !supplied then original else
+    let ts := original.modify 0 fun t => {t with text := "static"}
+    let ts := ts.modify 1 fun t => {t with text := op}
+    ts.modify pos fun t => {t with text := "in"}
   -- Two written keys can name distinct columns after substitution.
   let head := fun tokens => (Pass.finish (Frame.Family.loopHead true splice id) {path,tokens}).toOption
   let (b,c) ← head tokens <|> do
@@ -219,8 +219,9 @@ private def writtenLoop (path : String) (tokens : Array Token) : Option WrittenL
       "[" ++ (if arity == 1 then " " else ", ").intercalate cells ++ "]"
   let names := " ".intercalate b.fields.toList
   let names := if b.tuple && arity == 1 then "(" ++ names ++ ")" else names
-  let selector := (if splice then "static expand " else "static for ") ++
-    b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input ++ (if product then "(..)" else "")
+  let selector := if supplied then expression (selectorTokens original tokens (fun _ => false)) else
+    "static " ++ op ++ " " ++ b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input ++
+      (if product then "(..)" else "")
   return ⟨b,c,product,literal?,input,selector⟩
 
 /-- Preserve branch nesting and token adjacency, without comments or
@@ -238,7 +239,7 @@ def projectedText (rows : Array String) : String := Id.run do
     let literal? := do
       guard (control? row.toSubstring.trimLeft == some "for")
       let (ts,stop) ← (Frame.StaticBlock.header "" rows i).toOption
-      let loop ← writtenLoop "" (Frame.rowTemplate ts)
+      let loop ← writtenLoop "" (Frame.rowTemplate ts) (fun _ => true)
       guard loop.literal?.isSome
       return (loop.selector,stop)
     let text ← match literal? with
@@ -253,7 +254,7 @@ def projectedText (rows : Array String) : String := Id.run do
 private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
     (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
     (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
-  let ⟨b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens
+  let ⟨b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens g.bindings.contains
   let tokens := c.tokens
   let arity := b.fields.size
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
@@ -792,16 +793,12 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       earlier := earlier.map (sibling f g parent defs i fields?.isSome)
     let some op := if privateBody then
         if g.assembly && Source.AssemblyText.header s then some "instructions"
-        else control? s.trimLeft <|> if candidates.contains i then some "selected" else none
+        else control? s.trimLeft <|> if candidates.contains i then some "for" else none
       else if Source.RowHead.begins (Source.RowHead.bare s) ["asm","fn"] then some "asm" else
       if worker s then some "worker" else if fields?.isSome then some "project" else
       if Source.Bodies.isNamespace s then some "namespace" else control? s | continue
     let (next,.ok raw) := f.selector i | continue
-    let original := Frame.rowTemplate raw
-    let supplied := op == "selected" || op == "for" && original.size > 4 &&
-      (Frame.Family.separator? original 2 (·.text)).isNone
-    let some tokens := if supplied then g.iteration? original else some original | continue
-    let op := if supplied then "for" else op
+    let tokens := Frame.rowTemplate raw
     if op == "let" then
       let .ok (key,c) := Frame.StaticWord.binder f.file tokens 0 | continue
       let name := Frame.Family.unbraced key
@@ -854,7 +851,6 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     let some (scope,range) := if op != "for" then some (scope,false) else
       scope.loop f.file tokens (fun k p => (catalog k).map (choose k p))
         (fun ls k p => (catalogs siblings ls k p).map (choose k p)) possible | continue
-    let scope := if supplied then {scope with selector := expression (selectorTokens original tokens (fun _ => false))} else scope
     for j in [next:stop] do sites := sites.set! j groups.size
     if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses
     groups := groups.push scope

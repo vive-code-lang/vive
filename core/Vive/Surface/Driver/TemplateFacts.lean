@@ -3143,6 +3143,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       ((writtenTerms ()).map Frame.rowTemplate).getD ts
     let scope_ := nests.head?.elim inherited Prod.snd
     let site? := if iterations && (opens || command) then selectors.get.at? j else none
+    let selection := opens && (literalIteration? original.get fun key => workerKeys.get.contains key).isSome
     if command then
       previous := written
       if Frame.Collection.bodyMarker f.body[j]! then
@@ -3151,7 +3152,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
             else if scope_.loop then "loop" else "value"
           let row := scope_.use <| Json.mkObj ([("body",.str kind)] ++ Json.opt "heading" scope_.worker?)
           guards := {site := j,inputs := [],exit? := some row} :: guards
-      else if scope_.caller then
+      else if scope_.caller && !selection then
         let exits := statementUses f original.get opens interpolated j site? {scope_ with worker? := none}
           inputs bindings links known
         guards := exits ++ guards
@@ -3159,8 +3160,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     if opens then
       let keyword := statementWord inputs bindings (statementColumn? site? known) 0
       let first := keyword original.get[0]!
-      control := statementControls.contains first || original.get[1]?.any (fun t => keyword t == "try") ||
-        (literalIteration? original.get fun key => workerKeys.get.contains key).isSome
+      control := selection || statementControls.contains first || original.get[1]?.any (fun t => keyword t == "try")
       let depth := Frame.FamilyBody.padding f.body[j]!
       if first matches "for" | "while" | "repeat" then
         nests := (depth,{scope_ with loop := true}) :: nests

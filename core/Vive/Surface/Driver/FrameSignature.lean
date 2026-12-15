@@ -461,9 +461,11 @@ def iterationSeparator? (ts : Array Token) (bound : String → Bool) : Option Na
   -- Prefer the separator immediately before a named collection or list.
   let source := fun pos => ts[pos]?.any (·.text == "[") ||
     (Pass.finish (reference <* Frame.Family.opened <* expect "<eof>") {path := "", tokens := ts, pos}).toOption.isSome
-  Frame.Family.separator? ts 2 (·.text) <|>
-    Frame.Logical.Layout.Line.firstIndex? ts (fun i t => open_ t && source (i+1)) 3 <|>
-    Frame.Family.separator? ts 2 (fun t => if open_ t then "in" else t.text)
+  -- The first field may be called `in`, even after a position index.
+  let first := if ts[3]!.text == "," then 4 else 2
+  Frame.Family.separator? ts first (·.text) <|>
+    Frame.Logical.Layout.Line.firstIndex? ts (fun i t => open_ t && source (i+1)) (first+1) <|>
+    Frame.Family.separator? ts first (fun t => if open_ t then "in" else t.text)
 
 def literalIteration? (ts : Array Token) (bound : String → Bool) : Option Nat := do
   guard (ts[ts.size-2]?.any (·.text == "]"))
@@ -477,7 +479,8 @@ def selectorTokens (written ts : Array Token) (bound : String → Bool) : Array 
   let comma := written.size-3
   unless written[comma]?.any (·.text == ",") do return written
   let some i := literalIteration? ts bound | return written
-  let multiline := ts[i+1]!.line > ts[i]!.line
+  let item := ts[i+1]!
+  let multiline := item.line > ts[i]!.line && item.text != ","
   let close := Pass.finish (Family.separator multiline) {path := "",tokens := written,pos := comma}
   return if close.toOption.any (!·.1) then written.eraseIdx! comma else written
 
