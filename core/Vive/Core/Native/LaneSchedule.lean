@@ -28,13 +28,11 @@ namespace PackedLanes
 
 /-- When even half the record exceeds a natural batch, work in squares.
     Otherwise leave the compiler a full group to vectorize. -/
-def mapLanes (plan : Plan p) : Nat := Id.run do
-  let batch := Thunk.mk fun _ => plan.naturalBatch
-  for read in plan.body.reads do
-    if !read.contiguous then
-      if let some (stream,_) := read.field? then
-        if stream.fields > 2 * batch.get then return PackedTranspose.tileLanes
-  return PackedTranspose.recordLanes
+def mapLanes (plan : Plan p) : Nat :=
+  let fields := plan.body.reads.foldl (fun n read =>
+    if read.contiguous then n else read.field?.elim n fun (s,_) => max n s.fields) 0
+  if fields > 0 && fields > 2 * plan.naturalBatch then PackedTranspose.tileLanes
+  else PackedTranspose.recordLanes
 
 end PackedLanes
 
