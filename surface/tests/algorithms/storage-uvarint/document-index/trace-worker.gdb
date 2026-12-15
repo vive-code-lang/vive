@@ -1,4 +1,5 @@
 # Linux x86-64 System V ABI: id and alias are arguments 3 and 4 at entry.
+set language c
 set pagination off
 set confirm off
 set disable-randomization off

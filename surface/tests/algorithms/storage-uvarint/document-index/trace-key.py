@@ -9,27 +9,23 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
-# Identical blobs in Vive history and port 878c07f2. Use Git, not the current port worktree.
-BLOBS = {'key.vive': '8ed4349a84fc914b99ec2bd9065cb8987ff7c952',
-         'binding.rs': '370d02d17e22298d42821b7d535ba5d4c537aa2a'}
 
 
 def lines(args):
     return subprocess.check_output(args, text=True).splitlines()
 
 
-def replay(work, compiler, cc):
+def replay(work, port, compiler, cc):
     if platform.system() != 'Linux' or platform.machine() != 'x86_64':
         raise ValueError('trace-worker.gdb requires the x86-64 System V ABI on Linux')
-    for name, blob in BLOBS.items():
-        (work / name).write_bytes(subprocess.check_output(['git', '-C', ROOT, 'cat-file', 'blob', blob]))
-    program, unit, obj, client = [work / s for s in ('key.vive', 'worker.c', 'worker.o', 'client')]
-    subprocess.run([compiler, 'check', program], check=True)
+    source = port / 'ports/defradb/doc_index_key'
+    program = source / 'key.vive'
+    unit, obj, client = [work / s for s in ('worker.c', 'worker.o', 'client')]
     with unit.open('wb') as out:
         subprocess.run([compiler, 'export', program, 'doc_index_key', 'vive_doc_index_key'], stdout=out, check=True)
     subprocess.run([cc, '-std=c11', '-O2', '-fPIC', '-I', ROOT / 'core/runtime', '-c', unit, '-o', obj], check=True)
     subprocess.run(['rustc', '--edition=2021', '-O', HERE / 'trace-client.rs', '-o', client,
-                    '-C', f'link-arg={obj}'], env={**os.environ, 'VIVE_KEY_BINDING': str(work / 'binding.rs')}, check=True)
+                    '-C', f'link-arg={obj}'], env={**os.environ, 'VIVE_KEY_BINDING': str(source / 'binding.rs')}, check=True)
     packet = json.loads((HERE / 'keys.json').read_bytes())
     for rows in ([], packet):
         args = [f"{r['id']}:{'alias' if r['alias'] else 'primary'}" for r in rows]
@@ -51,8 +47,9 @@ def replay(work, compiler, cc):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--compiler', type=Path, required=True, help='Core/native export compiler from a Linux wheel')
+    parser.add_argument('port', type=Path, help='Vive DefraDB port used by the installer')
+    parser.add_argument('--compiler', type=Path, required=True, help='Core native exporter for this source edition')
     parser.add_argument('--cc', default='clang')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='vive-key-call-') as directory:
-        replay(Path(directory), args.compiler.resolve(strict=True), args.cc)
+        replay(Path(directory), args.port.resolve(strict=True), args.compiler.resolve(strict=True), args.cc)

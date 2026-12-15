@@ -27,38 +27,70 @@ source and a relocated bundle in Reference and native C. The
 [crate replay](../README.md#run-the-pinned-rust-crate) exercises both
 public constructors through the generated bindings.
 
+## Observe calls to the port's native worker
+
+The Rust port's `--native-core` installer selects a handwritten Core
+worker and its Rust binding. The Surface client above is a separate
+implementation. Both probes below use a Linux x86-64 host, GDB and
+permission to trace a child process.
+
+### Check the binding
+
+Set `port` to the migrated DefraDB checkout used by the installer and
+`native_c` to its matching Vive native exporter. The [probe](trace-key.py)
+compiles `ports/defradb/doc_index_key/key.vive` and links the adjacent
+`binding.rs` into a small Rust client. It needs Clang and Rust.
+
+```sh
+python3 -B surface/tests/algorithms/storage-uvarint/document-index/trace-key.py \
+  "$port" --compiler "$native_c"
+```
+
+The empty input must produce zero entries with the symbol still linked.
+For all nine packet rows, the [breakpoint](trace-worker.gdb) must see
+the expected unsigned `(id, alias)` pairs in order. The emitted keys
+must match the literals and the untraced run.
+
+### Trace indexed reads inside the installed CLI
+
+First run the [matched Rust CLI comparison](../../../../../docs/vive/10-defradb-parity.md#does-changing-one-posting-preserve-its-same-label-sibling).
+Use the same installed executable and the pinned observer directory
+from that run. GDB needs Python support and the CLI must retain the
+`vive_doc_index_key` symbol. Debug information supplies caller locations.
+
+```sh
+python3 -B surface/tests/algorithms/storage-uvarint/document-index/trace-cli.py \
+  "$installed" "$out/oracle"
+```
+
+The [replay](trace-cli.py) runs the same two-document history twice in
+fresh stores, once under GDB. It compares the exact rows, IDs, catalog,
+index fetches and exits. The [observer](trace-calls.py) counts native
+entries during startup, each request, shutdown and the intervals between
+requests. The report shows Rust call sites for filter requests and counts
+`@explain(type: execute)` requests separately. The matched CLI comparison
+inspects postings in closed stores.
+This trace starts no dumper. Keep operational traces private.
+
+In the Linux `super-dev` build with Rust DefraDB `76e33a06`, migrated
+port `878c07f2`, Vive `fce7d23ac5`, `--native-core` and `--surface`,
+GDB 15.1 observed 37 entries across three clean server lifetimes.
+The five filter requests accounted for 1, 4, 4, 2 and 2 entries.
+The first ran before index creation. For each of the six indexed
+results, the Rust fetcher called the worker once to resolve the short ID
+and once to fetch the document. All 37 calls encoded short-ID mappings
+(`alias = 0`). Startup and shutdown used none. This result identifies the encoder's
+role in one workload. Rust still owns the index scan, ordering and store.
+
 ## Earlier qualification
 
 See the [original client and commands](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/algorithms/storage-uvarint/document-index/README.md)
 for the revision and configuration of these receipts.
 
-### Observe calls to the port's native worker
-
-`--native-core` in the [pinned Rust port installer](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/port.py)
-selects a handwritten Core worker and a Rust binding, not the Surface client
-above. To distinguish *linked* from *executed*, use a Linux x86-64 host with
-Clang, Rust, GDB and permission to trace a child process:
-
-```sh
-python3 -B surface/tests/algorithms/storage-uvarint/document-index/trace-key.py \
-  --compiler "$wheel_compiler"
-```
-
-The [probe](trace-key.py) retrieves the exact two port blobs from local Vive
-Git history and compiles the worker through the wheel's normal native exporter.
-It links the unchanged port binding into a small Rust client. The same client
-runs with and without a GDB entry breakpoint. The empty input proves zero
-hits with the symbol still present. For all nine nonempty packet rows the
-breakpoint must observe each expected unsigned `(id, alias)` pair in order,
-and the emitted key bytes must match both the literals and the untraced run.
-Wheel `5381906282`, Clang 18.1.8: zero hits for zero requests and nine hits
-for nine requests, both traced processes exited 0.
-
-The [entry trace](trace-worker.gdb) can also run on a symbol-bearing installed
-CLI for a controlled process lifetime. It reports hit arguments and process
-exit; keep operational traces private. This probe did not execute a query,
-start DefraDB, or test whether the installed CLI actually routes a query
-through that worker. Startup-only or dump-only hits do not establish that.
+The earlier [binding replay](https://github.com/vive-code-lang/vive/blob/96093d5df3705b6a72df7e3c75d3a39afe5f436f/surface/tests/algorithms/storage-uvarint/document-index/trace-key.py)
+retrieved the two historical port blobs from Git. Wheel `5381906282`
+and Clang 18.1.8 recorded zero entries for zero requests and nine
+entries for nine requests. Both traced clients exited 0.
 
 The historical pre-admission control at `432303ab9` rejects the three-module client with
 `S_VIEW` during checking. The two-module codec remains usable. The stock and
