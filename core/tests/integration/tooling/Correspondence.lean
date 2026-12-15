@@ -100,6 +100,7 @@ pub proc keep<T> in x:T row:&word[Axis::Last + 1] ok = err =
   return ok
 end
 pub fn query<T>(x:&T):word => 1
+pub opaque record Count n:word derive zero(n: 7)
 type Ticket = owner
 pub table decode u8
   4 5
@@ -122,12 +123,13 @@ end"
     let q ← IO.ofExcept (p.procedure entry)
     proved (reader.claims p [] q {}) "sourceContract"
   let prepare := p.prepareRoots
-  for entry in ["read","relay","decode","widen","Axis.width"] do
+  let zero := "#`zero_5_Count"
+  for entry in ["read","relay",zero,"decode","widen","Axis.width"] do
     let (graph,named) ← IO.ofExcept (prepare entry)
     let q ← IO.ofExcept (graph.procedure entry)
     let rows := reader.claims graph named q {}
     for key in ["sourceContract","sourceOwnership","sourceEvaluation"] do proved rows key
-  for (entry,edited) in [("Axis.width",text.replace "width: 1" "width: 2"),
+  for (entry,edited) in [(zero,text.replace "n: 7" "n: 9"),("Axis.width",text.replace "width: 1" "width: 2"),
       ("decode",text.replace "4 5" "4 6"),("widen",text.replace "u16be" "u16le")] do
     let (changed,_) ← unit edited
     let (graph,named) ← IO.ofExcept (prepare entry)

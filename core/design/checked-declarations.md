@@ -706,6 +706,13 @@ Two declarations imply a fixed physical signature and an execution rule.
   `./dev coverage core/std/byte_layouts.vive LECells.width`. Its four
   entries are 1, 2, 4 and 8.
 
+A record with `derive zero` generates a procedure that fills a vacant
+result on success. Run
+`./dev coverage core/std/tests/collections/map_update.vive --entries`
+and look for the constructor of `Count`. Its labelled rows initialize
+`value` to 7. The reader checks its frame and interprets the generated
+rows. The translation from field defaults to those rows is trusted.
+
 The [fixed-source census](../../benchmarks/results/2026-12-03-proof-census/README.md) reports which certificates the compiler constructs for local entries, package members and clients with an explicit Core provider. It gives the first unmet premise for each unsuccessful query.
 
 The [source proof](../Vive/Compiler/Correspondence/Whole.lean) starts

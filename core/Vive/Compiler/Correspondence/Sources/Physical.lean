@@ -31,64 +31,50 @@ def frame (catalog : Catalog) (worker : String) (m : Source.Module) (d : Source.
   return {s with signature := types.signature (← expanded),slice?}
 
 /-- A shared header names the worker and its modifiers, with no frame operands. -/
-def shared : List String → Bool
-  | "proc" :: _ :: attrs => attrs.all fun a => a == "cold" || a == "deadlock_free"
+def shared (d : Source.Declaration) : Bool :=
+  match d.words with
+  | "proc" :: _ :: attrs => d.emptyValue?.isNone && attrs.all fun a => a == "cold" || a == "deadlock_free"
   | _ => false
 
-/-- A labelled implementation gets its signature from its shared interface.
-    Byte maps and literal tables have fixed calling conventions. -/
+/-- The worker name is lexical even when the calling convention is
+    implicit. Labelled implementations inherit the interface signature. -/
 def header (d : Source.Declaration) (implementation : List String → Option Source.Signature := fun _ => none) :
     Result Source.Procedure := do
-  let retained : Source.Exit := ⟨true,[]⟩
-  match d.words with
-  | "proc" :: name :: attrs =>
-    if shared d.words then
-      let some sig := implementation d.words | throw "missing shared declaration"
-      return ⟨name,sig,attrs.head? == some "cold"⟩
-    d.parseProcedure
-  | ["table",n,w] =>
-    let _ ← Core.tableWidth w
-    return ⟨n,{entry := [place "index" "word"],ok := retained,err := retained},false⟩
-  | "map" :: args =>
-    let m ← Syntax.MapHeader.parse args
-    let views := if m.src == "inplace" then [place "plane" "mutbytes"]
-      else [place "src" "bytes",place "dst" "mutbytes"]
-    let context := m.capture.toList.map fun c => place "context" c.ty.spelling
-    let entry := views ++ context ++ [place "out" "word" false]
-    return ⟨m.name,{entry,ok := ⟨true,["out"]⟩,err := retained,spawn? := m.spawn?},false⟩
-  | _ => throw "expected a physical procedure, byte map or literal table"
+  let kind :: name :: args := d.words | throw "missing worker name"
+  let sig ← signature kind name args
+  return ⟨name,sig,kind == "proc" && args.head? == some "cold"⟩
 where
   place (name ty : String) (live := true) : Source.Field := .slot {name,type := some ty,live}
+  signature (kind name : String) (args : List String) : Result Source.Signature := do
+    let retained : Source.Exit := ⟨true,[]⟩
+    match kind,args with
+    | "proc",_ => do
+      if shared d then
+        let some sig := implementation d.words | throw "missing shared declaration"
+        return sig
+      if let some (ty,_) := d.emptyValue? then
+        return {entry := [place "result" ty false],ok := ⟨false,["result"]⟩,err := retained,
+                logical := some {success := ["result"]}}
+      return (← d.parseProcedure).frame
+    | "table",[w] => do
+      let _ ← Core.tableWidth w
+      return {entry := [place "index" "word"],ok := retained,err := retained}
+    | "map",_ => do
+      let m ← Syntax.MapHeader.parse (name :: args)
+      let views := if m.src == "inplace" then [place "plane" "mutbytes"]
+        else [place "src" "bytes",place "dst" "mutbytes"]
+      let context := m.capture.toList.map fun c => place "context" c.ty.spelling
+      let entry := views ++ context ++ [place "out" "word" false]
+      return {entry,ok := ⟨true,["out"]⟩,err := retained,spawn? := m.spawn?}
+    | _,_ => throw "expected a physical procedure, byte map or literal table"
 
-/-- A declaration names its worker before the signature. This distinguishes
-    template expansions with the same file and location. -/
+/-- Distinguish template expansions with the same file and location. -/
 theorem header_name (made : header d implementation = .ok p) : d.words[1]? = some p.name := by
   unfold header at made
-  dsimp only at made
   split at made <;> try contradiction
-  · rename_i name attrs row
-    split at made
-    · split at made <;> try contradiction
-      rw [← Except.ok.inj made,row]; rfl
-    · simp only [pure_bind,Source.Declaration.parseProcedure,row,Source.Declaration.readSignature] at made
-      obtain ⟨_,_,eq⟩ := Result.bind_ok made
-      rw [← Except.ok.inj eq,row]; rfl
-  · rename_i _ _ row
-    obtain ⟨_,_,eq⟩ := Result.bind_ok made
-    rw [← Except.ok.inj eq,row]; rfl
-  · rename_i _ row
-    obtain ⟨_,parse,eq⟩ := Result.bind_ok made
-    rw [← Except.ok.inj eq,row]
-    unfold Syntax.MapHeader.parse at parse
-    dsimp only at parse
-    split at parse <;> try contradiction
-    split at parse <;> try contradiction
-    obtain ⟨_,_,next⟩ := Result.bind_ok parse
-    obtain ⟨_,valid,ready⟩ := Result.bind_ok next
-    unfold SourceSlots.declaration at valid
-    obtain ⟨_,_,same⟩ := Result.bind_ok valid
-    split at ready <;> try contradiction
-    rw [← Except.ok.inj ready,← Except.ok.inj same]; rfl
+  rename_i _ _ _ row
+  obtain ⟨_,_,eq⟩ := Result.bind_ok made
+  rw [← Except.ok.inj eq,row]; rfl
 
 /-- A generated code column uses its qualified table name. -/
 @[inline] def workerName (d : Source.Declaration) (name : String) : Result ProcedureName := do
@@ -188,22 +174,22 @@ theorem Certificate.projected (cert : Certificate catalog q) (projected : cert.s
 /-- A labelled body without its own signature must bind a shared declaration.
     Its logical takes name the same input slots as the checked implementation. -/
 theorem Certificate.implementation (cert : Certificate catalog q)
-    (h : shared cert.source.declaration.words) :
+    (h : shared cert.source.declaration) :
     ∃ sig, catalog.implementation q.decl cert.source.declaration.words = some sig ∧
       sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
   obtain ⟨_,_,d,p,_,_,_,_,_,parsed,_,_,roles,ready⟩ := cert.retained
   obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
   rw [attached] at h ⊢
-  change shared d.words at h
+  change shared d at h
   refine ⟨p.frame,?_,roles.2.2⟩
   change catalog.implementation q.decl d.words = some p.frame
   have shape := h
   unfold shared at shape
   split at shape <;> try contradiction
   rename_i n attrs row
-  rw [row] at h ⊢
+  rw [row]
   cases bound : catalog.implementation q.decl ("proc" :: n :: attrs) <;>
-    simp [header,row,h,bound,pure,Except.pure,throw] at parsed <;> cases parsed <;> rfl
+    simp [header,header.signature,row,h,bound,pure,Except.pure,throw] at parsed <;> cases parsed <;> rfl
 
 def certify? (catalog : Catalog) (q : CheckedProc) : Option (Result (Certificate catalog q)) := do
   let ⟨ms,read⟩ ← (Result.attach catalog.tables.modules.get).toOption

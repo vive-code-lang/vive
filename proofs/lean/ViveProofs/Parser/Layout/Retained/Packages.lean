@@ -44,7 +44,7 @@ def publisher (sources : List Admitted) (name : String) :=
 
 /-- A split implementation binds the first publishing image's shared interface. -/
 theorem package_implementation (cert : Physical.Certificate (packageCatalog sources p units) q)
-    (shared : Physical.shared cert.source.declaration.words) :
+    (shared : Physical.shared cert.source.declaration) :
     ∃ a sig, publisher sources q.decl.name = some a ∧
       Physical.claim a.sources q.decl.origin q.decl.location cert.source.declaration.words = some sig ∧
       sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
