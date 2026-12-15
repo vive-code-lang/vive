@@ -153,7 +153,7 @@ private def shared (files : Source.Files) (checked : Core.Checked) (exports : Me
       return (worker,toJson name)
     return (file,Json.mkObj entries)
   Json.mkObj [("sources",toJson (files.sourceTexts.map Prod.fst)), ("moduleSymbols",Json.mkObj symbols),
-    ("templates",toJson exports.templates),
+    ("templates",toJson exports.templates), ("frameSlots",Json.mkObj exports.frameSlots),
     ("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
     ("callGraph",toJson (locations,edges)),
     ("columns",toJson (fileColumns files)), ("spawn",toJson parents), ("refusals",toJson refusals),

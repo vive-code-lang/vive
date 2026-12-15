@@ -93,6 +93,7 @@ OUTCOMES = {
     "fork_operand": 42,
     "float_alias": 257,
     "frame_operand": 42,
+    "frame_stages": 42,
     "skipped_launch": 42,
     "spare_frame": 42,
     "inherited_frame": 42,
@@ -1643,9 +1644,10 @@ def check(draft, vive):
                                  'instantiate Quotes FeeB FeeX\n'
                                  'pub fn main():word => quoteA()? + 100 * baseA()?\n')
                 assert run(vive, "run", fresh, "--entry", "main")["result"] == 1123
-            if name in {"frame_operand", "skipped_launch"}:
+            if name in {"frame_operand", "frame_stages", "skipped_launch"}:
                 alternate = path.with_name("alternate.vive")
-                alternate.write_text(path.read_text().replace("[1]", "[0]"))
+                switch = ("enabled == 1", "enabled == 0") if name == "frame_stages" else ("[1]", "[0]")
+                alternate.write_text(path.read_text().replace(*switch))
                 assert run(vive, "run", alternate, "--entry", "main")["result"] == 43
             if name == "selected_catalogs":
                 fresh = path.with_name("extra.vive")

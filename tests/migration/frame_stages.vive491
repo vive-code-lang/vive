@@ -1,0 +1,38 @@
+frame Single x:word
+end
+frame Pair x:word y:word
+end
+frame Output y:word
+end
+
+proc first in x:word ok = err =
+  add x x 1
+  return ok
+end
+proc next in x:word y:word ok = err =
+  add x x 3
+  add y y 1
+  return ok
+end
+
+fragment Advance initial
+  invoke first(%{initial}, =>, %Output)?
+  guard y == 41
+  static for storage worker in [initial first, Pair next]
+    if try invoke {worker}(%{storage}, =>, %Output)
+      guard y >= 41
+    else
+      fail
+  static for sink worker enabled in [Output first 1, Pair next 0]
+    static if enabled == 1
+      seed = 40 + enabled
+      invoke {worker}(seed, =>, %{sink})?
+
+fn main():word
+  x := 40
+  y := 0
+  seed := 0
+  static for x initial in [Single Output]
+    expand Advance x
+  guard x == 43
+  return y

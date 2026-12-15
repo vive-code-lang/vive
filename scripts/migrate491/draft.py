@@ -213,6 +213,8 @@ class Draft(Source):
         self.spawn = set(report["spawn"])
         self.refusals = set(report["refusals"])
         self.procedures = report["procedures"]
+        self.frame_slots = report["frameSlots"]
+        self.frame_variants = {}
         self.frame_aliases = {}
         self.frame_rows = {}
         self.frame_issuers = {g["frame"]: g["owner"] for p in self.procedures for g in p["grants"]}

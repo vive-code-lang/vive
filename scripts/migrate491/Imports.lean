@@ -64,6 +64,7 @@ structure Members where
   names : Array (String × List String)
   templates : List (String × String)
   layouts : Std.HashMap String String
+  frameSlots : List (String × Json)
   grants : Std.HashMap String (Std.HashMap String String)
 
 def layoutName? (d : Source.Declaration) : Option String :=
@@ -78,12 +79,16 @@ def fileNames (files : Source.Files) (modules : List Source.Module)
   let available := files.availableFamilies.toOption.getD {}
   let mut extra : Std.HashMap String (List String) := {}
   let mut layouts := {}
+  let mut frameSlots := []
   for m in modules do
     for d in m.declarations do
       if let some name := layoutName? d then
         let file := m.file.getD ""
         extra := extra.insert file (name :: extra.getD file [])
         layouts := layouts.insert name file
+        if let "frame" :: _ :: spec := d.words then
+          if let .ok frame := FrameSyntax.declare file name spec then
+            frameSlots := (name,toJson (frame.fields.map (·.name))) :: frameSlots
   let mut grants := {}
   for p in procs do
     for slot in p.args do
@@ -93,7 +98,7 @@ def fileNames (files : Source.Files) (modules : List Source.Module)
   let names := files.texts.toArray.map fun (file,src) =>
     (file,extra.getD (label file) [] ++ sourceNames files available file src)
   let templates := available.toList.flatMap fun (file,defs) => defs.keys.map fun name => (name,file)
-  return {names,templates,layouts,grants}
+  return {names,templates,layouts,frameSlots,grants}
 
 /-- A published group stores Core types. Write its loans and dimensions in
     Surface source while retaining qualified nominal names. -/

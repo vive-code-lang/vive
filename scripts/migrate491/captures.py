@@ -1316,7 +1316,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 importer.worker_imports.add(target)
             selections.append((src, site, rows, target))
         if required:
-            provider.bound_names[span] = "worker", selections
+            provider.bound_names[span] = [("worker", selections)]
     for src, selected in resolved.items():
         for key in selected:
             del operations[src][key]
@@ -1342,12 +1342,39 @@ def _type_reads(files):
             yield (src, term.start), (str(caller.path), index, name, bound)
 
 
+def _bind_stage(src, line, span, storage, sites):
+    """One staged word can join the last input field and the first output field."""
+    bound = {key for _, _, env in src.frame_rows.get(line, ()) for key in env}
+    bound.update(k for _, rows, _ in sites for _, (_, env) in rows for k, _ in env)
+
+    def field(n):
+        return f"`{n}`" if n in bound else quote_place(n)
+
+    layouts = {tuple(fields) for _, _, fields in sites}
+    if not storage and len(layouts) == 1:
+        src.replace(*span, ", ".join(map(field, layouts.pop())))
+        return
+    kind = "frame_storage" if storage else "selected_frame"
+    widths = {len(fields) for fields in layouts}
+    columns = []
+    if len(widths) > 1:
+        src.frame_variants[span] = line
+        columns.append(("frame_arity", [(src, at, row, str(len(fs))) for at, row, fs in sites]))
+    # The shorter branch never uses the trailing syntax arguments.
+    for i in range(max(widths)):
+        columns.append((kind, [(src, at, row, field(fs[min(i, len(fs) - 1)])) for at, row, fs in sites]))
+    src.bound_names[span] = columns
+
+
 def _bind_frames(files):
-    from .calls import frame_calls
+    from .calls import frame_calls, staged_frame
     from .numbers import observed_instance
 
     layouts = {(str(s.path), n): a for s in files.values() for n, a in s.frame_aliases.items()}
-    bodies = {(src.path, line) for src in files.values() for line, _ in src.trace("frame_operands")}
+    places = {src: {src.tokens[i + 1]: (line, src.tokens[i].start, staged_frame(src, i))
+                    for line, _, markers in frame_calls(src) for i in markers}
+              for src in files.values() if layouts or src.frame_slots or src.trace("frame_operands")}
+    bodies = {(src.path, line) for src, terms in places.items() for line, _, _ in terms.values()}
     if not layouts and not bodies:
         return
     for caller in files.values():
@@ -1357,28 +1384,50 @@ def _bind_frames(files):
             site = str(caller.path), index
             file, line, _ = caller.authored(*site, col)
             if (file, line) in bodies:
-                env, _ = observed_instance(caller, *site, rows=rows)
+                # Fragment substitution preceded static expansion. An outer
+                # binder of the same name cannot override a literal argument.
+                args, _ = observed_instance(caller, *site)
+                static = {k: v for _, (_, cells) in reversed(rows) for k, v in cells}
+                env = static | {k: expand_name(v, static)[1] for k, v in args.items()}
                 files[file].frame_rows.setdefault(line, []).append((site, rows, env))
 
     reads = []
-    for src in files.values():
-        if not layouts and not src.trace("frame_operands"):
+    for src, terms in places.items():
+        if not layouts and not terms:
             continue
-        places = {src.tokens[i + 1]: (line, src.tokens[i].start)
-                  for line, _, markers in frame_calls(src) for i in markers}
         fragments = {row[0].line for _, _, body in products.declarations(src, {"fragment"}) for row in body}
         positions = defaultdict(list)
-        uses = {term: [] for term in chain(src.frame_masks.values(), places)}
+        uses = {term: [] for term in chain(src.frame_masks.values(), terms)}
         for term in uses:
             positions[term.line].append((term, ()))
         for term, caller, name, index, _ in _projected_terms(src, positions, files.values()):
             uses[term].append(((str(caller.path), index), (), name))
+        selections = defaultdict(dict)
+        for pos, (at, (selected, name)) in src.trace("frame_selection"):
+            site = src.locate(at[0]), at[1]
+            rows = tuple((tuple(loc), i) for loc, (i, _) in selected)
+            selections[tuple(pos)][site, rows] = site, selected, name
         for term, samples in uses.items():
-            line, marker = places.get(term, (None, None))
+            line, marker, staged = terms.get(term, (None, None, False))
             rows = src.frame_rows.get(line)
             if rows:
                 samples = [(at, selected, _name_input(src, term.start, env)[1]) for at, selected, env in rows]
             storage = line in fragments and bool(samples)
+            if staged:
+                # Some rows selected the other arm of a static branch.
+                seen = selections[term.line, term.column]
+                # An outer loop sees the input before the inner row binds it.
+                outer = {(at, ids[1:]) for at, ids in seen}
+                hidden = [site for key, site in seen.items() if key not in outer]
+                sites = samples + hidden if rows else hidden or samples
+                sites = sites or [((str(src.path), term.line), (), term.text)]
+                fields = [(at, row, n, files[Path(at[0])].frame_slots.get(n)) for at, row, n in sites]
+                if any(fs for _, _, _, fs in fields):
+                    # A skipped row may refer to an undeclared layout.
+                    selected = [(at, row, fs or [f"`%{n}`"]) for at, row, n, fs in fields]
+                    span = marker, NAME.match(src.text, term.start).end()
+                    _bind_stage(src, line, span, storage, selected)
+                    continue
             if storage or rows:
                 if not storage and not any((at[0], n) in layouts for at, _, n in samples):
                     continue
@@ -1386,7 +1435,7 @@ def _bind_frames(files):
                 start, prefix, kind = (marker, "%", "frame_storage") if storage else (term.start, "", "selected_frame")
                 span = start, NAME.match(src.text, term.start).end()
                 calls = [(src, at, selected, prefix + layouts.get((at[0], n), n)) for at, selected, n in samples]
-                src.bound_names[span] = kind, calls
+                src.bound_names[span] = [(kind, calls)]
             else:
                 for (path, index), _, name in samples or [((str(src.path), term.line), (), term.text)]:
                     reads.append(((src, term.start), (path, index, name, False)))
@@ -1414,7 +1463,7 @@ def _bind_roles(renamed, reads, kind, applications=()):
             src.replace(*span, name)
         else:
             calls = [(src, (path, i), (), target) for path, i, target in rows]
-            src.bound_names[span] = kind, calls
+            src.bound_names[span] = [(kind, calls)]
 
 
 def _select_templates(targets, rows, scopes):
@@ -1644,7 +1693,6 @@ def _linked_names(files, declared, casts):
             declared[src].add(alias)
             src.catalog_aliases[alias] = name, worker
             selected[here, name] = alias
-    _bind_frames(files)
     if renamed:
         _bind_roles(renamed, type_reads(), "choice_type", applications)
     return selected, renamed, targets
@@ -1834,6 +1882,7 @@ def rewrite(files, sdk=()):
     casts = {((src.path, *src.position(pos)), site, value.partition("<")[0])
              for src in files.values() for pos, (site, value) in src.trace("cast_read")}
     linked, renamed, targets = _linked_names(files, local_names, casts)
+    _bind_frames(files)
     operations = {src: _operations(src, linked, renamed, casts) for src in files.values()}
     if not targets and not fragments and not any(src.selectors or src.hidden_catalogs for src in files.values()):
         return _value_operations(files, {}, operations, local_names)
@@ -1930,6 +1979,14 @@ def rewrite(files, sdk=()):
                 elif kind == "mixed" and override and override.split()[-1].lstrip("&") == name:
                     forwarded[site].add(name.partition(".")[0])
 
+    skipped = defaultdict(set)
+    for src in files.values():
+        for _, row in src.skipped_calls:
+            site = f"{src.path}:{row[0].line}"
+            if f := owner.get(site):
+                skipped[f].update(t.text for before, t in pairwise(row)
+                                  if before.text in ("(", ",") and t.text in words[site])
+
     for declaration in headers:
         _capture_parameters(*declaration, braces)
     facts = _owners(files, owner, words, rows)
@@ -1983,6 +2040,11 @@ def rewrite(files, sdk=()):
                                   or name in families[site].default_names):
                                 foreign[src].add((site, name))
                 if fragment:
+                    # Include a plain argument from a skipped call when the
+                    # enclosing procedure supplies that slot to the fragment.
+                    if fragment in skipped:
+                        free = {n for n in skipped[fragment] & slots.keys() if slots[n] is not fragment}
+                        fragment.observe(free, set(), free, set())
                     if fragment is home:
                         outer.difference_update(formals)
                     called.update(groups[n] for n in outer & groups.keys())

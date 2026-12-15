@@ -22,11 +22,23 @@ def frame_calls(src):
         yield line, words, markers
 
 
+FRAME = re.compile(rf"%\s*(?P<frame>{NAME.pattern})(?:\s*(?P<suffix>\.\s*(?P<state>{NAME.pattern})))?")
+
+
+def staged_frame(src, i):
+    """The draft joined the two physical slots neighboring a standalone arrow."""
+    ts = src.tokens
+    hit = FRAME.match(src.text, ts[i].start)
+    if not hit:
+        return False
+    end = bisect_left(ts, hit.end(), key=lambda t: t.start)
+    return any([t.text for t in ts[j:j + 3]] == [",", "=>", ","] for j in (i - 3, end))
+
+
 def _frame_operands(src):
     """Strip states from expanded storage groups and their literal counterparts in skipped calls."""
-    marker = re.compile(rf"%\s*(?P<frame>{NAME.pattern})\s*(?P<suffix>\.\s*(?P<state>{NAME.pattern}))")
     for line, words, markers in frame_calls(src):
-        hits = [hit for i in markers if (hit := marker.match(src.text, src.tokens[i].start))]
+        hits = [hit for i in markers if (hit := FRAME.match(src.text, src.tokens[i].start)) and hit["suffix"]]
 
         def matches(bindings):
             def word(h):
@@ -179,8 +191,15 @@ def after_type_args(tokens, i):
     return i
 
 
-def _operands_at(ts, offset):
-    i = bisect_left(ts, offset, key=lambda t: t.start) + 1
+def _operands_at(src, offset):
+    ts = src.tokens
+
+    def after(index):
+        if index < len(ts) and (name := NAME.match(src.text, ts[index].start)):
+            return bisect_left(ts, name.end(), key=lambda t: t.start)
+        return index + 1
+
+    i = after(bisect_left(ts, offset, key=lambda t: t.start))
     depth = 0
     while i < len(ts):
         word = ts[i].text
@@ -188,7 +207,7 @@ def _operands_at(ts, offset):
             depth += (word == "[") - (word == "]")
             i += 1
         elif word == ".":
-            i += 2
+            i = after(i + 1)
         else:
             break
     return after_type_args(ts, i)
@@ -205,7 +224,7 @@ def _writebacks(src):
     targets.update(pos + len(op) for pos, op in src.trace("calls")
                    if isinstance(op, str) and op.startswith("call"))
     targets.update(target.start for head, target in pairwise(ts) if head.text == "invoke")
-    starts = {_operands_at(ts, pos) for pos in targets}
+    starts = {_operands_at(src, pos) for pos in targets}
     stack = []
     spaced = None
     for i, t in enumerate(ts):
@@ -226,7 +245,7 @@ def _tuple_inputs(src, offset):
     # Only a final bare range can bind the draft's named tuple. A spaced
     # statement needs parentheses when it becomes the RHS of an assignment.
     ts = src.tokens
-    i = _operands_at(ts, offset)
+    i = _operands_at(src, offset)
     if i >= len(ts) or ts[i].text == "(":
         return
     for j in range(i, len(ts) - 1):

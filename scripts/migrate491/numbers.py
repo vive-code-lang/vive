@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 from . import columns, products, substitutions
-from .edits import fresh
+from .edits import fresh, indent
 from .assignments import result_slot
 from .returns import expand_arm
 from .captures import declaration_types, selector_name, syntax_names, syntax_scope
@@ -294,7 +294,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
     def select(provider, pos, base, instances, branch=None):
         row = provider.position(pos)[0]
         kind = base.rsplit("_", 1)[-1]
-        specialized = base in ("operand_type", "choice_type", "type_arity", "selected_frame",
+        specialized = base in ("operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame",
                                "selected_template", "frame_storage", "worker")
         if all(u.site == (provider.path, row) for u in instances):
             if ty := columns.argument_type(provider, instances, kind):
@@ -320,7 +320,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         # The template input can itself be a column that replaced
         # this operand. Bind its value outside that row instead.
         # An unrelated numeric input can match all observed arities.
-        reuse = base not in ("selected_operand", "type_arity")
+        reuse = base not in ("selected_operand", "type_arity", "frame_arity")
         if len(common) == 1 and reuse:
             return common.pop()
         # Workers and named storage retain the caller's scope even when uniform.
@@ -328,7 +328,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
                    and len(set.union(*instances.values())) == 1)
         if provider.column_inputs and not uniform and (specialized or direct):
             def choose(at, uses):
-                value = None if base == "frame_storage" else shared_value(provider, uses)
+                value = None if base == "frame_storage" and row in provider.template_lines else shared_value(provider, uses)
                 return value if isinstance(value, str) else select(provider, at, base, uses, branch)
             if value := columns.operand_column(provider, pos, instances, choose, kind, unused, reuse=reuse):
                 return value
@@ -728,21 +728,71 @@ def _table_input(src, selector, uses, end):
     return scope + "{" + pattern + "}"
 
 
+def _stage_branches(src, line, groups):
+    """Emit just the observed combinations of slot counts on this call."""
+    row = [src.tokens[i] for i, _ in src.call_positions(line)]
+    end = row[-1].end
+    pad = " " * (row[0].column - 1)
+    alternative = row[0].text == "else"
+    head = row[1] if alternative else row[0]
+    if head.text == "if":
+        for token in src.tokens:
+            if token.line <= row[-1].line:
+                continue
+            if token.column < row[0].column or (token.column == row[0].column and token.text != "else"):
+                break
+            end = token.end
+    layouts = defaultdict(dict)
+    for span in groups:
+        _, counts = src.bound_names[span][0]
+        for owner, site, rows, width in counts:
+            _, use = observed_instance(owner, *site, rows=rows)
+            layouts[use][span] = int(width)
+    forms = sorted({tuple(sorted(size.items())) for size in layouts.values()})
+
+    def branches(render):
+        result = []
+        for shape in forms:
+            conditions, text = [], []
+            cursor = head.start
+            for span, n in shape:
+                arity, *slots = groups[span]
+                conditions.append(f"{arity} == {n}")
+                text.extend((render(cursor, span[0]), ", ".join(slots[:n])))
+                cursor = span[1]
+            condition = " && ".join(dict.fromkeys(conditions))
+            body = pad + "".join(text) + render(cursor, end)
+            result.append(f"static if {condition}\n" + indent(body, "  "))
+        joined = ("\n" + pad).join(result)
+        return "else\n" + indent(pad + joined, "  ") if alternative else joined
+    src.replace(row[0].start, end, branches)
+
+
 def _selected_cells(src):
     if not src.selectors and not src.value_calls and not src.bound_names:
         return {}
     tables, workers = src.caller_rows
     requests = {}
-    for span, (kind, calls) in src.bound_names.items():
-        choices = defaultdict(set)
-        # A static table reads a complete storage marker as one quoted cell.
-        table = kind == "frame_storage" and len({t for _, _, _, t in calls}) > 1
-        for owner, site, rows, target in calls:
-            _, use = observed_instance(owner, *site, rows=rows)
-            choices[use].add(f"`{target}`" if table else target)
-        requests[span] = span[0], kind, choices
-    for span, name in instance_arguments(src, requests, caller_scope=True, unused="_").items():
-        src.replace(*span, name)
+    for span, groups in src.bound_names.items():
+        for i, (kind, calls) in enumerate(groups):
+            choices = defaultdict(set)
+            # A static table reads a complete storage marker as one quoted cell.
+            table = kind == "frame_storage" and len({t for _, _, _, t in calls}) > 1
+            for owner, site, rows, target in calls:
+                _, use = observed_instance(owner, *site, rows=rows)
+                choices[use].add(f"`{target}`" if table and target.startswith("%") else target)
+            requests[span, i] = span[0], kind, choices
+    selected = defaultdict(list)
+    for (span, _), name in instance_arguments(src, requests, caller_scope=True, unused="_").items():
+        selected[span].append(name)
+    variants = defaultdict(dict)
+    for span, names in selected.items():
+        if line := src.frame_variants.get(span):
+            variants[line][span] = names
+        else:
+            src.replace(*span, ", ".join(names))
+    for line, groups in variants.items():
+        _stage_branches(src, line, groups)
     inline = {}
     for f in src.selectors:
         if f["cells"]:

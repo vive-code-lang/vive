@@ -550,6 +550,13 @@ compares the declaring file, frame and position of each frame field.
 This distinguishes a re-export from a new local declaration with the
 same name and layout.
 
+When a frame adjoined a staged word, the draft expanded its fields
+before reading the arrow. In the [two-layout example](../tests/migration/frame_stages.vive491),
+`%Pair, =>, %Output` supplied `x, y => y`. The first field passes
+directly. The second uses a private word and writes back on success.
+The patch passes those field names to the fragment and uses `static if`
+when its calls need different numbers of operands.
+
 If a worker, type or catalog already uses `Counter`, migration can
 import a frame as `Counter_frame` and use `%Counter_frame.ready`.
 A call that passes the frame’s storage uses `invoke bump(%Counter_frame)?`.
