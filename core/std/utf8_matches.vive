@@ -11,20 +11,14 @@ places: word
 places iter:Utf8Matches@text&pat
 places text pat:&Utf8String view:Utf8Str@text needle:Utf8Str@pat
 
-signature Matches text view pat needle -> iter
-
-static for op reverse in [match 0, rmatch 1]
-  pub fn utf8_str_{op}_indices: Matches
+static for op reverse in [matches 0, rmatches 1]
+  pub fn utf8_str_{op} text view pat needle -> iter
     size := utf8_str_len(text, view)?
     width, key := utf8_str_pattern_key(pat, needle)?
     using on fail hay := utf8_str_get(text, view, 0, size)?
     pattern := utf8_str_get(pat, needle, 0, width)?
     pos := if reverse == 0 then 0 else size
     return Utf8Matches(move hay, move pattern, width, key, pos, reverse)
-
-static for kind op in [matches match, rmatches rmatch]
-  pub fn utf8_str_{kind}: Matches
-    return utf8_str_{op}_indices(..)?
 
 namespace utf8
   arithmetic wrapping

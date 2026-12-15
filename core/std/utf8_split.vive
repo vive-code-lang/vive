@@ -1,11 +1,10 @@
 import std.utf8_search (Utf8Splits, utf8_str_find, utf8_str_rfind, utf8_str_short_edge)
-import std.utf8_view (Utf8Str, utf8_str_as_bytes, utf8_str_get, utf8_str_len, utf8_str_pattern_key, utf8_str_step_boundary, utf8_str_take_ascii_segment, utf8_str_take_split)
+import std.utf8_view (Utf8Str, utf8_str_get, utf8_str_len, utf8_str_pattern_key, utf8_str_step_boundary, utf8_str_take_ascii_segment, utf8_str_take_split)
 import std.utf8 (Utf8String)
-import std.word_byte_lanes (word_byte_equal_lanes)
 
 # The first empty separator matches the edge of the unconsumed view.
 # Later ones advance by one scalar. Traversal ends when remaining is zero.
-pub opaque record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width key reverse kind remaining:word started:bool pending:word
+pub opaque record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width key reverse kind remaining:word started:bool
 
 places: word
 
@@ -24,7 +23,7 @@ fn open_split ..Inputs backward policy limit -> iter
     width, key = utf8_str_pattern_key(pat, needle)?
   using on fail hay := utf8_str_get(text, view, 0, size)?
   pattern := utf8_str_get(pat, needle, 0, width)?
-  return Utf8Split(move hay, move pattern, width, key, backward, policy, limit, false, 0)
+  return Utf8Split(move hay, move pattern, width, key, backward, policy, limit, false)
 
 # A string has at most 2^63 - 1 bytes, so even splitting on an empty
 # separator has fewer results than the maximum word limit.
@@ -36,17 +35,6 @@ static for kind backward in Utf8Splits
   pub fn utf8_str_{kind}_terminator ..Inputs -> iter => open_split(.., backward, 1, word.max)?
 
 pub fn utf8_str_split_inclusive ..Inputs -> iter => open_split(.., 0, 2, word.max)?
-
-# Discard the separator's lane and align the cached hits with the next view.
-fn front_ascii_hit text, hay:Utf8Str@text key edit mask -> at
-  if mask == 0
-    using octets := utf8_str_as_bytes(text, hay)?
-    value := octets.u64be[0]
-    mask = word_byte_equal_lanes(value, key *% 0x0101010101010101)?
-    guard mask != 0
-  shift := clz(mask)
-  mask = (mask <<% shift) <<% 8
-  return shift >> 3
 
 pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
   guard remaining != 0
@@ -61,11 +49,6 @@ pub fn utf8_split_next text pat edit iter(..) -> item:Utf8Str@text
       else
         if !try invoke utf8_str_step_boundary text hay edge reverse at break
     else if width == 1
-      if reverse == 0
-        if try invoke front_ascii_hit text hay key pending at
-          item = utf8_str_take_split(text, edit hay, at, at +% 1, 0, kind)?
-          goto placed
-      pending = 0
       if try invoke utf8_str_take_ascii_segment text hay key reverse kind at item goto placed
       break
     else

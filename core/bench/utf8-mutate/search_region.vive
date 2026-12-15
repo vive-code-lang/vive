@@ -1,7 +1,7 @@
 import "split_iter_case.vive" (visit_segments)
 import "view_fixture.vive" (edge_emit_view, edge_subview)
 import std.utf8 (Utf8String, utf8_string_from_bytes)
-import std.utf8_matches (Utf8Matches, utf8_match_indices_next, utf8_str_match_indices, utf8_str_rmatch_indices)
+import std.utf8_matches (Utf8Matches, utf8_match_indices_next, utf8_str_matches, utf8_str_rmatches)
 import std.utf8_search (utf8_str_contains, utf8_str_find, utf8_str_rfind, utf8_str_rsplit_once, utf8_str_split_once)
 import std.utf8_view (Utf8Str, utf8_str_len)
 
@@ -25,10 +25,10 @@ proc visit_matches in text:ref<Utf8String> view:Utf8Str@text pattern:ref<Utf8Str
   locals iter:Utf8Matches@text&pattern item:Utf8Str@text pos:word n:word index:word total:word
   eq reverse 0 -> forward backward
 forward:
-  call utf8_str_match_indices text view pattern needle iter ?
+  call utf8_str_matches text view pattern needle iter ?
   jump opened
 backward:
-  call utf8_str_rmatch_indices text view pattern needle iter ?
+  call utf8_str_rmatches text view pattern needle iter ?
 opened:
   set pos 0
   set total 0

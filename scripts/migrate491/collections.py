@@ -32,7 +32,12 @@ _NAMES = {
     },
     "btree_set.vive": {"btree_set_read_len": "btree_set_len"},
     "byte_copy.vive": {"byte_copy_into": "byte_copy"},
+    "utf8_matches.vive": {
+        "utf8_str_match_indices": "utf8_str_matches",
+        "utf8_str_rmatch_indices": "utf8_str_rmatches",
+    },
     "utf8_view.vive": {
+        "utf8_str_find_edge_byte": "utf8_str_find_byte",
         "utf8_str_lines_any": "utf8_str_lines",
         "utf8_str_trim_left": "utf8_str_trim_start",
         "utf8_str_trim_right": "utf8_str_trim_end",

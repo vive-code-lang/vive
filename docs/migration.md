@@ -945,6 +945,12 @@ when adapting a call by hand or replacing a local wrapper.
 - The migrator maps the [draft text aliases](../tests/migration/text_aliases.vive491)
   `utf8_str_trim_left`, `utf8_str_trim_right` and `utf8_str_lines_any` to
   `utf8_str_trim_start`, `utf8_str_trim_end` and `utf8_str_lines` respectively.
+- For [draft searches](../tests/migration/text_search.vive491), the tool
+  replaces `utf8_str_find_edge_byte` with `utf8_str_find_byte`. It replaces
+  `utf8_str_match_indices` and `utf8_str_rmatch_indices` with
+  `utf8_str_matches` and `utf8_str_rmatches`. Keep using
+  `utf8_match_indices_next` for the byte offset and view. Regenerate
+  host bindings that embed `Utf8Split`, which no longer stores an ASCII mask.
 - [ASCII word cursors](../core/std/coverage/TEXT.md#search-split-and-trim)
   keep only the unread byte range. Remove imports of `AsciiLaneCache` and
   regenerate host bindings that embed `Utf8AsciiWords`. To save a cursor

@@ -39,24 +39,18 @@ static for (kind, value) in [(starts, 0), (ends, 1)]
   pub fn utf8_str_{kind}_with: str_signature
     equal = literal_edge(.., value)?
 
-namespace
-  arithmetic wrapping
-  pub fn utf8_str_is_char_boundary ..Text index -> result
-    size := stop - first
-    if index >= size return index == size
-    return utf8_string_is_char_boundary(text, first + index)?
-
-  fn find_octets ..Text wanted second width reverse -> at
-    return utf8_string_find_octets(text, first, stop - first, ..)?
-
-signature str_find_signature ..Text wanted reverse -> at
-
 namespace utf8
   arithmetic wrapping
-  pub fn str_find_byte: str_find_signature
-    at = find_octets(.., 0, 1, reverse)?
+  pub fn str_is_char_boundary ..Text index -> result
+    size := stop - first
+    if index >= size return index == size
+    return string_is_char_boundary(text, first + index)?
 
-  pub fn str_find_pair ..Text first second reverse -> at => find_octets(text, view, first, second, 2, reverse)?
+  pub fn str_find_byte ..Text wanted reverse -> at
+    return string_find_byte(text, first, stop - first, wanted, reverse)?
+
+  pub fn str_find_pair text view first second reverse -> at
+    return string_find_octets(text, view.first, view.stop - view.first, first, second, 2, reverse)?
 
   pub fn str_byte ..Text index -> value
     guard index < stop - first
@@ -83,14 +77,6 @@ namespace utf8
       while pos > first && (string_byte(text, pos)? & 192) == 128
         pos--
     return pos - first
-
-  # A one-byte pattern is often the next byte in a dense traversal. Check
-  # that edge once before invoking the word-based search on the whole view.
-  pub fn str_find_edge_byte: str_find_signature
-    guard first < stop
-    pos := if reverse != 0 then stop - 1 else first
-    if string_byte(text, pos)? == wanted return pos - first
-    return str_find_byte(..)?
 
   # Read one to eight bytes of this view as a big-endian integer. A byte
   # position can be inside a Unicode scalar and never creates a string view.
@@ -132,7 +118,7 @@ namespace
 
   fn take_ascii ..Cursor, wanted reverse mode -> at, item
     guard wanted < 128
-    pos := utf8_str_find_edge_byte(..)?
+    pos := utf8_str_find_byte(..)?
     start := first + pos
     end := start + 1
     if mode == 0

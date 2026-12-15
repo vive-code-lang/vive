@@ -3,7 +3,7 @@ import std.byte_copy (byte_copy_range)
 import std.byte_scans (ascii_prefix_length)
 import std.byte_words (byte_prefix_word)
 import std.vector_storage (vector_truncate)
-import std.word_byte_lanes (WordSplat, word_byte_equal_lanes)
+import std.word_byte_lanes (WordSplat, word_byte_equal_lanes, word_byte_matching_lane)
 
 pub import std.byte_vector_core (ByteVector, byte_vector_len, byte_vector_slice)
 
@@ -102,10 +102,17 @@ namespace byte_vector
     if width == 2
       guard second <= u8.max
       return octet_pair_position(part, wanted, second, reverse)?
+    # Nearby separators dominate dense traversals. Probe the two nearest
+    # positions, then one complete word before the general slice search.
     static for i in [0, 1]
       guard i < count
       pos := if reverse != 0 then count - 1 - i else i
       if part.u8[pos] == wanted return pos
+    if count >= 8
+      start := if reverse == 0 then 0 else count - 8
+      expand WordSplat ones u8 1
+      mask := word_byte_equal_lanes(part.u64be[@start], wanted * ones)?
+      if mask != 0 return start + word_byte_matching_lane(..)?
     return octet_position(.., byte: wanted)?
 
   pub fn find_byte(..Read, first count wanted reverse) -> at

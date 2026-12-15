@@ -26,6 +26,7 @@ OUTCOMES = {
     "byte_policy": 1,
     "byte_queries": 11,
     "text_aliases": 872,
+    "text_search": 145,
     "iterator_steps": 37,
     "trim_workers": 87,
     "branch_selection": 122,

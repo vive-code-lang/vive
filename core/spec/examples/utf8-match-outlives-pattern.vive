@@ -1,4 +1,4 @@
-import std.utf8_matches (Utf8Matches, utf8_match_indices_next, utf8_str_match_indices)
+import std.utf8_matches (Utf8Matches, utf8_match_indices_next, utf8_str_matches)
 import std.utf8_view (Utf8Str, utf8_as_str, utf8_str_byte, utf8_str_len)
 import std.utf8 (Utf8String, utf8_string_from_bytes)
 
@@ -10,7 +10,7 @@ pub proc main in result?:word ok result err -
   ref.local pat word
   call utf8_as_str text view else held_roots
   call utf8_as_str pat needle else held_view
-  call utf8_str_match_indices text view pat needle iter else held_both
+  call utf8_str_matches text view pat needle iter else held_both
   drop needle
   drop view
   call utf8_match_indices_next text pat iter index item else held_iter
