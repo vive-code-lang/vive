@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.502 / contract 514.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c8026d68940a3a2c01308b0aa057014fb6a4d7f0`.
+> **Paired edition 0.1-draft.503 / contract 515.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `b33b47397a07d53e31179c31708484481d941611`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -5734,10 +5734,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Load` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/c8026d68940a3a2c01308b0aa057014fb6a4d7f0/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/b33b47397a07d53e31179c31708484481d941611/core). The [review record](../../docs/spec/sources.lock.json) lists the files and directories in scope. A directory includes all tracked files below it at that commit. In a checkout with that revision, use `git show` to read one file. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show c8026d68940a3a2c01308b0aa057014fb6a4d7f0:core/Vive/Core/Check.lean
+git show b33b47397a07d53e31179c31708484481d941611:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

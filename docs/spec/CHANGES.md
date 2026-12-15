@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 503 / contract 515 — Lexical numeric conversions and selected method checks
+
+Under VC-001 and VC-012, a numeric type parameter `T` binds the conversion `T(n)` even when a worker named `T` is in scope. Quoting `T` still selects the conversion. Use the qualified worker name or an explicit `invoke` to call the worker. Pass the type as a syntax input to a fragment that should convert to the caller’s type. If a family declares a type parameter with the same name as a supplied call target, the supplied name resolves where the caller wrote it. To convert to the family’s type, write the conversion in its body.
+
+When updating [draft 491 files](../migration.md), review any private worker, closure or type parameter renamed to preserve the selected call. If two public names compete or an export names a primitive conversion, choose a new public name and update its clients before migrating.
+
+In a package report, an `ownerRead` with `"reachable": false` can describe a check inside a selected method, even if the method runs. Read its `checkedBy` paths to see when the compiler requires access to the input.
+
+A supplied type in a fragment’s `sizeof<{key}>()` keeps the supplier’s scope when an intervening helper binds the same name. Its [API report](../../core/design/packages.md) now reflects edits to the supplier.
+
 ## Draft 502 / contract 514 — Checked draft arithmetic and ordered loop profiles
 
 For VC-002, VC-003 and VC-008, [migration from draft 491](../migration.md) preserves ordinary refusal for implicit arithmetic checks. This is the same default for a worker imported by another file and for that worker alone. A standalone invocation that used to trap may now return `err`. To keep numeric faults, preview `./vive migrate FILE --arithmetic trap`. That policy follows nested calls too. Review refusal handlers, owner cleanup and worker safety before using `--write`. Explicit policies and package defaults are unchanged.
@@ -11366,3 +11376,5 @@ Interface review at `7e9fb910cbf4715dae27bb35699c99240ddd8885`: Reviewed Boolean
 Interface review at `06dc3b8f27655862dbe3c5eb892a5ecbbf5e6408`: Reviewed public type promises, stored method and column selections, C worker evidence, scalar writeback, B-tree insertion, BF16 reexports and scoped draft method reads.
 
 Interface review at `c8026d68940a3a2c01308b0aa057014fb6a4d7f0`: Reviewed checked draft arithmetic, constructor and worker migration, selected word widths, ordered loops and scoped object proofs.
+
+Interface review at `b33b47397a07d53e31179c31708484481d941611`: Reviewed lexical type parameters, draft worker migration, selected method and template checks, word and byte entry proofs, ordered storage and 1.x clients.

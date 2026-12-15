@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.502 / contract 514<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/c8026d68940a3a2c01308b0aa057014fb6a4d7f0">c8026d6</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.503 / contract 515<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b33b47397a07d53e31179c31708484481d941611">b33b473</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -376,13 +376,17 @@ Owner reads and <a href="../../core/spec/SPEC.html#literal-and-repeated-scalar-a
 include forwarded positions in unreachable Core instructions. A required
 read can select a finite instance there even if no reachable call selects it.
 An application found only on these paths carries <code>"reachable":false</code>.
-The marker is absent if an executable path also selects that tuple.</p>
+The marker is absent if an executable path also selects that tuple.
+An <code>ownerRead</code> duty on that tuple can still carry <code>"reachable":false</code> if
+only these checks request the read. On either entry <code>checkedBy</code> lists
+alternative paths. Each uses the same conditions as <code>ifChecked</code>.</p>
 <p>A <code>readOnly</code> duty covers a scalar. An <code>ownerRead</code> duty covers a stored
 owner. <code>ifReadOnly</code> names the caller input and <code>position</code> names the
 selected method’s input, both in source slots. When the caller needs
 its input preserved, the method must preserve the indicated position. An
-<code>ownerRead</code> duty without <code>ifReadOnly</code> applies to every call of that
-body, including those through a private helper. <code>bodyScalarWrites</code>
+<code>ownerRead</code> duty without <code>ifReadOnly</code> comes from a declared read. If
+the duty is executable, it applies to every call of that body, including
+those through a private helper. <code>bodyScalarWrites</code>
 and <code>bodyOwnerWrites</code> list inputs whose scalar value or owned storage
 the body or its ordinary callees may change. A choice also lists
 owner inputs reserved for an edit or a take. <code>bodyOwnerReads</code> lists
@@ -654,6 +658,11 @@ even when an inner statement row binds the same input. For example,
 a helper receiving that input as <code>key</code> can read <code>Fees::{key}</code>,
 <code>Toll_{key}::Rate</code> or <code>sizeof&lt;Bytes_{key}&gt;()</code>. The review includes
 matching members, catalogs and types visible in the helper’s file.
+An intervening row such as <code>static for item in [Pick]</code> can rebind
+a forwarded name. A hole can still read the name supplied earlier.
+For <code>sizeof&lt;{key}&gt;()</code> that name carries the supplying file’s type
+scope. A matching type declared in the intervening file cannot
+replace it.
 An ordinary statement expands its fragment calls before binding its
 iteration columns. A declaration row around a generated worker can
 supply a fragment name. A row inside that worker can then supply a
@@ -1110,7 +1119,7 @@ available for capture. Each lender in an alternative or simultaneous
 loan resolves within that scope. A result annotation alone does not
 capture a place.
 <a href="../../proofs/lean/ViveProofs/Parser/Headers/InputGroups.lean">Header rule</a></p>
-<p>For a record, <code>name(..):Type</code> opens the direct fields of one live record input. The group <code>name(first second):Type</code> selects named direct fields in order, as <code>place name.first, name.second</code> at entry. Both forms accept the ordinary input modes, including <code>edit name(..):Type</code> and <code>edit name(first):Type</code>. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from <code>signature:</code> or a named <code>places</code> declaration. Given <code>signature: row:&amp;Span</code>, write <code>row(low high)</code> to select those fields or <code>row(..)</code> to open the whole input. A type annotation overrides the named role. The selection keeps its meaning if a signature with the same name becomes visible. A vacant parameter or a result cannot open fields. Parameters, results, field aliases and named selections have priority over a header wildcard, regardless of input order. Use <code>name.field</code> for a field whose short name is already bound. Two wildcards that supply the same remaining name require an explicit selection. Named selections and local <code>place</code> bindings must be fresh in their scope. <a href="../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean">Checked live inputs and exits</a></p>
+<p>For a record, <code>name(..):Type</code> opens the direct fields of one live record input. The group <code>name(first second):Type</code> selects named direct fields in order, as <code>place name.first, name.second</code> at entry. Both forms accept the ordinary input modes, including <code>edit name(..):Type</code> and <code>edit name(first):Type</code>. The whole place, its permissions and its place on each exit are unchanged. A selection can use the named role type from <code>signature:</code> or a named <code>places</code> declaration. Given <code>signature: row:&amp;Span</code>, write <code>row(low high)</code> to select those fields or <code>row(..)</code> to open the whole input. A type annotation overrides the named role. The selection keeps its meaning if a signature with the same name becomes visible. A vacant parameter or a result cannot open fields. Parameters, results, field aliases and named selections have priority over a header wildcard, regardless of input order. Use <code>name.field</code> for a field whose short name is already bound. Two wildcards that supply the same remaining name require an explicit selection. With <code>left(..):Span, right(low):Span</code>, <code>low</code> refers to <code>right.low</code>. Omit both openings to use <code>left.low</code> or <code>right.low</code> directly. Named selections and local <code>place</code> bindings must be fresh in their scope. <a href="../../proofs/lean/ViveProofs/Parser/Headers/Exits.lean">Checked live inputs and exits</a></p>
 <p>In a parenthesized input list, <code>..Name</code> inserts the inputs of an earlier local signature or imported group. <a href="#expand-declarations-at-compile-time">Declaration families</a> use the scope of the name’s author. A signature can include groups and add its own inputs and exits. Expansion happens once, at the declaration, so a group cannot refer to itself or to a later group. Each reference occupies a whole comma-separated group. The signature must have at least one input and no type parameters, placement hint, frame states, vacant places or exit clauses. Both <code>..Name</code> and <code>:Name</code> keep the types, edit permissions and field openings declared with the signature. An omitted type uses the defaults at that definition, even after dedenting or expanding the group inside another signature. Results appended by the caller and body locals use the caller’s defaults. Duplicate names are rejected. The caller ABI and both exits are those of the expanded declaration.</p>
 <pre><code class="language-vive">signature Sample(edit total:word, value:word)
 signature Weighted(..Sample, weight:word)
@@ -1303,7 +1312,16 @@ exit for an out-of-range index. A call such as <code>rate(edit amount)?</code>
 selects the procedure.</p>
 <p>An import selection applies to type constructors, code families, named
 tables and procedures throughout the file. A type parameter shadows the
-selected name inside its own declaration. An ordinary alias such as
+selected name inside its own declaration. With <code>&lt;T:integer&gt;</code> or
+<code>&lt;T:float&gt;</code>, <code>T(n)</code> and <code>`T`(n)</code> both convert to <code>T</code>, even if
+the file or active namespace has a worker named <code>T</code>. Use the qualified
+worker name or <code>invoke T(n, result)?</code> for a worker with that frame.
+A literal call in an imported fragment uses the fragment’s own bindings.
+To convert to the caller’s <code>T</code>, <a href="../../core/tests/integration/source_forms/logical_calls/native_templates.py">pass it to the fragment as a syntax input</a>.
+When a family writes its own type parameter, a supplied call target
+with the same name MUST resolve in the caller’s scope. To use the
+parameter, write the conversion in the family body.
+An ordinary alias such as
 <code>type Row = layout.Packet</code> retains the target's representation and methods.
 A selected catalog name resolves its members, column values, patterns,
 dimensions and static iterations in the defining catalog. A catalog's
@@ -9343,5 +9361,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: c8026d68940a3a2c01308b0aa057014fb6a4d7f0 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: b33b47397a07d53e31179c31708484481d941611 -->
 </body></html>
