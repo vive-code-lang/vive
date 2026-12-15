@@ -61,6 +61,8 @@ private fn size_at<T>(pair:Pair<T>, n:T):word => sizeof<T>()
 fn labeled<T,K>(item:T, key:K):T => item
 fn prefer<T>(a b:T):T => a
 fn second_size<A,B>(row:Columns<B,A>, a:A, b:B):word => sizeof<B>()
+fragment CopyItem source lhs rhs dst
+  expand Carried source lhs rhs dst
 fn selected_width(flag:bool):word
   x:u8 := 255
   item := Entry(if flag then Pair(x,x) else Pair(255,255),255).value
@@ -77,6 +79,12 @@ fn selected_width(flag:bool):word
   guard second_size([.(0,y),forward(Columns(x,0))?][0],255,255)? == 8
   guard width([.(x,0),forward([0,255])?][0])? == 16
   last:u16 := 65535
+  source := Origin(7)
+  guard width([source.carry([0,255])?,.(x,0)][1])? == 16
+  carried := [.(0,last +% last),source.carry(Columns(x,0))?][0]
+  guard width(carried.y)? == 8 && carried.y == 65534
+  expand CopyItem source x y copied
+  guard width(copied.value.y)? == 8 && copied.value.x == 255
   parent := [.(.(0,last +% last)),labeled(Row(Columns(x,0)),y)?][0]
   row := parent.item
   guard second_size(row,255,255)? == 8 && row.y == 65534

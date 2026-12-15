@@ -325,9 +325,9 @@ def inferredField (hint : Expr → Compile String) (e : Expr) (target : String) 
     typedOperand e ty target
   else promotion e.site (some ty) (some target)
 
-private def specialization (t : Token) (args : List String) (pin : Bool) : Compile Unit := do
+private def specialization (t : Token) (args : List String) (pin : Bool) (producer := false) : Compile Unit := do
   let site := Lean.Json.mkObj [("argument", Lean.toJson ((← get).cursor.path,t.line,t.column))]
-  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin,t.migrationRows)]).compress)
+  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "type_arguments",site,Lean.toJson (args,pin,producer,t.migrationRows)]).compress)
   pure ()
 
 /-- Preserve the source name even if a nested binding uses a fresh physical slot. -/
@@ -393,13 +393,6 @@ decreasing_by
 /-- A caller can select the complete input type of a nested expression.
     Read it after argument inference, including defaults shared by named peers. -/
 def pinCall (s : State) (c resolved : Callable) (xs : Array Expr) : Bool := Id.run do
-  -- If the result omits a key, a sibling cannot reconstruct the entire
-  -- specialization. The completed producer still has all its arguments.
-  for f in c.successResults, g in resolved.successResults do
-    unless (g.type.bind s.calls.storageType?).any aggregate do continue
-    let some result := f.type | continue
-    if needsTypeArgument c.typeParams result && c.typeParams.any (fun p => !needsTypeArgument [p] result) then
-      return true
   let inputs := c.inputs
   for f in inputs, g in resolved.inputs, e in xs do
     if (c.inputHint f).isSome then continue
@@ -459,7 +452,11 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
   let nested := evidence.filter fun (f,_) =>
     let ty := declaredType f
     !c.typeParams.contains ty && needsTypeArgument c.typeParams ty
-  if nested.isEmpty && !pinInputs then return false
+  -- A receiver can select a different name for this producer. Its
+  -- specialization also supplies keys omitted by the result type.
+  let results := (c.successResults.zip resolved.successResults).filterMap fun (f,g) =>
+    f.type.filter fun ty => needsTypeArgument c.typeParams ty && (g.type.bind s.storageType?).any aggregate
+  if nested.isEmpty && !pinInputs && results.isEmpty then return false
   let scope := s.typeScope
   let raw : Core.TypeScope := {}
   let bindings := fun (f : Source.Formal) (ty : String) => do
@@ -505,7 +502,8 @@ private def typeArguments (t : Token) (c resolved : Callable) (evidence : Array 
         needsTypeArgument [n] declared &&
           (!needsTypeArgument [n] stored.spelling || (skipped && (bs.lookup n).isNone))
     lost || bs.any fun (n,a) => different n a
-  specialization t args pin
+  let incomplete := results.any fun ty => c.typeParams.any fun p => !needsTypeArgument [p] ty
+  specialization t args (pin || incomplete) (!results.isEmpty)
   return retain
 
 private def binding (dest : Token) (ty : String) (retain : Bool) (introduced : Nat) (site : Site) :

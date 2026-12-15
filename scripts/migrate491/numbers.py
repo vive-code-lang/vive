@@ -1205,8 +1205,8 @@ def type_arguments(src):
     """Keep the selected worker and erased type parameters at every expansion."""
     _private_parameters(src)
     calls = defaultdict(list)
-    for start, (site, (args, (pin, rows))) in src.trace("type_arguments"):
-        calls[start].append((site, args, pin, rows))
+    for start, (site, (args, (pin, (producer, rows)))) in src.trace("type_arguments"):
+        calls[start].append((site, args, pin or (producer and start in src.receiver_targets), rows))
     calls = {pos: uses for pos, uses in calls.items() if any(pin for _, _, pin, _ in uses)}
     sites = _call_sites(src, calls)
     # Specializations can add columns to rows supplied by a caller.
@@ -1223,16 +1223,16 @@ def type_arguments(src):
             samples.append((key, tuple(args), pin))
         types = {args for _, args, _ in samples}
         shared = len({len(args) for args in types}) == 1 and names.keys() <= {use for use, _, _ in samples}
-        compound = any(len(set(group)) > 1 and any(not ty.isidentifier() for ty in group)
-                       for group in zip(*types))
-        if supplied or not shared or compound:
-            _select_worker(src, start, head, end, names, samples)
-            continue
         parameters = defaultdict(lambda: defaultdict(set))
         for use, args, _ in samples:
             for i, ty in enumerate(args):
                 parameters[i][use].add(ty)
         values = {i: shared_value(src, variants) for i, variants in parameters.items()}
+        compound = any(values[i] is None and not ty.isidentifier()
+                       for args in types for i, ty in enumerate(args))
+        if supplied or not shared or compound:
+            _select_worker(src, start, head, end, names, samples)
+            continue
         requests = {i: (start, "operand_type", parameters[i]) for i, ty in values.items() if ty is None}
         values.update(instance_arguments(src, requests, unused="_"))
         if all(values.values()):
