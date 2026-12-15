@@ -13,7 +13,14 @@ abbrev Copies (h : Handler) (ps : Ports) (ok : Bool) :=
   (∀ pair ∈ h.writes ok, pair.1 = pair.2 ∧ (ps[pair.1]?).any (·.write ok)) ∧
   (∀ pair ∈ ps.zipIdx, (h.writes ok).lookup pair.2 = if pair.1.write ok then some pair.2 else none)
 
-instance : Decidable (Copies h ps ok) := by unfold Copies; infer_instance
+instance : Decidable (Copies h ps ok) := by
+  let slots := Analysis.Indexed.ordinals ps
+  let sources := Analysis.Associations.table (h.writes ok)
+  have lookup : ∀ i : Nat, (h.writes ok).lookup i = sources[i]? :=
+    fun i => (Analysis.Associations.lookup_table _ i).symm
+  unfold Copies
+  simp only [slots.property,lookup]
+  infer_instance
 
 abbrev Signature (h : Handler) (ps : Ports) :=
   h.operands = positions ps ∧ h.params.length = ps.length ∧ Copies h ps true ∧ Copies h ps false

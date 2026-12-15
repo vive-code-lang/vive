@@ -7,7 +7,7 @@ import Vive.C.Scalar.Foreign.Handler
 namespace ViveProofs.Renderer.Shared.External
 open Vive.C.Scalar
 open Vive.C.Scalar.Foreign (Handler Copies)
-variable {params locals : List Variable} {args : List Actual}
+variable {inputs staged : Std.HashMap Place Nat} {params : List Variable} {args : List Actual}
 
 structure Shape (h : Handler) : Prop where
   distinct : ∀ ok, ((h.writes ok).map Prod.fst).Nodup
@@ -17,13 +17,16 @@ structure Shape (h : Handler) : Prop where
 private def Routed (params : List Variable) (args : List Actual) (p : Nat × Nat) :=
   (params[p.1]?).any Variable.pointer ∧ (args[p.2]?).any Actual.pointer
 
-private theorem found {xs : List α} (ptr eq : α → Bool) (read : xs.findIdx? (fun x => ptr x && eq x) = some i) :
-    (xs[i]?).any ptr := by
-  obtain ⟨pos,both,_⟩ := List.findIdx?_eq_some_iff_getElem.mp read
-  simp only [Bool.and_eq_true] at both
-  simpa [pos] using both.1
+private abbrev loc := Foreign.Parser.locations
 
-private theorem copy (read : Foreign.Parser.copy params args ts = some (pair,tail)) : Routed params args pair := by
+private theorem found {xs : List α} (ptr : α → Bool) (place : α → Place) (p : Place)
+    (read : (Vive.Analysis.Indexed.firstPositions xs fun x => (ptr x,place x))[(true,p)]? = some i) :
+    (xs[i]?).any ptr := by
+  rw [Vive.Analysis.Indexed.firstPositions_eq] at read
+  obtain ⟨pos,both,_⟩ := List.findIdx?_eq_some_iff_getElem.mp read
+  simpa [pos] using (Prod.mk.inj (eq_of_beq both)).1
+
+private theorem copy (read : Foreign.Parser.copy (loc params args) ts = some (pair,tail)) : Routed params args pair := by
   unfold Foreign.Parser.copy at read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   split at read <;> try contradiction
@@ -32,20 +35,20 @@ private theorem copy (read : Foreign.Parser.copy params args ts = some (pair,tai
   obtain ⟨_,dst,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,src,read⟩ := Option.bind_eq_some.mp read
   cases read
-  exact ⟨found Variable.pointer _ dst,found Actual.pointer _ src⟩
+  exact ⟨found Variable.pointer Variable.place _ dst,found Actual.pointer Actual.place _ src⟩
 
 private theorem collected (fuel : Vive.C.Fuel) (ts : Tokens) :
-    ∀ p ∈ (TokenReader.collect (Foreign.Parser.copy params args) fuel ts).1, Routed params args p := by
+    ∀ p ∈ (TokenReader.collect (Foreign.Parser.copy (loc params args)) fuel ts).1, Routed params args p := by
   induction fuel generalizing ts with
   | done => simp [TokenReader.collect,TokenReader.collect.go]
   | more next ih =>
-    cases hit : Foreign.Parser.copy params args ts with
+    cases hit : Foreign.Parser.copy (loc params args) ts with
     | none => simp [TokenReader.collect_more,hit]
     | some item =>
       simp only [TokenReader.collect_more,hit,List.forall_mem_cons]
       exact ⟨copy hit,ih _ _⟩
 
-private theorem copies (read : Foreign.Parser.copies params args ts = some ops) :
+private theorem copies (read : Foreign.Parser.copies (loc params args) ts = some ops) :
     (ops.map Prod.fst).Nodup ∧ ∀ p ∈ ops, Routed params args p := by
   unfold Foreign.Parser.copies at read
   obtain ⟨_,valid,read⟩ := Option.bind_eq_some.mp read
@@ -53,7 +56,7 @@ private theorem copies (read : Foreign.Parser.copies params args ts = some ops) 
   simp [guard] at valid
   exact ⟨valid.2,collected _ _⟩
 
-private theorem stage {i : Nat} (read : args.mapM (Foreign.Parser.operand params locals) = some ops)
+private theorem stage {i : Nat} (read : args.mapM (Foreign.Parser.operand inputs staged) = some ops)
     (ptr : (args[i]?).any Actual.pointer) : ops[i]? = some none := by
   induction args generalizing i ops with
   | nil => simp at ptr
@@ -70,9 +73,9 @@ private theorem stage {i : Nat} (read : args.mapM (Foreign.Parser.operand params
       cases head; rfl
     | succ j => exact ih (i := j) (ops := xs) more ptr
 
-private theorem together (ports : args.mapM (Foreign.Parser.operand params locals) = some ops)
-    (good : Foreign.Parser.copies params args ts = some yes)
-    (bad : Foreign.Parser.copies params args rest = some no) :
+private theorem together (ports : args.mapM (Foreign.Parser.operand inputs staged) = some ops)
+    (good : Foreign.Parser.copies (loc params args) ts = some yes)
+    (bad : Foreign.Parser.copies (loc params args) rest = some no) :
     Shape ⟨name,params,symbol,ops,yes,no⟩ := by
   obtain ⟨yes,first⟩ := copies good
   obtain ⟨no,last⟩ := copies bad

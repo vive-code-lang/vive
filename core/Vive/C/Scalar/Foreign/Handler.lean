@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Worker.Calls
 import Vive.C.Reader
+import Vive.Analysis.Indexed.Tables
+import Vive.Core.DeferredIndex
+import Vive.Identifier.Distinct
 
 /-!
 # The scalar C adapter for an external provider
@@ -28,21 +31,29 @@ def Handler.writes (h : Handler) (ok : Bool) : Copies := if ok then h.success el
 
 namespace Parser
 
-def operand (params locals : List Variable) (arg : Actual) : Option (Option Nat) := do
-  if arg.pointer then
-    guard (locals.any fun v => v.place == arg.place)
-    return none
-  return some (← params.findIdx? fun v => v.place == arg.place)
+attribute [local instance] decideDistinct
 
-def copy (params : List Variable) (host : List Actual) (ts : Tokens) : Option ((Nat × Nat) × Tokens) := do
+def operand (params locals : Std.HashMap Place Nat) (arg : Actual) : Option (Option Nat) := do
+  if arg.pointer then
+    guard (locals.contains arg.place)
+    return none
+  return some (← params[arg.place]?)
+
+abbrev Pointers := Std.HashMap (Bool × Place) Nat
+
+def locations (params : List Variable) (host : List Actual) : Thunk (Pointers × Pointers) := Core.deferredIndex fun _ =>
+  (Analysis.Indexed.firstPositions params fun v => (v.pointer,v.place),
+   Analysis.Indexed.firstPositions host fun a => (a.pointer,a.place))
+
+def copy (loc : Thunk (Pointers × Pointers)) (ts : Tokens) : Option ((Nat × Nat) × Tokens) := do
   let (.outer dest,.symbol "=" :: rest) ← Scalar.Parser.object {} ts | none
   let (.outer src,.symbol ";" :: tail) ← Scalar.Parser.object {} rest | none
-  let i ← params.findIdx? fun v => v.pointer && v.place == dest
-  let j ← host.findIdx? fun a => a.pointer && a.place == src
+  let i ← loc.get.1[(true,dest)]?
+  let j ← loc.get.2[(true,src)]?
   return ((i,j),tail)
 
-def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Option Copies := do
-  let (writes,tail) := TokenReader.many (copy params actuals) ts
+def copies (loc : Thunk (Pointers × Pointers)) (ts : Tokens) : Option Copies := do
+  let (writes,tail) := TokenReader.many (copy loc) ts
   guard (tail = [] ∧ (writes.map Prod.fst).Nodup)
   return writes
 
@@ -89,7 +100,8 @@ def exitBodies (status : String) : Tokens → Option (Tokens × Tokens) := compl
 
 def exits (params : List Variable) (args : List Actual) (status : String) (ts : Tokens) : Option (Copies × Copies) := do
   let (yes,no) ← exitBodies status ts
-  return (← copies params args yes, ← copies params args no)
+  let loc := locations params args
+  return (← copies loc yes, ← copies loc no)
 
 def readWith (signature : Tokens → Option (String × List V × Tokens))
     (operands : List V → List Actual → Option (List Variable × List Actual))
@@ -100,7 +112,9 @@ def readWith (signature : Tokens → Option (String × List V × Tokens))
   guard (vars.all (·.ty == .u64))
   guard (status :: symbol :: vars.map Variable.name).Nodup
   guard ((args.filter (·.pointer)).map Actual.place).Nodup
-  let actuals ← args.mapM (operand params locals)
+  let inputs := Analysis.Indexed.firstPositions params Variable.place
+  let staged := Analysis.Indexed.firstPositions locals Variable.place
+  let actuals ← args.mapM (operand inputs staged)
   let (yes,no) ← exits params args status ts
   return (formals,⟨name,params,symbol,actuals,yes,no⟩)
 
