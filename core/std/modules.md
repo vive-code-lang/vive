@@ -36,6 +36,13 @@ Use `min(a, b)`, `max(a, b)`, `a == b`, `a < b` and `x in low..=high` directly.
 Pass a subspan as `words.total(data[first..last])?`. The interval includes
 `first` and excludes `last`. Reversed or out-of-bounds endpoints refuse.
 
+Run `./vive coverage core/std/words.vive find` to see the reference proof
+and step bound. For a span of fewer than 2^64 words, `Some(i)` carries
+the first matching index relative to that span. A miss succeeds with
+`None`. The [caller](../../surface/tests/stdlib/words/policy.vive)
+returns the same answer as `(1, i)` or `(0, 0)`. Select `count` or
+`total` to inspect the corresponding proof, including overflow refusal.
+
 To keep validated UTF-8 text, construct an owner from the byte view.
 Queries borrow the owner. Here `using` releases it when the function exits.
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordSpan.Slots
+import Vive.Core.Reference.Library.Body
 
 /-! A live index within the borrowed extent can always be read.
     The unsigned carry guard accepts precisely sums below 2^64.
@@ -8,13 +9,13 @@ namespace Vive.Core.Reference.Library.WordSpan
 
 open Adapter
 abbrev Live (q : Operation) (b : Bool) := Input q (.loop (.more b))
-private theorem length_ (x : Cursor q) (f : Frame) (src : f.object? i = some ()) :
+private theorem length_ (x : Cursor q) (f : Frame) (src : f.object? i = some (.atom ())) :
     let e := values x
     runOp p (e.slots f) m (.len j i) = .ok ⟨true,e.slots (f.set! j (reg .len)),m⟩ := by
   have v : liveAt ((values x).slots f) i = .ok (.span x.r.xs) := (values x).held src
   dsimp only; rw [runOp,readLength,v,Env.put]; rfl
 
-private theorem load (x : Cursor q) (on : x.active) (f : Frame) (src : f.object? i = some ())
+private theorem load (x : Cursor q) (on : x.active) (f : Frame) (src : f.object? i = some (.atom ()))
     (idx : f.number? a = some (.ref .i)) :
     let e := values x
     runOp p (e.slots f) m (.load j i a) = .ok ⟨true,e.slots (f.set! j (reg .item)),m⟩ := by
@@ -28,39 +29,34 @@ private theorem load (x : Cursor q) (on : x.active) (f : Frame) (src : f.object?
 def primitive (q : Operation) (k : Phase) (op : Op) (f : Frame) (m : Nat) :
     Option (Adapter.Effect (env q k) op f m) := match k,op with
   | k,.len j i =>
-    if h : f.object? i = some () then some ⟨true,f.set! j (reg .len),m,fun x => length_ (cursor q k x) f h⟩ else none
+    if h : f.object? i = some (.atom ()) then some ⟨true,f.set! j (reg .len),m,fun x => length_ (cursor q k x) f h⟩ else none
   | .loop (.more _),.load j i a =>
-    if h : f.object? i = some () ∧ f.number? a = some (.ref .i) then
+    if h : f.object? i = some (.atom ()) ∧ f.number? a = some (.ref .i) then
       some ⟨true,f.set! j (reg .item),m,fun x => load x.val (active x.property).1 f h.1 h.2⟩ else none
-  | _,_ => none
-
-theorem carry (a b : UInt64) : a ≤ a+b ↔ a.toNat+b.toNat < 2^64 := by
-  have x := a.toNat_lt
-  have y := b.toNat_lt
-  rw [UInt64.le_iff_toNat_le,UInt64.toNat_add]; omega
+  | k,op => structured? (fun x => scalars (cursor q k x)) op f m
 
 private theorem enter (x : Input q (.loop s)) :
     IR.Cmp.lt.eval x.val.i.toUInt64 x.val.r.xs.size.toUInt64 = decide (s ≠ .done) := by
-  simp only [IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.toNat_ofNat_of_lt' x.val.fit_pos,UInt64.toNat_ofNat_of_lt' x.val.r.fits]
+  rw [cmp_lt x.val.fit_pos x.val.r.fits]
   change decide x.val.active = _
   cases s
   · simp [stopped x.property]
   · simp [(active x.property).1]
 
-private theorem noCarry (x : Live .total b) :
-    IR.Cmp.le.eval x.val.acc.toUInt64 x.val.plus.toUInt64 = b := by
+private theorem noCarry (x : Live .total b) (h : k = Mark.acc ∨ k = .item) :
+    IR.Cmp.le.eval ((values x.val).scalar k) x.val.plus.toUInt64 = b := by
   have test : decide (x.val.acc+x.val.cell.toNat < 2^64) = b := (active x.property).2
-  unfold Cursor.plus
-  change decide (x.val.acc.toUInt64 ≤ UInt64.ofNat (x.val.acc+x.val.cell.toNat)) = _
-  rw [UInt64.ofNat_add,UInt64.ofNat_toNat]
-  simpa only [carry,UInt64.toNat_ofNat_of_lt' x.val.fit] using test
+  rcases h with rfl | rfl
+  · exact (addition_fits x.val.fit x.val.cell.toNat_lt).trans test
+  · have flip := addition_fits x.val.cell.toNat_lt x.val.fit
+    rw [Nat.add_comm] at flip
+    change IR.Cmp.le.eval x.val.cell (x.val.acc+x.val.cell.toNat).toUInt64 = b
+    simpa only [Nat.toUInt64,UInt64.ofNat_toNat] using flip.trans test
 
 private theorem countSafe (x : Live .count b) :
-    IR.Cmp.le.eval x.val.acc.toUInt64 (x.val.acc+1).toUInt64 = true := by
+    IR.Cmp.le.eval x.val.acc.toUInt64 18446744073709551614 = true := by
   have ok := x.val.countFit (active x.property).1
-  change decide (_ ≤ _) = true
-  apply decide_eq_true
-  rw [UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' x.val.fit,UInt64.toNat_ofNat_of_lt' ok]; omega
+  exact (cmp_le x.val.fit (b := 18446744073709551614) (by decide)).trans (decide_eq_true (by omega))
 
 private theorem match_ (x : Live q b) (h : q ≠ .total) : IR.Cmp.eq.eval x.val.cell x.val.r.key = b := by
   have test := (active x.property).2
@@ -73,8 +69,9 @@ private theorem match_ (x : Live q b) (h : q ≠ .total) : IR.Cmp.eq.eval x.val.
 def compare (q : Operation) (k : Phase) (op : IR.Cmp) (a b : Number Mark) : Option (Comparison (env q k) op a b) :=
   match q,k,op,a,b with
   | _,.loop s,.lt,.ref .i,.ref .len => some ⟨decide (s ≠ .done),enter⟩
-  | .total,.loop (.more p),.le,.ref .acc,.ref .added => some ⟨p,noCarry⟩
-  | .count,.loop (.more _),.le,.ref .acc,.ref .added => some ⟨true,countSafe⟩
+  | .total,.loop (.more p),.le,.ref k,.ref .added =>
+    if h : k = .acc ∨ k = .item then some ⟨p,fun x => noCarry x h⟩ else none
+  | .count,.loop (.more _),.le,.ref .acc,.lit 18446744073709551614 => some ⟨true,countSafe⟩
   | q,.loop (.more p),.eq,.ref .item,.ref .key => if h : q ≠ .total then some ⟨p,fun x => match_ x h⟩ else none
   | _,_,_,_,_ => none
 

@@ -17,14 +17,17 @@ theorem rest (xs : Span) (h : i < xs.size) : (items xs).drop i = get xs i :: (it
 
 inductive Operation where | total | count | find
   deriving DecidableEq
-def Operation.all : List Operation := [.total,.count,.find]
 def Operation.name : Operation → String | .total => "total" | .count => "count" | .find => "find"
-def Operation.locals : Operation → Nat | .total => 6 | .count => 7 | .find => 5
-def Operation.pc : Operation → Nat | .total => 4 | .count => 5 | .find => 4
-def Operation.shape (q : Operation) (p : CheckedProc) :=
-  p.decl.args.map (fun x => (x.ty,x.live)) = [(Ty.span,true)] ++
-    (if q = .total then [] else [(.word,true)]) ++ [(.word,false)] ++ (if q = .find then [(.word,false)] else [])
-instance (q : Operation) (p : CheckedProc) : Decidable (q.shape p) := inferInstanceAs (Decidable (_ = _))
+inductive Output where | value | tagIndex
+def entry? (p : CheckedProc) : Option (Operation × Output) :=
+  let slots : List (Ty × Bool) := p.decl.args.map fun x =>
+    (if x.ty.intDomain? == some .word then .word else x.ty,x.live)
+  match slots with
+  | [(.span,true),(.word,false)] => some (.total,.value)
+  | [(.span,true),(.word,true),(.word,false)] => some (.count,.value)
+  | [(.span,true),(.word,true),(.named _ _,false)] => some (.find,.value)
+  | [(.span,true),(.word,true),(.word,false),(.word,false)] => some (.find,.tagIndex)
+  | _ => none
 
 structure Request where
   xs : Span
@@ -67,21 +70,33 @@ theorem bounded (h : answer q r = some i) : i < 2^64 := by
     cases h; omega
   · have lt := idxFit (items r.xs) h; omega
 
-def form (q : Operation) (s k x y : α) :=
-  match q with | .total => #[s,x] | .count => #[s,k,x] | .find => #[s,k,x,y]
-def args (q : Operation) (r : Request) := form q (words r.xs) (word r.key) none none
+def form (q : Operation) (s k x : α) :=
+  match q with | .total => #[s,x] | _ => #[s,k,x]
+def args (q : Operation) (r : Request) := form q (words r.xs) (word r.key) none
 def value (v : Option Nat) := v.map (Value.word ∘ Nat.toUInt64)
-def tag (v : Option Nat) := if v.isSome then (1 : UInt64) else 0
+def foundValue : Option Nat → Value
+  | none => .record [.word 0]
+  | some i => .record [.word 1,.word i.toUInt64]
 def ok (q : Operation) (v : Option Nat) := q == .find || v.isSome
 def out (q : Operation) (r : Request) (v : Option Nat) :=
-  form q (words r.xs) (word r.key) (if q = .find then word (tag v) else value v) (word (v.getD 0).toUInt64)
+  form q (words r.xs) (word r.key) (if q = .find then some (foundValue v) else value v)
 def spec (q : Operation) (r : Request) : Call :=
   let v := answer q r
   ⟨args q r,r.mem,r.policy,r.xs.size,ok q v,out q r v,r.mem⟩
 
+/-- A caller may return its own found flag and index by matching the option. -/
+abbrev Output.claim (q : Operation) : Output → Request → Call
+  | .value => spec q
+  | .tagIndex => fun r =>
+    let v := answer q r
+    {spec q r with args := #[words r.xs,word r.key,none,none]
+                   out := #[words r.xs,word r.key,word (if v.isSome then 1 else 0),word (v.getD 0).toUInt64]}
+
 abbrev Worker (p : Checked) (proc : CheckedProc) (q : Operation) := Implementation (spec q) p proc
-structure Certificate (p : Checked) (proc : CheckedProc) (q : Operation) where
-  formals : q.shape proc
-  worker : Worker p proc q
+structure Certificate (p : Checked) (proc : CheckedProc) where
+  op : Operation
+  output : Output
+  formals : entry? proc = some (op,output)
+  worker : Implementation (output.claim op) p proc
 
 end Vive.Core.Reference.Library.WordSpan

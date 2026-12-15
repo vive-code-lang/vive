@@ -533,7 +533,7 @@ def check():
         assert row["proofs"].get("renderedExport", {}).get("status") == "proved", row["proofs"]["renderedViews"]
 
     groups = (package_entries, typed_services, stranded_join, transaction_service, scoped_frames, joined_workers,
-              isolation, library_protocols, owned_collections, byte_ordinals, vector_callers, slice_callers, provider_clients, foreign_trust,
+              isolation, library_protocols, owned_collections, byte_ordinals, vector_callers, slice_callers, word_spans, provider_clients, foreign_trust,
               forward_inputs, deque_trials, reexported_coverage)
     with ThreadPoolExecutor() as pool:
         jobs = [pool.submit(group) for group in groups]
@@ -802,6 +802,23 @@ def slice_callers():
                          ("pieces", "slice.split_at"), ("skip", "slice.iter_nth_back")):
         assert reads[name]["status"] == "proved" and reads[name]["operation"] == method, name
     assert reads["changed"] is None and reads["ignore_skip"] is None
+
+
+def word_spans():
+    for file in ("std/words.vive", "../surface/tests/stdlib/words/policy.vive"):
+        rows = {r["sourceName"]: r for r in query("coverage", file)["exports"]}
+        for name in ("total", "count", "find"):
+            claim = rows[name]["proofs"]["librarySemantics"]
+            assert claim["status"] == "proved" and claim["operation"] == "words." + name
+
+    with tempfile.TemporaryDirectory() as tmp:
+        worker = Path(tmp) / "lookup.vive"
+        source = (CORE / "std/words.vive").read_text()
+        source = source.replace("for value in input", "for ix in ..input.len", 1).replace("sum += value", "sum = input[ix] + sum")
+        worker.write_text(source.replace("Some(index)", "Some(key)"))
+        rows = {r["sourceName"]: r["proofs"] for r in query("coverage", worker)["exports"]}
+        assert rows["total"]["librarySemantics"]["status"] == "proved"
+        assert "librarySemantics" not in rows["find"]
 
 
 def byte_ordinals():
