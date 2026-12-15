@@ -4269,6 +4269,9 @@ receives 1 if you declare `signature Args(i:word)` and write
 To let the block name the worker's argument, pass its name to a
 `syntax key` input and write `fn({key}:word)`. The same choice applies
 to group names, opened fields and the resident in an indexed edit.
+Inside a procedure’s `static expand key in [previous]`, write
+`edit buffer[0] as key -> key:word?` to call the resident `key`
+inside the edit and save the yielded word in `previous`.
 In `fn(..key:key)`, the first
 `key` names the group and the second selects its signature. In
 `Prefix Head(item:word)`, syntax inputs can supply `move fn`.

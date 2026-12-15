@@ -626,7 +626,11 @@ private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
   let row := (ts.extract head stop).push (ts[head]!.toSite.token "<eof>")
   let (roles,annotations) ← if edit then do
     guard (nested && (token outer ts[start]!).text == "edit")
-    some (Logical.workerNames row 1)
+    -- The resident binds inside the edit. Its destinations and failure
+    -- branch are selected in the surrounding procedure.
+    let exits := (row.findIdx? (fun t => t.text matches "->" | "else")).getD row.size
+    let (inputs,types) := Logical.workerNames (row.extract 0 exits) 1
+    some (inputs,types ++ List.range' exits (stop-head-exits))
   else Logical.workerHeader? row 0 nested
   let names := roles.filterMap fun t =>
     let name := t.placeKey.text

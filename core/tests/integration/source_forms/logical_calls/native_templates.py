@@ -532,6 +532,18 @@ pub fn caller(item:u8) -> first second third:word
             self.assertEqual(observe(fn, 255), (256, 256, 18))
             self.check_framed("sourceProgram")
 
+    def test_edit_resident_and_destination_share_a_column_name(self):
+        fn = self.export("""pub fn caller() -> before after:word
+  buffer:array<word,1> := [17]
+  static expand key in [previous]
+    edit buffer[0] as key -> key:word?
+      key +%= 1
+      yield key -% 1
+  return previous, buffer[0]
+""", [], outputs=2)
+        self.assertEqual(observe(fn), (17, 18))
+        self.check_framed("sourceProgram", "sourceEvaluation")
+
     def test_forward_fields_of_a_captured_private_record(self):
         fn = self.export("""record Limits lo hi:word derive copy forget
 fn width(lo hi:word):word => hi - lo
