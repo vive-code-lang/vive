@@ -494,6 +494,8 @@ This includes type arguments and names formed by substitution.
 A field read on the live value or place does not add that type.
 A numeric property in a static selector or binding reads the type
 even if a live input has the same name.
+In `bindings` and `selections`, the report keeps an applied type
+such as `Alias<Lane>` together and spaces comparison operators.
 Quoting a property owner can select the lexical type when a static
 input or a loop binds the same name.
 

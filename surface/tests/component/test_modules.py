@@ -974,6 +974,34 @@ pub fragment Read(place Out, Lane:Limits, static Byte=3,
         result = request('run', path='app.vive', source=client, entry='run')
         self.assertEqual(result['observation']['result'], 1 + 2 * 65535 + 2 * 255 + 17)
 
+    def test_applied_static_properties_reach_local_and_imported_types(self):
+        source = """import tags as T
+type Count = u8
+type Alias<X> = X
+fragment Give(place out,n:word)
+  out = n
+pub fragment Read(place dst,syntax Tags=T)
+  static bits := Alias<Count>.bit_width
+  static if Alias<{Tags}.A>.bit_width<12
+    expand Give(dst,bits)
+  static else
+    expand Give(dst,32)
+"""
+        client = 'import model (Read)\npub fn go() -> dst:word\n  expand Read(dst)'
+        fingerprints = set()
+        for count, tag, answer in [('u8', 'u8', 8), ('u16', 'u8', 16), ('u8', 'u16', 32)]:
+            model = source.replace('Count = u8', 'Count = ' + count)
+            files = {'tags.vive': 'pub type A = ' + tag}
+            view = request('api', path='model.vive', source=model, files=files)
+            fingerprints.add(view['fingerprint'])
+            read = view['templates']['Read']
+            self.assertEqual(read['bindings'], ['static bits := Alias<Count>.bit_width'])
+            self.assertEqual(read['selections'][0]['selector'], 'static if Alias<{Tags}.A>.bit_width < 12')
+            files['model.vive'] = model
+            result = request('run', path='app.vive', source=client, files=files, entry='go')
+            self.assertEqual(result['observation']['result'], answer)
+        self.assertEqual(len(fingerprints), 3)
+
     def test_caller_row_can_change_a_type_suffix_beside_a_live_place(self):
         source = """type T = u8
 type BitsSmall = u8

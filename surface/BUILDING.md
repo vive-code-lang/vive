@@ -574,6 +574,9 @@ Given `type Alias<X> = X`, `Alias<Lane>.max` uses that same type.
 In `static if Lane.bit_width == 8`, `Lane` also names the type.
 Inside `` static for `Lane` in [Other] ``, `{Lane}.bit_width`
 still reads the file’s type in that condition.
+For `static if Alias<Lane>.bit_width < 12`, check that the printed
+condition keeps the first `<` next to `Alias`. The second `<`
+compares the width with 12. Both `Alias` and `Lane` are reached.
 With `static Byte=3`, write `` `Byte`.max `` to select the file’s type.
 Look for `Lane`, `Alias` and `Byte` in the inventory.
 For `place T, syntax Names=[Small]`, a default `sizeof<T>()`
