@@ -258,7 +258,7 @@ def spliceTerm? (word : String) : Option (String × Option String × String) := 
   if word.startsWith ".." then
     let (book,field) ← Identifier.qualified (word.drop 2)
     return (book,none,field)
-  let [book,tail] := word.splitOn "::" | none
+  let (book,tail) ← Source.memberParts? word
   let (member,field) ← Identifier.qualified tail
   guard (field != "mask")
   return (book,some member,field)

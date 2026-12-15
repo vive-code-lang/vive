@@ -80,19 +80,29 @@ theorem first_pair (s : String) (sep : Char) :
 
 theorem hasPair_iff (s : String) (mark : Char) :
     Vive.Text.hasPair s mark ↔ [mark,mark] <:+: s.data := by
-  let next := fun (n : UInt8) c => if n == 2 then n else if c == mark then n + 1 else 0
-  have aux (xs : List Char) :
-      (xs.foldl next 0 = 2 ↔ [mark,mark] <:+: xs) ∧
-      (xs.foldl next 1 = 2 ↔ [mark] <+: xs ∨ [mark,mark] <:+: xs) ∧
-      xs.foldl next 2 = 2 := by
-    induction xs with
-    | nil => simp
+  have aux {i cs} (h : Suffix s i cs) :
+      Vive.Text.findPair s mark i ≠ s.utf8ByteSize ↔ [mark,mark] <:+: cs := by
+    induction cs generalizing i with
+    | nil => rw [Vive.Text.findPair,h.scan]; simp [h.empty]; omega
     | cons c cs ih =>
       rw [List.infix_cons_iff]
-      by_cases h : mark = c <;> simp [List.foldl_cons,next,h,eq_comm (a := c)] at ih ⊢
-      · exact ih.2
-      · exact ⟨ih.1,ih.2.2⟩
-  rw [Vive.Text.hasPair,beq_iff_eq,String.foldl,Suffix.foldl (i := 0) (Suffix.start s)]
-  exact (aux s.toList).1
+      by_cases eq : c = mark
+      · subst c
+        have stop : Vive.Text.scan s (· != mark) i = i := by rw [h.scan]; simp
+        rw [Vive.Text.findPair,stop]
+        cases cs with
+        | nil => simp [h.tail.empty]
+        | cons d ds =>
+          rw [if_pos h.tail.inside,h.tail.char]
+          by_cases e : d = mark
+          · simp [e,Nat.ne_of_lt h.inside]
+          · simpa [e,Ne.symm e] using ih h.tail
+      · have same : Vive.Text.scan s (· != mark) i = Vive.Text.scan s (· != mark) (i+c.utf8Size) := by
+          rw [h.scan,h.tail.scan]
+          simp [eq,Nat.add_assoc]
+        rw [Vive.Text.findPair,same,←Vive.Text.findPair]
+        simpa [Ne.symm eq] using ih h.tail
+  rw [Vive.Text.hasPair,bne_iff_ne]
+  exact aux (Suffix.start s)
 
 end ViveProofs.Text

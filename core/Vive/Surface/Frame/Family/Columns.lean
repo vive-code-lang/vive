@@ -108,7 +108,7 @@ def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset
     let name := Source.labelPath (raw.takeWhile (· != ':'))
     let index? := columns[j]?.join <|> do
       let token ← (← cells[i]?).words[j+1]?
-      let [family,_] := token.splitOn "::" | none
+      let (family,_) ← Source.memberParts? token
       family.toNat?
     let select := (index?.bind (readers[·]?)).getD home
     select name

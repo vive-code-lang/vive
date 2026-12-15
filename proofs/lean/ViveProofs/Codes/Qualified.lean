@@ -26,9 +26,17 @@ private theorem no_colon (h : Name s hyphen) : s.contains ':' = false := by
   | false => rfl
   | true => exact (plain h ((Text.contains_iff ..).mp hit)).elim
 
-theorem unjoinedLabel (h : Name s hyphen) : CodeLabel.joined? s codes = none := by
-  have empty : Codes.parts? s = none := by simp [Codes.parts?,Text.scan_contains,no_colon h,guard]
-  rw [CodeLabel.joined?,empty]; rfl
+theorem unjoinedText (no : s.contains ':' = false) : CodeLabel.joined? s codes = none := by
+  have end_ : Vive.Text.scan s (· != ':') = s.utf8ByteSize := by
+    rw [←Text.scan_contains] at no
+    simpa using no
+  have empty : Vive.Source.memberParts? s = none := by
+    rw [Vive.Source.memberParts?,Vive.Text.findPair,end_]
+    simp; omega
+  rw [CodeLabel.joined?,Codes.parts?,empty]; rfl
+
+theorem unjoinedLabel (h : Name s hyphen) : CodeLabel.joined? s codes = none :=
+  unjoinedText (no_colon h)
 
 /-- Linking can mark a family name without introducing a member separator. -/
 theorem unjoinedSymbol (h : Name (Vive.SourceSlots.spelling s) hyphen) : CodeLabel.joined? s codes = none := by
@@ -39,9 +47,7 @@ theorem unjoinedSymbol (h : Name (Vive.SourceSlots.spelling s) hyphen) : CodeLab
       rw [(CoreSyntax.Header.marked s).mp linked]
       change ':' ∉ '#' :: '`' :: (s.drop 2).toList
       simp; exact free
-    have absent : s.contains ':' = false := Bool.eq_false_iff.mpr (mt (Text.contains_iff ..).mp no)
-    have empty : Codes.parts? s = none := by simp [Codes.parts?,Text.scan_contains,absent,guard]
-    rw [CodeLabel.joined?,empty]; rfl
+    exact unjoinedText (Bool.eq_false_iff.mpr (mt (Text.contains_iff ..).mp no))
   · exact unjoinedLabel (hyphen:=hyphen) (by simpa [Vive.SourceSlots.spelling,linked] using h)
 
 theorem literalLabel (h : Name s hyphen) : labelName s = s := by
@@ -136,7 +142,10 @@ theorem separate {family : String} (a b : String) (left : ':' ∉ a.toList) (rig
   have no : Vive.Text.hasPair b ':' = false :=
     Bool.eq_false_iff.mpr fun hit => right (((Text.hasPair_iff ..).mp hit).subset (by simp))
   change Codes.parts? s = _
-  simp [Codes.parts?,stop,Nat.ne_of_lt lt,sep.char,root,key,decoded,valid,no,guard]
+  have pair : Vive.Source.memberParts? s = some (a,b) := by
+    rw [Vive.Source.memberParts?,Vive.Text.findPair,stop]
+    simp [show ':'.utf8Size = 1 from rfl,sep.inside,Nat.ne_of_lt lt,sep.char,root,key,no]
+  simp [Codes.parts?,pair,decoded,valid,guard]
 
 theorem parts {family member : String} (a : FamilyName family allow) (b : ':' ∉ member.toList) :
     Codes.parts? (family ++ "::" ++ member) = some (family,member) :=

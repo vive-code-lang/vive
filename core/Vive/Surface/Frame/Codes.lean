@@ -128,13 +128,10 @@ structure CodeLabel where
 /-- Literal rows keep the protected spelling so a declaration can be
     read again as source. A statement may receive the entire selection
     as one token. Decode each family component in that case. -/
-def Codes.parts? (name : String) : Option (String × String) := do
-  let i := Text.scan name (· != ':')
-  guard (i != name.utf8ByteSize && name.get ⟨i+1⟩ == ':')
-  let family := Source.labelPath (name.extract 0 ⟨i⟩)
+@[inline] def Codes.parts? (name : String) : Option (String × String) := do
+  let (group,member) ← Source.memberParts? name
+  let family := Source.labelPath group
   guard (Identifier.validPath family true)
-  let member := name.extract ⟨i+2⟩ name.endPos
-  guard (!Text.hasPair member ':')
   return (family,member)
 
 def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel := do

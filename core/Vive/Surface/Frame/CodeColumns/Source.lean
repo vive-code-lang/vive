@@ -42,8 +42,7 @@ def splitCell (source : String) : List String :=
 /-- A column default or labeled override can precede a selector in
     the same word. Locate the catalog without splitting its name. -/
 def operand? (word : String) : Option (Nat × String × String) := do
-  guard (word.contains ':')
-  let [head,key] := word.splitOn "::" | none
+  let (head,key) ← Source.memberParts? word
   let family := (head.toSubstring.takeRightWhile fun c => c != '=' && c != ':').toString
   return (head.length - family.length,family,key)
 

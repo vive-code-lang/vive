@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Cells
-import ViveProofs.Codes.Header
+import ViveProofs.Codes.Qualified
 import ViveProofs.Grammar.ByteCells
 import ViveProofs.CoreSyntax.Physical.Tables.Scalar
 import ViveProofs.Text.Hex.Literal
@@ -34,7 +34,7 @@ private theorem numeric (read : Vive.Surface.number.value? raw = some n) :
   have valid := (numeral_iff raw).mpr ⟨n,(Grammar.Lexical.Integer.value_iff ..).mp read⟩
   have clean := valid.excludes ':' (by decide)
   have no : raw.contains ':' = false := Bool.eq_false_iff.mpr (fun h => clean ((Text.contains_iff ..).mp h))
-  refine ⟨by simp [CodeLabel.joined?,Codes.parts?,Text.scan_contains,no,guard,failure],Bool.eq_false_iff.mpr ?_⟩
+  refine ⟨Codes.unjoinedText no,Bool.eq_false_iff.mpr ?_⟩
   rintro h
   obtain ⟨_,split⟩ := (Text.endsWith_iff ..).mp h
   exact clean (split ▸ List.mem_append_right _ (by decide))

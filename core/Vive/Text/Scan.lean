@@ -452,8 +452,20 @@ private def hasSuffix (s post : String) :=
     rw [beq_eq_false_iff_ne.mpr short,Bool.false_and]
   · rfl
 
-/-- Count consecutive delimiters, retaining the first complete pair. -/
-def hasPair (s : String) (mark : Char) :=
-  s.foldl (fun n c => if n == 2 then n else if c == mark then n + 1 else 0) (0 : UInt8) == 2
+/-- Byte offset of the first consecutive pair, or the end if none. -/
+def findPair (s : String) (mark : Char) (start := 0) : Nat :=
+  let i := scan s (· != mark) start
+  let j := i + mark.utf8Size
+  if j < s.utf8ByteSize then
+    if s.get ⟨j⟩ == mark then i else findPair s mark j
+  else s.utf8ByteSize
+termination_by s.utf8ByteSize - start
+decreasing_by
+  have : start ≤ i := skip_ge s s.endPos _ ⟨start⟩
+  have := mark.utf8Size_pos
+  omega
+
+@[inline] def hasPair (s : String) (mark : Char) :=
+  findPair s mark != s.utf8ByteSize
 
 end Vive.Text

@@ -11,6 +11,13 @@ namespace Vive.Source
 @[inline] def annotation? (token : String) : Option (String × String) :=
   Text.splitFirst? token ':'
 
+/-- An override can put a single colon before the member separator. -/
+@[inline] def memberParts? (word : String) : Option (String × String) :=
+  let i := Text.findPair word ':'
+  if i == word.utf8ByteSize then none else
+    let key := word.extract ⟨i+2⟩ word.endPos
+    if Text.hasPair key ':' then none else some (word.extract 0 ⟨i⟩,key)
+
 /-- Split on one scalar, preserving empty fields. -/
 abbrev splitFields (s : String) (c : Char) := s.splitOn (String.mk [c])
 
