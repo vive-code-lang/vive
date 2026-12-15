@@ -341,7 +341,9 @@ Inspect again before applying the edit.
 
 To inspect a standard module, use its dotted name. The file spelling
 `std/search.vive` checks the working directory first, and
-`./std/search.vive` requires the local file. The installed
+`./std/search.vive` requires the local file. When a client imports
+both `std.search` and `"./std/search.vive" as local`, its revision
+covers both sources. The installed
 `binary_search` calls `lower_bound`, which delegates to `search_bound`.
 
 ```sh

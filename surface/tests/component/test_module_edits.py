@@ -80,6 +80,19 @@ class ModuleEdits(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'E_STALE')
         self.assertEqual(request('run', path=self.path, entry='run')['observation']['result'], 9)
 
+    def test_local_changes_are_visible_beside_an_installed_namesake(self):
+        local = self.root / 'std/words.vive'
+        local.parent.mkdir()
+        for path in ('./std/words.vive', 'std/../std/words.vive'):
+            self.path.write_text(f'import "{path}" as mine\nimport std.words\n'
+                                 'pub fn run():word => mine.step()?\n')
+            local.write_text('pub fn step():word => 7\n')
+            revision = context.inspect(self.path, 'run')['revision']
+            local.write_text('pub fn step():word => 9\n')
+            with self.assertRaises(edit.EditError) as caught:
+                edit.apply(self.path, 'run', revision, '=> 8')
+            self.assertEqual(caught.exception.code, 'E_STALE')
+
     def test_domain_dependency_change_refuses_stale_edit(self):
         case = CASES['domain-dependency-change-refuses-stale-edit']
         # A signature shows the nominal name. Probe the changed input bound directly.

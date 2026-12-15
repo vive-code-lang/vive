@@ -62,15 +62,16 @@ class CapturedFiles:
         self.entry = Path(rows[0]['path'])
         self.files, self._sources = {}, {}
         self._bundled, self.redirects = {}, {}
-        local = {row['logical'] for row in rows if 'library' not in row}
+        root = self.entry.parent
+        local = {path for row in rows if 'library' not in row
+                 for path in (root / row['logical'], Path(row['path']))}
         for row in rows:
             actual = Path(row['path'])
             text = row['source']
-            # Keep a quoted path even when its standard namesake was read first.
-            name = row['logical']
-            if 'library' in row and name in local:
-                name = relpath(actual, self.entry.parent)
-            logical = self.entry.parent / name
+            # A local spelling or its target can share an installed logical name.
+            logical = root / row['logical']
+            if 'library' in row and logical in local:
+                logical = root / relpath(actual, root)
             self.files[logical] = (actual, original if actual == self.entry else text.encode('utf-8'))
             self._sources[actual] = text
             requested = logical
