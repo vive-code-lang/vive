@@ -29,6 +29,28 @@ def prove_indices(probe):
   return values[i] % n +% values[i] / m
 """)
     prove(probe, 'both', 'renderedWorker', 'renderedExport')
+    probe.write_text("""pub fn reload(i j x n:word):word
+  let values:array<word,2>
+  array.fill values x
+  a := values[i]
+  values[j] = n
+  xs := values[..2]
+  return a +% xs[j]
+fn read(p:&word,val n:word):word
+  n +%= 1
+  return word(p) +% n
+pub fn reread(n:word):word
+  x := n
+  r := read(&x,x)?
+  x +%= 1
+  s := read(&x,x)?
+  return s +% r
+""")
+    for name in ('reload', 'reread'):
+        result = prove(probe, name, 'renderedWorker', 'renderedExport')
+        methods = result['renderedWorker']['theorems']
+        assert 'ViveProofs.Renderer.Objects.Group.Current.referent' in methods
+        assert 'ViveProofs.Renderer.Objects.referent' not in methods
     for op in ('/', '%'):
         probe.write_text(f"""pub fn divide(i x n:word):word
   let values:array<word,2>
@@ -140,7 +162,8 @@ if __name__ == '__main__':
     prove(SOURCE, 'cut_update', 'sourceOwnership')
     for name in ('cut_store', 'byte_windows', 'field_windows', 'field_choice', 'field_suffix'):
         prove(SOURCE, name, 'sourceOwnership', 'renderedWorker', 'renderedExport')
-    prove(SOURCE, 'window_method', 'sourceOwnership', 'renderedWorker', 'renderedExport')
+    window = prove(SOURCE, 'window_method', 'sourceOwnership', 'renderedWorker', 'renderedExport')
+    assert 'ViveProofs.Renderer.Objects.referent' in window['renderedWorker']['theorems']
     prove(SOURCE, 'window_fields', 'sourceOwnership')
     prove(SOURCE, 'edit_fields', 'sourceOwnership', 'selectedLink', 'renderedObjects')
     prove(SOURCE, 'cut_width', 'sourceOwnership')

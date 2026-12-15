@@ -8,10 +8,10 @@ open C.Objects.Locals (Block)
 open C.Objects.Machine (Loan)
 variable {ctx : Scope} {m : Memory} {c : Cells} {s : Slots} {src : Source}
 
-def Follows (ctx : Scope) (base : C.Objects.Machine.Bases) (m : Memory) (c : Cells) (outer : List Cells) (pins : List Nat) (op : Core.Op) (b : Block)
+def Follows (passed : Nat → Prop) (ctx : Scope) (base : C.Objects.Machine.Bases) (m : Memory) (c : Cells) (outer : List Cells) (pins : List Nat) (op : Core.Op) (b : Block)
     (out : Effect) (y n : String) :=
   ∃ dest, out.mem = m ∧ b.eval ctx.vars c outer base m.regions = some ⟨if out.ok then y else n,dest,m.regions⟩ ∧
-    Match ctx base m out.slots dest ∧ Signal ctx dest outer (after pins op out.ok) (b.gives out.ok) ∧
+    Match ctx base m out.slots dest ∧ Signal passed ctx dest outer (after pins op out.ok) (b.gives out.ok) ∧
     Machine.Change c (Machine.writesSlot op) (b.gives out.ok) dest
 
 private theorem present (read : readPlace s i path_ = .ok x) : ∃ v, liveAt s i = .ok v := by
@@ -23,9 +23,9 @@ private theorem named (h : ctx.kind i = target t) : i < ctx.vars.length :=
   Scope.named h (by unfold target; cases stage t <;> simp)
 
 private theorem loaned (dst : ctx.kind i = .reference sh) (st : Match ctx base m s c) (in_ : i < ctx.vars.length)
-    (item : Holds ctx c outer pins p sh v) :
+    (item : Holds passed ctx c outer pins p sh v) :
     Match ctx base m (s.set! i (some (.reference v))) (c.set! i (some (.loan p))) ∧
-    Signal ctx (c.set! i (some (.loan p))) outer pins (some i) ∧
+    Signal passed ctx (c.set! i (some (.loan p))) outer pins (some i) ∧
     Machine.Change c (some i) (some i) (c.set! i (some (.loan p))) := by
   refine ⟨st.updated in_ ?_,keep item.origin dst (by rw [st.size]; exact in_),.set rfl⟩
   rw [dst]; exact .loan item.extent item.fields
@@ -49,9 +49,9 @@ private theorem logical (read : readArg s idx = .ok j) (live : liveAt s slot = .
 theorem cell (test : cellEdge count i n no ∨ out.ok = true) (st : Match ctx base m s c) (dst : ctx.kind d = .reference elem) (idx : ctx.words.arg i = some term)
     (live : liveAt s slot = .ok (wrapped indirect (.record vs))) (len : vs.length = count)
     (get : ∀ j, j < count → ∃ q v, vs[j]? = some v ∧
-      src.locate c outer (j*elem.layout.size) elem.layout.size = some q ∧ Holds ctx c outer (src.slot::pins) q elem v)
+      src.locate c outer (j*elem.layout.size) elem.layout.size = some q ∧ Holds passed ctx c outer (src.slot::pins) q elem v)
     (ran : runOp policy s m (.borrowCell d slot i) = .ok out) :
-    Follows ctx base m c outer pins (.borrowCell d src.slot i) (.cell d src term count elem.layout.size y no) out y n := by
+    Follows passed ctx base m c outer pins (.borrowCell d src.slot i) (.cell d src term count elem.layout.size y no) out y n := by
   obtain ⟨j,read,_⟩ := Result.bind_ok ran
   have ref := (logical read live).symm.trans ran
   have target_ := Machine.Eval.word (base := base) (st.arg read idx)
@@ -86,13 +86,13 @@ private theorem readExpr (from_ : reads expr = some (slot,place)) :
     cases liveAt s _ <;> rfl
   · rfl
 
-theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (rule : Rule ctx op y n b)
-    (ran : runOp policy s m op = .ok out) : Follows ctx base m c outer pins op b out y n := by
+theorem transfer (st : Match ctx base m s c) (sig_ : Frozen passed need ctx c outer pins) (rule : Rule ctx op y n b)
+    (access : readable ctx need (operand op)) (ran : runOp policy s m op = .ok out) : Follows passed ctx base m c outer pins op b out y n := by
   cases rule with
   | move spec dst =>
     have bound := named dst
     obtain ⟨v,live,done⟩ := Result.bind_ok ran
-    obtain ⟨p,val,read,source,img⟩ := use st sig_ spec live
+    obtain ⟨p,val,read,source,img⟩ := use st sig_ access spec live
     simp [readPlace,plain,readRoot,readFields,live,bind,Except.bind,pure,Except.pure] at read
     subst val
     cases done
@@ -140,12 +140,13 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (r
         simp [C.Objects.Locals.write,st.size,bound]
       · unfold C.Objects.Locals.copyAt; split <;> trivial
   | copy source spec dst =>
+    simp only [operand,source,Option.map_some,readable] at access
     have bound := named dst
     simp only [runOp,readExpr source] at ran
     obtain ⟨_,got,_⟩ := Result.bind_ok ran
     obtain ⟨_,h,_⟩ := Result.bind_ok got
     obtain ⟨_,live⟩ := present h
-    obtain ⟨p,val,read,source,img⟩ := use st sig_ spec live
+    obtain ⟨p,val,read,source,img⟩ := use st sig_ access spec live
     simp [runOp,scalarResult,read,bind,Except.bind,pure,Except.pure] at ran
     cases ran
     refine ⟨_,rfl,?_,st.updated bound (dst.symm ▸ materialize img.fields (spec.path.form spec.parent.2).1 img.extent),silent rfl,.set numeric⟩
@@ -154,7 +155,7 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (r
     have bound := Scope.named dst
     obtain ⟨_,got,_⟩ := Result.bind_ok ran
     obtain ⟨_,live⟩ := present got
-    obtain ⟨p,val,read,source,img⟩ := use st sig_ spec live
+    obtain ⟨p,val,read,source,img⟩ := use st sig_ access spec live
     simp [runOp,read,bind,Except.bind,pure,Except.pure] at ran
     cases ran
     refine ⟨_,rfl,?_,loaned dst st bound img⟩
@@ -174,9 +175,9 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (r
       let p := Loan.mk x.slot 0 (.scalar (ObjectShape.scalar t).layout.size raw) 0 1
       have size : p.captured.size = (ObjectShape.scalar t).layout.size := by
         simp [p,Loan.captured,C.Objects.Machine.Backing.bytes,ByteArray.size]
-      have origin : Bound ctx c outer (x.slot::pins) p :=
+      have origin : Bound passed ctx c outer (x.slot::pins) p :=
         ⟨.here (source.1.symm ▸ Home.scalar form) (.head _),Option.join_eq_some.mpr at_⟩
-      have img : Holds ctx c outer (x.slot::pins) p (.scalar t) v :=
+      have img : Holds passed ctx c outer (x.slot::pins) p (.scalar t) v :=
         ⟨origin,by simp [size,p],by
           refine .scalar ⟨val,by simpa [form] using stored⟩ ?_
           intro j small

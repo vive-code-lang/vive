@@ -25,14 +25,25 @@ def child (e : Edge f g req site xs ws y n) (s : Slots) := entrySlots g.proc (Tr
 
 end
 
+def provided : List Saved → Nat → Prop
+  | [] => fun _ => False
+  | caller :: _ => sent caller.bindings
+
 structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases)
     (m : Memory) (f : Member p u) (start : Slots) (pc : Nat) (s : Slots) (c : Cells) (outer : List Saved) : Prop where
   member : f ∈ im.all
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
   store : Match (im.context f) base m s c
-  frozen : ObjectC.Locals.Frozen (im.context f) c (outer.map Saved.slots) (guards f.anchors pc)
+  frozen : ObjectC.Locals.Frozen (provided outer) (needs f.anchors pc) (im.context f) c (outer.map Saved.slots) (guards f.anchors pc)
   fields : ObjectC.Partition.Ready (im.context f) (ObjectC.Partition.phase f.aliases pc) s c
+
+/-- The backing of each needed pointer remains current in the active
+    or suspended C frame that owns its storage. -/
+theorem Current.referent (cur : Current im notes policy base m f start pc s c outer)
+    (required : needs f.anchors pc i) (ptr : c[i]?.join = some (.loan a)) :
+    C.Objects.Machine.slot c (outer.map Saved.slots) a.depth a.slot = some a.backing.datum :=
+  ((cur.frozen _ _ ptr).2 required).2
 
 /-- A suspended invocation retains its live storage with respect to
     the *current* heap. Its values may describe byte ranges edited by

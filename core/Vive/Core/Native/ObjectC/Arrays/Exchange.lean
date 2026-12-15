@@ -32,7 +32,7 @@ theorem overwritten (shape : aligned (.array n t)) (body : Packed before (.array
   · intro j away
     exact memcpy_out (by simpa using away)
 
-variable (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pins) (shape : Matches reg ctx e t)
+variable (st : Match ctx base m s c) (pins_ : Frozen passed need ctx c outer pins) (shape : Matches reg ctx e t)
 variable (count : e.count = some n) (direct : e.source.indirect = false)
 
 include st shape count direct in
@@ -74,7 +74,7 @@ include st pins_ shape count direct in
 theorem exchanged (elem : ctx.kind val = target t) (idx : ctx.words.arg j = some x)
     (a : Locals.free pins (some e.source.slot)) (b : Locals.free pins (some val))
     (ran : runOp policy s m (.exchange e.source.slot j val) = .ok out) :
-    Follows ctx base m c outer pins (.exchange e.source.slot j val) (.exchange e x val yes no) out yes no := by
+    Follows passed need ctx base m c outer pins (.exchange e.source.slot j val) (.exchange e x val yes no) out yes no := by
   obtain ⟨_,live,tail⟩ := Result.bind_ok ran
   obtain ⟨vs,data,rfl,len,kind_,extent,image,fetch⟩ := initial (outer := outer) st shape count direct live
   obtain ⟨i,index,more⟩ := Result.bind_ok tail
@@ -102,15 +102,15 @@ theorem exchanged (elem : ctx.kind val = target t) (idx : ctx.words.arg j = some
       simpa [ptr,Nat.add_mul] using room
     have first := st.updated (Machine.Scope.named kind_) alloc
     have other : val < ctx.vars.length := Machine.Scope.named elem (by unfold target; cases stage t <;> intro e <;> cases e)
-    have held : Frozen ctx interim outer pins := pins_.update (.set trivial) a (fun _ h => h) (Locals.silent rfl)
-    have kept : Frozen ctx (interim.set! val (some value)) outer pins :=
+    have held : Frozen passed need ctx interim outer pins := pins_.update (.set trivial) a (fun _ h => h) (Locals.silent rfl)
+    have kept : Frozen passed need ctx (interim.set! val (some value)) outer pins :=
       held.update (.set Locals.numeric) b (fun _ h => h) (Locals.silent rfl)
-    refine ⟨_,rfl,?_,first.updated other item,kept,.both⟩
+    refine ⟨_,rfl,?_,first.updated other item,kept,Locals.silent rfl,.both⟩
     simp [Action.eval,lookup,fetch,hit,C.Objects.Arrays.exchange,C.Objects.Arrays.item,C.Objects.Arrays.narrow,
       shape.extent,shape.storage,put,ptr,value]
   · have bound : ¬i.toNat < vs.length := by rwa [len]
     simp only [runOp,live,index,getElem?_neg vs i.toNat bound,bind,Except.bind,pure,Except.pure] at ran
     cases ran
-    exact ⟨c,rfl,by simp [Action.eval,lookup,fetch,hit],st,pins_,.same⟩
+    exact ⟨c,rfl,by simp [Action.eval,lookup,fetch,hit],st,pins_,Locals.silent rfl,.same⟩
 
 end Vive.Core.Native.ObjectC.Arrays

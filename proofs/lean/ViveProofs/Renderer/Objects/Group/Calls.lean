@@ -26,9 +26,9 @@ theorem call (e : Edge f g (alignments im.all) site xs ws y n) (ins : invocation
   · cases ws with
     | nil => cases no
     | cons w ws =>
-      have frozen := cur.frozen.extend (safe.2.1 false)
+      have frozen := ObjectC.Group.carry cur.frozen (safe.2.1 false)
       have fields := cur.fields
-      obtain ⟨init,next⟩ := safe.2.2
+      obtain ⟨init,next⟩ := safe.2.2.1
       have keep : ObjectC.Partition.phase f.aliases pc = ObjectC.Partition.phase f.aliases n := init.trans (next false).symm
       rw [keep] at fields
       let parent : Current im notes policy base m f _ n s c ls :=
@@ -37,7 +37,7 @@ theorem call (e : Edge f g (alignments im.all) site xs ws y n) (ins : invocation
       · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
       · simp [C.Objects.Group.invoke,reject,e.refused]
   have input := cur.typed.arguments typed (concrete im) ins open_ (source g)
-  obtain ⟨args,given,store,frozen⟩ := gather e input ready valid cur.store cur.frozen
+  obtain ⟨args,given,store,frozen⟩ := gather e input ready valid cur.store cur.frozen safe.2.2.2
   let target := C.Objects.Machine.inherit args ++ Array.replicate g.worker.worker.locals.length none
   have fresh : Current im notes policy base m g (child e s) 0 (child e s) target (saved e c :: ls) :=
     ⟨known,.enter typed (.call cur.typed.position.reached ins g.found g.body) input,.entry,frame g store,frozen.bind,freshFields g store⟩

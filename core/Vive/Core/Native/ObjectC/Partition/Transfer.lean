@@ -27,14 +27,14 @@ theorem contents (held : Ready ctx (some row) s c) (member_ : ((leaf,off),slot) 
   exact ⟨(inSuffix.mp (ok.hidden _ (List.mem_of_getElem? slot_))).1,data,item,parent,live,aligned,by omega,by simpa using img⟩
 
 theorem cell {phase : Option Layout} (test : Locals.cellEdge count j no edge ∨ out.ok = true) (st : Match ctx base m s c)
-    (sig_ : Frozen ctx c outer pins) (held : Ready ctx phase s c)
-    (elem : element ctx phase slot x count t) (dst : ctx.kind i = .reference t) (idx : ctx.words.arg j = some term)
+    (sig_ : Frozen passed need ctx c outer pins) (held : Ready ctx phase s c)
+    (access : Locals.readable ctx need (some slot)) (elem : element ctx phase slot x count t) (dst : ctx.kind i = .reference t) (idx : ctx.words.arg j = some term)
     (ran : runOp policy s m (.borrowCell i slot j) = .ok out) :
-    Locals.Follows ctx base m c outer pins (.borrowCell i x.slot j) (.cell i x term count t.layout.size yes edge) out yes no := by
+    Locals.Follows passed ctx base m c outer pins (.borrowCell i x.slot j) (.cell i x term count t.layout.size yes edge) out yes no := by
   rcases elem with ⟨rfl,start,parent⟩ | ⟨row,hit,root,direct,member_⟩
   · obtain ⟨j,read,rest⟩ := Result.bind_ok ran
     obtain ⟨_,live,_⟩ := Result.bind_ok rest
-    obtain ⟨p,item,at_,eq,old⟩ := Locals.owner st sig_ parent live
+    obtain ⟨p,item,at_,eq,old⟩ := Locals.owner st sig_ access parent live
     obtain ⟨vs,rfl,len⟩ := Locals.card old.fields
     rw [eq] at live
     apply Locals.cell test st dst idx live len _ ran
@@ -62,9 +62,9 @@ theorem cell {phase : Option Layout} (test : Locals.cellEdge count j no edge ∨
     exact ⟨.here (ty.symm ▸ Locals.Home.object) (.head _),slot_⟩
 
 theorem transfer (rule : Rule ctx plan pc pins op y stmt) (st : Match ctx base m s c) (held : Ready ctx (phase plan pc) s c)
-    (frozen : Frozen ctx c outer pins) (ran : runOp policy s m op = .ok out) :
+    (frozen : Frozen passed need ctx c outer pins) (ran : runOp policy s m op = .ok out) :
     out.ok = true ∧ out.mem = m ∧ ∃ vals, Match ctx base m out.slots vals ∧ Ready ctx (phase plan y) out.slots vals ∧
-      Frozen ctx vals outer pins ∧
+      Frozen passed need ctx vals outer pins ∧
       perform id resolve base code ⟨C.label pc,c,m.regions⟩ ks (some stmt) = .go code ⟨C.label y,vals,m.regions⟩ ks := by
   induction rule with
   | word _ ih =>

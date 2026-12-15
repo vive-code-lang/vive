@@ -604,8 +604,8 @@ A write to the temporary leaves the source unchanged.
 A worker can read a borrowed input or return an address into it.
 In the field example, `pick` selects the address and `relay` passes
 it back. The model adjusts the address's frame depth at each call and
-return. For pointer results, this reader requires every protected slot
-in the callee to be a pointer. The [return proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Restore.lean)
+return. For pointer results, the callee must retain every pointer and
+protect only pointer slots. The [return proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Restore.lean)
 then finds the same owner among the suspended caller's protected slots.
 A callee that also borrows its own local storage can fall outside this
 profile.
@@ -613,9 +613,23 @@ profile.
 These examples have `renderedWorker` and `renderedExport` proofs.
 An address names a slot in the current frame or a suspended caller.
 The reader models the slot's value as inline bytes or a normalized
-scalar at its declared width. [`referent`](../../proofs/lean/ViveProofs/Renderer/Objects/Compiled.lean)
+scalar at its declared width. The reader first checks the entire worker
+group with every pointer protected. For these certificates,
+[`referent`](../../proofs/lean/ViveProofs/Renderer/Objects/Compiled.lean)
 proves that the slot still contains the original value at every step
-where the pointer is present.
+where the pointer is present. Its `allPointers` premise also applies
+when a speed profile selects the C labels.
+
+In [`reload` and `reread`](../tests/integration/object_views/proofs.py),
+a loan ends, its owner is updated, and a fresh loan reads the new value.
+An inactive C pointer can still hold the old snapshot. If the full
+check fails, the reader can use checked occupancy to propose which
+pointers need protection at each block. It checks every pointer access
+and call argument. Each transition must preserve the needed owners and
+carry each needed pointer forward or assign it afresh. These reports
+cite [`Group.Current.referent`](../../proofs/lean/ViveProofs/Renderer/Objects/Group/States.lean)
+for the protected pointers. Worker execution and return proofs still
+cover the whole group. The proposal changes no generated instructions.
 
 For byte inputs, the object reader also checks plain C workers and
 public wrappers with bounded scalar values. In

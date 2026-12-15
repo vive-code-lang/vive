@@ -78,10 +78,11 @@ private theorem preserve (safe : available (f.scope req) pins e.plan (g.scope re
 /-- When the child returns, the homes pointed into by the caller
     are intact. Every pointer written back has an owner already
     protected by the suspended caller. -/
-theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guards f.anchors pc))
-    (child : ObjectC.Locals.Frozen (g.scope req) out (c::outer) (guards g.anchors ret)) (ok : e.permits pc) (flag : Bool) :
-    ObjectC.Locals.Frozen (f.scope req) (C.Objects.Group.restore c out (e.destinations)) outer
+theorem regainPointers (old : ObjectC.Locals.Frozen upper (needs f.anchors pc) (f.scope req) c outer (guards f.anchors pc))
+    (child : ObjectC.Locals.Frozen (sent e.destinations) (needs g.anchors ret) (g.scope req) out (c::outer) (guards g.anchors ret)) (ok : e.permits pc) (flag : Bool) :
+    ObjectC.Locals.Frozen upper (needs f.anchors (if flag then y else n)) (f.scope req) (C.Objects.Group.restore c out (e.destinations)) outer
       (guards f.anchors (if flag then y else n)) := by
+  apply ObjectC.Group.carry (keep := ok.2.1 flag)
   intro i p present
   have bound := (Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp present)).1
   simp only [C.Objects.Group.restore,Array.size_ofFn] at bound
@@ -90,7 +91,7 @@ theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guard
   | none =>
     have prev : c[i]?.join = some (.loan p) := by simpa [find,bound] using present
     obtain ⟨ty,loc⟩ := old _ _ prev
-    exact ⟨ty,loc.retain (ok.2.1 flag) (preserve e ok.1)⟩
+    exact ⟨ty,fun live => (loc live).retain (fun _ h => h) (preserve e ok.1)⟩
   | some pair =>
     obtain ⟨a,j⟩ := pair
     have loc : e.plan[j]? = some a := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some find)
@@ -101,12 +102,16 @@ theorem regainPointers (old : ObjectC.Locals.Frozen (f.scope req) c outer (guard
     rw [←(e.fit loc).1] at ty
     have sources := (ok.1 a (List.mem_of_getElem? loc) dest.2).2 ty
     have external : ∀ i ∈ guards g.anchors ret, ((g.scope req).kind i).points := by
-      cases at_ : g.anchors[ret]? with
+      cases at_ : g.anchors.homes[ret]? with
       | none => simp [guards,at_]
       | some homes =>
-        have row := Array.all_eq_true_iff_forall_mem.mp sources homes (Array.mem_of_getElem? at_)
+        have row := Array.all_eq_true_iff_forall_mem.mp sources.2 homes (Array.mem_of_getElem? at_)
         simpa [guards,at_,pointer,List.all_eq_true] using row
-    exact ⟨dest.1 ▸ ty,(root.returned old external).retain (ok.2.1 flag) (preserve e ok.1)⟩
+    have visible i (h : sent e.destinations i) : ((f.scope req).kind i).points → needs f.anchors pc i := by
+      obtain ⟨a,mem,rfl⟩ := (sent_arg e).mp h
+      exact ok.2.2.2 a mem
+    have bound := (root (by simp [needs,sources.1])).returned old external visible
+    exact ⟨dest.1 ▸ ty,fun _ => bound.retain (fun _ h => h) (preserve e ok.1)⟩
 
 open ObjectC.Partition (Ready phase)
 
@@ -116,7 +121,7 @@ theorem regainFields (input : prepareCall s xs ws = .ok (some (Transfers.enter s
     (permit : e.permits pc) (flag : Bool) :
     Ready (f.scope req) (phase f.aliases (if flag then y else n))
       (restoreArgs (moveArgs s xs) xs (restoreParents parents t)) out := by
-  obtain ⟨init,next⟩ := permit.2.2
+  obtain ⟨init,next⟩ := permit.2.2.1
   rw [init] at old
   rw [next,←e.input.leave input retained]
   refine ⟨?_,by simp⟩

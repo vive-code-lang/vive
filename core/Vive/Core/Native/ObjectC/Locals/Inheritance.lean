@@ -7,12 +7,14 @@ open C.Objects.Machine (Loan Datum slot rebase inherit)
 open Machine (Scope Cells Match Store)
 variable {c : Cells} {i : Nat}
 
-theorem Frozen.bind (h : Frozen ctx c outer ps) : Frozen ctx (c ++ Array.replicate n none) outer ps := by
+theorem Frozen.bind (h : Frozen passed need ctx c outer ps) : Frozen passed need ctx (c ++ Array.replicate n none) outer ps := by
   intro i p hit
   by_cases fit : i < c.size
   · rw [Array.getElem?_append_left fit] at hit
-    obtain ⟨ty,src,got⟩ := h i p hit
-    refine ⟨ty,src,?_⟩
+    obtain ⟨ty,hold⟩ := h i p hit
+    refine ⟨ty,fun read => ?_⟩
+    obtain ⟨src,got⟩ := hold read
+    refine ⟨src,?_⟩
     cases dep : p.depth with
     | zero =>
       rw [dep] at got
@@ -64,7 +66,7 @@ theorem lowered (hit : (c[i]!).map C.Objects.Machine.lower = some (.loan result)
   cases h : c[i]? <;> simp [getElem!_def,h] at where_ ⊢
   exact where_
 
-theorem initial : Frozen ctx (Machine.arguments s) outer ps := by
+theorem initial : Frozen passed need ctx (Machine.arguments s) outer ps := by
   intro i p hit
   have h := Option.join_eq_some.mp hit
   rw [Machine.arguments,Array.getElem?_mapIdx] at h

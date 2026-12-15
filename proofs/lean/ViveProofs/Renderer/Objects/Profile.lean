@@ -37,12 +37,13 @@ theorem activations (init : Initial c.baseline base args m) (policy : RunPolicy)
   exact ⟨i,lo,hi,same,Objects.activations c.baseline init policy i⟩
 
 theorem referent {i : Nat} (init : Initial c.baseline base args m)
+    (stable : c.baseline.link.image.allPointers)
     (at_ : selected c defs fuel base args m = .go ac f stack)
     (ptr : f.slots[i]?.join = some (.loan a)) :
     C.Objects.Machine.slot f.slots (stack.map C.Objects.Group.Saved.slots) a.depth a.slot = some a.backing.datum := by
   obtain ⟨_,_,_,same,_⟩ := activations c defs init {} fuel
   obtain ⟨_,_,a',pos,stack_,_⟩ := same.position at_
-  have bound := Objects.referent c.baseline init pos (f := Motion.mapped a' f) ptr
+  have bound := Objects.referent c.baseline init stable pos (f := Motion.mapped a' f) ptr
   rwa [stack_]
 
 theorem defined (init : Initial c.baseline base args m) (fuel : Nat) :

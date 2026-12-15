@@ -9,7 +9,7 @@ open C.Objects.Arrays (Elements Action)
 variable {t : ObjectShape} {ctx : Scope} {s : Slots} {c : Cells} {cells : Subarray Value} {e : Elements}
 
 private theorem itemFrom {v : C.Objects.View} {j : UInt64}
-    (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pins)
+    (st : Match ctx base m s c) (pins_ : Frozen passed need ctx c outer pins)
     (kind : e.count = none) (width : e.width = t.layout.size)
     (write : free pins (some dst)) (dst_ : ctx.kind dst = .element t)
     (pos : (C.Objects.Machine.env ctx.vars c base).word x = some j)
@@ -18,7 +18,7 @@ private theorem itemFrom {v : C.Objects.View} {j : UInt64}
     (len : v.length.toNat = cells.size)
     (fields : ∀ i, i < cells.size → ∃ a, cells[i]? = some a ∧
        Packed m.regions[v.region]! t (ObjectCodec.address t (logical v) i) a) :
-    Follows ctx base m c outer pins (.borrowCell dst e.source.slot idx) (.item dst e x y n)
+    Follows passed need ctx base m c outer pins (.borrowCell dst e.source.slot idx) (.item dst e x y n)
       (occurrence s m dst cells[j.toNat]?) y n := by
   unfold Follows
   rw [C.Objects.Arrays.item_incoming kind read pos]
@@ -31,20 +31,18 @@ private theorem itemFrom {v : C.Objects.View} {j : UInt64}
         (by simpa [d,live.resident.position hit] using live.resident.room hit)
         (by simpa [d,live.resident.position hit] using image)
     rw [at_]
-    have sig_ : Frozen ctx (c.set! dst (some (.descriptor d))) outer (e.source.slot::pins) :=
-      pins_.update (.set trivial) write (fun _ h => .tail _ h) (Locals.silent rfl)
-    refine ⟨_,rfl,?_,st.updated (Machine.Scope.named dst_) form,sig_,.first⟩
+    refine ⟨_,rfl,?_,st.updated (Machine.Scope.named dst_) form,noLoan pins_ write trivial⟩
     simp [occurrence,hit,width,d,C.Objects.Locals.write,st.size,Machine.Scope.named dst_]
   · have missed : ¬ j.toNat < cells.size := by rwa [←len,←UInt64.lt_iff_toNat_lt]
     rw [getElem?_neg cells j.toNat missed]
-    exact ⟨c,rfl,by simp [occurrence,hit],st,pins_,.same⟩
+    exact ⟨c,rfl,by simp [occurrence,hit],st,pins_,Locals.silent rfl,.same⟩
 
-theorem incomingItem (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pins)
+theorem incomingItem (st : Match ctx base m s c) (pins_ : Frozen passed need ctx c outer pins)
     (src : ctx.kind e.source.slot = .external e.source.slot t ∨ ctx.kind e.source.slot = .section t)
     (kind : e.count = none) (width : e.width = t.layout.size)
     (write : free pins (some dst)) (dst_ : ctx.kind dst = .element t) (arg : ctx.words.arg idx = some x)
     (ran : runOp policy s m (.borrowCell dst e.source.slot idx) = .ok out) :
-    Follows ctx base m c outer pins (.borrowCell dst e.source.slot idx) (.item dst e x y n) out y n := by
+    Follows passed need ctx base m c outer pins (.borrowCell dst e.source.slot idx) (.item dst e x y n) out y n := by
   obtain ⟨j,got,tail⟩ := Result.bind_ok ran
   obtain ⟨_,live,_⟩ := Result.bind_ok tail
   have pos := Machine.Eval.word (base := base) (st.arg got arg)
@@ -62,6 +60,6 @@ theorem incomingItem (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pin
     | @sectionEmpty _ xs nil =>
       rw [select (.slice xs) live got,getElem?_neg xs j.toNat (by simp [nil])] at ran
       cases ran
-      exact ⟨c,rfl,by simp [Action.eval,Elements.fetch,kind,read,pos,C.Objects.Arrays.null,occurrence],st,pins_,.same⟩
+      exact ⟨c,rfl,by simp [Action.eval,Elements.fetch,kind,read,pos,C.Objects.Arrays.null,occurrence],st,pins_,Locals.silent rfl,.same⟩
 
 end Vive.Core.Native.ObjectC.Arrays

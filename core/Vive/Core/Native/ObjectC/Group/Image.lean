@@ -15,8 +15,9 @@ namespace Vive.Core.Native.ObjectC.Group
 open C.Objects.Group (Statement)
 variable {p : Checked} {u : C.TranslationUnit}
 
-abbrev retains (all : List (Member p u)) (f : Member p u) (pc : Nat) (i : Instr) :=
-  flow f.anchors pc i ∧ Partition.retains (f.scope (alignments all)) f.aliases pc i
+abbrev retains (all : List (Member p u)) (f : Member p u) (pc : Nat) (i : Instr)
+    (given : Bool → Option Nat := fun _ => none) :=
+  flow f.anchors pc i given ∧ Partition.retains (f.scope (alignments all)) f.aliases pc i
 
 abbrev freeAt (f : Member p u) (pc : Nat) (i : Option Nat) :=
   Locals.free (guards f.anchors pc) i ∧ (Partition.phase f.aliases pc).all (fun r => i != some r.owner)
@@ -28,7 +29,7 @@ abbrev sibling (f : Member p u) (pc : Nat) (op : Core.Op) := freeAt f pc (Arrays
 abbrev memberStep (ctx : Machine.Scope) (all : List (Member p u)) (f : Member p u) (pc : Nat)
     (row : Partition.Layout) (slot d : Nat) (x : C.Objects.Locals.Member) (domain : IntDomain) (op : Core.Op) (y n : Nat) :=
   (slot = d ∧ Partition.destination f.aliases (guards f.anchors pc) y n row d x domain ∧
-    ∀ ok : Bool, guards f.anchors pc ⊆ guards f.anchors (if ok then y else n)) ∨
+    ∀ ok : Bool, carries f.anchors pc (if ok then y else n) (guards f.anchors pc)) ∨
   (Partition.source ctx row slot d x domain ∧ retains all f pc (.step op y n))
 
 inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr → Statement → Prop where
@@ -41,7 +42,8 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
       (idx : (f.scope (alignments all)).words.arg j = some term)
       (test : Locals.cellEdge count j (C.label n) edge ∨
         edge = none ∧ knownCell (ElementCheck.sites f.proc) pc)
-      (pin : flow f.anchors pc (.step (.borrowCell i x.slot j) y n))
+      (read : Locals.readable (f.scope (alignments all)) (needs f.anchors pc) (some slot))
+      (pin : flow f.anchors pc (.step (.borrowCell i x.slot j) y n) (fun ok => if ok then some i else none))
       (keep : Partition.retains (f.scope (alignments all)) f.aliases pc (.step (.borrowCell i slot j) y n)) :
       Rule root all f pc (.step (.borrowCell i slot j) y n) (.local_ (.cell i x term count t.layout.size (C.label y) edge))
   | numeric (row : Partition.Layout) (slot : Nat) (hit : Partition.phase f.aliases pc = some row)
@@ -54,15 +56,17 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
       (keep : retains all f pc (.step (.cmp fn a b) y n)) :
       Rule root all f pc (.step (.cmp fn a b) y n) (.local_ (.integer x frag))
   | field (part : Partition.Rule (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) op y stmt)
-      (keep : guards f.anchors pc ⊆ guards f.anchors y) : Rule root all f pc (.step op y n) stmt
+      (keep : carries f.anchors pc y (guards f.anchors pc)) : Rule root all f pc (.step op y n) stmt
   | single (plan : ViewC.Group.AccessPlan p root f.proc) (ok : permitted plan (f.scope (alignments all)) pc t y n op)
       (next : retains all f pc (.step op y n)) : Rule root all f pc (.step op y n) (.atom t)
   | fault (status : f.worker.signed) : Rule root all f pc .fault .fault
-  | array (next : retains all f pc (.step op y n)) (another : sibling f pc op)
+  | array (read : Locals.readable (f.scope (alignments all)) (needs f.anchors pc) (Locals.operand op))
+      (next : retains all f pc (.step op y n) (fun ok => (C.Objects.Locals.Block.sequence t).gives ok)) (another : sibling f pc op)
       (ok : Arrays.Rule f.worker.registry (f.scope (alignments all)) op (C.label y) (C.label n) t) :
       Rule root all f pc (.step op y n) (.local_ (.sequence t))
-  | access (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
-      (next : retains all f pc (.step op y n)) : Rule root all f pc (.step op y n) (.local_ b)
+  | access (read : Locals.readable (f.scope (alignments all)) (needs f.anchors pc) (Locals.operand op))
+      (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
+      (next : retains all f pc (.step op y n) (fun ok => b.gives ok)) : Rule root all f pc (.step op y n) (.local_ b)
   | atom (next : retains all f pc i) (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule root all f pc i (.atom b)
   | call {site : C.Objects.Group.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args ws y n) (safe : pass.permits pc) :
       Rule root all f pc (.step (.call g.key.1 [] args ws) y n) (.call site g.worker.signed)
@@ -77,8 +81,9 @@ private structure Frame (root : String) (all : List (Member p u)) (f : Member p 
   callees : WorkerIndex Member.key all
   cells : CellSites f.proc
 
-private def Frame.retention (frame : Frame root all f) (pc : Nat) (i : Instr) : Decidable (retains all f pc i) :=
-  decidable_of_iff (flow f.anchors pc i ∧ Partition.retains frame.scope f.aliases pc i)
+private def Frame.retention (frame : Frame root all f) (pc : Nat) (i : Instr)
+    (given : Bool → Option Nat) : Decidable (retains all f pc i given) :=
+  decidable_of_iff (flow f.anchors pc i given ∧ Partition.retains frame.scope f.aliases pc i)
     (by simp only [frame.exact,retains])
 
 private def memberRule (frame : Frame root all f) (pc y n : Nat) (row : Partition.Layout) (slot : Nat)
@@ -129,9 +134,10 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
     else .error "division could overwrite a borrowed home"
   | .fault,.fault => if ok : f.worker.signed then .ok ⟨.fault ok⟩ else .error "unsigned fault return"
   | .local_ (.sequence t),.step op y n =>
-    if h : retains all f pc (.step op y n) ∧ sibling f pc op then
+    if h : Locals.readable frame.scope (needs f.anchors pc) (Locals.operand op) ∧
+        retains all f pc (.step op y n) (fun ok => (C.Objects.Locals.Block.sequence t).gives ok) ∧ sibling f pc op then
       match Arrays.inspect f.worker.registry frame.scope (C.label y) (C.label n) op t with
-      | some ok => .ok ⟨.array h.1 h.2 (frame.exact ▸ ok.down)⟩
+      | some ok => .ok ⟨.array (frame.exact ▸ h.1) h.2.1 h.2.2 (frame.exact ▸ ok.down)⟩
       | none => .error "different array extent or element"
     else .error "array access could overwrite a borrowed home"
   | .local_ (.integer x frag),.step op y n =>
@@ -142,9 +148,10 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
       let some rule := memberRule frame pc y n row slot hit x op frag | throw "different operation or borrowed member"
       return rule
   | .local_ b,.step op y n =>
-    if next : retains all f pc (.step op y n) then
+    if next : Locals.readable frame.scope (needs f.anchors pc) (Locals.operand op) ∧
+        retains all f pc (.step op y n) (fun ok => b.gives ok) then
       match Locals.inspect frame.scope (C.label y) (C.label n) op b with
-      | some ok => .ok ⟨.access (frame.exact ▸ ok.down) next⟩
+      | some ok => .ok ⟨.access (frame.exact ▸ next.1) (frame.exact ▸ ok.down) next.2⟩
       | none => .error "C aggregate access differs from the source"
     else .error "missing local pointer provenance"
   | .atom b,i =>
@@ -179,14 +186,15 @@ private def cell (frame : Frame root all f) (pc y n : Nat) :
     match typed : frame.scope.kind i with
     | .reference t =>
       if h : Partition.element frame.scope (Partition.phase f.aliases pc) slot x count t ∧
-          frame.scope.words.arg j = some term ∧ flow f.anchors pc (.step (.borrowCell i x.slot j) y n) ∧
+          frame.scope.words.arg j = some term ∧ Locals.readable frame.scope (needs f.anchors pc) (some slot) ∧
+          flow f.anchors pc (.step (.borrowCell i x.slot j) y n) (fun ok => if ok then some i else none) ∧
           Partition.retains frame.scope f.aliases pc (.step (.borrowCell i slot j) y n) ∧
           dst = i ∧ width = t.layout.size ∧ yes = C.label y ∧
           (Locals.cellEdge count j (C.label n) no ∨ no = none ∧ knownCell frame.cells.get.val pc) then
         some ⟨by
-          obtain ⟨elem,idx,pin,keep,rfl,rfl,rfl,test⟩ := h
+          obtain ⟨elem,idx,read,pin,keep,rfl,rfl,rfl,test⟩ := h
           rw [frame.cells.get.property] at test
-          exact .cell (frame.exact ▸ elem) (frame.exact ▸ typed) (frame.exact ▸ idx) test pin (frame.exact ▸ keep)⟩
+          exact .cell (frame.exact ▸ elem) (frame.exact ▸ typed) (frame.exact ▸ idx) test (frame.exact ▸ read) pin (frame.exact ▸ keep)⟩
       else none
     | _ => none
   | _,_ => none
@@ -197,7 +205,7 @@ private def certify (frame : Frame root all f) (pc : Nat) (ins : Instr) (body : 
   | .step op y n => do
     if let some r := cell frame pc y n op body then return r
     if let some r := Partition.check frame.scope f.aliases pc (guards f.anchors pc) y op body then
-      if h : guards f.anchors pc ⊆ guards f.anchors y then return ⟨.field (frame.exact ▸ r.down) h⟩
+      if h : carries f.anchors pc y (guards f.anchors pc) then return ⟨.field (frame.exact ▸ r.down) h⟩
       else throw "missing pointer across a partition"
     ordinary frame pc (.step op y n) body
   | i => ordinary frame pc i body
@@ -264,15 +272,23 @@ structure Image (p : Checked) (root symbol : String) (u : C.TranslationUnit) whe
 def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Result (Image p root symbol u) := do
   let ⟨forms⟩ ← if h : represented p.records then pure (PLift.up h) else throw "invalid record declaration"
   let all ← members p u (root,symbol)
-  let callees := WorkerIndex.prepare Member.key all
-  match callees.lookup (root,symbol) with
-  | none => throw "missing root worker"
-  | some ⟨f,first,key⟩ =>
-    let ctx := ViewC.Group.accessContext p root
-    let valid ← Certification.all (certifyBody ctx all callees (alignments all) rfl) all
-    return ⟨forms,all,f,first,key,valid.down⟩
+  let check (all : List (Member p u)) : Result (Image p root symbol u) := do
+    let callees := WorkerIndex.prepare Member.key all
+    match callees.lookup (root,symbol) with
+    | none => throw "missing root worker"
+    | some ⟨f,first,key⟩ =>
+      let ctx := ViewC.Group.accessContext p root
+      let valid ← Certification.all (certifyBody ctx all callees (alignments all) rfl) all
+      return ⟨forms,all,f,first,key,valid.down⟩
+  let complete := check all
+  if complete.isOk then return ← complete
+  let narrow := all.map fun f => {f with anchors := f.anchors.restrict f.proc}
+  if narrow.all (·.anchors.reads.isNone) then return ← complete
+  check narrow <|> complete
 
 variable (im : Image p root sym u)
+def Image.allPointers := im.all.all fun f => f.anchors.reads.isNone
+
 abbrev Image.proc := im.top.proc
 abbrev Image.worker := im.top.worker
 abbrev Image.context (f : Member p u) := f.scope (alignments im.all)

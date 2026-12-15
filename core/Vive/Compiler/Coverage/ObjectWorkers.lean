@@ -31,15 +31,19 @@ def ObjectProfile.assumptions (mode : ObjectProfile) (borrowed : List Nat) :=
   else slices
 
 private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mode : ObjectProfile) :=
+  let allPointers := c.link.image.allPointers
+  let claim (ns name : String) :=
+    if !allPointers && name == "referent" then "ViveProofs.Renderer.Objects.Group.Current.referent"
+    else ns ++ name
   let methods := if mode == .copy then
       "Vive.Compiler.Rendered.ObjectCopies.inspect" :: copyMethods ["prefixes","defined","faults","returns"]
     else if mode == .motion then
       "Vive.Compiler.Rendered.ObjectProfiles.verifyWorkers" ::
-      ["configured","activations","referent","defined","faults","returns"].map ("ViveProofs.Renderer.Objects.Profile." ++ ·)
+      ["configured","activations","referent","defined","faults","returns"].map (claim "ViveProofs.Renderer.Objects.Profile.")
     else
       "Vive.Compiler.Rendered.ObjectWorkers.verify" ::
       ["definition","activations","referent","execution","location","defined","source_to_c","c_to_source","faults","returns"].map
-        ("ViveProofs.Renderer.Objects." ++ ·)
+        (claim "ViveProofs.Renderer.Objects.")
   let extra := if mode == .motion then
     ["Both speed settings execute the C labels selected by the incoming macro definitions. Cached words match their expressions through the inner loop and its worker calls"]
     else []
@@ -52,7 +56,8 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
        (if full then "" else ", except for discarded word results of division"),
      "A source fault propagates through signed C handlers to a negative worker result with precisely the final source bytes. The emitted destructor chains on these paths terminate without changing the bytes",
      "Window calls preserve the parent allocation and pass the exact subrange. Both implementations of a packed transfer read and write the same bytes, and the reachable invocation justifies any omitted bounds or size check",
-     "At every block the object pointers in the active function resolve to initialized bytes in their own activation, a suspended caller or an immutable input allocation. Selecting a field yields its declared value"]
+     if allPointers then "At every block the object pointers in the active function resolve to initialized bytes in their own activation, a suspended caller or an immutable input allocation. Selecting a field yields its declared value"
+     else "At every block, the verified pointer slots still address their original storage. A discarded pointer can retain an outdated snapshot. Each access requires a valid snapshot"]
   let slices := c.link.image.all.any (fun f => f.proc.code.any (fun ins => ins matches .step (.openSlice ..) ..))
   let sliceProofs := if slices then
     ["ViveProofs.Renderer.Objects.Arrays.linked","Vive.Core.Native.ObjectC.Arrays.backing"] ++

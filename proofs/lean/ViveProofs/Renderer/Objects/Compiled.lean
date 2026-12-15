@@ -55,12 +55,16 @@ theorem activations (c : Certificate p l root u) (init : Initial c base args m) 
     original value in its owner slot. The owning activation can be
     the current one or any of its suspended callers. -/
 theorem referent {i : Nat} (c : Certificate p l root u) (init : Initial c base args m)
+    (stable : c.link.image.allPointers)
     (at_ : C.Objects.Group.state u (l.toModule.symbol root) base fuel (arguments args) m.regions = .go code f stack)
     (ptr : f.slots[i]?.join = some (.loan a)) :
     C.Objects.Machine.slot f.slots (stack.map C.Objects.Group.Saved.slots) a.depth a.slot = some a.backing.datum := by
   obtain ⟨_,pair,_⟩ := activations c init {} fuel
   rw [at_] at pair
-  cases pair with | active cur _ => exact (cur.frozen _ _ ptr).2.2
+  cases pair with
+  | active cur _ =>
+    have full := Option.isNone_iff_eq_none.mp (List.all_eq_true.mp stable _ cur.member)
+    exact cur.referent (by simp [ObjectC.Group.needs,full]) ptr
 
 /-- Each fuel-limited prefix of the emitted worker reaches the exact
     reference continuation in the validated optimized graph. -/

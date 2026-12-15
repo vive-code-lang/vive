@@ -255,12 +255,12 @@ open ObjectC.Locals (Frozen)
 
 /-- Interpret the checked arithmetic on the physical field. On success
     the parent contains the new bytes. On refusal all fields survive. -/
-theorem transfer (st : Match ctx base m s c) (held : Ready ctx (some row) s c) (frozen : Frozen ctx c outer pins)
+theorem transfer (st : Match ctx base m s c) (held : Ready ctx (some row) s c) (frozen : Frozen passed need ctx c outer pins)
     (dest : destination plan pins yes no row d f domain)
     (trace : Reference.History p policy q init pc s) (available : ∀ form : Formula, action = form.source d → Words.Readable s form)
     (step_ : MemberUpdate ctx q pc d d yes no f domain action body) (ran : runOp policy s m action = .ok out) :
     out.mem = m ∧ ∃ vals, Match ctx base m out.slots vals ∧
-      Ready ctx (phase plan (if out.ok then yes else no)) out.slots vals ∧ Frozen ctx vals outer pins ∧
+      Ready ctx (phase plan (if out.ok then yes else no)) out.slots vals ∧ Frozen passed need ctx vals outer pins ∧
       (C.Objects.Locals.Block.integer f body).eval ctx.vars c outer base m.regions =
         some ⟨if out.ok then C.label yes else C.label no,vals,m.regions⟩ := by
   obtain ⟨writing,typed,succ_,fail_,free,root,⟨⟨leaf,off⟩,slot⟩,member_,rfl,rfl,rep⟩ := dest

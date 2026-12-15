@@ -10,12 +10,12 @@ variable {t : ObjectShape} {ctx : Scope} {s : Slots} {c : Cells} {e : Elements}
 
 /-- A successful slice window preserves the input allocation and every selected
     element. A zero count publishes the C runtime's null, empty slice. -/
-theorem incomingWindow {count : Arg} (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pins)
+theorem incomingWindow {count : Arg} (st : Match ctx base m s c) (pins_ : Frozen passed need ctx c outer pins)
     (src : ctx.kind e.source.slot = .external origin t) (kind : e.count = none)
     (width : e.width = t.layout.size) (write : free pins (some dst))
     (dst_ : ctx.kind dst = .section t) (fst : ctx.words.arg i = some x) (snd : ctx.words.arg count = some a)
     (ran : runOp policy s m (.openSlice dst e.source.slot i count) = .ok out) :
-    Follows ctx base m c outer pins (.openSlice dst e.source.slot i count) (.window dst e x a y n) out y n := by
+    Follows passed need ctx base m c outer pins (.openSlice dst e.source.slot i count) (.window dst e x a y n) out y n := by
   obtain ⟨_,live,_⟩ := Result.bind_ok ran
   obtain ⟨_,cell,img⟩ := st.live (Machine.Scope.named src) live
   rw [src] at img
@@ -39,7 +39,7 @@ theorem incomingWindow {count : Arg} (st : Match ctx base m s c) (pins_ : Frozen
           omega
       rw [hit] at ran
       cases ran
-      refine ⟨c,rfl,?_,st,pins_,.same⟩
+      refine ⟨c,rfl,?_,st,pins_,Locals.silent rfl,.same⟩
       rw [window_incoming kind cell i_ n_]
       simp [window,C.Objects.View.opening,missed]
     case some selected =>
@@ -51,9 +51,6 @@ theorem incomingWindow {count : Arg} (st : Match ctx base m s c) (pins_ : Frozen
         simp only [GT.gt,UInt64.lt_iff_toNat_lt,UInt64.toNat_sub_of_le _ _ inside]
         omega
       let child : C.Objects.View := ⟨d.region,if len == 0 then d.start else d.position first e.width,len⟩
-      have sig_ : Frozen ctx (c.set! dst (some (windowValue child))) outer (e.source.slot::pins) := by
-        unfold windowValue; split <;>
-          exact pins_.update (.set trivial) write (fun _ h => .tail _ h) (Locals.silent rfl)
       have form : Machine.Holds ctx.alignments base m (ctx.kind dst)
           (.slice selected.array selected.start selected.stop) (windowValue child) := by
         rw [dst_]
@@ -79,7 +76,7 @@ theorem incomingWindow {count : Arg} (st : Match ctx base m s c) (pins_ : Frozen
         obtain ⟨val,read,packed⟩ := fields (first.toNat+k) (by omega)
         refine ⟨val,(pick k (by omega)).trans read,?_⟩
         simpa [ObjectCodec.address,logical,show child.region = d.region from rfl,at_,Nat.add_mul,Nat.add_assoc] using packed
-      refine ⟨_,rfl,?_,st.updated (Machine.Scope.named dst_) form,sig_,.first⟩
+      refine ⟨_,rfl,?_,st.updated (Machine.Scope.named dst_) form,noLoan pins_ write (by unfold windowValue; split <;> trivial)⟩
       rw [window_incoming kind cell i_ n_]
       simp [window,C.Objects.View.opening,fits,child,C.Objects.Locals.write,st.size,Machine.Scope.named dst_]
 

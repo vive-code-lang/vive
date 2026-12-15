@@ -69,13 +69,13 @@ private theorem outside {count : Nat} (i : UInt64) (bound : count < 2^64) :
   · have w : l.bytes.toUInt64.toNat = l.bytes := Nat.mod_eq_of_lt (by cases l <;> decide)
     rw [ViewC.Packed.distance,n,w]
 
-theorem octets (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pins)
-    (shape : Matches reg ctx e (.scalar .octet))
+theorem octets (st : Match ctx base m s c) (pins_ : Frozen passed need ctx c outer pins)
+    (access : (ctx.kind e.source.slot).points → need e.source.slot) (shape : Matches reg ctx e (.scalar .octet))
     (write : free pins (some dst)) (dst_ : ctx.address dst = some d) (arg : ctx.words.arg idx = some x)
     (ran : runOp policy s m (.octetLoad dst e.source.slot idx l) = .ok out) :
-    Follows ctx base m c outer pins (.octetLoad dst e.source.slot idx l) (.octets d e x l y n) out y n := by
+    Follows passed need ctx base m c outer pins (.octetLoad dst e.source.slot idx l) (.octets d e x l y n) out y n := by
   obtain ⟨v,live,rest⟩ := Result.bind_ok ran
-  obtain ⟨p,cells,source,read,_,image⟩ := resolve st pins_ shape live
+  obtain ⟨p,cells,source,read,_,image⟩ := resolve st pins_ access shape live
   cases source <;> try contradiction
   obtain ⟨i,got,tail⟩ := Result.bind_ok rest
   have pos := Machine.Eval.word (base := base) (st.arg got arg)
@@ -86,7 +86,7 @@ theorem octets (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pins)
   · have h : cells.stop - cells.start < i.toNat + l.bytes := miss
     rw [if_pos h] at tail
     cases tail
-    refine ⟨_,rfl,?_,st,pins_,.same⟩
+    refine ⟨_,rfl,?_,st,pins_,Locals.silent rfl,.same⟩
     simp only [Action.eval,pos,read,bind,Option.some_bind,image.length,short]
     simp [miss]
   have h : ¬cells.stop - cells.start < i.toNat + l.bytes := miss
@@ -96,7 +96,7 @@ theorem octets (st : Match ctx base m s c) (pins_ : Frozen ctx c outer pins)
   cases done
   have value := observed image (Nat.le_of_not_gt miss) run
   have held := pins_.update (Machine.Change.set (v := .number w) trivial) write (fun _ a => a) (Locals.silent rfl)
-  refine ⟨_,rfl,?_,st.assigned dst_ w,held,.first⟩
+  refine ⟨_,rfl,?_,st.assigned dst_ w,held,Locals.silent rfl,.first⟩
   simp only [Action.eval,pos,read,bind,Option.some_bind,image.length,short]
   simp [miss,value,st.put dst_ w]
 

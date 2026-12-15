@@ -30,7 +30,7 @@ private theorem primitive (cur : Current im notes policy base m f init pc s c ls
   rw [label] at read
   let parent : Current im notes policy base out.mem f init (if out.ok then y else n) out.slots vals ls :=
     ⟨cur.member,next,.op cur.history pos ran,kept,
-      cur.frozen.update changes free.1.1 (fun _ h => free.1.2 out.ok (ObjectC.Locals.retained _ h)) (ObjectC.Locals.silent rfl),
+      ObjectC.Group.carry (cur.frozen.update changes free.1.1 (ObjectC.Locals.retained _) (ObjectC.Locals.silent rfl)) (free.1.2 out.ok),
       ObjectC.Partition.carry cur.fields free.2 ran changes⟩
   simp only [Image.context,Member.scope,ObjectC.Machine.scope] at read
   simp only [read,Option.getD_some,C.Objects.Group.update]
@@ -46,7 +46,8 @@ private theorem divided (cur : Current im notes policy base m f init pc s c ls) 
   obtain ⟨out,ran,next⟩ := Locals.active (m:=m) allowed typed cur.typed pos im
   obtain ⟨vs,mem,run,held,mid,first,second⟩ := division (words.get.upper_on_visit cur.history.toRaw) cur.store form ran
   have pins := (cur.frozen.update first left.1 (fun _ h => h) (ObjectC.Locals.silent rfl)).update second right.1
-    (fun _ h => keep.1.2 out.ok (ObjectC.Locals.retained _ h)) (ObjectC.Locals.silent rfl)
+    (ObjectC.Locals.retained _ (op := .divmod q r a b) (ok := out.ok)) (ObjectC.Locals.silent rfl)
+  have pins := ObjectC.Group.carry pins (keep.1.2 out.ok)
   have ready := ObjectC.Partition.carryWith (t:=vs) cur.fields keep.2 ran (by
     intro row whose _
     rw [ObjectC.Partition.kept second (by simpa [whose] using right.2),
@@ -66,7 +67,7 @@ private theorem indexed {b : C.Objects.Locals.Block}
     (read : b.eval (im.context f).vars c (ls.map C.Objects.Group.Saved.slots) base m.regions =
         some ⟨if out.ok then C.label y else C.label n,vals,m.regions⟩)
     (kept : ObjectC.Machine.Match (im.context f) base m out.slots vals)
-    (pass : ObjectC.Locals.Frozen (im.context f) vals (ls.map C.Objects.Group.Saved.slots) (guards f.anchors (if out.ok then y else n)))
+    (pass : ObjectC.Locals.Frozen (provided ls) (needs f.anchors (if out.ok then y else n)) (im.context f) vals (ls.map C.Objects.Group.Saved.slots) (guards f.anchors (if out.ok then y else n)))
     (part : ObjectC.Partition.Ready (im.context f) (ObjectC.Partition.phase f.aliases (if out.ok then y else n)) out.slots vals) :
     ∃ next, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok next ∧ Together im notes policy base next
       (((b.eval f.worker.worker.vars c (ls.map C.Objects.Group.Saved.slots) base m.regions).map
@@ -97,18 +98,18 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
     obtain ⟨next,_,go,entered,act⟩ := call typed edge pos safe known cur st
     refine ⟨next,go,?_⟩
     simpa only [entered,Option.getD_some] using act
-  | cell elem dst idx test pin keep =>
+  | cell elem dst idx test inp pin keep =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) (by exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩) typed cur.typed pos im
     have permitted := test.imp_right fun hit => ElementCheck.selected cur.history.toRaw hit.2 pos ran
-    obtain ⟨vals,mem,read,kept,signal,edit⟩ := ObjectC.Partition.cell permitted cur.store cur.frozen cur.fields elem dst idx ran
+    obtain ⟨vals,mem,read,kept,signal,edit⟩ := ObjectC.Partition.cell permitted cur.store cur.frozen cur.fields inp elem dst idx ran
     have pass := cur.frozen.update edit pin.1 (ObjectC.Locals.retained _) signal
-    exact indexed cur st pos ran mem next read kept (pass.extend (pin.2 out.ok))
+    exact indexed cur st pos ran mem next read kept (ObjectC.Group.advance pass (pin.2 out.ok) signal)
       (ObjectC.Partition.carry cur.fields keep ran edit)
   | test row slot hit read wide site form flow =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) (by exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩) typed cur.typed pos im
     obtain ⟨mem,same,did⟩ := Objects.Member.test cur.store (hit ▸ cur.fields) read wide site form ran
     refine indexed cur st pos ran mem next did (same.symm ▸ cur.store) ?_ (ObjectC.Partition.carry cur.fields flow.2 ran (ObjectC.Machine.Change.same (origin := none)))
-    exact (cur.frozen.extend (ObjectC.Locals.retained _)).extend (flow.1.2 out.ok)
+    exact ObjectC.Group.carry (cur.frozen.extend (ObjectC.Locals.retained _)) (flow.1.2 out.ok)
   | @numeric d _ _ op _ _ _ row slot hit site action =>
     have ordinary : Locals.Ordinary op := by
       cases action with
@@ -120,10 +121,10 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
     rcases site with ⟨rfl,dest,keep⟩ | ⟨src,flow⟩
     · obtain ⟨mem,vals,stored,pending,pins,read⟩ := Objects.Member.transfer cur.store (hit ▸ cur.fields)
         cur.frozen dest cur.history available action ran
-      exact indexed cur st pos ran mem next read stored (pins.extend (keep out.ok)) pending
+      exact indexed cur st pos ran mem next read stored (ObjectC.Group.carry pins (keep out.ok)) pending
     · obtain ⟨mem,vals,stored,edit,read⟩ := Objects.Member.convert cur.store (hit ▸ cur.fields) src cur.history available action ran
       refine indexed cur st pos ran mem next read stored ?_ (ObjectC.Partition.carry cur.fields flow.2 ran edit)
-      apply ObjectC.Locals.Frozen.extend _ (flow.1.2 out.ok)
+      apply ObjectC.Group.carry (keep := flow.1.2 out.ok)
       exact cur.frozen.update edit flow.1.1 (ObjectC.Locals.retained _) (ObjectC.Locals.silent rfl)
   | @field op y stmt n form keep =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) (Locals.editing form) typed cur.typed pos im
@@ -134,20 +135,20 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
     simp only [yes,↓reduceIte] at next hist advance
     rw [mem] at advance
     let state : Current im notes policy base m f init y out.slots vals ls :=
-      ⟨cur.member,next,hist,stored,pins.extend keep,pending⟩
+      ⟨cur.member,next,hist,stored,ObjectC.Group.carry pins keep,pending⟩
     simp only [C.Objects.Group.perform,id_eq] at did
     rw [did]
     exact ⟨_,advance,.active state st⟩
-  | @access op y n b h flow =>
+  | @access op y n b inp h flow =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) (Locals.ordinary h) typed cur.typed pos im
-    obtain ⟨vals,mem,read,kept,signal,edit⟩ := ObjectC.Locals.transfer cur.store cur.frozen h ran
+    obtain ⟨vals,mem,read,kept,signal,edit⟩ := ObjectC.Locals.transfer cur.store cur.frozen h inp ran
     have pass := cur.frozen.update edit flow.1.1 (ObjectC.Locals.retained _) signal
-    exact indexed cur st pos ran mem next read kept (pass.extend (flow.1.2 out.ok))
+    exact indexed cur st pos ran mem next read kept (ObjectC.Group.advance pass (flow.1.2 out.ok) signal)
       (ObjectC.Partition.carry cur.fields flow.2 ran edit)
-  | @array op y n t flow extra h =>
+  | @array op y n t inp flow extra h =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) (Locals.array h) typed cur.typed pos im
-    obtain ⟨vals,mem,read,kept,pass,edit⟩ := ObjectC.Arrays.transfer cur.store cur.frozen h flow.1.1 extra.1 ran
-    refine indexed (b := .sequence t) cur st pos ran mem next read kept (pass.extend (flow.1.2 out.ok))
+    obtain ⟨vals,mem,read,kept,pass,signal,edit⟩ := ObjectC.Arrays.transfer cur.store cur.frozen h inp flow.1.1 extra.1 ran
+    refine indexed (b := .sequence t) cur st pos ran mem next read kept (ObjectC.Group.advance pass (flow.1.2 out.ok) signal)
       (ObjectC.Partition.carryWith cur.fields flow.2 ran ?_)
     intro row whose same
     exact edit row.owner same.2 (by simpa [whose] using extra.2)
@@ -160,7 +161,7 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
     | jump loc =>
       rw [Objects.jump h]
       let parent : Current im notes policy base m f init loc s c ls :=
-        ⟨cur.member,cur.typed.jump typed (dispatch im) pos,.jump cur.history pos,cur.store,cur.frozen.extend free.1,
+        ⟨cur.member,cur.typed.jump typed (dispatch im) pos,.jump cur.history pos,cur.store,ObjectC.Group.carry cur.frozen free.1,
           by rw [show ObjectC.Partition.phase f.aliases loc = _ from free.2]; exact cur.fields⟩
       refine ⟨_,?_,.active parent st⟩
       simp [Machine.advance,pos,pure,Except.pure]
