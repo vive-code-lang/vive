@@ -13,32 +13,15 @@ deriving instance DecidableEq for HostView.Operation, Memory.Program, IR.BankOp
 deriving instance DecidableEq for AtomicLibrary.Op, Interface.Settlement.Action, ProtocolLibrary.Op, Vive.Std.ProtocolOp
 deriving instance DecidableEq for ObjectOp
 deriving instance DecidableEq for CallRange, WindowSeries, WindowBorrow
-/-- Each constructor packs a tuple of its own fields. The inverse is
-    checked once per constructor, independently of all other cases. -/
-private structure Schema where
-  Fields : Type
-  make : Fields → Op
-  equal : DecidableEq Fields
 
-private def schema {α : Type} [DecidableEq α] (f : α → Op) : Schema := ⟨α,f,inferInstance⟩
-
-private abbrev Key {Tag : Type} (ofTag : Tag → Schema) := (tag : Tag) × (ofTag tag).Fields
-
-private def build {Tag : Type} {s : Tag → Schema} (k : Key s) : Op := (s k.1).make k.2
-
-private def keyEq {Tag : Type} [DecidableEq Tag] {s : Tag → Schema} : DecidableEq (Key s)
-  | ⟨a,x⟩,⟨b,y⟩ =>
-    if h : a = b then by
-      subst b
-      letI := (s a).equal
-      exact decidable_of_iff (x = y) (by simp)
-    else isFalse (fun eq => h (congrArg Sigma.fst eq))
-
-private def fromKey {Tag : Type} [DecidableEq Tag] {s : Tag → Schema}
-    (encode : (op : Op) → {k : Key s // build k = op}) : DecidableEq Op :=
-  fun x y => @decidable_of_iff _ ((encode x).val = (encode y).val)
-    ⟨fun h => (encode x).property.symm.trans ((congrArg build h).trans (encode y).property),
-      fun h => congrArg (fun op => (encode op).val) h⟩ (keyEq _ _)
+/-- A constructor comparison covers its left input. Returning no decision
+    for the right therefore establishes that the operations differ. -/
+@[inline] private def compareCase {left : Op} (right : Op)
+    (read : (v : Op) → Option (Decidable (left = v)))
+    (covered : (read left).isSome) : Decidable (left = right) :=
+  match seen : read right with
+  | some equality => equality
+  | none => isFalse (by intro h; subst right; rw [seen] at covered; contradiction)
 
 local syntax "derive_operation_eq" : command
 
@@ -47,32 +30,21 @@ open scoped Operation in
 set_option compiler.extract_closed false in
 macro_rules
 | `(derive_operation_eq) => do
-  let mut tags := #[]
-  let mut decoders := #[]
-  let mut values := #[]
-  let mut tuples := #[]
+  let rhs := mkIdent `rhs
+  let mut ops := #[]
+  let mut decisions := #[]
   for (name,arity) in operation_cases% do
     let id := mkIdent (.mkSimple name)
-    let fields := (Array.range arity).map fun i => mkIdent (.mkSimple s!"a{i}")
-    let tuple ← match fields.toList.reverse with
-      | [] => `(())
-      | last :: rest => rest.foldlM (fun acc x => `(($x:ident,$acc:term))) (← `($last:ident))
-    let cons ← `(.$id:ident $fields:ident*)
-    let decode ← if fields.isEmpty then `(fun (_ : Unit) => $cons) else `(fun | $tuple => $cons)
-    tags := tags.push id
-    decoders := decoders.push decode
-    values := values.push cons
-    tuples := tuples.push tuple
-  let tag := mkIdent `OpTag
-  `(
-    private inductive $tag:ident where
-      $[| $tags:ident]*
-      deriving DecidableEq
-    private def ofTag (c : $tag) : Schema :=
-      match c with $[| .$tags:ident => schema $decoders:term]*
-    private def encode (x : Op) : {k : Key ofTag // build k = x} :=
-      match x with $[| $values:term => ⟨⟨.$tags:ident, $tuples:term⟩, rfl⟩]*
-    instance : DecidableEq Op := fromKey encode)
+    let op ← `(.$id:ident ..)
+    -- For a matching constructor, injectivity reduces the decision to its fields.
+    let injection := mkIdent <| ((``Operation).str name).str "injEq"
+    let check ← if arity == 0 then `(isTrue rfl)
+      else `(decidable_of_iff _ (iff_of_eq ($injection:ident ..)).symm)
+    ops := ops.push op
+    decisions := decisions.push (← `(compareCase $rhs:ident
+      (fun | $op:term => some $check:term | _ => none) rfl))
+  `(instance : DecidableEq Op := fun left $rhs:ident =>
+      match left with $[| $ops:term => $decisions:term]*)
 
 derive_operation_eq
 

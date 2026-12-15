@@ -9,6 +9,9 @@ import Vive.Core.Run
 
 open Vive.Core
 
+-- Closed operand comparisons must also reduce in the kernel.
+example : (Operation.set 0 (.reg 3) : Op) ≠ .set 0 (.lit 3) := by decide
+
 @[noinline] private def elisions (graph : Checked) (name : String) : Result (List Bool) := do
   let compiled ← Optimizer.run graph name
   let some worker := compiled.procedures.find? (·.proc.decl.name == name) | throw name
