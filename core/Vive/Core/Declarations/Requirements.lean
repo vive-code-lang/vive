@@ -395,16 +395,15 @@ private def methodCalls (v : RequirementView) (graph : CallGraph)
   let requests := fun (review : Bool) (n : String) =>
     let table := if review then checked.get else live
     (table[n]?).elim [] Thunk.get
-  let via := fun (review : Bool) (a : ProcInstance) =>
-    if method a.name then [(a,none)] else
-    (requests review a.name).map fun (site,j) => (site.subst (v.procedures[a.name]!.params.zip a.types),j)
-  -- A call can reach a selection without lending an input. Carry the
-  -- selection and each mandatory private read through the same helper.
-  let inherited := fun n => (written n).flatMap fun (target,ts) => via true ⟨target,ts⟩
-  let applications := fun (xs : List StorageInputs.Selection) => xs.filterMap fun (a,i) =>
-    if i.isNone then some a else none
-  let inputs := fun n =>
-    (inherited n).foldl (fun out (site,j) => j.elim out fun i => out.require site (.ownerRead none i)) (base.inputs n)
+  let via := fun (a site : ProcInstance) => site.subst (((v.procedures[a.name]?).elim [] Proc.params).zip a.types)
+  let applications := fun review (a : ProcInstance) =>
+    if method a.name then [a] else (requests review a.name).filterMap fun (site,j) =>
+      if j.isNone then some (via a site) else none
+  -- A call can select a worker without lending an input.
+  let inputs := fun n => (written n).foldl (init := base.inputs n) fun out (target,ts) =>
+    if method target then out else
+    (requests true target).foldl (init := out) fun out (site,j) =>
+      j.elim out fun i => out.require (via ⟨target,ts⟩ site) (.ownerRead none i)
   let domain := deferredIndex fun _ => v.procedures.map fun n _ => deferredIndex fun _ =>
     let active := Std.HashSet.ofList (requests false n)
     Std.HashSet.ofList ((requests true n).filter (!active.contains ·))
@@ -430,9 +429,9 @@ private def methodCalls (v : RequirementView) (graph : CallGraph)
       if blocked.contains (app,j) then some (checkedBy.get.getD (n,app,j) []) else none⟩
   {base with
     inputs := inputs
-    calls := applications ∘ inherited
+    calls := fun n => (written n).flatMap fun (target,ts) => applications true ⟨target,ts⟩
     review := review
-    permissions := permissions v (applications ∘ via false) project}
+    permissions := permissions v (applications false) project}
 
 /-- Follow checked calls up to the next method, including generated slice
     workers under their source names. Choices own their nested calls. -/
