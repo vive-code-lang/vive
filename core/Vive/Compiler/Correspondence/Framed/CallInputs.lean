@@ -226,8 +226,12 @@ def holdBefore (e : Expr) (src : String × Bool) (rhs : Expr) : Read Surface.Fra
   holdBeforeWith ((← read).indexEffects (← get) false) e src rhs
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
-    (shifted := false) : Read (String × String) := do
-  let first := fun value => do holdBefore a.term (← inputSlot value (mayWrite b.term)) b.term
+    (shifted := false) (ready : Option String := none) : Read (String × String) := do
+  let first := fun value => do
+    let slot ← match ready with
+      | some x => pure (x,false)
+      | none => inputSlot value (mayWrite b.term)
+    holdBefore a.term slot b.term
   if shifted then
     let held ← first (a.number a dst)
     let count ← b.numberInput

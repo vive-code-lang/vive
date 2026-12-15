@@ -151,6 +151,10 @@ pub fn caller(x:Label<f32>) -> result:word
         result = subprocess.check_output([VIVE, "run", self.source, "caller", "true"])
         assert json.loads(result) == {"status": "ok", "result": 0}
 
+    def test_long_framed_infix(self):
+        self.source.write_text("pub fn caller(x:word):word => x" + " +% 1" * 6144 + "\n")
+        self.check_framed()
+
     def test_static_infix_sequence(self):
         terms = "u8(4)" + " -% 1" * 131073
         self.source.write_text(f"""pub fn caller() -> result:u8

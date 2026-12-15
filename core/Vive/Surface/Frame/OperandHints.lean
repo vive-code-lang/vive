@@ -701,6 +701,29 @@ def OperandContext.peerType? (e other : Expr)
     return (some ty).filter h.shapes.fixedInteger
   return none
 
+/-- A trailing integer atom preserves contextual width when it
+    introduces neither signedness nor a restriction on float precision. -/
+private def sameWidth (lhs rhs : Expr) :=
+  integerAtom rhs && ((decimalAtom? rhs).isSome || !contextualFloat lhs) &&
+    (!negativeAtom rhs || match lhs with
+      | .binary op _ last => negativeAtom last && commonArithmetic op.text
+      | _ => false)
+
+private def widthSource : Expr → Expr
+  | e@(.binary op a@(.binary ..) b) =>
+    if sameWidth a b && (IntegerOp.parse? op.text).isSome then widthSource a else e
+  | e => e
+
+/-- A shift's count has its own width. Carry a width through a
+    literal suffix only while the prefix keeps the same domain. -/
+@[inline] def OperandContext.infixReceiver (width : Option Expr) (op : Token) (lhs rhs : Expr)
+    (left right : m String) (target : m (Option String)) : m (Option String × Option Expr) := do
+  let source := match width with | some e => e | none => widthSource lhs
+  let (other,peer) := if (IntegerOp.shift? op.text).isSome then (lhs,left) else (rhs,right)
+  let ty ← h.peerType? source other left peer target
+  let keep := match lhs with | .binary _ a b => sameWidth a b | _ => false
+  return (ty,if keep then some source else none)
+
 private def OperandContext.integerContext?
     (a b : Expr) (x y : String) (target : Option String := none) : m (Option String) := do
   for (e, other, ty, peer) in [(a,b,x,y), (b,a,y,x)] do

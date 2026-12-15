@@ -510,22 +510,75 @@ private def selectNumber (token : Token) (a b : Input) (expected dst : Option St
       pick x y out
   builtin token.toSite target (← inputValues args) dst
 
+/-- A framed arithmetic stage keeps the readers built from its written
+    operands. The preceding stages form its left operand. -/
+private structure InfixOp where
+  op : Token
+  left : Input
+  right : Input
+
+private def InfixOp.hint (s : InfixOp) (prev : List InfixOp) : Read String := do
+  let stages := (s :: prev).reverse
+  let first := stages.head?.getD s
+  stages.foldlM (fun ty k =>
+    binaryType k.op k.left.term k.right.term (pure ty) (k.right.typeHint true)) (← first.left.typeHint true)
+
+private def InfixOp.isXor (s : InfixOp) (dst : Option String) (peer : Option Input := none) : Read Bool := do
+  if s.op.text != "^" then return false
+  let shapes := (← read).source.environment.shapes
+  shapes.booleanXor (← dst.mapM typeOf).join Input.term Input.numberType s.left s.right peer
+
+private def InfixOp.issue (s : InfixOp) (target : Surface.Frame.InfixReceiver) (ready : Option String) : Read String := do
+  match target with
+  | .number dst expected =>
+    let (x,y) ← s.left.pair s.right dst false (Surface.IntegerOp.shift? s.op.text).isSome ready
+    calculate s.op x y dst expected
+  | .xor out =>
+    let source ← match ready with
+      | some x => pure (x,false)
+      | none => inputSlot (s.left.pass "bool" (some "bool"))
+    let held ← holdBefore s.left.term source s.right.term
+    let right ← s.right.pass "bool" (some "bool")
+    consumes [held]
+    effect s.op.toSite "bool-xor" [out,held.saved,right]
+    return out
+
+/-- Allocate contextual receivers outside-in. Complete each prefix and
+    account for its read before issuing the next arithmetic operation. -/
+private def InfixOp.receive (s : InfixOp) (prev : List InfixOp) (expected dst : Option String) : Read String := do
+  if ← s.isXor dst then
+    receiveNumber s.op.toSite "bool" dst expected fun out =>
+      discard <| descend false s prev none (.xor out) []
+  else descend (Surface.Frame.contextualHead s.left.term) s prev none (.number dst expected) []
+where
+  descend (contextual : Bool) (s : InfixOp) (prev : List InfixOp) (width : Option Expr)
+      (target : Surface.Frame.InfixReceiver) (later : List (InfixOp × Surface.Frame.InfixReceiver)) : Read String := do
+    let complete := do
+      later.foldlM (fun x (k,receiver) => k.issue receiver (some x)) (← s.issue target none)
+    let child :: tail := prev | complete
+    let later := (s,target) :: later
+    match target with
+    | .xor _ =>
+      if child.op.text != "^" then complete
+      else descend false child tail none (.xor (← temporary "bool")) later
+    | .number dst _ =>
+      if ← child.isXor none (if s.op.text == "^" then some s.right else none) then return ← complete
+      unless contextual do return ← descend false child tail none (.number none none) later
+      let (ty,width) ← (operandContext (← read) (← get)).infixReceiver width s.op s.left.term s.right.term
+        s.left.numberType s.right.numberType (Option.join <$> dst.mapM typeOf)
+      descend true child tail width (.number (← ty.mapM (temporary ·)) none) later
+
+private def numberTerm (op : Token) (a b : Expr) (x y : Term × List InfixOp) : Term × List InfixOp :=
+  let stage : InfixOp := ⟨op,x.1.toInput,y.1.toInput⟩
+  let value := contextualScalar (.binary op a b) (stage.receive x.2)
+  ({value with hint? := some fun _ => stage.hint x.2},stage :: x.2)
+
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
   else if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp ((comparisonInput lhs).pair (comparisonInput rhs) none true)
   else if Surface.Frame.extremum t.text then contextualScalar e (selectNumber t lhs.toInput rhs.toInput)
-  else
-    contextualScalar e fun expected dst => do
-      if t.text == "^" then
-        let shapes := (← read).source.environment.shapes
-        if ← shapes.booleanXor (← dst.mapM typeOf).join Input.term Input.numberType lhs.toInput rhs.toInput then
-          return ← receiveNumber t.toSite "bool" dst expected fun out => do
-            let a ← holdBefore lhs.term (← inputSlot (lhs.toInput.pass "bool" (some "bool"))) rhs.term
-            let b ← rhs.toInput.pass "bool" (some "bool")
-            consumes [a]
-            effect t.toSite "bool-xor" [out, a.saved, b]
-      calculateTerms t lhs rhs dst expected
+  else contextualScalar e fun expected dst => calculateTerms t lhs rhs dst expected
 
 private def readOrdered (site : Site) (e : Expr) (args : List Term) (index : Input)
     (dst : Option String) : Read String := do
@@ -595,6 +648,9 @@ private def fold (e : Expr) : Term :=
   | .unary t arg => markedTerm t arg (fold arg)
   | .binary t lhs rhs =>
     if t.text == ":" then {fold rhs with term := e}
+    else if (Surface.IntegerOp.parse? t.text).isSome then
+      (Expr.foldInfix (m := Id) (fun op => (Surface.IntegerOp.parse? op).isSome)
+        t lhs rhs (fun arg _ => (fold arg,[])) numberTerm).1
     else
       let a := fold lhs
       let b := fold rhs
@@ -758,6 +814,7 @@ private theorem written (e : Expr) : (Forwarded.fold reader hint e).term = e := 
     first | unfold binary | unfold invokeTerm
     dsimp only
     repeat' first | rfl | rw [(extendPath_inputs _).1] | split
+  all_goals simp_all only [Expr.foldInfix,↓reduceIte]; rfl
 
 theorem term_written (e : Expr) : (term e).term = e := written e
 

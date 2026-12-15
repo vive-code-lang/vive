@@ -379,6 +379,10 @@ def contextualFloat : Expr → Bool
 decreasing_by
   all_goals first | decreasing_tactic | have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
+inductive InfixReceiver where
+  | number (dest expected : Option String)
+  | xor (out : String)
+
 private def untyped : Expr → Bool
   | .boolean .. => true
   | e => contextualInteger e

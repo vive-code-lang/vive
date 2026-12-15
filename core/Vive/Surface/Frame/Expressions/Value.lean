@@ -139,27 +139,10 @@ private def Evaluator.selectNumber (eval : Evaluator) (t : Token) (a b : Expr)
   emit t.toSite ["select.lt",r,x,y,yes,no]
   return r
 
-/-- A trailing integer atom preserves contextual width when it
-    introduces neither signedness nor a restriction on float precision. -/
-private def sameWidth (lhs rhs : Expr) :=
-  integerAtom rhs && ((decimalAtom? rhs).isSome || !contextualFloat lhs) &&
-    (!negativeAtom rhs || match lhs with
-      | .binary op _ last => negativeAtom last && commonArithmetic op.text
-      | _ => false)
-
-private def widthSource : Expr → Expr
-  | e@(.binary op a@(.binary ..) b) =>
-    if sameWidth a b && (IntegerOp.parse? op.text).isSome then widthSource a else e
-  | e => e
-
 private def booleanXor (op : Token) (lhs rhs : Expr) (dest : Option String)
     (numericPeer : Option Expr := none) : Compile Bool := do
   if op.text != "^" then return false
   (← get).shapes.booleanXor (← dest.mapM placeType).join id numberType lhs rhs numericPeer
-
-private inductive Receiver
-  | number (dest expected : Option String)
-  | xor (out : String)
 
 private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
     (dest expected : Option String) : Compile String := do
@@ -169,7 +152,7 @@ private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
       discard <| walk false none [] op lhs rhs (.xor out)
   else walk (contextualHead lhs) none [] op lhs rhs (.number dest expected)
 where
-  step (op : Token) (lhs rhs : Expr) (target : Receiver) (left : Option String) : Compile String := do
+  step (op : Token) (lhs rhs : Expr) (target : InfixReceiver) (left : Option String) : Compile String := do
     match target with
     | .xor out =>
       let input := fun e => eval.input e (some "bool") (some "bool")
@@ -191,7 +174,7 @@ where
   -- Select the left operand's width before descending. A completed
   -- arithmetic result occupies its own slot before the right operand runs.
   walk (contextual : Bool) (width : Option Expr) (rest : List (String → Compile String)) (op : Token) (lhs rhs : Expr)
-      (target : Receiver) : Compile String :=
+      (target : InfixReceiver) : Compile String :=
     let start := do rest.foldlM (fun x advance => advance x) (← step op lhs rhs target none)
     match lhs with
     | .binary child a b =>
@@ -205,11 +188,9 @@ where
         if (IntegerOp.parse? child.text).isNone || (← booleanXor child a b none peer) then start
         else if !contextual then walk false none (next::rest) child a b (.number none none)
         else
-          let other := if (IntegerOp.shift? op.text).isSome then lhs else rhs
-          let source := match width with | some e => e | none => widthSource lhs
-          let receiver ← (← operandPeer? lhs other (numberType other) dest source).mapM freshSlot
-          let width := if sameWidth a b then some source else none
-          walk true width (next::rest) child a b (.number receiver none)
+          let (ty,width) ← (operandContext (← get)).infixReceiver width op lhs rhs
+            (numberType lhs) (numberType rhs) (Option.join <$> dest.mapM placeType)
+          walk true width (next::rest) child a b (.number (← ty.mapM freshSlot) none)
     | _ => start
 
 private def Evaluator.directChoice (eval : Evaluator) (test yes no : Expr) (out : String) : Compile Bool := do
