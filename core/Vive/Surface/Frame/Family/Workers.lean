@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Logical.Parameters
 import Vive.Source.Rows.Indented
 import Vive.Surface.IntegerOp
 import Vive.Surface.Frame.Family.Cells
+import Vive.Surface.Frame.SourcePositions
 
 /-! Find written worker roles before expanding syntax inputs or static rows. -/
 namespace Vive.Surface.Frame
@@ -164,6 +165,7 @@ def collect (candidate : String → Bool) (inputs body : Array String)
     (rows : Array (Array Token)) : WorkerSites := Id.run do
   let inputs := Std.HashSet.ofArray inputs
   let mut sites := #[]
+  let mut line : (text : String) × SourcePositions text := ⟨"",none⟩
   let mut stack : List (Nat × Head) := []
   let rows := rows.filter (·.size > 1)
   for j in [:rows.size] do
@@ -188,7 +190,9 @@ def collect (candidate : String → Bool) (inputs body : Array String)
         if w.roles.contains name then
           if indent == first.column && w.types.contains i then continue
           let annotations := if indent == first.column then [] else typed
-          let remaining := (body[t.line-1]!.toSubstring.drop (t.column-1)).bsize
+          let text := body[t.line-1]!
+          if text != line.1 then line := ⟨text,SourcePositions.build text⟩
+          let remaining := (line.2.suffix (t.column-1)).bsize
           while sites.size < t.line do sites := sites.push []
           sites := sites.modify (t.line-1) fun xs => (⟨remaining,w.conditions,annotations⟩ : WorkerSite) :: xs
   return sites
