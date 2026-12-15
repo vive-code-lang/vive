@@ -46,24 +46,9 @@ theorem Numeral.integer (h : Numeral s n) (lo : ¬s.startsWith "0X") : Integer s
 private theorem integer_lower (h : Integer raw n) : ¬raw.startsWith "0X" := by
   intro cap
   obtain ⟨tail,eq⟩ := (Text.startsWith_iff ..).mp cap
-  change raw.toList = '0' :: 'X' :: tail at eq
-  have num := (Grammar.Lexer.numeral_iff raw).mpr ⟨n,h⟩
-  generalize raw.toList = xs at num eq
-  cases num with
-  | prefixed p _ => cases p <;> simp [Grammar.Lexer.marker] at eq
-  | decimal ds =>
-    subst xs
-    cases ds.2 with
-    | digit d _ => exact (by decide : ¬Grammar.Lexer.Digit none 'X') d
-
-private theorem integer_first (h : Integer raw n) : raw.front.isDigit := by
-  have num := (Grammar.Lexer.numeral_iff raw).mpr ⟨n,h⟩
-  cases eq : raw.toList with
-  | nil => rw [eq] at num; cases num; contradiction
-  | cons c cs =>
-    have head : raw.front = c := (eq ▸ Suffix.start raw).char
-    rw [eq] at num
-    simpa [head,Grammar.Lexer.Digit,Char.isDigit] using num.first
+  have hit : 'X' ∈ raw.toList := by rw [eq]; simp
+  have valid := (Grammar.Lexer.numeral_iff raw).mpr ⟨n,h⟩
+  exact valid.excludes 'X' (by decide) hit
 
 open Vive.Core (readWord? wordLiteral? hexPrefix)
 open Vive.Source (tableWord?)
@@ -102,5 +87,5 @@ theorem tableWord_iff : tableWord? s = .ok (some w) ↔ TableNumeral s w.toNat :
   simp only [if_neg (mt cap.mp upper),Integer.value_iff]
   refine ⟨fun p => .inr p.2,fun d => ?_⟩
   have h := d.elim (fun old => old.integer upper) id
-  exact ⟨integer_first h,h⟩
+  exact ⟨Grammar.Lexer.integer_first h,h⟩
 end ViveProofs.CoreSyntax.Physical

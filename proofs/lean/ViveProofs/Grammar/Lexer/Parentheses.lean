@@ -54,21 +54,10 @@ def countPlain (depth : Option Nat) (c : Char) :=
 
 private def bracket (c : Char) := c = '(' ∨ c = ')'
 
-private theorem digit (h : Digit pre c) (p : bracket m) : m ≠ c := by
-  rintro rfl
-  rcases p with rfl|rfl <;> rcases pre with _|(_|_) <;> contradiction
+private theorem numeral (h : Numeral cs) (p : bracket m) : m ∉ cs := by
+  rcases p with rfl|rfl <;> exact h.excludes _ (by decide)
 
-private theorem digits (h : Digits pre cs) (p : bracket m) : m ∉ cs := by
-  have tail {xs} (t : DigitTail pre xs) : m ∉ xs := by
-    induction t with
-    | nil => simp
-    | digit d _ ih => simp [digit d p,ih]
-    | separated d _ ih =>
-      have : m ≠ '_' := by rcases p with rfl|rfl <;> decide
-      simp [digit d p,ih,this]
-  cases cs with
-  | nil => simp
-  | cons c cs => simp [digit h.1 p,tail h.2]
+private theorem digits (h : Digits none cs) (p : bracket m) : m ∉ cs := numeral (.decimal h) p
 
 private theorem exponent (e : Exponent cs) (p : bracket m) : m ∉ cs := by
   obtain ⟨c,ds,rfl,kind,n⟩ := e
@@ -81,12 +70,7 @@ private theorem exponent (e : Exponent cs) (p : bracket m) : m ∉ cs := by
 
 private theorem numeric (tag : Numeric xs) (p : bracket m) : m ∉ xs := by
   cases tag with
-  | integer n =>
-    cases n with
-    | decimal d => exact digits d p
-    | prefixed pre d =>
-      have : m ≠ '0' ∧ m ≠ marker pre := by rcases p with rfl|rfl <;> cases pre <;> decide
-      simp [this.1,this.2,digits d p]
+  | integer n => exact numeral n p
   | float f =>
     obtain ⟨ds,tail,eq,d,body⟩ := f
     change xs = ds ++ tail at eq

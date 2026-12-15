@@ -24,25 +24,11 @@ private theorem digit_char (d : Digit pre c) : WordChar c := by
   · exact .inl (.inl ⟨upper.1, Nat.le_trans upper.2 (by decide)⟩)
   · exact .inl (.inr (.inl ⟨lower.1, Nat.le_trans lower.2 (by decide)⟩))
 
-private theorem tail_chars (tail : DigitTail pre xs) : Run WordChar xs := by
-  induction tail with
-  | nil => simp [Run]
-  | digit d _ ih => exact List.forall_mem_cons.mpr ⟨digit_char d, ih⟩
-  | separated d _ ih => exact List.forall_mem_cons.mpr ⟨by decide,List.forall_mem_cons.mpr ⟨digit_char d,ih⟩⟩
-
-private theorem digit_chars (d : Digits pre xs) : xs ≠ [] ∧ Run WordChar xs := by
-  cases xs with
-  | nil => contradiction
-  | cons _ _ => exact ⟨by simp,List.forall_mem_cons.mpr ⟨digit_char d.1,tail_chars d.2⟩⟩
-
 theorem numeral_bare {text : String} (h : Numeral text.toList) : BareWord text := by
-  unfold BareWord
-  generalize text.toList = xs at *
-  cases h with
-  | decimal d => exact digit_chars d
-  | prefixed p d =>
-    have valid : WordChar (marker p) := by cases p <;> decide
-    exact ⟨by simp,List.forall_mem_cons.mpr ⟨by decide,List.forall_mem_cons.mpr ⟨valid,(digit_chars d).2⟩⟩⟩
+  refine ⟨?_,h.each digit_char (by decide) (by intro p; cases p <;> decide)⟩
+  intro empty
+  rw [empty] at h
+  cases h; contradiction
 
 theorem name_bare (name : Lexical.Name text hyphen) : BareWord text := by
   rcases text with ⟨_ | ⟨c,cs⟩⟩

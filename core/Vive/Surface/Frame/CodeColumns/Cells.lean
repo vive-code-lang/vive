@@ -20,6 +20,8 @@ def floatingBits? (p : IEEE.Precision) (raw : String) :=
 /-- Resolve a tagged cell in the importing file's scope. The empty mask
     retains its family until this point so even an empty column checks visibility. -/
 def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
+  if raw.front.isDigit then
+    if let some value := number.value? raw then return value
   if let some key := CodeLabel.joined? raw then
     let some group := codes.group? key.family | throw s!"unknown code '{raw}'"
     return ← group.value key.family key.member (key.read == .mask)
@@ -27,7 +29,7 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
     let family := Source.labelPath (raw.dropRight 4)
     unless (codes.group? family).isSome do throw s!"unknown code family '{family}'"
     return 0
-  match integerConstant? raw with
+  match integerMember? raw with
   | some (.ofNat n) => return n
   | some (.negSucc _) => throw s!"'{raw}' is negative in an unsigned column"
   | none => throw s!"expected a code, integer literal or integer-valued scalar member, got '{raw}'"

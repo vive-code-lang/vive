@@ -4,7 +4,8 @@ import ViveProofs.Codes.Header
 import ViveProofs.Grammar.ByteCells
 import ViveProofs.CoreSyntax.Physical.Tables.Scalar
 import ViveProofs.Text.Hex.Literal
-import ViveProofs.Grammar.Integer
+import ViveProofs.Grammar.Lexer.Decoding
+import ViveProofs.Text.Suffix
 
 namespace ViveProofs.CodeColumns
 open Vive.Surface (decimalBits?)
@@ -26,9 +27,27 @@ def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
 private theorem lookup_eq : Codes.lookup codes family member =
     (codes.group? family).bind (·.byName[member]?) := rfl
 
+open Grammar.Lexer in
+private theorem numeric (read : Vive.Surface.number.value? raw = some n) :
+    CodeLabel.joined? raw = none ∧ raw.endsWith "::[]" = false := by
+  have valid := (numeral_iff raw).mpr ⟨n,(Grammar.Lexical.Integer.value_iff ..).mp read⟩
+  have clean := valid.excludes ':' (by decide)
+  have no : raw.contains ':' = false := Bool.eq_false_iff.mpr (fun h => clean ((Text.contains_iff ..).mp h))
+  refine ⟨by unfold CodeLabel.joined? Codes.parts?; rw [no]; rfl,Bool.eq_false_iff.mpr ?_⟩
+  rintro h
+  obtain ⟨_,split⟩ := (Text.endsWith_iff ..).mp h
+  exact clean (split ▸ List.mem_append_right _ (by decide))
+
 private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes raw n := by
   unfold resolveNumber Value
   simp only [← ViveProofs.Codes.constant_iff]
+  cases lit : Vive.Surface.number.value? raw
+  case some v =>
+    have first := Grammar.Lexer.integer_first ((Grammar.Lexical.Integer.value_iff ..).mp lit)
+    obtain ⟨no,empty⟩ := numeric lit
+    simp [integerConstant?,lit,no,empty,first,pure,Except.pure] <;> omega
+  have same : integerMember? raw = integerConstant? raw := by simp [integerConstant?,lit]
+  simp only [same,ite_self,pure_bind]
   cases CodeLabel.joined? raw with
   | some key =>
     simp only [lookup_eq]

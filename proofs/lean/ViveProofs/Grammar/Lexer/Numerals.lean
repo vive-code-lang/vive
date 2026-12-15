@@ -24,23 +24,38 @@ inductive Numeral : List Char → Prop
 
 private theorem no_sep (pre : Option RadixPrefix) : ¬Digit pre '_' := by rcases pre with _ | (_ | _) <;> decide
 
-private theorem DigitTail.plain (h : DigitTail pre cs) : Run Plain cs := by
-  induction h with
-  | nil => simp [Run]
-  | digit d _ ih => exact List.forall_mem_cons.mpr ⟨d.plain, ih⟩
-  | separated d _ ih => exact List.forall_mem_cons.mpr ⟨by decide, List.forall_mem_cons.mpr ⟨d.plain, ih⟩⟩
-
-private theorem Digits.plain (h : Digits pre cs) : Run Plain cs := by
+theorem Digits.each (h : Digits pre cs) (one : ∀ {c}, Digit pre c → f c) (sep : f '_') :
+    Run f cs := by
+  have tail {xs} (t : DigitTail pre xs) : Run f xs := by
+    induction t with
+    | nil => simp [Run]
+    | digit d _ ih => exact List.forall_mem_cons.mpr ⟨one d,ih⟩
+    | separated d _ ih => exact List.forall_mem_cons.mpr ⟨sep,List.forall_mem_cons.mpr ⟨one d,ih⟩⟩
   cases cs with
   | nil => contradiction
-  | cons c cs => exact List.forall_mem_cons.mpr ⟨h.1.plain, h.2.plain⟩
+  | cons _ _ => exact List.forall_mem_cons.mpr ⟨one h.1,tail h.2⟩
 
-theorem Numeral.plain (h : Numeral cs) : Run Plain cs := by
+theorem Numeral.each (h : Numeral cs) (one : ∀ {pre c}, Digit pre c → f c)
+    (sep : f '_') (mark : ∀ p, f (marker p)) : Run f cs := by
   cases h with
-  | decimal ds => exact ds.plain
+  | decimal ds => exact ds.each one sep
   | prefixed p ds =>
-    have valid : Plain (marker p) := by cases p <;> decide
-    exact List.forall_mem_cons.mpr ⟨by decide, List.forall_mem_cons.mpr ⟨valid, ds.plain⟩⟩
+    exact List.forall_mem_cons.mpr ⟨one (pre := none) (by decide),
+      List.forall_mem_cons.mpr ⟨mark p,ds.each one sep⟩⟩
+
+/-- A digit in any radix is a hexadecimal digit. The only other
+    characters in a numeral are the separator and the lowercase prefix x. -/
+theorem Numeral.excludes (h : Numeral cs) (m : Char) (clean : ¬Digit (some .hex) m ∧ m ≠ 'x' ∧ m ≠ '_') :
+    m ∉ cs := by
+  intro hit
+  refine h.each (f := (m ≠ ·)) ?_ clean.2.2 ?_ m hit rfl
+  · rintro pre _ (⟨lo,hi⟩ | ⟨rfl,h⟩) rfl
+    · exact clean.1 (.inl ⟨lo,Nat.le_trans hi (by split <;> decide)⟩)
+    · exact clean.1 (.inr ⟨rfl,h⟩)
+  · rintro (_ | _) rfl <;> contradiction
+
+theorem Numeral.plain (h : Numeral cs) : Run Plain cs :=
+  h.each (fun d => d.plain) (by decide) (by intro p; cases p <;> decide)
 
 private def HasDigit (pre : Option RadixPrefix) (cs : List Char) := ∃ c rest, cs = c :: rest ∧ Digit pre c
 

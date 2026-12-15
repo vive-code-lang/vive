@@ -178,16 +178,8 @@ theorem floating_iff (text : String) : floating text ↔ Floating text := by
       have ok := exp.elim (fun e => e.symm ▸ (show Boundary [] from True.intro)) Exponent.boundary
       simpa [digits_read frac ok, exponent_iff] using exp
 
-private theorem tail_digits (h : DigitTail none xs) : ∀ c ∈ xs, Digit none c ∨ c = '_' := by
-  induction h with
-  | nil => simp
-  | digit d _ ih => exact List.forall_mem_cons.mpr ⟨.inl d,ih⟩
-  | separated d _ ih => exact List.forall_mem_cons.mpr ⟨.inr rfl,List.forall_mem_cons.mpr ⟨.inl d,ih⟩⟩
-
-theorem decimal_chars (h : Digits none xs) : ∀ c ∈ xs, Digit none c ∨ c = '_' := by
-  cases xs with
-  | nil => contradiction
-  | cons _ _ => exact List.forall_mem_cons.mpr ⟨.inl h.1,tail_digits h.2⟩
+theorem decimal_chars (h : Digits none xs) : ∀ c ∈ xs, Digit none c ∨ c = '_' :=
+  h.each (fun d => .inl d) (.inr rfl)
 
 def FloatChar (c : Char) := Digit none c ∨ c ∈ ['_', '.', 'e', 'E', '+', '-']
 

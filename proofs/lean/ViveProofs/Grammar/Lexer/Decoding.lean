@@ -124,6 +124,15 @@ theorem numeral_iff (text : String) : Numeral text.toList ↔ ∃ n, Lexical.Int
   · rintro ⟨_,d⟩
     exact .decimal (spelled d (Suffix.start text))
 
+theorem integer_first (h : Lexical.Integer raw n) : raw.front.isDigit := by
+  have num := (numeral_iff raw).mpr ⟨n,h⟩
+  cases eq : raw.toList with
+  | nil => rw [eq] at num; cases num; contradiction
+  | cons c cs =>
+    have head : raw.front = c := (eq ▸ Suffix.start raw).char
+    rw [eq] at num
+    simpa [head,Digit,Char.isDigit] using num.first
+
 /-- No longer prefix of this input can be decoded as an integer. -/
 theorem longest_decodable (h : Suffix s pos (c :: cs)) (first : Digit none c)
     (int : ¬Lexical.Floating (word s pos (s.getUtf8Byte pos h.inside)).2) :
