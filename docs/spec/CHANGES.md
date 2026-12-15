@@ -11258,3 +11258,5 @@ Interface review at `caea8723c6df46b5be1aca2260d70bd88c0aac60`: Reviewed VC-001 
 Interface review at `7918dcf5febd3f099ad5c60884e7e325369ddca3`: Reviewed the paired byte stores and lookup experiment. The byte stores use the shared region updater. The lookup experiment checks the program before execution. The compiler and language rules are unchanged.
 
 Interface review at `243df05baafe66a51ef5438fb22db55df434bca9`: Reviewed the source, SDK, CPU interfaces and checked lowering changes from draft 491 with paired language fixtures, migration runs, native clients and Lean kernel replay.
+
+Interface review at `c7b55f4692dc523d01bdf96da9ad0fea8b09984b`: Verified that draft 492 retains the 0.1.0 package version, with the Git revision identifying the compiler wheel.
