@@ -22,6 +22,17 @@ run_cmd do
     unless (Vive.C.Service.Body.Parser.family text).isSome == ok do
       throwError "wrong worker header verdict for {args}"
 
+open Vive.Compiler.Service in
+run_cmd
+  let p ← IO.ofExcept (Vive.Compiler.fromSource
+    "pub proc main in result?:word ok result err -\n  bytes.load result \"Z\" 0 ?\n  return ok\nend")
+  let c ← IO.ofExcept (product p)
+  let definitions := c.unit.definitions.map (·.replace "vv_bytes s1 =" "vv_bytes s1; vv_bytes place1 =")
+  if (Worker.stock c (Worker.backend {c.unit with definitions})).isOk then
+    throwError "accepted a read from the uninitialized s1"
+  let definitions := definitions.map (·.replace "s1." "place1.")
+  discard <| IO.ofExcept (Worker.stock c (Worker.backend {c.unit with definitions}))
+
 private def raceAfter (setup : String) := "import std.channel
 pub proc main in packet @tx @rx ok packet:word err packet:word !{spawn}
 " ++ setup ++ "

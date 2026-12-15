@@ -45,9 +45,7 @@ private def worker (typed : Bool) (helpers : List Trampoline) (tokens : Tokens) 
   let source ← linkage tokens
   let (h,.symbol "{" :: tail) ← signature source | none
   guard (!h.reserved)
-  let (vars,literals,ts) := locals (.length tail) tail
-  let first := (vars.map Variable.slot).foldl max h.params.length + 1
-  let vars := vars.map (fun v => if v.name.startsWith "place" then {v with slot := first+v.slot} else v)
+  let (vars,literals,ts) := locals h.params.length tail
   let (pre,ts) := (prologue (h.params++vars) ts).getD (none,ts)
   let read := fun vs ts => forkBlock helpers vs ts <|> labelBody typed vs ts
   let entries := Scalar.Parser.labelled read (skipUnlabelled := true)

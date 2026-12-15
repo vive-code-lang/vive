@@ -50,15 +50,14 @@ private def localVariable : Parse (Variable × Option (Array UInt8)) := fun ts =
   let (data,rest) ← byteInitializer ts
   return ((v,some data),rest)
 
-def locals : Fuel → Tokens → Vars × List (Nat × Array UInt8) × Tokens
-  | .done,ts => ([],[],ts)
-  | .more next,ts =>
-    match localVariable ts with
-    | none => ([],[],ts)
-    | some ((v,init),tail) =>
-      let (vs,literals,rest) := locals (next ()) tail
-      let data := init.elim literals fun xs => (v.slot,xs)::literals
-      (v::vs,data,rest)
+/-- Number scratch places after ordinary slots before attaching each initializer. -/
+def locals (arity : Nat) (ts : Tokens) : Vars × List (Nat × Array UInt8) × Tokens :=
+  let (items,ts) := Scalar.TokenReader.many localVariable ts
+  let first := items.foldl (fun i (v,_) => max i v.slot) arity + 1
+  let (vars,literals) := items.foldr (fun (v,init) (vs,ls) =>
+    let v := if v.name.startsWith "place" then {v with slot := first+v.slot} else v
+    (v::vs,init.elim ls fun xs => (v.slot,xs)::ls)) ([],[])
+  (vars,literals,ts)
 
 private def matchesHeader (w : Function) (h : Head) : Bool :=
   h.banked == w.banked && h.signed == w.signed && h.params == w.proc.params
