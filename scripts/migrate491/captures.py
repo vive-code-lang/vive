@@ -539,7 +539,8 @@ def _declaration_reads(src, owner, files, declarations):
 def _import_types(src, names):
     for name in names:
         origin = src.bindings["syntax"][name].rpartition(":")[0]
-        src.catalog_aliases[name] = name, origin
+        # A later expansion can read a type whose old name now selects a worker.
+        src.catalog_aliases.setdefault(name, (name, origin))
 
 
 def _type_scope(src):
@@ -1776,7 +1777,7 @@ def _linked_names(files, declared, casts):
     selected, renamed, targets = {}, {}, defaultdict(dict)
     callers = [src for src in files.values()
                if src.imports or src.libraries or src.dependency_routes or src.frame_issuers or
-               src.private_types & declared[src]]
+               src.private_types & (declared[src] | src.package_workers.keys())]
     if not callers:
         return selected, renamed, targets
     # A template can spell the operation in a different file from the
@@ -1891,7 +1892,12 @@ def _linked_names(files, declared, casts):
         syntax = src.bindings["syntax"]
         types = {name: target for (k, target), name in opened.items() if k == "types"}
         workers = {(s["name"], s["declaration"]["file"]) for s in src.signatures if s["scope"] == "imported"}
-        for name in sorted(src.private_types & declared[src]):
+        root_workers = src.package_workers.keys()
+        for name in sorted(root_workers & syntax.keys()):
+            site = syntax[name]
+            if isinstance(site, str) and (file := syntax_file(site)) != here:
+                rename_type(src, name, file, types.get(name), site)
+        for name in sorted(src.private_types & (declared[src] | root_workers)):
             rename_type(src, name, here, None, syntax.get(name))
         for name, issuer in src.frame_issuers.items():
             if issuer == here:
@@ -1927,7 +1933,7 @@ def _linked_names(files, declared, casts):
             site = syntax.get(name) or syntax.get(opened.get(("types", name)))
             # A grant can also have its own issuer, such as the Vector frame.
             uses = called.get((here, name))
-            if worker == here:
+            if worker == here or (name in root_workers and worker in src.sources):
                 if name in src.local_exports and isinstance(site, str) and (file := syntax_file(site)) != here:
                     rename_type(src, name, file, types.get(name), site)
                 if site or name not in declarations:
@@ -1943,6 +1949,8 @@ def _linked_names(files, declared, casts):
             if not origin or worker == origin:
                 continue
             public = published(src).get(name, ())
+            if not public and worker == src.package_workers.get(name):
+                public = {worker}
             if worker in public and (origin in public or not site and len(public) > 1):
                 # Keeping only the first import would silently remove a public declaration.
                 src.review(0, f"rename the worker or the other public declaration named {name}")

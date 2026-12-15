@@ -270,6 +270,7 @@ class Draft(Source):
         self.frame_rows = {}
         self.frame_issuers = {g["frame"]: g["owner"] for p in self.procedures for g in p["grants"]}
         self.sources = report["sources"]
+        self.package_workers = {}
         self.tokens = []
         for line, col, width in report["tokens"]:
             start = self.offset(line, col)

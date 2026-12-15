@@ -71,8 +71,9 @@ types in its public inputs. If the first version exports a procedure
 also named `Wide`, the patch can import `Wide as Wide_call` and rewrite
 its calls. This also works with file imports and `--core-library`.
 A written call abbreviation can supply the separate name. If a file
-reexports the procedure, its public name stays `Wide`. The patch can
-give the private type the name `Wide_type` and update declarations,
+reexports the procedure, its public name stays `Wide`. The same applies
+if the package publishes `Wide` in a sibling file or through a C export.
+The patch can name the private type `Wide_type` and update declarations,
 type arguments and template inputs that use it. For example, a draft
 `private type Wide = Index` can become `type Wide_type = Index`.
 If `Index` also supplies codes, `Wide::Full` can become `Index::Full`.

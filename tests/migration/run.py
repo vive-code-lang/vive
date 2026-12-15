@@ -357,7 +357,7 @@ def versioned_dependencies(work, draft, vive):
                    "family wide(name)\n  pub fn name():word => Convert(sum(small()?,wide()?)?)? + relay()? + Wide::Seed\n"
                    "instantiate wide(main)\n")
     files, candidate = propose([app], draft)
-    candidate[lib] = candidate[lib].replace("b:Wide", "b:u16")
+    candidate[lib] = candidate[lib].replace("b:Wide_type", "b:u16")
     check_project(vive, app, files, candidate, [])
     assert any("sum changed parameters" in issue for issue in files[lib].issues)
     assert main(["--write", str(app)], draft=draft, vive=vive) == 0

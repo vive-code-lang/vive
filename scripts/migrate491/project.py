@@ -551,7 +551,17 @@ def observe_project(path: Path, draft: Path, features=()):
                 tree["exports"] = package["exports"]
                 qualify_imports(src, tree, packages, manifests[manifest])
             src.module_prefix = modules.get(file, "")
-        _lexical_imports(manifests[manifest], {p: sources[Path(p)] for p in files}, report["moduleSymbols"])
+        members = {p: sources[Path(p)] for p in files}
+        _lexical_imports(manifests[manifest], members, report["moduleSymbols"])
+        # Root workers share a namespace, even in siblings that never call them.
+        flat = [src for name, src in members.items() if not src.module_prefix and name in src.sources]
+        published = {n for src in flat for n in src.local_exports}
+        # A native export behind a different root declaration goes in header_workers.
+        workers = {n: file for n, file in native[1].items() if n not in published}
+        for src in flat:
+            workers.update((s["name"], str(src.path)) for s in src.signatures
+                           if s["scope"] == "local" and s["name"] in src.local_exports)
+            src.package_workers = workers
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []
