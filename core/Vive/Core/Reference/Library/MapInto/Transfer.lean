@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.MapInto.Cursor
-import Vive.Core.Reference.Library.MapInto.Step
 import Vive.Core.Reference.Library.WordMap.Placement
 
 /-! The first transfer clears one bucket. A projection releases the
@@ -8,39 +7,15 @@ import Vive.Core.Reference.Library.WordMap.Placement
 namespace Vive.Core.Reference.Library.MapInto
 open Adapter
 
+def cursor (row : Value) (pos : UInt64) : Value := .record [row,.word pos]
+def input (row : Value) (pos : UInt64) : Slots := #[some (cursor row pos),none,none]
+
 def Cursor.after (x : Cursor) := if h : x.hit.isSome then x.take h else x
 def Cursor.token (x : Cursor) := cursor x.t.row x.start
 
 def transfer (x : Cursor) : Call :=
   ⟨input x.t.row x.start, x.mem,x.policy,0,x.hit.isSome,
    #[some x.after.token,x.hit.map MapScan.Pair.key,x.hit.map MapScan.Pair.value],x.mem⟩
-
-theorem Kernel.transfer (c : Kernel q) (x : Cursor) : (transfer x).runs p q budget := by
-  have live : x.hit.isSome = decide (x.t.len≠0) := by rw [x.count];exact x.present
-  unfold Call.runs MapInto.transfer
-  cases e : x.hit with
-  | none =>
-    have empty : x.t.len=0 := by rw [e] at live;simpa using live.symm
-    simp only [Cursor.after,e,Option.isSome_none,Bool.false_eq_true,↓reduceDIte,Cursor.token,MapScan.Table.row,empty]
-    exact (c.empty).extend (by decide)
-  | some pair =>
-    have h : x.hit.isSome := by rw [e];rfl
-    have nz : x.t.len≠0 := of_decide_eq_true (live.symm.trans h)
-    have count : x.t.len<UInt64.size := x.count.symm ▸ x.left_fit
-    have size : x.t.cells.size=x.t.width := Array.size_map ..
-    have fit : x.t.cells.size<UInt64.size := size.symm ▸ x.t.fits
-    have found : IndexedBuffer.findOccupied x.t.cells x.start.toNat x.t.cells.size=x.pos := by rw [size];rfl
-    have at_ : x.t.cells[x.pos]?.join = some pair.bucket := by
-      rw [x.t.at,show x.t.item x.pos=some pair from e];rfl
-    have next : (x.take h).start=(x.pos+1).toUInt64 := by
-      change x.stop.toUInt64=_
-      simp [MapScan.Request.stop,h]
-    simp only [Cursor.after,dif_pos h,Cursor.token,next,Cursor.row]
-    exact c.yields nz count fit found at_
-
-def transfer? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Implementation transfer p q) := do
-  let k ← kernel? q
-  return ⟨⟨budget,0⟩,k.down.transfer⟩
 
 inductive Query where
   | mapLen | capacity | isEmpty | releaseMap | dropMap

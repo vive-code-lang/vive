@@ -28,27 +28,27 @@ private def primitive (k : Phase) (op : Op) (f : Frame) (m) : Option (Adapter.Ef
 private def reader (p : Checked) (k : Phase) : Reader (world k) p where
   primitive := primitive k
   compare op a b := match k,op,a,b with
-    | .enter live,.eq,.ref .len,.lit n =>
-      if h : n=0 then some ⟨!live,fun x => by subst n;exact x.val.exhaustion.trans (congrArg Bool.not x.property.1)⟩ else none
+    | .enter live,.eq,.ref .len,.lit 0 => some ⟨!live,fun x => x.val.exhaustion.trans (congrArg Bool.not x.property.1)⟩
     | _,_,_,_ => none
   calculate op a b := match op,a,b with
-    | .add,.ref .index,.lit n => if h : n=1 then some ⟨.ref .next,fun _ => by
-        subst n;exact (UInt64.ofNat_add ..).symm⟩ else none
+    | .add,.ref .index,.lit 1 => some ⟨.ref .next,fun _ =>
+        (UInt64.ofNat_add ..).symm⟩
     | _,_,_ => none
 
-private def checker (p : Checked) : Flow.Flexible scheme p := ⟨phases,covers,reader p,sound⟩
+private def checker (p : Checked) (pc : Nat) : Flow.Flexible (scheme pc) p := ⟨phases,covers,reader p,sound pc⟩
 private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-private theorem run (c : Flow.Proof scheme.invariant p q) (vac : VacantLocals q 4) (x : Request) :
+private theorem run (c : Flow.Proof (scheme pc).invariant p q) (vac : VacantLocals q 4) (x : Request) :
     (spec .next x).runs p q ((price c.rate).bound x.units) := by
   have h:=c.runs (entered x)
-  have le : c.rate*scheme.invariant.potential (entered x) ≤ (price c.rate).bound x.units := by
+  have le : c.rate*(scheme pc).invariant.potential (entered x) ≤ (price c.rate).bound x.units := by
     change c.rate*(x.units+2) ≤ c.rate*2+c.rate*x.units
     rw [Nat.mul_add];omega
   unfold Call.runs;rw [Machine.frame,entry_vacant_locals vac];exact h.extend le
 
 def certify? (p : Checked) (q : CheckedProc) : Option (Implementation (spec .next) p q) := do
   if vac : VacantLocals q 4 then
-    let c ← (checker p).certify? q
+    let pc ← q.code.findSome? fun | .step (.stake ..) _ retry => some retry | _ => none
+    let c ← (checker p pc).certify? q
     return ⟨price c.rate,run c vac⟩
   none
 end Vive.Core.Reference.Library.SetInto.Walk

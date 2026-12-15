@@ -66,8 +66,7 @@ private theorem count (v : Input K k) : (v.val.x.pending.length.toUInt64==0)=(k=
 private def reader (p : Checked) (k) : Reader (world K k) p where
   primitive := primitive k
   compare op a w := match k,op,a,w with
-    | k,.eq,.ref .count,.lit n =>
-      if h : n=0 then some ⟨k==.empty,fun v => by subst n;exact count v⟩ else none
+    | k,.eq,.ref .count,.lit 0 => some ⟨k==.empty,count⟩
     | .fresh,.lt,.ref .mask,.ref .start => some ⟨true,fun v => by
         have e := Cursor.starting v.property.1;rw [v.property.2] at e;exact e⟩
     | .active,.lt,.ref .mask,.ref .start => some ⟨false,fun v => by
@@ -76,26 +75,25 @@ private def reader (p : Checked) (k) : Reader (world K k) p where
         exact e.trans no⟩
     | _,_,_,_ => none
   calculate op a w := match k,op,a,w with
-    | _,.sub,.ref .addr,.lit n => if h : n=1 then some ⟨.ref .dec,fun _ => by subst n;rfl⟩ else none
-    | _,.add,.ref .addr,.lit n => if h : n=1 then some ⟨.ref .inc,fun _ => by subst n;rfl⟩ else none
+    | _,.sub,.ref .addr,.lit 1 => some ⟨.ref .dec,fun _ => rfl⟩
+    | _,.add,.ref .addr,.lit 1 => some ⟨.ref .inc,fun _ => rfl⟩
     | .back true,.band,.ref .dec,.ref .mask => some ⟨.ref .prev,fun v =>
         Cursor.backward v.val.x.valid.layout v.property.2.2.2.1 (Nat.zero_lt_of_lt (of_decide_eq_true v.property.2.2.2.2))⟩
     | .back false,.band,.ref .inc,.ref .mask => some ⟨.ref .next,fun v =>
         next_op v.val.x.valid.layout v.property.2.2.2.1⟩
     | .seek false,.band,.ref .inc,.ref .mask => some ⟨.ref .next,fun v =>
         next_op v.val.x.valid.layout (Cursor.offset v.property.1 v.property.2.2.1)⟩
-    | .seek true,.sub,.ref .count,.lit n =>
-      if h : n=1 then some ⟨.ref .less,fun v => by
-        subst n;have live := v.property.1;rw [v.val.x.present] at live
-        exact (UInt64.ofNat_sub (Nat.pos_of_ne_zero (of_decide_eq_true live))).symm⟩ else none
+    | .seek true,.sub,.ref .count,.lit 1 => some ⟨.ref .less,fun v => by
+        have live := v.property.1;rw [v.val.x.present] at live
+        exact (UInt64.ofNat_sub (Nat.pos_of_ne_zero (of_decide_eq_true live))).symm⟩
     | _,_,_,_ => none
 
-private def checker (p : Checked) : Flow.Flexible (scheme K) p := ⟨phases,covers,reader p,sound⟩
+private def checker (p : Checked) (loc : Sites) : Flow.Flexible (scheme K loc) p := ⟨phases,covers,reader p,sound loc⟩
 private def price (rate : Nat) : Cost := ⟨rate,rate⟩
-private theorem run (c : Flow.Proof (scheme K).invariant p q) (vac : VacantLocals q 10) (x : Cursor K) :
+private theorem run (c : Flow.Proof (scheme K loc).invariant p q) (vac : VacantLocals q 10) (x : Cursor K) :
     (spec x).runs p q ((price c.rate).bound x.units) := by
   have r := c.runs (entered x)
-  have eq : (scheme K).invariant.potential (entered x)=1+x.units := by
+  have eq : (scheme K loc).invariant.potential (entered x)=1+x.units := by
     simp only [entered];split <;> first | rfl | split <;> rfl
   rw [eq,Nat.mul_add,Nat.mul_one] at r
   unfold Call.runs
@@ -103,7 +101,9 @@ private theorem run (c : Flow.Proof (scheme K).invariant p q) (vac : VacantLocal
   simp only [entered] at r;split at r <;> first | exact r | split at r <;> exact r
 private def loop? (p : Checked) (q : CheckedProc) : Option (Implementation (spec (K:=K)) p q) := do
   if v : VacantLocals q 10 then
-    let c ← (checker (K:=K) p).certify? q
+    let back ← q.code.findIdx? (· matches .step (.shas ..) ..)
+    let seek ← q.code.findIdx? (· matches .step (.stake ..) ..)
+    let c ← (checker (K:=K) p ⟨back,seek⟩).certify? q
     return ⟨price c.rate,run c v⟩
   none
 private inductive Arg where | iter | visit | item deriving DecidableEq

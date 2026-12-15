@@ -78,18 +78,19 @@ private def reader (p : Checked) (k : Phase) : Reader (world k) p where
         subst n;exact advance x⟩ else none
     | _,_,_,_ => none
 
-private def checker (p : Checked) : Flow.Flexible scheme p := ⟨phases,covers,reader p,sound⟩
+private def checker (p : Checked) (pc : Nat) : Flow.Flexible (scheme pc) p := ⟨phases,covers,reader p,sound pc⟩
 private def price (rate : Nat) : Cost := ⟨rate*2,rate⟩
-private theorem run (c : Flow.Proof scheme.invariant p q) (vac : VacantLocals q 9) (x : Request) :
+private theorem run (c : Flow.Proof (scheme pc).invariant p q) (vac : VacantLocals q 9) (x : Request) :
     x.lendBucket.runs p q ((price c.rate).bound (x.groups x.group)) := by
   have h := c.runs (entered x)
-  have le : c.rate*scheme.invariant.potential (entered x) ≤ (price c.rate).bound (x.groups x.group) := by
+  have le : c.rate*(scheme pc).invariant.potential (entered x) ≤ (price c.rate).bound (x.groups x.group) := by
     change c.rate*(x.groups x.group+2) ≤ c.rate*2+c.rate*x.groups x.group
     rw [Nat.mul_add];omega
   unfold Call.runs; rw [Machine.frame,entry_vacant_locals vac];exact h.extend le
 def certify? (p : Checked) (q : CheckedProc) : Option (Implementation Request.lendBucket p q) := do
   if vac : VacantLocals q 9 then
-    let c ← (checker p).certify? q
+    let pc ← q.code.findSome? fun | .step (.borrowCell ..) _ retry => some retry | _ => none
+    let c ← (checker p pc).certify? q
     return ⟨price c.rate,run c vac⟩
   none
 end Vive.Core.Reference.Library.MapScan.Walk

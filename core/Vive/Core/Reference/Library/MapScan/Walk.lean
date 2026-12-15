@@ -55,34 +55,35 @@ def node (x : Cursor) (a : Active x) : Sigma Input :=
     ⟨.found,x,a.live,a.multiple,Nat.lt_of_not_ge before,a.near⟩
 def env (x : Cursor) := values x.toRequest x.g x.saved
 abbrev world (k) := World.structured (fun x : Input k => env x.val)
+variable (pc : Nat)
 def mid (g bits : Mark) : Flow.Site Frame Nat :=
-  ⟨5,#[table,.vacant,.vacant,view (.atom .row),reg g,reg bits,reg .left,
+  ⟨pc,#[table,.vacant,.vacant,view (.atom .row),reg g,reg bits,reg .left,
        .saved 7,.saved 8,.saved 9,.saved 10,.saved 11],0⟩
 def site : Phase → Flow.Site Frame Nat
   | .enter _ => ⟨0,(frame current .vacant).enter 9,0⟩
-  | _ => mid .group .ready
+  | _ => mid pc .group .ready
 def dst : Phase → Flow.Target Frame Nat
   | .enter false => .done ⟨false,frame current .vacant,0⟩
-  | .enter true => .more (mid .group .ready)
-  | .refill => .more (mid .refill .loaded)
+  | .enter true => .more (mid pc .group .ready)
+  | .refill => .more (mid pc .refill .loaded)
   | .found => .done ⟨true,frame (token .group .finalBits .finalLeft) bucket,0⟩
 def answer (x : Cursor) : Flow.End Slots Memory := ⟨x.hit.isSome,x.read true,x.mem⟩
 def steps : Phase → Nat | .enter _ => 2 | _ => 1
 def scheme : Flow.Scheme Input Mark Part where
   world := world
-  site := site
+  site := site pc
   result _ x := answer x.val
   potential k x := x.val.groups x.val.g + steps k
-  target := dst
+  target := dst pc
 private theorem atNode (h : Active x) :
-    scheme.invariant.At (node x h) x.policy (answer x)
-      ((mid .group .ready).eval (env x).structured) (x.groups x.g+1) := by
+    (scheme pc).invariant.At (node x h) x.policy (answer x)
+      ((mid pc .group .ready).eval (env x).structured) (x.groups x.g+1) := by
   unfold node; split <;> exact ⟨rfl,rfl,rfl,rfl⟩
 
 private theorem render (x : Cursor) (s : Slots) (g : Nat) (u v : Mark)
     (h : Active {x with g:=g,saved:=s}) (grp : g.toUInt64=(env x).scalar u) (bits : x.bits g=(env x).scalar v) :
-    scheme.invariant.state (node _ h) = (mid u v).eval ((env x).structured.withSaved s) := by
-  rw [(atNode h).state]
+    (scheme pc).invariant.state (node _ h) = (mid pc u v).eval ((env x).structured.withSaved s) := by
+  rw [(atNode pc h).state]
   simp only [Flow.Site.eval,mid,Env.slots,List.map_toArray,List.map_cons,List.map_nil,Env.value,reg,Env.number,
     env,values,Env.structured,Env.withSaved,table,view,num,Payload.value,grp,bits]
   rfl
@@ -91,11 +92,11 @@ private theorem spend (h : claim x .refill) : x.groups (x.g+64)+1=x.groups x.g :
   rw [if_pos h.1.live,if_pos h.1.live]
   have := h.2; omega
 
-theorem sound : scheme.soundFor true := by
+theorem sound : (scheme pc).soundFor true := by
   intro k item s
   let x := item.val
   have h : claim x k := item.property
-  change scheme.invariant.progress ⟨k,item⟩ 0 ((dst k).destination true (world k item) s)
+  change (scheme pc).invariant.progress ⟨k,item⟩ 0 ((dst pc k).destination true (world k item) s)
   cases k with
   | enter b =>
     cases b
@@ -105,13 +106,13 @@ theorem sound : scheme.soundFor true := by
       simp only [answer,Request.read,miss,Request.token,←h.1];rfl
     · let y := {x with saved:=s}
       have ok : Active y := first_ h.1 h.2
-      have seen := atNode ok
-      refine ⟨node y ok,seen.policy,seen.result,render x s x.g .group .ready ok rfl rfl,?_⟩
+      have seen := atNode pc ok
+      refine ⟨node y ok,seen.policy,seen.result,render pc x s x.g .group .ready ok rfl rfl,?_⟩
       rw [seen.cost];change 1+(x.groups x.g+1) ≤ x.groups x.g+2;omega
   | refill =>
     have ok := h.1.later h.2 s
-    have seen := atNode ok
-    refine ⟨node _ ok,seen.policy,seen.result,render x s (x.g+64) .refill .loaded ok rfl rfl,?_⟩
+    have seen := atNode pc ok
+    refine ⟨node _ ok,seen.policy,seen.result,render pc x s (x.g+64) .refill .loaded ok rfl rfl,?_⟩
     rw [seen.cost]; change 1+(x.groups (x.g+64)+1) ≤ x.groups x.g+1
     rw [spend h];omega
   | found =>

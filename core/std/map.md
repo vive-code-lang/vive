@@ -1103,9 +1103,11 @@ and no occupied bucket before the cursor. Its
 [step proof](../Vive/Core/Reference/Library/MapInto/Cursor.lean) shows
 that removing the first pair preserves the unread suffix in order.
 On exhaustion the cursor is unchanged. The pair worker checks the
-current bucket and searches past it only if vacant. Its 12-step
-Reference bound counts `slots.find` as one instruction. Native work
-depends on the distance to the next occupied bucket.
+current bucket and searches past it only if vacant. The
+[reader](../Vive/Core/Reference/Library/MapInto/Reader.lean) follows
+all three paths through the selected worker. For this SDK it derives
+a 12-step Reference bound, counting `slots.find` as one instruction.
+Native work depends on the distance to the next occupied bucket.
 
 Use `take_words` to check a caller that assigns each transferred word
 to a fresh register. The [caller proof](../Vive/Core/Reference/Library/MapInto/Forward.lean)

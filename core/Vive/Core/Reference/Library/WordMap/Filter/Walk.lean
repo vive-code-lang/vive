@@ -70,16 +70,21 @@ def args : Frame := #[(state .row .start .count).symbol,.vacant,.vacant]
 def mid (pc : Nat) (m : Mark) : Flow.Site Frame Nat :=
   ⟨pc,#[.vacant,.vacant,.vacant,.object (.atom .row),reg .mask,reg m,reg .count,
          .saved 7,.saved 8,.vacant,.saved 10,.vacant,.vacant],0⟩
+structure Sites where
+  back : Nat
+  seek : Nat
+
+variable (loc : Sites)
 def site : Phase → Flow.Site Frame Nat
-  | .back _ => mid 6 .addr
-  | .seek _ => mid 12 .addr
+  | .back _ => mid loc.back .addr
+  | .seek _ => mid loc.seek .addr
   | _ => ⟨0,args.enter 10,0⟩
 def dst : Phase → Flow.Target Frame Nat
   | .empty => .done ⟨false,args,0⟩
-  | .fresh => .more (mid 6 .mask)
-  | .active => .more (mid 12 .start)
-  | .back true => .more (mid 6 .prev)
-  | .back false | .seek false => .more (mid 12 .next)
+  | .fresh => .more (mid loc.back .mask)
+  | .active => .more (mid loc.seek .start)
+  | .back true => .more (mid loc.back .prev)
+  | .back false | .seek false => .more (mid loc.seek .next)
   | .seek true => .done ⟨true,#[.vacant,ticket.symbol,.object (.atom .item)],0⟩
 def remaining (t : Pass K) : Phase → Nat
   | .back _ => t.i-t.x.cut+t.x.hit.1+1
@@ -88,10 +93,10 @@ def remaining (t : Pass K) : Phase → Nat
 variable (K) in
 def scheme : Flow.Scheme (Input K) Mark Part where
   world := world K
-  site := site
+  site := site loc
   result _ w := answer w.val.x
   potential k w := remaining w.val k
-  target := dst
+  target := dst loc
 
 private def frame (x : Cursor K) (s : Slots) (pc : Nat) (pos : UInt64) : Flow.Site Slots Memory :=
   ⟨pc,#[none,none,none,some (x.t.storage x.read),word (mask x.t.width),word pos,word x.pending.length.toUInt64,
@@ -102,19 +107,19 @@ private theorem gap {x : Cursor K} (h : x.live) : x.index-x.rank+1=x.hit.1 := by
   unfold Cursor.index at *;omega
 
 private theorem backNode {x : Cursor K} (h : x.live) (e : x.start=none) (a : x.cut≤i) (b : i<x.t.width) (s) :
-    let g := (scheme K).invariant
+    let g := (scheme K loc).invariant
     let n := back h e a b s
-    g.policy n=x.policy ∧ g.result n=answer x ∧ g.state n=frame x s 6 i.toUInt64 ∧
+    g.policy n=x.policy ∧ g.result n=answer x ∧ g.state n=frame x s loc.back i.toUInt64 ∧
       g.potential n=i-x.cut+x.hit.1+1 := ⟨rfl,rfl,rfl,rfl⟩
 private theorem seekNode {x : Cursor K} (h : x.live) (a : x.rank≤i) (b : i≤x.index) (s) :
-    let g := (scheme K).invariant
+    let g := (scheme K loc).invariant
     let n := seek h a b s
-    g.policy n=x.policy ∧ g.result n=answer x ∧ g.state n=frame x s 12 (x.place i).toUInt64 ∧
+    g.policy n=x.policy ∧ g.result n=answer x ∧ g.state n=frame x s loc.seek (x.place i).toUInt64 ∧
       g.potential n=x.index-i+1 := ⟨rfl,rfl,rfl,rfl⟩
 private def progress (w : Input K k) (s : Slots) :=
-  (scheme K).invariant.progress ⟨k,w⟩ 0 ((dst k).destination true (world K k w) s)
+  (scheme K loc).invariant.progress ⟨k,w⟩ 0 ((dst loc k).destination true (world K k w) s)
 
-private theorem backStep (w : Input K (.back b)) (s : Slots) : progress w s := by
+private theorem backStep (w : Input K (.back b)) (s : Slots) : progress loc w s := by
   let x := w.val.x
   let i := w.val.i
   have h := w.property
@@ -126,7 +131,7 @@ private theorem backStep (w : Input K (.back b)) (s : Slots) : progress w s := b
   cases b
   · have eq : i=x.cut := by have := of_decide_eq_false check;omega
     refine ⟨seek hit (Nat.le_refl _) (Cursor.bounds hit).1 s,rfl,rfl,?_,?_⟩
-    · change frame x s 12 (x.place x.rank).toUInt64=frame x s 12 (next x.t.width i).toUInt64
+    · change frame x s loc.seek (x.place x.rank).toUInt64=frame x s loc.seek (next x.t.width i).toUInt64
       have start : x.rank=1 := by rw [Cursor.rank,first];rfl
       have cut : x.place 0=x.cut := by simp [Cursor.place,after,(Cursor.cutOK hit).1]
       rw [start,eq,←cut,Cursor.forward hit (Nat.zero_le _)]
@@ -135,11 +140,11 @@ private theorem backStep (w : Input K (.back b)) (s : Slots) : progress w s := b
   · have more := of_decide_eq_true check
     have a : x.cut≤i-1 := by omega
     have b : i-1<x.t.width := by omega
-    obtain ⟨p,r,f,c⟩ := backNode hit first a b s
+    obtain ⟨p,r,f,c⟩ := backNode loc hit first a b s
     refine ⟨back hit first a b s,p,r,f,?_⟩
     rw [c];change 1+(i-1-x.cut+x.hit.1+1)≤i-x.cut+x.hit.1+1;omega
 
-private theorem seekStep (w : Input K (.seek b)) (s : Slots) : progress w s := by
+private theorem seekStep (w : Input K (.seek b)) (s : Slots) : progress loc w s := by
   let x := w.val.x
   let i := w.val.i
   have h := w.property
@@ -151,9 +156,9 @@ private theorem seekStep (w : Input K (.seek b)) (s : Slots) : progress w s := b
   · have more := of_decide_eq_false check
     have a : x.rank≤i+1 := by omega
     have b : i+1≤x.index := by omega
-    obtain ⟨p,r,f,c⟩ := seekNode hit a b s
+    obtain ⟨p,r,f,c⟩ := seekNode loc hit a b s
     refine ⟨seek hit a b s,p,r,?_,?_⟩
-    · rw [f];change frame x s 12 (x.place (i+1)).toUInt64=frame x s 12 (next x.t.width (x.place i)).toUInt64
+    · rw [f];change frame x s loc.seek (x.place (i+1)).toUInt64=frame x s loc.seek (next x.t.width (x.place i)).toUInt64
       rw [Cursor.forward hit hi]
     · change 1+(x.index-(i+1)+1)≤x.index-i+1;omega
   · have same : x.slot=x.place i := by rw [Cursor.slot,of_decide_eq_true check]
@@ -161,7 +166,7 @@ private theorem seekStep (w : Input K (.seek b)) (s : Slots) : progress w s := b
     change answer x=_
     simp only [answer,spec,hit,if_true,Cursor.ticket,same];rfl
 
-theorem sound : (scheme K).soundFor true := by
+theorem sound : (scheme K loc).soundFor true := by
   intro k w s
   let x := w.val.x
   have h : claim w.val k := w.property
@@ -175,7 +180,7 @@ theorem sound : (scheme K).soundFor true := by
     have hit : x.live := h.1
     have cut := (Cursor.cutOK hit).1
     refine ⟨back (i:=x.t.width-1) hit first (by omega) (by omega) s,rfl,rfl,?_,?_⟩
-    · change frame x s 6 (x.t.width-1).toUInt64=frame x s 6 (mask x.t.width)
+    · change frame x s loc.back (x.t.width-1).toUInt64=frame x s loc.back (mask x.t.width)
       rw [Cursor.border hit]
     · change 1+(x.t.width-1-x.cut+x.hit.1+1)≤1+x.units
       simp [Cursor.units,hit,first];omega
@@ -183,10 +188,10 @@ theorem sound : (scheme K).soundFor true := by
     have active : x.start.isSome := h.2
     have hit : x.live := h.1
     refine ⟨seek hit (Nat.le_refl _) (Cursor.bounds hit).1 s,rfl,rfl,?_,?_⟩
-    · change frame x s 12 (x.place x.rank).toUInt64=frame x s 12 x.begin_.toUInt64
+    · change frame x s loc.seek (x.place x.rank).toUInt64=frame x s loc.seek x.begin_.toUInt64
       rw [Cursor.begin_,if_pos active]
     · change 1+(x.index-x.rank+1)≤1+x.units
       rw [gap hit];simp [Cursor.units,hit,active]
-  | back _ => exact backStep w s
-  | seek _ => exact seekStep w s
+  | back _ => exact backStep loc w s
+  | seek _ => exact seekStep loc w s
 end Vive.Core.Reference.Library.WordMap.Filter.Walk
