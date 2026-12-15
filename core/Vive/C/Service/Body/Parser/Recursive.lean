@@ -33,7 +33,7 @@ private def body (depth : Nat) (acc : Tokens) : Parse Tokens
 private def function (context : Catalog) : Parse Function := fun ts => do
   let ts ← consume "static inline void" ts <|> consume "static void" ts
   let .name name :: .symbol "(" :: ts := ts | none
-  guard (name.startsWith "vv_drop_")
+  guard ((unscoped name).startsWith "vv_drop_")
   let (params,.symbol "{" :: ts) ← parameters ts | none
   let (ts,rest) ← body 0 [] ts
   let code := ts ++ [.name "return",.symbol ";",.symbol "}"]
@@ -54,7 +54,7 @@ private def actuals : Arguments → List Actual
 
 private def caller (act : Action) (next : String) : Option Call := do
   let .discard (.invoke name args) := act | none
-  guard (name.startsWith "vv_drop_")
+  guard ((unscoped name).startsWith "vv_drop_")
   return {symbol := name,rows := .none,args := actuals args,yes := next,no := next}
 
 abbrev Labels := List (String × Block)

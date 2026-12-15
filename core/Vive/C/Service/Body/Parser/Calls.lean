@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.C.Service.Body.Parser.Pieces
 import Vive.C.Storage.Parser.Expression
 
@@ -30,8 +31,10 @@ def actual (vs : Vars) : Parse Actual := fun ts => do
   let (e,ts) ← expression ts
   return (.value e,ts)
 
+def workerName (name : String) := (unscoped name).startsWith "vv_rt_p_" || name.startsWith "p_"
+
 def callArgs (vs : Vars) (fn : String) : Parse Call := do
-  guard (fn.startsWith "vv_rt_p_" || fn.startsWith "p_")
+  guard (workerName fn)
   let rows ← optional banks
   if rows.isSome then
     unless ← accept "," do guard ((← get).head? == some (.symbol ")"))

@@ -324,18 +324,26 @@ run_cmd
   let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
   let product ← IO.ofExcept (Vive.Compiler.Service.product p)
   discard <| IO.ofExcept (Vive.Compiler.Service.Worker.Schedules.certify product)
-  let kernels := (Vive.C.Service.Body.Parser.catalogOfUnit product.unit).searches
+  let scope := embeddedPrefix "vive_octets"
+  let lowering ← IO.ofExcept (Native.Lowering.prepare p "main" scope false)
+  let grouped ← IO.ofExcept lowering.render
+  let stem := lowering.toModule.helperPrefix
+  unless (Vive.C.Service.Body.Parser.translation grouped).any (·.symbol.startsWith stem) &&
+      (Vive.C.Service.Body.Parser.catalogOfUnit grouped).cleanup.any (·.name.startsWith scope) do
+    throwError "missing qualified worker or destructor"
   -- Reverse search enters the packed word path. Forward search skips
   -- two bytes in the memchr profile before the first matching lane.
   let data : Array UInt8 := #[0,0,90,0,7,90,0,0,0,0,0,0,0]
   let cases_ : List (String × Option UInt64 × UInt64) := [("find",some 0,2),("rfind",none,5)]
-  for (kind,start,want) in cases_ do
-    let name := "vv_rt_scan_byte_" ++ kind ++ "_"
-    let some k := kernels.find? (·.entry.startsWith name) | throwError "missing byte search"
-    unless k.invoke ⟨data,start,90,none⟩ == some ⟨true,some want⟩ do
-      throwError "incorrect byte search index"
-    unless k.invoke ⟨data,start,256,none⟩ == some ⟨true,some 13⟩ do
-      throwError "out-of-range needle matched a byte"
+  for (unit,code) in [(product.unit,"vv_rt_"),(grouped,stem)] do
+    let kernels := (Vive.C.Service.Body.Parser.catalogOfUnit unit).searches
+    for (kind,start,want) in cases_ do
+      let name := code ++ "scan_byte_" ++ kind ++ "_"
+      let some k := kernels.find? (·.entry.startsWith name) | throwError "missing byte search"
+      unless k.invoke ⟨data,start,90,none⟩ == some ⟨true,some want⟩ do
+        throwError "incorrect byte search index"
+      unless k.invoke ⟨data,start,256,none⟩ == some ⟨true,some 13⟩ do
+        throwError "out-of-range needle matched a byte"
   -- The fast block declares a local end. With a needle of that name
   -- it searches for 13 instead of 90 and misses the match at byte 2.
   let shadowed := product.unit.definitions.map (·.replace "a2" "end")

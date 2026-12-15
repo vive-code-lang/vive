@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.C.Mapped.Worker.Parser.Declarations
 
 /-! Types and named storage in a closed native service. Generated
@@ -12,8 +13,9 @@ private def numbered (stem name : String) : Bool :=
   name.startsWith stem && (name.drop stem.length).toNat?.isSome
 
 private def named (name : String) : Bool :=
+  let base := unscoped name
   ["vv_slots","vv_compact","vv_mutbytes"].contains name ||
-    ["vv_type_","vv_ref_","type_","ref_"].any (numbered · name) || name.startsWith "vv_obj_"
+    ["vv_type_","vv_ref_","type_","ref_"].any (numbered · base) || name.startsWith "vv_obj_"
 
 def typeName (ts : Tokens) : Option (CType × Tokens) := do
   let .name name :: rest := ts | none

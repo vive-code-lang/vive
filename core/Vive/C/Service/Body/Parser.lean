@@ -41,7 +41,7 @@ private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Functi
   let plain := (Scalar.Parser.enter h.name h.params vars 0 ts).bind
     (Scalar.Parser.readBody Variable.name entries source)
   let (w,tempCount) ← plain <|> readControl h.name h.params vars ts (read (h.params++vars))
-  guard ((w.name.startsWith "vv_rt_p_" || w.name.startsWith "p_") && allDistinct (w.vars.map Variable.slot))
+  guard (workerName w.name && allDistinct (w.vars.map Variable.slot))
   return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
 
 def firstFunction (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × Tokens)
@@ -86,7 +86,9 @@ def catalog (declarations : List String) (profile : Vive.C.Service.Profile := {}
   layouts (declarations.filterMap (declaration profile)) profile.observe
 
 def hasWalker (u : C.TranslationUnit) :=
-  u.declarations.any (fun t => (t.splitOn "static void vv_drop_walk(").length > 1)
+  u.declarations.any fun text =>
+    (text.splitOn "static void ").tail.any fun decl =>
+      unscoped (decl.takeWhile (· != '(')) == "vv_drop_walk"
 
 def catalogOf (u : C.TranslationUnit) (src : Selection) : Storage.Catalog :=
   {layouts src.declarations src.observe with searches := Views.Search.Parser.kernels u.definitions}

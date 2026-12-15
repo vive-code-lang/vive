@@ -64,7 +64,7 @@ private def cleanup : Parse Storage.Cleanup := do
 
 def destructor : Parse Destructor := do
   let name ← Read.after "static inline void" Read.named
-  guard (name.startsWith "vv_drop_" || name.startsWith "drop_")
+  guard ((unscoped name).startsWith "vv_drop_" || name.startsWith "drop_")
   let .ptr ty false ← Read.after "(" Storage.Parser.ctype | failure
   Read.skip "p) {"
   let actions ← Read.many cleanup

@@ -26,7 +26,8 @@ private def workers (proto bodies : List String) (fast : Bool) : Option (List Wo
   return functions
 
 def bundle (text : String) : Option Kernel := do
-  guard (text.startsWith "static inline bool vv_rt_scan_byte_")
+  guard (text.startsWith "static inline bool vv_rt_")
+  guard (known ((text.takeWhile (· != '(')).drop "static inline bool ".length))
   let here := ((text.drop "static ".length).splitOn "\nstatic ").map fun p => "static " ++ p.trimRight
   let proto := here.takeWhile (·.endsWith ";")
   let bodies := here.drop proto.length
