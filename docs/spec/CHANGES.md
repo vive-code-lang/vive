@@ -11304,3 +11304,5 @@ Interface review at `43fc928e94e52d3bba12d37a1080a823291d0cf7`: Reviewed private
 Interface review at `592c316ed4519171c1a9c6ff186ea3194afba7d8`: Reviewed trusted scalar inputs, selected source interpretations, catalog and table lookups, temporary storage, B-tree witnesses and the migration of methods and callbacks.
 
 Interface review at `96658cee1eb3bcea2d486a5f64a9fbd853e6af5e`: Reviewed borrowed template requirements, caller names, word equality, grouped exits, shared host types, package storage proofs, UTF-8 matching and both target workflows.
+
+Interface review at `43c3733dad6f8ab5bd38ecb2e2ca10ffa6707619`: Reviewed the proof that a specialized literal retains its original SSA identity after extracting the lexical row predicate. The language and caller requirements are unchanged.
