@@ -79,12 +79,13 @@ private def publicView (files : Source.Files) (root : Source.Module) (deps : Lis
 /-- A re-export can publish a row table without its companion offsets.
     Iteration can call that worker even when no import names it. -/
 private def hiddenOffsets (files : Source.Files) (file : String) : Std.HashSet String := Id.run do
+  let tables := (files.names.getD file {}).tables
+  let workers := (files.frameImports.getD file {}).calls.tables.workers
   let mut hidden := {}
-  for (_,kind) in (files.frameImports.getD file {}).tables do
-    if let .rows key := kind then
-      hidden := hidden.insert ((Source.Targets.bound? key).getD key)
+  for (_,id) in tables do
+    if let some (.rows key) := workers[id]? then hidden := hidden.insert key
   if hidden.isEmpty then return hidden
-  for (_,key) in (files.names.getD file {}).tables do hidden := hidden.erase key
+  for (_,key) in tables do hidden := hidden.erase key
   return hidden
 
 /-- Imported expansions keep their lexical scope. Inferred places
