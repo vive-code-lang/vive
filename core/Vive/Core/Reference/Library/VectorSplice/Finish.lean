@@ -7,24 +7,24 @@ namespace Vive.Core.Reference.Library.VectorSplice.Finish
 open Machine
 open Collection.Dense
 
-def code (drain append rotate : String) : List Instr :=
-  [.step (.unpack 0 [3,4,5,6]) 1 1,.step (.call drain [] [3,2] []) 2 13,
+def code (drain append rotate : ProcInstance) : List Instr :=
+  [.step (.unpack 0 [3,4,5,6]) 1 1,.step (callOp drain [3,2]) 2 13,
    .step (.cmp .eq (.reg 6) (.lit 0)) 3 6,.step (.move 4 1) 4 4,.step (.move 2 4) 5 5,.jump 11,
-   .step (.move 2 1) 7 7,.step (.len 7 1) 8 8,.step (.call append [] [1,4] []) 9 8,
-   .step (.len 8 1) 10 10,.step (.call rotate [] [1,5,7,8] []) 11 10,
+   .step (.move 2 1) 7 7,.step (.len 7 1) 8 8,.step (callOp append [1,4]) 9 8,
+   .step (.len 8 1) 10 10,.step (callOp rotate [1,5,7,8]) 11 10,
    .step (.releaseEmpty 4) 12 11,.ret true,.step (.pack 0 [3,4,5,6]) 14 14,.ret false]
 
 structure Certificate (p : Checked) (q : CheckedProc) where
   drain : Worker p (fun k => PLift (VectorDrain.Finishes k))
   append : Appender p
   rotate : Rotator p
-  body : Body q (code drain.name append.name rotate.name) 7
+  body : Body q (code drain.target append.target rotate.target) 7
 
 def certify? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Certificate p q) := do
   let drain ← Worker.find? p q 1 (fun k => body? k VectorDrain.finishCode 2)
   let append ← Worker.find? p q 8 (Append.read? p)
   let rotate ← Worker.find? p q 10 (Rearrange.Rotate.Certificate.read? p)
-  let body ← body? q (code drain.name append.name rotate.name) 7
+  let body ← body? q (code drain.target append.target rotate.target) 7
   return ⟨drain,append,rotate,body.down⟩
 
 def Certificate.cost (h : Certificate p q) : Adapter.Cost := ⟨46+h.append.cert.cost.fixed,6+h.append.cert.cost.rate⟩

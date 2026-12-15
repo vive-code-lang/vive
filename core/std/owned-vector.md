@@ -740,6 +740,8 @@ the front replies, unread interval and reversed back replies reconstruct
 the original interval. The [opening contract](../Vive/Core/Reference/Library/VectorSplice/Plan.lean)
 tracks both allocations, whether the replacement is already installed or
 will be inserted on finish.
+Run `./vive coverage core/std/vector_splice.vive vector_splice` to see
+the generic Reference guarantee and its bound in the combined input length.
 
 When a nonempty interval leaves a suffix and the donor has at least
 as many elements as the interval, opening exchanges the residents at each valid

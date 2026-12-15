@@ -7,22 +7,22 @@ namespace Vive.Core.Reference.Library.VectorSplice.Observe
 open Machine
 open VectorInto (Query)
 
-def code (worker : String) : Query → List Instr
+def code (worker : ProcInstance) : Query → List Instr
   | .length =>
-    [.step (.borrow 2 0 ⟨true,[0]⟩) 1 1,.step (.call worker [] [2,1] []) 3 3,
+    [.step (.borrow 2 0 ⟨true,[0]⟩) 1 1,.step (callOp worker [2,1]) 3 3,
      .ret true,.step (.endLoans [2]) 2 2]
   | .pop _ =>
-    [.step (.unpack 0 [2,3,4,5]) 1 1,.step (.call worker [] [2,1] []) 2 4,
+    [.step (.unpack 0 [2,3,4,5]) 1 1,.step (callOp worker [2,1]) 2 4,
      .step (.pack 0 [2,3,4,5]) 3 3,.ret true,.step (.pack 0 [2,3,4,5]) 5 5,.ret false]
 
 structure Certificate (k : Query) (p : Checked) (q : CheckedProc) where
   drain : Worker p (fun child => PLift (k.Certificate child))
-  body : Body q (code drain.name k) (if k == .length then 1 else 4)
+  body : Body q (code drain.target k) (if k == .length then 1 else 4)
 
 def certify? [DecidableEq Instr] (k : Query) (p : Checked) (q : CheckedProc) :
     Option (Certificate k p q) := do
   let drain ← Worker.find? p q 1 (fun child => body? child k.code 1)
-  let body ← body? q (code drain.name k) (if k == .length then 1 else 4)
+  let body ← body? q (code drain.target k) (if k == .length then 1 else 4)
   return ⟨drain,body.down⟩
 
 private def open_ (cap : Nat) (w : Window) (item : Option Value) : Slots :=
