@@ -1,0 +1,14 @@
+codes Fare columns rate:u8
+  Day 7
+table Levy u8
+  3
+end
+table Zone_A u8
+  5
+end
+fn main():word
+  n := 0
+  static for field in [rate]
+    static for charges in [Levy Fare.{field} Zone_A]
+      n = 10 *% n +% charges[0]
+  return n

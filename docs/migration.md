@@ -526,6 +526,10 @@ passes the selected operand through each static row to `Read`.
 It removes the parentheses around `cell` so the index follows
 the column directly. The three calls record 4443, 4343 and 6365.
 
+A [row that mixes tables and columns](../tests/migration/mixed_charges.vive491)
+keeps the table names `Levy` and `Zone_A`. The middle row uses
+`Fare::rate`. The three indexed reads give 3, 7 and 5.
+
 If a caller has a [local record named `Book`](../tests/migration/shadow_prices.vive491),
 the patch passes `Book.len`, `Book.standard` and `Book.price` for that call.
 The caller using the catalog passes `Book::*.len`, `Book::standard` and

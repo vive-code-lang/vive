@@ -60,6 +60,7 @@ OUTCOMES = {
     "price_columns": 572,
     "index_prices": 13132614,
     "joined_prices": 444343436365,
+    "mixed_charges": 375,
     "shadow_prices": 13147978,
     "selected_mask": 229,
     "price_guards": 5455,

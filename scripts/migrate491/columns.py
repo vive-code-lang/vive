@@ -1030,6 +1030,11 @@ def _indexes(src, reads):
                     elif name := NAME.match(caller.text, at):
                         supplied = name[0] == worker
                 indexes[pos].add(_Index(site, worker, root, group, owner, suffix, supplied))
+    # The flat-worker trace reports only underscored names. Other named
+    # tables can share an indexed input with a catalog column.
+    for pos, (site, name) in src.trace("table_read"):
+        if pos in indexes and "_" not in name:
+            indexes[pos].add(_Index(site, name, name, name, name))
     return indexes
 
 
@@ -1324,7 +1329,7 @@ def _forward_index(src, pos, indexed, shadow):
     from .templates import NAME
 
     term = NAME.match(src.text, pos)
-    if not term or not OPEN_INDEX.match(src.text, term.end()) or any(
+    if not term or not OPEN_INDEX.match(src.text, term.end()) or all(
             r.worker in (r.owner, term[0]) for r in indexed):
         return False
     _ungroup(src, *term.span())
