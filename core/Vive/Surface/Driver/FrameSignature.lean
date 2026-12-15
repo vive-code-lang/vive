@@ -506,11 +506,12 @@ def possibleRecovery? (ts : Array Token) (input : Nat → Bool) : Option Nat :=
 def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :=
   if !(f.statements && (nested || f.body.any Collection.bodyMarker)) then none else some <| Id.run do
     let key := fun x => Source.labelName (Family.unbraced x)
-    let public_ := Std.HashSet.ofArray (f.parameters.map (fun p => key p.key))
+    let inputs : Std.HashMap String TemplateInput :=
+      f.parameters.foldl (fun m p => m.insert (key p.key) p.input) {}
     let locals := Std.HashSet.ofArray (f.locals.keys.map key)
     let supplied := fun text =>
       let name := key text
-      public_.contains name || locals.contains name || text.contains '{' ||
+      inputs.contains name || locals.contains name || text.contains '{' ||
         f.locals.selected?.any (fun (h : Frame.FragmentHeads) => h.commands.contains text)
     let mut unused := locals
     let mut rows := []
@@ -530,11 +531,11 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
       let terms := Frame.rowTemplate tokens
       let head := terms[0]!.text
       let body := Collection.bodyMarker raw
-      -- Primitive writes, cleanup and selected commands can all change
-      -- what the caller sees. Omit only a private binding that no
-      -- later reported row reads and that carries no handler or body.
+      -- A syntax input can supply ? or an entire refusing expression.
+      -- Elide only unused private bindings without control or a body.
       if unused.contains (key head) && terms[1]?.any (·.text == ":=") &&
-          !tokens.any (fun t => t.text matches "?" | "or" | "fn" | "spawn" | "=>") then
+          !tokens.any (fun t => (t.text matches "?" | "or" | "fn" | "spawn" | "=>") ||
+            (inputs[key t.text]? matches some .text)) then
         let i := FamilyBody.nextStart f.body FamilyBody.content next
         unless f.body[i]?.any (fun s => FamilyBody.padding s > pad) ||
           (possibleRecovery? terms (fun k => supplied terms[k]!.text)).isSome do continue
@@ -542,7 +543,7 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
         for t in terms do unused := unused.erase (key t.text)
       let fixed? := if head != "expand" then none else
         (Pass.finish reference {path:=f.file,tokens,pos:=1}).toOption.filter fun (t,_) =>
-          !public_.contains (key t.text) && !t.text.contains '{'
+          !inputs.contains (key t.text) && !t.text.contains '{'
       let action := match fixed? with
         | some (_,rest) => ("expand",controlText f.assembly rest)
         | none =>

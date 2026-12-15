@@ -1140,6 +1140,12 @@ pub fragment Copy(v, place dest)
         assert capture(handler)["templates"]["Gate"]["exits"] == [{"command": "send", "operands": 1}]
         ordered = handler + "  ..body\n"
         assert capture(ordered) != capture(ordered.replace("send 9", "send 3"))
+    propagate = "pub fragment Gate syntax mark=?\n  got := 1 / 0 mark\n  ..body\n"
+    assert capture(propagate) != capture(propagate.replace("/ 0", "/ 1"))
+    inputs = "pub fragment Gate syntax a syntax b\n  got := a\n  ..body\n"
+    assert capture(inputs) != capture(inputs.replace(":= a", ":= b"))
+    values = inputs.replace("syntax ", "")
+    assert capture(values) == capture(values.replace(":= a", ":= b"))
     static = "pub fragment Gate syntax op=for\n  static {op} {i} in [1]\n    return 4\n"
     assert capture(static) != capture(static.replace("return 4", "fail"))
     for op in ("ret{tail}", "{head}r{tail}", "{head}{tail}"):

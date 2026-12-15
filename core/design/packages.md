@@ -4502,6 +4502,10 @@ final comma does not change the report. Call and type heads keep
 their original adjacency. The report keeps a private binding such as
 `got := ask(0) handle send 7` when iteration columns can supply
 `or return`. The handler can skip `..body` even if no row reads `got`.
+The same applies to a `syntax` input. It can supply `?` or a whole
+expression such as `(1 / n ?)`. Reading a captured value alone
+does not make an otherwise unused binding part of `control`.
+
 For example, [LECell](../std/byte_layouts.vive) forwards the block.
 Its helper tests `size == width` inside a static traversal. Changing
 the test can skip a caller’s return even if all exit shapes stay the
