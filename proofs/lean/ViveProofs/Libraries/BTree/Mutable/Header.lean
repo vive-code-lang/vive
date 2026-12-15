@@ -68,11 +68,11 @@ def Method.part : Method → Bool
   | .front | .back | .key | .put => true
   | _ => false
 
-def sizes (rs : List Record) (op : Method) (xs : List Ty) : Option (Ty × Ty) :=
+def sizes (op : Method) (xs : List Ty) : Option (Ty × Ty) :=
   match op,xs with
   | .all,[_,i] | .values,[_,i] | .entire,[_,i] | .close,[i,_] | .len,[.ref i,_] => some (i,.word)
   | .front,[i,t,_] | .back,[i,t,_] | .put,[t,_,i] => some (i,t)
-  | .key,[.ref t,_] => match layout rs t with | .product [i,_,_] => some (i,t) | _ => none
+  | .key,[.ref t,_] => some (.word,t)
   | _,_ => none
 
 structure Header (rs : List Record) (p : Checked) (q : CheckedProc) (op : Method) where
@@ -81,18 +81,20 @@ structure Header (rs : List Record) (p : Checked) (q : CheckedProc) (op : Method
   pos : Ty
   ticket : Ty
   paths : Range.Storage rs pos
-  iterator_ : layout rs it = .product [schema.mapTy,pos,.word]
-  part_ : op.part → layout rs ticket = .product [it,.word,schema.keyTy]
+  iterator_ : op ≠ .key → layout rs it = .product [schema.mapTy,pos,.word]
+  part_ : op.part → layout rs ticket = .product [schema.mapTy,pos,.word,.word,schema.keyTy]
   params : q.decl.args.map (·.ty) = op.params schema it ticket
   worker : op.Impl p q
 
 def header? (rs : List Record) (p : Checked) (q : CheckedProc) (op : Method) : Option (Header rs p q op) := do
   let ts := q.decl.args.map (·.ty)
-  let (it,ticket) ← sizes rs op ts
-  let .product [mapTy,pos,.word] := layout rs it | none
+  let (it,ticket) ← sizes op ts
+  -- The key accessor receives only the entry. Both owners start with
+  -- the same map, paths and count. Check each concrete shape below.
+  let .product (mapTy::pos::.word::_) := layout rs (if op = .key then ticket else it) | none
   let s ← Schema.read rs p mapTy
-  if h : layout rs it = .product [s.mapTy,pos,.word] then
-    if l : op.part → layout rs ticket = .product [it,.word,s.keyTy] then
+  if h : op ≠ .key → layout rs it = .product [s.mapTy,pos,.word] then
+    if l : op.part → layout rs ticket = .product [s.mapTy,pos,.word,.word,s.keyTy] then
       if e : ts = op.params s it ticket then
         return ⟨s,it,pos,ticket,← Range.storage rs pos,h,l,e,← op.read p q⟩
   none

@@ -764,15 +764,16 @@ static for field Mode Item _ _ _ in MapProjections
     pub fn btree_{field}s_{step}<K,V> ..Reader edit iter:BTreeProjection<K,V,BTree{Mode}>@tree -> item:&Item
       return &btree_iter_{step}(tree, edit iter.inner)?.{field}
 
-# The iterator owns the map. An outstanding entry keeps both the cursor and
-# original key until a value has been put back into its original slot.
+# A step transfers the map, position and count from iterator to entry.
+# Moving these fields directly avoids copying a nested iterator. The
+# entry holds the original key until a value fills the vacant slot.
 pub opaque record BTreePairs
 pub opaque record BTreeValues
 pub opaque record BTreeFull
 pub opaque record BTreeBounded
 pub opaque record TreeMutPosition front:TreeSide back:TreeSide first last:word
 pub resource BTreeIterMut<K,V,M,S> tree:BTreeMap<K,V> position:TreeMutPosition left:word
-pub resource BTreeMutEntry<K,V,M,S> iter:BTreeIterMut<K,V,M,S> slot:word key:K
+pub resource BTreeMutEntry<K,V,M,S> tree:BTreeMap<K,V> position:TreeMutPosition left slot:word key:K
 
 signature AllKeys take tree
 signature FromKey take tree edit lower, strict
@@ -801,27 +802,26 @@ static for kind input worker Mode Scope in MutableRanges
 
 pub fn btree_iter_mut_len<K,V,M>(iter:&BTreeIterMut<K,V,M,BTreeFull>) -> left => iter.left
 
-fn tree_mut_step<K,V,M,S> take iter(..):BTreeIterMut<K,V,M,S>, reverse -> entry, value ! iter
-  place position(..)
-  guard first != 0
-  slot := (if reverse == 0 then first else last) -% 1
-  tree_range_shift(&tree, ..)?
-  slots.take tree.entries slot item ?
-  unpack item ..
-  left -%= 1
-  pack entry ..
-
 static for step reverse in IterSteps
-  pub fn btree_iter_mut_{step}<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> entry, value ! iter
-    invoke tree_mut_step iter reverse .. ?
+  pub fn btree_iter_mut_{step}<K,V,M,S> take iter:BTreeIterMut<K,V,M,S> -> entry, value ! iter
+    with move iter as ..
+      place position(..)
+      select.nz next reverse last first
+      # Zero marks exhaustion. Checked subtraction refuses before either path moves.
+      slot := next - 1
+      invoke tree_range_shift &tree .. reverse ?
+      slots.take tree.entries slot item ?
+      unpack item ..
+      left -%= 1
+      pack entry ..
 
 namespace btree_iter_mut
   pub fn key<K,V,S>(edit entry:&BTreeMutEntry<K,V,BTreePairs,S>) -> key:&K => &entry.key
 
   pub fn put<K,V,M,S> take entry value -> iter:BTreeIterMut<K,V,M,S> ! entry value
     with move entry as ..
-      with edit iter as ..
-        invoke tree_restore .. ?
+      invoke tree_restore .. ?
+      pack iter ..
 
   pub fn close<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>) -> tree ! iter
     unpack iter ..

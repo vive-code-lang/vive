@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Entry.Replace.Slot
-import ViveProofs.Libraries.BTree.Range.Step
+import ViveProofs.Libraries.BTree.Range.Interval
 
 namespace ViveProofs.Libraries.BTree
 
@@ -35,11 +35,10 @@ def fields (tree : Value) (v : Arena) (x : Interval) (s : Paths) :=
 
 def iterator (v : Arena) (x : Interval) (s : Paths) := Value.record (fields v.object v x s)
 
-def pending (v : Arena) (x : Interval) (s : Paths) (i : Nat) :=
-  Value.record (fields (Replace.pending v i) v x s)
+def ticketFields (v : Arena) (x : Interval) (s : Paths) (i : Nat) :=
+  fields (Replace.pending v i) v x s ++ [.word (v.slot i).toUInt64,v.key i]
 
-def ticketOf (v : Arena) (x : Interval) (s : Paths) (i : Nat) :=
-  Value.record [pending v x s i,.word (v.slot i).toUInt64,v.key i]
+def ticketOf (v : Arena) (x : Interval) (s : Paths) (i : Nat) := Value.record (ticketFields v x s i)
 
 def nextOut (v : Arena) (x : Interval) (s : Paths) (b : Bool) (out : Paths) :=
   if x.live then #[none,some (ticketOf v (x.next b) out (x.rank b)),some (v.value (x.rank b))]

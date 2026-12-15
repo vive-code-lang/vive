@@ -31,7 +31,7 @@ end Length
 namespace Key
 
 def code : List Instr :=
-  [.step (.borrow 1 0 ⟨true,[2]⟩) 1 1,
+  [.step (.borrow 1 0 ⟨true,[4]⟩) 1 1,
    .ret true]
 
 abbrev Layout (_p : Checked) (q : CheckedProc) := PLift (Body q code 0)
