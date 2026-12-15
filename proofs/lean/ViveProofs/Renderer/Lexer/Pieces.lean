@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Delimiter
 import ViveProofs.Renderer.Lexer.Symbols
 import ViveProofs.Renderer.Lexer.Decimal
 
@@ -57,10 +56,9 @@ theorem Piece.advance (h : Piece src token tail) (acc : Tokens) (n : Nat) :
     cases ds with
     | nil => exact (valid.nonempty rfl).elim
     | cons x xs =>
-      obtain ⟨head,digits⟩ := List.forall_mem_cons.mp valid.digits
-      obtain ⟨taken,removed⟩ := consume digits mark.end_digits
-      simp [scan,CoreSyntax.span_eq,head,digit_not_space head,digit_not_start head,taken,removed,
-        decimal_iff.mpr valid,finish_iff.mpr mark]
+      have head := valid.digits x (by simp)
+      rw [List.cons_append,scan,takeDigits_complete valid mark.end_digits]
+      simp [head,digit_not_space head,digit_not_start head,finish_iff.mpr mark]
   | punct sign =>
     obtain ⟨w,nil,num⟩ := sign.head.categories
     simp [scan,w,nil,num,symbol_iff.mpr sign]
@@ -68,7 +66,7 @@ theorem Piece.advance (h : Piece src token tail) (acc : Tokens) (n : Nat) :
 theorem step (ok : scan (n+1) (c :: cs) acc = some result) :
     ∃ token tail, Piece (c::cs) token tail ∧ scan n tail (token.toList ++ acc) = some result := by
   rw [scan] at ok
-  simp only [takeName_eq,CoreSyntax.span_eq] at ok
+  simp only [takeName_eq] at ok
   split at ok
   · rename_i white
     exact ⟨_,_,.white (white_iff.mp white),ok⟩
@@ -81,11 +79,10 @@ theorem step (ok : scan (n+1) (c :: cs) acc = some result) :
     simp only [String.toList,List.cons_append,List.takeWhile_append_dropWhile] at h
     exact ⟨_,_,h,ok⟩
   split at ok
-  · obtain ⟨v,valid,ok⟩ := Option.bind_eq_some.mp ok
-    obtain ⟨⟨t,tail⟩,last,ok⟩ := Option.bind_eq_some.mp ok
-    have h := Piece.numeral (decimal_iff.mp valid) (finish_iff.mp last)
-    simp only [List.cons_append,List.takeWhile_append_dropWhile] at h
-    exact ⟨_,_,h,ok⟩
+  · rename_i head
+    obtain ⟨⟨t,tail⟩,valid,ok⟩ := Option.bind_eq_some.mp ok
+    obtain ⟨v,ds,more,numeral,whole,last⟩ := takeDigits_sound head valid
+    exact ⟨_,_,whole.symm ▸ Piece.numeral numeral (finish_iff.mp last),ok⟩
   · obtain ⟨⟨t,tail⟩,sign,ok⟩ := Option.bind_eq_some.mp ok
     exact ⟨_,_,.punct (symbol_iff.mp sign),ok⟩
 

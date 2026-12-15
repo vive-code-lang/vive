@@ -18,10 +18,10 @@ def Alone (x : Char) (tail : List Char) :=
 @[simp] theorem alone_cons : Alone x (y::rest) ↔ pair x y ∉ outside ∧ pair x y ∉ pairTokens := by simp [Alone]
 
 private theorem compound (h : pair c d ∈ outside ++ pairTokens) :
-    c ∈ pairStarts ∧ c ∈ singles ∧ (spaces d || continuesName d) = false := by
+    c ∈ pairStarts ∧ c ∈ singles ∧ (d ∈ singles ∧ d ∈ pairStarts) := by
   have mark := (by decide : ∀ p ∈ outside ++ pairTokens, p.toList.head! ∈ singles) _ h
   have tail := (by decide : ∀ p ∈ outside ++ pairTokens,
-    p.toList.getLast?.any (fun y => spaces y || continuesName y) = false) _ h
+    p.toList.getLast! ∈ singles ∧ p.toList.getLast! ∈ pairStarts) _ h
   exact ⟨List.mem_map.mpr ⟨_,h,rfl⟩,mark,tail⟩
 
 private theorem permitted (h : p ∈ pairTokens) : p ∉ outside :=
@@ -67,7 +67,7 @@ private theorem paired (ok : pair c d ∈ pairTokens) :
   obtain ⟨start,one,more⟩ := compound (List.mem_append.mpr (Or.inr ok))
   have safe := permitted ok
   unfold pair at ok safe
-  simp [symbol,punctuator,more,start,one,ok,safe,pair]
+  simp [symbol,punctuator,more.1,more.2,start,one,ok,safe,pair]
 
 theorem symbol_iff : symbol c cs = some (token,rest) ↔ Symbol c cs token rest := by
   constructor
@@ -86,7 +86,7 @@ theorem symbol_iff : symbol c cs = some (token,rest) ↔ Symbol c cs token rest 
         intro bad
         obtain ⟨start,one,more⟩ := compound (List.mem_append.mpr (Or.inl bad))
         unfold pair at bad
-        simp [symbol,punctuator,more,start,one,bad] at h
+        simp [symbol,punctuator,more.1,more.2,start,one,bad] at h
       have ok : pair c d ∈ pairTokens := Classical.byContradiction fun no => one (alone_cons.mpr ⟨safe,no⟩)
       rw [paired ok] at h
       split at h

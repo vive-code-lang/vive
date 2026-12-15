@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Lexer.Span
 import ViveProofs.Wire.Decimal
-import ViveProofs.Text.Natural
 
 /-! The C profile accepts exactly the canonical unsigned decimal
     numerals, with their mathematical values. -/
@@ -11,8 +10,8 @@ open Vive.C.Scalar.Lexer
 
 open Wire (Numeral)
 
-private theorem digit (d : Nat) (h : d < 10) : d.digitChar.toNat = 48+d :=
-  (by decide : ∀ i : Fin 10, i.val.digitChar.toNat = 48+i.val) ⟨d,h⟩
+private theorem digit (d : Nat) (h : d < 10) : d.digitChar.toNat = d+48 :=
+  (by decide : ∀ i : Fin 10, i.val.digitChar.toNat = i.val+48) ⟨d,h⟩
 
 private theorem char_value {c : Char} (h : c.isDigit) : ∃ d < 10, d.digitChar = c := by
   have hh := (digit_iff c).mp h
@@ -22,69 +21,45 @@ private theorem char_value {c : Char} (h : c.isDigit) : ∃ d < 10, d.digitChar 
   rw [digit _ bound]
   omega
 
-private theorem leading (valid : Numeral n digits) (eq : digits = '0' :: rest) : n = 0 ∧ rest = [] := by
-  induction valid generalizing rest with
-  | one d =>
-    have parts := List.cons.inj eq
-    have h := digit _ d
-    rw [parts.1] at h
-    change 48 = 48+_ at h
-    exact ⟨by omega,parts.2.symm⟩
-  | @more n cs d prefix_ positive hd ih =>
-    cases cs with
-    | nil => exact (prefix_.nonempty rfl).elim
-    | cons c cs =>
-      have head := (List.cons.inj eq).1
-      have zero := (ih (rest := cs) (by rw [head])).1
-      omega
-
-private theorem extended (more : List Char) (valid : Numeral n front) (pos : n > 0)
-    (digits : ∀ c ∈ more, c.isDigit) : ∃ m, Numeral m (front ++ more) := by
-  induction more generalizing n front with
-  | nil => simpa using (show ∃ m, Numeral m front from ⟨_,valid⟩)
+private theorem read (start : Numeral n first)
+    (ok : takeDigits ending n cs = some result) :
+    ∃ m ds tail, Numeral m ds ∧ first ++ cs = ds ++ tail ∧ ending m tail = some result := by
+  induction cs generalizing n first with
+  | nil => exact ⟨_,_,[],start,rfl,ok⟩
   | cons c cs ih =>
-    have h := List.forall_mem_cons.mp digits
-    obtain ⟨d,bound,rfl⟩ := char_value h.1
-    simpa using ih (valid.more pos bound) (by omega) h.2
+    rw [takeDigits] at ok
+    split at ok
+    · rename_i h
+      split at ok
+      · contradiction
+      · obtain ⟨d,hd,rfl⟩ := char_value h
+        simp [digit d hd] at ok
+        simpa using ih (start.more (by omega) hd) ok
+    · exact ⟨_,_,_,start,rfl,ok⟩
 
-private theorem canonical (notZero : ∀ c rest, cs ≠ '0'::c::rest) (present : cs ≠ [])
-    (digits : ∀ c ∈ cs, c.isDigit) : ∃ n, Numeral n cs := by
-  cases cs with
-  | nil => contradiction
-  | cons c cs =>
-    obtain ⟨a,tail⟩ := List.forall_mem_cons.mp digits
-    obtain ⟨d,bound,rfl⟩ := char_value a
-    by_cases zero : d = 0
-    · subst d
-      cases cs with
-      | nil => exact ⟨_,.one bound⟩
-      | cons a rest => exact (notZero a rest rfl).elim
-    · exact extended cs (.one bound) (by omega) tail
+theorem takeDigits_sound (h : c.isDigit) (ok : takeDigits ending (c.toNat - '0'.toNat) cs = some result) :
+    ∃ m ds tail, Numeral m ds ∧ c :: cs = ds ++ tail ∧ ending m tail = some result := by
+  obtain ⟨d,hd,rfl⟩ := char_value h
+  simp [digit d hd] at ok
+  exact read (.one hd) ok
 
-private theorem digits (cs : List Char) (start : Nat) :
-    cs.foldlM decimal.digit start = some n ↔
-      (∀ c ∈ cs, c.isDigit) ∧ cs.foldl Text.decimalStep start = n := by
-  induction cs generalizing start with
-  | nil => simp
-  | cons c cs ih =>
-    cases h : c.isDigit <;> simp [List.foldlM_cons,decimal.digit,h,ih,Text.decimalStep]
+/-- Reading a canonical prefix leaves its value and the entire remaining input. -/
+private theorem continued (valid : Numeral n ds) (front : ds = x :: xs) (tail : List Char) :
+    takeDigits ending (x.toNat - '0'.toNat) (xs ++ tail) = takeDigits ending n tail := by
+  induction valid generalizing xs tail with
+  | one hd => cases front; simp [digit _ hd]
+  | @more n ds d pre pos hd ih =>
+    cases ds with
+    | nil => exact (pre.nonempty rfl).elim
+    | cons a as_ =>
+      cases front
+      have dig := (Numeral.one hd).digits _ (List.mem_singleton.mpr rfl)
+      simpa [takeDigits,digit d hd,dig,Nat.ne_of_gt pos] using ih rfl (d.digitChar :: tail)
 
-private theorem value (h : Numeral n cs) : cs.foldl Text.decimalStep 0 = n :=
-  ((Text.toNat_iff (String.mk cs)).mp h.parse).value
-
-theorem decimal_iff : decimal cs = some n ↔ Numeral n cs := by
-  unfold decimal
-  split
-  · exact ⟨by intro h; contradiction,fun valid => (valid.nonempty rfl).elim⟩
-  · exact ⟨by intro h; contradiction,fun valid => by have := (leading valid rfl).2; contradiction⟩
-  · rename_i present notZero
-    rw [digits]
-    constructor
-    · rintro ⟨ds,total⟩
-      obtain ⟨m,valid⟩ := canonical notZero present ds
-      rw [value valid] at total
-      exact total ▸ valid
-    · exact fun h => ⟨h.digits,value h⟩
+theorem takeDigits_complete (valid : Numeral n (x :: xs)) (stop : Stops Char.isDigit tail) :
+    takeDigits ending (x.toNat - '0'.toNat) (xs ++ tail) = ending n tail := by
+  rw [continued valid rfl]
+  cases tail <;> simp_all [takeDigits]
 
 inductive Ending (n : Nat) : List Char → Token → List Char → Prop
   | plain (last : NumberEnd tail) : Ending n tail (.number n) tail

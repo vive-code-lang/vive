@@ -39,13 +39,14 @@ def continuesName (c : Char) := startsName c || c.isDigit
 
 def spaces (c : Char) := c == ' ' || ('\t' ≤ c && c ≤ '\r')
 
-def decimal (chars : List Char) : Option Nat :=
-  match chars with
-  | [] | '0' :: _ :: _ => none
-  | _ => chars.foldlM digit 0
-where
-  @[inline] digit (n : Nat) (c : Char) : Option Nat :=
-    if c.isDigit then some (n * 10 + (c.toNat - '0'.toNat)) else none
+/-- Extend a decimal prefix. A leading zero cannot have another digit. -/
+def takeDigits (numberEnd : Nat → List Char → Option (Token × List Char))
+    (n : Nat) : List Char → Option (Token × List Char)
+  | [] => numberEnd n []
+  | c :: cs =>
+    if c.isDigit then
+      if n = 0 then none else takeDigits numberEnd (n * 10 + (c.toNat - '0'.toNat)) cs
+    else numberEnd n (c :: cs)
 
 /-- Recognize the supported unsigned suffixes and enforce a token boundary. -/
 @[inline] def finish (n : Nat) (chars : List Char) : Option (Token × List Char) :=
@@ -86,8 +87,8 @@ def symbol (x : Char) (tail : List Char) : Option (Token × List Char) := do
   let (compound,one) ← punctuator x
   let single := (one,tail)
   let y::rest := tail | return single
-  -- A separator or a name or number ends a single punctuator.
-  unless compound && !(spaces y || continuesName y) do return single
+  -- Every compound's second character also occurs as a compound prefix.
+  unless compound && (punctuator y).any (·.1) do return single
   let pair := String.mk [x,y]
   if outside.contains pair then none
   else if pairTokens.contains pair then
@@ -112,9 +113,7 @@ def scan (fuel : Nat) (chars : List Char) (acc : Tokens)
       let (name,rest) := takeName (String.singleton x) xs
       scan k rest (.name name :: acc) numberEnd
     else if x.isDigit then
-      let (digits,tail) := xs.span Char.isDigit
-      let n ← decimal (x :: digits)
-      let (t,rest) ← numberEnd n tail
+      let (t,rest) ← takeDigits numberEnd (x.toNat - '0'.toNat) xs
       scan k rest (t :: acc) numberEnd
     else
       let (t,rest) ← symbol x xs
