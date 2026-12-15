@@ -240,6 +240,7 @@ def qualify(src, path, member, names):
 def export_worker(src, worker):
     """Expose a slot adapter through the same package roots as its value."""
     if not hasattr(src, "package_members"):
+        src.local_exports.add(worker)
         return src.module_prefix + worker
     path = str(src.path)
     for root in src.files.values():
@@ -249,6 +250,7 @@ def export_worker(src, worker):
             if alias != default:
                 label += " as " + alias
             _insert(root, f"pub import {label} ({worker})")
+            root.local_exports.add(worker)
     return worker
 
 
@@ -346,6 +348,7 @@ def rewrite(src):
         # generated types and workers, even through another file.
         for path in src.labels.values():
             if members := getattr(src.files.get(Path(path)), "package_members", {}):
+                src.local_exports.update(members.values())
                 dependency_exports[path].update(n if n == key else f"{n} as {key}" for n, key in members.items())
                 if path not in available:
                     extra[path] = {"path": path}

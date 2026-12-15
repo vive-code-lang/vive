@@ -314,7 +314,8 @@ def _export_roots(manifest, groups, files, pairs, interfaces, prefix=""):
 
     def members(file):
         body = files[file].bindings
-        scope = _visible(str(file), dict(body["exports"]), dict(body["reexports"]))
+        exports = dict(body["exports"]) | {str(file): files[file].local_exports}
+        scope = _visible(str(file), exports, dict(body["reexports"]))
         return {(p, n) for n, origins in scope.items() for p in origins}
 
     roots = [{(manifest.parent / name).resolve(): [name] for name in group} for group in groups]

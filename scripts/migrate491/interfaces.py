@@ -136,14 +136,8 @@ def public_aliases(files, manifest):
     return moves
 
 
-def select_aliases(src, selection, manifests, selected):
-    """Select an interface separately from a same-named type in a dependency."""
-    from .edits import fresh
-
-    moves = {(path, name): move for provider in manifests.values() if provider is not selection
-             for (path, name), move in provider.interfaces.items() if path in selection.routes.get(name, {})}
-    if not moves:
-        return
+def protocol_sites(src):
+    """Locate authored protocol declarations, implementations and closures."""
     sites, own = defaultdict(set), set()
     for head, _ in _contracts(src):
         if head[0].text == "interface":
@@ -160,6 +154,18 @@ def select_aliases(src, selection, manifests, selected):
     for place, colon, ty in zip(src.tokens, src.tokens[1:], src.tokens[2:]):
         if place.start in closures and colon.text == ":":
             sites[ty.text].add(ty.start)
+    return own, sites
+
+
+def select_aliases(src, selection, manifests, selected):
+    """Select an interface separately from a same-named type in a dependency."""
+    from .edits import fresh
+
+    moves = {(path, name): move for provider in manifests.values() if provider is not selection
+             for (path, name), move in provider.interfaces.items() if path in selection.routes.get(name, {})}
+    if not moves:
+        return
+    own, sites = protocol_sites(src)
     occupied = {t.text for t in src.tokens}
     visible = {(s["declaration"]["file"], s["name"]) for s in src.signatures if s["scope"] == "imported"}
     qualified, aliases, workers = set(), {}, {}

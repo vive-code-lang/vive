@@ -136,7 +136,10 @@ keeps the method `Editor_paint`. The declarations in `image.vive`
 still use `Editor` locally, and a C client still sees `vv_obj_Editor`
 for the dynamic type declared in `lib.vive`. Migrate a dependent
 project with its provider so method calls and implementations select
-the new interface name.
+the new interface name. A client can keep its own private interface
+by selecting the imported type under an alias such as `Editor_type`.
+The export file also republishes any generated types, workers and
+checked word entries used by native callers.
 Update these lists when you add new procedures.
 
 A family or fragment can also share its name with a worker from

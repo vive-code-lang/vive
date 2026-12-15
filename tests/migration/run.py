@@ -269,12 +269,17 @@ def package_conflict(work, draft, vive):
                        "impl Editor for Counter\n  apply = offset\n")
     client = work / "client"
     client.mkdir()
-    (client / "vive.toml").write_text('[package]\nname="client"\nversion="1"\n[dependencies]\nqueue={path=".."}\n')
+    (client / "vive.toml").write_text('[package]\nname="client"\nversion="1"\nsources=["lib.vive","step.vive"]\n'
+                                      '[dependencies]\nqueue={path=".."}\n')
+    (client / "step.vive").write_text("private interface Editor\n  step(self:&Self, x:word) -> :word\n"
+                                      "pub fn next(x:Editor):word\n  using bump:Editor := fn n => n +% 1\n"
+                                      "  return Editor.step(bump,x.bits)?\n")
     (client / "lib.vive").write_text("pub fn count(x:Editor):word\n  c := Counter(40)\n"
                                      "  guard c.apply(0)? == 40\n  static for Trait in [Editor]\n"
                                      "    return {Trait}.apply(c,x.bits)?\n")
     assert main(["--write", str(client)], draft=draft, vive=vive) == 0
     assert run(vive, "run", client, "--entry", "count", "--inputs", "2")["result"] == 42
+    assert run(vive, "run", client, "--entry", "next", "--inputs", "2")["result"] == 3
 
 
 def versioned_dependencies(work, draft, vive):
@@ -536,8 +541,10 @@ def native_values(work, draft, vive):
     aliases = [f'"entry.{n}"="vive_{n}"' for n in [*corpus["dimensions"], "mirror"]]
     flat = work / "flat"
     flat.mkdir()
-    (flat / "vive.toml").write_text('[package]\nname="flat"\nversion="1"\n')
-    (flat / "lib.vive").write_text("module flat; import flags; pub extent()->word => 2;\n")
+    (flat / "vive.toml").write_text('[package]\nname="flat"\nversion="1"\nsources=["lib.vive","types.vive"]\n')
+    (flat / "types.vive").write_text("type Mode = u8\n")
+    (flat / "lib.vive").write_text("module flat; import flags; pub extent()->word => 2;\n"
+                                   "pub interface Mode { read(self:&Self) -> result:word; }\n")
     (flat / "flags.vive").write_text("module flags; pub type Key = word; pub bit(x:bool)->bool => x;\n"
                                      "pub narrow(x:i8)->i8 => x;\n")
     (app / "vive.toml").write_text('[package]\nname="packets"\nversion="1"\n'
