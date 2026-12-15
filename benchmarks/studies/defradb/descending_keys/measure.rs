@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // stock.rs contains the pinned encoder functions and their original constants.
 include!("stock.rs");
-use std::{hint::black_box, io::{self, Read}, time::Instant};
+use std::{io::{self, Read}, time::Instant};
+#[cfg(not(postings))]
+use std::hint::black_box;
 
 unsafe extern "C" { fn vive_complement(data: *mut u8, len: usize, out: *mut u64) -> bool; }
 fn serial(data: &mut [u8]) {
@@ -59,6 +61,7 @@ fn encode_batch(data: &[Row], split_work: bool) -> Vec<Vec<u8>> {
     out
 }
 
+#[cfg(not(postings))]
 fn batches(data: &[Row], width: usize) {
     for rows in data.chunks(width).chain([&data[..0], &data[..1]]) {
         for parallel in [false, true] {
@@ -82,14 +85,74 @@ fn batches(data: &[Row], width: usize) {
         println!("{block} {arm} {elapsed} {}", data.len()*passes);
     }}
 }
+#[cfg(postings)]
+fn build_index(data: &[Row], path: &str) {
+    use std::ffi::{c_char, c_void, CString};
+    type Statement = *mut c_void;
+    unsafe extern "C" {
+        fn prepare_index(path: *const c_char) -> Statement;
+        fn begin_index(stmt: Statement);
+        fn insert_posting(stmt: Statement, key: *const u8, len: usize, id: i64);
+        fn commit_index(stmt: Statement);
+        fn reopen_index(stmt: Statement, path: *const c_char) -> Statement;
+        fn expect_posting(stmt: Statement, key: *const u8, len: usize, id: i64);
+        fn finish_index(stmt: Statement);
+    }
+    // IDs identify input positions within a shuffle. Sort by the original
+    // strings descending, not by the encoder or the expected wire bytes.
+    let mut order: Vec<_> = (0..data.len()).collect();
+    order.sort_by(|&a, &b| data[b].0.cmp(&data[a].0).then(a.cmp(&b)));
+    let filename = CString::new(path).unwrap();
+    for block in 0..4 {
+        for step in 0..2 {
+            let arm = (block + step) % 2;
+            std::fs::File::create_new(path).unwrap();
+            // One statement owner, used only on this thread. Each insert
+            // clears its borrowed key binding before returning.
+            let stmt = unsafe { prepare_index(filename.as_ptr()) };
+            let start = Instant::now();
+            unsafe { begin_index(stmt) };
+            let keys = encode_batch(data, arm == 1);
+            for (id, key) in keys.iter().enumerate() {
+                unsafe { insert_posting(stmt, key.as_ptr(), key.len(), id as i64) };
+            }
+            drop(keys);
+            unsafe { commit_index(stmt) };
+            let elapsed = start.elapsed().as_nanos();
+            let reader = unsafe { reopen_index(stmt, filename.as_ptr()) };
+            for &id in &order {
+                let key = &data[id].1;
+                unsafe { expect_posting(reader, key.as_ptr(), key.len(), id as i64) };
+            }
+            unsafe { finish_index(reader) };
+            std::fs::remove_file(path).unwrap();
+            println!("{block} {arm} {elapsed} {}", data.len());
+        }
+    }
+}
+
 fn main() {
+    #[cfg(postings)]
+    if std::env::args().nth(1).as_deref() == Some("--sqlite-version") {
+        unsafe extern "C" { fn sqlite3_libversion_number() -> i32; }
+        println!("{}", unsafe { sqlite3_libversion_number() });
+        return;
+    }
     let mut text = String::new(); io::stdin().read_to_string(&mut text).unwrap();
     let data: Vec<_> = text.lines().map(|line| {
         let (raw, expected) = line.split_once(':').unwrap(); (decode_hex(raw), decode_hex(expected))
     }).collect();
     assert!(!data.is_empty());
+    #[cfg(postings)]
+    return build_index(&data, &std::env::args().nth(1).unwrap());
+    #[cfg(not(postings))]
+    measure(&data);
+}
+
+#[cfg(not(postings))]
+fn measure(data: &[Row]) {
     if let Some(width) = std::env::args().nth(1) {
-        return batches(&data, width.parse().unwrap());
+        return batches(data, width.parse().unwrap());
     }
     let controls = [vec![], vec![0], vec![255], vec![0,0,255], (0..=255).collect()];
     // These independent edge rows are not part of the workload distribution.
@@ -97,7 +160,7 @@ fn main() {
         let stock = encode(0, &input);
         for arm in 1..4 { assert_eq!(encode(arm, &input), stock); }
     }
-    for (input, expected) in &data {
+    for (input, expected) in data {
         for arm in 0..4 { assert_eq!(&encode(arm, input), expected); }
     }
     let expected_sum: usize = data.iter().map(|(_, d)| d.len() + d[PREFIX.len()+1] as usize).sum();
@@ -108,7 +171,7 @@ fn main() {
             let repeats = if arm == 2 { 1 } else { 64 };
             let start = Instant::now();
             let mut sum = 0usize;
-            for _ in 0..repeats { for (input, _) in &data {
+            for _ in 0..repeats { for (input, _) in data {
                 let d = black_box(encode(arm, black_box(input)));
                 sum += d.len() + d[PREFIX.len()+1] as usize;
             }}
