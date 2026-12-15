@@ -33,7 +33,7 @@ def Binding.field? (binding : Binding) (record member : String) : Option Field :
   fields[member]?
 
 private def memberPath (path : String) : Except String String := do
-  unless (path.splitOn ".").all (Identifier.valid ·) do
+  unless Identifier.validPath path do
     throw s!"expected a C member path, got '{path}'"
   return path
 

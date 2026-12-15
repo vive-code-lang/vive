@@ -54,14 +54,15 @@ theorem permit_iff : parsePermit names text = .ok p ↔ Member names text p := b
     rename_i valid
     cases ok
     obtain ⟨l,f⟩ := Bool.and_eq_true_iff.mp valid
-    exact ⟨key,⟨path,_,(Text.splitOn_iff _ '@').mp effect,(Text.splitOn_iff _ '.').mp rfl,
-      (Text.splitOn_iff _ '.').mp parts,labels_iff.mp l,labels_iff.mp f⟩,root_iff.mp index⟩
+    obtain ⟨labels,names_,effects⟩ := (Grammar.Lexical.namePath_iff _).mp l
+    exact ⟨key,⟨path,labels,(Text.splitOn_iff _ '@').mp effect,names_,
+      (Text.splitOn_iff _ '.').mp parts,effects,labels_iff.mp f⟩,root_iff.mp index⟩
   · rintro ⟨key,⟨path,labels,form,names_,members,effects,fields⟩,origin⟩
     have split_ : text.splitOn "@" = [p.effect,path] := (Text.splitOn_iff _ '@').mpr form
     have paths : path.splitOn "." = key :: p.fields := (Text.splitOn_iff _ '.').mpr members
-    have tags : p.effect.splitOn "." = labels := (Text.splitOn_iff _ '.').mpr names_
+    have tags := (Grammar.Lexical.namePath_iff p.effect).mpr ⟨labels,names_,effects⟩
     have root := root_iff.mpr origin
-    simp [parsePermit,split_,paths,tags,root,labels_iff.mpr effects,labels_iff.mpr fields,pure,Except.pure,bind,Except.bind]
+    simp [parsePermit,split_,paths,tags,root,labels_iff.mpr fields,pure,Except.pure,bind,Except.bind]
 
 theorem Spells.resolve (s : Spells text effect key fields) :
     parsePermit names text = .ok p ↔ p.effect = effect ∧ p.fields = fields ∧ Root names key p.slot := by

@@ -61,15 +61,8 @@ theorem symbolLabel (h : Name (Vive.SourceSlots.spelling s) hyphen) : labelName 
 def FamilyName (s : String) (hyphen := false) :=
   ∃ xs, Text.Delimited '.' s.toList xs ∧ ∀ x ∈ xs, Name x hyphen
 
-theorem familyName_iff (s : String) (hyphen := false) : Codes.familyName s hyphen ↔ FamilyName s hyphen := by
-  simp only [FamilyName,←Text.splitOn_iff,exists_eq_left']
-  change Codes.familyName s hyphen ↔ ∀ x ∈ s.splitOn ".", Name x hyphen
-  unfold Codes.familyName
-  split
-  · simp only [List.all_eq_true,name_iff]
-  · rename_i h
-    have one : s.splitOn "." = [s] := (Text.splitOn_one s '.').mpr ⟨rfl,mt (Text.contains_iff ..).mpr h⟩
-    simp [one,name_iff]
+theorem familyName_iff (s : String) (hyphen := false) : Vive.Identifier.validPath s hyphen ↔ FamilyName s hyphen :=
+  Grammar.Lexical.namePath_iff s hyphen
 
 theorem FamilyName.simple (h : Name s) : FamilyName s := by
   have plain : '.' ∉ s.toList := h.excludes (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
@@ -213,7 +206,7 @@ theorem joinedProtected {f m front back : String} (family : Name f true) (member
   have no : '.' ∉ back.toList := by rw [key]; simp [-String.toList,markFree member (.inr rfl)]
   have both := split front back (by rw [root]; simp [-String.toList,markFree family (.inl rfl)])
     (by rw [key]; simp [-String.toList,markFree member (.inl rfl)])
-  have valid : Codes.familyName f true := (familyName_iff _ true).mpr
+  have valid : Vive.Identifier.validPath f true := (familyName_iff _ true).mpr
     ⟨[f],.last (markFree family (.inr rfl)),by simpa⟩
   have parts : Codes.parts? (front ++ "::" ++ back) = some (f,back) := by
     have same : ".".intercalate [f] = f := rfl

@@ -29,7 +29,7 @@ def MapHeader.parse (args : List String) : Result MapHeader := do
   let (spawn?,opts) := Source.splitSpawn opts
   let capture ← readCapture opts
   let name ← SourceSlots.declaration name
-  unless SourceSlots.symbol mapper || (mapper.splitOn ".").all (Identifier.valid · true) do throw s!"invalid map procedure '{mapper}'"
+  unless SourceSlots.symbol mapper || Identifier.validPath mapper true do throw s!"invalid map procedure '{mapper}'"
   return {name, src, dst, mapper, capture, reverseInput, spawn?}
 
 def MapHeader.spec (h : MapHeader) (isPrivate : Bool) : Result MapSpec := do

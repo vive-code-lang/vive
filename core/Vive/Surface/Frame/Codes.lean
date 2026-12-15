@@ -134,7 +134,7 @@ def Codes.parts? (name : String) : Option (String × String) := do
   guard (name.contains ':')
   let [group,member] := name.splitOn "::" | none
   let family := Source.labelPath group
-  guard (Codes.familyName family true)
+  guard (Identifier.validPath family true)
   return (family,member)
 
 def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel := do

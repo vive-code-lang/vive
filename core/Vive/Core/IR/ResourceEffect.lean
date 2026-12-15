@@ -18,7 +18,7 @@ def parsePermit (names : List String) (spec : String) : Except String Permit := 
   let [label,path] := spec.splitOn "@" | throw "expected effect@input[.field]"
   let root :: fields := path.splitOn "." | throw "missing resource path"
   let some i := root.toNat? <|> names.findIdx? (· == root) | throw s!"unknown policy input '{root}'"
-  unless (label.splitOn ".").all (Identifier.valid ·) && fields.all (Identifier.valid ·) do
+  unless Identifier.validPath label && fields.all (Identifier.valid ·) do
     throw s!"invalid effect or field in '{spec}'"
   return ⟨label,i,fields⟩
 

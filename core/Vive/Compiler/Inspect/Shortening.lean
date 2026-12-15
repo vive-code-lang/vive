@@ -105,7 +105,7 @@ private def bareRead? (row : String) (ts : Array Surface.Token) : Option RangeEd
     unless Identifier.valid name.text do continue
     let start := ts[j]!.column
     let path := ((row.drop start).take (t.column - 1 - start)).trim
-    if (path.splitOn ".").all (fun n => Identifier.valid n) then
+    if Identifier.validPath path then
       return ⟨name.column-1, t.column, path⟩
   none
 

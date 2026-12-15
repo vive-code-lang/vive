@@ -28,7 +28,7 @@ def identifier (name : String) : Result String :=
   if Identifier.valid name (allowHyphen := true) then .ok name
   else if name.isEmpty then .error "expected a name"
   else .error <|
-    if (name.splitOn ".").all (Identifier.valid · true) then
+    if Identifier.validPath name true then
       s!"unexpected qualified name '{name}'. Check the member and this file's imports. Declarations take plain names."
     else
       s!"invalid name '{name}'. Start with a letter or underscore, then use letters, digits, underscores or hyphens."

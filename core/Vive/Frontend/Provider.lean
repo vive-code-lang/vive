@@ -61,7 +61,7 @@ where
 
 def withSubject (spec : String) : Result (String × String) := do
   let [label,subject] := spec.splitOn "@" | throw "expected effect@input"
-  unless label != "pure" && (label.splitOn ".").all (Identifier.valid ·) do throw s!"invalid effect '{label}'"
+  unless label != "pure" && Identifier.validPath label do throw s!"invalid effect '{label}'"
   return (label,subject)
 
 def inputs (slots : List Slot) (subject : String) : Result ((Nat × Slot) × Option (Nat × Slot)) := do

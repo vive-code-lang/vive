@@ -45,6 +45,25 @@ where
 @[inline] def valid (name : String) (allowHyphen := false) (start := 0) : Bool :=
   (prefixEnd? name allowHyphen start).any (· == name.utf8ByteSize)
 
+/-- A qualified name contains one or more identifiers separated by dots. -/
+def validPath (name : String) (hyphen := false) := go 0
+where
+  go (start : Nat) : Bool :=
+    match h : prefixEnd? name hyphen start with
+    | none => false
+    | some stop => stop == name.utf8ByteSize || (name.get ⟨stop⟩ == '.' && go (stop+1))
+  termination_by name.utf8ByteSize - start
+  decreasing_by
+    unfold prefixEnd? at h
+    split at h <;> try contradiction
+    rename_i live
+    dsimp only at h
+    split at h <;> try contradiction
+    have moved : start < stop := by
+      rw [←Option.some.inj h]
+      exact Text.skip_ge name name.endPos _ ⟨start+1⟩
+    exact Nat.sub_lt_sub_left (by simpa [String.atEnd] using live) (by omega)
+
 private def escape (c : Char) (_ : ¬c.isAlphanum) :=
   "_" ++ String.mk (Nat.toDigits 16 c.toNat) ++ "_"
 

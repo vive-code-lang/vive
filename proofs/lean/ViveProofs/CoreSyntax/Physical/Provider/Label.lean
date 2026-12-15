@@ -16,11 +16,8 @@ def Label (s : String) :=
 def Subject (text label subject : String) :=
   Delimited '@' text.toList [label,subject] ∧ Label label
 
-theorem label_iff (s : String) :
-    (s != "pure" && (s.splitOn ".").all (Vive.Identifier.valid ·)) ↔ Label s := by
-  have parts (xs) : s.splitOn "." = xs ↔ Delimited '.' s.toList xs := Text.splitOn_iff s '.'
-  simp only [Label,←parts,Bool.and_eq_true,bne_iff_ne,List.all_eq_true,Grammar.Lexical.name_iff]
-  simp
+theorem label_iff (s : String) : (s != "pure" && Vive.Identifier.validPath s) ↔ Label s := by
+  simp only [Label,Bool.and_eq_true,bne_iff_ne,Grammar.Lexical.namePath_iff]
 
 theorem subject_iff : withSubject s = .ok (label,subject) ↔ Subject s label subject := by
   constructor

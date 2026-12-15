@@ -11,10 +11,6 @@ namespace Vive.Surface.Frame
 def invalidCodeRow (row : Source.Line) (reason : String) : Except String α :=
   failAt (row.file.getD "<source>") (Site.atPosition row.number row.column) "S_SYNTAX" reason
 
-def Codes.familyName (name : String) (hyphen := false) :=
-  if name.contains '.' then (name.splitOn ".").all (Identifier.valid · hyphen)
-  else Identifier.valid name hyphen
-
 namespace CodeColumns
 open Source (Line Declaration)
 
@@ -59,7 +55,7 @@ def storage (ty : String) : String × Option (String × Bool) :=
     let width := Core.IR.WordWidth.storageName width
     let raw := familyRole (tail.dropRight 1)
     let role := (Source.labelPath raw.1,raw.2)
-    if width.startsWith "u" && tail.endsWith ">" && Codes.familyName role.1 true then
+    if width.startsWith "u" && tail.endsWith ">" && Identifier.validPath role.1 true then
       (width,some role)
     else (ty,none)
   | _ => (Core.IR.WordWidth.storageName ty,none)

@@ -211,6 +211,11 @@ private theorem readASCII (cs : List Char) (a i : Nat)
   funext s stop p start
   symm; exact (readScalars ..).property
 
+theorem skip_ge (s : String) (stop : String.Pos) (p : Char → Bool) (i : String.Pos) :
+    i.byteIdx ≤ (Substring.takeWhileAux s stop p i).byteIdx := by
+  fun_induction Substring.takeWhileAux s stop p i <;> rw [Substring.takeWhileAux.eq_1] <;>
+    simp_all [-Nat.not_lt] <;> omega
+
 /-- Byte offset at the end of the maximal prefix accepted by `p`. -/
 @[inline] def scan (s : String) (p : Char → Bool) (i : Nat := 0) :=
   (Substring.takeWhileAux s s.endPos p ⟨i⟩).byteIdx

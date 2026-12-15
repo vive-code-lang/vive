@@ -75,7 +75,7 @@ theorem header_iff : MapHeader.parse ws = .ok h ↔ HeaderForm ws h := by
         cases Except.ok.inj e
         obtain ⟨prefix_,yes⟩ := flag _ source
         rw [←Header.suffix opts, option_iff.mp read] at prefix_
-        exact ⟨by simpa [words,tail] using congrArg (n :: ·) prefix_,yes,valid,by simpa using good⟩
+        exact ⟨by simpa [words,tail] using congrArg (n :: ·) prefix_,yes,valid,by simpa [Grammar.Lexical.namePath_eq] using good⟩
       · cases ok
     · cases ok
   · rintro ⟨rfl,flag_,id,valid⟩
@@ -84,8 +84,8 @@ theorem header_iff : MapHeader.parse ws = .ok h ↔ HeaderForm ws h := by
     have params := option_iff.mpr (rfl : options cap = options cap)
     cases rev
     · have no := flag_ rfl
-      simp [MapHeader.parse,words,split_tail,reversal,no,key,valid,params,bind,Except.bind,pure,Except.pure]
-    · simp [MapHeader.parse,words,split_tail,reversal,key,valid,params,bind,Except.bind,pure,Except.pure]
+      simp [MapHeader.parse,Grammar.Lexical.namePath_eq,words,split_tail,reversal,no,key,valid,params,bind,Except.bind,pure,Except.pure]
+    · simp [MapHeader.parse,Grammar.Lexical.namePath_eq,words,split_tail,reversal,key,valid,params,bind,Except.bind,pure,Except.pure]
 
 open Vive.Core (ByteLayout MapSpec Line)
 open Vive.Core.Syntax (RawProc)

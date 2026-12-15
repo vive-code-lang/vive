@@ -120,7 +120,7 @@ private def spreadFields (line : Line) (codes : Frame.Codes) (words : List Strin
       let raw := spreadName word
       let name := labelPath raw
       let suffix := word.drop (2 + raw.length)
-      unless Frame.Codes.familyName name true && suffix.length > 1 do Frame.invalidCodeRow line "expected ..Collection:Type"
+      unless Identifier.validPath name true && suffix.length > 1 do Frame.invalidCodeRow line "expected ..Collection:Type"
       let pending ← get
       let codes := pending.head?.join.getD codes
       set pending.tail

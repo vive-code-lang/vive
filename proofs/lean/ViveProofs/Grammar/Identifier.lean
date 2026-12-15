@@ -107,4 +107,70 @@ theorem prefix_name (suffix : Text.Suffix s start chars)
         exact (subsequent_iff _ _).mp accepted
     · contradiction
 
+open Vive.Identifier (valid validPath prefixEnd?)
+
+private theorem dot_invalid (hyphen : Bool) : ¬ Subsequent '.' hyphen := by
+  unfold Subsequent Initial; cases hyphen <;> decide
+
+private theorem before (h : Text.Suffix s i (xs ++ '.' :: ys)) (v : Name (String.mk xs) hyphen) :
+    prefixEnd? s hyphen i = some (i + Text.width xs) := by
+  cases xs with
+  | nil => contradiction
+  | cons c cs =>
+    have src : Text.Suffix s i (c :: (cs ++ '.' :: ys)) := h
+    let p := fun x : Char => x.isAlphanum || x == '_' || (hyphen && x == '-')
+    have all : ∀ x ∈ cs, p x := fun x hx => (subsequent_iff x hyphen).mpr (v.2 x hx)
+    have excluded : ¬ p '.' := mt (subsequent_iff _ _).mp (dot_invalid hyphen)
+    rw [after_head src,if_pos ((initial_iff c).mpr v.1),src.tail.scan]
+    change some (i + c.utf8Size + Text.width ((cs ++ '.' :: ys).takeWhile p)) = _
+    rw [List.takeWhile_append_of_pos all]
+    simp [excluded,Nat.add_assoc]
+
+private theorem path_ok (h : Text.Suffix s i xs) (read : validPath.go s hyphen i) :
+    ∃ fields, Text.Delimited '.' xs fields ∧ ∀ n ∈ fields, Name n hyphen := by
+  unfold validPath.go at read
+  split at read
+  · contradiction
+  · rename_i j hit
+    obtain ⟨head,rest,eq,pos,ok⟩ := prefix_name h hit
+    have clean : '.' ∉ head := ok.excludes (dot_invalid hyphen)
+    have tail := (show Text.Suffix s i (head ++ rest) from eq ▸ h).advance
+    rw [eq]
+    cases rest with
+    | nil => rw [List.append_nil]; exact ⟨_,.last clean,by simp [ok]⟩
+    | cons c cs =>
+      have live := tail.inside
+      simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,pos,tail.char] at read
+      rcases read with finish | ⟨rfl,next⟩
+      · omega
+      · obtain ⟨_,more,all⟩ := path_ok tail.tail next
+        exact ⟨_,.more clean more,List.forall_mem_cons.mpr ⟨ok,all⟩⟩
+termination_by xs.length
+decreasing_by simp [eq]; omega
+
+private theorem path_of (parts : Text.Delimited '.' xs fields)
+    (all : ∀ n ∈ fields, Name n hyphen) (h : Text.Suffix s i xs) : validPath.go s hyphen i := by
+  induction parts generalizing i with
+  | last _ =>
+    have end_ := (name_at h).mpr (all _ (List.mem_cons_self))
+    unfold validPath.go
+    cases hit : prefixEnd? s hyphen i <;> simp_all
+  | more _ rest ih =>
+    obtain ⟨first,more⟩ := List.forall_mem_cons.mp all
+    have result := ih more h.advance.tail
+    unfold validPath.go
+    rw [before h first]
+    simpa [h.advance.char] using Or.inr result
+
+/-- Dots divide the entire spelling into nonempty identifiers. -/
+theorem namePath_iff (s : String) (hyphen := false) :
+    validPath s hyphen ↔ ∃ xs, Text.Delimited '.' s.toList xs ∧ ∀ x ∈ xs, Name x hyphen :=
+  ⟨path_ok (Text.Suffix.start s), fun ⟨_,parts,all⟩ => path_of parts all (Text.Suffix.start s)⟩
+
+theorem namePath_eq (s : String) (hyphen := false) :
+    validPath s hyphen = (s.splitOn ".").all (valid · hyphen) := by
+  rw [Bool.eq_iff_iff]
+  simp only [namePath_iff,←Text.splitOn_iff,exists_eq_left',List.all_eq_true,name_iff]
+  rfl
+
 end ViveProofs.Grammar.Lexical

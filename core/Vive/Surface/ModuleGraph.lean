@@ -38,7 +38,7 @@ def standardLabel (label : String) : Bool :=
 
 def entryLabel (name : String) : String :=
   if name.startsWith "std." && !name.endsWith ".vive" &&
-      (name.splitOn ".").all (Identifier.valid · true) then name.replace "." "/" ++ ".vive"
+      Identifier.validPath name true then name.replace "." "/" ++ ".vive"
   else if name.startsWith "std/" then Source.PathLiteral.fileName name
   else name
 

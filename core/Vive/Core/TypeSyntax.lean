@@ -15,11 +15,6 @@ namespace TypeExpr
 
 @[inline] def plain (c : Char) := c != ',' && c != '<' && c != '>'
 
-private theorem skip_ge (s : String) (stop i : String.Pos) :
-    i.byteIdx ≤ (Substring.takeWhileAux s stop plain i).byteIdx := by
-  fun_induction Substring.takeWhileAux s stop plain i <;> rw [Substring.takeWhileAux.eq_1] <;>
-    simp_all [-Nat.not_lt] <;> omega
-
 /-- Skip plain text up to an angle bracket or comma. These delimiters each
     occupy one byte. Only a comma at depth zero finishes an argument. -/
 def arguments (source : String) (start : String.Pos := 0) (stop : String.Pos := source.endPos) :
@@ -47,7 +42,7 @@ where
       return rev.reverseAux [part]
   termination_by stop.byteIdx - pos.byteIdx
   decreasing_by all_goals
-    have le := skip_ge source stop pos
+    have le := Text.skip_ge source stop plain pos
     exact Nat.sub_lt_sub_left (Nat.lt_of_le_of_lt le inside) (Nat.lt_succ_of_le le)
 
 /-- The head ends just before the opening angle. Both delimiters occupy
