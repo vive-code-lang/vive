@@ -1571,6 +1571,29 @@ pub family Make name key field
         shared['files']['lib.vive'] = decl.replace('Base=1', 'Base=2')
         self.assertEqual(request('api', **query)['fingerprint'], old['fingerprint'])
 
+    def test_a_template_row_can_forward_an_imported_table(self):
+        prices = 'pub table Price_A u8 offsets End u8\n  7 8\n  9\n'
+        decl = """import prices as db
+pub fragment Read(place out, syntax key)
+  static for source in [db.Price_{key}]
+    expand Sum(out, source)
+fragment Sum(place out, syntax price, syntax verb=for, syntax section=rows)
+  total := 0
+  verb value in price.{section}[0]
+    total +%= value
+  out = total
+"""
+        shared = dict(path='app.vive', files={'lib.vive': decl, 'prices.vive': prices})
+        query = dict(shared, source='pub import lib (Read)')
+        call = dict(shared, source='import lib (Read)\npub fn main()-> n:word\n'
+                    '  expand Read(n, A)\n', entry='main')
+        old = request('api', **query)
+        self.assertEqual(request('run', **call)['observation']['result'], 15)
+        shared['files']['prices.vive'] = prices.replace(' offsets End u8', '')
+        with self.assertRaisesRegex(Diagnostic, 'table with offsets'):
+            request('run', **call)
+        self.assertNotEqual(request('api', **query)['fingerprint'], old['fingerprint'])
+
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7
 pub fragment Assign(place dst, input:word=(Bounds::End+Bounds::*.len))

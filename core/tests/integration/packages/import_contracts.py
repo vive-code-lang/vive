@@ -1425,9 +1425,30 @@ fragment Pick(place out, syntax key)
     default = lookup.partition("pub fragment")[0] + (
         "pub fragment Read(place out, syntax book=Prices)\n  out = book::cost[0]\n")
     assert capture(default.replace("cost:u8", "fee:u8"))["templates"] != capture(default)["templates"]
+    pinned = default.replace("One 7", "cost 7").replace(
+        "syntax book=Prices)\n  out = book::cost[0]", "v:word=Prices::cost[0])\n  out = v")
+    old = capture(pinned)["templates"]
+    assert capture(pinned.replace("cost 7", "Two 9"))["templates"] == old
+    assert capture(pinned.replace("cost:u8", "cost:f32"))["templates"] != old
     loop = lookup.replace("  out = Prices", "  static for key in [cost]\n    out = Prices")
     wider = loop.replace("cost:u8", "cost:u8 spare:u8").replace("One 7", "One 7 4")
     assert capture(wider)["templates"] == capture(loop)["templates"]
+    table = "table Price\n  columns cost:u8\n  7\n"
+    codes = "codes Price columns cost:f32\n  Item 5\n"
+    for file, local, visible in [(table, codes, True), (codes, table, False)]:
+        body = "pub family Make name field\n  " + local.rstrip().replace("\n", "\n  ")
+        body += "\n  pub fn name():word => Price::{field}[0]\n"
+        changed = file.replace("u8", "f64").replace("f32", "u8")
+        assert (capture(file + body)["templates"] != capture(changed + body)["templates"]) == visible
+    flat = "table Fee_A u8\n  7\npub family Make name key\n  pub fn name"
+    for worker, exposes in [
+        ("(Fee_A:u8[2]):word =>", False),
+        ("():word\n    static if true\n      Fee_A:u8[1] := [11]\n    return", False),
+        ("():word\n    n := 0\n    for Fee_A in 0..2\n      n +%= Fee_A\n    return n +", True),
+    ]:
+        provider = flat + worker + " Fee_{key}[0]\n"
+        changed = provider.replace("Fee_A u8", "Fee_A f32")
+        assert (capture(provider)["templates"] != capture(changed)["templates"]) == exposes
     length = tint + "  pub record name data:u8[Tint_{shade}::*.len] derive copy forget\n"
     assert capture(length)["templates"] != capture(length.replace("Color=4", "Color=4 Blue=5"))["templates"]
     for size in (

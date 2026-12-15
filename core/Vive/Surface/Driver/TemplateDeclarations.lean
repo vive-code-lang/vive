@@ -175,11 +175,21 @@ def control? (row : Substring) :=
   Frame.FamilyDirective.control? row <|>
     if Frame.FamilyDirective.keyword? row == some "expand" then some "for" else none
 
+/-- A row can supply a dotted table name or a catalog selection.
+    Preserve holes in either path until the consuming worker is known. -/
+def selectorAt (ts : Array Token) (i : Nat) : String × Option String × Nat :=
+  let root := ts[i]!.text
+  if let some r := Frame.CodeLabel.written? root ts (i+1) 2 then
+    (r.family,some r.member,i+1+r.extra)
+  else if ts[i+1]?.any (·.text == ".") then
+    let (name,extra) := Frame.Logical.signatureAt ts i
+    (name.text,none,i+1+extra)
+  else (Source.labelName root,none,i+1)
+
 private def cell : Parse String := do
   let cursor ← get
-  let key := cursor.tokenAt.text
-  let ref := Frame.CodeLabel.written? key cursor.tokens (cursor.pos+1) 2
-  if key.contains '{' || ref.any (fun r => r.family.contains '{' || r.member.contains '{') then
+  let (name,label?,_) := selectorAt cursor.tokens cursor.pos
+  if name.contains '{' || label?.any (·.contains '{') then
     Frame.DeclarationFamily.textual else Frame.Family.rowValue
 
 private def Scope.iteration? (g : Scope) (ts : Array Token) : Option (Array Token) := do

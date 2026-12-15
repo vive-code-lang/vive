@@ -588,6 +588,11 @@ For an indexed selection such as `Rates::{field}[i]`, the optional
 `columnTypes` object maps each selectable qualified field name
 to the type of the indexed value. It also gives the types of byte
 and floating-point cells selected by member and field.
+A selectable flat table appears under its name. A selection of
+`T.rows[i]` for iteration appears under `T.rows` with the element
+type if `T` has offsets.
+An indexed expression in a parameter default contributes its
+result type even when the table or column name is fixed.
 These values and the types reached through the declarations contribute
 to the module fingerprint. A template’s `signatures` array describes
 contracts used in generated headers or closures, in order of use.

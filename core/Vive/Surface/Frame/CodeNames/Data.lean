@@ -69,12 +69,15 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
   let some kind ← group.columnKind? key | throw s!"unknown column '{field}' in code family '{root.text}'"
   return some {target,kind,cache? := some selected}
 
+@[inline] def TableScope.worker? (s : TableScope) (root : Token) (id : String) : Option TableRead := do
+  let kind ← s.workers[id]?
+  return {target := {root with text := Source.Targets.bound id},kind}
+
 @[inline] def TableScope.field? (s : TableScope) (symbols : Option Source.Symbols)
     (root : Token) (field : String) : Option TableRead := do
   let owner ← symbols.bind (·[root.text]?)
   let id := (ColumnName.mk owner field).qualified
-  let kind ← s.workers[id]?
-  return {target := {root with text := Source.Targets.bound id},kind}
+  s.worker? root id
 
 /-- Resolve an explicit column in the scope that owns the selector.
     Archived templates and checked workers supply that scope separately. -/
@@ -97,8 +100,8 @@ def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → 
   let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
   let key := symbols.bind (·[name]?)
   if let some id := key then
-    if let some kind := s.tables.workers[id]? then
-      return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
+    if let some item := s.tables.worker? root id then
+      return some {item with kind := item.kind.mapOffsets Source.Targets.bound}
   else if let some field := field? then
     if (s.tables.field? symbols root field).isSome || (codes.groupAt? root).any (fun g => (g.column? field).isSome) then
       throw s!"select the column with '{root.text}::{field}[index]'"

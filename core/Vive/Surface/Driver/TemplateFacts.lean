@@ -149,6 +149,7 @@ private structure TypeSelection where
 
 private structure Reads extends Generated where
   localCodes? : Option (Nat → String → Bool) := none
+  localTables? : Option (Nat → String → Bool) := none
   delegated : Bool := false
   typedPatterns : Std.HashMap Nat SelectedPattern := {}
   /-- Reuse the report across this file. Visit it once per public template. -/
@@ -203,6 +204,8 @@ private def fixedName (site : Origin) (args : Captured) (text : String) : Option
 private structure Review extends Source.HeaderBindings where
   tables : String → Frame.TableScope
   plan? : Option ControlPlan := none
+  place : String → String → Bool := fun _ _ => false
+  tableSibling : String → String → Bool := fun _ _ => false
   sibling : String → String → Bool := fun _ _ => false
   names : String → Source.FileExports
   display : String → String
@@ -214,6 +217,11 @@ private structure Review extends Source.HeaderBindings where
 
 private def codeTokens (site : Origin) (s : String) :=
   (lex site.1 s site.2).toOption.getD #[]
+
+private def scalar? (codes : Frame.Codes) (t : Token) (r : Frame.CodeLabel) : Option Int := do
+  let #[v] ← (codes.expand #[] t r.family r.member r.read (some (Frame.CodeColumns.unsignedCell codes))).toOption
+    | none
+  v.text.toInt?
 
 /-- Resolve fixed scalar reads in their lexical catalog. -/
 private def codeReads (b : Review) (origin : Origin) (known : Thunk Captured)
@@ -228,15 +236,12 @@ private def codeReads (b : Review) (origin : Origin) (known : Thunk Captured)
     let some scope := fixedName origin known.get first.text | continue
     let codes := b.books scope.site.1
     let some label := Frame.Codes.codeAt? scope.text ts j codes | continue
-    let family := label.family
-    let extra := label.extra
-    if b.sibling first.text family || scope.siblings.contains family then continue
-    let written := ts.extract j (j+1+extra)
-    let term := written.set! 0 {first with text := scope.text}
-    let .ok value := Frame.StaticWord.named {codes := .pure (.ok codes)} scope.site.1 term first.toSite | continue
-    -- Two different catalogs may both call a family Count. In a helper
-    -- default, the parameter distinguishes the caller's family.
-    items := (if scope.site.1 == file then term else written, value.number) :: items
+    if b.sibling first.text label.family || scope.siblings.contains label.family then continue
+    let some n := scalar? codes first label | continue
+    let written := ts.extract j (j+1+label.extra)
+    -- When two files use the same name, keep the caller's parameter.
+    let term := if scope.site.1 == file then written.set! 0 {first with text := scope.text} else written
+    items := (term,n) :: items
   return items
 
 /-- Resolve a size where the argument is supplied. Later columns are
@@ -401,27 +406,33 @@ private def fixedInputs (f : Frame.DeclarationFamily) (b : Review)
     let value := passed[p.key]?.getD (p.default?.bind (fixedArgument b f.definitionId earlier closed ·))
     earlier.insert p.key value
 
-private def indexedType? (b : Review) (home : String) (codes : Frame.Codes) (site : Token)
-    (catalog field : String) : Option String := do
+private def indexedType? (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
+    (site : Token) (catalog field : String) : Option String := do
   let root := {site with text := catalog}
-  let symbols := some (b.names home).tables
-  let item ← ((b.tables home).readColumn symbols codes (fun _ => none) root field).toOption
+  let item ← (tables.readColumn (some symbols) codes (fun _ => none) root field).toOption
   return item.valueType
 
-private def indexedChoices (b : Review) (codes : Frame.Codes) (home catalog name key : String)
-    (site : Token) : Constants :=
+private def indexedChoices (tables : Frame.TableScope) (symbols : Source.Symbols) (codes : Frame.Codes)
+    (catalog name key : String) (site : Token) (issued : String → Bool) : Constants :=
   let fields := choices key fun _ => Id.run do
     let group := (codes.group? catalog).bind fun g => g.columns.get.val.toOption
     let fields := (group.getD #[]).map (·.field)
-    let some owner := (b.names home).tables[catalog]? | return fields
+    let some owner := symbols[catalog]? | return fields
     let stem := owner ++ "."
-    return fields ++ (b.tables home).workers.keys.toArray.filterMap fun id =>
+    return fields ++ tables.workers.keys.toArray.filterMap fun id =>
       if id.startsWith stem then some (id.drop stem.length) else none
   fields.toList.filterMap fun field =>
-    (indexedType? b home codes site catalog field).map fun ty => (name ++ "::" ++ field,toJson ty)
+    if issued (catalog ++ "::" ++ field) then none else
+    (indexedType? tables symbols codes site catalog field).map fun ty => (name ++ "::" ++ field,toJson ty)
+
+private inductive SelectorUse where
+  | operand (read? : Option (String → Observed))
+  | body
+  | input
 
 private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args : Thunk Captured)
-    (ts : Array Token) (operand? : Option (String → Observed) := none) (caller := false) : Observed × Constants := Id.run do
+    (ts : Array Token) (use : SelectorUse) : Observed × Constants := Id.run do
+  let caller := !(use matches .operand _)
   let mut out := []
   let mut columns := []
   let parts := args.map (nameParts · fixed)
@@ -429,32 +440,49 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
   for i in [:ts.size] do
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
     let root := ts[i]!.text
-    let some ref := Frame.CodeLabel.written? root ts (i+1) 2 | do
-      if let some read := operand? then out := read root ++ out
+    let (name,label?,end_) := selectorAt ts i
+    let indexed := ts[end_]?.any (·.text == "[")
+    unless label?.isSome || caller && indexed do
+      if let .operand (some read) := use then out := read root ++ out
       continue
-    let family := writtenRoot root ref.family
-    let end_ := i+1+ref.extra
+    let path := writtenRoot root name
+    let row? := if label?.isSome then none else (Identifier.qualified path).filter fun (_,suffix) =>
+      (selectedForm? args.get suffix #["rows"] (fun _ => false)).isSome &&
+        (selectedForm? args.get ts[0]!.text #["for"] args.get.contains).isSome
+    let family := row?.elim path Prod.fst
+    let label := label?.getD (row?.elim "" Prod.snd)
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
     let some target := catalogName origin args.get family | continue
-    let supplied := caller && (argument? args.get (leadingName family)).any (!·.literal)
-    unless supplied || family.contains '{' || target.text.contains '{' || ref.member.contains '{' || field.contains '{' do continue
+    let supplied := (use matches .input) || caller && (argument? args.get (leadingName family)).any (!·.literal)
+    unless supplied || family.contains '{' || target.text.contains '{' || label.contains '{' || field.contains '{' do continue
     let codes := b.books target.site.1
     let keys := if target.text.contains '{' then parts.get else fixed
-    let key := Source.labelName (member ref.member)
+    let key := Source.labelName (member label)
     let attr := member field
     if caller && !supplied && !((bound keys target.text).contains '{' || key.contains '{' || attr.contains '{') then continue
-    let indexed := ts[end_]?.any (·.text == "[")
     if indexed && !caller then continue
     let sources (visible : Source.FileExports) :=
       let codes := visible.codes.keys.toArray
-      if !indexed then codes else
+      if label?.isNone then visible.tables.keys.toArray else if !indexed then codes else
         let products := visible.nominals.keys.filter fun n => !visible.codes.contains n
         codes ++ visible.tables.keys.toArray ++ products.toArray
     for catalog in catalogNames b keys target sources do
-      if b.sibling root catalog then continue
+      let hidden := label?.isSome && b.sibling root catalog
+      if hidden && !indexed then continue
+      let home := target.site.1
+      let symbols := if b.tableSibling root catalog then {} else (b.names home).tables
+      let tables := b.tables home
       let name := catalogKey origin family target (writtenRoot root catalog)
+      if label?.isNone then
+        let some id := symbols[catalog]? | continue
+        let some item := tables.worker? ts[i]! id | continue
+        if row?.isSome && !(item.kind matches .rows _) then continue
+        if b.place root catalog then continue
+        columns := (if row?.isSome then name ++ ".rows" else name,toJson item.valueType) :: columns
+        continue
       if indexed then
-        columns := indexedChoices b codes target.site.1 catalog name key ts[i]! ++ columns
+        let codes := if hidden then {} else codes
+        columns := indexedChoices tables symbols codes catalog name key ts[i]! (b.tableSibling root) ++ columns
         continue
       let some group := codes.group? catalog | continue
       if (choices (key ++ "." ++ Source.labelName attr) fun _ => #["*.len"]).contains "*.len" then
@@ -471,17 +499,15 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
         let some read := read? | continue
         let suffix := if col.isEmpty then "" else "." ++ col
         let cell? := if !caller then none else match read with
-          | .column c => (indexedType? b target.site.1 codes ts[i]! catalog c.field).filter (· != "word")
+          | .column c => (indexedType? tables symbols codes ts[i]! catalog c.field).filter (· != "word")
           | _ => none
         for key in members do
           let label := name ++ "::" ++ key ++ suffix
           if let some ty := cell? then
             if (group.value catalog key false).isOk then columns := (label,toJson ty) :: columns
             continue
-          let .ok #[value] := codes.expand #[] ts[i]! catalog key read
-            (some (Frame.CodeColumns.unsignedCell codes)) | continue
-          let some n := value.text.toInt? | continue
-          out := (#[value.toSite.token label],n) :: out
+          if let some n := scalar? codes ts[i]! ⟨catalog,key,0,read⟩ then
+            out := (#[ts[i]!.toSite.token label],n) :: out
   return (out,columns)
 
 /-- A caller can replace a syntax default with another member or field
@@ -504,7 +530,7 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
   let out := if qualified then codeReads b origin args tokens else []
   unless dynamic || cell && out.isEmpty do return out
   let ts := Frame.rowTemplate (if cell then codeTokens origin text else tokens)
-  return (openSelections b origin fixed args ts operand?).1 ++ out
+  return (openSelections b origin fixed args ts (.operand operand?)).1 ++ out
 
 private def localRoot (args : Captured) (root : String) :=
   root.front != '{' && !args.contains (root.takeWhile fun c => c != '.' && c != ':')
@@ -1713,20 +1739,49 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
     {direct := rows.flatMap (·.direct),layouts := (rows.map (·.layouts)).eraseDups.flatten}
 
 /-- A parameter such as `book` can select a catalog even in `book::One`. -/
-private def hasSelector (text : String) :=
-  text.contains ':' && (text.splitOn "::").length > 1
+private def hasSelector (b : Review) (file text : String) :=
+  Vive.Text.hasPair text ':' || (text.contains '[' && !(b.tables file).workers.isEmpty)
 
-/-- A requirement inside a worker can be reachable even when its scope
-    contains no calls. Prune statically closed arms and their descendants. -/
-private def reachable (scopes : Scopes) : Array Bool := Id.run do
-  let mut live := #[]
-  let mut previous : Std.HashMap Nat Bool := {}
+/-- A closed arm contributes no reads. A known selected arm expands
+    into its parent's block, where its places stay visible. -/
+private def workerMargins (f : Frame.DeclarationFamily) (scopes : Scopes) : Array (Option Nat) := Id.run do
+  let mut margins := #[]
+  let mut previous : Std.HashMap Nat (Option Bool) := {}
   for g in scopes.groups do
-    let yes := if g.selector == "static else" then previous[g.parent]? != some true
-      else g.test?.get != some false
-    previous := previous.insert g.parent (g.test?.get == some true)
-    live := live.push (yes && live[g.parent]?.getD true && g.bounds?.get.all fun bounds => bounds.1 < bounds.2)
-  return live
+    let test := if g.selector == "static else" then (previous[g.parent]?).join.map not else g.test?.get
+    previous := previous.insert g.parent g.test?.get
+    let margin := if test == some false || g.bounds?.get.any (fun b => b.1 >= b.2) then none else
+      let shift := if test == some true then g.indent - Frame.FamilyBody.padding f.body[g.site]! else 0
+      (margins[g.parent]?.getD (some 0)).map (· + shift)
+    margins := margins.push margin
+  return margins
+
+/-- Follow the worker's ordinary places in source order. Traversal
+    binders live only in the indented body. -/
+private def workerPlaces (f : Frame.DeclarationFamily) (scopes : Scopes) (margins : Array (Option Nat)) :
+    Array (Std.HashSet String) := Id.run do
+  let mut places := Array.replicate f.body.size ({} : Std.HashSet String)
+  let mut stack : List (Nat × Std.HashSet String) := []
+  for text in f.body, i in [:f.body.size] do
+    let some shift := (scopes.sites[i]?.map (margins[·]!)).getD (some 0) | continue
+    unless Frame.FamilyBody.content text do continue
+    let heading := (scopes.at? i).all (·.body?.isNone)
+    if heading && !Source.Bodies.logicalHead text.toSubstring.trimLeft then continue
+    let ts := Frame.rowTemplate (codeTokens f.definitionId text)
+    if heading then
+      let inputs := (Frame.Logical.workerNames ts (Frame.Logical.nameIndex ts + 1)).1
+      stack := [(0,Std.HashSet.ofList (inputs.map (Source.memberName ∘ Token.text)))]
+    let indent := Frame.FamilyBody.padding text - shift
+    stack := stack.dropWhile (·.1 > indent)
+    let names := (stack.head?.map Prod.snd).getD {}
+    places := places.set! i names
+    if heading then continue
+    let added := Frame.FragmentLocals.targets {} ts
+    if added.isEmpty then continue
+    let loop := ts[0]!.text == "for" || Frame.Logical.Calls.loopHead ts[0]! ts[1]?
+    let level := if loop then indent + 1 else indent
+    stack := (level,names.insertMany added) :: stack.dropWhile (·.1 == level)
+  return places
 
 private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope : Thunk Captured)
     (passed : Captured := {}) (usesDefault : Nat → Bool := fun _ => true)
@@ -1739,23 +1794,33 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
   let types := operandReads b f.definitionId scope
   let mut reads := catalog.direct
   let mut columnTypes := []
-  let select := fun view (args : Thunk Captured) text =>
-    openSelections view f.definitionId (literals args.get) args (Frame.rowTemplate (codeTokens f.definitionId text)) (caller := true)
+  let select := fun use view (args : Thunk Captured) text =>
+    openSelections view f.definitionId (literals args.get) args (Frame.rowTemplate (codeTokens f.definitionId text)) use
   -- The guard report may omit scopes without calls. Loop bindings there
   -- still distinguish private, fixed labels from a caller's choices.
+  let hasSelector := hasSelector b f.file
   if f.body.any hasSelector then
     let scopes := (decls?.map (·.scopes)).getD {}
     let scopes := if f.statements && !scopes.sites.isEmpty then scopes else
       (scopedSelectors f b scope.get (placeholders f) outer? (workerBodies := true)).get
-    let live := reachable scopes
+    let margins := workerMargins f scopes
+    let places := Core.deferredIndex fun _ => workerPlaces f scopes margins
     for text in f.body, i in [:f.body.size] do
       unless hasSelector text do continue
       let site := scopes.at? i
       unless f.statements || site.any (·.body?.isSome) ||
           Source.Bodies.logicalHead text.toSubstring.trimLeft do continue
-      unless scopes.sites[i]?.all (fun k => live[k]!) do continue
-      let view := b.withSiblings scope fun name => (scopes.earlier? i name).any (·.catalog)
-      for (values,fields) in fromLoops (fun args word => [select view args word]) scope
+      unless scopes.sites[i]?.all (fun k => margins[k]!.isSome) do continue
+      let view := b.withSiblings scope fun name =>
+        (scopes.earlier? i name).any (·.catalog) || (decls?.bind (·.localCodes?)).any (fun issued => issued i name)
+      let tableSibling := fun root name =>
+        localRoot scope.get root && (decls?.bind (·.localTables?)).any (fun issued => issued i name)
+      let shadow := fun (root name : String) =>
+        if f.statements then f.locals.keys.contains (root.takeWhile (· != '{')) else
+        let names := places.get[i]!
+        names.contains root || names.contains (leadingName name)
+      let view := {view with place := shadow,tableSibling}
+      for (values,fields) in fromLoops (fun args word => [select .body view args word]) scope
           (site.elim [] (·.loops)) text do
         if outer?.isNone then reads := values ++ reads
         columnTypes := fields ++ columnTypes
@@ -1785,7 +1850,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
     let inputs := Thunk.pure earlier
     reads := operandReads b f.definitionId inputs text ++ reads
     if hasSelector text then
-      columnTypes := (select b inputs text).2 ++ columnTypes
+      columnTypes := (select .input b inputs text).2 ++ columnTypes
     layouts := layoutTypes b f [] inputs text {} :: layouts
   return {catalog with direct := reads,columnTypes,layouts := layouts.reverse.flatten ++ catalog.layouts}
 
@@ -2049,7 +2114,7 @@ private def expansion (f : Frame.DeclarationFamily) (b : Review)
       if text != source then inputs := inputs.modify i (·.setObjVal! "default" (.str text))
   let row := Json.mkObj <| [("inputs",toJson inputs)] ++ Json.opt "control" (plan?.map (·.steps))
   if selectors?.isNone && !constrained && outer?.isNone &&
-      plan?.all (·.reads.isEmpty) && !f.body.any hasSelector then return {row := row}
+      plan?.all (·.reads.isEmpty) && !f.body.any (hasSelector b f.file) then return {row := row}
   let row := if defaults.isEmpty then row else row.setObjVal! "defaults" (toJson defaults)
   let body? : Option Reads := selectors?.map (fun scopes => {scopes := scopes}) <|>
     outer?.map fun _ => memberBody f b known.get outer?
@@ -2695,6 +2760,17 @@ private def statementUses (f : Frame.DeclarationFamily) (ts : Array Token) (inde
     return (emit key true (key :: inputs)).toList
   return (emit token.text false inputs).toList
 
+/-- A generated table shadows the file table. Its individual fields
+    also take precedence over same-named indexed code columns. -/
+private def tableMembers (names : Source.LocalNames.Inventory) : Source.LocalNames.Members :=
+  names.tables ++ names.tables.flatMap fun (name,public_,row) => Id.run do
+    let words := Source.lineTokens (Source.RowHead.bare row.slice.trimLeft)
+    unless words == ["table",name] do return #[]
+    let .ok d := Source.NumericTables.header row.toRow ⟨row.number,words,none,1⟩ | return #[]
+    let .ok fields := Source.NumericTables.declare {} d | return #[]
+    return fields.keys.toArray.map fun field =>
+      (name ++ "::" ++ field.drop (name.length + 1),public_,row)
+
 private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     (roles : Frame.PlaceTypes) (needed : Bool) (templates : Thunk Source.FamilyMap)
     (available : Thunk (Std.HashSet Origin)) (passed? : Option Passed) (outer? : Option Projection)
@@ -2803,10 +2879,12 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let line := selected.line f identity
   let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
   let inventory := Thunk.mk fun _ => Source.LocalNames.inventory source.get
+  let hasTables := !f.statements && f.body.any fun s =>
+    Source.RowHead.begins (Source.RowHead.bare s.toSubstring.trimLeft) ["table"] || Source.staticTable s.toSubstring.trimLeft
   let localNames := fun (members : Source.LocalNames.Inventory → Source.LocalNames.Members) names =>
     let mask := Core.deferredIndex fun _ =>
       let interface := fun s : String => Frame.Interface.starts s.toSubstring.trimLeft
-      if f.statements || (!products && !f.body.any interface) || (members inventory.get).isEmpty then none
+      if f.statements || (!products && !hasTables && !f.body.any interface) || (members inventory.get).isEmpty then none
       else some (issuedNames f selected identity local_ inventory.get members names)
     fun (site : Nat) name => mask.get.any fun keys => keys[selected.sites[site]?.getD 0]!.contains name
   let issued := localNames (·.nominal) (Thunk.mk fun _ => owner.bindings.keys.toArray)
@@ -2815,6 +2893,9 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   if products && selected.groups.any (fun g => g.body?.isNone && g.fields?.isNone) 1 then
     let codes := localNames (·.codes) (Thunk.mk fun _ => (b.names f.file).codes.keys.toArray)
     modify fun r => {r with localCodes? := some codes}
+  if hasTables then
+    let tables := localNames tableMembers (Thunk.mk fun _ => (b.names f.file).tables.keys.toArray)
+    modify fun r => {r with localTables? := some tables}
   let rows := if products then Source.Rows.all source.get else #[]
   let ctx : Thunk Source.Headers.Context := Thunk.mk fun _ =>
     {file := some f.file, exportedOnly := false, locate := id, imported := b.books f.file}

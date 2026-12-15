@@ -471,6 +471,10 @@ For `Rates::{field}[i]`, check `columnTypes`. An entry such as
 `"Rates::cost": "word"` gives the type of the indexed value.
 For bytes or floating-point values selected by member, look for
 an entry such as `"Names::First.label": "bytes"`.
+For a flat table, `"Price_A": "word"` covers indexing. The entry
+`"Price_A.rows": "word"` covers iteration over a row.
+An indexed default such as `amount:word=Rates::fee[0]` records the
+column type even when its name is fixed.
 For example, `ViewHeapSort` in `std.view_sort` defaults to
 `HeapTies::KeepEqual`, whose value is 0.
 If a `static codes` declaration uses a loop or fragment, check

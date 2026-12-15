@@ -4300,6 +4300,18 @@ under its qualified name. If `book` defaults to `Prices`, a read of
 `book::cost[i]` includes `Prices::cost` in that map. For a byte or
 floating-point cell such as `Names::{key}.label`, the name also
 identifies the member.
+Indexing a flat table with `Price_{key}[i]` records the type under
+each selectable table name. For iteration over `Price_{key}.rows[i]`,
+an entry such as `Price_A.rows` records the type supplied by the row.
+The same entry applies when syntax inputs supply `for` or `rows`.
+Removing the offsets removes that entry. A worker place can
+hide a flat table with the same name. An explicit `Name::field[i]`
+can still select a table column. If the family generates that
+column, check the table declaration in `patterns`.
+A default such as `amount:word=Prices::fee[0]` also records
+`Prices::fee` in `columnTypes`. Changing the type of the column
+can break a caller that omits `amount`. The index selects a row
+by position, so renaming a member called `fee` leaves this read intact.
 
 Adding a private code to `Sizes`
 changes the array accepted by `data:word[Sizes::*.len]`. When a family

@@ -11,7 +11,7 @@ import ViveProofs.CoreSyntax.Linked.Sites
     inherent methods or on additional implementations. -/
 namespace ViveProofs.CoreSyntax.Import.Methods
 open Vive
-open Surface.Frame (Callables Codes FileScope TableKind ModuleSite TypeNames interfaceTarget? qualifiedMember?)
+open Surface.Frame (Callables Codes FileScope TableKind TableScope ModuleSite TypeNames interfaceTarget? qualifiedMember?)
 open Source (FileNames)
 open Source.Targets (name bound)
 
@@ -47,7 +47,7 @@ theorem indexed_worker {s : Callables} {root : Surface.Token} {key : String} {ki
     s.indexedTable? codes known root field? false =
       .ok (some {target := {root with text := bound key},kind := kind.mapOffsets bound}) := by
   cases field? <;> simp at symbol <;>
-    simp [Callables.indexedTable?,caller,ordinary,scope,symbol,worker,pure,Except.pure] <;> rfl
+    simp [Callables.indexedTable?,TableScope.worker?,caller,ordinary,scope,symbol,worker,pure,Except.pure] <;> rfl
 
 /-- A column selects the parent's worker independently of the dotted scalar alias. -/
 theorem indexed_column {s : Callables} {root : Surface.Token} {parent field : String} {kind : TableKind}
@@ -57,7 +57,7 @@ theorem indexed_column {s : Callables} {root : Surface.Token} {parent field : St
     (worker : s.tables.workers[parent ++ "." ++ field]? = some kind) :
     s.indexedTable? codes known root (some field) place =
       .ok (some {target := {root with text := bound (parent ++ "." ++ field)},kind}) := by
-  simp [Callables.indexedTable?,Surface.Frame.TableScope.readColumn,Surface.Frame.TableScope.field?,
+  simp [Callables.indexedTable?,TableScope.worker?,TableScope.readColumn,TableScope.field?,
     Surface.ColumnName.qualified,caller,selected,scope,owner,worker,pure,Except.pure,bind,Except.bind]
 
 theorem issued_worker (s : Callables) (t : Surface.Token) (worker : Surface.Frame.Callable)
