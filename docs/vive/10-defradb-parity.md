@@ -326,6 +326,28 @@ on clean shutdown and reopen. It gives no measure of crash recovery, complete
 application parity, deployment size or speed. The earlier release controls
 retain their own digest checks.
 
+### Check the saved transaction histories
+
+For the Rust development pilot at `76e33a06` with installer `878c07f2`,
+run `python3 experiments/defra_transaction_receipts.py "$receipts"` from
+the Vive checkout. Point `receipts` at the directory containing
+`sources.json` and `consumer/transactions-{stock,default,native}.json`
+from the same run. The [offline reader](../../experiments/defra_transaction_receipts.py)
+checks all eight histories per build, not the producer's summary. Exit 1
+rejects missing or inconsistent observations.
+
+A competing writer may win on one build and lose on another. Check the
+observed commit replies against the recovered document, both indexes and
+the second reopen for **that build**. Before a WAL write only the old
+transaction is legal. After an unacknowledged full write either complete
+state is legal. Acknowledged changes must survive and unrelated pending
+writes must not. The injected HTTP 507 case exercises a refused write,
+not a real full disk. All cases include a fresh write after recovery.
+
+The report identifies the files it read by digest. It checks the declared
+build identities, not the executables themselves. It neither runs a database
+nor establishes power-loss durability, replication or release performance.
+
 ## Feature-equivalence manifest
 
 | Area | Observable contract / fixture family | Required comparison |

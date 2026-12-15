@@ -148,6 +148,37 @@ matching the CLI and gateway receipts for the same request. A shared
 fingerprint alone cannot correlate requests or attest backend identity. See
 the [gateway probe](REGISTRATION.md#direct-gateway-development-probe-2026-11-24).
 
+## Compare paired GLM meters
+
+Use the [offline comparison](glm_pairs.py) only for a single gateway
+request per CLI observation. It makes no requests. In a private directory
+outside the checkout, retain `generation.json`, `repeat.json`, `repair.json`
+and `interruption.json` as exact gateway bodies, including an empty file
+if no final receipt arrived. Keep raw CLI events separately.
+
+Each operator supplies a JSON object (`cli.json` or `gateway.json`) keyed by
+`generation`, `repeat`, `repair` and `interruption`. Each row needs the
+integer `process_exit`, resolved `model`, exact `version` of that side and
+`request_sha256` computed independently from the same gateway-confirmed
+correlation key. Do not use a backend fingerprint, task ID or matching
+token totals as the key. Each gateway row also needs `receipt_sha256` of
+the exact response bytes. Each CLI row needs `counters` with `input_tokens`,
+`cached_input_tokens`, `cache_write_tokens`, `output_tokens` and
+`reasoning_output_tokens`. Transcribe the observed counts without adding
+breakdowns or subtracting cache hits. Use null for unavailable counts.
+
+```sh
+python3 -m surface.authoring.acceptance.glm_pairs "$study/pairs" --output "$study/comparison.json"
+```
+
+Exit 0 requires four distinct pairs, stable versions, a cold generation,
+a repeat cache hit and matching counters even on interruption. Exit 2
+means missing, disputed or unusable evidence. Inspect `unknown` and
+`disputed` in each valid pair's report. Structural errors reject the input
+before writing. Agreement tests a specific interpretation of the CLI
+counters; it cannot authenticate the operator records, prove disjoint
+categories or authorize a study. Do not use the output as accountant usage.
+
 ## Plan paired runs
 
 For a new study, set `"paired_order": "alternating-v1"` inside `registration`
