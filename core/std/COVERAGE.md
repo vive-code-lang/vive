@@ -42,6 +42,8 @@ When its element type is mobile, `BinaryHeap<T>` can move into a [host owner](..
 
 Append retains both heaps on refusal. Drain transfers elements from either end of the backing and returns the original allocation. Retain restores heap order after the caller chooses what to remove. Shrinking preserves priority and backing order. [Append](../bench/heap-append/README.md) · [Drain](../bench/heap-drain/README.md) · [Retain](../bench/heap-retain/README.md) · [Shrink](../bench/sequence-shrink/README.md)
 
+The [heap proofs](../../proofs/lean/obligations/operations.md#binary-heaps) follow these transfers and their refusal paths through the selected Reference workers.
+
 ## Search and reorder a range
 
 | Operation | Result and boundary |

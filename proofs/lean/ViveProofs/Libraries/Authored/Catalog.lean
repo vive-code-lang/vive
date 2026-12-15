@@ -41,6 +41,7 @@ import ViveProofs.Libraries.Authored.Catalog.VectorDrain
 import ViveProofs.Libraries.Authored.Catalog.Capacity
 import ViveProofs.Libraries.Authored.Catalog.Allocation
 import ViveProofs.Libraries.Authored.Catalog.Partitions
+import ViveProofs.Libraries.Authored.Catalog.Priority
 import ViveProofs.Libraries.Authored.Catalog.Storage
 import ViveProofs.Libraries.Authored.Catalog.Collection
 import ViveProofs.Libraries.Authored.Catalog.Hash
@@ -86,7 +87,8 @@ private def families : List Registry :=
    Catalog.Retention.registry,Catalog.MutableRing.registry]
 
 def declared (rs : List Record) : Registry := fun name types =>
-  let group := Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs :: 
+  let group := Catalog.Priority.registry rs ::
+    Catalog.ResidentSort.registry rs :: Catalog.ViewSort.registry rs :: Catalog.RowsByKey.registry rs ::
     Catalog.Separator.registry rs :: Catalog.Decision.registry rs :: Catalog.SliceSearch.registry rs ::
     Catalog.DequeSearch.registry rs :: Membership.registry rs :: Structural.registry :: families
   Catalog.Ordered.registry rs name types <|> group.findSome? (fun family => family name types)
