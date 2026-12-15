@@ -35,7 +35,7 @@ theorem Point.keyless (site : Point p g root loc) (absent : ¬Nonempty (Dependen
 /-- The exact path/ordinal for a direct key operation. -/
 theorem direct_location (h : KeySources.Direct name w) (site : Position w loc) :
     loc = name ∨ ∃ (pc : Nat) (words : List String), w.body[pc]? = some (KeySources.issue name pc words) ∧
-      KeySources.allowed words ∧ loc = s!"{name}:{pc+1}" := by
+      KeySources.allowed w words ∧ loc = s!"{name}:{pc+1}" := by
   rcases site with eq|⟨i,row,hit,rfl⟩
   · exact .inl (eq.trans h.header)
   obtain ⟨words,op,rfl⟩ := h.atPC i row hit
