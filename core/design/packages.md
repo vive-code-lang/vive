@@ -498,6 +498,12 @@ one argument in both source and packed dependencies. For a worker taking
 `delta` and `%State`, `invoke step(seed, ..)?` passes `seed` and
 forwards the group. The package contract lists the marker in
 `frame.logical.formals` and its checked fields in `frame.slots`.
+In `package interface`, look up the layout in the module’s `nominals`.
+The matching `frame` row in `contracts.vocabulary` lists the defining
+file, declared field types, exposed names and states, even if no worker
+uses the frame. A private type alias can keep its name when its width
+changes. Check each worker’s slots for the resolved types.
+A re-export such as `State as Buffer` points to the same row.
 Callers outside the defining file need the original group.
 Same-named locals cannot supply its private fields. If a sibling
 file also declares a type named `State`, keep one declaration private

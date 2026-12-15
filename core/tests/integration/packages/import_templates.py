@@ -436,6 +436,8 @@ pub family Pair name marker
     row.write_text("pub " + definition)
     invoke(right, error="conflicts with a frame")
     row.write_text(definition)
+    frame, = invoke(right, "interface")["contracts"]["vocabulary"]
+    assert frame[2] == [["state", "live", "n"]]
     client = """import left (State as First, step, Relay, Pair), right.meter as right
 frame State n:word
 instantiate Relay bridge
@@ -453,6 +455,9 @@ pub proc advance(%First, %right.State.live)
     # Reexport a worker and rename its storage. The old spelling now
     # selects a different layout, even though it has the same fields.
     (app / "lib.vive").write_text("pub import right.meter (step, State as Buffer)\npub frame State n:word\n")
+    api = invoke(app, "interface")
+    names = api["modules"]["both@1/"]["nominals"]
+    assert frame[1][1] == names["Buffer"] and frame in api["contracts"]["vocabulary"]
     step, = invoke(app, "signature", "--entry", "step")["signatures"]
     calls = {c["form"]: c["text"] for c in step["calls"]}
     caller = package(work, "relay", f"""{calls['import']}
