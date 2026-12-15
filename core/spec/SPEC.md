@@ -3102,6 +3102,13 @@ the same physical file.
 
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A pinned `signature` MUST preserve the reviewed input group and its defaults. A pinned `template` MUST preserve the reviewed public fragment or declaration family, including its parameters, defaults, reported selections, block control, caller exits and referenced layouts. A pinned `type` MUST preserve the exported type, including resolved aliases, visible field names and order, constructor defaults, case payloads and reachable layouts. Pinned `referencedTypes` MUST preserve the unnamed types of procedure slots even if those types gain public names. A replacement MUST preserve public labels and defaults, the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
+Within a pinned template and its selection, expansion and input rows,
+`constants`, `columnTypes`, `referencedTypes` and `referencedFrames`
+may gain names. Every saved name MUST retain its complete value in
+the same row. Removing new names from `references` MUST recover
+the saved list in order, including repetitions. The rest of the
+template MUST match the saved declaration.
+
 The `requires` list records integer requirements for each generic type. A literal operand constrains the representation. A stored literal also constrains both endpoints of the caller’s interval. A replacement MAY weaken these requirements or remove a width requirement. For each permitted representation, the old requirements MUST imply the new ones. A conditional type requirement applies when every default in its `when` array is selected. An integer or floating type admits copying and forgetting under the same conditions. Integers are also keys, and every key supports ordering. [Preservation proof](../../proofs/lean/ViveProofs/Packages/Promises/Types.lean)
 
 Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. [Final record catalogue](../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean)

@@ -1,0 +1,22 @@
+{
+  "LocalRate": {
+    "template": {
+      "name": "#`mixed_72617465734031__4c6f63616c52617465",
+      "kind": "family",
+      "public": true,
+      "arithmetic": "checked",
+      "assembly": false,
+      "requires_body": false,
+      "parameters": [
+        {"name": "name", "mode": "syntax"},
+        {"name": "zone", "mode": "syntax", "default": "East"}
+      ],
+      "selections": [{
+        "selector": "static for `dest` in [zone]",
+        "bindings": ["static cents := Fee::Base + Fare_{dest}_{zone}::Price"],
+        "patterns": ["fn {name}(rate:word=cents):word"]
+      }],
+      "constants": {"Fee::Base": 2, "Fare_East_East::Price": 7}
+    }
+  }
+}

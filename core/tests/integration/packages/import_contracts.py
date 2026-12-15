@@ -141,6 +141,35 @@ pub fn main() -> value:word
     assert invoke(archive, "contract", "--entry", "Set") == {"Set": promise["Set"]}
 
 
+def saved_template_dependencies(work):
+    fixture = HERE.parent / "compatibility/1.0/local_rate"
+    source = fixture.with_suffix(".vive").read_text()
+    full = fixture.with_suffix(".json").read_text()
+    prior = json.loads(full)
+    del prior["LocalRate"]["template"]["constants"]["Fare_East_East::Price"]
+    provider = package(work, "rates", source)
+    client = package(work, "depot", """pub import rates (LocalRate)
+instantiate LocalRate standard
+pub fn result():word => standard()?
+""", "rates")
+    manifest = client / "vive.toml"
+    direct = manifest.read_text().replace("[package]", '[package]\ncontract="api.json"')
+    packed = direct.replace('rates="../rates"', 'rates={artifact="../rates.vpkg"}')
+    for body, earlier, current in [(source, 9, 9),
+                                   (source.replace("Base=2", "Base=3"), None, None),
+                                   (source.replace("Price=7", "Price=8"), 10, None)]:
+        (provider / "lib.vive").write_text(body)
+        invoke(provider, "pack", "-o", work / "rates.vpkg")
+        for config in (direct, packed):
+            manifest.write_text(config)
+            for pin, expected in [(json.dumps(prior), earlier), (full, current)]:
+                (client / "api.json").write_text(pin)
+                if expected is None:
+                    invoke(client, error="LocalRate.template changed")
+                else:
+                    assert invoke(client, "run", "--entry", "result")["result"] == expected
+
+
 def integer_bounds(work):
     source = """pub fn step<T:integer>(x:T):T => x + 1
 pub fn select<T:integer>(flag:bool):T => if flag then 3 else 9
@@ -2341,4 +2370,5 @@ if __name__ == "__main__":
         forwarded_role, forwarded_scalar, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, positional_loans,
-        export_promises, exposed_frame, review_shapes, nominal_promises, referenced_promises, template_promises)
+        export_promises, exposed_frame, review_shapes, nominal_promises, referenced_promises,
+        template_promises, saved_template_dependencies)

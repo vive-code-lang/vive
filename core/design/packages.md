@@ -4513,11 +4513,8 @@ can be an earlier input and the other a selected column. For
 check the selected count or price in `constants`. For a nested
 helper, inspect its entry in `expansions` even when the call
 omits the syntax input.
-If a previous compiler omitted one of these facts from a saved `template`,
-the provider can fail its next check with the same source and lock.
-Run `./vive package contract DIR --entry NAME` on the provider.
-Compare the reported template with the [saved promise](#pin-a-public-promise)
-and review the differences before updating `api.json`.
+A compiler can report additional prices or layouts for the same declaration.
+[Pin those names](#pin-a-public-promise) to enforce their current values.
 A required input in `..` uses its public role. With
 `` syntax `key`=Left `` and `static for {key} in [Right]`, forwarding
 a required `syntax key` selects `Left`. Passing `{key}` selects `Right`.
@@ -4865,6 +4862,21 @@ If only `price` is exported, a client can still pass its result to `charge(..row
 Pin `signature` to keep a public input group, such as `pub signature Quantity(..Defaults)`. If a private group supplies `fee:word=7`, a change to that default can silently change every caller that omits the argument. Use the public name `Quantity` to inspect and pin it. A fragment with the same name has its own `template` field.
 
 Pin `template` under an exported fragment or declaration family name to preserve its reviewed parameters, defaults, selections, block control and caller exits. For example, `vive package contract DIR --entry Set` follows a reexport of `SetFee as Set`. It can catch a change to a private catalog value that supplies the fee through a nested expansion. The compiler reads the defining scope in both source and packed packages. The row lists captured type shapes and resolved aliases in `referencedTypes`. It keeps captured layouts in `referencedFrames` and generated layouts in `frames`. Narrowing a private alias from `u16` to `u8` can break callers of a generated procedure even if its parameter still reads `n:Width`. The pin covers the reported facts. It does not prove that every expansion still behaves the same.
+
+Within a template or its selection, expansion and input rows, `constants`,
+`columnTypes`, `referencedTypes` and `referencedFrames` can gain names.
+Each saved name must keep its entire value in the same row. The ordered
+`references` list can add new names if the saved names still occur in the
+same order, with the same repetitions. All other fields must match.
+
+For example, [LocalRate](../tests/integration/compatibility/1.0/local_rate.vive)
+in package `rates` version `1` adds a base fee to a selected price. A
+pin listing only `Fee::Base` in `constants` still passes when the
+compiler also reports `Fare_East_East::Price`. If the price rises from
+7 to 8, this pin allows the default to rise from 9 to 10. To cover the
+price as well, run `./vive package contract DIR --entry LocalRate`,
+review the template and [save both prices](../tests/integration/compatibility/1.0/local_rate.json).
+Either price change then fails admission with a source or packed provider.
 
 A saved contract can use literal UTF-8 or JSON escapes for the same package and file names. Omitted fields retain inferred behavior. The editor and compiler enforce the same promises. Editing only the contract triggers admission for that package. To review a proposed change that violates the old promise, run `contract` again. This query infers the root’s current properties while enforcing dependency contracts. Actual admitted properties govern ordinary calls and object-only imports.
 

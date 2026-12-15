@@ -159,10 +159,51 @@ def checkOwners (old current : Json) (message : String) : Result _root_.Unit := 
   before.forM fun grant => do
     unless grant.coveredBy after do throw (message ++ toString grant.position)
 
+private def dependencyMap (key : String) :=
+  ["constants","columnTypes","referencedTypes","referencedFrames"].contains key
+
+/-- A new dependency can extend the report. The complete price or layout
+    for every saved name remains invariant. -/
+private def keepsFacts (old current : Json) :=
+  match old,current with
+  | .obj a,.obj _ => (fields a).all fun (k,v) => (current.getObjVal? k).toOption.any (same v)
+  | _,_ => same old current
+
+/-- Import order and repeated references can distinguish defaults that
+    reach the same set of types. Project onto the saved names in order. -/
+private def keepsReferences (old current : Json) :=
+  match old,current with
+  | .arr names,.arr observed => names == observed.filter names.contains
+  | _,_ => same old current
+
+/-- Match dependency facts in the scopes that reported them. Every other
+    aspect of the public declaration, including ordered control, is exact. -/
+private def keepsTemplate (old current : Json) : Bool :=
+  match old,current with
+  | .arr a,.arr b => together (fun v _ w => keepsTemplate v w) a.toList b.toList (List.Subset.refl _)
+  | .obj a,.obj b =>
+    let visible := (fields b).filter fun (k,_) =>
+      !(dependencyMap k || k == "references") || (old.getObjVal? k).isOk
+    together (fun r _ s => r.1 == s.1 &&
+      if dependencyMap r.1 then keepsFacts r.2 s.2
+      else if r.1 == "references" then keepsReferences r.2 s.2
+      else if ["selections","expansions","inputs"].contains r.1 then keepsTemplate r.2 s.2
+      else same r.2 s.2) (fields a) visible (List.Subset.refl _)
+  | _,_ => same old current
+termination_by sizeOf old
+decreasing_by
+  · simp_wf
+    have h := Array.sizeOf_lt_of_mem (show v ∈ a by simpa using ‹v ∈ a.toList›)
+    omega
+  · apply field_size
+    assumption
+
 def checkField (name key : String) (old current : Json) : Result _root_.Unit := do
   let field := name ++ "." ++ key
   match key with
-  | "frame" | "type" | "template" | "signature" | "referencedTypes" => unless same current old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
+  | "frame" | "type" | "template" | "signature" | "referencedTypes" =>
+    unless same current old || key == "template" && keepsTemplate old current do
+      throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
   | "requires" => checkNeeds old current (field ++ " now needs ")
   | "ownerReads" => checkOwners old current (field ++ " no longer preserves input ")
   | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")
