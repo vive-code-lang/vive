@@ -11478,3 +11478,5 @@ Interface review at `ad84ac0634eae5a116c85d83b5bd59bb3d997cbc`: Reviewed namespa
 Interface review at `90bc81a476a6c27010d30f24f8183b738c1c8b85`: Rechecked the draft 511 namespace and variant rules with direct and reloaded receivers, sibling module case labels and two declaration orders. The correspondence edit selects a different worker while a namespace-only edit preserves the binding. Reviewed the paired references and new source pins. This review leaves the language rules unchanged.
 
 Interface review at `a817efb01ab2505034eec04a2b1b6ece1a5deb02`: Reviewed catalog selection, lexical visibility, grouped refusal types and typed vector reply claims against both specifications and the draft migration fixtures.
+
+Interface review at `676121850c5929da6400e16b0bac965fdb9a62d6`: Reviewed draft 512 catalog migration, editor links, exported column body selection and optional proofs for loan backing and integer order.

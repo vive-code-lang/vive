@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "a817efb01ab2505034eec04a2b1b6ece1a5deb02",
+  "reviewed_commit": "676121850c5929da6400e16b0bac965fdb9a62d6",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed catalog selection, lexical visibility, grouped refusal types and typed vector reply claims against both specifications and the draft migration fixtures.",
+  "review_reason": "Reviewed draft 512 catalog migration, editor links, exported column body selection and optional proofs for loan backing and integer order.",
   "paths": [
     ".github/workflows/",
     "Makefile",
@@ -2150,6 +2150,7 @@
     "proofs/lean/ViveProofs/Renderer/Floating/Group/Retention.lean",
     "proofs/lean/ViveProofs/Renderer/Floating/Group/Routes.lean",
     "proofs/lean/ViveProofs/Renderer/Floating/Group/Step.lean",
+    "proofs/lean/ViveProofs/Renderer/Floating/Hosted/Grant.lean",
     "proofs/lean/ViveProofs/Renderer/Floating/Hosted/Leave.lean",
     "proofs/lean/ViveProofs/Renderer/Floating/Hosted/Observation.lean",
     "proofs/lean/ViveProofs/Renderer/Floating/Hosted/Optimized.lean",
