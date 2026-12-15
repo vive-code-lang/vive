@@ -112,6 +112,7 @@ OUTCOMES = {
     "nested_operands": 293,
     "select_helper": 85,
     "braced_catalog": 7237,
+    "joined_catalog": 23111,
     "braced_price": 275,
     "braced_roles": 97,
     "lanes": 5,

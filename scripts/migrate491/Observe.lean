@@ -138,19 +138,29 @@ private def columnInputs (files : Source.Files) (path : String) (tokens : Array 
   for t in tokens, i in [:tokens.size] do
     unless t.text == "static" do continue
     let splice := tokens[i+1]?.any (·.text == "expand")
-    let .ok (b,c) := Pass.finish (Family.loopHead true splice) {path,tokens,pos:=i} | continue
+    let after := (Logical.Rows.scan tokens t.line false i false
+      (fun j => j+1 < tokens.size && tokens[j]!.text != "=>")).1
+    -- Interpolated pieces form one binder. Use the original tape for cell edits.
+    let words := (rowTemplate (tokens.extract i (after+1))).map fun token =>
+      if token.text.contains '{' && !Family.joinedName token.text then
+        {token with text := Identifier.privatePrefix ++ token.text} else token
+    let .ok (b,head) := Pass.finish (Family.loopHead true splice) {path,tokens:=words} | continue
+    let fields := b.fields.map fun name =>
+      if Identifier.privateName name then name.drop Identifier.privatePrefix.length else name
+    let mark := words[head.pos-1]!
+    let pos := Logical.Calls.through tokens.size
+      (fun j => tokens[j]!.line != mark.line || tokens[j]!.column != mark.column) (i+head.pos-1)
+    let c : Cursor := {path,tokens,pos:=pos+1}
     let inputs (after : Nat) : ColumnInputs :=
       let (first,stop) := match elementClose? tokens i with
         | some close => (after+1,(elementEnd? tokens t.line (after+1) [close]).getD (after+1))
         | none => (after,Logical.Static.limit tokens t.column after)
-      {head := i, selector := c.pos, fields := b.fields,first,stop}
+      {head := i, selector := c.pos, fields,first,stop}
     let width := b.fields.size
     if tokens[c.pos]!.text != "[" then
       let rows := (scope.rows tokens[c.pos]!.text (b.tuple || width > 1) width).toOption.getD #[]
       let contextual := (scope.codes.namedRows? tokens[c.pos]!.text).isSome
       let rows := if contextual || rows.any (·.any (·.contains '_')) then rows else #[]
-      let after := (Logical.Rows.scan tokens tokens[c.pos]!.line false c.pos false
-        (fun j => j+1 < tokens.size && tokens[j]!.text != "=>")).1
       columns := columns.push {inputs after with rows,contextual}
       continue
     let .ok (cells,last) := Pass.finish (Family.literalWith width cell) c | continue

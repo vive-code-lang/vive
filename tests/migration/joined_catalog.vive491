@@ -1,0 +1,13 @@
+codes Store = Fee=1
+codes Shop = Fee=2
+codes Web = Fee=3
+fragment Quote(dst)
+  dst = 10 *% dst +% Store::Fee
+fragment Choose(dst,Store=Web,tail=tore)
+  static for S{tail} in [Shop Web]
+    Quote(dst)
+fn main() -> dst:word
+  dst = 0
+  Choose(dst)
+  Choose(dst,Web,hop)
+  Quote(dst)

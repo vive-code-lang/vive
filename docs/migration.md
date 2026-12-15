@@ -426,6 +426,12 @@ row supplies `Book` while the helper’s input `{Book}` defaults to
 `Web`. Outside that row, `Book` names the declared catalog and
 the caller passes `Shop` for `{Book}`.
 
+A [composed row name](../tests/migration/joined_catalog.vive491) can
+coincide with an input. When `S{tail}` forms `Store`, the helper
+reads `Shop` and `Web` in turn. When it forms `Shop`, both reads use
+the declared `Store`. Migration passes those catalog choices in a
+separate column. A call outside the row also reads `Store`, giving 23111.
+
 A deferred hole can also delay joining adjacent pieces of a name.
 In [this example](../tests/migration/adjacent_columns.vive491),
 two bare `B` inputs formed `PBB` before the loop. With `{B}, B`,

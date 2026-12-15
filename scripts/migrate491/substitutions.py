@@ -222,6 +222,12 @@ def row_codes(src):
                 for n in (key, key.strip("{}"), value)}
 
     shadowed = set()
+    # The reader selected this row. Passing the bare name instead can
+    # expand a different input of the template that introduced it.
+    for (line, col), ((file, _), (head, name)) in src.trace("ambient_selection"):
+        args = src.origins[src.locate(file)][head - 1][4]
+        if name in args:
+            shadowed.add(src.offset(line, col))
     reads = defaultdict(list)
     for pos, (use, (rows, (role, value))) in src.trace("row_code"):
         term = NAME.match(src.text, pos)

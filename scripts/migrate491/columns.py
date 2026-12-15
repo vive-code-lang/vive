@@ -13,7 +13,7 @@ DIGITS = {"true": "1", "false": "0"}
 
 
 def _alias(src, name, kind):
-    alias = name + "_" + kind
+    alias = (name if name.isidentifier() else "column") + "_" + kind
     while alias in src.text:
         alias += "_"
     return alias

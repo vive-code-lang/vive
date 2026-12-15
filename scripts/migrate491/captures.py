@@ -1017,6 +1017,8 @@ def _caller_columns(files, owner, words, rows):
         # so a later read of the complete name doesn't replace its hole.
         reads = ((tag, event) for tag in ("ambient_selection", "ambient_prefix") for event in src.trace(tag))
         for tag, ((line, col), ((file, index), (head, column))) in reads:
+            if src.offset(line, col) in src.row_codes:
+                continue
             path = src.locate(file)
             calls = src.invocations.get((path, index), ())
             outer = src.invocations.get((path, head), ())
