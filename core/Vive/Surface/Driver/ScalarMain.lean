@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.HostCall
 import Vive.Source.Signature
+import Vive.Source.Syntax
 import Vive.Std.GrantSyntax
 
 namespace Vive.Surface.Driver.FrameRequest
