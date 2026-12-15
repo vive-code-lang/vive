@@ -691,6 +691,28 @@ end
     (lib / "lib.vive").write_text(borrowed.replace("@a", "@b").replace("out a", "out b"))
     invoke(app, error="keep.frame changed")
 
+    # A returned take and an edit leave exactly the same slots live on both exits.
+    source = (HERE.parent / "compatibility/1.0/exit_promises.vive").read_text()
+    body = lib / "lib.vive"
+    body.write_text(source)
+    frame = invoke(lib, "contract", "--entry", "confirm")["confirm"]["frame"]
+    assert frame["logical"]["consumed"] == ["t"]
+    pin = {"confirm": {"frame": frame}, "serial": {"ensures": ["withoutRefusal"]}}
+    spec.write_text(json.dumps(pin))
+    invoke(app)
+    body.write_text(source.replace("take t:Ticket) -> t ! t", "edit t:Ticket)").replace("return move t", "return"))
+    invoke(app, error="confirm.frame changed")
+
+    # Overflow can refuse or fault without changing the refusal payload.
+    checked = source.replace("+%", "+")
+    body.write_text(checked)
+    invoke(app, error='serial.ensures no longer provides "withoutRefusal"')
+    body.write_text("arithmetic trap\n" + checked)
+    invoke(app)
+    pin["serial"]["ensures"].append("faultFree")
+    spec.write_text(json.dumps(pin))
+    invoke(app, error='serial.ensures no longer provides "faultFree"')
+
     # The caller grants edit access even when the body leaves the word unchanged.
     source = "pub fn observe(edit n:word) -> out:word => n\n"
     (lib / "lib.vive").write_text(source)

@@ -1,0 +1,7 @@
+pub fn serial(n:word):word => n +% 1
+
+pub resource Ticket number:word
+
+pub fn confirm(paid:bool, take t:Ticket) -> t ! t
+  guard paid
+  return move t

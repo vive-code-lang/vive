@@ -53,6 +53,7 @@ if __name__ == "__main__":
     check_probes(HERE / "quote.vive", [
         # The first fee defaults to 7. The order supplies the caller's fee.
         Probe("quote", [Word, Word], Word, [(8, 13, 92), (2**64 - 1, 0, None)]),
+        Probe("serial", [Word], Word, [(0, 1), (2**64 - 1, 0)], HERE / "exit_promises.vive"),
         # 254.75, 255.75 and −0.75 truncate before the byte increment.
         Probe("next_count", [Word], Word,
               [(0x437EC000, 255), (0x437FC000, 0), (0xBF400000, 1),

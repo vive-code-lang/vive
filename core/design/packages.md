@@ -4743,6 +4743,16 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 
 Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. Pin [`ownerReads`](#compare-standard-library-releases) to keep storage permissions at every previously allowed substitution. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions.
 
+An empty refusal result list means the caller gets no additional outputs
+on refusal. To require a worker to have no ordinary refusal, pin
+`{"serial":{"ensures":["withoutRefusal"]}}` for the
+[wrapping counter](../tests/integration/compatibility/1.0/exit_promises.vive).
+A checked increment can refuse at the largest word and fails this pin.
+A trapping increment satisfies it. Add `"faultFree"` to exclude the fault
+as well. Neither promise establishes termination or covers a failed
+argument check before entry. In the same example, pinning `confirm.frame`
+preserves the returned take even though an edit leaves the same slots live.
+
 For `fn step<T:integer>(x:T):T => x + 1`, changing the operand to 2 preserves the integer requirement because both values fit every carrier. Changing it to 128 excludes `i8`. A stored value must also fit the caller’s interval. If the pinned body stores 3 and 9, the next body can store 5. A checked shift requires a declared width. Wrapping and bit operations also require the full range of the selected width. An integer or floating requirement already permits copying and forgetting that type. Integers are also keys, and every key supports ordering. An ordering projection can admit a record that cannot serve as a key, so changing `T:ord` to `T:key` can exclude callers. If a requirement depends on default selections, the replacement can narrow its use to cases where all of those defaults still apply. The checker rechecks each concrete instance. [Integer contract examples](../tests/integration/packages/import_contracts.py)
 
 In `requires`, the string `"spawn"` means that callers must have worker launch authority. A replacement can remove this requirement. A procedure promised with `"requires":[]` cannot add it. [Authority and each exit](../../surface/spec/SPEC.md#s-effect-001)
