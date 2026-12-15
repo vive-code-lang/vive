@@ -79,7 +79,38 @@ def registration_plan(registration):
     minimum = registration['minimum_accepted_per_treatment']
     require(type(minimum) is int and 1 <= minimum <= len(tasks)*repeats,
             'register an explicit attainable success floor')
+    if 'paired_order' in registration:
+        require(registration['paired_order'] == 'alternating-v1', 'unknown paired order')
     return task_map, models, encodings, repeats
+
+
+def _pair(registration, index):
+    # Direct indexing permits resuming even a very large plan without replaying it.
+    block, task_index = divmod(index, len(registration['tasks']))
+    model_index, repetition = divmod(block, registration['repetitions'])
+    task = registration['tasks'][task_index]
+    reverse = (model_index + repetition + task_index) % 2
+    for language in reversed(LANGUAGES) if reverse else LANGUAGES:
+        yield registration['models'][model_index], repetition, task['id'], language
+
+
+def _schedule(registration, start, count):
+    tasks, models, _, repeats = registration_plan(registration)
+    require('paired_order' in registration, 'freeze paired_order before scheduling')
+    pairs = len(tasks) * len(models) * repeats
+    require(0 <= start < pairs and 1 <= count <= 256, 'choose a registered pair and 1 to 256 pairs')
+    stop = min(pairs, start + count)
+    rows = [dict(model=model, repetition=rep, task=task, language=language,
+                 registration_revision=registration['revision'], task_revision=tasks[task]['revision'],
+                 grader_revision=registration['grader_revision'],
+                 treatment_revision=registration['treatment_revisions'][language],
+                 finished=False, attempts=[])
+            for index in range(start, stop)
+            for model, rep, task, language in _pair(registration, index)]
+    return dict(scope='planned-order', status='valid', start_pair=start, total_pairs=pairs,
+                next_pair=stop if stop < pairs else None, records=rows,
+                max_attempts_per_task=registration['max_attempts_per_task'],
+                language_acceptance_established=False)
 
 
 def evaluate(registration, records):
@@ -96,6 +127,12 @@ def evaluate(registration, records):
     require(type(records) is list and all(type(r) is dict for r in records), 'records must be an object list')
     require(len(records) == len(models) * repeats * len(tasks) * len(LANGUAGES),
             'record count does not match the registered plan')
+    if 'paired_order' in registration:
+        for index in range(len(records) // 2):
+            for offset, expected in enumerate(_pair(registration, index)):
+                row = records[2 * index + offset]
+                require((row['model'], row['repetition'], row['task'], row['language']) == expected,
+                        f'records differ from registered order at pair {index}')
     # Matching count, in-plan keys and uniqueness imply exact coverage.
     model_set = set(models)
     indexed = {}
@@ -343,11 +380,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path, help='JSON containing the registration and, for accounting, the records')
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--registration-only', action='store_true', help='validate the declared design before collecting records')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--registration-only', action='store_true', help='validate the declared design before collecting records')
+    mode.add_argument('--schedule', type=int, nargs=2, metavar=('START', 'COUNT'),
+                      help='read a frozen plan and emit up to 256 treatment pairs, starting at zero-based START')
     parser.add_argument('--frozen-registration', type=Path, metavar='FILE',
                         help='compare the complete registration with this separate registration.json')
     parser.add_argument('--registration-sha256', metavar='HEX',
-                        help='also require this externally saved lowercase SHA-256 (needs --frozen-registration)')
+                        help='externally saved lowercase SHA-256 for --schedule or --frozen-registration')
     args = parser.parse_args()
     if args.output.exists() or any(args.output.resolve() == path.resolve()
                                    for path in (args.input, args.frozen_registration) if path is not None):
@@ -355,15 +395,25 @@ def main():
     code = 0
     try:
         bind = args.registration_only or args.frozen_registration is not None or args.registration_sha256 is not None
-        data = _read_evidence(args.input, binding=bind)
-        binding = _registration_binding(data['registration'], args) if bind else {}
-        if args.registration_only:
-            result = check_registration(data['registration'])
+        data = _read_evidence(args.input, binding=bind or args.schedule is not None)
+        if args.schedule is not None:
+            require(args.frozen_registration is None and type(data) is dict and set(data) == {'registration'},
+                    '--schedule takes only the frozen registration as input')
+            digest = sha256(_registration_bytes(data['registration'])).hexdigest()
+            require(args.registration_sha256 == digest, '--schedule requires the matching --registration-sha256')
+            result = _schedule(data['registration'], *args.schedule)
+            result['registration_sha256'] = digest
         else:
-            result = evaluate(data['registration'], data['records'])
-        result.update(binding)
+            binding = _registration_binding(data['registration'], args) if bind else {}
+            if args.registration_only:
+                result = check_registration(data['registration'])
+            else:
+                result = evaluate(data['registration'], data['records'])
+            result.update(binding)
     except (OSError, ValueError, KeyError, TypeError, RecursionError) as error:
         scope = 'registration-structure' if args.registration_only else 'accounting-only'
+        if args.schedule is not None:
+            scope = 'planned-order'
         result = dict(scope=scope, status='invalid-evidence', error=str(error),
                       conditional_sample_gate=False, language_acceptance_established=False)
         code = 2

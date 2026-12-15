@@ -148,6 +148,30 @@ matching the CLI and gateway receipts for the same request. A shared
 fingerprint alone cannot correlate requests or attest backend identity. See
 the [gateway probe](REGISTRATION.md#direct-gateway-development-probe-2026-11-24).
 
+## Plan paired runs
+
+For a new study, set `"paired_order": "alternating-v1"` inside `registration`
+**before** freezing it. Preserve model and task array order. With the
+independently saved commitment in `sha`, start at pair zero:
+
+```sh
+python3 -m surface.authoring.acceptance.accounting "$study/registration.json" \
+  --registration-sha256 "$sha" --schedule 0 24 --output "$study/page-0.json"
+```
+
+The reader emits up to 24 complete pairs in `records`. Ask for 1 to 256
+pairs at a time. Resume at `next_pair` with a fresh output path until the
+cursor is null. Each model runs all repetitions in order, each repetition
+visits all tasks in order, and each task has two adjacent rows. Surface goes
+first when the sum of zero-based model, repetition and task indices is even;
+Core goes first otherwise. Keep the same attempt limit on both sides.
+
+Concatenate the pages' records in order. Populate the rows as attempts
+finish; do not drop interrupted or unstarted rows. The accountant rejects
+reordering for this policy. Older plans without the field remain unordered.
+The schedule never starts a model. Check actual chronology independently
+against provider receipts; a correctly sorted tape cannot establish it.
+
 ## Record and invocation
 
 In `cohort.json`, add a top-level `records` list beside `registration`.
