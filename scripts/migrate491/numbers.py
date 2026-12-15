@@ -460,6 +460,15 @@ def _observed_tables(src, forms):
         key = _invocation(src, calls), group, tuple(map(tuple, rows))
         if key not in tables[t]:
             tables[t][key] = [row.copy() for row in rows]
+    if src.inner_cells:
+        # A procedure has no template caller to supply different lists.
+        direct = defaultdict(set)
+        for site, bounds in src.trace("selector_range"):
+            direct[tuple(site)].add(tuple(bounds))
+        for t in forms:
+            if t not in tables and len(bounds := direct[t.line, t.column]) == 1:
+                rows = [[str(i)] for i in range(*next(iter(bounds)))]
+                tables[t][_Instance(None, ()), None, ()] = rows
     return tables
 
 
@@ -568,30 +577,6 @@ def _inner_cells(src):
     return cells, skipped
 
 
-def _operand_ranges(src, requests):
-    """Let a fixed range carry another column without losing its position binder."""
-    sites = {at for _, _, uses in requests.values() for use in uses for at, _ in use.rows}
-    ts = src.tokens
-    for form in src.selectors:
-        head = ts[form["head"]]
-        if (src.path, head.line, head.column) not in sites:
-            continue
-        i = form["selector"]
-        first = ts[i]
-        if first in src.caller_rows[0]:
-            continue
-        dots = i + int(first.text.isdecimal())
-        if dots + 1 >= len(ts) or ts[dots].text != ".." or not ts[dots+1].text.isdecimal():
-            continue
-        last = ts[dots+1]
-        if first.line != last.line:
-            continue
-        start = int(first.text) if dots != i else 0
-        rows = [[str(n)] for n in range(start, int(last.text))]
-        src.column_inputs.append(dict(form, rows=rows))
-        yield first, last
-
-
 def _inner_operands(src):
     edits, operands, selected, labels = {}, {}, {}, {}
     for span, member, leaves in src.inner_cells:
@@ -620,10 +605,6 @@ def _inner_operands(src):
         else:
             requests = operands
         requests[span, member] = span[0], "selected_group" if caller_catalog else "selected_operand", values
-    requested = operands | selected | labels
-    ranges = list(_operand_ranges(src, requested)) if requested else []
-    if ranges:
-        src.column_inputs.sort(key=lambda form: form["selector"])
     edits.update(instance_arguments(src, operands))
     # Leave skipped calls and positions empty, even on identical rows.
     # The resolver also records every active caller label and code read.
@@ -632,9 +613,6 @@ def _inner_operands(src):
     for (span, member), name in edits.items():
         src.input_patterns.add(span[0])
         src.replace(*span, "{" + name + "}" if member and not name.startswith("{") else name)
-    for first, last in ranges:
-        if first.start in src.static_lists:
-            src.replace(first.end, last.end, "")
 
 
 def _caller_rows(src, methods):
@@ -740,7 +718,8 @@ def _table_input(src, selector, uses, end):
         i = src.token_index[selector.start]
         outer = {k for f in src.column_inputs if f["first"] <= i < f["stop"] for k in f.get("extra", ())}
         lists = set.union(*values.values())
-        if len(lists) == 1 and any(v in outer for row in next(iter(uses.values())) for v in row):
+        local = all(use.site is None for use in values)
+        if len(lists) == 1 and (local or any(v in outer for row in next(iter(uses.values())) for v in row)):
             name = lists.pop()
         else:
             name = argument("row_list", values)

@@ -109,7 +109,7 @@ OUTCOMES = {
     "forwarded_selection": 7751,
     "shadowed_range": 291,
     "window_limits": 21,
-    "nested_operands": 242,
+    "nested_operands": 293,
     "select_helper": 85,
     "braced_catalog": 7237,
     "braced_price": 275,

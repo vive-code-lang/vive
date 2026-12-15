@@ -1,4 +1,5 @@
 record Pair lo hi:word derive copy forget
+codes Span = Low High
 static table Names
   amount
   count
@@ -23,6 +24,9 @@ fn main():word
   static for cell in [amount]
     total +%= pass(static for amount in [3] => {cell})?
   expand Sum total
+  static for cell in Names
+    static for amount in 0x2..(Span.len + 2)
+      total +%= cell
   saved := 9
   n := 5
   expand AddSelected(total, amount)

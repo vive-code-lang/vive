@@ -42,7 +42,14 @@ diff --git a/core/Vive/Surface/Frame/Family/Header.lean b/core/Vive/Surface/Fram
 +        return bound
        | .error msg => syntaxError group msg
    literal arity
-@@ -192,3 +204,8 @@ def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family
+@@ -179,2 +191,6 @@
+   let hi ← rangeBound scope "limit"
++  let s := scope.getD {}
++  let site := s.sites[first.line-1]?.getD {number := first.line}
++  if !firstOnly && site.invocations.isEmpty then
++    dbg_trace (s.traceSite (← get).path first (Lean.toJson (lo, hi)) "selector_range")
+   return rangeRows lo (if firstOnly then min hi (lo+1) else hi)
+@@ -192,3 +208,8 @@ def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family
    let b ← Family.loopHead scope.isSome splice
 +  let selector ← peek
    let rows ← Family.selection scope b.tuple b.fields.size
