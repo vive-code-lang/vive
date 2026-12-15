@@ -36,12 +36,32 @@ bump:
   add i i 1
   jump head
 end
+
+pub fn parity(data:bytes, count bound:word) -> result:word
+  bits := 0
+  i := 0
+  while i < count
+    v := data[i]
+    if v < bound && ((v < 32 && v > 8) || v == count)
+      v = 1
+    else
+      v = 0
+    bits = bits ^ (v & 1)
+    i++
+  return bits
 """)
     chain = load_workers(core, os.environ.get("CC", "clang"), out, source, prefix="vive_predicate_")
     odd = load("odd", 1, 1, chain)
+    parity = load("parity", 2, 1, chain)
     for x in range(256):
         end = word()
         assert odd(bytes([1, x]), 2, 2, ctypes.byref(end)) and end.value == 1 + x % 2
+
+        # The grouped condition reads v before assigning its bit to v.
+        for bound in (16, wrap):
+            got = word()
+            assert parity(bytes([x, 0, 0, 0, 0]), 5, 5, bound, ctypes.byref(got))
+            assert got.value == (x < bound and (8 < x < 32 or x == 5))
 
     space = load("whitespace", 1, 1)
     prefix = b"x " + b"\t\n\v\f\r  " * 3

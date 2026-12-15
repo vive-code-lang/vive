@@ -8,54 +8,54 @@ open Reference Reference.Machine
 
 abbrev Test := Nat → Cmp → Arg → Arg → Bool
 
+def Term.eval (test : Test) (t : Term) := test t.pc t.cmp t.x t.y == t.positive
+
 def Predicate.eval (test : Test) : Predicate → Bool
   | .bit x => x
-  | .test pc op x y pos => test pc op x y == pos
-  | .join both l r => if both then l.eval test && r.eval test else l.eval test || r.eval test
-
+  | .chain last groups => groups.foldr (fun g rest =>
+      if g.first.eval test && g.more.all (Term.eval test) then g.bit else rest) (last.eval test)
 
 theorem extend_eval (test : Test) (ready : Arg → Bool)
-    (hit : extend? (.test pc op x y) side arm suffix = some v) :
+    (hit : extend? (Term.mk pc op x y) side arm suffix = some v) :
     v.eval test = (if test pc op x y == side then arm.eval test else suffix.eval test) ∧
       v.ready ready = (ready x && ready y && arm.ready ready && suffix.ready ready) := by
   unfold extend? at hit
-  split at hit <;> try contradiction
-  rename_i both l r
-  split at hit <;> try contradiction
-  rename_i same
-  have eq : r = suffix := of_decide_eq_true same
-  subst suffix
-  cases hit
-  cases both <;> cases side <;> cases h : test pc op x y <;>
-    simp [Predicate.eval,Predicate.ready,h,Bool.and_assoc]
-
-theorem combine_eval (test : Test) (ready : Arg → Bool) (yes no : Predicate)
-    (hit : combine? (.test pc op x y) yes no = some v) :
-    v.eval test = (if test pc op x y then yes.eval test else no.eval test) ∧
-      v.ready ready = (ready x && ready y && yes.ready ready && no.ready ready) := by
-  unfold combine? at hit
   split at hit
   · rename_i a b
     split at hit <;> try contradiction
     rename_i diff
     cases hit
-    cases a <;> cases b <;> simp_all [Predicate.eval,Predicate.ready]
-  · rename_i a _
+    cases a <;> cases b <;> cases side <;>
+      simp_all [Predicate.eval,Term.eval,Predicate.ready,Term.ready]
+  · cases hit
+    simp [Predicate.eval,Term.eval,Predicate.ready,Term.ready,Bool.and_assoc]
+  · rename_i last head rest rhs tail
+    split at hit <;> try contradiction
+    rename_i same
+    obtain ⟨one,two⟩ := Bool.and_eq_true_iff.mp same
+    have eq : last = rhs := of_decide_eq_true one
+    have equal : rest = tail := of_decide_eq_true two
+    subst rhs
+    subst tail
     cases hit
-    cases a <;> cases h : test pc op x y <;> simp [Predicate.eval,Predicate.ready,h]
-  · rename_i b _ _
-    cases hit
-    cases b <;> cases h : test pc op x y <;> simp [Predicate.eval,Predicate.ready,h]
-  · cases lhs : extend? (.test pc op x y) true yes no with
-    | some t =>
-      have got := extend_eval test ready lhs
-      simp [lhs] at hit
-      subst v
-      simpa using got
-    | none =>
-      simp [lhs] at hit
-      have got := extend_eval test ready hit
-      cases h : test pc op x y <;> simpa [h,Bool.and_left_comm,Bool.and_comm,Bool.and_assoc] using got
+    by_cases take : test pc op x y = side <;>
+      simp [Predicate.eval,Term.eval,Predicate.ready,Term.ready,take,Bool.and_assoc]
+  · contradiction
+
+theorem combine_eval (test : Test) (ready : Arg → Bool) (yes no : Predicate)
+    (hit : combine? (Term.mk pc op x y) yes no = some v) :
+    v.eval test = (if test pc op x y then yes.eval test else no.eval test) ∧
+      v.ready ready = (ready x && ready y && yes.ready ready && no.ready ready) := by
+  unfold combine? at hit
+  cases lhs : extend? (Term.mk pc op x y) true yes no with
+  | some t =>
+    simp [lhs] at hit
+    subst v
+    simpa using extend_eval test ready lhs
+  | none =>
+    simp [lhs] at hit
+    have got := extend_eval test ready hit
+    cases h : test pc op x y <;> simpa [h,Bool.and_left_comm,Bool.and_comm,Bool.and_assoc] using got
 
 /-- At an instruction reached by the raw machine, use its comparison result.
     Predicates masked away by an earlier decision need no range facts. -/
@@ -91,8 +91,8 @@ def Sound (p : CheckedProc) (pc : Nat) (c : Choice) :=
 
 private theorem Sound.branch (edge : p.code[pc]? = some (.step (.cmp op x y) l r))
     (yes : Sound p l a) (no : Sound p r b) (dst : a.dst = b.dst) (finish : a.finish = b.finish)
-    (hit : combine? (.test pc op x y) a.value b.value = some value) :
-    Sound p pc {a with lastTest := last,value} := by
+    (hit : combine? (Term.mk pc op x y) a.value b.value = some value) :
+    Sound p pc {a with value} := by
   intro program policy m stack test start s path same ready
   obtain ⟨ev,ok⟩ := combine_eval test (live s) a.value b.value hit
   change value.ready (live s) at ready
@@ -149,21 +149,18 @@ private theorem found_find (all : Found p built) (hit : find? p wanted pc built 
     obtain ⟨value,hv,done⟩ := Option.bind_eq_some.mp t
     cases done
     simp only [Bool.and_eq_true,beq_iff_eq] at same
-    exact Sound.branch edge (all l a ha) (all r b hb) same.1.1 same.1.2 hv
+    exact Sound.branch edge (all l a ha) (all r b hb) same.1 same.2 hv
   · contradiction
 
 private theorem found_set (all : Found p built) (value : Sound p pc c) :
     Found p (built.set! pc (some c)) := by
-  intro i v atI
-  by_cases eq : pc = i
-  · subst i
-    by_cases inside : pc < built.size
-    · simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside] at atI
-      cases atI
-      exact value
-    · simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside] at atI
-  · apply all i v
-    simpa [Array.set!_eq_setIfInBounds,eq] using atI
+  intro i v h
+  rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds] at h
+  split at h
+  · split at h
+    · subst i; cases h; exact value
+    · contradiction
+  · exact all _ _ h
 
 private theorem found_build (n : Nat) (all : Found p built) :
     Found p (build p wanted n built roots).1 := by
@@ -181,16 +178,15 @@ private theorem found_empty (p : CheckedProc) (n : Nat) :
   intro i v h
   by_cases inside : i < n <;> simp [Array.getElem?_replicate,inside] at h
 
-private theorem Predicate.ready_imp (tree : Predicate) (imp : ∀ x, r x = true → q x = true)
-    (h : tree.ready r) : tree.ready q := by
-  induction tree with
+private theorem Predicate.ready_imp (chain : Predicate) (imp : ∀ x, r x = true → q x = true)
+    (h : chain.ready r) : chain.ready q := by
+  cases chain with
   | bit => rfl
-  | test pc op x y pos =>
-    simp only [Predicate.ready,Bool.and_eq_true] at h ⊢
-    exact ⟨imp x h.1,imp y h.2⟩
-  | join both l r hl hr =>
-    simp only [Predicate.ready,Bool.and_eq_true] at h ⊢
-    exact ⟨hl h.1,hr h.2⟩
+  | chain last groups =>
+    simp only [Predicate.ready,Term.ready,Bool.and_eq_true,List.all_eq_true] at h ⊢
+    have both (x y) (t : r x ∧ r y) : q x ∧ q y := ⟨imp _ t.1,imp _ t.2⟩
+    exact ⟨fun c hc => ⟨both _ _ (h.1 c hc).1,fun t ht => both _ _ ((h.1 c hc).2 t ht)⟩,
+      both _ _ h.2⟩
 
 def Occupied (p : CheckedProc) (pc : Nat) (s : Slots) :=
   ∀ i, p.occupiedAt pc i → p.decl.slots.toArray[i]!.ty = .word → live s (.reg i)
@@ -200,10 +196,10 @@ private theorem choices_valid (hit : (choices p wanted)[pc]?.join = some v) :
   simp only [choices,Id.run,pure] at hit
   split at hit
   · simp at hit
-  · have found := found_build (wanted := wanted) (roots := Array.replicate p.code.size none)
+  · have found := found_build (wanted := wanted) (roots := Array.replicate p.code.size p.code.size)
       p.code.size (found_empty p p.code.size)
     generalize build p wanted p.code.size (Array.replicate p.code.size none)
-      (Array.replicate p.code.size none) = pair at hit found
+      (Array.replicate p.code.size p.code.size) = pair at hit found
     cases pair with
     | mk built roots =>
       simp only [Array.getElem?_mapIdx] at hit

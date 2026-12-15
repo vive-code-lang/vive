@@ -4,32 +4,45 @@ import Vive.Core.SSA.Build
 
 namespace Vive.Core.BooleanMasks
 
-/-- Total comparisons over existing scalar values, with Boolean results. -/
-inductive Predicate where
-  | bit (x : Bool)
-  | test (pc : Nat) (cmp : Cmp) (x y : Arg) (positive : Bool)
-  | join (both : Bool) (l r : Predicate)
+/-- Total comparison over existing scalar words. -/
+structure Term where
+  pc : Nat
+  cmp : Cmp
+  x : Arg
+  y : Arg
+  positive : Bool
   deriving DecidableEq
 
-def Predicate.shared (x y : Predicate) :=
+/-- If all comparisons in a group match, use its bit. Otherwise
+    continue with the next group, up to the final comparison. -/
+structure Group where
+  bit : Bool
+  first : Term
+  more : List Term
+  deriving DecidableEq
+
+inductive Predicate where
+  | bit (x : Bool)
+  | chain (last : Term) (groups : List Group)
+
+private def shared [DecidableEq α] (x y : α) :=
   withPtrEq x y (fun _ => decide (x = y)) (by intro h; simp [h])
 
-/-- Factor a suffix reached through both arms. For example, a false test
-    of either a or b in (a && b) || c continues at the same test of c. -/
-def extend? (test : Bool → Predicate) (side : Bool) (arm suffix : Predicate) : Option Predicate :=
-  match arm with
-  | .join both l r => if r.shared suffix then some (.join both (.join (!both) (test (side != both)) l) r) else none
-  | _ => none
+/-- Add a terminal bit or another test of the first group when the
+    other arm enters its shared suffix, as in (a && b) || c. -/
+def extend? (test : Bool → Term) (side : Bool) : Predicate → Predicate → Option Predicate
+  | .bit a,.bit b => if a == b then none else some (.chain (test (side == a)) [])
+  | .bit a,.chain last rest => some (.chain last (⟨a,test side,[]⟩ :: rest))
+  | .chain last (g::rest),.chain rhs suffix =>
+    if shared last rhs && shared rest suffix then
+      some (.chain last (⟨g.bit,test side,g.first :: g.more⟩ :: rest))
+    else none
+  | _,_ => none
 
-def combine? (test : Bool → Predicate) (yes no : Predicate) : Option Predicate :=
-  match yes,no with
-  | .bit a,.bit b => if a == b then none else some (test a)
-  | .bit a,t => some (.join (!a) (test a) t)
-  | t,.bit b => some (.join (!b) (test (!b)) t)
-  | _,_ => extend? test true yes no <|> extend? test false no yes
+def combine? (test : Bool → Term) (yes no : Predicate) :=
+  extend? test true yes no <|> extend? test false no yes
 
 structure Choice where
-  lastTest : Option Nat
   dst : Nat
   finish : Nat
   value : Predicate
@@ -44,35 +57,33 @@ def find? (p : CheckedProc) (wanted : Wanted) (pc : Nat) (built : Table) : Optio
     let arm ← LiteralBranches.literalArm? p pc
     guard (arm.value == 0 || arm.value == 1)
     guard ((p.graph.valueAt? arm.finish arm.dst).any wanted.contains)
-    return ⟨none,arm.dst,arm.finish,.bit (arm.value == 1)⟩
+    return ⟨arm.dst,arm.finish,.bit (arm.value == 1)⟩
   | some (.step (.cmp cmp x y) l r) =>
     let yes ← built[l]?.join
     let no ← built[r]?.join
-    guard (yes.dst == no.dst && yes.finish == no.finish &&
-      (yes.lastTest.isNone || no.lastTest.isNone || yes.lastTest == no.lastTest))
-    let value ← combine? (.test pc cmp x y) yes.value no.value
-    return {yes with lastTest := yes.lastTest <|> no.lastTest <|> some pc, value}
+    guard (yes.dst == no.dst && yes.finish == no.finish)
+    let value ← combine? (Term.mk pc cmp x y) yes.value no.value
+    return {yes with value}
   | _ => none
 
-def Predicate.ready (read : Arg → Bool) : Predicate → Bool
-  | .bit _ => true
-  | .test _ _ x y _ => read x && read y
-  | .join _ l r => l.ready read && r.ready read
+@[inline] def Term.ready (read : Arg → Bool) (t : Term) := read t.x && read t.y
 
-/-- Each decision adds one comparison to an existing chain. When both
-    children have comparisons, one is a suffix of the other and they
-    have the same last test. Two candidates that use a common test thus
-    have the same last test. Select one entry per tail before traversing
-    the trees for readiness or rendering. -/
+@[inline] def Predicate.ready (read : Arg → Bool) : Predicate → Bool
+  | .bit _ => true
+  | .chain last groups => groups.all (fun g => g.first.ready read && g.more.all (Term.ready read)) && last.ready read
+
+/-- Candidates sharing a comparison end at the same last test.
+    Select the earliest comparison per tail before checking operands
+    or rendering. An unselected tail points past the procedure. -/
 def build (p : CheckedProc) (wanted : Wanted) :
-    Nat → Table → Array (Option Nat) → Table × Array (Option Nat)
+    Nat → Table → Array Nat → Table × Array Nat
   | 0, built, roots => (built,roots)
   | pc+1, built, roots =>
     match find? p wanted pc built with
     | none => build p wanted pc built roots
     | some x =>
-      let roots := match p.code[pc]?, x.lastTest with
-        | some (.step (.cmp ..) ..), some last => roots.set! last (some pc)
+      let roots := match p.code[pc]?, x.value with
+        | some (.step (.cmp ..) ..), .chain last _ => roots.set! last.pc pc
         | _,_ => roots
       build p wanted pc (built.set! pc (some x)) roots
 
@@ -81,10 +92,12 @@ def build (p : CheckedProc) (wanted : Wanted) :
 def choices (p : CheckedProc) (wanted : Wanted) : Table := Id.run do
   if wanted.isEmpty then return #[]
   let n := p.code.size
-  let (built,roots) := build p wanted n (Array.replicate n none) (Array.replicate n none)
+  let (built,roots) := build p wanted n (Array.replicate n none) (Array.replicate n n)
   let slots := p.decl.slots.toArray
   return built.mapIdx fun pc item => item.filter fun v =>
-    v.lastTest.any (fun k => roots[k]! == some pc) && (v.value matches .join ..) &&
+    (match v.value with
+      | .chain last (_::_) => roots[last.pc]! == pc
+      | _ => false) &&
       v.value.ready (fun | .lit _ => true | .reg i => p.occupiedAt pc i && slots[i]!.ty == .word)
 
 end Vive.Core.BooleanMasks

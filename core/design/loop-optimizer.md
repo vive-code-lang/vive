@@ -694,6 +694,15 @@ The translation validator can establish these incoming facts from the checked pr
 
 `Intervals.Program.decided` follows the whole call graph without an incoming parameter assumption. It computes the bounds at each helper entry from the actual operands of every reached caller, including recursive calls, windows and sibling launches. A second closed forward solution carries those bounds through the helper. Under the selected provider contract, a decision from that solution is true of the two words read at the actual comparison. [Call arguments](../Vive/Compiler/Optimization/Intervals/Arguments.lean) · [Interprocedural proof](../Vive/Compiler/Optimization/Intervals/Program.lean)
 
+When a comparison chain chooses a bit for a 32-bit bitwise operation
+in a loop, [BooleanMasks](../Vive/Core/Optimize/BooleanMasks.lean)
+groups tests that share a suffix. The first matching group supplies
+the bit. The last comparison decides if no group matched.
+[The execution proof](../Vive/Core/BooleanMaskBounds.lean) relates the
+assignment to the original branches and establishes that each register
+read by the eager tests holds a word. The emitter combines the tests
+without recursive descent and writes the destination after all reads.
+
 A caller can also supply the constant that makes a branch arm eligible for the literal select. `LiteralBranches.assignments?` recovers both original operands and their common destination, including an optional jump after either assignment. `Expansion.literals` replays the chosen assignment with a read from its original slot. Validation uses the proved caller context when matching that operand against the literal in the fused select. For two literal assignments the emitted mask toggles every bit on which the words differ. [Source sequence](../Vive/Compiler/Optimization/Fusion.lean) · [Mask proof](../../proofs/lean/ViveProofs/Renderer/Words/Blend.lean)
 
 A chain of equality tests on one word can select several constant results in one [packed table](../Vive/Core/Optimize/ResultTables/Plan.lean). Each arm writes the same ordered slots and reaches a shared continuation or a return with the same status. The planner counts incoming edges and follows private jumps and literal writes. Grouped keys can share a single assignment followed immediately by a return. Each comparison records its writes and both destinations. A longer shared tail stays in the continuation. Starting at each head, the planner collects compatible comparisons in successor order, even when their instruction addresses run backwards.
