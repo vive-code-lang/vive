@@ -23,8 +23,7 @@ def workspace(fixtures=None, *names):
 class PackageCase(unittest.TestCase):
     def invoke(self, root, action, package, *options, expected=0):
         run = subprocess.run(
-            [ROOT / 'vive', 'package', action, package, '--cache', root / 'cache',
-             '--cc', '/usr/bin/cc', *options],
+            [ROOT / 'vive', 'package', action, package, '--cache', root / 'cache', *options],
             env=dict(os.environ, VIVE_PACKAGE_CORE=str(ROOT / 'core/.lake/build/bin/packageCore')),
             capture_output=True, text=True, timeout=120)
         self.assertEqual(run.returncode, expected, f'{action} {package}\n{run.stdout}\n{run.stderr}')

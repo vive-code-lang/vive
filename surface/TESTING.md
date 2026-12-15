@@ -27,6 +27,8 @@ Omit `--test` to search all groups, or use `./dev check surface` to run everythi
 
 The Make targets build the Surface compiler with `lake` on `PATH`. They default to `.venv/bin/python`. After running a component test through `./dev`, you can pass `PYTHON=.research-cache/dev/surface/bin/python` to reuse its environment. The component and evidence targets restore `research` automatically. [Make recipes](../Makefile)
 
+Set `CC` to choose the native compiler for the [package fixtures](tests/fixtures/packages.py). For example, `CC=clang python3 scripts/specs.py --client package-signatures` builds and loads an archived package with Clang.
+
 | What needs checking? | Target | What to observe |
 | --- | --- | --- |
 | One parser rule or independent model | `make test-surface-unit` | A syntax tree, source location or known answer for a small input. [Unit tests](tests/unit/) |
