@@ -49,19 +49,18 @@ private def byteEdit (p : Checked) (proc : CheckedProc) : Option Value := do
   let claim := fun (name cost : String) (theorems claims : List String) =>
     operation "S-LIBRARY-042" name <| withField
       (proved (theorems.map (ns ++ ·)) (claims ++ common) assumptions) "referenceInstructionBound" (encode cost)
-  if (Bytes.Fill.certify? proc).isSome then
-    return claim "fill" "4*n + 8" ["Fill.Certificate.forView","Fill.Certificate.rejects"]
-      ["Every selected byte takes the given value in 0..255. A larger input word refuses before reading or changing any byte"]
-  if (Bytes.Reverse.certify? proc).isSome then
-    return claim "reverse" "13*ceil(n/2) + 6" ["Reverse.Certificate.forView","Reverse.involution","Edited.unchanged"]
-      ["The byte at each index i comes from index n−1−i. A second reversal restores the entire original memory"]
-  if let some c := Bytes.Edit.certify? p proc .fill then
-    return claim "fill" s!"{c.worker.cost.rate}*n + {c.worker.cost.fixed}" ["Edit.edited","Edit.Certificate.rejects","Edited.unique"]
+  let ⟨form,c⟩ ← Bytes.Edit.certify? p proc
+  let cost := c.worker.cost
+  match form with
+  | .wide =>
+    return claim "fill" s!"{cost.rate}*n + {cost.fixed}" ["Edit.edited","Edit.Certificate.rejects","Edited.unique"]
       ["The caller fills every selected byte with its argument. Values above 255 refuse during preflight"]
-  if let some c := Bytes.Edit.certify? p proc .reverse then
-    return claim "reverse" s!"{c.worker.cost.rate}*ceil(n/2) + {c.worker.cost.fixed}" ["Edit.edited","Reverse.involution","Edited.unique"]
+  | .byte =>
+    return claim "fill" s!"{cost.rate}*n + {cost.fixed}" ["Edit.edited","Edited.unique"]
+      ["For an input in 0..255, every selected byte takes that value"]
+  | .reverse =>
+    return claim "reverse" s!"{cost.rate}*ceil(n/2) + {cost.fixed}" ["Edit.edited","Reverse.involution","Edited.unique"]
       ["The caller reverses the selected byte sequence. Repeating the call restores the original memory"]
-  none
 
 private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
   let ns := "Vive.Core.Reference.Library.Bytes.Order."

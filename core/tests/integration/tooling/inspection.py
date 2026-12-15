@@ -848,6 +848,7 @@ def byte_readers():
         "tests/integration/tooling/byte_readers.vive": {
             "field": "be.read", "wrong_error": None, "scan": "utf8.validate", "lost_step": None,
             "matches": "equal", "order": "compare", "swapped": None,
+            "fill": "fill", "fill_word": "fill", "hidden_overflow": None, "reverse": "reverse",
         },
     }
     for source, roles in expected.items():

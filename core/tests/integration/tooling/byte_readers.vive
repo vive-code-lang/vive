@@ -4,6 +4,7 @@ import std.byte_width (Width, read_be)
 import std.utf8_core (utf8_validate)
 
 pub domain Count = word
+pub domain Octet = 0..=255
 pub domain Step = 0..=3
 pub variant Field = Ready value:word | Error code:word derive copy forget
 pub variant Scan = Valid size:Count | Invalid prefix:Count step:Step derive copy forget
@@ -37,3 +38,30 @@ pub fn order(a b:bytes):Count
 
 pub fn swapped(a b:bytes):Count
   return Count(byte_compare(b, a)?)
+
+pub fn fill(input:mutbytes, val value:Octet):Count
+  n := input.len
+  for i in ..n
+    input[i] = word(value)
+  return Count(n)
+
+pub fn fill_word(input:mutbytes, value:word):word
+  guard value <= 255
+  return word(fill(input, Octet(value))?)
+
+pub fn hidden_overflow(input:mutbytes, value:word):word
+  if 255 < value return 0
+  return word(fill(input, Octet(value))?)
+
+pub fn reverse(input:mutbytes):Count
+  n := Count(input.len)
+  first:Count := 0
+  last := n
+  while first < last
+    last -= 1
+    if first < last
+      saved := Octet(input[first])
+      input[first] = word(Octet(input[last]))
+      input[last] = word(saved)
+    first += 1
+  return n

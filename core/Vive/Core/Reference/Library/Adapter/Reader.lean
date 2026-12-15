@@ -174,6 +174,11 @@ private def full? (r : Reader e p) (signed : Bool) (a : Number W) (fn : IntFn) (
       let le ← r.below? a (18446744073709551615 >>> k)
       r.arithmetic? .shl a (.lit k) fun x => Words.left _ k h (le.down x)
     else none
+  | false,.sub,b => do
+    let ⟨v,difference⟩ ← r.bin .sub a b
+    let ⟨ok,fits⟩ ← r.cmp .le b a
+    return ⟨if ok then some v else none,fun x => by
+      rw [Words.checkedSub,difference,fits]; cases ok <;> rfl⟩
   | false,.add,b => do
     let ⟨v,sum⟩ ← r.bin .add a b
     let k := match b with | .lit y => .lit (18446744073709551615-y) | _ => v

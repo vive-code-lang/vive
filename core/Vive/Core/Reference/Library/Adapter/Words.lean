@@ -113,4 +113,23 @@ theorem checkedAdd (x y k : UInt64) (guard : k = IR.Bin.add.eval x y ∨ k = 184
   simp only [code,unsignedRep,IntOp.eval,IntFn.checked,Bool.true_and,IntDomain.decode_word,←Int.natCast_add,fits,encode,natural,IR.Bin.eval]
   cases IR.Cmp.le.eval x k <;> simp
 
+/-- An unsigned difference is representable exactly when the operands are in descending order. -/
+theorem checkedSub (x y : UInt64) :
+    (code .sub).eval x y = if IR.Cmp.le.eval y x then some (IR.Bin.sub.eval x y) else none := by
+  have fits : (code .sub).dst.contains ((x.toNat:Int)-y.toNat) = IR.Cmp.le.eval y x := by
+    apply Bool.eq_iff_iff.mpr
+    have upper := x.toNat_lt
+    simp only [code,IntDomain.contains,IR.Cmp.eval,Bool.and_eq_true,decide_eq_true_eq,UInt64.le_iff_toNat_le]
+    change 0 ≤ (x.toNat:Int)-y.toNat ∧ (x.toNat:Int)-y.toNat ≤ 18446744073709551615 ↔ _
+    omega
+  have diff : intWord ((x.toNat:Int)-y.toNat) = x-y := by
+    apply UInt64.toNat_inj.mp
+    have h := intWord_mod ((x.toNat:Int)-y.toNat)
+    have a := x.toNat_lt
+    have b := y.toNat_lt
+    rw [UInt64.toNat_sub];omega
+  simp only [code] at fits
+  simp only [code,unsignedRep,IntOp.eval,IntFn.checked,Bool.true_and,IntDomain.decode_word,fits,encode,diff,IR.Bin.eval]
+  cases IR.Cmp.le.eval y x <;> simp
+
 end Vive.Core.Reference.Library.Adapter.Words
