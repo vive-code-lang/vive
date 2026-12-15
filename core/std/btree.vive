@@ -69,8 +69,7 @@ namespace tree
   fn scan<K,V> ..Search node edit pos -> hit
     edge := pos
     pos = nodes[node]?
-    guard pos != 0
-    if edge != 0
+    if edge != 0 && pos != 0
       slot := nodes[node + pos]?
       invoke key_order .. ?
       guard order != 0
@@ -82,13 +81,14 @@ namespace tree
     return nodes[node + 1 + pos]?
 
   fn find<K,V> ..Search root -> node pos slot ! node pos
+    # Only a missing root has no address. Every branch edge names a child.
+    if root == 0 fail 0, 0
     node, pos = root, 1
-    while node != 0
+    while true
       if try invoke scan(.., slot) return
       at := node + 10
       guard nodes[at] != 0
       node = nodes[at + pos]?
-    fail 0, 0
 
 namespace btree
   arithmetic wrapping

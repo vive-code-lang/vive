@@ -12,26 +12,25 @@ namespace Scan
 
 def code (pick locate : String) : List Instr :=
   [.step (.set 6 (.reg 4)) 1 1,
-   .step (.load 4 0 (.reg 3)) 2 3,
-   .step (.cmp .eq (.reg 4) (.lit 0)) 3 4,
+   .step (.load 4 0 (.reg 3)) 2 8,
+   .step (.cmp .eq (.reg 6) (.lit 0)) 13 3,
+   .step (.cmp .eq (.reg 4) (.lit 0)) 13 4,
+   .step (.bin .add 8 (.reg 3) (.reg 4)) 5 5,
+   .step (.load 7 0 (.reg 8)) 6 8,
+   .step (.call pick [] [1, 2, 7, 9] []) 7 8,
+   .step (.cmp .eq (.reg 9) (.lit 0)) 8 9,
    .ret false,
-   .step (.cmp .eq (.reg 6) (.lit 0)) 14 5,
-   .step (.bin .add 8 (.reg 3) (.reg 4)) 6 6,
-   .step (.load 7 0 (.reg 8)) 7 3,
-   .step (.call pick [] [1, 2, 7, 9] []) 8 3,
-   .step (.cmp .eq (.reg 9) (.lit 0)) 9 10,
-   .ret false,
-   .step (.bin .sub 4 (.reg 4) (.lit 1)) 11 11,
-   .step (.cmp .eq (.reg 9) (.lit 1)) 12 14,
-   .step (.set 5 (.reg 7)) 13 13,
+   .step (.bin .sub 4 (.reg 4) (.lit 1)) 10 10,
+   .step (.cmp .eq (.reg 9) (.lit 1)) 11 13,
+   .step (.set 5 (.reg 7)) 12 12,
    .ret true,
-   .step (.call locate [] [0, 1, 2, 3, 4, 10, 11] []) 15 3,
-   .step (.set 4 (.reg 10)) 16 16,
-   .step (.scalar 12 (.wordOfBool 11)) 17 17,
-   .step (.cmp .lt (.lit 0) (.reg 12)) 18 3,
-   .step (.bin .add 13 (.reg 3) (.lit 1)) 19 19,
-   .step (.bin .add 14 (.reg 13) (.reg 10)) 20 20,
-   .step (.load 5 0 (.reg 14)) 21 3,
+   .step (.call locate [] [0, 1, 2, 3, 4, 10, 11] []) 14 8,
+   .step (.set 4 (.reg 10)) 15 15,
+   .step (.scalar 12 (.wordOfBool 11)) 16 16,
+   .step (.cmp .lt (.lit 0) (.reg 12)) 17 8,
+   .step (.bin .add 13 (.reg 3) (.lit 1)) 18 18,
+   .step (.bin .add 14 (.reg 13) (.reg 10)) 19 19,
+   .step (.load 5 0 (.reg 14)) 20 8,
    .ret true]
 
 structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) where
@@ -42,8 +41,8 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
   locateJob : Locate.Layout p locate.proc key
 
 def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
-  let pick ← target p q 7
-  let locate ← target p q 14
+  let pick ← target p q 6
+  let locate ← target p q 13
   let body ← body? q (code pick.name locate.name) 9
   return ⟨pick,locate,body.down,← RankKey.inspect p pick.proc key,← Locate.inspect p locate.proc key⟩
 
