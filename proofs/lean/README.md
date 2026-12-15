@@ -195,14 +195,17 @@ every required successor. An instruction reached twice must receive
 the same grant both times. [`Capabilities.complete`](../../core/Vive/Core/Check/Capabilities/Principal.lean)
 shows that the walk accepts whenever a declarative assignment exists.
 [`Authority.infer_eq`](../../core/Vive/Core/Typing/Authority.lean)
-identifies the whole inferred table with the accepted table. The result
-assigns grants only where every valid assignment agrees. The
+identifies the whole inferred table with the accepted table. By
+`Authority.principal`, every valid assignment agrees at each inferred site. The
 [cost proof](ViveProofs/Cost/Grants.lean) bounds visits and storage,
 including arrival at a failing instruction.
 The [Reference certifier](../../core/Vive/Core/Reference/Interleaving/Authority/Check.lean)
 runs the same check. `Capabilities.accepted_iff` proves that this decides
 whether any valid assignment exists.
 Fault-aware certification also checks propagation through the reached grants.
+The lightweight [typing reader](../../core/Vive/Core/Typing/Inference.lean)
+returns checked notes or the first refusal. The [declaration verdict proofs](../../core/Vive/Compiler/Coverage/DeclaredTyping.lean)
+relate its report to the existence of an implicit typing.
 
 #### Results and elapsed turns
 

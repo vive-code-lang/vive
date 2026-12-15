@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.DeclaredTyping
 import Vive.Compiler.Coverage.Program
 
 /-! The public typing verdict decides the existence of an implicit

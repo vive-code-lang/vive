@@ -17,7 +17,7 @@ theorem contracts_terminate (ok : Nominals.Admitted p.records) (plan : CallFrame
   Contracts.terminates ok _
 
 def certifyWith (p : Checked) (root : String) (plan : CallFrame.Plan) :=
-  if Nominals.admits p.records then checked (inferWith p root plan (contracts p plan))
+  if Nominals.admits p.records then inferWith p root plan (contracts p plan)
   else .error ⟨root,none,"growing recursive type argument"⟩
 
 /-- All finite annotations except the preservation plan are existential.
@@ -46,24 +46,8 @@ theorem certifyWith_sound (ok : certifyWith p root plan = .ok proof) : Implicit 
   unfold certifyWith at ok
   split at ok
   · rename_i decls
-    exact (checked_sound _ ok).implicit (Nominals.admits_iff.mp decls)
+    exact (inferWith_sound ok).1.implicit (Nominals.admits_iff.mp decls)
   · contradiction
-
-theorem certifyWith_iff : (certifyWith p root plan).isOk ↔ ∃ n, Implicit p root plan n := by
-  constructor
-  · intro ok
-    cases result : certifyWith p root plan with
-    | error why => rw [result] at ok; contradiction
-    | ok proof => exact ⟨proof.val,certifyWith_sound result⟩
-  · rintro ⟨n,h⟩
-    rw [certifyWith,if_pos (Nominals.admits_iff.mpr h.nominals),checked_iff]
-    exact h.typable
-
-instance : Decidable (∃ n, Implicit p root plan n) := decidable_of_iff _ certifyWith_iff
-
-/-- The inferred annotations and their typing proof, or the first failed obligation. -/
-abbrev CheckResult (p : Checked) (root : String) :=
-  Certification.Result { notes // WellTyped p root notes }
 
 def certify (p : Checked) (root : String) : CheckResult p root :=
   certifyWith p root (CallFrame.infer p)
@@ -89,8 +73,5 @@ def Family.select (initial : Family p) (name : String) : TypedEntry p name := do
   if h : body q then
     return ⟨evidence.val,{ evidence.property with entry := ⟨q,hit,h⟩ }⟩
   else throw s!"'{name}' has no ordinary worker"
-
-theorem certify_iff : (certify p root).isOk ↔ ∃ n, Implicit p root (CallFrame.infer p) n :=
-  certifyWith_iff
 
 end Vive.Core.Typing

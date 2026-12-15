@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Principal
-import Vive.Core.Typing.Authority
+import Vive.Core.Check.Capabilities
 
 namespace Vive.Core.Typing
 
@@ -68,90 +68,57 @@ structure Typable (p : Checked) (root : String) (plan : CallFrame.Plan)
   supplied : ∃ data, contracts notes.frames = .ok data ∧ notes = {data with plan,frames := notes.frames,grants := notes.grants}
   typed : WellTyped p root notes
 
+/-- Infer grants for the typed and interleaving readers from one traversal.
+    A failed traversal has no feasible table. The final check reports why. -/
+def Authority.infer (p : Checked) (q : CheckedProc) (faults : Std.HashSet String) :=
+  (Capabilities.states p faults q).toOption.getD {}
+
+def Authority.all (p : Checked) (faults : Std.HashSet String) :=
+  if protocols p then p.indexByName (fun q => Authority.infer p q faults) else {}
+
+/-- The inferred annotations and their typing proof, or the first failed obligation. -/
+abbrev CheckResult (p : Checked) (root : String) :=
+  Certification.Result { notes // WellTyped p root notes }
+
 def usingContexts (p : Checked) (root : String) (plan : CallFrame.Plan)
-    (contracts : Frames → Except Failure Notes) (frames : Decision (Contexts p plan p.procs)) :
-    Decision (Typable p root plan contracts) :=
-  match frames with
-  | .failed why no => .failed why fun _ h => no _ h.derived
-  | .found frames path =>
-    match data : contracts frames with
-    | .error why => .failed why (by
-      intro n h
-      obtain ⟨_,ok,_⟩ := h.supplied
-      rw [h.derived.unique path, data] at ok
-      contradiction)
-    | .ok extra =>
-      let notes := {extra with plan,frames,grants := Authority.all p extra.faulty}
-      match checked : check p root notes with
-      | .ok () => .found notes ⟨path,⟨extra,data,rfl⟩,check_iff.mp checked⟩
-      | .error why => .failed why (by
-        intro n h
-        obtain ⟨_,ok,eq⟩ := h.supplied
-        have same := h.derived.unique path
-        rw [same, data] at ok
-        cases Except.ok.inj ok
-        rw [same] at eq
-        have valid := check_iff.mpr (Authority.replace h.typed)
-        rw [eq] at valid
-        change check p root notes = .ok () at valid
-        rw [checked] at valid
-        contradiction)
+    (contracts : Frames → Except Failure Notes) (frames : Frames) : CheckResult p root :=
+  match contracts frames with
+  | .error why => .error why
+  | .ok extra =>
+    let notes := {extra with plan,frames,grants := Authority.all p extra.faulty}
+    match ok : check p root notes with
+    | .error why => .error why
+    | .ok () => .ok ⟨notes,check_iff.mp ok⟩
 
 def inferWith (p : Checked) (root : String) (plan : CallFrame.Plan)
-    (contracts : Frames → Except Failure Notes) :=
-  usingContexts p root plan contracts (contexts p plan p.procs)
-
-/-- Deciding existence does not need a candidate frame table. -/
-instance (p : Checked) (root : String) (plan : CallFrame.Plan) (contracts : Frames → Except Failure Notes)
-    : Decidable (∃ notes, Typable p root plan contracts notes) :=
-  match inferWith p root plan contracts with
-  | .found n h => isTrue ⟨n,h⟩
-  | .failed _ no => isFalse fun ⟨n,h⟩ => no n h
-
-def checked (d : Decision (Typable p root plan contracts)) :
-    Except Failure { notes // WellTyped p root notes } :=
-  match d with
-  | .found n h => .ok ⟨n,h.typed⟩
+    (contracts : Frames → Except Failure Notes) : CheckResult p root :=
+  match contexts p plan p.procs with
   | .failed why _ => .error why
+  | .found frames _ => usingContexts p root plan contracts frames
 
-theorem checked_sound (d : Decision (Typable p root plan contracts)) (ok : checked d = .ok cert) :
-    Typable p root plan contracts cert.val := by
-  cases d with
-  | found _ h => cases Except.ok.inj ok; exact h
-  | failed => contradiction
-
-theorem checked_iff (d : Decision (Typable p root plan contracts)) :
-    (checked d).isOk ↔ ∃ notes, Typable p root plan contracts notes := by
-  cases d with
-  | found n h => exact ⟨fun _ => ⟨n,h⟩,fun _ => rfl⟩
-  | failed _ no => exact ⟨by intro h; contradiction,fun ⟨n,h⟩ => (no n h).elim⟩
-
-theorem checked_grants (ok : checked (inferWith p root plan contracts) = .ok cert) :
-    cert.val.grants = Authority.all p cert.val.faulty := by
-  unfold inferWith usingContexts at ok
+theorem usingContexts_sound (path : Contexts p plan p.procs frames)
+    (ok : usingContexts p root plan contracts frames = .ok cert) :
+    Typable p root plan contracts cert.val ∧ cert.val.grants = Authority.all p cert.val.faulty := by
+  unfold usingContexts at ok
   split at ok
   · contradiction
-  split at ok
-  · contradiction
+  rename_i data got
   dsimp only at ok
   split at ok
-  · cases Except.ok.inj ok; rfl
   · contradiction
+  cases Except.ok.inj ok
+  exact ⟨⟨path,⟨data,got,rfl⟩,check_iff.mp (by assumption)⟩,rfl⟩
+
+theorem inferWith_sound (ok : inferWith p root plan contracts = .ok cert) :
+    Typable p root plan contracts cert.val ∧ cert.val.grants = Authority.all p cert.val.faulty := by
+  unfold inferWith at ok
+  split at ok
+  · contradiction
+  exact usingContexts_sound (by assumption) ok
 
 /-- Preservation, permissions, possible faults and shared inputs come
     from outside. No context or grant assignment is required. -/
 def infer (p : Checked) (root : String) (contracts : Notes) :=
-  checked (inferWith p root contracts.plan (fun _ => .ok contracts))
-
-theorem infer_iff : (infer p root contracts).isOk ↔
-    ∃ frames grants, Contexts p contracts.plan p.procs frames ∧ WellTyped p root {contracts with frames,grants} := by
-  unfold infer
-  rw [checked_iff]
-  constructor
-  · rintro ⟨n,path,⟨_,same,eq⟩,typed⟩
-    cases Except.ok.inj same
-    exact ⟨n.frames,n.grants,path,eq ▸ typed⟩
-  · rintro ⟨m,grants,path,typed⟩
-    exact ⟨_,path,⟨contracts,rfl,rfl⟩,typed⟩
+  inferWith p root contracts.plan (fun _ => .ok contracts)
 
 end Vive.Core.Typing

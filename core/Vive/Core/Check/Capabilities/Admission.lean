@@ -16,7 +16,7 @@ structure Solved (p : Checked) (faulty : Std.HashSet String) : Prop where
 
 theorem Solved.grants {names : Std.HashSet String} (ok : Solved p names) (mem : q ∈ p.procs) :
     ∃ held, states p names q = .ok held ∧ Typing.Protocols p q held names ∧
-      ∀ i : Nat, held[i]? = (Typing.Authority.infer p q names).val[i]? := by
+      ∀ i : Nat, held[i]? = (Typing.Authority.infer p q names)[i]? := by
   obtain ⟨held,run⟩ := ok.visits q mem
   exact ⟨held,run,states_protocols run,fun _ => by rw [Typing.Authority.infer_eq run]⟩
 

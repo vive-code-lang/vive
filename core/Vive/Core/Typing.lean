@@ -1,10 +1,64 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
--- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Certificate
+import Vive.Core.Typing.Authority
 import Vive.Core.Typing.Masks
 import Vive.Core.Typing.Consequences
 
 namespace Vive.Core.Typing
+
+private theorem usingContexts_defined (h : Typable p root plan proposals n) :
+    (usingContexts p root plan proposals n.frames).isOk := by
+  obtain ⟨extra,data,same⟩ := h.supplied
+  have all := check_iff.mpr (Authority.replace h.typed)
+  rw [same] at all
+  dsimp only at all
+  unfold usingContexts
+  rw [data]
+  dsimp only
+  split
+  · rename_i _ bad
+    rw [all] at bad; contradiction
+  · rfl
+
+theorem inferWith_iff : (inferWith p root plan proposals).isOk ↔ ∃ notes, Typable p root plan proposals notes := by
+  constructor
+  · intro ok
+    cases result : inferWith p root plan proposals with
+    | error why => rw [result] at ok; contradiction
+    | ok cert => exact ⟨_,(inferWith_sound result).1⟩
+  rintro ⟨n,h⟩
+  unfold inferWith
+  cases contexts p plan p.procs with
+  | failed _ no => exact (no _ h.derived).elim
+  | found _ path => simpa [h.derived.unique path] using usingContexts_defined h
+
+instance : Decidable (∃ notes, Typable p root plan proposals notes) := decidable_of_iff _ inferWith_iff
+
+theorem infer_iff : (infer p root proposals).isOk ↔
+    ∃ frames grants, Contexts p proposals.plan p.procs frames ∧ WellTyped p root {proposals with frames,grants} := by
+  unfold infer
+  rw [inferWith_iff]
+  constructor
+  · rintro ⟨n,path,⟨_,same,eq⟩,typed⟩
+    cases Except.ok.inj same
+    exact ⟨n.frames,n.grants,path,eq ▸ typed⟩
+  · rintro ⟨m,grants,path,typed⟩
+    exact ⟨_,path,⟨proposals,rfl,rfl⟩,typed⟩
+
+theorem certifyWith_iff : (certifyWith p root plan).isOk ↔ ∃ n, Implicit p root plan n := by
+  constructor
+  · intro ok
+    cases result : certifyWith p root plan with
+    | error why => rw [result] at ok; contradiction
+    | ok proof => exact ⟨proof.val,certifyWith_sound result⟩
+  · rintro ⟨n,h⟩
+    rw [certifyWith,if_pos (Nominals.admits_iff.mpr h.nominals),inferWith_iff]
+    exact h.typable
+
+instance : Decidable (∃ n, Implicit p root plan n) := decidable_of_iff _ certifyWith_iff
+
+theorem certify_iff : (certify p root).isOk ↔ ∃ n, Implicit p root (CallFrame.infer p) n :=
+  certifyWith_iff
 
 theorem Implicit.principal (h : Implicit p root plan notes) (member : q ∈ p.procs) (impl : body q) :
     let g := env p q.decl plan
@@ -43,7 +97,7 @@ theorem certified_minimal (ok : certifyWith p root plan = .ok proof)
   have h := certifyWith_sound ok
   have on := h.subsites typed same
   simp only [certifyWith,Nominals.admits_iff.mpr h.nominals,if_true] at ok
-  obtain ⟨data,run,eq⟩ := (checked_sound _ ok).supplied
+  obtain ⟨data,run,eq⟩ := (inferWith_sound ok).1.supplied
   let n : Notes := {plan,frames := proof.val.frames}
   unfold contracts at run
   obtain ⟨little,needs⟩ := Faults.minimal (n := n) typed on same.symm
@@ -60,7 +114,7 @@ theorem certified_grants (ok : certifyWith p root plan = .ok proof) (typed : Wel
   have sub := (certified_minimal ok typed same).1
   have growth := (certifyWith_sound ok).nominals
   simp only [certifyWith,Nominals.admits_iff.mpr growth,if_true] at ok
-  rw [checked_grants ok] at hit
+  rw [(inferWith_sound ok).2] at hit
   exact Authority.minimal typed.procedures mem
     (fun h => Faults.narrower_grants sub (typed.grants h q mem)) pc grant hit
 
@@ -155,13 +209,16 @@ private def resolve (p : Checked) (root : String) (plan : CallFrame.Plan) :
     | .found frames path =>
       let graph := Masks.mark p (Masks.infer frames)
       have derived : Contexts graph plan graph.procs frames := Masks.contexts.mpr path
-      match usingContexts graph root plan (contracts graph plan) (.found frames derived) with
-      | .found notes cert =>
-        .found (graph,notes) ⟨by rw [cert.derived.unique derived],cert.implicit good⟩
-      | .failed why no => .failed why fun sol => by
+      match issued : usingContexts graph root plan (contracts graph plan) frames with
+      | .ok notes =>
+        have cert := (usingContexts_sound derived issued).1
+        .found (graph,notes.val) ⟨by rw [cert.derived.unique derived],cert.implicit good⟩
+      | .error why => .failed why fun sol => by
         obtain ⟨_,h⟩ := required_masks sol path
         obtain ⟨n,valid⟩ := h.typable
-        exact no n valid
+        have ready := usingContexts_defined valid
+        rw [valid.derived.unique derived,issued] at ready
+        contradiction
   else .failed ⟨root,none,"growing recursive type argument"⟩ fun ⟨_,_,h⟩ => good h.nominals
 
 def reconstruct (p : Checked) (root : String) (plan : CallFrame.Plan) :

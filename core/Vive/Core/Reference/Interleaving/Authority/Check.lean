@@ -13,7 +13,7 @@ namespace Vive.Core.Reference.Interleaving.Authority
 abbrev Faults := Std.HashSet String
 
 private def table (p : Checked) (faults : Faults) (q : CheckedProc) :=
-  (Typing.Authority.infer p q faults).val
+  Typing.Authority.infer p q faults
 
 private def first (p : Checked) (faults : Faults) :=
   p.procs.findSome? fun q =>
@@ -91,7 +91,7 @@ theorem certifyUnwindWith_iff :
       obtain ⟨context,found⟩ := Option.isSome_iff_exists.mp active
       change (plan.atProc q)[pc]? = some context at found
       rw [rows] at found
-      have hit := ((Typing.Authority.infer p q other.faulty).property _ (other.permits q member)).2 pc context found
+      have hit := (Typing.Authority.principal p q other.faulty _ (other.permits q member)).2 pc context found
       rw [set]
       exact safe q member pc bound (by simp [hit]) ins site
     simp [certifyUnwindWith,h,aware,bind,Except.bind,Except.isOk,Except.toBool,pure,Except.pure]

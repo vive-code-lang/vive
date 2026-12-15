@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.Declarations
+import Vive.Compiler.Coverage.DeclaredTyping
 import ViveProofs.Typing.Principal
 
 /-! The declaration coverage query picks the first procedure with a body

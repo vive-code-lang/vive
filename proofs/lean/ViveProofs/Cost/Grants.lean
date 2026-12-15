@@ -207,7 +207,7 @@ theorem linear (allow : Allowed q) : Measured p names q (1+q.code.size*5) (1+q.c
   omega
 
 theorem decidable_check : (∃ held, states p names q = .ok held) ↔
-    Typing.Protocols p q (Typing.Authority.infer p q names).val names :=
+    Typing.Protocols p q (Typing.Authority.infer p q names) names :=
   accepted_iff.trans Typing.Authority.infer_iff.symm
 
 end ViveProofs.Cost.Grants

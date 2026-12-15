@@ -422,7 +422,7 @@ private def incompatibleGrants : Bool := Id.run do
   let some (.step _ dst _) := q.code[pc]? | return false
   let broken := {q with graph := SSA.build q.decl (q.code.set! pc (.jump dst)) {}}
   let grants := Typing.Authority.infer graph broken proof.val.faulty
-  return !decide (Typing.Protocols graph broken grants.val proof.val.faulty) &&
+  return !decide (Typing.Protocols graph broken grants proof.val.faulty) &&
     !(Typing.certify {graph with procs := [broken]} "finish").isOk
 
 #guard incompatibleGrants

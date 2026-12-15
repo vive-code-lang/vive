@@ -1,32 +1,27 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Capabilities.Principal
+import Vive.Core.Typing.Inference
 import Vive.Core.Check.Names
 
 namespace Vive.Core.Typing
 
 namespace Authority
 
-/-- On a feasible graph the checked traversal returns its least assignment. -/
-def infer (p : Checked) (q : CheckedProc) (faults : Std.HashSet String) : {h // Principal p q faults h} :=
-  match done : Capabilities.states p faults q with
-  | .ok held => ⟨held,Capabilities.principal done⟩
-  | .error _ => ⟨{},fun _ valid => by
-    obtain ⟨_,hit,_⟩ := Capabilities.complete valid
-    rw [done] at hit
-    contradiction⟩
+theorem infer_eq (run : Capabilities.states p faulty q = .ok held) : infer p q faulty = held := by
+  rw [infer,run]; rfl
 
-theorem infer_eq (run : Capabilities.states p faulty q = .ok held) : (infer p q faulty).val = held := by
-  unfold infer
-  split <;> simp_all
+theorem principal (p : Checked) (q : CheckedProc) (faults : Std.HashSet String) :
+    Principal p q faults (infer p q faults) := by
+  intro other valid
+  obtain ⟨_,hit,_⟩ := Capabilities.complete valid
+  rw [infer_eq hit]
+  exact Capabilities.principal hit other valid
 
-theorem infer_iff : Protocols p q (infer p q faults).val faults ↔ ∃ h, Protocols p q h faults :=
-  ⟨fun ok => ⟨_,ok⟩,fun ⟨h,ok⟩ => ((infer p q faults).property h ok).1⟩
-
-def all (p : Checked) (faults : Std.HashSet String) :=
-  if protocols p then p.indexByName (fun q => (infer p q faults).val) else {}
+theorem infer_iff : Protocols p q (infer p q faults) faults ↔ ∃ h, Protocols p q h faults :=
+  ⟨fun ok => ⟨_,ok⟩,fun ⟨h,ok⟩ => (principal p q faults h ok).1⟩
 
 private theorem assignment (active : protocols p) (names : (p.procs.map (·.decl.name)).Nodup)
-    (mem : q ∈ p.procs) : (all p faults).getD q.decl.name {} = (infer p q faults).val := by
+    (mem : q ∈ p.procs) : (all p faults).getD q.decl.name {} = infer p q faults := by
   have found : p.findProc? q.decl.name = some q := findDecl?_named names mem
   rw [all,if_pos active,Std.HashMap.getD_eq_getD_getElem?,
     Checked.indexByName_eq,found]
@@ -49,7 +44,7 @@ theorem minimal (names : (p.procs.map (·.decl.name)).Nodup) (mem : q ∈ p.proc
     ∀ (pc : Nat) ctx, ((all p faults).getD q.decl.name {})[pc]? = some ctx → other[pc]? = some ctx := by
   by_cases enabled : protocols p
   · rw [assignment enabled names mem]
-    exact ((infer p q faults).property other (safe enabled)).2
+    exact (principal p q faults other (safe enabled)).2
   simp [all,enabled]
 
 end Authority
