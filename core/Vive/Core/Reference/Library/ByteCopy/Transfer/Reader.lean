@@ -78,27 +78,13 @@ theorem Copies.executes (h : Copies p q) (r : Request) :
     r.spec.runs p q (16+8*r.spec.units) := by
   let first := r.args none ++ #[none,none,none]
   have len : runOp r.policy first r.mem (.len 3 0) = .ok ⟨true,slots r,r.mem⟩ := rfl
-  have eight := test r 8
-  have four := test r 4
-  change _ = (.ok ⟨decide (r.n=8),slots r,r.mem⟩ : Result Effect) at eight
-  change _ = (.ok ⟨decide (r.n=4),slots r,r.mem⟩ : Result Effect) at four
+  have small := Returns.branch (c := r.n = 4) (h.body.site 6) (test r 4)
+    (fun four => scalar h r false four.symm) (fun _ => h.bulk r)
+  have run := Returns.branch (c := r.n = 8) (h.body.site 1) (test r 8)
+    (fun eight => scalar h r true eight.symm) (fun _ => small)
   unfold Adapter.Call.runs Machine.frame
   rw [entry_vacant_locals h.body.vacant]
-  by_cases big : r.n=8
-  · rw [decide_eq_true big] at eight
-    have end_ : Returns p r.policy 4 ⟨q,2,slots r⟩ r.mem r.spec.ok r.spec.out r.spec.final :=
-      scalar h r true big.symm
-    exact ((end_.before (step (h.body.site 1) eight)).before (step (h.body.site 0) len)).extend (by omega)
-  rw [decide_eq_false big] at eight
-  have tail : Returns p r.policy (14+8*r.spec.units) ⟨q,6,slots r⟩ r.mem r.spec.ok r.spec.out r.spec.final := by
-    by_cases little : r.n=4
-    · rw [decide_eq_true little] at four
-      have end_ : Returns p r.policy 4 ⟨q,7,slots r⟩ r.mem r.spec.ok r.spec.out r.spec.final :=
-        scalar h r false little.symm
-      exact (end_.before (step (h.body.site 6) four)).extend (by omega)
-    · rw [decide_eq_false little] at four
-      exact ((h.bulk r).before (step (h.body.site 6) four)).extend (by omega)
-  exact ((tail.before (step (h.body.site 1) eight)).before (step (h.body.site 0) len)).extend (by omega)
+  exact (run.before (step (h.body.site 0) len)).extend (by omega)
 
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Copies p q) := do
   let worker ← Worker.find? p q 11 (Bulk.read? p)

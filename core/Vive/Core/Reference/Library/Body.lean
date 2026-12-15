@@ -42,4 +42,16 @@ theorem Returns.before (h : Returns p policy fuel f m tag out final)
   obtain ⟨slots,done,pref⟩ := h
   exact ⟨slots,ran.trans done,pref⟩
 
+/-- A decision spends one step and needs fuel for at most one arm. -/
+theorem Returns.branch {c : Prop} [Decidable c] (site : q.code[pc]? = some (.step op y n))
+    (test : runOp policy s m op = .ok ⟨decide c,t,next⟩)
+    (yes : c → Returns p policy k ⟨q,y,t⟩ next tag out final)
+    (no : ¬c → Returns p policy l ⟨q,n,t⟩ next tag out final) :
+    Returns p policy (max k l + 1) ⟨q,pc,s⟩ m tag out final := by
+  by_cases check : c
+  · rw [decide_eq_true check] at test
+    exact ((yes check).before (step site test)).extend (by omega)
+  · rw [decide_eq_false check] at test
+    exact ((no check).before (step site test)).extend (by omega)
+
 end Vive.Core.Reference.Library

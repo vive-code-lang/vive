@@ -122,13 +122,9 @@ private theorem floorTest (nz : r.deq.cap ≠ 0) :
       .ok ⟨decide (half < target r),f,r.mem⟩ := by
     change Except.ok (Effect.mk (IR.Cmp.lt.eval (Nat.toUInt64 half) (target r).toUInt64) _ _)=_
     rw [cmp_lt (half_lt r) (representable r)]
-  by_cases high : half < target r
-  · rw [decide_eq_true high] at test
-    have no : ¬active r := by unfold active; omega
-    have stop := (keep g r no f rfl).extend (show 1≤allocationCost g r by unfold allocationCost;omega)
-    exact stop.before (step (g.body.site 6) test)
-  · rw [decide_eq_false high] at test
-    exact (allocate g r ⟨nz,by omega⟩).before (step (g.body.site 6) test)
+  have stay (high : half < target r) := keep g r (by unfold active; omega) f rfl
+  have route := Returns.branch (g.body.site 6) test stay (fun low => allocate g r ⟨nz,by omega⟩)
+  exact route.extend (by unfold allocationCost; omega)
 
 def initial (loan cap aim len : Option Value) : Slots :=
   #[orig,word r.a,loan,cap,aim,len,none,none]
@@ -146,18 +142,16 @@ private theorem capacityTest :
     simp [IR.Cmp.eval,←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' r.valid.word]
   have test : runOp r.policy ready r.mem (.cmp .eq (.reg 3) (.lit 0)) =
       .ok ⟨decide (r.deq.cap=0),ready,r.mem⟩ := by rw [←cmp]; rfl
-  by_cases z : r.deq.cap=0
-  · rw [decide_eq_true z] at test
-    exact ((keep g r (by simp [active,z]) ready rfl).extend (show 1≤allocationCost g r+2 by omega)).before
-      (step (g.body.site 4) test)
-  · rw [decide_eq_false z] at test
-    have half_ : IR.Bin.shr.eval r.deq.cap.toUInt64 1=(Nat.toUInt64 half) := by
-      apply UInt64.toNat_inj.mp
-      simp [IR.Bin.eval,UInt64.toNat_shiftRight,Nat.shiftRight_eq_div_pow,
-         UInt64.toNat_ofNat_of_lt' r.valid.word,UInt64.toNat_ofNat_of_lt' (half_lt r)]
-    have calc_ : runOp r.policy ready r.mem (.bin .shr 6 (.reg 3) (.lit 1)) =
-        .ok ⟨true,frame r orig none,r.mem⟩ := by unfold frame;rw [←half_];rfl
-    exact (floorTest g r z).before ((step (g.body.site 4) test).trans (step (g.body.site 5) calc_))
+  have half_ : IR.Bin.shr.eval r.deq.cap.toUInt64 1=(Nat.toUInt64 half) := by
+    apply UInt64.toNat_inj.mp
+    simp [IR.Bin.eval,UInt64.toNat_shiftRight,Nat.shiftRight_eq_div_pow,
+       UInt64.toNat_ofNat_of_lt' r.valid.word,UInt64.toNat_ofNat_of_lt' (half_lt r)]
+  have calc_ : runOp r.policy ready r.mem (.bin .shr 6 (.reg 3) (.lit 1)) =
+      .ok ⟨true,frame r orig none,r.mem⟩ := by unfold frame;rw [←half_];rfl
+  have route := Returns.branch (g.body.site 4) test
+    (fun zero => keep g r (by simp [active,zero]) ready rfl)
+    (fun nz => (floorTest g r nz).before (step (g.body.site 5) calc_))
+  exact route.extend (by omega)
 
 local notation "view" => some r.deq.view
 

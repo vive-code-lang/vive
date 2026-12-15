@@ -121,14 +121,15 @@ private theorem publish (site : proc.code[pc]? = some (.step op dst dst)) (exit 
 
 private theorem byLength (c : Certificate k proc) (p : Pair) (ready : p.Sized) (same : p.first = p.common) :
     Done k policy proc p 3 7 := by
-  have cmp := lenEq p ready
-  have ord := lenLt p ready
-  by_cases eq : p.left.length = p.right.length
-  · have answer : p.order = 1 := by simp [Pair.order,same,eq]
-    rw [decide_eq_true eq] at cmp
-    have done : Done k policy proc p 2 10 := publish (c.body.site 10) (c.body.site 11) (by rw [answer]; rfl)
-    exact done.before (step (ok := true) (c.body.site 7) (by rw [←cmp]; rfl))
-  · rw [decide_eq_false eq] at cmp
+  have test : runOp policy (afterCall p) p.memory (.cmp .eq (.reg 3) (.reg 4)) =
+      .ok ⟨decide (p.left.length = p.right.length),afterCall p,p.memory⟩ := by
+    rw [←lenEq p ready]; rfl
+  refine Returns.branch (k := 2) (l := 2) (c.body.site 7) test ?_ ?_
+  · intro eq
+    have answer : p.order = 1 := by simp [Pair.order,same,eq]
+    exact publish (c.body.site 10) (c.body.site 11) (by rw [answer]; rfl)
+  · intro eq
+    have ord := lenLt p ready
     have a : readArg (afterCall p) (.reg 3) = .ok p.left.length.toUInt64 := rfl
     have b : readArg (afterCall p) (.reg 4) = .ok p.right.length.toUInt64 := rfl
     have op_ : runOp policy (afterCall p) p.memory (.select .lt 2 (.reg 3) (.reg 4) (.lit 0) (.lit 2)) =
@@ -136,18 +137,18 @@ private theorem byLength (c : Certificate k proc) (p : Pair) (ready : p.Sized) (
       by_cases less : p.left.length < p.right.length <;>
         simp only [runOp,a,b,ord,less,Pair.order,same,Nat.lt_irrefl,eq,decide_true,decide_false,
           Bool.false_eq_true,↓reduceIte,bind,Except.bind] <;> rfl
-    have done : Done k policy proc p 2 8 := publish (c.body.site 8) (c.body.site 9) op_
-    exact done.before (step (ok := false) (c.body.site 7) (by rw [←cmp]; rfl))
+    exact publish (c.body.site 8) (c.body.site 9) op_
 
 private theorem result (c : Certificate k proc) (p : Pair) (ready : p.Sized) : Done k policy proc p 4 4 := by
-  by_cases same : p.prefixOrder = 1
-  · have cmp : IR.Cmp.eq.eval p.prefixOrder 1 = true := by simp [IR.Cmp.eval,same]
-    exact (byLength c p ready (p.prefix_eq.mp same)).before (step (ok := true) (c.body.site 4) (by rw [←cmp]; rfl))
-  · have cmp : IR.Cmp.eq.eval p.prefixOrder 1 = false := by simp [IR.Cmp.eval,same]
+  have test : runOp policy (afterCall p) p.memory (.cmp .eq (.reg 6) (.lit 1)) =
+      .ok ⟨decide (p.prefixOrder = 1),afterCall p,p.memory⟩ := by
+    rw [←Bool.beq_eq_decide_eq]; rfl
+  refine Returns.branch (k := 3) (l := 2) (c.body.site 4) test ?_ ?_
+  · exact fun same => byLength c p ready (p.prefix_eq.mp same)
+  · intro same
     have diff : p.first < p.common := Nat.lt_of_le_of_ne p.bound (fun h => same (p.prefix_eq.mpr h))
     have ans : p.order = p.prefixOrder := if_pos diff
-    have done : Done k policy proc p 2 5 := publish (c.body.site 5) (c.body.site 6) (by rw [ans]; rfl)
-    exact (done.extend (fuel := 3) (by decide)).before (step (ok := false) (c.body.site 4) (by rw [←cmp]; rfl))
+    exact publish (c.body.site 5) (c.body.site 6) (by rw [ans]; rfl)
 
 theorem Certificate.compares (c : Certificate k proc) (p : Pair) (ready : p.Sized) :
     Returns k policy (6*p.common+16) (frame proc (args p)) p.memory true (outputs p p.order) p.memory := by

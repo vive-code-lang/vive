@@ -64,27 +64,18 @@ theorem selected (ok : x.valid) (got : x.allocation.ok) :
   have short : runOp x.policy f m (.cmp .lt (.reg 7) (.reg 6)) =
       .ok ⟨decide (x.src.len<x.width),f,m⟩ := by
     rw [←cmp_lt (sized x.source) (width_fits x)];rfl
-  have ordinary := staged (g:=g) h x ok
-  by_cases suffix_ : x.stop.toNat=x.dst.len
-  · rw [decide_eq_true suffix_] at last
-    simp only [Input.session,if_pos (show x.deferred from Or.inl suffix_)]
-    exact (ordinary.before (step (h.body.site 8) last)).extend (by omega)
-  rw [decide_eq_false suffix_] at last
-  by_cases insert : x.width=0
-  · rw [decide_eq_true insert] at empty
-    simp only [Input.session,if_pos (show x.deferred from Or.inr (Or.inl insert))]
-    exact ((ordinary.before (step (h.body.site 9) empty)).before (step (h.body.site 8) last)).extend (by omega)
-  rw [decide_eq_false insert] at empty
-  by_cases small : x.src.len<x.width
-  · rw [decide_eq_true small] at short
-    simp only [Input.session,if_pos (show x.deferred from Or.inr (Or.inr small))]
-    exact (((ordinary.before (step (h.body.site 10) short)).before
-      (step (h.body.site 9) empty)).before (step (h.body.site 8) last)).extend (by omega)
-  rw [decide_eq_false small] at short
-  have route : ¬x.deferred := by simp [Input.deferred,suffix_,insert,small]
-  simp only [Input.session,if_neg route]
-  have go := exchanged (g:=g) h x ok (Nat.le_of_not_gt small) got
-  exact (((go.before (step (h.body.site 10) short)).before
-    (step (h.body.site 9) empty)).before (step (h.body.site 8) last)).extend (by omega)
+  let out := x.out x.session.cap x.session.value
+  have defer (route : x.deferred) : Returns p x.policy (43+6*x.dst.len) ⟨q,11,f⟩ m true out m := by
+    simp only [out,Input.session,if_pos route]
+    exact staged h x ok
+  have exchange (route : ¬x.deferred) : Returns p x.policy (81+12*(x.dst.len+x.src.len)) ⟨q,16,f⟩ m true out m := by
+    simp only [out,Input.session,if_neg route]
+    exact exchanged h x ok (Nat.le_of_not_gt fun lt => route (.inr (.inr lt))) got
+  have byLength (middle : x.stop.toNat ≠ x.dst.len) (nonempty : x.width ≠ 0) :=
+    Returns.branch (h.body.site 10) short (fun lt => defer (.inr (.inr lt)))
+      (fun enough => exchange (by simp [Input.deferred,middle,nonempty,enough]))
+  have byWidth (middle : x.stop.toNat ≠ x.dst.len) :=
+    Returns.branch (h.body.site 9) empty (fun ins => defer (.inr (.inl ins))) (byLength middle)
+  exact (Returns.branch (h.body.site 8) last (fun finish => defer (.inl finish)) byWidth).extend (by omega)
 
 end Vive.Core.Reference.Library.VectorSplice.Open

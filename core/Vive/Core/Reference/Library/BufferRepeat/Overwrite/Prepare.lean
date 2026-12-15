@@ -60,11 +60,8 @@ theorem Writes.seeded (v : Vars) (good : r.ok) :
   have size : runOp r.policy s r.after (.len 13 0) = .ok ⟨true,t,r.after⟩ := rfl
   have cmp : runOp r.policy t r.after (.cmp .lt (.reg 13) (.reg 8)) =
       .ok ⟨decide r.trimmed,t,r.after⟩ := by rw [←h.atEnd r good]; rfl
-  by_cases more : r.trimmed
-  · rw [decide_eq_true more] at cmp
-    exact ((h.extendSeed r u good more).before (step (h.body.site 17) cmp)).before (step (h.body.site 16) size)
-  · rw [decide_eq_false more] at cmp
-    exact (((h.inside r u good more).before (step (h.body.site 17) cmp)).before (step (h.body.site 16) size)).extend (by omega)
+  have route := Returns.branch (h.body.site 17) cmp (h.extendSeed r u good) (h.inside r u good)
+  exact (route.before (step (h.body.site 16) size)).extend (by omega)
 
 open Collection.Dense.Batch
 
@@ -106,19 +103,19 @@ theorem Writes.storage (v : Vars) (safe : r.stop < 2^64) :
       .ok ⟨decide r.trimmed,t,r.mem⟩ := by
     unfold Request.trimmed
     rw [←cmp_lt fits safe]; rfl
-  by_cases grow : r.trimmed
-  · rw [decide_eq_true grow] at cmp
-    exact ((h.trim r next safe grow).before (step (h.body.site 14) cmp)).before (step (h.body.site 13) size)
-  · rw [decide_eq_false grow] at cmp
+  have retain (inside : ¬r.trimmed) : Returns p r.policy (15*r.spec.units+24) ⟨q,16,t⟩ r.mem
+      r.spec.ok r.spec.out r.spec.final := by
     have good : r.ok := by
       apply decide_eq_true
       have := r.valid
-      unfold Request.trimmed Request.stop at grow
+      unfold Request.trimmed Request.stop at inside
       unfold Request.stop; omega
-    have initial : r.pattern 0 = r.live := r.zero.trans (if_neg grow)
-    have after : r.after = r.mem := if_neg grow
+    have initial : r.pattern 0 = r.live := r.zero.trans (if_neg inside)
+    have after : r.after = r.mem := if_neg inside
     have tail := h.seeded r next good
     rw [initial,after] at tail
     simp only [Request.spec,good,↓reduceIte,after]
-    exact ((tail.before (step (h.body.site 14) cmp)).before (step (h.body.site 13) size)).extend (by omega)
+    exact tail.extend (by omega)
+  have route := Returns.branch (h.body.site 14) cmp (h.trim r next safe) retain
+  exact (route.before (step (h.body.site 13) size)).extend (by omega)
 end Vive.Core.Reference.Library.BufferRepeat.Overwrite

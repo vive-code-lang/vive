@@ -92,23 +92,18 @@ private theorem bounded :
   have hi : runOp x.policy s x.mem (.cmp .le (.reg 2) (.reg 5)) =
       .ok ⟨decide (x.stop.toNat≤x.dst.len),s,x.mem⟩ := by
     rw [←cmp_le (UInt64.toNat_lt x.stop) (sized x.dest),show x.stop.toNat.toUInt64=x.stop by simp];rfl
-  have no : Returns p x.policy 1 ⟨q,34,s⟩ x.mem false x.args x.mem := ⟨s,ret (h.body.site 34),rfl⟩
-  by_cases ordered : x.first.toNat≤x.stop.toNat
-  · rw [decide_eq_true ordered] at lo
-    by_cases inside : x.stop.toNat≤x.dst.len
-    · rw [decide_eq_true inside] at hi
-      have ok : x.valid := ⟨ordered,inside⟩
-      simp only [begin_,if_pos ok,decide_eq_true ok,Bool.true_and]
-      have ready := (prepared h x ok).before (measure h x ordered)
-      exact (ready.before (step (h.body.site 2) hi)).before (step (h.body.site 1) lo)
-    rw [decide_eq_false inside] at hi
-    have invalid : ¬x.valid := fun ok => inside ok.2
+  have reject (invalid : ¬x.valid) : Returns p x.policy 1 ⟨q,34,s⟩ x.mem
+      (begin_ x).ok (begin_ x).out (begin_ x).final := by
     simp only [begin_,if_neg invalid,decide_eq_false invalid,Bool.false_and,Bool.false_eq_true,↓reduceIte]
-    exact ((no.before (step (h.body.site 2) hi)).before (step (h.body.site 1) lo)).extend (by omega)
-  rw [decide_eq_false ordered] at lo
-  have invalid : ¬x.valid := fun ok => ordered ok.1
-  simp only [begin_,if_neg invalid,decide_eq_false invalid,Bool.false_and,Bool.false_eq_true,↓reduceIte]
-  exact (no.before (step (h.body.site 1) lo)).extend (by omega)
+    exact ⟨s,ret (h.body.site 34),rfl⟩
+  have accept (ok : x.valid) : Returns p x.policy (quota h x + 2) ⟨q,3,s⟩ x.mem
+      (begin_ x).ok (begin_ x).out (begin_ x).final := by
+    simp only [begin_,if_pos ok,decide_eq_true ok,Bool.true_and]
+    exact (prepared h x ok).before (measure h x ok.1)
+  have upper (ordered : x.first.toNat ≤ x.stop.toNat) :=
+    Returns.branch (h.body.site 2) hi (fun inside => accept ⟨ordered,inside⟩)
+      (fun after => reject fun ok => after ok.2)
+  exact (Returns.branch (h.body.site 1) lo upper (fun reversed_ => reject fun ok => reversed_ ok.1)).extend (by omega)
 
 theorem Certificate.executes (h : Certificate p q) (x : Input) :
     (begin_ x).runs p q (h.cost.bound (x.dst.len+x.src.len)) :=
