@@ -274,12 +274,16 @@ pub fn marker [checked]:a.Use => Cell[0]
         assert len(values[9]) == len(refs) and all(r in values[9] for r in refs), values[9]
 
     get = "pub fn get(..First, ..Second):word => x +% y"
+    frame = "pub frame Pair left:word keep:owner"
     (project / "arithmetic.vive").write_text(
-        "module arithmetic\nsignature First(x:word)\nsignature Second(y:word)\n" + get + "\n")
+        f"module arithmetic\nsignature First(x:word)\nsignature Second(y:word)\n{get}\n{frame}\n  state part left\n  expose left\n")
     same = "  fn read{k}: Value => Value"
     call = "pub fn calculate(n:word):word => a.get(x:n, y:n)? +% read1(Value:n, spare:0)?"
+    use = "pub proc use(a:Item, %a.Pair.part, out?:word) ok(a, %a.Pair.part, out) err(a, %a.Pair.part)"
+    body = "  out = left +% a.Pair"
     (project / "middle.vive").write_text("module middle\nimport arithmetic as a\n"
-        "signature Own(Value:word, spare:word)\nsignature Value(..Own):word\nstatic for k in [1]\n" + same + "\n" + call + "\n")
+        f"signature Own(Value:word, spare:word)\nsignature Value(..Own):word\nstatic for k in [1]\n{same}\n{call}\n"
+        f"record Item Pair:word\n{use}\n{body}\n  return\n")
     stream = [
         message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
         ask(2, "definition", "middle", 6, call.index("x:")),
@@ -287,7 +291,14 @@ pub fn marker [checked]:a.Use => Cell[0]
         ask(4, "definition", "middle", 5, same.index("Value")),
         ask(5, "definition", "middle", 6, call.index("Value")),
         ask(6, "completion", "middle", 5, same.rindex("Value")),
-        message("shutdown", id=7), message("exit"),
+        ask(7, "definition", "middle", 8, use.index("Pair")),
+        ask(8, "definition", "middle", 8, use.index("part")),
+        ask(9, "definition", "middle", 9, body.index("left")),
+        ask(10, "definition", "arithmetic", 5, 13),
+        ask(11, "definition", "middle", 9, body.index("Pair")),
+        ask(12, "hover", "middle", 8, use.index("Pair")),
+        ask(13, "completion", "middle", 8, use.index("part")),
+        message("shutdown", id=14), message("exit"),
     ]
     for values in both_modes(stream):
         assert values[2] == location("arithmetic", 3, get, "First")
@@ -298,6 +309,13 @@ pub fn marker [checked]:a.Use => Cell[0]
         assert values[5] == location("middle", 5, same, "Value")
         labels = [v["label"] for v in values[6]]
         assert "spare" in labels and not any(name.startswith("#") for name in labels)
+        assert values[7] == location("arithmetic", 4, frame, "Pair")
+        assert values[8]["range"]["start"] == at(5, 8)
+        assert values[9] == location("middle", 8, use, "a.Pair")
+        assert values[10] == location("arithmetic", 4, frame, "left")
+        assert values[11]["range"]["start"] == at(7, 12)
+        assert values[12]["contents"]["value"] == "pub frame a.Pair left:word"
+        assert [v["label"] for v in values[13]] == ["a.Pair.empty", "a.Pair.part"]
 
     # Resolve the same alias from a logical and a physical caller.
     (project / "arithmetic.vive").write_text("module arithmetic\npub fn increment(x:word) -> y:word => x +% 1\n")

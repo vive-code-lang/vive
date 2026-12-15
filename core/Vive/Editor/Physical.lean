@@ -231,7 +231,7 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
       unless slot.isSome || p.params.contains key do continue
       let some alias := i.localKind? .module pos key | continue
       let length := i.codes.names.contains name && i.catalogLength (i.codes.offset member) name
-      if (target.kind == .function || length) && !i.doc.isCallee member then
+      if (target.kind == .function || length || i.calls.frames.contains target.typeName) && !i.doc.isCallee member then
         let some ty := slot.bind (·.placeType?) | continue
         if let some field := i.fields[recordName ty]?.bind (·[selector]?) then
           let field := i.memberView (some ty) field
@@ -264,6 +264,9 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   -- Recognize type arguments across count expressions. Keep the original tokens for links.
   let shape := if tokens.any (fun t => Surface.Frame.Logical.Rows.arrayHead t.text) then
     Surface.Frame.RowBinding.typeShape tokens (Surface.Frame.RowBinding.typedCounts tokens false) else tokens
+  let mut markers := #[]
+  for j in [1:(if index.calls.frames.isEmpty then 0 else body)] do
+    if tokens[j-1]!.text == "%" then markers := markers.push j
   for j in [body:tokens.size-1] do
     let t := tokens[j]!
     if t.line ≤ vacant then continue
@@ -298,6 +301,8 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
       typeStop := (Surface.Parser.applicationEnd shape j tokens[j-1]! t).getD 0
     else if t.text == "(" then parens := (Thunk.mk fun _ => labelsAt t) :: parens
     else if t.text == ")" then parens := parens.drop 1
+    else if t.text == "%" && (tokens[j-1]!.text matches "(" | ",") then
+      markers := markers.push (j+1)
     else if t.text == "." && j > 0 && j + 1 < tokens.size then
       members := members.push (tokens[j-1]!,tokens[j+1]!)
     else if typed then
@@ -318,9 +323,29 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let typeNames := index.typeNames
   let inner := index.scopedSlots p tokens body header
-  let supplied := if tokens.any (·.text == "..") 0 body ||
+  let mut supplied := if tokens.any (·.text == "..") 0 body ||
       tokens[doc.inputStart tokens body]?.any (·.text == ":") then
     index.globals[p.sourceName]?.bind index.supplied? else none
+  let mut grants : Std.HashSet String := {}
+  for j in markers do
+    let (label,extra) := Surface.Frame.Logical.signatureAt tokens j
+    let marker := "%" ++ label.text
+    let some (frame,state) := index.calls.frame? marker | continue
+    let last := j + (if state.isSome then extra - 2 else extra)
+    let loc := doc.atSpan (tokens[j]!,tokens[last]!)
+    let owner := index.typeNames.getD frame.key frame.key
+    if let some sym := index.hiddenTypes[owner]? <|> index.globals[owner]? then
+      let name := state.elim label.text fun s => label.text.dropRight (s.length+1)
+      let scope := ⟨loc.range.start,doc.stop tokens[j+extra]!⟩
+      sites := sites.push ⟨{sym with name},scope⟩
+      if j < last then
+        if let some alias := index.localKind? .module loc.range.start tokens[j]!.unquoted.text then
+          sites := sites.push ⟨alias,scope⟩
+    -- Only the first header occurrence introduces the grant's places.
+    if j ≥ body || grants.contains frame.key then continue
+    grants := grants.insert frame.key
+    let places := index.calls.framePlaces doc.path marker
+    supplied := some (places.foldl (fun m s => m.insertIfNew s.name loc) (supplied.getD {}))
   let mut locals := doc.parameters index.locals p.params bounds types first
   for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
     let name := Surface.Frame.inputLabel labels (SourceSlots.operandLabel s.name)
@@ -358,7 +383,7 @@ private def nominalHead (row : Array Token) (start := 0) :=
   let (_,_,words) := Source.recordModifiers (Source.nominalHeader (head.toList.map (·.text))).2
   start + (head.size - words.length)
 
-private def hasFields (kind : String) := kind matches "record" | "resource" | "variant" | "packed"
+private def hasFields (kind : String) := kind matches "record" | "resource" | "variant" | "packed" | "frame"
 
 private abbrev Instances := Std.HashMap (String × Nat × String) Surface.Frame.Substitution.Bindings
 
@@ -464,7 +489,9 @@ def Index.methodUses (idx : Index) (units : List Source.Module) (origin : String
 private def displayType (symbols : Symbols) (name : String) (s : Symbol) : Symbols :=
   match symbols[name]? with
   | none => symbols.insert name s
-  | some old => if old.location == s.location then symbols.insert name {old with presentation := s.presentation} else symbols
+  | some old =>
+    if old.kind == .struct && old.location.isNone then symbols.insert name s
+    else if old.location == s.location then symbols.insert name {old with presentation := s.presentation} else symbols
 
 private def Index.presentType (idx : Index) (name : String) (s : Symbol) :=
   let clash := idx.globals[name]?.any (·.kind == .function)
@@ -518,6 +545,19 @@ def Index.archiveTypes (idx : Index) (types : List Core.Record) (origin : String
     tab.insertIfNew r.name (idx.recordFields r origin symbol)
   {idx with fields,properties := ⟨types ++ idx.properties.records,origin⟩}
 
+private def Index.grantView (i : Index) (name key : String) (s : Symbol) (pub : Bool) : Symbol :=
+  let calls := i.calls
+  let origin := i.doc.path
+  let types := i.typeNames
+  {s with typeName := key,presentation := Thunk.mk fun _ =>
+    let places := calls.framePlaces origin ("%" ++ name)
+    let fields := places.map fun f => f.name ++ ":" ++ Surface.Frame.TypeNames.resolve types (f.type.getD "vacant")
+    {detail := String.intercalate " " ((if pub then "pub frame" else "frame") :: name :: fields)}}
+
+private def grantStates (names : List String) : Symbols :=
+  Std.HashMap.ofList <| ("empty" :: names).map fun name =>
+    (name,{name,kind := .field,presentation := .pure {detail := "state " ++ name}})
+
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String)
     (expansion : String → Option Surface.Frame.Expansion) : Index := Id.run do
@@ -541,6 +581,29 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let inScope := idx.calls.nominals.getD visible visible == name
       let t := site.1
       let symbol := doc.nominalSymbol site (Surface.Frame.TypeNames.declaration names d)
+      if kind == "frame" then
+        let s := idx.grantView visible name symbol d.exported
+        if inScope then idx := idx.presentType visible s
+        let some frame := idx.calls.frames[name]? | continue
+        if doc.uri == idx.doc.uri then
+          if s.name != visible then idx := idx.bind s s.range
+          let (ts,tokens,refs) := fieldSites doc site substitutions
+          let scope := ⟨doc.stop t,doc.stop (ts.back?.getD t)⟩
+          for f in frame.fields do
+            let some (word,_) := tokens[f.name]? | continue
+            let detail := f.name ++ ": " ++ Surface.Frame.TypeNames.resolve names (f.type.getD "vacant")
+            idx := idx.bind (fieldSymbol doc owner f.name word detail) scope
+          annotations := annotations ++ refs
+        let mut states := grantStates []
+        for line in d.body do
+          let "state" :: key :: _ := line.words | continue
+          let row := Surface.Frame.rowTemplate (doc.row line.number)
+          let first := Analysis.partitionPoint row (·.column < line.column)
+          let some word := row[first+1]? | continue
+          let detail := if doc.uri == idx.doc.uri then String.intercalate " " line.words else "state " ++ key
+          states := states.insert key (fieldSymbol doc owner key word detail)
+        idx := idx.declaredFields doc name states
+        continue
       if let "type" :: _ :: "packed" :: cells := words then
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
         let s := {symbol with typeName := id.val}
@@ -564,12 +627,18 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
   -- Display one spelling in signatures while indexing every visible import.
   let mut globals := idx.globals
   let mut layouts := idx.fields.getD "bytes" {}
+  let mut members := idx.fields
   for (alias,key) in idx.calls.nominals.bindings do
     let preferred := idx.typeNames.getD key key
     let some s := idx.hiddenTypes[preferred]? <|> idx.globals[preferred]? | continue
+    if s.location.isNone then
+      if let some frame := idx.calls.frames[key]? then
+        globals := globals.insert alias (idx.grantView preferred key s true)
+        members := members.insertIfNew key (grantStates (frame.states.map Prod.fst))
+        continue
     if preferred != alias then globals := displayType globals alias s
     if let some field := layoutSelector? idx.calls alias key s then layouts := layouts.insert alias field
-  let fields := if layouts.isEmpty then idx.fields else idx.fields.insert "bytes" layouts
+  let fields := if layouts.isEmpty then members else members.insert "bytes" layouts
   let typed := {index with
     globals, fields, properties := idx.properties, hiddenTypes := idx.hiddenTypes, locals := idx.locals}
   return typed.annotate annotations index.locals
