@@ -1,80 +1,43 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Codec.Floating
-import Vive.Core.IR.NativeLeaf
-import Vive.Core.IR.CCall
+import Vive.Compiler.Package.Codec.Provider.Export
 
-/-! Native leaves and provider effects shared by file and package contracts. -/
+/-! Readers for archived native leaves and provider effects. -/
 namespace Vive
-open Lean
+open Lean Core
 open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
-deriving instance ToJson, FromJson for Core.Assembly.Arch, Core.Assembly.Register, Core.Assembly.CpuBit
+deriving instance FromJson for Assembly.Arch, Assembly.Register, Assembly.CpuBit, Assembly.InputMode
 
--- Runtime selectors have their own keys so older readers cannot
--- mistake them for compiler guards.
-instance : ToJson Core.Assembly.Feature where
-  toJson
-    | .compiler name probe => Json.mkObj [("macroName",toJson name),("probe",toJson probe)]
-    | .cpu name => Json.mkObj [("cpu",toJson name)]
-    | .hwcap name flag ext => Json.mkObj [("hwcap",Json.mkObj
-        [("macroName",toJson name),("flag",toJson flag),("extension",toJson ext)])]
-
-instance : FromJson Core.Assembly.Feature where
+instance : FromJson Assembly.Feature where
   fromJson? j := do
     if let .ok cpu := j.getObjVal? "cpu" then return .cpu (← cpu.getStr?)
     if let .ok cap := j.getObjVal? "hwcap" then
       return .hwcap (← cap.getObjValAs? _ "macroName") (← cap.getObjValAs? _ "flag") (← cap.getObjValAs? _ "extension")
     return .compiler (← j.getObjValAs? _ "macroName") (← j.getObjValAs? _ "probe")
 
-deriving instance ToJson, FromJson for Core.Assembly.InputMode
-
--- A constrained template carries the operand locations with its text.
--- A plain instruction array denotes register inputs.
-instance : ToJson Core.Assembly.Variant where
-  toJson v :=
-    let text := toJson v.instructions
-    let modes := v.inputModes
-    let body := if modes.isEmpty then text
-      else if modes.all (·.2 == .rm) then Json.mkObj [("rm",toJson (modes.map Prod.fst)),("text",text)]
-      else Json.mkObj [("inputs",toJson modes),("text",text)]
-    Json.mkObj [("arch",toJson v.arch),("features",toJson v.features),("clobbers",toJson v.clobbers),("instructions",body)]
-
-instance : FromJson Core.Assembly.Variant where
+instance : FromJson Assembly.Variant where
   fromJson? j := do
     let body ← j.getObjVal? "instructions"
     let (inputModes,instructions) ← if let .arr _ := body then pure ([],← fromJson? body)
       else if let .ok modes := body.getObjVal? "inputs" then pure (← fromJson? modes,← body.getObjValAs? _ "text")
       else
         let words ← body.getObjValAs? (List String) "rm"
-        pure (words.map (·,Core.Assembly.InputMode.rm),← body.getObjValAs? _ "text")
-    let arch ← j.getObjValAs? Core.Assembly.Arch "arch"
-    let features ← j.getObjValAs? (List Core.Assembly.Feature) "features"
+        pure (words.map (·,Assembly.InputMode.rm),← body.getObjValAs? _ "text")
+    let arch ← j.getObjValAs? Assembly.Arch "arch"
+    let features ← j.getObjValAs? (List Assembly.Feature) "features"
     let clobbers ← j.getObjValAs? (List String) "clobbers"
     return {arch,features,clobbers,inputModes,instructions}
 
-deriving instance ToJson, FromJson for Core.Effects.Wait, Core.Effects.Provider, Core.Effects.Identity,
-  Core.Effects.Event, Core.Effects.Node, Core.Effects.Flow
-
-deriving instance ToJson, FromJson for Core.ForeignMode, Core.CastEvaluation, Core.ExpressionPolicy,
-  Core.AmbientOp, Core.OwnerRead, Core.LinkedWorker, Core.LinkedCall
-
--- The object carries the physical declaration. An explicit pair preserves a
--- field loan even when its words spell an intrinsic operation.
-instance : ToJson Core.RegionOp where
-  toJson op :=
-    let (address,extent) := op.fields
-    if (op matches .lend ..) && !(Core.RegionOp.ofFields address extent matches .lend ..) then
-      toJson (address,extent)
-    else Json.mkObj [("address",toJson address),("extent",toJson extent)]
-
-instance : FromJson Core.RegionOp where
+instance : FromJson RegionOp where
   fromJson? j := do
     if let .arr _ := j then
       let (address,extent) ← fromJson? (α := String × String) j
       return .lend address extent
     return .ofFields (← j.getObjValAs? _ "address") (← j.getObjValAs? _ "extent")
 
-deriving instance ToJson, FromJson for Core.NativeLeaf, Core.Foreign.CType, Core.Foreign.CInput,
-  Core.Foreign.CResult, Core.Foreign.CCall
+deriving instance FromJson for Effects.Wait, Effects.Provider, Effects.Identity,
+  Effects.Event, Effects.Node, Effects.Flow, ForeignMode, CastEvaluation, ExpressionPolicy,
+  AmbientOp, OwnerRead, LinkedWorker, LinkedCall, NativeLeaf, Foreign.CType, Foreign.CInput,
+  Foreign.CResult, Foreign.CCall
 
 end Vive
