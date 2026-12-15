@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Vectors.Parser
 import Vive.C.Mapped.Owners.Parser
+import Vive.C.Mapped.Worker.Parser.Wrapped
 import Vive.C.Mapped.Worker.Types
 import Vive.C.Scalar.Header.WordHelper
 
@@ -95,6 +96,8 @@ def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   | .name "return" :: .name "false" :: .symbol ";" :: rest => return (.ret false,rest)
   | .name "if" :: .symbol "(" :: rest => branch vs rest <|> aggregate vs ts
   | _ =>
+    if let .symbol directive :: rest := ts then
+      if directive == expanded then return ← expandedMove vs rest
     if let some (target,rest) := Scalar.Parser.jump ts then return (.jump target,rest)
     if vs.any (fun v => v.ty matches .product ..) then
       if let some res := aggregate vs ts then return res

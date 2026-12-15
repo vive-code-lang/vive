@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Execution
-import Vive.C.Mapped.Worker.Scalars
+import Vive.C.Mapped.Worker.Transfers
 
 /-! Execute the parsed C labels. A restricted pointer formal names
 a caller cell for the duration of a call. The memory behind record
@@ -38,6 +38,7 @@ def Datum.member (v : Datum) (path : List Nat) : Option Datum :=
 
 def Expr.eval (m : Space) (s : Cells) (vs : Vars) (e : Expr) (helpers : Scalar.Helpers := .specified) : Option Datum :=
   match e with
+  | .wrap src depth ps => Transfers.enclosed s src depth ps
   | .member src path => (s src).bind (·.member path)
   | .value x => Body.value s x
   | .tag i => do

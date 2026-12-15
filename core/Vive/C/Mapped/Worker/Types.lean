@@ -25,6 +25,7 @@ def Projection.matchesType (ty : CType) : Projection → Bool
   | .descriptor text _ | .span text .. => ty == (if text then .text else .sequence)
 
 def Expr.compatible (vs : Vars) (registry : Thunk Resources.Registry) (ty : CType) : Expr → Bool
+  | .wrap src depth ps => wrapMatches vs registry src depth ps ty
   | .member i path => memberMatches vs registry i path ty
   | .value a => vs.typeOf a == some ty
   | .tag i => ty == .word && (vs.type? i matches some (.product _ (.arms ..)))

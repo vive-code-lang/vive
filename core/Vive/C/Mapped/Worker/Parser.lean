@@ -39,7 +39,7 @@ private theorem retained {source : Scalar.Worker} (h : fromScalar source = some 
   rfl
 
 private def read (text : String) (types : Products) (r : Thunk Resources.Registry) : Option Function := do
-  let ts ← Scalar.Lexer.functionTokens text
+  let ts ← targetTokens text
   let signed := ts[2]? == some (.name "int")
   let grammar := declarations types (if signed then "int" else "bool")
   let rows := if signed then signedEntries else entries r
@@ -69,7 +69,7 @@ def parse (text : String) (types : Products := {}) :=
     (valid w registry && w.blocks.all (linked registry ∘ Prod.snd)) && (w.vars.all (included types) && decide (Scalar.WordHelper.Linked types.declarations w.helpers)))
 
 theorem references (parsed : parse input_ types = some w) :
-    ∃ ts, Scalar.Lexer.functionTokens input_ = some ts ∧ w.helpers = Scalar.WordHelper.references ts := by
+    ∃ ts, targetTokens input_ = some ts ∧ w.helpers = Scalar.WordHelper.references ts := by
   obtain ⟨ts,lex,raw⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp parsed).1
   dsimp only at raw
   split at raw
@@ -80,7 +80,7 @@ theorem references (parsed : parse input_ types = some w) :
     exact ⟨tokens,lex.trans eq,refs⟩
   · obtain ⟨v,found,converted⟩ := Option.bind_eq_some.mp raw
     obtain ⟨tokens,used,refs⟩ := Scalar.Parser.helper_references found
-    exact ⟨tokens,used,(retained converted).trans refs⟩
+    exact ⟨tokens,ordinaryTokens used,(retained converted).trans refs⟩
 
 private theorem checks (parsed : parse raw types = some w) :
     w.vars.all (included types) ∧ Scalar.WordHelper.Linked types.declarations w.helpers := by

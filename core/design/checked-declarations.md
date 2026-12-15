@@ -2902,6 +2902,14 @@ checks the actual destination and the other live cells on each
 possible exit. The C jump over the copy counts as one step, just
 like the Core move.
 
+A constructor can also write a nested record directly into a chain
+of one-field wrappers. For the conditional GCC speed expansion,
+the reader checks both branches and their common successor. Each
+field assignment must copy the corresponding source path. The
+[constructor proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Wrapped.lean)
+shows that the complete ordered sequence builds the same value as
+the whole assignment. Each remaining Core pack still costs one C jump.
+
 Try `./vive coverage surface/spec/examples/value-record.vive between`
 for unsigned byte comparisons, or
 `./vive coverage surface/tests/numeric/signed/outcomes/source.vive record_boundary`

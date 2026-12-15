@@ -407,6 +407,30 @@ end")
   let bad := u.declarations.map (·.replace "a->f0, a->f1" "a->f1, a->f0")
   if (check {u with declarations := bad}).isSome then throwError "accepted reordered disposer arguments"
 
+run_cmd
+  let source := "pub record Leaf n:u64 ready:bool derive copy forget
+record Bundle item:Leaf tail:u64 derive copy forget
+record Shell data:Bundle derive copy forget
+record Crate shell:Shell derive copy forget
+fn save(x:Bundle):Bundle => x
+fn lift(x:Crate):Crate => x
+pub fn pick(n:u64 flag:bool):u64
+  source := Bundle(Leaf(n,flag),7)
+  copy := lift(Crate(Shell(save(source))))
+  if copy.shell.data.item.ready
+    return copy.shell.data.item.n
+  return copy.shell.data.tail
+"
+  let input ← IO.ofExcept (Vive.Compiler.Coverage.FileInput.admit {texts := [("pick.vive",source)]})
+  let (graph,_) ← IO.ofExcept (input.program.prepareRoots "pick")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "pick" "" false)
+  let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l "pick")).1.unit
+  for (fragment,replacement) in [("s9.f0.f1","s9.f0.f0"),("s10.f0.f0.f1 = s9.f1;",""),
+      ("s10.f0.f0 = s9;","s10.f0 = s9;")] do
+    let bad := {unit_ with definitions := unit_.definitions.map (·.replace fragment replacement)}
+    if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "pick" (l.toModule.symbol "pick") bad).isOk then
+      throwError "incorrect nested constructor in a target profile"
+
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd
   let path := "../../core/design/protocol-obligations/commit-ticket/attempt.vive"

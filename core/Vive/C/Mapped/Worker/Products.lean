@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Mapped.Worker.Scalars
+import Vive.C.Mapped.Worker.Transfers
 import Vive.C.Mapped.Worker.Typedefs
 
 /-! Read and execute transfers of consecutive members in
@@ -63,11 +63,27 @@ private def sameType (r : Thunk Resources.Registry) (a b : String) : Bool :=
   let root := fun n => (r.get.aliases.lookup n).getD n
   a == b || root a == root b
 
+private def members (r : Thunk Resources.Registry) (alias : String) : Option (List String) := do
+  let .product fields ← r.get.types.lookup alias | none
+  return fields
+
+private def inner (r : Thunk Resources.Registry) : Nat → String → Option String
+  | 0,t => some t
+  | n+1,t => do
+    let [x] ← members r t | none
+    inner r n x
+
+def wrapMatches (vs : Vars) (r : Thunk Resources.Registry) (source depth : Nat) (paths : Transfers.Paths) (result : CType) : Bool :=
+  match stored result, vs.type? source >>= stored with
+  | some dst, some src =>
+    (inner r depth dst).any (sameType r src) &&
+    (Transfers.copy (members r) (fun t _ => t) src paths).isSome
+  | _,_ => false
+
 def memberMatches (vs : Vars) (r : Thunk Resources.Registry) (src : Nat) (path : List Nat) (dst : CType) :=
   (vs.type? src >>= stored).any fun alias =>
-    (path.foldlM (fun name i => do
-      let .product ts ← r.get.types.lookup name | none
-      ts[i]?) alias).any fun name => (stored dst).any (sameType r name)
+    (path.foldlM (fun name i => (members r name).bind (·[i]?)) alias).any fun name =>
+      (stored dst).any (sameType r name)
 
 def fieldsMatch (vs : Vars) (r : Thunk Resources.Registry) (types : List String) (first : Nat) (ids : List Nat) :=
   let expected := (types.drop first).take ids.length

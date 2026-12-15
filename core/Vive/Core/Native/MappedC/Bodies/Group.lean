@@ -50,7 +50,7 @@ theorem worker_text (hit : (unitInventory graph unit_).lookup key = some ctx) :
 /-- Every word helper called in the active source tokens has its
 validated definition among this unit's declarations. -/
 theorem worker_helpers (hit : (unitInventory graph unit_).lookup key = some ctx) :
-    ∃ text ∈ unit_.definitions, ∃ ts, Vive.C.Scalar.Lexer.functionTokens text = some ts ∧
+    ∃ text ∈ unit_.definitions, ∃ ts, Body.Parser.targetTokens text = some ts ∧
       ctx.worker.helpers = Vive.C.Scalar.WordHelper.references ts ∧
       Vive.C.Scalar.WordHelper.Linked unit_.declarations ctx.worker.helpers := by
   obtain ⟨text,used,raw⟩ := worker_text hit
@@ -70,6 +70,11 @@ inductive Rule (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r : R
   | invoke (key : (target,call.symbol) ∈ keys) (child : u.lookup (target,call.symbol) = some dest)
       (transfer : binds w dest r args call y n) :
       Rule u keys w pc r (.step (.call target [] args []) y n) (.call call)
+  | wrapped {src i y n dst depth : Nat} {ps : C.Mapped.Body.Transfers.Paths}
+      (live : (src,t) ∈ r) (shape : u.schema.members? name = some [t]) (room : w.valid i (.product name))
+      (complete : (C.Mapped.Body.Transfers.copy (Products.members u.schema) (fun x _ => x) t ps).isSome)
+      (plan : Products.Build u.schema w dst (erase (erase r src) i) y i (.product name) depth) :
+      Rule u keys w pc r (.step (.pack i [src]) y n) (.assign dst (.wrap src (depth+1) ps) (C.label y))
   | packed (ready : Products.Ready u.schema w r name ⟨true,dst,ids,0⟩)
       (room : src < w.proc.decl.slots.length)
       (move : w.proc.code[y]? = some (.step (.move src dst) k m))
@@ -87,6 +92,16 @@ private def rule? (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r 
     | some dest =>
       if h : (name,a.symbol) ∈ keys ∧ binds w dest r args a y n then some ⟨.invoke h.1 hit h.2⟩ else none
     | none => none
+  | .step (.pack i [src]) y _,.assign dst (.wrap source (depth+1) ps) label => do
+    let t ← w.sort src
+    let .product name ← w.sort i | none
+    if h : source = src ∧ label = C.label y ∧ (src,t) ∈ r ∧ u.schema.members? name = some [t] ∧
+        w.valid i (.product name) ∧ (C.Mapped.Body.Transfers.copy (Products.members u.schema) (fun x _ => x) t ps).isSome then
+      let plan ← Products.build? u.schema w dst (erase (erase r src) i) y i (.product name) depth
+      return ⟨by
+        obtain ⟨rfl,rfl,live,shape,room,checked⟩ := h
+        exact .wrapped live shape room checked plan.down⟩
+    none
   | .step (.pack src ids) y n,b => do
     if let some t := local? u.schema w pc r b (.step (.pack src ids) y n) then return ⟨.ordinary t.down⟩
     match move : w.proc.code[y]? with

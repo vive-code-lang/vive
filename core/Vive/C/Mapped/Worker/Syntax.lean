@@ -61,6 +61,7 @@ inductive Expr where
   | item (src : Nat) (elem : Element) (at_ : Arg)
   | length (src : Nat)
   | member (src : Nat) (path : List Nat)
+  | wrap (src depth : Nat) (paths : List (List Nat))
   deriving Repr, DecidableEq
 
 def Expr.assigned (ty : CType) (term : Scalar.Expr) : Expr := match ty with

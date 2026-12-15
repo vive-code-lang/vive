@@ -72,7 +72,7 @@ private theorem filled {w : Context} (h : Holds schema space mem r c s) (ids : L
         exact ih (h.overwrite (inside i (.head _)) head)
           (by intro j member; simpa using inside j (.tail _ member)) (fun j t hit => paired (j+1) t hit) at_
 
-private theorem exclusive (index : schema.arm? ty tag = some range) : schema.members? ty = none := by
+theorem exclusive (index : schema.arm? ty tag = some range) : schema.members? ty = none := by
   obtain ⟨shape,eq,arm⟩ := Option.bind_eq_some.mp index
   cases shape with
   | fields _ => contradiction

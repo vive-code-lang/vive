@@ -144,7 +144,11 @@ instance : Decidable (Context.valid c d t) := by unfold Context.valid; infer_ins
 private def Context.ordinary (c : Context) (pc : Nat) :=
   match c.worker.fetch (C.label pc) with
   | none => false
-  | some (.jump _) => !(c.proc.code[pc]? matches some (IR.Instruction.step (Operation.move ..) ..))
+  | some (.jump _) =>
+    match c.proc.code[pc]? with
+    | some (IR.Instruction.step (Operation.move ..) ..)
+    | some (IR.Instruction.step (Operation.pack _ [_]) ..) => false
+    | _ => true
   | some _ => true
 
 def Context.active (c : Context) (pc : Nat) :=

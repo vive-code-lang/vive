@@ -21,6 +21,36 @@ def after (w : Context) (name : Ty) (r : Row) (m : ProductMove) :=
   if m.pack then emit (retire r m.fields) m.object (.product name)
   else fill w (erase r m.object) m.fields
 
+def members (s : Schema) : Logical → Option (List Logical)
+  | .product name => s.members? name
+  | _ => none
+
+/-- Check each singleton constructor sharing the outer C location.
+    An intermediate logical temporary is live only up to the next pack. -/
+inductive Build (s : Schema) (w : Context) (target : Nat) : Row → Nat → Nat → Logical → Nat → Prop where
+  | done (arrive : w.next pc (emit r target t)) : Build s w target r pc target t 0
+  | field (site : w.proc.code[pc]? = some (.step (.pack dst [src]) y n))
+      (jump : w.worker.fetch (C.label pc) = some (.jump (C.label y)))
+      (shape : s.members? name = some [t]) (room : w.valid dst (.product name))
+      (follow : Build s w target (erase (erase r src) dst) y dst (.product name) depth) :
+      Build s w target r pc src t (depth+1)
+
+def build? (s : Schema) (w : Context) (target : Nat) (r : Row) (pc src : Nat) (t : Logical)
+    (depth : Nat) : Option (PLift (Build s w target r pc src t depth)) :=
+  match depth with
+  | 0 =>
+    if h : target = src ∧ w.next pc (emit r target t) then some ⟨h.1 ▸ .done h.2⟩ else none
+  | depth+1 => do
+    match site : w.proc.code[pc]? with
+    | some (IR.Instruction.step (Operation.pack dst [input]) y _) =>
+      let .product name ← w.sort dst | none
+      if h : input = src ∧ w.worker.fetch (C.label pc) = some (.jump (C.label y)) ∧
+          s.members? name = some [t] ∧ w.valid dst (.product name) then
+        let follow ← build? s w target (erase (erase r src) dst) y dst (.product name) depth
+        return ⟨.field (h.1 ▸ site) h.2.1 h.2.2.1 h.2.2.2 follow.down⟩
+      none
+    | _ => none
+
 def memberType (s : Schema) (ty : Logical) (path : List Nat) : Option Logical :=
   path.foldlM (fun t i => match t with
     | .product name => (s.members? name).bind (·[i]?)

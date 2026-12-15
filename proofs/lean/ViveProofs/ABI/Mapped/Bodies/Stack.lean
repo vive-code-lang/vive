@@ -3,6 +3,7 @@ import Vive.Core.Reference.InstructionStep
 import Vive.Core.Native.MappedC.Bodies.Group
 import ViveProofs.ABI.Mapped.Bodies.Local
 import ViveProofs.ABI.Mapped.Bodies.Retention
+import ViveProofs.ABI.Mapped.Bodies.Wrapped
 import ViveProofs.ABI.Mapped.Bodies.Calls
 
 /-! Suspended calls carry the original caller's representation and
@@ -104,6 +105,13 @@ theorem matched_internal (valid : Valid u g.keys w extra) (site : w.proc.code[pc
     obtain ⟨k,ss,cc,⟨taken,edge⟩,next,inside,len,same⟩ := transition (stack := ks) size held site path rule
     rw [jumped read next]
     exact ⟨_,taken,.running valid len (path.next edge) (.atLabel inside same) (parents.update (Body.unchanged read next))⟩
+  | @wrapped t name src i y n dst depth ps live shape room complete plan =>
+    obtain ⟨ss,x,ran,len,run_,point⟩ := wrapped (policy := policy) size held live shape room complete plan
+    obtain ⟨taken,edge⟩ := ordinary (p := u.graph) (stack := ks) site ran
+    have next : (Body.Block.assign dst (.wrap src (depth+1) ps) (Vive.C.label y)).execute space cells w.worker.vars =
+        some ⟨Vive.C.label y,Body.put cells dst x⟩ := by simp [Body.Block.execute,Body.Expr.eval,run_]
+    rw [jumped read next]
+    exact ⟨_,taken,.running valid (len.trans size) (path.next edge) point (parents.update (Body.unchanged read next))⟩
   | @packed name dst ids src y k m n ready room move jump target =>
     obtain ⟨mid,ss,cc,first,second,run_,len,sz,same⟩ := packed_move (policy := policy) size held room ready
     obtain ⟨taken,edge⟩ := ordinary (p := u.graph) (stack := ks) site first
