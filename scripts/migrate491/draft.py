@@ -123,6 +123,24 @@ class Draft(Source):
         return {at for at, _ in self.trace("worker_access")}
 
     @cached_property
+    def receiver_prefixes(self):
+        """Checked label ranges and defaults before each positional operand."""
+        prefixes = {}
+        for at, (site, rows, colon, values) in self.trace("receiver_defaults"):
+            end = at
+            if colon:
+                file, line, column = colon
+                if file != self.path:
+                    self.review(at, "write the receiver's inputs in declaration order")
+                    continue
+                end = self.offset(line, column) + 1
+                while self.text[end] in " \t":
+                    end += 1
+            _, uses = prefixes.setdefault(at, (end, []))
+            uses.append((site, rows, "".join(f"{v}, " for v in values)))
+        return prefixes
+
+    @cached_property
     def direct_receivers(self):
         # A field copy must happen before a later operand can edit its owner.
         uses, lexical = defaultdict(list), set()
@@ -565,6 +583,9 @@ class Draft(Source):
                 if name == "resident_index":
                     expansion, (slot, (kind, pos)) = payload
                     payload = (filename, line), expansion, slot, kind, self.authored(filename, *pos)
+                if name == "receiver_defaults":
+                    site, (rows, (colon, values)) = payload
+                    payload = site, rows, self.authored(filename, *colon) if colon else None, values
                 if name == "byte_index":
                     payload = (filename, line, column), payload
                 if name == "numbers":

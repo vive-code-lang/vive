@@ -245,8 +245,13 @@ In `box.total(change(edit box)?, factor: 2)?`, the draft edited the
 whole `box` before copying it. The patch saves the result of `change`
 first and leaves the omitted `bias` at 1, so `total` returns 11.
 
-A call that tests both
-exits uses the selected frame’s input modes. In the same example’s
+A tested receiver call can put a result place after a named input.
+The patch writes the inputs in declaration order and fills each omitted
+default. When `{slot}` supplies the name `factor`, the call to `total`
+passes 0, the default 1 for `bias`, the saved result of `change` and
+the place `repeated`. The edited counter is 9, so `repeated` receives 10.
+
+The test keeps the selected frame’s input modes. In the same example’s
 nested loop, `before` reads 3 and `after` reads 9 when the window fits.
 The patch inserts each worker’s trailing defaults before the result place.
 `before` adds 1 and `after` adds 2 and 3, so they return 4 and 14.

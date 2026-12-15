@@ -103,12 +103,14 @@ def rewrite(src):
     _namespace(src)
     if not src.trace("methods") and not src.selected_methods:
         return
-    suffixes = defaultdict(list)
-    for offset, (site, (rows, values)) in src.trace("receiver_defaults"):
-        suffixes[offset].append((site, rows, "".join(f"{v}, " for v in values)))
-    for offset, roles in suffixes.items():
-        if any(text for _, _, text in roles):
-            select_receiver(src, (offset, offset), roles, lambda _, text: text)
+    # A positional result also needs positional inputs in the complete frame.
+    for at, (end, roles) in src.receiver_prefixes.items():
+        if at != end or any(text for _, _, text in roles):
+            def prefix(render, text, span=(at, end)):
+                # Consume any substitutions in the label the binder removed.
+                render(*span)
+                return text
+            select_receiver(src, (at, end), roles, prefix)
 
     if src.receiver_copies:
         # A value input snapshots this field at the call, even inside an expression.

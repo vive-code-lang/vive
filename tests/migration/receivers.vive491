@@ -59,6 +59,12 @@ fn main():word
   box.item.n = 3
   later := box.total(change(edit box)?, factor: 2)?
   guard later == 11
+  box.item.n = 3
+  static for slot in [factor]
+    if try box.total(0, {slot}: change(edit box)?, repeated)
+      guard repeated == 10
+    else
+      fail
   total := 0
   static for op in [current, updated]
     box.item.n = 3
@@ -72,7 +78,7 @@ fn main():word
   static for op in [before, after]
     static for size in [1, 2]
       box.item.n = 3
-      if try box.item.{op}(data[0,size], change(edit box)?, {op}{size}_value)
+      if try box.item.{op}(data[0,size], tick: change(edit box)?, {op}{size}_value)
         guard size == 1
         score = score *% 10 +% {op}{size}_value
       else

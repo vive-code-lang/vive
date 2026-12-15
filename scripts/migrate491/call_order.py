@@ -96,6 +96,14 @@ def _test_frames(src, events):
     return frames
 
 
+def _unlabel(src, tokens):
+    if len(tokens) > 1 and tokens[1].text == ":":
+        return tokens[2:]
+    if tokens and (prefix := src.receiver_prefixes.get(tokens[0].start)):
+        return [t for t in tokens if t.start >= prefix[0]]
+    return tokens
+
+
 def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
     fields = event["inputs"]
     last_copy = max((i + 1 for i, (kind, _) in enumerate(fields) if kind == "snapshot"), default=0)
@@ -142,8 +150,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
     windows = 0
     for i, (arg, forwarded) in enumerate(args):
         kind, ty = fields[i] if computed else ("place", "")
-        if len(arg) > 1 and arg[1].text == ":":
-            arg = arg[2:]
+        arg = _unlabel(src, arg)
         if kind == "selected":
             raise ValueError("preserve the selected place while staging this call")
         if forwarded and kind in ("snapshot", "field", "value"):
@@ -487,8 +494,7 @@ def rewrite(src):
                     tokens, forwarded = args[j]
                     if forwarded:
                         raise ValueError("supply the field to copy explicitly")
-                    if len(tokens) > 1 and tokens[1].text == ":":
-                        tokens = tokens[2:]
+                    tokens = _unlabel(src, tokens)
                     fields[j] = tokens[0].start, tokens[-1].end
             else:
                 stage(src, at, event, args, suffix, names, receiver, frame)
