@@ -344,11 +344,11 @@ rows starting at its assigned label, including a key snapshot when
 needed. `Clone.Output.fault` identifies the single row for each reachable
 fault. Native leaves and byte maps retain their existing body rows.
 
-`KeySources.generated` places the requested workers in input order,
-followed by their helpers. `KeySources.recipeOrigin` traces each
+`KeySources.generated` proves that each request produces one worker
+in input order. `KeySources.recipeOrigin` traces each
 captured declaration to the parsed library. `KeySources.source` distinguishes
 direct traversals with a fixed primitive vocabulary and concrete
-calls, and library workers whose exact source body is retargeted.
+calls, and named owner workers with the exact SDK source body.
 `KeySources.fault` recovers the identical fault row from the library
 at the same PC for any fault in the generated closure.
 

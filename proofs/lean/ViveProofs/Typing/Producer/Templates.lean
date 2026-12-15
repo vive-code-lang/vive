@@ -45,8 +45,8 @@ theorem recipes_eq (h : ∀ d ∈ p.procs, Header d) : Keys.recipes p = p := by
 def Unmodified := ∀ parsed, bundled = .ok parsed → Keys.recipes parsed.program = parsed.program
 
 theorem Unmodified.generate (same : Unmodified) :
-    Keys.generate rs req name helpers =
-      Keys.generateFrom (Thunk.mk fun _ => bundled.map (·.program)) rs req name helpers := by
+    Keys.generate rs req name =
+      Keys.generateFrom (Thunk.mk fun _ => bundled.map (·.program)) rs req name := by
   let captured := Thunk.mk fun _ => bundled.map (fun d => Keys.recipes d.program)
   let parsed := Thunk.mk fun _ => bundled.map (·.program)
   have eq : captured = parsed := by
@@ -55,7 +55,7 @@ theorem Unmodified.generate (same : Unmodified) :
     cases h : bundled with
     | error _ => rfl
     | ok d => exact congrArg Except.ok (same d h)
-  change Keys.generateFrom captured _ _ _ _ = Keys.generateFrom parsed _ _ _ _
+  change Keys.generateFrom captured _ _ _ = Keys.generateFrom parsed _ _ _
   rw [eq]
 
 def original : Result (PLift Unmodified) :=
@@ -71,17 +71,6 @@ def read : Result (PLift Library) := original.map (fun _ => ⟨supplied⟩)
 private theorem blocks (args : Free xs) (locals : Free ys) :
     Header (Keys.fromBlocks name src xs ys outs parts_) := ⟨rfl,args,locals⟩
 
-private theorem updated (ok : Header d) : Header (worker name helpers kind t d) := by
-  refine ⟨ok.1,?_,ok.2.2⟩
-  simp only [worker]
-  split <;> try exact ok.2.1
-  have args := ok.2.1
-  cases h : d.args with
-  | nil => exact free_nil
-  | cons x rest =>
-    simp only [h,free_cons] at args
-    exact (free_cons _).mpr args
-
 private theorem every {xs : List Slot} (ok : xs.all (·.placeHome.isNone)) : Free xs := by
   simpa only [Free,List.all_eq_true,Option.isNone_iff_eq_none] using ok
 
@@ -90,13 +79,16 @@ private theorem integer (k t name) : Header (Keys.integerTraversal k t name) := 
   cases (t == Ty.word) <;> cases k <;> exact blocks (every rfl) (every rfl)
 
 private theorem derived (lib : ∀ d ∈ source.procs, Header d)
-    (made : Derived source rs name rename req q) : Header q := by
+    (made : Derived source rs name req q) : Header q := by
   cases made with
+  | pipeline => exact blocks (every rfl) (every rfl)
   | integer k => exact integer ..
   | owned k | record k => cases k <;> exact blocks (every rfl) (every rfl)
-  | template _ _ h => exact updated (lib _ (List.mem_of_find?_eq_some h))
+  | template _ _ h =>
+    have clean := lib _ (List.mem_of_find?_eq_some h)
+    exact clean
 
-theorem headers (h : Keys.generate rs requests name helpers = .ok out)
+theorem headers (h : Keys.generate rs requests name = .ok out)
     (cert : requests = [] ∨ Library) : ∀ d ∈ out, Header d := by
   rcases cert with rfl|cert
   · change Except.ok [] = .ok out at h
@@ -106,8 +98,7 @@ theorem headers (h : Keys.generate rs requests name helpers = .ok out)
     obtain ⟨lib,parsed,_,hit,rfl⟩ := recipeOrigin src
     exact cert lib parsed _ (List.mem_map_of_mem hit)
   intro d mem
-  rcases (generated h).member mem with ⟨_,_,item⟩|⟨d,src,rfl⟩
-  · exact derived valid item
-  exact valid d src
+  obtain ⟨_,_,item⟩ := (generated h).member mem
+  exact derived valid item
 
 end ViveProofs.Typing.Producer.Templates

@@ -9,12 +9,6 @@ pub fn hash_finish(edit result)
   let shifted:word
   expand SplitMix64 result result shifted
 
-# The compiler specializes this fold call for each requested record type.
-fn structural_hash_pipeline(key:&word, edit result)
-  invoke hash_seed result either
-  invoke fold_ref_word key result either
-  invoke hash_finish result either
-
 pub fn fold_word key edit state
   expand FoldWord state key
 

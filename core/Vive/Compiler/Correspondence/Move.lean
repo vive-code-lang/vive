@@ -11,16 +11,14 @@ def instanceName (rename : Link.Renaming) (i : ProcInstance) : ProcInstance :=
   {i with name := rename i.name}
 
 /-- A source move can change the private prefix of generated workers.
-    Typed keys keep their operation and type, and helpers keep their recipe names. -/
+    Typed keys keep their operation and type. -/
 def worker (left right : Selection.Context) (rename : Link.Renaming) (symbol : String) : String :=
   match Selection.instanceOf left.named symbol with
   | some i => (Selection.symbolOf right.named (instanceName rename i)).getD ""
   | none =>
     if let some (kind,ty) := left.keys.requests.find? fun (k,t) => left.keys.name k t == symbol then
       right.keys.name kind ty
-    else
-      let stem := KeyLower.helperSymbol left.keys.entry ""
-      KeyLower.helperSymbol right.keys.entry (symbol.drop stem.length)
+    else ""
 
 local instance : BEq Keys.Kind := instBEqOfDecidableEq
 

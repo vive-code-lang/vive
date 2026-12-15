@@ -33,7 +33,7 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let keyName := (KeyLookup.shared entry requests).val
   let plan := ClonePlan.build p named keyName lookup
   let procs ← named.mapM fun (inst, symbol) => clone plan nameAt inst symbol
-  let derived ← Keys.generate p.records requests keyName (helperSymbol entry)
+  let derived ← Keys.generate p.records requests keyName
   let privateNames := procs.foldl markPrivate {}
   let linked := procs.map fun d =>
     if privateNames.contains d.name then {d with isPrivate := false} else d

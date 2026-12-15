@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Cost.Materialization.Helpers
 import ViveProofs.Cost.KeyRequests.Recipes
 import ViveProofs.Diagnostics.KeySources.Library
 
-/-! A program-independent library condition covers the hash pipeline, owner traversals and their helpers. Record and integer relations and folds are synthesized directly. -/
+/-! A program-independent library condition covers the three owner traversals. Record and integer relations and folds are synthesized directly. -/
 namespace ViveProofs.Cost.Materialization
 
 open Vive.Core KeyLower
@@ -11,24 +10,18 @@ open Vive.Core KeyLower
 open Keys
 open KeyRequests (Concrete Recipe)
 open Diagnostics.KeySources (spelling)
-open Helpers (Has Closed)
 
 namespace Library
 
 private def kinds : List Kind := [.foldRef,.equalRef,.compareRef]
 
-def templates := "structural_hash_pipeline" :: kinds.map (spelling · .owner)
+def templates := kinds.map (spelling · .owner)
 
-structure Ready (lib : Program) : Prop where
-  primary : ∀ n ∈ templates, Has lib n
-  closed : Closed lib
+def Ready (lib : Program) := ∀ n ∈ templates, n ∈ lib.procs.map Proc.name
 
 def Available := ∃ src, Diagnostics.KeySources.bundled = .ok src ∧ Ready (Keys.recipes src.program)
 
-instance {lib : Program} : Decidable (Ready lib) :=
-  decidable_of_iff ((∀ n ∈ templates, n ∈ lib.procs.map Proc.name) ∧
-    ∀ d ∈ lib.procs, ∀ n ∈ callees d, n ∈ lib.procs.map Proc.name)
-    ⟨fun h=>⟨h.1,h.2⟩,fun h=>⟨h.primary,h.closed⟩⟩
+instance : Decidable (Ready lib) := by unfold Ready; infer_instance
 
 /-- The compiler and this certificate read the same embedded source bytes. -/
 def certify : Result (PLift Available) :=
@@ -38,63 +31,45 @@ def certify : Result (PLift Available) :=
     if h : Ready (Keys.recipes src.program) then .ok ⟨⟨src,read,h⟩⟩
     else .error "incomplete structural key templates"
 
-private theorem Ready.base (r : Ready lib) (primitive : KeyRequests.Primitive k .owner) :
-    Has lib (spelling k .owner) := by
-  apply r.primary
-  cases k <;> simp_all [KeyRequests.Primitive,Kind.borrowed?,integerLeaf,templates,kinds]
+private theorem Ready.read (loaded : input.get = .ok lib) (ready : Ready lib)
+    (primitive : KeyRequests.Primitive k .owner) : ∃ proc, template input (spelling k .owner) = .ok proc := by
+  have required : spelling k .owner ∈ templates := by
+    cases k <;> simp_all [KeyRequests.Primitive,Kind.borrowed?,integerLeaf,templates,kinds]
+  obtain ⟨d,mem,eq⟩ := List.mem_map.mp (ready _ required)
+  have found : (lib.procs.find? (·.name == spelling k .owner)).isSome :=
+    List.find?_isSome.mpr ⟨d,mem,beq_iff_eq.mpr eq⟩
+  obtain ⟨_,hit⟩ := Option.isSome_iff_exists.mp found
+  unfold template
+  simp [pure,Except.pure,loaded,hit,bind,Except.bind]
 
-private def Emitted (lib : Program) (read : Result (Proc × List String)) :=
-  ∃ out, read = .ok out ∧ ∀ n ∈ out.2, Has lib n
-
-private theorem leaf (d : Proc) : Emitted lib (.ok (d,[])) := ⟨_,rfl,by simp⟩
-
-private theorem fetch (r : Ready (supplied lib)) (has : Has (supplied lib) n) (f : Template (supplied lib) → Proc) (keep : String → Bool) :
-    Emitted (supplied lib) (template lib n >>= fun proc => pure (f proc,(callees proc.val).filter keep)) := by
-  obtain ⟨t,got⟩ := has.read
-  rw [got]
-  exact ⟨_,rfl,fun _ h=>r.closed _ t.property _ (List.mem_filter.mp h).1⟩
-
-private theorem prepare (r : Ready (supplied lib)) (body_ : Recipe rs (k,t) children) :
-    Emitted (supplied lib) (Keys.derive lib rs k t name helper) := by
+private theorem prepare (loaded : input.get = .ok lib) (ready : Ready lib)
+    (body_ : Recipe rs (k,t) children) : ∃ d, Keys.derive input rs k t name = .ok d := by
   cases body_ with
-  | borrowed h => simp only [Keys.derive,h]; exact leaf _
-  | fold =>
-    simp [Keys.derive,Kind.borrowed?,bind,Except.bind]
-    exact fetch r (r.primary _ List.mem_cons_self) _ _
-  | record op row =>
-    simp [Keys.derive,op.1,op.2,row,bind,Except.bind]
-    exact leaf _
+  | borrowed h => simp [pure,Except.pure,Keys.derive,h]
+  | fold => simp [pure,Except.pure,Keys.derive,Kind.borrowed?,bind,Except.bind]
+  | record op row => simp [pure,Except.pure,Keys.derive,op.1,op.2,row,integerLeaf,bind,Except.bind]
   | scalar op val =>
-    by_cases direct : integerLeaf t = true
-    · simp [Keys.derive,op.1,op.2,direct,bind,Except.bind]
-      exact leaf _
-    have indirect := Bool.eq_false_iff.mpr direct
-    cases val <;> try exact (direct rfl).elim
-    all_goals simp only [Keys.derive,op.1,indirect,Bool.false_eq_true,if_false]
-    all_goals simp only [show (k != Kind.hashRef) = true from bne_iff_ne.mpr op.2,if_true,pure_bind]
-    all_goals apply fetch r
-    all_goals exact r.base op
+    cases val <;> try solve | simp [pure,Except.pure,Keys.derive,op.1,op.2,integerLeaf,bind,Except.bind]
+    obtain ⟨_,hit⟩ := ready.read loaded op
+    unfold spelling at hit
+    simp [pure,Except.pure,Keys.derive,op.1,op.2,integerLeaf,hit,bind,Except.bind]
 
-private theorem collected (ready : Ready (supplied lib)) (req : List (Kind × Ty)) (rev : List Proc)
-    (seen : List (Template (supplied lib))) (values : ∀ key ∈ req, Concrete rs key.2) :
-    ∃ out, generateWorkers lib rs name helpers req rev seen = .ok out := by
-  induction req generalizing rev seen with
+theorem generates {input : LibrarySource} (loaded : input.get = .ok lib) (ready : Ready lib)
+    (values : ∀ key ∈ req, Concrete rs key.2) : ∃ out, generateFrom input rs req name = .ok out := by
+  unfold generateFrom
+  induction req with
   | nil => exact ⟨_,rfl⟩
   | cons x xs ih =>
     obtain ⟨k,t⟩ := x
     obtain ⟨valid,rest⟩ := List.forall_mem_cons.mp values
     obtain ⟨_,recipe⟩ := valid.recipe
-    obtain ⟨⟨d,demands⟩,one,known⟩ := prepare (name:=name) (helper:=helpers) ready recipe
-    obtain ⟨more,got⟩ := Helpers.included ready.closed known seen
-    simpa only [generateWorkers,one,got,bind,Except.bind] using ih (d::rev) more rest
-
-theorem generates {input : Thunk (Result Program)} (loaded : input.get = .ok lib) (ready : Ready lib)
-    (values : ∀ key ∈ req, Concrete rs key.2) : ∃ out, generateFrom input rs req name helpers = .ok out := by
-  have usable : Ready (Keys.supplied input) := by rw [Keys.supplied,loaded]; exact ready
-  exact collected usable req [] [] values
+    obtain ⟨d,one⟩ := prepare (name:=name) loaded ready recipe
+    obtain ⟨ds,later⟩ := ih rest
+    rw [List.mapM_cons]
+    exact ⟨d::ds,by simp [pure,Except.pure,one,later,bind,Except.bind]⟩
 
 theorem supplied (library_ : Available) (values : ∀ key ∈ req, Concrete rs key.2) :
-    ∃ out, generate rs req name helpers = .ok out := by
+    ∃ out, generate rs req name = .ok out := by
   obtain ⟨src,read,ready⟩ := library_
   apply generates ?_ ready values
   change ((Diagnostics.KeySources.bundled).map (fun d => Keys.recipes d.program)) = _

@@ -225,8 +225,7 @@ private theorem sequence (site : Alignment.Site cert.meaning graph cert.forward.
 
 theorem derived (inside : n ∈ cert.forward.names) (library : cert.keys.library.findProc? n = some q) :
     instanceOf named n = none ∧ cert.meaning.findProc? n = some q ∧
-    ∃ defs b, Keys.generate src.records cert.keys.requests cert.keys.name
-        (KeyLower.helperSymbol cert.keys.entry) = .ok defs ∧
+    ∃ defs b, Keys.generate src.records cert.keys.requests cert.keys.name = .ok defs ∧
       Core.check {records := src.records, procs := defs} = .ok cert.keys.library ∧
       graph.findProc? n = some b ∧ Alignment.Body cert.meaning graph cert.forward.names q b := by
   obtain ⟨a,b,before,after,pair⟩ := cert.forward.lookup n inside

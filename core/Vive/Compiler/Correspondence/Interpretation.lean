@@ -15,11 +15,11 @@ open Core Reference
 /-- Check the generated library in isolation from the candidate workers. -/
 def recipes (records : List Record) (entry : String) (rs : Requests) : Result Checked := do
   if rs.isEmpty then return {records, procs := []}
-  let defs ← Keys.generate records rs (KeyLower.keySymbol entry) (KeyLower.helperSymbol entry)
+  let defs ← Keys.generate records rs (KeyLower.keySymbol entry)
   Core.check {records,procs := defs}
 
 theorem recipes_checked (h : recipes records entry rs = .ok lib) (hit : lib.findProc? n = some q) :
-    ∃ defs, Keys.generate records rs (KeyLower.keySymbol entry) (KeyLower.helperSymbol entry) = .ok defs ∧
+    ∃ defs, Keys.generate records rs (KeyLower.keySymbol entry) = .ok defs ∧
       Core.check {records,procs := defs} = .ok lib := by
   unfold recipes at h
   split at h

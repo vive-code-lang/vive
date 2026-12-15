@@ -6,40 +6,38 @@ import ViveProofs.Diagnostics.KeySources.Library
 namespace ViveProofs.Diagnostics.KeySources
 open Vive.Core
 
-theorem Derived.source {name : Naming} {h : String → String} (r : Derived lib rs name h request out) :
-    Direct (name request.1 request.2) out ∨ ∃ d ∈ lib.procs, Renamed d out (target name h request.1 request.2) := by
+theorem Derived.source {name : Naming} (r : Derived lib rs name request out) :
+    Direct (name request.1 request.2) out ∨ ∃ d ∈ lib.procs, out = worker (name request.1 request.2) d := by
   cases r with
   | owned k read ty _ => exact .inl (KeySources.owned ..)
+  | pipeline => exact .inl (KeySources.pipeline ..)
   | integer k dom => exact .inl (KeySources.integer ..)
   | @record rec kind sym ts found =>
     have spelling_ : rec.name = sym := by simpa using List.find?_some found
     subst sym
     exact .inl (KeySources.record ..)
   | template kind ty found =>
-    exact .inr ⟨_,List.mem_of_find?_eq_some found,renamedWorker ..⟩
+    exact .inr ⟨_,List.mem_of_find?_eq_some found,rfl⟩
 
-/-- A direct worker has the generator's concrete vocabulary. Every
-    template and helper retains the parsed declaration and renamed body. -/
-theorem source (run : Keys.generate records requests name helpers = .ok out) (mem : q ∈ out) :
+/-- Every selected worker has either the direct grammar or the exact
+    body of the SDK declaration under its specialized symbol. -/
+theorem source (run : Keys.generate records requests name = .ok out) (mem : q ∈ out) :
     (∃ request ∈ requests, Direct (name request.1 request.2) q) ∨
     ∃ lib, Vive.Frontend.fromFiles files = .ok lib ∧
-      ∃ d ∈ lib.program.procs, ∃ targets, Renamed (Keys.recipe d) q targets := by
-  rcases (generated run).member mem with ⟨req,member,role⟩|⟨d,index,rfl⟩
-  · rcases role.source with direct|⟨d,idx,mapping⟩
-    · exact .inl ⟨req,member,direct⟩
-    obtain ⟨lib,read,original,hit,rfl⟩ := recipeOrigin idx
-    exact .inr ⟨lib,read,original,hit,_,mapping⟩
-  obtain ⟨lib,read,original,hit,rfl⟩ := recipeOrigin index
-  exact .inr ⟨lib,read,original,hit,_,renamedHelper ..⟩
+      ∃ d ∈ lib.program.procs, ∃ symbol, q = worker symbol (Keys.recipe d) := by
+  obtain ⟨req,member,role⟩ := (generated run).member mem
+  rcases role.source with direct|⟨d,idx,eq⟩
+  · exact .inl ⟨req,member,direct⟩
+  obtain ⟨lib,read,src,hit,rfl⟩ := recipeOrigin idx
+  exact .inr ⟨lib,read,src,hit,_,eq⟩
 
-/-- Every explicit fault in the generated closure occurs at the
-    identical template PC in the compiler's structural-key library. -/
-theorem fault {i : Nat} (run : Keys.generate records requests name helpers = .ok out)
-    (mem : q ∈ out) (site : q.body[i]? = some line) (words : line.words = ["fault"]) :
-    ∃ lib, Vive.Frontend.fromFiles files = .ok lib ∧ ∃ d ∈ lib.program.procs, ∃ names,
-      Renamed (Keys.recipe d) q names ∧ d.body[i]? = some line := by
-  rcases source run mem with ⟨_,_,direct⟩ | ⟨lib,read,d,index,names,h⟩
+/-- A generated fault must occur at the same PC in the parsed source. -/
+theorem fault {i : Nat} (run : Keys.generate records requests name = .ok out) (mem : q ∈ out)
+    (site : q.body[i]? = some line) (words : line.words = ["fault"]) :
+    ∃ lib, Vive.Frontend.fromFiles files = .ok lib ∧ ∃ d ∈ lib.program.procs, ∃ symbol,
+      q = worker symbol (Keys.recipe d) ∧ d.body[i]? = some line := by
+  rcases source run mem with ⟨_,_,direct⟩ | ⟨lib,read,d,index,sym,rfl⟩
   · exact (direct.noFault site words).elim
-  · exact ⟨lib,read,d,index,names,h,h.fault site words⟩
+  exact ⟨lib,read,d,index,sym,rfl,site⟩
 
 end ViveProofs.Diagnostics.KeySources

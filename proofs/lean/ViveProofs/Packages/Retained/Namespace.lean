@@ -46,7 +46,7 @@ private theorem internal_ (root suffix_ : String) : ¬ Possible (freshPrefix roo
 
 private theorem initial (built : ConcreteImage.build p root all requestList = .ok img)
     (m : q ∈ img.program.procs) (has : Possible q.name) : ∃ i, (i,q.name) ∈ img.named := by
-  obtain ⟨copies,helpers,procs,ids,run⟩ := Clone.image built
+  obtain ⟨copies,generated,procs,ids,run⟩ := Clone.image built
   rw [procs,List.mem_append] at m
   rcases m with src|other
   · obtain ⟨j,h,eq⟩ := List.mem_iff_getElem.mp src
@@ -60,12 +60,9 @@ private theorem initial (built : ConcreteImage.build p root all requestList = .o
     obtain ⟨_,_,rest⟩ := Result.bind_ok built
     obtain ⟨_,_,done⟩ := Result.bind_ok rest
     cases done; rfl
-  rcases (KeySources.generated run).member other with ⟨_,_,item⟩|⟨d,_,rfl⟩
-  · rw [item.name,keys,keySymbol] at has
-    simp only [String.append_assoc] at has
-    exact (internal_ root _ has).elim
-  change Possible (helperSymbol root d.name) at has
-  simp only [helperSymbol,String.append_assoc] at has
+  obtain ⟨_,_,item⟩ := (KeySources.generated run).member other
+  rw [item.name,keys,keySymbol] at has
+  simp only [String.append_assoc] at has
   exact (internal_ root _ has).elim
 
 private theorem installed (done : ProcedureScope.bind ds links = .ok s) (mem : q ∈ s.procs)

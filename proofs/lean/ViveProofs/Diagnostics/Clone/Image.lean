@@ -24,7 +24,7 @@ def InstanceRows (g : Checked) (image : ConcreteImage) (copies : List Proc) :=
 
 theorem image (made : ConcreteImage.build g entry all requests = .ok result) :
     ∃ copies generated, result.program.procs = copies ++ generated ∧ InstanceRows g result copies ∧
-      Keys.generate g.records requests result.keyName (helperSymbol entry) = .ok generated := by
+      Keys.generate g.records requests result.keyName = .ok generated := by
   unfold ConcreteImage.build at made
   obtain ⟨copies,run,made⟩ := Result.bind_ok made
   obtain ⟨generated,helpers,made⟩ := Result.bind_ok made

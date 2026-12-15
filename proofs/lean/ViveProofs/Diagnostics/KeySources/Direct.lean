@@ -6,7 +6,7 @@ import ViveProofs.Diagnostics.KeySources.Blocks
 namespace ViveProofs.Diagnostics.KeySources
 open Vive.Core
 
-/-- The instruction vocabulary of the three direct generator forms. -/
+/-- The instruction vocabulary of the direct generator forms. -/
 def vocabulary := ["ref.local","set","call","eq","return","dup","int.bits","xor","mul","int.le","int.lt","bool-word","add","int.eq","select.eq","shr"]
 
 def wordOrder (d : Proc) : List String → Bool
@@ -35,6 +35,9 @@ theorem owned (k read ty name) : Direct (name k ty) (Keys.owned k read ty name) 
   unfold Keys.owned
   apply direct
   cases k <;> rfl
+
+theorem pipeline (ty name) : Direct (name .hashRef ty) (Keys.pipeline ty name) :=
+  direct rfl
 
 theorem integer (k d name) : Direct (name k d) (Keys.integerTraversal k d name) := by
   by_cases scalar : d = .word

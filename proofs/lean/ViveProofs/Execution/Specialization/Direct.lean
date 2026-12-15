@@ -47,6 +47,9 @@ private theorem groundedWorker (src : KeySources.Direct name d) : Grounded d := 
 theorem owned (k read ty name) : PreparedKeys (Keys.owned k read ty name) :=
   ⟨groundedWorker (KeySources.owned ..), List.nil_subset _⟩
 
+theorem pipeline (ty name) : PreparedKeys (Keys.pipeline ty name) :=
+  ⟨groundedWorker (KeySources.pipeline ..), List.nil_subset _⟩
+
 theorem integer_worker (k ty name) : PreparedKeys (Keys.integerTraversal k ty name) :=
   ⟨groundedWorker (KeySources.integer ..), List.nil_subset _⟩
 

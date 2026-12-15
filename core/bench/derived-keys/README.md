@@ -1,6 +1,6 @@
 # Derived structural keys
 
-`value.hash` and `value.eq` lower to ordinary checked Vive procedures before the interpreter or native emitter runs. [The library](../../std/structural_keys.vive) supplies the hash pipeline for references and the borrowed owner traversals.
+`value.hash` and `value.eq` lower to ordinary checked Vive procedures before the interpreter or native emitter runs. [The library](../../std/structural_keys.vive) supplies the three borrowed owner traversals. Each requested operation and concrete type produces one worker.
 The compiler derives record and integer workers. It compares two integer values directly. For references to words, the worker reads both words and uses the same comparison as the library, without loading a template. Allocation, layout and destruction use the C adapter.
 
 `value.cmp out left right` compares structural keys and writes 0, 1 or 2 for less, equal or greater. Words use unsigned order. Owners compare lexicographically and a proper prefix sorts first. Records compare fields in declaration order until the first difference. Both keys remain live. A word result may alias an input, and comparing an input with itself yields 1. The checker applies the same `K:key` restriction as hashing and equality. Concrete word comparison is non-faulting, so it can run while an unrelated resource is live. The checker conservatively applies fault custody to comparison of distinct owner, record or generic slots.
@@ -18,6 +18,9 @@ The `renderedExport` proof covers the caller, the specialized `same` and its gen
 
 The compiler hashes an integer value directly. A negative input contributes
 one sign-extended 64-bit word to the seeded fold before the finalizer runs.
+For a reference, the generated worker starts from the same seed, calls the
+fold for the referenced type and applies the same finalizer. An owner fold
+includes the length and each element. A record fold visits each field in order.
 For a generic call with an `i32` key, run
 `./vive coverage core/bench/derived-keys/keys.vive signed_digest`.
 Both `signed_digest` and `word_alias` have a `renderedExport` proof.

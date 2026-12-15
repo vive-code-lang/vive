@@ -14,17 +14,14 @@ local instance : BEq Keys.Kind := instBEqOfDecidableEq
 inductive Command where
   | op (primitive : Op)
   | key (kind : Keys.Kind) (ty : Ty) (args : List Nat)
-  | helper (name : String) (args : List Nat)
 
 def Command.operation (k : Recipe) : Command → Op
   | .op primitive => primitive
   | .key kind ty args => .call (k.name kind ty) [] args []
-  | .helper n args => .call (KeyLower.helperSymbol k.entry n) [] args []
 
 def Command.known (k : Recipe) : Command → Prop
   | .op prim => (prim matches .call ..) = false
   | .key kind ty _ => (kind,ty) ∈ k.requests ∧ (k.library.findProc? (k.name kind ty)).isSome
-  | .helper n _ => (k.library.findProc? (KeyLower.helperSymbol k.entry n)).isSome
 
 instance : Decidable (Command.known k c) := by cases c <;> unfold Command.known <;> infer_instance
 
@@ -60,9 +57,14 @@ def record (kind : Keys.Kind) (r : Record) (ts : List Ty) : Steps :=
       .next (member left 0 index) (.next (member right 1 index)
         (.branch (.key kind f.ty [left,right,2]) (finish (.branch (same 2) rest stop)) (finish stop)))) stop)
 
+def finish : List Op :=
+  let shift := fun n => [Op.bin .shr 2 (.reg 1) (.lit n),Op.bin .xor 1 (.reg 1) (.reg 2)]
+  let mul := fun n => [Op.bin .mul 1 (.reg 1) (.lit n)]
+  shift 30 ++ mul 13787848793156543929 ++ shift 27 ++ mul 10723151780598845931 ++ shift 31
+
 def pipeline (t : Ty) : Steps :=
-  .next (.helper "hash_seed" [1])
-    (.next (.key .foldRef t [0,1]) (.next (.helper "hash_finish" [1]) stop))
+  .next (.op (.set 1 (.lit 14695981039346656037)))
+    (.next (.key .foldRef t [0,1]) (finish.foldr (fun op => .next (.op op)) stop))
 
 private def borrow (target source : Nat) := Command.op (.borrow target source ⟨false,[]⟩)
 
@@ -77,11 +79,8 @@ private def wordRelation (comparing : Bool) : Steps :=
 
 /-- An integer contributes one word before the finalizer. -/
 def integerHash (r : IntRep) (word : Bool) : List Op :=
-  let shift := fun n => [Op.bin .shr 2 (.reg 1) (.lit n),Op.bin .xor 1 (.reg 1) (.reg 2)]
-  let mul := fun n => [Op.bin .mul 1 (.reg 1) (.lit n)]
   let (load,i) := if word then ([],0) else ([Op.scalar 2 (.integer ⟨.bits,r,.word⟩ (.reg 0) (.lit 0))],2)
-  load ++ [.bin .xor 1 (.lit 14695981039346656037) (.reg i)] ++
-    mul 1099511628211 ++ shift 30 ++ mul 13787848793156543929 ++ shift 27 ++ mul 10723151780598845931 ++ shift 31
+  load ++ [.bin .xor 1 (.lit 14695981039346656037) (.reg i),.bin .mul 1 (.reg 1) (.lit 1099511628211)] ++ finish
 
 /-- Typed predicates on owned or projected scalar operands. -/
 def integerRelation (r : IntRep) (borrowed comparing : Bool) : List Op :=
@@ -221,7 +220,6 @@ private theorem Command.whole {cmd : Command} (ok : cmd.known k)
     (call : cmd.operation k = .call name ts args ws) : ts = [] ∧ ws = [] := by
   cases cmd <;> cases call
   · cases ok
-  · exact ⟨rfl,rfl⟩
   · exact ⟨rfl,rfl⟩
 
 private theorem Matches.whole (h : Matches p k q script pc)

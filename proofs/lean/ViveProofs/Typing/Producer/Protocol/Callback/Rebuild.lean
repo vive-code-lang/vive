@@ -17,34 +17,22 @@ variable {claim : Claim}
 
 private theorem blocks : claim.Holds (Keys.fromBlocks name src xs ys outs parts_) := ordinary rfl rfl rfl rfl
 
-private theorem derived (lib : claim.Inputs source.procs) (made : Derived source rs name rename req q) : claim.Holds q := by
+private theorem derived (lib : claim.Inputs source.procs) (made : Derived source rs name req q) : claim.Holds q := by
   cases made with
-  | owned | integer | record => exact blocks
-  | @template d kind ty h =>
+  | owned | integer | record | pipeline => exact blocks
+  | template _ _ h =>
     have ok := lib _ (List.mem_of_find?_eq_some h)
-    refine move ok id (fun a=>⟨a.1,?_,a.2.2⟩)
-    intro ext
-    obtain ⟨args,locals⟩ := a.2.1 ext
-    refine ⟨?_,locals⟩
-    simp only [Diagnostics.KeySources.worker]
-    split
-    · cases xs : d.args with
-      | nil => simp [Clear]
-      | cons s rest =>
-        rw [xs] at args
-        exact List.forall_mem_cons.mpr (List.forall_mem_cons.mp args)
-    exact args
+    exact ok
 
-private theorem helpers (made : Keys.generate rs needs_ gen aux = .ok out) : claim.Inputs out := by
+private theorem keys (made : Keys.generate rs needs_ gen = .ok out) : claim.Inputs out := by
   have built := generated made
   have lib : claim.Inputs captured.procs := by
     intro d mem
     obtain ⟨_,parse_,origin,hit,rfl⟩ := recipeOrigin mem
     exact mapped (file (claim:=claim) parse_ origin hit) _ _ (fun _ => rfl) (fun _ => rfl)
   intro p mem
-  rcases built.member mem with ⟨_,_,h⟩ | ⟨d,member,rfl⟩
-  · exact derived lib h
-  exact lib d member
+  obtain ⟨_,_,h⟩ := built.member mem
+  exact derived lib h
 
 private theorem clones {p : CheckedProc} (ok : claim.Holds p.decl) (bindings : List (String × Ty)) :
     claim.Holds {p.decl with
@@ -103,15 +91,15 @@ theorem built (src : claim.Issued p) (h : ConcreteImage.build p key all needs_ =
     claim.Inputs image.program.procs := by
   obtain ⟨workers,each,h⟩ := bind_ok h
   obtain ⟨generated_,emit,h⟩ := bind_ok h
-  have lib := helpers (claim:=claim) emit
+  have lib := keys (claim:=claim) emit
   cases h
   intro d mem
-  rcases List.mem_append.mp mem with worker|helper_
+  rcases List.mem_append.mp mem with worker|key_
   · obtain ⟨_,picked,rfl⟩ := List.mem_map.mp worker
     obtain ⟨⟨_,_⟩,_,made⟩ := mapM_produced each picked
     have lemma_ := cloned src made
     split <;> exact lemma_
-  exact lib _ helper_
+  exact lib _ key_
 
 end Claim
 

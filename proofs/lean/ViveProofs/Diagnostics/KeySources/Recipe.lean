@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Keys.Generation
 
-/-! The three structural traversal forms and the exact worker and helper transformations. -/
+/-! The structural traversal forms and the exact worker transformations. -/
 namespace ViveProofs.Diagnostics.KeySources
 open Vive.Core
 
@@ -11,59 +11,40 @@ abbrev Request := Kind × Ty
 
 abbrev Naming := Kind → Ty → String
 
-def spelling (k : Kind) (ty : Ty) :=
-  if k == .hashRef then "structural_hash_pipeline" else k.name ++ "_" ++ ty.spelling
+def spelling (k : Kind) (ty : Ty) := k.name ++ "_" ++ ty.spelling
 
-def target (name : Naming) (helper : String → String) (k : Kind) (ty : Ty) (callee : String) :=
-  if k == .hashRef && callee == "fold_ref_word" then name .foldRef ty else helper callee
+def worker (symbol : String) (src : Proc) :=
+  {src with name := symbol, isPrivate := false}
 
-/-- The public worker of one selected recipe. Hashing adapts its
-    borrowed parameter and redirects the template's folding call. -/
-def worker (name : Naming) (helpers : String → String) (k : Kind) (ty : Ty) (src : Proc) :=
-  let args := if k == .hashRef then src.args.modify 0 fun arg => {arg with ty := .ref ty} else src.args
-  {src with name := name k ty, isPrivate := false, args, body := src.body.map (renameCall (target name helpers k ty))}
+def supplied (input : LibrarySource) : Program := input.get.toOption.getD {}
 
-/-- A helper retains its signature under the generated symbol. -/
-def helper (names : String → String) (src : Proc) :=
-  {src with name := names src.name, isPrivate := false, body := src.body.map (renameCall names)}
-
-theorem chosen (run : template input which = .ok t) : (supplied input).procs.find? (·.name == which) = some t.val := by
+theorem chosen (run : template input which = .ok t) :
+    (supplied input).procs.find? (·.name == which) = some t := by
   unfold template at run
-  split at run <;> try contradiction
-  rename_i lib read
-  split at run <;> try contradiction
-  cases Except.ok.inj run
+  obtain ⟨lib,read,found⟩ := Result.bind_ok run
+  split at found <;> try contradiction
+  cases Except.ok.inj found
   simp only [supplied,read,Except.toOption,Option.getD_some]
   assumption
 
-theorem renamed {line : Line} (call : line.words = "call" :: callee :: operands) :
-    renameCall symbols line = {line with content := .text ("call" :: symbols callee :: operands)} := by
-  simp [renameCall,call]
-
-theorem unchanged {line : Line} (other : line.words.head? ≠ some "call") : renameCall symbols line = line := by
-  unfold renameCall
-  split
-  · rename_i name rest hit
-    simp [hit] at other
-  · rfl
-
 /-- Each requested worker either realizes one structural traversal
     or uses the exact procedure found by name in the input library. -/
-inductive Derived (library : Program) (records : List Record) (name : Naming) (helpers : String → String) :
+inductive Derived (library : Program) (records : List Record) (name : Naming) :
     Request → Proc → Prop where
   | owned (kind read ty) (borrowed : kind.borrowed? ty = some read) :
-      Derived library records name helpers (kind,ty) (Keys.owned kind read ty name)
+      Derived library records name (kind,ty) (Keys.owned kind read ty name)
+  | pipeline (ty) : Derived library records name (.hashRef,ty) (Keys.pipeline ty name)
   | integer (kind ty) (leaf : integerLeaf ty) :
-      Derived library records name helpers (kind,ty) (integerTraversal kind ty name)
+      Derived library records name (kind,ty) (integerTraversal kind ty name)
   | record (kind sym ts) (found : records.find? (·.name == sym) = some r) :
-      Derived library records name helpers (kind,.named sym ts) (recordTraversal kind r ts name)
+      Derived library records name (kind,.named sym ts) (recordTraversal kind r ts name)
   | template (kind ty) (found : library.procs.find? (·.name == spelling kind ty) = some d) :
-      Derived library records name helpers (kind,ty) (worker name helpers kind ty d)
+      Derived library records name (kind,ty) (worker (name kind ty) d)
 
-theorem Derived.name {r : Request} (d : Derived src rs symbol helpers r proc) :
+theorem Derived.name {r : Request} (d : Derived src rs symbol r proc) :
     proc.name = symbol r.1 r.2 := by
   cases d with
-  | template | owned | integer => rfl
+  | template | owned | integer | pipeline => rfl
   | record _ _ _ hit =>
     have sym := List.find?_some hit
     simp only [beq_iff_eq] at sym

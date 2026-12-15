@@ -66,8 +66,4 @@ private def indexedKeys (entry : String) (requests : List (Keys.Kind × Ty)) : K
 @[csimp] private theorem keyLookup_eq : KeyLookup.shared = indexedKeys :=
   funext fun entry => funext fun requests => Subtype.ext (indexedKeys entry requests).property.symm
 
-def helperSymbol (entry : String) : String → String :=
-  let stem := freshPrefix entry ++ "lib_"
-  fun n => stem ++ n
-
 end Vive.Core.KeyLower

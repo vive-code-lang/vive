@@ -16,11 +16,11 @@ open KeyRequests (Receipt)
     the result of generating the requested structural workers. -/
 theorem build_error (ok : check src = .ok p) (found : p.instancesFrom roots = .ok all) :
     ConcreteImage.build p entry all ks = .error msg ↔
-      Keys.generate p.records ks (keySymbol entry) (helperSymbol entry) = .error msg := by
+      Keys.generate p.records ks (keySymbol entry) = .error msg := by
   obtain ⟨ps,copied⟩ := copies ok found (named:=workerNames entry all) workerNames_instances
     (name:=instanceSymbol entry) (key:=keySymbol entry)
   simp only [ConcreteImage.build,copied,bind,Except.bind]
-  cases Keys.generate p.records ks (keySymbol entry) (helperSymbol entry) <;> simp [pure,Except.pure]
+  cases Keys.generate p.records ks (keySymbol entry) <;> simp [pure,Except.pure]
 
 theorem build (ok : check src = .ok p) (found : p.instancesFrom roots = .ok all)
     (plan : requests p all = .ok keys) (lib : keys = [] ∨ Library.Available) :
@@ -29,7 +29,7 @@ theorem build (ok : check src = .ok p) (found : p.instancesFrom roots = .ok all)
   · have err := (build_error ok found).mp e
     rcases lib with rfl|present
     · cases err
-    obtain ⟨_,success⟩ := Library.supplied present (KeyRequests.receipt plan).known (name:=keySymbol entry) (helpers:=helperSymbol entry)
+    obtain ⟨_,success⟩ := Library.supplied present (KeyRequests.receipt plan).known (name:=keySymbol entry)
     rw [success] at err
     cases err
   exact ⟨_,rfl⟩

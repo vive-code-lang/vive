@@ -21,15 +21,12 @@ inductive Producer (p : Program) (requests : List Request) (img : KeyLower.Concr
       (parent : d ∈ lib.program.procs) (shape : Retains d worker)
   | direct (requested : request ∈ requests) (shape : KeySources.Direct (img.keyName request.1 request.2) worker)
 
-private theorem fromTemplate (t : KeySources.Renamed (Keys.recipe d) q targets) : Retains d q := by
-  refine ⟨⟨t.origin,t.lexical,t.location⟩,?_⟩
+private theorem fromTemplate (t : q = KeySources.worker sym (Keys.recipe d)) : Retains d q := by
+  subst q
+  refine ⟨⟨rfl,rfl,rfl⟩,?_⟩
   intro row member
   obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp member
-  refine ⟨?_,fun fault => ⟨i,row,t.fault hit fault,rfl⟩⟩
-  obtain ⟨src,read,rfl⟩ := t.site hit
-  refine .inr ⟨i,_,read,?_⟩
-  unfold Keys.renameCall
-  split <;> rfl
+  exact ⟨.inr ⟨i,row,hit,rfl⟩,fun _ => ⟨i,row,hit,rfl⟩⟩
 
 private theorem assigned {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
     (made : Clone.InstanceRows g image copies) : Inventory p.procs [] copies := by
@@ -45,7 +42,7 @@ private theorem assigned {o : Admission.Origin} (accepted : o.Produces p concret
   exact (Signatures.issued accepted member).after (copy accepted member done)
 
 
-private theorem requested (ok : Keys.generate records requests name helpers = .ok out) (has : q ∈ out) :
+private theorem requested (ok : Keys.generate records requests name = .ok out) (has : q ∈ out) :
     requests ≠ [] := by
   intro eq
   subst requests
@@ -58,11 +55,11 @@ theorem producer {o : Admission.Origin} (accepted : o.Produces p concrete exclud
     Producer p requests img q := by
   obtain ⟨copies,generated,eq,ins,keys⟩ := Clone.image built
   rw [eq] at mem
-  rcases List.mem_append.mp mem with own|helper
+  rcases List.mem_append.mp mem with own|key
   · exact .copy (assigned accepted ins _ own)
-  rcases KeySources.source keys helper with ⟨req,need,direct⟩|⟨lib,read,d,parent,_,t⟩
+  rcases KeySources.source keys key with ⟨req,need,direct⟩|⟨lib,read,d,parent,_,t⟩
   · exact .direct need direct
-  · exact .template (requested keys helper) read parent (fromTemplate t)
+  · exact .template (requested keys key) read parent (fromTemplate t)
 
 theorem keylessImage {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
     (built : KeyLower.ConcreteImage.build g root inst [] = .ok img) : Inventory p.procs [] img.program.procs := by

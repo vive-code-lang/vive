@@ -16,8 +16,7 @@ private def library (source : String) : Thunk (Result Program) := Thunk.mk fun _
   (fun d => recipes d.program) <$> (keyFiles source >>= Vive.Frontend.fromFiles)
 
 /-- Generate the concrete key closure in its supplied dependency order. -/
-def generate (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String)
-    (helperName : String → String) : Result (List Proc) :=
-  generateFrom (library structuralKeySource) records requests name helperName
+def generate (records : List Record) (requests : List (Kind × Ty)) (name : Kind → Ty → String) : Result (List Proc) :=
+  generateFrom (library structuralKeySource) records requests name
 
 end Vive.Core.Keys

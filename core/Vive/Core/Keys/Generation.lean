@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Keys.Kind
-import Vive.Analysis.ResultOrder
 import Vive.Core.IR.Declarations
 
 /-! Specialize library templates and derive ordinary instructions
@@ -38,44 +37,13 @@ def recipe (d : Proc) : Proc :=
 
 def recipes (p : Program) := {p with procs := p.procs.map recipe}
 
-/-- The recursive helper closure carries its original library membership. -/
-abbrev Template (lib : Program) := {d : Proc // d ∈ lib.procs}
-
 abbrev LibrarySource := Thunk (Result Program)
 
-/-- The library for a membership proof. Loading happens only when
-    a worker or its helpers need a template. -/
-def supplied (input : LibrarySource) : Program := input.get.toOption.getD {}
-
-def template (input : LibrarySource) (which : String) : Result (Template (supplied input)) :=
-  match read : input.get with
-  | .error msg => .error msg
-  | .ok lib =>
-    match hit : lib.procs.find? (·.name == which) with
-    | none => .error s!"missing structural key template '{which}'"
-    | some d => .ok ⟨d,by rw [supplied,read]; exact List.mem_of_find?_eq_some hit⟩
-
-def callees (p : Proc) := p.body.toList.filterMap fun line => match line.words with
-  | "call" :: name :: _ => some name
-  | _ => none
-
-/-- Retarget a library call while retaining its operands and metadata. -/
-def renameCall (target : String → String) (line : Line) :=
-  match line.words with
-  | "call" :: name :: args => {line with content := .text ("call" :: target name :: args)}
-  | _ => line
-
-open scoped Vive.Analysis.ResultOrder in
-/-- Include each template's helpers on first use, visiting its callees
-    before the siblings of the call that discovered it. -/
-def includeHelpers (lib : LibrarySource) (seen : List (Template (supplied lib))) (pending : List String) :
-    Result (List (Template (supplied lib))) := do
-  let name :: rest := pending | return seen
-  if seen.any (·.val.name == name) then includeHelpers lib seen rest
-  else
-    let proc ← template lib name
-    includeHelpers lib (proc :: seen) (callees proc.val ++ rest)
-partial_fixpoint
+/-- The owner templates are loaded on demand. -/
+def template (input : LibrarySource) (which : String) : Result Proc := do
+  let lib ← input.get
+  let some d := lib.procs.find? (·.name == which) | throw s!"missing structural key template '{which}'"
+  return d
 
 def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   let hashing := kind == .hash
@@ -92,6 +60,17 @@ def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   fromBlocks (name kind ty) "" args locals (args.map (·.name))
     [("entry",body ++ [["return","ok"]]), ("refused",[["return","err"]])]
 
+private def finish : List (List String) :=
+  let shift := fun n => [["shr","t","out",n],["xor","out","out","t"]]
+  let mul := fun n => [["mul","out","out",n]]
+  shift "30" ++ mul "13787848793156543929" ++ shift "27" ++ mul "10723151780598845931" ++ shift "31"
+
+def pipeline (ty : Ty) (name : Kind → Ty → String) : Proc :=
+  let args := [slot "key" (.ref ty) true,slot "out" .word true]
+  fromBlocks (name .hashRef ty) "" args [slot "t" .word] ["key","out"]
+    [("entry",[["set","out","14695981039346656037"],call (name .foldRef ty) ["key","out"] "mix"]),
+     ("mix",finish ++ [["return","ok"]])]
+
 /-- Rank counts how many of right ≤ left and right < left hold.
     Folding observes the sign-extended bits. -/
 def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
@@ -103,12 +82,8 @@ def integerTraversal (kind : Kind) (ty : Ty) (name : Kind → Ty → String) : P
   let output := slot "out" .word (!testing)
   let args := operands.map (slot · (if direct then ty else .ref ty) true) ++ if testing then [] else [output]
   let entry := if hashing then
-    let shift := fun n => [["shr","t","out",n],["xor","out","out","t"]]
-    let mul := fun n => [["mul","out","out",n]]
     let (load,x) := if ty == .word then ([],"key") else ([["int.bits","t","key"]],"t")
-    ([slot "t" .word],load ++ [["xor","out","14695981039346656037",x]] ++
-      mul "1099511628211" ++ shift "30" ++ mul "13787848793156543929" ++
-      shift "27" ++ mul "10723151780598845931" ++ shift "31")
+    ([slot "t" .word],load ++ [["xor","out","14695981039346656037",x],["mul","out","out","1099511628211"]] ++ finish)
   else if folding then
     let bits := slot "keyBits" .word
     let (locals,load) := if ty == .word then ([bits],[["dup","keyBits","key"]])
@@ -150,41 +125,20 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
   fromBlocks (name kind ty) r.origin args [] (args.map (·.name))
     [("entry",lines),("done",[["return","ok"]])]
 
-/-- Construct the requested worker and identify its direct library callees. -/
+/-- Each request emits exactly one worker. Only owner traversals need SDK source. -/
 @[inline] def derive (library : LibrarySource) (records : List Record) (kind : Kind) (ty : Ty)
-    (name : Kind → Ty → String) (helperName : String → String) : Result (Proc × List String) := do
-  if let some read := kind.borrowed? ty then return (owned kind read ty name, [])
-  if kind != .hashRef then
-    if integerLeaf ty then return (integerTraversal kind ty name, [])
-    if let .named n ts := ty then
-      let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
-      return (recordTraversal kind r ts name, [])
-  let recipe ← template library (if kind == .hashRef then "structural_hash_pipeline" else kind.name ++ "_" ++ ty.spelling)
-  let source := recipe.val
-  let foldTarget := fun callee => kind == .hashRef && callee == "fold_ref_word"
-  let target := fun callee => if foldTarget callee then name .foldRef ty else helperName callee
-  let body := source.body.map (renameCall target)
-  let args := if kind == .hashRef then source.args.modify 0 fun s => {s with ty := .ref ty} else source.args
-  return ({source with args, body, name := name kind ty, isPrivate := false}, (callees source).filter (!foldTarget ·))
-
-/-- Produce workers in request order, then append each helper once.
-    Discover a worker's dependencies before considering the next request. -/
-def generateWorkers (lib : LibrarySource) (records : List Record) (name : Kind → Ty → String)
-    (helperName : String → String) :
-    List (Kind × Ty) → List Proc → List (Template (supplied lib)) → Result (List Proc)
-  | [], rev, helpers =>
-    let linked := helpers.map fun recipe =>
-      let p := recipe.val
-      {p with body := p.body.map (renameCall helperName), name := helperName p.name, isPrivate := false}
-    .ok (rev.reverseAux linked)
-  | (kind,ty) :: rest, rev, helpers => do
-    let (proc, demands) ← derive lib records kind ty name helperName
-    let helpers ← includeHelpers lib helpers demands
-    generateWorkers lib records name helperName rest (proc :: rev) helpers
+    (name : Kind → Ty → String) : Result Proc := do
+  if let some read := kind.borrowed? ty then return owned kind read ty name
+  if kind == .hashRef then return pipeline ty name
+  if integerLeaf ty then return integerTraversal kind ty name
+  if let .named n ts := ty then
+    let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
+    return recordTraversal kind r ts name
+  let source ← template library (kind.name ++ "_" ++ ty.spelling)
+  return {source with name := name kind ty, isPrivate := false}
 
 def generateFrom (library : LibrarySource) (records : List Record)
-    (requests : List (Kind × Ty)) (name : Kind → Ty → String)
-    (helperName : String → String) : Result (List Proc) :=
-  generateWorkers library records name helperName requests [] []
+    (requests : List (Kind × Ty)) (name : Kind → Ty → String) : Result (List Proc) :=
+  requests.mapM fun (k,t) => derive library records k t name
 
 end Vive.Core.Keys

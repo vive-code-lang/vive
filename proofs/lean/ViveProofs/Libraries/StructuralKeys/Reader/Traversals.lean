@@ -46,13 +46,9 @@ end
 end Fold
 
 def inspectHash [DecidableEq Instr] (p : Checked) (q : CheckedProc) (k : Plan) : Option (PLift (Hashing p q k)) := do
-  let a ← target p q 0
   let f ← target p q 1
-  let b ← target p q 2
-  let body ← body? q (Fold.pipeline a.name f.name b.name) 0
-  let initial ← body? a.proc Fold.seedCode 0
-  let mix ← body? b.proc Fold.mixCode 1
+  let body ← body? q (Fold.pipeline f.name) 1
   let walk ← Fold.inspect p f.proc k
-  return ⟨Fold.hashing a f b initial.down walk.down mix.down body.down⟩
+  return ⟨Fold.hashing f walk.down body.down⟩
 
 end ViveProofs.Libraries.StructuralKeys

@@ -38,37 +38,34 @@ private theorem copied (src : CheckedForms p) (run : KeyLower.clone (.build p na
 private theorem block : Separate (Keys.fromBlocks name src args locals outs parts_) := fun _ => rfl
 
 private theorem template (lib : ∀ d ∈ source.procs, Separate d)
-    (made : Diagnostics.KeySources.Derived source rs name rename req q) : Separate q := by
+    (made : Diagnostics.KeySources.Derived source rs name req q) : Separate q := by
   cases made with
-  | owned | integer | record => exact block
+  | owned | integer | record | pipeline => exact block
   | template _ _ h =>
     have flag := lib _ (List.mem_of_find?_eq_some h)
-    unfold worker
-    split <;> exact flag
+    exact flag
 
-private theorem separate_helpers (h : Keys.generate rs wanted name helpers = .ok out) : ∀ d ∈ out, Separate d := by
+private theorem separate_keys (h : Keys.generate rs wanted name = .ok out) : ∀ d ∈ out, Separate d := by
   have run := generated h
   have inputs : ∀ d ∈ captured.procs, Separate d := by
     intro d m
     obtain ⟨_,parsed,original,hit,rfl⟩ := recipeOrigin m
     exact lexical (d:=original) parsed hit
   intro d mem
-  rcases run.member mem with ⟨_,_,item⟩|⟨d,src,rfl⟩
-  · exact template inputs item
-  · have ok := inputs d src
-    exact ok
+  obtain ⟨_,_,item⟩ := run.member mem
+  exact template inputs item
 
 theorem built (src : CheckedForms p)
     (made : KeyLower.ConcreteImage.build p name all wanted = .ok image) : Declared image.program := by
   obtain ⟨workers,each,rest⟩ := bind_ok made
-  obtain ⟨helpers,produced,rest⟩ := bind_ok rest
+  obtain ⟨keys,produced,rest⟩ := bind_ok rest
   cases rest
   intro d member
-  rcases List.mem_append.mp member with worker|helper
+  rcases List.mem_append.mp member with worker|key
   · obtain ⟨_,selected,rfl⟩ := List.mem_map.mp worker
     obtain ⟨⟨_,_⟩,_,cloned⟩ := mapM_produced each selected
     have ready := copied src cloned
     split <;> exact ready
-  exact separate_helpers produced _ helper
+  exact separate_keys produced _ key
 
 end ViveProofs.Packages.Resolution.Roles
