@@ -283,6 +283,9 @@ def _row_expressions(reads):
     return list(paths.values())
 
 
+_SLOT = re.compile(r"\{(\w+)\}")
+
+
 def row_codes(src):
     """Retain every checked use when a supplied code name also binds a column."""
     shadowed = set()
@@ -299,7 +302,7 @@ def row_codes(src):
         if pos in src.input_patterns or not term:
             continue
         key = term[0].strip("{}")
-        slots = [key] if key.isidentifier() else re.findall(r"\{(\w+)\}", term[0])
+        slots = [key] if key.isidentifier() else _SLOT.findall(term[0])
         if not slots:
             continue
         path, index = src.locate(use[0]), use[1]
@@ -307,30 +310,33 @@ def row_codes(src):
         env = origins[index - 1][4] if origins else {}
         calls = src.invocations.get((path, index))
         raw = env.get(term[0], env.get(key))
+        actual = src.arguments.get((path, index, at + 1)) if rows and at is not None else None
+        written = None
+        if actual:
+            _, (file, line, col) = actual
+            caller = src.files.get(file)
+            written = caller and NAME.match(caller.text, caller.offset(line, col))
         if at is not None and raw and not NAME.fullmatch(raw):
             offset = at - _expanded_column(src, pos, path, index)
             if offset >= 0 and (token := NAME.match(raw, offset)):
                 bound = next((v for _, (_, row) in rows for k, v in row if k == token[0]), None)
-                actual = src.arguments.get((path, index, at + 1))
                 scopes = [src.invocations.get((path, line)) for (line, _), _ in rows]
-                origin = actual[1] if rows and actual and not any(scopes) else None
+                origin = actual[1] if actual and not any(scopes) else None
                 operands[pos].append((term, (path, index), rows, role, value, token, bound, origin))
-                if rows and role != "catalog" and actual:
-                    _, (file, line, col) = actual
-                    caller = src.files.get(file)
-                    written = caller and NAME.match(caller.text, caller.offset(line, col))
-                    if written and written[0] != token[0]:
-                        # A composed name already has its caller's
-                        # scope unless a helper introduces another row.
-                        if not origin:
-                            selected.add(pos)
-                        continue
+                if role != "catalog" and written and written[0] != token[0]:
+                    # A composed name already has its caller's
+                    # scope unless a helper introduces another row.
+                    if not origin:
+                        selected.add(pos)
+                    continue
                 if bound is not None and (calls in scopes or role != "catalog"):
                     selected.add(pos)
                 continue
         reads[pos].append((term, use, rows, role, value))
         if not rows or pos in shadowed:
             continue
+        if written:
+            slots.extend(_SLOT.findall(written[0]))
         names = {name for k in slots for name in (k, "{" + k + "}")}
         supplied = {env[k] for k in names if k in env}
         if not supplied:

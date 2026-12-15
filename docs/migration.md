@@ -494,6 +494,10 @@ The draft can also [assemble a column name](../tests/migration/qualified_fee.viv
 inside a helper. Here the caller supplies `cost` for `fee_{field}`.
 Migration keeps the selected `Store::fee_cost[0]` (2).
 Expanding `cost` again in the outer row would select `fee_Store` (3).
+An [omitted input](../tests/migration/qualified_default.vive491) can
+assemble the catalog in its default. Here `Price_{shop}` selects
+`Price_First` (3) before the row binds `Last`. The second call
+supplies `Price_Last` (4) explicitly. The result stays 34.
 A [caller](../tests/migration/qualified_length.vive491) can also
 request only the count. The [imported helper](../tests/migration/qualified_rates.vive491)
 selects `Shop::*.len` (2). Following the earlier `item` would give 1.

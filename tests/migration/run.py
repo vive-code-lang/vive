@@ -55,6 +55,7 @@ OUTCOMES = {
     "forward_price": 505,
     "qualified_price": 445,
     "qualified_column": 114,
+    "qualified_default": 34,
     "qualified_fee": 2,
     "qualified_length": 2,
     "operand_prices": 1306314249902546,
