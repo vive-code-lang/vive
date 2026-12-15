@@ -15,40 +15,48 @@ theorem current {i : String.Pos} (h : Text.Suffix s i.byteIdx (c :: cs)) :
     s.atEnd i = false ∧ s.get i = c := by
   exact ⟨by simpa [String.atEnd] using h.inside,h.char⟩
 
+private theorem below {a n : Nat} (val : hexCode ds a = some n) (valid : n.isValidChar) : a < 0x110000 := by
+  induction ds generalizing a with
+  | nil => cases Option.some.inj val; unfold Nat.isValidChar at valid; omega
+  | cons _ _ ih =>
+    obtain ⟨d,_,more⟩ := Option.bind_eq_some.mp val
+    have := ih more
+    omega
+
 private theorem read_digits {i start : String.Pos} (advanced : start.byteIdx < i.byteIdx)
     (h : Text.Suffix s i.byteIdx (ds ++ '}' :: rest))
-    (live : ds ≠ [] ∨ (acc : Option Nat).isSome)
-    (val : hexCode ds (acc.getD 0) = some n) (valid : n.isValidChar) :
+    (val : hexCode ds acc = some n) (valid : n.isValidChar) :
     ∃ stop, unicode.digits s start i advanced acc = .ok (Char.ofNat n,stop) ∧
       Text.Suffix s stop.val.byteIdx rest := by
   induction ds generalizing i acc with
   | nil =>
-    cases acc with
-    | none => simp at live
-    | some a =>
-      cases Option.some.inj val
-      change a.isValidChar at valid
-      rw [unicode.digits.eq_1]
-      simp [current h,valid,pure,Except.pure]
-      exact h.next_tail
+    cases Option.some.inj val
+    rw [unicode.digits.eq_1]
+    simp [current h,valid,pure,Except.pure]
+    exact h.next_tail
   | cons c ds ih =>
     obtain ⟨d,digit,more⟩ := Option.bind_eq_some.mp val
     have next : start.byteIdx < (s.next i).byteIdx := Nat.lt_trans advanced (s.lt_next i)
     have keep : c ≠ '}' := by rintro rfl; contradiction
     rw [unicode.digits.eq_1]
-    simpa [current h,keep,digit] using ih next h.next_tail (acc := some (acc.getD 0 * 16 + d)) (.inr rfl) more
+    simpa [current h,keep,digit,Nat.min_eq_left (Nat.le_of_lt (below more valid))] using ih next h.next_tail more
 
 theorem read_unicode {i : String.Pos} (h : Text.Suffix s i.byteIdx ('{' :: (ds ++ '}' :: rest)))
     (live : ds ≠ []) (value : hexCode ds 0 = some n) (valid : n.isValidChar) :
     ∃ stop, unicode s i = .ok (Char.ofNat n, stop) ∧ Text.Suffix s stop.val.byteIdx rest := by
-  rw [unicode,if_pos (beq_iff_eq.mpr (current h).2)]
-  exact read_digits (s.lt_next i) h.next_tail (.inl live) value valid
+  cases ds with
+  | nil => contradiction
+  | cons c ds =>
+    obtain ⟨_,digit,_⟩ := Option.bind_eq_some.mp value
+    have keep : c ≠ '}' := by rintro rfl; contradiction
+    rw [unicode,if_pos (beq_iff_eq.mpr (current h).2),if_neg (by simpa [(current h.next_tail).2])]
+    exact read_digits (s.lt_next i) h.next_tail value valid
 
 private theorem of_digits {i start : String.Pos} {stop : { t : String.Pos // start.byteIdx < t.byteIdx }}
     {advanced : start.byteIdx < i.byteIdx} (h : Text.Suffix s i.byteIdx cs)
     (hit : unicode.digits s start i advanced acc = .ok (scalar, stop)) :
-    ∃ ds rest n, cs = ds ++ '}' :: rest ∧ (ds ≠ [] ∨ acc.isSome) ∧
-      hexCode ds (acc.getD 0) = some n ∧ n.isValidChar ∧ scalar = Char.ofNat n ∧
+    ∃ ds rest n, cs = ds ++ '}' :: rest ∧
+      hexCode ds acc = some n ∧ n.isValidChar ∧ scalar = Char.ofNat n ∧
       Text.Suffix s stop.val.byteIdx rest := by
   induction cs generalizing i acc with
   | nil => rw [unicode.digits.eq_1] at hit; simp [exhausted h] at hit
@@ -56,20 +64,19 @@ private theorem of_digits {i start : String.Pos} {stop : { t : String.Pos // sta
     rw [unicode.digits.eq_1] at hit
     by_cases close : c = '}'
     · subst c
-      cases acc with
-      | none => simp [current h] at hit
-      | some n =>
-        simp [current h,pure,Except.pure] at hit
-        split at hit <;> try contradiction
-        rename_i valid
-        cases Except.ok.inj hit
-        exact ⟨[],cs,n,rfl,.inr rfl,rfl,valid,rfl,h.next_tail⟩
+      simp [current h,pure,Except.pure] at hit
+      split at hit <;> try contradiction
+      rename_i valid
+      cases Except.ok.inj hit
+      exact ⟨[],cs,acc,rfl,rfl,valid,rfl,h.next_tail⟩
     · cases digit : hex c with
       | none => simp [current h,close,digit] at hit
       | some d =>
         simp [current h,close,digit] at hit
-        obtain ⟨ds,rest,n,rfl,_,more,tail⟩ := ih h.next_tail hit
-        exact ⟨c :: ds,rest,n,rfl,.inl (by simp),by rw [hexCode,digit]; exact more,tail⟩
+        obtain ⟨ds,rest,n,rfl,more,valid,tail⟩ := ih h.next_tail hit
+        have fit : acc * 16 + d ≤ 0x110000 := by have := below more valid; omega
+        rw [Nat.min_eq_left fit] at more
+        exact ⟨c :: ds,rest,n,rfl,by rw [hexCode,digit]; exact more,valid,tail⟩
 
 theorem of_unicode {i : String.Pos} {stop : { t : String.Pos // i.byteIdx < t.byteIdx }} (h : Text.Suffix s i.byteIdx cs)
     (hit : unicode s i = .ok (scalar, stop)) :
@@ -85,7 +92,12 @@ theorem of_unicode {i : String.Pos} {stop : { t : String.Pos // i.byteIdx < t.by
     split at hit <;> try contradiction
     rename_i mark
     have eq : c = '{' := (current h).2.symm.trans (beq_iff_eq.mp mark)
-    obtain ⟨ds,rest,n,rfl,live,tail⟩ := of_digits h.next_tail hit
-    exact ⟨ds,rest,n,by rw [eq],live.resolve_right (by decide),tail⟩
+    split at hit <;> try contradiction
+    rename_i nonempty
+    obtain ⟨ds,rest,n,rfl,tail⟩ := of_digits h.next_tail hit
+    have live : ds ≠ [] := by
+      rintro rfl
+      exact nonempty (beq_iff_eq.mpr (current h.next_tail).2)
+    exact ⟨ds,rest,n,by rw [eq],live,tail⟩
 
 end ViveProofs.Grammar.ByteLiterals

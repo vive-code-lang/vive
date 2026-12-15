@@ -15,31 +15,32 @@ def shortEscape : Char → Option UInt8
   | _ => none
 
 @[inline] def pushScalar (emit : α → UInt8 → α) (acc : α) (c : Char) : α :=
-  if c.toNat < 128 then emit acc c.toNat.toUInt8
-  else (String.utf8EncodeChar c).foldl emit acc
+  if c.val ≤ 127 then emit acc c.val.toUInt8 else wide
+where
+  @[specialize] wide := inline List.foldl emit acc (inline String.utf8EncodeChar c)
 
-/-- Read the braced hexadecimal scalar after a text escape. -/
+/-- A prefix above U+10FFFF cannot become a valid scalar. Keep one
+    out-of-range value and still read through the closing brace. -/
 def unicode (token : String) (start : String.Pos) :
     Result (Char × {stop : String.Pos // start.byteIdx < stop.byteIdx}) :=
-  if token.get start == '{' then digits (token.next start) (token.lt_next start) none
+  if token.get start == '{' then
+    if token.get (token.next start) == '}' then throw "expected a hex digit in Unicode escape"
+    else digits (token.next start) (token.lt_next start) 0
   else throw "expected { after \\u"
 where
-  digits (i : String.Pos) (advanced : start.byteIdx < i.byteIdx) (value : Option Nat) :
+  digits (i : String.Pos) (advanced : start.byteIdx < i.byteIdx) (value : Nat) :
       Result (Char × {stop : String.Pos // start.byteIdx < stop.byteIdx}) :=
     if h : token.atEnd i then throw "unterminated Unicode escape" else
     let c := token.get' i h
     let next := token.next' i h
     have moved : start.byteIdx < next.byteIdx := Nat.lt_trans advanced (token.lt_next i)
     if c == '}' then
-      match value with
-      | none => throw "expected a hex digit in Unicode escape"
-      | some n =>
-        if n.isValidChar then pure (Char.ofNat n,⟨next,moved⟩)
-        else throw "invalid Unicode scalar"
+      if value.isValidChar then pure (Char.ofNat value,⟨next,moved⟩)
+      else throw "invalid Unicode scalar"
     else
       match hex c with
       | none => throw "expected a hex digit or } in Unicode escape"
-      | some d => digits next moved (some (value.getD 0 * 16 + d))
+      | some d => digits next moved (min (value * 16 + d) 0x110000)
   termination_by token.utf8ByteSize - i.byteIdx
   decreasing_by
     exact Nat.sub_lt_sub_left (by simpa [String.atEnd] using h) (token.lt_next i)

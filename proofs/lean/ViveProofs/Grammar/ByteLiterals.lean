@@ -33,8 +33,7 @@ private theorem emit_scalar {emit : α → UInt8 → α} (acc : α) (c : Char) :
   unfold pushScalar
   split
   · rename_i small
-    have narrow : c.val ≤ 127 := by change c.toNat ≤ 127; omega
-    rw [String.utf8EncodeChar, if_pos narrow]
+    rw [String.utf8EncodeChar, if_pos small]
     rfl
   · rfl
 

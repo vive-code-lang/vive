@@ -1,4 +1,4 @@
-"""Check physical word operands and Surface code values at their width limits."""
+"""Check hexadecimal word operands, code values and Unicode scalars."""
 
 import json
 from pathlib import Path
@@ -22,6 +22,18 @@ with TemporaryDirectory() as directory:
         path.write_text(SOURCE.replace("CONSTANT", literal))
         run = subprocess.run([VIVE, "check", path], text=True, capture_output=True)
         assert run.returncode == 1 and why in run.stderr and literal in run.stderr, run.stderr
+
+    scalar = r"""pub fn bits():word
+  static marker := "\u{HEX}"
+  guard marker == b"\xf3\x98\x80\x80"
+  return marker.len
+"""
+    path.write_text(scalar.replace("HEX", "0" * 64 + "d8000"))
+    assert json.loads(subprocess.check_output([VIVE, "run", path, "bits"])) == {"status": "ok", "result": 4}
+    for digits in ("d800", "110000", "1" + "0" * 64 + "41"):
+        path.write_text(scalar.replace("HEX", digits))
+        run = subprocess.run([VIVE, "check", path], text=True, capture_output=True)
+        assert run.returncode == 1 and "invalid Unicode scalar" in run.stderr, run.stderr
 
     catalog = """codes Edge = Last=0xFFFF_FFFF_FFFF_FFFF
 codes Labels columns byte:u8=0x7F

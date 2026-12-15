@@ -194,6 +194,12 @@ implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaborat
 show that name, window and ordinal lookup agree with rebuilding the
 declaration from the current frame.
 
+The [Unicode escape proof](../../proofs/lean/ViveProofs/Grammar/ByteLiterals/Unicode.lean)
+checks the full hexadecimal value inside `\u{…}`. For instance, `"\u{d8000}"`
+encodes U+D8000, even though U+D800 alone is a surrogate. Leading zeros
+leave the value unchanged. Once a prefix exceeds U+10FFFF, the reader
+can finish checking the spelling without building a larger integer.
+
 The [literal index](../Vive/Core/ByteLiterals.lean) serves two scopes.
 Within a procedure, `Locals.bind_eq` proves that equal decoded bytes
 reuse the first unlinked descriptor, including its source location.
