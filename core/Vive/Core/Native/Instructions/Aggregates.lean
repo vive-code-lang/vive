@@ -8,9 +8,9 @@ import Vive.Core.Native.Target
 namespace Vive.Core.Native
 open Vive.C (Statement go)
 
-/-- GCC can copy a wrapped cursor twice per visit. Exposing the nested
-    product fields lets it keep them in registers. Follow one product
-    chain, leaving branches, unions and foreign objects intact. -/
+/-- Expose fields along a single chain of products so the C compiler
+    can keep a wrapped cursor in registers between visits. Leave
+    branches, unions and foreign objects intact. -/
 private partial def Emitter.wrappedMove? (e : Emitter) (ty : Ty) (dst src : String)
     (outer := true) : Option String := do
   let .named name args := ty | none
@@ -44,9 +44,7 @@ private def Emitter.productTransfers (e : Emitter) (edges : Edges) (base : Nat)
     let whole := e.layout.transfer t dst src
     if wrapper && !zero && !whole.isEmpty then
       if let some parts := e.wrappedMove? t dst src then
-        -- Clang optimizes the whole assignment better on the same loops.
-        return .target (Target.speed ++ " && defined(__GNUC__) && !defined(__clang__)")
-          (edges.success parts) (edges.success whole)
+        return .target Target.speed (edges.success parts) (edges.success whole)
     rows := whole :: rows
   return edges.success (String.intercalate " " rows.reverse)
 
