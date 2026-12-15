@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 
 from . import assignments, columns, forwarding, substitutions, templates
-from .edits import all_spellings, fresh
+from .edits import all_spellings, fresh, indent
 from .fields import bind_fields, lexical_rows
 from .names import fresh_alias, private_workers, quote_place, receiver_roles, storage_parts
 from .products import TYPED, type_rows
@@ -1169,7 +1169,7 @@ def _caller_columns(files, owner, words, rows):
                         provider.replace(*span, "{" + key + "}")
                     if key != name and not name.startswith("{") and name not in f.bound:
                         for t, word in _template_terms(body, owner, rows):
-                            if word == name:
+                            if word == name and t.start not in provider.input_patterns:
                                 provider.replace(t.start, t.end, key)
                     fallback = "`" + name + "`" if name in f.bound else name
                     value = f.member(key, fallback, {use: value})
@@ -1462,6 +1462,163 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
     return (key, sites, env) if env.get(key, key) == target else (None, (), env)
 
 
+def _stage_columns(src, line, aliases):
+    """Bind fresh labels on an open selector and restore its written labels inside."""
+    head, last, names = src.static_scopes[f"{src.path}:{line}"]
+    row = src.rows[line]
+    binding = list(_name_tokens(src, row))[2:2 + len(names)]
+    body = src.tokens[src.index_at(row[-1].end)]
+    first = src.offset(body.line)
+
+    def scoped(render):
+        chunks, fields, values = [], [], []
+        start = head.start
+        for t, key in binding:
+            if key in aliases:
+                chunks.extend((render(start, t.start), aliases[key]))
+                start = t.start + len(key)
+                fields.append(render(t.start, start))
+                values.append(aliases[key])
+        chunks.extend((render(start, first), " " * (body.column - 1),
+                       f"static expand {' '.join(fields)} in [{' '.join(values)}]\n",
+                       indent(render(first, last.end), "  ")))
+        return "".join(chunks)
+
+    src.replace(head.start, last.end, scoped, order=-3)
+
+
+def _nested_types(files, loops, bindings):
+    """Give a shadowed type its own input from the row that selected it."""
+    @cache
+    def readings(src):
+        return {(src.offset(*at), tuple(site), row_path(steps)): pair
+                for at, (site, (steps, (_, pair))) in src.trace("inner_operand")}
+
+    @cache
+    def labels(src, site, line, path):
+        _, _, keys = src.static_scopes[f"{src.path}:{line}"]
+        env = bindings(src, site)
+        names, inputs, written = set(), set(), {}
+        for t, key in list(_name_tokens(src, src.rows[line]))[2:2 + len(keys)]:
+            arg = expand_name(key, env)[1]
+            spellings = {arg.strip("{}"), key.strip("{}")}
+            names.update(spellings)
+            if key.startswith("{") or key in env or "{" + key + "}" in env:
+                inputs.update(spellings)
+            _, actual = readings(src).get((t.start, site, path), (None, arg))
+            written[key] = actual, spellings
+        return names, inputs, written
+
+    @cache
+    def cells(src, line):
+        if entry := loops.get((src.path, line)):
+            _, form, _ = entry
+            return {(i, key): src.tokens[a].start for i, row in enumerate(form["cells"])
+                    for key, (a, _) in zip(form["fields"], row)}
+        # A selected keyword can introduce a flat list of type names.
+        _, _, keys = src.static_scopes[f"{src.path}:{line}"]
+        row = src.rows[line]
+        first = next((i for i, t in enumerate(row) if t.text == "["), len(row))
+        return {(i // len(keys), keys[i % len(keys)]): t.start
+                for i, (t, _) in enumerate(_name_tokens(src, row[first + 1:]))}
+
+    def source(src, pos, site, name, steps):
+        _, arg = _name_input(src, pos, bindings(src, site))
+        focus = src, pos, site
+        seen, overlaps, inputs = set(), set(), set()
+        roots, role = {name}, None
+        path = row_path(steps)
+        for (at, col), (index, fields) in steps:
+            reader, offset, use = focus
+            take, _ = readings(reader).get((offset, use, path), (arg, None))
+            path = path[:-1]
+            file, line, _ = src.authored(site[0], at, col)
+            home = files.get(file)
+            if not home or f"{file}:{line}" not in home.static_scopes:
+                continue
+            origin = site[0], at
+            names, supplied, written = labels(home, origin, line, path)
+            overlaps.update(seen & names)
+            seen.update(names)
+            inputs.update(supplied)
+            # An unchanged operand retains its earlier owner. An
+            # explicit read uses the checked label at this header.
+            if not take or role:
+                continue
+            fields = dict(fields)
+            if take not in fields:
+                take = take[1:-1] if take.startswith("{") else "{" + take + "}"
+            if _element_name(fields.get(take, "")) != name:
+                continue
+            key = next((k for k, (v, _) in written.items() if v == take), take)
+            if key not in written:
+                # One generated label may have no separate token read.
+                remaining = written.keys() - fields.keys()
+                if len(remaining) != 1:
+                    continue
+                key = remaining.pop()
+            roots = written[key][1]
+            # A selector's cell can itself read an earlier column.
+            cell = cells(home, line).get((index, key))
+            earlier, value = readings(home).get((cell, origin, path), (None, None))
+            if earlier and earlier != name and value == name:
+                focus = home, cell, origin
+            else:
+                role = home, line, key
+        return role, roots & overlaps & inputs
+
+    staged = defaultdict(dict)
+    used = set()
+
+    @cache
+    def project(home, line, key):
+        if not used:
+            used.update(all_spellings(files.values()))
+        head, last, _ = home.static_scopes[f"{home.path}:{line}"]
+        stem = key.strip("{}")
+        alias = fresh(used, (stem if stem.isidentifier() else "selected") + "_type")
+        column = columns.input_values(home, head, key)
+        if column and column[1]:
+            alias = columns.add(home, column[0], alias, column[1])
+        else:
+            staged[home, line][key] = alias
+        home.type_projections[alias] = line, last.line
+        return alias
+
+    for src in files.values():
+        if not src.template_lines or not src.type_rows:
+            continue
+        nested = {pos for (pos, _, _), paths in src.type_rows.items() if any(len(p) > 1 for p in paths)}
+        reads, conflicts = defaultdict(list), set()
+        for pos, (site, name) in sorted(src.type_reads):
+            if pos not in nested or not name.isidentifier() or src.position(pos)[0] not in src.template_lines:
+                continue
+            term = NAME.match(src.text, pos)
+            if not term or not term[0].strip("{}").isidentifier() or term.span() in src.bound_names:
+                continue
+            for steps in src.type_rows.get((pos, site, name), [()]):
+                role, conflict = source(src, pos, site, name, steps)
+                if conflict:
+                    conflicts.add(term.span())
+                reads[term.span()].append((site, steps, role, name))
+        for span in sorted(conflicts):
+            calls = []
+            for site, steps, role, name in reads[span]:
+                if role:
+                    value = project(*role)
+                else:
+                    # The type read names the element of a supplied array.
+                    literal = name if name in src.bindings["builtinTypes"] else f"`{name}`"
+                    _, raw = _name_input(src, span[0], bindings(src, site))
+                    suffix = raw[len(name):] if raw and _element_name(raw) == name else ""
+                    value = literal + suffix
+                calls.append((src, site, steps, value))
+            src.input_patterns.add(span[0])
+            src.bound_names[span] = [("selected_column", calls)]
+    for (src, line), aliases in staged.items():
+        _stage_columns(src, line, aliases)
+
+
 def _row_selections(files, scopes, rows):
     """Recover the source cells of selected catalogs and types independently."""
     tables = {(src, pos, site, name)
@@ -1605,6 +1762,7 @@ def _row_selections(files, scopes, rows):
             reads[src, pos].add(name)
     for (src, _), names in reads.items():
         src.bindings["used"].extend(sorted(names.intersection(src.bindings["syntax"])))
+    _nested_types(files, loops, bindings)
     return columns.Catalogs(files, reads)
 
 

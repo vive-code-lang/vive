@@ -287,14 +287,43 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
     if not requests:
         return {}
 
+    stages = defaultdict(lambda: (defaultdict(dict), {}))
+
     def select(provider, pos, base, instances, branch=None):
         row = provider.position(pos)[0]
         kind = base.rsplit("_", 1)[-1]
         parameter = base == "parameter_type"
-        caller_input = base in ("frame_storage", "selected_interface", "selected_worker", "selected_group", "receiver") or (
+        caller_input = base in ("frame_storage", "selected_interface", "selected_worker", "selected_group",
+                                "receiver", "selected_column") or (
             parameter and f"{provider.path}:{row}" not in provider.parameter_scopes)
+        if base == "selected_column":
+            wants = set.union(*instances.values())
+            local = wants & {name for name, (a, b) in provider.type_projections.items() if a < row <= b}
+            if local:
+                if len(wants) == 1:
+                    return wants.pop()
+                # A local column is unavailable in an outer caller. Pass
+                # only its alternative across that boundary and select the
+                # operand at this call, together with the other local inputs.
+                external = "_"
+                if local != wants:
+                    outer = {u: values - local or {"_"} for u, values in instances.items()}
+                    external = select(provider, pos, base, outer, branch)
+                    if not external:
+                        return
+                shapes, active = stages[provider, row]
+                slot = len(active)
+                active[slot] = "_"
+                for use, values in instances.items():
+                    bindings = {v if v in local else external for v in values}
+                    if len(bindings) != 1:
+                        provider.review(pos, "choose which column supplies this type")
+                        return
+                    shapes[use][slot] = bindings.pop()
+                return lambda: active.get(slot, "_")
         specialized = caller_input or parameter or base in (
-            "operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame", "selected_template", "receiver_mode", "worker_mode", "worker")
+            "operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame", "selected_template",
+            "receiver_mode", "worker_mode", "column_mode", "worker")
         if all(u.site == (provider.path, row) for u in instances):
             if ty := columns.argument_type(provider, instances, kind):
                 return ty
@@ -319,7 +348,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         # The template input can itself be a column that replaced
         # this operand. Bind its value outside that row instead.
         # An unrelated numeric input can match all observed arities.
-        reuse = base not in ("selected_operand", "selected_expression", "type_arity", "frame_arity", "receiver_mode", "worker_mode",
+        reuse = base not in ("selected_operand", "selected_expression", "type_arity", "frame_arity", "receiver_mode", "worker_mode", "column_mode",
                              "selected_interface", "selected_group", "row_list")
         if len(common) == 1 and reuse:
             return common.pop()
@@ -385,8 +414,11 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
             actual[site] = value
         return _template_input(provider, head, base, actual, partial)
 
-    return {role: value for role, request in requests.items()
-            if (value := select(src, *request)) is not None}
+    result = {role: value for role, request in requests.items()
+              if (value := select(src, *request)) is not None}
+    for (provider, line), (shapes, active) in stages.items():
+        worker_variants(provider, line, shapes.items(), kind="column_mode", active=active)
+    return result
 
 
 def static_digits(src, sites):
@@ -1005,18 +1037,19 @@ def _branch_rows(src, line, active, forms, conditions):
     src.replace(start, end, branches, order=-3)
 
 
-def worker_variants(src, line, slots):
+def worker_variants(src, line, slots, *, kind="worker_mode", active=None):
     """Emit static alternatives only when bindings differ across calls or rows."""
     forms, choices = [], defaultdict(set)
     for use, shape in slots:
         if shape not in forms:
             forms.append(shape)
         choices[use].add(str(forms.index(shape)))
-    active = {}
+    if active is None:
+        active = {}
     if len(forms) == 1:
         active.update(forms[0])
     else:
-        request = src.rows[line][0].start, "worker_mode", choices
+        request = src.rows[line][0].start, kind, choices
         mode = instance_arguments(src, {line: request}, unused="0").get(line)
         if not mode:
             return (), active
@@ -1100,6 +1133,8 @@ def _selected_cells(src):
     for span, names in selected.items():
         if line := src.frame_variants.get(span):
             variants[line][span] = names
+        elif callable(names[0]):
+            src.replace(*span, lambda _, read=names[0]: read())
         else:
             src.replace(*span, ", ".join(names))
     for line, groups in variants.items():

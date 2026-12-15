@@ -487,6 +487,14 @@ row supplies `Book` while the helper’s input `{Book}` defaults to
 `Web`. Outside that row, `Book` names the declared catalog and
 the caller passes `Shop` for `{Book}`.
 
+When a [nested selector reuses a type name](../tests/migration/static_type_columns.vive491),
+migration gives the selecting column a fresh label and passes it to the
+helper that reads the type. In `Select`, the caller’s `u16` supplies
+65,535. In `Read`, the inner row takes each type from `kinds`, adding
+255 and 65,535. Check that both calls still give a total of 131,325.
+If one call site needs different columns across expansions, the patch
+uses `static if` to choose the input where each column is in scope.
+
 A [nested static row](../tests/migration/static_type_rows.vive491)
 can forward a default type to a helper. Check the arguments at both
 calls to `Measure`. In `width`, `T` denotes the generic parameter,
