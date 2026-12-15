@@ -2,6 +2,7 @@
 import Vive.Compiler.Optimization.Fusion
 import Vive.Core.Native.ScalarC.Group
 import Vive.Core.Native.ViewC.Group.Discovery
+import Vive.Core.Native.ObjectC.Group.Routing
 
 /-! Reconstruct the branch region represented by a single assignment in
 an emitted C worker. The matching rules verify the resulting expression
@@ -60,18 +61,19 @@ private def proposes (q : CheckedProc) := q.code.any fun ins => (offer q ins).is
 
 private def symbols (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
     (index : Thunk (Worker.Index unit.definitions)) (views : Thunk (C.Views.Program.Index unit.definitions)) :
-    List (String × (Nat → Bool)) :=
-  match scalarGroup p name symbol unit index with
-  | some members => members.map fun x => (x.key.1,written x.worker)
-  | none =>
+    List (String × (Nat → Bool)) := Id.run do
+  if let some members := scalarGroup p name symbol unit index then
+    return members.map fun x => (x.key.1,written x.worker)
+  let some q := p.findProc? name | return []
+  if q.decl.args.all (fun a => (Native.ViewC.object a.ty).isSome) then
     let skip := fun callee => (p.findProc? callee).any (·.decl.nativeLeaf.isSome)
-    match Native.ViewC.Group.members p unit.definitions (name,symbol) skip views.get with
-    | .ok members => members.map fun x => (x.key.1,viewWrites x.worker)
-    | .error _ =>
-      -- Without a complete group only the root can contribute assignments.
-      if p.procs.any (fun q => q.decl.name == name && proposes q) then
-        (index.get.get (·.name) symbol).toList.map fun w => (name,written w)
-      else []
+    if let .ok members := Native.ViewC.Group.members p unit.definitions (name,symbol) skip views.get then
+      return members.map fun x => (x.key.1,viewWrites x.worker)
+  if let .ok members := Native.ObjectC.Group.members p unit (name,symbol) then
+    return members.map fun x =>
+      (x.key.1,fun pc => (x.worker.fetch (C.label pc)).any (· matches .assign ..))
+  if !proposes q then return []
+  return (index.get.get (·.name) symbol).toList.map fun w => (name,written w)
 
 -- The optimizer fills dead program counters with refusal returns.
 -- Recover a total worker when its emitted branches cannot reach any.

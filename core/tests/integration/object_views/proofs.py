@@ -65,10 +65,20 @@ pub fn edge(xs:word[], i:word) -> last value:word
 pub fn selected(xs:word[], i:word) -> item:&word
   guard i < xs.len
   return &xs[i]
+pub fn picked(xs:word[], i want:word) -> value:word
+  guard i < xs.len
+  if xs[i] == want
+    value = 7
+  else
+    value = 15
+  value +%= i
+pub fn called(xs:word[], i want:word) -> result:word
+  m := picked(xs, i, want)?
+  return m +% xs.len
 """)
     for name in ('split_last', 'selected'):
         prove(probe, name, 'renderedWorker')
-    for name in ('repeat', 'mid', 'edge'):
+    for name in ('repeat', 'mid', 'edge', 'called'):
         prove(probe, name, 'renderedWorker', 'renderedExport')
     probe.write_text("""import std.word_byte_window (word_byte_window, word_byte_window_words)
 pub fn count_words(xs:word[], logical at length:word) -> result:word

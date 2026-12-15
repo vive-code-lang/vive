@@ -740,6 +740,12 @@ A checked subrange has its own count, including zero for the null
 descriptor of an empty interval. Returning a subrange to the caller
 requires evidence of its backing allocation and offset.
 
+In [`picked`](../tests/integration/object_views/proofs.py), a comparison
+with `xs[i]` chooses 7 or 15. C uses a bit mask to select the value.
+The parser consumes the unlabelled assignments after the jump. The
+proof checks the comparison, mask, destination and jump. A caller of
+`picked` can get the same worker and wrapper proofs.
+
 Run `./vive coverage core/std/word_byte_window.vive word_byte_window_words`
 to see how the protected-input reader checks a returned interval. It
 follows the window's two declared word fields, the choice of leading

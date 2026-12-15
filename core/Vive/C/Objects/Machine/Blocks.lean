@@ -21,24 +21,27 @@ inductive Block where
   | equal (dst left right : Place) (target : String)
   deriving DecidableEq, Repr
 
-/-- Loan cleanup may lose its label and leave jumps after a transfer or return. -/
-private def unreachableJumps (rest : Tokens) := (Scalar.TokenReader.many Scalar.Parser.jump rest).2.isEmpty
-
-private def parsePlain : Tokens → Option Block
-  | [.name "return",.name "true",.symbol ";",.name "return",.name "false",.symbol ";"] => some (.ret true)
+private def plain : Scalar.TokenReader Block
   | .name "return" :: .name flag :: .symbol ";" :: rest => do
-    guard ((flag == "true" || flag == "false") && unreachableJumps rest)
-    return .ret (flag == "true")
+    guard (flag == "true" || flag == "false")
+    return (.ret (flag == "true"),rest)
   | tokens => do
-    if let some (b,[]) := Views.Transfer.parseWith Block.byte tokens then return b
-    if let some (t,[]) := Views.Packed.parse tokens then return .packed t
+    if let some b := Views.Transfer.parseWith Block.byte tokens then return b
+    if let some (t,rest) := Views.Packed.parse tokens then return (.packed t,rest)
     let (f,rest) ← Scalar.Parser.fragment tokens
-    guard (unreachableJumps rest)
-    match f with
-    | ⟨[],[],label⟩ => return .jump label
-    | ⟨[],[.assign (.outer p) x],label⟩ => return .assign p x label
-    | ⟨[],[.branch t y],n⟩ => return .branch t y n
-    | _ => return .fragment f
+    let b : Block := match f with
+      | ⟨[],[],label⟩ => .jump label
+      | ⟨[],[.assign (.outer p) x],label⟩ => .assign p x label
+      | ⟨[],[.branch t y],n⟩ => .branch t y n
+      | _ => .fragment f
+    return (b,rest)
+
+/-- Every plain block ends in a transfer. Folded arms and loan cleanup
+    can lose their labels. Consume those unreachable blocks in full. -/
+private def parsePlain (ts : Tokens) : Option Block := do
+  let (b,rest) ← plain ts
+  guard (Scalar.TokenReader.many plain rest).2.isEmpty
+  return b
 
 private def comparison (ts : Tokens) : Option Block := do
   let (b,[]) ← Views.comparison Block.equal ts | none
@@ -53,9 +56,6 @@ private def byteWindow (w : Worker) (ts : Tokens) : Option Block := do
 def parseBlock (reg : Declarations.Registry) (w : Worker) (tokens : Tokens) : Option Block := do
   if let some f := Parser.fragment tokens then
     if let some op := (infer reg w f).bind (compile · f) then return .object op
-  -- A folded refusal jumps over a statement whose label was removed.
-  if let some (dst,tail) := Scalar.Parser.jump tokens then
-    if !tail.isEmpty && (parsePlain tail).isSome then return .jump dst
   parsePlain tokens <|> comparison tokens <|> byteWindow w tokens
 
 structure Support where
