@@ -84,6 +84,14 @@ def _unlabel(src, tokens, labeled=False):
     return tokens
 
 
+def _saved_input(src, name, ty, span, convert=False):
+    if ty:
+        src.bindings["used"].extend(type_names(ty))
+        name += ":" + ty
+    prefix, suffix = ("word(", ")") if convert else ("", "")
+    return f"{name} := {prefix}", span, suffix
+
+
 def _rewrite(src, event, args, names, receiver, frame):
     fields = event["inputs"]
     last_copy = max((i + 1 for i, (kind, _) in enumerate(fields) if kind == "snapshot"), default=0)
@@ -115,14 +123,12 @@ def _rewrite(src, event, args, names, receiver, frame):
         if plain in bounds:
             moves.append((a, b, bounds[plain]))
             return bounds[plain]
-        src.bindings["used"].extend(type_names(ty))
         name = fresh()
         if plain:
             bounds[plain] = name
         else:
             bounds.clear()
-        label = f"{name}:{ty}" if ty else name
-        steps.append((f"{label} := ", (a, b), ""))
+        steps.append(_saved_input(src, name, ty, (a, b)))
         moves.append((a, b, name))
         return name
 
@@ -378,7 +384,7 @@ def _resident_stages(src, saved):
     for at, (site, expansion, active, simple, rows, roles) in _resident_orders(src):
         # Grouped operands may lose their separating space when a row
         # supplies a label or output. The checked site marks its boundary.
-        for _, origin, _, _ in roles:
+        for _, origin, *_ in roles:
             if origin and origin[0] == src.path and (i := src.token_index.get(src.offset(*origin[1:]))):
                 before, label = src.tokens[i - 1:i + 1]
                 if before.text not in ("(", ",") and before.end < label.start:
@@ -413,12 +419,11 @@ def _resident_inputs(src, event, args, names, sites, saved):
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
     steps, moves, coordinates = [], [], {}
 
-    def save(tokens, base, name=None, convert=False):
+    def save(tokens, base, name=None, convert=False, hint=None):
         a, b = tokens[0].start, tokens[-1].end
         if name is None:
             name = fresh(names, base)
-            prefix, suffix = ("word(", ")") if convert else ("", "")
-            steps.append((f"{name} := {prefix}", (a, b), suffix))
+            steps.append(_saved_input(src, name, hint, (a, b), convert))
         moves.append((a, b, name))
         return name
 
@@ -431,7 +436,7 @@ def _resident_inputs(src, event, args, names, sites, saved):
     # can refuse the caller before the resident's availability test.
     calls = src.worker_call_sites
     actuals = []
-    for slot, labeled, row, kind in roles:
+    for slot, labeled, row, kind, hint in roles:
         if kind == "out":
             continue
         arg = args[slot] if isinstance(slot, int) else slot
@@ -440,10 +445,10 @@ def _resident_inputs(src, event, args, names, sites, saved):
                 raise ValueError("locate the supplied label before staging its operand")
             arg = _unlabel(src, arg, labeled=True)
         call = not isinstance(arg, str) and any(t.start in calls for t in arg)
-        actuals.append((row, kind, arg, call))
-    last = max((i for i, (_, _, _, call) in enumerate(actuals) if call), default=-1)
+        actuals.append((row, kind, arg, hint, call))
+    last = max((i for i, (*_, call) in enumerate(actuals) if call), default=-1)
     shared = {}
-    for j, (row, kind, arg, call) in enumerate(actuals):
+    for j, (row, kind, arg, hint, call) in enumerate(actuals):
         if isinstance(arg, str) and row is None:
             if kind == "read":
                 places = [(at, value) for at in sites for value in src.forwarded_places.get((at, arg), ())]
@@ -456,13 +461,12 @@ def _resident_inputs(src, event, args, names, sites, saved):
                 raise ValueError("preserve the forwarded input before evaluating a later argument")
             continue
         if row is None:
-            text = "".join(t.text for t in arg)
-            if call or kind == "read" or "[" in text:
+            if call or kind in ("read", "computed") or any(t.text == "[" for t in arg):
                 if arg[0].text in ("edit", "move"):
                     raise ValueError("preserve this argument's mode while testing the resident")
-                save(arg, "arg")
+                save(arg, "arg", hint=hint)
                 shared.clear()
-            elif not re.fullmatch(r"[\w.]+", text) or (kind == "value" and j < last and not text.isdecimal()):
+            elif kind == "value" and j < last:
                 raise ValueError("evaluate the arguments before checking the selected resident")
             continue
         # Each written selector supplies the corresponding child coordinate.

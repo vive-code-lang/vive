@@ -5,6 +5,10 @@ private fn increment(edit a b:word, accept:word)
   guard accept != 0
   b += 3
 
+private fn overflow(edit xs:slots<word>, i:word)
+  if try invoke reset(xs[i], 255 + 1, changed)
+    fail
+
 private fn readback(edit xs:slots<word>, i:word)
   spare := 0
   if try increment(edit xs[i], edit spare, xs[i])
@@ -28,8 +32,8 @@ private fn route(edit table:word[2][2])
     else if try invoke action table[row][row] spare table[row][row]
       guard spare != 0
 
-private fn reset(edit i:word, value:word=0):word
-  i = value
+private fn reset(edit i:word, value:u8=0):word
+  i = word(value)
   return 1
 
 private fn negative(edit xs:word[2], edit ys:slots<word>)
@@ -44,6 +48,8 @@ fn run(i accept:word):word
   using sparse
   n := 7
   slots.put sparse 0 n ?
+  if try overflow(edit sparse, 1)
+    fail
   if try readback(edit sparse, 1)
     fail
   if try forwarded(edit sparse, 1)
