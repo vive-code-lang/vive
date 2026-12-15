@@ -253,6 +253,7 @@ SUITES = {
         python('loop_qualification/linear_fold.py', 'vive', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/packed_word.py', 'nativeC'),
         python('ambient_region/check.py', 'nativeC'),
+        python('ambient_f32/check.py', 'nativeC', 'surfaceCompiler', 'vive'),
         python('loop_qualification/overlap.py', 'nativeC', REFERENCE_CASES),
         python('loop_plans/motion.py', 'nativeC', 'loopPlans', replay=INTEGRATION / 'loop_plans/MotionRows.lean'),
         python('ordered_loops.py', 'nativeC', REFERENCE_CASES),

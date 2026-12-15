@@ -154,6 +154,12 @@ For example, run the native debug and returned-index clients together.
 python3 scripts/specs.py --client native-debug return-bounds
 ```
 
+Use `CC=clang python3 scripts/specs.py --client ambient-rounding` to check
+floating-point behavior. The client builds generated workers with the package
+release flags (`-std=c11 -fPIC -O3`) and checks the sign of zero before and
+after a callback changes the rounding mode. It also runs with explicit
+rounding and contraction options.
+
 The command shows each exit code and prints the output of failed clients.
 It leaves your report untouched. Run `--cpu-conformance` again for the
 complete release report.

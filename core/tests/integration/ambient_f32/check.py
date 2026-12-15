@@ -30,7 +30,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
         check_worker_scope(work)
-        sources = [CORE / "bench/ieee/binary_rows.c"]
+        sources = []
         binary = Path(work) / "probe"
         subprocess.run([CORE / ".lake/build/bin/nativeC", "bind-rust", HERE / "rows.vive",
                         work, "after_projection", "vive_after_projection"], check=True)
@@ -66,10 +66,17 @@ def main():
                                 root, "vive_" + root, *(v for g in grants for v in ("--trust-foreign-module", g))],
                                stdout=output, check=True)
             sources.append(source)
-        for flags in (["-O2"], ["-O3", "-ffp-contract=off"]):
-            subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-frounding-math", *flags,
-                            "-I", work, "-I", CORE / "runtime", *sources, HERE / "probe.c", HERE / "wide.c", HERE / "half.c",
-                            "-lm", "-o", binary], check=True)
+        cc = [os.environ.get("CC", "clang"), "-std=c11", "-I", work, "-I", CORE / "runtime"]
+        drivers = [HERE / "probe.c", HERE / "wide.c", HERE / "half.c", CORE / "bench/ieee/binary_rows.c"]
+        # Keep the oracle sensitive to rounding when the workers use package release flags.
+        subprocess.run([*cc, "-O3", "-frounding-math", "-c", *drivers], cwd=work, check=True)
+        objects = [work / (driver.stem + ".o") for driver in drivers]
+        for flags, oracle in (
+            (["-O2", "-frounding-math"], drivers),
+            (["-O3", "-frounding-math", "-ffp-contract=off"], drivers),
+            (["-O3", "-fPIC"], objects),
+        ):
+            subprocess.run([*cc, *flags, *sources, *oracle, "-lm", "-o", binary], check=True)
             subprocess.run([binary], check=True)
         policy = HERE / "policy.vive"
         targets = ("policy", "strict_sum")

@@ -4150,6 +4150,16 @@
       ]
     },
     {
+      "id": "ambient-rounding",
+      "path": "core/tests/integration/ambient_f32/check.py",
+      "contracts": [
+        "VC-001",
+        "VC-011",
+        "VC-013",
+        "VC-016"
+      ]
+    },
+    {
       "id": "bfloat16",
       "path": "core/tests/integration/bfloat16/check.py",
       "contracts": [
