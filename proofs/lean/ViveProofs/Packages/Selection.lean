@@ -66,9 +66,12 @@ theorem selected_graph (ran : Core.checkPackage p env memo = .ok s) :
   obtain ⟨safe,visits,_,h,_,rfl⟩ := Admission.checked_inference ran ready
   change publicationGraph unit.checked (if Admission.specializes unit.checked then some safe else none) =
     publicationGraph unit.checked
+  cases extra : optionalReads? unit.checked
+  case some chosen => simp [publicationGraph,extra]
   by_cases special : Admission.specializes unit.checked
   · rw [if_pos special]
     unfold publicationGraph
+    simp only [extra]
     obtain ⟨_,got,run⟩ := h
     rw [if_pos special] at run
     obtain ⟨_,run⟩ := run
@@ -90,10 +93,15 @@ theorem selected_graph (ran : Core.checkPackage p env memo = .ok s) :
 theorem publication_cases (ran : publicationGraph p = .ok s) :
     s = p ∨ ∃ inst visits origins,
       AdmissionInstances.prepare p inst (p.procs.map (·.decl)) = .ok (s,visits,origins) := by
+  cases extra : optionalReads? p
+  case some chosen =>
+    simp [publicationGraph,extra] at ran
+    cases Except.ok.inj ran
+    exact Or.inr ⟨chosen.instances,chosen.prepared⟩
   by_cases plain : p.methods.isEmpty && !(p.records.any StorageProvider.has || p.maySpecializeReads || p.needsLogicalInstances)
-  · simp only [publicationGraph,if_pos plain] at ran
+  · simp only [publicationGraph,extra,if_pos plain] at ran
     exact Or.inl (Except.ok.inj ran).symm
-  simp only [publicationGraph,if_neg plain,pure_bind] at ran
+  simp only [publicationGraph,extra,if_neg plain,pure_bind] at ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   obtain ⟨⟨_,_,_⟩,prepared,done⟩ := Result.bind_ok ran
   cases done

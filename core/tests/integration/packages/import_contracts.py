@@ -318,12 +318,40 @@ end
     packed = package(work, "reader", client)
     with (packed / "vive.toml").open("a") as f:
         f.write('scalars={artifact="../scalars.vpkg"}\n[native]\ntrust=["scalars@1/lib.vive"]\n')
+    # Both concrete workers forward a scalar only in an unused block.
+    # Reading the second scalar would also require an invalid owner loan.
+    dormant = OWNER_LOAN + """proc bridge<T,U>(ctx:U) ok = err =
+  locals m:Maybe<T>
+  return ok
+unused:
+  inject m Empty
+  call inspect<T,U> m ctx -> clear clear
+clear:
+  case m Empty -> done clear
+done:
+  return ok
+end
+pub proc hold(ctx:word,other:word) ok = err =
+  call bridge<word,word> ctx ?
+  call bridge<destinations<word>,word> other ?
+  return ok
+end
+"""
     swap = "  locals temp:T\n  move ctx temp\n  move other ctx\n  move temp other\n"
-    for edit, error in (("", None), (swap, "requires edit")):
-        (lib / "lib.vive").write_text(source.replace("  return ok", edit + "  return ok", 1))
+    changed = source.replace("  return ok", swap + "  return ok", 1)
+
+    def verify(body, error=None):
+        (lib / "lib.vive").write_text(body)
         invoke(app, error=error)
         invoke(lib, "pack", "--no-summaries", "-o", str(work / "scalars.vpkg"))
         invoke(packed, error=error)
+
+    verify(source)
+    verify(changed, "requires edit")
+    verify(dormant)
+    for reader in (app, packed):
+        (reader / "lib.vive").write_text(client.replace("p.hold ctx other", "p.hold other ctx"))
+        invoke(reader, error="requires edit")
 
 
 def exclusive_defaults(work):
@@ -640,16 +668,17 @@ pub fn watch(n:word):word => p.hold<destinations<word>>(n)?
     invoke(lib, error="hold.requires now needs")
 
 
-POSITIONAL_LOAN = """variant Maybe<T> = Empty | Full data:T
+OWNER_LOAN = """variant Maybe<T> = Empty | Full data:T
 
-proc inspect<T,U>(read m:Maybe<T>,ctx:Maybe<U>) ok = err =
+proc inspect<T,U>(read m:Maybe<T>,ctx:U) ok = err =
   locals r:ref<Maybe<T>>
   ref.local r m
   drop r
   return ok
 end
 
-proc hidden<T,U,V>(read ctx:Maybe<U>,read carry:Maybe<V>) ok = err =
+"""
+POSITIONAL_LOAN = OWNER_LOAN.replace("ctx:U", "ctx:Maybe<U>") + """proc hidden<T,U,V>(read ctx:Maybe<U>,read carry:Maybe<V>) ok = err =
   locals m:Maybe<T>
   return ok
 unused:

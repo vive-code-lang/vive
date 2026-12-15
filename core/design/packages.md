@@ -4916,12 +4916,15 @@ helper. The archive records the permission checked at the concrete type,
 so an [object-only caller](../../surface/tests/inference/private-numeric-generics/README.md#change-a-caller-in-a-package)
 can forward the same argument even with `--no-summaries`.
 
-For example, an unannotated `ctx:word` in `pub proc hold` can acquire
-this permission when a reachable `bridge<T>` preserves `ctx` at `word`.
-Declare `read ctx:word` if callers depend on it. A read can require the
-checker to instantiate a generic call in an unreachable block. For that
-case, `--body hold` lets an importer check the forwarding path through
-the wrapper and its private generic helpers.
+For example, suppose `pub proc hold(ctx:word,other:word)` forwards both
+inputs through private helpers. A read can require checking a generic
+call even in an unreachable block. If checking `other` would expose a
+writable loan on a read-only owner, the archive can still grant a read
+of `ctx` when its helpers pass the check. See the
+[package example](../tests/integration/packages/import_contracts.py).
+Declare `read ctx:word` to make loss of this permission an error in the
+defining package. Use `--body hold` to let an importer check the wrapper
+and its private generic helpers.
 
 If `pack` cannot include an explicitly named body, it fails without
 replacing the archive. Use `./vive package signature ROOT` to list

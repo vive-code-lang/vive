@@ -40,6 +40,17 @@ def openLoans (layouts : Layouts) (q : CheckedProc) : List Access :=
     | .step op .. => (withLoan? grant op).getD []
     | _ => []
 
+/-- A direct loan can already rule out an instance of a declared read.
+    Share this test when many substitutions require the same worker. -/
+def directReadConflicts (p : Checked) : Std.HashMap String (List Ty → Bool) :=
+  let layouts := deferredIndex fun _ => Record.byName p.records
+  let shared := Arenas.ofChecked p
+  Std.HashMap.ofList <| p.procs.filterMap fun q =>
+    if q.decl.params.isEmpty || q.decl.requiredReadOnly.isEmpty then none else
+    let loans := deferredIndex fun _ => (openLoans layouts.get q).filterMap fun ((_,i),k) =>
+      if i.any q.decl.requiredReadOnly.contains then some k else none
+    some (q.decl.name,fun types => loans.get.any fun k => k.all (fun j => shared.contains types[j]!))
+
 private abbrev Caller := Formal × Array (Thunk (List Parameter))
 
 /-- Review forwarded input positions even at unreachable instructions.

@@ -43,9 +43,67 @@ private def reads (p : Checked) (members : List Member) :
       unless site.types.isEmpty do applications := applications.insert (site.name,site.types)
   return (names.toList, applications.toList, overrides.toList)
 
+/-- The instance roots and their exact checked projection. -/
+structure ReadSelection (p : Checked) where
+  instances : List ProcInstance
+  graph : Checked
+  prepared : ∃ visits origins,
+    AdmissionInstances.prepare p instances (p.procs.map (·.decl)) = .ok (graph,visits,origins)
+
+private def selectReads? (p : Checked) (known roots : List ProcInstance) : Option (ReadSelection p) := do
+  let more ← (p.instancesFrom roots).toOption
+  let instances := Analysis.unique (known ++ more)
+  guard (CallEnvironment.checkCallbacks p instances).isOk
+  guard (Core.Requirements.checkInstances p instances).isOk
+  match h : AdmissionInstances.prepare p instances (p.procs.map (·.decl)) with
+  | .error _ => none
+  | .ok (graph,visits,sources) =>
+    guard (ScalarInputs.checkUses graph sources).isOk
+    guard (CallEnvironment.checkLoans p graph instances visits).isOk
+    guard (Core.Requirements.infer graph visits).isOk
+    return ⟨instances,graph,visits,sources,h⟩
+
+/-- A dormant call can preserve a public scalar at a concrete type.
+    Visiting the worker may itself require other reads. -/
+def optionalReads? (p : Checked) : Option (ReadSelection p) := do
+  guard (p.procs.any fun q => !q.unreachableGenerics.isEmpty)
+  guard (!p.methods.isEmpty || p.maySpecializeReads)
+  let reads := Analysis.unique <| p.procs.flatMap fun q =>
+    if q.decl.isPrivate || !q.decl.params.isEmpty then [] else
+    let calls := deferredIndex fun _ => ScalarInputs.bodyUses q
+    q.decl.args.zipIdx.flatMap fun (s,i) =>
+      if s.live && s.ty.isScalar && !q.decl.requiredReadOnly.contains i
+      then (calls.get[i]?.join).getD [] else []
+  guard !reads.isEmpty
+  let reader : ScalarInputs.Reader p := {}
+  let discover := (reader.readVisits [] {} true).roots
+  let conflicts := deferredIndex fun _ => StorageInputs.directReadConflicts p
+  let invalid := fun (a : ProcInstance) => (conflicts.get[a.name]?).any (· a.types)
+  let groups := reads.filterMap fun r =>
+    let roots := discover [r]
+    if roots.isEmpty || roots.any invalid then none else some roots
+  guard !groups.isEmpty
+  let initial ← (p.methodInstances true).toOption
+  let remaining := fun (known roots : List ProcInstance) =>
+    let set := Std.HashSet.ofList known
+    roots.filter (!set.contains ·)
+  let extra := remaining initial (Analysis.unique groups.flatten)
+  guard !extra.isEmpty
+  if let some selected := selectReads? p initial extra then return selected
+  guard !groups.tail.isEmpty
+  -- Failure of one request leaves independent input grants available.
+  let mut good : Option (ReadSelection p) := none
+  for roots in groups do
+    let known := good.elim initial (·.instances)
+    let more := remaining known roots
+    if more.isEmpty then continue
+    if let some selected := selectReads? p known more then good := some selected
+  good
+
 def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result Checked := do
   -- The admitted instances carry the scalar read permissions and provider
   -- grants that object-only callers cannot reconstruct from abstract bodies.
+  if let some extra := optionalReads? p then return extra.graph
   if let some graph := prepared then return graph
   let ordinary := p.records.any StorageProvider.has || p.maySpecializeReads || p.needsLogicalInstances
   if p.methods.isEmpty && !ordinary then return p
