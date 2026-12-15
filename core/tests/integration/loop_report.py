@@ -80,6 +80,15 @@ pub fn fold(n:word) -> result:word
             trip = plan["profiles"][0]["plan"]["regions"][0]["facts"]["trip"]
             assert (trip and trip["step"]) == step, trip
 
+        steps = 32_768
+        fold.write_text("pub proc fold in n:word result?:word ok = result err =\n"
+                        "  locals i:word\n  set i 0\nnext:\n  lt i n else done\n" +
+                        "  add i i 1\n" * steps + "  jump next\ndone:\n  set result i\n  return ok\nend\n")
+        status, plan = report(binary, fold, "fold", "fold", "c")
+        assert status == 0, plan
+        trip = plan["profiles"][0]["plan"]["regions"][0]["facts"]["trip"]
+        assert trip["step"] == steps, trip
+
         # An unused declaration with the same spelling cannot own a generated worker.
         body = "pub proc digest in x:word h?:word ok = h err =\n  value.hash h x\n  return ok\nend\n"
         source.write_text(body)

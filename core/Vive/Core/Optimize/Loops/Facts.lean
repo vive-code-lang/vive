@@ -98,61 +98,88 @@ private structure Projection (p : CheckedProc) where
 
 private def Projection.admits (q : Projection p) (edge : SSA.Edge) (target : Nat) := match edge with
   | .entry => true
-  | .from source exit => q.paths.elim true fun paths =>
-      !q.region.contains source || (paths.getD source []).contains (target,exit)
+  | .from source exit => match q.paths with
+    | none => q.entryLimit.isNone || !q.region.contains source
+    | some paths => !q.region.contains source || (paths.getD source []).contains (target,exit)
 
 private abbrev Cache := Std.HashMap SSA.Value (Option Linear)
 
-/-- Follow only the demanded SSA definitions. A nested cyclic dependency stays
-    unknown. All access and induction queries in this region share the cache. -/
-private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : SSA.Value) :
-    StateM Cache (Option Linear) := do
+private inductive Query where
+  | absent
+  | answer (value : Linear)
+  | input (v : SSA.Value) (resume : Linear → Query)
+
+@[inline] private def Query.of (result : Option Linear) := result.elim Query.absent Query.answer
+
+private def Projection.join (q : Projection p) (pc : Nat) (common : Option Linear) : List (SSA.Edge × SSA.Value) → Query
+  | [] => .of common
+  | (edge,input)::rest =>
+    if !q.admits edge pc then Projection.join q pc common rest
+    else .input input fun x =>
+      if common.any (· != x) then .absent else Projection.join q pc (some x) rest
+
+@[inline] private def Projection.query {p : CheckedProc} (q : Projection p) (v : SSA.Value) : StateM Cache Query := do
   unless q.constants.isEmpty do
-    if let some n := q.constants[v]? then return some ⟨none,0,n⟩
-  if let .literal n := v then return some ⟨none,0,n⟩
-  if v == .vacant || (v matches .boolean _) then return none
+    if let some n := q.constants[v]? then return .answer ⟨none,0,n⟩
+  if let .literal n := v then return .answer ⟨none,0,n⟩
+  if v matches .vacant | .boolean _ then return .absent
   if let some limit := q.entryLimit then
-    if v == limit then return some ⟨some v,1,0⟩
+    if v == limit then return .answer ⟨some v,1,0⟩
     -- Reaching through an enclosing join could substitute a previous
     -- dynamic instance of the limit.
-    if v matches .param .. then return none
-    unless invariant q.region v do return none
+    if v matches .param .. then return .absent
+    unless invariant q.region v do return .absent
   else
-    if invariant q.region v then return some ⟨some v,1,0⟩
     if let .param pc _ := v then
-      if pc == q.region.header then return some ⟨some v,1,0⟩
+      if pc == q.region.header then return .answer ⟨some v,1,0⟩
+    if invariant q.region v then return .answer ⟨some v,1,0⟩
   let prior ← modifyGet fun (cache : Cache) => cache.getThenInsertIfNew? v none
-  if let some previous := prior then return previous
-  let answer ← match v with
-    | .param pc _ => do
-      let some param := p.graph.parameter? v | pure none
-      let mut common := none
-      for (edge,input) in param.incoming do
-        unless q.admits edge pc do continue
-        let some x ← Projection.linear q input | return none
-        if common.any (· != x) then return none
-        common := some x
-      pure common
-    | .result pc home ok => do
-      let some site := p.graph.sites[pc]? | pure none
-      -- Before call analysis, a retained word can have a new SSA name on
-      -- either reply. Follow its input without crossing an enclosing join.
-      if let .step (.call name _ args _) .. := site.instruction then
-        let some i := args.findIdx? (fun b => b.output? ok == some v) | return none
-        unless q.defs.retains name i do return none
-        let some input := args[i]!.input? | return none
-        return ← Projection.linear q input
-      unless ok do return none
-      let .step (.bin op d left right) .. := site.instruction | pure none
-      unless d.home == home do return none
-      let some a := left.value? | pure none
-      let some b := right.value? | pure none
-      let some x ← Projection.linear q a | pure none
-      let some y ← Projection.linear q b | pure none
-      pure (x.binary op y)
-    | _ => pure none
-  if answer.isSome then modify (·.insert v answer)
-  return answer
+  if let some previous := prior then return .of previous
+  match v with
+  | .param pc _ =>
+    let some param := p.graph.parameter? v | return .absent
+    return Projection.join q pc none param.incoming
+  | .result pc home ok =>
+    let some site := p.graph.sites[pc]? | return .absent
+    match site.instruction with
+    | .step (.call name _ args _) .. =>
+      -- A retained word may have a new name on either reply.
+      let some i := args.findIdx? (fun b => b.output? ok == some v) | return .absent
+      unless q.defs.retains name i do return .absent
+      let some input := args[i]!.input? | return .absent
+      return .input input fun x => .answer x
+    | .step (.bin op d left right) .. =>
+      unless ok && d.home == home do return .absent
+      let some a := left.value? | return .absent
+      if let .literal n := right then
+        let b := if q.constants.isEmpty then n else q.constants.getD (.literal n) n
+        return .input a fun x => .of (inline Linear.binary op x ⟨none,0,b⟩)
+      let some b := right.value? | return .absent
+      return .input a fun x => .input b fun y => .of (x.binary op y)
+    | _ => return .absent
+  | _ => return .absent
+
+/-- Every suspended query has a provisional unknown in the cache.
+    Only a successful answer to that query replaces its entry. -/
+private partial def Projection.solve (q : Projection p) (demand : Query)
+    (stack : List (SSA.Value × (Linear → Query)) := []) : StateM Cache (Option Linear) := do
+  match demand with
+  | .absent => return none
+  | .answer x =>
+    let (key,resume)::rest := stack | return some x
+    modify (·.modify key fun _ => some x)
+    Projection.solve q (resume x) rest
+  | .input src resume =>
+    match ← q.query src with
+    | .absent => return none
+    | .answer x => Projection.solve q (resume x) stack
+    | child => Projection.solve q child ((src,resume)::stack)
+
+private def Projection.linear (q : Projection p) (v : SSA.Value) : StateM Cache (Option Linear) := do
+  match ← q.query v with
+  | .absent => return none
+  | .answer x => return some x
+  | more => q.solve more [(v,Query.answer)]
 
 /-- An entry guard may make an entire layout arm unreachable. Keep ordinary
     success and refusal distinct, including at a join with the same target. -/
@@ -194,13 +221,7 @@ def Definitions.entryBases (defs : Definitions p) (r : Region) (limit : Arg)
     if let .param pc _ := v then
       if pc == r.header then
         let some param := p.graph.parameter? v | return none
-        let mut common := none
-        for (edge, input) in param.incoming do
-          if let .from pred _ := edge then if r.contains pred then continue
-          let some x ← q.linear input | return none
-          if common.any (· != x) then return none
-          common := some x
-        return common
+        return ← Projection.solve q (q.join pc none param.incoming)
     q.linear v
   return (spans.mapM atEntry).run' {}
 

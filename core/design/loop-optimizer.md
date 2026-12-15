@@ -82,6 +82,13 @@ The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
+To recover the step of a counter, the planner follows the SSA inputs
+needed for its expression and saves unfinished work on an explicit stack.
+A dependency on an unfinished value stays unknown. At a join, all
+admitted inputs have to yield the same expression. The same rule applies
+when expressing a starting offset in terms of the loop limit, using only
+edges entering from outside the loop.
+
 The [guarded loop planner](../Vive/Core/Optimize/Versions.lean) stops a
 copied path at any instruction it cannot clone. Execution resumes there
 in the original loop. The [projection](../Vive/Core/Optimize/Loops/Projection.lean)
