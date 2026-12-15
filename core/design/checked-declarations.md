@@ -720,6 +720,8 @@ checks the declared keys and the insertion budget. Each row read also
 validates the timestamp. The
 `renderedWorker` and `renderedExport` proofs cover
 exchanges already made when a later row fails that check.
+The same two proofs for [`byte_layout_axes`](../std/strided_layout.vive)
+include the dimension checks and the sort of the retained axes.
 
 For byte inputs, the object reader also checks plain C workers and
 public wrappers with bounded scalar values. In

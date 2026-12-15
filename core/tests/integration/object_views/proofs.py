@@ -239,6 +239,7 @@ if __name__ == '__main__':
     prove(SOURCE, 'lookup_pair', 'renderedWorker', 'renderedExport')
     prove(SOURCE.parents[1] / 'objects/packets.vive', 'copied_array', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'order_rows', 'renderedWorker', 'renderedExport')
+    prove('std.strided_layout', 'byte_layout_axes', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'edit_pairs', 'sourceOwnership')
     prove(SOURCE, 'cut_update', 'sourceOwnership')
     for name in ('cut_store', 'byte_windows', 'field_windows', 'field_choice', 'field_suffix'):

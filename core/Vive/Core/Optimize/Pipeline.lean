@@ -86,6 +86,10 @@ def context (graph : Checked) (root : String) (inputs : InputPlan) (effects : Ef
     shortWindows := Loops.shortWindows graph root,
     counts := SlotRestore.fieldCounts graph.records }
 
+/-- Preserve one lazy site analysis across planning and emission. -/
+@[noinline] private def elementChecks (enabled : Bool) (p : CheckedProc) :=
+  Thunk.mk fun _ => if enabled then ElementCheck.sites p else #[]
+
 def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : Procedure := Id.run do
   let w := worker.toWorker
   let options := ctx.options
@@ -121,8 +125,13 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
   let bounds := elisions.data
   let proved := fun pc => bounds[pc]!.ordinary
   let recipes := Loops.Recipes.plan analysis.info analysis.facts analysis.definitions.slotTable proved storedWords ctx.effects.procedures
+  let knownCells := elementChecks options.elementCheck p
+  -- A checked element loan needs no second loop guarded by the same bound.
+  let covered (pc : Nat) := proved pc ||
+    ((p.code[pc]! matches .step (.borrowCell ..) ..) &&
+      knownCells.get[pc]?.join.bind (ElementCheck.Claim.decision true) == some true)
   let loops := Loops.plan graph p analysis recipes ctx.storage ctx.shortWindows elisions.descriptors
-    proved (fun r => wordInputs.atHeader p r true)
+    covered (fun r => wordInputs.atHeader p r true)
   let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
   let policy := if ctx.policy.isEmpty then loops.policy else ctx.policy.getD p.decl.name {}
   return {
@@ -136,7 +145,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
     loops := {loops with policy, pairedReads := Loops.pairedReads analysis bitDemand},
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p graph,
     restores := if options.slotRestore then SlotRestore.plan p ctx.counts else Thunk.pure #[],
-    knownCells := Thunk.mk fun _ => if options.elementCheck then ElementCheck.sites p else #[]}
+    knownCells}
 
 structure Prepared (graph : Checked) where
   inputs : InputPlan

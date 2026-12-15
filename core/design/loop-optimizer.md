@@ -201,6 +201,12 @@ word value at that step. Debug builds keep the original instructions.
 
 ### Scalar slices in a counted traversal
 
+When an earlier lookup or a length comparison already proves that a
+slice contains an element, the planner and the C emitter use the
+same decision. The planner skips the span test for that loan. This
+can remove an entire duplicate loop, as in the dimension check in
+[`byte_layout_axes`](../std/strided_layout.vive).
+
 In `signed_zip`, iteration `i` reads `left[i]` and `right[i]` from two
 `i64[]` inputs and writes their difference at byte offset `8*i`. The
 ordered plan fits `count` **elements** in each input and `8*count`
