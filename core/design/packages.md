@@ -5246,6 +5246,11 @@ it remembers which procedures the entire graph calls. An
 [edit that adds a caller](../tests/integration/packages/plan_storage.py)
 can restore the worker's ordinary entry.
 
+An [input check](../tests/integration/packages/import_contracts.py) can
+depend on a private implementation selected at an unreachable call. If
+the implementation or binding changes, Vive can recheck the caller even
+when its source and the imported declaration are unchanged.
+
 An edit can take time even when every procedure appears under `reused`.
 The [source loader](../Vive/Compiler/Package/Sources.lean) reads the changed
 package and resolves its [imported calls and templates](../Vive/Compiler/Package/Scope.lean).

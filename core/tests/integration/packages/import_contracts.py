@@ -698,6 +698,31 @@ def loan_clients(work, name, member, client, *, native=False):
     return verify, pin
 
 
+def dormant_binding(work):
+    provider = """method keep<T>(x:T) ok = err =
+proc exact(x:word) ok = err =
+  return ok
+end
+bind keep<word> exact
+pub proc hold<X,T>(x:T) ok = err =
+  return ok
+unused:
+  call keep<T> x ?
+  return ok
+end
+"""
+    client = """import words as p
+pub proc watch<U>(read x:word) ok = err =
+  call p.hold<U,word> x ?
+  return ok
+end
+"""
+    # U stays open, but the input check selects exact at word.
+    verify, _ = loan_clients(work, "words", "hold", client, native=True)
+    verify(provider)
+    verify(provider.replace("  return ok", "  set x 23\n  return ok", 1), "requires edit")
+
+
 def owner_promises(work):
     helper = """pub record Pair<A,B> left:A right:B
 proc lend<A,B>(row:Pair<A,B>) ok = err =
@@ -2400,7 +2425,7 @@ pub fn stamp(edit left right:mutslice<word>, edit key:word)
 
 if __name__ == "__main__":
     run(integer_bounds, imported_result, dependency_language, reexport_scope, interface_reexports,
-        forwarded_role, forwarded_scalar, exclusive_defaults,
+        forwarded_role, forwarded_scalar, dormant_binding, exclusive_defaults,
         shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, dotted_modules,
         policy_diamond, open_receiver, private_fault, owner_promises, callback_reads, positional_loans,
         export_promises, exposed_frame, review_shapes, nominal_promises, referenced_promises,

@@ -15,33 +15,39 @@ open Core Lean
     whose obligation or effects can change independently of the method header. -/
 private def reads (p : Checked) (members : List Member) :
     Result (List String × List (String × List Ty) × List (String × Option Ty)) := do
-  let procs := p.proceduresByName
+  let reader : ScalarInputs.Reader p := {}
   let methods := p.methodReader members.length
-  let direct ← Analysis.Reachable.reachableFromRoots (members.map (·.signature.name))
-    fun n => pure (calls procs[n]!)
+  let growing := deferredIndex fun _ => p.unreachableGrowth
+  -- An empty tuple visits the written declaration. Concrete instances
+  -- also observe the selected workers, even at dormant input checks.
+  let visit := fun (inst : ProcInstance) =>
+    let q := (reader.context.val.find? inst.name).get!
+    let symbolic := inst.types.isEmpty && !q.decl.params.isEmpty
+    let dormant := q.unreachableCalls fun n ts _ =>
+      inst.types.isEmpty || !growing.get.contains (inst.name,ProcInstance.mk n ts)
+    let sites := q.callSites.map fun live => ProcInstance.atSites (live ++ dormant) (q.decl.params.zip inst.types)
+    (inst.name,symbolic,sites)
+  let follow := fun (_,symbolic,sites) => do
+    let rows ← sites
+    let named := rows.map fun a => ProcInstance.mk a.name []
+    if p.methods.isEmpty then return named
+    -- An unused template can require a concrete read. Other dormant
+    -- selections need not have a binding until their inputs are checked.
+    return named ++ rows.filterMap fun a =>
+      if a.types.isEmpty || (symbolic && !reader.fixedForReads a growing) then none
+      else (methods.selectMethod a).toOption
+  let roots := members.map fun m => ProcInstance.mk m.signature.name []
+  let seen ← Analysis.Reachable.foldFromRoots roots visit follow (fun xs row => row :: xs) []
   let mut applications : Std.HashSet (String × List Ty) := {}
   let mut overrides : Std.HashSet (String × Option Ty) := {}
-  for n in direct do
-    let proc := procs[n]!
-    for (target,ts) in ← proc.callSites do
-      unless ts.isEmpty do applications := applications.insert (target,ts)
-      if proc.decl.params.isEmpty then continue
-      let some row := methods.lookup target | continue
-      -- An open tuple can lose its fixed receiver or default body when
-      -- another exact specialization becomes possible.
-      if row.hasDefault then overrides := overrides.insert (target, none)
-      else if (row.receiverTarget? ts).isSome then
-        overrides := overrides.insert (target, ts.head?)
-  if p.methods.isEmpty then return (direct, applications.toList, [])
-  let mut names := Std.HashSet.ofList direct
-  let roots := members.filterMap fun m =>
-    if m.signature.params.isEmpty then some (ProcInstance.mk m.signature.name []) else none
-  for inst in ← p.indexedInstances procs methods roots do
-    names := names.insert inst.name
-    for site in ← procs[inst.name]!.calleesAt inst.types do
-      names := names.insert site.name
-      unless site.types.isEmpty do applications := applications.insert (site.name,site.types)
-  return (names.toList, applications.toList, overrides.toList)
+  for (_,symbolic,sites) in seen.value do
+    for a in ← sites do
+      unless a.types.isEmpty do applications := applications.insert (a.name,a.types)
+      unless symbolic do continue
+      let some row := methods.lookup a.name | continue
+      if row.hasDefault then overrides := overrides.insert (a.name,none)
+      else if (row.receiverTarget? a.types).isSome then overrides := overrides.insert (a.name,a.types.head?)
+  return (Analysis.unique (seen.value.map Prod.fst),applications.toList,overrides.toList)
 
 /-- The instance roots and their exact checked projection. -/
 structure ReadSelection (p : Checked) where
