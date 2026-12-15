@@ -708,7 +708,7 @@ private structure SelectedWorker where
   begin_ : Nat
   end_ : Nat
   author : RowOrigin
-  slots : Std.HashMap String String
+  slots : Thunk (Std.HashMap String String)
 
 private def workerSelection? (tables : Family.Scope) (ts : Array Token) (i : Nat) : Option SelectedWorker := do
   let head ← workerHead? ts i {}
@@ -717,11 +717,12 @@ private def workerSelection? (tables : Family.Scope) (ts : Array Token) (i : Nat
   let (start,column,stop,nested) := workerExtent ts i head
   let row := (ts.extract head stop).push (ts[head]!.toSite.token "<eof>")
   guard (Logical.inheritsWorker row 0)
-  let (roles,_) ← Logical.workerHeader? row 0 nested
-  let labels := tables.workerRoles ((ts.extract start head) ++ row)
-  let slots := labels.foldl (init := ({} : Std.HashMap String String)) fun slots (label,slot) =>
-    (inheritedName? roles label).elim slots fun spelling => slots.insert spelling slot
-  guard (!slots.isEmpty)
+  -- An unchanged body can skip the projection of its worker contract.
+  let slots := Thunk.mk fun _ => Id.run do
+    let some (roles,_) := Logical.workerHeader? row 0 nested | return {}
+    let labels := tables.workerRoles ((ts.extract start head) ++ row)
+    return labels.foldl (init := ({} : Std.HashMap String String)) fun slots (label,slot) =>
+      (inheritedName? roles label).elim slots fun spelling => slots.insert spelling slot
   let body := (row.findIdx? (·.text == "=>")).elim stop fun j => head+j+1
   let end_ := if nested then Logical.Rows.indented ts column stop else stop
   return ⟨body,end_,author,slots⟩
@@ -729,7 +730,7 @@ private def workerSelection? (tables : Family.Scope) (ts : Array Token) (i : Nat
 private def SelectedWorker.lookup (w : SelectedWorker) (i : Nat) (ref : WorkerSource) : Option String := do
   guard (i >= w.begin_ && ref.statement? == w.author.statement? &&
     ref.instance? == w.author.instance? && ref.file? == w.author.file)
-  w.slots[ref.key]?
+  w.slots.get[ref.key]?
 
 abbrev WorkerEdits := Std.HashMap Nat (Option (String × String))
 
@@ -750,6 +751,7 @@ private def workerEdits (tables : Family.Scope) (tokens : Array Token) : WorkerE
         if let some w := workerSelection? tables tokens i then live := w :: live
     if live.isEmpty || t.text == ";" then continue
     let some row := tables.sites[t.sourceLine-1]? | continue
+    unless row.fragment.isSome do continue
     let some ref := (row.token t.sourceColumn).worker? row t.sourceColumn | continue
     let some slot := live.findSome? (·.lookup i ref) | continue
     edits := edits.insert i (if ref.offset == 0 then some (ref.key,slot) else none)
