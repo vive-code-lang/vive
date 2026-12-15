@@ -110,6 +110,7 @@ theorem arguments_iff (fit : i ≤ limit) (bound : limit ≤ ts.size) :
 
 structure Listed (ts : Array Token) (lo hi : Nat) (ins : Insert) : Prop where
   head : ∃ start, Start ts hi lo start ∧ ListHead ts start hi ins.toGroup
+  leaf : ins.call → statement ts lo hi = lo → hi+1 < ts.size → ts[hi]!.column ≤ ts[lo]!.column
   args : Args ts ins.limit ins.call false ins.first ins.stop ins.args.toList
 
 theorem Listed.first (h : Listed ts lo hi ins) : ListHead ts (statement ts lo hi) hi ins.toGroup := by
@@ -134,13 +135,24 @@ theorem inspect_iff (fit : i ≤ limit) (bound : limit ≤ ts.size) : inspect ts
           (arguments_iff (Nat.le_of_lt found.bounds.2.1) (Nat.le_trans found.bounds.2.2 bound)).mp got
         have eq : out.toList = xs := spelling
         rw [←eq] at args
-        simp [f,got] at h
-        cases h
-        exact ⟨⟨_,head,found⟩,args⟩
+        simp [f,got,guard] at h
+        split at h
+        · rename_i ok
+          cases Option.some.inj h
+          refine ⟨⟨_,head,found⟩,?_,args⟩
+          intro call start live
+          change g.call = true at call
+          simpa [call,start,Nat.not_le.mpr live] using ok
+        · contradiction
   · intro c
     have first := (group_iff here).mpr c.first
     have args := encoded c.args (Nat.le_trans c.first.bounds.2.2 bound) #[] rfl
-    simp [inspect,first,args]
+    simp [inspect,first,args,guard]
+    split
+    · rfl
+    · rename_i denied
+      simp at denied
+      exact False.elim (Nat.not_le.mpr denied.2 (c.leaf denied.1.1.1 denied.1.1.2 denied.1.2))
 
 private theorem start_arg (args : Args ts limit call comma i j xs) (inside : i < limit)
     (first : (call && suffix ts[i]!.text) = false) : i < j := by

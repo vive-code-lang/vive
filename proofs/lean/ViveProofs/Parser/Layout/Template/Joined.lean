@@ -83,19 +83,33 @@ private theorem after_hole (joined : Joined ts i j) (lit : Hole ts i) : i+3 ≤ 
   | last p => cases p <;> first | contradiction | omega
   | more p _ tail => have := tail.bounds.1; cases p <;> first | contradiction | omega
 
-theorem Joined.hole (x : Joined ts i j) (first : Starts ts i) :
+theorem Joined.hole (x : Joined ts i j) (first : Hole ts i ∨ Touch ts i ∧ Hole ts (i+1)) :
     ∃ k, i ≤ k ∧ k+3 ≤ j ∧ Hole ts k := by
-  rcases first with hole | ⟨next,hole,_⟩
+  rcases first with hole | ⟨next,hole⟩
   · exact ⟨i,Nat.le_refl _,after_hole x hole,hole⟩
   cases x with
   | last p stop =>
     cases p with
-    | one => exact (stop ⟨next,.inl hole⟩).elim
+    | one => exact (stop ⟨next,.inl (.inl hole)⟩).elim
     | hole h => exact ⟨i,by omega,by omega,h⟩
   | more p _ tail =>
     have beyond := tail.bounds.1
     cases p with
     | one => exact ⟨i+1,by omega,after_hole tail hole,hole⟩
     | hole h => exact ⟨i,by omega,by omega,h⟩
+
+/-- A written hole occupies three tokens. A supplied name occupies one. -/
+theorem Joined.selection (x : Joined ts i j) (first : Starts ts i) :
+    (∃ k, i ≤ k ∧ k+3 ≤ j ∧ Hole ts k) ∨ (∃ k, i ≤ k ∧ k < j ∧ suppliedQuote ts[k]!) := by
+  rcases first with (hole | quote) | ⟨next, (hole | quote), _⟩
+  · exact .inl (x.hole (.inl hole))
+  · exact .inr ⟨i,by omega,x.bounds.1,quote⟩
+  · exact .inl (x.hole (.inr ⟨next,hole⟩))
+  · have bound := x.bounds.1
+    have later : j ≠ i+1 := by
+      intro stop
+      subst j
+      exact x.stop ⟨next,.inl (.inr quote)⟩
+    exact .inr ⟨i+1,by omega,by omega,quote⟩
 
 end ViveProofs.Parser.Layout.Template

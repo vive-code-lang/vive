@@ -4235,6 +4235,28 @@ If `syntax step` selects `for` and `syntax lead` selects `i`,
 of `{lead}n` stays literal here. Write `{lead}{n}` to include the
 private selection. Use `static step {n} in [7]` to share the binder.
 
+An enclosing loop can supply the keywords in a static selection, a
+runtime `for` or a `let` declaration. Both kinds of loop accept ranges
+such as `1..3`. A generated local like `cell_{i}` keeps its private
+prefix even when `i` is a number. When `static expand` repeats an invocation,
+each copy gets its own local. In this example the default
+`cell={n}` reads the outer 3. The fragment selects 7 for its private
+`n`, so the generated call returns 37.
+
+<!-- vive:check -->
+```vive
+fn f_3_7():word => 37
+fragment Pick(place dst, syntax op, syntax step, syntax sep, syntax cell={n})
+  op step n sep [7]
+    dst = f_{cell}_{n}()
+pub fn caller():word
+  x := 0
+  static for n in [3]
+    static for a b c in [static for in]
+      expand Pick(x,a,b,c)
+  return x
+```
+
 Record field ranges follow the same scope. For example, `local x`
 lets `with edit row as ..` name the first field of `record Pair x y:word`
 as `x`. The other field remains available as `row.y`. To give the caller

@@ -28,7 +28,7 @@ theorem atLine_iff :
   · rintro ⟨rfl,v⟩; exact ⟨_,v,rfl,rfl⟩
 
 def BindingPrefix (path : String) (ts : Array Token) (i : Nat) (key : String) (u : Cursor) :=
-  ∃ t, Family.Binder true {path,tokens:=ts,pos:=i+1} key t ∧ (token t).text = ":=" ∧ advance t = u
+  ∃ t, Family.Binder true {path,tokens:=ts,pos:=Frame.FamilyDirective.binderHead ts i+1} key t ∧ (token t).text = ":=" ∧ advance t = u
 
 theorem binder_iff : binder path ts i = .ok (key,u) ↔ BindingPrefix path ts i key u := by
   unfold binder BindingPrefix
@@ -45,7 +45,11 @@ def Binding (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) 
 
 theorem Binding.progress (h : Binding books path ts i key text stop) : i < stop := by
   obtain ⟨_,⟨t,name,_,rfl⟩,run,_⟩ := h
-  have pos : i+1 < t.pos := name.span.2
+  have pos : Frame.FamilyDirective.binderHead ts i+1 < t.pos := name.span.2
+  have begin_ : i ≤ Frame.FamilyDirective.binderHead ts i := by
+    unfold Frame.FamilyDirective.binderHead
+    dsimp only
+    split <;> omega
   have last : t.pos+1 ≤ stop := run.forward
   omega
 

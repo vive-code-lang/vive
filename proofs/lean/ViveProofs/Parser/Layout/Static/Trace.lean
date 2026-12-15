@@ -92,11 +92,61 @@ private theorem composed (env t parts lex) : (Frame.RowBinding.composed env t pa
     split <;> rfl
   exact fresh _ _
 
+private theorem aliased (aliases written t) : Located t (Frame.RowBinding.localToken aliases written t) := by
+  have fresh (pending : Frame.LocalMarks) (text : String) :
+      Located t {t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse} := by
+    split <;> exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  have keep (parts read) : Located t (Frame.RowBinding.compose t parts id read) := fresh _ _
+  unfold Frame.RowBinding.localToken
+  split
+  · split
+    · exact .refl
+    · split
+      · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+      · split
+        · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+        · exact .refl
+  · split
+    · split
+      · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+      · exact .refl
+    · have branch {yes no : Token} (b : Bool) (ht : Located t yes) (hf : Located t no) :
+          Located t (if b then yes else no) := by split <;> assumption
+      apply branch
+      · exact .refl
+      · apply branch
+        · exact keep _ _
+        · dsimp only
+          split
+          · exact keep _ _
+          · exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+
+private theorem renamed (lex) (pending : Frame.RowBinding.PendingNames) (t) :
+    Located t (Frame.RowBinding.rename lex pending t) := by
+  induction pending generalizing t with
+  | nil => exact .refl
+  | cons pair rest ih =>
+    obtain ⟨header,aliases⟩ := pair
+    unfold Frame.RowBinding.rename
+    rw [List.foldl_cons]
+    dsimp only
+    split
+    · exact ih t
+    · exact (aliased ..).trans (ih _)
+
+private theorem chosen (env ts lex t) : Located t (Template.renamed env ts lex t) := by
+  dsimp only [Template.renamed]
+  split
+  · exact .refl
+  · exact renamed ..
+
 theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
     Traced p.origins (p.bind row).2.template.toList := by
-  change Traced p.origins (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift).toList
-  rw [Template.dedent_eq]
-  intro t mem
+  change Traced p.origins (Frame.RowBinding.prepared (Frame.RowBinding.columns p.parent p.selection row).1
+    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.lexical).toList
+  rw [Template.prepared_eq,Array.toList_map,Template.dedent_eq]
+  intro t hit
+  obtain ⟨before,mem,rfl⟩ := List.mem_map.mp hit
   obtain ⟨k,ok,rfl⟩ := List.mem_mapIdx.mp mem
   obtain ⟨i,j,_,e⟩ := (Template.source p.raw).member (List.getElem_mem ok)
   have live := Nat.lt_of_lt_of_le e.bounds.1 e.bounds.2
@@ -105,7 +155,22 @@ theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
     exact Array.getElem_mem live
   refine ⟨_,List.mem_cons_of_mem _ hit,?_⟩
   rw [e.origin]
-  exact (joined p.raw i j).trans ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
+  refine (joined p.raw i j).trans (Located.trans ?_ (chosen ..))
+  exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
+
+private theorem copy (src sites env tokens i t) : Located t (Template.resolvedCopy src sites env tokens i t) := by
+  unfold Template.resolvedCopy
+  split
+  · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+  apply resolved
+  unfold Template.locatedCopy
+  split
+  · exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+  refine selected _ _ _ _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩ ?_
+  unfold Template.copy
+  dsimp only
+  repeat' first | split | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  exact ⟨rfl,rfl,Nat.le_refl _,.inr (composed ..)⟩
 
 theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
   intro t mem
@@ -115,18 +180,9 @@ theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins m
     rw [getElem!_pos p.raw i live,Array.mem_toList_iff]
     exact Array.getElem_mem live
   refine ⟨_,List.mem_cons_of_mem _ raw,(joined p.raw i j).trans ?_⟩
-  unfold Template.resolvedCopy
-  split
-  · exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
-  apply resolved
-  unfold Template.locatedCopy
-  split
-  · exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
-  refine selected _ _ _ _ ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩ ?_
-  unfold Template.copy
-  dsimp only
-  repeat' first | split | exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.sub_le _ _,.inr rfl⟩
-  exact ⟨rfl,rfl,Nat.sub_le _ _,.inr (composed ..)⟩
+  refine Located.trans ?_ (copy ..)
+  refine Located.trans ?_ (chosen ..)
+  exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
 theorem earlier {ts : Array Token} (live : i+1 < ts.size) : ts[i]! ∈ ts.toList.dropLast := by
   have pos : i < ts.pop.size := by simp; omega
@@ -196,7 +252,8 @@ theorem prepared (bind : Pattern.Binds p row made) :
   intro c eq
   cases Option.some.inj eq
   refine ⟨?_,p.template row⟩
-  change (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift).size+1 = (made.push p.marker).size
-  rw [Array.size_push,dedent_size,Template.Substituted.size bind]
+  change (Frame.RowBinding.prepared (Frame.RowBinding.columns p.parent p.selection row).1
+    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.lexical).size+1 = (made.push p.marker).size
+  rw [Template.prepared_size,Array.size_push,dedent_size,Template.Substituted.size bind]
 
 end ViveProofs.Parser.Layout.Static

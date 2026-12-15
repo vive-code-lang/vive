@@ -69,6 +69,7 @@ structure FragmentHeads where
   reserved : Std.HashMap String Bool
   stop : Nat
   rows : Array FragmentHead
+  commands : Array String
 
 structure FragmentLocals where
   keys : Array String := #[]

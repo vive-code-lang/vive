@@ -70,7 +70,8 @@ def scope (i : Nat) (active : List Level) := active.dropWhile (·.stop <= i)
 def copyScope (tables : Family.Scope) (line : Nat) (ts : Array Token) : Option PrivateRoots :=
   -- A range or field projection can select a private name absent from the tokens.
   let indirect := fun (t : Token) =>
-    roleMarker t.text && !(tables.privateRoots t.sourceLine).get.isEmpty
+    let roots := tables.privateRoots t.sourceLine
+    roots.selected?.isSome || roleMarker t.text && !roots.get.isEmpty
   if ts.any (fun t => privateName t.text || indirect t) then some (tables.privateRoots line)
   else none
 
@@ -86,6 +87,7 @@ def copyToken (outer : PrivateRoots) (line : Nat) (stamp : String) (t : Token) :
   else
     let text := copyName outer stamp t.text
     let role := match t.role with
+      | .privateWord key => .privateWord (copyName outer stamp key)
       | .composed marks =>
         -- The stamp lengthens the first private root and moves its suffix.
         let shifted := if text == t.text then marks else marks.map fun (off,m) =>
@@ -143,7 +145,7 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
     | .family selection =>
       let source := tokens.extract first body.stop
       let splice := tokens[i+1]!.text != "for"
-      let outer := copyScope tables anchor.line source
+      let outer := if selection.rows.size > 1 then copyScope tables anchor.line source else none
       let rows ← RowBinding.foldM pending i anchor.line first source (body.shift+removed) selection tables.sites out fun acc index bound context => do
         let nested ← expand (some context) tables path (bound.push tokens.back!)
         return enclose acc anchor splice nested outer index

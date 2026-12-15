@@ -222,7 +222,11 @@ def statement (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Nat :=
   if i < k && k < limit then k else inlineStart ts i limit
 
 def inspect (ts : Array Token) (i limit : Nat) (test := tested? ts i) : Option Insert := do
-  let group ← group? ts (statement ts i limit test) limit
+  let start := statement ts i limit test
+  let group ← group? ts start limit
+  -- An indented body makes this a header. The enclosing column may
+  -- still supply the loop keyword. Inline tests keep their own call.
+  guard (!(group.call && start == i && limit+1 < ts.size && ts[limit]!.column > ts[i]!.column))
   let (stop,args) ← arguments ts group.limit group.first #[] group.call
   return ⟨group,stop,args⟩
 

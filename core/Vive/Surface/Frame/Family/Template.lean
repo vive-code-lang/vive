@@ -64,16 +64,22 @@ def hole (ts : Array Token) (i : Nat) :=
   ts[i]!.text == "{" && adjacent ts i && holeName ts[i+1]!.text &&
     adjacent ts (i+1) && ts[i+2]!.text == "}"
 
-/-- A private symbol can occur after a literal prefix or separator. -/
+/-- A quoted input can fill a hole inside a longer name. -/
+def suppliedQuote (t : Token) :=
+  (t.role matches .composed _ | .privateWord _) && t.text.front == '`'
+
+def selection (ts : Array Token) (i : Nat) := hole ts i || suppliedQuote ts[i]!
+
+/-- A later selection can join an already assembled piece. -/
 @[inline] def namePart (accepts : String → Bool) (t : Token) :=
-  accepts t.text || (t.role matches .composed _) &&
-    accepts (t.text.replace Identifier.privatePrefix "")
+  accepts t.text || (t.role matches .composed _) && accepts (t.text.replace Identifier.privatePrefix "") ||
+    (nameChar t.text.front || t.text.front == '{') && t.text.length > 1 && t.text.contains '{'
 
 def starts (ts : Array Token) (i : Nat) :=
-  hole ts i || (adjacent ts i && hole ts (i+1) && namePart placeName ts[i]!)
+  selection ts i || (adjacent ts i && selection ts (i+1) && namePart placeName ts[i]!)
 
 def follows (ts : Array Token) (i : Nat) :=
-  adjacent ts (i-1) && (hole ts i || namePart (·.toSubstring.all nameChar) ts[i]!)
+  adjacent ts (i-1) && (selection ts i || namePart (·.toSubstring.all nameChar) ts[i]!)
 
 @[inline] def piece (ts : Array Token) (i : Nat) (out : String) (word : String → String) :=
   if hole ts i then (i+3,out ++ word ("{" ++ ts[i+1]!.text ++ "}"))
@@ -109,12 +115,14 @@ private def joinedMarks (ts : Array Token) (i stop : Nat) : LocalMarks := Id.run
     let t := ts[j]!
     if let .composed parts := t.role then
       for (p,m) in parts do marks := (offset+p,m) :: marks
+    else if let .privateWord key := t.role then
+      if suppliedQuote t then marks := (offset,⟨t.text.length,some key⟩) :: marks
     offset := offset + t.text.length
   return marks.reverse
 
 /-- A lone hole carries its mark on its opening brace. -/
 def joinedRole (ts : Array Token) (i stop : Nat) :=
-  if stop ≤ i+3 then ts[i]!.role else
+  if stop ≤ i+1 || (stop == i+3 && hole ts i) then ts[i]!.role else
     let marks := joinedMarks ts i stop
     if marks.isEmpty then ts[i]!.role else .composed marks
 
@@ -162,7 +170,7 @@ end Template
 /-- Rejoin template names once while column distances still refer
     to the spelling of the original constituent tokens. -/
 def rowTemplate (ts : Array Token) :=
-  if ts.any (·.text == "{") then Template.walk ts 0 (Array.mkEmpty ts.size) else ts
+  if ts.any (fun t => t.text == "{" || Template.suppliedQuote t) then Template.walk ts 0 (Array.mkEmpty ts.size) else ts
 
 theorem rowTemplate_size (ts : Array Token) : (rowTemplate ts).size ≤ ts.size := by
   unfold rowTemplate

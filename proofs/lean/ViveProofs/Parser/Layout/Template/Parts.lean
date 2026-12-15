@@ -67,17 +67,20 @@ theorem Hole.spelled (h : Hole ts i) :
   rw [spelling_join (b:=i+2) (by omega) (by omega),spelling_join (a:=i) (b:=i+1) (by omega) (by omega)]
   rw [single (i:=i) (by omega),single (i:=i+1) (by omega),single (i:=i+2) (by omega),h.left,h.right]
 
+def Selection (ts : Array Token) (i : Nat) :=
+  Hole ts i ∨ suppliedQuote ts[i]!
+
 def Starts (ts : Array Token) (i : Nat) :=
-  Hole ts i ∨ Touch ts i ∧ Hole ts (i+1) ∧ namePart Frame.placeName ts[i]!
+  Selection ts i ∨ Touch ts i ∧ Selection ts (i+1) ∧ namePart Frame.placeName ts[i]!
 
 def Follows (ts : Array Token) (i : Nat) :=
-  Touch ts (i-1) ∧ (Hole ts i ∨ namePart (·.toSubstring.all nameChar) ts[i]!)
+  Touch ts (i-1) ∧ (Selection ts i ∨ namePart (·.toSubstring.all nameChar) ts[i]!)
 
 theorem starts_iff : starts ts i = true ↔ Starts ts i := by
-  simp only [starts,Starts,Bool.and_eq_true,Bool.or_eq_true,hole_iff,adjacent_iff,and_assoc]
+  simp only [starts,Starts,selection,Selection,Bool.and_eq_true,Bool.or_eq_true,hole_iff,adjacent_iff,and_assoc]
 
 theorem follows_iff : follows ts i = true ↔ Follows ts i := by
-  simp only [follows,Follows,Bool.and_eq_true,Bool.or_eq_true,hole_iff,adjacent_iff]
+  simp only [follows,Follows,selection,Selection,Bool.and_eq_true,Bool.or_eq_true,hole_iff,adjacent_iff]
 
 theorem Follows.live (f : Follows ts i) : i < ts.size := by have := f.1.next; omega
 

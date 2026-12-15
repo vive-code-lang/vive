@@ -111,20 +111,20 @@ def Lexical.free (lex : Lexical) (t : Token) (key : String) :=
   ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
     !visible lex.rows lex.headers provider.definition key
 
+/-- Each rendered private symbol has one extra terminal character. -/
+private def component (t : Token) (i : Nat) : Token :=
+  let off := if t.text.contains Identifier.privatePrefix.front then
+      i - ((t.text.take i).splitOn Identifier.privatePrefix).length.pred
+    else i
+  match t.part with
+  | .argument parent role start => {t with part := .argument parent role (start+off)}
+  | _ => {t with sourceColumn := t.sourceColumn+off}
+
 /-- A component can arrive through a helper's default, a written
     argument or a forwarded path. Use its own supplying column. -/
 def Lexical.excludes (lex : Lexical) (t : Token) (i : Nat) (name key : String) : Bool :=
-  if lex.headers.isEmpty || privateName name || name.contains '{' then false
-  else
-    let part := if i == 0 then t else
-      -- Each rendered private symbol has one extra terminal character.
-      let off := if t.text.contains Identifier.privatePrefix.front then
-          i - ((t.text.take i).splitOn Identifier.privatePrefix).length.pred
-        else i
-      match t.part with
-      | .argument parent role start => {t with part := .argument parent role (start+off)}
-      | _ => {t with sourceColumn := t.sourceColumn+off}
-    lex.free part key
+  !lex.headers.isEmpty && !privateName name && !name.contains '{' &&
+    lex.free (if i == 0 then t else component t i) key
 
 def Lexical.binding? (lex : Lexical) (env : Substitution.Bindings) (t : Token)
     (i : Nat) (name key : String) :=
@@ -150,7 +150,8 @@ def Lexical.binding? (lex : Lexical) (env : Substitution.Bindings) (t : Token)
 /-- An exact wrapped input supplies the key itself. An interpolation
     of a plain input can select a separate brace binding. -/
 def markedKey (mark : LocalMark) (name : String) :=
-  if mark.spelling?.isNone && !privateName name then name else "{" ++ name ++ "}"
+  if mark.spelling?.isNone && !privateName name then name
+  else "{" ++ (mark.spelling?.filter privateName).getD name ++ "}"
 
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex : Lexical := {}) :=
   compose t holes (fun part => if part.contains '{' then bindName env part else part)
@@ -201,13 +202,19 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
     return ⟨ts[i]!.column-1,i+1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,shadow outer key,none,0,none⟩
   let op := if keyword.text == "for" || keyword.text == "expand" then keyword.text else (token outer keyword).text
   guard (op == "for" || op == "expand")
-  let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
+  let parse := fun tokens pos =>
+    (Pass.finish (Family.binders true <* expect "in") {path := "",tokens,pos}).toOption
+  let (head,start) ← ((parse ts (i+2)).map fun (head,cursor) => (head,cursor.pos)) <|> do
+    let stop ← Family.separator? ts (i+2) (fun t => (token outer t).text)
+    let fields := (ts.extract (i+2) stop).push {ts[stop]! with text := "in"}
+    let (head,_) ← parse fields 0
+    return (head,stop+1)
   let names := head.names.filter (overlaps outer)
   guard (!names.isEmpty)
   let inner := names.foldl shadow outer
   let close := if i > 0 && op == "for" then operandClose? ts i else none
-  let stop := close.bind fun c => elementEnd? ts s.pos [c]
-  return ⟨ts[i]!.column,i+2,s.pos,selectorEnd ts s.pos,outer,inner,stop,0,none⟩
+  let stop := close.bind fun c => elementEnd? ts start [c]
+  return ⟨ts[i]!.column,i+2,start,selectorEnd ts start,outer,inner,stop,0,none⟩
 
 private def workerHead? (ts : Array Token) (i : Nat) (env : Substitution.Bindings) : Option Nat := do
   let word := (token env (← ts[i+1]?)).text
@@ -567,6 +574,11 @@ private def assembled (t : Token) : Bool :=
   | .composed _ => true
   | _ => t.text.contains '{' && !Family.bracedName t.text
 
+/-- A newly visible earlier declaration must not renumber other slots. -/
+private def delayedSymbol (address : String) (key : String) :=
+  let part := if key.front == '`' then "Q" ++ Source.memberName key else "N" ++ key
+  address ++ part
+
 /-- A worker keeps its own bare input name in the selector. Match an
     explicit hole only against that invocation's address. -/
 @[inline] def Context.innerHole? (p : Context) (first : Nat) (names : Array String)
@@ -575,8 +587,9 @@ private def assembled (t : Token) : Bool :=
   let key ← m.spelling?
   guard (names.contains key && m.width == t.text.length)
   let header ← origins[p.template[first-1]!.sourceLine-1]?
-  let slot ← header.caller[key]?
-  guard ((slot == t.text || slot.startsWith privateStem && privateSymbol slot == t.text) && (explicitKey? p.env t).isNone)
+  let owns := (header.caller[key]?).any fun slot => slot == t.text || slot.startsWith privateStem && privateSymbol slot == t.text
+  guard (owns || header.privateRoots.selected?.any fun plan => delayedSymbol plan.address key == t.text)
+  guard ((explicitKey? p.env t).isNone)
   return "{" ++ key ++ "}"
 
 /-- Keep an explicitly selected outer value when a worker shadows its
@@ -588,7 +601,7 @@ def Context.body (p : Context) (first : Nat) (written : Array Token) (names : Ar
     if let some key := p.innerHole? first names origins source then
       {source with text := key, role := .ordinary}
     else if supplied.text != source.text &&
-        ((interpolated origins source && !p.env.contains (firstKey p.env source)) ||
+        ((interpolated origins source && !p.env.contains (cellKey p.env (firstKey p.env source))) ||
          (names.contains supplied.text && assembled source)) then supplied else source
   written.foldl (init := Array.mkEmpty written.size) fun out t => out.push (read out.size t)
 
@@ -605,15 +618,171 @@ def columns (parent : Option Context) (f : Family) (row : Array String × Nat) :
       if f.names.contains (Family.unbraced key) then env.erase key else env) p.env
     (Substitution.addColumns env f.names row.1,sites)
 
+def lexical (parent : Option Context) (origins : Array RowOrigin) (names : Array String) (line : Nat) : Lexical :=
+  if origins.isEmpty then {} else ⟨origins,(names,line) :: parent.elim [] (·.lexical.headers)⟩
+
+private def writtenUse (origins : Array RowOrigin) (header : RowOrigin) (t : Token) : Bool :=
+  ((ownerAt? origins t.toSite).bind (·.inputs?)).any (fun p =>
+    some p.definition == header.statement? && p.address? == header.privateRoots.selected?.map (·.address)) ||
+  privateName t.text && header.caller.fold (init := false) (fun found name value =>
+    found || privateSymbol value == t.text && header.fragment.any fun scope =>
+      (scope.keys.find? name).any (·.declared))
+
+private def holeMarks (aliases : Substitution.Bindings) (written : Token → Bool) (t : Token) : LocalMarks := Id.run do
+  -- The renderer's private prefix starts with a comment marker.
+  -- Use its equal-width source spelling while locating later holes.
+  let source := if t.text.contains Identifier.privatePrefix.front then t.text.replace Identifier.privatePrefix privateStem else t.text
+  let row := Substitution.scan source aliases 0 0 ⟨"",{number := 0}⟩
+  let mut prev := 0
+  let mut at_ := 0
+  let mut parts : LocalMarks := []
+  for e in row.origin.changes.reverse do
+    let offset := at_ + (e.start-prev)
+    if written (component t offset) then
+      let text := ((t.text.toSubstring.drop offset).take e.removed).toString
+      parts := (offset,⟨e.removed,some (Family.unbraced text)⟩) :: parts
+    prev := e.start+e.inserted
+    at_ := offset+e.removed
+  return parts
+
+def original? (aliases : Substitution.Bindings) (key : String) :=
+  aliases[key]? <|> aliases[Source.memberName key]?
+
+def localToken (aliases : Substitution.Bindings) (written : Token → Bool) (t : Token) : Token :=
+  if let .spelling raw := t.role then
+    if !written t then t else match original? aliases raw with
+    | some key => {t with text := key}
+    | none => if aliases.contains ("`" ++ raw ++ "`") then {t with text := raw, role := .ordinary} else t
+  else if let some key := original? aliases t.text then
+    if written t then {t with role := .privateWord key} else t
+  else
+    let parts := if t.text.contains '{' then holeMarks aliases written t else []
+    let marks : LocalMarks := match t.role with
+      | .composed existing => if parts.isEmpty then existing else
+        (existing ++ parts.filter fun (p : Nat × LocalMark) => (existing.lookup p.1).isNone).mergeSort fun a b => a.1 ≤ b.1
+      | _ => parts.reverse
+    if marks.isEmpty then t else
+      let choose := fun (offset : Nat) (mark : LocalMark) (key : String) =>
+        let raw := if privateName key then mark.spelling?.getD key else Family.unbraced key
+        if !written {(component t offset) with text := key} then none
+        else if privateName key || Family.inBraces key then
+          Substitution.interpolation aliases raw <|> original? aliases raw
+        else original? aliases raw
+      if marks.any fun (_,m) => m.width == t.text.length then
+        compose t marks id fun offset mark key => ((choose offset mark key).getD key,true)
+      else
+        let remap := fun (part : Nat × LocalMark) =>
+          let key := (t.text.drop part.1).take part.2.width
+          match choose part.1 part.2 key with
+          | none => part
+          | some symbol => if symbol == key then part else (part.1, {part.2 with spelling? := some symbol})
+        let parts := marks.map remap
+        let size := marks.head?.elim 0 (·.1)
+        let root := t.text.take size
+        if let some slot := (aliases[root]?).filter (fun _ => written t) then
+          compose t ((0,⟨size,some root⟩) :: parts) id fun i _ name => (if i == 0 then slot else name,true)
+        else {t with role := .composed parts}
+
+def delayed? (header : RowOrigin) (outer : Substitution.Bindings) : Option Substitution.Bindings := Id.run do
+  let some select := header.privateRoots.selected? | return none
+  let some scope := header.fragment | return none
+  let args := header.caller.fold (init := none) fun (env : Option Substitution.Bindings) key name =>
+    let private_ := name.startsWith privateStem && (scope.keys.find? key).any (fun r => !r.marks.isEmpty)
+    let name := if private_ then privateSymbol name else name
+    let supplied : Option String := do
+      let input ← scope.keys[key]?
+      let site ← input.modules.lookup 0
+      let address ← (← site.inputs?).address?
+      outer[delayedSymbol address (Family.unbraced name)]?
+    let value := supplied.getD (bindName outer name)
+    if value == name then env else some ((env.getD header.caller).insert key value)
+  let args := select.commands.foldl (init:=args) fun updates key =>
+    if header.caller.contains key then updates else
+      (outer[delayedSymbol select.address key]?).elim updates fun value =>
+        some ((updates.getD header.caller).insert key value)
+  let some args := args | return none
+  let picked := select.names args
+  let slot := fun key => (header.caller[key]?).filter fun name =>
+    name.startsWith privateStem && (scope.keys.find? key).any (·.declared)
+  let (aliases,changed) := picked.foldl (init := (({} : Substitution.Bindings),false)) fun (names,changed) key =>
+    if let some name := slot key then
+      let bare := Source.memberName key
+      (names.insert key (privateSymbol name),changed || bare != key && !picked.contains bare && (slot bare).isSome)
+    else (names.insert key (delayedSymbol select.address key),true)
+  unless changed do return none
+  return some aliases
+
+abbrev PendingNames := List (RowOrigin × Substitution.Bindings)
+
+structure Targets where
+  pending : PendingNames := []
+  words : Std.HashSet String := {}
+  owners : Std.HashMap String PendingNames := {}
+
+def pendingNames (lex : Lexical) (env : Substitution.Bindings) (ts : Array Token) : Targets := Id.run do
+  let some (keys,_) := lex.headers.head? | return {}
+  -- Every grammatical head consists of lowercase letters. A protected
+  -- input or an interpolation can still supply a piece of that word.
+  let piece := fun (s : String) => s.toSubstring.all Char.isLower || s.front == '`' || s.contains '{'
+  unless keys.any (fun k => (env[k]?).any piece) do return {}
+  let mut pending := []
+  let mut words : Std.HashSet String := {}
+  let mut owners : Std.HashMap String PendingNames := {}
+  let mut line := 0
+  for t in ts do
+    if t.sourceLine != line then
+      line := t.sourceLine
+      let some row := lex.rows[line-1]? | continue
+      let some plan := row.privateRoots.selected? | continue
+      if !owners.contains plan.address then
+        if let some aliases := delayed? row env then
+          let entry := (row,aliases)
+          pending := entry :: pending
+          owners := owners.insert plan.address [entry]
+          words := aliases.fold (init:=words) fun acc key _ => acc.insert (Source.memberName key)
+        else owners := owners.insert plan.address []
+  return ⟨pending,words,owners⟩
+
+def rename (lex : Lexical) (pending : PendingNames) (t : Token) :=
+  pending.foldl (fun token (header,aliases) =>
+    let shared := Family.inBraces token.text && lex.headers.any fun (columns,k) =>
+      columns.contains (Family.unbraced token.text) && lex.rows[k-1]?.any (·.statement? == header.statement?)
+    if shared then token else localToken aliases (writtenUse lex.rows header) token) t
+
+/-- A generated name can combine material from several invocations.
+    Use the single owner when every component came from the same one. -/
+def candidates (lex : Lexical) (index : Targets) (t : Token) : PendingNames :=
+  let pending := index.pending
+  let raw := match t.role with
+    | .spelling key => key
+    | _ => t.text
+  let braces := t.text.contains '{'
+  if !braces && !(t.role matches .composed _) && !index.words.contains (Source.memberName raw) then []
+  else if pending.tail.isEmpty then pending
+  else
+    let owner := fun (part : Token) => ((ownerAt? lex.rows part.toSite).bind (·.inputs?)).bind (·.address?)
+    let parts := match t.role with
+      | .composed marks => marks.map Prod.fst
+      | _ => []
+    let holes := if braces then t.text.toList.zipIdx.filterMap (fun (c,i) => if c == '{' then some i else none) else []
+    let keys := (0 :: parts ++ holes).filterMap fun i => owner (if i == 0 then t else component t i)
+    match keys with
+    | [] => if t.text.contains Identifier.privatePrefix.front then pending else []
+    | a::rest =>
+      if rest.all (· == a) then index.owners.getD a []
+      else pending.filter fun scope => scope.1.privateRoots.selected?.any fun plan => keys.contains plan.address
+
+def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
+  let index := pendingNames lex env ts
+  if index.pending.isEmpty then ts else ts.map fun t => rename lex (candidates lex index t) t
+
 @[inline] def apply (parent : Option Context) (f : Family) (row : Array String × Nat)
     (template : Array Token) (lex : Lexical) : Array Token × Context :=
   let (env,sites) := columns parent f row
+  let template := prepared env template lex
   let (bound,scopes) := walk template env 0 [] (Array.mkEmpty template.size) sites lex
   let fallback := parent.elim [] fun p => p.fallback.filter fun key => env.contains key && !f.names.contains key
   (bound,⟨template,env,sites,scopes,fallback,lex⟩)
-
-def lexical (parent : Option Context) (origins : Array RowOrigin) (names : Array String) (line : Nat) : Lexical :=
-  if origins.isEmpty then {} else ⟨origins,(names,line) :: parent.elim [] (·.lexical.headers)⟩
 
 /-- Select each row in source order. Statement and operand readers
     share the authored template, indentation and enclosing columns. -/

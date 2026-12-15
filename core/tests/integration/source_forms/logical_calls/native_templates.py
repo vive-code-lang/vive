@@ -2652,6 +2652,61 @@ pub fn caller() -> first second picked:word
         self.assertEqual(observe(fn), (1, 3, 11))
         self.check_framed("sourceProgram")
 
+    def test_nested_selected_commands_keep_fragment_names(self):
+        fn = self.export("""fn f_3_7_5():word => 375
+fragment Store(place dst, syntax call)
+  dst +%= call
+fragment Pass(place dst, syntax selected, syntax outer, syntax command, syntax decl)
+  decl saved:word
+  saved = 4
+  command `n` := 5
+  expand Store(dst, f_{outer}_{selected}_{n}())
+  dst +%= saved
+fragment Pick(place dst, syntax op, syntax step, syntax sep, syntax cell={n})
+  static if false
+    later step skipped sep [9]
+      dst = skipped
+  op step (decl,
+           n) sep [(let,7)]
+    op step later sep [static]
+      later step m sep [2]
+        expand Pass(dst, n, cell, later, decl)
+        dst +%= n +% m
+pub fn caller():word
+  x := 0
+  saved := 2
+  static for n in [3]
+    static expand a b c in [static expand in, static expand in]
+      expand Pick(x,a,b,c)
+  return x *% 10 +% saved
+""", [])
+        self.assertEqual(observe(fn)[0], 7762)
+        self.check_framed("sourceProgram")
+
+    def test_selected_range_headers_keep_generated_locals(self):
+        fn = self.export("""fn f_5_1():word => 1
+fn f_5_2():word => 2
+fragment Add(place dst, syntax role, syntax index)
+  dst +%= role +% index
+fragment Walk(place dst, syntax decl, syntax cmd, syntax head, syntax sep, syntax key, syntax idx)
+  static p := 5
+  cmd head i sep 1..3
+    decl saved_{key}:word
+    saved_{key} = f_{p}_{i}()
+    head j_{idx} sep ..4 where j_{idx} > 1
+      expand Add(dst, saved_{key}, j_{idx})
+pub fn caller():word
+  saved_4 := 8
+  j_1 := 3
+  x := 0
+  static expand a b c d n in [let static for in 4, let static for in 5]
+    expand Walk(x,a,b,c,d,n,1)
+  return x *% 100 +% saved_4 *% 10 +% j_1
+
+""", [])
+        self.assertEqual(observe(fn)[0], 3283)
+        self.check_framed("sourceProgram")
+
     def test_selected_keywords_precede_binders(self):
         fn = self.export("""fn pass(n:word):word => n
 pub fn caller() -> a b:word

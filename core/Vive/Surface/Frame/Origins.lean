@@ -34,6 +34,7 @@ structure SuppliedInput (roles : Type) where
 
 structure InputBindings (roles : Type) where
   definition : String × Nat
+  address? : Option String
   find? : String → Option (SuppliedInput roles)
 
 inductive RoleScope where
@@ -218,7 +219,8 @@ def LocalRow.supplied (row : LocalRow) (remaining : Nat) :=
 
 /-- Preserve an explicit quote even if the declaration used a bare spelling. -/
 def LocalMark.atKey (m : LocalMark) (key : String) :=
-  if key.front == '`' then {m with spelling? := some key} else m
+  if key.front == '`' then {m with spelling? := some key} else
+  if Family.inBraces key && m.spelling?.isSome then {m with spelling? := some (Family.unbraced key)} else m
 
 /-- Locate all roles of an inserted token with one replay of the row. -/
 inductive TokenOrigin where
@@ -280,7 +282,8 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
   let input := origin.holeInput? row.caller hole
   let name ← Family.explicit? row.caller (input.getD hole)
   guard (if text == "{".toSubstring then Family.bracedName name else
-    text.take name.length == name.toSubstring && Family.inputName name)
+    text.take name.length == name.toSubstring &&
+      (Family.inputName name || (row.privateRoots.selected?.isSome && name.front.isDigit)))
   return {width := name.length, spelling? := input.map fun _ => key}
 
 @[inline] def holeStart (text : String) (byte := 0) :=
@@ -289,7 +292,7 @@ def LocalRow.holeInput? (origin : LocalRow) (caller : Substitution.Bindings) (ho
 
 @[inline] def RowOrigin.holeAt? (row : RowOrigin) (text : Substring) (read : Unit → TokenOrigin) : Option LocalMark := do
   let origin ← row.fragment
-  guard (holeStart text.str text.startPos.byteIdx)
+  guard (holeStart text.str text.startPos.byteIdx || Lexer.digit (Lexer.byteAt text.str text.startPos.byteIdx))
   (read ()).hole? row origin text
 
 def RowOrigin.suppliedHole? (row : RowOrigin) (column : Nat) (text : Substring) :=
@@ -384,7 +387,7 @@ def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source :
 
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file =>
-    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.input?⟩
+    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.privateRoots.selected?.map (·.address),o.input?⟩
     {file,instance? := o.instance?,roles? : ModuleSite}
 
 /-- The lexical module of a token at its first column. A literal or

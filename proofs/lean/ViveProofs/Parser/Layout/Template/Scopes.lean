@@ -101,11 +101,14 @@ termination_by ts.size-i
 
 /-- A nested directive reads exactly the environment at its original
     token, including any worker whose formal shadows a selected column. -/
-theorem nested (parent f row) (ts : Array Token) (sources) (live : i < ts.size)
-    (keyword : (Frame.RowBinding.apply parent f row ts sources).1[i]!.text = "static") :
-    ((Frame.RowBinding.apply parent f row ts sources).2.inside i).env =
-      envAt sources (Frame.RowBinding.columns parent f row).1 ts i := by
-  let env := (Frame.RowBinding.columns parent f row).1
+theorem nested (parent f row) (raw : Array Token) (sources) (fit : i < raw.size)
+    (keyword : (Frame.RowBinding.apply parent f row raw sources).1[i]!.text = "static") :
+    let env := (Frame.RowBinding.columns parent f row).1
+    ((Frame.RowBinding.apply parent f row raw sources).2.inside i).env =
+      envAt sources env (Frame.RowBinding.prepared env raw sources) i := by
+  intro env
+  let ts := Frame.RowBinding.prepared env raw sources
+  have live : i < ts.size := by simpa [ts] using fit
   let sites := (Frame.RowBinding.columns parent f row).2
   let bound := Frame.RowBinding.walk ts env 0 [] (Array.mkEmpty ts.size) sites sources
   change bound.1[i]!.text = "static" at keyword

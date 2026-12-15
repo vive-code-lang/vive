@@ -549,7 +549,7 @@ def named (scope : Scope) (path : String) (ts : Array Token) (site : Site) :
   value scope path words site
 
 def binder (path : String) (ts : Array Token) (i : Nat) :=
-  Pass.finish (Family.parameter true <* expect ":=") {path,tokens:=ts,pos:=i+1}
+  Pass.finish (Family.parameter true <* expect ":=") {path,tokens:=ts,pos:=FamilyDirective.binderHead ts i+1}
 
 def lineEnd (tokens : Array Token) (line i : Nat) :=
   (Logical.Rows.scan tokens line false i false (fun j => tokens[j]!.text != "<eof>")).1

@@ -20,10 +20,14 @@ def Use.privateKeys (u : Use) :=
   names ++ u.values.map (·.formal)
 
 def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
+  let heads? := u.family.locals.selected?.filter fun _ => active.statements
   let names := u.privateKeys
-  if names.isEmpty then {u with privateRoots := active.privateRoots} else
-    let address := (active.address first).map toString
-    let stem := privateStem ++ String.intercalate "_" address ++ "_"
+  if names.isEmpty && heads?.isNone then {u with privateRoots := .issue active.privateRoots.symbols none} else
+    let stem := privateStem ++ String.intercalate "_" ((active.address first).map toString) ++ "_"
+    -- Later selections share the first slot after the fixed locals.
+    let selected? := heads?.map fun heads =>
+      let address := privateSymbol (stem ++ toString names.size)
+      {address, names := FragmentLocals.select heads, commands := heads.commands : CommandScope}
     let (bindings,keys) := Analysis.Indexed.foldlArray names (u.bindings,u.keys) fun (bindings,keys) i key =>
       let value := stem ++ toString i
       let spelling? := if active.statements then some (Family.unbraced key) else none
@@ -36,9 +40,9 @@ def Use.scoped (u : Use) (first : Nat) (active : Active) : Use :=
         if hole != key && u.bindings.contains hole then (env,local_) else
           (env.insert hole ("{" ++ value ++ "}"),local_.insert hole {marks := [(1,{width := value.length})]})
     let parent := active.privateRoots
-    let privateRoots := Thunk.mk fun _ =>
+    let symbols := Thunk.mk fun _ =>
       names.foldl (fun roots key => roots.insert (privateSymbol bindings[key]!)) parent.get
-    {u with bindings,keys,privateRoots}
+    {u with bindings,keys,privateRoots := .issue symbols selected?}
 
 end Vive.Surface.Frame.DeclarationFamily
 
@@ -96,7 +100,7 @@ def Inputs.annotation (env : Inputs) (ty : String) : String × LocalKey :=
   if (env.parameters.get[ty]?).any (fun input => !input.captured) then
     (env.bindings.getD ty ty,env.keys.getD ty {})
   else if Identifier.valid ty then
-    let roles? := env.family.statement?.map fun name => RoleScope.statement ⟨name,fun _ => none⟩
+    let roles? := env.family.statement?.map fun name => RoleScope.statement ⟨name,none,fun _ => none⟩
     (ty,{modules := [(0,{file := env.family.file,roles?})]})
   else DeclarationFamily.markedDefault ty env.types.get env.keys env.family
 

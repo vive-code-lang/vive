@@ -4489,7 +4489,13 @@ before the suffix, even when the suffix begins with a digit. Passing
 such a name to another fragment preserves that boundary.
 Supplied or composed command words MUST give literal bindings the
 same scope as the corresponding written command. This includes
-`static`, the loop keyword and `in`. A bare suffix after a hole
+`static`, the loop keyword and `in`, even when an enclosing column
+supplies one or more of these words. The same rule applies to range
+selectors, runtime `for` and declarations such as `let`. A generated name
+MUST keep its private root when a row supplies its suffix.
+Repeated invocations MUST
+keep declarations private to each copy. Selecting another header or
+passing the column to a helper MUST preserve its identity. A bare suffix after a hole
 MUST NOT acquire the identity of a private local. For example,
 `{lead}n` spells `in` when `lead` is `i`, even under a private `n`.
 Write `{lead}{n}` to read the private selection too.

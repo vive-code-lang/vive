@@ -17,7 +17,7 @@ open Declared (Document)
 namespace Collection
 
 open Vive.Surface.Frame.FragmentLocals
-  (resolve infer targets declared logicalRows privateKey readHead prepareHead suppliedHead)
+  (resolve infer targets declared logicalRows privateKey readHead prepareHead suppliedHead commandNames)
 
 /-- Selection keeps only non-discarded place names from the binding
     heads and excludes every reserved parameter and explicit local. -/
@@ -40,12 +40,14 @@ theorem inferred_distinct (seen : Std.HashMap String Bool) (names : List String)
     rw [infer]
     split <;> simp [ih,inferred_iff,Std.HashMap.mem_insert]
 
-private theorem read_prepared (reserved : Std.HashMap String Bool) (row : Array Token)
+private theorem read_prepared (reserved commands : Std.HashMap String Bool) (row : Array Token)
     (env : Vive.Surface.Frame.Substitution.Bindings) :
-    readHead reserved env (prepareHead reserved row) =
-      targets reserved row (if suppliedHead reserved row (targets reserved row) then some env else none) := by
-  simp only [prepareHead,readHead]
-  split <;> rfl
+    readHead reserved env (prepareHead reserved commands (row,targets reserved row)) =
+      targets reserved row (if suppliedHead reserved commands row (targets reserved row) then some env else none) := by
+  have pick (b : Bool) (q : Array Token → Option Vive.Surface.Frame.Substitution.Bindings → Array String) :
+      (if b then some row else none).elim (q row none) (fun ts => q ts (some env)) =
+        q row (if b then some env else none) := by cases b <;> rfl
+  exact pick (suppliedHead reserved commands row (targets reserved row)) (fun ts e => targets reserved ts e)
 
 theorem private_iff :
     let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
@@ -61,10 +63,11 @@ theorem selected_iff (picked : (resolve true false ps rows written).selected? = 
     (env : Vive.Surface.Frame.Substitution.Bindings) :
     let names := (ps.map (·.key)).toList ++ (written.getD #[]).toList.map Vive.Surface.Frame.Family.unbraced
     let reserved := declared ps (written.getD #[])
+    let commands := commandNames reserved ((logicalRows rows).map (fun ts => (ts,targets reserved ts)))
     k ∈ Vive.Surface.Frame.FragmentLocals.select heads env ↔
       k ∈ written.getD #[] ∨
       (∃ row ∈ logicalRows rows, k ∈ targets reserved row
-        (if suppliedHead reserved row (targets reserved row) then some env else none)) ∧ privateKey k ∧ k ≠ "_" ∧ k ∉ names := by
+        (if suppliedHead reserved commands row (targets reserved row) then some env else none)) ∧ privateKey k ∧ k ≠ "_" ∧ k ∉ names := by
   unfold resolve at picked
   simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at picked
   split at picked

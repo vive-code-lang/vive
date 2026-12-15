@@ -36,7 +36,7 @@ OUTCOMES = {
     "checked_slots": 3,
     "generated_workers": 9,
     "worker_labels": 2072,
-    "supplied_binders": 66,
+    "supplied_binders": 183,
     "inner_column": 1818,
     "initial_column": 1413,
     "crossed_column": 442,

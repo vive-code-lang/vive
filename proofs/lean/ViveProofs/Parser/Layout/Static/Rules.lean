@@ -109,7 +109,7 @@ theorem Pattern.bind_iff (p : Pattern) : (p.bind row).1 = out ↔ p.Binds row ou
   Template.apply_iff
 
 def Pattern.outer (p : Pattern) (codes : Frame.Family.Scope) :=
-  Frame.Logical.Static.copyScope codes p.anchor.line p.source
+  if p.selection.rows.size > 1 then Frame.Logical.Static.copyScope codes p.anchor.line p.source else none
 
 def Pattern.block (p : Pattern) (codes : Frame.Family.Scope) (n : Nat) (ts : Array Token) :=
   let ts := Frame.Logical.Static.copiedBody (p.outer codes) p.anchor.line n ts

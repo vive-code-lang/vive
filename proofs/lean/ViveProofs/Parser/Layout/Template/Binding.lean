@@ -411,10 +411,23 @@ private theorem aligned_eq (ts : Array Token) (removed : Nat) :
   apply Array.toList_inj.mp
   simpa [aligned] using dedent_eq ts removed
 
+abbrev renamed (env : Frame.Substitution.Bindings) (ts : Array Token) (lex : Frame.RowBinding.Lexical) :=
+  let index := Frame.RowBinding.pendingNames lex env ts
+  if index.pending.isEmpty then id else fun t => Frame.RowBinding.rename lex (Frame.RowBinding.candidates lex index t) t
+
+theorem prepared_eq (env ts lex) :
+    Frame.RowBinding.prepared env ts lex = ts.map (renamed env ts lex) := by
+  unfold Frame.RowBinding.prepared renamed
+  dsimp only
+  split <;> simp
+
+@[simp] theorem prepared_size (env ts lex) : (Frame.RowBinding.prepared env ts lex).size = ts.size := by
+  rw [prepared_eq,Array.size_map]
+
 def Substituted (env : Frame.Substitution.Bindings) (removed : Nat) (ts out : Array Token) (sites : Frame.RowSites := none)
     (sources : Frame.RowBinding.Lexical := {}) :=
   ∃ template, Rejoin ts 0 template ∧
-    let body := aligned template.toArray removed
+    let body := Frame.RowBinding.prepared env (aligned template.toArray removed) sources
     out.toList = body.toList.mapIdx (resolvedCopy sources sites env body)
 
 abbrev Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token)
@@ -428,10 +441,11 @@ theorem apply_iff {f : Frame.Family} {row : Array String × Nat} :
   rw [aligned_eq]
   let body := aligned (rowTemplate ts) removed
   let sel := Frame.RowBinding.columns parent f row
+  let issued := Frame.RowBinding.prepared sel.1 body sources
   have eq : (Frame.RowBinding.apply parent f row body sources).1.toList =
-      body.toList.mapIdx (resolvedCopy sources sel.2 sel.1 body) := by
-    simpa [Frame.RowBinding.apply,scopes,sel] using
-      walk_eq sources sel.2 sel.1 body 0 (Array.mkEmpty body.size) #[]
+      issued.toList.mapIdx (resolvedCopy sources sel.2 sel.1 issued) := by
+    simpa [Frame.RowBinding.apply,scopes,sel,issued] using
+      walk_eq sources sel.2 sel.1 issued 0 (Array.mkEmpty issued.size) #[]
   constructor
   · rintro rfl
     exact ⟨_,source ts,by simpa using eq⟩
@@ -454,8 +468,9 @@ theorem row_iff {f : Frame.Family} {row : Array String × Nat} :
 theorem Substituted.origin (h : Substituted env removed ts out sites sources) (hit : t ∈ out.toList) :
     ∃ i j k, i < j ∧ j ≤ ts.size ∧ k < (rowTemplate ts).size ∧
       (∀ a, i ≤ a → a < j → ts[a]!.line = ts[i]!.line ∧ ts[a]!.column = ts[i]!.column + extent ts i a) ∧
-      t = resolvedCopy sources sites env (aligned (rowTemplate ts) removed) k
-        (positioned (rowTemplate ts) removed k (spanToken ts i j)) := by
+      let body := aligned (rowTemplate ts) removed
+      t = resolvedCopy sources sites env (Frame.RowBinding.prepared env body sources) k
+        (renamed env body sources (positioned (rowTemplate ts) removed k (spanToken ts i j))) := by
   obtain ⟨template,trace,eq⟩ := h
   have arrived := trace.unique (source ts)
   subst template
@@ -465,7 +480,7 @@ theorem Substituted.origin (h : Substituted env removed ts out sites sources) (h
   have raw : k < (rowTemplate ts).toList.length := by simpa [aligned] using inside
   obtain ⟨i,j,_,e⟩ := trace.member (List.getElem_mem raw)
   refine ⟨i,j,k,e.bounds.1,e.bounds.2,by simpa using raw,fun _ => e.position,?_⟩
-  simp only [aligned,List.toList_toArray,List.getElem_mapIdx]
+  simp only [prepared_eq,Array.toList_map,List.getElem_map,aligned,List.toList_toArray,List.getElem_mapIdx]
   rw [e.origin]
 
 theorem Substituted.size (h : Substituted env removed ts out sites sources) : out.size = (rowTemplate ts).size := by

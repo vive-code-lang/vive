@@ -148,6 +148,12 @@ def _private_owners(fragment, src, rows, scopes):
     members = fragment.fallbacks
     if not members and not fragment.selection_uses and (not lexical or len(fragment.callers) < 2):
         return {}, set()
+    # A selected bare name can also denote a caller's place on other rows.
+    # When all uses pass it by name, expose one required input on every call.
+    for name in fragment.slots & members.keys() & (fragment.supplied_columns | fragment.caller_columns.keys()):
+        fallback, given = members[name]
+        if name == fallback and name not in provider and set(given.values()) <= {name}:
+            del members[name]
     lexical -= members.keys()
     private = {}
     for site in fragment.callers:
@@ -655,7 +661,7 @@ def _caller_columns(files, owner, words, rows):
         if default := next(iter(owner[site].default_sources.values()), None):
             yield from _name_tokens(*rows[f"{src.path}:{default[1].line}"])
 
-    def components(route, calls, column):
+    def components(route, calls, column, col):
         # A literal and a composed name can select the same column.
         # Follow each supplied prefix to the caller who wrote it.
         wanted = {column}
@@ -672,6 +678,12 @@ def _caller_columns(files, owner, words, rows):
             for t, term in terms(site):
                 if "{" not in term:
                     continue
+                # An explicit outer read in a helper that selects both
+                # spellings needs its own input through the whole call chain.
+                if (j == 0 and t.column == col and term == column and term.startswith("{")
+                        and {term, term[1:-1]} <= f.supplied_columns and t not in rows[site][0].template_binders):
+                    parts[column].append((column, (t.start, t.start + len(term))))
+                    continue
                 key, value = expand_name(term, env)
                 if value not in wanted:
                     continue
@@ -682,7 +694,7 @@ def _caller_columns(files, owner, words, rows):
                     else:
                         passed.add(env[source])
                 if first := term.partition("{")[0]:
-                    parts[value].append((first, t))
+                    parts[value].append((first, (t.start, t.end)))
             for name in sorted(wanted):
                 if name in names and (name not in f.bound or name in f.declared):
                     parts[name].append((name, None))
@@ -693,11 +705,12 @@ def _caller_columns(files, owner, words, rows):
     def role(f, src, name):
         if name not in f.caller_columns:
             reserved = {name, "{" + name + "}", "`" + name + "`"} & f.bound
-            f.caller_columns[name] = fresh(f.inputs | {t.text for t in src.tokens}, "caller_" + name) if reserved else name
+            stem = name.strip("{}")
+            f.caller_columns[name] = fresh(f.inputs | {t.text for t in src.tokens}, "caller_" + stem) if reserved or stem != name else name
         return f.caller_columns[name]
 
     for src in files.values():
-        for (line, _), ((file, index), (head, column)) in src.trace("ambient_selection"):
+        for (line, col), ((file, index), (head, column)) in src.trace("ambient_selection"):
             path = src.locate(file)
             calls = src.invocations[path, index]
             outer = src.invocations.get((path, head), ())
@@ -714,7 +727,7 @@ def _caller_columns(files, owner, words, rows):
                         break
                     if key in parent.bound and key.startswith("{"):
                         parent.bound.add(key[1:-1])
-                    if key == column:
+                    if key == column and not (key.startswith("{") and key in parent.supplied_columns):
                         if not protected:
                             parent.member(key, key, {})
                         elif t.start not in provider.input_patterns:
@@ -725,7 +738,7 @@ def _caller_columns(files, owner, words, rows):
                 if protected:
                     parent.bound.add(column)
 
-            for caller_chain, name, prefix in components(route, calls, column):
+            for caller_chain, name, prefix in components(route, calls, column, col):
                 value = name
                 # A private binder prefix cannot supply the same literal
                 # to another helper, even from a different loop.
@@ -737,8 +750,8 @@ def _caller_columns(files, owner, words, rows):
                         f.bound.discard(name)
                     key = role(f, provider, name)
                     if body == caller_chain[0] and prefix:
-                        provider.replace(prefix.start, prefix.end, "{" + key + "}")
-                    if key != name and name not in f.bound:
+                        provider.replace(*prefix, "{" + key + "}")
+                    if key != name and not name.startswith("{") and name not in f.bound:
                         for t, word in terms(body):
                             if word == name:
                                 provider.replace(t.start, t.end, key)
@@ -772,18 +785,7 @@ def _name_tokens(src, row):
             yield token, name.group()
 
 
-def _bare_after(src, binder, margin):
-    tokens = src.tokens
-    start = bisect_left(tokens, binder.end, key=lambda t: t.start)
-    for i in range(start, len(tokens)):
-        if tokens[i].column <= margin:
-            break
-        if tokens[i].text == binder.text and tokens[i - 1].text not in ("{", ".", "::"):
-            return True
-    return False
-
-
-def _selected_binders(src, fragment, row, labels, margin):
+def _selected_binders(src, fragment, row, labels, selected):
     """A draft input could select a public static column in the body."""
     if not fragment.instances:
         return
@@ -792,7 +794,10 @@ def _selected_binders(src, fragment, row, labels, margin):
         return
 
     def keyword(index, *values):
-        return fragment.keyword(names[index][1], *values)
+        # An input can itself name a column selected by the enclosing row.
+        name = names[index][1]
+        return fragment.keyword(name, *values) or bool(selected) and all(
+            expand_name(expand_name(name, env)[1], env)[1] in values for env in selected)
 
     if not keyword(0, "static"):
         return
@@ -801,6 +806,14 @@ def _selected_binders(src, fragment, row, labels, margin):
     elif keyword(1, "for", "expand"):
         stop = next((i for i in range(3, len(names)) if keyword(i, "in")), 2)
         binders = names[2:stop]
+        literal = names[0][1] == "static" and names[1][1] in ("for", "expand")
+        if binders and selected and not (literal and names[stop][1] == "in"):
+            # The literal selector inventory missed this indented loop.
+            head = row[0]
+            end = bisect_left(src.tokens, row[-1].end, key=lambda t: t.start)
+            while end < len(src.tokens) and src.tokens[end].column > head.column:
+                end += 1
+            src.selected_loops[f"{src.path}:{head.line}"] = head, src.tokens[end - 1], [n for _, n in binders]
     else:
         return
     inputs = {value for _, _, args, _ in fragment.instances for value in args.values()}
@@ -814,15 +827,11 @@ def _selected_binders(src, fragment, row, labels, margin):
             fragment.supplied_columns.update(args[name] for _, _, args, _ in fragment.instances if name in args)
             continue
         hole = "{" + name + "}"
-        bare = any(name in syntax_names(value.replace(hole, "")) for value in inputs)
-        if not bare and not any(hole in value for value in inputs):
+        if not any(hole in value or name in syntax_names(value) for value in inputs):
             continue
-        if bare or _bare_after(src, t, margin):
-            # Preserve the bare cell and the distinct value in a composed name.
-            fragment.supplied_columns.add(name)
-            src.replace(t.start, t.end, fragment.column_name(src, name))
-        else:
-            src.replace(t.start, t.end, hole)
+        # A nested helper can select the braced spelling independently.
+        fragment.supplied_columns.add(name)
+        src.replace(t.start, t.end, fragment.column_name(src, name))
         src.input_patterns.add(t.start)
 
 
@@ -1741,6 +1750,7 @@ def rewrite(files, sdk=()):
     for src in files.values():
         src.selector_inputs, src.varying_selectors = substitutions.selectors(src)
         src.template_binders = set()
+        src.selected_loops = {}
         src.observed_rows = columns.observed_rows(src)
         src.row_workers = columns.selected_workers(src)
         src.exposed_inputs = set()
@@ -1780,6 +1790,9 @@ def rewrite(files, sdk=()):
         storage = {t.start: name.partition(".")[0] if not i else ""
                    for name, part in storage_parts(src) for i, t in enumerate(part)}
         active = None
+        selected_headers = defaultdict(list)
+        for (line, _), (_, (bindings, _)) in src.trace("selector_rows"):
+            selected_headers[line].append(dict(bindings))
         for line, ts in groupby(src.tokens, key=lambda t: t.line):
             row = list(ts)
             site = f"{src.path}:{line}"
@@ -1806,7 +1819,7 @@ def rewrite(files, sdk=()):
                     continue
                 owner[site] = active
                 active.written.update(labels)
-                _selected_binders(src, active, row, labels, margin)
+                _selected_binders(src, active, row, labels, selected_headers[line])
                 if "static" in labels:
                     active.indices.update(k for left, k, right in zip(labels, labels[1:], labels[2:])
                                           if left in ("[", "@") and right == "]")

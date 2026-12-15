@@ -180,6 +180,8 @@ def eager_names(files, owner, rows):
     headers = {f"{src.path}:{t.line}": (t, src.tokens[f["stop"] - 1], f["fields"])
                for src in files.values() for f in src.column_inputs
                for t in [src.tokens[f["head"]]]}
+    for src in files.values():
+        headers.update(src.selected_loops)
     if not headers:
         return
     parts = {site: xs for site, row in rows.items() if (xs := list(_segments(*row)))}

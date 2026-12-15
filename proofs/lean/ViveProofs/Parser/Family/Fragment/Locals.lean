@@ -213,6 +213,26 @@ theorem privateSymbol_address (eq : privateSymbol (localValue first active i) = 
   obtain ⟨a,b,c,d,_⟩ := privateIndexed_address (congrArg (· ++ "") eq)
   exact ⟨a,b,c,d⟩
 
+theorem selected_address {u : Use} (hit : (u.scoped first active).privateRoots.selected? = some cmd) :
+    cmd.address = privateSymbol (localValue first active u.privateKeys.size) := by
+  unfold Use.scoped at hit
+  dsimp only at hit
+  split at hit
+  · contradiction
+  · split at hit
+    simp only [PrivateRoots.issue,Option.map_eq_some'] at hit
+    obtain ⟨_,_,rfl⟩ := hit
+    rfl
+
+/-- Even a generated name extending a fixed slot cannot address the
+    private locals declared by a later selection. -/
+theorem selected_disjoint {u : Use} (hit : (u.scoped first active).privateRoots.selected? = some cmd)
+    (fixed : i < u.privateKeys.size) :
+    privateSymbol (localValue first active i) ++ left ≠ cmd.address ++ right := by
+  rw [selected_address hit]
+  intro eq
+  exact (Nat.ne_of_lt fixed) (privateIndexed_address eq).2.2.2.1
+
 /-- An explicit interpolation may select a protected parameter. -/
 def Registered (key name : String) :=
   key = name ∨ key = "{" ++ name ++ "}" ∨ key = "`" ++ name ++ "`" ∨

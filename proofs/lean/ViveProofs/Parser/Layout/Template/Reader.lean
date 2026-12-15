@@ -72,20 +72,31 @@ theorem Rejoin.read (h : Rejoin ts i xs) (acc : Array Token) : (walk ts i acc).t
 theorem Rejoin.unique (a : Rejoin ts i xs) (b : Rejoin ts i ys) : xs=ys :=
   (a.read #[]).symm.trans (b.read #[])
 
-private theorem untouched (skip : ¬ts.any (·.text == "{") = true) : ¬ Starts ts i := by
+private theorem untouched (skip : ¬ts.any (fun t => t.text == "{" || suppliedQuote t) = true) : ¬ Starts ts i := by
   intro hit
-  have one : ∃ j, Hole ts j :=
+  have one : ∃ j, Selection ts j :=
     match hit with
     | .inl h => ⟨i,h⟩
     | .inr g => ⟨i+1,g.2.1⟩
   obtain ⟨j,h⟩ := one
-  have bound := h.bound
-  have valid : j < ts.size := by omega
   apply skip
   apply Array.any_eq_true.mpr
-  exact ⟨j,valid,by simpa [getElem!_pos ts j valid] using h.left⟩
+  rcases h with h | h
+  · have bound := h.bound
+    have valid : j < ts.size := by omega
+    refine ⟨j,valid,?_⟩
+    rw [←getElem!_pos ts j valid,h.left]
+    simp
+  · have valid : j < ts.size := by
+      by_cases live : j < ts.size
+      · exact live
+      · rw [getElem!_neg ts j live] at h
+        contradiction
+    refine ⟨j,valid,?_⟩
+    rw [←getElem!_pos ts j valid,h]
+    simp
 
-private theorem skipped (ts : Array Token) (fit : i ≤ ts.size) (skip : ¬ts.any (·.text == "{") = true) :
+private theorem skipped (ts : Array Token) (fit : i ≤ ts.size) (skip : ¬ts.any (fun t => t.text == "{" || suppliedQuote t) = true) :
     Rejoin ts i (ts.toList.drop i) := by
   by_cases live : i<ts.size
   · rw [List.drop_eq_getElem_cons (l:=ts.toList) live]

@@ -39,8 +39,14 @@ def staged (key : Option String) := key.any (["let", "if", "else"].contains ·)
 /-- A braced binder may still span three tokens before interpolation. -/
 def markerIndex (key : String) := if key == "{" then 4 else 2
 
+/-- Before selection, a computed keyword can look like a tuple destination. -/
+@[inline] def binderHead (ts : Array Token) (i : Nat) :=
+  let t := ts[i+1]!
+  if t.isDelimiter && t.text == "," then i+1 else i
+
 def isBinding (ts : Array Token) (i : Nat) : Bool :=
-  let pos := i + markerIndex ts[i+1]!.text
+  let first := binderHead ts i
+  let pos := first + markerIndex ts[first+1]!.text
   ts[pos]?.any (fun t => t.text == ":=" && t.line == ts[i]!.line)
 
 def operation (ts : Array Token) (i : Nat) :=

@@ -2,6 +2,7 @@
 import Vive.Analysis.Indexed.Tables
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.Family.Range
+import Vive.Surface.Frame.Logical.Rows
 import Vive.Surface.Frame.Origins
 
 /-! A static loop binds names or tuples from literals and visible declarations. -/
@@ -117,6 +118,17 @@ def Binders.family (b : Binders) (rows : Array (Array String)) : Family :=
 def Binders.located (b : Binders) (rows : Array (Array (String × CellSite))) : Family :=
   {b.family (rows.map (·.map Prod.fst)) with
     sites := .cells (Analysis.Indexed.positions b.fields.toList id) rows}
+
+/-- Leave the declarations alone when a template selects the separator. -/
+@[inline] def separator? (ts : Array Token) (pos : Nat) (read : Token → String) : Option Nat := Id.run do
+  let mut depth := Logical.Rows.depthAfter ts[pos]!.text 0
+  for i in [pos+1:ts.size] do
+    let t := ts[i]!
+    if depth == 0 then
+      if Logical.Rows.breakBefore ts i then break
+      if read t == "in" then return some i
+    depth := Logical.Rows.depthAfter t.text depth
+  return none
 
 def binders (joined : Bool) (role := roleKey) : Parse Binders := do
   let tuple ← accept "("
