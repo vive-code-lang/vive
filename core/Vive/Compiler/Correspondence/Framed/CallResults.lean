@@ -480,7 +480,7 @@ def Callee.prepareResident (callee : Callee) (given : List Input) (dest : Option
     let actuals := operands frame ranges 0 ++ captures.map Prod.fst
     let some (c,layout) := Surface.Frame.ResidentCall.layout? args.residents cuts args.scope.shapes args.scope.names.place ctx.calls (c.applied callee.target.text) c actuals
       | throw "missing resident call layout"
-    discard <| liftM (Grants.Partition.editor args c layout)
+    discard <| liftM (Grants.Partition.editor args actuals c layout)
     if separate then
       for (a,n,stop) in layout.limits cuts do
         let bound ← if a == "0" then pure n else arithmetic (site.token "+%") a n none

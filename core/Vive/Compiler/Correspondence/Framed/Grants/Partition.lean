@@ -85,28 +85,40 @@ open Surface.Frame (Callable ResidentRow ResidentFrame ResidentCall)
     index first, followed by the remaining slots in its signature. -/
 def relays (callee : Callable) (plan : ResidentCall) : Option (List (List Stage)) := do
   let mut steps := []
+  let groups := callee.storageRoles.filter (· matches .group _)
   let mut roles := callee.storageRoles
   for frame in plan.inner.push plan.outer do
     let actuals := if steps.isEmpty then frame.arguments else frame.arguments.drop 2
     let mut destinations := []
     for role in roles, word in actuals do
-      if let .slot f := role then
-        destinations := (f.name, ← operand (SourceSlots.operandLabel word)) :: destinations
+      destinations := (Surface.Frame.frameKey role, ← operand (SourceSlots.operandLabel word)) :: destinations
     let grants ← frame.grants.toList.reverse.mapM fun (_,args) => grant args
     steps := (destinations :: grants) :: steps
-    roles := frame.slots.tail.map Source.Field.slot
+    roles := frame.slots.tail.map Source.Field.slot ++ groups
   return steps
 
-/-- Captured words and child stores follow the named inputs and precede
-    trailing group markers. A group can occupy several physical slots. -/
-def supplied (callee : Callable) (plan : ResidentCall) (steps : List Stage) : String → Option String :=
-  let markers := callee.storageRoles.countP fun f => !(f matches .slot _)
-  let slots := (plan.outer.slots.tail.map Source.Formal.name).reverse
-  let words := slots.zip (plan.state.reverse.drop markers)
+/-- A group marker occupies one position for each physical member.
+    Keep the marker at those positions to identify the supplying group. -/
+def positions (calls : Surface.Frame.Callables) (keys values : List String) : Option (List (String × String)) := do
+  let align (words : List String) : Option (List String) := words.flatMapM fun word => do
+    unless Source.hasMarker word '%' do return [word]
+    let (group,_) ← calls.frame? word
+    return List.replicate group.fields.length word
+  let keys ← align keys
+  let values ← align values
+  guard (keys.length == values.length)
+  return keys.zip values
+
+/-- The caller supplies the outer slots followed by the declared groups. -/
+def supplied (calls : Surface.Frame.Callables) (callee : Callable) (plan : ResidentCall)
+    (steps : List Stage) : String → Option String :=
+  let groups := callee.storageRoles.filter (· matches .group _)
+  let slots := plan.outer.slots.tail.map Source.Formal.name ++ groups.map Surface.Frame.frameKey
+  let words := positions calls slots plan.state
   fun k => do
     if k.toNat?.isSome then return k
     guard (steps.all (fun stage => (stage.lookup k).all (· == (k,none))))
-    words.lookup k
+    (← words).lookup k
 
 /-- Stop at the frame that binds the resident. In earlier frames the
     same parameter name can designate a collection. -/
@@ -136,10 +148,14 @@ def store (frames : List ResidentFrame) (row : ResidentRow) : Option String := d
 
 /-- The lexical roots, indices, projections and saved window words
     determine what each nested edit selects and forwards. -/
-abbrev EditorExact (args : Arguments) (callee : Callable) (plan : ResidentCall) (layers : List (List Stage)) :=
+abbrev EditorExact (args : Arguments) (actuals : List String) (callee : Callable) (plan : ResidentCall) (layers : List (List Stage)) :=
   let frames := plan.outer :: plan.inner.toList.reverse
-  let coord := supplied callee plan layers.flatten
-  args.residents.size = frames.length ∧
+  let calls := args.buffers.calls
+  let coord := supplied calls callee plan layers.flatten
+  let row := positions calls (callee.storageRoles.map Surface.Frame.frameKey) actuals
+  args.residents.size = frames.length ∧ row.isSome ∧
+  (∀ x ∈ row.getD [], args.residents.all (fun r => (r.paths.lookup x.1).isNone) →
+    (∀ layer ∈ layers, (layer.headD []).lookup x.1 = some (x.1,none)) ∧ coord x.1 = some x.2) ∧
   ∀ p ∈ (args.residents.toList.zip frames).zipIdx,
     let ((row,frame),i) := p
     (i = 0 ∨ ((store frames row).isSome ∧
@@ -147,12 +163,12 @@ abbrev EditorExact (args : Arguments) (callee : Callable) (plan : ResidentCall) 
     ∀ x ∈ row.paths, (projected args frame x).isSome ∧
       received coord (layers.drop i).reverse.flatten x.1 = projected args frame x
 
-def editor (args : Arguments) (callee : Callable) (plan : ResidentCall) :
-    Core.Result {steps // relays callee plan = some steps ∧ EditorExact args callee plan steps} := do
+def editor (args : Arguments) (actuals : List String) (callee : Callable) (plan : ResidentCall) :
+    Core.Result {steps // relays callee plan = some steps ∧ EditorExact args actuals callee plan steps} := do
   match relays callee plan with
   | none => throw "unrecognized resident grant"
   | some steps =>
-    if ok : EditorExact args callee plan steps then return ⟨steps,rfl,ok⟩
+    if ok : EditorExact args actuals callee plan steps then return ⟨steps,rfl,ok⟩
     else throw "different resident selection or cut"
 
 open Core.Reference
