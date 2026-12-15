@@ -255,7 +255,8 @@ preserves both choices. It also keeps a bare member read like
 `Join` in the same example reads `PxAB` with its defaults and
 `PBAB` when the caller passes `{x}, y, {z}`. Migration saves the
 fixed prefix before the loop and copies later pieces in the scope
-that selected them. Bare `K::y` reads `A` from the inner `y` column in
+that selected them. For a single literal row, the copies use extra
+columns of that row. Bare `K::y` reads `A` from the inner `y` column in
 both calls. Migration orders the extra inputs so each caller
 can leave its private defaults together in one omitted range.
 

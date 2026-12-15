@@ -164,18 +164,27 @@ def _segments(src, row):
         yield t._replace(text=src.text[t.start:end], end=end), member, ("saved" if fixed else None, tuple(neighbors))
 
 
-def _save_inputs(src, head, last, roles):
-    # A literal singleton already reads every cell before binding
-    # its labels. Save the additional inputs alongside those cells.
+def _save_inputs(src, head, last, roles, selected=False):
+    # A singleton reads all its cells before binding the row. Save
+    # earlier inputs by name and selected inputs by their source cell.
     for form in src.column_inputs:
-        if (src.tokens[form["head"]] == head and src.tokens[form["stop"] - 1] == last
-                and len(form.get("cells", ())) == 1 and not form.get("extra")):
-            # The draft cell inventory can split a joined label.
-            if src.static_scopes[f"{src.path}:{head.line}"][2] != form["fields"]:
-                break
+        if len(form.get("cells", ())) != 1 or src.tokens[form["stop"] - 1] != last:
+            continue
+        header = src.tokens[form["head"]]
+        # The draft cell inventory can split a joined label.
+        if src.static_scopes[f"{src.path}:{header.line}"][2] != form["fields"]:
+            continue
+        if header == head and not form.get("extra"):
             for key, name in roles.items():
                 columns.add(src, form, name, [key])
             return
+        if selected and src.tokens[form["first"]] == head:
+            for key, name in list(roles.items()):
+                if item := columns.input_values(src, header, key):
+                    if columns.add(src, form, name, item[1]) == name:
+                        del roles[key]
+            if not roles:
+                return
 
     def save(render):
         block = render(head.start, last.end)
@@ -578,7 +587,7 @@ def eager_names(files, owner, rows, catalogs):
         src.input_patterns.add(t.start)
         src.replace(t.start, t.end, "{" + key + "}")
     for block, selected in picks.items():
-        _save_inputs(*block, selected)
+        _save_inputs(*block, selected, True)
 
 
 def unpacked(src):
