@@ -2023,6 +2023,18 @@ counts two complete values in an eight-byte row. It has `sourceFramed`,
 use the same count of full eight-byte words for construction, hashing
 and comparison.
 
+For [division of an indexed word](../tests/integration/object_views/proofs.py),
+Core produces both a quotient and a remainder. C can omit the trailing
+temporary for the unused result of `/` or `%`. The
+[worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Division.lean)
+checks both operands, zero handling, the arithmetic width and each emitted
+write. A discarded word has no C address. The
+[location proof](../Vive/Core/Native/ObjectC/Partition/State.lean)
+still locates each retained value in a declared C cell or in the member
+bytes of an inline object. A later borrow writes only its destination, so
+a condition such as `x % 2 != 0` can choose between two loans. The
+coverage report identifies the discarded word exception.
+
 `advance_stamp` edits a `word` field in an indexed record. The C worker
 adds the delta and compares the sum with the original field. Overflow
 refuses before the store. The [member proof](../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)

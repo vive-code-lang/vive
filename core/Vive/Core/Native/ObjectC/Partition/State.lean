@@ -9,8 +9,11 @@ open Machine (Scope Match Cells Packed)
 def Fields (s : Slots) (fields : List Nat) (values : List Value) :=
   fields.length = values.length ∧ ∀ k i : Nat, fields[k]? = some i → ∃ v, values[k]? = some v ∧ s[i]? = some (some v)
 
-def vacant (ctx : Scope) (row : Option Layout) (s : Slots) :=
-  ∀ i ∈ suffix ctx, i ∉ row.elim [] Layout.slots → s[i]?.join = none
+def Discarded (ctx : Scope) (i : Nat) (v : Value) : Prop :=
+  ctx.discarded i ∧ ∃ n, v = .word n
+
+def inactive (ctx : Scope) (row : Option Layout) (s : Slots) :=
+  ∀ i ∈ suffix ctx, i ∉ row.elim [] Layout.slots → ∀ v, s[i]?.join = some v → Discarded ctx i v
 
 /-- During a partition the source owns the logical field slots.
     The corresponding C bytes reside in the *one* inline parent. -/
@@ -20,10 +23,10 @@ structure Active (ctx : Scope) (row : Layout) (s : Slots) (c : Cells) : Prop whe
   members : ∃ data values, c[row.owner]? = some (some (.inline data)) ∧ data.size = row.shape.layout.size ∧
     Packed data row.shape 0 (.record values) ∧ Fields s row.slots values
 
-/-- All occupied logical positions outside the physical frame
-    belong to the active partition and have exact member images. -/
+/-- An occupied slot outside the frame is an active object member
+    with an exact image or a discarded word. -/
 def Ready (ctx : Scope) (row : Option Layout) (s : Slots) (c : Cells) :=
-  vacant ctx row s ∧ ∀ p, row = some p → Active ctx p s c
+  inactive ctx row s ∧ ∀ p, row = some p → Active ctx p s c
 
 variable {ctx : Scope} {s : Slots} {c : Cells}
 
@@ -33,10 +36,10 @@ theorem initial (layout : VacantLocals q n) (room : s.size ≤ ctx.vars.length) 
   intro i hi _
   have inside := (inSuffix.mp hi).1
   rw [entry_vacant_locals layout,Array.getElem?_append_right (by omega),Array.getElem?_replicate]
-  split <;> rfl
+  split <;> simp
 
-/-- Every live logical slot has a concrete location in this C
-    activation. An elided field is identified by its actual parent
+/-- A physical cell or member of a partitioned object. An elided
+    field is identified by its actual parent
     and member byte offset, with the logical declaration's kind. -/
 inductive Location (ctx : Scope) (base : C.Objects.Machine.Bases) (m : Memory) (part : Option Layout)
     (c : Cells) (i : Nat) (v : Value) : Prop where
@@ -50,19 +53,33 @@ inductive Location (ctx : Scope) (base : C.Objects.Machine.Bases) (m : Memory) (
 abbrev Located (ctx : Scope) (base : C.Objects.Machine.Bases) (m : Memory) (part : Option Layout) (s : Slots) (c : Cells) :=
   ∀ (i : Nat) v, s[i]? = some (some v) → Location ctx base m part c i v
 
-theorem locations (match_ : Match ctx base m s c) (ready : Ready ctx part s c) : Located ctx base m part s c := by
+abbrev Tracked (ctx : Scope) (base : C.Objects.Machine.Bases) (m : Memory) (part : Option Layout) (s : Slots) (c : Cells) :=
+  ∀ (i : Nat) v, s[i]? = some (some v) → Location ctx base m part c i v ∨ Discarded ctx i v
+
+theorem Tracked.located (h : Tracked ctx base m part s c)
+    (full : (ctx.slots.drop ctx.vars.length).all (·.placeHome.isSome)) : Located ctx base m part s c := by
+  intro i v live
+  rcases h i v live with hit | ⟨⟨after,unused⟩,_⟩
+  · exact hit
+  cases declared : ctx.slots[i]?
+  · simp [declared] at unused
+  rename_i slot
+  have at_ : (ctx.slots.drop ctx.vars.length)[i - ctx.vars.length]? = some slot := by
+    simpa [Nat.add_sub_of_le after] using declared
+  have placed := List.all_eq_true.mp full slot (List.mem_of_getElem? at_)
+  cases place : slot.placeHome <;> simp [declared,place] at unused placed
+
+theorem locations (match_ : Match ctx base m s c) (ready : Ready ctx part s c) : Tracked ctx base m part s c := by
   intro i v value
   by_cases here : i < ctx.vars.length
   · obtain ⟨_,at_,item⟩ := match_.has here value
-    exact .individual at_ item
+    exact .inl (.individual at_ item)
   have bound := (Array.getElem?_eq_some_iff.mp value).1
   rw [match_.width] at bound
   have hidden : i ∈ suffix ctx := inSuffix.mpr ⟨by omega,bound⟩
-  have mem : i ∈ part.elim [] Layout.slots := by
-    by_cases ok : i ∈ part.elim [] Layout.slots
-    · exact ok
-    · have := ready.1 i hidden ok
-      simp [value] at this
+  by_cases mem : i ∈ part.elim [] Layout.slots
+  case neg => exact .inr (ready.1 i hidden mem v (by simp [value]))
+  left
   cases part with
   | none => contradiction
   | some row =>

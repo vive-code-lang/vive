@@ -36,7 +36,8 @@ def writes (vs : C.Objects.Machine.Vars) : Block → Bool
 
 def declarations (q : CheckedProc) (c : Code) :=
   let vars := c.worker.vars
-  decide ((vars.map (·.name)).Nodup) && (q.decl.slots.drop vars.length).all (·.placeHome.isSome) &&
+  decide ((vars.map (·.name)).Nodup) &&
+    (q.decl.slots.drop vars.length).all (fun s => s.placeHome.isSome || s.ty == .word) &&
     (q.decl.slots.zip vars).all (fun (s,v) => declaration s.ty v.ty) &&
     c.blocks.all (fun (_,b) => b.all (writes vars))
 

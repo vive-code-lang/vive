@@ -8,7 +8,7 @@ namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native
 open ObjectC.Machine (Scope Match Cells Change)
 open ObjectC.Group (Assignable Divides)
-open C.Objects.Machine (address project unpack fragment)
+open C.Objects.Machine (address project unpack fragment restore)
 open C.Scalar (CType Expr)
 open Words.Division (Room Outer)
 variable {ctx : Scope} {x y : UInt64} {m : Memory} {c : Cells} {s : Slots}
@@ -39,18 +39,25 @@ private theorem operand (st : Match ctx base m s c) (src : ctx.words.arg a = som
       change (do return C.Scalar.Number.mk .u64 (← unpack .u64 (some (.number x)))) = _
       simp [unpack,Workers.word_cast,ObjectC.Machine.word_cast]
 
-private theorem room (v : C.Scalar.Variable) (h : Assignable ctx i v) :
-    Room (address ctx.vars) (project ctx.vars c) (some v) := by
+private theorem room (h : Assignable ctx i v) :
+    Room (address ctx.vars) (project ctx.vars c) v := by
   intro w eq
-  cases eq
+  subst v
   obtain ⟨home,shape⟩ := Scope.access h.1
   exact ⟨h.2.1,writable shape h.2.2 home⟩
 
-private theorem restorePair (u : Assignable ctx q d) (v : Assignable ctx r j) :
-    C.Objects.Machine.restore c (Words.Division.dest (address ctx.vars) (project ctx.vars c) (some d) (some j) x y) =
-      (c.set! q (some (.number (x/y)))).set! r (some (.number (x%y))) := by
-  simp only [Words.Division.dest,Words.Division.save,Workers.writeVar,position (Scope.access u.1).1,
-    position (Scope.access v.1).1,C.Objects.Machine.inserted,C.Objects.Machine.restored,ObjectC.Machine.word_cast]
+private theorem saved (st : Match ctx base m s (restore c store)) (h : Assignable ctx i v) (x : UInt64) :
+    let out := restore c (Words.Division.save store (address ctx.vars) v x)
+    Match ctx base m (s.set! i (some (.word x))) out ∧ Change (restore c store) (some i) none out := by
+  cases v with
+  | none =>
+    refine ⟨⟨by simp [st.width],st.size,st.fits,?_⟩,.same⟩
+    intro j item inside hit
+    exact st.has inside (by simpa [Nat.ne_of_gt (Nat.lt_of_lt_of_le inside h)] using hit)
+  | some v =>
+    simp only [Words.Division.save,Workers.writeVar,position (Scope.access h.1).1,
+      C.Objects.Machine.inserted,ObjectC.Machine.word_cast]
+    exact ⟨st.assigned h.1 x,.set trivial⟩
 
 theorem division {words : ScalarC.Workers.Bounds proc} (bound : Words.Narrow.Bounded words.get pc s)
     (st : Match ctx base m s c) (form : Divides words pc ctx q r a b yes no code)
@@ -64,7 +71,7 @@ theorem division {words : ScalarC.Workers.Bounds proc} (bound : Words.Narrow.Bou
   obtain ⟨x,rx,remaining⟩ := Result.bind_ok ran
   obtain ⟨y,ry,_⟩ := Result.bind_ok remaining
   have did := Words.Division.worker_eval_of (ok:=C.label yes) (fail:=C.label no)
-    (Words.Division.limits bound width rx ry) (room _ quot) (room _ rem)
+    (Words.Division.limits bound width rx ry) (room quot) (room rem)
     (Words.Division.compatible ry) (operand st left rx) (operand st right ry)
   by_cases zero : y = 0
   · simp [runOp,rx,ry,zero,bind,Except.bind,pure,Except.pure] at ran
@@ -73,8 +80,11 @@ theorem division {words : ScalarC.Workers.Bounds proc} (bound : Words.Narrow.Bou
     simp [fragment,did,Words.Division.effect,zero,C.Objects.Machine.restored]
   · simp [runOp,rx,ry,zero,bind,Except.bind,pure,Except.pure] at ran
     cases ran
-    have kept := (st.assigned quot.1 (x/y)).assigned rem.1 (x%y)
-    refine ⟨_,rfl,?_,kept,_,.set (v:=.number (x/y)) trivial,.set (v:=.number (x%y)) trivial⟩
-    simp [fragment,did,Words.Division.effect,zero,restorePair quot rem]
+    have start : Match ctx base m s (restore c (project ctx.vars c)) := by simpa [C.Objects.Machine.restored]
+    obtain ⟨first,change⟩ := saved start quot (x/y)
+    obtain ⟨last,second⟩ := saved first rem (x%y)
+    rw [C.Objects.Machine.restored] at change
+    refine ⟨_,rfl,?_,last,_,change,second⟩
+    simp [fragment,did,Words.Division.effect,Words.Division.dest,zero]
 
 end ViveProofs.Renderer.Objects.Group

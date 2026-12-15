@@ -92,9 +92,8 @@ inductive Holds (as : Requirements) (base : Bases) (m : Memory) : Kind → Value
   | loan {t : ObjectShape} {l : C.Objects.Machine.Loan} (extent : l.off+t.layout.size ≤ l.captured.size) (form : Packed l.captured t l.off v) :
       Holds as base m (.reference t) (.reference v) (.loan l)
 
-/-- The physical frame may end before the logical frame. A source
-    slot in the remaining suffix names a field of an enclosing record.
-    The group tracks the active partition of that record separately. -/
+/-- The physical frame may end before the logical frame. The group
+    tracks partitioned object members and discarded words separately. -/
 structure Store (n count : Nat) (ctx : Scope) (bases : Bases) (m : Memory) (s : Slots) (c : Cells) : Prop where
   width : s.size = count
   size : c.size = n

@@ -64,9 +64,15 @@ def allowed (part : Option Layout) (op : Core.Op) :=
   | some p => stable p op
 instance : Decidable (allowed part op) := by unfold allowed; split <;> infer_instance
 
+/-- A divmod can write a word that no C instruction can address.
+    Every active member must still keep its exact value. -/
+abbrev keeps (ctx : Scope) (row : Option Layout) (i : Nat) (op : Core.Op) :=
+  Range.preservesSlot i op = true ∨ ((op matches .borrow ..) ∧ Machine.writesSlot op ≠ some i) ∨
+    ((op matches .divmod ..) ∧ ctx.discarded i ∧ i ∉ row.elim [] Layout.slots)
+
 def retains (ctx : Scope) (plan : Plan) (pc : Nat) : Instr → Prop
   | .jump target => phase plan target = phase plan pc
-  | .step op y n => (∀ i ∈ suffix ctx, Range.preservesSlot i op = true) ∧ allowed (phase plan pc) op ∧ ∀ flag : Bool, phase plan (if flag then y else n) = phase plan pc
+  | .step op y n => (∀ i ∈ suffix ctx, keeps ctx (phase plan pc) i op) ∧ allowed (phase plan pc) op ∧ ∀ flag : Bool, phase plan (if flag then y else n) = phase plan pc
   | .ret _ => phase plan pc = none
   | .fault => True
 instance : Decidable (retains ctx plan pc ins) := by unfold retains; split <;> infer_instance

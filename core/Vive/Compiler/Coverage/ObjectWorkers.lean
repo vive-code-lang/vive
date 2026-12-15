@@ -43,11 +43,13 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (mo
   let extra := if mode == .motion then
     ["Both speed settings execute the C labels selected by the incoming macro definitions. Cached words match their expressions through the inner loop and its worker calls"]
     else []
+  let full := c.link.image.all.all fun f => (f.proc.decl.slots.drop f.worker.worker.vars.length).all (·.placeHome.isSome)
   let prefixes := if mode == .copy then
     ["Both speed settings have defined operations at every finite prefix. The allocation table and all cells match a reached scalar prefix, except for private loads skipped by a completed range copy"]
     else
-    ["Every finite prefix has defined operations in the model. At its fuel limit the location, stack, live values and entire allocation table agree with the optimized reference continuation",
-     "Each live source slot has its value in a declared C cell or in the corresponding member bytes of a partitioned inline object",
+    [s!"Every finite prefix has defined operations in the model. At its fuel limit the location, stack, {if full then "live" else "retained"} values and entire allocation table agree with the optimized reference continuation",
+     "Each live source slot has its value in a declared C cell or in the corresponding member bytes of a partitioned inline object" ++
+       (if full then "" else ", except for discarded word results of division"),
      "A source fault propagates through signed C handlers to a negative worker result with precisely the final source bytes. The emitted destructor chains on these paths terminate without changing the bytes",
      "Window calls preserve the parent allocation and pass the exact subrange. Both implementations of a packed transfer read and write the same bytes, and the reachable invocation justifies any omitted bounds or size check",
      "At every block the object pointers in the active function resolve to initialized bytes in their own activation, a suspended caller or an immutable input allocation. Selecting a field yields its declared value"]

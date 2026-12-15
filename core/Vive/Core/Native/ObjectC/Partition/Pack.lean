@@ -65,9 +65,9 @@ theorem pack (st : Match ctx base m s c) (prev : Ready ctx (some p) s c) (read :
   refine ⟨ready,?_,by simp⟩
   intro i hi _
   rw [join,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne (form.other hi)]
-  apply missing
-  by_cases used : i ∈ p.slots
-  · exact .inl used
-  · exact .inr (prev.1 i hi used)
+  rw [closed]
+  split
+  · simp
+  · exact prev.1 i hi (by assumption)
 
 end Vive.Core.Native.ObjectC.Partition

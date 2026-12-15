@@ -15,6 +15,18 @@ def prove(source, name, *additional):
 
 
 def prove_indices(probe):
+    probe.write_text("""pub fn choose(x y:word):word
+  p:&word := if x % 2 != 0 then &x else &y
+  return p
+""")
+    prove(probe, 'choose', 'renderedWorker', 'renderedExport')
+    for op in ('/', '%'):
+        probe.write_text(f"""pub fn divide(i x n:word):word
+  let values:array<word,2>
+  array.fill values x
+  return values[i] {op} n
+""")
+        prove(probe, 'divide', 'renderedWorker', 'renderedExport')
     probe.write_text("""record Item repr C tag:word derive copy forget
 record Row repr C cells:Item[3] derive copy forget
 pub fn lookup(i:word):word

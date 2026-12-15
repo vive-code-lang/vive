@@ -43,13 +43,13 @@ theorem access (plan : AccessPlan p root f.proc) (pass : permitted plan (im.cont
 
 private def HasStorage (s : Slots) := ∀ i v, readByteView s i = .ok v → v.external
 
-private theorem storage (h : ObjectC.Partition.Located ctx base m part s c) : HasStorage s := by
+private theorem storage (h : ObjectC.Partition.Tracked ctx base m part s c) : HasStorage s := by
   intro i v read
   have hit := readByteView_iff.mp read
   rw [CallInventory.value_eq_join] at hit
   cases found : s[i]? <;> simp [found] at hit
   subst_vars
-  have live := h i _ found
+  have live := (h i _ found).resolve_right (by rintro ⟨_,_,no⟩; cases no)
   cases live with
   | member _ _ _ _ _ value => cases value with | scalar h _ => cases h.1
   | individual _ rep =>

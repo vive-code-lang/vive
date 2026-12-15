@@ -70,6 +70,7 @@ structure Scope where
   kinds : Array Kind
   alignments : Requirements
   sources : Array (Option Nat)
+  slots : List Slot
 
 def alignment : Instr → Option Nat
   | .step (.object (.view _ _ _ _ l)) .. => if l.byElement then none else some l.layout.alignment
@@ -82,12 +83,17 @@ private def sources (q : CheckedProc) : Array (Option Nat) :=
     | .step (.openSlice dst src ..) .. | .step (.borrowCell dst src _) .. => acc.setIfInBounds dst (some src)
     | _ => acc) (Array.replicate q.decl.slots.length none)
 
+/-- Word temporaries past the last C declaration have no address.
+    An enclosing object can still hold the bytes of its omitted members. -/
+abbrev Scope.discarded (s : Scope) (i : Nat) :=
+  s.vars.length ≤ i ∧ s.slots[i]?.any (fun v => v.ty == .word && v.placeHome.isNone)
+
 /-- Group calls supply their own alignments. Inlining lets them skip
     the scan of `q.code` for the unused local list. -/
 @[inline] def scope (q : CheckedProc) (rs : List Record) (w : Code) : Scope :=
   let inputs := borrowed q
   ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,⟨q.code.toList.filterMap alignment,inputs⟩,
-    if inputs.isEmpty then #[] else sources q⟩
+    if inputs.isEmpty then #[] else sources q, q.decl.slots⟩
 
 private def Scope.incoming (s : Scope) (i : Nat) :=
   s.alignments.borrowed.contains i || s.sources[i]?.join.any s.alignments.borrowed.contains

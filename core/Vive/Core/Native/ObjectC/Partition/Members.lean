@@ -65,17 +65,15 @@ theorem Fields.read (h : Fields s xs vs) : xs.mapM (liveAt s) = .ok vs := by
 
 def close (s : Slots) (xs : List Nat) := xs.foldl (fun s x => s.set! x none) s
 
-theorem missing (h : i ∈ xs ∨ s[i]?.join = none) : (close s xs)[i]?.join = none := by
+theorem closed (s : Slots) (xs : List Nat) :
+    (close s xs)[i]?.join = if i ∈ xs then none else s[i]?.join := by
   induction xs generalizing s with
-  | nil => exact h.resolve_left (by simp)
+  | nil => simp [close]
   | cons x xs ih =>
-    apply ih (s := s.set! x none)
-    by_cases e : x = i
-    · subst x; right
-      by_cases hi : i < s.size
-      · simp [hi]
-      · rw [getElem?_neg (s.set! i none) i (by simpa using hi)]; rfl
-    · rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne e]
-      simpa [Ne.symm e] using h
+    change (close (s.set! x none) xs)[i]?.join = _
+    rw [ih,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds]
+    by_cases eq : x = i
+    · by_cases inside : i < s.size <;> simp [eq,inside]
+    · simp [eq,Ne.symm eq]
 
 end Vive.Core.Native.ObjectC.Partition
