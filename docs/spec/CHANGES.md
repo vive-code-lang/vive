@@ -4,6 +4,12 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 497 / contract 509 — Caller names and borrowed template inputs
+
+Under [S-FRAME-003](../../surface/spec/SPEC.md#s-frame-003), a template can declare a constant using a name supplied by its caller. That name stays visible to later siblings in the caller’s scope, even after a private binding. [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001) follows the item type in a borrowed template input when reviewing package requirements. Review the inferred requirements when updating a package pin.
+
+The [Core key operations](../../core/spec/SPEC.md#keys-and-ordering) preserve both word inputs on either equality exit. These changes require no source edits.
+
 ## Draft 496 / contract 508 — Trusted calls and selected worker evidence
 
 VC-007 and VC-013 clarify the existing [trusted C call rule](../../core/spec/SPEC.md#literal-and-repeated-scalar-arguments). Repeat a scalar only when each occurrence passes by value and remains live on both ordinary exits. Give each edited or consumed input a distinct slot.
@@ -11296,3 +11302,5 @@ Interface review at `472154901eed68ad1a619369b2cda11fcbf3649d`: Reviewed the vec
 Interface review at `43fc928e94e52d3bba12d37a1080a823291d0cf7`: Reviewed private loans from input checks, fixed column substitutions, native fixed views, widening and indexed loans, and the migration of refusal labels.
 
 Interface review at `592c316ed4519171c1a9c6ff186ea3194afba7d8`: Reviewed trusted scalar inputs, selected source interpretations, catalog and table lookups, temporary storage, B-tree witnesses and the migration of methods and callbacks.
+
+Interface review at `96658cee1eb3bcea2d486a5f64a9fbd853e6af5e`: Reviewed borrowed template requirements, caller names, word equality, grouped exits, shared host types, package storage proofs, UTF-8 matching and both target workflows.
