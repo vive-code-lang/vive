@@ -18,6 +18,39 @@ inductive Expr where
   | awaitTask (token : Token) (arg : Expr)
   deriving Inhabited, Repr
 
+namespace Expr
+
+/-- Right operands awaiting the value of their left prefix. -/
+inductive Infix (bound : Nat) where
+  | done
+  | next (op : Token) (x y : Expr) (small : sizeOf y < bound) (rest : Infix bound)
+
+/-- Read eligible infix operators in source order. Every operand
+    passed to the reader is smaller than the original expression. -/
+@[inline] def foldInfix [Monad m] (readOp : String → Bool) (op : Token) (x y : Expr)
+    (hint : (arg : Expr) → sizeOf arg < sizeOf (Expr.binary op x y) → m α)
+    (combine : Token → Expr → Expr → α → m α → m α) : m α := do
+  have hx : sizeOf x < sizeOf (Expr.binary op x y) := by simp_wf; omega
+  let left ← if readOp op.text then walk x hx .done else hint x hx
+  combine op x y left (hint y (by simp_wf; omega))
+where
+  @[specialize] finish (value : α) : Infix (sizeOf (Expr.binary op x y)) → m α
+    | .done => pure value
+    | .next t a b small rest => do finish (← combine t a b value (hint b small)) rest
+
+  @[specialize] walk (arg : Expr) (smaller : sizeOf arg < sizeOf (Expr.binary op x y))
+      (rest : Infix (sizeOf (Expr.binary op x y))) : m α :=
+    let start := fun () => do finish (← hint arg smaller) rest
+    match arg with
+    | .binary t a b =>
+      if readOp t.text then
+        let rest := Infix.next t a b (Nat.lt_trans (by simp_wf; omega) smaller) rest
+        walk a (Nat.lt_trans (by simp_wf; omega) smaller) rest
+      else start ()
+    | _ => start ()
+
+end Expr
+
 def inclusiveRange? : String → Option Bool
   | "in .." => some false
   | "in ..=" => some true

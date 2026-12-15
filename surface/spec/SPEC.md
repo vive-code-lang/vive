@@ -1874,6 +1874,9 @@ catalog has no member `C`, the error in `Arg::B + K::C` points to
 `K::C` in the template.
 A zero divisor or an out-of-range typed literal,
 such as `1/0` or `u8(256)`, gives an error showing the whole count.
+If a sum also uses missing catalog lengths, the first missing length
+in source order takes precedence. In `1/0+First.len+Second.len` it
+is `First` when both names are unknown.
 In `array<array<T,n>,prefix>`, the last argument marks the initialized
 prefix of the array. It keeps this meaning even when the client or
 template declares a type named `prefix`.

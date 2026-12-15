@@ -18,32 +18,69 @@ inductive Constant (length? : Token → Option Nat) : Expr → Int → Prop
       (right : Constant length? b y) (result : IntegerConstant.evaluate "" t x y false = .ok z) :
       Constant length? (.binary t a b) z
 
+open Frame.Dimension (compute)
+
+private theorem joined : compute length? (.binary op a b) =
+    compute.applyOp op (compute length? a) (compute length? b) :=
+  Infix.expression (compute length?) (fun t _ _ => compute.applyOp t)
+    (fun _ _ _ => by rw [compute]) op a b
+
+private theorem supported (s : String) :
+    (IntegerOp.parse? s).any (fun f => f matches .add | .sub | .mul | .div | .rem) = true ↔
+      s ∈ ["+", "-", "*", "/", "%"] := by
+  unfold IntegerOp.parse?
+  split <;> try simp_all
+  unfold IntegerOp.shift?
+  split <;> simp_all
+
+private theorem sound (hit : compute length? e = .ok w) : Constant length? e w := by
+  cases e
+  case literal t n =>
+    rw [compute] at hit
+    cases Except.ok.inj hit
+    exact .literal
+  case field base f =>
+    simp [compute] at hit
+    split at hit <;> try contradiction
+    rename_i key
+    split at hit <;> try contradiction
+    rename_i t path
+    split at hit <;> try contradiction
+    rename_i n assigned
+    cases Except.ok.inj hit
+    exact .length key path assigned
+  case binary op x y =>
+    rw [joined] at hit
+    unfold compute.applyOp at hit
+    split at hit <;> try contradiction
+    rename_i l r left right
+    dsimp only at hit
+    split at hit <;> try contradiction
+    rename_i allowed
+    change (IntegerConstant.evaluate "" op l r false).mapError _ = .ok w at hit
+    cases value : IntegerConstant.evaluate "" op l r false <;> simp [Except.mapError,value] at hit
+    subst w
+    exact .binary ((supported _).mp allowed) (sound left) (sound right) value
+  all_goals simp [compute] at hit
+termination_by sizeOf e
+
+theorem computed_ok_iff : compute length? e = .ok w ↔ Constant length? e w := by
+  refine ⟨sound,?_⟩
+  intro c
+  induction c with
+  | literal => rw [compute]
+  | length key path len => simp [compute,key,path,len]; rfl
+  | binary op _ _ result left right =>
+    rw [joined,left,right,compute.applyOp]
+    split
+    · unfold IntegerConstant.evaluate at result
+      simp [result,Except.mapError]
+    · rename_i miss
+      exact False.elim (miss ((supported _).mpr op))
+
 theorem computed_iff : Frame.Dimension.fold length? e = some w ↔ Constant length? e w := by
-  constructor
-  · intro hit
-    induction e using Frame.Dimension.fold.induct generalizing w with
-    | case1 t n =>
-      cases Option.some.inj hit
-      exact .literal
-    | case2 n f =>
-      simp [Frame.Dimension.fold,guard,bind,Option.bind_eq_some] at hit
-      obtain ⟨sel,t,path,k,len,rfl⟩ := hit
-      exact .length sel path len
-    | case3 op x y ih jh =>
-      by_cases supported : op.text ∈ ["+", "-", "*", "/", "%"]
-      · simp [Frame.Dimension.fold,guard,supported,bind,Option.bind_eq_some] at hit
-        obtain ⟨l,h,r,k,ok⟩ := hit
-        cases value : IntegerConstant.evaluate "" op l r false <;> simp [value,Except.toOption] at ok
-        subst w
-        exact .binary supported (ih h) (jh k) value
-      · simp [Frame.Dimension.fold,guard,supported] at hit
-        cases hit
-    | case4 t h k l => rw [Frame.Dimension.fold.eq_4 _ _ h k l] at hit; contradiction
-  · intro w
-    induction w with
-    | literal => rfl
-    | length key path len => simp [Frame.Dimension.fold,key,path,len,guard]
-    | binary op _ _ result left right => simp [Frame.Dimension.fold,op,left,right,result,guard,Except.toOption]
+  rw [Frame.Dimension.fold,←computed_ok_iff]
+  cases compute length? e <;> simp [Except.toOption]
 
 theorem opener_iff : Formula.opener ts i ↔ i+1 < ts.size ∧
     ts[i]!.text = "{" ∧ ts[i+1]!.text = "(" ∧ Frame.Template.adjacent ts i := by

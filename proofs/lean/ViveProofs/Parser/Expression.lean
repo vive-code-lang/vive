@@ -53,4 +53,33 @@ theorem Logical.value_iff :
   rw [finish_iff]
   exact phrase_iff
 
+namespace Infix
+open Expr (foldInfix)
+variable {α : Type} (read : Expr → α) (combine : Token → Expr → Expr → α → α → α)
+variable (law : ∀ op x y, read (.binary op x y) =
+  foldInfix (m := Id) (fun _ => true) op x y (fun a _ => read a) combine)
+include law
+private theorem walked (op : Token) (x y : Expr) (arg : Expr)
+    (smaller : sizeOf arg < sizeOf (Expr.binary op x y)) (rest : Expr.Infix (sizeOf (Expr.binary op x y))) :
+    foldInfix.walk (m := Id) (fun _ => true) op x y (fun a _ => read a) combine arg smaller rest =
+      foldInfix.finish (m := Id) op x y (fun a _ => read a) combine (read arg) rest := by
+  cases arg <;> try rfl
+  case binary prev a b =>
+    rw [foldInfix.walk]
+    simp only [↓reduceIte]
+    rw [walked op x y a, law]
+    simp only [foldInfix,↓reduceIte]
+    rw [walked prev a b a]
+    rfl
+termination_by sizeOf arg
+
+/-- An infix fold has the same result as applying each binary node to its two operands. -/
+theorem expression (op : Token) (x y : Expr) :
+    read (.binary op x y) = combine op x y (read x) (read y) := by
+  rw [law]
+  simp only [foldInfix,↓reduceIte]
+  rw [walked read combine law]
+  rfl
+end Infix
+
 end ViveProofs.Parser

@@ -230,14 +230,14 @@ mutual
     let op ← peek
     let membership := op.text == "in"
     let power := if membership then 4 else Parser.power op.text
-    if power < minimum then return lhs
     let compare := power == 4
-    if compare && compared then
-      syntaxError op "comparison operators require explicit grouping"
-    discard take
-    let next ← if membership then Parser.membership op lhs
-      else do pure (.binary op lhs (← expression (power+1)))
-    Parser.operators minimum next compare
+    if power < minimum then pure lhs
+    else if compare && compared then syntaxError op "comparison operators require explicit grouping"
+    else
+      discard take
+      let next ← if membership then Parser.membership op lhs
+        else do pure (.binary op lhs (← expression (power+1)))
+      Parser.operators minimum next compare
   partial_fixpoint
 
   def Parser.membership (op : Token) (lhs : Expr) : Parse Expr := do

@@ -131,7 +131,7 @@ theorem computed_size_iff : Frame.Dimension.evaluate codes ts = .ok (out,size) �
     change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _ at read
     simp [and_assoc,exists_and_left] at read
     obtain ⟨_,c,parsed,close,rfl,rfl⟩ := read
-    exact ⟨ref,_,_,_,phrase_iff.mp parsed,close,CodeScope.computed_iff.mp eval,rfl⟩
+    exact ⟨ref,_,_,_,phrase_iff.mp parsed,close,CodeScope.computed_ok_iff.mp eval,rfl⟩
   · rintro ⟨words,e,c,n,parsed,close,eval,rfl⟩
     have read : Frame.Dimension.phrase ts out = some (e,advance c) := by
       rw [toOption_ok,finish_iff]
@@ -139,7 +139,7 @@ theorem computed_size_iff : Frame.Dimension.evaluate codes ts = .ok (out,size) �
       simp [and_assoc,exists_and_left]
       exact ⟨_,c,phrase_iff.mpr parsed,close,rfl,rfl⟩
     have ref := toOption_ok.mp (bound_words.mpr words)
-    simp [Frame.Dimension.evaluate,ref,read,CodeScope.computed_iff.mpr eval,
+    simp [Frame.Dimension.evaluate,ref,read,CodeScope.computed_ok_iff.mpr eval,
       Except.mapError,Bind.bind,Except.bind,pure,Except.pure]
 
 /-- If no computed count exists, only a whole checked primitive cell
