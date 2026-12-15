@@ -88,6 +88,14 @@ def bindParameter (sites : Array RowOrigin) (known : Site → String → Option 
   if sameScope sites decl site then some name else
     (known site name).map fun key => if key == name then Core.TypeExpr.nominalPrefix ++ name else key
 
+/-- Keep a lexical function distinct from the declaration selected by
+    an interface member, a method, or a namespace abbreviation. -/
+def localWorkerKey (name : String) :=
+  if privateName name then name else Identifier.privatePrefix ++ "call_" ++ name
+
+def declaresLocal (workers : Std.HashMap String α) (name : String) :=
+  !workers.isEmpty && workers.contains (localWorkerKey name)
+
 namespace Callables
 
 def frame? (s : Callables) (marker : String) : Option (FrameSyntax.Frame × Option String) := do
@@ -256,7 +264,7 @@ def namespaceTarget (s : Callables) (qualifier name : String) : Except String (S
 
 def resolveTarget (s : Callables) (qualifier spelling : String) (localWorker := false) :
     Except String (String × Option String) := do
-  if localWorker then return (spelling,none)
+  if localWorker then return (localWorkerKey spelling,none)
   let name := s.nominals.call spelling
   if let some target := s.memberTarget? name then return (target,none)
   if qualifier.isEmpty || Core.primitiveConversion name then return (name,none)
@@ -273,7 +281,7 @@ def definitionProcedure? (s : Callables) (qualifier name : String) (owner : Modu
       if s.issued name owner || scope.procedures.contains name || scope.nominals.contains name then
         throw (ambiguousSibling name member)
       return some member
-  let member := (s.memberTarget? name).getD name
+  let member := if localWorker then localWorkerKey name else (s.memberTarget? name).getD name
   if !shadowed && s.issued member owner then return some member
   return (scope.procedures[name]? <|> (interfaceTarget? scope.protocols name).bind (scope.procedures[·]?)).map Source.Targets.bound
 
@@ -377,11 +385,11 @@ def insert (s : Callables) (name : String) (c : Callable) :=
   {s with own := s.own.insert name c, protocols := addProtocol s.protocols name c}
 
 /-- A lexical worker keeps the binding’s provider and instance under
-    its local name, independently of the lifted procedure’s name. -/
+    its private key. -/
 def insertLocal (s : Callables) (t : Token) (c : Callable) :=
   let worker := (s.owner? t.toSite).elim c fun owner =>
     {c with origin.file := some owner.file,instance? := owner.instance?}
-  s.insert t.text {worker with lexical := true}
+  s.insert (localWorkerKey t.text) {worker with lexical := true}
 
 def hide (s : Callables) (name : String) (line : Source.Line) :=
   {s with hidden := s.hidden.insert name line}

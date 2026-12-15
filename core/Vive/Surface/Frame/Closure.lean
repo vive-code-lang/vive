@@ -73,8 +73,8 @@ private def lexical (t : Token) (target : String) (c : Callable) (frame : Source
     actuals := actuals.push (actual,cap.mode)
   modify fun s =>
     let calls := s.calls.insertLocal t c
-    let localCalls := s.localCalls.insert t.text ⟨target,actuals.toList,frame⟩
-    let values? := match calls.valueNames? s.shapes s.logical.qualifier localCalls.contains with
+    let localCalls := s.localCalls.insert (localWorkerKey t.text) ⟨target,actuals.toList,frame⟩
+    let values? := match calls.valueNames? s.shapes s.logical.qualifier (declaresLocal localCalls) with
       | none => s.cursor.values?
       | some names => some {names with selected? := s.cursor.values?.bind (·.selected?)}
     let places := s.cursor.placeNames

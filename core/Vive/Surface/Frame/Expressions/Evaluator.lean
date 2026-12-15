@@ -169,7 +169,7 @@ def Evaluator.memberInputs (eval : Evaluator) (args : Array Expr) : Compile (Boo
   let signed := args.size > 1 && (← get).shapes.signedInteger (← numberType subject)
   let x ← if signed then eval.numberInput subject else eval.memberWord subject
   let state ← get
-  let scope := state.calls.memberScope state.shapes state.localCalls.contains (state.logical.arithmetic.word == .wrapping)
+  let scope := state.calls.memberScope state.shapes (declaresLocal state.localCalls) (state.logical.arithmetic.word == .wrapping)
   let members ← (args.extract 1 args.size).mapM fun e => do
     let v ← StaticWord.setMember scope state.cursor.path e
     if !signed && v < 0 then problem (e.site.token "") "a negative set member needs a signed subject"
@@ -373,7 +373,7 @@ def Evaluator.contextual? (eval : Evaluator) (t : Token) (args : Array Expr)
   let st ← get
   let bare? := if direct then none else contextualCase? st.shapes t context
   if bare?.isSome then
-    match st.calls.checkCase st.logical.qualifier t (st.localCalls.contains t.text) with
+    match st.calls.checkCase st.logical.qualifier t (declaresLocal st.localCalls t.text) with
     | .error why => problem t why
     | .ok misses => modify fun s => {s with missingCalls := misses.reverseAux s.missingCalls}
   else unless direct do

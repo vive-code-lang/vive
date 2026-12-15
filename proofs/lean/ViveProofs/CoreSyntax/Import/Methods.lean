@@ -62,9 +62,16 @@ theorem indexed_column {s : Callables} {root : Surface.Token} {parent field : St
 
 theorem issued_worker (s : Callables) (t : Surface.Token) (worker : Surface.Frame.Callable)
     (owner candidate : ModuleSite) (authored : s.owner? t.toSite = some owner) :
-    (s.insertLocal t worker).issued t.text candidate ↔
+    (s.insertLocal t worker).issued (Surface.Frame.localWorkerKey t.text) candidate ↔
       owner.file = candidate.file ∧ owner.instance? = candidate.instance? := by
   simp [Callables.insertLocal,Callables.insert,Callables.issued,authored]
+
+/-- Selecting a distinct worker is independent of a lexical binding. -/
+theorem local_preserves_worker (s : Callables) (t : Surface.Token) (worker : Surface.Frame.Callable)
+    (key : String) (different : key ≠ Surface.Frame.localWorkerKey t.text) :
+    (s.insertLocal t worker).find? key = s.find? key := by
+  simp [Callables.find?,Callables.insertLocal,Callables.insert,Std.HashMap.getElem?_insert,Ne.symm different]
+  rfl
 
 def Sibling (s : Callables) (owner : ModuleSite) (name : String) :=
   ∃ key c, s.firstTarget? name none = some (key,c) ∧ s.issued key owner

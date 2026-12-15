@@ -140,7 +140,7 @@ private def trackTarget (site? : Option Token) : Except String (String × Option
 
 def callTarget (name : String) : Compile String := do
   let st ← get
-  trackTarget none (st.calls.resolveTarget st.logical.qualifier name (st.localCalls.contains name))
+  trackTarget none (st.calls.resolveTarget st.logical.qualifier name (declaresLocal st.localCalls name))
 
 /-- Bind numeric parameters, template constructors and receivers in their defining scope. -/
 def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
@@ -178,7 +178,7 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
 
 def callAt (t : Token) : Compile String := do
   let st ← get
-  trackTarget (some t) (st.calls.targetAt st.logical.qualifier t (st.localCalls.contains t.text))
+  trackTarget (some t) (st.calls.targetAt st.logical.qualifier t (declaresLocal st.localCalls t.text))
 
 /-- Carry the written call name through qualification and specialization. -/
 def targetToken (t : Token) (target : String) : Token :=

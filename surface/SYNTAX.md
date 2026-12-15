@@ -2746,6 +2746,9 @@ block’s place types and arithmetic. Dedenting restores them.
 A short call such as `step(x)?` can name a sibling declared in the
 same namespace of this file. A sibling cannot shadow an exact import selection or
 a qualified interface call such as `Read.get(x)?`.
+A local function named `Read_get` takes precedence for `Read_get(x)?`.
+`Read.get(x)?` still calls the interface member. With `methods Read.get`,
+so does `x.get()?`.
 If both a file-level `step` and a sibling match, write `lane_step(x)?`
 inside the namespace or `step(x)?` outside it.
 For a quoted name such as `` `step-by` ``, quote the full name

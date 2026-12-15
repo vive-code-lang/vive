@@ -1110,8 +1110,9 @@ interface Read
 namespace lane
   fn Read_get(n:word):word => 51
   fn tip(n:word):word
+    Read_get := fn():word => 1
     using f:Read := fn => n
-    return Read.get(&f)? +% 1
+    return Read.get(&f)? +% Read_get()?
   fn bare(n:word):word => plain(n)?
   fn read(n:word):word => tip(n)?
 fn lane_plain(n:word):word => 51

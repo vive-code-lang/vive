@@ -82,7 +82,7 @@ private def record (site : Collection.Site) : Read Unit :=
 
 private def memberScope : Read Surface.Frame.StaticWord.Scope := do
   let ctx ← read
-  return ctx.calls.memberScope ctx.source.environment.shapes ctx.localCalls.contains
+  return ctx.calls.memberScope ctx.source.environment.shapes (Surface.Frame.declaresLocal ctx.localCalls)
     (ctx.source.body.logical.arithmetic.word == .wrapping)
 
 private def query (token : Expr) (subject : String) (style : Collection.Style String String) (yes no : String) : Read Unit := do

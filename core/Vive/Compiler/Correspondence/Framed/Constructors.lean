@@ -103,7 +103,7 @@ def construct? (token : Surface.Token) (terms : List Term)
     | .named record =>
       if record.tag.isSome && record.written?.isNone then
         let ctx ← read
-        discard <| liftM (ctx.calls.checkCase ctx.source.body.logical.qualifier token (ctx.localCalls.contains key))
+        discard <| liftM (ctx.calls.checkCase ctx.source.body.logical.qualifier token (Surface.Frame.declaresLocal ctx.localCalls key))
       let (ty,items) ← recordItems site args ty record
       pure (ty,record.tag,items)
     | .elements count elem =>

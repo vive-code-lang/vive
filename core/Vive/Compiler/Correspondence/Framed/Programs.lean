@@ -470,10 +470,10 @@ def scopedBody (body : Read Unit) : Read Unit := nested do
   if ← fallsThrough then closeTo keep
 
 def resolveTarget (ctx : Context) (spelling : String) : Except String String := do
-  return (← ctx.calls.resolveTarget ctx.source.body.logical.qualifier spelling (ctx.localCalls.contains spelling)).1
+  return (← ctx.calls.resolveTarget ctx.source.body.logical.qualifier spelling (Surface.Frame.declaresLocal ctx.localCalls spelling)).1
 
 def Context.targetAt (ctx : Context) (t : Surface.Token) : Except String String := do
-  return (← ctx.calls.targetAt ctx.source.body.logical.qualifier t (ctx.localCalls.contains t.text)).1
+  return (← ctx.calls.targetAt ctx.source.body.logical.qualifier t (Surface.Frame.declaresLocal ctx.localCalls t.text)).1
 
 def PlaceScope.inputViews (p : PlaceScope) (ctx : Context) : Surface.Frame.Callables.InputViews :=
   ⟨ctx.calls,p.shapes,fun n => p.shapes.placeType? p.types (p.names.place n)⟩
@@ -492,7 +492,7 @@ def syntaxContext : Read SyntaxContext := do
   let c ← read
   let s ← get
   let codes := c.source.environment.codes
-  let values := c.calls.valueNames? c.source.environment.shapes c.source.body.logical.qualifier c.localCalls.contains
+  let values := c.calls.valueNames? c.source.environment.shapes c.source.body.logical.qualifier (Surface.Frame.declaresLocal c.localCalls)
   let values := c.source.environment.shapes.withSelections values s.types s.scope.names.bindings s.scope.fieldNames
   return ⟨values,c.origin,s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
