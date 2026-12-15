@@ -1,0 +1,25 @@
+places: word
+struct Pair left right
+private fn carry(left:&word, edit right:word) -> total:word
+  dup amount left
+  right += amount
+  total = right
+
+fragment Inside
+  with edit pair as ..
+    invoke carry .. ?
+    chosen = total
+
+fragment Open
+  with edit pair as ..
+    ..body
+
+fn main():word
+  pair := Pair(17, 9)
+  let chosen:word
+  expand Inside
+  guard chosen == 26 && pair.right == 26
+  expand Open
+    invoke carry .. ?
+    chosen = total
+  return pair.right +% chosen

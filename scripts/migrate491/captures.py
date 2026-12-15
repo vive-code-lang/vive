@@ -369,8 +369,10 @@ def _owners(files, owner, words, rows, fragments):
             site = f"{src.path}:{src.position(pos)[0]}"
             scoped[key][slot] = owner.get(site), name
             binding(pos, name)
-            if (home := owner.get(site)) and name in home.written and name not in home.bound:
-                home.scratch.add(name)
+            if (home := owner.get(site)) and name not in home.bound:
+                # A supplied block may be the only user of a field opened by '..'.
+                if name in home.written or {"with", ".."} <= words[site]:
+                    home.scratch.add(name)
         for pos, worker in src.trace("worker"):
             binding(pos, worker.name)
         for event, index in (("frame_local", locals_), ("frame_label", labels)):
@@ -403,19 +405,27 @@ def _frame(proc, facts):
     key = proc["origin"], proc["sourceName"]
     header = proc["location"]
     introduced = assignments.get((proc["origin"], header), assignments[header]) | locals_[key]
-    slots = {s["name"]: introduced.get(s["name"]) for s in proc["locals"]}
-    return {s["name"]: None for s in proc["args"]} | slots, labels[key], scoped[key]
+    slots = {s["name"]: (None, s["name"]) for s in proc["args"]}
+    # An opened field or branch local has a fresh physical slot. Keep
+    # its owner and source name together for every use of the frame.
+    for slot in proc["locals"]:
+        name = slot["name"]
+        slots[name] = scoped[key].get(name, (introduced.get(name), name))
+    return slots, labels[key]
 
 
 def _observe_slots(op, used, fragment, written, slots, labels):
     outer = set()
-    for name in used & slots.keys():
-        home = slots[name]
+    if fragment:
+        used = used | {arg.partition(".")[0] for arg in used}
+    forwarded = ".." in written and op["targets"]
+    for slot in used & slots.keys():
+        home, name = slots[slot]
         if home is not fragment:
             outer.add(name)
             if home:
                 home.share_local(name)
-        elif home and name not in home.bound and (name in written or ".." in written and op["targets"]):
+        elif home and name not in home.bound and (name in written or forwarded):
             if name in home.composed:
                 home.literal_reads.add((op["location"], name))
             else:
@@ -3220,7 +3230,7 @@ def rewrite(files, sdk=()):
         for proc in src.procedures:
             fields = opened.get((proc["sourceName"], proc["location"]), ())
             _, home, formals = aliases.get((proc["origin"], proc["name"]), (None, None, ()))
-            slots, labels, scoped = _frame(proc, facts)
+            slots, labels = _frame(proc, facts)
             for op in proc["body"]:
                 site = op["location"]
                 fragment = owner.get(site)
@@ -3263,16 +3273,10 @@ def rewrite(files, sdk=()):
                             else:
                                 foreign[src].add((site, name))
                 if fragment:
-                    # A branch-local slot has a fresh physical name. Match the
-                    # checked operand to its declaration before exposing it.
-                    for root in {arg.partition(".")[0] for arg in used} & slots.keys():
-                        issuer, spelling = scoped.get(root, (slots[root], root))
-                        if issuer is not fragment:
-                            outer.add(spelling)
                     # Include a plain argument from a skipped call when the
                     # enclosing procedure supplies that slot to the fragment.
                     if fragment in skipped:
-                        free = {n for n in skipped[fragment] & slots.keys() if slots[n] is not fragment}
+                        free = {n for n in skipped[fragment] & slots.keys() if slots[n][0] is not fragment}
                         fragment.observe(free, set(), free, set())
                     if fragment is home:
                         # A selected row can supply the name of a worker formal.

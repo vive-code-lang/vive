@@ -120,6 +120,7 @@ OUTCOMES = {
     "callback_defaults": 71068,
     "fragment_choice": 5,
     "field_capture": 12,
+    "opened_fields": 86,
     "selected_index": 17,
     "member_slot": 30,
     "keyword_index": 132,
