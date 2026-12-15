@@ -64,7 +64,9 @@ private def allocationScope := [
   "The little-endian LP64 model reads struct layouts and generated cleanup functions from the unit. The compiler, runtime and OS provide the modeled helper semantics, including storage for an admitted in-range allocation"]
 
 private def counts (report : Value) (base : Orders c) :=
-  let values := base.stock.launches.values
+  -- Converting a solo certificate to stock would parse the portable backend again.
+  let values := match base with
+    | .solo v | .joined v _ | .fixed v => v.launches.values
   let pending := values.countP (fun x => (x.2.1.toOption.join).isNone)
   let faults := values.countP (fun x => (x.2.1.toOption.join).any (·.status == 2))
   let report := withField report "launchProfiles" (encode values.length)
