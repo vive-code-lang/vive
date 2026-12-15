@@ -612,7 +612,7 @@ def _inner_operands(src):
     if ranges:
         src.column_inputs.sort(key=lambda form: form["selector"])
     edits.update(instance_arguments(src, operands))
-    edits.update(instance_arguments(src, labels, caller_scope=True))
+    edits.update(instance_arguments(src, labels, caller_scope=True, unused="_"))
     # The resolver records every active code read. Leave skipped calls
     # and row positions empty, even when two rows have identical cells.
     edits.update(instance_arguments(src, codes, unused="_"))

@@ -23,13 +23,14 @@ fragment Open dst
     visit := fn(..Group):word
       return item
     dst +%= visit(Entry(1))?
-fragment Mixed(dst,item)
-  value := fn(item:word):word
-    ..body
-    return item
-  dst = value(2)?
+fragment Mixed(use,dst,item)
+  static if use
+    value := fn(item:word):word
+      ..body
+      return item
+    dst = value(2)?
 fragment Relay(dst,item=item)
-  expand Mixed(dst,item)
+  expand Mixed(1,dst,item)
     ..body
 fn named(item:word):word
   dst := 0
@@ -45,6 +46,8 @@ fn main() -> out:word
   sample := 0
   expand Relay(sample,7)
     return item
+  expand Mixed(0,sample,7)
+    return 99
   guard sample == 2 && named(item)? == 2
   out = 0
   Sum(out,alpha)
