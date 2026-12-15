@@ -6,3 +6,4 @@ record Container<T> value:T derive copy forget
 fn left_item<T>(a b:T):T => a
 fragment Carried source a b out
   {out} := left_item(Container(source.carry(Columns(a,0))?),.(.(0,b)))?
+fn Source_relay<T>(item:T):T => item

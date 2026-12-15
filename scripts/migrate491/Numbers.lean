@@ -380,7 +380,8 @@ private def typedPeer? (s : State) (ty : Core.Ty) : Expr → Option (Token × Li
     -- An alias can reorder parameters. A generic producer can return the whole row.
     let scope := s.calls.typeScope
     let (params,formal) ← scope.alias? name <|> do
-      let .ok (some c) := s.calls.lookup t.text | none
+      let .ok target _ := callTarget t.text s | none
+      let .ok (some c) := s.calls.lookup target | none
       let [out] := c.successResults | none
       return (c.typeParams,← (scope.resolve c.typeParams (← out.type)).toOption)
     guard (!params.isEmpty)
