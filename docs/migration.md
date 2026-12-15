@@ -1556,6 +1556,10 @@ when adapting a call by hand or replacing a local wrapper.
   family inputs. For `Int32Rows`, the provider list names the workers
   selected by the draft. Here `[custom]` becomes
   `[int32_custom_integer_layout]`. Your own layout keeps its declared roles.
+- When an SDK family expands [a fragment you supply](../tests/migration/panel_transfer.vive491),
+  migration gives it explicit inputs from the generated procedure.
+  In `TransposedPanels TryPair`, the transfer reads the layout, binds
+  `regular` locally and forwards the panel inputs with `expand CopyPanel ..`.
 - Pass a plain writable view to [file reads and page operations](../core/std/native-services.md).
   For a native `F32RowWorker` or `F32InputWorker`, keep `edit` on the
   worker and omit it from the output view.

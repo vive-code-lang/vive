@@ -25,6 +25,7 @@ OUTCOMES = {
     "bit_writes": 35,
     "borrowed_views": 446,
     "row_family": 255,
+    "panel_transfer": 98,
     "window_order": 99197,
     "braced": 83,
     "byte_copy": 0x41416243,

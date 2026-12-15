@@ -580,6 +580,10 @@ class Draft(Source):
                 name = "catalog_read"
             if isinstance(site, str):
                 src = sources.get(Path(site))
+                if src is None and name == "fragment_use":
+                    _, (path, declaration) = payload
+                    if provider := sources.get(self.path_for(path)):
+                        provider._traces.setdefault("external_expansion", []).append(declaration)
             else:
                 argument = isinstance(site, dict)
                 filename, head = site["argument"] if argument else site
@@ -675,6 +679,14 @@ class Draft(Source):
                     origin, (header, terms) = payload
                     payload = (self.path_for(origin), *header), terms
                 src = sources.get(path)
+                if src is None and name == "assignments":
+                    # A supplied fragment may introduce a local even when
+                    # the SDK owns the procedure header.
+                    caller, at = payload["site"]
+                    write, row, col = self.authored(caller, *at)
+                    if src := sources.get(write):
+                        payload = dict(payload, external_frame=(self.locate(filename), f"{path}:{line}"))
+                        line, column = row, col
                 if src:
                     payload = src.offset(line, column), payload
                     if length:

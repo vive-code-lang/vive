@@ -382,8 +382,9 @@ def _owners(files, owner, words, rows, fragments):
                     binding(pos, name)
         for pos, slot in src.trace("assignments"):
             site = _write_site(src, slot)
-            if not slot["lexical"] and "=" not in words.get(site, ()):
-                header = f"{src.path}:{src.position(pos)[0]}"
+            frame = slot.get("external_frame")
+            if frame or not slot["lexical"] and "=" not in words.get(site, ()):
+                header = frame or f"{src.path}:{src.position(pos)[0]}"
                 home = owner.get(site)
                 assignments[header][slot["name"]] = home
                 if home and slot["name"] not in words[site]:
@@ -400,7 +401,8 @@ def _frame(proc, facts):
     # declaration and first-write events preserve each slot's source.
     locals_, labels, assignments, scoped = facts
     key = proc["origin"], proc["sourceName"]
-    introduced = assignments[proc["location"]] | locals_[key]
+    header = proc["location"]
+    introduced = assignments.get((proc["origin"], header), assignments[header]) | locals_[key]
     slots = {s["name"]: introduced.get(s["name"]) for s in proc["locals"]}
     return {s["name"]: None for s in proc["args"]} | slots, labels[key], scoped[key]
 
@@ -448,7 +450,7 @@ def _locals(files, fragments, owner, rows):
             f = owner.get(_write_site(src, slot))
             if not f or slot["name"] not in f.scratch:
                 retained.append((pos, slot))
-            elif slot["shared"]:
+            elif slot["shared"] or "external_frame" in slot:
                 private[f].append(slot)
         slots[:] = retained
     for site, f in fragments.items():
@@ -3009,6 +3011,12 @@ def rewrite(files, sdk=()):
         src.exposed_inputs = set()
         src.linked_binders = _linked_reads(src)
         actuals = dict(src.trace("template_actuals"))
+        # An SDK family can expand a fragment supplied by the caller.
+        # Observe its body without adding the SDK call to the editable sites.
+        for line, bindings in src.trace("external_expansion"):
+            f = fragments[f"{src.path}:{line}"]
+            f.bound.update(name for name, _ in bindings)
+            f.rebound.update(name for name, value in bindings if value != name)
         uses = chain(src.trace("fragment_use"), src.trace("family_use"))
         for call, (provider, (line, bindings)) in uses:
             path = src.path_for(provider)
