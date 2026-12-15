@@ -47,17 +47,17 @@ structure Context (g h : Env) (code : Array Instr) : Prop where
   plan : g.plan = h.plan
   calls : ∀ n, Mentions code n → (g.callee n).map header = (h.callee n).map header ∧ g.withoutErr n = h.withoutErr n
 
-/-- The slot list uniquely determines the cached windows. -/
+private theorem sameCache {α : Type} {v : α} (a b : Thunk {x // x = v}) : a = b :=
+  Thunk.ext (Subtype.ext (a.get.property.trans b.get.property.symm))
+
+/-- The slot array determines every cached lookup. -/
 private theorem sameEnv {a b : Env}
     (rs : a.records = b.records) (cs : a.callee = b.callee)
     (ws : a.withoutErr = b.withoutErr) (proc : a.caller = b.caller)
     (slots : a.slots = b.slots) (plan : a.plan = b.plan) : a = b := by
-  rcases a with ⟨_,_,_,_,_,_,⟨f⟩⟩
-  rcases b with ⟨_,_,_,_,_,_,⟨g⟩⟩
+  cases a; cases b
   cases rs; cases cs; cases ws; cases proc; cases slots; cases plan
-  congr 2
-  funext u
-  exact Subtype.ext ((f u).property.trans (g u).property.symm)
+  congr 1 <;> exact sameCache _ _
 
 theorem Context.withoutCall (c : Context g h code) (plain : name? op = none) :
     Producer.focus g op = Producer.focus h op := by
