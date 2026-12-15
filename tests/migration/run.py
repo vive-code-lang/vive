@@ -66,6 +66,7 @@ OUTCOMES = {
     "conditions": 30,
     "continued_names": 37,
     "range_header": 137,
+    "paired_loop": 10,
     "delayed_names": 1212,
     "type_words": 3,
     "delegation": 42,
