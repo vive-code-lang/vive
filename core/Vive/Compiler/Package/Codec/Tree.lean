@@ -7,19 +7,41 @@ import Vive.JsonInput.Tree
 namespace Vive.Compiler.Package.TreeCodec
 open Lean
 
-@[noinline] private def singleton (key : String) (value : Json) : Json :=
-  .obj (RBNode.insert compare .leaf key value)
+/-- A generated record codec supplies one list per field. -/
+@[inline] private def joinFields : List (List α) → List α
+  | [a] :: [b] :: rest => a :: b :: rest.flatten
+  | rows => rows.flatten
 
-/-- A derived writer wraps each payload in a singleton object. Skip the
-    temporary list and pair when the writer supplies just one field. -/
+@[scoped csimp] private theorem joinFields_eq : @List.flatten = @joinFields := by
+  funext α rows
+  unfold joinFields
+  split <;> rfl
+
+@[noinline] private def singleton (key : String) (value : Json) : Json :=
+  .obj (.node .red .leaf key value .leaf)
+
+@[noinline] private def entries (order : Ordering) (a : String) (x : Json) (b : String) (y : Json)
+    (rest : List (String × Json)) : Json :=
+  let tree : RBNode String (fun _ => Json) := match order with
+    | .lt => .node .black (.node .red .leaf b y .leaf) a x .leaf
+    | .eq => .node .black .leaf b y .leaf
+    | .gt => .node .black .leaf a x (.node .red .leaf b y .leaf)
+  .obj (rest.foldl (fun t (k,v) => t.insert compare k v) tree)
+
+/-- Known field names let derived writers compute the order once
+    and build the first two nodes without a temporary list. -/
 @[inline] private def writeObject : List (String × Json) → Json
+  | [] => .obj .leaf
   | [(key,value)] => singleton key value
-  | fields => Json.mkObj fields
+  | (a,x) :: (b,y) :: rest => entries (compare b a) a x b y rest
 
 @[scoped csimp] private theorem writeObject_eq : Json.mkObj = writeObject := by
   funext fields
   unfold writeObject
-  split <;> rfl
+  split <;> try rfl
+  rename_i a x b y rest
+  cases h : compare b a <;>
+    simp [entries,Json.mkObj,RBNode.insert,RBNode.ins,RBNode.isRed,RBNode.setBlack,h] <;> rfl
 
 def object (name : String) (fields : List (String × Json)) := singleton name (Json.mkObj fields)
 
