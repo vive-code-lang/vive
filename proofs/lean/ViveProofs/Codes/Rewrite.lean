@@ -244,7 +244,7 @@ private theorem process (codes : Codes) (path : String) (ts : Array Token) (i : 
           simp [next.1, next.2]
         · rfl
       have notCode : reference codes none ts[i] tail = none := by
-        simp [tail,reference,label,CodeLabel.joined?,Codes.parts?,guard,failure,unjoined,←marker,raw]
+        simp [tail,reference,label,CodeLabel.joined?,Codes.parts?,Text.scan_contains,guard,failure,unjoined,←marker,raw]
       apply RewriteCells.plain notCode
       simpa using process codes path ts (i+1) none (acc.push ts[i]) _ (passed valid notCode)
     rw [label_at ts inside]
@@ -294,7 +294,7 @@ private theorem unchanged (pre : List Token) (h : Plain xs) :
     have no := (h t (by simp)).2
     have tail : Plain xs := fun _ m => h _ (.tail _ m)
     apply RewriteCells.plain
-    · simp [reference,label,CodeLabel.joined?,Codes.parts?,guard,failure,no,unwritten _ _ xs tail]
+    · simp [reference,label,CodeLabel.joined?,Codes.parts?,Text.scan_contains,guard,failure,no,unwritten _ _ xs tail]
     · simpa using ih (pre ++ [t]) tail
 
 theorem resolveWith_iff (codes : Codes) (ts : Array Token) (reader : Option ColumnReader) :

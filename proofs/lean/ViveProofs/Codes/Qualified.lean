@@ -27,7 +27,7 @@ private theorem no_colon (h : Name s hyphen) : s.contains ':' = false := by
   | true => exact (plain h ((Text.contains_iff ..).mp hit)).elim
 
 theorem unjoinedLabel (h : Name s hyphen) : CodeLabel.joined? s codes = none := by
-  have empty : Codes.parts? s = none := by simp [Codes.parts?,no_colon h,guard]
+  have empty : Codes.parts? s = none := by simp [Codes.parts?,Text.scan_contains,no_colon h,guard]
   rw [CodeLabel.joined?,empty]; rfl
 
 /-- Linking can mark a family name without introducing a member separator. -/
@@ -40,7 +40,7 @@ theorem unjoinedSymbol (h : Name (Vive.SourceSlots.spelling s) hyphen) : CodeLab
       change ':' ∉ '#' :: '`' :: (s.drop 2).toList
       simp; exact free
     have absent : s.contains ':' = false := Bool.eq_false_iff.mpr (mt (Text.contains_iff ..).mp no)
-    have empty : Codes.parts? s = none := by simp [Codes.parts?,absent,guard]
+    have empty : Codes.parts? s = none := by simp [Codes.parts?,Text.scan_contains,absent,guard]
     rw [CodeLabel.joined?,empty]; rfl
   · exact unjoinedLabel (hyphen:=hyphen) (by simpa [Vive.SourceSlots.spelling,linked] using h)
 
@@ -119,60 +119,35 @@ theorem FamilyName.first (h : FamilyName s) :
     | nil => contradiction
     | cons c cs => exact ⟨c,cs ++ '.'::right,rfl,n.1⟩
 
-private def aux (s : String) (b i : Nat) (acc : List String) := s.splitOnAux "::" ⟨b⟩ ⟨i⟩ 0 acc
-
-private theorem skip (h : Suffix s i (xs ++ ys)) (ok : ':' ∉ xs) : aux s b i acc = aux s b (i+width xs) acc := by
-  induction xs generalizing i with
-  | nil => simp
-  | cons c cs ih =>
-    have inside : ¬s.atEnd ⟨i⟩ := fun e => Nat.not_le.mpr h.inside (of_decide_eq_true e)
-    have neq : ¬ (s.get ⟨i⟩ == "::".get 0) := by
-      rw [h.char,show "::".get 0 = ':' from rfl]
-      intro bad; exact ok (by simp [eq_of_beq bad])
-    have more : ':' ∉ cs := fun mem => ok (List.mem_cons_of_mem _ mem)
-    rw [aux,String.splitOnAux.eq_1,if_neg inside,if_neg neq]
-    change aux s b (s.next ⟨i⟩).byteIdx acc = _
-    rw [h.next,ih h.tail more,Text.width_cons,Nat.add_assoc]
-
-private theorem step (h : Suffix s i (':'::cs)) :
-    ¬s.atEnd ⟨i⟩ ∧ s.get ⟨i⟩ = ':' ∧ s.next ⟨i⟩ = ⟨i+1⟩ := by
-  refine ⟨fun e => Nat.not_le.mpr h.inside (of_decide_eq_true e),h.char,?_⟩
-  rw [String.next,h.char]
-  rfl
-
-private theorem turn (h : Suffix s i (':'::':'::cs)) :
-    aux s b i acc = aux s (i+2) (i+2) (s.extract ⟨b⟩ ⟨i⟩ :: acc) := by
-  have first := step h
-  have second := step (show Suffix s (i+1) (':'::cs) from h.tail)
-  have sub : (⟨i+2⟩ : String.Pos) - ⟨2⟩ = ⟨i⟩ := congrArg String.Pos.mk (Nat.add_sub_cancel i 2)
-  rw [aux,String.splitOnAux.eq_1,if_neg first.1,first.2.1,first.2.2]
-  change s.splitOnAux "::" ⟨b⟩ ⟨i+1⟩ ⟨1⟩ acc = _
-  rw [String.splitOnAux.eq_1,if_neg second.1,second.2.1,second.2.2]
-  change aux s (i+2) (i+2) (s.extract ⟨b⟩ ((⟨i+2⟩ : String.Pos) - ⟨2⟩) :: acc) = _
-  rw [sub]
-
-private theorem end_ (h : Suffix s i cs) (ok : ':' ∉ cs) : aux s i i acc = (String.mk cs :: acc).reverse := by
-  have win : Suffix s i (cs ++ []) := by simpa
-  have done_ : s.atEnd ⟨i+width cs⟩ := decide_eq_true (Nat.le_of_eq win.advance.empty.symm)
-  rw [skip win ok,aux,String.splitOnAux.eq_1,if_pos done_,win.extract]
-
-theorem split (a b : String) (left : ':' ∉ a.toList) (right : ':' ∉ b.toList) :
-    (a ++ "::" ++ b).splitOn "::" = [a,b] := by
+/-- A joined spelling decodes its family and leaves the member untouched. -/
+theorem separate {family : String} (a b : String) (left : ':' ∉ a.toList) (right : ':' ∉ b.toList)
+    (decoded : Vive.Source.labelPath a = family) (valid : Vive.Identifier.validPath family true) :
+    Codes.parts? (a ++ "::" ++ b) = some (family,b) := by
   let s := a ++ "::" ++ b
-  have h : Suffix s 0 (a.toList ++ ':'::':'::b.toList) := by
+  have win : Suffix s 0 (a.toList ++ ':'::':'::b.toList) := by
     have chars : s.toList = a.toList ++ ':'::':'::b.toList := by simp [s]
     rw [←chars]; exact Suffix.start _
-  change aux s 0 0 [] = _
-  have sep := h.advance
-  rw [skip h left,turn sep,h.extract]
-  have last : Suffix s (0+width a.toList+2) b.toList := sep.tail.tail
-  rw [end_ last right]
-  rfl
+  let i := 0 + width a.toList
+  have stop : Vive.Text.scan s (· != ':') = i := by
+    have pref : ∀ c ∈ a.toList, (c != ':') = true := by
+      simp only [bne_iff_ne]; exact fun _ hit eq => left (eq ▸ hit)
+    rw [win.scan,List.takeWhile_append_of_pos pref]
+    simp [i]
+  have root : s.extract 0 ⟨i⟩ = a := win.extract
+  have lt : i < s.utf8ByteSize := win.advance.inside
+  have sep : Suffix s (i+1) (':'::b.toList) := win.advance.tail
+  have end_ : Suffix s (i+2) b.toList := sep.tail
+  have tail_ : Suffix s (i+2) (b.toList ++ []) := by simpa
+  have key : s.extract ⟨i+2⟩ s.endPos = b := by
+    simpa only [String.endPos,end_.size] using tail_.extract
+  have no : Vive.Text.hasPair b ':' = false :=
+    Bool.eq_false_iff.mpr fun hit => right (((Text.hasPair_iff ..).mp hit).subset (by simp))
+  change Codes.parts? s = _
+  simp [Codes.parts?,stop,Nat.ne_of_lt lt,sep.char,root,key,decoded,valid,no,guard]
 
 theorem parts {family member : String} (a : FamilyName family allow) (b : ':' ∉ member.toList) :
-    Codes.parts? (family ++ "::" ++ member) = some (family,member) := by
-  have colon : (family ++ "::" ++ member).contains ':' := (Text.contains_iff ..).mpr (by simp)
-  simp [Codes.parts?,a.labelPath,colon,split _ _ a.plain b,(familyName_iff _ true).mpr a.hyphen,guard]
+    Codes.parts? (family ++ "::" ++ member) = some (family,member) :=
+  separate _ _ a.plain b a.labelPath ((familyName_iff _ true).mpr a.hyphen)
 
 theorem joined {family member : String} (a : FamilyName family allow) (b : Name member) :
     CodeLabel.joined? (family ++ "::" ++ member) codes = some ⟨family,member,0,.ordinal⟩ := by
@@ -200,17 +175,17 @@ theorem joinedProtected {f m front back : String} (family : Name f true) (member
     (key : back.toList = '`' :: (m.toList ++ ['`'])) :
     CodeLabel.joined? (front ++ "::" ++ back) codes = some ⟨f,m,0,.ordinal⟩ := by
   have tick : front.contains '`' := (Text.contains_iff ..).mpr (by rw [root]; simp)
-  have colon : (front ++ "::" ++ back).contains ':' := (Text.contains_iff ..).mpr (by simp)
   have one : front.splitOn "." = [front] := (Text.splitOn_one _ '.').mpr
     ⟨rfl,by rw [root]; simp [-String.toList,markFree family (.inr rfl)]⟩
   have no : '.' ∉ back.toList := by rw [key]; simp [-String.toList,markFree member (.inr rfl)]
-  have both := split front back (by rw [root]; simp [-String.toList,markFree family (.inl rfl)])
+  have both := separate (family := f) front back (by rw [root]; simp [-String.toList,markFree family (.inl rfl)])
     (by rw [key]; simp [-String.toList,markFree member (.inl rfl)])
   have valid : Vive.Identifier.validPath f true := (familyName_iff _ true).mpr
     ⟨[f],.last (markFree family (.inr rfl)),by simpa⟩
   have parts : Codes.parts? (front ++ "::" ++ back) = some (f,back) := by
     have same : ".".intercalate [f] = f := rfl
-    simp [Codes.parts?,Vive.Source.labelPath,colon,both,tick,one,quotedLabel family root,same,valid,guard]
+    apply both _ valid
+    simp [Vive.Source.labelPath,tick,one,quotedLabel family root,same]
   simp [CodeLabel.joined?,parts,Text.unqualified no,quotedLabel member key,(name_iff _ true).mpr member,guard]
 
 end ViveProofs.Codes
