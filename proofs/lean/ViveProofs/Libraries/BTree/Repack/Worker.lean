@@ -81,7 +81,7 @@ theorem worker (g : Layout q) (x : Source) (w : Indices) (root top : UInt64)
   refine Produces.start g.down (n:=43) (s:=bank) ?_ init
   refine At.write (g.down.site 0) 42 (previous x.data x.data.n).toUInt64 rfl ?_
   refine At.write (g.down.site 1) 7 1 rfl ?_
-  have sp : Space w 20 40 x.data.n := ⟨by decide,by decide,room,fit⟩
+  have sp : Space w 20 40 x.data.n := ⟨by decide,by decide,room,fit,by decide,by decide⟩
   exact findHeight g sp root top Bank.empty
 
 end ViveProofs.Libraries.BTree.Repack

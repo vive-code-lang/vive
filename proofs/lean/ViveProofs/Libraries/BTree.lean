@@ -3,6 +3,7 @@ import ViveProofs.Libraries.BTree.Capture
 import ViveProofs.Libraries.BTree.Into.Capture
 import ViveProofs.Libraries.BTree.Insert.Initial
 import ViveProofs.Libraries.BTree.Insert.Reuse
+import ViveProofs.Libraries.BTree.Repack.Stock
 
 /-! # Ordered map and set operations
 
@@ -195,8 +196,11 @@ over the input store, rooted at 20, with a twenty-word-aligned
 end at most 40 + 5n. The worker preserves the node allocation,
 words outside the constructed tree, links and memory. The
 proof accounts for the final digit comparison, balanced child
-sizes, pending separators and each resumed child. It applies
-to the rebuild itself.
+sizes, pending separators and each resumed child. Every
+allocated page occurs exactly once between word 20 and the new
+end. Recording the new root and end, clearing the spare list
+and retaining the insertion reserve establishes the page
+precondition for subsequent insertions (`Repack.Built.stock`).
 
 `Verified.append` gives map and set append on trees with the
 same key order, space for the consuming paths and a reusable

@@ -29,6 +29,25 @@ theorem right (g : Binds v lo (xs++ys)) : Binds v (lo+xs.length) ys := by
   rw [List.getElem?_append_right (by omega),Nat.add_sub_cancel_left] at hit
   rw [Nat.add_assoc];exact hit
 
+theorem append (l : Binds v lo xs) (r : Binds v (lo+xs.length) ys) : Binds v lo (xs++ys) := by
+  have hi := r.bound
+  refine ⟨by rw [List.length_append];omega,fun i low => ?_⟩
+  by_cases before : i<xs.length
+  · rw [List.getElem?_append_left before];exact l.at_ _ before
+  rw [List.getElem?_append_right (by omega)]
+  have h := r.at_ (i-xs.length) (by rw [List.length_append] at low;omega)
+  simpa only [show lo+xs.length+(i-xs.length)=lo+i by omega] using h
+
+theorem cons (r : Binds v (lo+1) xs) : Binds v lo (v.slot lo::xs) := by
+  have hi := r.bound
+  refine ⟨by rw [List.length_cons];omega,fun i low => ?_⟩
+  cases i with
+  | zero => rfl
+  | succ j =>
+    have h := r.at_ j (by simpa using low)
+    rw [List.getElem?_cons_succ]
+    simpa only [show lo+1+j=lo+(j+1) by omega] using h
+
 theorem front (g : Binds v lo (k::xs)) : k=v.slot lo := Option.some.inj (g.at_ 0 (by simp))
 
 theorem tail (g : Binds v lo (k::xs)) : Binds v (lo+1) xs :=

@@ -7,7 +7,7 @@ namespace ViveProofs.Libraries.BTree.Repack
 open Resident.Stable (Indices)
 
 theorem Space.move (sp : Space w a top n) (same : z.size = w.size) : Space z a top n :=
-  ⟨sp.base,sp.node,same.symm ▸ sp.rest,same.symm ▸ sp.fit⟩
+  ⟨sp.base,sp.node,same.symm ▸ sp.rest,same.symm ▸ sp.fit,sp.addr,sp.aligned⟩
 
 theorem Deferred.move (d : Deferred w sep c n h after) (same : z.size = w.size)
     (kept : ∀ j, j = sep+9 ∨ c ≤ j ∧ j < c+3 → z.map j = w.map j) : Deferred z sep c n h after :=

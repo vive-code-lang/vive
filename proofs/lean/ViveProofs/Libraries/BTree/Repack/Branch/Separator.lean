@@ -27,9 +27,8 @@ theorem Progress.pop (q : Progress t s w lo top next z stop (i+1) (i+1))
     by_cases here : i=j
     · subst j; exact z.at_write (by omega) (s.slot_fit live)
     exact (z.kept (by omega)).trans (q.key j (by omega) end_)
-  intro j after end_
-  refine (q.kids _ after end_).move Indices.size_write (Nat.le_refl stop) ?_
+  refine q.kids.move Indices.size_write ?_
   intro k slot
-  exact z.kept (by unfold area address at slot;omega)
+  exact z.kept (by unfold address at slot;omega)
 
 end ViveProofs.Libraries.BTree.Repack.Branch

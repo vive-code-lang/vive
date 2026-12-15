@@ -42,7 +42,7 @@ private theorem children (g : Layout q) (descend : Walk p pol q m P x h) (t : Si
     intro z start low r
     refine visit _ z start low r (fun out stop ready => ?_)
     rw [t.first]
-    exact done out stop (ready.done sp last)
+    exact done out stop (ready.done sp)
   | succ i ih =>
     intro z start low r
     refine visit _ z start low r (fun out stop ready => ?_)

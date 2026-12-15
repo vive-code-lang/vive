@@ -52,7 +52,7 @@ theorem bounds (b : Block v.nodes a h r) (s : Binds v.toStore lo r.slots) (low :
   have : i=r.count := by omega
   simp [this]
 
-private theorem balanced (v : Arena) (h : Nat) :
+theorem balanced (v : Arena) (h : Nat) :
     ∀ (t : Part) (lo : Nat), Live v.nodes (h+1) t → (h≠0 → 0 < v.cell t.addr) → Binds v.toStore lo t.slots →
       Tree v t.addr lo (lo+t.slots.length) (h+1) := by
   induction h with

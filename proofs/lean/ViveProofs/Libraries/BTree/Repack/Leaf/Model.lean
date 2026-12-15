@@ -4,6 +4,7 @@ import ViveProofs.Libraries.BTree.Repack.Built
 namespace ViveProofs.Libraries.BTree.Repack.Leaf
 
 open Resident.Stable (Indices)
+open Pages
 
 def entries (s : Store) (a lo : Nat) (w : Indices) : Nat → Indices
   | 0 => w
@@ -39,6 +40,15 @@ theorem here (s : Store) (w : Indices) (room : a+n < w.size) (last : lo+n ≤ s.
 def header (w : Indices) (a n : Nat) := (w.write a n).write (a+10) 0
 def result (s : Store) (w : Indices) (a lo n : Nat) := entries s a lo (header w a n) n
 
+private theorem row (s : Store) (w : Indices) (last : lo+n ≤ s.n) :
+    ∃ r : Row, Family w 0 r ∧ r.count=n ∧ Binds s lo r.slots := by
+  have gap : Ready w 0 .gap := ⟨.gap,by omega⟩
+  induction n generalizing lo with
+  | zero => exact ⟨.one .gap,.one gap,rfl,last,by simp [Row.slots,Part.gap]⟩
+  | succ n ih =>
+    obtain ⟨r,kids,size,keys⟩ := ih (lo:=lo+1) (by omega)
+    exact ⟨.more .gap (s.slot lo) r,(Family.one gap).join kids,congrArg Nat.succ size,keys.cons⟩
+
 theorem built (s : Store) (w : Indices) (sp : Space w a top n) (ok : Size a 0 n) (last : lo+n ≤ s.n) :
     Built s w a top lo n 0 (result s w a lo n) top := by
   let init := header w a n
@@ -63,26 +73,20 @@ theorem built (s : Store) (w : Indices) (sp : Space w a top n) (ok : Size a 0 n)
     unfold result header
     rw [outside _ _ _ _ (by omega),Indices.kept _ (show a+10 ≠ i by omega),Indices.kept _ (show a ≠ i by omega)]
   · intro child; exact count.symm ▸ ok.filled child
-  intro v view
-  let x : Node v a lo (lo+n) :=
-    { range := by omega
-      last := by rw [view.data]; exact last
-      addr_ := by omega
-      size := by rw [view.size,outSize]; exact high
-      count := n
-      width := width
-      header := (view.root (i:=a) (by omega) (by omega)).trans count
-      rank := fun i => lo+i
-      inside := by intro i lt; omega
-      ordered := by intro i j lt _; omega
-      binding := by
-        intro i lt
-        rw [view.root (by omega) (by omega),view.data]
-        exact here s init (by omega) last lt }
-  refine Tree.leaf x ((view.root (i:=a+10) (by omega) (by omega)).trans leaf) ?_
-  intro i lt
-  change i ≤ n at lt
-  change (if i=0 then lo else lo+(i-1)+1) = if i<n then lo+i else lo+n
-  split <;> split <;> omega
+  obtain ⟨r,kids,len,keys⟩ := row s w last
+  have leaf_ := kids.leaf
+  refine ⟨r,leaf_.2.trans len,keys,by rw [leaf_.1];exact .empty _,by omega,?_⟩
+  intro u size read
+  have view (i : Nat) (low : a≤i) (hi : i<a+20) : u.map i=out.map i := read _ (.inl ⟨low,hi⟩)
+  have room : Extent u a := ⟨by omega,sp.addr,by rw [size,outSize];omega⟩
+  have hd : Header u a 0 r.count := ⟨room,by omega,(view a (by omega) (by omega)).trans (count.trans len.symm),
+    fun _ => (view _ (by omega) (by omega)).trans leaf⟩
+  refine ⟨hd,⟨?_,by omega⟩,?_⟩
+  · intro i live
+    rw [keys.key live,(kids.flatRank (Nat.le_of_lt live)).2,view _ (by omega) (by omega)]
+    exact here s init (by omega) last (by omega)
+  intro i edge
+  rw [(kids i edge).isGap]
+  exact ⟨.gap,by omega⟩
 
 end ViveProofs.Libraries.BTree.Repack.Leaf

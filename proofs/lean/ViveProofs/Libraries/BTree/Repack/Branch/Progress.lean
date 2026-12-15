@@ -49,20 +49,29 @@ namespace Branch
 
 variable {t : Size a (h+1) n}
 
-structure Child (t : Size a (h+1) n) (s : Store) (w : Indices) (lo top stop i : Nat) : Prop where
-  filled : 4 ≤ w.map (address top i)
-  tree : ∀ v, View s w (address top i) (address top t.width) stop v →
-    Tree v (address top i) (t.left lo i) (t.right lo i) (h+1)
+/-- Finished children form the right suffix of the row. Its
+    descendants occupy the suffix of the allocated interval. -/
+structure Tail (t : Size a (h+1) n) (s : Store) (w : Indices) (lo top stop i : Nat) (row : Pages.Row) : Prop where
+  count : i+row.count=t.keys
+  end_ : t.left lo i+row.slots.length=lo+n
+  keys : Pages.Binds s (t.left lo i) row.slots
+  nodes : Inventory row.pages (address top i) stop
+  read : Pages.Read w (a+i) (h+1) row
+  kids : ∀ u, u.size=w.size → (∀ j, address top i≤j → j<stop → u.map j=w.map j) → Pages.Family u (h+1) row
 
-theorem Child.move (old : Child t s w lo top stop i) (size : z.size = w.size) (later : stop ≤ high)
-    (kept : ∀ j, area (address top i) (address top t.width) stop j → z.map j = w.map j) :
-    Child t s z lo top high i := by
-  refine ⟨?_,?_⟩
-  · rw [kept _ (.inl ⟨by omega,by omega⟩)]; exact old.filled
-  intro v view
-  refine old.tree v ⟨view.data,view.size.trans size,?_⟩
-  intro j hit
-  rw [view.same j (by unfold area at *; omega),kept j hit]
+def Finished (t : Size a (h+1) n) (s : Store) (w : Indices) (lo top stop i : Nat) :=
+  (i=t.width ∧ stop=address top i) ∨ ∃ r, Tail t s w lo top stop i r
+
+theorem Finished.move (x : Finished t s w lo top stop i) (size : z.size=w.size)
+    (keep : ∀ j, a+i<j ∧ j<a+20 ∨ address top i≤j ∧ j<stop → z.map j=w.map j) :
+    Finished t s z lo top stop i := by
+  rcases x with empty|⟨r,g⟩
+  · exact .inl empty
+  have := t.narrow
+  have := g.count
+  have read : Pages.Read z (a+i) (h+1) r := g.read.moved (fun _ low => keep _ (by omega)) (fun _ low _ => keep _ (by omega))
+  exact .inr ⟨r,g.count,g.end_,g.keys,g.nodes,read,fun u same cells =>
+    g.kids u (same.trans size) (fun j low hi => (cells j low hi).trans (keep _ (.inr ⟨low,hi⟩)))⟩
 
 /-- Children from the right boundary onward are finished. Keys
     before the front still point to deferred children on the left. -/
@@ -78,14 +87,14 @@ structure Progress (t : Size a (h+1) n) (s : Store) (w : Indices) (lo top next :
   edge : ∀ i, i ≤ t.keys → out.map (a+10+i) = address top i
   waiting : ∀ i, i < front → Deferred out (a+1+i) (address top i) (t.len i) h (prior a next i)
   key : ∀ i, front ≤ i → i < t.keys → out.map (a+1+i) = s.slot (t.right lo i)
-  kids : ∀ i, boundary ≤ i → i ≤ t.keys → Child t s out lo top stop i
+  kids : Finished t s out lo top stop boundary
 
 theorem Progress.init (ready : Queue.Prepared t w z top next t.keys)
     (last : z.map (a+10+t.keys) = address top t.keys) :
     Progress t s w lo top next z (address top t.width) t.keys (t.keys+1) := by
   have keys : t.keys+1 = t.width := by have := t.positive; unfold Size.keys; omega
   have high := t.capacity
-  refine ⟨ready.id_,ready.size,by omega,?_,?_,?_,ready.header,?_,ready.waiting,by omega,by omega⟩
+  refine ⟨ready.id_,ready.size,by omega,?_,?_,?_,ready.header,?_,ready.waiting,by omega,.inl ⟨keys,by rw [keys]⟩⟩
   · rw [keys]; unfold address; omega
   · unfold address; omega
   · intro j miss
