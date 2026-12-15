@@ -472,15 +472,20 @@ pub fn caller(n:i8):word
         self.check_framed("selectedExecution")
 
     def test_rendered_choice_of_local_record_fields(self):
-        fn = self.export("""record Pair<T> repr C left:T right:T derive copy forget
-pub fn caller(p:bool,a b:i16):word
+        for ty, abi, a, b in (
+            ("i16", c.c_int16, -2, 7),
+            ("f32", c.c_uint32, 0x80000000, 0x7f800123),
+            ("f64", WORD, 0xfff0000000000123, 0x8000000000000000),
+        ):
+            fn = self.export(f"""record Pair<T> repr C left:T right:T derive copy forget
+pub fn caller(p:bool,a b:{ty}):word
   row := Pair(a,b)
   r := if p then &row.left else &row.right
   return r.bits
-""", [c.c_bool, c.c_int16, c.c_int16])
-        assert observe(fn, True, -2, 7)[0] == (1 << 64) - 2
-        assert observe(fn, False, -2, 7)[0] == 7
-        self.check_framed("renderedWorker", "renderedExport")
+""", [c.c_bool, abi, abi])
+            assert observe(fn, True, a, b)[0] == WORD(a).value
+            assert observe(fn, False, a, b)[0] == WORD(b).value
+            self.check_framed("renderedWorker", "renderedExport")
 
     def test_selected_loan_keeps_width_of_computed_field(self):
         fn = self.export("""record Box<T> value:T derive copy forget

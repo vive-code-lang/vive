@@ -20,6 +20,8 @@ def extra (bounds size : Bool) (ctx : Scope) (y n : Nat) : Block → Core.Op →
   | .packed t,op => fullField bounds size ctx t y n op
   | .assign p (.cast ty (.load (.outer src))) label, .scalar dst (.wordOfBool i) =>
     ty = .u64 ∧ ctx.address dst = some p ∧ ctx.cell .flag i ∧ ctx.home i = some src ∧ label = C.label y
+  | .assign p (.load (.outer src)) label, .scalar dst (.bits f i) =>
+    ctx.address dst = some p ∧ ctx.scalar i (.fp f) ∧ ctx.home i = some src ∧ label = C.label y
   | _,_ => False
 
 instance : Decidable (extra bounds size ctx y n body op) := by

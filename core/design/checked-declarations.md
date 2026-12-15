@@ -584,11 +584,13 @@ checks it as a window with one-byte elements. There are no object
 instructions to report under `renderedObjects`.
 
 A [local field choice](../tests/integration/source_forms/logical_calls/scalars.py)
-borrows one of two signed fields in a `repr C` record. The object reader
-checks both field addresses, the read through the selected pointer and the
-sign extension to a word. The example has `renderedWorker` and
-`renderedExport` proofs. This reader can also check a local scalar loan
-whose pointer operations disappear under optimization.
+borrows one of two fields in a `repr C` record. The object reader checks
+both addresses and the read through the selected pointer. Reading `.bits`
+sign-extends a signed integer to a word. For `f32` and `f64` it preserves
+the IEEE encoding, including the sign of zero and the NaN payload. These
+examples have `renderedWorker` and `renderedExport` proofs. This reader
+can also check a local scalar loan whose pointer operations disappear
+under optimization.
 
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`

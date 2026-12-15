@@ -21,6 +21,7 @@ theorem supported (pass : permitted a ctx pc body y n op) : Views.atom op := by
     unfold field at form
     split at form <;> first | rfl | contradiction
   · rfl
+  · rfl
   · contradiction
 
 private theorem direct (t : C.Views.Transfer) (view : C.Objects.Machine.descriptor vars c t.view = some d)
@@ -103,6 +104,29 @@ theorem single (st : Match ctx base m s c) (h : ObjectC.Group.extra bounds size 
           some ⟨.u64,x.toNat⟩ := by rw [C.Scalar.Expr.eval,ev]; simp [C.Scalar.converted,cast]
       exact ⟨_,by simp [C.Objects.Machine.Block.eval,done_,st.put target x],
         st.assigned target x,id,.set trivial⟩
+  · rename_i p src label_ dst precision i
+    obtain ⟨target,kind,home,rfl⟩ := h
+    obtain ⟨_,result,ok⟩ := Result.bind_ok ran
+    obtain ⟨bits,read,done⟩ := Result.bind_ok result
+    obtain ⟨v,live,got⟩ := Result.bind_ok read
+    cases v <;> try contradiction
+    rename_i q x
+    by_cases eq : q = precision <;> simp [readFloat,live,eq,bind,Except.bind,pure,Except.pure] at read
+    subst q
+    cases read
+    cases done
+    cases ok
+    unfold Scope.scalar at kind
+    split at kind <;> try contradiction
+    obtain ⟨raw,item,norm,ev⟩ := st.number live kind home
+    cases item
+    unfold ObjectC.Machine.Eval at ev
+    obtain ⟨addr,shape⟩ := Scope.access target
+    have type_ := Scope.typeAt shape addr
+    change _ = some C.Scalar.CType.u64 at type_
+    refine ⟨_,?_,st.assigned target _,id,.set trivial⟩
+    simp only [C.Objects.Machine.Block.eval, ev, C.Objects.Machine.put, type_, C.Objects.Machine.converted,
+      bind, Option.bind, pure, if_true, width norm, ObjectC.Machine.word_cast, st.set addr]
   · contradiction
 
 end ViveProofs.Renderer.Objects.Group
