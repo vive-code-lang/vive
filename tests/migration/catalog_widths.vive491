@@ -46,6 +46,9 @@ proc size in xs:array<word,Book.len> n?:word ok xs n err xs
 end
 codes bytes = One Two
 codes array = One Two Three
+static for Key Book in [Book array]
+  static for width in [Key.len]
+    fn bound_count():word => width
 fragment Combined(out, items, op=bytes.len)
   op out items
   out = out +% op
@@ -56,7 +59,7 @@ fn main():word
   pair := [9,5]
   expand Combined(a, "ab")
   expand Combined(b, pair, array . len)
-  guard a == 4, b == 5
+  guard a == 4, b == 5, bound_count()? == 2
   guard First_count()? == 2, Next_count()? == 3
   guard local_width()? == 27, declared_width()? == 22
   Book := Local(1, [4,5])

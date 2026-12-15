@@ -1366,7 +1366,14 @@ def _selectors(src, reads, indexes, places, extra):
                 def property_(file, outer, terms, _):
                     paths = [name + value[ref.end(1):] for name in terms]
                     targets = project(outer, paths, names)
-                    return targets if targets != paths else None
+                    if targets == paths:
+                        return None
+                    # Keep the original binding when all rows select the same
+                    # property. A literal owner here could bind another column.
+                    suffix = targets[0].removeprefix(terms[0])
+                    if suffix.startswith("::") and all(target == name + suffix for name, target in zip(terms, targets)):
+                        return [ref[1] + suffix] * len(terms)
+                    return targets
 
                 if projected := _outer_column(src, form["selector"], ref[1], ref[3], property_):
                     return projected

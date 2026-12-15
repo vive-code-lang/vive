@@ -635,6 +635,8 @@ a catalog length and an indexed column. Migration follows each
 worker’s checked selection. In `field_size`, the local field supplies
 1 and the size of the catalog supplies 2 in `byte_count<u8[1+width]>()`,
 so the function returns 4. `first_code` keeps its `Book::First` operand.
+In `bound_count`, the new `Key::*.len` keeps the same owner even though
+another input is named `Book`.
 
 The draft joined the tokens of an ungrouped operand such as
 `Book . len`. Migration preserves that name at a call or in a default.
