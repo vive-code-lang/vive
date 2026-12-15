@@ -612,8 +612,11 @@ def columns (parent : Option Context) (f : Family) (row : Array String × Nat) :
     (env,f.origins row.2 env)
   | some p =>
     let here := f.origins row.2
-    let sites := if p.sites.isNone then here else some fun key =>
-      if f.names.contains key then here.get? key else p.sites.get? key
+    -- A fresh constant has no cell. Reuse the inherited lookup unless
+    -- the binding hides an outer cell with the same name.
+    let sites := if p.sites.isNone then here
+      else if here.isNone && f.names.all (fun k => (p.sites.get? k).isNone) then p.sites
+      else some fun key => if f.names.contains key then here.get? key else p.sites.get? key
     let env := p.fallback.foldl (fun env key =>
       if f.names.contains (Family.unbraced key) then env.erase key else env) p.env
     (Substitution.addColumns env f.names row.1,sites)

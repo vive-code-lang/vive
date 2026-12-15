@@ -40,6 +40,27 @@ theorem column (parent : Frame.RowBinding.Context) (f : Frame.Family) (row : Arr
   simp only [Frame.RowBinding.columns,Frame.Substitution.environment,Frame.Substitution.addColumns]
   rw [inserted,inherited]
 
+/-- Each inner column keeps its own cell, including an absent one.
+    Every other name still resolves in the enclosing selection. -/
+theorem nested_site (parent : Frame.RowBinding.Context) (f : Frame.Family) (row : Array String × Nat) (k : String) :
+    (Frame.RowBinding.columns (some parent) f row).2.get? k =
+      if parent.sites.isNone || f.names.contains k then (f.origins row.2).get? k else parent.sites.get? k := by
+  simp only [Frame.RowBinding.columns]
+  cases parent.sites with
+  | none => simp
+  | some previous =>
+    cases f.origins row.2 with
+    | some here => simp [Frame.RowSites.get?]
+    | none =>
+      simp [Frame.RowSites.get?]
+      split
+      · rename_i clear
+        by_cases bound : k ∈ f.names
+        · obtain ⟨i,h,rfl⟩ := Array.getElem_of_mem bound
+          simp [clear i h]
+        · simp [bound]
+      · rfl
+
 private theorem recorded (saved : InnerRows) (shape : saved = #[] ∨ saved.size = n) (live : i < n) :
     let next := remember saved n i t stack env
     (next = #[] ∨ next.size = n) ∧ ∀ k,
