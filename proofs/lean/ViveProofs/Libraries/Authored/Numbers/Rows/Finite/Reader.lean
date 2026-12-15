@@ -18,27 +18,21 @@ private theorem next (site : q.code[j]? = some (.step instr (j+1) err))
     go mem (n+1) j (ss j) = go mem n (j+1) (ss (j+1)) :=
   step site ran
 
-variable (b : Body q code 27)
+variable (b : Body q code 25)
 include b
 private theorem start (ready : r.ready .narrow) :
     Machine.exec p r.policy (n+12) (Machine.frame q r.args) [] r.mem =
       go r.mem n 12 (state r 0 none 12) := by
-  let s := Guard.slots r .narrow 21 7
+  let s := Guard.slots r .narrow 19 7
   let init := s.set! 8 (val 0)
-  let size := init.set! 10 (r.w .narrow)
-  let counted := (size.set! 9 (r.n .narrow)).set! 11 (word (r.src.length.toUInt64 % 4))
+  let size := init.set! 9 (r.w .narrow)
+  let counted := size.set! 9 (r.n .narrow)
   have a : op s r.mem (.scalar 8 (.integer setMax (.lit 0) (.lit 0))) = .ok ⟨true,init,r.mem⟩ := rfl
-  have l : op init r.mem (.len 10 1) = .ok ⟨true,size,r.mem⟩ := rfl
-  have d : op size r.mem (.divmod 9 11 (.reg 10) (.lit 4)) = .ok ⟨true,counted,r.mem⟩ := by
-    have div : r.src.length.toUInt64 / 4 = (r.count .narrow).toUInt64 := by
-      apply UInt64.toNat_inj.mp
-      rw [UInt64.toNat_div,UInt64.toNat_ofNat_of_lt' r.srcSize,UInt64.toNat_ofNat_of_lt' (r.count_size .narrow)]
-      rfl
-    change (Except.ok ⟨true,(size.set! 9 (word (r.src.length.toUInt64 / 4))).set! 11 _,_⟩ : Result Effect) = _
-    rw [div]
-    rfl
-  have zero : op counted r.mem (.set 13 (.lit 0)) = .ok ⟨true,state r 0 none 12,r.mem⟩ := rfl
-  rw [Guard.passed (spare:=21) b ready,step (b.site 8) a,if_pos rfl,step (b.site 9) l,if_pos rfl,
+  have l : op init r.mem (.len 9 1) = .ok ⟨true,size,r.mem⟩ := rfl
+  have d : op size r.mem (.bin .shr 9 (.reg 9) (.lit 2)) = .ok ⟨true,counted,r.mem⟩ :=
+    binary (count r.srcSize) rfl rfl
+  have zero : op counted r.mem (.set 11 (.lit 0)) = .ok ⟨true,state r 0 none 12,r.mem⟩ := rfl
+  rw [Guard.passed (spare:=19) b ready,step (b.site 8) a,if_pos rfl,step (b.site 9) l,if_pos rfl,
     step (b.site 10) d,if_pos rfl]
   exact step (b.site 11) zero
 
@@ -76,14 +70,14 @@ private theorem done : Returns p r.policy 5 ⟨q,12,state r (r.count .narrow) pr
   let k := r.count .narrow
   let s := state r k prev 12
   let result := flag (largest r k) limit
-  let tested := s.set! 27 (word result)
-  let marked := tested.set! 28 (word result)
+  let tested := s.set! 25 (word result)
+  let marked := tested.set! 26 (word result)
   have stop := test (r:=r) (prev:=prev) (Nat.le_refl k)
   rw [decide_eq_false (Nat.lt_irrefl _)] at stop
-  have a : op s end_ (.scalar 27 (.integer lt (.reg 8) (.lit limit.toUInt64))) = .ok ⟨true,tested,end_⟩ :=
+  have a : op s end_ (.scalar 25 (.integer lt (.reg 8) (.lit limit.toUInt64))) = .ok ⟨true,tested,end_⟩ :=
     integer (lt_eval (bounded r k) (by decide : limit < 2^31)) rfl rfl
-  have v : op tested end_ (.scalar 28 (.wordOfBool 27)) = .ok ⟨true,marked,end_⟩ := rfl
-  have c : op marked end_ (.cmp .eq (.reg 28) (.lit 1)) = .ok ⟨ok,marked,end_⟩ := by
+  have v : op tested end_ (.scalar 26 (.wordOfBool 25)) = .ok ⟨true,marked,end_⟩ := rfl
+  have c : op marked end_ (.cmp .eq (.reg 26) (.lit 1)) = .ok ⟨ok,marked,end_⟩ := by
     rw [←test_flag]
     rfl
   refine ⟨marked,?_,rfl⟩
@@ -115,10 +109,10 @@ def build : Adapter.Implementation spec p q where
       exact (loop.before (start b h)).extend (by omega)
     · obtain ⟨no,same⟩ := mismatch r h
       rw [show status r = false from no,show final r = r.mem from same]
-      exact (Guard.rejected (spare:=21) b (b.site 37) h).extend (by omega)
+      exact (Guard.rejected (spare:=19) b (b.site 37) h).extend (by omega)
 omit b
 def read? (p : Checked) (q : CheckedProc) : Option (Adapter.Implementation spec p q) := do
-  let b ← body? q code 27
+  let b ← body? q code 25
   return build b.down
 
 end ViveProofs.Libraries.Authored.Numbers.Rows.Finite

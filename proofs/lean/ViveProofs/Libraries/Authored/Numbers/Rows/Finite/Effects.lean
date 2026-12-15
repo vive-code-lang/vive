@@ -20,27 +20,27 @@ local notation "ss" => state r i prev
 local notation "bits" => r.number Format.narrow i
 
 theorem test (h : i ≤ r.count .narrow) :
-    op (ss 12) mem (.cmp .lt (.reg 13) (.reg 9)) = .ok ⟨decide (i < r.count .narrow),ss 12,mem⟩ := by
+    op (ss 12) mem (.cmp .lt (.reg 11) (.reg 9)) = .ok ⟨decide (i < r.count .narrow),ss 12,mem⟩ := by
   rw [←cmp_lt (Nat.lt_of_le_of_lt h (r.count_size .narrow)) (r.count_size .narrow)]
   rfl
-theorem offset : op (ss 14) mem (.bin .mul 15 (.reg 13) (.lit 4)) = .ok ⟨true,ss 15,mem⟩ := by
+theorem offset : op (ss 14) mem (.bin .mul 13 (.reg 11) (.lit 4)) = .ok ⟨true,ss 15,mem⟩ := by
   have eq : IR.Bin.mul.eval i.toUInt64 4 = (i*4).toUInt64 := by simp [IR.Bin.eval]
   exact binary eq rfl rfl
 theorem fetched (ready : r.ready .narrow) (h : i < r.count .narrow) :
-    op (ss 15) mem (.byteLoad 14 1 (.reg 15) .u32le) = .ok ⟨true,ss 16,mem⟩ :=
+    op (ss 15) mem (.byteLoad 12 1 (.reg 13) .u32le) = .ok ⟨true,ss 16,mem⟩ :=
   r.load (value:=value r) ready h rfl rfl
-theorem mask : op (ss 16) mem (.bin .band 17 (.reg 14) (.lit 0x7fffffff)) = .ok ⟨true,ss 17,mem⟩ :=
+theorem mask : op (ss 16) mem (.bin .band 15 (.reg 12) (.lit 0x7fffffff)) = .ok ⟨true,ss 17,mem⟩ :=
   binary (fn:=.band) (masked bits) rfl rfl
-theorem narrowed : op (ss 17) mem (.scalar 16 (.integer cast (.reg 17) (.lit 0))) = .ok ⟨true,ss 18,mem⟩ :=
+theorem narrowed : op (ss 17) mem (.scalar 14 (.integer cast (.reg 15) (.lit 0))) = .ok ⟨true,ss 18,mem⟩ :=
   integer (cast_eval (mag_lt r i)) rfl rfl
-theorem compared : op (ss 18) mem (.scalar 18 (.integer lt (.reg 8) (.reg 16))) = .ok ⟨true,ss 19,mem⟩ :=
+theorem compared : op (ss 18) mem (.scalar 16 (.integer lt (.reg 8) (.reg 14))) = .ok ⟨true,ss 19,mem⟩ :=
   integer (lt_eval (bounded r i) (mag_lt r i)) rfl rfl
-theorem larger : op (ss 20) mem (.cmp .eq (.reg 19) (.lit 1)) =
+theorem larger : op (ss 20) mem (.cmp .eq (.reg 17) (.lit 1)) =
     .ok ⟨decide (largest r i < mag r i),ss 21,mem⟩ := by
   rw [←test_flag]
   rfl
 theorem raised (h : largest r i < mag r i) :
-    op (ss 21) mem (.scalar 8 (.integer setMax (.reg 16) (.lit 0))) = .ok ⟨true,ss 22,mem⟩ := by
+    op (ss 21) mem (.scalar 8 (.integer setMax (.reg 14) (.lit 0))) = .ok ⟨true,ss 22,mem⟩ := by
   change _ = (Except.ok ⟨true,slots r i prev 22 (max (largest r i) (mag r i)),mem⟩ : Result Effect)
   rw [Nat.max_eq_right (Nat.le_of_lt h)]
   exact integer (setMax_eval (mag_lt r i)) rfl rfl
@@ -50,7 +50,7 @@ theorem kept (h : ¬ largest r i < mag r i) : ss 21 = ss 22 := by
   rfl
 
 theorem fits (h : i < r.count .narrow) :
-    op (ss 27) mem (.cmp .le (.reg 13) (.lit 0x7fffffffffffffff)) = .ok ⟨true,ss 28,mem⟩ := by
+    op (ss 27) mem (.cmp .le (.reg 11) (.lit 0x7fffffffffffffff)) = .ok ⟨true,ss 28,mem⟩ := by
   have ok : IR.Cmp.le.eval i.toUInt64 0x7fffffffffffffff = true := by
     simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,
       UInt64.toNat_ofNat_of_lt' (Nat.lt_trans h (r.count_size .narrow)),UInt64.reduceToNat]
@@ -59,15 +59,15 @@ theorem fits (h : i < r.count .narrow) :
     omega
   rw [←ok]
   rfl
-theorem dest : op (ss 28) mem (.bin .mul 25 (.reg 13) (.lit 2)) = .ok ⟨true,ss 29,mem⟩ := by
+theorem dest : op (ss 28) mem (.bin .mul 23 (.reg 11) (.lit 2)) = .ok ⟨true,ss 29,mem⟩ := by
   have eq : IR.Bin.mul.eval i.toUInt64 2 = (i*2).toUInt64 := by simp [IR.Bin.eval]
   exact binary eq rfl rfl
-theorem half : op (ss 29) mem (.bin .shr 26 (.reg 21) (.lit 16)) = .ok ⟨true,ss 30,mem⟩ :=
+theorem half : op (ss 29) mem (.bin .shr 24 (.reg 19) (.lit 16)) = .ok ⟨true,ss 30,mem⟩ :=
   binary (fn:=.shr) (y:=16) (rounded bits) rfl rfl
 theorem wrote (ready : r.ready .narrow) (h : i < r.count .narrow) :
-    op (ss 30) mem (.byteStore 0 (.reg 25) (.reg 26) .u16le) = .ok ⟨true,ss 31,image r (i+1)⟩ :=
+    op (ss 30) mem (.byteStore 0 (.reg 23) (.reg 24) .u16le) = .ok ⟨true,ss 31,image r (i+1)⟩ :=
   r.store (value:=value r) ready h (raw_fits bits) rfl rfl rfl
-theorem bump : op (ss 31) (image r (i+1)) (.bin .add 13 (.reg 13) (.lit 1)) =
+theorem bump : op (ss 31) (image r (i+1)) (.bin .add 11 (.reg 11) (.lit 1)) =
     .ok ⟨true,state r (i+1) (some i) 12,image r (i+1)⟩ := by
   have eq : IR.Bin.add.eval i.toUInt64 1 = (i+1).toUInt64 := by simp [IR.Bin.eval]
   exact binary eq rfl rfl
