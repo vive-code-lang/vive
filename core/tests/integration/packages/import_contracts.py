@@ -353,6 +353,24 @@ end
         (reader / "lib.vive").write_text(client.replace("p.hold ctx other", "p.hold other ctx"))
         invoke(reader, error="requires edit")
 
+    # A word retained by the ABI still needs the scalar grant. An
+    # alternative that moves the word defeats the general proof, so
+    # checking the second argument now reaches the illegal owner loan.
+    fixed = dormant.replace("ctx:U", "ctx:word")
+    alternate = """proc alternate(read m:Maybe<word>,ctx:word) ok = err =
+  locals temp:word
+  move ctx temp
+  move temp ctx
+  return ok
+end
+bind inspect<word,word> alternate
+"""
+    verify(fixed)
+    verify(fixed + alternate, "requires edit")
+    # Borrowing a word can require an address while still granting its read.
+    borrow = "  locals r:ref<T>\n  ref.local r other\n  drop r\n"
+    verify(source.replace("  return ok", borrow + "  return ok", 1))
+
 
 def exclusive_defaults(work):
     source = """pub fn quantity(edit child:mutslice<word>, n:word=7):word

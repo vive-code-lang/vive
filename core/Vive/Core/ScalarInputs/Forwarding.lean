@@ -54,13 +54,25 @@ def readsLent (caller d : Proc) (ty : Ty) (s : Slot) : Bool :=
     | .var n => d.requiredReadOnly.contains i && d.params.contains n
     | _ => false)
 
+/-- A retained word can cross the native boundary by value without a
+    language-level grant to supply a read-only actual. -/
+def linkedReads? (d : Proc) : Option (List Nat) :=
+  match d.nativeLeaf with
+  | some (.linked w) => some w.readOnly
+  | _ => none
+
 def eligible (callee : CheckedProc) (i : Nat) : Bool :=
-  if callee.decl.nativeLeaf.isSome then Foreign.retainedInput callee.decl i
+  if callee.decl.nativeLeaf.isSome then
+    Foreign.retainedInput callee.decl i && (linkedReads? callee.decl).all (·.contains i)
   else callee.decl.args[i]?.any (scalarCandidate callee.decl i)
 
 /-- Prepare the eligibility tests once for the selected worker's entire walk. -/
 @[inline] def withAllowedSlots (slots : Array Slot) (q : CheckedProc) (read : (Nat → Bool) → α) : α :=
-  if q.decl.nativeLeaf.isSome then Foreign.withRetainedInputs q.decl slots read
+  if q.decl.nativeLeaf.isSome then
+    Foreign.withRetainedInputs q.decl slots fun kept =>
+      match linkedReads? q.decl with
+      | some ids => Analysis.withMembers slots.size ids fun allowed => read fun i => kept i && allowed i
+      | none => read kept
   else read fun i => slots[i]?.any (scalarCandidate q.decl i)
 
 theorem withAllowedSlots_eq (q : CheckedProc) (read : (Nat → Bool) → α) :
@@ -69,9 +81,9 @@ theorem withAllowedSlots_eq (q : CheckedProc) (read : (Nat → Bool) → α) :
   split
   · rename_i native
     rw [Foreign.withRetainedInputs_eq]
-    apply congrArg read
-    funext i
-    simp [eligible,native]
+    cases e : linkedReads? q.decl <;>
+      simp only [Analysis.withMembers] <;> apply congrArg read <;>
+      funext i <;> simp [eligible,native,e]
   · rename_i native
     apply congrArg read
     funext i

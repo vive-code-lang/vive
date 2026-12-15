@@ -4,12 +4,14 @@ import Vive.Core.Check.Sharing.ReadPlan
 
 /-! A successful language-level read-only decision justifies a
     preservation obligation at every relevant input position.
-    A native leaf promises its declared retained or read-only input. -/
+    A linked provider must grant the read at that position. -/
 namespace ViveProofs.Inputs.Scalar
 open Vive.Core
 
 def Promise (d : Proc) (i : Nat) :=
-  Foreign.retainedInput d i ∨ ∃ w, d.nativeLeaf = some (.linked w) ∧ i ∈ w.readOnly
+  match d.nativeLeaf with
+  | some (.linked w) => i ∈ w.readOnly
+  | _ => Foreign.retainedInput d i = true
 
 def Accepts (q : CheckedProc) (i : Nat) (active : Available) :=
   if q.decl.nativeLeaf.isSome then Promise q.decl i else Body q i active
@@ -33,13 +35,20 @@ theorem Check.accepts (h : Check grants q i active) : Accepts q i active := by
   unfold Accepts
   by_cases native : q.decl.nativeLeaf.isSome
   · rw [if_pos native]
-    have ordinary (r : Body q i active) : Promise q.decl i := .inl (by simpa [ScalarInputs.eligible,native] using r.1)
+    have ordinary (r : Body q i active) : Promise q.decl i := by
+      have kept := r.1
+      rw [ScalarInputs.eligible,if_pos native,Bool.and_eq_true] at kept
+      unfold Promise
+      split
+      · rename_i w e
+        simpa [ScalarInputs.linkedReads?,e] using kept.2
+      · exact kept.1
     unfold Check at h
     split at h
     · exact ordinary h
     · rename_i w source
       split at h
-      · exact .inr ⟨w,(provider_iff _).mp source,h⟩
+      · simpa [Promise,(provider_iff _).mp source] using h
       · exact ordinary h
   · rw [if_neg native]
     have e : q.decl.nativeLeaf = none := by cases eq : q.decl.nativeLeaf <;> simp_all
@@ -50,6 +59,12 @@ theorem Obligations.body (h : Obligations g active) (member : active (n,i)) (fou
   obtain ⟨_,hit,a⟩ := h _ member
   cases Option.some.inj (hit.symm.trans found)
   exact a
+
+/-- Each linked input reached by the proof has its own published read grant. -/
+theorem Obligations.linked (h : Obligations g active) (member : active (n,i))
+    (found : g.findProc? n = some q) (leaf : q.decl.nativeLeaf = some (.linked w)) :
+    i ∈ w.readOnly := by
+  simpa [Accepts,Promise,leaf] using h.body member found
 
 private theorem one (found : g.findProc? n = some q) (test : Accepts q i (· = (n,i))) : Assured g (n,i) :=
   ⟨(· = (n,i)),rfl,fun _ a => a.symm ▸ ⟨q,found,test⟩⟩
@@ -68,12 +83,10 @@ theorem obligations (ok : ScalarInputs.acceptsReadOnly g q i) (lookup : g.findPr
   split at ok
   · rename_i w e
     apply one lookup
-    rw [Accepts,e]
-    exact .inr ⟨w,e,ok⟩
-  · rename_i w _ e
+    simpa [Accepts,Promise,e] using ok
+  · rename_i w other e
     apply one lookup
-    rw [Accepts,e]
-    exact .inl ok
+    cases w <;> simp_all [Accepts,Promise]
   · rename_i e
     rw [key] at ok
     rcases ok with d|r|r

@@ -4616,6 +4616,11 @@ instructions or ordinary calls may change. This includes type parameters
 that become scalars after substitution. The aggregate `readOnly` set
 can be smaller than the set for a concrete call.
 
+At a linked worker, `retained` describes how the native call can pass an
+input. A scalar also needs a `readOnly` grant before you can pass a
+read-only actual. The [forwarding proof](../../proofs/lean/ViveProofs/Inputs/Scalar/Obligations.lean)
+requires this grant at each linked input reached through another procedure.
+
 Consult `ownerReads` when callers must preserve a live owner through a physical
 call. For example, `{"position":0,"withoutDestinations":[1]}` lets the caller
 pass a preserved owner in slot 0 if type argument 1 stores no destination

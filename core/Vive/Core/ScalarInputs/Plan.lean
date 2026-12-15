@@ -131,8 +131,8 @@ theorem buildPlan_foreign_input (p : Checked) {name : String} {i : Nat} {leaf : 
   rw [found] at valid
   simp only [Option.any_some, Bool.and_eq_true] at valid
   have retained := valid.1
-  rw [eligible, if_pos foreign] at retained
-  refine ⟨retained, ?_⟩
+  rw [eligible, if_pos foreign, Bool.and_eq_true] at retained
+  refine ⟨retained.1, ?_⟩
   intro s ok copied
   obtain ⟨slot,vacant,_⟩ := Foreign.mem_exitWrites.mp copied
   simp [Foreign.retainedInput, foreign, slot, vacant] at retained

@@ -66,8 +66,7 @@ theorem forwarded_input (found : p.procs.find? (·.decl.name == name) = some pro
   have passed := List.all_eq_true.mp permitted (i,j) pair
   have member : formals.contains (name,j) = true := by simpa using passed
   have checked := List.all_eq_true.mp closed (name,j) (List.contains_iff_mem.mp member)
-  have details : retainedInput proc.decl j = true ∧ proc.code.all (ScalarInputs.permits proc.decl formals j) = true := by
-    simpa [ScalarInputs.validates,found,ScalarInputs.eligible,host] using checked
-  exact details.1
+  simp [ScalarInputs.validates,found,ScalarInputs.eligible,host] at checked
+  exact checked.1.1
 
 end Vive.Core.Foreign
