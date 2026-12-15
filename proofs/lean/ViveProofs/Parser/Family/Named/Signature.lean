@@ -22,11 +22,11 @@ def afterName (s : Cursor) := advance (advance s)
 
 theorem afterName_span : Span s (afterName s) := Span.advance.trans .advance
 
-def more (s : Cursor) := (token s).text != "local" && (token s).text != "<eof>"
+def more (fragment : Bool) (s : Cursor) := (!fragment || (token s).text != "local") && (token s).text != "<eof>"
 
-def More (s : Cursor) (flag : Bool) (t : Cursor) := flag = more s ∧ s = t
+def More (fragment : Bool) (s : Cursor) (flag : Bool) (t : Cursor) := flag = more fragment s ∧ s = t
 
-theorem more_iff : Reads Frame.DeclarationFamily.moreParameters s flag t ↔ More s flag t := by
+theorem more_iff : Reads (Frame.DeclarationFamily.moreParameters fragment) s flag t ↔ More fragment s flag t := by
   simp [Frame.DeclarationFamily.moreParameters,More,more,eq_comm]
   constructor
   · rintro ⟨_,⟨rfl,e⟩,eq⟩; exact ⟨eq,e⟩
@@ -129,14 +129,14 @@ theorem Formal.span (h : Formal k s f t) : Span s t ∧ s.pos < t.pos := by
   exact ⟨((mode.span.trans key.span.1).trans middle).trans rest,
     Nat.lt_of_le_of_lt mode.span.forward (Nat.lt_of_lt_of_le key.span.2 (middle.trans rest).forward)⟩
 
-def Continue (paren : Bool) := if paren then Probe true "," else More
+def Continue (fragment paren : Bool) := if paren then Probe true "," else More fragment
 
-theorem continue_iff : Reads (Frame.DeclarationFamily.moreFormals paren) s flag t ↔ Continue paren s flag t := by
+theorem continue_iff : Reads (Frame.DeclarationFamily.moreFormals fragment paren) s flag t ↔ Continue fragment paren s flag t := by
   cases paren
   · exact more_iff
   · exact probe_iff (enabled:=true)
 
-theorem Continue.span (h : Continue paren s b t) : Span s t := by
+theorem Continue.span (h : Continue fragment paren s b t) : Span s t := by
   cases paren
   · rw [←h.2]; exact .refl
   · exact Probe.span h
@@ -162,9 +162,9 @@ theorem trailing_iff (fs : List Frame.TemplateFormal) :
       exact fun yes => List.pairwise_of_forall_mem_list (fun _ _ b hb _ => yes b hb)
     · simpa [h,List.pairwise_cons] using ih
 
-def Members (kind paren : Bool) (s : Cursor) (ns : Array Frame.TemplateFormal) (t : Cursor) :=
+def Members (kind fragment paren : Bool) (s : Cursor) (ns : Array Frame.TemplateFormal) (t : Cursor) :=
   (ns.toList.map (fun x => Frame.Family.roleKey x.key)).Nodup ∧ Trailing ns.toList ∧ ∃ u,
-    Series (Formal kind) (Continue paren) s ns.toList u ∧ Required paren ")" u t
+    Series (Formal kind) (Continue fragment paren) s ns.toList u ∧ Required paren ")" u t
 
 private theorem unique (ns : Array Frame.TemplateFormal) :
     Reads (do
@@ -177,7 +177,7 @@ private theorem unique (ns : Array Frame.TemplateFormal) :
     by_cases tail : Frame.DeclarationFamily.trailing ns.toList <;>
     simp [←CoreSyntax.allDistinct_iff,←trailing_iff,ok,tail]
 
-theorem members_iff : Reads (Frame.DeclarationFamily.listFormals k p) s ns t ↔ Members k p s ns t := by
+theorem members_iff : Reads (Frame.DeclarationFamily.listFormals k fragment p) s ns t ↔ Members k fragment p s ns t := by
   unfold Frame.DeclarationFamily.listFormals Members
   rw [reads_bind]
   simp only [series_as formal_iff continue_iff,require_then,unique]
@@ -185,45 +185,45 @@ theorem members_iff : Reads (Frame.DeclarationFamily.listFormals k p) s ns t ↔
   · rintro ⟨xs,u,items,_,close,nd,tail,rfl,rfl⟩; exact ⟨nd,tail,u,items,close⟩
   · rintro ⟨nd,tail,u,items,close⟩; exact ⟨ns,u,items,t,close,nd,tail,rfl,rfl⟩
 
-def FormalList (k : Bool) (s : Cursor) (ns : Array Frame.TemplateFormal) (t : Cursor) :=
+def FormalList (k fragment : Bool) (s : Cursor) (ns : Array Frame.TemplateFormal) (t : Cursor) :=
   if (token s).text = "(" then
     if (token (advance s)).text = ")" then ns = #[] ∧ advance (advance s) = t
-    else Members k true (advance s) ns t
-  else if more s then Members k false s ns t else ns = #[] ∧ s = t
+    else Members k fragment true (advance s) ns t
+  else if more fragment s then Members k fragment false s ns t else ns = #[] ∧ s = t
 
-theorem formals_iff : Reads (Frame.DeclarationFamily.formals k) s ns t ↔ FormalList k s ns t := by
+theorem formals_iff : Reads (Frame.DeclarationFamily.formals k fragment) s ns t ↔ FormalList k fragment s ns t := by
   by_cases left : (token s).text = "("
   · by_cases right : (token (advance s)).text = ")" <;>
       simp [Frame.DeclarationFamily.formals,FormalList,left,right,members_iff] <;> exact and_comm
   · simp [Frame.DeclarationFamily.formals,FormalList,left,more_iff,More,members_iff,and_assoc,exists_and_left]
-    cases more s <;> simp [members_iff]
+    cases more fragment s <;> simp [members_iff]
 
 def Signature (statements assembly : Bool) (s : Cursor) (pair : Token × Array Frame.TemplateFormal) (t : Cursor) :=
-  Prefix (tag statements) s ∧ name s = pair.1 ∧ FormalList (statements && !assembly) (afterName s) pair.2 t
+  Prefix (tag statements) s ∧ name s = pair.1 ∧ FormalList (statements && !assembly) statements (afterName s) pair.2 t
 
 theorem signature_iff : Reads (header statements assembly) s pair t ↔ Signature statements assembly s pair t := by
   cases pair
   simp [Signature,Prefix,tag,name,afterName,header,memberName_iff,formals_iff,and_assoc,exists_and_left]
   intro _ _; exact and_comm
 
-theorem Members.distinct (h : Members k p s ns t) : (ns.map (·.key)).toList.Nodup := by
+theorem Members.distinct (h : Members k fragment p s ns t) : (ns.map (·.key)).toList.Nodup := by
   have nd := h.1
   simp only [Array.toList_map,List.Nodup,List.pairwise_map] at nd ⊢
   exact nd.imp (by intro a b ne eq; exact ne (congrArg _ eq))
 
-theorem FormalList.distinct (h : FormalList k s ns t) : (ns.map (·.key)).toList.Nodup := by
+theorem FormalList.distinct (h : FormalList k fragment s ns t) : (ns.map (·.key)).toList.Nodup := by
   unfold FormalList at h
   split at h <;> split at h <;> first | exact Members.distinct h | simp [h.1]
 
-theorem FormalList.trailing (h : FormalList k s ns t) : Trailing ns.toList := by
+theorem FormalList.trailing (h : FormalList k fragment s ns t) : Trailing ns.toList := by
   unfold FormalList at h
   split at h <;> split at h <;> first | exact h.2.1 | simp [h.1,Trailing]
 
-theorem Members.span (h : Members k p s ns t) : Span s t := by
+theorem Members.span (h : Members k fragment p s ns t) : Span s t := by
   obtain ⟨_,_,u,names,last⟩ := h
   exact (names.span Formal.span Continue.span).1.trans last.span
 
-theorem FormalList.span (h : FormalList k s ns t) : Span s t := by
+theorem FormalList.span (h : FormalList k fragment s ns t) : Span s t := by
   unfold FormalList at h
   split at h <;> split at h
   · rw [←h.2]; exact Span.advance.trans .advance

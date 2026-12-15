@@ -257,7 +257,7 @@ def _template_input(provider, head, base, actual, partial):
         actual = {site: lambda site=site: fields.get(site, "word") for site, _ in partial.selections}
     provider.instance_inputs[key] = name
     row = provider.rows[head[1]]
-    first, end = parameter_range(row)
+    first, end = parameter_range(provider, row)
     family = row[first - 2].text == "family"
     row = row[:end]
     front = head[1] in provider.added_defaults or any(t.text == "=" for t in row[first:])

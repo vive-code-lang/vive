@@ -632,7 +632,7 @@ def braced_input(row, i, names):
 def _rename_formals(src, header, fragment):
     from .template_inputs import parameter_range
 
-    _, end = parameter_range(header)
+    _, end = parameter_range(src, header)
     private = {t.text: t.column for t in header[end+1:] if t.text in fragment.conflicts}
     columns = {key: col for row, (key, col) in src.trace("template_formal") if row == header[0].line} | private
     taken = src.spellings | fragment.inputs

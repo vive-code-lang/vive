@@ -99,9 +99,9 @@ private theorem typeRead_end : After base Frame.DeclarationFamily.typedInput := 
     exact ⟨rfl, Nat.le_add_right _ _⟩
 
 private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.textual) :
-    Ends (Frame.DeclarationFamily.formals kind) := by
+    Ends (Frame.DeclarationFamily.formals kind fragment) := by
   intro base term
-  have mark : Ends Frame.DeclarationFamily.moreParameters := by
+  have mark : Ends (Frame.DeclarationFamily.moreParameters fragment) := by
     intro base _; unfold Frame.DeclarationFamily.moreParameters; resolve Total.After.expect
   have formal : Ends (Frame.DeclarationFamily.formal kind) := by
     intro base h
@@ -121,8 +121,8 @@ private theorem formalList_end (kind) (argument : Ends Frame.DeclarationFamily.t
     unfold Frame.DeclarationFamily.formal Frame.DeclarationFamily.mode Frame.DeclarationFamily.fallback
     resolve key, arg
   have look := mark term
-  have fields (paren) : After base (Frame.DeclarationFamily.listFormals kind paren) := by
-    have rest : Ends (Frame.Family.series (Frame.DeclarationFamily.formal kind) (Frame.DeclarationFamily.moreFormals paren)) := by
+  have fields (paren) : After base (Frame.DeclarationFamily.listFormals kind fragment paren) := by
+    have rest : Ends (Frame.Family.series (Frame.DeclarationFamily.formal kind) (Frame.DeclarationFamily.moreFormals fragment paren)) := by
       cases paren
       · apply series_progress formal mark
         intro s x u t marker one sep
@@ -201,7 +201,7 @@ theorem textual_end : Ends Frame.DeclarationFamily.textual := by
   unfold Frame.DeclarationFamily.textual
   resolve scalar
 
-theorem formals_end (kind) : Ends (Frame.DeclarationFamily.formals kind) :=
+theorem formals_end (kind fragment) : Ends (Frame.DeclarationFamily.formals kind fragment) :=
   formalList_end kind textual_end
 
 theorem separated_end {parser : Parse α} (entry : Ends parser) (n : Nat) (out : Array α) (comma : Bool) : Ends (Frame.Family.cells parser n out comma) := by

@@ -9,9 +9,10 @@ import Vive.Surface.Frame.TypePolicy
     preserve text, capture sites and the extent of a forwarded range. -/
 namespace Vive.Surface.Frame.DeclarationFamily
 
-def moreParameters : Parse Bool := do
+/-- Only a fragment can end its bare parameter list with local names. -/
+def moreParameters (fragment : Bool) : Parse Bool := do
   let next := (← peek).text
-  return next != "local" && next != "<eof>"
+  return (!fragment || next != "local") && next != "<eof>"
 
 def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let source := row.token token.column
@@ -167,16 +168,16 @@ def formal (runtime : Bool) : Parse TemplateFormal := do
   let key ← Family.parameter false
   return ⟨key,← formalInput chosen,← fallback⟩
 
-def moreFormals (paren : Bool) : Parse Bool :=
-  if paren then accept "," else moreParameters
+def moreFormals (fragment paren : Bool) : Parse Bool :=
+  if paren then accept "," else moreParameters fragment
 
 def optional (f : TemplateFormal) := f.default?.isSome
 
 def trailing (fields : List TemplateFormal) :=
   (fields.dropWhile fun f => !optional f).all optional
 
-def listFormals (statements paren : Bool) : Parse (Array TemplateFormal) := do
-  let fields ← Family.series (formal statements) (moreFormals paren)
+def listFormals (runtime fragment paren : Bool) : Parse (Array TemplateFormal) := do
+  let fields ← Family.series (formal runtime) (moreFormals fragment paren)
   if paren then expect ")"
   unless Vive.allDistinct (fields.toList.map (fun x => Family.roleKey x.key)) do
     syntaxError (← peek) "duplicate family parameter"
@@ -184,17 +185,17 @@ def listFormals (statements paren : Bool) : Parse (Array TemplateFormal) := do
     syntaxError (← peek) "required family parameters must precede defaults"
   return fields
 
-def formals (statements : Bool) : Parse (Array TemplateFormal) := do
+def formals (runtime fragment : Bool) : Parse (Array TemplateFormal) := do
   if ← accept "(" then
     if ← accept ")" then return #[]
-    listFormals statements true
+    listFormals runtime fragment true
   else
-    unless ← moreParameters do return #[]
-    listFormals statements false
+    unless ← moreParameters fragment do return #[]
+    listFormals runtime fragment false
 
 def header (statements : Bool) (assembly := false) : Parse (Token × Array TemplateFormal) := do
   expect (if statements then "fragment" else "family")
-  return (← Parser.memberName "a template",← formals (statements && !assembly))
+  return (← Parser.memberName "a template",← formals (statements && !assembly) statements)
 
 def moreLocals : Parse Bool := do
   if (← peek).text == "<eof>" then return false

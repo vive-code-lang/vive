@@ -1,16 +1,17 @@
-family Make(item)
+family Make item
   fn made():word
-    worker := fn(item:word):word => item
-    return worker(7)?
+    local := fn(item:word):word => item
+    return local(7)?
 instantiate Make(3)
 static for item in [4]
   fn picked():word
     worker := fn(alt item:word):word
       return item
     return worker(12,7)?
-fragment Read(dst,item)
-  worker := fn(item:word):word => item
-  dst = worker(7)?
+fragment Read(dst,local)
+  worker := fn(local:word):word => local
+  dst = worker(7)? +% bias
 fn main() -> out:word
-  Read(out,2)
+  bias := 1
+  Read(out,1)
   out = out +% made()? +% picked()?

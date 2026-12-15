@@ -95,7 +95,7 @@ def _expose(fragment, src, row, rows, gaps, scopes):
         for i, t in enumerate(tokens):
             if t.text == name and (i == 0 or tokens[i-1].text not in (".", "::")):
                 provider.replace(t.start, t.end, "{" + root + "}" + name[len(root):])
-    first, end = parameter_range(row)
+    first, end = parameter_range(src, row)
     syntax_only = any(t.text in ("family", "asm") for t in row[:first - 1])
     if fragment.scratch:
         has_locals = end < len(row) and [t.text for t in row[end+1:]] != [".."]

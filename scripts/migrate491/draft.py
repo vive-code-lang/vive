@@ -86,6 +86,10 @@ class Draft(Source):
     def unquoted_names(self):
         return {name.strip("`") for name in self.spellings}
 
+    @cached_property
+    def template_private(self):
+        return dict(self.trace("template_private"))
+
     def token_at(self, offset):
         if (i := self.token_index.get(offset)) is not None:
             return self.tokens[i]

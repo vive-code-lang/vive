@@ -113,7 +113,7 @@ private theorem marked (valid : Schema g) (h : Declared.Formal kind s f t) :
   exact (typed.seq suffix_).grant (valid.forms _ _ (by simp [named]))
 
 theorem optional_names (valid : Schema g)
-    (h : if (token s).text = ")" then ns = #[] ∧ advance s = t else Declared.Members kind true s ns t) :
+    (h : if (token s).text = ")" then ns = #[] ∧ advance s = t else Declared.Members kind fragment true s ns t) :
     Syntax g (seq (optional (ref "template-names")) (literal ")")) s t := by
   split at h
   · rename_i close
@@ -180,7 +180,7 @@ theorem selectionHead (valid : Schema g) (h : Head false s b t) :
       (valid.forms _ indexedParameters (by simp [named]))
 
 private theorem plainSeries (valid : Schema g)
-    (h : Series (Declared.Formal kind) Declared.More s ns t) : Syntax g (many formal) s t := by
+    (h : Series (Declared.Formal kind) (Declared.More fragment) s ns t) : Syntax g (many formal) s t := by
   induction h with
   | last item end_ => rw [←end_.2]; exact (marked valid item).more .none
   | next item more _ ih =>
@@ -188,7 +188,7 @@ private theorem plainSeries (valid : Schema g)
     exact (marked valid item).more ih
 
 theorem plain_names (valid : Schema g)
-    (h : if Declared.more s then Declared.Members kind false s ns t else ns = #[] ∧ s = t) :
+    (h : if Declared.more fragment s then Declared.Members kind fragment false s ns t else ns = #[] ∧ s = t) :
     Syntax g (many formal) s t := by
   split at h
   · obtain ⟨_,_,u,vs,rfl⟩ := h

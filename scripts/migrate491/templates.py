@@ -348,10 +348,9 @@ def _bindings(src):
     # Literal names can spell directives. Generated catalogs can use bindings.
     literal = None
     marked = None
-    private = dict(src.trace("template_private"))
     for line, row in src.rows.items():
-        if line in private:
-            _remove_range(src, row, private[line])
+        if (marker := src.template_private.get(line)) and marker[1]:
+            _remove_range(src, row, marker[0])
         if marked:
             declaration, body, generated = marked
             body.append(row)

@@ -52,7 +52,7 @@ namespace Declared
 
 private theorem head_end (kind asm) : Ends (Frame.DeclarationFamily.header kind asm) := by
   intro base term
-  have params := formals_end (kind && !asm) term
+  have params := formals_end (kind && !asm) kind term
   unfold Frame.DeclarationFamily.header Vive.Surface.Parser.memberName
   resolve params
 

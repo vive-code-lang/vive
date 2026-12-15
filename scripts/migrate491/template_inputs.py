@@ -78,10 +78,11 @@ def trailing_blocks(files, calls):
             append(site, src.rows[site[1]][0].column + 2, "let _:word")
 
 
-def parameter_range(row):
+def parameter_range(src, row):
     first = next(i for i, t in enumerate(row) if t.text in ("fragment", "family")) + 2
-    end = next((i for i in range(first, len(row)) if row[i].text == "local"), len(row))
-    return first, end
+    if marker := src.template_private.get(row[0].line):
+        return first, next(i for i, t in enumerate(row) if t.column == marker[0])
+    return first, len(row)
 
 
 def insert_inputs(src, row, first, values, front, before=None):
@@ -274,7 +275,7 @@ def _actuals(src, row):
 
 
 def _header(src, row):
-    first, end = parameter_range(row)
+    first, end = parameter_range(src, row)
     keys = {col: key for line, (key, col) in src.trace("template_formal") if line == row[0].line}
     fields = {keys[t.column]: t for t in row[first:end] if t.column in keys}
     default = next((t.column for t in row[first:end] if t.text == "="), None)

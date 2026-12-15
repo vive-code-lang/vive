@@ -105,9 +105,9 @@
    let keys ← Family.series localName moreLocals
    unless Vive.allDistinct (args.toList.map (fun x => Family.unbraced x.key) ++ keys.toList.map Family.unbraced) do
      syntaxError name "duplicate fragment name"
-+  if keys.contains ".." then
-+    let origin := Lean.toJson [head.line,head.column]
-+    dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[Lean.toJson "template_private",Lean.toJson (← get).path,origin]).compress)
++  let origin := Lean.toJson (head.line,(head.column,keys.contains ".."))
++  let message := Lean.Json.arr #[.str "template_private",.str (← get).path,origin]
++  dbg_trace ("VIVE491 " ++ message.compress)
    return (name,args,some keys)
  
 @@ -286,5 +324,5 @@
