@@ -326,7 +326,7 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
     (closed : Bool) (word : String) (reads? : Option Observed := none) :=
   let slots := closed && word.contains '{'
   let usesScopes := slots && hasSpelling args
-  if usesScopes && ((lex site.1 word 1).toOption.map Frame.rowTemplate).any (fun ts =>
+  if usesScopes && word.back != ')' && ((lex site.1 word 1).toOption.map Frame.rowTemplate).any (fun ts =>
       ts[(Frame.Logical.signatureAt ts 0).2]?.any (·.endColumn == word.length + 1)) then
     composedName site args word else
   let fixed := if slots then literals args else {}
@@ -1222,7 +1222,6 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
     if composed n then (mentions holes.get {} n).toList.toArray else #[n]
   let mut embedded := Thunk.mk fun _ => words.foldl (fun out xs => out ++ parts (xs.filter composed)) #[]
   let words := words.map parts
-  let joint := Thunk.mk fun _ => requirements words
   let mut used := words.foldl (· ++ ·) #[]
   let initial := used.size
   let varies := fun k => (links.get[k]?).any (·.argument)
@@ -1329,10 +1328,11 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
   -- Include the fixed names in every caller choice.
   if varying.isEmpty then return #[fixed]
   if varying.size == 1 then return #[fixed,varying[0]!.2 ++ fixed]
-  let selectors := Thunk.mk fun _ => (used.extract initial used.size).map role
+  let joint := requirements words
+  let selectors := (used.extract initial used.size).map role
   let connected := fun (path : ColumnPath) =>
     let keys := path.map fun p => role p.operand
-    joint.get.any fun names => keys.all fun name => names.contains name || selectors.get.contains name
+    joint.any fun names => keys.all fun name => names.contains name || selectors.contains name
   let mut changes : Array ColumnPath := #[]
   for (signature,pairs) in varying do
     let together := changes.filter fun path =>
