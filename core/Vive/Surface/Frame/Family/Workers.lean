@@ -204,11 +204,10 @@ private def mentions (row : String) (keys : Array String) (starts : UInt64) (i :
   if h : i < row.utf8ByteSize then
     let b := row.getUtf8Byte i h
     let nameByte := fun c => Lexer.letter c || Lexer.digit c
-    let key := initial b &&& starts != 0 && keys.any fun k =>
+    let key := initial b &&& starts != 0 && (i == 0 || !nameByte (Lexer.byteAt row (i-1))) && keys.any fun k =>
       let j := i + k.utf8ByteSize
       if h : j < row.utf8ByteSize then
-        !nameByte (row.getUtf8Byte j h) && row.substrEq ⟨i⟩ k 0 k.utf8ByteSize &&
-          (i == 0 || !nameByte (Lexer.byteAt row (i-1)))
+        !nameByte (row.getUtf8Byte j h) && row.substrEq ⟨i⟩ k 0 k.utf8ByteSize
       else false
     let arrow := b == Lexer.ascii '=' && Lexer.byteAt row (i+1) == Lexer.ascii '>'
     if b == Lexer.ascii '{' || seen && (key || arrow) then true
