@@ -141,6 +141,7 @@ OUTCOMES = {
     "member_defaults": 5681,
     "scopes": 19,
     "sdk_fragments": 354,
+    "sdk_lookups": 1223,
     "sdk_pairs": 32,
     "sdk_predicates": 8,
     "search_reads": 311131,

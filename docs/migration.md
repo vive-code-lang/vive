@@ -125,6 +125,11 @@ after the last initializer.
 
 The draft `IntoPairs` family selected a worker to close its pair iterator.
 Migration [passes that worker by name](../tests/migration/sdk_pairs.vive491).
+For [`ByteLookups`](../tests/migration/sdk_lookups.vive491), the patch passes
+the selected byte and row workers after the packing flag. The generated
+`byte_lookup` and `byte_lookup_rows` calls borrow a writable `mutbytes`
+window. Pass the destination without `edit`.
+
 An `IntoSequence` instantiation needs a collection prefix, such as
 `deque` in `instantiate IntoSequence Cursor Deque deq deque`.
 Review the generated `into_len` before changing callers. It borrows

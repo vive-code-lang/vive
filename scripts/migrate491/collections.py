@@ -121,7 +121,8 @@ def _arguments(ts, i, separators=()):
 def _borrowed_workers(src, sdk, origins):
     # A caller instantiates the family under its own name. The checked
     # declaration still points into the SDK, unlike the binding origin.
-    families = {sdk / "sha_stream.vive", sdk / "sha2_rounds.vive", sdk / "native/flushed_f32.vive"}
+    families = {sdk / "byte_lookup_api.vive", sdk / "sha_stream.vive",
+                sdk / "sha2_rounds.vive", sdk / "native/flushed_f32.vive"}
     for old in src.signatures:
         path = Path(old["declaration"]["file"])
         if path not in families or old["kind"] != "logical" or not old["public"]:

@@ -134,33 +134,41 @@ def _observations(files, calls):
     return slots, literal, children
 
 
-def _projections(files):
-    """Pass IntoPairs the worker selected by its draft release_empty call."""
-    module = "core/std/map_projections.vive"
-    sites = {(src.path, n): src for src in files.values()
+def _family_workers(files):
+    """Pass the selected draft workers as explicit SDK family inputs."""
+    roles = {"map_projections.vive": ("release_empty",),
+             "byte_lookup_api.vive": ("byte_translate", "translate_row_blocks")}
+    sites = {(src.path, n): (src, path) for src in files.values()
              for n, (provider, _) in src.trace("family_use")
-             if Path(src.locate(provider)) == src.draft / module}
+             if (path := Path(src.locate(provider))).parent == src.draft / "core/std" and path.name in roles}
     if not sites:
         return
+    bodies = {p: p.read_text().splitlines() for p in {path for _, path in sites.values()}}
     choices = defaultdict(set)
     for src in files.values():
         for i, (col, (target, _)) in src.trace("worker_target"):
-            path, _, _ = src.authored(str(src.path), i, col)
-            if Path(path) == src.draft / module:
+            path, line, column = src.authored(str(src.path), i, col)
+            if path in bodies:
+                # A draft prefix can redirect the name written at this SDK call.
+                written = bodies[path][line - 1][column - 1:]
+                name = re.match(r"(?:invoke\s+)?(\w+)", written)[1]
                 _, use = observed_instance(src, str(src.path), i)
-                choices[use.site].add(src.qualified_symbols.get(target, target))
-    for site, src in sites.items():
-        _, line = site
-        if len(choices[site]) == 1:
-            close, = choices[site]
-            row = [t for t in src.tokens if t.line == line]
-            insert_inputs(src, row, 2, [close], False)
+                choices[use.site, name].add(src.qualified_symbols.get(target, target))
+    for site, (src, path) in sites.items():
+        row = src.rows[site[1]]
+        workers = []
+        for name in roles[path.name]:
+            targets = choices[site, name]
+            if len(targets) != 1:
+                src.review(row[0].start, f"pass {row[1].text} the selected {name} worker")
+                break
+            workers.extend(targets)
         else:
-            src.review(src.offset(line), "pass IntoPairs the selected release_empty worker")
+            insert_inputs(src, row, 2, workers, False)
 
 
 def bind(files, signature):
-    _projections(files)
+    _family_workers(files)
     calls = defaultdict(dict)
     for src in files.values():
         for call, (provider, (line, bindings)) in src.trace("fragment_use"):
