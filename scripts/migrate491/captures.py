@@ -2017,18 +2017,37 @@ def _skipped_private(caller, names, operations):
         return
     path = str(caller.path)
     local = defaultdict(list)
+    origins = caller.origins.get(path)
+    limit = len(origins) if origins else caller.tokens[-1].line
+
+    @cache
+    def indent(i):
+        # Closures can outlive the fragment that declared them. Reapply the
+        # draft's column shifts to locate the binding in the expanded body.
+        file, line, changes = origins[i - 1][:3] if origins else (None, i, ())
+        src = caller.files.get(Path(file or path))
+        if not src:
+            return
+        j = bisect_left(src.tokens, line, key=lambda t: t.line)
+        if j == len(src.tokens) or src.tokens[j].line != line:
+            return
+        column = src.tokens[j].column
+        for start, removed, inserted in reversed(changes):
+            if column > start + removed:
+                column += inserted - removed
+        return column - caller.indents.get((path, i), 0)
+
     for src in caller.files.values():
-        for pos, worker in src.trace("worker"):
-            if worker.site[0] == path and (worker.name, True) in names:
-                line, _ = src.position(pos)
-                i = bisect_left(src.tokens, src.offset(line), key=lambda t: t.start)
-                first = src.tokens[i]
-                end = substitutions.scope_end(src, [first], first.column)
-                local[str(src.path), worker.name].append(range(line + 1, end.line + 1))
+        for _, worker in src.trace("worker"):
+            file, start = worker.site
+            if file == path and (worker.name, True) in names:
+                column = indent(start)
+                stop = next((i for i in range(start + 1, limit + 1)
+                             if (c := indent(i)) is not None and c < column), limit + 1)
+                local[worker.name].append(range(start + 1, stop))
     for i, (col, (name, rows)) in reads:
         body = caller.authored(path, i, col, dedented=False)
-        sites = [(str(body[0]), body[1]), *(site for site, _ in caller.invocations.get((path, i), ()))]
-        closure = any(line in block for file, line in sites for block in local[file, name])
+        closure = any(i in block for block in local[name])
         if alias := names.get((name, closure)):
             file, row, column = caller.authored(path, i, col, dedented=False, argument=True, single=True)
             if src := caller.files.get(file):

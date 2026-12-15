@@ -312,7 +312,7 @@ def package_conflict(work, draft, vive):
                       "pub fn count(x:Editor):word\n  queue := Counter(40)\n"
                       "  using extra:Plus := fn n => n +% 41\n"
                       "  guard extra.apply(0)? == expected(1)?\n  expand Check 0 queue\n"
-                      "  static if 0\n    guard queue.apply(1)? == expected(1)?\n    static for op in Paint\n"
+                      "  static if 0\n    guard queue.apply(1)? == expected(1)?, u16(1)? == 41\n    static for op in Paint\n"
                       "      guard queue.{op}(0)? == 40\n"
                       "      guard Editor.{op}(queue,1)? == 41\n"
                       "  static for Trait in [Editor]\n    expand Use {Trait} apply queue x\n")
