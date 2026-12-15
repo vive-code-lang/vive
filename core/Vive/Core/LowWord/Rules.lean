@@ -4,6 +4,11 @@ import Vive.Core.IR.Word
 namespace Vive.Core.LowWord
 open IR (Arg Bin)
 
+-- Lean 4.19 parses this natural literal from decimal each time it
+-- appears in generated C. Share one value across word-width tests.
+@[noinline] private def word32Size := UInt32.size
+@[csimp] private theorem word32Size_eq : UInt32.size = word32Size := rfl
+
 def modular : Bin → Bool
   | .add | .sub | .mul | .xor | .band | .bor => true
   | _ => false
@@ -20,7 +25,7 @@ def signedLow : Bin → Bool
   | _ => false
 
 def smallMask : Arg → Bool
-  | .lit x => x.toNat < 2^32
+  | .lit x => x.toNat < UInt32.size
   | _ => false
 
 def masked : Bin → Arg → Arg → Bool
