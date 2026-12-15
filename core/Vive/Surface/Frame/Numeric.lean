@@ -231,7 +231,7 @@ def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option 
   | some (.fp p) => some p
   | _ => none
 
-@[inline] private def RecordShapes.floatSpelling? (shapes : RecordShapes) : Core.Ty → Option String
+@[inline] def RecordShapes.floatSpelling? (shapes : RecordShapes) : Core.Ty → Option String
   | .fp p => some p.spelling
   | .var n => if shapes.floatParam n then some n else none
   | _ => none

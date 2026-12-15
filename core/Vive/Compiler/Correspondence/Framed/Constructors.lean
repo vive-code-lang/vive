@@ -29,21 +29,22 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
   let out ← if let some name := dst then pure name else temporary layout.ty
   match layout with
   | .scalar _ .boolean => effect s "bool-set" [out,"false"]
-  | .scalar _ (.fp _) => effect s "fp.from_bits" [out,"0"]
   | .scalar _ .word => effect s "set" [out,"0"]
-  | .scalar .. => effect s "int.set" [out,"0"]
+  | .scalar _ k =>
+    let fp := ((← read).source.environment.shapes.floatSpelling? k).isSome
+    effect s (if fp then "fp.from_bits" else "int.set") [out,"0"]
   | .factory _ ctor => effect s "call" [ctor,out] .propagate
   | .store _ kind => effect s (kind ++ ".init") [out,"0"] .propagate
   | .array _ elem => effect s "array.fill" [out,← zero s elem]
   | .freshArray ty child =>
-    let storage := "array<" ++ ty ++ ",prefix>"
-    let cursor ← temporary storage
+    let cursor ← temporary ("array<" ++ ty ++ ",prefix>")
     let again ← label
     effect s "array.begin" [cursor]
     mark s again
     stageOperands do
-      discard <| retainField s storage cursor
-      let item ← retainField s child.ty (← zero s child)
+      register s ["drop",cursor] false
+      let item ← zero s child
+      register s ["drop",item] false
       effect s "prefix.put" [cursor,item] .propagate
     effect s "array.close" [out,cursor] (.otherwise again)
   | .record _ members =>

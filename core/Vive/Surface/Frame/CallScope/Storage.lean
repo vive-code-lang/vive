@@ -162,11 +162,12 @@ def snapshotParams? (calls : Callables) (shapes : RecordShapes) (ty : Core.Ty) :
 
 def zeroLayout (calls : Callables) (shapes : RecordShapes) (ty : String) : Except String ZeroShape :=
   shapes.zeroShape ty (fun ty => pure (calls.emptyWorker? ty false)) fun element =>
-    (calls.storageType? element).bind (calls.snapshotParams? shapes) == some []
+    ((calls.storageType? element).bind (calls.snapshotParams? shapes)).any (·.all shapes.scalarParam)
 
 @[inline] def canSkipDrop (calls : Callables) (shapes : RecordShapes) (reader : Bool) (ty : String) :=
   (calls.storageType? ty).any fun t =>
-    (reader && t.isBorrowed) || calls.useParams? shapes RecordShape.forget t == some []
+    (reader && t.isBorrowed) ||
+      (calls.useParams? shapes RecordShape.forget t).any (·.all shapes.scalarParam)
 
 def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) := calls.canSkipDrop shapes false ty
 

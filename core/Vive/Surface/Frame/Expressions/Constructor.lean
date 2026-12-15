@@ -40,25 +40,24 @@ def lendTemporary (s : Site) (ty home : String) (dest : Option String) : Compile
 partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := none) : Compile String := do
   let out ← if let some dst := dest then pure dst else freshSlot layout.ty
   match layout with
+  | .scalar _ .boolean => emit s ["bool-set",out,"false"]
+  | .scalar _ .word => emit s ["set",out,"0"]
   | .scalar _ k =>
-    let init := match k with
-      | .boolean => ["bool-set",out,"false"]
-      | .fp _ => ["fp.from_bits",out,"0"]
-      | .word => ["set",out,"0"]
-      | _ => ["int.set",out,"0"]
-    emit s init
+    let fp := ((← get).shapes.floatSpelling? k).isSome
+    emit s [if fp then "fp.from_bits" else "int.set",out,"0"]
   | .factory _ ctor => emit s ["call",ctor,out,"?"]
   | .store _ kind => emit s [kind ++ ".init",out,"0","?"]
   | .array _ child => emit s ["array.fill",out,← zeroField s child]
   | .freshArray ty child =>
-    let storage := "array<" ++ ty ++ ",prefix>"
-    let cursor ← freshSlot storage
+    let cursor ← freshSlot ("array<" ++ ty ++ ",prefix>")
     let again ← freshLabel
     emit s ["array.begin",cursor]
     mark s again
+    -- A refused put leaves the fresh element and the prefix live.
     stageOperands do
-      discard <| retainField s storage cursor
-      let item ← retainField s child.ty (← zeroField s child)
+      closeOnExit s ["drop",cursor] false
+      let item ← zeroField s child
+      closeOnExit s ["drop",item] false
       emit s ["prefix.put",cursor,item,"?"]
     emit s ["array.close",out,cursor,"else",again]
   | .record _ members =>

@@ -3084,6 +3084,11 @@ to the outer call. A shorter arm can lend its result through any
 remaining slots of the same storage type. For example, if `larger(a b:&word):&word@a|b`
 returns a loan of either input, `r := if flag then &x else larger(&x,&y)?`
 retains both possible lenders through the last read of `r`.
+An `integer` or `float` bound supplies `forget` for that type parameter,
+including its uses in arrays and products that derive `forget`.
+For example, given `fn advance<T:integer>(x:T):T => x +% 1` and
+`x y:T`, the choice `r := if flag then &x else hold(advance(y)?)?`
+keeps the computed number alive through the last read of `r`.
 When the chosen reference borrows fresh owned values, their storage
 types must match in acquisition order across the arms. Only the
 selected arm acquires them. Cleanup releases them in reverse order.
@@ -3405,7 +3410,10 @@ Each array operand uses the ordinary field conversion, copy or explicit
 move. `[v0, v1, ...]?` and `.(...)?` check integer conversions. The constructor packs its result
 after all operands succeed. Refusal skips later operands and preserves
 earlier edits. Use `..0` as the initializer of the whole array to fill
-it with typed zeros.
+it with typed zeros. For a type parameter `T:float`, `..0` supplies
+positive zero at the caller’s precision. With `T:integer`, the caller’s
+domain must admit zero. Both rules apply to fields inside a product.
+[Generic array initializer](../../core/tests/integration/source_forms/logical_calls/constructors.py)
 
 Append `?` to a record or variant constructor to check integer conversions.
 For example, `Sample(..)?` and `.(..)?` initialize records. Given

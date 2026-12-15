@@ -723,6 +723,19 @@ pub fn caller stop -> seen count order
         assert observe(fn, 3) == (23, 88, 99)
         self.check_framed()
 
+    def test_float_parameter_in_an_array_initializer(self):
+        fn = self.export("""record Block<T> samples:T[2] derive copy forget
+fn sample<T:float>(i:word):word
+  block:Block<T> := Block(..0)
+  return block.samples[i].bits
+pub fn caller(i:word) -> small large:word
+  on fail return 7, 9
+  return sample<f32>(i)?, sample<f64>(i)?
+""", [WORD])
+        assert observe(fn, 1)[:2] == (0, 0)
+        assert observe(fn, 2)[:2] == (7, 9)
+        self.check_framed("sourceProgram")
+
     def test_array_constructor(self):
         source = """places: word
 type Pair<T> = T[2]
