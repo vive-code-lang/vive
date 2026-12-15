@@ -122,7 +122,9 @@ def incomingReport (public_ : Bool) :=
      "The C frontend, native compilation and machine execution are trusted"])
 
 private def requestsStorage (q : CheckedProc) :=
-  q.code.any (fun i => i matches .step (.init ..) .. | .step (.sinit ..) ..)
+  q.code.any fun
+    | .step op .. => (Native.ObjectC.Managed.Source.reservation op).isSome
+    | _ => false
 
 def closedStorage (p : Checked) (q : CheckedProc) :=
   decide (Rendered.ObjectStorage.accepts q 0) && p.procs.any requestsStorage

@@ -88,6 +88,7 @@ mutual
       let l ← Code.place (evaluate ctx x)
       return .rvalue (← bump ctx l inc post)
     | .invoke name args => do return .rvalue (← ctx.call name args (← arguments ctx args))
+    | .initializer ty [] .nil => do return .rvalue (← liftM (Value.zero ctx.types ty))
     | .initializer ty names data => do
       let fields ← liftM (ctx.types.fields (.named ty))
       guard (names.length == fields.length && (names.zip fields).all (fun (id,f) => id.all (· == f.name)))

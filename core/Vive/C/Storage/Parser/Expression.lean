@@ -39,6 +39,9 @@ private def atomic (read : Read Term) (args : Read Entries) : Read Term := fun t
   | .name name :: rest =>
     if name == "NULL" then return (.null,rest)
     if let .symbol "(" :: ts := rest then
+      if name == "VV_ZERO" then
+        let (.named name,.symbol ")" :: rest) ← ctype ts | none
+        return (.initializer name [] .nil,rest)
       if name == "offsetof" then
         let (ty,.symbol "," :: ts) ← ctype ts | none
         let (names,.symbol ")" :: rest) ← path ts | none

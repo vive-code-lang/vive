@@ -88,7 +88,8 @@ def catalog (declarations : List String) (profile : Vive.C.Service.Profile := {}
 def hasWalker (u : C.TranslationUnit) :=
   u.declarations.any fun text =>
     (text.splitOn "static void ").tail.any fun decl =>
-      unscoped (decl.takeWhile (· != '(')) == "vv_drop_walk"
+      let name := unscoped (decl.takeWhile (· != '('))
+      name == "vv_drop_walk" || name == "drop_walk"
 
 def catalogOf (u : C.TranslationUnit) (src : Selection) : Storage.Catalog :=
   {layouts src.declarations src.observe with searches := Views.Search.Parser.kernels u.definitions}
@@ -120,5 +121,65 @@ theorem found (h : find? (unit texts context profile) name = some f) :
   | some xs =>
     simp only [eq,Option.getD_some] at fs
     exact ⟨t,mem,xs,eq,fs,by simpa using List.find?_some h⟩
+
+namespace Selection
+
+private abbrev Header := Bool × List String
+private def rowsOf (catalog : C.Storage.Catalog) (text : String) :=
+  (selectedFamily catalog text).getD []
+
+private abbrev Workers (catalog : C.Storage.Catalog) :=
+  Std.DHashMap String fun text => {rows : Definitions // rows = rowsOf catalog text}
+
+/-- Reassemble the original list in order. Each hit includes a proof that it
+    equals a fresh parse of that worker under this catalog. -/
+private def workers (catalog : C.Storage.Catalog) (seen : Workers catalog) : (texts : List String) →
+    {ds : Definitions // ds = texts.flatMap (rowsOf catalog)} × Workers catalog
+  | [] => (⟨[],rfl⟩,seen)
+  | text::ts =>
+    let (head,seen) := match seen.get? text with
+      | some found => (found,seen)
+      | none =>
+        let fresh : {ds // ds = rowsOf catalog text} := ⟨_,rfl⟩
+        (fresh,seen.insert text fresh)
+    let (tail,seen) := workers catalog seen ts
+    (⟨head.val ++ tail.val,by rw [List.flatMap_cons,head.property,tail.property]⟩,seen)
+
+/-- Each preprocessed declaration set and disclosure mode have a fixed type
+    environment. Targets can share a worker even when another worker differs. -/
+private structure Sources (u : C.TranslationUnit) (goal : Selection → Definitions → Type) (h : Header) where
+  catalog : C.Storage.Catalog
+  source : catalog = catalogOf u ⟨h.1,h.2,[]⟩
+  parsed : Workers catalog := {}
+  checked : Std.DHashMap (List String) fun texts =>
+    let key := Selection.mk h.1 h.2 texts
+    goal key (compile u key) := {}
+
+abbrev Cache (u : C.TranslationUnit) (goal : Selection → Definitions → Type) :=
+  Std.DHashMap Header (Sources u goal)
+
+/-- Reuse a certificate for an identical selection. A changed worker can
+    still share its catalog and the other parsed definitions. -/
+def Reader.verify (input : Reader u) {goal : Selection → Definitions → Type}
+    (test : ∀ key ds, Except String (goal key ds)) (p : C.Service.Profile) :
+    StateT (Cache u goal) (Except String) (goal (select u p) (compile u (select u p))) := fun cache => do
+  let key := input.read p
+  have chosen : key = select u p := input.same p
+  let h := (key.observe,key.declarations)
+  let src : Sources u goal h := match cache.get? h with
+    | some found => found
+    | none => {catalog := catalogOf u key,source := rfl}
+  if let some hit := src.checked.get? key.definitions then return (chosen ▸ hit,cache)
+  let (ds,parsed) := workers src.catalog src.parsed key.definitions
+  let linked := linkWorkers u key src.catalog ds.val
+  have same : linked = compile u key := by
+    have fromUnit : src.catalog = catalogOf u key := src.source
+    simp only [linked,ds.property,fromUnit]
+    rfl
+  let result ← test key linked
+  let checked := same ▸ result
+  return (chosen ▸ checked,cache.insert h {src with parsed,checked := src.checked.insert key.definitions checked})
+
+end Selection
 
 end Vive.C.Service.Body.Parser

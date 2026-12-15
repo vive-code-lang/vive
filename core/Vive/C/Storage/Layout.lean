@@ -111,11 +111,13 @@ private def subobject (ts : Types) (wanted : Ty) : Nat → Ty → Nat → Bool
       f.offset ≤ off && off < f.offset + (ts.size f.ty).getD 0 && subobject ts wanted n f.ty (off-f.offset)
     | _ => false
 
-/-- A struct may contain a chain of distinct declared struct types
-followed by the intrinsic descriptors. Byte access is permitted
-through the unsigned character type. -/
+/-- Every declared struct can add one record and one array level.
+    The intrinsic chain is a cursor, its buffer and a scalar field. -/
+abbrev Types.nesting (ts : Types) := 2*ts.length+3
+
+/-- Unsigned character access also covers the object's representation. -/
 def Types.allows (ts : Types) (root : Ty) (off : Nat) (wanted : Ty) : Bool :=
-  (wanted == .u8 && off < (ts.size root).getD 0) || subobject ts wanted (2*ts.length+3) root off
+  (wanted == .u8 && off < (ts.size root).getD 0) || subobject ts wanted ts.nesting root off
 
 def aligned (k a : Nat) := ((k+a-1)/a)*a
 

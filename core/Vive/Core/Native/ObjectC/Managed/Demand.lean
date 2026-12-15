@@ -45,35 +45,37 @@ def requested (a : Machine.Frame) (m : Memory) (sparse : Bool) (x : Arg)
   | .error _ => .next none
   | .ok n => let d := demand m sparse n; C.Objects.Managed.ask d (resume ∘ choose d)
 
+@[inline] def reservation : Op → Option (Bool × Arg)
+  | .init _ x => some (false,x)
+  | .sinit _ x => some (true,x)
+  | _ => none
+
 /-- Expand the policy-sensitive initialization blocks of the
     ordinary machine. All other supported instructions execute
     their actual deterministic transition. -/
 def action (p : Checked) (a : Machine.Frame) (ks : List Machine.Continuation) (m : Memory) : Action Machine.Next :=
   let resume := fun cfg => (Machine.advance p cfg a ks m).toOption
   match a.proc.code[a.pc]? with
-  | some (.step (.init _ x) ..) => requested a m false x resume
-  | some (.step (.sinit _ x) ..) => requested a m true x resume
-  | some (.step op ..) => .next (if independent op then resume {} else none)
+  | some (.step op ..) =>
+    match reservation op with
+    | some (sparse,arg) => requested a m sparse arg resume
+    | none => .next (if independent op then resume {} else none)
   | _ => .next (resume {})
-
-def reservation : Op → Option (Bool × Arg)
-  | .init _ x => some (false,x)
-  | .sinit _ x => some (true,x)
-  | _ => none
 
 theorem at_step (site : a.proc.code[a.pc]? = some (.step op y n)) :
     action p a ks m = match reservation op with
       | some (sparse,arg) => requested a m sparse arg (fun cfg => (Machine.advance p cfg a ks m).toOption)
       | none => .next (if independent op then (Machine.advance p {} a ks m).toOption else none) := by
-  cases op <;> simp only [action,site,reservation]
+  simp only [action,site]
 
-private theorem allocated (d : Nat) (get : readArg f.slots x = .ok n) (sparse : Bool)
-    (site : f.proc.code[f.pc]? = some (.step (if sparse then .sinit d x else .init d x) y z)) :
+private theorem allocated (site : f.proc.code[f.pc]? = some (.step op y z))
+    (kind : reservation op = some (sparse,x)) (get : readArg f.slots x = .ok n) :
     let req := demand m sparse n
     Machine.advance p (choose req (permit cfg req)) f stack m = Machine.advance p cfg f stack m := by
   dsimp only
   apply next_eq site
-  cases sparse <;> simp [runOp,get,request,bind,Except.bind]
+  unfold reservation at kind
+  split at kind <;> cases kind <;> simp [runOp,get,request,bind,Except.bind]
 
 private theorem apply_ (cfg : RunPolicy) (d : Demand) (reply : Bool → Option Machine.Next) :
     (C.Objects.Managed.ask d reply).run (permit cfg) = reply (permit cfg d) :=
@@ -85,20 +87,16 @@ theorem actual (got : (action p frame_ stack m).run (permit cfg) = some next) :
   unfold action at got
   dsimp only at got
   split at got
-  · rename_i d x y z site
-    cases read : readArg frame_.slots x <;> simp only [requested,read,apply_,Function.comp_apply] at got <;> try contradiction
-    rw [allocated d read false site] at got
-    exact got
-  · rename_i d x y z site
-    cases read : readArg frame_.slots x <;> simp only [requested,read,apply_,Function.comp_apply] at got <;> try contradiction
-    rw [allocated d read true site] at got
-    exact got
-  · rename_i op y z ha hb site
-    simp only [Action.run] at got
-    split at got <;> try contradiction
-    rename_i h
-    rw [next_eq (other := cfg) site (constant h)] at got
-    simpa using got
+  · rename_i op y z site
+    split at got
+    · rename_i sparse arg kind
+      cases read : readArg frame_.slots arg <;> simp only [requested,read,apply_,Function.comp_apply] at got <;> try contradiction
+      rwa [allocated site kind read] at got
+    · simp only [Action.run] at got
+      split at got <;> try contradiction
+      rename_i h
+      rw [next_eq (other := cfg) site (constant h)] at got
+      simpa using got
   · rename_i excluded
     have same : Machine.advance p {} frame_ stack m = Machine.advance p cfg frame_ stack m := by
       cases read : frame_.proc.code[frame_.pc]? with

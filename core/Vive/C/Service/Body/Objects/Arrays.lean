@@ -64,6 +64,8 @@ inductive Resize where
   | init | zeroed | reserve | shrink
   deriving DecidableEq
 
+def Resize.fresh (mode : Resize) := mode == .init || mode == .zeroed
+
 def resize? : String → Option (Kind × Resize)
   | "vv_buffer_init" => some (.dense,.init)
   | "vv_buffer_zeroed" => some (.dense,.zeroed)
@@ -105,7 +107,7 @@ def resize (ts : Types) (w : World) (allow : Bool) (kind : Kind) (mode : Resize)
   let size ← ts.size elem
   guard ((← b.asNat) == size)
   let count ← n.asNat
-  let fresh := mode == .init || mode == .zeroed
+  let fresh := mode.fresh
   let initial ← if fresh then kind.descriptor none 0 0 size else load ts w ptr
   let (old,id,len) ← previous ts kind w initial elem
   let cap := old.count

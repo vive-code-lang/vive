@@ -56,61 +56,20 @@ structure Evidence (c : Product p trusted opts) (target : Profile)
 abbrev Selected (c : Product p trusted opts) (key : Selection) :=
   Pair c (fromSelection c.unit key) key.definitions
 
-open C.Service.Body (Definitions)
-open C.Service.Body.Parser (catalogOf selectedFamily linkWorkers)
+private abbrev CheckedAt (c : Product p trusted opts) (key : Selection) (ds : C.Service.Body.Definitions) :=
+  Pair c ⟨key.observe,ds⟩ key.definitions
 
-private abbrev Header := Bool × List String
-private def rowsOf (catalog : C.Storage.Catalog) (text : String) :=
-  (selectedFamily catalog text).getD []
+private abbrev Cache (c : Product p trusted opts) := Selection.Cache c.unit (CheckedAt c)
 
-private abbrev Workers (catalog : C.Storage.Catalog) :=
-  Std.DHashMap String fun text => {rows : Definitions // rows = rowsOf catalog text}
-
-/-- Reassemble the original list in order. Each hit includes a proof that it
-    equals a fresh parse of that worker under this catalog. -/
-private def workers (catalog : C.Storage.Catalog) (seen : Workers catalog) : (texts : List String) →
-    {ds : Definitions // ds = texts.flatMap (rowsOf catalog)} × Workers catalog
-  | [] => (⟨[],rfl⟩,seen)
-  | text::ts =>
-    let (head,seen) := match seen.get? text with
-      | some found => (found,seen)
-      | none =>
-        let fresh : {ds // ds = rowsOf catalog text} := ⟨_,rfl⟩
-        (fresh,seen.insert text fresh)
-    let (tail,seen) := workers catalog seen ts
-    (⟨head.val ++ tail.val,by rw [List.flatMap_cons,head.property,tail.property]⟩,seen)
-
-/-- Each preprocessed declaration set and disclosure mode have a fixed type
-    environment. Targets can share a worker even when another worker differs. -/
-private structure Sources (c : Product p trusted opts) (h : Header) where
-  catalog : C.Storage.Catalog
-  source : catalog = catalogOf c.unit ⟨h.1,h.2,[]⟩
-  parsed : Workers catalog := {}
-  checked : Std.DHashMap (List String) fun texts => Selected c ⟨h.1,h.2,texts⟩ := {}
-
-private abbrev Cache (c : Product p trusted opts) := Std.DHashMap Header (Sources c)
-
-private def cached (c : Product p trusted opts) (answers : Responses c.graph) (key : Selection) (cache : Cache c) :
-    Result (Selected c key × Cache c) := do
-  let h := (key.observe,key.declarations)
-  let src : Sources c h := match cache.get? h with
-    | some found => found
-    | none => {catalog := catalogOf c.unit key,source := rfl}
-  if let some hit := src.checked.get? key.definitions then return (hit,cache)
-  let (ds,parsed) := workers src.catalog src.parsed key.definitions
-  let m : Backend := ⟨key.observe,linkWorkers c.unit key src.catalog ds.val⟩
-  have same : m = fromSelection c.unit key := by
-    have fromUnit : src.catalog = catalogOf c.unit key := src.source
-    simp only [m,ds.property,fromUnit]
-    rfl
+private def checkSelection (c : Product p trusted opts) (answers : Responses c.graph)
+    (key : Selection) (ds : C.Service.Body.Definitions) : Result (CheckedAt c key ds) := do
+  let m : Backend := ⟨key.observe,ds⟩
   let labels ← Worker.checkOrders c m {} answers
   let main := labels.image.body
   let pthreads := Threads.inspection m.defs main key.definitions
   let protocols := (Channel.inspection m.defs main).zip (Transaction.inspection m.defs main)
   let (effects,creation,threads,fifo,txn) ← Worker.checkEffects c m labels.image (pthreads.zip protocols) answers
-  let pair := Pair.mk labels effects creation threads fifo txn
-  let checked := cast (congrArg (fun b => Pair c b key.definitions) same) pair
-  return (checked,cache.insert h {src with parsed, checked := src.checked.insert key.definitions checked})
+  return ⟨labels,effects,creation,threads,fifo,txn⟩
 
 /-- Normalize the worker sources and the caller once. Every valid
     caller image names the sole entry in the unit. -/
@@ -121,8 +80,7 @@ private structure Input (unit : C.TranslationUnit) (g : Checked) extends Selecti
 
 private def check (c : Product p trusted opts) (input : Input c.unit c.graph) (target : Profile) (cache : Cache c) :
     Result (Evidence c target × Cache c) := do
-  let (pair,cache) ← cached c input.answers (input.read target) cache
-  let orders : Selected c (select c.unit target) := input.same target ▸ pair
+  let (orders,cache) ← input.toReader.verify (checkSelection c input.answers) target cache
   match found : C.Service.Parser.wrapperLines (input.main.bind target.preprocessLines) with
   | .error msg => throw msg
   | .ok wrapper =>

@@ -2801,6 +2801,28 @@ In the [static order example](../spec/examples/static-order-policy.vive),
 check the order of their elements. The managed reader checks the worker
 and public entry even without a typed object statement.
 
+Try `./vive coverage core/tests/integration/tooling/vector.vive filled_pair`.
+Each [SDK fill](../tests/integration/tooling/vector.vive) constructs a
+buffer through an output pointer. The first seed selects zero-initialized
+storage. The second is a negative 16-bit integer. `renderedWorker` and
+`renderedExport` check three allocation paths. Either request can fail,
+or both can succeed. The reader compares each request with Reference,
+including elements already held, and checks that refusal preserves the
+caller's result.
+
+For sparse stores the model uses byte occupancy, as with the
+runtime's default metadata under a `VV_REALLOC` hook.
+The [recursive node example](../spec/examples/recursive-stored-record.vive)
+starts with an empty sparse store. Its generated `VV_ZERO(vv_slots)`
+initializes null pointers and zero counts without an allocation attempt.
+Both reports follow the recursive finalizer and check success and refusal
+of the one request for backing storage. In a grouped export the reader
+links each call to the finalizer with the same complete C name.
+The [array edit](../tests/integration/linked_calls/private-edit.vive)
+applies `VV_ZERO` to the type of its fixed array of words.
+The model follows nested members, initializes the first union arm and
+leaves padding unspecified.
+
 An index can also select a [record in an array literal](../tests/integration/object_views/proofs.py)
 stored in a buffer. The [managed worker reader](../Vive/Compiler/Rendered/ObjectStorage/Indexed.lean)
 uses the lengths of constructed arrays to split the `word` input.

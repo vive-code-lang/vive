@@ -121,6 +121,45 @@ run_cmd
   unless why.reason.startsWith "ordinary/speed/swap:" do throwError "{why.reason}"
 
 run_cmd
+  let text := "typedef struct { uint8_t tag; union { struct { uint64_t f0; }; struct { uint64_t f1; uint64_t f2; }; }; } vv_choice;" ++
+    "typedef struct { vv_choice member; } vv_parent;"
+  let some ts := C.Scalar.Lexer.tokenize text | throwError "invalid union fixture"
+  let (types,[]) := C.Storage.Parser.group ts.length [] ts | throwError "unread union fixture"
+  let some obj := C.Storage.Value.zero types "vv_parent" | throwError "missing nested initializer"
+  let some arm := obj.field types "member" | throwError "missing union"
+  let read := fun key => (arm.field types key).bind C.Storage.Value.asNat
+  unless read "f0" == some 0 && (read "f2").isNone do throwError "wrong initialized union members"
+
+run_cmd
+  let source ← Compiler.load "../../core/spec/examples/recursive-stored-record.vive"
+  let (src,_) ← IO.ofExcept (source.prepareRoots "main")
+  let scope := embeddedPrefix "vive_node"
+  let l ← IO.ofExcept (Native.Lowering.prepare src "main" scope true)
+  let v ← IO.ofExcept (Compiler.Rendered.ObjectStorage.verifyWorker src l "main" [])
+  let u := v.compiled.unit
+  -- Classification can ignore the scope. A call still needs the exact callee.
+  let definitions := u.definitions.map (·.replace (scope ++ "drop_") "drop_")
+  if (Compiler.Rendered.ObjectStorage.inspect src "main" {u with definitions} (l.toModule.symbol "main") []).isOk then
+    throwError "linked a recursive finalizer from a different export"
+
+run_cmd
+  let source ← Compiler.load "../../core/tests/integration/tooling/vector.vive"
+  let root := "filled_pair"
+  let (src,_) ← IO.ofExcept (source.prepareRoots root)
+  let l ← IO.ofExcept (Native.Lowering.prepare src root "vv_" true)
+  let v ← IO.ofExcept (Compiler.Rendered.ObjectStorage.verifyWorker src l root [])
+  let u := v.compiled.unit
+  -- Both speed branches still return 42 when every request succeeds.
+  for count in ([4,5] : List Nat) do
+    let definitions := u.definitions.map fun text =>
+      let changed := text.replace "vv_buffer_zeroed(&(*a0), a1," s!"vv_buffer_zeroed(&(*a0), UINT64_C({count}),"
+      if changed == text then text else
+        String.intercalate "\n" ["#if defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)",changed,"#else",text,"#endif"]
+    let verified := Compiler.Rendered.ObjectStorage.inspect src root {u with definitions} (l.toModule.symbol root) []
+    if verified.isOk != (count == 4) then
+      throwError "wrong allocation decision for {count} elements in the speed profile"
+
+run_cmd
   let source ← Compiler.load "../../surface/spec/examples/reserved-fill.vive"
   let (src,_) ← IO.ofExcept (source.prepareRoots "main")
   let l ← IO.ofExcept (Native.Lowering.prepare src "main" "vv_" true)

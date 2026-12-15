@@ -36,29 +36,18 @@ structure Profiles (u : C.TranslationUnit) (a : C.Service.Body.Definitions → T
   primary : Ordinary u a
   covered : ∀ cfg, cfg.observe = false → Nonempty (a (translationAt u cfg))
 
-/-- Pass the prepared reader into the traversal so every profile
-    shares one normalization of the selected unit. -/
-private def validateProfiles (input : Selection.Reader u)
-    {a : C.Service.Body.Definitions → Type} (test : ∀ ds, Result (a ds)) : Result (Profiles u a) := do
-  let parse := C.Service.Body.Parser.compile u
-  have same (cfg : Profile) : parse (input.read cfg) = translationAt u cfg := by
-    rw [input.same cfg]
-    rfl
-  let first := input.read ordinary
-  let base ← test (parse first)
-  let visit (cfg : Profile) : Result (PLift (cfg.observe = false → Nonempty (a (translationAt u cfg)))) := do
-    if disabled : cfg.observe = true then return ⟨by simp [disabled]⟩
-    let key := input.read cfg
-    let verified : a (parse key) ←
-      if equal : key = first then pure (equal.symm ▸ base) else test (parse key)
-    return ⟨fun _ => ⟨same cfg ▸ verified⟩⟩
-  let proof ← Certification.all visit Profile.all
-  let primary : a (translationAt u ordinary) := same ordinary ▸ base
-  return ⟨primary,fun cfg => proof.down cfg cfg.listed⟩
-
+/-- Retain the ordinary certificate and cover every distinct selection. -/
 def profiles (u : C.TranslationUnit) {a : C.Service.Body.Definitions → Type}
-    (test : ∀ ds, Result (a ds)) : Result (Profiles u a) :=
-  validateProfiles (Selection.prepare u) test
+    (test : ∀ ds, Result (a ds)) : Result (Profiles u a) := do
+  let goal := fun (_ : Selection) => a
+  let check := (Selection.prepare u).verify (goal := goal) (fun _ => test)
+  let (base,seen) ← check ordinary {}
+  let visit (cfg : Profile) : StateT (Selection.Cache u goal) Result (PLift (cfg.observe = false → Nonempty (a (translationAt u cfg)))) := do
+    if disabled : cfg.observe = true then return ⟨by simp [disabled]⟩
+    let verified ← check cfg
+    return ⟨fun _ => ⟨verified⟩⟩
+  let proof ← (Certification.all visit Profile.all).run' seen
+  return ⟨base,fun cfg => proof.down cfg cfg.listed⟩
 
 def inspect (p : Checked) (root : String) (u : C.TranslationUnit) (sym : String) (xs : List UInt64) (fuel := 100000) :
     Result (Certificate p root u sym xs) :=

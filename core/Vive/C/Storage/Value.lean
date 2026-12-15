@@ -176,6 +176,29 @@ def decode (ts : Types) (ty : Ty) (data : Data) : Option Value := do
   | .record name _ => return .object name data
   | .array .. => none
 
+/-- C initializes each member and the first arm of a trailing union.
+    Address fragments represent null pointers. Padding remains unknown. -/
+private def zeroData (ts : Types) : Nat → Ty → Option Data
+  | 0,_ => none
+  | depth+1,ty => do
+    let shape ← ts.layout ty
+    match shape.form with
+    | .number _ => return Array.replicate shape.size (.bits 0)
+    | .pointer .. => return encodeAddress .null
+    | .array elem n => return (Array.replicate n (← zeroData ts depth elem)).flatten
+    | .record _ fields =>
+      let mut data := blank shape.size
+      let mut limit := 0
+      for f in fields do
+        if f.offset < limit then break
+        let bytes ← zeroData ts depth f.ty
+        data ← patch data f.offset bytes
+        limit := f.offset + bytes.size
+      return data
+
+def Value.zero (ts : Types) (name : String) : Option Value := do
+  decode ts (.named name) (← zeroData ts ts.nesting (.named name))
+
 def Value.record (ts : Types) (name : String) (parts : List Value) : Option Value := do
   let ⟨size,_,.record _ fs⟩ ← ts.layout (.named name) | none
   guard (fs.length == parts.length)

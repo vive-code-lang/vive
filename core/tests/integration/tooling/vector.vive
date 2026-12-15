@@ -72,6 +72,12 @@ pub fn copies(src:Pair[], n:word) -> dst:v.Vector<Pair> => v.from_slice(src,n)?
 pub fn once(src:Pair[]) -> dst:v.Vector<Pair> => v.from_slice(src)?
 pub fn filled(n:word, seed:Pair) -> dst:v.Vector<Pair> => v.filled(n,seed)?
 
+pub fn filled_pair():word
+  using zeros := v.filled<i16>(4, i16(0))?
+  using negative := v.filled<i16>(2, i16(-32768))?
+  guard zeros[3] == i16(0), negative[1] == i16(-32768)
+  return 42
+
 # The same instructions as once can overwrite an input instead of a local.
 pub proc overwrite(src:Pair[], dst?:v.Vector<Pair>, edit n:word) -> dst
   let spare:word

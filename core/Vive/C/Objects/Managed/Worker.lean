@@ -28,15 +28,12 @@ def start (defs : Definitions) (name : String) (xs : List UInt64) := enter defs 
 
 def held (w : World) := w.regions.foldl (fun total r => total+r.elim 0 Service.Body.Region.count) 0
 
-private def sparse : String → Option Bool
-  | "vv_buffer_init" => some false
-  | "vv_slots_init" => some true
-  | _ => none
-
 def operands (op : Vive.C.Storage.Block) : Option (Bool × Vive.C.Storage.Term) := do
-  let [.branch (.invoke fn (.cons (.address (.name _)) (.cons count (.cons (.size _) .nil)))) _] := op.actions | none
-  guard (count matches .literal .. | .name ..)
-  return (← sparse fn,count)
+  let [.branch (.invoke fn (.cons (.address dst) (.cons count (.cons (.size _) .nil)))) _] := op.actions | none
+  let (kind,mode) ← Service.Body.Objects.resize? fn
+  let slot := fun (x : Vive.C.Storage.Term) => x matches .name _ | .deref (.name _)
+  guard (mode.fresh && slot dst && ((count matches .literal _) || slot count))
+  return (kind == .sparse,count)
 
 def request (ctx : Vive.C.Storage.Context World) (w : World) (op : Vive.C.Storage.Block)
     (attempt : Nat) : Option Demand := do
