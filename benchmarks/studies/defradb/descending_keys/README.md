@@ -27,3 +27,23 @@ paired blocks: 64 passes for the whole-corpus batch, four for smaller
 batches. Empty and singleton batches are correctness controls, not timed
 observations. This does not model database
 commit, ordering between transactions, a worker pool, or retries.
+
+### Does the whole-batch saving survive insertion and commit?
+
+Use `--postings` instead of `--batch` with the same inputs, SQLite development
+headers and `libsqlite3`. Put `TMPDIR` on the filesystem under study. This
+mode compares the same two whole-track batches inside a single-writer
+SQLite transaction. Keep serial encoding unless the split saves at least
+5% at the median and wins every paired block. Even a pass only justifies
+testing the actual DefraDB store, not changing the scheduler.
+
+Each arm starts from a fresh empty `WITHOUT ROWID` table. Time `BEGIN
+IMMEDIATE` through `COMMIT` with a DELETE journal and FULL synchronization.
+Include encoding, insertions in input order, child join and dropping the
+key vector. Exclude table creation, preparing the insert, reopening and
+checking results. Reopen read-only. Compare every key and ID with an
+independent ordering by descending original bytes and ascending input
+position for ties. IDs are local to a shuffle, not DefraDB document IDs.
+There is one transaction per arm and block. Record the filesystem and
+linked SQLite version with the report. This is a storage control, not a
+measurement of DefraDB replication, contention or crash recovery.
