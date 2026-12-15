@@ -30,6 +30,16 @@ pub fn caller(i j:word):word
         assert [observe(fn, i, j)[0] for i, j in [(0, 1), (1, 7), (2, 1)]] == [123, 81, 99]
         self.check_framed("sourceOwnership")
 
+    def test_opened_scalar_field_in_window_call(self):
+        self.source.write_text("""pub record Layout limit:word
+fn fits src:bytes n:word
+  guard n <= src.len
+pub fn caller(src:bytes, layout(..):&Layout):word
+  if try invoke fits(src[1..], limit) return 1
+  return 0
+""")
+        self.check_framed("sourceEvaluation")
+
     def test_forwarded_window_skips_a_vacant_result(self):
         fn = self.export("""proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word) err(=)
   part[0] +%= key

@@ -355,7 +355,8 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable)
 private def inputAtom? (cursor : Cursor) (origin : Token) (views : Callables.InputViews)
     (c : Callable) (f : Source.Formal) (ty name : String) : Option CallOperand := do
   if !name.front.isDigit then
-    guard (name.contains '.' && (f.mode == .read || f.byValue))
+    guard (f.mode == .read || f.byValue)
+    guard (name.contains '.' || cursor.fieldNames[name]?.any (·.projected))
     let root :: keys := name.splitOn "." | none
     guard (cursor.hasPlace root && !views.calls.reborrows ty)
     let actual := (views.lookup name).getD ty
