@@ -247,15 +247,23 @@ def _resident_orders(src):
 def _resident_stages(src):
     groups = {}
     for at, (site, expansion, active, simple, rows, roles) in _resident_orders(src):
+        # Grouped operands may lose their separating space when a row
+        # supplies a label or output. The checked site marks its boundary.
+        for _, origin, _, _ in roles:
+            if origin and origin[0] == src.path and (i := src.token_index.get(src.offset(*origin[1:]))):
+                before, label = src.tokens[i - 1:i + 1]
+                if before.text not in ("(", ",") and before.end < label.start:
+                    src.separators.setdefault(label.start, "")
         event = simple, tuple(rows), tuple(map(tuple, roles))
         groups.setdefault(at, []).append((site, expansion, active, event))
     for at, uses in groups.items():
         needed = {e for _, _, active, e in uses if active}
         if needed:
-            yield at, _residents, [(site, rows, e if e in needed else None) for site, rows, _, e in uses]
+            yield at, _residents, (at, [(site, rows, e if e in needed else None) for site, rows, _, e in uses])
 
 
-def _residents(src, offset, uses, args, suffix, names, _receiver, frame):
+def _residents(src, offset, group, args, suffix, names, _receiver, frame):
+    at, uses = group
     # Valid rows may use a different worker. Calls without a resident
     # emit no selection at all. Neither should inherit another worker's edits.
     if frame:
@@ -264,11 +272,12 @@ def _residents(src, offset, uses, args, suffix, names, _receiver, frame):
                     if _instance(site, rows) not in issued)
     events = {}
     choices = [(site, rows, events.setdefault(e, len(events))) for site, rows, e in uses]
-    plans = [_resident_inputs(src.worker_call_sites, e, args, names) if e else ([], [], []) for e in events]
+    sites = [at, *(arg[0].start for arg in args if arg and arg[0].text == "..")] if len(events) == 1 else []
+    plans = [_resident_inputs(src, e, args, names, sites) if e else ([], [], []) for e in events]
     _stage(src, offset, suffix, plans, names, frame, choices if len(plans) > 1 else ())
 
 
-def _resident_inputs(calls, event, args, names):
+def _resident_inputs(src, event, args, names, sites):
     simple, rows, roles = event
     if not simple:
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
@@ -293,26 +302,42 @@ def _resident_inputs(calls, event, args, names):
 
     # Bind by formal position. A separate read of the very same path
     # can refuse the caller before the resident's availability test.
-    by_name = {name: j for j, (name, _) in enumerate(roles)}
+    calls = src.worker_call_sites
     actuals = []
-    for j, arg in enumerate(args):
-        if len(arg) > 1 and arg[1].text == ":":
-            j = by_name.get(arg[0].text, j)
-            arg = arg[2:]
-        row = roles[j][1] if j < len(roles) else None
-        call = row is None and any(t.start in calls for t in arg)
-        actuals.append((j, row, arg, call))
-    last = max((j for j, _, _, call in actuals if call), default=-1)
+    for slot, labeled, row, kind in roles:
+        if kind == "out":
+            continue
+        arg = args[slot] if isinstance(slot, int) else slot
+        if labeled:
+            if (src.path, arg[0].line, arg[0].column) != labeled:
+                raise ValueError("locate the supplied label before staging its operand")
+            arg = arg[next(i + 1 for i, t in enumerate(arg) if t.text == ":"):]
+        call = row is None and not isinstance(arg, str) and any(t.start in calls for t in arg)
+        actuals.append((row, kind, arg, call))
+    last = max((i for i, (_, _, _, call) in enumerate(actuals) if call), default=-1)
     shared = {}
-    for j, row, arg, call in sorted(actuals, key=lambda a: a[0]):
+    for j, (row, kind, arg, call) in enumerate(actuals):
+        if isinstance(arg, str):
+            if row is not None:
+                raise ValueError("spell out the forwarded resident and its captured index")
+            elif kind == "read":
+                places = [(at, value) for at in sites for value in src.forwarded_places.get((at, arg), ())]
+                if len(places) != 1 or not places[0][1]:
+                    raise ValueError("spell out the forwarded read before testing this resident")
+                at, value = places[0]
+                name = src.saved_fields[at, arg] = fresh(names, "arg")
+                steps.append((f"{name} := {value}", 0, 0))
+            elif kind == "value" and j < last:
+                raise ValueError("preserve the forwarded input before evaluating a later argument")
+            continue
         if row is None:
             text = "".join(t.text for t in arg)
-            if call or "[" in text:
+            if call or kind == "read" or "[" in text:
                 if arg[0].text in ("edit", "move"):
                     raise ValueError("preserve this argument's mode while testing the resident")
                 save(arg, "arg")
                 shared.clear()
-            elif not re.fullmatch(r"[\w.]+", text) or (j < last and not text.isdecimal()):
+            elif not re.fullmatch(r"[\w.]+", text) or (kind == "value" and j < last and not text.isdecimal()):
                 raise ValueError("evaluate the arguments before checking the selected resident")
             continue
         place = arg[1:] if arg[0].text in ("edit", "&") else arg
@@ -447,7 +472,10 @@ def rewrite(src):
         src.review(at, f"draft 491 used {seen}-byte units for a window on {word!r}. "
                        f"Its cells are {stored} bytes wide. Select the intended byte range or rename the inner binding.")
     events = [(at, _rewrite, e) for at, e in src.trace("call_order")]
-    events.extend(_resident_stages(src))
+    covered = {}
+    for at, stage, group in _resident_stages(src):
+        events.append((at, stage, group))
+        covered[at] = {_instance(site, rows) for site, rows, plan in group[1] if plan}
     if not events:
         return
     receivers = {at: method.partition("<")[0] for at, (method, *_) in src.trace("methods")}
@@ -459,6 +487,13 @@ def rewrite(src):
     for offset, stage, event in sorted(events, key=lambda e: e[0]):
         at = offset
         frame = frames.get(at)
+        # The resident plan already lifts the editing operands. Frame
+        # places are still read at dispatch, including forwarded ones.
+        if stage is _rewrite and at in covered and event["late"] and not event["tested"]:
+            if all(k in ("place", "selected", "value") for k, _ in event["inputs"]) and (
+                not frame or all(not order or _instance(site, rows) in covered[at] for site, rows, order in frame.calls)
+            ):
+                continue
         if stage is _rewrite and frame and frame.copy_order:
             event = frame.copy_order
         inline = stage is _rewrite and not event["late"] and not event["tested"] and at in src.direct_receivers

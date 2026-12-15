@@ -119,6 +119,15 @@ class Draft(Source):
         return self.bindings["caseTags"].get(name, self.package_types.get(name, ()))
 
     @cached_property
+    def forwarded_places(self):
+        places = {}
+        for at, (kind, roles) in self.trace("forwarding"):
+            if kind in ("scope", "frame"):
+                for name, value in roles:
+                    places.setdefault((at, name), set()).add(name if value is None else value)
+        return places
+
+    @cached_property
     def worker_call_sites(self):
         return {at for at, _ in self.trace("worker_access")}
 
@@ -585,6 +594,11 @@ class Draft(Source):
                                       "case_owner", "worker_access", "receiver_defaults", "resident_order",
                                       "worker_place", "type_place"):
                     payload = (filename, line), payload
+                if name == "resident_order":
+                    _, (_, order) = payload
+                    for role in order[3]:
+                        if role[1] is not None:
+                            role[1] = self.authored(filename, *role[1])
                 if name == "resident_index":
                     expansion, (slot, (kind, pos)) = payload
                     payload = (filename, line), expansion, slot, kind, self.authored(filename, *pos)

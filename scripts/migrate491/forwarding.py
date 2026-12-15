@@ -21,19 +21,22 @@ def _frame_gap(tokens, start, projected):
     raise ValueError("locate the forwarded frame inputs")
 
 
-def _after_override(tokens, i, name):
+def _after_override(src, i, name):
+    tokens = src.tokens
     if tokens[i].text == ",":
         i += 1
     start = i
-    while tokens[i].text != ":" and tokens[i].line == tokens[start].line:
+    # The binder checked the label and the order. Its authored name can
+    # come from a static row or a fragment input.
+    while tokens[i].text not in (":", ",", ")") and tokens[i].line == tokens[start].line:
         i += 1
-    if "".join(t.text.strip("`") for t in tokens[start:i]) != name:
+    if tokens[i].text != ":":
         raise ValueError(f"locate the override for {name}")
     i += 1
     depth = 0
     while i < len(tokens):
         t = tokens[i]
-        if not depth and t.text in (",", ")"):
+        if not depth and (t.text in (",", ")") or t.start in src.separators):
             break
         # A spaced group can contain another simple operand after this one.
         if not depth and i > start and t.start > tokens[i - 1].end:
@@ -82,7 +85,7 @@ def _plan(src, projected, offset, kind, roles):
     last = max((j for j, (_, value) in enumerate(roles) if value), default=-1)
     for name, value in roles[:last + 1]:
         if value == "":
-            i = _after_override(tokens, i, name)
+            i = _after_override(src, i, name)
         elif value:
             pos = tokens[i - 1].end
             text = f", {name}: {value}" if parens else f" {name}:{value}"

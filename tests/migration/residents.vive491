@@ -8,6 +8,13 @@ private fn readback(edit xs:slots<word>, i:word)
   if try increment(edit xs[i], edit spare, xs[i])
     guard spare == 3
 
+private fn forwarded(edit xs:slots<word>, i:word)
+  spare := 0
+  place accept = xs[i]
+  static for label in [a]
+    if try invoke increment(.. {label}: xs[i], b: spare)
+      guard spare == 3
+
 private fn reversed(accept:word, edit b a:word)
   increment(edit a, edit b, accept)?
 
@@ -30,6 +37,13 @@ fn run(i accept:word):word
   slots.put sparse 0 n ?
   if try readback(edit sparse, 1)
     fail
+  if try forwarded(edit sparse, 1)
+    fail
+  static for row in [0,2]
+    if try dense[row].reset(result{row})
+      guard result{row} == 1
+    else
+      guard row == 2
   j := 2
   if try increment(edit dense[j], edit sparse[j], reset(edit j)?)
     fail

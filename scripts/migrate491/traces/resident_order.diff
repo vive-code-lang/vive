@@ -18,11 +18,11 @@
 +        let ref := (rs.size,residentKind ((← get).calls.storageType? ty),index.site.line,index.site.column)
 +        dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "resident_index",Lean.toJson site,Lean.toJson (t.migrationRows,ref)]).compress)
        rs := rs.push {parent?,store,ty,coordinate := coord,index := saved,elem}
-@@ -141,2 +153,29 @@
-   return worker.target
+@@ -189,2 +201,54 @@
+   | _ => (a,"")
 +
 +private def Residents.reportSelection (inputs : Residents) (t : Token) (c : Callable)
-+    (tested : Bool) : Compile Unit := do
++    (tested : Bool) (actuals : (Array Expr × Array Expr) ⊕ (List FrameActual × List FrameActual)) : Compile Unit := do
 +  if inputs.rows.isEmpty || (!tested && c.retainsOnRefusal) then return
 +  let state ← get
 +  let written := fun (name : String) => Id.run do
@@ -42,17 +42,46 @@
 +  -- Keep even an in-bounds expansion. It can edit a different operand.
 +  let active := !inputs.windows.suffixes.isEmpty || checks.any (·.2[0]! != "valid")
 +  let site := (state.cursor.path,t.line,t.column)
-+  let roles := c.frame.formals.map fun f =>
-+    (f.name, inputs.rows.findIdx? (fun row => (row.paths.lookup f.name).isSome))
++  -- The binder assigns each supplied operand its original position.
++  let names := inputLabels c.frame.logical
++  let key := fun (f : Source.Formal) => inputLabel names f.name
++  let behavior := fun (e : Expr) =>
++    let arg := (inputOperand e).1
++    if (fieldPath (residentRoot arg)).1 matches .index .. then "read"
++    else if arg matches .literal .. | .boolean .. then "place" else "value"
++  let (fields,places,kinds) : List Source.Formal × List (Option Token × Bool × Option Token) × List String := match actuals with
++    | .inl (raw,args) => (c.inputs,raw.toList.map fun e => ((namedArgument? e).map Prod.fst,(operandRange? e).isSome,none),
++        args.toList.map behavior)
++    | .inr (raw,args) => (c.frame.formals,raw.map fun (a : FrameActual) => (a.label?,a.range,a.written?),
++        args.map fun (a : FrameActual) => match a.value with | .resident e => behavior e | _ => "place")
++  let indexed := places.zipIdx.map fun ((label,range,source),i) => (label,if range then none else some (i,source))
++  let named := fun (p : Option Token × Option (Nat × Option Token)) => p.1.map (·,p)
++  let assigned := if indexed.any (·.2.isNone) then
++    let bind := namedRange t indexed fields (·.2.isNone) named fun _ gap overrides =>
++      placeOverrides gap overrides key fun _ => pure (none,none)
++    (Pass.finish bind state).toOption.map Prod.fst
++    else (namedSuffix "input" fields key indexed named fun _ => some (none,none)).toOption
++  let roles := ((fields.zip (assigned.getD [])).zip kinds).filterMap fun ((f,(label,pos)),kind) =>
++    if !f.live && pos.isNone then none else
++      let slot := (pos.map (Lean.toJson ∘ Prod.fst)).getD (Lean.Json.str (key f))
++      let origin := label <|> if f.live then none else pos.bind Prod.snd
++      let address := origin.map fun t => (t.line,t.column)
++      let row := inputs.rows.findIdx? fun r => (r.paths.lookup f.name).isSome
++      some (Lean.Json.arr #[slot,Lean.toJson address,Lean.toJson row,.str (if f.live then kind else "out")])
++  simple := simple && assigned.isSome && fields.length == kinds.length
 +  let payload := Lean.Json.arr #[Lean.toJson active,Lean.toJson simple,Lean.toJson checks,Lean.toJson roles]
 +  let event := Lean.Json.arr #[Lean.Json.str "resident_order",Lean.toJson site,Lean.toJson (t.migrationRows,payload)]
 +  dbg_trace ("VIVE491 " ++ event.compress)
  
-@@ -360,2 +399,3 @@
+@@ -360,2 +424,3 @@
    let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
-+  residents.reportSelection t callee test?.isSome
++  residents.reportSelection t callee test?.isSome (.inl (call.args,args))
    let mut names := places
-@@ -541,2 +581,3 @@
+@@ -459,2 +524,3 @@
+   let mut args ← syntaxP (scopedCallOperands (← get).operand)
++  let written := args
+   let mut callee? := none
+@@ -541,2 +607,3 @@
    let bound ← places.mapM resolveArgument
-+  residents.reportSelection target c ((← peek).text != "?")
++  residents.reportSelection target c ((← peek).text != "?") (.inr (written,args))
    return .editor (← residents.operation target c bound)
