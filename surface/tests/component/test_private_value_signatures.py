@@ -138,7 +138,7 @@ pub fn capacity(n:word):word
     Empty => return 91
 """
         for helper in ('fn relay(n:word) => if n == 0 then Offer.Empty() else Offer.Fresh(n)\n',
-                       'fn relay(n:word):Offer => if n == 0 then Empty() else Fresh(n)\n'):
+                       'fn relay(n:word):Offer => if n == 0 then Empty() else .Fresh(n)\n'):
             for body in (caller + helper, helper + caller):
                 check_probes(self.source(prefix + body), [
                     Probe('run', [Word], Word, [(0, 91), (3, 3)]),
