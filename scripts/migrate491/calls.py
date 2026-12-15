@@ -94,6 +94,7 @@ def frame_calls(src):
         yield line, words, markers
 
 
+CUT_MARKER = re.compile(rf"({NAME.pattern})[ \t]*")
 FRAME = re.compile(rf"%\s*(?P<frame>{NAME.pattern})(?:\s*(?P<suffix>\.\s*(?P<state>{NAME.pattern})))?")
 
 
@@ -107,6 +108,12 @@ def staged_frame(src, i):
     return any([t.text for t in ts[j:j + 3]] == [",", "=>", ","] for j in (i - 3, end))
 
 
+def _bindings_at(src, line):
+    yield from (env for _, _, env in src.frame_rows.get(line, ()))
+    yield from (env for file, rows in src.origins.items() for owner, row, _, _, env in rows
+                if (owner or file) == str(src.path) and row == line)
+
+
 def _frame_operands(src):
     """Strip states from expanded storage groups and their literal counterparts in skipped calls."""
     for line, words, markers in frame_calls(src):
@@ -118,10 +125,7 @@ def _frame_operands(src):
             # The reader emits one event per call. An inline branch can call twice.
             return set(words).issubset(map(word, hits))
 
-        if words is None or matches({}) or any(matches(env) for _, _, env in src.frame_rows.get(line, ())) or any(
-            matches(args) for file, rows in src.origins.items()
-            for owner, row, _, _, args in rows if (owner or file) == str(src.path) and row == line
-        ):
+        if words is None or matches({}) or any(map(matches, _bindings_at(src, line))):
             for h in hits:
                 src.replace(*h.span("suffix"), "")
         else:
@@ -130,7 +134,6 @@ def _frame_operands(src):
 
 def _direct_markers(src):
     """A direct or fork cut spells its places or explicitly requests zero places."""
-    marker = re.compile(rf"({NAME.pattern})[ \t]*")
     sites = list(src.trace("direct_marker"))
     # The draft also observed markers produced by dormant family inputs.
     expanded = {line for line, (_, words) in src.trace("inactive_worker")
@@ -147,7 +150,7 @@ def _direct_markers(src):
                 offset = head.end - len(head.text) + site.start(1)
                 sites.append((offset, (fork, all(w.startswith("@") for w in args))))
     for offset, (fork, empty) in sites:
-        hit = marker.match(src.text, offset)
+        hit = CUT_MARKER.match(src.text, offset)
         if not hit or (not fork and hit[1] != "with"):
             src.review(offset, "replace the generated call marker with '-' or list the places directly")
         elif empty:
@@ -285,6 +288,53 @@ def _operands_at(src, offset):
     return after_type_args(ts, i)
 
 
+def _worker_markers(src):
+    """A resolved leading place can be the draft's optional Core marker."""
+    ts = src.tokens
+    sites = list(src.trace("worker_marker"))
+    if src.skipped_calls:
+        logical = {h.tokens[0].line for h in headers(src) if h.kind == "fn"}
+        sites.extend((row[1].start, None) for line, row in src.skipped_calls
+                     if row[0].text == "invoke" or row[0].text == "call" and line in logical)
+    expanded = {line for line, (_, words) in src.trace("inactive_worker")
+                if re.match(r"(?:invoke|call)\s+\S+?[\s(]+with(?:[?\s,)]|$)", " ".join(words))}
+    separator = re.compile(r",[ \t]*")
+    for target, empty in sites:
+        i = _operands_at(src, target)
+        enclosed = i < len(ts) and ts[i].text == "("
+        if empty is None and i < len(ts) and ts[i].line != ts[i - 1].line:
+            continue
+        i += enclosed
+        hit = CUT_MARKER.match(src.text, ts[i].start) if i < len(ts) else None
+        if empty is None:
+            if not hit:
+                continue
+            line = ts[i].line
+            if hit[1] != "with" and line not in expanded and not any(
+                expand_name(hit[1], env)[1] == "with" for env in _bindings_at(src, line)
+            ):
+                continue
+            j = bisect_left(ts, hit.end(), key=lambda t: t.start)
+            if j < len(ts) and ts[j].text == ",":
+                j += 1
+            if j < len(ts) and ts[j].text in {"=>", ":", ".", "["}:
+                continue
+            src.review(target, "select this invocation to distinguish the draft marker from a place named 'with'")
+            continue
+        if not hit or hit[1] != "with":
+            src.review(target, "remove the generated worker marker or write () for an empty call")
+        elif empty and not enclosed:
+            start = ts[i - 1].end
+            if src.text[start:hit.start()].strip(" \t"):
+                start = hit.start()
+            src.replace(start, hit.end(1), "()")
+        else:
+            src.replace(hit.start(), hit.end(), "")
+            if i + 1 < len(ts) and ts[i + 1].text == ",":
+                comma = ts[i + 1]
+                src.replace(comma.start, separator.match(src.text, comma.start).end(), "")
+
+
 def _writebacks(src):
     """Join staged operands in selected calls and literal invocations."""
     ts = src.tokens
@@ -343,6 +393,7 @@ def rewrite(src):
     _applications(src)
     _frame_operands(src)
     _direct_markers(src)
+    _worker_markers(src)
     _empty_frames(src)
     actions = {}
     shared = {(line, name) for line, _, name in local_sites(src, "shared")}

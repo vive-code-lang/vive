@@ -22,8 +22,14 @@
  import Vive.Surface.Frame.CallScope.Arguments
 +import Vive.Source.StorageOps
  import Vive.Surface.Frame.Forwarding
-@@ -196,8 +197,37 @@
+@@ -196,11 +197,51 @@
  
++private def observeMarker491 (target : Token) (words : List String) : Compile Unit := do
++  let op :: _ :: "with" :: args := words | return
++  unless Source.Call.direct op && args.head? != some "=>" do return
++  let site := ((← get).cursor.path,target.line,target.column)
++  dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_marker",Lean.toJson site,Lean.toJson args.isEmpty]).compress)
++
 +def primitive491 (name : String) :=
 +  Source.StorageOp.isVerb name || (Source.LayoutQuery.fromOp? name).isSome ||
 +    ["save","restore","copy","views","cleanup","edit.call","split.call","ranges.call",
@@ -48,7 +54,11 @@
 +    if !worker && !explicit then
 +      let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson (cursor.path,t.line,t.column),Lean.toJson "invoke"]
 +      dbg_trace ("VIVE491 " ++ event.compress)
-     return (start.toSite, ← invocation start op policy worker callArgs)
+-    return (start.toSite, ← invocation start op policy worker callArgs)
++    let words ← invocation start op policy worker callArgs
++    unless worker do observeMarker491 t words
++    return (start.toSite, words)
++  let operand := cursor.tokens[(← get).cursor.pos]?
 +  if op == "call" || op.startsWith "call." then
 +    let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson (cursor.path,start.line,start.column),Lean.toJson op]
 +    dbg_trace ("VIVE491 " ++ event.compress)
@@ -60,6 +70,12 @@
 +        dbg_trace ("VIVE491 " ++ event.compress)
    let raw ← primitiveOperands start op (← arguments)
    let hasScope := !(← get).calls.localTargets.isEmpty || (← get).logical.any (!·.qualifier.isEmpty)
+   let words ← if hasScope then Source.Targets.mapM (op :: raw) callTarget else pure (op :: raw)
+-  return (start.toSite, ← resolveOperands words)
++  let words ← resolveOperands words
++  if let some t := operand then observeMarker491 t words
++  return (start.toSite, words)
+
 --- a/core/Vive/Surface/Frame/Expressions/Store.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Store.lean
 @@ -301,5 +301,5 @@

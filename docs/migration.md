@@ -524,6 +524,14 @@ places immediately after the target. Migration drops the optional `with`
 marker and inserts `-` when the old marker explicitly supplied no places.
 The same rule applies to `call.isolated`, `call.permit[…]` and `tail`.
 
+For a [Surface worker call](../tests/migration/worker_operand.vive491),
+the draft's resolved operands determine whether the first `with` is a
+marker. Migration keeps the actual places, including one named `with`,
+and writes `invoke stop()?` for `invoke stop with?`. If a family supplies
+the marker through an input, remove it at the call site and rerun
+migration. For an unchecked invocation with an ambiguous leading place,
+select an instance that reaches it so the draft can resolve the name.
+
 A [total fork](../tests/migration/fork_operand.vive491) lists the left
 worker’s cut after both targets. Migration rewrites the draft’s
 `fork bump keep with with -> next next` as `fork bump keep with -> next next`.

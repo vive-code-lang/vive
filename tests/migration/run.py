@@ -98,6 +98,7 @@ OUTCOMES = {
     "named_frame": 42,
     "method_place": 63,
     "direct_operand": 42,
+    "worker_operand": 42,
     "fork_operand": 42,
     "float_alias": 257,
     "frame_operand": 42,
@@ -1625,6 +1626,13 @@ def check(draft, vive):
                 assert run(old, "run", unused, "--entry", "main")["value"] == 42
                 assert main(["--write", str(unused)], draft=draft, vive=vive)
                 assert unused.read_text() == source
+            if name == "worker_operand":
+                source = path.read_text()
+                skipped = source.replace("stop with?", "stop {Place}?").replace("Launch(with, 1)", "Launch(with, 0)")
+                path.write_text(skipped)
+                assert main(["--write", str(path)], draft=draft, vive=vive)
+                assert path.read_text() == skipped
+                path.write_text(source)
             if name == "skipped_launch":
                 workers = path.with_name("skipped_workers.vive")
                 entry, source = path.read_text(), workers.read_text()
