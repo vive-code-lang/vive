@@ -1,0 +1,27 @@
+import std/byte_index.vive
+places: word
+private record Policy size:word derive copy forget
+signature edit: reader:&Policy policy:Policy key:bytes
+
+private width reader edit key -> hash = key.len
+private same reader edit key edit held:&word -> yes
+  dup n held
+  return n == reader.size && n == key.len
+impl ByteQuery for Policy
+  type Key = word
+  digest = width
+  matches = same
+
+private add policy key val hash take item:word ! item
+  guard hash == key.len
+  policy.size = item
+impl ByteBuilder for Policy
+  type Initial = word
+  append = add
+
+fn main():word
+  let pool:Policy = ..0
+  size := ByteQuery.digest<Policy,word>(edit pool, edit "abc")?
+  count := size
+  ByteBuilder.append<Policy,word>(edit pool, edit "abc", size, move count)?
+  return ByteQuery.matches<Policy,word>(edit pool, edit "abc", &size)?

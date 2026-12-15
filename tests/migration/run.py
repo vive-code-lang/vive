@@ -31,6 +31,7 @@ OUTCOMES = {
     "braced": 83,
     "byte_copy": 0x41416243,
     "byte_policy": 1,
+    "byte_roles": 1,
     "byte_group": 3,
     "byte_queries": 11,
     "text_aliases": 872,

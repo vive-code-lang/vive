@@ -305,6 +305,15 @@ def borrowed(src):
                 providers[row[2].text] = member
     if not providers:
         return methods, providers
+    # A default can supply edit to any member of a compact input group.
+    inherited = {}
+    for pos, (_, (_, _, _, roles)) in src.trace("shared_roles"):
+        if (i := src.token_index.get(pos)) is not None:
+            previous = None
+            for t, (name, _, mode, _) in zip(src.tokens[i:i + len(roles)], roles):
+                if t.text == name and mode == "edit":
+                    inherited[t.start] = previous
+                previous = name
     for h in signatures.headers(src):
         if h.name not in providers:
             continue
@@ -313,9 +322,20 @@ def borrowed(src):
                         if s["name"] == member)
         shared = {a["name"] for a, b in zip(local[h.name], contract["parameters"])
                   if a["mode"] == "edit" and b["mode"] == "read"}
-        for marker, field in zip(h.tokens, h.tokens[1:]):
-            if marker.text == "edit" and field.text in shared:
-                src.replace(marker.start, field.start, "")
+        commas = set().union(*(s.commas for s in h.selections))
+        for i, field in enumerate(h.tokens[1:], 1):
+            if field.text not in shared:
+                continue
+            marker = h.tokens[i - 1]
+            if marker.text == "edit":
+                if marker.start in commas:
+                    end = h.tokens[i - 2].end
+                    src.replace(end, end, ",")
+                src.replace(marker.start, field.start, "view " if field.start in inherited else "")
+            elif field.start in inherited and inherited[field.start] not in shared:
+                if inherited[field.start]:
+                    src.replace(marker.end, marker.end, ",")
+                src.replace(field.start, field.start, "view ")
     return methods, providers
 
 

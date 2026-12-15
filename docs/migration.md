@@ -1598,7 +1598,9 @@ when adapting a call by hand or replacing a local wrapper.
 - [Byte index policies](../tests/migration/byte_policy.vive491) borrow the
   query in `digest`, `matches` and `append`. Migration removes explicit
   `edit` markers from borrowed parameters of local implementations and
-  their direct calls. The builder keeps `edit` on its backing store.
+  their direct calls. When [signature defaults](../tests/migration/byte_roles.vive491)
+  would restore `edit`, the patch writes `view`. Commas keep each group’s
+  type and permission. The builder keeps `edit` on its backing store.
   If [your procedure](../tests/migration/byte_group.vive491) uses the
   `ByteSearch` group from `HashBuckets`, migration writes
   `edit policy:&P edit query:bytes` explicitly to preserve its draft roles.
