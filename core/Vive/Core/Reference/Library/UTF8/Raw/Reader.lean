@@ -22,11 +22,6 @@ private theorem wide (x : Input (.enter a)) : IR.Cmp.le.eval 8 x.cur.r.len.toUIn
   apply Bool.eq_iff_iff.mpr
   simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' x.cur.r.sized]
   rfl
-private theorem short (x : Input (.enter a)) : IR.Cmp.lt.eval x.cur.r.len.toUInt64 8 = decide (a=.short) := by
-  have h := Bool.eq_iff_iff.mp (wide x)
-  apply Bool.eq_iff_iff.mpr
-  simp only [IR.Cmp.eval,decide_eq_true_eq] at h ⊢
-  simpa using not_congr h
 private theorem all (x : Input (.enter (.scan b))) :
     IR.Cmp.eq.eval (ASCII.stop x.cur.r).toUInt64 x.cur.r.len.toUInt64 = b := by
   refine Eq.trans ?_ x.known.2.2.2
@@ -58,14 +53,11 @@ private def reader (p : Checked) (k : Phase) : Reader (env (k:=k)) p where
   worker := worker p k
   primitive := primitive k
   compare op a b := match k,op,a,b with
-    | .enter e,.lt,.ref .len,.lit n =>
-      if h : n=8 then some ⟨decide (e=.short),fun x => by subst n; exact short x⟩ else none
-    | .enter e,.le,.lit n,.ref .len =>
-      if h : n=8 then some ⟨decide (e≠.short),fun x => by subst n; exact wide x⟩ else none
-    | .enter .mixed,.eq,.ref .mask,.lit n =>
-      if h : n=0 then some ⟨false,fun x => by subst n; exact beq_eq_false_iff_ne.mpr x.known.2.2⟩ else none
-    | .enter (.scan _),.eq,.ref .mask,.lit n =>
-      if h : n=0 then some ⟨true,fun x => by subst n; exact beq_iff_eq.mpr x.known.2.2.1⟩ else none
+    | .enter e,.le,.lit 8,.ref .len => some ⟨decide (e≠.short),wide⟩
+    | .enter .mixed,.eq,.ref .mask,.lit 0 =>
+      some ⟨false,fun x => beq_eq_false_iff_ne.mpr x.known.2.2⟩
+    | .enter (.scan _),.eq,.ref .mask,.lit 0 =>
+      some ⟨true,fun x => beq_iff_eq.mpr x.known.2.2.1⟩
     | .enter (.scan b),.eq,.ref .count,.ref .len => some ⟨b,all⟩
     | .stop,.eq,.ref .pos,.ref .len => some ⟨true,fun x => (equal x.cur).trans (decide_eq_true x.known)⟩
     | .visit _,.eq,.ref .pos,.ref .len =>
@@ -74,8 +66,7 @@ private def reader (p : Checked) (k : Phase) : Reader (env (k:=k)) p where
   calculate op a b := match op,a,b with
     | .band,.ref .first,.lit n =>
       if h : n=Bytes.Lanes.high then some ⟨.ref .mask,fun _ => by subst n; rfl⟩ else none
-    | .band,.ref .count,.lit n =>
-      if h : n=0xfffffffffffffff8 then some ⟨.ref .aligned,fun _ => by subst n; rfl⟩ else none
+    | .band,.ref .count,.lit 0xfffffffffffffff8 => some ⟨.ref .aligned,fun _ => rfl⟩
     | .sub,.ref .len,.ref .pos => some ⟨.ref .room,fun x => room x.cur⟩
     | .add,.ref .pos,.ref .used => some ⟨.ref .next,fun _ => (UInt64.ofNat_add ..).symm⟩
     | _,_,_ => none

@@ -106,10 +106,6 @@ private def compare (s : Phase) (f : IR.Cmp) (a b : Number Mark) :
     Option (Comparison (env (s := s)) f a b) := match f,a,b with
   | .lt,.ref .pos,.ref .len => if h : s ≠ .setup then some ⟨s.inside,fun x => gate x h⟩ else none
   | .eq,.ref .cell,.ref .key => if h : s.inside then some ⟨s == .hit,fun x => x.match_ h⟩ else none
-  | .eq,.ref .key,.ref .cell => if h : s.inside then some ⟨s == .hit,fun x => by
-    change (x.r.key == x.item) = _
-    rw [BEq.comm]
-    exact x.match_ h⟩ else none
   | .le,.ref .pos,.lit n =>
     if h : s.inside ∧ 2^64-2 ≤ n.toNat then some ⟨true,fun x => by
       change IR.Cmp.le.eval x.i.toUInt64 n = true
@@ -143,9 +139,7 @@ private def primitive (s : Phase) (op : Op) (f : Frame) (m : Nat) :
 def reader (p : Checked) (s : Phase) : Reader (env (s := s)) p where
   compare := compare s
   calculate f a b := match f,a,b with
-    | .add,.ref .pos,.lit n => if h : n = 1 then some ⟨.ref .next,fun x => by
-      subst n
-      exact (UInt64.ofNat_add x.i 1).symm⟩ else none
+    | .add,.ref .pos,.lit 1 => some ⟨.ref .next,fun x => (UInt64.ofNat_add x.i 1).symm⟩
     | _,_,_ => none
   primitive := primitive s
 
