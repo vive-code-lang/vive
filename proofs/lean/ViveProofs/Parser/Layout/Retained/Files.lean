@@ -38,15 +38,22 @@ theorem file_layouts {imports : Vive.Source.FrameInterface} {p : Vive.Source.Fra
   have env := (congrArg (·.environment) route.context).trans at_.environment
   exact ⟨congrArg (·.shapes) env,congrArg (·.tables) env⟩
 
+/-- Use the captured frame, or prepare the unbound text just as admission does. -/
+def preparation (files : Vive.Source.Files) (file : String) : Vive.Source.FrameSource :=
+  (files.preparedFrames[file]? <|> do
+    guard (!files.names.contains file)
+    let text ← files.texts.lookup file
+    (Vive.Source.standaloneFrame text (some file) (files.frameImports.getD file {})).toOption).getD {}
+
 def snapshot (files : Vive.Source.Files) (file text : String) : FramedText :=
-  .ofFile text (files.preparedFrames.getD file {}) (files.names.getD file {})
+  .ofFile text (preparation files file) (files.names.getD file {})
 
 theorem payload (h : LogicalSource.find (LogicalSource.prepare schemas env file snap) target resolve = .ok (some worker))
     (same : bare worker.source = bare s) : s.environment = env.forBody snap.sites ∧ FromText snap file target.name s :=
   (lookup h).atWorker same
 
 def fileContext (files : Vive.Source.Files) (file : String) :=
-  Vive.Source.bodyContext (some file) (files.frameImports.getD file {}) (files.preparedFrames.getD file {})
+  Vive.Source.bodyContext (some file) (files.frameImports.getD file {}) (preparation files file)
 
 def FileBody (files : Vive.Source.Files) (file proc : String) (s : Frame.Source) :=
   ∃ text, files.texts.lookup file = some text ∧ s.environment = (fileContext files file).lexical ∧
@@ -95,13 +102,22 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some s)) :
   rw [←origin]
   split at body
   · rename_i doc found
-    obtain ⟨entry,lookup,prepared⟩ := Option.bind_eq_some.mp found
-    obtain ⟨text,retained,_,made⟩ := document_source lookup
+    obtain ⟨entry,slot,prepared⟩ := Option.bind_eq_some.mp found
+    obtain ⟨text,retained,_,made⟩ := document_source slot
     rw [made] at prepared
+    obtain ⟨frame,picked,prepared⟩ := Option.bind_eq_some.mp prepared
     split at prepared
     · cases prepared
     cases prepared
-    exact ⟨text,retained,payload body same⟩
+    change files.texts.lookup lookup.origin = some text at retained
+    have actual : preparation files lookup.origin = frame := by
+      unfold preparation
+      simp only [retained,Option.bind_some]
+      exact congrArg (fun f => f.getD {}) picked
+    refine ⟨text,retained,?_⟩
+    unfold fileContext snapshot
+    rw [actual]
+    exact payload body same
   · cases body
 
 end ViveProofs.Parser.Layout.Retained
