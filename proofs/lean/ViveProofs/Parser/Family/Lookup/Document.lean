@@ -114,17 +114,6 @@ private theorem capture_filled {src : Array Source.Line}
     exact List.cons_ne_nil _ _
   · exact all _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? at_))
 
-theorem catalog_filled (orig : ∀ row ∈ body.toList, row.words ≠ [])
-    (hit : row ∈ (Source.Headers.catalogRows header schema body).toList) : row.words ≠ [] := by
-  unfold Source.Headers.catalogRows at hit
-  split at hit
-  · exact orig _ hit
-  · rename_i filled
-    simp only [Array.toList_append,List.mem_append,List.mem_singleton] at hit
-    rcases hit with rfl | mem
-    · simpa using filled
-    · exact orig _ mem
-
 private theorem member_filled (r : Source.Line) (h : r.words ≠ []) :
     (Source.Headers.memberRow r).words ≠ [] := by
   unfold Source.Headers.memberRow
@@ -149,54 +138,63 @@ private theorem Grouped.one (hit : r ∈ xs) : Grouped xs r := by
   obtain ⟨l,t,rfl⟩ := List.mem_iff_append.mp hit
   exact ⟨r,[],⟨l,t,by simp⟩,by simp⟩
 
-private theorem Grouped.extend (h : Grouped xs r) (inc : List.IsSuffix xs ys) : Grouped ys r := by
-  obtain ⟨a,more,part,same⟩ := h
-  exact ⟨a,more,part.trans inc.isInfix,same⟩
+private theorem grouped {rows : Array Source.Line} (site : start < rows.size) :
+    Grouped rows.toList {rows[start]! with
+      content := .text ((rows[start]!).words ++ rows.foldr (fun r ws => r.words ++ ws) [] stop (start+1))} := by
+  have flatten (xs : List Source.Line) :
+      xs.foldr (fun r ws => r.words ++ ws) [] = xs.flatMap (·.words) := by
+    induction xs <;> simp_all
+  rw [Array.foldr_eq_foldrM,Array.foldrM_start_stop,←Array.foldr_eq_foldrM,←Array.foldr_toList,flatten]
+  refine ⟨rows[start]!,_,?_,rfl,rfl⟩
+  rw [Array.toList_extract,List.extract_eq_drop_take]
+  apply List.IsInfix.trans _ (List.drop_suffix start _).isInfix
+  apply List.IsPrefix.isInfix
+  rw [List.drop_eq_getElem_cons (i := start) (by simpa using site),Array.getElem_toList,getElem!_pos rows start site]
+  exact ⟨_,by rw [List.cons_append,List.take_append_drop]⟩
 
-private theorem gathered (mem : r ∈ (Source.Headers.gatherMembers xs acc).toList) :
-    r ∈ acc.toList ∨ Grouped xs r := by
-  cases xs with
-  | nil => rw [Source.Headers.gatherMembers] at mem; exact .inl mem
-  | cons x xs =>
-    rw [Source.Headers.gatherMembers] at mem
-    have tail := List.suffix_cons x xs
-    split at mem
-    · rcases gathered mem with old | next
-      · simp only [Array.push_toList,List.mem_append,List.mem_singleton] at old
-        rcases old with old|rfl
-        · exact .inl old
-        · exact .inr (Grouped.one (.head _))
-      · exact .inr (next.extend tail)
-    · rcases gathered mem with old | next
-      · simp only [Array.push_toList,List.mem_append,List.mem_singleton] at old
-        rcases old with old|rfl
-        · exact .inl old
-        · have start (n) : List.IsPrefix (x :: xs.take n) (x::xs) :=
-            ⟨xs.drop n,by simp⟩
-          exact .inr ⟨x,_,(start _).isInfix,rfl,rfl⟩
-      · exact .inr (next.extend ((List.drop_suffix _ _).trans tail))
-termination_by xs.length
-
-theorem joined (hit : r ∈ (Source.Headers.joinedMembers body).toList) : Grouped body.toList r := by
-  unfold Source.Headers.joinedMembers at hit
+theorem joined (le : start ≤ i)
+    (hit : r ∈ (Source.Headers.gatherMembers body i start depth out).toList) :
+    r ∈ out.toList ∨ ∃ row, Grouped body.toList row ∧ r = Source.Headers.memberRow row := by
+  rw [Source.Headers.gatherMembers] at hit
   split at hit
-  · exact (gathered hit).resolve_left (by simp)
-  · exact Grouped.one hit
+  · rename_i live
+    dsimp only at hit
+    split at hit
+    · exact joined (by omega) hit
+    · rcases joined (Nat.le_refl _) hit with old | later
+      · simp only [Array.push_toList,List.mem_append,List.mem_singleton] at old
+        rcases old with old | eq
+        · exact .inl old
+        · refine .inr ⟨_,?_,eq⟩
+          split
+          · exact Grouped.one (Array.mem_toList_iff.mpr (Array.getElem_mem live))
+          · exact grouped (Nat.lt_of_le_of_lt le live)
+      · exact .inr later
+  · exact .inl hit
+termination_by body.size-i
+
+theorem catalog_row (hit : row ∈ (Source.Headers.catalogRows header schema body).toList) :
+    (schema ≠ [] ∧ row = {header with content := .text schema}) ∨
+    ∃ r, Grouped body.toList r ∧ row = Source.Headers.memberRow r := by
+  rcases joined (Nat.le_refl 0) hit with old | later
+  · cases schema <;> simp_all [Array.mkEmpty,Array.emptyWithCapacity]
+  · exact .inr later
+
+theorem catalog_filled (orig : ∀ row ∈ body.toList, row.words ≠ [])
+    (hit : row ∈ (Source.Headers.catalogRows header schema body).toList) : row.words ≠ [] := by
+  rcases catalog_row hit with ⟨fields,rfl⟩ | ⟨r,⟨first,_,inside,_,eq⟩,rfl⟩
+  · exact fields
+  · exact member_filled r (by simp [eq,orig first (inside.subset (.head _))])
 
 private theorem selected_filled {body : Array Source.Line}
     (orig : ∀ row ∈ body.toList, row.words ≠ [])
     (hit : row ∈ (Source.Headers.catalogDeclaration form h body).body.toList) : row.words ≠ [] := by
-  have mapped : ∀ r ∈ ((Source.Headers.joinedMembers body).map Source.Headers.memberRow).toList, r.words ≠ [] := by
-    simp only [Array.toList_map,List.forall_mem_map]
-    intro r m
-    obtain ⟨first,_,inside,_,eq⟩ := joined m
-    exact member_filled r (by simp [eq,orig first (inside.subset (.head _))])
   cases form with
   | row opts first rest =>
     simp [Source.Headers.catalogDeclaration] at hit
     subst row
     exact member_filled _ (List.cons_ne_nil _ _)
-  | layout opts schema => exact catalog_filled mapped hit
+  | layout opts schema => exact catalog_filled orig hit
 
 theorem block_filled (hit : row ∈ (block path lines pos).body.toList) : row.words ≠ [] := by
   simp only [block] at hit

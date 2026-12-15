@@ -22,50 +22,45 @@ def codeBody (text : String) (c : Cursor) (d : Declaration)
 termination_by text.utf8ByteSize - c.byte
 decreasing_by exact c.progress _h
 
-private def moreRows (rows : List Line) (depth count : Nat) : Nat :=
-  match rows with
-  | [] => count
-  | row :: tail =>
-    if depth == 0 then count else moreRows tail (memberDepth depth row.words) (count+1)
-
-/-- Attach all operands, in order, at the site of the first row. -/
-def gatherMembers (rows : List Line) (out : Array Line) : Array Line :=
-  match rows with
-  | [] => out
-  | row :: tail =>
-    let depth := memberDepth 0 row.words
-    if depth == 0 then gatherMembers tail (out.push row) else
-      let n := moreRows tail depth 0
-      let joined := row.words ++ (tail.take n).flatMap (·.words)
-      gatherMembers (tail.drop n) (out.push {row with content := .text joined})
-termination_by rows.length
-
-def joinedMembers (rows : Array Line) :=
-  if rows.any (fun r => memberDepth 0 r.words != 0) then gatherMembers rows.toList #[] else rows
-
 /-- Merge a member assignment written with spaces around the equals sign. -/
-def assignmentWord (left : String) : List String → List String
+@[inline] def assignmentWord (left : String) : List String → List String
   | right :: tail =>
     if left.back == '=' || right.front == '=' then (left ++ right) :: tail
     else left :: right :: tail
   | [] => [left]
 
-def memberRow (row : Line) : Line :=
+@[inline] def memberRow (row : Line) : Line :=
   if row.words.any (fun word => word.front == '=' || word.back == '=') then
     {row with content := .text (row.words.foldr assignmentWord [])}
   else row
 
-/-- An inline schema has the declaration's site. An indented schema
-    and each row of members keep their own sites. -/
+/-- Attach the ordered words of a group at its first site. Finish the
+    last group even at EOF so ordinary cell errors keep that site. -/
+def gatherMembers (rows : Array Line) (i start depth : Nat) (out : Array Line) : Array Line :=
+  if h : i < rows.size then
+    let row := rows[i]
+    let depth := memberDepth depth row.words
+    if depth != 0 && i+1 < rows.size then gatherMembers rows (i+1) start depth out
+    else
+      let joined := if i == start && depth == 0 then row else
+        let first := rows[start]!
+        let more := rows.foldr (fun r ws => r.words ++ ws) [] (i+1) (start+1)
+        {first with content := .text (first.words ++ more)}
+      gatherMembers rows (i+1) (i+1) 0 (out.push (memberRow joined))
+  else out
+termination_by rows.size - i
+
+/-- An inline schema keeps the declaration's site. -/
 def catalogRows (header : Line) (schema : List String) (body : Array Line) : Array Line :=
-  if schema.isEmpty then body else #[{header with content := .text schema}] ++ body
+  let out := Array.mkEmpty (body.size + 1)
+  gatherMembers body 0 0 0 (if schema.isEmpty then out else out.push {header with content := .text schema})
 
 def catalogDeclaration (form : Catalog) (header : Line) (body : Array Line) : Declaration :=
   match form with
   | .row opts first rest =>
     {header := {header with content := .text opts},body := #[memberRow {header with content := .text (first :: rest)}]}
   | .layout opts fields =>
-    {header := {header with content := .text opts},body := catalogRows header fields ((joinedMembers body).map memberRow)}
+    {header := {header with content := .text opts},body := catalogRows header fields body}
 
 def codeDeclaration (source : String) (after : Cursor) (header : Line) : Cursor × Declaration :=
   let form := catalog header.words

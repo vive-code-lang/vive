@@ -134,17 +134,6 @@ private theorem block_rows {lines : Array String} (input : Written lines.toList)
   · cases read; exact words text
   · contradiction
 
-theorem catalog_raw {header : Line} {schema : List String} {body : Array Line} (fields : Written schema) (input : Raw body) :
-    Raw (Vive.Source.Headers.catalogRows header schema body) := by
-  unfold Vive.Source.Headers.catalogRows
-  split
-  · exact input
-  · intro row mem
-    simp only [Array.toList_append,List.mem_append,List.mem_singleton] at mem
-    rcases mem with rfl | hit
-    · exact fields
-    · exact input _ hit
-
 private theorem assigned_words (xs : List String) (h : Written xs) :
     Written (xs.foldr Vive.Source.Headers.assignmentWord []) := by
   induction xs with
@@ -170,24 +159,26 @@ theorem assigned_row (r : Line) (h : Written r.words) :
   · exact assigned_words r.words h
   · exact h
 
+theorem catalog_raw {header : Line} {schema : List String} {body : Array Line} (fields : Written schema) (input : Raw body) :
+    Raw (Vive.Source.Headers.catalogRows header schema body) := by
+  intro row mem
+  rcases Lookup.catalog_row mem with ⟨_,rfl⟩ | ⟨r,⟨first,more,inside,_,eq⟩,rfl⟩
+  · exact fields
+  · apply assigned_row
+    intro w member
+    rw [eq,List.mem_append] at member
+    rcases member with old|extra
+    · exact input first (inside.subset (.head _)) _ old
+    · obtain ⟨t,at_,word⟩ := List.mem_flatMap.mp extra
+      exact input t (inside.subset (.tail _ at_)) _ word
+
 theorem declaration_raw {header : Line} (form : FormWritten style) (body : Raw rows) :
     Raw (Vive.Source.Headers.catalogDeclaration style header rows).body := by
   cases style with
   | row opts first rest =>
     have h := assigned_row {header with content := .text (first :: rest)} form
     simpa [Vive.Source.Headers.catalogDeclaration, Raw] using h
-  | layout opts schema =>
-    apply catalog_raw form
-    simp only [Raw,Array.toList_map,List.forall_mem_map]
-    intro r mem
-    apply assigned_row
-    obtain ⟨first,more,inside,_,eq⟩ := Lookup.joined mem
-    intro w member
-    rw [eq,List.mem_append] at member
-    rcases member with old|extra
-    · exact body first (inside.subset (.head _)) _ old
-    · obtain ⟨t,at_,word⟩ := List.mem_flatMap.mp extra
-      exact body t (inside.subset (.tail _ at_)) _ word
+  | layout opts schema => exact catalog_raw form body
 
 theorem capture (input : Written lines.toList) (header : Written ws) :
     Raw (Vive.Surface.Frame.CodeLookup.capture path lines pos ws).body := by
