@@ -1,0 +1,10 @@
+fn method(value:word) -> doubled:word
+  doubled = value +% value
+
+fn query(n:word) -> method:word next:word
+  method(n, twice)?
+  method, next = twice, n
+
+fn main():word
+  query(21, result, original)?
+  return result + original

@@ -127,6 +127,8 @@ def headers(src):
         short, marker = inactive.get(line, (False, None))
         seen = next((i for i, t in enumerate(row) if t.start in choices), 1 if short else None)
         if kind == "method" and not in_interface:
+            if line not in src.method_lines:
+                continue
             i, kind = intro + 1, "raw_method"
         elif kind == "map" and intro + 4 < len(row):
             # Inside a procedure, map can also name an ordinary local.

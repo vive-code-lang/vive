@@ -92,6 +92,7 @@ OUTCOMES = {
     "loans": 10,
     "maps": 258,
     "named_frame": 42,
+    "method_place": 63,
     "direct_operand": 42,
     "fork_operand": 42,
     "float_alias": 257,

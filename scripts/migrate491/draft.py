@@ -66,6 +66,11 @@ class Draft(Source):
         return {cells[0].line for _, _, body in products.declarations(self, {"table", "frame"})
                 for cells in body}
 
+    @cached_property
+    def method_lines(self):
+        """A statement in a worker body can also start with 'method'."""
+        return {row[0].line for row, _, _ in products.declarations(self, {"method"})}
+
     def call_positions(self, line):
         """Visit the call's tokens and continue across a parenthesized operand list."""
         start = bisect_left(self.tokens, self.offset(line), key=lambda t: t.start)
