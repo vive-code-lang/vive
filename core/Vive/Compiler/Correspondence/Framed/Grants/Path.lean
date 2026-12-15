@@ -69,7 +69,7 @@ private def traverse (x : PathRead) (sites : Indexed.Sites p q)
 def CarrierOf (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
     (stop slot : Nat) (path : Core.PlacePath) :=
   (lexicalPath? p scope e).isNone = true → Nonempty (Received e i p q stop slot path) ∨
-    Nonempty (Opened e i p q stop slot path) ∨ ∃ x : PlaceRead scope e i, Nonempty (Traversal x.toPathRead p q stop slot path)
+    Nonempty (Opened scope e i p q stop slot path) ∨ ∃ x : PlaceRead scope e i, Nonempty (Traversal x.toPathRead p q stop slot path)
 
 def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Grant)
     (sites : Indexed.Sites p q) (stop slot : Nat) (path : Core.PlacePath) :
@@ -84,7 +84,7 @@ def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Gra
     let descriptor := grant.indices.isEmpty &&
       (parent e matches .index .. || (parent e matches .field ..) && (memberFields? e).isSome)
     if literal || descriptor || (fullMember? e i).isSome || Surface.Frame.clipped (parent e) || (rawSequence? p scope e).isSome then
-      let r ← opened e i sites.pcs stop slot path
+      let r ← opened scope e i sites.pcs stop slot path
       return ⟨fun _ => .inr (.inl ⟨r⟩)⟩
     let x ← readPath scope e i grant
     let ok ← traverse x.toPathRead sites stop slot path

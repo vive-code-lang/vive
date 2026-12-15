@@ -77,7 +77,7 @@ def Sourced (x : Bound plan inv p worker.proc e input) (policy : RunPolicy) (ora
   (∃ root keys owner, lexicalPath? p plan.arguments.scope e = some (root,keys) ∧ Capture.operand p.script root = .ok (.reg owner) ∧
     FieldLoan.Follows p now.slots owner keys raw (parentAccess e)) ∨
   (∃ r : Received e input p worker.proc inv.pc x.slot x.path, r.Delivered policy oracle now raw) ∨
-  (∃ r : Opened e input p worker.proc inv.pc x.slot x.path, r.Delivered policy oracle now raw) ∨
+  (∃ r : Opened plan.arguments.scope e input p worker.proc inv.pc x.slot x.path, r.Delivered policy oracle now raw) ∨
   Nonempty (IndexedValue plan.arguments.scope e input p policy oracle worker now inv.pc x.slot x.path raw)
 
 theorem Bound.originates (x : Bound plan inv p worker.proc e input) (width : Indexed.Residents.Width worker)

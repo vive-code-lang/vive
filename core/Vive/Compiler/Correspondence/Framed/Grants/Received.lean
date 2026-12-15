@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Grants.Requests
+import Vive.Compiler.Correspondence.Framed.IndexedSyntax
 import Vive.Surface.Syntax.Equality
 import Vive.Compiler.Correspondence.PostedActions
 
@@ -130,58 +131,188 @@ private def hold (positions : Frame.Order.Positions p q) (slot pc stop : Nat) : 
   let all ← Frame.Order.throughout positions pc stop (Iteration.Cells.retains p.graph slot)
   return ⟨.inr all.down⟩
 
-structure Opened (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
-    (stop slot : Nat) (path : Core.PlacePath) where
+def assignmentSlot? : Op → Option Nat
+  | .set dst _ | .scalar dst _ => some dst
+  | op => openedSlot? op
+
+/-- At a later use, `observed` recovers the successful assignment and
+    the value it left in this slot. -/
+structure Assignment (p : Frame.Order.Program) (q : CheckedProc) (stop slot : Nat) where
   pc : Nat
-  at_ : i.opening? p.script = some pc
   op : Op
-  form : openingForm p q e i op
-  dst : openedSlot? op = some slot
-  bare : path = {}
+  destination : assignmentSlot? op = some slot
   before : pc < stop
   step : ∃ n, p.read pc = some (.step op (pc+1) n) ∧ (op.canTakeFailure = false ∨ n ≤ pc ∨ stop < n)
   increasing : Frame.Order.Increasing p pc stop
   kept : Held p q slot pc stop
 
-def opened (e : Surface.Expr) (i : NamedInput) (positions : Frame.Order.Positions p q)
-    (stop slot : Nat) (path : Core.PlacePath) :
-    Result (Opened e i p q stop slot path) := do
-  let some ⟨pc,at_⟩ := (i.opening? p.script).attach | throw "missing receiver opening"
-  let some (.step op _ n) := p.read pc | throw "missing receiver opening"
-  if valid : openingForm p q e i op ∧ openedSlot? op = some slot ∧ path = {} ∧ pc < stop ∧ p.read pc = some (.step op (pc+1) n) ∧
+private def assigned (sites : Frame.Order.Positions p q) (pc stop slot : Nat) :
+    Result {a : Assignment p q stop slot // a.pc = pc} := do
+  let some ⟨.step op yes n,step⟩ := (p.read pc).attach | throw "missing window assignment"
+  if valid : assignmentSlot? op = some slot ∧ pc < stop ∧ yes = pc+1 ∧
       (op.canTakeFailure = false ∨ n ≤ pc ∨ stop < n) ∧ Frame.Order.Increasing p pc stop then
-    let ⟨form,dst,bare,before,step,edge,order⟩ := valid
-    let held ← hold positions slot pc stop
-    return ⟨pc,at_,op,form,dst,bare,before,⟨n,step,edge⟩,order,held.down⟩
-  throw "different or unstable window receiver"
+    let ⟨dest,before,next,edge,order⟩ := valid
+    let held ← hold sites slot pc stop
+    return ⟨⟨pc,op,dest,before,⟨n,next ▸ step,edge⟩,order,held.down⟩,rfl⟩
+  throw "unstable window assignment"
 
-def Opened.Delivered (r : Opened e i p worker.proc stop slot path) (policy : RunPolicy) (oracle : Provider.Oracle σ)
+private def earlier (sites : Frame.Order.Positions p q) (stop dst : Nat) :
+    Result (Assignment p q stop dst) := do
+  for k in [:stop] do
+    let pc := stop-(k+1)
+    let some (.step op ..) := p.read pc | continue
+    if assignmentSlot? op == some dst then return (← assigned sites pc stop dst).val
+  throw "missing indexed window assignment"
+
+namespace Projection
+
+def word? : Op → Option Arg
+  | .set _ src => some src
+  | .scalar _ (.integer op src _) => if op.transfersToWord true then some src else none
+  | _ => none
+
+inductive Position (p : Frame.Order.Program) (q : CheckedProc) (src : Arg) : Nat → Arg → Prop
+  | same : Position p q src pc src
+  | saved (a : Assignment p q pc dst) : word? a.op = some prev →
+      Position p q src a.pc prev → Position p q src pc (.reg dst)
+
+private def position (sites : Frame.Order.Positions p q) (src : Arg) (pc : Nat) (ix : Arg) :
+    Result (PLift (Position p q src pc ix)) := do
+  if same : ix = src then return ⟨same.symm ▸ .same⟩
+  match ix with
+  | .reg dst =>
+    let a ← earlier sites pc dst
+    let some ⟨prev,copy⟩ := (word? a.op).attach | throw "different window subscript"
+    let from_ ← position sites src a.pc prev
+    return ⟨.saved a copy from_.down⟩
+  | .lit _ => throw "different window subscript"
+termination_by pc
+decreasing_by exact a.before
+
+def coordinate? (scope : PlaceScope) : Surface.Expr → Option String
+  | .name n => some (scope.names.place n.text)
+  | .literal _ n => some (toString n)
+  | _ => none
+
+def Subscript (scope : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat)
+    (index : Surface.Expr) (ix : Arg) :=
+  ∀ key, coordinate? scope index = some key →
+    ∃ src, Capture.operand p.script key = .ok src ∧ Position p q src pc ix
+
+private def subscript (sites : Frame.Order.Positions p q) (scope : PlaceScope) (pc : Nat)
+    (index : Surface.Expr) (ix : Arg) : Result (PLift (Subscript scope p q pc index ix)) := do
+  match h : coordinate? scope index with
+  | none => return ⟨fun _ ok => by rw [h] at ok; cases ok⟩
+  | some key =>
+    match hit : Capture.operand p.script key with
+    | .error e => throw e
+    | .ok src =>
+      let found ← position sites src pc ix
+      return ⟨fun _ ok => by
+        cases Option.some.inj (h.symm.trans ok)
+        exact ⟨src,hit,found.down⟩⟩
+
+def Backing (scope : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc) :
+    Framed.PlacePath → Nat → Nat → Prop
+  | root@(.root ..), _,slot => (Capture.operand p.script (scope.names.place root.receiver)).toOption = some (.reg slot)
+  | .index base _ index fields,pc,dst =>
+    ∃ a : Assignment p q pc dst, ∃ src ix pr, a.op = .object (.project dst src ix pr) ∧
+      pr.path = fields.reverse.map Surface.Token.text ∧ Subscript scope p q a.pc index ix ∧
+      Backing scope p q base a.pc src
+
+private def backing (sites : Frame.Order.Positions p q) (scope : PlaceScope) (path : Framed.PlacePath)
+    (pc dst : Nat) : Result (PLift (Backing scope p q path pc dst)) := match path with
+  | .root n fs opened =>
+    if h : (Capture.operand p.script (scope.names.place (Framed.PlacePath.root n fs opened).receiver)).toOption = some (.reg dst)
+      then .ok ⟨h⟩ else .error "different indexed window parent"
+  | .index base _ index fields => do
+    let a ← earlier sites pc dst
+    match hit : a.op with
+    | .object (.project out src ix pr) =>
+      if member : pr.path = fields.reverse.map Surface.Token.text then
+        let dest : out = dst := Option.some.inj (by simpa only [hit,assignmentSlot?,openedSlot?] using a.destination)
+        let key ← subscript sites scope a.pc index ix
+        let rest ← backing sites scope base a.pc src
+        return ⟨a,src,ix,pr,(by rw [dest] at hit; exact hit),member,key.down,rest.down⟩
+      throw "different indexed window member"
+    | _ => throw "missing indexed window projection"
+
+def written? (op : Op) (e : Surface.Expr) : Option (Nat × Arg × Framed.PlacePath × Surface.Expr) := do
+  let .object (.project _ src ix _) := op | none
+  let .index base _ index _ ← Framed.PlacePath.parse (parent e) | none
+  return (src,ix,base,index)
+
+/-- The final opening checks the member and its layout. Trace the
+    preceding array projections and their named or literal subscripts. -/
+def Located (scope : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc)
+    (pc : Nat) (op : Op) (e : Surface.Expr) :=
+  ∀ src ix base index, written? op e = some (src,ix,base,index) →
+    Subscript scope p q pc index ix ∧ Backing scope p q base pc src
+
+private def check (sites : Frame.Order.Positions p q) (scope : PlaceScope)
+    (pc : Nat) (op : Op) (e : Surface.Expr) : Result (PLift (Located scope p q pc op e)) := do
+  match hit : written? op e with
+  | none => return ⟨fun _ _ _ _ ok => by rw [hit] at ok; cases ok⟩
+  | some (src,ix,base,index) =>
+    let key ← subscript sites scope pc index ix
+    let rest ← backing sites scope base pc src
+    return ⟨fun _ _ _ _ ok => by
+      cases Option.some.inj (hit.symm.trans ok)
+      exact ⟨key.down,rest.down⟩⟩
+
+end Projection
+
+structure Opened (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : CheckedProc)
+    (stop slot : Nat) (path : Core.PlacePath) extends Assignment p q stop slot where
+  at_ : i.opening? p.script = some pc
+  form : openingForm p q e i op
+  selected : Projection.Located scope p q pc op e
+  dst : openedSlot? op = some slot
+  bare : path = {}
+
+def opened (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (positions : Frame.Order.Positions p q)
+    (stop slot : Nat) (path : Core.PlacePath) :
+    Result (Opened scope e i p q stop slot path) := do
+  let some ⟨pc,at_⟩ := (i.opening? p.script).attach | throw "missing receiver opening"
+  let ⟨a,eq⟩ ← assigned positions pc stop slot
+  if valid : openingForm p q e i a.op ∧ openedSlot? a.op = some slot ∧ path = {} then
+    let ok ← Projection.check positions scope a.pc a.op e
+    return ⟨a,eq.symm ▸ at_,valid.1,ok.down,valid.2.1,valid.2.2⟩
+  throw "different window receiver"
+
+def Opened.Delivered (r : Opened scope e i p worker.proc stop slot path) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (now : Visit σ) (raw : Reference.Value) :=
   ∃ (a : Frame.Order.Serial.Action σ) (n : Nat), Issued a p policy oracle worker r.pc stop r.op (r.pc+1) n ∧
     a.ok = true ∧ Visit.Before p.graph policy oracle a.prior now ∧ readPlace a.slots slot {} = .ok raw
 
 /-- A total opening may share both continuation labels. The primitive still succeeds. -/
 private theorem total (step : Frame.Order.Performs g dec policy s op e ok t)
-    (opened : openedSlot? op = some slot) (sure : op.canTakeFailure = false) : ok = true := by
+    (opened : assignmentSlot? op = some slot) (sure : op.canTakeFailure = false) : ok = true := by
   cases step with
   | primitive ran => exact (Reference.runOp_outcome ran).resolve_right (by simp [sure])
   | denied can => cases Provider.mayDeny can <;> cases opened
   | scheduled observation => cases observation <;> cases opened
   | declined _ | returned _ => cases opened
 
-theorem Opened.delivered (r : Opened e i p worker.proc stop slot path)
-    (at_ : now.here p policy oracle worker stop) (got : readPlace now.slots slot path = .ok raw) :
-    r.Delivered policy oracle now raw := by
+theorem Assignment.observed (r : Assignment p worker.proc stop slot)
+    (at_ : now.here p policy oracle worker stop) :
+    ∃ a n, Issued a p policy oracle worker r.pc stop r.op (r.pc+1) n ∧
+      a.ok = true ∧ Visit.Before p.graph policy oracle a.prior now ∧ liveAt now.slots slot = liveAt a.slots slot := by
   obtain ⟨n,op,edge⟩ := r.step
   obtain ⟨a,issued,rest⟩ := at_.previous r.increasing op r.before (Nat.le_refl stop)
-  have ok := edge.elim (total issued.source r.dst) issued.accepted
+  have ok := edge.elim (total issued.source r.destination) issued.accepted
   refine ⟨a,n,issued,ok,rest.before issued,?_⟩
-  have held : liveAt now.slots slot = liveAt a.slots slot := by
-    rcases r.kept with keep|workers
-    · exact rest.retained keep
-    refine rest.carries workers (fun s _ => liveAt s slot = liveAt a.slots slot) rfl ?_
-    intro _ _ _ _ _ _ _ _ _ safe run _ prior
-    exact (Iteration.Cells.retained_value safe run).trans prior
+  rcases r.kept with keep|workers
+  · exact rest.retained keep
+  refine rest.carries workers (fun s _ => liveAt s slot = liveAt a.slots slot) rfl ?_
+  intro _ _ _ _ _ _ _ _ _ safe run _ prior
+  exact (Iteration.Cells.retained_value safe run).trans prior
+
+theorem Opened.delivered (r : Opened scope e i p worker.proc stop slot path)
+    (at_ : now.here p policy oracle worker stop) (got : readPlace now.slots slot path = .ok raw) :
+    r.Delivered policy oracle now raw := by
+  obtain ⟨a,n,issued,ok,before,held⟩ := r.toAssignment.observed at_
+  refine ⟨a,n,issued,ok,before,?_⟩
   rw [r.bare,Custody.read_select,held] at got
   rwa [Custody.read_select]
 

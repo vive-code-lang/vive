@@ -859,6 +859,23 @@ pub fn caller(edit books:mutview<Book>, i a b:word):word
         assert data[16:24] == [41, 41, 41, 0, 12, 0, 12, 0] and rows[3] == 3
         self.check_framed("sourceProgram")
 
+    def test_nested_grants_follow_distinct_arrays_and_typed_subscripts(self):
+        fn = self.export("""pub record Block repr C data:u8[8] derive copy forget
+pub record Row repr C left:Block[2] right:Block[2] derive copy forget
+fn stamp(edit head tail:mutbytes<u16be>):word
+  head[0] = 258
+  tail[0] = 772
+  return head.len +% tail.len
+pub fn caller(edit rows:mutview<Row>, i:i32, j:u8, cut:word):word
+  on fail return 99
+  return stamp(edit rows[i].left[j].data.u16be[..cut], edit rows[i].right[j].data.u16be[cut..])?
+""", [BYTE, c.c_size_t, c.c_int32, c.c_uint8, WORD])
+        data = (c.c_uint8 * 32)()
+        assert observe(fn, data, 1, 0, 1, 1)[0] == 4
+        assert data[8:10] == [1, 2] and data[26:28] == [3, 4]
+        assert observe(fn, data, 1, -1, 0, 1)[0] == 99
+        self.check_framed("sourceProgram")
+
     def test_nested_fields_share_the_edited_row(self):
         fn = self.export("""pub record Page repr C left:u8[4] right:u8[4] derive copy forget
 pub record Book repr C pages:Page[2] cover:u8[4] derive copy forget

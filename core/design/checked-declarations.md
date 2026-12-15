@@ -284,6 +284,13 @@ uses disjoint octet ranges and returns a different view on each exit.
 The frame reader keeps the saved offset and count when it resolves the
 parent. If an inner binding shadows the original name, a place alias
 still selects the original slot, including its packed cell width.
+For a serial argument such as `rows[i].right[j].data.u16be[cut..]`,
+the [opening witness](../Vive/Compiler/Correspondence/Framed/Grants/Received.lean)
+traces the array projections to the lexical store. It checks each field
+and each named or literal subscript, including saved copies and exact
+conversions to word. Given a visit at the next use, `Assignment.observed`
+recovers a successful assignment whose value is still there. Computed
+subscripts rely on the ordinary expression reading.
 For a direct invocation followed through admission,
 [`Route.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Route.lean)
 traces each allocated window to that source operand. The worker's
