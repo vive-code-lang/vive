@@ -25,8 +25,8 @@ private def windowAt (s : Site) (pool : BytePool) (dst pos : String) : Read Stri
   let start ← temporary
   let count ← temporary
   effect s "bytes.read" [start,pool.offsets,pos,pool.layout.spelling] .propagate
-  effect s "add" [pos,pos,toString pool.layout.bytes]
-  effect s "bytes.read" [count,pool.offsets,pos,pool.layout.spelling] .propagate
+  effect s "add" [count,pos,toString pool.layout.bytes]
+  effect s "bytes.read" [count,pool.offsets,count,pool.layout.spelling] .propagate
   effect s "sub" [count,count,start]
   effect s "bytes.window" [dst,pool.payload,start,count] .propagate
   return dst
@@ -36,15 +36,26 @@ private def literalBytes (s : Site) (bytes : String) (size : Nat) (target : Opti
   effect s "bytes.window" [dst,bytes,"0",toString size] .propagate
   return dst
 
+private def ranged (s : Site) (pool : BytePool) (dst tag : String) (first step : Nat) : Read String := do
+  let width := pool.layout.bytes
+  let pos ← if first == 0 && step == 1 && width == 1 then pure tag else temporary
+  if first != 0 then effect s "sub" [pos,tag,toString first]
+  let distance := if first == 0 then tag else pos
+  if step != 1 then
+    let rest ← temporary
+    effect s "divmod" [pos,rest,distance,toString step] .propagate
+    effect s "eq" [rest,"0"] .propagate
+  let row := if step == 1 then distance else pos
+  effect s "lt" [row,toString pool.size] .propagate
+  if width != 1 then effect s "mul" [pos,row,toString width]
+  windowAt s pool dst pos
+
 def indexedBytes (s : Site) (col : Surface.Frame.ByteColumn) (i : String) (target : Option String) : Read String := do
   if let some (bytes,size) := col.literal? i then
     return ← literalBytes s bytes size target
   let pool ← liftM col.pool.get
   let dst ← result target "bytes"
-  let pos ← temporary
-  effect s "lt" [i,toString pool.size] .propagate
-  effect s "mul" [pos,i,toString pool.layout.bytes]
-  windowAt s pool dst pos
+  ranged s pool dst i 0 1
 
 private def namedLiteral (s : Site) (text : String) (target : Option String) : Read String :=
   literalBytes s ("\"" ++ text ++ "\"") text.utf8ByteSize target
@@ -60,7 +71,8 @@ def fieldName (site : Site) (arg : Expr) (target : Option String) : Read String 
 private def search (s : Site) (pool : BytePool) (keys tag pos : String) : Read Unit := do
   let lo ← temporary
   let hi ← temporary
-  let mid ← temporary
+  let width := pool.layout.bytes
+  let mid ← if width == 1 then pure pos else temporary
   let key ← temporary
   let loop_ ← label
   let hit ← label
@@ -73,7 +85,7 @@ private def search (s : Site) (pool : BytePool) (keys tag pos : String) : Read U
   effect s "sub" [mid,hi,lo]
   effect s "shr" [mid,mid,"1"]
   effect s "add" [mid,lo,mid]
-  effect s "mul" [pos,mid,toString pool.layout.bytes]
+  if width != 1 then effect s "mul" [pos,mid,toString width]
   effect s "bytes.read" [key,keys,pos,pool.layout.spelling] .propagate
   effect s "eq" [tag,key] (.branch hit compare)
   mark s compare
@@ -90,17 +102,11 @@ def codeName (s : Site) (book : Surface.Token) (tag : String) (target : Option S
   if let some text := g.spelling? tag then return ← namedLiteral s text target
   let (index,pool) := g.spellings
   let dst ← result target "bytes"
-  let pos ← temporary
   match index with
-  | .range first step =>
-    effect s "sub" [pos,tag,toString first]
-    if step != 1 then
-      let rest ← temporary
-      effect s "divmod" [pos,rest,pos,toString step] .propagate
-      effect s "eq" [rest,"0"] .propagate
-    effect s "lt" [pos,toString pool.size] .propagate
-    effect s "mul" [pos,pos,toString pool.layout.bytes]
-  | .sorted keys => search s pool keys tag pos
-  windowAt s pool dst pos
+  | .range first step => ranged s pool dst tag first step
+  | .sorted keys =>
+    let pos ← temporary
+    search s pool keys tag pos
+    windowAt s pool dst pos
 
 end Vive.Compiler.Correspondence.Framed

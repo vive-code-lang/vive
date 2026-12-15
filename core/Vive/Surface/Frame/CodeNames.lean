@@ -18,7 +18,8 @@ def literalName (site : Site) (name : String) (dest : Option String) : Compile S
 private def search (s : Site) (pool : BytePool) (keys tag pos : String) : Compile Unit := do
   let lo ← freshWord
   let hi ← freshWord
-  let mid ← freshWord
+  let width := pool.layout.bytes
+  let mid ← if width == 1 then pure pos else freshWord
   let key ← freshWord
   let head ← freshLabel
   let found ← freshLabel
@@ -31,7 +32,7 @@ private def search (s : Site) (pool : BytePool) (keys tag pos : String) : Compil
   emit s ["sub",mid,hi,lo]
   emit s ["shr",mid,mid,"1"]
   emit s ["add",mid,lo,mid]
-  emit s ["mul",pos,mid,toString pool.layout.bytes]
+  if width != 1 then emit s ["mul",pos,mid,toString width]
   emit s ["bytes.read",key,keys,pos,pool.layout.spelling,"?"]
   emit s ["eq",tag,key,"->",found,test]
   emit s [test ++ ":"]
@@ -43,15 +44,35 @@ private def search (s : Site) (pool : BytePool) (keys tag pos : String) : Compil
   emit s ["jump",head]
   emit s [found ++ ":"]
 
+/-- The position may be a caller's word. Read the second endpoint
+    through the length slot so the position stays intact. -/
 private def borrow (s : Site) (dst pos : String) (pool : BytePool) : Compile String := do
   let start ← freshWord
   let len ← freshWord
   emit s ["bytes.read",start,pool.offsets,pos,pool.layout.spelling,"?"]
-  emit s ["add",pos,pos,toString pool.layout.bytes]
-  emit s ["bytes.read",len,pool.offsets,pos,pool.layout.spelling,"?"]
+  emit s ["add",len,pos,toString pool.layout.bytes]
+  emit s ["bytes.read",len,pool.offsets,len,pool.layout.spelling,"?"]
   emit s ["sub",len,len,start]
   emit s ["bytes.window",dst,pool.payload,start,len,"?"]
   return dst
+
+/-- A byte column is a dense, zero-based range of rows. Allocate a
+    position only when a tag needs rebasing, division or scaling. -/
+private def ranged (s : Site) (pool : BytePool) (dst tag : String) (first step : Nat) : Compile String := do
+  let width := pool.layout.bytes
+  let pos ← if first == 0 && step == 1 && width == 1 then pure tag else freshWord
+  let mut i := tag
+  if first != 0 then
+    emit s ["sub",pos,i,toString first]
+    i := pos
+  if step != 1 then
+    let rest ← freshWord
+    emit s ["divmod",pos,rest,i,toString step,"?"]
+    emit s ["eq",rest,"0","?"]
+    i := pos
+  emit s ["lt",i,toString pool.size,"?"]
+  if width != 1 then emit s ["mul",pos,i,toString width]
+  borrow s dst pos pool
 
 def byteCell (t : Token) (s : Site) (col : ByteColumn) (index : String) (dest : Option String) : Compile String := do
   if let some (bytes,size) := col.literal? index then
@@ -60,10 +81,7 @@ def byteCell (t : Token) (s : Site) (col : ByteColumn) (index : String) (dest : 
     | .ok pool => pure pool
     | .error msg => problem t msg
   let dst ← if let some d := dest then pure d else freshSlot "bytes"
-  let pos ← freshWord
-  emit s ["lt",index,toString pool.size,"?"]
-  emit s ["mul",pos,index,toString pool.layout.bytes]
-  borrow s dst pos pool
+  ranged s pool dst index 0 1
 
 def findFamily (book : Token) : Compile CodeGroup := do
   let codes := (← get).codes
@@ -108,17 +126,11 @@ def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Com
   if let some name := g.spelling? tag then return ← literalName s name dest
   let dst ← if let some d := dest then pure d else freshSlot "bytes"
   let (index,pool) := g.spellings
-  let pos ← freshWord
   match index with
-  | .range first step =>
-    emit s ["sub",pos,tag,toString first]
-    if step != 1 then
-      let rest ← freshWord
-      emit s ["divmod",pos,rest,pos,toString step,"?"]
-      emit s ["eq",rest,"0","?"]
-    emit s ["lt",pos,toString pool.size,"?"]
-    emit s ["mul",pos,pos,toString pool.layout.bytes]
-  | .sorted keys => search s pool keys tag pos
-  borrow s dst pos pool
+  | .range first step => ranged s pool dst tag first step
+  | .sorted keys =>
+    let pos ← freshWord
+    search s pool keys tag pos
+    borrow s dst pos pool
 
 end Vive.Surface.Frame
