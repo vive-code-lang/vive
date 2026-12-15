@@ -54,9 +54,7 @@ theorem split_window (base args : String) (plain : '[' ∉ args.toList) :
   simp only [bne_self_eq_false, Bool.false_eq_true, if_false, Option.getD_some]
   apply Prod.ext
   · simpa using full.extract
-  · have rest : Suffix s (width base.toList) (('[' :: tail) ++ []) := by simpa
-    simp only [String.endPos, pivot.size]
-    exact rest.extract
+  · exact pivot.extract_rest
 
 end
 

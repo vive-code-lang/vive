@@ -42,11 +42,6 @@ theorem blanks_eq (src : String) : blanks src = String.mk (src.toList.map blank)
 
 private def finish (s : String) (acc : Nat × String) := acc.2 ++ s.extract ⟨acc.1⟩ s.endPos
 
-private theorem remaining (src : Suffix s start rest) : s.extract ⟨start⟩ s.endPos = String.mk rest := by
-  have h : Suffix s start (rest ++ []) := by simpa using src
-  change s.extract ⟨start⟩ ⟨s.utf8ByteSize⟩ = _
-  rw [src.size,h.extract]
-
 private theorem appendSpan_eq {span : CommentRange} (src : Suffix text start (gap ++ (piece ++ rest)))
     (begin : span.first = start+width gap) (stop : span.stop = span.first+width piece) :
     appendSpan text (start,acc) span = (span.stop,acc ++ String.mk gap ++ String.mk (piece.map blank)) := by
@@ -58,7 +53,7 @@ private theorem appendSpan_eq {span : CommentRange} (src : Suffix text start (ga
 private theorem Render.complete (h : Render start ranges chars shown) (src : Suffix text start chars) (acc : String) :
     finish text (ranges.foldl (appendSpan text) (start,acc)) = acc ++ String.mk shown := by
   induction h generalizing acc with
-  | tail => simp [Comments.finish,remaining src]
+  | tail => simp [Comments.finish,src.extract_rest]
   | @mask start gap piece rest _ _ span begin stop _ tail ih =>
     have after_ : Suffix text span.stop rest := by rw [stop,begin]; exact src.advance.advance
     rw [List.foldl_cons,appendSpan_eq src begin stop,ih after_]

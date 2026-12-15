@@ -45,11 +45,8 @@ theorem splitAtLast_join (plain : sep ∉ label.toList) :
   change Vive.splitAtLast? s sep = _
   unfold Vive.splitAtLast?
   rw [found]
-  have chars : Suffix s (0 + width q.toList + sep.utf8Size) (label.toList ++ []) := by simpa using last
   simp only [bind,Option.bind,pure,shift_pos]
-  change some (s.extract ⟨0⟩ _,s.extract _ ⟨s.utf8ByteSize⟩) = _
-  rw [all_.extract,last.size,chars.extract]
-  rfl
+  exact congrArg some (Prod.ext all_.extract last.extract_rest)
 
 theorem qualified_join (plain : '.' ∉ label.toList) :
     qualified (q ++ "." ++ label) = some (q,label) := splitAtLast_join plain

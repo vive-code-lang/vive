@@ -10,12 +10,6 @@ private theorem add (s : String) (i : Nat) : (⟨i⟩ : String.Pos) + s = ⟨i +
 
 private theorem chars (x y : String) : (x ++ y).data = x.data ++ y.data := rfl
 
-private theorem remainder (h : Suffix s b xs) : s.extract ⟨b⟩ s.endPos = String.mk xs := by
-  have end_ : s.endPos = ⟨b + width xs⟩ := String.Pos.ext h.size
-  rw [end_]
-  apply Suffix.extract (ys := [])
-  simpa
-
 private theorem loop (xs before : List Char) (h : Suffix s b (before ++ xs)) (pat rep : String)
     (pos : 0 < pat.endPos.byteIdx) (ne : pat.toList ≠ []) (acc : String) :
     ∃ out, Replaces pat.toList rep.toList xs out ∧
@@ -26,7 +20,7 @@ private theorem loop (xs before : List Char) (h : Suffix s b (before ++ xs)) (pa
   have cur := h.advance
   rw [String.replace.loop.eq_1]
   by_cases short : b+width before+pat.endPos.byteIdx > s.endPos.byteIdx
-  · rw [dif_pos short,remainder h]
+  · rw [dif_pos short,h.extract_rest]
     refine ⟨xs,Replaces.short ?_,by simp [chars]⟩
     have size := cur.size
     change b+width before+width pat.toList > s.utf8ByteSize at short

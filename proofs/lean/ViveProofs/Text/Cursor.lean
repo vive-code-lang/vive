@@ -150,6 +150,10 @@ theorem Suffix.extract_pad (h : Suffix s i (xs ++ ys)) (past : pad = 0 ∨ ys = 
 theorem Suffix.extract (h : Suffix s i (xs ++ ys)) :
     s.extract ⟨i⟩ ⟨i + width xs⟩ = String.mk xs := h.extract_pad (pad := 0) (.inl rfl)
 
+theorem Suffix.extract_rest (h : Suffix s i xs) : s.extract ⟨i⟩ s.endPos = String.mk xs := by
+  have full : Suffix s i (xs ++ []) := by simpa
+  simpa only [String.endPos,h.size] using full.extract
+
 /-- First byte of a scalar in its UTF-8 encoding. -/
 def lead (c : Char) : UInt8 :=
   (String.utf8EncodeChar c)[0]'(by simp [c.utf8Size_pos])
