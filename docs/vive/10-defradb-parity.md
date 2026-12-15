@@ -348,6 +348,17 @@ The report identifies the files it read by digest. It checks the declared
 build identities, not the executables themselves. It neither runs a database
 nor establishes power-loss durability, replication or release performance.
 
+For the separate [interrupted recovery supplement](../../experiments/defra_recovery_receipts.py),
+run `python3 -m experiments.defra_recovery_receipts "$receipts" "$supplement"`.
+Use the supplement's `receipts` directory as the second argument. Keep the
+two directories separate. The reader requires the same build record and
+the original stock old and new observations. It checks the short write,
+retry offset and remaining length, including a one-byte remainder. It
+distinguishes a kill before truncation from one after truncation, and a
+kill at the end of a replay read from completed recovery. Both additional
+replica directions must match the stock history through reopen. This is
+a comparison of saved observations, not a new process or power-loss test.
+
 ## Feature-equivalence manifest
 
 | Area | Observable contract / fixture family | Required comparison |
