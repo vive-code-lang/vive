@@ -235,9 +235,10 @@ codes t = First=u8.max max=3
     pair = "fn sum(..a.Left, ..tail:a.Right):word => n +% tail.n"
     inputs = "  pub signature Inputs{k}(value{k}:word)"
     worker = "  fn read{k}(..Inputs{k},extra{k}:word):word => value{k} +% extra{k}"
-    pick = "fn pick():word => read2(value2:1,extra2:2)?"
+    relay = "  fn relay{k}<T:integer>(seed:T):word => read{k}(value{k}:word(seed),extra{k}:0)?"
+    pick = "fn pick():word => read2(value2:1,extra2:2)? +% relay1<word>(seed:1)? +% relay2<word>(seed:2)?"
     (project / "pages.vive").write_text(f"module pages\nstatic for k in [1 2]\n{page}\n{helper}\n"
-                                       f"static for k in [1 2]\n{inputs}\n{worker}\n{pick}\n")
+                                       f"static for k in [1 2]\n{inputs}\n{worker}\n{relay}\n{pick}\n")
     (project / "arithmetic.vive").write_text("module arithmetic\ntype Cell = bytes<u16be>\n"
                                              "pub signature Read(src.Cell:bytes)\npub signature Use(..Read) -> n:word\n"
                                              "pub import pages (Page1 as Left, Page2 as Right, Inputs2 as Source2)\n")
@@ -265,10 +266,13 @@ pub fn marker [checked]:a.Use => Cell[0]
         ask(8, "hover", "middle", 10, 27),
         open_file("pages"), ask(9, "references", "middle", 11, pair.index("Right"), context={"includeDeclaration": True}),
         ask(10, "definition", "pages", 6, worker.index("Inputs")),
-        ask(11, "definition", "pages", 7, pick.index("value2")),
-        ask(12, "definition", "pages", 7, pick.index("extra2")),
+        ask(11, "definition", "pages", 8, pick.index("value2")),
+        ask(12, "definition", "pages", 8, pick.index("extra2")),
         ask(13, "definition", "middle", 13, load.index("Source")),
-        message("shutdown", id=14), message("exit"),
+        ask(14, "references", "pages", 8, pick.index("value2"), context={"includeDeclaration": False}),
+        ask(15, "references", "pages", 8, pick.rindex("seed"), context={"includeDeclaration": False}),
+        ask(16, "definition", "pages", 7, relay.index("read")),
+        message("shutdown", id=17), message("exit"),
     ]
     for values in both_modes(stream):
         assert values[2] == {**doc("middle"), "range": {"start": at(2, 14), "end": at(2, 20)}}
@@ -285,6 +289,10 @@ pub fn marker [checked]:a.Use => Cell[0]
         assert values[11] == location("pages", 6, worker, "Inputs{k}")
         assert values[12] == location("pages", 6, worker, "extra{k}")
         assert values[13] == values[10]
+        assert values[14] == [location("pages", 6, worker, "value{k}"), location("pages", 7, relay, "value{k}"),
+                              location("pages", 8, pick, "value2")], values[14]
+        assert [r["range"]["start"] for r in values[15]] == [at(7, relay.rindex("seed")), at(8, pick.rindex("seed"))]
+        assert values[16] == location("pages", 6, worker, "read{k}")
 
     get = "pub fn get(..First, ..Second):word => x +% y"
     frame = "pub frame Pair left:word keep:owner"

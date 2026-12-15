@@ -51,7 +51,7 @@ def Document.pos (d : Document) (line column : Nat) : Position :=
     ⟨line-1,stop.utf16 - (d.map.origin (line-1)).utf16⟩
 
 def Document.start (d : Document) (t : Token) := d.pos t.line t.column
-def Document.stop (d : Document) (t : Token) := d.pos t.line (t.column+t.text.length)
+def Document.stop (d : Document) (t : Token) := t.atEnd d.pos
 def Document.span (d : Document) (ts : Token × Token) : Range := ⟨d.start ts.1,d.stop ts.2⟩
 def Document.atToken (d : Document) (t : Token) : Location := ⟨d.uri,d.span (t,t)⟩
 def Document.row (d : Document) (line : Nat) := d.rows[line-1]?.getD #[]
@@ -61,7 +61,7 @@ def Document.findName (d : Document) (name : String) (line column : Nat) : Optio
     guard (t.column >= column && name.startsWith t.text)
     let at_ : String.Pos := ⟨(d.map.atScalar t.line t.column).byte⟩
     guard (d.map.source.extract at_ (at_ + name) == name)
-    return {t with text := name}
+    return {t with text := name,width := name.length}
 
 /-- Find the consecutive parts of a frame word. The reader joins
     their spellings across whitespace, comments and quoted parts.

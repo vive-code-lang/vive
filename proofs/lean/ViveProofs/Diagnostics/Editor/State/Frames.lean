@@ -28,11 +28,11 @@ theorem retaining_anchors {f : α → Index → Id (ForInStep Index)} {xs : List
 
 @[simp] theorem headers_anchors (idx : Index) : anchors (idx.headers docs names visibleCalls) = anchors idx := rfl
 
-@[simp] theorem slots_entries (idx : Index) : entries (idx.frameSlots p bounds lookup) = entries idx := rfl
+@[simp] theorem slots_entries (idx : Index) : entries (idx.frameSlots p bounds source headerIndex).1 = entries idx := rfl
 
-@[simp] theorem slots_anchors (idx : Index) : anchors (idx.frameSlots p bounds lookup) = anchors idx := rfl
+@[simp] theorem slots_anchors (idx : Index) : anchors (idx.frameSlots p bounds source headerIndex).1 = anchors idx := rfl
 
-@[simp] theorem slots_globals (idx : Index) : (idx.frameSlots p bounds lookup).globals = idx.globals := rfl
+@[simp] theorem slots_globals (idx : Index) : (idx.frameSlots p bounds source headerIndex).1.globals = idx.globals := rfl
 
 theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))} {xs : List α}
     (stay : ∀ a s, (f a s).run.value.1.doc = s.1.doc) :
@@ -53,7 +53,7 @@ theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))
 
 @[simp] theorem headers (idx : Index) : (idx.headers docs names visibleCalls).doc = idx.doc := rfl
 
-@[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds lookup).doc = idx.doc := rfl
+@[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds source headerIndex).1.doc = idx.doc := rfl
 
 @[simp] theorem frames (idx : Index) : (idx.frames procs prefixes).doc = idx.doc := rfl
 

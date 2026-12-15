@@ -10,7 +10,7 @@ open Vive.Editor
 
 def focus (i : Index) (n : String) := (i.globals[n]?).bind (·.location)
 
-@[simp] theorem slots (i : Index) : focus (i.frameSlots p bounds lookup) n = focus i n := by simp [focus]
+@[simp] theorem slots (i : Index) : focus (i.frameSlots p bounds source headerIndex).1 n = focus i n := by simp [focus]
 
 theorem add (i : Index) (sel : k = n → sym.location = focus i n) : focus (i.add k sym) n = focus i n := by
   unfold focus at *
@@ -31,16 +31,16 @@ private theorem found (mem : (p,s) ∈ ordered i ps) : focus i p.sourceName = s.
   obtain ⟨v,_,hit⟩ := mem
   simp [focus,(file_frame _ hit).1]
 
-private theorem step (i : MProd Lean.Lsp.Range Index) : (ForInStep.yield i).value = i := rfl
+private theorem step (i : α) : (ForInStep.yield i).value = i := rfl
 
 /-- Assigning body bounds and indexing frame-local slots leaves the
     location of every global definition intact. -/
 theorem frames (i : Index) : focus (i.frames ps prefixes) n = focus i n := by
   unfold Index.frames
   index_loops
-  change focus (forIn (ordered i ps) _ _ : Id (MProd Lean.Lsp.Range Index)).run.2 n = _
-  apply State.preserves (fun t : MProd Lean.Lsp.Range Index => focus t.2 n = focus i n) rfl
-  rintro ⟨p,s⟩ mem ⟨bounds,prev⟩ same
+  change focus (forIn (ordered i ps) _ _ : Id (MProd Lean.Lsp.Range (MProd Index _))).run.2.1 n = _
+  apply State.preserves (fun t : MProd Lean.Lsp.Range (MProd Index _) => focus t.2.1 n = focus i n) rfl
+  rintro ⟨p,s⟩ mem ⟨bounds,prev,prior⟩ same
   have original := found mem
   change focus prev n = focus i n at same
   simp only [Id.run,step,slots]

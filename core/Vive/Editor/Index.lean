@@ -27,6 +27,8 @@ structure Symbol where
   target : String := name
   /-- Two packages may instantiate the same member at one family header. -/
   worker? : Option String := none
+  /-- Calls to two expansions can spell the same label at a shared header. -/
+  callee? : Option String := none
   kind : SymbolKind
   location : Option Location := none
   range : Range := (location.map (·.range)).getD default
@@ -50,7 +52,11 @@ def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : Str
 
 abbrev Symbols := Std.HashMap String Symbol
 abbrev SymbolLookup := String → Option Symbol
-abbrev SuppliedSites := Std.HashMap (String × Nat × String) (Std.HashMap String Location)
+structure InputSites where
+  places : Std.HashMap String Location
+  caller : Surface.Frame.Substitution.Bindings
+
+abbrev SuppliedSites := Std.HashMap (String × Nat × String) InputSites
 
 structure Binding where
   symbol : Symbol
@@ -137,6 +143,8 @@ structure Index where
   typeNames : Std.HashMap String String := {}
   supplied : Thunk SuppliedSites := .pure {}
   locals : Bindings := {}
+  /-- One authored occurrence can name a different place in each expansion. -/
+  computed : Std.HashMap String (List (Position × Binding)) := {}
   /-- Type declarations hidden by procedures of the same spelling. -/
   hiddenTypes : Symbols := {}
   /-- Built-in type uses and encoding operations selected by the frame. -/
@@ -449,13 +457,14 @@ def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
     Collect candidate words, then disambiguate each use in its own scope. -/
 def Index.references (i : Index) (target : Symbol) (definition : Location) : Array Location := Id.run do
   -- Several generated procedures can share one source range.
-  let same := fun (s : Symbol) => s.target == target.target && s.location == some definition && s.worker? == target.worker?
-  let key := Identifier.short target.name
+  let same := fun (s : Symbol) => s.target == target.target && s.location == some definition &&
+    s.worker? == target.worker? && (s.callee?.isNone || target.callee?.isNone || s.callee? == target.callee?)
+  let key := Identifier.short (if target.kind == .variable then target.target else target.name)
   let mut names := Std.HashSet.ofList [key]
   let mut scopes := [i.doc.fileScope]
   if target.kind == .variable then
     -- Places and their argument labels have the same binding name.
-    let bindings := i.locals.getD target.name []
+    let bindings := i.locals.getD target.target []
     scopes := (bindings.filterMap fun b => if same b.symbol then some b.scope else none).mergeSort
       (fun a b => a.start ≤ b.start)
   else
@@ -480,6 +489,11 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
         if same b.symbol then
           names := names.insert (Identifier.short name)
           break
+  let mut occurrences : Std.HashMap Position Range := {}
+  for (p,b) in i.computed.getD target.target [] do
+    if same b.symbol then
+      names := names.insert (Identifier.short b.symbol.name)
+      occurrences := occurrences.insert p b.scope
   let aliases := names.size > 1
   let mut found := #[]
   -- Visit overlapping bindings in source order without repeating a token.
@@ -494,7 +508,8 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
         unless (if aliases then names.contains word else key == word) do continue
         let p := i.doc.start t
         unless start ≤ p && p < scope.end do continue
-        let some (s,r) := i.resolveToken? t p | continue
+        let hit := if occurrences.isEmpty then none else (occurrences[p]?).map (target,·)
+        let some (s,r) := hit <|> i.resolveToken? t p | continue
         if target.kind == .module && p != r.start then continue
         let loc : Location := ⟨i.doc.uri,r⟩
         if same s && loc != definition then found := found.push loc

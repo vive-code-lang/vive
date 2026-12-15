@@ -121,6 +121,10 @@ Completion offers both inputs even before you use them in the body.
 If `Inputs{k}` supplies `value{k}` to `fn read{k}(..Inputs{k}, extra{k}:word)`,
 follow `value2` in `read2(value2:1, extra2:2)?` to `Inputs{k}` in the
 generated function's header. Follow `extra2` to `extra{k}` there.
+**Find All References** on `value2` includes the full `value{k}` spelling
+in the body and the label in a generated call such as `read{k}(value{k}:x,extra{k}:0)?`.
+If two generated functions both take `seed:word`, searching from `seed:`
+in `relay2(seed:2)?` includes their shared body and only calls to `relay2`.
 When you instantiate a procedure family from another source package, the
 generated call and its named arguments link to the family's header in that package.
 

@@ -52,7 +52,7 @@ theorem start : (Document.parse path text).start t = located.area.start := by
     (by simpa [List.append_assoc] using located.exact_)
 
 theorem stop : (Document.parse path text).stop t = located.area.«end» := by
-  unfold Document.stop
+  simp only [Document.stop, Vive.Surface.Token.atEnd, located.single, Vive.Surface.Token.endColumn, located.extent]
   rw [located.line,located.column]
   have count : located.before.length+1+t.text.length = (located.before ++ t.text.toList).length+1 := by
     rw [List.length_append];change _ = located.before.length+t.text.length+1;omega

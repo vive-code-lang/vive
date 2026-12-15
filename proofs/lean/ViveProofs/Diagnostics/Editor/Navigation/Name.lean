@@ -19,7 +19,8 @@ def raw (d : Document) (t : Token) (key : String) :=
   d.map.source.extract i (i + key)
 
 theorem candidate {d : Document} (h : d.findName key line col = some token) :
-    ∃ t ∈ d.row line, col ≤ t.column ∧ key.startsWith t.text ∧ raw d t key = key ∧ token = {t with text := key} := by
+    ∃ t ∈ d.row line, col ≤ t.column ∧ key.startsWith t.text ∧ raw d t key = key ∧
+      token = {t with text := key,width := key.length} := by
   obtain ⟨t,mem,ok⟩ := Array.exists_of_findSome?_eq_some h
   simp [guard,Option.bind_eq_some] at ok
   exact ⟨t,mem,ok.1.1,ok.1.2,ok.2.1,ok.2.2.symm⟩
@@ -52,7 +53,7 @@ theorem named (positive : 0 < n) (one : SingleLine key.toList)
   rw [old] at eq
   have copy : text.toList = src.rows ++ src.before ++ key.toList ++ tail := by
     rw [actual,eq,←List.append_assoc]
-  exact ⟨⟨⟨src.rows,src.before,tail,copy,src.boundary,src.prefix_,one,not_empty,src.line,src.column⟩⟩,rfl,line,after_⟩
+  exact ⟨⟨⟨src.rows,src.before,tail,copy,src.boundary,src.prefix_,one,not_empty,src.line,src.column,rfl,src.single⟩⟩,rfl,line,after_⟩
 
 
 end Navigation

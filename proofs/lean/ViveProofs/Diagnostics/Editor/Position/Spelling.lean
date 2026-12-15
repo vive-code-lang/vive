@@ -59,6 +59,8 @@ structure Spelling (text : String) (t : Token) where
   nonempty : 0 < t.text.length
   line : t.line = rows.count '\n'+1
   column : t.column = before.length+1
+  extent : t.width = t.text.length
+  single : t.continuation? = none
 
 /-- A maximal lexer token distinguished from a composite spelling. -/
 structure Scanned (text : String) (t : Token) extends Spelling text t where
@@ -74,8 +76,8 @@ def Scanned.make {t : Token} {text : String} (rows before rest : List Char)
     cases e : t.text.toList with
     | nil => exact (Lexeme.not_nil (e ▸ best.valid)).elim
     | cons => simp
-  exact ⟨⟨rows,before,rest,eq,boundary,clean,best.valid.line,nonempty,congrArg (·.line) loc,congrArg (·.column) loc⟩,
-    loc,best⟩
+  exact ⟨⟨rows,before,rest,eq,boundary,clean,best.valid.line,nonempty,congrArg (·.line) loc,congrArg (·.column) loc,
+    congrArg Token.width loc,congrArg Token.continuation? loc⟩,loc,best⟩
 
 theorem Scanned.identity (w : Scanned text t) :
     t = (Grammar.Lexer.advance (.atPosition 1 1) (w.rows ++ w.before)).token t.text := by
