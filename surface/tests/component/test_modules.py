@@ -1140,6 +1140,39 @@ pub fragment Read(place dst)
                     self.assertEqual(result, expected + 1)
                     self.assertNotEqual(edited, review)
 
+    def test_one_default_can_read_columns_that_share_a_caller_name(self):
+        price = 'n:word=word({book}::{item})'
+        plain = 'syntax book,syntax item,' + price
+        slots = 'syntax {book},syntax {item},' + price
+        size = 'syntax {book},syntax item,n:word=sizeof<{book}_{item}>()'
+        for inputs, declaration, params, rows, args, call in [
+            (plain, 'codes Ink_Left = Price=7', 'T=First,syntax S=Second',
+             'T in [Left]\n    static for {S} in [Ink_{First}]', 'S,Price', 'First,Second'),
+            (plain, 'codes Ink_Chosen = Left=7', 'T=First,syntax {S}=Second',
+             '{`T`} in [Left]\n    static for ({S},{`S`}) in [(End,Ink_{T})]', '`S`,`T`', 'Chosen,Pick'),
+            (plain, 'codes Left = Price=7', 'T=First,syntax S=Second',
+             '{T} in [Left]\n    static for (S,{S}) in [(End,Right)]', 'S,Price', 'Pick,Pick'),
+            (plain, 'codes Left = Right=7', '{S}=Second', '({S},{`S`}) in [(Left,Right)]', '{S},`S`', 'Right'),
+            (slots, 'codes Left = End=7', 'T=First,syntax {S}=Second',
+             '{`T`} in [Left]\n    static for ({S},S) in [(End,T)]', 'S,T', '{`T`},{`T`}'),
+            (size, 'type Left_Front = u8[7]', 'T=First,syntax `S`=Second',
+             '({`T`},T) in [(Front,Left)]\n    static for ({`S`},S) in [(End,`Pick`)]', '`S`,`T`', 'End,End'),
+        ]:
+            source = f"""{declaration}
+fragment Give(place dst,{inputs})
+  dst = n
+pub fragment Read(place dst,syntax {params})
+  static for {rows}
+      expand Give(dst,{args})
+"""
+            client = f'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst,{call})\n'
+            reviews = []
+            for value, lib in [(7, source), (8, source.replace('7', '8'))]:
+                run = request('run', path='app.vive', source=client, files={'lib.vive': lib}, entry='run')
+                self.assertEqual(run['observation']['result'], value)
+                reviews.append(request('api', path='lib.vive', source=lib)['fingerprint'])
+            self.assertNotEqual(*reviews)
+
     def test_review_of_independent_defaults_keeps_both_prices_in_each_row(self):
         source = """codes Fees = A=1 B=2 C=3 D=4 East=10 West=11 North=12 South=13
 fragment Count(place out,syntax a,syntax b,syntax c,syntax d,

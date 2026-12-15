@@ -677,6 +677,13 @@ later row can bind the complete name.
 A single default such as `word({book}::{item})` can use a lexical
 catalog with a selected label, or a selected catalog with a lexical
 label. The review includes the prices for those combinations.
+A caller can give two columns the same name or supply a name
+that occurs in a later selector. With `First` supplied for `T`,
+`static for T in [Left]` can make `Ink_{First}` select `Ink_Left`.
+A selector can also retain a supplied name while a later helper
+reads its rebound value. The review follows both columns when a
+default uses the selected catalog and label together. The same
+rule applies to the parts of a type in `sizeof<{a}_{b}>()`.
 The report can include choices that no single call uses together.
 A caller’s column can fill a member or a hole after a literal prefix
 even when an inner statement row binds the same input. For example,

@@ -691,6 +691,9 @@ With `syntax {book}=Left` and `static for book in [Right]`,
 through that operand, inspect the corresponding catalog in `constants`.
 If another syntax parameter can supply the same column name, check
 the width for each possible selection, including caller overrides.
+Follow an override through later selectors too. If `First` names
+an earlier column with value `Left`, check `Ink_Left` for a catalog
+selected by `Ink_{First}`.
 For `expand op(dst,book::{tag})` with a caller-supplied `op`, the
 call’s `constants` list the catalog and member choices together.
 If the enclosing fragment selects `book::{tag}` in a static binding,

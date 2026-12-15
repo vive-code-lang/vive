@@ -4451,6 +4451,9 @@ value must fit. With `static n := b::{tag}` followed by
 `expand op(dst,n)`, the enclosing fragment reads the catalog.
 Check its `constants` for the same choices. A condition or a nested
 loop such as `static for n in [b::{tag}]` can also select a member.
+If a caller supplies `First` for `T`, a row `static for T in [Left]`
+can change a later selector `Ink_{First}` to `Ink_Left`. Check the
+member prices of `Ink_Left` in the helper that uses this catalog.
 A required input in `..` uses its public role. With
 `` syntax `key`=Left `` and `static for {key} in [Right]`, forwarding
 a required `syntax key` selects `Left`. Passing `{key}` selects `Right`.
