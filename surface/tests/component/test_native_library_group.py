@@ -37,6 +37,10 @@ class NativeLibraryGroup(LibraryCaller):
         library = self.build(source, ['main'])
         self.consume(library, HERE / 'saved.c')
 
+    def test_shared_success_and_refusal_field(self):
+        source = HERE.parents[3] / 'core/tests/integration/source_forms/frame_places.vive'
+        self.consume(self.build(source, ['split']), HERE / 'split.c')
+
     def test_local_record_in_grouped_c_headers(self):
         source = HERE.parents[3] / 'core/tests/integration/objects/packets.vive'
         library = self.build(source, ['make', 'sample'])

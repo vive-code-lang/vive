@@ -52,11 +52,12 @@ class Selection:
             files[umbrella.name] = umbrella
             description = dict(status='built-native-library-group',
                 format='Linux shared library with Core-generated per-entry value-root C headers',
-                header=umbrella.name, entries=entries,
-                transport='Use the generated headers; result payloads are meaningful only when result.ok is true')
+                header=umbrella.name, entries=entries)
         else:
             description = dict(status='built-native-library',
                 format='Linux shared library with Core-generated value-root C header',
-                transport='Use the generated header; result payloads are meaningful only when result.ok is true',
                 **entries[0])
+        description['transport'] = (
+            'Read success fields when result.ok is true. '
+            'If the header declares refused, read refusal fields when result.refused is true.')
         return files, description

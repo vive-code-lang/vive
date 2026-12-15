@@ -305,7 +305,7 @@ cc -std=c11 -I"$out/lib" "$out/client.c" -L"$out/lib" -lvive \
 
 The client prints `55` and `210` on separate lines. Read success fields when `ok` is true. A successful `Result` can carry the tagged `Err` alternative.
 
-An entry with refusal results also has a `refused` flag. For example, [`split`](../core/tests/integration/source_forms/frame_places.vive) sets `ok` and returns `out_low = 2` and `out_high = 1` for input 18. For input 0 it sets `refused` and returns `out_low = 7`. If no flag is set, there is no payload to read. See the [Core struct rules](../core/spec/SPEC.md#returning-a-c-struct) for field names and shared slots.
+An entry with refusal results also has a `refused` flag. For example, [`split`](../core/tests/integration/source_forms/frame_places.vive) sets `ok` and returns `out_low = 2` and `out_high = 1` for input 18. For input 0 it sets `refused` and returns `out_low = 7`. If no flag is set, there is no payload to read. Build with `--entry split` and use the [C caller](tests/build/library-group/split.c) to exercise both exits. See the [Core struct rules](../core/spec/SPEC.md#returning-a-c-struct) for field names and shared slots.
 
 A framed entry can call procedures in other files. For example, building [`compute`](../core/tests/integration/tooling/entry.vive) follows two imports to [`increment`](../core/tests/integration/tooling/arithmetic.vive). Keep the imported files in place until the build finishes.
 
