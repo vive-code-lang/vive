@@ -167,13 +167,14 @@ def _private_owners(fragment, src, rows, scopes):
         same = {k for k in lexical if caller.bindings["syntax"].get(k) == provider[k]}
         if parent := scopes.get(site):
             same -= parent.bound | parent.inputs
-        # Even a shared table can resolve its names in a different scope.
+        same.update(k for k, (_, given) in members.items() if site not in given)
+        # A checked selection takes precedence over a relay's fallback.
         for key, uses in fragment.selection_uses.items():
             if site in uses:
                 same.discard(key)
             elif key not in lexical or key not in caller.bindings["syntax"]:
                 same.add(key)
-        private[site] = same | {k for k, (_, given) in members.items() if site not in given}
+        private[site] = same
     mixed = set.union(*private.values()) - set.intersection(*private.values())
     return private, mixed | members.keys() | (fragment.selection_uses.keys() & fragment.bound)
 
@@ -1699,6 +1700,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
     """Keep the separate decisions made at each use of a rebound syntax input."""
     sources = defaultdict(list)
     rebound = {}
+    routed = defaultdict(list)
     workers = defaultdict(set)
     for src in files.values():
         for pos, worker in src.trace("worker"):
@@ -1750,12 +1752,12 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 origin = None if local else origins[caller].get(callee)
                 foreign = bool(origin and origin != origins[provider].get(callee))
                 explicit = foreign and (composed or not selector) and (quote or name != callee)
-                if foreign and not explicit and body in owner and (selector or holes or formal in scope.default_sources):
+                if (origin and not explicit and body in owner and
+                        (selector or holes or formal in scope.default_sources)):
                     for route, env in _expanded_uses(caller, site[1], scope):
-                        if selector:
-                            env = env | {k: v for _, (_, cells) in reversed(rows) for k, v in cells}
-                        _, value = _name_input(provider, at, env)
-                        names[caller].append((body, at, value, True, [(route, env)]))
+                        if foreign or len(route) > 1:
+                            routed[provider, body, at, route[0]].append(
+                                (foreign, caller, route, env, rows if selector else ()))
 
                 if selector and explicit:
                     # Pass foreign selections in the row from the caller that owns the worker.
@@ -1767,6 +1769,17 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 importer = caller if alias and not closure else None
                 needed = target != name or (composed and not same)
                 sources[provider, term.span(), binding].append((src, key, rows, target, importer, needed))
+
+    # Once a relay passes a caller's prefix, its default would resolve in
+    # the relay. Other callers may import the original provider's worker.
+    for (provider, body, at, _), uses in routed.items():
+        if not any(foreign for foreign, *_ in uses):
+            continue
+        for _, caller, route, env, rows in uses:
+            if rows:
+                env = env | {k: v for _, (_, cells) in reversed(rows) for k, v in cells}
+            _, value = _name_input(provider, at, env)
+            names[caller].append((body, at, value, True, [(route, env)]))
 
     for (provider, span, binding), uses in sources.items():
         if binding not in rebound:

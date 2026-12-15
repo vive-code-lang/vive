@@ -2,3 +2,6 @@ codes FeeA = Rate=3
 codes FeeB = Rate=11
 codes FeeXA = Rate=23
 codes FeeXB = Rate=31
+fn amount1():word => 17
+fragment Amount(dst, n, root=amount)
+  dst = {root}{n}()?

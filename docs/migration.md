@@ -626,6 +626,14 @@ migration imports both names for the caller even when only the
 templates read them. Pass a catalog as an argument to select it in
 the caller’s file. Literals and defaults resolve where written.
 
+When two files use the same relay, migration keeps each worker’s
+scope. In [GetAmount](../tests/migration/catalog_rows.vive491), east
+imports `amount1` from [fees](../tests/migration/fees.vive491) and
+west declares its own. Each passes `amount` through the relay as the
+`root` input of `Amount`. Its call to `{root}{n}()` yields 17 in
+east and 29 in west. West also passes `amount` when calling
+`Amount` directly.
+
 A single prefix can select names from different files. In the
 [port example](../tests/migration/catalog_rows.vive491), `Port{lane}::Ready`
 uses the [east caller’s](../tests/migration/east.vive491) `PortA` and the

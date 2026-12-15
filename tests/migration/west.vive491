@@ -7,7 +7,13 @@ type BillingFeeXB = u8
 type BillingTaxB = u16
 types Billing: FeeXB TaxB
 instantiate Charge(westRate, FeeX)
+private fn amount1():word => 29
 pub fn west():word
+  total_fee := 0
+  expand GetAmount(total_fee, 1)
+  guard total_fee == 29
+  expand Amount(total_fee, 1)
+  guard total_fee == 29
   guard westRateA()? == 28, westRateB()? == 45, sizeof<FeeXB>() == 1
   guard localA()? == 11, localB()? == 3
   return westA()? + 100 * westB()?

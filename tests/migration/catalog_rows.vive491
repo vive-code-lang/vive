@@ -29,3 +29,5 @@ asm fragment Prices
     static for lane index in Ports
       static for tag n in Fee{lane}
         movq ${n}, %[value]
+fragment GetAmount(dst, n)
+  expand Amount(dst, n)

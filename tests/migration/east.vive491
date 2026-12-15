@@ -14,6 +14,9 @@ static for lane in [A]
     fn zone_{band}():word => n
 instantiate Charge(eastRate, Fee)
 pub fn east():word
+  total_fee := 0
+  expand GetAmount(total_fee, 1)
+  guard total_fee == 17
   guard eastRateA()? == 11, eastRateB()? == 21, sizeof<TaxA>() == 2, zone_Far()? == 1
   guard checkA()? == 6, checkB()? == 12
   return eastA()? + 100 * eastB()?
