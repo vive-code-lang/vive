@@ -1,70 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.LaneAccess
-import Vive.Core.Native.LaneInputs
-import Vive.Core.Native.LaneSchedule
-import Vive.Core.Native.Scalar
 import Vive.Core.Native.SignedLanes
-import Vive.Core.CByteIO
 
 namespace Vive.Core.Native.LoopLanes
 
 open Loops.Lanes
 
-/-- Casts speculated before validation need safe operands and a saved FP status. -/
-def Grouping.speculativeCasts (g : Grouping) :=
-  g.effects.mayRefuse && !(g.batch matches .checked _ | .guarded)
-
 /-- Keep staged floating predicates wide enough to vectorize with their operands. -/
 def Grouping.predicateBits (g : Grouping) := if g.effects.staged then 32 else 8
-
-/-- The same expressions and captured operands feed preflight, the main
-    group and any separately evaluated final lap. -/
-structure Bindings (p : CheckedProc) extends LaneFrame p where
-  schedule : Grouping
-  inputs : LaneInputs
-  paired : Bool
-  narrow : Option WordRanges
-  exprs : Syntax
-  floating : Syntax
-  fields : Array (Span × Value)
-  choiceBounds : Thunk StoredWord.Bounds
 
 namespace Bindings
 
 def prepare (frame : LaneFrame p) (schedule : Grouping) (paired share : Bool) : Bindings p :=
   let plan := frame.plan
   let casts := schedule.speculativeCasts
-  let narrow := SignedLanes.ranges? plan
   let inputs := LaneInputs.bind frame "lane_env" (share && !casts) (schedule.direct && schedule.tables != .indirect)
-  let facts := plan.castFacts
-  let exprs : Syntax := {
-    zeros := C.countZeros,
-    word := frame.arg,
-    binary := fun op x y => C.binary op s!"(uint64_t)({x})" s!"(uint64_t)({y})" frame.namePrefix,
-    compare := C.compare,
-    choose := fun c x y => s!"{c} ? {x} : {y}",
-    narrow := fun width x => s!"(uint{width}_t)({x})",
-    magnitude? := fun bits x =>
-      let sign := s!"(int64_t)(({x}) >> {bits - 1})"
-      let signed := s!"(int{bits}_t)((int64_t)({x}) - ({sign} << {bits}))"
-      some s!"({signed} < 0 ? -(int64_t){signed} : (int64_t){signed})",
-    read := fun layout view i => if layout == .u8 then s!"(uint64_t){inputs.source view}[{i}]"
-      else readValue layout s!"({inputs.source view} + {i})",
-    fromInt32 := fun p signed x =>
-      scalarExpression id id (.ofInt p ⟨signed,.u32⟩ x),
-    truncWord := fun p k value x =>
-      let arg := if casts then s!"{LaneInputs.validTrunc p k x} ? {x} : 0" else x
-      let signed := if facts.kind p k value == .u64 then "" else "(int64_t)"
-      s!"(uint64_t){signed}{p.cLoad arg}",
-    scalar := fun op => scalarExpression id id op,
-    extent := frame.extent,
-    term := SignedLanes.word plan narrow }
-  let floating := {exprs with
-    word := inputs.word
-    term := fun i =>
-      let x := exprs.term i
-      if LaneInputs.needsMix plan (.term i) then s!"VV_IEEE_MIX(lane_env, {x})" else x}
-  {toLaneFrame := frame, schedule, inputs, paired, narrow, exprs, floating, fields := plan.body.fields,
+  {toLaneFrame := frame, schedule, inputs, paired, fields := plan.body.fields,
+   narrow := SignedLanes.ranges? plan, facts := plan.castFacts,
    choiceBounds := Thunk.mk fun _ => plan.operandBounds frame.slots frame.storedWords}
 
 /-- Keep a bit field at the width of the operation that consumes it.
@@ -105,19 +56,18 @@ private def cell? (b : Bindings p) : Term → Option (Nat × ByteLayout × Strin
     return (8*s.layout.bytes, layout, s.cAddress b.inputs.source b.arg (some "lane"))
   | .gather view layout index => do
     guard ([2,4,8].contains layout.bytes)
-    return (8*layout.bytes, layout, s!"{b.inputs.source view} + {b.exprs.value b.plan index}")
+    return (8*layout.bytes, layout, s!"{b.inputs.source view} + {b.value index}")
   | _ => none
 
 def terms? (b : Bindings p) (used : Array Bool) (writes : Array (Nat × Value)) : Option (Array String) := do
   let plan := b.plan
-  let exprs := b.exprs
   let cap := plan.operandCap b.storedWords
   let bounds := plan.wordBounds.get
   -- Guarded casts stop at the first failing lap, before any of its effects.
   let check := fun valid => if b.schedule.batch matches .guarded then
     s!"        if (!{valid}) " ++ "{ lane_count = lane; break; }"
     else s!"        lane_ok &= {valid};"
-  let (live, folded) := SignedLanes.projections exprs plan cap used writes
+  let (live, folded) := SignedLanes.projections b cap used writes
   let widths := if b.schedule.direct then laneWidths plan b.fields used folded else #[]
   let mut terms := #[]
   for h : i in [:plan.body.terms.size] do
@@ -126,14 +76,14 @@ def terms? (b : Bindings p) (used : Array Bool) (writes : Array (Nat × Value)) 
     match node with
     | .fromInt32 _ signed x =>
       if plan.checkConversion node then
-        let value := exprs.value plan x
+        let value := b.value x
         let offset := if signed then signed32Offset value else value
         terms := terms.push (check s!"({offset} <= UINT32_MAX)")
     | .trunc p k x =>
       unless b.schedule.batch matches .checked _ do
-        terms := terms.push (check (LaneInputs.validTrunc p k (exprs.value plan x)))
+        terms := terms.push (check (LaneInputs.validTrunc p k (b.value x)))
     | .imageRead source count dst x =>
-      let entry ← b.imageEntry? source count (exprs.value plan x)
+      let entry ← b.imageEntry? source count (b.value x)
       terms := terms.push s!"        const {dst.ctype} lv{i} = {entry};"
       continue
     | _ => pure ()
@@ -142,15 +92,20 @@ def terms? (b : Bindings p) (used : Array Bool) (writes : Array (Nat × Value)) 
       terms := terms.appendList (readElement layout src)
       terms := (terms.push s!"          lv{i} = value;").push "        }"
       continue
-    let bits := widths[i]?.getD b.schedule.predicateBits
     let caps := if node matches .select .. then b.choiceBounds.get else bounds
-    let args := if node.changesFPStatus then b.floating else exprs
-    let line ← SignedLanes.bind? b.narrow args plan cap caps i node folded[i]! bits
-    terms := terms.push line
+    let bits := max (widths[i]?.getD b.schedule.predicateBits) (storageBits (StoredWord.decode caps[i]!))
+    let rep := b.representation i
+    let width := match rep with
+      | .signed32 => 32
+      | .unsigned32 => min bits 32
+      | .word => bits
+    let expr ← folded[i]!.orElse fun _ => b.expression? cap caps rep node
+    let stored := if width < bits then s!"(uint{width}_t)({expr})" else expr
+    terms := terms.push s!"        const uint{width}_t lv{i} = {stored};"
   return terms
 
 def save (b : Bindings p) (writes : Array (Nat × Value)) : Array String :=
-  writes.map fun (i,v) => s!"        last{i} = {b.exprs.value b.plan v};"
+  writes.map fun (i,v) => s!"        last{i} = {b.value v};"
 
 def lastLane? (b : Bindings p) (slots : Array (Nat × Value)) : Option (Array String) := do
   if slots.isEmpty then return #[]

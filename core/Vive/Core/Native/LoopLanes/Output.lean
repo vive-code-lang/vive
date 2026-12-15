@@ -79,14 +79,14 @@ def registers (b : Bindings p) (mask : Option (Nat × FlagFold)) : Output := Id.
       continue
     | some (bits, .pack flag) =>
       init := init.push s!"      uint8_t flags[{bits}];"
-      lap := lap.push s!"        flags[lane] = {b.exprs.value b.plan flag};"
+      lap := lap.push s!"        flags[lane] = {b.value flag};"
       finish := finish ++ #[s!"      uint{bits}_t {part};", s!"      VV_PACK_FLAGS({bits}, flags, {part});"]
     | none =>
       let bits := r.partialBits b.plan b.schedule.direct
       let value := r.op.identity.toNat % 2^bits
       let seed := if value == 0 then "0" else s!"UINT64_C({value})"
       init := init.push s!"      uint{bits}_t {part} = {seed};"
-      lap := lap.push s!"        {part} = {combine r.op part (b.exprs.value b.plan r.value)};"
+      lap := lap.push s!"        {part} = {combine r.op part (b.value r.value)};"
     finish := finish.push s!"      {dst} = {combine r.op (b.arg (.reg r.slot)) part};"
   return {init, lap, finish}
 
@@ -133,12 +133,12 @@ def stores (b : Bindings p) (move : Option FieldMove) : Output := Id.run do
     width := width + span.layout.bytes
     if !direct && !bulk then
       copies := copies.push s!"        (memcpy)({address span}, lane_bytes[lane] + {offset}, {span.layout.bytes});"
-    let out := b.exprs.value b.plan v
+    let out := b.value v
     if let some (.descending t) := move then
       -- The streams are disjoint and the layouts match, even for partial words.
       lap := lap.push s!"        (memcpy)({address span}, {address t.source}, {span.layout.bytes});"
     else if span.layout == .u8 then
-      let dst := if direct then s!"{source span.view}[{b.exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
+      let dst := if direct then s!"{source span.view}[{span.indexExpr b.arg (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
       lap := lap.push s!"        {dst} = (uint8_t){out};"
     else
       let dst := if direct then address span else s!"lane_bytes[lane] + {offset}"

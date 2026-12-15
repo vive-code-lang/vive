@@ -81,7 +81,6 @@ def renderGroup? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat
   let validating := !tests.isEmpty
   let casts := schedule.speculativeCasts
   let b := Bindings.prepare frame schedule paired share
-  let exprs := b.exprs
   let source := b.inputs.source
   let bounds := plan.wordBounds.get
   let observed := Output.observations b
@@ -98,7 +97,7 @@ def renderGroup? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat
   lines := lines ++ (← b.lastLane? saved)
   if let some word := stream then
     let span := word.span
-    let ptr := span.cAddress source exprs.word
+    let ptr := span.cAddress source b.arg
     return { lines := lines ++ packedWord word ptr (frame.place span.cursor) count frame.arg ++ regs.finish }
   let used := if saved.isEmpty then plan.termsFor tests else
     plan.body.liveTerms (b.fields.toList.map Prod.snd ++ regular.toList.map Prod.snd)
@@ -108,11 +107,11 @@ def renderGroup? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat
       let checks ← b.terms? (plan.body.liveTerms args (observeFP := false)) #[]
       lines := lines.push "      uint32_t replay = 0;"
       lines := lines ++ iteration plan count schedule move wholeRows ++ checks
-      for t in proof.tests do lines := lines.push s!"        replay |= (uint32_t){exprs.test plan bounds t};"
+      for t in proof.tests do lines := lines.push s!"        replay |= (uint32_t){b.test bounds t};"
       lines := lines ++ #["      }", "      if (replay) break;"]
   let terms ← b.terms? used regular
   let mut payload := terms ++ observed.lap
-  for t in tests do payload := payload.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
+  for t in tests do payload := payload.push s!"        lane_ok &= (uint8_t){b.test bounds t};"
   payload := (payload ++ fields.lap ++ regs.lap ++ b.save regular).push "      }"
   let completeGroups := fitted && schedule.period.isNone && move.isNone && !paired &&
     (schedule.tableTail || castGroups plan frame.admittedByteLoans)

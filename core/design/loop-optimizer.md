@@ -1264,7 +1264,7 @@ counter before updating it. Both C profiles cover this loop. `mark`
 increments an independent counter. If that increment overflows, the
 loop refuses and keeps the bytes it already wrote.
 
-A [signed lane](../Vive/Core/Native/SignedLanes.lean) can keep the low
+A [signed lane](../Vive/Core/Native/LoopLanes/Operands.lean) can keep the low
 32 bits of a sign-extended word. The generated C narrows it on assignment
 and restores the sign on a full-word read. The [width analysis](../Vive/Core/Optimize/Loops/Lanes/Widths.lean)
 uses each term’s unsigned bound to compute its signed range. It traces
