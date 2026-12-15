@@ -660,7 +660,8 @@ abbrev exitForms := Frame.Logical.Layout.Line.transfers
       | 'c' => head "continue"
       | 'g' => head "goto"
       | 'i' | 'e' | 'o' => (head "if" || head "else" || head "on") &&
-          (!commands.get.isEmpty || word.contains 'r' || word.contains 'l' || word.contains 'c' || word.contains 'g')
+          (!commands.get.isEmpty || word.contains 'r' || word.contains 'l' || word.contains 'c' ||
+            word.contains 'g' || word.contains '(')
       | _ => false
     if direct || word.contains 'o' && (word.splitOn "or").tail.any (fun tail =>
         Frame.Logical.Layout.Line.exitWord (kindWord tail.trimLeft)) then true

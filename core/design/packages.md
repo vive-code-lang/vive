@@ -4414,7 +4414,8 @@ but leaves a client of `EmptyValue<Count>` without an implementation.
 For a numeric table, check its offset name, column types and rows.
 A fragment can return from the procedure that expands it. Suppose
 `Gate(n:word)` contains `if n != 0 return n`. Its `exits` list
-includes `{"exit":"ok","operands":1}`. Adding a second operand
+includes `{"exit":"ok","operands":1}`, even when the parenthesized
+predicate spans several lines. Adding a second operand
 changes which result rows can use `Gate`. Changing `n` to `7`
 leaves the count unchanged. An explicit `fail` uses `err`.
 

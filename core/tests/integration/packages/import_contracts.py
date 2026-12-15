@@ -1021,6 +1021,7 @@ pub fragment Copy(v, place dest)
 
     gate = "pub fragment Gate(n:word)\n  if n != 0 return n\n"
     exits = capture(gate)["templates"]
+    assert exits == capture(gate.replace("n != 0", "(n !=\n    0)"))["templates"]
     assert exits == capture(gate.replace("return n", "return 7"))["templates"]
     for replacement in ("return n, 7", "fail"):
         assert exits != capture(gate.replace("return n", replacement))["templates"]

@@ -2855,7 +2855,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       let next := Frame.FamilyBody.next f.body Frame.FamilyBody.content last
       f.body[next]?.any (fun row => Frame.FamilyBody.padding row > Frame.FamilyBody.padding f.body[j]!)
     let opens := symbolic && inherited.caller && nestedAfter clause.get.1
-    let command := symbolic && inherited.caller && transfer raw
+    let command := symbolic && inherited.caller && transfer clause.get.2.toSubstring
     unless groups || typed || command || opens || candidate raw || (!f.statements && Source.Rows.topLevel raw &&
         group.any (fun g => !g.loops.isEmpty)) do continue
     if !f.statements && Source.Rows.topLevel raw && deferredHead raw then
