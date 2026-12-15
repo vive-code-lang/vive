@@ -28,20 +28,8 @@ def align (p q : Checked) (root : String) : Result (Exact p q root) := do
 are preserved. A fault retains its terminal memory, including unwind effects. -/
 theorem Exact.run (cert : Exact p q root)
     (left : p.findProc? root = some a) (right : q.findProc? root = some b) :
-    (∃ r, Provider.Execution p policy oracle (Machine.frame a args) [] m s r n t ∧ Link.outcome r = v) ↔
-    (∃ r, Provider.Execution q policy oracle (Machine.frame b args) [] m s r n t ∧ Link.outcome r = v) := by
-  have source : a.decl.nativeLeaf = none := by simpa only [left, Option.any_some, Option.isNone_iff_eq_none] using cert.local_
-  obtain ⟨_, _, before, after, pair⟩ := cert.forward.lookup root cert.forward.rootMem
-  cases Option.some.inj (left.symm.trans before)
-  cases Option.some.inj (right.symm.trans after)
-  have target := pair.header.2.1.symm.trans source
-  constructor
-  · rintro ⟨r, ran, same⟩
-    obtain ⟨other, match_, eq⟩ := cert.forward.run left right source ran
-    exact ⟨other, match_, eq.symm.trans same⟩
-  · rintro ⟨r, ran, same⟩
-    obtain ⟨other, match_, eq⟩ := cert.backward.run right left target ran
-    exact ⟨other, match_, eq.symm.trans same⟩
+    Link.SameRuns p q a b policy oracle args m s n t v :=
+  (cert.backward.sameRuns cert.forward right left cert.local_).symm
 
 inductive Certificate (p q : Checked) (root : String) (mode : Assumptions := .frame) where
   | exact (aligned : Exact p q root)
