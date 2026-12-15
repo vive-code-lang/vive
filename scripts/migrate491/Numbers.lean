@@ -400,8 +400,7 @@ def pinCall (s : State) (c resolved : Callable) (xs : Array Expr) : Bool := Id.r
     let some ty := g.type.bind s.calls.storageType? | continue
     unless aggregate ty do continue
     if needsReceiver s.shapes ty e then return true
-    if inputs.any (fun peer => peer.name != f.name && peer.type == f.type) &&
-        (typedPeer? s ty e).isSome then return true
+    if inputs.any (fun peer => peer.name != f.name && peer.type == f.type) then return true
   return false
 
 /-- Give the other elements of an inferred array one fully typed peer. -/
