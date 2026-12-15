@@ -31,7 +31,7 @@ binding. `Verified.edge` recovers its public map or set reader.
 The helpers preserve the whole map and memory while using a
 one-based slot handle to borrow the exact resident.
 
-`Verified.cursor` recovers the six directional readers.
+`Verified.cursor` recovers the six shared directional readers.
 `Cursor.Open.start` and `Cursor.Open.seek` begin at an endpoint or
 the first eligible key in the chosen direction. Opening a nonempty
 tree requests two words per level. The grant receipt records success
@@ -104,19 +104,25 @@ same ordered shape, and `Entry.Replace.at_` identifies the sole
 replaced payload. Closing a vacant ticket returns its tree and
 candidate intact. The two membership readers use the same path.
 
-For a mutable iterator over the whole map, `Mutable.Open.worker`
-describes both path allocation decisions and recovery of the map
-on refusal. `Mutable.Reader.worker` accepts either endpoint of the
-remaining rank interval, returning that resident's payload and a
-ticket that holds the original key, vacant slot and advanced paths.
-At exhaustion the call refuses and restores the iterator. The
-remaining count decreases by one on each success. `Mutable.Put.worker`
-places the replacement at the same rank. `Mutable.ready` and
-`Entry.Replace.valid` preserve both live traversal stacks and the
-ordered shape so the next call can use either endpoint again.
-The key and length readers preserve their inputs. Closing releases
-both paths and returns the current map. The state model here
-counts the exact unread interval of a full-map iterator.
+`Verified.visit` and `Verified.setVisit` recover the owning cursors.
+`Mutable.Cursor.Start.worker` and `.Seek.worker` position an owned path
+at the endpoint or key cut. Refusal returns the map. For any number of
+steps, `Mutable.Cursor.history` proves that each successful call lends
+the original payload at `Cursor.rankAt`, retaining its key and slot.
+Each matching close installs the requested value. On exhaustion the
+cursor stays intact. `Mutable.Cursor.Set.history` restores the whole
+set after every visit when its private payloads are zero.
+
+`Mutable.Open` describes both path allocations for the whole tree or
+a bounded interval. Refusal returns the map. `Mutable.history` gives
+the original value for each rank in `Range.Interval.selected`, for
+any sequence of front and back calls with a close after each visit.
+`Mutable.Changes` specifies the requested values at precisely those
+ranks and the original values at all others, with the same keys and
+slots. The tree stays valid and both path allocations persist. The
+stored count includes ranks outside the initial bounds. For a full
+iterator it counts exactly the unread values. Closing the iterator
+releases both paths and returns the current map.
 
 `Into.certify` checks the selected ownership and capacity operations.
 `Vacancy.Init.worker` gives the reserve size, checked node capacity,

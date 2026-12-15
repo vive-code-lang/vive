@@ -181,6 +181,12 @@ shows that the lookup borrows the closest eligible pair or reports
 absence. Both exits leave memory unchanged. The [shared seek proof](../../proofs/lean/ViveProofs/Libraries/BTree/Traversal/Seek/Worker.lean)
 also covers refusal to allocate the traversal path.
 
+[Proofs for repeated visits](../../proofs/lean/obligations/operations.md#ordered-collections)
+cover owning cursors and mutable iterators, including calls after exhaustion.
+A map visit lends the original value. Closing it installs the replacement
+in the same slot with the same key. A set visit restores the whole map
+when the hidden value is zero, as supplied by set insertion.
+
 The Lean growth theorems cover indexed storage operations.
 [Ordered collection tests](../bench/ordered/README.md) exercise tree
 balancing and generated native code by inspecting node occupancy,
