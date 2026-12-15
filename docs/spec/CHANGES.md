@@ -18,6 +18,8 @@ For a map iterator, library coverage now reports its length operation as `map_it
 
 A receiver call such as `x.read()?` keeps the method selected for `x`, even when a local function has the same name as its worker. Qualified interface calls and namespace abbreviations also keep their selected declarations. If an earlier call used the local function, call it directly with the receiver as an argument, as in `current(x)?`. The draft reader records these local targets during migration.
 
+An omitted window endpoint now reads the length of the row selected through a place alias. The row stays selected when a nearer binding has the same name as the store or index. This fixes edits that could land in a different column and refusals that could take the wrong exit.
+
 ## Draft 511 / contract 523 — Namespace siblings and receiver calls
 
 Inside `namespace lane`, a short call to `advance` can name a sibling declared in that namespace. An exact import keeps its selection. A top-level `lane_advance` does not create a sibling. If both a sibling and an unselected file declaration match, use `lane_advance` in the namespace or make the short call outside it. Review bare calls, callbacks and `via` targets in migrated families.
@@ -11494,3 +11496,5 @@ Interface review at `1cc81a13bdf410449d09099bce03e7385a65e960`: Reviewed qualifi
 Interface review at `3f04134dd49dab941af4b40d9ecf5849f8ec8863`: Reviewed lexical call selection, receiver migration, type and width recovery, generated declarations and typed worker claims against both specifications.
 
 Interface review at `202960a26f9372b76df227ea60db432e0b9a0bcb`: Reviewed hidden offset workers in renamed row exports against the existing compatibility and replay fixtures.
+
+Interface review at `c5242146eb68e79c30d0c3c1ff8950c64bd35289`: Reviewed aliased resident preflights, omitted window endpoints and the independent source replay against the scalar and mutable-row fixtures.
