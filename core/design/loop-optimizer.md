@@ -522,15 +522,19 @@ It indexes the control-flow edges first. Two exits of an assignment can
 share a predecessor when the destination, write set and rules are identical.
 The search keeps pending prerequisites on an explicit stack. A distant
 guard can establish a bound across a long chain of assignments without
-nesting a host call for each edge. At each predecessor the solver walks the
-ordered list of reductions, including the unchanged goal when it fits,
-until one succeeds. A failed reduction can update the search state.
+nesting a host call for each edge. A bound already established at a predecessor
+can cross an edge that leaves its variables untouched. When following
+a loop through another indexed access, the solver also tries carrying
+the unchanged bound first. If that fails, it tries the reductions in
+their original order. A failed reduction can update the search state.
+
 A jump just carries the goal. So does a scalar assignment if there are
 no multiplier hints and the goal omits the destination. In both cases
 the [edge proof](../Vive/Core/Optimize/Elision/Alternatives.lean) shows
-that the ordered list has only this one alternative. With a single
-predecessor and a single prerequisite, the search goes directly to that
-prerequisite.
+that the ordered list has only this one alternative. If the first incoming
+edge has a single prerequisite, the solver uses its margin directly.
+Later edges can reduce that margin. The solver checks a tighter bound
+against every incoming edge before recording it.
 
 For a proved access, `vive opt inspect FILE ROOT --at PC` follows the first
 alternative that the recorded facts justify on each incoming edge.

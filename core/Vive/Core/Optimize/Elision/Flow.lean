@@ -62,13 +62,11 @@ private def Row.offer (row : Row) (g : Form) :=
 /-- Reduction changes the first prerequisite by the same constant as the
     original demand. A nonnegative literal or a stronger predecessor row
     can therefore suggest a tighter bound. -/
-private def surplus (rows : Rows) (pc : Nat) : Row → Int
-  | [] => 0
-  | need :: _ =>
-    if need.terms.isEmpty then need.offset else
-    match (rows.getD pc []).find? (·.terms == need.terms) with
-    | some fact => need.offset - fact.offset
-    | none => 0
+private def surplus (row : Row) (need : Form) : Int :=
+  if need.terms.isEmpty then need.offset else
+  match row.find? (·.terms == need.terms) with
+  | some fact => need.offset - fact.offset
+  | none => 0
 
 /-- A tighter offset can change which multipliers apply. Check the
     proposal against each incoming edge before replacing the row. -/
@@ -120,17 +118,14 @@ private inductive Request where
   | need (path : ActiveHeaders) (rows : Rows) (pc : Nat) (goal : Form)
       (attempt : Attempt) (resume : Progress → Request)
 
-private def Attempt.result (m : Attempt) (latest : Nat) (rows? : Option Rows := none) : Request :=
-  .done ⟨rows?,latest,m,none⟩
+private def Attempt.reject (m : Attempt) (latest : Nat) : Request :=
+  .done ⟨none,latest,m,none⟩
 
-private def prerequisites (path : ActiveHeaders) (site : Nat) (resume : Progress → Request)
-    (rows : Rows) (latest : Nat) (room : Option Int) (m : Attempt) : Row → Request
-  | [] => resume ⟨some rows,latest,m,room⟩
-  | g :: rest => .need path rows site g m fun step =>
-    let latest := max latest step.latest
-    match step.rows? with
-    | some more => prerequisites path site resume more latest room step.attempt rest
-    | none => resume {step with latest,room}
+private def prerequisites (path : ActiveHeaders) (site : Nat) (resume : Progress → Request) :
+    Progress → Row → Request
+  | ⟨some rows,latest,m,room⟩, g :: rest => .need path rows site g m fun step =>
+      prerequisites path site resume {step with latest := max latest step.latest, room} rest
+  | step, _ => resume step
 
 private def candidates (path : ActiveHeaders) (site : Nat) (resume : Progress → Request)
     (rows : Rows) (state : Progress) : List Row → Request
@@ -143,53 +138,63 @@ private def candidates (path : ActiveHeaders) (site : Nat) (resume : Progress �
       | none => candidates path site resume backup step rest
       | some more =>
         if step.room == some 0 then resume step else
-          let room := surplus more site needs
+          let room := needs.head?.elim 0 (surplus (more.getD site []))
           resume {step with room := some (min room (step.room.getD room))}
-    prerequisites path site checked rows state.latest state.room state.attempt needs
+    prerequisites path site checked {state with rows? := some rows} needs
 
-private def predecessors (c : Search) (path : ActiveHeaders) (goal : Form) (finish : Progress → Request)
-    (rows : Rows) (state : Progress) : List (Nat × Thunk Edge) → Request
-  | [] => finish {state with rows? := some rows}
-  | (src,e) :: rest =>
-    let next := if rest.isEmpty then finish else fun step =>
-      match step.rows? with
-      | none => finish step
-      | some more => predecessors c path goal finish more step rest
-    candidates path src next rows {state with rows? := none} (choices c.code[src]! e goal (c.hints.getD src []))
+private def predecessors (c : Search) (path : ActiveHeaders) (goal : Form) (finish : Progress → Request) :
+    Progress → List (Nat × Thunk Edge) → Request
+  | ⟨some rows,latest,m,room⟩, (src,e) :: rest => Id.run do
+    let next := if rest.isEmpty then finish else fun step => predecessors c path goal finish step rest
+    let options := choices c.code[src]! e goal (c.hints.getD src [])
+    -- The checker can forward an established inequality across an edge
+    -- that leaves its variables untouched. Avoid a second derivation.
+    let free := (options matches _ :: _ :: _) &&
+      e.get.writes.any (fun writes => decide (goal.Untouched writes))
+    let options := if !free then options
+      else if rows[src]?.any (·.entails goal) then [[goal]]
+      -- On a cycle, try carrying the bound across earlier accesses
+      -- before deriving it from them. The unchanged goal comes last.
+      else if !path.isEmpty && (Access.atInstr c.code[src]!).isSome then
+        [goal] :: options.dropLast
+      else options
+    -- The first edge with one prerequisite can pass its margin directly.
+    if room.isNone then
+      if let [[need]] := options then return .need path rows src need m next
+    return candidates path src next rows ⟨none,latest,m,room⟩ options
+  | step, _ => finish step
 
 private def Attempt.miss (m : Attempt) (pc : Nat) (g : Form) (latest := pc) :=
   let seen := m.seen.alter pc fun old => some ((old.getD {}).insert g.terms g.offset)
-  Attempt.result {m with seen} latest
+  Attempt.reject {m with seen} latest
 
 /-- A miss can be reused only if the entire predecessor search stayed below
     its starting PC, where earlier provisional rows cannot affect it. -/
 private def request (c : Search) (active : ActiveHeaders) (rows : Rows)
     (pc : Nat) (goal : Form) (m : Attempt) : Request := Id.run do
   let known := rows.getD pc []
-  if known.entails goal then return m.result pc (some rows)
-  if pc == c.scope.start && !c.scope.entry.entails goal then return m.result pc
+  if known.entails goal then return .done ⟨some rows,pc,m,some (surplus known goal)⟩
+  if pc == c.scope.start && !c.scope.entry.entails goal then return m.reject pc
   -- A word overflow guard can reduce an access to a demand for
   -- more than UINT64_MAX elements. No native extent can cover it.
-  if (goal.terms matches [(.size _,1)]) && goal.offset ≤ -(UInt64.size : Int) then return m.result pc
-  if c.scope.excludes c.hints goal || c.trials.any (·.refutes pc goal) then return m.result pc
+  if (goal.terms matches [(.size _,1)]) && goal.offset ≤ -(UInt64.size : Int) then return m.reject pc
+  if c.scope.excludes c.hints goal || c.trials.any (·.refutes pc goal) then return m.reject pc
   if (m.roots[pc]?).any goal.subsumes ||
-      ((m.seen[pc]?).bind (·[goal.terms]?)).any (goal.offset ≤ ·) then return m.result pc
+      ((m.seen[pc]?).bind (·[goal.terms]?)).any (goal.offset ≤ ·) then return m.reject pc
   let mut active := active
   let mayCycle := c.firstHeader ≤ pc
   if mayCycle && c.headers.contains pc then
     let header := (pc,goal.terms.map Prod.fst)
-    if active.contains header then return m.result pc
+    if active.contains header then return m.reject pc
     active := header :: active
   let save? := m.key? pc goal
   let m := if pc < m.first then {m with first := pc} else m
   if let some k := save? then
     if (m.saved[k]?).any goal.subsumes then
       return m.miss pc goal
-  let extra : Option Int := if pc == c.scope.start || goal.terms.isEmpty then some 0 else none
   -- Only cycles can use the target row while checking predecessors.
   let found := if mayCycle then rows.insert pc (known.offer goal) else rows
-  let incoming := c.incoming[pc]!
-  let finish := fun (single? : Option (Nat × Form)) (step : Progress) => Id.run do
+  let finish := fun (step : Progress) => Id.run do
     let m := step.attempt
     let latest := max pc step.latest
     let some found := step.rows? | do
@@ -197,18 +202,14 @@ private def request (c : Search) (active : ActiveHeaders) (rows : Rows)
         | some k => if step.latest < pc then m.saved.insert k goal else m.saved
         | none => m.saved
       return Attempt.miss {m with saved} pc goal latest
-    let room := match single? with
-      | some (src,need) => extra.getD (surplus found src [need])
-      | none => step.room.getD 0
+    let room := if pc == c.scope.start || goal.terms.isEmpty then 0 else step.room.getD 0
     let found := if mayCycle then found else found.insert pc (known.offer goal)
-    return m.result latest (some (carry c found pc goal room))
-  let initial : Progress := ⟨none,0,m,extra⟩
-  -- A single prerequisite needs no join or retry. Recover its margin on return.
-  if let [(src,e)] := incoming then
-    match choices c.code[src]! e goal (c.hints.getD src []) with
-    | [[g]] => return .need active found src g m (finish (some (src,g)))
-    | options => return candidates active src (finish none) found initial options
-  return predecessors c active goal (finish none) found initial incoming
+    let more := carry c found pc goal room
+    -- An unchanged offer has no extra margin. A backedge or a tighter
+    -- proposal may have changed this row, so recover its actual offset.
+    let margin := if room == 0 && step.latest < pc then 0 else surplus (more.getD pc []) goal
+    return Request.done ⟨some more,latest,m,some margin⟩
+  return predecessors c active goal finish ⟨some found,0,m,none⟩ c.incoming[pc]!
 
 private partial def resolve (c : Search) (stack : List (Progress → Request)) : Request → Progress
   | .done result => match stack with
