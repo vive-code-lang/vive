@@ -499,6 +499,11 @@ class Draft(Source):
         for name, site, payload in relocate(self, worker_calls(events)):
             if name == "indent":
                 continue
+            # A flat table uses the catalog's scope. Its .rows selector
+            # keeps its spelling even when a template supplies the name.
+            table = name == "table_read"
+            if table:
+                name = "catalog_read"
             if isinstance(site, str):
                 src = sources.get(Path(site))
             else:
@@ -534,7 +539,7 @@ class Draft(Source):
                 single = member or quoted_slot or name in (
                     "names", "alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer",
                     "storage_places", "storage_labels", "instruction_calls")
-                if name in ("syntax_read", "catalog_read", "member_shadows", "columns"):
+                if not table and name in ("syntax_read", "catalog_read", "member_shadows", "columns"):
                     # A substitution may supply the whole read or just its root.
                     # Retain the expansion and both possible sites of its selector.
                     event = ((filename, line), payload) if name == "columns" else payload
@@ -589,6 +594,8 @@ class Draft(Source):
                     if scope := sources.get(src.path_for(caller)):
                         scope.frame_issuers.update((f, src.locate(owner)) for _, (f, owner) in uses)
                     payload = line, [word for word, _ in uses if "." in word]
+                if table:
+                    src._traces.setdefault("table_read", []).append(payload)
                 if name in ("catalog_read", "cast_read"):
                     src._traces.setdefault("syntax_read", []).append(payload)
                 src._traces.setdefault(name, []).append(payload)

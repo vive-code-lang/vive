@@ -298,7 +298,7 @@ def _reads_catalog(src, name):
     return (any(n == name for _, n in src.trace("selector_reads"))
             or any(n == name for _, (_, (n, _)) in src.trace("bare_members"))
             or any(n == name and home.locate(path) == str(src.path)
-                   for home in src.files.values() for _, ((path, _), n) in home.trace("catalog_read")))
+                   for home in src.files.values() for _, ((path, _), n) in home.trace("selected_catalog_read")))
 
 
 def rewrite(src):
@@ -329,6 +329,7 @@ def rewrite(src):
     own = set(exports.get(str(src.path), ())) | src.local_types.keys() | src.local_inputs
     own.update(n for pair in info["protocols"] for n in pair)
     own.update(src.private_types.difference(src.selected_types.values()))
+    own.update(info["privateTables"])
     needed = used_names(src) - own - src.catalog_aliases.keys()
     if src.braced:
         # The caller owns these names. The provider plan selects its
@@ -386,6 +387,11 @@ def rewrite(src):
 
     tags = info["variantTags"]
     ordinals, types = defaultdict(dict), defaultdict(dict)
+    # A local table can share its short name with an imported variant.
+    # The draft allowed the variant's codes even without a type read.
+    for name, origin in info["localTypes"]:
+        if name in tags and _reads_catalog(src, name):
+            ordinals[provider(name, origin)][name] = tags[name][0]
 
     def select(path, target, name):
         if name in src.type_aliases and name != target:

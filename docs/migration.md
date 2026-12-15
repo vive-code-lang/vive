@@ -286,6 +286,14 @@ uses it as a module qualifier, rename the import and update its module
 references before migrating. Keep the view name on each byte write.
 [Example](../tests/migration/byte_writer.vive491)
 
+An imported fragment could index an immutable table visible only to the
+caller. Migration selects the table in the import and passes the name
+or the indexed default through the expansion. In the
+[palette example](../tests/migration/palette.vive491), `Prices` selects
+`Price_{key}` from the caller, and `Total` reads the first row. The
+offset `Ends[1]` still counts cells. The table and the private variant
+`Price_A` get separate names so `Price_A::Full` retains its value.
+
 A draft `columns:` directive supplied types to subsequent tables.
 Migration puts the resolved types on each schema. In the
 [defaults example](../tests/migration/column_defaults.vive491),

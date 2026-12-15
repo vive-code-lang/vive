@@ -1050,6 +1050,10 @@ def code_columns(work, draft, vive):
   A "a"
   B "bc"
 codes Tint = Red=8
+table Price_A u8 offsets Ends u8
+  7 9
+  4
+end
 """)
     src = work / "colors.vive"
     src.write_text("""import palette.vive
@@ -1068,10 +1072,15 @@ fn main():word
   guard Tags::Red_0 == 5 && Tags::Red_1 == 18
   return 100 * Colors::First.rank + 10 * Colors::First.color + Marks::Warm.color
 fn spelling():word => Marks::Warm.text.len + Marks::Warm.text[3]
+table Fee u8
+  4
+end
+fn prices()-> cost:word
+  expand Prices(cost, A)
 """)
     # Draft native rejects this byte cell and emits Colors_rank twice.
     old = draft / "core/.lake/build/bin/surfaceCompiler"
-    entries = {"main": 155, "spelling": 103}
+    entries = {"main": 155, "spelling": 103, "prices": 31}
     for entry, word in entries.items():
         assert run(old, "run", src, "--entry", entry)["value"] == word
     assert main(["--write", str(src)], draft=draft, vive=vive) == 0

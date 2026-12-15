@@ -1140,7 +1140,7 @@ def lexical_catalogs(src):
     return codes
 
 
-_OPEN_INDEX = re.compile(r"(?:\s*\))*\s*\[")
+OPEN_INDEX = re.compile(r"(?:\s*\))*\s*\[")
 
 
 def call_target(src, row, start, stop):
@@ -1170,7 +1170,7 @@ def unobserved(src, row, bindings):
         if pos < stop or _member(row, i):
             continue
         match = _REFERENCE.match(src.text, pos)
-        if match and match[3] == "bits" and not _OPEN_INDEX.match(src.text, match.end()):
+        if match and match[3] == "bits" and not OPEN_INDEX.match(src.text, match.end()):
             match = _count_reference(src.text, pos)
         term = match or NAME.match(src.text, pos)
         if not term:
@@ -1182,7 +1182,7 @@ def unobserved(src, row, bindings):
             name = raw
         field = expand_name(match[3], values)[1] if match else None
         site = (str(src.path), token.line)
-        if _OPEN_INDEX.match(src.text, stop):
+        if OPEN_INDEX.match(src.text, stop):
             worker = name + "_" + field if field else name
             byte = field and src.column_owners.get((worker, True)) == name
             owner = name if byte else src.column_owners.get((worker, False))
@@ -1239,7 +1239,7 @@ def _selectors(src, reads, indexes, places, extra):
         if indexed:
             # Indexed table reads count cells. The draft byte-offset trace
             # omits accesses compiled directly from the selected schema.
-            if opening := _OPEN_INDEX.match(src.text, match.end()):
+            if opening := OPEN_INDEX.match(src.text, match.end()):
                 at = opening.end() - 1
                 src._traces.setdefault("byte_index", []).extend(
                     (at, (r.site, ("read", False, False))) for r in indexed)

@@ -86,7 +86,7 @@ def _actuals(caller, row, qualified):
     return supplied, defaults
 
 
-def _arguments(order, added, inherited, supplied, defaults):
+def _arguments(order, added, inherited, supplied, defaults, needs):
     inherited = inherited - supplied.keys()
     later = added - inherited
     given, hidden = supplied.keys() | later, set(inherited)
@@ -103,7 +103,7 @@ def _arguments(order, added, inherited, supplied, defaults):
             # Keep a varying default implicit across all static iterations.
             hidden.add(key)
         value = " ".join(choices)
-        refers = set(re.findall(r"\w+", value))
+        refers = needs.get(key, set()) | set(re.findall(r"\w+", value))
         # Only the provider can name a private declaration or a saved
         # argument. A caller override binds subsequent defaults.
         if refers & provider or "\n" in value:
@@ -124,13 +124,9 @@ def _arguments(order, added, inherited, supplied, defaults):
     return [values[k] for k in order]
 
 
-def _orders(src, row, first, header, mixed, actuals, fallback):
-    # An expanded default like PairFirst no longer shows the prefix input
-    # it reads. Order owners by their use in the rewritten declaration.
-    stops = [t.start for t in header.values()][1:] + [row[-1].end]
+def _orders(row, first, header, mixed, actuals, fallback, needs):
     order = []
-    for (key, token), stop in zip(header.items(), stops):
-        needed = mixed.intersection(re.findall(r"\w+", src.apply((token.end, stop))))
+    for key, needed in needs.items():
         order.extend(sorted(needed.difference(order)))
         order.append(key)
     order.extend(sorted(mixed - set(order)))
@@ -235,11 +231,17 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed, members):
                 rows[site][0].forwarded_heads[operand.start] = value
             else:
                 supplied[name] = value
-    for order, move in _orders(src, row, first, header, mixed - header.keys(), actuals, fallback):
+    # An expanded default may no longer show the earlier input it reads.
+    # Use the rewritten declaration for both ordering and keeping the gap.
+    added = mixed - header.keys()
+    stops = [t.start for t in header.values()][1:] + [row[-1].end]
+    needs = {key: added.intersection(re.findall(r"\w+", src.apply((token.end, stop))))
+             for (key, token), stop in zip(header.items(), stops)}
+    for order, move in _orders(row, first, header, added, actuals, fallback, needs):
         plans = {}
         for site, (supplied, defaults) in actuals.items():
             inherited = private[site] & mixed
-            plan = _arguments(order, mixed, inherited, supplied, defaults)
+            plan = _arguments(order, mixed, inherited, supplied, defaults, needs)
             # Spell accessible members until private defaults fit in one gap.
             for key in order:
                 if plan is not None:
@@ -249,7 +251,7 @@ def lexical_defaults(src, row, first, inputs, rows, private, mixed, members):
                 if fallback[key].partition("::")[0] in rows[site][0].bindings["syntax"]:
                     inherited.remove(key)
                     supplied = supplied | {key: fallback[key]}
-                    plan = _arguments(order, mixed, inherited, supplied, defaults)
+                    plan = _arguments(order, mixed, inherited, supplied, defaults, needs)
             plans[site] = plan
         if any(a is None for a in plans.values()):
             continue

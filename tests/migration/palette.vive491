@@ -16,3 +16,13 @@ fragment CellNames(first, second)
     static for label value in source
       static number := 10 * i + value
       {label}_{i}=number
+private variant Price_A = Sale | Full
+private variant Fee = Rate | Tax
+fragment Prices(out, key, unit=rows, start=(Price_{key}[0] + Ends[1]))
+  static for source in [Price_{key}]
+    expand Total(out, source, unit, start)
+fragment Total(out, price, unit, start)
+  sum := start
+  for v in price.{unit}[0]
+    sum +%= v
+  out = sum + Price_A::Full + Fee::Tax + Fee[0]

@@ -213,6 +213,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let mut annotations := words
   -- A projected fragment can consume a catalog entirely. Resolve its
   -- possible names in the caller's scope for the observed selectors.
+  annotations := annotations.insertMany (env.tables.keys ++ frame.privateTables.keys)
   for books in env.codes :: files.preparedFrames.values.map (·.scope.codes) do
     annotations := annotations.insertMany (books.direct.keys ++ books.staticTables.keys)
   -- A joined selector may consume an open name without emitting it.
@@ -235,8 +236,8 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   -- As in importFields, local names win, then the last direct import.
   let direct := path :: (files.dependencies.getD path []).reverse
   let paths := Source.importsFor files.dependencies path
-  let collection (owns : Surface.Frame.Codes → Bool) :=
-    let found := fun file => owns (files.preparedFrames.getD file {}).scope.codes
+  let collection (owns : Source.FrameSource → Bool) :=
+    let found := fun file => owns (files.preparedFrames.getD file {})
     direct.find? found <|> (exports.names.find? fun (file,_) => paths.contains file && found file).map Prod.fst
   -- The type issuer need not own the identically spelled code family.
   let symbols := (used.insertMany frame.scope.codes.direct.keys).toList
@@ -251,18 +252,23 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
     return (name,toJson tags.keys)
   let variantTags := symbols.filterMap fun name => do
     let group ← env.codes.group? name
-    let file ← collection (·.direct.contains group.family)
+    let file ← collection (·.scope.codes.direct.contains group.family)
     let scope := (files.preparedFrames.getD file {}).scope
     let site ← (scope.calls.typeOrigins.getD group.family []).head?
     guard ((Source.recordModifiers site.words).2.2.head? == some "variant")
     return (name,toJson (group.members.map Prod.fst,site.words.head? == some "private"))
   let catalog? := fun (target : String) => Id.run do
+    if frame.privateTables.contains target then
+      return some (some path,toJson target)
+    if env.tables.contains target then
+      let owner := collection (·.scope.tables.contains target)
+      return some (owner,toJson target)
     if let some group := env.codes.group? target then
-      let owner := collection (·.direct.contains group.family) <|>
+      let owner := collection (·.scope.codes.direct.contains group.family) <|>
         (exports.names.find? fun (file,members) => file != path && members.contains group.family).map Prod.fst
       return some (owner,toJson group.family)
     if let some (.table table) := env.codes.namedRows? target then
-      let owner := collection (·.staticTables.contains target) <|> table.site.file
+      let owner := collection (·.scope.codes.staticTables.contains target) <|> table.site.file
       return some (some (owner.getD path),toJson table.site.number)
     return none
   -- A type selection and a catalog read can use the same short name.
@@ -329,7 +335,7 @@ def bindings (files : Source.Files) (path : String) (checked : Core.Checked) (so
   let report := Json.mkObj [("protocols",toJson protocols), ("boundMethods",toJson methods), ("callees",toJson callees), ("linkedTypes",toJson linked),
     ("aliasCatalogs",toJson aliasCatalogs), ("sharedCodes",toJson sharedCodes),
     ("numeric",toJson (words.toList.filter fun n => n != "bool" && (Core.TypeExpr.builtinAtom n).any (·.isScalar))),
-    ("privateTypes",toJson privateTypes.keys),
+    ("privateTypes",toJson privateTypes.keys), ("privateTables",toJson frame.privateTables.keys),
     ("declaresLayout",toJson (exports.layouts.values.contains label)),
     ("syntax",Json.mkObj (syntaxNames.map Prod.fst)), ("origins",toJson (origins ++ typeOwners)), ("workers",Json.mkObj workers),
     ("numericSites",toJson numericSites),

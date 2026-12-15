@@ -766,14 +766,15 @@ def _joined_prefixes(owner, rows, requests, stems, arguments):
         src.replace(start, end, spelling)
 
 
+def _template_terms(site, owner, rows):
+    src, row = rows[site]
+    yield from _name_tokens(src, row)
+    if default := next(iter(owner[site].default_sources.values()), None):
+        yield from _name_tokens(*rows[f"{src.path}:{default[1].line}"])
+
+
 def _caller_columns(files, owner, words, rows):
     """Pass a helper the free names that the draft resolved against its caller's loop."""
-    def terms(site):
-        src, row = rows[site]
-        yield from _name_tokens(src, row)
-        if default := next(iter(owner[site].default_sources.values()), None):
-            yield from _name_tokens(*rows[f"{src.path}:{default[1].line}"])
-
     @cache
     def arguments(caller):
         return {line: dict(pairs) for line, pairs in caller.trace("template_actuals")}
@@ -909,7 +910,7 @@ def _caller_columns(files, owner, words, rows):
                             producer.member(name, name, {})
                         if env[key] in shared and piece[1] in env:
                             literal(route[-1], env[piece[1]])
-            for t, term in terms(site):
+            for t, term in _template_terms(site, owner, rows):
                 in_body = t.line == row[0].line
                 direct = in_body and j == 0 and t.column == col
                 if "{" not in term and not direct:
@@ -1069,7 +1070,7 @@ def _caller_columns(files, owner, words, rows):
                     if body == caller_chain[0] and prefix:
                         provider.replace(*prefix, "{" + key + "}")
                     if key != name and not name.startswith("{") and name not in f.bound:
-                        for t, word in terms(body):
+                        for t, word in _template_terms(body, owner, rows):
                             if word == name:
                                 provider.replace(t.start, t.end, key)
                     fallback = "`" + name + "`" if name in f.bound else name
@@ -1340,8 +1341,39 @@ def _selector_input(src, pos, env, target, used, worker=True, call=None):
     return (key, sites, env) if env.get(key, key) == target else (None, (), env)
 
 
-def _catalog_operands(files):
+def _catalog_operands(files, scopes, rows):
     """Distinguish catalog reads from types with the same selected spelling."""
+    tables = {(src, pos, site, name)
+              for src in files.values() for pos, (site, name) in src.trace("table_read")}
+    hidden = {(file, name) for src, _, (file, _), name in tables
+              if (caller := files.get(src.path_for(file))) and name in caller.hidden_catalogs}
+    written = {(src.path, src.tokens[loop["head"]].line, i, key): (src, src.tokens[first].start)
+               for src in files.values() for loop in src.selectors for i, row in enumerate(loop["cells"])
+               for key, (first, _) in zip(loop["fields"], row)}
+
+    def supplied(src, pos, site, name, env):
+        # In a helper the checked table can belong to a forwarded
+        # expression or to the selected row of an enclosing fragment.
+        key, value = _name_input(src, pos, env)
+        if key in env and "[" in value and name in syntax_names(value):
+            use = f"{src.path}:{src.position(pos)[0]}"
+            for (p, line), args in src.invocations.get(site, ()):
+                if use in scopes:
+                    home, _ = rows[use]
+                    bindings = dict(args)
+                    for term, raw in _template_terms(use, scopes, rows):
+                        if (columns.OPEN_INDEX.match(home.text, term.start + len(raw))
+                                and expand_name(raw, bindings)[1] == name):
+                            yield (home, term.start), site
+                use = f"{p}:{line}"
+        for steps in src.type_rows.get((pos, site, name), ()):
+            for (at, col), (i, fields) in steps:
+                if dict(fields).get(value) == name:
+                    file, header, _ = src.authored(site[0], at, col)
+                    if cell := written.get((file, header, i, value)):
+                        yield cell, (site[0], at)
+                    break
+
     reads = defaultdict(set)
     for src in files.values():
         # A collection read already resolved any row binder. Keep that name.
@@ -1353,12 +1385,21 @@ def _catalog_operands(files):
             if (line, col) not in collections:
                 reads[src, src.offset(line, col)].add(name)
         cells = {first for loop in src.selectors for row in loop["cells"] for first, last in row if first != last}
-        for pos, ((path, line), name) in src.trace("catalog_read"):
+        for pos, (site, name) in dict.fromkeys(src.trace("catalog_read")):
+            path, line = site
+            origins = src.origins.get(src.locate(path))
+            env = origins[line - 1][4] if origins else {}
+            if (src, pos, site, name) in tables:
+                if uses := dict.fromkeys(supplied(src, pos, site, name, env)):
+                    for (home, offset), at in uses:
+                        home._traces.setdefault("syntax_read", []).append((offset, (at, name)))
+                        reads[home, offset].add(name)
+                    continue
+            elif (path, name) in hidden:
+                continue  # The variant keeps its members when the table needs an alias.
             if cells:
                 # A row cell can carry a whole code expression. Edit its
                 # catalog in the cell instead of replacing the loop binder.
-                origins = src.origins.get(src.locate(path))
-                env = origins[line - 1][4] if origins else {}
                 _, sites, _ = _selector_input(src, pos, env, name, set(), worker=False)
                 if selected := cells.intersection(sites):
                     for i in selected:
@@ -3020,7 +3061,7 @@ def rewrite(files, sdk=()):
     defaults = {site: f.default_names for site, f in fragments.items()}
     templates_by_site = fragments | scopes
     capture = _captured_name(templates_by_site, rows)
-    catalogs = columns.Catalogs(files, _catalog_operands(files))
+    catalogs = columns.Catalogs(files, _catalog_operands(files, templates_by_site, rows))
     selections = _syntax_reads(files, templates_by_site, defaults | words, rows, families, braces, capture, catalogs)
     for src in files.values():
         for pos, (site, name) in src.trace("member_shadows"):
@@ -3175,7 +3216,7 @@ def rewrite(files, sdk=()):
         if uses := prefixes.get((src, fragment, i)):
             return "{" + capture(src, fragment, src.tokens[i].text, uses) + "}"
 
-    bound_inputs = bind_fields(rows, scopes, catalogs, prefix)
+    bound_inputs = bind_fields(rows, templates_by_site, catalogs, prefix)
     bound_inputs.update(bound_types)
     for src, fragment, i in prefixes:
         t = src.tokens[i]
