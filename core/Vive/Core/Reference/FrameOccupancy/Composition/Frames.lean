@@ -79,8 +79,12 @@ private def incomingLoan (a : Slot) := a.live && sharedLoan a
 
 /-- Follow every alternative through borrowed locals. A temporary with
     its own storage cannot witness a projection from an entry slot. -/
-private def original (records : List Record) (read : Ordinals d) (s : Live) (roots : List Nat) :=
-  let parents := CoveredBy.Search.parentsOf s
+private def original (records : List Record) (read : Ordinals d) (s : Live)
+    (known : Array (List Nat)) (roots : List Nat) :=
+  -- A previously resolved chain can go straight to its unique input.
+  let parents i := match known[i]? with
+    | some [j] => [j]
+    | _ => CoveredBy.Search.parentsOf s i
   let incoming i := (d.args[i]?).any incomingLoan
   if roots.all (fun i => incoming i && (parents i).isEmpty) then roots else
   let next (row : Nat × List Nat) : Except String (List Nat) :=
@@ -94,13 +98,17 @@ private def original (records : List Record) (read : Ordinals d) (s : Live) (roo
 
 @[inline] def observedWith (records : List Record) (d : Proc) (read : Ordinals d)
     (full : Nat → List Nat → Fact) (hasRoot : Bool) (s : Live) : Facts :=
+  let roots := if !hasRoot then #[] else
+    s.foldl (init := Array.emptyWithCapacity s.size) fun known held =>
+      known.push <| if held.present == some true then
+        original records read s known (CoveredBy.Search.parentsOf s known.size)
+      else []
   s.mapIdx fun i held => match held.present with
     | none => if held matches .partitioned .. then .vacant else .possible (layout records (read.val i).ty)
     | some false => .vacant
     -- A loan rooted in a temporary retains its shape without claiming
     -- a projection from an immutable entry argument.
-    | some true => full i
-        (if hasRoot then original records read s (CoveredBy.Search.parentsOf s i) else [])
+    | some true => full i (roots[i]?.getD [])
 
 def observed (records : List Record) (d : Proc) (s : Live)
     (read : Ordinals d := .ofArray d d.slots.toArray rfl) : Facts :=
