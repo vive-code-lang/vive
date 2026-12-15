@@ -42,6 +42,9 @@ private structure Alternative where
   chosen : List Nat := []
   deriving Inhabited
 
+@[inline] private def Alternative.take (a : Alternative) (row : Interval) (score := a.score.plus row.score) : Alternative :=
+  ⟨a.bytes+row.bytes,score,row.offer :: a.chosen⟩
+
 /-- Retain only improving scores in increasing size order. The bounded
     frontier is used only if the ordinary weighted solution exceeds budget. -/
 private def pareto (alternatives : Array Alternative) (budget limit : Nat) : Array Alternative := Id.run do
@@ -67,7 +70,7 @@ private def withinBudget (rows : Array Interval) (budget : Nat) : List Nat := Id
     let mut alternatives := frontiers[i]!
     for previous in frontiers[predecessor rows i row.start]! do
       if previous.bytes + row.bytes ≤ budget then
-        alternatives := alternatives.push ⟨previous.bytes+row.bytes,previous.score.plus row.score,row.offer :: previous.chosen⟩
+        alternatives := alternatives.push (previous.take row)
     frontiers := frontiers.push (pareto alternatives budget 32)
   return frontiers.back!.back!.chosen
 
@@ -118,28 +121,15 @@ def Selector.choose (s : Selector p stored) (goal : Goal)
         (min a pos, max b pos)) (atEntry,atEntry)
       rows := rows.push (⟨i,first,last+1,growth.toNat,score⟩ : Interval)
   rows := rows.qsort fun a b => a.stop < b.stop || (a.stop == b.stop && a.offer < b.offer)
-  let mut best : Array Score := #[{}]
-  let mut takeFrom : Array (Option Nat) := #[]
+  let mut best : Array Alternative := #[{}]
   for h : i in [:rows.size] do
     let row := rows[i]
-    let pred := predecessor rows i row.start
-    let take := best[pred]!.plus row.score
+    let prior := best[predecessor rows i row.start]!
+    let score := prior.score.plus row.score
     let skip := best[i]!
-    let wins := take.better skip
-    best := best.push (if wins then take else skip)
-    takeFrom := takeFrom.push (if wins then some pred else none)
-  let mut ids := []
-  let mut bytes := 0
-  let mut next := rows.size
-  while next > 0 do
-    let i := next - 1
-    if let some pred := takeFrom[i]! then
-      let row := rows[i]!
-      ids := row.offer :: ids
-      bytes := bytes + row.bytes
-      next := pred
-    else next := i
-  if bytes > budget then ids := (withinBudget rows budget).reverse
+    best := best.push (if score.better skip.score then prior.take row score else skip)
+  let winner := best.back!
+  let ids := (if winner.bytes ≤ budget then winner.chosen else withinBudget rows budget).reverse
   let mut chosen := #[]
   let mut entries := {}
   let mut coverage : Std.HashMap Nat Nat := {}

@@ -45,34 +45,31 @@ private def scanOffer (info : Info p) (pc : Nat) (scan : Optimizer.PrefixScan p)
 private def appendPatterns (info : Info p) (sites : Array Nat)
     (offers : Array (Offer p stored)) : Array (Offer p stored) := Id.run do
   let mut offers := offers
-  let empty : Std.HashMap Nat (Offer p stored) := {}
-  let mut loops := empty
-  let mut masked := empty
-  let mut fields := empty
-  let mut packed := empty
-  let mut predicates := empty
+  -- Carry one array through the site scan. Each family keeps its original key and priority.
+  let (loops,masked,fields,packed,predicates) := (0,1,2,3,4)
+  let mut groups := Array.replicate 5 ({} : Std.HashMap Nat (Offer p stored))
   let move : Cost := {scalar := {loads := 1, stores := 1, branches := 1}, entry := {calls := 1}}
   for pc in sites do
     let ins := p.code[pc]!
     if ins matches .step (.byteStore _ (.reg _) _ _) .. then
       if let some row := RepeatedStores.find? p pc then
-        loops := loops.insert pc (offer info pc (.repeatStore row)
+        groups := add groups loops (offer info pc (.repeatStore row)
           {scalar := {stores := 1, branches := 1}, grouped := {stores := 1}, lanes := 8})
       continue
     let .step (.cmp cmp first _) yes no := ins | continue
     if let some ⟨(_,_,_), test⟩ := (p.zeroBranch? pc).attach then
       if let some row := ShiftRuns.find? test then
-        loops := loops.insert pc (offer info pc (.countShifts row)
+        groups := add groups loops (offer info pc (.countShifts row)
           {scalar := {arithmetic := 2, branches := 1}, entry := {arithmetic := 1}})
       else if let some row := ByteMoveRuns.find? test then
-        loops := loops.insert pc (offer info pc (.move row) move)
+        groups := add groups loops (offer info pc (.move row) move)
     let .reg _ := first | continue
     match cmp with
     | .lt =>
       if let some row := PackedPredicate.plan? p pc then
-        packed := packed.insert pc (scanOffer info pc (.packed row))
+        groups := add groups packed (scanOffer info pc (.packed row))
       if let some row := ExchangeRuns.find? p pc then
-        loops := loops.insert pc (offer info pc (.exchange row) move)
+        groups := add groups loops (offer info pc (.exchange row) move)
       if let some row := BoundedCopy.find? p pc then
         offers := offers.push (offer info pc (.copy ⟨pc,row⟩)
           {scalar := {loads := 1, stores := 1, branches := 2}, grouped := {loads := 1, stores := 1}
@@ -83,15 +80,18 @@ private def appendPatterns (info : Info p) (sites : Array Nat)
       let offer : Offer p stored := scanOffer info pc (.equalFields row)
       -- The prefix helper itself uses scalar reads below one word.
       let short := row.loop.latch.bound.limits.any fun n => (stored.upper? pc n).any (· < offer.cost.lanes)
-      if !short || row.order?.isSome then fields := fields.insert pc offer
+      if !short || row.order?.isSome then groups := add groups fields offer
     let some src := ByteScan.Source.read? p pc | continue
     if let some row := BytePredicates.plan? p src then
-      predicates := predicates.insert pc (scanOffer info pc (.predicate row))
+      groups := add groups predicates (scanOffer info pc (.predicate row))
     if let some row := BytePredicateRun.plan? p src then
-      masked := masked.insertIfNew row.latch (scanOffer info row.latch (.masked row))
-  for family in [loops,masked,fields,packed,predicates] do
+      groups := groups.modify masked (·.insertIfNew row.latch (scanOffer info row.latch (.masked row)))
+  for family in groups do
     offers := family.fold (fun rows _ row => rows.push row) offers
   return offers
+where
+  add (groups : Array (Std.HashMap Nat (Offer p stored))) i (row : Offer p stored) :=
+    groups.modify i (·.insert row.entry row)
 
 private def lapOffers (p : CheckedProc) (stored : StoredWord.Plan p) (info : Info p) :
     Array (Offer p stored) := Id.run do
