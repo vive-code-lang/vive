@@ -16,7 +16,7 @@ def enqueue (seen todo : List Formal) (child : Formal) :=
 
 def children (g : Checked) (k : Formal) :=
   (ScalarInputs.specializations g k.1).map (fun row => (row.2,k.2)) ++
-    (g.findProc? k.1).elim [] (fun q => q.code.toList.flatMap (ByteInputs.edges k.2))
+    (g.findProc? k.1).elim [] (fun q => q.code.toList.flatMap (ScalarInputs.edges k.2))
 
 private theorem args (f : Formal → α → α) (as : List (Nat × Nat)) (i) (n : String) (init : α) :
     (as.filterMap (fun (a,j) => if a == i then some (n,j) else none)).foldl (fun s x => f x s) init =
@@ -34,14 +34,14 @@ private def enqueued (seen : List Formal) (i : Nat) (pending : List Formal) : In
   | _ => pending
 
 private theorem call (ins : Instr) (rs) :
-    (ByteInputs.edges i ins).foldl (enqueue seen) rs = enqueued seen i rs ins := by
-  unfold ByteInputs.edges
+    (ScalarInputs.edges i ins).foldl (enqueue seen) rs = enqueued seen i rs ins := by
+  unfold ScalarInputs.edges
   split
   · exact args (fun x t => enqueue seen t x) _ _ _ _
   · rw [enqueued.eq_2] <;> first | rfl | assumption
 
 private theorem worker (code : List Instr) (rs) :
-    (code.flatMap (ByteInputs.edges i)).foldl (enqueue seen) rs = code.foldl (enqueued seen i) rs := by
+    (code.flatMap (ScalarInputs.edges i)).foldl (enqueue seen) rs = code.foldl (enqueued seen i) rs := by
   induction code generalizing rs with
   | nil => rfl
   | cons ins tail ih => rw [List.flatMap_cons,List.foldl_append,call,ih,List.foldl_cons]
@@ -60,11 +60,11 @@ theorem step (g : Checked) (n : Nat) (k : Formal) (todo seen : List Formal) :
 def Alias (g : Checked) (from_ to_ : Formal) :=
   ∃ ts, (ts,to_.1) ∈ ScalarInputs.specializations g from_.1 ∧ from_.2 = to_.2
 
-private theorem outgoing (q : CheckedProc) : j ∈ q.code.toList.flatMap (ByteInputs.edges i) ↔ Sends q i j := by
+private theorem outgoing (q : CheckedProc) : j ∈ q.code.toList.flatMap (ScalarInputs.edges i) ↔ Sends q i j := by
   rw [List.mem_flatMap]
   constructor
   · rintro ⟨op,m,uses⟩
-    unfold ByteInputs.edges at uses
+    unfold ScalarInputs.edges at uses
     split at uses
     · obtain ⟨⟨a,b⟩,in_,eq⟩ := List.mem_filterMap.mp uses
       dsimp only at eq

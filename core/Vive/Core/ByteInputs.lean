@@ -1,10 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Indexed
-import Vive.Core.ByteInputs.Forwarding
+import Vive.Core.WrittenSlots
+import Vive.Core.FormalPlan.Rows
 
 namespace Vive.Core.ByteInputs
+open FormalPlan (Edge Rows Rules Summaries accepted prune index_lookup)
 
-open FormalPlan (Edge Rules Summaries accepted prune index_lookup)
+/-- Private workers may copy a retained byte view or typed slice descriptor.
+    Both copies name the original storage. -/
+abbrev Plan := FormalPlan.Plan
+
+def contains (plan : Plan) (name : String) (i : Nat) : Bool :=
+  (plan.lookup name).any (·.contains i)
 
 def input (s : Slot) :=
   s.live && s.origins.isNone && s.ty.isLoanDescriptor
@@ -15,9 +21,21 @@ def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
     | some (.region .edit) => false
     | _ => true)
 
-def rules (proc : CheckedProc) : Rules :=
-  let inputs := Analysis.Indexed.filterMap proc.decl.args fun i s => if inputAt proc s i then some i else none
-  if inputs.isEmpty then [] else collectInputs inputs proc.code
+/-- A descriptor can be copied while its bytes change. Each call
+    contributes every receiving position, even for repeated actuals. -/
+@[inline] private def scan (rows : Rows) : Instr → Rows
+  | .step (.call name _ args _) .. => FormalPlan.forward name (fun _ => false) rows args
+  | .step op .. =>
+    match Range.writtenSlots true op with
+    | some writes => FormalPlan.clearWritten rows writes
+    | none => #[]
+  | _ => rows
+
+def initial (q : CheckedProc) : Rows :=
+  q.decl.args.toArray.mapIdx fun i s => if inputAt q s i then some [] else none
+
+def rules (q : CheckedProc) : Rules :=
+  if q.decl.args.any input then Analysis.Indexed.entries (q.code.foldl scan (initial q)) id else []
 
 def prepare (p : Checked) : Summaries := p.procs.map fun proc => (proc.decl.name,rules proc)
 
@@ -35,69 +53,73 @@ private theorem lookup_procs (procs : List CheckedProc) (row : CheckedProc → L
   induction procs with
   | nil => rfl
   | cons a rest ih =>
-    by_cases eq : a.decl.name = name
-    · simp [List.lookup,List.find?,eq]
-    · have left : (name == a.decl.name) = false := by simpa using Ne.symm eq
-      have right : (a.decl.name == name) = false := by simpa using eq
-      simp [List.lookup,List.find?,left,right,ih]
+    simp only [List.map_cons,List.lookup_cons,List.find?_cons,BEq.comm (a := name)]
+    cases a.decl.name == name <;> simp [ih]
 
-private theorem step_kept (localOk : localKeeps i line = true)
-    (calls : ∀ d ∈ edges i line, contains plan d.1 d.2 = true) : retains plan i line = true := by
-  cases line with
-  | step op yes no =>
-    cases op <;> first | exact localOk | skip
-    case call name types args windows =>
-      apply List.all_eq_true.mpr
-      intro pair member
-      rcases pair with ⟨a,j⟩
-      by_cases same : a = i
-      · subst a
-        have edge : (name,j) ∈ edges i (.step (.call name types args windows) yes no) :=
-          List.mem_filterMap.mpr ⟨(i,j),member,by simp⟩
-        simpa using calls (name,j) edge
-      · simp [same]
-  | jump _ | ret _ | fault => exact localOk
+open FormalPlan.Rows (Ready)
 
-private theorem collect_kept {plan : Plan} {i : Nat} (lines : List Instr) {acc result : List Edge}
-    (done : collect i lines acc = some result) (valid : ∀ d ∈ result, contains plan d.1 d.2 = true) :
-    (∀ line ∈ lines, retains plan i line = true) ∧ ∀ d ∈ acc, contains plan d.1 d.2 = true := by
-  induction lines generalizing acc with
-  | nil => simp [collect] at done; subst result; exact ⟨by simp,valid⟩
-  | cons line rest ih =>
-    simp only [collect] at done
-    split at done
-    next localOk =>
-      obtain ⟨tail,all⟩ := ih done
-      exact ⟨List.forall_mem_cons.mpr ⟨step_kept localOk (fun d h => all d (List.mem_append_left _ h)),tail⟩,
-        fun d h => all d (List.mem_append_right _ h)⟩
-    next => contradiction
+variable {p : Edge → Prop} {i : Nat}
 
-private theorem rules_kept {proc : CheckedProc} {i : Nat} (selected : i ∈ accepted (contains plan) (rules proc)) :
-    proc.code.all (retains plan i) = true := by
+def Allows (p : Edge → Prop) (i : Nat) : Instr → Prop
+  | .step (.call name _ args _) .. => ∀ j, args[j]? = some i → p (name,j)
+  | .step op .. => Range.preservesSlot i op
+  | _ => True
+
+private theorem scanned (xs : Rows) (ins : Instr) :
+    Ready p (scan xs ins) i ↔ Ready p xs i ∧ Allows p i ins := by
+  unfold scan
+  split
+  · rename_i name ts args ws y n
+    rw [Rows.forwarded]
+    simp [Allows]
+  · rename_i op y n ordinary
+    rw [Allows.eq_2 _ _ _ _ _ ordinary]
+    unfold Range.preservesSlot
+    cases Range.writtenSlots true op with
+    | none => simp [Ready]
+    | some ds => simp [FormalPlan.clearWritten,Rows.drop]
+  · rw [Allows.eq_3] <;> first | assumption | simp
+
+private theorem eligible (q : CheckedProc) :
+    Ready p (initial q) i ↔ ∃ s, q.decl.args[i]? = some s ∧ inputAt q s i := by
+  unfold Ready initial
+  simp only [Array.getElem?_mapIdx,List.getElem?_toArray]
+  cases q.decl.args[i]? <;> simp [and_assoc]
+
+/-- A selected slot is an eligible descriptor and every instruction
+    preserves it when the indicated callee positions are available. -/
+theorem conditions (q : CheckedProc) :
+    (∃ vs, (i,vs) ∈ rules q ∧ ∀ k ∈ vs, p k) ↔ (∃ s, q.decl.args[i]? = some s ∧ inputAt q s i) ∧
+      ∀ ins ∈ q.code.toList, Allows p i ins := by
+  unfold rules
+  split
+  · rw [Rows.listed,←Array.foldl_toList,Rows.process scan (Allows p i) scanned,eligible]
+  · rename_i no
+    have empty : ¬∃ s, q.decl.args[i]? = some s ∧ inputAt q s i := by
+      rintro ⟨s,hit,ok⟩
+      exact no (List.any_eq_true.mpr ⟨s,List.mem_of_getElem? hit,(Bool.and_eq_true_iff.mp ok).1⟩)
+    simp [empty]
+
+abbrev Admitted (plan : Plan) := Allows (fun k => contains plan k.1 k.2)
+
+private theorem accepted_valid (selected : i ∈ FormalPlan.accepted (contains plan) (rules proc)) :
+    (∃ s, proc.decl.args[i]? = some s ∧ inputAt proc s i) ∧
+    ∀ ins ∈ proc.code.toList, Admitted plan i ins := by
   obtain ⟨⟨j,deps⟩,member,eq⟩ := List.mem_map.mp selected
   change j = i at eq; subst j
   obtain ⟨rule,ok⟩ := List.mem_filter.mp member
-  unfold rules at rule
-  dsimp only at rule
-  split at rule
-  · contradiction
-  · obtain ⟨k,_,picked⟩ := List.mem_filterMap.mp rule
-    cases h : collect k proc.code.toList [] with
-    | none => simp [h] at picked
-    | some deps' =>
-      simp [h] at picked
-      obtain ⟨rfl,rfl⟩ := picked
-      have checked := (collect_kept proc.code.toList h (List.all_eq_true.mp ok)).1
-      rw [← Array.all_toList]
-      exact List.all_eq_true.mpr checked
+  let p : Edge → Prop := fun k => contains plan k.1 k.2
+  exact (conditions (p := p) proc).mp ⟨deps,rule,List.all_eq_true.mp ok⟩
 
 theorem validated (p : Checked) : ∀ {name j proc}, contains (build p) name j = true →
-    p.procs.find? (·.decl.name == name) = some proc → proc.code.all (retains (build p) j) = true := by
+    p.procs.find? (·.decl.name == name) = some proc →
+    (∃ s, proc.decl.args[j]? = some s ∧ inputAt proc s j) ∧
+    ∀ ins ∈ proc.code.toList, Admitted (build p) j ins := by
   intro name j proc admitted found
   rcases closed p with empty | fixed
   · simp [contains,empty,List.lookup] at admitted
   · have checked : contains (prune (prepare p) (build p)) name j = true := by rwa [fixed]
-    apply rules_kept
+    apply accepted_valid
     change j ∈ accepted (fun k i => ((build p).lookup k).any (·.contains i)) (rules proc)
     simpa [contains,prune,prepare,List.map_map,Function.comp_def,index_lookup,lookup_procs,found,
       List.contains_iff_mem] using checked
@@ -108,12 +130,11 @@ theorem excludes_word {p : Checked} (found : p.procs.find? (·.decl.name == name
     i ∉ (index (build p)).getD name [] := by
   intro hit
   rw [Std.HashMap.getD_eq_getD_getElem?, FormalPlan.index_lookup] at hit
-  rcases closed p with empty | fixed
-  · simp [empty] at hit
-  rw [← fixed] at hit
-  simp only [prune, prepare, List.map_map, Function.comp_def, lookup_procs, found,
-    Option.map_some, Option.getD_some] at hit
-  simp [accepted, rules, List.mem_filterMap, Prod.exists, List.mk_mem_zipIdx_iff_getElem?,
-    arg, inputAt, input, word, Ty.isLoanDescriptor, Ty.isByteView] at hit
+  have m : contains (build p) name i := by
+    unfold contains
+    cases g : (build p).lookup name <;> simp_all
+  obtain ⟨s,read,ok⟩ := (validated p m found).1
+  cases Option.some.inj (read.symm.trans arg)
+  simp [inputAt,input,word,Ty.isLoanDescriptor,Ty.isByteView] at ok
 
 end Vive.Core.ByteInputs

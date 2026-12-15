@@ -1,15 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed
-import Vive.Analysis.Indexed.Entries
-import Vive.Core.FormalPlan
+import Vive.Core.FormalPlan.Rows
 import Vive.Core.ScalarInputs.Forwarding
 
 namespace Vive.Core.ScalarInputs
 
-abbrev Retained (α : Type) := Array (Option (List (α × Nat)))
-abbrev WordSlots := Retained String
+open FormalPlan (Uses Rows clearWritten)
 
-def initial (proc : CheckedProc) : WordSlots :=
+def initial (proc : CheckedProc) : Rows :=
   let args := proc.decl.args.toArray
   -- A scalar read beside a loan can use the same home. Passing the
   -- read by value avoids a second pointer to that storage.
@@ -18,28 +16,17 @@ def initial (proc : CheckedProc) : WordSlots :=
     args.mapIdx fun i arg =>
       if (arg.ty == .word || loan && arg.ty.isScalar) && allowed i then some [] else none
 
-@[inline] def pass (name : α) (window : Nat → Bool) (slots : Retained α) (pos : Nat × Nat) :=
-  let (a,j) := pos
-  match slots[a]? with
-  | some (some needs) => slots.set! a (if window j then none else some ((name,j) :: needs))
-  | _ => slots
-
 /-- Borrowing a scalar preserves its value, but the worker needs its
     address. Forward the caller's storage without making a local copy. -/
 def addressed? : Instr → Option Nat
   | .step (.borrow _ src ⟨false,[]⟩) .. => some src
   | _ => none
 
-/-- Keep a single fold across instruction footprints when specializing the call rule. -/
-@[noinline] def clearWritten (slots : Retained α) (changed : List Nat) :=
-  changed.foldl (fun rows i => rows.setIfInBounds i none) slots
-
 /-- Native scalar plans use worker names. A generic declaration also needs
     the type tuple that selects the worker at each forwarded position. -/
-@[inline] def retain (d : Proc) (target : String → List Ty → α) (slots : Retained α) : Instr → Retained α
+@[inline] def retain (d : Proc) (target : String → List Ty → α) (slots : Uses α) : Instr → Uses α
   | .step (.call name ts args windows) .. =>
-    let callee := target name ts
-    Analysis.Indexed.foldl args slots fun rows j a => pass callee (fun k => windows.any (·.position == k)) rows (a,j)
+    FormalPlan.forward (target name ts) (fun k => windows.any (·.position == k)) slots args
   | .step (.bank cmd) .. =>
     slots.mapIdx fun i row => if bankKeeps d cmd i then row else none
   | .step op .. =>
@@ -49,7 +36,7 @@ def addressed? : Instr → Option Nat
   | _ => slots
 
 /-- For each input, a local write or the typed positions that must preserve it. -/
-def bodyUses (q : CheckedProc) : Retained ProcInstance :=
+def bodyUses (q : CheckedProc) : Uses ProcInstance :=
   let args := q.decl.args.toArray
   if q.decl.nativeLeaf.isSome then
     Foreign.withRetainedInputs q.decl args fun allowed =>
@@ -58,7 +45,7 @@ def bodyUses (q : CheckedProc) : Retained ProcInstance :=
 
 def retainWords (d : Proc) := retain d fun name _ => name
 
-def wordStep (d : Proc) (slots : WordSlots) (ins : Instr) : WordSlots :=
+def wordStep (d : Proc) (slots : Rows) (ins : Instr) : Rows :=
   let kept := retainWords d slots ins
   (addressed? ins).elim kept fun i => kept.setIfInBounds i none
 

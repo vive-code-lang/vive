@@ -63,10 +63,4 @@ theorem Distinct.names {k : Kind} (h : Distinct g) : Unique (k.table g) := by
   simp only [Unique,Kind.table,List.map_map]
   exact h
 
-theorem contains_append : Contains p (xs ++ ys) ↔ Contains p xs ∧ Contains p ys := by
-  exact ⟨fun m => ⟨fun k a => m k (List.mem_append_left _ a),fun k a => m k (List.mem_append_right _ a)⟩,
-    fun h k a => (List.mem_append.mp a).elim (h.1 k) (h.2 k)⟩
-
-theorem contains_cons : Contains p (k :: xs) ↔ p k ∧ Contains p xs := List.forall_mem_cons
-
 end ViveProofs.Inputs

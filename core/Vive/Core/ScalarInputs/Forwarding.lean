@@ -144,6 +144,11 @@ def specializations (p : Checked) (name : String) (lookup := fun n => p.methods.
 abbrev Forwarding.specializations (ctx : Forwarding p) (name : String) :=
   ScalarInputs.specializations p name ctx.methods.get.read.lookup
 
+def edges (i : Nat) : Instr → List Formal
+  | .step (.call name _ args _) .. => args.zipIdx.filterMap fun (a,j) =>
+      if a == i then some (name,j) else none
+  | _ => []
+
 abbrev Enqueue := List Formal → Formal → List Formal
 
 def forward (i : Nat) (enqueue : Enqueue) (todo : List Formal) : Instr → List Formal

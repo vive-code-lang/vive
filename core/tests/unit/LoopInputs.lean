@@ -106,12 +106,18 @@ private def quotientAndRemainder (divisor : Option UInt64) : Option UInt64 := do
 
 -- The index loaded from a local cell selects a byte in the incoming
 -- view. Both operations retain the view descriptor for the caller.
-#guard (ByteInputs.collect 0 [
-  .step (.borrowCell 2 1 (.lit 0)) 1 5,
-  .step (.scalar 3 (.project 2 ⟨true,[]⟩)) 2 5,
-  .step (.drop 2) 3 5,
-  .step (.byteLoad 4 0 (.reg 3) .u8) 4 5,
-  .ret true, .ret false] []).isSome
+#guard Id.run do
+  let frame : Proc := {(default : Proc) with
+    args := [{name := "data",ty := .bytes,live := true}]
+    locals := [{name := "cell",ty := .array 1 .word,live := true},
+      {name := "item",ty := .ref .word,live := false},word "index" false,word "byte" false]}
+  let worker := CheckedProc.ofCode frame #[
+    .step (.borrowCell 2 1 (.lit 0)) 1 5,
+    .step (.scalar 3 (.project 2 ⟨true,[]⟩)) 2 5,
+    .step (.drop 2) 3 5,
+    .step (.byteLoad 4 0 (.reg 3) .u8) 4 5,
+    .ret true, .ret false]
+  return ByteInputs.rules worker == [(0,[])]
 
 -- A receiver can leave its typed slice unread when the field is absent.
 -- Its forwarder can share a retained descriptor address along that path.

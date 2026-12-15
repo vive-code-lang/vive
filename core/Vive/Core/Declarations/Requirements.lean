@@ -179,7 +179,7 @@ def uncoveredInput (d : Proc) (readOnly : List Nat) :=
   Analysis.withMembers width d.valueInputs fun copied =>
     !Analysis.Indexed.all d.args fun i s => !editableScalar kept copied i s
 
-private abbrev InputBodies := Std.HashMap String (Proc × Thunk (ScalarInputs.Retained ProcInstance))
+private abbrev InputBodies := Std.HashMap String (Proc × Thunk (FormalPlan.Uses ProcInstance))
 
 private def InputUse.require (out : InputUse) (app : ProcInstance) (duty : InputDuty) :=
   {out with forwarded := out.forwarded.alter app fun xs => some (duty :: xs.getD [])}
@@ -461,7 +461,7 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
   let effects := fun (n : String) => (facts.get[n]?.bind (·.get)).map Prod.fst
   let banks := deferredIndex fun _ => BankEffects.index ctx.get.procs
   let growing := deferredIndex fun _ => p.unreachableGrowth
-  let indexedBodies := fun (prove : CheckedProc → Nat → Bool) (read : CheckedProc → ScalarInputs.Retained ProcInstance) =>
+  let indexedBodies := fun (prove : CheckedProc → Nat → Bool) (read : CheckedProc → FormalPlan.Uses ProcInstance) =>
     ctx.get.procs.map fun name q => (q.decl,Thunk.mk fun _ =>
       let uses := read q
       if q.decl.params.isEmpty || q.allReachable.toOption.getD false || growing.get.isEmpty then uses else

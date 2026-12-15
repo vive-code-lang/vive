@@ -260,14 +260,14 @@ def permissions (r : Reader p) (q : CheckedProc) : List OwnerRead :=
     guard (r.preserves q used width i)
     permission? r.loans.get d.name i i
 
-def bodyUses (p : Checked) (q : CheckedProc) (arenas : Arenas) : ScalarInputs.Retained ProcInstance :=
+def bodyUses (p : Checked) (q : CheckedProc) (arenas : Arenas) : FormalPlan.Uses ProcInstance :=
   let d := q.decl
   let grants := loans p d arenas
-  let inputs : ScalarInputs.Retained ProcInstance := d.args.toArray.mapIdx fun i s =>
+  let inputs : FormalPlan.Uses ProcInstance := d.args.toArray.mapIdx fun i s =>
     if exclusive d s || (d.nativeLeaf.isSome && !headerRead d s i)
     then none else some []
   q.code.foldl (fun rows ins => match ins with
     | .step (.call ..) .. => ScalarInputs.retain d ProcInstance.mk rows ins
-    | _ => ScalarInputs.clearWritten rows (writes grants ins)) inputs
+    | _ => FormalPlan.clearWritten rows (writes grants ins)) inputs
 
 end Vive.Core.StorageInputs

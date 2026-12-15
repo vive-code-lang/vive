@@ -10,33 +10,14 @@ open FormalPlan (Rules Edge)
 
 def Functional (rs : Rules) := ∀ i vs ts, (i,vs) ∈ rs → (i,ts) ∈ rs → vs = ts
 
-private theorem descriptors (q : CheckedProc) : Functional (ByteInputs.rules q) := by
-  unfold ByteInputs.rules
-  dsimp only
-  split
-  · simp [Functional]
-  intro i vs ts a b
-  have hit {xs : List Nat} {us : List Edge} (m : (i,us) ∈ xs.filterMap (fun j => (ByteInputs.collect j q.code.toList []).map (j,·))) :
-      ByteInputs.collect i q.code.toList [] = some us := by
-    obtain ⟨j,_,read⟩ := List.mem_filterMap.mp m
-    obtain ⟨rs,run,eq⟩ := Option.map_eq_some.mp read
-    cases eq
-    exact run
-  exact Option.some.inj ((hit a).symm.trans (hit b))
-
-private theorem words (q : CheckedProc) : Functional (ScalarInputs.wordRules q) := by
-  unfold ScalarInputs.wordRules
-  dsimp only
-  split
-  · simp [Functional]
+private theorem uniqueRows (xs : FormalPlan.Rows) : Functional (Vive.Analysis.Indexed.entries xs id) := by
   intro i vs ts a b
   simp only [Vive.Analysis.Indexed.mem_entries,id_eq,exists_eq_right] at a b
   exact Option.some.inj (Option.some.inj (a.symm.trans b))
 
 theorem Kind.functional (k : Kind) : Functional (k.rules q) := by
-  cases k with
-  | word => exact words q
-  | descriptor => exact descriptors q
+  cases k <;> simp only [Kind.rules,ByteInputs.rules,ScalarInputs.wordRules] <;>
+    split <;> first | exact uniqueRows _ | simp [Functional]
 
 theorem Kind.needs (k : Kind) (r : (i,vs) ∈ k.rules q) : Contains p vs ↔ k.accepts q p i := by
   rw [←k.offers]

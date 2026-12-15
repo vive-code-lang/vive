@@ -16,21 +16,12 @@ theorem load_preserves_other {s : Slots} (executed : runOp policy s m (.byteLoad
     (other : i ≠ d) : out.slots[i]? = s[i]? :=
   Range.preservesSlot_sound executed (by simp [Range.preservesSlot,Range.writtenSlots,other])
 
-/-- Every occurrence of the same input as a call actual carries the same
-    requirement. This includes two shared read positions using one descriptor. -/
-theorem forwarded {plan : Plan} {args : List Nat}
-    (kept : retains plan i (.step (.call name types args windows) yes no) = true)
-    (actual : (i,j) ∈ args.zipIdx) : contains plan name j = true := by
-  change args.zipIdx.all (fun (a,k) => a != i || contains plan name k) = true at kept
-  simpa using List.all_eq_true.mp kept (i,j) actual
-
-private theorem admitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all (retains plan i) = true)
-    (atPc : proc.code[pc]? = some instr) : retains plan i instr = true := by
-  obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPc
-  simpa [same] using Array.all_eq_true.mp all pc bound
+private theorem admitted_at {proc : CheckedProc} {pc : Nat} (all : ∀ ins ∈ proc.code.toList, Admitted plan i ins)
+    (atPc : proc.code[pc]? = some instr) : Admitted plan i instr :=
+  all instr (List.mem_of_getElem? (by simpa using atPc))
 
 private theorem ordinary_step {s : Slots} (raw : runOp policy s m op = .ok out)
-    (kept : retains plan i (.step op yes no) = true) : out.slots[i]? = s[i]? := by
+    (kept : Admitted plan i (.step op yes no)) : out.slots[i]? = s[i]? := by
   cases op <;> first
     | exact Range.preservesSlot_sound raw kept
     | contradiction
@@ -63,9 +54,9 @@ theorem history_slot (keep : CheckedProc → Nat → Prop)
 theorem preserves_slot (accepted : contains (build p) proc.decl.name i = true)
     (found : p.procs.find? (·.decl.name == proc.decl.name) = some proc)
     (path : History p policy proc start pc slots) : slots[i]? = start[i]? := by
-  exact history_slot (fun f j => f.code.all (retains (build p) j) = true)
+  exact history_slot (fun f j => ∀ ins ∈ f.code.toList, Admitted (build p) j ins)
     (fun all site raw => ordinary_step raw (admitted_at all site))
-    (fun all site pair callee => validated p (forwarded (admitted_at all site) pair) callee)
-    path i (validated p accepted found)
+    (fun all site pair callee => (validated p (admitted_at all site _ (List.mk_mem_zipIdx_iff_getElem?.mp pair)) callee).2)
+    path i (validated p accepted found).2
 
 end Vive.Core.ByteInputs

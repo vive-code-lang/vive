@@ -103,7 +103,13 @@ Use cross-object callers with and without link-time optimization. Inspect the ge
 
 ## Solver and adoption limits
 
-The [word input rules](../Vive/Core/ScalarInputs/Rules.lean) check proposed by-value formals together. If a primitive has no write summary, its explicit operands lose eligibility. If that primitive can also reach other slots in the frame, every formal loses eligibility. `clobbers_unlisted` proves that this footprint gives the same per-slot answer on either edge.
+The [scalar](../Vive/Core/ScalarInputs/Rules.lean) and
+[descriptor](../Vive/Core/ByteInputs.lean) rules use the same
+[row operations](../Vive/Core/FormalPlan/Rows.lean). To pass a
+forwarded input by value, every matching callee position must also
+qualify. A descriptor can stay intact even when its bytes change.
+
+For scalar inputs, if a primitive has no write summary, its explicit operands lose eligibility. If that primitive can also reach other slots in the frame, every formal loses eligibility. `clobbers_unlisted` proves that this footprint gives the same per-slot answer on either edge.
 
 `FormalPlan.closed` proves that the solver returns an empty plan or a fixed point. `buildPlan_closed` validates the selected scalar facts. Greatestness and completeness require separate arguments. The finite oracle compares a specific dependency fragment against independently computed answers. [Solver](../Vive/Core/FormalPlan.lean) · [Scalar plan](../Vive/Core/ScalarInputs/Plan.lean) · [Oracle and limits](../../docs/research/results/object-model/root/README.md)
 

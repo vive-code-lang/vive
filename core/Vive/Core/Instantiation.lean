@@ -79,7 +79,7 @@ private def readDemands (q : CheckedProc) (arena : Option StorageInputs.Arenas :
       if ty.owns && stored.contains ty then some (site,i) else none
 
 private structure InputUses where
-  calls : Thunk (ScalarInputs.Retained ProcInstance)
+  calls : Thunk (FormalPlan.Uses ProcInstance)
   allowed : Nat → Bool
 
 /-- Calls at many sites can ask for the same abstract permission. -/
