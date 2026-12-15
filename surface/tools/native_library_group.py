@@ -27,8 +27,9 @@ class Selection:
             raise export_groups.ExportGroupError('S_EXPORT_GROUP', 'native group header names must be distinct ignoring case')
         return cls(args.entries, ['vive_' + entry for entry in args.entries], True)
 
-    def prepare(self, source, *, library=None):
-        return export_groups.read_group('native-group', source, self.entries, library, symbols=self.symbols)
+    def prepare(self, source, providers=(), **options):
+        return export_groups.read_group('native-group', source, self.entries, providers,
+                                        symbols=self.symbols, **options)
 
     def emit(self, products, exports):
         """Stage the checked units and their public interfaces in selection order."""

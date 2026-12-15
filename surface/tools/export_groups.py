@@ -10,7 +10,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from surface.tools.authored_source import Graph
+from surface.tools.authored_source import CapturedFiles, Source
 from surface.tools.provider_snapshot import capture
 from surface.tools.native_frontend import Diagnostic, entry_path, request
 from surface.tools.edit import EditError, source_revision, revision_scope
@@ -33,56 +33,57 @@ def validate_entries(entries):
         raise ExportGroupError('S_EXPORT_GROUP','select distinct public entry names')
 
 
-class ExportSource(Graph):
-    """Keep command spellings for source and provider lookup at publication."""
+class ExportSource(CapturedFiles):
+    """Recheck the command spellings and all import edges saved by the compiler."""
 
-    def __init__(self, source, providers=(), *, query=request):
-        self.directory = Path.cwd()
-        self.lookups = [(name, entry_path(name, self.directory)) for name in (source, *providers)]
-        path = self.lookups[0][1]
-        self.providers = tuple(root for _, root in self.lookups[1:])
-        super().__init__(path, path.read_bytes(), providers=self.providers, query=query)
+    def __init__(self, directory, lookups, response):
+        self.directory, self.lookups = directory, lookups
+        self.providers = tuple(path for _, path in lookups[1:])
+        self.module_roots = response['moduleRoots']
+        files = response['files']
+        self.root = Source(files[0]['source'], response['imports'])
+        super().__init__(lookups[0][1], self.root.text.encode('utf-8'), files)
 
     def unchanged(self):
         return all(entry_path(name, self.directory) == path for name, path in self.lookups) and super().unchanged()
 
 
-def read_group(operation, source, entries, library, **options):
+def read_group(operation, source, entries, providers=(), *, query=request, **options):
     validate_entries(entries)
-    roots = library.roots if library else ()
-    graph = source if isinstance(source, Graph) else ExportSource(source, roots)
+    directory = Path.cwd()
+    lookups = [(name, entry_path(name, directory)) for name in (source, *providers)]
+    path = lookups[0][1].resolve(strict=True)
+    reply = query(operation, path=str(path), entries=entries, includeSources=True,
+                  providerFiles=[str(path) for _, path in lookups[1:]], **options)
+    graph = ExportSource(directory, lookups, reply)
     logical = graph.requested_entry
-    response = graph.query(operation, path=str(graph.entry), files=graph.physical_files(), providerFiles=roots,
-                           entries=entries, **options)
-    manifest = dict(schema_version=1,profile=response['profile'],
-                    source=logical.name,revision=source_revision(graph,graph.root),
-                    core_admission=response['core_admission'],entries=response['entries'],**revision_scope(graph.root))
+    manifest = dict(schema_version=1, profile=reply['profile'], source=logical.name,
+                    revision=source_revision(graph, graph.root), **revision_scope(graph.root),
+                    core_admission=reply['core_admission'], entries=reply['entries'])
     plan = dict(logical=logical, graph=graph, manifest=manifest)
-    if library:
-        plan['provider'] = library
-        manifest['provider_revision'] = library.revision
     fresh(plan)
     return plan
 
 
-def prepare(source, entries, *, bundle=False, library=None, output_dir=None, source_maps=True):
+def prepare(source, entries, *, bundle=False, providers=(), output_dir=None):
     if not isinstance(bundle, bool):
         raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
-    plan = read_group('export-group', source, entries, library, bundle=bundle, includeMap=source_maps,
+    plan = read_group('export-group', source, entries, providers, bundle=bundle,
                       outputDir=str(output_dir or Path.cwd()))
     manifest = plan['manifest']
+    if providers:
+        library = capture(*plan['graph'].providers, engine='surface')
+        plan['provider'] = library
+        manifest['provider_revision'] = library.revision
     files, products = {}, []
     for index, product in enumerate(manifest['entries']):
         entry = product['entry']
         core = f'{index}-{entry}.vive'
-        item = dict(entry=entry, core=core)
+        mapping = f'{index}-{entry}.map.json'
         files[core] = product['core']
-        if source_maps:
-            mapping = f'{index}-{entry}.map.json'
-            item['source_map'] = mapping
-            files[mapping] = json.dumps(dict(source=manifest['source'], mappings=product['mappings']), indent=2) + '\n'
-        item.update(core_entry=product['core_entry'], api=product['api'])
-        products.append(item)
+        files[mapping] = json.dumps(dict(source=manifest['source'], mappings=product['mappings']), indent=2) + '\n'
+        products.append(dict(entry=entry, core=core, source_map=mapping,
+                             core_entry=product['core_entry'], api=product['api']))
     if bundle:
         manifest['core_module'] = 'exports.vive'
         files['exports.vive'] = ''.join(
@@ -162,11 +163,9 @@ def main(argv=None):
         # before planning, then rely on exclusive mkdir to close the race.
         if args.output_dir.exists() or args.output_dir.is_symlink():
             raise ExportGroupError('S_OUTPUT_EXISTS','export output directory must not exist')
-        graph = ExportSource(args.source, (args.core_library,) if args.core_library else ())
-        roots = graph.providers
-        provider = capture(*roots, engine='surface') if roots else None
-        plan = prepare(graph, args.entry, bundle=args.bundle, output_dir=args.output_dir,
-                       library=provider)
+        providers = (args.core_library,) if args.core_library else ()
+        plan = prepare(args.source, args.entry, bundle=args.bundle, output_dir=args.output_dir,
+                       providers=providers)
         print(json.dumps(publish(plan, args.output_dir)))
         return 0
     except Diagnostic as error:

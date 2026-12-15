@@ -27,25 +27,24 @@ def prepare(args, stage, selection):
     from surface.tools.core_interface import provider_engine, query_batch
     from surface.tools.provider_stage import stage_provider
     from surface.tools.edit import EditError
-    graph = export_groups.ExportSource(args.source, (args.core_library,) if args.core_library else ())
-    roots = graph.providers
-    if not roots:
-        plan = selection.prepare(graph)
+    if not args.core_library:
+        plan = selection.prepare(args.source)
         return plan, plan, None, None
+    original = export_groups.read_group('api-group', args.source, selection.entries, (args.core_library,))
+    graph = original['graph']
+    roots = graph.providers
     lake = args.lake
     engine = provider_engine(args.core_query, lake)
     with query_batch(engine=engine) as queries:
         provider = stage_provider(roots[0], stage / 'provider', additional=roots[1:],
                                   client=graph, lake=lake, engine=engine, batch=queries)
-    original = export_groups.read_group('api-group', graph, selection.entries, provider.original)
     entry = provider.mapping[str(graph.entry)]
     if provider.library_root is None:
-        staged = selection.prepare(entry, library=provider.staged)
+        staged = selection.prepare(entry, provider.staged.roots)
     else:
         env = dict(os.environ, VIVE_LIBRARY_ROOT=str(provider.library_root))
         with closing(Frontend(env=env)) as reader:
-            relocated = export_groups.ExportSource(entry, provider.staged.roots, query=reader.request)
-            staged = selection.prepare(relocated, library=provider.staged)
+            staged = selection.prepare(entry, provider.staged.roots, query=reader.request)
     if ([(item['entry'], item['api']) for item in original['manifest']['entries']] !=
             [(item['entry'], item['api']) for item in staged['manifest']['entries']]):
         raise ValueError('provider relocation changed a public source contract')

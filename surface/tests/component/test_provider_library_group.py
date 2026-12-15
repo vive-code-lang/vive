@@ -115,7 +115,8 @@ class ProviderLibraryGroup(LibraryCaller):
 
     def test_command_provider_lookup_changes_when_a_local_file_appears(self):
         with patch.object(Path, 'cwd', return_value=self.root):
-            graph = export_groups.ExportSource(self.client / 'utf8.vive', ('std/utf8',))
+            graph = export_groups.read_group('api-group', self.client / 'utf8.vive',
+                                             ['validate'], ('std/utf8',))['graph']
         self.assertTrue(graph.unchanged())
         (self.root / 'std').mkdir()
         shutil.copyfile(self.provider, self.root / 'std/utf8.vive')

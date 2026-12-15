@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from surface.tests.component.test_native_library import LibraryCaller
 from surface.tools import export_groups, native_library
-from surface.tools.native_frontend import Diagnostic
+from surface.tools.native_frontend import Diagnostic, request
 from surface.tools.native_library_group import Selection
 
 HERE = Path(__file__).resolve().parents[1] / 'build/library-group'
@@ -66,6 +66,28 @@ class NativeLibraryGroup(LibraryCaller):
                           'int main(void) { struct vive_entry_result r = vive_entry(5);'
                           'return !(r.ok && r.out_output == 12); }\n')
         self.consume(library, caller)
+
+    def test_import_retargeted_only_during_native_rendering(self):
+        source = self.root / 'entry.vive'
+        source.write_text('pub import "alias.vive" (read)\n')
+        alias = self.root / 'alias.vive'
+        (self.root / 'a.vive').write_text('pub fn read():word => 11\n')
+        (self.root / 'b.vive').write_text('pub fn read():word => 91\n')
+        alias.symlink_to('a.vive')
+
+        def redirected(*args, **kwargs):
+            alias.unlink()
+            alias.symlink_to('b.vive')
+            try:
+                return request(*args, **kwargs)
+            finally:
+                alias.unlink()
+                alias.symlink_to('a.vive')
+
+        selection = Selection.from_args(options(entries=['read']))
+        with self.assertRaises(export_groups.ExportGroupError) as error:
+            selection.prepare(source, query=redirected)
+        self.assertEqual(error.exception.code, 'S_STALE')
 
     def test_name_collisions_and_inaccessible_roots_never_reach_tools(self):
         invalid = [[], ['increase'] * 2, ['increase', '../at'], ['increase', 'missing'],

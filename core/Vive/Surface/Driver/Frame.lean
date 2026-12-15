@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.TypeNames
+import Vive.Surface.Authoring.Graph
 import Vive.Surface.Driver.FrameBindings
 import Vive.Surface.Driver.FrameData
 import Vive.Surface.Driver.FrameTypes
@@ -463,7 +464,11 @@ def handle (op : String) (req : FileRequest) : IO Json := do
         let bundled := (r.getObjValAs? Bool "bundle").toOption.getD false
         pure (.source (← outputDir r) bundled mapped)
     let rows ← IO.ofExcept <| groupEntries i entries output
-    return json [("entries",.arr rows),("profile","frame"),("core_admission","checked")]
+    let group := json [("entries",.arr rows),("profile","frame"),("core_admission","checked")]
+    unless field? r "includeSources" == some (.bool true) do return group
+    let sources := Authoring.CapturedSources.ofFiles i.files i.providers
+    return group.mergeObj (json [("files",sources.filesJson (← ModuleGraph.library)),
+      ("imports",sources.imports),("moduleRoots",toJson i.files.moduleRoots)])
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
   | "api" => IO.ofExcept (api i (← selectedEntry r))
