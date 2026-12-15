@@ -16,6 +16,12 @@ def children (rs : List Record) : Ty → Result (List Ty)
   | .slice e | .view _ e => return [e]
   | _ => return []
 
+theorem stored_eq : Ty.storedTypes (Record.byName rs) roots = reachableFromRoots roots (children rs) := by
+  unfold Ty.storedTypes
+  apply congrArg (reachableFromRoots roots)
+  funext t
+  cases t <;> rfl
+
 def Stored (rs : List Record) (roots : List Ty) := Reach roots (children rs)
 
 /-- Value disposal follows the nominal occurrence. Allocation follows its store. -/
@@ -24,8 +30,8 @@ def Owns (rs : List Record) (roots : List Ty) (r : Record) (a : StorageProvider)
     ∃ t, Stored rs roots t ∧ StorageProvider.site t = some (StorageProvider.key r.name a)
 
 theorem stored_iff (run : Ty.storedTypes (Record.byName rs) roots = .ok ts) : t ∈ ts ↔ Stored rs roots t := by
-  have h : reachableFromRoots roots (children rs) = .ok ts := run
-  exact (reachableFromRoots_exact h).2.1 t
+  rw [stored_eq] at run
+  exact (reachableFromRoots_exact run).2.1 t
 
 open StorageProvider
 
@@ -121,11 +127,10 @@ private theorem smaller (sub : small ⊆ large) (h : required rs large = .ok xs)
   cases e : (rs.filter StorageProvider.has).isEmpty <;>
     simp only [e,Bool.false_eq_true,↓reduceIte] at h ⊢
   · obtain ⟨ts,hit,_⟩ := Result.bind_ok h
-    change reachableFromRoots large (children rs) = .ok ts at hit
+    rw [stored_eq] at hit
     obtain ⟨allowed,covered,close⟩ := admits_iff_finite_solution.mp ⟨ts,hit⟩
     obtain ⟨ys,used⟩ := admits_iff_finite_solution.mpr ⟨allowed,fun t m => covered t (sub m),close⟩
-    change Ty.storedTypes (Record.byName rs) small = .ok ys at used
-    rw [used]
+    rw [stored_eq,used]
     exact ⟨_,rfl⟩
   · exact ⟨[],rfl⟩
 

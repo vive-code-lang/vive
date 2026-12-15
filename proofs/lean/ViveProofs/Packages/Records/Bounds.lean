@@ -69,7 +69,7 @@ theorem stored_types (ok : Valid rs) (seeds : List Ty) :
     ∃ ts, Ty.storedTypes (Record.byName rs) seeds = .ok ts := by
   obtain ⟨rank,limit,r,h⟩ := ok.growth.ranks
   obtain ⟨types,s⟩ := finite_types r h seeds
-  change ∃ ts, reachableFromRoots seeds (Storage.children rs) = .ok ts
+  rw [Storage.stored_eq]
   exact admits_iff_finite_solution.mpr ⟨types,fun _ m => s.initial m,fun _ m => step ok s m⟩
 
 theorem pools (ok : Valid rs) (seeds : List Ty) : ∃ providers, Storage.required rs seeds = .ok providers := by
