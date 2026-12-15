@@ -10,24 +10,21 @@ structure Initialized where
   code : Code
   values : List (Option (Array UInt8))
 
-private def initializers : Nat → Tokens → Option (List (Variable × Option (Array UInt8)) × Tokens)
-  | n+1,.name "vv_bytes" :: .name name :: ts => do
-    guard (Scalar.Lexer.identifier name)
-    let (data,tail) ← Service.Body.Parser.byteInitializer ts
-    let (vars,tail) := Parser.declarations.locals tail
-    let (more,rest) ← initializers n tail
-    return ((⟨"vv_bytes",name,false,false⟩,some data) :: vars.map (·,none) ++ more,rest)
-  | _,ts => some ([],ts)
+private def localDecl (ts : Tokens) : Option ((Variable × Option (Array UInt8)) × Tokens) := do
+  let (v,ts) ← Parser.localBinding ts
+  if let .symbol ";" :: tail := ts then return ((v,none),tail)
+  guard (v.ty == "vv_bytes" && !v.pointer && !v.constant)
+  let (bytes,tail) ← Service.Body.Parser.byteInitializer ts
+  return ((v,some bytes),tail)
 
 def Initialized.parseWith (defs : Support) (text : String) : Option Initialized := do
   let ts ← (Scalar.Lexer.functionSource text).bind Service.Body.Parser.tokens
   guard (ts[2]? == some (.name "bool"))
-  let (w,ls) ← Scalar.Parser.readTokensWith (fun _ ts => initializers ts.length ts)
-    Parser.declarations (Scalar.Parser.labelled (fun _ ts => Parser.packet ts)) ts
-  let values := List.replicate w.locals.length none ++ ls.map Prod.snd
-  let w := {w with locals := w.locals ++ ls.map Prod.fst}
-  guard (allDistinct (w.vars.map Variable.name))
-  return ⟨build defs false w,values⟩
+  let start ← Scalar.Parser.beginning (fun _ ts => some (Scalar.TokenReader.many localDecl ts))
+    {Parser.declarations with locals := fun ts => ([],ts)} ts
+  let (w,locals) ← Scalar.Parser.readBody Variable.name (Scalar.Parser.labelled (fun _ ts => Parser.packet ts))
+    ts {start with locals := start.check.map Prod.fst}
+  return ⟨build defs false w,locals.map Prod.snd⟩
 
 def Initialized.find (u : TranslationUnit) (name : String) :=
   let ctx := support u.declarations

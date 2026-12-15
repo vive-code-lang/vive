@@ -10,15 +10,16 @@ backend proof, even when different macros select them. -/
 namespace Vive.C.Service.Body.Parser
 open Scalar (Tokens)
 
-private def quoted : List String → Option Tokens
-  | [code] => Scalar.Lexer.tokenize code
+private def quoted (rev : List (Tokens × String)) : List String → Option Tokens
+  | [code] => do
+    let tail ← Scalar.Lexer.tokenize code
+    return rev.foldl (fun acc (xs,field) => xs ++ .symbol field :: acc) tail
   | code::raw::args => do
     let xs ← Scalar.Lexer.tokenize code
     let field := "\"" ++ raw ++ "\""
     -- Only the initializer needs to retain the decoded bytes.
-    unless raw.toNat?.any (toString · == raw) do
-      foldLiteral (fun _ _ => ()) () field
-    return xs ++ [.symbol field] ++ (← quoted args)
+    guard (raw.toNat?.any (toString · == raw) || (foldLiteral (fun _ _ => ()) () field).isSome)
+    quoted ((xs,field)::rev) args
   | _ => none
 
 def sourceLines (text : String) : Option (List String) := do
@@ -35,7 +36,7 @@ def fromLines (profile : Profile) (src : Option (List String)) : Option String :
 def original (profile : Profile) (text : String) : Option String :=
   fromLines profile (sourceLines text)
 
-def tokens (raw : String) := quoted (Source.splitFields raw '"')
+def tokens (raw : String) := quoted [] (Source.splitFields raw '"')
 
 def lex (text : String) (profile : Vive.C.Service.Profile := {}) := (original profile text).bind tokens
 

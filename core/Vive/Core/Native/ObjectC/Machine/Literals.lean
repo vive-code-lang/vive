@@ -46,7 +46,7 @@ def Prepared (pool : Pool) (ctx : Scope) (q : CheckedProc) (locals : Array (Opti
   ctx.alignments.align = [] ∧ ctx.alignments.borrowed = [] ∧
   ctx.vars.length = q.decl.args.length + locals.size ∧ ctx.kinds.size = ctx.vars.length ∧
   q.decl.locals.toArray.map (·.byteSource) = locals.map (·.map source) ∧
-  ∀ i ∈ List.range locals.size, ∀ e ∈ locals[i]!, Fits pool e ∧ ctx.kind (q.decl.args.length+i) = .view 1
+  ∀ i ∈ List.range locals.size, ∀ e ∈ locals[i]!, Fits pool e ∧ ctx.kinds[q.decl.args.length+i]? = some (.view 1)
 
 instance [DecidableEq ByteSource] : Decidable (Prepared pool ctx q locals) := by
   unfold Prepared
@@ -94,7 +94,8 @@ theorem Prepared.entry (h : Prepared pool ctx q locals)
     · have eq : v = Value.byteView (logical e.view) := by
         simpa [get_,value,initialView,source,logical,Literal.view,narrow fits.2] using hv.symm
       rw [show q.decl.args.length+(i-q.decl.args.length)=i by omega] at k
-      rw [shapes,k,eq]
+      have view : ctx.kind i = .view 1 := by simp [Scope.kind, List.getElem?_eq_getElem hi, k]
+      rw [shapes,view,eq]
       exact held
 
 structure Image (p : Checked) (root symbol : String) (u : C.TranslationUnit) where

@@ -2309,9 +2309,11 @@ declarations in emitted order. The public adapter has its own proof profile.
 
 A worker can compare a window to a byte literal and then read `data[i]`.
 The [worker proof](../../proofs/lean/ViveProofs/Renderer/Objects/Literals.lean)
-uses the literal bytes recovered from C, including zeros. For a guarded read,
-`renderedWorker` checks the descriptor, index and refusal label. An omitted
-guard needs a proof that the index is in range.
+uses the literal bytes recovered from C, including zeros. Each descriptor
+keeps its declared position even when uninitialized locals occur between
+literals. For a guarded read, `renderedWorker` checks the descriptor,
+index and refusal label. An omitted guard needs a proof that the index
+is in range.
 
 Run `./vive coverage std.ascii_digits ascii_hex_suffix` for a worker that
 looks up digits in a literal and writes them from right to left.

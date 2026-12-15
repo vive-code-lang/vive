@@ -781,6 +781,17 @@ pub fn read_field(edit bytes:mutbytes, i:word) -> old:word
   return rows[0].data.u16be[@change(edit rows,i)?]"
     [("const uint8_t *)","const uint16_t *)"), (".len - 2)",".len - 1)")]
 
+open Vive.C.Objects.Machine in
+run_cmd do
+  let row (decl octal : String) := decl ++ " = { (const uint8_t *)\"\\" ++ octal ++ "\", 1 }; "
+  let read decl := Initialized.parseWith (support []) (
+    "static inline bool f(uint64_t a) { " ++ row "vv_bytes x" "000" ++ "uint64_t y; " ++
+      row decl "377" ++ "goto L0; L0: return true; }")
+  let some w := read "vv_bytes z" | throwError "unrecognized mixed C declarations"
+  unless w.values == [some #[0],none,some #[255]] do throwError "misplaced C initializer"
+  for decl in ["vv_bytes a", "vv_bytes y", "const vv_bytes z", "vv_bytes *restrict z"] do
+    if (read decl).isSome then throwError "accepted initialized declaration {decl}"
+
 private def checkLiteral (input : Checked) (root : String) (changes : List (String → String)) :
     Lean.Elab.Command.CommandElabM Unit := do
   let r : Request := {symbol := "vive_entry"}

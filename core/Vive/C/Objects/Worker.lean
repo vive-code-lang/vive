@@ -27,7 +27,7 @@ private def binding (ts : Tokens) : Option (Variable × Tokens) := do
   let ((id,ptr),ts) ← Scalar.Parser.declarator .restricted ts
   return (⟨ty,id,ptr,readonly⟩,ts)
 
-private def localBinding (ts : Tokens) : Option (Variable × Tokens) := do
+def localBinding (ts : Tokens) : Option (Variable × Tokens) := do
   let (v,ts) ← binding ts
   if let .symbol "[" :: .number n :: .symbol "]" :: rest := ts then
     guard (!v.pointer && n > 0)
