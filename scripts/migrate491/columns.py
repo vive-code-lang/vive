@@ -869,6 +869,27 @@ def _number(src, worker, owner):
     return src.column_renames.get(tuple(provider), {}).get(worker[len(owner) + 1:], "")
 
 
+def _dimension_reads(src):
+    """Draft headers can fold an entire count before reporting its type tokens."""
+    from .builtins import type_args
+
+    slots = {pos for pos, (_, part) in src.trace("type_part") if part in ("[", ",")}
+    typed = {row[0].line for head, _, body in src.declarations(
+        ("type", "record", "struct", "resource", "variant", "host")) for row in (head, *body)}
+    for line, row in src.rows.items():
+        commas = set()
+        count = False
+        for i, token in enumerate(row):
+            if token.text == "<" and i and row[i-1].text == "array" and (args := type_args(row, i)):
+                commas.add(args[0])
+            if token.text == "[" or token.start in commas:
+                count = line in typed or token.start in slots
+            elif token.text in ("]", ">", ">>"):
+                count = False
+            if count and token.text in ("[", ",", "(", "+", "-", "*", "/", "%") and i+1 < len(row):
+                yield row[i+1].start
+
+
 def rewrite(src, sites, renames):
     _schemas(src, sites)
     src.column_renames = renames
@@ -893,6 +914,7 @@ def rewrite(src, sites, renames):
 
     # A fixed dimension reads the owner. An opcode reads the full name, e.g. bytes.len.
     extra = {pos for pos, (_, name) in src.trace("syntax_read") if "." not in name}
+    extra.update(_dimension_reads(src))
     extra.update(src.offset(*at) for at, _ in src.trace("selector_reads"))
     skipped = {line: src.offset(line, col) for line, (_, col) in src.trace("inactive_fn") if col}
     tokens = src.tokens

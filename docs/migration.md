@@ -475,6 +475,11 @@ The second supplies the record fields `Book.len` and `Book.cost` and
 returns 92. Separate syntax inputs let the shared fragment use both
 pairs. The same distinction applies to a selected row in a static loop.
 
+In the [array example](../tests/migration/catalog_widths.vive491),
+`word[Book.len]` becomes `word[Book::*.len]` because the two codes
+set the array length. The index in `xs[Book.len]` still reads the local
+record’s `len` field and selects element 1.
+
 When no checked call uses a template, migration resolves catalog reads
 through its declaring file and default arguments. In the
 [standalone provider](../tests/migration/catalog_provider.vive491),
