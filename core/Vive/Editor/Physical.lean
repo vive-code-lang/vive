@@ -67,10 +67,10 @@ private structure CallLabels where
 
 /-- In `value: value`, the label selects the callee's formal. The
     second name can declare a fresh destination in the caller. -/
-private def Index.labelScope? (i : Index) (bounds : Range) (t : Token) : Option CallLabels := do
+private def Index.labelScope? (i : Index) (bounds : Range) (selected : Token → Option Callee) (t : Token) : Option CallLabels := do
   let site ← if t.text == "(" then i.doc.openCall (i.doc.stop t) else i.doc.bareCall t
   guard (contains bounds (i.doc.start site.callee))
-  let callee ← i.resolveCall? site.callee site.name
+  let callee ← selected site.callee <|> i.resolveCall? site.callee site.name
   let c ← i.calls.find? callee.key
   let labels := Surface.Frame.inputLabels c.frame.logical
   let fields := Analysis.NameIndex.first (fun f => Surface.Frame.inputLabel labels f.name) c.frame.formals
@@ -136,7 +136,7 @@ private def typedPlace (types : Surface.Frame.TypeNames) (name : String)
     Explicit call labels take precedence over both. -/
 private def Index.scopedSlots (idx : Index) (p : Core.Proc) (ts : Array Token)
     (body : Nat) (header : Spellings) : Array Binding := Id.run do
-  let some places := idx.scopedPlaces[p.sourceName]? | return #[]
+  let some places := idx.lowered.get.places[p.sourceName]? | return #[]
   let slots := Thunk.mk fun _ => Std.HashMap.ofList (p.slots.map fun s => (s.name,s.ty))
   let awaits := Std.HashMap.ofList (p.sourceSlots.filter (·.2.startsWith "await "))
   let calls := {idx.calls with parameters := p.params}
@@ -265,7 +265,8 @@ private def Index.authored (i : Index) (d : Document) (s : Symbol) (word : Token
 
 /-- Resolve against the worker, but keep the spelling and range of
     each occurrence in the source that generated it. -/
-private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token) (finish : Position) : Index := Id.run do
+private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token)
+    (selected : Token → Option Callee) (finish : Position) : Index := Id.run do
   let mut idx := i
   for t in terms do
     let p := d.start t
@@ -273,9 +274,10 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
     let (name,start) := i.doc.nameAt t
     let span := ⟨start,d.stop t⟩
     let declared := (i.locals.getD name []).find? (fun b => b.symbol.range == span && b.symbol.kind == .variable)
-    let some sym := declared.map (·.symbol) <|> (i.resolveToken? t p).map Prod.fst | continue
+    let checked := selected t
+    let some sym := checked.map (·.symbol) <|> declared.map (·.symbol) <|> (i.resolveToken? t p).map Prod.fst | continue
     let some word := d.wordIn? (d.span (t,t)) | continue
-    idx := idx.authored d sym word span (if sym.kind == .enumMember then "" else name)
+    idx := idx.authored d sym word span (if checked.isSome || sym.kind == .enumMember then "" else name)
   return idx
 
 private structure FrameSource where
@@ -295,18 +297,18 @@ private def Document.frameSource (doc : Document) (bounds : Range)
 
 /-- Token widths keep the authored coordinates when a worker substitutes
     names. Reuse the ordinary slot, call and grant readers on those names. -/
-private def FrameSource.expand (src : FrameSource) (d : Document)
-    (inputs : Option InputSites) (codes : Bool) : Document × Array Token := Id.run do
-  let some info := inputs | return (d,#[])
-  if info.caller.isEmpty then return (d,#[])
-  let mut rows := d.rows
+private def FrameSource.expand (src : FrameSource) (i : Index) (env : Option Surface.Frame.Substitution.Bindings)
+    (selected : Token → Option Callee) : Option Document × Array Token := Id.run do
+  let d := i.doc
+  let some env := env | return (none,#[])
+  let codes := !i.codes.names.isEmpty
+  let mut rows : Option (Array (Array Token)) := none
   let mut changed := #[]
   let selectors := if codes then src.selectors.get else #[]
   let mut offset := 0
   for terms in src.rows.get do
-    let mut row := terms
+    let mut row : Option (Array Token) := none
     let mut path := false
-    let count := changed.size
     for j in [:terms.size] do
       let t := terms[j]!
       if t.line == src.start.line && t.column < src.start.column then continue
@@ -314,29 +316,40 @@ private def FrameSource.expand (src : FrameSource) (d : Document)
       if t.text == "." then continue
       let k := offset+j
       let member := (j > 0 && terms[j-1]!.text == ".") || (codes && k > 0 && selectors[k-1]!.text == "::")
-      let label := terms[j+1]?.any (·.text == ":") && info.caller.contains t.text &&
-        !Surface.Frame.localLabel terms j (Surface.Frame.Substitution.keyword info.caller none terms)
-      let u := expandPlace info.caller t (member || label)
+      let bound := env.contains t.text
+      let label := terms[j+1]?.any (·.text == ":") && bound &&
+        !Surface.Frame.localLabel terms j (Surface.Frame.Substitution.keyword env none terms)
+      let u := expandPlace env t (member || label)
       path := t.text != u.text || (member && path)
-      if path then row := row.set! j u
+      if path then row := some ((row.getD terms).set! j u)
       -- A literal selector can resolve to a different field in each worker.
-      if path || member || (codes && (info.caller.contains t.text || (Catalogs.memberOwner? selectors k).isSome)) then
+      if path || member || bound || (selected u).isSome || (codes && (Catalogs.memberOwner? selectors k).isSome) then
         changed := changed.push u
     offset := offset + terms.size
-    if count != changed.size then rows := rows.set! (terms[0]!.line-1) row
-  return ({d with rows},changed)
+    if let some edited := row then rows := some ((rows.getD d.rows).set! (terms[0]!.line-1) edited)
+  return (rows.map (fun rows => {d with rows}),changed)
 
 /-- Index the source spellings visible in this procedure. -/
 private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (source : FrameSource)
     (headers : Index) : Index × Range := Id.run do
   let declaration := headers.globals[p.sourceName]?
   let inputs := declaration.bind index.supplied?
-  let (doc,changed) := source.expand headers.doc inputs (!index.codes.names.isEmpty)
-  let source := if changed.isEmpty then source else doc.frameSource bounds source.start source.stop
+  let caller? := inputs.bind (·.caller?)
+  let selected : Token → Option Callee := match inputs, index.lowered.get.calls[p.sourceName]? with
+    | some info, some calls => fun t => do
+      let target ← calls[(t.line,t.column)]?
+      let name := t.unquoted.text
+      let key ← [name,info.qualifier ++ name].find? fun key =>
+        key == target || headers.calls.fileScope.any (fun f => f.names[key]? == some target)
+      return {key,symbol := ← headers.globals[key]?}
+    | _, _ => fun _ => none
+  let (updated,changed) := source.expand headers caller? selected
+  let doc := updated.getD headers.doc
+  let source := updated.elim source fun d => d.frameSource bounds source.start source.stop
   let codes := if changed.isEmpty || index.codes.names.isEmpty then index.codes
     else {names := index.codes.names, tokens := source.tokens}
-  let index := {index with doc,codes}
-  let labelsAt := ({headers with doc} : Index).labelScope? bounds
+  let index := {index with doc,codes,templates := .pure {}}
+  let labelsAt := ({headers with doc} : Index).labelScope? bounds selected
   let mut sites : Array Binding := #[]
   let mut members := #[]
   let mut parens : List (Thunk (Option CallLabels)) := []
@@ -464,9 +477,9 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
     locals := locals.push ⟨doc.symbol (decl.getD t) .constant (label ++ ":"),bounds⟩
   let idx := (index.withLocals (inner.foldl Bindings.push locals)).qualifiers p header members
   let idx := idx.withLocals (sites.foldl Bindings.push idx.locals)
-  let idx := (idx.annotate types idx.locals (idx.familyAt bounds.start)).computedPlaces headers.doc changed finish
+  let idx := (idx.annotate types idx.locals (idx.familyAt bounds.start)).computedPlaces headers.doc changed selected finish
   if let some s := declaration then
-    if s.name.contains '{' then
+    if s.name.contains '{' || caller?.any (·.contains s.name) then
       if let some word := headers.doc.wordIn? s.range then
         return (idx.authored headers.doc s word s.range,bounds)
   return (idx,bounds)
@@ -496,6 +509,10 @@ private abbrev Instances := Std.HashMap (String × Nat × String) Surface.Frame.
   let (j,kind) := word first
   guard (j < row.size && accept kind)
   return Source.memberName (word j).2
+
+/-- A family instance can have no parameters. -/
+private def generated (site : Surface.Frame.RowOrigin) :=
+  !site.caller.isEmpty || site.instance?.isSome
 
 /-- Index the substitutions by source row and expanded declaration name. -/
 private def instances (docs : Std.HashMap String Document) (file : String)
@@ -572,15 +589,39 @@ def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Sy
   let sym ← idx.callee? point key
   return (point,{sym with name := key})
 
-/-- Attach method sites after the file's private headers are visible. -/
-def Index.methodUses (idx : Index) (units : List Source.Module) (origin : String) : Index := Id.run do
-  let mut methodSites := idx.methodSites
-  for unit in units do
-    for d in unit.declarations do
-      unless d.procedure.isSome && d.header.file == some origin do continue
-      for line in d.body do
-        if let some (point,sym) := idx.methodUse? line then methodSites := methodSites.insert point sym
-  return {idx with methodSites}
+/-- Expressions point at the callee. Instructions point at the verb. -/
+private def Document.callColumn (doc : Document) (line : Source.Line) : Nat :=
+  let row := doc.row line.number
+  let j := Analysis.partitionPoint row (·.column < line.column)
+  if j+1 ≥ row.size then line.column else
+    let k := if row[j]!.text == "call" then j+1 else Surface.Frame.Logical.Calls.callee row j row.size
+    if k > j && row[k]?.any (fun t => nameToken t || t.text == "{") then row[k]!.column else line.column
+
+/-- Use one traversal of the file's lowered bodies for receiver methods,
+    lexical places and the calls selected separately by each worker. -/
+def Index.bodyUses (idx : Index) (units : List Source.Module) (origin : String)
+    (namespaces : Bool) (visible : String → String := id) : Index :=
+  let lowered : Thunk BodySites := .mk fun _ => Id.run do
+    let mut sites := idx.lowered.get
+    for unit in units do
+      for d in unit.declarations do
+        unless d.procedure.isSome && d.header.file == some origin do continue
+        let generated := namespaces && idx.templates.get.contains d.header.number
+        let name := visible (d.sourceName?.getD (Source.Targets.name d.procedure.get!.name))
+        let places := d.scopedPlaces?.elim sites.places (sites.places.insert name)
+        sites := {sites with places}
+        for line in d.body do
+          let method? := idx.methodUse? line
+          let calls := if !generated || method?.isSome then sites.calls else match Source.Targets.ofInstruction line.content with
+            | [target] => sites.calls.alter name fun prior =>
+              some ((prior.getD {}).insert (line.number,idx.doc.callColumn line) target)
+            | _ => sites.calls
+          let methods := match method? with
+            | some (point,sym) => sites.methods.insert point sym
+            | none => sites.methods
+          sites := {sites with methods,calls}
+    return sites
+  {idx with lowered}
 
 /-- A package may already have this definition under its declared name.
     Present its types in the caller's scope without changing the link. -/
@@ -790,15 +831,15 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
   -- Join catalogs by their physical IDs, independently of any type
   -- or slot using the same name.
   let templates : Thunk (Std.HashSet Nat) := match expansion origin with
-    | none => index.codes.templates
+    | none => index.templates
     | some e => Thunk.mk fun _ => e.sites.foldl (init := {}) fun acc site =>
-        if site.caller.isEmpty || site.file.getD origin != origin then acc else acc.insert site.number
-  let codes := if catalogs.isEmpty then {index.codes with templates} else {
-    templates, rows
+        if !generated site || site.file.getD origin != origin then acc else acc.insert site.number
+  let codes := if catalogs.isEmpty then index.codes else {
+    rows
     names := codes.fold (fun m key id => catalogs[id]?.elim m (m.insert key)) index.codes.names
     tokens := if index.codes.tokens.isEmpty then index.doc.rows.flatten else index.codes.tokens}
   let typed := {index with
-    globals, fields, codes, properties := idx.properties, hiddenTypes := idx.hiddenTypes, sites := idx.sites}
+    globals, fields, codes, templates, properties := idx.properties, hiddenTypes := idx.hiddenTypes, sites := idx.sites}
   return typed.annotate annotations index.locals
 
 private def workerHeader (row : Array Token) : Array Token := Id.run do
@@ -849,32 +890,23 @@ def Index.headers (idx : Index) (docs : Std.HashMap String Document) (declared :
 def Document.headerNamespaces (doc : Document) (file : String) (headers : Source.Bodies.Headers)
     (expansion : Option Surface.Frame.Expansion) : Array (Nat × String) := Id.run do
   let some e := expansion | return #[]
-  let mut names := #[]
+  if headers.fold (fun empty _ h => empty && h.qualifier.isEmpty) true then return #[]
+  let mut names : Std.HashMap Nat (List String) := {}
   for (n,h) in headers do
     let some site := e.site? n | continue
-    if site.file.any (· != file) then continue
-    names := names.push (site.number,h.qualifier)
+    unless site.file.any (· != file) do
+      names := names.alter site.number fun prior => some (h.qualifier :: prior.getD [])
   let mut changes := #[]
-  let mut prior := ""
-  names := names.qsort (fun a b => a.1 < b.1)
-  let top := fun (row : Array Token) => row[0]?.any (·.column == 1)
-  for i in [:names.size] do
-    let (n,qualifier) := names[i]!
-    if qualifier != prior then
-      changes := changes.push (n,qualifier)
-      prior := qualifier
-    -- A top-level declaration may separate two openings of the same
-    -- namespace. Column one can also continue a parenthesized row.
-    let stop := names[i+1]?.elim doc.rows.size (·.1 - 1)
-    if qualifier.isEmpty || !doc.rows.any top n stop then continue
-    let mut depth := 0
-    for j in [n-1:stop] do
-      let row := doc.rows[j]!
-      if j ≥ n && depth == 0 && top row then
-        changes := changes.push (j+1,"")
-        prior := ""
-        break
-      depth := row.foldl (fun d t => Surface.Frame.Logical.Rows.depthAfter t.text d) depth
+  let mut active := ""
+  let mut stop := 0
+  for j in [:doc.rows.size] do
+    if j < stop then continue
+    let top := doc.rows[j]![0]?.any (·.column == 1)
+    for q in names.getD (j+1) (if top then [""] else []) do
+      if q != active then
+        changes := changes.push (j+1,q)
+        active := q
+    unless active.isEmpty do stop := (Surface.Authoring.continuedRow doc.rows j).2
   return changes
 
 /-- Index a family's possible short spellings. The caller's compiler
@@ -1050,9 +1082,10 @@ def suppliedSites (docs : Std.HashMap String Document) (scopes : List (Std.HashM
         let site := expansion.bind (·.site? n)
         let some doc := docs[(site.bind (·.file)).getD file]? | continue
         let line := site.elim n (·.number)
-        let env := site.elim {} (·.caller)
+        let caller := (site.filter generated).map (·.caller)
+        let env := caller.getD {}
         let defaults := h.headers.defaults
-        if env.isEmpty && h.headers.signatures.isEmpty && defaults.issuer?.isNone &&
+        if caller.isNone && h.headers.signatures.isEmpty && defaults.issuer?.isNone &&
             defaults.groups.own.isEmpty && defaults.groups.inherited?.isNone then continue
         let pos := (doc.uri,line)
         let form := match (if env.isEmpty then none else forms[pos]?) with
@@ -1074,10 +1107,10 @@ def suppliedSites (docs : Std.HashMap String Document) (scopes : List (Std.HashM
           let loc := doc.atSpan (t,last)
           for name in suppliedNames h supplied do
             if startsName name then fields := fields.insert name loc
-        unless fields.isEmpty && env.isEmpty do
+        unless fields.isEmpty && caller.isNone do
           let name := Identifier.short (Source.Targets.name proc.name)
           let key := if site.any (fun s => s.file.any (· != file)) then worker file name else name
-          entries := entries.insert (doc.uri,line,key) ⟨fields,env⟩
+          entries := entries.insert (doc.uri,line,key) ⟨fields,caller,h.qualifier⟩
   return entries
 
 open Surface.Frame.Logical in
@@ -1173,19 +1206,6 @@ def Index.importLabels (idx : Index) (edges : Array (Source.FileImport × String
         bindings := bindings.push ⟨{s with name := t.unquoted.text},idx.doc.span (t,t)⟩
   return {sites with locals := bindings}
 
-/-- Scope metadata belongs to one file. Use the name in its header,
-    even if another file's private worker forced a rename at link time. -/
-def scopedPlaces (units : List Source.Module) (file : String) (visible : String → String := id) :
-    Std.HashMap String (List Source.ScopedPlace) := Id.run do
-  let mut places := {}
-  for unit in units do
-    for d in unit.declarations do
-      unless d.header.file == some file do continue
-      let some ps := d.scopedPlaces? | continue
-      let some p := d.procedure | continue
-      places := places.insert (visible (d.sourceName?.getD (Source.Targets.name p.name))) ps
-  return places
-
 /-- Only the import reader knows which logical row is a module header. -/
 def Document.moduleHeader? (doc : Document) (info : Source.ImportHeader) : Option Symbol := do
   let (name,line) ← info.module?
@@ -1236,14 +1256,13 @@ def physical (doc : Document) (files : Std.HashMap String String)
   match declarations with
   | .error e => return {idx with error := some e}
   | .ok decls =>
-    let idx := {idx with scopedPlaces := scopedPlaces units doc.path}
+    let raw := input.preparedFrames.getD doc.path {}
+    let prefixes := doc.headerNamespaces doc.path raw.headers raw.expansion
     let idx := idx.frameTypes docs units decls.program.records doc.path names.codes fun file =>
       (input.preparedFrames[file]?).bind (·.expansion)
-    let raw := input.preparedFrames.getD doc.path {}
     let declared := signatureNames names (.mk fun _ => input.names.toList.map Prod.snd)
     let idx := {idx with sites := idx.importLabels edges env.inputs? (fun key => docs[key]?) raw.expansion declared}
-    let idx := idx.methodUses units doc.path
-    let prefixes := doc.headerNamespaces doc.path raw.headers raw.expansion
+    let idx := idx.bodyUses units doc.path (!prefixes.isEmpty)
     match Core.check decls.program with
     | .error e => return {idx.frames decls.program.procs prefixes with error := some e}
     | .ok checked => return idx.frames (checked.procs.map (·.decl)) prefixes

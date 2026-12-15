@@ -47,9 +47,9 @@ theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))
 
 @[simp] theorem types_anchors (idx : Index) : anchors (idx.frameTypes docs units rs origin keys expansion) = anchors idx := rfl
 
-@[simp] theorem methods_anchors (idx : Index) : anchors (idx.methodUses units origin) = anchors idx := rfl
+@[simp] theorem methods_anchors (idx : Index) : anchors (idx.bodyUses units origin namespaces visible) = anchors idx := rfl
 
-@[simp] theorem methods (idx : Index) : (idx.methodUses units origin).doc = idx.doc := rfl
+@[simp] theorem methods (idx : Index) : (idx.bodyUses units origin namespaces visible).doc = idx.doc := rfl
 
 @[simp] theorem headers (idx : Index) : (idx.headers docs names visibleCalls).doc = idx.doc := rfl
 

@@ -273,9 +273,10 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let names := all.foldl (init := ({} : SymbolCatalog)) fun acc dep =>
     ⟨acc.symbols.insertMany dep.symbols,acc.origins.insertMany dep.origins⟩
   let documents := deps.foldl (init := img.docs) fun ds dep => ds.insertMany dep.docs
-  let idx := fileIndex doc spec.request img scope calls a.sources.scope names documents
+  let mut idx := fileIndex doc spec.request img scope calls a.sources.scope names documents
   let codes := (scope.map (·.names.codes)).getD {}
-  let mut idx := {idx with scopedPlaces := scopedPlaces a.modules file short}
+  let source? := a.sources.direct[file]?
+  let prefixes := source?.elim #[] fun source => doc.headerNamespaces file source.headers source.expansion
   -- A public child header is published separately from its private workers.
   for p in img.unit.slices.map (·.source) ++ img.unit.members.map (·.signature) do
     unless ownsProcedure doc img p do continue
@@ -298,18 +299,15 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
     else idx := idx.archiveTypes dep.unit.records file
   let inputs? := a.sources.lexical[file]?.bind (·.inputs?)
   let docs := fun key => documents[key]? <|> img.docs[documentKey spec.request key]?
-  let source? := a.sources.direct[file]?
   let imports := scope.elim #[] (·.imports)
   let declared := signatureNames (scope.elim {} (·.names)) (.mk fun _ =>
     all.flatMap fun dep => dep.fileScopes.toList.map fun (_,sc) => sc.names)
   idx := {idx with sites := idx.importLabels imports inputs? docs (source?.bind (·.expansion)) declared}
-  idx := (privateHeaders idx img).methodUses a.modules file
+  idx := (privateHeaders idx img).bodyUses a.modules file (!prefixes.isEmpty) short
   let procs := img.unit.members.filterMap fun m => do
     let body ← m.body
     guard (ownsProcedure doc img body.decl)
     return {body.decl with sourceName := short body.decl.sourceName}
-  let prefixes := source?.elim #[] fun source =>
-    doc.headerNamespaces file source.headers source.expansion
   return idx.frames procs prefixes
 
 def index? (project : Project) (doc : Document) : Option Index := Id.run do

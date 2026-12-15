@@ -33,7 +33,8 @@ private theorem step (i : Index) : (ForInStep.yield i).value = i := rfl
 theorem frame_setup (doc : Document) :
     ∃ prior ps prefixes, entries prior = entries {doc} ∧
       Project.index doc spec img deps a =
-        ((Project.privateHeaders prior img).methodUses a.modules (Project.documentKey spec.request doc.path)).frames ps prefixes := by
+        ((Project.privateHeaders prior img).bodyUses a.modules (Project.documentKey spec.request doc.path)
+          (!prefixes.isEmpty) Vive.Identifier.short).frames ps prefixes := by
   unfold Project.index; index_loops
   refine ⟨_,_,_,?_,rfl⟩
   apply retaining entries

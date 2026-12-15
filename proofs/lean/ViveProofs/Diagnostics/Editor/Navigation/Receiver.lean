@@ -28,11 +28,11 @@ def Lowered (i : Index) (units : List Vive.Source.Module) (file : String) (p : P
     ∃ line ∈ d.body, Receiver i line p sym
 
 /-- A new entry came from a procedure of this file in the supplied modules. -/
-theorem receiver_site {i : Index} (hit : (i.methodUses units file).methodSites[p]? = some sym) :
+theorem receiver_site {i : Index} (hit : (i.bodyUses units file namespaces visible).methodSites[p]? = some sym) :
     i.methodSites[p]? = some sym ∨ Lowered i units file p sym := by
-  let present := fun (sites : Std.HashMap Pos Symbol) => sites[p]? = some sym
+  let present := fun (sites : BodySites) => sites.methods[p]? = some sym
   revert hit
-  unfold Index.methodUses
+  unfold Index.methodSites Index.bodyUses
   index_loops
   intro hit
   apply origin present hit
@@ -45,7 +45,7 @@ theorem receiver_site {i : Index} (hit : (i.methodUses units file).methodSites[p
     simp only [Bool.and_eq_true,beq_iff_eq] at current
     apply origin present seen
     intro line hl entries got
-    simp only [Id.run] at got
+    simp only [Id.run,present] at got
     split at got <;> try exact .inl got
     next point entry resolved =>
       rcases inserted got with old | ⟨rfl,rfl⟩
@@ -53,7 +53,7 @@ theorem receiver_site {i : Index} (hit : (i.methodUses units file).methodSites[p
       · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,
           line,Array.mem_toList.mp hl,receiver_call resolved⟩
 
-@[local simp] private theorem frame_sites (i : Index) : (i.frames ps prefixes).methodSites = i.methodSites := rfl
+@[local simp] private theorem frame_sites (i : Index) : (i.frames ps prefixes).lowered = i.lowered := rfl
 
 /-- Package indexing keeps the call's source module and its path within
     the package selected for this document. -/
@@ -61,7 +61,7 @@ theorem image_receiver (hit : (Project.index doc spec img deps a).methodSites[p]
     ∃ i, i.doc = doc ∧ Lowered i a.modules
       (Project.documentKey spec.request doc.path) p s := by
   obtain ⟨idx,ps,prefixes,start,done_⟩ := State.frame_setup (spec := spec) (img := img) (deps := deps) (a := a) doc
-  rw [done_,frame_sites] at hit
+  rw [done_,Index.methodSites,frame_sites,←Index.methodSites] at hit
   rcases receiver_site hit with old | source
   · have empty : (Project.privateHeaders idx img).methodSites = {} := congrArg Prod.snd start
     simp [empty] at old
@@ -69,10 +69,12 @@ theorem image_receiver (hit : (Project.index doc spec img deps a).methodSites[p]
     exact ⟨_,page,source⟩
 
 @[local simp] private theorem type_sites (i : Index) :
-    (i.frameTypes docs units rs file keys expansion).methodSites = i.methodSites := rfl
+    (i.frameTypes docs units rs file keys expansion).lowered = i.lowered := rfl
 
 @[local simp] private theorem header_sites (i : Index) :
-    (i.headers docs names calls).methodSites = i.methodSites := rfl
+    (i.headers docs names calls).lowered = i.lowered := rfl
+
+@[local simp] private theorem empty_sites : (Thunk.pure ({} : BodySites)).get.methods = {} := rfl
 
 open Returned
 
@@ -88,13 +90,15 @@ theorem physical_receiver (run : Returned (Vive.Editor.physical doc files librar
   obtain ⟨data,next,read,run⟩ := then_.mp run
   simp only [proceed] at run
   obtain ⟨calls,_,_,run⟩ := then_.mp run
+  unfold Index.methodSites at hit
   repeat' first
     | rw [←(given.mp run).1] at hit; simp only [frame_sites,type_sites,header_sites] at hit
     | split at run
   all_goals try simp at hit
   all_goals
+    rw [←Index.methodSites] at hit
     rcases receiver_site hit with earlier | source
-    · simp at earlier
+    · simp [Index.methodSites] at earlier
     · refine ⟨providers,after,data,next,_,_,paths,read,by assumption,?_,source⟩
       simp only [State.types,State.headers]
 

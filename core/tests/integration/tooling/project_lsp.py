@@ -566,6 +566,19 @@ type Items<T> = Box<T>
 static for j in [1, 2]
   record Slot{j}<T> value:T derive copy forget
 fn pair(a:Slot1<word>,b:Slot2<word>):word => a.value +% b.value
+fn fetch(x:word):word => x
+pub fn red_fetch(x:word):word => x
+pub fn blue_fetch(x:word):word => x
+family Select Space Name Target
+  namespace Space
+    fn Name(n:word):word => fetch(x:n)? +% Target(x:n)?
+instantiate Select red pick fetch
+instantiate Select blue pick fetch
+family Fixed
+  namespace blue
+    fn direct(n:word) -> y:word
+      permit[] invoke fetch(n,y)?
+instantiate Fixed
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -595,6 +608,9 @@ fn pair(a:Slot1<word>,b:Slot2<word>):word => a.value +% b.value
         *(ask(n, "references", "names", n, names.splitlines()[n].index("T"),
               context={"includeDeclaration": False}) for n in (36, 37)),
         ask(38, "references", "names", 40, 10, context={"includeDeclaration": True}),
+        *(ask(n, "references", "names", n, 7, context={"includeDeclaration": False}) for n in (42, 43)),
+        ask(46, "definition", "names", 46, 7),
+        ask(47, "references", "names", 43, 18, context={"includeDeclaration": False}),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -632,6 +648,11 @@ fn pair(a:Slot1<word>,b:Slot2<word>):word => a.value +% b.value
             assert [r["range"]["start"] for r in values[n]] == [at(n, names.splitlines()[n].rindex("T"))]
         assert [r["range"] for r in values[38]] == [
             {"start": at(39, 9), "end": at(39, 16)}, {"start": at(40, 10), "end": at(40, 15)}]
+        assert values[46]["range"]["start"] == at(46, 7)
+        assert values[42] == values[43] and [r["range"]["start"] for r in values[42]] == [
+            at(46, names.splitlines()[46].index("Target"))]
+        assert [r["range"]["start"] for r in values[47]] == [
+            at(43, names.splitlines()[43].rindex("x")), at(46, names.splitlines()[46].rindex("x:n"))]
         for i, name, spelling in [(20, "min", "`min`"), (21, "word", "alpha_word")]:
             edit = next(c["textEdit"] for c in values[i] if c["label"] == name)
             assert edit["newText"] == spelling, edit

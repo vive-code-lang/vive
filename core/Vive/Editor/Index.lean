@@ -54,7 +54,8 @@ abbrev Symbols := Std.HashMap String Symbol
 abbrev SymbolLookup := String → Option Symbol
 structure InputSites where
   places : Std.HashMap String Location
-  caller : Surface.Frame.Substitution.Bindings
+  caller? : Option Surface.Frame.Substitution.Bindings
+  qualifier : String
 
 abbrev SuppliedSites := Std.HashMap (String × Nat × String) InputSites
 
@@ -134,8 +135,11 @@ structure Catalogs where
   /-- One representative per authored declaration, keyed by its last row. -/
   rows : Std.TreeMap Nat Catalog := {}
   tokens : Array Token := #[]
-  /-- On these authored rows the worker selects the catalog and its members. -/
-  templates : Thunk (Std.HashSet Nat) := .pure {}
+
+structure BodySites where
+  methods : Std.HashMap Position Symbol := {}
+  places : Std.HashMap String (List Source.ScopedPlace) := {}
+  calls : Std.HashMap String (Std.HashMap (Nat × Nat) String) := {}
 
 structure FrameSites where
   locals : Bindings := {}
@@ -162,14 +166,15 @@ structure Index where
   families : Std.HashMap String Symbols := {}
   /-- Each imported path selects one provider over its entire authored span. -/
   modulePaths : Std.HashMap Position Binding := {}
-  scopedPlaces : Std.HashMap String (List Source.ScopedPlace) := {}
-  /-- Receiver targets selected by frame lowering. -/
-  methodSites : Std.HashMap Position Symbol := {}
+  /-- Authored rows shared by generated workers. -/
+  templates : Thunk (Std.HashSet Nat) := .pure {}
+  lowered : Thunk BodySites := .pure {}
   error : Option String := none
   codes : Catalogs := {}
 
 instance : Inhabited Index := ⟨{doc := default}⟩
 
+@[inline] def Index.methodSites (i : Index) := i.lowered.get.methods
 @[inline] def Index.locals (i : Index) := i.sites.get.locals
 @[inline] def Index.computed (i : Index) := i.sites.get.computed
 @[inline] def Index.builtinSites (i : Index) := i.sites.get.builtinSites
@@ -406,7 +411,7 @@ def Index.catalogSymbol? (i : Index) (t : Token) (name : String) : Option Symbol
       if c.family.declaredAt i.doc p then return c.family
       if let some m := c.member? t.unquoted.text then
         if m.declaredAt i.doc p then return m
-      if codes.templates.get.contains t.line then
+      if i.templates.get.contains t.line then
         for (key,m) in c.labels.get do
           if m.line == t.line && m.column ≤ t.column && t.column < m.endColumn then return c.member key m
   let row := codes.tokens
@@ -414,7 +419,7 @@ def Index.catalogSymbol? (i : Index) (t : Token) (name : String) : Option Symbol
   let owner := Catalogs.memberOwner? row k
   let explicit := owner.isSome || row[k+1]?.any (·.text == "::")
   guard (explicit || i.catalogLength k name)
-  if codes.templates.get.contains t.line then
+  if i.templates.get.contains t.line then
     let kind := if owner.isSome then SymbolKind.enumMember else .enum
     if let some s := i.localKind? kind p name then return s
   let n := owner.getD k
