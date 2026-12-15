@@ -553,6 +553,11 @@ The workers can take different type arguments. In
 `./vive coverage core/std/vector.vive push_slice`, the copy worker
 uses `T` and the push worker receives the resulting `buffer<T>`.
 
+For a [linked list](../std/linked-list.md), try
+`./vive coverage core/std/linked_list.vive list_iter_mut_next_back`.
+On success the visit holds a vacant node at the yielded item's handle.
+On exhaustion the caller recovers the iterator intact.
+
 In a generic caller, the checked call supplies its own type arguments.
 Try `./vive coverage core/tests/integration/tooling/vector.vive generic_last`.
 It refuses an empty vector and otherwise returns the last resident.

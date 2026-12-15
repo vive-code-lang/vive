@@ -14,16 +14,16 @@ abbrev Push (p : Checked) (b : Bool) := Adapter.Implementation (Placement.spec (
 def direction (b : Bool) := if b then 4 else 1
 def target (b : Bool) := if b then 5 else 2
 def fail (b : Bool) := if b then 6 else 3
-def code (f g : Bool → String) : List Instr :=
+def code (f g : Bool → ProcInstance) : List Instr :=
   [.step (.cmp .eq (.reg 2) (.lit 0)) 1 4,
-   .step (.call (f false) [] [0,3] []) 2 8,.step (.call (g true) [] [1,3] []) 7 3,
-   .step (.call (g false) [] [0,3] []) 8 3,.step (.call (f true) [] [0,3] []) 5 8,
-   .step (.call (g false) [] [1,3] []) 7 6,.step (.call (g true) [] [0,3] []) 8 6,
+   .step (callOp (f false) [0,3]) 2 8,.step (callOp (g true) [1,3]) 7 3,
+   .step (callOp (g false) [0,3]) 8 3,.step (callOp (f true) [0,3]) 5 8,
+   .step (callOp (g false) [1,3]) 7 6,.step (callOp (g true) [0,3]) 8 6,
    .ret true,.ret false]
 structure Once (p : Checked) (q : CheckedProc) where
   pop : (b : Bool) → Worker p (Pop p b)
   push : (b : Bool) → Worker p (Push p b)
-  body : Body q (code (fun b => (pop b).name) (fun b => (push b).name)) 1
+  body : Body q (code (fun b => (pop b).target) (fun b => (push b).target)) 1
 private def all {α : Bool → Type} (f : (b : Bool) → Option (α b)) : Option ((b : Bool) → α b) := do
   let front ← f false
   let back ← f true
@@ -31,7 +31,7 @@ private def all {α : Bool → Type} (f : (b : Bool) → Option (α b)) : Option
 def once? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Once p q) := do
   let pop ← all fun b => Worker.find? p q (direction b) (Removal.certify? (.pop false b) p)
   let push ← all fun b => Worker.find? p q (target (!b)) (Placement.certify? (.push b) p)
-  let ops := code (fun b => (pop b).name) (fun b => (push b).name)
+  let ops := code (fun b => (pop b).target) (fun b => (push b).target)
   return ⟨pop,push,(←body? q ops 1).down⟩
 
 namespace Once
@@ -40,9 +40,9 @@ def pCost (c : Once p q) (b) := (c.pop b).cert.cost.fixed
 def qCost (c : Once p q) (b) := (c.push (!b)).cert.cost.fixed
 def path (c : Once p q) (b) := c.pCost b + 1 + (c.qCost b + 1 + 1)
 def cost (c : Once p q) := max (c.path true) (c.path false)+1
-private theorem popSite : q.code[direction b]?=some (.step (.call (c.pop b).name [] [0,3] []) (target b) 8) := by
+private theorem popSite : q.code[direction b]?=some (.step (callOp (c.pop b).target [0,3]) (target b) 8) := by
   cases b <;> exact c.body.site _
-private theorem pushSite : q.code[target b]?=some (.step (.call (c.push (!b)).name [] [1,3] []) 7 (fail b)) := by
+private theorem pushSite : q.code[target b]?=some (.step (callOp (c.push (!b)).target [1,3]) 7 (fail b)) := by
   cases b <;> exact c.body.site _
 variable {x : Pair} {n : Nat} (fit : x.fits (n+1))
 private def two (v u : Option Value) := #[v,u]

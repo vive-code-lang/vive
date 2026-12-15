@@ -1,20 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Certificate
-import ViveProofs.Libraries.Authored.Catalog.LinkedTransfer
+import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.Collection.Methods.Linked
 import Vive.Core.Reference.Library.Collection.Linked.Rejoin
 
 /-! The actual split and append compose under the same policy.
     A successful split leaves enough capacity in one original
     arena to rejoin without a further allocation. -/
 namespace ViveProofs.Libraries.Authored
-open Vive.Core
+open Vive.Core Reference.Library.Collection
 
 namespace Linked
 open Reference.Library.Collection.Linked
 variable {lib : Inventory files}
 structure Division (lib : Inventory files) (ty : Ty) where
-  append : Worker lib "list_append" [ty] Catalog.LinkedTransfer.append
-  cut : Worker lib "list_split_off" [ty] Catalog.LinkedTransfer.cut
+  append : Worker lib "list_append" [ty] (.ofCounted Methods.Linked.append)
+  cut : Worker lib "list_split_off" [ty] (.ofCounted Methods.Linked.cut)
 def division (lib : Inventory files) (ty : Ty) : Result (Division lib ty) := do
   return ⟨← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _⟩
 theorem Division.roundTrip (w : Division lib ty) (s : Split.Request) (success : Split.accepted s) :

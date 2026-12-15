@@ -1,26 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Certificate
-import ViveProofs.Libraries.Authored.Catalog.Linked
-import ViveProofs.Libraries.Authored.Catalog.LinkedOwned
-import ViveProofs.Libraries.Authored.Catalog.LinkedExtract
+import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.Collection.Methods.Linked
 
 /-! The public extraction family checks every boundary of an
     ordered filter-map, including early close and recovery
     during a suspended visit. -/
 namespace ViveProofs.Libraries.Authored
-open Vive.Core
+open Vive.Core Reference.Library.Collection
 
 namespace Linked
 open Reference.Library.Collection.Linked
 variable {lib : Inventory files}
 structure Filter (lib : Inventory files) (ty : Ty) where
-  create : Worker lib "list_extract_if" [ty] Catalog.LinkedExtract.make
-  next : Worker lib "list_extract_next" [ty] (Catalog.LinkedOwned.inspect true)
-  keep : Worker lib "list_extract_keep" [ty] Catalog.LinkedOwned.keep
-  take : Worker lib "list_extract_take" [ty] Catalog.LinkedExtract.take
-  close : Worker lib "list_extract_close" [ty] Catalog.LinkedExtract.close
-  give : Worker lib "list_visit_close" [ty] Catalog.LinkedOwned.close
-  recover : Worker lib "list_cursor_close" [ty] Catalog.Linked.leave
+  create : Worker lib "list_extract_if" [ty] (.ofCounted Methods.Linked.Filtering.make)
+  next : Worker lib "list_extract_next" [ty] (.ofCounted (Methods.Linked.Mutable.inspect true))
+  keep : Worker lib "list_extract_keep" [ty] (.ofCounted Methods.Linked.Mutable.keep)
+  take : Worker lib "list_extract_take" [ty] (.ofCounted Methods.Linked.Filtering.take)
+  close : Worker lib "list_extract_close" [ty] (.ofCounted Methods.Linked.Filtering.close)
+  give : Worker lib "list_visit_close" [ty] (.ofCounted Methods.Linked.Mutable.close)
+  recover : Worker lib "list_cursor_close" [ty] (.ofCounted Methods.Linked.leave)
 def filter (lib : Inventory files) (ty : Ty) : Result (Filter lib ty) := do
   let create ← Worker.read lib _ [ty] _
   let next ← Worker.read lib _ [ty] _

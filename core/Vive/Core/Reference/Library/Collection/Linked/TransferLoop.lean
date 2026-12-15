@@ -9,15 +9,15 @@ namespace Vive.Core.Reference.Library.Collection
 namespace Linked
 namespace Transfer
 open Machine
-def loopCode (name : String) : List Instr :=
+def loopCode (move : ProcInstance) : List Instr :=
   [.step (.set 4 (.reg 2)) 1 1,.step (.cmp .eq (.reg 4) (.lit 0)) 5 2,
-   .step (.call name [] [0,1,3] []) 3 6,.step (.bin .sub 4 (.reg 4) (.lit 1)) 4 4,.jump 1,.ret true,.ret false]
+   .step (callOp move [0,1,3]) 3 6,.step (.bin .sub 4 (.reg 4) (.lit 1)) 4 4,.jump 1,.ret true,.ret false]
 structure Kernel (p : Checked) (q : CheckedProc) where
   move : Worker p (Once p)
-  body : Body q (loopCode move.name) 1
+  body : Body q (loopCode move.target) 1
 def kernel? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel p q) := do
   let w ← Worker.find? p q 2 (once? p)
-  return ⟨w,(←body? q (loopCode w.name) 1).down⟩
+  return ⟨w,(←body? q (loopCode w.target) 1).down⟩
 namespace Kernel
 variable (c : Kernel p q)
 def rate := c.move.cert.cost+4
@@ -57,7 +57,7 @@ private theorem step_ (x : Pair) (b : Bool) (total n : Nat) (h : x.fits (n+1))
     rem.before ((Library.step (n:=fuel+1) (c.body.site 3) (decrements y n)).trans (Library.jump (c.body.site 4)))
   let k := c.move.cert.cost+1+(fuel+2)
   have enter : Returns p x.src.policy k ⟨q,2,at_ x b total (n+1)⟩ x.src.mem true out x.src.mem :=
-    c.move.call (types:=[]) (args:=[0,1,3]) (c.body.site 2) rfl (c.move.cert.moves b h) (by simp [one]) rfl dec
+    c.move.call (c.body.site 2) rfl (c.move.cert.moves b h) (by simp [one]) rfl dec
   have cmp := Library.step (p:=p) (policy:=x.src.policy) (mem:=x.src.mem) (n:=k) (c.body.site 1) (check (total:=total) (b:=b) h)
   rw [show fuel+c.rate=k+1 by unfold k rate; omega]
   exact enter.before cmp

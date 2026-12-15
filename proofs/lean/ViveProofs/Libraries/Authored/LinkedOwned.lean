@@ -1,27 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Certificate
-import ViveProofs.Libraries.Authored.Catalog.LinkedOwned
+import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.Collection.Methods.Linked
 
 /-! A public mutable traversal follows the filled visitor into
     each successive call. Any finite prefix may stop and return
     its edited list. A complete traversal implements a pointwise map. -/
 namespace ViveProofs.Libraries.Authored
-open Vive.Core
+open Vive.Core Reference.Library.Collection
 
 namespace Linked
 open Reference.Library.Collection.Linked
 variable {lib : Inventory files}
 private def nextName (b : Bool) := if b then "list_iter_mut_next_back" else "list_iter_mut_next"
 structure Mutating (lib : Inventory files) (ty : Ty) where
-  create : Worker lib "list_iter_mut" [ty] Catalog.LinkedOwned.create
-  next : (b : Bool) → Worker lib (nextName b) [ty] (Catalog.LinkedOwned.take b)
-  put : Worker lib "list_iter_mut_put" [ty] Catalog.LinkedOwned.put
-  size : Worker lib "list_iter_mut_len" [ty] Catalog.LinkedOwned.size
-  close : Worker lib "list_iter_mut_close" [ty] Catalog.LinkedOwned.finish
+  create : Worker lib "list_iter_mut" [ty] (.ofCounted Methods.Linked.Mutable.create)
+  next : (b : Bool) → Worker lib (nextName b) [ty] (.ofCounted (Methods.Linked.Mutable.take b))
+  put : Worker lib "list_iter_mut_put" [ty] (.ofCounted Methods.Linked.Mutable.put)
+  size : Worker lib "list_iter_mut_len" [ty] (.ofCounted Methods.Linked.Mutable.size)
+  close : Worker lib "list_iter_mut_close" [ty] (.ofCounted Methods.Linked.Mutable.finish)
 
 def mutating (lib : Inventory files) (ty : Ty) : Result (Mutating lib ty) := do
   let create ← Worker.read lib _ [ty] _
-  let next ← Worker.both (fun b => Worker.read lib (nextName b) [ty] (Catalog.LinkedOwned.take b))
+  let next ← Worker.both (fun b => Worker.read lib (nextName b) [ty] (.ofCounted (Methods.Linked.Mutable.take b)))
   return ⟨create,next,← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _⟩
 
 namespace Mutating

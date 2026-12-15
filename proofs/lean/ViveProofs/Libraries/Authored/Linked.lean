@@ -1,22 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Certificate
-import ViveProofs.Libraries.Authored.Catalog.Linked
+import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.Collection.Methods.Linked
 
 /-! Bind the public linked-list operations to their actual selected
     procedures. Calls may alternate ends and continue beyond
     exhaustion. A reservation may be retried after a partial charge. -/
 namespace ViveProofs.Libraries.Authored
-open Vive.Core
+open Vive.Core Reference.Library.Collection
 
 namespace Linked
 open Reference.Library.Collection.Linked
 variable {lib : Inventory files}
 def stepName (b : Bool) := if b then "list_iter_next_back" else "list_iter_next"
 structure Navigation (lib : Inventory files) (ty : Ty) where
-  enter : Worker lib "list_cursor" [ty] Catalog.Linked.enter
-  move : Worker lib "list_cursor_step" [ty] Catalog.Linked.move
-  peek : Worker lib "list_cursor_current" [ty] Catalog.Linked.peek
-  leave : Worker lib "list_cursor_close" [ty] Catalog.Linked.leave
+  enter : Worker lib "list_cursor" [ty] (.ofCounted Methods.Linked.enter)
+  move : Worker lib "list_cursor_step" [ty] (.ofCounted Methods.Linked.move)
+  peek : Worker lib "list_cursor_current" [ty] (.ofCounted Methods.Linked.peek)
+  leave : Worker lib "list_cursor_close" [ty] (.ofCounted Methods.Linked.leave)
 
 def navigate (lib : Inventory files) (ty : Ty) : Result (Navigation lib ty) := do
   return ⟨← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _⟩
@@ -44,14 +45,14 @@ theorem roundTrip (w : Navigation lib ty) (r : Cursor.Start) (ds : List UInt64) 
 end Navigation
 
 structure Family (lib : Inventory files) (ty : Ty) where
-  create : Worker lib "list_iter" [ty] Catalog.Linked.create
-  step : (b : Bool) → Worker lib (stepName b) [ty] (Catalog.Linked.next b)
-  size : Worker lib "list_iter_len" [ty] Catalog.Linked.measure
-  reserve : Worker lib "list_reserve" [ty] Catalog.Linked.reserve
+  create : Worker lib "list_iter" [ty] (.ofCounted Methods.Linked.create)
+  step : (b : Bool) → Worker lib (stepName b) [ty] (.ofCounted (Methods.Linked.next b))
+  size : Worker lib "list_iter_len" [ty] (.ofCounted Methods.Linked.measure)
+  reserve : Worker lib "list_reserve" [ty] (.ofCounted Methods.Linked.reserve)
   navigation : Navigation lib ty
 def certify (lib : Inventory files) (ty : Ty) : Result (Family lib ty) := do
   let start ← Worker.read lib _ [ty] _
-  let next ← Worker.both (fun b => Worker.read lib (stepName b) [ty] (Catalog.Linked.next b))
+  let next ← Worker.both (fun b => Worker.read lib (stepName b) [ty] (.ofCounted (Methods.Linked.next b)))
   let cost ← Worker.read lib _ [ty] _
   let reserve ← Worker.read lib _ [ty] _
   return ⟨start,next,cost,reserve,← navigate lib ty⟩

@@ -1,27 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Certificate
-import ViveProofs.Libraries.Authored.Catalog.LinkedRemoval
+import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.Collection.Methods.Linked
 import Vive.Core.Reference.Library.Collection.Linked.Survivors
 
 /-! Consuming iteration owns exactly the survivors after each call.
     Premature release retains the iterator for recovery. Successful
     exhaustion transfers every owner and reclaims both arrays. -/
 namespace ViveProofs.Libraries.Authored
-open Vive.Core
+open Vive.Core Reference.Library.Collection
 
 namespace Linked
 open Reference.Library.Collection.Linked
 variable {lib : Inventory files}
 private def nextName (b : Bool) := if b then "list_into_next_back" else "list_into_next"
 structure Consuming (lib : Inventory files) (ty : Ty) where
-  start : Worker lib "list_into_iter" [ty] Catalog.LinkedRemoval.start
-  next : (b : Bool) → Worker lib (nextName b) [ty] (Catalog.LinkedRemoval.remove (.pop true b))
-  count : Worker lib "list_into_len" [ty] Catalog.LinkedRemoval.count
-  recover : Worker lib "list_into_remaining" [ty] Catalog.LinkedRemoval.recover
-  release : Worker lib "list_into_release_empty" [ty] Catalog.LinkedRemoval.release
+  start : Worker lib "list_into_iter" [ty] (.ofCounted Methods.Linked.Consuming.start)
+  next : (b : Bool) → Worker lib (nextName b) [ty] (.ofCounted (Methods.Linked.Consuming.remove (.pop true b)))
+  count : Worker lib "list_into_len" [ty] (.ofCounted Methods.Linked.Consuming.count)
+  recover : Worker lib "list_into_remaining" [ty] (.ofCounted Methods.Linked.Consuming.recover)
+  release : Worker lib "list_into_release_empty" [ty] (.ofCounted Methods.Linked.Consuming.release)
 def consuming (lib : Inventory files) (ty : Ty) : Result (Consuming lib ty) := do
   let start ← Worker.read lib _ [ty] _
-  let next ← Worker.both (fun b => Worker.read lib (nextName b) [ty] (Catalog.LinkedRemoval.remove (.pop true b)))
+  let next ← Worker.both (fun b => Worker.read lib (nextName b) [ty] (.ofCounted (Methods.Linked.Consuming.remove (.pop true b))))
   return ⟨start,next,← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _⟩
 
 namespace Consuming

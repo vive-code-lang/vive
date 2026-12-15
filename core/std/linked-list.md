@@ -136,6 +136,10 @@ Both print `{"status":"ok","result":9147048702}`. Mode `1` borrows each payload 
 | Join or split | `list_append` transfers the donor's elements in order and leaves the donor empty. `list_split_off` keeps the prefix before an index and returns the suffix starting there. Refused allocation or an invalid split preserves the original sequences. |
 | Reuse or release storage | `list_clear` drops disposable elements from front to back and keeps the arena for refill. `list_drop` destroys a disposable list. If elements require explicit settlement, transfer them out first, then call `list_release_empty`. An early release returns the list on refusal. |
 
+Run `./vive coverage core/std/linked_list.vive list_append` to read the
+[Reference guarantee](../design/checked-declarations.md#check-proof-coverage)
+for the generic declaration. Its instruction bound grows with the shorter list.
+
 ## Edit at a cursor
 
 `list_cursor` takes the list. Pass `0` to start at the front or `1` to start at the back. `list_cursor_step` takes a direction on *each* call, so a walk can reverse while positioned on a node. Stepping past either end takes the refusal exit with an exhausted cursor. Further steps stay exhausted. `list_cursor_close` returns the list at any position.

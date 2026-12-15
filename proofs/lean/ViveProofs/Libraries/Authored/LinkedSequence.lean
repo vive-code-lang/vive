@@ -1,15 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Certificate
 import ViveProofs.Libraries.Authored.Catalog.Allocation
-import ViveProofs.Libraries.Authored.Catalog.Linked
-import ViveProofs.Libraries.Authored.Catalog.LinkedRemoval
-import ViveProofs.Libraries.Authored.Catalog.LinkedSequence
+import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.Collection.Methods.Linked
 
 /-! An arbitrary history of pushes, pops, reservations and clears
     from a captured list constructor agrees with the sequence
     semantics. The managed directory survives every refusal. -/
 namespace ViveProofs.Libraries.Authored
-open Vive.Core
+open Vive.Core Reference.Library.Collection
 
 namespace Linked
 open Reference.Library.Collection.Linked
@@ -17,14 +16,14 @@ variable {lib : Inventory files}
 private def name (push back : Bool) := (if push then "list_push_" else "list_pop_") ++ if back then "back" else "front"
 structure Lifecycle (lib : Inventory files) (ty : Ty) where
   init : Worker lib "list_init" [ty] Catalog.Allocation.list
-  push : (b : Bool) → Worker lib (name true b) [ty] (Catalog.LinkedSequence.insert (.push b))
-  pop : (b : Bool) → Worker lib (name false b) [ty] (Catalog.LinkedRemoval.remove (.pop false b))
-  reserve : Worker lib "list_reserve" [ty] Catalog.Linked.reserve
-  clear : Worker lib "list_clear" [ty] Catalog.LinkedSequence.clear
+  push : (b : Bool) → Worker lib (name true b) [ty] (.ofCounted (Methods.Linked.insert (.push b)))
+  pop : (b : Bool) → Worker lib (name false b) [ty] (.ofCounted (Methods.Linked.Consuming.remove (.pop false b)))
+  reserve : Worker lib "list_reserve" [ty] (.ofCounted Methods.Linked.reserve)
+  clear : Worker lib "list_clear" [ty] (.ofCounted Methods.Linked.clear)
 def lifecycle (lib : Inventory files) (ty : Ty) : Result (Lifecycle lib ty) := do
   let init ← Worker.read lib _ [ty] _
-  let push ← Worker.both (fun b => Worker.read lib (name true b) [ty] (Catalog.LinkedSequence.insert (.push b)))
-  let pop ← Worker.both (fun b => Worker.read lib (name false b) [ty] (Catalog.LinkedRemoval.remove (.pop false b)))
+  let push ← Worker.both (fun b => Worker.read lib (name true b) [ty] (.ofCounted (Methods.Linked.insert (.push b))))
+  let pop ← Worker.both (fun b => Worker.read lib (name false b) [ty] (.ofCounted (Methods.Linked.Consuming.remove (.pop false b))))
   return ⟨init,push,pop,← Worker.read lib _ [ty] _,← Worker.read lib _ [ty] _⟩
 namespace Lifecycle
 variable (w : Lifecycle lib ty)

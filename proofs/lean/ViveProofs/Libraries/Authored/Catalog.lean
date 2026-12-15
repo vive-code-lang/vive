@@ -30,12 +30,7 @@ import ViveProofs.Libraries.Authored.Catalog.Planes
 import ViveProofs.Libraries.Authored.Catalog.Cursors
 import ViveProofs.Libraries.Authored.Catalog.ByteFields
 import ViveProofs.Libraries.Authored.LinkedKeys.Loop
-import ViveProofs.Libraries.Authored.Catalog.LinkedTransfer
-import ViveProofs.Libraries.Authored.Catalog.LinkedExtract
-import ViveProofs.Libraries.Authored.Catalog.LinkedSequence
-import ViveProofs.Libraries.Authored.Catalog.LinkedRemoval
-import ViveProofs.Libraries.Authored.Catalog.Linked
-import ViveProofs.Libraries.Authored.Catalog.LinkedOwned
+import Vive.Core.Reference.Library.Collection.Methods.Linked
 import ViveProofs.Libraries.Authored.Catalog.VectorInto
 import ViveProofs.Libraries.Authored.Catalog.VectorDrain
 import ViveProofs.Libraries.Authored.Catalog.Capacity
@@ -57,16 +52,13 @@ open Vive.Core
 
 private def families : List Registry :=
   [Catalog.Vector.get,Catalog.Deque.get,
-   Catalog.Windows.registry,Catalog.Linked.registry,Catalog.LinkedOwned.registry,Catalog.Storage.registry,
+   Catalog.Windows.registry,Catalog.Storage.registry,
    Catalog.Partitions.registry,
    Catalog.Allocation.registry,
    Catalog.VectorInto.registry,
    Catalog.VectorDrain.registry,
    Catalog.Capacity.registry,
-   Catalog.LinkedRemoval.registry,
-   Catalog.LinkedSequence.registry,
-   Catalog.LinkedExtract.registry,
-   Catalog.LinkedTransfer.registry,
+   Rule.countedRegistry Reference.Library.Collection.Methods.Linked.registry,
    Catalog.ByteFields.registry,
    Catalog.Cursors.registry,
    Catalog.Planes.registry,

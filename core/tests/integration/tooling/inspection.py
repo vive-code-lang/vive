@@ -770,6 +770,8 @@ def library_declarations():
                                   ("set", "filter_take", "set_filter_take"),
                                   ("btree", "btree_release_empty", "btree_release_empty"),
                                   ("binary_heap", "heap_retain_item", "heap_retain_item"),
+                                  ("linked_list", "list_iter_mut_next_back", "list_iter_mut_next_back"),
+                                  ("linked_list", "list_append", "list_append"),
                                   ("byte_pool", "byte_pool_replace", "byte_pool_replace")):
         row = query("coverage", f"std/{source}.vive", entry)["exports"][0]
         assert row["graph"] == "declaration" and row["proofs"]["librarySemantics"]["operation"] == method

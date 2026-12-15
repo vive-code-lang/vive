@@ -11,16 +11,14 @@ namespace Linked
 namespace Clear
 open Machine
 abbrev Pop (p : Checked) := Adapter.Implementation (Removal.spec (.pop false false)) p
-def code (name : String) (types : List Ty) : List Instr :=
-  [.step (.call name types [0,1] []) 1 3,.step (.drop 1) 2 2,.jump 0,.ret true]
+def code (pop : ProcInstance) : List Instr :=
+  [.step (callOp pop [0,1]) 1 3,.step (.drop 1) 2 2,.jump 0,.ret true]
 structure Kernel (p : Checked) (q : CheckedProc) where
   child : Worker p (Pop p)
-  types : List Ty
-  body : Body q (code child.name types) 1
+  body : Body q (code child.target) 1
 def read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel p q) := do
-  let some (.step (.call _ tys _ _) _ _) := (q.code[0]? : Option Instr) | none
   let c ← Worker.find? p q 0 (Removal.certify? (.pop false false) p)
-  return ⟨c,tys,(←body? q (code c.name tys) 1).down⟩
+  return ⟨c,(←body? q (code c.target) 1).down⟩
 private def pair (a : Arena) (v : Option Value := none) := #[some a.pack,v]
 def Kernel.count (c : Kernel p q) := c.child.cert.cost.fixed
 def Kernel.cost (c : Kernel p q) := Adapter.Cost.mk (c.count+2) (c.count+3)
@@ -38,7 +36,7 @@ private theorem front (x : Full) :
 private theorem enter (sub : Returns p policy c.count (Machine.frame c.child.proc (pair a)) m ok (pair out v) m)
     (cont : Returns p policy n ⟨q,if ok then 1 else 3,pair out v⟩ m true (one d) end_) :
     Returns p policy (c.count+1+n) ⟨q,0,pair a⟩ m true (one d) end_ :=
-  c.child.call (types:=c.types) (args:=[0,1]) (c.body.site 0) rfl sub (by simp [pair]) rfl cont
+  c.child.call (c.body.site 0) rfl sub (by simp [pair]) rfl cont
 private theorem stop (c : Kernel p q) (a : Arena) (m : Memory) :
     Returns p policy 1 ⟨q,3,pair a⟩ m true (one a) m :=
   ⟨pair a,ret (c.body.site 3),rfl⟩
