@@ -95,7 +95,28 @@ def unique(pairs):
     return result
 
 
-def audit(directory):
+def add_identity_options(parser):
+    parser.add_argument('--sources-sha256', help='independently retained SHA-256 of sources.json')
+    parser.add_argument('--binaries', nargs=3, type=Path, metavar=('STOCK', 'DEFAULT', 'NATIVE'),
+                        help='compare the three retained CLI files; requires --sources-sha256')
+
+
+def check_identity(binaries, digest, expected, files):
+    if expected is not None:
+        require(expected == digest, 'sources.json differs from independent digest')
+    if files is None:
+        return None
+    require(expected is not None, 'binary checks require --sources-sha256')
+    verified = {}
+    for arm, path in zip(PROFILES, files, strict=True):
+        with path.open('rb') as stream:
+            value = hashlib.file_digest(stream, 'sha256').hexdigest()
+        require(value == binaries[arm]['binary_sha256'], 'binary digest mismatch: ' + arm)
+        verified[arm] = value
+    return verified
+
+
+def audit(directory, *, sources_sha256=None, binaries=None):
     digests = {}
 
     def read(name):
@@ -106,14 +127,15 @@ def audit(directory):
     sources = read('sources.json')
     require(sources['rust_revision'] == '76e33a06a85d4e5108a59f2aac92070df70e51de' and
             sources['port_revision'] == '878c07f2efde6d79c19943f4041d1a754576fda6', 'unexpected application pins')
-    binaries = sources['binaries']
-    require(binaries.keys() == PROFILES.keys(), 'installer inventory')
-    require(len({b['build'] for b in binaries.values()}) == 1, 'different build commands')
-    hashes = {b['binary_sha256'] for b in binaries.values()}
+    builds = sources['binaries']
+    require(builds.keys() == PROFILES.keys(), 'installer inventory')
+    require(len({b['build'] for b in builds.values()}) == 1, 'different build commands')
+    hashes = {b['binary_sha256'] for b in builds.values()}
     require(len(hashes) == 3 and all(re.fullmatch('[0-9a-f]{64}', h) for h in hashes), 'binary identities')
+    verified = check_identity(builds, digests['sources.json'], sources_sha256, binaries)
     outcomes = {}
     for arm, installer in PROFILES.items():
-        require(binaries[arm]['installer'] == installer, 'installer: ' + arm)
+        require(builds[arm]['installer'] == installer, 'installer: ' + arm)
         histories = read(f'consumer/transactions-{arm}.json')
         require(histories.keys() == COMMITS.keys() | CRASH.keys(), 'history inventory: ' + arm)
         for case, row in histories.items():
@@ -123,14 +145,17 @@ def audit(directory):
                 raise ValueError(f'{arm}/{case}: {exc}') from exc
         outcomes[arm] = dict(conflict=histories['conflict']['commits'], wal_after=histories['wal-after']['state'])
     return dict(scope='saved-transactions', histories=len(outcomes) * (len(COMMITS) + len(CRASH)),
-                compiler=sources['pilot_compiler'], outcomes=outcomes, receipt_sha256=digests)
+                compiler=sources['pilot_compiler'], outcomes=outcomes, receipt_sha256=digests,
+                sources_digest_checked=sources_sha256 is not None, verified_binary_sha256=verified)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('receipts', type=Path)
+    add_identity_options(parser)
     args = parser.parse_args()
     try:
-        print(json.dumps(audit(args.receipts), sort_keys=True))
+        print(json.dumps(audit(args.receipts, sources_sha256=args.sources_sha256,
+                               binaries=args.binaries), sort_keys=True))
     except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as error:
         parser.exit(1, f'rejected: {error}\n')

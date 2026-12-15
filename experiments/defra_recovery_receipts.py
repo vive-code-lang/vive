@@ -4,7 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from .defra_transaction_receipts import PROFILES, audit, require, same, unique
+from .defra_transaction_receipts import PROFILES, add_identity_options, audit, require, same, unique
 
 CASES = ('short-header', 'short-payload', 'short-last', 'retry-ack', 'cut-before', 'cut-after', 'replay-ack')
 
@@ -38,8 +38,8 @@ def check_retry(case, row, offset, size):
     return 'new' if acknowledged else 'old'
 
 
-def check_supplement(original, supplement):
-    parent = audit(original)
+def check_supplement(original, supplement, *, sources_sha256=None, binaries=None):
+    parent = audit(original, sources_sha256=sources_sha256, binaries=binaries)
     digests = {}
 
     def read(directory, name):
@@ -77,15 +77,20 @@ def check_supplement(original, supplement):
     same(read(supplement, 'replicas.json'), dict(default_to_native=stock, native_to_default=stock),
          'replica history mismatch')
     return dict(scope='saved-recovery-supplement', histories=len(CASES)*len(PROFILES), replica_pairs=2,
-                group_offset=offset, group_bytes=size, receipt_sha256=digests)
+                group_offset=offset, group_bytes=size, receipt_sha256=digests,
+                sources_digest_checked=parent['sources_digest_checked'],
+                verified_binary_sha256=parent['verified_binary_sha256'])
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('original', type=Path, help='original pilot receipts directory')
     parser.add_argument('supplement', type=Path, help='supplemental receipts directory')
+    add_identity_options(parser)
     args = parser.parse_args()
     try:
-        print(json.dumps(check_supplement(args.original, args.supplement), sort_keys=True))
+        print(json.dumps(check_supplement(args.original, args.supplement,
+                                          sources_sha256=args.sources_sha256, binaries=args.binaries),
+                         sort_keys=True))
     except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as error:
         parser.exit(1, f'rejected: {error}\n')
