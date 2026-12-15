@@ -74,6 +74,12 @@ def reviewInputs (units : List Unit) (templates : Surface.Package.Templates)
   let data ← ImportedHeaders.read none units
   let forms := Std.HashMap.ofList (← readTemplates templates)
   let archived := Std.HashMap.ofList bindings
+  -- Signature-only files store complete input groups without a lexical scope.
+  let mut scopes := archived
+  for (key,f) in forms do
+    if f.signature?.isSome && !archived.contains f.file then
+      let ns := scopes.getD f.file {}
+      scopes := scopes.insert f.file {ns with templates := ns.templates.insert key key}
   let calls ← dependencyCalls units true
   -- Bound targets look up public workers in shared and private workers by their linker ID.
   let calls := {calls with shared := calls.own,definitions := archived,frames := data.frames,tables.workers := data.tables}
@@ -85,11 +91,11 @@ def reviewInputs (units : List Unit) (templates : Surface.Package.Templates)
       if let "frame" :: name :: _ := d.words then some (Source.Targets.name name)
       else Surface.Frame.TypeNames.declared? d
     owns := owns.insert file (.ofList (types.map fun n => (n,n)))
-  let names : Std.HashMap String Source.FileNames := archived.map fun file ns =>
+  let names : Std.HashMap String Source.FileNames := scopes.map fun file ns =>
     let local_ := ns.templates.filter fun _ key => (forms[key]?).any fun f => f.file == file
     {toFileExports := ns, own := {templates := local_,nominals := owns.getD file {}}}
   let families := names.map fun _ ns =>
-    ns.own.templates.filterMap fun _ key => (forms[key]?).filter fun f => f.signature?.isNone
+    ns.own.templates.filterMap fun _ key => forms[key]?
   let files : Source.Files := {names,families,templateBindings := archived,publicCalls := calls}
   let types : String → Surface.Frame.TypeNames := fun file => (archived.getD file {}).nominals
   let headers ← files.headerScopes [] types forms {} (fun file => (names.getD file {}).catalog (.pure codes))

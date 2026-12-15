@@ -58,7 +58,11 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
   let workers := publish identity modules (units.flatMap (·.members)) frames (units.flatMap (·.slices))
   (workers,fun wanted => do
     let forms := Surface.Package.exportedNames identity modules (·.exports.templates)
-    let selected := forms.filter fun e => !e.localName.startsWith ".." && wanted e.name
+    let selected := forms.filterMap fun e => do
+      let group? := e.localName.dropPrefix? (Surface.Frame.Logical.publicKey "")
+      let name := {e with localName := group?.elim e.localName (·.toString)}.name
+      guard (wanted name)
+      return (e.symbol,name,if group?.isSome then "signature" else "template")
     let files ← if selected.isEmpty then pure {} else reviewInputs units templates bindings
     let scope := Thunk.mk fun _ =>
       let calls := if selected.isEmpty then frames.foldl Surface.Frame.Callables.withType {} else files.publicCalls
@@ -72,9 +76,9 @@ def published (identity : String) (modules : List Surface.Package.Interface) (un
       guard (wanted e.name)
       return (e.name,"type",← shape e.symbol)
     if selected.isEmpty then return types
-    let (shapes,_) ← Surface.Driver.templateFacts files (.ofList (selected.map fun e => (e.name,e.symbol)))
+    let (shapes,_) ← Surface.Driver.templateFacts files (.ofList (selected.map fun e => (e.1,e.1)))
       (close := includeTypes {layouts := files.publicCalls.frames} scope.get records shape)
-    let more ← Surface.Package.jsonPairs shapes
-    return types ++ more.map (fun (n,v) => (n,"template",v)))
+    return types ++ selected.filterMap fun (key,name,kind) =>
+      (shapes.getObjVal? key).toOption.map (name,kind,·))
 
 end Vive.Compiler.Package.Promises

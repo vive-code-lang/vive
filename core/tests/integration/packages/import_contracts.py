@@ -11,16 +11,18 @@ METHODS = HERE.parents[2] / "bench/static-methods"
 
 def nominal_promises(work):
     source = """pub type Coins = u16
+signature Defaults(fee:word=7)
+pub signature Quantity(..Defaults)
 pub record Price amount:word=35 derive copy forget
 pub variant Choice = Empty | Item row:Price derive copy forget
 pub opaque record Receipt secret:word=1 derive copy forget
 pub fn price():Price => Price(35)
 """
     dep = package(work, "tariff", source)
-    lib = package(work, "billing", "pub import tariff (Price as Row, Choice, Receipt, Coins, price)\n", "tariff")
-    client = package(work, "bill", """import billing (Row, price, Coins)
+    lib = package(work, "billing", "pub import tariff (Price as Row, Choice, Receipt, Coins, Quantity as Units, price)\n", "tariff")
+    client = package(work, "bill", """import billing (Row, price, Coins, Units)
 fn cap():Coins => 512
-fn charge(amount:word, fee:word=7):word => amount + fee
+fn charge(amount:word, ..Units):word => amount + fee
 pub fn main():word
   row := price()?
   return charge(..row)?
@@ -32,6 +34,8 @@ pub fn main():word
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     assert invoke(client, "run", "--entry", "main")["result"] == 42
     body = dep / "lib.vive"
+    body.write_text(source.replace("fee:word=7", "fee:word=5"))
+    invoke(client, error="Units.signature changed")
     for before, after, key in [("Coins = u16", "Coins = u8", "Coins"),
                                ("amount:word=35", "amount:word=34", "Row"),
                                ("Empty | Item row:Price", "Item row:Price | Empty", "Choice"),
@@ -44,7 +48,8 @@ pub fn main():word
     body.write_text(source.replace("secret:word=1", "secret:word=2"))
     archive = work / "billing.vpkg"
     invoke(lib, "pack", "--body", "*", "-o", archive)
-    assert invoke(archive, "contract", "--entry", "Row") == {"Row": promises["Row"]}
+    for entry in ["Row", "Units"]:
+        assert invoke(archive, "contract", "--entry", entry) == {entry: promises[entry]}
 
 
 def template_promises(work):
@@ -55,6 +60,7 @@ pub fragment SetFee(place dst, syntax tag=Local)
   expand Taxed(dst, Tax::{tag})
 pub interface Work
   fn apply(edit worker:Self)
+pub signature Bind(limit:word=3)
 pub fragment Bind local worker
   worker:Work := fn
     ..body
@@ -84,6 +90,8 @@ pub fn main() -> value:word
     manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
     assert invoke(app, "run", "--entry", "main")["result"] == 42
     body = provider / "lib.vive"
+    body.write_text(source.replace("limit:word=3", "limit:word=5"))
+    invoke(app, error="Bind.signature changed")
     for old, new, name in [("Local=7", "Local=8", "Set"), ("tag=Local", "tag=Other", "Set"),
                             ("Amount=35", "Amount=36", "Make"), ("Width = u16", "Width = u8", "Make"),
                             ("Wire n:word", "Wire n:word m:word", "Layout"),
