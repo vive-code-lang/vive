@@ -99,15 +99,6 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
         let (root,path) := homes.getD parent (parent,[])
         homes := homes.insert i (root,field :: path)
     return homes
-  /-- Fresh partitions publish on their declared exit. A result proven
-      safe to forward already occupies the caller's storage. -/
-  placeResults : List Nat := Id.run do
-    if fieldHomes.isEmpty then return []
-    let mut roots : Std.HashSet Nat := {}
-    for (_,(root,_)) in fieldHomes do roots := roots.insert root
-    return proc.decl.args.zipIdx.filterMap fun (s,i) =>
-      if !s.live && roots.contains i && !recordFields.contains i then some i else none
-  staged : SlotIndex placeResults := ⟨_,rfl⟩
   /-- Library kernels bottom out in primitive operations and the source loop. -/
   libraryScans : Bool := true
   discardedDivResults : List Nat := []

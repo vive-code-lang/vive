@@ -32,20 +32,13 @@ private def Emitter.countShifts (e : Emitter) (loop : ShiftRuns.Loop p head) : S
   "if (" ++ word ++ " != 0) { " ++ acc ++ " += " ++ count ++ " * " ++ step ++ "; " ++
     word ++ " = 0; } " ++ go loop.finish
 
-private def Emitter.ordinaryReturn (e : Emitter) (ok : Bool) : Statement :=
-  let publish := e.placeResults.filterMap fun i => do
-    let s := e.proc.decl.args[i]!
-    guard (e.proc.decl.liveOnExit ok s)
-    return e.layout.transfer s.ty ("(*" ++ e.formal i ++ ")") (e.place i)
-  .text (String.intercalate " " (publish ++ [s!"return {ok};"]))
-
 private def Emitter.instruction (e : Emitter) (plans : List (List Nat)) (pc : Nat) (ins : Instr)
     (mode : Optimizer.Body) (access : Option (GuardedAccess e.proc e.elisions.descriptors)) :
     Result Statement :=
   match ins with
   | .step op yes no => Instructions.emitOp e plans pc op yes no mode access
   | .jump dst => pure (go dst)
-  | .ret ok => pure (e.ordinaryReturn ok)
+  | .ret ok => pure (.text s!"return {ok};")
   | .fault => e.faultJump plans pc []
 
 private def versionGate (v : Optimizer.Version p) (n : Nat) : Nat :=

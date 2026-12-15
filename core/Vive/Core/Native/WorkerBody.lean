@@ -43,12 +43,11 @@ def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Inst
       let ty := if let some size := table then ByteTable.localType size
         else if storage.contains i then "uint32_t" else e.layout.ctype s.ty
       some ("  " ++ ty ++ " " ++ e.place i ++ ";")
-  let staged := e.placeResults.map fun i => "  " ++ e.layout.ctype e.proc.decl.args[i]!.ty ++ " " ++ e.place i ++ ";"
   let tables := code.filterMap fun (instr,pc) => match instr with
     | .step (.host (.table dst _ rows)) .. =>
       if (e.tableSize? dst).isSome then none else some s!"  vv_bytes {byteTableName pc}[{max 1 rows.length}];"
     | _ => none
-  let prelude := (e.bound.parameters ++ (← e.tabulation tableWords) ++ staged ++ locals ++ tables ++ e.storagePrelude ++
+  let prelude := (e.bound.parameters ++ (← e.tabulation tableWords) ++ locals ++ tables ++ e.storagePrelude ++
     e.bound.locals).map Statement.text
   let present := fun (s : Statement) => match s with | .text "" => [] | _ => [s]
   let prelude := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first]

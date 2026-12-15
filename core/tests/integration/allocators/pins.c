@@ -40,6 +40,12 @@ static bool paint(uint64_t address, uint64_t extent, bool write) {
 
 int main(void) {
     uint64_t dispose = 0, row_count = 0, field = 0;
+    void *row = malloc(sizeof(vv_obj_PageRow));
+    assert(vive_place_row((uintptr_t)row, &dispose));
+    ((void (*)(void *))(uintptr_t)dispose)(row);
+    free(row);
+    dispose = 0;
+
     uint64_t size, alignment;
     assert(vive_window_layout(&size, &alignment) && size && alignment);
     void *window = malloc(size);

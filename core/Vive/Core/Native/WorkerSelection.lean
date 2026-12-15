@@ -35,7 +35,7 @@ def Lowering.planWorkers (l : Lowering) (read : TableReader) : SelectedWorkers :
   let workers := plans.map fun plan =>
     let frame := l.emitter plan.toFrame
     let arithmetic := Optimizer.ArithmeticRegion.assess frame.proc context l.effects frame.loopLowering
-      (!frame.banked && frame.placeResults.isEmpty && !frame.faulty.contains frame.proc.decl.name) l.admittedByteLoans
+      (!frame.banked && !frame.faulty.contains frame.proc.decl.name) l.admittedByteLoans
       (fun _ => frame.loops.facts.filterMap fun f => if f.guards.isEmpty then f.trip else none)
     WorkerPlan.mk frame plan.bodies arithmetic
   let extra := l.controls.elim [] fun c =>

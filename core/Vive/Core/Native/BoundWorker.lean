@@ -51,7 +51,7 @@ private def plain (w : WorkerPlan) :=
     w.bodies.all (·.variant == .ordinary) && w.debugInfo.isNone
 
 def Caller.rendered (e : Emitter) (edit? : Option ResidentCall) : Caller :=
-  let stable := fun i => !e.fieldHomes.contains i && !e.staged.val.contains i && (e.sharedInput? i).isNone
+  let stable := fun i => !e.fieldHomes.contains i && (e.sharedInput? i).isNone
   {proc := e.proc, values := e.supplied.val, edit?, stable, accepts := e.ordinaryCall,
    views := e.callViews, loops := Thunk.pure e.loops.info}
 

@@ -2586,7 +2586,11 @@ For direct construction, declare an adapter with `= initialize via producer`.
 The adapter takes the address and a shared seed. Its worker borrows that seed
 and returns a fresh mobile value with a disposer. The adapter checks the
 address before invoking the worker and passes the vacant storage as its
-result slot. Only success publishes the disposer.
+result slot. Field edits and borrows inside the producer use that same
+storage. For example, [`make_resident_row`](../tests/integration/allocators/pins.vive)
+checks the address of its first field while building the row.
+Only success publishes the disposer. On refusal or fault the location
+remains vacant. Its bytes may have changed.
 
 <!-- vive:check -->
 ```vive

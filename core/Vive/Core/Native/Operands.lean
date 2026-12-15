@@ -34,8 +34,7 @@ def Emitter.rowName (e : Emitter) (slot : Nat) := e.slotName "row" slot
 
 def Emitter.place (e : Emitter) (i : Nat) : String :=
   let i := (e.sharedInput? i).getD i
-  let physical := fun j => if e.staged.val.contains j then e.slotName "place" j
-    else if e.supplied.val.contains j then e.slotName "a" j
+  let physical := fun j => if e.supplied.val.contains j then e.slotName "a" j
     else if j < e.argumentCount then "(*" ++ e.formal j ++ ")"
     else if e.borrowedRows.get.contains j then "(*" ++ e.rowName j ++ ")"
     else e.slotName "s" j
@@ -49,7 +48,7 @@ def Emitter.separateDescriptors (e : Emitter) (writes views : List Nat) : List S
   if writes.isEmpty then [] else
   let homes := views.filterMap fun view =>
     let home := (e.sharedInput? view).getD view
-    let addressed := home < e.argumentCount && !e.supplied.val.contains home && !e.staged.val.contains home
+    let addressed := home < e.argumentCount && !e.supplied.val.contains home
     if addressed || e.fieldHomes.contains home then some home else none
   let descriptors := homes.eraseDups.map e.place
   writes.eraseDups.flatMap fun i =>

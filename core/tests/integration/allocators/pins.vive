@@ -341,6 +341,17 @@ fn make_window(seed:&word) -> value:WindowState
   guard rows != 0
   return Open(Window<word>(move pin, rows))
 
+fn make_resident_row(seed:&word) -> item:PageRow
+  expected:word := seed
+  item = PageRow(7,0)
+  using on fail item
+  item.count = address_of(&item.tag)?
+  guard item.count == expected
+
+extern region fn fill_resident_row(address:word, seed:&word) -> disposer:word = initialize via make_resident_row
+
+pub fn place_row(val address:word) -> disposer:word => fill_resident_row(address,&address)?
+
 extern region fn fill_window(address:word, seed:&word) -> disposer:word = initialize via make_window
 
 pub fn build_window(address:word, val rows:word) -> disposer:word => fill_window(address, &rows)?

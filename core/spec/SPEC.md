@@ -4186,7 +4186,8 @@ have no lifetime tracking.
 shared seed. The worker borrows that seed on both exits and has one
 fresh success result. The result must be mobile and have an implicit
 disposer. The adapter validates the address before calling the worker
-and uses it as the result slot. Only success creates a resident and
+and uses it as the result slot, including when the worker opens individual
+fields. Only success creates a resident and
 returns its disposer. The grant must keep the location exclusively
 available and disjoint from the seed for the entire call.
 

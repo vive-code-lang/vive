@@ -2967,7 +2967,8 @@ Ordinary and ambient operations around it retain their own policies.
 
 With a [region grant](../../core/design/packages.md#keep-one-value-at-a-stable-address),
 `extern region fn … = initialize via producer` constructs the result at
-the supplied address. The producer borrows one seed and returns a
+the supplied address. Edits and borrows of result fields inside the
+producer refer to that storage. The producer borrows one seed and returns a
 fresh mobile value with an implicit disposer. The location must be
 vacant, exclusive and disjoint from the seed. Success returns the
 disposer. On refusal or fault there is no resident to dispose of.
