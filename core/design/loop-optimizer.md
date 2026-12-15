@@ -394,6 +394,10 @@ automatic read-only byte scans, the C worker keeps only the scalar
 loop. For example, the short-input paths in [ASCII and common prefix
 scans](../std/byte_scans.vive) run on fewer than eight bytes and cannot
 reach the 16-byte group.
+A fixed reduction also stays scalar when no full group can pass
+its checks. In [`read_le`](../std/byte_width.vive) the shift count
+increases by eight and must stay at most 63. The first and last
+shift counts in a 16-byte group are 120 apart.
 For `first_control`, the [C reader](../Vive/C/Views/Lanes/Syntax.lean)
 checks the same predicate and writes in every group. Its
 [execution proof](../../proofs/lean/ViveProofs/Renderer/Views/Lanes/Execution.lean)

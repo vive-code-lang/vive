@@ -513,6 +513,12 @@ run_cmd
   if (read {unit with declarations}).isOk then throwError "accepted a narrow payload field"
 
 run_cmd
+  let src ← Vive.Compiler.load "../../surface/tests/algorithms/ico-bitmap/modules/ico_bitmap.vive"
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "rewrite")
+  -- The little-endian width reader cannot commit a 16-byte batch.
+  let _ ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "rewrite" src (profile := some true))
+
+run_cmd
   let source ← Vive.Compiler.load "../../core/std/json.vive"
   let name := "json_quoted_len"
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)

@@ -103,7 +103,7 @@ private def BlockPlan.redirect (b : BlockPlan e) (pc : Nat) (stmt : Statement) :
 private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.proc e.storedWords) :
     Result (BlockPlan e) := do
   if let .lanes plan := o.implementation then
-    if LoopLanes.unreachableScan e plan (b.choice.minimumTrips o.entry) then return b
+    if LoopLanes.unreachable e plan (b.choice.minimumTrips o.entry) then return b
   let b := if let some repeats := o.scalarEdges? e.loops.info then
       {b with gates := b.gates.insert (label o.entry) (entryGate o.entry,repeats)}
     else b

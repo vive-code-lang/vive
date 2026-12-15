@@ -143,10 +143,26 @@ private def bytePredicate (p : Plan proc) (s : Grouping) : Bool := Id.run do
     return src.unitByte
   | _, _ => return false
 
-/-- Retain the original loop when its outside edges cannot enter a grouped byte scan. -/
-def unreachableScan (e : Emitter) (p : Plan e.proc) (minimum : Nat) : Bool :=
-  minimum > 1 && automaticScan e p && !p.body.reads.isEmpty && p.body.reads.all (·.unitByte) &&
-    (e.loops.upperOnEntry? p.header p.limit).any (· < minimum)
+/-- A fixed batch commits only if every test passes. Even across a
+    wrap, the distance between the first and last values of a linear
+    term must fit their common upper bound in at least one direction. -/
+private def cannotSpan (p : Plan q) (t : Test) : Bool := Id.run do
+  let ⟨.le,v,.literal top,true⟩ := t | return false
+  let some s := p.body.address? p.cursors 0 .u8 v | return false
+  let d := (p.groupWidth-1).toUInt64 * s.scale.toUInt64
+  return s.base.isNone && s.divisor == 1 && top < d && top < -d
+
+/-- Keep the scalar loop when a fixed reduction cannot commit or
+    when no incoming edge can enter an automatic byte scan. -/
+def unreachable (e : Emitter) (p : Plan e.proc) (minimum : Nat) : Bool :=
+  if !p.reductions.isEmpty then
+    p.groupTests.any (cannotSpan p) &&
+      match (grouping p e.slots).batch with
+      | .fixed n => n == p.groupWidth
+      | _ => false
+  else
+    minimum > 1 && automaticScan e p && !p.body.reads.isEmpty && p.body.reads.all (·.unitByte) &&
+      (e.loops.upperOnEntry? p.header p.limit).any (· < minimum)
 
 private def Group.direct (code : Group) (frame : LaneFrame p)
     (mask : Option (Nat × FlagFold)) (peel : Bool) (checks : List String) : Array String :=
