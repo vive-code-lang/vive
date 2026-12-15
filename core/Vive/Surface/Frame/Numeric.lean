@@ -346,6 +346,19 @@ where
 
 def contextualInteger (e : Expr) := (literalSign? e).isSome
 
+/-- A resolved, nonnegative endpoint preserves its digits on conversion
+    to a word. Keep the constructor when the peer needs its type. -/
+@[inline] def wordPeer? {m} [Monad m] (resolve : Token → m (Option String))
+    (e other : Expr) (peer : m String) : m (Option Nat) := do
+  let value ← match e with
+    | .call t ⟨[.call {role := .integer ty, ..} ⟨[.literal _ n]⟩]⟩ => do
+      let some rep := StaticWord.integer? ty | return none
+      unless n ≤ (Core.IntDomain.full rep).hi && (← resolve t) == some "word" do return none
+      pure (some n)
+    | _ => pure (wordConstant? e)
+  if value.isNone || contextualInteger other || (wordConstant? other).isSome then return none
+  return if (← peer) == "word" then value else none
+
 /-- Default for an integer literal expression before a peer or receiver supplies a width. -/
 def integerDefault? (e : Expr) :=
   (literalSign? e).map fun signed => if signed then "i64" else "word"

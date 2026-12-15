@@ -99,9 +99,7 @@ private def booleanPeer (e other : Expr) (dest : Option String) (peer : Compile 
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Option String := none) : Compile String := do
   let resolve := fun t : Token => do numericConstructor? {t with text := ← callAt t}
   if let some n ← (← get).shapes.immediate? resolve nameType e other then return toString n
-  if let some n := wordConstant? e then
-    unless contextualInteger other || (wordConstant? other).isSome do
-      if (← numberType other) == "word" then return toString n
+  if let some n ← wordPeer? resolve e other (numberType other) then return toString n
   -- Keep a direct array field in place when both operands are reads.
   -- An effectful operand still observes the ordinary evaluation order.
   if (e matches .field ..) && !mayEdit other then

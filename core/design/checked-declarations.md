@@ -827,6 +827,12 @@ each partial count by the batch size and matches both totals, the
 retained byte and flags, the cursor and the number of steps on the
 selected paths. `json_quote` calls the same loop before writing.
 
+With a word operand, `value.bits & word(i32.max)` uses the same
+mask as `value.bits & i32.max.bits`. A nonnegative integer endpoint
+fits the word. A negative endpoint still needs the ordinary conversion.
+The [view example](../../proofs/lean/checks/ViewC.lean) checks the emitted
+mask and rejects one that retains the sign bit.
+
 In a typed copy loop, `i < n` leaves room to increase a word cursor
 by one. The [comparison proof](../Vive/Core/Difference/Comparison.lean)
 checks that the gap still holds at the increment. The

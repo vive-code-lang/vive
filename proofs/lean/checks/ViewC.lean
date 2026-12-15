@@ -51,6 +51,15 @@ run_cmd
       throwError "accepted a changed mutable window at {before}"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource
+    "pub fn magnitude(src:bytes):word => src.u32le[@0] & word(i32.max)")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "magnitude")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "magnitude" src)
+  let definitions := a.product.unit.definitions.map (·.replace "2147483647" "4294967295")
+  if (Native.ViewC.Group.readGroup a.graph "magnitude" a.header.wrapper.target {a.product.unit with definitions}).isOk then
+    throwError "accepted a mask that preserves the sign bit"
+
+run_cmd
   -- Return a caller-selected code directly and through a helper.
   -- A short second view still follows the original refusal edge.
   for loop in ["  for i in ..a.len where a[i] != b[i]\n    return 0",
