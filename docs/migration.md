@@ -208,6 +208,13 @@ each call’s original choice. If an inner loop
 [selects a caller’s slot](../tests/migration/selected_places.vive491),
 migration passes that slot to the helper that reads it.
 
+A deferred hole can also delay joining adjacent pieces of a name.
+In [this example](../tests/migration/adjacent_columns.vive491),
+two bare `B` inputs formed `PBB` before the loop. With `{B}, B`,
+the loop selected `A` for both pieces and formed `PAA`. Migration
+preserves both choices. It also keeps a bare member read like
+`K::label` distinct from an input named `{label}`.
+
 The [field selection example](../tests/migration/field_binders.vive491)
 passes a generic record in one row and a code family in the next.
 Migration adds a template input that defaults to the original selector.

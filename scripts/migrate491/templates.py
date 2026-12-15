@@ -140,6 +140,11 @@ def _orders(src, row, first, header, mixed, actuals, fallback):
             together.setdefault(uses, []).append(key)
         grouped = list(chain.from_iterable(together.values()))
         yield list(header)[:start] + grouped + list(header)[start:], None
+        # If every call supplies the first override but only some
+        # supply the next, put the latter beside the omitted owners.
+        groups = sorted(together, key=lambda uses: (owners.isdisjoint(together[uses]), sum(uses)))
+        grouped = list(chain.from_iterable(together[k] for k in groups))
+        yield list(header)[:start] + grouped + list(header)[start:], None
     yield order, None
     yield list(header) + added, None
 

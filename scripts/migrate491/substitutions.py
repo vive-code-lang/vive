@@ -8,6 +8,11 @@ from .edits import fresh, indent
 from .templates import NAME, expand_name
 
 
+def _member(left, right):
+    return (left[-1:] in (["."], ["::"]) or left == [":", ":"]
+            or right[:1] == [":"] and right != [":", ":"])
+
+
 def _members(tokens, roles=()):
     """Locate bare member and label tokens, including split :: qualifiers."""
     by_line = defaultdict(list)
@@ -23,8 +28,7 @@ def _members(tokens, roles=()):
         if left and left[-1] in ("fn", "proc") and t.start not in roles:
             continue
         right = [p.text for p in tokens[i + 1:i + 3] if depth or p.line == t.line]
-        if (t.start in roles or left[-1:] in (["."], ["::"]) or left == [":", ":"]
-                or right[:1] == [":"] and right != [":", ":"]):
+        if t.start in roles or _member(left, right):
             by_line[t.line].append(t)
     return by_line
 
@@ -128,13 +132,23 @@ def _origins(src):
 
 
 def _segments(src, row):
-    for i, t in enumerate(row[:-2]):
-        if t.text != "{" or row[i + 2].text != "}":
+    """Separate operands, member labels and the pieces of joined names."""
+    choices, _ = src.member_inputs
+    for i, t in enumerate(row):
+        if t.text != "{" or i + 2 >= len(row) or row[i + 2].text != "}":
+            if choices.get(t.start) == {True}:
+                yield t, True, (False, ())
             continue
         end = row[i + 2].end
         left, right = src.text[t.start - 1:t.start], src.text[end:end + 1]
-        compound = left.isalnum() or left in ("_", "}") or right.isalnum() or right in ("_", "{")
-        yield t._replace(text=src.text[t.start:end], end=end), compound
+        fixed = left.isalnum() or left == "_" or right.isalnum() or right == "_"
+        neighbors = []
+        if not fixed and left == "}" and i >= 3:
+            neighbors.append(src.text[row[i - 3].start:t.start])
+        if not fixed and right == "{" and i + 5 < len(row):
+            neighbors.append(src.text[end:row[i + 5].end])
+        member = _member([p.text for p in row[max(0, i - 2):i]], [p.text for p in row[i + 3:i + 5]])
+        yield t._replace(text=src.text[t.start:end], end=end), member, (fixed, tuple(neighbors))
 
 
 def _save_inputs(src, head, last, roles):
@@ -160,6 +174,7 @@ def eager_names(files, owner, rows):
     if not parts:
         return
 
+    labels = {}
     loops, deferred, reads = defaultdict(dict), defaultdict(list), []
     for src in files.values():
         for (_, line, changes, _, env), calls in _expansions(src):
@@ -170,11 +185,13 @@ def eager_names(files, owner, rows):
                     deferred[site].append((env, calls))
             if not env:
                 continue
-            for t, compound in parts.get(site, ()):
+            for t, member, shape in parts.get(site, ()):
                 role, value = expand_name(t.text, env)
                 if role in env and value.isidentifier() and _replaced(t, changes):
-                    reads.append((site, t, role, env, calls, compound))
-    if not loops or not reads:
+                    reads.append((site, t, role, env, calls, member, shape))
+                elif member and t.text.isidentifier() and "{" + t.text + "}" in env:
+                    labels[src, t] = site
+    if not loops or not (reads or labels):
         return
     names = {t.text for src in files.values() for t in src.tokens}
     actuals = {f"{src.path}:{line}": dict(args) for src in files.values()
@@ -212,21 +229,61 @@ def eager_names(files, owner, rows):
                 break
             yield (site, role), env, False
 
+    @cache
+    def enclosing(site):
+        src, row = rows[site]
+        return sorted((at for at, (head, last, _) in loops[src].items()
+                       if head.line < row[0].line <= last.line), key=lambda at: headers[at][0].line)
+
+    def depths(route):
+        # Inner binders shadow outer ones of the same exact spelling.
+        levels = {}
+        scopes = ((at, env) for (site, _), env, _ in route for at in reversed(enclosing(site)))
+        for depth, (at, env) in enumerate(scopes):
+            for field in headers[at][2]:
+                levels.setdefault(expand_name(field, env)[1], depth)
+        return levels
+
     saved, callers = defaultdict(dict), defaultdict(dict)
-    supplied, uses = {}, {}
-    for site, t, role, env, calls, compound in reads:
+    supplied, uses, late = {}, {}, []
+    # Writing a substituted member as {name} must not read an unrelated
+    # braced formal when an inner column binds the bare spelling.
+    active = {(src, t): site for (src, t), site in labels.items()
+              if any(t.text in headers[at][2] for at in enclosing(site))}
+
+    def connect(path, shape, node):
+        for child, _, _ in reversed(path):
+            child = (*child, shape)
+            callers[child][node[0]] = node
+            node = child
+        return node
+
+    for site, t, role, env, calls, member, shape in reads:
         root = rows[site][0], t
         route = list(path(site, role, env, calls))
+        fixed, neighbors = shape
+        compound = fixed or bool(neighbors)
+        if neighbors:
+            adjacent = [expand_name(k, env)[1] for k in neighbors]
+            if all(k.startswith("{") for k in adjacent):
+                # In P{m}n the draft still read n as a bare word until
+                # the neighboring hole closed. Earlier joins stay fixed.
+                member = True
+                levels = depths(route)
+                value = env[role]
+                depth = levels.get(value)
+                compound = depth is not None and any(
+                    levels.get(k, levels.get(k.strip("{}"), -1)) > depth for k in adjacent)
+                if not compound and depth is not None and levels.get("{" + value + "}", -1) > depth:
+                    active[root] = site
         # Save the name before the first loop that could change it.
         # A caller can already be selecting it when the helper starts.
         for j in reversed(range(len(route))):
             node, env, literal = route[j]
             site, role = node
-            src, row = rows[site]
-            enclosing = [at for at, (head, last, _) in loops[src].items()
-                         if head.line < row[0].line <= last.line]
+            src, _ = rows[site]
             bare = role if literal else env[role]
-            fields = (field for at in enclosing for field in headers[at][2])
+            fields = (field for at in enclosing(site) for field in headers[at][2])
             if compound:
                 before = any(expand_name(field, env)[1].strip("{}") == bare for field in fields)
             else:
@@ -237,16 +294,30 @@ def eager_names(files, owner, rows):
                           wrapped not in env and bare not in env and wrapped in fields)
             if not before:
                 continue
-            at = min(enclosing, key=lambda at: headers[at][0].line)
+            if not compound and not member:
+                provider, part = root
+                if part.start not in provider.input_patterns:
+                    provider.input_patterns.add(part.start)
+                    provider.replace(part.start, part.end, part.text.strip("{}"))
+                break
+            at = enclosing(site)[0]
             key = owner[site].column_name(src, role) if literal and site in owner else role
-            node = (*node, compound)
+            node = (*node, shape)
             supplied[node] = saved[at][key] = name_for(at, role, "initial")
-            for child, _, _ in reversed(route[:j]):
-                child = (*child, compound)
-                callers[child][node[0]] = node
-                node = child
-            uses[root] = node
+            uses[root] = connect(route[:j], shape, node)
             break
+        else:
+            if neighbors and not compound:
+                late.append((root, route, shape))
+
+    # When only some calls join this name early, the others still
+    # supply the bare piece through the same sequence of callers.
+    for root, route, shape in late:
+        if root in uses and len(route) > 1:
+            (site, role), _, _ = route[-1]
+            node = (site, role, None)
+            supplied[node] = role
+            connect(route[:-1], shape, node)
 
     forwarded = {}
     for at, roles in saved.items():
@@ -285,7 +356,7 @@ def eager_names(files, owner, rows):
         saved_input = supplied.get(node)
         if not callers[node]:
             return forwarded.get(saved_input, saved_input)
-        site, role, mode = node
+        site, role, (fixed, neighbors) = node
         child = owner[site]
         fallback = saved_input or inherited
         # Some calls need the local selection and others supply an
@@ -294,11 +365,37 @@ def eager_names(files, owner, rows):
             child.member(saved_input, saved_input, {})
         given = {site: input_for(source, fallback) for site, source in callers[node].items()}
         key = fallback or role
-        kind = "saved" if mode or fallback else "selected"
-        return child.member(name_for(child, key, kind), key, given)
+        kind = "saved" if fixed or neighbors or fallback else "selected"
+        scope = (child, neighbors) if neighbors else child
+        return child.member(name_for(scope, key, kind), key, given)
 
-    for (src, t), node in uses.items():
-        src.replace(t.start, t.end, "{" + input_for(node) + "}")
+    @cache
+    def suite(site):
+        # Wrap a complete suite, including continued expressions.
+        src, row = rows[site]
+        if scopes := enclosing(site):
+            head, last, _ = headers[scopes[-1]]
+            for form in src.column_inputs:
+                if src.tokens[form["head"]] == head:
+                    return src, src.tokens[form["first"]], last
+            return src, next(t for t in src.tokens if t.line > head.line), last
+        header = src.template_lines[row[0].line]
+        body = [t for t in src.tokens if src.template_lines.get(t.line) == header]
+        return src, body[0], body[-1]
+
+    picks = defaultdict(dict)
+    for src, t in uses | active:
+        key = input_for(uses[src, t]) if (src, t) in uses else t.text.strip("{}")
+        if site := active.get((src, t)):
+            # Copy the bare column before assembling a member that
+            # would otherwise select an outer braced column.
+            block = suite(site)
+            picks[block][key] = name_for(block, key, "active")
+            key = picks[block][key]
+        src.input_patterns.add(t.start)
+        src.replace(t.start, t.end, "{" + key + "}")
+    for block, selected in picks.items():
+        _save_inputs(*block, selected)
 
 
 def unpacked(src):
