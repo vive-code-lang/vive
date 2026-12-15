@@ -11,7 +11,7 @@ ROOT = HERE.parents[3]
 sys.path.insert(0, str(ROOT))
 
 from surface.tests.native import Provider, load
-from surface.tools import edit, provider_snapshot, provider_stage
+from surface.tools import edit, provider_snapshot
 from surface.tools.edit import EditError
 
 PROVIDER = ROOT/'surface/tests/resources/buffered-writer/uncertainty/provider.vive'
@@ -87,17 +87,20 @@ def main():
         provider = out/'provider.vive'
         original = PROVIDER.read_text()
         provider.write_text(original)
-        staged = provider_stage.stage_provider(provider, out/'stage', **opts)
+        checked = provider_snapshot.capture(provider, **opts)
+        staged = out/'stage/provider.vive'
+        staged.parent.mkdir()
+        staged.write_text(original)
         source = packet.materialize(out)
-        baseline = load(source, Provider.for_source(provider, staged.original.interface))
+        baseline = load(source, Provider.for_source(provider, checked.interface))
         api = baseline.api('run')
         before_body, after_body = 'eq tag 0 -> cleaned check_dirty', 'eq tag 1 -> cleaned check_dirty'
         require(original.count(before_body) == 1, 'mutation point changed')
         changed = original.replace(before_body, after_body, 1)
         report['provider_mutation'] = dict(before=before_body, after=after_body)
         for label, path, snapshot in (
-            ('original', provider, staged.original),
-            ('staged', Path(staged.staged.entry), staged.staged),
+            ('original', provider, checked),
+            ('staged', staged, provider_snapshot.capture(staged, **opts)),
         ):
             path.write_text(changed)
             current = provider_snapshot.capture(path, **opts)
@@ -122,7 +125,7 @@ def main():
         original_graph, original_root = edit.source_graph(source, source.read_bytes())
         original_revision = edit.source_revision(original_graph, original_root)
         source.write_text(text.replace(old, new, 1))
-        refreshed = load(source, Provider.for_source(provider, staged.original.interface))
+        refreshed = load(source, Provider.for_source(provider, checked.interface))
         require(refreshed.api('run') == api, 'Source edit changed API')
         changed_graph, changed_root = edit.source_graph(source, source.read_bytes())
         changed_revision = edit.source_revision(changed_graph, changed_root)

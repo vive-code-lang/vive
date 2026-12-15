@@ -350,7 +350,7 @@ out=$(mktemp -d)
 
 [Standard modules](../core/std/modules.md) import the declarations they use.
 Pass `--core-library FILE` to select a separate procedure provider.
-See the [provider and client example](tests/component/test_provider_stage.py).
+See the [provider and client example](tests/build/library-provider/README.md).
 
 For `build-lib`, the running Surface compiler checks and reloads
 providers by default. To use a separate declaration reader, pass
@@ -361,13 +361,16 @@ interpreted mode. These options also apply to `core-api`, `context` and
 `emit-core-export` admit the client and provider together. Pass only
 `--core-library FILE` to select their provider.
 
-The builder copies the client and provider into one private tree. Each
-shared file has one copy, including dependencies in the installed library.
-Both checking and native emission use that tree. For example, the client
-can import `std.search` and `"std/search.vive" as local`. The former selects
-the installed file, and the latter selects the file beside the client.
-Set `VIVE_LIBRARY_ROOT` to the directory containing `core/std` to choose
-a different trusted installation.
+The compiler checks the client and provider together and generates all
+selected C entries from the same captured files. A provider or a relative
+import can be a symlink. The builder rechecks the files and their targets
+before publishing the manifest. If it reports `S_STALE`, run the build
+again after the edits finish.
+
+A client can import both `std.search` from the installation and
+`"std/search.vive" as local` from beside the client. Set `VIVE_LIBRARY_ROOT`
+to the directory containing `core/std` to choose a different trusted
+installation.
 
 Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
 

@@ -1,6 +1,6 @@
 # Frozen-provider native groups
 
-The [group](source.vive) re-exports `run` and defines `raw`. Both call `mix` in the same staged provider. `raw` returns two named scalars for the tag and value. The C caller exercises both symbols with the same four inputs, including an out-of-range argument and an out-of-range result.
+The [group](source.vive) re-exports `run` and defines `raw`. Both call `mix` in the same checked provider. `raw` returns two named scalars for the tag and value. The C caller exercises both symbols with the same four inputs, including an out-of-range argument and an out-of-range result.
 
 ## Compile and run the C caller
 

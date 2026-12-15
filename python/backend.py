@@ -92,7 +92,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         for module in ("authored_source", "context", "core_api", "core_declarations", "core_interface",
                        "driver_host", "edit", "edit_command", "export_groups", "json_wire", "native_driver",
                        "native_frontend", "native_library", "native_library_group", "native_link_layout",
-                       "provider_snapshot", "provider_stage", "resource_edit", "source_file"):
+                       "provider_snapshot", "resource_edit", "source_file"):
             path = f"surface/tools/{module}.py"
             w.write(ROOT / path, "vive/" + path)
         for pattern in ("runtime/*.[ch]", "std/*.vive", "std/native/*.vive", "std/vive.toml",

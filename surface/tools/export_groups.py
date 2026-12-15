@@ -23,7 +23,7 @@ class ExportGroupError(Exception):
 
 
 def fresh(plan):
-    if plan['logical'].resolve()!=plan['graph'].entry or not plan['graph'].unchanged():
+    if not plan['graph'].unchanged():
         raise ExportGroupError('S_STALE','source or import target changed during export planning')
 
 
@@ -37,18 +37,27 @@ class ExportSource(CapturedFiles):
     """Recheck the command spellings and all import edges saved by the compiler."""
 
     def __init__(self, directory, lookups, response):
-        self.directory, self.lookups = directory, lookups
-        self.providers = tuple(path for _, path in lookups[1:])
-        self.module_roots = response['moduleRoots']
+        self.directory = directory
         files = response['files']
         self.root = Source(files[0]['source'], response['imports'])
         super().__init__(lookups[0][1], self.root.text.encode('utf-8'), files)
+        targets = [self.entry, *map(Path, response['providers'])]
+        self.lookups = [(name, path, target)
+                        for (name, path), target in zip(lookups, targets, strict=True)]
 
     def unchanged(self):
-        return all(entry_path(name, self.directory) == path for name, path in self.lookups) and super().unchanged()
+        return all(entry_path(name, self.directory) == path and path.resolve() == target
+                   for name, path, target in self.lookups) and super().unchanged()
 
 
-def read_group(operation, source, entries, providers=(), *, query=request, **options):
+def query_provider(read, *args, **options):
+    try:
+        return read(*args, **options)
+    except EditError as error:
+        raise ExportGroupError('S_STALE', 'Core provider changed during export') from error
+
+
+def read_group(operation, source, entries, providers=(), *, query=request, engine='surface', lake=None, **options):
     validate_entries(entries)
     directory = Path.cwd()
     lookups = [(name, entry_path(name, directory)) for name in (source, *providers)]
@@ -61,6 +70,16 @@ def read_group(operation, source, entries, providers=(), *, query=request, **opt
                     revision=source_revision(graph, graph.root), **revision_scope(graph.root),
                     core_admission=reply['core_admission'], entries=reply['entries'])
     plan = dict(logical=logical, graph=graph, manifest=manifest)
+    if providers:
+        provider_query = dict(engine=engine, lake=lake)
+        # The provider must also check independently of the client.
+        provider = query_provider(capture, *(path for _, path in lookups[1:]), **provider_query)
+        files = graph.physical_files()
+        if (list(provider.roots) != reply['providers'] or
+                any(files.get(path) != text for path, text in provider.sources)):
+            raise ExportGroupError('S_STALE', 'Core provider changed during export planning')
+        plan.update(provider=provider, provider_query=provider_query)
+        manifest['provider_revision'] = provider.revision
     fresh(plan)
     return plan
 
@@ -71,10 +90,6 @@ def prepare(source, entries, *, bundle=False, providers=(), output_dir=None):
     plan = read_group('export-group', source, entries, providers, bundle=bundle,
                       outputDir=str(output_dir or Path.cwd()))
     manifest = plan['manifest']
-    if providers:
-        library = capture(*plan['graph'].providers, engine='surface')
-        plan['provider'] = library
-        manifest['provider_revision'] = library.revision
     files, products = {}, []
     for index, product in enumerate(manifest['entries']):
         entry = product['entry']
@@ -94,7 +109,7 @@ def prepare(source, entries, *, bundle=False, providers=(), output_dir=None):
 
 
 @contextmanager
-def publication(plan, destination, manifest, *, recheck=None):
+def publication(plan, destination, manifest):
     """Create bundle members exclusively. Linking the manifest commits the bundle."""
     fresh(plan)
     destination.mkdir()
@@ -111,8 +126,8 @@ def publication(plan, destination, manifest, *, recheck=None):
         yield create
         with create(pending.name) as stream:
             stream.write((json.dumps(manifest, indent=2) + '\n').encode('utf-8'))
-        if recheck:
-            recheck()
+        if provider := plan.get('provider'):
+            query_provider(provider.require_current, mode='sources', **plan['provider_query'])
         fresh(plan)
         os.link(pending, destination / 'manifest.json')
     except BaseException:
@@ -130,15 +145,7 @@ def publication(plan, destination, manifest, *, recheck=None):
 def publish(plan, destination):
     destination = Path(destination).absolute()
     manifest = plan['manifest']
-    provider = plan.get('provider')
-
-    def recheck():
-        try:
-            provider.require_current(engine='surface', mode='sources')
-        except EditError as error:
-            raise ExportGroupError('S_STALE', 'Core provider changed during export') from error
-
-    with publication(plan, destination, manifest, recheck=recheck if provider else None) as create:
+    with publication(plan, destination, manifest) as create:
         for name, text in plan['files'].items():
             with create(name) as stream:
                 stream.write(text.encode('utf-8'))

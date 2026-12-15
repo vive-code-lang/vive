@@ -1,6 +1,6 @@
 # Native builds from frozen providers
 
-The [client](source.vive) declares `import proc mix`. Select the public worker in the [provider](provider/root.vive) with `--core-library`. The builder stages both source graphs and checks their binding before generating C. The caller expects 42 and 44 for inputs 0 and 1 and checks failure on 30 and 101. The [native tests](../../component/test_provider_library_group.py) exercise edits during staging and publication.
+The [client](source.vive) declares `import proc mix`. Select the public worker in the [provider](provider/root.vive) with `--core-library`. The compiler checks the binding and generates C from the same captured files. The caller expects 42 and 44 for inputs 0 and 1 and checks failure on 30 and 101. The [native tests](../../component/test_provider_library_group.py) exercise temporary edits and redirected symlinks during compilation and publication.
 
 ## Compile and run the C caller
 
