@@ -505,7 +505,10 @@ The [offer proof](../Vive/Core/Reference/Library/Collection/Dense/Insert/Indexed
 also tracks what happens to the incoming item. In `put_owner`, success
 moves it into the vector and returns `Stored(0)`. If the index exceeds
 the length or the reservation refuses, the original owner moves into
-`Rejected`. The offer slot is vacant in both cases. `try_owner` uses
+`Rejected`. The offer slot is vacant in both cases. The
+[capacity proof](../Vive/Core/Reference/Library/Collection/Dense/Insert/Room.lean)
+follows the selected growth and reservation steps. Spare capacity and a
+doubling that overflows a word both bypass the allocator. `try_owner` uses
 the same replies and refuses a full vector without allocating. In `offer_pair`,
 `val x` keeps the original pair and supplies a copy. The caller returns
 `(0, 0)` on success and `(1, 0)` on refusal.

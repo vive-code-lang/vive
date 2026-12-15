@@ -1,81 +1,82 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Dense.Insert.Growth
+import Vive.Core.Reference.Library.Collection.Delegate
+import Vive.Core.Reference.Library.Collection.Laws.Construction.Model
 
-/-! Check the selected growth worker and raw reservation. Existing
-    spare capacity bypasses allocation. -/
+/-! Follow the capacity request through the selected growth worker.
+    Spare capacity and unrepresentable growth skip the allocator. -/
 namespace Vive.Core.Reference.Library.Collection.Dense.Insert
-open Machine WordVector.Capacity
-
-def roomCode (grow : String) : List Instr :=
-  [.step (.len 2 0) 1 1,.step (.capacity 3 0) 2 2,.step (.cmp .le (.reg 3) (.reg 2)) 3 5,
-   .step (.call grow [] [3,1] []) 4 6,.step (.reserve 0 (.reg 1)) 5 6,.ret true,.ret false]
-
-structure RoomWorker (p : Checked) (q : CheckedProc) where
-  grow : Worker p (fun q => PLift (Growth.Certificate q))
-  code : Body q (roomCode grow.name) 3
-
-def RoomWorker.read? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (RoomWorker p q) := do
-  let grow ← Worker.find? p q 3 Growth.certify?
-  let code ← body? q (roomCode grow.name) 3
-  return ⟨grow,code.down⟩
+open WordVector.Capacity
 
 def owner (r : Request) (cap : Nat) := #[some (Value.buffer cap r.items)]
-private def working (r : Request) (cap : Nat) (next : Option Value := none) :=
-  #[some (.buffer cap r.items),next,word r.items.size.toUInt64,word r.cap.toUInt64]
+private def input (r : Request) : Input :=
+  ({policy:=r.policy,mem:=r.mem} : Input).bind Sequence.buffer (r.cap,r.items)
 
-private theorem RoomWorker.enter (h : RoomWorker p q) (r : Request) :
-    run p r.policy q r.mem (fuel+3) 0 (entrySlots q (owner r r.cap)) =
-      run p r.policy q r.mem fuel (if r.items.size<r.cap then 5 else 3) (working r r.cap) := by
-  let first : Slots := #[some (.buffer r.cap r.items),none,none,none]
-  let len := first.set! 2 (word r.items.size.toUInt64)
-  let ready := working r r.cap
-  have measure : runOp r.policy first r.mem (.len 2 0) =.ok ⟨true,len,r.mem⟩ := rfl
-  have cap : runOp r.policy len r.mem (.capacity 3 0) =.ok ⟨true,ready,r.mem⟩ := rfl
-  have full : runOp r.policy ready r.mem (.cmp .le (.reg 3) (.reg 2)) =
-      .ok ⟨decide (r.cap≤r.items.size),ready,r.mem⟩ := by
-    rw [show decide (r.cap≤r.items.size) = decide (r.cap.toUInt64≤r.items.size.toUInt64) by
-      simp [UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' r.fit,
-        UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt r.valid r.fit)]];rfl
-  rw [entry_vacant_locals h.code.vacant]
-  change run p r.policy q r.mem (fuel+3) 0 first = _
-  rw [step (h.code.site 0) measure,if_pos rfl,step (h.code.site 1) cap,if_pos rfl,step (h.code.site 2) full]
-  by_cases spare : r.items.size<r.cap <;> simp [spare,ready,Nat.le_of_not_gt,Nat.not_le_of_gt]
+private def before := [some (store Sequence.buffer)]
+private def cap := capacity Sequence.buffer
+private def allocate (n : Scalar) : Tree Outcome :=
+  let d := Demand.grow Sequence.buffer n
+  .branch (.admit [] d) (success [some (Issue.mark [] d)] [.request d true])
+    (.leaf ⟨false,before,[.request d false]⟩)
+private def plan : Contract :=
+  ⟨before,.branch (.cmp .lt (length Sequence.buffer) cap) (success before)
+    (.branch (.cmp .eq cap 0) (allocate 4)
+      (.branch (.cmp .le cap (cap+cap)) (allocate (cap+cap)) (refuse before)))⟩
 
-private theorem allocate (r : Request) (fit : fits r.cap) (award : ticket r=(ok,m)) :
-    runOp r.policy (working r r.cap (word (growth r.cap).toUInt64)) r.mem (.reserve 0 (.reg 1)) =
-      .ok ⟨ok,working r (if ok then growth r.cap else r.cap) (word (growth r.cap).toUInt64),m⟩ := by
-  let start := working r r.cap (word (growth r.cap).toUInt64)
-  have vec : liveAt start 0=.ok (.buffer r.cap r.items) := rfl
-  have target : readArg start (.reg 1)=.ok (growth r.cap).toUInt64 := rfl
-  have size : (growth r.cap).toUInt64.toNat=growth r.cap := UInt64.toNat_ofNat_of_lt' (of_decide_eq_true fit)
-  change runOp r.policy start r.mem _ = _
-  unfold ticket at award
-  simp only [runOp,vec,target,size,Value.growth,Nat.not_le.mpr (larger r.cap),award,↓reduceIte,
-    bind,Except.bind,pure,Except.pure]
-  cases ok <;> rfl
+def roomSpec (r : Request) : Adapter.Call :=
+  ⟨owner r r.cap,r.mem,r.policy,0,(room r).ok,owner r (room r).cap,(room r).mem⟩
 
-theorem RoomWorker.executes (h : RoomWorker p q) (r : Request) :
-    Returns p r.policy 11 (frame q (owner r r.cap)) r.mem (room r).ok (owner r (room r).cap) (room r).mem := by
-  let start := working r r.cap
-  have pre := h.enter (fuel:=8) r
-  by_cases spare : r.items.size < r.cap
-  · rw [room,if_pos spare]
-    rw [if_pos spare] at pre
-    exact ⟨start,pre.trans (ret (h.code.site 5)),rfl⟩
-  rw [if_neg spare] at pre
-  let ready := working r r.cap (if fits r.cap then word (growth r.cap).toUInt64 else none)
-  have site : q.code[3]?=some (.step (.call h.grow.name [] [3,1] []) 4 6) := h.code.site 3
-  have callee := Growth.Certificate.chooses (p:=p) (policy:=r.policy) (m:=r.mem) h.grow.cert.down r.fit
-  have pass : ([3,1].map fun i => start[i]!).toArray=Growth.args r.cap := rfl
-  have tail : Returns p r.policy 2 ⟨q,if fits r.cap then 4 else 6,ready⟩ r.mem
-      (room r).ok (owner r (room r).cap) (room r).mem := by
-    by_cases fit : fits r.cap <;> simp only [ready,room,spare,fit,↓reduceIte]
-    · generalize reply : ticket r = a
-      obtain ⟨ok,m⟩ := a
-      have put := allocate r fit reply
-      cases ok
-      · exact ⟨_,(step (h.code.site 4) put).trans (ret (h.code.site 6)),rfl⟩
-      · exact ⟨_,(step (h.code.site 4) put).trans (ret (h.code.site 5)),rfl⟩
-    · exact ⟨start,ret (h.code.site 6),rfl⟩
-  exact (h.grow.call site pass callee (by change 2≤2;decide) rfl tail).before pre
+private theorem requested (r : Request) (full : ¬r.items.size < r.cap) (fit : fits r.cap)
+    (width : index (input r) n = growth r.cap) :
+    (Contract.mk before (allocate n)).spec (input r)=roomSpec r := by
+  let d := Demand.grow Sequence.buffer n
+  have ask : d.ask (input r) r.mem = ticket r := by
+    change Reference.request r.policy r.mem (index (input r) n-r.cap) = _
+    rw [width];rfl
+  have store : d.build (input r) r.mem.owners = .buffer (growth r.cap) r.items := by
+    change (if index (input r) n≤r.cap then _ else Value.buffer (index (input r) n) r.items)=_
+    rw [width,if_neg (Nat.not_le_of_lt (larger _))]
+  unfold allocate
+  rw [Construction.conditional]
+  simp only [roomSpec,room,if_neg full,if_pos fit]
+  change (if (d.ask (input r) r.mem).1 then _ else _) = _
+  rw [ask]
+  cases res : ticket r with
+  | mk ok mem =>
+    have paid : d.paid (input r) r.mem ok = mem := by simp [Demand.paid,ask,res,d,Demand.creates,Demand.relinquish]
+    cases ok
+    · change Adapter.Call.mk _ _ _ _ _ _ (d.paid (input r) r.mem false) = _
+      rw [paid];rfl
+    · change Adapter.Call.mk _ _ _ _ _ #[some (d.build (input r) r.mem.owners)] (d.paid (input r) r.mem true) = _
+      rw [paid,store];rfl
+
+private theorem meaning (r : Request) : plan.spec (input r) = roomSpec r := by
+  unfold plan
+  rw [Construction.conditional]
+  change (if IR.Cmp.lt.eval r.items.size.toUInt64 r.cap.toUInt64 then _ else _) = _
+  rw [cmp_lt (Nat.lt_of_le_of_lt r.valid r.fit) r.fit]
+  simp only [decide_eq_true_eq]
+  split
+  · simp only [roomSpec,room,if_pos ‹_›];rfl
+  · rename_i full
+    rw [Construction.conditional]
+    change (if IR.Cmp.eq.eval r.cap.toUInt64 0 then _ else _) = _
+    simp only [IR.Cmp.eval,beq_iff_eq,←UInt64.toNat_inj,UInt64.toNat_ofNat_of_lt' r.fit,UInt64.toNat_zero]
+    split
+    · rename_i z
+      exact requested r full (by rw [z];decide) (by rw [z];rfl)
+    · rename_i nz
+      rw [Construction.conditional]
+      have double : evaluate (input r) (cap+cap) = (growth r.cap).toUInt64 := by
+        rw [growth,if_neg nz];exact (UInt64.ofNat_add ..).symm
+      have carry : IR.Cmp.le.eval r.cap.toUInt64 (growth r.cap).toUInt64 = fits r.cap := by
+        unfold fits growth;rw [if_neg nz];exact addition_fits r.fit r.fit
+      change (if IR.Cmp.le.eval r.cap.toUInt64 (evaluate (input r) (cap+cap)) then _ else _) = _
+      rw [double,carry]
+      split
+      · rename_i fit
+        exact requested r full fit (by unfold index;rw [double,UInt64.toNat_ofNat_of_lt' (of_decide_eq_true fit)])
+      · simp only [roomSpec,room,if_neg full,if_neg ‹_›];rfl
+
+def room? := Delegate.lift roomSpec input meaning
 end Vive.Core.Reference.Library.Collection.Dense.Insert

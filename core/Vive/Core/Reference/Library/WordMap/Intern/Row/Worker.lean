@@ -19,15 +19,12 @@ private theorem describes (y : Run (K:=K) b) : probe.Describes (world b y) b.hit
     have value : y.x.selected=n := by simp [Input.selected,e]
     rw [←value];rfl
 
-private def room (on : b.reserve) (c : Insert.RoomWorker p q) :
-    Summary (world (K:=K) b) p (entry (world b) q #[atom .rows]) 0 :=
-  ⟨b.space,#[atom .room],1,⟨11,0⟩,false,fun y => by
-    have run := c.executes y.x.rows
-    have fresh : y.x.room=Insert.room y.x.rows := by rw [Input.room,y.reserve,if_pos on]
-    rw [←fresh,y.room] at run
-    change Returns _ _ (11+0*_) _ _ _ _ _
-    rw [Nat.zero_mul,Nat.add_zero]
-    exact run,by intro z;contradiction⟩
+private def room (p : Checked) (b : Phase) (on : b.reserve) : Summarize (world (K:=K) b) p :=
+  Collection.Delegate.service 0 ⟨#[atom .rows],b.space,#[atom .room],1⟩
+    (fun y => y.x.rows) (fun _ => Nat.zero_le _) (fun y => by
+      have fresh : y.x.room=Insert.room y.x.rows := by rw [Input.room,y.reserve,if_pos on]
+      unfold Insert.roomSpec
+      rw [←fresh,y.room];rfl) (Insert.room? p)
 
 private def before : Frame := #[atom .cells,reg .mask,reg .pos,reg .hash,atom .query,reg .count]
 private def added : Frame := #[atom .written,reg .newMask,reg .dest,.vacant,.vacant,.vacant]
@@ -56,9 +53,8 @@ private def insert (entered : b=.entered align s)
 
 def worker [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (b : Phase) :
     Summarize (world (K:=K) b) p := fun q f m => do
-  if h : f=#[atom .rows] ∧ m=0 ∧ b.reserve then
-    let c ← Insert.RoomWorker.read? p q
-    return h.1 ▸ h.2.1 ▸ room h.2.2 c
+  if on : b.reserve then
+    if let some c := room p b on q f m then return c
   if h : f=before ∧ m=stage b then
     match b with
     | .denied => none

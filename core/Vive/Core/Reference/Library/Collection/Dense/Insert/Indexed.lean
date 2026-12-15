@@ -97,19 +97,15 @@ private theorem inside (x : Input true w b) (fit : b.order ≠ .gt) : x.val.inde
   Nat.le_of_not_gt (fun h => fit ((congrArg Label.order x.property).symm.trans (past.mpr h)))
 
 private def need (v : Role) : Symbols := #[.object (.atom v)]
-private def allocate (g : RoomWorker p q) :
-    Summary (env (w:=w) (b:=b) true i) p (entry (env true i) q (need .src)) 0 :=
-  ⟨b.ok,need (if b.ok then .reserved else .src),1,⟨11,0⟩,false,fun x => by
-    let r := x.val.toRequest
-    have run := g.executes r
-    change Returns _ _ (11+0*_) _ _ _ _ _
-    rw [Nat.zero_mul,Nat.add_zero,←granted x]
-    by_cases yes : (room x.val.toRequest).ok
-    · rw [if_pos yes]
-      exact run
-    · rw [if_neg yes]
-      rw [refusal r yes] at run
-      exact run,by intro z;contradiction⟩
+private def allocate (w i : Bool) (p : Checked) (b : Label) : Summarize (env (w:=w) (b:=b) true i) p :=
+  Delegate.service 0 ⟨need .src,b.ok,need (if b.ok then .reserved else .src),1⟩
+    (fun x => x.val.toRequest) (fun _ => Nat.zero_le _)
+    (fun x => by
+      unfold roomSpec
+      rw [←granted x]
+      by_cases yes : (room x.val.toRequest).ok
+      · rw [if_pos yes];rfl
+      · rw [if_neg yes,refusal _ yes];rfl) (room? p)
 
 private def place (g : Certificate q) (fit : b.order ≠ .gt) (yes : b.ok) :
     Summary (env (w:=w) (b:=b) true true) p (entry (env true true) q (fields true .reserved (itemSlot w))) 1 :=
@@ -143,9 +139,7 @@ private theorem put (x : Input true w b) (yes : b.ok) (f : Symbols)
 
 private def worker [DecidableEq Instr] (w i : Bool) (p : Checked) (b : Label) :
     Summarize (env (w:=w) (b:=b) true i) p := fun q f m => do
-  if h : f=need .src ∧ m=0 then
-    let g ← RoomWorker.read? p q
-    return h.1 ▸ h.2 ▸ allocate g
+  if let some g := allocate w i p b q f m then return g
   if h : f=fields true .reserved (itemSlot w) ∧ m=1 ∧ i=true ∧ b.order≠.gt ∧ b.ok then
     let g ← Insert.read? q
     return (by
