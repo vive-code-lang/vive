@@ -75,7 +75,7 @@ private theorem package_read {lookup : SourceLookup}
 
 /-- A split implementation binds the first publishing image's shared interface. -/
 theorem package_implementation (cert : Physical.Certificate ((packageCatalog sources p units).publisher q.decl.name) q)
-    (shared : Physical.shared cert.source.declaration) :
+    (shared : Physical.sourceOf cert.source.declaration = .shared) :
     ∃ a sig, publisher sources q.decl.name = some a ∧
       Physical.claim a.sources q.decl.origin q.decl.location cert.source.declaration.words = some sig ∧
       sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by

@@ -746,6 +746,20 @@ of type `Counter` in a `proc` uses the same `type Counter = word` alias
 as its `fn` caller. A different callee body can invalidate
 `sourceProgram` even if the caller’s own `sourceEvaluation` still holds.
 
+To inspect a saved role signature with a labelled body, run
+
+```sh
+./vive emit-core-export core/tests/integration/compatibility/1.0/slots.vive --entry rejoin --export-name rejoin -o /tmp/rejoin.vive
+./dev coverage /tmp/rejoin.vive rejoin
+```
+
+Both `rejoin` and `split` appear in `workers.physical`. For `= core`
+and `= core(name)`, the reader uses the role signature and slot names
+elaborated at that site. `sourceContract` checks the logical takes as
+well as the physical slots on each exit. A taken input can return in
+the same slot. Changing the take to an edit can invalidate the proof
+even when both exits leave the same slots live.
+
 Run `./dev coverage core/tests/integration/callable/reduce.vive dynamic_fold`
 for a variant that delegates two methods. Each private dispatcher stores
 a method frame with a binding at the same source site. The reader checks

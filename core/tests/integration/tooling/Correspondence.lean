@@ -87,6 +87,25 @@ private def packaged (files : Source.Files) (name : String) : IO Unit := do
   let linked ← IO.ofExcept (Compiler.Package.link units)
   allClaims linked (reportPackage units [a] linked)
 
+private def testCoreBindings : IO Unit := do
+  let text := "fn bump(x:word):word = core(out)
+  add out x 1
+  return ok
+end
+pub proc run(take x:word, dst?:word) -> x, dst ! x = core
+  call bump x dst ?
+  return ok
+end
+"
+  let (files,p) ← unit text
+  allClaims p (report files p)
+  packaged files "bindings"
+  let (edited,_) ← unit ((text.replace "take x" "edit x").replace "-> x, dst ! x" "-> dst")
+  let (g,named) ← IO.ofExcept (p.prepareRoots "run")
+  let rows := (report edited p).claims g named (← IO.ofExcept (g.procedure "run")) {}
+  let some (.string "unsupported") := Compiler.ProofReport.verdict? "sourceOwnership" rows
+    | throw (IO.userError "accepted an edit in place of a returned take")
+
 private def expressions := "module example
 pub fn add(val a:word, val b:word):word
   return a + b
@@ -714,6 +733,7 @@ def ProgramTests.correspondence : IO Unit := do
   testValues
   testVariant
   testSnapshots
+  testCoreBindings
   testRetained
   testScalarOrder
   testFrames

@@ -96,9 +96,7 @@ private theorem core_retained (bound : (b : CoreBody).bind h = .ok raw)
       · cases bound
       · simp only [pure_bind] at bound
         obtain ⟨name,_,done⟩ := bind_ok bound
-        split at done
-        · cases done; exact ⟨site,p,has⟩
-        · cases done
+        split at done <;> cases done <;>
           exact ⟨⟨site.file,site.number,site.spelling⟩, by simp [Vive.Source.Declaration.withFrame,has]⟩
   · cases bound
 

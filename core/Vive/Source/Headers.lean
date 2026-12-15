@@ -273,7 +273,8 @@ def CoreBody.bind (b : CoreBody) (h : Frame.Logical.Header) : Except String Fram
   let d := h.declaration
   let frame := d.procedure.get!.frame
   let some roles := frame.logical | d.header.problem "a Core binding needs a role signature"
-  let h := {h with instructions := true}
+  let d := {d with header := {d.header with content := .text (d.header.words ++ ["=","core"])}}
+  let h := {h with instructions := true, declaration := d}
   let anonymous := roles.success.contains Frame.anonymousResult
   if anonymous && b.result?.isNone then
     d.header.problem "name the anonymous result inside the body with '= core(name)'"

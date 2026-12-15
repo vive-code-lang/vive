@@ -30,20 +30,34 @@ def frame (owner : Publisher) (worker : String) (m : Source.Module) (d : Source.
   let types := params.foldl Surface.Frame.TypeNames.erase environment.calls.nominals
   return {s with signature := types.signature (← expanded),slice?}
 
-/-- A generated private worker carries its method signature on the
-    procedure. Its module must bind that method at the same site. -/
-def dispatcher (d : Source.Declaration) :=
-  d.emptyValue?.isNone && (d.header.words matches ["private","proc",_])
+/-- The marker distinguishes a labelled role body from a split
+    implementation and a generated private method. -/
+inductive HeaderSource where
+  | explicit | role | shared | variant | zero (type : String)
+  deriving DecidableEq
+
+def sourceOf (d : Source.Declaration) : HeaderSource :=
+  match d.words with
+  | "proc" :: _ :: attrs =>
+    if let some (ty,_) := d.emptyValue? then .zero ty
+    else if d.header.words matches ["private","proc",_] then .variant
+    else match attrs.dropWhile (fun a => a == "cold" || a == "deadlock_free") with
+      | ["=","core"] => .role
+      | [] => .shared
+      | _ => .explicit
+  | _ => .explicit
+
+private theorem implicitHeader (h : sourceOf d ≠ .explicit) :
+    ∃ n attrs, d.words = "proc" :: n :: attrs := by
+  unfold sourceOf at h
+  split at h
+  · rename_i n attrs row
+    exact ⟨n,attrs,row⟩
+  · contradiction
 
 def methodBinding (d row : Source.Declaration) : Bool :=
   match row.words with
   | ["bind",_,worker] => d.words[1]? == some worker && row.header.location == d.header.location
-  | _ => false
-
-/-- A shared header names the worker and its modifiers, with no frame operands. -/
-def shared (d : Source.Declaration) : Bool :=
-  match d.words with
-  | "proc" :: _ :: attrs => !dispatcher d && d.emptyValue?.isNone && attrs.all fun a => a == "cold" || a == "deadlock_free"
   | _ => false
 
 /-- The worker name is lexical even when the calling convention is
@@ -58,17 +72,18 @@ where
   signature (kind name : String) (args : List String) : Result Source.Signature := do
     let retained : Source.Exit := ⟨true,[]⟩
     match kind,args with
-    | "proc",_ => do
-      if shared d then
+    | "proc",_ =>
+      match sourceOf d with
+      | .explicit => return (← d.parseProcedure).frame
+      | .role | .variant =>
+        let some proc := d.procedure | throw "missing typed procedure frame"
+        return proc.frame
+      | .shared =>
         let some sig := implementation d.words | throw "missing shared declaration"
         return sig
-      if let some (ty,_) := d.emptyValue? then
+      | .zero ty =>
         return {entry := [place "result" ty false],ok := ⟨false,["result"]⟩,err := retained,
                 logical := some {success := ["result"]}}
-      if dispatcher d then
-        let some proc := d.procedure | throw "missing variant method frame"
-        return proc.frame
-      return (← d.parseProcedure).frame
     | "table",[w] => do
       let _ ← Core.tableWidth w
       return {entry := [place "index" "word"],ok := retained,err := retained}
@@ -117,7 +132,7 @@ def Retained (owner : Publisher) (q : CheckedProc) (s : Frame.Source) : Prop :=
     d.header.location = q.decl.location ∧ header d (owner.implementation q.decl) = .ok p ∧
     ∃ key, workerName d p.name = .ok key ∧ Linked owner q.decl p key ∧
       frame owner q.decl.name m d p key.params (projection? owner q.decl) = .ok s ∧
-      (!dispatcher d || m.declarations.any (methodBinding d)) = true
+      (sourceOf d ≠ .variant ∨ m.declarations.any (methodBinding d))
 
 /-- The expanded frame alone cannot detect a stale source header. -/
 def originalPortsAgree (s : Frame.Source) :=
@@ -190,31 +205,48 @@ theorem Certificate.projected (cert : Certificate owner q) (projected : cert.sou
 /-- A worker without its own signature must bind the frame at that site.
     Its logical takes name the same input slots as the checked implementation. -/
 theorem Certificate.implementation (cert : Certificate owner q)
-    (h : shared cert.source.declaration) :
+    (h : sourceOf cert.source.declaration = .shared) :
     ∃ sig, owner.implementation q.decl cert.source.declaration.words = some sig ∧
       sig.logical.map (·.consumed.names) = q.decl.takenInputs? := by
   obtain ⟨_,_,d,p,_,_,_,_,_,parsed,_,_,roles,ready,_⟩ := cert.retained
   obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
   rw [attached] at h ⊢
-  change shared d at h
+  change sourceOf d = .shared at h
   refine ⟨p.frame,?_,roles.2.2⟩
   change owner.implementation q.decl d.words = some p.frame
-  have shape := h
-  unfold shared at shape
-  split at shape <;> try contradiction
-  rename_i n attrs row
+  obtain ⟨n,attrs,row⟩ := implicitHeader (d := d) (by simp [h])
   rw [row]
   cases bound : owner.implementation q.decl ("proc" :: n :: attrs) <;>
     simp [header,header.signature,row,h,bound,pure,Except.pure,throw] at parsed <;> cases parsed <;> rfl
 
+/-- An authored Core binding retains its own role frame and its consumed inputs. -/
+theorem Certificate.role (cert : Certificate owner q) (h : sourceOf cert.source.declaration = .role) :
+    ∃ ms m d worker p, owner.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
+      d ∈ m.declarations ∧ d.header.location = q.decl.location ∧ d.procedure = some worker ∧
+      cert.source.declaration = {d with procedure := some p} ∧
+      p.frame = worker.frame ∧ worker.frame.logical.map (·.consumed.names) = q.decl.takenInputs? := by
+  obtain ⟨ms,m,d,p,read,mem,file,decl,site,parsed,_,_,roles,ready,_⟩ := cert.retained
+  obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
+  rw [attached] at h
+  change sourceOf d = .role at h
+  obtain ⟨n,attrs,row⟩ := implicitHeader (d := d) (by simp [h])
+  cases bound : d.procedure with
+  | none =>
+    simp [header,header.signature,row,h,bound,throw] at parsed
+    cases parsed
+  | some worker =>
+    simp [header,header.signature,row,h,bound,pure,Except.pure] at parsed
+    cases parsed
+    exact ⟨ms,m,d,worker,_,read,mem,file,decl,site,bound,attached,rfl,roles.2.2⟩
+
 /-- The generated method and its worker share a declaration site. -/
-theorem Certificate.binding (cert : Certificate owner q) (generated : dispatcher cert.source.declaration) :
+theorem Certificate.binding (cert : Certificate owner q) (generated : sourceOf cert.source.declaration = .variant) :
     ∃ ms m row, owner.tables.modules.get = .ok ms ∧ m ∈ ms ∧ m.file = some q.decl.origin ∧
       row ∈ m.declarations ∧ methodBinding cert.source.declaration row := by
   obtain ⟨ms,m,d,p,read,mem,file,_,_,_,_,_,_,ready,bound⟩ := cert.retained
   obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
   rw [attached] at generated ⊢
-  change dispatcher d at generated
+  change sourceOf d = .variant at generated
   simp [generated] at bound
   obtain ⟨i,inside,hit⟩ := bound
   exact ⟨ms,m,m.declarations[i],read,mem,file,Array.getElem_mem inside,hit⟩
@@ -237,7 +269,7 @@ private def atSite? (owner : Publisher) (q : CheckedProc) (read : owner.tables.m
           let c ← Frame.contract s q
           have same : p.name = name := Option.some.inj ((header_name parsed).symm.trans spelled)
           if orig : originalPortsAgree s then
-            if bound : !dispatcher d || m.declarations.any (methodBinding d) then
+            if bound : sourceOf d ≠ .variant ∨ m.declarations.any (methodBinding d) then
               return ⟨s,⟨ms,m,d,p,read,mem,file,decl,site,parsed,key,same.symm ▸ named,⟨target,roles⟩,ready,bound⟩,c,orig,by
                 intro t found
                 obtain ⟨_,_,_,_,attached⟩ := frame_inputs ready
