@@ -219,56 +219,44 @@ mutual
 /-- A branch rejoins the next shared instruction before interpretation
     continues. The visit budget includes both arms and every nested call. -/
 private partial def walk (w : Worker) (joins : Option (Nat → Nat)) (active : Option Test)
-    (start stop : Nat) (lap : Lap) : Option Lap := do
-  let p := w.proc
-  let mut pc := start
-  let mut state := lap
-  let mut post := joins
+    (start stop : Nat) (lap : Lap) : Option Lap :=
+  go lap.mapperSteps joins 0 start lap
+where
   -- One visit pays for an operation and a forward edge. Folded guards
   -- can leave a chain of jumps. Keep unused edges in this walk so every
   -- walk visits at most twice its allowance, even on a cycle.
-  let mut edges := 0
-  while pc != stop do
+  go (budget : Nat) (post : Option (Nat → Nat)) (edges pc : Nat) (s : Lap) : Option Lap :=
+    if pc == stop then some s else
+    let p := w.proc
     let ins := p.code[pc]!
-    if let .jump next := ins then
-      if pc < next && edges > 0 then
-        edges := edges - 1
-        pc := next
-        continue
-    edges := edges + 1
-    guard (state.mapperSteps != 0)
-    state := {state with mapperSteps := state.mapperSteps - 1}
+    let useEdge := match ins with
+      | .jump dst => edges != 0 && pc < dst
+      | _ => false
+    if !useEdge && s.mapperSteps == 0 then none else
+    let state := if useEdge then s else {s with mapperSteps := s.mapperSteps - 1}
+    let edges := if useEdge then edges-1 else edges+1
+    let follow := go budget post edges
     match ins with
-    | .ret true => guard (stop == p.code.size); return state
-    | .ret false | .fault => return ← none
-    | .jump next => pc := next
+    | .ret true => if stop == p.code.size then some state else none
+    | .ret false | .fault => none
+    | .jump next => follow next state
     | .step (.cmp cmp a b) yes no =>
-      if yes == no then pc := yes; continue
-      let test : Test := ⟨cmp, ← state.read a, ← state.read b, true⟩
-      if let some take := test.constant? then
-        pc := if take then yes else no
-      else if refuses p no then
-        state ← state.test test
-        pc := yes
-      else if refuses p yes then
-        state ← state.test {test with takeTrue := false}
-        pc := no
-      else
-        if post.isNone then
-          post := joinsFrom? p pc lap.mapperSteps (fun _ => true)
-        let join := (← post) pc
-        state ← split w post active state test yes no join
-        pc := join
-    | .step (.call name [] args windows) yes _ =>
+      if yes == no then follow yes state else do
+        let test : Test := ⟨cmp, ← state.read a, ← state.read b, true⟩
+        if let some take := test.constant? then follow (if take then yes else no) state
+        else if refuses p no then follow yes (← state.test test)
+        else if refuses p yes then follow no (← state.test {test with takeTrue := false})
+        else
+          let lookup ← post <|> joinsFrom? p pc budget (fun _ => true)
+          let join := lookup pc
+          go budget (some lookup) edges join (← split w (some lookup) active state test yes no join)
+    | .step (.call name [] args windows) yes _ => do
       guard (!w.stack.contains name)
       let callee ← w.context.procedure? name
-      state ← enter w.context (name :: w.stack) active callee state args windows
-      pc := yes
-    | .step op yes _ =>
+      follow yes (← enter w.context (name :: w.stack) active callee state args windows)
+    | .step op yes _ => do
       guard (active.isNone || speculatable (w.context.joinStore && state.body.stores.isEmpty) op)
-      state ← state.primitive w.ty op
-      pc := yes
-  return state
+      follow yes (← state.primitive w.ty op)
 
 /-- Carry the shared DAG and remaining budget across the two arms, but
     give each arm its own bindings, tests and stores until the join. -/
