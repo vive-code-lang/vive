@@ -40,7 +40,7 @@ OUTCOMES = {
     "inner_column": 1818,
     "initial_column": 1413,
     "crossed_column": 442,
-    "adjacent_columns": 13111503,
+    "adjacent_columns": 1311150390,
     "joined_selector": 42,
     "selected_places": 753,
     "selected_workers": 23,

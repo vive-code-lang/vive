@@ -240,6 +240,13 @@ the loop selected `A` for both pieces and formed `PAA`. Migration
 preserves both choices. It also keeps a bare member read like
 `K::label` distinct from an input named `{label}`.
 
+`Join` in the same example reads `PxAB` with its defaults and
+`PBAB` when the caller passes `{x}, y, {z}`. Migration saves the
+fixed prefix before the loop and copies later pieces in the scope
+that selected them. Bare `K::y` reads `A` from the inner `y` column in
+both calls. Migration orders the extra inputs so each caller
+can leave its private defaults together in one omitted range.
+
 The [field selection example](../tests/migration/field_binders.vive491)
 passes a generic record in one row and a code family in the next.
 Migration adds a template input that defaults to the original selector.

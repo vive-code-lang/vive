@@ -143,15 +143,38 @@ def _orders(src, row, first, header, mixed, actuals, fallback):
         for key in sorted(added, key=lambda k: k not in owners):
             uses = tuple(key in supplied for supplied, _ in actuals.values())
             together.setdefault(uses, []).append(key)
-        grouped = list(chain.from_iterable(together.values()))
-        yield list(header)[:start] + grouped + list(header)[start:], None
-        # If every call supplies the first override but only some
-        # supply the next, put the latter beside the omitted owners.
+
+        def group_order(groups):
+            keys = [k for uses in groups for k in together[uses]]
+            return list(header)[:start] + keys + list(header)[start:], None
+
+        yield group_order(together)
+        # Put less frequently supplied defaults beside the omitted owners.
         groups = sorted(together, key=lambda uses: (owners.isdisjoint(together[uses]), sum(uses)))
-        grouped = list(chain.from_iterable(together[k] for k in groups))
-        yield list(header)[:start] + grouped + list(header)[start:], None
+        yield group_order(groups)
     yield order, None
     yield list(header) + added, None
+
+    if fallback:
+        # A caller with an open gap must keep omitting inputs until
+        # its last private default. Try each end, opening the fewest
+        # new gaps first. Owners still precede defaults that use them.
+        fixed = [g for g in groups if not owners.isdisjoint(together[g])]
+        gaps = {g: {i for i, given in enumerate(g) if not given}
+                for g in reversed(groups[len(fixed):])}
+        for start_group in gaps:
+            remaining = gaps.copy()
+            pending = remaining.pop(start_group)
+            path = [start_group]
+            while remaining:
+                need = pending & set.union(*remaining.values())
+                group = next((g for g, callers in remaining.items() if need <= callers), None)
+                if group is None:
+                    break
+                pending = remaining.pop(group)
+                path.append(group)
+            else:
+                yield group_order(fixed + path)
 
     # Group independent defaults omitted by every caller next to the
     # lexical owners. This keeps saved arguments inside the one gap,

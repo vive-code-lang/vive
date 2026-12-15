@@ -296,10 +296,10 @@ def eager_names(files, owner, rows):
     def depths(route):
         # Inner binders shadow outer ones of the same exact spelling.
         levels = {}
-        scopes = ((at, env) for (site, _), env, _ in route for at in reversed(enclosing(site)))
-        for depth, (at, env) in enumerate(scopes):
+        scopes = ((at, env, j) for j, ((site, _), env, _) in enumerate(route) for at in reversed(enclosing(site)))
+        for depth, (at, env, j) in enumerate(scopes):
             for field in headers[at][2]:
-                levels.setdefault(column(at, field, env), depth)
+                levels.setdefault(column(at, field, env), (depth, j))
         return levels
 
     saved, callers = defaultdict(dict), defaultdict(dict)
@@ -308,6 +308,23 @@ def eager_names(files, owner, rows):
     # braced formal when an inner column binds the bare spelling.
     active = {(src, t): site for (src, t), site in labels.items()
               if any(t.text in headers[at][2] for at in enclosing(site))}
+
+    @cache
+    def suite(site):
+        # Wrap a complete suite, including continued expressions.
+        src, row = rows[site]
+        if scopes := enclosing(site):
+            head, last, _ = headers[scopes[-1]]
+            for form in src.column_inputs:
+                if src.tokens[form["head"]] == head:
+                    return src, src.tokens[form["first"]], last
+            return src, next(t for t in src.tokens if t.line > head.line), last
+        header = src.template_lines[row[0].line]
+        body = [t for t in src.tokens if src.template_lines.get(t.line) == header]
+        return src, body[0], body[-1]
+
+    picks = defaultdict(dict)
+    resolved = defaultdict(list)
 
     def connect(path, shape, node):
         for child, _, _ in reversed(path):
@@ -329,11 +346,24 @@ def eager_names(files, owner, rows):
                 member = True
                 levels = depths(route)
                 value = env[role]
-                depth = levels.get(value)
-                compound = depth is not None and any(
-                    levels.get(k, levels.get(k.strip("{}"), -1)) > depth for k in adjacent)
-                if not compound and depth is not None and levels.get("{" + value + "}", -1) > depth:
-                    active[root] = site
+                if nearest := levels.get(value):
+                    depth, j = nearest
+                    others = (levels.get(k) or levels.get(k.strip("{}")) for k in adjacent)
+                    compound = any(binding and binding[0] > depth for binding in others)
+                    if not compound:
+                        # Copy the bare column where it binds. Its supplied
+                        # spelling may itself be another input in that scope.
+                        (use, formal), outer, literal = route[j]
+                        source = formal if not literal and outer.get(value, value) != value else value
+                        block = suite(use)
+                        key = name_for(block, source, "active")
+                        picks[block][source] = "{" + key + "}"
+                        end = j if value == formal else None
+                        resolved[root].append((route, shape, end, key))
+                        continue
+                else:
+                    # A braced column alone did not select this bare piece.
+                    compound = "{" + value + "}" in levels
         # Save the name before the first loop that could change it.
         # A caller can already be selecting it when the helper starts.
         for j in reversed(range(len(route))):
@@ -371,6 +401,18 @@ def eager_names(files, owner, rows):
         else:
             if neighbors and not compound:
                 late.append((root, route, shape))
+
+    # A shared bare selection can stay local. Distinct selections and
+    # renamed inputs need an override at each original call.
+    for root, bindings in resolved.items():
+        local = root not in uses and all(end is not None and key == bindings[0][3]
+                                         for _, _, end, key in bindings)
+        for route, shape, end, key in bindings:
+            if not local:
+                end = len(route) - 1
+            node = (route[end][0][0], key, None)
+            supplied[node] = key
+            uses[root] = connect(route[:end], shape, node)
 
     # When only some calls join this name early, the others still
     # supply the bare piece through the same sequence of callers.
@@ -433,29 +475,15 @@ def eager_names(files, owner, rows):
         scope = (child, neighbors) if neighbors else child
         return child.member(name_for(scope, key, kind), key, given)
 
-    @cache
-    def suite(site):
-        # Wrap a complete suite, including continued expressions.
-        src, row = rows[site]
-        if scopes := enclosing(site):
-            head, last, _ = headers[scopes[-1]]
-            for form in src.column_inputs:
-                if src.tokens[form["head"]] == head:
-                    return src, src.tokens[form["first"]], last
-            return src, next(t for t in src.tokens if t.line > head.line), last
-        header = src.template_lines[row[0].line]
-        body = [t for t in src.tokens if src.template_lines.get(t.line) == header]
-        return src, body[0], body[-1]
-
-    picks = defaultdict(dict)
     for src, t in uses | active:
         key = input_for(uses[src, t]) if (src, t) in uses else t.text.strip("{}")
         if site := active.get((src, t)):
             # Copy the bare column before assembling a member that
             # would otherwise select an outer braced column.
             block = suite(site)
-            picks[block][key] = name_for(block, key, "active")
-            key = picks[block][key]
+            alias = name_for(block, key, "active")
+            picks[block].setdefault(key, alias)
+            key = alias
         src.input_patterns.add(t.start)
         src.replace(t.start, t.end, "{" + key + "}")
     for block, selected in picks.items():

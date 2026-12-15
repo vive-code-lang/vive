@@ -2,7 +2,7 @@ type A = u8
 type B = u16
 type C = u32
 type D = u64
-codes K = PAA=3 PBB=5 PBC=7 PAB=1
+codes K = PAA=3 PBB=5 PBC=7 PAB=1 PxAB=2 A=6 PBAB=4
 fragment Width(dst,left=B,right=left)
   static for B {C} in [A D]
     dst = dst *% 100 +% word(K::P{left}{right}) +% {right}.bit_width
@@ -10,6 +10,9 @@ fragment Member(dst,{label}=PBB)
   static for label in [PAA]
     dst = dst *% 100 +% word(
       K::label)
+fragment Join(dst,x=x,{y}={y},z=z)
+  static for x y z in [B A B]
+    dst = dst *% 10 +% word(K::P{x}{y}{z}) +% word(K::y)
 fn main() -> out:word
   out = 0
   expand Width(out)
@@ -17,3 +20,6 @@ fn main() -> out:word
   static for B C in [D A]
     expand Width(out,B,C)
   expand Member(out)
+  static for x y z in [A B A]
+    expand Join(out)
+    expand Join(out,{x},y,{z})
