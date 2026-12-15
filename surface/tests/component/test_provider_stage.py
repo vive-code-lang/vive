@@ -1,15 +1,15 @@
 """Bounded provider relocation keeps captured bytes and lexical files separate."""
-from contextlib import closing
 from dataclasses import replace
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from surface.tools import native_library, provider_snapshot, provider_stage
-from surface.tools.native_frontend import Frontend
+from surface.tools.native_driver import CORE
 
 
 class ProviderStageTests(unittest.TestCase):
@@ -104,14 +104,19 @@ class ProviderStageTests(unittest.TestCase):
         recheck()
         return original, plan
 
-    def result(self, plan, inputs):
-        [product] = plan['manifest']['entries']
-        env = dict(os.environ, VIVE_LIBRARY_ROOT=str(plan['library_root'])) if 'library_root' in plan else None
-        with closing(Frontend(env=env)) as reader:
-            call = reader.request('run', path=self.destination / product['core'],
-                                  source=plan['files'][product['core']],
-                                  entry=product['core_entry'], inputs=inputs)
-        return call['observation']['result']
+    def check_result(self, plan, arguments, expected):
+        product, = plan['manifest']['entries']
+        symbol = 'vive_' + product['entry']
+        source, binary = self.root / 'caller.c', self.root / 'caller'
+        source.write_text(product['code'] + f"""
+int main(void) {{
+    struct {symbol}_result r = {symbol}({arguments});
+    return !(r.ok && r.out0 == {expected});
+}}
+""")
+        subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-I', CORE / 'runtime',
+                        source, '-o', binary], check=True)
+        subprocess.run([binary], check=True)
 
     def test_provider_and_client_keep_separate_installed_and_quoted_names(self):
         self.provider.write_text('import std.search\n'
@@ -129,7 +134,7 @@ class ProviderStageTests(unittest.TestCase):
         local.write_text('pub fn offset():word => 11\n')
         self.assertFalse(original['graph'].unchanged())
         self.assertTrue(plan['graph'].unchanged())
-        self.assertEqual(self.result(plan, ['span:1,3,3', 3]), 18)
+        self.check_result(plan, '(const uint64_t[]){1, 3, 3}, 3, 3', 18)
 
     def test_client_namespace_survives_a_sibling_provider(self):
         folder = self.source / 'maths' / 'numbers'
@@ -141,7 +146,7 @@ class ProviderStageTests(unittest.TestCase):
         provider = folder / 'step.vive'
         provider.write_text('pub fn step(x:word):word => x + 1\n')
         _, plan = self.prepare_client(root, provider, 'run')
-        self.assertEqual(self.result(plan, [21]), 22)
+        self.check_result(plan, '21', 22)
 
     def test_relative_import_keeps_a_siblings_named_dependencies(self):
         folder = self.source / 'util'
