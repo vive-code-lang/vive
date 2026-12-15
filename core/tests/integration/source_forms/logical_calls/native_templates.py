@@ -2610,6 +2610,66 @@ pub fn caller() -> lexical selected worker:word
         self.assertEqual(observe(fn), (29, 18, 17))
         self.check_framed("sourceProgram")
 
+    def test_fragment_holes_only_select_supplied_columns(self):
+        provider = self.work / "provider.vive"
+        helper = """codes Rates = One=11 A_One=13 A_Two=19
+fragment Pick(place dst,syntax key,n:word=word(Rates::{key}))
+  dst = n
+"""
+        outer = """pub fragment Read(place dst,syntax x,syntax T=Two)
+  expand Pick(dst,{x}_{T})
+"""
+        caller = """import provider (Read)
+pub fn caller() -> dst:word
+  static for (X,T) in [(A,One)]
+    expand Read(dst,X)
+"""
+        provider.write_text(helper + outer)
+        self.assertEqual(observe(self.export(caller, []))[0], 19)
+        self.assertEqual(observe(self.export(caller.replace("dst,X)", "dst,X,T)"), []))[0], 13)
+        requested = outer.replace("syntax T=Two", "syntax other={T}")
+        provider.write_text(helper + requested.replace("{x}_{T}", "{x}_{other}"))
+        self.assertEqual(observe(self.export(caller, []))[0], 13)
+        self.source.write_text(caller)
+        unfilled = outer.replace("syntax T=Two", "syntax other=T")
+        for body in (requested, unfilled, unfilled.replace("{x}_{T}", "{T}")):
+            provider.write_text(helper + body)
+            self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "{T}")
+
+        provider.write_text(helper + """pub fragment Read(place dst,syntax T=First)
+  static for (T,`T`) in [(One,Two)]
+    expand Pick(dst,A_{`T`})
+""")
+        caller = """import provider (Read)
+pub fn caller() -> dst:word
+  static for {`T`} in [Other]
+    expand Read(dst)
+"""
+        self.assertEqual(observe(self.export(caller, []))[0], 19)
+        self.assertEqual(observe(self.export(caller.replace("Read(dst)", "Read(dst,Other)"), []))[0], 19)
+
+        provider.write_text(helper + """pub fragment Read(place dst,syntax {`T`}=One)
+  static for {`T`} in [Two]
+    expand Pick(dst,A_{T})
+pub fragment Local(place dst,syntax op)
+  op for slot in [Two]
+    dst = word(Rates::A_{slot})
+""")
+        caller = """import provider (Read,Local)
+fragment Wrap(place dst)
+  static for {T} in [One]
+    expand Read(dst,T)
+family Make name
+  pub fn name() -> nested direct suffix:word
+    expand Wrap(nested)
+    static for {T} in [One]
+      expand Read(direct,T)
+    static for op slot in [static One]
+      expand Local(suffix,op)
+instantiate Make caller
+"""
+        self.assertEqual(observe(self.export(caller, [])), (13, 13, 19))
+
     def test_forwarded_role_prefers_an_exact_column(self):
         fn = self.export("""fn pass(x0:word):word => x0
 pub fn caller() -> plain via quoted:word

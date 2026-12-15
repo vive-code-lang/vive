@@ -2938,6 +2938,11 @@ Pass `instantiate Step(.., amount)` to use the row’s amount.
 
 A loop that binds `Left` leaves the helper’s `syntax book=Left`
 unchanged. Pass `Left` explicitly to read the selected column.
+If the helper’s body uses `{prefix}_{T}`, bind `T` inside it or
+give it a `syntax T` input. Passing `prefix` alone leaves
+`{T}` unbound even in a caller’s `static for T` loop.
+A default such as `syntax key={T}` requests that column for
+`key`. Use `{prefix}_{key}` to read it.
 Later defaults such as `n:u8={book}::Width` follow the scope of
 `book`, even if the helper comes from another file. If nested loops
 bind both `item` and `` `item` ``, `..` uses the bare `item` for

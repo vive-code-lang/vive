@@ -71,8 +71,9 @@ def point (ts : Array Token) (outer : Frame.Substitution.Bindings)
     (stack : List Frame.RowBinding.Scope) (i : Nat) (t : Token) (sources : Frame.RowBinding.Lexical) :=
   let live := if stack.isEmpty then [] else Frame.RowBinding.active ts i t stack
   let env := Frame.RowBinding.bindings ts outer live i t sources.rows
-  let plain := Frame.RowBinding.unbound env t || Frame.RowBinding.Lexical.literal sources env ts i t
-  let value := if plain then t else Frame.RowBinding.token env t sources
+  let view := sources.columns env t
+  let plain := Frame.RowBinding.unbound view t || Frame.RowBinding.Lexical.literal sources view ts i t
+  let value := if plain then t else Frame.RowBinding.token view t sources
   (env,Frame.RowBinding.descend ts env live i value.text sources.rows)
 
 /-- A continuation in an indented body or an open inline selector
@@ -97,8 +98,13 @@ def scopes (sources : Frame.RowBinding.Lexical) (env : Frame.Substitution.Bindin
   | 0 => []
   | i+1 => if h : i < ts.size then (point ts env (scopes sources env ts i) i ts[i] sources).2 else []
 
-def envAt (sources : Frame.RowBinding.Lexical) (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) :=
+def bindingsAt (sources : Frame.RowBinding.Lexical) (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) :=
   if h : i < ts.size then (point ts env (scopes sources env ts i) i ts[i] sources).1 else env
+
+/-- Shadowed access affects just the token being read. A nested
+    directive still inherits all the bindings available at its head. -/
+def envAt (sources : Frame.RowBinding.Lexical) (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) :=
+  if h : i < ts.size then sources.columns (bindingsAt sources env ts i) ts[i] else env
 
 def copy (sources : Frame.RowBinding.Lexical) (env : Std.HashMap String String) (ts : Array Token) (i : Nat) (t : Token) :=
   let bound := envAt sources env ts i
@@ -347,24 +353,27 @@ theorem unbound_copy (sites : Frame.RowSites) (plain : unbound env t = true) :
 theorem bindings_eq (h : i < (ts : Array Token).size) :
     let stack := scopes sources env ts i
     let live := if stack.isEmpty then [] else Frame.RowBinding.active ts i ts[i] stack
-    Frame.RowBinding.bindings ts env live i ts[i] sources.rows = envAt sources env ts i := by
-  simp only [envAt,dif_pos h,point]
+    Frame.RowBinding.bindings ts env live i ts[i] sources.rows = bindingsAt sources env ts i := by
+  simp only [bindingsAt,dif_pos h,point]
 
 theorem descend_eq (h : i < (ts : Array Token).size) :
     let stack := scopes sources env ts i
     let live := if stack.isEmpty then [] else Frame.RowBinding.active ts i ts[i] stack
-    let b := envAt sources env ts i
+    let outer := bindingsAt sources env ts i
+    let b := sources.columns outer ts[i]
     let plain := Frame.RowBinding.unbound b ts[i] || Frame.RowBinding.Lexical.literal sources b ts i ts[i]
     let value := if plain then ts[i] else Frame.RowBinding.token b ts[i] sources
-    Frame.RowBinding.descend ts b live i value.text sources.rows = scopes sources env ts (i+1) := by
-  simp only [envAt,scopes,dif_pos h,point]
+    Frame.RowBinding.descend ts outer live i value.text sources.rows = scopes sources env ts (i+1) := by
+  simp only [bindingsAt,scopes,dif_pos h,point]
 
 theorem emitted_eq (live : i < (ts : Array Token).size) :
-    let b := envAt sources env ts i
+    let b := sources.columns (bindingsAt sources env ts i) ts[i]
     let plain := Frame.RowBinding.unbound b ts[i] || Frame.RowBinding.Lexical.literal sources b ts i ts[i]
     let value := if plain then ts[i] else Frame.RowBinding.token b ts[i] sources
     (if plain then ts[i] else Frame.RowBinding.resolveCell b ts i (Frame.RowBinding.selected sources sites b ts i ts[i] value)) = resolvedCopy sources sites env ts i ts[i] := by
   dsimp only
+  rw [show sources.columns (bindingsAt sources env ts i) ts[i] = envAt sources env ts i by
+    simp [envAt,live]]
   have here : Frame.RowBinding.token (envAt sources env ts i) ts[i] sources = copy sources env ts i ts[i] := by
     have same (v : Token) (text : String) :
         (if text == v.text then none else some {v with text}).getD v = {v with text} := by
@@ -388,6 +397,24 @@ theorem emitted_eq (live : i < (ts : Array Token).size) :
   · by_cases literal : Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i ts[i] <;>
       simp [resolvedCopy,locatedCopy,literal,skip]
 
+open Frame.RowBinding in
+theorem plain_view (scope : Lexical) (env : Frame.Substitution.Bindings) (t : Token) :
+    (if unbound env t then env else scope.columns env t) = scope.columns env t ∧
+    unbound env t = unbound (scope.columns env t) t := by
+  by_cases ordinary : t.role = .ordinary
+  · by_cases hole : t.text.contains '{'
+    · simp [unbound,hole]
+    have head : t.text.front ≠ '{' := by
+      generalize t.text = src at hole ⊢
+      rcases src with ⟨_ | ⟨c,cs⟩⟩
+      · decide
+      intro h
+      change c = '{' at h
+      exact hole ((ViveProofs.Text.contains_iff _ _).mpr (by simp [h]))
+    simp [Lexical.columns,Frame.Family.bracedName,Frame.Family.inBraces,head,ordinary,hole]
+  · have bound (e) : unbound e t = false := Bool.eq_false_iff.mpr fun h => ordinary (unbound_role h)
+    simp [bound]
+
 theorem walk_eq (sources : Frame.RowBinding.Lexical) (sites : Frame.RowSites) (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) (out : Array Token)
     (saved : Frame.RowBinding.InnerRows) :
     (Frame.RowBinding.walk ts env i (scopes sources env ts i) out sites sources saved).1.toList =
@@ -396,7 +423,8 @@ theorem walk_eq (sources : Frame.RowBinding.Lexical) (sites : Frame.RowSites) (e
   split
   · rename_i live
     dsimp only
-    rw [bindings_eq live,descend_eq live]
+    have view := plain_view sources (bindingsAt sources env ts i) ts[i]
+    rw [bindings_eq live,view.1,view.2,descend_eq live]
     rw [emitted_eq live,walk_eq,List.drop_eq_getElem_cons (show i < (ts.toList.mapIdx (resolvedCopy sources sites env ts)).length by simpa)]
     simp
   · rename_i end_

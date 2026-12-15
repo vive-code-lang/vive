@@ -33,6 +33,7 @@ structure InputBindings (roles : Type) where
   definition : String × Nat
   address? : Option String
   find? : String → Option (SuppliedInput roles)
+  parameter : Bool
 
 inductive RoleScope where
   | statement (inputs : InputBindings RoleScope)
@@ -127,6 +128,8 @@ inductive RowRole where
   | joined (args : ArgumentRows)
   /-- Catalog operands keep their suppliers when projection rewrites a row. -/
   | columns (owners : Thunk ColumnOrigins)
+  /-- An annotation or default can request an enclosing selection explicitly. -/
+  | parameter
   deriving Inhabited
 
 def RowRole.isHead (role : RowRole) := role matches .head _
@@ -389,7 +392,7 @@ def RowOrigin.holesAt (row : RowOrigin) (column : Nat) (text : String) (source :
 
 def RowOrigin.literal? (o : RowOrigin) :=
   o.file.map fun file =>
-    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.privateRoots.selected?.map (·.address),o.input?⟩
+    let roles? := o.statement?.map fun name => RoleScope.statement ⟨name,o.privateRoots.selected?.map (·.address),o.input?,o.role matches .parameter⟩
     {file,instance? := o.instance?,roles? : ModuleSite}
 
 /-- The lexical module of a token at its first column. A literal or

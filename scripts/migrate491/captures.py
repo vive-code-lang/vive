@@ -732,17 +732,27 @@ def _caller_columns(files, owner, words, rows):
         key = fresh(f.inputs | {t.text for t in src.tokens}, "suffix_" + tail)
         return f.member(key, tail, {})
 
+    loops = {str(path): src.static_scopes.values() for path, src in files.items()}
+
+    @cache
+    def visible(path, line):
+        return {name for first, last, names in loops.get(path, ())
+                if first.line <= line <= last.line for name in names}
+
+    # Outside the private binder's scope a forwarded hole reads the caller's column.
+    for path, src in files.items():
+        for hole, calls in src.forwarded_holes.items():
+            keys = {hole, hole[1:-1]}
+            for line in calls:
+                f = owner.get(f"{path}:{line}")
+                if (f and keys & f.supplied_columns
+                        and keys.isdisjoint(f.bound | f.inputs | visible(str(path), line))):
+                    f.member(hole, hole, {})
+
     @cache
     def shadowed():
         # A literal can cross several fragments on its way to a default.
         # Index only the arguments that also spell a caller column.
-        loops = {str(path): src.static_scopes.values() for path, src in files.items()}
-
-        @cache
-        def visible(path, line):
-            return {name for first, last, names in loops.get(path, ())
-                    if first.line <= line <= last.line for name in names}
-
         scopes = defaultdict(set)
         for calls in next(iter(files.values())).invocations.values():
             (path, line), args = calls[0]

@@ -112,6 +112,27 @@ def Lexical.free (lex : Lexical) (t : Token) (key : String) :=
   ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
     !visible lex.rows lex.headers provider.definition key
 
+@[inline] private def hasColumn (has : String → Bool) (key : String) :=
+  let name := Family.roleKey key
+  let bound := fun k => has k || has ("{" ++ k ++ "}")
+  bound name || bound ("`" ++ name ++ "`")
+
+/-- A hole in a parameter can request the surrounding column.
+    A body hole requires an input supplied from that column's scope. -/
+def Lexical.suppliedColumn (lex : Lexical) (t : Token) (provider : StatementInputs) (key : String) :=
+  let target := Family.roleKey key
+  let fromCaller := fun (arg : StatementInput) =>
+    arg.supplier?.all (fun id => visible lex.rows lex.headers id key)
+  let formal := fun name => (provider.find? name).any fun arg =>
+    Family.roleKey arg.text == target && fromCaller arg
+  provider.parameter || hasColumn formal key || lex.rows[t.sourceLine-1]?.any fun row =>
+    row.statement? == some provider.definition && row.caller.fold (init:=false) fun found name value =>
+      found || Family.roleKey value == target && (row.input? name).any fromCaller
+
+def Lexical.unsupplied (lex : Lexical) (t : Token) (key : String) :=
+  ((ownerAt? lex.rows t.toSite).bind (·.inputs?)).any fun provider =>
+    !visible lex.rows lex.headers provider.definition key && !lex.suppliedColumn t provider key
+
 /-- Each rendered private symbol has one extra terminal character. -/
 private def component (t : Token) (i : Nat) : Token :=
   let off := if t.text.contains Identifier.privatePrefix.front then
@@ -327,6 +348,31 @@ def literal (sources : Array RowOrigin) (env : Substitution.Bindings) (ts : Arra
     row.lookup (t.sourceColumn-1) false fun first width offset =>
       offset == 0 || row.fragment.any fun origin =>
         (origin.copiedHole? (sourceSlice origin.source first width origin.positions) offset).isSome
+
+/-- An inaccessible braced key must not hide a visible bare key.
+    Otherwise defer the token with all its source offsets intact. -/
+@[inline] def Lexical.columns (lex : Lexical) (env : Substitution.Bindings) (t : Token) :=
+  if lex.headers.isEmpty then env else
+    let select := fun (env : Substitution.Bindings) (i : Nat) (key : String) =>
+      let chosen := cellKey env key
+      let part := if i == 0 then t else component t i
+      if key.front != '{' || !env.contains chosen || !lex.unsupplied part chosen then env else
+        let bare := Family.unbraced chosen
+        if bare != chosen && env.contains bare && !lex.free part bare then env.erase chosen else {}
+    if Family.bracedName t.text then select env 0 t.text
+    else if t.text.contains '{' then Id.run do
+      let marks := match t.role with | .composed parts => parts | _ => []
+      let mut view := env
+      for pos in [:t.text.utf8ByteSize] do
+        if Lexer.byteAt t.text pos != Lexer.ascii '{' then continue
+        let i := if t.text.utf8ByteSize == t.text.length then pos else (t.text.extract 0 ⟨pos⟩).length
+        if (marks.lookup i).any (fun m => m.spelling?.any privateName) then continue
+        let stop := Substitution.holeEnd t.text ⟨pos⟩
+        if t.text.get stop == '}' then view := select view i (t.text.extract ⟨pos⟩ (t.text.next stop))
+      return view
+    else match t.role with
+      | .composed [(0,m)] => if m.width == t.text.length then select env 0 (firstKey env t) else env
+      | _ => env
 
 @[inline] def Lexical.literal (lex : Lexical) (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
   RowBinding.literal lex.rows env ts i t || !lex.headers.isEmpty && match t.role with
@@ -593,10 +639,12 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     let live := if stack.isEmpty then [] else active ts i t stack
     let sources := lex.rows
     let env := bindings ts outer live i t sources
-    let plain := unbound env t || lex.literal env ts i t
-    let value := if plain then t else token env t lex
+    let skip := unbound env t
+    let view := if skip then env else lex.columns env t
+    let plain := skip || lex.literal view ts i t
+    let value := if plain then t else token view t lex
     let next := descend ts env live i value.text sources
-    let emitted := if plain then t else resolveCell env ts i (selected lex sites env ts i t value)
+    let emitted := if plain then t else resolveCell view ts i (selected lex sites view ts i t value)
     walk ts outer (i+1) next (out.push emitted) sites lex (remember scopes ts.size i emitted stack env)
   else (out,scopes)
 termination_by ts.size-i
@@ -633,11 +681,6 @@ private def assembled (t : Token) : Bool :=
 def delayedSymbol (address : String) (key : String) :=
   let name := Source.memberName key
   address ++ toString name.length ++ (if key.front == '`' then "Q" else "N") ++ name
-
-@[inline] private def hasColumn (has : String → Bool) (key : String) :=
-  let name := Family.roleKey key
-  let bound := fun k => has k || has ("{" ++ k ++ "}")
-  bound name || bound ("`" ++ name ++ "`")
 
 /-- A worker keeps its own bare input name in the selector. Match an
     explicit hole only against that invocation's address. -/

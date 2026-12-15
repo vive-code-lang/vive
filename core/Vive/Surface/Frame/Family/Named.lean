@@ -11,7 +11,7 @@ def markedText (src : String) (env : Substitution.Bindings) (keys : LocalKeys) (
     (statement? : Option (String × Nat) := none) :=
   let scope := {source:=src,keys : LocalRow}
   let row := Substitution.scan src env 0 0 ⟨"",{number := 0,fragment := statement?.map fun _ => scope}⟩
-  let origin := {row.origin with file := some file, statement?, caller := env, fragment := some scope}
+  let origin := {row.origin with file := some file, statement?, caller := env, fragment := some scope, role := .parameter}
   let ts := (lex "" row.text 0).toOption.getD #[]
   let roles := ts.foldl (fun k t => tokenOrigin file k origin t (t.column-1)) {}
   (row.text,roles)

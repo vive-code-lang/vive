@@ -4783,6 +4783,12 @@ n:u8={book}::Width`, `expand Read(dst)` keeps `Left` from the helper.
 In `static for Left in [Right]`, `expand Read(dst, Left)` uses
 `Right::Width`. A default that uses an earlier input follows that
 input’s scope, including in an index supplied through `..`.
+An unbound `{T}` in the body stays in its fragment, even in
+`{prefix}_{T}` or an operand forwarded to a second fragment. The
+caller can supply the column through an input. A parameter default
+such as `syntax key={T}` explicitly requests the surrounding column
+for `key`. Writing `syntax key=T` leaves `T` lexical. A caller’s ``{`T`}`` cannot
+hide the fragment’s private `` `T` `` when that column was omitted.
 If nested loops bind both `name` and `` `name` ``, forwarding the
 role `name` selects the exact bare key. Write the quoted name to
 select the other column.

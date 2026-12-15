@@ -106,15 +106,16 @@ private theorem stored (sources : Frame.RowBinding.Lexical) (sites : Frame.RowSi
     (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) (out : Array Token)
     (saved : InnerRows) (shape : saved = #[] ∨ saved.size = ts.size) (at_ : k < ts.size) :
     (Frame.RowBinding.walk ts env i (scopes sources env ts i) out sites sources saved).2[k]?.join =
-      if i ≤ k ∧ marked sources sites env ts k then some (envAt sources env ts k) else saved[k]?.join := by
+      if i ≤ k ∧ marked sources sites env ts k then some (bindingsAt sources env ts k) else saved[k]?.join := by
   rw [Frame.RowBinding.walk]
   split
   · rename_i live
     dsimp only
-    rw [bindings_eq live,descend_eq live]
+    have view := plain_view sources (bindingsAt sources env ts i) ts[i]
+    rw [bindings_eq live,view.1,view.2,descend_eq live]
     rw [emitted_eq live]
     let t := resolvedCopy sources sites env ts i ts[i]
-    obtain ⟨ok,write⟩ := recorded (stack:=scopes sources env ts i) (t:=t) (env:=envAt sources env ts i) saved shape live
+    obtain ⟨ok,write⟩ := recorded (stack:=scopes sources env ts i) (t:=t) (env:=bindingsAt sources env ts i) saved shape live
     rw [stored _ _ _ _ _ _ _ ok at_,write]
     rcases (show i < k ∨ i = k ∨ k < i by omega) with before | rfl | after
     · simp [show i ≤ k by omega,show i+1 ≤ k by omega,show i ≠ k by omega]
@@ -134,14 +135,14 @@ theorem nested (parent f row) (raw : Array Token) (sources) (fit : i < raw.size)
     (keyword : (Frame.RowBinding.apply parent f row raw sources).1[i]!.text = "static") :
     let env := (Frame.RowBinding.columns parent f row).1
     ((Frame.RowBinding.apply parent f row raw sources).2.inside i).env =
-      envAt sources env (Frame.RowBinding.prepared env raw sources) i := by
+      bindingsAt sources env (Frame.RowBinding.prepared env raw sources) i := by
   intro env
   let ts := Frame.RowBinding.prepared env raw sources
   have live : i < ts.size := by simpa [ts] using fit
   let sites := (Frame.RowBinding.columns parent f row).2
   let bound := Frame.RowBinding.walk ts env 0 [] (Array.mkEmpty ts.size) sites sources
   change bound.1[i]!.text = "static" at keyword
-  change bound.2[i]?.join.getD env = envAt sources env ts i
+  change bound.2[i]?.join.getD env = bindingsAt sources env ts i
   have model : bound.1 = (ts.toList.mapIdx (resolvedCopy sources sites env ts)).toArray := by
     apply Array.toList_inj.mp
     simpa [scopes,bound] using walk_eq sources sites env ts 0 (Array.mkEmpty ts.size) #[]
@@ -152,7 +153,7 @@ theorem nested (parent f row) (raw : Array Token) (sources) (fit : i < raw.size)
   change bound.2[i]?.join = _ at saved
   rw [saved]
   by_cases clear : (scopes sources env ts i).isEmpty
-  · simp [marked,clear,envAt,live,point,Frame.RowBinding.bindings]
+  · simp [marked,clear,bindingsAt,live,point,Frame.RowBinding.bindings]
   · simp [marked,clear,written]
 
 
@@ -218,5 +219,42 @@ theorem helper_literal (scope : Lexical) (t : Token)
     · simp [Lexical.literal,active,role,bare,guard_]
     · simp [Lexical.literal,active,role,bare,noHole,width,guard_]
   exact if_pos literal
+
+/-- A hole cannot select a foreign column without an input from that
+    invocation. Other spellings can still have a local binding. -/
+theorem helper_hole (scope : Lexical) (t : Token)
+    (supplier : (Frame.ownerAt? scope.rows t.toSite).bind (·.inputs?) = some s)
+    (first : scope.headers.find? (·.1.contains key) = some (names,line))
+    (header : scope.rows[line-1]? = some row) (foreign : receives row s.definition = false)
+    (unfilled : scope.suppliedColumn t s key = false)
+    (hole : Frame.Family.bracedName t.text)
+    (column_ : cellKey env t.text = key) (present : env.contains key) :
+    let bare := Frame.Family.unbraced key
+    (scope.columns env t)[key]? = none ∧
+      (bare ≠ key → scope.free t bare = false → (scope.columns env t)[bare]? = env[bare]?) := by
+  have hidden := lexical_header scope t supplier first header
+  simp [Lexical.free,supplier,foreign] at hidden
+  have active : scope.headers.isEmpty = false := by
+    cases h : scope.headers <;> simp_all
+  have denied : scope.unsupplied t key := by
+    simp [Lexical.unsupplied,supplier,hidden,unfilled]
+  have start : t.text.front = '{' := by
+    simp only [Frame.Family.bracedName,Frame.Family.inBraces,Bool.and_eq_true,beq_iff_eq] at hole
+    exact hole.1.1
+  intro bare
+  have view : scope.columns env t =
+      if bare != key && env.contains bare && !scope.free t bare then env.erase key else {} := by
+    simp [Lexical.columns,active,hole,column_,start,present,denied,bare]
+  rw [view]
+  split
+  · refine ⟨by simp,?_⟩
+    intro distinct _
+    simp [Std.HashMap.getElem?_erase,Ne.symm distinct]
+  · rename_i missing
+    refine ⟨by simp,?_⟩
+    intro distinct local_
+    have absent : env[bare]? = none := by
+      simpa [distinct,local_,Std.HashMap.contains_eq_isSome_getElem?] using missing
+    simp [absent]
 
 end ViveProofs.Parser.Layout.Template
