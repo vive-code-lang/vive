@@ -15,6 +15,7 @@ def _rewrite(src, member_rows, taken):
     # Join split selectors, keeping the label in `arg: ::Member`.
     tokens = src.tokens
     joined, prefixes_at = set(), {}
+    compact = {tuple(at) for at in src.trace("template_join")}
     for i in range(len(tokens) - 2):
         a, b = tokens[i], tokens[i + 1]
         if a.text != ":" or b.text != ":":
@@ -30,6 +31,8 @@ def _rewrite(src, member_rows, taken):
             src.member_labels.add(tokens[j].start)
         if a.end < b.start and tokens[i + 2].text != ":":
             joined.add(a.start)
+            if (b.line, b.column) in compact:
+                continue  # The template operand reader joins the entire name.
             gap = src.text[a.end:b.start]
             src.replace(a.start, b.end, "::" + (gap if "\n" in gap else gap.rstrip()))
 

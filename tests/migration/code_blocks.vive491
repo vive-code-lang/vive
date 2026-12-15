@@ -11,5 +11,9 @@ columns value:u8
 static for x n in Tags
   x n
 end
+fragment Copy(dst,n)
+  dst = n
 fn main():word
-  return Plain::end + Plain : /* wire value */ : Blue + Colors : : Yellow + Keys::B.value
+  yellow := 0
+  expand Copy(yellow,Colors : /* last */ : Yellow)
+  return Plain::end + Plain : /* wire value */ : Blue + yellow + Keys::B.value

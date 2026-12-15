@@ -28,6 +28,9 @@ def rewrite(src):
     for pos in (arguments | joins) & src.token_index.keys():
         left = src.tokens[src.token_index[pos] - 1]
         if pos in joins:
+            if comment := src.text[left.end:pos].strip():
+                end = src.rows[left.line][-1].end
+                src.replace(end, end, " " + comment, order=pos)
             src.replace(left.end, pos, "")
         elif left.end == pos and left.text not in (",", "("):
             src.replace(pos, pos, " ")

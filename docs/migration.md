@@ -700,7 +700,8 @@ end of the file. Migration removes a trailing `=` or a closing
 `end` and indents the rows. The
 [block example](../tests/migration/code_blocks.vive491) keeps the
 literal members `import` and `end` and the nested loop in a
-generated family.
+generated family. In the argument to `Copy`, the comment between
+the two colons moves to the end of the line to keep `Colors::Yellow` together.
 
 If a template substituted a field, code member or call label, migration
 wraps the bound name in braces. This also applies when a parenthesized
