@@ -1805,6 +1805,7 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
       (scopedSelectors f b scope.get (placeholders f) outer? (workerBodies := true)).get
     let margins := workerMargins f scopes
     let places := Core.deferredIndex fun _ => workerPlaces f scopes margins
+    let supplied := Core.deferredIndex fun _ => scope.get.values.any (·.isSome)
     for text in f.body, i in [:f.body.size] do
       unless hasSelector text do continue
       let site := scopes.at? i
@@ -1820,8 +1821,11 @@ private def templateConstants (f : Frame.DeclarationFamily) (b : Review) (scope 
         let names := places.get[i]!
         names.contains root || names.contains (leadingName name)
       let view := {view with place := shadow,tableSibling}
-      for (values,fields) in fromLoops (fun args word => [select .body view args word]) scope
-          (site.elim [] (·.loops)) text do
+      -- A loop can clear inputs. With none supplied, only a marker
+      -- left after row substitution can open a body selection.
+      let choose := fun args (word : String) =>
+        if supplied.get || word.contains '{' then [select .body view args word] else []
+      for (values,fields) in fromLoops choose scope (site.elim [] (·.loops)) text do
         if outer?.isNone then reads := values ++ reads
         columnTypes := fields ++ columnTypes
   let mut layouts := []
