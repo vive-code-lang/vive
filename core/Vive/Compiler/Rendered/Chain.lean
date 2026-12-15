@@ -30,15 +30,16 @@ structure Chain (source optimized : Checked) (root symbol : String) (unit : C.Tr
 def composeWith (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
     {ImageOf : Checked → Typing.Notes → Type} (inspect : ∀ p notes, Result (ImageOf p notes))
     (choices : List Optimization.Worker := []) (mode := Optimization.Assumptions.frame)
-    (views := Literals.viewWorkers unit) :
+    (views := Literals.viewWorkers unit) (objects := Literals.objectWorkers unit) :
     Result (Chain source optimized root symbol unit ImageOf mode) := do
   match h : source.findProc? root with
   | none => throw s!"missing source worker '{root}'"
   | some original =>
     let workers := Literals.scalarWorkers unit
-    let graph := Literals.candidate optimized root symbol unit workers views
+    let graph := Literals.candidate optimized root symbol unit workers views objects
     have same : Literals.candidate optimized root symbol unit = graph :=
-      congrArg (@Literals.candidate optimized root symbol unit workers) (Literals.sameViews views)
+      congr (congrArg (@Literals.candidate optimized root symbol unit workers) (Literals.sameIndex _ views))
+        (Literals.sameIndex _ objects)
     let attempt (g : Checked) (recovered : Decisions.Derived optimized root symbol unit g)
         (params : List Optimization.Worker) : Result (Chain source optimized root symbol unit ImageOf mode) := do
       let target ← (Typing.reconstruct g root (CallFrame.infer g)).mapError (·.reason)

@@ -18,6 +18,7 @@ set_option genInjectivity false in
 /-- Both conditional parses and the ordinary worker they are compared with. -/
 structure Prepared (p : Checked) (l : Native.Lowering) (root : String) (product : C.TranslationUnit) where
   unit : Bool → C.TranslationUnit
+  cold : Index (unit false)
   hot : Index (unit true)
   selected : ∀ fast, specialize fast product = some (unit fast)
   baseline : ObjectWorkers.Certificate p l root (unit false)
@@ -33,9 +34,10 @@ def prepare (p : Checked) (l : Native.Lowering) (root : String) (product : C.Tra
     Result (Prepared p l root product) := do
   match lo : specialize false product, hi : specialize true product with
   | some cold,some hot =>
-    let normal ← ObjectWorkers.inspect p l root cold
+    let table := Literals.objectWorkers cold
+    let normal ← ObjectWorkers.inspect p l root cold table
     let unit := fun (fast : Bool) => if fast then hot else cold
-    return ⟨unit,Index.prepare hot,by intro f; cases f <;> assumption,normal⟩
+    return ⟨unit,table.get,Index.prepare hot,by intro f; cases f <;> assumption,normal⟩
   | _,_ => throw "unrecognized conditional worker definition"
 
 def Prepared.inspect {rel : Relation} (t : Prepared p l root product) (read : Reader rel) :
@@ -48,13 +50,14 @@ def inspectWith {rel : Relation} (read : Reader rel) (p : Checked) (l : Native.L
   (← prepare p l root product).inspect read
 
 def readMotion : Reader motion := fun t => do
-  let cold := Index.prepare (t.unit false)
-  let low ← C.Objects.Motion.validate cold cold
-  let high ← C.Objects.Motion.validate t.hot cold
+  let high ← C.Objects.Motion.validate t.hot t.cold
+  let low ← C.Objects.Motion.validate t.cold t.cold
   return ⟨by
     intro f
     cases f with
-    | false => exact low.down
+    | false =>
+      intro name
+      simpa only [C.Objects.Motion.table,Index.exact] using low.down name
     | true =>
       intro name
       simpa only [C.Objects.Motion.table,Index.exact] using high.down name⟩

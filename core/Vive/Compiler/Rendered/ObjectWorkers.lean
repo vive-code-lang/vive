@@ -34,12 +34,12 @@ theorem Certificate.inputs (cert : Certificate graph l root u) (init : Inputs gr
   rw [←cert.records]
   exact transport cert.slots init
 
-def inspect (graph : Checked) (l : Native.Lowering) (root : String) (u : C.TranslationUnit) :
-    Result (Certificate graph l root u) := do
+def inspect (graph : Checked) (l : Native.Lowering) (root : String) (u : C.TranslationUnit)
+    (objects := Literals.objectWorkers u) : Result (Certificate graph l root u) := do
   let sym := l.toModule.symbol root
   let link : Link graph l.graph root sym u ← composeWith graph l.graph root sym u
-    (fun p _ => Native.ObjectC.Group.inspect p root sym u)
-    (Optimization.choices l)
+    (fun p _ => Native.ObjectC.Group.inspect p root sym u objects.get)
+    (Optimization.choices l) (objects := objects)
   if params : graph.records = link.target.graph.records ∧ signature link.original.decl = signature link.image.proc.decl then
     let ctx := link.image.scope
     if noItems : ctx.passable link.image.proc.decl.args.length then

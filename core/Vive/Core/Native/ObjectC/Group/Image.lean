@@ -272,9 +272,10 @@ structure Image (p : Checked) (root symbol : String) (u : C.TranslationUnit) whe
   key : top.key = (root,symbol)
   checked : ∀ f ∈ all, Complete root all f
 
-def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Result (Image p root symbol u) := do
+def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit)
+    (table := C.Objects.Machine.Index.prepare u) : Result (Image p root symbol u) := do
   let ⟨forms⟩ ← if h : represented p.records then pure (PLift.up h) else throw "invalid record declaration"
-  let all ← members p u (root,symbol)
+  let all ← members p u (root,symbol) table
   let check (all : List (Member p u)) : Result (Image p root symbol u) := do
     let callees := WorkerIndex.prepare Member.key all
     match callees.lookup (root,symbol) with
