@@ -277,7 +277,7 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     unless ["record","resource"].contains kind do return words
     if words.head? == some "vtable" || words matches ["dynamic",_] then return words
     (fieldGroup line words defaultType codes).run' sources
-  let (fields,traits,arms) ← Rows.foldM text (fun r (state : Array String × List String × List Sources) => do
+  let (fields,traits,sites) ← Rows.foldM text (fun r (state : List String × List String × Sources) => do
     let path := header.file.getD "<source>"
     let (input,stop) ← Rows.grouped path r
     let skip := r.after.extent stop
@@ -289,17 +289,16 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
     if kind == "variant" then
       if words.contains "|" then line.problem "put each variant case on its own indented line"
       let marker := if state.1.isEmpty then "=" else "|"
-      let arms := if sources.isEmpty then state.2.2 else sources :: state.2.2
-      return ((state.1.push marker ++ words.toArray,[],arms),skip)
+      return ((words.reverseAux (marker :: state.1),[],sources.reverseAux state.2.2),skip)
     if declarationWord word then
       line.problem "expected fields, indent only members of the product"
     let words ← complete line words sources
     unless words.getLast!.contains ':' && (RecordMembers.expand [] [] (RecordMembers.selections words).1).isSome do
       line.problem "expected a complete typed field group on this line"
-    return ((state.1 ++ words.toArray,[],[]),skip)) start (#[],[],[])
+    return ((words.reverseAux state.1,[],[]),skip)) start ([],[],[])
   if kind == "packed" then
     unless traits.isEmpty do header.problem "a packed layout describes borrowed bytes"
-    let layout := ["type",name,"packed"] ++ (rest ++ fields.toList).map (packedOffset ∘ fieldName)
+    let layout := ["type",name,"packed"] ++ (rest ++ fields.reverse).map (packedOffset ∘ fieldName)
     return {header := {header with content := .text layout}}
   let members := recordMembers rest labelName
   if !fields.isEmpty && !members.fields.isEmpty then
@@ -308,12 +307,12 @@ private def productDeclaration (header : Line) (start : Cursor) (text : String)
   let settings := if members.allocator.isSome || members.disposer.isSome || members.viaField.isSome || members.paired.isSome then
       settings.map labelName else settings
   let settings := if members.alignment.isSome then settings.map number.decimal else settings
-  let body := (← complete header members.fields initial) ++ fields.toList
+  let body := (← complete header members.fields initial) ++ fields.reverse
   let body := if body.any (·.front == '`') then body.map fieldName else body
   -- Early indices need case names before staged field sources are available.
   if indexOnly then return {header := {header with content := .text (settings ++ body)}}
   let body ← if kind == "variant" then
-      (variantBody header body defaultType codes).run' (initial ++ arms.reverse.flatten)
+      (variantBody header body defaultType codes).run' (initial ++ sites.reverse)
     else pure body
   completeHeader header (settings ++ body ++ members.derives ++ traits)
 
