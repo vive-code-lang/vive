@@ -230,9 +230,11 @@ def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst src : Str
   let s ← get
   let typeOf := s.shapes.placeType? s.types
   let boolean := (typeOf src).any s.shapes.boolean
-  if boolean && (typeOf dst).any s.shapes.isWord then return ← emit site ["bool-word",dst,src]
+  let target := if boolean then typeOf dst else none
+  if target.any s.shapes.isWord then return ← emit site ["bool-word",dst,src]
+  let literals := target.bind s.shapes.predicateForm? matches some .literals
   let src ← if boolean then boolWord site src else pure src
-  if boolean && (((typeOf dst).bind s.shapes.predicateForm?) matches some .literals) then
+  if literals then
     let done_ ← freshLabel
     emit site ["int.set",dst,"0"]
     emit site ["eq",src,"1","else",done_]

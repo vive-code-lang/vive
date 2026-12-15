@@ -678,9 +678,8 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
       let n ← d.locate (storage f).ty
       bound := bound.insert f.name n
       destinations := destinations.push n
-  let env ← get
-  let targets := destinations.toList
-  let reuse := Callables.freshResults targets declared env.newlyDeclared
+  let singleVisit := (← get).singleVisit
+  let reuse := Callables.freshResults destinations.toList declared (← get).newlyDeclared
   let mut fresh := #[]
   for f in formals do
     unless f.live do
@@ -689,7 +688,7 @@ def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Opti
         let st ← get
         let dst := bound[f.name]?.filter fun n =>
           let target := st.shapes.placeType? st.types n
-          place.directTo callee st.shapes target || (env.singleVisit && reuse.get n && target.any (calls.inlineResult place.ty))
+          place.directTo callee st.shapes target || (singleVisit && reuse.get n && target.any (calls.inlineResult place.ty))
         dst.elim (resultSlot t.toSite place.ty) pure
       names := names.insert f.name tmp
       fresh := fresh.push (f,tmp)

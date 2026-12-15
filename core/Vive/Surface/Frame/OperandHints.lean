@@ -612,13 +612,25 @@ private def OperandContext.atWidth (k : Evidence) (ty : String) : Evidence :=
   if resultCall e then return false
   h.contextualCall e
 
-/-- A receiver can supply a width only if the first data operand is
-    a literal, a decimal or a call. -/
-def contextualHead : Expr → Bool
-  | .unary _ x | .binary _ x _ | .propagate _ x => contextualHead x
+private def firstOperand : Expr → Expr
+  | .unary _ x | .binary _ x _ | .propagate _ x => firstOperand x
+  | x => x
+
+private def contextualHead (e : Expr) :=
+  match firstOperand e with
   | .name t => t.isBase10
   | .literal .. | .call .. => true
   | _ => false
+
+/-- A fixed producer settles every arithmetic prefix starting with it.
+    Look up its result once before selecting receivers along the chain. -/
+@[inline] def openPrecision (e : Expr) (context : m (OperandContext m)) : m Bool := do
+  unless e matches .binary .. do return false
+  let first := firstOperand e
+  if first matches .call .. then
+    if contextualFloat first || contextualInteger first then return true
+    return !((← (← context).evidence first) matches .typed)
+  return contextualHead first
 
 /-- Check the last operand before traversing the chain. A shift
     count cannot fix the width of the value being shifted. -/

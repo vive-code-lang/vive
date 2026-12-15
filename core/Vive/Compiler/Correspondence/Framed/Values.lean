@@ -549,7 +549,9 @@ private def InfixOp.receive (s : InfixOp) (prev : List InfixOp) (expected dst : 
   if ← s.isXor dst then
     receiveNumber s.op.toSite "bool" dst expected fun out =>
       discard <| descend false s prev none (.xor out) []
-  else descend (Surface.Frame.contextualHead s.left.term) s prev none (.number dst expected) []
+  else
+    let contextual ← Surface.Frame.openPrecision s.left.term (do return operandContext (← read) (← get))
+    descend contextual s prev none (.number dst expected) []
 where
   descend (contextual : Bool) (s : InfixOp) (prev : List InfixOp) (width : Option Expr)
       (target : Surface.Frame.InfixReceiver) (later : List (InfixOp × Surface.Frame.InfixReceiver)) : Read String := do

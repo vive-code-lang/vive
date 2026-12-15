@@ -150,7 +150,9 @@ private def Evaluator.binary (eval : Evaluator) (op : Token) (lhs rhs : Expr)
   if ← booleanXor op lhs rhs dest then
     scalarResult op.toSite "bool" dest expected fun out =>
       discard <| walk false none [] op lhs rhs (.xor out)
-  else walk (contextualHead lhs) none [] op lhs rhs (.number dest expected)
+  else
+    let contextual ← openPrecision lhs (operandContext <$> get)
+    walk contextual none [] op lhs rhs (.number dest expected)
 where
   step (op : Token) (lhs rhs : Expr) (target : InfixReceiver) (left : Option String) : Compile String := do
     match target with
