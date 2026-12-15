@@ -2,6 +2,7 @@
 import Vive.Editor.Edits.Program
 import Vive.Compiler.Inspect.Site
 import Vive.Compiler.HostCall.Typed
+import Vive.JsonOutput
 
 namespace Vive.Editor.Edits
 
@@ -86,16 +87,17 @@ private def observe (input : Program) (name : String) (args : Array Json) : Exce
 def serve (reports : Option (Program → List String → Json)) : IO UInt32 := do
   let stdin ← IO.getStdin
   let stdout ← IO.getStdout
+  let reply := fun data => stdout.putStrLn (JsonOutput.document data)
   try
     let r : Input ← IO.ofExcept ((JsonInput.parse (← stdin.getLine)).bind fromJson?)
     let input ← load r
     let (inventory,members) ← IO.ofExcept (index input)
-    stdout.putStrLn inventory.compress
+    reply inventory
     stdout.flush
     let projection ← stdin.getLine
     if projection.isEmpty then return (0 : UInt32)
     let names ← IO.ofExcept ((JsonInput.parse projection).bind fromJson?)
-    stdout.putStrLn (← IO.ofExcept (contracts input members names)).compress
+    reply (← IO.ofExcept (contracts input members names))
     stdout.flush
     let selection ← stdin.getLine
     unless selection.isEmpty do
@@ -107,14 +109,14 @@ def serve (reports : Option (Program → List String → Json)) : IO UInt32 := d
         match observe input name args with
         | .ok value => value
         | .error e => Json.mkObj [("error",toJson e)]
-      stdout.putStrLn (Json.mkObj [("proofs",proofs),("checks",toJson observations)]).compress
+      reply (Json.mkObj [("proofs",proofs),("checks",toJson observations)])
     return 0
   catch e =>
     let p := Problem.read e.toString
     let diagnostic := (Surface.Driver.diagnostic? e.toString).getD <| Json.mkObj [
       ("source",toJson p.file),("line",toJson p.line),("column",toJson p.column),
       ("code","E_ADMISSION"),("message",toJson p.message)]
-    stdout.putStrLn (Json.mkObj [("diagnostic",diagnostic)]).compress
+    reply (Json.mkObj [("diagnostic",diagnostic)])
     return 2
 
 end Vive.Editor.Edits
