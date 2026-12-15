@@ -160,16 +160,18 @@ static inline bool vv_try_copy_range(void *target, size_t dn, const void *input,
 static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n,
                                    size_t width, bool reverse) {
     if (dst == src || !n) return;
-    if (!vv_byte_ranges_overlap(dst, n, src, n)) {
+    uintptr_t source = (uintptr_t)src, target = (uintptr_t)dst;
+    bool higher = target > source;
+    uintptr_t distance = higher ? target - source : source - target;
+    if (distance >= n) {
         vv_copy_disjoint(dst, src, n);
         return;
     }
-    if (reverse == ((uintptr_t)dst > (uintptr_t)src)) {
+    if (reverse == higher) {
         (memmove)(dst, src, n);
         return;
     }
 
-    size_t distance = reverse ? (uintptr_t)src - (uintptr_t)dst : (uintptr_t)dst - (uintptr_t)src;
     size_t first = reverse ? n - distance : 0;
     if (distance == 1 && width == 1) {
         (memset)(dst, src[first], n);

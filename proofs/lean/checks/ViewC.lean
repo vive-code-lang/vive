@@ -833,20 +833,22 @@ run_cmd
 
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
-    unless Vive.C.Copying.Ordered.Checked clang header do throwError "unproved ordered copy"
+  unless Vive.C.Copying.Ordered.Checked header do throwError "unproved ordered copy"
+  let crossed := header.replace "if (distance >= n)" "if (distance <= n)"
+  if Vive.C.Copying.Ordered.Checked crossed then throwError "accepted overlapping ranges as disjoint"
   let larger := header.replace "VV_SMALL_COPY_BYTES = 64" "VV_SMALL_COPY_BYTES = 128"
-  if Vive.C.Copying.Ordered.Checked true larger then throwError "accepted a changed small copy limit"
+  if Vive.C.Copying.Ordered.Checked larger then throwError "accepted a changed small copy limit"
   let stale := header.replace "dst + to, dst + from, count" "dst + to, src + from, count"
-  if Vive.C.Copying.Ordered.Checked true stale then throwError "read stale bytes in an overlapping copy"
+  if Vive.C.Copying.Ordered.Checked stale then throwError "read stale bytes in an overlapping copy"
   let wrongByte := header.replace "dst, src[first], n" "dst, src[0], n"
-  if Vive.C.Copying.Ordered.Checked true wrongByte then throwError "filled a backward copy from the wrong byte"
+  if Vive.C.Copying.Ordered.Checked wrongByte then throwError "filled a backward copy from the wrong byte"
   for (from_,to_) in [("(0 - base)","(UINTPTR_MAX - base)"),("data ? room : 0","room"),
                        ("len <= vv_byte_capacity(data)","len < vv_byte_capacity(data)"),
                        ("vv_byte_capacity(data) / size","vv_byte_capacity(data) / alignment")] do
     if (Vive.C.Views.Runtime.inspect? true (header.replace from_ to_)).isSome then
       throwError "accepted changed host range expression '{to_}'"
   let wrongTail := header.replace "from = reverse ? n - count : 0" "from = reverse ? n - done : 0"
-  if Vive.C.Copying.Ordered.Checked false wrongTail then throwError "repeated the wrong suffix on the final copy"
+  if Vive.C.Copying.Ordered.Checked wrongTail then throwError "repeated the wrong suffix on the final copy"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
   if (Vive.C.Views.Runtime.inspect? false altered).isSome then throwError "accepted overlapping adjacent ranges"
 

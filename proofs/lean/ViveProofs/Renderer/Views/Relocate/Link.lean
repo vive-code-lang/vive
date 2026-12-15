@@ -80,10 +80,10 @@ theorem walk (ptr : j.view.data = some base) (space : Room j) (total : k ≤ j.l
         exact (part space.dst total (by omega)).symm
     exact (ih has (by omega)).append (by simpa only [Nat.zero_add] using each)
 
-theorem linked (code : C.Copying.Ordered.Checked clang header) (space : Room j) (have_ : Covered j.view base m)
+theorem linked (code : C.Copying.Ordered.Checked header) (space : Room j) (have_ : Covered j.view base m)
     (initial : Mirror bases m flat) (pos : 0 < k) (fit : k ≤ j.laps.toNat) :
     ∃ sample updated, j.history m k = some sample ∧
-      C.Copying.Ordered.invoke header clang helpers (arguments j bases k) flat = some updated ∧
+      C.Copying.Ordered.invoke header (arguments j bases k) flat = some updated ∧
       Mirror bases sample.heap updated := by
   obtain ⟨s,samples,_⟩ := reached space have_ fit
   obtain ⟨region,pass⟩ := valid initial.toPlacement have_ space fit pos

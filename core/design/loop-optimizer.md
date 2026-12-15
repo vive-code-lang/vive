@@ -1893,9 +1893,14 @@ The loop performs its last iteration in source order if it writes the
 value through an argument or if another final value cannot be recovered.
 If a copy returns success immediately, it can discard private word temporaries.
 
+An [ordered copy](../runtime/vive_views.h) covers two equal byte counts.
+The helper subtracts the lower address from the higher one. A distance
+at least as large as the count means the ranges are disjoint. If the
+ranges overlap, the traversal direction determines whether an earlier
+write feeds a later read.
+
 When each store feeds the next read, the first cell in traversal order
-supplies the entire run. For one-byte cells the
-[ordered copy helper](../runtime/vive_views.h) reads the first byte
+supplies the entire run. For one-byte cells the helper reads the first byte
 (the last byte in memory when traversing backward) and fills the
 destination with `memset`. For wider cells it rereads the first cell
 on short runs and doubles the completed period on longer runs.

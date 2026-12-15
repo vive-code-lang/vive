@@ -72,56 +72,58 @@ private theorem delta (small : a < 2^64) (order : b ≤ a) :
   have exact_ : (a-b).toUInt64 = a.toUInt64-b.toUInt64 := UInt64.ofNat_sub order
   rw [←exact_,UInt64.toNat_ofNat_of_lt' (show a-b < 2^64 by omega)]
 
+private theorem gap (src : r.src < 2^64) (dst : r.dst < 2^64) :
+    displacement r = max (r.dst-r.src) (r.src-r.dst) := by
+  unfold displacement
+  split
+  · rw [delta dst (by omega)]
+    omega
+  · rw [delta src (by omega)]
+    omega
+
 theorem distance (src : r.src < 2^64) (dst : r.dst < 2^64) (pos : 0 < r.distance) :
     displacement r = r.distance := by
-  unfold displacement Region.distance at *
-  split <;> rename_i h
-  · simp [h] at pos
-    exact delta src (by omega)
-  · simp [h] at pos
-    exact delta dst (by omega)
-
-private theorem crossed (bound : r.n < 2^64) (src : r.src < 2^64) (dst : r.dst < 2^64)
-    (positive : 0 < w) (width : w ≤ 8) (count : k*w = r.n)
-    (close : 0 < r.distance ∧ r.distance < r.n) :
-    Corresponds r (dependent positions r w (displacement r)) (original (α := α) r w k) := by
-  rw [distance src dst close.1]
-  by_cases sized : doubles r w r.distance
-  · exact doubled bound close.1 (Nat.le_of_lt close.2) sized count
-  · rw [dependent,if_neg sized]
-    exact consecutive bound positive width count
+  rw [gap src dst]
+  unfold Region.distance at *
+  split <;> rename_i h <;> simp [h] at pos <;> omega
 
 theorem algorithm (bound : r.n < 2^64) (src : r.src < 2^64) (dst : r.dst < 2^64)
-    (positive : 0 < w) (width : w ≤ 8) (count : k*w = r.n)
-    (aliases : overlap = false ↔ Disjoint r.n r.src r.dst) :
-    Corresponds r (schedule positions r w (some overlap)) (original (α := α) r w k) := by
+    (positive : 0 < w) (width : w ≤ 8) (count : k*w = r.n) :
+    Corresponds r (schedule positions r w) (original (α := α) r w k) := by
   unfold schedule
   simp only [Bool.or_eq_true,beq_iff_eq,bind,Option.bind]
   by_cases same : r.dst = r.src ∨ r.n = 0
   · rw [if_pos same]
     exact ⟨[],rfl,.empty,fun heap => (idle same count heap).symm⟩
   rw [if_neg same]
-  cases overlap
-  · have apart := aliases.mp rfl
-    have alone : r.independent := apart.imp_right Or.inl
-    exact whole bound alone count (.inl rfl) apart
-  · have near : ¬Disjoint r.n r.src r.dst := fun hit => Bool.noConfusion (aliases.mpr hit)
-    simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte]
+  have separate : displacement r ≥ r.n ↔ Disjoint r.n r.src r.dst := by
+    rw [gap src dst]
+    unfold Disjoint
+    omega
+  by_cases apart : displacement r ≥ r.n
+  · rw [if_pos apart]
+    have disjoint := separate.mp apart
+    exact whole bound (disjoint.imp_right Or.inl) count (.inl rfl) disjoint
+  · rw [if_neg apart]
+    have near := mt separate.mpr apart
     by_cases move : r.reverse = decide (r.dst > r.src)
     · rw [if_pos move]
       exact whole bound (directed move) count (.inr rfl) trivial
     · rw [if_neg move]
       have close := hazard (fun h => same (.inl h)) move near
-      by_cases byte : displacement r = 1 ∧ w = 1
+      rw [distance src dst close.1]
+      by_cases byte : r.distance = 1 ∧ w = 1
       · rw [if_pos byte]
-        have one : r.distance = 1 := (distance src dst close.1).symm.trans byte.1
-        have start : (context r w (displacement r) 0).get positions.first =
+        have start : (context r w r.distance 0).get positions.first =
             some (if r.reverse then r.n-1 else 0) := by
           rw [byte.1]
           exact first bound (show 1 ≤ r.n by omega)
         rw [start]
-        exact uniform one byte.2 (by omega) count
+        exact uniform byte.1 byte.2 (by omega) count
       · rw [if_neg byte]
-        exact crossed bound src dst positive width count close
+        by_cases sized : doubles r w r.distance
+        · exact doubled bound close.1 (Nat.le_of_lt close.2) sized count
+        · rw [dependent,if_neg sized]
+          exact consecutive bound positive width count
 
 end ViveProofs.Renderer.Copying.Ordered

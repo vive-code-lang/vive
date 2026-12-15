@@ -11,25 +11,25 @@ open Renderer.Copying.Allocations (Mirror)
 open C.Views.Program (Passage)
 variable {w : C.Views.Worker} {p : Plan} {c : Check w p} {s : C.Views.Slots} {j : Job} {m : Heap}
 
-structure Runtime (header : String) (clang : Bool) where
+structure Runtime (header : String) where
   span : C.Scalar.Ordered.Span.Checked header
-  copy : C.Copying.Ordered.Checked clang header
+  copy : C.Copying.Ordered.Checked header
 
-def Runtime.read? (header : String) (clang : Bool) : Option (Runtime header clang) := do
+def Runtime.read? (header : String) : Option (Runtime header) := do
   let u ← C.Scalar.Ordered.Span.inspect? header
-  if ok : C.Copying.Ordered.Checked clang header then return ⟨u,ok⟩
+  if ok : C.Copying.Ordered.Checked header then return ⟨u,ok⟩
   none
 
-def Performs (rt : Runtime header clang) (helper : C.Scalar.Helpers) (w : C.Views.Worker) (p : Plan)
+def Performs (rt : Runtime header) (w : C.Views.Worker) (p : Plan)
     (j : Job) (s : C.Views.Slots) (m : Heap) (bases : Bases) (flat : C.Copying.Bytes UInt8) :=
   j.require rt.span p.minimum = some (j.test p.minimum) ∧
   (j.test p.minimum → ∃ sample moved target,
     j.history m (p.copied j) = some sample ∧
-    C.Copying.Ordered.invoke header clang helper (supplied j bases (if p.terminal?.isSome then j.laps else j.laps-1)) flat = some moved ∧
+    C.Copying.Ordered.invoke header (supplied j bases (if p.terminal?.isSome then j.laps else j.laps-1)) flat = some moved ∧
     Mirror bases sample.heap moved ∧ p.resume j w s sample.heap = some target ∧ p.finish j w s m = some target)
 
-theorem performs (rt : Runtime header clang) (a : Inputs c j s) (initial : Mirror bases m flat)
-    (ready : j.test p.minimum → ∃ base, Covered j.view base m) : Performs rt h w p j s m bases flat := by
+theorem performs (rt : Runtime header) (a : Inputs c j s) (initial : Mirror bases m flat)
+    (ready : j.test p.minimum → ∃ base, Covered j.view base m) : Performs rt w p j s m bases flat := by
   refine ⟨helpers rt.span,?_⟩
   intro taken
   obtain ⟨base,live⟩ := ready taken
@@ -39,7 +39,7 @@ theorem performs (rt : Runtime header clang) (a : Inputs c j s) (initial : Mirro
     split <;> omega
   have count : (if p.terminal?.isSome then j.laps else j.laps-1) = (p.copied j).toUInt64 := by
     cases t : p.terminal? <;> simp [Plan.copied,t,skipWord pos]
-  obtain ⟨data,moved,history,invoked,map⟩ := linked (helpers:=h) rt.copy room live initial bounds.1 bounds.2
+  obtain ⟨data,moved,history,invoked,map⟩ := linked rt.copy room live initial bounds.1 bounds.2
   obtain ⟨target,post,_⟩ := replay (find:=fun _ => none) (ks:=[]) a taken live
   rw [← supplied_eq room bounds.1 bounds.2,← count] at invoked
   exact ⟨data,moved,target,history,invoked,map,by simpa [Plan.finish,history] using post,post⟩

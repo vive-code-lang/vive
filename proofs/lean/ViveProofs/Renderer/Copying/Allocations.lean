@@ -107,9 +107,9 @@ theorem Walk.disjoint (h : Walk b r 0 r.n m out) (initial : Mirror b m flat)
   exact mapped
 
 theorem Walk.ordered (h : Walk b a.region 0 k m out) (initial : Mirror b m flat)
-    (code : Vive.C.Copying.Ordered.Checked clang header) (fit : Ordered.Fits a k) (unit_ : a.width.toNat = 1) :
-    ∃ updated, invoke header clang helpers a flat = some updated ∧ Mirror b out updated := by
-  refine ⟨_,Ordered.linked code fit helpers flat,?_⟩
+    (code : Vive.C.Copying.Ordered.Checked header) (fit : Ordered.Fits a k) (unit_ : a.width.toNat = 1) :
+    ∃ updated, invoke header a flat = some updated ∧ Mirror b out updated := by
+  refine ⟨_,Ordered.linked code fit flat,?_⟩
   rw [unit_]
   exact h.effect initial
 

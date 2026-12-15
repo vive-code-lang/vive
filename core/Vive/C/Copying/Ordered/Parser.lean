@@ -16,9 +16,11 @@ open Read
 private def entry : Read Unit := do
   skip "static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n, size_t width, bool reverse) {"
   skip "if (dst == src || !n) return;"
-  skip "if (!vv_byte_ranges_overlap(dst,n,src,n)) { vv_copy_disjoint(dst,src,n); return; }"
-  skip "if (reverse == ((uintptr_t)dst > (uintptr_t)src)) { (memmove)(dst,src,n); return; }"
-  skip "size_t distance = reverse ? (uintptr_t)src - (uintptr_t)dst : (uintptr_t)dst - (uintptr_t)src;"
+  skip "uintptr_t source = (uintptr_t)src, target = (uintptr_t)dst;"
+  skip "bool higher = target > source;"
+  skip "uintptr_t distance = higher ? target - source : source - target;"
+  skip "if (distance >= n) { vv_copy_disjoint(dst,src,n); return; }"
+  skip "if (reverse == higher) { (memmove)(dst,src,n); return; }"
 
 private def start : Read Scalar.Expr := do
   let first ← assign "first"

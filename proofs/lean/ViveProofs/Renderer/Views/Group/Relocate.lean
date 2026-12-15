@@ -48,8 +48,8 @@ private theorem capturedCursors (ok : Relocation f plan pc) :
 
 include typed cur in
 theorem relocationLinked (ok : Relocation f plan pc)
-    (rt : Relocate.Runtime header clang) (initial : Renderer.Copying.Allocations.Mirror bases m.regions flat) :
-    ∃ j, plan.capture f.worker.vars cs = some j ∧ Relocate.Performs rt h f.worker plan j cs m.regions bases flat := by
+    (rt : Relocate.Runtime header) (initial : Renderer.Copying.Allocations.Mirror bases m.regions flat) :
+    ∃ j, plan.capture f.worker.vars cs = some j ∧ Relocate.Performs rt f.worker plan j cs m.regions bases flat := by
   obtain ⟨job,inputs,live⟩ := capturedCursors typed cur ok
   exact ⟨job,inputs.capture,Relocate.performs rt inputs initial live⟩
 

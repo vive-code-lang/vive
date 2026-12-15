@@ -82,9 +82,9 @@ theorem walk (ptrs : ∀ d, (j.side d).data.data = some (ptr d)) (fit : Room j n
       .descriptors (points false) (points true) (site false) (site true) read write
     exact (ih got (by omega)).append (by simpa only [Nat.zero_add] using visit_)
 
-theorem linked (code : C.Copying.Ordered.Checked clang header) (fit : Room j n) (cover : Covers j ptr m)
+theorem linked (code : C.Copying.Ordered.Checked header) (fit : Room j n) (cover : Covers j ptr m)
     (initial : Mirror bases m flat) (pos : 0 < k) (le : k ≤ n) :
-    ∃ out updated, j.history m k = some out ∧ C.Copying.Ordered.invoke header clang helpers (arguments j bases k) flat = some updated ∧
+    ∃ out updated, j.history m k = some out ∧ C.Copying.Ordered.invoke header (arguments j bases k) flat = some updated ∧
       Mirror bases out updated := by
   obtain ⟨out,samples,_⟩ := cover.reached fit le
   obtain ⟨region_,pass⟩ := positions initial.toPlacement cover fit le pos

@@ -64,10 +64,10 @@ theorem replay (c : Shape w p) (len : cost w p = c.length) (h : At c.slots s j j
   · rw [←n,Nat.succ_mul,Nat.add_comm]
     exact trace.then_ (once c at_ span lt_ visit_)
 
-theorem invoked (code : C.Copying.Ordered.Checked clang header) (cover : Covers j bases m)
+theorem invoked (code : C.Copying.Ordered.Checked header) (cover : Covers j bases m)
     (initial : Renderer.Copying.Allocations.Mirror addresses m flat) (take : j.test p) :
     ∃ heap out, j.history m j.skip = some heap ∧
-      C.Copying.Ordered.invoke header clang helpers (arguments j addresses j.skip) flat = some out ∧
+      C.Copying.Ordered.invoke header (arguments j addresses j.skip) flat = some out ∧
       Renderer.Copying.Allocations.Mirror addresses heap out := by
   obtain ⟨pos,n⟩ := progress take
   exact linked code (fits take) cover initial pos (by omega)

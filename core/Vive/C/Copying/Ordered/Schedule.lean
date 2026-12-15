@@ -59,7 +59,7 @@ def small (e : Offsets) (r : Region) (w d : Nat) : Nat → Nat → Option (List 
     return cell :: tail
 
 def displacement (r : Region) :=
-  if r.reverse then (r.src.toUInt64-r.dst.toUInt64).toNat else (r.dst.toUInt64-r.src.toUInt64).toNat
+  if r.dst > r.src then (r.dst.toUInt64-r.src.toUInt64).toNat else (r.src.toUInt64-r.dst.toUInt64).toNat
 
 -- The checked disjoint library fixes VV_SMALL_COPY_BYTES at 64.
 abbrev doubles (r : Region) (w d : Nat) := d ≥ w ∧ ¬(d = w ∧ r.n ≤ 64 ∧ r.n ≤ (16*w) % (2^64))
@@ -71,11 +71,11 @@ def dependent (e : Offsets) (r : Region) (w d : Nat) : Option (List Call) := do
     return ⟨⟨d,r.src+first,r.dst+first⟩,.disjoint⟩ :: more
   small e r w d r.n 0
 
-def schedule (e : Offsets) (r : Region) (w : Nat) (overlaps : Option Bool) : Option (List Call) := do
+def schedule (e : Offsets) (r : Region) (w : Nat) : Option (List Call) := do
   if r.dst == r.src || r.n == 0 then return []
-  if !(← overlaps) then return [⟨r.whole,.disjoint⟩]
-  if r.reverse == decide (r.dst > r.src) then return [⟨r.whole,.move⟩]
   let d := displacement r
+  if d ≥ r.n then return [⟨r.whole,.disjoint⟩]
+  if r.reverse == decide (r.dst > r.src) then return [⟨r.whole,.move⟩]
   if d = 1 ∧ w = 1 then
     let first ← (context r w d 0).get e.first
     return [⟨r.whole,.fill first⟩]

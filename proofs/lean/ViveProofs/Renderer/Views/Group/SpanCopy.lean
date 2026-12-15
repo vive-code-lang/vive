@@ -52,10 +52,10 @@ theorem suppliedSpans (ok : ViewC.SpanCopy.Ready f pc plan) :
   exact ⟨fun b => if b then t else s,by intro b; cases b <;> assumption⟩
 
 include typed cur in
-theorem spanCopyLinked (ok : ViewC.SpanCopy.Ready f pc plan) (code : C.Copying.Ordered.Checked clang header)
+theorem spanCopyLinked (ok : ViewC.SpanCopy.Ready f pc plan) (code : C.Copying.Ordered.Checked header)
     (initial : Renderer.Copying.Allocations.Mirror addresses m.regions flat) :
     ∃ j, plan.capture f.worker.vars cs = some j ∧ (j.test plan → ∃ heap out, j.history m.regions j.skip = some heap ∧
-      C.Copying.Ordered.invoke header clang helpers (SpanCopy.arguments j addresses j.skip) flat = some out ∧
+      C.Copying.Ordered.invoke header (SpanCopy.arguments j addresses j.skip) flat = some out ∧
       Renderer.Copying.Allocations.Mirror addresses heap out) := by
   obtain ⟨job,h,ok⟩ := suppliedSpans typed cur ok
   refine ⟨job,h.capture rfl,?_⟩
