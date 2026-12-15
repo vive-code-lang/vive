@@ -74,17 +74,8 @@ private theorem Laps.count {start stop : UInt64} (laps : Laps loop policy entry 
 private theorem bin_result (atPC : p.code[pc]? = some (.step (.bin fn dst a b) yes no))
     (raw : RawStep p policy pc s next t)
     (read : readArg t (.reg dst) = .ok n) : ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ n = fn.eval x y := by
-  cases raw with
-  | op hit executed =>
-    rw [atPC] at hit
-    cases hit
-    obtain ⟨x,left,more⟩ := Result.bind_ok executed
-    obtain ⟨y,right,done⟩ := Result.bind_ok more
-    cases done
-    exact ⟨x,y,left,right,readArg_written read⟩
-  | scheduled hit observed => rw [atPC] at hit; cases hit; cases observed
-  | denied hit why => rw [atPC] at hit; cases hit; cases why
-  | jump hit | windowRefused hit | call hit => rw [atPC] at hit; cases hit
+  obtain ⟨x,y,left,right,rfl⟩ := raw.binary atPC
+  exact ⟨x,y,left,right,readArg_written read⟩
 
 private theorem singleton (raw : RawStep p policy pc s next t) : Loops.Runs p policy next [pc] s t :=
   .step raw .done

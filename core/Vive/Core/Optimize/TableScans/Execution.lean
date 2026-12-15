@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.TableScans.Lookup
-import Vive.Core.ReferenceHistory
+import Vive.Core.Reference.RawStep
 
 namespace Vive.Core.TableScans
 open Reference
@@ -19,18 +19,10 @@ private theorem Lookup.step (a : Lookup proc) (read : readArg s (.reg 0) = .ok i
     (next : RawStep proc policy 0 s dst out) :
     let value := a.table.words[index.toNat]?
     proc.code[dst]? = some (.ret value.isSome) ∧ out = update s value := by
-  cases next with
-  | jump site | windowRefused site | call site _ _ => simp [a.load] at site
-  | op site ran =>
-    rw [a.load] at site
-    cases Option.some.inj site
-    rw [a.run_op read] at ran
-    cases ran
-    cases val : a.table.words[index.toNat]? <;> simp [a.hit,a.miss,val,update]
-  | denied site why | scheduled site why =>
-    rw [a.load] at site
-    cases Option.some.inj site
-    cases why
+  obtain ⟨_,_,ran,rfl,rfl⟩ := next.localOp a.load rfl
+  rw [a.run_op read] at ran
+  cases ran
+  cases val : a.table.words[index.toNat]? <;> simp [a.hit,a.miss,val,update]
 
 theorem Lookup.history (a : Lookup proc) (read : readArg s (.reg 0) = .ok index)
     (ran : Analysis.Visit (RawStep proc policy) s pc out) (ret : proc.code[pc]? = some (.ret ok)) :

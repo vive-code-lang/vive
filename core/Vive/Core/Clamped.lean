@@ -1,24 +1,17 @@
-import Vive.Core.ReferenceFacts
 import Vive.Analysis.Indexed.Matching
 import Vive.Core.ReferenceFacts
-import Vive.Core.ReferenceHistory
+import Vive.Core.Reference.RawStep
 import Vive.Core.ClampedArithmetic
 
 namespace Vive.Core.Clamped
 open Reference
 
 private theorem lists_edge (edge : Reference.RawStep proc policy src s dst t) : src ∈ incoming proc dst := by
-  suffices h : ∃ instr, proc.code[src]? = some instr ∧ targets dst instr = true by
-    obtain ⟨instr, atPC, target⟩ := h
-    change src ∈ Analysis.Indexed.matching proc.code.toList (targets dst)
-    rw [Analysis.Indexed.mem_matching]
-    simpa [atPC] using target
-  cases edge with
-  | jump atPC => exact ⟨_,atPC,by simp [targets]⟩
-  | @op _ _ out _ _ atPC raw => exact ⟨_,atPC,by cases out.ok <;> simp [targets]⟩
-  | @scheduled _ _ _ ok _ atPC _ => exact ⟨_,atPC,by cases ok <;> simp [targets]⟩
-  | denied atPC _ | windowRefused atPC => exact ⟨_,atPC,by simp [targets]⟩
-  | call atPC ok _ => exact ⟨_,atPC,by cases ok <;> simp [targets]⟩
+  obtain ⟨ins,site,hit⟩ := edge.arrival
+  change src ∈ Analysis.Indexed.matching proc.code.toList (targets dst)
+  rw [Analysis.Indexed.mem_matching]
+  cases ins <;> simp_all [targets,CallFrame.outcomes]
+  rcases hit with yes | no <;> simp_all
 
 private theorem previous (nonentry : dst ≠ 0) (only : incoming proc dst = [src])
     (trace : Analysis.Visit (Reference.RawStep proc policy) start dst t) :
@@ -32,29 +25,13 @@ private theorem previous (nonentry : dst ≠ 0) (only : incoming proc dst = [src
     cases same
     exact ⟨s,prior,edge⟩
 
-private def externalStep : Op → Bool
-  | .call .. | .alloc .. | .fromWords .. | .reserve .. | .joinStart | .protocol _ | .choice | .bank .. => true
-  | _ => false
-
-theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : externalStep op = false)
+theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : RawStep.external op = false)
     (trace : Analysis.Visit (Reference.RawStep proc policy) start dst t) :
     ∃ s m out, Analysis.Visit (Reference.RawStep proc policy) start link.pc s ∧
       runOp policy s m op = .ok out ∧ out.slots = t ∧ (if out.ok then link.yes else link.no) = dst := by
   obtain ⟨s,prior,edge⟩ := previous link.nonentry link.only trace
-  cases edge with
-  | jump atPC => simp [link.instruction] at atPC
-  | op atPC raw =>
-    rw [link.instruction] at atPC
-    obtain ⟨instr,yes,no⟩ := Vive.Core.IR.Instruction.step.inj (Option.some.inj atPC)
-    exact ⟨_,_,_,prior,instr.symm ▸ raw,rfl,by rw [yes,no]⟩
-  | scheduled atPC why | denied atPC why =>
-    rw [link.instruction] at atPC
-    rw [(Vive.Core.IR.Instruction.step.inj (Option.some.inj atPC)).1] at ordinary
-    cases why <;> contradiction
-  | windowRefused atPC | call atPC _ _ =>
-    rw [link.instruction] at atPC
-    rw [(Vive.Core.IR.Instruction.step.inj (Option.some.inj atPC)).1] at ordinary
-    contradiction
+  obtain ⟨m,out,run,slots,dst⟩ := edge.localOp link.instruction ordinary
+  exact ⟨s,m,out,prior,run,slots,dst⟩
 
 /-- Every visit to the end of a recognized cut ran its three instructions.
     Unwritten slots still describe the same words at the cut's entrance. -/

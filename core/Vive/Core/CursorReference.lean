@@ -356,18 +356,6 @@ private theorem run_permits (unique : c.slots.Nodup)
     · trivial
   case compactLast dst cursor => exact last_preserves raw
 
-private theorem raw_size (edge : Reference.RawStep proc policy pc s dst t) : t.size = s.size := by
-  cases edge with
-  | scheduled _ event => exact event.size
-  | jump _ | denied _ _ | windowRefused _ => rfl
-  | op _ raw => exact run_size raw
-  | call _ _ _ => simp only [restoreArgs_size, moveArgs_size]
-
-private theorem visit_size (trace : Analysis.Visit (Reference.RawStep proc policy) start pc s) : s.size = start.size := by
-  induction trace with
-  | entry => rfl
-  | next _ edge prior => exact (raw_size edge).trans prior
-
 private theorem step_edge {s t : State} (atPC : proc.code[pc]? = some (.step op yes no))
     (permitted : (c.event ok op).permits s t) :
     Step (c.graph proc) pc s (if ok then yes else no) t := by
@@ -390,7 +378,7 @@ private theorem project_visit (unique : c.slots.Nodup)
       apply step_edge atPC
       apply run_permits unique _ raw
       intro i member
-      rw [visit_size prior]
+      rw [Reference.RawStep.size prior]
       exact frame i member
     | scheduled atPC event =>
       apply step_edge atPC

@@ -3,7 +3,7 @@ import Vive.Analysis.Flow
 import Vive.Core.StoredWordPlan
 import Vive.Core.StoredWord.Transfer.Proof
 import Vive.Core.CallFrame.Outcomes
-import Vive.Core.ReferenceHistory
+import Vive.Core.Reference.RawStep
 import Vive.Core.ReferenceFacts
 
 /-! Word bounds established by a closed flow table hold on every visit. -/
@@ -115,18 +115,10 @@ private theorem sole (step : RawStep q policy i s dst t) (found : (sources q.cod
   let xs := (List.range q.code.size).flatMap edgesOf
   have row : (xs.foldl (markInput q.code.size) (Array.replicate q.code.size q.code.size))[dst]? = some k := by
     simpa only [xs,List.flatMap,List.foldl_flatten,List.foldl_map,sources,Analysis.Indexed.foldlRange_list] using found
-  obtain ⟨f,edge,_⟩ := edge_sound (Valid.unknown s 0) step
-  unfold edges at edge
-  have src : i < q.code.size := by
-    by_cases h : i < q.code.size
-    · exact h
-    simp [Array.getElem?_eq_none (by omega : q.code.size ≤ i),CallFrame.outcomes] at edge
-  refine (unique xs _ (Nat.le_of_lt hk) row).2 i src (List.mem_flatMap.mpr ⟨i,List.mem_range.mpr src,?_⟩)
-  simp only [edgesOf,CallFrame.outcomes] at edge ⊢
-  split at edge <;> simp_all
-  rcases edge with yes | no
-  · exact .inl yes.1
-  · exact .inr ⟨no.1,no.2.1⟩
+  obtain ⟨ins,site,hit⟩ := step.arrival
+  have src := (Array.getElem?_eq_some_iff.mp site).1
+  exact (unique xs _ (Nat.le_of_lt hk) row).2 i src
+    (List.mem_flatMap.mpr ⟨i,List.mem_range.mpr src,by simpa [edgesOf,site] using hit⟩)
 
 private theorem unpack (has : addend fits pred left right ins) :
     ∃ dst x y yes no, ins = .step (.bin .add dst x y) yes no ∧
@@ -148,24 +140,6 @@ theorem noWrap (visit : Visit (RawStep q policy) start pred s) (cap : intervals 
   simp only [decide_eq_true_eq] at cap
   omega
 
-private theorem after (site : q.code[pred]? = some (.step (.bin .add dst x y) yes no))
-    (step : RawStep q policy pred s pc t) :
-    ∃ a b, readArg s x = .ok a ∧ readArg s y = .ok b ∧ t = s.set! dst (some (.word (a+b))) := by
-  cases step with
-  | op issued raw =>
-    cases Option.some.inj (site.symm.trans issued)
-    obtain ⟨_,left,ran⟩ := Result.bind_ok raw
-    obtain ⟨_,right,done⟩ := Result.bind_ok ran
-    cases done
-    exact ⟨_,_,left,right,rfl⟩
-  | scheduled issued observed =>
-    cases Option.some.inj (site.symm.trans issued)
-    cases observed
-  | denied issued observed =>
-    cases Option.some.inj (site.symm.trans issued)
-    cases observed
-  | jump issued | windowRefused issued | call issued _ _ => cases Option.some.inj (site.symm.trans issued)
-
 theorem added (hit : q.code[pred]? = some ins) (cert : addend fits pred x y ins) (step : RawStep q policy pred s pc t)
     (safe : ∀ u v a b, fits pred u v → readArg s u = .ok a → readArg s v = .ok b → (a+b).toNat = a.toNat+b.toNat)
     (left : readArg t x = .ok a) (right : readArg t y = .ok b) : a ≤ b := by
@@ -174,10 +148,10 @@ theorem added (hit : q.code[pred]? = some ins) (cert : addend fits pred x y ins)
     cases Except.ok.inj (left.symm.trans right)
     exact UInt64.le_refl _
   obtain ⟨dst,u,v,yes,no,rfl,rfl,either,fit⟩ := unpack cert
-  obtain ⟨first,last,rx,ry,rfl⟩ := after hit step
+  obtain ⟨first,last,rx,ry,rfl⟩ := step.binary hit
   rw [readArg_set_word_other _ same] at left
   have sum := safe _ _ _ _ fit rx ry
-  rw [readArg_written right,UInt64.le_iff_toNat_le,sum]
+  rw [readArg_written right,IR.Bin.eval,UInt64.le_iff_toNat_le,sum]
   rcases either with rfl | rfl
   · cases Except.ok.inj (left.symm.trans rx); omega
   · cases Except.ok.inj (left.symm.trans ry); omega

@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Elision.Stream.Certificate
 import Vive.Core.Optimize.Loops.IterationProof
 import Vive.Core.Optimize.Elision.Walk
+import Vive.Core.Reference.RawStep
 
 namespace Vive.Core.Optimizer.Elision.Stream
 open Reference Loops
@@ -95,20 +96,21 @@ theorem stepped {b : Bool} :
 theorem projected (step : RawStep p policy pc s dst t) (shape : p.decl.slots.length ≤ s.size) :
     s.size = t.size ∧ ∃ ins e, p.code[pc]? = some ins ∧ (dst,e) ∈ arcs p.decl.slots.length ins .opaque ∧
       e.applies (values s) (values t) := by
+  refine ⟨same_size step,?_⟩
   cases step with
-  | jump atPC => exact ⟨rfl,_,_,atPC,List.mem_cons_self,fun _ _ _ _ => rfl,by simp⟩
+  | jump atPC => exact ⟨_,_,atPC,List.mem_cons_self,fun _ _ _ _ => rfl,by simp⟩
   | op atPC raw =>
-    exact ⟨(Reference.run_size raw).symm,_,_,atPC,stepped,(Edge.op (inputs := .opaque) raw shape).1,
+    exact ⟨_,_,atPC,stepped,(Edge.op (inputs := .opaque) raw shape).1,
       fun _ _ hit => result_mod raw shape hit⟩
   | denied atPC why =>
-    exact ⟨rfl,_,_,atPC,stepped (b := false),fun _ _ _ _ => rfl,by cases why <;> simp [Arc.ofOp,result?]⟩
+    exact ⟨_,_,atPC,stepped (b := false),fun _ _ _ _ => rfl,by cases why <;> simp [Arc.ofOp,result?]⟩
   | scheduled atPC event =>
-    exact ⟨event.size.symm,_,_,atPC,stepped,(Edge.scheduled (len := p.decl.slots.length) (inputs := .opaque) event).1,
+    exact ⟨_,_,atPC,stepped,(Edge.scheduled (len := p.decl.slots.length) (inputs := .opaque) event).1,
       by cases event <;> simp [Arc.ofOp,result?]⟩
   | windowRefused atPC =>
-    exact ⟨rfl,_,_,atPC,stepped (b := false),fun _ _ _ _ => rfl,by simp [Arc.ofOp,result?]⟩
+    exact ⟨_,_,atPC,stepped (b := false),fun _ _ _ _ => rfl,by simp [Arc.ofOp,result?]⟩
   | call atPC ok ret =>
-    exact ⟨by simp [moveArgs_size,restoreArgs_size],_,_,atPC,stepped,(opaque_call (len := p.decl.slots.length)).1,by simp [Arc.ofOp,result?]⟩
+    exact ⟨_,_,atPC,stepped,(opaque_call (len := p.decl.slots.length)).1,by simp [Arc.ofOp,result?]⟩
 
 theorem Equation.advance (real : Arc.applies arc s t) (check : g.before? arc back = some prior)
     (known : Equation.holds prior s init j) : Equation.holds g t init (if back then j+1 else j) := by
@@ -209,15 +211,10 @@ private theorem Guards.destination_eq (ok : fixed.Fixed s) (step : RawStep p pol
   split at known <;> try contradiction
   obtain ⟨a,left,rest⟩ := Option.bind_eq_some.mp known
   obtain ⟨b,right,done⟩ := Option.bind_eq_some.mp rest
-  cases step with
-  | scheduled code why | denied code why => rw [site] at code; cases code; cases why
-  | jump code | windowRefused code | call code _ _ => rw [site] at code; cases code
-  | op code run =>
-    rw [site] at code
-    cases code
-    obtain ⟨_,x,y,hx,hy,test⟩ := Range.cmp_values run
-    rw [test,Guards.agrees ok hx left,Guards.agrees ok hy right]
-    exact Option.some.inj done
+  obtain ⟨_,_,run,_,rfl⟩ := step.localOp site rfl
+  obtain ⟨_,x,y,hx,hy,test⟩ := Range.cmp_values run
+  rw [test,Guards.agrees ok hx left,Guards.agrees ok hy right]
+  exact Option.some.inj done
 
 theorem mem_distinctArcs : edge ∈ distinctArcs len ins inputs ↔ edge ∈ arcs len ins inputs := by
   cases ins with
@@ -289,26 +286,22 @@ private theorem test_active (test : Test p t) (step : RawStep p policy pc s dst 
     (site : pc = t.test) (inside : dst ≠ t.exit) :
     dst = t.body ∧ ∃ a b, readArg s test.left = .ok a ∧ readArg s test.right = .ok b ∧
       t.relation.holds a.toNat b.toNat := by
-  cases step with
-  | scheduled code why | denied code why => rw [site,test.site] at code; cases code; cases why
-  | jump code | windowRefused code | call code _ _ => rw [site,test.site] at code; cases code
-  | op code raw =>
-    rw [site,test.site] at code
-    cases code
-    obtain ⟨_,a,b,left_,right_,result⟩ := Range.cmp_values raw
-    have targets := test.targets
-    have active_ : test.cmp.eval a b = test.taken := by
-      rw [result] at inside
-      cases side : test.taken <;> cases took : test.cmp.eval a b <;> simp_all
-    have h := test.cmp.edge_sound a b
-    rw [active_] at h
-    constructor
-    · rw [result,active_]
-      cases side : test.taken <;> simp_all
-    rw [← test.relation]
-    cases side : test.flip <;> simp only [Test.left,Test.right,side,Bool.false_eq_true,↓reduceIte]
-    · exact ⟨a,b,left_,right_,h⟩
-    · exact ⟨b,a,right_,left_,IR.WordRelation.flip_sound h⟩
+  subst pc
+  obtain ⟨_,_,raw,rfl,rfl⟩ := step.localOp test.site rfl
+  obtain ⟨_,a,b,left_,right_,result⟩ := Range.cmp_values raw
+  have targets := test.targets
+  have active_ : test.cmp.eval a b = test.taken := by
+    rw [result] at inside
+    cases side : test.taken <;> cases took : test.cmp.eval a b <;> simp_all
+  have h := test.cmp.edge_sound a b
+  rw [active_] at h
+  constructor
+  · rw [result,active_]
+    cases side : test.taken <;> simp_all
+  rw [← test.relation]
+  cases side : test.flip <;> simp only [Test.left,Test.right,side,Bool.false_eq_true,↓reduceIte]
+  · exact ⟨a,b,left_,right_,h⟩
+  · exact ⟨b,a,right_,left_,IR.WordRelation.flip_sound h⟩
 
 private theorem Schedule.before_last (c : Schedule p head members t given spans inputs fitted)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)

@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Affine.Point
 import Vive.Core.Optimize.Loops.Affine.Expressions
 import Vive.Core.Optimize.Elision.Walk
+import Vive.Core.Reference.RawStep
 import Std.Data.HashSet.Lemmas
 
 namespace Vive.Core.Loops.Affine.Point
@@ -49,18 +50,11 @@ theorem Visited.continueWith (earlier : Visited p policy es start s)
   | op _ atPC edge ih => exact .op ih (sub atPC) edge
   | counter _ mem ih => exact .counter ih (sub mem)
 
-theorem op_size (edge : RawStep p policy pc s dst t) : t.size = s.size := by
-  cases edge with
-  | jump | denied | windowRefused => rfl
-  | op _ raw => exact run_size raw
-  | scheduled _ event => exact event.size
-  | call => simp [restoreArgs_size,moveArgs_size]
-
 theorem Visited.size (past : Visited p policy es start t) : t.size = start.size := by
   induction past with
   | start => rfl
   | counter _ _ ih => simpa [assign,Array.set!_eq_setIfInBounds] using ih
-  | op _ _ edge ih => exact (op_size edge).trans ih
+  | op _ _ edge ih => exact (same_size edge).symm.trans ih
 
 private theorem opaque_refusal (op : Op) :
     writes .opaque op false = some [] ∨ writes .opaque op false = writes .opaque op true := by
@@ -220,18 +214,11 @@ theorem Env.Holds.next (held : Env.Holds env coord origin s) (limit : ∀ i, coo
     · rcases inside with ⟨fit,rfl⟩
       simp [advance,result,fit,Env.put] at hit
       subst v
-      cases edge with
-      | op atPC raw =>
-        cases Option.some.inj (site.symm.trans atPC)
-        exact computed held limit (by omega) raw result
-      | jump code | windowRefused code | call code _ _ =>
-        cases Option.some.inj (site.symm.trans code) <;> contradiction
-      | denied code why =>
-        cases Option.some.inj (site.symm.trans code)
-        cases why <;> contradiction
-      | scheduled code event =>
-        cases Option.some.inj (site.symm.trans code)
-        cases event <;> contradiction
+      have ordinary : RawStep.external op = false := by
+        unfold result? at result
+        split at result <;> first | rfl | contradiction
+      obtain ⟨_,_,raw,rfl,_⟩ := edge.localOp site ordinary
+      exact computed held limit (by omega) raw result
     · apply kept
       by_cases fit : j < p.decl.slots.length
       · have diff : j ≠ i := fun h => inside ⟨fit,h⟩

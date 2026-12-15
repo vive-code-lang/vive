@@ -1,5 +1,5 @@
 import Vive.Core.Range.Observations
-import Vive.Core.ReferenceHistory
+import Vive.Core.Reference.RawStep
 import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.FixedGroups
 import Vive.Core.WordUpdateBounds
@@ -189,20 +189,13 @@ theorem header_step (atPC : proc.code[head]? = some (.step (.cmp .lt (.reg contr
     (controlAt : readArg s (.reg control) = .ok x) (stopAt : readArg s bound = .ok y)
     (raw : Reference.RawStep proc policy head s dst t) (inLoop : dst = head ∨ head < dst ∧ dst < finish)
     (nonempty : head+1 < finish) : dst = head+1 ∧ t = s ∧ x.toNat < y.toNat := by
-  cases raw with
-  | jump hit => rw [atPC] at hit; cases hit
-  | scheduled hit why | denied hit why => rw [atPC] at hit; cases hit; cases why
-  | windowRefused hit => rw [atPC] at hit; cases hit
-  | call hit _ _ => rw [atPC] at hit; cases hit
-  | op hit ran =>
-    rw [atPC] at hit
-    cases hit
-    simp [runOp,controlAt,stopAt,bind,Except.bind,pure,Except.pure] at ran
-    cases ran
-    by_cases lt : x < y
-    · simp [IR.Cmp.eval,lt,UInt64.lt_iff_toNat_lt.mp lt]
-    · simp [IR.Cmp.eval,lt] at inLoop
-      omega
+  obtain ⟨_,_,ran,rfl,rfl⟩ := raw.localOp atPC rfl
+  simp [runOp,controlAt,stopAt,bind,Except.bind,pure,Except.pure] at ran
+  cases ran
+  by_cases lt : x < y
+  · simp [IR.Cmp.eval,lt,UInt64.lt_iff_toNat_lt.mp lt]
+  · simp [IR.Cmp.eval,lt] at inLoop
+    omega
 
 def Lap.Aligned (lap : Lap proc head finish slot) (pc : Nat) (s : Slots) (j : Nat) : Prop :=
   ∃ phase, (if pc = head then some 0 else (lap.phases[pc]?).join) = some phase ∧
