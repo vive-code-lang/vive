@@ -7,7 +7,7 @@ import ViveProofs.Parser.Ambient.Symbols
     The direct sqrt and rint instructions have their own tags. -/
 namespace ViveProofs.Parser.Ambient
 open Vive.Core (AmbientOp)
-open Vive.IEEE (Precision integerMath unaryMath binaryMath mathIndex?)
+open Vive.IEEE (Precision integerMath unaryMath binaryMath)
 
 inductive Primitive : Precision → String → AmbientOp → Prop
   | fromU32 : Primitive p "from_u32" (.fromU32 p)
@@ -82,12 +82,14 @@ theorem primitive (h : AmbientOp.primitive? p name = some op) : Primitive p name
     | cases h; constructor
     | cases p <;> cases h <;> constructor
     | skip
-  repeat' split at h
-  all_goals cases h
+  split at h <;> try contradiction
   all_goals rename_i hit
-  all_goals have named := math_name hit
+  all_goals have named := recognized hit
+  all_goals simp only [Vive.IEEE.Builtin.spelling] at named
   all_goals subst name
-  all_goals first | exact .integer _ | exact .binary _ | exact .unary _ (by assumption) (by assumption)
+  all_goals first
+    | cases h; constructor <;> assumption
+    | cases ‹Precision› <;> cases p <;> cases h <;> constructor
 
 theorem primitive_iff : AmbientOp.primitive? p name = some op ↔ Primitive p name op :=
   ⟨primitive,Primitive.read⟩

@@ -17,30 +17,13 @@ def inputIndex (name : String) : Result Nat := do
   unless name == "x" ++ toString n do throw "expected a positional input such as x0"
   return n
 
-inductive Builtin where
-  | convert (kind : IEEE.InputKind)
-  | exponent (fn : Fin IEEE.exponentMath.size)
-  | integer (fn : Fin IEEE.integerMath.size)
-  | unary (fn : Fin IEEE.unaryMath.size)
-  | binary (fn : Fin IEEE.binaryMath.size)
-  | select | bits | unknown
-
-def builtin (n : String) : Builtin :=
-  if let some k := IEEE.InputKind.conversion? n then .convert k
-  else if let some fn := IEEE.mathIndex? IEEE.exponentMath n then .exponent fn
-  else if let some fn := IEEE.mathIndex? IEEE.integerMath n then .integer fn
-  else if let some fn := IEEE.mathIndex? IEEE.unaryMath n then .unary fn
-  else if let some fn := IEEE.mathIndex? IEEE.binaryMath n then .binary fn
-  else if n == "select" then .select
-  else if n == "bits" then .bits else .unknown
-
-def Builtin.problem (n : String) : Builtin → String
-  | .convert _ => s!"expected {n}(positional input)"
-  | .exponent _ => s!"expected {n}(value, signed-i32 input)"
-  | .integer _ | .unary _ => s!"expected {n}(value)"
-  | .binary _ => s!"expected {n}(left, right)"
-  | .select => "expected select(condition, yes, no)"
-  | .bits | .unknown => "expected bits(integer) for a floating constant"
+def problem (n : String) : Option IEEE.Builtin → String
+  | some (.convert _) => s!"expected {n}(positional input)"
+  | some (.exponent _) => s!"expected {n}(value, signed-i32 input)"
+  | some (.integer _) | some (.unary _) => s!"expected {n}(value)"
+  | some (.binary _) => s!"expected {n}(left, right)"
+  | some .select => "expected select(condition, yes, no)"
+  | _ => "expected bits(integer) for a floating constant"
 
 def choose (condition yes no : IEEE.Expression) :=
   match condition with
@@ -64,15 +47,15 @@ def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE.Express
     if t.isDecimal then return .bits (IEEE.ofDecimal p t.text).toNat.toUInt64
     return .input (← inputIndex t.text)
   | .call t ⟨args⟩ => do
-    match builtin t.text, args with
-    | .convert k, [.name n] => return .convertInput k (← inputIndex n.text)
-    | .exponent fn, [x,.name n] => return .mathExponent fn (← ambientExpr p x) (← inputIndex n.text)
-    | .integer fn, [x] => return .mathInteger fn (← ambientExpr p x)
-    | .unary fn, [x] => return .math1 fn (← ambientExpr p x)
-    | .binary fn, [l,r] => return .math2 fn (← ambientExpr p l) (← ambientExpr p r)
-    | .select, [test,yes,no] => return choose (← ambientExpr p test) (← ambientExpr p yes) (← ambientExpr p no)
-    | .bits, [.literal _ n] => bitConstant p n
-    | fn,_ => throw (fn.problem t.text)
+    match IEEE.builtin? t.text, args with
+    | some (.convert k), [.name n] => return .convertInput k (← inputIndex n.text)
+    | some (.exponent fn), [x,.name n] => return .mathExponent fn (← ambientExpr p x) (← inputIndex n.text)
+    | some (.integer fn), [x] => return .mathInteger fn (← ambientExpr p x)
+    | some (.unary fn), [x] => return .math1 fn (← ambientExpr p x)
+    | some (.binary fn), [l,r] => return .math2 fn (← ambientExpr p l) (← ambientExpr p r)
+    | some .select, [test,yes,no] => return choose (← ambientExpr p test) (← ambientExpr p yes) (← ambientExpr p no)
+    | some .bits, [.literal _ n] => bitConstant p n
+    | fn,_ => throw (problem t.text fn)
   | .unary t arg => do
     if t.text == "!" then return .logicalNot (← ambientExpr p arg)
     unless t.text == "-" do throw "expected unary minus or predicate negation"

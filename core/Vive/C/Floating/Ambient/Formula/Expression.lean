@@ -97,13 +97,15 @@ private def call (s : Scope) (f : String) (nextArg : Read Expression) : Read Exp
   if Floating.Parser.loadType f = some s.precision then return ← raw s.precision
   let some base := unsuffix? s.precision f | failure
   let x ← nextArg
-  if let some n := mathIndex? unaryMath base then return .math1 n x
-  if let some n := mathIndex? integerMath base then return .mathInteger n x
-  punct ","
-  if let some n := mathIndex? binaryMath base then return .math2 n x (← nextArg)
-  let some n := mathIndex? exponentMath base | failure
-  let (.i32,i) ← named s.variable? | failure
-  return .mathExponent n x i
+  match builtin? base with
+  | some (.unary n) => return .math1 n x
+  | some (.integer n) => return .mathInteger n x
+  | some (.binary n) => do punct ","; return .math2 n x (← nextArg)
+  | some (.exponent n) =>
+    punct ","
+    let (.i32,i) ← named s.variable? | failure
+    return .mathExponent n x i
+  | _ => failure
 
 def term (scope : Scope) : Nat → Read Expression
   | 0 => failure

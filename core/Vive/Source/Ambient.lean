@@ -13,16 +13,10 @@ def AmbientOp.parts? (spelling : String) : Option (IEEE.Precision × String) :=
 
 def AmbientOp.primitive? (p : IEEE.Precision) (name : String) : Option AmbientOp := do
   match name with
-  | "from_u32" => some (.fromU32 p)
-  | "from_i32" => some (.fromI32 p)
-  | "from_u64" => some (.fromU64 p)
-  | "from_i64" => some (.fromI64 p)
   | "from_f16_bits" => if p == .binary32 then some (.fromBinary16Bits .strict) else none
   | "to_f16_bits" => if p == .binary32 then some (.toBinary16Bits .strict) else none
   | "native_from_f16_bits" => if p == .binary32 then some (.fromBinary16Bits .driverInline) else none
   | "native_to_f16_bits" => if p == .binary32 then some (.toBinary16Bits .driverInline) else none
-  | "from_f32" => if p == .binary64 then some (.convert .binary32 p) else none
-  | "from_f64" => if p == .binary32 then some (.convert .binary64 p) else none
   | "add" => some (.binary p .add)
   | "sub" => some (.binary p .sub)
   | "mul" => some (.binary p .mul)
@@ -43,14 +37,16 @@ def AmbientOp.primitive? (p : IEEE.Precision) (name : String) : Option AmbientOp
   | "trunc_i64" => some (.truncI64 p)
   | "trunc_u32" => some (.truncU32 p)
   | "trunc_u64" => some (.truncU64 p)
-  | _ =>
-    if let some fn := IEEE.mathIndex? IEEE.integerMath name then
-      some (.expressionCall p (.mathInteger fn (.input 0)) .nativeCall)
-    else if let some fn := IEEE.mathIndex? IEEE.unaryMath name then
-      some (.expression p (.math1 fn (.input 0)))
-    else if let some fn := IEEE.mathIndex? IEEE.binaryMath name then
-      some (.expression p (.math2 fn (.input 0) (.input 1)))
-    else none
+  | _ => match IEEE.builtin? name with
+    | some (.convert .u32) => some (.fromU32 p)
+    | some (.convert .i32) => some (.fromI32 p)
+    | some (.convert .u64) => some (.fromU64 p)
+    | some (.convert .i64) => some (.fromI64 p)
+    | some (.convert (.fp src)) => if src == p then none else some (.convert src p)
+    | some (.integer fn) => some (.expressionCall p (.mathInteger fn (.input 0)) .nativeCall)
+    | some (.unary fn) => some (.expression p (.math1 fn (.input 0)))
+    | some (.binary fn) => some (.expression p (.math2 fn (.input 0) (.input 1)))
+    | _ => none
 
 def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
   let (p,name) ← AmbientOp.parts? spelling

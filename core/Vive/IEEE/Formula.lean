@@ -4,17 +4,6 @@ import Vive.IEEE.Math
 /-! Floating expression trees and the operand and result kinds shared by Core and its native ABI. -/
 namespace Vive.IEEE
 
-/-- Each positional operand has one native scalar representation. -/
-inductive InputKind where
-  | fp (p : Precision) | i32 | u32 | i64 | u64
-  deriving Repr, Inhabited, BEq
-
-def InputKind.conversion? : String → Option InputKind
-  | "from_i32" => some .i32 | "from_u32" => some .u32
-  | "from_i64" => some .i64 | "from_u64" => some .u64
-  | "from_f32" => some (.fp .binary32) | "from_f64" => some (.fp .binary64)
-  | _ => none
-
 inductive FormulaResult where | number | predicate | integer
   deriving BEq, Inhabited
 

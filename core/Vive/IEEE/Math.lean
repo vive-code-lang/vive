@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.IEEE.Format
+import Vive.Analysis.NameIndex
 
 /-! The scalar math symbols shared by formula checking and the native ABI. -/
 namespace Vive.IEEE
@@ -20,14 +21,44 @@ def exponentMath : Array String := #["ldexp", "scalbn"]
 /-- C's signed long and long long results are extended to a Core word. -/
 def integerMath : Array String := #["lrint","llrint"]
 
-def mathIndex? (names : Array String) (name : String) : Option (Fin names.size) := do
-  let i ← names.findIdx? (· == name)
-  if h : i < names.size then some ⟨i,h⟩ else none
+/-- Each positional operand has one native scalar representation. -/
+inductive InputKind where
+  | fp (p : Precision) | i32 | u32 | i64 | u64
+  deriving Repr, Inhabited, BEq
+
+inductive Builtin where
+  | convert (kind : InputKind)
+  | exponent (fn : Fin exponentMath.size)
+  | integer (fn : Fin integerMath.size)
+  | unary (fn : Fin unaryMath.size)
+  | binary (fn : Fin binaryMath.size)
+  | select | bits
+
+def Builtin.spelling : Builtin → String
+  | .convert (.fp .binary32) => "from_f32" | .convert (.fp .binary64) => "from_f64"
+  | .convert .i32 => "from_i32" | .convert .i64 => "from_i64"
+  | .convert .u32 => "from_u32" | .convert .u64 => "from_u64"
+  | .integer i => integerMath[i] | .exponent i => exponentMath[i]
+  | .unary i => unaryMath[i] | .binary i => binaryMath[i]
+  | .select => "select" | .bits => "bits"
+
+-- Build the typed lookup on first use. Most commands read no formulas.
+set_option compiler.extract_closed false in
+private def symbols := Thunk.mk fun _ =>
+  let calls : List Builtin :=
+    [.select, .bits, .convert (.fp .binary32), .convert (.fp .binary64),
+     .convert .i32, .convert .u32, .convert .i64, .convert .u64] ++
+    (List.finRange integerMath.size).map .integer ++ (List.finRange exponentMath.size).map .exponent ++
+    (List.finRange unaryMath.size).map .unary ++ (List.finRange binaryMath.size).map .binary
+  Analysis.NameIndex.first Builtin.spelling calls
+
+def builtin? (name : String) := symbols.get.get name
 
 def mathSymbol (name : String) (p : Precision) := name ++ (if p == .binary32 then "f" else "")
 
 def mathRuntimeSymbol (symbol : String) : Bool :=
-  let known := fun n => unaryMath.contains n || binaryMath.contains n || exponentMath.contains n || integerMath.contains n || n == "fma"
+  let known := fun n => n == "fma" || (builtin? n matches
+    some (.integer _) | some (.exponent _) | some (.unary _) | some (.binary _))
   known symbol || (symbol.endsWith "f" && known (symbol.dropRight 1))
 
 end Vive.IEEE
