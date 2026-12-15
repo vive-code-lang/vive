@@ -189,7 +189,7 @@ def load (req : FileRequest) (retainReaderTypes := false) : IO Input := do
       let publicTypes? : Option Source.Reachable.Paths := if methods.isEmpty then none else
         some (files.exports.values.foldl (fun ids f => ids.insertMany f.nominals.values) {})
       let caller := Core.Declarations.LocalNames.mk none names publicTypes?
-      let view : Core.Declarations.RequirementView := ⟨.ofList methods,rows,procs,program.records,some caller,{}⟩
+      let view : Core.Declarations.RequirementView := ⟨Analysis.Associations.table methods,rows,procs,program.records,some caller,{}⟩
       (symbols,if workers.isEmpty then view else view.childFrames checked.procs workers))
   return ⟨moduleName files req.path,root,modules.tail,files,providers,declarations,checked,workers,
     Thunk.mk (fun _ => publicView files root modules.tail),

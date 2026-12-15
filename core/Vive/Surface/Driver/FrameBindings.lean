@@ -158,10 +158,8 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
   let visible := i.files.exports.getD i.root.file.get! {}
   let inherent := if !whole then [] else visible.inherent.toList.flatMap fun (k,members) =>
     members.toList.map fun (member,id) => (id,types.bindings.getD k k ++ "." ++ member)
-  let roots := (Std.HashSet.ofList ((entries ++ inherent).map Prod.fst)).toList
-  let direct := roots.filterMap fun n => do
-    return (← view.procedures[n]?,← view.methods.lookup n)
-  let policies := direct ++ view.requiredBindings roots reached selections
+  let roots := (entries ++ inherent).map Prod.fst
+  let policies := view.requiredBindings roots reached selections
   if policies.isEmpty then return ([],[])
   let names := if whole then Analysis.Associations.extend names inherent else names.insertMany entries
   let view := {view with caller := some ⟨none,names,some publicTypes⟩}
@@ -175,7 +173,7 @@ def apiBindings (i : Input) (types : Frame.TypeNames) (whole : Bool) (ds : Array
     let checks := Core.deferredIndex fun _ => (selections.permissions n,(selections.inputs n).forwarded,selections.review n)
     let hidden := if names.contains n then [] else p.params.zip (params p)
     for (a,j) in (view.applications n selections).zipIdx do
-      if (view.methods.lookup a.name).isNone then continue
+      if !view.methods.contains a.name then continue
       let (duties,forwarded,review) := checks.get
       let requested := review a
       let body := requested.fields none

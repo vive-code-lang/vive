@@ -37,7 +37,7 @@ private def receiverBinding (params : List String) (procs : Std.HashMap String P
   return ⟨entry.1, required .key, required .order⟩
 
 def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Bool) : Procedure :=
-  let binding := view.methods.lookup d.name
+  let binding := view.methods[d.name]?
   let requirements := view.forProcedure d
   let required := parameterBound d requirements
   let keys := d.params.filter (required .key)
@@ -98,7 +98,7 @@ private def requirementView (methods : MethodTable) (rows : Requirements.Table)
     (procs : List Proc) (records : List Record) (caller : Option LocalNames) : RequirementView :=
   let byName := if methods.isEmpty && rows.isEmpty then {} else
     procs.foldl (fun index d => index.insert d.name d) ({} : Std.HashMap String Proc)
-  ⟨.ofList methods, rows, byName, records, caller, {}⟩
+  ⟨Analysis.Associations.table methods, rows, byName, records, caller, {}⟩
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/

@@ -57,7 +57,7 @@ private def contracts (input : Program) (members : Array Member) (names : Option
   let graph := input.checked
   let effects ← Compiler.Inspect.Effects.ofChecked graph
   let procs := effects.targets.map fun _ (q : Core.CheckedProc) => q.decl
-  let view : Core.Declarations.RequirementView := ⟨.ofList graph.methods,input.requirements,procs,graph.records,none,{}⟩
+  let view : Core.Declarations.RequirementView := ⟨Analysis.Associations.table graph.methods,input.requirements,procs,graph.records,none,{}⟩
   let selected := names.map Std.HashSet.ofArray
   let mut rows := #[]
   for ⟨q,d⟩ in members do

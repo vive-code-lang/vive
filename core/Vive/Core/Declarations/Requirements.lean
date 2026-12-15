@@ -32,7 +32,7 @@ structure LocalNames where
   publicTypes? : Option Source.Reachable.Paths := none
 
 structure RequirementView where
-  methods : Analysis.Associations String ProcedureBindings
+  methods : Std.HashMap String ProcedureBindings
   rows : Table
   procedures : Std.HashMap String Proc
   records : List Record
@@ -95,7 +95,7 @@ private def RequirementView.expand (v : RequirementView) (root : ProcInstance)
   | .disposeOnFault app ty =>
     return (Requirements.guardedResidents v.records ty).map fun t => {u with goal := .disposeOnFault app t}
   | .binding app =>
-    if let some choices := v.methods.lookup app.name then
+    if let some choices := v.methods[app.name]? then
       match choices.choose app.types ProcedureBindings.fixedReceiver? with
       | .exact _ => return []
       | .forward inst =>
@@ -206,7 +206,7 @@ private def inputUse (v : RequirementView) (bank : Thunk BankEffects.Index) (sca
   let position : String → Nat → Option Nat := fun n => match v.frames[n]? with
     | some frame => fun i => if i < frame.physical then none else some (frame.ordinary i)
     | none => some
-  let method := fun (k : BankEffects.Formal) => (v.methods.lookup (source k.1.name)).isSome
+  let method := fun (k : BankEffects.Formal) => v.methods.contains (source k.1.name)
   let reached := fun (next : BankEffects.Formal → Result (List BankEffects.Formal)) (roots : List BankEffects.Formal) =>
     if roots.all method then .ok roots else
     let walk := Analysis.Reachable.reachableFromRoots roots fun k => if method k then .ok [] else next k
@@ -365,7 +365,7 @@ private structure CallGraph where
 
 private def methodCalls (v : RequirementView) (graph : CallGraph)
     (project : ProcInstance → List Effects.Permit → Grants) (base : MethodSelections) : MethodSelections :=
-  let method := fun n => (v.methods.lookup n).isSome
+  let method := fun n => v.methods.contains n
   let sites := graph.sites
   let dormant := graph.dormant
   let written := fun n => dormant.get.getD n [] ++ sites n
@@ -461,7 +461,7 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
         guard (prove q i)
         return children.filter (!blocked ·))
   let scalars := deferredIndex fun _ => indexedBodies (fun q i => ScalarInputs.templateRead p q i) ScalarInputs.bodyUses
-  let stop := fun n => (v.methods.lookup (source n)).isSome
+  let stop := fun n => v.methods.contains (source n)
   let ownLoans := deferredIndex fun _ => StorageInputs.parameterLoans p stop
   let reviews := deferredIndex fun _ => StorageInputs.reviewLoans p ownLoans stop
   let targets := deferredIndex fun _ => Analysis.toMap p.methods fun (n,b) =>
@@ -546,19 +546,21 @@ def RequirementView.applications (v : RequirementView) (name : String)
 
 /-- A public generic or a nominal receiver can bring implementations into
     scope without re-exporting the method. Follow the original duties since
-    projection can discharge an exact binding. -/
+    projection can discharge an exact binding. Package contracts already
+    describe the published workers and only need additional bindings. -/
 def RequirementView.requiredBindings (v : RequirementView) (roots : List String)
-    (types : Source.Reachable.Paths := {}) (selections : MethodSelections := {}) : List (Proc × ProcedureBindings) := Id.run do
-  let selected := Std.HashSet.ofList roots
+    (types : Source.Reachable.Paths) (selections : MethodSelections) (published : Source.Reachable.Paths := {}) :
+    List (Proc × ProcedureBindings) := Id.run do
   let mut pending := roots
   unless types.isEmpty do
-    for (name,d) in v.procedures do
-      if !d.isPrivate && (v.methods.lookup name).any (serves types) then pending := name :: pending
+    for (name,binding) in v.methods do
+      if serves types binding && v.procedures[name]?.any (!·.isPrivate) then pending := name :: pending
   let reached := Analysis.Reachable.reachableFromRoots pending fun name =>
     let calls := (v.applications name selections).map (·.name)
-    .ok ((v.methods.lookup name).elim calls (·.implementations ++ calls))
+    .ok (v.methods[name]?.elim calls (·.implementations ++ calls))
   return (reached.toOption.getD []).filterMap fun name => do
-    guard (!selected.contains name)
-    return (← v.procedures[name]?,← v.methods.lookup name)
+    guard (!published.contains name)
+    let b ← v.methods[name]?
+    return (← v.procedures[name]?,b)
 
 end Vive.Core.Declarations

@@ -26,7 +26,7 @@ private def reference (d : Proc) :=
   d.linkageOrigin.getD d.origin ++ "::" ++ d.sourceName
 
 private def View.applications (v : View) (name : String) :=
-  (v.declarations.applications name v.selections).filter fun app => (v.declarations.methods.lookup app.name).isSome
+  (v.declarations.applications name v.selections).filter fun app => v.declarations.methods.contains app.name
 
 private def View.requirements (v : View) (m : Member) (offer : LinkedWorker) (name : String)
     (source? : Option Proc := none) : List (String × Json) :=
@@ -43,7 +43,7 @@ private def View.requirements (v : View) (m : Member) (offer : LinkedWorker) (na
     | .inr app | .inl (.binding app) => some app
     | _ => none
   let selections := v.applications m.signature.name
-  let defaultBody := (v.declarations.methods.lookup m.signature.name).any (·.hasDefault)
+  let defaultBody := v.declarations.methods[m.signature.name]?.any (·.hasDefault)
   let ordinary := selections.isEmpty && !defaultBody
   let reads := if ordinary || m.abi.withoutDestinations.isEmpty then []
     else v.selections.withoutDestinations m.signature.name
@@ -100,7 +100,7 @@ private def View.member (v : View) (worker : Member) (h : Option Source.Declarat
   let frame := h.bind (·.procedure) |>.map (·.frame)
   let shape := frame.map Promises.sourceShape
   let name := reference d
-  let methods := (v.declarations.methods.lookup worker.signature.name).map (v.bindings name)
+  let methods := v.declarations.methods[worker.signature.name]?.map (v.bindings name)
   let facts := Promises.offer {m with requirements := []} shape
   facts.mergeObj <| Json.mkObj <|
     v.requirements worker m.abi name slice? ++ Json.opt "bindings" methods ++ Json.opt "provider" (providerFacts? d) ++
@@ -162,7 +162,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let entries := ids.flatMap fun key => (workers[key]?).elim [key] (·.entries.map Prod.snd)
   let members := Analysis.toMap u.members fun m => (m.signature.name,m)
   let duties : Declarations.RequirementView :=
-    ⟨.ofList u.methods,Member.requirementsByName u.members,procs,u.records,none,inputs.map fun _ => Prod.snd⟩
+    ⟨Analysis.Associations.table u.methods,Member.requirementsByName u.members,procs,u.records,none,inputs.map fun _ => Prod.snd⟩
   let checked := a.product.reviewWorkers
   let selections := duties.checkedSelections {methods := u.methods, records := u.records, procs := checked}
     (published? := some fun n => members[n]!.abi.ownerReads)
@@ -198,7 +198,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let (templates,roots) ← Surface.Driver.templateFacts files visible.templates
   let (layouts,slots) := layouts.section (ids.filterMap fun k => frames[k]?) roots
   let reachable := api.reachableTypes (published.toList ++ roots ++ Surface.Driver.typeRoots slots) scope
-  let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable selections
+  let required := if u.methods.isEmpty then [] else duties.requiredBindings entries reachable selections (.ofList entries)
   let bindings := required.map fun (d,b) =>
     let name := reference d
     let choices := view.bindings name b
@@ -206,7 +206,7 @@ def describe (a : Admitted) (files : Source.Files) : Result Json := do
   let reachable := if u.methods.isEmpty then reachable else
     let policies := required.map fun (d,_) => Declarations.procedure d.name d view.declarations false
     let calls := entries ++ required.map (·.1.name)
-    let targets := calls.flatMap fun n => (view.declarations.methods.lookup n).elim [] (·.implementations)
+    let targets := calls.flatMap fun n => view.declarations.methods[n]?.elim [] (·.implementations)
     let apps := (calls ++ targets).flatMap view.applications
     let roots := Declarations.typeReferences (apps.flatMap (·.types))
     ({api with procedures := policies} : Declarations.Interface).reachableTypes (roots ++ reachable.toList) scope
