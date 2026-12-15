@@ -7174,9 +7174,13 @@ A temporary prefix needs write access only if one of its windows does. Thus
 `lo mid hi := data[..a], edit data[a..b], data[b..]` requires
 `0 ≤ a ≤ b ≤ data.len` and lends only the middle window for writing.
 No result becomes visible until every cut succeeds. The same rule
-applies to a tuple return and to window arguments in a logical call, an
-explicit frame call or both workers of a join. Other arguments may appear
-between windows. Each window keeps its offset and length from argument
+applies to a tuple return and to window arguments in a logical call,
+an explicit frame call, a join or a scope. For example,
+`invoke parallel size(rows[i].data[..cut], a) | paint(edit rows[i].data[cut..], b)?`
+selects the array field at its first occurrence. When a worker needs to
+write, repeating the same path with a named or literal index uses that
+selection even if an intervening argument changes `i`. With only readers,
+each index is evaluated at its own argument. Each window keeps its offset and length from argument
 evaluation. When splitting at successive cuts, the grants start with the
 last range in address order. Each next range must fit the remaining
 prefix. All checks precede entry into the callee or either worker.
@@ -7867,7 +7871,9 @@ pub fn norm3(a b c:word):word !{spawn}
 
 Workers can edit disjoint windows of one mutable byte view. For a packed view, each cut counts complete cells in the declared layout. A worker may use a type alias for the view without changing the partition. When repeated names or integer literals connect consecutive windows, the calls can appear in any order. Children still launch in written order. The [partial partition](../tests/concurrency/scopes/partial.vive) launches a worker on `edit data[high..]` before one on `edit data[low..high]`. Neither receives the prefix before `low`.
 
-All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. An intervening edit ends that sharing. Empty windows are valid.
+An indexed array field can supply the same partition. For `rows[i].data` of type `u8[8]`, each cut counts octets even if a worker interprets its window as `bytes<u16be>`. If any window needs an edit, the workers share the [first selection](#lending-bytes-to-a-call).
+
+All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. Editing the cut forces the next window to read its new value. Empty windows are valid.
 
 Shared readers can overlap. Several workers can read the same prefix. After a cut, adjacent readers with the same start can have different lengths up to the next cut or the end of the view. The [packed reader example](../tests/concurrency/scopes/readers.vive) launches two pairs of readers and edits the remaining cells in the foreground.
 

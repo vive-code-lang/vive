@@ -747,6 +747,39 @@ pub fn caller(edit rows:mutview<Row>, edit i:word, a b:word):word
         self.source.write_text(source.replace("edit rows[i]", "edit rows[b]"))
         self.assert_rejected([VIVE, "check", self.source], "'rows' has a live")
 
+    def test_workers_keep_the_first_selected_row_across_an_index_edit(self):
+        client = """pub record Row repr C data:u8[8] derive copy forget
+fn advance(edit i:word):word
+  i +%= 1
+  return i
+fn size(x:bytes, tag:word):word => x.len +% tag
+fn paint(edit x:mutbytes<u16be>):word
+  x[0] = 258
+  return x.len
+pub fn caller(edit rows:mutview<Row>, edit i:word, cut:word):word !{spawn}
+"""
+        for body in ("""  scope
+    job := spawn size(rows[i].data[1..cut], advance(edit i)?)?
+    n := foreground paint(x: edit rows[i].data[cut..7])?
+    return (await job) +% n
+""", """  invoke parallel size(rows[i].data[1..cut], advance(edit i)?, a) | paint(rows[i].data[cut..7], b)?
+  return a +% b
+""", """  match parallel size(rows[i].data[1..cut], advance(edit i)?) | paint(edit rows[i].data[cut..7])
+    ok(a),ok(b) => return a +% b
+    ok(a),err => return a
+    err,ok(b) => return b
+    err,err => return 99
+    unstarted => return 99
+"""):
+            fn = self.export(client + body, [BYTE, c.c_size_t, OUT, WORD])
+            rows, i = (c.c_uint8 * 16)(), WORD()
+            assert observe(fn, rows, 2, c.byref(i), 3)[0] == 5
+            assert i.value == 1 and bytes(rows) == bytes(3) + bytes([1, 2]) + bytes(11)
+            rows, i, result = (c.c_uint8 * 16)(), WORD(), WORD(37)
+            assert not fn(rows, 2, c.byref(i), 8, c.byref(result), None, None)
+            assert i.value == 1 and not any(rows) and result.value == 37
+            self.check_framed("sourceOwnership", "workerSeparation", "byteAuthority")
+
     def test_workers_on_strided_rows(self):
         fn = self.export("""table order u8
   0 2 1 3

@@ -311,17 +311,19 @@ private def ChildCall.prepare (site : Site) (parent : String) (cuts : Array Chil
     mark site pass
   return .ranges a b c d
 
+abbrev WorkerCaptures := WorkerWindows String String
+
 private structure SuppliedInputs where
   names : Std.HashMap String String
   windows : Extents
   residents : Residents
   owners : Array TemporaryOwner
-  cuts : WindowCaptures
+  cuts : WorkerCaptures
 
 private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Callable)
     (args : Array Expr) (hints : Std.HashMap String String)
     (separate : Bool) (complete := false)
-    (captures? : Option WindowCaptures := none) : Compile SuppliedInputs := Observe.group do
+    (captures? : Option WorkerCaptures := none) : Compile SuppliedInputs := Observe.group do
   let enclosing := (← get).closing
   let mut inputs : InputOwners := {since := (← get).lastClose}
   let mut residents : Residents := {}
@@ -329,7 +331,9 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut names : Std.HashMap String String := {}
   let mut windows : Extents := {}
   let mut reads : Callables.InputReads := {}
-  let mut saved := captures?.getD {}
+  let shared := captures?.getD {}
+  let mut views := shared.fields
+  let mut saved := shared.cuts
   let last ← lastInputEdit args id
   -- A later worker can edit a cut. Capture it once for the whole group.
   let lastCut := if captures?.isSome then args.size else last
@@ -369,9 +373,12 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
         if let some w ← selected.bindM IndexedPath.arrayWindow? then
           discard <| callInputPlace? t callee f site w.path.base mode
           let first? := Sibling.projection? args i
-          let view ← if let some j := first?.filter (· < i) then
-            pure (names.get! callee.inputs[j]!.name)
-          else w.openView site eval.coordinateInput (mode == "edit" || first?.isSome) none f.type
+          let shared? := WorkerField.index? views arg
+          let prior := (shared?.bind (views[·]?)).bind WorkerField.view?
+          let view ← if let some src := prior then pure src
+            else if let some j := first?.filter (· < i) then pure (names.get! callee.inputs[j]!.name)
+            else w.openView site eval.coordinateInput (mode == "edit" || first?.isSome || shared?.isSome) none f.type
+          if let some j := shared? then views := views.modify j fun x => {x with view? := some view}
           if mayEdit arg then saved := {}
           if Callables.entireWindow first count then
             names := names.insert f.name view
@@ -514,7 +521,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       retainLenders enclosing (held.reverse.toList.map (·.toClose))
       for owner in rest do protect owner
       owners := rest
-  return {names,windows,residents,owners,cuts := saved}
+  return {names,windows,residents,owners,cuts := ⟨saved,views⟩}
 
 /-- Give the occupancy checker the authored call and role when there is
     no destination name to report for a fresh or returned owner. -/
@@ -574,7 +581,7 @@ def PreparedCall.captures (c : PreparedCall) := c.cuts
 def Evaluator.prepareCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none)
     (test? : Option TestedCall := none)
-    (captures? : Option WindowCaptures := none) (separate := captures?.isNone) : Compile PreparedCall := do
+    (captures? : Option WorkerCaptures := none) (separate := captures?.isNone) : Compile PreparedCall := do
   let ⟨t,_,callee⟩ := call
   let args ← call.operands
   let hints ← if !callee.typeParams.isEmpty then do
@@ -816,7 +823,7 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
   return (inputs,some ((c.writtenFrame names).layout.atCut st.calls 0 names),names?)
 
 private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Option CallLayout)
-    (args : List FrameActual) (cuts? : Option WindowCaptures := none)
+    (args : List FrameActual) (cuts? : Option WorkerCaptures := none)
     (declared : Option CallLayout := none) : Compile BoundFrame := do
   if cuts?.isNone then
     let place (a : FrameActual) : Option String := do
@@ -905,12 +912,32 @@ private def callLayout (site : Site) (name : Token) (target : String) : Compile 
   let t := {targetToken name target with line := site.line, column := site.column, part := site.part}
   return (t,(← lookupCall t).map Callable.layout)
 
-private def Evaluator.frameWorker (eval : Evaluator) (cuts : WindowCaptures) :
-    Compile (WorkerOperands × WorkerRelease × WindowCaptures) := do
+private structure WorkerJob where
+  target : Token
+  layout? : Option CallLayout
+  args : List FrameActual
+
+private def readWorker : Compile WorkerJob := do
   let ⟨start,_,name⟩ ← syntaxP (CallHead.read true)
   let (t,declared) ← callLayout start.toSite name (← callAt name)
   let (args,c,_) ← readFrame t declared (joined := true)
   if args.any (·.writeback?.isSome) then problem t "a staged word result requires a direct call"
+  return ⟨t,c,args⟩
+
+/-- A full frame inherits the declared mode even if no marker was written. -/
+private def WorkerJob.fields (job : WorkerJob) : Array (WorkerField String) := Id.run do
+  let some layout := job.layout? | return #[]
+  let mut edits := #[]
+  for a in job.args, field in layout.callee.frame.entry do
+    let .slot f := field | continue
+    if f.live && (a.value matches .resident (.window ..)) then
+      if let some edit := WorkerField.edit? (layout.callee.frameInput job.target.toSite f a) then
+        edits := edits.push edit
+  return edits
+
+private def Evaluator.frameWorker (eval : Evaluator) (job : WorkerJob) (cuts : WorkerCaptures) :
+    Compile (WorkerOperands × WorkerRelease × WorkerCaptures) := do
+  let ⟨t,c,args⟩ := job
   let worker (args : List String) (windows : Extents) : Compile WorkerOperands := do
     let (symbol,places) ← callPlaces t c args
     let row ← places.mapM resolveArgument
@@ -968,9 +995,11 @@ private def Evaluator.primitive (eval : Evaluator) (start name : Token) : Compil
 def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
   if let some site ← syntaxP parallelHead then
     let enclosing := (← get).closing
-    let (a,left,cuts) ← eval.frameWorker {}
+    let lhs ← readWorker
     expect "|"
-    let (b,right,_) ← eval.frameWorker cuts
+    let rhs ← readWorker
+    let (a,left,cuts) ← eval.frameWorker lhs {fields := lhs.fields ++ rhs.fields}
+    let (b,right,_) ← eval.frameWorker rhs cuts
     let jobs ← parallelWorkers (site.token "parallel") a b
     modify fun s => {s with closing := enclosing}
     return .joined site jobs left right

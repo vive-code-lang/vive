@@ -89,7 +89,7 @@ def Arm.worker (i : Nat) (target : String) (frame : List (Source.Formal × Strin
     Each worker gets private formal names in the combined physical frame. -/
 private def prepareJobs (jobs : Array Job) : Compile (Array Arm) := do
   let mut arms := #[]
-  let mut cuts := {}
+  let mut cuts : WorkerCaptures := {fields := jobs.flatMap fun job => job.call.args.filterMap WorkerField.edit?}
   for job in jobs do
     let p ← evaluator.prepareCall job.call none (captures? := some cuts)
     cuts := p.captures
@@ -158,7 +158,7 @@ private def order? (ws : List Window) : Option (Array (List Window)) := do
   guard initial
   return cuts
 
-def splitWindows [Monad m] (arm : Arm)
+def splitWindows [Monad m] (arm : Arm) (calls : Callables) (typeOf : String → m (Option String))
     (wrap : List Source.Formal → String → List String → m String) : m Arm := do
   let windows := arm.windows
   let mut roots : Std.HashSet String := {}
@@ -173,6 +173,11 @@ def splitWindows [Monad m] (arm : Arm)
     let initial := cuts[0]!.head!.start == "0"
     let front := cuts[0]!
     if initial && front.any (·.count != cuts[1]!.head!.start) then continue
+    if initial && cuts.size == 2 then continue
+    let ty ← if let some format@(.packedBytes ..) := calls.storageType? ty then do
+        let parent := (← typeOf w.root).bind calls.storageType?
+        pure (calls.spelling (Sibling.carrier parent format))
+      else pure ty
     for i in [initial.toNat:cuts.size-1] do
       let (slots,inner) := splitPrefix result ty (if i == 0 then [] else front) cuts[i]! cuts[i+1]!.head!
       let target ← wrap (slots.map Prod.fst ++ [denialFlag]) result.target inner
@@ -240,7 +245,7 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
     let mut left := initial
     for (child,right) in children.reverse do
       left ← join child.call.target.toSite left right (front.isSome || left.joined)
-    left ← splitWindows left fun entry target args =>
+    left ← splitWindows left (← get).calls placeType fun entry target args =>
       helper site entry [["call",target] ++ args ++ ["?"],["return","ok"]]
     emit site ["set",denied,"0"]
     let refused ← recoveryTarget ⟨failed,keep⟩

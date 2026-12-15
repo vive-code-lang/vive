@@ -227,7 +227,7 @@ private def variantCases (site : Site) (x : String) (v : Surface.Frame.VariantSh
   if cases.any Prod.snd then mark site done_
 
 private def matchFrame (e : Expr) (edge? : Option Core.Check.Continuation := none)
-    (cuts : Windows.Saved := {}) : Read (Callee × Arguments × CallFrame × Windows.Saved) := do
+    (cuts : WorkerCaptures := {}) : Read (Callee × Arguments × CallFrame × WorkerCaptures) := do
   let .call t args := e | throw "expected a call in an exit match"
   let some c ← callee? t args[0]? | throw "missing matched signature"
   let given ← c.writtenInputs (args.toList.map term)
@@ -274,7 +274,9 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
   let frames ← if parallel then do
       let .binary op lhs rhs := selector | throw "expected two workers"
       unless op.text == "|" do throw "expected worker separator"
-      let (a,first,l,cuts) ← matchFrame lhs
+      let fields (e : Expr) : Array (Surface.Frame.WorkerField NamedInput) :=
+        if let .call _ raw := e then raw.filterMap Surface.Frame.WorkerField.edit? else #[]
+      let (a,first,l,cuts) ← matchFrame lhs none {fields := fields lhs ++ fields rhs}
       let left ← workerSlots a.target.toSite a.target.text l.signature l.row
       let (b,second,r,_) ← first.preparing (matchFrame rhs none cuts)
       let right ← workerSlots b.target.toSite b.target.text r.signature r.row

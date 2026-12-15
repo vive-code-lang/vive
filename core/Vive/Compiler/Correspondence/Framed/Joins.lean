@@ -96,9 +96,9 @@ def parallelWorkers (site : Site) (left right : WorkerOperands) : Read (List Str
 private def WorkerOperands.release (w : WorkerOperands) : Surface.Frame.WorkerRelease :=
   w.bindings?.elim {} fun (args,frame) => .prepare frame.signature args.owners
 
-private def worker (site : Site) (op : Operation) (cuts : Windows.Saved) :
-    Read (WorkerOperands × Windows.Saved) := do
-  if let some p ← op.frameInputs? site .next true then
+private def worker (site : Site) (op : Operation) (ready : Option FrameInputs) (cuts : WorkerCaptures) :
+    Read (WorkerOperands × WorkerCaptures) := do
+  if let some p := ready then
     let (args,next) ← p.callee.taskInputs p.inputs cuts (some p.outputs)
     let frame ← CallFrame.physical site p.callee.signature args.row p.outputs
     let operands ← workerSlots site p.callee.target.text frame.signature frame.row
@@ -108,8 +108,12 @@ private def worker (site : Site) (op : Operation) (cuts : Windows.Saved) :
   return (⟨.raw (workerCut args.symbol args.places),none⟩,cuts)
 
 def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := do
-  let (left,cuts) ← worker site lhs {}
-  let (right,_) ← left.preparing (worker site rhs cuts)
+  let l ← lhs.frameInputs? site .next true
+  let r ← rhs.frameInputs? site .next true
+  let fields (ready : Option FrameInputs) : Array (Surface.Frame.WorkerField NamedInput) :=
+    ready.elim #[] fun p => (p.inputs.filterMap (Surface.Frame.WorkerField.edit? ∘ Input.term)).toArray
+  let (left,cuts) ← worker site lhs l {fields := fields l ++ fields r}
+  let (right,_) ← left.preparing (worker site rhs r cuts)
   let args ← parallelWorkers site left right
   let call := fun targets => do
     let (labels,tails) ← left.release.routes right.release targets label

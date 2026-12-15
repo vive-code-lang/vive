@@ -22,12 +22,16 @@ private structure Sibling where
 
 /-- A generic loan takes its access mode from the formal and its
     element type from the view or resident sequence. -/
-private def Sibling.loans (group : Array Sibling) (actual : Option Core.Ty) : List Core.Ty :=
+def Sibling.carrier (actual : Option Core.Ty) : Core.Ty → Core.Ty :=
   let elem? := actual.bind fun ty => if let .view _ t := ty then some t else ty.sliceElement?
   let octets := elem? == some .octet || actual.any Core.Ty.isOctetView
-  group.toList.map fun w => match w.ty, elem? with
+  fun ty => match ty, elem? with
     | .view edit _, some elem => .view edit elem
     | ty, _ => if octets then ty.octetCarrier else ty
+
+private def Sibling.loans (group : Array Sibling) (actual : Option Core.Ty) : List Core.Ty :=
+  let adapt := Sibling.carrier actual
+  group.toList.map fun w => adapt w.ty
 
 def Sibling.key (types : List String) :=
   "windows_" ++ "_".intercalate (types.map Identifier.component)
@@ -81,6 +85,25 @@ def Sibling.projection? (args : Array Expr) (i : Nat) : Option Nat := Id.run do
   let .window root .. := value | return none
   unless (fieldPath root).1 matches .index .. do return none
   firstWindow? args i fun other => pure (sameWindowParent value other)
+
+/-- The first worker to select a writable array field opens its parent.
+    Later cuts can read new coordinates while borrowing that same view. -/
+structure WorkerField (α : Type) where
+  window : Expr
+  view? : Option α := none
+
+def WorkerField.edit? (arg : Expr) : Option (WorkerField α) := do
+  let value := (namedArgument? arg).elim arg Prod.snd
+  let .unary {text := "edit", ..} window@(.window parent ..) := value | none
+  guard ((fieldPath parent).1 matches .index ..)
+  return {window}
+
+def WorkerField.index? (fields : Array (WorkerField α)) (arg : Expr) :=
+  fields.findIdx? fun f => sameWindowParent f.window (plain arg)
+
+structure WorkerWindows (α β : Type) where
+  cuts : Std.HashMap (String × Nat) α := {}
+  fields : Array (WorkerField β) := #[]
 
 /-- The same layout spelling can denote different units in a template
     and its caller. Share a selection by storage and resolved layout. -/

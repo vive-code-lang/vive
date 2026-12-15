@@ -231,12 +231,12 @@ private def variantMatch (site : Site) (subject : String) (v : VariantShape)
 
 open Expressions (PreparedCall)
 
-private def matchedCall (cuts : Option Expressions.WindowCaptures) : Compile (Token × PreparedCall) := do
+private def matchedCall : Compile ResolvedCall := do
   let start ← peek
   let .call t args ← syntaxP (valueExpression (Surface.Parser.power "|" + 1))
     | problem start "expected a procedure call"
   let some call ← resolveCall? t args false | problem t s!"unknown procedure '{t.text}'"
-  return (call.target, ← Expressions.evaluator.prepareCall call none (captures? := cuts))
+  return call
 
 private def exitPattern (call : PreparedCall) (tag : Token) : Compile (List (Token × String)) := do
   unless tag.text == "ok" || tag.text == "err" do problem tag "expected ok or err"
@@ -249,14 +249,18 @@ private def exitPattern (call : PreparedCall) (tag : Token) : Compile (List (Tok
     launch still owns both sets of inputs, including computed temporaries. -/
 private def callMatch (site : Site) (parallel : Bool) (block : Compile Unit) : Compile Unit := do
   let enclosing := (← get).closing
-  let (t,left) ← matchedCall (if parallel then some {} else none)
+  let first ← matchedCall
+  let peer? ← if parallel then do expect "|"; some <$> matchedCall else pure none
+  let cuts? : Option Expressions.WorkerCaptures := peer?.map fun b =>
+    {fields := first.args.filterMap WorkerField.edit? ++ b.args.filterMap WorkerField.edit?}
+  let t := first.target
+  let left ← Expressions.evaluator.prepareCall first none (captures? := cuts?)
   let order := if parallel then #["ok, ok","ok, err","err, ok","err, err","unstarted"] else #["ok","err"]
   let targets ← order.mapM fun _ => freshLabel
-  let right? ← if parallel then do
+  let right? ← if let some peer := peer? then do
       let a ← left.worker t
-      expect "|"
-      let (u,right) ← matchedCall (some left.captures)
-      let b ← right.worker u
+      let right ← Expressions.evaluator.prepareCall peer none (captures? := some left.captures)
+      let b ← right.worker peer.target
       let jobs ← Expressions.parallelWorkers t a b
       emit site ("parallel" :: jobs ++ ["->"] ++ targets.toList)
       pure (some right)

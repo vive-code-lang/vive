@@ -324,10 +324,13 @@ def saveIndex (site : Surface.Site) (src : String) : Read String := do
   effect site "set" [dst,src]
   return dst
 
+abbrev WorkerCaptures := Surface.Frame.WorkerWindows (String × String) NamedInput
+
 private def parameter (scope : PlaceScope)
     (c : Callable) (f : Source.Formal) (arg : Input) (hint : Option String) (later worker complete : Bool)
     (changes : Thunk (Core.Result InputEdits)) (terms : List Expr) (inputs : Array NamedInput)
-    (saved : Windows.Saved) : Read (NamedInput × Windows.Saved × Bool) := do
+    (saved : Windows.Saved) (field? : Option (Surface.Frame.WorkerField NamedInput)) :
+    Read (NamedInput × Windows.Saved × Bool) := do
   let i := inputs.size
   let first ← checkpoint arg.term.site
   let ctx ← read
@@ -363,8 +366,9 @@ private def parameter (scope : PlaceScope)
       let first? ← match typed? with
         | some p => Surface.Frame.Sibling.packed? terms.toArray i p byteProjection?
         | none => pure (Surface.Frame.Sibling.projection? terms.toArray i)
-      let writable := edit || first?.isSome
-      let view ← if let some prior := first?.bind (inputs[·]?) then do
+      let shared := if array?.isSome then field? else none
+      let writable := edit || first?.isSome || shared.isSome
+      let view ← if let some prior := (shared.bind (·.view?)) <|> first?.bind (inputs[·]?) then do
         projection? := some prior.opening
         pure prior.actual
       else if let some (p,elem) := array? then p.lend e.site w.indexReads elem writable none f.type
@@ -581,8 +585,8 @@ def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array Nam
 /-- Each actual is read before the next operand. Snapshot obligations
     end at the call, after all expression effects and before publication. -/
 private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceScope)
-    (indexed separate : Bool) (results : Read (List (Option String))) (cuts? : Option Windows.Saved := none) (complete := false) :
-    Read ({a // c.Written given a ∧ a.scope = scope} × Windows.Saved) := do
+    (indexed separate : Bool) (results : Read (List (Option String))) (cuts? : Option WorkerCaptures := none) (complete := false) :
+    Read ({a // c.Written given a ∧ a.scope = scope} × WorkerCaptures) := do
   match expand : c.arguments given with
   | .error reason => throw reason
   | .ok ⟨supplied,formals,args⟩ =>
@@ -600,7 +604,9 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
     let mut pending := args.countP edits
-    let mut held : Windows.Saved := cuts?.getD {}
+    let shared := cuts?.getD {}
+    let mut views := shared.fields
+    let mut held : Windows.Saved := {slots := shared.cuts}
     let mut actual := #[]
     let mut reads : Surface.Frame.Callables.InputReads := {}
     let mut residents := #[]
@@ -630,7 +636,10 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
           continue
       let hint := c.signature.inputHint f <|> hints[f.name]?
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome)
-      let (v, next, saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes authored actual held
+      let field := Surface.Frame.WorkerField.index? views arg.term
+      let (v,next,saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes authored actual held
+        (field.bind (views[·]?))
+      if let some j := field then views := views.modify j fun x => {x with view? := some v}
       let computed := Surface.Frame.computedInput arg.term
       let reader := c.signature.mode f == .read
       let retained := saved || ((f.byValue || reader) && !hint.any scope.shapes.isScalar &&
@@ -737,7 +746,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
       let args : Arguments := ⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,
         inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,owners.reverse.toList,child?⟩
-      return (⟨args,⟨suppliedEq,read,rfl⟩,rfl⟩,{slots := held.slots})
+      return (⟨args,⟨suppliedEq,read,rfl⟩,rfl⟩,⟨held.slots,views⟩)
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
@@ -748,8 +757,8 @@ def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
   return ⟨r.1.val,r.1.property.1⟩
 
 /-- Window coordinates survive preparation of the next worker until an edit. -/
-def Callee.taskInputs (c : Callee) (given : List Input) (cuts : Windows.Saved) (outputs? : Option Bindings := none) :
-    Read (Arguments × Windows.Saved) := do
+def Callee.taskInputs (c : Callee) (given : List Input) (cuts : WorkerCaptures) (outputs? : Option Bindings := none) :
+    Read (Arguments × WorkerCaptures) := do
   let state ← get
   let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
   let results := c.signature.vacantHints (outputs?.getD []) nameType

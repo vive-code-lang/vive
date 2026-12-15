@@ -28,11 +28,21 @@ def jobs : List Flow → List Phrase × List Flow
     | none => ([],.atom row :: rest)
   | rest => ([],rest)
 
-private def prepare (row : Phrase) (ordinal : Nat) (prior : Windows.Saved) :
-    Read (List Token × Bool × Site × Arm × Windows.Saved) := do
+private structure Job where
+  keys : List Token
+  spawn : Bool
+  target : Token
+  args : Array Surface.Expr
+
+private def launch (row : Phrase) : Read Job := do
   let some (keys,spawn,words) := header? row | throw "missing scoped worker"
   let .propagate _ (.call t raw) ← liftM (words.read (← syntaxContext) Surface.Frame.valueExpression)
     | throw "expected a checked scoped call"
+  return ⟨keys,spawn,t,raw⟩
+
+private def prepare (job : Job) (ordinal : Nat) (prior : WorkerCaptures) :
+    Read (List Token × Bool × Site × Arm × WorkerCaptures) := do
+  let ⟨keys,spawn,t,raw⟩ := job
   let some c ← callee? t raw[0]? | throw "missing scoped worker signature"
   let site := c.target.toSite
   let declared := (← get).newlyDeclared
@@ -96,8 +106,10 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
     let outer := (← get).scope.rescue.closing
     let mut children := []
     let mut foreground := none
-    let mut cuts := {}
-    for (row,index) in rows.zipIdx do
+    let launches ← rows.mapM launch
+    let fields := launches.toArray.flatMap fun job => job.args.filterMap Surface.Frame.WorkerField.edit?
+    let mut cuts : WorkerCaptures := {fields}
+    for (row,index) in launches.zipIdx do
       let (keys,spawn,origin,arm,next) ← prepare row index cuts
       cuts := next
       if spawn then
@@ -110,7 +122,7 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
       | none => do pure ⟨← create site [] [.finish true],[],false,[]⟩
     let dispatch ← children.foldlM
       (fun left (_,origin,child) => gate origin left child (foreground.isSome || left.joined)) start
-    let dispatch ← splitWindows dispatch fun entry target args =>
+    let dispatch ← splitWindows dispatch (← read).calls typeOf fun entry target args =>
       create site entry [.effect "call" (target :: args) .propagate,.finish true]
     effect site "set" [flag,"0"]
     let captures := (← get).scope.rescue.closing.takeWhile (·.id != markOf outer)
