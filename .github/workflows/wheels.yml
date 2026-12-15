@@ -64,11 +64,15 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-      - name: Install the native debugger for Linux CPU conformance
+      - name: Provide the Linux breakpoint reader
         if: matrix.cpu && runner.os == 'Linux'
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gdb binutils
+          if ! command -v lldb && ! (command -v gdb && command -v addr2line); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends gdb binutils
+          fi
+
       - name: Run CPU conformance on the release target
         if: matrix.cpu
         id: cpu
