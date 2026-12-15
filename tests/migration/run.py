@@ -989,6 +989,7 @@ def lexical_modules(work, draft, vive):
     assert main(["--write", str(client)], draft=draft, vive=vive) == 0
     assert run(vive, "run", client, "--entry", "main")["result"] == 8
     assert run(vive, "run", work, "--entry", "left", "--inputs", "9")["result"] == 10
+    assert run(vive, "run", work, "--entry", "left", "--inputs", "63")["status"] == "err"
     assert run(vive, "run", work, "--entry", "right", "--inputs", "70")["result"] == 72
     worker = "module_12_local_2e_inc_add"
     assert {s["name"] for s in run(vive, "signature", work)["signatures"] if s["public"]} == {"get", "left", "right", worker}

@@ -730,7 +730,9 @@ def prepare(src):
     module.foregrounds = {tuple(point) for point in src.trace("foreground")}
     decls = {src.offset(*site(d["span"][0])): d for d in report["tree"]["declarations"]}
     functions = {i for i, d in decls.items() if d["kind"] == "function"}
-    traps = {i for i in functions if decls[i]["body"]["kind"] == "statements"
+    # Packages ran the checked slot workers, even for value declarations.
+    standalone = set() if hasattr(src, "manifest") else functions
+    traps = {i for i in standalone if decls[i]["body"]["kind"] == "statements"
              and not any(held for _, held in module.owners.get(decls[i]["name"]["text"], ()))
              and f"{src.path}:{src.position(i)[0]}" not in src.refusals}
     module.decls = decls

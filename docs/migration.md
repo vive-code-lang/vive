@@ -695,7 +695,7 @@ derive `copy` or `forget`.
 | [A call used an instruction name or a rebound worker](../tests/migration/instruction_workers.vive491) | The `sub .. ?` call inside `Filter` becomes `Filter_sub .. ?`. Each row of `Work` carries the worker chosen before and after the optional closure. `Pick` gets the complete name for `{stem}y`. In `Score` the two `min` rows select a closure and an import. The [provider](../tests/migration/typed_workers.vive491) keeps its own call to `Select_min` and receives the caller’s choice of `max` at each expansion. In `typed`, one row supplies `Select_pick<word,u16>` before shadowing `pick`. The example returns 56. |
 | [An abbreviated worker name](../tests/migration/selected_aliases.vive491) | After `calls Route: min step`, a closure or static row could bind the same short name. The patch calls `Route_step` first and the local `step` later. The `Late` fragment receives a separate `min_worker` for the call before it defines `min`. Inside `Relay`, the value `min=2` and the worker passed to `Read` are distinct inputs. The final loop calls `plus_five`. |
 | [A static row chose a procedure](../tests/migration/selected_calls.vive491) | The [imported fragment](../tests/migration/worker_rows.vive491) uses `pick` as both a code member and a callee. Migration adds a `pick_worker` column, so `Cost::{pick}` keeps the original label. Each caller supplies the table in its own scope. The first expansion calls the file’s `min`. The second calls the local function. Both keep the built-in `max`. The integer operand `u8.max` becomes `255` so adding one still gives `256`. |
-| A braced value function trapped on a failed integer operation or conversion | The module uses `arithmetic trap`, or the function uses `[trap]` in a mixed file. Tasks, borrowed host calls, functions that must settle an owner and their callees keep checked arithmetic so a failed operation still returns a refusal. |
+| A standalone braced value function trapped on a failed integer operation or conversion | The module uses `arithmetic trap`, or the function uses `[trap]` in a mixed file. Tasks, borrowed host calls, functions that must settle an owner and their callees keep checked arithmetic so a failed operation still returns a refusal. |
 | A braced `domain Octet = u8` used a 64-bit intermediate | `domain Octet = 0..=255` with `Octet(~word(x))` preserves the draft’s calculation and result check. In 1.0, `domain Octet = u8` gives eight-bit operations. |
 | An annotation used `ref<T>`, `slice<T>` or `array<T,N>` | Use `&T`, `T[]` or `T[N]` in logical and [physical slots](../core/bench/static-methods/picker.vive), including typed exits. Raw Core layout operands keep `ref<T>`, `slice<T>` or `array<T,N>`. An initialized prefix keeps `array<Rows,prefix>`. The [loan example](../tests/migration/loans.vive491) preserves the loan origin and a separate function called `ref`. |
 | A call passed `rows:view<T>` to two readers, and a helper used `save` or `restore` on one input | Repeated readers now share the descriptor’s saved-word stack. If checking reports “shares its auxiliary bank”, bind `other := rows[..]` before `pair(rows, other)?`. The readers then have separate stacks and still share the elements. |
@@ -921,6 +921,13 @@ when adapting a call by hand or replacing a local wrapper.
   reads and writes, preserve the byte width, offset and short-input behavior.
 
 ## Distinguish refusal from a trap
+
+When you migrate a package, braced value functions keep the checked
+arithmetic of draft `package run` and calls from other workers.
+For example, a word increment at the maximum word refuses, and
+`if try invoke` can handle the refusal. Draft `package run --surface`
+on a named value used the standalone trap behavior. If you relied on
+that option, review the function’s arithmetic policy and its callers.
 
 Draft 491 could report different outcomes for the same failing input.
 In [this scalar example](https://github.com/vive-code-lang/vive/blob/909abda2d8ebb2e030e574c51fc78ad12e47ee42/surface/tests/match-return-arms/candidate.vive),
