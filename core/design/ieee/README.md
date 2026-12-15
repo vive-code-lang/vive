@@ -195,6 +195,20 @@ streams, the worker observes intermediate results individually.
 
 A deterministic packed loop can reuse the admission at a direct C entry. In a package, each call to a worker requiring default controls propagates that requirement to its caller. The public wrapper checks it on each invocation, including each run of a prepared frame. Within a call, arithmetic changes status flags and preserves controls. A worker thread inherits its parent's controls at creation. Assembly and foreign calls restore controls before returning. A callback runs with its invocation's saved controls and restores the provider's controls afterwards. The storage allocator and disposer contracts also require preserving the floating environment. These rules carry the entry condition to each deterministic loop. [Package calls](../packages.md#use-the-callers-floating-point-rounding-mode) · [Callback adapter](../../Vive/Core/Native/Callback.lean) · [Storage provider contracts](../../spec/SPEC.md#object-layout-and-allocation)
 
+The [mixed C reader](../../Vive/Core/Native/FloatingC/Hosted/Routes.lean)
+checks two things when the worker group contains ordinary IEEE
+arithmetic. The public entry must test the thread's controls. Each
+word adapter must save them before calling the provider and restore
+them before branching on its status. The
+[guarded response proof](../../../proofs/lean/ViveProofs/Renderer/Floating/Hosted/Words.lean)
+uses the raw host reply on either return status. In
+[`Environment.withControls`](../../../proofs/lean/ViveProofs/Renderer/Floating/Hosted/Environment.lean),
+the first state component holds the control modes. The second holds sticky
+flags and other effects. The returned state takes the first component
+from entry and the second from the provider. A plain call uses the source
+response directly. Both routes must agree on that response if they share
+a symbol. The host implementation and register helpers remain trusted.
+
 A Rust host accessor can unmask a trap during field projection, so a strict row using that binding checks controls again before packing. Internal adapters without an entry check retain the same local test. [Trap after projection](../../tests/integration/ambient_f32/probe.c)
 
 The ambient [binary32](../../std/ambient_f32.vive) and [binary64](../../std/ambient_f64.vive) operators use the same rules for chaining and replay in a complete group of independent iterations. Each module requires its own foreign grant. Each loop checks the current thread controls without changing them. On x86-64, masked exceptions permit the caller's rounding and subnormal modes. Other targets require the default controls for this optimization. Reachable deterministic arithmetic still requires default controls at entry.

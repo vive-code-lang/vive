@@ -226,9 +226,11 @@ run_cmd do
   let text := String.intercalate "\n" [
     "places: word",
     "ambient fn add = f32.add",
+    "extern c fn load key -> bits = load_bits",
     "pub fn pair n -> first second",
     "  let x y z:f32",
-    "  fp.from_bits x n ?",
+    "  pattern := load(n)?",
+    "  fp.from_bits x pattern ?",
     "  invoke add x x y ?",
     "  fp.add z y x",
     "  return y.bits, z.bits"]
@@ -242,3 +244,13 @@ run_cmd do
     unless h.strict do throwError "expected IEEE admission before the pair's native addition"
     let swapped := h.text.replace "(!vv_ieee_admitted())" "(vv_ieee_admitted())"
     if (Vive.C.Floating.Parser.parseTuple swapped).isSome then throwError "accepted inverted IEEE admission"
+    let p := entry.artifact.call.product
+    let save := "vv_ieee_control aenv = vv_ieee_save();"
+    let restore := "vv_ieee_restore(aenv);"
+    let mutations : List (String → String) := [
+      (·.replace restore "vv_ieee_restore(a0);"),
+      fun body => (body.replace save "").replace restore ""]
+    for emit in mutations do
+      let changed := {p with unit := {p.unit with definitions := p.unit.definitions.map emit}}
+      if (Vive.Compiler.RenderedFloating.Hosted.readTuple entry.artifact.target "pair" (.ok changed)).isOk then
+        throwError "accepted an unprotected call before ordinary floating arithmetic"

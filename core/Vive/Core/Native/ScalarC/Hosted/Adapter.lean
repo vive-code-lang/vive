@@ -45,11 +45,11 @@ def Headers.check (t : Headers ds) (h : Handler) : Decidable (Declared ds h) :=
     rw [t.property]
     cases ds <;> simp [Declared,Prototype,Option.all])
 
-structure Adapter (registry : Catalog) (p : Checked) (texts : List String) (name symbol : String) where
+structure Adapter (registry : Catalog) (p : Checked) (texts : List String) (name symbol : String) (mixed := false) where
   proc : CheckedProc
   selected : p.findProc? name = some proc
   handler : Handler
-  resolved : Vive.C.Scalar.Foreign.resolve texts symbol = some handler
+  resolved : Vive.C.Scalar.Foreign.resolveIn mixed texts symbol = some handler
   external : proc.decl.nativeLeaf = some (.external handler.symbol)
   direct : Direct proc.decl
   registered : registry handler.symbol = some (ports proc.decl)
@@ -68,14 +68,16 @@ theorem external_eq (yes : external q h) : q.decl.nativeLeaf = some (.external h
     exact hit
   · contradiction
 
-def inspect (registry : Catalog) (p : Checked) (texts : List String) (name symbol : String)
-    (found : {value // Vive.C.Scalar.Foreign.resolve texts symbol = value} := ⟨_,rfl⟩) :
-    Result (Adapter registry p texts name symbol) :=
+def inspectWith (mixed : Bool) (registry : Catalog) (p : Checked) (texts : List String) (name symbol : String)
+    (found : {value // Vive.C.Scalar.Foreign.resolveIn mixed texts symbol = value} := ⟨_,rfl⟩) :
+    Result (Adapter registry p texts name symbol mixed) :=
   match proc : p.findProc? name, parsed : found.val with
   | some q,some h =>
     if check : external q h ∧ Direct q.decl ∧ registry h.symbol = some (ports q.decl) ∧ Signature h (ports q.decl) then
       .ok ⟨q,proc,h,found.property.trans parsed,external_eq check.1,check.2.1,check.2.2.1,check.2.2.2⟩
     else .error s!"{name}: incompatible word provider ABI"
   | _,_ => .error s!"{name}: missing external word adapter '{symbol}'"
+
+abbrev inspect := @inspectWith false
 
 end Vive.Core.Native.ScalarC.Hosted

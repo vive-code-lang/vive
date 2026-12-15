@@ -38,9 +38,15 @@ abbrev Site.Valid (s : Site f r) :=
 theorem Site.Valid.label {s : Site f r} (h : s.Valid) (ok : Bool) : Labeled f r ok :=
   match ok with | true => h.2.2.1 | false => h.2.2.2
 
+def Leaf.guardsWords : Leaf p u n sym → Bool
+  | .numeric _ => true
+  | .words a .. => a.handler.savesControls
+
+abbrev OnlyBits (members : List (Member p u)) := (members.flatMap (·.worker.primitives)).isEmpty
+
 abbrev Connects : Group.Links p u := fun members claims caller pc =>
   ∀ r, caller.request pc = some r →
-    (∃ child ∈ members, (Bridge.mk caller pc r child).Valid claims) ∨ (∃ s : Site caller r, s.Valid)
+    (∃ child ∈ members, (Bridge.mk caller pc r child).Valid claims) ∨ (∃ s : Site caller r, s.Valid ∧ (s.leaf.guardsWords ∨ OnlyBits members))
 
 abbrev Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) := Group.Image p name symbol u Connects
 

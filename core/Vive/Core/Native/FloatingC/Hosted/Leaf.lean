@@ -20,7 +20,7 @@ open C.Floating.Hosted (Handler)
 open ScalarC.Hosted (Adapter catalog)
 variable {p : Checked} {u : C.TranslationUnit}
 
-abbrev WordAdapter (p : Checked) (u : C.TranslationUnit) (n sym : String) := Adapter (catalog p) p u.definitions n sym
+abbrev WordAdapter (p : Checked) (u : C.TranslationUnit) (n sym : String) := Adapter (catalog p) p u.definitions n sym true
 abbrev Carrier (a : WordAdapter p u n sym) := ∀ v ∈ a.handler.params, v.ty = .u64
 
 inductive Leaf (p : Checked) (u : C.TranslationUnit) (n sym : String) where
@@ -62,11 +62,11 @@ end Leaf
 
 def reader (p : Checked) (u : C.TranslationUnit) : Reader (Leaf p u) :=
   let numeric := Ambient.Tables.prepare u.definitions
-  let words := C.Scalar.DefinitionIndex.prepare C.Scalar.Foreign.Parser.read u.definitions
+  let words := C.Scalar.DefinitionIndex.prepare (C.Scalar.Foreign.Parser.reader true) u.definitions
   let reg := catalog p
   ⟨fun name sym => match (p.findProc? name).bind (·.decl.nativeLeaf) with
     | some (.external _) => do
-      let a ← ScalarC.Hosted.inspect reg p u.definitions name sym
+      let a ← ScalarC.Hosted.inspectWith true reg p u.definitions name sym
         ⟨words.get (·.name) sym,(words.first (·.name) sym).symm⟩
       if valid : Carrier a then
         match h : numeric.resolve sym with

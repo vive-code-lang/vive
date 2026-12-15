@@ -26,6 +26,7 @@ structure Handler where
   operands : List (Option Nat)
   success : Copies
   refusal : Copies
+  savesControls : Bool
   deriving Repr
 
 def Handler.writes (h : Handler) (ok : Bool) : Copies := if ok then h.success else h.refusal
@@ -72,16 +73,21 @@ structure Seen (V L : Type) where
   args : List Actual
   status : String
   rest : Tokens
+  saved : Option String
 
 def seen (signature : Tokens → Option (String × List V × Tokens)) (decls : Tokens → List L × Tokens)
-    (ts : Tokens) : Option (Seen V L) := do
+    (ts : Tokens) (mixed := false) : Option (Seen V L) := do
   let .name "static" :: .name "inline" :: ts := ts | none
   let (name,formals,.symbol "{" :: ts) ← signature ts | none
   let (locals,ts) := decls ts
+  let control := Read.after "vv_ieee_control" Read.named <* Read.skip "= vv_ieee_save();"
+  let (saved,ts) ← if mixed then optional control ts else some (none,ts)
   let .name "bool" :: .name status :: .symbol "=" :: ts := ts | none
   let (symbol,args,.symbol ";" :: ts) ← Scalar.Parser.callHead ts | none
-  guard (Lexer.identifier status)
-  return ⟨name,formals,locals,symbol,args,status,ts⟩
+  guard (Lexer.identifier status && saved.all Lexer.identifier)
+  let (_,rest) ← saved.elim (pure ()) (fun id =>
+    Read.equal (Read.after "vv_ieee_restore(" Read.named) id <* Read.skip ");") ts
+  return ⟨name,formals,locals,symbol,args,status,rest,saved⟩
 
 @[inline] private def returning (end_ : String) : Read Tokens := fun ts => do
   let (body,rest) := ts.span (· != .name "return")
@@ -106,24 +112,28 @@ def exits (params : List Variable) (args : List Actual) (status : String) (ts : 
 
 def readWith (signature : Tokens → Option (String × List V × Tokens))
     (operands : List V → List Actual → Option (List Variable × List Actual))
-    (ts : Tokens) : Option (List V × Handler) := do
-  let ⟨name,formals,locals,symbol,args,status,ts⟩ ← seen signature Scalar.Parser.localDecls ts
+    (ts : Tokens) (mixed := false) : Option (List V × Handler) := do
+  let ⟨name,formals,locals,symbol,args,status,ts,saved⟩ ← seen signature Scalar.Parser.localDecls ts mixed
   let (params,args) ← operands formals args
   let vars := params ++ locals
   guard (vars.all (·.ty == .u64))
-  guard (status :: symbol :: vars.map Variable.name).Nodup
+  let names := status :: symbol :: vars.map Variable.name
+  let unique := saved.elim names fun id => id :: "vv_ieee_save" :: "vv_ieee_restore" :: "vv_ieee_control" :: names
+  guard unique.Nodup
   guard ((args.filter (·.pointer)).map Actual.place).Nodup
   let inputs := Analysis.Indexed.firstPositions params Variable.place
   let staged := Analysis.Indexed.firstPositions locals Variable.place
   let actuals ← args.mapM (operand inputs staged)
   let (yes,no) ← exits params args status ts
-  return (formals,⟨name,params,symbol,actuals,yes,no⟩)
+  return (formals,⟨name,params,symbol,actuals,yes,no,saved.isSome⟩)
 
-def fromTokens (ts : Tokens) : Option Handler :=
-  (readWith (Scalar.Parser.boolSignature .restricted) (fun ps xs => some (ps,xs)) ts).map Prod.snd
+def fromTokens (ts : Tokens) (mixed := false) : Option Handler :=
+  (readWith (Scalar.Parser.boolSignature .restricted) (fun ps xs => some (ps,xs)) ts mixed).map Prod.snd
 
-def read (text : String) : Option Handler :=
-  (tokens text).bind fromTokens
+def reader (mixed : Bool) (text : String) : Option Handler :=
+  (tokens text).bind (fromTokens · mixed)
+
+abbrev read := reader false
 
 def mode : Tokens → Option (Bool × Tokens)
   | .name "uint64_t" :: .symbol "*" :: ts => some (true,ts)
@@ -145,7 +155,9 @@ def declarationsWith (item : TokenReader α) (texts : List String) : Prototypes 
 
 abbrev declarations := declarationsWith Parser.mode
 
-def resolve (texts : List String) (symbol : String) : Option Handler :=
-  texts.findSome? fun text => (Parser.read text).filter (·.name == symbol)
+def resolveIn (mixed : Bool) (texts : List String) (symbol : String) : Option Handler :=
+  texts.findSome? fun text => (Parser.reader mixed text).filter (·.name == symbol)
+
+abbrev resolve := resolveIn false
 
 end Vive.C.Scalar.Foreign

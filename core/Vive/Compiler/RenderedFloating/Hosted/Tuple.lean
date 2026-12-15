@@ -45,6 +45,7 @@ structure IssuedTuple (p : Checked) (root : String) (out : Result C.Export) wher
   image : Native.FloatingC.Hosted.Image p root header.adapter.target product.unit
   called : header.adapter.Calls image.worker
   frame : WordFrame image.proc.decl header.inputs header.width false
+  guarded : header.strict ∨ image.primitives.isEmpty
   linked : Linked p product.unit.declarations
 
 def readTuple (p : Checked) (root : String) (out : Result C.Export) : Result (IssuedTuple p root out) := do
@@ -53,8 +54,9 @@ def readTuple (p : Checked) (root : String) (out : Result C.Export) : Result (Is
   | .ok product =>
     let some h := header? product | throw "missing mixed tuple wrapper"
     let image ← Native.FloatingC.Hosted.inspect p root h.adapter.target product.unit
-    if ok : h.adapter.Calls image.worker ∧ WordFrame image.proc.decl h.inputs h.width false ∧ Linked p product.unit.declarations then
-      return ⟨product,rfl,h,image,ok.1,ok.2.1,ok.2.2⟩
+    if ok : h.adapter.Calls image.worker ∧ WordFrame image.proc.decl h.inputs h.width false ∧
+        (h.strict ∨ image.primitives.isEmpty) ∧ Linked p product.unit.declarations then
+      return ⟨product,rfl,h,image,ok.1,ok.2.1,ok.2.2.1,ok.2.2.2⟩
     else throw "inconsistent word tuple frame, C signature or provider declarations"
 
 abbrev TupleComparison (p : Checked) (n : String) (out : Result C.Export) :=

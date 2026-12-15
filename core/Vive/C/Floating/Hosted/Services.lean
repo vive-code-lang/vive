@@ -16,16 +16,29 @@ namespace Vive.C.Floating.Hosted
 
 open Scalar (Store Variable)
 
+open Scalar.Foreign (Host)
+
+/-- The raw provider may change controls even on refusal. Restore after
+    the response without changing its status or staged outputs. -/
+def protectedHost (raw : Host σ) (restore : σ → σ → σ) : Host σ :=
+  fun name args before reply final =>
+    ∃ after, raw name args before reply after ∧ final = restore before after
+
 structure Services (σ : Type) where
   numeric : IEEE.Ambient.Formula.Host σ
-  words : Scalar.Foreign.Host σ
+  words : Host σ
+  raw : Host σ
+  restore : σ → σ → σ
+
+def Services.provider (s : Services σ) (a : Scalar.Foreign.Handler) : Host σ :=
+  if a.savesControls then protectedHost s.raw s.restore else s.words
 
 inductive Handler where
   | numeric (adapter : Ambient.Handler)
   | words (adapter : Scalar.Foreign.Handler)
 
 def resolve (texts : List String) (symbol : String) : Option Handler :=
-  (Ambient.resolve texts symbol).map Handler.numeric <|> (Scalar.Foreign.resolve texts symbol).map Handler.words
+  (Ambient.resolve texts symbol).map Handler.numeric <|> (Scalar.Foreign.resolveIn true texts symbol).map Handler.words
 
 def Handler.params : Handler → List Variable
   | .numeric a => a.params
@@ -38,6 +51,6 @@ def wordCall (a : Scalar.Foreign.Handler) (service : Scalar.Foreign.Host σ) (ce
 def Handler.Run (h : Handler) (s : Services σ) (cells : Store) (st : σ) (ok : Bool) (ret : Store) (final : σ) :=
   match h with
   | .numeric a => a.Run s.numeric cells st ok ret final
-  | .words a => wordCall a s.words cells st ok ret final
+  | .words a => wordCall a (s.provider a) cells st ok ret final
 
 end Vive.C.Floating.Hosted

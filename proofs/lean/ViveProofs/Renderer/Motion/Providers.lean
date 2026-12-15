@@ -11,14 +11,8 @@ variable {site : Invocation} {h : Foreign.Handler} {req : Foreign.Request} {r : 
 
 private theorem handlers (ds : List String) (sym : String) :
     (ds.filterMap Foreign.Parser.read).find? (·.name == sym) = Foreign.resolve ds sym := by
-  unfold Foreign.resolve
-  induction ds with
-  | nil => rfl
-  | cons t ds ih =>
-    rw [List.findSome?_cons]
-    cases read : Foreign.Parser.read t with
-    | none => simp [read,ih]
-    | some v => cases eq : v.name == sym <;> simp [read,eq,ih,Option.filter]
+  rw [←List.head?_filter,List.filter_filterMap,List.head?_filterMap]
+  rfl
 
 private theorem workers (ds : List String) (sym : String) :
     (ds.filterMap fun t => (Parser.parseWorker t).map (·.name)).contains sym = (Worker.resolve ds sym).isSome := by

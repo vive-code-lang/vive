@@ -71,7 +71,7 @@ theorem match_step (here : Situated img cost frame_ stack state_) (model : Compa
     rcases f.view.body.sites _ active.here.listed with point | open_
     · exact paired (Group.local_move active held point model) (local_pending point)
     obtain ⟨r,fetch⟩ := Option.isSome_iff_exists.mp open_.2
-    rcases img.calls f active.member _ active.here.listed _ fetch with ⟨g,mem_,valid⟩ | ⟨service,valid⟩
+    rcases img.calls f active.member _ active.here.listed _ fetch with ⟨g,mem_,valid⟩ | ⟨service,valid,_⟩
     · let b : Bridge p u := ⟨f,pc,r,g⟩
       refine paired ?_ (worker_pending (b := b) fetch valid)
       rw [Group.call_step (b := b) fetch]

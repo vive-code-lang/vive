@@ -76,7 +76,7 @@ private theorem stage {i : Nat} (read : args.mapM (Foreign.Parser.operand inputs
 private theorem together (ports : args.mapM (Foreign.Parser.operand inputs staged) = some ops)
     (good : Foreign.Parser.copies (loc params args) ts = some yes)
     (bad : Foreign.Parser.copies (loc params args) rest = some no) :
-    Shape ⟨name,params,symbol,ops,yes,no⟩ := by
+    Shape ⟨name,params,symbol,ops,yes,no,saved⟩ := by
   obtain ⟨yes,first⟩ := copies good
   obtain ⟨no,last⟩ := copies bad
   constructor
@@ -90,9 +90,9 @@ private theorem together (ports : args.mapM (Foreign.Parser.operand inputs stage
     · exact stage ports (last _ member).2
     · exact stage ports (first _ member).2
 
-theorem parsedWith (read : Foreign.Parser.readWith head decode ts = some (params,h)) : Shape h := by
+theorem parsedWith (read : Foreign.Parser.readWith head decode ts mixed = some (params,h)) : Shape h := by
   unfold Foreign.Parser.readWith at read
-  obtain ⟨⟨_,_,_,_,_,_,_⟩,_,read⟩ := Option.bind_eq_some.mp read
+  obtain ⟨⟨_,_,_,_,_,_,_,_⟩,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨⟨_,_⟩,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
@@ -107,12 +107,12 @@ theorem parsedWith (read : Foreign.Parser.readWith head decode ts = some (params
   cases seen_
   exact together ports good bad
 
-theorem parsed (read : Foreign.Parser.read text = some h) : Shape h := by
+theorem parsed (read : Foreign.Parser.reader mixed text = some h) : Shape h := by
   obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
   obtain ⟨⟨params,body⟩,parsed,rfl⟩ := Option.map_eq_some'.mp read
   exact parsedWith parsed
 
-theorem resolved (read : Foreign.resolve texts name = some h) : Shape h := by
+theorem resolved (read : Foreign.resolveIn mixed texts name = some h) : Shape h := by
   obtain ⟨_,_,read⟩ := List.exists_of_findSome?_eq_some read
   exact parsed (Option.filter_eq_some.mp read).1
 

@@ -113,11 +113,34 @@ theorem word_session (h : Ready (Leaf.words a types first) args cells) :
   · rintro out next ⟨ps,r,found,given,rfl⟩
     cases Option.some.inj (linked.symm.trans found)
     obtain ⟨end_,issued⟩ := published_words (m := m) a h (env.supplied _ _ _ _ _ _ linked given)
+    rw [←env.provider a.handler] at given
     exact ⟨_,⟨_,r,read,given,rfl,end_⟩,issued⟩
   · rintro ok ret next ⟨xs,r,pass,given,rfl,written⟩
+    rw [env.provider] at given
     cases Option.some.inj (read.symm.trans pass)
     obtain ⟨end_,issued⟩ := published_words (m := m) a h (env.supplied _ _ _ _ _ _ linked given)
     cases Option.some.inj (end_.symm.trans written)
     exact ⟨_,⟨_,r,linked,given,rfl⟩,rfl,issued⟩
+
+/-- For a guarded call the C service restores the control modes on
+    either exit. The reply and the other effects come from the raw host. -/
+theorem guarded_words (saved : a.handler.savesControls) (ready : Ready (Leaf.words a types first) args cells)
+    {st : α × σ} {raw : Vive.C.Scalar.Foreign.Host (α × σ)}
+    (valid : ScalarC.Hosted.Supplies (ScalarC.Hosted.catalog p) raw) :
+    (Leaf.words a types first).handler.Run (Environment.withControls numeric raw valid).toServices cells st ok ret final ↔
+      ∃ reply after, raw a.handler.symbol (arguments (portSpec a) args) st reply after ∧
+        ok = reply.ok ∧ ret = a.handler.updated cells reply ∧ final = (st.1,after.2) := by
+  have read := captured a.shape (captured_words a ready)
+  simp only [Leaf.handler, Vive.C.Floating.Hosted.Handler.Run, Vive.C.Floating.Hosted.Services.provider,
+    saved, ↓reduceIte, Environment.withControls, Vive.C.Floating.Hosted.wordCall,
+    Vive.C.Floating.Hosted.protectedHost]
+  constructor
+  · rintro ⟨xs,reply,pass,⟨after,given,back⟩,status,finish⟩
+    cases Option.some.inj (read.symm.trans pass)
+    exact ⟨reply,after,given,status,Option.some.inj (finish.symm.trans
+      (publication a.shape (captured_words a ready) (valid _ _ _ _ _ _ a.registered given)).1),back⟩
+  · rintro ⟨reply,after,given,rfl,rfl,back⟩
+    exact ⟨_,reply,read,⟨after,given,back⟩,rfl,
+      (publication a.shape (captured_words a ready) (valid _ _ _ _ _ _ a.registered given)).1⟩
 
 end ViveProofs.Renderer.Floating.Hosted

@@ -25,7 +25,7 @@ theorem resolver (link : Definitions offer hs cs) (sym : String) :
 
 theorem foreign (link : Definitions offer hs cs) (sym : String) :
     Foreign.resolve hs sym = Foreign.resolve cs sym := by
-  unfold Foreign.resolve
+  unfold Foreign.resolve Foreign.resolveIn
   induction link with
   | empty => rfl
   | more _ eq _ ih => simp only [List.findSome?_cons,handlers eq,ih]

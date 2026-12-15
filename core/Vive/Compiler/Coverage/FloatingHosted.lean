@@ -74,11 +74,14 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
   let ops := (w.primitives.map C.Floating.Primitive.spelling).eraseDups
   let budget := w.budget?
   let forward := budget.isSome
-  let names := theorems mode changed ops.isEmpty forward
+  let protectedCalls := !ext.isEmpty && !ops.isEmpty
+  let names := theorems mode changed ops.isEmpty forward ++
+    if protectedCalls then ["ViveProofs.Renderer.Floating.Hosted.guarded_words"] else []
   let facts := ["The C worker and the selected source agree in both directions on every completed execution, including status, live arguments, and final service state"] ++
     (if changed then ["The optimizer certificate compares the reconstructed mixed graph to the selected source under the same numerical and word provider environment"] else []) ++
     (if numeric.isEmpty then [] else ["Ambient services compute the declared arithmetic or expressions and stage their results in the declared order"]) ++
     (if ext.isEmpty then [] else ["External calls use the same symbols, ordered word arguments and host responses"]) ++
+    (if protectedCalls then ["Each reached word adapter saves control modes before its call and restores them on either status while retaining the provider's other effects"] else []) ++
     (if mode.strict then ["A failed control preflight preserves both the caller store and the host state"] else []) ++
     publicationFacts mode
   let assumptions := ["Arguments have their declared types and live positions",
@@ -87,6 +90,7 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
     (if ops.isEmpty then [] else ["For ordinary floating instructions between calls the listed primitives return the reference encodings"]) ++
     (if numeric.isEmpty then [] else ["The host supplies the numerical and library operations under the declared ambient policies"]) ++
     (if ext.isEmpty then [] else ["Each word provider initializes the outputs specified for its chosen return status"]) ++
+    (if protectedCalls then ["Source responses include control restoration. The save and restore helpers preserve the provider's sticky flags"] else []) ++
     (if mode.strict then ["The control helper supplies the current thread's admission result"] else []) ++
     publicationPremises mode
   let fields := parameters mode ++ [("workers",encode w.members.length),("blocks",encode (w.members.map (·.pcs.length)).sum),
