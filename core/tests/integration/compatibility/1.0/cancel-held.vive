@@ -1,0 +1,8 @@
+import std.sync (Cancellation, cancel_check)
+extern c threadsafe fn acquire(id:word) = acquire effect lock.acquire@id
+extern c threadsafe fn release(id:word) = release effect lock.release@id
+
+fn run [deadlock_free](gate:word, edit token:Cancellation)
+  acquire(gate)?
+  cancel_check(edit token)?
+  invoke release(gate) either

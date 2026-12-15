@@ -3977,6 +3977,44 @@
         "VC-004"
       ],
       "diagnostic": "'t' must be vacant"
+    },
+    {
+      "id": "source-1.0-concurrent-edit",
+      "path": "core/tests/integration/compatibility/1.0/concurrent-edit.vive",
+      "profile": "typed-cpu",
+      "kind": "negative",
+      "check": "check",
+      "grammar": true,
+      "contracts": [
+        "VC-005",
+        "VC-008"
+      ],
+      "diagnostic": "'data' has a live read span or reference"
+    },
+    {
+      "id": "source-1.0-partial-grant",
+      "path": "core/tests/integration/compatibility/1.0/partial-grant.vive",
+      "profile": "typed-cpu",
+      "kind": "negative",
+      "check": "check",
+      "grammar": true,
+      "contracts": [
+        "VC-008"
+      ],
+      "diagnostic": "effect 'read' on right is outside the permitted resources"
+    },
+    {
+      "id": "source-1.0-cancel-held",
+      "path": "core/tests/integration/compatibility/1.0/cancel-held.vive",
+      "profile": "typed-cpu",
+      "kind": "negative",
+      "check": "check",
+      "grammar": true,
+      "contracts": [
+        "VC-009",
+        "VC-010"
+      ],
+      "diagnostic": "worker returns while holding a lock"
     }
   ],
   "cpu_conformance": [

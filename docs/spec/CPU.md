@@ -71,10 +71,17 @@ A target run qualifies its recorded cases and toolchain. For a formal claim, ide
 First [compare standard library declarations](../../core/design/packages.md#compare-standard-library-releases) with the preceding 1.x release. Then run the [1.0 clients](../../core/tests/integration/compatibility/1.0/check.py) on the candidate compiler.
 
 ```sh
-python3 scripts/specs.py --client source-1.0 --fixture source-1.0-drop-owner source-1.0-wrong-backing
+python3 scripts/specs.py --client source-1.0 --fixture \
+  source-1.0-drop-owner source-1.0-wrong-backing source-1.0-concurrent-edit \
+  source-1.0-partial-grant source-1.0-cancel-held
 ```
 
-The [packet reader](../../core/tests/integration/compatibility/1.0/packet.vive) starts one byte into the source. A short payload leaves the destination intact. A short destination retains the bytes written before refusal. The [quote](../../core/tests/integration/compatibility/1.0/quote.vive) reads the first argument before the second edits it and distinguishes a default fee from a fee supplied by a record. The [ticket](../../core/tests/integration/compatibility/1.0/ticket.vive) returns a taken resource on each exit. Reference and generated C must agree with the original expectations. The two rejection cases protect a linear obligation and a loan origin.
+The [packet reader](../../core/tests/integration/compatibility/1.0/packet.vive) starts one byte into the source. A short payload leaves the destination intact. A short destination retains the bytes written before refusal. The [quote](../../core/tests/integration/compatibility/1.0/quote.vive) reads the first argument before the second edits it and distinguishes a default fee from a fee supplied by a record. The [ticket](../../core/tests/integration/compatibility/1.0/ticket.vive) returns a taken resource on each exit. Reference and generated C must agree with the original expectations. The checker rejects a lost owner and a loan from the wrong backing.
+
+It also rejects a [concurrent edit](../../core/tests/integration/compatibility/1.0/concurrent-edit.vive)
+while a sibling reads the same bytes. A [grant to read one handle](../../core/tests/integration/compatibility/1.0/partial-grant.vive)
+cannot authorize a helper to read a second. If [polling for cancellation](../../core/tests/integration/compatibility/1.0/cancel-held.vive)
+can return with a lock held, the worker cannot promise `deadlock_free`.
 
 `edit_packet` uses the cursor in byte zero to select a 16-bit cell. Its
 right-hand side advances the cursor. The update still reaches the original

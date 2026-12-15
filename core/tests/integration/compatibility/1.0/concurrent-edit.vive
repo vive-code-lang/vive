@@ -1,0 +1,8 @@
+fn inspect(data:span)
+  guard data[0] == 1
+
+fn erase_first(edit data:owner)
+  data[0] = 0
+
+pub fn update(edit data:owner) !{spawn}
+  invoke parallel inspect(data[..]) | erase_first(data)?
