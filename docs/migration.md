@@ -1055,6 +1055,39 @@ derive `copy` or `forget`.
   reader handles standalone functions and library workers. Inspect the
   selected workers, their input roles and both exits.
 
+## Recheck draft proofs
+
+A successful migration checks the new program. It does not establish
+that the old and new programs return the same results. Compare the
+reports for the entry, inputs and providers your application uses.
+Read each field's `status`, `claims` and any `assumptions`. For a declined
+check, read `firstUnsupported`.
+
+| What you checked in draft 491 | Where to start in the new report |
+| --- | --- |
+| `sourceTyping`, `sourceLexical` | `sourceContract` checks the signature. `sourceFramed` recovers operations from the body. `sourceProgram` compares completed executions of the recovered and linked graphs. |
+| `valuePreflight`, `valueResults`, `renderedValue` | Inspect `typing`, `referenceFrame`, `renderedWorker` and `renderedExport` with the regenerated C header. Check which input values its parameter types can represent. |
+| `ownerWorkers`, `markedWorkers`, `ownerLifecycle` | Inspect `sourceOwnership` for both physical exits and `referenceFrame` for live storage, loans and releases. Review logical transfers separately. |
+| `sourceTaskResults`, `sourceTaskWindows` | Inspect `sourceTaskObservations` for ticket consumption on ordinary returns and `sourceSchedule` for matching worker steps. |
+
+These checks have different premises and conclusions from the draft
+checks. Try two examples.
+
+```sh
+./vive coverage surface/tests/concurrency/scopes/partition.vive run
+./vive coverage surface/tests/results/returned.vive constant_success
+```
+
+For [`partition`](../surface/tests/concurrency/scopes/partition.vive),
+each issued ticket reaches one consumption on an ordinary return.
+This alone leaves open whether the captured windows cover the original
+bytes and which result the caller returns if every launch is denied.
+
+For [`constant_success`](../surface/tests/results/returned.vive),
+`scheduledOwnership` proves ownership through successful Reference
+scheduler steps. The separate `scheduler` check reports `unsupported`
+because its word and owner slots cannot hold the typed `Answer` variant.
+
 ## Replace draft SDK value wrappers
 
 The draft could load a second standard library for braced source. Its
