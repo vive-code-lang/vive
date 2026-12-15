@@ -101,7 +101,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   refine List.forall_mem_cons.mpr ⟨first,?_⟩
   intro v hit
   obtain ⟨j,idx⟩ := List.getElem?_of_mem hit
-  obtain ⟨⟨⟨field,_⟩,x⟩,value,got⟩ := Vive.Core.Result.mapM_source vs idx
+  obtain ⟨⟨field,x⟩,value,got⟩ := Vive.Core.Result.mapM_source vs idx
   have valid := data x (List.mem_of_mem_tail (List.of_mem_zip (List.mem_of_getElem? value)).2)
   cases field with
   | mk name_ field enc =>

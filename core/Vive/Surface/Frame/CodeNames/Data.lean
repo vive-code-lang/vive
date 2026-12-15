@@ -10,7 +10,7 @@ namespace Vive.Surface.Frame
 private def CodeGroup.columnKind? (group : CodeGroup) (name : String) : Except String (Option TableKind) := do
   let some attrs := group.attributes | return none
   let fields ← group.columns.get.val
-  let some (field,j) := fields.find? (·.1.name == name) | return none
+  let some (field,j) := CodeColumns.findColumn? fields name | return none
   if let some kind := field.numericKind? then return some kind
   return some (.bytes (ByteColumn.read attrs field j))
 

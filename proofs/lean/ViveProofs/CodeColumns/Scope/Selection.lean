@@ -115,12 +115,21 @@ private theorem first (attrs : CodeGroup.Attributes) (body : Array Line)
       · cases Except.ok.inj run
         exact ⟨_,rfl,columns_eq rfl (by simp)⟩
 
+theorem findColumn_eq (fields : Array Column) (name : String) :
+    findColumn? fields name = fields.zipIdx.find? (·.1.name == name) := by
+  unfold findColumn?
+  rw [Array.findIdx?_eq_fst_find?_zipIdx]
+  change ((fields.zipIdx.find? (·.1.name == name)).map Prod.snd).map _ = _
+  rcases q : fields.zipIdx.find? (·.1.name == name) with _ | ⟨field,j⟩ <;> rw [q]
+  · rfl
+  · simp [getElem!_def,Array.mk_mem_zipIdx_iff_getElem?.mp (Array.mem_of_find?_eq_some q)]
+
 /-- The schema determines the typed fields and their order. Preparing
     one row or a whole declaration produces the same index. -/
 private theorem index_from (g : CodeGroup) (found : g.attributes = some attrs) (body : Array Line)
     (same : attrs.declaration.body[0]? = body[0]?)
     (run : attrs.prepare {attrs.declaration with body} = .ok d) :
-    g.columns.get.val = (do return (← columns d id).zipIdx) := by
+    g.columns.get.val = columns d id := by
   obtain ⟨e,ok,eq⟩ := first attrs body run
   have take : attrs.declaration.body.extract 0 1 = body.extract 0 1 := by rw [take_head,take_head,same]
   rw [g.columns.get.property,found]
@@ -129,7 +138,7 @@ private theorem index_from (g : CodeGroup) (found : g.attributes = some attrs) (
 theorem column_index (g : CodeGroup) (found : g.attributes = some attrs)
     (hit : attrs.declaration.body[i+1]? = some row)
     (run : attrs.prepare {attrs.declaration with body := #[attrs.declaration.body[0]!,row]} = .ok d) :
-    g.columns.get.val = (do return (← columns d id).zipIdx) := by
+    g.columns.get.val = columns d id := by
   have pos : 0 < attrs.declaration.body.size := Nat.lt_of_le_of_lt (Nat.zero_le _) (Array.getElem?_eq_some_iff.mp hit).1
   apply index_from g found _ _ run
   rw [getElem!_pos attrs.declaration.body 0 pos]
@@ -137,12 +146,12 @@ theorem column_index (g : CodeGroup) (found : g.attributes = some attrs)
 
 theorem declaration_index (g : CodeGroup) (found : g.attributes = some attrs)
     (run : readAttributes attrs = .ok d) :
-    g.columns.get.val = (do return (← columns d id).zipIdx) :=
+    g.columns.get.val = columns d id :=
   index_from g found attrs.declaration.body rfl run
 
 theorem readRow_index (g : CodeGroup) (found : g.attributes = some attrs)
     (run : readRow attrs table i = .ok d) :
-    g.columns.get.val = (do return (← columns d id).zipIdx) := by
+    g.columns.get.val = columns d id := by
   unfold readRow at run
   dsimp only at run
   split at run <;> try contradiction

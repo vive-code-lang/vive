@@ -39,11 +39,11 @@ def CodeGroup.testWords (members : Array (String × Nat)) : List String :=
 /-- Qualify only the schema. Resolve data cells in the selected row and
     the provider's scope when a consumer reads them. -/
 def CodeGroup.columnIndex (attrs : Option CodeGroup.Attributes) :
-    Except String (Array (CodeColumns.Column × Nat)) := do
+    Except String (Array CodeColumns.Column) := do
   let some a := attrs | return #[]
   let d := a.declaration
   let head ← a.prepare {d with body := d.body.extract 0 1}
-  return (← CodeColumns.columns head id).zipIdx
+  CodeColumns.columns head id
 
 structure CodeGroup where
   family : String
@@ -71,7 +71,7 @@ instance : Inhabited CodeGroup := ⟨{family := "", byName := {}, members := #[]
     columns both have canonical table names, also in imported headers. -/
 def CodeGroup.column? (group : CodeGroup) (field : String) : Option ColumnName := do
   let fields ← group.columns.get.val.toOption
-  guard (fields.any (·.1.field == field))
+  guard (fields.any (·.field == field))
   return ⟨group.family,field⟩
 
 /-- A literal row source retains the spelling of every cell until a

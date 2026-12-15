@@ -29,6 +29,9 @@ structure Column where
   encoding : Encoding
   deriving Inhabited
 
+def findColumn? (fields : Array Column) (name : String) : Option (Column × Nat) :=
+  (fields.findIdx? (·.name == name)).map fun j => (fields[j]!,j)
+
 def Column.width (col : Column) : Option Core.IR.WordWidth :=
   match col.encoding with
   | .bytes => none

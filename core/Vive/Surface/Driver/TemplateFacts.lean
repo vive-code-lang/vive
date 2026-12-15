@@ -392,7 +392,7 @@ private def indexedChoices (b : Review) (codes : Frame.Codes) (home catalog name
     (site : Token) : Constants :=
   let fields := choices key fun _ => Id.run do
     let group := (codes.group? catalog).bind fun g => g.columns.get.val.toOption
-    let fields := (group.getD #[]).map (·.1.field)
+    let fields := (group.getD #[]).map (·.field)
     let some owner := (b.names home).tables[catalog]? | return fields
     let stem := owner ++ "."
     return fields ++ (b.tables home).workers.keys.toArray.filterMap fun id =>
@@ -438,7 +438,7 @@ private def openSelections (b : Review) (origin : Origin) (fixed : Keys) (args :
       let members := choices key fun _ => group.members.map (·.1)
       let fields := choices attr fun _ =>
         let columns := group.columns.get.val.toOption.getD #[]
-        #["mask"] ++ columns.filterMap fun (c,_) =>
+        #["mask"] ++ columns.filterMap fun c =>
           if caller || (c.encoding matches .unsigned _) then some (if c.field == "mask" then "`mask`" else c.field)
           else none
       for col in fields do
@@ -520,7 +520,7 @@ private def selectableBytes (b : Review) (origin : Origin)
     let some group := books.group? catalog | continue
     let shown := catalogKey origin source ref catalog
     let fields := choices (bound fixed field) fun _ =>
-      (group.columns.get.val.toOption.getD #[]).filterMap fun (c,_) =>
+      (group.columns.get.val.toOption.getD #[]).filterMap fun c =>
         if c.encoding matches .bytes then some c.field else none
     let labels := label?.elim #[""] fun label => choices (bound fixed label) fun _ => group.members.map (·.1)
     for name in fields do

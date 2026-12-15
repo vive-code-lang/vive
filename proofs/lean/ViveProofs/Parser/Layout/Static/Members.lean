@@ -40,10 +40,9 @@ theorem column_iff : unsignedCell codes g table i = .ok text ↔ ∃ n, Column c
     split at h <;> try contradiction
     rename_i row hit
     obtain ⟨d,prep,h⟩ := bind_ok h
-    obtain ⟨indexed,cached,h⟩ := bind_ok h
-    rw [CodeColumns.Scope.column_index g found hit prep] at cached
-    obtain ⟨fields,cols,eq⟩ := bind_ok cached
-    cases eq
+    rw [CodeColumns.Scope.column_index g found hit prep] at h
+    obtain ⟨fields,cols,h⟩ := bind_ok h
+    rw [CodeColumns.Scope.findColumn_eq] at h
     split at h <;> try contradiction
     rename_i name token width j field
     split at h <;> try contradiction
@@ -51,13 +50,10 @@ theorem column_iff : unsignedCell codes g table i = .ok text ↔ ∃ n, Column c
     obtain ⟨n,value,fit,eq⟩ := (CodeColumns.number_iff ..).mp h
     exact ⟨n,⟨attrs,row,d,fields,name,token,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,eq⟩
   · rintro ⟨n,⟨attrs,row,d,fields,name,token,width,j,raw,found,hit,prep,cols,field,read,value,fit⟩,rfl⟩
-    have cache : g.columns.get.val = .ok fields.zipIdx := by
-      rw [CodeColumns.Scope.column_index g found hit prep,cols]
-      rfl
     unfold unsignedCell Frame.CodeColumns.readRow
     simp only [found,hit]
-    refine (bind_result ..).mpr ⟨d,prep,(bind_result ..).mpr ⟨fields.zipIdx,cache,?_⟩⟩
-    simp only [field,read]
+    refine (bind_result ..).mpr ⟨d,prep,(bind_result ..).mpr ⟨fields,(CodeColumns.Scope.column_index g found hit prep).trans cols,?_⟩⟩
+    simp only [CodeColumns.Scope.findColumn_eq,field,read]
     exact (CodeColumns.number_iff ..).mpr ⟨n,value,fit,rfl⟩
 
 /-- Within whitespace-delimited sets, retain the original tokens and

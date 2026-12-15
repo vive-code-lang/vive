@@ -82,10 +82,10 @@ def unsignedCell (codes : Codes) (group : CodeGroup) (table : String) (index : N
   let d ← readRow attrs table index
   let row := d.body[1]!
   let fields ← group.columns.get.val
-  let some (⟨field,token,.unsigned width⟩,j) := fields.find? (·.1.name == table)
+  let some (col@⟨_,_,.unsigned _⟩,j) := findColumn? fields table
     | throw s!"expected an unsigned code column, got '{table}'"
   let some raw := row.words[j+1]? | throw s!"missing cell in '{table}'"
-  cell (attrs.scope codes) row ⟨field,token,.unsigned width⟩ raw
+  cell (attrs.scope codes) row col raw
 
 /-- Read the same hex bytes from the checked source cell and the archived header. -/
 def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Line) :
@@ -98,10 +98,10 @@ def byteValue (attrs : CodeGroup.Attributes) (col : Column) (j : Nat) (row : Lin
 /-- Materialize the selected rows of one byte column as a literal. -/
 def columnToken (group : CodeGroup) (attrs : CodeGroup.Attributes) (d : Declaration) (name label : String) : Except String String := do
   let fields ← group.columns.get.val
-  let some (⟨table,field,.bytes⟩,j) := fields.find? (·.1.name == name)
+  let some (col@⟨_,_,.bytes⟩,j) := findColumn? fields name
     | throw s!"expected a bytes column '{label}'"
   let hex ← d.body.foldlM (fun hex row => do
-    return hex ++ (← byteValue attrs ⟨table,field,.bytes⟩ j row)) "" (start := 1)
+    return hex ++ (← byteValue attrs col j row)) "" (start := 1)
   return byteToken hex
 
 def joinedColumn (codes : Codes) (label : String) : Except String String := do
@@ -145,7 +145,7 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
     let row := d.body[i+1]!
     let inputs := row.words.tail
     unless inputs.length == fields.size do invalidCodeRow row (arityError name fields.size inputs)
-    readCells cols inputs ((Array.mkEmpty arity).push name) fun (col,_) raw => do
+    readCells cols inputs ((Array.mkEmpty arity).push name) fun col raw => do
       match attrs,col.encoding with
       | .compiled _,.bytes => pure (byteToken raw)
       | .source .., .bytes => do

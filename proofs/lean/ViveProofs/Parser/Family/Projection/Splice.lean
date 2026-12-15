@@ -40,14 +40,13 @@ def Rendered (attrs : CodeGroup.Attributes) (d : Vive.Source.Declaration) (name 
     Matches (Payload attrs j) (d.body.extract 1 d.body.size).toList parts ∧ token = byteToken (String.join parts)
 
 theorem rendered {label token name : String}
-    (layout : g.columns.get.val = (do return (← Vive.Surface.Frame.CodeColumns.columns d id).zipIdx))
+    (layout : g.columns.get.val = Vive.Surface.Frame.CodeColumns.columns d id)
     (h : Vive.Surface.Frame.CodeColumns.columnToken g attrs d name label = .ok token) :
     Rendered attrs d name token := by
   unfold Vive.Surface.Frame.CodeColumns.columnToken at h
   rw [layout] at h
-  obtain ⟨_,indexed,h⟩ := bind_ok h
-  obtain ⟨cs,cols,eq⟩ := bind_ok indexed
-  cases eq
+  obtain ⟨cs,cols,h⟩ := bind_ok h
+  rw [ViveProofs.CodeColumns.Scope.findColumn_eq] at h
   split at h <;> try contradiction
   rename_i table field j index
   obtain ⟨hex,collect,h⟩ := bind_ok h
