@@ -1521,6 +1521,14 @@ Across [C targets](../Vive/Compiler/Service/Worker/Targets.lean),
 the reader reuses a parsed worker only with the same observation mode,
 selected declarations and worker text. It checks the caller under each target.
 
+Try `./vive coverage core/bench/utf8-ascii/pair.vive main` from the repository root.
+The [example](../bench/utf8-ascii/pair.vive) builds UTF-8 text and compares
+windows of the same owner. The worker checks integer conversions at the
+declared C width and reads each requested octet through the borrowed
+descriptor. An out-of-range guarded load takes the refusal branch. An
+inaccessible address inside the window leaves the proof unsupported.
+The allocation-failure profile faults and the ordinary profile returns.
+
 The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
 and the parsed worker share [launch domains](../Vive/Compiler/Service/Scope.lean).
 Each representative covers launches with the same [answers along that path](../Vive/Compiler/Service/Step.lean).

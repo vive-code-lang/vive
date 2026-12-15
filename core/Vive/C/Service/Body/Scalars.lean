@@ -2,9 +2,8 @@
 import Vive.C.Service.Body.Cells
 import Vive.C.Floating.Exact
 
-/-! The scalar interpreter addresses a declared word and a read-only
-owner length separately. A typed write updates the corresponding
-automatic or caller-owned word cell. -/
+/-! A scalar fragment can address integer cells and read-only owner
+lengths. Narrow integer cells use the typed object's representation. -/
 namespace Vive.C.Service.Body
 open Mapped.Body (Vars)
 open Scalar (Place)
@@ -19,9 +18,16 @@ def contents (f : Frame) (w : World) (id : Nat) : Option Scalar.Cell := do
   guard (id ≠ 0)
   let i := (id-1)/2
   if id%2 = 1 then
-    guard ((f.vars : Vars).type? i == some .word)
-    let value := (get w f i).bind Datum.scalar
-    return ⟨.u64,value.map (fun x => (x.toNat : Int)),true⟩
+    let declared := (f.vars : Vars).type? i
+    if declared == some .word then
+      let value := (get w f i).bind Datum.scalar
+      return ⟨.u64,value.map (fun x => (x.toNat : Int)),true⟩
+    let some (.object name) := declared | none
+    let ty ← Storage.integer? name
+    let value := (get w f i).bind fun d => do
+      let .stored t bs := d | none
+      return (← (← Storage.decode f.fn.types t bs).asNumber).val
+    return ⟨ty,value,true⟩
   let b ← buffer w f i
   return ⟨.u64,some b.count,false⟩
 
@@ -41,6 +47,10 @@ private def complete (a : Active) (step : Scalar.Exit) : Option Status := do
     if v.ty == .word then
       let x ← step.store (2*v.slot+1)
       if let some n := x.contents then w ← set w f v.slot (.word (Core.intWord n))
+    else if let .object _ := v.ty then
+      if let some {ty := scalar,contents := some n,..} := step.store (2*v.slot+1) then
+        let ty := storageType v.ty
+        w ← set w f v.slot (.stored ty (← Storage.encode f.fn.types ty (.number ⟨scalar,n⟩)))
   return a.jump w step.label
 
 def fragment (a : Active) (part : Scalar.Fragment) : Option Status :=

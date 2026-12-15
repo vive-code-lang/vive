@@ -466,7 +466,7 @@ def check():
     view = row["proofs"]["renderedViews"]
     assert view["status"] == "proved" and view["counts"]["workers"] == 2, view
 
-    groups = (package_entries, stranded_join, transaction_service, scoped_frames, joined_workers,
+    groups = (package_entries, octet_service, stranded_join, transaction_service, scoped_frames, joined_workers,
               isolation, library_protocols, owned_collections, byte_ordinals, vector_callers, slice_callers, provider_clients, foreign_trust,
               forward_inputs, deque_trials, reexported_coverage)
     with ThreadPoolExecutor() as pool:
@@ -588,6 +588,13 @@ pub fn pair(edit dst:mutbytes<u16be>, rows:view<word>, lo hi:word):word !{spawn}
     assert nested["proofs"]["workerService"]["status"] == "proved"
     supplied = native["proofs"]["workerService"]
     assert supplied["status"] == "conditional" and supplied["service"]["providers"] == ["zero"]
+
+
+def octet_service():
+    entry, = query("coverage", "bench/utf8-ascii/pair.vive", "main")["exports"]
+    worker = entry["proofs"]["serviceWorker"]
+    assert worker["status"] == "proved" and worker["pendingProfiles"] == 0, worker
+    assert 0 < worker["faultProfiles"] < worker["launchProfiles"], worker
 
 
 def stranded_join():
