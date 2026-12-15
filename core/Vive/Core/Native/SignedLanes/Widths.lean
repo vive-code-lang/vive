@@ -22,7 +22,7 @@ def shift32? (plan : Plan p) (node : Term) : Option (Value × UInt64) := do
 /-- Lane expressions can introduce a signed extension or narrow a wider shift. -/
 def shifts (plan : Plan p) (widths : Array IR.WordWidth) : Array IR.WordWidth := Id.run do
   let mut widths := widths
-  let narrow := Thunk.mk fun _ => (ranges? plan).isSome
+  let narrow := deferredIndex fun _ => (ranges? plan).isSome
   for node in plan.body.terms do
     let .binary (.ashr w) .. := node | continue
     let w := if w == .u64 && narrow.get && (shift32? plan node).isSome then .u32 else w
