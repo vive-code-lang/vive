@@ -613,6 +613,13 @@ a loop can edit several bytes before its bounded counter overflows.
 `renderedWorker` and `renderedExport` cover those edits on refusal even
 though `renderedViews` cannot read this worker. The view reader keeps its
 own verdict, including for byte loops with separate speed profiles.
+In [`peak_quotient`](../bench/optimizer/word-narrow/accumulators.vive),
+the fast loop needs private counters, and the final division has no C
+variable for its remainder. If the C frame ends early, the reader checks
+that every remaining Core declaration is a word. The
+[storage proof](../../proofs/lean/ViveProofs/Renderer/Views/Group/States.lean)
+places all parameters, named words and live non-word values before
+the counters.
 
 For a [tested packed call](../tests/integration/source_forms/logical_calls/packed.py)
 such as `if try invoke first(data.Samples[i..], x)`, `sourceFramed`

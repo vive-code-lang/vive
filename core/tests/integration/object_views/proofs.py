@@ -122,6 +122,7 @@ if __name__ == '__main__':
     prefix = SOURCE.parents[1] / 'compatibility/1.0/prefix_sum.vive'
     prove(prefix, 'prefix_sum', 'renderedWorker', 'renderedExport', 'renderedViews')
     prove('std.adler32', 'adler32_update', 'sourceTraversal', 'renderedWorker', 'renderedViews')
+    prove(CORE / 'bench/optimizer/word-narrow/accumulators.vive', 'peak_quotient', 'renderedWorker', 'renderedViews')
     for name in ('bits_write', 'bits_write_unary'):
         prove('std.bit_writer', name, 'renderedWorker', 'renderedViews')
     prove('std.bit_reader', 'bits_unary_continue', 'renderedWorker', 'renderedViews')

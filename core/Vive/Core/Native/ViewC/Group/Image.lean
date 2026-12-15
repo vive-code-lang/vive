@@ -98,7 +98,7 @@ def At (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) 
 inductive Landing (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts) (pc : Nat) (ins : Instr) (loc : String) : Prop where
   | projected (cert : Projection.Body cfg f)
   | prepared (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
-      (arity : f.proc.decl.slots.length ≤ f.worker.vars.length) (label : C.Views.Control.Attached f.worker x.target pc)
+      (arity : f.wordSuffix) (label : C.Views.Control.Attached f.worker x.target pc)
       (step : At cfg all f pc ins x.target)
   | direct (run : At cfg all f pc ins loc)
   | marked (fetch : f.worker.fetch loc = some (.mark o)) (ready : Hoisted.Ready f pc o)
@@ -187,7 +187,7 @@ private def landing (loc : String) : Result (PLift (Landing cfg all f pc ins loc
   let ⟨row,get⟩ := f.lookup loc
   match row with
   | some (.calculation (.batch x)) => do
-    if ok : f.proc.decl.slots.length ≤ f.worker.vars.length ∧ C.Views.Control.Attached f.worker x.target pc then
+    if ok : f.wordSuffix ∧ C.Views.Control.Attached f.worker x.target pc then
       let step ← ordinaryAt cfg callees f plan pc ins x.target
       return ⟨.prepared get ok.1 ok.2 step.down⟩
     throw s!"{f.key.1}:{pc}: different motion frame or label"

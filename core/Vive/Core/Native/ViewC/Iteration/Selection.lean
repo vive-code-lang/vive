@@ -11,14 +11,14 @@ open C.Views.Iteration (Opening Memo)
 variable {p : Checked} {texts : List String}
 
 abbrev Selected (f : Member p texts) (loc : String) (pc : Nat) (r : Region f.proc f.worker) :=
-  loc ∈ r.labels ∧ pc < f.proc.code.size ∧ r.cells.isSome = true ∧ f.proc.decl.slots.length ≤ f.worker.vars.length
+  loc ∈ r.labels ∧ pc < f.proc.code.size ∧ r.cells.isSome = true ∧ f.wordSuffix
 
 /-- Replacing the private lap cells preserves facts about declared objects. -/
 abbrev withinFrame (f : Member p texts) (l : String) :=
   ∀ x ∈ (f.motion.plan.need l).cells, C.Views.Motion.address f.worker.vars x < f.worker.vars.length
 
 abbrev Ready (f : Member p texts) (pc : Nat) (op : Opening) :=
-  withinFrame f op.gate.yes ∧ withinFrame f op.gate.no ∧ f.proc.decl.slots.length ≤ f.worker.vars.length ∧ Group.Preheader.Ready f pc op.gate.toGuard ∧
+  withinFrame f op.gate.yes ∧ withinFrame f op.gate.no ∧ f.wordSuffix ∧ Group.Preheader.Ready f pc op.gate.toGuard ∧
     (∀ var ∈ f.worker.vars, var.name ∉ C.Views.Iteration.names op.locals) ∧
     (∀ m ∈ op.locals, Group.Preheader.Term f pc false m.initial) ∧ ∃ lanes, Declared f.worker.vars op.locals lanes
 
@@ -32,7 +32,7 @@ private def available? (f : Member p texts) (pc : Nat) :
 
 def ready? (f : Member p texts) (pc : Nat) (op : Opening) : Option (PLift (Ready f pc op)) := do
   if outside : ¬(withinFrame f op.gate.yes ∧ withinFrame f op.gate.no) then none else
-  if ok : f.proc.decl.slots.length ≤ f.worker.vars.length ∧ (∀ var ∈ f.worker.vars, var.name ∉ C.Views.Iteration.names op.locals) then
+  if ok : f.wordSuffix ∧ (∀ var ∈ f.worker.vars, var.name ∉ C.Views.Iteration.names op.locals) then
     let lanes ← declared? f.worker.vars op.locals
     have q := Decidable.byContradiction outside
     return ⟨q.1,q.2,ok.1,(← Group.Preheader.ready? f pc op.gate.toGuard).down,ok.2,(← available? f pc op.locals).down,lanes.val,lanes.property⟩

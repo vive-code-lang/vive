@@ -13,10 +13,10 @@ open C.Views.Hoisted (Condition Set)
 variable {p : Checked} {root : String} {texts : List String}
 
 abbrev Ready (f : Member p texts) (pc : Nat) (s : Set) :=
-  f.proc.decl.slots.length ≤ f.worker.vars.length ∧ Iteration.withinFrame f s.target ∧ Group.Preheader.Ready f pc s.guard_
+  f.wordSuffix ∧ Iteration.withinFrame f s.target ∧ Group.Preheader.Ready f pc s.guard_
 
 def ready? (f : Member p texts) (pc : Nat) (s : Set) : Option (PLift (Ready f pc s)) := do
-  if ok : f.proc.decl.slots.length ≤ f.worker.vars.length ∧ Iteration.withinFrame f s.target then
+  if ok : f.wordSuffix ∧ Iteration.withinFrame f s.target then
     return ⟨ok.1,ok.2,(← Group.Preheader.ready? f pc s.guard_).down⟩
   none
 

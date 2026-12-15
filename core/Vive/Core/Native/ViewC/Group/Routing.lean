@@ -64,6 +64,10 @@ structure Member (p : Checked) (texts : List String) where
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
 
+/-- Only words can be absent where private loop counters start. -/
+abbrev Member.wordSuffix (f : Member p texts) :=
+  ∀ d ∈ f.proc.decl.slots.drop f.worker.vars.length, d.ty = .word
+
 def Member.under (f : Member p texts) (loc : String) := f.gates ++ f.areas.needs loc
 
 theorem Member.anchors {f : Member p texts} (found : f.worker.fetch l = some b) : C.Views.Loans.anchored f.worker b := by

@@ -236,4 +236,23 @@ theorem frameEntry {q : CheckedProc} {w : C.Views.Worker} (shape : ViewC.Group.l
     FrameStore w m (entrySlots q s) (c ++ Array.replicate w.locals.length none) := by
   exact st.establish shape.2.2.2.1 (ViewC.Group.local_count shape)
 
+theorem Current.required_bound {im : Image p root sym unit cfg rule} (cur : Current im notes policy scope m f start pc s cs loc)
+    (words : f.wordSuffix) {i : Nat} {v} (value : s[i]? = some (some v))
+    (req : Required (some ⟨f.worker.params.length,f.worker.vars⟩) i v) : i < f.worker.vars.length := by
+  by_cases outer : i < f.worker.vars.length
+  · exact outer
+  have ref_ := cur.typed.physical
+  have hi : i < f.proc.decl.slots.length := by
+    simpa [ref_.size,ref_.width,Core.Typing.env] using (Array.getElem?_eq_some_iff.mp value).1
+  have kind : (Core.Typing.env p f.proc.decl notes.plan).ty i = .word := by
+    simp [Core.Typing.Env.ty,Core.Typing.Env.slot,Core.Typing.env,hi]
+    refine words _ (List.mem_of_getElem? (i:=i-f.worker.vars.length) ?_)
+    simp [Nat.add_sub_of_le (Nat.le_of_not_gt outer),hi]
+  have shape := (ref_.slot i).typed v (by simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,value])
+  rw [kind] at shape
+  cases shape
+  rcases req _ rfl with param | name
+  · exact Nat.lt_of_lt_of_le param (by simp [C.Scalar.Worker.vars])
+  · simp [C.Views.namedAt,List.getElem?_eq_none_iff.mpr (Nat.le_of_not_gt outer)] at name
+
 end ViveProofs.Renderer.Views.Group

@@ -12,12 +12,12 @@ open C.Scalar (Expr Place)
 open C.Scalar.Motion (Need Memo)
 variable {vars : Vars} {s t : Slots} {n d : Need}
 
-theorem Retains.storage (ok : Retains vars s t) (room : args.size ≤ vars.length) (st : Resident n_ vars m args s) :
+theorem Retains.storage (ok : Retains vars s t) (st : Resident n_ vars m args s)
+    (room : ∀ {i : Nat} {v}, args[i]? = some (some v) → Required (some ⟨n_,vars⟩) i v → i < vars.length) :
     Resident n_ vars m args t := by
   refine ⟨st.width,ok.space,?_⟩
   intro i v h req
-  have bound := Nat.lt_of_lt_of_le (Array.getElem?_eq_some_iff.mp h).1 room
-  rw [ok.ordinary i bound]
+  rw [ok.ordinary i (room h req)]
   exact st.paired h req
 
 theorem Retains.pinned {w : Worker} (ok : Retains w.vars s t) (pins : Loans.Pinned w loc s) : Loans.Pinned w loc t := by

@@ -22,16 +22,13 @@ variable (edits : Confined scope initial m)
 
 include cur in
 theorem stage (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
-    (arity : f.proc.decl.slots.length ≤ f.worker.vars.length) (here : C.Views.Control.Attached f.worker x.target pc) :
+    (words : f.wordSuffix) (here : C.Views.Control.Attached f.worker x.target pc) :
     ∃ out, x.run f.worker.vars c = some out ∧ Current im notes policy scope m f start pc s out x.target := by
-  have width : s.size = f.proc.decl.slots.length := by
-    obtain ⟨args,ins,eq⟩ := cur.received
-    simp [cur.history.frame_size,eq,entrySlots,Proc.slots,ins.arity]
   have rule := Motion.site f.motion.accepted fetch
   obtain ⟨out,ran,record_,retain⟩ := Motion.execute_batch rule cur.memos cur.storage.physical
   have edge : x.target ∈ (Block.calculation (.batch x)).targets := .head _
   refine ⟨out,ran,⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,here,cur.typed,cur.history,
-    retain.pinned (Loans.stay fetch edge cur.pins),retain.normalized cur.normalized,retain.storage (width ▸ arity) cur.storage,
+    retain.pinned (Loans.stay fetch edge cur.pins),retain.normalized cur.normalized,retain.storage cur.storage (cur.required_bound words),
     (fun _ _ h => cur.permits _ _ (retain.footprint h)),cur.ordinals.batch cur.live fetch edge,record_⟩⟩
 
 include typed in
