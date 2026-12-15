@@ -1557,6 +1557,14 @@ For [`grouped`](../std/tests/sync/tasks.vive) and the
 In `grouped`, after a successful group each input request appears exactly
 once at its original index across the remaining queue and the tagged results.
 
+Try `./vive coverage examples/durable-kv/service main` for the
+[key-value server](../../examples/durable-kv/service/server.vive).
+`libraryProtocols` lists qualified methods such as `sync.cancel_check`.
+The member name selects a protocol to check. The reader checks the body
+and provider calls of that specific method. `renderedAtomics` and
+`renderedSharedCells` check the emitted workers under the listed provider
+assumptions.
+
 ### What survives execution?
 
 | Query field | What to inspect |

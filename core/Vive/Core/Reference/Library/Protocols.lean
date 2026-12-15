@@ -49,7 +49,7 @@ def assess (p : Checked) (q : CheckedProc) : Option (Result (Instance p q)) :=
     some <| match Construction.bindings? p q with
       | some ⟨b,h⟩ => .ok (.construction b h)
       | none => .error "the selected calls or results do not implement publish_or_discard"
-  else if let some op := Cancellation.Operation.named q.decl.sourceName then
+  else if let some op := Cancellation.Operation.named (Identifier.short q.decl.sourceName) then
     some <| if valid : op.checked p q then .ok (.cancellation op valid)
       else .error "the selected atomic call, ABI or public reply differs from the token protocol"
   else if q.decl.sourceName = "shared_with" then

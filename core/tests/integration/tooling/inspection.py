@@ -50,6 +50,14 @@ def package_selectors(root):
         assert query("coverage", root, row["procedure"])["exports"] == [row]
     assert query("coverage", root, "first_call") == query("coverage", root, "first.first_call")
 
+    sync = (CORE / "std/sync.vive").read_text()
+    (root / "first.vive").write_text(sync)
+    (root / "second.vive").write_text(sync.replace("guard stopped == 0", "guard stopped != 0"))
+    for name, status in (("first.cancel_check", "conditional"), ("second.cancel_check", "unsupported")):
+        row, = query("coverage", root, name)["exports"]
+        for key in ("libraryProtocols", "renderedAtomics"):
+            assert row["proofs"][key]["status"] == status, (name, key)
+
 
 def sibling_layout(root):
     root.mkdir()
@@ -710,6 +718,9 @@ def package_entries():
     read = sample["proofs"]["sourceEvaluation"]
     assert read["status"] == "unsupported" and read["firstUnsupported"]["reason"] == link["firstUnsupported"]["reason"], read
 
+    server = package_proofs("durable-kv/service", "main")
+    for claim in ("libraryProtocols", "renderedAtomics", "renderedSharedCells"):
+        assert server[claim]["status"] == "conditional", server[claim]["firstUnsupported"]
     workers = package_proofs("durable-kv/service", "workers")
     assert workers["typing"]["status"] == workers["sourceContract"]["status"] == "proved"
     assert workers["sourceOwnership"]["status"] == workers["providerABI"]["status"] == "conditional"

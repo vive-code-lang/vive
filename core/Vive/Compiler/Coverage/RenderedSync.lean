@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Compiler.Coverage.Products
 import Vive.Compiler.ProofReport.Claims
 import Vive.C.Sync.Workers.Link
@@ -127,7 +128,7 @@ private def taskPair (graph : Checked) (root : String) (units : Products) : Opti
 open C.Sync.Carried in
 private def transferMethods (graph : Checked) (root : String) (units : Products) : Option Value := do
   let p := graph.declineAssembly
-  let rows := p.procs.filterMap fun q => (C.Sync.Carried.role q.decl.sourceName).map (q,·)
+  let rows := p.procs.filterMap fun q => (C.Sync.Carried.role (Identifier.short q.decl.sourceName)).map (q,·)
   guard (!rows.isEmpty)
   match prefixedUnit units with
   | .error why => return unsupported graph root none why
@@ -156,7 +157,7 @@ private def transferMethods (graph : Checked) (root : String) (units : Products)
 
 def renderedSyncReports (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   let p := graph.declineAssembly
-  let rows := p.procs.filterMap fun q => (Role.named q.decl.sourceName).map (q,·)
+  let rows := p.procs.filterMap fun q => (Role.named (Identifier.short q.decl.sourceName)).map (q,·)
   let join := (handshake graph root units).toList.map ("renderedHandshake",·) ++
     (mutexEdit graph root units).toList.map ("renderedMutexEdit",·) ++ (taskPair graph root units).toList.map ("renderedTaskPair",·) ++
     (transferMethods graph root units).toList.map ("renderedSharedCells",·)
