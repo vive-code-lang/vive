@@ -26,6 +26,11 @@ def expected(root, data, initial, lanes):
                 return None, bytes(row)
             if root == "neighbour":
                 left = (data[i] + row[max(0, i - 1)] + left) & 255
+            elif root == "delayed":
+                lag = 7 if i < lanes else 11 if i < 2 * lanes else data[i - 2 * lanes]
+                left = data[i] ^ lag
+            elif root == "previous_index":
+                left = (data[i] ^ (7 if i < lanes else i - lanes)) & 255
             elif root == "channel_prefix":
                 left = (left + data[i]) & 255
             else:
@@ -35,10 +40,12 @@ def expected(root, data, initial, lanes):
 
 
 def frames():
-    for root in ("rolling_row", "channel_prefix", "partial", "neighbour"):
+    roots = ("rolling_row", "channel_prefix", "partial", "neighbour")
+    for root in roots:
         offers = selected(CORE / ".lake/build/bin", SOURCE, root, linked=True)
         channels = any(o["kind"] == "channels" for o in offers)
         assert channels == (root in ("rolling_row", "channel_prefix")), (root, offers)
+    for root in (*roots, "delayed", "previous_index"):
         for size in (0, 1, 7, 16, 24, 32, 35, 64, 96):
             rng = random.Random(71 + size)
             src = bytes(rng.randrange(255) for _ in range(size))

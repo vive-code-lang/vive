@@ -2573,7 +2573,10 @@ The outer loop may test the channel index before entering the body
 when the sample index reaches its bound or continue while it is below
 the bound. The client checks the linked workers and compares Reference
 and C with independent scans in channel order. A refused step or a
-read from a neighbouring channel keeps that order.
+read from a neighbouring channel keeps that order. A register passed
+directly to the next sample must be invariant or have its own channel
+state. The two-sample delay and the saved sample index exercise scalar
+execution when that register has no vector state.
 
 For loop-invariant code motion and induction-variable strength reduction,
 run `./dev check loops --test core/tests/integration/loop_plans/motion.py`.

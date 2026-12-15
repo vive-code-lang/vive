@@ -22,18 +22,13 @@ private def node (e : Emitter) (p : Plan) (i : Nat) (term : Term) : String := Id
     return s!"octets bytes{i}; (memcpy)(&bytes{i}, {e.place span.view}.data+at, sizeof bytes{i});\n" ++
       assign ++ s!"__builtin_convertvector(bytes{i}, vec);"
   | .binary op a b =>
-    let symbol := match op with | .add => "+" | .sub => "-" | .mul => "*" | .band => "&"
-                                | .bor => "|" | .xor => "^" | .shr => ">>" | .shl => "<<" | _ => unreachable!
-    let rhs := match op,b with
-      | .shr,.literal n | .shl,.literal n => toString (n.toNat%64)
-      | _,_ => v b
-    return assign ++ v a ++ " " ++ symbol ++ " " ++ rhs ++ ";"
+    return assign ++ C.binary op (v a) (v b) ++ ";"
   | .select t yes no =>
     if let some x := t.cExtremum? yes no "vec" v then return assign ++ x ++ ";"
-    let cmp := match t.cmp with | .eq => "==" | .lt => "<" | .le => "<="
+    let cmp := C.compare t.cmp (v t.left) (v t.right)
     let a := v (if t.takeTrue then yes else no)
     let b := v (if t.takeTrue then no else yes)
-    return s!"const vec mask{i} = (vec)({v t.left} {cmp} {v t.right});\n" ++
+    return s!"const vec mask{i} = (vec)({cmp});\n" ++
       assign ++ s!"({a} & mask{i}) | ({b} & ~mask{i});"
   | _ => unreachable!
 

@@ -48,3 +48,33 @@ pub fn neighbour(src:bytes, row:mutbytes, n lanes:word):word
       if i >= stop break
       i +%= lanes
   return n
+
+# The source of the next carry is absent from this sample's expression.
+pub fn delayed(src:bytes, row:mutbytes, n lanes:word):word
+  guard n <= src.len, n <= row.len, lanes != 0
+  stride := min(n, lanes)
+  stop := n -% stride
+  for i in ..stride
+    older := 7
+    recent := 11
+    while true
+      x := src[i]
+      row[i] = (older ^ x) & 255
+      older = recent
+      recent = x
+      if i >= stop break
+      i +%= stride
+  return n
+
+pub fn previous_index(src:bytes, row:mutbytes, n lanes:word):word
+  guard n <= src.len, n <= row.len, lanes != 0
+  stride := min(n, lanes)
+  stop := n -% stride
+  for i in ..stride
+    previous := 7
+    while true
+      row[i] = (previous ^ src[i]) & 255
+      previous = i
+      if i >= stop break
+      i +%= stride
+  return n

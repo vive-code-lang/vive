@@ -40,21 +40,6 @@ private def increment (p : CheckedProc) (start : Nat) (home : Nat) (amount : Arg
   guard (dst == home && ((x == .reg home && y == amount) || (y == .reg home && x == amount)))
   p.followJumps? next
 
-private def bound (inputs : Nat → Nat) (terms : Array Nat) : Value → Nat
-  | .literal n => n.toNat | .input i => inputs i | .term k => terms[k]!
-
-private def bounds (b : Body) (inputs : Nat → Nat) : Array Nat := Id.run do
-  let mut result := #[]
-  for node in b.terms do
-    let cap := bound inputs result
-    let n := match node with
-      | .read s => s.layout.maxValue.toNat
-      | .binary op x y => StoredWord.binaryUpper op x.literal? y.literal? (cap x) (cap y)
-      | .select _ x y => max (cap x) (cap y)
-      | _ => StoredWord.wordMax
-    result := result.push n
-  return result
-
 private def proved (cap : Value → Nat) (t : Test) : Bool := Id.run do
   if let some b := t.constant? then return b
   let low := fun (x : Value) => (x.literal?.map UInt64.toNat).getD 0
@@ -72,12 +57,17 @@ private def width? (b : Body) (carries : Array Carry) : Option Nat := do
   let mut limits := carries.map (·.initial.toNat)
   for step in [:carries.size+2] do
     let inputs := fun i => (carries.findIdx? (·.home == i)).elim StoredWord.wordMax (limits[·]!)
-    let ts := bounds b inputs
-    let cap := bound inputs ts
+    -- A vector cell holds either arm, including at a minimum.
+    let ts := b.terms.foldl (fun bounds node =>
+      let n := match node with
+        | .select _ x y => max (x.boundWith bounds inputs) (y.boundWith bounds inputs)
+        | _ => node.boundWith bounds inputs
+      bounds.push (StoredWord.encode n)) #[]
+    let cap := fun (v : Value) => v.boundWith ts inputs
     let next := carries.mapIdx fun i c => max limits[i]! (cap c.next)
     if next == limits then
       guard (b.tests.all (proved cap))
-      let size := max (ts.foldl max 0) (limits.foldl max 0)
+      let size := ts.foldl (fun m t => max m (StoredWord.decode t)) (limits.foldl max 0)
       let size := b.terms.foldl (fun m n => n.operands.foldl (fun m v => max m (cap v)) m) size
       let bits := Lanes.storageBits size
       guard (b.terms.all fun
@@ -187,6 +177,9 @@ private def states (p : CheckedProc) (nest : Nest) (initial : Array (Option Valu
       guard (!coordinate i)
       if let some seed := seeds.lookup i then
         let out ← lap.frame[i]!
+        -- A handoff can name a slot absent from the term operands.
+        -- It needs its own channel state unless it is invariant.
+        if let .input k := out then guard (used.contains k || fixed (.reg k))
         carries := carries.push ⟨i,seed,out⟩
       else guard (unchanged i)
   guard (!carries.isEmpty && Optimizer.hiddenAt p nest.finish modified)
