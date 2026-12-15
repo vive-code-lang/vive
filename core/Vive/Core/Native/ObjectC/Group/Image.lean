@@ -79,7 +79,7 @@ private structure Frame (root : String) (all : List (Member p u)) (f : Member p 
   exact : scope = f.scope (alignments all)
   analysis : Machine.Analysis f.proc
   plan : ViewC.Group.AccessPlan p root f.proc
-  callees : WorkerIndex Member.key all
+  callees : WorkerIndex (·.key) all
   cells : CellSites f.proc
 
 private def Frame.retention (frame : Frame root all f) (pc : Nat) (i : Instr)
@@ -249,7 +249,7 @@ private theorem included {q : CheckedProc} (ran : q.reachableMask = .ok bits) (v
 def Complete (root : String) (all : List (Member p u)) (f : Member p u) := ∀ pc, ProcFlow.Visited f.proc.code pc → Landing root all f pc
 
 private def certifyBody (ctx : ViewC.Group.AccessContext p root) (all : List (Member p u))
-    (callees : WorkerIndex Member.key all) (req : Machine.Requirements) (same : req = alignments all) (f : Member p u) : Result (PLift (Complete root all f)) := do
+    (callees : WorkerIndex (·.key) all) (req : Machine.Requirements) (same : req = alignments all) (f : Member p u) : Result (PLift (Complete root all f)) := do
   match ran : f.proc.reachableMask with
   | .error why => throw why
   | .ok bits =>
@@ -277,7 +277,7 @@ def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit)
   let ⟨forms⟩ ← if h : represented p.records then pure (PLift.up h) else throw "invalid record declaration"
   let all ← members p u (root,symbol) table
   let check (all : List (Member p u)) : Result (Image p root symbol u) := do
-    let callees := WorkerIndex.prepare Member.key all
+    let callees := WorkerIndex.prepare (·.key) all
     match callees.lookup (root,symbol) with
     | none => throw "missing root worker"
     | some ⟨f,first,key⟩ =>

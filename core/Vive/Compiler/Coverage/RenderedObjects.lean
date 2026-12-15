@@ -46,14 +46,13 @@ private def inspectStatements (l : Native.Lowering) (root : String) (u : C.Trans
 open Native.ObjectC.Group (typedWindow)
 
 private def readWindows (l : Native.Lowering) (u : C.TranslationUnit) : Certification.Result Nat := do
-  let defs := Thunk.mk fun _ => C.Mapped.Body.products u.declarations
-  let member := Native.ObjectC.Group.member l.graph u (C.Objects.Machine.Index.prepare u) defs rfl
+  let locate := Native.ObjectC.Group.readLayout l.graph (C.Objects.Machine.Index.prepare u)
   let mut count := 0
   for frame in l.workerFrames do
     let q := frame.proc
     unless q.code.any (typedWindow q) do continue
     let n := q.decl.name
-    let f ← (member (n,l.toModule.symbol n)).mapError fun why => ⟨n,none,why⟩
+    let f ← (locate (n,l.toModule.symbol n)).mapError fun why => ⟨n,none,why⟩
     for (ins,pc) in ← f.proc.reachable.mapError fun why => ⟨n,none,why⟩ do
       if typedWindow f.proc ins then
         let some _ := Native.ObjectC.Group.readWindowCall f l.toModule.symbol pc
@@ -77,7 +76,7 @@ private def inspectWindows (l : Native.Lowering) (root : String) (u : C.Translat
     let report := proved ["ViveProofs.Renderer.Objects.Group.preflight","ViveProofs.Renderer.Objects.Group.projection"]
       ["At each checked typed window call, the C guard refuses exactly when Reference window preparation refuses",
        "Each accepted C window expression denotes the same live view at the same argument position, with the original parent address for an empty view"]
-      ["The call label is reached with matching physical cells, live parent descriptors and initialized indices. Window positions are distinct",
+      ["At the call label, readable descriptors and integer operands match Reference. Parents are live, indices and counts are initialized, and window positions are distinct",
        "The claim ends at argument preparation. Other operands, ABI delivery, provider effects, C compilation and execution are outside this proof"]
     let entries := [("blocks",encode blocks)]
     some <| counted (withField report "stage" (encode (if external_ then "export" else "lowering")))

@@ -67,7 +67,7 @@ def Supplied (ctx : ObjectC.Machine.Scope) (base : C.Objects.Machine.Bases) (m :
   (∀ loc, u = some (.loan loc) → c[a.slot]?.join = some (.loan loc))
 
 theorem supply_window (e : Placement ctx site xs ws) (ready : Windows s xs ws)
-    (valid : Transfers.Guards s e.plan) (st : Match ctx base m s c)
+    (valid : Transfers.Guards s e.plan) (st : WindowCells ctx base m s c)
     (pos : e.plan[j]? = some a) (win : a.window = some pair) :
     ∃ t d, (route ctx a).window = some t ∧
       (route ctx a).pass ctx.vars c = some (some (.descriptor d)) ∧
@@ -87,8 +87,8 @@ theorem supply_window (e : Placement ctx site xs ws) (ready : Windows s xs ws)
 
 /-- On a successful preflight the child read at the actual argument
     position denotes the same live view as the prepared reference frame. -/
-theorem projection (call : WindowCall f symbol pc) (ready : Windows s call.xs call.ws)
-    (valid : Transfers.Guards s call.placed.plan) (st : Match (ObjectC.Machine.scope f.proc p.records f.worker) base m s c)
+theorem projection {f : ObjectC.Group.WorkerLayout p u} (call : WindowCall f symbol pc) (ready : Windows s call.xs call.ws)
+    (valid : Transfers.Guards s call.placed.plan) (st : WindowCells (ObjectC.Machine.scope f.proc p.records f.worker) base m s c)
     (used : w ∈ call.ws) :
     let ctx := ObjectC.Machine.scope f.proc p.records f.worker
     ∃ a t d pointer, call.site.args[w.position]? = some (.child pointer a.ty.isExclusiveView t) ∧
@@ -124,7 +124,7 @@ theorem supply (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (ready :
       have inside : a.slot < c.size := by rw [st.size]; exact (e.fit pos).2.1
       simpa [inside,getElem!_def] using h
   | some _ =>
-    obtain ⟨_,d,_,pass,read,held⟩ := supply_window e.placement ready valid st pos win
+    obtain ⟨_,d,_,pass,read,held⟩ := supply_window e.placement ready valid (windowCells st) pos win
     refine ⟨some (.descriptor d),pass,?_,by simp⟩
     intro v hit
     cases Option.some.inj (read.symm.trans hit)

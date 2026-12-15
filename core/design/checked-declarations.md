@@ -2547,6 +2547,12 @@ An empty temporary descriptor keeps its parent address. At the
 [foreign boundary](../tests/integration/object_providers/README.md),
 the adapter passes null for that empty range. `providerABI` remains conditional.
 
+An interface call can have the same window proof. Try
+`./vive coverage core/tests/integration/packages/queue/lib.vive forward_rows`.
+The proof assumes that the frame’s readable descriptors and integer
+operands match Reference. Parents must be live, and indices and counts
+initialized. The proof leaves the interface’s state and callback code opaque.
+
 In [`prefixes`](../tests/integration/place_values/values.vive),
 the C worker declares a fixed array of byte views. The
 [object reader](../Vive/C/Objects/Worker.lean) keeps its length as

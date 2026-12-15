@@ -27,7 +27,7 @@ def typedChild : C.Views.Call.Operand → Option (Bool × C.Views.Call.Window)
   | .child _ edit w => some (edit,w)
   | _ => none
 
-variable {p : Checked} {u : C.TranslationUnit} (f : Member p u)
+variable {p : Checked} {u : C.TranslationUnit} (f : WorkerLayout p u)
 
 structure WindowCall (symbol : String → String) (pc : Nat) where
   name : String

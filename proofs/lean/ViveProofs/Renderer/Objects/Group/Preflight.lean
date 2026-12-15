@@ -12,7 +12,19 @@ variable {ctx : ObjectC.Machine.Scope} {site : C.Objects.Group.Invocation}
 variable {xs : List Nat} {ws : List CallWindow} (e : Placement ctx site xs ws)
 variable {s : Slots} {c : Cells} {a : Native.Argument} {j : Nat}
 open Renderer.Views.Group (Defined Clear rejection testWindow)
-variable (st : Match ctx base m s c) (ready : Windows s xs ws)
+
+/-- Window preparation reads parent descriptors and integer operands.
+    Other live cells can carry opaque interface values. -/
+structure WindowCells (ctx : ObjectC.Machine.Scope) (base : C.Objects.Machine.Bases) (m : Memory)
+    (s : Slots) (c : Cells) : Prop where
+  view : ∀ {i v size p}, readByteView s i = .ok v → ctx.kind i = .view size → ctx.home i = some p →
+    ∃ d, ObjectC.logical d = v ∧ Live ctx.alignments base m d size ∧ C.Objects.Machine.descriptor ctx.vars c p = some d
+  arg : ∀ {a t x}, readArg s a = .ok x → ctx.words.arg a = some t → ObjectC.Machine.Eval ctx c t .u64 x.toNat
+
+theorem windowCells (st : Match ctx base m s c) : WindowCells ctx base m s c :=
+  ⟨fun r k h => st.view r k h, fun r h => st.arg r h⟩
+
+variable (st : WindowCells ctx base m s c) (ready : Windows s xs ws)
 
 private def fitsAt (s : Slots) (a : Native.Argument) := ∀ w, a.window = some (w,true) → Transfers.fits s a.slot w
 

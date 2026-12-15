@@ -15,7 +15,8 @@ open Analysis.Reachable
 
 abbrev Key := String × String
 
-structure Member (p : Checked) (u : C.TranslationUnit) where
+/-- The parsed C worker and its checked frame, shared by call-site and whole-worker proofs. -/
+structure WorkerLayout (p : Checked) (u : C.TranslationUnit) where
   key : Key
   proc : CheckedProc
   callViews : Thunk (Std.HashSet Nat)
@@ -23,23 +24,30 @@ structure Member (p : Checked) (u : C.TranslationUnit) where
   worker : Code
   parsed : C.Objects.Machine.parse u key.2 = some worker
   layout : Machine.layout proc worker
+  body : Typing.body proc
+  callback : proc.decl.callback.isNone
+
+def readLayout (p : Checked) (table : C.Objects.Machine.Index u) (key : Key) : Result (WorkerLayout p u) :=
+  match found : p.findProc? key.1, parsed : table.resolve key.2 with
+  | some q,some w =>
+    if ok : Machine.layout q w ∧ Typing.body q ∧ q.decl.callback.isNone then
+      .ok ⟨key,q,Native.callViews q,found,w,by rw [← table.exact]; exact parsed,ok.1,ok.2.1,ok.2.2⟩
+    else .error s!"{key.1}: C worker entry or local declarations differ"
+  | _,_ => .error s!"missing worker {key.1} ({key.2})"
+
+/-- A complete worker needs a physical interpretation of every slot. -/
+structure Member (p : Checked) (u : C.TranslationUnit) extends WorkerLayout p u where
   types : Machine.Declared p.records proc worker (C.Mapped.Body.products u.declarations)
   anchors : Plan
   aliases : Partition.Plan
-  body : Typing.body proc
-  callback : proc.decl.callback.isNone
 
 def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Index u)
     (defs : Thunk C.Mapped.Body.Products) (same : defs.get = C.Mapped.Body.products u.declarations)
     (key : Key) : Result (Member p u) := do
-  match found : p.findProc? key.1, parsed : table.resolve key.2 with
-  | some q,some w =>
-    if ok : Machine.layout q w ∧ Typing.body q ∧ q.decl.callback.isNone then
-      let decl ← (Machine.types p.records q w defs).mapError (·.reason)
-      let aliases := Partition.discover q (Machine.scope q p.records w)
-      return ⟨key,q,Native.callViews q,found,w,by rw [← table.exact]; exact parsed,ok.1,same ▸ decl.down,← protect q aliases,aliases,ok.2.1,ok.2.2⟩
-    else throw s!"{key.1}: C worker entry or local declarations differ"
-  | _,_ => throw s!"missing worker {key.1} ({key.2})"
+  let f ← readLayout p table key
+  let decl ← (Machine.types p.records f.proc f.worker defs).mapError (·.reason)
+  let aliases := Partition.discover f.proc (Machine.scope f.proc p.records f.worker)
+  return ⟨f,same ▸ decl.down,← protect f.proc aliases,aliases⟩
 
 def Member.children (f : Member p u) :=
   Analysis.Indexed.filterMapArray f.proc.code fun pc ins => do

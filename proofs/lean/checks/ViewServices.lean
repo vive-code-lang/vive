@@ -13,21 +13,23 @@ open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
 private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
 
-run_cmd
-  let p ← Vive.Compiler.load "../../core/tests/integration/object_providers/provider.vive"
-  let (g,_) ← IO.ofExcept (p.prepareRoots "revise")
-  let l ← IO.ofExcept (Vive.Compiler.Coverage.products p g "revise").lowering.get
+private def checkWindow (file name : String) (changes : List (String × String)) : Lean.Elab.Command.CommandElabM Unit := do
+  let p ← Vive.Compiler.load (System.FilePath.mk "../../core/tests/integration" / file)
+  let (g,_) ← IO.ofExcept (p.prepareRoots name)
+  let l ← IO.ofExcept (Vive.Compiler.Coverage.products p g name).lowering.get
   let u ← IO.ofExcept l.render
   let read := fun unit => do
-    let defs := Thunk.mk fun _ => Vive.C.Mapped.Body.products unit.declarations
-    let f ← Native.ObjectC.Group.member l.graph unit (Vive.C.Objects.Machine.Index.prepare unit) defs rfl
-      ("revise",l.toModule.symbol "revise")
+    let f ← Native.ObjectC.Group.readLayout l.graph (Vive.C.Objects.Machine.Index.prepare unit) (name,l.toModule.symbol name)
     let some pc := f.proc.code.findIdx? (Native.ObjectC.Group.typedWindow f.proc) | throw "missing typed window"
     return (Native.ObjectC.Group.readWindowCall f l.toModule.symbol pc).isSome
-  unless (← IO.ofExcept (read u)) do throwError "missing provider window proof"
-  for (before,after) in [("* 32 :", "* 8 :"), (".len - a1", ".len")] do
+  unless (← IO.ofExcept (read u)) do throwError "missing typed window proof for {name}"
+  for (before,after) in changes do
     let definitions := u.definitions.map (·.replace before after)
-    if (← IO.ofExcept (read {u with definitions})) then throwError "accepted changed window at {before}"
+    if (read {u with definitions}).toOption == some true then throwError "accepted changed window at {before}"
+
+run_cmd
+  checkWindow "object_providers/provider.vive" "revise" [("* 32 :", "* 8 :"), (".len - a1", ".len")]
+  checkWindow "packages/queue/lib.vive" "forward_rows" [("* 8 :", "* 1 :"), ("const vv_mutbytes *a1", "const vv_bytes *a1")]
 
 run_cmd
   let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
