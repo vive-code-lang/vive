@@ -104,29 +104,74 @@ theorem readCheck (reader : ScalarInputs.Reader p)
   · exact (reuse rfl).elim
 
 open StorageInputs in
+def OwnerPermission (p : Checked) (q : CheckedProc) (s : Slot) (i : Nat) :=
+  exclusive q.decl s = false ∧
+    (if q.decl.isMethod || q.decl.nativeLeaf.isSome then headerRead q.decl s i = true else
+      ∀ ins ∈ q.code, i ∉ writes (loans p q.decl) ins)
+
+open StorageInputs in
+private theorem ownerPermit {p : Checked} (found : p.findProc? n = some q)
+    (slot : q.decl.args[i]? = some s) (permit : StorageInputs.permits (StorageInputs.checked p (.forLoans p)) (n,i)) :
+    OwnerPermission p q s i := by
+  simp only [StorageInputs.permits,StorageInputs.checked,Checked.indexByName_eq,found] at permit
+  have grant : (checkedSlots p q (.forLoans p))[i]? = some true := beq_iff_eq.mp permit
+  simp only [checkedSlots,Array.getElem?_mapIdx,List.getElem?_toArray,slot] at grant
+  unfold OwnerPermission
+  split at grant <;> rename_i h
+  · simpa [h] using grant
+  · simp only [h,if_false]
+    simpa [changes,Std.HashSet.contains_ofList,List.mem_flatMap] using grant
+
+open StorageInputs in
 /-- Skipping a plain owner's specialization excludes exclusive access and
     direct writes in the selected worker. Opaque workers need a header grant. -/
 theorem ownerCheck {p : Checked} (reader : ScalarInputs.Reader p)
     (found : p.findProc? n = some q) (slot : q.decl.args[i]? = some s)
     (reuse : (reader.readVisits prior known unreachable).needsBody n ty i = false) :
-    ty.owns = true ∧ (Arenas.ofChecked p).contains ty = false ∧ exclusive q.decl s = false ∧
-    (if q.decl.isMethod || q.decl.nativeLeaf.isSome then headerRead q.decl s i = true else
-      ∀ ins ∈ q.code, i ∉ writes (loans p q.decl) ins) := by
+    ty.owns = true ∧ (Arenas.ofChecked p).contains ty = false ∧ OwnerPermission p q s i := by
   have m : Position p (n,i) := ⟨q,found,(List.getElem?_eq_some_iff.mp slot).1⟩
   have first (follow) : (n,i) ∈ (ScalarInputs.Frontier.closure reader.context.val follow (n,i)).1 := by
     rw [reader.context.property]
     exact m.first _
   simp only [ScalarInputs.Reader.readVisits,Bool.or_eq_false_iff,Bool.not_eq_false'] at reuse
   obtain ⟨⟨owned,plain⟩,all⟩ := reuse
-  have permit : StorageInputs.permits (StorageInputs.checked p (.forLoans p)) (n,i) :=
-    List.all_eq_true.mp all _ (first _)
-  simp only [StorageInputs.permits,StorageInputs.checked,Checked.indexByName_eq,found] at permit
-  have grant : (checkedSlots p q (.forLoans p))[i]? = some true := beq_iff_eq.mp permit
-  simp only [checkedSlots,Array.getElem?_mapIdx,List.getElem?_toArray,slot] at grant
-  refine ⟨owned,plain,?_⟩
-  split at grant <;> rename_i h
-  · simpa [h] using grant
-  · simp only [h,if_false]
-    simpa [changes,Std.HashSet.contains_ofList,List.mem_flatMap] using grant
+  exact ⟨owned,plain,ownerPermit found slot (List.all_eq_true.mp all _ (first _))⟩
+
+def openTargets (p : Checked) (k : ScalarInputs.Formal) :=
+  let ctx := ScalarInputs.Forwarding.direct p
+  let next := ((p.findProc? k.1).bind fun q => (ScalarInputs.bodyUses q)[k.2]?.join).getD []
+  next.filterMap fun (site,j) =>
+    if site.types.all TypeGrowth.isGround then none else
+    let choice := ctx.methods.get.read.choice site ProcedureBindings.fixedReceiver?
+    let target := (choice.resolve site).toOption.getD site
+    some (target.name,j)
+
+def OwnerWalk (p : Checked) := Walk (ScalarInputs.children (.direct p) (openTargets p))
+
+/-- If all reachable positions are valid, every open forwarding step
+    and explicit override of a default has its own permission. -/
+theorem ownerScope {p : Checked} (reader : ScalarInputs.Reader p)
+    (reuse : (reader.readVisits prior known unreachable).needsBody r.1 ty r.2 = false)
+    (wf : ∀ j, OwnerWalk p r j → Position p j) (reach : OwnerWalk p r k)
+    (found : p.findProc? k.1 = some q) (slot : q.decl.args[k.2]? = some s) :
+    OwnerPermission p q s k.2 := by
+  apply ownerPermit found slot
+  change StorageInputs.permits (StorageInputs.checked p (.forLoans p)) k
+  simp only [ScalarInputs.Reader.readVisits, Bool.or_eq_false_iff, Bool.not_eq_false'] at reuse
+  obtain ⟨_, all⟩ := reuse
+  rw [reader.context.property] at all
+  apply List.all_eq_true.mp all
+  have hit := (walkPositions wf).mpr reach
+  change k ∈ (ScalarInputs.Frontier.closure (.direct p) (openTargets p) r).1 at hit
+  rw [indexed]
+  refine Eq.mp ?_ hit
+  congr 3
+  funext k
+  unfold openTargets
+  dsimp only [Prod.casesOn]
+  congr 1
+  change _ = (((p.indexByName _)[k.1]?).bind _).getD []
+  rw [Checked.indexByName_eq]
+  cases p.findProc? k.1 <;> rfl
 
 end ViveProofs.Inputs.Scalar

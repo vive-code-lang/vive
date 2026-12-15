@@ -50,27 +50,33 @@ theorem Position.first (m : Position g k) (next : Formal → List Formal) :
 
 theorem Position.visited (m : Position g k) : k ∈ forwardingPlan g k := m.first _
 
-def Traversal (g : Checked) (r j : Formal) := Reach [r] (fun k => .ok (children g k)) j
+def Walk (edges : Formal → List Formal) (r j : Formal) := Reach [r] (fun k => .ok (edges k)) j
+
+def Traversal (g : Checked) := Walk (children g)
 
 theorem Traversal.next (reach : Traversal g r k) (m : j ∈ children g k) : Traversal g r j := .step reach rfl m
 
 def WellFormed (g : Checked) (r : Formal) := ∀ j, Traversal g r j → Position g j
 
-theorem plan (wf : WellFormed g r) : k ∈ forwardingPlan g r ↔ Traversal g r k := by
+theorem walkPositions (wf : ∀ j, Walk edges r j → Position g j) :
+    k ∈ (ScalarInputs.Frontier.walk edges (Capacity g) ([r],.ofList [r]) []).1 ↔ Walk edges r k := by
   classical
-  let pool := (positions g.procs).filter (fun t => decide (Traversal g r t))
+  let pool := (positions g.procs).filter (fun t => decide (Walk edges r t))
   have limit : pool.length ≤ Capacity g := (capacity g) ▸ List.length_filter_le _ _
-  have mem (j) : j ∈ pool ↔ Traversal g r j := by
+  have mem (j) : j ∈ pool ↔ Walk edges r j := by
     simp only [pool,List.mem_filter,decide_eq_true_eq]
     exact ⟨And.right,fun m => ⟨(wf _ m).member,m⟩⟩
   have root : r ∈ pool := (mem _).mpr (.root (by simp))
-  have closed : Closed g pool := fun i m _ hit => (mem _).mpr (((mem _).mp m).next hit)
-  obtain ⟨initial,sub,step⟩ := within pool limit root closed
+  have closed : ClosedUnder edges pool := fun i m _ hit => (mem _).mpr (.step ((mem _).mp m) rfl hit)
+  obtain ⟨initial,sub,step⟩ := walkWithin pool limit root closed
   refine ⟨fun m => (mem _).mp (sub m),?_⟩
   intro m
   induction m with
   | root here => rw [List.mem_singleton.mp here]; exact initial
   | step _ read call_ ih => cases read; exact step _ ih call_
+
+theorem plan (wf : WellFormed g r) : k ∈ forwardingPlan g r ↔ Traversal g r k :=
+  walkPositions wf
 
 theorem Traversal.flow {g : Checked} (simple : g.methods = []) : Traversal g r k ↔ Flow g r k := by
   constructor

@@ -10,19 +10,21 @@ open ScalarInputs (Formal Frontier)
 open ScalarInputs.Frontier
 open CallFrame.Scheduling (Synced)
 
-def Closed (g : Checked) (xs : List Formal) := ∀ k ∈ xs, children g k ⊆ xs
+def ClosedUnder (f : Formal → List Formal) (xs : List Formal) := ∀ k ∈ xs, f k ⊆ xs
+
+def Closed (g : Checked) := ClosedUnder (children g)
 
 def Capacity (g : Checked) := (ScalarInputs.Forwarding.direct g).bound.get
 
-private theorem scanned (g : Checked) (pool : List Formal) (closed : Closed g pool)
+private theorem scanned (edges : Formal → List Formal) (pool : List Formal) (closed : ClosedUnder edges pool)
     (n : Nat) (q : Frontier) (seen : List Formal) (bound : pool.length ≤ n + seen.length)
     (ok : Synced q seen) (root : r ∈ q.2) (valid : ∀ i ∈ q.2, i ∈ pool)
-    (done : ∀ i ∈ seen, ∀ j ∈ children g i, j ∈ q.2) :
-    let found := (walk (children g) n q seen).1
-    r ∈ found ∧ found ⊆ pool ∧ Closed g found := by
+    (done : ∀ i ∈ seen, ∀ j ∈ edges i, j ∈ q.2) :
+    let found := (walk edges n q seen).1
+    r ∈ found ∧ found ⊆ pool ∧ ClosedUnder edges found := by
   have stopped {s : List Formal} {m : Std.HashSet Formal} (mark : Synced ([],m) s)
-      (start : r ∈ m) (valid : ∀ i ∈ m, i ∈ pool) (done : ∀ i ∈ s, ∀ j ∈ children g i, j ∈ m) :
-      r ∈ s ∧ s ⊆ pool ∧ Closed g s := by
+      (start : r ∈ m) (valid : ∀ i ∈ m, i ∈ pool) (done : ∀ i ∈ s, ∀ j ∈ edges i, j ∈ m) :
+      r ∈ s ∧ s ⊆ pool ∧ ClosedUnder edges s := by
     have held (i) : i ∈ m ↔ i ∈ s := by simpa using mark.queued i
     exact ⟨(held r).mp start,fun {_} hi => valid _ ((held _).mpr hi),fun i hi _ hj => (held _).mp (done i hi _ hj)⟩
   induction n generalizing q seen with
@@ -38,7 +40,7 @@ private theorem scanned (g : Checked) (pool : List Formal) (closed : Closed g po
     cases todo with
     | nil => exact stopped ok root valid done
     | cons k todo =>
-      obtain ⟨next,marked,_⟩ := ok.visit.batch (children g k)
+      obtain ⟨next,marked,_⟩ := ok.visit.batch (edges k)
       refine ih _ _ (by simp; omega) next ((marked _).mpr (.inr root)) ?_ ?_
       · intro i hit
         rcases (marked i).mp hit with child | old
@@ -50,9 +52,14 @@ private theorem scanned (g : Checked) (pool : List Formal) (closed : Closed g po
         · exact .inl child
         · exact .inr (done _ old _ child)
 
+theorem walkWithin (pool : List Formal) (limit : pool.length ≤ Capacity g) (root : k ∈ pool) (closed : ClosedUnder edges pool) :
+    let selected := (walk edges (Capacity g) ([k],.ofList [k]) []).1
+    k ∈ selected ∧ selected ⊆ pool ∧ ClosedUnder edges selected :=
+  scanned _ _ closed _ _ [] limit (Synced.initial (by simp)) (by simp) (by simpa) (by simp)
+
 theorem within (pool : List Formal) (limit : pool.length ≤ Capacity g) (root : k ∈ pool) (closed : Closed g pool) :
     let selected := ScalarInputs.forwardingPlan g k
     k ∈ selected ∧ selected ⊆ pool ∧ Closed g selected :=
-  scanned _ _ closed _ _ [] limit (Synced.initial (by simp)) (by simp) (by simpa) (by simp)
+  walkWithin pool limit root closed
 
 end ViveProofs.Inputs.Scalar
