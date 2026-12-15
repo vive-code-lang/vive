@@ -121,7 +121,7 @@ def _scope(src, render, rows, end):
             started = True
         if kind == "family" and mode != baseline:
             src.review(start, "Keep the arithmetic policy at this family definition")
-        prefix = "" if nested else name
+        prefix = "" if nested or first.line in src.file_callbacks else name
         put(text, group_for(prefix) if applies else None)
     return "".join(output) + pending
 

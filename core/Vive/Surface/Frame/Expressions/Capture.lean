@@ -41,7 +41,7 @@ private def editsInput (e : Expr) : Compile Bool := do
   let bound := fun target => do
     if s.localCalls.contains target then return true
     hasCall target
-  s.shapes.editsInput s.calls.nominals e callTarget bound
+  s.shapes.editsInput s.calls.nominals e callAt bound
 
 def editsStorage (resident : Bool) (src index : Expr) : Compile Bool := do
   unless ← editsInput index do return false

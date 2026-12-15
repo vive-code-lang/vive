@@ -20,7 +20,7 @@ private def scope (p : Edits.Program) (doc : Document) :
 private def bindings (p : Edits.Program) (doc : Document) :
     Result (Std.HashMap String Peer × Std.HashMap String Source.Declaration × Surface.Frame.TypeNames) := do
   let (calls,types) ← scope p doc
-  let names := Source.preferredNames (calls.fileScope.elim {} (·.names))
+  let names := Source.preferredNames (calls.fileScope.elim {} (·.procedures))
   let visible := fun (name : String) (c : Surface.Frame.Callable) =>
     c.frame.member.elim name fun m =>
       let member := name.dropRight (m.name.length + 1) ++ "." ++ m.name

@@ -325,7 +325,7 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
       let target ← calls[(t.line,t.column)]?
       let name := t.unquoted.text
       let key ← [name,info.qualifier ++ name].find? fun key =>
-        key == target || headers.calls.fileScope.any (fun f => f.names[key]? == some target)
+        key == target || headers.calls.fileScope.any (fun f => f.procedures[key]? == some target)
       return {key,symbol := ← headers.globals[key]?}
     | _, _ => fun _ => none
   let (updated,changed) := source.expand headers caller? selected
@@ -894,26 +894,18 @@ def Document.headerNamespaces (doc : Document) (file : String) (headers : Source
     unless active.isEmpty do stop := (Surface.Authoring.continuedRow doc.rows j).2
   return changes
 
-/-- Index a family's possible short spellings. The caller's compiler
-    scope decides which of them an ordinary body can use. -/
+/-- Offer the same abbreviations the compiler resolves in this file. -/
 private def Index.localCalls (idx : Index) (prefixes : Array (Nat × String)) : Std.HashMap String Symbols := Id.run do
   let mut families : Std.HashMap String Symbols := {}
-  for (_,qualifier) in prefixes do
-    if !qualifier.isEmpty then families := families.insert qualifier {}
-  if families.isEmpty then return families
-  -- Every nonempty namespace prefix ends in an underscore. Visit the
-  -- possible prefixes of each function once, including enclosing groups.
-  for (key,s) in idx.globals do
-    unless s.kind == .function do continue
-    for j in [:key.utf8ByteSize] do
-      if Surface.Lexer.byteAt key j != Surface.Lexer.ascii '_' then continue
-      let cut : String.Pos := ⟨j+1⟩
-      let qualifier := key.extract 0 cut
-      families := families.modify qualifier fun names =>
-        let name := key.extract cut key.endPos
-        if !name.startsWith qualifier && idx.calls.lexical key then
-          names.insert name {s with name}
-        else names
+  if prefixes.isEmpty then return families
+  for (key,c) in idx.calls.own do
+    if c.qualifier.isEmpty then continue
+    let some s := idx.globals[key]? | continue
+    let name := key.extract ⟨c.qualifier.utf8ByteSize⟩ key.endPos
+    let .ok (chosen,_) := idx.calls.namespaceTarget c.qualifier name | continue
+    if chosen == key then
+      let names := families.getD c.qualifier {}
+      families := families.insert c.qualifier (names.insert name {s with name})
   return families
 
 def Index.fileFrame? (i : Index) (p : Core.Proc) : Option (Core.Proc × Symbol) := do

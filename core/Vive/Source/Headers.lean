@@ -314,7 +314,7 @@ def Context.hiddenName? (ctx : Context) (r : Row) : Except String (Option (Strin
 
 private def Scope.publish (s : Scope) (name : String) (callable : Frame.Callable)
     (exportedOnly : Bool) (h : Frame.Logical.Header) : Scope :=
-  {s with calls := s.calls.declare name {callable with binders := h.binders} exportedOnly h.declaration.peer?,physicalBody := h.instructions}
+  {s with calls := s.calls.declare name {callable with binders := h.binders, qualifier := h.qualifier} exportedOnly h.declaration.peer?,physicalBody := h.instructions}
 
 @[inline] def Context.worker (ctx : Context) (s : Scope) (r : Row)
     (read : Unit → Except String Frame.Logical.Header) : Except String (Scope × Entry) := do

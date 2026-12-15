@@ -1,0 +1,2 @@
+pub fn edge():word => 3
+pub fn north_edge():word => 7

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.HashMap.Basic
+import Std.Data.HashSet.Basic
 
 namespace Vive.Source
 
@@ -49,6 +49,7 @@ structure FileExports where
   /-- Lexical bindings retained by a template's defining file. -/
   methods : Symbols := {}
   imports : Symbols := {}
+  selections : Std.HashSet String := {}
   deriving Inhabited
 
 abbrev ExportIndex := Std.HashMap String FileExports

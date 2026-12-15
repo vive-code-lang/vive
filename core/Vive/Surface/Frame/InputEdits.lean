@@ -16,10 +16,10 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
   unless arity == 1 do return false
   return (← shapes.numericConstructor? types bound name).isSome
 
-@[specialize] private def writes {m} [Monad m] (builtin : String → Nat → m Bool) : Expr → m Bool
+@[specialize] private def writes {m} [Monad m] (builtin : Token → Nat → m Bool) : Expr → m Bool
   | .call t args => do
     unless t.role matches .integer _ do
-      unless ← builtin t.text args.size do return true
+      unless ← builtin t args.size do return true
     for arg in args do
       if ← writes builtin arg then return true
     return false
@@ -33,11 +33,11 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
 def mayEdit (e : Expr) := Id.run (writes (fun _ _ => pure false) e)
 
 def RecordShapes.editsInput {m} [Monad m] (shapes : RecordShapes) (types : TypeNames) (e : Expr)
-    (resolve : String → m String) (declared : String → m Bool) : m Bool :=
-  let bound := fun name => do
-    if (← resolve name) != name then return true
+    (resolve : Token → m String) (declared : String → m Bool) : m Bool :=
+  let bound := fun t name => do
+    if (← resolve t) != name then return true
     declared name
-  writes (shapes.numericBuiltin types bound) e
+  writes (fun t => shapes.numericBuiltin types (bound t) t.text) e
 
 def Callables.abstractInput (s : Callables) (ty : String) : Bool :=
   !s.parameters.isEmpty && (s.parameters.contains ty ||

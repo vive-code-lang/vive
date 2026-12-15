@@ -190,10 +190,10 @@ private def parts (site : Site) (op : String) (args : List String) (range? : Opt
 def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :=
   let args := if (Source.LayoutQuery.fromOp? op).isSome then ctx.calls.nominals.layoutOperands args else args
   let callees := Source.Targets.indices (op :: args)
-  args.zipIdx.map fun (n, i) =>
+  args.zipIdx.mapM fun (n, i) =>
     if callees.contains (i+1) then resolveTarget ctx n
-    else if Source.operandRole (op :: args) (i+1) != .place then n
-    else env.argument n
+    else if Source.operandRole (op :: args) (i+1) != .place then pure n
+    else pure (env.argument n)
 
 def Operation.invokes (op : Operation) := !(op.policy matches .primitive)
 
@@ -219,7 +219,7 @@ private def handlerArgs (kind : HandlerKind) (site : Site) (range? : Option Rang
 /-- Literal and substituted handlers can belong to different files on one line. -/
 def Operation.handler (op : Operation) (c : Context) (name : String) : Except String String :=
   match op.first? with
-  | none => .ok (resolveTarget c name)
+  | none => resolveTarget c name
   | some t => c.targetAt {t with text := name}
 
 abbrev EditCall.Plan.Resolves (p : EditCall.Plan) (c : Context) (site : Site) (op : Operation) :=
@@ -274,7 +274,7 @@ def Operation.performIn (c : Context) (site : Site) (op : Operation) (edge : Con
   for dst in op.operands.take (Surface.Frame.wordResults target) do
     if Surface.Frame.simpleDestination dst && !(← get).hasPlace dst then discard <| introduce dst "word"
   let xs ← parts site target op.operands op.range?
-  let args := arguments c (← get).scope.names target xs
+  let args ← liftM (arguments c (← get).scope.names target xs)
   if ["clear", "drop"].contains target && args.length > 1 then
     for arg in args do effect site target [arg]
   else effect site target args edge

@@ -146,7 +146,7 @@ private def receiverAliases (units declarations published : ExportIndex)
 def ImportScope.names (scope : ImportScope) (units : ExportIndex) (initial own published : FileExports)
     (entryTypes : Symbols) (shared : QualifiedImports units := {}) : FileNames :=
   let lexical := (scope.bind units initial shared).merge own
-  {toFileExports := {lexical with imports := scope.labels},types := {bindings := lexical.nominals,entryTypes},own,published}
+  {toFileExports := {lexical with imports := scope.labels,selections := scope.selectedNames},types := {bindings := lexical.nominals,entryTypes},own,published}
 
 /-- A constructor and a callable cannot compete for the same source name. -/
 def FileNames.checkConstructors (api : FileNames) (calls : Surface.Frame.Callables)

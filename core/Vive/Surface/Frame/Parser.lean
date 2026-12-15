@@ -129,14 +129,15 @@ def hasCall (name : String) : Compile Bool := do
   rememberMiss name
   return false
 
-/-- A short procedure name resolves in the active namespace before the enclosing
-    module. Preserve explicit type arguments and already qualified targets. -/
+private def trackTarget (site? : Option Token) : Except String (String × Option String) → Compile String
+  | .error reason => do problem (site?.getD (← peek)) reason
+  | .ok (target,missing) => do
+    if let some key := missing then rememberMiss key
+    return target
+
 def callTarget (name : String) : Compile String := do
   let st ← get
-  if st.localCalls.contains name then return name
-  let (target,missing) := st.calls.resolveTarget st.logical.qualifier name
-  if let some key := missing then rememberMiss key
-  return target
+  trackTarget none (st.calls.resolveTarget st.logical.qualifier name (st.localCalls.contains name))
 
 /-- Bind numeric parameters, template constructors and receivers in their defining scope. -/
 def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
@@ -165,21 +166,16 @@ def Callables.valueNames? (calls : Callables) (shapes : RecordShapes)
           (scope.nominals[root]?.bind shapes.lookup?).any fun shape => (shape.case? tag).isSome)
       let receiver := name.contains '.' && Id.run do
         let root := name.takeWhile (· != '.')
-        return !scope.imports.contains root && calls.fileScope.any (·.qualifiers.contains root)
+        return !scope.imports.contains root && calls.fileScope.any (·.imports.contains root)
       guard (constructor || receiver)
-      guard (calls.definitionProcedure? qualifier name owner scope (localWorker name)).isNone
+      guard (← (calls.definitionProcedure? qualifier name owner scope (localWorker name)).toOption).isNone
       let role : TokenRole := if !constructor then .receiver t.selectorSite else
         match t.role with | .declared key _ => .declared key true | _ => .constructor
       return {t with text := if constructor then authored else t.text, role} }
 
 def callAt (t : Token) : Compile String := do
   let st ← get
-  if t.isConstructor && t.text.contains '.' then return t.text
-  if t.isIntrinsic || t.isReceiver then return st.calls.nominals.call t.text
-  match st.calls.definitionTarget? st.logical.qualifier t (st.localCalls.contains t.text) with
-  | .ok none => callTarget t.text
-  | .ok (some target) => pure target
-  | .error e => problem t e
+  trackTarget (some t) (st.calls.targetAt st.logical.qualifier t (st.localCalls.contains t.text))
 
 /-- Carry the written call name through qualification and specialization. -/
 def targetToken (t : Token) (target : String) : Token :=

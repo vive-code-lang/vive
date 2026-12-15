@@ -40,7 +40,11 @@ def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
     ∃ raw name c, Read ctx s r raw ∧
       let h := renamed ctx s raw
       Callable.ofProcedure h.declaration.publicLabels.header h.declaration.publicLabels.procedure.get! = .ok (name,c) ∧
-      t = {s with physicalBody := h.instructions, calls := s.calls.declare name {c with frame := c.frame.bindFrames ctx.types.bindings,binders := h.binders} ctx.exportedOnly h.declaration.peer?} ∧
+      t = {s with
+        physicalBody := h.instructions
+        calls := s.calls.declare name
+          {c with frame := c.frame.bindFrames ctx.types.bindings,binders := h.binders,qualifier := s.qualifier}
+          ctx.exportedOnly h.declaration.peer?} ∧
       entry = if ctx.exportedOnly then .hidden h.trailing else .logical h
 
 theorem logical_iff (ctx : Context) (r : Row) (s : Scope) : ctx.logical s r = .ok (t,e) ↔ Logical ctx r s t e := by

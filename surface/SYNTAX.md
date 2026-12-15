@@ -2728,10 +2728,15 @@ Indent procedures under `namespace lane` to prefix their names with
 `lane_`. Nested namespaces append to the prefix. An unnamed `namespace`
 keeps the enclosing prefix. Each block inherits the file or parent
 block’s place types and arithmetic. Dedenting restores them.
+A short call such as `step(x)?` can name a sibling declared in the
+same namespace of this file. Exact import selections keep their bindings.
+If both a file-level `step` and a sibling match, write `lane_step(x)?`
+inside the namespace or `step(x)?` outside it.
 For a quoted name such as `` `step-by` ``, quote the full name
 `` `lane_step-by` `` when calling it outside the block.
-For a procedure named `word`, use `lane_word(x)?` inside the block too.
-Both `word(x)` and `` `word`(x) `` convert a number.
+Both `word(x)` and `` `word`(x) `` convert a number. Call the namespace
+procedure as `lane_word(x)?`. Explicit type arguments select a generic
+worker, including in a callback such as `via word<u8>`.
 
 ### Import and re-export a name
 

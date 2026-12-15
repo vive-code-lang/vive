@@ -238,7 +238,7 @@ pub fn caller(val x) -> a b c
 fn step(x) -> out => x +% 20
 namespace lane
   fn step(x) -> out => x +% 2
-  pub fn advance(x) -> out => step(x)?
+  pub fn advance(x) -> out => lane_step(x)?
   pub fn total(step) -> out => advance(step)? +% step
 pub fn ordinary(x) -> out => step(x)?
 """)
@@ -260,7 +260,7 @@ namespace lane
     fn step(x) -> y
       on fail return 99
       return x + 1
-  fn again(x) -> y => step(x)? - 1
+  fn again(x) -> y => lane_step(x)? - 1
 fn step(x) -> y => x + 1
 pub fn caller(n:u8) -> a b c
   return word(lane_again(n)?), word(lane_strict_step(n)?), step(word(n))?

@@ -28,12 +28,9 @@ def interfaceTarget? (groups : Source.Protocols) (name : String) : Option String
   guard ((groups[owner]?).any (·.contains member))
   return owner ++ "_" ++ member ++ args
 
-structure FileScope where
+structure FileScope extends Source.FileExports where
   paths : Source.ImportPaths
   packageTypes : Std.HashMap String (List Source.Line)
-  qualifiers : Source.Symbols := {}
-  names : Source.Symbols := {}
-  tables : Source.Symbols := {}
   symbolPrefix : String := ""
 
 structure Implementation where
@@ -160,7 +157,7 @@ def bindAliases (s : Callables) : Callables :=
 private def sharedName? (s : Callables) (name : String) :=
   match s.fileScope with
   | none => some name
-  | some scope => scope.names[name]? <|>
+  | some scope => scope.procedures[name]? <|>
     if s.bindings.contains name then some name else none
 
 def missingImport? (s : Callables) (name : String) : Option String := do
@@ -217,7 +214,7 @@ def find? (s : Callables) (name : String) : Option Callable :=
 /-- A namespace abbreviates declarations in the author's lexical scope.
     Linking another caller cannot change the expansion of a short name. -/
 def lexical (s : Callables) (name : String) :=
-  s.own.contains name || s.fileScope.any (·.names.contains name) || s.peerCalls.contains name
+  s.own.contains name || s.fileScope.any (·.procedures.contains name) || s.peerCalls.contains name
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
 
@@ -243,27 +240,42 @@ def privateReason? (s : Callables) (name : String) : Option String := do
 def memberTarget? (s : Callables) (name : String) : Option String :=
   interfaceTarget? s.protocols name
 
-/-- An explicit selection or interface member wins over the active namespace.
-    Preserve the missing namespace candidate for incremental builds. -/
-def resolveTarget (s : Callables) (qualifier spelling : String) : String × Option String := Id.run do
-  let name := s.nominals.call spelling
-  if let some target := s.memberTarget? name then return (target,none)
-  if qualifier.isEmpty then return (name,none)
+private def ambiguousSibling (name member : String) :=
+  s!"ambiguous call '{spellName name}'. Write '{spellName member}' for the namespace procedure, or call '{spellName name}' outside this namespace."
+
+/-- Only the declaring namespace can abbreviate an issued name.
+    Record the alternative spelling for incremental builds. -/
+def namespaceTarget (s : Callables) (qualifier name : String) : Except String (String × Option String) := do
   let stem := Source.Targets.name name
-  if stem.startsWith qualifier || Core.primitiveConversion name then return (name,none)
+  if stem.startsWith qualifier || s.fileScope.any (·.selections.contains stem) then return (name,none)
   let qualified := qualifier ++ stem
-  if s.lexical qualified then return (qualifier ++ name,none)
+  if (s.own[qualified]?).any (·.qualifier == qualifier) then
+    if s.lexical stem || (s.visibleType? stem).isSome then throw (ambiguousSibling stem qualified)
+    return (Source.Targets.withName name stem qualified,some stem)
   return (name,some qualified)
 
-/-- Only an issued member or a binding visible to the author can
+def resolveTarget (s : Callables) (qualifier spelling : String) (localWorker := false) :
+    Except String (String × Option String) := do
+  if localWorker then return (spelling,none)
+  let name := s.nominals.call spelling
+  if let some target := s.memberTarget? name then return (target,none)
+  if qualifier.isEmpty || Core.primitiveConversion name then return (name,none)
+  s.namespaceTarget qualifier name
+
+/-- Only an issued sibling or a declaration in the defining scope can
     shadow a built-in operator in a template. -/
 def definitionProcedure? (s : Callables) (qualifier name : String) (owner : ModuleSite)
-    (scope : Source.FileExports) (localWorker := false) : Option String :=
-  let member := if localWorker || owner.inputs?.isSome || name.startsWith qualifier then name else qualifier ++ name
-  let member := (s.memberTarget? member).getD member
+    (scope : Source.FileExports) (localWorker := false) : Except String (Option String) := do
   let shadowed := localWorker && owner.inputs?.isSome && !Identifier.privateName name
-  if !shadowed && s.issued member owner then some member else
-    (scope.procedures[name]? <|> (interfaceTarget? scope.protocols name).bind (scope.procedures[·]?)).map Source.Targets.bound
+  if !localWorker && owner.inputs?.isNone && !name.startsWith qualifier && !scope.selections.contains name then
+    let member := qualifier ++ name
+    if s.issued member owner && (s.own[member]?).any (·.qualifier == qualifier) then
+      if s.issued name owner || scope.procedures.contains name || scope.nominals.contains name then
+        throw (ambiguousSibling name member)
+      return some member
+  let member := (s.memberTarget? name).getD name
+  if !shadowed && s.issued member owner then return some member
+  return (scope.procedures[name]? <|> (interfaceTarget? scope.protocols name).bind (scope.procedures[·]?)).map Source.Targets.bound
 
 def typeAt? (s : Callables) (site : Site) (name : String) : Option String := do
   if s.parameters.contains name then
@@ -284,15 +296,16 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
     let ty := s.typeAt? t.toSite t.text
     if t.isConstructor || ty.any (· != t.text) then return ty
   let some owner := s.owner? t.toSite | do
-    if parameter && !localWorker && !s.contains (s.resolveTarget qualifier t.text).1 then
-      throw s!"No declared worker or type matches '{t.text}' here. Name the parameter in its declaring body or supply a visible worker or type."
+    if parameter && !localWorker then
+      unless s.contains (← s.resolveTarget qualifier t.text).1 do
+        throw s!"No declared worker or type matches '{t.text}' here. Name the parameter in its declaring body or supply a visible worker or type."
     return none
   let some scope := s.scopeOf? owner | return none
   if Core.primitiveConversion t.text then return some t.text
   -- Recover a declaration name without losing its explicit type arguments.
   let stem := Source.Targets.name t.text
   let name := (t.privateSpelling? stem).getD stem
-  let target ← match s.definitionProcedure? qualifier name owner scope localWorker <|> scope.nominals[name]? with
+  let target ← match (← s.definitionProcedure? qualifier name owner scope localWorker) <|> scope.nominals[name]? with
     | some key => pure key
     | none =>
       -- The root may be a receiver. Keep its lexical place when no declaration matches.
@@ -302,6 +315,15 @@ def definitionTarget? (s : Callables) (qualifier : String) (t : Token)
       if s.lexical name || s.nominals.bindings.contains name then throw s!"'{name}' is not in the template's defining scope"
       else pure name
   return some (s.nominals.call (Source.Targets.withName t.text stem target))
+
+/-- Resolve the written operand at its lexical site, including spliced
+    operands and targets in a declaration header. -/
+def targetAt (s : Callables) (qualifier : String) (t : Token) (localWorker := false) :
+    Except String (String × Option String) := do
+  if t.isConstructor && t.text.contains '.' then return (t.text,none)
+  if t.isIntrinsic || t.isReceiver then return (s.nominals.call t.text,none)
+  if let some target ← s.definitionTarget? qualifier t localWorker then return (target,none)
+  s.resolveTarget qualifier t.text localWorker
 
 def protocolMember? (scope? : Option Source.FileExports) (protocol member : String) :=
   let n := protocol ++ "_" ++ member
@@ -378,7 +400,7 @@ def forFile (s : Callables) (file : String) (scope : FileScope) : Callables := I
   let some requests := s.grants[file]? | return s
   let mut peerCalls := {}
   for (name,c) in requests do
-    if scope.names.contains name || !c.modulePath.any scope.paths.contains then continue
+    if scope.procedures.contains name || !c.modulePath.any scope.paths.contains then continue
     let candidate := if peerCalls.contains name then none else some c
     peerCalls := peerCalls.insert name candidate
   return {s with peerCalls}
@@ -445,7 +467,7 @@ def withLocals (s declarations : Callables) :=
   {s with associated := s.indexImplementations s.firstMember? declarations.implementations s.associated}
 
 def toList (s : Callables) : List (String × Callable) :=
-  let shared := s.fileScope.elim s.shared.keys (·.names.keys)
+  let shared := s.fileScope.elim s.shared.keys (·.procedures.keys)
   let names := Std.HashSet.ofList (s.own.keys ++ s.peerCalls.keys ++ shared ++ s.bindings.keys)
   names.toList.filterMap fun n => (s.find? n).map (n,·)
 

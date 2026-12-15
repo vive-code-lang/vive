@@ -45,6 +45,7 @@ structure Callable where
   instance? : Option FamilyInstance := none
   typeParams : List String
   lexical : Bool := false
+  qualifier : String := ""
   frame : Source.Signature
   declaredBounds : List (Core.TypeBound × String) := []
   binders : List (String × Site) := []

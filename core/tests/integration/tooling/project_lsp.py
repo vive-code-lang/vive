@@ -526,15 +526,15 @@ end
                                    (9, 21, "T:integer"), (10, 21, "T:integer"), (11, 23, "T :=")]:
             assert values[id]["range"]["start"] == at(line, rows[line].index(spelling)), values[id]
 
-    # Short procedure names shadow the enclosing file only in their namespace.
+    # Only declarations in this namespace can offer short names.
     manifest.write_text('[package]\nlanguage = "1"\nname = "names"\nversion = "1"\nsources = ["names.vive"]\n')
-    names = """fn value(x:word) -> y:word => x
+    names = """fn outer(x:word) -> y:word => x
 namespace alpha
   fn value(value:word) -> y:word => value
   fn one(value:word) -> y:word => value(value)?
 
 fn two(x:word) -> y:word => alpha_value(x)?
-fn three(x:word) -> y:word => value(x)?
+fn three(x:word) -> y:word => outer(x)?
 namespace numbers
   static for i in [1, 2]
     fn pick{i}(x:word) -> y:word => x
@@ -544,11 +544,11 @@ fn last(x:word) -> y:word => numbers_pick2(alpha_one(x)?)?
 codes Tags
   namespace alpha
 
-fn plain(x:word) -> y:word => value(x)?
+fn plain(x:word) -> y:word => outer(x)?
 fn word_read(x:word) -> y:word => x
 fn observe(x:word) -> y:word => x.read()?
 namespace alpha
-  fn again(x:word):word => value(x)?
+  fn again(x:word):word => value(outer(x)?)?
 places value:word
 namespace alpha
   fn direct(value:word) -> y:word
@@ -570,18 +570,21 @@ static for j in [1, 2]
   record Slot{j}<T> value:T derive copy forget
 fn pair(a:Slot1<word>,b:Slot2<word>):word => a.value +% b.value
 fn fetch(x:word):word => x
-pub fn red_fetch(x:word):word => x
-pub fn blue_fetch(x:word):word => x
+namespace red
+  fn lookup(x:word):word => x
+namespace blue
+  fn lookup(x:word):word => x
 family Select Space Name Target
   namespace Space
     fn Name(n:word):word => fetch(x:n)? +% Target(x:n)?
-instantiate Select red pick fetch
-instantiate Select blue pick fetch
+instantiate Select red pick lookup
+instantiate Select blue pick lookup
 family Fixed
   namespace blue
     fn direct(n:word) -> y:word
       permit[] invoke fetch(n,y)?
 instantiate Fixed
+fn alpha_outer(x:word):word => 99
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -598,7 +601,8 @@ instantiate Fixed
         ask(9, "definition", "names", 12, names.splitlines()[12].index("alpha_one(")),
         ask(10, "references", "names", 2, 11, context={"includeDeclaration": False}),
         ask(11, "definition", "names", 3, col + len("value(")),
-        ask(12, "definition", "names", 16, names.splitlines()[16].index("value(")),
+        ask(12, "definition", "names", 16, names.splitlines()[16].index("outer(")),
+        ask(39, "definition", "names", 20, names.splitlines()[20].index("outer(")),
         ask(14, "definition", "names", 18, names.splitlines()[18].index("read(")),
         ask(15, "references", "names", 25, 5, context={"includeDeclaration": False}),
         ask(16, "references", "names", 27, 7, context={"includeDeclaration": False}),
@@ -611,9 +615,10 @@ instantiate Fixed
         *(ask(n, "references", "names", n, names.splitlines()[n].index("T"),
               context={"includeDeclaration": False}) for n in (36, 37)),
         ask(38, "references", "names", 40, 10, context={"includeDeclaration": True}),
-        *(ask(n, "references", "names", n, 7, context={"includeDeclaration": False}) for n in (42, 43)),
-        ask(46, "definition", "names", 46, 7),
-        ask(47, "references", "names", 43, 18, context={"includeDeclaration": False}),
+        *(ask(i, "references", "names", row, col, context={"includeDeclaration": False})
+          for i, row, col in [(41, 41, 3), (42, 43, 5), (43, 45, 5)]),
+        ask(46, "definition", "names", 48, 7),
+        ask(47, "references", "names", 45, 12, context={"includeDeclaration": False}),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -635,6 +640,7 @@ instantiate Fixed
             at(2, names.splitlines()[2].rindex("value")), at(24, names.splitlines()[24].rindex("value:value"))]
         assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
         assert values[12]["range"]["start"] == at(0, 3), values[12]
+        assert values[39] == values[12], values[39]
         assert values[14]["range"]["start"] == at(17, 3), values[14]
         calls = names.splitlines()[26]
         assert [r["range"]["start"] for r in values[15]] == [
@@ -651,11 +657,13 @@ instantiate Fixed
             assert [r["range"]["start"] for r in values[n]] == [at(n, names.splitlines()[n].rindex("T"))]
         assert [r["range"] for r in values[38]] == [
             {"start": at(39, 9), "end": at(39, 16)}, {"start": at(40, 10), "end": at(40, 15)}]
-        assert values[46]["range"]["start"] == at(46, 7)
+        assert [r["range"]["start"] for r in values[41]] == [
+            at(n, names.splitlines()[n].index("fetch")) for n in (48, 54)]
+        assert values[46]["range"]["start"] == at(48, 7)
         assert values[42] == values[43] and [r["range"]["start"] for r in values[42]] == [
-            at(46, names.splitlines()[46].index("Target"))]
+            at(48, names.splitlines()[48].index("Target"))]
         assert [r["range"]["start"] for r in values[47]] == [
-            at(43, names.splitlines()[43].rindex("x")), at(46, names.splitlines()[46].rindex("x:n"))]
+            at(45, names.splitlines()[45].rindex("x")), at(48, names.splitlines()[48].rindex("x:n"))]
         for i, name, spelling in [(20, "min", "`min`"), (21, "word", "alpha_word")]:
             edit = next(c["textEdit"] for c in values[i] if c["label"] == name)
             assert edit["newText"] == spelling, edit

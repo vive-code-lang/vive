@@ -883,8 +883,11 @@ type for that local. Generated locals can also share a trailing type,
 as in [`flushed_products`](../tests/integration/packages/ambient/client.vive).
 
 The [reader for word expressions](../Vive/Compiler/Correspondence/Expression/Framed.lean)
-checks each call in its lexical scope. When `lane_offset` is visible,
-the short call `offset(x)?` in `namespace lane` selects `lane_offset`.
+checks each call in its lexical scope. In a file’s `namespace lane`,
+`offset(x)?` can name a sibling declared there.
+[Two theorems](../../proofs/lean/ViveProofs/CoreSyntax/Import/Methods.lean)
+show that a matching prefix alone cannot redirect an ordinary call and
+that an explicit import selection keeps its name.
 A worker named literally in an imported family still belongs to the
 family’s defining file.
 

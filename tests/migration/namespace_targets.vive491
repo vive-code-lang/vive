@@ -1,0 +1,13 @@
+imports namespace_edges
+private fn read(x:&word):word => 19
+family Read suffix
+  extern c noescape relay(x:&word) -> n:word = sample via read
+  private fn read():word => edge()? * 100 + e{suffix}()?
+namespace north
+extern c noescape sample(x:&word) -> n:word = sample via read
+instantiate Read dge
+namespace south
+private fn edge():word => 11
+instantiate Read dge
+namespace
+pub fn main():word => north_read()? * 10000 + south_read()?

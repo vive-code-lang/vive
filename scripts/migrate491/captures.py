@@ -1516,6 +1516,17 @@ def _member_defaults(src, fragments, scopes):
         bind(fragment, [(actual, src.invocations[site]) for site, actual in sorted(calls.items())])
 
 
+def _needs_full_name(src, name, callee, declared):
+    if not callee or callee == name:
+        return False
+    if callee in declared[src]:
+        return True
+    if ["calls", name, callee] in src.bindings["selected"]:
+        return False
+    visible = dict(src.bindings["callees"])
+    return callee in visible and visible[callee] != visible.get(name)
+
+
 def _worker_name(name, callee, qualified, quote):
     if callee != name and qualified:
         return callee
@@ -1562,7 +1573,7 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                     continue
                 if local:
                     scope.share_local(callee)
-                alias = name != callee and (callee in declared[src] or callee in declared[caller])
+                alias = name != callee and any(_needs_full_name(s, name, callee, declared) for s in (src, caller))
                 origin = origins[caller].get(callee)
                 foreign = bool(origin and origin != origins[provider].get(callee))
                 explicit = foreign and (composed or not selector) and (quote or name != callee)
@@ -2198,8 +2209,39 @@ def _procedure_parameters(files, families):
     return changes, scopes
 
 
+def _bind_callbacks(src, scopes):
+    """Draft callback operands named file workers even inside a namespace."""
+    src.file_callbacks = {}
+    via = {t.line: t for head, t in pairwise(src.tokens) if head.text == "via"}
+    if not via:
+        return
+    positions = {pos for pos, _ in src.trace("signatures")}
+    names = {t.line: t.text for t in src.tokens if t.start in positions}
+    own = {s["name"]: s for s in src.signatures if s["scope"] == "local"}
+    for provider, worker in src.call_graph[1]:
+        decl = own.get(provider)
+        if not decl or decl["kind"] != "foreign" or decl["declaration"]["file"] != str(src.path):
+            continue
+        line = decl["declaration"]["line"]
+        if line not in via or line not in names or not provider.endswith("_" + names[line]):
+            continue
+        prefix = provider.removesuffix(names[line])
+        if prefix + worker not in own:
+            continue
+        scope = scopes.get(f"{src.path}:{line}")
+        if not scope:
+            src.file_callbacks[line] = prefix
+        elif via[line].text == worker:
+            # An omitted default keeps the definition's scope across instantiations.
+            arg = via.pop(line)
+            role = fresh(scope.inputs | {t.text for t in src.tokens}, worker + "_callback")
+            src.replace(arg.start, arg.end, scope.member(role, worker, {}))
+
+
 def _value_operations(files, scopes, pending, declared):
     """Route a checked worker back to its written operand or implicit argument."""
+    for src in files.values():
+        _bind_callbacks(src, scopes)
     choices = defaultdict(set)
     supplied = defaultdict(lambda: defaultdict(set))
     fallbacks, forced = {}, set()
@@ -2227,15 +2269,18 @@ def _value_operations(files, scopes, pending, declared):
         return original[key]
 
     for origin, operations in pending.items():
-        lexical = {(pos, name) for pos, _, name, callee, closure, _ in operations
-                   if closure or (callee and callee not in declared[origin])}
+        workers_at = defaultdict(set)
+        for pos, _, name, callee, closure, _ in operations:
+            workers_at[pos, name].add(callee if closure or _needs_full_name(origin, name, callee, declared) else name)
         for pos, source, name, callee, closure, quote in operations:
-            if not closure and callee != name and callee in declared[origin]:
+            varying = len(workers_at[pos, name]) > 1
+            if (not closure and callee != name and callee in declared[origin]
+                    and (not varying or ["calls", name, callee] in origin.bindings["selected"])):
                 fallbacks[origin, name] = callee
                 if (origin, pos) in defaults:
                     # The default itself still names the provider's worker.
                     choices[origin, pos, name].add((source, callee))
-            follows = (pos, name) in lexical
+            follows = varying or closure or (callee and callee not in declared[origin])
             src, role = origin, name
             line = f"{src.path}:{src.position(pos)[0]}"
             # Follow a selector to the argument that supplied its spelling.
@@ -2254,13 +2299,17 @@ def _value_operations(files, scopes, pending, declared):
                     break
                 if closure and callee in scope.declared and callee != name:
                     break
-                role = selector(scope, name, closure)
+                args = dict(bindings)
+                # One literal can name a different worker in each namespace.
+                implicit = varying and name not in args.values()
+                if implicit and name not in scope.inputs:
+                    workers.add((scope, name))
+                role = selector(scope, name, closure, implicit)
                 if role in scope.inputs and role in scope.syntax:
                     site = caller
                     if role != name:
                         choices[src, pos, name].add((source, role))
                     break
-                args = dict(bindings)
                 if name not in args.values():
                     break
                 key, _, _ = _selector_input(src, pos, args, name, set())
@@ -2299,7 +2348,7 @@ def _value_operations(files, scopes, pending, declared):
             home = files[Path(site.rpartition(":")[0])] if site else src
             if pos in src.row_workers:
                 home = files[Path(src.locate(source[0]))]
-            target = _worker_name(name, callee, closure or callee in declared[home], quote)
+            target = _worker_name(name, callee, closure or _needs_full_name(home, name, callee, declared), quote)
             if site:
                 supplied[scopes[line], role][site].add(target)
             else:

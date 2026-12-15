@@ -345,7 +345,7 @@ private def Input.linked (i : Input) (out : FilePath) : Source.Declaration → S
     ⟨alias,providers.push pick⟩
 
 private def Input.selectedName (i : Input) (n : String) :=
-  i.files.importPlan.scopes[i.root.file.get!]?.any fun s => s.selected.any (·.local_ == n)
+  i.files.importPlan.scopes[i.root.file.get!]?.any (·.selectedNames.contains n)
 
 /-- Generated workers share a file with lowered and selected declarations. -/
 private def Input.freshWorker (i : Input) (stem : String) : String := Id.run do

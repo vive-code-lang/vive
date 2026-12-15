@@ -21,7 +21,8 @@ def run_host(app, source):
 
 def template_delegates(work):
     """A generated callback, mapper and cleanup keep the file that supplied their target."""
-    firm = package(work, "firm", """extern c noescape fn observe(x:word) = note
+    firm = package(work, "firm", """import rates (price)
+extern c noescape fn observe(x:word) = note
 fn release(x:word)
   observe(x +% 1)?
 type Kind = word
@@ -38,22 +39,26 @@ pub family Install callback K
     drop item
     n := K(x)?
     return home(&x)? *% 100 +% given(&n)?
+fn total(a b:word):word => a +% b
 pub family Scoped
-  fn target(x:&word):word => 14
-  extern c noescape fn stored(x:&word) -> value:word = visit via target
+  fn price(n:word):word => 91
+  fn word<T>(x:&word):word => total(3,price(4)?)?
+  extern c noescape fn stored(x:&word) -> value:word = visit via word<word>
 """)
+    (firm / "rates.vive").write_text("pub fn price(n:word):word => n +% 7\n")
     app = package(work, "client", """import firm (Install)
 extern c noescape fn observe(x:word) = note
 fn release(x:word)
   observe(x +% 9)?
 type Kind = u8
 fn target<T>(x:&T):word => 99
+fn price(n:word):word => 17
 fn adjust(edit x:word)
   x = x +% 9
 instantiate Install target Kind
 namespace lane
   instantiate firm.Scoped
-  extern c noescape fn current(x:&word) -> value:word = visit via target
+  extern c noescape fn current(x:&word) -> value:word = visit via word<word>
   pub fn pair(x:word):word => current(&x)? *% 100 +% stored(&x)?
 """, firm.name)
     with (firm / "vive.toml").open("a") as manifest:

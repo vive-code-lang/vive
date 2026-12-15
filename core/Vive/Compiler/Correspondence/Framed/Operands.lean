@@ -555,7 +555,7 @@ def hold (e : Expr) (slot : String × Bool) : Read Surface.Frame.ScalarRead := d
 
 def Context.editsInput (ctx : Context) (e : Expr) : Bool :=
   let bound := fun name => ctx.localCalls.contains name || ctx.calls.contains name
-  Id.run (ctx.source.environment.shapes.editsInput ctx.calls.nominals e (pure ∘ resolveTarget ctx) (pure ∘ bound))
+  (ctx.source.environment.shapes.editsInput ctx.calls.nominals e ctx.targetAt (pure ∘ bound)).toOption.getD true
 
 def holdBeforeWith (affects : Expr → Expr → Bool) (e : Expr) (slot : String × Bool) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
   unless slot.2 do return ← hold e slot

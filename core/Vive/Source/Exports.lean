@@ -98,6 +98,7 @@ structure ImportScope where
   labels : Symbols := {}
   sites : Array (String × Nat) := #[]
   selected : Array Selection := #[]
+  selectedNames : Std.HashSet String := {}
   deriving Inhabited
 
 /-- Public edges carry individual names. Only re-exports of that same
@@ -127,7 +128,7 @@ def ImportPlan.add (plan : ImportPlan) (file owner : String)
       let member : Selection := {source,name,local_,site}
       scope := {scope with selected := scope.selected.push member}
       if row.public_ && !member.sameMember owner then forwarding := forwarding.push (owner,member)
-  return {scopes := plan.scopes.insert file scope,forwarding}
+  return {scopes := plan.scopes.insert file {scope with selectedNames := taken},forwarding}
 
 def ImportPlan.order (plan : ImportPlan) : Except String ImportPlan := do
   if plan.forwarding.isEmpty then return plan

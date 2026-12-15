@@ -1789,7 +1789,7 @@ fragment Choose(place dst, syntax callback)
 namespace job
   fn worker(n:word):word => n +% 43
   fn named() -> value:word
-    expand Choose(value, worker)
+    expand Choose(value, job_worker)
 pub fn caller(base:word) -> a b c:word
   worker := fn(n:word) => n +% base
   expand Choose(a, worker)

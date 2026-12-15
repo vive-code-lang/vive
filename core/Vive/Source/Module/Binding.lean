@@ -225,9 +225,7 @@ def HeaderProviders.imports (providers : HeaderProviders) (files : Files) (plan 
   plan.scopes.foldl (init := {}) fun imported (file,paths) =>
     let ns := files.names.getD file {}
     let scope : Surface.Frame.FileScope :=
-      {paths,symbolPrefix := (symbols.get file).get "",packageTypes := seed.typeOrigins,
-       qualifiers := (files.importPlan.scopes.getD file {}).qualifiers,
-       names := ns.procedures,tables := ns.tables}
+      {ns.toFileExports with paths,symbolPrefix := (symbols.get file).get "",packageTypes := seed.typeOrigins}
     let calls := ns.calls (providers.calls.forFile file scope)
     let bindings := plan.bindings file
     let instances := generatedBindings bindings.issued ns.own (calls.definitions[·]?)

@@ -18,7 +18,7 @@ def rewrite(src):
             if name is None or len(selected[name.start]) != 1:
                 src.review(first.start, "no unique draft signature for this provider")
             else:
-                src.replace(name.start, name.start, next(iter(selected[name.start])))
+                src.replace(name.start, name.start, next(iter(selected[name.start])) + src.file_callbacks.get(first.line, ""))
         elif kind == "asm" and first.text == "private":
             src.replace(first.start, row[i].start, "")
         elif kind == "ambient" and first.text == "private":

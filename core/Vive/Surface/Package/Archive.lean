@@ -32,12 +32,18 @@ private def readExports (j : Json) : Result Source.FileExports := do
 
 /-- Only private template scopes carry qualifiers and method selections. -/
 instance : ToJson Source.FileExports where
-  toJson s := Json.mkObj (("methods",nameObject s.methods) :: ("imports",nameObject s.imports) :: fields s)
+  toJson s :=
+    let members := fields s
+    let members := if s.selections.isEmpty then members else
+      ("selected",toJson (s.selections.toArray.qsort (· < ·))) :: members
+    Json.mkObj (("methods",nameObject s.methods) :: ("imports",nameObject s.imports) :: members)
 
 instance : FromJson Source.FileExports where
   fromJson? j := do
     let s ← readExports j
-    return {s with methods := ← readNames j "methods",imports := ← readNames j "imports"}
+    let names ← j.getObjValAs? (Option (Array String)) "selected"
+    return {s with methods := ← readNames j "methods",imports := ← readNames j "imports",
+                   selections := Std.HashSet.ofArray (names.getD #[])}
 
 def Interface.publish (m : Interface) : Json :=
   Json.mkObj ([("module",toJson m.name),("package",toJson m.package),("origin",toJson m.origin)] ++ fields m.exports)

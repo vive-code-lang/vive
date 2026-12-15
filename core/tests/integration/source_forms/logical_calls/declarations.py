@@ -1062,6 +1062,23 @@ pub fn caller(n:word) -> observed original other:word
         self.source.write_text(source.replace("=> &x", "=> &y"))
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'x'")
 
+    def test_namespace_bindings(self):
+        (self.work / "tools.vive").write_text("pub fn tip(n:word):word => n *% 2\n")
+        source = """import tools (tip)
+fn plain(n:word):word => n
+namespace lane
+  fn tip(n:word):word => n +% 1
+  fn bare(n:word):word => plain(n)?
+  fn read(n:word):word => tip(n)?
+fn lane_plain(n:word):word => 51
+pub fn caller(n:word) -> a b c:word
+  return lane_bare(n)?, lane_read(n)?, lane_tip(n)?
+"""
+        assert observe(self.export(source, [WORD]), 5) == (5, 10, 6)
+        self.check_framed()
+        self.source.write_text(source.replace("fn lane_plain", "namespace lane\n  fn plain"))
+        self.assert_rejected([VIVE, "check", self.source], "ambiguous call 'plain'", "'lane_plain'")
+
     def test_local_calls(self):
         (self.work / "lane.vive").write_text("""pub record LanePacket repr C value:word derive copy forget
 namespace lane

@@ -94,7 +94,7 @@ def writesBytes (s : Callables) (site : Site) (ty method : String) : Bool :=
 def moduleQualifier (s : Callables) (site : Site) (root : String) : Bool :=
   match s.scopeAt? site with
   | some scope => scope.imports.contains root
-  | none => s.fileScope.any (·.qualifiers.contains root)
+  | none => s.fileScope.any (·.imports.contains root)
 
 /-- Resolving a place records a capture. Only a receiver's write can read that place. -/
 def byteWriter? [Monad m] (s : Callables) (t : Token)

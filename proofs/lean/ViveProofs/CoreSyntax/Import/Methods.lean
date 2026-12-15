@@ -15,6 +15,28 @@ open Surface.Frame (Callables Codes FileScope TableKind ModuleSite TypeNames int
 open Source (FileNames)
 open Source.Targets (name bound)
 
+/-- A matching link-name prefix alone cannot redirect a call. -/
+theorem unrelated_namespace (s : Callables) (q f : String)
+    (ordinary : s.memberTarget? (s.nominals.call f) = none)
+    (other : ∀ c, s.own[q ++ name (s.nominals.call f)]? = some c → c.qualifier ≠ q) :
+    (s.resolveTarget q f).toOption.map Prod.fst = some (s.nominals.call f) := by
+  have miss : (s.own[q ++ name (s.nominals.call f)]?).any (·.qualifier == q) = false := by
+    cases h : s.own[q ++ name (s.nominals.call f)]? with
+    | none => rfl
+    | some c => simp [other c h]
+  simp only [Callables.resolveTarget,Callables.namespaceTarget,ordinary,miss,Bool.false_eq_true,↓reduceIte]
+  repeat first | rfl | split
+
+/-- A selected name stays bound when the caller gains a namespace sibling. -/
+theorem selected_worker (s : Callables) (q f : String) (scope : FileScope)
+    (ordinary : s.memberTarget? (s.nominals.call f) = none)
+    (home : s.fileScope = some scope)
+    (selected : scope.selections.contains (name (s.nominals.call f))) :
+    (s.resolveTarget q f).toOption.map Prod.fst = some (s.nominals.call f) := by
+  simp only [Callables.resolveTarget,Callables.namespaceTarget,ordinary,home,Option.any_some,selected,Bool.or_true,
+    Bool.false_eq_true,↓reduceIte]
+  repeat first | rfl | split
+
 /-- A lexical scalar-table read keeps its own worker identity even when
     the same spelling also names a procedure. -/
 theorem indexed_worker {s : Callables} {root : Surface.Token} {key : String} {kind : TableKind}
