@@ -628,7 +628,7 @@ pub fn check_quote(src expected:bytes): word
 | `slots<T>` | Sparse storage. In-range slots can be vacant. |
 | `cell<T>` | Owns one item at a stable address (index zero). |
 
-Readers share spans, views and, in logical calls, references. Calls, joins and tuples partition arrays (`rows[i].data`), buffers or views. Try `mid hi := edit data[a..b], data[b..]`. Tuples can mix parents. Cuts count parent elements or packed cells. Signed indices must be nonnegative **after** evaluation at declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
+Readers share spans, overlapping views and, in logical calls, references. Calls, joins and tuples partition arrays (`rows[i].data`), buffers or views. Try `mid hi := edit data[a..b], data[b..]`. Tuples can mix parents. Cuts count parent elements or packed cells. Signed indices must be nonnegative **after** evaluation at declared width. Unrestricted scalar slices lend nonescaping shared native views. `u8[3][2]` has two three-byte rows.
 
 A `rows:bytes[]` binding or parameter borrows both regions of `[header payload[..n]]`. `rows[i][..n]` checks the row first. `part := (if use then data[start..] else rows[i])[..n]` evaluates one source. Choices between typed field cuts infer their lenders.
 

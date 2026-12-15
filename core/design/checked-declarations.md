@@ -1870,6 +1870,12 @@ Some queries establish stronger or more specific results.
   byte windows from one mutable input. The proof records which input
   ranges contain each window and checks that the workers receive disjoint
   pieces. The caller keeps its complete descriptor while they run.
+  In the [three-way partition](../../surface/tests/concurrency/scopes/partition.vive),
+  the caller checks and grants each child window before entering the
+  dispatcher. If a range fails, the parent refuses before any worker
+  starts. The scope’s `else` handles a denial at launch. The
+  [entry proof](../Vive/Core/Reference/Interleaving/Entry.lean) covers
+  this preflight and the first dispatch.
   In `weighted_pair`, both workers read the same packed bytes and
   `view<word>`. The proof protects every byte of each word, including
   when another worker can write to a disjoint range.

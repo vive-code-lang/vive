@@ -575,16 +575,9 @@ def siblingCallee (site : Surface.Site) (loans : List String) : Read Callee := d
   let decl := Surface.Frame.Sibling.callable ⟨site.line,.text [],ctx.origin,site.column⟩ loans
   return resolved (← syntaxContext) (site.token target) target decl
 
-def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array NamedInput)
-    (residents : Array Surface.Frame.ResidentRow) (terms : Array Expr) (required := true) : Read (Array NamedInput) := do
+def issueArguments (site : Surface.Site) (slots : List (Source.Formal × String))
+    (window? : Nat → Source.Formal → Option Surface.Frame.Sibling.Window) (mode : Surface.Frame.WindowEntry) : Read (Array String) := do
   let calls := (← read).calls
-  let child := Surface.Frame.Callables.InputViews.child {calls}
-  let window? (k : Nat) (f : Source.Formal) : Option Surface.Frame.Sibling.Window := do
-    let x := actual[k]!
-    let grant ← x.grant?
-    guard (grant.opened?.isNone && !f.type.any child && !residents.any (fun r => (r.paths.lookup x.formal).isSome))
-    let (a,n) ← grant.extent?
-    return ⟨a.saved,n.saved,terms[k]!⟩
   let issue (loans args : List String) := do
     let target ← siblingWorker site loans
     let slots ← loans.mapM (temporary ·)
@@ -596,8 +589,20 @@ def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array Nam
     let dst ← temporary ty
     effect site op [dst,src,lo,n] .propagate
     return dst
+  calls.lend slots window? mode typeOf issue single
+
+def lend (site : Surface.Site) (fields : List Source.Formal) (actual : Array NamedInput)
+    (residents : Array Surface.Frame.ResidentRow) (terms : Array Expr) (required := true) : Read (Array NamedInput) := do
+  let calls := (← read).calls
+  let child := Surface.Frame.Callables.InputViews.child {calls}
+  let window? (k : Nat) (f : Source.Formal) : Option Surface.Frame.Sibling.Window := do
+    let x := actual[k]!
+    let grant ← x.grant?
+    guard (grant.opened?.isNone && !f.type.any child && !residents.any (fun r => (r.paths.lookup x.formal).isSome))
+    let (a,n) ← grant.extent?
+    return ⟨a.saved,n.saved,terms[k]!⟩
   let slots := fields.zip (actual.toList.map NamedInput.actual)
-  let issued ← calls.lend slots window? required typeOf issue single
+  let issued ← issueArguments site slots window? (if required then .grant else .call)
   return actual.zipWith (fun x dst =>
     if x.actual == dst then x else
     let grant := x.grant?.getD {indices := []}

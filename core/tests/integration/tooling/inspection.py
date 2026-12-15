@@ -579,7 +579,7 @@ def joined_workers():
         for key in ("workerSeparation", "typing", "selectedLink", "referenceFrame", "interleaving", "dispatchEntry",
                     "scheduledReturn"):
             assert jobs[name][key]["status"] == "proved", (name, key, jobs[name][key])
-    for case in ("source", "records"):
+    for case in ("source", "records", "partial", "partition", "readers"):
         row, = query("coverage", CORE.parent / f"surface/tests/concurrency/scopes/{case}.vive", "run")["exports"]
         for key in ("dispatchEntry", "interleaving"):
             assert row["proofs"][key]["status"] == "proved", (case, key, row["proofs"][key])

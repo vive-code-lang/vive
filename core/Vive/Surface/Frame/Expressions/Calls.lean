@@ -266,9 +266,9 @@ private def frameArguments (fields : List α) (role : α → String)
   (windows[key]?).elim src (·.actual src)
 
 /-- Index by role position so two workers may use the same formal names. -/
-private def lendArguments (t : Token) (slots : List (Source.Formal × String))
+def lendArguments (t : Token) (slots : List (Source.Formal × String))
     (window? : Nat → Source.Formal → Option Sibling.Window)
-    (required := true) : Compile (Array String) := do
+    (mode : WindowEntry := .grant) : Compile (Array String) := do
   let calls := (← get).calls
   let issue (loans args : List String) := do
     let target ← siblingWorker t loans
@@ -281,7 +281,7 @@ private def lendArguments (t : Token) (slots : List (Source.Formal × String))
     let dst ← freshSlot ty
     emit t.toSite [op,dst,src,lo,n,"?"]
     return dst
-  calls.lend slots window? required placeType issue single
+  calls.lend slots window? mode placeType issue single
 
 /-- Check before transferring inputs when refusal has its own continuation.
     Otherwise the adapter performs the checks. A wrapped end is below its start. -/
@@ -541,7 +541,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let fields := if residents.rows.isEmpty then callee.inputs else
       callee.inputs.filter fun f => !residents.rows.any (fun r => (r.paths.lookup f.name).isSome)
     let slots := fields.map fun f => (f,names.get! f.name)
-    let places ← lendArguments t slots (fun _ f => windows[f.name]?) separate
+    let places ← lendArguments t slots (fun _ f => windows[f.name]?) (if separate then .grant else .call)
     for (f,src) in slots, dst in places do
       if dst != src then
         names := names.insert f.name dst

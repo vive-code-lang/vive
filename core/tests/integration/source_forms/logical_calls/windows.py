@@ -782,6 +782,45 @@ pub fn caller(edit rows:mutview<Row>, edit i:word, a b:word):word
         self.source.write_text(source.replace("edit rows[i]", "edit rows[b]"))
         self.assert_rejected([VIVE, "check", self.source], "'rows' has a live")
 
+    def test_readers_share_a_cut_on_both_sides_of_an_edit(self):
+        for a, low in [("a", 1), ("", 0)]:
+            fn = self.export(f"""fn count(full:bytes, edit tail:mutbytes, short:bytes) -> size:word ! reason:word
+  on fail fail 91
+  tail[0] = 9
+  guard short.len > 0
+  return full.len +% short.len
+pub fn caller(edit data:mutbytes, a b n:word):word
+  on fail return 99
+  match try count(data[{a}..b], edit data[b..], data[{a or "0"},n])
+    ok(size) => return size
+    err(code) => return code
+""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+            data = (c.c_uint8 * 6)()
+            assert observe(fn, data, 6, low, 4, 5 - low)[0] == 99 and not any(data)
+            assert observe(fn, data, 6, low, 4, 2)[0] == 6 - low and data[4] == 9
+            data[4] = 0
+            assert observe(fn, data, 6, low, 4, 0)[0] == 91 and data[4] == 9
+            self.check_framed("sourceOwnership", "byteAuthority")
+
+    def test_empty_roles_at_a_repeated_cut(self):
+        self.source.write_text("""fn len(empty full:bytes, edit tail:mutbytes):word
+  for i in 0..tail.len
+    tail[i] = 7
+  return empty.len +% full.len
+pub fn caller(edit data:mutbytes, cut:word):word
+  return len(data[..0], data[..cut], edit data[cut..])?
+""")
+        self.check_framed("renderedExport")
+        fn = self.export("""fn count(short:bytes, edit vacant:mutbytes, full:bytes, edit tail:mutbytes):word
+  tail[0] = 7
+  return short.len +% vacant.len +% full.len
+pub fn caller(edit data:mutbytes, a b:word):word
+  return count(data[a,0], edit data[a,0], data[a..b], edit data[b..])?
+""", [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 6)()
+        assert observe(fn, data, 6, 1, 4)[0] == 3 and data[4] == 7
+        self.check_framed("byteAuthority", "renderedExport")
+
     def test_workers_keep_the_first_selected_row_across_an_index_edit(self):
         client = """pub record Row repr C data:u8[8] derive copy forget
 fn advance(edit i:word):word

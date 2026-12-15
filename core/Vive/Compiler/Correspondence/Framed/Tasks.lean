@@ -5,10 +5,10 @@ import Vive.Surface.Frame.Statements.Tasks
 
 /-! Read worker arguments in lexical order. Each gate has its own
     interpreted signature and five continuations. Formal numbering
-    and the grouping of adjacent window cuts are shared layout rules. -/
+    and the grouping of window cuts are shared layout rules. -/
 namespace Vive.Compiler.Correspondence.Framed.Tasks
 open Surface (Site Token)
-open Surface.Frame.Tasks (Arm denialFlag splitWindows workerPrefix)
+open Surface.Frame.Tasks (Arm denialFlag workerPrefix)
 
 private def header? (row : Phrase) : Option (List Token × Bool × Phrase) := do
   let at_ := ((row.findIdx? (·.val.text == ":=")).map (· + 1)).getD 0
@@ -72,16 +72,18 @@ private def create (site : Site) (entry : List Source.Formal) (body : List Comma
 
 /-- A right-side refusal overrides any launch denial reported on the
     left. An unstarted gate sets the denial flag without issuing results. -/
-private def gate (site : Site) (left child : Arm) (peer : Bool) : Read Arm := do
+private def gate (site : Site) (left child : Arm) (peer denial : Bool) : Read Arm := do
   let slots := child.slots ++ left.slots
   let drop := fun (arm : Arm) => arm.results.map fun (f,_) => Command.effect "drop" [f.name] .next
-  let joined := left.call ++ ["|"] ++ child.call ++ ["->","ok","left","right","neither","denied"]
+  let joined := left.call denial ++ ["|"] ++ child.call denial ++ ["->","ok","left","right","neither","denied"]
   let refusal := if peer then drop child ++ [.finish false] else []
   let body := [Command.effect "parallel" joined .next,.label "right"] ++ refusal ++
     [.label "ok",.finish true,.label "left"] ++ drop left ++
-    [.label "neither",.effect "set" ["denied","0"] .next,.finish false,
-     .label "denied",.effect "set" ["denied","1"] .next,.finish false]
-  return ⟨← create site (slots.map Prod.fst ++ [denialFlag]) body,slots,true,child.windows ++ left.windows⟩
+    if denial then [.label "neither",.effect "set" ["denied","0"] .next,.finish false,
+                    .label "denied",.effect "set" ["denied","1"] .next,.finish false]
+    else [.label "neither",.label "denied",.finish false]
+  let flag := if denial then [denialFlag] else []
+  return ⟨← create site (slots.map Prod.fst ++ flag) body,slots,true,child.windows ++ left.windows⟩
 
 private def ticketType : Read String := do
   let ctx ← read
@@ -101,7 +103,7 @@ private def issue (ty : String) (key : Token) (arm : Arm) : Read Unit := do
 def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option (Read Unit)) : Read Unit := do
   let failed ← label
   let done_ ← label
-  let flag ← temporary
+  let handler? ← denial.mapM fun branch => do pure (← temporary,branch)
   scopedBody do
     let outer := (← get).scope.rescue.closing
     let mut children := []
@@ -121,14 +123,13 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
       | some (_,arm) => pure arm
       | none => do pure ⟨← create site [] [.finish true],[],false,[]⟩
     let dispatch ← children.foldlM
-      (fun left (_,origin,child) => gate origin left child (foreground.isSome || left.joined)) start
-    let dispatch ← splitWindows dispatch (← read).calls typeOf fun entry target args =>
-      create site entry [.effect "call" (target :: args) .propagate,.finish true]
-    effect site "set" [flag,"0"]
+      (fun left (_,origin,child) => gate origin left child (foreground.isSome || left.joined) denial.isSome) start
     let captures := (← get).scope.rescue.closing.takeWhile (·.id != markOf outer)
     let refused ← (Rescue.mk (some failed) captures).route
-    let args ← dispatch.actuals (← read).calls typeOf (workerReader site)
-    effect site "call" (dispatch.target :: args ++ [flag]) (.otherwise refused)
+    let args ← dispatch.actuals (← read).calls typeOf (workerReader site) fun slots cuts =>
+      issueArguments site slots cuts .scope
+    if let some (flag,_) := handler? then effect site "set" [flag,"0"]
+    effect site "call" (dispatch.target :: args ++ (handler?.map Prod.fst).toList) (.otherwise refused)
     releaseInputs captures
     modify fun s => {s with scope.rescue.closing := outer}
     let ty ← ticketType
@@ -140,7 +141,7 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
   let mut joins ← fallsThrough
   if joins then goto site done_
   mark site failed
-  if let some rejected := denial then
+  if let some (flag,rejected) := handler? then
     let worker ← label
     effect site "eq" [flag,"1"] (.otherwise worker)
     scopedBody rejected

@@ -6,23 +6,17 @@ import Vive.Surface.Frame.Expressions.Lower
 namespace Vive.Surface.Frame.Tasks
 open Expressions
 
-structure Window extends Sibling.Window where
-  name : String
-  root : String
-  edit? : Option String
-  deriving Inhabited
-
 structure Arm where
   target : String
   slots : List (Source.Formal × String)
   joined : Bool := false
-  windows : List Window := []
+  windows : List (String × Sibling.Window) := []
   deriving Inhabited
 
 def Arm.results (a : Arm) := a.slots.filter (!·.1.live)
 
-def Arm.call (a : Arm) :=
-  workerCut a.target (a.slots.map (·.1.name) ++ if a.joined then ["denied"] else [])
+def Arm.call (a : Arm) (denial : Bool) :=
+  workerCut a.target (a.slots.map (·.1.name) ++ if a.joined && denial then ["denied"] else [])
 
 private def helper (site : Site) (entry : List Source.Formal) (body : List (List String)) :
     Compile String := do
@@ -79,10 +73,8 @@ def Arm.worker (i : Nat) (target : String) (frame : List (Source.Formal × Strin
   for (f,x) in frame do
     let ty := f.type.map fun t => reanchor t (fun n => names.get.getD n n)
     let dest := {f with name := key slots.size,type := ty}
-    let w := ranges[f.name]?
-    slots := slots.push (dest,w.elim x (·.actual x))
-    if let some v := w then
-      windows := windows.push ⟨v,dest.name,x,if f.mode == .edit then ty else none⟩
+    slots := slots.push (dest,x)
+    if let some w := ranges[f.name]? then windows := windows.push (dest.name,w)
   return ⟨target,slots.toList,false,windows.toList⟩
 
 /-- Pass the shared window captures through the ordinary call binder.
@@ -103,91 +95,30 @@ def denialFlag : Source.Formal :=
 /-- A right arm starts on a child thread. The left arm starts subsequent
     children in order and runs the foreground. Only a launch denial sets
     the flag. Any worker refusal takes precedence over an inner denial. -/
-private def join (site : Site) (left right : Arm) (peer : Bool) : Compile Arm := do
+private def join (site : Site) (left right : Arm) (peer denial : Bool) : Compile Arm := do
   let slots := right.slots ++ left.slots
   let drop := fun (a : Arm) => a.results.map fun (f,_) => ["drop",f.name]
-  let gate := ["parallel"] ++ left.call ++ ["|"] ++ right.call ++
+  let gate := ["parallel"] ++ left.call denial ++ ["|"] ++ right.call denial ++
     ["->","both","left_only","right_only","refused","unstarted"]
   -- Without a foreground the innermost left worker only returns ok.
   let peerFailure := if peer then drop right ++ [["return","err"]] else []
-  let target ← helper site (slots.map Prod.fst ++ [denialFlag]) <|
+  let flag := if denial then [denialFlag] else []
+  let target ← helper site (slots.map Prod.fst ++ flag) <|
     [gate,["right_only:"]] ++ peerFailure ++ [["both:"],["return","ok"],["left_only:"]] ++ drop left ++
-    [["refused:"],["set","denied","0"],["return","err"],
-     ["unstarted:"],["set","denied","1"],["return","err"]]
+    if denial then [["refused:"],["set","denied","0"],["return","err"],
+                    ["unstarted:"],["set","denied","1"],["return","err"]]
+    else [["refused:"],["unstarted:"],["return","err"]]
   return ⟨target,slots,true,right.windows ++ left.windows⟩
 
-/-- Core can split a dynamic prefix and suffix at one shared cut. To
-    split more windows, lend a prefix up to the next cut, then split that
-    prefix in the next frame. All window checks precede the first launch. -/
-private def splitPrefix (arm : Arm) (ty : String) (front next : List Window) (c : Window) :
-    List (Source.Formal × String) × List String := Id.run do
-  let b := next.head!
-  -- With no leading window, lend the first interval inside a prefix
-  -- ending at the next cut. No worker receives the skipped bytes.
-  let a := front.headD b
-  let cut := b.name ++ "_cut"
-  let word := fun n => ({name := n,type := some "word",live := true} : Source.Formal)
-  let mut slots := #[]
-  let mut inner := #[]
-  for (f,x) in arm.slots do
-    if f.name == a.name then
-      slots := slots.push ({f with mode := .edit,type := some ty},s!"{a.root}[0,{c.start}]")
-    if front.any (·.name == f.name) then
-      inner := inner.push s!"{a.name}[0,{cut}]"
-    else if let some w := next.find? (·.name == f.name) then
-      let width := w.name ++ "_width"
-      if w.name == b.name then slots := slots.push (word cut,b.start)
-      slots := slots.push (word width,w.count)
-      inner := inner.push s!"{a.name}[{cut},{width}]"
-    else
-      slots := slots.push (f,x)
-      inner := inner.push f.name
-  return (slots.toList, (inner.push "denied").toList)
-
-/-- Readers at the same cut can have different lengths. A leading
-    prefix bounds their group when the endpoints do not form a chain. -/
-private def order? (ws : List Window) : Option (Array (List Window)) := do
-  let ws := if ws.head!.start == "0" then ws else ws.reverse
-  let cuts := (ws.splitBy fun a b => a.edit?.isNone && b.edit?.isNone && a.start == b.start).toArray
-  guard (cuts.size > 1)
-  let initial := cuts[0]!.head!.start == "0" && cuts[0]!.all (·.count == cuts[1]!.head!.start)
-  if initial && cuts.size ≤ 3 then return cuts
-  let ranges : Option (List (Expr × Expr)) := cuts.toList.mapM (fun g => Sibling.bounds? g.head!.term)
-  if let some order := ranges.bind (Sibling.sequence? false) then
-    return order.toArray.map (cuts[·]!)
-  guard initial
-  return cuts
-
-def splitWindows [Monad m] (arm : Arm) (calls : Callables) (typeOf : String → m (Option String))
-    (wrap : List Source.Formal → String → List String → m String) : m Arm := do
-  let windows := arm.windows
-  let mut roots : Std.HashSet String := {}
-  let mut result := arm
-  for w in windows do
-    let some ty := w.edit? | continue
-    if roots.contains w.root then continue
-    roots := roots.insert w.root
-    let ws := windows.filter (·.root == w.root)
-    if ws.length < 2 || ws.all (fun r => r.start.toNat?.isSome && r.count.toNat?.isSome) then continue
-    let some cuts := order? ws | continue
-    let initial := cuts[0]!.head!.start == "0"
-    let front := cuts[0]!
-    if initial && front.any (·.count != cuts[1]!.head!.start) then continue
-    if initial && cuts.size == 2 then continue
-    let ty ← if let some format@(.packedBytes ..) := calls.storageType? ty then do
-        let parent := (← typeOf w.root).bind calls.storageType?
-        pure (calls.spelling (Sibling.carrier parent format))
-      else pure ty
-    for i in [initial.toNat:cuts.size-1] do
-      let (slots,inner) := splitPrefix result ty (if i == 0 then [] else front) cuts[i]! cuts[i+1]!.head!
-      let target ← wrap (slots.map Prod.fst ++ [denialFlag]) result.target inner
-      result := ⟨target,slots,true,[]⟩
-  return result
-
-/-- A scope lends repeated references and slices inside the arm. -/
+/-- Complete the worker loans before entering the dispatcher. -/
 def Arm.actuals [Monad m] (arm : Arm) (calls : Callables)
-    (typeOf : String → m (Option String)) (lend : String → String → Option String → m String) : m (List String) := do
-  return (← calls.workerReaders arm.slots (arm.slots.map Prod.snd).toArray none typeOf lend).toList
+    (typeOf : String → m (Option String)) (lend : String → String → Option String → m String)
+    (prepare : List (Source.Formal × String) → (Nat → Source.Formal → Option Sibling.Window) → m (Array String)) :
+    m (List String) := do
+  let places ← if arm.windows.isEmpty then pure (arm.slots.map Prod.snd).toArray else do
+    let windows := Std.HashMap.ofList arm.windows
+    prepare arm.slots fun _ f => windows[f.name]?
+  return (← calls.workerReaders arm.slots places none typeOf lend).toList
 
 private def ticketType (site : Site) : Compile String := do
   let st ← get
@@ -214,6 +145,17 @@ def await (t : Token) : Compile Unit := do
   expect ";"
   for slot in ← consumeObservation obs t do emit t.toSite ["drop",slot]
 
+/-- Only a scope with an else branch needs a flag in each dispatcher. -/
+private def handlesDenial (c : Cursor) : Bool := Id.run do
+  let mut depth := 1
+  for h : i in [c.pos+1:c.tokens.size] do
+    let text := c.tokens[i].text
+    if text == "<indent>" then depth := depth + 1
+    if text == "<dedent>" then
+      depth := depth - 1
+      if depth == 0 then return c.tokens[i+1]?.any (·.text == "else")
+  return false
+
 def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
   discard take
   let c := (← get).cursor
@@ -227,7 +169,7 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
   let site := head.toSite
   let failed ← freshLabel
   let done_ ← freshLabel
-  let denied ← freshWord
+  let flag? ← if handlesDenial c then some <$> freshWord else pure none
   scopedBody do
     let mut jobs := #[]
     repeat
@@ -244,13 +186,12 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
       | none => do pure ⟨← helper site [] [["return","ok"]],[],false,[]⟩
     let mut left := initial
     for (child,right) in children.reverse do
-      left ← join child.call.target.toSite left right (front.isSome || left.joined)
-    left ← splitWindows left (← get).calls placeType fun entry target args =>
-      helper site entry [["call",target] ++ args ++ ["?"],["return","ok"]]
-    emit site ["set",denied,"0"]
+      left ← join child.call.target.toSite left right (front.isSome || left.joined) flag?.isSome
     let refused ← recoveryTarget ⟨failed,keep⟩
-    let args ← left.actuals (← get).calls placeType (workerReader site)
-    emitCall site left.target (args ++ [denied]) (.otherwise refused)
+    let args ← left.actuals (← get).calls placeType (workerReader site) fun slots cuts =>
+      lendArguments head slots cuts .scope
+    if let some denied := flag? then emit site ["set",denied,"0"]
+    emitCall site left.target (args ++ flag?.toList) (.otherwise refused)
     if keep != (← get).mark then
       closeTo keep
       modify fun s => {s with closing := enclosing}
@@ -264,7 +205,8 @@ def scope (head : Token) (statement block : Compile Unit) : Compile Unit := do
   let mut joins ← fallsThrough
   if joins then jump site done_
   mark site failed
-  if ← accept "else" then
+  if let some denied := flag? then
+    expect "else"
     let refused ← freshLabel
     emit site ["eq",denied,"1","else",refused]
     block

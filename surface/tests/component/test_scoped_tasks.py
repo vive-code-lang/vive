@@ -154,6 +154,8 @@ pub fn run():word !{spawn}
                              ((0, 1, 4), '70000008 0 99 99')], '-DPARTITION')
         bounded = 'pub domain Cut = 0..=63\n' + source.replace('low high:word', 'low high:Cut')
         self.native(bounded, [((0, 1, 3), 'LLLJJJ 71223338 1 0 123')], '-DPARTITION')
+        trailing = source.replace('[low..high]', '[low..]').replace('[high..]', '[..0]')
+        self.native(trailing, [((0, 1, 3), 'LLLJJJ 71222228 1 0 150')], '-DPARTITION')
         self.reject(source.replace('edit data[..low]', 'data[..low]'), "Prefix the window with 'edit'")
         overlap = source.replace('[low..high]', '[low..]')
         self.native(overlap, [((0, 1, 3), '70000008 0 99 99')], '-DPARTITION')
@@ -168,6 +170,16 @@ pub fn run():word !{spawn}
         spill = source.replace('fourth := spawn count(data[low..high])',
                                'fourth := spawn count(data[low..])')
         self.native(spill, [((0, 1, 2), '70000008 0 99 99')], '-DPARTITION')
+
+    def test_writer_launches_between_readers_at_the_same_cut(self):
+        source = (CASES / 'readers.vive').read_text().replace(
+            'fourth := spawn count(data[low..high])?\n    rest := foreground paint(edit data[high..])?',
+            'writer := spawn paint(edit data[high..])?\n    fourth := spawn count(data[low,1])?\n    rest := await writer')
+        self.native(source, [
+            ((0, 0, 2), 'LLLLLJJJJJ 70000038 1 0 211'),
+            ((5, 1, 2), 'LLLLXJJJJ 70000038 1 1 0'),
+            ((0, 2, 2), '70000008 0 99 99'),
+        ], '-DPARTITION')
 
     def test_partial_partition_starts_at_the_written_end(self):
         self.native((CASES / 'partial.vive').read_text(), [

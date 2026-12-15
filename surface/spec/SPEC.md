@@ -7344,8 +7344,11 @@ write, repeating the same path with a named or literal index uses that
 selection even if an intervening argument changes `i`. With only readers,
 each index is evaluated at its own argument. Each window keeps its offset and length from argument
 evaluation. When splitting at successive cuts, the grants start with the
-last range in address order. Each next range must fit the remaining
-prefix. All checks precede entry into the callee or either worker.
+last range in address order. Readers that start at the same cut
+can occupy different argument positions and have different lengths.
+For example, `count(data[a..b], edit data[b..], data[a,n])?` requires
+`n ≤ b - a`. Each range must fit its remaining prefix before the
+callee or any worker starts.
 
 A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its
@@ -8037,7 +8040,7 @@ An indexed array field can supply the same partition. For `rows[i].data` of type
 
 All cuts are checked before dispatch. Adjacent windows can share a cut of a named integer type. Editing the cut forces the next window to read its new value. Empty windows are valid.
 
-Shared readers can overlap. Several workers can read the same prefix. After a cut, adjacent readers with the same start can have different lengths up to the next cut or the end of the view. The [packed reader example](../tests/concurrency/scopes/readers.vive) launches two pairs of readers and edits the remaining cells in the foreground.
+Shared readers can overlap. Several workers can read the same prefix. Readers starting at the same cut can have different lengths up to the next cut or the end of the view. Other workers can launch between these readers. The [packed reader example](../tests/concurrency/scopes/readers.vive) launches two pairs of readers and edits the remaining cells in the foreground.
 
 For a six-byte view with cuts 1 and 3, the [three workers](../tests/concurrency/scopes/partition.vive) paint one, two and three bytes. Denying the third launch still leaves the first three bytes painted. Reversing the launch order changes which bytes have been written. A reversed interval refuses before any worker starts. [Launch and partial-write tests](../tests/component/test_scoped_tasks.py)
 
