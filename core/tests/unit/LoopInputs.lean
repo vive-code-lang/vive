@@ -58,6 +58,22 @@ private def observed (left right : UInt64) (replace recur : Option UInt64 := non
   let some facts := Optimizer.WordPropagation.analyze p {} seed | return false
   return facts.valueAt 1 (.reg 0) == .lit 7
 
+-- Tentative constants at each loop exit must settle before they exhaust
+-- propagation in later loops. The independent tag survives every backedge.
+#guard Id.run do
+  let names := ["i","n","sum","tag"]
+  let mut code : Array Instr := #[.step (.set 2 (.lit 17)) 1 1]
+  for _ in [:96] do
+    let h := code.size
+    code := code ++ #[.step (.cmp .eq (.reg 0) (.reg 1)) (h+4) (h+1),
+      .step (.bin .add 2 (.reg 2) (.reg 0)) (h+2) (h+2),
+      .step (.bin .add 0 (.reg 0) (.lit 1)) (h+3) (h+3), .jump h]
+  let p := CheckedProc.ofCode {(default : Proc) with args := names.map (word ·), yes := names}
+    (code.push (.ret true))
+  let seed := ({} : SSA.Environment).insert (.input 3) 42
+  let some facts := Optimizer.WordPropagation.analyze p {} seed | return false
+  return facts.valueAt code.size (.reg 3) == .lit 42
+
 -- Call sites disagree on the input. A local assignment can still make
 -- the value constant in a loop that calls the worker.
 #guard observed 7 8 (recur := some 1) (localOnly := true) == none

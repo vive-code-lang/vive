@@ -168,6 +168,14 @@ private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : 
     let (x,y,same) := operands c pc s a b
     if let some ok := WordFacts.foldCmp f x (if same then x else y) then
       return [if ok then edge yes .success else edge no .refusal]
+    -- Prefer the arm starting nearest before a backward edge into this
+    -- equality join. The worklist visits the last successor first.
+    if f == .eq then
+      if let param :: _ := c.graph.parametersAt pc then
+        let refusalFirst := param.edges.any fun
+          | .from back _ => pc < back && no ≤ back && (back < yes || yes < no)
+          | .entry => false
+        if refusalFirst then return [edge yes .success, edge no .refusal]
   let mut edges := [edge yes .success]
   let canRefuse := match rewritten with | .step o .. => o.canTakeFailure | _ => false
   if canRefuse then edges := edge no .refusal :: edges
