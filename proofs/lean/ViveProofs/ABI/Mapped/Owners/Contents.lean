@@ -24,6 +24,8 @@ theorem moved (rep : Rep schema space mem ty cell value) (preserve : other.regio
     Rep schema space other ty cell value := by
   induction rep with
   | lowWord x => exact .lowWord x
+  | fixed fit => exact .fixed fit
+  | octet b => exact .octet b
   | word => exact .word
   | flag => exact .flag
   | excluded ne => exact .excluded ne

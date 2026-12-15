@@ -30,7 +30,7 @@ abbrev run (svc : Service σ) (xs : List UInt64) (dst : Destinations) (caller : 
 theorem found : Body.find (Body.parseUnit c.product.unit.definitions (Body.products c.product.unit.declarations))
     (adapter c).target = some c.worker.image.root.worker := (Inventory.contains c.worker.image.selected).2
 
-theorem inputs (xs : List UInt64) : Providers.Inputs c.worker (args n k xs) := Inputs.framed c.original _
+theorem inputs (xs : List UInt64) : Providers.Inputs c.worker (args n k xs) := Inputs.framed c.original c.public_.shape.inputs _
 
 theorem initial (len : xs.length = n) : Providers.Initial c.worker.image space m (Vive.C.Mapped.Words.supplied xs) (args n k xs) :=
   ABI.Mapped.Words.frame (s := Schema.framed n k) c.form.2.1 c.form.2.2 len
@@ -45,7 +45,7 @@ theorem preflight (size : xs.length = n) :
     rw [c.public_.shape.inputs,← size]
     simp [List.map_map,Function.comp_def,Body.Public.Input.ty,List.map_const']
   have check := Inputs.checked typed c.declared.2
-  simp only [Body.Public.values,List.map_map,Function.comp_def,Body.Public.Input.bits] at check
+  simp only [Body.Public.values,List.map_map,Function.comp_def,Body.Public.Input.value] at check
   rw [c.public_.shape.checks]
   exact check
 

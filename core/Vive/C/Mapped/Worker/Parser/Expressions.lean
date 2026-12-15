@@ -55,7 +55,7 @@ private def direct (ty : CType) (path : Path) : Option Projection :=
   | .text => some (.descriptor true path)
   | .sequence => some (.descriptor false path)
   | .word => some (.word path)
-  | .lowWord | .vector | .owner | .product .. => none
+  | .lowWord | .fixed _ | .vector | .owner | .product .. => none
 
 def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
   if ty == .lowWord then return .truncate e
@@ -85,7 +85,7 @@ def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
     let .reg a ← operand vars x | none
     let .reg b ← operand vars y | none
     return .different a b
-  | term => return if ty == .flag then .predicate term else .numeric term
+  | term => return .assigned ty term
 
 private def scalarExpression (vars : Vars) (ty : CType) : Read Expr := do
   liftM (ordinary vars ty (← Scalar.Parser.expression {}))

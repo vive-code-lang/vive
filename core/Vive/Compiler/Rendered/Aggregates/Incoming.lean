@@ -36,10 +36,8 @@ def admission (p : Checked) (d : Proc) (a : Adapter) (depth : Nat) : Option (Lis
     return (Native.ObjectC.restrictions domain).map fun test => ⟨[],.field path test⟩
 
 def carrier (a : Formal) : C.Mapped.Body.CType → Bool
-  | .word => a.type_ == "uint64_t" && a.value.isNone
-  | .flag => a.type_ == "bool" && a.value.isNone
   | .product alias _ => a.value == some alias
-  | _ => false
+  | ty => a.value.isNone && (C.Scalar.CType.parse? a.type_).bind C.Mapped.Body.CType.scalar == some ty
 
 def calls (a : Adapter) (w : C.Mapped.Body.Function) :=
   a.target == w.name && w.params.map C.Mapped.Body.Variable.pointer == a.pointers ++ [true] &&

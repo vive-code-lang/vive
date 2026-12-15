@@ -41,6 +41,9 @@ inductive Rep (s : Schema) (m : Space) (h : Memory) : Logical → Option Datum �
       (layout : s.members? ty = some ts) (left : ds.length = ts.length) (right : vs.length = ts.length)
       (members : ∀ (i : Nat) t, ts[i]? = some t → Rep s m h t ds[i]? vs[i]?) :
       Rep s m h (.product ty) (some (.product ds)) (some (.record vs))
+  | fixed {r : IntRep} (fit : r.lower ≤ v ∧ v ≤ r.upper) :
+      Rep s m h (.fixed r) (some (.word (intWord v))) (some (.word (intWord v)))
+  | octet (b : UInt8) : Rep s m h .octet (some (.word b.toUInt64)) (some (.octet b))
   | word : Rep s m h .word (some (.word n)) (some (.word n))
   | flag : Rep s m h .flag (some (.flag b)) (some (.word (truth b)))
   | text {v : Span} {b : ByteView} (valid : v.valid 1) (size : v.count.toNat = b.length)

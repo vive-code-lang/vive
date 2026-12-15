@@ -2599,6 +2599,17 @@ checks the declared input bounds and both destinations. On success the
 wrapper writes the flag and value in order. A refusal leaves both
 objects unchanged.
 
+Try `./vive coverage surface/spec/examples/value-record.vive between`
+for unsigned byte comparisons, or
+`./vive coverage surface/tests/numeric/signed/outcomes/source.vive record_boundary`
+for a signed field inside a returned variant. The reader checks the
+width and signedness of C slots, members and integer casts. The
+[integer proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Integers.lean)
+relates each operand to its mathematical value. A signed value uses
+its two's complement bits in a Core word. A `u8` occupies a Core
+octet. The worker and public reports still require the complete
+group and adapter to qualify.
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does

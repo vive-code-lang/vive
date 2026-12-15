@@ -52,6 +52,7 @@ def tagged (vs : Vars) (f : Scalar.Fragment) : Option Block := do
 
 private def stored : CType → Option String
   | .word => some "uint64_t"
+  | .fixed r => some r.ctype
   | .flag => some "bool"
   | .product alias _ => some alias
   | _ => none

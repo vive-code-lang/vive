@@ -23,6 +23,8 @@ def storage (s : Schema) : Logical → Option CType
   | .fullOwner | .owner _ => some .owner
   | .excluded _ | .product _ => none
   | .lowWord => some .lowWord
+  | .octet => some (.fixed IntDomain.octet.rep)
+  | .fixed r => some (.fixed r)
   | .word => some .word
   | .flag => some .flag
   | .host .text => some .text

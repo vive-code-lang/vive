@@ -9,9 +9,14 @@ namespace Vive.C.Mapped.Body.Public
 open Scalar.Header (consume)
 
 inductive Stage where
-  | word | flag
+  | word | flag | fixed (rep : Core.IntRep)
   | snapshot (alias : String)
   deriving Repr,DecidableEq
+
+def Stage.scalar : Scalar.CType → Option Stage
+  | .boolean => some .flag
+  | .fixed r => some (if r == Core.IntDomain.word.rep then .word else .fixed r)
+  | _ => none
 
 structure Adapter where
   name : String
@@ -58,19 +63,19 @@ def snapshot (text : String) : Option Adapter := do
 def parse (text : String) : Option Adapter := do
   if let some (name,params,ts) := Scalar.Parser.adapterStart text then
     let a ← Scalar.Parser.adapterBody name params ts
-    guard (a.result == .u64 || a.result == .boolean)
-    return ⟨name,a.target,a.inputs,a.checks,if a.result == .boolean then .flag else .word⟩
+    return ⟨name,a.target,a.inputs,a.checks,← Stage.scalar a.result⟩
   snapshot text
 
 def Stage.accepts : Stage → CType → Bool
   | .word,.word | .flag,.flag => true
+  | .fixed r,.fixed k => r == k
   | .snapshot name,.product alias _ => name == alias
   | _,_ => false
 
 def Adapter.calls (a : Adapter) (w : Function) : Bool :=
   let n := a.inputs.length
   a.target == w.name && w.params.map Variable.pointer == a.inputs.map Scalar.Variable.pointer ++ [true] &&
-  (w.params.take n).map Variable.ty == a.inputs.map (fun x => if x.ty == .boolean then .flag else .word) && w.params[n]?.any (fun v => a.stage.accepts v.ty)
+  some ((w.params.take n).map Variable.ty) == a.inputs.mapM (CType.scalar ∘ Scalar.Variable.ty) && w.params[n]?.any (fun v => a.stage.accepts v.ty)
 
 /-- On success the adapter commits one caller object. A snapshot
 contains both the payload and its initialized ready byte. -/
@@ -106,20 +111,24 @@ def Stage.invoke (stage : Stage) (n : Nat) (u : TranslationUnit) (svc : Scalar.F
 inductive Input where
   | word (n : UInt64)
   | flag (b : Bool)
+  | fixed (rep : Core.IntRep) (bits : UInt64)
 
 def Input.ty : Input → Scalar.CType
   | .word _ => .u64
   | .flag _ => .boolean
+  | .fixed r _ => .fixed r
 
-def Input.bits : Input → UInt64
-  | .word n => n
+def Input.value : Input → Int
+  | .word n => n.toNat
   | .flag b => if b then 1 else 0
+  | .fixed r bits => r.decode bits
 
 def Input.cell : Input → Datum
   | .word n => .word n
   | .flag b => .flag b
+  | .fixed r bits => .word (Core.intWord (r.decode bits))
 
-def values (xs : List Input) := xs.map (fun x => (x.bits.toNat : Int))
+def values (xs : List Input) := xs.map Input.value
 def supplied (xs : List Input) : Cells := fun i => xs[i]?.map Input.cell
 
 def invoke (u : Export) (svc : Scalar.Foreign.Service σ) (xs : List Input) (old : Option Cell) (st : σ) (fuel : Nat) :

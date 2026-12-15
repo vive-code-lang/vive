@@ -12,6 +12,8 @@ open Vive.HostView.C (Binding)
 
 inductive Logical where
   | lowWord
+  | fixed (rep : IntRep)
+  | octet
   | excluded (tag : Nat)
   | product (ty : Ty)
   | word
@@ -26,11 +28,15 @@ def Logical.forgettable : Logical → Bool
   | .excluded _ | .vector | .fullOwner | .owner _ => false
   | _ => true
 
+def Logical.integer (d : IntDomain) : Logical :=
+  if d == .octet then .octet else if d.rep == IntDomain.word.rep then .word else .fixed d.rep
+
 def logical : Ty → Option Logical
   | .buf .word => some .vector
   | .owner => some .fullOwner
   | ty@(.named ..) => some (.product ty)
-  | .integer t => if t.storage.rep = IntDomain.word.rep then some .word else none
+  | .integer t => some (.integer t.storage)
+  | .octet => some .octet
   | .word => some .word
   | .boolean => some .flag
   | .host k => some (.host k)
@@ -58,6 +64,8 @@ def Schema.fits (s : Schema) (aliases : List (String × RecordShape String)) : N
     layout.widths.map (List.filter (· != 0)) == c.widths && layout.members.length == c.members.length &&
       (layout.members.zip c.members).all fun (t,name) => match t with
         | .word => name == "uint64_t"
+        | .octet => name == "uint8_t"
+        | .fixed r => name == r.ctype
         | .flag => name == "bool"
         | .product child => (aliases.lookup name).any (s.fits aliases n child)
         | _ => false

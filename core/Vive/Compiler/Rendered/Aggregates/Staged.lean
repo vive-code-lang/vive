@@ -9,15 +9,24 @@ namespace Vive.Compiler.Rendered.Aggregates.Staged
 open Core Native.MappedC Native.MappedC.Bodies
 open C.Mapped.Body.Public (Adapter)
 
-def carrier (v : C.Scalar.Variable) := if v.ty == .boolean then Logical.flag else .word
+def scalar : C.Scalar.CType → Logical
+  | .boolean => .flag
+  | .fixed r => .integer (.full r)
+  | _ => .word
+
+def carrier (v : C.Scalar.Variable) := scalar v.ty
+
+def accepts (ty : Ty) : C.Scalar.CType → Bool
+  | .boolean => ty == .boolean
+  | .fixed r => ty.intDomain?.any (fun d => d.rep == r && (d == .octet) == (IntDomain.full r == .octet))
+  | _ => false
 
 def bounds (d : Proc) := d.args.zipIdx.filterMap fun (slot,i) =>
   if slot.live then slot.ty.intDomain?.map (·,i) else none
 
 def InputFrame (d : Proc) (vs : List C.Scalar.Variable) (n k : Nat) :=
   d.args.length = n+k ∧ ∀ x ∈ d.args.zipIdx, x.1.live = decide (x.2 < n) ∧ x.1.hostEdit = false ∧
-    (x.1.live → logical x.1.ty = some .word ∨
-       (x.1.ty = .boolean ∧ vs[x.2]?.map C.Scalar.Variable.ty = some .boolean))
+    (x.1.live → vs[x.2]?.any (fun p => accepts x.1.ty p.ty))
 
 instance : Decidable (InputFrame d vs n k) := by unfold InputFrame; infer_instance
 
@@ -25,7 +34,7 @@ abbrev Domains := List (IntDomain × Nat)
 
 def Declared (vs : List C.Scalar.Variable) (rows : Domains) :=
   ∀ row ∈ rows, vs[row.2]?.map C.Scalar.Variable.ty = some (.fixed row.1.rep) ∧
-    row.1.rep = IntDomain.word.rep ∧ Native.ScalarC.Workers.ValidDomain row.1
+    Native.ScalarC.Workers.ValidDomain row.1
 
 instance : Decidable (Declared vs rows) := by unfold Declared; infer_instance
 

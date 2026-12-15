@@ -16,25 +16,25 @@ variable (c : Call src low root u)
 
 def Typed (xs : List Input) := xs.map Input.ty = c.adapter.inputs.map Scalar.Variable.ty
 def valid (xs : List Input) := (bounds c.worker.original.decl).all fun (d,i) => (values xs)[i]?.any d.contains
-abbrev args (xs : List Input) := Public.args c.adapter.inputs.length 1 (xs.map Input.bits)
-theorem inputs (xs : List Input) : Providers.Inputs c.worker (args c xs) := Inputs.framed c.inputs _
+abbrev args (xs : List Input) := Inputs.args c.adapter.inputs.length xs
 
 section
 variable (typed : Typed c xs)
 include typed
 
+theorem inputs : Providers.Inputs c.worker (args c xs) := Inputs.arguments typed c.inputs
+
 theorem initial : Providers.Initial c.worker.image Public.space m (supplied xs) (args c xs) := by
-  refine ABI.Mapped.Words.supplied_frame c.form.2.1 ?_
+  have size : (args c xs).size = c.adapter.inputs.length+1 := by simp [args,Inputs.args]
+  refine ⟨size.trans c.form.2.1.symm,?_⟩
   intro i t member
   obtain ⟨p,hit,rfl⟩ := Option.map_eq_some'.mp (c.form.2.2.1 (i,t) member)
   obtain ⟨x,got,ty⟩ := Inputs.input_at typed hit
-  have ⟨inside,at_⟩ := List.getElem?_eq_some_iff.mp got
-  refine ⟨(List.getElem?_eq_some_iff.mp hit).1,?_⟩
-  simp only [supplied,got,Option.map_some,Vive.Compiler.ValueABI.words,
-    getElem!_pos (xs.map Input.bits) i (by simpa using inside),List.getElem_map,at_,carrier,←ty]
-  cases x with
-  | word => exact .word
-  | flag => exact .flag
+  have lt := (List.getElem?_eq_some_iff.mp hit).1
+  rw [entrySlots_arg (by omega : i < (args c xs).size)]
+  simp only [supplied,got,Option.map_some,carrier,←ty]
+  simpa [args,Inputs.args,lt,show i < c.adapter.inputs.length+1 by omega,got] using
+    (Inputs.represents (schema := (unitInventory c.worker.target u.unit).schema) (space := Public.space) (mem := m) x)
 
 private theorem checked :
     Scalar.admitted (Scalar.lookupInputs c.adapter.inputs (values xs)) c.adapter.checks = some (valid c xs) := by
@@ -67,19 +67,19 @@ theorem source_to_c
     (src_ : Renderer.Hosted.Original src root policy (responses svc) (args c xs) m st obs endMem last) :
     endMem = m ∧ ∃ k b cell, invoke u svc xs old st k = (.returned b cell,last) ∧ Receipt c m old (.returned b cell) obs := by
   simp only [accepted c typed admit]
-  exact Publication.forward c.worker c.form.2.1 c.form.2.2.2 (inputs c xs) (initial c typed) sup src_
+  exact Publication.forward c.worker c.form.2.1 c.form.2.2.2 (inputs c typed) (initial c typed) sup src_
 
 theorem c_to_source (hit : invoke u svc xs old st k = (.returned b cell,last)) :
     ∃ obs, Renderer.Hosted.Original src root policy (responses svc) (args c xs) m st obs m last ∧
       Receipt c m old (.returned b cell) obs := by
   rw [accepted c typed admit] at hit
-  exact Publication.backward c.worker c.form.2.1 c.form.2.2.2 (inputs c xs) (initial c typed) sup hit
+  exact Publication.backward c.worker c.form.2.1 c.form.2.2.2 (inputs c typed) (initial c typed) sup hit
 
 omit admit in
 theorem defined : (invoke u svc xs old st k).1 ≠ .undefined := by
   cases ok : valid c xs
   · rw [rejected c typed ok]; intro h; cases h
   rw [accepted c typed ok]
-  exact Publication.defined c.worker c.form.2.1 c.form.2.2.2 (inputs c xs) (initial (m := {}) c typed) sup
+  exact Publication.defined c.worker c.form.2.1 c.form.2.2.2 (inputs c typed) (initial (m := {}) c typed) sup
 
 end ViveProofs.ABI.Aggregates.Staged

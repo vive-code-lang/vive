@@ -25,7 +25,9 @@ def typeName (types : Products) : Tokens → Option (CType × Tokens)
   | .name "const" :: rest => do
     let (ty,.symbol "*" :: rest) ← recordType rest | none
     return (.object ty,rest)
-  | .name alias :: ts => do return (.product alias (← types.entries.lookup alias),ts)
+  | .name alias :: ts => do
+    if let some (.fixed r) := Scalar.CType.parse? alias then return (.integer r,ts)
+    return (.product alias (← types.entries.lookup alias),ts)
   | _ => none
 
 def declaration (param : Bool) (ts : Tokens) (types : Products := {}) : Option (Variable × Tokens) := do

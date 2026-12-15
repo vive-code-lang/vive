@@ -18,17 +18,37 @@ def home (vs : Vars) (i : Nat) := (destination vs i).map Vive.C.Scalar.Variable.
 
 def homes (vs : Vars) : ScalarC.Homes := ⟨home vs,fun _ => false⟩
 
-def plain (vs : Vars) (op : IntOp) (x y : Arg) : Option Vive.C.Scalar.Expr := do
-  ScalarC.Plain.expression? op (← (homes vs).arg x) (← (homes vs).arg y)
+def integerHome (vs : Vars) (i : Nat) : Option Vive.C.Scalar.Place := do
+  let v ← vs.slot? i
+  guard (vs.id? v.place = some i)
+  return v.place
 
-abbrev IntegerWords (r : Row) (op : IntOp) (x y : Arg) :=
-  op.src = IntDomain.word.rep ∧ op.dst.rep = IntDomain.word.rep ∧
-    ScalarC.Workers.ValidDomain op.dst ∧ hasWord r x ∧ hasWord r y
+def integerHomes (vs : Vars) : ScalarC.Homes := ⟨integerHome vs,fun _ => false⟩
+
+def plain (vs : Vars) (op : IntOp) (x y : Arg) : Option Vive.C.Scalar.Expr := do
+  ScalarC.Plain.expression? op (← (integerHomes vs).arg x) (← (integerHomes vs).arg y)
+
+def hasInteger (vs : Vars) (r : Row) (k : IntRep) : Arg → Prop
+  | .lit w => intWord (k.decode w) = w
+  | .reg i => vs.type? i = some (.integer k) ∧
+      ((k = IntDomain.word.rep ∧ (i,.word) ∈ r) ∨
+       (k = IntDomain.octet.rep ∧ (i,.octet) ∈ r) ∨ (i,.fixed k) ∈ r)
+
+instance : Decidable (hasInteger vs r k x) := by cases x <;> unfold hasInteger <;> infer_instance
+
+abbrev IntegerInputs (vs : Vars) (r : Row) (op : IntOp) (x y : Arg) :=
+  ScalarC.Workers.ValidDomain op.dst ∧ hasInteger vs r op.src x ∧ hasInteger vs r op.rightRep y
+
+abbrev PlainInputs (vs : Vars) (r : Row) (op : IntOp) (x y : Arg) :=
+  IntegerInputs vs r op x y ∧ ScalarC.Plain.Compatible op ∧ (op.fn.compares → op.dst ≠ .octet)
+
+abbrev CheckedInputs (vs : Vars) (r : Row) (d : Nat) (op : IntOp) (x y : Arg) :=
+  IntegerInputs vs r op x y ∧ (op.fn ≠ .cast → op.src = op.dst.rep) ∧ vs.type? d = some (.integer op.dst.rep)
 
 inductive Computes (w : Context) (pc : Nat) (s : Schema) (r : Row) : Op → Nat → Logical → Expr → Prop where
-  | integer (inputs : IntegerWords r op x y) (term : plain w.worker.vars op x y = some e) :
-      Computes w pc s r (.scalar d (.integer op x y)) d (if op.fn.compares then .flag else .word)
-        (if op.fn.compares then .predicate e else .numeric e)
+  | integer (inputs : PlainInputs w.worker.vars r op x y) (term : plain w.worker.vars op x y = some e) :
+      Computes w pc s r (.scalar d (.integer op x y)) d (if op.fn.compares then .flag else .integer op.dst)
+        (.assigned (if op.fn.compares then .flag else .integer op.dst.rep) e)
   | set (arg : hasWord r x) : Computes w pc s r (.set d x) d .word (.value x)
   | copy (arg : (i,t) ∈ r) : Computes w pc s r (.scalar d (.copy i)) d t (.value (.reg i))
   | tag (arg : (i,.product ty) ∈ r) (variant : s.members? ty = none) :
@@ -66,7 +86,7 @@ private def mask? (w : Context) (pc : Nat) (s : Schema) (r : Row) : (op : Op) �
 
 def assignment? (w : Context) (pc : Nat) (actual : Vive.C.Mapped.Body.Block) (s : Schema) (r : Row) : (op : Op) → Option (Assignment w pc s r op)
   | .scalar d (.integer op x y) =>
-    if h : IntegerWords r op x y then
+    if h : PlainInputs w.worker.vars r op x y then
       match term : plain w.worker.vars op x y with
       | some _ => some ⟨d,_,_,.integer h term⟩
       | none => none

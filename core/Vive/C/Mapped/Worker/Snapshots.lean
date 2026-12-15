@@ -97,8 +97,9 @@ private def outgoing (dst : Formal) : Read (Stage × String) := do
     guard (ty == dst.type_)
     skip (slot ++ ".ready = 1;")
     return (.snapshot alias,slot)
-  guard (dst.type_ == "uint64_t" && (ty == "uint64_t" || ty == "bool"))
-  return (if ty == "bool" then Stage.flag else Stage.word,slot)
+  let stage ← liftM ((Scalar.CType.parse? ty).bind Stage.scalar)
+  guard (dst.type_ == if stage == .flag then "uint64_t" else ty)
+  return (stage,slot)
 
 structure Adapter where
   name : String

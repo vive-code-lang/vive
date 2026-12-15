@@ -33,7 +33,7 @@ def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
   | .truncate _ => ty == .lowWord
   | .mask32 i _ => ty == .word && vs.type? i == some .lowWord
   | .predicate _ => ty == .flag
-  | .numeric _ => ty == .word
+  | .numeric _ => (ty matches .word | .fixed _)
   | .field src p => vs.object src && p.matchesType ty
   | .item src e i => vs.type? src == some .sequence && vs.word i && ty == e.resultType
   | .length src => ty == .word && (vs.type? src matches some .text | some .sequence | some .owner | some .vector)

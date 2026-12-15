@@ -193,11 +193,17 @@ run_cmd
 
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd
+  let byte := Vive.C.Mapped.Body.Public.Input.fixed Vive.Core.IntDomain.octet.rep
+  let signed := fun (v : Int) => Vive.C.Mapped.Body.Public.Input.fixed ⟨true,.u64⟩ (Vive.Core.intWord v)
   let cases_ : List (String × String × List (List Vive.C.Mapped.Body.Public.Input × Option Datum)) := [
     ("structured/holdouts","late_trap",[([.word 2],some (.tagged 1 0 [.word 1,.word 3])),([.word 63],none)]),
     ("records/patterns/named-match","run",[([.word 3,.flag true],some (.word 81)),([.word 3,.flag false],some (.word 140))]),
     ("results/returned","bool_input",[([.flag true],some (.tagged 0 0 [.flag false]))]),
     ("../spec/examples/outcome-match-value","produce",[([.word 0,.word 0],some (.tagged 1 0 [.product [.word 2,.word 9]]))]),
+    ("../spec/examples/value-record","between",[
+      ([byte 255,byte 128,byte 255],some (.flag true)),([byte 0,byte 128,byte 255],some (.flag false))]),
+    ("numeric/signed/outcomes/source","record_boundary",[
+      ([signed (-9),.flag true],some (.tagged 0 0 [.product [.word (Vive.Core.intWord (-9)),.flag true]]))]),
     ("inference/contexts/scalar","compare",[([.word 3],some (.flag true))]),
     ("structured/outcomes","scalar",[([.flag true],some (.word 1)),([.flag false],some (.word 0))]),
     ("propagation/program","typed",[([],some (.tagged 1 1 [.word 0]))]),
@@ -215,7 +221,7 @@ run_cmd
     let request : Vive.Compiler.Rendered.Request := {symbol := "vive_entry"}
     let public_ ← IO.ofExcept (request.emit source.program name)
     let c ← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.Staged.read graph l.graph name public_)
-    let old := some (c.adapter.stage.cell (if (c.adapter.stage matches .word | .flag) then .word 999 else .tagged 0 0 [.word 999]))
+    let old := some (c.adapter.stage.cell (if (c.adapter.stage matches .snapshot _) then .tagged 0 0 [.word 999] else .word 999))
     let run := fun args => (Vive.C.Mapped.Body.Public.invoke public_ service args old () 100).1
     for (args,expected) in samples do
       let (.returned ok slots,_) := Vive.C.Mapped.Body.Providers.invoke unit_ space service symbol
@@ -223,10 +229,12 @@ run_cmd
       unless ok == expected.isSome && slots args.length == expected do throwError "incorrect arm or overflow outcome"
       let cell : Option Vive.C.Mapped.Body.Public.Cell := match expected with
         | none => old
-        | some (.flag true) => some ⟨.word 1,none⟩
+        | some (.flag b) => some ⟨.word (if b then 1 else 0),none⟩
         | some (.word n) => some ⟨.word n,none⟩
         | some value => some ⟨value,some 1⟩
       unless run args == .returned ok cell do throwError "incorrect public result for {name}"
+    if name == "record_boundary" then
+      unless run [signed (-10),.flag true] == .returned false old do throwError "invalid signed input overwrote the snapshot"
     if name == "route" then
       unless run [.word 11] == .returned false old do throwError "invalid input overwrote the snapshot"
       for (part,replace_) in [(".ready = 1;",".ready = 0;"),("UINT64_C(10)","UINT64_C(11)"),
@@ -236,6 +244,8 @@ run_cmd
         if (Vive.Compiler.Rendered.Aggregates.Staged.read graph l.graph name {public_ with unit := u}).isOk then
           throwError "accepted changed {part}"
     let edits := match name with
+      | "between" => [("(uint8_t)","(int8_t)")]
+      | "record_boundary" => [("int64_t f0;","uint64_t f0;")]
       | "late_trap" => [(".tag = 1",".tag = 0"),(".f1 =", ".f0 ="),("__builtin_add_overflow","__builtin_sub_overflow")]
       | "typed" => [("L2: goto L3;", "L2: goto L5;")]
       | "run" => [("s3.f1;","s3.f3;"),("type_4 f1;","type_5 f1;"),("drop_4(type_4 *p) {","drop_4(type_4 *p) { p->f0 = 1;")]

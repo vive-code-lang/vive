@@ -10,9 +10,9 @@ theorem recover_at (vs : Vars) (s : Cells) (i : Nat) : recover s (physical vs s)
   | none => simp [recover,physical,t]
   | some ty =>
     cases ty <;> simp [recover,physical,t]
-    cases e : s i with
+    all_goals cases e : s i with
     | none => rfl
-    | some d => cases d <;> simp [payload,ViveProofs.Renderer.intWord_nat]
+    | some d => cases d <;> simp [payload,fixedPayload,ViveProofs.Renderer.intWord_nat,Core.IntRep.encode_decode64]
 
 theorem recover_write (c : Cells) (s : Scalar.Store) (i : Nat) (ty : Scalar.CType) (n : Int) :
     recover c (Scalar.put s i ⟨ty,some n,true⟩) = put (recover c s) i (.word (Core.intWord n)) := by

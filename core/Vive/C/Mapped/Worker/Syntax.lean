@@ -18,10 +18,19 @@ structure Products where
 
 inductive CType where
   | lowWord
+  | fixed (rep : Core.IntRep)
   | owner | vector
   | word | flag | text | sequence | object (name : String)
   | product (alias : String) (shape : RecordShape String)
   deriving DecidableEq, Repr
+
+def CType.integer (r : Core.IntRep) : CType :=
+  if r == Core.IntDomain.word.rep then .word else .fixed r
+
+def CType.scalar (t : Scalar.CType) : Option CType := match t with
+  | .boolean => some .flag
+  | .fixed r => some (.integer r)
+  | _ => none
 
 structure Variable where
   slot : Nat
@@ -52,6 +61,11 @@ inductive Expr where
   | item (src : Nat) (elem : Element) (at_ : Arg)
   | length (src : Nat)
   deriving Repr, DecidableEq
+
+def Expr.assigned (ty : CType) (term : Scalar.Expr) : Expr := match ty with
+  | .flag => .predicate term
+  | .fixed r => .numeric (.cast (.fixed r) term)
+  | _ => .numeric term
 
 inductive Test where
   | cmp (op : Cmp) (x y : Arg)

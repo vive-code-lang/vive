@@ -44,13 +44,15 @@ theorem computes {w : Context} (path : Path w policy pc s) (current : Holds sche
     obtain ⟨v,read,ran⟩ := plain_run (d := dst) (policy := policy) current inputs term
     cases compared : op.fn.compares with
     | false =>
-      refine ⟨.word (intWord v.val),_,by simp [Expr.eval,read],?_,.word⟩
-      have kind : Native.ScalarC.Plain.resultType op = .u64 := by simp [Native.ScalarC.Plain.resultType,compared,inputs.2.1]; rfl
-      simpa [kind,Renderer.u64_convert,Renderer.intWord_nat] using ran
+      have kind : Native.ScalarC.Plain.resultType op = .fixed op.dst.rep := by
+        simp [Native.ScalarC.Plain.resultType,compared]
+      rw [kind] at ran
+      exact ⟨_,_,assigned op.dst.rep read,ran,represented (Renderer.convert_range (.fixed op.dst.rep) _)⟩
     | true =>
-      refine ⟨.flag (v.val != 0),_,by simp [Expr.eval,read],?_,.flag⟩
+      refine ⟨.flag (v.val != 0),_,by simp [Expr.assigned,Expr.eval,read],?_,.flag⟩
       by_cases zero : v.val = 0 <;>
-        simpa [Native.ScalarC.Plain.resultType,compared,Vive.C.Scalar.CType.convert,zero,truth,intWord] using ran
+        simpa [Native.ScalarC.Plain.resultType,compared,Vive.C.Scalar.CType.convert,
+          integerValue,inputs.2.2 compared,zero,truth,intWord] using ran
   | set arg =>
     obtain ⟨n,phys,ref⟩ := current.word arg
     exact ⟨_,_,phys,by simp [runOp,bind,Except.bind,pure,Except.pure,ref],.word⟩

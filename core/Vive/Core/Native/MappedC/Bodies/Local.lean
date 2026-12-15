@@ -8,6 +8,9 @@ and the successor's invariant discards that result. -/
 namespace Vive.Core.Native.MappedC.Bodies
 open Vive.C.Mapped.Body (Block)
 
+private instance (fn : IntFn) : Decidable (fn = .cast) :=
+  decidable_of_iff (fn matches .cast) (by cases fn <;> simp)
+
 inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Block → Prop where
   | jump (at_ : w.next l r) : Local s w pc r (.jump l) (.jump (C.label l))
   | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))
@@ -15,9 +18,9 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
       Local s w pc r (.step (.drop dst) y n) (.jump (C.label y))
   | move (live : (src,t) ∈ r) (room : w.valid dst t) (next : w.next y (emit (erase r src) dst t)) :
       Local s w pc r (.step (.move src dst) y n) (.assign dst (.value (.reg src)) (C.label y))
-  | checked (input : IntegerWords r fn x z) (room : w.valid dst .word)
-      (yes : w.next y (emit r dst .word)) (no : w.next n r)
-      (cert : ScalarC.Certificate (homes w.worker.vars) fn x z dst (C.label y) (C.label n) (some f)) :
+  | checked (input : CheckedInputs w.worker.vars r dst fn x z) (room : w.valid dst (.integer fn.dst))
+      (yes : w.next y (emit r dst (.integer fn.dst))) (no : w.next n r)
+      (cert : ScalarC.Certificate (integerHomes w.worker.vars) fn x z dst (C.label y) (C.label n) (some f)) :
       Local s w pc r (.step (.scalar dst (.integer fn x z)) y n) (.fragment f)
   | extract (checked : Products.Opens s w r ty src tag first ids y n b) :
       Local s w pc r (.step (.caseOf src tag ids false) y n) b
@@ -70,8 +73,9 @@ private def divide (w : Context) (q m : Nat) (x y : Arg) (ok no : Nat) :
 
 private def checked (w : Context) (y n : Nat) : (op : Op) → (b : Block) → Option (PLift (Local s w pc r (.step op y n) b))
   | .scalar d (.integer op x z),.fragment f => do
-    if h : IntegerWords r op x z ∧ w.valid d .word ∧ w.next y (emit r d .word) ∧ w.next n r then
-      let cert ← ScalarC.certify? (homes w.worker.vars) op x z d (C.label y) (C.label n) (some f)
+    if h : CheckedInputs w.worker.vars r d op x z ∧ w.valid d (.integer op.dst) ∧
+        w.next y (emit r d (.integer op.dst)) ∧ w.next n r then
+      let cert ← ScalarC.certify? (integerHomes w.worker.vars) op x z d (C.label y) (C.label n) (some f)
       return ⟨.checked h.1 h.2.1 h.2.2.1 h.2.2.2 cert⟩
     else none
   | _,_ => none

@@ -51,7 +51,7 @@ def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result
   let k := q.decl.args.countP (!·.live)
   let ordinary := q.decl.args.all fun v => v.ty == .word || k != 1 && Native.MappedC.logical v.ty == some .word
   guard (ordinary || k == 1 && q.decl.args.all fun v => match Native.MappedC.logical v.ty with
-    | some .word | some .flag | some (.product _) => true
+    | some .word | some .flag | some .octet | some (.fixed _) | some (.product _) => true
     | _ => false)
   guard (src.procs.any (fun p => p.decl.slots.any (fun s => s.ty matches .named ..)))
   let u ← external.get.toOption
@@ -68,7 +68,7 @@ def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result
     else do
       let c ← (Rendered.Aggregates.Staged.read src l.graph q.decl.name u (Optimization.choices l)).toOption
       pure ("Staged",[],["Out-of-domain inputs refuse before any provider call"],
-        ["Inputs in the declared unsigned and boolean carriers"],c.worker.image.keys)
+        ["Inputs in the declared integer and boolean carriers"],c.worker.image.keys)
     let refs := ["source","source_to_c","c_to_source","defined","rejected"] ++ extra
     let report := proved (refs.map ("ViveProofs.ABI.Aggregates." ++ base ++ "." ++ ·))
       (["The public adapter and its complete worker group are read from the same C unit, including guarded aggregate declarations",

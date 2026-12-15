@@ -3,7 +3,7 @@ import Vive.C.Scalar.State
 import Vive.C.Mapped.Worker.Syntax
 
 /-! A braced scalar statement has its own temporary cells. It can
-read or write the uint64_t objects declared in the outer function.
+read or write the integer objects declared in the outer function.
 Recover their values in the host frame on leaving the scope. -/
 namespace Vive.C.Mapped.Body
 
@@ -20,8 +20,15 @@ def payload : Datum → Option Int
   | .word n => some n.toNat
   | _ => none
 
+def fixedPayload (r : Core.IntRep) : Datum → Option Int
+  | .word n => some ((Core.IntRep.mk r.signed .u64).decode n)
+  | _ => none
+
 def physical (vs : Vars) (s : Cells) : Scalar.Store := fun i =>
-  if vs.type? i = some .word then some ⟨.u64,(s i).bind payload,true⟩ else none
+  match vs.type? i with
+  | some .word => some ⟨.u64,(s i).bind payload,true⟩
+  | some (.fixed r) => some ⟨.fixed r,(s i).bind (fixedPayload r),true⟩
+  | _ => none
 
 def values (vs : Vars) (s : Cells) := (Scalar.State.enter [] (physical vs s)).lookup vs.address
 
