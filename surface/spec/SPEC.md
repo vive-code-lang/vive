@@ -1071,7 +1071,11 @@ when the callee declares a default value for that result.
 With bare `..`, required inputs take the caller’s visible places by
 public path. This includes the live inputs of `invoke`.
 A static column shadows an enclosing local or worker input of the same name
-until the row ends. For a qualified input such as `price.base`, the caller
+until the row ends. This holds for inherited roles and for a fragment
+that receives the selected place and forwards it. The worker binds its
+own input again outside that row. A column surrounding the worker
+declaration cannot override that input.
+For a qualified input such as `price.base`, the caller
 can supply that path through an input group or a record named `price`.
 Generated slot names do not participate in lookup. An argument label
 names the callee's role regardless of the caller's slot names.

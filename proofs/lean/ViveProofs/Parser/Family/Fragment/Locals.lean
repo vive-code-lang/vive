@@ -432,11 +432,15 @@ theorem index_scope (start : ModuleSite) (p : Vive.Surface.SourcePart) (input : 
 theorem forwarded_private (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
     (plain : label.role = .ordinary) (worker : calls.workerInput inputs.definition label.text = false)
     (key : inputs.find? (DeclarationFamily.placeKey label.text) =
-      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],slot,suppliers,holes⟩)
+      some ⟨raw,[(0,{width := raw.length,spelling? := some name})],slot,suppliers,holes,none⟩)
     (owner : ((suppliers 0).bind (·.inputs?)).map (·.definition) = none) :
     (calls.inputRole? inputs label).map (·.place.text) = some (privateSymbol raw) := by
   have place := (private_label {label with text := raw, role := .forwarded} name).1
-  simp [Callables.inputRole?,SuppliedInput.supplier?,Callables.copyInput,SuppliedInput.operand,Callables.copyRole,Id.run,DeclarationFamily.supplied?,worker,key,owner,plain,place]
+  have missing : calls.workerBinding? (.statement inputs.definition) label.text = none := by
+    cases found : calls.workerBinding? (.statement inputs.definition) label.text
+    · rfl
+    · simp [Callables.workerInput,Callables.workerSlot?,found] at worker
+  simp [Callables.inputRole?,missing,SuppliedInput.supplier?,Callables.copyInput,SuppliedInput.operand,Callables.copyRole,Id.run,DeclarationFamily.supplied?,worker,key,owner,plain,place]
 
 /-- A statement word assembled from a private prefix retains both
     its grammatical spelling and the physical identity of the place. -/
@@ -451,21 +455,45 @@ theorem composed_keyword (t : Vive.Surface.Token) (width : Nat) (name : String)
 /-- A newly bound worker role belongs to exactly the statement scopes
     that wrote its row and supplied its header. -/
 theorem worker_role (calls : Callables) (site : Vive.Surface.Site) (inputs : StatementInputs) (name slot : String) :
-    let roles := calls.workerFormals.insert name ((calls.workerOwners site).map (·,slot))
+    let roles := calls.workerFormals.insert name ((calls.workerScopes site).map (·,WorkerSlot.mk slot site.line))
     ({calls with workerFormals := roles} : Callables).workerInput inputs.definition name ↔
       (calls.bodySites[site.line-1]?.bind (·.statement?)) = some inputs.definition ∨
       ((calls.fragment? site).map (·.definition)) = some inputs.definition := by
-  have contains (xs : List (String × Nat)) : ((xs.map (·,slot)).lookup inputs.definition).isSome ↔ inputs.definition ∈ xs := by
+  let owner := WorkerOwner.statement inputs.definition
+  have contains (xs : List WorkerOwner) :
+      ((xs.map (·,WorkerSlot.mk slot site.line)).lookup owner).isSome ↔ owner ∈ xs := by
     simp only [List.lookup_isSome_iff, List.mem_map, beq_iff_eq]
     constructor
-    · rintro ⟨_, ⟨_, owner, rfl⟩, rfl⟩
-      exact owner
-    · intro owner
-      exact ⟨(inputs.definition,slot),⟨_,owner,rfl⟩,rfl⟩
-  simp only [Callables.workerInput,Callables.workerSlot?,Std.HashMap.getElem?_insert_self,Option.some_bind,contains,Callables.workerOwners]
+    · rintro ⟨_, ⟨_, member, rfl⟩, rfl⟩
+      exact member
+    · intro member
+      exact ⟨(owner,WorkerSlot.mk slot site.line),⟨_,member,rfl⟩,rfl⟩
+  have owned : owner ∈ calls.workerScopes site ↔ inputs.definition ∈ calls.workerOwners site := by
+    simp only [Callables.workerScopes,owner]
+    split <;> try split
+    all_goals simp
+  have mapped (v : Option WorkerSlot) : (v.map (·.place)).isSome = v.isSome := by cases v <;> rfl
+  simp only [Callables.workerInput,Callables.workerSlot?,Callables.workerBinding?,mapped,
+    Std.HashMap.getElem?_insert_self,Option.some_bind]
+  rw [contains,owned]
+  simp only [Callables.workerOwners]
   split
   · rename_i same; simp [beq_iff_eq.mp same]
   · simp
+
+/-- Without an intervening static copy, an authored worker role
+    selects its declared slot for every enclosing private alias. -/
+theorem worker_place (calls : Callables) (inputs : StatementInputs) (label : Vive.Surface.Token)
+    (plain : label.role = .ordinary)
+    (binds : calls.workerBinding? (.statement inputs.definition) label.text = some slot) :
+    (calls.inputRole? inputs label).map (·.place.text) = some slot.place := by
+  have picked (alias? : Option Vive.Surface.Token) :
+      (calls.workerPlace label label.text slot alias?).place.text = slot.place := by
+    cases label with
+    | mk site name role width continuation =>
+      cases plain
+      cases alias? <;> cases h : slot.place != name <;> simp only [Callables.workerPlace,h] <;> rfl
+  simp [Callables.inputRole?,binds,picked]
 
 /-- A changed spelling still requires a private mark at the input. -/
 theorem private_name {tokens : Array Vive.Surface.Token} {i : Nat} (at_ : tokens[i]? = some input)

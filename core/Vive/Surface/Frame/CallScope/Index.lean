@@ -39,6 +39,15 @@ structure Implementation where
   types : AssociatedTypes
   owner? : Option ModuleSite
 
+inductive WorkerOwner where
+  | statement (id : String × Nat)
+  | declaration (file : Option String) (instance? : Option FamilyInstance)
+  deriving DecidableEq
+
+structure WorkerSlot where
+  place : String
+  line : Nat
+
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
@@ -57,7 +66,7 @@ structure Callables where
   definitions : Source.ExportIndex := {}
   instances : Thunk (Std.HashMap FamilyInstance Source.FileExports) := .pure {}
   bodySites : Array RowOrigin := #[]
-  workerFormals : Std.HashMap String (List ((String × Nat) × String)) := {}
+  workerFormals : Std.HashMap String (List (WorkerOwner × WorkerSlot)) := {}
   bindings : Std.HashMap String Source.Line := {}
   fileScope : Option FileScope := none
   inherent? : Option (String → String → Option String) := none
@@ -196,8 +205,20 @@ def workerOwners (s : Callables) (site : Site) :=
   let given := (s.fragment? site).map (·.definition)
   if written == given then written.toList else written.toList ++ given.toList
 
-def workerSlot? (s : Callables) (owner : String × Nat) (name : String) :=
+/-- Module rows can supply operands to a fragment inside a worker.
+    Their references belong to the instance that wrote the worker. -/
+def workerScopes (s : Callables) (site : Site) : List WorkerOwner :=
+  let owners := (s.workerOwners site).map WorkerOwner.statement
+  match s.bodySites[site.line-1]? with
+  | some row => if row.statement?.isNone && !row.caller.isEmpty then
+      .declaration row.file row.instance? :: owners else owners
+  | none => owners
+
+def workerBinding? (s : Callables) (owner : WorkerOwner) (name : String) :=
   s.workerFormals[name]?.bind (·.lookup owner)
+
+def workerSlot? (s : Callables) (owner : String × Nat) (name : String) :=
+  (s.workerBinding? (.statement owner) name).map (·.place)
 
 def workerInput (s : Callables) (owner : String × Nat) (name : String) :=
   (s.workerSlot? owner name).isSome
@@ -208,7 +229,8 @@ def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) 
   let name := source.unquoted.text
   let some roles := s.workerFormals[name]? | return t
   let some owner := s.fragment? t.toSite | return t
-  let some slot := roles.lookup owner.definition | return t
+  let some slot := roles.lookup (.statement owner.definition) | return t
+  let slot := slot.place
   -- A supplied role keeps a captured place with the same spelling.
   -- A static column can bear that spelling without binding a place.
   if slot == t.unquoted.text || (slot == name && places.contains t.unquoted.text) then return t

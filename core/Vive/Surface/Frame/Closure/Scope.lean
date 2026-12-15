@@ -275,12 +275,12 @@ def inheritedRoles (parent : Logical.Header) (calls : Callables) (shapes : Recor
     Captures and caller aliases stay in their own lexical scopes. -/
 def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes : RecordShapes)
     (shadow : String → Bool) (aliases : List (String × NamedPlace)) : Callables := Id.run do
-  let owners := calls.workerOwners site
+  let owners := calls.workerScopes site
   if owners.isEmpty then
     return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
-  let place := fun (names : Std.HashMap String (List ((String × Nat) × String))) label slot =>
-    let roles := owners.map fun owner => (owner,slot)
-    names.insert label (roles ++ (names.getD label []).filter (·.2 != slot))
+  let place := fun (names : Std.HashMap String (List (WorkerOwner × WorkerSlot))) label slot =>
+    let roles := owners.map fun owner => (owner,WorkerSlot.mk slot site.line)
+    names.insert label (roles ++ (names.getD label []).filter (·.2.place != slot))
   let names := foldWorkerRoles calls site h shapes aliases place calls.workerFormals
   return {calls with workerFormals := names}
 

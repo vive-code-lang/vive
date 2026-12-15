@@ -1761,6 +1761,31 @@ pub fn caller ..`true`:S -> result original:word
         self.assertEqual(observe(fn, 91)[:2], (36, 91))
         self.check_framed("sourceProgram", "sourceEvaluation")
 
+    def test_inherited_worker_forwards_the_innermost_edit(self):
+        source = """signature Both(edit i:word, edit alt:word)
+fn bump(edit i:word)
+  i +%= 10
+fragment Relay(syntax i)
+  bump(..)?
+fragment Apply(place x, place y, place answer)
+  f := fn(..Both):word
+    static for i in [alt]
+      bump(..)?
+      expand Relay(i)
+    return i
+  answer = f(edit x,edit y)?
+pub fn caller() -> a b c:word
+  a = 7
+  b = 5
+  expand Apply(a,b,c)
+"""
+        for inputs in ("place answer", "place answer, syntax i=11"):
+            with self.subTest(inputs=inputs):
+                fn = self.export(source.replace("place answer", inputs), [])
+                self.assertEqual(observe(fn)[:3], (7, 25, 7))
+                self.check_framed("sourceEvaluation")
+
+
     def test_fragment_worker_forwards_its_authored_names(self):
         source = """fragment Bind(place x, syntax f)
   f := fn(edit x y:word) -> result:word

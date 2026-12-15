@@ -38,13 +38,14 @@ def cellSites (cells : RangeCells) : RowSites := some fun key => (cells.lookup k
 /-- Prefer an exact binding to a protected column with the same
     public label, independently of the order of the map entries. -/
 private def roleCell? (cells : RangeCells) (label : String) :=
-  cells.lookup label <|> cells.lookup ("`" ++ label ++ "`")
+  let find := fun key => cells.find? (·.1 == key)
+  find label <|> find ("`" ++ label ++ "`")
 
 /-- Replay one static selection. Most actuals are single names. A
     composed actual uses the same interpolation and origin as source. -/
 private def selectedRole (cells : RangeCells) (t : Token) : Token := Id.run do
   let hole := (Family.wholeHole? t).bind (roleCell? cells)
-  if let some (name,site) := hole <|> roleCell? cells t.text then
+  if let some (_,name,site) := hole <|> roleCell? cells t.text then
     let some origin := site | return {t with text := name}
     return {t.atCell origin.toSite with
       text := origin.place name, role := origin.indices?.elim .ordinary TokenRole.indexed}
@@ -108,29 +109,42 @@ def Callables.copyInput (calls : Callables) (label t : Token) (arg : StatementIn
     if !key.contains '`' then return {t with text := key}
   return t
 
-/-- A private input selected by name follows the same sequence of
-    static copies as a written operand. -/
+/-- A static binder inside the worker can replace a private role.
+    An earlier column is still available only by explicit selection. -/
+private def WorkerSlot.inside (slot : WorkerSlot) (label : Token) (key : String) :=
+  selects label fun cells headers => (roleCell? cells key).any fun cell =>
+    headers.any (fun (keys,line) => slot.line ≤ line && keys.contains cell.1)
+
+/-- A written role, a selected contract and a relay all use the
+    innermost place visible to the worker. -/
+def Callables.workerPlace (calls : Callables) (label : Token) (name : String)
+    (slot : WorkerSlot) (alias? : Option Token) : ForwardedRole :=
+  let physical := {label with text := slot.place, role := .forwarded}
+  let key? := if slot.place != name && selectsRole label slot.place then some slot.place
+    else if let some t := alias?.filter (fun t => slot.inside label t.text) then some t.text
+    else if slot.inside label name then some name else none
+  let place := key?.elim physical fun key =>
+    (calls.workerToken (calls.copyRole label {physical with text := key})).placeKey
+  ⟨place,none⟩
+
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option ForwardedRole := do
-  let worker := calls.workerInput inputs.definition label.text
-  let selected := fun (t : Token) => (calls.workerToken t).placeKey
-  if worker then
-    let slot := selected label
-    unless label.role matches .copiedRange _ do return ⟨slot,none⟩
-    if slot.text != label.text && selectsRole label slot.text then
-      return ⟨selected (calls.copyRole label slot),none⟩
-  let some input := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
-    | if worker || selectsRole label label.text then return ⟨selected (calls.copyRole label label),none⟩ else none
-  let mut t := input.operand label
-  if worker then
-    -- Replay a private selection only if the worker bound this slot.
-    let alias := calls.workerInput inputs.definition t.text && selectsRole label t.text
-    return ⟨selected (calls.copyRole label (if alias then t else label)),none⟩
-  -- A worker can bind the same name as a private place of its enclosing fragment.
+  let input? := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
+  if let some slot := calls.workerBinding? (.statement inputs.definition) label.text then
+    let alias? := (input?.map (·.operand label)).filter (fun t => t.operandName.unquoted.text == label.text)
+    return calls.workerPlace label label.text slot alias?
+  let some input := input?
+    | if selectsRole label label.text then return ⟨(calls.workerToken (calls.copyRole label label)).placeKey,none⟩ else none
+  let t := input.operand label
+  if let some r := input.worker? then
+    let owner := r.statement?.elim (WorkerOwner.declaration r.file? r.instance?) WorkerOwner.statement
+    let name := Source.memberName r.key
+    if let some slot := calls.workerBinding? owner name then
+      return calls.workerPlace label name slot none
   if let some owner := input.supplier? then
     let name := t.operandName.unquoted.text
-    if let some slot := calls.workerSlot? owner name then
-      t := {t with text := slot, role := .forwarded}
-    else guard (!input.marks.isEmpty || selectsInput calls.bodySites owner label t)
+    if let some slot := calls.workerBinding? (.statement owner) name then
+      return calls.workerPlace label name slot (some t)
+    guard (!input.marks.isEmpty || selectsInput calls.bodySites owner label t)
   return ⟨calls.copyInput label t input,some input⟩
 
 /-- A fragment forwards its own inputs and locals, in the same way

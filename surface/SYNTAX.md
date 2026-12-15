@@ -4050,7 +4050,10 @@ For `fn bump(edit item:word):word`, a function or fragment can write
 `static for item in [row.value data[Slot::Last]]` and call `bump(..)?`.
 Each call edits the selected place, just like `bump(edit item)?`.
 A column shadows an enclosing local or worker input named `item` until the row
-ends. For example, in `fn(item alt:word) => next(static for item in [alt] => next(..)?)?`,
+ends. In `fn(..Both)` with inherited roles `item` and `alt`, a row
+`static for item in [alt]` makes `bump(..)?` edit `alt`. Passing `item`
+to a fragment that forwards it selects the same place.
+For example, in `fn(item alt:word) => next(static for item in [alt] => next(..)?)?`,
 the inner call forwards `alt` to `next`’s `item` input.
 If `bump` declares `-> output:word`, create `let output:word` in the
 row and write `invoke bump(..)?`. It edits the selected place and
@@ -4293,8 +4296,8 @@ The worker binds `item` even if an input supplies the expression arrow. If a fra
 `:=` as well, list the function name after `local` or pass it as a
 syntax input. Use a literal `fn`
 for an indented `using` worker with no result signature when a static
-column supplies its keyword. Only a role written in the header
-shadows a syntax input. In `fn(x:Ty y:Ty) -> a:Ty b:Ty`, the
+column supplies its keyword. Written and inherited worker roles
+shadow bare syntax inputs. In `fn(x:Ty y:Ty) -> a:Ty b:Ty`, the
 worker binds `x`, `y`, `a` and `b`. All four annotations can
 use the same supplied `Ty`. For an implicitly opened
 field, write `row.value` or open `value` explicitly.

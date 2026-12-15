@@ -22,12 +22,23 @@ structure ModuleOrigin (roles : Type) where
   instance? : Option FamilyInstance := none
   roles? : Option roles := none
 
+/-- Keep the author's scope and offset within a substituted operand
+    until the worker's signature determines whether this name binds. -/
+structure WorkerSource where
+  key : String
+  offset : Nat
+  file? : Option String
+  instance? : Option FamilyInstance
+  statement? : Option (String × Nat)
+  width : Nat
+
 structure SuppliedInput (roles : Type) where
   text : String
   marks : LocalMarks
   key : String
   owner? : Nat → Option (ModuleOrigin roles)
   holes : LocalMarks
+  worker? : Option WorkerSource := none
 
 structure InputBindings (roles : Type) where
   definition : String × Nat
@@ -56,15 +67,6 @@ def SuppliedInput.part (arg : StatementInput) (parent : SourcePart) (offset : Na
 
 def SuppliedInput.supplier? (arg : StatementInput) :=
   ((arg.owner? 0).bind (·.inputs?)).map (·.definition)
-
-/-- Keep the author's scope and offset within a substituted operand
-    until the worker's signature determines whether this name binds. -/
-structure WorkerSource where
-  key : String
-  offset : Nat
-  file? : Option String
-  instance? : Option FamilyInstance
-  statement? : Option (String × Nat)
 
 /-- A forwarded expression carries its marks and lexical origins.
     A fresh local can also appear in a typed declaration. -/
@@ -282,6 +284,21 @@ def TokenOrigin.mark? (row : RowOrigin) : TokenOrigin → Option LocalMark
 @[inline] def RowOrigin.token (row : RowOrigin) (column : Nat) :=
   TokenOrigin.locate row.fragment row.changes (column-1) row.cache
 
+def RowOrigin.mark? (row : RowOrigin) (column : Nat) :=
+  (row.token column).mark? row
+
+/-- A range supplies a whole operand. A worker role at the start of
+    a larger expression cannot take the place of the expression. -/
+def LocalKey.wholeWorker? (k : LocalKey) (text : String) : Option WorkerSource := do
+  let ref ← k.workers.lookup 0
+  guard (ref.offset == 0 && ref.width == text.length)
+  return ref
+
+def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
+  let text ← o.caller[key]?
+  let role := (o.fragment.bind (·.keys[key]?)).getD {}
+  return ⟨text,role.marks.reverse,key,role.modules.lookup,role.holes,role.wholeWorker? text⟩
+
 def TokenOrigin.worker? (source : TokenOrigin) (row : RowOrigin) (column : Nat) : Option WorkerSource := do
   let .bound key carrier offset := source | none
   if let some origin := row.fragment then
@@ -289,17 +306,10 @@ def TokenOrigin.worker? (source : TokenOrigin) (row : RowOrigin) (column : Nat) 
       let start := row.column (column-offset)
       let distance := (origin.positions.suffix (start-1)).bsize
       if origin.pending.contains distance then
+        let width := (row.caller[key]?).elim 0 String.length
         let key := if carrier.any (·.declared) then Surface.spellName (Source.memberName key) else key
-        return ⟨key,offset,row.file,row.instance?,row.statement?⟩
+        return ⟨key,offset,row.file,row.instance?,row.statement?,width⟩
   carrier.bind (·.workers.lookup offset)
-
-def RowOrigin.mark? (row : RowOrigin) (column : Nat) :=
-  (row.token column).mark? row
-
-def RowOrigin.input? (o : RowOrigin) (key : String) : Option StatementInput := do
-  let text ← o.caller[key]?
-  let role := (o.fragment.bind (·.keys[key]?)).getD {}
-  return ⟨text,role.marks.reverse,key,role.modules.lookup,role.holes⟩
 
 def LocalRow.copiedHole? (scope : LocalRow) (name : String) (offset : Nat) :=
   (scope.keys.find? name).bind (·.holes.lookup offset)
