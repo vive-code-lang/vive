@@ -47,7 +47,7 @@ def inputs : Kind → List C.Views.Mode
   | .score => [⟨.bytes false,false⟩,⟨.word,false⟩]
 
 def ABI (k : Kind) (w : C.Views.Public.Wrapper) : Prop :=
-  w.inputs = inputs k ∧ w.outputs.length = 1 ∧ (k = .cancel → w.status = .one)
+  w.inputs = inputs k ∧ w.outputs = [.word] ∧ w.bounds = [] ∧ (k = .cancel → w.status = .one)
 
 instance : Decidable (ABI k w) := by unfold ABI; infer_instance
 

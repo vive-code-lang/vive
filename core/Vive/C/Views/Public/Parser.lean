@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Public.Grouped
+import Vive.C.Objects.Public.Parser
 import Vive.C.Floating.Adapter
 import Vive.Analysis.Membership
 
@@ -35,13 +36,14 @@ structure Wrapper where
   name : String
   target : String
   inputs : List Mode
-  outputs : List String
+  outputs : List Kind
   resultType : Option String
   tests : List Test
   grouped : Option Grouped
   status : Scalar.StatusTest
   strict : Bool
   errors : Option (List (Option Nat)) := none
+  bounds : List (Nat × Objects.Test) := []
   deriving Repr, DecidableEq
 
 def Wrapper.permits (w : Wrapper) (control : Bool) := control || !w.strict
@@ -50,13 +52,13 @@ def Wrapper.permits (w : Wrapper) (control : Bool) := control || !w.strict
 
 def Wrapper.byValue (w : Wrapper) := w.resultType.isSome
 def Wrapper.regions (w : Wrapper) := Views.regions (w.inputs.map Mode.kind) (if w.byValue then 0 else w.outputs.length)
-def Wrapper.modes (w : Wrapper) := w.inputs ++ List.replicate w.outputs.length ⟨.word,true⟩
+def Wrapper.modes (w : Wrapper) := w.inputs ++ w.outputs.map (fun k => ⟨k,true⟩)
 
 namespace Parser
 
 private def locals (names descriptors : List String) : List Input → Tokens → Option (List String × List String × Tokens)
   | [],ts => some (names.reverse,descriptors.reverse,ts)
-  | .scalar name::is,ts => locals (name::names) descriptors is ts
+  | .scalar name::is,ts | .flag name::is,ts => locals (name::names) descriptors is ts
   | .view edit ptr count::is,
     .name ty :: .name id :: .symbol "=" :: .symbol "{" :: .name p :: .symbol "," ::
     .name n :: .symbol "}" :: .symbol ";" :: rest => do
@@ -97,20 +99,30 @@ def finish (sig : Signature) (strict : Bool) (grouped : Option Grouped)
     (cached : List String) (tests : List Test) (ts : Tokens) (edits : List String := []) : Option Wrapper := do
   let (call,ts) ← workerCall sig cached ts edits
   let out := call.staged
-  guard (out.length == sig.outputs.length && out.all (·.ty == .u64))
-  let outputs := sig.outputs.map Scalar.Variable.name
+  guard (out.length == sig.outputs.length)
+  let outputs ← out.mapM fun v =>
+    if v.ty == .u64 then some Kind.word else if v.ty == .boolean then some .flag else none
   let (errors,ts) ← Scalar.Parser.Tuple.failure sig.result sig.inputs.length out ts
   guard (Scalar.Parser.Tuple.publication sig.result sig.outputs out ts)
   let modes := (sig.inputs.map Input.kind).zipWith Mode.mk (call.actuals.map Scalar.Actual.pointer)
-  return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,grouped,call.status,strict,errors⟩
+  return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,grouped,call.status,strict,errors,[]⟩
+
+private def formal : Input → Objects.Public.Formal
+  | .flag id => ⟨.number .flag,id,none⟩
+  | .scalar id => ⟨.number (.integer Core.IntDomain.word.rep),id,none⟩
+  | .view edit ptr n => ⟨.span edit "uint8_t" 1 1,ptr,some n⟩
 
 def parse (text : String) : Option Wrapper := do
   let (sig,ts) ← declaration text
   let args := sig.inputs.flatMap Input.names ++ sig.outputs.map Scalar.Variable.name
   let (strict,ts) ← Floating.Parser.admission sig.result sig.name args ts
+  let bound := Objects.Public.Parser.bound (sig.inputs.map formal)
+  let (prior,ts) := Scalar.Parser.refusals bound ts
   let decline := Scalar.Parser.Tuple.decline sig.result
   let (grouped,cached,tests,ts) := tests sig decline ts
-  finish sig strict grouped cached tests ts
+  let (after,ts) := Scalar.Parser.refusals bound ts
+  let w ← finish sig strict grouped cached tests ts
+  return {w with bounds := prior ++ after}
 
 end Parser
 end Public

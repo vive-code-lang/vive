@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Stages
+import ViveProofs.Renderer.Objects.Intervals
 import ViveProofs.Renderer.Views.Runtime
 
 namespace ViveProofs.Renderer.Objects
@@ -10,23 +11,6 @@ open C.Objects.Public (Pointer preflight release)
 open C.Objects.Machine (Bases)
 open Optimization (Completed)
 variable {p : Checked} {l : Native.Lowering} {e : Artifact p l root symbol action}
-
-theorem intervals (q : Proc) (args : C.Objects.Public.Arguments) (raw : Nat → UInt64)
-    (supplied : ∀ r ∈ q.args.zipIdx, r.1.live → r.1.ty.intDomain?.isSome → args[r.2]? = some (.number (raw r.2))) :
-    C.Objects.Public.inBounds (Native.ObjectC.inputBounds q) args ↔
-      ∀ r ∈ q.args.zipIdx, r.1.live → ∀ d ∈ r.1.ty.intDomain?, d.contains (d.rep.decode (raw r.2)) := by
-  rw [C.Objects.Public.inBounds,Native.ObjectC.inputBounds,List.all_flatMap,List.all_eq_true]
-  apply forall_congr'
-  rintro ⟨s,i⟩
-  apply imp_congr_right
-  intro member
-  by_cases live : s.live
-  · cases dom : s.ty.intDomain? with
-    | none => simp [live,dom]
-    | some d =>
-      have value : args[i]? = some (.number (raw i)) := supplied (s,i) member live (by simp [dom])
-      simp [live,dom,List.all_map,Function.comp_def,value,Native.ObjectC.restricted]
-  · simp [live]
 
 def admitted (e : Artifact p l root symbol action) (args : Slots) (dst : Nat → Pointer) (base : Bases) :=
   C.Objects.Public.inBounds (Native.ObjectC.inputBounds e.worker.link.original.decl) (prepare args dst) ∧

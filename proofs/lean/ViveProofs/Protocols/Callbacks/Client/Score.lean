@@ -55,8 +55,8 @@ include enc live given fuel rt allowed dst
 
 theorem published :
     Written h m.regions (invoke hostText b.certificate.product.output clang header macros h m.regions n) (result b m v limit) := by
-  rw [entered rt macros b.certificate.wrapper allowed (call b enc live given fuel),exposed]
-  exact written b.certificate.wrapper.result b.certificate.form.2.1 allowed dst _
+  rw [entered rt macros b.certificate.wrapper b.certificate.form.2.2.1 allowed (call b enc live given fuel),exposed]
+  exact written b.certificate.wrapper.result (by simp [b.certificate.form.2.1]) allowed dst _
 
 /-- The source runner is instantiated with its own checked handler. The C
     side uses only the supplied C texts and compiled unit. The conclusion

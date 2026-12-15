@@ -15,7 +15,8 @@ private theorem object_view (h : ViewC.object t = some (.bytes edit)) : t.octetC
   split at h <;> try {simp at h}
   · dsimp only at h; split at h <;> simp at h
   · unfold ViewC.kind? at h
-    split at h <;> simp_all [Ty.isByteView]
+    repeat' split at h
+    all_goals simp_all [Ty.isByteView]
 
 theorem descriptors {w : C.Views.Worker} (entry : ViewC.types q.decl.args w.params)
     (locals : ViewC.types (q.decl.locals.take w.locals.length) w.locals)

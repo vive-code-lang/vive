@@ -15,7 +15,7 @@ def Edits.slots (e : Edits) := e.words.map Prod.fst
 def Edits.sources (e : Edits) := e.taken.map Prod.fst
 def Edits.captures (e : Edits) := (e.slots.filter fun i => e.call.inputs[i]?.any (!·.pointer)) ++ e.sources
 def Edits.ranges (e : Edits) : Wrapper :=
-  {e.call with outputs := (e.words ++ e.taken).map Prod.snd ++ e.call.outputs}
+  {e.call with outputs := (e.words ++ e.taken).map (fun _ => Kind.word) ++ e.call.outputs}
 def Edits.aligned (e : Edits) (a : Addresses) :=
   (List.range e.words.length).all fun i => (a.result i).toNat % 8 == 0
 /-- A group has one writable input and zero-based result indices. In
@@ -128,7 +128,7 @@ def editWords (text : String) : Option Edits := do
     let (c,tail) ← workerCall sig cached ts []
     guard (c.staged.isEmpty && c.actuals.all (!·.pointer))
     let order ← assigned (sig.inputs.flatMap Input.names) outputs (← reject tail)
-    let w : Wrapper := ⟨sig.name,c.target,List.replicate n ⟨.word,false⟩,[],none,tests,group,c.status,false,none⟩
+    let w : Wrapper := ⟨sig.name,c.target,List.replicate n ⟨.word,false⟩,[],none,tests,group,c.status,false,none,[]⟩
     return ⟨w,[],order⟩
   let call ← finish sig false group cached tests ts (names.map Prod.snd)
   return ⟨call,names,[]⟩

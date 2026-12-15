@@ -23,14 +23,15 @@ structure Certificate (s : Source.Files) (req : Compiler.Rendered.Request) (root
   args : artifact.header.wrapper.inputs.map Mode.kind = signature
   outputs : artifact.header.wrapper.outputs.length = 2
   plain : artifact.header.wrapper.errors = none
+  bounds : artifact.header.wrapper.bounds = []
 
 def certify (req : Compiler.Rendered.Request) (s : Source.Files) (root : String) : Result (Certificate s req root) := do
   let source ← ViveProofs.Surface.certify s root
   let a ← Renderer.Views.inspect req source.input root
   let some model := Walk.Public.certify? source.input a.original | throw "different traversal behavior"
   if shape : a.header.wrapper.inputs.map Mode.kind = signature ∧ a.header.wrapper.outputs.length = 2 ∧
-      a.header.wrapper.errors = none then
-    return ⟨source,a,model,shape.1,shape.2.1,shape.2.2⟩
+      a.header.wrapper.errors = none ∧ a.header.wrapper.bounds = [] then
+    return ⟨source,a,model,shape.1,shape.2.1,shape.2.2.1,shape.2.2.2⟩
   throw "different public byte traversal parameters"
 
 abbrev Certificate.wrapper (c : Certificate snap req root) := c.artifact.header.wrapper
@@ -76,7 +77,7 @@ theorem Input.valid (args : Input h x d) (adm : C.Views.Admitted h.addresses c.w
 
 theorem Input.supplied (args : Input h x d) (adm : C.Views.Admitted h.addresses c.wrapper.regions)
     (objects : ABI.Destinations c.wrapper h x.mem.regions) : ABI.Supplied c.wrapper h x.mem := by
-  refine ⟨⟨by simp [args.passed,values,words,c.count],?_⟩,objects,adm⟩
+  refine ⟨⟨by simp [args.passed,values,words,c.count],?_⟩,objects,adm,by rw [c.bounds]; rfl⟩
   intro i mode v at_ hit
   have ty : signature[i]? = some mode.kind := by rw [←c.args]; simp [at_]
   rw [args.passed] at hit

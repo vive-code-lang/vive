@@ -32,6 +32,7 @@ def Valid (m : Memory) (d : Descriptor) : Prop :=
 
 def Accepts (m : Memory) : Kind → C.Views.Value → Prop
   | .word,.word _ => True
+  | .flag,.word n => n = 0 ∨ n = 1
   | .bytes _,.view d => Valid m d
   | _,_ => False
 
@@ -58,15 +59,23 @@ theorem Accepts.holds (ok : Accepts m k x) : Holds m (logical x) x := by
 theorem Accepts.typed (ok : Accepts m k x) (ty : kind? t = some k) :
     Shaped rs (layout rs t) (logical x) ∧ (t.isByteView → ∃ d, logical x = .byteView d) := by
   unfold kind? at ty
-  split at ty <;> cases ty <;> cases x <;> try contradiction
-  all_goals rename_i carrier value
-  · unfold Ty.octetCarrier Ty.byteCarrier Ty.bytesOf at carrier
-    repeat' first | contradiction | split at carrier
-    cases carrier
+  split at ty
+  · rename_i flag
+    subst t
+    cases ty
+    cases x <;> try contradiction
     exact ⟨.word,fun h => by contradiction⟩
-  all_goals
-    rw [Typed.octet_layout (t := t) (by rw [carrier]; rfl)]
-    exact ⟨.bytes,fun _ => ⟨_,rfl⟩⟩
+  split at ty
+  · rename_i domain
+    cases ty
+    cases x <;> try contradiction
+    rw [wideLayout domain]
+    exact ⟨.word,fun h => by cases t <;> contradiction⟩
+  · split at ty <;> cases ty <;> cases x <;> try contradiction
+    all_goals
+      rename_i carrier value
+      rw [Typed.octet_layout (t := t) (by rw [carrier]; rfl)]
+      exact ⟨.bytes,fun _ => ⟨_,rfl⟩⟩
 
 theorem input (hit : h.inputs[i]? = some x) :
     (h.logical n)[i]? = some (some (logical x)) ∧ (h.actuals n)[i]? = some (some x) := by
@@ -77,7 +86,7 @@ theorem vacancy (hi : h.inputs.length ≤ i) (bound : i < h.inputs.length+n) :
     (h.logical n)[i]? = some none := by
   simp [Caller.logical,List.getElem?_append,Nat.not_lt.mpr hi,show i-h.inputs.length<n by omega]
 
-private theorem initial (ok : Operands w h m) (sig : Signature decl w) (hit : decl.args[i]? = some a) :
+private theorem initial (ok : Operands w h m) (sig : SignatureOf decl w fits) (hit : decl.args[i]? = some a) :
     (a.live = false ∧ (h.logical w.outputs.length)[i]? = some none) ∨
     (a.live = true ∧ ∃ x k, (h.logical w.outputs.length)[i]? = some (some (logical x)) ∧
       kind? a.ty = some k ∧ Accepts m k x) := by
@@ -99,7 +108,7 @@ private theorem initial (ok : Operands w h m) (sig : Signature decl w) (hit : de
 private theorem nth {s : Slots} (get : s[i]? = some x) : s[i]! = x := by
   simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,get]
 
-theorem Operands.inputs (ok : Operands w h m) (sig : Signature decl w) : Inputs rs decl (h.logical w.outputs.length) := by
+theorem Operands.inputs (ok : Operands w h m) (sig : SignatureOf decl w fits) : Inputs rs decl (h.logical w.outputs.length) := by
   refine ⟨by simp [Caller.logical,sig.arity,ok.size],?_,?_,?_⟩
   · intro i a hit
     rcases initial ok sig hit with ⟨off,get⟩ | ⟨on,x,k,get,_⟩ <;> simp_all

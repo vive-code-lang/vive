@@ -158,6 +158,9 @@ private def describe (c : PublicCall graph name)
   let (rules,requirements) := (helpers c.body.image.all extra).contract
   let w := c.wrapper
   let edit := c.edits != 0 || c.taken != 0
+  let bounded := !w.bounds.isEmpty
+  let bounds := if bounded then ["ViveProofs.Renderer.Views.ABI.intervals","ViveProofs.Renderer.Views.ABI.outside"] else []
+  let intervals := if bounded then ["Preflight checks the declared integer intervals before any worker edits"] else []
   let control := if w.strict then ["ViveProofs.Renderer.Views.ABI.controlled_source_iff"] else []
   let configured := if profiles.isEmpty then [] else if edit then
     ["Vive.C.Preprocessor.Projection.body","Vive.Compiler.Rendered.Views.Profile.linked","Vive.Compiler.Rendered.Views.Profile.origin"]
@@ -170,8 +173,8 @@ private def describe (c : PublicCall graph name)
   let assumptions := header ++ backing ++ ViewNumeric.assumptions c.body.image.all also ++ [
       "Live backing for nonempty input views, correctly typed arguments and aligned writable uint64_t result objects",
       "Synchronous calls with separate automatic storage and sufficient stack space. Target byte order for result publication"] ++ selection profiles ++ ViewCopies.requires copies ++ requirements
-  let report := proved (boundary ++ configured ++ control ++ ViewCopies.names copies ++ rules)
-    (ranges ++ cursor ++ ViewNumeric.admission w.strict ++ [
+  let report := proved (boundary ++ bounds ++ configured ++ control ++ ViewCopies.names copies ++ rules)
+    (ranges ++ intervals ++ cursor ++ ViewNumeric.admission w.strict ++ [
       "Every finite call agrees with the selected Reference graph in both directions, including nested calls and checked windows",
       "The worker confines its edits to mutable input regions. Success publishes each result word in order. Refusal retains preceding edits and preserves the caller's result words",
       "On return every input view observes the worker's final bytes through its original allocation and offset"] ++ ViewCopies.guarantees copies)

@@ -44,7 +44,7 @@ include ok
 include link in
 theorem started : Visit a.product env h m.regions st hlp out last ⟨some h.bigEndian,true⟩ ↔
     ∃ n, ActiveTrace a env h m st n last ∧ publicResult (wrapper a.ordinary) h n = out := by
-  simp only [Visit,a.stripped,Providers.ready a.ordinary ok.admitted link]
+  simp only [Visit,a.stripped,Providers.ready a.ordinary ok link]
 
 include sup
 

@@ -9,6 +9,7 @@ import ViveProofs.Renderer.Views.Artifact
 namespace ViveProofs.Renderer.Views.ABI
 open Vive Vive.Core Reference Native
 open C.Views.Public (Wrapper)
+open ViewC (wordCarrier)
 open Compiler.Optimization (observed)
 variable {w : Wrapper} {a : Artifact req source root origin profile} {raw : List (Option Reference.Value)}
 variable {c : C.Views.Slots} {m : Memory} {j : Nat}
@@ -25,25 +26,35 @@ def fields (w : Wrapper) (s : List (Option Reference.Value)) :=
 def Complete (w : Wrapper) (s : List (Option Reference.Value)) :=
   ∀ j < w.outputs.length, s[w.inputs.length+j]? = some (some (.word (field s (w.inputs.length+j))))
 
-private theorem receivedWord {s : Slots} {i : Nat} (live : Typed.Payload rs .word true s[i]!) :
+private theorem receivedScalar {s : Slots} {i : Nat} (live : Typed.Payload rs ty true s[i]!)
+    (scalar : wordCarrier ty) :
     ∃ x, s[i]! = some (.word x) ∧ s[i]? = some (some (.word x)) := by
   cases eq : s[i]! with
   | none => simpa [eq] using live.present
   | some v =>
     have typed := live.typed v eq
-    cases typed
-    refine ⟨_,rfl,?_⟩
+    have word_ : ∃ x, v = .word x := by
+      have layout : FrameOccupancy.Composition.layout rs ty = .word := by
+        by_cases flag : ty = .boolean
+        · subst ty; rfl
+        simp only [wordCarrier,Ty.hostResultCarrier,beq_iff_eq,flag,↓reduceIte] at scalar
+        exact wideLayout scalar
+      rw [layout] at typed
+      cases typed
+      exact ⟨_,rfl⟩
+    obtain ⟨x,rfl⟩ := word_
+    refine ⟨x,rfl,?_⟩
     simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] at eq
     cases found : s[i]? <;> simp [found] at eq
     rw [eq]
 
 theorem received (body : WorkerReceipt g q vars ok c (some (ok,raw)) m)
-    (decl : q.decl.args[i]? = some slot) (ty : slot.ty = .word) (needed : q.decl.liveOnExit ok slot) :
+    (decl : q.decl.args[i]? = some slot) (ty : wordCarrier slot.ty) (needed : q.decl.liveOnExit ok slot) :
     raw[i]? = some (some (.word (field raw i))) ∧ C.Views.readWord c i = some (field raw i) := by
   obtain ⟨s,seen,types,h⟩ := body
   have has := types i slot decl
-  rw [ty,needed] at has
-  obtain ⟨x,out,value⟩ := receivedWord has
+  rw [needed] at has
+  obtain ⟨x,out,value⟩ := receivedScalar has ty
   have inside : i < q.decl.args.length := (List.getElem?_eq_some_iff.mp decl).1
   have got : raw[i]? = some (some (.word x)) := by
     rw [←(Prod.mk.inj (Option.some.inj seen)).2]

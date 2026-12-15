@@ -55,6 +55,7 @@ structure Editor (source : Checked) (root symbol : String) (output : Result C.Ex
   body : Body source root header.call.target product.unit
   original : editing body.original header
   target : editing body.image.proc header
+  unbounded : ObjectC.inputBounds body.original.decl = []
   arguments : body.image.definition.worker.params.map C.Views.Variable.mode = header.call.modes
   retains : Transfers.Retention body.graph (header.captures.map (root,·))
 
@@ -62,10 +63,10 @@ def readEdits (source : Checked) (root : String) (e : EditHeader symbol output) 
     (types := Typing.certify source root) : Result (Editor source root symbol output) := do
   let h := e.header
   let body ← readBody source root h.call.target e.product.unit optimized types
-  if edits : editing body.original h ∧ editing body.image.proc h ∧
+  if edits : ObjectC.inputBounds body.original.decl = [] ∧ editing body.original h ∧ editing body.image.proc h ∧
       body.image.definition.worker.params.map C.Views.Variable.mode = h.call.modes then
     let retained ← Transfers.Retention.inspect body.graph (h.captures.map (root,·))
-    return ⟨e,body,edits.1,edits.2.1,edits.2.2,retained⟩
+    return ⟨e,body,edits.2.1,edits.2.2.1,edits.1,edits.2.2.2,retained⟩
   throw "input or result slots differ from the source or worker"
 
 end Vive.Compiler.Rendered.Views

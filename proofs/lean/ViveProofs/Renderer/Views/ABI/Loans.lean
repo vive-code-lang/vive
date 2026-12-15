@@ -28,7 +28,7 @@ private theorem writable_kind {ty : Ty} (yes : ty.byteCarrier = .mutbytes) :
   cases ty <;> first | rfl | contradiction | skip
   case packedBytes w f => cases w <;> first | rfl | contradiction
 
-private theorem region (args : Operands w h m) (sig : Signature decl w) (supplied : decl.args[i]? = some slot)
+private theorem region (args : Operands w h m) (sig : SignatureOf decl w fits) (supplied : decl.args[i]? = some slot)
     (read : (h.logical n)[i]! = some (.byteView x)) :
     ∃ edit, C.Views.Region.view i edit ∈ w.regions ∧ (slot.ty.byteCarrier = .mutbytes → edit) ∧ Encodes (h.view i) x := by
   obtain ⟨d,has,rfl⟩ := logical_at read
@@ -49,7 +49,7 @@ private theorem region (args : Operands w h m) (sig : Signature decl w) (supplie
       cases ok.holds with | view enc _ => exact enc
 
 theorem Operands.separation {q : CheckedProc} (args : Operands w h m) (ad : Admitted h.addresses w.regions)
-    (sig : Signature q.decl w) : Native.Transfers.Separation.Supplied q.decl (entrySlots q (h.logical w.outputs.length)) := by
+    (sig : SignatureOf q.decl w fits) : Native.Transfers.Separation.Supplied q.decl (entrySlots q (h.logical w.outputs.length)) := by
   intro i j needed
   have width : (h.logical w.outputs.length).size = q.decl.args.length := by simp [Caller.logical,sig.arity,args.size]
   rcases Bool.or_eq_true_iff.mp needed with needed | empty
@@ -68,16 +68,16 @@ theorem Operands.separation {q : CheckedProc} (args : Operands w h m) (ad : Admi
   exact distinct (C.Views.Region.view.inj same.symm).1
 
 theorem Operands.ranges {im : Native.ViewC.Group.Image p root sym unit cfg rule}
-    (args : Operands w h m) (ad : Admitted h.addresses w.regions) (sig : Signature im.proc.decl w) :
+    (args : Operands w h m) (ad : Admitted h.addresses w.regions) (sig : SignatureOf im.proc.decl w fits) :
     im.ranges (h.logical w.outputs.length) :=
   im.separation.origin im.found (args.separation ad sig)
 
 theorem Operands.body (ok : Operands w h m) (ad : Admitted h.addresses w.regions)
-    (a : Body source root sym unit) (orig : Signature a.original.decl w)
-    (target : Signature a.image.proc.decl w) (passed : a.image.definition.worker.params.map C.Views.Variable.mode = w.modes) :
+    (a : Body source root sym unit) (orig : SignatureOf a.original.decl w before)
+    (target : SignatureOf a.image.proc.decl w after_) (passed : a.image.definition.worker.params.map C.Views.Variable.mode = w.modes) :
     a.Entry m (h.logical w.outputs.length) (h.actuals w.outputs.length) := by
   have count := congrArg List.length passed
-  simp only [Wrapper.modes,List.length_append,List.length_replicate,List.length_map] at count
+  simp only [Wrapper.modes,List.length_append,List.length_map] at count
   exact ⟨ok.inputs orig,ok.ranges ad target,ok.inputs target,count.symm ▸ ok.storage⟩
 
 theorem Operands.entry {a : Artifact req source root origin profile} (ok : Operands a.header.wrapper h m)

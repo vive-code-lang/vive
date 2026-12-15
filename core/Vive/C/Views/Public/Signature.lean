@@ -10,15 +10,17 @@ namespace Vive.C.Views
 
 inductive Input where
   | scalar (name : String)
+  | flag (name : String)
   | view (edit : Bool) (data extent : String)
   deriving DecidableEq, Repr
 
 def Input.names : Input → List String
-  | .scalar id => [id]
+  | .scalar id | .flag id => [id]
   | .view _ ptr count => [ptr,count]
 
 def Input.kind : Input → Kind
   | .scalar _ => .word
+  | .flag _ => .flag
   | .view w .. => .bytes w
 
 def Kind.range? (i : Nat) : Kind → Option Region
@@ -44,6 +46,9 @@ private abbrev Param := Sum Input Scalar.Variable
 
 private def parameter (ts : Tokens) : Option (Param × Tokens) := do
   match ts with
+  | .name "bool" :: .name id :: ts =>
+    guard (Scalar.Lexer.identifier id)
+    return (.inl (.flag id),ts)
   | .name "uint64_t" :: .name id :: ts =>
     guard (Scalar.Lexer.identifier id)
     return (.inl (.scalar id),ts)

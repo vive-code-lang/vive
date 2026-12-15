@@ -39,7 +39,7 @@ theorem exposed :
     finish b.certificate.wrapper.wrapper (receipt b v d) h m.regions =
       delivered b.certificate.wrapper.wrapper h m.regions (result v) := by
   unfold receipt result
-  rw [finish,b.certificate.form.2.2 rfl,b.certificate.form.1]
+  rw [finish,b.certificate.form.2.2.2 rfl,b.certificate.form.1]
   by_cases empty : v.length = 0
   · rw [C.Callback.Lines.Cancel.status,if_pos empty,if_pos empty]; rfl
   rw [C.Callback.Lines.Cancel.status,if_neg empty,if_neg empty]
@@ -52,8 +52,8 @@ include enc live given fuel rt allowed dst
 
 theorem published :
     Written h m.regions (invoke hostText b.certificate.product.output clang header macros h m.regions n) (result v) := by
-  rw [entered rt macros b.certificate.wrapper allowed (call b enc live given fuel),exposed]
-  exact written b.certificate.wrapper.result b.certificate.form.2.1 allowed dst _
+  rw [entered rt macros b.certificate.wrapper b.certificate.form.2.2.1 allowed (call b enc live given fuel),exposed]
+  exact written b.certificate.wrapper.result (by simp [b.certificate.form.2.1]) allowed dst _
 
 theorem equivalent (policy : RunPolicy) (log : List VisitLines.Turn) :
     VisitLines.Cancel.ResultOf b.certificate.plan policy 2 v m log ∧

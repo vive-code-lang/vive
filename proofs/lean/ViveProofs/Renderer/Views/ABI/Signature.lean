@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Public
+import Vive.Core.Reference.FrameOccupancy.Layout
 import ViveProofs.CoreSyntax.Delimiter
 
 /-! The wrapper's logical operand positions agree with the live
@@ -9,14 +10,27 @@ open Vive.Core Native.ViewC
 open Vive.C.Views (Mode)
 open Vive.C.Views.Public (Wrapper)
 
-structure Signature (d : Proc) (w : Wrapper) : Prop where
+theorem wideLayout (wide : wideInteger ty) : Reference.FrameOccupancy.Composition.layout rs ty = .word := by
+  cases hit : ty.intDomain? with
+  | none => simp [wideInteger,hit] at wide
+  | some d =>
+    have different : d ≠ .octet := by
+      rintro rfl
+      simp [wideInteger,hit] at wide
+      contradiction
+    simp [Reference.FrameOccupancy.Composition.layout_integer hit,
+      Reference.FrameOccupancy.Composition.Layout.integer,different]
+
+structure SignatureOf (d : Proc) (w : Wrapper) (fits : Ty → Bool) : Prop where
   active : d.args.filter (·.live) = d.args.take w.inputs.length
   inactive : (d.args.filter (!·.live)).length = w.outputs.length
   arity : d.args.length = w.inputs.length + w.outputs.length
   input : ∀ (i : Nat) mode, w.inputs[i]? = some mode →
     ∃ a, d.args[i]? = some a ∧ a.live ∧ kind? a.ty = some mode.kind
   output : ∀ j < w.outputs.length,
-    ∃ a, d.args[w.inputs.length+j]? = some a ∧ a.live = false ∧ a.ty = .word ∧ d.liveOnExit true a
+    ∃ a, d.args[w.inputs.length+j]? = some a ∧ a.live = false ∧ fits a.ty ∧ d.liveOnExit true a
+
+abbrev Signature (d : Proc) (w : Wrapper) := SignatureOf d w wordCarrier
 
 private theorem mapped {f : α → Option β} {xs : List α} (map : xs.mapM f = some ys) :
     xs.length = ys.length ∧ ∀ (i : Nat) x, xs[i]? = some x → f x = ys[i]? := by
@@ -39,10 +53,10 @@ private theorem unguard {b : Bool} {x : Option α} (eq : (do guard b; x) = some 
   · cases eq
   · exact ⟨rfl,eq⟩
 
-theorem signature {w : Wrapper} (form : shape q = some (w.inputs.map Mode.kind,w.outputs.length)) :
-    Signature q.decl w := by
-  unfold shape at form
-  generalize split_ : List.span (·.live) q.decl.args = pair at form
+theorem signatureOf {w : Wrapper} (form : layoutOf q fits = some (w.inputs.map Mode.kind,w.outputs.length)) :
+    SignatureOf q w fits := by
+  unfold layoutOf at form
+  generalize split_ : List.span (·.live) q.args = pair at form
   obtain ⟨params,res⟩ := pair
   have cut := CoreSyntax.cut_iff.mp split_
   dsimp only at form
@@ -71,12 +85,15 @@ theorem signature {w : Wrapper} (form : shape q = some (w.inputs.map Mode.kind,w
   · intro j bound
     have inside : j < res.length := by omega
     let a := res[j]
-    have pos : q.decl.args[w.inputs.length+j]? = some a := by
+    have pos : q.args[w.inputs.length+j]? = some a := by
       rw [cut.source,List.getElem?_append_right (by omega),len]
       rw [show w.inputs.length + j - w.inputs.length = j by omega]
       exact List.getElem?_eq_getElem inside
     have ok := List.all_eq_true.mp outs a (List.getElem_mem _)
     refine ⟨a,pos,?_⟩
     simpa [and_assoc] using ok
+
+theorem signature {w : Wrapper} (form : shape q = some (w.inputs.map Mode.kind,w.outputs.length)) :
+    Signature q.decl w := signatureOf form
 
 end ViveProofs.Renderer.Views.ABI

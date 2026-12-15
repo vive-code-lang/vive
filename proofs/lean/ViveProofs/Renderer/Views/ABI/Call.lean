@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.ABI.Caller
 import Vive.C.Views.Worker.Program
+import Vive.C.Objects.Public.Admission
 import Vive.C.Views.Runtime.Expected
 import Vive.C.Export
 
@@ -67,9 +68,23 @@ def invoke (w : Wrapper) (texts : List String) (fuel : Nat) (h : Caller) (heap :
     else .undefined
   | none => .undefined
 
+def Caller.scalarValue (h : Caller) (i : Nat) :=
+  match h.inputs[i]? with
+  | some (.word n) => n
+  | _ => 0
+
+def Caller.scalars (h : Caller) : Objects.Public.Arguments :=
+  Array.ofFn (n := h.inputs.length) fun i => .number (h.scalarValue i)
+
+def Caller.inBounds (h : Caller) (bounds : List (Nat × Objects.Test)) :=
+  Objects.Public.inBounds bounds h.scalars
+
+def Caller.domains (h : Caller) (q : Vive.Core.Proc) :=
+  ∀ r ∈ q.args.zipIdx, r.1.live → ∀ t ∈ r.1.ty.intDomain?, t.contains (t.rep.decode (h.scalarValue r.2))
+
 def call (texts : List String) (w : Wrapper) (helpers : Helpers) (fuel : Nat) (h : Caller) (heap : Heap)
     (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) (control := true) : Result :=
-  if w.permits control && allowed h.addresses w.grouped w.tests helpers then finish w h (invoke w texts fuel h heap host)
+  if w.permits control && h.inBounds w.bounds && allowed h.addresses w.grouped w.tests helpers then finish w h (invoke w texts fuel h heap host)
   else .returned (decline w) heap
 
 def run (product : Export) (clang : Bool) (header : String) (macros : Scalar.Helpers)

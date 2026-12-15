@@ -70,7 +70,7 @@ private def stagedFlags (i : Nat) : List Scalar.Variable → List Scalar.Variabl
     return if tmp.ty == .boolean then i::rest else rest
   | _,_ => none
 
-private def bound (args : List Formal) : Read (Nat × Test) := do
+def bound (args : List Formal) : Read (Nat × Test) := do
   let ⟨.variable id,test⟩ ← Objects.Parser.comparison | failure
   let some i := args.findIdx? (·.name == id) | failure
   let some ⟨.number ty,_,_⟩ := args[i]? | failure

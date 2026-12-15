@@ -183,7 +183,7 @@ private theorem exposure (ok : Supplied a.header h m) (body : a.body.represents 
       | none => simp [found] at live
       | some s =>
         simp [found] at live
-        exact received body found live.1.1 (by cases b <;> first | exact live.2 | exact live.1.2)
+        exact received body found (by rw [live.1.1]; decide) (by cases b <;> first | exact live.2 | exact live.1.2)
     · cases b
       · simp at staged
       simp only [↓reduceIte,List.mem_append] at staged
@@ -195,7 +195,7 @@ private theorem exposure (ok : Supplied a.header h m) (body : a.body.represents 
         | none => simp [found] at live
         | some s =>
           simp [found] at live
-          exact received body found live.1.2 live.2
+          exact received body found (by rw [live.1.2]; decide) live.2
       simp at vacant
       obtain ⟨j,below,rfl⟩ := vacant
       obtain ⟨slot,hit,_,ty,live⟩ := (signature a.target.1).output j below

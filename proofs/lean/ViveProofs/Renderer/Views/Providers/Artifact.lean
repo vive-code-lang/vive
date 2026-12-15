@@ -55,7 +55,7 @@ theorem admit : FrameOccupancy.Composition.Inputs a.chain.target.graph.records (
 
 theorem initialized : Storage (image a).definition.worker.params.length m (logical a h) (actual a h) := by
   have len := congrArg List.length a.modes
-  simp only [C.Views.Public.Wrapper.modes,List.length_append,List.length_replicate,List.length_map] at len
+  simp only [C.Views.Public.Wrapper.modes,List.length_append,List.length_map] at len
   exact len.symm ▸ in_.storage
 
 variable (sup : Connection src v logic host)

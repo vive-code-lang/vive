@@ -31,7 +31,7 @@ def publicResult (w : Wrapper) (h : Caller) : C.Views.Program.Next → ABI.Resul
 def prepare (product : C.Export) (h : Caller) (heap : Heap) (lib : Helpers) (control := true) : Sum ABI.Result Wrapper := Id.run do
   let ds := product.unit.definitions
   let some w := (C.Views.Public.lastDefinition ds).bind C.Views.Public.Parser.parse | return .inl .undefined
-  unless w.permits control && C.Views.allowed h.addresses w.grouped w.tests lib do return .inl (.returned (ABI.decline w) heap)
+  unless w.permits control && h.inBounds w.bounds && C.Views.allowed h.addresses w.grouped w.tests lib do return .inl (.returned (ABI.decline w) heap)
   let some f := C.Views.Program.resolve ds w.target | return .inl .undefined
   unless f.worker.params.map C.Views.Variable.mode = w.modes do return .inl .undefined
   return .inr w
@@ -80,17 +80,17 @@ theorem reject (bad : ¬Admitted h.addresses (wrapper a).regions) (link : Helper
   simp [prepare,a.header.last,a.header.parsed,eq,bad]
   rfl
 
-theorem ready (good : Admitted h.addresses (wrapper a).regions) (link : Helpers.Linked hlp) :
+theorem ready (good : Supplied (wrapper a) h m) (link : Helpers.Linked hlp) :
     prepare a.product h heap hlp = .inr (wrapper a) := by
-  have yes := (a.header.checks.linked link h.addresses).mpr good
-  simp [prepare,a.header.last,a.header.parsed,yes,(image a).resolved,a.modes]
+  have yes := (a.header.checks.linked link h.addresses).mpr good.admitted
+  simp [prepare,a.header.last,a.header.parsed,yes,good.bounds,(image a).resolved,a.modes]
   rfl
 
 theorem rejected (bad : ¬Admitted h.addresses (wrapper a).regions) (link : Helpers.Linked hlp) :
     run v a.product svc h heap st fuel hlp = (.returned (ABI.decline (wrapper a)) heap,st) := by
   rw [run,reject a bad link]
 
-theorem entered (good : Admitted h.addresses (wrapper a).regions) (link : Helpers.Linked hlp) :
+theorem entered (good : Supplied (wrapper a) h m) (link : Helpers.Linked hlp) :
     Visit v a.product host h m.regions st hlp out last ↔
       ∃ next, History a host h m st next last ∧ publicResult (wrapper a) h next = out := by
   simp only [Visit,ready a good link]

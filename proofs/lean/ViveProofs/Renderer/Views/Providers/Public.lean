@@ -41,13 +41,13 @@ theorem visits (has : Source a policy logic h m st obs final last) :
       Effect (wrapper a) h m obs final reply heap := by
   obtain ⟨flag,slots,trace,rep,area⟩ := source_to_trace a ok.args sup ok.admitted has
   obtain ⟨reply,heap,result_,match_⟩ := exposure a ok rep area
-  exact ⟨reply,heap,(entered a ok.admitted link).mpr ⟨_,trace,result_⟩,match_⟩
+  exact ⟨reply,heap,(entered a ok link).mpr ⟨_,trace,result_⟩,match_⟩
 
 theorem history_iff :
     Visit v a.product host h m.regions st hlp (.returned reply heap) last ↔ Agrees a policy logic h m st reply heap last := by
   constructor
   · intro ran
-    obtain ⟨worker,hit,e⟩ := (entered a ok.admitted link).mp ran
+    obtain ⟨worker,hit,e⟩ := (entered a ok link).mp ran
     cases worker <;> try contradiction
     obtain ⟨seen,final,source,rfl,rep,area⟩ := trace_to_source a ok.args sup ok.admitted hit policy
     obtain ⟨_,_,same,effect_⟩ := exposure a ok rep area
@@ -59,7 +59,7 @@ theorem history_iff :
     exact ret
 
 theorem history_defined (ran : Visit v a.product host h m.regions st hlp result last) : result ≠ .undefined := by
-  obtain ⟨state,hit,rfl⟩ := (entered a ok.admitted link).mp ran
+  obtain ⟨state,hit,rfl⟩ := (entered a ok link).mp ran
   cases state <;> try {intro e; cases e}
   case undefined => exact (trace_defined a ok.args sup ok.admitted hit rfl).elim
   case stop =>

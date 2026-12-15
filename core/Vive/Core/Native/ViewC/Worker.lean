@@ -7,7 +7,6 @@ import Vive.Core.Native.ViewC.Rules
 namespace Vive.Core.Native.ViewC
 
 def object : Ty → Option C.Views.Kind
-  | .boolean => some .flag
   | .fp _ => some .word
   | .octet => some (.fixed IntDomain.octet.rep)
   | .integer t =>

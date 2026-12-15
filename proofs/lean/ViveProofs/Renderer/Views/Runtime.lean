@@ -43,7 +43,7 @@ def preflight (unit : Vive.C.Export) (clang : Bool) (header : String) (h : Vive.
   let lib ← Parser.library clang header
   Vive.Core.Native.ViewC.preflight unit a (lib.link h)
 
-theorem admits (e : Vive.Core.Native.ViewC.Public q symbol value unit)
+theorem admits {value : Bool} (e : Vive.Core.Native.ViewC.Public q symbol value unit)
     (runtime : Checked clang header) (h : Vive.C.Scalar.Helpers) (a : Addresses) :
     preflight unit clang header h a = some true ↔
       ∃ rs, Vive.Core.Native.ViewC.footprints q value = some rs ∧ Admitted a rs := by

@@ -2509,6 +2509,14 @@ checks. Both tests use only argument values and refuse without writing.
 The reader preserves scalar test order and [checks](../Vive/C/Objects/Public/Admission.lean)
 the complete list against the declared bounds.
 
+Try `./vive coverage surface/tests/libraries/utf8/modules/client.vive valid`
+for a byte-view predicate. The [view reader](../Vive/Core/Native/ViewC/Public.lean)
+checks input intervals and matches each private result stage to the
+worker parameter. The [call proof](../../proofs/lean/ViveProofs/Renderer/Views/ABI.lean)
+covers named integer domains with unsigned 64-bit storage. Rejection
+preserves the result even when the index is inside the view. Success
+publishes word and Boolean results as unsigned 64-bit words in target byte order.
+
 When a wrapper takes one view and returns at least three unsigned
 words, it can test consecutive destinations in ascending or descending
 address order as one range. Otherwise it tests the ranges individually.

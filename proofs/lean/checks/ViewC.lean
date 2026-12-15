@@ -31,6 +31,33 @@ run_cmd do
       | throwError "incorrect padded prefix in the exported worker"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Small = 0..=3\npub fn pick(src:bytes, i:Small, enabled:bool):bool => enabled && src[i] == 0")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "pick")
+  let r := request false
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect r graph "pick" src)
+  let u := a.product.unit
+  let definitions := u.definitions.map (·.replace "UINT64_C(3)" "UINT64_C(4)")
+  if (Views.emission r graph "pick" (.ok {a.product with unit := {u with definitions}})).isOk then
+    throwError "accepted a widened input interval"
+  let bytes : Array UInt8 := #[0,17,0,19,0]
+  let heap := #[ByteArray.mk bytes,ByteArray.mk (Array.replicate 8 123)]
+  for big in [false,true] do
+    for (i,flag) in [(0,1),(0,0),(1,1),(4,1),(4,0)] do
+      let h : ABI.Caller := ⟨fun j => if j == 0 then 16 else 32,[.view ⟨some ⟨0,0⟩,5⟩,.word i,.word flag],fun _ => some ⟨1,0⟩,big⟩
+      let .returned (.flag ok) out := ABI.call u.definitions a.header.wrapper .specified 16 h heap
+        | throwError "missing byte comparison"
+      let expected : Array UInt8 := if i == 4 then Array.replicate 8 123 else
+        (Array.replicate 8 0).set! (if big then 7 else 0) (if i == 0 && flag == 1 then 1 else 0)
+      unless ok == (i != 4) && out[1]!.data == expected do throwError "wrong bounded result bytes"
+
+  let definitions := a.product.unit.definitions.map (·.replace "bool x3;" "uint64_t x3;")
+  let changed := {a.product with unit := {a.product.unit with definitions}}
+  let e ← IO.ofExcept (Views.emission r graph "pick" (.ok changed))
+  let candidate := Candidate.from (Thunk.mk fun _ => (r.prepare graph "pick").map (·.lowering))
+  if (Views.inspect e candidate).isOk then
+    throwError "accepted a word stage for a Boolean worker output"
+
+run_cmd
   -- The common prefix compares two local windows in each group.
   let src ← Vive.Compiler.load "../../core/std/byte_scans.vive"
   let name := "byte_common_prefix"

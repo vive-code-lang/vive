@@ -55,7 +55,7 @@ def invoke (text : String) (product : C.Export) (clang : Bool) (header : String)
     (h : Caller) (heap : Heap) (fuel : Nat) : ABI.Result :=
   match (C.Views.Public.lastDefinition product.unit.definitions).bind C.Views.Public.Parser.parse,C.Views.Runtime.Parser.library clang header with
   | some w,some lib =>
-    if C.Views.allowed h.addresses w.grouped w.tests (lib.link macros) then
+    if h.inBounds w.bounds && C.Views.allowed h.addresses w.grouped w.tests (lib.link macros) then
       match called w text product.unit h heap fuel with
       | none => .undefined
       | some result => finish w result h heap
@@ -91,10 +91,10 @@ theorem rejected (no : ¬Admitted h.addresses pub.wrapper.regions) :
   simp [invoke,pub.last,pub.parsed,rt.parsed,exact_,no,ABI.decline,pub.result]
 
 include rt pub in
-theorem entered (yes : Admitted h.addresses pub.wrapper.regions)
+theorem entered (unbounded : pub.wrapper.bounds = []) (yes : Admitted h.addresses pub.wrapper.regions)
     (ok : called pub.wrapper text product.unit h heap n = some out) :
     invoke text product clang header macros h heap n = finish pub.wrapper out h heap := by
   have pass := (pub.checks.linked (Runtime.linked rt macros) h.addresses).mpr yes
-  simp [invoke,pub.last,pub.parsed,rt.parsed,pass,ok]
+  simp [invoke,pub.last,pub.parsed,rt.parsed,pass,unbounded,Caller.inBounds,C.Objects.Public.inBounds,ok]
 
 end ViveProofs.Protocols.Callbacks.Client

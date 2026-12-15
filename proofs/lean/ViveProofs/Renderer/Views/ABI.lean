@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Objects.Intervals
 import ViveProofs.Renderer.Views.ABI.Loans
 import ViveProofs.Renderer.Views.ABI.Response
 import ViveProofs.Renderer.Views.Group.Fuel
@@ -30,6 +31,7 @@ structure Supplied (w : Wrapper) (h : Caller) (m : Memory) : Prop where
   args : Operands w h m
   destinations : Destinations w h m.regions
   admitted : Admitted h.addresses w.regions
+  bounds : h.inBounds w.bounds
 
 structure Effect (w : Wrapper) (h : Caller) (m : Memory) (obs : Observation) (final : Memory) (reply : Reply) (heap : Heap) : Prop where
   worker : Interleaving.Confined (writable w h) m final
@@ -41,12 +43,41 @@ theorem rejected (e : Emission req source root origin profile) (bad : ¬ Admitte
   have pass := e.header.checks.linked (Runtime.linked rt macros) h.addresses
   simp [run,e.header.last,e.header.parsed,rt.parsed,call,pass,bad]
 
+theorem boundsAgree (h : Caller) (q : Proc) (within : ∀ r ∈ q.args.zipIdx, r.1.live → r.2 < h.inputs.length) :
+    h.inBounds (Native.ObjectC.inputBounds q) ↔ h.domains q :=
+  ViveProofs.Renderer.Objects.Public.intervals q h.scalars h.scalarValue (by
+    intro key found live _
+    simp [Caller.scalars,within key found live])
+
+theorem intervals (e : Emission req source root origin profile) (length : h.inputs.length = e.header.wrapper.inputs.length) :
+    h.inBounds e.header.wrapper.bounds ↔ h.domains e.original.decl := by
+  rw [e.header.bounds]
+  apply boundsAgree
+  rintro ⟨slot,i⟩ found live
+  have sig := signature e.header.layout
+  have width := sig.arity
+  have hit := List.mem_zipIdx_iff_getElem?.mp found
+  have inside := (List.getElem?_eq_some_iff.mp hit).1
+  change i < h.inputs.length
+  by_cases good : i < h.inputs.length
+  · exact good
+  obtain ⟨dst,at_,empty,_⟩ := sig.output (i-h.inputs.length) (by omega)
+  rw [show e.header.wrapper.inputs.length + (i-h.inputs.length) = i by omega] at at_
+  cases Option.some.inj (at_.symm.trans hit)
+  change slot.live = true at live
+  simp [live] at empty
+
 include rt in
-private theorem entered (good : Admitted h.addresses a.header.wrapper.regions) :
+theorem outside (e : Emission req source root origin profile) (bad : ¬ h.inBounds e.header.wrapper.bounds) :
+    run e.product clang header macros fuel h heap = .returned (decline e.header.wrapper) heap := by
+  simp [run,e.header.last,e.header.parsed,rt.parsed,call,bad]
+
+include rt in
+private theorem entered (good : Supplied a.header.wrapper h m) :
     run a.product clang header macros fuel h heap = finish a.header.wrapper h
       (C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) heap) := by
-  have pass := (a.header.checks.linked (Runtime.linked rt macros) h.addresses).mpr good
-  simp [run,a.header.last,a.header.parsed,rt.parsed,call,pass,invoke,a.image.resolved,a.arguments,
+  have pass := (a.header.checks.linked (Runtime.linked rt macros) h.addresses).mpr good.admitted
+  simp [run,a.header.last,a.header.parsed,rt.parsed,call,pass,good.bounds,invoke,a.image.resolved,a.arguments,
     C.Views.Program.invoke,C.Views.Program.resolved]
 
 private theorem exposure (ok : Supplied a.header.wrapper h m) (body : a.represents good c obs final)
@@ -66,11 +97,11 @@ theorem returns (source_ : Completed source a.original policy (h.logical a.heade
       Effect a.header.wrapper h m obs final reply heap := by
   obtain ⟨fuel,b,slots,ran,body,edits⟩ := a.source_to_c (ok.args.entry ok.admitted) source_
   obtain ⟨reply,heap,done,effect⟩ := exposure a ok body edits
-  exact ⟨fuel,reply,heap,by rw [entered a rt macros ok.admitted,ran]; exact done,effect⟩
+  exact ⟨fuel,reply,heap,by rw [entered a rt macros ok,ran]; exact done,effect⟩
 
 theorem returns_more (done : run a.product clang header macros fuel h m.regions = .returned reply heap) (more : fuel ≤ k) :
     run a.product clang header macros k h m.regions = .returned reply heap := by
-  rw [entered a rt macros ok.admitted] at done ⊢
+  rw [entered a rt macros ok] at done ⊢
   cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) m.regions <;>
     rw [ran] at done <;> try contradiction
   rw [Group.invoke_more ran more]
@@ -80,7 +111,7 @@ theorem returns_more (done : run a.product clang header macros fuel h m.regions 
 theorem reflects (policy : RunPolicy) (ret : run a.product clang header macros fuel h m.regions = .returned reply heap) :
     ∃ seen after, Completed source a.original policy (h.logical a.header.wrapper.outputs.length) m seen after ∧
       Effect a.header.wrapper h m seen after reply heap := by
-  rw [entered a rt macros ok.admitted] at ret
+  rw [entered a rt macros ok] at ret
   cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) m.regions <;>
     rw [ran] at ret <;> try contradiction
   obtain ⟨result,final,src,rfl,body,edits⟩ := a.c_to_source (ok.args.entry ok.admitted) policy ran
@@ -102,7 +133,7 @@ theorem source_iff (policy : RunPolicy) :
 
 theorem defined (fuel : Nat) : run a.product clang header macros fuel h m.regions ≠ .undefined := by
   let policy : RunPolicy := {}
-  rw [entered a rt macros ok.admitted]
+  rw [entered a rt macros ok]
   cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) m.regions with
   | running _ => simp [finish]
   | undefined => exact (a.defined (ok.args.entry ok.admitted) policy fuel ran).elim
