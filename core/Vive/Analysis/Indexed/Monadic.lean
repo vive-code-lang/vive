@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 namespace Vive.Analysis.Indexed
 
-variable {α β σ : Type u} {m : Type u → Type v} [Monad m]
+section
+variable {β : Type u} {m : Type u → Type v} [Monad m]
 
 /-- Indexed traversal has the same order and effects as reading index pairs. -/
 theorem mapIdxM_list [LawfulMonad m] (xs : List γ) (f : Nat → γ → m β) :
@@ -20,6 +21,10 @@ theorem mapIdxM_array [LawfulMonad m] (xs : Array γ) (f : Nat → γ → m β) 
     xs.mapIdxM f = xs.zipIdx.mapM fun (x,i) => f i x := by
   rcases xs with ⟨xs⟩
   rw [List.mapIdxM_toArray,Array.zipIdx_toArray,List.mapM_toArray,mapIdxM_list]
+
+end
+
+variable {α : Type a} {β : Type b} {σ : Type u} {m : Type u → Type v} [Monad m]
 
 /-- Visit paired inputs and formals in order, stopping at the shorter list. -/
 abbrev foldPairsM [LawfulMonad m] (xs : List α) (ys : List β) (init : σ)
@@ -48,7 +53,7 @@ private theorem pairs_eq [LawfulMonad m] (f : σ → Nat → α → β → m σ)
 @[inline] private def pairsDirect [LawfulMonad m] (xs : List α) (ys : List β) (init : σ) (f : σ → Nat → α → β → m σ) :=
   pairs f xs ys 0 init
 
-@[csimp] private theorem foldPairsM_eq : @foldPairsM.{u,v} = @pairsDirect.{u,v} := by
+@[csimp] private theorem foldPairsM_eq : @foldPairsM = @pairsDirect := by
   funext α β σ m _ _ xs ys init f
   exact (pairs_eq f xs ys 0 init).symm
 
@@ -65,8 +70,18 @@ theorem mapPairsM_unindexed [LawfulMonad m] (xs : List α) (ys : List β) (f : �
     (f : Nat → α → β → m σ) : m (List σ) := do
   return (← pairs (fun out i x y => do return (← f i x y) :: out) xs ys 0 []).reverse
 
-@[csimp] private theorem mapPairsM_eq : @mapPairsM.{u,v} = @mapPairsDirect.{u,v} := by
+@[csimp] private theorem mapPairsM_eq : @mapPairsM = @mapPairsDirect := by
   funext α β σ m _ _ xs ys f
   simp [mapPairsM,mapPairsDirect,pairs_eq,List.mapM_eq_reverse_foldlM_cons]
+
+/- Lean 4.19 compiles List.zip before its stack-safe zipWith.
+   Share the same ordered traversal for all paired frames. -/
+private def paired {α : Type u} {β : Type v} (xs : List α) (ys : List β) : List (α × β) :=
+  mapPairsM (m := Id) xs ys fun _ x y => pure (x,y)
+
+@[csimp] private theorem zip_eq : @List.zip = @paired := by
+  funext α β xs ys
+  rw [paired,mapPairsM_unindexed]
+  simp
 
 end Vive.Analysis.Indexed

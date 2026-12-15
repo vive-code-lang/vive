@@ -1,5 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
+
 namespace Vive.Analysis.Indexed
+
+/-- Read a declaration by position, sharing one frame across the walk. -/
+@[inline] def ordinals (xs : List α) : {slots : Array α // ∀ i : Nat, xs[i]? = slots[i]?} :=
+  ⟨xs.toArray, by simp⟩
 
 /-- Walk the original predicate once in index order. The default bounded
     decision rebinds the predicate at every predecessor. -/

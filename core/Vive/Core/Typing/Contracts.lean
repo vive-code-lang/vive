@@ -95,12 +95,13 @@ theorem included {α : Type} {start : Env → List α} {site : Env → Notes →
     hit x (localSub _ _ _ _ hx)
 
 def guarded (g : Env) : List Input :=
+  let slots := g.caller.args.toArray
   (ScalarInputs.readPositions g.caller).flatMap fun i =>
-    if g.caller.args[i]?.any (·.ty.isScalar) then [(g.caller.name,i)] else []
+    if slots[i]?.any (·.ty.isScalar) then [(g.caller.name,i)] else []
 
 theorem guarded_iff : Contains s (guarded g) ↔
     ∀ i ∈ ScalarInputs.readPositions g.caller, ∀ a, g.caller.args[i]? = some a → a.ty.isScalar → (g.caller.name,i) ∈ s := by
-  simp only [Contains,guarded,List.forall_mem_flatMap]
+  simp only [Contains,guarded,List.getElem?_toArray,List.forall_mem_flatMap]
   apply forall_congr'; intro i
   apply forall_congr'; intro _
   cases g.caller.args[i]? <;> simp

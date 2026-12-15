@@ -169,9 +169,17 @@ pub fn caller(x:Label<f32>) -> result:word
         self.check_proofs("renderedWorker", "renderedViews")
 
     def test_wide_explicit_exit(self):
-        names = " ".join(f"x{i}" for i in range(32768))
-        self.source.write_text(f"pub proc caller ( {names}:word ) ok {names} err =\n  return ok\nend\n")
-        subprocess.check_output([VIVE, "check", self.source])
+        names = " ".join(f"x{i}" for i in range(131072))
+        self.source.write_text(f"""proc worker ({names}:word) ok {names} err =
+  return ok
+end
+pub proc caller ({names}:word) ok = err =
+  call worker {names} ?
+  return ok
+end
+""")
+        reply = subprocess.check_output([VIVE, "coverage", self.source, "--typing"])
+        self.assertEqual(json.loads(reply)["typing"]["status"], "proved")
 
     def test_missing_destination_after_wide_call(self):
         inputs = "x " * 131072

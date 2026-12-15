@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Calls
+import Vive.Analysis.Indexed
 
 /-! Resolve the caller variable and the callee parameter mode before
     entering a nested C worker. An addressed actual supplies its

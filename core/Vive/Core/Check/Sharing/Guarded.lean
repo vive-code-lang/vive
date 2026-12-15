@@ -48,6 +48,7 @@ theorem indexed_lookup (p : Checked) : (Forwarding.indexed p).find? = p.findProc
 
 theorem guarded_lookup (run : checkRequiredReadOnly p = .ok ()) (found : p.findProc? q.decl.name = some q)
     (member : q ∈ p.procs) (guard_ : key ∈ Contracts.guarded (env p q.decl plan)) : ReadPlan p key := by
+  simp only [Contracts.guarded,List.getElem?_toArray] at guard_
   obtain ⟨idx,asked,hit⟩ := List.mem_flatMap.mp guard_
   change key ∈ (if q.decl.args[idx]?.any (·.ty.isScalar) then [(q.decl.name,idx)] else []) at hit
   split at hit <;> try contradiction
