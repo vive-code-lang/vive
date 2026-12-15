@@ -122,6 +122,10 @@ require every occurrence of an actual to remain unprojected and retain
 the input. The [bounds check](../Vive/Core/Optimize/Elision/Provider.lean)
 inspects every retained input in one pass. It accepts a projected window
 when the callee retains its input and the caller restores the parent.
+For other calls, the [bounds proof](../Vive/Core/Optimize/Elision/Frames.lean)
+follows the callee’s instructions with the same frame solver. It tracks
+words and extents, so writing an owner’s payload can preserve an earlier
+bounds check even when the whole owner changes.
 For a primitive, [the success footprint](../Vive/Core/ScalarForwarding.lean)
 covers both ordinary exits. Without a write summary, every explicit
 operand loses eligibility. If the primitive can reach other slots, every

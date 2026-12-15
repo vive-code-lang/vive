@@ -7,7 +7,7 @@ import Vive.Analysis.Reachable.Fold
 
 namespace Vive.Core.CallFrame
 
-/-- The named formal retains its whole input on the specified ordinary exit. -/
+/-- The named formal preserves the selected observation on this exit. -/
 abbrev Claim := String × Nat × Bool
 abbrev Plan := Std.HashSet Claim
 abbrev Bodies := String → Option (Array Instr)
@@ -26,26 +26,31 @@ where
     let q ← index.get[n]?
     body? methods q.decl q.code
 
-/-- Check every occurrence of an actual, including forwarded captures. An
-    unrelated window cannot replace the descriptor of a plain formal. -/
-def keeps (plan : Plan) (i : Nat) (ok : Bool) : Op → Bool
+inductive Observation where
+  | slot
+  | address
+
+/-- Check every occurrence of a call argument, including captures.
+    A store can change a payload without changing its extent. -/
+def keeps (plan : Plan) (i : Nat) (ok : Bool) (op : Op) (view := Observation.slot) : Bool :=
+  match op with
   | .call name _ args windows => ScalarInputs.keepsActual args windows i fun j => plan.contains (name,j,ok)
-  | op => ScalarInputs.primitiveKeeps i op ok
+  | op => ((view matches .address) && (op matches .store ..)) || ScalarInputs.primitiveKeeps i op ok
 
 /-- An opaque protocol refusal can leave the selected graph. A path
     beyond that edge cannot rely on further callee claims. -/
-@[inline] def carries (plan : Plan) (i : Nat) (held : Bool) (op : Op) (ok : Bool) :=
-  held && (ok || op.canTakeFailure) && keeps plan i ok op
+@[inline] def carries (plan : Plan) (i : Nat) (held : Bool) (op : Op) (ok : Bool) (view := Observation.slot) :=
+  held && (ok || op.canTakeFailure) && keeps plan i ok op view
 
-def advance (code : Array Instr) (plan : Plan) (i pc : Nat) (held : Bool) : List (Nat × Bool) :=
-  outcomes code[pc]? held (carries plan i held)
+@[inline] def advance (code : Array Instr) (plan : Plan) (i pc : Nat) (held : Bool) (view := Observation.slot) : List (Nat × Bool) :=
+  outcomes code[pc]? held (fun op ok => carries plan i held op ok view)
 
 open Analysis.Reachable
 
 /-- Two states per PC suffice. Both possible outcomes are considered even if
     only one of them retains the actual. -/
-def edges (code : Array Instr) (plan : Plan) (i : Nat) (at_ : Nat × Bool) :=
-  Except.ok (ε := String) (advance code plan i at_.1 at_.2)
+def edges (code : Array Instr) (plan : Plan) (i : Nat) (at_ : Nat × Bool) (view := Observation.slot) :=
+  Except.ok (ε := String) (advance code plan i at_.1 at_.2 view)
 
 def intact (code : Array Instr) (ok : Bool) (at_ : Nat × Bool) : Bool :=
   match code[at_.1]? with
@@ -57,12 +62,13 @@ def intact (code : Array Instr) (ok : Bool) (at_ : Nat × Bool) : Bool :=
 @[inline] def pointIndex (pt : Nat × Bool) : Nat :=
   2 * pt.1 + pt.2.toNat
 
-def checks (lookup : Bodies) (plan : Plan) (key : Claim) : Bool :=
+def checks (lookup : Bodies) (plan : Plan) (key : Claim) (view := Observation.slot) : Bool :=
+  let formal := key.2.1
   (lookup key.1).any fun code =>
     ControlFlow.allIndexed (2 * code.size) pointIndex [(0,true)]
-      (fun pt => advance code plan key.2.1 pt.1 pt.2) (intact code key.2.2)
+      (fun pt => advance code plan formal pt.1 pt.2 view) (intact code key.2.2)
 
-def closed (lookup : Bodies) (plan : Plan) := plan.toList.all (checks lookup plan)
+def closed (lookup : Bodies) (plan : Plan) (view := Observation.slot) := plan.toList.all (fun k => checks lookup plan k view)
 
 def validates (p : Checked) (plan : Plan) := closed (bodies p) plan
 
@@ -106,14 +112,14 @@ theorem loss (p : Plan) (h : k ∈ p) : (p.erase k).size + 1 = p.size := by
   omega
 
 /-- Rechecking a failed claim schedules both outcomes of each parent. -/
-def drain (lookup : Bodies) (back : Parents) (plan : Plan) (pending : List Claim) (queued : Plan) : Plan :=
+def drain (lookup : Bodies) (back : Parents) (plan : Plan) (pending : List Claim) (queued : Plan) (view := Observation.slot) : Plan :=
   match pending with
   | [] => plan
   | k::ks =>
-    if _bad : k ∈ plan ∧ checks lookup plan k = false then
+    if _bad : k ∈ plan ∧ checks lookup plan k view = false then
       let rest := revisit back k ks (queued.erase k)
-      drain lookup back (plan.erase k) rest.1 rest.2
-    else drain lookup back plan ks (queued.erase k)
+      drain lookup back (plan.erase k) rest.1 rest.2 view
+    else drain lookup back plan ks (queued.erase k) view
 termination_by (plan.size,pending.length)
 decreasing_by
   · exact Prod.Lex.left _ _ (by have := loss plan _bad.1; omega)
@@ -133,12 +139,12 @@ where
   @[inline] record (acc : List Formal × Parents) (r : Formal × List Formal) :=
     (r.1 :: acc.1,addParents acc.2 r.1 r.2)
 
-def inferFrom (lookup : Bodies) (needs : List Formal) : Plan :=
+def inferFrom (lookup : Bodies) (needs : List Formal) (view := Observation.slot) : Plan :=
   if needs.isEmpty then {} else
   let (work,back) := discoveryIndex lookup needs
   let claims := work.flatMap exits
   let plan := Std.HashSet.ofList claims
-  drain lookup back plan claims plan
+  drain lookup back plan claims plan view
 
 def infer (p : Checked) : Plan :=
   inferFrom (bodies p) (p.procs.flatMap fun q => demands q.code)

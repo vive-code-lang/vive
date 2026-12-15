@@ -4,10 +4,10 @@ import Vive.Core.CallFrame
 namespace Vive.Core.CallFrame
 open Analysis.Reachable
 
-private theorem drain_greatest (good : closed lookup a)
+private theorem drain_greatest (good : closed lookup a view)
     (domain : ∀ i ∈ scope, children lookup i ⊆ scope) (initial : Extends scope a plan) :
-    Extends scope a (drain lookup back plan todo queued) := by
-  have remove {q : Plan} {k : Claim} (contains : Extends scope a q) (bad : checks lookup q k = false) :
+    Extends scope a (drain lookup back plan todo queued view) := by
+  have remove {q : Plan} {k : Claim} (contains : Extends scope a q) (bad : checks lookup q k view = false) :
       Extends scope a (q.erase k) := by
     intro c site has
     have ne : c ≠ k := by
@@ -18,7 +18,7 @@ private theorem drain_greatest (good : closed lookup a)
       rw [bad] at current
       contradiction
     simpa [ne,Ne.symm ne] using contains c site has
-  fun_induction drain lookup back plan todo queued
+  fun_induction drain lookup back plan todo queued view
   · rw [drain]; exact initial
   · rename_i bad rest ih
     rw [drain,dif_pos bad]
@@ -37,8 +37,8 @@ theorem Demanded.nonempty (h : Demanded lookup needs f) : needs.isEmpty = false 
   | root mem => cases needs <;> simp_all
   | step _ _ _ ih => exact ih
 
-private theorem drain_subset : k ∈ drain lookup back plan todo queued → k ∈ plan := by
-  fun_induction drain lookup back plan todo queued
+private theorem drain_subset : k ∈ drain lookup back plan todo queued view → k ∈ plan := by
+  fun_induction drain lookup back plan todo queued view
   · rw [drain]; exact id
   · rename_i h _ ih
     rw [drain,dif_pos h]; exact fun m => (Std.HashSet.mem_erase.mp (ih m)).2
@@ -46,7 +46,7 @@ private theorem drain_subset : k ∈ drain lookup back plan todo queued → k �
     rw [drain,dif_neg h]; exact ih
 
 /-- No successful claim can arise outside the discovered forwarding graph. -/
-theorem inferFrom_reached (hit : k ∈ inferFrom lookup needs) : Demanded lookup needs (formal k) := by
+theorem inferFrom_reached (hit : k ∈ inferFrom lookup needs view) : Demanded lookup needs (formal k) := by
   simp only [inferFrom,discoveryIndex_eq] at hit
   split at hit
   · simp at hit
@@ -58,7 +58,7 @@ theorem inferFrom_reached (hit : k ∈ inferFrom lookup needs) : Demanded lookup
     exact ((reachableFromRoots_exact d).2.1 _).mp mem
 
 theorem inferFrom_greatest_reached (discovery_ : discovery lookup needs = .ok work) (asked : Demanded lookup needs (formal k))
-    (valid : closed lookup plan) (contains : k ∈ plan) : k ∈ inferFrom lookup needs := by
+    (valid : closed lookup plan view) (contains : k ∈ plan) : k ∈ inferFrom lookup needs view := by
   obtain ⟨_,exact_,more⟩ := reachableFromRoots_exact discovery_
   have nonempty := asked.nonempty
   have initial : Extends work plan (Std.HashSet.ofList (work.flatMap exits)) :=
@@ -72,14 +72,14 @@ theorem inferFrom_greatest_reached (discovery_ : discovery lookup needs = .ok wo
   exact drain_greatest valid closed_ initial _ ((exact_ _).mpr asked) contains
 
 theorem inferFrom_greatest (discovery_ : discovery lookup needs = .ok work) (asked : formal k ∈ needs)
-    (valid : closed lookup plan) (contains : k ∈ plan) : k ∈ inferFrom lookup needs :=
+    (valid : closed lookup plan view) (contains : k ∈ plan) : k ∈ inferFrom lookup needs view :=
   inferFrom_greatest_reached discovery_ (.root asked) valid contains
 
 /-- Two successful discoveries agree on claims for formals reached by both. -/
 theorem inferFrom_agrees (left : ∃ order, discovery lookup xs = .ok order)
     (right : ∃ order, discovery lookup ys = .ok order)
     (x : Demanded lookup xs (formal k)) (y : Demanded lookup ys (formal k)) :
-    k ∈ inferFrom lookup xs ↔ k ∈ inferFrom lookup ys := by
+    k ∈ inferFrom lookup xs view ↔ k ∈ inferFrom lookup ys view := by
   obtain ⟨_,left⟩ := left
   obtain ⟨_,right⟩ := right
   exact ⟨inferFrom_greatest_reached right y (inferredFrom_closed _ _),

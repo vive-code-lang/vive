@@ -12,7 +12,7 @@ private theorem distinct (lookup : Bodies) (needs : List Formal) :
   exact (Analysis.Reachable.reachableFromRoots_exact h).1
 
 theorem inferredFrom_closed (lookup : Bodies) (needs : List Formal) :
-    closed lookup (inferFrom lookup needs) = true := by
+    closed lookup (inferFrom lookup needs view) view = true := by
   simp only [inferFrom,discoveryIndex_eq]
   split
   · simp [closed]

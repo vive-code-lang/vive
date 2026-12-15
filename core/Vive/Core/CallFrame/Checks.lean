@@ -7,13 +7,14 @@ namespace Vive.Core.CallFrame
 open Analysis.Reachable
 
 /-- Finite paths through the calls and both ordinary exits of one body. -/
-abbrev Path (code : Array Instr) (s : Plan) (i : Nat) := Reach [(0,true)] (edges code s i)
+abbrev Path (code : Array Instr) (s : Plan) (i : Nat) (at_ : Nat × Bool) (view := Observation.slot) :=
+  Reach [(0,true)] (fun x => edges code s i x view) at_
 
 /-- Preservation concerns all syntactic paths to this exit, including
     loop backedges. An unavailable body supplies no preservation claim. -/
-def Preserves (lookup : Bodies) (s : Plan) (k : Claim) : Prop :=
+def Preserves (lookup : Bodies) (s : Plan) (k : Claim) (view := Observation.slot) : Prop :=
   ∃ code, lookup k.1 = some code ∧
-    ∀ pc held, Path code s k.2.1 (pc,held) → intact code k.2.2 (pc,held)
+    ∀ pc held, Path code s k.2.1 (pc,held) view → intact code k.2.2 (pc,held)
 
 private theorem pointIndex_inj (x y : Nat × Bool) (h : pointIndex x = pointIndex y) : x = y := by
   obtain ⟨i,a⟩ := x
@@ -27,7 +28,7 @@ private theorem pointIndex_bound (x : Nat × Bool) (ok : intact code exit x) :
     cases x.2 <;> simp <;> omega
   · simp [intact,Array.getElem?_eq_none (Nat.le_of_not_gt bound)] at ok
 
-theorem checks_iff : checks lookup s k ↔ Preserves lookup s k := by
+theorem checks_iff : checks lookup s k view ↔ Preserves lookup s k view := by
   cases h : lookup k.1 with
   | none => simp [Preserves,checks,h]
   | some code =>
@@ -42,7 +43,7 @@ theorem checks_iff : checks lookup s k ↔ Preserves lookup s k := by
 
 /-- Transferring a claim depends only on its edges and exit predicates. -/
 theorem checks_congr (before : src k.1 = some a) (after : dst k.1 = some b)
-    (step : edges a s k.2.1 = edges b s k.2.1) (same : intact a k.2.2 = intact b k.2.2) :
+    (step : (fun x => edges a s k.2.1 x) = (fun x => edges b s k.2.1 x)) (same : intact a k.2.2 = intact b k.2.2) :
     checks src s k = checks dst s k := by
   apply Bool.eq_iff_iff.mpr
   simp [checks_iff,Preserves,before,after,Path,step,same]
@@ -116,7 +117,7 @@ theorem discovered (p : Checked) (roots : List Formal) : ∃ found, discovery (b
   exact List.mem_map_of_mem (List.mem_of_find?_eq_some place)
 
 theorem keeps_call :
-    keeps plan i ok (.call name ts args ws) ↔
+    keeps plan i ok (.call name ts args ws) view ↔
       ∀ j, (i,j) ∈ args.zipIdx → (name,j,ok) ∈ plan ∧ ws.any (·.position == j) = false := by
   change ScalarInputs.keepsActual args ws i (fun j => plan.contains (name,j,ok)) ↔ _
   rw [ScalarInputs.keepsActual_iff]
@@ -128,8 +129,8 @@ def Extends (scope : List Formal) (s t : Plan) : Prop :=
   ∀ k, formal k ∈ scope → k ∈ s → k ∈ t
 
 private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwards code (· == i)) s t)
-    (site : code[pc]? = some (.step op y n)) (retained : keeps s i side op = true) :
-    keeps t i side op = true := by
+    (site : code[pc]? = some (.step op y n)) (retained : keeps s i side op view = true) :
+    keeps t i side op view = true := by
   cases op <;> try exact retained
   case call label ts args ws =>
     rw [keeps_call] at retained ⊢
@@ -140,11 +141,11 @@ private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwar
     exact ⟨_,_,_,_,_,i,Array.mem_toList.mpr (Array.mem_of_getElem? site),operand,by simp⟩
 
 theorem edge (atPC : code[pc]? = some (.step op yes no)) (legal : ok = true ∨ canRefuse op) :
-    ((if ok then yes else no),carries plan i held op ok) ∈ advance code plan i pc held :=
-  outcome (next := carries plan i held) atPC legal
+    ((if ok then yes else no),carries plan i held op ok view) ∈ advance code plan i pc held view :=
+  outcome (next := fun op ok => carries plan i held op ok view) atPC legal
 
-theorem step_edge (atPC : code[pc]? = some (.step op yes no)) (passed : v ∈ advance code plan i pc held) :
-    ∃ ok, (ok = true ∨ canRefuse op) ∧ v = ((if ok then yes else no),carries plan i held op ok) := by
+theorem step_edge (atPC : code[pc]? = some (.step op yes no)) (passed : v ∈ advance code plan i pc held view) :
+    ∃ ok, (ok = true ∨ canRefuse op) ∧ v = ((if ok then yes else no),carries plan i held op ok view) := by
   simp only [advance,atPC,List.mem_cons] at passed
   rcases passed with eq | no
   · exact ⟨true,.inl rfl,eq⟩
@@ -152,8 +153,8 @@ theorem step_edge (atPC : code[pc]? = some (.step op yes no)) (passed : v ∈ ad
   exact ⟨false,.inr (by assumption),List.mem_singleton.mp no⟩
 
 private theorem parallel_path (more : Extends (forwards code (· == i)) s t)
-    (visit : Path code t i a) :
-    ∃ held, Path code s i (a.1,held) ∧ (held = true → a.2 = true) := by
+    (visit : Path code t i a view) :
+    ∃ held, Path code s i (a.1,held) view ∧ (held = true → a.2 = true) := by
   induction visit with
   | root member =>
     cases List.mem_singleton.mp member
@@ -172,12 +173,12 @@ private theorem parallel_path (more : Extends (forwards code (· == i)) s t)
       | fault | ret _ => simp [advance,hit] at mem
       | step op y n =>
         obtain ⟨ok,legal,rfl⟩ := step_edge hit mem
-        refine ⟨carries s i before op ok,.step prior rfl (edge hit legal),?_⟩
+        refine ⟨carries s i before op ok view,.step prior rfl (edge hit legal),?_⟩
         simp only [carries,Bool.and_eq_true]
         exact fun kept => ⟨⟨cmp kept.1.1,kept.1.2⟩,more_kept more hit kept.2⟩
 
-theorem extends_check (h : checks lookup s k = true) (incl : Extends (children lookup (formal k)) s t) :
-    checks lookup t k = true := by
+theorem extends_check (h : checks lookup s k view = true) (incl : Extends (children lookup (formal k)) s t) :
+    checks lookup t k view = true := by
   obtain ⟨code,hit,ok⟩ := checks_iff.mp h
   refine checks_iff.mpr ⟨code,hit,?_⟩
   intro pc held path

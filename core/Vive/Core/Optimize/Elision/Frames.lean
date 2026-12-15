@@ -25,16 +25,9 @@ private theorem store (raw : runOp policy s m (.store v i val) = .ok out) :
       dsimp only at done
       split at done <;> cases done
       · rfl
-      · have bound : v < s.size := by
-          by_cases h : v < s.size
-          · exact h
-          simp [liveAt,Array.getElem?_eq_none (Nat.le_of_not_gt h)] at live
-        have after := liveAt_set_self (s := s) bound (.owner epoch (cells.set! idx.toNat word))
-        have was : s[v]?.join = some (.owner epoch cells) := by
-          unfold liveAt at live
-          split at live <;> simp_all
-        have now : (s.set! v (some (.owner epoch (cells.set! idx.toNat word))))[v]?.join =
-            some (.owner epoch (cells.set! idx.toNat word)) := by simp [Array.set!_eq_setIfInBounds,bound]
+      · have was := Slots.present.mp (liveAt_iff.mp live)
+        have after := liveAt_set_self (Array.getElem?_eq_some_iff.mp was).1 (.owner epoch (cells.set! idx.toNat word))
+        have now := Slots.present.mp (liveAt_iff.mp after)
         cases x <;> simp only [Variable.slot] at hit <;> subst v <;>
           simp only [values,Range.word,readArg,extent,was,now,length,readLength,after,live,pure,bind,Except.pure,Except.bind,
             Except.toOption,Option.getD_some] <;> simp [Array.set!_eq_setIfInBounds]
@@ -69,46 +62,18 @@ private theorem observed (same : observe t x.slot = observe s x.slot) : values t
 
 private theorem observed_op (raw : runOp policy s m op = .ok out)
     (kept : addressKept plan i out.ok op = true) : observe out.slots i = observe s i := by
-  unfold addressKept addressOp at kept
-  split at kept
-  · rw [observes,observes,Reference.run_size raw]
+  have either : (op matches .store ..) || CallFrame.keeps plan i out.ok op := by
+    cases op <;> exact kept
+  rcases Bool.or_eq_true_iff.mp either with store_ | held
+  · cases op <;> cases store_
+    rw [observes,observes,Reference.run_size raw]
     simp only [obs,store raw]
-  · unfold observe; rw [CallFrame.primitive_frame raw kept]
+  · unfold observe; rw [CallFrame.primitive_frame raw held]
 
 def Authorized (p : Checked) (plan : CallFrame.Plan) :=
-  CallFrame.closed (addressBodies (CallFrame.bodies p)) plan
+  CallFrame.closed (CallFrame.bodies p) plan .address
 
-private def Visit (plan : CallFrame.Plan) (p : CheckedProc) (entry : Slots) (pc : Nat) (s : Slots) :=
-  ∀ i, ∃ held, CallFrame.Path (p.code.map addressInstr) plan i (pc,held) ∧
-    (held = true → observe s i = observe entry i)
-
-private theorem declared (op : Op) : CallFrame.canRefuse (addressOp op) = CallFrame.canRefuse op := by
-  unfold addressOp
-  split <;> rfl
-
-private theorem Visit.step (prior : Visit plan p entry pc s)
-    (site : p.code[pc]? = some (.step op yes no))
-    (legal : ok = true ∨ CallFrame.canRefuse op)
-    (kept : ∀ i, addressKept plan i ok op → observe t i = observe s i) :
-    Visit plan p entry (if ok then yes else no) t := by
-  intro i
-  obtain ⟨h,trace,same⟩ := prior i
-  refine ⟨CallFrame.carries plan i h (addressOp op) ok,.step trace rfl ?_,fun hit =>
-    (kept i (CallFrame.carried hit).2).trans (same (CallFrame.carried hit).1)⟩
-  have hit : (p.code.map addressInstr)[pc]? = some (.step (addressOp op) yes no) := by simp [site,addressInstr]
-  exact CallFrame.edge hit (by rwa [declared])
-
-private theorem addressCode_eq (code : Array Instr) : addressCode code = code.map addressInstr := by
-  unfold addressCode
-  split
-  · rfl
-  rename_i h
-  have same (ins : Instr) (mem : ins ∈ code) : addressInstr ins = id ins := by
-    have absent := Array.any_eq_false'.mp (Bool.eq_false_iff.mpr h) ins mem
-    cases ins <;> try rfl
-    simp only [addressInstr,addressOp]
-    split <;> first | rfl | contradiction
-  simpa using (Array.map_congr_left same).symm
+private abbrev Visit := CallFrame.Observed .address observe
 
 private theorem restored (valid : Authorized prog plan)
     (prepared : prepareCall s args ws = .ok (some (actual,parents)))
@@ -120,32 +85,13 @@ private theorem restored (valid : Authorized prog plan)
   apply ScalarInputs.restore_projection (callee := q) _ prepared
   intro j pair
   obtain ⟨held,plain⟩ := CallFrame.keeps_call.mp test _ pair
-  obtain ⟨code,available,all⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ (Std.HashSet.mem_toList.mpr held))
-  obtain ⟨src,read,rfl⟩ := Option.map_eq_some'.mp available
-  rw [addressCode_eq] at all
-  obtain ⟨_,lookup,rfl⟩ := CallFrame.body_of read
-  cases Option.some.inj (lookup.symm.trans found)
-  obtain ⟨h,trace,same⟩ := body j
-  exact ⟨plain,same (by simpa [CallFrame.intact,exits,addressInstr] using all pc h trace)⟩
-
-private theorem external_call (valid : Authorized prog plan)
-    (found : prog.procs.find? (·.decl.name == name) = some q) (leaf : q.decl.nativeLeaf = some provider)
-    (test : addressKept plan i ok (.call name types args ws)) : i ∉ args := by
-  intro used
-  obtain ⟨j,h⟩ := List.mem_iff_getElem?.mp used
-  have held := (CallFrame.keeps_call.mp test _ (List.mem_zipIdx_iff_getElem?.mpr h)).1
-  obtain ⟨_,available,_⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ (Std.HashSet.mem_toList.mpr held))
-  have no := CallFrame.bodies_none found (by simp [leaf])
-  simp [addressBodies,no] at available
+  exact ⟨plain,body.exit (List.all_eq_true.mp valid _ (Std.HashSet.mem_toList.mpr held)) found exits⟩
 
 private theorem visit (valid : Authorized prog plan) (path : Provider.History prog policy grant proc init pc s) :
     Visit plan proc init pc s := by
   induction path with
-  | entry => exact fun _ => ⟨true,.root List.mem_cons_self,fun _ => rfl⟩
-  | jump _ site prev =>
-    intro i
-    obtain ⟨h,trace,eq⟩ := prev i
-    exact ⟨h,.step trace rfl (by simp [CallFrame.advance,site,addressInstr]),eq⟩
+  | entry => exact CallFrame.Observed.entry
+  | jump _ site prev => exact prev.jump site
   | op _ site raw prev => exact prev.step site (CallFrame.ordinary raw) (fun _ h => observed_op raw h)
   | scheduled _ site event prev =>
     apply prev.step site (CallFrame.scheduled event)
@@ -159,7 +105,7 @@ private theorem visit (valid : Authorized prog plan) (path : Provider.History pr
     apply prev.step site (.inr rfl)
     intro i checked
     unfold observe
-    rw [Range.call_other _ _ _ i (external_call valid found leaf checked)]
+    rw [CallFrame.native_frame valid found leaf i checked]
 
 /-- No provider promise is needed for a local preservation claim.
     A bodyless call can only keep a slot absent from its actuals. -/
@@ -173,12 +119,12 @@ theorem call_value (valid : Authorized prog plan)
   rcases done with ⟨_,path,exitAt⟩ | native
   · exact observed (restored valid prepared found (visit valid path) exitAt test)
   obtain ⟨_,leaf⟩ := Option.isSome_iff_exists.mp native
-  exact values_eq (Range.call_other _ _ _ _ (external_call valid found leaf test))
+  exact values_eq (CallFrame.native_frame valid found leaf _ test)
 
 private theorem unprotected_eq (plan : CallFrame.Plan) (args : List Nat) (ws : List CallWindow) :
     (unprotectedActuals plan name args ws ok).contains i = !addressKept plan i ok (.call name types args ws) := by
   apply Bool.eq_iff_iff.mpr
-  simp [unprotectedActuals,List.contains_iff_mem,addressKept,addressOp,CallFrame.keeps,and_comm]
+  simp [unprotectedActuals,List.contains_iff_mem,addressKept,CallFrame.keeps,and_comm]
 
 /-- Remove exactly the writes whose address the plan proves unchanged on this exit. -/
 theorem Frames.callWrites_eq (inputs : Frames) (types : List Ty) :
@@ -223,7 +169,7 @@ def Frames.Valid (prog : Checked) (inputs : Frames) :=
 theorem Frames.payload_eq (lookup : CallFrame.Bodies) (inputs : InputPlan)
     (request : Unit → List CallFrame.Formal) (name : String) :
     (infer lookup inputs request).payload name =
-      CallFrame.inferFrom (addressBodies lookup) ((request ()).filter (·.1 == name)) := rfl
+      CallFrame.inferFrom lookup ((request ()).filter (·.1 == name)) .address := rfl
 
 theorem Frames.authorized : ∀ name, Authorized prog ((Frames.infer (CallFrame.bodies prog) inputs request).payload name) := by
   intro name
@@ -250,6 +196,17 @@ theorem Edge.op {op : Op} (raw : runOp policy s m op = .ok out) (shape : len ≤
   · cases h
   · exact values_eq (ScalarInputs.reference_writes raw h _ kept)
 
+private theorem Edge.restores {inputs : Frames}
+    (address : ∀ x, addressKept (inputs.payload name) x.slot ok (.call name types args ws) → values t x = values s x)
+    (slot : ∀ i, i ∉ inputs.retained.writes name args → t[i]? = s[i]?) :
+    (ofOp len inputs (.call name types args ws) ok).applies s t := by
+  refine ⟨?_,by simp [ofOp,Rule.instruction]⟩
+  intro changed writes x kept
+  cases writes
+  by_cases written : x.slot ∈ inputs.retained.writes name args
+  · exact address x (inputs.exempt written kept)
+  · exact values_eq (slot _ written)
+
 theorem Edge.call (input : Frames.Valid prog inputs)
     (prepared : prepareCall s args ws = .ok (some (values_,parents)))
     (found : prog.procs.find? (·.decl.name == name) = some q)
@@ -257,15 +214,9 @@ theorem Edge.call (input : Frames.Valid prog inputs)
     (exits : q.code[ret]? = some (.ret ok)) :
     (ofOp len inputs (.call name types args ws) ok).applies s
       (restoreArgs (moveArgs s args) args (restoreParents parents returned)) := by
-  refine ⟨?_,by simp [ofOp,Rule.instruction]⟩
-  intro changed writes x kept
-  cases writes
-  by_cases written : x.slot ∈ inputs.retained.writes name args
-  · apply observed
-    apply restored (types := types) (input.2 name) prepared found (visit (input.2 name) (Provider.History.lift (supplied := fun _ _ _ _ => False) child)) exits
-    exact inputs.exempt written kept
-  · exact values_eq (ReturnBounds.retained_call input.1 prepared found child written)
-
+  exact Edge.restores (fun _ => call_value (input.2 name) prepared found
+    (.inl ⟨_,Provider.History.lift (supplied := fun _ _ _ _ => False) child,exits⟩))
+    (fun _ => ReturnBounds.retained_call input.1 prepared found child)
 
 theorem Edge.denied {op : Op} (why : MayDeny op) : (ofOp len inputs op false).applies s s := by
   refine ⟨fun _ _ _ _ => rfl,?_⟩
@@ -289,14 +240,8 @@ theorem Edge.localCall (input : Frames.Supplied prog inputs grant)
     (exits : q.code[ret]? = some (.ret ok)) :
     (ofOp len inputs (.call name types args ws) ok).applies s
       (restoreArgs (moveArgs s args) args (restoreParents parents returned)) := by
-  refine ⟨?_,by simp [ofOp,Rule.instruction]⟩
-  intro changed writes x kept
-  cases writes
-  by_cases written : x.slot ∈ inputs.retained.writes name args
-  · apply observed
-    apply restored (types := types) (input.2 name) prepared found (visit (input.2 name) child) exits
-    exact inputs.exempt written kept
-  · exact values_eq (input.1.call prepared found child written)
+  exact Edge.restores (fun _ => call_value (input.2 name) prepared found (.inl ⟨_,child,exits⟩))
+    (fun _ => input.1.call prepared found child)
 
 theorem Edge.externalCall (input : Frames.Supplied prog inputs grant)
     (prepared : prepareCall s args ws = .ok (some (actual,parents)))
@@ -304,14 +249,7 @@ theorem Edge.externalCall (input : Frames.Supplied prog inputs grant)
     (leaf : q.decl.nativeLeaf = some provider) (returned_ : grant q.decl actual ok returned) :
     (ofOp len inputs (.call name types args ws) ok).applies s
       (restoreArgs (moveArgs s args) args (restoreParents parents returned)) := by
-  refine ⟨?_,by simp [ofOp,Rule.instruction]⟩
-  intro changed writes x kept
-  cases writes
-  apply values_eq
-  by_cases written : x.slot ∈ inputs.retained.writes name args
-  · apply Range.call_other
-    apply external_call (types := types) (ws := ws) (ok := ok) (input.2 name) found leaf
-    exact inputs.exempt written kept
-  · exact input.1.native prepared found returned_ written
+  exact Edge.restores (fun _ kept => values_eq (CallFrame.native_frame (input.2 name) found leaf _ kept))
+    (fun _ => input.1.native prepared found returned_)
 
 end Vive.Core.Optimizer.Elision

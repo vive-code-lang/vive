@@ -14,22 +14,14 @@ namespace Vive.Core.Optimizer.Elision
 open Reference Vive.Analysis
 variable {start : Slots}
 
-private theorem addresses_discovered (graph : Checked) (roots : List CallFrame.Formal) :
-    ∃ order, CallFrame.discovery (addressBodies (CallFrame.bodies graph)) roots = .ok order := by
-  apply CallFrame.discoverable _ _ (graph.procs.map fun p => addressCode p.code)
-  intro name code hit
-  obtain ⟨raw,found,rfl⟩ := Option.map_eq_some'.mp hit
-  obtain ⟨q,at_,rfl⟩ := CallFrame.body_of found
-  exact List.mem_map.mpr ⟨q,List.mem_of_find?_eq_some at_,rfl⟩
-
 /-- A grouped claim agrees with a single solve over any batch requesting the same formal. -/
 theorem Frames.claim_eq (asked : CallFrame.formal k ∈ request ()) (other : CallFrame.formal k ∈ roots) :
     ((Frames.infer (CallFrame.bodies graph) inputs request).payload k.1).contains k =
-      (CallFrame.inferFrom (addressBodies (CallFrame.bodies graph)) roots).contains k := by
+      (CallFrame.inferFrom (CallFrame.bodies graph) roots .address).contains k := by
   rw [Frames.payload_eq]
   apply Bool.eq_iff_iff.mpr
   simp only [← Std.HashSet.mem_iff_contains]
-  apply CallFrame.inferFrom_agrees (addresses_discovered graph _) (addresses_discovered graph _)
+  apply CallFrame.inferFrom_agrees (CallFrame.discovered graph _) (CallFrame.discovered graph _)
   · exact .root (List.mem_filter.mpr ⟨asked,by simp [CallFrame.formal]⟩)
   · exact .root other
 
@@ -61,7 +53,7 @@ theorem AddressPlan.callWrites_eq (site : p ∈ graph.procs) (indexed : p.code.a
     exact CallFrame.forwardsWith_iff.mpr ⟨_,_,_,_,_,_,call,pair,by simp [member]⟩
   apply congrArg Bool.not
   apply Bool.eq_iff_iff.mpr
-  simp only [addressKept,addressOp,CallFrame.keeps,Analysis.Indexed.all,List.all_eq_true]
+  simp only [addressKept,CallFrame.keeps,Analysis.Indexed.all,List.all_eq_true]
   apply forall_congr'
   rintro ⟨a,j⟩
   apply imp_congr_right

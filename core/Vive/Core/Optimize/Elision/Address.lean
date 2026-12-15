@@ -8,25 +8,7 @@ import Vive.Core.CallFrame.Model
 /-! Track changes to the words and extents used by indexed accesses. -/
 namespace Vive.Core.Optimizer.Elision
 
-/-- A payload store cannot change an address observation. Other instructions
-    use the same per-exit frame solver as whole-value preservation. -/
-def addressOp : Op → Op
-  | .store _ i v => .cmp .eq i v
-  | op => op
-
-def addressInstr : Instr → Instr
-  | .step op yes no => .step (addressOp op) yes no
-  | instr => instr
-
-/-- Keep the original frame if the address projection would change nothing. -/
-@[inline] def addressCode (code : Array Instr) :=
-  if code.any (· matches .step (.store ..) ..) then code.map addressInstr else code
-
-def addressBodies (lookup : CallFrame.Bodies) : CallFrame.Bodies :=
-  fun name => (lookup name).map addressCode
-
-def addressKept (plan : CallFrame.Plan) (i : Nat) (ok : Bool) (op : Op) :=
-  CallFrame.keeps plan i ok (addressOp op)
+abbrev addressKept (plan : CallFrame.Plan) (i : Nat) (ok : Bool) (op : Op) := CallFrame.keeps plan i ok op .address
 
 structure Frames where
   retained : InputPlan
@@ -43,7 +25,7 @@ def Frames.requests (inputs : InputPlan) (p : CheckedProc) : List CallFrame.Form
 def Frames.infer (lookup : CallFrame.Bodies) (inputs : InputPlan)
     (request : Unit → List CallFrame.Formal) : Frames :=
   let plans := deferredIndex fun _ =>
-    Analysis.NameIndex.group Prod.fst (request ()) (CallFrame.inferFrom (addressBodies lookup))
+    Analysis.NameIndex.group Prod.fst (request ()) (fun roots => CallFrame.inferFrom lookup roots .address)
   ⟨inputs,fun name => plans.get.get name⟩
 
 def Frames.prepare (lookup : CallFrame.Bodies) (inputs : InputPlan) (p : CheckedProc) : Frames :=

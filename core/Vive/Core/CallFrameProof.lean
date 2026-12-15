@@ -127,36 +127,60 @@ theorem Step.casesEffect {q : CheckedProc} {motive : ∀ j a, Step plan q policy
     exact other site (by cases obs <;> rfl) (CallFrame.scheduled obs) (fun _ => scheduled_frame obs)
   | call site _ same => exact other site rfl (.inr rfl) same
 
-theorem carried (h : carries plan i held op ok) : held = true ∧ keeps plan i ok op := by
+theorem carried (h : carries plan i held op ok view) : held = true ∧ keeps plan i ok op view := by
   simp only [carries,Bool.and_eq_true] at h
   exact ⟨h.1.1,h.2⟩
 
-private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc slots) (i : Nat) :
-    ∃ held, Path proc.code plan i (pc,held) ∧ (held = true → slots[i]? = start[i]?) := by
+/-- When the path still holds a slot, the selected observation agrees with entry. -/
+def Observed (view : Observation) (see : Slots → Nat → α) (plan : Plan) (q : CheckedProc)
+    (start : Slots) (pc : Nat) (s : Slots) :=
+  ∀ i, ∃ held, Path q.code plan i (pc,held) view ∧ (held = true → see s i = see start i)
+
+variable {see : Slots → Nat → α}
+
+theorem Observed.entry : Observed view see plan q start 0 start :=
+  fun _ => ⟨true,.root List.mem_cons_self,fun _ => rfl⟩
+
+theorem Observed.jump (prev : Observed view see plan q start pc s) (site : q.code[pc]? = some (.jump dst)) :
+    Observed view see plan q start dst s := by
+  intro i
+  obtain ⟨held,path,same⟩ := prev i
+  exact ⟨held,.step path rfl (by simp [advance,site]),same⟩
+
+theorem Observed.step (prev : Observed view see plan q start pc s) (site : q.code[pc]? = some (.step op y n))
+    (legal : ok = true ∨ canRefuse op) (keep : ∀ i, keeps plan i ok op view → see t i = see s i) :
+    Observed view see plan q start (if ok then y else n) t := by
+  intro i
+  obtain ⟨held,path,same⟩ := prev i
+  exact ⟨_,.step path rfl (edge site legal),fun hit => (keep i (carried hit).2).trans (same (carried hit).1)⟩
+
+theorem Observed.exit (seen : Observed view see plan proc start pc slots)
+    (checksKey : checks (bodies p) plan (name,i,ok) view)
+    (found : p.procs.find? (·.decl.name == name) = some proc) (exits : proc.code[pc]? = some (.ret ok)) :
+    see slots i = see start i := by
+  obtain ⟨code,available,retains⟩ := checks_iff.mp checksKey
+  obtain ⟨q,hit,rfl⟩ := body_of available
+  cases Option.some.inj (hit.symm.trans found)
+  obtain ⟨_,atPC,kept⟩ := seen i
+  apply kept
+  simpa [intact,exits] using retains _ _ atPC
+
+private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc s) :
+    Observed .slot (fun slots i => slots[i]?) plan proc start pc s := by
   induction path with
-  | entry => exact ⟨true,.root List.mem_cons_self,fun _ => rfl⟩
-  | next prev step ih =>
-    obtain ⟨held,seen,valid⟩ := ih
-    cases step using Step.casesEffect with
-    | jump atPC => exact ⟨held,.step seen rfl (by simp [advance,atPC]),valid⟩
-    | op atPC raw =>
-      exact ⟨_,.step seen rfl (edge atPC (ordinary raw)),fun kept => (primitive_frame raw (carried kept).2).trans
-        (valid (carried kept).1)⟩
-    | other atPC _ possible same =>
-      exact ⟨_,.step seen rfl (edge atPC possible),fun kept => (same _ (carried kept).2).trans
-        (valid (carried kept).1)⟩
+  | entry => exact .entry
+  | next _ taken prev =>
+    cases taken using Step.casesEffect with
+    | jump site => exact prev.jump site
+    | op site raw => exact prev.step site (ordinary raw) (fun _ => primitive_frame raw)
+    | other site _ legal same => exact prev.step site legal same
 
 theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan (name,i,ok) = true)
     (found : p.procs.find? (·.decl.name == name) = some proc)
     (path : Analysis.Visit (Step plan proc policy) start pc slots)
     (exits : proc.code[pc]? = some (.ret ok)) :
-    slots[i]? = start[i]? := by
-  obtain ⟨code,available,retains⟩ := checks_iff.mp checksKey
-  obtain ⟨q,hit,rfl⟩ := body_of available
-  cases Option.some.inj (hit.symm.trans found)
-  obtain ⟨_,atPC,kept⟩ := visited path i
-  apply kept
-  simpa [intact,exits] using retains _ _ atPC
+    slots[i]? = start[i]? :=
+  (visited path).exit checksKey found exits
 
 /-- Values promised unchanged on the selected return are restored to
     their original caller positions. -/
@@ -176,10 +200,10 @@ theorem returned_frame {parents : List (Nat × ByteView)} (accepted : validates 
 
 /-- A validated plan restricts promises about native leaves to
     positions outside their actual arguments. -/
-theorem native_frame {parents : List (Nat × ByteView)} (accepted : validates p plan)
+theorem native_frame {parents : List (Nat × ByteView)} (accepted : closed (bodies p) plan view)
     (found : p.procs.find? (·.decl.name == name) = some callee)
     (leaf : callee.decl.nativeLeaf = some provider) :
-    ∀ i, keeps plan i ok (.call name types args ws) →
+    ∀ i, keeps plan i ok (.call name types args ws) view →
       (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
   intro i test
   apply Range.call_other

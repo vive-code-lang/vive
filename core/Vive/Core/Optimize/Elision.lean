@@ -87,7 +87,7 @@ theorem accepted (e : Evidence w) (claims : Array BoundsAt)
 def descriptors (lookup : CallFrame.Bodies) (p : CheckedProc) : Thunk CallFrame.Plan :=
   Thunk.mk fun _ =>
     let views := Std.HashSet.ofList <| p.code.toList.filterMap fun ins => (Access.atInstr ins).map (·.owner)
-    CallFrame.inferFrom (addressBodies lookup) (CallFrame.forwards p.code views.contains)
+    CallFrame.inferFrom lookup (CallFrame.forwards p.code views.contains) .address
 
 def validate (e : Evidence w) (claims : Array BoundsAt) : Table w :=
   ⟨descriptors e.basic.bodies.val w.proc,claims.mapIdx (decideAt e),e,fun _ _ => accepted e claims⟩
