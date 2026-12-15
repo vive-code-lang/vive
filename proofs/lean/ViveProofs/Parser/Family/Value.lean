@@ -26,26 +26,36 @@ theorem cellFields_iff : Reads (Frame.Family.cellFields root) s v t ↔
     ∃ xs, CellFields s xs t ∧ spelling root xs = v :=
   dottedFields_iff (fun _ _ _ => cellLabel_iff)
 
+def MemberKey (symbol : String) (s : Cursor) (v : String) (t : Cursor) :=
+  Member (token s).text ∧ ∃ fs, CellFields (advance s) fs t ∧
+    spelling (symbol ++ "::" ++ (token s).text) fs = v
+
+theorem memberKey_iff : Reads (Frame.Family.memberKey name) s v t ↔ MemberKey name s v t := by
+  simp [Frame.Family.memberKey,MemberKey,Member,reads_ite,cellFields_iff,and_assoc,exists_and_left]
+
+theorem MemberKey.span (q : MemberKey name s v t) : Span s t := by
+  obtain ⟨_,_,fields,_⟩ := q
+  exact Span.advance.trans fields.span
+
 def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
   let key := (token s).text
   let next := advance s
   if (token next).text = "." ∨ (token next).text = "::" then
     Frame.placeWord key ∧ ∃ xs u, CellFields next xs u ∧
       (token u).text = "::" ∧
-      Frame.placeWord (token (advance u)).text ∧
-      spelling key xs ++ "::" ++ (token (advance u)).text = v ∧ advance (advance u) = t
+      MemberKey (spelling key xs) (advance u) v t
   else (Frame.Family.placeCell key ∨ Grammar.Lexical.integer key) ∧ (token s).placeKey.text = v ∧ next = t
 
 theorem indexKey_iff : Reads (Frame.Family.indexKey) s v t ↔ IndexKey s v t := by
   simp only [Frame.Family.indexKey,IndexKey,reads_bind,reads_take,reads_peek]
   by_cases colon : (token (advance s)).text = "." ∨ (token (advance s)).text = "::"
-  · simp [colon,reads_ite,cellLabel_iff,cellFields_iff,and_assoc,exists_and_left]
+  · simp [colon,reads_ite,memberKey_iff,cellFields_iff,and_assoc,exists_and_left]
     constructor
-    · rintro (⟨valid,_,u,⟨xs,fs,rfl⟩,a,b,stop,spelled⟩ | ⟨no,no',_⟩)
-      · exact ⟨valid,xs,u,fs,a,b,spelled,stop⟩
+    · rintro (⟨valid,_,u,⟨xs,fs,rfl⟩,a,b⟩ | ⟨no,no',_⟩)
+      · exact ⟨valid,xs,u,fs,a,b⟩
       · exact (colon.elim no no').elim
-    · rintro ⟨valid,xs,u,fs,a,b,spelled,stop⟩
-      exact .inl ⟨valid,_,u,⟨xs,fs,rfl⟩,a,b,stop,spelled⟩
+    · rintro ⟨valid,xs,u,fs,a,b⟩
+      exact .inl ⟨valid,_,u,⟨xs,fs,rfl⟩,a,b⟩
   · have nd : (token (advance s)).text ≠ "." := fun h => colon (.inl h)
     have nc : (token (advance s)).text ≠ "::" := fun h => colon (.inr h)
     by_cases named : Frame.Family.placeCell (token s).text <;>
@@ -55,8 +65,8 @@ theorem indexKey_iff : Reads (Frame.Family.indexKey) s v t ↔ IndexKey s v t :=
 theorem IndexKey.span (h : IndexKey s v t) : Span s t := by
   simp only [IndexKey] at h
   split at h
-  · obtain ⟨_,_,_,fields,_,_,_,rfl⟩ := h
-    exact ((Span.advance.trans fields.span).trans .advance).trans .advance
+  · obtain ⟨_,_,_,fields,_,member⟩ := h
+    exact ((Span.advance.trans fields.span).trans .advance).trans member.span
   · rw [←h.2.2]; exact .advance
 
 def Index (s : Cursor) (v : String) (t : Cursor) :=
@@ -143,20 +153,18 @@ theorem private_selector (root : Vive.Surface.Token) (suffix : String) (nonempty
 
 def Qualified (root : Vive.Surface.Token) (bare : Bool) (stem : String) (s : Cursor) (value : String) (t : Cursor) :=
   if (token s).text = "::" then
-    let word := (token (advance s)).text
-    Member word ∧
-      ∃ fs, CellFields (advance (advance s)) fs t ∧ spelling (stem ++ "::" ++ word) fs = value
+    ∃ member u, MemberKey stem (advance s) member u ∧ Indices bare member u value t
   else ∃ path, Indices bare stem s path t ∧ Frame.Family.placePath root path = value
 
 theorem qualified_iff : Reads (Frame.Family.qualified root stem bare) s v t ↔ Qualified root bare stem s v t := by
-  simp only [Frame.Family.qualified,Qualified,Member,reads_bind]
-  by_cases cp : (token s).text = "::" <;> simp [cp,indices_iff,cellFields_iff,reads_ite,and_assoc,exists_and_left]
+  by_cases cp : (token s).text = "::" <;>
+    simp [Frame.Family.qualified,Qualified,cp,indices_iff,memberKey_iff,reads_ite,and_assoc,exists_and_left]
 
 theorem Qualified.span (q : Qualified root bare stem s v t) : Span s t := by
   unfold Qualified at q
   split at q
-  · obtain ⟨_,_,fields,_⟩ := q
-    exact (Span.advance.trans .advance).trans fields.span
+  · obtain ⟨_,_,member,path⟩ := q
+    exact Span.advance.trans (member.span.trans path.span)
   · obtain ⟨_,path,_⟩ := q
     exact path.span
 

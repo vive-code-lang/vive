@@ -137,7 +137,7 @@ theorem part {token : String} (h : Vive.Surface.Frame.CodeColumns.projectedPiece
   | some key =>
     simp only [tag] at h
     cases read : key.read with
-    | ordinal | mask => simp only [read] at h ⊢; cases h; rfl
+    | ordinal | mask | count => simp only [read] at h ⊢; cases h; rfl
     | column name =>
       simp only [read] at h ⊢
       cases visible : codes.group? key.family with

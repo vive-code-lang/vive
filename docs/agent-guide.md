@@ -1282,7 +1282,7 @@ pub fn count(start delta:word):word
 ### Codes and lookup tables
 
 `pub` exports generated codes, tables and lookups too. Templates can supply heading keywords. Backticks protect shadowed lookup keys.
-After `import palette as p`, read `p.Color::Blue`, `p.Color.width[i]` or `p.Color.len`. Iterate `p.Sizes` with `static for`.
+After `import palette as p`, read `p.Color::Blue` or `p.Color::width[i]`. Iterate `p.Sizes` with `static for`.
 
 `operations.vive`
 
@@ -1295,7 +1295,7 @@ codes Op lookup parse_op by text columns text:bytes weight:u16
 
 pub fn cost(src:bytes): word
   op := parse_op(src)?
-  return Op.weight[op]
+  return Op::weight[op]
 
 pub fn allowed(state:word): word
   match state as Status
@@ -1305,7 +1305,7 @@ pub fn allowed(state:word): word
     _ => fail
 ```
 
-Use `=` inline or indent members. Codes increment from zero or assignments. `.mask` gives the bit. Quote `mask` columns even in types. `columns low high:u16` groups integers (`u8 u16 u32 word u64`). Column defaults and `u8<Op>` require `codes`. `u8[Op::Flush.weight]` holds eight bytes. `Op.weight[i]` checks bounds. Avoid shadowing `Op`. Bind `n := Op.len` before `if try`. Use `tag in Status::*` or `tag in Status::[New Done]`. Below 64, `maskof(Op Read Write: writable)` adds Write conditionally. Static masks require constant conditions. `nameof(Status, tag)` returns bytes or refuses gaps. In `static codes`, `(Scan Poll) (.. ..Op.text Op::Read.text) 4` joins name, column and cell.
+Use `=` or indent members. Codes increment from zero or assignments. `.mask` gives the bit. Quote `mask` columns even in types. `columns low high:u16` groups integers (`u8 u16 u32 word u64`). Column defaults and `u8<Op>` require `codes`. `u8[Op::Flush.weight]` holds eight bytes. `Op::weight[i]` checks bounds. `Op::*.len` counts members. Use `tag in Status::*` or `tag in Status::[New Done]`. Below 64, `maskof(Op Read Write: writable)` adds Write conditionally. Static masks require constant conditions. `nameof(Status, tag)` returns bytes or refuses gaps. In `static codes`, `(Scan Poll) (.. ..Op.text Op::Read.text) 4` joins name, column and cell.
 
 `palette.vive`
 
@@ -1333,7 +1333,7 @@ Ranges and names share the logical header line. Parenthesize multiline ranges. S
 
 `static for op n in [+% 1, *% 2]` with `x op= n` adds one then doubles with wrapping. Operators keep their precedence.
 
-`tabulate N` precomputes `0..N`. All must succeed. Others run the body. `rgb(15)` gives `0x2dff87`. Input 16 refuses at green. Tabulate integers, Booleans or copyable products. Use `tabulate Op.len` for dense ordinals.
+`tabulate N` precomputes `0..N`. All must succeed. Others run the body. `rgb(15)` gives `0x2dff87`. Input 16 refuses at green. Tabulate integers, Booleans or copyable products. Use `tabulate Op::*.len` for dense ordinals.
 
 ### Fragments and families
 
@@ -1365,12 +1365,12 @@ instantiate Caps(Limits)
 pub fn both(n:word) -> low high:word => cap_small(n)?, cap_large(n)?
 ```
 
-40 yields 15 and 40. Loops and namespaces derive tables or `static codes`. `Caps({rows})` and `in {rows}` preserve bare `rows`. Cells retain widths. ``u8<`Keys`>`` and ``fn(..`Args`)`` select quoted keys or literal names. `root.{field}` binds both parts. `expand` uses the caller’s refusal path. Pass columns for body holes. Bare defaults, constructors, built-ins and `row.length()?` resolve where written. `instantiate` prefers siblings, even for `impl` and `dynamic`. Composed names follow their first part. `..` prefers exact keys and keeps index scope. `[data[Slot::Last]]`, `Mark<Arg>.max` and `sizeof<u8[(Lane.len+Arg.len)*2]>()` can mix scopes.
+40 yields 15 and 40. Loops and namespaces derive tables or `static codes`. `Caps({rows})` and `in {rows}` preserve bare `rows`. Cells retain widths. ``u8<`Keys`>`` and ``fn(..`Args`)`` select quoted keys or literal names. `root.{field}` binds both parts. `expand` uses the caller’s refusal path. Pass columns for body holes. Bare defaults, constructors, built-ins and `row.length()?` resolve where written. `instantiate` prefers siblings, even for `impl` and `dynamic`. Composed names follow their first part. `..` prefers exact keys and keeps index scope. `[data[Slot::Last]]`, `Mark<Arg>.max` and `sizeof<u8[(Lane::*.len+Arg::*.len)*2]>()` can mix scopes.
 
 - `x`, `x:T`, ``x:`byte-lane`[]`` save values in order, `place dst` paths and `static n` constants. `syntax term` supplies names, group qualifiers, `%State` or expressions per use. Group `(base:word,delta:u8)`. Defaults keep earlier input selections (`{else}`, `` {`first-name`} ``). Quote Boolean and hyphenated keys. Selections and worker roles shadow outer names. `..` prefers locals to inputs. `{name}` generates roles. Selected keywords keep labels and locals private. `syntax out` shares declarations of `out`. Match quotes or braces. Use `local high` for `mulhi high a b`.
 - `..body` inserts an indented block with exits. `expand Foo(..)` and `instantiate Bar(..)` forward roles across quotes and braces, keeping defaults. Families compose keywords and names in `fn n<T:ord>:Sig:word`. Indent bodies under open `instantiate` headers.
 - `a:word[4] := [static for i in ..4 => base + i]` and `rows:bytes[] := [static for i in ..4 => data[i,1]]` evaluate rows once in order until refusal. Selections nest. `v{i}` names an earlier binding.
-- `static for i in 1..4` scopes 1–3 separately. `1..=4` includes 4. Try `..Color.len` or `..(2 * n)`. Use `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. Private `lane1` stays distinct from `static lane{i} := 3`. Rows supply keywords like `fn`. In `fn(i:word)`, `{i}` reads the column. In `static for item in [row.value]`, `bump(..)?` and `invoke bump(..)?` forward `row.value`. `static expand` shares one scope.
+- `static for i in 1..4` scopes 1–3 separately. `1..=4` includes 4. Try `..Color::*.len` or `..(2 * n)`. Use `{(4 * i)}` or `row.{field}`. In `static for bits in [4]`, `x.bits[..bits]` reads four low bits. Bind shifts outside braces. Private `lane1` stays distinct from `static lane{i} := 3`. Rows supply keywords like `fn`. In `fn(i:word)`, `{i}` reads the column. In `static for item in [row.value]`, `bump(..)?` and `invoke bump(..)?` forward `row.value`. `static expand` shares one scope.
 - Iterate tables or codes. Pair `static if` with `static else`. Use `u8(255)` for `top` or `static top := u8.max`. Code cells read 255, `mask{top}` spells `mask255` and `top +% 1` gives 0. Instances inherit arithmetic, place types and header roles. Pass signatures visible at definition by name and expressions as `(x + y)`.
 - `book::Key` and `book.len` read the selected catalog. Only visible places override `.len` and indexed fields.
 - Under `namespace wire`, siblings call `pub fn read` as `read`. `import io (wire_read as read)` keeps its binding. Unnamed namespaces keep prefixes. Set `places:` and `arithmetic` once per scope. Static declaration branches and iterations may shadow place types. Dedenting restores settings.

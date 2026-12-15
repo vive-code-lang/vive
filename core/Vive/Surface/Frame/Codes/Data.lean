@@ -200,13 +200,6 @@ def Codes.columnScope (codes : Codes) (d : Source.Declaration) :=
   | some a => a.scope codes
   | none => codes
 
-/-- Storage directives count family members in declaration order. Sparse
-    numeric assignments do not enlarge the ordinal domain. -/
-def Codes.extent (codes : Codes) (operand : String) : String :=
-  if operand.endsWith ".len" then
-    (codes.group? (operand.dropRight 4)).elim operand (fun g => toString g.members.size)
-  else operand
-
 @[inline] private def addRows (tables : Std.HashMap String NamedRows) (name : String) (v : NamedRows) :=
   tables.insert name ((tables[name]?).elim v (·.merge v))
 

@@ -17,9 +17,10 @@ abbrev cell := ref "family-constant"
 abbrev rowCell := ref "static-family-cell"
 abbrev coreName := Rule.token "CORE-NAME"
 def catalogPath := coreName ⋅ many (literal "." ⋅ coreName)
-def qualified (member : Rule) := catalogPath ⋅ literal "::" ⋅ member ⋅ many (literal "." ⋅ coreName)
 def indexKey := Rule.alt coreName (ref "code-number")
 def selection := literal "[" ⋅ optional (literal "@") ⋅ indexKey ⋅ literal "]" ⋅ many (literal "." ⋅ coreName)
+def selector (member : Rule) := literal "::" ⋅ member ⋅ many (literal "." ⋅ coreName)
+def qualified := catalogPath ⋅ ref "code-selector" ⋅ many selection
 def adjacentItems (item : Rule) := item ⋅ many item
 def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
 def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
@@ -50,10 +51,10 @@ def definitionName (kind : Bool) := if kind then "fragment-header" else "family-
 def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
 
 def values : Rules := [
-  ("code-selector", literal "::" ⋅ coreName), ("catalog-name", ref "place-path"), ("place-path", catalogPath),
+  ("code-selector", selector coreName), ("code-selector", selector (literal "*")), ("catalog-name", ref "place-path"), ("place-path", catalogPath),
   ("code-value", ref "catalog-name" ⋅ ref "code-selector"),
   ("code-number", ref "code-value"), ("code-number", Rule.token "INT"),
-  ("family-symbol", catalogPath ⋅ many selection), ("family-symbol", qualified coreName), ("family-symbol", qualified (literal "*")),
+  ("family-symbol", catalogPath ⋅ many selection), ("family-symbol", qualified),
   ("family-constant", ref "family-symbol"), ("family-constant", Rule.token "INT"),
   ("family-constant", Rule.token "FLOAT"), ("family-constant", Rule.token "BYTE-STRING")]
 

@@ -204,13 +204,9 @@ private def codeReads (b : Review) (origin : Origin) (known : Thunk Captured)
     if first.text matches "." | "::" | "}" then continue
     let some scope := fixedName origin known.get first.text | continue
     let codes := b.books scope.site.1
-    let (family,extra) ← match Frame.Codes.codeAt? scope.text ts j codes with
-      | some label => pure (label.family,label.extra)
-      | none =>
-        let names := if scope.siblings.isEmpty then ts else ts.set! j {first with text := scope.text}
-        let (name,n) := Frame.Logical.signatureAt names j
-        unless name.text.endsWith ".len" do continue
-        pure (Source.labelPath (name.text.dropRight 4),n)
+    let some label := Frame.Codes.codeAt? scope.text ts j codes | continue
+    let family := label.family
+    let extra := label.extra
     if b.sibling first.text family || scope.siblings.contains family then continue
     let written := ts.extract j (j+1+extra)
     let term := written.set! 0 {first with text := scope.text}
@@ -227,7 +223,7 @@ private def codeValuesAt (word : String) (values : Observed) :=
     s.take (term[0]!.column - 1) ++ toString n ++ s.drop (term.back!.endColumn - 1)
 
 private def codeValues (b : Review) (site : Origin) (args : Thunk Captured) (word : String) :=
-  if !word.contains ':' && !word.contains '.' then word else
+  if !word.contains ':' then word else
   codeValuesAt word (codeReads b site args (codeTokens site word))
 
 private def literals (args : Captured) : Frame.Substitution.Bindings :=
@@ -397,28 +393,24 @@ private def selectableCodes (b : Review) (origin : Origin) (fixed : Frame.Substi
   let member := fun (name : String) => if name.contains '{' then bound parts.get name else name
   for i in [:ts.size] do
     if i > 0 && [".","::"].contains ts[i-1]!.text then continue
-    let ref? := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2
     let root := ts[i]!.text
-    let length? := do
-      let (family,property,_) ← selectedProperty? ts i
-      guard ((choices (member property) fun _ => #["len"]).contains "len")
-      return family
-    let some family := ref?.map (writtenRoot root ·.family) <|> length? | do
+    let some ref := Frame.CodeLabel.written? root ts (i+1) 2 | do
       if let some read := operand? then out := read root ++ out
       continue
-    let end_ := i+1+ref?.elim 0 (·.extra)
+    let family := writtenRoot root ref.family
+    let end_ := i+1+ref.extra
     let field := if ts[end_]?.any (·.text == ".") then ts[end_+1]!.text else ""
     let some target := catalogName origin args.get family | continue
-    if let some ref := ref? then
-      unless family.contains '{' || target.text.contains '{' || ref.member.contains '{' || field.contains '{' do continue
+    unless family.contains '{' || target.text.contains '{' || ref.member.contains '{' || field.contains '{' do continue
     let codes := b.books target.site.1
     let keys := if target.text.contains '{' then parts.get else fixed
     for catalog in catalogNames b keys target do
       if b.sibling root catalog then continue
       let some group := codes.group? catalog | continue
       let name := catalogKey origin family target (writtenRoot root catalog)
-      let some ref := ref? | do
-        out := (#[ts[i]!.toSite.token (name ++ ".len")],Int.ofNat group.members.size) :: out
+      if ref.member == "*" then
+        if (choices (Source.labelName (member field)) fun _ => #["len"]).contains "len" then
+          out := (#[ts[i]!.toSite.token (name ++ "::*.len")],Int.ofNat group.members.size) :: out
         continue
       let members := choices (Source.labelName (member ref.member)) fun _ => group.members.map (·.1)
       let fields := choices (member field) fun _ =>

@@ -2,6 +2,7 @@
 import ViveProofs.Parser.Layout.Static.Value
 import ViveProofs.Parser.Family.Value
 import ViveProofs.Parser.Layout.StaticWord
+import ViveProofs.Parser.Layout.Calls.Runs
 import ViveProofs.CodeColumns.Scope.Selection
 import ViveProofs.Wire.Decimal
 
@@ -108,16 +109,16 @@ private theorem bound_words :
 
 /-- A computed count reads complete code references, parses the whole
     resulting expression and finishes with exact integer arithmetic. -/
-def ComputedSize (codes : Frame.Codes) (ts out : Array Token) (size : String) :=
+def Calculated (codes : Frame.Codes) (ts out : Array Token) (size : Int) :=
   Words codes "" ts out ∧ ∃ e c n,
     Phrase 1 {path := "",tokens := out.push {ts.back! with text := "<eof>"}} e c ∧
-    (token c).text = "<eof>" ∧ CodeScope.Constant (Frame.Dimension.length? codes) e n ∧ size = toString n
+    (token c).text = "<eof>" ∧ CodeScope.Constant e n ∧ size = n
 
-theorem computed_size_iff : Frame.Dimension.evaluate codes ts = .ok (out,size) ↔
-    ComputedSize codes ts out size := by
+theorem calculated_iff : Frame.Dimension.integer codes ts = .ok (out,size) ↔
+    Calculated codes ts out size := by
   constructor
   · intro hit
-    unfold Frame.Dimension.evaluate at hit
+    unfold Frame.Dimension.integer at hit
     obtain ⟨ws,words,m⟩ := except_bind_ok_iff.mp hit
     split at m <;> try contradiction
     rename_i e t read
@@ -131,7 +132,7 @@ theorem computed_size_iff : Frame.Dimension.evaluate codes ts = .ok (out,size) �
     change Reads (expression 1 >>= fun x => expect "<eof>" >>= fun _ => pure x) _ _ _ at read
     simp [and_assoc,exists_and_left] at read
     obtain ⟨_,c,parsed,close,rfl,rfl⟩ := read
-    exact ⟨ref,_,_,_,phrase_iff.mp parsed,close,CodeScope.computed_ok_iff.mp eval,rfl⟩
+    exact ⟨ref,_,_,_,phrase_iff.mp parsed,close,CodeScope.computed_iff.mp eval,rfl⟩
   · rintro ⟨words,e,c,n,parsed,close,eval,rfl⟩
     have read : Frame.Dimension.phrase ts out = some (e,advance c) := by
       rw [toOption_ok,finish_iff]
@@ -139,8 +140,18 @@ theorem computed_size_iff : Frame.Dimension.evaluate codes ts = .ok (out,size) �
       simp [and_assoc,exists_and_left]
       exact ⟨_,c,phrase_iff.mpr parsed,close,rfl,rfl⟩
     have ref := toOption_ok.mp (bound_words.mpr words)
-    simp [Frame.Dimension.evaluate,ref,read,CodeScope.computed_ok_iff.mpr eval,
+    simp [Frame.Dimension.integer,ref,read,CodeScope.computed_iff.mpr eval,
       Except.mapError,Bind.bind,Except.bind,pure,Except.pure]
+
+def ComputedSize (codes : Frame.Codes) (ts out : Array Token) (size : String) :=
+  ∃ n, Calculated codes ts out n ∧ size = toString n
+
+theorem computed_size_iff : Frame.Dimension.evaluate codes ts = .ok (out,size) ↔
+    ComputedSize codes ts out size := by
+  simp only [ComputedSize,←calculated_iff,Frame.Dimension.evaluate]
+  cases Frame.Dimension.integer codes ts with
+  | error => simp [Except.map]
+  | ok v => cases v; simp [Except.map,eq_comm,and_assoc,exists_and_left]
 
 /-- If no computed count exists, only a whole checked primitive cell
     can supply the size. The stored spelling keeps its original sites. -/
@@ -166,7 +177,7 @@ theorem required_code_issue (bad : (Frame.Dimension.readCount codes ts).toOption
     (failed : codes.bindReferences ts (some (unsignedCell codes)) = .error issue) :
     Frame.Dimension.required codes ts = .error issue := by
   have ev : Frame.Dimension.evaluate codes ts = .error (some issue) := by
-    simp [Frame.Dimension.evaluate,failed,Except.mapError,Bind.bind,Except.bind]
+    simp [Frame.Dimension.evaluate,Frame.Dimension.integer,Except.map,failed,Except.mapError,Bind.bind,Except.bind]
   simp only [Frame.Dimension.required,Frame.Dimension.readCount,ev] at bad ⊢
   split <;> simp_all [Except.map,Except.toOption]
 
@@ -246,3 +257,45 @@ theorem NamedValue.fits (h : NamedValue books path ts site v) : FitsRep v.hint.r
   · exact h.fits
 
 end ViveProofs.Parser.Layout.Static
+
+namespace ViveProofs.Parser.Layout.CodeScope
+open Vive.Surface
+open Frame.Logical.CodeScope
+
+/-- A computed name consumes one delimited expression whose qualified references
+    and exact arithmetic are the ones a fixed dimension would use. -/
+theorem computed_name (hit : Formula.splice groups ts i = .ok (.join name width)) :
+    ∃ stem start stop out w, Formula.head? ts i = some (stem,start) ∧
+      Calls.Run ts.size (fun j => ts[j]!.text != "}") start stop ∧ ts[stop]!.text = "}" ∧
+      Static.Calculated groups (ts.extract start stop) out w ∧
+      0 ≤ w ∧ w < UInt64.size ∧ name = stem ++ toString w ∧ width = stop-i := by
+  unfold Formula.splice at hit
+  split at hit
+  case h_2 => cases hit
+  rename_i stem start hs
+  dsimp only at hit
+  split at hit <;> try contradiction
+  rename_i closed
+  let accept := fun (j : Nat) => ts[j]!.text != "}"
+  let stop := Frame.Logical.Calls.through ts.size accept start
+  change stop < ts.size at closed
+  have live : start ≤ ts.size := by
+    by_cases h : start ≤ ts.size
+    · exact h
+    have last : ¬ start < ts.size := by omega
+    unfold stop at closed
+    rw [Frame.Logical.Calls.through] at closed
+    simp [last] at closed
+  have run : Calls.Run ts.size accept start stop := (Calls.through_iff live).mp rfl
+  have end_ : ts[stop]!.text = "}" := by
+    have := run.stop.resolve_left (by omega)
+    simpa [accept] using this
+  split at hit <;> try contradiction
+  rename_i out n read
+  split at hit <;> try contradiction
+  rename_i fit
+  cases hit
+  simp only [Bool.and_eq_true,decide_eq_true_eq] at fit
+  exact ⟨stem,start,stop,out,n,hs,run,end_,Static.calculated_iff.mp read,fit.1,fit.2,rfl,rfl⟩
+
+end ViveProofs.Parser.Layout.CodeScope

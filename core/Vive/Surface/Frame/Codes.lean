@@ -115,6 +115,7 @@ inductive CodeRead where
   | ordinal
   | mask
   | column (name : ColumnName)
+  | count
   deriving DecidableEq
 
 def CodeRead.suffix? (codes : Codes) (family field : String) : Option CodeRead :=
@@ -142,6 +143,7 @@ def Codes.parts? (name : String) : Option (String × String) := do
 def CodeLabel.joined? (name : String) (codes : Codes := {}) : Option CodeLabel := do
   let (family,key) ← Codes.parts? name
   if let some (member,field) := Identifier.qualified key then
+    if member == "*" && Source.labelName field == "len" then return ⟨family,member,0,.count⟩
     let member := Source.labelName member
     guard (Identifier.valid member true)
     return ⟨family,member,0,← CodeRead.suffix? codes family field⟩
@@ -166,10 +168,17 @@ where
 def Codes.codeAt? (name : String) (tokens : Array Token) (i : Nat) (codes : Codes := {}) : Option CodeLabel := do
   let ref ← CodeLabel.joined? name codes <|> CodeLabel.written? name tokens (i+1) 2
   let j := i+1+ref.extra
-  if tokens[j]?.any (·.text == ".") && !tokens[j+2]?.any (·.text == "(")
-      && ref.read == .ordinal && Identifier.valid ref.member true then
-    if let some term := tokens[j+1]?.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
-      return {ref with read := term, extra := ref.extra + 2}
+  if ref.read != .ordinal then return ref
+  let next := tokens[j]?
+  if next.any (·.text == ".") then
+    let field := tokens[j+1]?
+    if ref.member == "*" && field.any (fun t => Source.labelName t.text == "len") then
+      return {ref with read := .count, extra := ref.extra + 2}
+    if !tokens[j+2]?.any (·.text == "(") && Identifier.valid ref.member true then
+      if let some term := field.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
+        return {ref with read := term, extra := ref.extra + 2}
+  else if next.any (·.text == "[") && Identifier.valid ref.member true then
+    return {ref with member := "*", read := .column ⟨ref.family,ref.member⟩}
   return ref
 
 def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token :=
@@ -179,16 +188,24 @@ def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token :=
     expressions index the column's table after resolving the same name. -/
 abbrev ColumnReader := CodeGroup → String → Nat → Except String String
 
+def Codes.missingReference (codes : Codes) (token : Token) (name member : String) (read : CodeRead) :=
+  if read == .count && (codes.definition? token.toSite).isSome then
+    (SyntaxIssue.missing {token with text := name}).message
+  else Codes.unknownFamily name (if member == "[" || read == .count then none else some member)
+
 def Codes.expand (codes : Codes) (result : Array Token) (token : Token)
     (name member : String) (read := CodeRead.ordinal) (readCell : Option ColumnReader := none) : SyntaxResult (Array Token) := do
   -- A dotted family can span several tokens. Keep its full name at
   -- the first token's site when reporting a failed reference.
   let fail {α : Type} (msg : String) : SyntaxResult α := .error ⟨{token with text := name},msg⟩
+  if member == "*" then
+    if let .column col := read then return result.push (col.token token.toSite)
   let some group := codes.group? name
-    | fail (Codes.unknownFamily name (if member == "[" then none else some member))
+    | fail (codes.missingReference token name member read)
   if member == "[" && result.back?.any (·.text == "in") then
     return result.push {token with text := "["}
   if member == "*" then
+    if read == .count then return result.push {token with text := toString group.members.size}
     unless result.back?.any (·.text == "in") do
       fail "use a whole code family after 'in'"
     return result ++ group.membership token.toSite

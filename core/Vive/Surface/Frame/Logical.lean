@@ -40,9 +40,19 @@ def Ending.opens : Ending → Bool
   | .block _ | .binding _ => true
   | _ => false
 
+/-- `Family::field[i]` indexes a column. Its bracket cannot start
+    a type count, though the index can contain a layout query. -/
+private def hasCount (ts : Array Token) : Bool := Id.run do
+  for h : i in [:ts.size] do
+    let text := ts[i].text
+    if text == "[" then
+      if i < 2 || ts[i-2]!.text != "::" then return true
+    else if Rows.arrayHead text then return true
+  return false
+
 /-- Evaluate a count before column references become value indexes. -/
 def typeCounts (path : String) (codes : Codes) (ts : Array Token) (indented : Bool) (kind : RowKind) : Except String (Array Token) :=
-  if !ts.any (fun t => t.text == "[" || Rows.arrayHead t.text) then .ok ts else
+  if !hasCount ts then .ok ts else
   Dimension.substitute ts (RowBinding.typedCounts ts indented (kind := kind)) (Dimension.readAt path codes)
 
 /-- A statement arm can use an unqualified bracket count after its arrow. -/

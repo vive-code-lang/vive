@@ -35,7 +35,7 @@ def catalog(kind, n, work):
   columns weight:u32
   static for (member,wire) in Steps
     member wire
-pub fn read_weight(index:word) -> result:word => Weights.weight[index]?
+pub fn read_weight(index:word) -> result:word => Weights::weight[index]?
 """)
     return ["export", source, "read_weight", "vive_weight"]
 

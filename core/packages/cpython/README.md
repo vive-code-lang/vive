@@ -330,14 +330,14 @@ pub fn apply(edit box, self args kw):word
 `PyArguments args kw Names` requires every parameter and accepts each by
 position or name. Three optional counts give the number of required
 leading names, the number accepting positional arguments, and the number
-of positional-only names. The defaults are `Names.len`, `Names.len` and
+of positional-only names. The defaults are `Names::*.len`, `Names::*.len` and
 zero. Omitted optional values get handle zero. An explicit `None` has a
 nonzero handle.
 
 A fourth optional argument supplies the slot name for each match.
 `{field}` is the Python name and the default slot. `{i}` is its
 zero-based position. For
-example, `PyArguments args kw Names Names.len Names.len 0 value{i}`
+example, `PyArguments args kw Names Names::*.len Names::*.len 0 value{i}`
 binds `value0`, `value1` and so on. Use this when a Python name would
 shadow a local. `PyFunction` uses this form.
 

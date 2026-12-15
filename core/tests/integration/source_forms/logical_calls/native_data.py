@@ -78,9 +78,9 @@ pub fn caller [wrapping] (src:bytes, val x) -> a b checked
     def test_imported_dimensions(self):
         (self.work / "tags.vive").write_text("pub codes Width = First=3 Last=7\n")
         (self.work / "tiles.vive").write_text("""import "tags.vive" (Width)
-pub type Tile = u8[(Width.len + Width::First) * 2]
+pub type Tile = u8[(Width::*.len + Width::First) * 2]
 pub record Grid cells:Tile[(
-  Width.len
+  Width::*.len
 )]
 """)
         fn = self.export("import tiles as t\npub fn caller():word => sizeof<t.Grid>()\n", [])
@@ -216,7 +216,7 @@ pub fn caller() -> n:word
 codes Lane
   Lo
   Hi
-type Pair = word[Lane.len]
+type Pair = word[Lane::*.len]
 type Window = word[]
 type Grid = u16[3][2]
 fn part(row:&word[2]) -> cells:word[]@row => row[..]

@@ -410,6 +410,9 @@ class Draft(Source):
                 member = name in ("member_shadows", "bare_members", "member_prefixes")
                 # A comma belongs to the set that consumed a substituted name.
                 gap = name == "member_prefixes" and payload == ","
+                type_rows = None
+                if name in ("syntax_read", "catalog_read", "cast_read", "type_part") and isinstance(payload, list):
+                    payload, type_rows = payload
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read",
                                       "catalog_read", "cast_read", "type_part", "all_fields", "cell_integer",
                                       "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
@@ -428,6 +431,14 @@ class Draft(Source):
                 single = member or quoted_slot or name in (
                     "names", "alias_read", "columns", "byte_writers", "value_ops", "worker_alias", "cell_integer",
                     "storage_places", "storage_labels", "instruction_calls")
+                if name in ("catalog_read", "member_shadows", "columns"):
+                    # A substitution may supply the whole read or just its root.
+                    # Retain the expansion and both possible sites of its selector.
+                    event = ((filename, line), payload) if name == "columns" else payload
+                    sites = {self.authored(filename, line, column, argument=arg, single=arg) for arg in (False, True)}
+                    for caller, at, col in sites:
+                        if file := sources.get(caller):
+                            file._traces.setdefault("selected_" + name, []).append((file.offset(at, col), event))
                 path, line, column = self.authored(filename, line, column, dedented=dedented,
                                                    argument=argument or single, single=single and not gap)
                 if name == "range_columns":
@@ -438,13 +449,10 @@ class Draft(Source):
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
-                    if name in ("syntax_read", "catalog_read", "cast_read", "type_part"):
-                        pos, (at, selected) = payload
-                        if isinstance(selected, list):
-                            value, rows = selected
-                            payload = pos, (at, value)
-                            root = value.partition("<")[0].partition(".")[0]
-                            src.type_rows[pos, at, root].append(rows)
+                    if type_rows is not None:
+                        pos, (at, value) = payload
+                        root = value.partition("<")[0].partition(".")[0]
+                        src.type_rows[pos, at, root].append(type_rows)
                     if name == "methods":
                         pos, (method, target, origin, _, _, protocol) = payload
                         pair = method.partition("<")[0], target.partition("<")[0]

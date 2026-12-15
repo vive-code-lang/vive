@@ -482,7 +482,7 @@ For `u8[Pick{index}::Size]`, check those declarations in `selections`.
 If the defining file also supplies `Pick3`, check `Pick3::Size` in `constants`.
 For `static for key n in Tint_{shade}`, open `collections` in the
 selection to see each collection’s rows. For `Tint_{shade}::Color` or
-`Tint_{shade}.len`, look up the concrete names in `constants`.
+`Tint_{shade}::*.len`, look up the concrete names in `constants`.
 Check the same lengths if a suffix such as `.{property}` can select
 `len` in an array dimension.
 When a fragment receives a literal `shade` or uses its own fixed
@@ -672,7 +672,7 @@ heading. Check the type and frame inventories even if operands supply
 For `{setting}: Row<Lane>` with `setting` set to `places`, check both
 `Row` and `Lane` if a field, logical input or result takes that default.
 An inline `pub form worker(x:word) => 0` can inherit the result type. For a
-fixed array, also check the reported count, such as `Colors.len`.
+fixed array, also check the reported count, such as `Colors::*.len`.
 In `proc name(item?) -> item`, the initially vacant result place can
 inherit a type. Writing `item?:word` fixes its type. A bare physical
 slot in `proc name(item) ok(=) err(=)` has no type to inherit.
@@ -702,8 +702,8 @@ call’s `constants` list the catalog and member choices together.
 If the enclosing fragment selects `book::{tag}` in a static binding,
 condition or loop, look for those choices in that fragment’s `constants`.
 If the helper requires `word[N]`
-and the caller supplies `Sizes.len`, the type shows that caller’s count.
-If the caller can choose `Ink_{shade}.len`, check `constants` in
+and the caller supplies `Sizes::*.len`, the type shows that caller’s count.
+If the caller can choose `Ink_{shade}::*.len`, check `constants` in
 the expansion for each matching length. When substitution changes
 an input type, compare `annotation` with `type`. For a default,
 find the original expression by position in `defaults`. If earlier

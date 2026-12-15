@@ -24,8 +24,8 @@ pub signature Input x:word
 static codes Copy
   static for member in Width
     member
-pub fn size():word => Copy.len
-fn same(x:array<word,Width.len>):array<word,1> => x
+pub fn size():word => Copy::*.len
+fn same(x:array<word,Width::*.len>):array<word,1> => x
 family Aliases(K)
   codes K
     imports Next

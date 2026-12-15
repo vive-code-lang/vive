@@ -24,6 +24,7 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
     if let some value := number.value? raw then return value
   if let some key := CodeLabel.joined? raw then
     let some group := codes.group? key.family | throw s!"unknown code '{raw}'"
+    if key.read == .count then return group.members.size
     return ← group.value key.family key.member (key.read == .mask)
   if raw.endsWith "::[]" then
     let family := Source.labelPath (raw.dropRight 4)

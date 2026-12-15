@@ -727,7 +727,7 @@ pub fn price(index:word): word
   total := Catalog::B.tag
   static for name tag in Steps
     total += tag
-  return Private::A + total + Cost.group[index]
+  return Private::A + total + Cost::group[index]
 """)
     run_native_and_reference(work, app, "price", [(0, 32), (1, 40)])
 

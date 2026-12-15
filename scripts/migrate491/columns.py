@@ -3,6 +3,7 @@ from bisect import bisect_left
 from collections import defaultdict
 from functools import cached_property
 from itertools import groupby
+from typing import NamedTuple
 import re
 
 from .edits import fresh, indent, source_lines
@@ -756,42 +757,173 @@ def _schemas(src):
             _annotate(src, line, rows)
 
 
+_REFERENCE = re.compile(r"([\w{}`]+(?:\s*\.\s*[\w{}`]+)*)(?:\s*\))*\s*(\.)\s*([\w{}`]+)")
+
+
+def _ungroup(src, start, end, *, covered=False):
+    tokens = src.tokens
+    i = bisect_left(tokens, start, key=lambda t: t.start)
+    j = bisect_left(tokens, end, key=lambda t: t.start)
+    while i and tokens[i-1].text == "(" and j < len(tokens) and tokens[j].text == ")":
+        i -= 1
+        if i and tokens[i-1].end == tokens[i].start and tokens[i-1].text.isidentifier():
+            break
+        src.replace(tokens[i].start, tokens[i].end, "")
+        if not covered:
+            src.replace(tokens[j].start, tokens[j].end, "")
+        j += 1
+
+
+class _Index(NamedTuple):
+    site: tuple
+    worker: str
+    root: str
+    owner: str
+    flat: str
+
+    def spelling(self, owner):
+        return owner if self.worker == owner else owner + "::" + self.worker[len(owner) + 1:]
+
+
+def _choose_selector(src, match, i, uses):
+    # A row binding can denote a local place in one row and a table in another.
+    bound = re.compile(r"\{(\w+)\}")
+    loops = [f for f in src.column_inputs if f["first"] <= i < f["stop"]]
+
+    def substitute(value, env):
+        return bound.sub(lambda m: env.get(m[1], m[0]), value)
+
+    def project(form, terms, names):
+        rows = zip(*(_values(src, form, j) for j in range(len(form["fields"]))))
+        # When an inner loop forwards two fields, resolve both in the outer row.
+        aliases = [(key, value) for f in loops if form["first"] <= f["selector"] < form["stop"]
+                   for j, key in enumerate(f["fields"]) if len(values := set(_values(src, f, j))) == 1
+                   for value in values]
+        result = []
+        for term, row in zip(terms, rows):
+            env = dict(zip(form["fields"], row))
+            for key, value in aliases:
+                env[key] = env.get(value.strip("{}"), value)
+            result.append(substitute(names.get(term, term), env))
+        return result
+
+    uses = [(site, name, substitute(value, src.origins[site[0]][site[1]-1][4]))
+            if src.origins.get(site[0]) else (site, name, value) for site, name, value in uses]
+    names = {name: value for _, name, value in uses}
+    uniform = len(names) == len({(name, value) for _, name, value in uses})
+    if uniform and any(key.strip("{}") == src.tokens[i].text for f in loops for key in f["fields"]):
+        _bind(src, {i: names}, "selector", set(), project)
+        src.replace(match.end(1), match.end(), "")
+    elif len(values := set(names.values())) == 1 and uniform:
+        src.replace(*match.span(), values.pop())
+    else:
+        src.member_labels.add(match.start())
+        calls = [(src, site, (), value) for site, _, value in uses]
+        src.bound_names[match.span()] = [("selected_operand", calls)]
+
+
 def rewrite(src):
     _schemas(src)
-    reads = src.trace("columns")
-    if not reads:
-        return
     owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
-    indices = {t.start: i for i, t in enumerate(src.tokens)}
+    reads, indexes, places = defaultdict(set), defaultdict(set), defaultdict(set)
     used = set(src.bindings["used"])
-    choices = {}
-    for start, (worker, byte) in reads:
-        group = owners.get((worker, byte))
-        if not group:
+    for pos, data in src.trace("selected_catalog_read"):
+        reads[pos].add(data)
+    for pos, (site, (worker, byte)) in src.trace("selected_columns"):
+        if owner := owners.get((worker, byte)):
+            # A.B_x and A_B.x share a flat key. A byte view already selected its family.
+            roots = {name for at, name in reads.get(pos, ())
+                     if at == site and worker.startswith(name + "_")}
+            for root in roots or {owner}:
+                group = root if byte else owner
+                indexes[pos].add(_Index(site, worker, root, group, owner))
+                used.add(group)
+    for pos, data in src.trace("selected_member_shadows"):
+        if pos in reads or pos in indexes:
+            places[pos].add(data)
+
+    extra = {pos for pos, _ in src.trace("syntax_read")}
+    extra.update(src.offset(*at) for at, _ in src.trace("selector_reads"))
+    skipped = {line: src.offset(line, col) for line, (_, col) in src.trace("inactive_fn") if col}
+    tokens = src.tokens
+    for i, t in enumerate(tokens[:-1]):
+        if t.text == "tabulate":
+            extra.add(tokens[i+1].start)
+        at = skipped.get(t.line)
+        if at and t.start > at and tokens[i+1].text == "." and i+3 < len(tokens) and tokens[i+3].text == "[":
+            worker = t.text + "_" + tokens[i+2].text
+            if owners.get((worker, False)) == t.text and t.text not in src.text[src.offset(t.line):at]:
+                indexes[t.start].add(_Index((str(src.path), t.line), worker, t.text, t.text, t.text))
+
+    cells = {}
+    for pos in sorted(extra | reads.keys() | indexes.keys()):
+        labels = reads.get(pos, ())
+        indexed = indexes.get(pos, ())
+        shadow = places.get(pos, ())
+        i = bisect_left(tokens, pos, key=lambda t: t.start)
+        if i == len(tokens):
             continue
-        i = indices.get(start)
-        if i is None:
+        if tokens[i].text == "{":
+            i += 1
+        match = _REFERENCE.match(src.text, pos)
+        if not match and indexed and (shadow or src.text[pos] == "{"):
+            for r in sorted(indexed):
+                field = r.worker[len(r.owner) + 1:]
+                pattern = re.compile(r"([\w{}`]+)(_)(" + re.escape(field) + r")(?=\s*\[)")
+                if field and (match := pattern.match(src.text, pos)):
+                    break
+        if not match:
+            if indexed:
+                _ungroup(src, pos, tokens[i].end)
+                names = cells.setdefault(i, {})
+                for r in sorted(indexed):
+                    names[r.worker] = r.spelling(r.flat)
+                    if r.worker.startswith(r.root + "_"):
+                        names[r.root + "." + r.worker[len(r.root) + 1:]] = r.spelling(r.owner)
+                    if src.text.startswith(r.owner + "_{", pos):
+                        dot = pos + len(r.owner)
+                        src.replace(dot, dot + 1, "::")
+            elif labels:
+                for _, name in labels:
+                    cells.setdefault(i, {})[name + ".len"] = name + "::*.len"
             continue
-        tokens = src.tokens[i:i+3]
-        head = tokens[0].text
-        after = tokens[1].text if len(tokens) > 1 else ""
-        # A qualified byte access already distinguishes A.B_x from A_B.x.
-        if byte and after == ".":
+        root, dot, suffix = match.groups()
+        if not indexed and suffix not in ("len", "stride") and not (labels and "{" in suffix):
             continue
-        used.add(group)
-        if head == group and after == ".":
+        if indexed:
+            # Indexed table reads count cells. The draft byte-offset trace
+            # omits accesses compiled directly from the selected schema.
+            if opening := re.match(r"\s*\[", src.text[match.end():]):
+                at = match.end() + opening.end() - 1
+                src._traces.setdefault("byte_index", []).extend(
+                    (at, (r.site, ("read", False, False))) for r in indexed)
+            if not shadow and all(r.worker != r.owner and ("{" in suffix or r.worker == r.owner + "_" + suffix)
+                                  for r in indexed):
+                _ungroup(src, pos, match.end(1))
+                src.replace(*match.span(2), "::")
+                continue
+            uses = []
+            for r in sorted(indexed):
+                root = r.root if "{" in suffix else r.worker.removesuffix("_" + suffix)
+                value = root + "::" + suffix if root == r.owner and "{" in suffix else r.spelling(r.owner)
+                uses.append((r.site, root, value))
+        elif not shadow:
+            _ungroup(src, pos, match.end(1))
+            if suffix == "stride":
+                src.replace(match.start(2), match.end(), "::*.len")
+            else:
+                src.replace(*match.span(2), "::*.")
             continue
-        selector = group if group == worker else group + "." + worker[len(group) + 1:]
-        if after == "[" or (head == "{" and tokens[2].text == "}"):
-            if head == "{":
-                i += 1
-            choices.setdefault(i, {})[worker] = selector
-        elif head == worker and selector != worker:
-            src.replace(start, tokens[0].end, selector)
-        elif after == "." and head + "_" + tokens[2].text == worker:
-            src.replace(start, tokens[2].end, selector)
-        elif after == "{" and head.startswith(group + "_"):
-            dot = start + len(group)
-            src.replace(dot, dot + 1, ".")
-    _bind(src, choices, "indexed", set())
+        else:
+            uses = [(site, name, name + "::*.len") for site, name in labels]
+        uses.extend((site, name.removesuffix("_" + suffix), name) if dot == "_" else
+                    (site, name, name + "." + suffix) for site, name in shadow)
+        _ungroup(src, pos, match.end(1), covered=True)
+        _choose_selector(src, match, i, uses)
+
+    def project(form, values, names):
+        return [names.get(root, root) + index + rest
+                for root, index, rest in (value.partition("[") for value in values)]
+
+    _bind(src, cells, "indexed", set(), project)
     src.bindings["used"] = sorted(used)

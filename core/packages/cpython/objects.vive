@@ -391,7 +391,7 @@ pub fn PyBuilder_finish edit row -> owner:PyRef
 # Each declared spelling occupies one tuple cell, in source order.
 pub family PyFieldNames Fields create lookup
   pub fn create():PyRef
-    using names := py_begin(Fields.len 1)?
+    using names := py_begin(Fields::*.len 1)?
     static for field in Fields
       names.put(py_text(nameof(Fields Fields::{field}))?)?
     return names.finish()?

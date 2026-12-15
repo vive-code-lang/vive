@@ -175,16 +175,26 @@ def main(project):
 import arithmetic (K as Key), arithmetic as t
 pub fn caller() -> n:word
   Key:u8[2] := [1,2]
-  n = sizeof<Key[(Key).`len`]>() +% Key.len
+  n = sizeof<Key[Key::*.len]>() +% Key.len
   if 2 in Key::[A,Key]
     n +%= Key::Key
 record Row K:u8[2] derive copy forget
 pub fn sizes() -> n:word
   t := Row([7,9])
-  n = sizeof<t.K[(t).K.len]>() +% t.K.len +% (
+  n = sizeof<t.K[t.K::*.len]>() +% t.K.len +% (
     t).K.len
-  n +%= t.len()? +% sizeof<u8[t.len]>() +% t::max
+  n +%= t.len()? +% sizeof<u8[t::*.len]>() +% t::max
 codes t = First=u8.max max=3
+codes Book columns cost:u8
+  cost 9
+pub fn charge():word
+  cost := 1
+  return cost +% Book::cost[0] +% Book::cost
+static for k in [1]
+  pub table Prices
+    columns cost{k}:u16
+    7
+  pub fn read{k}(Prices:word):word => Prices::cost{k}[Prices]
 """)
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
@@ -195,18 +205,24 @@ codes t = First=u8.max max=3
         ask(6, "references", "middle", 7, 11, context={"includeDeclaration": False}),
         ask(7, "references", "arithmetic", 3, 7, context={"includeDeclaration": False}),
         ask(8, "definition", "middle", 12, 30), ask(9, "definition", "middle", 12, 8),
-        ask(10, "definition", "middle", 12, 46),
-        message("shutdown", id=11), message("exit"),
+        ask(10, "definition", "middle", 12, 49),
+        ask(11, "references", "middle", 17, 3, context={"includeDeclaration": False}),
+        ask(12, "references", "middle", 15, 3, context={"includeDeclaration": False}),
+        ask(13, "references", "middle", 23, 17, context={"includeDeclaration": False}),
+        message("shutdown", id=14), message("exit"),
     ]):
         assert values[2]["uri"] == doc("arithmetic")["uri"] and values[2]["range"]["start"] == at(1, 9)
         assert values[3]["uri"] == doc("middle")["uri"] and values[3]["range"]["start"] == at(3, 2)
-        assert [r["range"]["start"] for r in values[4]] == [at(4, 18), at(5, 10), at(6, 10), at(10, 20)]
+        assert [r["range"]["start"] for r in values[4]] == [at(4, 17), at(5, 10), at(6, 10), at(10, 17)]
         assert [r["range"]["start"] for r in values[5]] == [at(5, 18), at(6, 15)]
-        assert [r["range"]["start"] for r in values[6]] == [at(10, 34), at(11, 6)]
+        assert [r["range"]["start"] for r in values[6]] == [at(10, 35), at(11, 6)]
         assert [r["range"]["start"] for r in values[7]] == [at(12, 8)]
         assert values[8]["range"]["start"] == at(13, 6)
         assert values[9]["uri"] == doc("arithmetic")["uri"] and values[9]["range"]["start"] == at(0, 7)
         assert values[10]["range"]["start"] == at(13, 23)
+        assert [r["range"]["start"] for r in values[11]] == [at(18, 9)]
+        assert [r["range"]["start"] for r in values[12]] == [at(18, 40)]
+        assert [r["range"]["start"] for r in values[13]] == [at(23, 54)]
 
     # Labels name the provider's places even when a destination repeats
     # the label or an earlier type annotation.

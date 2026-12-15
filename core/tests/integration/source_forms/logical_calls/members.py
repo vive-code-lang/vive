@@ -263,7 +263,7 @@ static codes Tags
   static for key in State
     {key}
 pub fn caller(n:word) -> tag a b:word
-  choices:word[State.len] := [3 5]
+  choices:word[State::*.len] := [3 5]
   s := State.Up(n, 9)
   match s
     Down => return Tags::Down, choices[0], 0
@@ -307,7 +307,7 @@ pub static codes Rows columns rank:word
         rates.write_text(cases + wire.replace("codes Rate", "codes Wire") +
                          "pub fn read():word => Wire::Free\n")
         fn = self.export("""import rates (Rate, read)
-pub fn caller() -> ordinal wire total:word => Rate::Free, read()?, Rate.len
+pub fn caller() -> ordinal wire total:word => Rate::Free, read()?, Rate::*.len
 """, [])
         assert observe(fn) == (0, 7, 2)
 

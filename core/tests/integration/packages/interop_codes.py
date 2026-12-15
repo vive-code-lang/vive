@@ -92,7 +92,7 @@ namespace
       if next == Tokens::{member}
         return token_{member}()?
     fail
-pub record Counts cells:array<word,Kind.len> marks:array<word,Limit.len> derive copy forget
+pub record Counts cells:array<word,Kind::*.len> marks:array<word,Limit::*.len> derive copy forget
 pub fn mark(edit slot:word)
   slot = 1
 type Size = EntrySize
@@ -123,8 +123,8 @@ fragment) (.. "/" ..Labels.label
 static for (member,wire,_,_) in Channel
   fn reported_{member}() -> n:word => wire
 fn reported_at_end(row: ref<array<word,Kind::Small>>) -> value:word => row[32]?
-fn reported_channel(row:ref<array<word,Channel.len>>) -> value:word => row[1]?
-fn reported_count(rows:ref<array<Counts,Index.len>>) -> n:word => rows[2].cells[7]?
+fn reported_channel(row:ref<array<word,Channel::*.len>>) -> value:word => row[1]?
+fn reported_count(rows:ref<array<Counts,Index::*.len>>) -> n:word => rows[2].cells[7]?
 fn keys<T>(row:ref<Sizes<T>>) -> result:word
   n := 0
   static for f in [Large Small]
@@ -132,31 +132,31 @@ fn keys<T>(row:ref<Sizes<T>>) -> result:word
     n = 100 * n + kind_decode(label)?
   return n
 pub fn reported() -> value:word
-  gain := Calibration.value[1]
+  gain := Calibration::value[1]
   loss := adjustment[0]
   guard gain.bits == 0x3f800001 && loss.bits == 0x8000000000000000
-  guard Calibration.group[1] == 65535 && Calibration.offset[1] == 32000
+  guard Calibration::group[1] == 65535 && Calibration::offset[1] == 32000
   sizes := Sizes<word>(0,0)
   guard keys<word>(&sizes)? == 3433
-  low := Limit.a[Limit::Low]
-  high := Limit.b[Limit::Floor]
-  guard read_limit("Floor")? == 1 && Limit.id[1] == 7
+  low := Limit::a[Limit::Low]
+  high := Limit::b[Limit::Floor]
+  guard read_limit("Floor")? == 1 && Limit::id[1] == 7
   observation := readout(7)?
-  guard observation.tag == Readout::Sampled && Readout.len == 2
-  guard Variant.current[0] == Labels::First
-  guard Variant::Resume == 1 && Variant.kind[1] == Labels::First
-  guard Limit.id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
-  guard Kind.len == 8 && Index.len == 3
+  guard observation.tag == Readout::Sampled && Readout::*.len == 2
+  guard Variant::current[0] == Labels::First
+  guard Variant::Resume == 1 && Variant::kind[1] == Labels::First
+  guard Limit::id[0] == 7 && low.bits == 0x80000000 && high.bits == 0x3fe0000000000000
+  guard Kind::*.len == 8 && Index::*.len == 3
   guard next_token(18446744073709551615)? == 0
   guard next_token(1)? == 2
-  guard token_key("Black")? == 0, token_key("alias_Blue")? == 4, Tokens.row[4] == 1
+  guard token_key("Black")? == 0, token_key("alias_Blue")? == 4, Tokens::row[4] == 1
   guard index_key("ink")? == 0
-  guard Index.group[0] == 3 && Index.id[0] == 1
-  guard index_key(Index.label[2])? == 2
+  guard Index::group[0] == 3 && Index::id[0] == 1
+  guard index_key(Index::label[2])? == 2
   guard io_key("io/input\\0")? == 0, io_key("io/output\\0")? == 1
   guard key_reported(b"second/one\\xffA\\x007\\x007")? == 1
   guard key_reported(b"expand/one\\xffA\\x007\\x007")? == 2
-  guard Index.group[2] == 17 && Tokens.row[2] == 2
+  guard Index::group[2] == 17 && Tokens::row[2] == 2
   static for (_,left) in Groups
     static for (_,right) in Groups
       if left < right
@@ -175,7 +175,7 @@ pub fn reported() -> value:word
     guard channel(Channel::{member}.label)? == Channel::{member}
     guard reported_{member}()? == wire
     sum = sum * 100 + wire
-  let counts:array<Counts,3>, cells:array<word,Kind.len>, marks:array<word,Limit.len>
+  let counts:array<Counts,3>, cells:array<word,Kind::*.len>, marks:array<word,Limit::*.len>
   array.fill cells sum
   array.fill marks sum
   item := Counts(move cells, move marks)
@@ -226,13 +226,13 @@ pub fn route(name:bytes) -> kind:word
   id := channel(name)?
   Channel := nameof(Channel, id)
   guard Channel.len == 5 + id
-  guard channel(book.Channel.label[id])? == id
-  return book.Channel.kind[id]
+  guard channel(book.Channel::label[id])? == id
+  return book.Channel::kind[id]
 pub fn sample(id:word) -> gain:word, delay:word
-  note := Sample.note[id]
+  note := Sample::note[id]
   guard note.len == word(id != 0)
-  x := Sample.gain[id]
-  y := Sample.delay[id]
+  x := Sample::gain[id]
+  y := Sample::delay[id]
   return x.bits, y.bits
 """ + reporting.replace('reported', 'replay').replace('ReportedKey','ReplayKey'))
     # The cached provider, derived labels and header-only consumer
@@ -250,7 +250,7 @@ pub fn sample(id:word) -> gain:word, delay:word
 
     source = app/'lib.vive'
     valid = source.read_text()
-    source.write_text(valid + "\npub fn measured(i:word):word => word(Calibration.group[i])\n")
+    source.write_text(valid + "\npub fn measured(i:word):word => word(Calibration::group[i])\n")
     invoke(app, cache, "run", "--entry", "measured", "--inputs", "1", error="--body 'Calibration.group'")
     invoke(tags, cache, "pack", "--body", "Calibration.group", "-o", tmp / "tags.vpkg")
     assert invoke(app, cache, "run", "--entry", "measured", "--inputs", "1")["result"] == 65535

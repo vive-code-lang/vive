@@ -469,13 +469,13 @@ pub family Build kind leave
     def test_selected_default_reads_a_fixed_array_count(self):
         owner = """codes Colors = Red Blue
 pub family Build cmd
-  {cmd}: word[Colors.len]
+  {cmd}: word[Colors::*.len]
   pub fn worker(x) -> n:word => 0
 """
         grouped = owner.replace("{cmd}: word", "pl{cmd} y x:word")
         for source in (owner, grouped):
             api = review_build(source)
-            self.assertEqual(api["templates"]["Build"]["constants"]["Colors.len"], 2)
+            self.assertEqual(api["templates"]["Build"]["constants"]["Colors::*.len"], 2)
 
     def test_selected_place_type_keeps_its_lexical_arguments(self):
         owner = """type Lane = u8

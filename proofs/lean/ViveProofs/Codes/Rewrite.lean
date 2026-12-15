@@ -20,10 +20,17 @@ open Vive.Surface (Site Token failAt SyntaxResult)
 def label (codes : Codes) (t : Token) (xs : List Token) : Option CodeLabel := do
   let name := t.operandName.text
   let ref ← CodeLabel.joined? name codes <|> writtenLabel name 2 xs
-  if xs[ref.extra]?.any (·.text == ".") && !xs[ref.extra+2]?.any (·.text == "(")
-      && ref.read == .ordinal && Vive.Identifier.valid ref.member true then
-    if let some term := xs[ref.extra+1]?.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
-      return {ref with read := term, extra := ref.extra + 2}
+  if ref.read != .ordinal then return ref
+  let next := xs[ref.extra]?
+  if next.any (·.text == ".") then
+    let field := xs[ref.extra+1]?
+    if ref.member == "*" && field.any (fun t => labelName t.text == "len") then
+      return {ref with read := .count, extra := ref.extra + 2}
+    if !xs[ref.extra+2]?.any (·.text == "(") && Vive.Identifier.valid ref.member true then
+      if let some term := field.bind (fun t => CodeRead.suffix? codes ref.family t.text) then
+        return {ref with read := term, extra := ref.extra + 2}
+  else if next.any (·.text == "[") && Vive.Identifier.valid ref.member true then
+    return {ref with member := "*", read := .column ⟨ref.family,ref.member⟩}
   return ref
 
 /-- Every item of a subset uses the family's site, even for a
@@ -79,12 +86,20 @@ private theorem label_at (ts : Array Token) (inside : i < ts.size) :
 def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
     (family member : String) (read := CodeRead.ordinal) (reader : Option ColumnReader := none) : Except String (List Token) :=
   match group? codes family with
-  | none => failAt path t.toSite "S_SYNTAX" (Vive.Surface.Frame.Codes.unknownFamily family (if member == "[" then none else some member))
+  | none =>
+    let absent := failAt path t.toSite "S_SYNTAX" (codes.missingReference t family member read)
+    match read with
+    | .column table => if member = "*" then .ok [table.token t.toSite] else absent
+    | _ => absent
   | some group =>
     if member = "[" ∧ before.getLast?.any (·.text == "in") then .ok [{t with text := "["}]
     else if member = "*" then
-      if before.getLast?.any (·.text == "in") then .ok (group.membership t.toSite).toList
-      else failAt path t.toSite "S_SYNTAX" "use a whole code family after 'in'"
+      match read with
+      | .count => .ok [token t group.members.size]
+      | .column table => .ok [table.token t.toSite]
+      | _ =>
+        if before.getLast?.any (·.text == "in") then .ok (group.membership t.toSite).toList
+        else failAt path t.toSite "S_SYNTAX" "use a whole code family after 'in'"
     else
       match group.byName[member]? with
       | none => unknown path t family member
@@ -93,7 +108,7 @@ def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
         | .mask =>
           if i < 64 then .ok [token t (1 <<< i)]
           else failAt path t.toSite "S_SYNTAX" s!"code '{family}::{member}' does not fit a word mask"
-        | .ordinal => .ok [token t i]
+        | .ordinal | .count => .ok [token t i]
         | .column table =>
           match reader with
           | none => .ok [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
@@ -111,16 +126,18 @@ theorem expansion {family : String} (out : Array Token) :
   unfold Codes.expand fragment
   rw [show Vive.Surface.Frame.Codes.group? codes family = group? codes family from rfl]
   cases group? codes family with
-  | none => rfl
+  | none =>
+    by_cases star : name = "*" <;> cases mask <;>
+      simp [star,SyntaxResult.inFile,failAt,Except.map,bind,Except.bind,pure,Except.pure]
   | some g =>
     dsimp only
     simp only [← back, Bool.and_eq_true, beq_iff_eq]
     by_cases start : name = "[" ∧ out.back?.any (·.text == "in")
-    · simp [start,Except.map,SyntaxResult.inFile,pure,Except.pure]
+    · simp [start,Except.map,SyntaxResult.inFile,bind,Except.bind,pure,Except.pure]
     simp only [start,↓reduceIte]
     by_cases star : name = "*"
     · simp only [star,beq_self_eq_true,↓reduceIte,← back]
-      cases out.back?.any (·.text == "in") <;> simp [SyntaxResult.inFile, failAt, Except.map,bind,Except.bind,pure,Except.pure]
+      cases mask <;> cases out.back?.any (·.text == "in") <;> simp [token,SyntaxResult.inFile, failAt, Except.map,bind,Except.bind,pure,Except.pure]
     · simp only [beq_iff_eq,star,↓reduceIte]
       unfold CodeGroup.value
       cases g.byName[name]? with

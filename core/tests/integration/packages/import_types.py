@@ -221,7 +221,7 @@ pub codes {stem}Field c columns bias:u8<{stem}Bias>
 type Sample = {ty}
 record Pair repr C ..{stem}Field:Sample derive copy forget
 type Values = Pair
-pub record Row repr C pair:Values readings:Sample[{stem}Field.len] derive copy forget
+pub record Row repr C pair:Values readings:Sample[{stem}Field::*.len] derive copy forget
 static for label in {stem}Field
   fn read_{{label}}(x:word):Sample => {ty}(x + {stem}Field::{{label}}.bias)
 fn row(x:word):Row
@@ -310,7 +310,7 @@ static codes Summary
   static tag := Phase::Ready
   Selected=tag
 pub fn phase(k:word) -> n:word
-  if k in Phase::[Busy Ready] return Phase.len
+  if k in Phase::[Busy Ready] return Phase::*.len
   return Phase::Ready + Summary::Selected
 """
     app = package(work, "phases", body, tags.name)

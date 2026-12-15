@@ -15,11 +15,11 @@ class Declarations(Caller):
 
     def test_long_fixed_count(self):
         prefix = "codes K = A B\npub fn caller() -> n:word\n  type.size(n,u8["
-        self.source.write_text(prefix + "1-1+" * 65536 + "K.len*3])\n")
+        self.source.write_text(prefix + "1-1+" * 65536 + "K::*.len*3])\n")
         reply = json.loads(subprocess.check_output([VIVE, "run", self.source, "caller"]))
         self.assertEqual(reply["result"], 6)
-        self.source.write_text(prefix + "1/0+First.len+Second.len])\n")
-        self.assert_rejected([VIVE, "check", self.source], "unknown catalog 'First' in array count")
+        self.source.write_text(prefix + "1/0+First::*.len+Second::*.len])\n")
+        self.assert_rejected([VIVE, "check", self.source], "unknown code family 'First'")
 
     def test_long_dotted_paths(self):
         path = "q." * 131072 + "K"

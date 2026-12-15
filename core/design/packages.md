@@ -779,7 +779,7 @@ codes Tile = Center Left Right Top Bottom
 pub record Point x y:i16 derive copy forget
 
 pub fn origin(index:i32):Point
-  tabulate Tile.len
+  tabulate Tile::*.len
   return Point(i16(index) - 4, i16(index) + 2)
 ```
 
@@ -954,12 +954,12 @@ both source and packed dependencies. When a provider reorders its cases,
 the package cache refreshes these ordinals even in a client that never
 constructs a value of the variant.
 
-Use `u32[Color.len]` for one slot per member. Here the array has three slots. You can also use a positive member value as the length. For example, `u32[Color::Blue]` is exactly `u32[2]`. When the tags have gaps, a member’s tag may exceed the last slot of a member-count array.
+Use `u32[Color::*.len]` for one slot per member. Here the array has three slots. You can also use a positive member value as the length. For example, `u32[Color::Blue]` is exactly `u32[2]`. When the tags have gaps, a member’s tag may exceed the last slot of a member-count array.
 
 In an imported template, each name in an array length keeps its scope.
 Suppose the template defines a three-member `Color` and the client
 passes its own two-member `Color` for `Tags`. The array
-`u8[Color.len + Tags.len]` then has five elements. To use the client’s
+`u8[Color::*.len + Tags::*.len]` then has five elements. To use the client’s
 family in both terms, write `Tags` in both places.
 
 For a wire format, assign values with `Name=number`. Each bare name takes the next value. Both names and values must be unique within a family. Values must fit an unsigned 64-bit word. An explicit value may be decimal or hexadecimal.
@@ -970,12 +970,12 @@ pub codes Event c VIVE_CODES_EVENT
   Start=0x20 Pause Resume
   Stop=0xff
 
-pub fn event_count():word => Event.len
+pub fn event_count():word => Event::*.len
 pub fn known(tag:word):bool => tag in Event::*
 pub fn boundary(tag:word):bool => tag in Event::[Start, Stop]
 ```
 
-`Event.len` is the word literal 4. It counts all members even if the tags have gaps or a member is named `count`. It also works on projected and imported code families. A local value named `Event` keeps its usual field or length access.
+`Event::*.len` is the word literal 4. It counts all members even if the tags have gaps or a member is named `count`. It also works on projected and imported code families. A local value named `Event` keeps its usual field or length access.
 
 `known` returns true for 32, 33, 34 and 255. `boundary` returns true only for 32 and 255. Each C macro row and each successful name lookup returns the assigned value. For sparse codes, a string table in declaration order cannot be indexed by that value.
 
@@ -1217,16 +1217,16 @@ pub codes Action c VIVE_CODES_ACTION lookup action columns event:u8<Event> = Sta
 
 pub fn event_for(name:bytes):word
   row := action(name)?
-  return Action.event[row]
+  return Action::event[row]
 
 pub fn label_length(row:word):word
-  text := Action.label[row]
+  text := Action::label[row]
   return text.len
 ```
 
-`Action.label[row]` borrows the exact declared bytes, including any
+`Action::label[row]` borrows the exact declared bytes, including any
 embedded zero. A known row such as `Action::Open.label` or
-`Action.label[1]` selects one literal without a runtime table read.
+`Action::label[1]` selects one literal without a runtime table read.
 An index outside the table refuses. Use
 `nameof(Action, row)` for the member name. Both `Begin` and `Open`
 have the label `"begin stream"` with distinct row numbers 0 and 1.
@@ -1291,12 +1291,12 @@ including an imported family. To use numbers or qualified names such
 as `Event::Start`, declare the column as `event:u8`. Either spelling checks the value against
 its declared width and exports the same number. Each unsigned column
 (`u8`, `u16`, `u32`, `u64` or `word`) becomes an indexed table.
-Read a numeric or byte column as `Family.column[i]`. Underscores belong
-to the name on each side of the dot. `A_B.cost`, `A.B_cost` and a
-table named `A_B_cost` can hold different values. A local place with
-the family name takes precedence. A private family's numeric workers
-cannot serve as host entries. Both `word` and `u64` store all 64 bits.
-An absent name or an out-of-range index refuses.
+Read a numeric or byte column with `Family::column[i]`. This selects
+the declared column even beside a local `Family`. Use `Family.column[i]`
+for an indexed field of that local. `A_B::cost[i]`, `A::B_cost[i]`
+and `A_B_cost[i]` can read three distinct declarations. An out-of-range
+index refuses. Private numeric workers cannot serve as host entries.
+Both `word` and `u64` store all 64 bits.
 
 Declare a floating column as `f32` or `f64`. Write a decimal such
 as `16`, `-0.0` or `2e-3`. Each value rounds once at its
@@ -1308,8 +1308,8 @@ For data addressed by its row number, a numeric `table` can group related
 columns. Indent the schema and data rows under the header. A dedent
 or end of file closes the table. The first data row has index zero.
 The following table declares
-two columns with two entries each. `Price.unit[i]`
-returns an `f32` rounded at the declared precision, and `Price.group[i]`
+two columns with two entries each. `Price::unit[i]`
+returns an `f32` rounded at the declared precision, and `Price::group[i]`
 returns the unsigned group as a word. Both lookups refuse for `i >= 2`.
 
 <!-- vive:check -->
@@ -1386,7 +1386,7 @@ pub static codes Hue c VIVE_CODES_HUE lookup hue columns group:u8<Kinds> wire:u1
 ```
 
 Here `hue("Blue")?` returns 0. `Hue::Blue.group` is 9 and
-`Hue::Blue.wire` is 64. Use `Hue.wire[i]` when you have a computed index.
+`Hue::Blue.wire` is 64. Use `Hue::wire[i]` when you have a computed index.
 Without `order by name`, the first row is `Red`. A group such as
 `(alias_{member} member)` creates two rows with the same cells. Sorting
 places each name independently. Duplicates are errors in either order.
@@ -3064,7 +3064,7 @@ instantiate BorrowCase(get_mark, Jobs, payload, Mark, Stamp)
 
 Inside the declaring file, `jobs[i].payload.tag` identifies the active
 case. It is `Payload::Mark` or `Payload::Sweep`. The [queue’s tally](../tests/integration/packages/queue/jobs.vive)
-uses `array<word,Bin.len*Payload.len>` so adding a case automatically
+uses `array<word,Bin::*.len*Payload::*.len>` so adding a case automatically
 resizes the table. These ordinals follow source order. Keep explicit
 wire numbers in a separate `codes` declaration.
 
@@ -4289,7 +4289,7 @@ supply the setting itself. For `{kind}: Row<Lane>` with `kind` set
 to `places`, a change to the private `Lane` can widen a generated input.
 A template’s `constants` records scalar code reads in defaults, typed
 inputs and generated code columns. Adding a private code to `Sizes`
-changes the array accepted by `data:word[Sizes.len]`. When a family
+changes the array accepted by `data:word[Sizes::*.len]`. When a family
 declares `columns cost:u8<Price>` and the caller supplies the member,
 the report includes each price the caller can select. When inputs
 supply catalog options, a positional cell can fall in different
@@ -4375,7 +4375,7 @@ For a size of `` `Keys`::Start.`mask` ``, look up that spelling in
 `constants`. The worker uses the declared `mask` column in `Keys`
 even if a family input named `Keys` defaults to another catalog.
 If `property` can select `len` in `u8[Tint_{shade}.{property}]`,
-compare the counts under `Tint_R.len`, `Tint_B.len` and the other
+compare the counts under `Tint_R::*.len`, `Tint_B::*.len` and the other
 matching catalogs. Adding a label changes the array size.
 An `asm fn` heading shows the roles a caller passes to the leaf.
 If it uses `static if` to select clauses or instructions, check
@@ -4483,12 +4483,12 @@ The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier
 arguments change that expression. Check `constants` for code reads in
 input types and defaults.
-The input type shows known code values. If the caller supplies `Sizes.len`
+The input type shows known code values. If the caller supplies `Sizes::*.len`
 for `N`, the count comes from the caller’s file.
-If that caller can choose `Ink_{shade}.len`, check each matching length.
-With a helper from another file, `N=Ink_B.len` distinguishes the caller’s
-count from the helper’s own `Ink_B.len`. Read the original expression to
-see which count is doubled in `2*N+Ink_{shade}.len`.
+If that caller can choose `Ink_{shade}::*.len`, check each matching length.
+With a helper from another file, `N=Ink_B::*.len` distinguishes the caller’s
+count from the helper’s own `Ink_B::*.len`. Read the original expression to
+see which count is doubled in `2*N+Ink_{shade}::*.len`.
 For a fragment that contributes catalog rows, read its `patterns`
 and any `selections`. An explicit `Price::Low` appears in the
 fragment’s `constants`. For a bare `Low` in a `u8<Price>` column,

@@ -247,7 +247,7 @@ item and both inputs set to 255, an eight-bit carry wraps to zero and
 the worker returns the original item. A word carry lets the worker
 increment the item to 256.
 
-In the same file, `Offset` computes an index from the caller’s `Tags.len`.
+In the same file, `Offset` computes an index from the caller’s `Tags::*.len`.
 Both callers write `instantiate Offset offset`. Migration supplies each
 caller’s tags and the number its worker used in the wrapping byte sum.
 
@@ -278,7 +278,7 @@ If two clients selected different imported tables named `Weight`, each
 rewritten call uses its own provider.
 
 In a draft file or package, `types Key: Cost` can make `sizeof<Cost>()`
-read `KeyCost` while `Cost::grain` and `Cost.value[0]` use imported codes.
+read `KeyCost` while `Cost::grain` and `Cost::value[0]` use imported codes.
 The type and the catalog can also come from different imports under
 the same name. Migration gives the catalog a fresh import name and
 keeps the type selection. When a list also uses the spelling to name
@@ -454,12 +454,20 @@ the alias with `pub type`. A dependency can supply the type without
 declaring any workers. For example, siblings using `types Door: Event`
 can share `DoorEvent<T>` while one declares `codes Event = Closed=3 Open`.
 
+The draft could read a catalog or a local place through `Book.len` and
+`Book.cost[i]`. Migration uses the selection recorded for each expansion.
+In the [two-caller example](../tests/migration/catalog_places.vive491),
+the first caller supplies `Book::*.len` and `Book::cost` and returns 24.
+The second supplies the record fields `Book.len` and `Book.cost` and
+returns 92. Separate syntax inputs let the shared fragment use both
+pairs. The same distinction applies to a selected row in a static loop.
+
 For an indexed column, migration selects the table or code family that declared it.
 The [column example](../tests/migration/columns.vive491) changes a
-fragment's default from `Tags_val` to `Tags.val`. A local byte view
+fragment's default from `Tags_val` to `Tags::val`. A local byte view
 named `Tags_val` keeps its original subscript. In a static loop's
 literal list, migration updates the cells supplying the indexed name. The example's
-tuple becomes `(Tags.txt, Tags_txt)` because the second name selects
+tuple becomes `(Tags::txt, Tags_txt)` because the second name selects
 a code member. Code members, record fields and named static tables
 can supply indexed names too. Migration copies their rows into a
 literal list at each static loop or inline initializer that needs
@@ -467,11 +475,11 @@ qualified columns. Later edits to the declaration will no longer
 affect those lists.
 In the example, `[item]` passes the outer row to the nested loop.
 In the next loop, `{Tags_val}` marks a binder that substitutes only
-inside braces. The bare `Tags_val[0]` still reads `Tags.val[0]`.
+inside braces. The bare `Tags_val[0]` still reads `Tags::val[0]`.
 When the loop uses one name for both a code member and a column,
 migration adds a tuple field for the indexed reads. In the example's
 initializer, `Weights::{key}` still uses `Tags_val` in the first row,
-while `key_indexed[0]` reads `Tags.val[0]`.
+while `key_indexed[0]` reads `Tags::val[0]`.
 
 Migration writes `0x` in code assignments and unsigned column
 literals, including defaults. In this example, `table=0X1` becomes

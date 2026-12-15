@@ -724,7 +724,7 @@ the enclosing scope. Within each scope the reader keeps identical
 expansion entries once, in order of first use.
 An entry’s `constants` reports code reads in input types and selected
 defaults, including choices passed as a complete operand such as
-`Fee::{color}` or `Ink_{shade}.len`. The supplying file binds the
+`Fee::{color}` or `Ink_{shade}::*.len`. The supplying file binds the
 catalog in that operand.
 When a fragment supplies rows to a projected catalog, the entry also
 describes those rows under `patterns`, with their `selections` and
@@ -746,7 +746,7 @@ nested calls. When a composed operand comes from another file, the
 key pairs the written input with the choice, as in `book=Tint_B::Color`.
 The fragment’s own `Tint_B::Color` can have a different value.
 The same rule covers scalar reads such as `Tint_{shade}::Color`,
-`Tint_{shade}.len`, an interpolated suffix that can select `len`,
+`Tint_{shade}::*.len`, a wildcard with an interpolated `len` suffix,
 and the shorthand `Color` in a column of type
 `u8<Tint_{shade}>`. A loop such as `static for key n in Tint_{shade}`
 reports `collections` in its selection. Each key names a code family,
@@ -1864,11 +1864,11 @@ count, with or without parentheses. If a family sets `width` to `u8(3)`,
 `array<u8,width>` has three elements. The count
 must be positive and fit the declared integer type.
 A missing catalog or code is reported at its use in a field,
-signature, alias or layout query. In `type Row = u8[1+Missing.len]`
+signature, alias or layout query. In `type Row = u8[1+Missing::*.len]`
 the error identifies `Missing`. For `p.Color::Blue` it names the
 whole selection and points to `p`. If the file imports a catalog such
 as `Index` and its declaration fails to expand, a direct count
-like `Index.len` leaves that declaration’s error intact.
+like `Index::*.len` leaves that declaration’s error intact.
 In an imported template whose
 catalog has no member `C`, the error in `Arg::B + K::C` points to
 `K::C` in the template.
@@ -1888,17 +1888,17 @@ each query uses its own count. After `import metrics as type`, the value
 expression ``type.size(3,xs[K.`len`]?)?`` calls `metrics.size`. If a
 local array shares the name `K`, this index uses the array’s length.
 In `n = match key`, the same call can supply an arm’s value.
-A statement arm such as `0 => type.size(n,array<u8,K.len>)` uses
+A statement arm such as `0 => type.size(n,array<u8,K::*.len>)` uses
 the catalog count in the layout instruction. A tested query such as
-`for item in pair where try type.size m array<u8,K.len+1>` uses the same rule.
-With a two-member code family `Width`, `sizeof<u8[(Width.len+1)*2]>()`
+`for item in pair where try type.size m array<u8,K::*.len+1>` uses the same rule.
+With a two-member code family `Width`, `sizeof<u8[(Width::*.len+1)*2]>()`
 returns 6. Spaces around operators and parentheses are optional.
 Keep each identifier or integer in one token. `sizeof<u 8>()` cannot
 select `u8`. Write `u8[12]` for twelve
 octets or `u8[1 + 2]` for three. The value `[1 2]` contains two elements.
 Counts can reference an imported code family. Given
 `pub codes Width = First=3 Last=7` and a selection of `Width`,
-`pub type Row = u8[(Width.len + Width::First) * 2]` declares 10 octets.
+`pub type Row = u8[(Width::*.len + Width::First) * 2]` declares 10 octets.
 
 In an expression, write `<` immediately after a name to open type
 arguments. The angles must balance and the closing angle must precede
@@ -2436,7 +2436,7 @@ Each packed input uses its own cell width at the common index.
 An indexed array or buffer such as `rows[i]` or `rows[i].data`
 supplies its whole window. On a mutable native view, `edit rows[i].data`
 opens an exclusive window. `rows[i].data.u16be` selects complete packed
-cells. An indexed byte descriptor such as `Label.message[i]` supplies the row by value.
+cells. An indexed byte descriptor such as `Label::message[i]` supplies the row by value.
 The row lookup runs once before any bounds. A named `place` keeps its
 saved coordinates and permissions.
 
@@ -3784,7 +3784,7 @@ If a binder shadows the column name, write `` lookup read_color by `label` ``
 to use the column named `label`.
 Generating rows from a private table keeps the source table private.
 After `import palette as p`, use `p.Color::Blue` for the member,
-`p.Color.width[i]` for a column and `static for n in p.Sizes` for
+`p.Color::width[i]` for a column and `static for n in p.Sizes` for
 table rows. The same qualified names work in array counts, field
 spreads, code columns, `match`, `maskof` and `nameof`.
 
@@ -3848,7 +3848,7 @@ In a logical body, a code member's `.mask` projection is its one-bit word mask.
 For example,
 `Color::Blue.mask` is `maskof(Color, Blue)`. The code is checked against the same 64-bit bound
 before expansion. `Color::Blue` still denotes the assigned code, including
-when it indexes a column named `mask` as in `Color.mask[Color::Blue]`.
+when it indexes a column named `mask` as in `Color::mask[Color::Blue]`.
 
 A repeated member sets one bit if any occurrence includes it. Each
 condition runs once in source order, even when an earlier occurrence
@@ -3856,21 +3856,23 @@ set the bit. Refusal stops evaluation at that condition and follows
 the usual refusal continuation. Each selected code must be below 64,
 even with a false condition or wrapping arithmetic.
 
-In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A place named `Family` takes precedence if it is visible at that
-site. In a fragment, `Family.len` and `Family.field[i]` can select a
-private local or an input. A local function can also use fields opened
-by its own signature. Opening the caller's fields
-with `place row(..)` leaves a fragment's `Family.len` and `Size.max.bits`
-unchanged. Pass the field as an input to use it there. In
-`Family::Member.field` and the count of `u8[Family.len]`, the name
-selects the catalog.
+In an indented logical procedure or fixed array count, `Family::*.len` is
+the number of declared members as a word literal. It includes projected
+members and counts sparse tags once each. `Family::len` selects a member
+named `len`. The complete family `Family::*` also supplies a membership test.
 
-The [computed table directive](../../core/spec/SPEC.md#computed-tables) accepts a decimal count or `Family.len`. In this directive the family name is resolved at compile time. `tabulate Family.len` evaluates the procedure for consecutive indices starting at zero. It takes the table element type from the fresh result. Outside that interval the ordinary body determines the outcome. [Inline C and C++ callers](../../core/design/packages.md#tabulate-an-indexed-value) can share the compiled table.
+A visible place named `Family` keeps its own `Family.len` and
+`Family.field[i]`. Opening fields with `place row(..)` cannot redirect
+`Family::*.len`, `Family::field[i]` or `Family::Member.field`. A fragment
+uses its defining file's catalogs unless the caller supplies the name
+through a syntax input.
+
+The [computed table directive](../../core/spec/SPEC.md#computed-tables) accepts a decimal count or `Family::*.len`. In this directive the family name is resolved at compile time. `tabulate Family::*.len` evaluates the procedure for consecutive indices starting at zero. It takes the table element type from the fresh result. Outside that interval the ordinary body determines the outcome. [Inline C and C++ callers](../../core/design/packages.md#tabulate-an-indexed-value) can share the compiled table.
 
 In an indented logical procedure, `nameof(Family, tag)` evaluates the word expression `tag` once. It borrows the exact member spelling as immutable `bytes` from the visible family. A value with no member takes the ordinary refusal path. The spelling is independent of any `bytes` column used for lookup.
 
 A visible variant also supplies a code family. For `variant Answer = Empty | Data value:word`,
-`Answer::Empty` is 0, `Answer::Data` is 1 and `Answer.len` is 2. Read
+`Answer::Empty` is 0, `Answer::Data` is 1 and `Answer::*.len` is 2. Read
 `answer.tag` for the active ordinal. This preserves the value and any
 payload, even through a shared reference or an indexed field. The
 read has the visibility rules of matching. A product field called
@@ -3913,8 +3915,8 @@ uses exact integers with ordinary precedence. Division truncates toward
 zero. Divisors must be nonzero and the final length must be positive.
 A single count accepts the same integer spellings as an expression.
 For example, `u8[0x10]` and `u8[1_6]` each hold 16 octets.
-`u32[Color.len*Answer.len]` has six elements and
-`u32[Color::Blue]` has two. Parentheses let an array count span lines in an alias, field or case. In a type, including a local function’s parameter type, `Color.len` denotes
+`u32[Color::*.len*Answer::*.len]` has six elements and
+`u32[Color::Blue]` has two. Parentheses let an array count span lines in an alias, field or case. In a type, including a local function’s parameter type, `Color::*.len` denotes
 the family size. In a call such as `probe(i: rows[Color.len + Color::Red])`,
 a visible place named `Color` supplies the length. `Color::count` requires
 a member named `count`.
@@ -4027,7 +4029,7 @@ An optional trailing `lookup read_color` declares `fn read_color name:bytes -> t
 
 ### Attach columns to a code family
 
-Under `columns`, each data row gives a name and one value per varying attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the `Event` declaration above, `Action::Begin` is 0 and `Action.event[Action::Begin]` is 32.
+Under `columns`, each data row gives a name and one value per varying attribute. The row’s tag is its zero-based position. Put a sparse wire identifier in a numeric column. For example, with the `Event` declaration above, `Action::Begin` is 0 and `Action::event[Action::Begin]` is 32.
 
 ```text
 codes Action c VIVE_CODES_ACTION lookup action
@@ -4037,17 +4039,17 @@ codes Action c VIVE_CODES_ACTION lookup action
 
 fn event_for name:bytes -> code:word
   row = action(name)?
-  return Action.event[row]
+  return Action::event[row]
 ```
 
 A named member supplies its index to a declared column of its own family.
-`Action::Begin.cost` reads `Action.cost[Action::Begin]` and yields 40.
+`Action::Begin.cost` reads `Action::cost[Action::Begin]` and yields 40.
 The same rule applies to floating-point and byte columns. A member's
 family identifies the column even if a local place shares that family's
 name. A quoted suffix selects a declared column.
 `Family::Member.mask` denotes the member's bit mask.
 `` Family::Member.`mask` `` reads the column named `mask` at that member.
-Use `Family.mask[index]` when the index is a value.
+Use `Family::mask[index]` when the index is a value.
 
 An attributed row can start with a nonempty parenthesized group of names.
 Both the name list and a parenthesized byte cell can span lines.
@@ -4132,12 +4134,12 @@ number and the field must have type `bytes`. Both pieces can use loop
 bindings, as in `(Kind::tag.annotation ..Arg{kind}.label)`. The resulting cell is a literal for
 indexing, lookup and export. [Example](../SYNTAX.md#read-code-columns) · [Splice order](../../proofs/lean/ViveProofs/Parser/Family/Projection/Splice.lean)
 
-Write `Family.column[row]` in a logical procedure to read an attribute by index.
-A local place named `Family` takes precedence. Otherwise the family follows
-the same visibility and short-name rules as a qualified member. The index
+Write `Family::column[row]` in a logical procedure to read an attribute by index.
+The family follows the same visibility rules as a qualified member.
+A local place named `Family` keeps its dotted field selection. The index
 is evaluated once. An out-of-range read refuses.
 
-Each unsigned column generates a `Family.column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [text or byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable `bytes`. The result accepts the usual byte selectors and windows directly, as in `Action.label[row].len`, `Action::End.label[0]` or `Action.label[row][1..]`. The row is selected before the next coordinate is evaluated. Underscores are part of names. `A_B.cost[row]`, `A.B_cost[row]` and `A_B_cost[row]` select three distinct declarations. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
+Each unsigned column generates a `Family.column` table in source row order. The procedure `event_for` returns 255 on `"End"` and refuses on an unknown name. A `bytes` column takes a [text or byte literal](#s-lex-001), including embedded zero and hexadecimal escapes. Indexing borrows the selected literal as immutable `bytes`. The result accepts the usual byte selectors and windows directly, as in `Action::label[row].len`, `Action::End.label[0]` or `Action::label[row][1..]`. The row is selected before the next coordinate is evaluated. Underscores are part of names. `A_B::cost[row]`, `A::B_cost[row]` and `A_B_cost[row]` select three distinct declarations. The exported header records the exact bytes. A C macro row carries the member name, dense index and all attributes in schema order. A byte attribute supplies a C string literal there. [C++ example](../../core/design/packages.md#attach-attributes-to-named-codes)
 
 Write `codes Action c VIVE_CODES_ACTION lookup action by label` to select the `label:bytes` column as the lookup key. With this header, `event_for` returns 255 on `"end stream"`. Each key must be nonempty and distinct after decoding the literal. UTF-8 text and escapes contribute their exact bytes, including zero and values outside UTF-8. Lookup compares the complete sequence and returns the row number. A miss refuses with the output vacant. Other byte columns can contain empty or repeated labels. [All-input lookup theorem](../../proofs/lean/ViveProofs/Codes/Lookup.lean) · [Column keys](../../proofs/lean/ViveProofs/Codes/Lookup/Labels.lean)
 
@@ -4156,9 +4158,9 @@ and defaults belong to `codes`. A default applies only to its named column.
 For example, `columns count:u16 mode:u8<Mode>=Slow` takes `count` from
 the row and defaults `mode` to `Mode::Slow`.
 Imports and archives expose the resolved schema.
-Index a numeric column with `table.label[i]`. The table name and
-column label remain separate identifiers. For example, `A_B.x[i]`
-and `A.B_x[i]` select different columns. Neither creates a source
+Index a numeric column with `table::label[i]`. The table name and
+column label remain separate identifiers. For example, `A_B::x[i]`
+and `A::B_x[i]` select different columns. Neither creates a source
 binding named `A_B_x`.
 
 A floating column uses `f32` or `f64`. Each cell in a code family or
@@ -4243,7 +4245,7 @@ that supplied it. For `Lane<Arg>.max.bits`, the template can supply
 only once visible. In `Unit:Unit := Unit.max`, the initializer reads
 the type's limit. The same scope rule applies to `Unit.from_bits(x)`,
 `type.size n Unit` and each family in an array count. When the client
-passes `Lane` for `Arg` in `u8[Lane.len + Arg::First]`, the two terms
+passes `Lane` for `Arg` in `u8[Lane::*.len + Arg::First]`, the two terms
 can refer to different families. Parentheses preserve each name’s scope,
 so `(Lane).len` still uses the template’s family even if the client uses
 the same spelling. In `type.size(n, Unit[(Lane).len + (Arg).len])`,
@@ -4402,7 +4404,7 @@ the decimal integers 1, 2 and 3 in order. As in an ordinary count loop,
 the lower bound defaults to zero. `..` excludes the upper bound.
 `..=` includes it, even when it is the largest word.
 Either bound can be an integer, a static binding, a code such as
-`Span::First`, a property such as `Color.len`, or an expression such as
+`Span::First`, a property such as `Color::*.len`, or an expression such as
 `(width / 2)`. A member, column or property name may be quoted. Inside parentheses
 a line break can precede the range marker or separate a member from its
 qualifier. In a declaration or procedure body, the full range or named
@@ -4410,7 +4412,7 @@ selection belongs on the logical line of `static for` or `static expand`.
 A new row beginning with `..` after a named selection belongs to the body. The bounds read the enclosing
 scope in source order.
 Computed bounds follow the word arithmetic and conditional evaluation
-rules of a static initializer. For example, `static for i in 1..Color.len`
+rules of a static initializer. For example, `static for i in 1..Color::*.len`
 skips ordinal zero, regardless of the family's assigned integers.
 A start above the limit produces no rows. At equal endpoints,
 `..` gives zero rows and `..=` gives one. In
@@ -4437,7 +4439,7 @@ the bound place even when no fragment input shares its name.
 
 In a logical procedure body, `{(` begins a computed word. After static
 substitution the expression through the closing `}` must contain only
-integer literals, parentheses, `Family.len` for a selected code family
+integer literals, parentheses, `Family::*.len` for a selected code family
 and binary `+`, `-`, `*`, `/` or `%`. As for array dimensions, arithmetic
 is exact and division truncates toward zero. A zero divisor or a final
 result outside 0 through 2⁶⁴ − 1 is an error. The decimal digits form
@@ -4536,9 +4538,9 @@ type such as `row:T[count]` or `part:view<T>`. Supply `count` as an
 earlier static input. A literal type name belongs to the declaration,
 even inside an application or array. For example, `Lane<Tag>.max.bits`
 uses the declared type `Tag` even if a runtime input or private place
-shares its name. A catalog in `Tag::Member` or `u8[Tag.len]` follows
+shares its name. A catalog in `Tag::Member` or `u8[Tag::*.len]` follows
 the same rule inside `static expand`. If you pass `Tag` for `syntax Alias`,
-the count in `u8[Alias.len]` uses the caller's catalog. A place named
+the count in `u8[Alias::*.len]` uses the caller's catalog. A place named
 `x4` leaves `0x4` intact, and `0 x4` remains two tokens. Substitution preserves
 grouping and private names through `..`. With `syntax read`, the argument
 `(next(edit counter)?)` changes the counter each time execution reaches
@@ -5066,13 +5068,13 @@ expressions. For this marker, `static n := marker.len` binds 4 and
 `marker.stride` is 1. A call that uses `marker` as a view follows the
 ordinary rules for a literal argument.
 
-In a static expression, `Family.len` counts the members of a visible
+In a static expression, `Family::*.len` counts the members of a visible
 code family. The count is independent of their assigned integers.
-For `codes Level = First=8 Last=3`, `static n := Level.len` binds 2.
+For `codes Level = First=8 Last=3`, `static n := Level::*.len` binds 2.
 Static rows can supply the whole property. Inside
-`static for prop in [Level.len u8.max]`, `static n := prop` binds 2
+`static for prop in [Level::*.len u8.max]`, `static n := prop` binds 2
 in the first copy and 255 in the second. A number bound to `len`
-leaves `Level.len` unchanged.
+leaves `Level::*.len` unchanged.
 After `static Last := true`, `maskof(Level, Last: Last)`
 sets bit 3. Use explicit interpolation to include a number in a spelling,
 as in `Level::Item{i}`.
@@ -5262,7 +5264,7 @@ Indent the schema, if any, and each data row under the table header. A dedent or
 A [numeric table](../../core/design/packages.md#attach-attributes-to-named-codes)
 uses the zero-based row index as its key. With `table Price` and
 `columns unit:f32 group:u16`, each row supplies both values.
-`Price.unit[i]` returns an `f32` and `Price.group[i]` returns a word.
+`Price::unit[i]` returns an `f32` and `Price::group[i]` returns a word.
 When `Price` names neither a place nor a code family, these expressions
 select the visible numeric tables `Price_unit` and `Price_group`.
 `table Rate f64` accepts several values on one line. Each value takes
@@ -5557,7 +5559,7 @@ code-member = member-name, [ "=", ( INT | scalar-member | template-keyword ) ] ;
 code-name = IDENT | reserved-word ;
 catalog-name = place-path | [ place-path, "." ], family-name, { ".", name-part } ;
 code-value = catalog-name, code-selector ;
-code-selector = "::", ( CORE-NAME | family-name ) ;
+code-selector = "::", ( CORE-NAME | family-name | "*" ), { ".", ( CORE-NAME | family-name ) } ;
 code-number = INT | code-value ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
 code-set = catalog-name, "::", ( "*" | "[", [ CORE-NAME, { ",", CORE-NAME } ], "]" ) ;
@@ -5692,8 +5694,8 @@ static-family-number = "-", INT | ( "word" | integer-type ), "(", signed-integer
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
 family-symbol = ( CORE-NAME | family-name ), { ".", ( CORE-NAME | family-name ) },
-                ( "::", ( CORE-NAME | family-name | "*" ), { ".", ( CORE-NAME | family-name ) }
-                | { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", ( CORE-NAME | family-name ) } } ) ;
+                [ "::", ( CORE-NAME | family-name | "*" ), { ".", ( CORE-NAME | family-name ) } ],
+                { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", ( CORE-NAME | family-name ) } } ;
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ "-" ], INT ;
 (* A selected integer must expand to a literal or an integer limit. *)

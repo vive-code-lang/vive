@@ -86,7 +86,7 @@ code-member = member-name, [ "=", ( INT | scalar-member | template-keyword ) ] ;
 code-name = IDENT | reserved-word ;
 catalog-name = place-path | [ place-path, "." ], family-name, { ".", name-part } ;
 code-value = catalog-name, code-selector ;
-code-selector = "::", ( CORE-NAME | family-name ) ;
+code-selector = "::", ( CORE-NAME | family-name | "*" ), { ".", ( CORE-NAME | family-name ) } ;
 code-number = INT | code-value ;
 (* In logical bodies, nameof(Family, expression) uses ordinary call syntax. *)
 code-set = catalog-name, "::", ( "*" | "[", [ CORE-NAME, { ",", CORE-NAME } ], "]" ) ;
@@ -221,8 +221,8 @@ static-family-number = "-", INT | ( "word" | integer-type ), "(", signed-integer
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
 family-symbol = ( CORE-NAME | family-name ), { ".", ( CORE-NAME | family-name ) },
-                ( "::", ( CORE-NAME | family-name | "*" ), { ".", ( CORE-NAME | family-name ) }
-                | { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", ( CORE-NAME | family-name ) } } ) ;
+                [ code-selector ],
+                { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", ( CORE-NAME | family-name ) } } ;
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ "-" ], INT ;
 (* A selected integer must expand to a literal or an integer limit. *)

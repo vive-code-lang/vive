@@ -22,14 +22,25 @@ private theorem labels (fields : CellFields s xs t) (input : Input s) :
   | stop => exact .none
   | cons dot id _ ih => exact ((Syntax.literal dot).seq (label input.advance id)).more (ih input.advance.advance)
 
+private theorem memberSyntax (valid : Schema g) (src : Input s) (mark : (token s).text = "::")
+    (q : MemberKey stem (advance s) v t) :
+    Syntax g (ref "code-selector") s t := by
+  obtain ⟨member,_,fields,_⟩ := q
+  have suffix := labels (g:=g) fields src.advance.advance
+  rcases member with star | id
+  · exact ((Syntax.literal mark).seq ((Syntax.literal star).seq suffix)).grant
+      (valid.cells _ (selector (literal "*")) (by simp [values]))
+  · exact ((Syntax.literal mark).seq ((label src.advance id).seq suffix)).grant
+      (valid.cells _ (selector coreName) (by simp [values]))
+
 private theorem keySyntax (h : IndexKey s v t) (valid : Schema g) (src : Input s) : Syntax g indexKey s t := by
   simp only [IndexKey] at h
   split at h
-  · obtain ⟨family,_,_,fields,selector,member,_,rfl⟩ := h
-    have suffix := (Syntax.literal selector).seq (label (g:=g) (src.advance.span fields.span).advance member)
+  · obtain ⟨family,_,next,fields,mark,member⟩ := h
+    have suffix := memberSyntax valid (src.advance.span fields.span) mark member
     have path := ((label src family).seq (labels fields src.advance)).grant (valid.cells "place-path" catalogPath (by simp [values]))
     have book := path.grant (valid.cells "catalog-name" _ (by simp [values]))
-    have label := book.seq (suffix.grant (valid.cells "code-selector" _ (by simp [values])))
+    have label := book.seq suffix
     have full := label.grant (valid.cells "code-value" _ (by simp [values]))
     exact (full.grant (valid.cells "code-number" _ (by simp [values]))).right
   · obtain ⟨id | n,_,rfl⟩ := h
@@ -66,13 +77,10 @@ private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g 
   unfold Qualified at q
   split at q
   next mark =>
-    obtain ⟨member,_,fields,_⟩ := q
-    have suffix := labels (g:=g) fields input.advance.advance
-    rcases member with star | id
-    · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal star).seq suffix))
-      exact form.grant (valid.cells _ (qualified (literal "*")) (by simp [values]))
-    · have form := stem.seq ((Syntax.literal mark).seq ((label input.advance id).seq suffix))
-      exact form.grant (valid.cells _ (qualified coreName) (by simp [values]))
+    obtain ⟨_,_,member,path⟩ := q
+    have body := selections path valid (input.advance.span member.span)
+    have part := memberSyntax valid input mark member
+    exact (stem.seq (part.seq body)).grant (valid.cells _ qualified (by simp [values]))
   next =>
     obtain ⟨_,path,_⟩ := q
     exact (stem.seq (selections path valid input)).grant (valid.cells _ _ (by simp [values]))

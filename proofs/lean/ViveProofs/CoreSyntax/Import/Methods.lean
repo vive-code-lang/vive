@@ -50,6 +50,19 @@ theorem indexed_worker {s : Callables} {root : Surface.Token} {key : String} {ki
     pure, Except.pure, bind, Except.bind]
   rfl
 
+/-- A declared table column keeps its worker even beside a same-named place. -/
+theorem indexed_column {s : Callables} {root : Surface.Token} {parent field : String} {kind : TableKind}
+    (codes : Codes) (known : String → Option TableKind) (ns : FileScope)
+    (caller : s.scopeAt? root.toSite = none) (selected : root.isColumn = true)
+    (scope : s.fileScope = some ns) (owner : ns.tables[root.text]? = some parent)
+    (value : known (root.text ++ "." ++ field) = some kind)
+    (symbol : ns.tables[root.text ++ "." ++ field]? = some (parent ++ "." ++ field)) :
+    s.indexedTable? codes known root (some field) place =
+      .ok (some {target := {root with text := bound (parent ++ "." ++ field)},kind}) := by
+  simp [Callables.indexedTable?,Surface.ColumnName.qualified,caller,selected,scope,owner,value,symbol,
+    pure,Except.pure,bind,Except.bind]
+  rfl
+
 theorem issued_worker (s : Callables) (t : Surface.Token) (worker : Surface.Frame.Callable)
     (owner candidate : ModuleSite) (authored : s.owner? t.toSite = some owner) :
     (s.insertLocal t worker).issued t.text candidate ↔

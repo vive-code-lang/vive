@@ -22,6 +22,9 @@ def State.available (s : State) (name place : String) : Bool :=
        (s.calls.parameters.contains root && (place == root ++ ".min" || place == root ++ ".max"))))
 
 def unknownPlace (t : Token) : Compile α := do
+  if let some (family,field) := Identifier.qualified t.operandName.text then
+    if (field == "len" || field == "stride") && ((← get).codes.groupAt? {t with text := family}).isSome then
+      syntaxP <| Surface.parseError t "S_NAME" s!"count the codes with '{family}::*.len'"
   let group := (← get).logical.inputGroups.widths.contains t.text
   let hint := if t.text == "_" then "Name a discarded value to read it."
     else "Bind a new local with ':=' or declare it with 'let'."

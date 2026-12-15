@@ -23,18 +23,10 @@ private theorem carry (h : Codes.RewriteFrom codes path subset pre ts res) (ok :
 private theorem fragment_head {read : Frame.CodeRead} (found : Codes.fragment codes path [] first f m read = .ok xs) :
     ∃ head rest, xs = head :: rest ∧ head.toSite = first.toSite := by
   simp only [Codes.fragment, List.getLast?_nil, Option.any_none, Bool.false_eq_true, and_false, ↓reduceIte] at found
-  split at found
-  · contradiction
-  · split at found
-    · contradiction
-    · split at found
-      · contradiction
-      · cases read <;> simp at found
-        · cases found; exact ⟨_,_,rfl,rfl⟩
-        · split at found
-          · cases found; exact ⟨_,_,rfl,rfl⟩
-          · contradiction
-        · cases found; exact ⟨_,_,rfl,rfl⟩
+  cases read <;> repeat' first
+    | contradiction
+    | cases found; exact ⟨_,_,rfl,rfl⟩
+    | split at found
 
 theorem first_site (h : Codes.Rewrite codes path [] (first :: tail) (.ok result)) :
     ∃ head rest, result = head :: rest ∧ head.toSite = first.toSite := by

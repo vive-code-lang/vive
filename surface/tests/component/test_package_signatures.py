@@ -166,7 +166,7 @@ pub fn start_step():word
                              '[[exports]]\nprefix="vive_net_"\nprocedures="net.Commands::*_step net.count"\n'
                              '[dependencies]\nnames={path="../names"}\n')
             (client / "net.vive").write_text("pub import names (Names as Commands, start_step)\n"
-                                             "pub fn count():word\n  return Commands.len\n")
+                                             "pub fn count():word\n  return Commands::*.len\n")
             manifest = client / "vive.toml"
             self.invoke(root, "pack", provider, "-o", root / "names.vpkg")
             for kind in ("source", "archive"):

@@ -60,7 +60,7 @@ def computed_record(bins, source, build):
 record Offer enabled:bool credits:u8 derive copy forget
 
 pub fn offer(rank:u8):Offer
-  tabulate Grade.len
+  tabulate Grade::*.len
   return Offer(rank != 0, rank * 21)
 
 pub fn credits(i:word):word
@@ -74,7 +74,7 @@ pub fn credits(i:word):word
     for i, expected in [(0, None), (2, 42), (3, 63), (13, None), (256, None)]:
         result = run(i)
         assert result == observe(bins, source, "credits", i) and result["result"] == expected
-    invalid(bins, source, source.read_text().replace("Grade.len", "257"), 5, "cannot represent all 257")
+    invalid(bins, source, source.read_text().replace("Grade::*.len", "257"), 5, "cannot represent all 257")
     # A lookup writing only the fresh result would lose this edit.
     source.write_text("pub fn bump(edit n:u8):u8\n  tabulate 3\n  n += 1\n  return n\n")
     p = subprocess.run([bins / "nativeC", "tables", source], text=True, capture_output=True)

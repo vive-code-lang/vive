@@ -1050,7 +1050,7 @@ pub family Palette name key=Red
     sequence = """codes Ink = Red=3
 codes Price = Red=4 Green=5
 pub family Make
-  pub record Width data:u8[Ink.len] derive copy forget
+  pub record Width data:u8[Ink::*.len] derive copy forget
   pub codes First columns n:u8<Ink>
     One Red
   static codes Ink
@@ -1201,7 +1201,7 @@ pub family Make name shade=R
     table = tint.replace("codes Tint_B = Color=4", "static table Tint_B\n  Color 4")
     table += "  static for key n in Tint_{shade}\n    pub fn {key}():word => n\n"
     assert capture(table)["templates"] != capture(table.replace("Color 4", "Blue 4"))["templates"]
-    length = tint + "  pub record name data:u8[Tint_{shade}.len] derive copy forget\n"
+    length = tint + "  pub record name data:u8[Tint_{shade}::*.len] derive copy forget\n"
     assert capture(length)["templates"] != capture(length.replace("Color=4", "Color=4 Blue=5"))["templates"]
     for suffix in ("`len`", "l{suffix}"):
         size = length.replace("shade=R", "shade=R suffix=en").replace(".len]", "." + suffix + "]")
@@ -1213,7 +1213,7 @@ pub family Make name shade=R
     delegated = """codes Tone_R = Tag
 codes Tone_B = Tag
 codes Fee = R=3 B=7
-fragment Read(v:u8[Tone_{shade}.len], place out, syntax shade, syntax fee, n:word=2+fee)
+fragment Read(v:u8[Tone_{shade}::*.len], place out, syntax shade, syntax fee, n:word=2+fee)
   out = n
 pub fragment Price(place out, v, syntax color=R)
   expand Read(v, out, color, Fee::{color})

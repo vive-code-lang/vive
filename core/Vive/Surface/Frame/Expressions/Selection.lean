@@ -277,11 +277,6 @@ def Evaluator.readField (eval : Evaluator) (e base : Expr) (field : Token)
       let out ← resultPlace dest
       emit field.toSite ["divmod",out,raw,raw,toString width,"?"]
       return out
-    if let some n := catalogName? base then
-      unless ← (← get).calls.shadowsCatalog nameType base do
-        let codes := (← get).codes
-        if let some group := codes.groupAt? n then
-          return ← assignSlot field.toSite dest (toString group.members.size)
   let place ← resolvePlace field e
   if place.fields.isEmpty then return ← assignSlot field.toSite dest place.root
   let st ← get

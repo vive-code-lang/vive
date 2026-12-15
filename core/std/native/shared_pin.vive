@@ -38,7 +38,7 @@ pub fn reserve_body_with_tail<T>(size alignment:word) -> pending:PendingBody<T>,
   using shape:buffer<T> := ..0
   payload natural := measure_pin<T>(&shape)?
   width := max(alignment natural)
-  prefix := PinField.len * sizeof<word>()
+  prefix := PinField::*.len * sizeof<word>()
   stride bytes := pin_layout(payload size width prefix)?
   id := allocate(bytes)?
   first := id + prefix

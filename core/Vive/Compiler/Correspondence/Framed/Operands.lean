@@ -491,10 +491,6 @@ def projection (e : Expr) (target : Option String) : Read String := do
   if f.text == "len" then
     if let some (src,ty) ← indexedBytes? base then
       return ← packedCount site ty target fun raw => discard <| byteLength site src raw
-    if let some n := Surface.Frame.catalogName? base then
-      unless ← (← read).calls.shadowsCatalog nameType base do
-        if let some group := (← read).source.environment.codes.groupAt? n then
-          return ← put site target (toString group.members.size)
   namedField base f target
 
 abbrev mayWrite := Surface.Frame.mayEdit

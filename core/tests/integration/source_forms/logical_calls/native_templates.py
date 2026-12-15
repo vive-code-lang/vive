@@ -104,7 +104,7 @@ fn bump(edit item:word)
   item +%= 10
 fragment Run(syntax operation)
   operation
-pub fragment Update(syntax data, syntax index=(Slot.len - 1), syntax item=data[index][Slot::Pick])
+pub fragment Update(syntax data, syntax index=(Slot::*.len - 1), syntax item=data[index][Slot::Pick])
   expand Run(bump(..)?)
 fn chosen(i:word):word => i
 pub fragment Select(syntax data)
@@ -120,7 +120,7 @@ fn nth(key:word):word => key
 fragment Wrap(place first, place second, place third, syntax i)
   data:word[2][2] := [[3,17],[41,83]]
   expand Update(data, Slot::Pick)
-  expand Update(data, 0, data[ Slot.rank[position(.. offset: b"[")?] ][Slot.len -% 1])
+  expand Update(data, 0, data[ Slot::rank[position(.. offset: b"[")?] ][Slot::*.len -% 1])
   expand Update(data)
   expand Select(data)
   first = data[0][1]
@@ -1440,16 +1440,16 @@ type Size = u8
 record Box repr C values:word[3] derive copy forget
 pub fragment Read(place dst, syntax Alias)
   Tag := Box([1 2 3])
-  dst = Tag.values[1] +% Tag::A.cost +% sizeof<u8[Tag.len]>() +% Alias.len
+  dst = Tag.values[1] +% Tag::A.cost +% sizeof<u8[Tag::*.len]>() +% Alias.len
 pub fragment Local(place dst)
   Tag := [1 2 3]
-  fn := fn(pair:&word[Tag.len], x:word):word => pair.len +% x
+  fn := fn(pair:&word[Tag::*.len], x:word):word => pair.len +% x
   pair:word[2] := ..0
   values := [0 0 0 1]
   dst = fn(&pair, x: values[Tag.len + Tag::A])?
 pub fragment Count(place dst)
   guard Size.max.bits == 255
-  dst = Tag.len
+  dst = Tag::*.len
 pub fragment CheckAlias()
   item := Box([1 2 3])
   place Tag = item.values
@@ -1484,11 +1484,11 @@ pub fragment Read(place x, place y, place z, syntax Alias)
   Tag:word := 9
   A:word := 10
   static expand key in [g]
-    guard sizeof<u8[Ta{key}.len]>() == 2
+    guard sizeof<u8[Ta{key}::*.len]>() == 2
   guard Tag::A in Tag::[A,B]
-  guard sizeof<u8[(Tag.len+Alias.len)*2]>() == 6
-  x = sizeof<u8[Tag.len]>()
-  y = sizeof<u8[Alias.len]>()
+  guard sizeof<u8[(Tag::*.len+Alias::*.len)*2]>() == 6
+  x = sizeof<u8[Tag::*.len]>()
+  y = sizeof<u8[Alias::*.len]>()
   z = Tag +% A +% Alias::A
 """)
         fn = self.export("""import provider (Read)
@@ -2062,7 +2062,7 @@ pub fragment Tally syntax entries syntax tags syntax x syntax y syntax flags
   static for key n in entries
     y += n + tags::{key}
   static bits := maskof(Signal, B)
-  flags = bits + maskof(tags, A) + {(10 * Signal.len + tags.len)}
+  flags = bits + maskof(tags, A) + {(10 * Signal::*.len + tags::*.len)}
 """)
         fn = self.export("""import book (Tally)
 static table Rows
@@ -2097,9 +2097,9 @@ pub fn caller(n:word) -> dst other:word
   Cheap 7
   Dear 11
 pub family Build(name)
-  pub fn name(i:word):word => Price.value[i] + Price::Cheap.value
+  pub fn name(i:word):word => Price::value[i] + Price::Cheap.value
 pub fragment Add syntax i syntax dest
-  dest += Price.value[i] + Price::Cheap.value
+  dest += Price::value[i] + Price::Cheap.value
 """)
         fn = self.export("""import cost (Build, Add)
 codes Price columns value:u8
@@ -2110,7 +2110,7 @@ pub fn caller(i:word) -> first total own:word
   base := issued(i)?
   out := base
   expand Add(i, out)
-  return base, out, Price.value[i]
+  return base, out, Price::value[i]
 """, [WORD])
         assert observe(fn, 0) == (14, 28, 2)
         assert observe(fn, 1) == (18, 36, 1)
@@ -2265,8 +2265,8 @@ pub fn caller(n:word) -> x y total:word
 static codes Meta
   static len := 3
   static White := 8
-  static if Color::White < White && Color.len < len
-    static for label prop in [High u8.max, Count Color.len]
+  static if Color::White < White && Color::*.len < len
+    static for label prop in [High u8.max, Count Color::*.len]
       static value := prop
       label=value
 family Read len White
@@ -2274,7 +2274,7 @@ family Read len White
     sum := Color::White
     static for i in ..len
       sum +%= i
-    static for prop in [Color.len u16.max]
+    static for prop in [Color::*.len u16.max]
       static n := prop
       static if prop > 1
         sum +%= n
@@ -2305,7 +2305,7 @@ instantiate Total(Span::Last.stop)
 static for i in Level::B..=Level::C
   fn param_{i}():word => i
 static codes Items
-  static for i in ..=Level.len
+  static for i in ..=Level::*.len
     Item{i}=i
 fn pair(x y:word):word => x *% 10 +% y
 pub fn caller() -> count pairValue total:word
@@ -2315,15 +2315,15 @@ pub fn caller() -> count pairValue total:word
     acc +%= i
   static for n in ..(if n > 0 then n - 1 else 1 / 0)
     acc +%= n
-  static for k in Level.len..(
+  static for k in Level::*.len..(
     2 + n)
     acc +%= k
-  result := pair(static for k in (Level.len - 1)
+  result := pair(static for k in (Level::*.len - 1)
     ..=(n - 1) => k)?
   return Items::Item3, result, param_2()? +% acc
 """
         assert observe(self.export(source, [])) == (3, 23, 17)
-        self.source.write_text(source.replace("Level.len..(\n    2", "Level.len..\n    (2"))
+        self.source.write_text(source.replace("Level::*.len..(\n    2", "Level::*.len..\n    (2"))
         self.assert_rejected([VIVE, "check", self.source], "keep a static selection on one logical line")
 
     def test_imported_static_length(self):
@@ -2337,12 +2337,12 @@ instantiate Labels Level
         (self.work / "middle.vive").write_text("pub import labels (DeviceLevel as Level, Counts)\n")
         source = """import middle (Level, Counts)
 static codes Summary
-  static count := Level.len
+  static count := Level::*.len
   static for label in Counts
     label=count
-type Samples = u16[Level.len]
+type Samples = u16[Level::*.len]
 pub fn caller() -> size total width:word
-  static n := if true then Level.len else Missing.len
+  static n := if true then Level::*.len else Missing.len
   return n, Summary::Members, sizeof<Samples>() +% sizeof<u8[Level::First]>()
 """
         assert observe(self.export(source, [])) == (2, 2, 12)
@@ -2357,15 +2357,15 @@ pub codes Shade = Pale Dark Extra Warm
 pub fragment Inspect(syntax source, syntax expected)
   static for Color in [source]
     static tag := nameof(Color, 1)
-    static count := Color.len
-    static literal := (`Color`).len
+    static count := Color::*.len
+    static literal := `Color`::*.len
     guard count == expected && literal == 2
     guard maskof(Color {tag}) == 2
-    static for width in [`Color`.width[1]]
+    static for width in [`Color`::width[1]]
       guard Color::{tag} == 1 && width == 9
 pub fragment Extent(syntax sequence)
   static for Color in [items]
-    guard `Color`.len == 2
+    guard `Color`::*.len == 2
   static for Color in [sequence]
     static for size in [`Color`.len]
       guard size == 1 && `Color`::Blue.width == 9
@@ -2387,7 +2387,7 @@ family Mirror(root, field)
 instantiate Mirror(`p`, `Sizes`)
 fragment Verify()
   static for p in [Color]
-    guard (`p`.Color).len == 2
+    guard `p`.Color::*.len == 2
   static cap := u8(5)
   rows:Pair[1] := [.(3, 5)]
   static for entry in [rows[0]]
@@ -2398,7 +2398,7 @@ fragment Verify()
       static for i in `n`..(n + 1)
         for value in `root`
           guard value == i
-type Pixels = u8[p.Color.len]
+type Pixels = u8[p.Color::*.len]
 record Pair repr C ..p.Sizes:u8 derive copy forget
 pub fn caller(i:word) -> widths lengths flags:word
   total := 0
@@ -2415,11 +2415,11 @@ pub fn caller(i:word) -> widths lengths flags:word
   static blue := nameof(p.Color, 1)
   label := nameof(p.Color, i)
   bits := maskof(p.Color Blue)
-  width := total + w + p.Color.width[i]
-  size := label.len + p.Color::{blue} + sizeof<Pixels>() + sizeof<Pair>() + p.Color.len
+  width := total + w + p.Color::width[i]
+  size := label.len + p.Color::{blue} + sizeof<Pixels>() + sizeof<Pair>() + p.Color::*.len
   match i as p.Color
     Red => return width, size, bits
-    Blue => return width, size, Order.tag[0] + Order.bits[1]
+    Blue => return width, size, Order::tag[0] + Order::bits[1]
     _ => fail
 """, [WORD])
         assert observe(fn, 0) == (21, 10, 2)
@@ -3293,7 +3293,7 @@ pub fn caller(code:word) -> tag value okbit:word
     def test_family_role_defaults(self):
         firm = self.work / "firm.vive"
         firm.write_text("""codes Lane = A B C
-places data:u8[Lane.len]
+places data:u8[Lane::*.len]
 pub record Box item:u8
 signature: y:Box
 places: u8
@@ -3308,7 +3308,7 @@ pub family Make name
 """)
         fn = self.export("""import firm (Make, Box as Cell)
 codes Lane = A
-type Local = u8[Lane.len]
+type Local = u8[Lane::*.len]
 record Box item:word
 places: word
 instantiate Make narrow
@@ -3324,7 +3324,7 @@ pub fn caller(seed) -> small edited wide
         self.check_framed("sourceProgram")
         firm.write_text(firm.read_text().removeprefix("codes Lane = A B C\n"))
         self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
-                             "firm.vive:1:16: S_SYNTAX: unknown catalog 'Lane' in array count")
+                             "firm.vive:1:16: S_SYNTAX: unknown code family 'Lane'")
 
     def test_shared_type_parameter(self):
         (self.work / "firm.vive").write_text("""fn initial<X:integer>():X => 7

@@ -62,12 +62,12 @@ def head? (ts : Array Token) (i : Nat) : Option (String × Nat) :=
     immediately before its opening brace receives the decimal suffix. -/
 def splice (codes : Codes) (ts : Array Token) (i : Nat) : Except String Spelling := do
   let some (name,start) := head? ts i | return .keep
-  let read := expression <* expect "}"
-  let .ok (e,s) := read.finish {path := "",tokens := ts,pos := start} |
-    throw "expected a word expression and a closing '}'"
-  let some w := Dimension.fold (Dimension.length? codes) e | throw "expected constant arithmetic in a computed name"
-  unless 0 ≤ w && w < UInt64.size do throw "computed name needs an unsigned word"
-  return .join (name ++ toString w) (s.pos-(i+1))
+  let stop := Calls.through ts.size (fun j => ts[j]!.text != "}") start
+  unless stop < ts.size do throw "expected a word expression and a closing '}'"
+  let .ok (_,n) := Dimension.integer codes (ts.extract start stop) |
+    throw "expected constant arithmetic in a computed name"
+  unless 0 ≤ n && n < UInt64.size do throw "computed name needs an unsigned word"
+  return .join (name ++ toString n) (stop-i)
 
 end Formula
 

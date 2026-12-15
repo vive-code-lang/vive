@@ -61,12 +61,17 @@ inline = true
     (project / "colors.vive").write_text("""places: word
 arithmetic wrapping
 pub codes Queries = shade alternate
+codes Tint columns base:u8
+  Start 3
+table Tint
+  columns step:u8
+  2
 pub record Swatch repr C bits:word[2] value:u8 derive copy forget
 fn palette_row(i):Swatch
   tabulate 2
   bits:word[2] := ..0
   bits[i >> 6] = 1 << (i & 63)
-  value := Level.value[i]
+  value := Level::value[i]
   return Swatch(bits, u8(value))
 pub fn shade(i):Swatch
   return palette_row(i)?
@@ -75,8 +80,8 @@ pub fn alternate(i:u8):Swatch
   return palette_row(word(i) & 1)?
 pub fn tint(i):u8
   tabulate 2
-  guard i < Level.len
-  return u8(3 + 2*i)
+  guard i < Level::*.len
+  return u8(Tint::base[0] + Tint::step[0] * i)
 """)
     client = work / "colors.cc"
     client.write_text("""#include "palette.h"
@@ -190,7 +195,7 @@ fn edge_row(index:word): u8[2]
   return edges
 
 pub fn region(index:i32):Region
-  tabulate Tile.len
+  tabulate Tile::*.len
   if index == 5 fail
   return Region(origin(index)?, edge_row(index.bits & 7)?, i64.min)
 

@@ -730,22 +730,22 @@ codes Issued = Shared Other
 pub family Grid(Name,Width)
   codes Issued = Local
   pub record Name
-    source:u8[Lane.len]
-    reply:u8[Width.len]
+    source:u8[Lane::*.len]
+    reply:u8[Width::*.len]
   pub type RowSize = array<u8,(
 Lane::First +
 Width::First)>
-  pub fn extent():word => sizeof<u8[Lane.len + Width.len + Issued.len]>()
+  pub fn extent():word => sizeof<u8[Lane::*.len + Width::*.len + Issued::*.len]>()
   pub fn agree_fields(row:Name):word => shape(row.source,row.reply)?
   proc shape(
-    x:array<Issued,Lane.len>
-    y:array<u8,Width.len> n?:word) ok = n err =
-    type.size n array<u8,Lane.len + Width.len>
+    x:array<Issued,Lane::*.len>
+    y:array<u8,Width::*.len> n?:word) ok = n err =
+    type.size n array<u8,Lane::*.len + Width::*.len>
     return ok
   end
   pub proc physical in n?:word ok = n err =
     type.size n array<Issued,(
-      Lane.len + Width.len + Issued.len)>
+      Lane::*.len + Width::*.len + Issued::*.len)>
     return ok
   end
 """
@@ -753,7 +753,7 @@ Width::First)>
     app = package(work, "client", """import issuer (Grid)
 codes Lane = First=2 Last=3
 type Issued = u16
-type Local = u8[Lane.len]
+type Local = u8[Lane::*.len]
 instantiate Grid(Row,Lane)
 pub fn size() -> row member total octets:word
   return sizeof<Row>(), sizeof<RowSize>(), extent()?, physical()?

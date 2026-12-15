@@ -30,7 +30,7 @@ def memberEnd? (ts : Array Token) (line i : Nat) : Option Nat :=
     let sep := ts[i]
     let t := ts[i+1]
     if (sep.text == "." || sep.text == "::") && (sep.line == line && t.line == line || openAt ts i) &&
-        (Identifier.valid t.text || t.text.front == '`' || t.text.contains '{') then
+        (Identifier.valid t.text || t.text.front == '`' || t.text.contains '{' || (sep.text == "::" && t.text == "*")) then
       some ((memberEnd? ts t.line (i+2)).getD (i+1))
     else none
   else none

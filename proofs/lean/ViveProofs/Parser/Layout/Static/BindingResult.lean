@@ -122,22 +122,36 @@ private def CheckedTokens (path : String) : Except String (List Token) → Prop
   | .error msg => Total.Diagnostic path msg
   | .ok ts => Clean ts
 
+private theorem columnWord (col : ColumnName) (site : Site) : (col.token site).text ≠ "<eof>" := by
+  intro h
+  have first := congrArg String.toList h
+  simp [ColumnName.token,Site.token] at first
+
 private theorem fragment (scope codes path pre t f m read) :
     CheckedTokens path (Codes.fragment scope path pre t f m read (some (unsignedCell codes))) := by
   unfold Codes.fragment
   split
-  · exact Result.syntaxError (α:=List Token) _ _
+  · cases read <;> try exact Result.syntaxError (α:=List Token) _ _
+    by_cases star : m = "*"
+    · simp [star,CheckedTokens,Clean,columnWord]
+    · simp only [star,↓reduceIte]
+      exact Result.syntaxError (α:=List Token) _ _
   · split
     · simp [CheckedTokens,Clean]
     split
-    · split
-      · exact membership _ _
-      · exact Result.syntaxError (α:=List Token) _ _
+    · cases read with
+      | column _ => simp [CheckedTokens,Clean,columnWord]
+      | count => simp [CheckedTokens,Clean,Codes.token,digits]
+      | ordinal | mask =>
+        dsimp only
+        split
+        · exact membership _ _
+        · exact Result.syntaxError (α:=List Token) _ _
     split
     · exact Result.syntaxError (α:=List Token) _ _
     rename_i group _ _ _ i _
     cases read with
-    | ordinal => simp [CheckedTokens,Clean,Codes.token,digits]
+    | ordinal | count => simp [CheckedTokens,Clean,Codes.token,digits]
     | mask =>
       dsimp only
       split

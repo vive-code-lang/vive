@@ -59,12 +59,15 @@ private theorem dotted (fields : CellFields s xs t) (h : Stream s) (base_ : Sing
   | stop => exact base_
   | cons _ _ _ ih => exact ih h.advance.advance ((base_.append (by decide : Single ".")).append h.advance.here)
 
+private theorem memberWord (q : MemberKey stem s v t) (nm : Single stem) (h : Stream s) : Single v := by
+  obtain ⟨_,_,fields,rfl⟩ := q
+  exact dotted fields h.advance ((nm.append (by decide : Single "::")).append h.here)
+
 private theorem key (q : IndexKey s v t) (h : Stream s) : Single v := by
   simp only [IndexKey] at q
   split at q
-  · obtain ⟨_,_,_,fields,_,_,rfl,_⟩ := q
-    exact ((dotted fields h.advance h.here).append (by decide : Single "::")).append
-      (h.advance.span fields.span).advance.here
+  · obtain ⟨_,_,_,fields,_,member⟩ := q
+    exact memberWord member (dotted fields h.advance h.here) (h.advance.span fields.span).advance
   · rw [←q.2.1]; exact h.place
 
 private theorem indexWord (q : Index s v t) (h : Stream s) : Single v := by
@@ -90,8 +93,8 @@ private theorem qualified (q : Qualified root bare stem s v t) (place : Single r
     (head : Single stem) (h : Stream s) : Single v := by
   unfold Qualified at q
   split at q
-  · obtain ⟨_,_,fields,rfl⟩ := q
-    exact dotted fields h.advance.advance ((head.append (by decide : Single "::")).append h.advance.here)
+  · obtain ⟨_,_,member,path⟩ := q
+    exact selections path (memberWord member head h.advance) (h.advance.span member.span)
   · obtain ⟨_,path,rfl⟩ := q
     have clean := selections path head h
     unfold Frame.Family.placePath

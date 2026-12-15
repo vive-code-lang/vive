@@ -659,13 +659,6 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
 def writtenRoot (root key : String) :=
   if root.front == '`' then root ++ key.drop (Source.labelName root).length else key
 
-def selectedProperty? (ts : Array Token) (i : Nat) : Option (String × String × Nat) := do
-  guard (ts[i+1]?.any (·.text == "."))
-  let (key,n) := Frame.Logical.signatureAt ts i
-  let suffix := Source.labelName ts[i+n]!.operandName.text
-  guard (suffix == "len" || suffix.contains '{')
-  return (writtenRoot ts[i]!.text (key.text.dropRight (suffix.length + 1)),suffix,n)
-
 /-- Keep selectors symbolic through stored roles and signatures.
     `Book::key` is literal. `Book::{key}` substitutes the selected key. -/
 private def symbolicRow (text : String) (bindings : Frame.Substitution.Bindings) : String := Id.run do
@@ -677,11 +670,7 @@ private def symbolicRow (text : String) (bindings : Frame.Substitution.Bindings)
   for i in [:ts.size] do
     let start := ts[i]!.column-1
     if start < end_ then continue
-    let some ref := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2 | do
-      if let some (name,suffix,n) := selectedProperty? ts i then
-        out := out ++ bind ((text.drop end_).take (start-end_)) ++ namePattern bindings.contains name ++ "." ++ suffix
-        end_ := ts[i+n]!.endColumn-1
-      continue
+    let some ref := Frame.CodeLabel.written? ts[i]!.text ts (i+1) 2 | continue
     let j := i + ref.extra
     let field := if ts[j+1]?.any (·.text == ".") then ts[j+2]? else none
     let name := namePattern bindings.contains (writtenRoot ts[i]!.text ref.family)

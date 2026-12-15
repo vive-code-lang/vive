@@ -90,26 +90,16 @@ theorem byteProperty_iff : Frame.byteLiteralProperty? base key = .ok (some n) �
     have read := (Grammar.ByteLiterals.measure_iff (start := 0)).mpr ⟨_,lit,rfl⟩
     simp [Frame.byteLiteralProperty?,quote,key_,read,pure,Except.pure,bind,Except.bind]
 
-def Property (books : Frame.StaticWord.Scope) (owner : Expr) (key : Token) (v : Int) : Prop :=
-  match if key.text = "len" then Frame.catalogName? owner else none with
-  | some name => ∃ (codes : Frame.Codes) (group : Frame.CodeGroup), books.codes.get = .ok codes ∧
-      codes.groupAt? name = some group ∧ Int.ofNat group.members.size = v
-  | none => ∃ n, ByteProperty owner key.text n ∧ Int.ofNat n = v
+def Property (owner : Expr) (key : Token) (v : Int) : Prop :=
+  ∃ n, ByteProperty owner key.text n ∧ Int.ofNat n = v
 
 private theorem property_iff :
-    Frame.StaticWord.property books owner key = .ok v ↔ Property books owner key v := by
+    Frame.StaticWord.property owner key = .ok v ↔ Property owner key v := by
   unfold Frame.StaticWord.property Property
-  simp only [beq_iff_eq,←byteProperty_iff]
-  cases (if key.text = "len" then Frame.catalogName? owner else none) with
-  | none =>
-    cases read : Frame.byteLiteralProperty? owner key.text with
-    | error => simp [read,bind,Except.bind,pure,Except.pure]
-    | ok n => cases n <;> simp [read,bind,Except.bind,pure,Except.pure]
-  | some name =>
-    cases books.codes.get with
-    | error => simp [bind,Except.bind]
-    | ok codes =>
-      cases found : codes.groupAt? name <;> simp [found,bind,Except.bind,pure,Except.pure]
+  simp only [←byteProperty_iff]
+  cases read : Frame.byteLiteralProperty? owner key.text with
+  | error => simp [read,bind,Except.bind,pure,Except.pure]
+  | ok n => cases n <;> simp [read,bind,Except.bind,pure,Except.pure]
 
 open CoreSyntax.Types (Each each_iff)
 open Frame.StaticWord (applyWord includes inputHint argumentLimit)
@@ -279,7 +269,7 @@ def EvaluatesIn (books : Frame.StaticWord.Scope) (path : String)
       ∃ offset width, ty.bind (Frame.encodingWindow? part) = some (offset,width) ∧
         ∃ n, (if let some raw := special then raw.2 = n else EvaluatesIn books path none owner n) ∧
           n / 2^offset % 2^width = v
-    else Property books owner key v ∧ FitsRep ((context.map Integer.rep).getD ⟨false,.u64⟩) v
+    else Property owner key v ∧ FitsRep ((context.map Integer.rep).getD ⟨false,.u64⟩) v
   | _,_ => False
 termination_by e _ => sizeOf e
 decreasing_by all_goals first | decreasing_tactic | exact smaller
@@ -358,7 +348,7 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
       cases Frame.StaticWord.floating? owner <;> simp [bind_result,ih,and_assoc,pure,Except.pure]
   | case7 owner key miss =>
     rw [plan,EvaluatesIn,noPart miss,←property_iff]
-    cases hit : Frame.StaticWord.property books owner key with
+    cases hit : Frame.StaticWord.property owner key with
     | error => simp [hit,failAt]
     | ok n => by_cases same : n = v <;> simp [hit,checkRep_iff,same]
   | case8 e a b c d f g =>

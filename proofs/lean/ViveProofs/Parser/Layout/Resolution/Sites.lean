@@ -16,24 +16,12 @@ private theorem group (g : Frame.CodeGroup) (located : p site) : Sites p (g.memb
 private theorem supplied (located : p t.toSite)
     (piece : Codes.fragment codes path pre t family member mode = .ok xs) : Sites p xs := by
   unfold Codes.fragment at piece
-  split at piece
-  · contradiction
-  · split at piece
-    · cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩
-    split at piece
-    · split at piece
-      · cases piece; exact group _ located
-      · contradiction
-    · split at piece
-      · contradiction
-      · split at piece
-        · split at piece
-          · cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩
-          · contradiction
-        · cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩
-        · cases piece
-          simp only [Sites.cons, Sites.nil, and_true]
-          exact ⟨located,located,located,located⟩
+  cases mode <;> repeat' first
+    | contradiction
+    | cases piece; exact Sites.cons.mpr ⟨located,Sites.nil⟩
+    | cases piece; exact group _ located
+    | cases piece; simp only [Sites.cons, Sites.nil, and_true]; exact ⟨located,located,located,located⟩
+    | split at piece
 
 private theorem rewritten (h : Codes.RewriteFrom codes path subset before ts output) (pre : Sites p before)
     (src : Sites p ts) (ok : output = .ok xs) : Sites p xs := by

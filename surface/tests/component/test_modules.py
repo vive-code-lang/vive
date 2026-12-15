@@ -1428,7 +1428,7 @@ pub family Typed name
 
     def test_template_defaults_read_private_code_values_and_lengths(self):
         decl = """codes Bounds = End=3 Other=7
-pub fragment Assign(place dst, input:word=(Bounds::End+Bounds.len))
+pub fragment Assign(place dst, input:word=(Bounds::End+Bounds::*.len))
   dst = input
 pub fragment Via(place dst, syntax Assign=Fixed)
   expand `Assign` dst
@@ -1454,9 +1454,9 @@ pub fragment Fixed(place dst)
         price = """import ink (Read)
 codes Ink_B = Tag
 pub fragment Price(place out, v, syntax shade)
-  expand Read(out, v, shade, Ink_{shade}.len)
+  expand Read(out, v, shade, Ink_{shade}::*.len)
 """
-        a, b = "2*size+Ink_{shade}.len", "2*Ink_{shade}.len+size"
+        a, b = "2*size+Ink_{shade}::*.len", "2*Ink_{shade}::*.len+size"
         helper = """codes Ink_B = Black White Gold
 pub fragment Read(place out, v:word[%s], syntax shade, syntax size, n:word=%s)
   out = n
@@ -1487,7 +1487,7 @@ fragment First(place out, data:View, syntax View)
 fragment Sized(place out, rows, syntax T, syntax N)
   expand First out rows T[N]
 pub fragment Read(place out, rows)
-  expand Sized out rows Item Count.len
+  expand Sized out rows Item Count::*.len
 """
         shared = dict(path='root.vive', files={'data.vive': source})
         query = dict(shared, source='pub import data (Read)')
@@ -1705,6 +1705,16 @@ pub family Build(name, tag=Red)
         for decl in ["type {name} = Size_{tag}", "record {name} value:Size_{tag} derive copy forget"]:
             text = prefix + "  " + decl + "\n"
             self.assertNotEqual(review(text), review(text.replace('Size_Red = u8', 'Size_Red = u16')))
+
+    def test_column_owner_can_share_an_import_name(self):
+        files = {'data.vive': 'pub table Numbers u8\n  11 17\n'}
+        args = dict(path='root.vive', files=files, entry='answer')
+        for book in ['table q\n  columns cost:u8\n  6\n  9\n',
+                     'codes q columns cost:u8\n  Low 6\n  High 9\n']:
+            source = 'import data as q\n' + book + 'pub fn answer():word => q.Numbers[1] +% q::cost[1]\n'
+            self.assertEqual(request('run', source=source, **args)['observation']['result'], 26)
+            with self.assertRaisesRegex(Diagnostic, 'unknown column'):
+                request('run', source=source.replace('q.Numbers', 'q::Numbers'), **args)
 
     def test_selected_code_dimensions_keep_the_book_and_label_in_one_row(self):
         source = """codes Left = First=1 Second=9 label=7

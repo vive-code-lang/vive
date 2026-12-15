@@ -396,11 +396,14 @@ def Catalogs.offset (codes : Catalogs) (t : Token) :=
 def Catalogs.next (codes : Catalogs) (k : Nat) :=
   Surface.Frame.Logical.Calls.through codes.tokens.size (fun n => codes.tokens[n]!.text == ")") (k+1)
 
-def Index.catalogLength (i : Index) (k : Nat) (name : String) :=
+def Index.extentReceiver (i : Index) (k : Nat) (name : String) :=
   let row := i.codes.tokens
   let j := i.codes.next k
   row[j]?.any (·.text == ".") && row[j+1]?.any fun t =>
     t.unquoted.text == "len" && (!(i.globals[name ++ ".len"]?).any (·.kind == .function) || !i.doc.isCallee t)
+
+private def indexedLabel (row : Array Token) (k : Nat) :=
+  k < row.size && row[(Surface.Frame.Template.entry row k).1]?.any (·.text == "[")
 
 def Index.catalogSymbol? (i : Index) (t : Token) (name : String) : Option Symbol := do
   let codes := i.codes
@@ -417,9 +420,10 @@ def Index.catalogSymbol? (i : Index) (t : Token) (name : String) : Option Symbol
   let row := codes.tokens
   let k := codes.offset t
   let owner := Catalogs.memberOwner? row k
+  guard (!(owner.isSome && indexedLabel row k))
   let explicit := owner.isSome || row[k+1]?.any (·.text == "::")
-  guard (explicit || i.catalogLength k name)
-  if i.templates.get.contains t.line then
+  guard (explicit || i.extentReceiver k name)
+  if explicit && i.templates.get.contains t.line then
     let kind := if owner.isSome then SymbolKind.enumMember else .enum
     if let some s := i.localKind? kind p name then return s
   let n := owner.getD k
@@ -434,25 +438,24 @@ def Index.catalogSymbol? (i : Index) (t : Token) (name : String) : Option Symbol
         Surface.Frame.Logical.Layout.Line.controls.contains verb then j+1 else j
     let head ← (i.doc.receiverSlice? row j first).bind Surface.Frame.catalogName?
     pure (head,head.text ++ name)
-  let c ← codes.names[name]?
-  if owner.isSome then return ← c.member? t.unquoted.text
+  if explicit then
+    let c ← codes.names[name]?
+    if owner.isSome then return ← c.member? t.unquoted.text
+    return {c.family with name}
+  -- A local field can share the name of an imported type and catalog.
   let p := i.doc.start root
-  unless explicit || i.builtinSites.contains p do
-    let key := root.unquoted.text
-    if let some slot := (i.visible? p key).filter (·.kind == .variable) then
-      return ← i.lookup? (fun s => if s == key then some slot else none) name
-  return {c.family with name}
+  guard (!i.builtinSites.contains p)
+  let key := root.unquoted.text
+  let slot ← (i.visible? p key).filter (·.kind == .variable)
+  i.lookup? (fun s => if s == key then some slot else none) name
 
-/-- The length of a catalog is a literal, even if the same
-    qualified name also selects a function or record field. -/
-private def Index.catalogProperty (i : Index) (t : Token) : Bool := Id.run do
-  if i.codes.names.isEmpty || t.unquoted.text != "len" then return false
-  let ts := i.codes.tokens
-  let k := i.codes.offset t
-  if k < 2 || ts[k-1]!.text != "." then return false
-  let end_ := Surface.Frame.Logical.Calls.through (k-1) (fun j => ts[k-2-j]!.text == ")") 0
-  let owner := ts[k-2-end_]!
-  return (i.catalogSymbol? owner (i.doc.nameAt owner).1).any (·.kind == .enum)
+/-- Literal counts and schema fields cannot fall back to a local place. -/
+private def Index.catalogProperty (i : Index) (t : Token) : Bool :=
+  let ts := if i.codes.tokens.isEmpty then i.doc.row t.line else i.codes.tokens
+  let k := Analysis.partitionPoint ts fun u => u.line < t.line || u.line == t.line && u.column < t.column
+  (k > 0 && ts[k-1]!.text == "::" && indexedLabel ts k) ||
+  (ts[k+1]?.any (·.text == "::") && indexedLabel ts (k+2)) ||
+  (t.unquoted.text == "len" && k ≥ 3 && ts[k-1]!.text == "." && ts[k-2]!.text == "*" && ts[k-3]!.text == "::")
 
 def Index.referenceToken (i : Index) (t : Token) (key : String) :=
   nameToken t && !i.catalogProperty t && !i.valueOperation t key &&

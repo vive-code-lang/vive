@@ -13,12 +13,13 @@ open Vive.Surface.Frame
 open Vive.Surface.Frame.CodeColumns
 open Vive.Core.Result (bind_ok)
 
-/-- A numeric attribute is a visible ordinal, a checked family bit or
+/-- A numeric attribute is a catalog size, a visible ordinal, a checked family bit or
     empty mask, a Surface integer, or a nonnegative scalar member. -/
 def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
   match CodeLabel.joined? raw with
   | some key =>
-    if key.read == .mask then
+    if key.read == .count then ∃ g, codes.group? key.family = some g ∧ n = g.members.size
+    else if key.read == .mask then
       ∃ i, Codes.lookup codes key.family key.member = some i ∧ i < 64 ∧ n = 1 <<< i
     else Codes.lookup codes key.family key.member = some n
   | none => if raw.endsWith "::[]" then (codes.group? (Vive.Source.labelPath (raw.dropRight 4))).isSome ∧ n = 0
@@ -51,6 +52,9 @@ private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes ra
   cases CodeLabel.joined? raw with
   | some key =>
     simp only [lookup_eq]
+    by_cases count : key.read = .count
+    · cases h : codes.group? key.family <;> simp [h,count,eq_comm,bind,Except.bind,pure,Except.pure,throw]
+    simp only [show (key.read == .count) = false by simp [count],Bool.false_eq_true,↓reduceIte]
     cases h : codes.group? key.family with
     | none => simp [h,bind,Except.bind,pure,Except.pure,throw]
     | some group =>

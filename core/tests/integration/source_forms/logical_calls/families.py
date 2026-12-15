@@ -102,14 +102,14 @@ pub fn caller(n:word):word => sizeof<b.Row>() +% sizeof<array<u8,1_6>>() +% n
         (self.work / "tiles.vive").write_text("module tiles\npub type Tile = u8[(2\n+3)*4]\n")
         fn = self.export("""import tiles as t
 codes Width = First Last
-type Row = u16[(Width.len # ) [
+type Row = u16[(Width::*.len # ) [
 + 3) * 2]
 record Grid
-  cells:Row[(Width.len /* ) */
+  cells:Row[(Width::*.len /* ) */
 + 1) * 2]
 fn width(
   tile:&u8[
-Width.len * 10]):word => tile.len
+Width::*.len * 10]):word => tile.len
 pub fn caller(n:word):word
   tile:t.Tile := ..0
   return sizeof<Grid>() +% width(&tile)? +% n
@@ -651,7 +651,7 @@ pub fn move_lane(x:word):word => x + Lane::Right
 """)
         source = """codes Phase = Idle Wait = 7 Resume
 import lane (Lane, move_lane)
-record Page words:word[Lane.len]
+record Page words:word[Lane::*.len]
 pub fn caller(x:word) -> a b c:word
   return Phase::Resume, Lane::Left, move_lane(x)?
 """
@@ -667,7 +667,7 @@ pub fn caller() -> idle wait cost:word
   first := parse_phase("Idle")?
   second := parse_phase("Wait")?
   last := parse_phase("=")?
-  return first, second, Phase.cost[last]
+  return first, second, Phase::cost[last]
 """
         assert observe(self.export(source, [])) == (0, 1, 9)
         self.check_framed()
@@ -693,7 +693,7 @@ pub fn caller(active) -> errors enabled all
   Wide word.max
 places: word
 pub fn caller(row) -> high low size
-  return Mask.high[row], Mask.low[row], Mask.len
+  return Mask::high[row], Mask::low[row], Mask::*.len
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 0) == (65535, 255, 2)
@@ -761,6 +761,25 @@ record Current cost:word derive copy forget
             file.write_text(header + "pub fn caller():word => " + expr + "\n")
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], f"{file}:4:")
 
+    def test_explicit_catalog_and_local_fields(self):
+        fn = self.export("""codes Book columns cost:u8
+  len 3
+  cost 4
+codes Small = Item=7
+record Local len:word cost:word[2] derive copy forget
+pub fn caller(i:word):word
+  Book := Local(7, [19,22])
+  guard Book::len == 0 && Book::cost == 1
+  guard Book::*.len == 2 && Book.len == 7
+  static for cell in [Book::cost[Small::*.len]]
+    guard cell == 4
+  return Book::cost[i] * 100 + Book.cost[i]
+""", [WORD])
+        assert observe(fn, 0)[0] == 319
+        assert observe(fn, 1)[0] == 422
+        assert not fn(2, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+
     def test_indexed_columns(self):
         (self.work / "books.vive").write_text(r"""pub codes DeviceBook columns code_text:bytes u8:u8 code_cost:u8 bits:u8=4
   Red "A\0" 12 1
@@ -782,10 +801,10 @@ pub fn caller(i) -> first second last
   DeviceBook := "ab"
   guard Book::Red.code_text.u16le[..][0] == 65
   guard byte_length(nameof(Book, Book::Red)[1..])? == 2
-  guard Book.bits[i] == 4
-  guard Book.code_cost[i] + DeviceBook_code.cost[i] + DeviceBook_code_cost[i] == 111 * (i + 1)
-  left := byte_length(Book.code_text[step(edit n)?][..])?
-  return left, DeviceBook_code.text[i].len, n + DeviceBook.u8[i]
+  guard Book::bits[i] == 4
+  guard Book::code_cost[i] + DeviceBook_code::cost[i] + DeviceBook_code_cost[i] == 111 * (i + 1)
+  left := byte_length(Book::code_text[step(edit n)?][..])?
+  return left, DeviceBook_code::text[i].len, n + DeviceBook.u8[i]
 """, [WORD])
         assert observe(fn, 0) == (2, 3, 98)
         assert observe(fn, 1) == (1, 0, 100)
@@ -828,7 +847,7 @@ pub fn caller(input) -> ordinal selected both
   bits := Signal::mask.mask | Attr::Red.mask
   static for item in [Read]
     bits |= Signal::{item}.mask
-  return Signal::mask, bits, (Attr.mask[Attr::Red] +% Attr::Red.`mask`) ^ row.mask
+  return Signal::mask, bits, (Attr::mask[Attr::Red] +% Attr::Red.`mask`) ^ row.mask
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 14) == (63, 2**63 + 5, 38 ^ 14)
@@ -850,7 +869,7 @@ pub fn caller(x) -> sum last input
   static for f in [add_]
     static for i in ..3
       value = f{(i - 1
-        + Cycle.len) % Cycle.len}(x)?
+        + Cycle::*.len) % Cycle::*.len}(x)?
       total +%= value
   static for i in 4..2
     total = {(1 / 0)}

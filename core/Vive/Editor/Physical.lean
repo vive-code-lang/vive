@@ -227,7 +227,7 @@ private def Index.qualifiers (i : Index) (p : Core.Proc) (header : Spellings)
       let some target := target | continue
       unless slot.isSome || p.params.contains key do continue
       let some alias := i.localKind? .module pos key | continue
-      let length := i.codes.names.contains name && i.catalogLength (i.codes.offset member) name
+      let length := i.codes.names.contains name && i.extentReceiver (i.codes.offset member) name
       if (target.kind == .function || length || i.calls.frames.contains target.typeName) && !i.doc.isCallee member then
         let some ty := slot.bind (·.placeType?) | continue
         if let some field := i.fields[recordName ty]?.bind (·[selector]?) then

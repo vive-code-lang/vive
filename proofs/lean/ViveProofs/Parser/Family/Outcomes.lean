@@ -146,15 +146,15 @@ private theorem fieldsEnd (term : EndMarker base.tokens) (n : String) : After ba
 
 private theorem qualified (root : Token) (symbol : String) (bare : Bool) : Ends (Frame.Family.qualified root symbol bare) := by
   intro base term
-  have indexed : Total.After base (Frame.Family.indices symbol bare) := by
-    unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Frame.Family.indexKey Frame.Family.cellLabel readName
+  have indexed (path : String) : Total.After base (Frame.Family.indices path bare) := by
+    unfold Frame.Family.indices Frame.Family.nextIndex Frame.Family.index Frame.Family.indexKey Frame.Family.memberKey
     have tail (n : String) := fieldsEnd (base := base) term n
     have adv (n : String) : Advances (Frame.Family.cellFields n) := by
       intro s x t h
       obtain ⟨_,fields,_⟩ := cellFields_iff.mp h
       exact fields.span
     resolve Total.After.repeatedEnd, tail, adv
-  unfold Frame.Family.qualified
+  unfold Frame.Family.qualified Frame.Family.memberKey
   resolve indexed, fieldsEnd
 
 private theorem value (bare := false) : Ends (Frame.Family.value bare) := by

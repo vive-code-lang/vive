@@ -49,7 +49,7 @@ private theorem member {ts : Array Token} {line i j : Nat}
     refine ⟨by omega,t,Array.getElem?_eq_getElem live,?_⟩
     intro bad
     have key : (Vive.Identifier.valid t.text || t.text.front == '`' ||
-      t.text.contains '{') := (Bool.and_eq_true_iff.mp valid).2
+      t.text.contains '{' || (ts[i].text == "::" && t.text == "*")) := (Bool.and_eq_true_iff.mp valid).2
     have no := (Text.contains_false "<eof>" '{').mpr (by decide : '{' ∉ "<eof>".toList)
     simp +decide [bad,no] at key
 termination_by ts.size-i

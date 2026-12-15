@@ -56,46 +56,47 @@ def TableRead.valueType (item : TableRead) : String :=
   let .index base .. := e | return false
   return (← lookup base).any fun item => item.kind matches .bytes _
 
-/-- The qualified field is both the worker name and the column cache key. -/
+/-- A code column carries its provider identity through a same-named local place. -/
 def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
-    (root : Token) (field? : Option String) : Except String (Option TableRead) := do
-  let some field := field? |
-    return (known root.text).map fun kind => {target := root,kind}
-  let bound := if root.isColumn then codes.provider? root.text else none
-  let some group := bound <|> codes.groupAt? root | do
-    let target := {root with text := (ColumnName.mk root.text field).qualified}
-    let some kind := known target.text | return none
-    if kind matches .bytes _ then return none
-    return some {target,kind}
-  let col : ColumnName := ⟨group.family,field⟩
-  let key := col.qualified
+    (root : Token) (field : String) : Except String (Option TableRead) := do
+  let some group := codes.groupAt? root <|> codes.provider? root.text | return none
+  let key := (ColumnName.mk group.family field).qualified
   let target := {root with text := key}
-  if let some kind := known key then return some {target,kind}
-  let some kind ← group.columnKind? target.text | throw s!"unknown column '{field}' in code family '{root.text}'"
-  return some {target,kind,cache? := some key}
+  -- A dotted key may name an imported scalar table. Cache the schema
+  -- read separately under the resolved provider's explicit selection.
+  let selected := group.family ++ "::" ++ field
+  if let some kind := known selected then return some {target,kind}
+  let some kind ← group.columnKind? key | throw s!"unknown column '{field}' in code family '{root.text}'"
+  return some {target,kind,cache? := some selected}
 
 /-- A template can use tables generated with its body, then those in
     its defining file. Substituted operands retain their own module. -/
 def Callables.indexedTable? (s : Callables) (codes : Codes) (known : String → Option TableKind)
     (root : Token) (field? : Option String) (place : Bool) : Except String (Option TableRead) := do
   if place && !root.isColumn then return none
-  let scope? := s.scopeAt? root.toSite
-  if root.isColumn || (field?.isSome && scope?.any (·.codes.contains root.text)) then
-    let some read ← codes.indexedTable? known root field? | return none
-    let id := read.target.text
-    if s.tables.privateOrigins.contains id then
-      return some (read.bound id)
-    return some read
-  if let some scope := scope? then
-    let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
-    if let some id := scope.tables[name]? then
+  let name := field?.elim root.text (fun field => root.text ++ "." ++ field)
+  let definition := s.scopeAt? root.toSite
+  let symbols := definition.map (·.tables) <|> s.fileScope.map (·.tables)
+  let key := symbols.bind (·[name]?)
+  if let some field := field? then
+    let parent := symbols.bind (·[root.text]?)
+    let column := parent.any (fun owner => key == some (ColumnName.mk owner field).qualified)
+    if root.isColumn && !column then
+      let some read ← codes.indexedTable? known root field | throw s!"unknown column '{root.text}::{field}'"
+      let id := read.target.text
+      return some (if s.tables.privateOrigins.contains id then read.bound id else read)
+    if !root.isColumn && (column || key.isNone) then
+      if column || (codes.groupAt? root).any (fun g => (g.column? field).isSome) then
+        throw s!"select the column with '{root.text}::{field}[index]'"
+      return none
+  if definition.isSome then
+    if let some id := key then
       if let some kind := s.tables.workers[id]? then
         return some {target := {root with text := Source.Targets.bound id},kind := kind.mapOffsets Source.Targets.bound}
     if (known name).isSome then throw s!"'{name}' is not in the template's defining scope"
     return none
-  let some read ← codes.indexedTable? known root field? | return none
-  -- A sibling's worker can have the same spelling as a private table.
-  let key := s.fileScope.bind fun scope => scope.tables[read.target.text]?
+  let some kind := known name | return none
+  let read : TableRead := {target := {root with text := name}, kind}
   return some (key.elim read read.bound)
 
 end Vive.Surface.Frame

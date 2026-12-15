@@ -233,7 +233,6 @@ def primitiveOperation (start : Token) (op : String) (args : List String) (token
   if let ["buffer.repeat",dst,n,seed] := words then
     let values ← handlerWords (@captureWord start.toSite) (fun _ => true) [n,seed]
     return "buffer.repeat" :: dst :: values
-  if op == "tabulate" then return words.map (← get).codes.extent
   return words
 
 open Expressions (mark jump)

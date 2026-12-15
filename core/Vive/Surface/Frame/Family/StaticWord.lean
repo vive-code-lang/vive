@@ -81,14 +81,7 @@ def Scope.types? (s : Scope) : Option TypeLookup :=
 def Scope.scalarEndpoint? (scope : Scope) (origin? : Option Token) (ty : String) (key : NumericMember) :=
   scalarMember? (scope.scalarAt? origin?) ty key
 
-/-- The expression reader resolves numeric type properties. Load a
-    code family only when its length is actually selected. -/
-def property (scope : Scope) (owner : Expr) (key : Token) : Core.Result Int := do
-  let family? := if key.text == "len" then catalogName? owner else none
-  if let some name := family? then
-    let codes ← scope.codes.get
-    let some group := codes.groupAt? name | throw (Codes.unknownFamily name.text)
-    return .ofNat group.members.size
+def property (owner : Expr) (key : Token) : Core.Result Int := do
   let some n ← byteLiteralProperty? owner key.text | throw "expected a constant word expression"
   return .ofNat n
 
@@ -402,7 +395,7 @@ def plan (scope : Scope) (path : String) : Expr → Plan
   | .call op args => call scope path op args fun i => plan scope path (callOperand op args[i.val])
   | e@(.field owner key) =>
     if let some part := EncodingPart.ofName? key.text then project path key part owner (plan scope path owner)
-    else ⟨.literal false, fun ctx => match property scope owner key with
+    else ⟨.literal false, fun ctx => match property owner key with
       | .ok n => checkRep path e.site ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n
       | .error msg => failAt path e.site "S_SYNTAX" msg⟩
   | e => ⟨.literal false, fun _ => failAt path e.site "S_SYNTAX" "expected a constant word expression"⟩

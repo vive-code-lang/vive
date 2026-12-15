@@ -1,0 +1,20 @@
+codes Book columns cost:u8
+  First 3
+  Next 4
+record Local len:word cost:word[2] derive copy forget
+fragment Read(key,field)
+  return 10 *% key.len +% key.{field}[1]
+fn first():word
+  expand Read(Book,cost)
+fn second():word
+  Book := Local(7, [19, 22])
+  expand Read(Book,cost)
+codes Tags columns hi_val:bytes
+  A "four"
+codes Tags_hi columns val:bytes
+  A "diamonds"
+fn main():word
+  widths := 0
+  static for width in [Tags.hi_val[0].len, Tags_hi.val[0].len]
+    widths +%= width
+  return 10000 *% first()? +% 100 *% second()? +% widths

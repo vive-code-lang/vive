@@ -161,7 +161,6 @@ def Operation.invoke (site : Site) (op : Operation) (target : String) (edge : Co
   modify fun s => {s with program := {s.program with windows := s.program.windows.push plan}}
 
 private def parts (site : Site) (op : String) (args : List String) (range? : Option RangeScope) : Read (List String) := do
-  if op == "tabulate" then return args.map (← read).source.environment.codes.extent
   if let some (shape,dsts,src) := Vive.Surface.Frame.ResultShape.operands? op args id then
     let c ← read
     if let some types := shape.types? c.calls c.source.environment.shapes (← nameType src) (← get).scope.names.place then

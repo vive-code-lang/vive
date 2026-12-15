@@ -20,12 +20,12 @@ static for (kind, tag, T) in [(mark, Mark, Stamp), (range, Sweep, Range)]
 pub codes Bin
   Even Odd
 
-pub record Counts repr C totals:word[Bin.len*Payload.len] derive copy forget
+pub record Counts repr C totals:word[Bin::*.len*Payload::*.len] derive copy forget
 
 pub fn tally(jobs:&Jobs, i:word, edit counts:Counts)
-  bin := jobs[i].key % Bin.len
+  bin := jobs[i].key % Bin::*.len
   kind := jobs[i].payload.tag
-  counts.totals[bin * Payload.len + kind] += 1
+  counts.totals[bin * Payload::*.len + kind] += 1
 
 pub fn pop_job(edit jobs:Jobs) -> key:word, body:Payload
   buffer.take jobs job ?

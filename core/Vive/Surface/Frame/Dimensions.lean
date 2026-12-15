@@ -51,36 +51,16 @@ def uses (ts : Array Token) (suffixes := true) : Array Count := Id.run do
     | _ => pure ()
   return uses
 
-/-- Preserve the first missing catalog even if another subexpression
-    cannot produce a fixed integer. -/
-abbrev Amount := Except (Option Token) Int
-
-def compute (length? : Token → Option Nat) : Expr → Amount
-  | .literal _ n => .ok n
-  | .field base f => do
-    unless f.text == "len" do throw none
-    let some t := catalogName? base | throw none
-    let some n := length? t | throw (some t)
-    return n
+def fold : Expr → Option Int
+  | .literal _ n => some n
   | .binary op x y =>
-    Expr.foldInfix (m := Id) (fun _ => true) op x y (fun arg _ => compute length? arg)
-      (fun t _ _ => applyOp t)
-  | _ => .error none
+    Expr.foldInfix (m := Id) (fun _ => true) op x y (fun arg _ => fold arg) (fun t _ _ => applyOp t)
+  | _ => none
 where
-  @[inline] applyOp (op : Token) (left right : Amount) : Amount :=
-    match left,right with
-    | .error (some t),_ | _,.error (some t) => .error (some t)
-    | .ok x,.ok y =>
-      let kind := IntegerOp.parse? op.text
-      if kind.any (fun f => f matches .add | .sub | .mul | .div | .rem) then
-        (IntegerConstant.operation kind "" op x y false .u64).mapError (fun _ => none)
-      else .error none
-    | _,_ => .error none
-
-def fold (length? : Token → Option Nat) (e : Expr) := (compute length? e).toOption
-
-def length? (codes : Codes) (t : Token) :=
-  (codes.groupAt? t).map (·.members.size)
+  @[inline] applyOp (op : Token) (left right : Option Int) : Option Int := do
+    let kind := IntegerOp.parse? op.text
+    guard (kind.any (fun f => f matches .add | .sub | .mul | .div | .rem))
+    (IntegerConstant.operation kind "" op (← left) (← right) false .u64).toOption
 
 abbrev phrase (ts expanded : Array Token) :=
   let run : Parse Expr := do let e ← expression; expect "<eof>"; return e
@@ -88,14 +68,14 @@ abbrev phrase (ts expanded : Array Token) :=
 
 /-- Report a failed count from the same tokens and expression that
     supplied the code references, catalog lengths and arithmetic. -/
-def evaluate (codes : Codes) (ts : Array Token) : Except (Option SyntaxIssue) (Array Token × String) := do
+def integer (codes : Codes) (ts : Array Token) : Except (Option SyntaxIssue) (Array Token × Int) := do
   let out ← (codes.bindReferences ts (some (CodeColumns.unsignedCell codes))).mapError some
   let some (e,_) := phrase ts out | throw none
-  match compute (length? codes) e with
-  | .ok n => return (out,toString n)
-  | .error missing => throw <| missing.map fun t =>
-    if (codes.definition? t.toSite).isSome then SyntaxIssue.missing t
-    else ⟨t,s!"unknown catalog '{t.text}' in array count"⟩
+  let some n := fold e | throw none
+  return (out,n)
+
+def evaluate (codes : Codes) (ts : Array Token) :=
+  (integer codes ts).map fun (out,n) => (out,toString n)
 
 def readCount (codes : Codes) (ts : Array Token) : SyntaxResult (Array Token × String) :=
   match evaluate codes ts with

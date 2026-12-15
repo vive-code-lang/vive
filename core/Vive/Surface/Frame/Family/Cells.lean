@@ -33,6 +33,12 @@ def followsQuote (s : String) :=
 
 def placeCell (s : String) := placeWord s || pathCell s true
 
+def memberKey (symbol : String) : Parse String := do
+  let member ← take
+  unless member.text == "*" || placeWord member.text do
+    syntaxError member "expected a code member name or '*'"
+  cellFields (symbol ++ "::" ++ member.text)
+
 def indexKey : Parse String := do
   let i ← take
   let next ← peek
@@ -40,8 +46,7 @@ def indexKey : Parse String := do
     unless placeWord i.text do syntaxError i "expected a code family"
     let family ← cellFields i.text
     expect "::"
-    let member ← cellLabel
-    return family ++ "::" ++ member.text
+    return ← memberKey family
   unless placeCell i.text do discard (number i)
   return i.placeKey.text
 
@@ -74,11 +79,7 @@ def placePath (root : Token) (path : String) :=
   | _ => path
 
 def qualified (root : Token) (symbol : String) (bare : Bool) : Parse String := do
-  if ← accept "::" then
-    let member ← take
-    unless member.text == "*" || placeWord member.text do
-      syntaxError member "expected a code member name or '*'"
-    return ← cellFields (symbol ++ "::" ++ member.text)
+  if ← accept "::" then return ← indices (← memberKey symbol) bare
   return placePath root (← indices symbol bare)
 
 /-- Forward a table or parenthesized expression as one cell. Authored

@@ -25,7 +25,7 @@ Start with the [quick start](README.md#start-here) to build the tools, then run 
 | A list of variants at several declarations | [Name the rows](#share-rows-in-static-loops) and [generate declarations and calls from them](../core/design/packages.md#generate-declarations-and-calls-from-the-same-rows) |
 | The same test for several inputs | [Combine the tests](#test-several-inputs) with `all [a b c]` or `any [a b c]` |
 | A lookup for each named code | [Read a column on the member](#read-code-columns) with `IOAction::Scan.cost` |
-| A hand-built table of numbers or records | [Compute its entries during the build](../core/design/packages.md#tabulate-an-indexed-value) with `tabulate Family.len`. |
+| A hand-built table of numbers or records | [Compute its entries during the build](../core/design/packages.md#tabulate-an-indexed-value) with `tabulate Family::*.len`. |
 | Offsets, lengths and shifts for every field in a binary format | [Name the packed layout](#read-or-edit-packed-fields-in-place) and traverse a window of its fields |
 | The same layout in two languages | [Read a shared table](#read-a-table-shared-with-native-code) or [compute a native row size](#find-the-size-of-a-native-row) |
 | A callback that takes or returns a struct | [Pass a public C product by value](../core/design/packages.md#call-a-c-function-supplied-at-runtime) |
@@ -1329,9 +1329,9 @@ Add `derive zero(ticks: 1)` to the variant and `d:Delay := ..0` gives
 
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
-`Payload::Mark` is zero and `Payload.len` is two.
+`Payload::Mark` is zero and `Payload::*.len` is two.
 `jobs[i].payload.tag` reads the active case without copying the job.
-`word[Bin.len*Payload.len]` reserves one counter per bin and case.
+`word[Bin::*.len*Payload::*.len]` reserves one counter per bin and case.
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
 
@@ -1584,7 +1584,7 @@ element of that array. Changing `i` leaves the selection on the original row.
 When a row is an array or buffer, `for x in rows[i]` visits its elements.
 For a field, write `for x in rows[i].data`. The loop opens the whole
 window once before any `over` bounds. `rows[i].data.u16be` visits complete
-packed cells. To read a byte column, write `for octet in Label.message[i]`.
+packed cells. To read a byte column, write `for octet in Label::message[i]`.
 On a mutable native view, `for place x in edit rows[i].data` permits
 writes. For a buffer inside a slot, name the field with
 `place values = rows[i].data` and write `for place x in values`.
@@ -2216,7 +2216,7 @@ pub variant State
   derive copy forget
 ```
 
-`State.len` is 2 and `State::Up` is 1. The one-line form
+`State::*.len` is 2 and `State::Up` is 1. The one-line form
 `pub variant State = Down | Up low high:word derive copy forget`
 declares the same two cases. Each payload group has its own type or
 takes the current `places:` default.
@@ -2537,7 +2537,7 @@ codes FrameTime columns seconds:f64
 
 Use a named row to read one of its columns. For example,
 `IOAction::Scan.cost` reads 12. For a computed row, write
-`IOAction.cost[index]`.
+`IOAction::cost[index]`.
 The index is evaluated once. A local place called `IOAction` takes
 precedence. The qualified member `IOAction::Scan.cost` always reads
 the declared cost. To index a local place called `IOAction_cost`, write
@@ -2565,9 +2565,15 @@ codes Task c lookup task by label columns label:bytes=.. cost:u16
 ```
 
 Here `task("Poll")` returns 1 and `task("done")` returns 2.
-Read a byte column directly with `Task.label[i].len` or
+For both `codes` and numeric `table` declarations, index a column with
+`Name::field[i]`. A same-named place keeps `Name.field[i]`. For a catalog,
+`Name::*.len` counts the members and `Name::len` selects a member named
+`len`. These forms work inside a fragment and on an imported name such
+as `palette.Color`.
+
+Read a byte column directly with `Task::label[i].len` or
 `Task::Finish.label[0]`. The latter yields 100, the byte for `d`.
-`Task.label[i][1..]` borrows the suffix after the first byte.
+`Task::label[i][1..]` borrows the suffix after the first byte.
 To give each name the same prefix, write the first row as
 `(Scan Poll) label: ("task-" ..) 4`. The two keys are now
 `"task-Scan"` and `"task-Poll"`. Vive decodes each quoted piece
@@ -2599,7 +2605,7 @@ Use a plain list of codes if you only need the member spellings.
 `nameof(Task i)` reads the name at index `i`.
 
 If each ordinal has a computed value, write the procedure for one
-ordinal and put `tabulate Task.len` before its first instruction.
+ordinal and put `tabulate Task::*.len` before its first instruction.
 The [point example](../core/design/packages.md#tabulate-an-indexed-value)
 returns a record and generates its lookup table at build time.
 
@@ -2609,7 +2615,7 @@ A declaration `family` or `static for` can supply a table's name,
 column names, widths and cells. An integer table can also take its
 offsets name and width from the template. A parameter can supply
 the `table`, `columns` or `offsets` keyword.
-Here `Rates.gain[0]` is `0.5` and `Rates.count[0]` is `2`.
+Here `Rates::gain[0]` is `0.5` and `Rates::count[0]` is `2`.
 
 <!-- vive:check -->
 ```vive
@@ -2619,7 +2625,7 @@ family Samples name field width value
     value 2
 instantiate Samples Rates gain f32 0.5
 
-pub fn gain_bits():word => word(Rates.gain[0].bits)
+pub fn gain_bits():word => word(Rates::gain[0].bits)
 ```
 
 Flat integer tables and untagged unsigned columns accept decimal,
@@ -2712,7 +2718,7 @@ splice after the enclosing selector binds its names. In a fragment,
 Nest `static for key n in book` to read its entries. A name like
 `{key}_{i}` uses the selected key and the outer row number.
 Use `root.{field}` to supply the namespace and catalog separately.
-In a fixed array type, `u8[palette.Ink_{shade}.len]` uses one byte
+In a fixed array type, `u8[palette.Ink_{shade}::*.len]` uses one byte
 per label. The suffix can be quoted or supplied by a template
 input, as in `u8[palette.Ink_{shade}.{property}]` with `property=len`.
 In a static loop, `` in `book` `` selects the literal catalog even if
@@ -2832,7 +2838,7 @@ pub fn blue_index():word => Component::blue
 For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 3. Write `w{i}` to select `w0` through `w3` in order. Use `1..4`
 to start at `w1`. Write `1..=4` to include `w4`. A code or property
-can supply either bound, as in `Span::First..=Span::Last` or `1..Color.len`.
+can supply either bound, as in `Span::First..=Span::Last` or `1..Color::*.len`.
 Put calculations in parentheses, as in `static for j in ..(width / 2)`.
 A member, column or property name can be quoted. Keep a named table
 or range on the loop's logical line. Inside parentheses, the bounds
@@ -3086,7 +3092,7 @@ A quoted initializer names a byte literal without opening a loan.
 For example, after `static marker := "A\0é"`, `marker.len` is 4.
 Each use acts as if you wrote the literal there. Use `static n := marker.len`
 to make the byte count available as a static loop bound. For a visible
-code family, `static n := Color.len` counts members in declaration order.
+code family, `static n := Color::*.len` counts members in declaration order.
 
 <!-- vive:check -->
 ```vive
@@ -3121,7 +3127,7 @@ its `.mask` or its unsigned columns. The compiler resolves these
 names before evaluating the expression. To use the spelling of a
 member in a template, write `static op := nameof(Op, tag)`. If
 the tag belongs to `Op::Copy`, then `{op}` expands to `Copy`.
-A number bound to `len` leaves the property in `Opcode.len` unchanged.
+A number bound to `len` leaves the property in `Opcode::*.len` unchanged.
 
 Test several values with `static if tag in Op::[Copy Add]`. The same
 condition accepts a whole family (`tag in Op::*`), a literal set or an
@@ -3430,7 +3436,7 @@ calls. For example, `sizeof<u8[4]>()` returns 4, and
 After `methods first`, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
 Array counts can use parentheses and members of an imported code family.
-For example, `sizeof<u8[(Width.len + 1) * 2]>()` returns 6 when `Width`
+For example, `sizeof<u8[(Width::*.len + 1) * 2]>()` returns 6 when `Width`
 has two members.
 
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
@@ -4181,7 +4187,7 @@ In a fragment with `syntax {item}`, `next(..)?` can supply the braced
 input to `next(item:word)`. Write `next({item})?` inside a selection
 over `item` to keep using that input.
 If you supply `rows[Slot::Pick]`, forwarding reads your `Slot::Pick`.
-The same rule holds for `Slot.len` and indexed columns like `Slot.rank[i]`.
+The same rule holds for `Slot::*.len` and indexed columns like `Slot::rank[i]`.
 In `rows[position(..)?]`, the inner call forwards the roles visible
 where you wrote it.
 Literal code names in a default belong to the template.
