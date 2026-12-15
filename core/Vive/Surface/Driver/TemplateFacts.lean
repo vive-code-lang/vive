@@ -271,7 +271,10 @@ private def catalogName (site : Origin) (inputs : Captured) (name : String) : Op
     return {arg with text := Source.labelPath arg.text}
   let root := leadingName name
   let arg ← argument? inputs root
-  let (owner,text) := (arg.spelling?.bind Spelling.whole?).getD (arg.site,arg.text)
+  -- An explicitly named slot supplies the whole name verbatim. A
+  -- larger name can interpolate a separately selected component.
+  let selected? := arg.spelling?.bind fun s => if inputs.contains name then none else s.whole?
+  let (owner,text) := selected?.getD (arg.site,arg.text)
   let rest := name.drop root.length
   let suffix := if rest.contains '{' then
     let parts := nameParts inputs (literals inputs)
@@ -1010,7 +1013,8 @@ private def groupedRole (l : Frame.Family) (root : String) : Bool :=
     the preceding columns, before its new names enter scope. -/
 private def indexColumns (loops : List Frame.Family) (marks : Keys)
     (column : String → String) (aliases : Keys → Keys)
-    (same : ColumnPath := []) (heading? : Option Keys := none) : ColumnScope := Id.run do
+    (same : ColumnPath := []) (heading? : Option Keys := none)
+    (privateRole? : Option (String → String) := none) : ColumnScope := Id.run do
   let resolve := fun (words : Keys) (slots : List (String × String)) =>
     slots.foldr (fun (name,slot) env => env.insert name slot) words
   let mut selected := []
@@ -1027,6 +1031,12 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
       let holes := Thunk.mk fun _ => aliases names
       l.rows.map fun row => row.map fun cell => substitute cell (if cell.contains '{' then holes.get else names)
     let cells := if fixed then rows[0]!.map (substitute · names) else #[]
+    -- An overlapping tuple reads the earlier binding while forming
+    -- its header. That name still selects its original column.
+    let previous? := if depth == 0 || l.names.size < 2 then none else
+      privateRole?.bind fun role =>
+        let names := Frame.Family.boundNames true l.names.toList
+        if Vive.allDistinct (names.map role) then none else some (marks,role)
     let mut cols := #[]
     for k in l.names do
       if k == "_" then
@@ -1037,7 +1047,10 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
         if heading?.isSome then marker k else k
       names := names.insert slot value
       let key := column k
-      marks := marks.insert key slot
+      unless previous?.any (fun (m,role) =>
+          let old := Frame.RowBinding.cellKey m key
+          m.contains old && (old == key || role key == role old)) do
+        marks := marks.insert key slot
       prior? := prior?.map (·.insert key slot)
       cols := cols.push slot
     -- Tuple columns enter scope together. Apply aliases to the
@@ -1057,6 +1070,9 @@ private def indexColumns (loops : List Frame.Family) (marks : Keys)
 private def exactColumns : List Frame.Family → Bool
   | [l] => !l.names.any (fun n => n.front == '{')
   | _ => false
+
+private def privateColumns (f : Frame.DeclarationFamily) :=
+  f.statements && f.parameters.all (·.input.captured)
 
 private def inputKeys (f : Frame.DeclarationFamily) (known : Captured) :=
   let inputs := known.map fun key _ => key
@@ -1109,7 +1125,10 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loop
       supply (supply words (Frame.Family.unbraced key)) (role key)
   -- When T and {T} are both authored keys, marking T as {T}
   -- would erase the distinction in a caller-supplied collection.
+  let closed := privateColumns f
   let column := fun key =>
+    -- A protected token can name a bare local without declaring another.
+    if closed && key.front == '`' && !raw.contains key && raw.contains (role key) then role key else
     if key.front != '{' || same.any (fun ⟨col,field,_⟩ =>
         role key == role col && role field == role col && Frame.Family.bracedName field) then key
     else
@@ -1117,7 +1136,12 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loop
       if known.contains hole then key else hole
   let marks := known.map fun k _ =>
     if keys.contains (marker k) || keys.contains (marker (role k)) then k else marker k
-  return indexColumns loops marks column aliases same
+  -- A local key and its lexical namesake have different identities.
+  let privateRole? := if !closed then none else
+    some fun k =>
+      let name := Frame.Family.unbraced (column k)
+      if f.locals.keys.contains name then marker name else role name
+  return indexColumns loops marks column aliases same (privateRole? := privateRole?)
 
 /-- Calls in one scope share the same columns even when they consume
     different operands. Keep the lazy traversal outside the call loop. -/
@@ -1496,6 +1520,7 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
       else t.text.front != '{' && t.text.contains '{')
   let suffix := Thunk.mk fun _ => inspect (joined false)
   let names := loops.flatMap (·.names.toList)
+  let closed := privateColumns f
   let named := names.any fun n => n.front == '{' && (input? known n).isSome
   let mut members := #[]
   let mut alternatives : MemberPath := []
@@ -1507,7 +1532,22 @@ private def spellingSlots (f : Frame.DeclarationFamily) (call : NestedUse)
     if !Identifier.valid key true then continue
     let supplied := (input? known n).isSome
     let syntax? := if f.statements then f.parameters.find? (fun a => !a.input.captured && role a.key == key) else none
-    let related := if syntax?.isSome then names.filter (fun col => role col == key) else []
+    let related := if syntax?.isSome || closed then names.filter (fun col => role col == key) else []
+    -- A closed fragment's private spelling selects an explicit slot
+    -- before the bare column. If neither exists the member stays lexical.
+    if closed && !supplied && !related.isEmpty then
+      if n.front == '{' then continue
+      let quoted := "`" ++ key ++ "`"
+      let bare := f.locals.keys.contains key
+      let protected_ := f.locals.keys.contains quoted
+      if n == key && !bare && protected_ then continue
+      if Frame.Family.bracedName p.key && !(suffix.get && (bare || protected_)) then continue
+      let name := if n == quoted && bare && !protected_ then key else n
+      let holes := if !bare && protected_ then related.filter (·.front == '{') else [marker name]
+      if let some k := (holes ++ [name,quoted]).find? related.contains then
+        let k := if k == quoted && !protected_ && bare then key else k
+        if k != n then members := members.push {p with text := k}
+      continue
     -- A protected operand can reach this call before a row binds
     -- it again. Keep both the supplied name and the selected cell.
     let arg? := argument? known n

@@ -1095,6 +1095,51 @@ pub fn run() -> dst:word
             self.assertEqual(result, 7)
             self.assertNotEqual(edited, review)
 
+    def test_private_columns_can_supply_different_parts_of_a_default(self):
+        client = 'import lib (Read)\npub fn run() -> dst:word\n  expand Read(dst)\n'
+        columns = """codes First = T=7 Right=81
+codes Alt = T=82 Right=83
+fragment Give(place dst,syntax book,syntax item,n:word=word({book}::{item}))
+  dst = n
+pub fragment Read(place dst)
+  static for {`T`} in [Right]
+    static for ({`S`},S) in [(Alt,First)]
+      expand Give(dst,S,T)
+"""
+        earlier = """codes Fees = First=7 Right=81
+fragment Give(place dst,n:word)
+  dst = n
+pub fragment Read(place dst)
+  static for {T} in [First]
+    static for (T,{T}) in [(Left,Right)]
+      static count := Fees::{T}
+      expand Give(dst,word(count))
+"""
+        mixed = """codes T = Price=7
+codes Right = Price=81
+type Bytes_Right = u8[2]
+fragment Give(place dst,syntax {key},n:word=word({key}::Price),m:word=sizeof<Bytes_{key}>())
+  dst = n +% m
+pub fragment Read(place dst)
+  static for T in [First]
+    static for ({T},_,_) in [(Right,Left,Left)]
+      expand Give(dst,`T`)
+"""
+
+        def observe(lib):
+            value = request('run', source=client, path='app.vive', entry='run', files={'lib.vive': lib})
+            return value['observation']['result'], request('api', source=lib, path='lib.vive')['fingerprint']
+
+        for lib, expected in [(columns, 7), (earlier, 7), (mixed, 9)]:
+            value, review = observe(lib)
+            self.assertEqual(value, expected)
+            self.assertEqual(observe(lib.replace('=81', '=91')), (value, review))
+            for old, new in [('=7', '=8'), ('[2]', '[3]')]:
+                if old in lib:
+                    result, edited = observe(lib.replace(old, new))
+                    self.assertEqual(result, expected + 1)
+                    self.assertNotEqual(edited, review)
+
     def test_review_of_independent_defaults_keeps_both_prices_in_each_row(self):
         source = """codes Fees = A=1 B=2 C=3 D=4 East=10 West=11 North=12 South=13
 fragment Count(place out,syntax a,syntax b,syntax c,syntax d,

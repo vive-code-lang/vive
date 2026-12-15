@@ -688,6 +688,14 @@ a forwarded name. A hole can still read the name supplied earlier.
 For `sizeof<{key}>()` that name carries the supplying file’s type
 scope. A matching type declared in the intervening file cannot
 replace it.
+In a fragment without syntax inputs, a private column and a
+protected slot can have the same root. With ``({`S`}, S)`` bound
+to `(Alt, First)`, forwarding bare `S` to `{book}::Price`
+selects `First::Price`. If a nested tuple uses an enclosing
+explicit slot to form its header, the same slot can still supply
+a later static binding. An explicitly named helper input can also
+keep a whole catalog name while a prefixed type uses a private
+column. The review follows each read in its own scope.
 An ordinary statement expands its fragment calls before binding its
 iteration columns. A declaration row around a generated worker can
 supply a fragment name. A row inside that worker can then supply a

@@ -629,6 +629,9 @@ for `Fees::{key}` and `Toll_{key}::Rate`. For `sizeof<Bytes_{key}>()`,
 look for the matching types in the inventory.
 For `sizeof<{key}>()`, inspect the type
 where the name came from, even after another helper rebinds the input.
+For a private column `T` with value `Right`, forwarding
+`` `T` `` to `syntax {key}` can supply `T` in `{key}::Price`
+and `Right` in `Bytes_{key}`. Inspect both entries.
 For an array input such as `word[Book::{label}]`, check `constants`
 for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other
