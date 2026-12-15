@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
 import Vive.Source.Blocks
 import Vive.Source.Headers.Rows
 import Vive.Surface.Frame.CodeColumns.Cells
@@ -57,17 +58,19 @@ def declare (tables : Surface.Frame.Tables) (decl : Declaration) : Except String
 def expand (decl : Declaration) : Except String (Array Declaration) := do
   let fields ← columns decl
   let flat := decl.words.length == 3
-  let mut contents := Array.replicate fields.size (#[] : Array Line)
-  for i in [(if flat then 0 else 1):decl.body.size] do
-    let row := decl.body[i]!
-    let cells := if flat then #[] else row.words.toArray
-    if !flat && cells.size != fields.size then
-      row.problem s!"expected {fields.size} table cells, got {cells.size}"
-    for h : j in [:fields.size] do
-      let col := fields[j]
-      let bits ← if flat then row.words.mapM (cell {} row col)
-                 else (cell {} row col cells[j]!).map fun v => [v]
-      contents := contents.modify j (·.push {row with content := .text bits})
+  let contents ←
+    if flat then fields.mapM fun col => decl.body.mapM fun row => do
+      let bits ← row.words.mapM (cell {} row col)
+      return {row with content := .text bits}
+    else
+      let cols := fields.toList
+      decl.body.foldlM (start := 1) (init := Array.replicate fields.size (#[] : Array Line)) fun data row => do
+        let inputs := row.words
+        unless inputs.length == fields.size do
+          row.problem s!"expected {fields.size} table cells, got {inputs.length}"
+        Analysis.Indexed.foldPairsM cols inputs data fun acc j col raw => do
+          let bits ← cell {} row col raw
+          return acc.modify j (·.push {row with content := .text [bits]})
   fields.mapIdxM fun j col => do
     let some d := col.table decl.header (!decl.isPrivate) contents[j]! flat | decl.header.problem "expected a numeric table"
     return d
