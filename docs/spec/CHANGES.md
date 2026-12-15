@@ -11516,3 +11516,5 @@ Interface review at `c5242146eb68e79c30d0c3c1ff8950c64bd35289`: Reviewed aliased
 Interface review at `81b6d622ae1bd1b8a7d3dedcbc302c3600bff090`: Reviewed quoted role slots, fragment block splices and column bindings, draft migration, loop profile history, branch and object worker readers, typed comparisons, call inputs and matching grammar proofs.
 
 Interface review at `6e48e9da951b3a3af941c705975f2c076c4cd2d7`: Reviewed public template count dependencies, editor signature scope, draft receiver and count preservation, interval restoration, and worker, caller and block placement proofs.
+
+Interface review at `e4743ffeca82c67b1cdc0f1b201d2ddecb979c42`: Reviewed receiver and grouped-input draft migration, nominal headers, SSA names and compiler queues, typed and word-only interval facts, byte conversions, cursor implications and vector proofs. Retained the checked insertion budget.
