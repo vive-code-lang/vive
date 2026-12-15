@@ -1,0 +1,11 @@
+codes Key = ID_n=5 ID_1=1 ID_7=7
+fragment Read(dst,a=n)
+  dst = dst *% 100 +% Key::ID_{a} *% 10 +% a
+fragment Forward(dst,n={n})
+  expand Read(dst,{n})
+fn main() -> out:word
+  out = 0
+  static {n} := 7
+  static n := 1
+  expand Forward(out)
+  expand Forward(out,n)

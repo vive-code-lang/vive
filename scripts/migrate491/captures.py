@@ -666,12 +666,12 @@ def _caller_columns(files, owner, words, rows):
         # Follow each supplied prefix to the caller who wrote it.
         wanted = {column}
         for j, (site, use) in enumerate(pairwise(route)):
-            if not wanted:
-                return
             if site not in owner:
                 continue
             f, env = owner[site], dict(calls[j][1])
             omitted = next((d for at, _, _, d in f.instances if at == use), ())
+            if column in omitted and env.get(column) == column and column.isidentifier():
+                f.selection_uses.setdefault(column, set()).add(use)
             names = words[site] | f.default_names
             passed = set()
             parts = defaultdict(list)
@@ -685,6 +685,13 @@ def _caller_columns(files, owner, words, rows):
                     parts[column].append((column, (t.start, t.start + len(term))))
                     continue
                 key, value = expand_name(term, env)
+                # Forward the input itself when the draft had removed its
+                # braces before resolving a caller's bare column.
+                src, row = rows[site]
+                if (j and t.line == row[0].line and value == column and column.isidentifier()
+                        and key in env and term == "{" + key + "}"):
+                    src.input_patterns.add(t.start)
+                    src.replace(t.start, t.start + len(term), key)
                 if value not in wanted:
                     continue
                 if key in env:
@@ -717,32 +724,44 @@ def _caller_columns(files, owner, words, rows):
     for src in files.values():
         for (line, col), ((file, index), (head, column)) in src.trace("ambient_selection"):
             path = src.locate(file)
-            calls = src.invocations[path, index]
+            calls = src.invocations.get((path, index), ())
             outer = src.invocations.get((path, head), ())
-            route = [f"{src.path}:{line}"] + [f"{p}:{n}" for (p, n), _ in calls[:len(calls) - len(outer)]]
-            parent = owner.get(route[-1])
-            protected = parent and "{" + column + "}" in parent.bound
-            if parent and (protected or column not in parent.bound):
-                file, n, *_ = src.origins[path][head-1]
-                provider, row = rows[f"{file}:{n}"]
+            # An assignment may outlive the fragment that emitted it.
+            # A later invocation needs the spelling from its own caller.
+            nested = not outer or calls[-len(outer):] == outer
+            depth = len(calls) - len(outer) if nested else len(calls)
+            route = [f"{src.path}:{line}"] + [f"{p}:{n}" for (p, n), _ in calls[:depth]]
+            file, n, *_ = src.origins[path][head - 1]
+            binder = f"{file or path}:{n}"
+            producer = owner.get(binder)
+            protected = producer and "{" + column + "}" in producer.bound
+            if producer and (protected or column not in producer.bound):
+                provider, row = rows[binder]
                 # A binder can supply the whole column or just its literal
                 # prefix. Use the same alias on every row that needs it.
                 for t, key in _name_tokens(provider, row):
                     if key == "in":
                         break
-                    if key in parent.bound and key.startswith("{"):
-                        parent.bound.add(key[1:-1])
-                    if key == column and not (key.startswith("{") and key in parent.supplied_columns):
+                    if key in producer.bound and key.startswith("{"):
+                        producer.bound.add(key[1:-1])
+                    if key == column and not (key.startswith("{") and key in producer.supplied_columns):
                         if not protected:
-                            parent.member(key, key, {})
+                            producer.member(key, key, {})
                         elif t.start not in provider.input_patterns:
-                            provider.replace(t.start, t.end, parent.column_name(provider, key))
-                    elif "{" in key and t.text in parent.binder_prefixes:
+                            provider.replace(t.start, t.end, producer.column_name(provider, key))
+                    elif "{" in key and t.text in producer.binder_prefixes:
                         if expand_name(key, dict(outer[0][1]))[1] == column:
-                            provider.replace(t.start, t.end, "{" + parent.column_name(provider, t.text) + "}")
+                            provider.replace(t.start, t.end, "{" + producer.column_name(provider, t.text) + "}")
                 if protected:
-                    parent.bound.add(column)
+                    producer.bound.add(column)
 
+            # A literal {n} can remain visible beside a private n.
+            if not nested and producer and column.startswith("{") and column in producer.supplied_columns:
+                stem = column[1:-1]
+                if stem.isidentifier() and stem not in producer.bound:
+                    producer.member(stem, stem, {})
+
+            parent = owner.get(route[-1])
             for caller_chain, name, prefix in components(route, calls, column, col):
                 value = name
                 # A private binder prefix cannot supply the same literal
@@ -762,6 +781,11 @@ def _caller_columns(files, owner, words, rows):
                                 provider.replace(t.start, t.end, key)
                     fallback = "`" + name + "`" if name in f.bound else name
                     value = f.member(key, fallback, {use: value})
+                    if not nested and key != name:
+                        # A previously selected name must also retain its
+                        # spelling on calls that supply the binding.
+                        for call in f.callers:
+                            f.fallbacks[key][1].setdefault(call, name)
 
     # A caller that supplies every input reading a prefix never uses
     # its fallback. Spell it out so dependent defaults can share one gap.
@@ -772,6 +796,10 @@ def _caller_columns(files, owner, words, rows):
                 if t.text in f.caller_columns:
                     reads[f, t.text].add(t.start)
     for (f, name), positions in reads.items():
+        # A fresh caller input already carries the bare name. Do not
+        # reintroduce a conflicting input during forwarding.
+        if "{" + name + "}" in f.bound:
+            f.bound.add(name)
         defaults = {k: t.start for k, (origin, t) in f.default_sources.items() if not origin and t.text == name}
         if set(defaults.values()) == positions:
             needed = {use for use, _, _, omitted in f.instances if defaults.keys() & omitted}
@@ -790,7 +818,7 @@ def _name_tokens(src, row):
             yield token, name.group()
 
 
-def _selected_binders(src, fragment, row, labels, selected):
+def _selected_binders(src, fragment, row, labels, selected, body=()):
     """Record the binding scope and expose columns selected by a caller."""
     if fragment is not None and not fragment.instances:
         return
@@ -820,10 +848,7 @@ def _selected_binders(src, fragment, row, labels, selected):
         # A loop binds its body. A static assignment also binds the
         # following statements at its own indentation.
         indent = head.column if ":=" in labels else head.column + 1
-        end = bisect_left(src.tokens, row[-1].end, key=lambda t: t.start)
-        while end < len(src.tokens) and src.tokens[end].column >= indent:
-            end += 1
-        src.static_scopes[at] = head, src.tokens[end - 1], [n for _, n in binders]
+        src.static_scopes[at] = head, substitutions.scope_end(src, row, indent), [n for _, n in binders]
     if fragment is None:
         return
     inputs = {value for _, _, args, _ in fragment.instances for value in args.values()}
@@ -837,9 +862,9 @@ def _selected_binders(src, fragment, row, labels, selected):
             fragment.supplied_columns.update(args[name] for _, _, args, _ in fragment.instances if name in args)
             continue
         hole = "{" + name + "}"
-        # A helper can resolve a forwarded hole against its own columns.
-        last = src.static_scopes[at][1]
-        passed = any(t.line < call <= last.line for call in src.forwarded_holes.get(hole, ()))
+        # The private spelling would also hide a caller's hole read
+        # after this loop ends. Check the entire written fragment.
+        passed = any(call in body for call in src.forwarded_holes.get(hole, ()))
         if not passed and not any(hole in value or name in syntax_names(value) for value in inputs):
             continue
         # A nested helper can select the braced spelling independently.
@@ -1841,7 +1866,7 @@ def rewrite(files, sdk=()):
                     continue
                 owner[site] = active
                 active.written.update(labels)
-                _selected_binders(src, active, row, labels, selected_headers[line])
+                _selected_binders(src, active, row, labels, selected_headers[line], body)
                 if "static" in labels:
                     active.indices.update(k for left, k, right in zip(labels, labels[1:], labels[2:])
                                           if left in ("[", "@") and right == "]")
@@ -1861,6 +1886,7 @@ def rewrite(files, sdk=()):
             elif site in fragments and any(t.text in ("fragment", "family") for t in row[:2]):
                 active, margin = fragments[site], row[0].column
                 header = line
+                body = range(line + 1, substitutions.scope_end(src, row, margin + 1).line + 1)
                 level, parameters = margin, []
                 family = any(t.text == "family" for t in row[:2])
                 begin = next((i+1 for i, t in enumerate(row) if t.text == "="), len(row))

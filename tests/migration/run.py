@@ -77,6 +77,8 @@ OUTCOMES = {
     "record_range": 648,
     "deferred_range": 10,
     "deferred_column": 855,
+    "escaped_assignment": 764,
+    "forwarded_selection": 7751,
     "shadowed_range": 291,
     "nested_operands": 190,
     "select_helper": 85,

@@ -1,4 +1,5 @@
 """Preserve symbolic member selections and use-site table captures."""
+from bisect import bisect_left
 from collections import defaultdict
 from functools import cache
 from itertools import groupby
@@ -173,6 +174,14 @@ def _save_inputs(src, head, last, roles):
     src.replace(head.start, last.end, save)
 
 
+def scope_end(src, row, indent):
+    """The last token at or inside the binding's indentation."""
+    end = bisect_left(src.tokens, row[-1].end, key=lambda t: t.start)
+    while end < len(src.tokens) and src.tokens[end].column >= indent:
+        end += 1
+    return src.tokens[end - 1]
+
+
 def eager_names(files, owner, rows):
     """The draft could assemble get_B before a static binding selected A for B."""
     headers = {site: row for src in files.values() for site, row in src.static_scopes.items()}
@@ -182,13 +191,43 @@ def eager_names(files, owner, rows):
     if not parts:
         return
 
+    # Declaration selectors have already run before statement
+    # substitution. Keep only observed statement scopes.
+    observed = defaultdict(dict)
+    margin = {}
+    for site, f in owner.items():
+        src, row = rows[site]
+        if row[0].line in src.template_lines:
+            margin.setdefault(f, row[0].column)
+
+    def project(site, env, calls):
+        # An assignment at the outer indentation can bind later
+        # statements in the caller, even through several expansions.
+        name = expand_name(headers[site][2][0], env)[1]
+        for (file, line), _ in calls:
+            if rows[site][1][0].column != margin.get(owner.get(site)):
+                break
+            site = f"{file}:{line}"
+            src, row = rows[site]
+            if site not in headers:
+                head = row[0]
+                last = scope_end(src, row, head.column)
+                if last.line == line:
+                    continue
+                headers[site] = observed[src][site] = head, last, []
+            fields = headers[site][2]
+            if name not in fields:
+                fields.append(name)
+
     labels = {}
-    loops, deferred, reads = defaultdict(dict), defaultdict(list), []
+    deferred, reads = defaultdict(list), []
     for src in files.values():
         for (_, line, changes, _, env), calls in _expansions(src):
             site = f"{src.path}:{line}"
             if site in headers:
-                loops[src][site] = headers[site]
+                observed[src][site] = headers[site]
+                if calls and any(t.text == ":=" for t in rows[site][1]):
+                    project(site, env, calls)
                 if any(v.startswith("{") for v in env.values()):
                     deferred[site].append((env, calls))
             if not env:
@@ -199,7 +238,7 @@ def eager_names(files, owner, rows):
                     reads.append((site, t, role, env, calls, member, shape))
                 elif member and t.text.isidentifier() and "{" + t.text + "}" in env:
                     labels[src, t] = site
-    if not loops or not (reads or labels):
+    if not observed or not (reads or labels):
         return
     names = {t.text for src in files.values() for t in src.tokens}
     actuals = {f"{src.path}:{line}": dict(args) for src in files.values()
@@ -230,18 +269,29 @@ def eager_names(files, owner, rows):
             if col and (m := NAME.match(src.text, src.offset(line, col))):
                 term = m[0]
             env = dict(calls[i + 1][1]) if i + 1 < len(calls) else {}
-            role, value = expand_name(term or role, env)
+            # A literal default belongs to the helper even when an
+            # enclosing fragment has a parameter with that spelling.
+            role, value = expand_name(term or role, env if col or source else {})
             if role not in env:
                 if value.isidentifier():
                     yield (site, value), env, True
+                    # Save the spelling before a fragment that exports this
+                    # binding. Wrapping its body would hide the selection.
+                    for (file, line), _ in calls[i + 1:]:
+                        yield (f"{file}:{line}", value), {}, True
                 break
             yield (site, role), env, False
 
     @cache
     def enclosing(site):
         src, row = rows[site]
-        return sorted((at for at, (head, last, _) in loops[src].items()
-                       if head.line < row[0].line <= last.line), key=lambda at: headers[at][0].line)
+        return sorted((at for at, (head, last, _) in observed[src].items()
+                       if head.line < row[0].line <= last.line or at == site and at in actuals),
+                      key=lambda at: headers[at][0].line)
+
+    def column(at, field, env):
+        # An assignment from another fragment is already specialized.
+        return field if at in actuals else expand_name(field, env)[1]
 
     def depths(route):
         # Inner binders shadow outer ones of the same exact spelling.
@@ -249,7 +299,7 @@ def eager_names(files, owner, rows):
         scopes = ((at, env) for (site, _), env, _ in route for at in reversed(enclosing(site)))
         for depth, (at, env) in enumerate(scopes):
             for field in headers[at][2]:
-                levels.setdefault(expand_name(field, env)[1], depth)
+                levels.setdefault(column(at, field, env), depth)
         return levels
 
     saved, callers = defaultdict(dict), defaultdict(dict)
@@ -291,13 +341,14 @@ def eager_names(files, owner, rows):
             site, role = node
             src, _ = rows[site]
             bare = role if literal else env[role]
-            fields = (field for at in enclosing(site) for field in headers[at][2])
             if compound:
-                before = any(expand_name(field, env)[1].strip("{}") == bare for field in fields)
+                before = any(column(at, field, env).strip("{}") == bare
+                             for at in enclosing(site) for field in headers[at][2])
             else:
                 # A plain input had already lost its braces by the
                 # time a separate literal {B} selected a column.
                 wrapped = "{" + bare + "}"
+                fields = (field for at in enclosing(site) for field in headers[at][2])
                 before = (not literal and not role.startswith("{") and
                           wrapped not in env and bare not in env and wrapped in fields)
             if not before:
@@ -309,7 +360,10 @@ def eager_names(files, owner, rows):
                     provider.replace(part.start, part.end, part.text.strip("{}"))
                 break
             at = enclosing(site)[0]
-            key = owner[site].column_name(src, role) if literal and site in owner else role
+            key = role
+            if literal and site in owner:
+                parent = owner[site]
+                key = parent.caller_columns.get(role) or parent.column_name(src, role)
             node = (*node, shape)
             supplied[node] = saved[at][key] = name_for(at, role, "initial")
             uses[root] = connect(route[:j], shape, node)
