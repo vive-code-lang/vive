@@ -94,9 +94,45 @@ def Child (records : List Record) (parent : Record) (part : String) (value : Rec
 def Declared (records : List Record) (parent : Record) (key : String × String) :=
   ∃ value, Child records parent key.2 value ∧ ∃ field ∈ value.fields, field.name = key.1
 
-theorem selectedChild (products : RecordSource.ProductIndex records)
-    (ok : RecordSource.selectedProduct products parent part = .ok value) :
-    Child records parent part value := by
+open Vive.Frontend.RecordSource (selectedProduct selectedFields childFields ProductIndex)
+open Std (HashMap HashSet)
+
+private theorem collect_eq (x : String) (fs : List Field) (pending : HashSet String)
+    (found : HashMap String Field) :
+    (selectedFields.collect pending found fs)[x]? =
+      if pending.contains x then (fs.find? (·.name == x)).or found[x]? else found[x]? := by
+  induction fs generalizing pending found with
+  | nil => simp [selectedFields.collect]
+  | cons f fs ih =>
+    rw [selectedFields.collect]
+    split
+    · exact (if_neg (HashSet.not_mem_of_isEmpty (by assumption))).symm
+    split
+    · rename_i has
+      rw [ih,HashSet.contains_erase,HashMap.getElem?_insert,List.find?_cons]
+      by_cases same : f.name = x
+      · subst x; simp [has]
+      · simp [beq_eq_false_iff_ne.mpr same]
+    · rename_i no
+      rw [ih, List.find?_cons]
+      by_cases same : f.name = x
+      · subst x; simp [no]
+      · simp [beq_eq_false_iff_ne.mpr same]
+
+theorem selected_fields (names : List String) (fs : List Field) (x : String) :
+    (selectedFields names fs)[x]? = if x ∈ names then fs.find? (·.name == x) else none := by
+  simp [selectedFields,collect_eq,HashSet.contains_ofList]
+
+private theorem selected_hit (hit : (selectedFields names fs)[x]? = some f) :
+    f ∈ fs ∧ f.name = x := by
+  rw [selected_fields] at hit
+  split at hit
+  · exact ⟨List.mem_of_find?_eq_some hit,by simpa using List.find?_some hit⟩
+  · cases hit
+
+private theorem childRead (products : RecordSource.ProductIndex records)
+    (ok : selectedProduct products (selectedFields names parent.fields) part = .ok value) :
+    Child records parent part value ∧ (products.get? value.name).elim [] (·.val.fields) = value.fields := by
   unfold RecordSource.selectedProduct at ok
   split at ok
   · rename_i field hit
@@ -107,16 +143,41 @@ theorem selectedChild (products : RecordSource.ProductIndex records)
         split at ok
         · rename_i empty
           cases Except.ok.inj ok
-          exact ⟨field,List.mem_of_find?_eq_some hit,by simpa using List.find?_some hit,
-            ty,args,typed,result.property.1,result.property.2,List.isEmpty_iff.mp empty⟩
+          obtain ⟨stored,name⟩ := selected_hit hit
+          refine ⟨⟨field,stored,name,ty,args,typed,result.property.1,result.property.2,List.isEmpty_iff.mp empty⟩,?_⟩
+          rw [result.property.2,has]
+          rfl
         · cases ok
       · cases ok
     · cases ok
   · cases ok
 
+theorem selectedChild (products : RecordSource.ProductIndex records)
+    (ok : selectedProduct products (selectedFields names parent.fields) part = .ok value) :
+    Child records parent part value := (childRead products ok).1
+
 /-- Each wildcard contributes the stored field names of its direct child, in order. -/
 def StoredNames (records : List Record) (parent : Record) (key : String × String) (names : List String) :=
   ∃ value, Child records parent key.2 value ∧ names = value.fields.map Field.name
+
+private theorem requestedField (products : ProductIndex records)
+    {value : Record} (fields : (products.get? value.name).elim [] (·.val.fields) = value.fields)
+    (hit : (childFields products selected)[value.name]?.any (·.contains key)) :
+    ∃ f ∈ value.fields, f.name = key := by
+  unfold childFields at hit
+  rw [Vive.Analysis.Associations.lookup_indexBy] at hit
+  generalize (Vive.Analysis.groupRows (_ : List (String × String)) id).toList = groups at hit
+  cases row : groups.find? (·.1 == value.name) with
+  | none => simp [row] at hit
+  | some pair =>
+    obtain ⟨ty,names⟩ := pair
+    have eq : ty = value.name := by simpa using List.find?_some row
+    subst ty
+    simp only [row,Option.map_some,Option.any_some,HashMap.contains_eq_isSome_getElem?] at hit
+    obtain ⟨f,found⟩ := Option.isSome_iff_exists.mp hit
+    dsimp only at found
+    rw [fields] at found
+    exact ⟨f,selected_hit found⟩
 
 theorem checkedMembers (products : RecordSource.ProductIndex records)
     (ok : RecordSource.checkSelectors raw parent products = .ok ()) :
@@ -125,26 +186,29 @@ theorem checkedMembers (products : RecordSource.ProductIndex records)
       (parent.fields.map Field.name ++ named.map Prod.fst ++ children).Nodup ∧
       ∀ key ∈ named, Declared records parent key := by
   unfold RecordSource.checkSelectors at ok
+  dsimp only at ok
   generalize (recordMembers raw.fields).selectors.partition (·.1 == "*") = parts at ok ⊢
   obtain ⟨all,named⟩ := parts
   dsimp only at ok
   rw [bind_iff] at ok
-  obtain ⟨children,walk,ok⟩ := ok
+  obtain ⟨wildcard,walk,ok⟩ := ok
   rw [bind_iff] at ok
   obtain ⟨_,names,ok⟩ := ok
   rw [bind_iff] at ok
   obtain ⟨_,known,_⟩ := ok
-  refine ⟨children,?_,Vive.Identifier.distinct_iff.mp names,?_⟩
+  refine ⟨_,?_,Vive.Identifier.distinct_iff.mp names,?_⟩
   · clear names
-    induction all generalizing children with
+    induction all generalizing wildcard with
     | nil => cases walk; exact ⟨[],.nil,rfl⟩
     | cons x xs ih =>
       obtain ⟨_,part⟩ := x
-      simp only [List.flatMapM_cons,bind_iff,pure,Except.pure,Except.ok.injEq] at walk
-      obtain ⟨_,⟨value,read,rfl⟩,_,rest,rfl⟩ := walk
-      obtain ⟨_,tail,rfl⟩ := ih _ rest
-      exact ⟨_,.cons ⟨value,selectedChild products read,rfl⟩ tail,rfl⟩
+      simp only [List.mapM_cons,bind_iff,pure,Except.pure,Except.ok.injEq] at walk
+      obtain ⟨value,read,_,rest,rfl⟩ := walk
+      obtain ⟨_,tail,eq⟩ := ih _ rest
+      exact ⟨_,.cons ⟨value,selectedChild products read,rfl⟩ tail,by simp [eq]⟩
   · clear names
+    rw [List.forIn_map] at known
+    generalize (named.map _) = selected at known
     induction named with
     | nil => simp
     | cons x xs ih =>
@@ -155,8 +219,9 @@ theorem checkedMembers (products : RecordSource.ProductIndex records)
       split at step
       · rename_i includes
         cases Except.ok.inj step
-        obtain ⟨f,mem,n⟩ := List.any_eq_true.mp includes
-        exact List.forall_mem_cons.mpr ⟨⟨value,selectedChild products read,f,mem,beq_iff_eq.mp n⟩,ih more⟩
+        obtain ⟨child,fields⟩ := childRead products read
+        obtain ⟨f,mem,n⟩ := requestedField products fields includes
+        exact List.forall_mem_cons.mpr ⟨⟨value,child,f,mem,n⟩,ih more⟩
       · cases step
 
 inductive Layout (scope : TypeScope) (raw : RecordSource) (m : RecordMembers)

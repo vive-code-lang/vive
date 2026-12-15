@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.RecordSyntax
+import Vive.Analysis.Associations
+import Vive.Analysis.Tables
 import Vive.Core.Syntax.Alternatives
 import Vive.Core.StorageProvider
 import Vive.Frontend.Header
@@ -196,23 +198,51 @@ abbrev ProductIndex (records : List Record) :=
 def indexProducts (records : List Record) : ProductIndex records :=
   records.attach.foldl (fun index r => index.insert r.val.name ⟨r.val,r.property,rfl⟩) {}
 
-def selectedProduct (products : ProductIndex records) (parent : Record) (child : String) : Result Record := do
-  let some field := parent.fields.find? (·.name == child) | throw s!"unknown field '{child}'"
+def selectedProduct (products : ProductIndex records) (parent : Std.HashMap String Field)
+    (child : String) : Result Record := do
+  let some field := parent[child]? | throw s!"unknown field '{child}'"
   let .named ty _ := field.ty | throw s!"'{child}' must be a product to select a field"
   let some value := products.get? ty | throw s!"unknown record '{ty}'"
   unless value.val.cases.isEmpty do throw s!"'{child}' must be a product to select a field"
   return value.val
 
+/-- Collect the first stored field with each requested name. Parents and
+    children can both have wide layouts with a small visible selection. -/
+@[noinline] def selectedFields (names : List String) (fields : List Field) :=
+  collect (.ofList names) {} fields
+where
+  collect (pending : Std.HashSet String) (found : Std.HashMap String Field) :
+      List Field → Std.HashMap String Field
+    | [] => found
+    | field :: rest =>
+      if pending.isEmpty then found
+      else if pending.contains field.name then
+        collect (pending.erase field.name) (found.insert field.name field) rest
+      else collect pending found rest
+
+/-- Several children may share a product. Scan it once and report any
+    missing name or invalid child in the original selection order. -/
+def childFields (products : ProductIndex records) (selected : List (String × Result Record)) :=
+  let valid := selected.filterMap fun (key,child) => child.toOption.map fun row => (row.name,key)
+  let groups := Analysis.groupRows valid id
+  Analysis.Associations.indexBy Prod.fst (fun (ty,keys) =>
+    let fs := (products.get? ty).elim [] (·.val.fields)
+    selectedFields keys fs) groups.toList
+
 /-- Check declarations together so a selection can refer to a later product
     or a product named through a type alias. No selection reaches Core. -/
 def checkSelectors (r : RecordSource) (parent : Record) (products : ProductIndex records) : Result Unit := do
-  let (all,named) := (Vive.Source.recordMembers r.fields).selectors.partition (·.1 == "*")
-  let children ← all.flatMapM fun (_,child) => do
-    return (← selectedProduct products parent child).fields.map (·.name)
+  let keys := (Vive.Source.recordMembers r.fields).selectors
+  let (all,named) := keys.partition (·.1 == "*")
+  let fields := selectedFields (keys.map Prod.snd) parent.fields
+  let wildcard ← all.mapM fun (_,child) => selectedProduct products fields child
+  let children := wildcard.flatMap fun row => row.fields.map (·.name)
   Identifier.distinct "record field" (parent.fields.map (·.name) ++ named.map (·.1) ++ children)
-  for (name,child) in named do
-    let value ← selectedProduct products parent child
-    unless value.fields.any (·.name == name) do throw s!"'{value.name}' has no field '{name}'"
+  let selected := named.map fun (name,child) => (name,selectedProduct products fields child)
+  let members := childFields products selected
+  for (name,row) in selected do
+    let value ← row
+    unless members[value.name]?.any (·.contains name) do throw s!"'{value.name}' has no field '{name}'"
 
 end RecordSource
 end Vive.Frontend

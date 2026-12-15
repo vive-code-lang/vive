@@ -650,6 +650,7 @@ pub fn caller(n) -> value bound result
             ("record Bad a(first):Span b(first):Span", "duplicate record field"),
             ("record Bad span(*):Span limit:word", "duplicate record field"),
             ("record Bad a(*):Span b(limit):Span", "duplicate record field"),
+            ("record Other num:word\nrecord Bad a(first):Span b(limit):Other", "no field 'limit'"),
             ("record Bad span(missing):Span", "no field 'missing'"),
             ("record Target payload:word\nfn ranges(row:&Window) -> x:Target => Target(..row)",
              "has no field 'payload'"),
@@ -774,6 +775,16 @@ pub fn caller(x) -> mixed qualified explicit
         ]:
             file.write_text(text)
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], diagnostic)
+
+    def test_wildcards_can_skip_empty_children(self):
+        fields = " ".join(f"x{i}(*):Empty" for i in range(262144))
+        self.source.write_text(f"""pub record Empty derive copy forget
+pub record Footer suffix:word derive copy forget
+pub record Row {fields} footer(*):Footer derive copy forget
+pub fn caller(src:&Row):word
+  return src.suffix
+""")
+        subprocess.run([VIVE, "check", self.source], check=True, capture_output=True)
 
     def test_imported_pair_selectors(self):
         (self.work / "selectors.vive").write_text("""pub mobile record Pair a:word b:word
