@@ -588,7 +588,7 @@ def issueArguments (site : Surface.Site) (slots : List (Source.Formal × String)
     let dst ← temporary ty
     effect site op [dst,src,lo,n] .propagate
     return dst
-  calls.lend slots window? mode typeOf issue single
+  calls.lend slots window? mode (← get).scope.names.place typeOf issue single
 
 def NamedInput.window? (x : NamedInput) (term : Expr) : Option Surface.Frame.Sibling.Window := do
   let g ← x.grant?

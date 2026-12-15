@@ -334,19 +334,19 @@ def Operation.frameInputs? (op : Operation) (site : Site) (edge : Continuation)
   unless fs.length == xs.length do return none
   let slots := fs.zip xs
   let separate := worker || !(edge matches .propagate) || !c.signature.retainsOnRefusal
+  let env ← get
   unless separate || Windows.mayEdit xs do
     let selected ← slots.anyM fun (field,x) => do
       if x matches .resident .. then return true
       let .window root .. := x | return false
       if let .slot f := field then
-        if localWindow calls f || Surface.Frame.Sibling.maySplit xs id x then return true
+        if localWindow calls f || Surface.Frame.Sibling.maySplit xs id env.scope.names.place x then return true
       unless Surface.Frame.requiredPlace field do return false
       return ((← nameType root).bind calls.storageType?).any (fun t => t.referent matches .array ..)
     unless selected do return none
   let mut inputs := #[]
   let mut outputs := #[]
   let mut places := []
-  let env ← get
   for (field,x) in slots do
     let role := Surface.Frame.frameKey field
     if let .place key := x then places := (role,key) :: places

@@ -955,6 +955,38 @@ pub fn caller(edit data:mutbytes, n:word):word !{spawn}
         assert observe(fn, data, 5, 1)[0] == 1 and bytes(data) == bytes([9, 8, 1, 2, 5])
         self.check_framed("dispatchEntry", "workerSeparation")
 
+    def test_opened_member_keeps_the_other_parents_cuts(self):
+        fn = self.export("""pub record Row repr C cells:u16[2] derive copy forget
+fn write(edit mid:mutbytes, tail:bytes, fields:view<u16>):word
+  mid[0] = 9
+  return tail.len +% word(fields[0])
+pub fn caller(edit data:mutbytes, rows:view<Row>, i a b:word):word
+  on fail return 99
+  return write(edit data[a..b], data[b..], rows[i].cells[..])?
+""", [BYTE, c.c_size_t, c.c_void_p, c.c_size_t, WORD, WORD, WORD])
+        data = (c.c_uint8 * 3)()
+        row = (c.c_uint16 * 2)(7, 12)
+        assert observe(fn, data, 3, row, 1, 1, 1, 2)[0] == 99 and not any(data)
+        assert observe(fn, data, 3, row, 1, 0, 1, 2)[0] == 8 and data[1] == 9
+        self.check_framed("sourceOwnership", "byteAuthority")
+
+    def test_invoke_splits_two_names_for_one_place(self):
+        source = """fn use(edit mid:mutbytes, rest:bytes):word
+  mid[0] = 9
+  return rest.len
+pub fn caller(edit data:mutbytes, a b:word):word
+  place row = data
+  place boundary = b
+  invoke use(edit data[a..b], row[boundary..], n)?
+  return n
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 3)()
+        assert observe(fn, data, 3, 1, 2)[0] == 1 and list(data) == [0, 9, 0]
+        self.check_framed()
+        self.source.write_text(source.replace("row[boundary..]", "row[a..]"))
+        self.assert_rejected([VIVE, "check", self.source], "disjoint")
+
     def test_readers_can_share_the_end_of_a_prefix(self):
         fn = self.export("""fn count(edit tail:mutbytes, part full:bytes):word
   if tail.len > 0

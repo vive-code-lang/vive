@@ -7533,6 +7533,11 @@ within the prefix ending at the first writer. The tuple
 `head mid tail := data[..=a], data[a..b], edit data[b..]`
 requires `a < b ≤ data.len`. The readers both include element `a`.
 Each range must fit its prefix before the callee or any worker starts.
+In `write(edit data[a..b], data[b..], rows[i].cells[..])?`, the
+whole field loan and the two cuts of `data` use independent parents.
+A `place` alias can name the parent or a cut in a call or `invoke`.
+If another operand edits the cut, the caller keeps the earlier window’s
+length and checks it against the later cut.
 
 A typed view returned from a projected byte input retains the caller's
 byte view. Its offset is relative to the projected region, and its

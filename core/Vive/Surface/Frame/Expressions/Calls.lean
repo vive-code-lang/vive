@@ -281,7 +281,7 @@ def lendArguments (t : Token) (slots : List (Source.Formal × String))
     let dst ← freshSlot ty
     emit t.toSite [op,dst,src,lo,n,"?"]
     return dst
-  calls.lend slots window? mode placeType issue single
+  calls.lend slots window? mode (← get).path placeType issue single
 
 /-- Check before transferring inputs when refusal has its own continuation.
     Otherwise the adapter performs the checks. A wrapped end is below its start. -/
@@ -535,7 +535,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   -- editor and can coincide with unrelated names in the caller.
   let separate := separate || !residents.rows.isEmpty
   if (separate && !windows.isEmpty) || (captures?.isNone && windows.size ≥ 2 &&
-        (windows.size > 2 || !args.any Sibling.startsAtZero) && args.any Sibling.namedCut) then
+        (windows.size > 2 || !windows.values.any (·.start == "0")) && args.any Sibling.namedCut) then
     let fields := if residents.rows.isEmpty then callee.inputs else
       callee.inputs.filter fun f => !residents.rows.any (fun r => (r.paths.lookup f.name).isSome)
     let slots := fields.map fun f => (f,names.get! f.name)
@@ -861,16 +861,17 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
     return ← Observe.group (eval.opaqueFrame target args)
   let c := layout.callee
   let fields := c.frame.entry
-  let full := c.withDeclaredGrants (declared.getD layout).callee (← get).calls
+  let st ← get
+  let full := c.withDeclaredGrants (declared.getD layout).callee st.calls
   let separate := cuts?.isNone && ((← peek).text != "?" || !full.retainsOnRefusal)
-  let child := (← get).inputViews.child
+  let child := st.inputViews.child
   let mut capture := false
   for a in args, field in fields do
     if let .slot f := field then
       capture := capture || match a.value with
         | .place _ => cuts?.isSome && f.byValue
         | .window .. => cuts?.isSome || separate || a.value.edits != 0 || f.type.any child ||
-            Sibling.maySplit args (·.value) a.value
+            Sibling.maySplit args (·.value) st.path a.value
         | .resident .. => true
     if let some mark := a.mode? then
       let .slot f := field | problem mark "write a mode on an individual place"

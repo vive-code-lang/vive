@@ -44,20 +44,19 @@ def Sibling.namedCut : Expr → Bool
   | .window _ _ (.name ..) _ | .unary _ (.window _ _ (.name ..) _) => true
   | _ => false
 
-@[inline] def Sibling.startsAtZero : Expr → Bool
-  | .window _ _ (.literal _ 0) _ | .unary _ (.window _ _ (.literal _ 0) _) => true
-  | _ => false
-
-/-- Literal cuts and unrelated places fit the ordinary frame call. -/
-@[specialize] def Sibling.maySplit (args : List α) (get : α → CallOperand) : CallOperand → Bool
-  | .window root (.name ..) _ =>
-      let n := args.countP fun a => match get a with
-        | .window src .. => src == root
-        | _ => false
-      n ≥ 3 || (n == 2 && !args.any fun a => match get a with
-        | .window src (.literal _ 0) _ => src == root
-        | _ => false)
-  | _ => false
+/-- Count peer windows on the resolved place, including aliases. -/
+@[specialize] def Sibling.maySplit (args : List α) (get : α → CallOperand)
+    (place : String → String) (x : CallOperand) : Bool := Id.run do
+  let .window root (.name ..) _ := x | return false
+  let mut n := 0
+  let mut zero := false
+  for a in args do
+    let .window src first _ := get a | continue
+    if src != root && place src != place root then continue
+    if n == 2 then return true
+    n := n+1
+    zero := zero || (first matches .literal _ 0)
+  return n == 2 && !zero
 
 private def plain : Expr → Expr
   | .unary {text := "edit", ..} e => e
@@ -208,8 +207,8 @@ private def Sibling.exactPrefix (ws : Array Window) (first second : List Nat) :=
 
 /-- Readers at the same cut may share a prefix. A cut
     retains the roles and original lengths of all of its readers. -/
-private def Sibling.cuts? (ws : Array Window) (loans : List Core.Ty) (dispatch : Bool) :
-    Option (List (List Nat)) := do
+private def Sibling.cuts? (ws : Array Window) (loans : List Core.Ty)
+    (place : String → String) (dispatch : Bool) : Option (List (List Nat)) := do
   guard (ws.size > 2 || !ws.any (·.start == "0"))
   guard (if dispatch then ws.any (fun w => w.start.toNat?.isNone || w.count.toNat?.isNone)
     else ws.any (namedCut ·.term))
@@ -232,11 +231,18 @@ private def Sibling.cuts? (ws : Array Window) (loans : List Core.Ty) (dispatch :
   guard (!initial || groups.size > 2)
   let reader (g : List Nat) := !loans[g.head!]!.isExclusiveView
   let linked : Option (List (List Nat)) := do
-    let ranges ← ws.mapM (fun w => bounds? w.term)
+    let key? : Expr → Option (Nat ⊕ String)
+      | .literal _ n => some (.inl n)
+      | .name n => some (.inr (place n.text))
+      | _ => none
+    let ranges ← ws.mapM fun w => do
+      let (a,n) ← bounds? w.term
+      return (key? a,n,(after? a n).bind key?)
     let start (i : Nat) := ranges[i]!.1
-    let stop (i : Nat) := ranges[i]!.2
-    let endAt (i : Nat) := after? (start i) (stop i)
-    let reaches (i : Nat) (cut : Expr) := (endAt i).any (same cut)
+    let stop (i : Nat) := ranges[i]!.2.1
+    let endAt (i : Nat) := ranges[i]!.2.2
+    let same (x y : Option (Nat ⊕ String)) := x.isSome && x == y
+    let reaches (i : Nat) := same (endAt i)
     let empty (i : Nat) := !(stop i).inclusiveEnd && reaches i (start i)
     let (vacant,active) := cuts.partition (·.all empty)
     -- At a shared start, empty roles come before any reader that
@@ -252,7 +258,7 @@ private def Sibling.cuts? (ws : Array Window) (loans : List Core.Ty) (dispatch :
     let (tied,rest) := order.partition (fun p => reaches p.2 (start p.2))
     let mut pending := tied ++ rest
     let origin (i : Nat) := !rest.any (fun p => reaches p.2 (start i))
-    let (_,first) ← rows.find? (fun p => start p.2 matches .literal _ 0) <|> rows.find? (origin ·.2)
+    let (_,first) ← rows.find? (fun p => start p.2 == some (.inl 0)) <|> rows.find? (origin ·.2)
     let mut cursor := start first
     let mut chain := []
     for _ in cuts do
@@ -261,7 +267,7 @@ private def Sibling.cuts? (ws : Array Window) (loans : List Core.Ty) (dispatch :
       pending := pending.erase (g,i)
       chain := g :: chain
       if pending.isEmpty then return chain.reverse
-      cursor ← endAt i
+      cursor := endAt i
       if chain.tail.isEmpty && reader g then
         -- Leading readers can also arrive at this cut from another start.
         let (peers,rest) := pending.partition fun (h,j) =>
@@ -283,10 +289,6 @@ private def Sibling.cuts? (ws : Array Window) (loans : List Core.Ty) (dispatch :
   return order
 where
   suffix (e : Expr) := e.windowEnd?.getD e matches .name {text := "..", ..}
-  same : Expr → Expr → Bool
-    | .literal _ x, .literal _ y => x == y
-    | .name x, .name y => x.text == y.text
-    | _, _ => false
   after? (a n : Expr) := n.windowEnd? <|> match a,n with
     | .literal _ 0, b => some b
     | .literal _ i, .literal t k => some (.literal t (i+k))
@@ -296,12 +298,12 @@ where
 /-- Split off the last group, then lend within the remaining prefix.
     All operands keep the values captured before the first grant. -/
 private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
-    (group : Array Sibling) (src : String) (ty : Option Core.Ty) (mode : WindowEntry)
+    (group : Array Sibling) (src : String) (ty : Option Core.Ty) (place : String → String) (mode : WindowEntry)
     (issue : List String → List String → m (List String)) : m (Option (List String)) := do
   let loans := loans group ty
   let split? : Option (Array Window × List (List Nat)) := do
     let ws ← group.mapM (·.window?)
-    return (ws, ← cuts? ws loans (mode == .scope))
+    return (ws, ← cuts? ws loans place (mode == .scope))
   let some (ws,first :: more) := split? | do
     if mode == .call then return none
     let args := group.toList.map fun v => v.window?.elim src (·.actual src)
@@ -332,7 +334,7 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
     calls that can check their own windows only need multi-stage grants. -/
 @[specialize] def Callables.lend {m : Type → Type} [Monad m] (calls : Callables)
     (slots : List (Source.Formal × String)) (window? : Nat → Source.Formal → Option Sibling.Window)
-    (mode : WindowEntry) (typeOf : String → m (Option String))
+    (mode : WindowEntry) (place : String → String) (typeOf : String → m (Option String))
     (issue : List String → List String → m (List String))
     (single : Source.Formal → String → String → String → m String) : m (Array String) := do
   let mut places := (slots.map Prod.snd).toArray
@@ -351,7 +353,7 @@ private def Sibling.grant {m : Type → Type} [Monad m] (calls : Callables)
           return Sibling.mk j ty (window? j arg)
       if group.size ≥ 2 && group.any (·.ty.isExclusiveView) then
         let ty := (← typeOf src).bind calls.storageType?
-        if let some children ← Sibling.grant calls group src ty mode issue then
+        if let some children ← Sibling.grant calls group src ty place mode issue then
           for v in group, dst in children do places := places.set! v.position dst
     if mode != .call && places[i]! == src then
       places := places.set! i (← single f src w.start w.count)
