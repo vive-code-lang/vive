@@ -86,6 +86,7 @@ and build artifacts.
 | `candidate_revision` | Full commit ID shown by the candidate wheel run. |
 | `draft_sources` | Enable this to time draft 491 workloads with a compatible baseline wheel. Only the baseline source checkout changes. |
 | `study` | Choose `builds` for package builds, `native` for [program runtime](../../../README.md#compare-different-source-revisions), or `both`. |
+| `target` | Choose `both` for the paired study, or `linux` or `macos` to collect a missing target without repeating the other host. |
 
 The artifact for each platform records the two wheel commits and the
 source commits in `BASELINE.json` and `CANDIDATE.json`. Check these

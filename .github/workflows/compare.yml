@@ -18,6 +18,11 @@ on:
         description: Use draft 491 sources with the baseline wheel
         type: boolean
         default: false
+      target:
+        description: Native targets to measure
+        type: choice
+        options: [both, linux, macos]
+        default: both
       study:
         description: Measurements to run
         type: choice
@@ -32,15 +37,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {runner: ubuntu-24.04, platform: linux_x86_64, lean: linux}
-          - {runner: macos-15, platform: macosx_15_0_arm64, lean: darwin_aarch64}
-    runs-on: ${{ matrix.runner }}
+        target: ${{ fromJSON(inputs.target == 'linux' && '["linux"]' || inputs.target == 'macos' && '["macos"]' || '["linux","macos"]') }}
+    runs-on: ${{ matrix.target == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
     defaults:
       run:
         shell: bash
     env:
-      PLATFORM: ${{ matrix.platform }}
+      PLATFORM: ${{ matrix.target == 'macos' && 'macosx_15_0_arm64' || 'linux_x86_64' }}
       CC: clang
       CXX: clang++
     steps:
@@ -112,7 +115,7 @@ jobs:
         run: |
           rustc --version | tee -a "$RESULTS/tools.txt"
           version=$(git show "$DRAFT:core/lean-toolchain" | cut -d: -f2)
-          name="lean-${version#v}-${{ matrix.lean }}"
+          name="lean-${version#v}-${{ matrix.target == 'macos' && 'darwin_aarch64' || 'linux' }}"
           curl -fsSL --retry 3 "https://github.com/leanprover/lean4/releases/download/$version/$name.tar.zst" | zstd -dc | tar xf - -C "$RUNNER_TEMP"
           # Keep the host headers and linker for every arm, including Rust providers.
           # The standalone Lean distribution also ships a private clang and lld.
@@ -122,6 +125,12 @@ jobs:
           for tool in lean lake; do
             ln -s "$RUNNER_TEMP/$name/bin/$tool" "$RUNNER_TEMP/lean-tools/$tool"
           done
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            # The draft observer applies zero-fuzz hunks with asymmetric context.
+            brew install gpatch
+            ln -s "$(brew --prefix gpatch)/bin/gpatch" "$RUNNER_TEMP/lean-tools/patch"
+            echo 'MACOSX_DEPLOYMENT_TARGET=14.0' >> "$GITHUB_ENV"
+          fi
           echo "$RUNNER_TEMP/lean-tools" >> "$GITHUB_PATH"
           echo "VIVE_BENCH_LAKE=$RUNNER_TEMP/$name/bin/lake" >> "$GITHUB_ENV"
           for tree in "$BASELINE_TREE" "$CANDIDATE_TREE"; do
@@ -135,6 +144,7 @@ jobs:
       - name: Compare native program runtime
         if: inputs.study != 'builds'
         run: |
+          patch --version | tee -a "$RESULTS/tools.txt"
           "$CC" --version | tee -a "$RESULTS/tools.txt"
           "$CXX" --version | tee -a "$RESULTS/tools.txt"
           printf '#include <stdbool.h>\n#include <stdalign.h>\n#include <stddef.h>\n' | "$CC" -std=c11 -x c -fsyntax-only -
@@ -146,6 +156,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: comparison-${{ matrix.platform }}
+          name: comparison-${{ env.PLATFORM }}
           path: ${{ runner.temp }}/results/
           if-no-files-found: error
