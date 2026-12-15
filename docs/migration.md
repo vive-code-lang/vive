@@ -1079,14 +1079,23 @@ this conversion, it shares the entry.
 ## Keep a draft C interface
 
 A draft value function could pass a record or variant through several
-64-bit words. The patch keeps the typed function for Vive callers and
-routes its C symbol to a generated word entry. For example,
+64-bit words. When the package manifest names a C export, migration
+keeps the typed function for Vive callers and routes the C symbol to
+a generated word entry. For example,
 `stdlib_search.run` still returns a `Report` to Vive. A C call of
 `vive_search` still takes pointers for the tag and two payload words.
 An insertion index uses tag 2 and leaves the last word zero.
 If a dependency owns the function, migration imports the word entry
 from that package. If `[[exports]].procedures` selected the function,
 an alias in the same group keeps its C symbol and placement.
+
+A standalone file has no such export declaration. Running
+`./vive export` on the migrated function can change its C signature.
+For example, a typed `Result` can return through one snapshot pointer.
+To keep separate tag and payload pointers, migrate the package or
+return the two words from a wrapper and export it under the old symbol.
+The [scoped worker example](../surface/tests/concurrency/scopes/source.vive)
+shows the two-word result.
 
 A record uses field order. A stored variant uses the tag's position in
 the declaration, starting at zero, followed by its active payload and
