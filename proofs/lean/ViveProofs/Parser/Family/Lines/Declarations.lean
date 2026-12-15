@@ -17,6 +17,25 @@ private theorem copied {lines : Array String} (src : Written lines.toList) (i : 
 
 def Clean (s : Vive.Surface.Frame.FamilyPass.State) := OutputRows s.output.toList ∧ Projection.Books s.books.codes
 
+private theorem iterated (h : Pass.Iteration path lines mask s b (some index)) (input : Written lines.toList)
+    (defs : Providers fs) (ok : Clean s) (made : Composed.Plan index.codes path fs mask b rows) :
+    OutputRows rows ∧ Projection.Books index.codes := by
+  have empty : Environment {} := by intro k v eq; simp at eq
+  unfold Pass.Iteration at h
+  split at h
+  · obtain ⟨_,read,_,part,eq⟩ := h; cases eq
+    have books := Projection.advance ok.1 ok.2 read
+    refine ⟨composed made defs books ⟨body input part,empty,indexedRows ?_⟩,books⟩
+    simp [Vive.Surface.Frame.FamilyOutput.once,Written]
+  obtain ⟨_,_,capture,_,_,_,h⟩ := h
+  split at h
+  · obtain ⟨_,read,_,sel,_,part,eq⟩ := h; cases eq
+    have books := Projection.advance ok.1 ok.2 read
+    have values := Projection.selected sel capture.2.1 books empty
+    exact ⟨composed made defs books ⟨body input part,empty,indexedRows values⟩,books⟩
+  have books := Projection.advance ok.1 ok.2 h.2.2
+  exact ⟨instances h.1 input defs books made,books⟩
+
 theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Written lines.toList) (defs : Providers fs) (ok : Clean state) :
     OutputRows ev.rows := by
   cases h with
@@ -32,24 +51,14 @@ theorem step (h : Pass.Step path lines masked fs state ev final_) (input : Writt
     exact plain s pick
   | repeated _ call _ index emit _ => exact repeated call defs (Projection.advance ok.1 ok.2 index) emit
   | instance_ _ call _ emit _ => exact named call defs emit
-  | @iteration _ f _ _ _ index family part built =>
-    have books := Projection.advance ok.1 ok.2 index
-    have empty : Environment {} := by intro k v eq; simp at eq
-    have values : ∀ v ∈ f.rows.toList, Written v.toList := by
-      unfold Pass.Iteration at family
-      split at family
-      · simp [family,Vive.Surface.Frame.FamilyOutput.once,Written]
-      · exact Projection.selected family books empty
+  | selection _ src emit _ => exact selection src.flat input emit
+  | instances _ src made =>
     dsimp only
     rw [Pass.enclose_rows]
-    have content := composed built defs books ⟨body input part,empty,indexedRows values⟩
+    have content := (iterated src input defs ok made).1
     split
     · exact ((copied input _).append content).append (dedent _)
     · exact content
-  | selection _ src _ emit _ => exact selection src input emit
-  | instances _ src _ index made =>
-    dsimp only
-    exact instances src input defs (Projection.advance ok.1 ok.2 index) made
 
 private theorem forward (h : Pass.Step path lines mask fs s e t) (input : Written lines.toList)
     (defs : Providers fs) (old : Clean s) : Clean t := by
@@ -57,7 +66,8 @@ private theorem forward (h : Pass.Step path lines mask fs s e t) (input : Writte
   · rw [h.written]; exact old.1.append (step h input defs old)
   cases h with
   | project _ made => exact (Projection.file (Parser.Family.Projection.expanded made) input old.1 old.2).2
-  | assembly _ _ index _ | iteration _ index _ _ _ | instances _ _ _ index _ | repeated _ _ _ index _ _ => exact Projection.advance old.1 old.2 index
+  | instances _ src made => exact (iterated src input defs old made).2
+  | assembly _ _ index _ | repeated _ _ _ index _ _ => exact Projection.advance old.1 old.2 index
   | _ => exact old.2
 
 private theorem walk (h : Pass.Walk path lines mask fs s events t) (input : Written lines.toList)

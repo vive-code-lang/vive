@@ -26,7 +26,7 @@ private theorem values (read : Composed.Action w b env i prev (some (first,d)))
   · cases group
     simp [DirectiveValues,Vive.Surface.Frame.FamilyOutput.once,Written]
   cases choice with
-  | loop _ _ use_ => exact Projection.selected use_ books scope
+  | loop _ capture use_ => exact Projection.selected use_ capture.2.1 books scope
   | staged _ use_ => exact directiveValues use_ scope (by intro xs eq; cases eq; exact books)
 
 theorem indexedRows {xs : List (Array String)} (valid : ∀ x ∈ xs, Written x.toList) :

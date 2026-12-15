@@ -209,10 +209,9 @@ theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f sources) (
   · exact literal lit head.fields clean
   · cases same; exact byName sel (supplied supply available)
 
-theorem selected (h : Selected codes path r env f) (books : Books codes) (bounds : Environment env) :
+theorem selected (h : Selected codes path ts env f) (scan : Scanned path line n ts) (books : Books codes) (bounds : Environment env) :
     ∀ vs ∈ f.rows.toList, Written vs.toList := by
-  obtain ⟨ts,scan,sel⟩ := h
-  apply loopValues sel (scanned_iff.mp scan) _ bounds
+  apply loopValues h scan _ bounds
   intro cs eq
   cases eq
   exact books

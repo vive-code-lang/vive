@@ -45,9 +45,9 @@ private theorem binds (books : Books codes) : Binds Environment codes path := by
     unfold Parser.Family.Projection.lexicalScope
     split <;> exact books
   cases step with
-  | loop _ _ use_ =>
+  | loop _ capture use_ =>
     intro vs hit
-    exact selectedColumns _ (selected use_ lexical ok vs hit) ok
+    exact selectedColumns _ (selected use_ capture.2.1 lexical ok vs hit) ok
   | staged _ use_ =>
     have valid := directiveValues use_ ok (by intro xs eq; cases eq; exact lexical)
     cases d with
