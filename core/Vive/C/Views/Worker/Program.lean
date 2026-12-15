@@ -255,14 +255,11 @@ def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (hos
   | some (.fill p) => openPaint find w f stack host p
   | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
   | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))
-  | some (.gate t) => decideBranch find w f stack host (t.choose (lookup w.vars f.slots))
   | some (.memmove r) => openMove find w f stack host r
   | some (.relocate r) => openRelocation find w f stack host r
   | some (.mark p) => mark find w f stack host p
   | some (.opening o) => opening find w f stack host o
   | some (.preheader g) => decideBranch find w f stack host (g.choose (lookup w.vars f.slots))
-  | some (.capacity c) => decideBranch find w f stack host (c.choose (lookup w.vars f.slots))
-  | some (.bounded b) => decideBranch find w f stack host (b.choose (lookup w.vars f.slots))
   | _ => ordinary find w f stack host
 
 def runFrom (find : Resolver) (host : ByteIO.Host) (fuel : Nat) (current : Next) : Status :=

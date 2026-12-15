@@ -4,7 +4,7 @@ import Vive.Analysis.Zipped
 import Vive.C.Views.Worker.Dispatch
 import Vive.C.Views.Worker.Control
 import Vive.C.Views.Worker.Loans
-import Vive.C.Views.Worker.Regions
+import Vive.C.Views.Worker.Labels
 import Vive.Core.Native.ViewC.Hoisted.Region
 import Vive.Core.Native.ViewC.Worker
 import Vive.Core.Native.Transfers.Retention
@@ -21,7 +21,7 @@ open C.Views.Call (Site Route)
 open C.Views.Program (Index)
 abbrev Key := String × String
 
-abbrev Gates := C.Views.Claims
+abbrev Gates := List (Nat × Nat)
 
 abbrev localLayout (q : CheckedProc) (w : Worker) :=
   types q.decl.args w.params ∧ types (q.decl.locals.take w.locals.length) w.locals ∧
@@ -55,7 +55,6 @@ structure Member (p : Checked) (texts : List String) where
   motion : Motion.Frame proc definition.worker
   flags : Thunk (List (Hoisted.Region proc definition.worker))
   ordinals : Thunk (List (Ordinal.Region proc definition.worker))
-  areas : C.Views.Regions definition.worker
   body : Typing.body proc
   callback : proc.decl.callback.isNone
   linked : C.Views.linked definition.worker
@@ -69,8 +68,6 @@ abbrev Member.worker (f : Member p texts) := f.definition.worker
 /-- Only words can be absent where private loop counters start. -/
 abbrev Member.wordSuffix (f : Member p texts) :=
   ∀ d ∈ f.proc.decl.slots.drop f.worker.vars.length, d.ty = .word
-
-def Member.under (f : Member p texts) (loc : String) := f.gates ++ f.areas.needs loc
 
 theorem Member.anchors {f : Member p texts} (found : f.worker.fetch l = some b) : C.Views.Loans.anchored f.worker b := by
   obtain ⟨as,bs,list,_⟩ := List.lookup_eq_some_iff.mp found
@@ -92,7 +89,7 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
       let ⟨layout,body,callback,linked,widths,loans⟩ := good
       return ⟨key,gates,q,Native.callViews q,h,d,layout,cert,
         Thunk.mk (fun _ => Hoisted.regions q d.worker),Thunk.mk (fun _ => Ordinal.regions q d.worker),
-        C.Views.Regions.inspect d.worker,body,callback,linked,widths,loans,fun l => ⟨index.lookup l,rfl⟩⟩
+        body,callback,linked,widths,loans,fun l => ⟨index.lookup l,rfl⟩⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none => .error s!"{key.1}: missing worker"
 

@@ -7,17 +7,17 @@ import Vive.C.Views.Worker.Capacity
     reserved. Its inclusive byte width may exceed the stride. -/
 namespace Vive.Core.Native.ViewC.Ordinal
 
-open C.Views (Vars Capacity)
+open C.Views (Vars)
 open C.Scalar (Expr)
 open C.Views.Preheader (Clause Guard)
 open Optimizer.Elision (Form)
 
-def trailing (test_ : Capacity.Test) : Loops.Span :=
+def trailing (test_ : C.Views.Capacity.Test) : Loops.Span :=
   ⟨0,0,test_.start+test_.stride.toNat,.lit 0,test_.stride.toNat,0,test_.stride.toNat⟩
 
 def capacity? (vars : Vars) (bound : Expr) (base : Form) : Clause → Option Window
   | .scalar e => do
-    let (_,t) ← Capacity.Test.pattern? e
+    let (_,t) ← C.Views.Capacity.Test.pattern? e
     guard (t.stride != 0 && e == t.exprFor bound)
     let index ← C.Views.view? vars t.view
     return ⟨trailing t,base,.term (.size index)⟩

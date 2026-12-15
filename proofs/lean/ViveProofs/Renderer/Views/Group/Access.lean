@@ -100,9 +100,9 @@ theorem positioned (hit : f.position plan pc loc op) : Positioned s op := by
   intro i idx width v x addr seen read
   simp only [addr,Option.any_some,Bool.and_eq_true,beq_iff_eq] at h
   let ranges := plan.ranges.get
-  have pass (ok : ranges.guards.all (f.under loc).contains) : ranges.guardsHold start := by
+  have pass (ok : ranges.guards.all f.gates.contains) : ranges.guardsHold start := by
     intro test_ listed
-    have member : test_ ∈ f.under loc := List.contains_iff_mem.mp (List.all_eq_true.mp ok test_ listed)
+    have member : test_ ∈ f.gates := List.contains_iff_mem.mp (List.all_eq_true.mp ok test_ listed)
     exact of_decide_eq_true (List.all_eq_true.mp cur.gates test_ member)
   have inside := ranges.reference_bound pass cur.history.toRaw h.2 read
   have size : Range.extent s i = v.length := by

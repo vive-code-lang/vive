@@ -412,6 +412,26 @@ run_cmd
           throwError "treated a local window as disjoint from its own parent"
 
 run_cmd
+  -- Each arm must check the current stop against both byte views.
+  for arithmetic in ["checked","wrapping"] do
+    let src ← IO.ofExcept (Vive.Compiler.fromSource ("arithmetic " ++ arithmetic ++ "
+pub fn checksum(a b:bytes, first count:word) -> value:word
+  stop := first + count
+  i, h := first, 0
+  while i < stop
+    h = ((h ^ a[i]) * 23) ^ b[i]
+    i++
+  return h"))
+    let (graph,_) ← IO.ofExcept (src.prepareRoots "checksum")
+    let hot ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "checksum" src (some true))
+    let u := hot.product.unit
+    let wrong := if arithmetic == "checked" then
+        u.definitions.map (·.replace "a0.len / UINT64_C(1)" "(a0.len + UINT64_C(1))")
+      else u.definitions.map (·.replace "vv_loop_span(laps, a1.len," "vv_loop_span(laps, a0.len,")
+    if (Native.ViewC.Group.readGroup hot.graph "checksum" hot.header.wrapper.target {u with definitions := wrong}).isOk then
+      throwError "accepted an incorrect {arithmetic} loop capacity"
+
+run_cmd
   -- The post-test permits one last two-byte read across the
   -- nominal stop. Its second span must cover the extra byte.
   let source ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"

@@ -17,14 +17,14 @@ theorem updated (words : f.wordSuffix) (retains : Motion.Retains f.worker.vars c
     (here : C.Views.Control.Attached f.worker dst j) (within : withinFrame f dst)
     (memos : Motion.Recorded f.motion.plan f.worker dst cs)
     (act : Typed.Active p root notes policy f.proc start j s) (seen : StagedPath p policy f.proc start j s)
-    (gate : Allowed (f.under dst) start) (pins : Loans.Pinned f.worker dst cs)
+    (pins : Loans.Pinned f.worker dst cs)
     (ordinal : Renderer.Views.Ordinal.Tracking f.proc f.worker policy dst j s out) :
     Current im notes policy scope m f start j s out dst mode := by
   have kept : Motion.Recorded f.motion.plan f.worker dst out := by
     apply Renderer.Motion.moved _ memos
     intro p mem
     simp only [C.Views.Motion.store,C.Views.readWord,retains.ordinary _ (within p mem)]
-  exact ⟨cur.member,gate,cur.received,here,act,seen,retains.pinned pins,retains.normalized cur.normalized,
+  exact ⟨cur.member,cur.gates,cur.received,here,act,seen,retains.pinned pins,retains.normalized cur.normalized,
     retains.storage cur.storage (cur.required_bound words),(fun _ _ h => cur.permits _ _ (retains.footprint h)),ordinal,kept⟩
 
 end ViveProofs.Renderer.Views.Iteration

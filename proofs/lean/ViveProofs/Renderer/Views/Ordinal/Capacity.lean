@@ -8,9 +8,8 @@ namespace ViveProofs.Renderer.Views.Ordinal
 open Vive.Core Native.ViewC.Ordinal
 
 open Vive
-open C.Views (Capacity)
 
-theorem strided (cap : Capacity.Test) (lo hi count extent : UInt64) (size : count.toNat = hi.toNat-lo.toNat)
+theorem strided (cap : C.Views.Capacity.Test) (lo hi count extent : UInt64) (size : count.toNat = hi.toNat-lo.toNat)
     (enough : hi.toNat*cap.stride.toNat+cap.start ≤ extent.toNat) : (trailing cap).fits lo.toNat count.toNat extent.toNat := by
   by_cases zero : count.toNat = 0
   · simp [Loops.Span.fits,zero]

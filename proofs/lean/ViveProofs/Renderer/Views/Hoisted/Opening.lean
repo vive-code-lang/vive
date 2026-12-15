@@ -22,7 +22,7 @@ theorem set (ready : ViewC.Hoisted.Ready f pc o) (fetch : f.worker.fetch loc = s
   obtain ⟨retains,flag⟩ := written cur.storage.physical o.slot k.isSome
   have edge : o.target ∈ (C.Views.Block.mark o).targets := .head _
   refine ⟨_,by simp [C.Views.Hoisted.Set.run,run_],Iteration.updated cur width retains here within (cur.retain fetch edge rfl) cur.typed cur.history
-    (carryExtent cur.gates fetch edge rfl) (Loans.stay fetch edge cur.pins)
+    (Loans.stay fetch edge cur.pins)
     (.mark fetch (Running.set fetch cur.live cur.frameWidth flag ?_))⟩
   intro on r eq
   obtain ⟨v,rfl⟩ := Option.isSome_iff_exists.mp on

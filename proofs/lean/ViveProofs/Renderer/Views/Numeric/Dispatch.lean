@@ -75,9 +75,6 @@ theorem edges (read : form b = some f) : f.next ∈ b.targets ∧ (f.branch.isSo
       cases Option.some.inj read
       cases h : f.branch <;> simp [Block.targets,C.Views.Calculation.targets,C.Views.Numeric.targets,refusal,h]
 
-theorem offered (read : form b = some f) : C.Views.offered vars l b = [] := by
-  cases b <;> first | contradiction | rfl
-
 theorem touched (read : form b = some f) (place : C.Views.number? vars f.dst = some i) :
     C.Views.Loans.touched vars b i := by
   cases b <;> try contradiction

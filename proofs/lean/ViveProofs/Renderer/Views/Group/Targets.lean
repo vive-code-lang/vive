@@ -50,12 +50,7 @@ private theorem packed_map (t : Packed) :
 theorem eval (b : Block) :
     (target b).eval vars slots heap host = (b.eval vars slots heap host).map status := by
   cases b with
-  | gate t =>
-    obtain ⟨e,lo,hi,a,z⟩ := t
-    cases h : value (lookup vars slots) e <;>
-      simp [Function.comp_def,target,Block.eval,Control.gate,Ordered.choose,Ordered.takes,status,frame,h]
-    split <;> rfl
-  | seeking _ | spanCopy _ | prefixScan _ | lanes _ | scan _ | mapping _ | affine _ | rectangle _ | fill _ | capacity _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | bounded _ | tiled _ | counted _ | product _ | calculation _ | call _ | jump _ | ret _ => rfl
+  | seeking _ | spanCopy _ | prefixScan _ | lanes _ | scan _ | mapping _ | affine _ | rectangle _ | fill _ | preheader _ | opening _ | mark _ | increment _ | relocate _ | memmove _ | tiled _ | counted _ | product _ | calculation _ | call _ | jump _ | ret _ => rfl
   | borrow _ _ _ | assign _ _ _ | equal _ _ _ _ => simp [Function.comp_def,target,Block.eval,status,frame]
   | window w y n =>
     simp [Function.comp_def,target,Block.eval,status,frame]

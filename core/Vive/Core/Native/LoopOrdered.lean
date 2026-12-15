@@ -142,7 +142,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   if let some bulk := c.bulk then
     return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard ranges c minimum ++ ") {",
       bulkTransfer ranges t bulk, "}", "}"]
-  let stem := s!"{label region.header}_ordered_{version}_"
+  let stem := labels region.header version
   let block := fun pc : Nat => stem ++ toString pc
   let cached := fun i : Nat => stem ++ "word_" ++ toString i
   let descriptor := if split.isNone && fold.isEmpty then (storeDescriptor? e region c).map e.place else none

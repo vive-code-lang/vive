@@ -22,7 +22,6 @@ private def grouped : Read Block := do
 
 private def prelude : Read Block
   | ts@(.symbol "{" :: _) => ([
-      Block.gate <$> Ordered.parse, Block.capacity <$> Capacity.parse,
       Block.relocate <$> Relocate.parse, Block.mark <$> Hoisted.Set.parse,
       Block.preheader <$> Preheader.Dispatch.parse, Block.tiled <$> Tiling.Strip.parse,
       Block.counted <$> Counted.Loop.parse, Block.seeking <$> Seeking.parse, grouped,
@@ -50,7 +49,6 @@ where
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (b,y,n,tail) := Call.Parser.byteWindow ts then return (.window b y n,tail)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
-    if let some (b,tail) := Bounded.parse ts then return (.bounded b,tail)
     if let some (.outer dst,.symbol "=" :: expr) := Scalar.Parser.object {} ts then
       if let some (.borrow false src,.symbol ";" :: rest) := Call.Parser.operand expr then
         let (label,tail) ← Scalar.Parser.jump rest

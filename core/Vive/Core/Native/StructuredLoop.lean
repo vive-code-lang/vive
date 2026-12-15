@@ -2,6 +2,7 @@
 import Vive.Core.DeferredIndex
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Debug
+import Vive.Core.Native.LoopOrdered.Ranges
 import Vive.Core.Optimize.StructuredLoop.Plan
 import Vive.Core.Optimize.CountedAccess.Plan
 
@@ -49,11 +50,10 @@ def Emitter.shortLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimize
     Statement.jump (name 0 trip.first), first, second]
 
 private def countedLabel (head : Nat) (adjacent : Bool) (pc : Nat) :=
-  label pc ++ (if adjacent then "_adjacent_" else "_bounded_") ++ toString head
+  LoopOrdered.labels head (if adjacent then 1 else 0) ++ toString pc
 
 def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.storedWords) : Statement := Id.run do
-  let count := "(" ++ e.arg loop.limit ++ " - " ++ e.place loop.index ++ ")"
-  let active := e.place loop.index ++ " < " ++ e.arg loop.limit
+  let active := LoopOrdered.distanceGuard (e.arg loop.limit) (e.place loop.index) "UINT64_C(1)"
   let needs := e.loops.remainingNeeds loop
   let checks := fun (adjacent : Bool) => needs.flatMap fun need =>
     match need with
@@ -70,9 +70,7 @@ def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.stored
         [s!"{e.arg limit} <= {cap} / UINT64_C({pitch})"]
       else [s!"(unsigned __int128)({e.arg limit} - 1) * {e.arg stride} + {width} <= {e.place view}.len"]
     | .cursor view index stride =>
-      let len := e.place view ++ ".len"
-      let base := e.place index
-      [base ++ " <= " ++ len, count ++ " <= (" ++ len ++ " - " ++ base ++ ") / UINT64_C(" ++ toString stride ++ ")"]
+      [LoopOrdered.spanGuard e.place e.arg ⟨loop.head,view,stride,.reg index,1,0,stride⟩]
   let rows := loop.rows.toList.flatMap fun plan => plan.needs.map fun need =>
     let cap := match need.capacity with
       | .bytes view => e.place view ++ ".len"
@@ -80,8 +78,8 @@ def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.stored
     s!"{e.arg loop.limit} <= {cap} / UINT64_C({need.stride})"
   let gate := fun (adjacent : Bool) (matchStride : List String) =>
     let conditions := active :: (matchStride ++ checks adjacent ++ rows)
-    "if (" ++ String.intercalate " && " conditions ++ ") " ++
-      Statement.jump (countedLabel loop.head adjacent loop.head) ++ "\n"
+    "{ uint64_t laps;\nif (" ++ String.intercalate " && " conditions ++ ") {\n" ++
+      Statement.jump (countedLabel loop.head adjacent loop.head) ++ "\n}\n}\n"
   let adjacent := match loop.adjacent? with
     | none => ""
     | some pitches => gate true (pitches.map fun (stride,width) => s!"{e.arg stride} == UINT64_C({width})")

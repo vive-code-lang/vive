@@ -7,7 +7,7 @@ import ViveProofs.Renderer.Views.Motion.Transitions
 import ViveProofs.Renderer.Views.Motion.Entry
 import ViveProofs.Renderer.Views.Ordinal.Tracking
 import ViveProofs.Renderer.Views.Group.Reach
-import ViveProofs.Renderer.Views.Group.Scopes
+import ViveProofs.Renderer.Views.Group.Dispatch
 import ViveProofs.Renderer.Views.Group.Labels
 import ViveProofs.Renderer.Views.Group.Preflight
 import ViveProofs.Renderer.Views.Group.Entering
@@ -55,7 +55,7 @@ def display {cfg : Fields p root} {f : Member p texts} (mode : Option (ViewC.Pro
 structure Current (im : Image p root sym unit cfg extraRule) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) (mode : Option (ViewC.Projection.Body cfg f) := none) : Prop where
   member : f ∈ im.all
-  gates : Allowed (f.under loc) start
+  gates : Allowed f.gates start
   received : Received p f.proc start
   live : C.Views.Control.Attached f.worker loc pc
   typed : Typed.Active p root notes policy f.proc start pc s

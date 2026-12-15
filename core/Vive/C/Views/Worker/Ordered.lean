@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Bounded
+import Vive.C.Views.Worker.Variables
 import Vive.C.Scalar.Ordered.Guard
 
 /-! Read a scoped loop-count test. The true edge enters the labeled
@@ -8,6 +8,11 @@ import Vive.C.Scalar.Ordered.Guard
     has no uses in the copied blocks. -/
 namespace Vive.C.Views
 open Scalar (Expr Tokens)
+
+structure Edges where
+  yes : String
+  no : String
+  deriving Repr, DecidableEq
 
 structure Ordered where
   count : Expr
@@ -22,10 +27,6 @@ def Ordered.edges (t : Ordered) : Edges := ⟨t.yes,t.no⟩
 namespace Ordered
 
 def takes (g : Ordered) (n : UInt64) := decide (g.minimum ≤ n ∧ n ≤ g.maximum)
-
-def choose (g : Ordered) (get : Scalar.Lookup) : Option String := do
-  let n ← value get g.count
-  return if g.takes n then g.yes else g.no
 
 def constant : Tokens → Option (UInt64 × Tokens)
   | .name "UINT64_C" :: .symbol "(" :: .number k :: .symbol ")" :: rest =>
@@ -58,15 +59,6 @@ def destinations (ts : Tokens) : Option (Edges × Tokens) := do
   let .symbol "{" :: rest := ts | none
   let (yes,body) ← Scalar.Parser.jump rest
   closing yes [] 0 body
-
-def body (count : Expr) (minimum maximum : UInt64) (ts : Tokens) : Option (Ordered × Tokens) := do
-  let .symbol ")" :: rest := ts | none
-  let (edges,tail) ← destinations rest
-  return (⟨count,minimum,maximum,edges.yes,edges.no⟩,tail)
-
-def parse (ts : Tokens) : Option (Ordered × Tokens) := do
-  let (count,lo,hi,rest) ← interval ts
-  body count lo hi rest
 
 end Ordered
 end Vive.C.Views

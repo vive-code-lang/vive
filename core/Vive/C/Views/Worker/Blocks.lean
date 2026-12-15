@@ -42,11 +42,8 @@ inductive Block where
   | opening (o : Iteration.Opening)
   | increment (i : Iteration.Increment)
   | preheader (p : Preheader.Dispatch)
-  | capacity (c : Capacity)
   | relocate (p : Relocate.Plan)
   | memmove (p : Relocate.Whole)
-  | bounded (b : Bounded)
-  | gate (t : Ordered)
   | calculation (d : Calculation)
   | product (p : Product)
   | call (site : Call.Site)
@@ -225,8 +222,7 @@ def Numeric.form : Block → Option Floating.Fragment
 
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
-  | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .seeking _ | .prefixScan _ | .spanCopy _ | .lanes _ | .scan _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .capacity _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .bounded _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
+  | .seeking _ | .prefixScan _ | .spanCopy _ | .lanes _ | .scan _ | .mapping _ | .affine _ | .rectangle _ | .fill _ | .preheader _ | .opening _ | .mark _ | .increment _ | .relocate _ | .memmove _ | .call _ | .tiled _ | .counted _ | .product _ | .calculation _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

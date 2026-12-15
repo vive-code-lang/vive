@@ -14,12 +14,11 @@ def name (l : String) : String :=
     | [head,"motion","init"] => "L" ++ toString (((head.drop 1).toNat?).getD 0 + 1)
     | [head,"motion","advance"] => head
     | [_,"motion","first",pc] | [_,"motion","lap",pc] | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
-    | [head,"bounded",_] | [head,"lap",_] => head
+    | [head,"lap",_] => head
     | _ => l
 
 def byte (t : Transfer) := {t with success := name t.success, failure := t.failure.map name}
 def packed (t : Packed) := {t with success := name t.success, refusal := t.refusal.map (fun p : Scalar.Expr × String => (p.1,name p.2))}
-def gate (t : Ordered) := {t with yes := name t.yes, no := name t.no}
 
 def target : Block → Block
   | .jump l => .jump (name l)
@@ -30,7 +29,6 @@ def target : Block → Block
   | .branch c y n => .branch c (name y) (name n)
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
-  | .gate t => .gate (gate t)
   | b => b
 
 structure Attached (w : Worker) (loc : String) (pc : Nat) : Prop where

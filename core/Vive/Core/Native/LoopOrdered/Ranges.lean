@@ -24,6 +24,11 @@ private def relation : IR.WordRelation → String
   | .less => "VV_LOOP_LT" | .atMost => "VV_LOOP_LE" | .greater => "VV_LOOP_GT"
   | .atLeast => "VV_LOOP_GE" | .equal => "VV_LOOP_EQ" | .different => "VV_LOOP_NE"
 
+def labels (head version : Nat) := s!"{Vive.C.label head}_ordered_{version}_"
+
+def distanceGuard (limit cursor minimum : String) :=
+  s!"(laps = ({limit} > {cursor} ? {limit} - {cursor} : 0), true) && laps >= {minimum}"
+
 private def countGuard (e : Operands) (c : Counted) (minimum : Nat) := Id.run do
   let t := c.trip
   let needed := word (max 1 minimum)
@@ -35,12 +40,12 @@ private def countGuard (e : Operands) (c : Counted) (minimum : Nat) := Id.run do
     let b := e.arg lo
     if let some {transfer := .fill _, destination := dst, ..} := c.bulk then
       if dst.width > 1 then return s!"({a} > {b} && (laps = {a} - {b}) >= {needed})"
-    return s!"(laps = ({a} > {b} ? {a} - {b} : 0), true) && laps >= {needed}"
+    return distanceGuard a b needed
   return s!"vv_loop_count({e.place t.counter}, {e.arg t.limit}, {decide (t.step < 0)}, {word t.step.natAbs}, " ++
   s!"{decide (t.phase < 0)}, {word t.phase.natAbs}, {relation t.relation}, {t.postTest}, &laps) && laps >= {needed}"
 
-private def spanGuard (e : Operands) (s : Span) :=
-  s!"vv_loop_span(laps, {e.place s.view}.len, {s.width}, {e.arg s.base}, {decide (s.scale < 0)}, " ++
+def spanGuard (place : Nat → String) (arg : Arg → String) (s : Span) :=
+  s!"vv_loop_span(laps, {place s.view}.len, {s.width}, {arg s.base}, {decide (s.scale < 0)}, " ++
   s!"{word s.scale.natAbs}, {decide (s.offset < 0)}, {word s.offset.natAbs}, {decide (s.step < 0)}, {word s.step.natAbs})"
 
 /-- Span fitting has already established that this unsigned expression equals
@@ -214,7 +219,7 @@ def countedGuard (e : Operands) (c : Counted) (minimum : Nat) (needsCount := tru
   let inputs := if c.fields.inputs.isEmpty then [] else [fitsWords (c.fields.inputs.map e.place) c.fields.high]
   let conditions := inputs ++ (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
     count ++ (if c.arithmetic.bounded then [s!"laps <= {word c.arithmetic.maxLaps}"] else []) ++ c.fit.windows.toList.map (windowGuard e c.trip.limit) ++
-    (c.fit.separate.toList.map (spanGuard e)).eraseDups ++ e.separate c.spans
+    (c.fit.separate.toList.map (spanGuard e.place e.arg)).eraseDups ++ e.separate c.spans
   if conditions.isEmpty then "true" else String.intercalate " && " conditions
 
 def preflight (e : Operands) (c : Counted) (flag : String) (minimum : Nat) : Statement :=

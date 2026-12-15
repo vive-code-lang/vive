@@ -840,6 +840,16 @@ fits the word. A negative endpoint still needs the ordinary conversion.
 The [view example](../../proofs/lean/checks/ViewC.lean) checks the emitted
 mask and rejects one that retains the sign bit.
 
+An ordered byte loop can compute its stop in a local word. The
+[preheader reader](../Vive/C/Views/Preheader/Parser.lean) reads the
+count and capacity tests together. On the guarded path,
+[the proof](../../proofs/lean/ViveProofs/Renderer/Views/Ordinal/Activation.lean)
+uses the cursor, stop and view extent at that point in the worker.
+The [checksum example](../../proofs/lean/checks/ViewC.lean) rejects
+an extra byte of capacity or the wrong view in the emitted guard.
+A fitted loop uses the same entry test and checks each cursor's
+first position, width and stride with `vv_loop_span`.
+
 In a typed copy loop, `i < n` leaves room to increase a word cursor
 by one. The [comparison proof](../Vive/Core/Difference/Comparison.lean)
 checks that the gap still holds at the increment. The

@@ -93,7 +93,7 @@ end AccessPlan
 def bounds (t : C.Views.Transfer) := decide (t.checks.bounds = .checked)
 
 def Member.position (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) (loc : String) (op : Op) :=
-  a.positionAt pc op (f.under loc) || Ordinal.proves f.ordinals.get loc pc op (earlier := true)
+  a.positionAt pc op f.gates || Ordinal.proves f.ordinals.get loc pc op (earlier := true)
 
 abbrev permitted (f : Member p texts) (a : AccessPlan p root f.proc) (pc : Nat) (loc : String)
     (op : Op) (yes no : Nat) (cond_ : Option C.Scalar.Expr) (t : C.Views.Transfer) :=

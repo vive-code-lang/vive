@@ -27,7 +27,7 @@ theorem stage (fetch : f.worker.fetch loc = some (.calculation (.batch x)))
   have rule := Motion.site f.motion.accepted fetch
   obtain ⟨out,ran,record_,retain⟩ := Motion.execute_batch rule cur.memos cur.storage.physical
   have edge : x.target ∈ (Block.calculation (.batch x)).targets := .head _
-  refine ⟨out,ran,⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,here,cur.typed,cur.history,
+  refine ⟨out,ran,⟨cur.member,cur.gates,cur.received,here,cur.typed,cur.history,
     retain.pinned (Loans.stay fetch edge cur.pins),retain.normalized cur.normalized,retain.storage cur.storage (cur.required_bound words),
     (fun _ _ h => cur.permits _ _ (retain.footprint h)),cur.ordinals.batch cur.live fetch edge,record_⟩⟩
 
@@ -86,7 +86,7 @@ theorem cached (site : f.proc.code[pc]? = some (.step op y n))
       exact (required (.inr h)).elim
   have changed_ := edit.bytes.weaken cur.permits
   let here : Current im notes policy scope eff.mem f start (if eff.ok then y else n) eff.slots out x.target mode :=
-    ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,present_,act,.op cur.history site raw,pins,
+    ⟨cur.member,cur.gates,cur.received,present_,act,.op cur.history site raw,pins,
       C.Views.Normalized.put cur.normalized write,st,fun r i h => cur.permits r i (edit.permits r i h),
       cur.advanceOrdinal fetch edge rfl (.op site raw),saved⟩
   refine ⟨_,Library.advance_step site raw,?_⟩

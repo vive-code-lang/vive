@@ -118,7 +118,7 @@ theorem division {words : ScalarC.Workers.Bounds f.proc} (typed : Core.Typing.We
     obtain ⟨label,guard_,live⟩ := failure else_ (zero ▸ right)
     have edge : label ∈ (C.Views.Block.calculation (.division t)).targets := by simp [C.Views.Block.targets,C.Views.Calculation.targets,guard_]
     have next : Current im notes policy scope m f start no s c label mode :=
-      ⟨cur.member,carryExtent cur.gates fetch edge rfl,cur.received,live,act,.op cur.history site ran,
+      ⟨cur.member,cur.gates,cur.received,live,act,.op cur.history site ran,
         Loans.stay fetch edge cur.pins,cur.normalized,cur.storage,cur.permits,cur.advanceOrdinal fetch edge rfl (.op site ran),cur.retain fetch edge rfl⟩
     refine ⟨_,Library.advance_step site ran,?_⟩
     rw [calculate,C.Views.Calculation.step,Division.refuses first second al bl zero guard_]
@@ -140,7 +140,7 @@ theorem division {words : ScalarC.Workers.Bounds f.proc} (typed : Core.Typing.We
   have pinned : Loans.Pinned f.worker t.finish out :=
     ⟨fun {_ home _} src => Loans.carry fetch (.head _) (cur.pins.bound (previous (previous src))) (stable home)⟩
   have done : Current im notes policy scope m f start yes after out t.finish mode :=
-    ⟨cur.member,carryExtent cur.gates fetch (.head _) rfl,cur.received,then_,act,.op cur.history site ran,pinned,
+    ⟨cur.member,cur.gates,cur.received,then_,act,.op cur.history site ran,pinned,
       normal,finished,
       ((retained m mid r t.remainder (value mode r (a%b))).trans (retained m c q t.quotient (value mode q (a/b)))).trans cur.permits,cur.advanceOrdinal fetch (.head _) rfl (.op site ran),cur.keep fetch (.head _) rfl stable⟩
   refine ⟨_,Library.advance_step site ran,?_⟩
