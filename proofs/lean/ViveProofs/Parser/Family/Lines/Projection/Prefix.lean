@@ -18,7 +18,7 @@ open Vive.Surface.Frame (CodeGroup TypeNames)
 open Vive.Surface.Frame.CodeProjection (Prefix)
 open Vive.Core.Result (bind_ok forIn_inv)
 open Vive.Surface.Frame renaming Codes → Library, Expansion → Image
-open Vive.Surface.Frame.CodeColumns (declare schema? vocabulary)
+open Vive.Surface.Frame.CodeColumns (declare schema?)
 
 structure Book (g : CodeGroup) : Prop where
   names : ∀ item ∈ g.members.toList, Single item.1
@@ -49,7 +49,7 @@ def Available (src : DeclarationFamily.BookSource) :=
 
 theorem init : Books {} := by constructor <;> intro k g hit <;> simp [Library.group?] at hit
 
-private theorem group (h : CodeGroup.read d = .ok g) : Book g := by
+private theorem group (h : CodeGroup.read d columns = .ok g) : Book g := by
   have legal := (Codes.read_sound h).index.legal
   refine ⟨fun _ m => name (legal.bounds _ m).1,?_⟩
   simp [(Codes.read_identity h).2]

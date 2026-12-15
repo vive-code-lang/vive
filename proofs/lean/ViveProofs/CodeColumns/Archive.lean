@@ -19,7 +19,7 @@ private theorem exported_schema (h : Schema d fields) (rows : List Material) : S
   rw [getElem!_pos d.body 0 bound,eq]
 
 private theorem exported_names (h : Schema d fields) (rows : List Material) :
-    Codes.names (vocabulary (exported d rows)).body = (rows.map Material.source).map memberName := by
+    Codes.vocabulary (exported d rows) = (rows.map Material.source).map memberName := by
   rw [vocabulary_names (exported_schema h rows)]
   change ((rows.map Material.header).flatMap (fun row => row.words.take 1)) = _
   induction rows with
@@ -32,19 +32,19 @@ private theorem exported_names (h : Schema d fields) (rows : List Material) :
     complete ordered declaration and every tag, including for a declaration
     whose source spells its dense tags explicitly. -/
 theorem archive_roundtrip (h : Schema d layout)
-    (read : CodeGroup.read (vocabulary d) = .ok g)
+    (read : CodeGroup.read d = .ok g)
     (approved : header g d locate = .ok d) (emitted : elaborate codes d locate = .ok decls) :
     ∃ doc loaded, decls[0]? = some doc ∧ Schema doc layout ∧
-      CodeGroup.read (vocabulary doc) = .ok loaded ∧
+      CodeGroup.read doc = .ok loaded ∧
       loaded.members = g.members ∧ ∀ (key : String), loaded.byName[key]? = g.byName[key]? := by
   obtain ⟨_,parsed,_⟩ := bind_ok emitted
   obtain ⟨rows,valid,eq⟩ := materialized h parsed emitted
   let doc := exported d rows
-  have names : Codes.names (vocabulary doc).body = g.members.toList.map Prod.fst := by
+  have names : Codes.vocabulary doc = g.members.toList.map Prod.fst := by
     rw [exported_names h,valid.1,keys_eq h read emitted]
   have numbered := dense_numbering (Codes.read_sound read) ((header_iff g h).mp approved).2
   rw [← names] at numbered
-  obtain ⟨loaded,pass,same⟩ := (Codes.read_iff (d := vocabulary doc)).mpr numbered
+  obtain ⟨loaded,pass,same⟩ := (Codes.read_iff (d := doc)).mpr numbered
   refine ⟨doc,loaded,?_,exported_schema h rows,pass,Array.toList_inj.mp same,?_⟩
   · rw [←Array.getElem?_toList,eq]
     rfl

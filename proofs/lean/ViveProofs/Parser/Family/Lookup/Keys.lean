@@ -13,12 +13,11 @@ open Vive.Core.Result (bind_ok)
 open Grammar.Lexical (Name)
 namespace Lookup
 open Vive.Surface.Frame (CodeGroup)
-open Vive.Surface.Frame.CodeColumns (vocabulary)
 open Vive.Source (Declaration)
 open CodeColumns (memberName)
 open Codes (Entry Numbered)
 
-def Members (d : Declaration) (es : List Entry) := Numbered (Codes.names (vocabulary d).body) es
+def Members (d : Declaration) (es : List Entry) := Numbered (Codes.vocabulary d) es
 
 def Present (d : Declaration) := ∀ row ∈ d.body.toList.drop 1, row.words ≠ []
 
@@ -42,14 +41,14 @@ def Labels (d : Declaration) (field : Option String) (es : List Entry) (ks : Lis
 def Plan (d : Declaration) (field : Option String) (ks : List Key) :=
   ∃ es, Members d es ∧ Labels d field es ks
 
-private theorem names_iff (read : CodeGroup.read (vocabulary d) = .ok g) :
+private theorem names_iff (read : CodeGroup.read d = .ok g) :
     keys d none = .ok labels ↔ Labels d none g.members.toList labels.toList := by
   rw [keys,read]
   simp only [bind,Except.bind,pure,Except.pure,Except.ok.injEq,Labels]
   rw [←Array.toList_map,Array.toList_inj,eq_comm]
   rfl
 
-private theorem chosen (read : CodeGroup.read (vocabulary d) = .ok g)
+private theorem chosen (read : CodeGroup.read d = .ok g)
     (selected : column d f = .ok j) (filled : Present d) :
     keys d (some f) = .ok labels ↔
       Mapped j g.members.toList (d.body.toList.drop 1) labels.toList ∧ (labels.toList.map Prod.fst).Nodup := by
@@ -58,7 +57,7 @@ private theorem chosen (read : CodeGroup.read (vocabulary d) = .ok g)
   simp only [bind,Except.bind,selected,Array.toList_inj]
   cases d.body.foldlM (Builder.add g f j) (.start g.members.size) (start:=1) <;> simp [pure,Except.pure]
 
-theorem labels_iff (read : CodeGroup.read (vocabulary d) = .ok g) (filled : Present d) :
+theorem labels_iff (read : CodeGroup.read d = .ok g) (filled : Present d) :
     keys d field = .ok labels ↔ Labels d field g.members.toList labels.toList := by
   cases field with
   | none => exact names_iff read
@@ -79,7 +78,7 @@ theorem keys_iff (filled : Present d) : keys d field = .ok labels ↔ Plan d fie
     obtain ⟨g,read,_⟩ := bind_ok h
     exact ⟨g.members.toList,(Codes.read_sound read).numbered,(labels_iff read filled).mp h⟩
   · rintro ⟨es,m,ks⟩
-    obtain ⟨g,read,rfl⟩ := (Codes.read_iff (d:=vocabulary d)).mpr m
+    obtain ⟨g,read,rfl⟩ := (Codes.read_iff (d:=d)).mpr m
     exact (labels_iff read filled).mpr ks
 
 end Lookup

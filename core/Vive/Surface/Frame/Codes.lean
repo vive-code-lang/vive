@@ -37,18 +37,23 @@ def CodeGroup.Builder.add (family : String) (line : Source.Line) (b : Builder) (
   if assigned then invalidCodeRow line s!"duplicate value {value} in '{family}'"
   return {byName,seen,members := members.push (member,value),next := value+1}
 
-def CodeGroup.Builder.row (family : String) (b : Builder) (line : Source.Line) : Except String Builder :=
-  line.words.foldlM (Builder.add family line) b
+/-- An attributed row starts with one member. Plain rows can list several. -/
+def CodeGroup.Builder.row (family : String) (columns : Bool) (b : Builder) (line : Source.Line) : Except String Builder :=
+  if columns then
+    match line.words with
+    | [] => .ok b
+    | key :: _ => Builder.add family line b key
+  else line.words.foldlM (Builder.add family line) b
 
-def CodeGroup.Builder.start (body : Array Source.Line) : Builder :=
-  let n := body.foldl (fun total row => total + row.words.length) 0
+def CodeGroup.Builder.start (body : Array Source.Line) (columns : Bool) : Builder :=
+  let n := if columns then body.size - 1 else body.foldl (fun total row => total + row.words.length) 0
   ⟨.emptyWithCapacity n,.emptyWithCapacity n,.emptyWithCapacity n,0⟩
 
 /-- Diagnose the written name while keeping the linked identity on the group. -/
-def CodeGroup.read (d : Source.Declaration) : Except String CodeGroup := do
+def CodeGroup.read (d : Source.Declaration) (columns := (CodeColumns.schema? d).isSome) : Except String CodeGroup := do
   let family := d.header.words[1]!
   let name := d.sourceName?.getD family
-  let b ← d.body.foldlM (CodeGroup.Builder.row name) (.start d.body)
+  let b ← d.body.foldlM (CodeGroup.Builder.row name columns) (.start d.body columns) (start := columns.toNat)
   if b.members.isEmpty then invalidCodeRow d.header s!"empty code family '{name}'"
   return {family,byName := b.byName,members := b.members}
 
@@ -78,7 +83,7 @@ def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeG
     Except String (Codes × CodeGroup) := do
   let "codes" :: name :: options := d.header.words | invalidCodeRow d.header "expected a code family name"
   Codes.checkHeader d.header (SourceSlots.spelling name) options
-  let group ← CodeGroup.read d
+  let group ← CodeGroup.read d attrs.isSome
   let group := attrs.elim group group.withAttributes
   return ({codes with direct := codes.direct.insert name group},group)
 
@@ -90,11 +95,11 @@ namespace CodeColumns
 open Source (Line Declaration)
 
 def declare (codes : Codes) (d : Declaration) (names : Std.HashMap String String := {}) : Except String (Codes × CodeGroup) :=
-  codes.declare (vocabulary d) ((schema? d).map fun _ => .source (Thunk.pure d) names)
+  codes.declare d ((schema? d).map fun _ => .source (Thunk.pure d) names)
 
 def addHeader (codes : Codes) (d : Declaration) : Except String Codes := do
   if (schema? d).isNone then return ← codes.add d
-  return (← codes.declare (vocabulary d) (some (.compiled d))).1
+  return (← codes.declare d (some (.compiled d))).1
 
 def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Except String Declaration := do
   if (schema? d).isNone then return group.header d

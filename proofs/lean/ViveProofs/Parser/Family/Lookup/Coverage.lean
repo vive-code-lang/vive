@@ -40,7 +40,7 @@ theorem numbering_of_header {g : CodeGroup} (ks : Labels d f g.members.toList la
     obtain ⟨_,⟨_,_,schema,_⟩,_⟩ := ks
     exact fun _ => ((CodeColumns.header_iff g schema).mp accepted).2
 
-theorem numbering_of_valid {g : CodeGroup} (group : Codes.Group g (Codes.names (Vive.Surface.Frame.CodeColumns.vocabulary d).body))
+theorem numbering_of_valid {g : CodeGroup} (group : Codes.Group g (Codes.vocabulary d))
     (l : Labels d field g.members.toList ks) (filled : Present d) (ok : Valid t g (keysFor d field)) :
     Numbering g field := by
   cases field with

@@ -42,11 +42,8 @@ theorem schema_iff (d : Declaration) : schema? d = some fields ↔ Schema d fiel
     intro bad; contradiction
 
 theorem vocabulary_names (h : Schema d cols) :
-    Codes.names (vocabulary d).body = (d.body.toList.drop 1).flatMap (fun row => row.words.take 1) := by
-  simp only [vocabulary,(schema_iff d).mpr h,Option.isNone_some,Bool.false_eq_true,↓reduceIte,
-    Codes.names]
-  rw [Array.foldl,Array.foldlM_start_stop,←Array.foldl,Array.emptyWithCapacity_eq,←Array.map_eq_foldl,Array.toList_map,
-    Lists.extract_drop,List.flatMap_map]
+    Codes.vocabulary d = (d.body.toList.drop 1).flatMap (fun row => row.words.take 1) := by
+  rw [Codes.vocabulary,(schema_iff d).mpr h]
   rfl
 
 def Dense (g : CodeGroup) : Prop := ∀ i (h : i < g.members.size), g.members[i].2 = i

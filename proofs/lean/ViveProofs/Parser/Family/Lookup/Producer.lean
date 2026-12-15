@@ -79,7 +79,7 @@ theorem keys_query_iff (present : Present doc) (loaded : keys doc field = .ok xs
   have h := (keys_iff present).mp loaded
   simpa using h.query_iff (input:=input) (tag:=tag) (by simpa using c)
 
-theorem keys_valid (read : Vive.Surface.Frame.CodeGroup.read (Vive.Surface.Frame.CodeColumns.vocabulary d) = .ok g)
+theorem keys_valid (read : Vive.Surface.Frame.CodeGroup.read d = .ok g)
     (filled : Present d) (accepted : Vive.Surface.Frame.CodeColumns.header g d locate = .ok out)
     (loaded : keys d field = .ok xs) (c : Capacity xs) : Valid (generated xs) g (keysFor d field) := by
   have l := (labels_iff read filled).mp loaded

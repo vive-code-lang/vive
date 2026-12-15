@@ -28,11 +28,6 @@ def Codes.namedMacro (words : List String) : List String :=
 namespace CodeColumns
 open Source (Line Declaration)
 
-def vocabulary (d : Declaration) : Declaration :=
-  if (schema? d).isNone then d else
-  let first := fun (row : Line) => {row with content := .text (row.words.take 1)}
-  {d with body := d.body.foldl (fun rows row => rows.push (first row)) (Array.emptyWithCapacity d.body.size) (start := 1)}
-
 /-- A labeled cell can arrive as one spelling. Separate the label
     without disturbing a qualified code such as Family::Member. -/
 def splitCell (source : String) : List String :=

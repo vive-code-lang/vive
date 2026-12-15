@@ -30,6 +30,7 @@ inductive Installed (t : ViveProofs.Surface.Translation files root) (o : Origin 
   | literals (selected : strategy labels = .literals) : Installed t o labels (.literals labels k)
   | single (selected : strategy labels = .single b) : Installed t o labels (.single labels b k)
 
+attribute [local irreducible] Vive.Surface.Frame.CodeLookup.keys in
 structure Readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q) (kernel : Worker t.selected.graph q) where
   request : Request
   prepared : Prepared (Source.codeParts o.doc.header.words).1 request

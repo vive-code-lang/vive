@@ -8,7 +8,6 @@ import ViveProofs.Parser.Layout.Retained.Scope
 namespace ViveProofs.Codes.Lookup
 
 open Vive Core Source
-open Vive.Surface.Frame.CodeColumns (vocabulary)
 open Vive.Surface.Frame (CodeGroup)
 
 open Parser.Layout.Retained (prefixAt? prior preceding_prefix)
@@ -35,11 +34,11 @@ structure Origin (files : Source.Files) (q : CheckedProc) where
   live : index < (text.splitOn "\n").length
   header : header? (Vive.Source.codeParts (document q.decl.origin text index).header.words).1 = some (family,name,field)
   sourceName : qualified text index name = some q.decl.sourceName
-  indexed : Group group (names (vocabulary (document q.decl.origin text index)).body)
+  indexed : Group group (vocabulary (document q.decl.origin text index))
 
 def Origin.doc (d : Origin files q) := document q.decl.origin d.text d.index
 
-def Origin.tokens (d : Origin files q) := names (vocabulary d.doc).body
+def Origin.tokens (d : Origin files q) := vocabulary d.doc
 
 def Origin.keys (d : Origin files q) := keysFor d.doc d.field
 
@@ -50,7 +49,7 @@ def origin? (files : Source.Files) (q : CheckedProc) : Option (Origin files q) :
     let number ← (q.decl.location.splitOn ":").getLast?.bind String.toNat?
     let index := number-1
     let doc := document q.decl.origin text index
-    match h : header? (Vive.Source.codeParts doc.header.words).1, read : CodeGroup.read (vocabulary doc) with
+    match h : header? (Vive.Source.codeParts doc.header.words).1, read : CodeGroup.read doc with
     | some (family,name,field), .ok group =>
       if loc : q.decl.location = s!"{q.decl.origin}:{index+1}" ∧
           index < (text.splitOn "\n").length ∧ qualified text index name = some q.decl.sourceName then

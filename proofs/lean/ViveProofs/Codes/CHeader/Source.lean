@@ -7,7 +7,6 @@ namespace ViveProofs.Codes.CHeader
 
 open Vive.Source (Declaration Module Files)
 open Vive.Surface.Frame (Codes CodeGroup)
-open Vive.Surface.Frame.CodeColumns (vocabulary)
 
 def requested (words : List String) : Option (String × String) :=
   match (Vive.Source.codeParts (Vive.Source.bindCatalogName words)).1 with
@@ -16,7 +15,7 @@ def requested (words : List String) : Option (String × String) :=
   | ["codes",f,"c",sym,"lookup",_,"by",_] => some (f,sym)
   | _ => none
 
-def tokens (d : Declaration) := names (vocabulary d).body
+def tokens (d : Declaration) := vocabulary d
 
 /-- Recover the same code scope that handles the source body's numeric
     column references, including names from visible imports. -/
@@ -78,7 +77,7 @@ structure Expected (codes : Codes) (d : Declaration) where
   values : Rows codes d layout 0 group.members.toList rows
 
 def expected? (codes : Codes) (d : Declaration) : Except String (Expected codes d) := do
-  match read : CodeGroup.read (vocabulary d) with
+  match read : CodeGroup.read d with
   | .error e => throw e
   | .ok g =>
     match shape : layout? d with

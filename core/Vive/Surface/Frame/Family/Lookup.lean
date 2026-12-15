@@ -69,7 +69,7 @@ def Builder.add (codes : CodeGroup) (field : String) (index : Nat) (b : Builder)
   return ⟨seen,keys.push (key,codes.members[keys.size]!.2)⟩
 
 def keys (d : Source.Declaration) (field : Option String) : Except String (Array Key) := do
-  let codes ← CodeGroup.read (CodeColumns.vocabulary d)
+  let codes ← CodeGroup.read d
   let some name := field | return codes.members.map fun (k,n) => (k.toUTF8.data,n)
   let index ← column d name
   return (← d.body.foldlM (Builder.add codes name index) (.start codes.members.size) (start:=1)).keys

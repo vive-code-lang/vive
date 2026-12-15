@@ -72,7 +72,7 @@ private theorem dense_index (h : Dense g) :
       rw [same] at entry
       exact List.mem_of_getElem? (by simpa using entry)
 
-theorem numbered_names (h : Schema d layout) (numbered : Codes.Numbered (Codes.names (vocabulary d).body) entries)
+theorem numbered_names (h : Schema d layout) (numbered : Codes.Numbered (Codes.vocabulary d) entries)
     (filled : ∀ row ∈ d.body.toList.drop 1, row.words ≠ []) :
     entries.map Prod.fst = (d.body.toList.drop 1).map memberName := by
   obtain ⟨_,_,raw⟩ := numbered
@@ -81,7 +81,7 @@ theorem numbered_names (h : Schema d layout) (numbered : Codes.Numbered (Codes.n
   exact keys
 
 theorem keys_eq (h : Schema d layout)
-    (read : CodeGroup.read (vocabulary d) = .ok g)
+    (read : CodeGroup.read d = .ok g)
     (emitted : elaborate codes d locate = .ok decls) :
     g.members.toList.map Prod.fst = (d.body.toList.drop 1).map memberName := by
   obtain ⟨_,parsed,_⟩ := bind_ok emitted
@@ -126,7 +126,7 @@ theorem dense_numbering (group : Codes.Group g raw) (declared : Dense g) :
 /-- The tag of every admitted name is exactly its row index in the
     generated attribute tables. Source row zero contains the schema. -/
 theorem index_iff (h : Schema d layout)
-    (read : CodeGroup.read (vocabulary d) = .ok g)
+    (read : CodeGroup.read d = .ok g)
     (approved : header g d locate = .ok d) (emitted : elaborate codes d locate = .ok decls) :
     g.byName[name]? = some i ↔ ∃ src, d.body[i+1]? = some src ∧ memberName src = name := by
   have group := Codes.read_sound read

@@ -31,7 +31,7 @@ structure Model (b : CodeGroup.Builder) (xs : List Entry) (n : Nat) : Prop where
   list : b.members.toList = xs
   next : b.next = n
 
-theorem Model.start (lines : Array Vive.Source.Line) : Model (.start lines) [] 0 := by
+theorem Model.start (lines : Array Vive.Source.Line) (columns : Bool) : Model (.start lines columns) [] 0 := by
   unfold CodeGroup.Builder.start
   exact ⟨⟨Indexed.empty.legal,by simp⟩,by simp,rfl,rfl⟩
 

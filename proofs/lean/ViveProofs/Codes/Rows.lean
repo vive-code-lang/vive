@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Members
+import ViveProofs.Lists
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
@@ -53,17 +54,24 @@ private theorem Appends.fold {xs : List α} (spelling : α → List String)
       rw [List.foldlM_cons,pass]
       exact rest
 
-private theorem add_line (family : String) (line : Vive.Source.Line) :
-    Appends line.words (CodeGroup.Builder.row family · line) := by
-  have each := Appends.fold (xs := line.words) (fun s => [s]) _ (add_member family line)
-  simpa [CodeGroup.Builder.row] using each
+private theorem add_line (family : String) (columns : Bool) (line : Vive.Source.Line) :
+    Appends (if columns then line.words.take 1 else line.words) (CodeGroup.Builder.row family columns · line) := by
+  have all := Appends.fold (xs := line.words) (fun s => [s]) _ (add_member family line)
+  cases columns
+  · simpa [CodeGroup.Builder.row] using all
+  cases h : line.words with
+  | nil => simpa [CodeGroup.Builder.row,h,pure,Except.pure] using all
+  | cons k rest => simpa [CodeGroup.Builder.row,h] using add_member family line k
 
-def names (body : Array Vive.Source.Line) : List String := body.toList.flatMap (·.words)
+def names (body : Array Vive.Source.Line) (columns := false) : List String :=
+  (body.toList.drop columns.toNat).flatMap fun line => if columns then line.words.take 1 else line.words
 
-theorem body (family : String) (lines : Array Vive.Source.Line) :
-    Appends (names lines) (lines.foldlM (CodeGroup.Builder.row family) ·) := by
-  simp only [names, ← Array.foldlM_toList]
-  exact Appends.fold _ _ (add_line family)
+def vocabulary (d : Vive.Source.Declaration) := names d.body (CodeColumns.schema? d).isSome
+
+theorem body (family : String) (lines : Array Vive.Source.Line) (columns : Bool) :
+    Appends (names lines columns) (lines.foldlM (CodeGroup.Builder.row family columns) · (start := columns.toNat)) := by
+  simp only [names,Lists.foldlM_drop]
+  exact Appends.fold _ _ (add_line family columns)
 
 def Numbered (tokens : List String) (entries : List Entry) : Prop :=
   entries ≠ [] ∧ ∃ next, Reads [] 0 tokens entries next
@@ -74,16 +82,16 @@ structure Group (g : CodeGroup) (tokens : List String) : Prop where
 
 /-- The stored family is the linked header name. Column data is
     attached later, after the members and their ordinals are known. -/
-theorem read_identity (ok : CodeGroup.read d = .ok g) :
+theorem read_identity (ok : CodeGroup.read d columns = .ok g) :
     g.family = d.header.words[1]! ∧ g.attributes = none := by
   obtain ⟨_,_,done⟩ := bind_ok ok
   split at done <;> try contradiction
   cases done
   exact ⟨rfl,rfl⟩
 
-theorem read_sound (ok : CodeGroup.read d = .ok g) : Group g (names d.body) := by
+theorem read_sound (ok : CodeGroup.read d columns = .ok g) : Group g (names d.body columns) := by
   obtain ⟨_,folded,last⟩ := bind_ok ok
-  obtain ⟨_,_,parsed,model⟩ := (body ..).sound (Model.start d.body) folded
+  obtain ⟨_,_,parsed,model⟩ := (body ..).sound (Model.start d.body columns) folded
   rw [←model.list] at parsed
   have index := model.index
   rw [←model.list] at index
@@ -93,13 +101,13 @@ theorem read_sound (ok : CodeGroup.read d = .ok g) : Group g (names d.body) := b
     cases last
     exact ⟨⟨by simpa [Array.isEmpty] using filled,_,parsed⟩,index⟩
 
-theorem read_iff : (∃ g, CodeGroup.read d = .ok g ∧ g.members.toList = entries) ↔
-    Numbered (names d.body) entries := by
+theorem read_iff : (∃ g, CodeGroup.read d columns = .ok g ∧ g.members.toList = entries) ↔
+    Numbered (names d.body columns) entries := by
   constructor
   · rintro ⟨_,ok,rfl⟩
     exact (read_sound ok).numbered
   · rintro ⟨filled,_,read⟩
-    obtain ⟨b,folded,model⟩ := (body (d.sourceName?.getD d.header.words[1]!) d.body).complete (Model.start d.body) read
+    obtain ⟨b,folded,model⟩ := (body (d.sourceName?.getD d.header.words[1]!) d.body columns).complete (Model.start d.body columns) read
     refine ⟨{family := d.header.words[1]!, byName := b.byName, members := b.members},?_,model.list⟩
     have nonempty : b.members.isEmpty = false := by
       rw [←model.list] at filled
