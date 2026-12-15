@@ -201,70 +201,66 @@ private def followInput (bodies : InputBodies) (inspect : Proc → Nat → Bool)
     scalar. At a method boundary the decision follows the selected input. -/
 private def inputUse (v : RequirementView) (bank : Thunk BankEffects.Index) (scalar : Thunk InputBodies)
     (owner : Option (Thunk OwnerBodies)) (known : Thunk (List OwnerRead)) (choices : Thunk (Std.HashSet String))
-    (source : String → String) (q : CheckedProc) : InputUse := Id.run do
-  let inst := ProcInstance.mk q.decl.name (q.decl.params.map Ty.var)
-  let position := fun n i => match v.frames[n]? with
-    | some frame => if i < frame.physical then none else some (frame.ordinary i)
-    | none => some i
-  let method := fun (a : ProcInstance) => (v.methods.lookup (source a.name)).isSome
+    (source : String → String) (d : Proc) : InputUse :=
+  let inst := ProcInstance.mk d.name (d.params.map Ty.var)
+  let position : String → Nat → Option Nat := fun n => match v.frames[n]? with
+    | some frame => fun i => if i < frame.physical then none else some (frame.ordinary i)
+    | none => some
+  let method := fun (k : BankEffects.Formal) => (v.methods.lookup (source k.1.name)).isSome
   let reached := fun (next : BankEffects.Formal → Result (List BankEffects.Formal)) (roots : List BankEffects.Formal) =>
-    if roots.all (fun k => method k.1) then .ok roots else
-    Analysis.Reachable.reachableFromRoots roots fun k => if method k.1 then .ok [] else next k
+    if roots.all method then .ok roots else
+    let walk := Analysis.Reachable.reachableFromRoots roots fun k => if method k then .ok [] else next k
+    walk.map (·.filter method)
   let forward := fun (start : InputUse) (targets : List BankEffects.Formal) (duty : Proc → Nat → Option InputDuty) =>
     targets.foldl (fun out (a,j) => Id.run do
-      unless method a do return out
       let app := {a with name := source a.name}
       let some pos := position app.name j | return out
       let some needed := duty v.procedures[app.name]! pos | return out
       return out.require app needed) start
-  let mut out : InputUse := {}
-  for (s,i) in q.decl.args.zipIdx do
+  let common := deferredIndex fun _ => Std.HashSet.ofList <| known.get.filterMap fun g =>
+    if g.withoutDestinations.isEmpty then some g.position else none
+  -- Start with the symbolic arguments of this body, even for a default.
+  let slots := deferredIndex fun _ => owner.elim #[] fun index =>
+    (index.get.bodies[d.name]?).elim #[] (·.2.get)
+  let atSlot := position (source d.name)
+  let out := Analysis.Indexed.foldl d.args ({} : InputUse) fun out i s => Id.run do
+    let some input := atSlot i | return out
+    -- A type parameter can require both scalar and owner permissions.
     let view := s.ty.isView
-    unless view || unprotected q.decl i s do continue
-    let some input := position (source inst.name) i | continue
-    let next := if view then BankEffects.forwarding [] bank.get else
-      followInput scalar.get (fun d j => unprotected d j d.args[j]!)
-    -- Start inside the body, even when this worker is itself a default.
-    let .ok targets := (next (inst,i)).bind (reached next) |
-      if view then out := {out with bankWrites := input :: out.bankWrites}
-      else out := {out with scalarWrites := input :: out.scalarWrites}
-      continue
-    out := forward out targets fun d pos =>
-      if view then some (.sharedBank input pos)
-      else if unprotected d pos d.args[pos]! then some (.readOnly input pos) else none
-  -- The body of a default or an ordinary caller can offer more
-  -- than the permission common to all selected implementations.
-  if let some index := owner then
-    let common := deferredIndex fun _ => Std.HashSet.ofList <| known.get.filterMap fun g =>
-      if g.withoutDestinations.isEmpty then some g.position else none
-    -- The first hop is already symbolic in this worker's parameters.
-    let slots := deferredIndex fun _ => (index.get.bodies[inst.name]?).elim #[] (·.2.get)
-    for (s,i) in q.decl.args.zipIdx do
-      unless StorageInputs.ownedInput q.decl s do continue
-      let some input := position (source inst.name) i | continue
-      -- A choice can hide its frame, including positions reserved for an edit or a take.
-      if StorageInputs.exclusive q.decl s then
-        if choices.get.contains inst.name then out := {out with ownerWrites := input :: out.ownerWrites}
-        continue
-      let required := q.decl.requiredReadOnly.contains i
-      if !required && (StorageInputs.headerRead q.decl s i || common.get.contains i) then continue
+    let out := if view || unprotected d i s then
+      let next := if view then BankEffects.forwarding [] bank.get else
+        followInput scalar.get (fun d j => unprotected d j d.args[j]!)
+      match (next (inst,i)).bind (reached next) with
+      | .error _ =>
+        if view then {out with bankWrites := input :: out.bankWrites}
+        else {out with scalarWrites := input :: out.scalarWrites}
+      | .ok targets => forward out targets fun d pos =>
+          if view then some (.sharedBank input pos)
+          else if unprotected d pos d.args[pos]! then some (.readOnly input pos) else none
+    else out
+    let some index := owner | return out
+    unless StorageInputs.ownedInput d s do return out
+    let preserved : Option InputUse := do
+      -- A choice can hide positions reserved for an edit or a take.
+      if StorageInputs.exclusive d s then
+        guard (!choices.get.contains d.name)
+        return out
+      let required := d.requiredReadOnly.contains i
+      if !required && (StorageInputs.headerRead d s i || common.get.contains i) then return out
+      let roots ← slots.get[i]?.join
       let data := index.get
-      let roots := slots.get[i]?.join
-      if data.loans.isEmpty && roots.any List.isEmpty then continue
-      let path := do
-        let roots ← roots
-        let row ← StorageInputs.permission? data.loans inst.name i input
-        let targets ← (reached (followInput data.bodies (fun _ _ => true)) roots).toOption
-        return (row,targets)
-      let some (row,targets) := path |
-        out := {out with ownerWrites := input :: out.ownerWrites}
-        continue
-      if !required && !row.withoutDestinations.isEmpty then out := {out with ownerReads := row :: out.ownerReads}
-      out := forward out targets fun d j =>
+      let mut out := out
+      if !data.loans.isEmpty then
+        let row ← StorageInputs.permission? data.loans d.name i input
+        if !required && !row.withoutDestinations.isEmpty then out := {out with ownerReads := row :: out.ownerReads}
+      if roots.isEmpty then return out
+      let targets ← (reached (followInput data.bodies (fun _ _ => true)) roots).toOption
+      return forward out targets fun d j =>
         if data.untouched d.name j || StorageInputs.headerRead d d.args[j]! j then none
         else some (.ownerRead (if required then none else some input) j)
-  return {out with bankWrites := out.bankWrites.reverse, scalarWrites := out.scalarWrites.reverse,
-                   ownerWrites := out.ownerWrites.reverse, ownerReads := out.ownerReads.reverse}
+    return preserved.getD {out with ownerWrites := input :: out.ownerWrites}
+  {out with bankWrites := out.bankWrites.reverse, scalarWrites := out.scalarWrites.reverse,
+            ownerWrites := out.ownerWrites.reverse, ownerReads := out.ownerReads.reverse}
 
 structure MethodSelections where
   calls : String → List ProcInstance := fun _ => []
@@ -409,7 +405,7 @@ private def methodCalls (v : RequirementView) (sites : Sites) (dormant : Thunk (
 def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     (names : Std.HashMap String String := {})
     (published? : Option (String → List OwnerRead) := none) : MethodSelections :=
-  let source := fun n => names.getD n n
+  let source := if names.isEmpty then id else fun n => names.getD n n
   let ctx := deferredIndex fun _ => Effects.Context.mk p p.proceduresByName {names := []}
   let index := Thunk.mk fun _ => if names.isEmpty then ctx.get.procs else
     Analysis.toMap p.procs fun q => (source q.decl.name,q)
@@ -453,17 +449,18 @@ def RequirementView.checkedSelections (v : RequirementView) (p : Checked)
     let bodies := indexedBodies covered (fun q => StorageInputs.bodyUses p q arenas)
     -- A file has no package grant. Before emitting a forwarding duty,
     -- check whether any of the available bodies touches the position.
+    let loans := ownLoans.get
     let localRead := fun (n : String) (i : Nat) =>
-      !ownLoans.get.contains (n,some i) &&
+      (loans.isEmpty || !loans.contains (n,some i)) &&
       (bodies[n]?).any fun (_,rows) => (rows.get[i]?.join).any List.isEmpty
     let untouched := fun n i =>
       published?.isNone && !v.frames.contains n && (targets.get[n]?).any fun impls =>
         !impls.isEmpty && impls.all (fun key => localRead key i)
-    OwnerBodies.mk bodies ownLoans.get untouched
+    OwnerBodies.mk bodies loans untouched
   let choices := deferredIndex fun _ => Std.HashSet.ofList (targets.get.toList.flatMap Prod.snd)
   let paths := deferredIndex fun _ => index.get.map fun _ q => Thunk.mk fun _ =>
     let known := deferredIndex fun _ => (published?.map fun f => f q.decl.name).getD []
-    inputUse v banks scalars owner known choices source q
+    inputUse v banks scalars owner known choices source q.decl
   let inputs := fun (n : String) =>
     if (v.procedures[n]?).any (fun d => !d.isMethod && (d.args.any (·.ty.isView) || uncoveredInput d [] ||
         (owner.isSome && d.args.any (StorageInputs.ownedInput d)))) then
