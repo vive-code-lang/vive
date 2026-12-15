@@ -19,9 +19,9 @@ namespace Projection
 
 namespace Recycle
 
-abbrev Layout (p : Checked) (q : CheckedProc) := Delegate p q Create.setCode 2 (fun f => PLift (Body f Into.Reuse.code 12))
+abbrev Layout (p : Checked) (q : CheckedProc) := Owned.Layout p q (fun f => PLift (Body f Into.Reuse.code 12))
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) :=
-  delegate p q 1 Create.setCode 2 (fun f => body? f Into.Reuse.code 12)
+  Owned.inspect p q (fun f => body? f Into.Reuse.code 12)
 
 def result (v : Arena) (s : Cursor) (x : Interval) :=
   if x.live then #[some (image v s x),none] else #[none,some (wrap (Into.Reuse.image v s))]
@@ -31,19 +31,11 @@ theorem worker (g : Layout p q) (fit : Fits v z) (size : Into.Reuse.sized v) (ok
   let a := value v s x
   let b := Into.Reuse.image v s
   obtain ⟨_,ran⟩ := Into.Reuse.worker (m:=m) (pol:=pol) (p:=p) g.inner.down fit size ok
-  apply Produces.returns
-  refine Produces.start g.body (n:=4) (s:=Bank.empty.set 0 (some (wrap a))) ?_ rfl
-  refine Records.unpack (g.body.site 0) [a] rfl ?_
   by_cases live : x.live
   · simp only [Into.Reuse.result,result,live,decide_true,↓reduceIte,Bool.not_true] at ran ⊢
-    refine At.call g.target (g.body.site 1) id ran rfl (restore_keep rfl) ?_
-    refine Records.pack (g.body.site 4) [a] rfl ?_
-    exact At.finish (g.body.site 5) #[some (wrap a),none] rfl ⟨rfl,rfl,rfl⟩
+    exact Owned.lift g.target g.body a none ran
   · simp only [Into.Reuse.result,result,live,decide_false,↓reduceIte,Bool.not_false] at ran ⊢
-    refine At.call g.target (g.body.site 1) (fun u => (u.set 2 none).set 3 (some b)) ran rfl
-      (restore_pair rfl) ?_
-    refine Records.pack (g.body.site 2) [b] rfl ?_
-    exact At.finish (g.body.site 3) #[none,some (wrap b)] rfl ⟨rfl,rfl,rfl⟩
+    exact Owned.lift g.target g.body a (some b) ran
 
 end Recycle
 

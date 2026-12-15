@@ -10,6 +10,7 @@ import ViveProofs.Libraries.BTree.Entry.Header
 import ViveProofs.Libraries.BTree.Mutable.Header
 import ViveProofs.Libraries.BTree.Mutable.Cursor.Header
 import ViveProofs.Libraries.BTree.Mutable.Cursor.Set.Header
+import ViveProofs.Libraries.BTree.Retain.History
 
 namespace ViveProofs.Libraries.BTree
 
@@ -26,7 +27,8 @@ def family : Family := ⟨Op.pair.reader, Op.value.reader,
     Cursor.methods.map Cursor.reader ++ Range.methods.map Range.reader ++ Shared.ops.map Shared.reader ++
     Relations.methods.map Relations.reader ++ Algebra.methods.map Algebra.reader ++ Entry.methods.map Entry.reader ++
     Mutable.methods.map Mutable.reader ++ Mutable.Cursor.methods.map Mutable.Cursor.reader ++
-    Mutable.Cursor.Set.methods.map Mutable.Cursor.Set.reader⟩
+    Mutable.Cursor.Set.methods.map Mutable.Cursor.Set.reader ++
+    Retain.methods.map (Retain.reader false) ++ Retain.methods.map (Retain.reader true)⟩
 
 abbrev applies := family.applies
 abbrev Verified := family.Verified
@@ -85,6 +87,12 @@ theorem Verified.visit (g : Verified rs p q) (op : Mutable.Cursor.Method) (name 
 
 theorem Verified.setVisit (g : Verified rs p q) (op : Mutable.Cursor.Set.Method) (name : q.decl.sourceName = op.name) :
     Nonempty (Mutable.Cursor.Set.Header rs p q op) :=
-  g.extra (Mutable.Cursor.Set.reader op) (by simp only [family,List.mem_append,listed Mutable.Cursor.Set.reader op.listed,or_true]) name
+  g.extra (Mutable.Cursor.Set.reader op) (by simp only [family,List.mem_append,listed Mutable.Cursor.Set.reader op.listed,or_true,true_or]) name
+
+theorem Verified.retain (g : Verified rs p q) (set : Bool) (op : Retain.Method) (name : q.decl.sourceName = op.name set) :
+    Nonempty (Retain.Header rs p q set op) := by
+  refine g.extra (Retain.reader set op) ?_ name
+  cases set <;> simp only [family,List.mem_append,
+    listed (Retain.reader false) op.listed,listed (Retain.reader true) op.listed,or_true,true_or]
 
 end ViveProofs.Libraries.BTree

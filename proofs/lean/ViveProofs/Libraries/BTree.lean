@@ -7,7 +7,7 @@ import ViveProofs.Libraries.BTree.Into.Capture
 `BTree.certify files root` checks every retained `btree_get_key_value`,
 `btree_get`, `btree_copy`, `btree_set_get`, `btree_bound` and `btree_set_bound`,
 first and last readers for maps and sets, cursors, shared ranges,
-iterators and tickets in the selected graph. `Verified.found` recovers the worker,
+iterators, filter visits and tickets in the selected graph. `Verified.found` recovers the worker,
 its concrete key and payload types, its comparison procedure, and
 the order granted to that key by the source declarations.
 
@@ -156,6 +156,19 @@ each remaining key before its value, in ascending rank order, then
 releases the original storage. `Into.Clear.worker` installs a
 fresh unallocated tree. `Into.ClearReuse.worker` keeps the
 allocations and resets the empty root.
+
+`Verified.retain` covers the map and set filter constructors and
+their read-only visits. `Retain.opening` starts before rank zero
+with an empty survivor chain, or returns the input on allocation
+refusal. Over any prefix, `Retain.readHistory` steps through the
+original slots in order, borrows each key and runs the selected
+keep or remove. Removal transfers the original pair or set key.
+It links the hole to the free list. Keeping links the untouched
+pair to the previous survivor. `Retain.Prefix.scanned` describes
+every slot and the live count after the prefix, including the
+untouched suffix. Each visit needs link space for the original
+slots and preserves memory. Exhaustion returns the original scan.
+Editing and rebuilding the index on finish are separate obligations.
 
 `Into.Verified.projected` includes the consuming set, key and
 value projections. `Into.Projection.history` transfers the
