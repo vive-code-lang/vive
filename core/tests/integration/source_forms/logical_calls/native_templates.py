@@ -808,7 +808,7 @@ fragment Pick(place width,place lane,place value,syntax box)
     value = `T`.bit_width +% `T`.get()?
   static for (Flags,length,flag) in [(Mode::Bit,len,mask)]
     static for U in [`Flags`]
-      value +%= U.{length} +% U.{flag} +% U.bits
+      value +%= U::*.{length} +% U.{flag} +% U.bits
 pub fn caller() -> width lane value:word
   `source-box` := Box(Entry(23))
   expand Pick(width,lane,value,`source-box`)

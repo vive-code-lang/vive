@@ -57,13 +57,13 @@ instantiate Sizes caller `size<Width>` Width
     def test_grouped_count_keeps_each_catalog_scope(self):
         provider = self.work / "provider.vive"
         body = """pub family Sizes Arg
-  pub fn remote():word => sizeof<u8[(K).len * 10 + (Arg).len]>()
+  pub fn remote():word => sizeof<u8[(K::*.len) * 10 + (Arg::*.len)]>()
 """
         provider.write_text("codes K = A B\n" + body)
         fn = self.export("""import provider (Sizes)
 codes K = X Y Z
 instantiate Sizes K
-pub fn caller() -> here there:word => sizeof<u8[(K).len * 10 + (K).len]>(), remote()?
+pub fn caller() -> here there:word => sizeof<u8[(K::*.len) * 10 + (K::*.len)]>(), remote()?
 """, [])
         assert observe(fn)[:2] == (33, 23)
         self.check_framed()
@@ -83,7 +83,7 @@ pub fragment Read(place dst)
 """)
         assert observe(self.export(client, []))[0] == 9
         self.check_framed("sourceProgram")
-        for count in ("1/0", "u8(256)", "1+(Missing).len"):
+        for count in ("1/0", "u8(256)", "1+(Missing::*.len)"):
             message = ("'Missing' is not in the template's defining scope" if "Missing" in count
                        else f"cannot evaluate array count '{count}'")
             for body in (f"xs:word[{count}] := ..0\n  dst = xs.len", f"dst = sizeof<array<u8,{count}>>()"):

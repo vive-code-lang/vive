@@ -12,7 +12,7 @@ dynamic Reader(cursor)
 pub bytefields Layout 2 x:u8@0
 pub codes word = A B
 pub family Measure(Name)
-  pub fn Name():word => word(word.len) +% sizeof<word>()
+  pub fn Name():word => word(word::*.len) +% sizeof<word>()
 """)
     reader = package(work, "reader", "import firm (Cell as owner)\n", "firm")
     invoke(reader, error="reserved type name 'owner'")

@@ -121,7 +121,7 @@ end
         (self.work / "shapes.vive").write_text("""type `else` = u32
 codes K = A B C
 pub fragment Measure(place n, syntax Arg)
-  type.size(n, `else`[(K).len * 10 + (Arg).len])
+  type.size(n, `else`[(K::*.len) * 10 + (Arg::*.len)])
 """)
         fn = self.export("""import shapes (Measure)
 type `else` = word
@@ -141,10 +141,10 @@ pub fn caller() -> n:word
   v := match 1
     1 => type.size(3,xs[K.`len`]?)?
     _ => 0
-  if try type.size(m,u8[K.`len`]) then type.size(n,u8[1+2])
+  if try type.size(m,u8[K::*.len]) then type.size(n,u8[1+2])
   else n = 0
   match n
-    3 => type.size n array<u8,K.len+3>
+    3 => type.size n array<u8,K::*.len+3>
     _ => n = 0
   n +%= v
 """, [])
@@ -162,13 +162,13 @@ pub fn caller() -> n:word
     def test_grouped_counts_in_a_worker_and_traversal(self):
         fn = self.export("""codes K = A B
 pub fn caller() -> n:word
-  let pair:array<u8,K.len>, page:u8[(K).`len`+2]
+  let pair:array<u8,K::*.len>, page:u8[(K::*.len)+2]
   pair = ..0
   page = ..0
-  read := fn(p:&u8[K.len*2]):word
+  read := fn(p:&u8[K::*.len*2]):word
     return p.len
   s := read(&page)?
-  for item in pair where try type.size m array<u8,K.len+1>
+  for item in pair where try type.size m array<u8,K::*.len+1>
     s +%= m
   n = s
 """, [])
@@ -272,7 +272,7 @@ pub table A_B
   7 512
 """)
         fn = self.export("""import bank (A as first, A_B as second)
-pub fn caller(i:word) -> a b tag:word => first.B_x[i], second.x[i], second.tag[i]
+pub fn caller(i:word) -> a b tag:word => first::B_x[i], second::x[i], second::tag[i]
 """, [WORD])
         self.check_framed()
         assert observe(fn, 0) == (3, 7, 512)
