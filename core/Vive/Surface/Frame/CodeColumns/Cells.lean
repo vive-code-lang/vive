@@ -39,10 +39,7 @@ def cellValue (codes : Codes) (col : Column) (raw : String) : Except String Stri
     let some bits := floatingBits? p raw |
       throw s!"expected a decimal {p.spelling} literal or an integer ratio with a positive denominator, got '{raw}'"
     return toString bits.toNat
-  let .unsigned width := col.encoding | do
-    let data ← readBytes raw
-    -- A compiled header carries exact bytes, independent of the host's string escapes.
-    return data.foldl Core.ByteLiterals.appendHexByte ""
+  let .unsigned width := col.encoding | foldBytes raw Core.ByteLiterals.appendHexByte ""
   if Core.ByteLiterals.packed raw then
     return toString (← Core.WordTable.byteEntry width raw).toNat
   let value ← resolveNumber codes raw

@@ -119,18 +119,19 @@ def groupParts (member : String) : Option String → List String → List String
 def groupInput (textual : Bool) (name : String) (cells : List String) : List String :=
   if textual && cells.contains "(" then groupParts (name.takeWhile (· != '=')) none cells else cells
 
-def appendPart (parts : Array UInt8) (token : String) : Except String (Array UInt8) := do
-  let data ← (Core.ByteLiterals.decode token).mapError fun why => s!"byte fragment '{token}': {why}"
-  return parts ++ data
+@[specialize] def appendPart (emit : α → UInt8 → α) (acc : α) (token : String) : Except String α :=
+  (Core.ByteLiterals.fold token emit acc).mapError fun why => s!"byte fragment '{token}': {why}"
 
-/-- A byte cell is one literal or a group of independently decoded literals.
-    Source and compiled lookup keys share the resulting bytes. -/
-def readBytes (raw : String) : Except String (Array UInt8) := do
-  unless raw.front == '(' do return ← Core.ByteLiterals.decode raw
-  unless raw.back == ')' do throw "unterminated byte cell"
-  let pieces := Source.tokens ((raw.drop 1).dropRight 1)
-  if pieces.isEmpty then throw "empty byte cell"
-  pieces.foldlM appendPart #[]
+/-- A cell contains one literal or a group of complete literals. Append
+    their bytes directly to a lookup key or an encoded header cell. -/
+@[specialize] def foldBytes (raw : String) (emit : α → UInt8 → α) (acc : α) : Except String α :=
+  if raw.front != '(' then Core.ByteLiterals.fold raw emit acc else
+  if raw.back != ')' then .error "unterminated byte cell" else
+  match Source.tokens ((raw.drop 1).dropRight 1) with
+  | [] => .error "empty byte cell"
+  | pieces => pieces.foldlM (appendPart emit) acc
+
+def readBytes (raw : String) : Except String (Array UInt8) := foldBytes raw Array.push #[]
 
 /-- Prepare raw source cells before qualification, lookup and projection.
     Compiled declarations already contain canonical byte encodings. -/

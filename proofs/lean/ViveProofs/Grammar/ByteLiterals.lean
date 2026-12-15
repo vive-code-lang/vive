@@ -28,48 +28,39 @@ theorem short_iff : shortEscape c = some b ↔ Short c b := by
   unfold shortEscape Short
   split <;> simp_all [eq_comm]
 
-private theorem append_scalar (bytes : Array UInt8) (c : Char) :
-    pushScalar bytes c = bytes ++ (String.utf8EncodeChar c).toArray := by
+private theorem emit_scalar {emit : α → UInt8 → α} (acc : α) (c : Char) :
+    pushScalar emit acc c = (String.utf8EncodeChar c).foldl emit acc := by
   unfold pushScalar
   split
   · rename_i small
     have narrow : c.val ≤ 127 := by change c.toNat ≤ 127; omega
-    rw [String.utf8EncodeChar, if_pos narrow, Array.push_eq_append_singleton]
+    rw [String.utf8EncodeChar, if_pos narrow]
     rfl
-  · exact List.foldl_push ..
-
-private theorem append_byte (out : Array UInt8) (b : UInt8) (rest : List UInt8) :
-    out.push b ++ rest.toArray = out ++ (b :: rest).toArray := by
-  rw [List.toArray_cons, ←Array.append_assoc, Array.append_singleton]
+  · rfl
 
 private theorem Body.run {raw : List Char} {i : String.Pos} (h : Body octets raw payload) (at_ : Text.Suffix s i.byteIdx raw)
-    (out : Array UInt8) : decode.read s octets i out = .ok (out ++ payload.toArray) := by
-  induction h generalizing i out with
-  | endMark =>
-    rw [decode.read.eq_1]
+    {emit : α → UInt8 → α} (out : α) : fold.read s emit octets i out = .ok (payload.foldl emit out) := by
+  induction h generalizing i out <;> rw [fold.read.eq_1]
+  case endMark =>
     simp [current at_,exhausted at_.next_tail,pure,Except.pure]
-  | raw mark ordinary line _ ih =>
-    rw [decode.read.eq_1]
-    simp [-List.foldl_push,current at_,mark,ordinary,line,append_scalar,ih at_.next_tail,Array.append_assoc]
-  | escaped h _ ih =>
-    rw [decode.read.eq_1]
+  case raw mark ordinary line _ ih =>
+    simp [current at_,mark,ordinary,line,emit_scalar,ih at_.next_tail,List.foldl_append]
+  case escaped h _ ih =>
     simp [current at_,current at_.next_tail,h.not_hex,h.not_unicode,short_iff.mpr h,
-      ih at_.next_tail.next_tail,append_byte]
-  | hex hi lo _ ih =>
-    rw [decode.read.eq_1]
+      ih at_.next_tail.next_tail]
+  case hex hi lo _ ih =>
     have high := at_.next_tail.next_tail
     have low := high.next_tail
     simp [current at_,current at_.next_tail,current high,current low,hex_iff.mpr hi,hex_iff.mpr lo,
-      ih low.next_tail,append_byte,octet]
+      ih low.next_tail,octet]
 
-  | unicode live val valid _ ih =>
+  case unicode live val valid _ ih =>
     obtain ⟨stop, hit, after⟩ := read_unicode at_.next_tail.next_tail live val valid
-    rw [decode.read.eq_1]
-    simp [current at_,current at_.next_tail,hit,append_scalar,ih after,Array.append_assoc]
+    simp [current at_,current at_.next_tail,hit,emit_scalar,ih after,List.foldl_append]
 
-private theorem of_read {i : String.Pos} (at_ : Text.Suffix s i.byteIdx raw)
-    (seen : decode.read s octets i acc = .ok out) : ∃ bytes, Body octets raw bytes := by
-  rw [decode.read.eq_1] at seen
+private theorem of_read {emit : α → UInt8 → α} {i : String.Pos} (at_ : Text.Suffix s i.byteIdx raw)
+    (seen : fold.read s emit octets i acc = .ok out) : ∃ bytes, Body octets raw bytes := by
+  rw [fold.read.eq_1] at seen
   cases raw with
   | nil => simp [exhausted at_] at seen
   | cons c rest =>
@@ -139,46 +130,58 @@ theorem Literal.quoted {text : String} (h : Literal text bytes) : quoted text :=
   | text eq _ => simp [Vive.Core.ByteLiterals.quoted,text_iff.mpr ⟨_,eq⟩]
   | binary eq _ => simp [Vive.Core.ByteLiterals.quoted,binary_iff.mpr ⟨_,eq⟩]
 
-theorem read_iff {i : String.Pos} (tail : Text.Suffix text i.byteIdx cs) :
-    decode.read text mode i #[] = .ok bytes ↔ Body mode cs bytes.toList := by
+private theorem run_iff {emit : α → UInt8 → α} {i : String.Pos} (tail : Text.Suffix text i.byteIdx cs) :
+    fold.read text emit mode i acc = .ok out ↔
+      ∃ bs, Body mode cs bs ∧ out = bs.foldl emit acc := by
   constructor
   · intro h
-    obtain ⟨payload,valid⟩ := of_read tail h
+    obtain ⟨_,valid⟩ := of_read tail h
     rw [valid.run tail] at h
-    cases Except.ok.inj h
-    simpa using valid
-  · intro valid
-    simp [valid.run tail]
+    exact ⟨_,valid,Except.ok.inj h.symm⟩
+  · rintro ⟨_,valid,rfl⟩
+    exact valid.run tail acc
 
-/-- Production decoding computes exactly the bytes described by the
+theorem read_iff {i : String.Pos} (tail : Text.Suffix text i.byteIdx cs) :
+    fold.read text Array.push mode i #[] = .ok bytes ↔ Body mode cs bytes.toList := by
+  rw [run_iff tail]
+  cases bytes; simp
+
+/-- Production decoding supplies exactly the bytes described by the
     scalar and escape rules, with no added terminator. -/
-theorem decode_iff : decode text = .ok bytes ↔ Literal text bytes.toList := by
+theorem fold_iff {emit : α → UInt8 → α} : fold text emit acc = .ok out ↔
+    ∃ bs, Literal text bs ∧ out = bs.foldl emit acc := by
   have start := Text.Suffix.start text
   constructor
   · intro seen
-    unfold decode at seen
+    unfold fold at seen
     split at seen
     · rename_i mark
       obtain ⟨_,eq⟩ := text_iff.mp (beq_iff_eq.mp mark)
       rw [eq] at start
-      exact .text eq ((read_iff (i := ⟨1⟩) start.tail).mp seen)
+      obtain ⟨_,valid,e⟩ := (run_iff (i := ⟨1⟩) start.tail).mp seen
+      exact ⟨_,.text eq valid,e⟩
     split at seen
     · rename_i mark
       obtain ⟨_,eq⟩ := binary_iff.mp mark
       rw [eq] at start
-      exact .binary eq ((read_iff (i := ⟨2⟩) start.tail.tail).mp seen)
+      obtain ⟨_,valid,e⟩ := (run_iff (i := ⟨2⟩) start.tail.tail).mp seen
+      exact ⟨_,.binary eq valid,e⟩
     · contradiction
-  · intro lit
+  · rintro ⟨_,lit,rfl⟩
     cases lit with
     | text eq body =>
       rw [eq] at start
-      simp only [decode,text_iff.mpr ⟨_,eq⟩,beq_self_eq_true,if_true]
-      exact (read_iff (i := ⟨1⟩) start.tail).mpr body
+      simp only [fold,text_iff.mpr ⟨_,eq⟩,beq_self_eq_true,if_true]
+      exact body.run (i := ⟨1⟩) start.tail acc
     | binary eq body =>
       rw [eq] at start
       have first : text.front = 'b' := start.char
-      simp [decode,first,binary_iff.mpr ⟨_,eq⟩]
-      exact (read_iff (i := ⟨2⟩) start.tail.tail).mpr body
+      simp [fold,first,binary_iff.mpr ⟨_,eq⟩]
+      exact body.run (i := ⟨2⟩) start.tail.tail acc
+
+theorem decode_iff : decode text = .ok bytes ↔ Literal text bytes.toList := by
+  rw [decode,fold_iff]
+  cases bytes; simp
 
 theorem decoded : (decode s).isOk ↔ ∃ bs, Literal s bs := by
   constructor

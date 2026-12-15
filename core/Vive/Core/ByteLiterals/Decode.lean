@@ -14,9 +14,9 @@ def shortEscape : Char → Option UInt8
   | 'n' => some 10 | 'r' => some 13 | 't' => some 9 | '0' => some 0
   | _ => none
 
-@[inline] def pushScalar (bytes : Array UInt8) (c : Char) :=
-  if c.toNat < 128 then bytes.push c.toNat.toUInt8
-  else (String.utf8EncodeChar c).foldl Array.push bytes
+@[inline] def pushScalar (emit : α → UInt8 → α) (acc : α) (c : Char) : α :=
+  if c.toNat < 128 then emit acc c.toNat.toUInt8
+  else (String.utf8EncodeChar c).foldl emit acc
 
 /-- Read the braced hexadecimal scalar after a text escape. -/
 def unicode (token : String) (start : String.Pos) :
@@ -46,17 +46,17 @@ where
 
 /-- Text emits UTF-8. A b-prefixed literal can supply arbitrary octets.
     Neither form adds a terminator. -/
-def decode (token : String) : Result (Array UInt8) :=
-  if token.front == '"' then read false ⟨1⟩ #[]
-  else if binary token then read true ⟨2⟩ #[]
+@[inline] def fold (token : String) (emit : α → UInt8 → α) (init : α) : Result α :=
+  if token.front == '"' then read false ⟨1⟩ init
+  else if binary token then read true ⟨2⟩ init
   else throw "expected a text or byte literal"
 where
-  read (octets : Bool) (pos : String.Pos) (bytes : Array UInt8) : Result (Array UInt8) :=
+  @[specialize] read (octets : Bool) (pos : String.Pos) (acc : α) : Result α :=
     if h : token.atEnd pos then throw "unterminated byte literal" else
     let c := token.get' pos h
     let next := token.next' pos h
     if c == '"' then
-      if token.atEnd next then pure bytes else throw "unexpected text after byte literal"
+      if token.atEnd next then pure acc else throw "unexpected text after byte literal"
     else if c == '\\' then
       if slash : token.atEnd next then throw "unterminated byte literal" else
       let escape := token.get' next slash
@@ -67,19 +67,19 @@ where
         let low := token.next' after h₁
         if h₂ : token.atEnd low then throw "unknown byte escape '\\x'" else
         match hex (token.get' after h₁), hex (token.get' low h₂) with
-        | some hi, some lo => read octets (token.next' low h₂) (bytes.push (16 * hi + lo).toUInt8)
+        | some hi, some lo => read octets (token.next' low h₂) (emit acc (16 * hi + lo).toUInt8)
         | _, _ => throw "expected two hex digits after \\x"
       else if escape == 'u' then
         if octets then throw "use \"...\" for a \\u Unicode escape" else
         match unicode token after with
         | .error msg => throw msg
-        | .ok (scalar,stop) => read octets stop.val (pushScalar bytes scalar)
+        | .ok (scalar,stop) => read octets stop.val (pushScalar emit acc scalar)
       else
         match shortEscape escape with
-        | some b => read octets after (bytes.push b)
+        | some b => read octets after (emit acc b)
         | none => throw s!"unknown byte escape '\\{escape}'"
     else if c == '\n' then throw "line break in quoted literal"
-    else read octets next (pushScalar bytes c)
+    else read octets next (pushScalar emit acc c)
   termination_by token.utf8ByteSize - pos.byteIdx
   decreasing_by
     all_goals
@@ -89,12 +89,14 @@ where
       simp +zetaDelta only [String.next'_eq]
       repeat first | exact token.lt_next _ | apply Nat.lt_trans _ (token.lt_next _)
 
+def decode (token : String) : Result (Array UInt8) := fold token Array.push #[]
+
 @[inline] def packed (token : String) :=
   token.front == 'b' && token.get ⟨1⟩ == 'e' && token.get ⟨2⟩ == '"'
 
 /-- Decode the octets of one big-endian table entry. -/
 @[inline] def decodePacked (token : String) : Result (Array UInt8) :=
-  if packed token then decode.read token true ⟨3⟩ #[]
+  if packed token then fold.read token Array.push true ⟨3⟩ #[]
   else .error s!"expected a word literal, got '{token}'"
 
 end Vive.Core.ByteLiterals

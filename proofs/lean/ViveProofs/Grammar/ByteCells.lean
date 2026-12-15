@@ -4,7 +4,7 @@ import ViveProofs.Grammar.ByteLiterals
 
 namespace ViveProofs.Grammar.ByteCells
 
-open Vive.Surface.Frame.CodeColumns (readBytes appendPart)
+open Vive.Surface.Frame.CodeColumns (readBytes appendPart foldBytes)
 open Vive.Core.Result (bind_ok)
 
 /-- A group appends the literal bytes of each complete token in order. -/
@@ -19,53 +19,49 @@ def Literal (text : String) (bytes : List UInt8) : Prop :=
     text.back = ')' ∧ parts ≠ [] ∧ Pieces parts [] bytes
   else ByteLiterals.Literal text bytes
 
-private theorem append_iff :
-    appendPart start token = .ok data ↔
-      ∃ bytes, ByteLiterals.Literal token bytes ∧ data = start ++ bytes.toArray := by
-  cases decoded : Vive.Core.ByteLiterals.decode token with
-  | error e =>
-    simp only [appendPart,decoded,Except.mapError,bind,Except.bind]
-    constructor
-    · intro bad; contradiction
-    · rintro ⟨xs,h,_⟩
-      have found := (ByteLiterals.decode_iff (bytes := xs.toArray)).mpr h
-      rw [decoded] at found; contradiction
-  | ok xs =>
-    simp only [appendPart,decoded,Except.mapError,bind,Except.bind,pure,Except.pure,Except.ok.injEq]
-    constructor
-    · intro eq; exact ⟨xs.toList,ByteLiterals.decode_iff.mp decoded,by simpa using eq.symm⟩
-    · rintro ⟨ys,h,rfl⟩
-      have found := (ByteLiterals.decode_iff (bytes := ys.toArray)).mpr h
-      rw [decoded] at found
-      rw [Except.ok.inj found]
+variable {emit : α → UInt8 → α}
 
-private theorem collect (xs : List String) (start data : Array UInt8) :
-    xs.foldlM appendPart start = .ok data ↔ Pieces xs start.toList data.toList := by
+private theorem append_iff :
+    appendPart emit acc token = .ok data ↔
+      ∃ bytes, ByteLiterals.Literal token bytes ∧ data = bytes.foldl emit acc := by
+  unfold appendPart
+  have valid := ByteLiterals.fold_iff (emit := emit) (text := token) (acc := acc) (out := data)
+  cases e : Vive.Core.ByteLiterals.fold token emit acc <;> simpa [e,Except.mapError] using valid
+
+private theorem collect (xs : List String) (start : List UInt8) :
+    xs.foldlM (appendPart emit) (start.foldl emit acc) = .ok data ↔
+      ∃ bs, Pieces xs start bs ∧ data = bs.foldl emit acc := by
   induction xs generalizing start with
-  | nil => simp [Pieces,pure,Except.pure]
+  | nil => simp [Pieces,pure,Except.pure,eq_comm]
   | cons token xs ih =>
-    rw [List.foldlM_cons,Pieces]
+    rw [List.foldlM_cons]
     constructor
     · intro ok
       obtain ⟨next,one,more⟩ := bind_ok ok
       obtain ⟨vs,read,rfl⟩ := append_iff.mp one
-      exact ⟨vs,read,by simpa using (ih _).mp more⟩
-    · rintro ⟨vs,read,more⟩
+      rw [←List.foldl_append,ih] at more
+      obtain ⟨bs,tail,eq⟩ := more
+      exact ⟨bs,⟨vs,read,tail⟩,eq⟩
+    · rintro ⟨bs,⟨vs,read,tail⟩,eq⟩
       rw [append_iff.mpr ⟨vs,read,rfl⟩]
-      simp only [bind,Except.bind,ih]
-      simpa using more
+      simp only [bind,Except.bind,←List.foldl_append,ih]
+      exact ⟨bs,tail,eq⟩
 
-theorem decode_iff : readBytes text = .ok bytes ↔ Literal text bytes.toList := by
-  unfold readBytes Literal
+theorem fold_iff : foldBytes text emit acc = .ok out ↔
+    ∃ bs, Literal text bs ∧ out = bs.foldl emit acc := by
+  unfold foldBytes Literal
   by_cases group : text.front = '('
   · by_cases closed : text.back = ')'
-    · simp only [group,closed,beq_self_eq_true,↓reduceIte,true_and]
-      let parts := Vive.Source.tokens ((text.drop 1).dropRight 1)
-      change (if parts.isEmpty then throw "empty byte cell" else parts.foldlM appendPart #[]) = .ok _ ↔ parts ≠ [] ∧ Pieces parts [] _
+    · simp [group,closed]
+      generalize Vive.Source.tokens ((text.drop 1).dropRight 1) = parts
       cases parts with
       | nil => simp
-      | cons tok more => simpa using collect (tok :: more) #[] bytes
-    · simp [group,closed,bind,Except.bind,throw,pure,Except.pure]
-  · simpa [group] using (ByteLiterals.decode_iff (text := text) (bytes := bytes))
+      | cons tok more => simpa using collect (emit := emit) (acc := acc) (data := out) (tok :: more) []
+    · simp [group,closed]
+  · simpa [group] using (ByteLiterals.fold_iff (emit := emit) (acc := acc) (text := text) (out := out))
+
+theorem decode_iff : readBytes text = .ok bytes ↔ Literal text bytes.toList := by
+  rw [readBytes,fold_iff]
+  cases bytes; simp
 
 end ViveProofs.Grammar.ByteCells

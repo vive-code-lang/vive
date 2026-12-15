@@ -35,9 +35,9 @@ def check (t : WordTable) : Result Unit := do
   let atRow := fun msg => s!"{location}: table '{name}'[{i}]: {msg}"
   if ByteLiterals.quoted token then
     unless width == .u8 do throw <| atRow "a quoted byte sequence requires a u8 table"
-    let bytes ← (ByteLiterals.decode token).mapError atRow
-    if i + bytes.size > TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
-    return bytes.foldl (fun words byte => words.push byte.toUInt64) data
+    let values ← (ByteLiterals.fold token (fun words byte => words.push byte.toUInt64) data).mapError atRow
+    if values.size > TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
+    return values
   if i == TableSpec.maxCount then throw <| atRow s!"more than {TableSpec.maxCount} entries"
   let n ← (scalar width token).mapError atRow
   if n > max then throw <| atRow s!"'{token}' does not fit in u{width.bits}"

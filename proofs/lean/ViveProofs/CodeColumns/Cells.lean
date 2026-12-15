@@ -110,25 +110,10 @@ theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
     cell codes site ⟨name,label,.bytes⟩ raw = .ok text ↔
       ∃ data, Grammar.ByteCells.Literal raw data ∧ text = Text.Hex.encode data := by
   rw [cell_ok]
-  unfold cellValue
-  dsimp only
-  cases read : Vive.Surface.Frame.CodeColumns.readBytes raw with
-  | error e =>
-    simp only [bind,Except.bind]
-    constructor
-    · intro bad; contradiction
-    · rintro ⟨data,h,_⟩
-      have pass := (Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr h
-      rw [read] at pass; contradiction
-  | ok bytes =>
-    simp only [bind,Except.bind,pure,Except.pure,Text.Hex.appended,String.empty_append,Except.ok.injEq]
-    constructor
-    · intro eq
-      exact ⟨_,Grammar.ByteCells.decode_iff.mp read,eq.symm⟩
-    · rintro ⟨data,h,rfl⟩
-      have pass := (Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr h
-      cases Except.ok.inj (read.symm.trans pass)
-      rfl
+  change Vive.Surface.Frame.CodeColumns.foldBytes raw Vive.Core.ByteLiterals.appendHexByte "" = .ok text ↔ _
+  have enc (xs : List UInt8) : xs.foldl Vive.Core.ByteLiterals.appendHexByte "" = Text.Hex.encode xs := by
+    simpa using Text.Hex.appended xs.toArray ""
+  simp only [Grammar.ByteCells.fold_iff,enc]
 
 /-- Decoding an admitted header cell recovers every byte of its physical
     source literal, including zero and unpaired non-UTF-8 bytes. -/

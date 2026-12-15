@@ -8,8 +8,8 @@ namespace ViveProofs.CoreSyntax.Physical.Tables
 open Vive.Core (WordWidth)
 open Vive.Core.WordTable (appendEntry scalar maxWord)
 open Vive.Core.TableSpec (maxCount)
-open Vive.Core.ByteLiterals (decode)
-open Grammar.ByteLiterals (Literal)
+open Vive.Core.ByteLiterals (fold)
+open Grammar.ByteLiterals (Literal fold_iff)
 
 inductive Entry : WordWidth → String → List UInt64 → Prop
   | one (src : Scalar wd tok value) (bound : Fits wd value) : Entry wd tok [value]
@@ -41,10 +41,11 @@ theorem Entry.emit {data : Array UInt64} (h : Entry w token ns) (room : data.siz
       Except.mapError,bind,Except.bind,pure,Except.pure]
     apply Array.toList_inj.mp; simp
   | bytes src =>
+    have emitted := (fold_iff (emit := fun words byte => words.push byte.toUInt64) (acc := data)).mpr
+      ⟨_,src,(gather _ data).symm⟩
     simp only [List.length_map] at room
-    simp [appendEntry,src.quoted,u8,decode_list.mpr src,Nat.not_lt_of_ge room,
+    simp [appendEntry,src.quoted,u8,emitted,Nat.not_lt_of_ge room,
       Except.mapError,bind,Except.bind,pure,Except.pure]
-    apply gather
 
 theorem entry_iff {data : Array UInt64} (init : data.size ≤ maxCount) :
     appendEntry name loc w (maxWord w) data token = .ok out ↔
@@ -54,14 +55,16 @@ theorem entry_iff {data : Array UInt64} (init : data.size ≤ maxCount) :
     by_cases str : Vive.Core.ByteLiterals.quoted token
     · by_cases byte : w = .u8
       · subst w
-        cases e : decode token with
+        cases e : fold token (fun words byte => words.push byte.toUInt64) data with
         | error _ => simp [appendEntry,str,u8,e,Except.mapError,bind,Except.bind,pure,Except.pure] at ok
-        | ok bs =>
-          by_cases room : data.size + bs.size > maxCount
-          · simp [appendEntry,str,u8,e,room,Except.mapError,bind,Except.bind,pure,Except.pure] at ok
-          · have h := Entry.bytes (Grammar.ByteLiterals.decode_iff.mp e)
-            have avail : data.size + (bs.toList.map UInt8.toUInt64).length ≤ maxCount := by simpa using room
-            exact ⟨_,h,avail,Except.ok.inj (ok.symm.trans (h.emit avail))⟩
+        | ok values =>
+          obtain ⟨bs,lit,rfl⟩ := fold_iff.mp e
+          rw [gather] at e
+          simp [appendEntry,str,u8,e,Except.mapError,bind,Except.bind,pure,Except.pure] at ok
+          split at ok
+          · contradiction
+          · rename_i room
+            exact ⟨_,.bytes lit,by simpa using room,Except.ok.inj ok.symm⟩
       · simp [appendEntry,str,u8,byte,bind,Except.bind] at ok
     · by_cases full : data.size = maxCount
       · simp [appendEntry,str,full,bind,Except.bind,pure,Except.pure] at ok

@@ -8,9 +8,8 @@ import ViveProofs.Text.Prefix
     quoted suffix. Their leading character distinguishes them from
     unquoted integers. -/
 namespace ViveProofs.CoreSyntax.Physical.Tables
-open Grammar.ByteLiterals (Literal decode_iff)
 open Vive.Source (tableWord?)
-open Vive.Core.ByteLiterals (decode packed decodePacked)
+open Vive.Core.ByteLiterals (packed decodePacked)
 
 def Big (token : String) (bytes : List UInt8) :=
   ∃ tail, token.toList = 'b' :: 'e' :: '"' :: tail ∧ Grammar.ByteLiterals.Body true tail bytes
@@ -50,8 +49,5 @@ theorem unquoted (read : tableWord? s = .ok (some n)) : Vive.Core.ByteLiterals.q
   simp only [Vive.Core.ByteLiterals.quoted,Bool.or_eq_true,beq_iff_eq,Grammar.ByteLiterals.text_iff,
     Grammar.ByteLiterals.binary_iff] at start
   rcases start with ⟨_,eq⟩ | ⟨_,eq⟩ <;> rw [other eq (by decide)] at read <;> cases read
-
-theorem decode_list : decode text = .ok (List.toArray bytes) ↔ Literal text bytes := by
-  rw [decode_iff,List.toList_toArray]
 
 end ViveProofs.CoreSyntax.Physical.Tables
