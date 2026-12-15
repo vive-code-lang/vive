@@ -1,6 +1,6 @@
 --- a/core/Vive/Surface/Frame/Arguments/Groups.lean
 +++ b/core/Vive/Surface/Frame/Arguments/Groups.lean
-@@ -81,12 +81,23 @@
+@@ -81,12 +81,26 @@
    if (form matches .positional) && (defaults.isEmpty || args.length ≥ fields.length) then return args
    declaredOperands "record field" site defaults fields Prod.fst args expr unlabel literal
  
@@ -8,10 +8,13 @@
 +  if marker == "" || marker == "&" then marker ++ name else marker ++ " " ++ name
 +
 +def forwardingEvent (file : String) (site : Site) (kind : String) (fields : List β)
-+    (overrides : List (Token × α)) (key : β → String) (changed : β → String → Option String) :=
-+  let roles := fields.map fun field =>
++    (overrides : List (Token × α)) (key : β → String) (changed : β → String → Option String)
++    (selected : β → Bool := fun _ => true) :=
++  let roles := fields.filterMap fun field => do
 +    let name := key field
-+    (name, if overrides.any (·.1.text == name) then some "" else changed field name)
++    if overrides.any (·.1.text == name) then return (name,some "")
++    guard (selected field)
++    return (name,changed field name)
 +  let location := Lean.Json.mkObj [("argument", Lean.toJson (file, site.line, site.column))]
 +  "VIVE491 " ++ (Lean.Json.arr #[.str "forwarding", location, Lean.toJson (kind, roles)]).compress
 +
@@ -25,7 +28,7 @@
    if scope.widths.isEmpty then return args
    let range := fun a => operandRange? (term a)
    let group := fun a => groupSource? scope (range a)
-@@ -149,6 +160,18 @@
+@@ -149,6 +163,18 @@
          overrides.takeWhile (fun (label,_) => keys.contains label.text)
        else overrides
        result ← groupMembers memberKey supply selected within result
@@ -65,7 +68,7 @@
 +      let role := st.sourceRole f.name
 +      if st.cursor.hasPlace f.name && (defaults.contains f.name || role != name) then some role else none
 +    dbg_trace (forwardingEvent st.cursor.path site.toSite "frame" omitted overrides
-+      (fun f => inputLabel names f.name) captured)
++      (fun f => inputLabel names f.name) captured (fun f => !f.live || st.cursor.hasPlace f.name))
      placeOverrides omitted overrides (fun f => inputLabel names f.name) fun field =>
        forwardRole site field.name field.live FrameActual.place fallback (inputLabel names)
  
@@ -87,7 +90,7 @@
      | .error reason => problem site reason
      | .ok xs => pure xs
    namedRange site args fields rangeArgument namedArgument? fun gap omitted overrides => do
-@@ -210,6 +219,23 @@
+@@ -210,6 +219,24 @@
      let some select := operandSources? range current.sourceFields target gap.site current.cursor.hasPlace
        | problem site "a lexical fallback needs a known record source"
      let names := inputLabels target
@@ -107,7 +110,8 @@
 +          return explicitInput marker role
 +        guard (marker == "move" || key f != name)
 +        return explicitInput marker (← operandPath? value)
-+      dbg_trace (forwardingEvent current.cursor.path gap.site kind omitted overrides (inputLabel names ∘ key) changed)
++      dbg_trace (forwardingEvent current.cursor.path gap.site kind omitted overrides (inputLabel names ∘ key) changed
++        (fun f => !(select (key f) matches some (.fill _))))
      placeOverrides omitted overrides (inputLabel names ∘ key) fun field => do
        let label := gap.site.token (key field)
        match suppliedOperand (← get) label (select (key field)) with
