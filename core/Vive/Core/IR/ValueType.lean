@@ -112,12 +112,38 @@ def headHash : Ty → UInt64
   | .destinations _ => 21 | .destination _ => 22
   | .cell _ => 20 | .buf _ => 12 | .slots _ => 13 | .compact _ => 14 | .ref _ => 15 | .slice _ => 16
 
+/-- The type inside a unary constructor. Nominal arguments are handled separately. -/
+@[inline,simp] def inner? : Ty → Option Ty
+  | .view _ t | .array _ t | .arrayPrefix _ t | .destinations t | .destination t | .cell t
+  | .buf t | .slots t | .compact t | .ref t | .slice t => some t
+  | _ => none
+
+/-- Rebuild a unary type after matching its child. -/
+@[inline,simp] abbrev withInner (ty value : Ty) : Ty :=
+  match ty with
+  | .array n _ => .array n value
+  | .arrayPrefix n _ => .arrayPrefix n value
+  | .view w _ => .view w value
+  | .slice _ => .slice value
+  | .ref _ => .ref value
+  | .buf _ => .buf value
+  | .cell _ => .cell value
+  | .slots _ => .slots value
+  | .compact _ => .compact value
+  | .destination _ => .destination value
+  | .destinations _ => .destinations value
+  | _ => ty
+
+theorem inner_lt (h : inner? t = some u) : sizeOf u < sizeOf t := by
+  cases t <;> simp [inner?] at h
+  all_goals subst u; simp <;> omega
+
 instance : Hashable Ty where
   hash t := match t with
     | .named _ args => args.foldl (fun h a => mixHash h a.headHash) t.headHash
-    | .destinations e | .destination e
-    | .view _ e | .array _ e | .arrayPrefix _ e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
-    | _ => t.headHash
+    | other => match other.inner? with
+      | some e => mixHash t.headHash e.headHash
+      | none => t.headHash
 
 def intDomain? : Ty → Option IntDomain
   | .word => some .word | .octet => some .octet | .integer i => some i.storage
@@ -143,20 +169,12 @@ def Ty.sharedSlice : Ty → Ty
 def Ty.subst (t : Ty) (bindings : List (String × Ty)) (expand := false) : Ty := match t with
   | .var n => (bindings.lookup n).getD t
   | .named n args => .named n (args.map (fun a => a.subst bindings expand))
-  | .view w e => .view w (e.subst bindings expand)
-  | .array n e => .array n (e.subst bindings expand)
-  | .arrayPrefix n e => .arrayPrefix n (e.subst bindings expand)
-  | .destinations e => .destinations (e.subst bindings expand)
-  | .destination e => .destination (e.subst bindings expand)
-  | .cell e => .cell (e.subst bindings expand)
-  | .buf e => .buf (e.subst bindings expand)
-  | .slots e => .slots (e.subst bindings expand)
-  | .compact e => .compact (e.subst bindings expand)
-  | .ref e => .ref (e.subst bindings expand)
+  | .view _ e | .array _ e | .arrayPrefix _ e | .destinations e | .destination e
+  | .cell e | .buf e | .slots e | .compact e | .ref e => t.withInner (e.subst bindings expand)
   | .slice e =>
     let elem := e.subst bindings expand
     match expand with | false => .slice elem | true => .sharedSlice elem
-  | s => s
+  | other => other
 
 theorem Ty.subst_empty (t : Ty) : t.subst [] = t := by
   induction t using Ty.rec (motive_2 := fun xs => xs.map (·.subst []) = xs)

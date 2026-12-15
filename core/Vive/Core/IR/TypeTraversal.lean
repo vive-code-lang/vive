@@ -4,32 +4,6 @@ import Vive.Core.IR.ValueType
 /-! Walk type syntax, including nominal arguments absent from stored fields. -/
 namespace Vive.Core.Ty
 
-/-- The type inside a unary constructor. Nominal arguments are handled separately. -/
-@[inline] def inner? : Ty → Option Ty
-  | .view _ t | .array _ t | .arrayPrefix _ t | .destinations t | .destination t | .cell t
-  | .buf t | .slots t | .compact t | .ref t | .slice t => some t
-  | _ => none
-
-/-- Rebuild a unary type after matching its child. -/
-@[inline] def withInner (ty value : Ty) : Ty :=
-  match ty with
-  | .array n _ => .array n value
-  | .arrayPrefix n _ => .arrayPrefix n value
-  | .view w _ => .view w value
-  | .slice _ => .slice value
-  | .ref _ => .ref value
-  | .buf _ => .buf value
-  | .cell _ => .cell value
-  | .slots _ => .slots value
-  | .compact _ => .compact value
-  | .destination _ => .destination value
-  | .destinations _ => .destinations value
-  | _ => ty
-
-theorem inner_lt (h : inner? t = some u) : sizeOf u < sizeOf t := by
-  cases t <;> simp [inner?] at h
-  all_goals subst u; simp <;> omega
-
 mutual
   /-- Stop at the first matching subterm. -/
   @[specialize test] def anyTerm (test : Ty → Bool) (t : Ty) : Bool :=

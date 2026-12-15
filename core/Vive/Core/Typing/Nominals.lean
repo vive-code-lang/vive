@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
 import Vive.Core.Typing.Duties
-import Vive.Core.Typing.Nominals.Terms
-import Vive.Core.TypeGrowth
+import Vive.Core.TypeGrowth.Terms
 
 /-! Finiteness of structural permission demand, including recursive
     generic records. A parameter may flow around a cycle unchanged.
@@ -11,31 +10,15 @@ namespace Vive.Core.Typing.Nominals
 
 private abbrev Binding := List (String × Ty)
 
-private def variables (t : Ty) :=
-  (terms t).filterMap fun | .var name => some name | _ => none
+private abbrev variables := TypeGrowth.parameters
 
 private theorem isVar : name ∈ variables t ↔ Ty.var name ∈ terms t := by
-  simp only [variables,List.mem_filterMap]
   constructor
-  · rintro ⟨u,hu,eq⟩
-    split at eq
-    · cases Option.some.inj eq; exact hu
-    · contradiction
-  · exact fun hit => ⟨_,hit,rfl⟩
-
-private theorem subst_agrees (t : Ty) (a b : Binding)
-    (agree : ∀ v ∈ variables t, (Ty.var v).subst a = (Ty.var v).subst b) : t.subst a = t.subst b := by
-  have sub : ∀ c ∈ parts t, c.subst a = c.subst b := by
-    intro c hc
-    apply subst_agrees
-    intro v hv
-    exact agree v (isVar.mpr <| mem_terms.mpr (.inr ⟨c,hc,isVar.mp hv⟩))
-  cases t
-  case var name => exact agree name (isVar.mpr (self _))
-  case named name args => simp only [Ty.subst]; congr 1; exact List.map_congr_left sub
-  all_goals simp [parts] at sub; simp_all [Ty.subst]
-termination_by sizeOf t
-decreasing_by exact smaller hc
+  · rintro h
+    obtain ⟨⟨_,b⟩,hit,rfl⟩ := List.mem_map.mp h
+    exact TypeGrowth.occurrence hit
+  · intro hit
+    exact List.mem_map_of_mem (TypeGrowth.term_marked hit)
 
 /-- The finite sets in this argument live only in the proof. Permission
     discovery never enumerates substitutions or generates type instances
@@ -77,7 +60,7 @@ private theorem keep (h : t ∈ words) (n : Nat) : t ∈ pool words n := lift (N
 private theorem instantiate (ht : t ∈ words) (args : ∀ x ∈ variables t, (Ty.var x).subst σ ∈ pool words n) :
     t.subst σ ∈ pool words (n+1) := by
   obtain ⟨β,yes,all⟩ := realizes _ _ _ args
-  rw [subst_agrees t σ β all]
+  rw [TypeGrowth.subst_eq all]
   exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨t,ht,List.mem_map_of_mem yes⟩)
 
 open TypeGrowth (Vertex Edge)
@@ -132,11 +115,7 @@ def Ranked (rs : List Record) (rank : Vertex → Nat) :=
 private theorem edge_of (ranked : Ranked rs rank) (record : r ∈ rs) (field : f ∈ r.fields)
     (term : .named name ts ∈ terms f.ty) (arg : (v,t) ∈ argsAt rs name ts) (var : x ∈ variables t) :
     rank (r.name,x) + (if t != Ty.var x then 1 else 0) ≤ rank (name,v) := by
-  apply ranked ⟨_,_,_⟩
-  apply List.mem_flatMap.mpr
-  refine ⟨r,record,List.mem_flatMap.mpr ⟨f,field,List.mem_flatMap.mpr ⟨_,term,?_⟩⟩⟩
-  simp only [links,indexed]
-  exact List.mem_flatMap.mpr ⟨_,arg,List.mem_map_of_mem var⟩
+  exact ranked _ (origin_iff.mpr (.field record field term arg (isVar.mp var)))
 
 private noncomputable def vocabulary (rs : List Record) (roots : List Ty) :=
   (roots ++ rs.flatMap (fun r => r.fields.map (·.ty))).flatMap terms

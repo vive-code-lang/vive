@@ -6,14 +6,13 @@ namespace Vive.Core.Typing.Nominals
 
 def parts : Ty → List Ty
   | .named _ ts => ts
-  | .view _ t | .array _ t | .arrayPrefix _ t | .destinations t | .destination t | .cell t | .buf t
-  | .slots t | .compact t | .ref t | .slice t => [t]
-  | _ => []
+  | t => t.inner?.toList
 
 theorem smaller (h : u ∈ parts t) : sizeOf u < sizeOf t := by
-  cases t <;> simp [parts] at h
-  case named n ts => have := List.sizeOf_lt_of_mem h; simp; omega
-  all_goals subst u; simp <;> omega
+  unfold parts at h
+  split at h
+  · have := List.sizeOf_lt_of_mem h; simp; omega
+  · exact Ty.inner_lt (by simpa using h)
 
 def terms (t : Ty) : List Ty := t :: (parts t).attach.flatMap (fun c => terms c.val)
 termination_by sizeOf t

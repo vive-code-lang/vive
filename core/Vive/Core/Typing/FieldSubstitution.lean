@@ -25,7 +25,7 @@ private theorem bound (hit : name ∈ ps) : Composes ps (.var name) := by
 
 theorem Formed.composes (h : Formed readRecord ps scope t) : Composes ps t := by
   intro args size bs
-  induction h <;> simp only [Ty.subst]
+  induction h <;> simp only [Ty.subst,Ty.withInner]
   case var n known => simpa [Ty.subst] using bound known args size bs
   case named known arity host methods anchored args ih =>
     rw [List.map_map]

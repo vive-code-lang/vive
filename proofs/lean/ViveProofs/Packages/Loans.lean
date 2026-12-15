@@ -112,7 +112,7 @@ theorem seed (b : Borrows q i ty) (exposed : k ∈ StorageInputs.exposed layouts
   refine List.mem_flatMap.mpr ⟨.step op x y,member,?_⟩
   change _ ∈ (StorageInputs.withLoan? _ op).getD []
   rw [loan _ borrowed]
-  have vars := congrFun (TypeQuery.memo (q.decl.slots.filterMap (·.ty.inner?)) id
+  have vars (types : List Ty) := congrFun (TypeQuery.memo types id
     (fun _ => true) (StorageInputs.exposed layouts q.decl)).property ty
   rcases kind with ref | slice
   all_goals
