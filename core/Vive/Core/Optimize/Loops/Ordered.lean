@@ -255,7 +255,9 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
   | none => pure ()
   unless scalarRegion p r do return {}
   let motion := fun (m : Motion.Plan) =>
-    if m.items.isEmpty || ((Motion.entryBody? p r).isNone && m.items.all (elementOffset p)) then none
+    -- A separate cursor hides both values when the native compiler can unroll a pair.
+    if m.items.isEmpty || (trips.any (· ≤ 2) && m.items.all (fun i => i.init matches .linear ..)) ||
+        ((Motion.entryBody? p r).isNone && m.items.all (elementOffset p)) then none
     else some (Plan.motion (p := p) r m)
   if let some c := counted? p r f defs proved ranges then
     if c.bulk.isNone && c.guards.isEmpty && c.spans.isEmpty && c.fields.probes.isEmpty &&

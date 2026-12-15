@@ -102,19 +102,16 @@ private def appendPatterns (info : Info p) (sites : Array Nat)
     unit-trip proof. Keep the offer order stable when competing schedules tie. -/
 private def lapOffers (p : CheckedProc) (stored : StoredWord.Plan p) (info : Info p) :
     Array (Offer p stored) × Array (Offer p stored) := Id.run do
-  let mut structured := #[]
-  let allowStructured := !Parallel.hasGate p
+  let allowPeeling := !Parallel.hasGate p
   let mut counted := #[]
   let mut peeled := #[]
   for r in info.regions do
     let some spine := Spine.read? p r | continue
     let unit := Thunk.mk fun _ => spine.unitTrip?
-    if allowStructured && ((spine.limit matches .lit _) || r.parent.isSome) then
+    if allowPeeling && r.parent.isSome && (spine.limit matches .reg _) then
       if let some used := StructuredLoop.increment? spine then
         let row : StructuredLoop.Loop p := ⟨spine,used.down⟩
-        if let .lit n := row.limit then
-          structured := structured.push (offer info row.head (.lap (.structured row)) {scalar := {branches := 1}, trips := some n.toNat})
-        else if let some trip := row.short? unit then
+        if let some trip := row.short? unit then
           peeled := peeled.push (offer info trip.head (.lap (.peeled trip))
             {scalar := {branches := 1}, entry := {branches := 1}, addedInstructions := trip.pcs.length})
     if let some row := CountedAccess.Loop.ofSpine? spine stored r unit then
@@ -126,7 +123,7 @@ private def lapOffers (p : CheckedProc) (stored : StoredWord.Plan p) (info : Inf
         else row.body.length
       counted := counted.push (offer info row.head (.lap (.fitted row))
         {scalar := {branches := reads+1}, entry := {branches := reads+extra}, addedInstructions := (1+extra)*steps})
-  return (structured ++ counted, peeled)
+  return (counted, peeled)
 
 /-- Price the operations, control transfers and cloned sites changed by each
     recipe. Unchanged scalar work cancels from the comparison. -/

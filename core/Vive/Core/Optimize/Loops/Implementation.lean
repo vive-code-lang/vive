@@ -22,7 +22,6 @@ import Vive.Core.Optimize.Loops.Policy
 namespace Vive.Core.Loops
 
 inductive LapSchedule (p : CheckedProc) (stored : StoredWord.Plan p) where
-  | structured (plan : StructuredLoop.Loop p)
   | peeled (plan : StructuredLoop.ShortTrip p)
   | fitted (plan : CountedAccess.Loop p stored)
 
@@ -54,7 +53,6 @@ def Implementation.kind : Implementation p stored → Kind
   | .lanes _ | .splitLanes _ | .callLanes .. => .lanes
   | .channels _ => .channels
   | .affine _ => .affine
-  | .lap (.structured _) => .structured
   | .lap (.peeled _) => .short
   | .lap (.fitted _) => .counted
   | .version _ => .version

@@ -242,7 +242,7 @@ def describe (admitted : Bool) (slots : Array Slot) (o : Offer p stored) : Repor
     return recipe "counted accesses" (s!"{slot v.index} < {bound}" :: needs ++ rows)
   | .lap (.peeled v) =>
     return recipe "two-lap version" [s!"{slot v.index} < {arg v.limit}",s!"{arg v.limit} - {slot v.index} <= 2"]
-  | .lap (.structured _) | .counterCycle _ => return recipe o.kind.name []
+  | .counterCycle _ => return recipe o.kind.name []
   | _ => return {label := o.kind.name}
 
 end Vive.Compiler.LoopReport

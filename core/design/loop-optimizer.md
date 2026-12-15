@@ -1602,7 +1602,7 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 
 | Report names | Why the alternatives differ |
 | --- | --- |
-| `structured`, `short`, `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. Peeling and [fitted accesses](../Vive/Core/Optimize/CountedAccess/Plan.lean) also require a unit advance and stable limit. |
+| `short`, `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. Peeling and [fitted accesses](../Vive/Core/Optimize/CountedAccess/Plan.lean) require a unit advance and stable limit. |
 | `ordered`, `span` | An [ordered copy](../Vive/Core/Optimize/Loops/Ordered.lean) can move invariant work or replace a whole transfer. A shared body uses an entry flag at the original accesses. |
 | `predicate`, `byteRun`, `equalFields` | [Scan a prefix](../Vive/Core/Optimize/ByteScan.lean) while preserving the rejection edge and cursor position. Paired-field equality also reads a second view. |
 | `copy`, `move`, `repeatStore` | Preserve a bounded copy's partial prefix, prove the direction of an overlapping move, or prove a repeated value fits its layout. |
@@ -1617,11 +1617,17 @@ number of complete laps and their actual byte extents. The inclusive limit
 can fall between two field starts. If the guard fails, the original loop
 can still complete some laps before a read refuses.
 
-If a saved profile names `strip`, remove those `history` rows. The
-[profile reader](../Vive/Compiler/LoopProfile.lean) rejects that name.
-Collect fresh counts for the `ordered` offer at each affected site because
-its guard admits different inputs. If a snapshot embeds the old profile,
-set `VIVE_LOOP_PROFILE` to the revised file when reading the snapshot.
+A literal limit alone leaves the original body and its failure edges in
+place. When the only proposed change is to carry linear recurrences for
+at most two known visits, the native compiler sees the original arithmetic
+and can fold the two values.
+
+Remove `history` rows named `structured` or `strip` from saved profiles.
+The [profile reader](../Vive/Compiler/LoopProfile.lean) rejects these
+names. Scalar code needs no history. For an old `strip` site, collect fresh
+counts for `ordered` because its guard admits different inputs. If a snapshot
+embeds the old profile, set `VIVE_LOOP_PROFILE` to the revised file when
+reading the snapshot.
 
 In [`byte_move`](../std/byte_ranges.vive), the direction of each loop
 matches the order of the two starting offsets. When every entry shows

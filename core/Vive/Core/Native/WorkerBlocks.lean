@@ -216,10 +216,7 @@ private def BlockPlan.block {e : Emitter} (b : BlockPlan e) (ins : Instr) (i nex
       if let some group := LoadRuns.atPC? e.proc source i failure then
         scalar ← e.fastLoads group scalar
         next := i + group.reads.length
-  let text ← match implementation with
-    | some (.lap (.structured l)) => e.structuredLap b.cleanups b.mode l
-    | some (.scan scan) => pure (Scan.render e i scan scalar)
-    | _ => pure scalar
+  let text := if let some (.scan scan) := implementation then Scan.render e i scan scalar else scalar
   let text := if b.closes.contains i then Statement.text "continue; }"
     else if b.opens.contains i then
       Statement.text (";\n#if defined(__clang__) && " ++ Target.speed ++

@@ -35,16 +35,6 @@ private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : O
     return e.atPC pc (Statement.mark (name pc) ++ " " ++ redirect pc stmt)
   return Statement.join "\n" (steps ++ [e.atPC loop.latch (Statement.mark (name loop.latch) ++ " " ++ redirect loop.latch close)])
 
-def Emitter.structuredLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
-    (loop : StructuredLoop.Loop e.proc) : Result Statement := do
-  let name := fun pc => s!"{label pc}_lap_{loop.head}"
-  let body ← e.copyLap cleanups mode loop.toSpine name "continue;"
-  let active := e.place loop.index ++ " < " ++ e.arg loop.limit
-  -- A source call can reset the counter. Keep the C controlling expression
-  -- constant so that nontermination remains observable.
-  return Statement.join "\n" ["for (;;) {",
-    "if (!(" ++ active ++ ")) " ++ go loop.finish, Statement.jump (name loop.first), body, "}"]
-
 def Emitter.shortLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
     (trip : StructuredLoop.ShortTrip e.proc) : Result Statement := do
   let index := e.place trip.index
