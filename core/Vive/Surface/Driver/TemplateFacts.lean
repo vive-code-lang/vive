@@ -967,48 +967,59 @@ private def addColumn (groups : ColumnGroups) (pair : ColumnMatch) (label := pai
   | none => groups.push (id,[pair])
 
 private def groupedRole (l : Frame.Family) (root : String) : Bool :=
-  (l.names.filter (fun k => Frame.Family.roleKey k == root)).size > 1
+  l.names.countP (fun k => Frame.Family.roleKey k == root) > 1
 
 /-- Assign each column its own slot. An inner selector is read using
     the preceding columns, before its new names enter scope. -/
-private def indexColumns (loops : List Frame.Family) (marks prior : Keys) (column : String → String)
-    (aliases : Keys → Keys) (display : String → String)
-    (same : ColumnPath := []) : ColumnScope := Id.run do
+private def indexColumns (loops : List Frame.Family) (marks : Keys)
+    (column : String → String) (aliases : Keys → Keys)
+    (same : ColumnPath := []) (heading? : Option Keys := none) : ColumnScope := Id.run do
   let resolve := fun (words : Keys) (slots : List (String × String)) =>
     slots.foldr (fun (name,slot) env => env.insert name slot) words
   let mut selected := []
   let mut marks := marks
-  let mut prior := prior
+  let mut prior? := heading?
   let mut names : Keys := {}
   let mut indexed := []
-  for l in loops.reverse do
-    let rows := if indexed.isEmpty then l.rows else
-      let names := resolve prior selected
+  -- When each column has one fixed cell, index its value instead of
+  -- a name to restore. Read all cells before installing the new row.
+  let fixed := heading?.isNone && loops.all (fun l => l.argument?.isNone && l.rows.size == 1)
+  for l in loops.reverse, depth in [:loops.length] do
+    let rows := if depth == 0 then l.rows else
+      let names := resolve (prior?.getD marks) selected
       let holes := Thunk.mk fun _ => aliases names
       l.rows.map fun row => row.map fun cell => substitute cell (if cell.contains '{' then holes.get else names)
+    let cells := if fixed then rows[0]!.map (substitute · names) else #[]
     let mut cols := #[]
     for k in l.names do
       if k == "_" then
         cols := cols.push k
         continue
       let slot := marker (toString names.size)
-      names := names.insert slot (display k)
+      let value := if fixed then cells[cols.size]?.getD slot else
+        if heading?.isSome then marker k else k
+      names := names.insert slot value
       let key := column k
       marks := marks.insert key slot
-      prior := prior.insert key slot
+      prior? := prior?.map (·.insert key slot)
       cols := cols.push slot
     -- Tuple columns enter scope together. Apply aliases to the
     -- completed row before the next selector reads its names.
     unless same.isEmpty do
-      for (key,slot) in l.names.zip cols do
+      for key in l.names, slot in cols do
         for ⟨binder,operand,depth?⟩ in same do
-          if binder == key && depth?.all (· == indexed.length) then
+          if binder == key && depth?.all (· == depth) then
             if depth?.isSome then selected := (operand,slot) :: selected
-            else
-              marks := marks.insert operand slot
-              prior := prior.insert operand slot
-    indexed := {rows,names := cols,argument? := l.argument? : Frame.Family} :: indexed
-  return (aliases (resolve marks selected),indexed,names)
+            else marks := marks.insert operand slot
+    unless fixed do indexed := {rows,names := cols,argument? := l.argument? : Frame.Family} :: indexed
+  let resolved := aliases (resolve marks selected)
+  if fixed then return (resolved.map (fun _ slot => names.getD slot slot),[],{})
+  return (resolved,indexed,names)
+
+/-- One loop without braced columns can use its exact operand spellings. -/
+private def exactColumns : List Frame.Family → Bool
+  | [l] => !l.names.any (fun n => n.front == '{')
+  | _ => false
 
 private def inputKeys (f : Frame.DeclarationFamily) (known : Captured) :=
   let inputs := known.map fun key _ => key
@@ -1069,7 +1080,7 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loop
       if known.contains hole then key else hole
   let marks := known.map fun k _ =>
     if keys.contains (marker k) || keys.contains (marker (role k)) then k else marker k
-  return indexColumns loops marks marks column aliases id same
+  return indexColumns loops marks column aliases same
 
 /-- Calls in one scope share the same columns even when they consume
     different operands. Keep the lazy traversal outside the call loop. -/
@@ -1079,7 +1090,7 @@ private def statementRows (f : Frame.DeclarationFamily) (known : Captured) (loop
 private def pairedSlots (f : Frame.DeclarationFamily) (known : Captured)
     (loops : List Frame.Family) (slots? : Option ColumnScope) (pairs : ColumnPath) :=
   if pairs.isEmpty then slots? else if slots?.isSome then statementRows f known loops pairs
-  else some (indexColumns loops {} {} id id id pairs)
+  else some (indexColumns loops {} id id pairs)
 
 /-- A selector and its operands must come from the same declaration row. -/
 private def selectedRows (known : Captured) (loops : List Frame.Family)
@@ -1166,11 +1177,13 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
   let tuples := loops.filter (·.names.size > 1)
   let named := fun k => Frame.Family.bracedName k || !f.statements && Identifier.valid (role k) true ||
     !f.locals.keys.contains k && tuples.any (fun l => l.names.contains k && groupedRole l (role k))
-  unless loops.any (fun l => l.names.any fun n => named n || (input? known n).isSome || composed n) do return #[[]]
+  let lexical := Thunk.mk fun _ => inputKeys f known
+  let keys := if call?.any (·.enclosing?.isSome) then lexical else inputs
+  let literal := fun k => named k || composed k && !f.locals.keys.contains (k.takeWhile (· != '{'))
+  unless loops.any (fun l => l.names.any fun n => literal n || (input? keys.get n).isSome) do return #[[]]
   let words := words.get
   if words.isEmpty then return #[[]]
-  let lexical := Thunk.mk fun _ => inputKeys f known
-  let syntax_ := if call?.any (·.enclosing?.isSome) then lexical.get else inputs.get
+  let syntax_ := keys.get
   let holes := Thunk.mk fun _ =>
     loops.foldl (init := markers syntax_) fun names l =>
       l.names.foldl (fun keys k => keys.insert k (marker k)) names
@@ -1234,8 +1247,7 @@ private def matchingColumns (f : Frame.DeclarationFamily) (known : Captured) (li
             if embedded.get.contains column then
               varying := addColumn varying {column := bare,operand := column,depth? := some i}
       let key? := input? syntax_ column
-      if key?.isNone && !named column &&
-          (!composed column || f.locals.keys.contains (column.takeWhile (· != '{'))) then continue
+      if key?.isNone && !literal column then continue
       -- A caller spelling the explicit hole of an earlier private
       -- column reaches that column before this binder is introduced.
       if key?.isNone && f.statements && Frame.Family.bracedName column &&
@@ -1340,7 +1352,9 @@ private def expressionReads (f : Frame.DeclarationFamily) (b : Review) (known : 
     let paths := matchingColumns f known links inputs loops
       (Thunk.mk fun _ => operandGroups source true)
       (fun words => words.map fun ks => ks.toList.map Frame.Family.roleKey) none
-    let slots? := statementRows f known loops
+    let slots? := if !source.contains '{' && paths.all List.isEmpty && exactColumns loops &&
+        !f.parameters.any (fun p => p.key.front == '{') then none
+      else statementRows f known loops
     let rows := paths.toList.map fun pairs =>
       let slots? := pairedSlots f known loops slots? pairs
       let (scope,terms) := selectedRows known loops slots? none [source] String.join
@@ -1765,7 +1779,7 @@ private def headingScope (env : Keys) (loops : List Frame.Family) (known : Captu
   let marks := markers env
   if loops.isEmpty || Vive.allDistinct (env.keys.map (Source.memberName ∘ Frame.Family.unbraced)) then
     (marks,loops,{})
-  else indexColumns loops marks (markers known) id id marker
+  else indexColumns loops marks id id (heading? := some (markers known))
 
 /-- A frame selector can be literal, supplied, or assembled from family
     operands. Keep the spelling of the first component to recover its scope. -/
@@ -2402,12 +2416,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         let route := if enclosing?.isNone then route else links
         let loops := if enclosing?.isNone then loops else loops.take (loops.length-dispatch.length)
         let mut calls := []
-        -- A single row without holes uses exact operand spellings.
-        let exact := match loops with
-          | [] => true
-          | [l] => !interpolated && !l.names.any (fun n => n.front == '{') &&
-              !target.operands.any (fun p => p.supplied?.isSome && !omitted p)
-          | _ => false
+        let exact := loops.isEmpty || (!interpolated && exactColumns loops &&
+          !target.operands.any (fun p => p.supplied?.isSome && !omitted p))
         let slots? := if exact || g.assembly || target.row?.isSome then none else
           if enclosing?.isSome then statementRows f local_ loops else
           (columns.get[selectors.get.sites[j]!]?).bind Thunk.get
