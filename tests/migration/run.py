@@ -1602,6 +1602,14 @@ def check(draft, vive):
                 assert run(old, "run", unused, "--entry", "main")["value"] == 42
                 assert main(["--write", str(unused)], draft=draft, vive=vive)
                 assert unused.read_text() == source
+            if name == "skipped_launch":
+                workers = path.with_name("skipped_workers.vive")
+                entry, source = path.read_text(), workers.read_text()
+                ambiguous = source.replace("call {Worker} with", "call {Worker} {Cut}")
+                workers.write_text(ambiguous)
+                assert main(["--write", str(path)], draft=draft, vive=vive)
+                assert path.read_text() == entry and workers.read_text() == ambiguous
+                workers.write_text(source)
             if name == "importer_types":
                 wide = path.with_name("wide.vive")
                 wide.write_text(path.read_text().replace("u8", "u32"))

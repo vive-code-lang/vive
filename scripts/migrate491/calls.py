@@ -132,14 +132,14 @@ def _direct_markers(src):
     """A direct or fork cut spells its places or explicitly requests zero places."""
     marker = re.compile(rf"({NAME.pattern})[ \t]*")
     sites = list(src.trace("direct_marker"))
-    # A total fork required the marker even when a family supplied its spelling.
-    forks = {line for line, (_, words) in src.trace("inactive_worker")
-             if words[0] == "fork" and words[3:4] == ["with"]}
+    # The draft also observed markers produced by dormant family inputs.
+    expanded = {line for line, (_, words) in src.trace("inactive_worker")
+                if (words[3:4] if words[0] == "fork" else words[2:3]) == ["with"]}
     for _, row in src.skipped_calls:
         head = row[0]
         text = head.text + src.text[head.end:row[-1].end]
         site = re.match(r"(?:call(?:\.isolated|\.permit\[.*?\])?|tail|fork\s+\S+)\s+\S+\s+(\S+)(?:\s|$)", text)
-        if site and (site[1] == "with" or head.line in forks):
+        if site and (site[1] == "with" or head.line in expanded):
             fork = head.text == "fork"
             stop = "->" if fork else r"->|else|\?"
             args = re.split(rf"\s(?:{stop})(?:\s|$)", text[site.end(1):])[0].split()

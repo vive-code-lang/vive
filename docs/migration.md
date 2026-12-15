@@ -103,6 +103,8 @@ the family expands in another file, migration adds `!{spawn}` to the
 declaration in the family. A `fork` or `parallel` in a
 [skipped static arm](../tests/migration/skipped_workers.vive491) also
 adds `!{spawn}` to the public worker and its checked public callers.
+All specializations of a public declaration share this bound, even
+when the selected arm does not launch.
 Migration follows a skipped direct call when its target names one worker
 in scope, including a declaration introduced by an imported family.
 Checked private instances keep their own call edges.
@@ -113,10 +115,9 @@ and the declaration are both skipped. When a parallel call spans several
 lines, each worker keeps its original scope.
 When a family supplies the launch keyword or a fork’s required `with`,
 migration uses the expanded instruction to edit the original operand cut.
-If a selected direct call gets its optional marker from an input, migration
-asks for review. The input could name a place in another specialization.
-All specializations of a public declaration share this bound, even
-when the selected arm does not launch.
+If a direct call gets its optional marker from an input, migration asks
+for review even if the draft observed the call in a skipped arm. The
+input could name a place in another specialization.
 Surface writes `invoke parallel` once for both frames.
 
 If a package exports a linked procedure through `[exports]` or
