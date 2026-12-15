@@ -4734,7 +4734,7 @@ the feature macro, Linux capability and compiler extension to the instructions.
 For example, the [lane selector](../tests/integration/native_assembly/lanes.vive)
 tries `target x86_64 cpu.avx512f cpu.avx512cd` first. It returns
 16 when both features are available. If either is missing,
-the next alternative, `target x86_64 cpu.avx2`, returns 8 when AVX2
+the next alternative, `target x86_64 cpu.avx2`, returns 12 when AVX2
 is available. If neither alternative qualifies, the leaf takes its
 ordinary refusal exit and the caller returns 1. Reference execution and a
 native build with `VIVE_DISABLE_ASM` take that refusal path. Declare every
