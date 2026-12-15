@@ -62,7 +62,8 @@ theorem nested_site (parent : Frame.RowBinding.Context) (f : Frame.Family) (row 
           · obtain ⟨i,h,rfl⟩ := Array.getElem_of_mem bound
             simp [clear i h]
           · simp [bound]
-        · rfl
+        · change (if f.names.contains k then none else previous k) = _
+          simp
     | cells columns rows covers =>
       rw [covers k]
       simp only [Frame.Family.origins, sites, Frame.RowSites.get?]

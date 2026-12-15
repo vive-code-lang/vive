@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed.Tables
+import Vive.Analysis.Membership
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.Family.Range
 import Vive.Surface.Frame.Logical.Rows
@@ -36,15 +37,31 @@ def Family.origins (f : Family) (i : Nat) (bound : Std.HashMap String String := 
       if index != some key && (bound.contains key || f.names.contains key) then site else none
   | .cells columns rows _ => rows[i]?.map fun row key => columns[key]?.bind fun j => row[j]?.map Prod.snd
 
-/-- A nested literal uses its column index to decide which outer cells it hides. -/
-def Family.nestedSites (f : Family) (i : Nat) (outer : RowSites) : RowSites :=
+-- A short body reads the array directly. A wide body can reuse a column index.
+private abbrev namedColumns (names : Array String) (_width : Nat) (read : (String → Bool) → RowSites) :=
+  read names.contains
+
+@[inline] private def selectedColumns (names : Array String) (width : Nat) (read : (String → Bool) → RowSites) :=
+  if width ≤ 32 then read names.contains else Analysis.withMembers names.size names.toList read
+
+@[csimp] private theorem namedColumns_eq : namedColumns = selectedColumns := by
+  funext names width read
+  unfold selectedColumns
+  split
+  · rfl
+  · apply congrArg read
+    funext key
+    simp
+
+/-- Each inner column owns its cell, even when it has no source site. -/
+def Family.nestedSites (f : Family) (i : Nat) (outer : RowSites) (width : Nat) : RowSites :=
   if outer.isNone then f.origins i else
   match f.sites with
   | .common site index =>
     -- A fresh constant has no cell and hides no cell from an outer row.
     if site.isNone && f.names.all (fun k => (outer.get? k).isNone) then outer
-    else some fun key =>
-      if f.names.contains key then (if index != some key then site else none) else outer.get? key
+    else namedColumns f.names width fun selected => some fun key =>
+      if selected key then (if index != some key then site else none) else outer.get? key
   | .cells columns rows _ =>
     let row := rows[i]?
     some fun key =>

@@ -660,13 +660,13 @@ def Context.body (p : Context) (first : Nat) (written : Array Token) (names : Ar
          (assembled source && names.contains supplied.text)) then supplied else source
   written.foldl (init := Array.mkEmpty written.size) fun out t => out.push (read out.size t)
 
-def columns (parent : Option Context) (f : Family) (row : Array String × Nat) : Substitution.Bindings × RowSites :=
+def columns (parent : Option Context) (f : Family) (row : Array String × Nat) (width : Nat := 0) : Substitution.Bindings × RowSites :=
   match parent with
   | none =>
     let env := Substitution.environment f.names row.1
     (env,f.origins row.2 env)
   | some p =>
-    let sites := f.nestedSites row.2 p.sites
+    let sites := f.nestedSites row.2 p.sites width
     let env := p.fallback.foldl (fun env key =>
       if f.names.contains (Family.unbraced key) then env.erase key else env) p.env
     (Substitution.addColumns env f.names row.1,sites)
@@ -833,7 +833,7 @@ def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
 
 @[inline] def apply (parent : Option Context) (f : Family) (row : Array String × Nat)
     (template : Array Token) (lex : Lexical) : Array Token × Context :=
-  let (env,sites) := columns parent f row
+  let (env,sites) := columns parent f row template.size
   let template := prepared env template lex
   let (bound,scopes) := walk template env 0 [] (Array.mkEmpty template.size) sites lex
   let fallback := parent.elim [] fun p => p.fallback.filter fun key => env.contains key && !f.names.contains key
