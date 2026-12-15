@@ -470,7 +470,7 @@ def handle (op : String) (req : FileRequest) : IO Json := do
     let group := json [("entries",.arr rows),("profile","frame"),("core_admission","checked")]
     unless field? r "includeSources" == some (.bool true) do return group
     let sources := Authoring.CapturedSources.ofFiles i.files i.providers
-    return group.mergeObj (← sources.reply i.providers)
+    return group.mergeObj (← sources.reply)
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
   | "api" => IO.ofExcept (api i (← selectedEntry r))

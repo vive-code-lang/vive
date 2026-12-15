@@ -3,7 +3,6 @@ import Vive.Analysis.IOOrder
 import Vive.Source.Paths
 import Vive.Identifier
 import Vive.Source.PathLiteral
-import Vive.Surface.ModuleGraph.Capture
 import ViveSourceIO
 
 namespace Vive.Surface.ModuleGraph

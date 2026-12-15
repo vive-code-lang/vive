@@ -83,15 +83,10 @@ class CapturedFiles:
         self.files, self._sources = {}, {}
         self._bundled, self.redirects = {}, {}
         root = self.entry.parent
-        local = {path for row in rows if 'library' not in row
-                 for path in (root / row['logical'], Path(row['path']))}
         for row in rows:
             actual = Path(row['path'])
             text = row['source']
-            # A local spelling or its target can share an installed logical name.
             logical = root / row['logical']
-            if 'library' in row and logical in local:
-                logical = root / relpath(actual, root)
             self.files[logical] = (actual, original if actual == self.entry else text.encode('utf-8'))
             self._sources[actual] = text
             requested = logical
@@ -107,8 +102,7 @@ class CapturedFiles:
                 self._sources[actual] for logical, (actual, _) in self.files.items()}
 
     def source_files(self):
-        return {logical.relative_to(self.entry.parent).as_posix(): self._sources[actual]
-                for logical, (actual, _) in self.files.items()}
+        return {row['logical']: row['source'] for row in self.rows}
 
     def physical_files(self):
         return {str(path): text for path, text in self._sources.items()}

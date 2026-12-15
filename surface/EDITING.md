@@ -345,8 +345,12 @@ To inspect a standard module, use its dotted name. The file spelling
 `std/search.vive` checks the working directory first, and
 `./std/search.vive` requires the local file. When a client imports
 both `std.search` and `"./std/search.vive" as local`, its revision
-covers both sources. The installed
-`binary_search` calls `lower_bound`, which delegates to `search_bound`.
+covers both sources. In both context formats the installed file appears
+under its physical path relative to the client. If both modules define
+`lower_bound`, each has a separate `file::lower_bound` target.
+
+The installed `binary_search` calls `lower_bound`, which delegates to
+`search_bound`.
 
 ```sh
 ./vive context std.search --entry binary_search

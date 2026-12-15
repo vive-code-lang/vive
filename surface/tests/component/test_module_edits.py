@@ -109,12 +109,19 @@ class ModuleEdits(unittest.TestCase):
     def test_local_changes_are_visible_beside_an_installed_namesake(self):
         local = self.root / 'std/words.vive'
         local.parent.mkdir()
-        for path in ('./std/words.vive', 'std/../std/words.vive'):
+        for path in ('std/words.vive', './std/words.vive', 'std/../std/words.vive'):
             self.path.write_text(f'import "{path}" as mine\nimport std.words\n'
-                                 'pub fn run():word => mine.step()?\n')
-            local.write_text('pub fn step():word => 7\n')
-            revision = context.inspect(self.path, 'run')['revision']
-            local.write_text('pub fn step():word => 9\n')
+                                 'pub fn run(data:span):word => mine.total()? + words.total(data)?\n')
+            local.write_text('pub fn total():word => 7\n')
+            selected = context.inspect(self.path, 'run', dependencies=True)
+            calls = selected['functions']['run']['calls']
+            self.assertEqual(len(calls), 2)
+            files = context.inspect(self.path, 'run', output_format='source')['files']
+            for target in calls:
+                fn = selected['functions'][target]
+                self.assertIn(fn['body'], files[fn['source']])
+            revision = selected['revision']
+            local.write_text('pub fn total():word => 9\n')
             with self.assertRaises(edit.EditError) as caught:
                 edit.apply(self.path, 'run', revision, '=> 8')
             self.assertEqual(caught.exception.code, 'E_STALE')

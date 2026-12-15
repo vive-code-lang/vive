@@ -19,6 +19,6 @@ def context (req : Driver.FileRequest) : IO Json := do
   let input ← Driver.FrameRequest.load req
   let files := CapturedSources.ofFiles input.files input.providers
   let value ← IO.ofExcept (frameContext input files q)
-  return value.mergeObj (← files.reply input.providers)
+  return value.mergeObj (← files.reply)
 
 end Vive.Surface.Authoring
