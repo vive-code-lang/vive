@@ -67,21 +67,17 @@ theorem projects (site : Site s view ticket op)
   case claim =>
     have bound := (Array.getElem?_eq_some_iff.mp room).1
     have fresh : ticketIndex s ticket = none := by simp [ticketIndex,room]
-    cases hit : claim? cells i.toNat with
-    | none =>
-      simp only [lookup present,hit,pure,Except.pure, Except.ok.injEq] at rest
-      subst out
-      exact ⟨_,present,by simpa [fresh,publication] using Change.refused (cells := cells),room,by simp⟩
-    | some held =>
-      simp only [lookup present,hit,pure,Except.pure, Except.ok.injEq] at rest
-      subst out
-      refine ⟨held, Std.HashMap.getElem?_insert_self,?_,⟨i,by simp [bound]⟩,others _⟩
+    simp only [editArena,lookup present,pure,Except.pure] at rest
+    split at rest <;> cases Except.ok.inj rest
+    · refine ⟨_, Std.HashMap.getElem?_insert_self,?_,⟨i,by simp [bound]⟩,others _⟩
       have next : ticketIndex (s.set! ticket (some (.word i))) ticket = some i.toNat := by
         simp [ticketIndex,Array.set!_eq_setIfInBounds,bound]
-      simpa only [fresh,next,publication] using Change.issue hit
+      simp only [fresh,next,publication]
+      exact Change.issue (by simp [claim?,‹cells[i.toNat]? = some .vacant›])
+    · exact ⟨_,present,by simpa [fresh,publication] using Change.refused (cells := cells),room,by simp⟩
   case fill =>
     obtain ⟨value,got,rest⟩ := Result.bind_ok rest
-    simp only [lookup present,pure,Except.pure, Except.ok.injEq] at rest
+    simp only [editArena,lookup present,pure,Except.pure, Except.ok.injEq] at rest
     subst out
     have bound := readArg_reg_inside read
     have empty : ((s.set! ticket none).set! item none)[ticket]? = some none := by
@@ -92,7 +88,7 @@ theorem projects (site : Site s view ticket op)
     simpa only [publication, operand read, live got,clear,Option.map_some,Option.bind_some,bind,pure] using
       Change.settle (cells := cells) (i := i.toNat) (some value)
   case cancel =>
-    simp only [lookup present,pure,Except.pure, Except.ok.injEq] at rest
+    simp only [editArena,lookup present,pure,Except.pure, Except.ok.injEq] at rest
     subst out
     have empty : (s.set! ticket none)[ticket]? = some none := by simp [readArg_reg_inside read]
     refine ⟨_, Std.HashMap.getElem?_insert_self,?_,empty,others _⟩

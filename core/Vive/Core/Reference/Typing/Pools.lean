@@ -134,10 +134,10 @@ private theorem Pools.destination (h : Pools r g.records m) (st : Realizes g f s
     have tag := st.pool (.inr view) read
     obtain ⟨_, _, done⟩ := Result.bind_ok step
     split at done <;> cases done
-    · rename_i cells held
-      refine Pools.retained (h.replace tag (xs := cells) ?_) (by intro _ _ _ bad; cases bad)
+    · rename_i free
+      refine Pools.retained (h.replace tag ?_) (by intro _ _ _ bad; cases bad)
       unfold Ownership.Arena.Typed
-      rw [Ownership.Arena.reserved held]
+      rw [Ownership.Arena.reserved (Ownership.Arena.claimVacant free)]
       exact h.typed tag
     · exact Pools.retained h (by intro _ _ _ bad; cases bad)
   case fill slot ticket item =>

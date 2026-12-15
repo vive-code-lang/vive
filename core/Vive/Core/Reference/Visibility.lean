@@ -132,7 +132,7 @@ theorem primitive (h : exposed m op) :
   case' destination v | object v | host v => cases v
   all_goals dsimp only [exposed,Operation.foldOperands,Operation.traverse] at h
   all_goals simp at h
-  all_goals dsimp only [runOp,newOwner,destinationOp,objectOp,hostOp,HostView.Operation.destination]
+  all_goals dsimp only [runOp,newOwner,destinationOp,inline,objectOp,hostOp,HostView.Operation.destination]
   all_goals try simp only [readByteView,length,readIndexed,readWords,readBuffer,readCompact,readSlice,
     variantAt,readPlace,readRoot,readInteger,lendElements,returnElements,hostResult,equalViewValues,arena,live,word,reg,fields,words,window,h]
   case' host.table => rw [fields h.2.2]

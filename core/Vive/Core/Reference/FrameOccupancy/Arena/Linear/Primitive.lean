@@ -104,15 +104,15 @@ private theorem Ledger.destination (t : Ty) (h : Ledger stage m (plus (count d s
   all_goals
     have stage_ := h.present lookup.arena
     subst stage
-    simp only [runOp,destinationOp,arena,pure_ok,ok_bind,root,lookup.read] at raw
+    simp only [runOp,destinationOp,editArena,arena,pure_ok,ok_bind,root,lookup.read] at raw
   case claim =>
     obtain ⟨n,_,done⟩ := Result.bind_ok raw
     split at done
-    · rename_i cells found
+    · rename_i found
       cases done
       obtain ⟨_,_,ticket,vacant⟩ := typed
       obtain ⟨room,free⟩ := vacantSlot seen vacant
-      exact ⟨_,h.claim ticket room free found,fun _ => rfl⟩
+      exact ⟨_,h.claim ticket room free (claimVacant found),fun _ => rfl⟩
     · cases done
       exact stay h
   case finish =>
@@ -121,7 +121,7 @@ private theorem Ledger.destination (t : Ty) (h : Ledger stage m (plus (count d s
     exact ⟨_,h.finish (spare.frame seen) away (alone mint) _,fun bad => (bad mint).elim⟩
   all_goals
     obtain ⟨word,load,held⟩ := token.index
-    simp only [readArg_word_iff.mpr load,ok_bind] at raw
+    simp only [inline,readArg_word_iff.mpr load,ok_bind] at raw
   case fill =>
     obtain ⟨v,_,put⟩ := Result.bind_ok raw
     cases put

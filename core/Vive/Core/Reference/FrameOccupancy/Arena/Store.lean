@@ -51,6 +51,9 @@ theorem contributes (a : Asset) (size : Nat) : contents a (Array.replicate size 
   unfold contents Asset.frame
   simp [finish,weight]
 
+theorem claimVacant {cells : Cells} (free : cells[i]? = some .vacant) :
+    claim? cells i = some (cells.setIfInBounds i .reserved) := by simp [claim?,free]
+
 theorem reserved {cells held : Cells} (claimed : claim? cells i = some held) :
     finish held = finish cells := by
   unfold claim? at claimed

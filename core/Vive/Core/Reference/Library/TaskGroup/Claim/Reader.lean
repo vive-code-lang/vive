@@ -26,9 +26,9 @@ theorem reserve (r : Request) (more_ : r.more) (got : liveAt slots p = .ok (view
     runOp r.policy slots r.memory (.destination (.claim dst p idx)) =
       .ok ⟨r.ok,if r.ok then slots.set! dst (word r.index) else slots,r.final⟩ := by
   have arena_ : Reference.arena slots p = .ok r.pool := by simp [Reference.arena,got,view,bind,Except.bind,pure,Except.pure]
-  cases issued : Destination.claim? r.memory.arenas[r.pool]! r.index.toNat <;>
-    simp [runOp,destinationOp,arena_,pos,Request.final,Request.store,Request.ok,more_,Request.reserved,Request.arena,
-      issued,word,bind,Except.bind,pure,Except.pure]
+  cases cell : r.memory.arenas[r.pool]![r.index.toNat]? <;> try cases ‹Destination.Cell _›
+  all_goals simp [runOp,destinationOp,arena_,pos,Request.final,Request.store,Request.ok,more_,Request.reserved,
+    Request.arena,Destination.claim?,cell,word,bind,Except.bind,pure,Except.pure]
 
 private def primitive (op : Op) (s : State) (m : Nat) : Option (Adapter.Effect (@env more ok) op s m) :=
   match op with

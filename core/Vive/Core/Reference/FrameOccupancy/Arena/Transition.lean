@@ -110,11 +110,12 @@ theorem transfer (seen : Matches rs args row s) (typed : Signature rs d row t op
   case' cancel lookup token => have root := token.parent
   all_goals
     obtain ⟨age,shapes⟩ := world _ _ lookup.arena
-    simp only [runOp,destinationOp,arena,pure_ok,ok_bind,root,lookup.read] at raw
+    simp only [runOp,destinationOp,editArena,arena,pure_ok,ok_bind,root,lookup.read] at raw
   case claim =>
     obtain ⟨n,_,done⟩ := Result.bind_ok raw
     split at done
-    · rename_i cells found
+    · rename_i free
+      have found := claimVacant free
       cases done
       refine ⟨seen.put _ (Fact.stored .word),world.replace age ?_,claim age lookup.arena found (vacantSlot seen typed.2).2⟩
       unfold Typed; rw [reserved found]; exact shapes
@@ -128,7 +129,7 @@ theorem transfer (seen : Matches rs args row s) (typed : Signature rs d row t op
       world.erase, close age lookup.arena (source_slot root) room empty⟩
   all_goals
     obtain ⟨word,load,held⟩ := token.index
-    simp only [readArg_word_iff.mpr load,ok_bind] at raw
+    simp only [inline,readArg_word_iff.mpr load,ok_bind] at raw
   case fill =>
     obtain ⟨v,read,put⟩ := Result.bind_ok raw
     cases put

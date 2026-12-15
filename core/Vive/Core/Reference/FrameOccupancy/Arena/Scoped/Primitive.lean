@@ -46,17 +46,17 @@ private theorem Ledger.destination (h : Ledger tags m (plus (count d s) other))
         exact (Extends.same kept.2.symm).trans (.issue (Nat.le_succ _) _)
   | finish dst src =>
     obtain ⟨id,xs,open_,owner,quiet⟩ := h.closing exterior seen typed
-    simp only [runOp,destinationOp,arena,pure_ok,ok_bind,owner,open_.read] at ran
+    simp only [runOp,destinationOp,editArena,arena,pure_ok,ok_bind,owner,open_.read] at ran
     cases ran
     rw [skip typed.2.2.2]
     have retire := dropPool typed.1 owner
     exact ⟨retire.fewer,tags,.same rfl,h.finish (cells_iff.mpr open_) quiet (retire.with other)⟩
   | claim ticket view _ =>
     obtain ⟨id,xs,lookup,root⟩ := typed.1.view seen h
-    simp only [runOp,destinationOp,arena,pure_ok,ok_bind,root,lookup.read] at ran
+    simp only [runOp,destinationOp,editArena,arena,pure_ok,ok_bind,root,lookup.read] at ran
     obtain ⟨word,_,done⟩ := Result.bind_ok ran
     split at done
-    · rename_i cells_ pending
+    · rename_i pending
       cases done
       obtain ⟨⟨parent,_,dst,src,same⟩,empty⟩ := typed
       obtain ⟨room,free⟩ := vacantSlot seen empty
@@ -64,14 +64,14 @@ private theorem Ledger.destination (h : Ledger tags m (plus (count d s) other))
       have support := credit_exists parent.1 (view_credit parent root)
       rw [← same] at support
       exact ⟨claim.local_ (by intro p eq; cases Option.some.inj eq; exact .inr support), tags,.same rfl,
-        h.claim (cells_iff.mpr lookup) pending (claim.with other)⟩
+        h.claim (cells_iff.mpr lookup) (claimVacant pending) (claim.with other)⟩
     · cases done; exact .keep h ⟨rfl,rfl⟩ rfl
   | fill _ tok _ | cancel _ tok =>
     have live : Linear.Present row tok := by first | exact typed.2 | exact typed.2.1
     obtain ⟨id,xs,lookup,token⟩ := typed.1.ticket seen h live
-    simp only [runOp,destinationOp,arena,pure_ok,ok_bind,token.parent,lookup.read] at ran
+    simp only [runOp,destinationOp,editArena,arena,pure_ok,ok_bind,token.parent,lookup.read] at ran
     obtain ⟨word,load,held⟩ := token.index
-    simp only [readArg_word_iff.mpr load,ok_bind] at ran
+    simp only [inline,readArg_word_iff.mpr load,ok_bind] at ran
     have release := dropTicket typed.1.2.2.1 typed.1.2.2.2.1 token.parent load
     have after (v : Option Value) := h.settle (cells_iff.mpr lookup) held v (release.with other)
     first

@@ -7,7 +7,7 @@ namespace ViveProofs.Execution.Domains
 open Vive.Core Reference Typing
 open ViveProofs.Arithmetic (Representable InRange range_of_contains)
 
-open Ownership.Arena (reserved settled)
+open Ownership.Arena (claimVacant reserved settled)
 variable {g : Env} {r : Resources}
 
 def Assigned (r : Resources) (rs : List Record) (i : Nat) (v : Value) := ∃ t, r.pool i t ∧ Valid rs t v
@@ -69,9 +69,9 @@ private theorem Pools.destination (pools : Pools r g.records m) (h : @Typed.Real
     obtain ⟨i,_,next⟩ := Result.bind_ok run
     obtain ⟨_,_,done⟩ := Result.bind_ok next
     split at done <;> try (cases done; exact pools)
-    rename_i cells held
+    rename_i free
     cases done
-    exact pools.replace (by rw [reserved held]; exact pools _)
+    exact pools.replace (by rw [reserved (claimVacant free)]; exact pools _)
   case fill =>
     have ty := shape.1.2.2
     rw [shape.2] at ty

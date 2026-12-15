@@ -52,7 +52,7 @@ theorem Matches.runsDestination (seen : Matches rs inputs row slots) (ok : Desti
   case' finish =>
     obtain ⟨_,view⟩ := seen.pool ok
   all_goals
-    simp only [runOp,destinationOp,Result.pure_ok,Result.ok_bind, *]
+    simp only [runOp,destinationOp,inline,Result.pure_ok,Result.ok_bind, *]
     first | exact ⟨_,rfl⟩ | split <;> exact ⟨_,rfl⟩
 
 end Vive.Core.Reference.FrameOccupancy.Composition

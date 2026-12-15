@@ -75,15 +75,14 @@ private theorem claim (ran : Change policy decl s m (.destination (.claim dst vi
   dsimp only [instruction]
   rw [id_,pos]
   split at r
-  · rename_i cells got
+  · rename_i got
     cases r
-    exact .step (.claim got) .nil
+    exact .step (.claim (by simp [writable,Destination.claim?,got])) .nil
   · rename_i denied
     cases r
     have no : writable m pool i = none := by
-      cases eq : writable m pool i with
-      | none => rfl
-      | some cells => exact (denied cells eq).elim
+      unfold writable Destination.claim?
+      split <;> first | contradiction | rfl
     exact .step (.deny no) .nil
 
 private theorem fill (ran : Change policy decl s m (.destination (.fill view ticket item)) out) :
