@@ -2,6 +2,7 @@
 import Vive.Compiler.Coverage.Products
 import Vive.Compiler.ProofReport.Claims
 import Vive.Compiler.Rendered.Objects
+import Vive.Core.Native.ObjectC.Group.Placing
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -42,20 +43,63 @@ private def inspectStatements (l : Native.Lowering) (root : String) (u : C.Trans
   | .ok _ => summary l external_ profiles
   | .error e => unsupported l.graph e.procedure e.pc e.reason
 
+open Native.ObjectC.Group (typedWindow)
+
+private def readWindows (l : Native.Lowering) (u : C.TranslationUnit) : Certification.Result Nat := do
+  let defs := Thunk.mk fun _ => C.Mapped.Body.products u.declarations
+  let member := Native.ObjectC.Group.member l.graph u (C.Objects.Machine.Index.prepare u) defs rfl
+  let mut count := 0
+  for frame in l.workerFrames do
+    let q := frame.proc
+    unless q.code.any (typedWindow q) do continue
+    let n := q.decl.name
+    let f ← (member (n,l.toModule.symbol n)).mapError fun why => ⟨n,none,why⟩
+    for (ins,pc) in ← f.proc.reachable.mapError fun why => ⟨n,none,why⟩ do
+      if typedWindow f.proc ins then
+        let some _ := Native.ObjectC.Group.readWindowCall f l.toModule.symbol pc
+          | throw ⟨n,some pc,"different C window or preflight at a typed call"⟩
+        count := count + 1
+  return count
+
+private def inspectWindows (l : Native.Lowering) (root : String) (u : C.TranslationUnit) (external_ : Bool) : Option Value :=
+  let sensitive := C.Preprocessor.Projection.sensitive u
+  let checked : Certification.Result Nat := do
+    if !sensitive then return ← readWindows l u
+    let read := fun hot => do
+      let some unit := C.Preprocessor.Projection.specialize hot u | throw ⟨root,none,"unsupported C optimization profile"⟩
+      readWindows l unit
+    let _ ← read true
+    read false
+  match checked with
+  | .error e => some (unsupported l.graph e.procedure e.pc e.reason)
+  | .ok 0 => none
+  | .ok blocks =>
+    let report := proved ["ViveProofs.Renderer.Objects.Group.preflight","ViveProofs.Renderer.Objects.Group.projection"]
+      ["At each checked typed window call, the C guard refuses exactly when Reference window preparation refuses",
+       "Each accepted C window expression denotes the same live view at the same argument position, with the original parent address for an empty view"]
+      ["The call label is reached with matching physical cells, live parent descriptors and initialized indices. Window positions are distinct",
+       "The claim ends at argument preparation. Other operands, ABI delivery, provider effects, C compilation and execution are outside this proof"]
+    let entries := [("blocks",encode blocks)]
+    some <| counted (withField report "stage" (encode (if external_ then "export" else "lowering")))
+      (if sensitive then ("profiles",encode (2 : Nat)) :: entries else entries)
+
 /-- Inspect the actual public export when available. A private
     lowering can supply the same statement-level evidence. -/
 def renderedObjects? (graph : Checked) (root : String) (units : Products)
     (workers : Result WorkerProduct) : Option Value := do
-  guard (Native.ObjectC.applicable graph)
+  let objects := Native.ObjectC.applicable graph
+  guard (objects || graph.procs.any fun q => q.code.any (typedWindow q))
+  let inspect := fun l unit ext =>
+    if objects then some (inspectStatements l root unit ext) else inspectWindows l root unit ext
   if let .ok product := units.external.get then
     match units.publicLowering.get with
     | .error why => return unsupported graph root none why
-    | .ok lowering => return inspectStatements lowering root product.unit true
+    | .ok lowering => return ← inspect lowering product.unit true
   match workers with
   | .error why => return unsupported graph root none why
   | .ok ⟨l,product⟩ =>
     match product.get with
     | .error why => return unsupported graph root none why
-    | .ok u => return inspectStatements l root u.unit false
+    | .ok u => return ← inspect l u.unit false
 
 end Vive.Compiler.Coverage

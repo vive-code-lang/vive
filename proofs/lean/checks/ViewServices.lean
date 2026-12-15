@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import Vive.Compiler.Load
+import Vive.Compiler.Coverage.RenderedObjects
 import Vive.C.RuntimeHeader
 import ViveProofs.Renderer.Views
 import ViveProofs.Optimization.BitDemand
@@ -11,6 +12,22 @@ open ViveProofs.Renderer.Views Vive.Compiler.Rendered Vive.Core
 
 private def request (value : Bool) : Request :=
   {symbol := "vive_bytes", options := {valueRoots := if value then ["vive_bytes"] else []}}
+
+run_cmd
+  let p ← Vive.Compiler.load "../../core/tests/integration/object_providers/provider.vive"
+  let (g,_) ← IO.ofExcept (p.prepareRoots "revise")
+  let l ← IO.ofExcept (Vive.Compiler.Coverage.products p g "revise").lowering.get
+  let u ← IO.ofExcept l.render
+  let read := fun unit => do
+    let defs := Thunk.mk fun _ => Vive.C.Mapped.Body.products unit.declarations
+    let f ← Native.ObjectC.Group.member l.graph unit (Vive.C.Objects.Machine.Index.prepare unit) defs rfl
+      ("revise",l.toModule.symbol "revise")
+    let some pc := f.proc.code.findIdx? (Native.ObjectC.Group.typedWindow f.proc) | throw "missing typed window"
+    return (Native.ObjectC.Group.readWindowCall f l.toModule.symbol pc).isSome
+  unless (← IO.ofExcept (read u)) do throwError "missing provider window proof"
+  for (before,after) in [("* 32 :", "* 8 :"), (".len - a1", ".len")] do
+    let definitions := u.definitions.map (·.replace before after)
+    if (← IO.ofExcept (read {u with definitions})) then throwError "accepted changed window at {before}"
 
 run_cmd
   let header ← Vive.C.RuntimeHeader.read "../../core/runtime"

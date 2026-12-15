@@ -8,17 +8,16 @@ open Vive Core Reference Native ObjectC.Group
 open C.Objects.Group (childView)
 open ObjectC.Machine (Match Holds Live Cells)
 open Renderer.Views.Group (Windows)
-variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Objects.Group.Invocation}
-variable {req : ObjectC.Machine.Requirements} {xs : List Nat} {ws : List CallWindow} (e : Edge f g req site xs ws y n)
+variable {ctx : ObjectC.Machine.Scope} {site : C.Objects.Group.Invocation}
+variable {xs : List Nat} {ws : List CallWindow} (e : Placement ctx site xs ws)
 variable {s : Slots} {c : Cells} {a : Native.Argument} {j : Nat}
 open Renderer.Views.Group (Defined Clear rejection testWindow)
-variable (st : Match (f.scope req) base m s c) (ready : Windows s xs ws)
+variable (st : Match ctx base m s c) (ready : Windows s xs ws)
 
 private def fitsAt (s : Slots) (a : Native.Argument) := ∀ w, a.window = some (w,true) → Transfers.fits s a.slot w
 
 include e st ready in
 private theorem one (hit : a ∈ e.plan) :
-    let ctx := f.scope req
     let get := C.Objects.Machine.lookup ctx.vars c
     Defined get (tests ctx a) ∧ (Clear get (tests ctx a) ↔ fitsAt s a) := by
   obtain ⟨j,pos⟩ := List.mem_iff_getElem?.mp hit
@@ -39,9 +38,9 @@ include st ready in
 /-- Read the short-circuit test in the caller's physical frame.
     A tested sibling can justify an omitted prefix test. -/
 theorem checked :
-    ∃ flag, site.rejected (C.Objects.Machine.lookup (f.scope req).vars c) = some flag ∧
+    ∃ flag, site.rejected (C.Objects.Machine.lookup ctx.vars c) = some flag ∧
       (flag = false ↔ Transfers.Guards s e.plan) := by
-  let get := C.Objects.Machine.lookup (f.scope req).vars c
+  let get := C.Objects.Machine.lookup ctx.vars c
   have defined : Defined get site.tests := by
     intro x h
     rw [e.preflight] at h
@@ -59,7 +58,7 @@ theorem checked :
 
 include st ready in
 theorem preflight :
-    let get := C.Objects.Machine.lookup f.worker.worker.vars c
+    let get := C.Objects.Machine.lookup ctx.vars c
     (site.rejected get = some true ∧ prepareCall s xs ws = .ok none) ∨
     (site.rejected get = some false ∧ Transfers.Guards s e.plan ∧
       ∃ parents, prepareCall s xs ws = .ok (some (Transfers.enter s e.plan,parents))) := by

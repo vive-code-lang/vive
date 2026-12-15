@@ -66,6 +66,48 @@ def Supplied (ctx : ObjectC.Machine.Scope) (base : C.Objects.Machine.Bases) (m :
   (∀ v, Transfers.read s a = some v → ∃ x, u = some x ∧ Holds ctx.alignments base m (ctx.kind a.slot) v x) ∧
   (∀ loc, u = some (.loan loc) → c[a.slot]?.join = some (.loan loc))
 
+theorem supply_window (e : Placement ctx site xs ws) (ready : Windows s xs ws)
+    (valid : Transfers.Guards s e.plan) (st : Match ctx base m s c)
+    (pos : e.plan[j]? = some a) (win : a.window = some pair) :
+    ∃ t d, (route ctx a).window = some t ∧
+      (route ctx a).pass ctx.vars c = some (some (.descriptor d)) ∧
+      Transfers.read s a = some (.byteView (logical d)) ∧
+      Holds ctx.alignments base m (ctx.kind a.slot) (.byteView (logical d)) (.descriptor d) := by
+  obtain ⟨w,_⟩ := pair
+  obtain ⟨kind,t,here,home,first,len,width⟩ := e.window pos win
+  obtain ⟨_,i,n,seen,off,count,room,range_⟩ := e.accepts pos win ready.1 ready.2 valid
+  obtain ⟨d,rfl,live,view⟩ := st.view seen kind home
+  have arg := ObjectC.Machine.Eval.word (base := fun _ => 0) (st.arg off first)
+  have small := ObjectC.Machine.Eval.word (base := fun _ => 0) (st.arg count len)
+  obtain ⟨same,next⟩ := child d live i n (by simp only [logical] at room range_; omega)
+  refine ⟨t,childView d i n w.stride,here,by simp [Route.pass,here,view,arg,small,width],?_,?_⟩
+  · simp [same,Transfers.read,win,seen,off,count,projected,Except.toOption]
+  · rw [kind]
+    exact .view next
+
+/-- On a successful preflight the child read at the actual argument
+    position denotes the same live view as the prepared reference frame. -/
+theorem projection (call : WindowCall f symbol pc) (ready : Windows s call.xs call.ws)
+    (valid : Transfers.Guards s call.placed.plan) (st : Match (ObjectC.Machine.scope f.proc p.records f.worker) base m s c)
+    (used : w ∈ call.ws) :
+    let ctx := ObjectC.Machine.scope f.proc p.records f.worker
+    ∃ a t d pointer, call.site.args[w.position]? = some (.child pointer a.ty.isExclusiveView t) ∧
+      (route ctx a).window = some t ∧
+      (route ctx a).pass ctx.vars c = some (some (.descriptor d)) ∧
+      (Transfers.enter s call.placed.plan)[w.position]? = some (some (.byteView (logical d))) ∧
+      Holds ctx.alignments base m (ctx.kind a.slot) (.byteView (logical d)) (.descriptor d) := by
+  obtain ⟨a,mem,_,win⟩ := call.placed.input.cover ready.1 used (ready.2 w used).1
+  obtain ⟨j,pos⟩ := List.mem_iff_getElem?.mp mem
+  obtain ⟨_,rfl,_⟩ := call.placed.input.window pos win
+  obtain ⟨t,d,at_,pass,read,held⟩ := supply_window call.placed ready valid st pos win
+  have mode := congrArg (fun xs => xs[w.position]?) call.operands
+  simp only [List.getElem?_map,pos,Option.map_some'] at mode
+  rw [at_] at mode
+  obtain ⟨arg,found,what⟩ := Option.map_eq_some'.mp mode
+  cases arg <;> simp [typedChild] at what
+  obtain ⟨rfl,rfl⟩ := what
+  exact ⟨a,_,d,_,found,at_,pass,by simp [Transfers.enter,pos,read],held⟩
+
 /-- Each incoming operand denotes its exact source value, with a
     separately live address and parent-relative extent for a literal. -/
 theorem supply (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (ready : Windows s xs ws)
@@ -81,21 +123,11 @@ theorem supply (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (ready :
     · intro loc h
       have inside : a.slot < c.size := by rw [st.size]; exact (e.fit pos).2.1
       simpa [inside,getElem!_def] using h
-  | some pair =>
-    obtain ⟨w,_⟩ := pair
-    obtain ⟨kind,t,here,home,first,len,width⟩ := e.window pos win
-    obtain ⟨_,i,n,seen,off,count,room,range_⟩ := e.accepts pos win ready.1 ready.2 valid
-    obtain ⟨d,rfl,live,view⟩ := st.view seen kind home
-    have arg := ObjectC.Machine.Eval.word (base := fun _ => 0) (st.arg off first)
-    have small := ObjectC.Machine.Eval.word (base := fun _ => 0) (st.arg count len)
-    obtain ⟨same,next⟩ := child d live i n (by simp only [logical] at room range_; omega)
-    refine ⟨some (.descriptor (childView d i n w.stride)),by simp [Route.pass,here,view,arg,small,width],?_,by simp⟩
-    intro v item
-    have value : Transfers.read s a = some (.byteView (projected (logical d) i n w.stride)) := by
-      simp [Transfers.read,win,seen,off,count,projected,Except.toOption]
-    rw [value,←same] at item
-    cases Option.some.inj item
-    rw [kind]
-    exact ⟨_,rfl,.view next⟩
+  | some _ =>
+    obtain ⟨_,d,_,pass,read,held⟩ := supply_window e.placement ready valid st pos win
+    refine ⟨some (.descriptor d),pass,?_,by simp⟩
+    intro v hit
+    cases Option.some.inj (read.symm.trans hit)
+    exact ⟨_,rfl,held⟩
 
 end ViveProofs.Renderer.Objects.Group

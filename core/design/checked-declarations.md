@@ -2111,7 +2111,7 @@ The fields depend on the selected entry. An absent field has no verdict.
 
 | Query field | Question answered |
 | --- | --- |
-| `renderedObjects` | For each reachable object operation, does the C statement at its PC label give the Reference outcome once control reaches that block? Issuing and retiring storage loans are separate instructions outside this statement profile. Check `renderedWorker` for the complete worker. [Object views](../tests/integration/object_views/README.md) |
+| `renderedObjects` | For each reachable object operation, does the C statement at its PC label give the Reference outcome once control reaches that block? If typed windows occur as call arguments and there are no separate object operations, the reader checks the window guards and argument expressions. Issuing and retiring storage loans are separate instructions outside this statement profile. Check `renderedWorker` for the complete worker. [Object views](../tests/integration/object_views/README.md) |
 | `renderedWorker` | Does the emitted worker agree with Reference? Read the [worker report](../Vive/Compiler/Coverage/Rendered.lean) for the supported control flow, results and assumptions. |
 | `renderedExport` | Does the [public C entry](../Vive/Compiler/Coverage/Public.lean) check its inputs, call the worker and publish the specified outputs? |
 | `grantedExport`, `grantedViews` | Can the reader justify the public export or byte-view wrapper if the host trusts every listed module? [Authority proof](../../proofs/lean/ViveProofs/Exports/Authority.lean) |
@@ -2412,6 +2412,15 @@ refuses before the store. The [member proof](../../proofs/lean/ViveProofs/Render
 checks the emitted expression and both jumps against the selected
 operations. It can read or update one in-place scalar member per
 instruction.
+
+Try `./vive coverage core/tests/integration/object_providers/provider.vive revise`.
+Here the call itself selects the typed window. `renderedObjects` checks the
+[labeled call](../Vive/Core/Native/ObjectC/Group/Placing.lean), including
+its refusal edge. The [projection proof](../../proofs/lean/ViveProofs/Renderer/Objects/Group/Passing.lean)
+matches the argument position, first element, count and stride to Reference.
+An empty temporary descriptor keeps its parent address. At the
+[foreign boundary](../tests/integration/object_providers/README.md),
+the adapter passes null for that empty range. `providerABI` remains conditional.
 
 In [`prefixes`](../tests/integration/place_values/values.vive),
 the C worker declares a fixed array of byte views. The

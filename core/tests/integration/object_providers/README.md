@@ -6,6 +6,11 @@ The [`twice` procedure](provider.vive) asks C to create a `Window`, puts the val
 
 `revise` lends a selected range with `publish(edit rows[first,size], accept)?`. The caller supplies the default `step:i16=1`. C receives the pointer, window count, `accept` and `step`, followed by the result pointer. An empty view gives a null pointer and count zero. An invalid range refuses before C runs. On an ordinary refusal, the caller sees the edited windows and keeps its previous output count.
 
+Run `./vive coverage core/tests/integration/object_providers/provider.vive revise`
+from the repository root. `renderedObjects` proves the guard and the
+temporary descriptor at the call. `providerABI` states the assumptions
+about delivery and the foreign implementation.
+
 A mutable view requires a C element type whose scalar fields admit every bit pattern. Lend the storage exclusively for the call. Edit only member bytes, preserving padding. In C or C++, use typed access only to live objects of the corresponding type. For storage backed by raw bytes, use byte offsets and `memcpy` of the fields or forward the view to a checked Vive worker.
 
 If your C provider takes an edited input by value, change it to a writable pointer and rebuild against the generated header. Remove `edit` from the Vive signature if the input should stay by value.

@@ -22,7 +22,9 @@ theorem call (e : Edge f g (alignments im.all) site xs ws y n) (ins : invocation
       C.Objects.Group.invoke id (C.Objects.Machine.parse u) f.worker c m.regions ls site g.worker.signed = some tgt ∧ Together im notes policy base src tgt := by
   unfold invocation at ins
   have ready := Renderer.Views.Group.windows typed cur.typed ins
-  rcases preflight e cur.store ready with ⟨reject,no⟩ | ⟨accept,valid,parents,open_⟩
+  have checked := preflight e.placement cur.store ready
+  dsimp only [Member.scope,ObjectC.Machine.scope,Edge.placement] at checked
+  rcases checked with ⟨reject,no⟩ | ⟨accept,valid,parents,open_⟩
   · cases ws with
     | nil => cases no
     | cons w ws =>
