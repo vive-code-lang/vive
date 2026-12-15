@@ -52,18 +52,37 @@ structure Arg where
   value : UInt64
   mem : Memory
   policy : RunPolicy
+private def arg (x : UInt64) : Slots := #[word x]
+
 def unary (f : UInt64 → UInt64) (r : Arg) : Requirement :=
-  ⟨StructuralKeys.Fold.unary r.value,r.mem,r.policy,Post.exact true (StructuralKeys.Fold.unary (f r.value)) r.mem⟩
-def verified (h : Unary p q f) : Verified (unary f) p q := ⟨by
+  ⟨arg r.value,r.mem,r.policy,Post.exact true (arg (f r.value)) r.mem⟩
+
+private def seedCode : List Instr := [.step (.set 0 (.lit StructuralKeys.seed)) 1 1,.ret true]
+
+private def mixCode : List Instr :=
+  let shift := fun n => [Op.bin .shr 1 (.reg 0) (.lit n),Op.bin .xor 0 (.reg 0) (.reg 1)]
+  let mul := fun n => [Op.bin .mul 0 (.reg 0) (.lit n)]
+  let ops := shift 30 ++ mul 13787848793156543929 ++ shift 27 ++ mul 10723151780598845931 ++ shift 31
+  ops.zipIdx.map (fun (op,i) => .step op (i+1) (i+1)) ++ [.ret true]
+
+private def seeded (body : Body q seedCode 0) : Verified (unary (fun _ => StructuralKeys.seed)) p q := ⟨by
   intro r
-  obtain ⟨n,run_⟩ := h r.policy r.mem r.value
-  exact ⟨n,_,_,_,run_,rfl,rfl,rfl⟩⟩
+  refine Produces.start body (n := 1) (s := Bank.empty.put 0 r.value) ?_ rfl
+  refine At.write (body.site 0) 0 StructuralKeys.seed rfl ?_
+  exact At.finish (body.site 1) (arg StructuralKeys.seed) rfl ⟨rfl,rfl,rfl⟩⟩
+
+private def finalized (body : Body q mixCode 1) : Verified (unary Vive.Collections.mixKey) p q := ⟨by
+  intro r
+  refine Produces.start body (n := 2) (s := Bank.empty.put 0 r.value) ?_ rfl
+  iterate 8 refine binary (body.site _) _ _ rfl rfl ?_
+  exact At.finish (body.site 8) (arg (Vive.Collections.mixKey r.value)) rfl ⟨rfl,rfl,rfl⟩⟩
+
 def seed := relation "StructuralKeys.seed" "arbitrary word" "returns 14695981039346656037"
   "total" "preserves memory" (unary (fun _ => StructuralKeys.seed))
-  (fun _ q => (body? q seedCode 0).map fun b => verified (seeded b.down))
+  (fun _ q => (body? q seedCode 0).map fun b => seeded b.down)
 def finish := relation "Vive.Collections.mixKey" "arbitrary word" "applies the word hash finalizer"
   "total" "preserves memory" (unary Vive.Collections.mixKey)
-  (fun _ q => (body? q mixCode 1).map fun b => verified (finalizer b.down))
+  (fun _ q => (body? q mixCode 1).map fun b => finalized b.down)
 end Hash
 
 def parse (name ty : String) (shared : Bool) : Option Rule :=
