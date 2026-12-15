@@ -559,7 +559,8 @@ def Callee.publishLoans (c : Callee) (types : List String) (given : List Input)
   let (s,frame) ← c.prepare given dest none none
   let sources := s.val.inputs.map NamedInput.slot
   if s.val.owners.isEmpty && s.val.inputs.all (·.bounds?.isNone) && Vive.allDistinct sources then
-    for src in sources, (_,dst) in frame.vacant do effect site "borrow.place" [dst,src]
+    for src in sources, out in frame.signature.frame.formals.filter (!·.live) do
+      effect site "borrow.place" [frame.slot out,src]
     return (← frame.accepted site s.val).results
   (← siblingCallee site types).dispatch s.val frame dest.isSome
 
