@@ -759,24 +759,31 @@ def _stage_branches(src, line, groups):
             layouts[use][span] = int(width)
     forms = sorted({tuple(sorted(size.items())) for size in layouts.values()})
 
+    # A defaulted operand can sit inside a staged receiver. Render both
+    # through the edit tree so their order and indentation survive.
+    start = src.offset(row[0].line)
+    active = {}
+    for span, (_, *slots) in groups.items():
+        def selected(render, span=span, slots=slots):
+            n = active.get(span)
+            if n is None:
+                return render(*span)
+            receiver = src.receiver_variants.get(span)
+            return receiver(render, n) if receiver else ", ".join(slots[:n])
+        src.replace(*span, selected, order=-2)
+
     def branches(render):
+        nonlocal active
         result = []
         for shape in forms:
-            conditions, text = [], []
-            cursor = head.start
-            for span, n in shape:
-                selector, *slots = groups[span]
-                receiver = src.receiver_variants.get(span)
-                value = receiver(render, n) if receiver else ", ".join(slots[:n])
-                conditions.append(f"{selector} == {n}")
-                text.extend((render(cursor, span[0]), value))
-                cursor = span[1]
+            active = dict(shape)
+            conditions = (f"{groups[span][0]} == {n}" for span, n in shape)
             condition = " && ".join(dict.fromkeys(conditions))
-            body = pad + "".join(text) + render(cursor, end)
+            body = pad + render(head.start, end) if alternative else render(start, end)
             result.append(f"static if {condition}\n" + indent(body, "  "))
-        joined = ("\n" + pad).join(result)
-        return "else\n" + indent(pad + joined, "  ") if alternative else joined
-    src.replace(row[0].start, end, branches)
+        joined = pad + ("\n" + pad).join(result)
+        return pad + "else\n" + indent(joined, "  ") if alternative else joined
+    src.replace(start, end, branches, order=-3)
 
 
 def _selected_cells(src):

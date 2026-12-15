@@ -34,6 +34,20 @@ def receiver_call(ts, i, method):
     return i, member, after_type_args(ts, stop)
 
 
+def select_receiver(src, span, roles, emit):
+    """Keep differing operands in the caller's lexical scope."""
+    # Number choices in row order so correlated operands share one selector.
+    choices = list(dict.fromkeys(value for _, _, value in roles))
+    if len(choices) == 1:
+        src.replace(*span, lambda render: emit(render, choices[0]))
+        return
+    indices = {value: str(i) for i, value in enumerate(choices)}
+    uses = [(src, site, rows, indices[value]) for site, rows, value in roles]
+    src.bound_names[span] = [("receiver_mode", uses)]
+    src.frame_variants[span] = src.position(span[0])[0]
+    src.receiver_variants[span] = lambda render, n: emit(render, choices[n])
+
+
 def _direct(src, i, method, target, mode, physical):
     """Move a selected place to the first input, retaining nested edits."""
     ts = src.tokens
@@ -73,16 +87,10 @@ def _direct(src, i, method, target, mode, physical):
         return text
 
     span = begin, max((b for _, b in fields.values()), default=end)
-    roles = src.direct_receivers[offset] if mode is None else ()
-    choices = sorted({access for _, _, access in roles}) or [(mode, ())]
-    if len(choices) == 1:
-        src.replace(*span, lambda render: call(render, choices[0]))
+    if mode is None:
+        select_receiver(src, span, src.direct_receivers[offset], call)
     else:
-        # Keep each branch in the scope that binds the receiver and its indices.
-        counts = [(src, site, rows, str(choices.index(access))) for site, rows, access in roles]
-        src.bound_names[span] = [("receiver_mode", counts)]
-        src.frame_variants[span] = ts[i].line
-        src.receiver_variants[span] = lambda render, n: call(render, choices[n])
+        src.replace(*span, lambda render: call(render, (mode, ())))
 
 
 def _namespace(src):
@@ -95,9 +103,12 @@ def rewrite(src):
     _namespace(src)
     if not src.trace("methods") and not src.selected_methods:
         return
-    for offset, values in src.trace("receiver_defaults"):
-        if values:
-            src.replace(offset, offset, ", ".join(map(str, values)) + ", ")
+    suffixes = defaultdict(list)
+    for offset, (site, (rows, values)) in src.trace("receiver_defaults"):
+        suffixes[offset].append((site, rows, "".join(f"{v}, " for v in values)))
+    for offset, roles in suffixes.items():
+        if any(text for _, _, text in roles):
+            select_receiver(src, (offset, offset), roles, lambda _, text: text)
 
     if src.receiver_copies:
         # A value input snapshots this field at the call, even inside an expression.

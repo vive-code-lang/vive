@@ -112,12 +112,12 @@
 +    let event := Lean.Json.arr #[Lean.toJson "calls",Lean.toJson site,Lean.toJson "receiver"]
 +    dbg_trace ("VIVE491 " ++ event.compress)
 +    let missing := call.callee.inputs.length - inputs.size
-+    if missing > 0 && (argumentForm inputs id matches .positional) then
++    if argumentForm inputs id matches .positional then
 +      if let some (.name first) := call.args[inputs.size]? then
 +        let defaults := (call.callee.frame.logical.bind (·.defaults?)).getD []
 +        let values := (defaultSuffix missing defaults).map Prod.snd
 +        let site := ((← get).cursor.path,first.line,first.column)
-+        let info := Lean.Json.arr #[Lean.toJson "receiver_defaults",Lean.toJson site,Lean.toJson values]
++        let info := Lean.Json.arr #[Lean.toJson "receiver_defaults",Lean.toJson site,Lean.toJson (call.target.migrationRows,values)]
 +        dbg_trace ("VIVE491 " ++ info.compress)
    discard <| evaluator.callResults {call with args := inputs} none (test? := some ⟨outputs,yes,no⟩)
    return true

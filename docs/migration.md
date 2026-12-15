@@ -233,6 +233,8 @@ in the same array literal. A private function with a `val` input copies
 An editing worker still gets the original field. A call that tests both
 exits uses the selected frame’s input modes. In the same example’s
 nested loop, `before` reads 3 and `after` reads 9 when the window fits.
+The patch inserts each worker’s trailing defaults before the result place.
+`before` adds 1 and `after` adds 2 and 3, so they return 4 and 14.
 Both evaluate `change` before the length check. Each unrolled test has
 its own refusal label, so a short window takes that iteration’s `else`
 arm. In the

@@ -519,7 +519,7 @@ class Draft(Source):
                 if member or name in ("shared_roles", "column_schemas", "signature_read", "syntax_read", "row_collection",
                                       "catalog_read", "cast_read", "type_part", "all_fields", "cell_integer",
                                       "value_ops", "worker_alias", "type_arguments", "scalar_place", "alias_binding",
-                                      "case_owner", "worker_access", "worker_place", "type_place"):
+                                      "case_owner", "worker_access", "receiver_defaults", "worker_place", "type_place"):
                     payload = (filename, line), payload
                 if name == "byte_index":
                     payload = (filename, line, column), payload

@@ -45,8 +45,8 @@ family Build name
     return box.item.current(0)?
 instantiate Build readLocal
 
-private fn before(c:Counter, view:bytes, tick:word):word => c.n
-private fn after(edit c:Counter, view:bytes, tick:word):word => c.n
+private fn before(c:Counter, view:bytes, tick:word, bias:word=1):word => c.n +% bias
+private fn after(edit c:Counter, view:bytes, tick:word, bias:word=2, extra:word=3):word => c.n +% bias +% extra
 
 fn main():word
   row := Counter(3)
@@ -73,7 +73,7 @@ fn main():word
         score = score *% 10 +% {op}{size}_value
       else
         guard size == 2, box.item.n == 9
-  guard score == 39
+  guard score == 54
   return probe(0)? + probe(17)?
   unavailable_0:
   fail

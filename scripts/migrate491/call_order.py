@@ -4,7 +4,7 @@ import re
 
 from .edits import indent, source_lines, split_tokens
 from .names import type_names
-from .methods import receiver_call
+from .methods import receiver_call, select_receiver
 from .values import fresh
 
 
@@ -310,10 +310,8 @@ def _stage(src, offset, suffix, steps, moves, checks, names, frame=None, compute
 
     if computed and frame and frame.copy_order:
         span = start + len(margin), stop
-        uses = [(src, site, rows, "0" if e["inputs"][0][0] == "place" else "1") for site, rows, e in frame.calls]
-        src.bound_names[span] = [("receiver_mode", uses)]
-        src.frame_variants[span] = line
-        src.receiver_variants[span] = lambda render, n: replacement(render, n).removeprefix(margin)
+        roles = [(site, rows, e["inputs"][0][0] != "place") for site, rows, e in frame.calls]
+        select_receiver(src, span, roles, lambda render, copy: replacement(render, copy).removeprefix(margin))
     else:
         src.replace(start, stop, replacement)
 
