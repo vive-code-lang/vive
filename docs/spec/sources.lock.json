@@ -1,8 +1,8 @@
 {
   "schema_version": 2,
-  "reviewed_commit": "1cc81a13bdf410449d09099bce03e7385a65e960",
+  "reviewed_commit": "3f04134dd49dab941af4b40d9ecf5849f8ec8863",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
-  "review_reason": "Reviewed qualified namespace calls, catalog counts, contextual argument recovery, inactive handoffs, byte and collection claims and the accompanying declaration and storage proofs.",
+  "review_reason": "Reviewed lexical call selection, receiver migration, type and width recovery, generated declarations and typed worker claims against both specifications.",
   "paths": [
     ".github/workflows/",
     "Makefile",
@@ -1463,6 +1463,7 @@
     "proofs/lean/ViveProofs/Libraries/Authored/Catalog/VectorInto.lean",
     "proofs/lean/ViveProofs/Libraries/Authored/Catalog/VectorSplice.lean",
     "proofs/lean/ViveProofs/Libraries/Authored/Catalog/Within.lean",
+    "proofs/lean/ViveProofs/Libraries/Authored/Client/Selection.lean",
     "proofs/lean/ViveProofs/Libraries/Authored/ConsumingVector.lean",
     "proofs/lean/ViveProofs/Libraries/Authored/Decision/Key.lean",
     "proofs/lean/ViveProofs/Libraries/Authored/Deduplication.lean",

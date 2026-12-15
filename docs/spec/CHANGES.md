@@ -16,6 +16,8 @@ File and package API reports list column shapes under their source names, such a
 
 For a map iterator, library coverage now reports its length operation as `map_iter_len`. Code that looked for `map_projection_len` on an iterator should use the new name.
 
+A receiver call such as `x.read()?` keeps the method selected for `x`, even when a local function has the same name as its worker. Qualified interface calls and namespace abbreviations also keep their selected declarations. If an earlier call used the local function, call it directly with the receiver as an argument, as in `current(x)?`. The draft reader records these local targets during migration.
+
 ## Draft 511 / contract 523 — Namespace siblings and receiver calls
 
 Inside `namespace lane`, a short call to `advance` can name a sibling declared in that namespace. An exact import keeps its selection. A top-level `lane_advance` does not create a sibling. If both a sibling and an unselected file declaration match, use `lane_advance` in the namespace or make the short call outside it. Review bare calls, callbacks and `via` targets in migrated families.
@@ -11488,3 +11490,5 @@ Interface review at `676121850c5929da6400e16b0bac965fdb9a62d6`: Reviewed draft 5
 Interface review at `18b679efcaba96439677d7bec9173221af52fc24`: Reviewed draft 512 public column keys, grouped refusal outputs, collection claims, inactive reads and the aggregate and callback migrations.
 
 Interface review at `1cc81a13bdf410449d09099bce03e7385a65e960`: Reviewed qualified namespace calls, catalog counts, contextual argument recovery, inactive handoffs, byte and collection claims and the accompanying declaration and storage proofs.
+
+Interface review at `3f04134dd49dab941af4b40d9ecf5849f8ec8863`: Reviewed lexical call selection, receiver migration, type and width recovery, generated declarations and typed worker claims against both specifications.
