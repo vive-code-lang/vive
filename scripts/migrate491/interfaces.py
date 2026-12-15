@@ -201,7 +201,7 @@ def _select_aliases(src, manifests):
     own, sites = protocol_sites(src)
     occupied = {t.text for t in src.tokens} | owners.keys()
     declared = {s["name"] for s in src.signatures if s["scope"] == "local"}
-    qualified = src.skipped_methods.keys() | {key for _, _, key, _, _ in _qualified(src)}
+    qualified = {key for key, _ in src.method_imports} | {key for _, _, key, _, _ in _qualified(src)}
     workers = {}
     for (path, name), (alias, members) in moves.items():
         route = routes.get(name, {}).get(path)
@@ -242,10 +242,11 @@ def qualified_aliases(files, manifests):
     changed = set()
     for src in files.values():
         aliases = workers.get(src, {})
-        for key, (owner, method) in src.skipped_methods.items():
+        for (key, label), (owner, method) in src.method_imports.items():
             name = aliases[key][1] if key in aliases else owner
             src.bindings["used"].append(name)
-            src.selected_methods.add(f"{name}.{method}")
+            suffix = "" if label == method else " as " + label
+            src.selected_methods.add(f"{name}.{method}{suffix}")
         for at, _, key, _, rows in _qualified(src):
             body = at[0]
             if body not in files:

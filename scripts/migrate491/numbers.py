@@ -947,9 +947,27 @@ def _observations(src, events, raw, cells):
         yield span, ty, "value" if reason == "choice" else reason, {}, key
 
 
+def skipped_receivers(files):
+    """Let an imported fragment use the caller's method in a skipped arm."""
+    for caller in files.values():
+        file = str(caller.path)
+        for worker, method, reads, unambiguous in caller.skipped_methods():
+            owner = worker.removesuffix("_" + method)
+            for line, col, rows in reads:
+                path, row, place = caller.authored(file, line, col, dedented=False)
+                if path == caller.path and unambiguous:
+                    caller.method_imports[worker, method] = owner, method
+                elif path in files:
+                    src = files[path]
+                    pos = src.offset(row, place)
+                    _, use = observed_instance(caller, file, line, rows=rows)
+                    src.receiver_targets.setdefault(pos, {})[method, worker] = file, owner
+                    src.skipped_workers[pos][use] = caller, worker
+
+
 def _worker_names(src, sites):
     """Include calls to ordinary workers sharing a site that needs specialization."""
-    workers = defaultdict(dict)
+    workers = defaultdict(dict, src.skipped_workers)
     for caller in src.files.values():
         file = str(caller.path)
         targets = chain(caller.trace("worker_target"), caller.trace("application_target"))
@@ -1065,20 +1083,25 @@ def _select_worker(src, start, head, end, names, samples):
     receiver = src.receiver_targets.get(start, {})
     physical = start in src.physical_receivers
     explicit = _TYPE_START.match(src.text, end)
-    protocols = {target: (owner, f"{owner}.{method}") for (method, target), (_, owner)
+    protocols = {target: (owner, method) for (method, target), (_, owner)
                  in receiver.items() if owner}
     variants = {}
     for use, (caller, name) in names.items():
         base = name.partition("<")[0]
-        owner, target = protocols.get(base, (base, base))
+        owner, method = protocols.get(base, (base, None))
         caller.worker_imports.add(owner)
         if receiver and not physical:
-            caller.selected_methods.add(base if target == base else f"{target} as {base}")
+            if method:
+                caller.method_imports[base, base] = owner, method
+            else:
+                caller.selected_methods.add(base)
         # Type arguments written at the call already follow the replacement.
         args = "" if explicit else name[len(base):] + pins.get(use, "")
-        variants[use] = {f"`{target if physical else base}{args}`"}
+        target = f"{owner}.{method}" if physical and method else base
+        variants[use] = {f"`{target}{args}`"}
     request = {start: (start, "worker", variants)}
-    if worker := instance_arguments(src, request, caller_scope=bool(receiver), unused="_").get(start):
+    local = shared_value(src, variants) if receiver and not any(u.site for u in variants) else None
+    if worker := local or instance_arguments(src, request, caller_scope=bool(receiver), unused="_").get(start):
         if receiver:
             src.supplied_methods[start] = src.text[head:end]
             src.input_patterns.add(head)

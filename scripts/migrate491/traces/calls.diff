@@ -168,15 +168,41 @@
    let ⟨t,_,callee⟩ := call
 --- a/core/Vive/Surface/Frame/Logical/Static.lean
 +++ b/core/Vive/Surface/Frame/Logical/Static.lean
-@@ -131,3 +131,11 @@
+@@ -131,3 +131,37 @@
        let enabled ← choose path head i levels test
 +      unless enabled do
-+        for j in [first:body.stop-3] do
-+          if tokens[j+1]!.text == "." && ["(","<"].contains tokens[j+3]!.text then
-+            let t := tokens[j]!
-+            let member := tokens[j+2]!.text
-+            let data := Lean.toJson (t.line,t.column+tables.shift,t.text ++ "_" ++ member,t.text,t.migrationRows)
-+            dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "skipped_member",.str path,data]).compress)
-+            pure ()
++        let ts := rowTemplate ((tokens.extract first body.stop).push tokens.back!)
++        let mut scopes : List (Nat × Token × Family) := []
++        for j in [:ts.size-3] do
++          let t := ts[j]!
++          scopes := scopes.dropWhile (·.1 <= j)
++          -- A stored table supplies each substitution without evaluating a skipped range.
++          if t.text == "static" && ["for","expand"].contains ts[j+1]!.text then
++            let at_ : Cursor := {path,tokens:=ts,pos:=j}
++            let splice := ts[j+1]!.text == "expand"
++            let .ok (_,c) := Pass.finish (Family.loopHead true splice) at_ | continue
++            if (Family.Range.dots? ts c.pos).isSome then continue
++            let .ok (f,c) := Pass.finish (familyHeader (some tables) splice) at_ | continue
++            let .ok inner := region path ts t c.pos | continue
++            scopes := (inner.stop,t,f) :: scopes
++          if ts[j+1]!.text == "." && ["(","<"].contains ts[j+3]!.text then
++            let mut heads := #[(ts.extract j (j+3)).set! 0 {t with migrationRows := []}]
++            for (_,site,f) in scopes do
++              let relevant := fun (key : String) (u : Token) =>
++                u.text == key || (u.text.splitOn ("{" ++ Family.unbraced key ++ "}")).length > 1
++              let mut next := #[]
++              for h in heads do
++                if f.names.any (fun key => h.any (relevant key)) then
++                  for (values,i) in f.rows.zipIdx do
++                    let row := ((site.line,site.column+tables.shift),i,Substitution.columns f.names values)
++                    let bound := bindRow f.names values 0 h
++                    next := next.push (bound.set! 0 {bound[0]! with migrationRows := h[0]!.migrationRows ++ [row]})
++                else next := next.push h
++              heads := next
++            for h in heads do
++              let u := h[0]!
++              let data := Lean.toJson (u.line,u.column+tables.shift,u.text ++ "_" ++ h[2]!.text,u.text,u.migrationRows ++ t.migrationRows)
++              dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "skipped_member",.str path,data]).compress)
++              pure ()
        let level := Level.mk head.column (removed+body.shift) body.stop test
        let pos := if enabled then first else body.stop

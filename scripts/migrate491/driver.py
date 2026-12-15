@@ -57,6 +57,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
     pairs = packages.bind_catalogs(files, manifests) if manifests else {}
     workers = captures.rewrite(files, sdk_fragments.bind(files, standard))
     spawn.propagate(files, workers)
+    numbers.skipped_receivers(files)
     for src in files.values():
         imports.prepare(src)
         numbers.type_arguments(src)

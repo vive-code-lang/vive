@@ -183,7 +183,7 @@ def import_dependencies(src, manifests):
     used = used_names(src) | src.catalog_aliases.keys()
     methods = {target.partition("<")[0]: protocol
                for _, (_, target, _, _, _, protocol) in src.trace("methods") if protocol}
-    methods.update((key, protocol) for key, (protocol, _) in src.skipped_methods.items())
+    methods.update((key, protocol) for (key, _), (protocol, _) in src.method_imports.items())
     used.update(methods.values())
     for sig in src.signatures:
         if protocol := methods.get(sig["name"]):

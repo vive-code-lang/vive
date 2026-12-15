@@ -59,7 +59,8 @@ class Draft(Source):
             return False
         # A template input can have the same name as its checked worker.
         choices, _ = self.member_inputs
-        return ("{" in spelling or True in choices.get(head, ()) or
+        return (len(targets) > 1 or start in self.skipped_workers or "{" in spelling or
+                True in choices.get(head, ()) or
                 any(origin not in self.sources and Path(origin) in self.files for origin, _ in targets.values()))
 
     @cached_property
@@ -132,28 +133,32 @@ class Draft(Source):
                     calls.append((header[0].line, row))
         return calls
 
-    @cached_property
     def skipped_methods(self):
         """Keep an implicit selector when checked receiver types agree on the member."""
         reads = self.trace("skipped_member")
         if not reads:
-            return {}
+            return
         bound = {(ty, method): target for ty, (method, target) in self.bindings["boundMethods"]}
         slots = defaultdict(set)
         for proc in self.procedures:
             if proc["origin"] == str(self.path):
                 for slot in (*proc["args"], *proc["locals"]):
-                    slots[slot["name"]].add(slot["type"])
+                    slots[proc["sourceName"].partition("<")[0], slot["name"]].add(slot["type"])
+        owners = {line: owner for owner, lines in self.trace("static_owners") for line in lines}
         known = {s["name"] for s in self.signatures}
-        active = {call[0].partition("<")[0] for _, call in self.trace("methods")}
-        choices = defaultdict(set)
-        for _, (_, (key, (receiver, _))) in reads:
+        selected, sites = defaultdict(set), defaultdict(list)
+        for _, (name, target, *_) in self.trace("methods"):
+            selected[name.partition("<")[0]].add(target.partition("<")[0])
+        for line, (col, (key, (receiver, rows))) in reads:
+            if key in known or not (types := slots.get((owners.get(line), receiver))):
+                continue
             method = key.removeprefix(receiver + "_")
-            if key not in known and method not in active:
-                choices[method].update(bound.get((ty, method)) for ty in slots[receiver])
-        return {target: (target.removesuffix("_" + method), method)
-                for method, options in choices.items() if len(options) == 1
-                for target in options if target}
+            choices = {bound.get((ty, method)) for ty in types}
+            if len(choices) == 1 and (target := choices.pop()):
+                selected[method].add(target)
+                sites[target, method].append((line, col, rows))
+        for (target, method), positions in sites.items():
+            yield target, method, positions, len(selected[method]) == 1
 
     @cached_property
     def physical_receivers(self):
@@ -216,6 +221,8 @@ class Draft(Source):
         self.worker_inputs = {}
         self.receiver_targets = {}
         self.selected_methods = set()
+        self.method_imports = {}
+        self.skipped_workers = defaultdict(dict)
         self.protocol_aliases = {}
         self.supplied_methods = {}
         self.value_calls = []
