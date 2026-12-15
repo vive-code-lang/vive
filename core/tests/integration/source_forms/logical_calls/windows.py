@@ -615,6 +615,29 @@ pub fn caller(n:word) -> before after count:word
             path.write_text(declarations + body + "\n")
             self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], reason)
 
+    def test_repeated_slice_retains_its_backing(self):
+        source = """fn pick<T>(flag:bool,a b:T[],i:word):&T@a|b
+  r := if flag then &a[i] else &b[0]
+  return &r
+pub fn caller(n:u16,flag:bool,i:word):word
+  row:u16[2] := [n,42]
+  xs:u16[] := row[..]
+  r := pick(flag,xs,xs,i)?
+  value := word(r)?
+  row[1] = n
+  return value +% row[1].bits
+"""
+        fn = self.export(source, [c.c_uint16, c.c_bool, WORD])
+        assert observe(fn, 65535, True, 1)[0] == 65577
+        assert observe(fn, 65535, False, 2)[0] == 131070
+        out = WORD(17)
+        assert not fn(7, True, 2, c.byref(out), None, None) and out.value == 17
+        self.check_framed("sourceOwnership")
+        path = self.work / "early.vive"
+        path.write_text(source.replace("  value := word(r)?\n  row[1] = n",
+                                       "  row[1] = n\n  value := word(r)?"))
+        self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], "live read span or reference")
+
     def test_aliased_array_field_in_generic_worker(self):
         fn = self.export("""record Pixel repr C value:u16 derive copy forget
 type Line = Pixel[2]

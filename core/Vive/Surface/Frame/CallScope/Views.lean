@@ -587,7 +587,7 @@ structure InputReads where
   pending : Array PendingInput := #[]
   positions : Option (List String) := none
 
-/-- At entry, copy repeated aggregate reads and reborrow shared references.
+/-- At entry, copy repeated aggregate reads and reborrow shared references or slices.
     Values captured before a later edit already have separate slots.
     Core can share view descriptors. -/
 def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) (c : Callable) (f : Source.Formal)
@@ -621,7 +621,7 @@ def InputReads.add (reads : InputReads) (s : Callables) (shapes : RecordShapes) 
   unless read prior && read f do return reads
   let some name := shapes.placeType? types src | return reads
   let some ty := s.storageType? name | return reads
-  if (ty matches .ref _) && c.mode prior == .read && c.mode f == .read then
+  if (ty matches .ref _ | .slice _) && c.mode prior == .read && c.mode f == .read then
     return deferRead reads (unanchored name) "borrow.place"
   unless (ty matches .named .. | .array .. | .var _) && (s.snapshotParams? shapes ty).isSome do return reads
   return deferRead reads name "dup"

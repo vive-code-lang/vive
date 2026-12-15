@@ -3152,7 +3152,7 @@ argument lends its evaluated value at call entry. If a later argument
 edits that scalar, the call uses its saved value. A bare record or
 array name passed to a shared reference input lends its storage at
 call entry. An edit by a later argument is visible to the callee.
-A repeated shared reference can reborrow at entry too.
+A repeated shared reference or slice can reborrow at entry too.
 The arms share temporary input slots of matching storage types.
 For example, one callee may take a word reference and then a record
 reference, and the other may take the same types in reverse order.
@@ -7295,7 +7295,10 @@ A local `T[]` may name incoming shared references or slices. Every
 assignment MUST borrow from a declared lender. A fresh conditional can infer
 the distinct lenders in source order if all are inputs and an arm
 projects a field or indexed element. Assigning a bare `T[]` or `bytes` descriptor
-borrows its full range.
+borrows its full range. A call can pass one shared slice to several
+read inputs, as in [`pick(flag, xs, xs, i)?`](../../core/tests/integration/source_forms/logical_calls/windows.py).
+Each added input borrows the same range in a distinct Core slot.
+A loan returned from either input keeps the backing live through its last use.
 Arms with the same element type can infer `T[]` in a fresh binding or
 call argument, including nested conditionals. Only the selected arm
 evaluates its bounds and produces its slice.

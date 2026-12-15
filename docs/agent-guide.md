@@ -620,7 +620,7 @@ pub fn check_quote(src expected:bytes): word
 | Type in a logical signature | Storage and operations |
 | --- | --- |
 | `T[N]` | Fixed inline. `ids := [3 5 8]` gives `word[3]`. Type narrower elements explicitly. Separate expressions as `[x, -y]`. |
-| `T[]` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. |
+| `T[]` | Shared slice. Pass `rows:Row[]` twice or return `&rows[i]`. |
 | `view<T>`, `mutview<T>` | Shared or exclusive contiguous native storage. `.stride` counts bytes per element. `.len` counts view or array elements. `rows[i] = item` retains `item:T` without `copy`. `edit rows[..n][i].data[j..]` lends a suffix. |
 | `span` | Read-only words. Borrow a span. Slice spans or word owners with `xs[first..stop]`. |
 | `owner` | Owned words. Read `a[i]`, `row.data[i]` or `rows[r].data[i]`. |
