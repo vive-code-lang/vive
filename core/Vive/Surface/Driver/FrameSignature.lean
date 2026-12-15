@@ -456,13 +456,26 @@ private def controlText (assembly : Bool) (s : Cursor) :=
     let space := (gap || text.back == ',') && !(text.back matches '(' | '[') && !(t.text matches ")" | "]" | ",")
     (if space then text.push ' ' else text) ++ t.text
 
+/-- An argument can supply either half of a refusal handler. An unresolved
+    pair after an expression can be a handler. Primitive operands alone
+    (as in `ctz index bits`) do not establish that boundary. -/
+def possibleRecovery? (ts : Array Token) (input : Nat → Bool) : Option Nat :=
+  let expression := ts[0]!.text == "guard" || ts[1]?.any (Logical.Layout.Line.destination ·.text)
+  Logical.Layout.Line.firstIndex? ts (fun i t =>
+    let prev := ts[i-1]!.text
+    let complete := prev == ")" || expression && (prev.back == '}' || Logical.Conditional.followsValue ts i)
+    (t.text == "or" || complete && input i) &&
+      ts[i+1]?.any (fun n => Logical.Layout.Line.exitWord n.text || n.text != t.text && input (i+1)) &&
+      !Logical.Layout.Line.inBindings ts i) 1
+
 /-- A block runs at the splice in this ordered set of source scopes.
     Keep guards, transfers, handlers and writes to fragment inputs. -/
 def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :=
   if !(f.statements && (nested || f.body.any Collection.bodyMarker)) then none else some <| Id.run do
     let key := fun x => Source.labelName (Family.unbraced x)
     let public_ := Std.HashSet.ofArray (f.parameters.map (fun p => key p.key))
-    let mut unused := Std.HashSet.ofArray (f.locals.keys.map key)
+    let locals := Std.HashSet.ofArray (f.locals.keys.map key)
+    let mut unused := locals
     let mut rows := []
     let mut stop := 0
     for j in [:f.body.size] do
@@ -486,7 +499,11 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
       if unused.contains (key head) && terms[1]?.any (·.text == ":=") &&
           !tokens.any (fun t => t.text matches "?" | "or" | "fn" | "spawn" | "=>") then
         let i := FamilyBody.nextStart f.body FamilyBody.content next
-        unless f.body[i]?.any (fun s => FamilyBody.padding s > pad) do continue
+        let supplied := fun (k : Nat) =>
+          let name := key terms[k]!.text
+          public_.contains name || locals.contains name
+        unless f.body[i]?.any (fun s => FamilyBody.padding s > pad) ||
+          (possibleRecovery? terms supplied).isSome do continue
       unless unused.isEmpty do
         for t in terms do unused := unused.erase (key t.text)
       let fixed? := if head != "expand" then none else

@@ -1060,6 +1060,13 @@ pub fragment Copy(v, place dest)
     assert capture(required) != capture(required.replace("{op} 7", "fail"))
     probe = "fn probe(x:word)\n  guard x == 0\npub fragment Gate syntax x\n  if try probe x\n    ..body\n"
     assert not capture(probe)["templates"]["Gate"].get("exits")
+    predicate = "fn probe(a b c:word)\n  guard a == b\npub fragment Gate syntax x syntax y syntax z\n  if try probe x y z\n    return 3\n"
+    assert capture(predicate)["templates"]["Gate"]["exits"] == [{"exit": "ok", "operands": 1}]
+    recover = "pub fragment Gate syntax n syntax handle=or syntax send=return\n  got := 1 / {n} handle send 9\n"
+    for handler in (recover, recover.replace("=or", "").replace("=return", "")):
+        assert capture(handler)["templates"]["Gate"]["exits"] == [{"command": "send", "operands": 1}]
+        ordered = handler + "  ..body\n"
+        assert capture(ordered) != capture(ordered.replace("send 9", "send 3"))
     pair = gate.replace("return n", "return n n")
     assert capture(pair) == capture(pair.replace("return n n", "return n, n"))
 

@@ -650,36 +650,33 @@ private def Scope.addUses (scope : Scope) (row : Json) :=
 
 abbrev exitForms := Frame.Logical.Layout.Line.transfers
 
-/-- Ordinary assignments need no review. Build the set of possible
-    command names once, when a row uses a parameter or a selection. -/
+private def exitHeads := Std.HashMap.ofList (("..body" :: "if" :: "else" :: "on" :: exitForms).map
+  fun name => (name.front,name))
+
+/-- A syntax input or a selected column can supply a command anywhere
+    in the row, including after a call. Closed rows use the literal filter. -/
 @[noinline] def transferRows (f : Frame.DeclarationFamily) : Thunk (Substring → Bool) :=
-  let commands := Core.deferredIndex fun _ =>
-    let selects := !f.locals.keys.isEmpty &&
-      f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static")
-    let locals := if selects then f.locals.keys else #[]
-    let locals := f.locals.selected?.elim locals fun heads => locals ++ heads.commands
-    Std.HashSet.ofArray (locals ++ f.parameters.filterMap (fun p => if p.input matches .text then some p.key else none))
-  .pure fun s =>
+  let selected := f.locals.selected?.isSome ||
+    !f.locals.keys.isEmpty && f.body.any (fun s => Frame.FamilyDirective.starts s.toSubstring.trimLeft "static")
+  if selected then .pure fun _ => true else
+  let inputs := f.parameters.filterMap fun p => if p.input matches .text then some p.key.front else none
+  .pure fun s => Id.run do
     let word := s.trimLeft
-    let head := fun k => (Source.RowHead.dropPrefix? word k).isSome
-    let direct := match word.front with
-      | '.' => head "..body"
-      | '{' => word.contains ':'
-      | 'r' => head "return"
-      | 'y' => head "yield"
-      | 'f' => head "fail"
-      | 'b' => head "break"
-      | 'c' => head "continue"
-      | 'g' => head "goto"
-      | 'i' | 'e' | 'o' => (head "if" || head "else" || head "on") &&
-          (!commands.get.isEmpty || word.contains 'r' || word.contains 'l' || word.contains 'c' ||
-            word.contains 'g' || word.contains '(')
-      | _ => false
-    if direct || word.contains 'o' && (word.splitOn "or").tail.any (fun tail =>
-        Frame.Logical.Layout.Line.exitWord (kindWord tail.trimLeft)) then true
-    else if commands.get.isEmpty then false else
-      let key := kindWord word
-      commands.get.contains key || key.contains '{'
+    if word.front == '{' && word.contains ':' then return true
+    if let some head := exitHeads[word.front]? then
+      if (Source.RowHead.dropPrefix? word head).isSome then
+        if !(head matches "if" | "else" | "on") || !inputs.isEmpty ||
+            word.any (fun c => c matches 'r' | 'l' | 'c' | 'g' | '(') then return true
+    if !inputs.isEmpty then
+      if inputs.contains word.front || word.contains '{' then return true
+      -- A call can end with two inputs or one input and or, return or fail.
+      let mut first := word.contains 'f' || word.contains 'r' && word.any (fun c => c matches 'o' | 't')
+      for initial in inputs do
+        if word.contains initial then
+          if first then return true
+          first := true
+    return word.contains 'o' && (word.splitOn "or").tail.any fun tail =>
+      Frame.Logical.Layout.Line.exitWord (kindWord tail.trimLeft)
 
 /-- Walk the clauses backwards so each guard reads the binding at its
     own site. An earlier input can be shadowed by a loop or a local word.

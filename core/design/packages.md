@@ -4437,8 +4437,14 @@ If a syntax input can supply the transfer, `command` names that
 input. A default such as `syntax test=if` helps the reviewer locate
 the action. A static loop column bound to that name takes precedence
 inside the loop. If a supplied test, separator or operand leaves the
-argument list symbolic, check `pattern`. In `if try probe x` with
-an indented body, `x` is a call operand.
+argument list symbolic, check `pattern`. In `if try probe x y z`
+with an indented body, the three names are call operands. A return
+in that body still exits the caller.
+
+For example, with `syntax handle=or syntax send=return`,
+`got := 1 / n handle send 9` reports `send` with one operand.
+Even if `got` is private and unused, a refusal can return before
+`..body`. The block’s `control` list keeps that step.
 
 Look under `selections` for a conditional requirement and
 `expansions` for one imposed by a helper. A `loop` entry for
