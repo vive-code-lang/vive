@@ -695,6 +695,32 @@ private def selectedCodes (b : Review) (origin : Origin) (known : Thunk Captured
     (loops : List Frame.Family) (term : String) (fixed : Frame.Substitution.Bindings := {}) (cell := false) : Observed :=
   if term.contains ':' || term.contains '.' then fromLoops (selectableCodes b origin fixed cell) known loops term else []
 
+private def closedKeyword? (s : TemplateDeclarations.Scope) (known : Thunk Captured) (key : String) :=
+  if !key.contains '{' && !s.bindings.contains key then some key else
+    let (inputs,values) := loopRows (symbolic known) known s.loops key
+    if values.size == 1 && !inputs.get.contains values[0]! then values[0]? else none
+
+/-- Select a uniform heading before reading sibling collections and signatures. -/
+private def productRow? (known : Thunk Captured) (s : TemplateDeclarations.Scope) (row : Substring) :
+    Option String := do
+  let closed := fun (word : Substring) =>
+    let key := word.toString
+    (closedKeyword? s known key).getD key
+  let mut word := row.takeWhile (!·.isWhitespace)
+  let mut form := closed word
+  let mut modifiers := ""
+  let mut changed := form != word.toString
+  for op in ["pub","static"] do
+    if form != op then continue
+    modifiers := modifiers ++ op ++ " "
+    word := ({row with startPos := word.stopPos} : Substring).trimLeft.takeWhile (!·.isWhitespace)
+    form := closed word
+    changed := changed || form != word.toString
+  guard changed
+  let expanded := withKeyword {row with stopPos := word.stopPos} (modifiers ++ form)
+  guard (dataHead expanded.toSubstring.trimLeft)
+  return expanded
+
 /-- Keep one lazy traversal for all calls and headings in the body.
     Inlining the thunk lets each call repeat the traversal. -/
 @[noinline] private def scopedSelectors (f : Frame.DeclarationFamily) (b : Review)
@@ -723,7 +749,7 @@ private def selectedCodes (b : Review) (origin : Origin) (known : Thunk Captured
     let file := f.definitionId.1
     let shapes := {b.shapes with captured := (b.names file).nominals}
     {groups := {b.books file with products := .pure {shapes,headers := b.headers}}}
-  Thunk.mk fun _ => scopes f identity catalog catalogs defs provider workerBodies
+  Thunk.mk fun _ => scopes f identity catalog catalogs (productRow? (.pure local_)) defs provider workerBodies
 
 private structure CatalogReads where
   layouts : List String := []
@@ -954,6 +980,7 @@ private def composed (k : String) := k.contains '{' && !Frame.Family.bracedName 
 private def declarationCodes (f : Frame.DeclarationFamily) (b : Review)
     (known : Thunk Captured) (outer? : Option Projection) (r : Reads)
     (statement : Review → List Frame.Family → String → CatalogReads) : CatalogReads := Id.run do
+  let f := r.scopes.declarations f
   let before := fun site => b.withSiblings known fun name =>
     (r.scopes.earlier? site name).any (·.catalog)
   let collect := selectedCodes b f.definitionId known
@@ -2303,38 +2330,6 @@ private def sharedNames (g : TemplateDeclarations.Scope) (yes no : List String) 
   | some b => if b then yes else no
   | none => yes.filter no.contains
 
-private def closedKeyword? (s : TemplateDeclarations.Scope) (known : Thunk Captured) (key : String) :=
-  if !key.contains '{' && !s.bindings.contains key then some key else
-    let (inputs,values) := loopRows (symbolic known) known s.loops key
-    if values.size == 1 && !inputs.get.contains values[0]! then values[0]? else none
-
-/-- A closed static loop can spell the declaration keyword. Read the
-    generated shape if every row selects the same keyword. -/
-private def productRows? (f : Frame.DeclarationFamily) (g : Scopes) (known : Thunk Captured) :
-    Option (Array String) := Id.run do
-  if f.statements || !g.groups.any (fun s => !s.loops.isEmpty) then return none
-  let mut body? := none
-  for j in [:f.body.size] do
-    let some s := g.at? j | continue
-    if s.loops.isEmpty || s.body?.isSome || s.fields?.isSome then continue
-    let row := f.body[j]!.toSubstring.drop s.indent
-    unless Source.Rows.topLevel row do continue
-    let closed := fun (word : Substring) =>
-      let key := word.toString
-      (closedKeyword? s known key).getD key
-    let word := row.takeWhile (!·.isWhitespace)
-    let form := closed word
-    let (word,form) := if form == "pub" || form == "static" then
-      let next := ({row with startPos := word.stopPos} : Substring).trimLeft.takeWhile (!·.isWhitespace)
-      if form == word.toString then (next,closed next)
-      else ({word with stopPos := next.stopPos},form ++ " " ++ closed next)
-      else (word,form)
-    if form == word.toString then continue
-    let expanded := withKeyword word form
-    if dataHead expanded.toSubstring.trimLeft then
-      body? := some ((body?.getD f.body).set! j expanded)
-  return body?
-
 /-- Declarations in this instantiation shadow lexical types or catalogs.
     Preserve its substitutions so Size_tag does not hide Size_{tag}.
     Closed rows also issue the concrete names they always supply. -/
@@ -3041,9 +3036,8 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
   let mut guards := []
   if needed && !selected.sites.isEmpty then owner := b.providers f.file
   let typed := typed || !owner.isEmpty
-  let body? := productRows? f selected known
-  let products := products || body?.isSome
-  let f := body?.elim f fun body => {f with body,literal := ⟨_,rfl⟩,selectors := ⟨_,rfl⟩}
+  let products := products || selected.products?.isSome
+  let f := selected.declarations f
   let line := selected.line f identity
   let source := Thunk.mk fun _ => "\n".intercalate (f.body.mapIdx line).toList
   let inventory := Thunk.mk fun _ => Source.LocalNames.inventory source.get

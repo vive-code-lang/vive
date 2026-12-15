@@ -564,7 +564,9 @@ supplies a local declaration. A default keeps its defining scope even if the
 worker declares the same name.
 
 A closed loop can supply a declaration keyword. If all rows supply
-the same keyword, the review reads the resulting declaration. A heading such as
+the same keyword, the review reads the resulting declaration before
+resolving later selectors in that scope. This includes the declaration’s
+name, visibility and any catalog that supplies its column values. A heading such as
 `pub rec{suffix} Packet tag:Lane` retains its variable spelling in
 `patterns`. Its field types, spread labels and required `places`
 declarations contribute to the contract. Physical slots retain their provider

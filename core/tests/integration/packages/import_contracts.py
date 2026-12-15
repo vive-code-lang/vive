@@ -1947,6 +1947,41 @@ pub family Make name
         assert capture("codes Point = Z\n" + reflected)["templates"] == old
         assert capture(reflected.replace("x y:u8", "y x:u8"))["templates"] != old
         assert capture(reflected.replace("x y:u8", "x y:word"))["templates"] == old
+    # The loop emits a sibling named Keys before the nested selector.
+    generated = """codes Keys = other
+codes Fee = x=7 other=9
+pub family Make name
+  static for kind in [codes]
+    {kind} Keys = x
+    static for item in Keys
+      static amount := Fee::{item}
+      pub fn name(k:word=amount):word => k
+"""
+    old = capture(generated)["templates"]
+    assert capture(generated.replace("{kind}", "codes"))["templates"] == old
+    assert capture(generated.replace("x=7", "x=8"))["templates"] != old
+    annotated = """codes Fee = x=7
+pub family Make name
+  static for kind cols in [codes columns]
+    pub static kind name cols price:u8<Fee>
+      Buy x
+"""
+    assert capture(annotated)["templates"]["Make"]["constants"]["Fee::x"] == 7
+    frame = """pub family Make name
+  static for flag op in [pub frame]
+    flag {op} State x:u8
+"""
+    assert capture(frame)["templates"] == capture(frame.replace("flag {op}", "pub frame"))["templates"]
+    table = """static table Widths
+  9
+pub family Make name
+  static table Widths
+    3
+  static for n in Widths
+    pub proc name(x:u8[n]) ok(=) err(=)
+      return
+"""
+    assert capture(table)["templates"]["Make"]["selections"][0]["rows"] == [["3"]]
     # One table selects both a generated alias and its namesake catalog.
     origin = work / "layout.vive"
     raw = "record Raw x y:word derive copy forget\npub type Base = Raw\n"

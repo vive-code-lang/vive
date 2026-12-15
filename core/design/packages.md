@@ -674,6 +674,10 @@ to a projected catalog. Pass a
 family or table name as an argument to use the client's selection.
 A generated procedure can read a sibling code family or table from its
 own `instantiate` even if the provider has a declaration of the same name.
+Inside `static for kind in [codes]`, the heading `{kind} Keys = x`
+supplies `x` to a later loop over `Keys`. If that loop reads `Fee::{item}`,
+the [template review](../tests/integration/packages/import_contracts.py)
+includes `Fee::x`.
 [Standard field templates](../../surface/SYNTAX.md#visit-and-copy-record-fields)
 
 ### Share a private helper across modules

@@ -71,6 +71,10 @@ structure Scopes where
   guards : Std.HashSet String := {}
   rebound : Std.HashSet String := {}
   clauses : List (Nat × Clause) := []
+  products? : Option (Array String) := none
+
+def Scopes.declarations (g : Scopes) (f : Frame.DeclarationFamily) :=
+  g.products?.elim f fun body => {f with body,literal := ⟨_,rfl⟩,selectors := ⟨_,rfl⟩}
 
 def Scopes.earlier? (g : Scopes) (i : Nat) (name : String) :=
   (g.issued.get.definite[(name,false)]?).filter (·.after ≤ i)
@@ -509,8 +513,8 @@ private def siblingScope (q : Option Frame.CodeProjection.Prefix) : Frame.Family
 /-- A preceding declaration shadows the file catalog. If its rows
     still require caller syntax, leave the selector symbolic. -/
 private def sibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
-    (defs : Thunk Frame.TemplateScope) (i : Nat) (deferred : Bool) (prior : Siblings) : Siblings :=
-  let text := f.body[i]!.drop g.indent
+    (defs : Thunk Frame.TemplateScope) (i : Nat) (head : Substring) (deferred : Bool) (prior : Siblings) : Siblings :=
+  let text := head.toString
   let header : Source.Rows.HeaderRow := ⟨(Source.Rows.Cursor.mk 0 i).row text,Nat.zero_le _,rfl⟩
   let names := Source.LocalNames.Inventory.add {} header
   let catalog := !names.codes.isEmpty
@@ -519,7 +523,7 @@ private def sibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
     (fun s => Frame.FamilyBody.padding s < g.indent || Source.Rows.topLevel (s.toSubstring.drop g.indent)) (i+1)
   let spelling := fun (key : String) => if key.contains '{' then Frame.Substitution.text key g.bindings else key
   let read : Thunk Frame.CodeProjection.Prefix → Option Frame.CodeProjection.Prefix := fun before => Id.run do
-    let lines := (f.body.extract i last).map (·.drop g.indent)
+    let lines := (f.body.extract i last).mapIdx fun j row => if j == 0 then text else row.drop g.indent
     -- A variable name can still supply fixed members or fields.
     let lines := match labels[0]? with
       | some (key,_,_) =>
@@ -534,7 +538,11 @@ private def sibling (f : Frame.DeclarationFamily) (g : Scope) (parent : Nat)
         return (← Pass.finish (Frame.Family.tableLine cell <* expect "<eof>") {path,tokens}).1
       let .ok d := Frame.LiteralTable.readLines (some f.file) lines (i+1) 0 id readRow | return none
       let p := before.get
-      return some {p with groups := p.groups.includeTable d}
+      -- An issued table shadows the provider even if the relative row
+      -- number happens to match the provider's source location.
+      let name := d.header.words[2]!
+      let value := Thunk.pure (p.groups.group? name,some (Frame.NamedRows.ofDeclaration d))
+      return some {p with groups := {p.groups with rendered := p.groups.rendered.insert name value}}
     let rows ← if deferred then do
       if !Source.projectedCollection lines[0]!.toSubstring then return none
       let bound := fun s => (Frame.Substitution.scan s g.bindings 0 0 ⟨"",{number := 0}⟩).origin.changes
@@ -760,7 +768,8 @@ def Scopes.guarded (all : Scopes) (calls : List GuardCall) (rootCalls := false)
     contributes the rows it binds without multiplying the emitted headings. -/
 def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bindings)
     (catalog : String → Option Collection) (catalogs : (Bool → Array String) → Catalogs)
-    (defs : Thunk Frame.TemplateScope) (provider : Thunk Frame.CodeProjection.Prefix) (workerBodies := false) : Scopes := Id.run do
+    (product : Scope → Substring → Option String) (defs : Thunk Frame.TemplateScope)
+    (provider : Thunk Frame.CodeProjection.Prefix) (workerBodies := false) : Scopes := Id.run do
   let expands := Thunk.mk fun _ => workerBodies || f.body.any fun s => Frame.FamilyDirective.invokes s.toSubstring
   let fragment := f.assembly || f.statements
   let worker := fun s => Source.Bodies.functionHead s && expands.get
@@ -777,16 +786,22 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
       (row.tokens?.bind (·[0]?)).elim found fun t => found.insert (t.line-1)
   let mut sites := Array.replicate f.body.size 0
   let mut earlier : Thunk Siblings := .pure {catalog := provider}
+  let mut products? := none
   for i in [:f.body.size] do
     let parent := sites[i]!
     let g := groups[parent]!
-    let s := f.body[i]!.toSubstring.drop g.indent
+    let mut s := f.body[i]!.toSubstring.drop g.indent
     let privateBody := g.body?.isSome
+    let top := !privateBody && g.fields?.isNone && Source.Rows.topLevel s
+    if top && !g.loops.isEmpty then
+      if let some row := product g s then
+        products? := some ((products?.getD f.body).set! i row)
+        s := row.toSubstring.drop g.indent
     let fields? := if privateBody || g.fields?.isSome then none
       else projectedFields? f.body i s g.bindings fun key => (catalog key).map (·.name)
-    if !privateBody && g.fields?.isNone && Source.Rows.topLevel s &&
+    if top &&
         (Source.codesHead s || Source.projectedCollection s || Source.staticTable s || Source.Headers.productHead s) then
-      earlier := earlier.map (sibling f g parent defs i fields?.isSome)
+      earlier := earlier.map (sibling f g parent defs i s fields?.isSome)
     let some op := if privateBody then
         if g.assembly && Source.AssemblyText.header s then some "instructions"
         else control? s.trimLeft <|> if candidates.contains i then some "for" else none
@@ -851,7 +866,7 @@ def scopes (f : Frame.DeclarationFamily) (identity : Thunk Frame.Substitution.Bi
     if scope.body?.isSome then clauses := (i,.enter groups.size op range) :: clauses
     groups := groups.push scope
   if !fragment && groups.size == 1 && groups[0]!.definitions.isEmpty then return {issued := earlier}
-  return {groups,sites,clauses,issued := earlier}
+  return {groups,sites,clauses,products?,issued := earlier}
 
 /-- A decoded literal root can coincide with the name of a syntax input. -/
 def writtenRoot (root key : String) :=
@@ -1343,6 +1358,7 @@ def Generated.report (issued : Generated) (row : Json) (f : Frame.DeclarationFam
     (labels : SignatureNames := {}) : Json × List String := Id.run do
   let ⟨g,headers,data,frames,patterns⟩ := issued
   if !g.active && headers.isEmpty && data.isEmpty && frames.isEmpty && patterns.isEmpty then return (row,[])
+  let f := g.declarations f
   let bound := fun site key => (g.at? site).elim (f.names.contains key) (·.bindings.contains key)
   let identity := placeholders f
   let names := fun site header label =>
