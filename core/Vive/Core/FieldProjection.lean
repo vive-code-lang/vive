@@ -27,8 +27,10 @@ def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : 
 
 def path? (s : String) (privateRoot := true) : Option (String × List String) := do
   guard (candidate s)
+  let ordinary := (Identifier.prefixEnd? s true).any fun i => s.get ⟨i⟩ == '.'
+  guard (ordinary || s.front == '`' || s.front == '#')
   let root :: first :: rest := s.splitOn "." | none
-  guard (SourceSlots.operandRoot root || (privateRoot && Identifier.privateName root))
+  guard (ordinary || (SourceSlots.operandLabel? root).isSome || (privateRoot && Identifier.privateName root))
   guard ((first :: rest).all fun n => Identifier.valid n true)
   return (root, first :: rest)
 

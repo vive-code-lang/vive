@@ -7,15 +7,40 @@ import ViveProofs.CoreSyntax.StorageOp.ReferenceOp.Meaning
 namespace ViveProofs.CoreSyntax.StorageOp.ReferenceOp
 open Vive.Core.FieldProjection (path?)
 
+open Grammar.Lexical in
+private theorem before_dot {s : String}
+    (hit : (Vive.Identifier.prefixEnd? s true).any fun i => s.get ⟨i⟩ == '.') :
+    Name (s.splitOn ".").head! true := by
+  cases found : Vive.Identifier.prefixEnd? s true with
+  | none => simp [found] at hit
+  | some i =>
+    have dot : s.get ⟨i⟩ = '.' := by simpa [found] using hit
+    obtain ⟨head,tail,eq,pos,valid⟩ := prefix_name (Text.Suffix.start s) found
+    have after := (show Text.Suffix s 0 (head ++ tail) from eq ▸ Text.Suffix.start s).advance.get
+    rw [pos,after] at dot
+    cases tail with
+    | nil => contradiction
+    | cons c cs =>
+      change c = '.' at dot
+      subst c
+      have clean : '.' ∉ head := valid.excludes (by unfold Subsequent Initial; decide)
+      have keep (x : Char) (m : x ∈ head) : (x != '.') = true := bne_iff_ne.mpr fun e => clean (e ▸ m)
+      have first : (s.splitOn ".").head! = String.mk (s.toList.takeWhile (· != '.')) := Text.splitOn_head s '.'
+      rw [first,eq,List.takeWhile_append_of_pos keep]
+      simpa using valid
+
 private theorem dotted (parsed : path? name false = some (root,rest)) : Path name := by
   simp only [path?,bind,Option.bind_eq_some] at parsed
-  obtain ⟨_,_,parsed⟩ := parsed
+  obtain ⟨_,_,_,_,parsed⟩ := parsed
   split at parsed
   · rename_i base first tail parts
-    simp [guard,Option.bind_eq_some] at parsed
+    simp [guard,Option.bind_eq_some,Bool.or_eq_true] at parsed
     refine ⟨by simp [parts],?_,?_⟩
     · rw [parts]
-      exact (Grammar.Lexical.operandRoot_iff base).mp parsed.1
+      by_cases ordinary : (Vive.Identifier.prefixEnd? name true).any fun i => name.get ⟨i⟩ == '.'
+      · exact .inl (by simpa [parts] using before_dot ordinary)
+      · have label := parsed.1 (Bool.eq_false_iff.mpr ordinary)
+        exact .inr ((Grammar.Lexical.quotedOperand_iff base).mp (Option.isSome_iff_ne_none.mpr label))
     · intro n mem
       simp only [parts,List.tail_cons,List.mem_cons] at mem
       apply (Grammar.Lexical.name_iff n true).mp

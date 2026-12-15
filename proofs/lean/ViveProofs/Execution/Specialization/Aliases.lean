@@ -2,8 +2,6 @@
 import Vive.Core.Check.Declared.Working.Bindings
 import Vive.Core.Check.PlaceOperands
 import ViveProofs.Execution.Specialization.Scope
-import ViveProofs.Grammar.Operands
-import ViveProofs.Text.Split
 
 /-! A private input or staged result retains its public binding. The parenthesized physical bindings are outside field-path syntax. -/
 namespace ViveProofs.Execution.Specialization
@@ -14,44 +12,12 @@ variable {d : Proc}
 
 abbrev Aliases := Working.Registered
 
-private theorem initial {name : String} (h : name.toList.head? = some '(') : name.front = '(' := by
-  obtain ⟨xs,eq⟩ := List.head?_eq_some_iff.mp h
-  rw [show name = String.mk ('(' :: xs) from congrArg String.mk eq]
-  rfl
-
-private theorem invalid {name : String} (h : name.toList.head? = some '(') : Vive.Identifier.valid name true = false := by
-  apply Bool.eq_false_iff.mpr
-  intro valid
-  have first := ((Grammar.Lexical.name_iff _ _).mp valid).initial
-  rw [initial h] at first
-  exact (show ¬ Grammar.Lexical.Initial '(' by unfold Grammar.Lexical.Initial; decide) first
-
-private theorem prefix_ {name : String} (h : name.toList.head? = some '(') :
-    (name.splitOn ".").head!.toList.head? = some '(' := by
-  have eq : (name.splitOn ".").head! = String.mk (name.toList.takeWhile (· != '.')) :=
-    Text.splitOn_head name '.'
-  rw [eq]
-  obtain ⟨_,start⟩ := List.head?_eq_some_iff.mp h
-  rw [start]
-  rfl
-
 theorem private_path {name : String} (h : name.toList.head? = some '(') : FieldProjection.path? name = none := by
-  unfold FieldProjection.path?
-  cases eq : name.splitOn "." with
-  | nil => simp
-  | cons root rest =>
-    have valid := prefix_ h
-    rw [eq] at valid
-    have bad := invalid (name:=root) valid
-    have generated : ¬ Vive.Identifier.privateName root := by
-      simp [Vive.Identifier.privateName,initial (name := root) valid,
-        show Vive.Identifier.privatePrefix.front = '#' from rfl]
-    have plain : ¬(Vive.SourceSlots.operandLabel? root).isSome := by
-      intro hit
-      have first := ((Grammar.Lexical.quotedOperand_iff root).mp hit).front
-      rw [initial (name := root) valid] at first
-      contradiction
-    cases rest <;> simp [Vive.SourceSlots.operandRoot,bad,plain,generated,guard]
+  obtain ⟨xs,eq⟩ := List.head?_eq_some_iff.mp h
+  have first : name.get 0 = '(' := by
+    rw [show name = String.mk ('(' :: xs) from congrArg String.mk eq]
+    rfl
+  simp [FieldProjection.path?,Vive.Identifier.prefixEnd?,guard,String.front,first,show '('.isAlpha = false from rfl]
 
 def Whole (d : Proc) (name : String) := FieldProjection.path? name = none ∨ d.slots.any (·.name == name)
 
