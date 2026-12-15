@@ -403,7 +403,7 @@ private def fixedArgument (b : Review) (site : Origin) (args : Captured)
   let value := if word.front == ':' && word != ":=" then
     (fixedName site args (word.drop 1)).map fun a => {a with text := ":" ++ a.text,refs? := some a.refs}
     else value
-  let value := if !word.contains ':' && !word.contains '{' then value else
+  let value := if !word.contains ':' && !word.contains '{' || word.back == ')' then value else
     match catalogName site args word with
     | none => value
     | some ref =>
