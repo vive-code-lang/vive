@@ -4426,6 +4426,18 @@ With `syntax book=First`, `expand Read_{book}(dst,x,book)` selects
 `Read_First` by default. Inside `static for book in [Second]`, the
 helper’s `word[book::Width]` reads `Second::Width`. Both the helper
 and the selected width matter to the caller.
+
+In a generated worker, suppose the family declares `{T}=First` and
+the worker has a private `static for T in [Second]`. A caller who
+supplies `T` can select `Read_T` through `Read_{T}`. If that helper
+uses the column for its input width, check `Second::Width` too.
+
+A caller can also name part of a catalog. Suppose `Read` declares
+`syntax key=L,n:u8={key}eft::Width`. In `static for column in [Right]`,
+`expand Read(dst,L)` reads `Right::Width` when `column` is `Left`,
+`Righteft::Width` when it is `L`, and `Left::Width` with an unrelated
+name. Omitting `L` keeps the helper’s default in its own scope.
+
 Only inputs forwarded by name with `..` carry a `name`.
 The optional `defaults` pairs give zero-based positions and expressions
 written by the helper. An input also shows `default` when earlier

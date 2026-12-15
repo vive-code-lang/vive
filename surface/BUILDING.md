@@ -597,6 +597,10 @@ for the size supplied by each known row or syntax default.
 When the caller supplies `label`, the report includes the other
 labels available in that catalog. The same sizes appear when the
 worker inherits the array type from `places` or a signature.
+An argument can also supply the beginning of a catalog name.
+Check the [package report](../core/design/packages.md#compare-standard-library-releases)
+for the widths a column can select by matching the argument or
+the complete name.
 If a caller supplies the default in `x:word=initial`, look under
 `patterns` for the declaration. After instantiation, query the worker
 to see the value and frame.

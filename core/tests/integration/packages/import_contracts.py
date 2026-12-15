@@ -1051,6 +1051,37 @@ pub family Choose name
     assert capture(route.replace("Read_First", "Other"))["templates"] != old
     assert capture(route.replace("Second = Width=1", "Second = Width=2"))["templates"] != old
     assert capture(route.replace("First = Width=1", "First = Width=2"))["templates"] == old
+    # Supplying T in a worker selects the helper Read_T before the
+    # private T column passes Second through Via to size its input.
+    worker = route.partition("pub family")[0] + """pub family Choose name {T}=First
+  fn name(x:word[1]):word
+    dst := 0
+    static for T in [Second]
+      expand Via(dst,x,{T})
+    return dst
+"""
+    other = """fragment Read_T(place dst,x:word[set::Width],syntax set)
+  dst = x[0]
+"""
+    for current, active in ((worker, False), (other + worker, True)):
+        changed = current.replace("Second = Width=1", "Second = Width=2")
+        assert (capture(changed)["templates"] != capture(current)["templates"]) == active
+    # The column can match the supplied L or the completed name Left.
+    # The same prefix written as a helper default keeps its own scope.
+    joined = """codes Left = Width=1
+codes Right = Width=2
+codes Righteft = Width=3
+fragment Read(place dst,syntax key=L,n:u8={key}eft::Width)
+  dst = word(n)
+pub fragment Choose(place dst,syntax column=Left)
+  static for column in [Right]
+    expand Read(dst,L)
+"""
+    for current, active in ((joined, (1, 2, 3)), (joined.replace("Read(dst,L)", "Read(dst)"), (1,))):
+        old = capture(current)["templates"]
+        for width in (1, 2, 3):
+            changed = current.replace(f"Width={width}", "Width=256")
+            assert (capture(changed)["templates"] != old) == (width in active)
     # Equal defaults can select different helpers when a caller overrides them.
     selected = """fragment Read_A(place dst,left:word[2])
   dst = left[0]

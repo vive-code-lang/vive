@@ -614,6 +614,10 @@ iteration columns. A declaration row around a generated worker can
 supply a fragment name. A row inside that worker can then supply a
 different value for an input type or an applied default. The review
 follows both uses through intervening fragment calls.
+A caller that supplies the name of a worker’s private column can
+select an earlier helper with that spelling. An explicit argument can
+match a column on its own or after the helper appends a suffix.
+An omitted syntax argument takes its default in the helper’s scope.
 When caller syntax can give a column and an operand the same name,
 the review includes the requirements of the matching row. If one
 input type or default reads several columns, it follows them together.
