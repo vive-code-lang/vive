@@ -113,7 +113,11 @@ def Callables.copyInput (calls : Callables) (label t : Token) (arg : StatementIn
 def Callables.inputRole? (calls : Callables) (inputs : StatementInputs) (label : Token) : Option ForwardedRole := do
   let worker := calls.workerInput inputs.definition label.text
   let selected := fun (t : Token) => (calls.workerToken t).placeKey
-  if worker && !(label.role matches .copiedRange _) then return ⟨selected label,none⟩
+  if worker then
+    let slot := selected label
+    unless label.role matches .copiedRange _ do return ⟨slot,none⟩
+    if slot.text != label.text && selectsRole label slot.text then
+      return ⟨selected (calls.copyRole label slot),none⟩
   let some input := DeclarationFamily.supplied? inputs.find? (DeclarationFamily.placeKey label.text)
     | if worker || selectsRole label label.text then return ⟨selected (calls.copyRole label label),none⟩ else none
   let mut t := input.operand label

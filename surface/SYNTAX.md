@@ -4268,7 +4268,8 @@ receives 1 if you declare `signature Args(i:word)` and write
 loop, family or fragment supplies `i`. To read that supplied value
 inside the worker, write `{i}`. If you select different signatures
 in a loop, bare `i` names the worker input only in copies where the
-signature declares `i`.
+signature declares `i`. With inputs `i` and `alt`, `` static for `i` in [alt] ``
+lets `read(..)?` forward `alt` to an input named `i`.
 
 To let the block name the worker's argument, pass its name to a
 `syntax key` input and write `fn({key}:word)`. The same choice applies

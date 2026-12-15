@@ -922,7 +922,7 @@ pub fn caller():word => first()? +% second()?
         self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_forward_protected_column_inside_a_worker(self):
-        fn = self.export("""fn read(item:word):word => item
+        source = """fn read(item:word):word => item
 fragment First(place dst,place item)
   f := fn(`item` alt:word):word
     static for `item` in [alt]
@@ -935,9 +935,13 @@ fragment Second(place dst,place `item`)
 pub fn caller(n:word) -> x y:word
   expand First(x,n)
   expand Second(y,n)
-""", [WORD])
-        self.assertEqual(observe(fn, 91)[:2], (12, 4))
-        self.check_framed("sourceProgram", "sourceEvaluation")
+"""
+        inherited = "signature Both(item alt:word)\n" + source.replace(
+            "fn(`item` alt:word)", "fn(..Both)").replace("fn(item alt:word)", "fn(..Both)")
+        for program in (source, inherited):
+            fn = self.export(program, [WORD])
+            self.assertEqual(observe(fn, 91)[:2], (12, 4))
+            self.check_framed("sourceProgram", "sourceEvaluation")
 
     def test_generated_declarations_keep_written_worker_roles(self):
         fn = self.export("""family Make(name, `else`)

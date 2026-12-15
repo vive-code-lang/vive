@@ -92,7 +92,7 @@ open Vive.Surface.Frame Vive.Surface.Frame.Substitution
     active inner header classifies the occurrence as a type. -/
 def WorkerRole (sites : WorkerSites) (j distance : Nat) (env : Vive.Surface.Frame.Substitution.Bindings) (pending := false) :=
   ∃ site ∈ sites[j]?.getD [], site.distance = distance ∧
-    (if pending then site.inherited?.any env.contains else site.inherited?.isNone) = true ∧
+    (if pending then site.pending env else site.inherited?.isNone) = true ∧
     (∀ c ∈ site.conditions, (bindName env c.key == c.token) = c.present) ∧
     ∀ cs ∈ site.annotations, ¬∀ c ∈ cs, (bindName env c.key == c.token) = c.present
 

@@ -4918,6 +4918,9 @@ If a cell selects the contract, each copy inherits the roles of that
 contract in its lexical module. An inherited label uses
 its public spelling, with backticks if the name requires them.
 A protected column named `` `i` `` remains distinct from bare `i`.
+Typed places use their public label. When an inner static column
+shadows such a place, `read(..)` forwards the selected place, including
+when its column name is protected.
 
 A syntax argument can supply a binder such as `fn({key}:word)`.
 The supplied name then binds in the caller's rows too. An unqualified

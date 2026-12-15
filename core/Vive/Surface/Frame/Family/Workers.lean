@@ -176,7 +176,7 @@ def headings (inputs : Std.HashSet String) (ts : Array Token) (nested : Bool)
     return (h.binding,h.start,h.words)
 
 def collect (candidate : String → Bool) (inputs body : Array String)
-    (rows : Array (Array Token)) : WorkerSites := Id.run do
+    (rows : Array (Array Token)) (statement := false) : WorkerSites := Id.run do
   let inputs := Std.HashSet.ofArray inputs
   let mut sites := #[]
   let mut line : (text : String) × SourcePositions text := ⟨"",none⟩
@@ -202,7 +202,8 @@ def collect (candidate : String → Bool) (inputs body : Array String)
       let name := Source.memberName t.text
       for (indent,w) in stack do
         let role? := w.roles[name]?
-        let written := role? == some t.text
+        -- Typed places use public labels. Text and columns keep their spelling.
+        let written := role?.any fun key => key == t.text || statement && !inputs.contains name
         if written || role?.isNone && w.inherits && candidate name then
           if indent == first.column && w.types.contains i then continue
           let annotations := if indent == first.column then [] else typed

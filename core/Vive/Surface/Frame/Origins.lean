@@ -288,7 +288,9 @@ def TokenOrigin.worker? (source : TokenOrigin) (row : RowOrigin) (column : Nat) 
     unless origin.pending.isEmpty do
       let start := row.column (column-offset)
       let distance := (origin.positions.suffix (start-1)).bsize
-      if origin.pending.contains distance then return ⟨key,offset,row.file,row.instance?,row.statement?⟩
+      if origin.pending.contains distance then
+        let key := if carrier.any (·.declared) then Surface.spellName (Source.memberName key) else key
+        return ⟨key,offset,row.file,row.instance?,row.statement?⟩
   carrier.bind (·.workers.lookup offset)
 
 def RowOrigin.mark? (row : RowOrigin) (column : Nat) :=

@@ -97,11 +97,14 @@ def templateRole (rows : Source.AssemblyText.Literals lines asm) (j : Nat) : Row
   | none => .head label?
   | some q => .operand q label?
 
+def WorkerSite.pending (site : WorkerSite) (env : Bindings) :=
+  site.inherited?.any fun key => env.contains key || key.front == '`' && env.contains (Identifier.inside key)
+
 def WorkerSites.inputs (sites : WorkerSites) (j : Nat) (env : Bindings) (pending := false) :=
   let active (cs : List WorkerCondition) :=
     cs.all (fun c => (bindName env c.key == c.token) == c.present)
   (sites[j]?.getD []).filterMap fun site =>
-    let relevant := if pending then site.inherited?.any env.contains else site.inherited?.isNone
+    let relevant := if pending then site.pending env else site.inherited?.isNone
     if relevant && active site.conditions && !site.annotations.any active then some site.distance else none
 
 /-- Even a worker with no private inputs can forward an authored hole. -/

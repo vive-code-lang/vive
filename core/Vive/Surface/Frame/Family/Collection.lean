@@ -219,7 +219,7 @@ def resolve (statements assembly : Bool) (params : Array TemplateFormal) (rows :
     let keys := keys ++ (infer reserved (plan.flatMap (·.names)).toList).toArray
     let roles := Std.HashSet.ofArray <| (params.map fun f => Family.roleKey f.key) ++
       keys.filterMap (fun key => if key.front == '`' then some (Family.roleKey key) else none)
-    {keys, selected?, workers := if roles.isEmpty && keys.isEmpty then #[] else WorkerSites.collect roles.contains inputs rows lines}
+    {keys, selected?, workers := if roles.isEmpty && keys.isEmpty then #[] else WorkerSites.collect roles.contains inputs rows lines true}
 
 end FragmentLocals
 
