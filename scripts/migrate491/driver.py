@@ -40,7 +40,7 @@ def is_project(paths):
     return len(paths) == 1 and (paths[0].is_dir() or paths[0].suffix in (".toml", ".vpkg"))
 
 
-def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
+def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive", arithmetic="checked"):
     if is_project(paths):
         if libraries:
             raise ValueError("project sources select providers in the manifest")
@@ -72,7 +72,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         for rule in FRAME_RULES:
             rule.rewrite(src)
     collections.generated_inputs(files)
-    bodies = {path: values.prepare(src) for path, src in files.items() if src.braced}
+    bodies = {path: values.prepare(src, arithmetic) for path, src in files.items() if src.braced}
     mixed.frame_entries(files, bodies, manifests)
     for src in files.values():
         modules = rewrite(src, bodies.get(src.path))
@@ -298,13 +298,21 @@ def main(argv, *, draft=None, vive=ROOT / "vive"):
     parser.add_argument("--feature", action="append", default=[], help="select a package feature")
     parser.add_argument("--core-library", metavar="FILE", action="append", default=[], type=Path,
                         help="select an explicit draft provider for the input files")
+    parser.add_argument("--arithmetic", choices=("checked", "trap"), default="checked",
+                        help="select implicit arithmetic for standalone braced value functions")
     parser.add_argument("--write", action="store_true",
                         help="update files and their local dependencies after all checks succeed")
     args = parser.parse_args(argv)
     project = is_project(args.paths)
     paths = args.paths if project else [path.resolve() for path in args.paths]
     try:
-        files, result = propose(paths, draft or observer(), args.feature, args.core_library, vive=vive)
+        files, result = propose(paths, draft or observer(), args.feature, args.core_library,
+                                vive=vive, arithmetic=args.arithmetic)
+        if any(getattr(src, "implicit_values", ()) for src in files.values()):
+            print(f"Using {args.arithmetic} arithmetic for standalone value functions. "
+                  "Draft 491 reported some failed checks as trap in standalone runs and err in slot calls. "
+                  "--arithmetic checked preserves refusal. --arithmetic trap selects faults that bypass "
+                  "failure handlers and can change cleanup and worker safety.", file=sys.stderr)
         before = {path: "" if src.adapter else src.text for path, src in files.items()}
         changed = sorted(path for path in files if result[path] != before[path])
         if not args.write:

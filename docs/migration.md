@@ -39,8 +39,9 @@ For example, if `source.vive` uses `import shapes as sh;`, run
 the draft compiler couldn't run that file on its own.
 
 If a script calls `./vive run`, read the JSON `status` as well as the
-process exit code. A failed read through a borrowed view can change from
-`trap` to `err` (exit 0). An out-of-domain record input can now be
+process exit code. A failed numeric check or borrowed read can change from
+`trap` to `err` (exit 0). Review the [arithmetic choice](#distinguish-refusal-from-a-trap)
+before using `--write`. An out-of-domain record input can now be
 rejected with `S_INPUT` (exit 2) before the call.
 
 A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. Migration recognizes quoted TOML names such as `["package"]` and `'templates'`. Dotted or inline package declarations become a `[package]` section. Inline module arrays become `[[module]]` sections. Example declarations inside multiline metadata strings stay intact. The command preserves Unicode file names and the old loading order when combining file lists. If a base package or named module implicitly loaded a sibling, migration lists it under `[package]` to preserve any exported procedures, nominal types, input groups, named frames or byte layouts. For example, if only the module `reader` imported that file, the sibling’s `sample_flag` keeps its unqualified name beside `reader.main`. If only selected features load the sibling, each gains an entry in its own `sources`. Selecting two of those features together loads the sibling once. Its exports remain optional.
@@ -803,7 +804,7 @@ derive `copy` or `forget`.
 | [A call used an instruction name or a rebound worker](../tests/migration/instruction_workers.vive491) | The `sub .. ?` call inside `Filter` becomes `Filter_sub .. ?`. Each row of `Work` carries the worker chosen before and after the optional closure. `Pick` gets the complete name for `{stem}y`. In `Score` the two `min` rows select a closure and an import. The [provider](../tests/migration/typed_workers.vive491) keeps its own call to `Select_min` and receives the caller’s choice of `max` at each expansion. In `typed`, one row supplies `Select_pick<word,u16>` before shadowing `pick`. The example returns 56. |
 | [An abbreviated worker name](../tests/migration/selected_aliases.vive491) | After `calls Route: min step`, a closure or static row could bind the same short name. The patch calls `Route_step` first and the local `step` later. The `Late` fragment receives a separate `min_worker` for the call before it defines `min`. Inside `Relay`, the value `min=2` and the worker passed to `Read` are distinct inputs. The final loop calls `plus_five`. |
 | [A static row chose a procedure](../tests/migration/selected_calls.vive491) | The [imported fragment](../tests/migration/worker_rows.vive491) uses `pick` as both a code member and a callee. Migration adds a `pick_worker` column, so `Cost::{pick}` keeps the original label. Each caller supplies the table in its own scope. The first expansion calls the file’s `min`. The second calls the local function. Both keep the built-in `max`. The integer operand `u8.max` becomes `255` so adding one still gives `256`. |
-| A standalone braced value function trapped on a failed integer operation or conversion | The module uses `arithmetic trap`, or the function uses `[trap]` in a mixed file. Tasks, borrowed host calls, functions that must settle an owner and their callees keep checked arithmetic so a failed operation still returns a refusal. |
+| A standalone braced value function trapped on a failed integer operation or conversion | Checked arithmetic keeps the refusal that callers could handle. [Choose `--arithmetic trap`](#distinguish-refusal-from-a-trap) if the numeric failure must fault instead. |
 | A braced `domain Octet = u8` used a 64-bit intermediate | `domain Octet = 0..=255` with `Octet(~word(x))` preserves the draft’s calculation and result check. In 1.0, `domain Octet = u8` gives eight-bit operations. |
 | An annotation used `ref<T>`, `slice<T>` or `array<T,N>` | Use `&T`, `T[]` or `T[N]` in logical and [physical slots](../core/bench/static-methods/picker.vive), including typed exits. Raw Core layout operands keep `ref<T>`, `slice<T>` or `array<T,N>`. An initialized prefix keeps `array<Rows,prefix>`. The [loan example](../tests/migration/loans.vive491) preserves the loan origin and a separate function called `ref`. |
 | A call passed `rows:view<T>` to two readers, and a helper used `save` or `restore` on one input | Repeated readers now share the descriptor’s saved-word stack. If checking reports “shares its auxiliary bank”, bind `other := rows[..]` before `pair(rows, other)?`. The readers then have separate stacks and still share the elements. |
@@ -1063,19 +1064,30 @@ Reference reported a trap both for the bare return in `run(0, 1)` and
 for division by zero in `run(0, 2)`. The fixed-input native executable
 reported ordinary refusal for both.
 
-The patch uses `fail` for the bare return and trap arithmetic for the
-scalar calculation. In 1.0 the first input refuses and the second
-faults. Choose `[checked]` on the function if the calculation should
-refuse. Exercise failing inputs on the target your application uses.
+By default both inputs refuse. Migration writes `fail` for the bare
+return and keeps implicit integer arithmetic checked. The same worker
+uses the same policy whether you migrate it alone or with its callers.
 
-A slot caller could handle a numeric refusal even when the value entry
-trapped. In [this example](../tests/migration/checked_slots.vive491),
-`next(4)` traps in Reference. The slot call `try invoke next(4, high)`
-refuses, so `main` continues. Migration adds a private `[checked]`
-entry and routes its nested calls through their checked entries.
-A single return becomes an expression on each entry. Longer bodies
-share a fragment. Conversions check domain bounds and preserve signed
-word bits.
+If a standalone numeric failure must fault, preview
+`./vive migrate FILE --arithmetic trap`. Repeat the option with
+`--write` to apply it. This adds `[trap]` to braced value bodies in the
+file and its dependencies, including generated value adapters. Bodies
+with live owners stay checked. Packages and explicit arithmetic policies
+keep their original behavior. In the scalar example `run(0, 2)` now
+faults, while `run(0, 1)` still refuses.
+
+**A nested fault bypasses the caller’s failure handler.** In the
+[slot example](../tests/migration/checked_slots.vive491), draft Reference
+reported a trap for `next(4)`, while `try invoke next(4, high)` refused
+and `main` continued. With `--arithmetic checked` (the default), both
+calls refuse. With `--arithmetic trap`, both fault. This can change
+owner cleanup even if the caller uses checked arithmetic. A parallel
+worker that can fault is rejected. If that worker is among the selected
+callers, `--write` leaves all files unchanged. Test failing inputs
+through each public entry and its callers. The Boolean C export of
+`next` returns false for either failure. The export of `main` succeeds
+with 3 only in checked mode. Slot conversions still check domain bounds
+and preserve signed word bits.
 
 A delegated provider can carry a negative integer in a word slot.
 The [provider example](../tests/migration/permit.vive491) sends −1 as
@@ -1094,9 +1106,8 @@ refuses the conversion and returns the vector for the caller to release.
 In a standalone file, migration can add a private function to convert
 an imported worker's public domain. For example, it can import
 `arithmetic` and return `word(calculate(arithmetic.Word(x))?)` for
-a full-width unsigned domain. A private argument domain or a required
-checked entry in another module needs review. Decide which entry to
-make public and select it in each slot caller.
+a full-width unsigned domain. A private argument domain needs review.
+Choose a public entry that accepts the caller’s word.
 
 In a package, a slot caller in another file can use a checked public
 word entry in the provider. For example, if `add(x:Digit)` took a raw

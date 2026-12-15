@@ -91,7 +91,6 @@ class Module:
             self.parents[n] = parents
             if origin := f.get("template_instance"):
                 self.modes.setdefault(self.lexical(origin["declaration"]), modes)
-        self.workers = {}
         self.scalar_calls = {}
         self.needs_result = False
 
@@ -206,8 +205,6 @@ class Function:
         self.module, self.decl = module, decl
         self.destination = destination
         self.name = decl["name"]["text"]
-        self.worker = module.workers.get(self.name)
-        self.calls = {k: label for k, (label, _) in self.worker.callees.items()} if self.worker else {}
         self.binders = [t["text"] for t in decl.get("type_parameters", ())]
         self.checked = module.functions.get(self.name, {})
         self.expressions = {site(e): e["type"] for e in self.checked.get("expressions", ())}
@@ -301,7 +298,6 @@ class Function:
         for pos, mode in enumerate(self.modes(e)):
             if mode in ("edit", "take"):
                 args[pos] = ("edit " if mode == "edit" else "move ") + args[pos]
-        name = self.calls.get(key, name)
         if name in {"min", "max", "clz", "ctz", "sext", "sar", "mulhi", "sqrt", "fma", "static", "maskof", "nameof"}:
             name = f"`{name}`"
         return f"{name}({', '.join(args)}){suffix}"
@@ -566,14 +562,6 @@ class Function:
         if parent:
             del self.views[parent]
 
-    def direct_return(self, calls):
-        """Render a single returned expression with the selected callees."""
-        entry = Function(self.module, self.decl, self.destination)
-        entry.calls = calls
-        entry.statements(1, self.decl["body"]["statements"])
-        result, = entry.lines
-        return result.removeprefix("  return ")
-
     def statements(self, depth, body):
         incoming = self.duties.live
         for position, s in enumerate(body):
@@ -707,14 +695,12 @@ class Function:
                 return f"{header} => {target}({', '.join(args)})?"
             case "statements":
                 self.statements(1, d["body"]["statements"])
-                if self.worker:
-                    return self.worker.render(header, list(declared or in_types), self.lines[1:], self.direct_return)
             case _:
                 raise Review(f"bind {self.name} to its checked implementation")
         return "\n".join(self.lines)
 
 
-def prepare(src):
+def prepare(src, arithmetic):
     report = src.request({"operation": "migration"})
     report["providers"] = src.provider_plans
     module = Module(report, src.signatures)
@@ -728,16 +714,14 @@ def prepare(src):
                     f"  if try invoke {worker}(input, count, error) return true\n"
                     "  return false\n")
     module.foregrounds = {tuple(point) for point in src.trace("foreground")}
-    decls = {src.offset(*site(d["span"][0])): d for d in report["tree"]["declarations"]}
-    functions = {i for i, d in decls.items() if d["kind"] == "function"}
-    # Packages ran the checked slot workers, even for value declarations.
-    standalone = set() if hasattr(src, "manifest") else functions
-    traps = {i for i in standalone if decls[i]["body"]["kind"] == "statements"
-             and not any(held for _, held in module.owners.get(decls[i]["name"]["text"], ()))
-             and f"{src.path}:{src.position(i)[0]}" not in src.refusals}
-    module.decls = decls
-    module.traps = traps
-    module.default = min(traps) if traps and functions == traps and not report["frames"] else None
+    module.decls = {src.offset(*site(d["span"][0])): d for d in report["tree"]["declarations"]}
+    # A package always called checked workers. Bodies with live owners need
+    # the refusal edge to settle them.
+    src.implicit_values = set() if hasattr(src, "manifest") else {
+        at for at, d in module.decls.items()
+        if d["kind"] == "function" and d["body"]["kind"] == "statements"
+        and not any(held for _, held in module.owners.get(d["name"]["text"], ()))}
+    module.traps = src.implicit_values if arithmetic == "trap" else set()
     return module
 
 
@@ -755,13 +739,11 @@ def rewrite(src, module):
                         ("\nimport std.result (Result)" if module.needs_result else ""))
         elif d := module.decls.get(start):
             try:
-                policy = " [trap]" if start in module.traps and module.default is None else ""
+                policy = " [trap]" if start in module.traps else ""
                 text = module.declaration(d, f"{src.path}:{ts[0].line}" in src.spawn, policy)
             except Review as exc:
                 src.review(start, str(exc))
             else:
-                if start == module.default:
-                    text = "arithmetic trap\n" + text
                 src.replace(start, end, braced.comments(src, ts) + text)
         else:
             braced.rewrite(src, ts, report["frames"])

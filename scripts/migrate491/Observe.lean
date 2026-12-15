@@ -142,7 +142,7 @@ private def separators (ts : Array Surface.Token) : Json := Id.run do
 private def shared (files : Source.Files) (checked : Core.Checked) (exports : Members) : Json :=
   let sites := files.preparedFrames.toList.filterMap fun (file,frame) =>
     frame.expansion.map fun e => (file,Json.arr (e.sites.map (·.migrationSite)))
-  let (parents,refusals,edges) := callSites checked
+  let (parents,edges) := callSites checked
   let locations := checked.procs.map fun p => (p.decl.name,p.decl.location,p.decl.isPrivate)
   let (arguments,invocations,callers) := argumentOrigins files
   let symbols := files.names.toList.filterMap fun (file,names) => do
@@ -156,7 +156,7 @@ private def shared (files : Source.Files) (checked : Core.Checked) (exports : Me
     ("templates",toJson exports.templates), ("frameSlots",Json.mkObj exports.frameSlots),
     ("exports",toJson exports.names), ("reexports",toJson files.publicEdges.toList),
     ("callGraph",toJson (locations,edges)),
-    ("columns",toJson (fileColumns files)), ("spawn",toJson parents), ("refusals",toJson refusals),
+    ("columns",toJson (fileColumns files)), ("spawn",toJson parents),
     ("arguments",arguments), ("invocations",invocations), ("staticCallers",callers), ("origins",Json.mkObj sites)]
 
 private def fileReport (files : Source.Files) (checked : Core.Checked) (path source label : String)

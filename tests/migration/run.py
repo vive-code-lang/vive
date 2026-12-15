@@ -1101,7 +1101,7 @@ def aliased_values(work, draft, vive):
     archived("surface/tests/modules/fixtures", root,
              ("entry.vive", "left.vive", "right.vive", "other.vive", "units.vive"))
     entry = root / "entry.vive"
-    assert main(["--write", str(entry)], draft=draft, vive=vive) == 0
+    assert main(["--arithmetic", "trap", "--write", str(entry)], draft=draft, vive=vive) == 0
     for name in ("run", "alias"):
         actual = run(vive, "run", entry, "--entry", name, "--inputs", "[2]")
         assert actual == {"status": "ok", "result": {"tag": "Ok", "payload": [3]}}, actual
@@ -1157,29 +1157,33 @@ def value_results(work, draft, vive):
     assert call("conjunction", "false", "0", "7")["result"] == {"tag": "Ok", "payload": [False]}
     assert call("disjunction", "false", "1", "7")["result"] == {"tag": "Ok", "payload": [True]}
     assert call("error_first", "false", "1", "0")["result"] == {"tag": "Err", "payload": [0]}
-    expect_trap(vive, path, "trap_first", "false", "1", "0")
+    assert call("trap_first", "false", "1", "0") == {"status": "err", "result": None}
 
     archived("surface/tests/match-return-arms", work / "arms", ("candidate.vive",))
     path = work / "arms/candidate.vive"
     assert main(["--write", str(path)], draft=draft, vive=vive) == 0
     assert call("run", "0", "0") == {"status": "ok", "result": 20}
     assert call("run", "0", "1") == {"status": "err", "result": None}
-    expect_trap(vive, path, "run", "0", "2")
+    assert call("run", "0", "2") == {"status": "err", "result": None}
 
-    # Exporting a second entry would change the imported public interface.
+    # A separately migrated provider must still return refusal to both callers.
     caller, provider = folder / "caller.vive", folder / "step.vive"
-    provider.write_text("module step; pub lower(x:word) -> word => x - 1;\n")
+    source = "module step; pub lower(x:word) -> word => x - 1;\n"
     for text in (
         "module caller; import step as s; pub pass(x:word) -> word => s.lower(x);\n"
         "pub fn main() -> n:word { if try invoke pass(0, bad) { fail; } invoke pass(8, n)?; }\n",
         'import "step.vive"\nprivate fn pass(x:word):word => lower(x)?\n'
-        'fn main():word\n  if try pass(0, bad) fail\n  return pass(8)?\n',
+        'private fn work():word\n  if try pass(0, bad) fail\n  return pass(8)?\n'
+        'fn main():word\n  parallel work(left) | work(right) ?\n  return left\n',
     ):
+        provider.write_text(source)
         caller.write_text(text)
         assert run(draft / "core/.lake/build/bin/surfaceCompiler", "run", caller, "--entry", "main")["value"] == 7
-        original = caller.read_bytes(), provider.read_bytes()
-        assert main(["--write", str(caller)], draft=draft, vive=vive) == 1
-        assert (caller.read_bytes(), provider.read_bytes()) == original
+        assert main(["--write", str(caller)], draft=draft, vive=vive) == 0
+        assert run(vive, "run", caller, "--entry", "main")["result"] == 7
+        provider.write_text(source)
+        assert main(["--write", str(provider)], draft=draft, vive=vive) == 0
+        assert run(vive, "run", caller, "--entry", "main")["result"] == 7
 
 
 def projected_task(work, draft, vive):
@@ -1693,7 +1697,11 @@ def check(draft, vive):
                 native = run(binary)
                 assert native["status"] == "ok" and native["rows"][0]["word"] == word, (name, native)
                 if name == "checked_slots":
-                    expect_trap(compiler, path, "next", "4")
+                    if compiler == old:
+                        expect_trap(compiler, path, "next", "4")
+                    else:
+                        result = run(vive, "run", path, "--entry", "next", "--inputs", "4")
+                        assert result == {"status": "err", "result": None}
                 if name == "permit":
                     client = path.with_name("client.vive")
                     for entry, bad in (("score", "3"), ("bit", "2")):

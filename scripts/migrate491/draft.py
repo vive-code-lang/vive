@@ -247,7 +247,6 @@ class Draft(Source):
         self.saved_fields = {}
         self.call_graph = report["callGraph"]
         self.spawn = set(report["spawn"])
-        self.refusals = set(report["refusals"])
         self.procedures = report["procedures"]
         self.frame_slots = report["frameSlots"]
         self.frame_variants = {}
@@ -485,9 +484,7 @@ def collect(sources, events):
         static_callers.update(src.static_callers)
         arguments.update(src.arguments)
     indents = {}
-    refusals = {site for src in sources.values() for site in src.refusals}
     for src in sources.values():
-        src.refusals = refusals
         src.origins = origins
         src.invocations = invocations
         src.static_callers = static_callers

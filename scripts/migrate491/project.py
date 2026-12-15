@@ -495,8 +495,7 @@ def observe_project(path: Path, draft: Path, features=()):
         files = report.pop("files")
         for _, decl in report["callGraph"][0]:
             decl[0] = locate(decl[0])
-        for key in ("spawn", "refusals"):
-            report[key] = list(map(locate, report[key]))
+        report["spawn"] = list(map(locate, report["spawn"]))
         for rows in report["origins"].values():
             for row in rows:
                 if row[0] is not None:

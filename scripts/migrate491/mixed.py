@@ -1,6 +1,5 @@
-"""Preserve value signatures and refusal through their physical callers."""
+"""Adapt value signatures to their physical callers."""
 from collections import defaultdict
-from dataclasses import dataclass
 from pathlib import Path
 
 from . import braced, imports, packets
@@ -143,31 +142,6 @@ def bind(selection, files):
             report.setdefault("projections", set()).update(symbols[n] for n in projections & symbols.keys())
 
 
-@dataclass
-class Worker:
-    """Select matching nested calls for the trapping and refusing entries."""
-    name: str
-    fragment: str
-    callees: dict[str, tuple[str, str]]
-
-    def render(self, header, labels, body, direct_return):
-        checked = "fn " + self.name + " [checked](" + header.partition("(")[2]
-        targets = {k: name for k, (_, name) in self.callees.items()}
-        if len(body) == 1 and body[0].startswith("  return "):
-            return f"{header} => {direct_return({})}\n{checked} => {direct_return(targets)}"
-
-        params = ["place " + n for n in labels]
-        params.extend("syntax " + n for n, _ in self.callees.values())
-        fragment = f"fragment {self.fragment}({', '.join(params)})"
-
-        def expand(calls):
-            args = ", ".join([*labels, *calls]) if calls else ".."
-            return f"  expand {self.fragment}({args})"
-
-        return "\n".join([fragment, *body, header, expand(list(self.callees)),
-                          checked, expand(list(targets.values()))])
-
-
 def _frame_target(src, tokens, op, target, frame):
     # The draft Core row contains the resolved target. Restrict the rewrite
     # to calls in the authoring frame, even on a line with other declarations.
@@ -189,13 +163,12 @@ def _frame_target(src, tokens, op, target, frame):
         src.replace(start, end, frame)
 
 
-def _slot_graph(files, modules, typed):
+def _slot_calls(files, modules, typed):
     """Use the identity the draft selected even for qualified or linked calls."""
     def key(location, name):
         path = Path(location.rpartition(":")[0])
         return path, modules[path].lexical(name) if path in modules else name
 
-    edges = defaultdict(set)
     uses = defaultdict(lambda: defaultdict(list))
     procs = {}
     for path, src in files.items():
@@ -216,30 +189,23 @@ def _slot_graph(files, modules, typed):
             physical = slots.get(caller[1])
             if caller in typed:
                 procs[caller] = p
-            elif not physical:
+            if not physical:
                 continue
+            offset = src.offset(physical["line"], physical["column"])
             for op in p["body"]:
                 for name in op["targets"]:
                     target = targets.get(name)
-                    if target not in typed:
-                        continue
-                    edges[caller].add(target)
-                    if physical:
-                        offset = src.offset(physical["line"], physical["column"])
+                    if target in typed:
                         uses[target][src].append((offset, op))
 
-    return procs, uses, edges
+    return procs, uses
 
 
 def _slot_entry(src, owner, module, decl, proc, names, target):
-    """Keep conversions in the caller. A checked worker stays with its body."""
+    """Keep conversions in the caller."""
     name = decl["name"]["text"]
     if not decl["result"] or any(not p["type"] for p in decl["params"]):
         raise Review(f"supply the value and slot types of {name}")
-    if worker := module.workers.get(name):
-        if src is not owner:
-            raise Review(f"select a checked slot entry of {name} from {owner.path.name}")
-        target = worker.name
 
     def spelling(ty):
         key = module.target(ty)
@@ -265,53 +231,21 @@ def _slot_entry(src, owner, module, decl, proc, names, target):
 
 
 def frame_entries(files, modules, manifests):
-    """Keep the refusal edge of a slot caller distinct from a value fault."""
+    """Make conversions explicit wherever a frame calls a typed body."""
     if not modules:
         return
     typed = {(path, d["name"]["text"]): (at, d)
              for path, module in modules.items() for at, d in module.decls.items()
              if d["kind"] == "function" and d["body"]["kind"] != "signature"}
-    procs, uses, edges = _slot_graph(files, modules, typed)
+    procs, uses = _slot_calls(files, modules, typed)
     external = {k for k, callers in uses.items() if any(s.path != k[0] for s in callers)}
     exported = packets.exports(files, modules, manifests, external)
-    reachable = set(uses)
-    pending = list(reachable)
-    while pending:
-        for child in edges[pending.pop()] - reachable:
-            reachable.add(child)
-            pending.append(child)
-
-    # Draft scalar lowering routed failed checks to _refused. An ordinary
-    # call can propagate refusal without performing a numeric check itself.
-    split = {k for k in reachable if typed[k][0] in modules[k[0]].traps
-             and any(not op["targets"] and "_refused" in op["words"] for op in procs[k]["body"])}
-    while parents := {k for k in reachable - split if edges[k] & split}:
-        split.update(parents)
-    for path, name in sorted(split):
-        module = modules[path]
-        at, d = typed[path, name]
-        if d["body"]["kind"] != "statements" or d.get("type_parameters"):
-            files[path].review(at, f"preserve a checked entry of {name} for slot callers")
-            continue
-        module.workers[name] = Worker(fresh(module.names, name + "_checked"),
-                                      fresh(module.names, name + "_body"), {})
-    for path, name in sorted(split):
-        module = modules[path]
-        if worker := module.workers.get(name):
-            for provider, child in sorted(edges[path, name] & split):
-                if provider != path:
-                    files[path].review(typed[path, name][0], f"select a checked entry of {child} from {provider.name}")
-                elif child in module.workers:
-                    worker.callees[child] = fresh(module.names, child + "_call"), module.workers[child].name
-
     names = {path: module.names for path, module in modules.items()}
     for k, callers in uses.items():
         path, name = k
         module = modules[path]
         at, decl = typed[k]
         owner = files[path]
-        if name in module.workers:
-            callers.setdefault(owner, [])
         for src, sites in callers.items():
             if src.path not in names:
                 names[src.path] = {t.text for t in src.tokens}
