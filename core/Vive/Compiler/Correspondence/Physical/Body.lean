@@ -85,8 +85,9 @@ def translate (cert : Certificate catalog q) (ctx : Selection.Context) (graph : 
   let b ← Frame.certifyCommands ctx graph target (commands cert ctx.linked bindings.scope target.decl.name types) bindings
   return by rw [bindings.unique] at b; exact b.body
 
-structure Body (cert : Certificate catalog q) (ctx : Selection.Context) (graph : Checked) where
-  expansion : Translation cert ctx graph
+structure Body (cert : Certificate catalog original) (ctx : Selection.Context) (graph : Checked)
+    (q : CheckedProc := original) (types : List Ty := []) where
+  expansion : Translation cert ctx graph q types
   forward : Alignment.Certificate (Frame.withEntry graph expansion.proc) graph q.decl.name
   backward : Alignment.Certificate graph (Frame.withEntry graph expansion.proc) q.decl.name
 
@@ -133,7 +134,7 @@ theorem Translation.mapping {cert : Certificate catalog q} (t : Translation cert
     · cases made
   · cases made
 
-theorem Body.run {cert : Certificate catalog q} (b : Body cert ctx graph)
+theorem Body.run {cert : Certificate catalog original} (b : Body cert ctx graph q types)
     (target : graph.findProc? q.decl.name = some q) :
     Link.SameRuns (Frame.withEntry graph b.expansion.proc) graph b.expansion.proc q policy oracle args m before out after observed :=
   b.expansion.run b.forward b.backward target

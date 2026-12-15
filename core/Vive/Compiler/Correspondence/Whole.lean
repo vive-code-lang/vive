@@ -15,31 +15,40 @@ def read (catalog : Catalog) (named : Selection.Names) (n : String) : Result (Op
   let some i := Selection.instanceOf named n | return none
   return (← catalog i.name).map (·.specialize i.types)
 
-/-- Reuse only the readings at the original site. Command translation
-    still uses the selected types and the bindings of this graph. -/
-def reads (catalog : Catalog) (named : Selection.Names) (name origin : String) (s : Frame.Source)
-    (found : read catalog named name = .ok (some s)) : Reads s origin :=
+/-- Capture each lexical reading at the selected site and type arguments. -/
+private def capture (catalog : Catalog) (named : Selection.Names) (name file : String) :
+    Result {r : Option (Σ s, Reads s file) // read catalog named name = .ok (r.map Sigma.fst)} :=
   match inst : Selection.instanceOf named name with
-  | none => by simp only [read,inst] at found; cases found
+  | none => .ok ⟨none,by simp only [read,inst]; rfl⟩
   | some i =>
     match hit : catalog.load i.name with
-    | .error _ | .ok none => by simp only [read,inst,Catalog.lookup,hit] at found; cases found
+    | .error why => .error why
+    | .ok none => .ok ⟨none,by simp only [read,inst,Catalog.lookup,hit]; rfl⟩
     | .ok (some r) =>
-      if file : r.origin = origin then
-        have same : r.source.specialize i.types = s := by
-          simp only [read,inst,Catalog.lookup,hit] at found
-          exact Option.some.inj (Except.ok.inj found)
-        same ▸ file ▸ r.specialize i.types
-      else {}
+      let body := if site : r.origin = file then site ▸ r.specialize i.types else {}
+      .ok ⟨some ⟨r.source.specialize i.types,body⟩,by simp only [read,inst,Catalog.lookup,hit]; rfl⟩
 
-inductive Basis (catalog : Catalog) (ctx : Selection.Context) (graph : Checked) (chosen actual : CheckedProc) :
-    Option Frame.Source → Bool → CheckedProc → Prop where
-  | original (missing : Physical.select? catalog ctx actual = none) :
-      Basis catalog ctx graph chosen actual none false chosen
-  | physical (issued : Physical.select? catalog ctx actual = some (.ok w)) (source : Physical.Interpretation w graph proc) :
-      Basis catalog ctx graph chosen actual none true proc
-  | framed (t : Frame.Translation s ctx graph actual) :
-      Basis catalog ctx graph chosen actual (some s) false t.proc
+inductive Origin (file : String) where
+  | checked
+  | framed (s : Frame.Source) (body : Reads s file)
+  | physical (s : Frame.Source)
+
+def Origin.authored : Origin file → Option Frame.Source
+  | .framed s _ => some s
+  | _ => none
+
+def Origin.reads (origin : Origin file) (found : origin.authored = some s) : Reads s file :=
+  match origin with
+  | .framed _ body => Option.some.inj found ▸ body
+  | .checked | .physical _ => by cases found
+
+/-- Evidence for the interpretation carried by one worker. -/
+def Origin.Valid (catalog : Catalog) (ctx : Selection.Context) (graph : Checked) (chosen actual proc : CheckedProc) :
+    Origin actual.decl.origin → Prop
+  | .checked => Physical.select? catalog ctx actual = none ∧ proc = chosen
+  | .physical s => ∃ w, Physical.select? catalog ctx actual = some (.ok w) ∧
+      w.cert.source = s ∧ Physical.Interpretation w graph proc
+  | .framed s _ => ∃ t : Frame.Translation s ctx graph actual, t.proc = proc
 
 variable {src : Selection.Inputs} {linked graph : Checked} {named : Selection.Names} {root : String}
 
@@ -47,13 +56,36 @@ structure Member (catalog : Catalog) (v : Selection.Validation src linked graph 
   proc : CheckedProc
   chosen : CheckedProc
   actual : CheckedProc
-  authored : Option Frame.Source
-  source : read catalog named proc.decl.name = .ok authored
+  origin : Origin actual.decl.origin
+  source : read catalog named proc.decl.name = .ok origin.authored
   original : v.meaning.findProc? proc.decl.name = some chosen
   checked : graph.findProc? proc.decl.name = some actual
-  retainedCore : Bool
-  basis : Basis catalog v.context graph chosen actual authored retainedCore proc
-  ranges : Iteration.Summary v.context graph actual authored
+  ranges : Iteration.Summary v.context graph actual origin.authored
+  basis : Origin.Valid catalog v.context graph chosen actual proc origin
+
+abbrev Member.authored {v : Selection.Validation src linked graph named root} (m : Member catalog v) :=
+  m.origin.authored
+
+/-- Reuse this worker’s interpreted commands. The two new alignments
+    leave all other callees in the selected graph. -/
+def Member.direct {v : Selection.Validation src linked graph named root}
+    (m : Member catalog v) (hit : m.origin = .physical s)
+    (commands : s.declaration.words.head? ≠ some "table") :
+    Result (PLift (∃ w : Physical.Instance catalog v.context m.actual, w.cert.source = s ∧
+      Nonempty (Frame.Contract (s.specialize w.key.types) m.actual) ∧
+      Nonempty (Physical.Body w.cert v.context graph m.actual w.key.types))) := do
+  let input := Frame.withEntry graph m.proc
+  let forward ← Alignment.certify input graph m.actual.decl.name
+  let backward ← Alignment.certify graph input m.actual.decl.name
+  return ⟨by
+    have basis := m.basis
+    rw [hit] at basis
+    obtain ⟨w,_,rfl,t⟩ := basis
+    dsimp only [input] at forward backward
+    generalize m.proc = proc at t forward backward
+    cases t with
+    | table => contradiction
+    | commands header body => exact ⟨w,rfl,⟨header⟩,⟨⟨body,forward,backward⟩⟩⟩⟩
 
 private def worker (catalog : Catalog) (v : Selection.Validation src linked graph named root)
     (original : Link.Workers v.meaning) (checked : Link.Workers graph)
@@ -64,23 +96,22 @@ private def worker (catalog : Catalog) (v : Selection.Validation src linked grap
     have checkedName : actual.decl.name = name := by
       rw [Checked.findProc?_eq] at after
       simpa using List.find?_some after
-    match found : read catalog named name with
-    | .error why => throw why
-    | .ok none =>
+    match ← capture catalog named name actual.decl.origin with
+    | ⟨none,found⟩ =>
       match raw : Physical.select? catalog v.context actual with
       | none =>
-        return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],false,
-          .original raw,.ok ⟨0,rfl⟩⟩
+        return ⟨chosen,chosen,actual,.checked,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],
+          .ok ⟨0,rfl⟩,⟨raw,rfl⟩⟩
       | some (.error why) => throw why
       | some (.ok w) =>
         let ⟨proc,typed⟩ ← w.interpret graph bindings
         have h := typed.name.trans checkedName
-        return ⟨proc,chosen,actual,none,by rwa [h],by rwa [h],by rwa [h],true,.physical raw typed,.ok ⟨0,rfl⟩⟩
-    | .ok (some s) =>
-      let body := reads catalog named name actual.decl.origin s found
+        return ⟨proc,chosen,actual,.physical w.cert.source,by rwa [h],by rwa [h],by rwa [h],
+          .ok ⟨0,rfl⟩,⟨w,raw,rfl,typed⟩⟩
+    | ⟨some ⟨s,body⟩,found⟩ =>
       let t ← Frame.translate s v.context graph actual bindings.get body.observed
       have h := t.name.trans checkedName
-      return ⟨t.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],false,.framed t,Iteration.framed t⟩
+      return ⟨t.proc,chosen,actual,.framed s body,by rwa [h],by rwa [h],by rwa [h],Iteration.framed t,⟨t,rfl⟩⟩
   | _,_ => throw s!"missing selected worker '{name}'"
 
 structure Certificate (catalog : Catalog) (v : Selection.Validation src linked graph named root) where
@@ -131,11 +162,11 @@ theorem framed (in_ : name ∈ cert.forward.names) (origin : Selection.instanceO
   simp only [key,read,origin,source,bind,Except.bind,pure,Except.pure,Option.map_some,Except.ok.injEq] at authored
   refine ⟨r.actual,by rw [←key]; exact r.checked,?_⟩
   have basis := r.basis
-  rw [←authored] at basis
-  generalize r.retainedCore = kind at basis
-  generalize procEq : r.proc = proc at basis hit
-  cases basis with
-  | framed t => exact ⟨t,hit⟩
+  generalize r.origin = kind at basis authored
+  cases kind <;> try contradiction
+  cases Option.some.inj authored
+  obtain ⟨t,eq⟩ := basis
+  exact ⟨t,by rwa [eq]⟩
 
 theorem physical (in_ : name ∈ cert.forward.names) (target : graph.findProc? name = some q)
     (unframed : read catalog named name = .ok none) (retained : Physical.select? catalog v.context q = some (.ok w)) :
@@ -146,12 +177,13 @@ theorem physical (in_ : name ∈ cert.forward.names) (target : graph.findProc? n
   have authored := r.source
   rw [key,unframed] at authored
   have basis := r.basis
-  rw [←Option.some.inj lookup,←Except.ok.inj authored] at basis
-  generalize r.retainedCore = kind at basis
-  generalize r.proc = proc at basis hit
-  cases basis with
-  | original missing => simp [missing] at retained
-  | physical issued source =>
+  cases Option.some.inj lookup
+  generalize r.origin = kind at basis authored
+  cases kind with
+  | framed => simp [Origin.authored] at authored
+  | checked => simp [basis.1] at retained
+  | physical =>
+    obtain ⟨w',issued,_,source⟩ := basis
     rw [retained] at issued
     cases Except.ok.inj (Option.some.inj issued)
     exact ⟨_,hit,source⟩

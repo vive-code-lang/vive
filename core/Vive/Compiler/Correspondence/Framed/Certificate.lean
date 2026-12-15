@@ -14,13 +14,12 @@ variable {src : Selection.Inputs} {linked graph : Checked} {named : Selection.Na
 
 /-- A generated slice wrapper can lack an original. For a projected
     lexical frame, check the original frame. -/
-def retained : Option Frame.Source → Option Frame.Source
-  | some s => if s.slice?.any (·.original?.isNone) then none else some s
-  | none => none
+def retained : Option Frame.Source → Option Frame.Source :=
+  Option.filter fun s => s.slice?.all (·.original?.isSome)
 
 theorem retained_iff (s : Frame.Source) :
     retained (some s) = some s ↔ ∀ b, s.slice? = some b → b.original? ≠ none := by
-  cases h : s.slice? <;> simp [retained,h]
+  cases h : s.slice? <;> simp [retained,h,Option.isSome_iff_ne_none]
 
 inductive Reading (m : Whole.Member catalog v) : CheckedProc → Prop
   | original (h : retained m.authored = none) : Reading m m.proc
@@ -38,13 +37,7 @@ private def worker (m : Whole.Member catalog v) (bindings : Thunk (Frame.Binding
   | none => return ⟨⟨m,m.proc,.original h⟩,rfl⟩
   | some s =>
     let q := m.actual
-    have original : m.authored = some s := by
-      cases a : m.authored <;> simp only [a,retained] at h
-      · contradiction
-      · split at h
-        · contradiction
-        · exact h
-    let body := Whole.reads catalog named m.proc.decl.name q.decl.origin s (m.source.trans (congrArg Except.ok original))
+    let body := m.origin.reads (Option.filter_eq_some.mp h).1
     let b ← (Body.certify s v.context graph q bindings.get body.framed).mapError (fun reason => s!"{q.decl.sourceName}: {reason}")
     return ⟨⟨m,b.val.proc,.authored h b.val b.property⟩,rfl⟩
 

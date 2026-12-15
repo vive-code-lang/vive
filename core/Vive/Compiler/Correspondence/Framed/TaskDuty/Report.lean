@@ -15,9 +15,7 @@ def tickets (m : Whole.Member catalog v) : Result (List Surface.Frame.Observatio
   | none => .ok []
   | some s =>
     if m.proc.decl.locals.isEmpty || !s.body.tokens.any (·.text == "scope") then .ok [] else
-    let source := m.source.trans (congrArg Except.ok h)
-    let body := Whole.reads catalog named m.proc.decl.name m.actual.decl.origin s source
-    body.observed.val.get.map (·.tasks)
+    (m.origin.reads h).observed.val.get.map (·.tasks)
 
 /-- Nominate the call before the empty pack. An unreachable call can
     become a fault, so stop at jumps, faults and returns. The flow

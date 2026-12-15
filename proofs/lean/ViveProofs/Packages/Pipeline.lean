@@ -63,37 +63,34 @@ open Parser.Layout.Retained (publisher package_frame package_scope)
     the selected instance. Other workers use the checked original. -/
 theorem Translation.provenance (t : Translation units sources root)
     (m : Whole.Member (packageCatalog sources t.input units) t.selected.selection) :
-    (m.authored = none ∧ m.retainedCore = false ∧ m.proc = m.chosen) ∨
+    (m.origin = .checked ∧ m.proc = m.chosen) ∨
     ∃ i a, Selection.instanceOf t.selected.named m.proc.decl.name = some i ∧
       publisher sources i.name = some a ∧
-      ((∃ s, m.authored = some (s.specialize i.types) ∧ packageCatalog sources t.input units i.name = .ok (some s)) ∨
+      ((∃ s, m.origin.authored = some (s.specialize i.types) ∧ packageCatalog sources t.input units i.name = .ok (some s)) ∨
        ∃ w : Physical.Instance (packageCatalog sources t.input units) t.selected.selection.context m.actual,
-         w.key = i ∧ Physical.Interpretation w t.selected.graph m.proc) := by
-  cases source : m.authored with
-  | none =>
-    have basis := m.basis
-    rw [source] at basis
-    generalize m.retainedCore = kind at basis ⊢
-    generalize m.proc = proc at basis ⊢
-    cases basis with
-    | original => exact .inl ⟨rfl,rfl,rfl⟩
-    | @physical w _ issued interpreted =>
-      obtain ⟨a,picked,_⟩ := package_scope w.cert
-      have linked := w.linked
-      rw [Checked.findProc?_eq] at linked
-      have key : w.original.decl.name = w.key.name := by simpa using List.find?_some linked
-      rw [key] at picked
-      exact .inr ⟨w.key,a,by rw [interpreted.name]; exact w.instance_,picked,.inr ⟨w,rfl,interpreted⟩⟩
-  | some body =>
-    have read := m.source
-    simp only [source,Whole.read] at read
+         w.key = i ∧ m.origin = .physical w.cert.source ∧ Physical.Interpretation w t.selected.graph m.proc) := by
+  have basis := m.basis
+  have read := m.source
+  generalize m.origin = origin at basis read ⊢
+  cases origin with
+  | checked => exact .inl ⟨rfl,basis.2⟩
+  | physical s =>
+    obtain ⟨w,_,rfl,interpreted⟩ := basis
+    obtain ⟨a,picked,_⟩ := package_scope w.cert
+    have linked := w.linked
+    rw [Checked.findProc?_eq] at linked
+    have key : w.original.decl.name = w.key.name := by simpa using List.find?_some linked
+    rw [key] at picked
+    exact .inr ⟨w.key,a,by rw [interpreted.name]; exact w.instance_,picked,.inr ⟨w,rfl,rfl,interpreted⟩⟩
+  | framed source _ =>
+    simp only [Whole.Origin.authored,Whole.read] at read
     cases hi : Selection.instanceOf t.selected.named m.proc.decl.name with
     | none => simp [hi,pure,Except.pure] at read
     | some i =>
       rw [hi] at read
       obtain ⟨surface,retained,eq⟩ := Result.bind_ok read
-      obtain ⟨s,rfl,rfl⟩ := Option.map_eq_some.mp (Except.ok.inj eq)
+      obtain ⟨s,rfl,typed⟩ := Option.map_eq_some.mp (Except.ok.inj eq)
       obtain ⟨_,_,_,a,picked,_⟩ := package_frame retained
-      exact .inr ⟨i,a,rfl,picked,.inl ⟨s,rfl,retained⟩⟩
+      exact .inr ⟨i,a,rfl,picked,.inl ⟨s,by rw [typed]; rfl,retained⟩⟩
 
 end ViveProofs.Packages

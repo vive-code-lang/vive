@@ -48,12 +48,9 @@ theorem lexical_source {catalog : Catalog} (found : (Whole.read catalog named n)
       | some raw =>
         refine ⟨inst,raw,hit,lookup,?_⟩
         change Except.ok (retained (some (raw.specialize inst.types))) = Except.ok (some s) at found
-        unfold retained Frame.Source.specialize at found
-        dsimp only at found
-        split at found
-        · cases found
-        · rename_i regular
-          exact ⟨by simp [retained,regular], (Option.some.inj (Except.ok.inj found)).symm⟩
+        obtain ⟨typed,regular⟩ := Option.filter_eq_some.mp (Except.ok.inj found)
+        cases Option.some.inj typed
+        exact ⟨Option.filter_eq_some.mpr ⟨rfl,regular⟩,rfl⟩
   · cases found
 
 private theorem original (known : retained (some s) = some s) : ¬Retained.Synthetic s := by

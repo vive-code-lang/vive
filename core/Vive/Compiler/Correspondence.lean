@@ -126,6 +126,23 @@ private def signatureReport (checks : ProofReport.EntryChecks graph root) (physi
        "Every reachable abstract return satisfies that signature and the local disposal obligations"]
       [source, "No concrete execution claim"]
 
+private def commands (q : CheckedProc) (s : Frame.Source) (checked : Result Unit) : Value := Id.run do
+  if let .error e := checked then return unsupported q.decl e
+  let mapped := s.declaration.words.head? == some "map"
+  let origin := if mapped then "Physical.Translation.mapping" else "Physical.Translation.rows"
+  let meaning := if mapped then "The retained byte map determines the layouts, traversal order, capture and delegated worker"
+    else "The labelled procedure rows belong to the retained declaration at the defining site"
+  let scope := if mapped then "Layout decoding, lexical selection of the mapper, the canonical scalar loop and primitive operand resolution"
+    else "Linked names and types, primitive operand resolution, dispatch, matched calls and storage grant expansion"
+  let scope := if s.slice?.isSome then scope ++ ", including exclusive slice expansion"
+    else if Physical.dispatcher s.declaration then scope ++ ", including variant method elaboration"
+    else if s.declaration.emptyValue?.isSome then scope ++ ", including derive zero elaboration" else scope
+  return proved [origin,"Frame.Order.Valid.prefix","Physical.Body.run"]
+    [meaning,
+     "Their interpretation and the selected graph admit the same completed serial Reference observations",
+     "These include the returned slots and ordinary exit, or a fault, and the final memory and provider state"]
+    [scope,"The same inputs, execution policy, selected callees and provider oracle. Step counts and fault details are abstracted"]
+
 private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Selection.Context) (graph : Checked)
     (bindings : Thunk (Frame.Bindings ctx.linked graph)) : Value := Id.run do
   let kind := cert.source.declaration.words.head?
@@ -138,69 +155,62 @@ private def physicalEvaluation (cert : Physical.Certificate catalog q) (ctx : Se
          "Both outcomes preserve memory"]
         ["The selected literal table, its retained declaration and primitive literal decoding",
          "One live input word and at least two Reference steps"]
-  let mapped := kind == some "map"
-  match Physical.body cert ctx graph bindings.get with
-  | .error e => return unsupported q.decl e
-  | .ok _ =>
-    let origin := if mapped then "Physical.Translation.mapping" else "Physical.Translation.rows"
-    let meaning := if mapped then "The retained byte map determines the layouts, traversal order, capture and delegated worker"
-      else "The labelled procedure rows belong to the retained declaration at the defining site"
-    let scope := if mapped then "Layout decoding, lexical selection of the mapper, the canonical scalar loop and primitive operand resolution"
-      else "Linked names and types, primitive operand resolution, dispatch, matched calls and storage grant expansion"
-    let scope := if cert.source.slice?.isSome then scope ++ ", including exclusive slice expansion"
-      else if Physical.dispatcher cert.source.declaration then scope ++ ", including variant method elaboration"
-      else if cert.source.declaration.emptyValue?.isSome then scope ++ ", including derive zero elaboration" else scope
-    return proved [origin,"Frame.Order.Valid.prefix","Physical.Body.run"]
-      [meaning,
-       "Their interpretation and the selected graph admit the same completed serial Reference observations",
-       "These include the returned slots and ordinary exit, or a fault, and the final memory and provider state"]
-      [scope,"The same inputs, execution policy, selected callees and provider oracle. Step counts and fault details are abstracted"]
+  return commands q cert.source ((Physical.body cert ctx graph bindings.get).map fun _ => ())
 
-private def sourceClaims (transitive : Bool) (r : Reader) (graph : Checked)
-    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name)
-    (selected? : Option (Selection.Validation r.src r.input graph named q.decl.name) := none)
+private def sourceClaims (r : Reader) (graph : Checked) (named : Selection.Names)
+    (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name)
+    (entry : Option (Σ v : Selection.Validation r.src r.input graph named q.decl.name,
+      Option (Whole.Member r.catalog v)) := none)
     (bindings : Thunk (Frame.Bindings r.input graph) := r.bindings graph) : List (String × Value) := Id.run do
   let catalog := r.catalog
   let input := r.input
-  let source := catalog q.decl.name
   let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)]
+  let rows := fun sig e o => ("sourceContract",sig) :: pair e o
   let fail := unsupported q.decl
+  let surface := fun (s : Frame.Source) (sig : Value) (transitive : Bool) => Id.run do
+    let owned := if (Frame.unpack? s q).isSome then
+      proved ["Frame.Unpack.run"]
+        ["Unpacking transfers the exact field, vacates its container and preserves their declared loan parent",
+         "The procedure succeeds with the authored occupancy and unchanged memory"]
+        ["Declared input arity and occupancy, the source product holds one value borrowed from its parent",
+         "At least two Reference steps"]
+      else ownership graph q.decl.name checks
+    if let .ok c := s.expression input named then
+      if let .ok cert := Expression.certify c q then return rows sig (expressions cert) owned
+    if transitive then return rows sig (control true) owned
+    match Frame.certify s input graph named q with
+    | .ok _ => return rows sig (control false) owned
+    | .error e => return rows sig (fail ((Selection.missingData? q.decl).getD e)) owned
+  if let some ⟨_, some m⟩ := entry then
+    match hit : m.origin with
+    | .framed s _ => return surface s (signatureReport checks none) true
+    | .physical s =>
+      if cmd : s.declaration.words.head? ≠ some "table" then
+        let checked := (m.direct hit cmd).map fun _ => ()
+        return rows (signatureReport checks (some s)) (commands q s checked) (ownership graph q.decl.name checks)
+    | .checked => pure ()
   let symbolic := !q.decl.params.isEmpty
   let bad := fun e => if symbolic then [] else pair (fail e) (fail e)
-  match source with
+  let invalid := fun e =>
+    let sig := fail e
+    if symbolic then [("sourceContract",sig)] else rows sig sig sig
+  match catalog q.decl.name with
   | .error e => return bad e
-  | .ok body =>
-    let header : Option (Result (Frame.Source ⊕ Physical.Certificate catalog q)) := match body with
-      | some s => some ((Frame.contract s q).map fun _ => .inl s)
-      | none => (Physical.certify? catalog q).map (·.map Sum.inr)
-    let some result := header | return bad Catalog.missingBody
-    let sig := match result with
-      | .ok (.inl _) => signatureReport checks none
-      | .ok (.inr c) => signatureReport checks (some c.source)
-      | .error e => fail e
-    if symbolic then return [("sourceContract",sig)]
-    let rows := fun e o => ("sourceContract",sig) :: pair e o
-    match result with
-    | .error _ => return rows sig sig
-    | .ok (.inr cert) =>
-      let evaluation := match selected? with
+  | .ok (some s) =>
+    if let .error e := Frame.contract s q then return invalid e
+    let sig := signatureReport checks none
+    return if symbolic then [("sourceContract",sig)] else surface s sig false
+  | .ok none =>
+    match Physical.certify? catalog q with
+    | none => return bad Catalog.missingBody
+    | some (.error e) => return invalid e
+    | some (.ok cert) =>
+      let sig := signatureReport checks (some cert.source)
+      if symbolic then return [("sourceContract",sig)]
+      let evaluation := match entry with
         | none => fail ((Selection.missingData? q.decl).getD "requires a selected link")
-        | some v => physicalEvaluation cert v.context graph bindings
-      return rows evaluation (ownership graph q.decl.name checks)
-    | .ok (.inl s) =>
-      let owned := if (Frame.unpack? s q).isSome then
-        proved ["Frame.Unpack.run"]
-          ["Unpacking transfers the exact field, vacates its container and preserves their declared loan parent",
-           "The procedure succeeds with the authored occupancy and unchanged memory"]
-          ["Declared input arity and occupancy, the source product holds one value borrowed from its parent",
-           "At least two Reference steps"]
-        else ownership graph q.decl.name checks
-      if let .ok c := s.expression input named then
-        if let .ok cert := Expression.certify c q then return rows (expressions cert) owned
-      if transitive then return rows (control true) owned
-      match Frame.certify s input graph named q with
-      | .ok _ => return rows (control false) owned
-      | .error e => return rows (fail ((Selection.missingData? q.decl).getD e)) owned
+        | some ⟨v,_⟩ => physicalEvaluation cert v.context graph bindings
+      return rows sig evaluation (ownership graph q.decl.name checks)
 
 private def selected (packageInput : Bool) : Value :=
   proved (["Selection.Validation.entry","Selection.Validation.call",
@@ -226,13 +236,13 @@ private def whole {v : Selection.Validation src linked graph named root}
   let mut physical := #[]
   let mut foreign := #[]
   for m in cert.members do
-    match m.authored with
-    | some _ =>
-      if (Framed.retained m.authored).isSome then framed := framed + 1
+    match m.origin with
+    | .framed s _ =>
+      if (Framed.retained (some s)).isSome then framed := framed + 1
       else generated := generated + 1
-    | none =>
-      if m.retainedCore then physical := physical.push m.chosen.decl.sourceName
-      else if m.actual.decl.nativeLeaf.isSome then foreign := foreign.push m.chosen.decl.sourceName
+    | .physical _ => physical := physical.push m.chosen.decl.sourceName
+    | .checked =>
+      if m.actual.decl.nativeLeaf.isSome then foreign := foreign.push m.chosen.decl.sourceName
       else if (Selection.instanceOf named m.proc.decl.name).isNone then generated := generated + 1
       else core := core.push m.chosen.decl.sourceName
   let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed","Whole.Certificate.physical",
@@ -398,26 +408,27 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
   unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
     let contract := if q.decl.isMethod || q.decl.nativeLeaf.isSome then [] else
-      sourceClaims false reader graph named q checks
+      sourceClaims reader graph named q checks
     return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)] ++ contract
   let scheduled := graph.procs.any (fun body => Parallel.hasGate body || Capabilities.usesSchedule body)
   let selection := Selection.validate reader.src reader.input graph named q.decl.name
   let bindings := reader.bindings graph
-  let report_ := fun link program all (extra : Option (List (String × Value))) =>
+  let report_ := fun link program (extra : Option (List (String × Value))) entry =>
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
-      sourceClaims all reader graph named q checks selection.toOption bindings ++
+      sourceClaims reader graph named q checks entry bindings ++
       Tables.report reader.catalog.tables graph named q.decl.name
   match selection with
-  | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
+  | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) none none
   | .ok validation =>
     match Whole.certify reader.catalog validation bindings with
-    | .error e => return report_ (selected reader.packageInput) (unsupported q.decl e) false none
+    | .error e => return report_ (selected reader.packageInput) (unsupported q.decl e) none (some ⟨validation,none⟩)
     | .ok cert =>
       let extra := if scheduled then some (schedule q.decl cert) else none
-      let retained := cert.members.any fun m => m.proc.decl.name == q.decl.name && (m.retainedCore || m.authored.isSome)
+      let member := cert.members.find? fun m => m.proc.decl.name == q.decl.name
+      let retained := member.any fun m => !(m.origin matches .checked)
       let safe := if retained then (sourceSafety q checks).toList.map ("sourceSafety", ·) else []
-      return framed cert q.decl bindings ++ report_ (selected reader.packageInput) (whole cert) true extra ++ safe ++
+      return framed cert q.decl bindings ++ report_ (selected reader.packageInput) (whole cert) extra (some ⟨validation,member⟩) ++ safe ++
         Iteration.report cert ++ ResidentEdit.report cert ++ SlicePair.report cert ++ Framed.TaskDuty.report cert
 
 def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String) : Result Value := do
