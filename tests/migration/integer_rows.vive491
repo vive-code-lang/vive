@@ -16,6 +16,8 @@ type Offset<K> = i16
 type ByteOffset = Offset<u8>
 fn pick<K>(tag:Offset<K>, value:K):K => value
 type Same<K> = K
+type Witness<K> = ref<K>
+fn with_witness<K>(a:K, b:Witness<K>):K => a
 fn right<K>(a:Same<K>, b:K):K => b
 fn choose<K>(tag:Mark<K>, value:K):K => value
 fn keyed<I>(n:I):Mark<I> => u8(sizeof<I>())?
@@ -108,6 +110,7 @@ pub fn main():word
   earlier:Flags<f64,f32> := Grid(large,small)
   guard key_sizes(prefer(Flags(small,0),Flags(0,large))?,earlier,1.0,1.0)? == 132
   guard key_sizes(right(Flags(small,0),Flags(0,large))?,earlier,1.0,1.0)? == 132
+  guard key_sizes(with_witness(Flags(small,0),earlier)?,earlier,1.0,1.0)? == 132
   measured := Measure(loan(small)?,large,16777217.0).value
   guard measured.bits == 4715268810125344768
   row64:Mark<f64>[1] := [large]

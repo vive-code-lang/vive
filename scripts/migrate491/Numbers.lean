@@ -403,7 +403,7 @@ def pinCall (s : State) (c resolved : Callable) (xs : Array Expr) : Bool := Id.r
     -- Leave callee parameters free. An alias of T shares its key,
     -- while U can have the same concrete storage independently.
     let role := fun (arg : Source.Formal) =>
-      arg.type.bind fun t => (s.calls.typeScope.resolve c.typeParams (unanchored t)).toOption
+      arg.type.bind fun t => (s.calls.typeScope.resolve c.typeParams (unanchored t)).toOption.map Core.Ty.referent
     if let some key := role f then
       if inputs.any (fun peer => peer.name != f.name && role peer == some key) then return true
   return false
