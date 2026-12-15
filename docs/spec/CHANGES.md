@@ -4,6 +4,16 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 502 / contract 514 — Checked draft arithmetic and ordered loop profiles
+
+For VC-002, VC-003 and VC-008, [migration from draft 491](../migration.md) preserves ordinary refusal for implicit arithmetic checks. This is the same default for a worker imported by another file and for that worker alone. A standalone invocation that used to trap may now return `err`. To keep numeric faults, preview `./vive migrate FILE --arithmetic trap`. That policy follows nested calls too. Review refusal handlers, owner cleanup and worker safety before using `--write`. Explicit policies and package defaults are unchanged.
+
+The migrator also preserves selected constructor widths through computed fields and loans. Review affected inferred type arguments when updating earlier draft migrations.
+
+In saved loop profiles, remove history rows labelled `strip` and collect fresh `ordered` counts for those sites. Use `VIVE_LOOP_PROFILE` to select the replacement when a snapshot carries an older profile.
+
+For Lean clients of `Objects.referent` or `Objects.Profile.referent`, provide the `allPointers` premise. When a local loan has ended, `Group.Current.referent` applies to live snapshots. An inactive C snapshot need not match the current memory.
+
 ## Draft 501 / contract 513 — Public type promises, stored methods and supplied columns
 
 Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001), a stored closure reports selected interface methods in order of first use. Review `methods`, each method’s roles and the declarations named in its type arguments before accepting a changed package fingerprint.
@@ -11354,3 +11364,5 @@ Interface review at `a0958bacb186e48234e64e744f5b2cf26450e62a`: Reviewed byte-pr
 Interface review at `7e9fb910cbf4715dae27bb35699c99240ddd8885`: Reviewed Boolean peers, literal and spelling tables, optimized native initializers, mixed draft index units and retired task evidence.
 
 Interface review at `06dc3b8f27655862dbe3c5eb892a5ecbbf5e6408`: Reviewed public type promises, stored method and column selections, C worker evidence, scalar writeback, B-tree insertion, BF16 reexports and scoped draft method reads.
+
+Interface review at `c8026d68940a3a2c01308b0aa057014fb6a4d7f0`: Reviewed checked draft arithmetic, constructor and worker migration, selected word widths, ordered loops and scoped object proofs.
