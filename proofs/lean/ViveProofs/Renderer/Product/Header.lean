@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Product.Arithmetic
+import ViveProofs.Renderer.Words.Algebra
 
 /-! Both definitions selected from the actual helper header produce
 the fields used by the scalar word-product expression. -/
@@ -87,12 +88,12 @@ private theorem portable_apply (x y : UInt64) : portable.apply x y = some (expec
   have h₈ : declare v₇ ("carry",.u64,Header.Product.carry) = some v₈ :=
     initWord (transferCarry (s := v₇) (a := a) (b := b) rfl rfl rfl) (Limbs.carry_lt a b)
   have high := Limbs.high_exact x y
-  have low := Limbs.low_exact x y
   have size : Limbs.high a b < 2^64 := by rw [high]; exact UInt64.toNat_lt _
   have top := finishHigh (s := v₈) (a := a) (b := b) rfl rfl rfl rfl rfl aa bb size
-  have bottom := Arithmetic.finalLow (s := v₈) (a := a) (b := b) rfl rfl
-  have output := publish top bottom size (Limbs.low_lt _ _)
-  rw [high,low] at output
+  have bottom : Val v₈ (Header.Product.mul "a" "b") (x*y).toNat :=
+    Words.binary_u64 .mul (a := x) (b := y) (x := load "a") (y := load "b") rfl rfl
+  have output := publish top bottom size (UInt64.toNat_lt (x*y))
+  rw [high] at output
   simpa only [Header.Product.Function.apply,portable,List.foldlM_cons,List.foldlM_nil,h₁,h₂,h₃,h₄,h₅,h₆,h₇,h₈,bind,Option.bind,pure] using output
 
 /-- Read and execute the selected function including the declarations

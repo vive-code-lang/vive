@@ -147,8 +147,7 @@ static inline vv_product_words vv_word_product(uint64_t a, uint64_t b) {
     const uint64_t ah = a >> 32, bh = b >> 32;
     const uint64_t ll = al * bl, hl = ah * bl, lh = al * bh;
     const uint64_t carry = (ll >> 32) + (uint32_t)hl + (uint32_t)lh;
-    const vv_product_words result = {ah * bh + (hl >> 32) + (lh >> 32) + (carry >> 32),
-                                     (carry << 32) | (uint32_t)ll};
+    const vv_product_words result = {ah * bh + (hl >> 32) + (lh >> 32) + (carry >> 32), a * b};
 #endif
     return result;
 }

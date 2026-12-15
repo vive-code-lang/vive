@@ -53,28 +53,4 @@ theorem plus (ready : CType.u64.common ty = .u64) (fit : a+b < 2^64)
   change some (converted .u64 (↑(a+b))) = _
   simp only [converted,cast fit]
 
-private theorem left (got : Val s x a) : Val s (.binary .shl x (.literal .int 32)) (a*2^32 % 2^64) := by
-  unfold Val Eval
-  rw [eval_binary .shl got (show Eval _ (.literal .int 32) .int 32 from rfl)]
-  change some (converted .u64 ((a : Int) * 2^32)) = _
-  have val : CType.u64.convert ((a : Int) * 2^32) = (a * 2^32 % 2^64 : Nat) := by
-    change ((a : Int) * 2^32) % 2^64 = _
-    omega
-  simp only [converted,val]
-
-private theorem unite (ha : a < 2^64) (hb : b < 2^64) (fit : a ||| b < 2^64) :
-    binary .bor (word a) ⟨.u32,b⟩ = some (word (a ||| b)) := by
-  change some (converted .u64 (CType.u64.pattern (CType.u64.convert a) ||| CType.u64.pattern (CType.u64.convert b))) = _
-  simp only [cast ha,cast hb,pattern_of_lt .u64 ha,pattern_of_lt .u64 hb,converted,cast fit]
-
-theorem finalLow (upper : Val s (load "carry") (Limbs.carry a b)) (base : Val s (load "ll") (ll a b)) :
-    Val s Header.Product.low (Limbs.low a b) := by
-  unfold Val Eval Header.Product.low
-  rw [eval_binary .bor (left upper) (take base)]
-  have hi : Limbs.carry a b * 2^32 % 2^64 < 2^64 := Nat.mod_lt _ (by decide)
-  have lo : digit (ll a b) < 2^64 := Nat.lt_trans (digit_lt _) (by decide)
-  have eq := combined (Limbs.carry a b) (ll a b)
-  rw [unite hi lo (by rw [eq]; exact low_lt _ _),eq]
-  rfl
-
 end ViveProofs.Renderer.Product.Arithmetic

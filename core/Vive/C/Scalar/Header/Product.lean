@@ -80,12 +80,11 @@ def hi (x : String) := Expr.binary .shr (load x) (.literal .int 32)
 def mul (x y : String) := Expr.binary .mul (load x) (load y)
 def carry := Expr.binary .add (.binary .add (hi "ll") (lo "hl")) (lo "lh")
 def high := Expr.binary .add (.binary .add (.binary .add (mul "ah" "bh") (hi "hl")) (hi "lh")) (hi "carry")
-def low := Expr.binary .bor (.binary .shl (load "carry") (.literal .int 32)) (lo "ll")
 
 def portable : Function :=
   ⟨[("al",.u64,lo "a"),("bl",.u64,lo "b"),("ah",.u64,hi "a"),("bh",.u64,hi "b"),
     ("ll",.u64,mul "al" "bl"),("hl",.u64,mul "ah" "bl"),("lh",.u64,mul "al" "bh"),("carry",.u64,carry)],
-    high,low⟩
+    high,mul "a" "b"⟩
 
 structure Accepted (wide : Bool) (header : String) where
   fn : Function
