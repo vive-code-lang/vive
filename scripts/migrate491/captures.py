@@ -1642,7 +1642,12 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
     """Keep the separate decisions made at each use of a rebound syntax input."""
     sources = defaultdict(list)
     rebound = {}
-    workers = {(scopes.get(site), name) for (_, site), name, _ in worker_sites(files)}
+    workers = defaultdict(set)
+    for src in files.values():
+        for pos, worker in src.trace("worker"):
+            site = f"{src.path}:{src.position(pos)[0]}"
+            token = NAME.match(src.text, pos)
+            workers[scopes.get(site), worker.name].add(token[0] if token else None)
     resolved = defaultdict(set)
     # Two uses can have the same argument site but different workers in the body.
     for src, calls in operations.items():
@@ -1676,7 +1681,10 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                     binding = scope, formal
                 else:
                     continue
-                if local:
+                # A call assembled like its local binder already has that
+                # binder's scope. A separate row column would lose the scope.
+                same = composed and local and name == callee and workers[scope, name] == {term[0]}
+                if local and not same:
                     scope.share_local(callee)
                 alias = name != callee and any(_needs_full_name(s, name, callee, declared) for s in (src, caller))
                 origin = origins[caller].get(callee)
@@ -1695,17 +1703,18 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                 selected = closure and (not local or formal in scope.default_sources)
                 target = _worker_name(name, callee, closure or alias, quote or explicit or selected)
                 importer = caller if alias and not closure else None
-                sources[provider, term.span(), binding, composed].append((src, key, rows, target, importer))
+                needed = target != name or (composed and not same)
+                sources[provider, term.span(), binding].append((src, key, rows, target, importer, needed))
 
-    for (provider, span, binding, composed), uses in sources.items():
+    for (provider, span, binding), uses in sources.items():
         if binding not in rebound:
             continue
         selections = []
-        required = composed
-        for src, key, rows, target, importer in uses:
-            _, site, name = key[:3]
+        required = False
+        for src, key, rows, target, importer, needed in uses:
+            site = key[1]
             resolved[src].add(key)
-            required |= target != name
+            required |= needed
             if importer:
                 importer.worker_imports.add(target)
             selections.append((src, site, rows, target))

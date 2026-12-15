@@ -11,7 +11,17 @@ static for item in [4]
 fragment Read(dst,local)
   worker := fn(local:word):word => local
   dst = worker(7)? +% bias
+signature First(i:word) -> sum:word
+signature Second(j:word) -> sum:word
+fragment Pair dst i
+  static for C in [First, Second]
+    f_{C} := fn:C
+      return i
+    dst +%= f_{C}(1)?
 fn main() -> out:word
+  total := 0
+  expand Pair total 40
+  guard total == 80
   bias := 1
   Read(out,1)
   out = out +% made()? +% picked()?
