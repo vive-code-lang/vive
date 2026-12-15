@@ -6,10 +6,8 @@ import Vive.Core.IR.Traversal
 namespace Vive.Core.ScalarInputs
 open Typing
 
-private def readable (role : IR.Role) := role matches .read | .address | .actual
-
 private def writes (op : Op) : List Nat :=
-  op.foldOperands [] (fun xs r j => if readable r then xs else xs ++ [j]) (fun xs _ => xs)
+  op.foldOperands [] (fun xs r j => if readOrForward r then xs else xs ++ [j]) (fun xs _ => xs)
 
 private def note (i : Nat) : StateM (List Nat) Nat := fun xs => (i,xs ++ [i])
 
@@ -93,15 +91,15 @@ private theorem footprint (op : Op) (known : (written true op).isSome) :
     simp [passes]
 
 private theorem reads (op : Op) (absent : i ∉ writes op) :
-    ∀ v ∈ (operands op).1, v.2 = i → readable v.1 := by
+    ∀ v ∈ (operands op).1, v.2 = i → readOrForward v.1 := by
   revert absent
   unfold operands writes
   apply Operation.foldOperands_rel op (fun (xs : List Nat) (vs : List (IR.Role × Nat) × List Nat) =>
-    i ∉ xs → ∀ v ∈ vs.1, v.2 = i → readable v.1)
+    i ∉ xs → ∀ v ∈ vs.1, v.2 = i → readOrForward v.1)
   · simp
   · intro role j xs vs prev done v mem at_
     rcases List.mem_cons.mp mem with rfl | old
-    · by_cases bad : readable role
+    · by_cases bad : readOrForward role
       · exact bad
       simp [bad,show j = i from at_] at done
     apply prev _ _ old at_

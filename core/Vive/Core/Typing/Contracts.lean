@@ -211,22 +211,47 @@ theorem forwarding_indexed (p : Checked) :
   · apply Thunk.ext
     exact Subtype.ext (p.methods.index _).property
 
-private def forwarded (procs : Std.HashMap String CheckedProc) (active : String → Nat → Bool) (key : Input) :=
-  procs[key.1]?.toList.flatMap fun q =>
-    Analysis.Indexed.flatMapArray q.code fun pc ins =>
-      if active key.1 pc then forwards key.2 ins else []
+private def edges (active : Nat → Bool) (pc : Nat) : Instr → List (Nat × Input)
+  | .step (.call name _ args _) .. => if active pc then args.mapIdx fun j i => (i,(name,j)) else []
+  | _ => []
+
+/-- Group each worker's active forwarding edges by the actual slot. -/
+private def callIndex (p : Checked) (active : String → Nat → Bool) :=
+  p.indexByName fun q => deferredIndex fun _ =>
+    Analysis.groupRows (Analysis.Indexed.flatMapArray q.code (edges (active q.decl.name))) id
+
+private def forwarded (calls : Std.HashMap String (Thunk (Std.HashMap Nat (List Input)))) (key : Input) :=
+  (calls[key.1]?.bind fun sites => sites.get[key.2]?).getD []
+
+private theorem forwarded_eq (p : Checked) (active key) :
+    forwarded (callIndex p active) key = (p.findProc? key.1).toList.flatMap fun q =>
+      Analysis.Indexed.flatMapArray q.code fun pc ins => if active key.1 pc then forwards key.2 ins else [] := by
+  simp only [forwarded,callIndex,p.indexByName_eq]
+  cases hit : p.findProc? key.1
+  · rfl
+  rename_i q
+  rw [Checked.findProc?_eq] at hit
+  have same : q.decl.name = key.1 := by simpa using List.find?_some hit
+  simp only [Option.map,Option.some_bind,Option.toList,List.flatMap_cons,List.flatMap_nil,List.append_nil,
+    deferredIndex,Thunk.get,same,Analysis.Indexed.flatMapArray,Analysis.groupRows_eq,List.map_id,List.filterMap_flatMap]
+  congr 1
+  funext pair
+  obtain ⟨ins,pc⟩ := pair
+  unfold edges forwards
+  split <;> cases active key.1 pc <;>
+    simp_all [Analysis.Indexed.filterMap,List.mapIdx_eq_zipIdx_map,List.filterMap_map,Function.comp_def]
 
 private theorem forwarded_iff {p : Checked} {key : Input} (hit : p.findProc? key.1 = some q) :
-    Contains s (forwarded p.proceduresByName active key) ↔
+    Contains s (forwarded (callIndex p active) key) ↔
       ∀ site ∈ q.code.toList.zipIdx, active key.1 site.2 → Contains s (forwards key.2 site.1) := by
-  simp only [Contains,forwarded,Analysis.Indexed.flatMapArray,indexed,hit,Option.toList_some,List.forall_mem_flatMap,List.forall_mem_singleton]
+  simp only [Contains,forwarded_eq,Analysis.Indexed.flatMapArray,hit,Option.toList_some,List.forall_mem_flatMap,List.forall_mem_singleton]
   apply forall_congr'; intro here
   apply forall_congr'; intro _
   cases active key.1 here.2 <;> simp
 
 private theorem shared (valid : Retains p active src) (uses : Contains src xs) :
-    ∃ s, close xs (forwarded p.proceduresByName active) = .ok s ∧ Contains s xs ∧ Retains p active s ∧ ∀ x ∈ s, x ∈ src := by
-  have follows : Follows src (forwarded p.proceduresByName active) := by
+    ∃ s, close xs (forwarded (callIndex p active)) = .ok s ∧ Contains s xs ∧ Retains p active s ∧ ∀ x ∈ s, x ∈ src := by
+  have follows : Follows src (forwarded (callIndex p active)) := by
     intro k hk
     obtain ⟨_,hit,_,_,_,keeps⟩ := valid _ (Std.HashSet.mem_toList.mpr hk)
     exact (forwarded_iff hit).mpr fun site hs on => (keeps site hs on).2
@@ -244,13 +269,13 @@ def Shares (p : Checked) (active : String → Nat → Bool) (requires_ : List In
   ∃ inputs, Retains p active inputs ∧ ∀ i ∈ requires_, i ∈ inputs
 
 def shares (p : Checked) (active : String → Nat → Bool) (requires_ : List Input) :=
-  (close requires_ (forwarded p.proceduresByName active)).toOption.any (fun inputs => decide (Retains p active inputs))
+  (close requires_ (forwarded (callIndex p active))).toOption.any (fun inputs => decide (Retains p active inputs))
 
 theorem shares_iff : shares p active xs ↔ Shares p active xs := by
   unfold shares
   constructor
   · intro yes
-    cases done : close xs (forwarded p.proceduresByName active) with
+    cases done : close xs (forwarded (callIndex p active)) with
     | error => rw [done] at yes; contradiction
     | ok sh => exact ⟨sh,by simpa [done,Except.toOption] using yes,covered done⟩
   rintro ⟨_,ok,all⟩
@@ -261,7 +286,7 @@ instance : Decidable (Shares p active xs) := decidable_of_iff _ shares_iff
 
 def collect (p : Checked) (n : Notes) : Except Failure Notes := do
   let permissions ← close (roots p n declaredUses needs) (children p.records)
-  let shared ← close (roots p n guarded repeatAt) (forwarded p.proceduresByName n.active)
+  let shared ← close (roots p n guarded repeatAt) (forwarded (callIndex p n.active))
   return {n with permissions,shared}
 
 private def actuals : Instr → List Input
@@ -279,13 +304,14 @@ private theorem passed (hit : key ∈ forwards i ins) : key ∈ actuals ins := b
   · contradiction
 
 private theorem bounded_inputs (p : Checked) (active : String → Nat → Bool) (x : Input) :
-    forwarded p.proceduresByName active x ⊆ p.procs.flatMap (fun q => q.code.toList.flatMap actuals) := by
+    forwarded (callIndex p active) x ⊆ p.procs.flatMap (fun q => q.code.toList.flatMap actuals) := by
+  rw [forwarded_eq]
   intro y hy
   obtain ⟨q,hq,inside⟩ := List.mem_flatMap.mp hy
   obtain ⟨⟨ins,pc⟩,member,hit⟩ := List.mem_flatMap.mp inside
   dsimp only at hit
   split at hit
-  · have here : p.findProc? x.1 = some q := by simpa [indexed] using hq
+  · have here : p.findProc? x.1 = some q := by simpa using hq
     rw [Checked.findProc?_eq] at here
     exact List.mem_flatMap.mpr ⟨q,List.mem_of_find?_eq_some here,
       List.mem_flatMap.mpr ⟨ins,List.fst_mem_of_mem_zipIdx member,passed hit⟩⟩
@@ -303,7 +329,7 @@ theorem terminates (ok : Nominals.Admitted p.records) (n : Notes) : ∃ more, co
   let inputs := roots p n guarded repeatAt
   let links := p.procs.flatMap (fun q => q.code.toList.flatMap actuals)
   obtain ⟨shared,linked⟩ := finishes (roots := inputs) (allowed := inputs ++ links)
-    (next := forwarded p.proceduresByName n.active) (fun _ h => List.mem_append_left _ h)
+    (next := forwarded (callIndex p n.active)) (fun _ h => List.mem_append_left _ h)
     (fun _ _ _ h => List.mem_append_right _ (bounded_inputs p n.active _ h))
   unfold inputs at linked
   exact ⟨{n with permissions := uses,shared},by rw [collect,found,linked]; rfl⟩
@@ -317,7 +343,7 @@ theorem complete (typed : WellTyped p root n) :
   obtain ⟨sh,got,keys,keeps,_⟩ := shared typed.shared seeds.2
   let input : Notes := {plan := n.plan,frames := n.frames,faulty := n.faulty}
   have one : close (roots p input declaredUses needs) (children p.records) = .ok ps := found
-  have two : close (roots p input guarded repeatAt) (forwarded p.proceduresByName input.active) = .ok sh := got
+  have two : close (roots p input guarded repeatAt) (forwarded (callIndex p input.active)) = .ok sh := got
   refine ⟨ps,sh,?_,replace typed ⟨uses,keys⟩ closed keeps⟩
   change collect p input = _
   rw [collect,one,two]

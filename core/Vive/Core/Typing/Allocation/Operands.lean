@@ -26,8 +26,8 @@ private theorem same_integer (r : ReadMap) (op : Op) : scalarInt (r.operation op
   case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
 
 private theorem allowed_roles (m : ReadMap) (op : Op) :
-    (∀ v ∈ (operands (m.operation op)).1, v.2 = i → (v.1 matches .read | .address | .actual)) ↔
-    (∀ v ∈ (operands op).1, v.2 = i → (v.1 matches .read | .address | .actual)) := by
+    (∀ v ∈ (operands (m.operation op)).1, v.2 = i → readOrForward v.1) ↔
+    (∀ v ∈ (operands op).1, v.2 = i → readOrForward v.1) := by
   rw [uses]
   constructor
   · rintro h ⟨role,slot⟩ mem at_
