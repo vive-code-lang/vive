@@ -274,20 +274,57 @@ must still fail. Equality queries have no ordering contract; the explicit
 `seq ASC` query does. This does not authenticate a receipt, reparse a dump,
 recheck index fetches or attribute execution to Vive.
 
-**Selected port comparison, not yet run here:** the [installer and build
-instructions](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/integration.md#build-the-port)
-pin upstream Rust `76e33a06`, not release `27342659`. Compare a stock CLI
-and an installed CLI built from that *same* upstream revision and Cargo
-profile in separate targets. Record both hashes, the installer revision
-and selected replacements. `--native-core core` selects the
-[patched document-key constructors](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/doc_index_key/upstream.patch).
-The existing [bidirectional cross-open probe](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/tests/upstream/storage_reopen.py)
-accepts these two binaries. Its indexed lookups establish database behavior,
-not which worker executed. The [native entry witness](../../surface/tests/algorithms/storage-uvarint/document-index/README.md#observe-calls-to-the-ports-native-worker)
-distinguishes zero calls from real calls through the unchanged Rust binding.
-Use it in a separate instrumented candidate run with startup, query and dump
-observations distinguished. Keep role comparisons on uninstrumented runs and
-never relax stock-release digest checks to admit the installed CLI.
+### Compare a stock and an installed Rust CLI
+
+Build both CLIs from Rust `76e33a06a85d4e5108a59f2aac92070df70e51de`
+using the same Cargo profile and separate targets. The [port installer](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/integration.md#build-the-port)
+changes policies even with its default options. `--native-core core` also
+selects the [patched document-key constructors](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/doc_index_key/upstream.patch).
+Record the compiler revision, port changes, installer options and Cargo flags
+with the results.
+
+Run the [matched history](../../experiments/defra_matched_cli.py) on Linux
+with Python 3.11 or newer. Set `port` to a local Vive DefraDB repository
+containing `878c07f2`, the two CLI paths to your builds, and `out` to a
+new scratch directory. Repeat for each installation profile.
+
+```sh
+python3 -B experiments/defra_matched_cli.py "$port" "$stock" "$installed" "$out"
+```
+
+The runner takes the HTTP client and posting observer from that exact Git
+revision. It records executable digests, HTTP exchanges, process exits and
+stopped-store dumps. Read `stock/report.json` and `installed/report.json`
+under `out`. Each CLI must satisfy the independent expected creation roles,
+index fetches, six reads and two posting multisets. The stock CLI dumps both
+stores. The installed CLI must give the same postings and reverse keys when
+dumping its store copies. The runner reports literal ID equality separately.
+The [bidirectional cross-open experiment](https://github.com/vive-code-lang/defradb/blob/878c07f2efde6d79c19943f4041d1a754576fda6/ports/defradb/tests/upstream/storage_reopen.py)
+opens one store with both CLIs.
+
+**Observed on 2026-12-15, Linux x86-64.** Each installed build used a local
+migration of port `878c07f2` to Vive draft 511 at
+`fce7d23ac59a1011f33506531eb5b98a105d6f3a`. That migration has no separate
+published port revision. Builds used Rust and Cargo 1.99.1, Clang 18,
+`CARGO_INCREMENTAL=0` and
+`cargo build --locked --offline --profile super-dev -p cli --bin defra --target-dir target`.
+
+| Rust CLI | Executable SHA-256 |
+| --- | --- |
+| Stock | `096b2ead7b4b9cfa70b0b29ab9cb698f90f28b7ca8912164902be8a1fbb0e939` |
+| Default installer | `9b18aad711bd2f8ca77a2812129093a65599dcb67015c73bf88bab9eb44efc2d` |
+| `--native-core core --surface surface` | `2cabc93b095d7b832c7c162be3662c3d1e4a11c2296357db97692371af4fed08` |
+
+All three builds matched the literal IDs, rows, postings and reverse keys.
+The five equality reads fetched 0, 2, 2, 1 and 1 entries from the index.
+Each run had three clean exits and rejected all five altered posting controls.
+
+Use the [native entry witness](../../surface/tests/algorithms/storage-uvarint/document-index/README.md#observe-calls-to-the-ports-native-worker)
+in a separate run to determine which operation calls the worker. Distinguish
+startup, queries and dumps. This uninstrumented history covers two documents
+on clean shutdown and reopen. It gives no measure of crash recovery, complete
+application parity, deployment size or speed. The earlier release controls
+retain their own digest checks.
 
 ## Feature-equivalence manifest
 
