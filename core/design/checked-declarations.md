@@ -1430,7 +1430,9 @@ the caller opens `packets[lo..hi]` and projects a field of that view.
 For a [resident in a buffer window](../tests/integration/source_forms/logical_calls/windows.py),
 the [grant reader](../Vive/Compiler/Correspondence/Framed/Grants/Path.lean)
 uses the opened slot as the receiver. Rebuilding the path recovers
-the written range, subscript and field selectors.
+the written range, subscript and field selectors. If a closure lends
+`edit rows[i].data[cut..]`, `sourceFramed` checks that it captures
+`rows` for editing even if it lends a shared prefix first.
 
 [`storage_iff`](../../proofs/lean/ViveProofs/CoreSyntax/Ebnf/StorageCall/Children/Typed.lean)
 shows that a resident or child call records its type arguments and protocol cut

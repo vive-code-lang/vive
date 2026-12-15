@@ -60,6 +60,7 @@ def Selected.lend (p : Selected) (site : Surface.Site) (indices : Array (Read St
   let calls := (← read).calls
   let ty := Surface.Frame.Callables.projectedType elem edit (hint.bind calls.storageType?)
   let write := ty.isExclusiveView
+  if write then request p.root .edit
   let out ← result dst (calls.spelling ty)
   let mut root := p.root
   for (step,i) in p.steps.zipIdx do

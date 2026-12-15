@@ -777,6 +777,17 @@ pub fn caller(edit books:mutview<Book>, edit i:word, edit j:word):word
         assert (i.value, j.value, data[32], data[36]) == (2, 2, 7, 2)
         self.check_framed("sourceOwnership")
 
+    def test_closure_captures_a_partitioned_row_for_editing(self):
+        self.source.write_text("""pub record Row repr C data:u16[4] derive copy forget
+fn stamp(head:view<u16>, edit tail:mutview<u16>):word
+  tail[0] = head[0]
+  return tail.len
+pub fn caller(edit rows:mutview<Row>, i cut:word):word
+  write := fn():word => stamp(rows[i].data[..cut], edit rows[i].data[cut..])?
+  return write()?
+""")
+        self.check_framed()
+
     def test_partition_indexed_octets_across_an_edit(self):
         source = """pub record Row repr C data:u8[5] derive copy forget
 fn advance(edit i:word):word
