@@ -180,7 +180,8 @@ def _ordered(src, sdk, origins):
             if ty.startswith("ref<"):
                 ty = "&" + ty[4:-1]
             end = args[3][-1].end
-            src.replace(end, end, (", " if ts[i + 1].text == "(" else " ") + ty)
+            sep = ", " if ts[i + 1].text == "(" else " "
+            src.replace(end, end, f"{sep}{ty}{sep}T")
     return renamed
 
 
