@@ -659,11 +659,18 @@ pub fn shifted(dx:i16): word
 
 `shifted(1)` gives 39. Widen before squaring. For atomic `shift`, check additions before writing. Importers use `rows.Point` (§11).
 
-- `Row[]` accepts arrays, vectors and nonempty lists. Lists and `if flag then [a] else [b]` lend local `Row` arrays. Slice with `items[first,count]`. Vector length is read before the next argument.
-- `for x in xs` copies, `for i, x in xs` adds the index, `for x in &xs` borrows. Open `row(x y)` selectively. A window such as `xs[first,count]` or a selected `table.rows[key]` starts at index zero.
-- `for i, place row in rows` avoids copies. `place row(..)` opens direct fields. Mutable views allow `in edit rows[first,count]` or `in edit rows[i].data`. Native views reject `in &rows`.
-- `for set x in xs` updates a local, unchanged on empty input. `over a..b` or `over a..=b` sets the range once. Every reached access must fit.
-- `where predicate` filters visits. Paired inputs like `for x y in table.rows[key] ys` require equal lengths before the first visit. With `over`, a short input can refuse after edits. Each index must fit the selected row.
+`Row[]` accepts arrays, vectors and nonempty lists. Lists and `if flag then [a] else [b]` lend local arrays. Vector length is read before the next argument.
+
+| Loop | Each visit |
+|---|---|
+| `for x in xs` | Copy if the type permits. |
+| `for x in &xs` | Borrow the resident. Native views reject this form. |
+| `for place x in xs` | Access in place. Shared slices are read-only. |
+| `for set x in xs` | Update a local, unchanged on empty input. |
+
+`for i, x in xs` adds the index. Windows like `xs[first,count]` and `table.rows[key]` start at zero. Open fields with `row(x y)` or `place row(..)`. Mutable views allow `in edit rows[first,count]` and `in edit rows[i].data`.
+
+`where predicate` filters after binding. `for x y in table.rows[key] ys` requires equal lengths before the first visit. `over a..b` or `over a..=b` sets the range once. Each reached access must fit, so a short input can refuse after edits.
 
 `blend.vive`
 

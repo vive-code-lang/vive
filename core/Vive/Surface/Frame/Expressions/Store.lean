@@ -135,6 +135,7 @@ private def residentEditor (t : Token) (ty : String) (first : IndexedStep)
 private def storeResident (t : Token) (root : String) (path : IndexedPath)
     (indices : Array String) (value : String) (packed? : Option String := none) : Compile Bool := do
   let first :: tail := path.steps.toList | return false
+  if first.kind == "slice" then problem t "shared slice elements are read-only"
   unless residentExchange first.kind (packed?.isSome || !first.fields.isEmpty || !tail.isEmpty) do return false
   let worker ← residentEditor t (if packed?.isSome then "word" else path.ty) first tail packed?
   -- Materialize literals and distinct actuals even if both indices coincide.

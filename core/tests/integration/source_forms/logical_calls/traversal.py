@@ -387,6 +387,9 @@ pub fn caller [wrapping] edit rows:mutview<Entry> first limit skip stop:word -> 
                 assert tuple(v.value for v in result) == out
                 assert tuple(rows) == expected
 
+        self.source.write_text(source.replace("edit rows:mutview<Entry>", "rows:Entry[]"))
+        self.assert_rejected([VIVE, "check", self.source], "read-only")
+
         # Dispatch on the value read from the place, including the floating layout.
         fn = self.export("""methods word_next as next, f32_next as double
 fn word_next(x:word):word => x + 1
