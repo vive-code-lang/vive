@@ -67,6 +67,7 @@ def propose(paths, draft, features=(), libraries=(), *, vive=ROOT / "vive"):
         src.standard = standard
         for rule in FRAME_RULES:
             rule.rewrite(src)
+    collections.generated_inputs(files)
     bodies = {path: values.prepare(src) for path, src in files.items() if src.braced}
     mixed.frame_entries(files, bodies, manifests)
     for src in files.values():

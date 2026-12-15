@@ -1,11 +1,14 @@
 """Preserve standard library call names, positions and shared reads."""
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 from . import interfaces, packages
 from .calls import after_type_args
 from .edits import Source, fresh
+from .templates import NAME
 
 
 _NAMES = {
@@ -102,7 +105,8 @@ def _arguments(ts, i, separators=()):
             if t.text == ",":
                 yield ts[start:j]
                 start = j + 1
-            elif j > start and (t.start in separators if parens else t.start > ts[j - 1].end):
+            elif j > start and (t.start in separators if parens else
+                                t.start > ts[j - 1].end and t.text != ":" and ts[j - 1].text not in (":", "edit", "move")):
                 yield ts[start:j]
                 start = j
         depth += (t.text in ("(", "[")) - (t.text in (")", "]"))
@@ -384,21 +388,32 @@ def _replace_set(src, name, site, t, i):
     src.replace(site.start, t.end, src.stored_replacements[name])
 
 
-def _shared(src, module, name, inputs, i):
-    # A former edit of an owner may now borrow that owner. An edit of
-    # an existing reference already supplied the required loan.
-    if module == "ordered_bound.vive":
-        return ""  # The generated worker reads both data and key.
-    selected = _NAMES.get(module, {}).get(name, name)
-    if selected in src.shared_roles:
-        after = src.shared_roles[selected]["parameters"]
-    else:
-        signatures = src.standard(Path("core/std") / module)["signatures"]
-        after = next((s["parameters"] for s in signatures
-                      if s["name"] == selected and s["kind"] in ("logical", "foreign")), ())
-    if i < len(after) and after[i]["mode"] in ("read", "val"):
-        loan = after[i]["type"].startswith("&") and not inputs[i]["type"].startswith(("ref<", "&"))
-        return "&" if loan else ""
+@dataclass
+class _Worker:
+    caller: Source
+    name: str
+    module: str | None
+    inputs: list
+
+    @cached_property
+    def parameters(self):
+        if not self.module:
+            return self.inputs
+        selected = _NAMES.get(self.module, {}).get(self.name, self.name)
+        if selected in self.caller.shared_roles:
+            return self.caller.shared_roles[selected]["parameters"]
+        signatures = self.caller.standard(Path("core/std") / self.module)["signatures"]
+        return next((s["parameters"] for s in signatures
+                     if s["name"] == selected and s["kind"] in ("logical", "foreign")), ())
+
+    def marker(self, i):
+        # An edit of an owner may now borrow it. An existing reference
+        # already supplied the loan and only loses its mode marker.
+        if self.module == "ordered_bound.vive":
+            return ""  # The generated worker reads both data and key.
+        if i < len(self.parameters) and self.parameters[i]["mode"] in ("read", "val"):
+            loan = self.parameters[i]["type"].startswith("&") and not self.inputs[i]["type"].startswith(("ref<", "&"))
+            return "&" if loan else ""
 
 
 def _discard_count(src, site, i, args, physical):
@@ -419,6 +434,45 @@ def _discard_count(src, site, i, args, physical):
         close = next(t for t in tail if t.start >= args[-1][-1].end and t.text == ")")
         mark = next(tail, close)
         src.replace(close.end, mark.end if mark.text == "?" else close.end, "?" + newline + "return")
+
+
+def _input_edits(src, worker, args, physical, labels=None, length=False):
+    inputs = worker.inputs
+    positions = {p["name"]: i for i, p in enumerate(inputs)}
+    previous = None
+    for position, arg in enumerate(args):
+        j = position
+        if len(arg) > 1 and arg[1].text == ":":
+            label = arg[0].text
+            j = positions.get(label, len(inputs))
+            if labels and label in labels:
+                yield arg[0].start, arg[0].end, labels[label]
+            arg = arg[2:]
+        if arg and arg[0].text == ".." and labels and not length:
+            src.review(arg[0].start, "name the collection and result places explicitly")
+        if j >= len(inputs) or not arg:
+            continue
+        if worker.module == "slice_clone_by.vive" and worker.name == "clone_resident_from" and j == 0 and not physical:
+            if len(arg) == 1 and arg[0].text.isidentifier():
+                yield arg[0].start, arg[0].start, "edit "
+            elif arg[0].text not in ("edit", ".."):
+                src.review(arg[0].start, "bind the clone policy to a local and pass it with edit")
+            continue
+        inherited = src.separators.get(arg[0].start) == "edit"
+        if not inherited and not (len(arg) > 1 and arg[0].text == "edit"):
+            continue
+        marker = worker.marker(j)
+        if inherited:
+            # Keep each run with the same role together. A new loan
+            # needs its own & even if the previous input was a loan.
+            if marker != previous or marker == "&":
+                end = args[position - 1][-1].end
+                yield end, end, ","
+                if marker != "":
+                    yield arg[0].start, arg[0].start, marker or "edit "
+        elif marker is not None:
+            yield arg[0].start, arg[1].start, marker
+        previous = marker
 
 
 def _call(src, i, name, module, qualified, physical, inputs):
@@ -450,7 +504,6 @@ def _call(src, i, name, module, qualified, physical, inputs):
     if length:
         labels = {"len": "count" if name == "list_len_ref" else "size"}
     if inputs or labels or module == "map.vive" and name == "init":
-        positions = {p["name"]: i for i, p in enumerate(inputs)}
         args = list(_arguments(ts, i, src.separators))
         if selected == "byte_copy" and name != selected:
             _discard_count(src, start, i, args, physical)
@@ -471,41 +524,62 @@ def _call(src, i, name, module, qualified, physical, inputs):
             gap, = args[-1]
             sep = ", " if ts[i].text == "(" else " "
             src.replace(gap.start, gap.end, (".." + sep if len(args) == 1 else "") + "len")
-        previous = None
-        for position, arg in enumerate(args):
-            j = position
-            if len(arg) > 1 and arg[1].text == ":":
-                label = arg[0].text
-                j = positions.get(label, len(inputs))
-                if label in labels:
-                    src.replace(arg[0].start, arg[0].end, labels[label])
-                arg = arg[2:]
-            if arg and arg[0].text == ".." and labels and not length:
-                src.review(arg[0].start, "name the collection and result places explicitly")
-            if j >= len(inputs) or not arg:
-                continue
-            if module == "slice_clone_by.vive" and name == "clone_resident_from" and j == 0 and not physical:
-                if len(arg) == 1 and arg[0].text.isidentifier():
-                    src.replace(arg[0].start, arg[0].start, "edit ")
-                elif arg[0].text not in ("edit", ".."):
-                    src.review(arg[0].start, "bind the clone policy to a local and pass it with edit")
-                continue
-            inherited = src.separators.get(arg[0].start) == "edit"
-            if not inherited and not (len(arg) > 1 and arg[0].text == "edit"):
-                continue
-            marker = _shared(src, module, name, inputs, j)
-            if inherited:
-                # Keep each run with the same role together. A new loan
-                # needs its own & even if the previous input was a loan.
-                if marker != previous or marker == "&":
-                    end = args[position - 1][-1].end
-                    src.replace(end, end, ",")
-                    if marker != "":
-                        src.replace(arg[0].start, arg[0].start, marker or "edit ")
-            elif marker is not None:
-                src.replace(arg[0].start, arg[1].start, marker)
-            previous = marker
+        worker = _Worker(src, name, module, inputs)
+        for edit in _input_edits(src, worker, args, physical, labels, length):
+            src.replace(*edit)
     return True
+
+
+def _forwardable(args, workers):
+    # A gap can supply different modes for the same places. It also
+    # selects defaults, so only forward a full list of required names.
+    if any(not arg or [t.text for t in arg[:-1]] not in ([], ["edit"]) for arg in args):
+        return False
+    names = [arg[-1].text for arg in args]
+    for worker, (file, line) in workers:
+        origins = worker.caller.origins.get(file)
+        env = origins[line - 1][4] if origins else {}
+        ps = worker.parameters
+        if [env.get(n, n) for n in names] != [p["name"] for p in ps] or any("default" in p for p in ps):
+            return False
+    return True
+
+
+def generated_inputs(files):
+    """Resolve workers at their callers and edit the operands where written."""
+    targets = defaultdict(set)
+    for caller in files.values():
+        for (_, expanded, _, site, _), (_, choices, _) in caller.worker_uses.items():
+            if choices and site[0] in files:
+                targets[site].update((caller, name, expanded) for name, _ in choices)
+    for (path, row, col), choices in targets.items():
+        src = files[path]
+        pos = src.offset(row, col)
+        if pos in src.handled_inputs:
+            continue
+        # A fragment can take a worker as an operand. Different callers
+        # need not import the same SDK operations or even use the SDK.
+        workers = [(_Worker(caller, name, *caller.collection_workers.get(name, (None, []))), expanded)
+                   for caller, name, expanded in choices]
+        if not any(w.module for w, _ in workers) or not (head := NAME.match(src.text, pos)):
+            continue
+        ts = src.tokens
+        start = bisect_left(ts, pos, key=lambda t: t.start)
+        physical = pos in src.physical_inputs or (start > 0 and ts[start - 1].text in ("invoke", "call", "try"))
+        i = after_type_args(ts, bisect_left(ts, head.end(), key=lambda t: t.start))
+        if i == len(ts) or (not physical and ts[i].text != "("):
+            continue
+        args = list(_arguments(ts, i, src.separators))
+        plans = {tuple(_input_edits(src, w, args, physical)) if w.module else () for w, _ in workers}
+        if len(plans) == 1:
+            for edit in plans.pop():
+                src.replace(*edit)
+            continue
+        if not physical and _forwardable(args, workers):
+            src.replace(args[0][0].start, args[-1][-1].end, "..")
+        else:
+            names = ", ".join(sorted({name for _, name, _ in choices}))
+            src.review(pos, f"write separate calls for {names} because their argument modes differ")
 
 
 def rewrite(src, bindings):
@@ -520,6 +594,11 @@ def rewrite(src, bindings):
     origins.update(methods)
     origins.update((n, methods[member]) for n, member in providers.items())
     sorters = _ordered(src, sdk, origins)
+    inferred = src.physical_inputs = {pos for pos, form in src.trace("calls") if form == "invoke"}
+    receivers = {pos for pos, _ in src.trace("methods")}
+    inputs = {s["name"]: s["parameters"] for s in src.signatures if s["kind"] in ("logical", "foreign")}
+    handled = src.handled_inputs = set(receivers)
+    src.collection_workers = {name: (origins.get(name), ps) for name, ps in inputs.items()}
     if not origins:
         return
     # A mixed package reports linked symbols instead of file imports.
@@ -549,9 +628,6 @@ def rewrite(src, bindings):
     selected = {n: target for kind, n, target in src.bindings["selected"] if kind == "calls"}
     selected.update((n, target) for n, (kind, target) in bindings.items() if kind == "calls")
     ts = src.tokens
-    inferred = {pos for pos, form in src.trace("calls") if form == "invoke"}
-    receivers = {pos for pos, _ in src.trace("methods")}
-    inputs = {s["name"]: s["parameters"] for s in src.signatures if s["kind"] in ("logical", "foreign")}
     plain = defaultdict(list)
     for i, t in enumerate(ts):
         qualified = i >= 2 and ts[i - 1].text == "."
@@ -584,6 +660,7 @@ def rewrite(src, bindings):
         spelling = qualifier + "." + name if qualified else t.text
         member = name if qualified else providers.get(name, name)
         if _call(src, i, member, module, qualified, physical, inputs.get(spelling, inputs.get(name, ()))):
+            handled.add(site)
             pending.discard((t.line, name))
             if not qualified and name == t.text and module in _NAMES:
                 plain[name].append(t)

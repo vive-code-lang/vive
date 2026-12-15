@@ -587,6 +587,14 @@ header, the draft's read-only mode becomes `view`. A literal name such as
 
 If a standalone draft caller needed a provider on the command line, select that same file with `./vive migrate client.vive --core-library provider.vive`. Repeat `--core-library` for additional providers. A file reached again through a sibling import keeps the provider selection of the original caller. An imported draft value module inherits the provider selection of its entry file. When another file defines the selected operation or owner, the patch imports that file into the module that uses it. The patch preserves the concrete resource type and includes edits to local provider files. Package manifests already select their providers.
 
+A static row can select an SDK operation and pass it to a fragment in
+another file. For [both vector steps](../tests/migration/iterator_steps.vive491),
+migration changes [the fragment](../tests/migration/iterator_read.vive491)
+to `worker<word>(root, edit cursor)?`. The vector is shared and the
+cursor advances. When [a row selects different argument modes](../tests/migration/trim_workers.vive491),
+the patch can use `trim(..)?` if each call passes the required places by
+their parameter names. Otherwise the tool asks you to write separate calls.
+
 Bound collection operations keep their original provider and type arguments.
 If two resources both store word vectors, each gets its own nominal type.
 A resource named `Bytes` keeps its provider’s identity in a `Result` payload
