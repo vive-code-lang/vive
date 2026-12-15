@@ -630,6 +630,12 @@ caller supplies 3 for all three uses. `Extra` sets the length for
 `tail(extra)`. Migration copies `places extra:word[(Book::*.len + 1)]`
 after the instance, so `tail` still accepts three words.
 
+The static rows in that example reuse `Book.len` as a local field,
+a catalog length and an indexed column. Migration follows each
+worker’s checked selection. In `field_size`, the local field supplies
+1 and the size of the catalog supplies 2 in `byte_count<u8[1+width]>()`,
+so the function returns 4. `first_code` keeps its `Book::First` operand.
+
 The draft joined the tokens of an ungrouped operand such as
 `Book . len`. Migration preserves that name at a call or in a default.
 The default for `Cell` names an indexed column. In `last`,

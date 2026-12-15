@@ -110,8 +110,7 @@ def staged_frame(src, i):
 
 def _bindings_at(src, line):
     yield from (env for _, _, env in src.frame_rows.get(line, ()))
-    yield from (env for file, rows in src.origins.items() for owner, row, _, _, env in rows
-                if (owner or file) == str(src.path) and row == line)
+    yield from src.expanded_bindings[line].values()
 
 
 def _frame_operands(src):
@@ -197,9 +196,7 @@ def _whole_names(src, tokens):
     for a, b in pairwise(tokens):
         if not all(t.text[0].isalnum() or t.text[0] in "_`" for t in (a, b)):
             continue
-        inputs = any((owner or file) == str(src.path) and row == a.line and
-                     (a.text in bindings or b.text in bindings)
-                     for file, rows in src.origins.items() for owner, row, _, _, bindings in rows)
+        inputs = any(a.text in env or b.text in env for env in src.expanded_bindings[a.line].values())
         if inputs or src.text[a.end:b.start].strip():
             src.review(b.start, "spell the joined type name explicitly and preserve any template inputs")
         else:

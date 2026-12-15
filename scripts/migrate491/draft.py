@@ -329,7 +329,7 @@ class Draft(Source):
         self.supplied_methods = {}
         self.value_calls = []
         self.bound_names = {}
-        self.index_terms = defaultdict(list)
+        self.member_terms = defaultdict(list)
         self.type_rows = defaultdict(list)
         self.selected_types = {}
         self.case_receivers = defaultdict(set)
@@ -399,6 +399,17 @@ class Draft(Source):
 
     def locate(self, name):
         return str(self.path_for(name))
+
+    @cached_property
+    def expanded_bindings(self):
+        """Index the draft's expanded rows by their authored line and worker site."""
+        result = defaultdict(dict)
+        path = str(self.path)
+        for file, rows in self.origins.items():
+            for i, (owner, line, _, _, bindings) in enumerate(rows, 1):
+                if (owner or file) == path:
+                    result[line][file, i] = bindings
+        return result
 
     def authored(self, filename, line, column, *, argument=False, single=False, dedented=True):
         """Follow the compiler's reverse substitution history for an expanded row."""
@@ -517,7 +528,8 @@ class Draft(Source):
             # A flat table uses the catalog's scope. Its .rows selector
             # keeps its spelling even when a template supplies the name.
             table = name == "table_read"
-            if table:
+            length = name == "catalog_length"
+            if table or length:
                 name = "catalog_read"
             if isinstance(site, str):
                 src = sources.get(Path(site))
@@ -579,13 +591,16 @@ class Draft(Source):
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
+                    if length:
+                        pos, (at, label) = payload
+                        src.member_terms[pos].append((at, type_rows or (), label + "::*.len"))
                     if name == "column_label" or (name == "catalog_read" and not table
                                                   and columns.dotted_read(src.text, payload[0])):
                         pos, (at, label) = payload
                         rows = type_rows or ()
                         role = "catalog"
                         if name == "column_label":
-                            src.index_terms[pos].append((at, rows, label))
+                            src.member_terms[pos].append((at, rows, label))
                             _, sep, label = label.rpartition("::")
                             if not sep:
                                 continue

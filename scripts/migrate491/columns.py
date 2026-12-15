@@ -891,9 +891,14 @@ class _Index(NamedTuple):
 
 
 def _bound_selector(src, match, calls):
-    src.member_labels.add(match.start())
-    src.input_patterns.update((match.start(), match.start(3)))
-    src.bound_names[match.span()] = [("selected_operand", calls)]
+    src.input_patterns.add(match.start(3))
+    _bound_operand(src, match, calls)
+
+
+def _bound_operand(src, term, calls):
+    src.member_labels.add(term.start())
+    src.input_patterns.add(term.start())
+    src.bound_names[term.span()] = [("selected_operand", calls)]
 
 
 def _choose_selector(src, match, i, uses, pattern=None):
@@ -942,14 +947,14 @@ def _number(src, worker, owner):
 
 
 def _dimension_reads(src, observed):
-    """Draft headers can fold an entire count before reporting its type tokens."""
+    """Headers can mark the whole count. Type arguments can mark individual operands."""
     from .builtins import layout_operand, type_args
 
     slots = {pos for pos, (_, part) in src.trace("type_part") if part in ("[", ",")}
     typed = {row[0].line for decl in src.declarations(TYPED) for row in type_rows(*decl) if row}
     for line, row in src.rows.items():
         commas = set()
-        count = False
+        count = None
         for i, token in enumerate(row):
             if token.text == "<" and i and row[i-1].text == "array" and (args := type_args(row, i)):
                 commas.add(args[0])
@@ -959,9 +964,11 @@ def _dimension_reads(src, observed):
                 count = (line in typed or token.start in slots or
                          (start := layout_operand(row)) is not None and start < i)
             elif token.text in ("]", ">", ">>"):
-                count = False
-            if count and token.text in ("[", ",", "(", "+", "-", "*", "/", "%") and i+1 < len(row):
-                yield row[i+1].start
+                count = None
+            if count is not None and token.text in ("[", ",", "(", "+", "-", "*", "/", "%") and i+1 < len(row):
+                pos = row[i+1].start
+                if count or pos in observed:
+                    yield pos
 
 
 def _indexes(src, reads):
@@ -1207,9 +1214,58 @@ def dotted_read(text, pos):
     return term and (term[3] == "len" or OPEN_INDEX.match(text, term.end()))
 
 
+def _dotted(value):
+    root, bracket, rest = value.partition("[")
+    return re.sub(r"\s*\.\s*", ".", root.strip()) + bracket + rest
+
+
+def _input_member(src, pos, field, indexed, shadow):
+    """Use one replacement per written value when all selected rows agree."""
+    from .numbers import observed_instance
+    from .templates import NAME, expand_name
+
+    term = NAME.match(src.text, pos)
+
+    def value(site, rows):
+        env, _ = observed_instance(src, *site, pos, rows)
+        return _dotted(expand_name(term[0], env)[1])
+
+    # The index can be part of the supplied value or written after the input.
+    uses = []
+    for site, rows, selected in src.member_terms[pos]:
+        old = value(site, rows)
+        _, bracket, rest = old.partition("[")
+        uses.append((site, rows, old, selected + bracket + rest))
+    if not indexed or not OPEN_INDEX.match(src.text, term.end()):
+        for site, name in shadow:
+            for rows in src.type_rows.get((pos, site, name), [()]):
+                old = value(site, rows)
+                if not indexed or "[" not in old:
+                    uses.append((site, rows, old, old))
+
+    form, column = field
+    names = {old: new for _, _, old, new in uses}
+    uniform = all(names[old] == new for _, _, old, new in uses)
+    indirect = any(_dotted(v) not in names and not _field(src, form["selector"], ref[1].strip("{}"))
+                   for v in _values(src, form, column) if (ref := _REFERENCE.match(v)))
+    if uniform and not indirect:
+        return names
+
+    # One worker can see a local field where another sees a catalog.
+    # Retain literals and explicit codes supplied to the other workers.
+    selected = [(src, site, rows, new) for site, rows, _, new in uses]
+    active = {site for site, _, _, _ in uses}
+    for site, env in src.expanded_bindings[src.position(pos)[0]].items():
+        if site not in active:
+            key, literal = expand_name(term[0], env)
+            if key in env:
+                selected.append((src, site, (), literal))
+    _bound_operand(src, term, selected)
+
+
 def _selectors(src, reads, indexes, places, extra):
     tokens = src.tokens
-    cells = {}
+    cells, counts = {}, {}
     for pos in sorted(extra | reads.keys() | indexes.keys()):
         if pos in src.row_codes and not dotted_read(src.text, pos):
             continue
@@ -1230,20 +1286,19 @@ def _selectors(src, reads, indexes, places, extra):
                 pattern = re.compile(r"([\w{}`]+)(_)(" + re.escape(field) + r"|\{\w+\}[\w{}]*)(?=\s*\[)")
                 if field and (match := pattern.match(src.text, pos)):
                     break
+        if not match and pos in src.member_terms and (field := _field(src, i, tokens[i].text)):
+            if names := _input_member(src, pos, field, indexed, shadow):
+                (cells if indexed else counts)[i] = names
+            continue
         if not match:
             if indexed:
                 _ungroup(src, pos, tokens[i].end)
                 names = cells.setdefault(i, {})
                 for r in sorted(indexed):
                     names[r.worker] = r.spelling(r.flat)
-                    if r.worker.startswith(r.root + "_"):
-                        names[r.root + "." + r.worker[len(r.root) + 1:]] = r.spelling(r.owner)
                     if src.text.startswith(r.owner + "_{", pos):
                         dot = pos + len(r.owner)
                         src.replace(dot, dot + 1, "::")
-            elif labels:
-                for _, name in labels:
-                    cells.setdefault(i, {})[name + ".len"] = name + "::*.len"
             continue
         root, dot, suffix = match.groups()
         if not indexed and suffix not in ("len", "stride") and not (labels and "{" in suffix):
@@ -1261,7 +1316,7 @@ def _selectors(src, reads, indexes, places, extra):
                 _choose_selector(src, match, j, [(r.site, r.worker, r.spelling(r.owner)) for r in indexed],
                                  root + "_" + suffix)
                 continue
-            selected = "{" in suffix or match.start(3) in src.index_terms
+            selected = "{" in suffix or match.start(3) in src.member_terms
             if not shadow and len(tails) == 1 and all(
                     r.worker != r.owner and (selected or r.worker == r.owner + "_" + suffix)
                     for r in indexed):
@@ -1300,13 +1355,26 @@ def _selectors(src, reads, indexes, places, extra):
             _ungroup(src, start, match.end())
             # A row can select either a record field or a catalog column.
             # Preserve the resolved separator and field together.
-            if shadow and (terms := src.index_terms.get(match.start(3))):
+            if shadow and (terms := src.member_terms.get(match.start(3))):
                 _bound_selector(src, match, [(src, at, rows, term) for at, rows, term in terms])
                 continue
         _choose_selector(src, match, i, uses)
 
     def project(form, values, names):
-        return [names.get(re.sub(r"\s*\.\s*", ".", root.strip()), root) + index + rest
-                for root, index, rest in (value.partition("[") for value in values)]
+        def spelling(value):
+            if form["contextual"] and (ref := _REFERENCE.match(value)):
+                def property_(file, outer, terms, _):
+                    paths = [name + value[ref.end(1):] for name in terms]
+                    targets = project(outer, paths, names)
+                    return targets if targets != paths else None
+
+                if projected := _outer_column(src, form["selector"], ref[1], ref[3], property_):
+                    return projected
+            if target := names.get(_dotted(value)):
+                return target
+            root, index, rest = value.partition("[")
+            return names.get(_dotted(root), root) + index + rest
+        return [spelling(value) for value in values]
 
     _bind(src, cells, "indexed", set(), project)
+    _bind(src, counts, "width", set(), project)

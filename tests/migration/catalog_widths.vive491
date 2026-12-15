@@ -18,6 +18,14 @@ family Cell(field=Book . len)
   fn last():word => word(field[field - 1])
   fn select_len(Book:Local):word => field
 instantiate Cell()
+static for Name PlaceName item in [read_local Book Book.len, read_codes Other Book.len, first_code Book Book::First]
+  fn {Name}(PlaceName:Local):word => word(item)
+fn byte_count<T>():word => sizeof<T>()
+static for Name Key PlaceName in [field_size Book Book, catalog_size Book Other]
+  static for width in [Key.len]
+    fn {Name}(PlaceName:Local):word => width +% byte_count<u8[1+width]>()?
+static for column in [Book.len]
+  fn last_width():word => word(column[column - 1]) +% sizeof<u8[column]>()
 record Items len:u8[2] derive copy forget
 family Item(name, place, field=Book.len)
   fn {name}({place}:Items):word => word(field[1]) +% sizeof<u8[field]>()
@@ -53,6 +61,8 @@ fn main():word
   guard local_width()? == 27, declared_width()? == 22
   Book := Local(1, [4,5])
   guard last()? == 5, select_len(Book)? == 1
+  guard read_local(Book)? == 1, read_codes(Book)? == 2, first_code(Book)? == 0
+  guard field_size(Book)? == 4, catalog_size(Book)? == 5, last_width()? == 7
   items := Items([3,9])
   guard local_cell(items)? == 11, column_cell(items)? == 7
   xs:word[Book.len] := [7,19]
