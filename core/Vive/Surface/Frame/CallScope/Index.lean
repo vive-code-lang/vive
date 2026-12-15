@@ -209,7 +209,9 @@ def workerToken (s : Callables) (t : Token) : Token := Id.run do
   let some roles := s.workerFormals[name]? | return t
   let some owner := s.fragment? t.toSite | return t
   let some slot := roles.lookup owner.definition | return t
-  if slot == t.unquoted.text then return t
+  -- A caller-supplied role can match the written name of a captured place.
+  -- Only a private worker slot shadows that place in the fragment body.
+  if slot == name || slot == t.unquoted.text then return t
   return {source with role := .privateWord slot}
 
 def workerTokens (s : Callables) (tokens : Array Token) :=
