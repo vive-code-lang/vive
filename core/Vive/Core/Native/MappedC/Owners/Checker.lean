@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Core.Native.MappedC.Owners.Rules
 import Vive.Core.Native.MappedC.Bodies.Entry
 
@@ -7,19 +8,16 @@ owner worker. Every nested read is supplied by the allocation
 mode or by a preceding store. -/
 namespace Vive.Core.Native.MappedC.Owners
 
-open Bodies (Context Inventory Key Form inputs results)
+open Bodies (Context Inventory Key Form inputs)
+open Analysis.Premises (matches?)
 open Vive.C.Mapped.Body (Block)
 
 private def read? (t : Table) (pc dst src : Nat) (i : UInt64) (y : Nat) (b : Block) :
     Option (PLift (Read t pc dst src i y b)) :=
-  let fall := match b with | .owner (.load _ _ _ _ no) => no | _ => none
-  if eq : b = .owner (.load dst src (.lit i) (C.label y) fall) then some ⟨eq.symm ▸ .direct⟩
-  else match last t pc with
-  | none => none
-  | some saved =>
-    if ok : last t pc = some ⟨src,i,saved.value⟩ ∧ b = .assign dst (.value saved.value) (C.label y) then
-      some ⟨ok.2.symm ▸ .cached ok.1⟩
-    else none
+  match b with
+  | .owner (.load _ _ _ _ no) => matches? _ (Read.direct (no := no))
+  | .assign _ (.value x) _ => matches? _ (Read.cached (x := x))
+  | _ => none
 
 private def rejection : Block → Option String
   | .owner (.store _ _ _ _ f) => f
@@ -27,46 +25,27 @@ private def rejection : Block → Option String
 
 private def special (schema : Schema) (w : Context) (t : Table) (pc : Nat) (b : Block) :
     (i : Instr) → Option (PLift (Rule schema w t pc i b))
-  | .ret ok =>
-    if eq : b = .ret ok ∧ results w.proc ok ⊆ w.row pc ∧ clear t pc then
-      some ⟨eq.1.symm ▸ .done eq.2.1 eq.2.2⟩
-    else none
-  | .step (.alloc d (.lit size)) y n => do
-    let mode := allocationMode b
-    if eq : b = .owner (.allocate mode d (.lit size) (C.label y) (C.label n)) ∧ allocates w t pc d mode size y n then
-      return ⟨eq.1.symm ▸ .allocate eq.2⟩
-    else none
-  | .step (.fromWords d xs) y n => do
-    if h : b = .owner (.fromWords d xs (C.label y) (C.label n)) ∧ initializes w t pc d xs y n then
-      return ⟨h.1.symm ▸ .fromWords h.2⟩
-    else none
-  | .step (.store d (.lit i) x) y _ => do
+  | .ret _ => matches? b Rule.done
+  | .step (.alloc _ (.lit _)) .. => matches? b (Rule.allocate (allocMode := allocationMode b))
+  | .step (.fromWords ..) .. => matches? b Rule.fromWords
+  | .step (.store d (.lit _) _) .. => do
     let p ← (plans t pc).live.lookup d
-    let no := rejection b
-    if eq : b = .owner (.store d (.lit i) x (C.label y) no) ∧ stores w t pc p d i x y then
-      return ⟨eq.1.symm ▸ .store eq.2⟩
-    else none
+    matches? b (Rule.store (p := p) (no := rejection b))
   | .step (.load dst d (.lit i)) y _ => do
     let p ← (plans t pc).live.lookup d
     if ok : loads w t pc p dst d i y then
       let read ← read? t pc dst d i y b
       return ⟨.load ok read.down⟩
     else none
-  | .step (.load dst d i) y n => do
+  | .step (.load _ d _) .. => do
     let p ← (plans t pc).live.lookup d
-    if ok : checks w t pc p dst d i y n ∧ b = .owner (.load dst d i (C.label y) (some (C.label n))) then
-      return ⟨ok.2.symm ▸ .checked ok.1⟩
-    else none
-  | .step (.move src dst) y _ => do
+    matches? b (Rule.checked (p := p))
+  | .step (.move src _) .. => do
     let p ← (plans t pc).live.lookup src
-    if ok : transfers w t pc p src dst y ∧ b = .assign dst (.value (.reg src)) (C.label y) then
-      return ⟨ok.2.symm ▸ .move ok.1⟩
-    else none
-  | .step (.drop d) y _ => do
+    matches? b (Rule.move (p := p))
+  | .step (.drop d) .. => do
     let p ← (plans t pc).live.lookup d
-    if eq : b = .owner (.drop d (C.label y)) ∧ releases w t pc p d y then
-      return ⟨eq.1.symm ▸ .drop eq.2⟩
-    else none
+    matches? b (Rule.drop (p := p))
   | _ => none
 
 def PairAt (schema : Schema) (w : Context) (t : Table) (pc : Nat) :=

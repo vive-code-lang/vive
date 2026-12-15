@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Core.Native.MappedC.Bodies.Context
 
 /-! A vector holds a live allocation whose capacity persists across
@@ -6,6 +7,7 @@ calls. The facts at a successor are justified by the values
 read and the writes performed at the parsed label. -/
 namespace Vive.Core.Native.MappedC.Vectors
 
+open Analysis.Premises (matches?)
 open Bodies (Context Row hasWord emit erase)
 abbrev Action := Vive.C.Mapped.Vectors.Operation
 
@@ -68,52 +70,22 @@ inductive Rule (w : Context) (pc : Nat) : Instr → Action → Prop where
   | drop (ok : closes w pc i y) :
       Rule w pc (.step (.drop i) y n) (.drop i symbol (C.label y))
 
-private def section? (w : Context) (pc d y n : Nat) (span : Vive.C.Mapped.Vectors.Range) (op : Action) :
-    Option (PLift (Rule w pc (.step (within d span) y n) op)) :=
-  if h : op = .within d span (C.label y) (C.label n) ∧ (d,.vector) ∈ w.row pc ∧
-      available (w.row pc) span ∧ gives w pc d y .vector ∧ w.next n (w.row pc) then
-    some ⟨h.1.symm ▸ .within h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩ else none
-
 def inspect (w : Context) (pc : Nat) (i : Instr) (op : Action) : Option (PLift (Rule w pc i op)) :=
   match i with
-  | .step (.init d x) y n =>
-    if h : op = .init d x (C.label y) (C.label n) ∧ hasWord (w.row pc) x ∧
-        gives w pc d y .vector ∧ w.next n (w.row pc) then
-      some ⟨h.1.symm ▸ .init h.2.1 h.2.2.1 h.2.2.2⟩ else none
-  | .step (.swap d x j) y n =>
-    if h : op = .exchange d x (.cell j) (C.label y) (C.label n) ∧ (d,.vector) ∈ w.row pc ∧
-        hasWord (w.row pc) x ∧ hasWord (w.row pc) j ∧ gives w pc d y .vector ∧ w.next n (w.row pc) then
-      some ⟨h.1.symm ▸ .swap h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2.1 h.2.2.2.2.2⟩ else none
-  | .step (.exchange d x j) y n =>
-    if h : op = .exchange d x (.slot j) (C.label y) (C.label n) ∧ hasWord (w.row pc) x ∧
-        (j,.word) ∈ w.row pc ∧ takes w pc d j y ∧ w.next n (w.row pc) then
-      some ⟨h.1.symm ▸ .exchange h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩ else none
-  | .step (.copyWithin d f s t) y n => section? w pc d y n ⟨f,s,some t⟩ op
-  | .step (.extendWithin d f s) y n => section? w pc d y n ⟨f,s,none⟩ op
-  | .step (.shrinkTo d x) y n =>
-    if h : op = .shrink d x (C.label y) (C.label n) ∧ (d,.vector) ∈ w.row pc ∧
-        hasWord (w.row pc) x ∧ gives w pc d y .vector ∧ w.next n (w.row pc) then
-      some ⟨h.1.symm ▸ .shrink h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩ else none
-  | .step (.reserve d x) y n =>
-    if h : op = .reserve d x (C.label y) (C.label n) ∧ (d,.vector) ∈ w.row pc ∧
-        hasWord (w.row pc) x ∧ gives w pc d y .vector ∧ w.next n (w.row pc) then
-      some ⟨h.1.symm ▸ .reserve h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2⟩ else none
-  | .step (.capacity d src) y _ =>
-    if h : op = .capacity d src (C.label y) ∧ (src,.vector) ∈ w.row pc ∧ gives w pc d y .word then
-      some ⟨h.1.symm ▸ .capacity h.2.1 h.2.2⟩ else none
-  | .step (.put src elem) y n =>
-    if h : op = .put src elem (C.label y) (some (C.label n)) ∧ pushes w pc src elem y ∧ w.next n (w.row pc) then
-      some ⟨h.1.symm ▸ .push h.2.1 h.2.2⟩ else none
-  | .step (.take src elem) y n =>
-    if h : op = .take src elem (C.label y) (some (C.label n)) ∧ takes w pc src elem y ∧ w.next n (w.row pc) then
-      some ⟨h.1.symm ▸ .pop h.2.1 h.2.2⟩ else none
-  | .step (.releaseEmpty src) y n =>
-    if h : op = .releaseEmpty src (C.label y) (some (C.label n)) ∧ closes w pc src y ∧ w.next n (w.row pc) then
-      some ⟨h.1.symm ▸ .release h.2.1 h.2.2⟩ else none
-  | .step (.drop d) y _ =>
+  | .step (.init ..) .. => matches? op Rule.init
+  | .step (.swap ..) .. => matches? op Rule.swap
+  | .step (.exchange ..) .. => matches? op Rule.exchange
+  | .step (.copyWithin _ f s t) .. => matches? op (Rule.within (interval := ⟨f,s,some t⟩))
+  | .step (.extendWithin _ f s) .. => matches? op (Rule.within (interval := ⟨f,s,none⟩))
+  | .step (.shrinkTo ..) .. => matches? op Rule.shrink
+  | .step (.reserve ..) .. => matches? op Rule.reserve
+  | .step (.capacity ..) .. => matches? op Rule.capacity
+  | .step (.put ..) .. => matches? op Rule.push
+  | .step (.take ..) .. => matches? op Rule.pop
+  | .step (.releaseEmpty ..) .. => matches? op Rule.release
+  | .step (.drop ..) .. =>
     let symbol := match op with | .drop _ target _ => target | _ => ""
-    if h : op = .drop d symbol (C.label y) ∧ closes w pc d y then
-      some ⟨h.1.symm ▸ .drop h.2⟩ else none
+    matches? op (Rule.drop (symbol := symbol))
   | _ => none
 
 end Vive.Core.Native.MappedC.Vectors

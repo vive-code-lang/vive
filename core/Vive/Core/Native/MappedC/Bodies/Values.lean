@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Core.Native.MappedC.Bodies.Context
 
 /-! Compare logical field ordinals, values and tests with their mapped
@@ -6,6 +7,7 @@ C selectors and expressions. Each rule states its input requirements. -/
 namespace Vive.Core.Native.MappedC.Bodies
 open Vive.C.Mapped.Body (Vars Expr Test Element)
 open ScalarC.Workers (Formula)
+open Analysis (Premises)
 
 /-- A logical word operand loads the declared uint64_t object that
 resolves to its slot in the parsed C function. -/
@@ -76,12 +78,16 @@ structure Assignment (w : Context) (pc : Nat) (s : Schema) (r : Row) (op : Op) w
   computes : Computes w pc s r op dst sort rhs
 
 def typed (r : Row) (i : Nat) : Option {t // (i,t) ∈ r} := do
-  let t ← r.lookup i
-  if h : (i,t) ∈ r then some ⟨t,h⟩ else none
+  let ⟨t,hit⟩ ← (r.lookup i).attach
+  return ⟨t,by obtain ⟨_,_,eq,_⟩ := List.lookup_eq_some_iff.mp hit; simp [eq]⟩
+
+@[macro_inline] private def computed? (rule : p) [Premises p (Computes w pc s r op dst t rhs)] :
+    Option (Assignment w pc s r op) := do
+  let ok ← Premises.check? (conclusion := Computes w pc s r op dst t rhs) rule
+  return ⟨dst,t,rhs,ok.down⟩
 
 private def mask? (w : Context) (pc : Nat) (s : Schema) (r : Row) : (op : Op) → Option (Assignment w pc s r op)
-  | .bin .band dst (.reg i) (.lit k) =>
-    if ok : (i,.lowWord) ∈ r ∧ k.toNat < 2^32 then some ⟨dst,.word,.mask32 i k,.mask32 ok.1 ok.2⟩ else none
+  | .bin .band _ (.reg _) (.lit _) => computed? Computes.mask32
   | _ => none
 
 def assignment? (w : Context) (pc : Nat) (actual : Vive.C.Mapped.Body.Block) (s : Schema) (r : Row) : (op : Op) → Option (Assignment w pc s r op)
@@ -91,20 +97,19 @@ def assignment? (w : Context) (pc : Nat) (actual : Vive.C.Mapped.Body.Block) (s 
       | some _ => some ⟨d,_,_,.integer h term⟩
       | none => none
     else none
-  | .set d x => if h : hasWord r x then some ⟨d,_,_,.set h⟩ else none
-  | .scalar d (.copy i) => do
-    let ⟨t,h⟩ ← typed r i
-    return ⟨d,t,_,.copy h⟩
-  | .scalar d (.tag i false) => do
+  | .set .. => computed? Computes.set
+  | .scalar _ (.copy i) => do
+    let ⟨_,h⟩ ← typed r i
+    computed? (Computes.copy h)
+  | .scalar _ (.tag i false) => do
     let .product ty ← w.sort i | none
-    if h : (i,.product ty) ∈ r ∧ s.members? ty = none then some ⟨d,_,_,.tag h.1 h.2⟩ else none
-  | .scalar d (.wordOfBool i) => if h : (i,.flag) ∈ r then some ⟨d,_,_,.flag h⟩ else none
-  | .scalar d (.boolSet _) => some ⟨d,_,_,.literal⟩
-  | .scalar d (.boolXor x y) =>
-    if h : (x,.flag) ∈ r ∧ (y,.flag) ∈ r then some ⟨d,_,_,.different h.1 h.2⟩ else none
-  | .len d i => do
-    let ⟨t,h⟩ ← typed r i
-    if l : hasLength t then some ⟨d,_,_,.length h l⟩ else none
+    computed? (Computes.tag (ty := ty))
+  | .scalar _ (.wordOfBool _) => computed? Computes.flag
+  | .scalar _ (.boolSet _) => computed? Computes.literal
+  | .scalar _ (.boolXor ..) => computed? Computes.different
+  | .len _ i => do
+    let ⟨_,h⟩ ← typed r i
+    computed? (Computes.length h)
   | .host (.field d i name fld j) =>
     match mapping : s.field name j with
     | some f =>
@@ -134,11 +139,9 @@ inductive Decides (r : Row) : Op → Test → Prop where
   | text (a : (x,.host .text) ∈ r) (b : (y,.host .text) ∈ r) : Decides r (.host (.textEq x y)) (.equal x y)
 
 def condition? (r : Row) : (op : Op) → Option {test // Decides r op test}
-  | .cmp _ a b => if h : hasWord r a ∧ hasWord r b then some ⟨_,.cmp h.1 h.2⟩ else none
-  | .boolEq a b =>
-    if h : (a,.flag) ∈ r ∧ (b,.flag) ∈ r then some ⟨_,.flagEq h.1 h.2⟩ else none
-  | .host (.textEq a b) =>
-    if h : (a,.host .text) ∈ r ∧ (b,.host .text) ∈ r then some ⟨_,.text h.1 h.2⟩ else none
+  | .cmp .. => Premises.witness? Decides.cmp
+  | .boolEq .. => Premises.witness? Decides.flagEq
+  | .host (.textEq ..) => Premises.witness? Decides.text
   | _ => none
 
 structure Access (s : Schema) (r : Row) (src : Nat) (idx : Arg) where
@@ -149,11 +152,10 @@ structure Access (s : Schema) (r : Row) (src : Nat) (idx : Arg) where
   index : hasWord r idx
 
 def access? (s : Schema) (r : Row) (src : Nat) (idx : Arg) : Option (Access s r src idx) := do
-  let .host (.slice e) ← r.lookup src | none
-  if h : (src,.host (.slice e)) ∈ r ∧ hasWord r idx then
-    match h' : s.element e with
-    | some elem => return ⟨e,elem,h.1,h',h.2⟩
-    | none => none
+  let ⟨.host (.slice e),read⟩ ← typed r src | none
+  if valid : hasWord r idx then
+    let ⟨elem,found⟩ ← (s.element e).attach
+    return ⟨e,elem,read,found,valid⟩
   else none
 
 end Vive.Core.Native.MappedC.Bodies

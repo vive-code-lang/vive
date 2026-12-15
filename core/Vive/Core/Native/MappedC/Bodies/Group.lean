@@ -14,6 +14,8 @@ including the entry, formal and local types, and both call successors.
 namespace Vive.Core.Native.MappedC.Bodies
 open Vive.C.Mapped
 open Body (Block)
+open Analysis (Premises)
+open Analysis.Premises (matches?)
 
 abbrev Key := String × String
 
@@ -85,13 +87,10 @@ inductive Rule (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r : R
 
 private def rule? (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r : Row) :
     (i : Instr) → (b : Block) → Option (PLift (Rule u keys w pc r i b))
-  | .ret ok,b =>
-    if h : results w.proc ok ⊆ r ∧ b = .ret ok then some ⟨h.2.symm ▸ .returned h.1⟩ else none
-  | .step (.call name [] args []) y n, .call a =>
-    match hit : u.lookup (name,a.symbol) with
-    | some dest =>
-      if h : (name,a.symbol) ∈ keys ∧ binds w dest r args a y n then some ⟨.invoke h.1 hit h.2⟩ else none
-    | none => none
+  | .ret _,b => matches? b Rule.returned
+  | .step (.call name [] _ []) .., .call a => do
+    let ⟨_,hit⟩ ← (u.lookup (name,a.symbol)).attach
+    Premises.check? (Rule.invoke (child := hit))
   | .step (.pack i [src]) y _,.assign dst (.wrap source (depth+1) ps) label => do
     let t ← w.sort src
     let .product name ← w.sort i | none

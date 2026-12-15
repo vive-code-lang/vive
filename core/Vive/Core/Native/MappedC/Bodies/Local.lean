@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Premises
 import Vive.Core.Native.MappedC.Bodies.Division
 import Vive.Core.Native.MappedC.Bodies.Products
 
@@ -7,6 +8,8 @@ assignment can be certified when the source value can be computed
 and the successor's invariant discards that result. -/
 namespace Vive.Core.Native.MappedC.Bodies
 open Vive.C.Mapped.Body (Block)
+open Analysis (Premises)
+open Analysis.Premises (matches?)
 
 private instance (fn : IntFn) : Decidable (fn = .cast) :=
   decidable_of_iff (fn matches .cast) (by cases fn <;> simp)
@@ -51,25 +54,10 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
       (bound : w.bounds.get.pcs.contains pc) (yes : w.next y (emit r d (.host a.kind.type))) :
       Local s w pc r (.step (.host (.get d src i)) y n) (.assign d (.item src a.physical i) (C.label y))
 
-private def assignment (w : Context) (a : Assignment w pc s r op) (y n : Nat) (b : Block) :
-    Option (PLift (Local s w pc r (.step op y n) b)) :=
-  if h : w.valid a.dst a.sort ∧ w.next y (emit r a.dst a.sort) ∧ b = .assign a.dst a.rhs (C.label y) then
-    some ⟨h.2.2.symm ▸ .assign a h.1 h.2.1⟩
-  else if h : w.next y (erase r a.dst) ∧ b = .jump (C.label y) then
-    some ⟨h.2.symm ▸ .discard a h.1⟩
-  else none
-
 private def product (s : Schema) (w : Context) (pc : Nat) (r : Row) (m : Vive.C.Mapped.Body.ProductMove)
     (y n : Nat) (b : Block) : Option (PLift (Local s w pc r (.step (Products.source m) y n) b)) := do
   let .product name ← w.sort m.object | none
-  if h : Products.Ready s w r name m ∧ w.next y (Products.after w name r m) ∧ b = .product m (C.label y) then
-    some ⟨h.2.2.symm ▸ .product h.1 h.2.1⟩
-  else none
-
-private def divide (w : Context) (q m : Nat) (x y : Arg) (ok no : Nat) :
-    (b : Block) → Option (PLift (Local s w pc r (.step (.divmod q m x y) ok no) b))
-  | .fragment f => if h : Divides w pc r q m x y ok no f then some ⟨.divide h⟩ else none
-  | _ => none
+  matches? b (Local.product (name := name))
 
 private def checked (w : Context) (y n : Nat) : (op : Op) → (b : Block) → Option (PLift (Local s w pc r (.step op y n) b))
   | .scalar d (.integer op x z),.fragment f => do
@@ -83,71 +71,49 @@ private def checked (w : Context) (y n : Nat) : (op : Op) → (b : Block) → Op
 private def folded (w : Context) (y n : Nat) (b : Block) :
     (op : Op) → Option (PLift (Local s w pc r (.step op y n) b))
   | .cmp f x z =>
-    if h : hasWord r x ∧ hasWord r z then
-      match seen : ScalarC.Branches.decision w.words.get pc f x z with
-      | none => none
-      | some dir =>
-        let dst := if dir then y else n
-        if yes : w.next dst r ∧ Block.jump (C.label dst) = b then
-          some ⟨yes.2 ▸ .folded h.1 h.2 seen yes.1⟩
-        else none
+    if h : hasWord r x ∧ hasWord r z then do
+      let ⟨_,seen⟩ ← (ScalarC.Branches.decision w.words.get pc f x z).attach
+      matches? b (Local.folded h.1 h.2 seen)
     else none
   | _ => none
 
 def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : Instr) → Option (PLift (Local s w pc r i b))
-  | .jump l =>
-    if h : w.next l r ∧ b = .jump (C.label l) then some ⟨h.2.symm ▸ .jump h.1⟩ else none
-  | .step (.move src dst) y _ => do
-    let ⟨t,live⟩ ← typed r src
-    if h : w.valid dst t ∧ w.next y (emit (erase r src) dst t) ∧ b = .assign dst (.value (.reg src)) (C.label y) then
-      some ⟨h.2.2.symm ▸ .move live h.1 h.2.1⟩
-    else none
-  | .step (.caseOf src tag ids false) y n => do
+  | .jump _ => matches? b Local.jump
+  | .step (.move src _) .. => do
+    let ⟨_,live⟩ ← typed r src
+    matches? b (Local.move live)
+  | .step (.caseOf src tag _ false) .. => do
     let .product ty ← w.sort src | none
     let (first,_) ← s.arm? ty tag
-    if h : Products.Opens s w r ty src tag first ids y n b then some ⟨.extract h⟩ else none
-  | .step (.inject dst tag ids) y _ => do
+    Premises.check? (Local.extract (ty := ty) (first := first))
+  | .step (.inject dst ..) .. => do
     let .product ty ← w.sort dst | none
     let first := match b with | .inject _ _ offset .. => offset | _ => 0
-    if h : s.arm? ty tag = some (first,ids.map (Products.kind w)) ∧ w.valid dst (.product ty) ∧
-        (∀ i ∈ ids, (i,Products.kind w i) ∈ r) ∧ w.next y (Products.injected s r dst ty tag ids) ∧
-        b = .inject dst tag first ids (C.label y) then
-      some ⟨h.2.2.2.2.symm ▸ .inject h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
-    else none
+    matches? b (Local.inject (ty := ty) (first := first))
   | .step (.pack dst fields) y n => product s w pc r ⟨true,dst,fields,0⟩ y n b
   | .step (.unpack src fields) y n => product s w pc r ⟨false,src,fields,0⟩ y n b
-  | .step (.scalar dst (.project src ⟨false,rev⟩)) y _ => do
+  | .step (.scalar dst (.project src ⟨false,_⟩)) .. => do
     let .product name ← w.sort src | none
     let t ← w.sort dst
-    if h : (src,.product name) ∈ r ∧ Products.memberType s (.product name) rev.reverse = some t ∧ w.valid dst t ∧
-        w.next y (emit r dst t) ∧ b = Products.projection src dst rev (C.label y) then
-      some ⟨h.2.2.2.2.symm ▸ .project h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
-    else none
-  | .step (.divmod q m x y) yes no => divide w q m x y yes no b
-  | .step (.clear d) y _ =>
-    if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .clear h.1⟩ else none
-  | .step (.drop d) y _ => do
-    let ⟨t,live⟩ ← typed r d
-    if h : t.forgettable ∧ w.next y (erase r d) ∧ b = .jump (C.label y) then
-      some ⟨h.2.2.symm ▸ .drop h.1 live h.2.1⟩
-    else none
-  | .step (.host (.get d src i)) y n => do
+    matches? b (Local.project (name := name) (t := t))
+  | .step (.divmod ..) .. =>
+    match b with
+    | .fragment _ => Premises.check? Local.divide
+    | _ => none
+  | .step (.clear _) .. => matches? b Local.clear
+  | .step (.drop d) .. => do
+    let ⟨_,live⟩ ← typed r d
+    matches? b (Local.drop (live := live))
+  | .step (.host (.get _ src i)) .. => do
     let a ← access? s r src i
-    if h : w.valid d (.host a.kind.type) ∧ w.next y (emit r d (.host a.kind.type)) ∧ w.next n r ∧
-        b = .get d src a.physical i (C.label y) (C.label n) then
-      some ⟨h.2.2.2.symm ▸ .get a h.1 h.2.1 h.2.2.1⟩
-    else if h : b = .assign d (.item src a.physical i) (C.label y) ∧ w.valid d (.host a.kind.type) ∧
-        w.next y (emit r d (.host a.kind.type)) ∧ w.bounds.get.pcs.contains pc then
-      some ⟨h.1.symm ▸ .elided a h.2.1 h.2.2.2 h.2.2.1⟩
-    else none
+    matches? b (Local.get a) <|> matches? b (Local.elided a)
   | .step op y n => do
     if b matches .fragment .. then return ← checked w y n op b
-    if let some a := assignment? w pc b s r op then return ← assignment w a y n b
+    if let some a := assignment? w pc b s r op then
+      return ← matches? b (Local.assign a) <|> matches? b (Local.discard a)
     if b matches .jump .. then return ← folded w y n b op
-    let ⟨test,rule⟩ ← condition? r op
-    if h : w.next y r ∧ w.next n r ∧ b = .branch test (C.label y) (C.label n) then
-      some ⟨h.2.2.symm ▸ .test rule h.1 h.2.1⟩
-    else none
+    let ⟨_,rule⟩ ← condition? r op
+    matches? b (Local.test rule)
   | _ => none
 
 end Vive.Core.Native.MappedC.Bodies
