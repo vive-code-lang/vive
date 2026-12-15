@@ -71,6 +71,25 @@ private def allocate (pooled : Bool) (h : s.number? cap = some n) : Action (allo
 
 private theorem interpreted (n : Number Scalar) : (Scalar.of n).eval e = (world e).number n := by cases n <;> rfl
 
+private def later : Scalar → Scalar → Bool
+  | .slot a, .slot b => compare a b == .gt
+  | _,_ => false
+
+private theorem least (f : IR.Cmp) (h : f ≠ .eq) (x y : UInt64) :
+    (if f.eval x y then x else y).toNat = min x.toNat y.toNat := by
+  cases f <;> simp_all [IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] <;>
+    split <;> omega
+
+/-- Order two supplied words by their slots when recording their minimum. -/
+private def ordered (f : IR.Cmp) (a b x y : Scalar) :
+    {v : Scalar // ∀ e, v.eval e = (Scalar.select f a b x y).eval e} :=
+  if h : f ≠ .eq ∧ x = a ∧ y = b then
+    ⟨if later a b then .select .lt b a b a else .select .lt a b a b,fun e => by
+      rw [h.2.1,h.2.2]
+      split <;> apply UInt64.toNat_inj.mp <;>
+        simp only [Scalar.eval,least f h.1,least .lt (by decide),Nat.min_comm]⟩
+  else ⟨.select f a b x y,fun _ => rfl⟩
+
 def select? (s : Cells) (op : Op) : Option (Adapter.Effect world op s 0) :=
   match op with
   | .select f d lhs rhs yes no => do
@@ -78,13 +97,13 @@ def select? (s : Cells) (op : Op) : Option (Adapter.Effect world op s 0) :=
     let ⟨b,hb⟩ ← Adapter.Reader.number s rhs
     let ⟨x,hx⟩ ← Adapter.Reader.number s yes
     let ⟨y,hy⟩ ← Adapter.Reader.number s no
-    let value := Scalar.select f (.of a) (.of b) (.of x) (.of y)
+    let ⟨value,eval⟩ := ordered f (.of a) (.of b) (.of x) (.of y)
     return ⟨true,s.set! d (.word (.ref value)),0,fun e => by
       simp only [runOp,(world e).arg ha,(world e).arg hb,Adapter.Env.put,Adapter.Env.value,bind,Except.bind]
       have eq : (world e).number (.ref value) = (if f.eval ((world e).number a) ((world e).number b)
           then (world e).number x else (world e).number y) := by
         change value.eval e = _
-        simp only [value,Scalar.eval,interpreted]
+        rw [eval];simp only [Scalar.eval,interpreted]
       rw [eq]
       cases f.eval ((world e).number a) ((world e).number b) <;>
         simp only [Bool.false_eq_true,↓reduceIte,(world e).arg hx,(world e).arg hy,pure,Except.pure]⟩

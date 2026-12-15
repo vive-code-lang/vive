@@ -65,9 +65,18 @@ def Decision.compare (f : IR.Cmp) (left : s.number? a = some lhs) (right : s.num
       if c.holds e then z else !z) : Decision (.cmp f a b) s :=
     ⟨c,z,fun e => by
       simp only [runOp,Adapter.Env.arg _ left,Adapter.Env.arg _ right,test,bind,Except.bind,pure,Except.pure]⟩
-  match Adapter.zeroTest? f lhs rhs with
+  match Adapter.wordTest? f lhs rhs with
   | none => emit ⟨f,lhs,rhs⟩ true (fun e => by simp [Condition.holds])
-  | some z => emit ⟨.eq,z.operand,.lit 0⟩ z.edge (fun e => z.sound (world e))
+  | some z =>
+    if h : z.limit = 0 then
+      emit ⟨.eq,z.operand,.lit 0⟩ z.edge (fun e => by
+        rw [z.sound,h]
+        simp [Condition.holds,IR.Cmp.eval,Adapter.Env.number,UInt64.le_iff_toNat_le,←UInt64.toNat_inj])
+    else emit ⟨.lt,.lit z.limit,z.operand⟩ (!z.edge) (fun e => by
+      rw [z.sound]
+      change _ = if decide (z.limit < (world e).number z.operand) then !z.edge else !!z.edge
+      simp only [decide_eq_true_eq,Bool.not_not]
+      simp only [UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,←Nat.not_lt];split <;> simp_all)
 
 namespace Plan
 

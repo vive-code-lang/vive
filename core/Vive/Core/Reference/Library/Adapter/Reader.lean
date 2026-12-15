@@ -28,17 +28,18 @@ structure Reader (e : World I W V) (p : Checked) where
   window? : (s : Template W V) → (args : List Nat) → (windows : List CallWindow) →
     Option (Binding e s args windows) := fun _ _ _ => none
 
-/-- An unsigned comparison and the edge taken only by zero. -/
-structure ZeroTest (f : IR.Cmp) (a b : Number W) where
+/-- An unsigned comparison against a literal and the interval that includes zero. -/
+structure WordTest (f : IR.Cmp) (a b : Number W) where
   operand : Number W
+  limit : UInt64
   edge : Bool
   sound : ∀ {V : Type} (e : Env W V), f.eval (e.number a) (e.number b) =
-    if e.number operand == 0 then edge else !edge
+    if e.number operand ≤ limit then edge else !edge
 
-def zeroTest? (f : IR.Cmp) (a b : Number W) : Option (ZeroTest f a b) :=
+def wordTest? (f : IR.Cmp) (a b : Number W) : Option (WordTest f a b) :=
   match a,b with
-  | x,.lit k => (f.zeroEdge? k false).attach.map fun ⟨z,h⟩ => ⟨x,z,fun e => IR.Cmp.zeroEdge_eval h (e.number x)⟩
-  | .lit k,x => (f.zeroEdge? k true).attach.map fun ⟨z,h⟩ => ⟨x,z,fun e => IR.Cmp.zeroEdge_eval h (e.number x)⟩
+  | x,.lit k => (f.cut? k false).map fun c => ⟨x,c.limit,c.edge,fun e => c.sound (e.number x)⟩
+  | .lit k,x => (f.cut? k true).map fun c => ⟨x,c.limit,c.edge,fun e => c.sound (e.number x)⟩
   | _,_ => none
 
 namespace Reader
@@ -62,16 +63,21 @@ private def eitherOrder (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option 
 
 private def equivalent (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
   eitherOrder r f a b <|> do
-    let z ← zeroTest? f a b
-    let via (g : IR.Cmp) (k : UInt64) (hit : g.zeroEdge? k false = some true) : Option (Comparison e f a b) := do
+    let z ← wordTest? f a b
+    let via (g : IR.Cmp) (k : UInt64) : Option (Comparison e f a b) := do
       -- Both orientations of the input test were already tried.
       guard (g != if z.edge then f else dual f)
-      let ⟨v,eq⟩ ← eitherOrder r g z.operand (.lit k)
-      return ⟨if v then z.edge else !z.edge,fun x => by
-        have h : ((e x).number z.operand == 0) = v := by
-          simpa using (IR.Cmp.zeroEdge_eval hit ((e x).number z.operand)).symm.trans (eq x)
-        rw [z.sound,h]⟩
-    via .eq 0 rfl <|> via .le 0 rfl <|> via .lt 1 rfl
+      let c ← g.cut? k false
+      if match_ : c.limit = z.limit ∧ c.edge = true then
+        let ⟨v,eq⟩ ← eitherOrder r g z.operand (.lit k)
+        return ⟨if v then z.edge else !z.edge,fun x => by
+          have h := (c.sound ((e x).number z.operand)).symm.trans (eq x)
+          rw [match_.1,match_.2] at h
+          rw [z.sound,←h]
+          split <;> rfl⟩
+      none
+    -- Checking the interval rejects the wrapped successor of the largest word.
+    via .eq 0 <|> via .le z.limit <|> via .lt (z.limit+1)
 
 private def cmp (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
   match a,b with

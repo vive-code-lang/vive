@@ -1557,9 +1557,10 @@ one row. The scheduling check compares the actual worker actions and edges.
 For [`grouped`](../std/tests/sync/tasks.vive) and the
 [checksum client](../bench/concurrency/destinations/group.vive),
 `libraryProtocols` lists the provider assumptions and reports `conditional`.
-For the worker count and cancellation flag, both protocol readers use the
-[unsigned comparison rule](../Vive/Core/IR/Comparison/Proof.lean) to identify
-the branch taken only when the word is zero.
+Both readers use [unsigned comparison bounds](../Vive/Core/IR/Comparison/Proof.lean)
+to check the cancellation flag and worker count. At dispatch the group requests
+the smaller of the queue length and the supplied worker limit. A worker
+can split its request only when its count exceeds one.
 In `grouped`, after a successful group each input request appears exactly
 once at its original index across the remaining queue and the tagged results.
 

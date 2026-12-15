@@ -46,8 +46,7 @@ def spec (r : Request α) : Call :=
   ⟨args r.deq,r.mem,r.policy,0,o.ok,args o.deq,o.mem⟩
 abbrev Certificate (p : Checked) (q : CheckedProc) (α : Type := UInt64) [Resident α] := Implementation (spec (α:=α)) p q
 
-private def feasible (r : Request α) := Next.possible r.deq.cap
-private def label (r : Request α) := (feasible r,(grow r).ok)
+private def label (r : Request α) := (Next.possible r.deq.cap,(grow r).ok)
 private abbrev Input (α : Type) [Resident α] := Sample (label (α:=α))
 
 private inductive Mark where | head | cap | next | newHead | newCap
@@ -67,40 +66,31 @@ private def before : Frame := #[.object false,reg .head,reg .cap]
 private def after : Frame := #[.object true,reg .newHead,reg .newCap]
 private def allocIn := before ++ #[reg .next,.word (.lit 0)]
 private def allocOut := after ++ #[reg .next,.word (.lit 0)]
-private def count : Frame := #[reg .cap]
 
 private theorem fits (x : Input α s) : Next.possible x.val.deq.cap = s.1 := congrArg Prod.fst x.property
 private theorem issued (x : Input α s) : (grow x.val).ok = s.2 := congrArg Prod.snd x.property
 
-private def doubling (c : Next.Certificate proc) : Summary (env (α:=α) (s := s)) p (entry env proc count) 0 :=
-  ⟨s.1,#[reg .next],0,⟨5,0⟩,false,fun x => by
-    have run := c.next (p := p) (policy := x.val.policy) (mem := x.val.mem) x.val.valid.fits
-    rw [fits x] at run; exact run,by intro h; contradiction⟩
+private def doubling (p : Checked) (s) : Summarize (env (α:=α) (s:=s)) p :=
+  Pattern.worker ⟨#[reg .cap],s.1,#[reg .next],0⟩
+    (fun x => Next.Input.mk x.val.deq.cap x.val.valid.fits x.val.policy x.val.mem)
+    (fun x => by unfold Next.spec; rw [fits x]; rfl) (Next.certify? p)
 
-private def allocation {s : Bool × Bool} (c : Reallocate.Certificate p proc α) (h : s.1 = true) :
-    Summary (env (α:=α) (s := s)) p (entry env proc allocIn) 0 :=
-  ⟨s.2,allocOut,1,⟨c.cost.fixed,0⟩,false,fun x => by
-    have size : x.val.deq.cap < top := of_decide_eq_true ((fits x).trans h)
-    let request : Reallocate.Input α := ⟨x.val,increase x.val,false,growth x.val size⟩
-    have run : Returns p x.val.policy c.cost.fixed (Machine.frame proc (request.args x.val.deq)) x.val.mem
-      request.outcome.ok (request.args request.outcome.deq) request.outcome.mem := c.executes request
-    have same : request.outcome = grow x.val := (if_pos size).symm
-    rw [same,issued x] at run; exact run,by intro no; contradiction⟩
+private def allocation (p : Checked) (s : Bool × Bool) (h : s.1 = true) : Summarize (env (α:=α) (s:=s)) p :=
+  let small (x : Input α s) : x.val.deq.cap < top := of_decide_eq_true ((fits x).trans h)
+  let request (x : Input α s) : Reallocate.Input α := ⟨x.val,increase x.val,false,growth x.val (small x)⟩
+  Pattern.worker ⟨allocIn,s.2,allocOut,1⟩ request
+    (fun x => by
+      have same : (request x).outcome = grow x.val := (if_pos (small x)).symm
+      unfold Reallocate.Input.spec
+      rw [same,issued x]; rfl) (Reallocate.certify? p)
 
-private def reader [DecidableEq Instr] (p : Checked) (s : Bool × Bool) : Reader (env (α:=α) (s := s)) p where
-  worker proc f m := do
-    if h : m = 0 ∧ f = count then
-      let c ← Next.certify? proc
-      return h.1 ▸ h.2 ▸ doubling c.down
-    if h : m = 0 ∧ f = allocIn ∧ s.1 then
-      let c ← Reallocate.certify? p proc
-      return h.1 ▸ h.2.1 ▸ allocation c h.2.2
-    none
+private def reader (p : Checked) (s : Bool × Bool) : Reader (env (α:=α) (s:=s)) p where
+  worker proc f m := doubling p s proc f m <|> if h : s.1 then allocation p s h proc f m else none
 
 private def pattern (s : Bool × Bool) : Pattern Mark Bool :=
   ⟨before,s.1 && s.2,if s.1 then after else before,if s.1 then 1 else 0⟩
 
-private def cases_ [DecidableEq Instr] (p : Checked) : Cases (spec (α:=α)) (Bool × Bool) Mark Bool p where
+private def cases_ (p : Checked) : Cases (spec (α:=α)) (Bool × Bool) Mark Bool p where
   all := [(false,false),(false,true),(true,false),(true,true)]
   covers := by rintro ⟨_ | _,_ | _⟩ <;> decide
   classify := label
@@ -114,7 +104,7 @@ private def cases_ [DecidableEq Instr] (p : Checked) : Cases (spec (α:=α)) (Bo
     · rw [←issued x]; rfl
   reader := reader p
 
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Certificate p proc α) := (cases_ p).certify? proc
+def certify? (p : Checked) (proc : CheckedProc) : Option (Certificate p proc α) := (cases_ p).certify? proc
 end Grow
 
 end Reserve
