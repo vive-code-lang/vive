@@ -348,11 +348,13 @@ def constructor (hint : Expr → Compile String) (t : Token) (inferred : Bool)
   for (e,field) in result.2 do
     inferredField hint e field
     if field.contains '<' then
+      let some stored := ctx.calls.storageType? field | continue
+      let raw : Core.TypeScope := {}
+      if (raw.resolve ctx.calls.parameters field).toOption == some stored then continue
+      -- A computed peer can lose its alias or look like a loan during inference.
       if let .ok actual _ := hint e ctx then
-        let read := ctx.shapes.integerRead ctx.calls.storageType? (some actual) (some field)
-        if field != actual && (ctx.calls.storageType? field == ctx.calls.storageType? actual ||
-            (read.referent?.isSome && read.fit matches .identity)) then
-          pin := true
+        if field == actual then continue
+      pin := true
   if let .ok (_,args) := Core.typeApplication result.1 then specialization t args pin
 
 /-- On retry, the draft could erase a lexical match such as Ignore<u8>.
