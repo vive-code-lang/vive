@@ -62,6 +62,25 @@ Incomplete accounting or a protocol violation makes the model's diagnostic
 to a smaller sample, or authorize dropping a task. This sensitivity check is
 not a confidence interval or a substitute for registered uncertainty analysis.
 
+### Estimate uncertainty across tasks
+
+To opt in **before freezing** the registration, include
+`"paired_bootstrap": {"method": "family-task-v1", "seed": 17}`. Choose a
+nonnegative integer seed in advance and record the Python version. The
+accountant uses Python's `Random(seed).choice` in family and registration
+order. Each of 2,000 draws samples with replacement the original number of
+tasks in each family. Both languages, all repetitions and all models use
+the same task selections. Each model gets separate results.
+
+Read `paired_bootstrap` for nearest-rank 95% percentile intervals (sorted
+ranks 50 and 1950) for the matched medians, failure-inclusive ratio and
+Surface minus Core acceptance rate. If even one draw has an undefined
+metric, its interval is null with an `undefined` count. A missing plan or
+incomplete accounting gives no bootstrap result. These estimates condition
+on the observed family mix. Small families or identical outcomes can give
+zero-width intervals. They do not certify population effects, compensate
+for unrepresentative tasks or alter the sample gate.
+
 ## Before a real cohort
 
 Follow the [registration protocol](REGISTRATION.md) to qualify both treatments

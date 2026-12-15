@@ -84,6 +84,43 @@ class AcceptanceAccounting(unittest.TestCase):
         self.assertEqual(sample['failure_inclusive_ratio'], .5)
         self.assertFalse(sample['ratios_at_most_half'])
 
+    def test_bootstrap_preserves_families_and_repetition_pairs(self):
+        registration, rows = fixture()
+        registration['paired_bootstrap'] = dict(method='family-task-v1', seed=17)
+        registration['repetitions'] = 2
+        again = [dict(deepcopy(row), repetition=1) for row in rows]
+        for row in rows + again:
+            if row['language'] == 'surface':
+                row['attempts'][0]['usage']['output'] += 10 * row['repetition']
+                if row['task'].startswith('scalar-'):
+                    row['attempts'][0]['accepted'] = False
+        report = self.report(rows + again, registration)
+        for model in report['models']:
+            result = model['paired_bootstrap']
+            self.assertEqual(result['matched_provider_median']['interval95'], [.75, .75])
+            self.assertEqual(result['failure_inclusive_ratio']['interval95'], [.9, .9])
+            self.assertEqual(result['success_rate_difference']['interval95'], [-1/6, -1/6])
+            self.assertEqual(result['matched_source_medians'][ENCODINGS[0]]['interval95'], [.5, .5])
+        self.assertFalse(report['conditional_sample_gate'])
+
+    def test_bootstrap_keeps_undefined_draws_and_requires_complete_accounting(self):
+        registration, rows = fixture()
+        registration['paired_bootstrap'] = dict(method='family-task-v1', seed=0)
+        for row in rows:
+            if row['model'] == 'synthetic-A' and row['language'] == 'core' and row['task'] != 'scalar-0':
+                row['attempts'][0]['accepted'] = False
+        rows[-1]['attempts'][0]['usage']['input'] = None
+        first, second = self.report(rows, registration)['models']
+        for metric in ('matched_provider_median', 'failure_inclusive_ratio'):
+            result = first['paired_bootstrap'][metric]
+            self.assertGreater(result['undefined'], 0)
+            self.assertLess(result['undefined'], 2000)
+            self.assertIsNone(result['interval95'])
+        self.assertIsNone(second['paired_bootstrap'])
+        registration['paired_bootstrap']['seed'] = True
+        with self.assertRaisesRegex(ValueError, 'paired_bootstrap'):
+            self.report(rows, registration)
+
     def test_surface_failure_stays_charged_and_cannot_hide_in_successful_pairs(self):
         registration, rows = fixture(); rows[0]['attempts'][0]['accepted'] = False
         report = self.report(rows, registration); model = report['models'][0]

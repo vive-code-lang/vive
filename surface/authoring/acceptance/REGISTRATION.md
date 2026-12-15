@@ -95,6 +95,10 @@ registration.
 | Setup and reuse | Define cold setup and finite reuse counts. Charge task-specific source, declarations and adapters to the side that needs them. Report shared library implementation and API exposure consistently. An adapter may expose a contract. The authored program must perform the task. |
 | Analysis | Define success and non-inferiority criteria, paired uncertainty analysis and the sampling unit. Repetitions on one task share that task. Report results by model and family. |
 
+For the optional [paired task bootstrap](README.md#estimate-uncertainty-across-tasks),
+freeze the method, seed and interpreter before collecting results. Use it
+only if resampling tasks within fixed families fits the sampling design.
+
 Run the [registration-only check](README.md#before-a-real-cohort) and review
 the planned record count. The checker inspects declared fields. Verify that
 the recorded revisions resolve to the reviewed materials and that every
