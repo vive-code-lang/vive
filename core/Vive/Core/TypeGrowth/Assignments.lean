@@ -7,21 +7,21 @@ import Vive.Core.TypeGrowth.Parameters
     the distinct variables used in the entire argument tuple. -/
 namespace Vive.Core.TypeGrowth
 
-open TypeBindings (Env)
-
 private theorem constant_length {xs : List α} {f : α → List β} {k : Nat} (h : ∀ a, (f a).length = k) :
     (xs.flatMap f).length = xs.length * k := by
   induction xs <;> simp_all [Nat.succ_mul,Nat.add_comm]
 
+def unique [BEq α] [Hashable α] (xs : List α) := (Std.HashSet.ofList xs).toList
+
+@[simp] theorem member [BEq α] [Hashable α] [LawfulBEq α] (x : α) (xs : List α) :
+    x ∈ unique xs ↔ x ∈ xs := by
+  simp [unique,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+
 /-- One substitution per distinct variable, shared across the entire tuple. -/
-def names (ts : List Ty) := (Std.HashSet.ofList (ts.flatMap parameters)).toList
+def names (ts : List Ty) := unique (ts.flatMap parameters)
 
 theorem name_iff : n ∈ names ts ↔ ∃ t ∈ ts, ∃ g, (n,g) ∈ variables t := by
-  simp [names,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,parameters]
-
-def contexts (domain : String → List Ty) : List String → List Env
-  | [] => [[]]
-  | k :: ks => (domain k).flatMap fun t => (contexts domain ks).map ((k,t) :: ·)
+  simp [names,parameters]
 
 def quantity (width : String → Nat) : List String → Nat
   | [] => 1
@@ -42,27 +42,11 @@ theorem expanded (sub : ∀ n, a n ⊆ b n) (ps) : contexts a ps ⊆ contexts b 
     obtain ⟨tail,h,rfl⟩ := List.mem_map.mp m
     exact List.mem_flatMap.mpr ⟨t,sub x ht,List.mem_map_of_mem (ih h)⟩
 
-private theorem realize (needed : ∀ n ∈ ps, (Ty.var n).subst env ∈ values n) :
-    ∃ bs ∈ contexts values ps, ∀ n ∈ ps, bs.lookup n = some ((Ty.var n).subst env) := by
-  induction ps with
-  | nil => exact ⟨[],List.mem_cons_self,by simp⟩
-  | cons p ps ih =>
-    obtain ⟨one,rest⟩ := List.forall_mem_cons.mp needed
-    obtain ⟨tail,m,all⟩ := ih rest
-    refine ⟨_,List.mem_flatMap.mpr ⟨_,one,List.mem_map_of_mem m⟩,fun n h => ?_⟩
-    rw [List.lookup_cons]
-    by_cases same : n = p
-    · simp [same]
-    rw [beq_eq_false_iff_ne.mpr same]
-    exact all n ((List.mem_cons.mp h).resolve_left same)
-
 theorem represent (ok : ∀ n ∈ names ts, (Ty.var n).subst env ∈ values n) :
     ∃ bs ∈ contexts values (names ts), ∀ t ∈ ts, t.subst bs = t.subst env := by
   obtain ⟨bs,m,hit⟩ := realize ok
   refine ⟨bs,m,fun t h => subst_eq (fun n pos => ?_)⟩
-  obtain ⟨⟨k,g⟩,here,rfl⟩ := List.mem_map.mp pos
-  have known := hit k (name_iff.mpr ⟨_,h,_,here⟩)
-  rw [Ty.subst,known]; rfl
+  exact hit n ((member _ _).mpr (List.mem_flatMap.mpr ⟨t,h,pos⟩))
 
 theorem ground_iff (t : Ty) (w : Bool) : isGround t ↔ variables t w = [] := by
   induction t using Ty.rec (motive_2 := fun ts =>
@@ -79,12 +63,6 @@ theorem ground_iff (t : Ty) (w : Bool) : isGround t ↔ variables t w = [] := by
 theorem ground (ok : isGround t) : t.subst env = t := by
   have empty : parameters t = [] := by simp [parameters,(ground_iff t false).mp ok]
   exact (subst_eq (b := []) (by simp [empty])).trans (Ty.subst_empty t)
-
-def unique [BEq α] [Hashable α] (xs : List α) := (Std.HashSet.ofList xs).toList
-
-@[simp] theorem member [BEq α] [Hashable α] [LawfulBEq α] (x : α) (xs : List α) :
-    x ∈ unique xs ↔ x ∈ xs := by
-  simp [unique,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
 
 def expanding (t : Ty) := (variables t).any Prod.snd
 

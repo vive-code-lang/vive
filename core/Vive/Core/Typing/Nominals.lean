@@ -8,39 +8,15 @@ import Vive.Core.TypeGrowth.Parameters
     generic records. A parameter may flow around a cycle unchanged.
     Putting another constructor around it must increase its rank. -/
 namespace Vive.Core.Typing.Nominals
+open TypeGrowth (parameters parameter_iff)
 
-private abbrev Binding := List (String × Ty)
-
-private abbrev variables := TypeGrowth.parameters
-
-private theorem isVar : name ∈ variables t ↔ Ty.var name ∈ terms t := TypeGrowth.parameter_iff
-
-/-- The finite sets in this argument live only in the proof. Permission
-    discovery never enumerates substitutions or generates type instances
-    that are absent from actual demands. -/
-private noncomputable def choices (pool : List Ty) : List String → List Binding
-  | [] => [[]]
-  | x :: xs => pool.flatMap fun y => (choices pool xs).map ((x,y) :: ·)
-
-private theorem realizes (pool) (xs) (σ : Binding) (inside : ∀ x ∈ xs, (Ty.var x).subst σ ∈ pool) :
-    ∃ β ∈ choices pool xs, ∀ x ∈ xs, (Ty.var x).subst σ = (Ty.var x).subst β := by
-  induction xs with
-  | nil => exact ⟨[],by simp [choices],by simp⟩
-  | cons y ys ih =>
-    let v := (Ty.var y).subst σ
-    obtain ⟨β,yes,agree⟩ := ih fun x hx => inside x (.tail _ hx)
-    refine ⟨(y,v) :: β,List.mem_flatMap.mpr ⟨_,inside y List.mem_cons_self,List.mem_map_of_mem yes⟩,?_⟩
-    intro x hx
-    by_cases eq : x = y
-    · subst x; simp [Ty.subst,v]
-    have ne : (x == y) = false := by simpa
-    simpa [Ty.subst,List.lookup,ne] using agree x ((List.mem_cons.mp hx).resolve_left eq)
-
+/-- Only the finiteness proof enumerates substitutions. Permission discovery
+    follows the instances reached by actual demands. -/
 private noncomputable def pool (words : List Ty) : Nat → List Ty
   | 0 => words
   | n+1 =>
     let prior := pool words n
-    prior ++ words.flatMap fun t => (choices prior (variables t)).map t.subst
+    prior ++ words.flatMap fun t => (TypeGrowth.contexts (fun _ => prior) (parameters t)).map t.subst
 
 private theorem lift (le : i ≤ j) (h : t ∈ pool words i) : t ∈ pool words j := by
   induction j with
@@ -52,10 +28,10 @@ private theorem lift (le : i ≤ j) (h : t ∈ pool words i) : t ∈ pool words 
 
 private theorem keep (h : t ∈ words) (n : Nat) : t ∈ pool words n := lift (Nat.zero_le n) h
 
-private theorem instantiate (ht : t ∈ words) (args : ∀ x ∈ variables t, (Ty.var x).subst σ ∈ pool words n) :
+private theorem instantiate (ht : t ∈ words) (args : ∀ x ∈ parameters t, (Ty.var x).subst σ ∈ pool words n) :
     t.subst σ ∈ pool words (n+1) := by
-  obtain ⟨β,yes,all⟩ := realizes _ _ _ args
-  rw [TypeGrowth.subst_eq all]
+  obtain ⟨β,yes,all⟩ := TypeGrowth.realize (values := fun _ => pool words n) args
+  rw [←TypeGrowth.subst_eq all]
   exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨t,ht,List.mem_map_of_mem yes⟩)
 
 open TypeGrowth (Vertex Edge)
@@ -63,20 +39,20 @@ open TypeGrowth (Vertex Edge)
 private def argsAt (rs : List Record) (name : String) (args : List Ty) :=
   (((findDecl? rs Record.name name).map Record.params).getD []).zip args
 
-private def parameters (rs : List Record) : Std.HashMap String (List String) :=
+private def recordParams (rs : List Record) : Std.HashMap String (List String) :=
   Analysis.Associations.indexBy Record.name Record.params rs
 
 private theorem indexed (rs : List Record) (name : String) :
-    (parameters rs)[name]? = (findDecl? rs Record.name name).map Record.params := by
-  simp [parameters,Analysis.Associations.lookup_indexBy,findDecl?_eq]
+    (recordParams rs)[name]? = (findDecl? rs Record.name name).map Record.params := by
+  simp [recordParams,Analysis.Associations.lookup_indexBy,findDecl?_eq]
 
 private def links (names : Std.HashMap String (List String)) (caller : String) : Ty → List Edge
   | .named n args => ((names[n]?.getD []).zip args).flatMap fun (param,t) =>
-    (variables t).map fun x => ⟨(caller,x),(n,param),t != .var x⟩
+    (parameters t).map fun x => ⟨(caller,x),(n,param),t != .var x⟩
   | _ => []
 
 def dependencies (rs : List Record) :=
-  let names := parameters rs
+  let names := recordParams rs
   rs.flatMap fun r => r.fields.flatMap fun f => (terms f.ty).flatMap (links names r.name)
 
 /-- Recover the original declaration, field, nominal parameter and
@@ -96,34 +72,24 @@ theorem origin_iff : e ∈ dependencies rs ↔ Origin rs e := by
     simp only [links,indexed] at m
     obtain ⟨⟨key,t⟩,slot,m⟩ := List.mem_flatMap.mp m
     obtain ⟨x,used,rfl⟩ := List.mem_map.mp m
-    exact .field declared source site slot (isVar.mp used)
+    exact .field declared source site slot (parameter_iff.mp used)
   intro h
   cases h with
   | field declared src site arg used =>
     refine List.mem_flatMap.mpr ⟨_,declared,List.mem_flatMap.mpr ⟨_,src,List.mem_flatMap.mpr ⟨_,site,?_⟩⟩⟩
     simp only [links,indexed]
-    exact List.mem_flatMap.mpr ⟨_,arg,List.mem_map_of_mem (isVar.mpr used)⟩
+    exact List.mem_flatMap.mpr ⟨_,arg,List.mem_map_of_mem (parameter_iff.mpr used)⟩
 
 def Ranked (rs : List Record) (rank : Vertex → Nat) :=
   ∀ edge ∈ dependencies rs, rank edge.src + (if edge.grows then 1 else 0) ≤ rank edge.dst
 
 private theorem edge_of (ranked : Ranked rs rank) (record : r ∈ rs) (field : f ∈ r.fields)
-    (term : .named name ts ∈ terms f.ty) (arg : (v,t) ∈ argsAt rs name ts) (var : x ∈ variables t) :
+    (term : .named name ts ∈ terms f.ty) (arg : (v,t) ∈ argsAt rs name ts) (var : x ∈ parameters t) :
     rank (r.name,x) + (if t != Ty.var x then 1 else 0) ≤ rank (name,v) := by
-  exact ranked _ (origin_iff.mpr (.field record field term arg (isVar.mp var)))
+  exact ranked _ (origin_iff.mpr (.field record field term arg (parameter_iff.mp var)))
 
 private noncomputable def vocabulary (rs : List Record) (roots : List Ty) :=
   (roots ++ rs.flatMap (fun r => r.fields.map (·.ty))).flatMap terms
-
-private theorem lookup_mem {σ : Binding} (found : σ.lookup x = some t) : (x,t) ∈ σ := by
-  induction σ with
-  | nil => contradiction
-  | cons arg more ih =>
-    obtain ⟨y,s⟩ := arg
-    simp only [List.lookup] at found
-    split at found
-    · rename_i same; cases beq_iff_eq.mp same; cases Option.some.inj found; simp
-    · exact .tail _ (ih found)
 
 private def Allowed (rs : List Record) (words : List Ty) (rank : Vertex → Nat) (limit : Nat) (t : Ty) :=
   ∀ u ∈ terms t, u ∈ pool words (limit+2) ∧
@@ -142,44 +108,34 @@ private theorem allowed_spelling (all : terms t ⊆ words) : Allowed rs words ra
   rintro name args rfl arg ha
   exact keep (all (nested hu (argument ha))) _
 
-private theorem mapped {bs : Binding} (hit : y ∈ argsAt rs name (ts.map (·.subst bs))) :
-    ∃ x ∈ argsAt rs name ts, y = (x.1,x.2.subst bs) := by
-  unfold argsAt at *
-  generalize ((findDecl? rs Record.name name).map Record.params).getD [] = ns at *
-  induction ts generalizing ns <;> cases ns <;> simp at hit
-  rcases hit with rfl | later
-  · exact ⟨_,List.mem_cons_self,rfl⟩
-  rename_i t ts ih _ ns
-  obtain ⟨x,hx,eq⟩ := ih ns later
-  exact ⟨x,List.mem_cons_of_mem _ hx,eq⟩
-
 private theorem named_after {t : Ty} (h : ∀ v, t ≠ .var v) (named : t.subst σ = .named name args) :
     ∃ xs, t = .named name xs ∧ args = xs.map (·.subst σ) := by
   cases t <;> simp_all [Ty.subst]
 
 private theorem replaced {r : Record} {f : Field} (ranked : Ranked rs rank) (cap : ∀ v, rank v ≤ limit)
     (seen : r ∈ rs) (field : f ∈ r.fields) (inWords : terms f.ty ⊆ words)
-    (var : ∀ x ∈ variables f.ty, (Ty.var x).subst σ ∈ pool words (rank (r.name,x)+1) ∧
+    (var : ∀ x ∈ parameters f.ty, (Ty.var x).subst σ ∈ pool words (rank (r.name,x)+1) ∧
       Allowed rs words rank limit ((Ty.var x).subst σ))
     (part : t ∈ terms f.ty) : Allowed rs words rank limit (t.subst σ) := by
   by_cases v : ∃ name, t = .var name
   · obtain ⟨x,rfl⟩ := v
-    exact (var x (isVar.mpr part)).2
+    exact (var x (parameter_iff.mpr part)).2
   have shape : ∀ x, t ≠ .var x := by simpa using v
   intro u hit
   rcases mem_terms.mp hit with rfl | ⟨child,member,under⟩
-  · have varBound (x) (hx : x ∈ variables t) :=
-      (var x (isVar.mpr (nested part (isVar.mp hx)))).1
+  · have varBound (x) (hx : x ∈ parameters t) :=
+      (var x (parameter_iff.mpr (nested part (parameter_iff.mp hx)))).1
     refine ⟨instantiate (inWords part) (fun x hx => lift (Nat.succ_le_succ (cap _)) (varBound x hx)),?_⟩
     intro name args eq arg mem
     obtain ⟨xs,rfl,rfl⟩ := named_after shape eq
-    obtain ⟨⟨key,term⟩,src,rfl⟩ := mapped mem
+    rw [argsAt,List.zip_map_right,List.mem_map] at mem
+    obtain ⟨⟨key,term⟩,src,rfl⟩ := mem
     have m := argument src
-    have included : ∀ x ∈ variables term, x ∈ variables (.named name xs) :=
-      fun x hi => isVar.mpr (nested m (isVar.mp hi))
+    have included : ∀ x ∈ parameters term, x ∈ parameters (.named name xs) :=
+      fun x hi => parameter_iff.mpr (nested m (parameter_iff.mp hi))
     by_cases bare : ∃ x, term = .var x
     · obtain ⟨x,rfl⟩ := bare
-      have hv : x ∈ variables (.var x) := isVar.mpr (self _)
+      have hv : x ∈ parameters (.var x) := parameter_iff.mpr (self _)
       have e := edge_of ranked seen field part src hv
       simp at e
       exact lift (Nat.succ_le_succ e) (varBound x (included x hv))
@@ -212,11 +168,13 @@ private theorem fields {r : Record} {f : Field} (ranked : Ranked rs rank) (cap :
   cases hit : (r.params.zip args).lookup x with
   | none =>
     simp only [Ty.subst,hit,Option.getD_none]
-    have sub := isVar.mp hx
+    have sub := parameter_iff.mp hx
     exact ⟨keep (included sub) _,allowed_spelling fun _ m => included (nested sub m)⟩
   | some a =>
     simp only [Ty.subst,hit,Option.getD_some]
-    have arg : (x,a) ∈ argsAt rs name args := by simpa [argsAt,seen] using lookup_mem hit
+    have arg : (x,a) ∈ argsAt rs name args := by
+      obtain ⟨_,_,pairs,_⟩ := List.lookup_eq_some_iff.mp hit
+      simp [argsAt,seen,pairs]
     rw [eq]
     exact ⟨(known _ (self _)).2 name args rfl (x,a) arg,known.sub (argument arg)⟩
 
