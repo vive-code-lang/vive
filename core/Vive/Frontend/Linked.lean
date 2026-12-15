@@ -27,16 +27,11 @@ open Vive.Core.Syntax (RawProc)
 
 open Header (Resolve)
 
-def rawSignature (raw : RawProc) : Result Vive.Source.Signature :=
-  match raw.frame with
-  | some signature => .ok signature
-  | none => problemAt raw.header.location (Vive.Source.Signature.parse raw.sig)
-
 /-- A region provider's unmarked nominal owner is an edit. Resolve the
     type in the provider's module and preserve any explicit mode. -/
-def providerFrame (resolve : Resolve) (leaf : Option NativeLeaf) (frame : Vive.Source.Signature) : Vive.Source.Signature :=
+def providerFrame (resolve : Resolve) (leaf : NativeLeaf) (frame : Vive.Source.Signature) : Vive.Source.Signature :=
   match leaf, frame.logical with
-  | some (.region ..), none => Id.run do
+  | .region .., none => Id.run do
     let (pre,slots) := frame.entry.span fun f => !(f matches .slot _)
     let .slot owner :: rest := slots | return frame
     if owner.mode != .place then return frame
@@ -47,38 +42,44 @@ def providerFrame (resolve : Resolve) (leaf : Option NativeLeaf) (frame : Vive.S
   | _, _ => frame
 
 def decorate (raw : RawProc) (p : Proc) : Proc :=
-  let kind := if raw.isMethod then "method" else "proc"
+  let kind := if raw.worker matches .method _ then "method" else "proc"
+  let cold := match raw.worker with | .code p => p.cold | _ => false
   let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
   let deadlockFree := (modifiers.dropWhile (· == "cold")).head? == some "deadlock_free"
   {p with
     callbackIssuer? := raw.header.issuers[1]?.join,
     deadlockFree, issuedIn := raw.header.issuedIn, peer? := raw.peer?.map (Source.peerPath p.origin),
     sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
-    cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
+    cold, policyDefault := raw.header.words.head? == some "policy"}
 
 def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     (file : String) (imports : List Vive.Std.Library) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
-  if let some spec := raw.byteMap then
+  let read (signature : Vive.Source.Signature) (infer : Bool) : Result Proc := do
+    let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
+    -- The open method and its indirect provider carry the same receiver contract.
+    let args := if infer || signature.openReceiver?.isSome then Header.resultOrigins signature p.args else p.args
+    return {p with args}
+  match raw.worker with
+  | .map spec =>
     let spec := {spec with issuer? := raw.header.issuers[1]?.join}
     return {(spec.declaration raw.name file loc raw.isPrivate) with sourceName := raw.sourceName?.getD raw.name}
-  if let some width := raw.tableWidth then
-    return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body (raw.sourceName?.getD raw.name)
-  let signature := providerFrame resolve raw.nativeLeaf (← rawSignature raw)
-  let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
-  -- The open method and its indirect provider carry the same receiver contract.
-  let infer := (!raw.isMethod && raw.nativeLeaf.isNone) || signature.openReceiver?.isSome
-  let args := if infer then Header.resultOrigins signature p.args else p.args
-  let p := {p with args}
-  if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
-  if let some leaf := raw.nativeLeaf then
-    let callback ← raw.callback.mapM fun spec => problemAt loc (Provider.callback resolve p spec)
-    let callbackPrefix := (raw.callback.map (·.2.length)).getD 0
-    let effect ← raw.effect.mapM fun (instant,spec) => problemAt loc (Provider.read p instant spec)
-    let cCall? ← raw.abi.mapM fun spec => problemAt loc (Provider.cCall spec)
+  | .table width =>
+    WordTable.procedure raw.name file loc raw.isPrivate width raw.body (raw.sourceName?.getD raw.name)
+  | .code decl =>
+    Body.read resolve records fields loc (← read decl.frame true) raw.body
+  | .method sig =>
+    let p ← read sig false
+    return {p with isMethod := true, interfaceMember := sig.member}
+  | .foreign b =>
+    let leaf := b.target
+    let p ← read (providerFrame resolve leaf b.procedure.frame) false
+    let callback ← b.callback.mapM fun spec => problemAt loc (Provider.callback resolve p spec)
+    let callbackPrefix := (b.callback.map (·.2.length)).getD 0
+    let effect ← b.effect.mapM fun (instant,spec) => problemAt loc (Provider.read p instant spec)
+    let cCall? ← b.abi.mapM fun spec => problemAt loc (Provider.cCall spec)
     let firstOwnerEdit? := Foreign.firstOwnerEdit? records leaf p.args
-    return {p with nativeLeaf := some leaf, firstOwnerEdit?, foreignMode := raw.foreignMode, callback, callbackPrefix, providerEffect := effect, cCall?}
-  Body.read resolve records fields loc p raw.body
+    return {p with nativeLeaf := some leaf, firstOwnerEdit?, foreignMode := b.mode, callback, callbackPrefix, providerEffect := effect, cCall?}
 
 /-- Byte layouts describe source spelling. Checked operations and host signatures remain in the program. -/
 structure SourceDeclarations where
@@ -167,8 +168,12 @@ def Vocabulary.fileTypes (v : Vocabulary) (f : Inputs) :
   let parsed : Std.DHashMap String (fun s => Σ params, Reading params s) := Id.run do
     let mut cache := {}
     for d in f.procs do
-      let some sig := d.frame | continue
-      for field in sig.entry do
+      let fields := match d.worker with
+        | .code p => p.frame.entry
+        | .method sig => sig.entry
+        | .foreign b => b.procedure.frame.entry
+        | _ => []
+      for field in fields do
         let .slot slot := field | continue
         let some ty := slot.type | continue
         if ty.back == '>' && !cache.contains ty then

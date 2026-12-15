@@ -20,22 +20,21 @@ private theorem table (run : WordTable.procedure name file loc hidden width rows
 
 theorem procedure_shape (run : Linked.read v f raw = .ok p) : Bare p := by
   unfold Linked.read Vive.Frontend.procedure Vive.Frontend.Vocabulary.scoped at run
-  cases m : raw.byteMap <;> simp only [m,pure_bind] at run
-  case some spec => cases run; right; simp [MapSpec.declaration,MapSpec.procedure,Id.run]
-  cases t : raw.tableWidth <;> simp only [t,pure_bind,bind_pure] at run
-  case some w => exact table run
-  obtain ⟨_,_,run⟩ := Result.bind_ok run
-  obtain ⟨q,head,run⟩ := Result.bind_ok run
-  obtain ⟨_,frame⟩ := Resolved.read_iff.mp (Linked.problem_iff.mp head)
-  have empty : q.body = #[] := congrArg Proc.body frame.result
-  have ordinary : q.isMethod = false := congrArg Proc.isMethod frame.result
-  have plain : q.nativeLeaf = none := congrArg Proc.nativeLeaf frame.result
-  cases meth : raw.isMethod <;> simp only [meth,Bool.false_eq_true,if_true,if_false,pure_bind] at run
-  case true => cases run; exact .inl plain
-  cases leaf : raw.nativeLeaf <;> simp only [leaf,pure_bind] at run
-  · have h := (Body.finished run).header
+  cases route : raw.worker <;> simp only [route,bind_assoc,pure_bind] at run
+  case map spec => cases run; right; simp [MapSpec.declaration,MapSpec.procedure,Id.run]
+  case table w => exact table run
+  all_goals
+    obtain ⟨q,head,run⟩ := Result.bind_ok run
+    obtain ⟨_,frame⟩ := Resolved.read_iff.mp (Linked.problem_iff.mp head)
+    have empty : q.body = #[] := congrArg Proc.body frame.result
+    have ordinary : q.isMethod = false := congrArg Proc.isMethod frame.result
+    have plain : q.nativeLeaf = none := congrArg Proc.nativeLeaf frame.result
+  case method => cases run; exact .inl plain
+  case code =>
+    have h := (Body.finished run).header
     exact .inl ((congrArg Proc.nativeLeaf h).trans plain)
-  · repeat' obtain ⟨_,_,run⟩ := Result.bind_ok run
+  case foreign =>
+    repeat' obtain ⟨_,_,run⟩ := Result.bind_ok run
     cases run; exact .inr ⟨empty,ordinary⟩
 
 theorem linked (ok : Vive.Frontend.parseLinked modules = .ok source) : Parsed source.program := by

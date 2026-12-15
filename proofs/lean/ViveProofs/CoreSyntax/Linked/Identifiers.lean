@@ -27,15 +27,15 @@ structure WorkerHeader (file : String) (d : Declaration) (q : Proc) : Prop where
 private structure Pending (ln : Line) (hidden column : Bool) (r : RawProc) : Prop where
   header : r.header = {ln with issuers := r.header.issuers}
   privacy : r.isPrivate = hidden
-  name : r.byteMap.isSome ∨ r.tableWidth.isSome → WorkerName column r.name
+  name : (r.worker matches .map _ | .table _) → WorkerName column r.name
 
 private theorem ambient (ok : RawProc.ambient ln n spelling expr = .ok r) : Pending ln true column r := by
   unfold RawProc.ambient at ok
   repeat' obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   cases ok
-  exact ⟨rfl,rfl,by simp⟩
+  exact ⟨rfl,rfl,by simp [RawProc.native]⟩
 
-private theorem assembly (ok : RawProc.assembly ln args body = .ok r) : Pending ln true column {r with frame := f} := by
+private theorem assembly (ok : RawProc.assembly ln args body given = .ok r) : Pending ln true column r := by
   unfold RawProc.assembly at ok
   split at ok <;> try contradiction
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
@@ -43,7 +43,7 @@ private theorem assembly (ok : RawProc.assembly ln args body = .ok r) : Pending 
   split at ok <;> try contradiction
   repeat' obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   cases ok
-  exact ⟨rfl,rfl,by simp⟩
+  exact ⟨rfl,rfl,by simp [RawProc.native]⟩
 
 private theorem worker (ok : Inputs.worker file d = .ok r) :
     WorkerTag d ∧ Pending (locatedLine file d.header) d.isPrivate d.isColumn r := by
@@ -70,14 +70,11 @@ private theorem worker (ok : Inputs.worker file d = .ok r) :
   case h_6 =>
     have pub : d.isPrivate = true := by simp [Declaration.isPrivate,h]
     rw [pub]
-    obtain ⟨_,h,ok⟩ := Result.bind_ok ok
-    cases ok
-    exact assembly (problem_iff.mp h)
-  case h_7 | h_8 =>
+    exact assembly (problem_iff.mp ok)
+  case h_7 | h_8 | h_9 | h_10 =>
     obtain ⟨_,_,ok⟩ := Result.bind_ok ok
     cases ok
     exact ⟨rfl,rfl,by simp⟩
-  all_goals cases ok; exact ⟨rfl,rfl,by simp⟩
 
 private theorem classified_name (ok : Inputs.classify file d = .ok (.proc r)) :
     WorkerTag d ∧ Pending (locatedLine file d.header) d.isPrivate d.isColumn r := by
@@ -100,35 +97,33 @@ private theorem checked (tag : WorkerTag d) (src : Pending (locatedLine f.path d
     (run : read v f raw = .ok p) : WorkerHeader f.path d p := by
   have loc := congrArg Line.location src.header
   unfold read Vive.Frontend.procedure Vive.Frontend.Vocabulary.scoped at run
-  cases m : raw.byteMap <;> simp only [m,pure_bind] at run
-  case some spec =>
+  cases route : raw.worker <;> simp only [route,bind_assoc,pure_bind] at run
+  case map spec =>
     cases run
-    exact ⟨tag,src.name (.inl (by simp [m])),rfl,loc,src.privacy⟩
-  cases t : raw.tableWidth <;> simp only [t,pure_bind,bind_pure] at run
-  case some w =>
+    exact ⟨tag,src.name (by simp [route]),rfl,loc,src.privacy⟩
+  case table w =>
     unfold WordTable.procedure at run
     obtain ⟨_,_,run⟩ := Result.bind_ok run
     split at run <;> cases run
-    exact ⟨tag,src.name (.inr (by simp [t])),rfl,loc,src.privacy⟩
-  obtain ⟨_,_,run⟩ := Result.bind_ok run
-  obtain ⟨q,head,run⟩ := Result.bind_ok run
-  obtain ⟨_,frame⟩ := Resolved.read_iff.mp (problem_iff.mp head)
-  obtain ⟨_,_,_,h,_⟩ := frame.parameters
-  have valid : WorkerName d.isColumn q.name := .inl h.name
-  have file := congrArg Proc.origin frame.result
-  have line := (congrArg Proc.location frame.result).trans loc
-  have privacy := (congrArg Proc.isPrivate frame.result).trans src.privacy
-  cases meth : raw.isMethod <;> simp only [meth,Bool.false_eq_true,if_true,if_false,pure_bind] at run
-  case true => cases run;exact ⟨tag,valid,file,line,privacy⟩
-  cases leaf : raw.nativeLeaf <;> simp only [leaf,pure_bind] at run
-  · have before := (Body.finished run).header
+    exact ⟨tag,src.name (by simp [route]),rfl,loc,src.privacy⟩
+  all_goals
+    obtain ⟨q,head,run⟩ := Result.bind_ok run
+    obtain ⟨_,frame⟩ := Resolved.read_iff.mp (problem_iff.mp head)
+    obtain ⟨_,_,_,h,_⟩ := frame.parameters
+    have valid : WorkerName d.isColumn q.name := .inl h.name
+    have file := congrArg Proc.origin frame.result
+    have line := (congrArg Proc.location frame.result).trans loc
+    have privacy := (congrArg Proc.isPrivate frame.result).trans src.privacy
+  case code =>
+    have before := (Body.finished run).header
     have eq := congrArg Proc.name before
     have named : p.name = q.name := eq
     refine ⟨tag,named.symm ▸ valid,?_,?_,?_⟩
     · exact (congrArg Proc.origin before).trans file
     · exact (congrArg Proc.location before).trans line
     · exact (congrArg Proc.isPrivate before).trans privacy
-  · repeat' obtain ⟨_,_,run⟩ := Result.bind_ok run
+  all_goals
+    repeat' obtain ⟨_,_,run⟩ := Result.bind_ok run
     cases run; exact ⟨tag,valid,file,line,privacy⟩
 
 theorem Emits.workerHeader (h : Emits v f d p) : WorkerHeader f.path d p := by

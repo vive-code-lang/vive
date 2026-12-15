@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Syntax.RawProc
+import Vive.Source.Signature.Render
 import ViveProofs.CoreSyntax.Header.Symbols
 import ViveProofs.Parser.Ambient.Instruction
 
@@ -30,9 +31,33 @@ def Signature (op : AmbientOp) (sig : List String) :=
   ∃ args results, op.inputs = .ok args ∧ op.outputs = .ok results ∧
     ["in"] ++ (inputPlaces args ++ resultPlaces op results) ++ ["ok","="] ++ op.outputNames ++ ["err","="] = sig
 
-theorem signature_iff : signature op = .ok sig ↔ Signature op sig := by
-  simp [signature,AmbientOp.signature,Signature,inputPlaces,resultPlaces,bind_iff,result_pure,result_map,
+def inputs (tys : List Ty) := tys.zipIdx.map fun (t,i) =>
+  Vive.Source.Field.slot {name := s!"x{i}",type := some t.spelling,live := true}
+
+def results (op : AmbientOp) (tys : List Ty) :=
+  (op.outputNames.zip tys).map fun (n,t) => Vive.Source.Field.slot {name := n,type := some t.spelling,live := false}
+
+def Frame (op : AmbientOp) (f : Vive.Source.Signature) :=
+  ∃ a b, op.inputs = .ok a ∧ op.outputs = .ok b ∧
+    {entry := inputs a ++ results op b,ok := ⟨true,op.outputNames⟩,err := ⟨true,[]⟩} = f
+
+theorem signature_iff : signature op = .ok sig ↔ Frame op sig := by
+  simp [signature,Frame,inputs,results,bind_iff,result_pure,result_map,
     and_assoc,exists_and_left]
+
+def written (f : Vive.Source.Signature) :=
+  let slots := f.entry.map fun | .slot s => s.render | m => m.entryToken
+  let mask := fun (e : Vive.Source.Exit) => if e.inheritEntry then "=" :: e.fields else e.fields
+  ["in"] ++ slots ++ ["ok"] ++ mask f.ok ++ ["err"] ++ mask f.err
+
+theorem Frame.spelling (h : Frame op f) : Signature op (written f) := by
+  obtain ⟨a,b,ins,outs,rfl⟩ := h
+  refine ⟨a,b,ins,outs,?_⟩
+  have render (n ty : String) (live : Bool) :
+      ({name := n,type := some ty,live} : Vive.Source.Formal).render =
+        (if live then n else n ++ "?") ++ ":" ++ ty := rfl
+  have string (x : String) : toString x = x := rfl
+  simp [written,inputPlaces,resultPlaces,inputs,results,List.map_map,Function.comp_def,render,string,String.append_assoc]
 
 theorem Signature.places (s : Signature op sig) :
     ∃ args results, op.inputs = .ok args ∧ op.outputs = .ok results ∧
@@ -44,21 +69,22 @@ theorem Signature.places (s : Signature op sig) :
   simp [resultPlaces,inputPlaces,eq,List.length_zip]
   omega
 
-def leaf (header : Line) (name : String) (op : AmbientOp) (sig : List String) : RawProc :=
-  { header,name,sig,isPrivate := true,nativeLeaf := some (.ambient op) }
+def leaf (header : Line) (name : String) (op : AmbientOp) (sig : Vive.Source.Signature) : RawProc :=
+  {header,name,isPrivate := true,worker := .foreign ⟨⟨name,sig,false⟩,.ambient op,.localCall,none,none,none⟩}
 
 def Declared (header : Line) (name instruction : String) (words : List String) (out : RawProc) :=
-  ∃ op sig, Operation instruction words op ∧ Symbol name ∧ Signature op sig ∧ leaf header name op sig = out
+  ∃ op sig, Operation instruction words op ∧ Symbol name ∧ Frame op sig ∧ leaf header name op sig = out
 
 theorem declared_iff :
     RawProc.ambient header name inst words = .ok out ↔ Declared header name inst words out := by
-  simp [RawProc.ambient,Declared,leaf,bind_iff,result_map,result_pure,declaration_iff,operation_iff,
+  simp [RawProc.ambient,RawProc.native,Declared,leaf,bind_iff,result_map,result_pure,declaration_iff,operation_iff,
     signature_iff,and_assoc,exists_and_left]
 
 theorem Declared.located (d : Declared header name inst words out) :
     out.header = header ∧ out.name = name ∧ out.isPrivate = true ∧ out.body = #[] ∧
-      ∃ op, Operation inst words op ∧ Signature op out.sig ∧ out.nativeLeaf = some (.ambient op) := by
+      ∃ op b, Operation inst words op ∧ out.worker = .foreign b ∧
+        Frame op b.procedure.frame ∧ b.target = .ambient op := by
   obtain ⟨op,_,h,_,s,rfl⟩ := d
-  exact ⟨rfl,rfl,rfl,rfl,op,h,s,rfl⟩
+  exact ⟨rfl,rfl,rfl,rfl,op,_,h,rfl,s,rfl⟩
 
 end ViveProofs.Parser.Ambient

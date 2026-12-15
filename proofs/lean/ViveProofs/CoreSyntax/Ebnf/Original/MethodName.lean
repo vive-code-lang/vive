@@ -21,16 +21,17 @@ theorem token_of_method (m : MethodPrefix d.header.words) (h : Vive.Source.Decla
   refine ⟨line.hidden, Header.modifiers line.cold line.deadlockFree ++ line.args.words,?_⟩
   simp [←e,ProcedureLine.words,ProcedureLine.start,frame.1]
 
-private def pending (path : String) (d : Declaration) (name : String) (sig : List String) : RawProc :=
-  {header := locatedLine path d.header,name,sourceName? := d.sourceName?,sig,
-   frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
+private def pending (path : String) (d : Declaration) (name : String) (sig : Vive.Source.Signature) : RawProc :=
+  {header := locatedLine path d.header,name,sourceName? := d.sourceName?,isPrivate := d.isPrivate,worker := .method sig}
 
-private theorem selects {d : Declaration} (h : MethodToken d.header.words s) (path : String) :
-    ∃ sig, classify path d = .ok (.proc (pending path d s sig)) := by
+private theorem selects {d : Declaration} (h : MethodToken d.header.words s)
+    (ok : classify path d = .ok item) : ∃ f, item = .proc (pending path d s f) := by
   obtain ⟨v,sig,words⟩ := h
   have same : (locatedLine path d.header).words = ProcedureLine.visibility v ++ "method" :: s :: sig := words
-  refine ⟨sig,?_⟩
-  cases v <;> simp [classify,worker,Declaration.words,same,words,ProcedureLine.visibility] <;> rfl
+  cases e : Vive.Core.problemAt (locatedLine path d.header).location (RawProc.signature d.procedure sig) <;>
+    cases v <;> simp [classify,worker,Declaration.words,same,words,ProcedureLine.visibility,
+      e,bind,Except.bind,pure,Except.pure] at ok
+  all_goals cases ok <;> exact ⟨_,rfl⟩
 
 def MethodIdentity (n : ProcedureName) (p : Proc) :=
   p.name = n.name ∧ p.params = n.params ∧ p.isMethod ∧
@@ -38,8 +39,7 @@ def MethodIdentity (n : ProcedureName) (p : Proc) :=
 
 private theorem typed {v : Vocabulary} (ok : Linked.read v f (pending path d s args) = .ok p) :
     ∃ n, Types.Declaration s n ∧ MethodIdentity n p := by
-  simp only [Linked.read,procedure,pending,pure_bind,if_true] at ok
-  obtain ⟨_,_,ok⟩ := bind_iff.mp ok
+  simp only [Linked.read,Vocabulary.scoped,procedure,pending,bind_assoc,pure_bind] at ok
   obtain ⟨src,read,ok⟩ := bind_iff.mp ok
   obtain ⟨n,contract⟩ := Resolved.read_iff.mp (Linked.problem_iff.mp read)
   cases ok
@@ -54,7 +54,10 @@ theorem method_published (run : declarations ms = .ok out) (unit : m ∈ ms) (ro
   obtain ⟨next,hit,same⟩ := (Layouts.resolve step).target unit
   obtain ⟨after,member,exact_⟩ := same.decls.target row
   rw [←exact_.header] at name
-  obtain ⟨sig,ok⟩ := selects name (next.file.getD "")
+  obtain ⟨f,input⟩ := (Linked.mapped _ _ plan.sources).1 _ hit
+  obtain ⟨item,ok⟩ := Linked.classified input member
+  obtain ⟨sig,rfl⟩ := selects name ok
+  rw [(Linked.inventory input).1] at ok
   obtain ⟨_,_,p,worker,read⟩ := plan.each hit member ok
   exact ⟨p,worker,typed read⟩
 

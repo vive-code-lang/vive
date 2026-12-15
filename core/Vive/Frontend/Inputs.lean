@@ -78,7 +78,7 @@ def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Proc
   let body := d.callSites.foldl (init := d.body.map (locatedLine path)) fun lines (i,issuers) =>
     lines.modify i fun l => {l with issuers}
   {header := locatedHeader path d,name := p.name,sourceName? := d.sourceName?,sourceSlots := sourceSlots d p,
-   sig := [],frame := some p.frame,peer? := d.peer?,cold := p.cold,isPrivate := d.isPrivate,body}
+   worker := .code p,peer? := d.peer?,isPrivate := d.isPrivate,body}
 
 def nominalHead : List String → Bool
   | "sealed" :: "mobile" :: kind :: _ | "sealed" :: kind :: _ => kind == "variant"
@@ -107,16 +107,14 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   | "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr =>
     problemAt loc (RawProc.ambient ln name spelling expr)
   | "private" :: "asm" :: args =>
-    let raw ← problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path)))
-    return {raw with frame := d.procedure.map (·.frame)}
+    problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path)) d.procedure)
   | "extern" :: _ | "private" :: "extern" :: _ =>
     let binding ← d.foreignBinding
-    return {
-      header := locatedDelegate ln d,name := binding.procedure.name,sourceName? := d.sourceName?,sig := [],frame := some binding.procedure.frame,
-      isPrivate := d.isPrivate,nativeLeaf := some binding.target,foreignMode := binding.mode,
-      callback := binding.callback,effect := binding.effect,abi := binding.abi}
+    return {header := locatedDelegate ln d,name := binding.procedure.name,sourceName? := d.sourceName?,
+            isPrivate := d.isPrivate,worker := .foreign binding}
   | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
-    return {header := ln,name,sourceName? := d.sourceName?,sig,frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
+    let frame ← problemAt loc (RawProc.signature d.procedure sig)
+    return {header := ln,name,sourceName? := d.sourceName?,isPrivate := d.isPrivate,worker := .method frame}
   | words => throw s!"{loc}: {Syntax.expectedDeclaration words}"
 
 def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do

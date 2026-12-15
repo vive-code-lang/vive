@@ -591,7 +591,8 @@ run_cmd
           system := system + 1
   for input in ← IO.ofExcept (Vive.Frontend.parseInputs [service]) do
     for proc in input.procs do
-      if let some frame := proc.frame then discard <| IO.ofExcept (reference.readGrants input.imports frame)
+      let .code p := proc.worker | throwError "expected a service procedure"
+      discard <| IO.ofExcept (reference.readGrants input.imports p.frame)
   let protocol := ((body service).map (Vive.Source.statement · |>.2)).filter fun ws =>
     let head := ws.headD ""
     head == "fork" || head.contains '.' && (Vive.Std.Library.resolve (head.splitOn ".").head!).isOk

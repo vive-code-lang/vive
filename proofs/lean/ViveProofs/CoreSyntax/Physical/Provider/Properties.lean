@@ -43,7 +43,7 @@ theorem parameters : p.args.map (·.name) = b.procedure.frame.formals.map Formal
 /-- Both exits retain the provider's declared results after any
     receiver origin is supplied to the indirect worker. -/
 theorem exits (ok : Bool) :
-    let s := Vive.Frontend.providerFrame v.types.resolve (some b.target) b.procedure.frame
+    let s := Vive.Frontend.providerFrame v.types.resolve b.target b.procedure.frame
     Resolved.Outputs v.types.resolve p.params p.args
       (if ok then s.ok else s.err) (if ok then p.yes else p.no) := by
   obtain ⟨n,base,c,_,_,_,_,_,_,rfl⟩ := typed

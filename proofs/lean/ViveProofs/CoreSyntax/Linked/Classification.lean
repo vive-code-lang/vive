@@ -27,21 +27,21 @@ theorem physical (h : (d : Declaration).words.head? = some "proc") : Physical d.
     rw [eq]
     exact .exported
 
-private theorem table_special (h : RawProc.table line priv args column = .ok r) : r.tableWidth ≠ none := by
+private theorem table_special (h : RawProc.table line priv args column = .ok r) : ¬Direct r := by
   unfold RawProc.table at h
   split at h
   · repeat' obtain ⟨_,_,h⟩ := Result.bind_ok h
     cases h
-    simp
+    simp [Direct,RawProc.native]
   · cases h
 
-private theorem ambient_special (h : RawProc.ambient line name spelling expr = .ok r) : r.nativeLeaf ≠ none := by
+private theorem ambient_special (h : RawProc.ambient line name spelling expr = .ok r) : ¬Direct r := by
   unfold RawProc.ambient at h
   repeat' obtain ⟨_,_,h⟩ := Result.bind_ok h
   cases h
-  simp
+  simp [Direct,RawProc.native]
 
-private theorem asm_special (h : RawProc.assembly line args body = .ok r) : r.nativeLeaf ≠ none := by
+private theorem asm_special (h : RawProc.assembly line args body given = .ok r) : ¬Direct r := by
   unfold RawProc.assembly at h
   split at h
   · repeat' obtain ⟨_,_,h⟩ := Result.bind_ok h
@@ -50,7 +50,7 @@ private theorem asm_special (h : RawProc.assembly line args body = .ok r) : r.na
     · cases h
     · repeat' obtain ⟨_,_,h⟩ := Result.bind_ok h
       cases h
-      simp
+      simp [Direct,RawProc.native]
   · cases h
 
 private theorem not_import (h : importItem loc dep = .ok (.proc raw)) : False := by
@@ -60,7 +60,6 @@ private theorem not_import (h : importItem loc dep = .ok (.proc raw)) : False :=
   · cases h
 
 private theorem specialized (h : worker file d = .ok raw) (direct : Direct raw) : False := by
-  obtain ⟨map_,table,method,leaf⟩ := direct
   unfold worker at h
   dsimp only at h
   split at h
@@ -69,18 +68,17 @@ private theorem specialized (h : worker file d = .ok raw) (direct : Direct raw) 
     unfold RawProc.mapping at made
     repeat' obtain ⟨_,_,made⟩ := Result.bind_ok made
     cases made
-    cases map_
+    simp [Direct] at direct
   case h_3 | h_4 =>
     obtain ⟨_,r,h⟩ := Result.bind_ok h
     cases h
-    exact table_special (problem_iff.mp r) table
-  case h_5 => exact ambient_special (problem_iff.mp h) leaf
-  case h_6 =>
-    obtain ⟨_,raw,h⟩ := Result.bind_ok h
+    exact table_special (problem_iff.mp r) direct
+  case h_5 => exact ambient_special (problem_iff.mp h) direct
+  case h_6 => exact asm_special (problem_iff.mp h) direct
+  case h_7 | h_8 | h_9 | h_10 =>
+    obtain ⟨_,_,h⟩ := Result.bind_ok h
     cases h
-    exact asm_special (problem_iff.mp raw) leaf
-  case h_7 | h_8 => obtain ⟨_,_,h⟩ := Result.bind_ok h; cases h; cases leaf
-  case h_9 | h_10 => cases h; cases method
+    simp [Direct] at direct
   case h_11 => cases h
 
 theorem classified_direct (h : classify file d = .ok (.proc raw)) (direct : Direct raw) :

@@ -10,11 +10,7 @@ open Vive.Core.Syntax (RawProc)
 open Vive.Frontend (Vocabulary Inputs procedure decorate)
 open Header (bind_iff)
 
-structure Direct (r : RawProc) : Prop where
-  map : r.byteMap = none
-  table : r.tableWidth = none
-  method : r.isMethod = false
-  leaf : r.nativeLeaf = none
+def Direct (r : RawProc) := ∃ p, r.worker = .code p
 
 def ContainsFault (p : Proc) := ∃ row ∈ p.body.toList, row.words = ["fault"]
 
@@ -41,22 +37,17 @@ private theorem table (run : WordTable.procedure name file loc hidden width rows
 theorem fault_direct (run : read v f raw = .ok p) (fault : ContainsFault p) : Direct raw := by
   have has := fault.nonempty
   unfold read procedure Vocabulary.scoped at run
-  cases m : raw.byteMap <;> simp only [m,pure_bind] at run
-  case some s =>
+  cases route : raw.worker <;> simp only [route,bind_assoc,pure_bind] at run
+  case map s =>
     cases run
     change (s.declaration raw.name f.path raw.header.location raw.isPrivate).body ≠ #[] at has
     exact (has (bare s)).elim
-  cases t : raw.tableWidth <;> simp only [t,pure_bind,bind_pure] at run
-  case some w => exact (table run fault).elim
-  obtain ⟨sig,_,run⟩ := Result.bind_ok run
-  obtain ⟨p0,head,run⟩ := Result.bind_ok run
-  obtain ⟨n,h⟩ := Resolved.read_iff.mp (problem_iff.mp head)
-  have empty : p0.body = #[] := congrArg Proc.body h.result
-  cases meth : raw.isMethod <;> simp only [meth,Bool.false_eq_true,if_true,if_false,pure_bind] at run
-  case true => cases run; exact (has empty).elim
-  cases leaf : raw.nativeLeaf
-  · exact ⟨m,t,meth,leaf⟩
-  · simp only [leaf] at run
+  case table w => exact (table run fault).elim
+  case code src => exact ⟨src,route⟩
+  all_goals
+    obtain ⟨p0,head,run⟩ := Result.bind_ok run
+    obtain ⟨n,h⟩ := Resolved.read_iff.mp (problem_iff.mp head)
+    have empty : p0.body = #[] := congrArg Proc.body h.result
     repeat' obtain ⟨_,_,run⟩ := Result.bind_ok run
     cases run
     exact (has empty).elim

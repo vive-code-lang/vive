@@ -13,16 +13,17 @@ open Header (bind_iff)
 def body (path : String) (d : Vive.Source.Declaration) := d.body.map (locatedLine path)
 
 def Indexed (path : String) (d : Vive.Source.Declaration) (args : List String) (out : RawProc) :=
-  ∃ raw, Declaration (locatedLine path d.header) args (body path d).toList raw ∧
-    out = {raw with frame := d.procedure.map (·.frame)}
+  Declaration (locatedLine path d.header) args (body path d).toList out d.procedure
 
-theorem Indexed.frame (src : Indexed path d args out) : out.frame = d.procedure.map (·.frame) := by
-  obtain ⟨_,_,rfl⟩ := src
-  rfl
+theorem Indexed.frame (src : Indexed path d args out) :
+    ∃ b, out.worker = .foreign b ∧ RawProc.signature d.procedure (args.drop 2) = .ok b.procedure.frame := by
+  obtain ⟨_,_,_,_,rfl,_,_,_,typed,rfl⟩ := src
+  exact ⟨_,rfl,typed⟩
 
 theorem Indexed.signature (src : Indexed path d args out) (indexed : d.procedure = some p) :
-    Vive.Frontend.rawSignature out = .ok p.frame := by
-  simp [Vive.Frontend.rawSignature,src.frame,indexed]
+    ∃ b, out.worker = .foreign b ∧ b.procedure.frame = p.frame := by
+  obtain ⟨b,worker,typed⟩ := src.frame
+  exact ⟨b,worker,by simpa [RawProc.signature,indexed] using typed.symm⟩
 
 def Authored (path : String) (d : Vive.Source.Declaration) (raw : RawProc) :=
   ∃ args, d.header.words = "private"::"asm"::args ∧ Indexed path d args raw
@@ -30,8 +31,7 @@ def Authored (path : String) (d : Vive.Source.Declaration) (raw : RawProc) :=
 private theorem private_worker (d : Vive.Source.Declaration) (head : d.header.words = "private"::"asm"::args) :
     worker path d = .ok raw ↔ Indexed path d args raw := by
   have located : (locatedLine path d.header).words = "private"::"asm"::args := head
-  simp only [worker,head,located,body,bind_iff,Linked.problem_iff,declaration_iff,Indexed,pure,Except.pure,Except.ok.injEq]
-  simp [eq_comm]
+  simp [worker,located,body,Linked.problem_iff,declaration_iff,Indexed]
 
 private theorem private_head (d : Vive.Source.Declaration) (head : d.header.words = "private"::"asm"::args) :
     classify path d = (do return .proc (← worker path d)) := by

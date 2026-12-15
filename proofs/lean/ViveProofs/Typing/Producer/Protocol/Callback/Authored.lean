@@ -43,7 +43,8 @@ open Vive.Frontend Syntax
 def ProviderTarget (leaf : Option NativeLeaf) :=
   (∃ n, leaf = some (.external n) ∨ leaf = some (.indirect n)) ∨ ∃ op, leaf = some (.region op)
 
-def RawHeader (raw : RawProc) := Unlinked raw.nativeLeaf ∧ (raw.callback ≠ none → ProviderTarget raw.nativeLeaf)
+def RawHeader (raw : RawProc) := ∀ b, raw.worker = .foreign b →
+  Unlinked (some b.target) ∧ (b.callback ≠ none → ProviderTarget (some b.target))
 
 private theorem foreign (read : Vive.Source.Declaration.foreignBinding d = .ok out) :
     Unlinked (some out.target) ∧ (out.callback ≠ none → ProviderTarget (some out.target)) := by
@@ -67,19 +68,19 @@ private theorem table (read : RawProc.table h v ws column = .ok out) : RawHeader
   split at read <;> try contradiction
   repeat' obtain ⟨_,_,read⟩ := bind_ok read
   cases read
-  simp [RawHeader,Unlinked]
+  simp [RawHeader,Unlinked,RawProc.native]
 
-private theorem assembly (read : RawProc.assembly h ws body = .ok out) : RawHeader out := by
+private theorem assembly (read : RawProc.assembly h ws body given = .ok out) : RawHeader out := by
   unfold RawProc.assembly at read
   repeat' first | split at read | contradiction | obtain ⟨_,_,read⟩ := bind_ok read
   cases read
-  simp [RawHeader,Unlinked]
+  simp [RawHeader,Unlinked,RawProc.native]
 
 private theorem ambient (read : RawProc.ambient h name ty ee = .ok out) : RawHeader out := by
   unfold RawProc.ambient at read
   repeat' obtain ⟨_,_,read⟩ := bind_ok read
   cases read
-  simp [RawHeader,Unlinked]
+  simp [RawHeader,Unlinked,RawProc.native]
 
 private theorem worker (read : Inputs.worker path d = .ok out) : RawHeader out := by
   simp only [Inputs.worker,pure_bind] at read
@@ -89,11 +90,15 @@ private theorem worker (read : Inputs.worker path d = .ok out) : RawHeader out :
     unfold RawProc.mapping at made
     repeat' obtain ⟨_,_,made⟩ := bind_ok made
     cases made
-    simp [RawHeader,Unlinked]
-  all_goals try {cases read; simp [RawHeader,Unlinked]}
+    simp [RawHeader,Unlinked,RawProc.native]
+  all_goals try {cases read; simp [RawHeader,Unlinked,RawProc.native]}
   all_goals try exact ambient (of_mapError read)
+  all_goals try exact assembly (of_mapError read)
   all_goals obtain ⟨_,made,read⟩ := bind_ok read; cases read
-  all_goals first | exact foreign made | (have h := table (of_mapError made); exact h) | (have h := assembly (of_mapError made); exact h)
+  all_goals first
+    | (have h := table (of_mapError made); exact h)
+    | simpa [RawHeader] using foreign made
+    | simp [RawHeader]
 
 theorem raw_header (read : Inputs.classify path d = .ok (.proc raw)) : RawHeader raw := by
   simp only [Inputs.classify,pure_bind] at read

@@ -44,8 +44,4 @@ def AmbientOp.outputNames : AmbientOp → List String
   | .expressionGroup _ _ _ rest => (List.range (rest.length + 2)).map fun i => s!"result{i}"
   | _ => ["result"]
 
-def AmbientOp.signature (op : AmbientOp) : Result (List String) := do
-  return ((← op.inputs).zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++
-    (op.outputNames.zip (← op.outputs)).map fun (name, ty) => name ++ "?:" ++ ty.spelling
-
 end Vive.Core

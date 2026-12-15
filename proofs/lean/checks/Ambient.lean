@@ -23,7 +23,8 @@ run_cmd do
       let tag := p.spelling ++ "." ++ opcode
       let some op := Vive.Core.AmbientOp.operation? tag | throwError "unknown {tag}"
       let names := (List.range (← IO.ofExcept op.inputs).length).map fun i => s!"x{i}"
-      let decl := String.intercalate " " (← IO.ofExcept op.signature)
+      let sig ← IO.ofExcept (Vive.Source.Ambient.signature op)
+      let decl := String.intercalate " " (sig.formals.map (·.render))
       let args := String.intercalate " " (names ++ ["result"])
       let text := s!"ambient fn leaf = {tag}\nproc evaluate in {decl} ok = result err =\n  call leaf {args} ?\n  return ok\nend\n"
       let files : Vive.Source.Files := { texts := [("leaf.vive",text)] }

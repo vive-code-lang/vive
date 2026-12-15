@@ -15,7 +15,7 @@ open Vive.Frontend.Inputs (worker)
 open Header (Symbol ColumnKey declaration_iff bind_iff)
 
 def raw (ln : Line) (hidden : Bool) (n : String) (w : WordWidth) : RawProc :=
-  {header := ln,name := n,sig := [],isPrivate := hidden,tableWidth := some w}
+  {header := ln,name := n,isPrivate := hidden,worker := .table w}
 
 def WorkerName (column : Bool) (n : String) :=
   Symbol n ∨ column = true ∧ ∃ owner field, ColumnKey n owner field

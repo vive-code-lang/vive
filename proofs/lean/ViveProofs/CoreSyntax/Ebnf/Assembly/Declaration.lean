@@ -13,7 +13,7 @@ open Physical.Assembly (declaration_iff leaf)
 
 def Read (hd : Line) (src : Array Line) (raw : RawProc) (f : Signature) :=
   ∃ args, hd.words = "asm"::args ∧ RawProc.assembly hd args src = .ok raw ∧
-    Signature.parse raw.sig = .ok f
+    Signature.parse (args.drop 2) = .ok f
 
 def Source (g : Grammar.Rules) (hd : Line) (src : List Line) :=
   ∃ name, ∃ s : Segments, hd.words = ["asm","proc",name] ++ s.words ∧ Header.Symbol name ∧
@@ -22,13 +22,14 @@ def Source (g : Grammar.Rules) (hd : Line) (src : List Line) :=
 theorem Rules.read_iff (r : Rules g) : (∃ raw frame, Read hd src raw frame) ↔ Source g hd src.toList := by
   constructor
   · rintro ⟨raw,f,args,tag,parse,frame⟩
-    obtain ⟨n,ws,vs,rfl,valid,ne,parts,rfl⟩ := declaration_iff.mp parse
+    obtain ⟨n,ws,vs,_,rfl,valid,ne,parts,_,rfl⟩ := declaration_iff.mp parse
+    change Signature.parse ws = .ok f at frame
     obtain ⟨s,eq,canon,term⟩ := r.methods.signature_iff.mp ⟨f,frame⟩
     exact ⟨n,s,by rw [tag,eq]; rfl,valid,canon,term,r.groups_iff.mpr ⟨vs,ne,parts⟩⟩
   · rintro ⟨n,s,tag,name,ok,signature,groups⟩
     obtain ⟨vs,ne,body⟩ := r.groups_iff.mp groups
     obtain ⟨f,read⟩ := r.methods.signature_iff.mpr ⟨s,rfl,ok,signature⟩
-    exact ⟨leaf hd n s.words vs,f,_,tag,declaration_iff.mpr ⟨_,_,_,rfl,name,ne,body,rfl⟩,read⟩
+    exact ⟨leaf hd n f vs,f,_,tag,declaration_iff.mpr ⟨_,_,_,f,rfl,name,ne,body,read,rfl⟩,read⟩
 
 theorem Source.original (src : Source g hd body) (r : Rules g) :
     ∃ parts, Grouped g (ref "storage-assembly") parts ∧ parts.flatten = hd.words ++ ["\n"] ++ content body ++ finish := by

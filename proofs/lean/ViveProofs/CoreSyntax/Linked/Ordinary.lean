@@ -10,7 +10,7 @@ import ViveProofs.CoreSyntax.Body.Position
 namespace ViveProofs.CoreSyntax.Linked
 open Vive.Source (Declaration Procedure)
 open Vive.Core (Proc ProcedureName)
-open Vive.Frontend (Vocabulary Inputs parseModule procedure locatedLine rawSignature decorate)
+open Vive.Frontend (Vocabulary Inputs parseModule procedure locatedLine decorate)
 open Vive.Frontend.Inputs (classify ordinary)
 open Header (bind_iff)
 
@@ -52,7 +52,7 @@ def Typed (v : Vocabulary) (f : Inputs) (d : Declaration) (src : Procedure) (p :
 
 theorem typed_iff (v : Vocabulary) (file : Inputs) : read v file (ordinary file.path d src) = .ok p ↔
     Typed v file d src p := by
-  simp only [read,Vocabulary.scoped,procedure,rawSignature,ordinary,pure_bind,Bool.false_eq_true,if_false,
+  simp only [read,Vocabulary.scoped,procedure,ordinary,bind_assoc,pure_bind,Bool.true_or,if_true,
     bind_iff,pure,Except.pure,Except.ok.injEq,problem_iff,Resolved.read_iff]
   unfold Typed Contract BodyRead entry
   rw [←ordinary_body file.path d src]

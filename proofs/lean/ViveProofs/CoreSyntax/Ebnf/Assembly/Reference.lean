@@ -24,7 +24,7 @@ def Reference.readAssembly (r : Reference md) (hd : Line) (src : Array Line) :
     match parse : RawProc.assembly hd args src with
     | .error e => .error e
     | .ok worker =>
-      match sig : Signature.parse worker.sig with
+      match sig : Signature.parse (args.drop 2) with
       | .error e => .error e
       | .ok f =>
         have ok : Assembly.Read hd src worker f := ⟨_,eq,parse,sig⟩

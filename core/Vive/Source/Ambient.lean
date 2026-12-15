@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.AmbientSignature
 import Vive.Source.Ambient.Formula
+import Vive.Source.Signature.Types
 
 /-! Signatures and checked expressions for private native floating declarations. -/
 namespace Vive.Core
@@ -79,7 +80,11 @@ def operation (spelling : String) (words : List String) : Result AmbientOp := do
     unless words.isEmpty do throw s!"unexpected operands after '{spelling}'"
     pure op
 
-def signature (op : AmbientOp) : Result (List String) := do
-  return ["in"] ++ (← op.signature) ++ ["ok", "="] ++ op.outputNames ++ ["err", "="]
+def signature (op : AmbientOp) : Result Signature := do
+  let slot := fun (ty : Ty) name live => Field.slot {name,type := some ty.spelling,live}
+  let args := (← op.inputs).zipIdx.map fun (t,i) => slot t s!"x{i}" true
+  let names := op.outputNames
+  let results := (names.zip (← op.outputs)).map fun (n,t) => slot t n false
+  return {entry := args ++ results,ok := ⟨true,names⟩,err := ⟨true,[]⟩}
 
 end Vive.Source.Ambient

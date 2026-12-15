@@ -425,8 +425,8 @@ def Context.physical (ctx : Context) (s : Scope) (r : Row) (words : List String)
     let "private" :: "ambient" :: "fn" :: name :: "=" :: spelling :: expr := line.words |
       line.problem "expected ambient fn NAME = OPERATION"
     let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{ctx.path}:{r.number}: {msg}"
-    let frame ← Signature.parse (← Ambient.signature op)
-    let frame := {frame with logical := some {success := op.outputNames}}
+    let frame ← Ambient.signature op
+    let frame := {frame with logical := some {success := frame.ok.fields}}
     let (n,c) ← Frame.Callable.ofProcedure line ⟨name,frame,false⟩
     return {s with calls := s.calls.declare n c ctx.exportedOnly}
   let (header,proc) ← physicalProcedure ctx.typeName? r line words

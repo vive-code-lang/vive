@@ -58,26 +58,29 @@ private theorem resolved_origins (sig : Vive.Source.Signature) (args : List Slot
   exact h before member
 
 theorem procedure (h : Templates s) (read : Vive.Frontend.procedure s.resolve rs fs file imports raw = .ok d) : Formals d := by
-  simp only [Vive.Frontend.procedure,pure_bind,bind_pure] at read
-  split at read
-  · rename_i spec _
+  cases route : raw.worker <;> simp only [Vive.Frontend.procedure,route,bind_assoc,pure_bind] at read
+  case map spec =>
     cases read
     exact mapped spec raw.name file raw.header.location raw.isPrivate
-  split at read
-  · exact tabulated (by simpa only [bind_pure] using read)
-  obtain ⟨sig,_,read⟩ := bind_ok read
-  obtain ⟨_,made,read⟩ := bind_ok read
-  let frame := Vive.Frontend.providerFrame s.resolve raw.nativeLeaf sig
-  let enabled := (!raw.isMethod && raw.nativeLeaf.isNone) || frame.openReceiver?.isSome
-  have args := resolved_origins frame _ enabled (header h (of_mapError made))
-  split at read
-  · cases read; exact args
-  split at read
-  · repeat' obtain ⟨_,_,read⟩ := bind_ok read
-    cases read; exact args
-  have same := congrArg Proc.args (CoreSyntax.Body.finished read).header
-  change d.args = _ at same
-  unfold Formals; rw [same]; exact args
+  case table w => exact tabulated read
+  case code p =>
+    obtain ⟨_,made,read⟩ := bind_ok read
+    have args := resolved_origins p.frame _ true (header h (of_mapError made))
+    have same := congrArg Proc.args (CoreSyntax.Body.finished read).header
+    change d.args = _ at same
+    unfold Formals; rw [same]; exact args
+  case method sig =>
+    obtain ⟨_,made,read⟩ := bind_ok read
+    cases read
+    have args := resolved_origins sig _ sig.openReceiver?.isSome (header h (of_mapError made))
+    exact args
+  case foreign b =>
+    obtain ⟨_,made,read⟩ := bind_ok read
+    let frame := Vive.Frontend.providerFrame s.resolve b.target b.procedure.frame
+    repeat' obtain ⟨_,_,read⟩ := bind_ok read
+    cases read
+    have args := resolved_origins frame _ frame.openReceiver?.isSome (header h (of_mapError made))
+    exact args
 
 theorem fromFiles (read : Vive.Frontend.fromFiles files = .ok source) (hit : d ∈ source.program.procs) : Formals d := by
   obtain ⟨_,_,read⟩ := bind_ok read

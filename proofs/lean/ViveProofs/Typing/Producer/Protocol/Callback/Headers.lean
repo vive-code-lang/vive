@@ -84,41 +84,37 @@ private theorem table (read : WordTable.procedure name file loc private_ width r
 
 private theorem issued (read : procedure resolve rs fs file imports raw = .ok d) (info : RawHeader raw) :
     claim.Holds d := by
-  simp only [procedure,pure_bind,bind_pure] at read
-  split at read
-  · rename_i spec _
+  cases route : raw.worker <;> rename_i b <;> simp only [procedure,route,bind_assoc,pure_bind] at read
+  case map =>
     cases read
-    exact map_spec spec raw.name file raw.header.location raw.isPrivate false
-  split at read
-  · exact table (by simpa only [bind_pure] using read)
-  obtain ⟨_,_,read⟩ := bind_ok read
-  obtain ⟨p,made,read⟩ := bind_ok read
-  obtain ⟨leaf,method,mode,cb,args,locals⟩ := header (of_mapError made)
-  have slots (sig : Vive.Source.Signature) (infer : Bool) :
-      Clear (if infer then Header.resultOrigins sig p.args else p.args) ∧ Clear p.locals := by
-    refine ⟨?_,by simp [Clear,locals]⟩
-    split
-    · obtain ⟨_,eq,_⟩ := CoreSyntax.Resolved.origin_map sig p.args
-      simpa only [eq,Clear,List.forall_mem_map] using args
-    · exact args
-  split at read
-  · cases read
+    exact map_spec b raw.name file raw.header.location raw.isPrivate false
+  case table => exact table read
+  all_goals
+    obtain ⟨p,made,read⟩ := bind_ok read
+    obtain ⟨leaf,method,mode,cb,args,locals⟩ := header (of_mapError made)
+    have slots (sig : Vive.Source.Signature) (infer : Bool) :
+        Clear (if infer then Header.resultOrigins sig p.args else p.args) ∧ Clear p.locals := by
+      refine ⟨?_,by simp [Clear,locals]⟩
+      split
+      · obtain ⟨_,eq,_⟩ := CoreSyntax.Resolved.origin_map sig p.args
+        simpa only [eq,Clear,List.forall_mem_map] using args
+      · exact args
+  case method =>
+    cases read
     refine known (fun _ => cb) ⟨?_,fun _ => slots _ _,fun transport=>?_⟩
     · change Unlinked p.nativeLeaf
       simp [leaf,Unlinked]
     change (p.foreignMode == .transport) = true at transport
     rw [mode] at transport
     cases transport
-  split at read
-  · rename_i native hit
+  case foreign =>
     obtain ⟨cb_,pick,read⟩ := bind_ok read
     repeat' obtain ⟨_,_,read⟩ := bind_ok read
     cases read
-    obtain ⟨plain,src⟩ := info
-    rw [hit] at plain src
+    obtain ⟨plain,src⟩ := info b route
     refine known ?_ ⟨plain,fun _ => slots _ _,fun _ => ⟨rfl,locals⟩⟩
     intro bad
-    by_cases there : raw.callback = none
+    by_cases there : b.callback = none
     · simp [there,Option.mapM,pure,Except.pure] at pick
       exact pick.symm
     exact (required (src there) bad).elim

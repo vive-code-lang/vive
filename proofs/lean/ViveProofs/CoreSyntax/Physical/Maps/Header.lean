@@ -103,7 +103,7 @@ theorem spec_iff : h.spec hidden = .ok s ↔ Resolved h hidden s := by
     simp only [eq_comm,exists_and_left]
 
 def worker (ln : Line) (hidden : Bool) (sourceName? : Option String) (h : MapHeader) (s : MapSpec) : RawProc :=
-  {header := ln, name := h.name, sourceName?, sig := [], isPrivate := hidden, byteMap := some s}
+  {header := ln, name := h.name, sourceName?, isPrivate := hidden,worker := .map s}
 
 theorem mapping_iff : RawProc.mapping ln hidden sourceName? args = .ok out ↔
     ∃ h s, HeaderForm args h ∧ Resolved h hidden s ∧ out = worker ln hidden sourceName? h s := by
