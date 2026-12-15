@@ -3,12 +3,16 @@ private proc add_one in n:word ok = err =
   return ok
 end
 
-family Launch Op Cut
+family Launch Op Cut Worker
   static for version in [1]
     static if version == 0
       proc step in a:word b:word ok = err =
         {Op} add_one add_one {Cut} a -> ready ready
       ready:
+        return ok
+      end
+      proc relay in a:word b:word ok = err =
+        call {Worker} with a b ?
         return ok
       end
     pub fn worker():word
@@ -20,8 +24,8 @@ family Launch Op Cut
         if !try parallel invoke add_one(
           a
         ) | invoke add_one(b) fail
-        invoke step(a, b)?
+        invoke relay(a, b)?
         return a +% b
-instantiate Launch fork with
+instantiate Launch fork with step
 
 fn main():word => worker()?

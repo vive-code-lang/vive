@@ -91,6 +91,8 @@ the family expands in another file, migration adds `!{spawn}` to the
 declaration in the family. A `fork` or `parallel` in a
 [skipped static arm](../tests/migration/skipped_launch.vive491) also
 adds `!{spawn}` to the public worker and its checked public callers.
+Migration follows a skipped direct call when its target names one local
+worker declaration. Checked private instances keep their own call edges.
 When a family supplies the launch keyword or a fork’s required `with`,
 migration uses the expanded instruction to edit the original operand cut.
 If a selected direct call gets its optional marker from an input, migration

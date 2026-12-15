@@ -1,7 +1,35 @@
 """Declare authority for public callers that can reach a draft worker launch."""
 from collections import defaultdict
 
-from .signatures import headers
+from .products import name_end
+from .signatures import declaration_name, headers
+
+
+def _local_calls(src):
+    """Resolve unselected storage calls to unique declarations in their source file."""
+    if not src.skipped_calls:
+        return
+    sites = defaultdict(list)
+    for h in headers(src):
+        if h.kind == "proc":
+            sites[h.name].append(f"{src.path}:{h.tokens[0].line}")
+    private = {site for _, (site, hidden) in src.call_graph[0] if hidden}
+    expanded = defaultdict(set)
+    for line, (_, words) in src.trace("inactive_worker"):
+        if len(words) > 1:
+            expanded[line].add(words[1].partition("(")[0].partition("<")[0])
+    for line, row in src.skipped_calls:
+        if row[0].text.partition(".")[0] not in {"invoke", "call", "tail"}:
+            continue
+        end = name_end(row)
+        written = next((declaration_name(row, i) for i, t in enumerate(row) if t.start >= end), "")
+        names = expanded[row[0].line]
+        if not names or "{" in written:
+            names = names | {written}
+        for name in names:
+            targets = sites.get(name, ())
+            if len(targets) == 1 and targets[0] not in private:
+                yield f"{src.path}:{line}", targets[0]
 
 
 def propagate(files):
@@ -22,6 +50,10 @@ def propagate(files):
         declared.update(nodes.values())
         for caller, target in calls:
             callers[nodes[target]].add(nodes[caller])
+    for src in files.values():
+        for caller, target in _local_calls(src):
+            declared.add(caller)
+            callers[target].add(caller)
     pending = list(reached)
     while pending:
         for caller in callers[pending.pop()] - reached:
