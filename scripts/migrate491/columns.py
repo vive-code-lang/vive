@@ -905,8 +905,10 @@ def _ungroup(src, start, end, *, covered=False):
         if i and tokens[i-1].end == tokens[i].start and tokens[i-1].text.isidentifier():
             break
         src.replace(tokens[i].start, tokens[i].end, "")
+        src.selector_marks[tokens[i].start] = 1, ""
         if not covered:
             src.replace(tokens[j].start, tokens[j].end, "")
+            src.selector_marks[tokens[j].start] = 1, ""
         j += 1
     return tokens[i].start
 
@@ -1093,6 +1095,7 @@ def selector_sites(sources, arguments, renames):
 
     for src in sources.values():
         src.column_renames = renames
+        src.indexed_arguments = defaultdict(dict)
         src.column_owners = {(worker, byte): group for scope in src.column_scopes for worker, (group, byte) in scope}
     selected = {s: _Selectors(s) for s in sources.values()}
     calls = defaultdict(dict)
@@ -1150,16 +1153,29 @@ def selector_sites(sources, arguments, renames):
             return match[0]
         return [_OPERAND.sub(project, value)]
 
-    for body, pos in sorted(split, key=lambda k: (k[0].path, k[1])):
+    for body, pos in sorted(calls, key=lambda k: (k[0].path, k[1])):
         used = selected[body]
-        role = "selected_operand" if pos in used.operations or pos in used.places else "catalog_count"
         term = NAME.match(body.text, pos)
+        separate = (body, pos) in split
+        indexed = pos in used.indexed and term and OPEN_INDEX.match(body.text, term.end())
+        if not indexed and not separate:
+            continue
         sites = []
         for site, first in sorted(calls[body, pos].items()):
             file, line = site
             _, value = expand_name(term[0], body.origins[file][line - 1][4])
-            sites.extend((body, site, (), v) for v in spellings(used, pos, site, first, value))
-        body.bound_names[term.span()] = [(role, sites)]
+            view = indexed and "[" in value
+            if not view and not separate:
+                continue
+            names = spellings(used, pos, site, first, value)
+            if view:
+                # A byte view's own index comes before the one in the body.
+                body.indexed_arguments[pos][site] = names[0]
+            if separate:
+                sites.extend((body, site, (), v) for v in names)
+        if separate:
+            role = "selected_operand" if pos in used.operations or pos in used.places else "catalog_count"
+            body.bound_names[term.span()] = [(role, sites)]
     for src, arg in shared:
         supplied = selected[src]
         if arg in supplied.indexed:
@@ -1420,19 +1436,24 @@ def _forward_index(src, pos, indexed, shadow):
     members = defaultdict(list)
     for site, rows, name in src.member_terms.get(pos, ()):
         members[site, name.partition(".")[0]].append((rows, name))
-    uses = []
+    complete = src.indexed_arguments.get(pos, {})
+    uses = [(src, site, (), value) for site, value in complete.items()]
     for site, name in sorted(shadow):
+        if site in complete:
+            continue
         terms = members.get((site, name))
         if not terms:
             terms = [(rows, name) for rows in src.type_rows.get((pos, site, name), [()])]
         uses.extend((src, site, rows, value) for rows, value in terms)
     for r in sorted(indexed):
+        src.files[Path(r.site[0])].bindings["used"].append(r.owner)
+        if r.site in complete:
+            continue
         # The same column can have both dotted and flat reads at one site.
         key = r.owner + "::" + r.worker[len(r.owner) + 1:]
         groups = [rows for rows, _ in members.get((r.site, key), ())]
         groups.extend(src.type_rows.get((pos, r.site, r.worker), ()))
         uses.extend((src, r.site, rows, r.spelling(r.owner)) for rows in groups or [()])
-        src.files[Path(r.site[0])].bindings["used"].append(r.owner)
     _bound_operand(src, term, uses)
     return True
 

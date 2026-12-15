@@ -566,6 +566,13 @@ two loops change what `Store.fee` selects. The first loop reads
 the loops the original `Store::fee[0]` gives 3. Migration keeps
 all three choices, giving 543.
 
+A [byte view](../tests/migration/indexed_views.vive491) can already
+contain an index. Here `Read` receives `Shop::text[1]` as its bonus
+and reads byte zero, the letter D. For the next call from `main`,
+the bonus comes from a local array. Within `Quote`, each row
+chooses both the text column and its slot. The three sums are
+136, 133 and 75.
+
 A [row that mixes tables and columns](../tests/migration/mixed_charges.vive491)
 keeps the table names `Levy` and `Zone_A`. The middle row uses
 `Fare::rate`. The three indexed reads give 3, 7 and 5.

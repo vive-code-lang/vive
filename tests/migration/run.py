@@ -66,6 +66,7 @@ OUTCOMES = {
     "joined_prices": 444343436365,
     "mixed_charges": 375,
     "rebound_price": 543,
+    "indexed_views": 136133075,
     "shadow_prices": 13147978,
     "selected_mask": 229,
     "price_guards": 5455,
