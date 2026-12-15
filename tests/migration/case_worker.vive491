@@ -11,3 +11,8 @@ fragment ReadRows
 fragment ReadReport worker slot
   slot:Report := worker(7)?
   sum += extract(move slot)?
+
+family Probe name target=Make
+  fn name():word
+    Make := fn(n:word):word => n + 2
+    return {target}(40)?

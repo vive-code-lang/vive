@@ -10,7 +10,9 @@ fn extract(take r:Report):word
     Value(v) => return v
     u8(v) => return v
     Valid(v) => return v
+instantiate Probe probe
 fn main():word
+  guard probe()? == 42
   guard local_case()? == 19
   sum:word := 0
   expand ReadRows

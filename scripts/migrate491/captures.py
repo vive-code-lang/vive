@@ -1576,7 +1576,8 @@ def _lexical_workers(files, scopes, operations, declared, origins, owner, names)
                     rebound[binding] = "selected_worker"
                 elif linked or explicit or local or (selector and closure) or (composed and (closure or alias or quote)):
                     rebound.setdefault(binding, "worker")
-                target = _worker_name(name, callee, closure or alias, quote or explicit or (closure and not local))
+                selected = closure and (not local or formal in scope.default_sources)
+                target = _worker_name(name, callee, closure or alias, quote or explicit or selected)
                 importer = caller if alias and not closure else None
                 sources[provider, term.span(), binding, composed].append((src, key, rows, target, importer))
 
