@@ -7,7 +7,7 @@ import ViveProofs.Libraries.BTree.Into.Capture
 `BTree.certify files root` checks every retained `btree_get_key_value`,
 `btree_get`, `btree_copy`, `btree_set_get`, `btree_bound` and `btree_set_bound`,
 first and last readers for maps and sets, cursors, shared ranges,
-iterators, filter visits and tickets in the selected graph. `Verified.found` recovers the worker,
+iterators, filters, append operations and tickets in the selected graph. `Verified.found` recovers the worker,
 its concrete key and payload types, its comparison procedure, and
 the order granted to that key by the source declarations.
 
@@ -193,7 +193,20 @@ end at most 40 + 5n. The worker preserves the node allocation,
 words outside the constructed tree, links and memory. The
 proof accounts for the final digit comparison, balanced child
 sizes, pending separators and each resumed child. It applies
-to the rebuild itself. The public bulk operations are separate.
+to the rebuild itself.
+
+`Verified.append` gives map and set append on trees with the
+same key order, space for the consuming paths and a reusable
+second arena. `Append.Outcome.bindings` identifies every result
+pair. All second pairs survive, even on ties between differently
+represented keys. Each first pair survives exactly when the
+second input has no equivalent key. The second tree is empty.
+An empty input needs no allocation. Otherwise, the checked sum
+and reservation precede the first transfer. On overflow or refusal
+both inputs are intact. `Append.History` records each displaced
+first pair's release. A successful merge then releases the first
+arenas, recycles the second and builds the index from dense slots.
+Splitting a tree remains a separate obligation.
 
 `Into.Verified.projected` includes the consuming set, key and
 value projections. `Into.Projection.history` transfers the
