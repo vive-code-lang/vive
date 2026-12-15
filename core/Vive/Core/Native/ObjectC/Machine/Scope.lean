@@ -82,7 +82,9 @@ private def sources (q : CheckedProc) : Array (Option Nat) :=
     | .step (.openSlice dst src ..) .. | .step (.borrowCell dst src _) .. => acc.setIfInBounds dst (some src)
     | _ => acc) (Array.replicate q.decl.slots.length none)
 
-def scope (q : CheckedProc) (rs : List Record) (w : Code) : Scope :=
+/-- Group calls supply their own alignments. Inlining lets them skip
+    the scan of `q.code` for the unused local list. -/
+@[inline] def scope (q : CheckedProc) (rs : List Record) (w : Code) : Scope :=
   let inputs := borrowed q
   ⟨w.worker.vars,(q.decl.slots.map (fun v => kind rs v.ty)).toArray,⟨q.code.toList.filterMap alignment,inputs⟩,
     if inputs.isEmpty then #[] else sources q⟩

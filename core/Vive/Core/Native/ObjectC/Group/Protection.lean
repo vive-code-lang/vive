@@ -39,7 +39,12 @@ def flow (table : Plan) (pc : Nat) : Instr → Prop
   | .step op y n => Locals.free (guards table pc) (Machine.writesSlot op) ∧
       ∀ ok : Bool, after (guards table pc) op ok ⊆ guards table (if ok then y else n)
   | _ => True
-instance : Decidable (flow tab pc ins) := by unfold flow; split <;> infer_instance
+instance : Decidable (flow tab pc ins) := by
+  -- Specialize membership to frame slot numbers.
+  letI (a b : List Nat) : Decidable (a ⊆ b) :=
+    decidable_of_iff (a.all b.contains) (by simp; rfl)
+  unfold flow
+  split <;> infer_instance
 
 def pointer (ctx : Machine.Scope) (i : Nat) := (ctx.kind i).points
 
