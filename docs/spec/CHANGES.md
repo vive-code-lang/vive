@@ -4,6 +4,18 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 501 / contract 513 — Public type promises, stored methods and supplied columns
+
+Under [S-FRAME-001](../../surface/spec/SPEC.md#s-frame-001), a stored closure reports selected interface methods in order of first use. Review `methods`, each method’s roles and the declarations named in its type arguments before accepting a changed package fingerprint.
+
+A supplied column keeps its selection through helper defaults. An unfilled default can still refer to a nearer column. An unrelated row preserves the suffix of a generated name until another row binds that complete name. Check which declaration your default selects when upgrading a template.
+
+For VC-012, a [package contract](../../core/design/packages.md) can pin `type` under an exported record or variant name. Run `./vive package contract DIR --entry Row` to inspect a public `Row`. Pin its shape if a caller depends on visible field order, defaults or case payloads. A new field can change which arguments a call supplies through `..row`.
+
+For [Lean clients of retained declarations](../../proofs/lean/README.md), use `Physical.sourceOf` to obtain the `HeaderSource` required by `Certificate.binding`, `Certificate.implementation` and `package_implementation`. It replaces the separate Boolean tests.
+
+VC-008 worker evidence now covers additional callers with literals and opaque inputs. In Lean, give `Copies` a literal lookup, pass the checked program to `Entry.initialized` and `Entry.locals`, and supply `Origin.editable`. `Entry.signature` returns the row directly. Both certificates extend `Entry.Caller`. Read the row from `Projected.args` and its typing equality from `Projected.shape`.
+
 ## Draft 500 / contract 512 — Common integer inputs, native tables and draft migration
 
 Under VC-001 and VC-007, a Boolean can share a bare generic value or read parameter with a structural integer that admits both 0 and 1. The integer supplies the width in inferred fields and array elements too. Use an explicit conversion for a nominal domain or a narrower range.
@@ -11340,3 +11352,5 @@ Interface review at `1adc522f3b9ca303a67aa874c7f23d59da2d8ffd`: Reviewed supplie
 Interface review at `a0958bacb186e48234e64e744f5b2cf26450e62a`: Reviewed byte-prefix units, stored-word demand, native stride selection, B-tree split proofs, wide worker widths, and concurrent draft reader builds. Source rules are unchanged.
 
 Interface review at `7e9fb910cbf4715dae27bb35699c99240ddd8885`: Reviewed Boolean peers, literal and spelling tables, optimized native initializers, mixed draft index units and retired task evidence.
+
+Interface review at `06dc3b8f27655862dbe3c5eb892a5ecbbf5e6408`: Reviewed public type promises, stored method and column selections, C worker evidence, scalar writeback, B-tree insertion, BF16 reexports and scoped draft method reads.
