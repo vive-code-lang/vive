@@ -72,6 +72,9 @@ number = "vive_sample"
     run("lock")
     run("lock", project=standard)
     sdk = sdk.rename(work / "vive")
+    for directory in (sdk / "std", sdk / provider):
+        shared = directory.rename(work / directory.name)
+        directory.symlink_to(shared, target_is_directory=True)
     dist, = vive.runtime.parents[1].glob("vive_compiler-*.dist-info")
     shutil.copytree(dist, work / dist.name)
     run("check", "--locked", project=standard)
@@ -83,9 +86,10 @@ number = "vive_sample"
     sample(12)
     staged = work / "adjusted-c"
     report = json.loads(run("emit", "--locked", "-o", staged))
-    assert {str(lib / "adjust.vive"), str(lib / "offset.h")} <= set(report["sources"])
+    assert {str(lib.resolve() / "adjust.vive"), str(lib / "offset.h")} <= set(report["sources"])
     # A consumer can compile the emitted provider after the SDK has moved on.
-    shutil.rmtree(lib)
+    lib.unlink()
+    shutil.rmtree(work / "adjust")
     result = client / "offline.so"
     subprocess.run([CC, "-shared", "-fPIC", "-I", staged / "runtime", "-I", vive.runtime,
                     *(staged / unit for unit in report["units"]), "-o", result], check=True)

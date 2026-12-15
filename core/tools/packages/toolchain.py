@@ -100,8 +100,8 @@ class Toolchain:
         self.headers = root.headers
         # The same include can resolve to different providers after a checkout moves.
         self.quote_dir = str(root.path.parent) if root.headers else None
-        self.sdk_headers = [path for pkg in packages if pkg.sdk and pkg.path != STDLIB
-                            for path in pkg.path.parent.rglob("*.h")]
+        self.sdk_headers = [path for pkg in packages if (home := pkg.sdk_manifest) and home != STDLIB
+                            for path in home.parent.rglob("*.h")]
         located = args.debug_info or any(f.startswith("-g") for f in args.cflag)
         self.wheel = None if root.headers or self.sdk_headers or located else session.wheel
         if args.action in ("emit", "loops"):
