@@ -181,8 +181,18 @@ def markedKey (mark : LocalMark) (name : String) :=
   if mark.spelling?.isNone && !privateName name then name
   else "{" ++ (mark.spelling?.filter privateName).getD name ++ "}"
 
+/-- An inferred column can share the written prefix of a loop keyword.
+    Keep the completed place as well as the keyword. -/
+private def loopWord? (t value : Token) (holes : LocalMarks) : Option String := do
+  let .composed [(0,m)] := value.role | none
+  let (0,root) :: _ := holes | none
+  guard (m.spelling?.any privateName && !privateName t.text)
+  let word := t.text.take root.width ++ value.text.drop m.width
+  guard (word matches "static" | "for" | "expand" | "in")
+  return word
+
 def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex : Lexical := {}) :=
-  compose t holes (fun part => if part.contains '{' then bindName env part else part)
+  let value := compose t holes (fun part => if part.contains '{' then bindName env part else part)
     fun i mark key =>
       let binder := cellKey env (markedKey mark key)
       match lex.binding? env t i key binder with
@@ -193,6 +203,7 @@ def composed (env : Substitution.Bindings) (t : Token) (holes : LocalMarks) (lex
       | some value =>
         if binder.front == '{' && binder == value then (key,true)
         else (Substitution.spelling (key != t.text) value,false)
+  (loopWord? t value holes).elim value fun word => {value with text := word,role := .privateWord value.text}
 
 def explicitKey? (env : Substitution.Bindings) (t : Token) := (Family.wholeHole? t).filter env.contains
 

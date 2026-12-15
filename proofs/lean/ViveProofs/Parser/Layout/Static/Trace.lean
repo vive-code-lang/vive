@@ -86,11 +86,12 @@ private theorem joined (ts : Array Token) (i j : Nat) :
   dsimp only
   repeat' first | split | exact .refl | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
-private theorem composed (env t parts lex) : (Frame.RowBinding.composed env t parts lex).constructorName = none := by
-  have fresh (pending : Frame.LocalMarks) (text : String) :
-      ({t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse}).constructorName = none := by
-    split <;> rfl
-  exact fresh _ _
+private theorem composed (env t parts lex) : Located t (Frame.RowBinding.composed env t parts lex) := by
+  have fresh (pending : Frame.LocalMarks) (text : String) (kw : Option String) :
+      let place := {t with text,role := if pending.isEmpty then .ordinary else .composed pending.reverse}
+      Located t (kw.elim place fun word => {place with text := word,role := .privateWord place.text}) := by
+    cases kw <;> dsimp only [Option.elim] <;> (try split) <;> exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  exact fresh _ _ _
 
 private theorem aliased (read member t) : Located t (Frame.RowBinding.localToken read member t) := by
   have whole (o : Option (String × String)) :
@@ -160,7 +161,7 @@ private theorem copy (src sites env tokens i t) : Located t (Template.resolvedCo
   unfold Template.copy
   dsimp only
   repeat' first | split | exact ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  exact ⟨rfl,rfl,Nat.le_refl _,.inr (composed ..)⟩
+  exact composed ..
 
 theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
   intro t mem

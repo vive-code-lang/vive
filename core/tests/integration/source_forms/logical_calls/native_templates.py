@@ -2958,6 +2958,23 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 14646)
         self.check_framed("sourceProgram")
 
+    def test_loop_keywords_and_private_places_can_share_a_prefix(self):
+        fn = self.export("""fragment Pick(place dst)
+  static for intro step tail decl in [tatic or n let]
+    decl i{tail}:word
+    i{tail} = 3
+    s{intro} f{step} s, f i i{tail} [4 6, 7 8]
+      dst +%= s +% f *% 10 +% i
+    dst +%= i{tail}
+pub fn caller():word
+  i := 9
+  x := 0
+  expand Pick(x)
+  return x *% 10 +% i
+""", [])
+        self.assertEqual(observe(fn)[0], 1289)
+        self.check_framed("sourceProgram")
+
     def test_selected_input_named_in_keeps_the_loop_column_private(self):
         fn = self.export("""fragment Sum(place dst, syntax {in}, syntax operand)
   {in} for k in [7]
