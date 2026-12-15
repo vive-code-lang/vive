@@ -2948,14 +2948,15 @@ family Step(name, amount=1)
   fn step_{name}(n:word) -> result:word => n + amount
 
 instantiate Step(one)
-static for name amount in [small 1, same 0, large 2]
+static for name amount in [small 1, same 0,
+                           large 2]
   static if amount != 0
     instantiate Step(name, amount)
 ```
 
-To put the table on several lines, end the header with `[` and
-start the closing line with `]`. A tuple such as `(name, amount)`
-can itself span lines.
+You can wrap a list or a tuple across lines in a declaration or
+worker. For a trailing comma, put the first item below `[` and `]`
+below the comma.
 
 Defaults can use earlier parameters. The [slot pool](../core/std/linked-list.md#reuse-stable-row-ids)
 uses `Fresh=(Entry(..0))` so most callers can omit the initializer.

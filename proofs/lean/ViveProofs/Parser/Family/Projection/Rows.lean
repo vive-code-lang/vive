@@ -43,9 +43,9 @@ inductive Choice (codes : Codes) (path : String) (lines : Array String) (i : Nat
       (family : Selected codes path ⟨Block.source lines i stop,{number:=i+1}⟩ env f) :
       Choice codes path lines i env previous (some (stop, .rows f none))
   | staged (key : (keyword? lines i).any (["let", "if", "else"].contains ·))
-      (use_ : Staged.Request path (FamilyBody.group lines i).2
+      (use_ : Staged.Request path (FamilyBody.group lines i true).2
         (1+i) env (Thunk.pure (.ok codes)) previous d codes.fragmentSites) :
-      Choice codes path lines i env previous (some ((FamilyBody.group lines i).1,d))
+      Choice codes path lines i env previous (some ((FamilyBody.group lines i true).1,d))
 
 /-- Reusing a parsed loop prefix preserves the complete result in every
     iteration, including errors in the header and the selected rows. -/

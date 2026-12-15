@@ -97,7 +97,7 @@ theorem table (valid : StaticSchema g) (src : Input s) (h : Literal n s rows t) 
       exact (Syntax.literal left).seq (Syntax.absent.seq (Syntax.literal right))
     · obtain ⟨_,payload,sep⟩ := items valid src.advance entries_ positive
       obtain ⟨right,rfl⟩ := closed sep tail
-      exact (Syntax.literal left).seq (payload.present.seq (Syntax.literal right))
+      exact (Syntax.literal left).seq ((payload.seq .absent).present.seq (Syntax.literal right))
   exact parsed.grant (valid.rules _ _ (by simp [staticShapes]))
 
 /-- Named declaration and statement rows use the same optional opening. -/
@@ -113,7 +113,8 @@ theorem namedCollection (valid : StaticSchema g) (src : Input s) (h : ByName env
       exact key.seq .absent
     · exact key.seq (fieldsSyntax tail).present
   have selector := parsed.grant (valid.rules "named-rows" namedRows (by simp [staticShapes]))
-  exact ⟨selector.grant (valid.rules _ _ (by simp [staticShapes])),selector.grant (valid.rules _ _ (by simp [staticShapes]))⟩
+  have rows := selector.grant (valid.rules "family-rows" _ (by simp [staticShapes]))
+  exact ⟨rows,rows.grant (valid.rules _ _ (by simp [staticShapes]))⟩
 
 private theorem bound (valid : StaticSchema g) (src : RangeBound none s n) : Syntax g (ref "family-bound") s (advance s) := by
   have num : Syntax g (.token "INT") s (advance s) :=

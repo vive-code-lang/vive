@@ -22,7 +22,7 @@ theorem line : Derives g vocabulary gap [newline t] := .token rfl
 
 private theorem after (h : Derives g vocabulary contents xs) : Derives g vocabulary interior (xs ++ [newline t]) := by
   cases h with
-  | seq data comma => rw [List.append_assoc]; exact .seq data (.seq comma line)
+  | seq data comma => rw [List.append_assoc]; exact .seq data (.present (.seq comma line))
 
 private theorem markedMiddle (h : Derives g vocabulary (optional contents) xs) :
     Derives g vocabulary (optional interior) (xs ++ Brackets.suffix xs) := by

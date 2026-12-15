@@ -2,7 +2,8 @@ static table Pixel
   red 7, blue 11
 record Pixel repr C ..Pixel:u8 derive copy forget
 
-static for role source in [weight Pixel, slot Pixel(..)]
+static for role source in [weight Pixel,
+                           slot Pixel(..)]
   static for (channel, n) in source
     fn {channel}_{role}():word => n
 

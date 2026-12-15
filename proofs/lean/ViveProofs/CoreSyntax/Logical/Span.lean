@@ -10,9 +10,9 @@ import ViveProofs.Text.Cursor
 namespace ViveProofs.CoreSyntax.Logical
 open Text (Suffix width)
 open Unicode (FirstLine)
-open Vive.Source.Rows (Cursor Row topLevel seekBy plainDepth nesting bodyStep bodyEnd)
+open Vive.Source.Rows (Cursor Row topLevel seekBy plainDepth nesting groupDepth bodyStep bodyEnd)
 
-open Vive.Surface.Frame.Logical.Rows (depthAfter)
+open Vive.Surface.Frame.Logical.Rows (depthAfter singleByte)
 
 private theorem closed (ts : List Vive.Surface.Token) (free : ∀ t ∈ ts, t.text ≠ "(") :
     ts.foldl (fun n t => depthAfter t.text n) 0 = 0 := by
@@ -28,14 +28,14 @@ private theorem whole (s : String) : s.toSubstring = Text.window s 0 s.toList :=
 
 /-- A physical row's depth agrees with the depth of its lexical tokens. -/
 theorem nesting_eq {text : String} {ts : Array Vive.Surface.Token}
-    (scan : Grammar.Lexer.Scan "" (.atPosition 1 1) text.toList (.ok ts.toList)) :
-    nesting text.toSubstring depth = ts.foldl (fun n t => depthAfter t.text n) depth := by
+    (scan : Grammar.Lexer.Scan "" (.atPosition 1 1) text.toList (.ok ts.toList)) (lists := false) :
+    nesting text.toSubstring depth lists = ts.foldl (fun n t => groupDepth lists n (singleByte t.text)) depth := by
   have all : Suffix text 0 (text.toList ++ []) := by simpa using Text.Suffix.start text
   unfold nesting
   split
   · rename_i quick
     simp only [Bool.and_eq_true,beq_iff_eq,Bool.not_eq_true'] at quick
-    obtain ⟨rfl,none⟩ := quick
+    obtain ⟨⟨rfl,rfl⟩,none⟩ := quick
     rw [←Array.foldl_toList]
     symm; apply closed
     obtain ⟨body,eq,all⟩ := scan.locations
@@ -49,9 +49,9 @@ theorem nesting_eq {text : String} {ts : Array Vive.Surface.Token}
       exact (Text.contains_false text '(').mp none present
     · rw [List.mem_singleton.mp eof] at open_
       exact (by decide : "<eof>" ≠ "(") open_
-  · cases fast : plainDepth text.toSubstring depth with
+  · cases fast : plainDepth text.toSubstring depth lists with
     | some n =>
-      rw [whole,Grammar.Lexer.Parentheses.plain_window all] at fast
+      rw [whole,Grammar.Lexer.Parentheses.plain_window all lists] at fast
       rw [←Array.foldl_toList]
       exact (Grammar.Lexer.Parentheses.projection scan rfl fast).symm
     | none =>

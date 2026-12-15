@@ -18,13 +18,13 @@ namespace Body
 open Vive.Surface.Frame.FamilyBody (group groupEnd)
 open Vive.Source.Rows (nesting)
 
-inductive Group (lines : Array String) : Nat → Nat → Nat → Prop where
-  | eof (past : lines.size ≤ i) : Group lines i d i
-  | done (live : i < lines.size) (closed : nesting lines[i].toSubstring d = 0) : Group lines i d (i+1)
-  | more (live : i < lines.size) (open_ : nesting lines[i].toSubstring d ≠ 0)
-      (tail : Group lines (i+1) (nesting lines[i].toSubstring d) stop) : Group lines i d stop
+inductive Group (lines : Array String) (lists : Bool) : Nat → Nat → Nat → Prop where
+  | eof (past : lines.size ≤ i) : Group lines lists i d i
+  | done (live : i < lines.size) (closed : nesting lines[i].toSubstring d lists = 0) : Group lines lists i d (i+1)
+  | more (live : i < lines.size) (open_ : nesting lines[i].toSubstring d lists ≠ 0)
+      (tail : Group lines lists (i+1) (nesting lines[i].toSubstring d lists) stop) : Group lines lists i d stop
 
-theorem groupEnd_iff : groupEnd lines i d = n ↔ Group lines i d n := by
+theorem groupEnd_iff : groupEnd lines i d lists = n ↔ Group lines lists i d n := by
   constructor
   · intro found
     rw [groupEnd] at found
@@ -44,7 +44,7 @@ theorem groupEnd_iff : groupEnd lines i d = n ↔ Group lines i d n := by
 termination_by lines.size-i
 
 theorem group_text (live : i < lines.size) :
-    (group lines i).2 = String.intercalate "\n" (lines.extract i (groupEnd lines i)).toList := by
+    (group lines i lists).2 = String.intercalate "\n" (lines.extract i (groupEnd lines i 0 lists)).toList := by
   unfold group
   dsimp only
   split

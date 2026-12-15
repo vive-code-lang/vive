@@ -100,22 +100,6 @@ private def declarationRows (rows : Array String) (site : Nat) (nominal : Bool) 
     else Frame.FamilyBody.groupEnd rows site
   rows.extract site end_
 
-/-- Preserve branch nesting and token adjacency, without comments or
-    incidental spacing from the source file. -/
-def projectedText (rows : Array String) : String := Id.run do
-  let mut margins : List Nat := []
-  let mut out := #[]
-  for row in rows do
-    unless Frame.FamilyBody.content row do continue
-    let margin := Frame.FamilyBody.padding row
-    margins := margins.dropWhile (· >= margin)
-    let text := match lex "" row 1 with
-      | .ok tokens => Frame.DeclarationFamily.tokenText {path := "",tokens} (tokens.size-1)
-      | .error _ => row.trim
-    out := out.push (String.mk (List.replicate (2*margins.length) ' ') ++ text)
-    margins := margin :: margins
-  return "\n".intercalate out.toList
-
 private def expression (tokens : Array Token) : String := Id.run do
   let mut out := ""
   let mut space := false
@@ -209,9 +193,18 @@ private def Scope.iteration? (g : Scope) (ts : Array Token) : Option (Array Toke
   let ts := ts.modify 1 fun t => {t with text := if op == "expand" then op else "for"}
   return ts.modify pos fun t => {t with text := "in"}
 
-private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
-    (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
-    (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
+private structure WrittenLoop where
+  binders : Frame.Family.Binders
+  cursor : Cursor
+  product : Bool
+  literal? : Option (Array (Array String))
+  input : String
+  selector : String
+
+private def literalRows (arity : Nat) (c : Cursor) :=
+  (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
+
+private def writtenLoop (path : String) (tokens : Array Token) : Option WrittenLoop := do
   let splice := tokens[1]?.any (·.text == "expand")
   -- Two written keys can name distinct columns after substitution.
   let head := fun tokens => (Pass.finish (Frame.Family.loopHead true splice id) {path,tokens}).toOption
@@ -229,8 +222,7 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let tokens := if product then (tokens.extract 0 stop).push tokens.back! else tokens
   let c := {c with tokens}
   let arity := b.fields.size
-  let literal := fun c => (Pass.finish (Frame.Family.readLiteral cell arity <* expect "<eof>") c).toOption.map (·.1)
-  let literal? := literal c
+  let literal? := literalRows arity c
   let input := match literal? with
     | none => expression (tokens.extract c.pos tokens.size)
     | some rows =>
@@ -240,10 +232,45 @@ private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
   let names := if b.tuple && arity == 1 then "(" ++ names ++ ")" else names
   let selector := (if splice then "static expand " else "static for ") ++
     b.index?.elim "" (· ++ ", ") ++ names ++ " in " ++ input ++ (if product then "(..)" else "")
+  return ⟨b,c,product,literal?,input,selector⟩
+
+/-- Preserve branch nesting and token adjacency, without comments or
+    incidental spacing from the source file. -/
+def projectedText (rows : Array String) : String := Id.run do
+  let mut margins : List Nat := []
+  let mut out := #[]
+  let mut next := 0
+  for i in [:rows.size] do
+    if i < next then continue
+    let row := rows[i]!
+    unless Frame.FamilyBody.content row do continue
+    let margin := Frame.FamilyBody.padding row
+    margins := margins.dropWhile (· >= margin)
+    let literal? := do
+      guard (control? row.toSubstring.trimLeft == some "for")
+      let (ts,stop) ← (Frame.StaticBlock.header "" rows i).toOption
+      let loop ← writtenLoop "" (Frame.rowTemplate ts)
+      guard loop.literal?.isSome
+      return (loop.selector,stop)
+    let text ← match literal? with
+      | some (text,stop) => do next := stop; pure text
+      | none => pure <| match lex "" row 1 with
+        | .ok tokens => Frame.DeclarationFamily.tokenText {path := "",tokens} (tokens.size-1)
+        | .error _ => row.trim
+    out := out.push (String.mk (List.replicate (2*margins.length) ' ') ++ text)
+    margins := margin :: margins
+  return "\n".intercalate out.toList
+
+private def Scope.loop (g : Scope) (path : String) (tokens : Array Token)
+    (catalog : String → Bool → Option Collection) (catalogs : Catalogs)
+    (possible : String → Bool → List Collection) : Option (Scope × Bool) := do
+  let ⟨b,c,product,literal?,input,selector⟩ ← writtenLoop path tokens
+  let tokens := c.tokens
+  let arity := b.fields.size
   let rows := fun (scope : Frame.Family.Scope) (name : String) =>
     if !product && name.startsWith "[" then do
       let raw ← (lex path name 1).toOption
-      literal {path,tokens := Frame.rowTemplate raw}
+      literalRows arity {path,tokens := Frame.rowTemplate raw}
     else (scope.boundRows name (b.tuple || arity > 1) arity product).toOption
   let forwarded := !g.loops.isEmpty &&
     let root := input.takeWhile (· != '.')
@@ -343,7 +370,8 @@ def fragmentContent (f : Frame.DeclarationFamily) : FragmentContent := Id.run do
   let mut previous? : Option Nat := none
   for i in [:f.body.size] do
     if i < stop || !Frame.FamilyBody.content f.body[i]! then continue
-    let (last,text) := Frame.FamilyBody.group f.body i
+    let selection := Frame.FamilyDirective.selection f.body[i]!.toSubstring.trimLeft
+    let (last,text) := Frame.FamilyBody.group f.body i selection
     stop := last
     let row := text.toSubstring.trimLeft
     let margin := Frame.FamilyBody.padding f.body[i]!

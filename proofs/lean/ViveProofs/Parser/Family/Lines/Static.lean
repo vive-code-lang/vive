@@ -53,11 +53,7 @@ theorem header (h : Header none s f t) (input : Stream s) : ∀ vs ∈ f.rows.to
 
 theorem block (h : Block path lines first b) : ∀ vs ∈ b.family.rows.toList, Written vs.toList := by
   obtain ⟨_,capture,⟨_,value,_⟩,_⟩ := h
-  apply header value
-  generalize b.body.first = pos at capture
-  cases capture with
-  | single scan _ => exact stream scan
-  | table _ _ _ _ scan => exact stream scan
+  exact header value (stream capture.2.1)
 
 end Lines
 

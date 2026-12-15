@@ -203,17 +203,15 @@ template-arguments = "(", [ template-argument, { ",", template-argument } ], ")"
 template-argument = ".." | family-constant | fragment-input | "[", [ static-family-row, { ",", static-family-row } ], "]" ;
 (* Breaks after the outer "[" and before its matching "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
-   A declaration continues when "[" ends its opening physical line.
+   A final comma needs both boundary breaks.
    With one bare binder, every unparenthesized cell is a separate row. *)
 family-bound = INT | catalog-name, [ code-selector ], { ".", name-part }
              | BYTE-STRING, ".", name-part | "(", logical-value, ")" ;
 family-range = [ family-bound ], ( ".." | "..=" ), family-bound ;
 named-rows = catalog-name, [ "(", "..", ")" ] ;
-family-rows = family-range | named-rows | "[", [ family-lines ], "]"
-            | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
-family-body-rows = family-range | named-rows | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
-                 | "[", NEWLINE, family-lines, ",", NEWLINE, "]"
-                 | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
+family-rows = family-range | named-rows | "[", [ family-lines, [ NEWLINE ] ], "]"
+            | "[", NEWLINE, [ family-lines, [ [ "," ], NEWLINE ] ], "]" ;
+family-body-rows = family-rows | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = static-family-cell, { static-family-cell } | "(", static-family-cell, { ",", static-family-cell }, ")" ;
 static-family-cell = family-constant | BE-QUOTED-BYTES | infix-op | static-family-number | "(", static-family-number, ")" ;

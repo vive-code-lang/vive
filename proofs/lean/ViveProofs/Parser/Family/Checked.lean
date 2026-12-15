@@ -36,9 +36,7 @@ private theorem headerChecked (path lines i) : Result path (Frame.StaticBlock.he
   intro ts _
   dsimp only
   split
-  · split
-    · exact Result.syntaxError (Site.atPosition (i+1) 1) "unterminated family rows"
-    · exact (Result.lex ..).bind (by intros; trivial)
+  · exact Result.syntaxError (Site.atPosition (i+1) 1) "unterminated family rows"
   · trivial
 
 theorem Block.checked (live : i < lines.size) : Result path (Frame.StaticBlock.read path lines i scope) := by

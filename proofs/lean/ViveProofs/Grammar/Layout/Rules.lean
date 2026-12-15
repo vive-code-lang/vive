@@ -35,31 +35,48 @@ inductive Shift (t : Token) : List Nat → List Token → List Nat → Prop
   | align (d : Dedents t.column levels k out) :
       Shift t levels (List.replicate k (dedent t)) out
 
-private def opens (last : Token) (depth : Nat) : List Token → Bool
-  | [] => last.text == "["
-  | t :: rest =>
-    if depth == 0 && t.line != last.line then last.text == "["
-    else opens t (Vive.Surface.Frame.Logical.Rows.depthAfter t.text depth) rest
+open Vive.Surface.Frame.Logical.Calls (loopHead literalSource nameFollows)
 
-/-- A declaration continues when its logical line ends in a bracket.
-    In a body a bracketed source may also share rows with its items. -/
+def afterPlain : List Token → List Token
+  | prev :: t :: xs =>
+    if t.text != "in" || nameFollows prev then afterPlain (t::xs) else t::xs
+  | _ => []
+
+def afterBinder (rest : List Token) :=
+  if rest[1]?.any (fun (t : Token) => t.text == "(") then
+    ((rest.drop 2).dropWhile (·.text != ")")).drop 1
+  else afterPlain (rest.drop 1)
+
+private theorem afterPlain_suffix (ts : List Token) : (afterPlain ts).IsSuffix ts := by
+  match ts with
+  | [] | [_] => simp [afterPlain]
+  | t :: s :: ts =>
+    have h := afterPlain_suffix (s::ts)
+    rw [afterPlain]
+    split
+    · exact h.trans (List.suffix_cons ..)
+    · exact List.suffix_cons ..
+
+/-- A bracketed static input continues at every indentation. -/
 def tableStart (head : Token) (rest : List Token) :=
-  Vive.Surface.Frame.Logical.Calls.literalHeader head rest &&
-    (head.column != 1 || opens head 0 rest)
+  loopHead head rest[0]? &&
+    let tail := afterBinder rest
+    literalSource tail[0]? tail[1]?
 
-theorem table_bracket (margin : head.column = 1) (h : tableStart head rest) :
+theorem table_bracket (h : tableStart head rest) :
     ∃ t ∈ head :: rest, t.text = "[" := by
-  have found : opens head 0 rest := by simpa [margin] using (Bool.and_eq_true_iff.mp h).2
-  clear h margin
-  generalize 0 = depth at found
-  induction rest generalizing head depth with
-  | nil => exact ⟨head,by simp,beq_iff_eq.mp found⟩
-  | cons t ts ih =>
-    rw [opens] at found
-    split at found
-    · exact ⟨head,by simp,beq_iff_eq.mp found⟩
-    · obtain ⟨w,mem,mark⟩ := ih _ found
-      exact ⟨w,List.mem_cons_of_mem _ mem,mark⟩
+  have found : (afterBinder rest)[1]?.any (·.text == "[") :=
+    (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).2).2
+  cases hit : (afterBinder rest)[1]? with
+  | none => simp [hit] at found
+  | some t =>
+    have mem : t ∈ afterBinder rest := List.mem_of_getElem? hit
+    have suffix_ : (afterBinder rest).IsSuffix rest := by
+      unfold afterBinder
+      split
+      · exact (List.drop_suffix ..).trans ((List.dropWhile_suffix _).trans (List.drop_suffix ..))
+      · exact (afterPlain_suffix _).trans (List.drop_suffix ..)
+    exact ⟨t, .tail _ (suffix_.subset mem), by simpa [hit] using found⟩
 
 /-- Visible boundaries in a bracketed table determine whether
     the opening and closing rows are shared with the items. -/

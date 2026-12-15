@@ -1370,7 +1370,9 @@ pub family Labels name {source}=Ink
     Next "dog"
 """
     old = capture(labels)["templates"]
-    assert capture(labels.replace("cat", "dog"))["templates"] != old
+    wrapped = labels.replace("[({source},Red)]", "[\n      ({source},Red)]")
+    assert capture(wrapped)["templates"] == old
+    assert capture(wrapped.replace("cat", "dog"))["templates"] != old
     assert capture(labels.replace("owl", "dog"))["templates"] == old
     assert capture(labels.replace('"cat"', r'b"c\x61t"'))["templates"] == old
     spread = labels.replace("book::{color}.text", "..book.text")
@@ -1389,7 +1391,9 @@ pub family Labels name source=Ink
 """
     old = capture(rows)["templates"]
     assert capture(rows.replace("First (", "Other ("))["templates"] != old
-    assert capture(rows.replace("cat", "dog"))["templates"] != old
+    wrapped = rows.replace("[({source},Red)]", "[({source},Red)\n  ]")
+    assert capture(wrapped)["templates"] == old
+    assert capture(wrapped.replace("cat", "dog"))["templates"] != old
     assert capture(rows.replace("owl", "dog"))["templates"] == old
     supplied = "pub fragment Rows(syntax Emit)\n  expand Emit(First)\n"
     assert capture(supplied)["templates"] != capture(supplied.replace("First", "Next"))["templates"]

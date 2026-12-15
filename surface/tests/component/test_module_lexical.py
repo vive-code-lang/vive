@@ -201,6 +201,15 @@ pub fn report():word => rankA_data()? * 10 + rankB_tail()?
 """
         self.assertEqual(report(source, []), 1)
 
+    def test_collection_follows_the_whole_binder(self):
+        source = """static table Fees
+  blue 17
+static for (in, fee) in Fees
+  fn {in}():word => fee
+pub fn report():word => blue()?
+"""
+        self.assertEqual(report(source, []), 17)
+
     def test_bound_column_keyword_replaces_the_lookup_option(self):
         source = """family Prices(lookup)
   codes Rate lookup cents:u8

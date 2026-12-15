@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Layout.Input
 
-/-! A declaration table has an opening bracket at the end
-    of its header line and a closing bracket on its own line.
+/-! A spaced list puts the first item below the opening
+    bracket and the closing bracket below the last item.
     These pairwise conditions record their physical boundaries
     independently of the parser's choice of table items. -/
 namespace ViveProofs.Grammar.Layout

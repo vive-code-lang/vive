@@ -142,17 +142,12 @@ structure StaticBlock where
 
 namespace StaticBlock
 
-def closing (line : String) := line.trimLeft.startsWith "]"
-
 def header (path : String) (lines : Array String) (start : Nat) : Except String (Array Token × Nat) := do
-  let number := start+1
-  let head := FamilyBody.group lines start
-  let tokens ← lex path head.2 number
-  unless tokens[tokens.size-2]?.any (·.text == "[") do return (tokens,head.1)
-  let stop := FamilyBody.next lines closing head.1
-  if stop == lines.size then failAt path (Site.atPosition number 1) "S_SYNTAX" "unterminated family rows"
-  let text := String.intercalate "\n" (lines.extract start (stop+1)).toList
-  return (← lex path text number,stop+1)
+  let head := FamilyBody.group lines start true
+  let tokens ← lex path head.2 (start+1)
+  if head.1 == lines.size && tokens.foldl (fun d t => Source.Rows.listDepth d t.text) 0 != 0 then
+    failAt path (Site.atPosition (start+1) 1) "S_SYNTAX" "unterminated family rows"
+  return (tokens,head.1)
 
 def read (path : String) (lines : Array String) (start : Nat)
     (scope : Option Family.Scope := none) : Except String StaticBlock := do

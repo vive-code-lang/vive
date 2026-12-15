@@ -42,12 +42,6 @@ abbrev WorkerSites := Array (List WorkerSite)
 
 namespace WorkerSites
 
-@[inline] private def depthAfter (depth : Nat) (key : String) :=
-  match key with
-  | "(" | "[" => depth+1
-  | ")" | "]" => depth-1
-  | _ => depth
-
 /-- A nested call or array can contain a selection arrow. Only
     a leading arm arrow can replace the worker's indented body. -/
 private def nestedWorker (ts next : Array Token) : Bool := Id.run do
@@ -55,7 +49,7 @@ private def nestedWorker (ts next : Array Token) : Bool := Id.run do
   let mut depth := 0
   for t in next do
     if depth == 0 && (t.text matches "=>" | ":=") then return t.text == ":="
-    depth := depthAfter depth t.text
+    depth := Source.Rows.listDepth depth t.text
   return true
 
 /-- A cleanup initializer with no written result can also be a
@@ -131,10 +125,10 @@ private def atKeyword (candidate : String → Bool)
 private def operatorInputs (inputs : Std.HashSet String) (ts : Array Token) : Array Nat := Id.run do
   if inputs.isEmpty then return #[]
   let mut positions := #[]
-  let mut depth := depthAfter 0 ts[0]!.text
+  let mut depth := Source.Rows.listDepth 0 ts[0]!.text
   for i in [1:ts.size-1] do
     let key := ts[i]!.text
-    depth := depthAfter depth key
+    depth := Source.Rows.listDepth depth key
     if depth == 0 && input inputs.contains key then positions := positions.push i
   return positions
 

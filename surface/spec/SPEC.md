@@ -5093,7 +5093,7 @@ fn labels<T>(limits:&Limits<T>) -> result:word
   return n
 ```
 
-A static loop can bind tuple rows, as in `static for (width, layout) in [(2,u16le), (4,u32le)]`. Each row substitutes its literal or symbol into the body at compile time. Each instance keeps its own lexical scope. For a multiline declaration family, end the first line with the opening bracket and start the final line with the closing bracket. Quoted row values use ordinary UTF-8 and byte escapes.
+A static loop can bind tuple rows, as in `static for (width, layout) in [(2,u16le), (4,u32le)]`. Each row substitutes its literal or symbol into the body at compile time. Each instance keeps its own lexical scope. Quoted row values use ordinary UTF-8 and byte escapes.
 
 In a logical procedure, `static expand` accepts the same rows and
 bindings as `static for`. It inserts each copy in the current lexical
@@ -5118,7 +5118,7 @@ reads the low four bits. The same rule applies to static directives,
 generated procedures and expanded fragments.
 [Member substitution](../../proofs/lean/ViveProofs/Parser/Layout/Template/Binding.lean)
 
-The outer brackets of a literal family table delimit its rows across physical lines. An index such as `rows[i].cost` can span lines inside the table. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline table ends its first logical line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
+In declarations and workers, a literal list can span lines and its items may share a line with either bracket. Outside parentheses, continuation lines stay inside the enclosing declaration or worker. An index such as `rows[i].cost` can span lines inside the list. A comma separates successive tuples and can precede a line break between cells. A trailing comma requires a line break after the opening bracket and another after the comma. Indentation resumes from the header after the closing bracket.
 
 Block comments in template declarations, tables and bodies can contain apparent brackets and import lines. The prepasses mask the full lexical comment while retaining each line break and scalar column, so only visible tokens delimit the table or introduce declarations. An `expand` after `*/` still runs at its written indentation. [Comment interval proof](../../proofs/lean/ViveProofs/CoreSyntax/Comments/Effect.lean)
 

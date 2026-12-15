@@ -102,8 +102,8 @@ theorem excludes (h : NoOpening {path,tokens:=ts}) : ¬ Grammar.Layout.Spaced ts
   | nil => simp [row,Grammar.Layout.Spaced] at geo
   | cons x xs =>
     rw [row] at geo
-    obtain ⟨margin,opened,_⟩ := geo
-    obtain ⟨t,mem,mark⟩ := Grammar.Layout.table_bracket margin opened
+    obtain ⟨_,opened,_⟩ := geo
+    obtain ⟨t,mem,mark⟩ := Grammar.Layout.table_bracket opened
     exact h t (by simpa [row] using mem) mark
 
 end NoOpening

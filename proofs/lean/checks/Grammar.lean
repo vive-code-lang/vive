@@ -46,6 +46,12 @@ private def checkTables (grammar : Grammar.Rules) : IO Unit := do
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
   let plain := #["static for x y in [", "  a 3, b 7, i8(-128) -1,", "]"]
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "grouped pairs" plain 0 (by decide))
+  let members := fun binder rows => Grammar.recognize grammar "generated-row" "member list"
+    ("static for " ++ binder ++ " in " ++ rows ++ "\n  X") .logical
+  for rows in ["[a\n  b]", "[\n  a b]", "[a b\n]"] do
+    for binder in ["key","{in}","i, in"] do
+      discard <| IO.ofExcept (members binder rows)
+  if (members "key" "[a b,\n]").isOk then throw (IO.userError "a trailing comma needs both line breaks")
   for header in ["static for i in Wire.Fields", "static for field i in Wire.Fields(..)",
                  "static for i in ..3", "static for pos, i in 2..5",
                  "static for n in [Span::Last.stop Span::First.mask]",

@@ -11,12 +11,10 @@ import Vive.Analysis.ResultOrder
 namespace Vive.Surface.Frame
 /-- Named selectors and computed ranges consult the declarations at
     their use site. Literal tables may span several unindented rows. -/
-def StaticBlock.needsScope (line : String) : Bool :=
-  match lex "" line 1 with
-  | .ok ts =>
-    (ts.findIdx? (·.text == "in")).any fun i =>
-      ts[i+1]?.any (Family.namedSource ·.text) || Family.Range.computed ts (i+1)
-  | .error _ => false
+def StaticBlock.needsScope (line : String) : Bool := Id.run do
+  let .ok tokens := lex "" line 1 | return false
+  let .ok (_,c) := Pass.finish (Family.loopHead false false) {path := "",tokens} | return false
+  return Family.namedSource c.tokenAt.text || Family.Range.computed tokens c.pos
 
 namespace FragmentLocals
 

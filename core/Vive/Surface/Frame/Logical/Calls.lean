@@ -31,23 +31,14 @@ decreasing_by simp_all; omega
 @[inline] def literalSource (marker source : Option Token) :=
   marker.any (·.text == "in") && source.any (·.text == "[")
 
-def afterBinder (rest : List Token) :=
-  let tail := rest.drop 2
-  if rest[1]?.any (fun (t : Token) => t.text == "(") then
-    (tail.dropWhile (·.text != ")")).drop 1
-  else tail.dropWhile (·.text != "in")
-
-/-- The declaration source follows the plain binders or the closing tuple
-    delimiter. Only a bracketed source can continue over physical rows. -/
-def literalHeader (head : Token) (rest : List Token) :=
-  loopHead head rest[0]? &&
-    let tail := afterBinder rest
-    literalSource tail[0]? tail[1]?
+/-- After an ordinal comma or inside a braced binder, "in" names a column. -/
+@[inline] def nameFollows (prev : Token) :=
+  prev.text == "," || prev.text == "{"
 
 def afterBinderAt (ts : Array Token) (i : Nat) :=
   if ts[i+2]?.any (fun (t : Token) => t.text == "(") then
     through ts.size (fun j => ts[j]!.text != ")") (i+3) + 1
-  else through ts.size (fun j => ts[j]!.text != "in") (i+3)
+  else through ts.size (fun j => ts[j]!.text != "in" || nameFollows ts[j-1]!) (i+3)
 
 def literal (ts : Array Token) (i : Nat) :=
   loopHead ts[i]! ts[i+1]? &&

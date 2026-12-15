@@ -71,7 +71,7 @@ theorem resume_gt (d : DeclarationFamily) (live : i < d.body.size) : i < resume 
     have eq := d.selector_eq i
     simp only [DeclarationFamily.selector,hit] at eq
     rw [eq]
-    exact (FamilyBody.group_bounds live).1
+    exact (FamilyBody.group_bounds live true).1
   · split
     · exact (FamilyBody.group_bounds live).1
     · exact Nat.lt_succ_self _

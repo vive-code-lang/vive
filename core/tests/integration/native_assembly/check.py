@@ -100,7 +100,8 @@ family Store copy
       /*
       expand Inactive()
       */
-      static for direct slot in [0 dst, 1 answer]
+      static for direct slot in [0 dst,
+        1 answer]
         static if direct != 0
           /* output */ expand copy slot
         static else

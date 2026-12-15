@@ -29,24 +29,33 @@ def endIndented (source : String) (start : Cursor) := (seek source topLevel star
 
 open Surface.Lexer (ascii)
 
-def plainDepth.scan (s : String) (i stop depth : Nat) (bound : stop ≤ s.utf8ByteSize) : Option Nat :=
+@[inline] def groupDepth (lists : Bool) (d : Nat) (b : UInt8) :=
+  if lists && b == ascii '[' || b == ascii '(' then d+1
+  else if lists && b == ascii ']' || b == ascii ')' then d-1 else d
+
+@[inline] def listDepth (d : Nat) (word : String) :=
+  groupDepth true d (Surface.Frame.Logical.Rows.singleByte word)
+
+@[inline] def plainDepth.scan (s : String) (i stop depth : Nat)
+    (bound : stop ≤ s.utf8ByteSize) (lists : Bool) : Option Nat :=
   Text.walkBytes s stop bound
     (fun _ _ b => b >= 128 || b == ascii '"' || b == ascii '`' || b == ascii '#' || b == ascii '/')
-    (fun d b => if b == ascii '(' then d+1 else if b == ascii ')' then d-1 else d)
-    (fun _ _ => none) (fun _ d => some d) i depth
+    (fun d b => groupDepth lists d b) (fun _ _ => none) (fun _ d => some d) i depth
 
 /-- Count directly on ASCII rows without a string, quoted name or
     possible comment opener. Other rows keep their lexical spans. -/
-@[inline] def plainDepth (row : Substring) (depth : Nat) :=
-  plainDepth.scan row.str row.startPos.byteIdx (min row.stopPos.byteIdx row.str.utf8ByteSize) depth (Nat.min_le_right ..)
+def plainDepth (row : Substring) (depth : Nat) (lists := false) :=
+  let visit := plainDepth.scan row.str row.startPos.byteIdx (min row.stopPos.byteIdx row.str.utf8ByteSize) depth (Nat.min_le_right ..)
+  -- Specialize the byte walk for each set of delimiters.
+  if lists then visit true else visit false
 
-@[inline] def nesting (row : Substring) (depth : Nat) : Nat :=
-  if depth == 0 && !row.contains '(' then 0 else
-  match plainDepth row depth with
+@[inline] def nesting (row : Substring) (depth : Nat) (lists := false) : Nat :=
+  if !lists && depth == 0 && !row.contains '(' then 0 else
+  match plainDepth row depth lists with
   | some n => n
   | none =>
     match Surface.lex "" row.toString 1 with
-    | .ok ts => ts.foldl (fun n (t : Surface.Token) => Surface.Frame.Logical.Rows.depthAfter t.text n) depth
+    | .ok ts => ts.foldl (fun n (t : Surface.Token) => groupDepth lists n (Surface.Frame.Logical.Rows.singleByte t.text)) depth
     | .error _ => depth
 
 @[inline] def bodyStep (r : Row) (depth : Nat) : Option Nat :=

@@ -118,8 +118,8 @@ theorem named_source (word : ts[i]!.text = "static")
     simp [Target,same,word,Frame.Logical.Calls.reserved,Std.HashSet.mem_iff_contains] at valid
 
 theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
-    (mark : ts[i+3]!.text = "in") (name : ts[i+4]?.map Token.text ≠ some "[") (row : Line ts i j) :
+    (ready : ¬nameFollows ts[i+2]!) (mark : ts[i+3]!.text = "in") (name : ts[i+4]?.map Token.text ≠ some "[") (row : Line ts i j) :
     Step ts i j none := by
-  exact named_source word (by rw [scalar one mark]; exact name) row
+  exact named_source word (by rw [scalar one ready mark]; exact name) row
 
 end ViveProofs.Parser.Layout.Calls

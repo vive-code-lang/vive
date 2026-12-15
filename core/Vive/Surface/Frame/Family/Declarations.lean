@@ -33,7 +33,7 @@ structure TemplateFormal where
   deriving Inhabited
 
 def selectorInput (file : String) (first : Nat) (body : Array String) (i : Nat) :=
-  let (stop,text) := FamilyBody.group body i
+  let (stop,text) := FamilyBody.group body i true
   (stop,lex file text (first+i))
 
 structure AssemblyHead where
