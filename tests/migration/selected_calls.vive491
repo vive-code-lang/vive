@@ -23,6 +23,14 @@ proc clear_count in n:word ok = err =
   return ok
 end
 instantiate Pass clear_count
+fragment ReadPair dst
+  expand PairRows dst 40
+  static for C T in [Long Wide]
+    expand PairCell dst 40 C T
+signature Short(i:word) -> sum:word
+signature Long(j:word) -> sum:word
+record Narrow amount:word derive copy forget
+record Wide amount:word derive copy forget
 fn main():word
   guard local_choice()? == 11 && left()? == 255 && right()? == 4
   guard home0()? == 263 && home1()? == 12
@@ -32,6 +40,9 @@ fn main():word
   expand SumCallbacks extra false
   expand SumCallbacks extra true
   guard extra == 2
+  i := 40
+  expand ReadPair extra
+  guard extra == 206
   total := 0
   expand Each total
   min := fn(a b:word) => a + b + 40

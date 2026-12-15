@@ -36,3 +36,15 @@ fn read_item(item:word):word => item
 fragment RowInput dst
   get := fn(item:word):word => read_item(..)? +% item
   dst += get(1)?
+
+signature Short(x:word) -> sum:word
+signature Long(y:word) -> sum:word
+fragment PairCell dst n C T
+  {C}_read := fn:C
+    return i
+  get := fn(v(..):T):word
+    return n +% amount
+  dst +%= {C}_read(1)? +% get(T(1))?
+fragment PairRows dst n
+  static for C T in [Short Narrow, Long Wide]
+    expand PairCell dst n C T

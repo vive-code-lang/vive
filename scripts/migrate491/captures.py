@@ -725,7 +725,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
                 names.difference_update(syntax_names(value))
         caller.bindings["used"] = [n for n in caller.bindings["used"] if n not in names]
     _caller_columns(files, owner, words, rows)
-    substitutions.eager_names(files, owner, rows, catalogs)
+    substitutions.eager_names(files, owner, rows, catalogs, capture)
     return selections
 
 
@@ -1356,7 +1356,7 @@ def _catalog_operands(files, scopes, rows):
                for src in files.values() for loop in src.selectors for i, row in enumerate(loop["cells"])
                for key, (first, _) in zip(loop["fields"], row)}
 
-    def supplied(src, pos, site, name, env):
+    def supplied(src, pos, site, name, env, paths):
         # In a helper the checked table can belong to a forwarded
         # expression or to the selected row of an enclosing fragment.
         key, value = _name_input(src, pos, env)
@@ -1371,13 +1371,29 @@ def _catalog_operands(files, scopes, rows):
                                 and expand_name(raw, bindings)[1] == name):
                             yield (home, term.start), site
                 use = f"{p}:{line}"
-        for steps in src.type_rows.get((pos, site, name), ()):
+        for steps in paths:
             for (at, col), (i, fields) in steps:
                 if dict(fields).get(value) == name:
                     file, header, _ = src.authored(site[0], at, col)
                     if cell := written.get((file, header, i, value)):
                         yield cell, (site[0], at)
                     break
+
+    # A row can select a later declaration or one in a different file.
+    # Keep the declaration observed at the use with its supplying cell.
+    def carry(src, pos, site, name, paths, event, reference):
+        origins = src.origins.get(src.locate(site[0]))
+        env = origins[site[1] - 1][4] if origins else {}
+        for (home, offset), at in supplied(src, pos, site, name, env, paths):
+            home._traces.setdefault(event, []).append((offset, (at, reference)))
+
+    for src in files.values():
+        for pos, (site, (file, name, decl, steps)) in tuple(src.trace("signature_read")):
+            if steps:
+                carry(src, pos, site, name, (steps,), "signature_read", (file, name, decl, ()))
+        for (pos, site, name), paths in src.type_rows.items():
+            if any(paths) and (src, pos, site, name) not in tables:
+                carry(src, pos, site, name, paths, "syntax_read", name)
 
     reads = defaultdict(set)
     for src in files.values():
@@ -1395,7 +1411,8 @@ def _catalog_operands(files, scopes, rows):
             origins = src.origins.get(src.locate(path))
             env = origins[line - 1][4] if origins else {}
             if (src, pos, site, name) in tables:
-                if uses := dict.fromkeys(supplied(src, pos, site, name, env)):
+                paths = src.type_rows.get((pos, site, name), ())
+                if uses := dict.fromkeys(supplied(src, pos, site, name, env, paths)):
                     for (home, offset), at in uses:
                         home._traces.setdefault("syntax_read", []).append((offset, (at, name)))
                         reads[home, offset].add(name)
@@ -1994,7 +2011,7 @@ def _input_names(files, callers, published, reserved):
                 i, _ = src.bindings["localInputs"][name]
                 yield site, str(src.path), i, name, renamed.get((src, name))
         for src in files.values():
-            for pos, ((file, i), (_, name, site)) in src.trace("signature_read"):
+            for pos, ((file, i), (_, name, site, _)) in src.trace("signature_read"):
                 caller = files[Path(src.locate(file))]
                 target = renamed.get((caller, name)) if site else None
                 if not site and (caller, name) in imports and name in caller.local_inputs:
@@ -3121,7 +3138,7 @@ def rewrite(files, sdk=()):
                 template.syntax.add(name)
                 if name in words[site]:
                     template.share({name})
-        for pos, (_, (path, name, declaration)) in src.trace("signature_read"):
+        for pos, (_, (path, name, declaration, _)) in src.trace("signature_read"):
             line, _ = src.position(pos)
             site = f"{src.path}:{line}"
             template = scopes.get(site)

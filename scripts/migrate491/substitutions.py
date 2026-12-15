@@ -263,7 +263,7 @@ def row_codes(src):
     return {pos: uses for pos, uses in reads.items() if pos in shadowed}
 
 
-def eager_names(files, owner, rows, catalogs):
+def eager_names(files, owner, rows, catalogs, capture):
     """The draft could assemble get_B before a static binding selected A for B."""
     headers = {site: row for src in files.values() for site, row in src.static_scopes.items()}
     if not headers:
@@ -503,6 +503,8 @@ def eager_names(files, owner, rows, catalogs):
             node = child
         return node
 
+    workers = {(src, pos) for src in files.values() for pos, _ in src.trace("worker")}
+    worker_prefixes = defaultdict(set)
     for site, t, role, value, env, calls, member, shape in reads:
         root = rows[site][0], t
         kind, neighbors = shape
@@ -578,6 +580,10 @@ def eager_names(files, owner, rows, catalogs):
             if literal and site in owner:
                 parent = owner[site]
                 key = parent.caller_columns.get(role) or parent.column_name(src, role)
+                # The leading piece gives an assembled worker its scope.
+                if (root[0], t.start) in workers and j + 1 < len(route):
+                    use, *parents = [loc for (loc, _), _, _ in route[j+1:]]
+                    worker_prefixes[parent, key, role, use].add(tuple(parents))
             node = (*node, shape)
             supplied[node] = saved[at][key] = name_for(at, role, "initial")
             uses[root] = connect(route[:j], shape, node)
@@ -585,6 +591,10 @@ def eager_names(files, owner, rows, catalogs):
         else:
             if neighbors and not compound:
                 late.append((root, route, shape))
+
+    for (child, key, role, use), routes in worker_prefixes.items():
+        value = role if () in routes else capture(rows[use][0], owner[use], role, routes)
+        child.member(key, role, {use: value})
 
     # A shared bare selection can stay local. Distinct selections and
     # renamed inputs need an override at each original call.

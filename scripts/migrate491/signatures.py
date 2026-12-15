@@ -571,7 +571,7 @@ def _layouts(src, declarations, inferred, shared, callers):
         return set()
 
     reads, targets, original = defaultdict(set), {}, {}
-    for pos, (caller, (file, name, site)) in src.trace("signature_read"):
+    for pos, (caller, (file, name, site, _)) in src.trace("signature_read"):
         if site:
             owner, line, _ = src.authored(file, *site)
             if owner != src.path or line not in contracts:

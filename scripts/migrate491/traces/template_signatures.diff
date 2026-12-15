@@ -6,7 +6,7 @@
  
 +private def draftSignature (path : String) (site : Token) (table : Signatures) : String :=
 +  let root := table[site.text]?.bind fun ts => ts[0]?.map fun t => (t.line,t.column)
-+  let binding := Lean.Json.arr #[.str path,.str site.text,Lean.toJson root]
++  let binding := Lean.Json.arr #[.str path,.str site.text,Lean.toJson root,Lean.toJson site.migrationRows]
 +  "VIVE491 " ++ (Lean.Json.arr #[.str "signature_read",Lean.toJson (path,site.line,site.column),binding]).compress
 +
  def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
