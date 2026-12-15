@@ -2,7 +2,7 @@
 from collections import defaultdict
 from pathlib import Path
 from functools import cached_property
-from itertools import groupby
+from itertools import groupby, pairwise
 from typing import NamedTuple
 import re
 
@@ -1058,28 +1058,29 @@ def selector_sites(sources, arguments, renames):
 
 
 def rewrite(src, sites, selected):
+    from .captures import worker_parameters
+
     extra, reads = selected.counts, selected.reads
     _schemas(src, sites)
-    owners, indexes = src.column_owners, selected.indexed
-    used = set(src.bindings["used"])
-    used.update(r.owner for group in indexes.values() for r in group)
 
     # A fixed dimension reads the owner. An opcode reads the full name, e.g. bytes.len.
     extra.update(src.offset(*at) for at, _ in src.trace("selector_reads"))
-    skipped = {line: src.offset(line, col) for line, (_, col) in src.trace("inactive_fn") if col}
-    tokens = src.tokens
-    for i, t in enumerate(tokens[:-1]):
-        if t.text == "tabulate":
-            extra.add(tokens[i+1].start)
-        at = skipped.get(t.line)
-        if at and t.start > at and tokens[i+1].text == "." and i+3 < len(tokens) and tokens[i+3].text == "[":
-            worker = t.text + "_" + tokens[i+2].text
-            if owners.get((worker, False)) == t.text and t.text not in src.text[src.offset(t.line):at]:
-                indexes[t.start].add(_Index((str(src.path), t.line), worker, t.text, t.text,
-                                           t.text, _number(src, worker, t.text)))
+    extra.update(b.start for a, b in pairwise(src.tokens) if a.text == "tabulate")
+    skipped = {line: col for line, (_, col) in src.trace("inactive_fn") if col}
+    if skipped:
+        for pos, _ in src.trace("signatures"):
+            skipped.pop(src.position(pos)[0], None)
+    # Header dimensions use the catalog even if a parameter shadows it.
+    for line, col in skipped.items():
+        row = src.rows[line]
+        head = [t for t in row if t.column < col]
+        names = worker_parameters(src, head, [t.text for t in head])
+        unobserved(src, head, {})
+        unobserved(src, row[len(head) + 1:], dict.fromkeys(names))
 
-    src.bindings["used"] = sorted(used)
-    _selectors(src, reads, indexes, selected.places, extra)
+    used = {r.owner for group in selected.indexed.values() for r in group}
+    src.bindings["used"] = sorted(used.union(src.bindings["used"]))
+    _selectors(src, reads, selected.indexed, selected.places, extra)
 
 
 _OPEN_INDEX = re.compile(r"(?:\s*\))*\s*\[")

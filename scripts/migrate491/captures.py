@@ -2599,10 +2599,20 @@ def _value_operations(files, scopes, pending, declared, siblings):
                 scope.member(role, fallbacks.get((src, name), name), {site: targets.pop()})
 
 
+def worker_parameters(src, row, labels):
+    from .collections import _arguments
+
+    names = [name for _, name in parameter_tokens(labels, row)]
+    if "(" in labels:
+        for cells in _arguments(row, labels.index("(")):
+            colon = next((i for i, t in enumerate(cells) if t.text in (":", "=")), len(cells))
+            names.extend(k for _, k in _name_tokens(src, cells[:colon]))
+    return names
+
+
 def unobserved_rows(src):
     """Yield the lexical inputs of templates without a checked invocation."""
     from .template_inputs import _header
-    from .collections import _arguments
 
     unseen = {line for line in src.trace("template_headers") if not src.template_calls.get((src.path, line))}
     if not unseen:
@@ -2642,11 +2652,7 @@ def unobserved_rows(src):
         nested = []
         stem = labels[int(labels[0] in ("pub", "policy", "private")):]
         if stem and stem[0] in ("fn", "proc"):
-            nested = [name for _, name in parameter_tokens(labels, row)]
-            if "(" in labels:
-                for cells in _arguments(row, labels.index("(")):
-                    colon = next((i for i, t in enumerate(cells) if t.text in (":", "=")), len(cells))
-                    nested.extend(k for _, k in _name_tokens(src, cells[:colon]))
+            nested = worker_parameters(src, row, labels)
             bindings = bindings | dict.fromkeys(nested)
         if defaults:
             for token, spelling in _name_tokens(src, row):
