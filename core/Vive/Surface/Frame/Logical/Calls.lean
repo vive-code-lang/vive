@@ -31,9 +31,9 @@ decreasing_by simp_all; omega
 @[inline] def literalSource (marker source : Option Token) :=
   marker.any (·.text == "in") && source.any (·.text == "[")
 
-/-- After an ordinal comma or inside a braced binder, "in" names a column. -/
+/-- After an ordinal comma, in a tuple or inside a braced binder, "in" names a column. -/
 @[inline] def nameFollows (prev : Token) :=
-  prev.text == "," || prev.text == "{"
+  prev.text matches "," | "(" | "{"
 
 def afterBinderAt (ts : Array Token) (i : Nat) :=
   if ts[i+2]?.any (fun (t : Token) => t.text == "(") then

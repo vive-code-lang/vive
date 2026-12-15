@@ -1183,6 +1183,14 @@ pub fragment Visit syntax x syntax y syntax sep=in
         original = capture(indexed)
         assert original == capture(indexed.replace("[A return]", "[\n    A return,\n  ]"))
         assert original != capture(indexed.replace("A return", "A fail").replace("act 7", "act"))
+    nested = """pub fragment Visit syntax head syntax op
+  {head} {op} in intro kind sep in [A static for in]
+    intro kind i, in act sep [B return]
+      if true act 7
+"""
+    assert capture(nested) != capture(nested.replace("B return", "B fail").replace("act 7", "act"))
+    block = nested.replace("if true", "..body\n      if true")
+    assert capture(block) == capture(block.replace("[B return]", "[\n      B return,\n    ]"))
     fields = supplied.replace("static table Choices\n  1 4, 2 5", "record Choices a b:u8 derive copy forget")
     fields = fields.replace("sep Choices", "sep Choices(..)")
     assert capture(fields) != capture(fields.replace("a b:u8", "a b c:u8"))

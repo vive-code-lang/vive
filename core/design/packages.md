@@ -4539,7 +4539,8 @@ and keeps its row order. If an outer row supplies the keywords of
 an inner loop, a line such as `A 7` still supplies two cells in
 that loop’s list. In `static for i, in act in [A return]`,
 `i` is the position, `in` names the first field and `act` selects
-`return`.
+`return`. If outer columns supply `static`, `for` and the separator
+`in`, the review still lists that return under the inner selector.
 A nested row reads its selector before it binds its columns.
 With a public `syntax {book}=Left` and `static for book in [Right]`,
 an inner `static for item in [{book}]` selects the public input.

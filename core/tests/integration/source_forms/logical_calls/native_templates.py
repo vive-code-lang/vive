@@ -491,10 +491,10 @@ fn plus(edit dst:i16, value:i16)
 pub fn caller():word
   row := Row(15)
   `else`:i16 := 3
-  static expand op dst step sep in [let amount for in]
+  static expand op dst step sep value in [let amount for in 99]
     op spare dst:i16
     dst = 0
-    static step label value sep [
+    static step i, in value sep [
       Low row.small,
       Adjust -1,
       High else,

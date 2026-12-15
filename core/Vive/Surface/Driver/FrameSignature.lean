@@ -551,7 +551,8 @@ def blockSteps? (f : DeclarationFamily) (nested := false) : Option ControlPlan :
       let action := match fixed? with
         | some (_,rest) => ("expand",controlText f.assembly rest)
         | none =>
-          let tokens := if f.assembly then tokens else selectorTokens tokens terms supplied
+          let tokens := if f.assembly then tokens else selectorTokens tokens terms fun k =>
+            supplied k || f.locals.selected?.any (fun (h : Frame.FragmentHeads) => h.commands.contains k)
           ("form",if body then "..body" else controlText f.assembly {path:=f.file,tokens})
       shown := (j,pad,action,tokens) :: shown
       if !body && head != "expand" && (tokens.any (fun t => t.text matches "::" | ".") ||

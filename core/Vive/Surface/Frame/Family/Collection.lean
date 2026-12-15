@@ -160,6 +160,15 @@ def suppliedHead (reserved commands : Std.HashMap String Bool) (ts : Array Token
       let name := t.text.takeWhile (· != '{')
       privateKey name && !reserved.contains name
 
+/-- Composed keywords can occupy several tokens. The first binder
+    and a required name after a comma or inside a tuple may be called in. -/
+private def commandEnd (ts : Array Token) (start : Nat) (literalIn stopAtList := true) :=
+  let next := fun i => if i < ts.size then (Template.entry ts i).1 else i
+  let first := next (next start)
+  (Logical.Layout.Line.firstIndex? ts (fun i t =>
+    t.text == ":=" || stopAtList && t.text == "[" || literalIn && t.text == "in" && first < i &&
+      !Logical.Calls.nameFollows ts[i-1]!) 0).getD ts.size
+
 /-- Earlier columns in the fragment can themselves supply command words. -/
 def commandNames (reserved : Std.HashMap String Bool) (rows : Array (Array Token × Array String)) :=
   rows.foldl (init:=reserved) fun commands (ts,keys) =>
@@ -171,7 +180,7 @@ def commandNames (reserved : Std.HashMap String Bool) (rows : Array (Array Token
       -- When the separator is still a parameter, keep the candidate
       -- columns before the selector. They may introduce nested heads.
       ts.foldl (fun names t => names.insert t.text true) commands (start := start+1)
-        (stop := ts.findIdx fun t => t.text == "[" || t.text == "in" || t.text == ":=")
+        (stop := commandEnd ts start)
 
 def prepareHead (reserved commands : Std.HashMap String Bool) (row : Array Token × Array String) : FragmentHead :=
   {names := row.2, tokens? := if suppliedHead reserved commands row.1 row.2 then some row.1 else none}
@@ -207,7 +216,7 @@ def resolve (statements assembly : Bool) (params : Array TemplateFormal) (rows :
       let separator := !commands.contains "{in}" && (Family.explicit? commands "in").isNone
       let words := dynamic.foldl (fun (words : Std.HashSet String) ts =>
         ts.foldl (fun out t => out.insert (Source.memberName t.text)) words
-          (stop := ts.findIdx fun t => t.text == ":=" || separator && t.text == "in")) {}
+          (stop := commandEnd ts 0 separator false)) {}
       let stop := Analysis.Indexed.foldlArray params 0 fun stop i f =>
         if f.default?.isSome && words.contains (Family.roleKey f.key) then i+1 else stop
       let pending := commands.fold (init:=#[]) fun out name _ =>

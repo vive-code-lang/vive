@@ -170,7 +170,7 @@ def Binders.located (b : Binders) (rows : Array (Array (String × CellSite))) : 
     let t := ts[i]!
     if depth == 0 then
       if Logical.Rows.breakBefore ts i then break
-      if read t == "in" then return some i
+      if read t == "in" && !Logical.Calls.nameFollows ts[i-1]! then return some i
     depth := Logical.Rows.depthAfter t.text depth
   return none
 
