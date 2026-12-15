@@ -53,32 +53,30 @@ def argumentPair (read : TokenReader α) : TokenReader (α × α) := fun ts => d
   let (y,.symbol ")" :: rest) ← read ts | none
   return ((x,y),rest)
 
-@[inline] private def commaItem (close : String) (read : TokenReader α) : TokenReader (α × Bool) := fun ts => do
-  let (x,.symbol sep :: rest) ← read ts | none
-  let last := sep == close
-  guard (last || sep == ",")
-  return ((x,last),rest)
+@[inline] private def endsList (close sep : String) : Option Bool :=
+  if sep == close then some true else if sep == "," then some false else none
 
 /-- Read one item. After a comma, the continuation decides whether the
     final separator can precede the closing delimiter. -/
 @[inline] def commaSep (close : String) (cons : α → β → β) (empty : β)
     (read : TokenReader α) (more : TokenReader β) : TokenReader β := fun ts => do
-  let ((x,last),rest) ← commaItem close read ts
-  if last then return (cons x empty,rest)
+  let (x,.symbol sep :: rest) ← read ts | none
+  if ← endsList close sep then return (cons x empty,rest)
   let (xs,rest) ← more rest
   return (cons x xs,rest)
 
-/-- Read a nonempty comma-separated list through its closing delimiter. -/
+/-- Read a nonempty comma-separated list through its closing delimiter.
+    Spend one token of the original input per item so the interpreter can loop directly. -/
 def commaList (close : String) (read : TokenReader α) : TokenReader (List α) := fun ts =>
-  go (.length ts) [] ts
+  go ts [] ts
 where
-  go : Fuel → List α → TokenReader (List α)
-    | .done, _, _ => none
-    | .more next, rev, ts => do
-      let ((x,last),rest) ← commaItem close read ts
+  go : Tokens → List α → TokenReader (List α)
+    | [], _, _ => none
+    | _ :: fuel, rev, ts => do
+      let (x,.symbol sep :: rest) ← read ts | none
       let rev := x :: rev
-      if last then return (rev.reverse,rest)
-      go (next ()) rev rest
+      if ← endsList close sep then return (rev.reverse,rest)
+      go fuel rev rest
 
 abbrev parameters (read : TokenReader α) := commaList ")" read
 

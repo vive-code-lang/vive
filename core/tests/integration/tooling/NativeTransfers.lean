@@ -61,6 +61,14 @@ private def test : Result Unit := do
   unless v.start == 1 && v.length == 0 && w.start == v.start do throw "empty window changed parent address"
   unless (← prepareCall (input 4) args ws).isNone do throw "accepted an oversized prefix"
 
+private def wideSignature (words : String) : Bool :=
+  let header := "bool entry(" ++ words ++ "const uint8_t *p, size_t n, uint64_t *dst) { return true; }"
+  (C.Views.Public.Parser.declaration header).any fun (sig,_) =>
+    sig.inputs.getLast? == some ⟨.span false "uint8_t" 1 1,"p",some "n"⟩ && sig.outputs.map (·.name) == ["dst"]
+
+-- Exercise the interpreter as well as the larger compiled transfer below.
+#guard wideSignature (String.join ((List.range 8192).map fun i => s!"uint64_t x{i}, "))
+
 def ProgramTests.transfers : IO Unit := do
   IO.ofExcept test
   let inputs := (List.range 131072).map fun i => (⟨.u64,s!"x{i}",false⟩ : C.Scalar.Variable)
@@ -69,10 +77,7 @@ def ProgramTests.transfers : IO Unit := do
   unless C.Scalar.Parser.arguments inputs args == some (inputs,result) do
     throw (IO.userError "wide scalar export lost an input or consumed its staged result")
   let words := String.join (inputs.map fun v => s!"uint64_t {v.name}, ")
-  let header := "bool entry(" ++ words ++ "const uint8_t *p, size_t n, uint64_t *dst) { return true; }"
-  let some (sig,_) := C.Views.Public.Parser.declaration header | throw (IO.userError "lost a wide view signature")
-  unless sig.inputs.getLast? == some ⟨.span false "uint8_t" 1 1,"p",some "n"⟩ && sig.outputs.map (·.name) == ["dst"] do
-    throw (IO.userError "split a byte span across inputs and results")
+  unless wideSignature words do throw (IO.userError "lost the wide view signature or split a byte span")
   let provider (ps xs len : String) :=
     C.Views.Foreign.Parser.read ("static inline bool fetch(" ++ ps ++
       "const vv_bytes a, const vv_bytes b, uint64_t *restrict dst) { uint64_t stage;" ++
