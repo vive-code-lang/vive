@@ -24,11 +24,15 @@ The [history replay](check.py) compares encoded bytes against Rust and observes 
 
 ASCII word and trim operations recognize space, tab, line feed, form feed
 and carriage return. Unicode whitespace also includes vertical tab and
-non-ASCII scalars. The packed scan compares the low seven bits in each byte
-with 9 and 14. Neither addition can carry into the next lane. It excludes
-bytes with the high bit set, adds space and removes vertical tab for ASCII.
-Unicode trim restores vertical tab and resumes scalar decoding when it
-reaches a non-ASCII byte.
+non-ASCII scalars. The [word mask](../../std/word_space.vive) compares
+the low seven bits of each byte with 9 and 14. Neither addition can
+carry into the next byte. The mask excludes high bytes, adds space
+and removes vertical tab for ASCII.
+Unicode trim and splitting include vertical tab and use the packed
+scan only on words with no high bits set. They decode multibyte
+scalars from the selected end. The scan returns both boundaries of
+the first byte or scalar that changes class, so the next scan can
+start after it. Each borrowed cursor stores only the unread interval.
 
 [WordWindow.lean](WordWindow.lean) proves the masks for each lane of a
 64-bit word with arbitrary neighbors. From `core/`, check the proofs with

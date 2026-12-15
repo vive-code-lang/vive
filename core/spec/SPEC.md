@@ -1141,7 +1141,7 @@ A line cursor borrows its original checked string. LF and CRLF terminate lines, 
 
 A Unicode whitespace cursor can be cloned and read from either end. It yields borrowed subranges of the original checked string and treats vertical tab, NEL and nonbreaking space as whitespace. The five trim spellings preserve the original byte positions, including the empty result of trimming an all-whitespace view. [Retained Unicode words](examples/unicode-whitespace.vive)
 
-An ASCII whitespace cursor skips 0x09, 0x0a, 0x0c, 0x0d and 0x20 in both directions. Its items and the three ASCII trim operations return validated subranges of the original string. Vertical tab and non-ASCII whitespace stay in those ranges. [Checked traversal](examples/utf8-ascii-whitespace.vive)
+An ASCII whitespace cursor skips 0x09, 0x0a, 0x0c, 0x0d and 0x20 in both directions. A clone starts at the same unread range and advances independently. Its items and the three ASCII trim operations return validated subranges of the original string. Vertical tab and non-ASCII whitespace stay in those ranges. [Checked traversal](examples/utf8-ascii-whitespace.vive)
 
 A literal match iterator retains its two exact shared string views in a paired record. Each result belongs to the haystack alone and may be used after the iterator and the pattern are released. Forward and reverse iteration independently choose disjoint matches and report offsets relative to the original haystack view. An empty literal visits every Unicode scalar boundary once. Once exhausted, the iterator stays exhausted while it retains its two input loans. [Runnable result lifetime](examples/utf8-match-outlives-pattern.vive)
 

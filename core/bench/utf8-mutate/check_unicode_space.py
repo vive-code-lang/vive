@@ -33,6 +33,10 @@ def cases():
         for edge in range(1, len(text)):
             add(text, 1, edge)
             add(text, edge, len(text)-1)
+    # Cross full ASCII words and multibyte separators at every alignment.
+    body = (" " * 17 + "x" * 21 + "\u2028é" + "y" * 9 + "\x0b🙂" + "\t" * 16).encode()
+    for pad in range(8):
+        add(b"!" * pad + body + b"?", pad, pad + len(body), mixed=True)
     for n in range(4):
         for seq in product([b'a', b' ', b'\x0b', 'é'.encode(), '\u3000'.encode()], repeat=n):
             text=b''.join(seq)

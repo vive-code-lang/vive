@@ -894,6 +894,10 @@ If a public declaration stores an iterator in its result, the tool
 asks you to review the change to its exits. Use the following examples
 when adapting a call by hand or replacing a local wrapper.
 
+- [ASCII word cursors](../core/std/coverage/TEXT.md#search-split-and-trim)
+  keep only the unread byte range. Remove imports of `AsciiLaneCache` and
+  regenerate host bindings that embed `Utf8AsciiWords`. To save a cursor
+  position, call `utf8_ascii_words_clone(text, iter)?`.
 - Replace [draft `byte_copy_into`](../tests/migration/byte_copy.vive491)
   with `byte_copy(src, dst)?` to discard the count. A physical call
   supplies `_` for the count. Copies, moves and fills retain the

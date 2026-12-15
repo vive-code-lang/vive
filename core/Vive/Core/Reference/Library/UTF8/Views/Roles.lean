@@ -2,8 +2,8 @@
 import Vive.Core.Reference.Library.UTF8.Views.Ranges
 
 /-! The source retains ownership through mutable string windows.
-    Iterators borrow the same bounds while their transient state
-    records any pending surrogate or cached separator. -/
+    Iterators borrow the same bounds. UTF-16 encoding also tracks
+    a pending surrogate. -/
 namespace Vive.Core.Reference.Library.UTF8
 
 namespace Views
@@ -24,9 +24,6 @@ def chars := iter (tuple [bits left,bits left,bits right])
 def utf16 (q : Collection.Scalar) := tuple [bits left,bits right,bits q]
 def encode16 := iter (utf16 0)
 def clone16 := let u := utf16 (arg "pending"); readOnly [holder .string,u] 1 (yes [u])
-def words :=
-  let cache := token 18446744073709551615 0
-  iter (tuple [bits left,bits right,cache,cache])
 def back := arg "reverse"
 def policy := arg "kind"
 def remove (segment : Bool) : Contract :=

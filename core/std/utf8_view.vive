@@ -1,9 +1,10 @@
+import std.byte_words (byte_prefix_word)
 import std.iter_steps (IterSteps)
 import std.utf8 (Utf8StrMut, Utf8String, utf8_mut_str_finish, utf8_mut_str_make_ascii_lowercase, utf8_mut_str_make_ascii_uppercase, utf8_string_append_range, utf8_string_as_mut_str, utf8_string_byte, utf8_string_bytes_range, utf8_string_delete_range, utf8_string_equal_bytes, utf8_string_find_byte, utf8_string_find_octets, utf8_string_is_char_boundary, utf8_string_len, utf8_string_prefix_word, utf8_string_replace_from, utf8_string_truncate, utf8_string_with_capacity)
 import std.utf16_unit (Utf16Unit, utf16_unit_from_word)
 import std.utf8_scalar (Utf8Scalar, utf8_scalar_from_word, utf8_scalar_is_whitespace, utf8_scalar_value)
-import std.word_byte_search (word_ascii_space_lanes)
-import std.word_byte_lanes (word_byte_equal_lanes)
+import std.word_space (word_ascii_space_lanes)
+import std.word_byte_lanes (WordSplat, word_byte_equal_lanes)
 
 # Only checked character boundaries are packed. The two numbers refer to
 # this exact shared string and carry no native pointer of their own.
@@ -342,101 +343,6 @@ namespace utf8_string
   pub fn push_str edit text:Utf8String, source:&Utf8String, view:Utf8Str@source
     append_range(edit text, source, view.first, view.stop)?
 
-# Rust's ASCII whitespace is space, tab, LF, form feed and CR.
-# Vertical tab and every byte of a non-ASCII scalar stay in a word.
-
-fn ascii_space octet -> yes
-  return octet == 32 || (octet -% 9 < 5 && octet != 11)
-
-# Cache one aligned word of whitespace flags at each end of the string.
-pub opaque record AsciiLaneCache base mask:word
-
-fn empty_ascii_cache() -> cache:AsciiLaneCache
-  return AsciiLaneCache(word.max, 0)
-
-namespace
-  arithmetic wrapping
-  static for way reverse in [left 0, right 1]
-    fn ascii_scan_{way} text lo hi spaces edit cache(..):AsciiLaneCache -> edge
-      first := lo
-      stop := hi
-      want := if spaces == 0 then 0 else 0x8080808080808080
-      while first < stop
-        pos := if reverse == 0 then first else stop - 1
-        aligned := pos & 0xfffffffffffffff8
-        if aligned != base
-          block := utf8_string_prefix_word(text, aligned)?
-          mask = word_ascii_space_lanes(block)?
-          base = aligned
-        # Discard lanes already visited, then find the first mismatch.
-        bits := mask ^ want
-        lane := pos & 7
-        let run:word
-        static if reverse == 0
-          bits <<= lane << 3
-          if bits != 0
-            clz run bits
-            return min(stop, first + (run >> 3))
-          first += min(stop - first, 8 - lane)
-        static else
-          bits >>= (7 - lane) << 3
-          if bits != 0
-            ctz run bits
-            return max(first, stop - (run >> 3))
-          stop = max(first, aligned)
-      return first
-
-signature trim_edge_signature text lo hi reverse -> edge
-fn ascii_trim_edge: trim_edge_signature
-  if lo < hi
-    pos := if reverse == 0 then lo else hi -% 1
-    if ascii_space(utf8_string_byte(text, pos)?)? == 1
-      using cache := empty_ascii_cache()?
-      if reverse == 0 return ascii_scan_left(text, lo, hi, 1, edit cache)?
-      return ascii_scan_right(text, lo, hi, 1, edit cache)?
-  return if reverse == 0 then lo else hi
-
-signature ascii_edges_signature ..Text left right -> part
-fn trim_ascii_edges: ascii_edges_signature
-  lo := first
-  hi := stop
-  if left != 0
-    lo = ascii_trim_edge(.., 0)?
-  if right != 0
-    hi = ascii_trim_edge(.., 1)?
-  return Utf8Str(lo, hi)
-
-signature Trim ..Text -> part
-static for op left right in [trim_ascii_start 1 0, trim_ascii_end 0 1, trim_ascii 1 1]
-  pub fn utf8_str_{op}: Trim
-    return trim_ascii_edges(text, view, left, right)?
-
-pub opaque record Utf8AsciiWords anchored Utf8String front back:word forward:AsciiLaneCache backward:AsciiLaneCache
-
-pub fn utf8_str_split_ascii_whitespace ..Text -> iter:Utf8AsciiWords@text
-  return Utf8AsciiWords(first, stop, empty_ascii_cache()?, empty_ascii_cache()?)
-
-fn ascii_words_step text edit iter(..):Utf8AsciiWords@text reverse -> item
-  if reverse == 0
-    start := ascii_scan_left(text, front, back, 1, edit forward)?
-    if start == back
-      front = back
-      fail
-    stop := ascii_scan_left(text, start +% 1, back, 0, edit forward)?
-    front = if stop < back then stop +% 1 else stop
-    return Utf8Str(start, stop)
-  stop := ascii_scan_right(text, front, back, 1, edit backward)?
-  if stop == front
-    front = back
-    fail
-  start := ascii_scan_right(text, front, stop -% 1, 0, edit backward)?
-  back = if front < start then start -% 1 else start
-  return Utf8Str(start, stop)
-
-static for step reverse in IterSteps
-  pub fn utf8_ascii_words_{step} text edit iter:Utf8AsciiWords@text -> item
-    return ascii_words_step(text, edit iter, reverse)?
-
 namespace utf8
   pub fn str_as_bytes ..Text -> part:u8[]
     return string_bytes_range(text, first, stop -% first)?
@@ -515,116 +421,94 @@ namespace utf8_lines
     pub fn step text edit iter -> item
       return line_step(text, edit iter, reverse)?
 
-namespace unicode
-  arithmetic wrapping
-  # Scan complete scalars from the selected end. A mismatch leaves that
-  # scalar in the range. Both edges are absolute boundaries of this owner.
+pub opaque record Utf8AsciiWords anchored Utf8String front back:word
+pub opaque record Utf8Whitespace anchored Utf8String front back:word
 
-  fn space_edge text lo hi reverse spaces -> edge
-    first := lo
-    stop := hi
-    while first < stop
-      pos := if reverse == 0 then first else stop - 1
-      byte := utf8_string_byte(text, pos)?
-      let space next:word
-      if byte < 128
-        space = byte == 32 || (byte - 9) < 5
-        next = if reverse == 0 then pos + 1 else pos
-      else
-        using chars:Utf8Chars@text := Utf8Chars(first, first, stop)
-        let scalar
-        if reverse == 0
-          scalar = utf8_chars_next(text, edit chars)?
-          next = chars.front
-        else
-          scalar = utf8_chars_next_back(text, edit chars)?
-          next = chars.back
-        using scalar
-        space = utf8_scalar_is_whitespace(scalar)?
-      if space != spaces break
-      if reverse == 0
-        first = next
-      else
-        stop = next
-    return if reverse == 0 then first else stop
+signature Trim ..Text -> part
 
-  # Eight high bits mark ASCII whitespace in this bounded word. Stop at the
-  # first other byte, including the boundary byte of a non-ASCII scalar.
-  fn trim_edge: trim_edge_signature
-    first := lo
-    stop := hi
-    if stop - first >= 8
-      # Check for zero or one ASCII space before scanning whole words.
-      static for consume in [1, 0]
-        pos := if reverse == 0 then first else stop - 1
-        byte := utf8_string_byte(text, pos)?
-        if byte >= 128 return space_edge(text, first, stop, reverse, 1)?
-        if byte != 32 && byte - 9 >= 5 return if reverse == 0 then first else stop
-        static if consume == 1
-          if reverse == 0
-            first++
-          else
-            stop--
-    while stop - first >= 8
-      pos := if reverse == 0 then first else stop - 8
-      block := utf8_string_prefix_word(text, pos)?
-      white := word_ascii_space_lanes(block)?
-      # Unicode whitespace includes vertical tab.
-      white ^= word_byte_equal_lanes(block, 0x0b0b0b0b0b0b0b0b)?
-      other := white ^ 0x8080808080808080
-      let bits:word
-      if reverse == 0
-        clz bits other
-        first += bits >> 3
-      else
-        ctz bits other
-        stop -= bits >> 3
-      if bits != 64 break
-    return space_edge(text, first, stop, reverse, 1)?
+# On an all-whitespace input, trimming from the start first leaves the
+# empty range at the end (ASCII). The opposite order keeps it at the
+# start (Unicode).
+static table Whitespace
+  false Utf8AsciiWords ascii_words split_ascii_whitespace trim_ascii start end
+  true Utf8Whitespace whitespace split_whitespace trim end start
 
-  fn trim: ascii_edges_signature
-    lo := first
-    hi := stop
-    if right != 0
-      hi = trim_edge(.., 1)?
-    if left != 0
-      lo = trim_edge(.., 0)?
-    return Utf8Str(lo, hi)
+static for unicode Words steps split trim first_trim second_trim in Whitespace
+  pub fn utf8_str_{split} ..Text -> iter:Words@text
+    return Words(first, stop)
 
-static for op left right in [trim_start 1 0, trim_end 0 1, trim 1 1]
-  pub fn utf8_str_{op}: Trim
-    return unicode_trim(text, view, left, right)?
+  pub fn utf8_{steps}_clone text iter(..):Words@text -> copy:Words@text
+    return Words(front, back)
+
+  # Return both boundaries of the first byte or scalar outside the requested
+  # class. Equal boundaries mean exhaustion.
+  static for step side forward end in [next front true start, next_back back false end]
+    fn {steps}_scan_{step} [wrapping] text lo hi spaces -> edge after
+      using src := utf8_string_bytes_range(text, 0, hi)?
+      front := lo
+      back := src.len
+      run := 0
+      while front < back
+        byte := word(src[if forward then front else back - 1])
+        static if unicode
+          if byte >= 128
+            using chars:Utf8Chars@text := Utf8Chars(front, front, back)
+            scalar := utf8_chars_{step}(text, edit chars)?
+            delimiter := utf8_scalar_is_whitespace(scalar)?
+            drop scalar
+            if delimiter != spaces return side, chars.{side}
+            side = chars.{side}
+            run = 0
+            continue
+        space:word := byte in [9, 10, 12, 13, 32] || (unicode && byte == 11)
+        next := if forward then front + 1 else back - 1
+        if space != spaces return side, next
+        side = next
+        run++
+        if run < 4 continue
+        run = 0
+        # Switch to eight-byte reads inside a run. Stop before any
+        # high bits in Unicode mode so the scalar cursor can decode them.
+        while back - front >= 8
+          base := if forward then front else back - 8
+          block := byte_prefix_word(src[base,8], 0)?
+          expand WordSplat high u8 128
+          if unicode && block & high != 0 break
+          white := word_ascii_space_lanes(block)?
+          static if unicode
+            expand WordSplat vt u8 11
+            white ^= word_byte_equal_lanes(block, vt)?
+          mask := if spaces != 0 then white ^ high else white
+          if mask != 0
+            at := if forward then front + (clz(mask) >> 3) else back - (ctz(mask) >> 3)
+            return at, (if forward then at + 1 else at - 1)
+          side = if forward then front + 8 else back - 8
+      return side, side
+
+    pub fn utf8_{steps}_{step} text edit iter(..):Words@text -> item
+      edge, next := {steps}_scan_{step}(text, front, back, 1)?
+      side = next
+      guard edge != next
+      inner, rest := {steps}_scan_{step}(text, front, back, 0)?
+      side = rest
+      static if forward
+        return Utf8Str(edge, inner)
+      static else
+        return Utf8Str(inner, edge)
+
+    pub fn utf8_str_{trim}_{end}: Trim
+      front := first
+      back := stop
+      side, _ = {steps}_scan_{step}(text, front, back, 1)?
+      return Utf8Str(front, back)
+
+  pub fn utf8_str_{trim}: Trim
+    using clipped := utf8_str_{trim}_{first_trim}(..)?
+    return utf8_str_{trim}_{second_trim}(text, clipped)?
 
 static for side end in [left start, right end]
   pub fn utf8_str_trim_{side}: Trim
     return utf8_str_trim_{end}(..)?
-
-pub opaque record Utf8Whitespace anchored Utf8String front back:word
-
-pub fn utf8_str_split_whitespace ..Text -> iter:Utf8Whitespace@text
-  return Utf8Whitespace(first, stop)
-
-pub fn utf8_whitespace_clone text iter(..):Utf8Whitespace@text -> copy:Utf8Whitespace@text
-  return Utf8Whitespace(front, back)
-
-fn unicode_word text edit iter(..):Utf8Whitespace@text reverse -> item
-  edge := unicode_space_edge(text, front, back, reverse, 1)?
-  if reverse == 0
-    front = edge
-  else
-    back = edge
-  guard front < back
-  inner := unicode_space_edge(text, front, back, reverse, 0)?
-  if reverse == 0
-    item = Utf8Str(front, inner)
-    front = inner
-  else
-    item = Utf8Str(inner, back)
-    back = inner
-
-static for step reverse in IterSteps
-  pub fn utf8_whitespace_{step} text edit iter:Utf8Whitespace@text -> item
-    return unicode_word(text, edit iter, reverse)?
 
 static for kind in [lowercase, uppercase]
   pub fn utf8_str_to_ascii_{kind} ..Text -> copy:Utf8String

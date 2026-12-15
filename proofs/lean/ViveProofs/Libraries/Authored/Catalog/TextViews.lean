@@ -72,10 +72,10 @@ def method : String → Option Rule
   | "utf8_bytes_next_back" => some (advance true)
   | "utf8_str_chars" => some characters
   | "utf8_str_bytes" | "utf8_str_lines" | "utf8_str_lines_any" | "utf8_lines_clone"
+  | "utf8_str_split_ascii_whitespace" | "utf8_ascii_words_clone"
   | "utf8_str_split_whitespace" | "utf8_whitespace_clone" => some (make Plan.pair "pair" "returns an iterator with the same unread interval")
   | "utf8_str_encode_utf16" => some encoder
   | "utf16_encode_clone" => some clone
-  | "utf8_str_split_ascii_whitespace" => some (make Plan.words "words" "opens an ASCII whitespace iterator with empty caches")
   | n => if n.startsWith (familyName .borrowed) then shared .borrowed (n.drop 12)
     else if n.startsWith (familyName .string) then shared .string (n.drop 9)
     else none

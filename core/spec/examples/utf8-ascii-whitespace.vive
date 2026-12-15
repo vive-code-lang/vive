@@ -1,43 +1,16 @@
-import std.utf8_view (Utf8AsciiWords, Utf8Str, utf8_as_str, utf8_ascii_words_next, utf8_ascii_words_next_back, utf8_str_len, utf8_str_split_ascii_whitespace, utf8_str_trim_ascii)
-import std.utf8 (Utf8String, utf8_string_from_bytes)
+import std.utf8 (utf8_string_from_bytes)
+import std.utf8_view (utf8_as_str, utf8_ascii_words_clone, utf8_ascii_words_next,
+  utf8_ascii_words_next_back, utf8_str_len, utf8_str_split_ascii_whitespace, utf8_str_trim_ascii)
 
-# The back word includes the two bytes of a nonbreaking space.
-pub proc main in result?:word ok result err -
-  locals body:Utf8String text:ref<Utf8String> whole:Utf8Str@text trimmed:Utf8Str@text iter:Utf8AsciiWords@text item:Utf8Str@text back:word front:word
-  call utf8_string_from_bytes "  red blue  " body ?
-  ref.local text body
-  call utf8_as_str text whole else held
-  call utf8_str_trim_ascii text whole trimmed else held_whole
-  drop whole
-  call utf8_str_split_ascii_whitespace text trimmed iter else held_trimmed
-  drop trimmed
-  call utf8_ascii_words_next_back text iter item else held_iter
-  call utf8_str_len text item back else held_item
-  drop item
-  call utf8_ascii_words_next text iter item else held_iter
-  drop iter
-  call utf8_str_len text item front else held_last
-  drop item
-  mul result front 10
-  add result result back
-  drop text
-  drop body
-  return ok
-held_last:
-  drop item
-  jump held
-held_item:
-  drop item
-held_iter:
-  drop iter
-  jump held
-held_trimmed:
-  drop trimmed
-  jump held
-held_whole:
-  drop whole
-held:
-  drop text
-  drop body
-  return err
-end
+# The cursors share the remaining word, including a two-byte nonbreaking space.
+pub fn main():word
+  using body := utf8_string_from_bytes("  red blue\u{a0} ")?
+  using text := &body
+  using whole := utf8_as_str(text)?
+  using trimmed := utf8_str_trim_ascii(text, whole)?
+  using iter := utf8_str_split_ascii_whitespace(text, trimmed)?
+  using first := utf8_ascii_words_next(text, edit iter)?
+  using copy := utf8_ascii_words_clone(text, iter)?
+  using last := utf8_ascii_words_next_back(text, edit iter)?
+  using second := utf8_ascii_words_next(text, edit copy)?
+  return utf8_str_len(text, first)? * 10 + utf8_str_len(text, second)?
