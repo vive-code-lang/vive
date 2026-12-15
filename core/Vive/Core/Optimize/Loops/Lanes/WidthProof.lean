@@ -216,6 +216,7 @@ private theorem Fits.signedShift (a : Fits x cap) (width : IR.WordWidth) (k : UI
     Fits (width.signedShift x k) (WordRange.shiftDiameter (min cap (2^width.bits-1)) s) := by
   let r := min cap (2^width.bits-1)
   let d := 2*2^s
+  rw [WordRange.shiftDiameter,Nat.shiftLeft_eq]
   change Fits _ (2*(r/d) + if r%d == 0 then 0 else 1)
   have pos : 0 < d := by dsimp [d]; have := Nat.two_pow_pos s; omega
   have bound (n : Nat) : (n >>> (k.toNat % width.bits))*d ≤ 2*n := by
@@ -373,9 +374,11 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
           cases b with
           | literal k =>
             cases hb
+            simp only [Term.range,Nat.shiftLeft_eq]
             exact capped_valid bound (left.radius.shift y).fits
           | input | term => exact unsigned_valid bound
         case ashr width =>
+          simp only [Term.range,Nat.shiftLeft_eq,Nat.one_mul]
           apply capped_valid bound (left.signedShift width y (b.minShift width) ?_)
           cases b <;> simp_all [Value.minShift,Value.eval?]
 

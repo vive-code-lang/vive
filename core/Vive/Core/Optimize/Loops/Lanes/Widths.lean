@@ -21,7 +21,7 @@ def WordRange.signed32 (r : WordRange) : Bool := r.diameter < UInt32.size
 def WordRange.unsigned (n : Nat) : WordRange := ⟨n,2*n⟩
 
 def Value.range (facts : Array WordRange) : Value → WordRange
-  | .literal w => ⟨w.toNat,WordRange.zigzag w.toBitVec.toInt⟩
+  | .literal w => ⟨w.toNat,WordRange.zigzag w.toInt64.toInt⟩
   | .input _ => .unsigned StoredWord.wordMax
   | .term k => facts[k]?.getD (.unsigned StoredWord.wordMax)
 
@@ -32,9 +32,8 @@ def WordRange.symmetric (upper radius : Nat) : WordRange := .capped upper (2*rad
 /-- Each block of 2^(shift+1) zigzag codes maps to the pair q and -q-1.
     At a block boundary only q is included. One more code includes -q-1. -/
 def WordRange.shiftDiameter (diameter shift : Nat) : Nat :=
-  let block := 2 * 2^shift
-  let q := diameter / block
-  2*q + if diameter % block == 0 then 0 else 1
+  let block := 2 <<< shift
+  2*(diameter / block) + if diameter % block == 0 then 0 else 1
 
 def Value.minShift (width : IR.WordWidth) : Value → Nat
   | .literal k => k.toNat % width.bits
@@ -50,9 +49,9 @@ def Term.range (facts : Array WordRange) (upper : Nat) : Term → WordRange
     let y := b.range facts
     .symmetric upper (min (x.radius + y.radius) (max x.upper y.upper))
   | .binary .mul a b => .symmetric upper ((a.range facts).radius * (b.range facts).radius)
-  | .binary .shl a (.literal k) => .symmetric upper ((a.range facts).radius * 2^(k.toNat%64))
+  | .binary .shl a (.literal k) => .symmetric upper ((a.range facts).radius <<< (k.toNat%64))
   | .binary (.ashr width) a count =>
-    let diameter := min (a.range facts).diameter (2^width.bits-1)
+    let diameter := min (a.range facts).diameter ((1 <<< width.bits)-1)
     .capped upper (WordRange.shiftDiameter diameter (count.minShift width))
   | _ => .unsigned upper
 
