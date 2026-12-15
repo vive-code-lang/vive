@@ -131,7 +131,7 @@ private theorem part (row : RowOrigin) (col : Nat) (text : String)
     (hit : (off,m) ∈ row.holesAt col text (row.token col)) :
     ∃ piece, row.suppliedHole? (col+off) piece = some m := by
   have more (xs : List Nat) (ok : (off,m) ∈ xs.filterMap fun i =>
-      (row.suppliedHole? (col+i) (text.drop i)).map (i,·)) :
+      (row.suppliedHole? (col+i) (text.toSubstring.drop i)).map (i,·)) :
       ∃ piece, row.suppliedHole? (col+off) piece = some m := by
     obtain ⟨i,_,h⟩ := List.mem_filterMap.mp ok
     obtain ⟨_,e,eq⟩ := Option.map_eq_some'.mp h
@@ -145,7 +145,7 @@ private theorem part (row : RowOrigin) (col : Nat) (text : String)
   · rename_i m' eq
     rcases List.mem_cons.mp hit with same | next
     · cases same
-      exact ⟨text,eq⟩
+      exact ⟨text.toSubstring,eq⟩
     · split at next
       · exact more _ next
       · cases next
