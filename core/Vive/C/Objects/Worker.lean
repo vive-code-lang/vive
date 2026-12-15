@@ -46,15 +46,17 @@ private def marked : Tokens → Bool
   | .symbol "}" :: _ => true
   | _ => false
 
-/-- Retain a complete block up to the next function-level label.
-    Member loops and temporary scopes have balanced delimiters.
-    A colon inside a conditional expression stays in its block. -/
-def packet (ts : Tokens) (rev : Tokens := []) (open_ : List String := []) (boundary := true) : Option (Tokens × Tokens) :=
+/-- Retain a complete block up to the next label at the same level.
+    Consult the statement reader only at a boundary outside balanced
+    delimiters. A colon inside a conditional expression stays in its block. -/
+@[specialize] def packetWith (accept : Tokens → Bool) (ts : Tokens) (rev : Tokens := [])
+    (open_ : List String := []) (boundary := true) : Option (Tokens × Tokens) :=
   if boundary && open_.isEmpty && marked ts then some (rev.reverse,ts) else
+  if boundary && open_.isEmpty && !accept ts then none else
   match ts with
   | [] => none
   | t :: rest =>
-    let next stack edge := packet rest (t::rev) stack edge
+    let next stack edge := packetWith accept rest (t::rev) stack edge
     let close sym edge := if open_.head? == some sym then next open_.tail edge else none
     match t with
     | .symbol "(" => next (")" :: open_) false
@@ -65,6 +67,9 @@ def packet (ts : Tokens) (rev : Tokens := []) (open_ : List String := []) (bound
     | .symbol "{" => next ("}" :: open_) false
     | .symbol "}" => close "}" true
     | _ => next open_ false
+
+def packet (ts : Tokens) (rev : Tokens := []) (open_ : List String := []) (boundary := true) : Option (Tokens × Tokens) :=
+  packetWith (fun _ => true) ts rev open_ boundary
 
 /-- Joined workers share a definition with their thread functions.
     Consume every frame and trampoline before reading the labelled body. -/

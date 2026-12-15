@@ -23,11 +23,35 @@ structure Function where
   prologue : Tokens
   labels : Labels
 
+/-- Recognize starts that cannot declare a variable in the loop scope.
+    A temporary declared inside a compound stays in that compound. -/
+private def statementHead : Tokens → Bool
+  | .name "if" :: _ | .name "else" :: _ | .name "goto" :: _ | .name "continue" :: _
+  | .name "return" :: _ | .name "for" :: _ | .symbol ";" :: _ | .symbol "{" :: _
+  | .symbol "(" :: _ | .symbol "*" :: _ | .name _ :: .symbol "=" :: _
+  | .name _ :: .symbol "." :: _ | .name _ :: .symbol "[" :: _
+  | .name _ :: .symbol "(" :: .symbol "&" :: _ => true
+  | _ => false
+
+private def loopLabels? (ts : Tokens) : Option Labels := do
+  let body ← Scalar.Parser.loopHeader? ts
+  let read := fun xs => Objects.Parser.packetWith statementHead xs
+  let (_,rest) ← read body
+  Scalar.Parser.labelledBlocks read rest
+
+private def exposeLoops : Fuel → Labels → Labels
+  | .done,rows => rows
+  | .more next,rows => rows.flatMap fun row =>
+    match loopLabels? row.2 with
+    | none => [row]
+    | some nested => row :: exposeLoops (next ()) nested
+
 private def parseBlocks (signature source : String) : Option Function := do
   let body ← tokensAt (Source.Rows.fields source).toList signature
   let packet := fun ts => Objects.Parser.packet ts
   let (prologue,rest) ← packet body
   let blocks ← Scalar.Parser.labelledBlocks packet rest
+  let blocks := exposeLoops (.length rest) blocks
   guard (allDistinct (blocks.map Prod.fst))
   return ⟨prologue,blocks⟩
 

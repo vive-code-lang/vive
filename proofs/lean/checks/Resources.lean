@@ -81,6 +81,21 @@ run_cmd
         throwError "accepted an invalid continuation or backing pointer"
 
 run_cmd
+  let sig := "bool worker(vv_owner *item)"
+  let text := String.intercalate "\n" [sig ++ " {", "goto outer;",
+    "outer: ; for (;;) { goto inner;", "inner: ; for (;;) { goto release;",
+    "release: vv_owner_drop(&(*item)); goto done;", "}", "}", "done: return true;", "}"]
+  let read (src : String) := C.WorkerSource.readAt C.Resources.Sites.parse [src] {} sig "release"
+  let some call := read text | throwError "missing release inside fixed loops"
+  unless call.symbol == "vv_owner_drop" && call.next == "done" &&
+      decide (call.place = .deref (.name "item")) do throwError "altered inner release"
+  for bad in [text.replace "goto inner;" "vv_owner *item; goto inner;",
+              text.replace "goto release;" "goto next; next: ; vv_owner *item; goto release;",
+              text.replace "for (;;)" "if (item)",
+              text.replace "done: return" "release: vv_owner_drop(&(*item)); goto done; done: return"] do
+    if (read bad).isSome then throwError "accepted a shadowed or ambiguous release"
+
+run_cmd
   let files ← Source.load "../../core/bench/scalar-inputs/borrowed.vive"
   let f ← IO.ofExcept (Sites.verifyFiles files "capacity_write")
   let unit := f.product.unit
