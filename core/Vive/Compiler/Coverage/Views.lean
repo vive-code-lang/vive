@@ -135,11 +135,12 @@ structure ViewReports where
 
 /-- The linked entry uses the active runtime macros. With a conditional
     translation unit both selected workers must have passed. -/
-private def linkedEntry (configured : Bool) (assumptions : List String) : Value :=
-  let methods := if configured then
+private def linkedEntry (edited configured : Bool) (assumptions : List String) : Value :=
+  let api := "ViveProofs.Renderer.Views.ABI." ++ if edited then "Edits." else ""
+  let methods := if configured && !edited then
       ["configured_eq", "configured_rejected", "configured_defined", "configured_source_iff"]
     else ["linked_eq", "rejected", "defined", "linked_source_iff"]
-  proved (methods.map ("ViveProofs.Renderer.Views.ABI." ++ ·)) [
+  proved (methods.map (api ++ ·)) [
     "Rejected input or result ranges preserve the caller's heap",
     "Each finite call with the supplied arguments has defined behavior in the model",
     "For admitted arguments, the linked entry and original Reference procedure have the same completed outcomes for status, result publication and final bytes"]
@@ -173,7 +174,7 @@ private def describe (c : PublicCall graph name)
   let views := counted (withField report "comparison" (encode mode))
     ([("inputs",encode w.inputs.length),("resultWords",encode (w.outputs.length + c.taken)),("regions",encode (w.regions.length + c.edits + c.taken))] ++
       (if c.taken != 0 then [("returnedInputs",encode c.taken)] else if edit then [("editedWords",encode c.edits)] else []) ++ workerCounts c.body)
-  ⟨views,fun _ => if edit then none else some (linkedEntry (!profiles.isEmpty) assumptions)⟩
+  ⟨views,fun _ => some (linkedEntry edit (!profiles.isEmpty) assumptions)⟩
 
 def viewReports (graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) : Option ViewReports := do

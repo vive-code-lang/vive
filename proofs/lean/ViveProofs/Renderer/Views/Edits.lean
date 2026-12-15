@@ -57,6 +57,8 @@ structure Supplied (e : Edits) (h : Caller) (m : Memory) : Prop where
   initial : capture e h m.regions = some h.inputs
   good : admitted e h
 
+section Worker
+
 variable {source : Checked} {root sym header : String} {output : Core.Result C.Export} {clang : Bool}
 variable (a : Editor source root sym output) (rt : C.Views.Runtime.Checked clang header) (macros : C.Scalar.Helpers)
 variable {h : Caller} {m final : Memory} {obs : Observation} {reply : Reply} {heap : Heap} {fuel : Nat}
@@ -271,5 +273,50 @@ theorem defined (fuel : Nat) : run a.product clang header macros fuel h m.region
     obtain ⟨_,_,done,_⟩ := exposure a ok body ran changes
     rw [done]
     simp
+
+end Worker
+
+open Compiler.Rendered.Views
+
+/-- Select the active header and, for a conditional export, the
+    corresponding worker before checking or capturing caller words. -/
+def linked (raw : C.Export) (configured : Bool) (env : C.Views.Runtime.Environment)
+    (header : String) (macros : C.Scalar.Helpers) (fuel : Nat) (h : Caller) (heap : Heap) : ABI.Result :=
+  match C.Views.Runtime.active? env h.bigEndian header with
+  | none => .undefined
+  | some contents =>
+    match if configured then Profile.active env.settings contents.source.macros raw else some raw with
+    | none => .undefined
+    | some product => run product env.clang header macros fuel h heap contents.host
+
+variable {source : Checked} {root sym header : String} {output : Core.Result C.Export} {profile : Option Bool}
+variable {raw : C.Export} {env : C.Views.Runtime.Environment} {h : Caller} {m : Memory} {reply : Reply} {heap : Heap}
+variable (a : Editor source root sym (Profile.output profile output))
+variable (contents : C.Views.Runtime.Active env h.bigEndian header)
+variable (speed : ∀ fast ∈ profile, C.Preprocessor.Speed.enabled contents.source.macros = fast)
+variable (issued : output = .ok raw)
+include contents speed issued
+
+theorem linked_eq (macros fuel data) :
+    linked raw profile.isSome env header macros fuel h data = run a.product env.clang header macros fuel h data := by
+  have found : (if profile.isSome then Profile.active env.settings contents.source.macros raw
+      else some raw) = some a.product := by
+    cases profile with
+    | none => exact congrArg some (Except.ok.inj (issued.symm.trans a.generated))
+    | some fast =>
+      obtain ⟨_,made,found⟩ := Profile.origin a.generated
+      cases Except.ok.inj (made.symm.trans issued)
+      rw [Profile.linked,speed fast rfl,found]
+      rfl
+  simp only [linked,Packed.selected contents,found]
+  exact host a.product env.clang header macros fuel h data contents.host
+
+theorem linked_source_iff (rt : C.Views.Runtime.Checked env.clang header) (macros : C.Scalar.Helpers)
+    (ok : Supplied a.header h m) (policy : RunPolicy) :
+    (∃ fuel, linked raw profile.isSome env header macros fuel h m.regions = .returned reply heap) ↔
+    ∃ seen after, Completed source a.body.original policy (h.logical a.header.call.outputs.length) m seen after ∧
+      Effect a.header h m seen after reply heap := by
+  simp only [linked_eq a contents speed issued]
+  exact source_iff a rt macros ok policy
 
 end ViveProofs.Renderer.Views.ABI.Edits

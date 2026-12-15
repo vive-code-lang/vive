@@ -466,7 +466,8 @@ def check():
     view = row["proofs"]["renderedViews"]
     assert view["status"] == "proved" and view["counts"]["workers"] == 2, view
     assert row["proofs"]["renderedExport"]["status"] == "proved"
-    for file, name in (("std/byte_copy.vive", "byte_copy"), ("bench/optimizer/strip-loops/prefix.vive", "observe")):
+    for file, name in (("std/byte_copy.vive", "byte_copy"), ("bench/optimizer/strip-loops/prefix.vive", "observe"),
+                       ("std.bit_writer", "bits_write"), ("std.ascii_prefix", "ascii_prefix")):
         row, = query("coverage", file, name)["exports"]
         assert row["proofs"].get("renderedExport", {}).get("status") == "proved", row["proofs"]["renderedViews"]
 

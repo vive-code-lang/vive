@@ -1950,7 +1950,7 @@ The fields depend on the selected entry. An absent field has no verdict.
 | `renderedHandshake`, `renderedTaskPair`, `renderedMutexEdit` | Do the [cancellation handshake](../std/tests/sync/stop.vive), [task pair](../std/tests/sync/tasks.vive) or [mutex edit](../std/tests/sync/lock.vive) have the same observable outcomes in the source and C models? Read the scheduler and allocation assumptions for each claim. |
 | `nativeCancellation` | Does the C entry disable pthread cancellation through acquisition, the worker call, cleanup and publication? The [restoration proof](../../proofs/lean/ViveProofs/Protocols/Native.lean) assumes the runtime implements these operations and that workers, callbacks and cleanup preserve the mask. |
 
-For a byte entry with no edited or returned word inputs, the
+For an entry with byte views, the
 [view reader](../Vive/Compiler/Coverage/Views.lean) can supply a missing
 `renderedExport` verdict from the same public definition and worker.
 The [linked call proof](../../proofs/lean/ViveProofs/Renderer/Views/ABI/Linked.lean)
@@ -1972,7 +1972,9 @@ For `edit i:word`, the caller lends the worker a writable
 `./vive coverage std.bit_writer bits_write_unary`. Both have a private
 `renderedWorker` check and a public `renderedViews` check. They share
 [one proof of the body](../../proofs/lean/ViveProofs/Renderer/Views/Artifact.lean).
-A changed speed profile must pass independently.
+For both writers, the linked entry also has a `renderedExport` verdict.
+Try `./vive coverage std.ascii_prefix ascii_prefix` for an edited
+input whose two speed profiles must pass independently.
 
 Both worker readers follow [long sequences of word edits](../tests/integration/source_forms/logical_calls/declarations.py)
 in label order. In the view reader, a `continue` targets the
@@ -1981,6 +1983,9 @@ Closing its scope restores the outer loop’s target.
 
 The [public word edit check](../../proofs/lean/ViveProofs/Renderer/Views/Edits.lean)
 covers pointer entries with words and optional byte views.
+`ABI.Edits.linked_source_iff` selects the active header and worker
+before capturing the caller’s words. It compares the status, final
+bytes and words published on each exit with the Reference call.
 `counts.editedWords` counts input pointers separately from staged
 `resultWords`. In `./vive coverage std.bit_reader bits_unary_continue`,
 two inputs (`pos` and `zeros`) are edited and one result (`ready`) is staged.
