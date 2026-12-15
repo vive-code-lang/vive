@@ -55,7 +55,7 @@ theorem examined (g : Checked) (q : CheckedProc) (i : Nat) :
     ScalarInputs.acceptsReadOnly g q i ↔ Decision g q i (fun mode => checked g mode (q.decl.name,i)) := by
   let linked := (Forwarding.direct g).linked.get
   let r := (q.decl.name,i)
-  unfold ScalarInputs.acceptsReadOnly Decision
+  unfold ScalarInputs.acceptsReadOnly ScalarInputs.acceptsWith Decision
   cases q.decl.nativeLeaf
   · change (if ScalarInputs.preserves g q i then true else if linked then checked g true r else false) = true ↔ _
     by_cases a : ScalarInputs.preserves g q i
