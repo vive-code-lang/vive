@@ -20,6 +20,12 @@ std = { modules = ["be"] }
 
 Only `Width` is available by its short name here. `wire` selects the other public names. The package includes the module's dependencies automatically. To see a declaration and its exit roles, use `./vive signature std.be --entry write`. In an installed wheel, use `vive` in place of `./vive`.
 
+Standard modules also select their dependencies by dotted name.
+For example, [`std.crc32`](crc32.vive) imports
+[`std.crc32_portable`](crc32_portable.vive), which imports
+[`std.crc32_step`](crc32_step.vive). Moving the project or installation
+keeps these logical paths in the captured source graph.
+
 ## Bytes and words
 
 | Import | Operations |

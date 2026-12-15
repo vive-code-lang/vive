@@ -1,5 +1,5 @@
-pub import hash_words (Fnv64, FoldWord)
-import hash_words (SplitMix64)
+pub import std.hash_words (Fnv64, FoldWord)
+import std.hash_words (SplitMix64)
 places: word
 
 pub fn hash_seed(edit result)

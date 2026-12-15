@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-pub import hash_words (SplitMix64)
+pub import std.hash_words (SplitMix64)
 
 # The fixed increment of SplitMix64 and the multiplier for Fibonacci hashing.
 # Its value is floor(2^64 / φ), where φ is the golden ratio.

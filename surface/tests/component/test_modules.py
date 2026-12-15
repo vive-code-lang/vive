@@ -2313,7 +2313,8 @@ pub fn main():bool
     def test_transitive_standard_sources_survive_project_relocation(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'entry.vive'
-            entry.write_text('pub import std.words (total)\n')
+            entry.write_text('pub import std.words (total)\n'
+                             'pub import std.crc32 (crc32_ieee_update)\n')
             sources = Graph(entry, entry.read_bytes()).sources()
             moved = entry.parent / 'nested' / entry.name
             moved.parent.mkdir()
