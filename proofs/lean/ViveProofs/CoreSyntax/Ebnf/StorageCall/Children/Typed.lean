@@ -34,7 +34,7 @@ def Installed (resolve : Resolve) (d : Proc) (ln : Line) (target : String) (args
   ∃ cut tys, Vive.Std.Primitives.grantCut? d.imports ((ln.content.before args).filter (Vive.Source.hasMarker · '@')) = .ok cut ∧
     Typed resolve d.params target tys ∧ out = {d with body := d.body.push {ln with resolvedCall := some tys,grantCut := cut}}
 
-theorem storage_iff (handler : op ∈ ["edit.call","split.call","ranges.call","#window"])
+theorem storage_iff (handler : op ∈ ["edit.call","split.call","ranges.call","window.call"])
     (words : (ln : Line).words = op :: target :: args) :
     appendInstruction resolve d ln = .ok out ↔ Installed resolve d ln target args out := by
   have append : appendInstruction resolve d ln = (do

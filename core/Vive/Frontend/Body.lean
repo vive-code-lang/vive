@@ -61,7 +61,7 @@ def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc :
     if let .supplied c := ln.content then Syntax.appendSupplied p line c
     else Syntax.appendCall p line target args
   | "split.call" :: target :: args | "ranges.call" :: target :: args
-  | "edit.call" :: target :: args | "#window" :: target :: args =>
+  | "edit.call" :: target :: args | "window.call" :: target :: args =>
     let call ← resolveCall resolve p.params {ln with grantCut := ← cut args} target
     return {p with body := p.body.push call}
   | words =>

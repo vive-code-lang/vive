@@ -806,6 +806,12 @@ file can omit a defaulted input and match either exit of a private helper.
 A generated worker whose hidden captures cannot be expressed in a role
 signature keeps its full physical header.
 
+Saving a call such as `turn(edit rows[..])?` writes a `window.call`
+instruction with the offset and count of the mutable child. Regenerate
+earlier exports that contain a line starting with `#window` from the
+original Surface file. The reader treats that line as a comment and
+skips the call.
+
 Run `./dev coverage core/tests/integration/callable/reduce.vive dynamic_fold`
 for a variant that delegates two methods. Each private dispatcher stores
 a method frame with a binding at the same source site. The reader checks

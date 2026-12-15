@@ -23,14 +23,14 @@ private theorem bounds (no : div ∉ (left : List String)) (right : List String)
   rw [List.takeWhile_append_of_pos all,List.dropWhile_append_of_pos all]
   simp
 
-/-- The handler, store and index (or four range endpoints) are literal
+/-- The handler, store and window coordinates are literal
     operands. Only the remaining state cut can name frame members. -/
 theorem handler_iff (c : Collection ms fs.layouts)
-    (request : (op,n) ∈ [("edit.call",3),("split.call",3),("ranges.call",6)]) :
+    (request : (op,n) ∈ [("edit.call",3),("split.call",3),("window.call",4),("ranges.call",6)]) :
     bindWords fs ns (op::ws) = .ok (op::out) ↔
       ∃ xs, Region fs ns directOperand (ws.drop n) xs ∧ ws.take n ++ xs = out := by
   simp at request
-  rcases request with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
+  rcases request with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩
   all_goals rw [joined_iff c (off _ (by decide) (by decide))]; rfl
 
 theorem fork_iff (c : Collection ms fs.layouts) :

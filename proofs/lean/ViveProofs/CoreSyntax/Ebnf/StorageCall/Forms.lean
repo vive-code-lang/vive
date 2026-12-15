@@ -22,13 +22,14 @@ abbrev workers := ref "storage-workers"
 
 def single := Rule.alt (literal "split.call") (literal "edit.call")
 def task := single ⋅ target ⋅ token "OPERAND-NAME" ⋅ index ⋅ many item
+def window := literal "window.call" ⋅ target ⋅ token "OPERAND-NAME" ⋅ index ⋅ index ⋅ many item
 def ranges := literal "ranges.call" ⋅ target ⋅ token "OPERAND-NAME" ⋅ index ⋅ index ⋅ index ⋅ index ⋅ many item
 def exits := label ⋅ label ⋅ label ⋅ label ⋅ label
 def workerCut := Rule.alt (many item) (ref "empty-cut")
 def pair := literal "parallel" ⋅ target ⋅ ref "worker-cut" ⋅ literal "|" ⋅ target ⋅ ref "worker-cut" ⋅ literal "->" ⋅ exits
 
 def requirements : Rules := [
-  ("storage-target",token "GENERIC-NAME"),("storage-child",task),("storage-child",ranges),
+  ("storage-target",token "GENERIC-NAME"),("storage-child",task),("storage-child",window),("storage-child",ranges),
   ("storage-call",child ⋅ edges),("empty-cut",emptyCut),("worker-cut",workerCut),
   ("storage-workers",pair),("storage-call",workers)]
 

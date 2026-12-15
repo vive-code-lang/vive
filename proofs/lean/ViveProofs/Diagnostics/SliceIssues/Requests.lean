@@ -18,7 +18,7 @@ inductive Target (scope : ProcedureScope) (d : Proc) (line : Line) (target : Str
 
 def PairIssue (scope : ProcedureScope) (d : Proc) (line : Line) (msg : String) :=
   ∃ op arg parent rest, line.words = op :: arg :: parent :: rest ∧
-    (op = "split.call" ∨ op = "ranges.call" ∨ op = "#window") ∧
+    (op = "split.call" ∨ op = "ranges.call" ∨ op = "window.call") ∧
     (Target scope d line arg msg ∨ ∃ name ts callee slot, nameArg arg = .ok (name,ts) ∧
       scope.resolveAt d.layoutSite line.issuedIn name = .ok callee ∧ slot ∈ callee.args ∧
       slot.live = false ∧ slot.name ∈ callee.no ∧ msg = missingOutput slot)
@@ -41,7 +41,7 @@ theorem pair_cause {d : Proc} {line : Line} (h : forPair scope d state line = .e
   simp only [pairOperands?,pure_bind] at pick
   split at pick <;> try contradiction
   rename_i op arg parent rest text
-  have shape : ∃ form, key = (form,arg) ∧ (op = "split.call" ∨ op = "ranges.call" ∨ op = "#window") := by
+  have shape : ∃ form, key = (form,arg) ∧ (op = "split.call" ∨ op = "ranges.call" ∨ op = "window.call") := by
     split at pick <;> try contradiction
     all_goals exact ⟨_,(Option.some.inj pick).symm,by simp_all⟩
   obtain ⟨form,rfl,active⟩ := shape

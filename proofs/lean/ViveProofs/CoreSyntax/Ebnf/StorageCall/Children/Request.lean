@@ -12,20 +12,24 @@ namespace Children
 
 inductive Access where
   | split (cut : String)
+  | window (offset count : String)
   | ranges (a b c d : String)
   | edit (index : String)
 
 def Access.op : Access → String
   | .split _ => "split.call"
+  | .window .. => "window.call"
   | .ranges .. => "ranges.call"
   | .edit _ => "edit.call"
 
 def Access.bounds : Access → List String
   | .split k | .edit k => [k]
+  | .window a b => [a,b]
   | .ranges a b c d => [a,b,c,d]
 
 def Access.suffix : Access → String
   | .split _ => "_split"
+  | .window .. => "_window"
   | .ranges .. => "_ranges"
   | .edit _ => ""
 
@@ -58,7 +62,7 @@ def Chosen (scope : ProcedureScope) (d : Proc) (line : Line) (target : String) (
 
 def Request.borrow (r : Request) (ids : ChildTargets) (callee : Proc) (spans : List Child) : Option (String × Option Child) := do
   let internal ← ids[callee.name]?
-  guard ((children callee).length == 2)
+  guard ((children callee).length == (if r.access matches .window .. then 1 else 2))
   let c := r.receiver spans
   return (r.worker internal c,c)
 

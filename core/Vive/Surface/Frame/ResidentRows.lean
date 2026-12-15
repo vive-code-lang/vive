@@ -38,7 +38,7 @@ inductive ChildCall where
 /-- Operation, leading children and relative coordinates in physical order. -/
 def ChildCall.layout : ChildCall → String × Nat × List String
   | .split cut => ("split.call",2,[cut])
-  | .window first count => ("#window",1,[first,count])
+  | .window first count => ("window.call",1,[first,count])
   | .ranges a b c d => ("ranges.call",2,[a,b,c,d])
 
 /-- Each store selects one resident. Capture its index on first use,

@@ -530,10 +530,12 @@ run_cmd
   for call in ["call nested<db.Item<word>> view[pos,n] 1 => result -> joined",
                "call write_read dst \"[é\\0\"[offset,2] result ?",
                "match call find_x row.pair.first else refuse with Missing -> none | Present x -> yes",
+               "window.call visit<T> xs first count ticket -> left right",
                "ranges.call visit<T,U> xs 0 cut cut n state -> left right"] do
     unless decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) do
       throwError "missing typed call '{call}'"
-  for call in ["call visit input [ pos , n ] ?", "ranges.call visit xs 0 a b else fail"] do
+  for call in ["call visit input [ pos , n ] ?", "window.call visit xs 0 else fail",
+               "ranges.call visit xs 0 a b else fail"] do
     if decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) then
       throwError "accepted malformed typed call '{call}'"
   let destination ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"

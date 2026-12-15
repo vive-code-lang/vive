@@ -121,7 +121,7 @@ abbrev PairTargets := Std.HashSet (String × PairForm)
   let kind ← match op with
     | "split.call" => some PairKind.split
     | "ranges.call" => some .ranges
-    | "#window" => some .window
+    | "window.call" => some .window
     | _ => none
   return (if children.any (·.name == parent) then .child kind else .owner kind, target)
 

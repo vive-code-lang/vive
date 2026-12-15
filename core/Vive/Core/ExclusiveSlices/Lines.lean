@@ -108,7 +108,7 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
   | "call" => lowerCall none args
   | "split.call" => lowerCall (some .split) args
   | "ranges.call" => lowerCall (some .ranges) args
-  | "#window" => lowerCall (some .window) args
+  | "window.call" => lowerCall (some .window) args
   | "buffer.repeat" =>
     let dst :: count :: seed :: tail := args | return line
     return {line with content := supplied (n.root ++ "_repeat") (dst :: count :: seed :: tail)}

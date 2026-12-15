@@ -218,7 +218,7 @@ to the program supplied to the caller’s configuration function.
 inside the operand cut. `fork_iff`, `dispatch_iff`, `parallel_iff` and
 `taildispatch` preserve callee and exit names outside those cuts.
 `handler_iff` also keeps the store and all coordinates of an edit,
-split or ranges request outside its state cut.
+split, window or ranges request outside its state cut.
 `Layouts.Cuts.direct_iff` and `Layouts.Rules.direct` give the same
 grouped operands and inferred call constraints to ordinary, isolated,
 restricted and tail calls. `Schemas.Groups.covered` and `Linked.AuthoredWorker.references` give every

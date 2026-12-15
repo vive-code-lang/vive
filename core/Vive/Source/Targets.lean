@@ -51,9 +51,9 @@ def HandlerKind.extraBounds : HandlerKind → Nat | .ranges => 3 | .window => 1 
 def handlerVerbs : List (String × HandlerKind) :=
   [("edit.call",.edit),("split.call",.split),("ranges.call",.ranges)]
 
-/-- Include the private single-child request emitted for a call window. -/
+/-- Core spells out the offset and count of a single mutable child. -/
 @[inline] def storageHandler? (op : String) : Option HandlerKind :=
-  if op == "#window" then some .window else handlerVerbs.lookup op
+  if op == "window.call" then some .window else handlerVerbs.lookup op
 
 def storageHandler (op : String) := (storageHandler? op).isSome
 

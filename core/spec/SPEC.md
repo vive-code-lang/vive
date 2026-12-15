@@ -1619,7 +1619,7 @@ Once admitted, both children use the same checked operations and sibling-loan ru
 
 #### Editing and forwarding a mutable child
 
-A synchronous call can lend one initialized window of a live buffer or child to a leading `mutslice<T>` parameter. For an editing parameter, `visit(edit parent[lo..hi])?` lends the half-open interval. The adapter receives an offset and a count. It checks the offset against the parent length and the count against the remaining length before adding the offset to the parent's start. An empty interval at the end is valid. The callee receives the original backing and the selected absolute start and count. The caller keeps any completed edits on both ordinary exits. A live shared sibling remains usable.
+A synchronous call can lend one initialized window of a live buffer or child to a leading `mutslice<T>` parameter. For an editing parameter, `visit(edit parent[lo..hi])?` lends the half-open interval. Core writes `window.call visit parent offset count tail...` with the remaining arguments and the original continuation. The adapter checks the offset against the parent length and the count against the remaining length before adding the offset to the parent's start. An empty interval at the end is valid. The callee receives the original backing and the selected absolute start and count. The caller keeps any completed edits on both ordinary exits. A live shared sibling remains usable.
 
 For two leading children, `visit(edit parent[a..b], edit parent[c..d])?` uses the `ranges.call` adapter. Both windows MUST name the same parent. They use the bounds and separation rules above. A conditional call checks both windows before choosing a handler exit. If argument preparation refuses, the caller still owns any input marked for transfer. A raw storage adapter that receives a taken input and refuses a grant before entry drops that input if the handler’s refusal mask requires it to be vacant.
 
@@ -2487,6 +2487,7 @@ storage-cut = empty-cut | storage-argument, { storage-argument } ;
 storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),
                  storage-target, [ storage-cut ] ;
 storage-child = ( "split.call" | "edit.call" ), storage-target, OPERAND-NAME, storage-index, { storage-operand }
+              | "window.call", storage-target, OPERAND-NAME, storage-index, storage-index, { storage-operand }
               | "ranges.call", storage-target, OPERAND-NAME, storage-index, storage-index, storage-index, storage-index, { storage-operand } ;
 worker-cut = { storage-operand } | empty-cut ;
 dispatch-head = ( storage-index | storage-projection ), "in", storage-target, { storage-target } ;

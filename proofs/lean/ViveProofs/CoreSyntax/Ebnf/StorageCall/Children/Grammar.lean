@@ -28,6 +28,11 @@ private theorem start {r : Request} (linked : Linked g) (t : Written g Forms.tar
       first | exact (Written.lit "split.call").left | exact (Written.lit "edit.call").right
     have core := (op.seq (t.seq (root.seq (value.seq rest)))).grant (linked.rules "storage-child" Forms.task (by simp [Forms.requirements]))
     simpa [req,Access.bounds] using core
+  | window a b =>
+    have x := linked.idx (bounds a (by simp [req,Access.bounds]))
+    have y := linked.idx (bounds b (by simp [req,Access.bounds]))
+    exact ((Written.lit "window.call").seq (t.seq (root.seq (x.seq (y.seq rest))))).grant
+      (linked.rules _ _ (by simp [Forms.requirements,Forms.window]))
   | ranges a b c d =>
     have terms : ∀ x ∈ [a,b,c,d], Written g Forms.index [x] := by
       intro x m

@@ -497,7 +497,7 @@ def EditCall.Plan.dispatch (plan : EditCall.Plan) (edge : Core.Check.Continuatio
 def EditCall.Plan.grant (plan : EditCall.Plan) (callee : Callable) (edge : Core.Check.Continuation) : Read Unit :=
   let pair := fun mode => plan.dispatch edge (some mode) (Surface.Frame.childReads plan.op.target callee)
   match plan.op.target with
-  | "#window" => pair .window
+  | "window.call" => pair .window
   | "split.call" => pair .split
   | "ranges.call" => pair .ranges
   | _ => plan.dispatch edge none (fun i => plan.relay?.any fun r => r.val.layout.reads i)

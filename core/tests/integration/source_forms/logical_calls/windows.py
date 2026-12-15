@@ -1870,6 +1870,9 @@ pub fn caller(size:word) -> entered middle last:word
             assert observe(fn, 0) == (1, 2, 4)
             for size in (4, 2**64 - 1):
                 assert observe(fn, size) == (0, 2, 4)
+        saved = self.export(self.saved(text), [WORD])
+        assert observe(saved, 3) == (1, 4, 2)
+        assert observe(saved, 4) == (0, 2, 4)
         self.source.write_text(text.replace("left[..]", "right[..]"))
         self.assert_rejected([VIVE, "check", self.source], "'right' has a live read")
 
