@@ -32,10 +32,10 @@ private theorem exported_names (h : Schema d fields) (rows : List Material) :
     complete ordered declaration and every tag, including for a declaration
     whose source spells its dense tags explicitly. -/
 theorem archive_roundtrip (h : Schema d layout)
-    (read : CodeGroup.read (vocabulary d).header (vocabulary d).body = .ok g)
+    (read : CodeGroup.read (vocabulary d) = .ok g)
     (approved : header g d locate = .ok d) (emitted : elaborate codes d locate = .ok decls) :
     ∃ doc loaded, decls[0]? = some doc ∧ Schema doc layout ∧
-      CodeGroup.read (vocabulary doc).header (vocabulary doc).body = .ok loaded ∧
+      CodeGroup.read (vocabulary doc) = .ok loaded ∧
       loaded.members = g.members ∧ ∀ (key : String), loaded.byName[key]? = g.byName[key]? := by
   obtain ⟨_,parsed,_⟩ := bind_ok emitted
   obtain ⟨rows,valid,eq⟩ := materialized h parsed emitted
@@ -44,7 +44,7 @@ theorem archive_roundtrip (h : Schema d layout)
     rw [exported_names h,valid.1,keys_eq h read emitted]
   have numbered := dense_numbering (Codes.read_sound read) ((header_iff g h).mp approved).2
   rw [← names] at numbered
-  obtain ⟨loaded,pass,same⟩ := (Codes.read_iff (header := (vocabulary doc).header)).mpr numbered
+  obtain ⟨loaded,pass,same⟩ := (Codes.read_iff (d := vocabulary doc)).mpr numbered
   refine ⟨doc,loaded,?_,exported_schema h rows,pass,Array.toList_inj.mp same,?_⟩
   · rw [←Array.getElem?_toList,eq]
     rfl

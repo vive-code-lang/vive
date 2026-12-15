@@ -42,14 +42,14 @@ def Labels (d : Declaration) (field : Option String) (es : List Entry) (ks : Lis
 def Plan (d : Declaration) (field : Option String) (ks : List Key) :=
   ∃ es, Members d es ∧ Labels d field es ks
 
-private theorem names_iff (read : CodeGroup.read d.header (vocabulary d).body = .ok g) :
+private theorem names_iff (read : CodeGroup.read (vocabulary d) = .ok g) :
     keys d none = .ok labels ↔ Labels d none g.members.toList labels.toList := by
   rw [keys,read]
   simp only [bind,Except.bind,pure,Except.pure,Except.ok.injEq,Labels]
   rw [←Array.toList_map,Array.toList_inj,eq_comm]
   rfl
 
-private theorem chosen (read : CodeGroup.read d.header (vocabulary d).body = .ok g)
+private theorem chosen (read : CodeGroup.read (vocabulary d) = .ok g)
     (selected : column d f = .ok j) (filled : Present d) :
     keys d (some f) = .ok labels ↔
       Mapped j g.members.toList (d.body.toList.drop 1) labels.toList ∧ (labels.toList.map Prod.fst).Nodup := by
@@ -58,7 +58,7 @@ private theorem chosen (read : CodeGroup.read d.header (vocabulary d).body = .ok
   simp only [bind,Except.bind,selected,Array.toList_inj]
   cases d.body.foldlM (Builder.add g f j) {} (start:=1) <;> simp [pure,Except.pure]
 
-theorem labels_iff (read : CodeGroup.read d.header (vocabulary d).body = .ok g) (filled : Present d) :
+theorem labels_iff (read : CodeGroup.read (vocabulary d) = .ok g) (filled : Present d) :
     keys d field = .ok labels ↔ Labels d field g.members.toList labels.toList := by
   cases field with
   | none => exact names_iff read
@@ -79,7 +79,7 @@ theorem keys_iff (filled : Present d) : keys d field = .ok labels ↔ Plan d fie
     obtain ⟨g,read,_⟩ := bind_ok h
     exact ⟨g.members.toList,(Codes.read_sound read).numbered,(labels_iff read filled).mp h⟩
   · rintro ⟨es,m,ks⟩
-    obtain ⟨g,read,rfl⟩ := (Codes.read_iff (header:=d.header)).mpr m
+    obtain ⟨g,read,rfl⟩ := (Codes.read_iff (d:=vocabulary d)).mpr m
     exact (labels_iff read filled).mpr ks
 
 end Lookup

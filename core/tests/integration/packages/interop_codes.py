@@ -333,5 +333,12 @@ def named_column(tmp):
     assert invoke(rates, tmp / "cache", "run", "--entry", selector, "--inputs", "0")["result"] == 19
 
 
+def qualified_count(tmp):
+    colors = package(tmp, "colors", "import palette as p\n"
+                     "pub fn caller(xs:ref<array<u8,p.Color::Blue+1>>) -> n:word => 0\n")
+    (colors / "palette.vive").write_text("pub codes Color = Blue Blue\n")
+    invoke(colors, tmp / "cache", "check", error="palette.vive:1:1: S_SYNTAX: duplicate code 'Color::Blue'")
+
+
 if __name__ == "__main__":
-    run(package_codes, named_column)
+    run(package_codes, named_column, qualified_count)

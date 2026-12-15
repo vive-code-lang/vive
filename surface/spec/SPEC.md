@@ -3690,7 +3690,9 @@ pub fn blue():word => Color::Blue
 
 Malformed members, duplicate names or values, invalid column cells and
 unresolved record spreads receive `S_SYNTAX` at the declaring row.
-An imported row keeps its source file.
+An imported row keeps its source file. A duplicate member is named as
+declared, such as `Color::Blue`, even when an importer writes
+`p.Color::Blue`.
 For a projected row from a fragment, the location is the expansion site.
 
 An indented member row can contain several names. For example, `import Blue as Sky` declares four members. Template keywords also denote literal names here. Use `static codes` to generate rows. Blank lines and comments introduce no names. Family and member names start with an ASCII letter or underscore and can then include digits. Member names and values are unique within a family. Each family belongs to its defining module. Requested C macro names must be distinct across linked declarations.

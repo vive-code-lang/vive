@@ -50,7 +50,7 @@ def origin? (files : Source.Files) (q : CheckedProc) : Option (Origin files q) :
     let number ← (q.decl.location.splitOn ":").getLast?.bind String.toNat?
     let index := number-1
     let doc := document q.decl.origin text index
-    match h : header? (Vive.Source.codeParts doc.header.words).1, read : CodeGroup.read doc.header (vocabulary doc).body with
+    match h : header? (Vive.Source.codeParts doc.header.words).1, read : CodeGroup.read (vocabulary doc) with
     | some (family,name,field), .ok group =>
       if loc : q.decl.location = s!"{q.decl.origin}:{index+1}" ∧
           index < (text.splitOn "\n").length ∧ qualified text index name = some q.decl.sourceName then

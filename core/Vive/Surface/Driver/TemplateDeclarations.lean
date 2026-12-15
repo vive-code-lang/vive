@@ -846,7 +846,7 @@ private def dataText (display : String → String) (d : Source.Declaration) : St
   let name := (dataTypes d).1
   let words := ((expanded d).nominalWords.replace name (display name)).map typeSpacing
   if d.header.words.head? == some "codes" && (Frame.CodeColumns.schema? d).isNone then
-    if let .ok group := Frame.CodeGroup.read d.header d.body then
+    if let .ok group := Frame.CodeGroup.read d then
       let labels := group.members.toList.map fun (key,n) => s!"{key}={n}"
       return " ".intercalate (words ++ ["="] ++ labels)
   let rows := d.body.toList.map fun line => "  " ++ " ".intercalate line.words

@@ -78,7 +78,7 @@ structure Expected (codes : Codes) (d : Declaration) where
   values : Rows codes d layout 0 group.members.toList rows
 
 def expected? (codes : Codes) (d : Declaration) : Except String (Expected codes d) := do
-  match read : CodeGroup.read d.header (vocabulary d).body with
+  match read : CodeGroup.read (vocabulary d) with
   | .error e => throw e
   | .ok g =>
     match shape : layout? d with

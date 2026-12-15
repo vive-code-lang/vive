@@ -52,7 +52,7 @@ theorem declare_iff {d : Vive.Source.Declaration} (head : d.header.words = "code
     obtain ⟨header,group,_⟩ := declared head pass
     exact ⟨header,group.numbered⟩
   · rintro ⟨header,numbering⟩
-    obtain ⟨g,pass,eq⟩ := (read_iff (header := d.header)).mpr numbering
+    obtain ⟨g,pass,eq⟩ := (read_iff (d := d)).mpr numbering
     refine ⟨{prior with direct := prior.direct.insert name g},g,?_,eq⟩
     simp [Codes.declare,head,header_iff.mpr header,pass,bind,Except.bind,pure,Except.pure]
 

@@ -49,14 +49,10 @@ def Available (src : DeclarationFamily.BookSource) :=
 
 theorem init : Books {} := by constructor <;> intro k g hit <;> simp [Library.group?] at hit
 
-private theorem group (h : CodeGroup.read title_ data = .ok g) : Book g := by
+private theorem group (h : CodeGroup.read d = .ok g) : Book g := by
   have legal := (Codes.read_sound h).index.legal
   refine ⟨fun _ m => name (legal.bounds _ m).1,?_⟩
-  unfold CodeGroup.read at h
-  obtain ⟨_,_,h⟩ := bind_ok h
-  split at h <;> try contradiction
-  cases h
-  simp
+  simp [(Codes.read_identity h).2]
 
 private theorem overlay {env : Library} (old : Books env) (valid : Book g) (k : String) :
     Books {env with direct:=env.direct.insert k g} := by

@@ -72,9 +72,18 @@ structure Group (g : CodeGroup) (tokens : List String) : Prop where
   numbered : Numbered tokens g.members.toList
   index : Indexed g.byName g.members.toList
 
-theorem read_sound (ok : CodeGroup.read header lines = .ok g) : Group g (names lines) := by
+/-- The stored family is the linked header name. Column data is
+    attached later, after the members and their ordinals are known. -/
+theorem read_identity (ok : CodeGroup.read d = .ok g) :
+    g.family = d.header.words[1]! ∧ g.attributes = none := by
+  obtain ⟨_,_,done⟩ := bind_ok ok
+  split at done <;> try contradiction
+  cases done
+  exact ⟨rfl,rfl⟩
+
+theorem read_sound (ok : CodeGroup.read d = .ok g) : Group g (names d.body) := by
   obtain ⟨_,folded,last⟩ := bind_ok ok
-  obtain ⟨_,_,parsed,model⟩ := (body ..).sound (Model.start lines) folded
+  obtain ⟨_,_,parsed,model⟩ := (body ..).sound (Model.start d.body) folded
   rw [←model.list] at parsed
   have index := model.index
   rw [←model.list] at index
@@ -84,14 +93,14 @@ theorem read_sound (ok : CodeGroup.read header lines = .ok g) : Group g (names l
     cases last
     exact ⟨⟨by simpa [Array.isEmpty] using filled,_,parsed⟩,index⟩
 
-theorem read_iff : (∃ g, CodeGroup.read header lines = .ok g ∧ g.members.toList = entries) ↔
-    Numbered (names lines) entries := by
+theorem read_iff : (∃ g, CodeGroup.read d = .ok g ∧ g.members.toList = entries) ↔
+    Numbered (names d.body) entries := by
   constructor
   · rintro ⟨_,ok,rfl⟩
     exact (read_sound ok).numbered
   · rintro ⟨filled,_,read⟩
-    obtain ⟨b,folded,model⟩ := (body header.words[1]! lines).complete (Model.start lines) read
-    refine ⟨{family := header.words[1]!, byName := b.byName, members := b.members},?_,model.list⟩
+    obtain ⟨b,folded,model⟩ := (body (d.sourceName?.getD d.header.words[1]!) d.body).complete (Model.start d.body) read
+    refine ⟨{family := d.header.words[1]!, byName := b.byName, members := b.members},?_,model.list⟩
     have nonempty : b.members.isEmpty = false := by
       rw [←model.list] at filled
       simpa [Array.isEmpty] using filled

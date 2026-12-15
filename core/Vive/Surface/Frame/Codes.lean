@@ -44,10 +44,13 @@ def CodeGroup.Builder.start (body : Array Source.Line) : Builder :=
   let n := body.foldl (fun total row => total + row.words.length) 0
   ⟨.emptyWithCapacity n,.emptyWithCapacity n,.emptyWithCapacity n,0⟩
 
-def CodeGroup.read (header : Source.Line) (body : Array Source.Line) : Except String CodeGroup := do
-  let b ← body.foldlM (CodeGroup.Builder.row header.words[1]!) (.start body)
-  if b.members.isEmpty then invalidCodeRow header s!"empty code family '{header.words[1]!}'"
-  return {family := header.words[1]!, byName := b.byName, members := b.members}
+/-- Diagnose the written name while keeping the linked identity on the group. -/
+def CodeGroup.read (d : Source.Declaration) : Except String CodeGroup := do
+  let family := d.header.words[1]!
+  let name := d.sourceName?.getD family
+  let b ← d.body.foldlM (CodeGroup.Builder.row name) (.start d.body)
+  if b.members.isEmpty then invalidCodeRow d.header s!"empty code family '{name}'"
+  return {family,byName := b.byName,members := b.members}
 
 /-- Export resolved values so clients need no numbering rules. -/
 def CodeGroup.header (group : CodeGroup) (d : Source.Declaration) : Source.Declaration :=
@@ -75,7 +78,7 @@ def Codes.declare (codes : Codes) (d : Source.Declaration) (attrs : Option CodeG
     Except String (Codes × CodeGroup) := do
   let "codes" :: name :: options := d.header.words | invalidCodeRow d.header "expected a code family name"
   Codes.checkHeader d.header (SourceSlots.spelling name) options
-  let group ← CodeGroup.read d.header d.body
+  let group ← CodeGroup.read d
   let group := attrs.elim group group.withAttributes
   return ({codes with direct := codes.direct.insert name group},group)
 
