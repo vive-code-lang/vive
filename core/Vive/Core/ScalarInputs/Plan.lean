@@ -113,7 +113,7 @@ private theorem unique_valid (p : Checked) (names : (p.procs.map (·.decl.name))
     · simp [Ready,initial,inputRows,withAllowedSlots_eq,ok] at ready
     · rfl
   have found : p.findProc? q.decl.name = some q := findDecl?_named names mem
-  simpa only [validates,found,Option.any_some,allowed,Bool.true_and,permits,
+  simpa only [validates,validatesWith,found,Option.any_some,allowed,Bool.true_and,permits,
     ←Array.all_toList,List.all_eq_true] using code
 
 theorem checkedPlan (p : Checked) :
@@ -138,7 +138,7 @@ theorem buildPlan_closed (p : Checked) :
 theorem approved {p : Checked} {fs : List Formal} (closed : fs.all (validates p fs))
     (member : (n,i) ∈ fs) (found : p.procs.find? (·.decl.name == n) = some q) :
     eligible q i ∧ q.code.all (permits q.decl fs i) := by
-  simpa [validates,found] using List.all_eq_true.mp closed (n,i) member
+  simpa [validates,validatesWith,found] using List.all_eq_true.mp closed (n,i) member
 
 /-- A selected trusted leaf receives a word which stays live on both returns.
     Only vacant formals can receive a provider writeback. -/

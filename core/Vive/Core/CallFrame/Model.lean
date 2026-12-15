@@ -10,7 +10,6 @@ namespace Vive.Core.CallFrame
 /-- The named formal retains its whole input on the specified ordinary exit. -/
 abbrev Claim := String × Nat × Bool
 abbrev Plan := Std.HashSet Claim
-abbrev Formal := String × Nat
 abbrev Bodies := String → Option (Array Instr)
 
 /-- Interchangeable or opaque bodies cannot promise preservation by inspection. -/
@@ -73,19 +72,6 @@ def closed (lookup : Bodies) (plan : Plan) := plan.toList.all (checks lookup pla
 
 def validates (p : Checked) (plan : Plan) := closed (bodies p) plan
 
-/-- Visit forwarding occurrences in call and operand order. A single
-    actual may occupy more than one formal position. -/
-@[inline] def forwardsWith (code : Array Instr) (select : String → List Nat → α) (wanted : α → Nat → Bool) :
-    List Formal :=
-  code.toList.flatMap fun
-    | .step (.call name _ args _) .. =>
-      let slots := select name args
-      Analysis.Indexed.filterMap args fun j a => if wanted slots a then some (name,j) else none
-    | _ => []
-
-def forwards (code : Array Instr) (wanted : Nat → Bool) : List Formal :=
-  forwardsWith code (fun _ _ => wanted) id
-
 def track (slots : Std.HashSet Nat) : Instr → Std.HashSet Nat
   | .step (.sinit i (.lit _)) .. | .step (.compactKeep i _) .. => slots.insert i
   | _ => slots
@@ -111,8 +97,7 @@ def formal (k : Claim) : Formal := (k.1,k.2.1)
     authority to add or invalidate a claim. -/
 def revisit (back : Parents) (k : Claim) (todo : List Claim) (queued : Plan) :=
   (back.getD (formal k) []).foldl (init := (todo,queued)) fun acc parent =>
-    (exits parent).foldl (init := acc) fun (rest,seen) key =>
-      if seen.contains key then (rest,seen) else (key::rest,seen.insert key)
+    (exits parent).foldl Scheduling.send acc
 
 theorem erase_smaller (p : Plan) (h : k ∈ p) : (p.erase k).size < p.size := by
   have live := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr ⟨k,h⟩

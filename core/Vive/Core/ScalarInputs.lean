@@ -33,8 +33,7 @@ def acceptsReadOnly (p : Checked) (target : CheckedProc) (i : Nat)
 /-- On refusal, find the operation that failed the same preservation test in
     the forwarding graph. Report its location even if the write is in a helper. -/
 private def writeOrigin {p : Checked} (ctx : Forwarding p) (proc : CheckedProc) (i : Nat) : String :=
-  let formals := forwardingPlan p (proc.decl.name,i) ctx
-  Analysis.withMembers formals.length formals fun has => Id.run do
+  Frontier.withPlan ctx (visit ctx) (proc.decl.name,i) fun formals has => Id.run do
     for (name,pos) in formals.reverse do
       let some worker := ctx.find? name | continue
       let some pc := worker.code.findIdx? (fun op => !permitsWith (formalKeeps worker.decl) has pos op) | continue

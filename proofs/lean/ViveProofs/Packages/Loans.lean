@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ScalarInputs.Requests
+import ViveProofs.Inputs.Scalar.Reach
 import ViveProofs.Packages.Loans.Calls
 import ViveProofs.Packages.Loans.Layouts
 
@@ -74,42 +75,6 @@ private theorem used {p : Checked} (ctx : ScalarInputs.Forwarding p) (g)
   unfold StorageInputs.withLoan? at loan
   split at loan <;> cases loan <;> rfl
 
-private theorem retain {p : Checked} (ctx : ScalarInputs.Forwarding p) (fuel todo done)
-    (seen : k ∈ done) : k ∈ ScalarInputs.collectWith ctx (ScalarInputs.visit ctx) fuel todo done := by
-  induction fuel generalizing todo done with
-  | zero => exact seen
-  | succ m ih =>
-    cases todo with
-    | nil => exact seen
-    | cons x xs =>
-      rw [ScalarInputs.collectWith]
-      exact ih _ _ (List.mem_cons_of_mem _ seen)
-
-private theorem zero (qs : List CheckedProc) (m : Nat)
-    (bound : qs.foldl (fun n q => n + q.decl.args.length) m = 0) :
-    m = 0 ∧ ∀ q ∈ qs, q.decl.args.length = 0 := by
-  induction qs generalizing m with
-  | nil => exact ⟨bound,by simp⟩
-  | cons q qs ih =>
-    obtain ⟨total,rest⟩ := ih (m + q.decl.args.length) bound
-    refine ⟨by omega,?_⟩
-    intro v hv
-    rcases List.mem_cons.mp hv with rfl | mem
-    · omega
-    · exact rest v mem
-
-private theorem entry {p : Checked} (q : CheckedProc) (member : q ∈ p.procs) (slot : i < q.decl.args.length) :
-    (q.decl.name,i) ∈ ScalarInputs.forwardingPlan p (q.decl.name,i) (.indexed p) := by
-  let ctx := ScalarInputs.Forwarding.indexed p
-  unfold ScalarInputs.forwardingPlan ScalarInputs.collect
-  cases size : ctx.bound.get with
-  | zero =>
-    have empty := (zero p.procs 0 size).2 q member
-    omega
-  | succ n =>
-    rw [ScalarInputs.collectWith]
-    exact retain _ _ _ _ (by simp)
-
 /-- Successful review of an ordinary body excludes writable destination
     storage from direct loans at the reviewed type. -/
 theorem Shared.safe {p : Checked} {q : CheckedProc} (layouts : Records.Valid p.records)
@@ -123,7 +88,9 @@ theorem Shared.safe {p : Checked} {q : CheckedProc} (layouts : Records.Valid p.r
     rcases plan with local_ | followed
     · rw [← used (.indexed p) _ loan]
       exact local_ _ here
-    have seen := entry q (findDecl?_member found).1 (List.getElem?_eq_some_iff.mp input).1
+    have pos : Inputs.Scalar.Position p (q.decl.name,i) := ⟨q,found,(List.getElem?_eq_some_iff.mp input).1⟩
+    have seen := pos.visited
+    rw [←Inputs.Scalar.indexed p] at seen
     have hit : (ScalarInputs.Forwarding.indexed p).find? q.decl.name = some q :=
       (p.proceduresByName_eq _).trans found
     exact followed _ _ _ seen hit body _ here

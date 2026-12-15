@@ -40,13 +40,13 @@ def checked (g : Checked) (grants : Bool) (r : Formal) :=
 
 private theorem row (xs : List Formal) (j : Formal) (read : g.findProc? j.1 = some q) :
     ScalarInputs.validates g xs j ↔ Body q j.2 (· ∈ xs) := by
-  simp only [ScalarInputs.validates,read,Option.any_some,Body,Bool.and_eq_true,←Array.all_toList,List.all_eq_true,permits_iff]
+  simp only [ScalarInputs.validates,ScalarInputs.validatesWith,read,Option.any_some,Body,Bool.and_eq_true,←Array.all_toList,List.all_eq_true,permits_iff]
 
 theorem inspect_iff (g : Checked) (grants : Bool) (xs : List Formal) (j : Formal) :
     inspect g grants xs j ↔ Observed g grants (· ∈ xs) j := by
   unfold inspect Observed
   cases e : g.findProc? j.1
-  · cases grants <;> simp only [ScalarInputs.validates,e,Option.any_none,Option.bind_none] <;> simp
+  · cases grants <;> simp only [ScalarInputs.validates,ScalarInputs.validatesWith,e,Option.any_none,Option.bind_none] <;> simp
   rename_i q
   have test := row xs j e
   simp only [Option.some.injEq,exists_eq_left',Option.bind_some]

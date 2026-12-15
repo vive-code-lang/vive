@@ -112,6 +112,8 @@ qualify. A descriptor can stay intact even when its bytes change.
 
 The [shared scalar checker](../Vive/Core/ScalarInputs/Uses.lean) collects the same call obligations and writes. It keeps the calls in order even for an ineligible input. Calls with many windows share an index of the projected positions. A source read can hold when the worker needs the input’s address. For a primitive without a write summary, its explicit operands lose eligibility. If that primitive can also reach other slots in the frame, every formal loses eligibility. `clobbers_unlisted` proves that this footprint gives the same per-slot answer on either edge.
 
+The [forwarding walk](../Vive/Core/ScalarInputs/Forwarding.lean) marks positions on enqueue and reuses the marks for membership tests. If the budget runs out, only visited positions count. The [preservation check](../Vive/Core/CallFrame/Schedule.lean) uses the same queue for both exits. Removing a claim clears its mark, so a later invalidation can schedule it again.
+
 [`FormalPlan.closed`](../Vive/Core/FormalPlan.lean) gives an empty plan or a fixed point. With distinct worker names, the fixed point already satisfies each input check, so the planner skips a second body scan. For repeated names it checks the first matching worker. [`checkedPlan`](../Vive/Core/ScalarInputs/Plan.lean) proves agreement with running every check.
 
 For distinct names, [`Inputs.word`](../../proofs/lean/ViveProofs/Inputs/Permissions.lean) identifies the greatest set of positions satisfying the [native scalar rules](../../proofs/lean/ViveProofs/Inputs/Bodies.lean). Those rules exclude slots whose addresses are needed. The [independent oracle](../../docs/research/results/object-model/root/README.md) exercises a finite dependency fragment.

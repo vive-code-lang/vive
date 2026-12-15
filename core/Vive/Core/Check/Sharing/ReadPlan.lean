@@ -44,7 +44,7 @@ private theorem one (found : p.findProc? q.decl.name = some q) (h : Confirmed [(
 
 private theorem verified (eq : ctx.find? = p.findProc?) (h : validates p xs key ctx) :
     Found (p.findProc? key.1) fun q => Confirmed xs q key.2 := by
-  cases get : p.findProc? key.1 <;> simp only [validates,eq,get,Option.any,Bool.and_eq_true] at h <;> try contradiction
+  cases get : p.findProc? key.1 <;> simp only [validates,validatesWith,eq,get,Option.any,Bool.and_eq_true] at h <;> try contradiction
   exact ⟨_,rfl,.checked h.1 h.2⟩
 
 private theorem direct (found : p.findProc? q.decl.name = some q) (checked : readOnly q i) :
@@ -55,7 +55,7 @@ private theorem direct (found : p.findProc? q.decl.name = some q) (checked : rea
 
 private theorem preserves_plan (eq : ctx.find? = p.findProc?) (found : p.findProc? q.decl.name = some q)
     (h : preserves p q i ctx) : ReadPlan p (q.decl.name,i) := by
-  simp only [preserves,Id.run,pure,Bool.or_eq_true,Bool.and_eq_true,List.all_eq_true,List.contains_iff_mem] at h
+  simp only [preserves,Frontier.withPlan,Id.run,pure,Bool.or_eq_true,Bool.and_eq_true,List.all_eq_true,List.contains_iff_mem] at h
   rcases h with h | ⟨key,all⟩
   · exact direct found h.2
   exact ⟨_,key,fun k mem => verified eq (all k mem)⟩

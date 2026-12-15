@@ -1,7 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Operation
+import Vive.Analysis.Indexed
 
 namespace Vive.Core.CallFrame
+
+abbrev Formal := String × Nat
+
+/-- Visit forwarding occurrences in call and operand order. A single
+    actual may occupy more than one formal position. -/
+@[inline] def forwardsWith (code : Array Instr) (select : String → List Nat → α) (wanted : α → Nat → Bool) :
+    List Formal :=
+  code.toList.flatMap fun
+    | .step (.call name _ args _) .. =>
+      let slots := select name args
+      Analysis.Indexed.filterMap args fun j a => if wanted slots a then some (name,j) else none
+    | _ => []
+
+def forwards (code : Array Instr) (wanted : Nat → Bool) : List Formal :=
+  forwardsWith code (fun _ _ => wanted) id
 
 /-- The provider supplies opaque protocol signals. For ordinary
     operations only a possible refusal contributes a path. -/

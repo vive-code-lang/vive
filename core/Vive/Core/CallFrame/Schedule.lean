@@ -1,9 +1,48 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallFrame.Queue
+import Vive.Core.CallFrame.Index
 import Vive.Core.CallFrame.Checks
 
 /-! The generated parent index schedules every invalidated preservation claim before its queue empties. -/
 namespace Vive.Core.CallFrame.Scheduling
+
+theorem exits_iff (k : Claim) (i : Formal) : k ∈ exits i ↔ formal k = i := by
+  rcases k with ⟨_,_,side⟩; cases i; cases side <;> simp [exits,formal]
+
+theorem claims_iff {xs : List Formal} : k ∈ xs.flatMap exits ↔ formal k ∈ xs := by
+  simp [exits_iff]
+
+theorem claims_length (xs : List Formal) : (xs.flatMap exits).length = 2*xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons k ks ih => simp only [List.flatMap_cons,List.length_append,List.length_cons,ih,show (exits k).length = 2 from rfl]; omega
+
+theorem claims_nodup (h : (xs : List Formal).Nodup) : (xs.flatMap exits).Nodup := by
+  induction xs with
+  | nil => simp
+  | cons k ks ih =>
+    obtain ⟨notin,tail_⟩ := List.nodup_cons.mp h
+    rw [List.flatMap_cons]
+    refine List.pairwise_append.mpr ⟨by simp [exits],ih tail_,?_⟩
+    intro x m y mem eq
+    subst y
+    exact notin ((exits_iff x k).mp m ▸ claims_iff.mp mem)
+
+abbrev Queue := Agenda Claim
+
+/-- The queue contains one entry for each pending claim, independent
+    of the multiplicity of edges in the parent index. -/
+theorem revisited (ok : Synced (todo,queued)) (k : Claim) (back : Parents) :
+    let ps := back.getD (formal k) []
+    let out := revisit back k todo queued
+    Synced out ∧ (∀ j, j ∈ out.1 ↔ formal j ∈ ps ∨ j ∈ todo) ∧ out.1.length ≤ todo.length + 2*ps.length := by
+  dsimp only
+  let ps := back.getD (formal k) []
+  have eq : revisit back k todo queued = (ps.flatMap exits).foldl send (todo,queued) := by
+    simp only [revisit,ps,List.flatMap,List.foldl_flatten,List.foldl_map]
+  rw [eq]
+  obtain ⟨out,mem,len⟩ := ok.batch (ps.flatMap exits)
+  refine ⟨out,fun j => ?_,by simpa only [claims_length] using len⟩
+  simpa only [out.queued,ok.queued,claims_iff,List.nil_append] using mem j
 
 /-- Each surviving claim is either pending or currently valid. The
     reverse index must requeue it if a later removal invalidates it. -/

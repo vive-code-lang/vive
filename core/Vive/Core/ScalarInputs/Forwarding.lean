@@ -1,4 +1,6 @@
 import Vive.Core.WrittenSlots
+import Vive.Core.CallFrame.Queue
+import Vive.Core.CallFrame.Edges
 import Vive.Core.ValueInputs.Cleanup
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.SlotUse
@@ -92,7 +94,7 @@ theorem withAllowedSlots_eq (q : CheckedProc) (read : (Nat → Bool) → α) :
 def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
   eligible callee i && callee.code.all (keeps i)
 
-abbrev Formal := String × Nat
+abbrev Formal := CallFrame.Formal
 
 def primitiveKeeps (i : Nat) (op : Op) : Bool :=
   match written true op with
@@ -142,10 +144,12 @@ def Forwarding.indexed (p : Checked)
     methods := deferredIndex fun _ =>
       p.methods.index (min p.methods.length (p.procs.countP (!·.decl.isMethod))) }
 
-def validates (p : Checked) (formals : List Formal) (key : Formal)
-    (ctx := Forwarding.direct p) : Bool :=
+abbrev validatesWith (ctx : Forwarding p) (has : Formal → Bool) (key : Formal) : Bool :=
   (ctx.find? key.1).any fun proc =>
-    eligible proc key.2 && proc.code.all (permits proc.decl formals key.2)
+    eligible proc key.2 && proc.code.all (permitsWith (formalKeeps proc.decl) has key.2)
+
+def validates (p : Checked) (formals : List Formal) (key : Formal)
+    (ctx := Forwarding.direct p) : Bool := validatesWith ctx formals.contains key
 
 /-- Explicit targets of a generic procedure that also has a default body. -/
 def specializations (p : Checked) (name : String) (lookup := fun n => p.methods.lookup n) : List (List Ty × String) :=
@@ -156,44 +160,76 @@ def specializations (p : Checked) (name : String) (lookup := fun n => p.methods.
 abbrev Forwarding.specializations (ctx : Forwarding p) (name : String) :=
   ScalarInputs.specializations p name ctx.methods.get.read.lookup
 
-def edges (i : Nat) : Instr → List Formal
-  | .step (.call name _ args _) .. => args.zipIdx.filterMap fun (a,j) =>
-      if a == i then some (name,j) else none
-  | _ => []
+def visit (ctx : Forwarding p) (key : Formal) :=
+  (ctx.find? key.1).elim [] fun q => CallFrame.forwards q.code (· == key.2)
 
-abbrev Enqueue := List Formal → Formal → List Formal
+def children (ctx : Forwarding p) (follow : Formal → List Formal) (key : Formal) :=
+  (ctx.specializations key.1).map (fun row => (row.2,key.2)) ++ follow key
 
-def forward (i : Nat) (enqueue : Enqueue) (todo : List Formal) : Instr → List Formal
-  | .step (.call name _ args _) .. =>
-    args.zipIdx.foldl (fun todo (a,j) => if a == i then enqueue todo (name,j) else todo) todo
-  | _ => todo
+/-- Mark a formal as soon as it is queued. Moving it to the result
+    preserves membership, even for recursive calls. -/
+abbrev Frontier := CallFrame.Scheduling.Agenda Formal
 
-def visit (ctx : Forwarding p) (key : Formal) (enqueue : Enqueue) (todo : List Formal) :=
-  (ctx.find? key.1).elim todo fun proc => proc.code.foldl (forward key.2 enqueue) todo
+namespace Frontier
 
-/-- Only visit parameters reached by forwarding this actual. Every queued
-    parameter is distinct. The program's formal count bounds the search
-    even for mutually recursive procedures. -/
-def collectWith (ctx : Forwarding p) (follow : Formal → Enqueue → List Formal → List Formal) :
-    Nat → List Formal → List Formal → List Formal
-  | 0, _, seen | _ + 1, [], seen => seen
-  | fuel + 1, key :: todo, seen =>
-    let seen := key :: seen
-    let enqueue := fun (todo : List Formal) (child : Formal) =>
-      if seen.contains child || todo.contains child then todo else child :: todo
-    let todo := (ctx.specializations key.1).foldl (fun rest entry => enqueue rest (entry.2,key.2)) todo
-    collectWith ctx follow fuel (follow key enqueue todo) seen
+open CallFrame.Scheduling (send Synced)
 
-def collect (p : Checked) (ctx : Forwarding p) := collectWith ctx (visit ctx)
+def walk (next : Formal → List Formal) : Nat → Frontier → List Formal → Frontier
+  | 0, q, seen => (seen,if q.1.isEmpty then q.2 else .ofList seen)
+  | _ + 1, ([],known), seen => (seen,known)
+  | n + 1, (k :: todo,known), seen =>
+    walk next n ((next k).foldl send (todo,known)) (k :: seen)
+
+/-- Queue each method alternative and forwarded argument. The total
+    number of formal positions bounds the search. -/
+def closure (ctx : Forwarding p) (follow : Formal → List Formal) (key : Formal) :=
+  walk (children ctx follow) ctx.bound.get ([key],.ofList [key]) []
+
+/-- If the budget expires, exclude any still pending positions. -/
+theorem contains_eq (ctx : Forwarding p) (follow) (key) :
+    (closure ctx follow key).2.contains = (closure ctx follow key).1.contains := by
+  let next := children ctx follow
+  have covered (n q s) (h : Synced q s) :
+      (walk next n q s).2.contains = (walk next n q s).1.contains := by
+    induction n generalizing q s with
+    | zero =>
+      funext x
+      by_cases done : q.1 = []
+      · apply Bool.eq_iff_iff.mpr
+        simpa [walk,done,Std.HashSet.mem_iff_contains] using h.queued x
+      · simp [walk,List.isEmpty_eq_false_iff.mpr done]
+    | succ n ih =>
+      obtain ⟨todo,known⟩ := q
+      cases todo with
+      | nil => funext x; apply Bool.eq_iff_iff.mpr; simpa [walk,Std.HashSet.mem_iff_contains] using h.queued x
+      | cons k todo => exact ih _ _ (h.visit.batch (next k)).1
+  exact covered _ _ _ (Synced.initial (by simp))
+
+/-- Inspect the ordered formals using the membership index from the walk. -/
+abbrev withPlan (ctx : Forwarding p) (follow : Formal → List Formal) (key : Formal)
+    (read : List Formal → (Formal → Bool) → α) :=
+  let xs := (closure ctx follow key).1
+  read xs xs.contains
+
+@[inline] private def indexed (ctx : Forwarding p) (follow : Formal → List Formal) (key : Formal)
+    (read : List Formal → (Formal → Bool) → α) :=
+  let found := closure ctx follow key
+  read found.1 found.2.contains
+
+@[csimp] private theorem indexed_eq : @withPlan = @indexed := by
+  funext p α ctx follow key read
+  simp only [withPlan,indexed,contains_eq]
+
+end Frontier
 
 def forwardingPlan (p : Checked) (key : Formal) (ctx := Forwarding.direct p) :=
-  collect p ctx ctx.bound.get [key] []
+  (Frontier.closure ctx (visit ctx) key).1
 
 def preserves (p : Checked) (callee : CheckedProc) (i : Nat)
     (ctx := Forwarding.direct p) : Bool :=
   ((ctx.specializations callee.decl.name).isEmpty && readOnly callee i) || Id.run do
     let key := (callee.decl.name,i)
-    let formals := forwardingPlan p key ctx
-    return formals.contains key && formals.all (fun pair => validates p formals pair ctx)
+    return Frontier.withPlan ctx (visit ctx) key fun xs has =>
+      has key && xs.all (validatesWith ctx has)
 
 end Vive.Core.ScalarInputs
