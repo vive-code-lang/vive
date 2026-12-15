@@ -100,6 +100,9 @@ def Inventory.rules (lib : Inventory files) : Registry :=
   fun name types =>
     match own.find? (·.sourceName == name) with
     | none => lookup name types
-    | some p => lookup (lib.spelling p) types <|> lookup name types
+    | some p =>
+      let original := lib.spelling p
+      lookup original types <|> (if original == name then none else lookup name types) <|>
+        if original.startsWith "#`zero_" then Catalog.Allocation.derivedZero lib.checked p types else none
 
 end ViveProofs.Libraries.Authored

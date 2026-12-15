@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Catalog.Collection
 import Vive.Compiler.Correspondence.Equality
+import Vive.Core.Reference.Library.Adapter.Initializer
 import Vive.Core.Reference.Library.Collection.Laws.Construction.Directory
 import Vive.Core.Reference.Library.Collection.Laws.Construction.Text
 
@@ -35,6 +36,17 @@ def text (boxed empty : Bool) := create (Construction.Text.init boxed empty)
   (if empty then "An empty input frame" else "The requested capacity as a word")
 def row := create Construction.Row.init Construction.Row.expected Construction.Row.exact "Row.expected" "Creates an empty row vector, reserving width times capacity cells" bad
   "An owned row width and a capacity word"
+
+/-- Resolve the result in the owning module, where a nominal type may
+    have been renamed and its type parameters are still explicit. -/
+def derivedZero (graph : Checked) (proc : Proc) (types : List Ty) : Option Rule := do
+  let [dst] := proc.args | none
+  let ty := dst.ty.subst (proc.params.zip types)
+  let some item := Initializer.declared? graph ty | none
+  return rule "Initializer.spec" "An empty input frame" ("Constructs the declared zero value of "++ty.spelling)
+    "Always succeeds" "Preserves memory without attempting allocation" "constant"
+    (Initializer.spec item) (Initializer.certify? item)
+
 def registry : Registry
   | "vector_init",[_] => some (vector false)
   | "heap_init",[_] => some (vector true)

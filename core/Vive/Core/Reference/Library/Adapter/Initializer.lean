@@ -18,8 +18,9 @@ def declared? (p : Checked) (ty : Ty) (w : Int := 0) : Option Item :=
   | .named name args => do
     let r ← p.findRecord? name
     let overrides ← r.emptyValue?
-    let fields ← (r.fieldsAt args).mapM fun f => declared? p f.ty ((overrides.lookup f.name).getD 0)
-    return .tuple fields
+    let members := if r.cases.isEmpty then r.fieldsAt args else (r.caseFields args 0).map Prod.fst
+    let fields ← members.mapM fun f => declared? p f.ty ((overrides.lookup f.name).getD 0)
+    return .tuple (if r.cases.isEmpty then fields else .word (.lit 0)::fields)
   | _ => none
 partial_fixpoint
 

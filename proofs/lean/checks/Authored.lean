@@ -78,6 +78,11 @@ private def checkDeduplication : IO Unit := do
 
 run_cmd
   let jobs ← libraries.mapM fun family => IO.asTask (checkLibrary family)
+  for (path,ctor) in [("resident","#`zero_8_Resident"),("byte_pool","#`zero_9_ByteTable")] do
+    let lib ← IO.ofExcept (discover (← Vive.Source.load ("../../core/std/"++path++".vive")))
+    let q ← IO.ofExcept (lib.query ctor [.owner])
+    let some model := chooseRule lib.rules q | throwError "missing empty constructor for {path}"
+    discard <| IO.ofExcept (model.certify q)
   let src ← Vive.Source.load "../../core/std/sparse_clear.vive"
   let lib ← IO.ofExcept (discover src)
   let req ← IO.ofExcept (lib.query "sparse_clear" [.owner])
