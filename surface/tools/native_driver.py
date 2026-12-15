@@ -1,4 +1,4 @@
-"""Build or execute emitted Core through its public toolchain."""
+"""Locate the Vive toolchain and run the host compiler."""
 from pathlib import Path
 import subprocess
 
@@ -15,18 +15,9 @@ def licenses():
     return ROOT
 
 
-def tool(name):
-    if INSTALLED and name == 'nativeC':
-        return str(COMPILER)
-    path = CORE / '.lake/build/bin' / name
-    if not path.is_file():
-        raise RuntimeError(f'Core tool {name} is unavailable; build the pinned core toolchain first')
-    return str(path)
-
-
-def command(args, *, timeout=60, env=None):
+def command(args, *, timeout=60):
     result = subprocess.run([str(x) for x in args], cwd=CORE, capture_output=True,
-                            text=True, timeout=timeout, env=env)
+                            text=True, timeout=timeout)
     if result.returncode:
         raise RuntimeError(f'tool failed ({result.returncode}): {args[0]}\n{result.stderr[-3000:]}')
     return result.stdout

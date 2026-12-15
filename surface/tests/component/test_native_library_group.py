@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from surface.tests.component.test_native_library import LibraryCaller
 from surface.tools import export_groups, native_library
-from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.native_frontend import Diagnostic
 from surface.tools.native_library_group import Selection
 
 HERE = Path(__file__).resolve().parents[1] / 'build/library-group'
@@ -37,6 +37,11 @@ class NativeLibraryGroup(LibraryCaller):
         library = self.build(source, ['main'])
         self.consume(library, HERE / 'saved.c')
 
+    def test_local_record_in_grouped_c_headers(self):
+        source = HERE.parents[3] / 'core/tests/integration/objects/packets.vive'
+        library = self.build(source, ['make', 'sample'])
+        self.consume(library, HERE / 'packet.c')
+
     def test_custom_symbol_and_header(self):
         library = self.build(SINGLE / 'scalar.vive', ['run'], extra=['--export-name', 'vive_citrus'])
         self.consume(library, SINGLE / 'scalar.c',
@@ -53,14 +58,14 @@ class NativeLibraryGroup(LibraryCaller):
                     library = self.build(HERE / source, order, extra=['--opt', opt])
                     self.consume(library, HERE / caller)
 
-    def test_single_frame_imports_resolve_from_the_build_directory(self):
-        args = options(source=HERE.parents[3] / 'core/tests/integration/tooling/entry.vive',
-                       entries=None, entry='compute')
-        _, plan, _, _ = native_library.prepare(args, self.root, Selection.from_args(args))
-        entry, = plan['manifest']['entries']
-        run = request('run', path=self.root / entry['core'], source=plan['files'][entry['core']],
-                      entry=entry['core_entry'], inputs=[5])
-        self.assertEqual(run['observation']['result'], 12)
+    def test_single_frame_imports(self):
+        source = HERE.parents[3] / 'core/tests/integration/tooling/entry.vive'
+        library = self.build(source, ['compute'])
+        caller = self.root / 'caller.c'
+        caller.write_text('#include "vive_entry.h"\n'
+                          'int main(void) { struct vive_entry_result r = vive_entry(5);'
+                          'return !(r.ok && r.out_output == 12); }\n')
+        self.consume(library, caller)
 
     def test_name_collisions_and_inaccessible_roots_never_reach_tools(self):
         invalid = [[], ['increase'] * 2, ['increase', '../at'], ['increase', 'missing'],

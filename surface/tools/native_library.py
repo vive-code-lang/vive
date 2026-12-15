@@ -8,7 +8,7 @@ import shutil
 import sys
 import tempfile
 
-from surface.tools.native_driver import command, licenses, tool, CORE
+from surface.tools.native_driver import command, licenses, CORE
 from surface.tools import export_groups, native_link_layout
 from surface.tools.native_library_group import Selection
 from surface.tools.native_frontend import Frontend
@@ -30,23 +30,22 @@ def prepare(args, stage, selection):
     graph = export_groups.ExportSource(args.source, (args.core_library,) if args.core_library else ())
     roots = graph.providers
     if not roots:
-        plan = selection.prepare(graph, output_dir=stage)
+        plan = selection.prepare(graph)
         return plan, plan, None, None
     lake = args.lake
     engine = provider_engine(args.core_query, lake)
     with query_batch(engine=engine) as queries:
         provider = stage_provider(roots[0], stage / 'provider', additional=roots[1:],
                                   client=graph, lake=lake, engine=engine, batch=queries)
-    original = selection.prepare(graph, library=provider.original, output_dir=stage)
+    original = export_groups.read_group('api-group', graph, selection.entries, provider.original)
     entry = provider.mapping[str(graph.entry)]
     if provider.library_root is None:
-        staged = selection.prepare(entry, library=provider.staged, output_dir=stage)
+        staged = selection.prepare(entry, library=provider.staged)
     else:
         env = dict(os.environ, VIVE_LIBRARY_ROOT=str(provider.library_root))
         with closing(Frontend(env=env)) as reader:
             relocated = export_groups.ExportSource(entry, provider.staged.roots, query=reader.request)
-            staged = selection.prepare(relocated, library=provider.staged, output_dir=stage)
-        staged['library_root'] = provider.library_root
+            staged = selection.prepare(relocated, library=provider.staged)
     if ([(item['entry'], item['api']) for item in original['manifest']['entries']] !=
             [(item['entry'], item['api']) for item in staged['manifest']['entries']]):
         raise ValueError('provider relocation changed a public source contract')
@@ -67,27 +66,6 @@ def prepare(args, stage, selection):
         provider_files=provider_count, source_files=len(provider.mapping) - provider_count,
         inputs='Source and provider snapshots with public contracts checked after relocation')
     return original, staged, provenance, recheck
-
-
-def emit(plan, selection, exports):
-    """Core admits the entire graph once in export-many before emitting any root."""
-    products = plan['manifest']['entries']
-    core = plan['manifest'].get('core_module', products[0]['core'])
-    for name, text in plan['files'].items():
-        if name.endswith('.vive'):
-            (exports.parent / name).write_text(text)
-    pairs = [part for product, symbol in zip(products, selection.symbols)
-             for part in (product['core_entry'], symbol)]
-    flags = [part for symbol in selection.symbols for part in ('--value-root', symbol)]
-    options = {}
-    if 'library_root' in plan:
-        options['env'] = dict(os.environ, VIVE_LIBRARY_ROOT=str(plan['library_root']))
-    interface = exports.parent / 'native.json'
-    command([tool('nativeC'), 'export-many', '--interface', interface,
-             exports.parent / core, exports, *pairs, *flags], **options)
-    runtime = any(unit['runtime'] for unit in json.loads(interface.read_text())['exports'])
-    files, description = selection.interface(products, exports)
-    return files, description, runtime
 
 
 def build(args):
@@ -112,10 +90,11 @@ def build(args):
         stage = Path(directory)
         plan, emitted, provenance, freshness = prepare(args, stage, selection)
         exports = stage / 'exports'
-        files, description, needs_runtime = emit(emitted, selection, exports)
+        products = emitted['manifest']['entries']
+        files, description = selection.emit(products, exports)
         runtime = CORE / 'runtime'
         sources = [exports / (s + '.c') for s in selection.symbols]
-        if needs_runtime:
+        if any(p['runtime'] for p in products):
             sources.append(runtime / 'runtime.c')
             symbols = stage / 'exports.map'
             symbols.write_text('{ global: ' + ' '.join(s + ';' for s in selection.symbols) + ' local: *; };\n')

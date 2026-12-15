@@ -51,19 +51,22 @@ class ProviderLibraryGroup(LibraryCaller):
     def test_native_callers_use_the_snapshot_during_generation(self):
         changes = [(self.client / 'source.vive', 'return N(v)?', 'return 0'),
                    (self.provider.parent / 'left.vive', 'return 11', 'return 91')]
-        original_command = native_library.command
 
-        def replace_during_command(*args, **kwargs):
-            with contextlib.ExitStack() as undo:
-                for path, old, new in changes:
-                    source = path.read_text()
-                    self.assertIn(old, source)
-                    undo.callback(path.write_text, source)
-                    path.write_text(source.replace(old, new))
-                return original_command(*args, **kwargs)
+        def replace_during(operation):
+            def replaced(*args, **kwargs):
+                with contextlib.ExitStack() as undo:
+                    for path, old, new in changes:
+                        source = path.read_text()
+                        self.assertIn(old, source)
+                        undo.callback(path.write_text, source)
+                        path.write_text(source.replace(old, new))
+                    return operation(*args, **kwargs)
+
+            return replaced
 
         orders = json.loads((GROUP / 'CASES.json').read_text())['selection_orders']
-        with patch.object(native_library, 'command', side_effect=replace_during_command):
+        with (patch.object(Selection, 'prepare', replace_during(Selection.prepare)),
+              patch.object(native_library, 'command', replace_during(native_library.command))):
             for entries in [['run'], *orders]:
                 fixture = self.client if len(entries) == 1 else self.group
                 output = self.build(fixture / 'source.vive', entries, self.provider)

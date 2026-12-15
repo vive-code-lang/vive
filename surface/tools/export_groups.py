@@ -47,18 +47,32 @@ class ExportSource(Graph):
         return all(entry_path(name, self.directory) == path for name, path in self.lookups) and super().unchanged()
 
 
-def prepare(source, entries, *, bundle=False, library=None, output_dir=None, source_maps=True):
+def read_group(operation, source, entries, library, **options):
     validate_entries(entries)
-    if not isinstance(bundle, bool):
-        raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
     roots = library.roots if library else ()
     graph = source if isinstance(source, Graph) else ExportSource(source, roots)
     logical = graph.requested_entry
-    response = graph.query('export-group', path=str(graph.entry), files=graph.physical_files(), providerFiles=roots,
-                           entries=entries, bundle=bundle, includeMap=source_maps,
-                           outputDir=str(output_dir or Path.cwd()))
+    response = graph.query(operation, path=str(graph.entry), files=graph.physical_files(), providerFiles=roots,
+                           entries=entries, **options)
+    manifest = dict(schema_version=1,profile=response['profile'],
+                    source=logical.name,revision=source_revision(graph,graph.root),
+                    core_admission=response['core_admission'],entries=response['entries'],**revision_scope(graph.root))
+    plan = dict(logical=logical, graph=graph, manifest=manifest)
+    if library:
+        plan['provider'] = library
+        manifest['provider_revision'] = library.revision
+    fresh(plan)
+    return plan
+
+
+def prepare(source, entries, *, bundle=False, library=None, output_dir=None, source_maps=True):
+    if not isinstance(bundle, bool):
+        raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
+    plan = read_group('export-group', source, entries, library, bundle=bundle, includeMap=source_maps,
+                      outputDir=str(output_dir or Path.cwd()))
+    manifest = plan['manifest']
     files, products = {}, []
-    for index, product in enumerate(response['entries']):
+    for index, product in enumerate(manifest['entries']):
         entry = product['entry']
         core = f'{index}-{entry}.vive'
         item = dict(entry=entry, core=core)
@@ -66,21 +80,15 @@ def prepare(source, entries, *, bundle=False, library=None, output_dir=None, sou
         if source_maps:
             mapping = f'{index}-{entry}.map.json'
             item['source_map'] = mapping
-            files[mapping] = json.dumps(dict(source=logical.name, mappings=product['mappings']), indent=2) + '\n'
+            files[mapping] = json.dumps(dict(source=manifest['source'], mappings=product['mappings']), indent=2) + '\n'
         item.update(core_entry=product['core_entry'], api=product['api'])
         products.append(item)
-    manifest = dict(schema_version=1,status='emitted-core-exports',profile=response['profile'],
-                    source=logical.name,revision=source_revision(graph,graph.root),
-                    core_admission=response['core_admission'],entries=products,**revision_scope(graph.root))
     if bundle:
         manifest['core_module'] = 'exports.vive'
         files['exports.vive'] = ''.join(
             f'pub import "{p["core"]}" as _unit{ix} ({p["core_entry"]})\n' for ix, p in enumerate(products))
-    plan = dict(logical=logical, graph=graph, files=files, manifest=manifest)
-    if library:
-        plan['provider'] = library
-        manifest['provider_revision'] = library.revision
-    fresh(plan)
+    manifest.update(status='emitted-core-exports', entries=products)
+    plan['files'] = files
     return plan
 
 

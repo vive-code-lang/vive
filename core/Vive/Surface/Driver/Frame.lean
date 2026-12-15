@@ -9,6 +9,7 @@ import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
 import Vive.Compiler.HostCall.Typed
 import Vive.Compiler.FrameFacts
+import Vive.Compiler.LoopProfile
 import Vive.Compiler.ProviderFacts
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Surface.Frame.Interface.Declaration
@@ -405,9 +406,14 @@ private def Input.reference (i : Input) (entry : String) (r : Json) : Except Str
   let bound ← entryInput decl (Compiler.HostCall.bindTyped host args i.typeLabel)
   Compiler.HostCall.runTyped host bound
 
-/-- A bundle selects checked names without synthesizing procedure bodies. -/
-private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
-    (bundled mapped : Bool) : Except String (Array Json) := do
+private inductive GroupOutput where
+  | source (out : FilePath) (bundled mapped : Bool)
+  | contracts
+  | native (symbols : Array String) (emit : Compiler.Exporter)
+
+/-- All three views select the same public declarations from the checked graph. -/
+private def groupEntries (i : Input) (entries : Array String) (output : GroupOutput) :
+    Except String (Array Json) := do
   let some first := entries[0]? | return #[]
   let authored := i.entries.get
   let index := if entries.size == 1 then none else some (positions authored)
@@ -417,15 +423,26 @@ private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
   let contract ← frameApi i false
   let describe := fun (row : Json) (n : String) (pos : Nat) =>
     row.mergeObj (json [("entry",n),("api",contract #[authored.declarations[pos]!])])
-  unless bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource do
-    -- Separate exports select different entries in the same relocated module.
-    let doc := productJson (← product i out first none) mapped
-    return (entries.zip selected).map fun (n,pos) => describe (doc.setObjVal! "core_entry" (toJson n)) n pos
-  let publish := i.linked out
-  return (entries.zip selected).mapIdx fun idx (n,pos) =>
-    let name := if bundled then s!"bundle_entry_{idx}" else n
-    let p := publish authored.declarations[pos]! name
-    describe (productJson p mapped) n pos
+  let roots := entries.zip selected
+  match output with
+  | .contracts => return roots.map fun (n,pos) => describe (json []) n pos
+  | .native symbols emit =>
+    unless entries.size == symbols.size do throw "expected one C symbol for each library entry"
+    (roots.zip symbols).mapM fun ((name,pos),symbol) => do
+      let unit ← (emit (i.symbol name) symbol .external).mapError (Compiler.Diagnostic.file i.files)
+      let some header := unit.header | throw s!"missing value-root header for {symbol}"
+      let row := json [("code",toJson unit.code),("header",toJson header),("runtime",toJson unit.runtime)]
+      return describe row name pos
+  | .source out bundled mapped =>
+    unless bundled || selected.any (· >= i.root.declarations.size) || i.physical.get.retainSource do
+      -- Separate exports select different entries in the same relocated module.
+      let doc := productJson (← product i out first none) mapped
+      return roots.map fun (n,pos) => describe (doc.setObjVal! "core_entry" (toJson n)) n pos
+    let publish := i.linked out
+    return roots.mapIdx fun idx (n,pos) =>
+      let name := if bundled then s!"bundle_entry_{idx}" else n
+      let p := publish authored.declarations[pos]! name
+      describe (productJson p mapped) n pos
 
 def handle (op : String) (req : FileRequest) : IO Json := do
   let r := req.options
@@ -433,11 +450,19 @@ def handle (op : String) (req : FileRequest) : IO Json := do
   let whole := op == "api" && (field? r "entry").isNone
   let i ← load req (retainReaderTypes := whole)
   match op with
-  | "export-group" =>
+  | "export-group" | "api-group" | "native-group" =>
     let entries ← IO.ofExcept <| r.getObjValAs? (Array String) "entries"
-    let bundled := (r.getObjValAs? Bool "bundle").toOption.getD false
-    let out ← outputDir r
-    let rows ← IO.ofExcept <| groupEntries i out entries bundled mapped
+    let output ← match op with
+      | "native-group" => do
+        let symbols ← IO.ofExcept <| r.getObjValAs? (Array String) "symbols"
+        let roots := symbols.toList
+        let emit ← IO.ofExcept <| Compiler.exporter i.checked roots [] roots (← Compiler.loopPolicy)
+        pure (GroupOutput.native symbols emit)
+      | "api-group" => pure .contracts
+      | _ => do
+        let bundled := (r.getObjValAs? Bool "bundle").toOption.getD false
+        pure (.source (← outputDir r) bundled mapped)
+    let rows ← IO.ofExcept <| groupEntries i entries output
     return json [("entries",.arr rows),("profile","frame"),("core_admission","checked")]
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]

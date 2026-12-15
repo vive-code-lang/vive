@@ -315,7 +315,12 @@ If a selected entry needs Core’s frame runtime, the builder includes a private
 
 On Linux, the linker retains the system math library (`libm`) when a generated operation needs it. The [floating-point caller](tests/build/library-group/math.c) combines [fused multiply-add and square root](../core/tests/integration/typed_lanes/maps.vive) through `libvive.so`.
 
-To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. For either form, `nativeC export-many` checks the entire generated Core module before emitting the selected entries.
+To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. Core checks the complete source graph, including unused declarations, before it renders any selected entry.
+
+A local `repr C` record has the same C name with `--entry` and `--entries`.
+For example, build [packets.vive](../core/tests/integration/objects/packets.vive)
+with `--entries make sample`. The [C caller](tests/build/library-group/packet.c)
+takes a `vv_obj_Packet` from `vive_make` and passes its address to `vive_sample`.
 
 ```sh
 out=$(mktemp -d)

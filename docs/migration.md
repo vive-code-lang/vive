@@ -1412,6 +1412,13 @@ return the two words from a wrapper and export it under the old symbol.
 The [scoped worker example](../surface/tests/concurrency/scopes/source.vive)
 shows the two-word result.
 
+If an earlier `build-lib` header included the checkout path in a C
+type name, use the name from the rebuilt header. For example, the
+[packet caller](../surface/tests/build/library-group/packet.c) uses
+`vv_obj_Packet` for the entry file’s `repr C` record. A local record
+or variant named `Ticket` carried as a snapshot uses
+`vv_snapshot_Ticket`. Single and grouped exports use the same names.
+
 In a `build-lib` [result struct](../core/spec/SPEC.md#returning-a-c-struct),
 a record or variant can occupy one snapshot field. Read success fields
 when `ok` is set. Read refusal fields when the header declares `refused`

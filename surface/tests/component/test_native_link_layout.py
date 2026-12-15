@@ -37,20 +37,12 @@ class NativeLinkLayout(unittest.TestCase):
 
             def command(argv):
                 argv = list(map(str, argv)); commands.append(argv)
-                if argv[0] == 'nativeC':
-                    exports = Path(argv[5]); exports.mkdir()
-                    pairs = argv[6:argv.index('--value-root')]
-                    Path(argv[3]).write_text(json.dumps({'exports': [{'runtime': False} for _ in pairs[1::2]]}))
-                    for symbol in pairs[1::2]:
-                        (exports / (symbol + '.c')).write_text('/* C fixture */\n')
-                        (exports / (symbol + '.h')).write_text('/* header fixture: ' + symbol + ' */\n')
-                elif argv[0] == 'fixture-cc':
+                if argv[0] == 'fixture-cc':
                     if fail: raise RuntimeError('fixture linker rejects compact flags')
                     Path(argv[-1]).write_bytes(b'linked fixture, not an ELF qualification')
 
             with patch.dict('os.environ', CC='fixture-cc'), \
                     patch.object(native_library.sys, 'platform', 'linux'), \
-                    patch.object(native_library, 'tool', side_effect=lambda name: name), \
                     patch.object(native_library, 'command', side_effect=command), \
                     redirect_stdout(io.StringIO()):
                 if fail:
