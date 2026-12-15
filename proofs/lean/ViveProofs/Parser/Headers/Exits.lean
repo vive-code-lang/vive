@@ -71,13 +71,14 @@ private def written (h : Header) := h.inputs.filterMap (·.opening?)
 
 private def wildcard (b : PlaceBinding) : Bool := b.names matches .fields [] _
 
+/-- Wildcards leave both the slot and its written role to the explicit formal. -/
 def reservedNames (h : Header) : Std.HashSet String :=
   let formals := h.declaration.procedure.get!.frame.formals.map (·.name)
   let selected := (written h).flatMap fun b => match b.names with
     | .alias name => [name.text]
     | .fields names _ => names.map Prod.fst
     | .remaining _ => []
-  Std.HashSet.ofList (formals ++ selected)
+  Std.HashSet.ofList (formals ++ selected ++ h.declaration.sourceSlots.map Prod.snd)
 
 def scopedOpening (h : Header) (b : PlaceBinding) : PlaceBinding :=
   if wildcard b then {b with names := .remaining (reservedNames h)} else b
