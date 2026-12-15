@@ -82,8 +82,12 @@ def emit(plan, selection, exports):
     options = {}
     if 'library_root' in plan:
         options['env'] = dict(os.environ, VIVE_LIBRARY_ROOT=str(plan['library_root']))
-    command([tool('nativeC'), 'export-many', exports.parent / core, exports, *pairs, *flags], **options)
-    return selection.interface(products, exports)
+    interface = exports.parent / 'native.json'
+    command([tool('nativeC'), 'export-many', '--interface', interface,
+             exports.parent / core, exports, *pairs, *flags], **options)
+    runtime = any(unit['runtime'] for unit in json.loads(interface.read_text())['exports'])
+    files, description = selection.interface(products, exports)
+    return files, description, runtime
 
 
 def build(args):
@@ -108,11 +112,17 @@ def build(args):
         stage = Path(directory)
         plan, emitted, provenance, freshness = prepare(args, stage, selection)
         exports = stage / 'exports'
-        files, description = emit(emitted, selection, exports)
+        files, description, needs_runtime = emit(emitted, selection, exports)
+        runtime = CORE / 'runtime'
+        sources = [exports / (s + '.c') for s in selection.symbols]
+        if needs_runtime:
+            sources.append(runtime / 'runtime.c')
+            symbols = stage / 'exports.map'
+            symbols.write_text('{ global: ' + ' '.join(s + ';' for s in selection.symbols) + ' local: *; };\n')
+            link_flags.extend(['-Xlinker', '--version-script', '-Xlinker', symbols])
         library = stage / 'libvive.so'
-        command(native_link_layout.shared_library_command(cc, args.opt, CORE / 'runtime',
-            files[description['header']], [exports / (s + '.c') for s in selection.symbols],
-            library, link_flags))
+        command(native_link_layout.shared_library_command(cc, args.opt, runtime,
+            files[description['header']], sources, library, link_flags))
         notices = licenses()
         files.update({'libvive.so': library, 'VIVE-LICENSE.txt': notices / 'LICENSE',
                       'VIVE-NOTICE.txt': notices / 'NOTICE'})

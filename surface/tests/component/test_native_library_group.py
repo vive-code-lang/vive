@@ -32,6 +32,11 @@ class NativeLibraryGroup(LibraryCaller):
         library = self.build(source, ['wide_fma', 'wide_root'])
         self.consume(library, HERE / 'math.c')
 
+    def test_saved_word_across_calls(self):
+        source = HERE.parents[3] / 'core/tests/integration/linked_calls/banks.vive'
+        library = self.build(source, ['main'])
+        self.consume(library, HERE / 'saved.c')
+
     def test_custom_symbol_and_header(self):
         library = self.build(SINGLE / 'scalar.vive', ['run'], extra=['--export-name', 'vive_citrus'])
         self.consume(library, SINGLE / 'scalar.c',

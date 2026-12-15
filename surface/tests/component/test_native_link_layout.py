@@ -38,8 +38,9 @@ class NativeLinkLayout(unittest.TestCase):
             def command(argv):
                 argv = list(map(str, argv)); commands.append(argv)
                 if argv[0] == 'nativeC':
-                    exports = Path(argv[3]); exports.mkdir()
-                    pairs = argv[4:argv.index('--value-root')]
+                    exports = Path(argv[5]); exports.mkdir()
+                    pairs = argv[6:argv.index('--value-root')]
+                    Path(argv[3]).write_text(json.dumps({'exports': [{'runtime': False} for _ in pairs[1::2]]}))
                     for symbol in pairs[1::2]:
                         (exports / (symbol + '.c')).write_text('/* C fixture */\n')
                         (exports / (symbol + '.h')).write_text('/* header fixture: ' + symbol + ' */\n')
