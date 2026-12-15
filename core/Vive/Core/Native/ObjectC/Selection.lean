@@ -65,16 +65,11 @@ def rendered (e : Emitter) (pc : Nat) (op : Op) (yes no : Nat) : Result String :
   let stmt ← Instructions.emitOp e [] pc (.object op) yes no .ordinary
   return C.Statement.renderLines [stmt]
 
-structure Emission (e : Emitter) (pc : Nat) (op : Op) (yes no : Nat) where
-  text : String
-  issued : rendered e pc op yes no = .ok text
-  certificate : Certificate e op (C.label yes) (C.label no) text
+abbrev Emission e pc op yes no :=
+  CheckedStatement (rendered e pc op yes no)
+    (Certificate e op (C.label yes) (C.label no))
 
-def inspect? (e : Emitter) (pc : Nat) (op : Op) (yes no : Nat) : Option (Emission e pc op yes no) :=
-  match h : rendered e pc op yes no with
-  | .error _ => none
-  | .ok text => do
-    let cert ← certify? e op (C.label yes) (C.label no) text
-    return ⟨text,h,cert⟩
+def inspect? e pc op yes no : Option (Emission e pc op yes no) :=
+  CheckedStatement.read? (certify? e op (C.label yes) (C.label no))
 
 end Vive.Core.Native.ObjectC

@@ -17,17 +17,11 @@ def rendered (e : Emitter) (pc dst : Nat) (op : ScalarInstr) (yes no : Nat) : Re
   let stmt ← Instructions.emitOp e [] pc (.scalar dst op) yes no .ordinary
   return C.Statement.renderLines [stmt]
 
-structure Emission (e : Emitter) (pc dst : Nat) (op : ScalarInstr) (yes no : Nat) where
-  text : String
-  issued : rendered e pc dst op yes no = .ok text
-  certificate : Certificate (ScalarC.homes e) dst op (C.label yes) (C.label no) text
+abbrev Emission e pc dst op yes no :=
+  CheckedStatement (rendered e pc dst op yes no)
+    (Certificate (ScalarC.homes e) dst op (C.label yes) (C.label no))
 
-def inspect? (e : Emitter) (pc dst : Nat) (op : ScalarInstr) (yes no : Nat) :
-    Option (Emission e pc dst op yes no) :=
-  match issued : rendered e pc dst op yes no with
-  | .error _ => none
-  | .ok text => do
-    let c ← certify? (ScalarC.homes e) dst op (C.label yes) (C.label no) text
-    return ⟨text, issued, c⟩
+def inspect? e pc dst op yes no : Option (Emission e pc dst op yes no) :=
+  CheckedStatement.read? (certify? (ScalarC.homes e) dst op (C.label yes) (C.label no))
 
 end Vive.Core.Native.FloatingC

@@ -53,11 +53,10 @@ variable {dst pc yes no : Nat} {x y : Arg}
 theorem dispatch (certificate : ScalarC.Emission e pc dst op x y yes no) :
     (Instructions.emitOp e plans pc (.scalar dst (.integer op x y)) yes no mode gate narrow).map
       (fun stmt => Vive.C.Statement.renderLines [stmt]) = .ok certificate.text := by
+  refine Eq.trans ?_ certificate.issued
   have emit := Compiler.renders certificate.certificate.selected
-  have issued := certificate.issued
-  unfold ScalarC.rendered at issued
-  rw [emit] at issued ⊢
-  exact issued
+  rw [ScalarC.rendered, emit, emit]
+  rfl
 
 theorem matches_finish {f : Reference.Machine.Frame} (live : Encodes h addr store f.slots)
     (loc : h.place dst = some out) (apart : Apart h addr f.slots dst out)
