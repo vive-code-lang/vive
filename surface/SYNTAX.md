@@ -2523,8 +2523,9 @@ You can also write `Scan Slow 12` to supply both columns in order.
 After the last required column, a positional row may end or give
 remaining overrides as `name: value` in declaration order.
 `io_action("Check")` returns 1. The `c` option exports every row
-through `VIVE_CODES_IO_ACTION`. To choose another macro name, write
-it after `c`. See [how to use the same rows in
+through `VIVE_CODES_IO_ACTION`. Hyphens become underscores in the
+macro name, so ``codes `io-result` c = Done`` exports `VIVE_CODES_IO_RESULT`.
+To choose another macro name, write it after `c`. See [how to use the same rows in
 Vive and C](../core/design/packages.md#attach-attributes-to-named-codes).
 
 In a byte column, a bare identifier supplies its ASCII spelling.

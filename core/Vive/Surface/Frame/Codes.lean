@@ -69,7 +69,7 @@ def Codes.checkHeader (line : Source.Line) (name : String) (options : List Strin
   | ["c",symbol] =>
     unless symbol.startsWith "VIVE_CODES_" && symbol.length > 11 &&
         Identifier.valid symbol && !Vive.Text.hasPair symbol '_' do
-      invalidCodeRow line "expected a C macro name starting with VIVE_CODES_"
+      invalidCodeRow line s!"invalid C macro '{symbol}'. Use c VIVE_CODES_NAME without consecutive underscores"
   | _ => invalidCodeRow line "expected codes NAME [c VIVE_CODES_NAME]"
 
 /-- Keep member order and any column data together through imports.

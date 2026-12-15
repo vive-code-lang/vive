@@ -131,7 +131,8 @@ def code_enum(header, family, rows):
 
 
 def row_macro(name, rows):
-    used = {cell for row in rows for cell in row[:2] if cell.startswith('ITEM')}
+    # Each part of a hyphenated family name is a separate C token.
+    used = {part for row in rows if 'ITEM' in row[0] for part in row[0].split('-')}
     parameter = "ITEM"
     while parameter in used:
         parameter += "_"
@@ -156,11 +157,8 @@ def code_macros(codes):
         tables.append((family, words[3], str(len(rows)), str(len(rows[0]) - 2)))
         if enum := code_enum(declaration["header"], family, rows):
             enums.append(enum)
-    macros = {table[1] for table in tables}
-    if tables and "VIVE_CODE_TABLES" not in macros:
+    if tables:
         name = "VV_CODE_TABLE_LIST"
-        while name in macros:
-            name += "_"
         yield b"#ifdef VIVE_CODE_TABLES\n"
         yield row_macro(name, tables)
         yield f"VIVE_CODE_TABLES({name})\n#undef {name}\n#endif\n".encode()

@@ -30,23 +30,18 @@ private theorem pushed (h : Single s) (clean : c ≠ '\n') : Single (s.push c) :
   h.append (by simpa [Single] using Ne.symm clean : Single (String.singleton c))
 
 private theorem symbol (h : Single s) : Single (Vive.Surface.Frame.Codes.macroName s) := by
-  simp only [Vive.Surface.Frame.Codes.macroName,Std.Range.forIn'_eq_forIn'_range',List.forIn'_eq_foldlM,Id.run,pure_bind]
-  simp only [bind,pure,Functor.map,←List.foldl_eq_foldlM]
-  apply List.foldlRecOn (motive := fun v : ForInStep (MProd Char String) => Single v.value.2)
-  · exact (by decide : Single "VIVE_CODES_")
-  intro x hx a _
-  cases x with
-  | done => exact hx
-  | yield =>
-    have char {i : Nat} (hi : i < s.toList.toArray.size) : s.toList.toArray[i].toUpper ≠ '\n' := by
-      apply upper
-      intro eq
-      apply h
-      simpa only [eq,List.toList_toArray] using Array.mem_toList_iff.mpr (Array.getElem_mem hi)
-    dsimp only
-    split
-    · exact pushed (pushed hx (by decide : '_' ≠ '\n')) (char _)
-    · exact pushed hx (char _)
+  have walk (cs : List Char) (prev : Char) (out : String) (safe : Single out) (valid : '\n' ∉ cs) :
+      Single (Vive.Surface.Frame.Codes.macroName.go out prev cs) := by
+    induction cs generalizing out prev with
+    | nil => exact safe
+    | cons c cs ih =>
+      rw [Vive.Surface.Frame.Codes.macroName.go]
+      simp only [List.mem_cons,not_or] at valid
+      apply ih _ _ _ valid.2
+      apply pushed
+      · split <;> first | exact pushed safe (by decide) | exact safe
+      · split <;> first | decide | exact upper (Ne.symm valid.1)
+  exact walk _ _ _ (by decide) h
 
 theorem namedMacro (h : Written ws) : Written (Vive.Surface.Frame.Codes.namedMacro ws) := by
   unfold Vive.Surface.Frame.Codes.namedMacro

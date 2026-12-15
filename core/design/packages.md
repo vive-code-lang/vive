@@ -1087,19 +1087,21 @@ families calls this macro after defining their row macros. Each expansion of `ta
 calls `F(name, rows, count, columns)` with the source family name, its
 row macro, the number of members and the number of attribute columns.
 The name comes from the declaration even when the package imports the
-family under another name or uses an archived provider.
-For example, one callback can collect all the original spellings.
+family under another name or uses an archived provider. Use `#name` for
+the source spelling and `rows` to build a C identifier. For example,
+``pub codes `io-result` c = Done`` supplies `io-result` and
+`VIVE_CODES_IO_RESULT`. This callback collects all member spellings.
 
 ```c
 #define SPELL(member, ...) #member,
 #define LABELS(name, rows, count, columns) \
-    static const char *const name##_labels[count] = { rows(SPELL) };
+    static const char *const labels_##rows[count] = { rows(SPELL) };
 #define VIVE_CODE_TABLES(tables) tables(LABELS)
 #include "package.h"
 #undef VIVE_CODE_TABLES
 ```
 
-`Color_labels` follows declaration order, including when a member has a
+`labels_VIVE_CODES_COLOR` follows declaration order, including when a member has a
 sparse ordinal. A callback can expand the list several times with
 different row projections. Reserve `VIVE_CODE_TABLES` for the callback.
 A row macro with that name disables the catalog.

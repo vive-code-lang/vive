@@ -5,18 +5,16 @@ import Vive.Core.ByteLiterals.Decode
 
 namespace Vive.Surface.Frame
 
-/-- Split before capitals at word boundaries, including the end of an acronym. -/
-def Codes.macroName (name : String) : String := Id.run do
-  let chars := name.toList.toArray
-  let mut symbol := "VIVE_CODES_"
-  let mut prev := '_'
-  for h : i in [:chars.size] do
-    let c := chars[i]
-    if c.isUpper && (prev.isLower || prev.isDigit || (prev.isUpper && chars[i+1]?.any Char.isLower)) then
-      symbol := symbol.push '_'
-    symbol := symbol.push c.toUpper
-    prev := c
-  return symbol
+/-- Hyphens and capitals at word boundaries separate the macro's words. -/
+def Codes.macroName (name : String) : String :=
+  go "VIVE_CODES_" '_' name.toList
+where
+  go (out : String) (prev : Char) : List Char → String
+    | [] => out
+    | c :: rest =>
+      let begins := c.isUpper && (prev.isLower || prev.isDigit || (prev.isUpper && rest.head?.any Char.isLower))
+      let out := if begins then out.push '_' else out
+      go (out.push (if c == '-' then '_' else c.toUpper)) c rest
 
 /-- Supply the conventional symbol before ordinary header checks and lookup expansion. -/
 def Codes.namedMacro (words : List String) : List String :=

@@ -4,8 +4,9 @@
 
 #define SPELL(name, ...) #name,
 #define TABLE(name, macro, rows, columns) \
-    static const char *const names_##name[rows] = { macro(SPELL) }; \
-    enum { columns_##name = columns };
+    static const char *const names_##macro[rows] = { macro(SPELL) }; \
+    static const char family_##macro[] = #name; \
+    enum { columns_##macro = columns };
 #define VIVE_CODE_TABLES(tables) tables(TABLE)
 #include "tags.h"
 #undef VIVE_CODE_TABLES
@@ -14,6 +15,7 @@
 static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
 enum Kind { VIVE_MEMBERS(KIND) };
 enum Limit { VIVE_MEMBERS(LIMIT) };
+enum IOResult { VIVE_MEMBERS(IO_ITEM_RESULT) };
 static const char *const names[] = { VIVE_NAMES(KIND) };
 static const char *const dark[] = { VIVE_VALUES(COLOR_DARK) };
 
@@ -30,7 +32,7 @@ static void check_samples(void) {
     const uint64_t delays[] = {0x8000000000000001, 0xbff0000000000001, 0x8000000000000000, 0xc030000000000000,
                                0x3ff0000000000000, 0xbff0000000000002, 0x3fd5555555555555};
     const unsigned count = sizeof gains / sizeof *gains;
-    assert(sizeof names_Sample / sizeof *names_Sample == count);
+    assert(sizeof names_VIVE_CODES_SAMPLE / sizeof *names_VIVE_CODES_SAMPLE == count);
     for (unsigned i = 0; i < count; ++i) {
         uint32_t gain;
         uint64_t delay, a, b;
@@ -47,7 +49,8 @@ static void check_kinds(void) {
     uint64_t n;
     assert(Large == 34 && MultiwordTestCode == 65536);
     assert(Low == 0 && Floor == 1);
-    assert(!strcmp(names_Kind[2], "Small"));
+    assert(IoEnd == 17 && !strcmp(family_VIVE_CODES_IO_ITEM_RESULT, "io-ITEM-result"));
+    assert(!strcmp(names_VIVE_CODES_KIND[2], "Small"));
     assert(!strcmp(names[2], "Small") && !strcmp(names[3], "Large"));
     assert(vive_known(Large, &n) && n);
     assert(vive_known(32, &n) && !n);
@@ -79,7 +82,7 @@ static void check_kinds(void) {
 
 int main(int argc, char **argv) {
     uint64_t n;
-    assert(columns_Kind == 0 && columns_ColorDark == 1 && columns_Sample == 3);
+    assert(columns_VIVE_CODES_KIND == 0 && columns_VIVE_CODES_COLOR_DARK == 1 && columns_VIVE_CODES_SAMPLE == 3);
     assert(argc == 3 && !strcmp(labels[2], argv[1]));
     assert(vive_color((const uint8_t *)argv[1], strlen(argv[1]), &n) && n == 2);
     assert(!vive_color((const uint8_t *)argv[2], strlen(argv[2]), &n));

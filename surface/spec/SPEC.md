@@ -3673,7 +3673,7 @@ spreads, code columns, `match`, `maskof` and `nameof`.
 Backticks in a code family header protect its name from substitution,
 as in ``static codes `Labels` ``. They do not become part of the name.
 A hyphenated name requires backticks, as in ``codes `paint-colors` = Blue``.
-Give such a family an explicit macro name if you expose it to C.
+Adding `c` derives the macro name `VIVE_CODES_PAINT_COLORS`.
 
 For a short enumeration, put the members after `=` on the same row. For example, `codes Phase = Idle Wait=7 Resume` assigns 0, 7 and 8. Spaces around a member’s `=` are optional. For a longer list, write `codes Phase` and indent one or more rows of members. A dedent or the end of the file closes the declaration.
 
@@ -3898,7 +3898,7 @@ Inside a named tuple loop, calls accept both whitespace operands and parenthesiz
 Write `codes Color c` to request the conventional C macro. Insert an
 underscore before an uppercase letter after a lowercase letter or
 digit, and between two uppercase letters when the second begins a
-lowercase word. Keep existing underscores, capitalize the name and
+lowercase word. Replace hyphens with underscores, capitalize the name and
 prefix it with `VIVE_CODES_`. For example, `HTTP2Code` becomes
 `VIVE_CODES_HTTP2_CODE`. A symbol that collides or fails the ordinary
 macro checks needs an explicit name.

@@ -23,11 +23,12 @@ import getter as reader
 pub record EntrySize Large:u8 derive copy forget
 pub record Sizes<T> Small:T Large:T derive copy forget
 record Hidden Large:word derive copy forget
+pub codes `io-ITEM-result` c = IoEnd=17
 pub codes Limit c lookup read_limit columns id:u8 = 0 a:f32 b:f64
   (Low Floor) id: be"\\x07" -0.0 0.5
 pub codes Kind c VIVE_CODES_KIND lookup kind_decode = Other ITEM Small=0x21 Large Sqall FirstTag MultiwordTestCase=65535 MultiwordTestCode
 """)
-    (tags/'getter.vive').write_text("""pub import codes (ColorDark, EntrySize, Sizes, Limit, Kind, kind_decode, read_limit)
+    (tags/'getter.vive').write_text("""pub import codes (ColorDark, EntrySize, Sizes, Limit, Kind, `io-ITEM-result`, kind_decode, read_limit)
 fn advance(
   edit n:word
 ) = core
@@ -187,7 +188,7 @@ pub fn reported() -> value:word
   return reported_at_end(row)?
 """
     catalogs = ("Calibration, adjustment, Channel, ChannelKey, ColorDark, ColorLight, Counts, Groups, "
-                "Index, Kind, Limit, Sample, Sizes, Tokens, mark, next_token, kind_decode, read_limit, channel, io_key, index_key, token_key")
+                "Index, Kind, Limit, `io-ITEM-result`, Sample, Sizes, Tokens, mark, next_token, kind_decode, read_limit, channel, io_key, index_key, token_key")
     (tags/'lib.vive').write_text(f"""pub import getter ({catalogs}, Select)
 pub import labels (Labels, Pieces, Readout, readout, Variant)
 instantiate Select(selected)
