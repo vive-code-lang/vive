@@ -73,9 +73,8 @@ class Regions:
         """Publish the C prototypes and let the target compiler lay out opaque owners."""
         aliases, synonyms = {}, {}
         for info in units.values():
-            for decl in info.get("type_extents", ()):
-                if target := decl.get("aliasOf"):
-                    public = decl["name"]
+            for public, _, _, target in info.get("type_extents", ()):
+                if target:
                     # A callback names the canonical struct tag. Its public
                     # spelling is a typedef, so preserve the tag in the row.
                     if target.startswith(("vv_take_", "vv_buffer_take_", "vv_slot_take_")):

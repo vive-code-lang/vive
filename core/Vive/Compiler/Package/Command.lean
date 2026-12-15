@@ -173,7 +173,8 @@ private structure EmitBatch where
 
 private abbrev SelectedPlan := String × Array Recipe
 
-deriving instance ToJson for Native.TypeExtent
+instance : ToJson Native.TypeExtent where
+  toJson e := .arr #[.str e.name, toJson e.start, toJson e.stop, toJson e.aliasOf]
 
 structure Emission where
   inlineOffsets : List (String × Nat)

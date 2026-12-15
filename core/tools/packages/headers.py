@@ -194,9 +194,7 @@ def share_types(first, fragment, extents, begin=0, end=None, shared=None):
     """
     pieces = []
     pos = begin
-    for extent in extents:
-        name = extent["name"]
-        start, stop = extent["start"], extent["stop"]
+    for name, start, stop, _ in extents:
         declaration = fragment[start:stop]
         previous = first.get(name)
         if previous is None and shared:
@@ -228,7 +226,7 @@ def render(root, exports, store, entries, codes, preamble, origin_of=None):
         parts = [(None, 0), *splits, (None, len(fragment))]
         for (name, start), (_, stop) in pairwise(parts):
             begin = index
-            while index < len(extents) and extents[index]["start"] < stop:
+            while index < len(extents) and extents[index][1] < stop:
                 index += 1
             part = fragment, extents[begin:index], start, stop
             if name is None:
