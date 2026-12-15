@@ -61,7 +61,10 @@ private def callPlaces (site : Site) (signature : Option Callable) (args : List 
           nameType (c.source.defaults.hint? c.calls.nominals)
         known := some resolved
   let (inferred,values) ← preparePlaces site known args
-  let places := values.map (← get).scope.names.argument
+  let names := (← get).scope.names
+  let places := values.map fun word => match Surface.Frame.windowParts? word with
+    | some (parent,coords) => names.place parent ++ "[" ++ ",".intercalate coords ++ "]"
+    | none => names.argument word
   let row ← Surface.Frame.writebackWords (fun t => outputPlace t.text "word") places writes
   return (inferred,row)
 

@@ -474,7 +474,8 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       let child := (← get).inputViews.child
       let isChild := f.type.any child
       let endpoint := isChild && width.windowEnd?.isSome && callee.inputs[1]?.any (fun x => x.type.any child)
-      let (lo,n,next) ← windowCoordinates eval.coordinateInput name first width (i < lastCut) saved endpoint
+      let stride := (← cellFormat? (← placeType name)).elim 1 (·.layout.bytes)
+      let (lo,n,next) ← windowBounds eval.coordinateInput first width (i < lastCut) saved stride endpoint
       saved := next
       names := names.insert f.name name
       if isChild then
@@ -847,7 +848,8 @@ private def Evaluator.opaqueFrame (eval : Evaluator) (target : Token) (args : Li
     | .place n => actuals := actuals.push n
     | .window root first count =>
       let width := windowCount (.name (target.toSite.token root)) root count
-      let (lo,n,next) ← windowCoordinates eval.coordinateInput root first width (edits > 0) saved
+      let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
+      let (lo,n,next) ← windowBounds eval.coordinateInput first width (edits > 0) saved stride
       saved := next
       actuals := actuals.push s!"{root}[{lo},{n}]"
     | .resident _ => problem target "computed arguments require an expanded signature"
@@ -940,6 +942,21 @@ private def Evaluator.boundFrame (eval : Evaluator) (target : Token) (known : Op
   let names := outputs.foldl (fun m (k,v) => m.insert k v) p.names
   return .prepared c {p with names}
 
+/-- A bracketed frame operand contains two saved words. Only its
+    parent still needs to be interpreted in the calling scope. -/
+private def resolveFramePlace (arg : String) : Compile String := do
+  if arg.back != ']' then return ← resolveArgument arg
+  let root := Text.before arg '['
+  return (← resolveArgument root) ++ arg.extract root.endPos arg.endPos
+
+/-- Live operands have already been evaluated. Preserve their slots
+    while a vacant result can still introduce a lexical name. -/
+private def SuppliedInputs.frameRow (p : SuppliedInputs) (c : Callable) (windows : Extents) : Compile (List String) := do
+  let row := frameArguments c.frame.entry frameKey p.names windows
+  let some (fixed,bindings) := c.fixedInputs? (← get).bindings row | return row
+  modify fun s => {s with bindings}
+  return fixed
+
 private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : CallPrefix)
     (known : Option CallLayout) : Compile Operation := do
   let site := target.toSite
@@ -947,7 +964,7 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
   let writes := writebacks args
   let op (args : List String) : Compile (List String) := do
     let (symbol,raw) ← callPlaces target actual args
-    let places ← raw.mapM resolveArgument
+    let places ← raw.mapM resolveFramePlace
     let places ← writebackWords (fun t => outputPlace t "word") places writes
     let st ← get
     let places := Closure.receiverCut st.calls st.shapes st.types places
@@ -958,7 +975,7 @@ private def Evaluator.invocation (eval : Evaluator) (target : Token) (policy : C
   match ← eval.boundFrame target inputs args (declared := known) with
   | .places args => return .single site (← op args)
   | .prepared c p =>
-    let actuals := frameArguments c.frame.entry frameKey p.names p.windows
+    let actuals ← p.frameRow c p.windows
     let words ← if p.residents.isEmpty then op actuals else do
       if policy matches .isolated | .permit _ then problem target "an indexed edit requires an ordinary call"
       unless writes.isEmpty do problem target "an indexed edit cannot stage a scalar result"
@@ -1009,7 +1026,7 @@ private def Evaluator.frameWorker (eval : Evaluator) (job : WorkerJob) (cuts : W
   let ⟨t,c,args⟩ := job
   let worker (args : List String) (windows : Extents) : Compile WorkerOperands := do
     let (symbol,places) ← callPlaces t c args
-    let row ← places.mapM resolveArgument
+    let row ← places.mapM resolveFramePlace
     let some layout := c | return .raw (workerCut symbol row)
     unless layout.callee.frame.entry.length == row.length do return .raw (workerCut symbol row)
     let (_,slots) := layout.individuals 0 row
@@ -1019,10 +1036,7 @@ private def Evaluator.frameWorker (eval : Evaluator) (job : WorkerJob) (cuts : W
   | .places args => return (← worker args {},{},cuts)
   | .prepared f p =>
     unless p.residents.isEmpty do problem t "an indexed edit requires an ordinary call"
-    let mut row := frameArguments f.frame.entry frameKey p.names {}
-    if let some (actuals,bindings) := f.fixedInputs? (← get).bindings row then
-      modify fun s => {s with bindings}
-      row := actuals
+    let row ← p.frameRow f {}
     return (← worker row p.windows,WorkerRelease.prepare f p.owners.reverse.toList,p.cuts)
 
 /-- Check written places before substitution. Selectors keep their spelling,

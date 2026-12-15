@@ -2402,6 +2402,12 @@ and binds the value to `n`. [Match and group examples](../../core/tests/integrat
 
 Core checks which results are live on success and refusal. For example, after `invoke split(input, first, second) else short`, the `short` handler can read `first` only if the callee’s refusal frame includes it.
 
+A `place` alias keeps its selected storage when an inner binding shadows
+the original name. For `place pos = i`, `invoke mark(edit data[pos,1])?`
+uses the outer `i` even inside a scope that declares another `i`. An
+aliased packed window keeps the original descriptor’s cell width.
+[Shadowed frame inputs](../../core/tests/integration/source_forms/logical_calls/windows.py)
+
 In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. After evaluating the operands, the caller checks the requested windows. An expression or window failure takes the caller's current failure continuation. It preserves explicit edits and offered places, and releases fresh disposable owners. A call test or named refusal branch handles only an entered callee. This rule applies to result calls, `invoke` and `match try`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls/native_data.py)
 
 Use `owner.grow(data, n)?` to extend an owner with zero words.

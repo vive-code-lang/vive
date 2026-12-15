@@ -139,11 +139,6 @@ def windowBounds (eval : Expr → Compile String) (first count : Expr)
       if key.1.toNat?.isNone then saved := saved.insert key offset
   return (bounds[0]!,bounds[1]!,saved)
 
-def windowCoordinates (eval : Expr → Compile String) (root : String) (first count : Expr)
-    (later : Bool) (saved : WindowCaptures) (endpoint := false) : Compile (String × String × WindowCaptures) := do
-  let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
-  windowBounds eval first count later saved stride endpoint
-
 end Expressions
 
 end Vive.Surface.Frame

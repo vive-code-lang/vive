@@ -6,6 +6,30 @@ from caller import BYTE, CORE, Caller, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Windows(Caller):
+    def test_frame_keeps_the_slots_and_units_of_shadowed_inputs(self):
+        fn = self.export("""record State n:word derive copy forget
+fn mark(edit dst:mutbytes)
+  dst[0] = 42
+fn count(edit n:word, src:bytes<u16be>)
+  n = src.len
+pub fn caller(i j:word):word
+  row := State(9)
+  data:u8[2] := [0,0]
+  pair:bytes<u16be> := "ab"
+  place pos = i, size = row.n, cells = pair
+  on fail return 99
+  if j > 0
+    i := j
+    row := State(8)
+    pair := 0
+    invoke mark(edit data[pos,1])?
+    if try invoke count(edit size, cells[0,1])
+      return word(data[0]) +% size +% row.n *% 10
+  return 88
+""", [WORD, WORD])
+        assert [observe(fn, i, j)[0] for i, j in [(0, 1), (1, 7), (2, 1)]] == [123, 81, 99]
+        self.check_framed("sourceOwnership")
+
     def test_forwarded_window_skips_a_vacant_result(self):
         fn = self.export("""proc stamp(edit part:mutslice<word>, total, view key:word) ok(=,total:word) err(=)
   part[0] +%= key

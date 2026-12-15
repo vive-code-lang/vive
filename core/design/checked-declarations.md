@@ -281,6 +281,9 @@ three-byte cells. In `data.u24be[..n]` the caller selected the layout
 first, so the cut supplies `3 * n` bytes. The
 [packed loan example](../tests/integration/source_forms/logical_calls/windows.py)
 uses disjoint octet ranges and returns a different view on each exit.
+The frame reader keeps the saved offset and count when it resolves the
+parent. If an inner binding shadows the original name, a place alias
+still selects the original slot, including its packed cell width.
 For a direct invocation followed through admission,
 [`Route.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Route.lean)
 traces each allocated window to that source operand. The worker's

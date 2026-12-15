@@ -126,19 +126,21 @@ where
         | field::rest => collect rest ns (field :: acc)
         | [] => none
 
+private def inputRoot (n : String) := n.takeWhile fun c => c != '.' && c != '['
+
 /-- A physical slot can share a name with a lexical binding. Anchor
     it as for a named place so that a later lookup cannot retarget it. -/
 @[inline] def fixedOperand (bindings : Std.HashMap String String) (n : String) :=
-  if bindings.contains n then
-    let key := "#" ++ n
-    (key,bindings.insert key n)
+  let root := inputRoot n
+  if bindings.contains root then
+    ("#" ++ n,bindings.insert ("#" ++ root) root)
   else (n,bindings)
 
 /-- Occupied slots have been evaluated. Only vacant positions still
     denote names in the lexical scope that can introduce a place. -/
 def Callable.fixedInputs? (c : Callable) (bindings : Std.HashMap String String) (row : List String) :
     Option (List String × Std.HashMap String String) := do
-  guard (!bindings.isEmpty && row.any bindings.contains)
+  guard (!bindings.isEmpty && row.any (bindings.contains ∘ inputRoot))
   let mut fixed := bindings
   let mut actuals := #[]
   for field in c.frame.entry, n in row do
