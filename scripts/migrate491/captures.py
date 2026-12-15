@@ -872,10 +872,11 @@ def _caller_columns(files, owner, words, rows):
             return
         earlier, t = f.default_sources[key]
         name = earlier or t.text
-        word = NAME.match(src.text, t.start)[0]
+        term = NAME.match(src.text, t.start)
+        word = term[0]
         width = word.index("}") + 1 if t.text == "{" else len(t.text)
         tail = word[width:]
-        if not name.isidentifier() or not tail:
+        if not name.isidentifier() or not tail or term.span() in src.bound_names:
             return
         if "{" not in tail:
             if not earlier or not any(key in omitted and (use, args[name]) in shadowed()

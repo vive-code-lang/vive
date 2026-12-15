@@ -60,6 +60,7 @@ OUTCOMES = {
     "qualified_length": 2,
     "operand_prices": 1306314249902546,
     "indexed_pair": 66687072,
+    "joined_byte": 65667172,
     "caller_bill": 6566,
     "generated_fees": 31352933,
     "price_columns": 572,

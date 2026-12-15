@@ -236,13 +236,24 @@ class RowExpression:
                 name = roles[key]
                 edits[span] = "{" + name + "}" if name.isidentifier() else name
         # Carry lexical edits through the argument's token origins.
+        end = 0
         for i in range(len(text)):
+            if i < end:
+                continue
             if at := src.arguments.get((file, line, start + i + 1)):
                 _, (path, row, col) = at
                 caller = src.files.get(path)
                 if not caller:
                     continue
                 index = caller.offset(row, col)
+                # A joined worker can lack a token origin at its separator.
+                if (reads := caller.indexed_reads.get(index)) and (term := NAME.match(text, i)):
+                    names = {r.spelling(r.owner) for r in reads
+                             if r.site == self.site and r.worker == term[0] and r.worker != r.owner}
+                    if len(names) == 1:
+                        end = term.end()
+                        edits.setdefault(term.span(), names.pop())
+                        continue
                 if mark := caller.selector_marks.get(index):
                     size, value = mark
                     edits.setdefault((i, i + size), value)

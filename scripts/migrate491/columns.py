@@ -1187,6 +1187,7 @@ def selector_sites(sources, arguments, renames):
 
 
 def rewrite(src, sites, selected):
+    src.indexed_reads = selected.indexed
     src.dimension_sites = selected.dimensions
     extra, reads = selected.counts, selected.reads
     _schemas(src, sites)
@@ -1461,8 +1462,6 @@ def _forward_index(src, pos, indexed, shadow):
         groups = [rows for rows, _ in members.get((r.site, key), ())]
         groups.extend(src.type_rows.get((pos, r.site, r.worker), ()))
         uses.extend((src, r.site, rows, r.spelling(r.owner)) for rows in groups or [()])
-    if external and len(names := {v for _, _, _, v in uses}) == 1:
-        src.selector_marks[pos] = len(term[0]), names.pop()
     _bound_operand(src, term, uses)
     return True
 
