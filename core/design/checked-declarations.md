@@ -2327,6 +2327,16 @@ the path to each live activation. Try
 `./dev coverage core/std/tests/sync/tasks.vive grouped`.
 [Variant solver](../Vive/Core/Optimize/Variants.lean) · [Field transfers](../Vive/Core/Native/Instructions/Aggregates.lean) · [Emission proof](../../proofs/lean/ViveProofs/Renderer/Variants.lean)
 
+Try `./vive coverage surface/tests/structured/holdouts.vive late_trap`.
+Its private C worker checks the sum against the named interval before
+writing the `Failed` tag and both payload words. On refusal it leaves
+the output alone. The [worker proof](../../proofs/lean/ViveProofs/ABI/Aggregates/Providers.lean)
+pairs the original graph with a complete C group, including typed
+unsigned arithmetic and constructors whose active payload contains
+zero or more `uint64_t` members. It checks the `uint8_t` discriminant
+and member order against the specialized declaration. A
+`renderedWorker` proof does not establish a public C layout or adapter.
+
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
 the OS remain trusted. A proof of an emitted access or transfer does

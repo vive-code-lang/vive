@@ -64,6 +64,7 @@ def invoke (vs : Vars) (site : Scalar.Invocation) : Option Block := do
 
 private def aggregate (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   let (f,tail) ← Scalar.Parser.fragment ts
+  if let some b := injection vs f then return (b,tail)
   let op ← transfer vs f
   guard (op.typed vs)
   return (.product op f.next,tail)

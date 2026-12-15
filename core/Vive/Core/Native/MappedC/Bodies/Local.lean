@@ -13,6 +13,15 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
   | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))
   | drop (passive : Logical.forgettable t) (live : (dst,t) ∈ r) (at_ : w.next y (erase r dst)) :
       Local s w pc r (.step (.drop dst) y n) (.jump (C.label y))
+  | move (live : (src,t) ∈ r) (room : w.valid dst t) (next : w.next y (emit (erase r src) dst t)) :
+      Local s w pc r (.step (.move src dst) y n) (.assign dst (.value (.reg src)) (C.label y))
+  | checked (input : IntegerWords r fn x z) (room : w.valid dst .word)
+      (yes : w.next y (emit r dst .word)) (no : w.next n r)
+      (cert : ScalarC.Certificate (homes w.worker.vars) fn x z dst (C.label y) (C.label n) (some f)) :
+      Local s w pc r (.step (.scalar dst (.integer fn x z)) y n) (.fragment f)
+  | inject (arm : s.arm? ty tag = some (first,ids.length)) (room : w.valid dst (.product ty))
+      (live : ∀ i ∈ ids, (i,.word) ∈ r) (target : w.next y (emit (Products.retire r ids) dst (.product ty))) :
+      Local s w pc r (.step (.inject dst tag ids) y n) (.inject dst tag first ids (C.label y))
   | product (from_ : Products.Ready s w r name m) (target : w.next y (Products.after name r m)) :
       Local s w pc r (.step (Products.source m) y n) (.product m (C.label y))
   | project (live : (i,.product name) ∈ r) (inside : (s.arity name).any (j < ·))
@@ -57,6 +66,14 @@ private def divide (w : Context) (q m : Nat) (x y : Arg) (ok no : Nat) :
   | .fragment f => if h : Divides w pc r q m x y ok no f then some ⟨.divide h⟩ else none
   | _ => none
 
+private def checked (w : Context) (y n : Nat) : (op : Op) → (b : Block) → Option (PLift (Local s w pc r (.step op y n) b))
+  | .scalar d (.integer op x z),.fragment f => do
+    if h : IntegerWords r op x z ∧ w.valid d .word ∧ w.next y (emit r d .word) ∧ w.next n r then
+      let cert ← ScalarC.certify? (homes w.worker.vars) op x z d (C.label y) (C.label n) (some f)
+      return ⟨.checked h.1 h.2.1 h.2.2.1 h.2.2.2 cert⟩
+    else none
+  | _,_ => none
+
 private def folded (w : Context) (y n : Nat) (b : Block) :
     (op : Op) → Option (PLift (Local s w pc r (.step op y n) b))
   | .cmp f x z =>
@@ -74,6 +91,21 @@ private def folded (w : Context) (y n : Nat) (b : Block) :
 def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : Instr) → Option (PLift (Local s w pc r i b))
   | .jump l =>
     if h : w.next l r ∧ b = .jump (C.label l) then some ⟨h.2.symm ▸ .jump h.1⟩ else none
+  | .step (.move src dst) y _ => do
+    let ⟨t,live⟩ ← typed r src
+    if h : w.valid dst t ∧ w.next y (emit (erase r src) dst t) ∧ b = .assign dst (.value (.reg src)) (C.label y) then
+      some ⟨h.2.2.symm ▸ .move live h.1 h.2.1⟩
+    else none
+  | .step (.inject dst tag ids) y _ => do
+    let .product ty ← w.sort dst | none
+    match arm : s.arm? ty tag with
+    | none => none
+    | some (first,k) =>
+      if h : k = ids.length ∧ w.valid dst (.product ty) ∧
+          (∀ i ∈ ids, (i,.word) ∈ r) ∧ w.next y (emit (Products.retire r ids) dst (.product ty)) ∧
+          b = .inject dst tag first ids (C.label y) then
+        some ⟨h.2.2.2.2.symm ▸ .inject (h.1 ▸ arm) h.2.1 h.2.2.1 h.2.2.2.1⟩
+      else none
   | .step (.pack dst fields) y n => product s w pc r ⟨true,dst,fields,0⟩ y n b
   | .step (.unpack src fields) y n => product s w pc r ⟨false,src,fields,0⟩ y n b
   | .step (.scalar dst (.project src ⟨false,[index]⟩)) y _ => do
@@ -100,6 +132,7 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
       some ⟨h.1.symm ▸ .elided a h.2.1 h.2.2.2 h.2.2.1⟩
     else none
   | .step op y n => do
+    if b matches .fragment .. then return ← checked w y n op b
     if let some a := assignment? w pc b s r op then return ← assignment w a y n b
     if b matches .jump .. then return ← folded w y n b op
     let ⟨test,rule⟩ ← condition? r op

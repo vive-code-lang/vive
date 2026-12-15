@@ -1,34 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.MemberNames
-import Vive.C.Scalar.Lexer
+import Vive.C.Mapped.Worker.Syntax
+import Vive.C.Resources.Declaration
+import Vive.C.Resources.Types
 
-/-! Each complete flat struct declaration names its word fields in
-ordinal order. Retain the source sections for declaration evidence. -/
+/-! Read complete product and variant typedefs, including when a
+declaration section also contains their drop helpers. -/
 namespace Vive.C.Mapped.Body
 
-structure Products where
-  declarations : List String := []
-  entries : List (String × Nat) := []
-
-private def members (ordinal : Nat) : Scalar.Tokens → Option ((String × Nat) × Scalar.Tokens)
-  | .name "uint64_t" :: .name field :: .symbol ";" :: ts =>
-    if field == memberName ordinal then members (ordinal+1) ts else none
-  | .symbol "}" :: .name alias :: .symbol ";" :: ts =>
-    if ordinal > 0 && Scalar.Lexer.identifier alias then some ((alias,ordinal),ts) else none
+def wordProduct (ts : Scalar.Tokens) : Option (String × WordShape) := do
+  match ← Resources.typedef ts with
+  | (name,.product fields) =>
+    guard (fields.all (· == "uint64_t"))
+    return (name,.fields fields.length)
+  | (name,.tagged "uint8_t" arms) =>
+    guard (arms.all (fun row => row.all (· == "uint64_t")))
+    return (name,.arms (arms.map List.length))
   | _ => none
 
-private def sequence : Nat → Scalar.Tokens → Option (List (String × Nat))
-  | _,[] => some []
-  | n+1,.name "typedef" :: .name "struct" :: .symbol "{" :: ts => do
-    let (entry,tail) ← members 0 ts
-    return entry :: (← sequence n tail)
-  | _,_ => none
-
-def typedefsFromTokens (ts : Scalar.Tokens) := sequence ts.length ts
-
-/-- A declaration section can contain consecutive typedefs. -/
-def typedefs (text : String) : Option (List (String × Nat)) :=
-  (Scalar.Lexer.tokenize text).bind typedefsFromTokens
+def typedefs (text : String) : Option (List (String × WordShape)) := do
+  let ts ← Scalar.Lexer.tokenize text
+  return (Resources.chunks ts).filterMap wordProduct
 
 def products (ds : List String) : Products := ⟨ds,ds.flatMap (fun t => (typedefs t).getD [])⟩
 

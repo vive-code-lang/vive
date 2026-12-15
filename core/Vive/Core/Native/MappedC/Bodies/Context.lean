@@ -103,7 +103,7 @@ def Context.sort (c : Context) (i : Nat) := (c.proc.decl.slots[i]?.bind (logical
 
 def Context.declared (c : Context) (s : Schema) (v : Vive.C.Mapped.Body.Variable) : Bool :=
   match c.sort v.slot,v.ty with
-  | some (.product n),.product _ k => s.arity n == some k
+  | some (.product ty),.product _ shape => s.physical ty == some shape
   | t,ty => t.bind (storage s) == some ty
 
 def Context.layout (c : Context) (s : Schema) :=

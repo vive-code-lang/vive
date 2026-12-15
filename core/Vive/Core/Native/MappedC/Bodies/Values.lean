@@ -18,7 +18,17 @@ def home (vs : Vars) (i : Nat) := (destination vs i).map Vive.C.Scalar.Variable.
 
 def homes (vs : Vars) : ScalarC.Homes := ⟨home vs,fun _ => false⟩
 
+def plain (vs : Vars) (op : IntOp) (x y : Arg) : Option Vive.C.Scalar.Expr := do
+  ScalarC.Plain.expression? op (← (homes vs).arg x) (← (homes vs).arg y)
+
+abbrev IntegerWords (r : Row) (op : IntOp) (x y : Arg) :=
+  op.src = IntDomain.word.rep ∧ op.dst.rep = IntDomain.word.rep ∧
+    ScalarC.Workers.ValidDomain op.dst ∧ hasWord r x ∧ hasWord r y
+
 inductive Computes (w : Context) (pc : Nat) (s : Schema) (r : Row) : Op → Nat → Logical → Expr → Prop where
+  | integer (inputs : IntegerWords r op x y) (term : plain w.worker.vars op x y = some e) :
+      Computes w pc s r (.scalar d (.integer op x y)) d (if op.fn.compares then .flag else .word)
+        (if op.fn.compares then .predicate e else .numeric e)
   | set (arg : hasWord r x) : Computes w pc s r (.set d x) d .word (.value x)
   | copy (arg : (i,t) ∈ r) : Computes w pc s r (.scalar d (.copy i)) d t (.value (.reg i))
   | flag (arg : (i,.flag) ∈ r) : Computes w pc s r (.scalar d (.wordOfBool i)) d .word (.fromFlag i)
@@ -53,6 +63,12 @@ private def mask? (w : Context) (pc : Nat) (s : Schema) (r : Row) : (op : Op) �
   | _ => none
 
 def assignment? (w : Context) (pc : Nat) (actual : Vive.C.Mapped.Body.Block) (s : Schema) (r : Row) : (op : Op) → Option (Assignment w pc s r op)
+  | .scalar d (.integer op x y) =>
+    if h : IntegerWords r op x y then
+      match term : plain w.worker.vars op x y with
+      | some _ => some ⟨d,_,_,.integer h term⟩
+      | none => none
+    else none
   | .set d x => if h : hasWord r x then some ⟨d,_,_,.set h⟩ else none
   | .scalar d (.copy i) => do
     let ⟨t,h⟩ ← typed r i

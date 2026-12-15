@@ -82,7 +82,7 @@ def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
     let .reg a ← operand vars x | none
     let .reg b ← operand vars y | none
     return .different a b
-  | term => return .numeric term
+  | term => return if ty == .flag then .predicate term else .numeric term
 
 private def scalarExpression (vars : Vars) (ty : CType) : Read Expr := do
   liftM (ordinary vars ty (← Scalar.Parser.expression {}))

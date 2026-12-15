@@ -29,11 +29,7 @@ private theorem saved (vs : Vars) (dst : Nat) (c : Cells) (t : Vive.C.Scalar.Sto
   | none => simp [stored,var,save]
   | some v =>
     obtain ⟨_,addr,_⟩ := located var
-    funext i
-    by_cases same : i = dst
-    · subst i
-      simp [stored,var,recover,save,Renderer.Workers.writeVar,Vive.C.Scalar.put,addr,put,Renderer.intWord_nat]
-    · simp [stored,var,recover,save,Renderer.Workers.writeVar,Vive.C.Scalar.put,addr,put,same,Ne.symm same]
+    simp [stored,var,save,Renderer.Workers.writeVar,addr,Body.recover_write,Renderer.intWord_nat]
 
 private theorem written (current : Holds schema space mem r c s) (room : dst < s.size) (n : UInt64) :
     Holds schema space mem (delivered vs r dst) (stored vs c dst n) (s.set! dst (some (.word n))) := by

@@ -36,6 +36,18 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
   | drop passive live at_ =>
     exact ⟨_,_,c,ordinary site (dropped passive current live),rfl,at_.1,by simpa using sized,
       Holds.restrict (current.lost none) at_.2⟩
+  | @move src t dst _ _ live room next =>
+    obtain ⟨x,v,physical,source,paired⟩ := current.get live
+    have ran : runOp policy s mem (.move src dst) = .ok ⟨true,(s.set! src none).set! dst (some v),mem⟩ := by
+      simp [runOp,source,bind,Except.bind,pure,Except.pure]
+    exact ⟨_,_,Body.put c dst x,ordinary site ran,by simp [Block.execute,Body.Expr.eval,Body.value,physical],next.1,by simpa using sized,
+      Holds.restrict (Holds.overwrite (current.lost (i := src) none) (by simpa [sized] using room.1) paired) next.2⟩
+  | checked input room yes no cert =>
+    obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := checked_step sized current input room yes no cert
+    exact ⟨_,slots,cells,ordinary site ran,jump,active,sz,paired⟩
+  | inject arm room live target =>
+    obtain ⟨logical,physical,ran,ok,sz,paired⟩ := inject_step current (sized ▸ room.1) arm live
+    exact ⟨_,logical,physical,ordinary site ran,ok,target.1,sz.trans sized,paired.restrict target.2⟩
   | product rule target =>
     obtain ⟨logical,physical,ran,ok,sz,paired⟩ := product_step sized current rule
     exact ⟨_,logical,physical,ordinary site ran,by simp [Block.execute,ok],target.1,sz.trans sized,paired.restrict target.2⟩

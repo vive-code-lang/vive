@@ -12,7 +12,7 @@ def Block.keeps (vs : Vars) (i : Nat) : Block → Bool
   | .ordered r _ => decide (i ∉ destinations r.iteration)
   | .product op _ => decide (i ∉ op.writes)
   | .fragment f => decide (Scalar.Peeling.Stable vs.address i (.transfer f))
-  | .assign d .. | .get d .. => i != d
+  | .inject d .. | .assign d .. | .get d .. => i != d
   | .call site => (site.referent i).isNone
   | _ => true
 

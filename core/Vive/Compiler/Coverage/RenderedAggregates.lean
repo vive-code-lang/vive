@@ -12,7 +12,7 @@ private def details (u : C.TranslationUnit) (keys : List Native.MappedC.Bodies.K
   let funcs := C.Mapped.Body.parseUnit u.definitions types
   let used := (keys.map Prod.snd).eraseDups.filterMap (C.Mapped.Body.find funcs)
   let blocks := used.flatMap (·.blocks)
-  let transfers := blocks.filter (fun (_,b) => b matches .product ..)
+  let transfers := blocks.filter (fun (_,b) => b matches .product .. | .inject ..)
   let records := (used.flatMap (·.vars)).filterMap fun v => match v.ty with
     | .product name _ => some name
     | _ => none
@@ -21,7 +21,7 @@ private def details (u : C.TranslationUnit) (keys : List Native.MappedC.Bodies.K
 
 def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
     (raw : Thunk (Result (Rendered.Emitted l))) (symbols : Thunk (List String)) : Option Value := do
-  guard (l.workerFrames.any (fun f => f.proc.decl.slots.any (fun s => s.ty matches .named _ [])))
+  guard (l.workerFrames.any (fun f => f.proc.decl.slots.any (fun s => s.ty matches .named ..)))
   let u ← raw.get.toOption
   guard (!(C.Mapped.Body.products u.unit.declarations).entries.isEmpty)
   let cert ← (Rendered.Aggregates.verify src l name (.ok u)).toOption
@@ -32,7 +32,7 @@ def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
     ["The synchronous word service initializes the output stages required on its chosen exit and returns without unwinding",
      "The host implements the declared provider functions and their calling convention"]
   let body := proved thms
-    ["The complete worker group and its automatic uint64_t record members are read from the emitted C unit",
+    ["The worker group, its automatic struct members and any variant discriminants are read from the emitted C unit",
      "The original graph and C group have the same completed statuses and corresponding live results, including fields of returned resources",
      "The same service response determines each external call. The final host states agree and the Reference heap is preserved",
      "Each finite C execution avoids undefined modeled reads and operations"]
@@ -48,7 +48,7 @@ def renderedAggregate? (src : Checked) (l : Native.Lowering) (name : String)
 def aggregateExport? (src : Checked) (q : CheckedProc) (lowering : Thunk (Result Native.Lowering))
     (external : Thunk (Result C.Export)) : Option Value := do
   guard (q.decl.args.all (·.ty == .word))
-  guard (src.procs.any (fun p => p.decl.slots.any (fun s => s.ty matches .named _ [])))
+  guard (src.procs.any (fun p => p.decl.slots.any (fun s => s.ty matches .named ..)))
   let u ← external.get.toOption
   guard (!(C.Mapped.Body.products u.unit.declarations).entries.isEmpty)
   let l ← lowering.get.toOption

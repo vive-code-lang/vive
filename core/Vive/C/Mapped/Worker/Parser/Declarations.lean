@@ -2,7 +2,6 @@
 import Vive.C.Reader
 import Vive.C.Scalar.Function
 import Vive.C.Mapped.Worker.Syntax
-import Vive.C.Mapped.Worker.Typedefs
 
 namespace Vive.C.Mapped.Body.Parser
 open Scalar (Tokens)

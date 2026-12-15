@@ -28,11 +28,8 @@ private def recordTokens (lines : List String) : Option Tokens := do
   Scalar.Lexer.tokenize (String.intercalate "\n" (pre ++ [last]))
 
 private def product (ts : Tokens) : Option (String × Nat) := do
-  if let some [entry] := Mapped.Body.typedefsFromTokens ts then return entry
-  let [.name "typedef",.name "struct",.symbol "{",.name "unsigned",.name "char",.name "unused",.symbol ";",
-       .symbol "}",.name alias,.symbol ";"] := ts | none
-  guard (Scalar.Lexer.identifier alias)
-  return (alias,0)
+  let (alias,.fields k) ← Mapped.Body.wordProduct ts | none
+  return (alias,k)
 
 private def boxed (ts : Tokens) : Option (String × String) := do
   let [.name "typedef",.name "struct",.symbol "{",.name inner,.name "f0",.symbol ";",

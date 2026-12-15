@@ -7,12 +7,12 @@ import Vive.Core.Native.MappedC.Owners.Contents
 and the ordinal field types of the selected Core record schema. -/
 namespace Vive.Core.Native.MappedC
 
-open Vive.C.Mapped.Body (Element Projection)
+open Vive.C.Mapped.Body (Element Projection WordShape)
 open Vive.HostView.C (Binding)
 
 inductive Logical where
   | lowWord
-  | product (name : String)
+  | product (ty : Ty)
   | word
   | flag
   | host (kind : Vive.HostView.Kind)
@@ -28,7 +28,8 @@ def Logical.forgettable : Logical → Bool
 def logical : Ty → Option Logical
   | .buf .word => some .vector
   | .owner => some .fullOwner
-  | .named name [] => some (.product name)
+  | ty@(.named ..) => some (.product ty)
+  | .integer t => if t.storage.rep = IntDomain.word.rep then some .word else none
   | .word => some .word
   | .boolean => some .flag
   | .host k => some (.host k)
@@ -38,10 +39,30 @@ structure Schema where
   records : List Record
   binding : Binding
 
-def Schema.arity (s : Schema) (name : String) : Option Nat := do
+def Schema.shape (s : Schema) (ty : Ty) : Option WordShape := do
+  let .named name args := ty | none
   let decl ← s.records.find? (·.name == name)
-  guard (decl.cases.isEmpty && decl.fields.all (fun f => f.ty == .word))
-  return decl.fields.length
+  let fields := if args.isEmpty then decl.fields else decl.fieldsAt args
+  guard (decl.params.length == args.length && fields.all (fun f => logical f.ty == some .word))
+  if decl.cases.isEmpty then return .fields fields.length
+  let widths := decl.cases.map Prod.snd
+  guard (widths.length ≤ 256 && widths.sum == fields.length)
+  return .arms widths
+
+def Schema.physical (s : Schema) (ty : Ty) := (s.shape ty).map fun
+  | .fields k => WordShape.fields k
+  | .arms widths => .arms (widths.filter (· != 0))
+
+def Schema.arity (s : Schema) (ty : Ty) : Option Nat := do
+  let .fields k ← s.shape ty | none
+  return k
+
+/-- Empty alternatives write only the tag. Otherwise fN starts after
+the payloads of all earlier alternatives, including omitted empty ones. -/
+def Schema.arm? (s : Schema) (ty : Ty) (tag : Nat) : Option (Nat × Nat) := do
+  let .arms widths ← s.shape ty | none
+  let width ← widths[tag]?
+  return (if width == 0 then 0 else (widths.take tag).sum,width)
 
 def Schema.element (s : Schema) : Vive.HostView.Element → Option Element
   | .text => some .text

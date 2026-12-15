@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IndexedBuffer.Equality
 import ViveProofs.ABI.Mapped.Bodies.Bounds
+import ViveProofs.ABI.Mapped.Bodies.Integers
 import ViveProofs.Renderer.Words.Progress
 import ViveProofs.Renderer.Words.Narrow
 
@@ -23,36 +24,6 @@ theorem dropped (passive : Logical.forgettable t) (current : Holds schema space 
   obtain ⟨_,_,_,have_,rep⟩ := current.get live
   cases rep <;> first | contradiction | simp [runOp,have_,release,released,bind,Except.bind,pure,Except.pure]
 
-theorem located {vs : Body.Vars} (var : destination vs i = some v) :
-    v.ty = .u64 ∧ vs.address v.place = i ∧ vs.type? i = some .word := by
-  obtain ⟨src,find_,hit⟩ := Option.bind_eq_some.mp var
-  split at hit <;> try contradiction
-  rename_i h
-  cases Option.some.inj hit
-  exact ⟨rfl,by change vs.address src.place = i; simp [Body.Vars.address,h.2],
-    by simp [Body.Vars.type?,find_,h.1]⟩
-
-theorem operand (current : Holds schema space mem r c s) (live : hasWord r x)
-    (link : (homes vs).arg x = some term) (read : readArg s x = .ok w) :
-    Renderer.Workers.WordVal ((Vive.C.Scalar.State.mk (Body.physical vs c) temps).lookup vs.address) term w := by
-  obtain ⟨_,got,same⟩ := current.word live
-  cases Except.ok.inj (same.symm.trans read)
-  cases x with
-  | lit a =>
-    cases read
-    cases Option.some.inj link
-    exact Renderer.eval_literal (Renderer.word_range _)
-  | reg i =>
-    cases find_ : destination vs i with
-    | none => simp [homes,home,Native.ScalarC.Homes.arg,find_] at link
-    | some var =>
-      simp [homes,home,Native.ScalarC.Homes.arg,find_] at link
-      subst term
-      change c i = _ at got
-      obtain ⟨_,address,ty⟩ := located find_
-      simp [Renderer.Workers.WordVal,Renderer.Eval,Vive.C.Scalar.Expr.eval,Vive.C.Scalar.State.lookup,
-        address,Body.physical,ty,got,Body.payload]
-
 private theorem comparison (op : IR.Cmp) (a b : UInt64) : Vive.C.Mapped.Body.compare op a b = op.eval a b := by
   cases op <;> rfl
 
@@ -73,6 +44,17 @@ theorem computes {w : Context} (path : Path w policy pc s) (current : Holds sche
     ∃ x y, e.eval space c w.worker.vars = some x ∧ runOp policy s mem op = .ok ⟨true,s.set! dst (some y),mem⟩ ∧
       Rep schema space mem ty (some x) (some y) := by
   cases rule with
+  | @integer op _ _ _ _ inputs term =>
+    obtain ⟨v,read,ran⟩ := plain_run (d := dst) (policy := policy) current inputs term
+    cases compared : op.fn.compares with
+    | false =>
+      refine ⟨.word (intWord v.val),_,by simp [Expr.eval,read],?_,.word⟩
+      have kind : Native.ScalarC.Plain.resultType op = .u64 := by simp [Native.ScalarC.Plain.resultType,compared,inputs.2.1]; rfl
+      simpa [kind,Renderer.u64_convert,Renderer.intWord_nat] using ran
+    | true =>
+      refine ⟨.flag (v.val != 0),_,by simp [Expr.eval,read],?_,.flag⟩
+      by_cases zero : v.val = 0 <;>
+        simpa [Native.ScalarC.Plain.resultType,compared,Vive.C.Scalar.CType.convert,zero,truth,intWord] using ran
   | set arg =>
     obtain ⟨n,phys,ref⟩ := current.word arg
     exact ⟨_,_,phys,by simp [runOp,bind,Except.bind,pure,Except.pure,ref],.word⟩

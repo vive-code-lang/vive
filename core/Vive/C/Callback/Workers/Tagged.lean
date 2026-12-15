@@ -5,15 +5,12 @@ import Vive.C.Callback.Workers.Parser
 namespace Vive.C.Callback.Workers.Tagged
 
 open Scalar (Tokens Place)
-open Scalar.Header (consume)
 
 private def declaration (text : String) : Option (String × String) := do
   let (pre,last::_) := (text.splitOn "\n").span (!·.startsWith "}") | none
   let tokens ← Scalar.Lexer.tokenize (String.intercalate "\n" (pre ++ [last]))
-  let .name item :: rest ← consume "typedef struct { uint8_t tag; union { struct {" tokens | none
-  guard (item == "uint64_t" || Scalar.Lexer.identifier item)
-  let [.name name,.symbol ";"] ← consume ("f0; }; struct { " ++ item ++ " f1; }; }; }") rest | none
-  guard (Scalar.Lexer.identifier name)
+  let (name,.tagged "uint8_t" [[item],[other]]) ← Resources.typedef tokens | none
+  guard (item == other && (item == "uint64_t" || Scalar.Lexer.identifier item))
   return (name,item)
 
 def layout (ds : List String) : Layout :=

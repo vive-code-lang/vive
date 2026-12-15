@@ -31,6 +31,7 @@ def Expr.compatible (vs : Vars) (ty : CType) : Expr → Bool
   | .different x y => ty == .flag && vs.type? x == some .flag && vs.type? y == some .flag
   | .truncate _ => ty == .lowWord
   | .mask32 i _ => ty == .word && vs.type? i == some .lowWord
+  | .predicate _ => ty == .flag
   | .numeric _ => ty == .word
   | .field src p => vs.object src && p.matchesType ty
   | .item src e i => vs.type? src == some .sequence && vs.word i && ty == e.resultType
@@ -64,6 +65,8 @@ def ownerTypes (vs : Vars) : Owners.Operation → Bool
 def Block.compatible (vs : Vars) : Block → Bool
   | .owner op => ownerTypes vs op
   | .ordered r _ => r.compatible vs
+  | .inject dst tag _ ids _ =>
+    (vs.type? dst matches some (.product _ (.arms _))) && tag < 256 && ids.all (fun i => vs.type? i == some .word)
   | .product op _ => op.typed vs
   | .ret _ | .jump _ | .fragment _ => true
   | .assign d e _ => (vs.type? d).any (e.compatible vs)

@@ -84,7 +84,14 @@ theorem Space.compared {m : Space} (left : m.read x = some xs) (right : m.read y
   · have ne : xs ≠ ys := fun same => eq (UInt64.toNat_inj.mp (by rw [← a,← b,same]))
     simp [equal,eq,ne]
 
+/-- Payload widths in declaration order. Empty alternatives have no C members. -/
+inductive WordShape where
+  | fields (width : Nat)
+  | arms (widths : List Nat)
+  deriving Repr, DecidableEq
+
 inductive Datum where
+  | tagged (tag first : Nat) (payload : List UInt64)
   | product (values : List UInt64)
   | word (n : UInt64)
   | flag (value : Bool)

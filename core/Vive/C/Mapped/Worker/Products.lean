@@ -30,9 +30,19 @@ def transfer (vs : Vars) (f : Scalar.Fragment) : Option ProductMove := do
   guard ((more.zipIdx (first+1)).all (fun (p,i) => p.pack == op.pack && p.object == op.object && p.label == memberName i))
   return ⟨op.pack,op.object,ops.map Member.variable_,first⟩
 
+/-- The tag write precedes all payload writes to the same struct. -/
+def injection (vs : Vars) (f : Scalar.Fragment) : Option Block := do
+  guard f.declarations.isEmpty
+  let .assign (.outer (.field p "tag")) (.literal _ (.ofNat tag)) :: writes := f.body | none
+  let dst ← vs.id? p
+  if writes.isEmpty then return .inject dst tag 0 [] f.next
+  let op ← transfer vs {f with body := writes}
+  guard (op.pack && dst == op.object)
+  return .inject dst tag op.first op.fields f.next
+
 def ProductMove.typed (op : ProductMove) (vs : Vars) :=
   match vs.type? op.object with
-  | some (.product _ k) =>
+  | some (.product _ (.fields k)) =>
     let fits := if op.pack then op.first == 0 && op.fields.length == k else decide (op.first + op.fields.length ≤ k)
     fits && op.fields.all (fun i => vs.type? i == some CType.word)
   | _ => false

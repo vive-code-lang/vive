@@ -12,11 +12,15 @@ namespace Vive.C.Mapped.Body
 
 open Vive.Core.IR (Arg Cmp)
 
+structure Products where
+  declarations : List String := []
+  entries : List (String × WordShape) := []
+
 inductive CType where
   | lowWord
   | owner | vector
   | word | flag | text | sequence | object (name : String)
-  | product (alias : String) (width : Nat)
+  | product (alias : String) (shape : WordShape)
   deriving DecidableEq, Repr
 
 structure Variable where
@@ -41,6 +45,7 @@ inductive Expr where
   | fromFlag (src : Nat)
   | literal (value : Bool)
   | different (x y : Nat)
+  | predicate (term : Scalar.Expr)
   | numeric (term : Scalar.Expr)
   | field (src : Nat) (p : Projection)
   | item (src : Nat) (elem : Element) (at_ : Arg)
@@ -105,6 +110,7 @@ structure Region where
 inductive Block where
   | owner (op : Owners.Operation)
   | ordered (region : Region) (entry : Bool)
+  | inject (dst tag first : Nat) (fields : List Nat) (next : String)
   | product (op : ProductMove) (next : String)
   | ret (ok : Bool)
   | jump (target : String)

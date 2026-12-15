@@ -63,6 +63,25 @@ private theorem filled (h : Holds schema space mem r c s) (ids : List Nat) (ws :
       exact ih (h.overwrite hi (.word (n := n))) ns
         (by intro j mem_; simpa using inside j (.tail _ mem_)) (Nat.succ.inj fit) at_
 
+private theorem exclusive (index : schema.arm? ty tag = some range) : schema.arity ty = none := by
+  obtain ⟨shape,eq,arm⟩ := Option.bind_eq_some.mp index
+  cases shape with
+  | fields _ => contradiction
+  | arms _ => simp [Schema.arity,eq]
+
+theorem inject_step (h : Holds schema space mem r c s) (room : dst < s.size)
+    (arm : schema.arm? ty tag = some (first,ids.length)) (live : ∀ i ∈ ids, (i,.word) ∈ r) :
+    ∃ logical physical, runOp policy s mem (.inject dst tag ids) = .ok ⟨true,logical,mem⟩ ∧
+      (Body.Block.inject dst tag first ids next).execute space c vs = some ⟨next,physical⟩ ∧
+      logical.size = s.size ∧ Holds schema space mem (emit (Products.retire r ids) dst (.product ty)) physical logical := by
+  obtain ⟨ws,physical,read,fit⟩ := gather h ids live
+  let s' := (consumed s ids).set! dst (some (.record (.word tag.toUInt64 :: ws.map Value.word)))
+  let c' := Body.put c dst (.tagged tag first ws)
+  refine ⟨s',c',?_,?_,by simp [s'],?_⟩
+  · simp [runOp,read,s',consumed,bind,Except.bind,pure,Except.pure]
+  · simp [Body.Block.execute,physical,c']
+  · exact Holds.overwrite (retired ids h) (by simpa using room) (.tagged (fit.symm ▸ arm))
+
 theorem product_step {w : Context} (size : s.size = w.proc.decl.slots.length) (h : Holds schema space mem r c s)
     (rule : Products.Ready schema w r name op) :
     ∃ logical physical, runOp policy s mem (Products.source op) = .ok ⟨true,logical,mem⟩ ∧
@@ -84,6 +103,7 @@ theorem product_step {w : Context} (size : s.size = w.proc.decl.slots.length) (h
   | false =>
     obtain ⟨_,_,physical,read,rep⟩ := h.get parts.1
     cases rep with
+    | tagged arm => simp [exclusive arm] at width
     | @product _ ws known =>
       have fit : ws.length = ids.length := Option.some.inj (known.symm.trans width)
       let s' := s.set! root none
@@ -104,6 +124,7 @@ theorem project_step (h : Holds schema space mem r c s) (live : (src,.product na
       (ProductMove.mk false src [dst] j).run c = some (Body.put c dst (.word value)) := by
   obtain ⟨_,_,phys,read,paired⟩ := h.get live
   cases paired with
+  | tagged arm => simp [exclusive arm] at inside
   | @product _ ws size =>
     have used : j < ws.length := by simpa [size] using inside
     refine ⟨ws[j],?_,?_⟩

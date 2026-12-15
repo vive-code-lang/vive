@@ -14,6 +14,13 @@ theorem recover_at (vs : Vars) (s : Cells) (i : Nat) : recover s (physical vs s)
     | none => rfl
     | some d => cases d <;> simp [payload,ViveProofs.Renderer.intWord_nat]
 
+theorem recover_write (c : Cells) (s : Scalar.Store) (i : Nat) (ty : Scalar.CType) (n : Int) :
+    recover c (Scalar.put s i ⟨ty,some n,true⟩) = put (recover c s) i (.word (Core.intWord n)) := by
+  funext j
+  by_cases eq : i = j
+  · subst j; simp [recover,Scalar.put,put]
+  · simp [recover,Scalar.put,put,eq,Ne.symm eq]
+
 theorem recovered (vs : Vars) (s : Cells) : recover s (physical vs s) = s := funext (recover_at vs s)
 
 variable {label : String}
@@ -112,7 +119,7 @@ theorem unchanged {w : Function} {s : Cells} {b : Block} (hit : w.fetch label = 
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp move_
     cases done
     rfl
-  | assign d e l =>
+  | inject _ _ _ _ _ | assign _ _ _ =>
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp move_
     cases done
     exact write (bne_iff_ne.mp h)
