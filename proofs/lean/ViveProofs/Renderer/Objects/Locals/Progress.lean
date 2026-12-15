@@ -11,7 +11,7 @@ variable {p : Checked} {u : C.TranslationUnit} {im : Image p root sym u}
 variable {pc : Nat} {f : Member p u}
 
 structure Ordinary (op : Core.Op) : Prop where
-  enabled : direct op
+  enabled : Typed.direct op
   text : ∀ slots m, TextRegions slots m op
   backing : ∀ g slots m, Typed.Backing g slots m op
 
