@@ -48,13 +48,6 @@ private theorem encoding_iff : Column.parseEncoding site ty = .ok value ↔ ty =
     cases h : WordWidth.ofName? ty <;> simp_all [invalidCodeRow,Vive.Surface.failAt]
     exact eq_comm
 
-theorem split_role (ty : String) :
-    (if ty.contains '<' then ty.splitOn "<" else [ty]) = ty.splitOn "<" := by
-  split
-  · rfl
-  · rename_i plain
-    exact ((Text.splitOn_one _ '<').mpr ⟨rfl,mt (Text.contains_iff ..).mpr plain⟩).symm
-
 def Field (family raw : String) (col : Column)
     (stored : String → String := fun ty => (storage ty).1) : Prop :=
   ∃ k spelling, raw.splitOn ":" = [k,spelling] ∧ stored spelling = typeName col.encoding ∧
@@ -98,7 +91,9 @@ private theorem read_iff (family : String) (site : Line) (raw : String) (emptyTy
 
 theorem field_iff (family : String) (site : Line) (raw : String) :
     Column.read family site raw = .ok col ↔ Field family raw col :=
-  read_iff family site raw (by simp [storage,Text.contains_iff,WordWidth.storageName])
+  read_iff family site raw (by
+    have one : Vive.Source.splitFields "" '<' = [""] := (Text.splitOn_one _ '<').mpr ⟨rfl,by simp⟩
+    simp [storage,one,WordWidth.storageName])
 
 theorem numeric_field_iff (family : String) (site : Line) (raw : String) :
     Column.read family site raw WordWidth.storageName = .ok col ↔ Field family raw col WordWidth.storageName :=
@@ -107,7 +102,7 @@ theorem numeric_field_iff (family : String) (site : Line) (raw : String) :
 theorem bytes_storage : (storage ty).1 = "bytes" ↔ ty = "bytes" := by
   constructor
   · intro h
-    simp only [storage,split_role] at h
+    unfold storage at h
     split at h
     · dsimp only at h
       split at h
@@ -120,7 +115,7 @@ theorem bytes_storage : (storage ty).1 = "bytes" ↔ ty = "bytes" := by
       · exact h
     · by_cases full : ty = "word" <;> simp_all [WordWidth.storageName]
   · rintro rfl
-    simp only [storage,split_role]
+    unfold storage
     split
     · rename_i w tail parts
       obtain ⟨eq,_,_⟩ := (Text.splitOn_two "bytes" '<').mp parts

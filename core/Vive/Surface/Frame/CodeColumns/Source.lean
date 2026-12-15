@@ -165,7 +165,7 @@ def qualify (d : Declaration) (locate : Line → Line) : Except String Declarati
   unless named || fields.any (·.endsWith ":word") do return d
   let site := locate d.body[0]!
   let pairs ← fields.mapM fun field => do
-    let [name,ty] := field.splitOn ":" | invalidCodeRow site "expected a named code column"
+    let [name,ty] := Source.splitFields field ':' | invalidCodeRow site "expected a named code column"
     let (width,family) := storage ty
     return (name ++ ":" ++ width, family)
   let (names, scopes) := pairs.unzip

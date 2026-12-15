@@ -58,8 +58,7 @@ theorem path (w : WordWidth) (family : Codes.FamilyName (Vive.Source.labelPath f
     (Text.splitOn_two _ '<').mpr ⟨by simp [spec],noOpen w,by simp; exact less⟩
   have end_ : (familyName f mask ++ ">").endsWith ">" :=
     (Text.endsWith_iff ..).mpr ⟨(familyName f mask).toList,by simp⟩
-  simp only [storage,split_role]
-  simp [split_,storageName,end_,unsigned,cut,familyRole_name plain mask,
+  simp [storage,Vive.Source.splitFields,split_,storageName,end_,unsigned,cut,familyRole_name plain mask,
     (Codes.familyName_iff _ true).mpr family]
 
 theorem annotated (w : WordWidth) (family : Name f) (mask := false) :
@@ -74,8 +73,7 @@ theorem annotated (w : WordWidth) (family : Name f) (mask := false) :
 
 theorem basic (w : WordWidth) : storage (type_ w) = (type_ w,none) := by
   have split_ : (type_ w).splitOn "<" = [type_ w] := (Text.splitOn_one _ '<').mpr ⟨rfl,noOpen w⟩
-  simp only [storage,split_role]
-  simp [split_,storageName]
+  simp [storage,Vive.Source.splitFields,split_,storageName]
 
 theorem normalized (col : Name k) (family : Name f) (mask := false) :
     Assign (named k w f mask) (ordinary k w,some (f,mask)) := by

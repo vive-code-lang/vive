@@ -71,7 +71,7 @@ private theorem assigned (h : Assign raw col) (s : Single raw) : Single col.1 :=
   obtain ⟨n,ty,split_,rfl⟩ := h
   obtain ⟨label,kind⟩ := pieces s split_
   apply (label.append (by decide : Single ":")).append
-  simp only [Vive.Surface.Frame.CodeColumns.storage,ViveProofs.CodeColumns.split_role]
+  simp only [Vive.Surface.Frame.CodeColumns.storage]
   split
   · rename_i eq
     dsimp only

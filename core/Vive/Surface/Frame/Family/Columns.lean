@@ -97,7 +97,7 @@ def bind (s : Codes) (d : Source.Declaration) (rows : Array ExpandedRow) (offset
   let d ← CodeColumns.qualify d id
   let fields ← CodeColumns.columns d id
   let columns := ((cells[0]?.map Source.Line.words).getD []).tail.toArray.map fun field => do
-    let [_,role] := field.splitOn "<" | none
+    let [_,role] := Source.splitFields field '<' | none
     (role.dropRight 1).toNat?
   let before := some (offset + d.header.number)
   let home := s.labelReader root before

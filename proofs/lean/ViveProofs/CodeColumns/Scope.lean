@@ -36,7 +36,7 @@ def MemberValue (codes : Codes) (f : String) (mask : Bool) (raw : String) (n : N
   else Codes.lookup codes f raw = some n
 
 theorem storage_name (present : (storage ty).2 = some role) : Codes.FamilyName role.1 true := by
-  simp only [storage,split_role] at present
+  simp only [storage] at present
   split at present
   · rename_i width tail parts
     split at present
