@@ -1569,6 +1569,9 @@ when adapting a call by hand or replacing a local wrapper.
   If [your procedure](../tests/migration/byte_group.vive491) uses the
   `ByteSearch` group from `HashBuckets`, migration writes
   `edit policy:&P edit query:bytes` explicitly to preserve its draft roles.
+  The family's default type for `cells` stays inside the family in 1.0.
+  The patch gives the caller's `Storage<K,V>` group an explicit
+  `cells:slots<ByteSlot<K,V>>` input.
 - [Bit writers](../tests/migration/bit_writes.vive491) retain the output
   descriptor. Migration turns `bits_write(edit dst pos, width value)?`
   into `bits_write(dst, edit pos, width value)?`.

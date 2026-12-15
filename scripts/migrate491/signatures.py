@@ -512,7 +512,8 @@ class _Published:
         return group(self.name, self.fields)
 
 
-def _editable_search(src):
+def _bucket_inputs(src, observed):
+    inherited, explicit = defaultdict(set), set()
     # HashBuckets now borrows both ByteSearch inputs. A user procedure
     # sharing the draft group still promises to return the edited places.
     for pos, (_, (file, name, site, _)) in src.trace("signature_read"):
@@ -521,10 +522,24 @@ def _editable_search(src):
         i = src.token_index.get(pos)
         if i and src.tokens[i - 1].text == ".." and src.tokens[i].text == name:
             src.replace(src.tokens[i - 1].start, src.tokens[i].end, "edit policy:&P edit query:bytes")
-            yield src.tokens[i].line
+            inherited[src.tokens[i].line].add("P")
+
+    # The family's default for cells is now private. Use the selected
+    # types on roles that previously inherited it, including named groups.
+    cells = {f"slots<{dict(inputs)['Cell']}<K,V>>"
+             for _, (file, (_, inputs)) in src.trace("family_use")
+             if src.bundled(src.path_for(file)) == "hash_buckets.vive"}
+    if cells:
+        for pos, (declared, used) in observed.items():
+            selected = used or declared
+            if any(name == "cells" and ty in cells for _, _, roles in selected for name, ty, _, _ in roles):
+                observed[pos] = (), selected
+                inherited[src.position(pos)[0]].update(("K", "V"))
+                explicit.add(pos)
+    return inherited, explicit
 
 
-def _bind_parameters(src, reads, bodies):
+def _bind_parameters(src, reads, bodies, inherited):
     """Bind variables on the declaration where the draft read each type."""
     from .builtins import type_args
 
@@ -532,9 +547,8 @@ def _bind_parameters(src, reads, bodies):
     # A file with only place defaults may have no checked entry.
     known.update(row[k+1].text.strip("`") for row, k, _ in src.declarations()
                  if row[0].column == 1 and row[k].text not in ("codes", "table", "frame", "layouts"))
-    searches = set(_editable_search(src))
     for line, row in src.rows.items():
-        if (line not in reads and line not in searches) or line in src.data_lines:
+        if (line not in reads and line not in inherited) or line in src.data_lines:
             continue
         if line not in bodies and row[0].text not in ("places", "signature"):
             continue
@@ -544,8 +558,7 @@ def _bind_parameters(src, reads, bodies):
                   and (span := type_args(rest, j+1)) and span[0] is not None]
         names = (reads[line] - known) & {t.text.strip("`") for t in rest
                                          if not any(start < t.start < stop for start, stop in counts)}
-        if line in searches:
-            names.add("P")
+        names.update(inherited.get(line, ()))
         if rest and rest[0].text == "<":
             stop = next(t.start for t in rest if t.text == ">")
             names.difference_update(t.text.strip("`") for t in rest if t.end <= stop)
@@ -580,10 +593,11 @@ def _layouts(src, declarations, inferred, shared, callers):
         lexical[src.position(pos)[0]].update(re.findall(r"[A-Za-z_][\w.:-]*", term))
     bodies = {line: h.tokens[1 if h.tokens[0].text == "signature" else 2].start + len(h.name)
               for line, h in contracts.items()}
-    _bind_parameters(src, lexical, bodies)
+    variables, forced = _bucket_inputs(src, shared)
+    _bind_parameters(src, lexical, bodies, variables)
     published = src.bindings["publishedInputs"]
     if not conflicts and not binders and not published:
-        return set()
+        return forced
 
     reads, targets, original = defaultdict(set), {}, {}
     for pos, (caller, (file, name, site, _)) in src.trace("signature_read"):
@@ -722,7 +736,6 @@ def _layouts(src, declarations, inferred, shared, callers):
         shared[pos] = baseline[pos], baseline[pos]
 
     # An earlier place default could supply the same free parameter.
-    forced = set()
     for pos, (declared, used) in shared.items():
         names = binders.get(src.position(pos)[0])
         if names and parameter(used or declared, names):
