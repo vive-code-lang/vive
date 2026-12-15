@@ -1,0 +1,139 @@
+name: Compare Vive
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Successful Vive wheels run ID on main for the baseline
+        required: true
+        type: string
+      candidate_run:
+        description: Successful Vive wheels run ID on main for the candidate
+        required: true
+        type: string
+      candidate_revision:
+        description: Full expected commit of the candidate wheel
+        required: true
+        type: string
+      draft_sources:
+        description: Use draft 491 sources with the baseline wheel
+        type: boolean
+        default: false
+      study:
+        description: Measurements to run
+        type: choice
+        options: [both, builds, native]
+        default: both
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, platform: linux_x86_64, lean: linux}
+          - {runner: macos-15, platform: macosx_15_0_arm64, lean: darwin_aarch64}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Locate both wheel runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE_RUN: ${{ inputs.baseline_run }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          EXPECTED: ${{ inputs.candidate_revision }}
+          DRAFT_SOURCES: ${{ inputs.draft_sources }}
+        run: |
+          results="$RUNNER_TEMP/results"
+          mkdir "$results"
+          echo "RESULTS=$results" >> "$GITHUB_ENV"
+          draft=$(python -c "from scripts.migrate491.build import REVISION; print(REVISION)")
+          echo "DRAFT=$draft" >> "$GITHUB_ENV"
+          for arm in BASELINE CANDIDATE; do
+            var="${arm}_RUN"
+            run=${!var}
+            metadata=$(gh run view "$run" -R "$GITHUB_REPOSITORY" --json databaseId,attempt,url,event,headBranch,headSha,workflowName,conclusion)
+            if ! sha=$(jq -er 'select(.workflowName == "Vive wheels" and .headBranch == "main" and
+                (.event == "push" or .event == "workflow_dispatch") and .conclusion == "success") | .headSha' <<< "$metadata"); then
+              echo "::error::Expected a successful Vive wheels run on main for $arm"
+              exit 1
+            fi
+            if [[ "$arm" == CANDIDATE && "$sha" != "$EXPECTED" ]]; then
+              echo "::error::Candidate run has commit $sha"
+              exit 1
+            fi
+            source="$sha"
+            if [[ "$arm" == BASELINE && "$DRAFT_SOURCES" == true ]]; then source="$draft"; fi
+            jq --arg source "$source" '. + {source: $source}' <<< "$metadata" > "$results/$arm.json"
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$PLATFORM" -D "$RUNNER_TEMP/$arm/wheels"
+          done
+      - name: Install each compiler and check out its sources
+        run: |
+          {
+            echo "Study revision $GITHUB_SHA"
+            uname -sm
+            python --version
+            clang --version
+            for arm in BASELINE CANDIDATE; do
+              root="$RUNNER_TEMP/$arm"
+              source=$(jq -r .source "$RESULTS/$arm.json")
+              git worktree add --detach "$root/tree" "$source"
+              python -m venv "$root/venv"
+              "$root/venv/bin/pip" install --no-index "$root"/wheels/*.whl
+              "$root/venv/bin/vive" --version
+              echo "${arm}_TREE=$root/tree" >> "$GITHUB_ENV"
+              echo "${arm}_VIVE=$root/venv/bin/vive" >> "$GITHUB_ENV"
+            done
+          } | tee "$RESULTS/tools.txt"
+      - name: Compare native library builds
+        if: inputs.study != 'native'
+        run: |
+          ./benchmarks/bench study core-paired-builds -- \
+            --before "$BASELINE_TREE" "$BASELINE_VIVE" \
+            --after "$CANDIDATE_TREE" "$CANDIDATE_VIVE" \
+            --out "$RESULTS/builds" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Prepare native runtime studies
+        if: inputs.study != 'builds'
+        run: |
+          rustc --version | tee -a "$RESULTS/tools.txt"
+          version=$(git show "$DRAFT:core/lean-toolchain" | cut -d: -f2)
+          name="lean-${version#v}-${{ matrix.lean }}"
+          curl -fsSL --retry 3 "https://github.com/leanprover/lean4/releases/download/$version/$name.tar.zst" | zstd -dc | tar xf - -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name/bin" >> "$GITHUB_PATH"
+          echo "VIVE_BENCH_LAKE=$RUNNER_TEMP/$name/bin/lake" >> "$GITHUB_ENV"
+          for tree in "$BASELINE_TREE" "$CANDIDATE_TREE"; do
+            (cd "$tree" && ./benchmarks/bench inputs ffmpeg defradb)
+          done
+          # The historical AV1 generator invokes the in-tree compiler launcher.
+          bin="$BASELINE_TREE/core/.lake/build/bin"
+          mkdir -p "$bin"
+          printf '#!/bin/sh\nexec "$BASELINE_VIVE" "$@"\n' > "$bin/surfaceCompiler"
+          chmod +x "$bin/surfaceCompiler"
+      - name: Compare native program runtime
+        if: inputs.study != 'builds'
+        run: |
+          python -m benchmarks.paired \
+            --before "$BASELINE_TREE" "${BASELINE_VIVE%/*}/python" \
+            --after "$CANDIDATE_TREE" "${CANDIDATE_VIVE%/*}/python" \
+            --out "$RESULTS/native" '*'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: comparison-${{ matrix.platform }}
+          path: ${{ runner.temp }}/results/
+          if-no-files-found: error
