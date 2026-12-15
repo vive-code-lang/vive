@@ -88,6 +88,7 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
       let (g,rest) ← Views.Public.Parser.grouped slot edit (outputs.map Scalar.Variable.name) guards ts
       pure (some g,rest)
     else pure (none,guards.parse ts)
+  let (after,tail) := Scalar.Parser.refusals (bound args) tail
   let (operands,defs,slices,ts) ← locals 0 args tail
   let (call,end_) ← Scalar.Parser.Tuple.caller ts
   let temps := call.staged
@@ -96,7 +97,7 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
   guard (call.supplied operands)
   let flags ← stagedFlags args.length temps outputs
   guard (Scalar.Parser.Tuple.publication none outputs temps (← Scalar.Parser.Tuple.decline none end_))
-  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status,flags,grouped,bounds⟩
+  return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status,flags,grouped,bounds ++ after⟩
 
 end Parser
 

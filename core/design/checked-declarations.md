@@ -2278,6 +2278,11 @@ same rule at each Boolean position. The [mixed tuple](../../proofs/lean/checks/V
 returns a `word`, a `bool` and an `i16` from a function on `view<bool>`.
 The three destinations have types `uint64_t *`, `uint64_t *` and `int16_t *`.
 
+A byte wrapper can test a bounded scalar before or after the address
+checks. Both tests use only argument values and refuse without writing.
+The reader preserves scalar test order and [checks](../Vive/C/Objects/Public/Admission.lean)
+the complete list against the declared bounds.
+
 When a wrapper takes one view and returns at least three unsigned
 words, it can test consecutive destinations in ascending or descending
 address order as one range. Otherwise it tests the ranges individually.

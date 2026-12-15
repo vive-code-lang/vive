@@ -594,6 +594,8 @@ run_cmd
   checkObject "add" "domain Small = -32..=31\narithmetic trap\npub fn add(a b:Small):Small => a + b"
     [("(x1) <", "(x0) <"), ("(x1) > ((int64_t)(UINT64_C(31)))", "(x1) > ((int64_t)(UINT64_C(32)))"),
      ("vv_rt_p_0(&x0, &x1, &x2) != 1", "!vv_rt_p_0(&x0, &x1, &x2)")]
+  checkObject "pick" "domain Small = 0..=3\npub fn pick(src:bytes, i:Small):bool => src[i] == 0"
+    [("(x1) > ((uint64_t)(UINT64_C(3)))", "(x1) > ((uint64_t)(UINT64_C(4)))")]
   checkObject "eager" "domain Word = word\narithmetic trap\npub fn eager(n:Word):Word => 0 & (n / 0)"
     [("L0: goto L3;", "L0: goto L2;"), ("goto F0;", "return false;")]
   checkObject "flag"
