@@ -12,7 +12,7 @@ theorem pack (a : End) :
     goal p x 2 ⟨q,49,lastRow x k x.part.width a⟩ := by
   let v := some (ContentKey.stored (x.val.result x.property))
   let z := row x x.part.group none k a v
-  have finish : runOp x.part.policy (lastRow x k x.part.width a) x.part.mem (.pack 3 [35,36])=
+  have finish : runOp x.part.policy (lastRow x k x.part.width a) x.part.mem (.pack 3 [5,7])=
       .ok ⟨true,z,x.part.mem⟩ := by
     have data : x.carry x.part.width=some (.owner x.owner x.part.words.toArray) := by
       unfold Live.carry Query.carry Query.width;rw [x.part.done]
@@ -37,15 +37,15 @@ theorem store (z : Suffix.State) (e : x.part.width=x.part.group+1) :
   let d := {b with closed:=true}
   let f := {d with slot:=word r.group.toUInt64}
   let src (t : End) := lastRow x k r.group t
-  have len : runOp r.policy (src a) r.mem (.len 34 4)=.ok ⟨true,src b,r.mem⟩ := rfl
+  have len : runOp r.policy (src a) r.mem (.len 36 4)=.ok ⟨true,src b,r.mem⟩ := rfl
   have end_ : runOp r.policy (src b) r.mem (.endLoans [4])=.ok ⟨true,src d,r.mem⟩ := rfl
-  have count : runOp r.policy (src d) r.mem (.bin .shr 34 (.reg 34) (.lit 3))=.ok ⟨true,src f,r.mem⟩ := by
+  have count : runOp r.policy (src d) r.mem (.bin .shr 36 (.reg 36) (.lit 3))=.ok ⟨true,src f,r.mem⟩ := by
     unfold f;rw [←r.groups];rfl
-  have put : runOp r.policy (src f) r.mem (.store 35 (.reg 34) (.reg 13))=
+  have put : runOp r.policy (src f) r.mem (.store 5 (.reg 36) (.reg 15))=
       .ok ⟨true,lastRow x k x.part.width f,r.mem⟩ := by
     rw [e]
     exact r.store x.owner (i:=r.group) (show x.part.group<x.part.width by omega) (src f) rfl rfl rfl
   exact Returns.before (pack (p:=p) c x k f) ((step (c.site 46) len).trans
-    ((step (c.site 64) end_).trans ((step (c.site 47) count).trans (step (c.site 48) put))))
+    ((step (c.site 63) end_).trans ((step (c.site 47) count).trans (step (c.site 48) put))))
 
 end Vive.Core.Reference.Library.PackedKey.From

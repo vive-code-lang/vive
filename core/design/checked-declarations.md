@@ -2244,7 +2244,11 @@ remainder. The [24-bit example](../tests/integration/object_views/proofs.py)
 counts two complete values in an eight-byte row. It has `sourceFramed`,
 `renderedWorker` and `renderedExport`. The [packed key proofs](../Vive/Core/Reference/Library/PackedKey/Packet.lean)
 use the same count of full eight-byte words for construction, hashing
-and comparison.
+and comparison. [Construction](../Vive/Core/Reference/Library/PackedKey/From/Read.lean)
+fills a fresh owner, then packs it with the length. The Reference bound for `packed_from` is
+`47 + 7 * (count / 8)` steps, with integer division. The
+[shared store](../std/tests/sync/store.vive) keeps its `retainedLocators`
+claim under the provider assumptions listed in its report.
 
 For [division of an indexed word](../tests/integration/object_views/proofs.py),
 Core produces both a quotient and a remainder. Surface reuses one

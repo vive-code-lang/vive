@@ -13,11 +13,11 @@ def Layout.src : Layout → Nat
   | .compare => 1
   | .store => 4
 def Layout.pc (l : Layout) (i : Nat) := (match l with | .digest => 19 | .compare => 23 | .store => 17 | .ordinal => 5) + i
-def Layout.slot (l : Layout) (i : Nat) := (match l with | .ordinal => 2 | .compare => 12 | _ => 11) + i
+def Layout.slot (l : Layout) (i : Nat) := (match l with | .ordinal => 2 | .compare => 12 | .store => 13 | .digest => 11) + i
 def Layout.fail (l : Layout) (i : Nat) := match l with
   | .digest => 61
   | .compare => 62
-  | .store => 58+i
+  | .store => 57+i
   | .ordinal => 56
 
 def Layout.put (l : Layout) (op : Op) (i : Nat) := IR.Instruction.step op (l.pc i) (l.pc i)
@@ -120,7 +120,7 @@ def Area.fill (a : Area r) (out : Option Value) (s : State := {}) : Slots :=
   | .digest => (v :: front ++ tail_).toArray
   | .compare => (k[10]! :: v :: front ++ tail_ ++ [none,none,none]).toArray
   | .ordinal => ([v,none,word (r.len%8).toUInt64,none,out] ++ s.slots ++ List.replicate 11 none).toArray
-  | .store => (front ++ v :: tail_ ++ [none,k[10]!,k[11]!]).toArray
+  | .store => (front ++ [v,k[10]!,k[11]!] ++ tail_ ++ [none]).toArray
 
 def Runs (p : Checked) (r : Query) (q : CheckedProc) (x : Area r) (n i : Nat) (v : Option Value)
     (s : State) (dst : Slots) :=

@@ -50,8 +50,10 @@ fn load_word(store:&owner, index count) -> value
 namespace packed
   pub fn from src offset count -> out:PackedBytes
     part := src[offset,count]
-    using on fail out = zeroed(count)?
-    expand PackedWords part StoreWord out.data
+    using on fail data := owner.new(extent(count)?)?
+    size := count
+    expand PackedWords part StoreWord data
+    pack out data size
 
   pub fn len key -> size => key.size
 

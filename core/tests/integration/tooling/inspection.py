@@ -840,6 +840,8 @@ def byte_ordinals():
 
 
 def owned_collections():
+    store = query("coverage", "std/tests/sync/store.vive", "run")["exports"][0]
+    assert store["proofs"]["retainedLocators"]["status"] in ("conditional", "proved")
     rows = query("coverage", "tests/integration/tooling/hash.vive")["exports"]
     proofs = {row["sourceName"]: row["proofs"].get("librarySemantics") for row in rows}
     for caller, worker in (("new_map", "map_init"), ("new_set", "set_init"),
