@@ -33,6 +33,45 @@ stops before C generation, native compilation or execution.
 python3 benchmarks/studies/core/compiler_exports/package_graphs.py native fanout 256 --admit-only --edits 2
 ```
 
+## Compare package builds
+
+Use [paired builds](paired_builds.py) when the compilers need different
+source syntax. Each checkout supplies its own package generator. The
+running study checks both libraries with one set of [export probes](package_graphs.py),
+including overflow and the output slot on refusal. From the repository
+root, set the four paths to the two source checkouts and their installed
+`vive` commands. This short run exercises both edits and an unchanged build.
+
+```sh
+CC=clang ./benchmarks/bench study core-paired-builds -- \
+  --before "$BASELINE_TREE" "$BASELINE_VIVE" \
+  --after "$CANDIDATE_TREE" "$CANDIDATE_VIVE" \
+  --shapes checked --blocks 1 --out /tmp/vive-builds
+```
+
+Omit `--shapes checked --blocks 1` to sample all seven shapes in ten
+blocks. Each block starts with a separate empty package cache per compiler.
+It builds the library, changes the body constant from 7 to 8, changes it
+to 9, builds again without touching the source, then restores 7. The
+library path stays fixed. The first compiler alternates across steps and
+each pair of blocks starts in a randomly chosen order and its reverse.
+The default seed is 17.
+
+`clients/` retains the two generated packages for each shape.
+`samples.jsonl` records the body constant and times of every pair. Wall time runs from driver launch
+through process exit with the linked library on disk. CPU time sums
+user and system time from `wait4`. On Linux this includes waited-for
+children. Source generation, edits and calls into each library are outside
+both clocks. The cold step starts with an empty package cache. The
+study does not flush the operating system’s file cache.
+
+`results.json` records the host and medians for each step and shape.
+For each clock the report ranks changes by the median ratio of paired
+times, largest first. A ratio above 1 means the candidate took longer. With at least six
+blocks you get a conservative 95% sign-test interval. Inspect wall and
+CPU time separately, then use the per-build counts of checked procedures,
+planned exports and compiled objects to locate repeated work.
+
 ## Wide calls
 
 These shapes keep the public entry small and forward `size` values
