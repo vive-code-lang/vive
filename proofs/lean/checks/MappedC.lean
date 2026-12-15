@@ -343,6 +343,48 @@ run_cmd
 
 open Vive.C.Mapped.Body (Datum Space) in
 run_cmd
+  let file := "../../surface/tests/modules/composition/provider.vive"
+  let (graph,_) ← IO.ofExcept ((← Vive.Compiler.load file).prepareRoots "create_box")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "create_box" "" false)
+  let _ ← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l "create_box")
+  let file := "../../surface/tests/pattern-in-scope/provider.vive"
+  let (graph,_) ← IO.ofExcept ((← Vive.Compiler.load file).prepareRoots "open_reader")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "open_reader" "" false)
+  let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l "open_reader")).1.unit
+  let space : Space := ⟨fun _ => 0,fun _ _ => none,fun _ => none⟩
+  let symbol := l.toModule.symbol "open_reader"
+  for flag in [true,false] do
+    let service : Vive.C.Scalar.Foreign.Service Nat := fun _ _ n =>
+      (⟨flag,#[if flag then some 67 else none,some 23]⟩,n+1)
+    let (.returned ok dst,1) := Vive.C.Mapped.Body.Providers.invoke unit_ space service symbol
+      (fun _ => none) 0 20 | throwError "incomplete reader construction"
+    let valid := if ok then dst 0 == some (.product [.word 67]) else dst 1 == some (.word 23)
+    unless ok == flag && valid do throwError "lost the returned resource or error"
+  let bad := {unit_ with definitions := unit_.definitions.map (·.replace "L3:  goto L4;" "L3: goto L5;")}
+  if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "open_reader" symbol bad).isOk then
+    throwError "accepted a constructor with the wrong move successor"
+
+run_cmd
+  let source := "pub record Pair n:u64 chosen:bool derive copy forget
+fn make(n:u64):Pair => Pair(n,true)
+pub fn choice(n:u64 flag:bool):Pair
+  let picked:Pair
+  if flag
+    picked = make(n)
+  else
+    picked = Pair(0,false)
+  return picked
+"
+  let input ← IO.ofExcept (Vive.Compiler.Coverage.FileInput.admit {texts := [("choice.vive",source)]})
+  let (graph,_) ← IO.ofExcept (input.program.prepareRoots "choice")
+  let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "choice" "" false)
+  let unit_ := (← IO.ofExcept (Vive.Compiler.Rendered.Aggregates.verify graph l "choice")).1.unit
+  let bad := {unit_ with definitions := unit_.definitions.map (·.replace "&s3)" "&(*a2))")}
+  if (Vive.Compiler.Rendered.Aggregates.inspect graph l.graph "choice" (l.toModule.symbol "choice") bad).isOk then
+    throwError "accepted a returned record in the wrong destination"
+
+open Vive.C.Mapped.Body (Datum Space) in
+run_cmd
   let path := "../../core/design/protocol-obligations/commit-ticket/attempt.vive"
   let (graph,_) ← IO.ofExcept ((← Vive.Compiler.load path).prepareRoots "begin")
   let l ← IO.ofExcept (Vive.Core.Native.Lowering.prepare graph "begin" "" false)

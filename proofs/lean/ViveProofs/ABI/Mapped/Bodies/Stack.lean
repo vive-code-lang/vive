@@ -31,9 +31,9 @@ inductive Stack (g : Group u top extra) (space : Space) (mem : Memory) (policy :
       Stack g space mem policy callee active (continuation src pc s xs y n :: ks) (⟨src.worker,cells,call⟩ :: cs)
 
 inductive Related (g : Group u top extra) (space : Space) (mem : Memory) (policy : RunPolicy) : Next → Body.State → Prop where
-  | running (ok : Valid u g.keys src extra) (site : src.active pc)
+  | running (ok : Valid u g.keys src extra)
       (size : s.size = src.proc.decl.slots.length)
-      (path : Path src policy pc s) (paired : Holds u.schema space mem (src.row pc) cells s) (parents : Stack g space mem policy src cells ks cs) :
+      (path : Path src policy pc s) (point : Position u.schema space mem policy src pc cells s) (parents : Stack g space mem policy src cells ks cs) :
       Related g space mem policy (.next ⟨src.proc,pc,s⟩ ks mem) (.running src.worker ⟨Vive.C.label pc,cells⟩ cs)
   | returned (out : Holds u.schema space mem (results g.root.proc flag) cells s) :
       Related g space mem policy (.stop (.returned flag s) mem) (.returned flag cells)
@@ -52,7 +52,7 @@ theorem initial (g : Group u top extra) (size : args.size = g.root.proc.decl.arg
     Related g space mem policy (.next (frame g.root.proc args) [] mem) (Body.start u.unit top.2 cells) := by
   have start := g.verified top g.member _ g.selected
   simp only [Body.start,(Inventory.contains g.selected).2,start.start]
-  exact .running start start.accepts.1 (entrySlots_width size) (.enter (entrySlots_width size)) (entry.restrict start.accepts.2) .nil
+  exact .running start (entrySlots_width size) (.enter (entrySlots_width size)) (.atLabel start.accepts.1 (entry.restrict start.accepts.2)) .nil
 
 private theorem done (parents : Stack g space mem policy w cells ks cs) (out : Holds u.schema space mem (results w.proc flag) cells s)
     (site : w.proc.code[pc]? = some (.ret flag)) :
@@ -68,7 +68,7 @@ private theorem done (parents : Stack g space mem policy w cells ks cs) (out : H
     refine ⟨.next ⟨src.proc,if flag then y else n,after_⟩ rest mem,?_,?_⟩
     · simp [advance,site,continuation,restoreParents,after_,SlotTransfer.restored,pure,Except.pure]
     · simp only [Body.finish,route.1]
-      exact .running valid route.2.1 ((SlotTransfer.restored_size ..).trans size)
+      exact .running valid ((SlotTransfer.restored_size ..).trans size)
         (path.next (.call used flag s)) (restored size route held kept out)
         (parents.update (Body.untouched worker _ _))
 
@@ -76,6 +76,19 @@ private theorem jumped {body : Body.Function} {b : Body.Block}
     (read : body.fetch label = some b) (ok : b.execute space cells body.vars = some pt) :
     Body.step space defs body ⟨label,cells⟩ stack = .running body pt stack := by
   cases b <;> first | contradiction | simp [Body.step,read,ok]
+
+theorem positioned (valid : Valid u g.keys w extra)
+    (size : s.size = w.proc.decl.slots.length) (path : Path w policy pc s)
+    (point : Position u.schema space mem policy w pc cells s) (parents : Stack g space mem policy w cells ks cs) :
+    (w.active pc ∧ Holds u.schema space mem (w.row pc) cells s) ∨
+    ∃ next, advance u.graph policy ⟨w.proc,pc,s⟩ ks mem = .ok next ∧
+      Related g space mem policy next (Body.step space u.unit w.worker ⟨Vive.C.label pc,cells⟩ cs) := by
+  cases point with
+  | atLabel inside held => exact .inl ⟨inside,held⟩
+  | pending site read ran len point =>
+    obtain ⟨taken,edge⟩ := ordinary (p := u.graph) (stack := ks) site ran
+    rw [jumped read rfl]
+    exact .inr ⟨_,taken,.running valid (len.trans size) (path.next edge) point parents⟩
 
 theorem matched_internal (valid : Valid u g.keys w extra) (site : w.proc.code[pc]? = some i)
     (read : w.worker.fetch (Vive.C.label pc) = some b) (pair_ : Rule u g.keys w pc (w.row pc) i b)
@@ -90,7 +103,16 @@ theorem matched_internal (valid : Valid u g.keys w extra) (site : w.proc.code[pc
   | ordinary rule =>
     obtain ⟨k,ss,cc,⟨taken,edge⟩,next,inside,len,same⟩ := transition (stack := ks) size held site path rule
     rw [jumped read next]
-    exact ⟨_,taken,.running valid inside len (path.next edge) same (parents.update (Body.unchanged read next))⟩
+    exact ⟨_,taken,.running valid len (path.next edge) (.atLabel inside same) (parents.update (Body.unchanged read next))⟩
+  | @packed name dst ids src y k m n ready room move jump target =>
+    obtain ⟨mid,ss,cc,first,second,run_,len,sz,same⟩ := packed_move (policy := policy) size held room ready
+    obtain ⟨taken,edge⟩ := ordinary (p := u.graph) (stack := ks) site first
+    have next : (Body.Block.product ⟨true,dst,ids,0⟩ (Vive.C.label y)).execute space cells w.worker.vars =
+        some ⟨Vive.C.label y,cc⟩ := by simp [Body.Block.execute,run_]
+    rw [jumped read next]
+    exact ⟨_,taken,.running valid (len.trans size) (path.next edge)
+      (.pending move jump second (sz.trans len.symm) (.atLabel target.1 (same.restrict target.2)))
+      (parents.update (Body.unchanged read next))⟩
   | @invoke target child xs call y n key found link =>
     have dest := g.verified _ key child found
     obtain ⟨src,dst⟩ := Inventory.contains found
@@ -102,14 +124,16 @@ theorem matched_internal (valid : Valid u g.keys w extra) (site : w.proc.code[pc
     refine ⟨.next childFrame (continuation w pc s xs y n :: ks) mem,?_,?_⟩
     · exact advance_call site (prepare_empty ..) resolved (by simp [internal])
     · simp only [Body.step,read,Body.enter,dst,form,ready,true_and,↓reduceIte,dest.start]
-      exact .running dest dest.accepts.1 room (.enter room) (slots.restrict dest.accepts.2)
+      exact .running dest room (.enter room) (.atLabel dest.accepts.1 (slots.restrict dest.accepts.2))
         (.push valid size held link site ⟨key,found⟩ read path (.refl _ _) parents)
 
-theorem matched {g : Group u top} (valid : Valid u g.keys w) (pcOK : w.active pc)
-    (size : s.size = w.proc.decl.slots.length) (path : Path w policy pc s) (held : Holds u.schema space mem (w.row pc) cells s)
+theorem matched {g : Group u top} (valid : Valid u g.keys w)
+    (size : s.size = w.proc.decl.slots.length) (path : Path w policy pc s) (point : Position u.schema space mem policy w pc cells s)
     (parents : Stack g space mem policy w cells ks cs) :
     ∃ next, advance u.graph policy ⟨w.proc,pc,s⟩ ks mem = .ok next ∧
       Related g space mem policy next (Body.step space u.unit w.worker ⟨Vive.C.label pc,cells⟩ cs) := by
+  rcases (positioned valid size path point parents).symm with next | ⟨pcOK,held⟩
+  · exact next
   obtain ⟨i,b,site,read,pair_|void⟩ := valid.sites pc pcOK
   · exact matched_internal valid site read pair_ size path held parents
   · exact void.elim

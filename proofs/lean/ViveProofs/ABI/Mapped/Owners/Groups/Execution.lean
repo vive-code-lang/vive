@@ -53,9 +53,12 @@ theorem walk (paid : Funded u.graph policy src) (history : Reference.validNext u
     change ABI.Mapped.Bodies.Related g space m policy src val at paired
     cases paired with
     | returned held => exact ⟨_,_,rfl,held,same,regions⟩
-    | running valid active size path held parents =>
+    | @running w pc slots cells ks cs valid size path point parents =>
       obtain ⟨start,_,visited⟩ := history
-      obtain ⟨next,ran,matched⟩ := progress (alloc := alloc) ⟨valid,active,size,path,held,parents,same,paid.current,⟨start,visited⟩⟩ sync.1
+      obtain ⟨next,ran,matched⟩ : Progress g space policy alloc w pc slots ks m cells cs l := by
+        rcases Bodies.positioned valid size path point parents with ⟨active,held⟩ | ⟨next,took,linked⟩
+        · exact progress ⟨valid,active,size,path,held,parents,same,paid.current,⟨start,visited⟩⟩ sync.1
+        · exact ⟨next,took,regularStep same linked⟩
       rw [resume_eq ran]
       exact ih (paid.advance ran) (Reference.advance_valid ⟨start,by assumption,visited⟩ ran) (carried regions matched) sync.2
 

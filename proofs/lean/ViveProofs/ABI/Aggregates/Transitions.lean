@@ -13,7 +13,7 @@ open Vive.C.Mapped
 open Body (Cells Space Invocation)
 open Body.Providers (program)
 open Vive.C.Scalar.Foreign (Host Reply)
-open ViveProofs.ABI.Mapped.Bodies (Holds Stack Related Path passed restored matched_internal)
+open ViveProofs.ABI.Mapped.Bodies (Holds Stack Related Position Path passed restored positioned matched_internal)
 open Renderer.Hosted (Src Matched requestedArgs answered)
 variable {registry : Catalog} {p : Checked} {w : Context} {pc : Nat} {xs : List Nat} {site : Invocation}
 variable {m : Memory} {space : Space} {cells : Cells} {s : Slots} {r : Reply} {ds : Option (List String)}
@@ -56,7 +56,7 @@ private theorem response {a : Adapter registry p u.definitions target site.symbo
   have route : restores w (receiver a) (w.row pc) xs site r.ok (if r.ok then yes else no) := by
     exact (link.2 r.ok).resolve_right (fun absent => absent rfl)
   simp only [resume,finish,Body.Providers.resume,answered,route.1]
-  exact .running valid route.2.1 ((SlotTransfer.restored_size ..).trans size) (path.next (.call hit r.ok values))
+  exact .running valid ((SlotTransfer.restored_size ..).trans size) (path.next (.call hit r.ok values))
     (restored size route held (retained a _ r) (outgoing a.direct (by simp) results_))
     (parents.update (Body.untouched read _ _))
 
@@ -74,12 +74,14 @@ private theorem pure_effect (h : Body.step space (unitInventory p u).unit w.work
   all_goals rfl
 
 theorem transitions {service : Host σ} (sup : Supplies registry service)
-    (valid : Valid (unitInventory p u) g.keys w (Bound registry p (program u) ds)) (pcOK : w.active pc)
+    (valid : Valid (unitInventory p u) g.keys w (Bound registry p (program u) ds))
     (size : s.size = w.proc.decl.slots.length) (path : Path w policy pc s)
-    (held : Holds (unitInventory p u).schema space m (w.row pc) cells s) (parents : Stack g space m policy w cells ks cs) :
+    (point : Position (unitInventory p u).schema space m policy w pc cells s) (parents : Stack g space m policy w cells ks cs) :
     Matched (Src p policy registry service ⟨w.proc,pc,s⟩ ks m st)
       (Vive.C.Scalar.Foreign.Step service (Body.Providers.effect (program u) space w.worker ⟨Vive.C.label pc,cells⟩ cs) st)
       (Related g space m policy) := by
+  rcases (positioned valid size path point parents).symm with ⟨_,run_,rel⟩ | ⟨pcOK,held⟩
+  · exact Renderer.Hosted.ordinary_match run_ (pure_effect (defined rel)) rel
   obtain ⟨i,b,logical,physical,pair_|hook⟩ := valid.sites pc pcOK
   · obtain ⟨_,run_,rel⟩ := matched_internal valid logical physical pair_ size path held parents
     exact Renderer.Hosted.ordinary_match run_ (pure_effect (defined rel)) rel

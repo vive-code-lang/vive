@@ -2815,6 +2815,15 @@ write it back. This interpretation uses the runtime definitions of
 [worker example](../../proofs/lean/checks/MappedC.lean) rejects a call
 that passes the same restricted pointer twice.
 
+The worker reader finds record layouts alongside foreign declarations in
+[`create_box`](../../surface/tests/modules/composition/provider.vive).
+Try `./vive coverage surface/tests/pattern-in-scope/provider.vive open_reader`.
+The callee builds a temporary and moves it to the result. C writes the
+fields directly to the result and jumps at the move label. The
+[frame proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Stack.lean)
+checks the field order, destination and both successors. A step
+entering an omitted move must establish the value at its destination.
+
 In the [forwarders](../../surface/tests/modules/forwarders/bindings.vive),
 `accept` returns `Ok` and `refuse` returns `Err`. Both calls complete
 successfully. The proof checks the caller’s continuations for every
@@ -2879,6 +2888,12 @@ For nested products, try
 The reader follows each field in C declaration order and checks the
 destination type. The [projection proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Products.lean)
 reads the same path in the Core record and keeps that record live.
+
+A private call can receive a fresh result in the cell where Core
+moves it next. The [return proof](../../proofs/lean/ViveProofs/ABI/Mapped/Bodies/Calls.lean)
+checks the actual destination and the other live cells on each
+possible exit. The C jump over the copy counts as one step, just
+like the Core move.
 
 Try `./vive coverage surface/spec/examples/value-record.vive between`
 for unsigned byte comparisons, or

@@ -11,19 +11,12 @@ private def shape : String × Resources.Layout → Option (String × RecordShape
   | (name,.tagged "uint8_t" arms) => some (name,.arms (arms.map List.length) arms.flatten)
   | _ => none
 
-def typedefs (text : String) : Option (List (String × RecordShape String)) := do
-  if text.startsWith "#ifndef VV_DEFINED_" then
-    return (Resources.definitions (Resources.locate [text])).filterMap (fun (name,_,l) => shape (name,l))
-  let ts ← Scalar.Lexer.tokenize text
-  return (Resources.chunks ts).filterMap fun part => (Resources.typedef part).bind shape
+def typedefs (text : String) :=
+  (Resources.definitions (Resources.locate [text])).filterMap (fun (name,_,l) => shape (name,l))
 
-def products (ds : List String) : Products := ⟨ds,ds.flatMap (fun t => (typedefs t).getD [])⟩
+def products (ds : List String) : Products := ⟨ds,ds.flatMap typedefs⟩
 
 theorem declared (hit : (alias,k) ∈ (products texts).entries) :
-    ∃ text ∈ texts, ∃ entries, typedefs text = some entries ∧ (alias,k) ∈ entries := by
-  obtain ⟨text,used,member⟩ := List.mem_flatMap.mp hit
-  cases got : typedefs text with
-  | none => simp [got] at member
-  | some xs => exact ⟨text,used,xs,got,by simpa [got] using member⟩
+    ∃ text ∈ texts, (alias,k) ∈ typedefs text := List.mem_flatMap.mp hit
 
 end Vive.C.Mapped.Body

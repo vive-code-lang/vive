@@ -71,7 +71,10 @@ private theorem forward (valid : Composition.Inputs graph.records c.group.root.p
   | succ n ih =>
     cases paired with
     | returned out => exact ⟨_,rfl,out⟩
-    | @running w pc s cells ks cs ok active size path held stack =>
+    | @running w pc s cells ks cs ok size path point stack =>
+      rcases (positioned ok size path point stack).symm with ⟨_,takes,next⟩ | ⟨active,held⟩
+      · rw [advance_eq takes,Body.run]
+        exact ih next (Provider.Step.valid (Provider.closed_supplies graph _) current (.ordinary (host := ()) takes))
       obtain ⟨i,b,site,read,rule|bad⟩ := ok.sites pc active
       · obtain ⟨_,takes,next⟩ := matched_internal ok site read rule size path held stack
         rw [advance_eq takes,Body.run]

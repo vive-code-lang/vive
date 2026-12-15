@@ -110,7 +110,7 @@ theorem inert_helpers (parsed : parse input_ (products ds) = some w)
 
 theorem declaration_used (parsed : parse input_ (products ds) = some w)
     (used : v ∈ w.vars) (ty : v.ty = .product name k) :
-    ∃ raw ∈ ds, ∃ entries, typedefs raw = some entries ∧ (name,k) ∈ entries := by
+    ∃ raw ∈ ds, (name,k) ∈ typedefs raw := by
   have ok := List.all_eq_true.mp (checks parsed).1 v used
   exact declared (by simpa [included,ty] using ok)
 

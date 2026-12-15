@@ -35,6 +35,12 @@ private theorem regular (ran : Body.step space u.unit w.worker pt cs ≠ .undefi
 private theorem defined (h : ABI.Mapped.Bodies.Related g space mem policy src dst) : dst ≠ .undefined := by
   cases h <;> intro bad <;> cases bad
 
+theorem regularStep (paired : Paired l mem)
+    (linked : ABI.Mapped.Bodies.Related g space mem policy next (Body.step space u.unit w.worker pt cs)) :
+    Aligned g space policy mem next (step alloc space u.unit w.worker pt cs l) := by
+  rw [regular (defined linked)]
+  exact ⟨mem,linked,paired,rfl⟩
+
 variable (c : Current g space policy w pc slots ks mem cells cs l)
 include c
 
@@ -42,9 +48,7 @@ theorem progress (sync : Needed policy alloc l cells (w.worker.fetch (Vive.C.lab
     Progress g space policy alloc w pc slots ks mem cells cs l := by
   obtain ⟨i,b,site,read,normal | own⟩ := c.valid.sites pc c.active
   · obtain ⟨next,took,linked⟩ := Bodies.matched_internal c.valid site read normal c.size c.path c.held c.parents
-    refine ⟨next,took,?_⟩
-    rw [regular (defined linked)]
-    exact ⟨mem,linked,c.paired,rfl⟩
+    exact ⟨next,took,regularStep c.paired linked⟩
   · cases own with
     | vector rule => exact ViveProofs.ABI.Mapped.Vectors.progress c rule site read sync
     | new arg dest => exact allocate c site read arg dest sync

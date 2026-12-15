@@ -61,7 +61,7 @@ theorem worker_helpers (hit : (unitInventory graph unit_).lookup key = some ctx)
 the supplied translation unit. -/
 theorem product_type (hit : (unitInventory graph unit_).lookup key = some ctx)
     (used : v ∈ ctx.worker.vars) (ty : v.ty = .product alias width) :
-    ∃ raw ∈ unit_.declarations, ∃ entries, Body.typedefs raw = some entries ∧ (alias,width) ∈ entries := by
+    ∃ raw ∈ unit_.declarations, (alias,width) ∈ Body.typedefs raw := by
   obtain ⟨_,_,parsed⟩ := worker_text hit
   exact Body.Parser.declaration_used parsed used ty
 
@@ -70,6 +70,12 @@ inductive Rule (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r : R
   | invoke (key : (target,call.symbol) ∈ keys) (child : u.lookup (target,call.symbol) = some dest)
       (transfer : binds w dest r args call y n) :
       Rule u keys w pc r (.step (.call target [] args []) y n) (.call call)
+  | packed (ready : Products.Ready u.schema w r name ⟨true,dst,ids,0⟩)
+      (room : src < w.proc.decl.slots.length)
+      (move : w.proc.code[y]? = some (.step (.move src dst) k m))
+      (jump : w.worker.fetch (C.label y) = some (.jump (C.label k)))
+      (next : w.next k (emit (erase (Products.retire r ids) src) dst (.product name))) :
+      Rule u keys w pc r (.step (.pack src ids) y n) (.product ⟨true,dst,ids,0⟩ (C.label y))
   | ordinary (matched : Local u.schema w pc r i b) : Rule u keys w pc r i b
 
 private def rule? (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r : Row) :
@@ -81,6 +87,20 @@ private def rule? (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r 
     | some dest =>
       if h : (name,a.symbol) ∈ keys ∧ binds w dest r args a y n then some ⟨.invoke h.1 hit h.2⟩ else none
     | none => none
+  | .step (.pack src ids) y n,b => do
+    if let some t := local? u.schema w pc r b (.step (.pack src ids) y n) then return ⟨.ordinary t.down⟩
+    match move : w.proc.code[y]? with
+    | some (.step (.move from_ dst) k m) =>
+      let .product ty ← w.sort dst | none
+      let op : C.Mapped.Body.ProductMove := ⟨true,dst,ids,0⟩
+      if h : from_ = src ∧ b = .product op (C.label y) ∧ src < w.proc.decl.slots.length ∧
+          Products.Ready u.schema w r ty op ∧ w.worker.fetch (C.label y) = some (.jump (C.label k)) ∧
+          w.next k (emit (erase (Products.retire r ids) src) dst (.product ty)) then
+        return ⟨by
+          obtain ⟨rfl,rfl,room,ready,jump,next⟩ := h
+          exact .packed ready room move jump next⟩
+      none
+    | _ => none
   | i,b => (local? u.schema w pc r b i).map fun t => ⟨.ordinary t.down⟩
 
 /-- An open worker group may supply its own checked rule for a

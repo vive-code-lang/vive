@@ -33,14 +33,14 @@ theorem realized (sup : Supplies registry service)
   induction ran generalizing tgt with
   | stop last =>
     cases rel with
-    | running valid inside size path held stack =>
-      obtain ⟨_,taken,after_⟩ := (transitions sup valid inside size path held stack).forward last
+    | running valid size path held stack =>
+      obtain ⟨_,taken,after_⟩ := (transitions sup valid size path held stack).forward last
       cases after_ with
       | returned live => exact ⟨_,_,_,rfl,rfl,.step rfl taken .refl,live⟩
   | next first _ ih =>
     cases rel with
-    | running valid inside size path held stack =>
-      obtain ⟨_,taken,after_⟩ := (transitions sup valid inside size path held stack).forward first
+    | running valid size path held stack =>
+      obtain ⟨_,taken,after_⟩ := (transitions sup valid size path held stack).forward first
       obtain ⟨ok,slots,dest,answer,eq,more,live⟩ := ih after_
       exact ⟨ok,slots,dest,answer,eq,.step rfl taken more,live⟩
 
@@ -51,9 +51,9 @@ private theorem after_step (sup : Supplies registry service) (rel : Related g sp
       Related g space base policy next out := by
   cases rel with
   | returned => contradiction
-  | running valid inside size path held parents =>
+  | running valid size path held parents =>
     cases Option.some.inj at_
-    obtain ⟨_,run_,rel⟩ := (transitions sup valid inside size path held parents).reverse taken
+    obtain ⟨_,run_,rel⟩ := (transitions sup valid size path held parents).reverse taken
     exact ⟨_,_,_,_,rfl,run_,rel⟩
 
 theorem reflected (sup : Supplies registry service) (ran : Run u space service tgt st ok out final)

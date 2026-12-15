@@ -43,8 +43,8 @@ private theorem forward (h : Related g space mem policy src native) (fuel : Nat)
   | succ n ih =>
     cases h with
     | returned out => exact ⟨_,rfl,out⟩
-    | running valid pc len path held stack =>
-      obtain ⟨_,takes,pair_⟩ := matched valid pc len path held stack
+    | running valid len path held stack =>
+      obtain ⟨_,takes,pair_⟩ := matched valid len path held stack
       rw [advance_eq takes,Body.run]
       exact ih pair_
 

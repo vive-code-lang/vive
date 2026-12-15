@@ -203,6 +203,27 @@ theorem inject_step {w : Context} (h : Holds schema space mem r c s) (room : dst
     cases Option.some.inj valid
     exact Holds.overwrite (retired ids h) (by simpa using room) (.excluded (Ne.symm ne)) (List.Mem.head _)
 
+theorem packed_move {w : Context} (size : s.size = w.proc.decl.slots.length) (h : Holds schema space mem r c s)
+    (in_ : src < w.proc.decl.slots.length) (rule : Products.Ready schema w r name ⟨true,dst,ids,0⟩) :
+    ∃ mid logical physical, runOp policy s mem (.pack src ids) = .ok ⟨true,mid,mem⟩ ∧
+      runOp policy mid mem (.move src dst) = .ok ⟨true,logical,mem⟩ ∧
+      (ProductMove.mk true dst ids 0).run c = some physical ∧ mid.size = s.size ∧ logical.size = s.size ∧
+      Holds schema space mem (emit (erase (Products.retire r ids) src) dst (.product name)) physical logical := by
+  obtain ⟨_,width,room,parts⟩ := rule
+  obtain ⟨ds,values,physical,read,left,right,members⟩ := gather h ids parts
+  let middle := (consumed s ids).set! src (some (.record values))
+  let final := (middle.set! src none).set! dst (some (.record values))
+  refine ⟨middle,final,Body.put c dst (.product ds),?_,?_,?_,by simp [middle],by simp [final,middle],?_⟩
+  · simp [runOp,read,middle,consumed,bind,Except.bind,pure,Except.pure]
+  · have live : liveAt middle src = .ok (.record values) := by
+      simp [liveAt,middle,Array.set!_eq_setIfInBounds,size,in_]
+    simp [runOp,live,final,bind,Except.bind,pure,Except.pure]
+  · simp [ProductMove.run,physical]
+  · intro i t hit
+    simp only [final,middle,Array.set!_eq_setIfInBounds,Array.setIfInBounds_setIfInBounds]
+    exact Holds.overwrite (Holds.lost (retired ids h) none) (by simpa [size] using room.1)
+      (.product width (by simpa using left) (by simpa using right) members) hit
+
 theorem product_step {w : Context} (size : s.size = w.proc.decl.slots.length) (h : Holds schema space mem r c s)
     (rule : Products.Ready schema w r name op) :
     ∃ logical physical, runOp policy s mem (Products.source op) = .ok ⟨true,logical,mem⟩ ∧

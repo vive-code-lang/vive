@@ -78,7 +78,7 @@ theorem advance (site : w.proc.code[pc]? = some (.step op y n))
   rw [target] at ran path
   refine ⟨_,ran,?_⟩
   rw [native]
-  exact ⟨final,.running c.valid active (size.trans c.size) (c.path.next path) held
+  exact ⟨final,.running c.valid (size.trans c.size) (c.path.next path) (.atLabel active held)
     (restore (c.parents.update same) regions),paired,regions⟩
 
 end ViveProofs.ABI.Mapped.Owners.Groups
