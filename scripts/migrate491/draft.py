@@ -524,6 +524,8 @@ class Draft(Source):
             else:
                 argument = isinstance(site, dict)
                 filename, (line, column) = site["argument"] if argument else site
+                if name == "worker_reads":
+                    payload = (filename, line), payload[1]
                 body = self.authored(filename, line, column) if name in ("worker_alias", "value_ops") else None
                 # One visible code family binds before static layout. Multiple
                 # families choose their member after the loop body is dedented.

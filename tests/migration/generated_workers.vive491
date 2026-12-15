@@ -18,10 +18,19 @@ fragment Pair dst i
     f_{C} := fn:C
       return i
     dst +%= f_{C}(1)?
+fragment Finish n
+  return n
+fragment Selected dst i
+  f := fn:First
+    static for x in [i]
+      expand Finish((x + i))
+  dst = f(1)?
 fn main() -> out:word
   total := 0
   expand Pair total 40
   guard total == 80
+  expand Selected total 30
+  guard total == 60
   bias := 1
   Read(out,1)
   out = out +% made()? +% picked()?

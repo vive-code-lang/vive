@@ -830,14 +830,27 @@ def _worker_roles(src):
     reads = src.trace("worker_reads")
     if not reads:
         return roles
-    for _, (file, (names, sites)) in reads:
+    selectors = {src.tokens[f["head"]].start: src.tokens[f["selector"]:f["first"]] for f in src.selectors}
+    for _, ((file, head), (names, sites)) in reads:
         names = set(names)
+        outer = src.invocations.get((file, head), [])
+        for line in {i for i, _ in sites}:
+            # A call that supplied a worker row disappeared during expansion.
+            # Recover its arguments from the first invocation inside the worker.
+            calls = src.invocations.get((file, line), [])
+            depth = len(calls) - len(outer)
+            if depth > 0 and calls[depth:] == outer:
+                (caller, original), _ = calls[depth - 1]
+                if src.path_for(caller) == src.path:
+                    roles.update(t.start for t in src.rows.get(original, ()) if t.text in names)
         for line, col in sites:
             path, line, col = src.authored(file, line, col)
             if path == src.path:
                 pos = src.offset(line, col)
                 if (token := src.token_at(pos)) and token.text in names:
                     roles.add(pos)
+                # The layout retains an anchor when it consumes a selector.
+                roles.update(t.start for t in selectors.get(pos, ()) if t.text in names)
     return roles
 
 
