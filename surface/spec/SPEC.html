@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#calling-a-checked-entry">Calling a checked entry</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Surface guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.509 / contract 521<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/e6294a29eb0510a92411b4a9419f8746b2bcdb1f">e6294a2</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">How to declare a function, use its results and keep borrowed storage live.</p><p class="edition">S0 / 0.1-draft.510 / contract 522<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a8e4af197d5520b4cf18a5297e6c4be31fadb49a">a8e4af1</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Start imports and top-level declarations in column 1. Declare a function with <code>fn</code>. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A <em>place</em> is a typed location, such as a parameter or a record field. Use <code>proc</code> when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -1724,6 +1724,9 @@ catalog has no member <code>C</code>, the error in <code>Arg::B + K::C</code> po
 <code>K::C</code> in the template.
 A zero divisor or an out-of-range typed literal,
 such as <code>1/0</code> or <code>u8(256)</code>, gives an error showing the whole count.
+If a sum also uses missing catalog lengths, the first missing length
+in source order takes precedence. In <code>1/0+First.len+Second.len</code> it
+is <code>First</code> when both names are unknown.
 In <code>array&lt;array&lt;T,n&gt;,prefix&gt;</code>, the last argument marks the initialized
 prefix of the array. It keeps this meaning even when the client or
 template declares a type named <code>prefix</code>.
@@ -2656,7 +2659,8 @@ Ordinary and ambient operations around it retain their own policies.</p>
 <h3 id="construct-a-native-object-at-its-address">Construct a native object at its address</h3>
 <p>With a <a href="../../core/design/packages.md#keep-one-value-at-a-stable-address">region grant</a>,
 <code>extern region fn … = initialize via producer</code> constructs the result at
-the supplied address. The producer borrows one seed and returns a
+the supplied address. Edits and borrows of result fields inside the
+producer refer to that storage. The producer borrows one seed and returns a
 fresh mobile value with an implicit disposer. The location must be
 vacant, exclusive and disjoint from the seed. Success returns the
 disposer. On refusal or fault there is no resident to dispose of.</p>
@@ -2816,7 +2820,7 @@ argument lends its evaluated value at call entry. If a later argument
 edits that scalar, the call uses its saved value. A bare record or
 array name passed to a shared reference input lends its storage at
 call entry. An edit by a later argument is visible to the callee.
-A repeated shared reference can reborrow at entry too.
+A repeated shared reference or slice can reborrow at entry too.
 The arms share temporary input slots of matching storage types.
 For example, one callee may take a word reference and then a record
 reference, and the other may take the same types in reverse order.
@@ -4277,6 +4281,12 @@ n:u8={book}::Width</code>, <code>expand Read(dst)</code> keeps <code>Left</code>
 In <code>static for Left in [Right]</code>, <code>expand Read(dst, Left)</code> uses
 <code>Right::Width</code>. A default that uses an earlier input follows that
 input’s scope, including in an index supplied through <code>..</code>.
+An unbound <code>{T}</code> in the body stays in its fragment, even in
+<code>{prefix}_{T}</code> or an operand forwarded to a second fragment. The
+caller can supply the column through an input. A parameter default
+such as <code>syntax key={T}</code> explicitly requests the surrounding column
+for <code>key</code>. Writing <code>syntax key=T</code> leaves <code>T</code> lexical. A caller’s <code>{`T`}</code> cannot
+hide the fragment’s private <code>`T`</code> when that column was omitted.
 If nested loops bind both <code>name</code> and <code>`name`</code>, forwarding the
 role <code>name</code> selects the exact bare key. Write the quoted name to
 select the other column.
@@ -6728,7 +6738,10 @@ frame-owned storage escape.</p>
 assignment MUST borrow from a declared lender. A fresh conditional can infer
 the distinct lenders in source order if all are inputs and an arm
 projects a field or indexed element. Assigning a bare <code>T[]</code> or <code>bytes</code> descriptor
-borrows its full range.
+borrows its full range. A call can pass one shared slice to several
+read inputs, as in <a href="../../core/tests/integration/source_forms/logical_calls/windows.py"><code>pick(flag, xs, xs, i)?</code></a>.
+Each added input borrows the same range in a distinct Core slot.
+A loan returned from either input keeps the backing live through its last use.
 Arms with the same element type can infer <code>T[]</code> in a fresh binding or
 call argument, including nested conditionals. Only the selected arm
 evaluates its bounds and produces its slice.</p>
@@ -7104,6 +7117,7 @@ even if the callee uses a different octet spelling.
 </ul>
 <p><code>buffer.repeat dst count seed ?</code> initializes a vacant <code>buffer&lt;T&gt;</code> with <code>count</code> copies of a live, copyable <code>T</code>. The seed can require explicit disposal. Success sets both length and capacity to <code>count</code>. A zero count creates an empty buffer. Refusal leaves the destination vacant. Both exits preserve the count and seed, including floating-point bits. Named success and refusal edges are available.</p>
 <p>Inside a <code>split.call</code> or <code>ranges.call</code> callback, <code>child[..]</code> lends the initialized range of a <code>mutslice&lt;T&gt;</code> as a shared <code>T[]</code>. A shorter window such as <code>child[lo..hi]</code> uses ordinary slice bounds relative to that child. Bind the window locally or pass it to a synchronous helper. A synchronous helper with one leading <code>edit part:mutslice&lt;T&gt;</code> parameter can edit the residents of <code>child[lo..hi]</code> through <code>visit(edit child[lo..hi])?</code>. The parent can also be a live <code>buffer&lt;T&gt;</code>. For two leading children, <code>visit(edit child[a..b], edit child[c..d])?</code> lends both windows in argument order. They MUST select the same parent and meet the bounds and separation rules of <a href="../../core/spec/SPEC.html#editing-and-forwarding-a-mutable-child">Core range grants</a>. Invalid windows refuse during argument preparation, before an explicit handler branch or transfer of a taken input. In a full frame each window inherits its parameter's mode. A local window binding still lends a shared slice. For a helper that edits the shared slice descriptor, bind the window first and grant an edit of the local descriptor. The view borrows the backing buffer. End the view and its derived references before a conflicting write. A provider can swap two residents at indices relative to the same child. If either index is invalid, the swap refuses before moving either resident. Completed exchanges and swaps survive a later refusal. A callback may split one child again with a cut relative to that child's start. Both descendant loans stay inside the callback. <a href="../../core/spec/examples/storage-nested-split.vive">Nested split</a></p>
+<p>Saving a call such as <code>visit(edit child[lo..hi])?</code> writes <code>window.call</code> with the computed offset and count. Reading the saved Core lends the same child and keeps the same refusal edge.</p>
 <p>A helper receiving existing children directly can create a result on either ordinary exit. For example, <code>match try length(edit right, edit left)</code> can bind a fresh error result. A new split or window grant can refuse before the helper runs and cannot create that result.</p>
 <p>A synchronous resident handler can visit the first, last or indexed element of a child, or visit its elements in either direction. Returning a mutable element reference or storing one between visits requires a separate Surface admission rule.</p>
 <p><a id="s-loan-001"></a>
@@ -9405,5 +9419,5 @@ Stores preserve padding. The full mutable backing appears in
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#qualification-notes">full qualification notes at 6110b259</a> retain the original counts, tool revisions, failed attempts and limits. Repeated execution of the same input history tests another implementation or build. Count that history once when reporting coverage.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: e6294a29eb0510a92411b4a9419f8746b2bcdb1f -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: a8e4af197d5520b4cf18a5297e6c4be31fadb49a -->
 </body></html>

@@ -4,6 +4,20 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 510 / contract 522 — Fragment columns and saved window calls
+
+Regenerate saved Core with any line beginning `#window` from its original Surface source. Earlier drafts read that line as a comment and could silently skip a call such as `turn(edit rows[..])?`. An export now writes `window.call` with the parent, offset, count and failure continuation. Keep the Surface source until you have checked the new export.
+
+An unbound `{T}` in a fragment body no longer captures a caller’s column, even in `{prefix}_{T}` or an operand passed to another fragment. Bind the column locally or give the fragment a syntax input. To request the calling column through a default, declare `syntax key={T}` and use `{key}`. `syntax key=T` keeps the literal name `T` in its defining scope. Check the resulting arguments in [draft migration](../migration.md).
+
+When a fixed count depends on missing catalog lengths, the first missing length in source order appears in the diagnostic. For example, `1/0+First.len+Second.len` reports `First` if neither catalog exists.
+
+For VC-005, a call such as `pick(flag, xs, xs, i)?` can pass one shared slice to both read inputs. Each borrows the whole range. If either returns a loan, its backing must stay live through the loan’s last use.
+
+A producer that opens its result fields now uses the supplied result address for those fields. Edits and borrows in the producer refer to the same storage.
+
+Tools reading inferred word deque coverage should use the typed model, claims and instruction bound fields. The operation names `drop`, `into_discard`, `drain_discard` and `resize_copy` replace `release`, `release_into`, `release_drain` and `resize` respectively.
+
 ## Draft 509 / contract 521 — Shared type parameters and inclusive window grants
 
 Under VC-001 and VC-012, a shared signature or place must declare the type parameters it uses. For example, after `pub signature Item<T>(x:T)`, a procedure can consume the role with `fn copy<T:integer>(..Item):T => x`. With no parameter, `signature Item(x:T)` refers to the type visible at the declaration. An unknown type is an error even in an unused role.
@@ -11440,3 +11454,5 @@ Interface review at `e266645499f7f81e0e78c1887a524370274ad351`: Reviewed public 
 Interface review at `31f07ae75b96239b0ca1240bb34f9f6c7539f2c6`: Reviewed callable reservations against file and import scopes, private draft aliases, ordered and shared window selections and native owner grants. Reviewed nested C records, scalar reads through unreachable calls, counted repeats, checked projection, hash and countdown readers against independent worker and export cases.
 
 Interface review at `e6294a29eb0510a92411b4a9419f8746b2bcdb1f`: Reviewed lexical type parameters and syntax arguments across SDK and draft clients, overlapping readers and inclusive tuple preflight, catalog defaults, typed worker linkage and finite reachability. Rechecked concrete task and ordered readers, temporary owners, transfers, immutable slices and the selected scalar evidence. Saved Core window calls remain under separate repair.
+
+Interface review at `a8e4af197d5520b4cf18a5297e6c4be31fadb49a`: Reviewed saved window calls and private roles against reloading, the shared slice lifetime and caller-supplied result address. Reviewed lexical fragment columns, default capture and dynamic catalog length failures. Checked paired declarations, relocated transfers, host disposal, inferred deque reports and worker reachability against concrete and mutated clients.
