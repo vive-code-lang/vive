@@ -10,7 +10,7 @@ import Vive.Source.Rows
 namespace Vive.C.Scalar
 
 private def clones := "defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)"
-private def inlineCondition := "(defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
+private def optimized := "#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__)"
 
 inductive Attribute where
   | clone
@@ -25,8 +25,8 @@ private def Attribute.admits (attr : Attribute) (condition : String) : Bool :=
   match attr with
   | .clone => condition == "#if " ++ clones
   | .inline_ =>
-    let opt := "#if " ++ inlineCondition
-    condition == opt || condition == opt ++ " && " ++ clones
+    let speed := optimized ++ " && !defined(__OPTIMIZE_SIZE__)"
+    condition == optimized || condition == speed || condition == speed ++ " && " ++ clones
 
 /-- Recognized directives for a conditional function annotation. -/
 def Lexer.attribute? (condition annotation : String) : Option Attribute :=

@@ -1000,6 +1000,12 @@ For `right[i].count += n` it follows the same bounds, saved index and replacemen
 on both exits. A call such as `append(edit row.values, &row.count)?`
 selects both fields of the same row in its handler.
 
+For a [nested edit](../tests/integration/objects/packets.vive) such as
+`exchange_image`, the [native planner](../Vive/Core/Native/WorkerPrototype.lean)
+can expose a private indexed edit at its only call site. If the caller
+already selected from the same store, GCC and Clang can then reuse that
+selection even when optimizing for size. The emitted C retains the checks.
+
 An opaque record can grant field access with `open in client.vive`.
 For an indexed edit in that client, the [field proof](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Workers/Names.lean)
 uses the declaring and issuing files of both the editor and the record.

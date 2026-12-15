@@ -73,7 +73,7 @@ def Emitter.signature (e : Emitter) (suffix := "") (reserved := false) : String 
       (if e.banked then ["struct vive_row *const *banks"] else []) ++ e.parameters) ++ ")"
 
 inductive InlinePolicy where
-  | always | clones | host | program
+  | always | clones | host | program | resident
   deriving BEq
 
 structure InlineRoot where
@@ -97,7 +97,8 @@ def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
       -- Expose a forwarding frame even when host entry checks make the call look cold.
       let forward := root.policy == .host && CallPlacement.forwardsFrame e.proc
       let clones := if root.requestsClones && !forward then " && defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)" else ""
-      "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)" ++
+      let size := if root.policy == .resident then "" else " && !defined(__OPTIMIZE_SIZE__)"
+      "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__)" ++ size ++
         clones ++ "\n__attribute__((always_inline))\n#endif\n"
     else "static inline "
   qualifier ++ e.signature suffix
@@ -181,7 +182,7 @@ private def inlineChildren (workers : List WorkerPlan) (roots : List String) (is
   for (name,_) in edits do
     -- Let the host compiler reuse a prior selection from this storage.
     if indexed.contains name && edges.contains name && !shared.contains name then
-      chosen := chosen.insert name ⟨name,.always⟩
+      chosen := chosen.insert name ⟨name,.resident⟩
     shared := shared.insert name
   let mut pending : List InlineCall := roots.map fun n => ⟨n,[],#[]⟩
   while true do
