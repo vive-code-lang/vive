@@ -6,6 +6,7 @@ import Vive.Compiler.Coverage.Products
 import Vive.C.RuntimeHeader
 import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.Objects
+import Vive.Compiler.Rendered.ObjectWorkers
 import Vive.Compiler.Rendered.ObjectCopies
 import ViveProofs.Renderer.Views
 import ViveProofs.Exports.BytePrefix
@@ -615,6 +616,25 @@ run_cmd
   let worker ← IO.ofExcept (Native.Lowering.prepare input "mask" "vv_" false (boundary := .host))
   let unit ← IO.ofExcept worker.render
   unless (Objects.inspectProfiles worker "mask" unit).isOk do throwError "uncertified loan before a fitted map"
+
+run_cmd
+  let r : Request := {symbol := "vive_test"}
+  for step in [1,2] do
+    let input ← IO.ofExcept (Vive.Compiler.fromSource ("pub fn caller(edit dst:mutview<u8>, src:view<u8>, n:word):word
+  i := 0
+  while i < n
+    dst[i] = src[i]
+    i += " ++ toString step ++ "
+  return n"))
+    let g ← IO.ofExcept (Objects.specialize r input "caller")
+    let worker ← IO.ofExcept (r.prepare g "caller")
+    let raw ← IO.ofExcept (r.emit input "caller")
+    let read := ObjectWorkers.inspect g worker.lowering "caller"
+    let _ ← IO.ofExcept (read raw.unit)
+    if step == 2 then
+      let definitions := raw.unit.definitions.map (·.replace
+        "if (s4 <= UINT64_C(18446744073709551613)) goto L6; goto L10;" "goto L6;")
+      if (read {raw.unit with definitions}).isOk then throwError "accepted a missing overflow check on i += 2"
 
 run_cmd
   let input ← IO.ofExcept (Vive.Compiler.fromSource "pub fn two(edit a b:mutview<u16>) -> l:view<u16>@a, r:view<u16>@b

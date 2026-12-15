@@ -627,6 +627,12 @@ entry. If none can reach the comparison, the jump may name either
 original successor. The [worker check](../../proofs/lean/checks/ViewC.lean)
 uses the same loop with a fixed mode and a variable mode.
 
+In a typed copy loop, `i < n` leaves room to increase a word cursor
+by one. The [comparison proof](../Vive/Core/Difference/Comparison.lean)
+checks that the gap still holds at the increment. The
+[loop example](../../proofs/lean/checks/ViewC.lean) verifies the resulting
+unconditional C edge and rejects removing the overflow check for `i += 2`.
+
 For a standard module, use its import name. From the checkout root,
 `./dev coverage std.search lower_bound` checks the lower bound search.
 If a standalone client uses `import proc adjust`, pass `--core-library
