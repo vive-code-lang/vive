@@ -80,12 +80,18 @@ private def Object.Callback.declaration (m : Object.Callback) :=
 def methodWord (s : Ty × MethodMode) :=
   (match s.2 with | .input => "i" | .output => "o" | .edit => "e") ++ Naming.typeLabel s.1
 
-def methodKey (slots : MethodSlots) := Identifier.sequence (slots.map methodWord)
+def methodKey (slots : MethodSlots) :=
+  slots.foldl (fun out slot => Identifier.appendComponent out (methodWord slot)) ""
 
 def interfaceKey (name : String) (methods : List (String × MethodSlots)) :=
-  "VV_INTERFACE_" ++ Identifier.sequence (name :: methods.flatMap fun (member,slots) => [member,methodKey slots])
+  methods.foldl (fun out (member,slots) =>
+    Identifier.appendComponent (Identifier.appendComponent out member) (methodKey slots))
+    (Identifier.appendComponent "VV_INTERFACE_" name)
 
-def recordGuard (tag : String) (fields : List String) := "VV_DEFINED_" ++ Identifier.sequence (tag :: fields)
+private def guardKey (kind name : String) (labels : List String) :=
+  labels.foldl Identifier.appendComponent (Identifier.appendComponent kind name)
+
+def recordGuard := guardKey "VV_DEFINED_"
 
 /-- A host chooses how to bind each name. Keep the two macro parameters
     distinct from every method token, including names such as VV_HOST. -/
@@ -231,10 +237,10 @@ def interfaceDeclaration (records : List Record) (l : Layout) (name : String) (m
   -- A nominal slot can name a C product in one table and a private
   -- carrier in another. Record those positions alongside the signature.
   let slots := methods.flatMap Prod.snd
-  let carriers := slots.zipIdx.filterMap fun (slot,i) => do
-    let _ ← Foreign.privateCarrier? find slot
-    return (if slot.1 matches .ref _ then "read" else "") ++ toString i
-  let guard_ := interfaceKey (String.intercalate "." (name :: carriers)) methods
+  let identity := Analysis.Indexed.foldl slots name fun out i slot =>
+    if (Foreign.privateCarrier? find slot).isNone then out else
+      out ++ (if slot.1 matches .ref _ then ".read" else ".") ++ toString i
+  let guard_ := interfaceKey identity methods
   let owners := slotDeclarations slots fun slot =>
     if Foreign.takesOwner find slot || Foreign.givesOwner find slot then some slot.1 else none
   let plain := HostABI.bufferVisibility records l owners
@@ -350,8 +356,7 @@ def Provider.words : Provider → List String
   | .dispose n => ["dispose", toString n]
   | .cleanup n => ["cleanup", toString n]
 
-private def guardName (symbol : String) (roles : List String) :=
-  "VV_PROVIDER_" ++ Identifier.sequence (symbol :: roles)
+private def guardName := guardKey "VV_PROVIDER_"
 
 def providerKey (symbol : String) (provider : Provider) := guardName symbol provider.words
 

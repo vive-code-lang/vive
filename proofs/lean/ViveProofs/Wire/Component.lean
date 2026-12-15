@@ -174,23 +174,26 @@ theorem parts (xs ys : List String) (eq : xs.flatMap (fun x => (component x).toL
       obtain ⟨rfl,rest⟩ := boundary eq
       rw [ih ys rest]
 
-private theorem join (xs : List String) :
-    (Vive.Identifier.sequence xs).toList = xs.flatMap (fun s => (component s).toList) := by
-  have aux (xs : List String) (out : String) :
-      (xs.foldl appendComponent out).toList = out.toList ++ xs.flatMap (fun s => (component s).toList) := by
-    induction xs generalizing out with
-    | nil => simp
-    | cons s xs ih => simp only [List.foldl_cons,ih,appended,List.flatMap_cons,encoded,List.append_assoc]
-  exact aux _ _
+private theorem join (xs : List String) (out : String) :
+    (xs.foldl appendComponent out).toList = out.toList ++ xs.flatMap (fun s => (component s).toList) := by
+  induction xs generalizing out with
+  | nil => simp
+  | cons s xs ih => simp only [List.foldl_cons,ih,appended,List.flatMap_cons,encoded,List.append_assoc]
 
 theorem joined_alphabet {xs : List String} (mem : c ∈ (Vive.Identifier.sequence xs).toList) : NameChar c := by
-  rw [join] at mem
+  rw [Vive.Identifier.sequence,join] at mem
   obtain ⟨_,_,hit⟩ := List.mem_flatMap.mp mem
   exact alphabet hit
 
-theorem sequence {xs ys : List String} : Vive.Identifier.sequence xs = Vive.Identifier.sequence ys ↔ xs = ys := by
+theorem prefixed {xs ys : List String} (out : String) :
+    xs.foldl appendComponent out = ys.foldl appendComponent out ↔ xs = ys := by
   refine ⟨fun eq => parts _ _ ?_,fun eq => by rw [eq]⟩
-  simpa only [join] using congrArg String.toList eq
+  have same := congrArg String.toList eq
+  rw [join,join] at same
+  exact List.append_cancel_left same
+
+theorem sequence {xs ys : List String} : Vive.Identifier.sequence xs = Vive.Identifier.sequence ys ↔ xs = ys :=
+  prefixed ""
 
 theorem injective : component a = component b ↔ a = b := by
   refine ⟨fun eq => ?_,fun eq => by rw [eq]⟩
