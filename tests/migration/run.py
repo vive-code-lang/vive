@@ -59,6 +59,7 @@ OUTCOMES = {
     "qualified_fee": 2,
     "qualified_length": 2,
     "operand_prices": 1306314249902546,
+    "indexed_pair": 66687072,
     "generated_fees": 31352933,
     "price_columns": 572,
     "index_prices": 13132614,

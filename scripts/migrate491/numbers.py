@@ -594,19 +594,16 @@ def _inner_cells(src):
     return cells, skipped
 
 
-def _operand_roles(src, pos, readings):
-    """Bring a reread name into the expression through its own selected column."""
+def _operand_roles(src, pos, readings, names):
+    """Bring each checked row's selected names into the expression."""
     targets = defaultdict(lambda: defaultdict(set))
-    for use, operands in readings:
-        for operand in operands:
-            for key, (_, value) in operand.targets.items():
-                targets[key][use].add(value)
+    for _, owner, key, value in readings:
+        targets[key][owner].add(value)
     requests = {k: (pos, "selected_operand", targets[k]) for k in sorted(targets)}
     roles = instance_arguments(src, requests, unused="_")
     if roles and (line := src.template_lines.get(src.position(pos)[0])):
         # Name the column at the caller as well. Its spelling must be
         # distinct from any outer column supplying one of its cells.
-        names = all_spellings(src.files.values())
         head = src.path, line
         marks = {}
         columns = {name for form in src.column_inputs for name in form.get("extra", ())}
@@ -619,23 +616,32 @@ def _operand_roles(src, pos, readings):
 
 
 def _operand_values(src, pos, choices):
-    # If the helper added no rows, bind the labels where the caller
-    # writes the expression. Relays can then pass it as one input.
-    scopes = defaultdict(dict)
-    for use in choices:
-        call = use.outer_call()
-        if call.parent and call.parent.rows == use.rows:
-            scopes[call.site][use] = call.parent
-        else:
-            scopes[None][use] = use
-    values = {}
-    for site, owners in scopes.items():
+    # The catalog and field of one read can come from different callers.
+    # Keep a name inside a call if it varies within any one caller row.
+    uses = [(use, key, value) for use, operands in choices.items()
+            for operand in operands for key, (_, value) in operand.targets.items()]
+    cells = defaultdict(set)
+    for owner, key, value in uses:
+        while owner.parent:
+            cells[owner.site, key, owner.parent].add(value)
+            owner = owner.parent
+    local = {(site, key) for (site, key, _), values in cells.items() if len(values) > 1}
+    scopes = defaultdict(list)
+    for use, key, value in uses:
+        site, owner = None, use
+        while owner.parent and (owner.site, key) not in local:
+            site, owner = owner.site, owner.parent
+        scopes[site].append((use, owner, key, value))
+    occupied = all_spellings(src.files.values()) if scopes else set()
+    roles = defaultdict(dict)
+    for site, readings in scopes.items():
         caller = src.files[site[0]] if site else src
         at = caller.rows[site[1]][0].start if site else pos
-        roles = _operand_roles(caller, at, ((owner, choices[u]) for u, owner in owners.items()))
-        for u in owners:
-            values[u] = {v.render(src, pos, roles) for v in choices[u]}
-    return values
+        names = _operand_roles(caller, at, readings, occupied)
+        for use, _, key, _ in readings:
+            if key in names:
+                roles[use][key] = names[key]
+    return {u: {v.render(src, pos, roles[u]) for v in operands} for u, operands in choices.items()}
 
 
 def _inner_operands(src):

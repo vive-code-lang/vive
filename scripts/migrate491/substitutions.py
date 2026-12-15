@@ -266,8 +266,9 @@ def _row_expressions(reads):
             spellings[key].add((token[0], bound is not None))
         paths[route][-1].targets[key] = token.span(), _code_label(role, value)
         if bound is not None:
-            labels[use][token.span(), role, token[0]].add(value)
-            if bound != value:
+            terms = labels[use][token.span(), role, token[0]]
+            terms.add(value)
+            if bound != value or "[" in token.string and len(terms) > 1:
                 rebound.add(key)
     rebound.update(k for k, forms in spellings.items() if len(forms) > 1)
     for _, use, _, _, operand in paths.values():
@@ -329,7 +330,7 @@ def row_codes(src):
                     if not origin:
                         selected.add(pos)
                     continue
-                if bound is not None and (calls in scopes or role != "catalog"):
+                if bound is not None and (calls in scopes or role != "catalog" or "[" in raw):
                     selected.add(pos)
                 continue
         reads[pos].append((term, use, rows, role, value))

@@ -671,15 +671,18 @@ class Draft(Source):
                         if name == "row_code":
                             rows, (role, label) = label
                         elif name == "column_label":
-                            # If one input supplied both sides of the separator,
-                            # the checked operand belongs to the entire name.
+                            # A supplied selector owns the whole indexed name.
+                            # An input with its own index supplies a value
+                            # whose catalog and column can vary independently.
                             origin, row, col = self.authored(filename, *head)
                             if origin == path and row == line:
                                 term = NAME.match(src.text, src.offset(row, col))
                                 if (term and term.start() <= pos < term.end()
                                         and columns.OPEN_INDEX.match(src.text, term.end())):
-                                    src.member_terms[term.start()].append((at, rows, label))
-                                    continue
+                                    env = src.expanded_bindings[line].get(use, {})
+                                    if "[" not in env.get(term[0], env.get(term[0].strip("{}"), "")):
+                                        src.member_terms[term.start()].append((at, rows, label))
+                                        continue
                             src.member_terms[pos].append((at, rows, label))
                             _, sep, label = label.rpartition("::")
                             if not sep:

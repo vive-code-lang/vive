@@ -521,6 +521,12 @@ carries those choices to both occurrences of `price`. In the generated
 and then `Regular`. Passing `Fare::{Standard}.low` to `Units` keeps
 the two fees, 5 and 7.
 
+In this [indexed byte value](../tests/migration/indexed_pair.vive491),
+`Quote` selects the column and `Add` selects the catalog. The first
+index reads a cell and the second reads its first byte. The patch
+carries each selection with the row that supplied it. The bytes are
+66, 68, 70 and 72, so the result is 66687072.
+
 In [two generated procedures](../tests/migration/generated_fees.vive491),
 `Base_{stop}` names the base fee at the original stop. The inner
 `stop` changes `Fee::Pier` in `ticket_Pier` and `Fee::Riverside`

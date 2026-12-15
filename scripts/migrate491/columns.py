@@ -526,6 +526,8 @@ def _bind(src, choices, kind, renamed, project=None):
         t = tokens[i]
         if (target := names.get(t.text, t.text)) != t.text:
             src.replace(t.start, t.end, target)
+            if kind == "indexed":
+                src.selector_marks[t.start] = len(t.text), target
 
 
 def digit_rows(src, sites, argument):
