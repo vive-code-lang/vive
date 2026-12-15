@@ -1,10 +1,10 @@
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -343,4 +343,61 @@
+@@ -343,4 +343,62 @@
    return destinations
  
 +private def reportOrder (t : Token) (c : Callable) (args : Array Expr)
-+    (frame tested : Bool) (complete := false) (written : Array Expr := args) : Compile Unit := do
++    (cells : Std.HashSet Nat) (frame tested : Bool) (complete := false) (written : Array Expr := args) : Compile Unit := do
 +  let state ← get
 +  let report := fun (order : Lean.Json) => show Compile Unit from do
 +    let pos := Lean.toJson (state.cursor.path,t.line,t.column)
@@ -54,7 +54,8 @@
 +      else if readLater && held then "value"
 +      else if place.isSome || (e matches .literal .. | .boolean ..) then "place"
 +      else if read_ && mark.isEmpty then "value" else "selected"
-+    kinds := kinds.push (kind,if field then original.get! else if kind == "value" then f.type.getD "" else "")
++    kinds := kinds.push (kind,if field then original.get! else if kind == "value" then f.type.getD ""
++      else if window && cells.contains i then "cells" else "")
 +  let localTest := cuts || (complete && !t.migrationRows.isEmpty && projected && args.any mayEdit)
 +  if delayed || localTest || kinds.any (·.1 == "snapshot") then
 +    report (Lean.Json.mkObj [("late",Lean.toJson delayed),("tested",Lean.toJson localTest),("inputs",Lean.toJson kinds)])
@@ -62,23 +63,23 @@
 +
  def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
      (expected : Option String := none)
-@@ -348,4 +405,5 @@
-   let ⟨t,_,callee⟩ := call
-   let args ← call.operands
-+  reportOrder t callee args false test?.isSome (test?.any fun test => !test.outputs.isEmpty) call.args
-   let hints ← if !callee.typeParams.isEmpty then do
-     let results ← match dests with
-@@ -470,4 +528,10 @@
+@@ -470,4 +528,5 @@
      unless args.length == formals.size do problem target "supply every frame position for this call"
      callee? := some c
++  let mut cells : Std.HashSet Nat := {}
+   let mut edits := args.foldl (fun n a => n + a.value.edits) 0
+   let mut saved : WindowCaptures := {}
+@@ -531,4 +590,10 @@
+       saved := bounds
+       actuals := actuals.push f.name
 +  if let some c := known then
 +    let exprs := args.toArray.map fun arg => match arg.value with
 +      | .place n => Expr.name (target.toSite.token n)
 +      | .window n a b => Expr.window (.name (target.toSite.token n)) target.toSite a b
 +      | .resident e => e
-+    reportOrder target c exprs true ((← peek).text != "?")
-   let mut edits := args.foldl (fun n a => n + a.value.edits) 0
-   let mut saved : WindowCaptures := {}
++    reportOrder target c exprs cells true ((← peek).text != "?")
+   if residents.rows.isEmpty then return .places actuals.toList
+   let c := callee?.get!
 --- a/core/Vive/Surface/Frame/Expressions/Value.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Value.lean
 @@ -76,4 +76,6 @@

@@ -136,6 +136,13 @@ so an invalid prefix still skips later argument edits. If a later cut reads or
 forwards a name the tuple shadows, a `place` alias makes the new binding visible
 after the last initializer.
 
+In a tested call on packed cells, draft 491 converted the offset and
+count to bytes after evaluating both bounds. Migration adds a `guard`
+using the parent's `.stride` where that conversion can overflow.
+Overflow takes the enclosing failure path and skips later arguments.
+If both conversions succeed, a window beyond the parent's extent
+still takes the call's local refusal path after all arguments run.
+
 A draft frame call could read a saved window coordinate from a shadowing
 local. Calls could also take a packed window's stride from that local.
 Migration requests review and leaves the source unchanged in these cases.

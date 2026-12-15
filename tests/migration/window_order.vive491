@@ -15,8 +15,21 @@ fn stamp(edit data:mutbytes, a b:word):word
     body[0] = 7
   return seen
 
+fn touch(edit cells:mutbytes<u24le>, value:word)
+  cells[0] = value
+
+fn select(edit cells:mutbytes<u24le>, i:word):word
+  seen := 0
+  on fail return 10 +% seen
+  if try touch(edit cells[i,tick(edit seen)?],tick(edit seen)?)
+    return 3
+  return seen
+
 fn main():word
   row:u8[4] := ..0
+  guard select(edit row.u24le, 0)? == 3
+  guard select(edit row.u24le, 0x5555555555555555)? == 2
+  guard select(edit row.u24le, 0x5555555555555556)? == 11
   refused := stamp(edit row[..],5,5)?
   writes := stamp(edit row[..],0,0)?
   last := stamp(edit row[..],1,2)?

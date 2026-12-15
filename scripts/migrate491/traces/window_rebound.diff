@@ -1,11 +1,13 @@
 --- a/core/Vive/Surface/Frame/Expressions/Capture.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Capture.lean
-@@ -136,5 +136,18 @@
+@@ -135,8 +135,21 @@
+ 
  def windowActual (eval : Expr → Compile String) (root : String) (first count : Expr)
 -    (later : Bool) (saved : WindowCaptures) : Compile (String × WindowCaptures) := do
-+    (later : Bool) (saved : WindowCaptures) (frame := false) : Compile (String × WindowCaptures) := do
++    (later : Bool) (saved : WindowCaptures) (frame := false) : Compile (String × WindowCaptures × Bool) := do
    let stride := (← cellFormat? (← nameType root)).elim 1 (·.layout.bytes)
    let (a,n,next) ← windowBounds eval first count later saved stride
+-  return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
 +  let s ← get
 +  unless s.bindings.isEmpty do
 +    let site := fun (e : Expr) => Lean.toJson (s.cursor.path,e.site.line,e.site.column)
@@ -19,13 +21,37 @@
 +      if stored != stride then
 +        let event := Lean.Json.arr #[Lean.toJson "window_stride",site first,Lean.toJson (root,stride,stored)]
 +        dbg_trace ("VIVE491 " ++ event.compress)
-   return (root ++ "[" ++ a ++ "," ++ n ++ "]",next)
++  return (root ++ "[" ++ a ++ "," ++ n ++ "]",next,stride != 1)
+ 
+ end Expressions
 --- a/core/Vive/Surface/Frame/Expressions/Calls.lean
 +++ b/core/Vive/Surface/Frame/Expressions/Calls.lean
-@@ -498,5 +498,5 @@
-     | .window _ first count =>
+@@ -220,2 +220,3 @@
+   owners : Array TemporaryOwner
++  cells : Std.HashSet Nat
+ 
+@@ -227,2 +228,3 @@
+   let mut windows : Std.HashMap String String := {}
++  let mut cells : Std.HashSet Nat := {}
+   let mut views : Callables.ViewReads := {}
+@@ -273,3 +275,4 @@
+       let width := windowCount receiver name count
+-      let (value,next) ← windowActual eval.coordinateInput name first width (i < last) saved
++      let (value,next,scaled) ← windowActual eval.coordinateInput name first width (i < last) saved
++      if scaled then cells := cells.insert i
+       saved := next
+@@ -317,3 +320,3 @@
+     names := names.insert formal dst
+-  return {names,windows,residents,owners}
++  return {names,windows,residents,owners,cells}
+ 
+@@ -418 +421,2 @@
+-  let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
++  let ⟨places,windows,residents,owners,cells⟩ ← eval.captureInputs t callee args hints
++  reportOrder t callee args cells false test?.isSome (test?.any fun test => !test.outputs.isEmpty) call.args
+@@ -558,3 +562,4 @@
        let width := windowCount (.name (target.toSite.token actual)) actual count
 -      let (value,next) ← windowActual eval.coordinateInput actual first width (edits > 0) saved
-+      let (value,next) ← windowActual eval.coordinateInput actual first width (edits > 0) saved (frame := true)
++      let (value,next,scaled) ← windowActual eval.coordinateInput actual first width (edits > 0) saved (frame := true)
++      if scaled then cells := cells.insert actuals.size
        saved := next
-       actuals := actuals.push value

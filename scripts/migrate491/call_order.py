@@ -147,6 +147,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
         return name
 
     minimum = {}
+    units = [ty for kind, ty in fields if kind == "window"]
     windows = 0
     for i, (arg, forwarded) in enumerate(args):
         kind, ty = fields[i] if computed else ("place", "")
@@ -189,6 +190,14 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
         if mark == ".." and first != "0":
             steps.append((f"guard {first} <= {limit}", 0, 0))
         if event["tested"] and hi:
+            # The draft checked each byte conversion after both coordinates.
+            # Overflow took the enclosing refusal before the local extent test.
+            if units[windows - 1] == "cells":
+                count = f"({limit} -% {first})" if mark == ".." and first != "0" else limit
+                # Packed cells take at most eight bytes.
+                for bound in (first, count):
+                    if not bound.isdecimal() or int(bound) * 8 >= 2**64:
+                        steps.append((f"guard {bound} <= 0xffffffffffffffff / {parent}.stride", 0, 0))
             if first.isdecimal() and limit.isdecimal():
                 end = int(limit) if mark == ".." else int(first) + int(limit)
                 if end < 2**64:
@@ -201,7 +210,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
             else:
                 checks.extend((f"{first} <= {extent}", f"{limit} <= {extent} - {first}"))
 
-    if windows != sum(kind == "window" for kind, _ in fields):
+    if windows != len(units):
         raise ValueError("locate the expanded windows before testing this call")
     checks.extend(f"{n} <= {extent}" for extent, n in minimum.items() if n)
     if not event["late"] and not last_copy and not checks:
