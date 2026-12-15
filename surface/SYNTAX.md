@@ -1186,6 +1186,10 @@ elements. For example, `type Byte = Mark<u8>` supplies `u8` even
 in a `Box<Byte>`. A separate `type Other<I> = u8` supplies no
 argument for `Mark<I>`.
 
+With `type Label<P> = word` and `count:Label<f32>`, the expression
+`count -% 1 -% 1` subtracts twice at word width. Passing this result
+to a `Label<P>` input still supplies `f32` for `P`.
+
 A record constructor can infer a parameter from a matching field.
 Given `record Tagged<I> tag:Mark<I> value:I derive copy forget`,
 `Tagged(tag, 255)?` with `tag:Mark<u8>` constructs a `Tagged<u8>`.

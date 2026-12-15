@@ -129,6 +129,28 @@ fn relay(x y:u8[]) => tail<u8>(x, y)?
         self.source.write_text(f"signature Tail item:word\npub fn caller({' '.join(names)}:word, ..tail:Tail):word => tail.item\n")
         assert [p["name"] for p in self.signature("caller")["parameters"]] == [*names, "tail.item"]
 
+    def test_long_infix_operands(self):
+        condition = "n == 0 || " * 65536 + "1 / n == 0"
+        self.source.write_text(f"pub fn caller(n:word):word\n  guard {condition}\n  return 7\n")
+        result = subprocess.check_output([VIVE, "run", self.source, "caller", "0"])
+        assert json.loads(result) == {"status": "ok", "result": 7}
+        cast = "n" + " +% word(1)" * 131072
+        self.source.write_text(f"pub fn caller(n:word,b:bool):word => ({cast}) ^ b\n")
+        value = subprocess.check_output([VIVE, "run", self.source, "caller", "0", "true", "--fuel", "524288"])
+        self.assertEqual(json.loads(value)["result"], 131073)
+        value = "x" + " -% 1" * 131072
+        self.source.write_text(f"""type Label<P> = word
+fn factor<P:float>(ratio:P,n:Label<P>):P => if n == 0 then ratio else 0.0
+pub fn caller(x:Label<f32>) -> result:word
+  y := factor(2.0, {value})? + 1.0
+  return y.bits
+""")
+        result = subprocess.check_output([VIVE, "run", self.source, "caller", "131072", "--fuel", "262144"])
+        assert json.loads(result) == {"status": "ok", "result": 0x40400000}
+        self.source.write_text("pub fn caller(b:bool):bool => b" + " ^ b" * 8191 + "\n")
+        result = subprocess.check_output([VIVE, "run", self.source, "caller", "true"])
+        assert json.loads(result) == {"status": "ok", "result": 0}
+
     def test_long_word_edit(self):
         body = "".join(f"  set x {i}\n" for i in range(65536))
         self.source.write_text("pub proc caller ( edit x:word ) ok = err =\n" + body + "  return ok\nend\n")

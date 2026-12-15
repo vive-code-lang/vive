@@ -325,27 +325,24 @@ def signedLiterals (a b : Expr) :=
 /-- The default signedness of integer literal expressions. A typed data
     operand fixes its own width. Neither a shift count nor a condition
     constrains the type of the value. -/
-def literalSign? : Expr → Option Bool
-  | .literal .. => some false
-  | e@(.unary op x) =>
-    if negativeAtom e then some true
-    else if op.text == "~" || op.text == "-" then literalSign? x else none
-  | .binary op x (.literal ..) =>
-    if arithmeticOperator op.text then literalSign? x else none
-  | .binary op x y =>
-    if (IntegerOp.shift? op.text).isSome then literalSign? x
-    else if y matches .name .. | .field .. | .index .. | .boolean .. then none
-    else do
-      let a ← literalSign? x
-      guard (commonArithmetic op.text)
-      let b ← literalSign? y
-      return a || b
-  | .call {text := "if word", ..} ⟨[_,x,y]⟩ => do
-    let a ← literalSign? x
-    let b ← literalSign? y
-    return a || b
-  | .propagate _ arg => literalSign? arg
-  | _ => none
+def literalSign? (e : Expr) := sign e false
+where
+  sign : Expr → Bool → Option Bool
+    | .literal .., signed => some signed
+    | e@(.unary op x), signed =>
+      if negativeAtom e then some true
+      else if op.text == "~" || op.text == "-" then sign x signed else none
+    | .binary op x (.literal ..), signed =>
+      if arithmeticOperator op.text then sign x signed else none
+    | .binary op x y, signed =>
+      if (IntegerOp.shift? op.text).isSome then sign x signed
+      else do
+        let signed ← sign y signed
+        guard (commonArithmetic op.text)
+        sign x signed
+    | .call {text := "if word", ..} ⟨[_,x,y]⟩, signed => do sign y (← sign x signed)
+    | .propagate _ x, signed => sign x signed
+    | _, _ => none
 
 def contextualInteger (e : Expr) := (literalSign? e).isSome
 

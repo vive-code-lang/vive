@@ -209,11 +209,12 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some fmt ← cellFormat? (some ty) then return (PackedLayout.ofFormat fmt).valueType
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
-    if (IntegerOp.shift? op.text).isSome then return arithmeticType (← numberHint (bindingHint true x))
     let operand := bindingHint (projecting || arithmeticOperator op.text)
-    let left ← numberHint (operand x)
-    let right ← numberHint (operand y)
-    return ← (operandContext (← get)).binaryType op.text x y left right
+    return ← Expr.foldInfix arithmeticOperator op x y (fun arg _ => operand arg) fun op x y first second => do
+      let left ← numberHint (pure first)
+      if (IntegerOp.shift? op.text).isSome then return arithmeticType left
+      let right ← numberHint second
+      (operandContext (← get)).binaryType op.text x y left right
   | .call t args =>
     if projecting then
       if let some ty := producerType? (← get) t args then return ty.spelling

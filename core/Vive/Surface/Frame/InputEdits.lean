@@ -25,7 +25,10 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
     return false
   | .unary op e => if op.text == "move" then pure true else writes builtin e
   | .propagate _ e | .field e _ => writes builtin e
-  | .index a _ b | .binary _ a b => writes builtin a <||> writes builtin b
+  | .index a _ b => writes builtin a <||> writes builtin b
+  | .binary op a b =>
+    Expr.foldInfix (fun _ => true) op a b (fun arg _ => writes builtin arg)
+      fun _ _ _ left right => if left then pure true else right
   | .window a _ b c => writes builtin a <||> writes builtin b <||> writes builtin c
   | _ => pure false
 

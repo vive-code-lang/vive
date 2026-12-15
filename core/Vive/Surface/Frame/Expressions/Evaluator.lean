@@ -92,6 +92,10 @@ private def booleanPeer (e other : Expr) (dest : Option String) (peer : Compile 
     booleanError e dest name
   return some (name,domain)
 
+@[inline] def operandPeer? (e other : Expr) (peer : Compile String) (dest : Option String)
+    (width := e) : Compile (Option String) := do
+  (operandContext (← get)).peerType? width other (numberType e) peer (Option.join <$> dest.mapM placeType)
+
 def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Option String := none) : Compile String := do
   let resolve := fun t : Token => do numericConstructor? {t with text := ← callAt t}
   if let some n ← (← get).shapes.immediate? resolve nameType e other then return toString n
@@ -108,7 +112,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
     if let some ty := (← saved.mapM placeType).join then return ty
     numberType other
   if booleanSyntax e then return ← eval.word e ((← booleanPeer e other dest peer).map Prod.fst)
-  if let some ty ← (operandContext (← get)).peerType? e other (numberType e) peer (Option.join <$> dest.mapM placeType) then
+  if let some ty ← operandPeer? e other peer dest then
     if resultCall e then return ← eval.numberInput e false (some ty)
     return ← eval.value e (some (← freshSlot ty))
   if let some n := negatedInteger? e then
@@ -121,8 +125,12 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest saved : Optio
     promoteInteger e.site src ty domain
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
-    (shifted := false) : Compile (String × String) := Observe.group do
-  let first := fun value => do holdBefore lhs (← inputSlot value (mayEdit rhs)) rhs
+    (shifted := false) (ready : Option String := none) : Compile (String × String) := Observe.group do
+  let first := fun value => do
+    let slot ← match ready with
+      | some x => pure (x,false)
+      | none => inputSlot value (mayEdit rhs)
+    holdBefore lhs slot rhs
   if shifted then
     let l ← first (eval.intOperand lhs lhs dest)
     return (l, ← eval.numberInput rhs)
@@ -206,32 +214,43 @@ def Evaluator.directMembership? (eval : Evaluator) (t : Token) (args : Array Exp
   between peer?.isSome vs[0]! vs[1]! vs[2]!
   return true
 
-def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
-    (parent : Option (BooleanContext String) := none) : Compile Unit := do
-  let route := (← get).observed.map fun _ => parent.getD (.result yes no)
-  match e with
-  | .call t args =>
+private def Evaluator.testLeaf (eval : Evaluator) (e : Expr) (yes no : String)
+    (route : Option (BooleanContext String)) : Compile Unit := do
+  if let .call t args := e then
     if ← eval.directMembership? t args ["->",yes,no] then return
-  | .unary t arg =>
-    if t.text == "!" then return ← eval.branch arg no yes (route.map .negate)
-  | .binary t lhs rhs =>
-    if t.text == "&&" || t.text == "||" then
-      let right ← freshLabel
-      let initial := route.map fun outer =>
-        if t.text == "&&" then BooleanContext.both right outer else .either right outer
-      if t.text == "&&" then eval.branch lhs right no initial else eval.branch lhs yes right initial
-      mark t.toSite right
-      return ← eval.branch rhs yes no route
+  if let .binary t lhs rhs := e then
     if let some cmp := comparison? t.text then
       let (a,b) ← eval.pair lhs rhs none true
       let (op,x,y) ← predicateOperands e cmp a b
       Observe.condition t.text a b route
       emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
       return
-  | _ => pure ()
   let x ← eval.conditionInput e
   Observe.condition ">" x "0" route
   emit e.site ["lt","0",x,"->",yes,no]
+
+def Evaluator.branch (eval : Evaluator) (e : Expr) (yes no : String)
+    (parent : Option (BooleanContext String) := none) : Compile Unit := do
+  let route := (← get).observed.map fun _ => parent.getD (.result yes no)
+  walk e yes no route []
+where
+  walk (e : Expr) (yes no : String) (route : Option (BooleanContext String))
+      (pending : List (Compile Unit)) : Compile Unit :=
+    let finish := do
+      eval.testLeaf e yes no route
+      for next in pending do next
+    match e with
+    | .unary {text := "!", ..} arg => walk arg no yes (route.map .negate) pending
+    | .binary t lhs rhs =>
+      if t.text == "&&" || t.text == "||" then do
+        let right ← freshLabel
+        let next := do
+          mark t.toSite right
+          walk rhs yes no route []
+        if t.text == "&&" then walk lhs right no (route.map (.both right ·)) (next :: pending)
+        else walk lhs yes right (route.map (.either right ·)) (next :: pending)
+      else finish
+    | _ => finish
 
 /-- Select the requested words under negation and short-circuit operators.
     Boolean receivers select one or zero. -/

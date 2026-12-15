@@ -212,11 +212,12 @@ private def OperandContext.aliasInput? (h : OperandContext m) : Expr → m (Opti
   | e@(.binary op x y) => do
     if predicateSyntax e then return some "bool"
     let number := h.shapes.numberType h.calls.storageType?
-    let a := (← h.aliasInput? x).map number
-    if (IntegerOp.shift? op.text).isSome then return a.map arithmeticType
-    let b := (← h.aliasInput? y).map number
-    let some t := a <|> b | return none
-    return some (h.binaryScalar op.text x y (a.getD t) (b.getD t))
+    Expr.foldInfix arithmeticOperator op x y (fun arg _ => h.aliasInput? arg) fun op x y first second => do
+      let a := first.map number
+      if (IntegerOp.shift? op.text).isSome then return a.map arithmeticType
+      let b := (← second).map number
+      let some t := a <|> b | return none
+      return some (h.binaryScalar op.text x y (a.getD t) (b.getD t))
   | .call {text := "[]", ..} ⟨args⟩ => do
     let mut rows := #[]
     for x in args.attach do
@@ -339,11 +340,11 @@ private def OperandContext.evidence (h : OperandContext m) : Expr → m Evidence
     if op.text == "~" || op.text == "-" then return ← h.evidence x
     return .typed
   | .binary op x y => do
-    if (IntegerOp.shift? op.text).isSome then return ← h.evidence x
-    unless commonArithmetic op.text do return .typed
-    let left ← h.evidence x
-    if left matches .typed then return .typed
-    return left.join (← h.evidence y)
+    unless arithmeticOperator op.text do return .typed
+    Expr.foldInfix arithmeticOperator op x y (fun arg _ => h.evidence arg) fun op _ _ left right => do
+      if left matches .typed then return left
+      if (IntegerOp.shift? op.text).isSome then return left
+      return left.join (← right)
   | .call {text := "if word", ..} ⟨[_,x,y]⟩ => do
     let left ← h.evidence x
     if left matches .typed then return .typed
@@ -426,17 +427,24 @@ private def OperandContext.atWidth (k : Evidence) (ty : String) : Evidence :=
   if resultCall e then return false
   h.contextualCall e
 
-/-- A receiver cannot retype arithmetic with a typed data operand.
-    Check the last name before traversing the chain. A shift count supplies no width. -/
+/-- A receiver can supply a width only if the first data operand is
+    a literal, a decimal or a call. -/
+def contextualHead : Expr → Bool
+  | .unary _ x | .binary _ x _ | .propagate _ x => contextualHead x
+  | .name t => t.isBase10
+  | .literal .. | .call .. => true
+  | _ => false
+
+/-- Check the last operand before traversing the chain. A shift
+    count cannot fix the width of the value being shifted. -/
 private def takesPrecision : Expr → Bool
-  | .binary op x (.name t) => (t.isBase10 || (IntegerOp.shift? op.text).isSome) && first x
-  | e => first e
-where
-  first : Expr → Bool
-    | .unary _ x | .binary _ x _ | .propagate _ x => first x
-    | .name t => t.isBase10
-    | .literal .. | .call .. => true
-    | _ => false
+  | .binary op x y =>
+    let fixed := match y with
+      | .name t => !t.isBase10
+      | .field .. | .index .. => true
+      | _ => booleanSyntax y
+    (!fixed || (IntegerOp.shift? op.text).isSome) && contextualHead x
+  | e => contextualHead e
 
 /-- A call may spell the literal default with an applied alias such as Same<word>. -/
 private def OperandContext.defaultInteger (ty : String) :=
