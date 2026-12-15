@@ -191,7 +191,7 @@ private def Scope.iteration? (g : Scope) (ts : Array Token) : Option (Array Toke
   -- In an ungrouped tuple, several fields can themselves be inputs.
   -- Prefer the separator immediately before a named collection or list.
   let source := fun pos => ts[pos]?.any (·.text == "[") ||
-    (Pass.finish (reference <* expect "<eof>") {path := "", tokens := ts, pos}).toOption.isSome
+    (Pass.finish (reference <* Frame.Family.opened <* expect "<eof>") {path := "", tokens := ts, pos}).toOption.isSome
   let pos ← Frame.Family.separator? ts 2 (·.text) <|>
     Frame.Logical.Layout.Line.firstIndex? ts (fun i t => open_ t && source (i+1)) 3 <|>
     Frame.Family.separator? ts 2 (fun t => if open_ t then "in" else t.text)

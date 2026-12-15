@@ -4314,7 +4314,8 @@ If `shade` defaults to `R`, a caller can still select `Tint_B` for
 array size and the report. Look under `collections` for the rows
 of each matching code family or table in a loop over `Tint_{shade}`.
 For `Tint_{shade}(..)`, the entries list record fields in declaration
-order. A declaration with `..Tint_{shade}:u8` lists
+order, even if a template input supplies the loop’s `in`.
+A declaration with `..Tint_{shade}:u8` lists
 the selected labels under `fieldGroups`. Reordering those labels
 changes which field a positional argument initializes.
 In a declaration family with `Keys=Alt`, the size in

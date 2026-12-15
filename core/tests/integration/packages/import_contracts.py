@@ -1066,6 +1066,9 @@ pub fragment Visit syntax x syntax y syntax sep=in
     ..body
 """
     assert capture(supplied) != capture(supplied.replace("1 4, 2 5", "2 5, 1 4"))
+    fields = supplied.replace("static table Choices\n  1 4, 2 5", "record Choices a b:u8 derive copy forget")
+    fields = fields.replace("sep Choices", "sep Choices(..)")
+    assert capture(fields) != capture(fields.replace("a b:u8", "a b c:u8"))
     raw = select.replace("  static for v in Choices\n    if x == v\n      ..body", "  select.lt y x 5 23 17\n  ..body")
     assert capture(raw) != capture(raw.replace("select.lt y", "select.lt x"))
     label = "pub fragment Visit(syntax n)\n  if n == 1 goto end\n  ..body\n  end:\n"
