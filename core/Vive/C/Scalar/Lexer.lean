@@ -84,16 +84,21 @@ private def indexed (x : Char) : Option (Bool × Token) :=
 
 def symbol (x : Char) (tail : List Char) : Option (Token × List Char) := do
   let (compound,one) ← punctuator x
-  if let y::rest := tail then
-    -- A separator or the start of a name or number ends a single punctuator.
-    if compound && !(spaces y || continuesName y) then
-      let pair := String.mk [x,y]
-      if outside.contains pair then none
-      if pairTokens.contains pair then
-        if (pair == "<<" || pair == ">>") then
-          if let '=' :: more := rest then return (.symbol (pair ++ "="),more)
-        return (.symbol pair,rest)
-  return (one,tail)
+  let single := (one,tail)
+  let y::rest := tail | return single
+  -- A separator or a name or number ends a single punctuator.
+  unless compound && !(spaces y || continuesName y) do return single
+  let pair := String.mk [x,y]
+  if outside.contains pair then none
+  else if pairTokens.contains pair then
+    return if (pair == "<<" || pair == ">>") && rest.head? == some '=' then
+      (.symbol (pair ++ "="),rest.drop 1) else (.symbol pair,rest)
+  else return single
+
+/-- Append the rest of the identifier directly to its result string. -/
+def takeName (acc : String) : List Char → String × List Char
+  | [] => (acc,[])
+  | x :: xs => if continuesName x then takeName (acc.push x) xs else (acc,x :: xs)
 
 /-- Internal scan with source-length fuel and a reverse token accumulator. -/
 def scan (fuel : Nat) (chars : List Char) (acc : Tokens)
@@ -104,8 +109,8 @@ def scan (fuel : Nat) (chars : List Char) (acc : Tokens)
   | k+1, x::xs => do
     if spaces x then scan k xs acc numberEnd
     else if startsName x then
-      let (name,rest) := xs.span continuesName
-      scan k rest (.name (String.mk (x :: name)) :: acc) numberEnd
+      let (name,rest) := takeName (String.singleton x) xs
+      scan k rest (.name name :: acc) numberEnd
     else if x.isDigit then
       let (digits,tail) := xs.span Char.isDigit
       let n ← decimal (x :: digits)

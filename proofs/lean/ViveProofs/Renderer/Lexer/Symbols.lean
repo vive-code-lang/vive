@@ -67,14 +67,7 @@ private theorem paired (ok : pair c d ∈ pairTokens) :
   obtain ⟨start,one,more⟩ := compound (List.mem_append.mpr (Or.inr ok))
   have safe := permitted ok
   unfold pair at ok safe
-  cases cs with
-  | nil => simp [symbol,punctuator,more,start,one,ok,safe,pair]
-  | cons x xs =>
-    by_cases h : x = '='
-    · subst x
-      simp [symbol,punctuator,more,start,one,ok,safe,pair]
-      split <;> rfl
-    · simp [symbol,punctuator,more,start,one,ok,safe,pair,h]
+  simp [symbol,punctuator,more,start,one,ok,safe,pair]
 
 theorem symbol_iff : symbol c cs = some (token,rest) ↔ Symbol c cs token rest := by
   constructor

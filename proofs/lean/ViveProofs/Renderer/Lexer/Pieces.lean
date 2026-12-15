@@ -10,6 +10,13 @@ open Vive.C.Scalar (Token Tokens)
 open Vive.C.Scalar.Lexer
 
 open Grammar.Lexical (Name)
+
+private theorem takeName_eq (s : String) (cs : List Char) :
+    takeName s cs = (String.mk (s.toList ++ cs.takeWhile continuesName),cs.dropWhile continuesName) := by
+  induction cs generalizing s with
+  | nil => cases s; simp [takeName,String.toList]
+  | cons x xs ih =>
+    cases h : continuesName x <;> cases s <;> simp [takeName,h,ih,String.push,String.toList,List.append_assoc]
 open Wire (Numeral)
 
 inductive Piece : List Char → Option Token → List Char → Prop where
@@ -45,7 +52,7 @@ theorem Piece.advance (h : Piece src token tail) (acc : Tokens) (n : Nat) :
     rcases text with ⟨_ | ⟨x,xs⟩⟩
     · contradiction
     · obtain ⟨start,front,more⟩ := end_.present valid
-      simp [scan,CoreSyntax.span_eq,start_not_space start,start,front,more]
+      simp [scan,takeName_eq,start_not_space start,start,front,more]
   | @numeral v ds more tok tail valid mark =>
     cases ds with
     | nil => exact (valid.nonempty rfl).elim
@@ -61,7 +68,7 @@ theorem Piece.advance (h : Piece src token tail) (acc : Tokens) (n : Nat) :
 theorem step (ok : scan (n+1) (c :: cs) acc = some result) :
     ∃ token tail, Piece (c::cs) token tail ∧ scan n tail (token.toList ++ acc) = some result := by
   rw [scan] at ok
-  simp only [CoreSyntax.span_eq] at ok
+  simp only [takeName_eq,CoreSyntax.span_eq] at ok
   split at ok
   · rename_i white
     exact ⟨_,_,.white (white_iff.mp white),ok⟩
