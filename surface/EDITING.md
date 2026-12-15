@@ -219,6 +219,20 @@ reachable refusal with no writes. Allocation and external calls are
 possibilities, not measured costs. A missing worker summary cannot certify
 absence of effects. The contract flag does not gate optimizer summaries.
 
+Add `--explain-calls` to inspect `changed_direct_calls` when a forwarding
+edit keeps the same signature. Read the `before` and `after` lists for
+each changed caller. `pc` is the checked instruction index, `slots` are
+the physical arguments in callee order, and `success` and `refusal` are
+continuation indices. `places` identifies the caller's frame arguments at
+those positions, with null for local slots. For example, changing
+`charge(..)?` to `charge(.., fee: base)?` can replace `[base, fee]`
+with `[base, base]` even if both procedures keep their public types.
+`windows` and `types` retain the checked selections.
+A callee can move even when its short name stays the same. Slot numbers
+include temporaries and can change after an unrelated edit. This is not
+a source evaluation trace: indirect calls, inlined operations and bodies
+unavailable in an archive need separate review.
+
 Check `changed_providers` even if the public contract stayed fixed.
 `changed_workers` compares origins, checked bodies and call edges, including
 private helpers. `affected_callers` walks the previous and proposed graphs,

@@ -77,6 +77,23 @@ class PackageReview(unittest.TestCase):
         self.assertCountEqual(builds['warm']['checked'] + [reader], builds['clean']['checked'])
         self.assertIn(reader, initial['checked'])
 
+    def test_forwarding_override_changes_binding_without_changing_interface(self):
+        for root in (self.old, self.new):
+            (root / 'vive.toml').write_text('[package]\nlanguage=\"1\"\nname=\"prices\"\nversion=\"1\"\n')
+            args = '..' if root == self.old else '.., fee: base'
+            (root / 'lib.vive').write_text('fn charge(base fee:word):word => base + fee\n'
+                                           f'pub fn price(base fee:word):word => charge({args})?\n')
+        report = review(self.old, self.new, explain_calls=True)
+        self.assertFalse(report['changed_contracts'])
+        change, = report['changed_direct_calls']
+        before, = change['before']
+        after, = change['after']
+        self.assertEqual(before['callee'], 'prices@1/lib.vive::charge')
+        self.assertEqual(after['callee'], before['callee'])
+        self.assertEqual(before['places'][:2], ['base', 'fee'])
+        self.assertEqual(after['places'][:2], ['base', 'base'])
+        self.assertNotEqual(after['success'], after['refusal'])
+
     def test_provider_and_stale_inputs(self):
         manifest = self.new / 'vive.toml'
         manifest.write_text(manifest.read_text() + '\n[providers]\n"policy.vive"="policy-core.vive"\n')
