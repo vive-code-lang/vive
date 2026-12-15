@@ -306,11 +306,11 @@ def Callee.prepare (callee : Callee) (given : List Input) (dest : Option (List D
   return (⟨bound.val,written⟩,frame)
 
 private def Callee.dispatch (callee : Callee) (supplied : Arguments) (frame : CallFrame)
-    (edge : Option Core.Check.Continuation := none) : Read (List String) := do
+    (bound : Bool) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let span ← supplied.invoke (frame.invoke callee.target supplied.inputs (edge.getD .propagate))
   let results ← frame.accepted callee.target.toSite supplied
   unless results.names = callee.signature.successResults.map (·.name) ∧
-      CallOutputs.roles span.failure? = failureRoles callee.signature results frame.destinations.isSome do
+      CallOutputs.roles span.failure? = failureRoles callee.signature results bound do
     throw "logical call result arity"
   let ctx ← read
   let plan := InvocationPlan.mk callee.written (frame.signature.applied (callee.symbol ctx)) (callee.workerSignature ctx frame.signature.frame)
@@ -321,7 +321,7 @@ private def Callee.dispatch (callee : Callee) (supplied : Arguments) (frame : Ca
 def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) (edge : Option Core.Check.Continuation := none) : Read (List String) := do
   let (supplied,frame) ← callee.prepare given dest expected edge
-  callee.dispatch supplied.val frame edge
+  callee.dispatch supplied.val frame dest.isSome edge
 
 private def relayPlan (site : Site) (target owner slot : String) (state : List String) (at_ : String)
     (source : Option {r : EditCall.Relay // r.written.toSite = site ∧ r.at owner slot} := none)
@@ -558,6 +558,6 @@ def Callee.publishLoans (c : Callee) (types : List String) (given : List Input)
   if s.val.owners.isEmpty && s.val.inputs.all (·.bounds?.isNone) && Vive.allDistinct sources then
     for src in sources, (_,dst) in frame.vacant do effect site "borrow.place" [dst,src]
     return (← frame.accepted site s.val).results
-  (← siblingCallee site types).dispatch s.val frame
+  (← siblingCallee site types).dispatch s.val frame dest.isSome
 
 end Vive.Compiler.Correspondence.Framed
