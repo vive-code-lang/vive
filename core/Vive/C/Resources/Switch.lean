@@ -28,23 +28,23 @@ def callField (ts : Tokens) : Option (FieldCall × Tokens) := do
   let i ← memberIndex? label
   return (⟨p,i,invoke.target⟩,rest)
 
-private def branches : Nat → Tokens → Option (List Arm × Tokens)
-  | _, .symbol "}" :: tail => some ([],tail)
-  | n+1, .name "case" :: .number tag :: .symbol ":" :: ts => do
-    let (calls,ts) := Scalar.TokenReader.many callField ts
-    let ts ← consume "break;" ts
-    let (rest,tail) ← branches n ts
-    return (⟨tag,calls⟩ :: rest,tail)
-  | _,_ => none
+private def branch (ts : Tokens) : Option (Arm × Tokens) := do
+  let .name "case" :: .number tag :: .symbol ":" :: rest := ts | none
+  let (calls,tail) := Scalar.TokenReader.many callField rest
+  return (⟨tag,calls⟩,← consume "break;" tail)
 
-def switch_ (ts : Tokens) := (consume "switch ((*p).tag) {" ts).bind (branches ts.length)
+private def branches (ts : Tokens) : Option (List Arm × Tokens) := do
+  let (arms,.symbol "}" :: tail) := Scalar.TokenReader.many branch ts | none
+  return (arms,tail)
+
+def switch_ (ts : Tokens) := (consume "switch ((*p).tag) {" ts).bind branches
 
 def nullableSwitch (ts : Tokens) := do
   let ts ← consume "switch ((unsigned)((*p)" ts
   let (key,ts) := Path.read ts
   let (full,ts) ← polarity ts
   let ts ← consume ") {" ts
-  let ([case_],tail) ← branches ts.length ts | none
+  let ([case_],tail) ← branches ts | none
   guard (case_.tag = full)
   return (key,full,case_.calls,tail)
 

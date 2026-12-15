@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.CaseFields
 import Vive.Core.ScopedRecords
 import Vive.Core.Typing.Type
 import Vive.Identifier.Distinct
@@ -40,6 +41,11 @@ instance : Decidable (FieldType rs r f) := by unfold FieldType; infer_instance
 /-- Distinct case tags partition the flattened payload fields. -/
 abbrev CaseShape (r : Record) :=
   r.cases.isEmpty ∨ ((r.cases.map Prod.fst).Nodup ∧ (r.cases.map Prod.snd).sum = r.fields.length)
+
+instance (r : Record) : Decidable (CaseShape r) := by
+  unfold CaseShape
+  rw [← r.payloadCount_eq]
+  infer_instance
 
 def Nominal (rs : List Record) (r : Record) : Prop :=
   r.params.Nodup ∧ (r.fields.map (·.name)).Nodup ∧

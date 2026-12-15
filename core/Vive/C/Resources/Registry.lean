@@ -45,20 +45,22 @@ def Registry.find? (r : Registry) (name : String) := r.functions.find? (·.1.nam
 
 private abbrev Link := String → String → Option Plan
 
-private def memberPlan (link : Link) (types : List String) (origin : Nat) (base : String) (item : FieldCall) := do
+private def memberPlan (link : Link) (types : Array String) (origin : Nat) (base : String) (item : FieldCall) := do
   guard (item.base = base ∧ origin ≤ item.position)
   let pos := item.position - origin
   let child ← link (← types[pos]?) item.callee
   return Plan.field pos child
 
-def armAt (position : Nat) : List (List String) → Nat → Option (Nat × List String)
-  | [],_ => none
-  | ts :: more,i => if position < i+ts.length then some (i,ts) else armAt position more (i+ts.length)
+/-- Each field ordinal identifies the full declaring arm and its first field. -/
+def armTable (rows : List (List String)) : Array (Nat × Array String) :=
+  rows.foldl (fun acc fields =>
+    acc ++ Array.replicate fields.length (acc.size,fields.toArray)) #[]
 
 private def switchPlan (link : Link) (types : List (List String)) (arms : List Arm) :=
+  let table := armTable types
   arms.foldrM (fun arm (tail : Plan) => do
     let first ← arm.calls.head?
-    let (offset,fields) ← armAt first.position types 0
+    let (offset,fields) ← table[first.position]?
     let program ← arm.calls.foldlM (fun (head : Plan) call =>
       (memberPlan link fields offset "p" call).map head.followedBy) .done
     return program.arm arm.tag offset tail) .done
@@ -94,12 +96,15 @@ def Registry.resolve (r : Registry) : Nat → String → String → Option Plan
       | some c => return .cell (some c.cast) (← r.resolve n c.cast c.callee)
     | .object _ => if f.body.isEmpty then return .done else none
     | .product fields =>
+      if f.body.isEmpty then return .done
+      let fields := fields.toArray
       f.body.foldlM (fun (plan : Plan) item => do
         let .field call := item | none
         return plan.followedBy (← memberPlan (r.resolve n) fields 0 f.parameter call)) .done
     | .nullable fields =>
       let [.nullable path tag calls] := f.body | none
       guard (f.parameter = "p")
+      let fields := fields.toArray
       let active ← calls.foldlM (fun (head : Plan) call =>
         (memberPlan (r.resolve n) fields 0 "p" call).map head.followedBy) .done
       return .nullable path tag active

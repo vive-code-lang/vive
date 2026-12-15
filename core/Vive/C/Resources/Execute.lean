@@ -44,7 +44,7 @@ def Plan.follow (free : Retire) (go : Handler) : Plan → Payload → Option (Pa
   | .done,v => some (v,[])
   | .owner,.owner b => some (.owner .empty,[.owner b])
   | .owner,_ => none
-  | .then_ p q,v => do
+  | .after q p,v => do
     let (next,a) ← p.follow free go v
     let (out,b) ← q.follow free go next
     return (out,a ++ b)

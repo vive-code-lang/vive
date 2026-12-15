@@ -50,6 +50,12 @@ private theorem caseRange_eq (tags : List (String × Nat)) (tag first : Nat) :
   | nil => simp [caseRange,getElem!_def]; rfl
   | cons x xs ih => cases x; cases tag <;> simp [caseRange,ih,Nat.add_assoc,getElem!_def]
 
+/-- The end of the case table is the full payload width. -/
+def Record.payloadCount (r : Record) := (caseRange r.cases.length 0 r.cases).1
+
+theorem Record.payloadCount_eq (r : Record) : r.payloadCount = (r.cases.map Prod.snd).sum := by
+  simp [payloadCount,caseRange_eq]
+
 /-- Specialize only the fields of the selected alternative. -/
 private def Record.armFields (r : Record) (args : List Ty) (tag : Nat) : List (Field × Nat) :=
   let (first,count) := caseRange tag 0 r.cases

@@ -37,15 +37,26 @@ def Shapes.ofList (items : List Shape) : Shapes := items.foldr .cons .nil
 @[simp] theorem Shapes.roundtrip (xs : List Shape) : (Shapes.ofList xs).toList = xs := by
   induction xs <;> simp_all [ofList,toList]
 
+def Shapes.length (ts : Shapes) := count ts 0
+where
+  count : Shapes → Nat → Nat
+    | .nil,n => n
+    | .cons _ tail,n => count tail (n+1)
+
+@[simp] theorem Shapes.length_eq (ts : Shapes) : ts.length = ts.toList.length := by
+  have total (items : Shapes) (n : Nat) : length.count items n = n + items.toList.length := by
+    fun_induction length.count items n <;> simp_all [length.count,toList] <;> omega
+  simp [length,total]
+
 def Shape.width : Shape → Nat
-  | .product fields => fields.toList.length
+  | .product fields => fields.length
   | _ => 0
 
 def offset (before : List Shape) := (before.map Shape.width).sum
 
 def discriminant (types : Shapes) :=
-  if types.toList.length ≤ 256 then "uint8_t"
-  else if types.toList.length ≤ 65536 then "uint16_t"
+  if types.length ≤ 256 then "uint8_t"
+  else if types.length ≤ 65536 then "uint16_t"
   else "size_t"
 
 end Vive.C.Resources

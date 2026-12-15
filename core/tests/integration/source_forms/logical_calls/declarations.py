@@ -218,6 +218,16 @@ pub fn caller(edit raw:mutbytes):word
 """)
         self.check_proofs("workerSafety", "renderedObjects", "renderedDestruction")
 
+    def test_wide_variant_destruction(self):
+        fields = " ".join(f"x{i}:buffer<word>" for i in range(131072))
+        arms = "\n".join(f"  Empty{i}\n  Item{i} value:buffer<word>" for i in range(131072))
+        self.source.write_text(f"""pub variant Batch
+  Many {fields}
+{arms}
+pub fn caller(src:&Batch):word => src.tag
+""")
+        self.check_proofs("workerSafety", "renderedDestruction")
+
     def test_wide_callback_edited_slot(self):
         slots = "x:word " * 262144
         self.source.write_text(f"pub record T vtable run {slots}edit out?:word\n")

@@ -16,13 +16,13 @@ private def joinLines := String.intercalate "\n"
 private def unguard (block : Objects.Declarations.Group) :=
   [joinLines (block.lines.take 2),joinLines block.typedef,joinLines (block.lines.drop (2+block.typedef.length))]
 
-private def counts : Nat → List Char → Option (List Nat)
-  | _,[] => some []
+private def counts (rev : List Nat) : Nat → List Char → Option (List Nat)
+  | _,[] => some rev.reverse
   | n+1,s => do
     let (len,'_' :: tail) := s.span Char.isDigit | none
     let width ← (String.mk len).toNat?
     let k ← (String.mk (tail.take width)).toNat?
-    return k :: (← counts n (tail.drop width))
+    counts (k::rev) n (tail.drop width)
   | 0,_ => none
 
 /-- Empty arms have no C members. Recover the full list of arm sizes
@@ -36,7 +36,7 @@ private def variantKey (start : String) (ts : Scalar.Tokens) : Option String := 
   let fields := Identifier.sequence rows.flatten
   let head := Core.Native.recordGuard name ["variant"]
   let body := (start.drop ("#ifndef ".length + head.length)).dropRight fields.length
-  let n :: widths ← counts body.length body.toList | none
+  let n :: widths ← counts [] body.length body.toList | none
   guard (widths.length == n && widths.filter (· != 0) == rows.map List.length)
   return head ++ Identifier.sequence ((n :: widths).map toString) ++ fields
 

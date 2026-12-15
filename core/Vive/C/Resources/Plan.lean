@@ -13,14 +13,16 @@ inductive Plan where
   | nullable (key : Path) (full : Nat) (chosen : Plan)
   | branch (tag start : Nat) (chosen next : Plan)
   | member (position : Nat) (value : Plan)
-  | then_ (first second : Plan)
+  /-- Compare the newest member first so equality walks the accumulated
+      prefix with a tail call, regardless of the number of active fields. -/
+  | after (last first : Plan)
   | array (count : Option Nat) (elem : Plan)
   | cell (cast : Option String) (elem : Plan)
   | store (kind : Kind) (cast : Option String) (value : Plan)
   deriving Repr,DecidableEq,Inhabited
 
 def Plan.followedBy (p q : Plan) :=
-  if q = .done then p else if p = .done then q else .then_ p q
+  if q = .done then p else if p = .done then q else .after q p
 
 def Plan.field (i : Nat) (p : Plan) := if p = .done then Plan.done else .member i p
 def Plan.repeat (n : Option Nat) (p : Plan) := if p = .done then Plan.done else .array n p
@@ -31,31 +33,34 @@ def Plan.arm (p : Plan) (tag start : Nat) (fallback : Plan) :=
 def Plan.guardType (elem : Plan) (ty : String) (visit : Bool) :=
   if visit || decide (elem ≠ .done) then some ty else none
 
+def Plan.place (p : Plan) (i : Nat) (start : Option Nat) (later : Plan) :=
+  match start with
+  | some offset => p.arm i offset later
+  | none => later.followedBy (.field i p)
+
 mutual
 def Shape.plan : Shape → Plan
   | .link key _ => .link key
   | .word | .atom .. => .done
   | .owner => .owner
-  | .product fields | .fixed fields => fields.collect 0 []
-  | .nullable key tag row => .nullable key tag (row.collect 0 [])
-  | .tagged xs => xs.choose 0 0
+  | .product fields | .fixed fields => fields.collect 0 none []
+  | .nullable key tag row => .nullable key tag (row.collect 0 none [])
+  | .tagged xs => xs.collect 0 (some 0) []
   | .array n t => .repeat (some n) t.plan
   | .arrayPrefix _ t => .repeat none t.plan
   | .cell cast visit t => .cell (t.plan.guardType cast visit) t.plan
   | .store kind cast visit t => .store kind (t.plan.guardType cast visit) t.plan
 
-def Shapes.choose : Shapes → Nat → Nat → Plan
-  | .nil,_,_ => .done
-  | .cons t ts,tag,start => t.plan.arm tag start (ts.choose (tag+1) (start+t.width))
-
-/-- Retain only fields with work and run them in reverse declaration order. -/
-def Shapes.collect : Shapes → Nat → List Plan → Plan
-  | .nil, _, rev => rev.foldl Plan.followedBy .done
-  | .cons t ts,i,rev =>
-    let p := Plan.field i t.plan
-    ts.collect (i+1) (if p = .done then rev else p :: rev)
+/-- Retain only active arms or fields. Later fields run first. For a
+    variant, the offset counts every earlier payload, including inactive ones. -/
+def Shapes.collect : Shapes → Nat → Option Nat → List (Plan → Plan) → Plan
+  | .nil,_,_,rev => rev.foldl (fun out f => f out) .done
+  | .cons t ts,i,start,rev =>
+    let p := t.plan
+    ts.collect (i+1) (start.map (· + t.width)) (if p = .done then rev else p.place i start :: rev)
 end
 
-abbrev Shapes.plan (ts : Shapes) (i : Nat) := ts.collect i []
+abbrev Shapes.plan (ts : Shapes) (i : Nat) := ts.collect i none []
+abbrev Shapes.choose (ts : Shapes) (tag start : Nat) := ts.collect tag (some start) []
 
 end Vive.C.Resources

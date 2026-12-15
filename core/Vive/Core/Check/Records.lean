@@ -6,6 +6,7 @@ import Vive.Core.Check.Type
 import Vive.Core.IR.RecordIndex
 import Vive.Core.Result.Location
 import Vive.Core.Result.Attach
+import Vive.Core.IR.CaseFields
 import Vive.Core.ScopedRecords
 
 /-! Record fields resolve in source order. Ordering retains the original
@@ -83,7 +84,7 @@ def checkProjections (find : String → Option Record) (r : Record) : Result Uni
 def checkCases (r : Record) : Result Unit := do
   if r.cases.isEmpty then return
   Identifier.distinct "case" (r.cases.map Prod.fst) (fun n => s!"{r.name}.{n}")
-  let total := (r.cases.map Prod.snd).sum
+  let total := r.payloadCount
   unless total == r.fields.length do
     throw s!"variant '{r.name}' declares {total} payload fields but contains {r.fields.length}"
 

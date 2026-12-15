@@ -15,26 +15,6 @@ variable {go : Handler}
 
 private def cleared (xs : List Entry) := (xs.map Entry.item).map Payload.cleared
 
-private theorem accumulated (ts : Shapes) (i : Nat) (rev : List Plan) :
-    ts.collect i rev = rev.foldl Plan.followedBy (ts.plan i) := by
-  cases ts with
-  | nil => rfl
-  | cons t ts =>
-    simp only [Shapes.plan,Shapes.collect]
-    split
-    · exact accumulated ts (i+1) rev
-    · rw [accumulated ts (i+1) (_ :: rev),accumulated ts (i+1) [_]]
-      rfl
-
-private theorem sequence (t : Shape) (ts : Shapes) (i : Nat) :
-    (Shapes.cons t ts).plan i = (ts.plan (i+1)).followedBy (.field i t.plan) := by
-  simp only [Shapes.plan,Shapes.collect]
-  split
-  · rename_i h
-    simp [h,Plan.followedBy]
-  · rw [accumulated]
-    rfl
-
 private theorem fields (xs : List Entry) (h : ∀ e ∈ xs, Performs e.ty e.item go) (pre : List Payload) :
     ((Shapes.ofList (xs.map Entry.ty)).plan pre.length).under go (.pack (pre ++ xs.map Entry.item)) =
       some (.pack (pre ++ cleared xs),collect (xs.map Entry.item)) := by

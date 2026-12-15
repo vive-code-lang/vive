@@ -115,7 +115,7 @@ theorem field_type (hit : checkField (findDecl? source Record.name) r f = .ok ()
 theorem checkCases_iff (r : Record) : checkCases r = .ok () ↔ CaseShape r := by
   by_cases empty : r.cases.isEmpty
   · simp [checkCases,CaseShape,empty,pure,Except.pure]
-  simp only [checkCases,CaseShape,empty,Bool.false_eq_true,if_false,false_or,pure_bind]
+  simp only [checkCases,CaseShape,Record.payloadCount_eq,empty,Bool.false_eq_true,if_false,false_or,pure_bind]
   constructor
   · intro ok
     obtain ⟨_,names,shape⟩ := bind_ok ok

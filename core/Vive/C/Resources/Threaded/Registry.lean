@@ -25,7 +25,7 @@ private def groups (depth : Nat) : List Clause → Option (List (Selector × Lis
       if first = key then return (key,c :: tail) :: tail_
     return (key,[c]) :: rest
 
-private def memberAt (fields : List String) (origin : Nat) : Selector → Option (Nat × String)
+private def memberAt (fields : Array String) (origin : Nat) : Selector → Option (Nat × String)
   | .field i => do
     guard (origin ≤ i)
     let pos := i-origin
@@ -48,12 +48,13 @@ private def lifted (lower : Lower) (lookup : Selector → Option (Nat × String)
 
 private def tagged (lower : Lower) (base : String) (decl : List (List String))
     (path : Path) (body : List Clause) :=
+  let table := armTable decl
   body.foldrM (fun clause (tail : Plan) => do
     let .tagged elem area tag calls := clause | none
     guard (elem = base ∧ area = path)
     let first ← calls.head?
     let .field i ← first.place.2[path.length]? | none
-    let (start,fields) ← armAt i decl 0
+    let (start,fields) ← table[i]?
     let b ← lifted lower (memberAt fields start) path (calls.map Clause.plain)
     return b.arm tag start tail) .done
 
@@ -66,11 +67,11 @@ private def instructions (p : Program) (r : Registry) (base : String) : Nat → 
     let down := instructions p r base fuel
     match ← r.types.lookup name with
     | .cell _ | .arrayPrefix _ | .object _ => none
-    | .product fields => lifted down (memberAt fields 0) path xs
+    | .product fields => lifted down (memberAt fields.toArray 0) path xs
     | .nullable fields =>
       let [.nullable elem key tag calls] := xs | none
       guard (elem = base ∧ key.take path.length = path)
-      let active ← lifted down (memberAt fields 0) path (calls.map Clause.plain)
+      let active ← lifted down (memberAt fields.toArray 0) path (calls.map Clause.plain)
       return .nullable (key.drop path.length) tag active
     | .tagged _ arms => tagged down base arms path xs
     | .array n elem => lifted down (indexAt n elem) path xs
