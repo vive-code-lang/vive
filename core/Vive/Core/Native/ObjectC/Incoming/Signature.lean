@@ -49,8 +49,11 @@ def parameter (rs : List Record) (reg : Registry) : (ty : Ty) → (k : Kind) →
     none
   | _,_,_,_ => none
 
+/-- Each public slot is initialized from a caller argument. -/
+abbrev supplied (s : Slot) := s.live && !s.hostEdit
+
 abbrev Argument (rs : List Record) (reg : Registry) (ctx : Scope) (q : Proc) (w : C.Objects.Incoming.Header) (i : Nat) :=
-  (q.args[i]!.live && !q.args[i]!.hostEdit) ∧ Parameter rs reg q.args[i]!.ty (ctx.kind i) (w.slices.contains i) (C.Objects.Public.param w.parameters i)
+  supplied q.args[i]! ∧ Parameter rs reg q.args[i]!.ty (ctx.kind i) (w.slices.contains i) (C.Objects.Public.param w.parameters i)
 
 def signature (rs : List Record) (reg : Registry) (ctx : Scope) (q : Proc) (w : C.Objects.Incoming.Header) :=
   q.args.length = w.parameters.length ∧ C.Objects.Public.destinations w.parameters = [] ∧
@@ -62,7 +65,7 @@ def readSignature (rs : List Record) (reg : Registry) (ctx : Scope) (q : Proc) (
     let check (i : Nat) : Certification.Result (PLift (Argument rs reg ctx q w i)) := do
       let some item := parameter rs reg q.args[i]!.ty (ctx.kind i) (w.slices.contains i) (C.Objects.Public.param w.parameters i)
         | throw ⟨q.name,none,"incompatible incoming object type"⟩
-      if live : q.args[i]!.live && !q.args[i]!.hostEdit then return ⟨live,item.down⟩
+      if live : supplied q.args[i]! then return ⟨live,item.down⟩
       throw ⟨q.name,none,"expected a scalar value, slice or editable view"⟩
     let all ← (Certification.all check (List.range q.args.length)).toOption
     return ⟨size.1,size.2,all.down⟩

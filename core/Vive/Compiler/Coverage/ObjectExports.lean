@@ -74,7 +74,8 @@ def objectExport? (g : Checked) (q : CheckedProc) (units : Products) : Option Va
       match profileReport g lowering name product with
       | .ok report => return report
       | .error why => return ← missing why
-  if hasSlice q && (Rendered.ObjectArguments.readArtifact g lowering name "vive_entry" raw).isOk then
+  if hasSlice q && q.decl.args.all Native.ObjectC.Incoming.supplied &&
+      (Rendered.ObjectArguments.readArtifact g lowering name "vive_entry" raw).isOk then
     return incomingReport true
   else if (Rendered.BufferFactories.readArtifact g name "vive_entry" raw).isSome then return factoryReport true
   else match Rendered.ObjectExports.readArtifact g lowering name "vive_entry" raw with
