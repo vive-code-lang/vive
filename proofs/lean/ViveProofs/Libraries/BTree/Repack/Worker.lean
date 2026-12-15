@@ -11,7 +11,7 @@ def post (x : Source) (w : Indices) (m : Memory) : Post := fun ok values mem =>
     Size 20 h x.data.n ∧ Built x.data w 20 40 0 x.data.n h out stop
 
 private def digits (x : Source) (w : Indices) (root top : UInt64) (k : Nat) (s : Bank) :=
-  ((x.inputs w root top s).set 43 (reg (previous x.data x.data.n))).set 7 (reg (10^k))
+  ((x.inputs w root top s).set 42 (reg (previous x.data x.data.n))).set 7 (reg (10^k))
 
 variable {x : Source} {w : Indices} {p : Checked} {pol : RunPolicy} {q : CheckedProc} {m : Memory}
 
@@ -73,13 +73,13 @@ theorem worker (g : Layout q) (x : Source) (w : Indices) (root top : UInt64)
     (room : 40+5*x.data.n ≤ w.size) (fit : w.size < UInt64.size) :
     Produces p pol (Machine.frame q (x.args w root top)) m (post x w m) := by
   let bank := x.inputs w root top Bank.empty
-  have init : x.args w root top ++ Array.replicate 37 none = packed 44 bank := by
-    refine Traversal.initialSlots (n:=7) _ bank rfl ?_ 37
+  have init : x.args w root top ++ Array.replicate 36 none = packed 43 bank := by
+    refine Traversal.initialSlots (n:=7) _ bank rfl ?_ 36
     intro i low
     simp [bank,Source.inputs,Bank.empty,Bank.put,Bank.set,show 0≠i by omega,show 1≠i by omega,
       show 2≠i by omega,show 3≠i by omega,show 4≠i by omega,show 5≠i by omega,show 6≠i by omega]
-  refine Produces.start g.down (n:=44) (s:=bank) ?_ init
-  refine At.write (g.down.site 0) 43 (previous x.data x.data.n).toUInt64 rfl ?_
+  refine Produces.start g.down (n:=43) (s:=bank) ?_ init
+  refine At.write (g.down.site 0) 42 (previous x.data x.data.n).toUInt64 rfl ?_
   refine At.write (g.down.site 1) 7 1 rfl ?_
   have sp : Space w 20 40 x.data.n := ⟨by decide,by decide,room,fit⟩
   exact findHeight g sp root top Bank.empty

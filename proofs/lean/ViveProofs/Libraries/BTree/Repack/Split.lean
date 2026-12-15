@@ -15,7 +15,7 @@ theorem separator (a next i : Nat) : prior a next (i+1) = a+1+i := by unfold pri
 
 def queue (t : Size a (h+1) n) (x : Source) (w : Indices) (top k next i : Nat) (s : Bank) :=
   let b := ((x.pending w (address top i) k (prior a next i) s).set 7 (reg (10^h))).set 9 (reg a)
-  (((b.set 26 (reg t.keys)).set 28 (reg t.base)).set 29 (reg t.extra)).set 33 (reg i)
+  (((b.set 25 (reg t.keys)).set 27 (reg t.base)).set 28 (reg t.extra)).set 31 (reg i)
 
 private theorem minimumWord (fits : a < UInt64.size) :
     (if a.toUInt64 = 20 then 2 else 5) = minimum a := by
@@ -63,8 +63,8 @@ theorem split (g : Layout q) (x : Source) (t : Size a (h+1) n) (sp : Space w a t
     (show t.width < UInt64.size by have := sp.base;omega) (by omega) rfl rfl ?_
   refine divmod (g.down.site 51) digits (show 10 < UInt64.size by decide) (by decide) rfl rfl ?_
   rw [show 10^(h+1) / 10 = 10^h by simp [Nat.pow_succ]]
-  refine At.write (g.down.site 52) 31 t.keys.toUInt64 rfl ?_
-  refine At.write (g.down.site 53) 33 0 rfl ?_
+  refine At.write (g.down.site 52) 29 t.keys.toUInt64 rfl ?_
+  refine At.write (g.down.site 53) 31 0 rfl ?_
   exact At.rebase more rfl
 
 end ViveProofs.Libraries.BTree.Repack

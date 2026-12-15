@@ -49,7 +49,7 @@ theorem next_ (g : Layout q) (x : Source) (sp : Space w a top n) (inside : i < t
   refine At.lt (g.down.site 54) (show i < UInt64.size by omega) (show t.keys < UInt64.size by omega)
     rfl rfl ?_ (fun no => (no inside).elim)
   intro _
-  refine At.write (g.down.site 55) 32 i.toUInt64 rfl ?_
+  refine At.write (g.down.site 55) 30 i.toUInt64 rfl ?_
   refine At.bin (g.down.site 56) (add a 10) rfl ?_
   refine At.bin (g.down.site 57) (add (a+10) i) rfl ?_
   refine Indices.store (i:=a+10+i) (j:=c) (g.down.site 58) w rfl rfl rfl hi.2 (by omega) ?_
