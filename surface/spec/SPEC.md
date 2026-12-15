@@ -658,6 +658,14 @@ For `syntax {T}=First` and `static for {T} in [Right]`,
 pass bare `T` to a helper as `key`. Its default
 `word({key}.bit_width)` reads the lexical `T` if the caller
 omits `{T}` and `Right` if the caller passes `T`.
+An exact protected input such as ``syntax {`T`}`` keeps its spelling
+when a bare hole selects the same private slot. A supplied role keeps
+its earlier selection through a helper default. A nested hole in an
+unfilled default can still read a nearer column. An enclosing row
+that binds none of the spellings does not change the choice.
+If an earlier input supplied the suffix of a name whose prefix
+is still open, an unrelated row leaves the suffix intact. A
+later row can bind the complete name.
 A single default such as `word({book}::{item})` can use a lexical
 catalog with a selected label, or a selected catalog with a lexical
 label. The review includes the prices for those combinations.

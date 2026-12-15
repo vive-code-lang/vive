@@ -215,10 +215,14 @@ def LocalRow.supplied (row : LocalRow) (remaining : Nat) :=
   if m.width == value.length then m.spelling?
   else m.spelling?.map (· ++ value.drop m.width)
 
-/-- Preserve an explicit quote even if the declaration used a bare spelling. -/
-def LocalMark.atKey (m : LocalMark) (key : String) :=
+/-- A quoted use keeps its spelling. A hole keeps the declared mark
+    if the fragment has an exact input for that marked role. -/
+def LocalMark.atKey (m : LocalMark) (key : String) (scope? : Option LocalRow := none) :=
   if key.front == '`' then {m with spelling? := some key} else
-  if Family.inBraces key && m.spelling?.isSome then {m with spelling? := some (Family.unbraced key)} else m
+  if Family.inBraces key && m.spelling?.any (fun name =>
+      !scope?.any fun row => (row.keys["{" ++ name ++ "}"]?).any (!·.declared)) then
+    {m with spelling? := some (Family.unbraced key)}
+  else m
 
 /-- Locate all roles of an inserted token with one replay of the row. -/
 inductive TokenOrigin where
@@ -235,9 +239,9 @@ def TokenOrigin.locate (scope : Option LocalRow) (changes : List Replacement) (o
       let name := sourceSlice r.source first width r.positions
       .bound name (r.keys.find? name) offset
 
-def TokenOrigin.mark? : TokenOrigin → Option LocalMark
+def TokenOrigin.mark? (scope? : Option LocalRow) : TokenOrigin → Option LocalMark
   | .bound name entry offset => entry.bind fun key =>
-    (key.marks.lookup offset).map fun m => if key.declared then m.atKey name else m
+    (key.marks.lookup offset).map fun m => if key.declared then m.atKey name scope? else m
   | _ => none
 
 @[inline] def TokenOrigin.owner? (origin : TokenOrigin) (literal : Option ModuleSite) : Option ModuleSite :=
@@ -248,7 +252,7 @@ def TokenOrigin.mark? : TokenOrigin → Option LocalMark
 
 def LocalRow.mark? (scope : LocalRow) (changes : List Replacement) (off : Nat)
     (cache : Replacement.Cache changes := none) :=
-  (TokenOrigin.locate (some scope) changes off cache).mark?
+  (TokenOrigin.locate (some scope) changes off cache).mark? (some scope)
 
 @[inline] def RowOrigin.token (row : RowOrigin) (column : Nat) :=
   TokenOrigin.locate row.fragment row.changes (column-1) row.cache
@@ -457,7 +461,7 @@ def RowOrigin.privateParts (row : RowOrigin) (column offset : Nat) : List String
     | first :: rest => row.privateParts col first.length rest
 
 def RowOrigin.privateMarks (row : RowOrigin) (col : Nat) (text : String) :=
-  row.marksAt col text fun _ => (row.token col).mark?
+  row.marksAt col text fun _ => (row.token col).mark? row.fragment
 
 structure ExpandedRow where
   text : String

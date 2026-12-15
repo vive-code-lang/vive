@@ -15,7 +15,7 @@ def moreParameters : Parse Bool := do
 
 def tokenOrigin (path : String) (key : LocalKey) (row : RowOrigin) (token : Token) (offset : Nat) : LocalKey := Id.run do
   let source := row.token token.column
-  let marks := row.marksAt token.column token.text fun _ => source.mark?
+  let marks := row.marksAt token.column token.text fun _ => source.mark? row.fragment
   let key := {key with marks := marks.foldl (fun acc (i,m) => (offset+i,m)::acc) key.marks}
   let holes := row.holesAt token.column token.text source
   let key := holes.foldl (init:=key) fun k (i,m) =>

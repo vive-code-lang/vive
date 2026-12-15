@@ -2794,6 +2794,72 @@ pub fn caller():word
         self.assertEqual(observe(fn)[0], 3283)
         self.check_framed("sourceProgram")
 
+    def test_completed_default_name_keeps_its_suffix_in_an_unrelated_row(self):
+        fn = self.export("""codes Left = Width=1
+codes Lslotft = Width=45
+fragment Read(place dst, syntax n={n}, syntax slot=slot, syntax k=n{slot}ft)
+  dst = {k}::Width
+pub fn caller() -> direct unrelated selected:word
+  static for n slot in [L e]
+    expand Read(direct)
+    static for other in [Left]
+      expand Read(unrelated)
+    static for Lslotft in [Left]
+      expand Read(selected)
+""", [])
+        self.assertEqual(observe(fn), (45, 45, 1))
+        self.check_framed("sourceProgram")
+
+    def test_helper_defaults_keep_supplied_columns_and_follow_unfilled_holes(self):
+        (self.work / "provider.vive").write_text("""type T = u32
+type Wide = u16
+fragment Assign(place out, syntax key, value:word=word({key}.max))
+  out = value
+pub fragment Outer(place dst, syntax T=u8)
+  static for (T,`T`) in [(Wide,u8)]
+    static for {`T`} in [u8]
+      expand Assign(dst,T)
+pub fragment Inner(place dst, syntax {`T`}=u8)
+  static for {`T`} in [u8]
+    static for (`T`,{T}) in [(u8,u8)]
+      expand Assign(dst,T)
+pub fragment Pick(place dst, syntax op, syntax loop, syntax sep, syntax slot, syntax value={n})
+  op loop n sep [7]
+    op loop slot sep [5]
+      dst +%= {value}
+pub fragment Quoted(place dst, syntax T)
+  static for (T,`T`) in [(Wide,u8)]
+    static for (`T`,{T}) in [(Wide,u8)]
+      expand Assign(dst,`T`)
+type Other_Other = u8
+type Right_Right = u16
+pub fragment Suffix(place dst, syntax S)
+  static for (S,`S`) in [(Left,Right)]
+    expand Assign(dst,{S}_{S})
+""")
+        fn = self.export("""import provider (Outer, Inner, Pick, Quoted, Suffix)
+type Other_Other = u32
+pub fn caller() -> outer inner picked:word
+  static for T in [Wide]
+    expand Outer(outer,{T})
+  static for T in [T]
+    expand Inner(inner,`T`)
+  picked = 0
+  static for `n` in [3]
+    static expand a b c in [static for in]
+      expand Pick(picked,a,b,c,`n`)
+      expand Pick(picked,a,b,c,`n`,n)
+  quoted := 0
+  static for other in [1]
+    expand Quoted(quoted,`T`)
+  picked +%= quoted
+  static for `S` in [Other]
+    expand Suffix(quoted,{`S`})
+  picked +%= quoted
+""", [])
+        self.assertEqual(observe(fn), (65535, 4294967295, 10 + 65535 + 4294967295))
+        self.check_framed("sourceProgram")
+
     def test_selected_keywords_precede_binders(self):
         fn = self.export("""fn pass(n:word):word => n
 pub fn caller() -> a b:word

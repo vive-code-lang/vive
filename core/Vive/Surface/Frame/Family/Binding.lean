@@ -634,6 +634,11 @@ def delayedSymbol (address : String) (key : String) :=
   let name := Source.memberName key
   address ++ toString name.length ++ (if key.front == '`' then "Q" else "N") ++ name
 
+@[inline] private def hasColumn (has : String → Bool) (key : String) :=
+  let name := Family.roleKey key
+  let bound := fun k => has k || has ("{" ++ k ++ "}")
+  bound name || bound ("`" ++ name ++ "`")
+
 /-- A worker keeps its own bare input name in the selector. Match an
     explicit hole only against that invocation's address. -/
 @[inline] def Context.innerHole? (p : Context) (first : Nat) (names : Array String)
@@ -645,7 +650,24 @@ def delayedSymbol (address : String) (key : String) :=
   let owns := (header.caller[key]?).any fun slot => slot == t.text || slot.startsWith privateStem && privateSymbol slot == t.text
   guard (owns || header.privateRoots.selected?.any fun plan => delayedSymbol plan.address key == t.text)
   guard ((explicitKey? p.env t).isNone)
+  -- An unrelated selection does not shadow the marked column.
+  let active := fun k => p.env.contains k || (header.caller[k]?).any fun slot =>
+    slot.startsWith privateStem && overlaps p.env ("{" ++ privateSymbol slot ++ "}")
+  guard (p.env.contains t.text || hasColumn active key)
   return "{" ++ key ++ "}"
+
+/-- A caller can introduce another column before entering a fragment.
+    A fragment default may likewise wrap a free column in another hole.
+    An input already supplied by name keeps its earlier selection. -/
+private def Context.openColumn (p : Context) (first : Nat) (origins : Array RowOrigin) (t : Token) : Bool := Id.run do
+  let key := firstKey p.env t
+  if p.env.contains key then return true
+  unless key.front == '{' && p.env.contains (cellKey p.env key) do return false
+  -- A written prefix remains open even when the suffix is supplied.
+  if key == t.text && assembled t then return true
+  let some owner := (ownerAt? origins t.toSite).bind (·.inputs?)
+    | return (origins[p.template[first-1]!.sourceLine-1]?.bind (·.statement?)).isNone
+  return key.startsWith "{{" && !hasColumn (fun k => (owner.find? k).isSome) t.text
 
 /-- Keep an explicitly selected outer value when a worker shadows its
     column, and any completed name bound here. Read the other operands
@@ -656,7 +678,7 @@ def Context.body (p : Context) (first : Nat) (written : Array Token) (names : Ar
     if let some key := p.innerHole? first names origins source then
       {source with text := key, role := .ordinary}
     else if supplied.text != source.text &&
-        ((interpolated origins source && !p.env.contains (cellKey p.env (firstKey p.env source))) ||
+        ((interpolated origins source && !p.openColumn first origins source) ||
          (assembled source && names.contains supplied.text)) then supplied else source
   written.foldl (init := Array.mkEmpty written.size) fun out t => out.push (read out.size t)
 

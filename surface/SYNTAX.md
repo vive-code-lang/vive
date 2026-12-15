@@ -2925,6 +2925,17 @@ Later defaults such as `n:u8={book}::Width` follow the scope of
 bind both `item` and `` `item` ``, `..` uses the bare `item` for
 a role called `item`. Write `` `item` `` to select the quoted column.
 
+If a caller binds `` `T` `` to `u16` and passes `` `T` `` for `syntax T`,
+an inner row ``static for (T,`T`) in [(u16,u8)]`` can pass ``{`T`}``
+as `key`. The helper's default `word({key}.max)` reads `u16.max`.
+A row over an unrelated name leaves this choice alone. A selected
+type alias keeps its supplying module. When the caller supplies
+both `Other` components of `{S}_{S}`, the helper looks up
+`Other_Other` in the caller’s module.
+A default like
+`syntax value={n}` can still select a nearer column when the
+fragment uses `{value}` without supplying `n`.
+
 Use [`Cases`](../core/std/catalog_rows.vive) to test a value against
 a table. With one column, give its name and the value to match.
 With several columns, name the key last.

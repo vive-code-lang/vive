@@ -364,9 +364,9 @@ theorem marked_origin {source : LocalRow} (hit : source.mark? edits i = some mar
       ∃ name entry pinned, source.keys[name]? = some entry ∧
         Registered key name ∧
         (x-e.start,pinned) ∈ entry.marks ∧
-        mark = (if entry.declared then pinned.atKey key else pinned) := by
+        mark = (if entry.declared then pinned.atKey key (some source) else pinned) := by
   unfold LocalRow.mark? TokenOrigin.locate at hit
-  rw [Layout.Marks.map_lookup TokenOrigin.mark?] at hit
+  rw [Layout.Marks.map_lookup (TokenOrigin.mark? (some source))] at hit
   obtain ⟨before,e,after_,edits,lo,hi,hit⟩ := Layout.Marks.replaced hit
   simp only [TokenOrigin.mark?,sourceSlice,Text.window_eq] at hit
   obtain ⟨entry,at_,chosen⟩ := Option.bind_eq_some.mp hit
