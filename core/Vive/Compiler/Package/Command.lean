@@ -148,9 +148,12 @@ private instance : FromJson RenderPolicy where
              productAliases := .ofList aliases,
              providerAliases := .ofList (headers.map fun (path,names) => (path,Std.HashMap.ofList names)) }
 
+private def writeDocument (output : String) (data : Json) :=
+  IO.FS.writeFile output (JsonOutput.document data)
+
 def writeNative (output : String) (product : NativeFiles) : IO PUnit := do
   IO.FS.writeFile output product.code
-  IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
+  writeDocument (output ++ ".remarks") (toJson product.remarks)
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
 
 private structure EmitJob where
@@ -267,7 +270,7 @@ private def planRequest (input output : String) : IO SelectedPlan := do
   let result ← IO.ofExcept (r.compileSources units)
   let selected := (input, result.units.toArray)
   let data ← publishPlan output result
-  IO.FS.writeFile output data.compress
+  writeDocument output data
   return selected
 
 private def run (mode input output : String) (previous : Option SelectedPlan := none) : IO PUnit := do
@@ -342,9 +345,9 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
         let recent := job.position.bind (recipes[·]?)
         IO.asTask (emit job.input job.output headers r.signatures recent (job.policy.getD {}))
       let emitted ← (jobs.map Task.get).mapM IO.ofExcept
-      return ← IO.FS.writeFile output (toJson emitted).compress
+      return ← writeDocument output (toJson emitted)
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
-  IO.FS.writeFile output data.compress
+  writeDocument output data
   return
 
 /-- A completed plan may supply recipes to the very next operation.
@@ -365,16 +368,16 @@ private def serve : IO PUnit := do
       let [mode,src,dst] := args | throw (IO.userError "expected operation, input and output")
       if mode == "admit-tables" then
         let supply : OpenTables := fun names => do
-          output.putStrLn (toJson names).compress
+          output.putStrLn (JsonOutput.document (toJson names))
           output.flush
           IO.ofExcept ((JsonInput.parse (← input.getLine)).bind fromJson?)
-        IO.FS.writeFile dst (← admitRequest src dst (some supply) (readImport recent imports)).compress
+        writeDocument dst (← admitRequest src dst (some supply) (readImport recent imports))
       else if mode == "plan" then
         selected := some (← planRequest src dst)
       else run mode src dst previous
       pure Json.null
     catch e => pure (Json.str (toString e))
-    output.putStrLn reply.compress
+    output.putStrLn (JsonOutput.document reply)
     output.flush
 
 def command (args : List String) : IO UInt32 := do

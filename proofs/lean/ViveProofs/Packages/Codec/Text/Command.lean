@@ -24,7 +24,7 @@ private def perform (input : String) : IO Json := do
 
 private def run (input output : String) : IO PUnit := do
   let data ← perform input
-  IO.FS.writeFile output data.compress
+  IO.FS.writeFile output (Vive.JsonOutput.document data)
   return
 
 theorem command_eq (input output : String) : command ["run",input,output] = attempt (run input output) := by
@@ -56,7 +56,8 @@ theorem run_iff (input output : String) :
     Returned (command ["run",input,output]) u 0 v ↔
     ∃ req docs bytes reply mid last, Captured RunRequest.packages input u req docs mid ∧
       Returned (readByteFiles req.byteFiles) mid bytes last ∧
-      applyTo (RunRequest.reply bytes) req docs = .ok reply ∧ Returned (IO.FS.writeFile output reply.compress) last () v := by
+      applyTo (RunRequest.reply bytes) req docs = .ok reply ∧
+        Returned (IO.FS.writeFile output (Vive.JsonOutput.document reply)) last () v := by
   rw [command_eq,attempted]
   constructor
   · intro done
@@ -96,7 +97,7 @@ theorem run_issued (inputs : Select.Supplies us) (files : Captured RunRequest.pa
     Returned (command ["run",input,output]) u 0 v ↔
     ∃ bytes last reply, Returned (readByteFiles r.byteFiles) mid bytes last ∧
       r.reply bytes us = .ok reply ∧
-      Returned (IO.FS.writeFile output reply.compress) last () v := by
+      Returned (IO.FS.writeFile output (Vive.JsonOutput.document reply)) last () v := by
   have eq (bytes : BytePayloads) := result (bytes := bytes) r inputs ((certifyAll_iff ..).mp checked)
   rw [run_iff]
   constructor

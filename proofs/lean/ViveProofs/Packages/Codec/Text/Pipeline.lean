@@ -41,7 +41,8 @@ theorem inspectPlan_iff (r : LinkRequest) (inputs outputs : List String) :
 /-- Publication writes the compact stream. Emission consumes the expanded documents. -/
 theorem Planned.issued (p : Planned r inputs outputs) (reads : Captured LinkRequest.packages input u r inputs mid) :
     Returned (command ["plan",input,output]) u 0 v ↔
-      ∃ t, Written output p.plan.units mid t ∧ Returned (IO.FS.writeFile output (reported p.plan).compress) t () v := by
+      ∃ t, Written output p.plan.units mid t ∧
+        Returned (IO.FS.writeFile output (Vive.JsonOutput.document (reported p.plan))) t () v := by
   rw [plan_iff]
   constructor
   · rintro ⟨req,docs,pl,s,t,get,ok,write,done⟩
@@ -106,7 +107,7 @@ theorem run_admitted {originals : List String} (deps : originals.mapM read = .ok
     Returned (command ["run",input,output]) u 0 v ↔
       ∃ bytes last reply, Returned (readByteFiles req.byteFiles) mid bytes last ∧
         req.reply bytes (obtained.product.image :: us) = .ok reply ∧
-        Returned (IO.FS.writeFile output reply.compress) last () v :=
+        Returned (IO.FS.writeFile output (Vive.JsonOutput.document reply)) last () v :=
   run_issued (List.forall_mem_cons.mpr ⟨Issued.offered producer, Select.inputs (serialized deps)⟩) reads checked
 
 end Files

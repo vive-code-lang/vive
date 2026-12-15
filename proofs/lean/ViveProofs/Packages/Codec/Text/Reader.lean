@@ -3,6 +3,7 @@ import ViveProofs.Packages.Codec.Write
 import ViveProofs.Packages.Codec.Reload
 import ViveProofs.Packages.Codec.Text.Equality
 import Vive.JsonInput
+import Vive.JsonOutput
 
 namespace ViveProofs.Packages.Codec.Text
 open Lean (Json ToJson FromJson fromJson? toJson)
@@ -76,6 +77,6 @@ theorem certify_iff (spec : Schema α) (x : α) (bytes : String) :
 
 /-- Accept the actual text emitted by the writer precisely when
     parsing it reconstructs the canonical value. -/
-def emitted (spec : Schema α) (x : α) := certify spec x (toJson x).compress
+def emitted (spec : Schema α) (x : α) := certify spec x (Vive.JsonOutput.document (toJson x))
 
 end ViveProofs.Packages.Codec.Text

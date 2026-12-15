@@ -8,5 +8,7 @@ open Vive.JsonOutput
   let text := "λ\t\n\r\x1f\\\""
   let value := object [(text,.null),("empty",.array []),(text,.array [.string text,.number (-7)])]
   let expected := Lean.Json.mkObj [("empty",.arr #[]),(text,.arr #[.str text,Lean.toJson (-7 : Int)])]
-  return (Lean.Json.parse value.compress).toOption == some expected &&
+  let packet := Lean.Json.arr #[expected,.num ⟨-23,2⟩,.bool true,.null,Lean.Json.mkObj []]
+  return document packet == packet.compress &&
+    (Lean.Json.parse value.compress).toOption == some expected &&
     (Lean.Json.parse value.pretty).toOption == some expected

@@ -62,7 +62,7 @@ theorem fresh_key (before current : Admission.Inputs) (saved : Saved)
 theorem referenced {snap : Vive.Compiler.Package.MemoSnapshot} (yes : (snap.openRows records).matches (.stored bytes) reached)
     (needed : r ∈ reached) :
     ∃ src ∈ records, src.name = r.name ∧
-      (r.name,(toJson (InputKey.record src)).compress) ∈ snap.records.getD [] := by
+      (r.name,InputKey.recordText src) ∈ snap.records.getD [] := by
   unfold Vive.Compiler.Package.Saved.matches at yes
   have found := List.all_eq_true.mp yes r needed
   unfold Vive.Compiler.Package.MemoSnapshot.openRows at found
@@ -76,7 +76,7 @@ theorem referenced {snap : Vive.Compiler.Package.MemoSnapshot} (yes : (snap.open
     obtain ⟨src,member,eq⟩ := List.mem_map.mp (Cost.Cache.picked _ hit)
     obtain ⟨name,body⟩ := Prod.mk.inj eq
     subst entry
-    change ((Std.HashMap.ofList terms)[src.name]? == some (toJson (InputKey.record src)).compress) = true at checked
+    change ((Std.HashMap.ofList terms)[src.name]? == some (InputKey.recordText src)) = true at checked
     refine ⟨src,member,name,?_⟩
     rw [←name]
     exact Cost.Cache.picked terms (eq_of_beq checked)
@@ -88,13 +88,13 @@ private theorem copied {r : Admission.Row} {saved : Saved} (known : saved.frames
 
 theorem encoded {c : Admission.Bodies} (old : Stored saved)
     (got : c.cached (packageMemo label saved) sig (.ok b) = .ok r) :
-    (cacheEntry saved r).2.key.encode = (InputKey.logical r.inputs).compress := by
+    (cacheEntry saved r).2.key.encode = (InputKey.fresh r.inputs).encode := by
   by_cases h : r.reused
   · obtain ⟨p,seen,_,ok⟩ := former got h
     rw [copied seen h]
     rw [old _ _ seen] at ok
     exact eq_of_beq ok
-  · simp only [cacheEntry,if_neg h];rfl
+  · simp only [cacheEntry,if_neg h]
 
 theorem same_key {c : Admission.Bodies}
     (got : c.cached (packageMemo label saved) sig (.ok b) = .ok r) (was : r.reused) :

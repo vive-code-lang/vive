@@ -3,6 +3,7 @@ import Vive.Compiler.Package.Frames
 import Vive.Compiler.Package.Image
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Compiler.Package.Product
+import Vive.JsonOutput
 
 /-! Reuse checked frames by their normalized inputs and record definitions. -/
 namespace Vive.Compiler.Package
@@ -11,6 +12,8 @@ open Core Lean
 
 def InputKey.record (r : Record) : Record :=
   {r with fields := r.fields.map fun (f : Field) => {f with location := none}}
+
+def InputKey.recordText (r : Record) := JsonOutput.document (toJson (InputKey.record r))
 
 structure MemoSnapshot where
   rows : List (String × Previous) := []
@@ -24,7 +27,7 @@ def MemoSnapshot.openRows (old : MemoSnapshot) (records : List Record) : Saved :
   let terms := old.records.elim {} fun previous =>
     let prior := Std.HashMap.ofList previous
     Std.HashMap.ofList <| records.map fun r => (r.name, Thunk.mk fun _ =>
-      let term := (toJson (InputKey.record r)).compress
+      let term := InputKey.recordText r
       (term, prior[r.name]? == some term))
   ⟨.ofList old.rows, terms⟩
 
@@ -106,7 +109,7 @@ def InputKey.logical (k : Admission.Inputs) : Json :=
 deriving instance DecidableEq for Admission.Inputs
 
 def InputKey.encode : InputKey → String
-  | .fresh input => (InputKey.logical input).compress
+  | .fresh input => JsonOutput.document (InputKey.logical input)
   | .stored bytes => bytes
 
 /-- Compare typed inputs in memory. Only a disk snapshot needs the encoding.
@@ -114,7 +117,7 @@ def InputKey.encode : InputKey → String
 def InputKey.agrees (old : InputKey) (current : Admission.Inputs) : Bool :=
   match old with
   | .fresh before => decide (InputKey.normalized before = InputKey.normalized current)
-  | .stored bytes => bytes == (InputKey.logical current).compress
+  | .stored bytes => bytes == (InputKey.fresh current).encode
 
 def packageMemo (issuer : Admission.Issuer) (saved : Saved) : Admission.Memo :=
   {toIssuer := issuer, restore := fun key calls => do

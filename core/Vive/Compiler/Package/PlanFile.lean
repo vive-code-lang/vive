@@ -2,6 +2,7 @@
 import Vive.Core.Native.WorkerControls
 import Vive.Core.IR.TypeTraversal
 import Vive.Compiler.Package.Plan
+import Vive.JsonOutput
 
 /-! Transport complete, ordered native recipes with shared record and worker definitions. -/
 namespace Vive.Compiler.Package
@@ -81,9 +82,9 @@ inductive Term where
   | record (r : Record)
   | worker (b : Body)
 
-def Term.text : Term → String
-  | .record r => (toJson r).compress
-  | .worker b => (toJson b).compress
+def Term.text (x : Term) := JsonOutput.document <| match x with
+  | .record r => toJson r
+  | .worker b => toJson b
 
 inductive Term.Kind where
   | record | definition | linked
@@ -142,12 +143,12 @@ structure Row where
   bodies : Array Nat
 
 def Row.line (r : Row) : String :=
-  (Json.arr #[.str r.header, toJson r.records, toJson r.bodies]).compress
+  JsonOutput.document (.arr #[.str r.header,toJson r.records,toJson r.bodies])
 
 def header (r : Recipe) : String :=
-  match toJson {r with records := [], bodies := []} with
-  | .obj fields => (Json.obj ((fields.erase compare "records").erase compare "bodies")).compress
-  | j => j.compress
+  JsonOutput.document <| match toJson {r with records := [], bodies := []} with
+  | .obj fields => .obj ((fields.erase compare "records").erase compare "bodies")
+  | j => j
 
 /-- Retain references to the original objects, encoding only the new suffix. -/
 def encode (t : State) (r : Recipe) : State × Row :=

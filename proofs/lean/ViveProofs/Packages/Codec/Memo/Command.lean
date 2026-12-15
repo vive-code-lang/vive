@@ -21,7 +21,7 @@ def reply (req : AdmissionRequest) (c : Contents) (p : Admitted) :=
 
 private def admit (input output : String) : IO PUnit := do
   let data ← admitRequest input output
-  IO.FS.writeFile output data.compress
+  IO.FS.writeFile output (Vive.JsonOutput.document data)
   return
 
 private theorem call (input output : String) : command ["admit",input,output] = attempt (admit input output) := by
@@ -46,7 +46,7 @@ theorem command_iff (input output : String) :
         Inputs input req deps c u start ∧
         Returned (admitSources req.toSourceRequest deps c.previous.toList) start p stop ∧
         Written output (publication p.product c (incremental req)) stop mid ∧
-        Returned (IO.FS.writeFile output (reply req c p).compress) mid () v := by
+        Returned (IO.FS.writeFile output (Vive.JsonOutput.document (reply req c p))) mid () v := by
   rw [call,attempted]
   unfold admit admitRequest
   simp only [Returned.then_,Returned.given]

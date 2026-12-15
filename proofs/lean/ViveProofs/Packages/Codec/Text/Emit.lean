@@ -22,13 +22,13 @@ private theorem exists_unit (p : PUnit → Prop) : (∃ x, p x) ↔ p () :=
 theorem publish_iff (path : String) (p : NativeFiles) :
     Returned (writeNative path p) u () v ↔
       ∃ a b, Returned (IO.FS.writeFile path p.code) u () a ∧
-        Returned (IO.FS.writeFile (path ++ ".remarks") (toJson p.remarks).compress) a () b ∧
+        Returned (IO.FS.writeFile (path ++ ".remarks") (Vive.JsonOutput.document (toJson p.remarks))) a () b ∧
         match p.header with
         | none => b = v
         | some text => Returned (IO.FS.writeFile (path ++ ".h") text) b () v := by
   unfold writeNative
   simp only [Returned.then_, exists_unit]
-  cases h : p.header <;> simp [h, Returned.given, and_assoc, exists_and_left]
+  cases h : p.header <;> simp [h, Returned.given, and_assoc, exists_and_left] <;> rfl
 
 private theorem discarded (f : IO α) : Returned (discard f) u () v ↔ ∃ r, Returned f u r v := by
   change Returned (f >>= fun _ => pure ()) u () v ↔ _

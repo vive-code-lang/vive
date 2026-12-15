@@ -77,7 +77,7 @@ inductive Packet where
 
 def Packet.text : Packet → String
   | .retained line _ => line
-  | .fresh header => (toJson header).compress
+  | .fresh header => JsonOutput.document (toJson header)
 
 def Packet.omitBody : Packet → Bool
   | .retained _ omitBody => omitBody

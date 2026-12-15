@@ -175,9 +175,9 @@ theorem key_read (s : Admission.Inputs) :
   rw [project "decl" (.inl rfl),project "code" (.inr (.inl rfl)),project "calls" (.inr (.inr rfl))]
   exact original
 
-def printed (s : Admission.Inputs) := Text.certify schema (expected s) (InputKey.logical s).compress
+def printed (s : Admission.Inputs) := Text.certify schema (expected s) (InputKey.fresh s).encode
 
 theorem printed_iff (s : Admission.Inputs) :
-    (printed s).isOk ↔ Text.read (InputKey.logical s).compress = .ok (expected s).project := Text.certify_iff ..
+    (printed s).isOk ↔ Text.read (InputKey.fresh s).encode = .ok (expected s).project := Text.certify_iff ..
 
 end ViveProofs.Packages.Codec.Recovery

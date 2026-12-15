@@ -2,9 +2,10 @@
 import Vive.JsonOutput.Value
 import Vive.Core.ByteLiterals.Hex
 import Vive.Text.Escape
+import Lean.Data.Json.Basic
 import Std.Data.TreeMap.Basic
 
-/-! Text rendering for checked compiler reports. -/
+/-! Text rendering for checked compiler reports and package documents. -/
 namespace Vive.JsonOutput
 
 private def appendQuoted (out text : String) :=
@@ -48,5 +49,32 @@ private partial def compact (out : String) : Value → String
 
 def Value.pretty (v : Value) := (format v).pretty 80
 def Value.compress (v : Value) := compact "" v
+
+private inductive Pending where
+  | done
+  | item (x : Lean.Json) (more : Pending)
+  | field (key : String) (x : Lean.Json) (more : Pending)
+  | close (delimiter : Char) (more : Pending)
+
+/-- Visit children before their closing delimiter. Array order and
+    descending object keys match `Lean.Json.compress`. -/
+partial def document (j : Lean.Json) : String := write "" false (.item j .done)
+where
+  write (out : String) (comma : Bool) (pending : Pending) : String :=
+    let emit (out : String) (x : Lean.Json) (tail : Pending) :=
+      match x with
+      | .null => write (out ++ "null") true tail
+      | .bool b => write (out ++ toString b) true tail
+      | .num n => write (out ++ toString n) true tail
+      | .str s => write (appendQuoted out s) true tail
+      | .arr items => write (out.push '[') false (items.foldr Pending.item (.close ']' tail))
+      | .obj tree => write (out.push '{') false (tree.fold (fun acc k v => .field k v acc) (.close '}' tail))
+    match pending with
+    | .done => out
+    | .close delimiter tail => write (out.push delimiter) true tail
+    | .item x tail => emit (if comma then out.push ',' else out) x tail
+    | .field key x tail =>
+      let out := appendQuoted (if comma then out.push ',' else out) key
+      emit (out.push ':') x tail
 
 end Vive.JsonOutput

@@ -15,7 +15,7 @@ def Decodes (s : String) (p : Entry) := (decode s).map descriptor = .ok (p.1,p.2
 
 def Recoverable : Packet → Prop
   | .retained .. => True
-  | .fresh h => (decode (toJson h).compress).map descriptor = .ok (descriptor h)
+  | .fresh h => (decode (Packet.fresh h).text).map descriptor = .ok (descriptor h)
 
 def accepted {α : Type} [DecidableEq α] (r : Result α) (expected : α) : Decidable (r = .ok expected) := by
   cases r with
@@ -25,7 +25,7 @@ def accepted {α : Type} [DecidableEq α] (r : Result α) (expected : α) : Deci
 instance (p : Packet) : Decidable (Recoverable p) := by
   cases p with
   | retained => exact isTrue True.intro
-  | fresh h => exact accepted ((decode (toJson h).compress).map descriptor) (descriptor h)
+  | fresh _ => exact accepted _ _
 
 private theorem reused {c : Contents} {result : Product} {p : Previous} (old : Coherent c)
     (from_ : Carries c.previous.toList result)

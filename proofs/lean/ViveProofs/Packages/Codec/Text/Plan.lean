@@ -88,7 +88,7 @@ theorem publish_plan (output : String) (plan : LinkPlan) :
 private def plan (input output : String) : IO PUnit := do
   let result ← process LinkRequest.packages LinkRequest.compileSources input
   let data ← publishPlan output result
-  IO.FS.writeFile output data.compress
+  IO.FS.writeFile output (Vive.JsonOutput.document data)
   return
 
 private theorem plan_eq (input output : String) : command ["plan",input,output] = attempt (plan input output) := by
@@ -99,7 +99,7 @@ private theorem plan_eq (input output : String) : command ["plan",input,output] 
       let units ← r.packages.mapM readImage
       let result ← IO.ofExcept (r.compileSources units)
       let data ← publishPlan output result
-      IO.FS.writeFile output data.compress
+      IO.FS.writeFile output (Vive.JsonOutput.document data)
       return (input, result.units.toArray)) >>= fun _ => pure ()) >>= pure) = _
   unfold plan process
   simp only [bind_assoc, bind_pure, pure_bind]
@@ -108,7 +108,7 @@ theorem plan_iff (input output : String) :
     Returned (command ["plan",input,output]) u 0 v ↔
     ∃ req docs result s t, Captured LinkRequest.packages input u req docs s ∧
       applyTo LinkRequest.compileSources req docs = .ok result ∧ Written output result.units s t ∧
-      Returned (IO.FS.writeFile output (reported result).compress) t () v := by
+      Returned (IO.FS.writeFile output (Vive.JsonOutput.document (reported result))) t () v := by
   rw [plan_eq,attempted]
   unfold plan
   constructor

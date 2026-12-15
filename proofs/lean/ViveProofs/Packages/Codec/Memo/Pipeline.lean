@@ -21,7 +21,7 @@ theorem Inputs.unique (a : Inputs path r deps c u v) (b : Inputs path r' deps' c
 
 def WritesReply (output : String) (r : AdmissionRequest) (c : Contents) (p : Admitted) (u v : IO.RealWorld) :=
   ∃ mid, Written output (publication p.product c (incremental r)) u mid ∧
-    Returned (IO.FS.writeFile output (reply r c p).compress) mid () v
+    Returned (IO.FS.writeFile output (Vive.JsonOutput.document (reply r c p))) mid () v
 
 theorem with_request (get : Inputs input req deps c u t)
     (issued_ : Returned (admitSources req.toSourceRequest deps c.previous.toList) t p s) :

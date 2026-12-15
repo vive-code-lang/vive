@@ -15,7 +15,7 @@ open Diagnostics.Cache (key)
 def Original (saved : Std.HashMap String Vive.Compiler.Package.Previous) (batch : Admission.Bodies) (row : OutputRow) :=
   ∃ b q hidden, Except.ok b ∈ batch.resolved ∧ Cost.Cache.Source batch b q ∧
     row.entry.1 = q.decl.name ∧ row.entry.2.toSavedFrame = Packages.Memo.frame q ∧
-    row.entry.2.key.encode = (InputKey.logical (key batch b)).compress ∧
+    row.entry.2.key.encode = (InputKey.fresh (key batch b)).encode ∧
     row.worker.body = some (Body.pack (Publication.markBody hidden q)) ∧
     (row.header.omitBody → ∃ prev, saved[row.entry.1]? = some prev ∧ row.entry.2.key = prev.key)
 
