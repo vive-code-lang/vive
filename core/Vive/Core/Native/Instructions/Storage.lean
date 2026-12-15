@@ -112,11 +112,12 @@ def Emitter.borrowCell (e : Emitter) (pc : Nat) (edges : Edges) (dst i : Nat) (i
     (gate : Option (GuardedAccess e.proc e.elisions.descriptors)) : Result Statement := do
   let s ← e.indexedStore i
   let position := e.arg idx
-  let test ← s.present idx position
   let next := e.storageNext pc (.borrowCell dst i idx) position
   let bind := next ++ e.place dst ++ " = &" ++ s.cell position true ++ ";"
+  if let (.array n _, .lit j) := (s.ty.referent,idx) then
+    if j.toNat < n then return edges.success bind
   if Optimizer.Access.scalarSlice s.ty && GuardedAccess.lends e.proc pc i idx gate then return edges.success bind
-  return e.checkedCell pc edges (ElementCheck.denseStore s.ty) test bind
+  return e.checkedCell pc edges (ElementCheck.denseStore s.ty) (←s.present idx position) bind
 
 /-- A typed snapshot lets the C optimizer transfer a small numeric product
     in one lane. Its bytes all belong to initialized, unrestricted leaves.

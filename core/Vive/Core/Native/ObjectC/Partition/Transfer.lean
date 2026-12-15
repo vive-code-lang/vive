@@ -26,14 +26,14 @@ theorem contents (held : Ready ctx (some row) s c) (member_ : ((leaf,off),slot) 
   obtain ⟨aligned,fit⟩ := path.form ok.2.2.1
   exact ⟨(inSuffix.mp (ok.hidden _ (List.mem_of_getElem? slot_))).1,data,item,parent,live,aligned,by omega,by simpa using img⟩
 
-theorem cell (st : Match ctx base m s c) (held : Ready ctx (some row) s c)
+theorem cell (test : Locals.cellEdge count j no edge) (st : Match ctx base m s c) (held : Ready ctx (some row) s c)
     (elem : element row slot x count t) (dst : ctx.kind i = .reference t) (idx : ctx.words.arg j = some term)
     (ran : runOp policy s m (.borrowCell i slot j) = .ok out) :
-    Locals.Follows ctx base m c outer pins (.borrowCell i x.slot j) (.cell i x term count t.layout.size yes no) out yes no := by
+    Locals.Follows ctx base m c outer pins (.borrowCell i x.slot j) (.cell i x term count t.layout.size yes edge) out yes no := by
   obtain ⟨root,direct,member_⟩ := elem
   obtain ⟨_,data,item,parent,live,aligned,room,packed⟩ := contents held member_
   obtain ⟨vs,rfl,len⟩ := Locals.card packed
-  apply Locals.cell st dst idx (indirect := false) (by simp [liveAt,live,Locals.wrapped]) len _ ran
+  apply Locals.cell test st dst idx (indirect := false) (by simp [liveAt,live,Locals.wrapped]) len _ ran
   intro k small
   have path : Path (.array count t) [k] t (k*t.layout.size) := .item small
   obtain ⟨v,hit,img⟩ := path.load packed

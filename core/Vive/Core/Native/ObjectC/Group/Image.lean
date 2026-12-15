@@ -35,12 +35,13 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
   | divides {words : ScalarC.Workers.Bounds f.proc} (form : Divides words pc (f.scope (alignments all)) q r a b y n frag)
       (next : retains all f pc (.step (.divmod q r a b) y n)) (quot : freeAt f pc (some q)) (rem : freeAt f pc (some r)) :
       Rule root all f pc (.step (.divmod q r a b) y n) (.atom (.fragment frag))
-  | fieldCell (row : Partition.Layout) (hit : Partition.phase f.aliases pc = some row)
+  | fieldCell {edge : Option String} (row : Partition.Layout) (hit : Partition.phase f.aliases pc = some row)
       (elem : Partition.element row slot x count t) (dst : (f.scope (alignments all)).kind i = .reference t)
       (idx : (f.scope (alignments all)).words.arg j = some term)
+      (test : Locals.cellEdge count j (C.label n) edge)
       (pin : flow f.anchors pc (.step (.borrowCell i x.slot j) y n))
       (keep : Partition.retains (f.scope (alignments all)) f.aliases pc (.step (.borrowCell i slot j) y n)) :
-      Rule root all f pc (.step (.borrowCell i slot j) y n) (.local_ (.cell i x term count t.layout.size (C.label y) (C.label n)))
+      Rule root all f pc (.step (.borrowCell i slot j) y n) (.local_ (.cell i x term count t.layout.size (C.label y) edge))
   | numeric (row : Partition.Layout) (slot : Nat) (hit : Partition.phase f.aliases pc = some row)
       (site : memberStep (f.scope (alignments all)) all f pc row slot d x domain op y n)
       (step_ : Partition.MemberUpdate (f.scope (alignments all)) f.proc pc slot d y n x domain op frag) :
@@ -177,10 +178,10 @@ private def fieldCell (frame : Frame root all f) (pc y n : Nat) :
       if h : Partition.element row slot x count t ∧ frame.scope.words.arg j = some term ∧
           flow f.anchors pc (.step (.borrowCell i x.slot j) y n) ∧
           Partition.retains frame.scope f.aliases pc (.step (.borrowCell i slot j) y n) ∧
-          dst = i ∧ width = t.layout.size ∧ yes = C.label y ∧ no = C.label n then
+          dst = i ∧ width = t.layout.size ∧ yes = C.label y ∧ Locals.cellEdge count j (C.label n) no then
         some ⟨by
-          obtain ⟨elem,idx,pin,keep,rfl,rfl,rfl,rfl⟩ := h
-          exact .fieldCell row hit elem (frame.exact ▸ typed) (frame.exact ▸ idx) pin (frame.exact ▸ keep)⟩
+          obtain ⟨elem,idx,pin,keep,rfl,rfl,rfl,test⟩ := h
+          exact .fieldCell row hit elem (frame.exact ▸ typed) (frame.exact ▸ idx) test pin (frame.exact ▸ keep)⟩
       else none
     | _,_ => none
   | _,_ => none

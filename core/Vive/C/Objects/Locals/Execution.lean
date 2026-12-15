@@ -46,7 +46,7 @@ def Block.eval (vars : Machine.Vars) (s : Slots) (outer : List Slots) (base : Ba
   | .borrow dst src width y => do write s m dst (.loan (← src.locate s outer 0 width)) y
   | .cell dst src idx count width y n => do
     let j ← (Machine.env vars s base).word idx
-    if j.toNat ≥ count then some ⟨n,s,m⟩ else write s m dst (.loan (← src.locate s outer (j.toNat*width) width)) y
+    if j.toNat ≥ count then n.map (fun label => ⟨label,s,m⟩) else write s m dst (.loan (← src.locate s outer (j.toNat*width) width)) y
 
 theorem Block.heap {b : Block} (h : b.eval vars s outer base m = some f) : f.heap = m := by
   cases b with
@@ -66,7 +66,8 @@ theorem Block.heap {b : Block} (h : b.eval vars s outer base m = some f) : f.hea
   | cell =>
     obtain ⟨_,_,res⟩ := Option.bind_eq_some.mp h
     split at res
-    · cases res; rfl
+    · obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp res
+      rfl
     · obtain ⟨_,_,put⟩ := Option.bind_eq_some.mp res
       exact write_kept put
 

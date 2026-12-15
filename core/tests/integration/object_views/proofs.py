@@ -73,10 +73,14 @@ fn first(edit tags:mutbytes, i:word)
   tags[0] = tags[i]
 pub fn copy_tag(edit rows:mutview<u8[2]>, row i:word)
   first(edit rows[row][..], i)?
+pub fn twice(a b:word):word
+  values:word[2] := [a,b]
+  return values[1] +% values[1]
 """)
     prove(probe, 'read_cell', 'sourceOwnership')
     prove(probe, 'edit_cell', 'sourceOwnership')
     prove(probe, 'copy_tag', 'renderedWorker', 'renderedExport')
+    prove(probe, 'twice', 'renderedWorker', 'renderedExport')
 
 
 if __name__ == '__main__':
@@ -92,6 +96,7 @@ if __name__ == '__main__':
     prove('std.bit_reader', 'bits_unary_continue', 'renderedWorker', 'renderedViews')
     prove(SOURCE, 'advance_stamp', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'lookup_pair', 'renderedWorker', 'renderedExport')
+    prove(SOURCE.parents[1] / 'objects/packets.vive', 'copied_array', 'renderedWorker', 'renderedExport')
     prove(SOURCE, 'edit_pairs', 'sourceOwnership')
     prove(SOURCE, 'cut_update', 'sourceOwnership')
     for name in ('cut_store', 'byte_windows', 'field_windows', 'field_choice', 'field_suffix'):

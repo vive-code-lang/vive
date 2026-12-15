@@ -26,8 +26,15 @@ instance : Decidable (field b s ctx t n op) := by unfold field; split <;> infer_
 abbrev fullField (bounds size : Bool) (ctx : Scope) (t : C.Views.Packed) (y n : Nat) (op : Core.Op) :=
   t.success = C.label y ∧ t.displacement = 0 ∧ t.shift = 0 ∧ field bounds size ctx t n op
 
+def fixedCell (q : CheckedProc) : Core.Op → Bool
+  | .borrowCell _ src (.lit i) =>
+    match (q.decl.slots[src]?.getD default).ty with
+    | .array n _ | .ref (.array n _) => i.toNat < n
+    | _ => false
+  | _ => false
+
 abbrev ensured (plan : AccessPlan p root q) (pc : Nat) (op : Core.Op) :=
-  (op matches .byteLoad .. | .byteStore ..) ∧ plan.position pc op ∧ plan.fits pc op
+  fixedCell q op ∨ (op matches .byteLoad .. | .byteStore ..) ∧ plan.position pc op ∧ plan.fits pc op
 
 def decided? (plan : AccessPlan p root q) (pc y n : Nat) : Core.Op → Option Nat
   | .cmp f x z => ScalarC.Workers.decided plan.stored pc f x z y n

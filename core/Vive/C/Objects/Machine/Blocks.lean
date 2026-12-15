@@ -21,16 +21,19 @@ inductive Block where
   | equal (dst left right : Place) (target : String)
   deriving DecidableEq, Repr
 
+/-- Loan cleanup may lose its label and leave jumps after a transfer or return. -/
+private def unreachableJumps (rest : Tokens) := (Scalar.TokenReader.many Scalar.Parser.jump rest).2.isEmpty
+
 private def parsePlain : Tokens → Option Block
-  | [.name "return",.name "true",.symbol ";",.name "return",.name "false",.symbol ";"]
-  | [.name "return",.name "true",.symbol ";"] => some (.ret true)
-  | [.name "return",.name "false",.symbol ";"] => some (.ret false)
+  | [.name "return",.name "true",.symbol ";",.name "return",.name "false",.symbol ";"] => some (.ret true)
+  | .name "return" :: .name flag :: .symbol ";" :: rest => do
+    guard ((flag == "true" || flag == "false") && unreachableJumps rest)
+    return .ret (flag == "true")
   | tokens => do
     if let some (b,[]) := Views.Transfer.parseWith Block.byte tokens then return b
     if let some (t,[]) := Views.Packed.parse tokens then return .packed t
     let (f,rest) ← Scalar.Parser.fragment tokens
-    -- A refused loan can lose its label and leave unreachable jumps.
-    guard (Scalar.TokenReader.many Scalar.Parser.jump rest).2.isEmpty
+    guard (unreachableJumps rest)
     match f with
     | ⟨[],[],label⟩ => return .jump label
     | ⟨[],[.assign (.outer p) x],label⟩ => return .assign p x label

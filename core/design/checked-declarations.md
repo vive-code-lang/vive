@@ -1867,6 +1867,14 @@ uses their declared strides. This example has `renderedWorker` and
 `renderedExport`. It has no typed object instructions to report under
 `renderedObjects`.
 
+For a constant element borrow such as [`values[1]`](../tests/integration/object_views/proofs.py)
+from a two-element array, Core emits the address without a bounds test.
+The [worker reader](../Vive/Core/Native/ObjectC/Locals/Rule.lean)
+checks the literal against the declared extent and matches the index
+and element type to the C address. If the refusal label disappears,
+the proof checks each incoming edge and uses the typed row length
+to rule out refusal at the borrow.
+
 An index can also select a [record in an array literal](../tests/integration/object_views/proofs.py)
 stored in a buffer. The [managed worker reader](../Vive/Compiler/Rendered/ObjectStorage/Indexed.lean)
 uses the lengths of constructed arrays to split the `word` input.

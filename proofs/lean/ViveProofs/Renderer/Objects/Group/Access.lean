@@ -81,11 +81,31 @@ private theorem succeeds (form : op matches .byteLoad .. | .byteStore ..)
       cases got
       exact (ext (storage _ _ view)).elim
 
+open FrameOccupancy.Composition in
+private theorem fixed (known : fixedCell q op) (ran : runOp policy s m op = .ok out)
+    (typed : Typed.Active p root notes policy q init pc out.slots) : out.ok = true := by
+  unfold fixedCell at known
+  split at known <;> try contradiction
+  rename_i d src i
+  obtain ⟨j,v,read,live,effect⟩ := resident_effect ran
+  cases Except.ok.inj read
+  cases found : resident v i.toNat <;> simp only [found] at effect
+  · cases effect
+    have h := (typed.physical.slot src).typed _ (source_slot live)
+    simp only [Core.Typing.env,Core.Typing.Env.ty,Core.Typing.Env.slot, List.getElem?_toArray] at h
+    split at known <;> try contradiction
+    all_goals simp_all only [layout,decide_eq_true_eq]
+    all_goals cases h
+    case' reference item => simp only [layout] at item; cases item
+    all_goals simp_all [resident]; omega
+  · cases effect; rfl
+
 /-- At the last transition into a source position, one of its
     syntactic predecessors was taken with the actual result flag.
     A proven packed access cannot take its negative edge. -/
 theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p root q) (found : p.findProc? root = some first)
     (saved : Provider.Arrival p policy (Staged p) first initial q init)
+    (typed : Typed.Active p root notes policy q init pc s)
     (size : init.size = q.decl.slots.length) (path : Reference.History p policy q init pc s) (backed : ∀ i v, readByteView s i = .ok v → v.external) : ¬ excluded plan pc := by
   intro never
   cases path with
@@ -109,19 +129,20 @@ theorem visited {first q : CheckedProc} {initial : Slots} (plan : AccessPlan p r
         subst_vars
         cases zeroDivisor (by assumption) ran
         simp_all
-    rcases no with no | ⟨kind,pos,fit⟩
+    rcases no with no | cell | ⟨kind,pos,fit⟩
     · split at yes <;> simp_all
+    · simp [fixed cell ran typed] at yes
     have good := succeeds kind (Renderer.Views.Group.positionOnPath plan found saved (.lift prior) size pos)
       (Renderer.Views.Group.narrowOnPath plan (.lift prior) fit) ran backed
     simp [good] at yes
   | windowRefused prior ins _ =>
     obtain ⟨_,no⟩ := (predecessor never ins).resolve_right (by simp [decided?])
-    exact no.elim (fun h => h rfl) (fun h => Bool.noConfusion h.1)
+    simp [ensured,fixedCell] at no
   | call prior ins _ _ _ _ =>
     obtain ⟨yes,no⟩ := (predecessor never ins).resolve_right (by simp [decided?])
     rcases no with h | h
     · split at yes <;> simp_all
-    · exact Bool.noConfusion h.1
+    · simp [ensured,fixedCell] at h
 
 include cur stack in
 /-- An actual visit always names a parsed block in this worker.
@@ -133,6 +154,6 @@ theorem located (site : f.proc.code[pc]? = some ins) :
   · cases Option.some.inj (site.symm.trans read)
     exact ⟨b,found,ok⟩
   · obtain ⟨_,received⟩ := arrival (grant := Staged p) stack
-    exact (visited plan im.named received (shape cur) cur.history (storage (ObjectC.Partition.locations cur.store cur.fields)) never).elim
+    exact (visited plan im.named received cur.typed (shape cur) cur.history (storage (ObjectC.Partition.locations cur.store cur.fields)) never).elim
 
 end ViveProofs.Renderer.Objects.Group
