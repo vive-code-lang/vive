@@ -54,7 +54,7 @@ theorem Inference.view (r : Inference p instances seeds table) (proc : q ∈ p.p
     cases Except.ok.inj types
     apply List.mem_append_left
     exact List.mem_filterMap.mpr ⟨s,local_,by rw [typed]⟩
-  obtain ⟨_,_,ok⟩ := Result.mapM_keeps rows (List.mem_append_right _ mem)
+  obtain ⟨_,ok,_⟩ := Result.flatMapM_keeps rows (List.mem_append_right _ mem)
   exact checked_duty (a := (.object,elem)) ok rfl
 
 structure Header (rs : List Record) (q : CheckedProc) : Prop where
