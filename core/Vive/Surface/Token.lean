@@ -50,7 +50,7 @@ def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
 /-- A selected word can have a different lexical and physical name. -/
 inductive Frame.CellRole where
   | ordinary
-  | privateWord (place : String)
+  | privateWord (place : String) (formal : Bool := false)
   | spelling (name : String)
   | catalog (place : String) (cell : Site)
   deriving Repr, DecidableEq
@@ -62,7 +62,7 @@ structure Frame.CellSite extends Site where
 
 def Frame.CellSite.place (s : Frame.CellSite) (value : String) :=
   match s.role with
-  | .privateWord key => key
+  | .privateWord key _ => key
   | _ => value
 
 abbrev Frame.RangeCells := List (String × String × Option Frame.CellSite)
@@ -119,8 +119,9 @@ inductive TokenRole where
   | initializer
   /-- A static integer keeps its resolved type when read as an expression. -/
   | integer (type : String)
-  /-- A contextual word retains its syntax until a reader selects a place. -/
-  | privateWord (name : String)
+  /-- A contextual word retains its syntax until a reader selects a place.
+      A formal belongs to its worker's frame across static copies. -/
+  | privateWord (name : String) (formal : Bool := false)
   /-- A quoted row key keeps its catalog here and its place in the selecting cell. -/
   | catalog (place : String) (cell : Site) (indices : List Site)
   | rowPlace (key : String) (cell : Site)

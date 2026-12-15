@@ -601,7 +601,7 @@ fragment Finish syntax x
 fragment Pass syntax x
   expand Finish x
 fragment Sum(place dst, syntax i)
-  static for C in [Input, Other]
+  static for C in [Other, Input]
     f_{C} := fn(..C):word
       static for k in [2]
         expand Pass((i + k))

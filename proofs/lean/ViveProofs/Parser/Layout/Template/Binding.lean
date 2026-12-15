@@ -114,7 +114,7 @@ def copy (sources : Frame.RowBinding.Lexical) (env : Std.HashMap String String) 
     match sources.binding? bound t 0 t.text key with
     | some text => if key != t.text && key == text then t else {t with text,role := .ordinary}
     | none => Frame.RowBinding.composed bound t parts sources
-  | .privateWord key => match bound[key]? with
+  | .privateWord key _ => match bound[key]? with
       | some text => {t with text,role := .ordinary}
       | none => t
   | _ => {t with text := substitution bound t.text}
@@ -275,20 +275,20 @@ theorem explicit_hole (role : t.role = .composed holes)
     explicit,bind,Frame.RowBinding.Lexical.binding?,ok,Option.filter,different,keeps]
 
 /-- Only a binding for the invocation's private key can replace an operand. -/
-theorem private_operand (role : t.role = .privateWord key)
+theorem private_operand (role : t.role = .privateWord key formal)
     (bound : Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i t = false) :
     (locatedCopy sources sites env ts i t).text = (envAt sources env ts i).getD key t.text := by
   simp only [locatedCopy,role,bound,Bool.false_eq_true,↓reduceIte,keeps,copy,Std.HashMap.getD_eq_getD_getElem?]
   cases (envAt sources env ts i)[key]? <;> simp [Id.run,Frame.RowBinding.selected,role,keeps]
 
 /-- A selected operand also resolves to the selected physical place. -/
-theorem private_place (role : t.role = .privateWord key) :
+theorem private_place (role : t.role = .privateWord key formal) :
     (copy sources env ts i t).placeKey.text = (envAt sources env ts i).getD key key := by
   simp only [copy,role,Std.HashMap.getD_eq_getD_getElem?]
   cases (envAt sources env ts i)[key]? <;> simp [Token.placeKey,role]
 
 /-- A shadowed operand inherits the cell’s spelling, place and origin. -/
-theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key)
+theorem private_cell (sites : Frame.RowSites) (role : t.role = .privateWord key formal)
     (bound : Frame.RowBinding.Lexical.literal sources (envAt sources env ts i) ts i t = false)
     (value : (envAt sources env ts i)[key]? = some name) (at_ : sites.get? key = some cell)
     (bare : key.front ≠ '{') (operand : roleMarker key = false) :
@@ -382,7 +382,7 @@ theorem emitted_eq (live : i < (ts : Array Token).size) :
     split
     · simp_all <;> rfl
     · split
-      · rename_i key role
+      · rename_i key _ role
         simp only [role]
         cases (envAt sources env ts i)[key]? <;> rfl
       · simp_all

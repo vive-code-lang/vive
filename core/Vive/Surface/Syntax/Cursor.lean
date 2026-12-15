@@ -58,7 +58,7 @@ def Cursor.hasPlace (c : Cursor) (name : String) :=
 /-- A contextual keyword can also denote a fragment's private place. -/
 @[inline] def Token.placeKey (t : Token) : Token :=
   match t.role with
-  | .privateWord name => {t with text := name, role := .spelling t.text}
+  | .privateWord name _ => {t with text := name, role := .spelling t.text}
   | _ => t
 
 /-- A list preserves a catalog spelling. An expression also sees the

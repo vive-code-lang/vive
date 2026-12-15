@@ -66,7 +66,7 @@ def hole (ts : Array Token) (i : Nat) :=
 
 /-- A quoted input can fill a hole inside a longer name. -/
 def suppliedQuote (t : Token) :=
-  (t.role matches .composed _ | .privateWord _) && t.text.front == '`'
+  (t.role matches .composed _ | .privateWord ..) && t.text.front == '`'
 
 def selection (ts : Array Token) (i : Nat) := hole ts i || suppliedQuote ts[i]!
 
@@ -115,7 +115,7 @@ private def joinedMarks (ts : Array Token) (i stop : Nat) : LocalMarks := Id.run
     let t := ts[j]!
     if let .composed parts := t.role then
       for (p,m) in parts do marks := (offset+p,m) :: marks
-    else if let .privateWord key := t.role then
+    else if let .privateWord key _ := t.role then
       if suppliedQuote t then marks := (offset,⟨t.text.length,some key,none⟩) :: marks
     offset := offset + t.text.length
   return marks.reverse

@@ -24,6 +24,12 @@ private theorem copied (live : i+1 < ts.size) : Traced ts.toList.dropLast (copie
 private theorem scopeMarker (p : Pattern) (text : String) : Origin p.origins (p.anchor.toSite.token text) :=
   ⟨_,.head _,rfl,rfl,Nat.le_refl _,.inr rfl⟩
 
+/-- Copying a worker creates fresh private locals while retaining the
+    physical input slot of each inherited role. -/
+theorem copied_formal (t : Token) (role : t.role = .privateWord key true) (ordinary : roleMarker t.text = false) :
+    (Frame.Logical.Static.copyToken outer line stamp t).placeKey.text = key := by
+  simp [Frame.Logical.Static.copyToken,ordinary,role,Token.placeKey]
+
 private theorem copiedBody_sites (body : Array Token) :
     Traced body.toList.dropLast
       (Frame.Logical.Static.copiedBody outer line n body).toList.dropLast := by

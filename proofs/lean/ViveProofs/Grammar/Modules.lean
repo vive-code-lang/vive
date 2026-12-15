@@ -21,11 +21,11 @@ def capturedWords (origins : Option (Array Vive.Surface.Frame.RowOrigin)) (xs : 
   | none => xs
   | some sites =>
     let tagged := Vive.Surface.Frame.Logical.privateTokens sites xs.toArray
-    xs.zipWith (fun raw (t : Token) => if t.role matches .privateWord _ then t else raw) tagged.toList
+    xs.zipWith (fun raw (t : Token) => if t.role matches .privateWord .. then t else raw) tagged.toList
 
 theorem capturedWords_at {xs : List Token} {i : Nat} {t r : Token} (raw : xs[i]? = some r)
     (word : (Vive.Surface.Frame.Logical.privateTokens sites xs.toArray)[i]? = some t) :
-    (capturedWords (some sites) xs)[i]? = some (if t.role matches .privateWord _ then t else r) := by
+    (capturedWords (some sites) xs)[i]? = some (if t.role matches .privateWord .. then t else r) := by
   simp [capturedWords,List.getElem?_zipWith,raw,word]
 
 theorem capturedWords_length (origins) (xs : List Token) :

@@ -212,7 +212,7 @@ def workerToken (s : Callables) (t : Token) (places : Std.HashSet String := {}) 
   -- A supplied role keeps a captured place with the same spelling.
   -- A static column can bear that spelling without binding a place.
   if slot == t.unquoted.text || (slot == name && places.contains t.unquoted.text) then return t
-  return {source with role := .privateWord slot}
+  return {source with role := .privateWord slot true}
 
 def workerTokens (s : Callables) (places : Std.HashSet String) (tokens : Array Token) :=
   if s.workerFormals.isEmpty then tokens else tokens.mapIdx fun i t =>

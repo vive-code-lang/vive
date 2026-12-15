@@ -4267,9 +4267,9 @@ Now `run(0)` returns 41 and `run(1)` returns 40. The worker still
 receives 1 if you declare `signature Args(i:word)` before `Choose` and write
 `pick := fn(..Args):word`. The same rule applies when a declaration
 loop, family or fragment supplies `i`. To read that supplied value
-inside the worker, write `{i}`. If you select different signatures
-in a loop, bare `i` names the worker input only in copies where the
-signature declares `i`. With inputs `i` and `alt`, `` static for `i` in [alt] ``
+inside the worker, write `{i}`. If a loop selects `[Other, Args]` and only
+`Args` declares `i`, the first worker reads the supplied value with
+bare `i` and the second reads its own argument. With inputs `i` and `alt`, `` static for `i` in [alt] ``
 lets `read(..)?` forward `alt` to an input named `i`.
 
 To let the block name the worker's argument, pass its name to a

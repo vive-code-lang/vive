@@ -75,7 +75,7 @@ def indices (stem : String) (bare : Bool) : Parse String := do
     grammar, and a qualified code keeps its lexical family. -/
 def placePath (root : Token) (path : String) :=
   match root.role with
-  | .privateWord key => if path == root.text then path else key ++ path.drop root.text.length
+  | .privateWord key _ => if path == root.text then path else key ++ path.drop root.text.length
   | _ => path
 
 /-- The next cell or statement can itself start with a parenthesis. -/
@@ -309,7 +309,7 @@ def indexSites (s : Cursor) (stop : Nat) : List Site := Id.run do
 def cellSite (s : Cursor) (stop : Nat) (value : String) : CellSite :=
   let first := s.tokenAt s.pos
   let role : CellRole := match first.role with
-    | .privateWord key => if first.text == value then .privateWord key else .ordinary
+    | .privateWord key formal => if first.text == value then .privateWord key formal else .ordinary
     | .spelling _ | .composed _ =>
       if first.text == value then (first.privateSpelling? value).elim .ordinary .spelling else .ordinary
     | .catalog place cell _ => .catalog place cell

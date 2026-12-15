@@ -201,14 +201,14 @@ def firstKey (env : Substitution.Bindings) (t : Token) (lex : Lexical := {}) :=
   | .composed ((0,m) :: _) => match explicitKey? env t with
     | some key => key
     | none => if (lex.binding? env t 0 t.text t.text).isSome then t.text else markedKey m (t.text.take m.width)
-  | .privateWord key => key
+  | .privateWord key _ => key
   | _ => t.text
 
 /-- A private place keeps its keyword spelling until its own binding
     supplies a value. An unrelated caller binding cannot substitute it. -/
 @[inline] def bound? (env : Substitution.Bindings) (t : Token) : Option Token :=
   match t.role with
-  | .privateWord key => env[key]?.map fun text => {t with text,role := .ordinary}
+  | .privateWord key _ => env[key]?.map fun text => {t with text,role := .ordinary}
   | _ =>
     let text := bindName env t.text
     if text == t.text then none else some {t with text}
@@ -393,7 +393,7 @@ def locate (sites : RowSites) (env : Substitution.Bindings) (source t : Token)
   let some origin := sites.get? key | return t
   let role := if leading && name != t.text then t.role else
     match origin.role with
-    | .privateWord key => .privateWord key
+    | .privateWord key formal => .privateWord key formal
     -- A private root keeps the label without transferring a constructor name.
     | .spelling name => .composed [(0,⟨t.text.length,some name,none⟩)]
     | .catalog place cell => .catalog place cell (origin.indices?.getD [])
@@ -760,7 +760,7 @@ def WorkerEdits.order (edits : WorkerEdits) (size : Nat) :=
 
 def WorkerEdits.word (edits : WorkerEdits) (i : Nat) (t : Token) :=
   match edits[i]? with
-  | some (some (key,slot)) => {t with text := key,role := .privateWord slot}
+  | some (some (key,slot)) => {t with text := key,role := .privateWord slot true}
   | _ => t
 
 /-- One supplied expression can yield several tokens. Retain its first
