@@ -116,7 +116,7 @@ def bindPlaceNames (b : PlaceBinding) (indices : List PlaceIndex) : Compile Unit
     let selected := if let .fields [] (some gap) := b.names then s.role? {gap with text := alias.text}
       else some alias
     let some alias := selected | continue
-    s.checkLocal alias
+    s.checkLocal alias (some path)
     let key := if b.target.role matches .forwarded then b.target.toSite.token alias.text else alias
     modify fun st =>
       let st := st.bindPlace alias.text path

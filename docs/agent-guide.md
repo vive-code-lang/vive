@@ -375,7 +375,7 @@ pub fn measure(dx dy:word): word
 | Update in order | `set p(x, y: x + 1)` reads local x |
 | Transfer by visible name or position | `pack pair ..`, `unpack pair left right`. Live sources, vacant destinations. |
 
-In `fn reset(edit p(..):Point, x:word)`, `y = x` updates `p.y`. Parameters, results and explicit selections outrank wildcards.
+Parameters, results and selections outrank wildcards. With `edit p(..):Point, q(x):Point`, `y = x` means `p.y = q.x`.
 
 `with edit item as ..` opens disjoint fields. Both exits retain edits. `place cell = rows[i]` saves i and tracks that position without a loan. Copies preserve snapshots.
 

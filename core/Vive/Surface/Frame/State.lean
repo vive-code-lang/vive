@@ -279,10 +279,27 @@ def State.missingInput? (s : State) (t : Token) (destination := false) : Option 
 def State.checkDestination (s : State) (t : Token) : Parse Unit := do
   if let some why := s.missingInput? t true then Surface.parseError t "S_NAME" why
 
+/-- A shadowed slot can have a different source name. A saved index
+    for a computed expression may have no name at all. -/
+private def State.openingName? (s : State) (place : NamedPlace) : Option String := do
+  let visible := s.cursor.placeNames.toList
+  let names ← place.inputs.mapM fun slot => do
+    let name ← visible.find? fun n => !Identifier.privateName n && (s.bindings[n]?).getD n == slot
+    return (slot, name)
+  return (place.capture fun slot => (names.lookup slot).getD slot).spelling
+
 /-- Only an explicit input may introduce a name into the caller's scope. -/
-def State.checkLocal (s : State) (t : Token) : Compile Unit := do
+def State.checkLocal (s : State) (t : Token) (opening : Option NamedPlace := none) : Compile Unit := do
   if s.scope.contains t.text || s.logical.inputGroups.widths.contains t.text then
-    problem t s!"duplicate local '{t.operandName.text}'"
+    let message := s!"duplicate local '{t.operandName.text}'"
+    if let some place := opening then
+      if let some prior := s.cursor.fieldNames[t.text]? then
+        match s.openingName? prior, s.openingName? place with
+        | some a, some b =>
+          if a == b then problem t s!"{message}. Open '{a}' only once."
+          problem t s!"{message}. Remove the conflicting openings and use '{a}' or '{b}'."
+        | _, _ => problem t s!"{message}. Give each place a distinct alias."
+    problem t message
   unless s.calls.bodySites.isEmpty || t.role matches .forwarded do
     syntaxP (s.checkDestination t)
 
