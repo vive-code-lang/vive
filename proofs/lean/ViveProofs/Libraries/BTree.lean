@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Capture
 import ViveProofs.Libraries.BTree.Into.Capture
+import ViveProofs.Libraries.BTree.Pages.Merge.Correct
 
 /-! # Ordered map and set operations
 
@@ -207,6 +208,15 @@ both inputs are intact. `Append.History` records each displaced
 first pair's release. A successful merge then releases the first
 arenas, recycles the second and builds the index from dense slots.
 Splitting a tree remains a separate obligation.
+
+`Pages.Merge.merge` verifies the internal separator merge
+over aligned, disjoint degree-five pages. `Pages.Neighbors.find`
+exposes adjacent subtrees at any separator. If each holds four
+keys, the left page gains the separator and all four right keys.
+The right page joins the free list. The parent loses one key and
+may be left with a single child. The in-order handles, the balance
+of the subtrees, unrelated pages and reference memory are preserved.
+Public erasure remains a separate obligation.
 
 `Into.Verified.projected` includes the consuming set, key and
 value projections. `Into.Projection.history` transfers the
