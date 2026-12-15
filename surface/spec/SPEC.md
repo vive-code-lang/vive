@@ -3,7 +3,7 @@
 How to declare a function, use its results and keep borrowed storage live.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.514 / contract 526.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `5e061e6d0d76c892e8235907b8114231f6e7a568`.
+> **Paired edition 0.1-draft.515 / contract 527.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `139314248bfd1e35093c5d61a2e6d9d2117292ab`.
 <!-- edition:end -->
 
 Start imports and top-level declarations in column 1. Declare a function with `fn`. Its signature tells the caller what it reads, what it can edit and what the caller owns on each exit. A *place* is a typed location, such as a parameter or a record field. Use `proc` when you need to specify which physical places are live on entry, success and refusal. Core checks the lowered procedure graph before interpreting it or compiling it for a native caller.
@@ -5791,7 +5791,7 @@ projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" 
               | static-binding, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, projected-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, projected-rows, DEDENT ]
-              | "static", "for", family-parameters, "in", ( catalog-name | family-rows ),
+              | "static", "for", family-parameters, "in", family-rows,
                 NEWLINE, INDENT, projected-rows, DEDENT ;
 code-rows = code-row, { code-row } ;
 code-row = code-member, { code-member }, NEWLINE | INDENT, code-rows, DEDENT ;
@@ -5878,12 +5878,12 @@ generated-row = literal-table-line | catalog-call
               | static-binding, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, generated-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, generated-rows, DEDENT ]
-              | "static", "for", family-parameters, "in", ( catalog-name | family-rows ),
+              | "static", "for", family-parameters, "in", family-rows,
                 NEWLINE, INDENT, generated-rows, DEDENT ;
 (* A caller block supplies rows at the fragment's splice. *)
 catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
 static-binding = "static", family-parameter, ":=", logical-value ;
-static-header = "static", "for", family-parameters, "in", ( family-rows | catalog-name ) ;
+static-header = "static", "for", family-parameters, "in", family-rows ;
 fragment-header = [ "pub" ], [ "asm" ], "fragment", template-head, [ "local", family-parameter, { [ "," ], family-parameter } ] ;
 template-head = CORE-NAME, "(", [ template-names ], ")" | CORE-NAME, { template-parameter } ;
 template-names = template-parameter, { ",", template-parameter } ;
@@ -5917,16 +5917,15 @@ template-arguments = "(", [ template-argument, { ",", template-argument } ], ")"
 template-argument = ".." | family-constant | fragment-input | "[", [ static-family-row, { ",", static-family-row } ], "]" ;
 (* Breaks after the outer "[" and before its matching "]" contribute
    NEWLINE. Other breaks between items and their tokens are whitespace.
-   A declaration continues when "[" ends its opening physical line.
+   A final comma needs both boundary breaks.
    With one bare binder, every unparenthesized cell is a separate row. *)
 family-bound = INT | catalog-name, [ code-selector ], { ".", name-part }
              | BYTE-STRING, ".", name-part | "(", logical-value, ")" ;
 family-range = [ family-bound ], ( ".." | "..=" ), family-bound ;
-family-rows = family-range | "[", [ family-lines ], "]"
-            | "[", NEWLINE, [ family-lines, [ "," ], NEWLINE ], "]" ;
-family-body-rows = family-range | "[", [ NEWLINE ], [ family-lines, [ NEWLINE ] ], "]"
-                 | "[", NEWLINE, family-lines, ",", NEWLINE, "]"
-                 | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
+named-rows = catalog-name, [ "(", "..", ")" ] ;
+family-rows = family-range | named-rows | "[", [ family-lines, [ NEWLINE ] ], "]"
+            | "[", NEWLINE, [ family-lines, [ [ "," ], NEWLINE ] ], "]" ;
+family-body-rows = family-rows | "[", NEWLINE, "..", "body", NEWLINE, "]" ;
 family-lines = static-family-row, { ",", static-family-row } ;
 static-family-row = static-family-cell, { static-family-cell } | "(", static-family-cell, { ",", static-family-cell }, ")" ;
 static-family-cell = family-constant | BE-QUOTED-BYTES | infix-op | static-family-number | "(", static-family-number, ")" ;
@@ -5935,8 +5934,8 @@ static-family-number = "-", INT | ( "word" | integer-type ), "(", signed-integer
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
 family-symbol = ( CORE-NAME | family-name ), { ".", ( CORE-NAME | family-name ) },
-                [ code-selector ],
-                { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", ( CORE-NAME | family-name ) } } ;
+                ( "(", "..", ")" | [ code-selector ],
+                { "[", [ "@" ], ( CORE-NAME | code-number ), "]", { ".", ( CORE-NAME | family-name ) } } ) ;
 family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 signed-integer = [ "-" ], INT ;
 (* A selected integer must expand to a literal or an integer limit. *)
@@ -6020,7 +6019,7 @@ provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], callable-header,
 (* A complete type, selection, splice or default ends an input group.
    Inside parentheses, use a comma before &role or to end an untyped group. *)
 input-group = named-input | default-group ;
-default-group = [ "val" ], name-part, { name-part }, [ ":", role-type ], "=", declaration-integer ;
+default-group = [ "val" ], name-part, { name-part }, [ ":", role-type ], "=", ( declaration-integer | IDENT ) ;
 input-list = input-group, { [ "," ], input-group } ;
 parenthesized-inputs = "(", [ input-list, [ "," ] ], ")" ;
 procedure-inputs = parenthesized-inputs | input-list ;
@@ -6127,7 +6126,7 @@ tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
    every element of a fixed array or byte table, or a whole finite column. *)
 static-for = ( "static" | template-keyword ), ( "for" | template-keyword ) ;
-static-elements = static-for, family-parameters, "in", ( family-rows | catalog-name ), body-arrow, logical-value ;
+static-elements = static-for, family-parameters, "in", family-rows, body-arrow, logical-value ;
 frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name, [ frame-type-arguments ]
               | [ catalog-name, "::" ], computed-word, [ frame-type-arguments ]
@@ -6183,7 +6182,7 @@ logical-line = "on", "fail", logical-line
                  | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", name-part | name-part, ":" ), [ logical-fallback ], NEWLINE ;
-static-iteration = ( static-for | ( "static" | template-keyword ), "expand" ), family-parameters, "in", ( family-body-rows | catalog-name ) ;
+static-iteration = ( static-for | ( "static" | template-keyword ), "expand" ), family-parameters, "in", family-body-rows ;
 logical-control = fragment-call, NEWLINE, INDENT, ( projected-rows | generated-rows ), DEDENT
                 | scope | logical-inline | logical-alternate | ( fragment-call | template-statement | lexical-head | scoped-function, lexical-value-body
                     | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
@@ -9853,6 +9852,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [foreign-callbacks](../../core/tests/integration/foreign_callback/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012), [VC-013](#vc-013) |
 | [differential](../../core/tests/integration/differential/check.py) | [VC-001](#vc-001), [VC-013](#vc-013), [VC-015](#vc-015), [VC-016](#vc-016) |
 | [object-providers](../../core/tests/integration/object_providers/check.py) | [VC-005](#vc-005), [VC-006](#vc-006), [VC-007](#vc-007), [VC-013](#vc-013) |
+| [ambient-rounding](../../core/tests/integration/ambient_f32/check.py) | [VC-001](#vc-001), [VC-011](#vc-011), [VC-013](#vc-013), [VC-016](#vc-016) |
 | [bfloat16](../../core/tests/integration/bfloat16/check.py) | [VC-001](#vc-001) |
 | [packed-words](../../core/tests/integration/typed_lanes/check.py) | [VC-001](#vc-001), [VC-015](#vc-015), [VC-016](#vc-016) |
 | [octet-loans](../../core/std/tests/byte_buffer/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-006](#vc-006) |

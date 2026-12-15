@@ -4,6 +4,186 @@ Use this record to upgrade from a pinned edition. Find the edition and contract 
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 515 / contract 527 — Select record fields explicitly and keep fragment workers local
+
+**Vive source**
+
+In a static loop, the first and last entries of a bracketed list can share their lines with the opening and closing brackets. To keep a trailing comma, put both brackets on separate lines.
+
+Use `Product(..)` to iterate the fields of a record in a static loop. A bare `Product` selects a code family or table. [Migrate](../migration.md) a draft 491 provider and its callers together. Review imported selectors and defaults used by callers outside the tree.
+
+A worker’s declared or inherited inputs and opened fields shadow outer columns and template arguments in a procedure, generated declaration or fragment. A bare role in a nested static row uses the nearest selected place, including through a fragment. Rename the inner column to keep a read of the worker input.
+
+In a written `expand Read(..)`, each required role comes from its nearest worker. Pass `{i}` explicitly to keep a surrounding fragment input `i`. Each selected contract binds only its own roles. Parameter and result types resume after a default operand. Migration follows the draft selection for a composed default, including one supplied by a forwarding fragment. Write `{i}` to retain a read of the supplied value.
+
+A supplied block retains its caller’s columns. Names a fragment declares inside a worker are local to that worker. To let a caller name a worker role, supply the binder or its signature through a syntax input. Review calls that previously relied on the same spelling to capture an operand or a block binding.
+
+In a generated catalog, a count such as `Arg::*.len` uses the catalog passed to the family, including in a column default.
+
+An authored or generated local signature reserves its name. Select a conflicting import under a different alias or qualify the imported member at its use.
+
+The migration tool uses the actual type of a draft numeric conversion to preserve its bits. For instance, if the old `word(1.0).bits` returned binary64 bits, read `f64(1.0).bits` explicitly.
+
+Computed aggregates contribute their type arguments in call order. If two aliases share the same storage, an earlier computed input can now set the worker’s integer width or floating-point precision before a later input does. Specify the worker’s type arguments or pass a scalar such as `u16(255)` to preserve the old width.
+
+You can pass a word constant such as `word.max` to a frame’s `edit` word input when Core has verified read-only use. A Surface result call such as `f(n, edit n)?` saves the earlier scalar before the edit. In a call or `invoke`, a place alias can name a window’s parent or its cut. When another operand edits a cut, the caller keeps the earlier length and checks it against the later cut.
+
+A local or spliced worker can write through a captured place. Storage operations such as `slots.put` and `array.exchange` use the destination’s edit access. These edits include the result of `pack` and `inject` and the selected payload of `unpack` and `case`. An ownership transfer takes the offered place.
+
+A window through an alias keeps its original offset and element width even when a later scope reuses a name. Migration asks for review when the draft replayed the shadowing binding. Write the desired index and unit explicitly at the call. Conversion preserves a draft’s checked byte offset before later edits and distinguishes overflow from a window that is outside its owner.
+
+A call can lend windows of one indexed field and edit a neighboring field in the same row. Evaluate each offset before its count. Aliases for the same parent count together in a call, a worker or a return. Use separate statements when one bounds check must finish before the next window is evaluated.
+
+Vector repeat and overwrite use a shared range fill. New VC-005 and VC-007 examples check live loans and the obligation to dispose of overwritten values.
+
+**Package contracts and native libraries**
+
+Refresh fragment source pins when a selected column supplies a refusal handler or a wrapped collection contains a handler. The provider report records the first control step and omits spurious exits from the second.
+
+The name of an imported `std.` worker is independent of the SDK directory. If a saved optimizer snapshot uses the old path-derived name, [refresh its frames](../../core/tools/optimizer.md) and reapply any block edits.
+
+Review `vive package contract PROJECT --entry NAME` and refresh affected source pins when a nested static row supplies a command. A field or cell named `in` no longer hides transfers within that row, including when an input supplies the separator. Packed callers keep their recorded contract. Repack draft public worker templates from source to regenerate their lexical sites, especially for `expand Read(..)`. Otherwise the old sites can still select the surrounding template input.
+
+A fragment contract now omits the optional final comma on a selected multiline collection. A field named `in` can follow the index. Review the ordered rows with `vive package contract PROJECT --entry NAME` and update affected source import pins.
+
+Refresh provider API snapshots and source pins when a scalar check discharges a private loan condition. Generated contracts omit the redundant condition.
+
+Indexed selectors supplied through arguments or static rows can distinguish helpers with formerly equal contracts. Both API readers report the private catalog choices a caller can select in a template worker. They follow forwarded columns into static bindings, nested typed calls and generated frame sizes. Recheck provider contracts and refresh source pins for indexed types assembled from syntax defaults and row aliases. These are now recorded even when an earlier draft omitted them.
+
+Retargeting an import changes the revision of an edit. If the selected path changed, refresh the edit context before editing.
+
+Adding dependency names alone preserves a template pin if all saved values and reference occurrences agree. The fragment review also includes the order of caller blocks, nested expansions and control transfers. An older package pin can require review even on unchanged source. Run `./vive package contract PROJECT --entry NAME`, compare the fragment and its helpers against current callers, then replace the affected template pin.
+
+A native library manifest marks results that are also defined on refusal. Read only those outputs if the call returns false.
+
+The internal grouped reply for `includeSources` now returns the selected Core `providers` with `files` and `imports`. Use that list where you previously reconstructed provider roots from `moduleRoots`. `build-lib --core-library` renders directly from the checked graph. Repeated `--core-library` arguments to grouped builds, exports, source inspection and body edits select all providers in command order.
+
+Single and grouped native libraries now use the same C type names across directories. Grouped libraries share one C unit, retain distinct private types per export and include the shared ABI header `vive-abi.h` when needed. Rebuild an earlier `build-lib` header, then update any path-dependent name in the C caller to the corresponding name from that header.
+
+The [CPU suite](CPU.md) checks ambient rounding across a foreign callback under VC-001, VC-011, VC-013 and VC-016. Rebuild native artifacts that use ambient arithmetic with the current runtime. Under downward rounding, arithmetic keeps a required negative zero and unsigned integer conversion returns positive zero.
+
+Remove `short` history rows from saved loop profiles. Native loops with small trip bounds now use the original comparison.
+
+Raw Surface replies carry each logical name and physical path in `files`. Read these rows in place of `capture.logicalFiles` and use the requested root as the entry. In Lean, replace `ModuleCapture` with the `CapturedSources.paths` projection. Its `reply` reads its stored providers.
+
+**Lean interfaces**
+
+Use `Coverage.publicReports` from `Vive.Compiler.Coverage.Granted` in place of `grantReport`, `grantedExport` and `grantedViews`. Public payload and view checks keep separate results.
+
+Replace separate `RecordShapes.selected?` and `payload?` queries with `shapes.owner? ty access`. Read the optional resident and child from `MemberOwner` in that order.
+
+The projected scheduler carries tagged products of words through whole-frame calls. The finite-schedule theorem still applies to the projected machine under its primitive, interference and entry assumptions. Add `.variant` to exhaustive matches on `Vive.System.Kind`, `Val` and `Op`. The kind records arm arities and the value holds a tag and payload. Use `VariantOp.check` and `VariantOp.exec`.
+
+In the editor, use the issuing file in worker lookups. Key `workerKeywords`, `workerTarget` and body tables by `(issuing module, source name)`. Use `(workerBodies procs).get[(issuer,slot)]?`. `worker_body` returns membership, source name and origin. Pass the module file after `ids` to `Project.procedureSymbol` and `Entry`. For the retired `procedureKey`, look up `(issuer, d.sourceName?.getD id)` in `ids` for private names and keep `id` otherwise. Unpack `Project.catalog` into `(symbols, privateIds)`. Pass the owner and lifted flag to `frameSlots`, add the frame’s logical labels to `InputSites`, supply the issuer to registration proofs and the private-ID equality to `Built`.
+
+Use `CallFrame.inferFrom lookup roots .address` in place of `inferFrom (addressBodies lookup) roots`. Check the original operation with `CallFrame.keeps plan i ok op .address`. The default observation is `.slot`.
+
+Pass `ScalarC.Hosted.catalog p` to `FloatingC.Hosted.Declared`. Use `FloatingC.Hosted.NumericShape q.decl` for `ViewC.Ambient.declared p q` or the region’s known ambient callee. `External.catalog` returns a callable index.
+
+Pass the map from `Vive.C.Views.Control.copies` to `labels`. For an ordered pair list use `Vive.Analysis.groupRows pairs id` first.
+
+When unfolding `Vive.Compiler.Optimization.Banks.Pair`, split on the outgoing instruction. Unpack bank, destination, successor, bounds and word equivalence in that order. For `Rule`, split on the instruction and then on the operation.
+
+For a C arithmetic definition use `C.Views.Region.binding Routine.read`. Match the routine returned by `Region.route` for the kernel and optional ordered postlude.
+
+Give `Vive.C.Views.Region.Loop` the host, precision, expression, limit and load function. `Matrix.Column` specializes this loop. Replace `Column.done` and `Column.step` with `Loop.finish` and `Loop.advance`. Return the loaded word in a singleton list and import `ViveProofs.Renderer.Views.Region.Matrix.Rows` for the column theorem.
+
+In `Core.ByteMoveRuns`, use `⟨⟨data,src,dst,value⟩,direction,left⟩` for `Scan`. `WordUpdate.Pair` accepts the PC after an intervening jump. `a.pair? b` supplies that PC.
+
+In `C.Views.Relocate`, pass the worker to `front`, `cost` and `lapSteps`. Replace `advanceSrc` and `advanceDst` with `advanceFirst` and `advanceSecond`. For an old route set `writeFirst := false`, set both cursor operations to `.sub` for descending copies or `.add` for ascending copies, and set `countOp := .sub`. Use `Update.expr op down pos` in place of `inc down pos`. Derive `Repr` and `DecidableEq` for `Update` and `Route` if you need them. Use `inspect w p` to construct `Check`. Its row records the PC `(route.row w p ph).1`. In the renderer proof use `incBoth`, `cursorSteps c` and `phaseSteps c ph` to account for jumps.
+
+In `Loops.Lanes.Lap` keep `ranges` after `limits` with the term graph. Start a fresh pass with `{}`. `Body.wordRanges` takes an optional prior table after `bounds`. Use `fun b caps => b.wordRanges caps` if the caller expects two inputs.
+
+Replace `Vive.Core.Loops.Lanes.Syntax` with `Vive.Core.Native.LoopLanes.Bindings`. Prepare `b` with `Bindings.prepare`. Replace `exprs`, `floating`, `SignedLanes.word` and `SignedLanes.bind?` with `b.value` for word reads, `b.value` with `true` for floating operands, `b.test` for predicates and `b.terms?` for assignments. Give `SignedLanes.projections` its bindings first and use `Span.indexExpr` for addresses.
+
+In Lean use `Layout.callable embedded` for a callable’s lowering receipt. Pass the host visibility flag alongside the equality in `Packages.Records.lowered_layout`. A callable’s private names now use the symbol for embedded or by-value entries. Use `hostPrefix` for public host types.
+
+Use `ScalarC.TotalCast` in place of `ObjectC.Group.totalCast` and `FloatingC.Flow.Widens`. The integer worker proof requires a refusal destination or evidence that the cast cannot refuse.
+
+Wrap a site function in `ViewC.Group.ProviderReader` and call `reader.site`.
+
+For Lean hosted and ambient handlers, use `(Hosted.reader p u).lookup` or `(Ambient.Tables.prepare texts).lookup p`. Use `fun p texts => ⟨fetch p texts⟩` for `RenderedFloating.Ambient.inspectWith` in place of the old `Lookup` and `primitive` wrappers.
+
+Pass the mask and line to `FamilyPass.classify`. For `Kind.selection` use `FamilyPass.selection` to prepare a literal block or scoped request and `iteration` to resolve it in the current state. Replace `StaticBlock.needsScope` with the request and `CodeProjection.select` with `selectTokens`. In Lean’s family proof, `Pass.iteration_iff` and `unscoped_iff` replace `Collection.needsScope_after`. `Step.selection` takes an unscoped `Iteration`. Use `Step.instances` and `Cause.instances` for all scoped blocks. Give `Projection.Selected` and `selected_iff` tokens from `Block.Capture`.
+
+In `ViveProofs.Parser.Family.Collection` prove `Selects` with `Directive.Selection`. When using `Lines.Projection.selected`, supply the scan witness from the captured header after the selector proof. For `Visit.selected` pass the header’s `Block.Capture` and the following `Body.Extent`. `Capture.range` provides header bounds. Give `visit_checked` its position proof by position or as `_live`.
+
+Pass the right source operand after the left to `ViewC.Integer.Site` and `inspect`. Handle `plain` cases and unpack both operand reads before the result of `ViveProofs.Renderer.Views.Integer.execute`.
+
+In `Scheduling.indexed`, `parents` equals `Analysis.groupRows (links lookup work).reverse Prod.swap`. Use `parents_eq` or `parent_iff` for a single child.
+
+Supply `workerProjections` in `Framed.Program` and `Body.Properties` for worker input preparation. For checked serial indexed grants, pass the caller’s `PlaceScope` first to `Grants.Opened` and `Grants.opened`. Read the prior operation and lifetime from `Grants.Assignment`. The opening carries a `Projection.Located` proof.
+
+Use `WorkerOwner` and `WorkerSlot` in `Callables.workerFormals`. Supply the optional `WorkerRead` for a private formal, the list of `WorkerSource` references with substitution widths in `LocalKey` and `SuppliedInput`, and the optional alias to `workerPlace`.
+
+Replace `ScalarC.Hosted.Consistent` and `ViewC.Foreign.Consistent` with `External.agrees fits sig reg q.decl = true`. Use `word ports` or `supported profile` for `fits sig` and `Hosted.sees cover found native entry` in both proofs. Call `Core.Foreign.promised` with the same arguments. For `C.Scalar.Foreign.Parser.operand`, index parameter and local places by first position. Supply `locations params actuals` before the tokens in `copy` and `copies`.
+
+Use `(C.Views.Foreign.declarations ds).lookup name`. Give `ViewC.Providers` and `ViewC.Foreign` the index prepared by `.prepare workers`. Pass the registry and index to `calls` and `C.Scalar.Foreign.declarations ds` to `Compiler.RenderedFloating.Hosted.Prototyped`. `Linked` and `prototype` take raw C strings. Supply `⟨_, rfl⟩` for `ScalarC.Hosted.Headers ds`.
+
+Use the original `.cmp op x y` hit and `fieldTest last x y` for `BytePrefix.Chain.test`.
+
+Query scalar permissions with `reader.withInputs target fun read => read position`. Use `ScalarInputs.checkCalls` for diagnostics. At a checked position replace `Shared xs slot j` with `Core.repeatedSlots xs slot` and `Needs xs a j` with `Needs (Core.repeatedSlots xs) a`. Supply the position lookup to `held` and obtain its bound from `demanded`.
+
+Replace `operandPeer? e other peer dest width` with `peerType? width other (numberType e) peer (Option.join <$> dest.mapM placeType)`. Omitted width was `e`. Use `openPrecision e getContext` for arithmetic chains. Use `Frame.Route Frame.Choice` for concrete short-circuit destinations. Resolve them into `.result yes no` and pass both optional edges to `Alternatives.branch` and `Observe.test`. Omit the route on `Evaluator.branch`. Pass `(token, rhs)` steps in `Expr.foldInfix` order, outermost first, to `Framed.shortCircuit`.
+
+In a resident editor, use the resolved `ResidentFrame.identity` and the `.shared` flag. Pass the flag to `Frame.internWorker` and `Framed.intern` in place of `Framed.internAs`.
+
+`Frame.Logical.Calls.bracketSites` returns the depth marks directly. In `ViveProofs.Parser.Layout.Calls`, use `sites` to relate a mark to `depth`. Give `Step.call` and `Step.plain` a zero-depth witness and the segment extent. `Step.call` takes `Listed`, and `Step.plain` excludes it. Use `Step.table` for a run at positive depth. `Step.valid` recovers `Listed`.
+
+When matching `TokenRole.privateWord` or `Frame.CellRole.privateWord` in Lean, keep the optional `WorkerRead` to forward a worker input. The first argument still carries the place. In `Declared.Inserted` use `rangeRoles origin gap f text roles` for metadata supplied at the marker.
+
+In the Lean recursive destruction reader wrap immediate actions with `Clause.plain` and use `Clause.parts` for the flat inventory. `Clause`, `Loop` and `Program` no longer derive `DecidableEq`.
+
+Use `C.Service.Body.Parser.select` and `translationAt` on the original C unit in place of `C.Objects.Managed.source` and `parse`. Use `compile` on a selection. Omit the grammar mode on `block` and `last`. `Types.typeName` covers fixed-width and vector locals without a separate support pass.
+
+Lean clients of `ByteRegion.immutable` now pass a `ByteArray`. Wrap an `Array UInt8` payload in `⟨payload⟩`. `Service.Body.Frame` gains a declaration field. Record literals initialize it from `fn` by default.
+
+`callerClosure` and `EffectPlan.protocolUsers` return a `Std.HashSet String` directly. Use that set for arena issuer and interleaving certificates.
+
+For the Lean grant model, pass faulting worker names as a `Std.HashSet`. Use `Capabilities.solve`, `Capabilities.complete` and `Capabilities.accepted_iff` for valid assignments. `Typing.Authority.infer` returns the table directly. Use `Typing.Authority.principal` for its guarantee. `Typing.inferWith` returns a `CheckResult` directly. Pass the inferred frame table to `usingContexts`. Import `Vive.Core.Typing` for `inferWith_iff` and `certify_iff`, and `Vive.Compiler.Coverage.DeclaredTyping` for declaration verdict proofs.
+
+In Lean, use the results of `Typing.Faults.collect`, `CallPolicy.native`, `CallPolicy.openEffects` and `CallPolicy.Storage.resolve` directly. Replace uses of `Faults.terminates` or `Storage.total` with the value or its characterization theorem. Successful `Spawn.required`, `BankEffects.affected`, `Checked.excludedProcs` and `Checked.faultingProcs` results now support set membership. Pass the set directly to `Instr.faultArgs` and `Native.Frames.lower`. Use `CallRestrictions.blocked` and `Checked.restrictions_linked` for linked restrictions.
+
+In Lean, replace the earlier `BufferRepeat` traces with `Worker.returns`, `Fill.Worker.fills` and `Overwrite.read?`. Pass the allocation outcome alone to the cost function. Use `FrameOccupancy.Composition.CopySource` for a source operand and `Optimization.Exchange.survey` for an individual worker.
+
+When calling `Loops.shortWindows` from Lean, pass the root and a deferred `CallIndex`.
+
+Attach the entry’s `WellTyped` witness with `ScalarC.Issued.withTyping`. If you need to inspect and type the entry, use `ScalarC.verify`.
+
+In the Lean optimizer, replace `pendingEdges` and `pendingEdges_eq` with `searchEdges` and `mem_searchEdges`, or use `edges` to inspect both physical exits. Search or fold `choices` and apply `choices_eq` in place of `Edge.tryAlternatives` and `Edge.findSome?`.
+
+Replace `reader.instancesForReads reads prior known inactive` with `(reader.readVisits prior known inactive).roots reads` in Lean. Set `needsBody` in `ReadVisits`. Pass `!p.methods.isEmpty` between the stored-types reader and actual type in `ScalarInputs.instanceInput`.
+
+Give `SSA.WordFacts.Memo.Answer` the context and key before the cache. `query` returns the value with extension in `.property.1` and readiness in `.property.2`. Use `compute c v` and `Demand.read` for lookups, `rank c s` and `inserted` for progress, and `Produces` and `Supplies` in operation proofs.
+
+Replace `SlotRestore.returns` with `fun _ kept => CallFrame.unpassed kept`.
+
+Use Lean `CallFrame.inferredFrom_closed` and `inferFrom_greatest_reached` on the generated reverse index. The arbitrary-index `settle` solver is gone. Use `CallFrame.exits_iff`, `claims_iff` and `loss` for the two exits, membership and exact size after removal.
+
+For Lean `BooleanMasks.Predicate` use `.chain term []` for a single comparison. Build groups in evaluation order with `combine?` and read the last PC from the final term.
+
+Call `LoopLanes.unreachable` in place of `LoopLanes.unreachableScan`. The additional fixed reduction check uses the same arguments. Handle `wordCopy` and `xor` in exhaustive matches on `ViewC.Group.Rule`.
+
+Replace `Region.transpose?` and `Region.transposeElement?` with `Affine.Plan.transposeCopy?`. Read `copy.input.width` and use `Plan.copy_covered` for access membership and contiguous strides.
+
+Pass the exit, root, visit budget and successor function to `ControlFlow.acyclicJoins?`. For an edge array use `edges.size root edges.size (edges[·]!)`. Apply the resulting function to a program counter to read its join.
+
+Use `Projection.ofSet first (.ofList pcs.toList)` to build a projection directly. Its `ordered` members are distinct and follow source order. Construct `Elision.Scope` with `entry` and an optional `region`. Import `Vive.Core.Optimize.Loops.ProjectionProof` for `pcs`, `position?` and the graph lemmas.
+
+Replace `OutputCommit.scan … ins acc` with `ins.foldlM (OutputCommit.collect …) acc`. `RecordFields.tail` gives the shared recursion in Lean.
+
+The Lean `C.Views.Seeking.Query.while_` constructor takes a list of expressions paired with the Boolean outcome required to continue.
+
+Lean clients constructing `FmaGroups.Group` provide `count : lanes.length = 8` before `decoded`, whose result is `some ⟨lanes, count⟩`.
+
+Remove `span` history rows from saved loop profiles and collect new history for the selected ordered copy. Use `GuardedAccess.stream_bound` for fitted byte streams. `CallBounds.Worker` includes loop information. The shared flag and its proof are retired. Pass region effects to `Offer.ordered` and the growth estimate to `Offer.callLanes?`.
+
+For `Preprocessor.Projection.Tree` match `plain rows` in place of `line`. The selected C text is unchanged.
+
+Pass the caller signature before the target name in `ResidentCall.layout?`.
+
+Pass numeric and word providers separately to `Environment.of`. Use `Environment.withControls` when the first component of the raw provider state holds the control modes. Supply `raw` and `restore` in `Services`, `restored` in `Environment`, `savesControls` in `Handler` and `saved` in `Parser.Seen`. For mixed words use `resolveIn true` and `inspectWith true`. Prove at the site or tuple that controls are guarded or ordinary primitives are absent.
+
 ## Draft 514 / contract 526 — Include generated catalog counts in public API reviews
 
 Use `Book::*.len` for a catalog count. When a template input can select `*` in `Book::{member}.len`, both API readers include that count when comparing generated layouts and signatures. Recheck downstream callers when adding or removing a member. A dotted `book.len` still reads a stored field.
@@ -11520,3 +11700,5 @@ Interface review at `6e48e9da951b3a3af941c705975f2c076c4cd2d7`: Reviewed public 
 Interface review at `e4743ffeca82c67b1cdc0f1b201d2ddecb979c42`: Reviewed receiver and grouped-input draft migration, nominal headers, SSA names and compiler queues, typed and word-only interval facts, byte conversions, cursor implications and vector proofs. Retained the checked insertion budget.
 
 Interface review at `5e061e6d0d76c892e8235907b8114231f6e7a568`: Reviewed the draft receiver field copy at its argument site and its interaction with generic array elements.
+
+Interface review at `139314248bfd1e35093c5d61a2e6d9d2117292ab`: Reviewed record construction, declaration and fragment scope, worker input selection, provider contracts, native execution, migration and their proof clients through 139314248b. Draft 515 records the changed source, package and Lean interfaces.
