@@ -50,7 +50,7 @@ theorem equivalent (eq : rs.toList = flatten s) : Greatest rs = Possible s := by
   simp only [Greatest,Candidate,justified_iff eq,Possible,Justifies]
 
 theorem possible_iff : Possible s k ↔ Provides s (Possible s) k := by
-  have eq := (built s).1
+  have eq : (flatten s).toArray.toList = flatten s := by simp
   rw [←equivalent eq,greatest_iff,justified_iff eq]
 
 /-- Each formal is justified independently of how the workers are

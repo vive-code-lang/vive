@@ -79,7 +79,7 @@ private theorem shortcut (h : prune s (everything s) = everything s) : groups s 
   exact complete.mpr fun k vs r j m => ⟨_,ok,complete.mp h k vs r j m⟩
 
 private theorem emptyAll (s : Summaries) :
-    (!(everything s).any (fun row => !row.2.isEmpty)) = (flatten s).isEmpty := by
+    (!s.any (fun row => !row.2.isEmpty)) = (flatten s).isEmpty := by
   induction s with
   | nil => rfl
   | cons e rest ih =>
@@ -89,14 +89,15 @@ private theorem emptyAll (s : Summaries) :
 theorem solution (s : Summaries) :
     solve s = if (flatten s).isEmpty then [] else validated s (groups s (Possible s)) := by
   unfold solve
-  change (if !(everything s).any (fun row => !row.2.isEmpty) then [] else
-    if prune s (everything s) == everything s then everything s else validated s (supported s)) = _
+  change (if !s.any (fun row => !row.2.isEmpty) then [] else
+    if allCovered s (everything s) then everything s else validated s (supported s)) = _
   rw [emptyAll,fallback]
   split
   · rfl
   split
-  · rename_i equal
-    rw [shortcut (eq_of_beq equal),validated,if_pos equal]
+  · rename_i ok
+    have same : prune s (everything s) = everything s := all_kept ok
+    simp [shortcut same,validated,same]
   · rfl
 
 theorem selected (unique : Unique s) :

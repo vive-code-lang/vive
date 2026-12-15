@@ -41,124 +41,130 @@ private structure Positions where
   simp only [Analysis.Associations.lookup_indexBy]
   cases plan.find? (fun x => x.fst == name) <;> rfl
 
-def prune (summaries : Summaries) (plan : Plan) : Plan :=
-  withPositions plan fun has => summaries.map fun (name,rows) => (name,accepted has rows)
-
-abbrev Rule := Edge × List Edge
-abbrev Counts := Std.HashMap Edge Nat
-abbrev Incidence := Std.HashMap Edge (List Nat)
-
-/-- Reverse incidence by rule number. A formal can have several
-    alternative rules, each with its own prerequisites. -/
-structure Network where
-  rules : Array Rule := #[]
-  counts : Counts := {}
-  dependents : Incidence := {}
-
-@[inline] def mark (id : Nat) (m : Incidence) (need : Edge) :=
-  m.alter need fun ds => some (id :: ds.getD [])
-
-@[inline] def Network.add (net : Network) (rule : Rule) : Network :=
-  let count := net.counts.alter rule.1 fun n => some (n.getD 0 + 1)
-  let back := rule.2.foldl (mark net.rules.size) net.dependents
-  ⟨net.rules.push rule,count,back⟩
-
-def network (summaries : Summaries) : Network :=
-  summaries.foldl (fun net (name,rows) => rows.foldl (fun m (i,needs) => m.add ((name,i),needs)) net) {}
-
-structure Frontier where
-  keep : Array Bool
-  counts : Counts
-  pending : List Edge
-
-def Network.start (g : Network) : Frontier :=
-  let missing := g.dependents.toList.filterMap fun (key,_) => if g.counts.contains key then none else some key
-  ⟨Array.replicate g.rules.size true,g.counts,missing⟩
-
-/-- Removing the last rule for a formal enqueues it for propagation. -/
-@[inline] def invalidate (rules : Array Rule) (s : Frontier) (i : Nat) : Frontier :=
-  if s.keep[i]! then
-    let k := rules[i]!.1
-    let left := s.counts[k]!-1
-    ⟨s.keep.set! i false,s.counts.insert k left,if left == 0 then k :: s.pending else s.pending⟩
-  else s
-
-def propagate (rules : Array Rule) (back : Incidence) (s : Frontier) : Option (Array Bool) :=
-  match s.pending with
-  | [] => some s.keep
-  | k :: more => propagate rules back ((back.getD k []).foldl (invalidate rules) {s with pending := more})
-partial_fixpoint
-
-@[inline] def record (keep : Array Bool) (state : Nat × Array Nat) (row : Nat × List Edge) :=
-  (state.1 + 1,if keep[state.1]! then state.2.push row.1 else state.2)
-
-def extract (keep : Array Bool) (summaries : Summaries) : Plan :=
-  let add := fun (state : Nat × Array (String × List Nat)) (group : String × Rules) =>
-    let (pos,slots) := group.2.foldl (record keep) (state.1,#[])
-    (pos,state.2.push (group.1,slots.toList))
-  (summaries.foldl add (0,#[])).2.toList
-
-def supported (summaries : Summaries) : Plan :=
-  let g := network summaries
-  if g.rules.isEmpty then [] else
-    let keep := propagate g.rules g.dependents g.start
-    extract (keep.getD #[]) summaries
-
-def validated (s : Summaries) (plan : Plan) : Plan :=
-  if prune s plan == plan then plan else []
-
-private abbrev candidates (s : Summaries) : Plan :=
-  s.map fun (name,rules) => (name,rules.map Prod.fst)
-
-private abbrev hasRules (s : Summaries) := (candidates s).any (fun row => !row.2.isEmpty)
-
-/-- Skip constructing all the candidate rows when every rule list is empty. -/
-private def nonempty (s : Summaries) := s.any (fun row => !row.2.isEmpty)
-
-@[csimp] private theorem hasRules_eq : hasRules = nonempty := by
-  funext s
-  simp [hasRules,candidates,nonempty,Function.comp_def]
-  congr 1
-  funext r
-  cases r.2 <;> rfl
-
-private abbrev admitsAll (s : Summaries) (plan : Plan) :=
-  prune s plan == candidates s
-
-/-- A full plan survives pruning exactly when every prerequisite is present.
-    Reuse the first-match index and specialize the three short-circuiting
-    traversals with `allM`, without allocating another plan. -/
-private def allCovered (s : Summaries) (plan : Plan) : Bool :=
-  withPositions plan fun has =>
-    Id.run <| s.allM fun (_,rules) => rules.allM fun (_,needs) => needs.allM fun (name,i) => pure (has name i)
-
 private theorem allM_eq (p : α → Bool) (xs : List α) :
     List.allM (m := Id) p xs = xs.all p := by
   induction xs with
   | nil => rfl
   | cons a rest ih => cases h : p a <;> simp [List.allM,h,ih]
 
-private theorem complete_iff {xs : List α} {p : α → Bool} {f : α → β} :
-    (xs.filter p).map f = xs.map f ↔ xs.all p = true := by
-  rw [List.all_eq_true]
-  constructor
-  · intro same
-    exact List.length_filter_eq_length_iff.mp (by simpa using congrArg List.length same)
-  · intro kept
-    rw [List.filter_eq_self.mpr kept]
+@[inline] private def positions (has : String → Nat → Bool) (rows : Rules) :=
+  rows.filterMap fun (i,needs) =>
+    if Id.run (needs.allM fun k => pure (has k.1 k.2)) then some i else none
 
-@[csimp] private theorem admitsAll_eq : admitsAll = allCovered := by
-  funext s plan
-  apply Bool.eq_iff_iff.mpr
-  simp only [admitsAll,allCovered,withPositions,Id.run,allM_eq,pure,Id.instMonad,beq_iff_eq,prune,
-    candidates,List.map_inj_left,List.all_eq_true,Prod.mk.injEq,true_and,accepted,complete_iff]
+@[csimp] private theorem positions_eq : accepted = positions := by
+  funext has rows
+  simp only [positions,accepted,Id.run,pure,Id.instMonad,allM_eq]
+  induction rows with
+  | nil => rfl
+  | cons r rs ih => cases ok : r.2.all (fun k => has k.1 k.2) <;> simp [ok,ih]
+
+def prune (summaries : Summaries) (plan : Plan) : Plan :=
+  withPositions plan fun has => summaries.map fun (name,rows) => (name,accepted has rows)
+
+abbrev Rule := Edge × List Edge
+abbrev Incidence := Std.HashMap Edge (List Nat)
+
+/-- Keep alternative rules and the reverse uses of each prerequisite. -/
+structure Network where
+  keys : Array Edge := #[]
+  produces : Incidence := {}
+  dependents : Incidence := {}
+
+@[noinline] def mark (id : Nat) (m : Incidence) (k : Edge) :=
+  m.alter k fun vs => some (id :: vs.getD [])
+
+@[inline] def Network.add (g : Network) (r : Rule) :=
+  let ⟨keys,ids,back⟩ := g
+  let i := keys.size
+  let ids := mark i ids r.1
+  let back := r.2.foldl (mark i) back
+  Network.mk (keys.push r.1) ids back
+
+def network (s : Summaries) : Network :=
+  let n := s.foldl (fun n e => n + e.2.length) 0
+  s.foldl (fun g (name,rs) => rs.foldl (fun m (i,vs) => m.add ((name,i),vs)) g)
+    ⟨.emptyWithCapacity n,.emptyWithCapacity n,.emptyWithCapacity n⟩
+
+def Network.missing (g : Network) :=
+  g.dependents.fold (fun todo k rs => if (g.produces.getD k []).isEmpty then rs :: todo else todo) []
+
+/-- A discarded prefix of alternatives never needs to be checked again. -/
+def surviving (kept : Array Bool) : List Nat → List Nat
+  | [] => []
+  | ids@(i::rest) => if kept[i]?.getD false then ids else surviving kept rest
+
+@[inline] def Network.notify (g : Network) (kept : Array Bool) (i : Nat) (todo : List (List Nat)) :=
+  let key := g.keys[i]!
+  let remaining := surviving kept (g.produces.getD key [])
+  if remaining.isEmpty then (g,(g.dependents.getD key []) :: todo)
+  else ({ g with produces := g.produces.insert key remaining },todo)
+
+/-- Each pending rule is missing a prerequisite. Losing the last
+    rule for a position schedules its parents. -/
+def trim (g : Network) (alive : Array Bool) (todo : List (List Nat)) : Array Bool :=
+  match todo with
+  | [] => alive
+  | []::qs => trim g alive qs
+  | (i::is)::qs =>
+    if _live : alive[i]?.getD false then
+      let kept := alive.setIfInBounds i false
+      let (next,queue) := g.notify kept i (is::qs)
+      trim next kept queue
+    else trim g alive (is::qs)
+termination_by (alive.count true,sizeOf todo)
+decreasing_by
+  · apply Prod.Lex.right; simp
+  · apply Prod.Lex.left
+    have hit : alive[i]? = some true := by cases h : alive[i]? <;> simp_all
+    have pos := Array.count_pos_iff.mpr (Array.mem_of_getElem? hit)
+    obtain ⟨bound,on⟩ := Array.getElem?_eq_some_iff.mp hit
+    simp [Array.setIfInBounds,bound,Array.count_set bound,on]
+    omega
+  · apply Prod.Lex.right; simp; omega
+
+def pick (keep : Array Bool) (i : Nat) (slots : List Nat) : Rules → Nat × List Nat
+  | [] => (i,slots.reverse)
+  | (pos,_)::rest => pick keep (i+1) (if keep[i]! then pos::slots else slots) rest
+
+def extract (keep : Array Bool) (summaries : Summaries) : Plan :=
+  let add := fun (state : Nat × Plan) (group : String × Rules) =>
+    let (pos,slots) := pick keep state.1 [] group.2
+    (pos,(group.1,slots)::state.2)
+  (summaries.foldl add (0,[])).2.reverse
+
+def supported (summaries : Summaries) : Plan :=
+  let g := network summaries
+  if g.keys.isEmpty then [] else
+    extract (trim g (Array.replicate g.keys.size true) g.missing) summaries
+
+def validated (s : Summaries) (plan : Plan) : Plan :=
+  if prune s plan == plan then plan else []
+
+abbrev candidates (s : Summaries) : Plan :=
+  s.map fun (name,rules) => (name,rules.map Prod.fst)
+
+/-- A full plan survives pruning exactly when every prerequisite is present.
+    Reuse the first-match index and specialize the three short-circuiting
+    traversals with `allM`, without allocating another plan. -/
+def allCovered (s : Summaries) (plan : Plan) : Bool :=
+  withPositions plan fun has =>
+    Id.run <| s.allM fun (_,rules) => rules.allM fun (_,needs) => needs.allM fun (name,i) => pure (has name i)
+
+/-- If every prerequisite is present, pruning keeps each input rule. -/
+theorem all_kept (ok : allCovered s plan) : prune s plan = candidates s := by
+  simp only [allCovered,withPositions,Id.run,pure,Id.instMonad,allM_eq,List.all_eq_true] at ok
+  apply List.map_congr_left
+  rintro ⟨name,rows⟩ hit
+  dsimp only [accepted]
+  rw [List.filter_eq_self.mpr]
+  exact fun row mem => List.all_eq_true.mpr (ok _ hit row mem)
 
 /-- A locally eligible graph already closed under forwarding keeps every
     formal. Construct reverse incidence only when some premise is missing. -/
 def solve (s : Summaries) : Plan :=
-  if !hasRules s then [] else
+  if !s.any (fun row => !row.2.isEmpty) then [] else
     let all := candidates s
-    if admitsAll s all then all else validated s (supported s)
+    if allCovered s all then all else validated s (supported s)
 
 theorem closed (s : Summaries) : solve s = [] ∨ prune s (solve s) = solve s := by
   dsimp only [solve]
@@ -166,7 +172,7 @@ theorem closed (s : Summaries) : solve s = [] ∨ prune s (solve s) = solve s :=
   · exact Or.inl rfl
   · split
     · rename_i hit
-      exact Or.inr (beq_iff_eq.mp hit)
+      exact Or.inr (all_kept hit)
     · unfold validated
       split
       · rename_i hit

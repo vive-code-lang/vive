@@ -129,7 +129,18 @@ formal loses eligibility. `clobbers_unlisted` proves per-slot agreement.
 
 The [forwarding walk](../Vive/Core/ScalarInputs/Forwarding.lean) marks positions on enqueue and reuses the marks for membership tests. If the budget runs out, only visited positions count. The [preservation check](../Vive/Core/CallFrame/Schedule.lean) uses the same queue for both exits. Removing a claim clears its mark, so a later invalidation can schedule it again.
 
-[`FormalPlan.closed`](../Vive/Core/FormalPlan.lean) gives an empty plan or a fixed point. With distinct worker names, the fixed point already satisfies each input check, so the planner skips a second body scan. For repeated names it checks the first matching worker. [`checkedPlan`](../Vive/Core/ScalarInputs/Plan.lean) proves agreement with running every check.
+A missing input invalidates each rule that needs it. Losing the last
+rule for a position schedules its dependents. Each step either removes
+a live rule or shortens the pending work, so propagation terminates.
+[`Inputs.propagates`](../../proofs/lean/ViveProofs/Inputs/Greatest.lean)
+identifies the rules backed by the greatest supported set. The solver
+extracts their positions in declaration order, including repeats.
+
+[`FormalPlan.closed`](../Vive/Core/FormalPlan.lean) gives an empty
+plan or a fixed point. With distinct names, the planner skips a second
+body scan. For repeated names it checks the first matching worker.
+[`checkedPlan`](../Vive/Core/ScalarInputs/Plan.lean) proves agreement
+with checking every position.
 
 For distinct names, [`Inputs.word`](../../proofs/lean/ViveProofs/Inputs/Permissions.lean) identifies the greatest set of positions satisfying the [native scalar rules](../../proofs/lean/ViveProofs/Inputs/Bodies.lean). Those rules exclude slots whose addresses are needed. The [independent oracle](../../docs/research/results/object-model/root/README.md) exercises a finite dependency fragment.
 

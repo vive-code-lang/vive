@@ -15,64 +15,56 @@ private theorem at_start (s : Summaries) (eq : rs.toList = flatten s) (sol : Sol
   rw [←eq,Array.getElem?_toList] at h
   rw [Nat.zero_add,sol.2 i (Array.getElem?_eq_some_iff.mp h).1,applies_iff h,equivalent eq]
 
-private theorem level (rs : Rules) (a : Nat × Array Nat) (h : Aligned bits p a.1 (names name rs)) :
-    let z := rs.foldl (record bits) a
-    z.1 = a.1 + rs.length ∧ z.2.toList = a.2.toList ++ slots p rs := by
-  dsimp only
-  induction rs generalizing a with
-  | nil => simp [slots]
+private theorem level (rs : Rules) (i : Nat) (acc : List Nat) (h : Aligned bits p i (names name rs)) :
+    pick bits i acc rs = (i+rs.length,acc.reverse ++ slots p rs) := by
+  induction rs generalizing i acc with
+  | nil => simp [pick,slots]
   | cons r t ih =>
-    obtain ⟨i,needs⟩ := r
-    let q := record bits a (i,needs)
-    have first := h 0 ((name,i),needs) rfl
-    have rest : Aligned bits p q.1 (names name t) := by
-      intro j v eq
-      have m := h (j+1) v eq
-      simpa [q,record,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using m
-    obtain ⟨n,rows⟩ := ih q rest
-    rw [List.foldl_cons,n,rows]
-    have ok : bits[a.1]! ↔ Contains p needs := first
+    obtain ⟨pos,needs⟩ := r
+    have first : bits[i]! ↔ Contains p needs := h 0 ((name,pos),needs) rfl
+    have rest : Aligned bits p (i+1) (names name t) :=
+      fun j v eq => by simpa [Nat.add_assoc,Nat.add_comm,Nat.add_left_comm] using h (j+1) v eq
+    rw [pick,ih _ _ rest]
     classical
-    by_cases k : Contains p needs <;> simp [q,record,ok,k,slots,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
+    by_cases k : Contains p needs <;> simp [first,k,slots,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
 
-private abbrev Dest := Nat × Array (String × List Nat)
+private def write (bits : Array Bool) (a : Nat × Plan) (r : String × Rules) :=
+  let (i,slots) := pick bits a.1 [] r.2
+  (i,(r.1,slots)::a.2)
 
-private def write (bits : Array Bool) (dest : Dest) (r : String × Rules) : Dest :=
-  let v := r.2.foldl (record bits) (dest.1,#[])
-  (v.1,dest.2.push (r.1,v.2.toList))
-
-private theorem assembled (s : Summaries) (a : Dest) (h : Aligned bits p a.1 (flatten s)) :
-    (s.foldl (write bits) a).2.toList = a.2.toList ++ groups s p := by
+private theorem assembled (s : Summaries) (a : Nat × Plan) (h : Aligned bits p a.1 (flatten s)) :
+    (s.foldl (write bits) a).2.reverse = a.2.reverse ++ groups s p := by
   induction s generalizing a with
   | nil => simp [groups]
   | cons r rest ih =>
     obtain ⟨name,rs⟩ := r
-    let n := names name rs
-    change Aligned bits p a.1 (n ++ flatten rest) at h
-    have one : Aligned bits p a.1 n := by
+    let rows := names name rs
+    change Aligned bits p a.1 (rows ++ flatten rest) at h
+    have one : Aligned bits p a.1 rows := by
       intro i row eq
       exact h _ _ (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp eq).1]; exact eq)
-    obtain ⟨size,read⟩ := level rs (a.1,#[]) one
-    let new := write bits a (name,rs)
-    have more : Aligned bits p new.1 (flatten rest) := by
+    have more : Aligned bits p (a.1 + rs.length) (flatten rest) := by
       intro i row eq
-      have key := h (n.length + i) row (by rw [List.getElem?_append_right (by omega),show n.length + i - n.length = i by omega]; exact eq)
-      change bits[(rs.foldl (record bits) (a.1,#[])).1 + i]! ↔ _
-      rw [size]
-      simpa [n,names,Nat.add_assoc] using key
-    rw [List.foldl_cons,ih new more]
-    simp [new,write,read,groups]
+      have key := h (rows.length + i) row (by
+        rw [List.getElem?_append_right (by omega),Nat.add_sub_cancel_left]
+        exact eq)
+      simpa [rows,names,Nat.add_assoc] using key
+    rw [List.foldl_cons,write,level rs a.1 [] one]
+    dsimp only
+    rw [ih _ more]
+    simp [groups]
 
 theorem extracted (s : Summaries) (eq : rs.toList = flatten s) (sol : Solution rs bits) :
-    extract bits s = groups s (Possible s) := assembled s (0,#[]) (at_start s eq sol)
+    extract bits s = groups s (Possible s) := assembled s (0,[]) (at_start s eq sol)
 
 theorem fallback (s : Summaries) :
     supported s = if (flatten s).isEmpty then [] else groups s (Possible s) := by
-  obtain ⟨eq,h⟩ := built s
-  have emp : (network s).rules.isEmpty = (flatten s).isEmpty := by simp [←eq]
-  obtain ⟨bits,solve_,ok⟩ := propagates h
+  have h := built s
+  have emp : (network s).keys.isEmpty = (flatten s).isEmpty := by
+    cases xs : flatten s <;> simp [h.keys,xs]
+  have size : (network s).keys.size = (flatten s).toArray.size := by simp [h.keys]
   unfold supported
   dsimp only
-  rw [emp,solve_,Option.getD_some,extracted s eq ok]
+  rw [emp,size,extracted s (by simp) (propagates h)]
 
 end ViveProofs.Inputs
