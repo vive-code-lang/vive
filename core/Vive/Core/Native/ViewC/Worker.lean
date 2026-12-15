@@ -9,6 +9,10 @@ namespace Vive.Core.Native.ViewC
 def object : Ty → Option C.Views.Kind
   | .boolean => some .flag
   | .fp _ => some .word
+  | .octet => some (.fixed IntDomain.octet.rep)
+  | .integer t =>
+    let r := t.storage.rep
+    some (if r == IntDomain.word.rep || r == ⟨false,.u32⟩ then .word else .fixed r)
   | .ref .word => some .loan
   | ty => kind? ty
 

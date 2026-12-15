@@ -22,8 +22,8 @@ def Input.kind : Input → Kind
   | .view w .. => .bytes w
 
 def Kind.range? (i : Nat) : Kind → Option Region
-  | .word | .loan | .flag => none
   | .bytes w => some (.view i w)
+  | _ => none
 
 def regions (parameters : List Kind) (pointers : Nat) :=
   (parameters.zipIdx.filterMap fun (kind,i) => kind.range? i) ++ (List.range pointers).map Region.result

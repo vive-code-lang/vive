@@ -809,6 +809,16 @@ entry. If none can reach the comparison, the jump may name either
 original successor. The [worker check](../../proofs/lean/checks/ViewC.lean)
 uses the same loop with a fixed mode and a variable mode.
 
+A byte worker can use fixed-width casts such as `u8.from_bits`,
+`word(u32.max)` and a checked conversion from a signed integer to
+`word`. The model keeps the low bits of a signed cast and interprets
+them in two’s complement. The native C implementation must agree.
+The reader also checks the bounds, temporary, destination and refusal
+edge of a conversion to a word-sized interval. Refusal keeps earlier
+byte edits and leaves the result untouched. The
+[worker check](../../proofs/lean/checks/ViewC.lean)
+exercises these operations together in a byte store.
+
 The speed profile of `./dev coverage std.json json_quoted_len` uses
 two 32-bit predicate counts. The [replay proof](../../proofs/lean/ViveProofs/Renderer/Views/Lanes/Paired.lean)
 checks the scalar path selected by each possible byte. It bounds

@@ -11,26 +11,14 @@ open C.Views.Public (Wrapper)
 open ABI (Caller Signature)
 variable {w : Wrapper} {d : Proc} {kinds : List Kind} {h : Caller}
 
-def ty : Kind → Ty
-  | .word => .word
-  | .flag => .boolean
-  | .loan => .ref .word
-  | .bytes false => .bytes
-  | .bytes true => .mutbytes
-
-private theorem kind {k v : Kind} (h : Native.ViewC.kind? (ty k) = some v) : v = k := by
-  cases k with
-  | word => cases h; rfl
-  | loan | flag => cases h
-  | bytes edit => cases edit <;> cases h <;> rfl
-
 def frame (d : Proc) (kinds : List Kind) (n : Nat) :=
-  d.args.map (fun x => (x.ty,x.live)) = kinds.map (fun k => (ty k,true)) ++ List.replicate n (.word,false)
+  d.args.map (fun x => (Native.ViewC.kind? x.ty,x.live)) =
+    kinds.map (fun k => (some k,true)) ++ List.replicate n (some .word,false)
 
 theorem form (sig : Signature d w) (pattern : frame d kinds width) :
     w.inputs.map Mode.kind = kinds ∧ w.outputs.length = width := by
   have count : d.args.length = kinds.length + width := by simpa using congrArg List.length pattern
-  have rejects := congrArg (fun xs => (xs.filter (fun x : Ty × Bool => !x.2)).length) pattern
+  have rejects := congrArg (fun xs => (xs.filter (fun x : Option Kind × Bool => !x.2)).length) pattern
   have nil : kinds.filter (fun _ => false) = [] := List.filter_eq_nil_iff.mpr (by simp)
   have missing : (d.args.filter (!·.live)).length = width := by
     simpa [List.filter_map,Function.comp_def,nil] using rejects
@@ -41,19 +29,18 @@ theorem form (sig : Signature d w) (pattern : frame d kinds width) :
   intro i _ hi
   have idx := List.getElem?_eq_getElem (show i < w.inputs.length from len.symm ▸ hi)
   obtain ⟨v,slot,_,matched⟩ := sig.input _ _ idx
-  have tagged := congrArg (fun args : List (Ty × Bool) => args[i]?) pattern
-  have eq : v.ty = ty kinds[i] := by
+  have tagged := congrArg (fun args : List (Option Kind × Bool) => args[i]?) pattern
+  have eq : Native.ViewC.kind? v.ty = some kinds[i] := by
     simp [slot,List.getElem?_append,hi] at tagged
     exact tagged.1
-  rw [eq] at matched
-  simpa using kind matched
+  simpa using Option.some.inj (matched.symm.trans eq)
 
 def word (h : Caller) (i : Nat) : UInt64 := match h.inputs[i]? with
   | some (.word x) => x
   | _ => 0
 
 def operand (h : Caller) : Kind × Nat → C.Views.Value
-  | (.word,i) | (.flag,i) => .word (word h i)
+  | (.word,i) | (.flag,i) | (.fixed _,i) => .word (word h i)
   | (.loan,i) => .loan none (word h i)
   | (.bytes _,i) => .view (h.view i)
 

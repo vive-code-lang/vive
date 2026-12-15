@@ -47,11 +47,7 @@ private theorem integer (state : Storage n m s c locs) [Named locs vars]
   | reg i =>
     obtain ⟨x,hit⟩ := Option.isSome_iff_exists.mp (supplied i rfl)
     have key : Vive.C.Views.number? vars x = some i := eq_of_beq (Option.filter_eq_some.mp hit).2
-    have target : Vive.C.Views.readWord c i = some u := by
-      obtain ⟨v,got,raw⟩ := Renderer.Workers.raw_read live
-      obtain ⟨_,slot,held⟩ := state.has got (Named.named i (Vive.C.Views.named_number key))
-      cases held <;> cases raw
-      simp [Vive.C.Views.readWord,slot]
+    have target := state.integerSlot live (Named.named i (Vive.C.Views.named_number key))
     exact ⟨_,_,_,by simp [FloatingC.integerArg,FloatingC.load,hit],numberCell key target,intWord_nat u⟩
 
 private theorem raw (state : Storage n m s c locs) (live : FloatAt s p i bits)

@@ -12,6 +12,7 @@ open Vive Vive.Core Reference Interleaving
 open C.Views (Vars)
 
 inductive Holds (m : Reference.Memory) : Reference.Value → C.Views.Value → Prop where
+  | octet : Holds m (.octet n) (.word n.toUInt64)
   | fp : Holds m (.fp p bits) (.word bits.toNat.toUInt64)
   | loan : Holds m (.reference (.word x)) (.loan home x)
   | word : Holds m (.word x) (.word x)
@@ -115,7 +116,7 @@ theorem length {len : Nat} (h : Storage n m s c homes) (read : readLength s i = 
   obtain ⟨_,c,eq⟩ := h.paired (Workers.live_cell live) (by intro w eq; subst value; contradiction)
   cases eq with
   | word => contradiction
-  | fp => contradiction
+  | fp | octet => contradiction
   | loan => contradiction
   | @view d v enc backed =>
     cases e
@@ -143,6 +144,7 @@ theorem inherit (h : Storage n m s c homes) : Storage n m s (C.Views.inherit c) 
   obtain ⟨u,held,align⟩ := h.paired got need
   refine ⟨u.inherit,by simp [C.Views.inherit,held],?_⟩
   cases align with
+  | octet => exact .octet
   | fp => exact .fp
   | loan => exact .loan
   | word => exact .word
@@ -166,6 +168,7 @@ theorem after (h : Storage n m s c homes) (edit : Confined range m m') : Storage
   obtain ⟨u,pos,cell⟩ := h.paired at_ need
   refine ⟨u,pos,?_⟩
   cases cell with
+  | octet => exact .octet
   | fp => exact .fp
   | loan => exact .loan
   | word => exact .word

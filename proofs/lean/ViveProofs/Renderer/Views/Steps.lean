@@ -40,16 +40,7 @@ private theorem readFlag (h : Storage vars.length m s c homes) [Named homes vars
 private theorem readUnsigned (h : Storage vars.length m s c homes) [Named homes vars]
     (src : ViewC.reads vars a e) (read : readInteger s a = .ok x) :
     WordVal (C.Views.lookup vars c) (.cast .u64 e) x := by
-  have integer_ : readArg s a = .ok x := by
-    cases a with
-    | lit => exact read
-    | reg =>
-      obtain ⟨v,live,more⟩ := Result.bind_ok read
-      cases v <;> cases more
-      · simp [readArg,live,bind,Except.bind,pure,Except.pure]
-      · obtain ⟨_,_,holds⟩ := h.paired (Workers.live_cell live) (fun _ eq => by cases eq)
-        cases holds
-  exact eval_cast_eq (h.arg integer_ src) (word_range _)
+  exact eval_cast_eq (h.integerArg read src) (word_range _)
 
 private theorem intComparison (op : IntOp) (shape : op.src = IntDomain.word.rep) (out : op.dst = .word)
     (cmp : ViewC.intCompare op.fn = some f) (x y : UInt64) :

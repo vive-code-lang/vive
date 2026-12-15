@@ -19,6 +19,8 @@ structure Guarded where
 
 def Guarded.read : Fragment → Option Guarded
   | ⟨[],[.branch test_ no,.assign (.outer p) e],ok⟩ => some ⟨test_,no,p,e,ok⟩
+  | ⟨[t],[.branch test_ no,.assign (.temp 0) e@(.cast u _),.assign (.outer p) (.load (.temp 0))],ok⟩ =>
+    if t = u then some ⟨test_,no,p,e,ok⟩ else none
   | _ => none
 
 def Guarded.step (d : Guarded) (vars : Vars) (s : Slots) : Option (String × Slots) := do

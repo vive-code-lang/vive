@@ -39,7 +39,7 @@ private theorem region (args : Operands w h m) (sig : Signature decl w) (supplie
   cases Option.some.inj (supplied.symm.trans get)
   have accept := args.supplied _ _ _ pos has
   cases mode : w.inputs[i].kind with
-  | word | loan | flag => simp [mode,Accepts] at accept
+  | word | loan | flag | fixed => simp [mode,Accepts] at accept
   | bytes edit =>
     refine ⟨edit,member (by simp [pos,mode]),?_,?_⟩
     · intro ty

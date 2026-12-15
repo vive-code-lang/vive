@@ -35,11 +35,19 @@ def word32 (vars : Vars) (i : Nat) := vars[i]?.any Variable.word32
 @[simp] theorem typed_field : typed? vars (.field base member) kind = none := rfl
 
 def number? (vars : Vars) (p : Place) := typed? vars p .word
+def fixed? (vars : Vars) (p : Place) :=
+  (index? vars p).filter fun i => vars[i]?.any (fun v => v.mode.kind matches .fixed _)
+
+def repAt (vars : Vars) (i : Nat) :=
+  match vars[i]?.map (·.mode.kind) with
+  | some (.fixed r) => r
+  | _ => Core.IntDomain.word.rep
+
 def loan? (vars : Vars) (p : Place) := typed? vars p .loan
 def flag? (vars : Vars) (p : Place) := typed? vars p .flag
 
 /-- Integer and Boolean assignments can both change a tracked slot. -/
-@[simp, inline] abbrev scalar? (vars : Vars) (p : Place) := number? vars p <|> flag? vars p
+@[simp, inline] abbrev scalar? (vars : Vars) (p : Place) := number? vars p <|> flag? vars p <|> fixed? vars p
 
 def word? (vars : Vars) (p : Place) := (number? vars p).filter (!word32 vars ·)
 
@@ -62,6 +70,7 @@ private def binding (ts : Tokens) : Option (Variable × Tokens) := do
     let kind ← match v.ty with
       | .u64 | .u32 => some Kind.word
       | .boolean => some .flag
+      | .fixed r => some (.fixed r)
       | _ => none
     return ({name := v.name,mode := ⟨kind,v.pointer⟩,word32 := v.ty == .u32},tail)
   let tail := match ts with | .name "const" :: rest => rest | _ => ts
@@ -129,7 +138,9 @@ def putWord (vars : Vars) (s : Slots) (target : Place) (word : UInt64) : Option 
   let numeric := number? vars target
   let i ← scalar? vars target
   guard (i < s.size)
-  let bits := if numeric.isSome then word else if word == 0 then 0 else 1
+  let bits := if numeric.isSome then word
+    else if (flag? vars target).isSome then (if word == 0 then 0 else 1)
+    else (repAt vars i).canonical word
   return s.set! i (some (.word (convert (word32 vars i) bits)))
 
 def integerCell (x : UInt64) (word32 : Bool := false) : Scalar.Cell :=
@@ -141,6 +152,9 @@ def lookup (vars : Vars) (s : Slots) : Scalar.Lookup
   | .outer p => do
     if let some i := number? vars p then return integerCell (← readWord s i) (word32 vars i)
     if let some i := flag? vars p then return ⟨.boolean,some (← readWord s i).toNat,true⟩
+    if let some i := fixed? vars p then
+      let r := repAt vars i
+      return ⟨.fixed r,some (r.decode (← readWord s i)),true⟩
     let .deref base := p | none
     return integerCell (← deref s (← loan? vars base))
   | .temp i => (readWord s (vars.length+i)).map (fun n => integerCell n)

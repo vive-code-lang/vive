@@ -312,6 +312,45 @@ run_cmd
     throwError "accepted a partial byte sum that could lose the high bit"
 
 run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "domain Width = 1..=9
+pub fn put(dst:mutbytes, n value:word):word
+  width := Width(n)?
+  dst[0] = u8.from_bits(value)
+  return word(width)")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "put")
+  let checked ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "put" (origin := src))
+  let unit := checked.product.unit
+  let read := Native.ViewC.Group.readGroup checked.graph "put" checked.header.wrapper.target
+  let _ ← IO.ofExcept (read unit)
+  for (a,b) in [("UINT64_C(9)","UINT64_C(8)"),("uint64_t value;","uint8_t value;"),
+      ("(((uint64_t)(a2)))","(((uint64_t)(a1)))")] do
+    let replaced := unit.definitions.map (·.replace a b)
+    if (read {unit with definitions := replaced}).isOk then
+      throwError "accepted a different integer conversion at {a}"
+
+
+run_cmd
+  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn mask(edit dst:mutbytes, raw:word):word
+  dst[0]? = u8.from_bits(raw)
+  x := word(i32.from_bits(raw))?
+  return x & word(u32.max)")
+  let (graph,_) ← IO.ofExcept (src.prepareRoots "mask")
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "mask" src)
+  let u := a.product.unit
+  let old : Array UInt8 := Array.replicate 8 193
+  for n in ([17,0x1000000ff,0x80000001] : List UInt64) do
+    let h : ABI.Caller := ⟨fun j => if j == 0 then 16 else 32,[.view ⟨some ⟨0,0⟩,1⟩,.word n],fun _ => some ⟨1,0⟩,false⟩
+    let .returned (.flag ok) out := ABI.call u.definitions a.header.wrapper .specified 32 h #[ByteArray.mk #[0],ByteArray.mk old]
+      | throwError "missing signed conversion"
+    let pass := n != 0x80000001
+    let result := if pass then (Array.replicate 8 0).set! 0 n.toUInt8 else old
+    unless ok == pass && out[0]!.data == #[n.toUInt8] && out[1]!.data == result do
+      throwError "wrong signed conversion or byte edit"
+  let definitions := u.definitions.map (·.replace "< ((int32_t)" "> ((int32_t)")
+  if (Native.ViewC.Group.readGroup a.graph "mask" a.header.wrapper.target {u with definitions}).isOk then
+    throwError "accepted a reversed signed limit"
+
+run_cmd
   let source ← Vive.Compiler.load "../../core/std/json.vive"
   let name := "json_quoted_len"
   let (graph,_) ← IO.ofExcept (source.prepareRoots name)

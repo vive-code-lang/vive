@@ -30,13 +30,34 @@ theorem flagSlot {p : Place} (src : C.Views.flag? vars p = some i) :
   cases which : vars[i]? <;> simp [which] at ty
   exact ⟨idx,by simp [C.Views.number?,C.Views.typed?,idx,which,ty]⟩
 
+theorem Storage.integerSlot (h : Storage n m s c homes) (read : readInteger s (.reg i) = .ok x)
+    (visible : Present homes i) : C.Views.readWord c i = some x := by
+  obtain ⟨v,live,got⟩ := Result.bind_ok read
+  obtain ⟨_,found,holds⟩ := h.paired (Workers.live_cell live) (fun _ _ => visible)
+  cases holds <;> cases got <;> simp [C.Views.readWord,found]
+
+theorem fixedSlot {p : Place} (src : C.Views.fixed? vars p = some i) :
+    C.Views.index? vars p = some i ∧ C.Views.number? vars p = none ∧ C.Views.flag? vars p = none := by
+  obtain ⟨idx,ty⟩ := Option.filter_eq_some.mp src
+  change _ = some i at idx
+  cases which : vars[i]? <;> simp [which] at ty
+  rename_i v
+  cases k : v.mode.kind <;> simp [k] at ty
+  exact ⟨idx,by simp [C.Views.number?,C.Views.typed?,idx,which,k],by simp [C.Views.flag?,C.Views.typed?,idx,which,k]⟩
+
 theorem scalar_bound {p : Place} (pos : C.Views.scalar? vars p = some i) : i < vars.length := by
   cases loc : C.Views.number? vars p with
   | some j =>
     simp [loc] at pos
     subst j
     exact number_bound loc
-  | none => exact index_bound (flagSlot (by simpa [loc] using pos)).1
+  | none =>
+    cases flag : C.Views.flag? vars p with
+    | some j =>
+      simp [loc,flag] at pos
+      subst j
+      exact index_bound (flagSlot flag).1
+    | none => exact index_bound (fixedSlot (by simpa [loc,flag] using pos)).1
 
 theorem wide {p : Place} (pos : word? vars p = some i) : C.Views.number? vars p = some i ∧ C.Views.word32 vars i = false := by
   simpa [word?,Option.filter_eq_some] using pos
@@ -133,19 +154,29 @@ theorem load_byte {b : C.Views.Transfer} {a : C.Views.Descriptor} {heap : C.View
     · exact (test_lt pos (sizeField source)).trans (by simp [inside])
   simp [C.Views.Block.eval, C.Views.access, allow, view, addr, act, integer pos, source, read, store]
 
-theorem Storage.arg (h : Storage n m s c homes) [Named homes vars] (read : readArg s operand = .ok x) (source : ViewC.reads vars operand e) :
+theorem Storage.integerArg (h : Storage n m s c homes) [Named homes vars] (read : readInteger s operand = .ok x) (source : ViewC.reads vars operand e) :
     WordVal (C.Views.lookup vars c) e x := by
   unfold ViewC.reads at source
   split at source
   · cases read
     obtain ⟨rfl,rfl⟩ := source
     exact eval_literal (word_range _)
-  · exact cell source (h.wideWord source read)
+  · exact cell source (h.integerSlot read (Named.named _ (C.Views.named_word source)))
   · obtain ⟨rfl,pos⟩ := source
-    have value_ := numberCell pos (h.number pos read)
+    have value_ := numberCell pos (h.integerSlot read (Named.named _ (C.Views.named_number pos)))
     rw [WordVal,Eval,Expr.eval,value_]
     simp [C.Scalar.converted,word_cast]
   · contradiction
+
+theorem Storage.arg (h : Storage n m s c homes) [Named homes vars] (read : readArg s operand = .ok x) (source : ViewC.reads vars operand e) :
+    WordVal (C.Views.lookup vars c) e x := by
+  apply h.integerArg _ source
+  cases operand with
+  | lit => exact read
+  | reg =>
+    obtain ⟨v,live,got⟩ := Result.bind_ok read
+    cases v <;> cases got
+    simp [readInteger,live,bind,Except.bind,pure,Except.pure]
 
 theorem Storage.extent (h : Storage n m s c homes) (read : readLength s i = .ok x) (source : ViewC.length vars i e) :
     WordVal (C.Views.lookup vars c) e x.toUInt64 := by

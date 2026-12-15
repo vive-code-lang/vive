@@ -6,7 +6,7 @@ import ViveProofs.Renderer.Views.Hoisted.Transition
 import ViveProofs.Renderer.Views.Group.Division
 import ViveProofs.Renderer.Views.Group.Numeric
 import ViveProofs.Renderer.Views.Numeric.Transfer
-import ViveProofs.Renderer.Views.Group.Tables
+import ViveProofs.Renderer.Views.Integer
 import ViveProofs.Renderer.Views.Group.Targets
 import ViveProofs.Renderer.Views.Group.Primitive
 import ViveProofs.Renderer.Views.Group.Access
@@ -39,6 +39,15 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=false) typed cur.typed site cur.storage h)
   | numericMove h =>
     exact transfer typed cur stack edits site fetch same rfl (fun _ => Numeric.transferred (take:=true) typed cur.typed site cur.storage h)
+  | integer form =>
+    cases form with
+    | bits fn arg dst => exact transfer typed cur stack edits site fetch same rfl (fun _ => Integer.direct cur.storage fn arg dst)
+    | @interval _ g fn src range dst arg test_ value_ yes no =>
+      have eq : rawBlock = .calculation (.guarded g) := by cases rawBlock <;> first | contradiction | exact same
+      rw [eq] at fetch
+      obtain ⟨next,go,rel⟩ := guardedStore typed cur stack edits site fetch dst yes no rfl
+        (fun _ => Integer.guarded cur.storage fn src range arg dst test_ value_)
+      exact ⟨next,go,by simpa [C.Views.Program.ordinary,fetch] using rel⟩
   | numeric h => exact numerical typed cur stack edits site fetch h
   | @table _ _ _ _ g spec =>
     have b : rawBlock = .calculation (.guarded g) := by cases rawBlock <;> first | contradiction | exact same
