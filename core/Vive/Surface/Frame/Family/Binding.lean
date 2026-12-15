@@ -139,6 +139,9 @@ def Lexical.binding? (lex : Lexical) (env : Substitution.Bindings) (t : Token)
   let mut text := ""
   let mut pending := []
   for (start,mark) in holes do
+    -- A forwarded name can carry marks from the default that
+    -- assembled it. Its complete hole consumes those pieces.
+    if start < pos then continue
     let src := t.text.toSubstring.drop pos
     text := text ++ plain (src.take (start-pos)).toString
     let (value,keep) := slot start mark (((src.drop (start-pos)).take mark.width).toString)

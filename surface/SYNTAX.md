@@ -3102,7 +3102,9 @@ Passing `{i}` to a nested fragment preserves that selection. Given
 the loop was written. Inside that loop, `get_{key}_{key}()?` calls
 `get_A_A` even if you passed the bare name `B` for `key`. If a
 helper takes `syntax key=eft`, its `L{key}` means `Left` when you
-omit `key`. Pass a column explicitly to use its value in that name.
+omit `key`. Pass a column explicitly to use its value in that name. If
+a fragment takes `syntax mid=e, syntax side=L{mid}ft`, then
+`Book{side}Price` spells `BookLeftPrice` inside a static loop too.
 
 If `i` and `{i}` select different code families, `expand Read({i})`
 passes the inner one even to a default like `n:word=book::Fee` that

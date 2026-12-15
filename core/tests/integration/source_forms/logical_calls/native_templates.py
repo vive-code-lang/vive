@@ -2569,6 +2569,22 @@ pub fn caller() -> plain via quoted:word
         self.assertEqual(observe(fn), (7, 7, 11))
         self.check_framed("sourceProgram")
 
+    def test_joined_default_contributes_its_suffix_once(self):
+        fn = self.export("""codes Price = BookLeftPrice=7 BookLiftPrice=11 BookLeftPftPrice=13
+fragment Add(place dst, syntax mid=e, syntax side=L{mid}ft)
+  dst +%= Price::Book{side}Price
+pub fn caller() -> plain repeated supplied:word
+  plain = 0
+  repeated = 0
+  supplied = 0
+  expand Add(plain)
+  static for k in 0..2
+    expand Add(repeated)
+    expand Add(supplied, i)
+""", [])
+        self.assertEqual(observe(fn), (7, 14, 22))
+        self.check_framed("sourceProgram")
+
     def test_forwarded_holes_in_nested_defaults(self):
         fn = self.export("""codes First = Fee=3
 codes Second = Fee=7
