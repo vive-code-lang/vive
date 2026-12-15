@@ -151,6 +151,18 @@ pub fn caller(x:Label<f32>) -> result:word
         result = subprocess.check_output([VIVE, "run", self.source, "caller", "true"])
         assert json.loads(result) == {"status": "ok", "result": 0}
 
+    def test_static_infix_sequence(self):
+        terms = "u8(4)" + " -% 1" * 131073
+        self.source.write_text(f"""pub fn caller() -> result:u8
+  static n := if true then {terms} else u8(1) / 0
+  return n
+""")
+        result = subprocess.check_output([VIVE, "run", self.source, "caller"])
+        assert json.loads(result) == {"status": "ok", "result": 3}
+
+        self.source.write_text("pub fn caller() -> result:bool\n  static n := !1 && !2\n  return n\n")
+        self.assert_rejected([VIVE, "check", self.source], ":2:16: S_SYNTAX: Expected a bool condition")
+
     def test_long_word_edit(self):
         body = "".join(f"  set x {i}\n" for i in range(65536))
         self.source.write_text("pub proc caller ( edit x:word ) ok = err =\n" + body + "  return ok\nend\n")

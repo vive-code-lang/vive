@@ -3113,7 +3113,9 @@ This computes `x0 * x1 + x2 * x3`. Both indices are known
 before the procedure runs. A binding lasts to the end of its
 indented block. Its initializer uses checked unsigned arithmetic
 even in an `arithmetic wrapping` procedure. Write `+%`, for
-example, to request wrapping addition explicitly.
+example, to request wrapping addition explicitly. In
+`static n := u8(255) +% 1 + 2`, the first sum wraps to zero.
+The second sum uses checked `u8` arithmetic and yields 2.
 
 When several variants share an algorithm, choose its parameters first.
 The [row conversions](../core/std/float16_rows_api.vive) bind

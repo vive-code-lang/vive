@@ -303,10 +303,18 @@ def callContext (op : Token) (t : Integer) (i : Nat) : Option Integer :=
 def argumentLimit (path : String) (op : Token) (i : Nat) (e : Expr) (r : Integer) (value : Except String Int) :=
   if op.text == "in []" || choiceArm op i then value >>= r.check path e.site else value
 
-/-- Determine operand widths once, then evaluate only selected paths. -/
-structure Plan where
-  hint : Hint
-  run : Option Integer → Except String Int
+abbrev Finish := Int → Except String Int
+abbrev Reader := Option Integer → Except String Int
+
+/-- A selected operation receives its width from the enclosing expression.
+    Keep binary links as data until widths have been resolved. -/
+inductive Plan where
+  | value (result : Hint) (read : Reader)
+  | link (data : Hint) (numeric : Bool) (kind : Option IntegerOp) (path : String) (op : Token) (left right : Plan)
+
+abbrev Plan.hint : Plan → Hint
+  | .value h _ => h
+  | .link h numeric .. => if numeric then h else Hint.boolean
 
 def Integer.apply (r : Integer) (kind : Option IntegerOp) (path : String) (op : Token) (x y : Int) : Except String Int := do
   if extremum op.text && !(r.domain.contains x && r.domain.contains y) then
@@ -315,30 +323,39 @@ def Integer.apply (r : Integer) (kind : Option IntegerOp) (path : String) (op : 
   | .ok n => if kind.isSome then r.result (kind.bind limit?) path op n else pure n
   | .error _ => failAt path op.toSite "S_SYNTAX" s!"invalid static {r.name} operation: {x} {op.text} {y}"
 
+def calculate (kind : Option IntegerOp) (path : String) (op : Token) (right : Reader) (r : Integer) (x : Int) : Except String Int := do
+  if op.text == "&&" && x == 0 then return 0
+  if op.text == "||" && x != 0 then return 1
+  let y ← right (if kind.any IntegerOp.shifts then none else some r)
+  r.apply kind path op x y
+
+/-- Select widths inwards, then apply operators in source order. -/
+def Plan.visit (p : Plan) (ctx : Option Integer) (pending : List Finish) : Except String Int :=
+  match p with
+  | .value _ first => if pending.isEmpty then first ctx else do
+    pending.foldlM (fun x step => step x) (← first ctx)
+  | .link data numeric kind path op a b => do
+    let r ← inline (data.resolve path op (if numeric then ctx else none))
+    let step := fun x => inline (calculate kind path op (fun c => visit b c []) r x)
+    visit a (some r) (step :: pending)
+
+abbrev Plan.run (p : Plan) (ctx : Option Integer) := p.visit ctx []
+
 def unary (scope : Scope) (path : String) (op : Token) (x : Expr) (arg : Plan) : Plan :=
   let h := unaryHint op x arg.hint
-  ⟨h,fun ctx => do
+  Plan.value h fun ctx => do
     let r ← h.resolve path op ctx
     let n ← arg.run (if op.text == "!" || integerAtom (.unary op x) then none else some r)
     if op.text == "!" then return if n == 0 then 1 else 0
     if op.text == "~" then r.result (some .unrestricted) path op ((if r.rep.signed then -1 else r.rep.upper) - n)
     else if integerAtom (.unary op x) then checkRep path op.toSite r.rep (-n)
     else if op.text == "-" then r.apply (scope.operator? op) path op 0 n
-    else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"⟩
-
-def calculate (kind : Option IntegerOp) (path : String) (op : Token) (a b : Plan) (r : Integer) : Except String Int := do
-  let x ← a.run (some r)
-  if op.text == "&&" && x == 0 then return 0
-  if op.text == "||" && x != 0 then return 1
-  let y ← b.run (if kind.any IntegerOp.shifts then none else some r)
-  r.apply kind path op x y
+    else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"
 
 def binary (scope : Scope) (path : String) (op : Token) (a b : Plan) : Plan :=
   let kind := scope.operator? op
   let data := dataHint kind a.hint b.hint
-  let numeric := kind.isSome || extremum op.text
-  let result := if numeric then data else Hint.boolean
-  ⟨result, fun ctx => data.resolve path op (if numeric then ctx else none) >>= calculate kind path op a b⟩
+  .link data (kind.isSome || extremum op.text) kind path op a b
 
 /-- A raw conversion needs an encoding on a typed operand. -/
 def Conversion.widthless? (c : Conversion) (h : Hint) : Option Core.Ty := do
@@ -353,19 +370,19 @@ def call (scope : Scope) (path : String) (op : Token) (args : Array Expr)
   | some c =>
     if one : args.size = 1 then
       let x := children ⟨0, by omega⟩
-      ⟨.fixed c.target, fun _ =>
+      Plan.value (.fixed c.target) fun _ =>
         match c.widthless? x.hint with
         | some ty => failAt path op.toSite "S_SYNTAX" (Core.Requirements.noWidth ty)
-        | none => x.run (if c.raw then none else some c.target) >>= c.apply path op⟩
-    else ⟨.fixed c.target, fun _ => failAt path op.toSite "S_SYNTAX" "integer conversion expects one argument"⟩
+        | none => x.run (if c.raw then none else some c.target) >>= c.apply path op
+    else Plan.value (.fixed c.target) fun _ => failAt path op.toSite "S_SYNTAX" "integer conversion expects one argument"
   | none =>
     let inputs := Vector.ofFn children
     let hints := fun i => (inputs.get i).hint
     let h := callHint op args.size hints
-    ⟨h,fun ctx => do
+    Plan.value h fun ctx => do
       let r ← (inputHint scope op args hints h).resolve path op ctx
       applyCall scope path op args fun i =>
-        argumentLimit path op i args[i.val] r ((inputs.get i).run (callContext op r i))⟩
+        argumentLimit path op i args[i.val] r ((inputs.get i).run (callContext op r i))
 
 def Hint.stored? : Hint → Option Core.Ty
   | .fixed t => some t.ty
@@ -378,27 +395,29 @@ def floating? (e : Expr) : Option (Core.Ty × Int) := do
   return (.fp p,specialBits p (key == "nan"))
 
 def project (path : String) (key : Token) (part : EncodingPart) (owner : Expr) (receiver : Plan) : Plan :=
-  ⟨.fixed (.default false), fun _ => do
+  Plan.value (.fixed (.default false)) fun _ => do
     let special := floating? owner
     let ty := special.map Prod.fst <|> receiver.hint.stored?
     let some (offset,width) := ty.bind (encodingWindow? part)
       | failAt path key.toSite "S_SYNTAX" <|
         if receiver.hint matches .boolean then booleanEncodingError else "expected a fixed-width representation"
     let n ← if let some raw := special then pure raw.2 else receiver.run none
-    return (n / Core.IntegerBounds.pow2 offset) % Core.IntegerBounds.pow2 width⟩
+    return (n / Core.IntegerBounds.pow2 offset) % Core.IntegerBounds.pow2 width
 
 def plan (scope : Scope) (path : String) : Expr → Plan
-  | .literal t n => ⟨.literal false, fun ctx => checkRep path t.toSite ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n⟩
-  | .boolean _ b => ⟨.boolean, fun _ => pure (if b then 1 else 0)⟩
+  | .literal t n => Plan.value (.literal false) fun ctx => checkRep path t.toSite ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n
+  | .boolean _ b => Plan.value .boolean fun _ => pure (if b then 1 else 0)
   | .unary op x => unary scope path op x (plan scope path x)
-  | .binary op lhs rhs => binary scope path op (plan scope path lhs) (plan scope path rhs)
+  | .binary op x y =>
+    Expr.foldInfix (m := Id) (fun _ => true) op x y (fun arg _ => plan scope path arg)
+      (fun op _ _ => binary scope path op)
   | .call op args => call scope path op args fun i => plan scope path (callOperand op args[i.val])
   | e@(.field owner key) =>
     if let some part := EncodingPart.ofName? key.text then project path key part owner (plan scope path owner)
-    else ⟨.literal false, fun ctx => match property owner key with
+    else Plan.value (.literal false) fun ctx => match property owner key with
       | .ok n => checkRep path e.site ((ctx.map Integer.rep).getD ⟨false,.u64⟩) n
-      | .error msg => failAt path e.site "S_SYNTAX" msg⟩
-  | e => ⟨.literal false, fun _ => failAt path e.site "S_SYNTAX" "expected a constant word expression"⟩
+      | .error msg => failAt path e.site "S_SYNTAX" msg
+  | e => Plan.value (.literal false) fun _ => failAt path e.site "S_SYNTAX" "expected a constant word expression"
 termination_by e => sizeOf e
 decreasing_by
   all_goals first
@@ -437,42 +456,46 @@ def Constant.condition (v : Constant) (path : String) (at_ : Site) : Except Stri
     unselected arm cannot refuse. After lexical resolution a closed
     expression cannot reinterpret a place as a type or family name. -/
 def isBoolean (e : Expr) (closed : Option Scope := none) : Except Site Bool :=
-  match e with
-  | .boolean .. => pure true
-  | .literal .. => pure false
-  | .field owner key =>
-    if (EncodingPart.ofName? key.text).isSome then do
-      discard <| isBoolean owner closed
-      return false
-    else if closed.isSome && (floating? e).isNone && !(owner.bareName?.any (fun t => Core.ByteLiterals.quoted t.text)) then throw e.site
-    else pure false
-  | .name t =>
-    if closed.isSome && !Core.ByteLiterals.quoted t.text then throw e.site else pure false
-  | .unary op x => do
-    let b ← isBoolean x closed
-    if op.text == "!" && !b then throw x.site
-    return op.text == "!"
-  | e@(.binary op x y) => do
-    let a ← isBoolean x closed
-    let b ← isBoolean y closed
-    if op.text == "&&" || op.text == "||" then
-      unless a do throw x.site
-      unless b do throw y.site
-    if op.text == ":" && !b then throw y.site
-    return predicateSyntax e || (op.text == "^" && a && b)
-  | .call t args => do
-    if closed.isNone && (t.role matches .integer _) then return false
-    let types ← args.attach.mapM fun arg => isBoolean arg.val closed
-    if t.text == "if word" then
-      unless types[0]! do throw args[0]!.site
-      return types[1]! && types[2]!
-    if membership t.text then return true
-    if closed.any (fun s => (s.conversion? t).isNone) then throw t.toSite
-    return false
-  | _ => if closed.isSome then throw e.site else pure false
-termination_by sizeOf e
-decreasing_by
-  all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem arg.property; simp_wf; omega
+  check e (.ok false) (.ok true)
+where
+  -- Carry the two possible answers through a chain. A refusal
+  -- inside the left operand still precedes one on its right.
+  check (e : Expr) (word bool : Except Site Bool) : Except Site Bool :=
+    match e with
+    | .boolean .. => bool
+    | .literal .. => word
+    | .field owner key =>
+      if (EncodingPart.ofName? key.text).isSome then check owner word word
+      else if closed.isSome && (floating? e).isNone && !(owner.bareName?.any (fun t => Core.ByteLiterals.quoted t.text)) then throw e.site
+      else word
+    | .name t =>
+      if closed.isSome && !Core.ByteLiterals.quoted t.text then throw e.site else word
+    | .unary op x =>
+      if op.text == "!" then check x (.error x.site) bool else check x word word
+    | .binary op x y =>
+      match check y (.ok false) (.ok true) with
+      | .error err => check x (.error err) (.error err)
+      | .ok b =>
+        if op.text == "&&" || op.text == "||" then
+          check x (.error x.site) (if b then bool else .error y.site)
+        else if op.text == "^" && b then check x word bool
+        else
+          let next := if op.text == ":" && !b then .error y.site
+            else if (comparison? op.text).isSome then bool else word
+          check x next next
+    | .call t args => do
+      if closed.isNone && (t.role matches .integer _) then return ← word
+      let types ← args.attach.mapM fun arg => check arg.val (.ok false) (.ok true)
+      if t.text == "if word" then
+        unless types[0]! do throw args[0]!.site
+        if types[1]! && types[2]! then bool else word
+      else if membership t.text then bool
+      else if closed.any (fun s => (s.conversion? t).isNone) then throw t.toSite
+      else word
+    | _ => if closed.isSome then throw e.site else word
+  termination_by sizeOf e
+  decreasing_by
+    all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
 private def closedWindow? (payload first count : Expr) : Option Expr := do
   let .field _ field := payload | none
@@ -484,20 +507,33 @@ private def closedWindow? (payload first count : Expr) : Option Expr := do
   return op "&" selected (.literalAt field.toSite (2^width-1))
 
 /-- Resolve windows on the bits of a constant integer. -/
-def selections : Expr → Expr
-  | .field x key => .field (selections x) key
+private def resolveWindows : Expr → Expr
+  | .field x key => .field (resolveWindows x) key
   | e@(.index payload site start) =>
-    (closedWindow? (selections payload) (selections start) (.literalAt site 1)).getD e
+    (closedWindow? (resolveWindows payload) (resolveWindows start) (.literalAt site 1)).getD e
   | e@(.window payload _ start count) =>
-    (closedWindow? (selections payload) (selections start) count).getD e
-  | .unary op e => .unary op (selections e)
-  | .binary op x y => .binary op (selections x) (selections y)
+    (closedWindow? (resolveWindows payload) (resolveWindows start) count).getD e
+  | .unary op e => .unary op (resolveWindows e)
+  | .binary op x y =>
+    Expr.foldInfix (m := Id) (fun _ => true) op x y (fun arg _ => resolveWindows arg)
+      (fun t _ _ => Expr.binary t)
   | e@(.call t args) =>
     if t.role matches .integer _ then e else
-    .call t (args.attach.map fun a => selections a.val)
+    .call t (args.attach.map fun a => resolveWindows a.val)
   | e => e
 decreasing_by
   all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
+
+def selections (e : Expr) := if window e then resolveWindows e else e
+where
+  window : Expr → Bool
+    | .index .. | .window .. => true
+    | .field x _ | .unary _ x => window x
+    | .binary _ x y => window y || window x
+    | .call t args => !(t.role matches .integer _) && args.attach.any (fun a => window a.val)
+    | _ => false
+  decreasing_by
+    all_goals first | decreasing_tactic | have := Array.sizeOf_lt_of_mem a.property; simp_wf; omega
 
 /-- The caller has already resolved lexical names. A set element has
     the same value regardless of the subject's width. -/

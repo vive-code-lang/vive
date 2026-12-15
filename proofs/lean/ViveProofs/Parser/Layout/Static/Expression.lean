@@ -2,6 +2,7 @@
 import ViveProofs.Parser.Layout.Static.Mask
 import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Parser.State
+import ViveProofs.Parser.Expression
 import ViveProofs.Parser.Priority
 
 /-! Static rows publish integers. Each selected operation is checked at its
@@ -10,6 +11,51 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Core (IntRep)
 open Frame.StaticWord (Integer eval plan unary binary calculate call checkRep unaryHint dataHint callHint callContext callOperand applyCall)
+
+section
+open Frame Frame.StaticWord
+
+private theorem value_run (h : Hint) (f : Option Integer → Except String Int) (ctx) :
+    (Plan.value h f).run ctx = f ctx := rfl
+
+private theorem binary_hint (scope : Frame.StaticWord.Scope) (path : String) (op : Token) (a b : Plan) :
+    (binary scope path op a b).hint =
+      if (scope.operator? op).isSome || extremum op.text then dataHint (scope.operator? op) a.hint b.hint else Hint.boolean := rfl
+
+private theorem followed (p : Plan) (ctx : Option Integer) (pending : List Finish) (next : Finish) :
+    p.visit ctx (pending ++ [next]) = (p.visit ctx pending >>= next) := by
+  induction p generalizing ctx pending with
+  | value =>
+    simp only [Plan.visit]
+    cases pending <;> simp [List.foldlM_append, bind_assoc]
+  | link data numeric kind path op a b ih _ =>
+    simp only [Plan.visit,bind_assoc]
+    apply congrArg
+    funext r
+    exact ih (some r) (_ :: pending)
+
+theorem binary_run (scope : Frame.StaticWord.Scope) (path : String) (op : Token) (a b : Plan) (ctx : Option Integer) :
+    (binary scope path op a b).run ctx = (do
+      let kind := scope.operator? op
+      let data := dataHint kind a.hint b.hint
+      let numeric := kind.isSome || extremum op.text
+      let r ← data.resolve path op (if numeric then ctx else none)
+      let x ← a.run (some r)
+      calculate kind path op b.run r x) := by
+  unfold binary Plan.run
+  rw [Plan.visit]
+  apply congrArg
+  funext r
+  exact followed a (some r) [] _
+
+theorem plan_binary (scope : Frame.StaticWord.Scope) (path : String) (op : Token) (a b : Expr) :
+    plan scope path (.binary op a b) = binary scope path op (plan scope path a) (plan scope path b) :=
+  Infix.expression (plan scope path) (fun t _ _ => binary scope path t)
+    (fun _ _ _ => by rw [plan]) op a b
+
+end
+
+attribute [local simp] value_run
 
 def FitsRep (rep : IntRep) (n : Int) := rep.lower ≤ n ∧ n ≤ rep.upper
 
@@ -216,7 +262,11 @@ theorem plan_hint : (plan books path e).hint = hint books e := by
   induction e using Frame.StaticWord.plan.induct with
   | case1 | case2 => rw [plan,hint]
   | case3 op x ih => rw [plan,hint]; simp only [unary,ih]
-  | case4 op x y a b => rw [plan,hint]; simp only [binary,a,b]
+  | case4 op x y ih =>
+    have a := ih x (by simp_wf; omega)
+    have b := ih y (by simp_wf; omega)
+    rw [plan_binary,hint]
+    simp only [binary_hint,a,b]
   | case5 op args ih =>
     rw [plan, hint]
     simp only [call, child, ih]
@@ -279,10 +329,10 @@ attribute [local irreducible] Frame.StaticWord.inputHint Frame.StaticWord.Scope.
 theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books path ctx e v := by
   induction e using Frame.StaticWord.plan.induct generalizing ctx v with
   | case1 => rw [plan,EvaluatesIn]; exact checkRep_iff
-  | case2 => simp only [plan,EvaluatesIn,pure,Except.pure,Except.ok.injEq]
+  | case2 => simp only [plan,EvaluatesIn,value_run,pure,Except.pure,Except.ok.injEq]
   | case3 op e ih =>
     rw [plan,EvaluatesIn,hint]
-    simp only [unary,plan_hint]
+    simp only [unary,plan_hint,value_run]
     rw [bind_result]
     refine exists_congr fun r => and_congr_right fun _ => ?_
     rw [bind_result]
@@ -293,13 +343,16 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
     · simp [inv,result_iff]
     by_cases atom : Frame.integerAtom (.unary op e) <;>
       by_cases minus : op.text = "-" <;> simp [neg,inv,atom,minus,checkRep_iff,apply_iff,failAt]
-  | case4 op a b left right =>
-    rw [plan,EvaluatesIn]
-    simp only [binary,plan_hint]
+  | case4 op a b ih =>
+    have left := @ih a (by simp_wf; omega)
+    have right := @ih b (by simp_wf; omega)
+    rw [plan_binary, binary_run,EvaluatesIn]
+    simp only [plan_hint]
     rw [bind_result]
     refine exists_congr fun r => and_congr_right fun _ => ?_
-    rw [calculate,bind_result]
+    rw [bind_result]
     refine exists_congr fun x => and_congr left ?_
+    unfold calculate
     simp only [Bool.and_eq_true,beq_iff_eq,bne_iff_ne]
     split
     · simp only [pure,Except.pure,Except.ok.injEq]
@@ -322,7 +375,7 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
         cases h : c.widthless? (hint books (callOperand op (args[0]'(by omega)))) <;>
           simp [one, h, bind_result, value, converted_iff, failAt]
       · simp [one, failAt]
-    simp only
+    simp only [value_run]
     rw [bind_result]
     refine exists_congr fun r => and_congr_right fun _ => ?_
     have input (i : Fin args.size) (z : Int) :
@@ -338,7 +391,7 @@ theorem evalIn_iff : (plan books path e).run ctx = .ok v ↔ EvaluatesIn books p
     · exact applied_iff input
   | case6 owner key part hit ih =>
     rw [plan,EvaluatesIn,hit]
-    simp only [Frame.StaticWord.project,plan_hint]
+    simp only [Frame.StaticWord.project,plan_hint,value_run]
     cases window : ((Frame.StaticWord.floating? owner).map Prod.fst <|> (hint books owner).stored?).bind
         (Frame.encodingWindow? part) with
     | none => simp [window,failAt]
@@ -418,7 +471,7 @@ private theorem callResult {args : Array Expr} {read : Fin args.size → Except 
 
 theorem evalInResult (books path ctx e) : Result path ((plan books path e).run ctx) := by
   induction e using Frame.StaticWord.plan.induct generalizing ctx with
-  | case1 => simp only [plan,checkRepResult]
+  | case1 => simp only [plan,value_run,checkRepResult]
   | case2 => rw [plan]; trivial
   | case3 _ _ arg =>
     rw [plan]
@@ -430,9 +483,11 @@ theorem evalInResult (books path ctx e) : Result path ((plan books path e).run c
     dsimp only
     repeat' first | rw [pure_bind] | exact outputResult .. | exact binaryResult .. | exact checkRepResult .. |
       exact Result.syntaxError _ _ | trivial | split
-  | case4 op a b left right =>
-    rw [plan]
-    simp only [binary]
+  | case4 op a b ih =>
+    have left := @ih a (by simp_wf; omega)
+    have right := @ih b (by simp_wf; omega)
+    rw [plan_binary, binary_run]
+    dsimp only
     apply (resolveResult ..).bind
     intro r _
     unfold calculate
@@ -454,7 +509,7 @@ theorem evalInResult (books path ctx e) : Result path ((plan books path e).run c
     case some c =>
       simp only
       split
-      · dsimp only
+      · simp only [value_run]
         split
         · exact Result.syntaxError _ _
         · apply (ih ⟨0, by omega⟩ _).bind

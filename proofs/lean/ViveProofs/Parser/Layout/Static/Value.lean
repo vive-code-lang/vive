@@ -23,6 +23,58 @@ private theorem term_iff :
   · rintro ⟨_,u,raw,end_,_⟩; exact ⟨u,phrase_iff.mp raw,end_⟩
   · rintro ⟨u,expr,end_⟩; exact ⟨_,u,phrase_iff.mpr expr,end_,rfl⟩
 
+private abbrev Answer := Except Site Bool
+
+private theorem check_map (k : Answer → Answer) (err : ∀ s, k (.error s) = .error s)
+    (closed : Option Frame.StaticWord.Scope) (e : Expr) (num bool : Answer) :
+    k (isBoolean.check closed e num bool) = isBoolean.check closed e (k num) (k bool) := by
+  cases e <;> simp only [isBoolean.check]
+  case field owner key =>
+    split
+    · exact check_map k err closed owner _ _
+    · split <;> first | rfl | apply err
+  case unary op x =>
+    split
+    · rw [check_map k err closed x,err]
+    · exact check_map k err closed x _ _
+  case binary op x y =>
+    have left := check_map k err closed x
+    cases isBoolean.check closed y (.ok false) (.ok true) <;> dsimp only
+    all_goals repeat' first | rfl | rw [left] | rw [err] | split
+  case call t args =>
+    split <;> split <;> simp only [bind_pure,pure_bind]
+    all_goals
+      cases args.attach.mapM (fun arg => isBoolean.check closed arg.val (.ok false) (.ok true)) with
+      | error site => exact err site
+      | ok types =>
+        simp only [bind,Except.bind]
+        repeat' first | rfl | apply err | split
+  all_goals split <;> first | rfl | apply err
+termination_by sizeOf e
+
+private theorem routed (closed : Option Frame.StaticWord.Scope) (e : Expr) (num bool : Answer) :
+    isBoolean.check closed e num bool = (isBoolean e closed >>= fun b => if b then bool else num) :=
+  (check_map (fun result => result >>= fun b => if b then bool else num) (fun _ => rfl)
+    closed e (.ok false) (.ok true)).symm
+
+/-- Refusals in either operand precede the operator's own type check.
+    The first operand wins if both are invalid. -/
+theorem boolean_binary (closed : Option Frame.StaticWord.Scope) (op : Token) (x y : Expr) :
+    isBoolean (.binary op x y) closed = (do
+      let a ← isBoolean x closed
+      let b ← isBoolean y closed
+      if op.text == "&&" || op.text == "||" then
+        if !a then .error x.site else if !b then .error y.site else .ok true
+      else if op.text == "^" && b then .ok a
+      else if op.text == ":" && !b then .error y.site
+      else .ok (comparison? op.text).isSome) := by
+  rw [isBoolean,isBoolean.check]
+  have right : isBoolean.check closed y (.ok false) (.ok true) = isBoolean y closed := rfl
+  simp only [routed closed x,right]
+  cases isBoolean x closed <;> cases isBoolean y closed <;>
+    simp only [bind,Except.bind] <;> repeat' first | rfl | split
+  all_goals simp_all
+
 def Value (books : Frame.StaticWord.Scope) (path : String) (ts : Array Token) (site : Site) (v : Constant) :=
   ∃ source, Term (input books path ts site) source ∧
     let e := Frame.StaticWord.selections source
