@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import ViveProofs.Packages.Propagation
 import Vive.Compiler.Package.Dependencies
 import ViveProofs.Packages.Enumeration
@@ -116,19 +117,10 @@ theorem seeded (rs : List (Row α)) (n : String) :
     rw [List.reverse_append]
     cases flag : r.name == n && (r.value != d.empty || !d.sparse) <;> simp [flag]
 
-private theorem described (ws : List σ) (describe : σ → Result (Row α)) (start : Index α) :
-    (ws.foldlM (fun s w => return d.add s (← describe w)) start : Result _) =
-      (do return (← ws.mapM describe).foldl d.add start) := by
-  induction ws generalizing start with
-  | nil => rfl
-  | cons w ws ih =>
-    simp only [List.foldlM_cons,List.mapM_cons,ih]
-    cases describe w <;> cases ws.mapM describe <;> rfl
-
 theorem analyzeM_ok {ws : List σ} {describe : σ → Result (Row α)} :
     (∃ table, d.analyzeM ws describe = .ok table) ↔ ∀ w ∈ ws, ∃ r, describe w = .ok r := by
   unfold Dependencies.analyzeM
-  rw [described,←mapM_exists]
+  rw [Lists.foldlM_mapM,←mapM_exists]
   cases ws.mapM describe <;> simp [bind,Except.bind,pure,Except.pure]
 
 /-- An interpretation by finite sets of labels. An update contributes
@@ -235,7 +227,7 @@ theorem analyzeM [LawfulBEq α] {ws : List σ} {describe : σ → Result (Row α
     (ran : d.analyzeM ws describe = .ok table) :
     ∃ rs, ws.mapM describe = .ok rs ∧ ∀ b n, b ∈ l.view (table.getD n d.empty) ↔ l.Needs rs b n := by
   unfold Dependencies.analyzeM at ran
-  rw [described] at ran
+  rw [Lists.foldlM_mapM] at ran
   obtain ⟨_,found,done⟩ := Result.bind_ok ran
   obtain ⟨rows,ok,built⟩ := Result.bind_ok found
   cases built

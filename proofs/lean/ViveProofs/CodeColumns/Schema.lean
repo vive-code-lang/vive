@@ -47,7 +47,8 @@ theorem vocabulary_names (h : Schema d cols) :
     apply List.take_of_length_le
     simp
   simp only [vocabulary,(schema_iff d).mpr h,Option.isNone_some,Bool.false_eq_true,↓reduceIte,
-    Codes.names,Array.toList_map,tail,List.flatMap_map]
+    Codes.names]
+  rw [Array.foldl,Array.foldlM_start_stop,←Array.foldl,Array.emptyWithCapacity_eq,←Array.map_eq_foldl,Array.toList_map,tail,List.flatMap_map]
   rfl
 
 def Dense (g : CodeGroup) : Prop := ∀ i (h : i < g.members.size), g.members[i].2 = i

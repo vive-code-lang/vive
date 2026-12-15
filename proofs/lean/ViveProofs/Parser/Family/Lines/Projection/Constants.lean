@@ -35,14 +35,12 @@ private theorem cols (data : Written xs) : Fields (constants xs) := by
 
 private theorem split_cell (ok : Single source) : Written (splitCell source) := by
   unfold splitCell
+  split <;> try simpa [Written] using ok
   dsimp only
   split
+  · simp only [Written,List.forall_mem_cons]
+    exact ⟨ok.extract _ _,ok.extract _ _,by simp⟩
   · simpa [Written] using ok
-  split
-  · simpa [Written] using ok
-  · rw [Written,List.forall_mem_cons]
-    refine ⟨(ok.takeWhile _).append (by decide : Single ":"),?_⟩
-    simpa using ok.drop _
 
 private theorem split_cells {cells : List String} (h : Written cells) : Written (cells.flatMap splitCell) := by
   intro word hit
@@ -73,40 +71,25 @@ private theorem merged {width : Nat} (m : Single member) (h : Fields ps) (valid 
       List.forall_mem_cons.mpr ⟨literal _ word,ih tail more⟩
     rw [List.map_cons]
     unfold interleave
-    by_cases w : width > 0
-    · rw [if_pos w]
-      cases xs with
-      | nil => simp [Written]
-      | cons y ys =>
-        obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
-        exact put first more
-    rw [if_neg w]
-    cases e : x.2 with
-    | some v =>
-      have plan : (CellInput.read x).fallback = some (x.1.takeWhile (· != ':') ++ ":",v) := by simp [CellInput.read,e]
-      rw [plan]
-      dsimp only
-      have fill := put (fallback m (head.2 _ e)) valid
-      cases xs with
-      | nil => exact fill
-      | cons key xs =>
-        cases xs with
-        | nil => exact fill
-        | cons value more =>
-          dsimp only
-          split
-          · obtain ⟨_,rest⟩ := List.forall_mem_cons.mp valid
-            obtain ⟨chosen,tail'⟩ := List.forall_mem_cons.mp rest
-            exact put chosen tail'
-          · exact fill
+    cases plan : (if width > 0 then none else (CellInput.read x).fallback) with
     | none =>
-      have plan : (CellInput.read x).fallback = none := by simp [CellInput.read,e]
-      rw [plan]
       cases xs with
       | nil => simp [Written]
       | cons y ys =>
         obtain ⟨first,more⟩ := List.forall_mem_cons.mp valid
         exact put first more
+    | some entry =>
+      split at plan <;> try contradiction
+      obtain ⟨v,found,rfl⟩ := Option.map_eq_some.mp plan
+      have fill := put (fallback m (head.2 _ found)) valid
+      dsimp only
+      split
+      · split
+        · obtain ⟨_,rest⟩ := List.forall_mem_cons.mp valid
+          obtain ⟨chosen,tail'⟩ := List.forall_mem_cons.mp rest
+          exact put chosen tail'
+        · exact fill
+      · exact fill
 
 open Vive.Surface.Frame.CodeColumns (groupParts groupInput)
 

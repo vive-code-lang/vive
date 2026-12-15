@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import ViveProofs.Parser.Family.Projection.Rows
 import ViveProofs.CodeColumns.Scope.Selection
 import ViveProofs.Text.Qualified
@@ -49,14 +50,17 @@ theorem rendered {label token name : String}
   cases eq
   split at h <;> try contradiction
   rename_i table field j index
-  obtain ⟨parts,read,h⟩ := bind_ok h
+  obtain ⟨hex,collect,h⟩ := bind_ok h
   cases h
+  rw [Array.foldlM_start_stop,←Array.foldlM_toList,Lists.foldlM_mapM] at collect
+  obtain ⟨parts,read,eq⟩ := bind_ok collect
+  cases eq
   have same := Array.find?_some index
   have key : table = name := beq_iff_eq.mp same
   have hit : cs[j]? = some ⟨table,field,.bytes⟩ :=
     Array.mk_mem_zipIdx_iff_getElem?.mp (Array.mem_of_find?_eq_some index)
-  refine ⟨cs,j,parts.toList,cols,by simp [hit,key],by simp [getElem!_def,hit],?_,rfl⟩
-  exact Matches.array (fun row hex => value attrs j row hex rfl) read
+  refine ⟨cs,j,parts,cols,by simp [hit,key],by simp [getElem!_def,hit],?_,rfl⟩
+  exact Matches.mapM (fun row hex => value attrs j row hex rfl) read
 
 def Joined (codes : Codes) (label token : String) :=
   ∃ family field group attrs d, (label = family ++ "." ++ field ∧ '.' ∉ field.toList) ∧

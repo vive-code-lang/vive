@@ -99,8 +99,9 @@ def columnToken (group : CodeGroup) (attrs : CodeGroup.Attributes) (d : Declarat
   let fields ← group.columns.get.val
   let some (⟨table,field,.bytes⟩,j) := fields.find? (·.1.name == name)
     | throw s!"expected a bytes column '{label}'"
-  let parts ← (d.body.extract 1 d.body.size).mapM (byteValue attrs ⟨table,field,.bytes⟩ j)
-  return byteToken (String.join parts.toList)
+  let hex ← d.body.foldlM (fun hex row => do
+    return hex ++ (← byteValue attrs ⟨table,field,.bytes⟩ j row)) "" (start := 1)
+  return byteToken hex
 
 def joinedColumn (codes : Codes) (label : String) : Except String String := do
   let some (family,field) := Identifier.qualified label | throw "expected ..Family.column in a byte cell"
@@ -128,7 +129,7 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
     return group.members.map fun (name,value) => #[name,toString value]
   let codes := attrs.scope codes
   let d ← readAttributes attrs
-  let fields ← columns d id
+  let fields ← group.columns.get.val
   unless arity == fields.size + 1 do
     throw s!"bind the member name and {fields.size} columns of '{d.header.words[1]!}'"
   group.members.mapIdxM fun i (name,_) => do
@@ -136,7 +137,7 @@ def bindings (codes : Codes) (group : CodeGroup) (arity : Nat) : Except String (
     let cells := row.words.tail.toArray
     unless cells.size == fields.size do invalidCodeRow row (arityError name fields.size cells.toList)
     let values ← cells.mapIdxM fun j raw => do
-      let col := fields[j]!
+      let col := fields[j]!.1
       match attrs,col.encoding with
       | .compiled _,.bytes => pure (byteToken raw)
       | .source .., .bytes => do

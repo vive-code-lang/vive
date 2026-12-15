@@ -30,17 +30,19 @@ open Source (Line Declaration)
 
 def vocabulary (d : Declaration) : Declaration :=
   if (schema? d).isNone then d else
-  {d with body := (d.body.extract 1 d.body.size).map fun row =>
-    {row with content := .text (row.words.take 1)}}
+  let first := fun (row : Line) => {row with content := .text (row.words.take 1)}
+  {d with body := d.body.foldl (fun rows row => rows.push (first row)) (Array.emptyWithCapacity d.body.size) (start := 1)}
 
-/-- Braced column arguments arrive as one spelling. Separate the label
+/-- A labeled cell can arrive as one spelling. Separate the label
     without disturbing a qualified code such as Family::Member. -/
 def splitCell (source : String) : List String :=
-  let name := source.takeWhile (· != ':')
-  if name == source || !Identifier.valid name then [source] else
-  let value := source.drop (name.length + 1)
-  if value.isEmpty || value.startsWith ":" then [source]
-  else [name ++ ":", value]
+  match Identifier.prefixEnd? source with
+  | none => [source]
+  | some i =>
+    let next : String.Pos := ⟨i+1⟩
+    if !source.atEnd next && source.get ⟨i⟩ == ':' && source.get next != ':' then
+      [source.extract 0 next, source.extract next source.endPos]
+    else [source]
 
 /-- A column default or labeled override can precede a selector in
     the same word. Locate the catalog without splitting its name. -/

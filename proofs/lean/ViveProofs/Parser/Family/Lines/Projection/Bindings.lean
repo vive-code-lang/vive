@@ -100,7 +100,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   obtain ⟨x,value,got⟩ := Vive.Core.Result.mapIdxM_source vs idx
   rw [←Array.getElem?_toList] at value
   have valid := data x (List.mem_of_mem_tail (List.mem_of_getElem? value))
-  generalize fields[j]! = field at got
+  generalize fields[j]!.1 = field at got
   cases field with
   | mk name_ field enc =>
     cases enc with

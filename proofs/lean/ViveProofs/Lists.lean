@@ -45,4 +45,14 @@ theorem lookup_iff [BEq α] [LawfulBEq α] {xs : List (α × β)} (keys : (xs.ma
     · have skip : (name == k) = false := by simp [hit]
       simp [List.lookup,hit,skip,ih keys.2]
 
+/-- Fuse a checked projection and a pure left fold, preserving the first error. -/
+theorem foldlM_mapM (ws : List α) (describe : α → Except ε β) (add : σ → β → σ) (start : σ) :
+    (ws.foldlM (fun s w => return add s (← describe w)) start : Except ε σ) =
+      (do return (← ws.mapM describe).foldl add start) := by
+  induction ws generalizing start with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [List.foldlM_cons,List.mapM_cons,ih]
+    cases describe w <;> cases ws.mapM describe <;> rfl
+
 end ViveProofs.Lists
