@@ -3,7 +3,7 @@ pub proc main in a x b y ok - err - !{spawn}
   owner.new b 1 else one
   set x 0
   set y 1
-  fork work work with a x -> good bad
+  fork work work a x -> good bad
 good:
   cleanup
   return ok

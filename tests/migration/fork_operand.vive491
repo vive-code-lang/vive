@@ -1,0 +1,22 @@
+proc bump in n:word ok = err =
+  add n n 1
+  return ok
+end
+
+proc keep in n:word ok = err =
+  return ok
+end
+
+proc both in else:word with:word ok = err =
+  fork bump keep with with -> next next
+next:
+  fork keep bump with else -> done done
+done:
+  return ok
+end
+
+fn main():word
+  a := 17
+  b := 57
+  invoke both(a, b)?
+  return b -% a

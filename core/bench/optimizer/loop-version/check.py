@@ -290,7 +290,7 @@ def owned_prefix(backend, runtime, root):
     # the first snapshot. The joined request and source determine the result.
     forked = root / "forked.vive"
     body = source.read_text().replace("err data:owner result:word\n", "err data:owner result:word !{spawn}\n", 1)
-    forked.write_text(body.replace("loop:\n", "  fork edit_words advance_request with data result src dst -> loop drop\nloop:\n", 1) + """
+    forked.write_text(body.replace("loop:\n", "  fork edit_words advance_request data result src dst -> loop drop\nloop:\n", 1) + """
 proc edit_words in data:owner result:word src:owner dst:owner ok = err =
   owner.store src 0 17 else failed
   return ok

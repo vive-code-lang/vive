@@ -11,7 +11,7 @@ small:
   set sent 3
 dispatch:
   set got 17
-  fork send take with sent @tx -> joined refused
+  fork send take sent @tx -> joined refused
 joined:
   xor got got sent
   return ok

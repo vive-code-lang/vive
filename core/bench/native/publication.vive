@@ -2,7 +2,7 @@ import std.publication
 
 pub proc main in count @pub:root ok count:word @pub:observed err count:word @pub:observed !{spawn}
   set count 0
-  fork write read with count @pub:split -> done failed
+  fork write read count @pub:split -> done failed
 done:
   return ok
 failed:

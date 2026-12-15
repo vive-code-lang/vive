@@ -3,7 +3,7 @@ import std.channel
 
 pub proc main in marker temporary value @tx @rx ok marker:word value:word err marker:word value:word !{spawn}
   set value 11
-  fork work receive with marker temporary -> done failed
+  fork work receive marker temporary -> done failed
 done:
   return ok
 failed:

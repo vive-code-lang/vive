@@ -5,7 +5,7 @@ import std.transaction
 pub proc main in packet received buffer @tx @rx @pub:root @txn:fresh ok packet:word received:word @pub:observed @txn:settled err packet:word received:word @pub:observed @txn:settled !{spawn}
   set packet 713
   set received 0
-  fork sender receiver with packet @tx @pub:left @txn:right -> done failed
+  fork sender receiver packet @tx @pub:left @txn:right -> done failed
 done:
   return ok
 failed:
@@ -13,7 +13,7 @@ failed:
 end
 
 proc sender in packet:word @tx @pub:root ok packet:word @pub:observed err packet:word @pub:observed
-  fork writer reader with packet @tx @pub:split @txn:left -> send close_failed
+  fork writer reader packet @tx @pub:split @txn:left -> send close_failed
 send:
   channel.send packet -> close_sent close_failed
 close_sent:

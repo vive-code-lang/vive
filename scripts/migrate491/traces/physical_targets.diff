@@ -6,7 +6,7 @@
 +import Vive.Source.Call
  import Vive.Surface.Frame.TypeNames
  import Vive.Surface.Frame.RecordShapes
-@@ -79,2 +80,19 @@
+@@ -79,2 +80,22 @@
 -def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row) :=
 -  s.add types (instruction s.current file row)
 +def State.read (s : State) (types : Surface.Frame.TypeNames) (file : Option String) (row : Rows.Row) : Except String State := do
@@ -21,10 +21,13 @@
 +      let some target := body[i]? | continue
 +      let site := Lean.toJson (row.number,column i,target,(#[] : Array Nat))
 +      dbg_trace ("VIVE491 " ++ (Lean.Json.arr #[.str "worker_target",Lean.toJson file,site]).compress)
-+    if let op :: _ :: "with" :: rest := body then
-+      if Call.direct op && rest.head? != some "=>" then
-+        let args := rest.takeWhile fun w => !["->","else","?"].contains w
-+        let site := Lean.toJson (file,row.number,column 2)
++    let op := body.headD ""
++    let cut := if op == "fork" then 3 else 2
++    if let "with" :: rest := body.drop cut then
++      if (op == "fork" || Call.direct op) && rest.head? != some "=>" then
++        let stop := if op == "fork" then ["->"] else ["->","else","?"]
++        let args := rest.takeWhile fun w => !stop.contains w
++        let site := Lean.toJson (file,row.number,column cut)
 +        let event := Lean.Json.arr #[.str "direct_marker",site,.bool (args.all (·.startsWith "@"))]
 +        dbg_trace s!"VIVE491 {event.compress}"
 +  s.add types ln

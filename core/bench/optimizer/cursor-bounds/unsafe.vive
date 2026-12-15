@@ -102,7 +102,7 @@ pub proc cross_fork in data:owner result i j ok data:owner result:word err data:
   set i 0
   set j i
   owner.load result data i else bad
-  fork keep_data step_cursor with data result -> write bad
+  fork keep_data step_cursor data result -> write bad
 write:
   owner.store data j result else bad
   clear i

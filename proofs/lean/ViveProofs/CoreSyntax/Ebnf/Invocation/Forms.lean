@@ -20,7 +20,7 @@ def targets := name ⋅ Rule.many name
 def edges := Rule.optional (ref "edges")
 def direct := opcode ⋅ name ⋅ operands ⋅ edges
 def tail := literal "tail" ⋅ name ⋅ operands
-def fork := literal "fork" ⋅ name ⋅ name ⋅ literal "with" ⋅ ref "cut" ⋅ literal "->" ⋅ name ⋅ name
+def fork := literal "fork" ⋅ name ⋅ name ⋅ ref "cut" ⋅ literal "->" ⋅ name ⋅ name
 def dispatch := literal "dispatch" ⋅ name ⋅ literal "in" ⋅ targets ⋅ literal "with" ⋅ ref "cut" ⋅
   literal "->" ⋅ name ⋅ name ⋅ Rule.optional name
 def taildispatch := literal "taildispatch" ⋅ name ⋅ literal "in" ⋅ targets ⋅ literal "->" ⋅ name
@@ -50,7 +50,7 @@ inductive Form : List String → Prop where
       Form (op :: f :: (args ++ e.words))
   | tail (callee : Name f) (inputs : Inputs args) : Form ("tail" :: f :: args)
   | fork (l : Name left) (r : Name right) (cut : CutRule.Syntax args) (ok : Name y) (err : Name n) :
-      Form ("fork" :: left :: right :: "with" :: (args ++ ["->",y,n]))
+      Form ("fork" :: left :: right :: (args ++ ["->",y,n]))
   | dispatch (tag : Name index) (arms : Targets ts) (cut : CutRule.Syntax args)
       (ok : Name y) (err : Name n) (other : Fallback miss) :
       Form ("dispatch" :: index :: "in" :: (ts ++ "with" :: (args ++ "->" :: y :: n :: miss.toList)))

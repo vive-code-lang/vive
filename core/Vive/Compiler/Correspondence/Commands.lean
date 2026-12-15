@@ -138,7 +138,7 @@ private def appendStatement (s : Source) (input : Checked) (d : Proc) (location 
     return emit d {raw with content,resolvedCall := some []}
   | "parallel" => parallel s input d raw (← Join.read args)
   | "fork" =>
-    let left :: right :: "with" :: more := args | throw "missing fork partition"
+    let left :: right :: more := args | throw "fork needs two workers"
     let (words,exits) ← Vive.Source.splitClause "->" more
     let [yes,no] := exits | throw "missing fork outcomes"
     let binding := Vive.Source.Call.parse (Vive.Source.Call.given words)

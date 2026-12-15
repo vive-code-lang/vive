@@ -2,11 +2,11 @@
 pub proc main in left right ok left:word right:word err left:word right:word !{spawn}
   set left 10
   set right 20
-  fork add5 fail with left -> unexpected next
+  fork add5 fail left -> unexpected next
 next:
-  fork fail add5 with left -> unexpected last
+  fork fail add5 left -> unexpected last
 last:
-  fork fail fail with left -> unexpected done
+  fork fail fail left -> unexpected done
 done:
   return ok
 unexpected:

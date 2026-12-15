@@ -5,7 +5,7 @@ import std.channel
 pub proc main in tx rx @tx @rx ok tx:word rx:word err tx:word rx:word !{spawn}
   set tx 7
   set rx 1
-  fork send receive with tx @tx -> combine combine
+  fork send receive tx @tx -> combine combine
 combine:
   add rx tx rx
   return ok

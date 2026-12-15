@@ -116,7 +116,7 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
   | "call.isolated" :: name :: rest =>
     appendInstruction resolve p {ln with content := ln.content.asCall name rest [], isolatedCall := true}
   | "parallel" :: rest => appendParallel resolve p ln rest
-  | "fork" :: left :: right :: "with" :: rest => do
+  | "fork" :: left :: right :: rest => do
     let (actuals, exits) ← Vive.Source.splitClause "->" rest
     let [yes, no] := exits | throw "fork requires success and refusal labels"
     let binding := Vive.Source.Call.parse (Vive.Source.Call.given actuals)

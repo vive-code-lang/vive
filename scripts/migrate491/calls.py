@@ -45,14 +45,15 @@ def _frame_operands(src):
 
 
 def _direct_markers(src):
-    """A direct cut spells its places or explicitly requests zero places."""
+    """A direct or fork cut spells its places or explicitly requests zero places."""
     marker = re.compile(r"with\b[ \t]*")
     sites = list(src.trace("direct_marker"))
     for _, row in src.skipped_calls:
         text = src.text[row[0].start:row[-1].end]
-        site = re.match(r"(?:call(?:\.isolated|\.permit\[.*?\])?|tail)\s+\S+\s+(with)(?:\s|$)", text)
+        site = re.match(r"(?:call(?:\.isolated|\.permit\[.*?\])?|tail|fork\s+\S+)\s+\S+\s+(with)(?:\s|$)", text)
         if site:
-            args = re.split(r"\s(?:->|else|\?)(?:\s|$)", text[site.end(1):])[0].split()
+            stop = "->" if row[0].text == "fork" else r"->|else|\?"
+            args = re.split(rf"\s(?:{stop})(?:\s|$)", text[site.end(1):])[0].split()
             if args[:1] != ["=>"]:
                 sites.append((row[0].start + site.start(1), all(w.startswith("@") for w in args)))
     for offset, empty in sites:

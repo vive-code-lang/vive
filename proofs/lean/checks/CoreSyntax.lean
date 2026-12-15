@@ -171,7 +171,7 @@ bad: return err
 end"
   discard <| IO.ofExcept (pair.readModule "empty worker slots" workers)
   let fork := workers.replace "parallel send @tx - @txn:left | receive - @rx -> done bad bad bad bad"
-    "fork send receive with @tx - @txn:left -> done bad"
+    "fork send receive @tx - @txn:left -> done bad"
   discard <| IO.ofExcept (pair.readModule "empty partition" fork)
   if (pair.read "empty worker with slot" (workers.replace "receive - @rx" "receive - n @rx")).isOk then
     throw <| IO.userError "an empty worker cut cannot also name a slot"

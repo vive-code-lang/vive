@@ -59,18 +59,18 @@ def workers (j : Join) (p : Proc) (left right : String) :=
 def site (j : Join) (src : Line) := {src with grantCut := j.cut,totalFork := true}
 
 theorem inferred (h : Bound p rest j) :
-    Request names target actual ("fork" :: left :: right :: "with" :: j.args) ↔
+    Request names target actual ("fork" :: left :: right :: j.args) ↔
       (target = left ∧ actual = j.binding) ∨ (target = right ∧ actual = complement names j.binding) := by
   simp [Request,←Call.parse_iff,Call.parse_iff.mpr h.2.1]
 
 theorem written (r : Ruleset g) (h : Bound p rest j) (a : Name left) (b : Name right)
     (args : CutRule.Syntax j.args) (y : Name j.ok) (n : Name j.err) :
-    Written g (.ref "instruction") ("fork" :: left :: right :: "with" :: rest) := by
+    Written g (.ref "instruction") ("fork" :: left :: right :: rest) := by
   rw [h.1.1]
   exact Form.written r (.fork a b args y n)
 end Join
 
-theorem fork_iff (line : src.words = "fork" :: left :: right :: "with" :: rest) :
+theorem fork_iff (line : src.words = "fork" :: left :: right :: rest) :
     appendStatement resolve records p src = .ok q ↔ ∃ j : Join, j.Bound p rest ∧
       appendParallel resolve p (j.site src) (j.workers p left right) = .ok q := by
   simp only [appendStatement,line]

@@ -35,7 +35,7 @@ def DirectArgs (fs : Scope) (ns : Option String) (args out : List String) :=
 
 def Joined (fs : Scope) (ns : Option String) (op : String) (args out : List String) :=
   match op,args with
-  | "fork", left :: right :: "with" :: ws => ∃ xs, UntilArrow fs ns ws xs ∧ left :: right :: "with" :: xs = out
+  | "fork", left :: right :: ws => ∃ xs, UntilArrow fs ns ws xs ∧ left :: right :: xs = out
   | "dispatch", tag :: "in" :: ws =>
     match ws.dropWhile (· != "with") with
     | "with" :: rest => ∃ xs, UntilArrow fs ns rest xs ∧ tag :: "in" :: (ws.takeWhile (· != "with") ++ "with" :: xs) = out

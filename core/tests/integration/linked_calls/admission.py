@@ -26,7 +26,7 @@ end
 """
     for statement in ("dispatch tag in inc with with else -> done bad",
                       "parallel inc %Inputs | keep -> done bad bad bad bad",
-                      "fork keep inc with tag -> done bad"):
+                      "fork keep inc tag -> done bad"):
         path.write_text(probe.format(worker=ordinary, statement=statement))
         assert json.loads(run(VIVE, "run", path, "probe", "0", "20")) == {"status": "ok", "result": 21}
 
@@ -67,7 +67,7 @@ end
 """
     for statement in ("dispatch tag in work with @txn:left -> done bad",
                       "parallel work @txn:left | keep tag -> done bad bad bad bad",
-                      "fork work keep with @txn:left -> done bad"):
+                      "fork work keep @txn:left -> done bad"):
         path.write_text(grant.format(statement=statement))
         reject(path, "'work' expects 1 arguments")
 

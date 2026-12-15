@@ -15,7 +15,7 @@ def complement (names : List String) (first : Vive.Source.Call) : Vive.Source.Ca
   ⟨some (names.filter (!(first.operands.getD []).contains ·)),[]⟩
 
 def Request (names : List String) (target : String) (binding : Vive.Source.Call) : List String → Prop
-  | "fork" :: left :: right :: "with" :: xs => ∃ first, Call.Binding (Vive.Source.Call.given xs) first ∧
+  | "fork" :: left :: right :: xs => ∃ first, Call.Binding (Vive.Source.Call.given xs) first ∧
     ((target = left ∧ binding = first) ∨ (target = right ∧ binding = complement names first))
   | op :: name :: xs => DirectCall op ∧ target = name ∧ Call.Forwarding.Binding xs binding
   | _ => False

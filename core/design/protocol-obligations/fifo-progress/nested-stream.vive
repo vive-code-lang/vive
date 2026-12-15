@@ -4,7 +4,7 @@ import std.channel
 pub proc main in value received marker @tx @rx ok value:word received:word marker:word err value:word received:word marker:word !{spawn}
   set value 11
   set received 0
-  fork write readers with value @tx -> done failed
+  fork write readers value @tx -> done failed
 done:
   return ok
 failed:
@@ -23,7 +23,7 @@ failed:
 end
 
 proc readers in received:word marker @rx ok received:word marker:word err received:word marker:word
-  fork read mark with received @rx -> done failed
+  fork read mark received @rx -> done failed
 done:
   return ok
 failed:

@@ -4,7 +4,7 @@ pub proc main in packet buffer scratch @tx @rx ok packet:word scratch:word err p
   set packet 713
   set scratch 0
   owner.new buffer 1 else open_failed
-  fork send receive with packet @tx -> collect joined_failed
+  fork send receive packet @tx -> collect joined_failed
 collect:
   set scratch 0
   owner.load scratch buffer 0 else joined_failed

@@ -8,7 +8,7 @@ end
 
 proc nested in a:word b:word ok a b err a b
   locals tag:word
-  fork stamp stamp with a -> done done
+  fork stamp stamp a -> done done
 done:
   return ok
 end

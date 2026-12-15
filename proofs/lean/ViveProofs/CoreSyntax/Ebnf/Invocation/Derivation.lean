@@ -22,7 +22,7 @@ theorem display_iff (r : Ruleset g) : Accepted g ts ↔ ∃ source, Display g so
       exact ⟨_,.invoke mode n args dst⟩
     · obtain ⟨_,rfl,_,_,rfl,n,_,args⟩ := t
       exact ⟨_,.tail n args⟩
-    · obtain ⟨_,rfl,_,_,rfl,l,_,_,rfl,w,_,rfl,_,_,rfl,⟨_,cut⟩,_,rfl,_,_,rfl,y,_,rfl,n⟩ := f
+    · obtain ⟨_,rfl,_,_,rfl,l,_,_,rfl,w,_,_,rfl,⟨_,cut⟩,_,rfl,_,_,rfl,y,_,rfl,n⟩ := f
       exact ⟨_,.fork l w cut y n⟩
     · obtain ⟨_,rfl,_,_,rfl,t,_,rfl,_,_,rfl,arms,_,rfl,_,_,rfl,⟨_,cut⟩,_,rfl,_,_,rfl,y,_,_,rfl,n,o,rfl,other⟩ := i
       exact ⟨_,.dispatch t arms cut y n other⟩
@@ -41,8 +41,8 @@ theorem display_iff (r : Ruleset g) : Accepted g ts ↔ ∃ source, Display g so
       exact .seq (lit _) (.seq (named n) ((arguments_iff r.cut).mpr ⟨_,ins⟩))
     | fork l w c y n =>
       right; right; left
-      exact .seq (lit _) (.seq (named l) (.seq (named w) (.seq (lit _) (.seq (cut c)
-        (.seq (lit _) (.seq (named y) (named n)))))))
+      exact .seq (lit _) (.seq (named l) (.seq (named w) (.seq (cut c)
+        (.seq (lit _) (.seq (named y) (named n))))))
     | dispatch t arms c y n other =>
       right; right; right; left
       exact .seq (lit _) (.seq (named t) (.seq (lit _) (.seq (targets_iff.mpr arms) (.seq (lit _) (.seq (cut c)
@@ -76,7 +76,7 @@ theorem display (h : Display g ws ts) : Blocks ws ts := by
   cases h with
   | invoke m n ins edge => exact (packed _).append ((plain [_]).append ((args ins).append (plain _)))
   | tail n ins => exact (plain [_,_]).append (args ins)
-  | fork l w c y n => exact (plain [_,_,_,_]).append ((cut c).append (plain _))
+  | fork l w c y n => exact (plain [_,_,_]).append ((cut c).append (plain _))
   | dispatch tag arms c y n other =>
     exact (plain [_,_,_]).append ((plain _).append ((plain [_]).append ((cut c).append (plain _))))
   | taildispatch => exact plain _

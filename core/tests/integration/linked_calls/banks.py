@@ -46,7 +46,7 @@ def banks(work):
     total = work / "total.vive"
     total.write_text(nested.read_text().replace(
         "parallel nested a b | stamp c -> done done done done fallback\nfallback:\n  call stamp c -> done done",
-        "fork nested stamp with a b -> done done"))
+        "fork nested stamp a b -> done done"))
     refuse = work / "refuse.h"
     refuse.write_text("#include <pthread.h>\n#define pthread_create(...) 1\n")
     for source, expected in [(nested, [0, 1, first]), (total, [first + 2, first + 3, first + 1])]:

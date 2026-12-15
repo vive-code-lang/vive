@@ -80,8 +80,8 @@ def bindInputs (frames : Scope) (file? : Option String) (op : String)
     return target :: (← supplied args)
   let untilArrow := bindPrefix frames file? (· != "->")
   match op, words with
-  | "fork", left :: right :: "with" :: rest =>
-    return left :: right :: "with" :: (← untilArrow rest)
+  | "fork", left :: right :: rest =>
+    return left :: right :: (← untilArrow rest)
   | "dispatch", tag :: "in" :: rest =>
     let (targets, suffix) := rest.span (· != "with")
     let "with" :: args := suffix | return words

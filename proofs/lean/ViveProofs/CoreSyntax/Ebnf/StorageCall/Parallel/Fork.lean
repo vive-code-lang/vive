@@ -39,7 +39,7 @@ private theorem words (p : Proc) (l r : String) (args) (yes no) :
       [l] ++ left ++ ["|",r] ++ right ++ ["->",yes,no,no,no,no] := by
   simp [fork,binding,Pair.words,Worker.words,Pair.exits]
 
-theorem fork_iff (src : (ln : Line).words = "fork"::l::r::"with"::ws) :
+theorem fork_iff (src : (ln : Line).words = "fork"::l::r::ws) :
     appendStatement resolve records p ln = .ok out ↔ Spawn resolve p ln l r ws out := by
   rw [appendStatement,src]
   constructor

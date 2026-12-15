@@ -21,7 +21,7 @@ def services(work):
     (work / "workers.vive").write_text((FIXTURES / "workers.vive").read_text())
     fork = (FIXTURES / "service.vive").read_text().replace(
         "parallel produce packet | consume result -> done refused refused refused unstarted",
-        "fork produce consume with packet @tx -> done refused",
+        "fork produce consume packet @tx -> done refused",
     ).split("unstarted:")[0] + "end\n"
     (work / "fork.vive").write_text(fork)
     for source in (FIXTURES / "service.vive", work / "fork.vive"):

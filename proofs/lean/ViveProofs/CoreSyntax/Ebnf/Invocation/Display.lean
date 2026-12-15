@@ -45,8 +45,8 @@ inductive Display (g : Rules) : List String → List String → Prop where
       Display g (pack op :: f :: (args ++ e.words)) (op ++ f :: (ts ++ e.words))
   | tail (callee : Name f) (inputs : Arguments g args ts) : Display g ("tail" :: f :: args) ("tail" :: f :: ts)
   | fork (l : Name left) (r : Name right) (cut : CutRule.Render g args ts) (ok : Name y) (err : Name n) :
-      Display g ("fork" :: left :: right :: "with" :: (args ++ ["->",y,n]))
-        ("fork" :: left :: right :: "with" :: (ts ++ ["->",y,n]))
+      Display g ("fork" :: left :: right :: (args ++ ["->",y,n]))
+        ("fork" :: left :: right :: (ts ++ ["->",y,n]))
   | dispatch (tag : Name index) (arms : Targets ts) (cut : CutRule.Render g args vs)
       (ok : Name y) (err : Name n) (other : Fallback miss) :
       Display g ("dispatch" :: index :: "in" :: (ts ++ "with" :: (args ++ "->" :: y :: n :: miss.toList)))

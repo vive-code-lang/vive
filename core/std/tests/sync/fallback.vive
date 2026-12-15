@@ -10,9 +10,9 @@ pub fn external(mode:word) -> b:word
 pub proc dispatch in mode:word a?:word b?:word ok = a b err = !{spawn}
   eq mode 0 -> simple host
 simple:
-  fork first plain with a -> done refused
+  fork first plain a -> done refused
 host:
-  fork first external with a -> done refused
+  fork first external a -> done refused
 done:
   return ok
 refused:

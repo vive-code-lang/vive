@@ -10,7 +10,7 @@ set_right: set rf 1
   jump initialized
 clear_right: set rf 0
 initialized: save rf 83
-  fork settled settled with la lf -> normal_ok normal_err
+  fork settled settled la lf -> normal_ok normal_err
 normal_ok: cleanup
   return ok
 normal_err: cleanup

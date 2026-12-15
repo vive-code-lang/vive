@@ -140,7 +140,7 @@ private theorem plainInputs (h : Plain (words.drop 1)) : bindInputs fs file op w
     | nil => rfl
     | cons x xs => change Plain xs at h; simp [plainPrefix h]
   split
-  · simp [plainPrefix (plainTail (plainTail h))]
+  · simp [plainPrefix (plainTail h)]
   · rw [span_eq]
     split
     · rename_i eq

@@ -9,7 +9,7 @@ pub proc main in a b ok a:word b:word err a:word b:word !{spawn}
 skipped:
   call unused else workers
 workers:
-  fork left right with a -> joined joined
+  fork left right a -> joined joined
 joined:
   return ok
 end

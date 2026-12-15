@@ -248,7 +248,7 @@ def check_rejections(root, binaries):
         ("nominal to raw prefix", "%Crate", calls("call scribble"), shape, "scribble"),
         ("indexed dispatch", "%Impostor", calls("dispatch value in crate_read fake_read with data value secret"),
          shape, "crate_read"),
-        ("right fork", "guard:word %Impostor", calls("fork left crate_read with guard"), shape, "crate_read"),
+        ("right fork", "guard:word %Impostor", calls("fork left crate_read guard"), shape, "crate_read"),
         ("vector as deque", "%Vector", calls("call seq_push_front"), shape, "seq_push_front"),
     ]
     source = root / "rejected.vive"

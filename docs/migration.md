@@ -453,7 +453,13 @@ A [direct Core call](../tests/migration/direct_operand.vive491) lists its
 places immediately after the target. Migration drops the optional `with`
 marker and inserts `-` when the old marker explicitly supplied no places.
 The same rule applies to `call.isolated`, `call.permit[…]` and `tail`.
-Structural separators in `fork`, `dispatch` and `match call` stay intact.
+
+A [total fork](../tests/migration/fork_operand.vive491) lists the left
+worker’s cut after both targets. Migration rewrites the draft’s
+`fork bump keep with with -> next next` as `fork bump keep with -> next next`.
+The remaining `with` names the place passed to `bump`. Only `->` ends the
+fork cut, so `else` can also name a place.
+The separators in `dispatch` and `match call` stay intact.
 
 For a [named frame](../tests/migration/named_frame.vive491), the patch
 writes `pub frame` to preserve the draft’s visibility, indents `expose`

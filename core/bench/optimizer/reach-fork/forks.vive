@@ -2,7 +2,7 @@ import std.channel
 
 pub proc both_ok in data:owner result scratch ok data:owner result:word err data:owner result:word !{spawn}
   set result 11
-  fork ready idle with data -> done peer
+  fork ready idle data -> done peer
 done:
   return ok
 peer:
@@ -11,7 +11,7 @@ end
 
 pub proc both_failed in data:owner result scratch ok data:owner result:word err data:owner result:word !{spawn}
   set result 11
-  fork failed idle_failed with data -> peer done
+  fork failed idle_failed data -> peer done
 done:
   return ok
 peer:
@@ -22,7 +22,7 @@ end
 pub proc active_right in data:owner result scratch ok data:owner result:word err data:owner result:word !{spawn}
   set result 11
   owner.new scratch 1 else denied
-  fork wrapped_failed use_scratch with data -> peer done
+  fork wrapped_failed use_scratch data -> peer done
 done:
   return ok
 peer:
@@ -33,7 +33,7 @@ end
 
 pub proc active_left in data:owner result scratch ok data:owner result:word err data:owner result:word !{spawn}
   set result 11
-  fork write_data wrapped_empty with data result -> peer done
+  fork write_data wrapped_empty data result -> peer done
 done:
   return ok
 peer:
@@ -42,7 +42,7 @@ end
 
 pub proc unknown in data:owner result scratch ok data:owner result:word err data:owner result:word !{spawn}
   set result 11
-  fork choose idle with data -> done peer
+  fork choose idle data -> done peer
 done:
   return ok
 peer:
@@ -54,7 +54,7 @@ pub proc other_entry in data:owner result scratch ok data:owner result:word err 
   set result 11
   branch workers peer
 workers:
-  fork ready idle with data -> done peer
+  fork ready idle data -> done peer
 done:
   return ok
 peer:

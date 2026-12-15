@@ -25,7 +25,7 @@ run_cmd do
 private def raceAfter (setup : String) := "import std.channel
 pub proc main in packet @tx @rx ok packet:word err packet:word !{spawn}
 " ++ setup ++ "
-  fork offer cancel with packet @tx -> offered closed
+  fork offer cancel packet @tx -> offered closed
 offered:
   return ok
 closed:
@@ -109,7 +109,7 @@ end
 pub proc main in left?:word right?:word ok left right err left right !{spawn}
   set left 0
   set right 0
-  fork forward forward with left -> done done
+  fork forward forward left -> done done
 done:
   return ok
 end"

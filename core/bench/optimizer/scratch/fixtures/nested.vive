@@ -5,7 +5,7 @@ pub proc main in a b src dst result ok a:word b:word dst:word result:word err a:
   set b 3
   set src 5
   set result 2
-  fork plus10 middle with a -> probe failed
+  fork plus10 middle a -> probe failed
 probe:
   restore result a -> failed done
 done:
@@ -20,7 +20,7 @@ proc plus10 in x:word ok = err =
 end
 
 proc middle in b:word src:word dst result:word ok b:word dst:word result:word err b:word dst:word result:word
-  fork plus10 leaf with b -> done failed
+  fork plus10 leaf b -> done failed
 done:
   return ok
 failed:

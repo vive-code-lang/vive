@@ -8,11 +8,11 @@ pub proc main in value @tx ok value:word err value:word !{spawn}
 after_call:
   channel.peer-closed -> failed first
 first:
-  fork send idle with value @tx -> after_left failed
+  fork send idle value @tx -> after_left failed
 after_left:
   channel.peer-closed -> failed second
 second:
-  fork idle send with - -> after_right failed
+  fork idle send - -> after_right failed
 after_right:
   channel.peer-closed -> done failed
 done:

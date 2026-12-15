@@ -2,7 +2,7 @@ import std.transaction
 
 # The empty sibling can run while the owner awaits settlement.
 pub proc main in @txn:fresh ok @txn:settled err @txn:settled !{spawn}
-  fork attempt idle with @txn:left -> done failed
+  fork attempt idle @txn:left -> done failed
 done:
   return ok
 failed:

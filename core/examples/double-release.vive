@@ -3,7 +3,7 @@ pub proc main in packet scratch ok - err - !{spawn}
 entry:
   owner.new packet 4 else failed
   owner.new scratch 1 else drop_packet
-  fork write_packet write_scratch with packet -> done failed
+  fork write_packet write_scratch packet -> done failed
 done:
   release packet
   return ok

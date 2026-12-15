@@ -3,7 +3,7 @@
 pub proc main in left bank value seen ok value:word seen:word err value:word seen:word !{spawn}
   set value 0
   set seen 0
-  fork fail retry with left -> bad inspect
+  fork fail retry left -> bad inspect
 inspect:
   restore value bank -> done bad
 done:

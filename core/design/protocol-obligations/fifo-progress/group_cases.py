@@ -14,7 +14,7 @@ def workers_source(names, roles, scripts_):
     shape = "left:word right:word"
     cut = " ".join(["left", *("@" + side for side in roles[0])])
     parts = ["import std.channel", "", f"pub proc main in left right @tx @rx ok {shape} err {shape} !{{spawn}}",
-             "  set left 11", "  set right 0", f"  fork {left} {right} with {cut} -> done failed",
+             "  set left 11", "  set right 0", f"  fork {left} {right} {cut} -> done failed",
              "done:", "  return ok", "failed:", "  return err", "end"]
     for name, ends, actions in zip(names, roles, scripts_):
         args = " ".join(["value:word", *("@" + side for side in ends)])

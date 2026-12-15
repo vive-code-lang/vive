@@ -47,7 +47,7 @@ def Caller.hints (c : Caller) (args : List String) : List Job :=
   hints.filterMap fun (name,ty) => if c.declared name then some ((c.site,name),ty) else none
 
 def Caller.calls (c : Caller) : List String → List (String × Call)
-  | "fork" :: left :: right :: "with" :: xs =>
+  | "fork" :: left :: right :: xs =>
     let first := Call.parse (Call.given xs)
     Analysis.withMembers c.formals.length (first.operands.getD []) fun sent =>
       [(left,first),(right,⟨some (c.formals.filter (!sent ·)),[]⟩)]

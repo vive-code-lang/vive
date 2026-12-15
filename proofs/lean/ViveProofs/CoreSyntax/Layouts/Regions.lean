@@ -34,8 +34,8 @@ theorem handler_iff (c : Collection ms fs.layouts)
   all_goals rw [joined_iff c (off _ (by decide) (by decide))]; rfl
 
 theorem fork_iff (c : Collection ms fs.layouts) :
-    bindWords fs ns ("fork" :: left :: right :: "with" :: args) = .ok ("fork" :: out) ↔
-      ∃ xs, UntilArrow fs ns args xs ∧ left :: right :: "with" :: xs = out := by
+    bindWords fs ns ("fork" :: left :: right :: args) = .ok ("fork" :: out) ↔
+      ∃ xs, UntilArrow fs ns args xs ∧ left :: right :: xs = out := by
   rw [joined_iff c (off _ (by decide) (by decide))]
   rfl
 

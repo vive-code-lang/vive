@@ -4,7 +4,7 @@ import std.channel
 pub proc main in value received @tx @rx ok value:word received:word err value:word received:word !{spawn}
   set value 11
   set received 0
-  fork write read with value @tx -> done failed
+  fork write read value @tx -> done failed
 done:
   return ok
 failed:

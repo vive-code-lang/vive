@@ -117,7 +117,7 @@ instruction = primitive, [ edges ]
             | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" ) | "fault"
             | ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ), NAME, [ cut ], [ edges ]
             | "tail", NAME, [ cut ]
-            | "fork", NAME, NAME, "with", cut, "->", NAME, NAME
+            | "fork", NAME, NAME, cut, "->", NAME, NAME
             | "dispatch", NAME, "in", NAME, { NAME }, "with", cut,
               "->", NAME, NAME, [ NAME ]
             | "taildispatch", NAME, "in", NAME, { NAME }, "->", NAME ;
@@ -954,7 +954,9 @@ At a call, track the place that owns the data and the arguments that borrow it. 
 
 `call f a b -> yes no` binds the caller's locations `a` and `b` to the first and second formals of `f`. The caller retains every location outside that binding. Compact `call f else failed` supplies the first caller formals and the grants required by `f`. With `-> joined`, control reaches the same label on both ordinary outcomes. [Shared continuation example](examples/system-shared-call-target.vive)
 
-In a direct call or tail call, list places immediately after the target, including a place named `with`. Use `-` for zero places. Grants can appear on either side of `-`. A list consisting only of grants selects the implicit prefix. A tail call returns the callee's ordinary outcome. A fork passes its listed locations and grants to its left child and the remaining formals to its right child. The caller resumes after both return. Joined success requires success from both children. The `parallel` form names the operands of each child and the continuation for each combination of outcomes, including failure to start.
+In a direct call or tail call, list places immediately after the target, including a place named `with`. Use `-` for zero places. Grants can appear on either side of `-`. A list consisting only of grants selects the implicit prefix. A tail call returns the callee's ordinary outcome.
+
+A [fork](../examples/relay.vive) lists the left child’s places and grants immediately after the two targets. A cut of grants alone passes no places. The first place may be named `with`. The right child gets the remaining formals. The caller resumes after both return. Joined success requires success from both children. The `parallel` form names the operands of each child and the continuation for each combination of outcomes, including failure to start.
 
 `dispatch tag in f g with ... -> yes no [invalid]` selects a zero-based target. Both indexed call forms resolve each target in the lexical scope of that operand. The tag, actual places and edge labels retain their local names. Targets must have identical entry and exit contexts. An invalid tag takes the separate invalid edge, retaining the arguments; if omitted it shares the declared failure destination, which must still type-check for both situations. `taildispatch` supplies an explicit invalid-tag label. Indirect dispatch lowers to checked comparisons/calls while retaining source locations.
 
@@ -2461,7 +2463,7 @@ storage-match-call = "match", "call", storage-target, { storage-operand | CORE-N
 storage-return = "return", OPERAND-NAME, NAME, { storage-operand } ;
 storage-call = ( storage-direct | storage-child ), [ edges ]
              | "tail", storage-target, [ storage-cut ]
-             | "fork", storage-target, storage-target, "with", worker-cut, "->", LABEL, LABEL
+             | "fork", storage-target, storage-target, worker-cut, "->", LABEL, LABEL
              | storage-workers | storage-dispatch | storage-match | storage-match-call | storage-return ;
 ```
 
