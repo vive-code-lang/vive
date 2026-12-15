@@ -59,11 +59,11 @@
 +  let mut simple := c.retainsOnRefusal && inputs.windows.suffixes.isEmpty
 +  for row in inputs.rows do
 +    let i := row.coordinate.getD ""
-+    if i.toNat?.isNone && (← placeType i).bind state.calls.storageType? != some .word then
-+      simple := false
++    let plain := i.toNat?.isSome || (← placeType i).bind state.calls.storageType? == some .word
++    let index := if plain then written i false else ""
 +    let kind := residentKind (state.calls.storageType? row.ty) i.toNat?
 +    let store := if row.parent?.isSome then row.store else written row.store true
-+    checks := checks.push (row.parent?,#[kind,store,written i false])
++    checks := checks.push (row.parent?,#[kind,store,index])
 +  -- Keep even an in-bounds expansion. It can edit a different operand.
 +  let active := !inputs.windows.suffixes.isEmpty || checks.any (·.2[0]! != "valid")
 +  let site := (state.cursor.path,t.line,t.column)

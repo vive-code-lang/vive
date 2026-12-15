@@ -121,7 +121,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
         else:
             bounds.clear()
         label = f"{name}:{ty}" if ty else name
-        steps.append((f"{label} := ", a, b))
+        steps.append((f"{label} := ", (a, b), ""))
         moves.append((a, b, name))
         return name
 
@@ -136,7 +136,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
         if forwarded and kind in ("snapshot", "field", "value"):
             site, role, expression = forwarded
             name = src.saved_fields[site, role] = fresh()
-            steps.append((f"{name} := {expression}", 0, 0))
+            steps.append((f"{name} := {expression}", None, ""))
             continue
         if kind in ("snapshot", "field"):
             if arg[0].text == "..":
@@ -167,7 +167,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
         limit = hold(hi) if hi else extent
         # The draft checked reversed intervals while evaluating operands.
         if mark == ".." and first != "0":
-            steps.append((f"guard {first} <= {limit}", 0, 0))
+            steps.append((f"guard {first} <= {limit}", None, ""))
         if event["tested"] and hi:
             # The draft checked each byte conversion after both coordinates.
             # Overflow took the enclosing refusal before the local extent test.
@@ -176,7 +176,7 @@ def _rewrite(src, offset, event, args, suffix, names, receiver, frame):
                 # Packed cells take at most eight bytes.
                 for bound in (first, count):
                     if not bound.isdecimal() or int(bound) * 8 >= 2**64:
-                        steps.append((f"guard {bound} <= 0xffffffffffffffff / {parent}.stride", 0, 0))
+                        steps.append((f"guard {bound} <= 0xffffffffffffffff / {parent}.stride", None, ""))
             if first.isdecimal() and limit.isdecimal():
                 end = int(limit) if mark == ".." else int(first) + int(limit)
                 if end < 2**64:
@@ -412,11 +412,12 @@ def _resident_inputs(src, event, args, names, sites, saved):
         raise ValueError("handle missing residents before entry and keep or settle each untransferred input")
     steps, moves, coordinates = [], [], {}
 
-    def save(tokens, base, name=None):
+    def save(tokens, base, name=None, convert=False):
         a, b = tokens[0].start, tokens[-1].end
         if name is None:
             name = fresh(names, base)
-            steps.append((f"{name} := ", a, b))
+            prefix, suffix = ("word(", ")") if convert else ("", "")
+            steps.append((f"{name} := {prefix}", (a, b), suffix))
         moves.append((a, b, name))
         return name
 
@@ -437,7 +438,7 @@ def _resident_inputs(src, event, args, names, sites, saved):
             if (src.path, arg[0].line, arg[0].column) != labeled:
                 raise ValueError("locate the supplied label before staging its operand")
             arg = _unlabel(src, arg, labeled=True)
-        call = row is None and not isinstance(arg, str) and any(t.start in calls for t in arg)
+        call = not isinstance(arg, str) and any(t.start in calls for t in arg)
         actuals.append((row, kind, arg, call))
     last = max((i for i, (_, _, _, call) in enumerate(actuals) if call), default=-1)
     shared = {}
@@ -449,7 +450,7 @@ def _resident_inputs(src, event, args, names, sites, saved):
                     raise ValueError("spell out the forwarded read before testing this resident")
                 at, value = places[0]
                 name = src.saved_fields[at, arg] = fresh(names, "arg")
-                steps.append((f"{name} := {value}", 0, 0))
+                steps.append((f"{name} := {value}", None, ""))
             elif kind == "value" and j < last:
                 raise ValueError("preserve the forwarded input before evaluating a later argument")
             continue
@@ -470,9 +471,9 @@ def _resident_inputs(src, event, args, names, sites, saved):
         for left, stop in reversed(list(_indices(place))):
             tokens = place[left:stop]
             index = "".join(t.text for t in tokens)
-            if row is None or index != rows[row].index:
+            if row is None or (rows[row].index and index.strip("()") != rows[row].index):
                 raise ValueError("locate the resident and its captured index before testing this call")
-            picks.append((row, index, tokens))
+            picks.append((row, rows[row].index, tokens))
             row = rows[row].parent
         while row is not None:
             r = rows[row]
@@ -484,6 +485,12 @@ def _resident_inputs(src, event, args, names, sites, saved):
         # A store keeps its first coordinate across edits. Other stores
         # can share that coordinate until an intervening operand runs.
         for row, index, tokens in reversed(picks):
+            if not index:
+                # The draft evaluated a computed index once in its formal
+                # position. It may read a missing item or edit another index.
+                coordinates[row] = save(tokens, "coord", coordinates.get(row), convert=True)
+                shared.clear()
+                continue
             if index.isdecimal() or (j > last and row not in coordinates):
                 continue
             previous = coordinates.get(row, shared.get(index))
@@ -592,7 +599,7 @@ def _stage(src, offset, suffix, plans, names, frame, choices):
         body = render(start, stop)
         if not steps and not checks:
             return body
-        before = [margin + text + lifted.get((a, b), "") for text, a, b in steps]
+        before = [margin + head + lifted.get(span, "") + tail for head, span, tail in steps]
         if loop:
             for check in checks:
                 condition = check if check.startswith("try ") else f"({check})"

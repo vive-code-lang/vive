@@ -30,6 +30,11 @@ private fn reset(edit i:word, value:word=0):word
   i = value
   return 1
 
+private fn negative(edit xs:word[2], edit ys:slots<word>)
+  let below:i32 = 0 -% 1
+  if try increment(edit xs[2], edit ys[below], 1)
+    fail
+
 fn run(i accept:word):word
   let dense:word[2] = ..0
   let sparse:slots<word>
@@ -58,6 +63,12 @@ fn run(i accept:word):word
   if try increment(edit dense[j], edit sparse[j], reset(edit j)?)
     fail
   guard j == 0
+  j = 2
+  if try increment(edit dense[j], edit sparse[reset(edit j)? -% 1], 1)
+    fail
+  guard j == 0
+  if try negative(edit dense, edit sparse)
+    fail
   if accept != 0
     let dense:word[3] = ..0
     b := 0
