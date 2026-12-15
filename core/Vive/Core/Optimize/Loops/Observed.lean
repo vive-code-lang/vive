@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Selection
-import Vive.Core.Optimize.Loops.Sites
+import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.RecordValidation
 
 /-! Qualify loop exits against the words that the calling convention publishes. -/

@@ -49,6 +49,8 @@ private def irreducible := discover <| CheckedProc.ofCode default
 #guard irreducible.irreducible == #[#[1,2]]
 #guard irreducible.regions.map (·.header) == #[3,2]
 #guard irreducible.regions[0]!.parent == some 2
+#guard irreducible.cyclicPCs == #[1,2,3]
+#guard (discover (CheckedProc.ofCode default #[choose 1 2, .jump 2, .jump 1])).cyclicPCs == #[1,2]
 
 -- A backward jump in an acyclic layout and a dead self-loop need no planner.
 private def dag := discover <| CheckedProc.ofCode default

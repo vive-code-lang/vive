@@ -72,6 +72,21 @@ def Info.membersAt (info : Info p) (pc : Nat) : Array Nat :=
   | some r => r.members
   | none => (info.irreducible.find? (·.binSearchContains pc (· < ·))).getD #[pc]
 
+/-- Candidate sites in reachable cyclic control flow, in original PC order.
+    Each PC occurs once even when it belongs to several nested loops. -/
+def Info.cyclicPCs (info : Info p) : Array Nat := Id.run do
+  let outside := info.regions.size
+  if outside == 0 && info.irreducible.size == 0 then return #[]
+  let mut ids := info.directOwners
+  if ids.isEmpty then ids := Array.replicate p.code.size outside
+  -- Residual sites can overlap natural loops. Mark them in this local copy.
+  for component in info.irreducible do
+    for pc in component do ids := ids.set! pc (outside + 1)
+  let mut pcs := #[]
+  for h : pc in [:ids.size] do
+    if ids[pc] != outside then pcs := pcs.push pc
+  return pcs
+
 private def mayCycle (code : Array Instr) : Bool := Id.run do
   for h : pc in [:code.size] do
     match code[pc] with
@@ -102,57 +117,46 @@ def discover (p : CheckedProc) : Info p := Id.run do
     outgoing := outgoing.push row
   let forest := ControlFlow.LoopForest.discover edges
   if forest.loops.isEmpty then return { irreducible := forest.irreducible.map pcs }
-  let mut indices := Array.replicate heads.size forest.loops.size
-  for i in [:forest.loops.size] do indices := indices.set! forest.loops[i]!.header i
-  let innermost := blockOf.map fun b => (indices[forest.owner[b]!]?).getD forest.loops.size
+  let outside := forest.loops.size
+  let mut indices := Array.replicate (heads.size + 1) outside
+  for i in [:outside] do indices := indices.set! forest.loops[i]!.header i
   let mut boundaries := #[0]
   let mut ranks := Array.replicate p.code.size 0
+  let innermost := blockOf.map fun b => indices[forest.owner[b]!]!
   let mut next := 0
   for b in forest.order do
     for pc in [heads[b]!:stop b] do
       ranks := ranks.set! pc next
       next := next + 1
     boundaries := boundaries.push next
-  let mut entries := Array.replicate forest.loops.size (#[] : Array Continuation)
-  let mut backs := entries
-  let mut exits := entries
-  let mut latches := Array.replicate forest.loops.size (#[] : Array Nat)
-  if let some i := indices[0]? then
-    if i < forest.loops.size then entries := entries.modify i (·.push (Continuation.ofEdge p .entry 0))
+  let mut regions : Array Region := forest.loops.map fun loop => {
+    header := heads[loop.header]!, first := boundaries[loop.first]!, stop := boundaries[loop.stop]!,
+    body := Thunk.mk fun _ => pcs loop.blocks, positions := ranks,
+    parent := loop.parent.map (heads[·]!), children := loop.children.map (heads[·]!),
+    entries := if loop.header == 0 then #[Continuation.ofEdge p .entry 0] else #[],
+    backedges := #[], exits := #[], latches := #[] }
   -- Charge an edge to precisely the regions it exits, stopping at the first
-  -- common ancestor. A dead predecessor contributes no entry or SSA argument.
+  -- common ancestor. Dead predecessors supply no SSA arguments.
   for b in forest.reachable do
-    let owner := forest.owner[b]!
     let pc := stop b - 1
+    let owner := innermost[pc]!
     for (targetPC,kind) in outgoing[b]! do
-      let dst := blockOf[targetPC]!
-      let index := indices[dst]!
-      -- Within one owner, only an edge to a header needs SSA arguments.
-      if index == forest.loops.size && owner == forest.owner[dst]! then continue
+      let index := indices[blockOf[targetPC]!]!
+      if index == outside && owner == innermost[targetPC]! then continue
       let e := Continuation.ofEdge p (.from pc kind) targetPC
-      if let some target := forest.loops[index]? then
-        if target.covers forest.rank[b]! then
-          backs := backs.modify index (·.push e)
-          if latches[index]!.back? != some pc then latches := latches.modify index (·.push pc)
-        else entries := entries.modify index (·.push e)
-      let mut src := owner
-      while src < heads.size do
-        let i := indices[src]!
-        let loop := forest.loops[i]!
-        if loop.covers forest.rank[dst]! then break
-        exits := exits.modify i (·.push e)
-        src := loop.parent.getD heads.size
-  let mut regions := #[]
-  for i in [:forest.loops.size] do
-    let loop := forest.loops[i]!
-    let lo := boundaries[loop.first]!
-    let hi := boundaries[loop.stop]!
-    regions := regions.push {
-      header := heads[loop.header]!, first := lo, stop := hi, body := Thunk.mk fun _ => pcs loop.blocks,
-      positions := ranks,
-      latches := latches[i]!.qsort (· < ·),
-      entries := entries[i]!, backedges := backs[i]!, exits := exits[i]!,
-      parent := loop.parent.map (heads[·]!), children := loop.children.map (heads[·]!) }
+      if index != outside then
+        regions := regions.modify index fun r =>
+          if r.contains pc then
+            {r with backedges := r.backedges.push e,
+                    latches := if r.latches.back? == some pc then r.latches else r.latches.push pc}
+          else {r with entries := r.entries.push e}
+      let mut i := owner
+      while i != outside do
+        if regions[i]!.contains targetPC then break
+        let parent := regions[i]!.parent
+        regions := regions.modify i fun r => {r with exits := r.exits.push e}
+        i := parent.elim outside (innermost[·]!)
+  regions := regions.map fun r => {r with latches := r.latches.qsort (· < ·)}
   return ⟨regions, forest.irreducible.map pcs, innermost, ranks⟩
 
 end Vive.Core.Loops

@@ -1,7 +1,7 @@
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Versions
 import Vive.Core.Optimize.CounterCycles
-import Vive.Core.Optimize.Loops.Sites
+import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.Optimize.EffectSummary
 

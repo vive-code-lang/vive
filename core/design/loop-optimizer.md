@@ -70,6 +70,9 @@ instruction ranks, even if the source places a body before its header.
 Discovery counts a nested loop’s blocks when it contracts the loop into
 its parent. The first block of that subtree in source order reserves the
 whole interval. All regions share one array mapping instructions to ranks.
+To list candidate sites in source order, discovery uses each instruction’s
+innermost loop and includes sites in any remaining irreducible cycle.
+It can collect those sites without expanding the members of every outer loop.
 [Discovery](../Vive/Core/Optimize/Loops/Info.lean) records SSA arguments
 on entries, backedges and exits. An edge between blocks of the same
 innermost loop needs this record only when it reaches the header.
