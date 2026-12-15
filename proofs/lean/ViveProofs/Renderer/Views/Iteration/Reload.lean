@@ -78,8 +78,9 @@ private theorem scaled (ok : Scaled f pc loc e k) :
   obtain ⟨j,last⟩ := tr.opened.finalTest
   have h := Renderer.Views.Ordinal.ordinal r.audit tr.opened last tr.size tr.path
   obtain ⟨w,member,eq⟩ := List.any_eq_true.mp span
-  obtain ⟨lo,hi,top⟩ := (tr.opened.windows w member).address w (h.visit last active)
-  simp only [of_decide_eq_true eq,Lane.scale,Renderer.Views.Ordinal.plus,Renderer.Views.Ordinal.constant,Int.zero_add] at lo hi
+  obtain ⟨base,room,top⟩ := (tr.opened.windows w member).address w (h.visit last active)
+  obtain ⟨lo,hi⟩ := Renderer.Views.Ordinal.offset_bound eq base
+  simp only [Lane.scale,Renderer.Views.Ordinal.plus,Renderer.Views.Ordinal.constant,Int.zero_add] at lo hi
   obtain ⟨v,val,same⟩ := computed typed cur (known h.describes) index term
   have nonneg := Int.nonneg_of_mul_nonneg_right lo (show (0:Int) < k.toNat by omega)
   have smaller := Int.mul_le_mul_of_nonneg_right (show (1:Int) ≤ k.toNat by omega) nonneg

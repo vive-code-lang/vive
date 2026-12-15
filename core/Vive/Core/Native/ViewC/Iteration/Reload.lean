@@ -61,7 +61,7 @@ inductive Scaled (f : Member p texts) (pc : Nat) (loc : String) (e : Expr) (k : 
   | fits (area : Selected f loc pc r) (term : Group.Preheader.Term f pc false e)
       (index : Computes f.worker.vars ((r.audit.rows.getD pc {}).fields.lookup ·) e lane)
       (active : (r.audit.rows.getD pc {}).active || r.spec.trip.postTest)
-      (span : r.spec.windows.any (fun w => decide (w.position = lane.scale k.toNat))) (pos : 0 < k.toNat)
+      (span : r.spec.windows.any (fun w => w.boundsOffset (lane.scale k.toNat))) (pos : 0 < k.toNat)
 
 private def scaled? (f : Member p texts) (pc : Nat) (loc : String) (i : Nat) (k : UInt64) :
     Option {e // Scaled f pc loc e k} := do
@@ -71,7 +71,7 @@ private def scaled? (f : Member p texts) (pc : Nat) (loc : String) (i : Nat) (k 
     let row := r.audit.rows.getD pc {}
     if h : Selected f loc pc r ∧ (row.active || r.spec.trip.postTest) ∧ 0 < k.toNat then
       let lane ← compute? f.worker.vars (row.fields.lookup ·) e
-      if fits : r.spec.windows.any (fun w => decide (w.position = lane.val.scale k.toNat)) then
+      if fits : r.spec.windows.any (fun w => w.boundsOffset (lane.val.scale k.toNat)) then
         return ⟨e,.fits h.1 term.down lane.property h.2.1 fits h.2.2⟩
     none
 

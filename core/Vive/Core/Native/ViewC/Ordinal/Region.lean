@@ -96,8 +96,8 @@ def region? (q : CheckedProc) (w : Worker) (entry : String) : Option (Region q w
 def regions (q : CheckedProc) (w : Worker) :=
   w.blocks.filterMap fun (l,b) => if b matches .preheader _ | .opening _ then region? q w l else none
 
-def proves (all : List (Region q w)) (loc : String) (pc : Nat) (op : Op) :=
-  pc < q.code.size && (Optimizer.Access.ofOp op).any fun a => all.any fun r => r.labels.contains loc && r.audit.covers pc a
+def proves (all : List (Region q w)) (loc : String) (pc : Nat) (op : Op) (earlier := false) :=
+  pc < q.code.size && (Optimizer.Access.ofOp op).any fun a => all.any fun r => r.labels.contains loc && r.audit.covers pc a earlier
 
 end Vive.Core.Native.ViewC.Ordinal
 

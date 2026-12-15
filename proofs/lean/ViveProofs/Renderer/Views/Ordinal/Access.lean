@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Ordinal.Path
 
-/-! The affine expression proved at a reached load or store equals
-    the byte offset in the original guarded span, including signed
-    steps, independent cursors, and scaled inputs. -/
+/-! Reached accesses can match a subfield of the guarded window.
+    For a bounds check alone they may also start earlier in the
+    same view, with width at most that of the guarded cell. -/
 namespace ViveProofs.Renderer.Views.Ordinal
 open Vive.Core Reference Native.ViewC.Ordinal
 
@@ -24,6 +24,25 @@ theorem Fits.address (w : Window) (pass : Fits w start k) (visited : i < k.toNat
 def Within (w : Window) (start : Slots) (lap offset width : Nat) :=
   ∃ displacement : Nat, displacement+width ≤ w.span.width ∧ (offset:Int) = number w.position start lap + displacement
 
+/-- Exact containment is still available for consumers that require it. -/
+abbrev Located (earlier : Bool) (w : Window) (start : Slots) (lap offset width : Nat) :=
+  if earlier then Within w start lap offset width ∨
+    ((offset : Int) ≤ number w.position start lap ∧ width ≤ w.span.width)
+  else Within w start lap offset width
+
+theorem offset_bound {w : Window} (h : w.boundsOffset z) (lo : 0 ≤ number w.position start i) :
+    0 ≤ number z start i ∧ number z start i ≤ number w.position start i := by
+  simp only [Window.boundsOffset,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at h
+  rcases h with eq | ⟨⟨positive,smaller⟩,eq⟩
+  · rw [←eq]; exact ⟨lo, Int.le_refl _⟩
+  have ratio := congrArg (fun lane => number lane start i) eq
+  simp only [Lane.scale,plus,constant,Int.zero_add] at ratio
+  have lower := Int.mul_nonneg (Int.le_of_lt positive) lo
+  have upper := Int.mul_le_mul_of_nonneg_right (Int.le_of_lt smaller) lo
+  rw [ratio] at lower upper
+  have stride := Int.lt_trans positive smaller
+  exact ⟨Int.nonneg_of_mul_nonneg_right lower stride,Int.le_of_mul_le_mul_left upper stride⟩
+
 theorem Holds.visit (h : Holds row start j i s) (final : FinalTest l x y k j)
     (active : row.active || l.trip.postTest) : i < k.toNat := by
   have le := h.through
@@ -34,30 +53,36 @@ theorem Holds.visit (h : Holds row start j i s) (final : FinalTest l x y k j)
     rw [if_neg post] at size; omega
 
 theorem Holds.access (h : Holds row start j i s) (opened : Opened l start x y k) (final : FinalTest l x y k j)
-    (active : row.active || l.trip.postTest) (member : w ∈ l.windows) (used : matches_ row.fields a w)
+    (active : row.active || l.trip.postTest) (member : w ∈ l.windows) (used : matches_ row.fields a w earlier)
     (pos : readArg s a.index = .ok idx) :
-    i < k.toNat ∧ Within w start i idx.toNat a.width ∧ idx.toNat + a.width ≤ Optimizer.Elision.extent s a.owner := by
+    i < k.toNat ∧ Located earlier w start i idx.toNat a.width ∧ idx.toNat + a.width ≤ Optimizer.Elision.extent s a.owner := by
   have visit := h.visit final active
   obtain ⟨lo,hi,top⟩ := (opened.windows w member).address w visit
   simp only [matches_,Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq] at used
   cases hit : Native.ViewC.Ordinal.read row.fields a.index with
   | none => simp [hit] at used
   | some z =>
-    let d := w.displacement z
-    have room : d+a.width ≤ w.span.width ∧ z = w.position.add (.constant d) := by
-      simpa [hit,Window.includes,d] using used.2
     have index := h.describes.read hit pos
-    rw [room.2,plus,constant] at index
-    have width := room.1
-    have same := index.exact_ (by omega) (by omega)
     have extent := h.describes.at_ used.1
     change Same (Optimizer.Elision.extent s a.owner) (number ⟨w.extent,0⟩ start i) at extent
     simp only [Same,number,Int.mul_zero,Int.add_zero] at extent
-    refine ⟨visit,⟨d,width,?_⟩,?_⟩ <;> omega
+    simp only [hit,Option.any_some,Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq] at used
+    rcases used.2 with inside | ⟨⟨allowed,width⟩,scaled⟩
+    · let d := w.displacement z
+      have room : d+a.width ≤ w.span.width ∧ z = w.position.add (.constant d) := by
+        simpa [Window.includes,d] using inside
+      rw [room.2,plus,constant] at index
+      have same := index.exact_ (by omega) (by omega)
+      have member_ : Within w start i idx.toNat a.width := ⟨d,room.1,by omega⟩
+      exact ⟨visit,by cases earlier <;> simp [Located,member_],by omega⟩
+    · obtain ⟨sign,upper⟩ := offset_bound scaled lo
+      have same := index.exact_ sign (by omega)
+      rw [allowed]
+      exact ⟨visit,.inr ⟨by omega,width⟩,by omega⟩
 
 theorem visited (cert : Audit q head members l) (opened : Opened l start x y k) (shape : q.decl.slots.length ≤ start.size)
-    (path : Path q head members policy start i pc s) (site : cert.covers pc a) (pos : readArg s a.index = .ok idx) :
-    ∃ w ∈ l.windows, i < k.toNat ∧ Within w start i idx.toNat a.width ∧
+    (path : Path q head members policy start i pc s) (site : cert.covers pc a earlier) (pos : readArg s a.index = .ok idx) :
+    ∃ w ∈ l.windows, i < k.toNat ∧ Located earlier w start i idx.toNat a.width ∧
       idx.toNat + a.width ≤ Optimizer.Elision.extent s a.owner := by
   obtain ⟨j,final⟩ := opened.finalTest
   have live := ordinal cert opened final shape path

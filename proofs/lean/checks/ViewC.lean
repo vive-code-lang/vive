@@ -1055,19 +1055,22 @@ run_cmd
     throwError "accepted a skipped sample in the fallback after shape refusal"
 
 run_cmd
-  -- The sum can use a narrow word. The cached addresses for the two
-  -- byte orders must still advance by one whole cell.
-  let src ← IO.ofExcept (Vive.Compiler.fromSource "pub fn entry(edit dst:mutbytes, skip:word) -> mark:word ! mark
+  -- A single backing supplies two byte orders. Reused offsets must
+  -- advance by the cell width, and a joint guard must fit every cell.
+  for (inputs,before,after_) in [
+      ("dst.u32be dst.u32le dst.u32be", "_motion_word_0 += UINT64_C(4)", "_motion_word_0 += UINT64_C(8)"),
+      ("dst.u24be dst.u64le dst.u24le over first..stop", "a0.len / UINT64_C(8)", "a0.len / UINT64_C(3)")] do
+    let src ← IO.ofExcept (Vive.Compiler.fromSource s!"pub fn entry(edit dst:mutbytes, first stop skip:word) -> mark:word ! mark
   mark = 0
-  for i, set mark place other place result in dst.u32be dst.u32le dst.u32be where i != skip
+  for i, set mark place other place result in {inputs} where i != skip
     result = (mark +% other) & 65535
 ")
-  let (graph,_) ← IO.ofExcept (src.prepareRoots "entry")
-  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "entry" src (some true))
-  let u := a.product.unit
-  let defs := u.definitions.map (·.replace "_motion_word_0 += UINT64_C(4)" "_motion_word_0 += UINT64_C(8)")
-  if (Native.ViewC.Group.readGroup a.graph "entry" a.header.wrapper.target {u with definitions := defs}).isOk then
-    throwError "accepted a cached address that skips every other cell"
+    let (graph,_) ← IO.ofExcept (src.prepareRoots "entry")
+    let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) graph "entry" src (some true))
+    let u := a.product.unit
+    let defs := u.definitions.map (·.replace before after_)
+    if (Native.ViewC.Group.readGroup a.graph "entry" a.header.wrapper.target {u with definitions := defs}).isOk then
+      throwError "accepted a changed packed cell width in {inputs}"
 
 run_cmd
   -- The innermost traversal reuses two outer induction variables

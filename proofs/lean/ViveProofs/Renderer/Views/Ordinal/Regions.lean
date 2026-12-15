@@ -65,10 +65,10 @@ theorem pair (fetch : w.fetch loc = some (.product prod)) (edge : dst ∈ (Block
   intro r mem
   rcases fence_ r fetch edge mem with ⟨_,bad,_⟩ | ⟨_,bad⟩ <;> cases e : r.cells <;> rw [e] at bad <;> contradiction
 
-theorem reached (cur : Running q w policy loc pc s slots) (here : Attached w loc pc) {all : List (Region q w)} (proof : proves all loc pc op)
+theorem reached (cur : Running q w policy loc pc s slots) (here : Attached w loc pc) {all : List (Region q w)} (proof : proves all loc pc op earlier)
     (address : Optimizer.Access.ofOp op = some a) (pos : readArg s a.index = .ok idx) :
     ∃ r ∈ all, ∃ entry i x y k, Opened r.spec entry x y k ∧ Path q r.head (indices q r.labels) policy entry i pc s ∧
-      ∃ window ∈ r.spec.windows, i < k.toNat ∧ Within window entry i idx.toNat a.width ∧
+      ∃ window ∈ r.spec.windows, i < k.toNat ∧ Located earlier window entry i idx.toNat a.width ∧
         idx.toNat + a.width ≤ Optimizer.Elision.extent s a.owner := by
   simp only [proves,address,Option.any_some,Bool.and_eq_true,decide_eq_true_eq] at proof
   obtain ⟨r,member,ok⟩ := List.any_eq_true.mp proof.2

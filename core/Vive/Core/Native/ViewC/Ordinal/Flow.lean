@@ -41,12 +41,22 @@ def Window.includes (w : Window) (width : Nat) (position : Lane) :=
   let displacement := w.displacement position
   displacement + width ≤ w.span.width && position == w.position.add (.constant displacement)
 
-def matches_ (f : Frame) (a : Optimizer.Access) (w : Window) :=
-  f.lookup (.size a.owner) == some ⟨w.extent,0⟩ && (read f a.index).any (w.includes a.width)
+/-- A packed input may reuse the guard for a wider cell of the same
+    view. The strides suggest a ratio. Check the entire affine identity,
+    including the offsets and all entry values. -/
+def Window.boundsOffset (w : Window) (z : Lane) :=
+  let p := w.position
+  let a : Int := z.step.natAbs
+  let b : Int := p.step.natAbs
+  p == z || (0 < a && a < b && p.scale a == z.scale b)
 
-def Audit.covers {l : Schedule} (check : Audit q head members l) (pc : Nat) (a : Optimizer.Access) :=
+def matches_ (f : Frame) (a : Optimizer.Access) (w : Window) (earlier := false) :=
+  f.lookup (.size a.owner) == some ⟨w.extent,0⟩ && (read f a.index).any fun z =>
+    w.includes a.width z || (earlier && a.width ≤ w.span.width && w.boundsOffset z)
+
+def Audit.covers {l : Schedule} (check : Audit q head members l) (pc : Nat) (a : Optimizer.Access) (earlier := false) :=
   let row := check.rows.getD pc {}
-  (row.active || l.trip.postTest) && l.windows.any (matches_ row.fields a)
+  (row.active || l.trip.postTest) && l.windows.any (matches_ row.fields a · earlier)
 
 private def seeds (l : Schedule) (extra : List Lane) : Frame := Id.run do
   -- Keep an invariant named if a cached expression refers to its entry value.
