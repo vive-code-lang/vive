@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Capture
 import ViveProofs.Libraries.BTree.Into.Capture
+import ViveProofs.Libraries.BTree.Pages.Split.Correct
 
 /-! # Ordered map and set operations
 
@@ -208,6 +209,13 @@ both inputs are intact. `Append.History` records each displaced
 first pair's release. A successful merge then releases the first
 arenas, recycles the second and builds the index from dense slots.
 Splitting a tree remains a separate obligation.
+
+`Pages.Split.split` raises a full child's fifth handle into a
+non-full parent. Its children hold four handles each and keep
+all five edges if internal. `Pages.Pool` tracks live pages and
+recycled addresses. Given the SDK node reservation, the four-key
+minimum outside the root ensures that a page is available. The
+worker preserves the handle sequence and reference memory.
 
 `Pages.Merge.merge` verifies the internal separator merge
 over aligned, disjoint degree-five pages. `Pages.Neighbors.find`

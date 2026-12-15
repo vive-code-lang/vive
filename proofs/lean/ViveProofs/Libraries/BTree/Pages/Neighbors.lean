@@ -27,6 +27,21 @@ theorem Site.pageOrder (x : Site) (c : Window) (l : Row) (k : Nat) (r : Row) :
   rw [←List.append_assoc]
   exact List.perm_middle.trans (by simp [List.append_assoc])
 
+theorem Site.clear {x : Site} {c : Window} {l r : Row} (unique : (x.tree c l k r).pages.Nodup) :
+    Clear (c.rest ++ l.pages ++ r.pages) x.addresses := by
+  have good := (x.pageOrder c l k r).nodup_iff.mp unique
+  simp only [Site.addresses,List.cons_append,List.nil_append,List.nodup_cons,List.mem_cons,not_or] at good
+  intro a mem
+  simp only [Window.rest,List.mem_append] at mem
+  have all_ : a ∈ c.left.pages ++ l.pages ++ r.pages ++ c.right.pages := by
+    simp only [List.mem_append]
+    rcases mem with ((a|b)|d)|e <;> simp_all
+  simp only [Site.addresses,List.mem_cons,List.not_mem_nil,or_false]
+  rintro (rfl|rfl|rfl)
+  · exact good.1.2.2 all_
+  · exact good.2.1.2 all_
+  exact good.2.2.1 all_
+
 namespace Neighbors
 
 variable {w : Indices} {x : Site} {c : Window} {l r : Row} (s : Neighbors w x c h l k r)
@@ -61,19 +76,7 @@ theorem room (width : w.size < UInt64.size) : x.Room w := by
   exact ⟨width,s.parent.hdr.toExtent,s.left.hdr.toExtent,s.right.hdr.toExtent,
     good.1.1,good.1.2.1,good.2.1.1,by rw [s.header];omega,s.parent.hdr.count ▸ s.parent.hdr.bound⟩
 
-theorem clear : Clear (c.rest ++ l.pages ++ r.pages) x.addresses := by
-  have good := s.distinct
-  simp only [Site.addresses,List.cons_append,List.nil_append,List.nodup_cons,List.mem_cons,not_or] at good
-  intro a mem
-  simp only [Window.rest,List.mem_append] at mem
-  have all_ : a ∈ c.left.pages ++ l.pages ++ r.pages ++ c.right.pages := by
-    simp only [List.mem_append]
-    rcases mem with ((a|b)|d)|e <;> simp_all
-  simp only [Site.addresses,List.mem_cons,List.not_mem_nil,or_false]
-  rintro (rfl|rfl|rfl)
-  · exact good.1.2.2 all_
-  · exact good.2.1.2 all_
-  exact good.2.2.1 all_
+theorem clear : Clear (c.rest ++ l.pages ++ r.pages) x.addresses := Site.clear s.unique
 
 theorem remaining : Clear c.rest x.addresses ∧ Clear l.pages x.addresses ∧ Clear r.pages x.addresses :=
   ⟨fun a hit => s.clear a (by simp [hit]),fun a hit => s.clear a (by simp [hit]),
