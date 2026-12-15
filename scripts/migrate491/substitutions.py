@@ -625,12 +625,16 @@ def unpacked(src):
 
 
 def _rename_formals(src, header, fragment):
-    columns = {key: col for row, (key, col) in src.trace("template_formal") if row == header[0].line}
+    from .template_inputs import parameter_range
+
+    _, end = parameter_range(header)
+    private = {t.text: t.column for t in header[end+1:] if t.text in fragment.conflicts}
+    columns = {key: col for row, (key, col) in src.trace("template_formal") if row == header[0].line} | private
     taken = {t.text for t in src.tokens} | fragment.inputs
     renamed = {}
     for key in sorted(fragment.conflicts):
         if key in columns:
-            renamed[key] = fresh(taken, key + "_arg")
+            renamed[key] = fresh(taken, key + ("_local" if key in private else "_arg"))
         else:
             src.review(header[0].start, f"pass the caller's place {key} as a separate input")
     # In n=n the default reads the caller. Later defaults can use the argument.
@@ -661,7 +665,7 @@ def selected_labels(src):
 
 
 def separate_inputs(files, fragments, rows, gaps):
-    """Keep the caller's place name on implicit calls. Rename the bound argument."""
+    """Keep the caller's place name on implicit calls. Rename the conflicting binder."""
     renamed, providers = defaultdict(dict), defaultdict(set)
     for site, fragment in fragments.items():
         if not fragment.conflicts:

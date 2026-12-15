@@ -1,0 +1,13 @@
+fragment Write()
+  value = 7
+
+fragment Read() local value
+  value := 5
+  expand Write()
+  saved = value
+
+fn main():word
+  value := 1
+  saved := 0
+  expand Read()
+  return saved *% 10 +% value
