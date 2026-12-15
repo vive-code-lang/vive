@@ -16,21 +16,13 @@ def canonical (n : Nat) (xs : @& List Nat) : Bool :=
 
 theorem canonical_spec (ok : canonical n xs) :
     xs.Pairwise (· < ·) ∧ ∀ i ∈ xs, i < n := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    cases xs with
-    | nil => simpa [canonical] using ok
-    | cons y rest =>
-      rw [canonical] at ok
-      obtain ⟨xy, tail⟩ := Bool.and_eq_true_iff.mp ok
-      have xy := of_decide_eq_true xy
-      obtain ⟨ordered, bound⟩ := ih tail
-      refine ⟨.cons ?_ ordered, ?_⟩
-      · simp only [List.forall_mem_cons]
-        exact ⟨xy, fun i h => Nat.lt_trans xy (List.rel_of_pairwise_cons ordered h)⟩
-      · rw [List.forall_mem_cons]
-        exact ⟨Nat.lt_trans xy (bound y List.mem_cons_self), bound⟩
+  fun_induction canonical <;> simp [canonical] at ok ⊢
+  · exact ok
+  · rename_i x y ys ih
+    obtain ⟨asc,bound⟩ := ih ok.2
+    have below i (h : i ∈ ys) := Nat.lt_trans ok.1 (List.rel_of_pairwise_cons asc h)
+    have within := Nat.lt_trans ok.1 (bound y List.mem_cons_self)
+    simp_all
 
 /-- Merge increasing parent lists, collecting the output prefix in reverse. -/
 def merge (xs ys seen : List Nat) : List Nat :=
@@ -88,14 +80,10 @@ private theorem SlotState.fromOrigins_retains (first : Nat) (rest : List Nat) :
 theorem SlotState.joinReads_retains (merged : joinReads? left right size = some joined)
     (valid : i < size) : joined.retains i = true ↔ left.retains i = true ∨ right.retains i = true := by
   unfold joinReads? at merged
-  split at merged
-  · generalize members : orderedParents size left.parents right.parents = parents at merged
-    cases parents with
-    | nil => simp at merged
-    | cons first rest =>
-      have eq : fromOrigins first rest = joined := Option.some.inj merged
-      rw [← eq, fromOrigins_retains, ← members]
-      simp [mem_orderedParents, valid, mem_parents]
+  split at merged <;> try contradiction
+  cases ordered : orderedParents size left.parents right.parents <;> rw [ordered] at merged
   · contradiction
+  rw [← Option.some.inj merged,fromOrigins_retains,← ordered]
+  simp [mem_orderedParents,valid,mem_parents]
 
 end Vive.Core
