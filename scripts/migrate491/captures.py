@@ -26,7 +26,7 @@ class Fragment:
     supplied_names: dict = field(default_factory=dict)
     default_sources: dict = field(default_factory=dict)
     instances: list = field(default_factory=list)
-    parameters: dict = field(default_factory=dict)
+    parameters: set = field(default_factory=set)
     slots: set = field(default_factory=set)
     syntax: set = field(default_factory=set)
     scratch: set = field(default_factory=set)
@@ -584,6 +584,8 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
                   if row[0].text == "private" and row[k].text == "variant"}
         reads = chain(_syntax_sites(src, owner, files), _declaration_reads(src, owner, files, declarations))
         for site, pos, caller, value, uses in reads:
+            if (term := NAME.match(src.text, pos)) and term.span() in src.bound_names:
+                continue  # This site already receives the complete selected name.
             fragment = owner[site]
             names = syntax_names(value)
             selected = {n for n in names if n in bindings[caller] and
@@ -595,8 +597,20 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
                     _import_types(src, required)
                 else:
                     selected.update(required & bindings[caller].keys())
-            selected.update(n for n in fragment.parameters.get(caller, ())
-                            if n in names and n in src.bindings["syntax"])
+            if src.parameter_scopes:
+                routes = []
+                for route, env in uses:
+                    for i, at in enumerate(route):
+                        scope = src.parameter_scopes.get(at, {})
+                        fragment.parameters.update(scope)
+                        if bound := names & scope.keys():
+                            selected.update(bound)
+                            # Pass the actual name from the scope of its binder.
+                            if any(scope[n] for n in bound):
+                                route = route[:i + 1]
+                            break
+                    routes.append((route, env))
+                uses = routes
             # A local type selection can leave the catalog in its original scope.
             if value in catalogs.operands.get((src, pos), ()):
                 if caller.hidden_catalogs.get(value) == str(src.path):
@@ -633,7 +647,7 @@ def _syntax_reads(files, owner, words, rows, families, marks, capture, catalogs)
             # The qualifier may have been inserted before a short code member.
             # A substituted default can also read its caller's selected family.
             if pos not in qualified:
-                selected.intersection_update(words[site] | fragment.default_names)
+                selected.intersection_update((fragment.written if pasted else words[site]) | fragment.default_names)
             # A local annotation was collected with the places before :=.
             fragment.bound.difference_update(selected & fragment.declared.keys())
             # A braced formal and a literal of the same spelling may name
@@ -1153,7 +1167,7 @@ def _field_spreads(src, owner, bindings, marks):
 
 
 def _capture_parameters(src, family, parameters, names, marks):
-    for _, caller, values, defaults in family.instances:
+    for _, _, values, defaults in family.instances:
         literals, arguments = defaultdict(list), defaultdict(set)
         for t, spelling in names:
             supplied, value = expand_name(spelling, values)
@@ -1163,9 +1177,11 @@ def _capture_parameters(src, family, parameters, names, marks):
             else:
                 literals[value].append((t, spelling))
         for binder, raw in parameters:
+            if NAME.match(src.text, binder.start).span() in src.bound_names:
+                continue
             supplied, param = expand_name(raw, values)
             if not supplied:
-                if param not in arguments or param not in caller.bindings["syntax"]:
+                if param not in arguments:
                     continue
                 _capture_name(src, family, binder, marks)
             selected = arguments[param]
@@ -1174,11 +1190,9 @@ def _capture_parameters(src, family, parameters, names, marks):
                 # a literal at its source so each static row keeps its value.
                 for key in selected & defaults:
                     _capture_default(src, family, key, defaults, marks)
-            # Once the binder belongs to the caller, move literal references
-            # that would otherwise select a nominal from the defining file.
-            if param in src.bindings["syntax"]:
-                for t, spelling in literals[param]:
-                    _capture_name(src, family, t, marks, "{" in spelling or spelling.startswith("`"))
+            # Keep literal reads in the scope of the parameter they name.
+            for t, spelling in literals[param]:
+                _capture_name(src, family, t, marks, "{" in spelling or spelling.startswith("`"))
 
 
 def selector_name(src, pos):
@@ -1693,13 +1707,15 @@ def _bind_frames(files):
 
 def _bind_roles(renamed, reads, kind, applications=()):
     """Supply a renamed declaration in the scope of each expansion."""
-    changed = {site for site, (path, _, name, bound) in reads if not bound and (path, name) in renamed}
-    choices = defaultdict(set)
+    if not renamed:
+        return
+    choices, changed = defaultdict(set), set()
     for site, (path, index, name, bound) in reads:
-        if site in changed:
-            target = name if bound else renamed.get((path, name), name)
-            choices[site].add((path, index, target))
-    for src, pos in sorted(choices, key=lambda k: (k[0].path, k[1])):
+        target = renamed.get((path, index, name)) or (None if bound else renamed.get((path, name)))
+        choices[site].add((path, index, target or name, name))
+        if target:
+            changed.add(site)
+    for src, pos in sorted(changed, key=lambda k: (k[0].path, k[1])):
         # Scalar applications also have worker observations. Bind them once.
         if (src.path, *src.position(pos)) in applications:
             continue
@@ -1708,10 +1724,11 @@ def _bind_roles(renamed, reads, kind, applications=()):
         name = rows[0][2]
         raw = src.text[slice(*span)].strip("`")
         if renamed.get((str(src.path), raw)) == name and all(
-                path == str(src.path) and value == name for path, _, value in rows):
+                path == str(src.path) and value == name for path, _, value, _ in rows):
             src.replace(*span, name)
         else:
-            calls = [(src, (path, i), (), target) for path, i, target in rows]
+            calls = [(src, (path, i), selected, target) for path, i, target, source in rows
+                     for selected in src.type_rows.get((pos, (path, i), source), ((),))]
             src.bound_names[span] = [(kind, calls)]
 
 
@@ -2055,44 +2072,105 @@ def _skipped_private(caller, names, operations):
                 operations[src][key].append((body, rows))
 
 
-def _private_parameters(files):
-    """Keep a private helper's type parameters distinct from its draft callees."""
-    headings, conflicts = defaultdict(set), set()
+def _selected_parameters(files, scopes, dynamic, reads):
+    """A family can supply different binder names at one declaration."""
+    borrowed = {}
+    for caller in files.values():
+        home = str(caller.path)
+        local, aliases = None, {}
+        for i, (file, line, _, _, env) in enumerate(caller.origins.get(home, ()), 1):
+            site = f"{file or home}:{line}"
+            if parameters := dynamic.get(site):
+                local, aliases = scopes[site], {}
+                for src, token, raw, alias in parameters:
+                    name = expand_name(raw, env)[1]
+                    reads.append(((src, token.start), (home, i, name, True)))
+                    aliases[name] = alias
+            if not aliases:
+                continue
+            # Expanded fragment rows can belong to a different file.
+            calls = caller.invocations.get((home, i), ())
+            if scopes.get(site) is local or any(scopes.get(f"{p}:{n}") is local for (p, n), _ in calls):
+                borrowed.update(((home, i, name), alias) for name, alias in aliases.items())
+    return borrowed
+
+
+def _parameter_reads(files, scopes, dynamic, changes):
+    reads = list(_type_reads(files))
+    borrowed = _selected_parameters(files, scopes, dynamic, reads) if dynamic else {}
+    for (src, pos), (file, i, name, bound) in reads:
+        site = f"{src.path}:{src.position(pos)[0]}"
+        if alias := scopes.get(site, {}).get(name):
+            if alias == name:
+                continue
+            if (pos, (file, i), name) not in src.type_rows:
+                changes[src, pos] = alias
+                continue
+        elif not bound:
+            for (path, row), _ in src.invocations.get((file, i), ()):
+                if alias := scopes.get(f"{path}:{row}", {}).get(name):
+                    break
+        if alias and alias != name:
+            borrowed[file, i, name] = alias
+    _bind_roles(borrowed, reads, "parameter_type")
+
+
+def _procedure_parameters(files, families):
+    """Locate each checked binder, including declarations that emit no instruction."""
+    headings = defaultdict(lambda: defaultdict(set))
+    conflicts = set()
     for src in files.values():
         workers = {p["name"] for p in src.signatures}
         workers.update(n for kind, n, _ in src.bindings["selected"] if kind == "calls")
         for p in src.signatures:
-            if p["scope"] != "local" or p["public"]:
+            if p["scope"] != "local" or not p["type_params"]:
                 continue
-            site = p["declaration"]
+            d = p["declaration"]
+            site = d["file"], d["line"]
             for i, name in enumerate(p["type_params"]):
-                key = site["file"], site["line"], i
-                headings[key].add(name)
-                if name in workers:
-                    conflicts.add(key)
-    if not conflicts:
-        return {}
-    scopes, changes = {}, {}
-    for src in files.values():
+                headings[site][i].add(name)
+                if not p["public"] and name in workers:
+                    conflicts.add((site, i))
+    scopes, changes, dynamic = {}, {}, defaultdict(list)
+    renamed = False
+    for path in sorted({file for file, _ in headings}):
+        if not (src := files.get(Path(path))):
+            continue
         used = {t.text.strip("`") for t in src.tokens} | set(src.bindings["used"])
         for header, _, body in products.declarations(src, {"fn", "proc"}):
-            params = parameter_tokens([t.text for t in header], header)
-            for i, (token, _) in enumerate(params):
-                key = str(src.path), token.line, i
-                if key not in conflicts:
-                    continue
-                alias = fresh(used, min(headings[key]) + "_type")
-                changes[src, token.start] = alias
-                for row in (header, *body):
-                    for name in headings[key]:
-                        scopes[src, row[0].line, name] = alias
-    for (src, pos), (_, _, name, bound) in _type_reads(files):
-        if bound and (alias := scopes.get((src, src.position(pos)[0], name))):
-            changes[src, pos] = alias
+            site = path, header[0].line
+            if not (bound := headings.get(site)):
+                continue
+            location = f"{path}:{header[0].line}"
+            family = families.get(location)
+            supplied = family.bound if family else ()
+            # A shared signature also binds parameters at this declaration.
+            # Quote a literal if a template input would replace it.
+            local = {n: f"`{n}`" if n in supplied else n for ns in bound.values() for n in ns}
+            for i, (token, raw) in enumerate(parameter_tokens([t.text for t in header], header)):
+                if (site, i) in conflicts:
+                    alias = fresh(used, min(bound[i]) + "_type")
+                    if len(bound[i]) > 1:
+                        dynamic[location].append((src, token, raw, alias))
+                        alias = None
+                    else:
+                        changes[src, token.start] = alias
+                    local.update(dict.fromkeys(bound[i], alias))
+                else:
+                    for name in bound[i]:
+                        if name != raw.strip("`") or raw in supplied:
+                            local[name] = None  # Keep this name in its caller's scope.
+            renamed |= any(alias and alias != n for n, alias in local.items())
+            for row in (header, *body):
+                scopes[f"{path}:{row[0].line}"] = local
+    for src in files.values():
+        src.parameter_scopes = scopes
+    if renamed or dynamic:
+        _parameter_reads(files, scopes, dynamic, changes)
     for (src, pos), alias in changes.items():
         src.replace(*NAME.match(src.text, pos).span(), alias)
         src.input_patterns.add(pos)
-    return changes
+    return changes, scopes
 
 
 def _value_operations(files, scopes, pending, declared):
@@ -2267,11 +2345,11 @@ def rewrite(files, sdk=()):
     for src, own in private.items():
         linked.update(((str(src.path), *key), target) for key, target in own.items())
     _bind_frames(files)
-    bound_types = _private_parameters(files)
     operations = {src: _operations(src, linked, renamed, casts) for src in files.values()}
     for src, names in private.items():
         _skipped_private(src, names, operations)
     if not targets and not fragments and not sdk and not any(src.selectors or src.hidden_catalogs for src in files.values()):
+        _procedure_parameters(files, {})
         _value_operations(files, {}, operations, local_names)
         return WorkerBindings(files, {})
 
@@ -2383,6 +2461,7 @@ def rewrite(files, sdk=()):
                 skipped[f].update(t.text for before, t in pairwise(row)
                                   if before.text in ("(", ",") and t.text in words[site])
 
+    bound_types, parameter_scopes = _procedure_parameters(files, families)
     for declaration in headers:
         _capture_parameters(*declaration, braces)
     facts = _owners(files, owner, words, rows)
@@ -2393,7 +2472,6 @@ def rewrite(files, sdk=()):
     origins = workers.origins
     scopes = owner | families
     for src in files.values():
-        generic = {s["name"]: s["type_params"] for s in src.signatures if s["scope"] == "local"}
         groups = {slot: path[0] for paths in src.trace("group_paths") for slot, path in paths}
         # Package calls can still name the source worker after its
         # declaration acquired a private, file-qualified procedure name.
@@ -2406,15 +2484,9 @@ def rewrite(files, sdk=()):
                     if unit and p["origin"] == str(src.path)}
         for proc in src.procedures:
             _, home, formals = aliases.get((proc["origin"], proc["name"]), (None, None, ()))
-            params = set(generic.get(proc["sourceName"], ()))
-            scope = scopes.get(proc["location"])
             slots, labels = _frame(proc, facts)
             for op in proc["body"]:
                 site = op["location"]
-                # A parameter can supply a literal anywhere in the expansion,
-                # including a local declaration that emits no instruction.
-                if params and (template := scopes.get(site)) and template is not scope:
-                    template.parameters.setdefault(src, set()).update(params)
                 fragment = owner.get(site)
                 outer = _observe_slots(op, fragment, words.get(site, ()), slots, labels)
                 called = set()
@@ -2557,8 +2629,10 @@ def rewrite(files, sdk=()):
                     src.static_lists[pos] = table
         required = inner.inputs - inner.fallbacks.keys()
         for site in inner.callers:
-            if (family := families.get(site)) and family.observe(set(), inner.syntax, words[site], required):
-                pending.append(family)
+            if family := families.get(site):
+                local = {name for name, bound in parameter_scopes.get(site, {}).items() if bound}
+                if family.observe(set(), inner.syntax - local, words[site], required):
+                    pending.append(family)
             if (outer := owner.get(site)) and outer.observe(
                     inner.slots, inner.syntax, words[site],
                     forwarded[site] | required | {name for _, name in places(inner, site)}):

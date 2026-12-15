@@ -9,12 +9,9 @@ from .templates import NAME, expand_name, parameter_tokens
 
 
 def _shadowed_fields(files, rows, scopes, catalogs, operands):
-    binders, reads = defaultdict(set), defaultdict(set, operands)
+    reads = defaultdict(set, operands)
     arities = dict.fromkeys(operands, 1)
     for src in files.values():
-        for p in src.signatures:
-            if p["type_params"] and (d := p["declaration"]):
-                binders[f"{d['file']}:{d['line']}"].update(p["type_params"])
         for s in src.selectors:
             pos = src.tokens[s["selector"]].start
             if pos not in src.static_lists:
@@ -24,13 +21,11 @@ def _shadowed_fields(files, rows, scopes, catalogs, operands):
                 reads[src, pos].add(name)
     if not reads:
         return
-    owner, margin, active = None, 0, set()
     for site, (src, row) in rows.items():
-        if src != owner or row[0].column <= margin or site in binders:
-            owner = src
-            margin, active = row[0].column, binders.get(site, set())
         template = scopes.get(site)
-        params = active.union(*template.parameters.values()) if template else active
+        params = set(src.parameter_scopes.get(site, ()))
+        if template:
+            params.update(template.parameters)
         if params or catalogs:
             for t in row:
                 names = reads.get((src, t.start))

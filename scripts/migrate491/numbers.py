@@ -296,9 +296,11 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
     def select(provider, pos, base, instances, branch=None):
         row = provider.position(pos)[0]
         kind = base.rsplit("_", 1)[-1]
-        caller_input = base in ("frame_storage", "selected_interface")
-        specialized = caller_input or base in ("operand_type", "choice_type", "type_arity", "frame_arity",
-                                               "selected_frame", "selected_template", "worker")
+        parameter = base == "parameter_type"
+        caller_input = base in ("frame_storage", "selected_interface") or (
+            parameter and f"{provider.path}:{row}" not in provider.parameter_scopes)
+        specialized = caller_input or parameter or base in (
+            "operand_type", "choice_type", "type_arity", "frame_arity", "selected_frame", "selected_template", "worker")
         if all(u.site == (provider.path, row) for u in instances):
             if ty := columns.argument_type(provider, instances, kind):
                 return ty
@@ -313,7 +315,7 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
         direct = base in ("integer_operand", "integer_offset", "selected_operand")
 
         def inputs(use):
-            if direct:
+            if direct or parameter:
                 return use.bindings if use.site else ()
             return use.local or use.bindings
 
@@ -359,6 +361,13 @@ def instance_arguments(src, requests, *, caller_scope=False, unused=None):
             # Identical names can select different local procedures. Let the
             # calling procedure supply such a table through every expansion.
             value = None if caller_scope and None not in parents else shared_value(caller, parents)
+            if value is None and parameter:
+                # A generic binder belongs to this declaration, even when the
+                # declaration itself came from another expansion.
+                local = caller.parameter_scopes.get(f"{site[0]}:{site[1]}", {})
+                choices = set.union(*parents.values())
+                if len(choices) == 1 and choices.issubset(local.values()):
+                    value = choices.pop()
             if value is None:
                 # The same expand line ran inside several instances of a
                 # family. Pass its enclosing formal through to the fragment.

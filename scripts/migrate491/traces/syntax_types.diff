@@ -1,12 +1,13 @@
 --- a/core/Vive/Surface/Syntax/Scope.lean
 +++ b/core/Vive/Surface/Syntax/Scope.lean
-@@ -6,4 +6,8 @@
+@@ -6,4 +6,9 @@
  /-! Lexical bindings and member resolution shared by framed headers and bodies. -/
  namespace Vive.Surface
 +
 +def syntaxRead (path : String) (t : Token) (name := t.text) (kind := "syntax_read") : String :=
 +  let site := Lean.toJson (path,t.line,t.column)
-+  "VIVE491 " ++ (Lean.Json.arr #[.str kind,site,.str name]).compress
++  let data := if t.migrationRows.isEmpty then Lean.Json.str name else Lean.toJson (name,t.migrationRows)
++  "VIVE491 " ++ (Lean.Json.arr #[.str kind,site,data]).compress
  
  inductive EncodingPart where
 --- a/core/Vive/Surface/Syntax/Cursor.lean

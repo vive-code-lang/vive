@@ -1,6 +1,19 @@
 type Tag = u8
 type UserId = u8
-fn size<T>(x:T):word => sizeof<T>()
+fragment Declare place_name
+  let place_name:T
+fragment Measure dst
+  static for Shape in [T]
+    dst = sizeof<{Shape}>()
+signature SizeInput<T>(x:T):word
+family Sizer T
+  fn size:SizeInput
+    expand Declare item
+    dup item x
+    let bytes:word
+    expand Measure bytes
+    return bytes
+instantiate Sizer T
 fragment Read dst value
   let item:Tag
   dup item value

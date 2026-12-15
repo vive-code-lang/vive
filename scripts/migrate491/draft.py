@@ -241,6 +241,7 @@ class Draft(Source):
         self.supplied_methods = {}
         self.value_calls = []
         self.bound_names = {}
+        self.type_rows = defaultdict(list)
         self.selected_types = {}
         self.worker_uses = {}
         self.worker_imports = set()
@@ -419,6 +420,13 @@ class Draft(Source):
                 src = sources.get(path)
                 if src:
                     payload = src.offset(line, column), payload
+                    if name in ("syntax_read", "catalog_read", "cast_read", "type_part"):
+                        pos, (at, selected) = payload
+                        if isinstance(selected, list):
+                            value, rows = selected
+                            payload = pos, (at, value)
+                            root = value.partition("<")[0].partition(".")[0]
+                            src.type_rows[pos, at, root].append(rows)
                     if name == "methods":
                         pos, (method, target, origin, _, _, protocol) = payload
                         pair = method.partition("<")[0], target.partition("<")[0]
