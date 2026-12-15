@@ -110,52 +110,49 @@ def Plan.admits (plan : Plan p) (pc : Nat) (arg : Arg) (layout : ByteLayout) : B
   | .reg slot => (plan.bound? pc slot).any (· ≤ layout.maxValue.toNat)
   | _ => false
 
-/-- Visit each instruction once, even inside nested loops. At a loop
-    header we need the next load indexed by a slot other than its cursor,
-    and the next bound or scaling of that cursor. For loads it suffices to remember
-    the nearest index and the first load with a different index. -/
-private def needed (p : CheckedProc) : Bool := Id.run do
-  let size := p.code.size
-  let mut shifted := false
-  -- A packed prefix can reuse its endpoint without a shift.
-  -- Scaling the window still bounds that endpoint.
-  let mut window := false
-  let mut narrow := false
-  let mut index := 0
-  let mut load := size
-  let mut other := size
-  let mut scale : Array Nat := #[]
-  for offset in [:size] do
-    let pc := size - 1 - offset
-    let instr := p.code[pc]?
-    match instr with
-    | some (.step (.byteStore _ _ (.reg _) layout) ..) =>
-      if layout.bytes < 8 then return true
-    | some (.step (.byteLoad _ _ atIndex layout) ..) =>
-      if layout.bytes ≤ 4 then narrow := true
-      if let .reg i := atIndex then
-        if index != i then other := load
-        index := i
-        load := pc
-    | some (.step (.openWindow _) ..)
-    | some (.step (.object (.view ..)) ..) => window := true
-    | some (.step (.bin .shr ..) ..) => shifted := true
-    | some (.step (.cmp .le (.reg i) (.lit _)) ..)
-    | some (.step (.bin .mulHi _ (.reg i) (.lit _)) ..)
-    | some (.step (.bin .mulHi _ (.lit _) (.reg i)) ..) =>
-      -- A unit increment needs no scaling bound under a strict header.
-      if let some (.step (.cmp .le _ (.lit n)) ..) := instr then
-        if (UInt64.size-2).toUInt64 ≤ n then continue
-      if scale.isEmpty then scale := Array.replicate p.decl.slotCount size
-      scale := scale.set! i pc
-    | some (.step (.cmp .lt (.reg i) _) first finish) =>
-      if first == pc+1 && pc+3 < finish then
-        let last := finish-1
-        if let some (.jump back) := p.code[last]? then
-          let table := if index == i then other else load
-          if back == pc && (table < last || (scale[i]?.getD size) < last) then return true
-    | _ => pure ()
-  return narrow && (shifted || (window && !scale.isEmpty))
+private structure Demand where
+  (load other : Nat)
+  index : Nat := 0
+  (narrow shifted window : Bool := false)
+  scale : Array Nat := #[]
+
+/-- A loop needs the nearest scaling of its cursor or load indexed by
+    another slot. Keep the first indexed load in each suffix and
+    the first one with a different index, so nested headers never rescan
+    their bodies. -/
+private def needed (p : CheckedProc) : Bool :=
+  scan p.code.size {load := p.code.size, other := p.code.size}
+where
+  scan : Nat → Demand → Bool
+    -- A scaled window can bound a packed prefix even without a shift.
+    | 0, d => d.narrow && (d.shifted || (d.window && !d.scale.isEmpty))
+    | pc+1, suffix => Id.run do
+      let mut d := suffix
+      let .step op first finish := p.code[pc]! | return scan pc d
+      match op with
+      | .byteStore _ _ (.reg _) layout =>
+        if layout.bytes < 8 then return true
+      | .byteLoad _ _ atIndex layout =>
+        if layout.bytes ≤ 4 then d := {d with narrow := true}
+        if let .reg i := atIndex then
+          d := {d with index := i, load := pc, other := if i == d.index then d.other else d.load}
+      | .openWindow _ | .object (.view ..) => d := {d with window := true}
+      | .bin .shr .. => d := {d with shifted := true}
+      | .cmp .le (.reg i) (.lit n)
+      | .bin .mulHi _ (.reg i) (.lit n)
+      | .bin .mulHi _ (.lit n) (.reg i) =>
+        -- A unit increment needs no scaling bound under a strict header.
+        unless (op matches .cmp ..) && (UInt64.size-2).toUInt64 ≤ n do
+          let scale := if d.scale.isEmpty then Array.replicate p.decl.slotCount p.code.size else d.scale
+          d := {d with scale := scale.set! i pc}
+      | .cmp .lt (.reg i) _ =>
+        if first == pc+1 && pc+3 < finish then
+          let last := finish-1
+          if let some (.jump back) := p.code[last]? then
+            let table := if i == d.index then d.other else d.load
+            if back == pc && (table < last || d.scale[i]?.any (· < last)) then return true
+      | _ => pure ()
+      return scan pc d
 
 def analyze (p : CheckedProc) (inspectAll := false) : Plan p := do
   guard (inspectAll || needed p)
