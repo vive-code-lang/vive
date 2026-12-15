@@ -281,6 +281,26 @@ private theorem extract_eq : String.extract = extract := by
     rw [h.1,h.2,extractAll]
   · rfl
 
+/-- Remember the last cut and the preceding fields in reverse order. -/
+@[inline] private def readFields (s : String) (p : Char → Bool) :=
+  readScalars s s.utf8ByteSize (fun i (a : Nat × List String) => s.splitAux p ⟨a.1⟩ ⟨i⟩ a.2)
+    (fun i h c get next a advance => by
+      have eq := String.splitAux.eq_1 s p ⟨a.1⟩ ⟨i⟩ a.2
+      have live : ¬s.atEnd ⟨i⟩ := fun end_ => Nat.not_le.mpr h (of_decide_eq_true end_)
+      simp only [dif_neg live,get,next] at eq
+      split at eq
+      · exact advance (i+c.utf8Size,s.extract ⟨a.1⟩ ⟨i⟩ :: a.2) eq.symm
+      · exact advance a eq.symm)
+    (fun i h a => ⟨(extract s ⟨a.1⟩ ⟨i⟩ :: a.2).reverse,by
+      dsimp only
+      rw [String.splitAux.eq_1,dif_pos (show s.atEnd ⟨i⟩ from decide_eq_true (Nat.le_of_not_gt h)),extract_eq]⟩) 0 (0,[])
+
+@[inline] private def splitString (s : String) (p : Char → Bool) := (readFields s p).val
+
+@[csimp] private theorem splitString_eq : String.split = splitString := by
+  funext s p
+  exact (readFields s p).property.symm
+
 private def trim (s : String) :=
   let part := s.toSubstring.trimLeft.trimRight
   extract s part.startPos part.stopPos

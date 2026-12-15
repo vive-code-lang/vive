@@ -21,10 +21,6 @@ namespace Vive.Source
 /-- Split on one scalar, preserving empty fields. -/
 abbrev splitFields (s : String) (c : Char) := s.splitOn (String.mk [c])
 
-@[inline] private def splitChar (s : String) (c : Char) :=
-  let i := Text.scan s (· != c)
-  if i == s.utf8ByteSize then [s] else s.splitAux (· == c) 0 ⟨i⟩ []
-
 private theorem splitFields_aux (s : String) (c : Char) (b i : String.Pos) (acc : List String) :
     s.splitOnAux (String.singleton c) b i 0 acc = s.splitAux (· == c) b i acc := by
   have start : (String.singleton c).get 0 = c := rfl
@@ -52,29 +48,21 @@ theorem splitOn_singleton (s : String) (c : Char) :
   rw [String.splitOn,if_neg (by intro e; cases congrArg String.toList (eq_of_beq e))]
   exact splitFields_aux s c 0 0 []
 
-private theorem splitPrefix (s : String) (c : Char) (i : String.Pos) :
-    s.splitAux (· == c) 0 i [] = s.splitAux (· == c) 0 ⟨Text.scan s (· != c) i.byteIdx⟩ [] := by
-  change _ = s.splitAux (· == c) 0 (Substring.takeWhileAux s s.endPos (· != c) i) []
-  induction i using Substring.takeWhileAux.induct s s.endPos (· != c) <;> rw [Substring.takeWhileAux.eq_1]
-  · rename_i live _ _ _
-    rw [String.splitAux.eq_1, dif_neg (show ¬s.atEnd _ from by simp_all [String.atEnd,String.endPos])]
-    simp_all
-  · simp_all
-  · rename_i done
-    rw [dif_neg done]
+@[inline] private def splitChar (s : String) (c : Char) := s.split (· == c)
 
 @[csimp] private theorem splitFields_eq : splitFields = splitChar := by
   funext s c
-  change s.splitOn (String.singleton c) = _
-  rw [splitOn_singleton]
-  change s.splitAux (· == c) 0 ⟨0⟩ [] = _
-  rw [splitPrefix s c ⟨0⟩]
-  dsimp only [splitChar]
+  exact splitOn_singleton s c
+
+/-- Use the same scanner when a general split names a single delimiter. -/
+private def splitText (s sep : String) :=
+  if sep.length == 1 then splitFields s sep.front else s.splitOn sep
+
+@[csimp] private theorem splitOn_eq : @String.splitOn = splitText := by
+  funext s sep
+  unfold splitText
   split
-  · rename_i full
-    rw [eq_of_beq full,String.splitAux.eq_1,dif_pos (by simp [String.atEnd])]
-    change [s.extract 0 s.endPos] = [s]
-    rw [Text.extractAll]
+  · rcases sep with ⟨_ | ⟨c,_ | rest⟩⟩ <;> simp_all <;> rfl
   · rfl
 
 /-- An empty token has no leading marker. -/
