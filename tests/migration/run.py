@@ -966,6 +966,28 @@ def imported_frames(work, draft, vive):
         assert run(binary)["rows"][0]["word"] == 6
 
 
+def lexical_modules(work, draft, vive):
+    work.mkdir()
+    (work / "vive.toml").write_text('[package]\nname="local"\nversion="1"\nsources=["left/main.vive","right/main.vive"]\n')
+    for delta, name in enumerate(("left", "right"), 1):
+        root = work / name
+        lib = root / "local"
+        lib.mkdir(parents=True)
+        (root / "main.vive").write_text(f"module {name}; import local.units as n; import local.inc as c;\n"
+                                        f"pub {name}(x:n.Byte)->n.Byte => c.add(x);\n")
+        (lib / "inc.vive").write_text("module local.inc; import local.units as n;\n"
+                                      f"pub add(x:n.Byte)->n.Byte => x + {delta};\n")
+        # The alias also made the draft publish the left import's slot worker.
+        extra = "pub type Digit = word;\n" if name == "left" else ""
+        (lib / "units.vive").write_text(f"module local.units; pub domain Byte = 0..{64 * delta - 1};\n{extra}")
+    assert main(["--write", str(work)], draft=draft, vive=vive) == 0
+    assert run(vive, "run", work, "--entry", "left", "--inputs", "9")["result"] == 10
+    assert run(vive, "run", work, "--entry", "right", "--inputs", "70")["result"] == 72
+    worker = "module_12_local_2e_inc_add"
+    assert {s["name"] for s in run(vive, "signature", work)["signatures"] if s["public"]} == {"left", "right", worker}
+    assert run(vive, "run", work, "--entry", worker, "--inputs", "9")["result"] == 10
+
+
 def imported_values(work, draft, vive):
     caller, provider = work / "buyer", work / "producer"
     for path, module in ((caller, "buyer"), (provider, "cap")):
@@ -1474,6 +1496,7 @@ def check(draft, vive):
         record_fields(Path(tmp), draft, vive)
         code_columns(Path(tmp), draft, vive)
         imported_frames(Path(tmp), draft, vive)
+        lexical_modules(Path(tmp) / "lexical", draft, vive)
         imported_values(Path(tmp), draft, vive)
         path = Path(tmp) / "input.vive"
         reviewed_utf8(path, draft, vive)

@@ -176,6 +176,21 @@ private def fileReport (files : Source.Files) (checked : Core.Checked) (path sou
     ("columnInputs",toJson (columnInputs files path ts)),
     ("procedures",toJson (own.map fun p => proc p.decl))]
 
+private def importedTypes (front : Surface.Frontend) (sdk : Option String := none) :
+    Except String (List (Surface.UnitSource × Json)) := do
+  let mut views := []
+  for u in front.graph.modules[1:] do
+    unless u.parsed.declarations.all (fun d => Surface.Resolve.isType d.value) do continue
+    if front.graph.frames.contains u.parsed.name.text || sdk.any (fun dir => u.path.startsWith (dir ++ "/")) then continue
+    let types := front.checked.types
+    let iface : Surface.Driver.Interface := {
+      moduleName := u.parsed.name.text, root := u.parsed, checked := {types,functions := #[]},
+      publicNames := {}, publicTypes := {}}
+    let tree := Json.mkObj [("tree",Surface.SyntaxJson.tree u.parsed), ("frames",.arr #[]),
+      ("checked",← iface.inspect), ("terminals",toJson types.resources.toList)]
+    views := (u,tree) :: views
+  return views.reverse
+
 def report (root : String) (libraries : List String) : IO Json := do
   let snapshot ← Source.Snapshot.capture [root] [] {} {frontends? := some {}} (libraries.map System.FilePath.mk)
   let files ← IO.ofExcept snapshot.toFiles.bindFrameImports
@@ -217,17 +232,9 @@ def report (root : String) (libraries : List String) : IO Json := do
   -- Brace imports that only declare types may have no stand-alone entry.
   -- Reuse the names and representations that the importing graph checked.
   if let some front := frontend? then
-    for u in front.graph.modules[1:] do
-      unless u.parsed.declarations.all (fun d => Surface.Resolve.isType d.value) do continue
-      if front.graph.frames.contains u.parsed.name.text || sdk.any (fun dir => u.path.startsWith (dir ++ "/")) then continue
+    for (u,tree) in ← IO.ofExcept (importedTypes front sdk) do
       let scope := (bindings files u.path checked u.source u.label exports).1
       let view ← IO.ofExcept (fileReport files checked u.path u.source u.label scope)
-      let types := front.checked.types
-      let iface : Surface.Driver.Interface := {
-        moduleName := u.parsed.name.text, root := u.parsed, checked := {types,functions := #[]},
-        publicNames := {}, publicTypes := {}}
-      let tree := Json.mkObj [("tree",Surface.SyntaxJson.tree u.parsed), ("frames",.arr #[]),
-        ("checked",← IO.ofExcept iface.inspect), ("terminals",toJson types.resources.toList)]
       reports := (u.path,view.setObjVal! "migration" tree) :: reports
   return (shared files checked exports).mergeObj <|
     Json.mkObj [("inherited",Json.mkObj inherited),("files",Json.mkObj reports)]
@@ -292,17 +299,30 @@ private def packageReport (r : SourceRequest) (input : LoadedSources) (checked :
   let mut paths := input.files.sourceTexts.map Prod.fst
   for disk in r.logicalFiles do
     paths := (← IO.FS.realPath (root / disk)).toString :: paths
+  -- A braced file listed as a plain source has its own import graph.
+  let loose := input.files.texts.filterMap fun (path,text) => do
+    guard (Surface.Preamble.present text && !(r.logicalFiles.contains (path.drop (r.directory.length + 1))))
+    return path
+  let mut frontends : Std.HashMap String Surface.Frontend := {}
+  let mut views : Std.HashMap String Json := {}
+  unless loose.isEmpty do
+    let snapshot ← Source.Snapshot.capture (loose.map System.FilePath.mk) input.files.sourceTexts
+      (.ofList input.files.aliases.toList) {frontends? := some {}}
+    frontends := snapshot.frontends?.getD {}
+    for front in frontends.values do
+      for (u,tree) in ← IO.ofExcept (importedTypes front) do
+        views := views.insert u.path tree
   let mut reports := []
   for path in paths.eraseDups do
     let disk := path.drop (r.directory.length + 1)
     let label := r.identity ++ "/" ++ disk
     let source ← IO.FS.readFile path
     let names := (bindings input.files path checked source label exports).1
-    let report ← IO.ofExcept <| fileReport input.files checked path source label names
-    let report ← if Surface.Preamble.present source then do
+    let report ← IO.ofExcept <| fileReport input.files checked path source label names frontends[path]?
+    let report ← if Surface.Preamble.present source && r.logicalFiles.contains disk then do
       let tree ← IO.ofExcept (migrationTree r input disk path source)
       pure (report.setObjVal! "migration" tree)
-    else pure report
+    else pure ((views[path]?).elim report (report.setObjVal! "migration"))
     reports := (path,report) :: reports
   return (shared input.files checked exports).setObjVal! "files" (Json.mkObj reports)
 

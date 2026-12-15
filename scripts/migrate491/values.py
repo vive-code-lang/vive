@@ -747,7 +747,9 @@ def rewrite(src, module):
         braced.align_declaration(src, start)
         if ts[0].text == "module" or [t.text for t in ts[:2]] == ["frame", "module"]:
             name = src.path.stem if src.adapter else report["tree"]["module"]["text"]
-            src.replace(start, end, lambda _: "module " + name +
+            name = getattr(src, "module_prefix", name).removesuffix(".")
+            header = "module " + name if name else ""
+            src.replace(start, end, lambda _: header +
                         ("\nimport std.result (Result)" if module.needs_result else ""))
         elif d := module.decls.get(start):
             try:

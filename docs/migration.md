@@ -39,6 +39,15 @@ rejected with `S_INPUT` (exit 2) before the call.
 
 A package declares `language = "1"` in `[package]`. Its own version stays the same. Named modules list files under `sources`. Migration recognizes quoted TOML names such as `["package"]` and `'templates'`. Dotted or inline package declarations become a `[package]` section. Inline module arrays become `[[module]]` sections. Example declarations inside multiline metadata strings stay intact. The command preserves Unicode file names and the old loading order when combining file lists. If a base package or named module implicitly loaded a sibling, migration lists it under `[package]` to preserve any exported procedures, nominal types, input groups, named frames or byte layouts. For example, if only the module `reader` imported that file, the sibling’s `sample_flag` keeps its unqualified name beside `reader.main`. If only selected features load the sibling, each gains an entry in its own `sources`. Selecting two of those features together loads the sibling once. Its exports remain optional.
 
+A braced `module sample;` in the package’s own `sources` exported bare
+names such as `echo`. Migration drops that header and keeps `echo` at
+the root. For a local import such as `import local.inc as c;`,
+migration writes `import "local/inc.vive" as c` with a path relative
+to the importing file. Two roots can keep distinct workers with that
+name. If the draft exposed a generated worker such as
+`module_12_local_2e_inc_add`, a public import preserves that name.
+Other imported workers stay private to the package.
+
 If a public file import would also export `reader.sample_flag`, migration writes a sibling such as `lib_exports.vive`. The manifest selects that file to keep the original package names. The file import still works for other callers.
 
 Migration selects previously implicit dependency calls and types by name, even when the dependency declares only types. A named dependency import includes both the package and module, such as `import helper.tools as t`. For the standard library, it uses a selected module that exports the name or adds the defining module to `std.modules`. Check alternate features and provider choices separately. A compiled `.vpkg` cannot supply the original program for migration. Repack dependencies that export templates so their interfaces include local function roles and selected cell names. See [packages and dependencies](../core/design/packages.md#declare-dependencies-and-exports).

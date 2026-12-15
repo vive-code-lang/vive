@@ -261,6 +261,29 @@ def qualify_imports(src, report, packages, selection):
         src.module_routes[row["path"]["text"]] = name
 
 
+def _lexical_imports(selection, sources):
+    """A dotted brace import is relative to the original file graph's root."""
+    loose = {p: s for p, s in sources.items() if s.braced and not s.module_prefix}
+    scopes = {path: s.labels for p, s in loose.items() for path in s.labels.values() if path != p}
+    if not scopes:
+        return
+    roots = set(selection.package["sources"])
+    for path, src in loose.items():
+        if path in scopes and src.path.relative_to(selection.directory).as_posix() not in roots:
+            src.labels = scopes[path]
+            buffers = {label: sources[p].text for label, p in src.labels.items() if p in sources}
+            tree = src.request({"operation": "migration", "files": buffers})["tree"]
+            src.module_prefix = tree["module"]["text"] + "."
+            src.package_workers = {p["sourceName"]: p["name"] for p in src.procedures if not p["private"]}
+    for src in loose.values():
+        src.lexical_imports = set()
+        for row in src.request({"operation": "migration"})["tree"]["imports"]:
+            key, alias = row["path"]["text"], row["alias"]["text"]
+            if target := loose.get(src.labels.get(key.replace(".", "/") + ".vive")):
+                src.lexical_imports.add(key)
+                src.dependency_names[alias + "."] = target.private_prefix if target.module_prefix else ""
+
+
 def _role_owners(src):
     """An imported input group can use types that its caller never spells."""
     types = src.bindings["syntax"].copy()
@@ -474,7 +497,7 @@ def observe_project(path: Path, draft: Path, features=()):
             src.package_aliases = aliases
             src.module_routes = units.copy()
             src.dependency_routes = manifests[manifest].routes
-            if tree := info.get("migration"):
+            if (tree := info.get("migration")) and "api" in tree:
                 api = tree.pop("api")
                 # A value declaration can also appear as its generated slot
                 # bridge in the frame index. Use its authored public roles.
@@ -484,6 +507,7 @@ def observe_project(path: Path, draft: Path, features=()):
                 tree["exports"] = package["exports"]
                 qualify_imports(src, tree, packages, manifests[manifest])
             src.module_prefix = modules.get(file, "")
+        _lexical_imports(manifests[manifest], {p: sources[Path(p)] for p in files})
 
     # Relative filenames in a mixed module refer to the active package's root.
     traces = []
