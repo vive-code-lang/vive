@@ -3139,8 +3139,11 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
     let writtenTerms := fun (_ : Unit) => words? <|> (lex f.file written (j+1)).toOption
     let some ts := if interpolated then (lex f.file text (j+1)).toOption else writtenTerms () | continue
     stop := last
-    let original := if !interpolated then .pure ts else Thunk.mk fun _ =>
-      ((writtenTerms ()).map Frame.rowTemplate).getD ts
+    let expand := ts[0]?.any (·.text == "expand")
+    let terms := fun _ : Unit => (writtenTerms ()).map Frame.rowTemplate
+    let raw? := if expand && interpolated then terms () else none
+    let original := if expand || !interpolated then .pure (raw?.getD ts)
+      else Thunk.mk fun _ => (terms ()).getD ts
     let scope_ := nests.head?.elim inherited Prod.snd
     let site? := if iterations && (opens || command) then selectors.get.at? j else none
     let selection := opens && (literalIteration? original.get fun key => workerKeys.get.contains key).isSome
@@ -3170,7 +3173,7 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
         nests := (depth,{scope_ with edit := true,value := false,loop := false}) :: nests
       else if Frame.Logical.Layout.Line.valueHeader ts then
         nests := (depth,{scope_ with value := true}) :: nests
-    if command && !(typed || groups || opens || ts[0]?.any (·.text == "expand")) then continue
+    if command && !(typed || groups || opens || expand) then continue
     let header : Written := ⟨written,Thunk.mk fun _ => headingText original.get⟩
     let select := fun name forms =>
       let loops := headerLoops j
@@ -3222,12 +3225,10 @@ private def scanHeaders (f : Frame.DeclarationFamily) (b : Review)
       if let some mode := Frame.arithmeticMode? raw then
         regions := regions.set! k {region with env.arithmetic := mode,modes := j :: region.modes}
         continue
-    if ts[0]?.any (·.text == "expand") then
+    if expand then
       let site := if iterations then selectors.get.at? j else group
       -- Keep the selected target and the author’s spelling of protected operands.
-      let (ts,target?) := if interpolated then Id.run do
-        let .ok raw := lex f.file written (j+1) | return (ts,none)
-        let raw := Frame.rowTemplate raw
+      let (ts,target?) := if let some raw := raw? then Id.run do
         let (target,extra) := Frame.Logical.signatureAt raw 1
         let args := raw.extract (2+extra) raw.size
         return (ts.extract 0 2 ++ args,some target)
