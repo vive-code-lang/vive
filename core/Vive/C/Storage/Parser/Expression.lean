@@ -31,7 +31,9 @@ private def path : Read (List String)
   | .name id :: ts => some ([id],ts)
   | _ => none
 
-private def atomic (read : Read Term) (args : Read Arguments) : Read Term := fun ts => do
+private abbrev Entries := List (Option String) × Arguments
+
+private def atomic (read : Read Term) (args : Read Entries) : Read Term := fun ts => do
   if let some x := literal ts then return x
   match ts with
   | .name name :: rest =>
@@ -54,7 +56,7 @@ private def atomic (read : Read Term) (args : Read Arguments) : Read Term := fun
   | _ => none
 where
   invoke (name : String) : Read Term := fun ts => do
-    let (xs,rest) ← args ts
+    let ((_,xs),rest) ← args ts
     return (.invoke name xs,rest)
 
 mutual
@@ -70,7 +72,7 @@ mutual
       if let .symbol "(" :: rest := ts then
         if let some (ty,.symbol ")" :: tail) := ctype rest then
           if let (.named name,.symbol "{" :: rest) := (ty,tail) then
-            let ((names,xs),rest) ← fields (next ()) rest
+            let ((names,xs),rest) ← entries (next ()) true [] [] rest
             return ← project (next ()) (.initializer name names xs) rest
           let (val,rest) ← head (next ()) tail
           return (.cast ty val,rest)
@@ -78,7 +80,7 @@ mutual
         if let some make := unary op then
           let (val,rest) ← head (next ()) rest
           return (make val,rest)
-      let (base,rest) ← atomic (sequence (next ())) (arguments (next ()) true) ts
+      let (base,rest) ← atomic (sequence (next ())) (entries (next ()) false [] []) ts
       project (next ()) base rest
 
   private def project : Fuel → Term → Read Term
@@ -113,26 +115,31 @@ mutual
         return (.then_ x y,ts)
       return (x,ts)
 
-  private def fields : Fuel → Read (List (Option String) × Arguments)
-    | .done,_ => none
-    | .more _,.symbol "}" :: ts => some (([],.nil),ts)
-    | .more next,ts => do
-      let (id,ts) := match ts with
-        | .symbol "." :: .name field :: .symbol "=" :: rest => (some field,rest)
-        | _ => (none,ts)
-      let put (x : Term) (tail : List (Option String) × Arguments) :=
-        (id :: tail.1, Arguments.cons x tail.2)
-      Scalar.TokenReader.commaSep "}" put ([],.nil) (fun rest => read (next ()) 1 rest)
-        (fun rest => fields (next ()) rest) ts
-
-  private def arguments : Fuel → Bool → Read Arguments
-    | .done,_,_ => none
-    | .more next,allowEmpty,ts => do
-      if let .symbol ")" :: tail := ts then
-        guard allowEmpty
-        return (.nil,tail)
-      Scalar.TokenReader.commaSep ")" Arguments.cons .nil (fun rest => read (next ()) 1 rest)
-        (fun rest => arguments (next ()) false rest) ts
+  /-- Both lists may be empty. Only initializers allow a trailing comma. -/
+  private def entries : Fuel → Bool → List (Option String) → List Term → Read Entries
+    | .done,_,_,_,_ => none
+    | .more next,fields,names,rev,ts =>
+      let close := if fields then "}" else ")"
+      let finish := fun (ids : List (Option String)) (xs : List Term) =>
+        (ids.reverse, xs.foldl (fun tail x => Arguments.cons x tail) .nil)
+      let closed := match ts with
+        | .symbol sep :: _ => sep == close
+        | _ => false
+      if closed then
+        if fields || rev.isEmpty then some (finish names rev,ts.tail) else none
+      else
+        let (names,ts) := match fields,ts with
+          | true,.symbol "." :: .name id :: .symbol "=" :: rest => (some id :: names,rest)
+          | true,_ => (none :: names,ts)
+          | false,_ => (names,ts)
+        let fuel := next ()
+        match read fuel 1 ts with
+        | some (x,.symbol sep :: rest) =>
+          match Scalar.TokenReader.endsList close sep with
+          | some true => some (finish names (x::rev),rest)
+          | some false => entries fuel fields names (x::rev) rest
+          | none => none
+        | _ => none
 
   private def read : Fuel → Nat → Read Term
     | .done,_,_ => none

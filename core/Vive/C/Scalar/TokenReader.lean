@@ -53,17 +53,9 @@ def argumentPair (read : TokenReader α) : TokenReader (α × α) := fun ts => d
   let (y,.symbol ")" :: rest) ← read ts | none
   return ((x,y),rest)
 
-@[inline] private def endsList (close sep : String) : Option Bool :=
+/-- Distinguish a closing delimiter from a comma and reject any other separator. -/
+@[inline] def endsList (close sep : String) : Option Bool :=
   if sep == close then some true else if sep == "," then some false else none
-
-/-- Read one item. After a comma, the continuation decides whether the
-    final separator can precede the closing delimiter. -/
-@[inline] def commaSep (close : String) (cons : α → β → β) (empty : β)
-    (read : TokenReader α) (more : TokenReader β) : TokenReader β := fun ts => do
-  let (x,.symbol sep :: rest) ← read ts | none
-  if ← endsList close sep then return (cons x empty,rest)
-  let (xs,rest) ← more rest
-  return (cons x xs,rest)
 
 /-- Read a nonempty comma-separated list through its closing delimiter.
     Spend one token of the original input per item so the interpreter can loop directly. -/

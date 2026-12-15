@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Adapter.Parser
+import Vive.C.Storage.Parser.Expression
 import Vive.C.Views.Foreign.Handler
 import Vive.C.Views.Public.Signature
 import Vive.Compiler.Load
@@ -68,6 +69,12 @@ private def wideSignature (words : String) : Bool :=
 
 -- Exercise the interpreter as well as the larger compiled transfer below.
 #guard wideSignature (String.join ((List.range 8192).map fun i => s!"uint64_t x{i}, "))
+
+#guard
+  let call := "f((type_row){.x = value,}" ++ String.join (List.replicate 8192 ", value") ++ ")"
+  ((C.Scalar.Lexer.tokenize call).bind C.Storage.Parser.expression).any fun
+    | (.invoke _ (.cons (.initializer _ [some "x"] _) _),[]) => true
+    | _ => false
 
 def ProgramTests.transfers : IO Unit := do
   IO.ofExcept test
