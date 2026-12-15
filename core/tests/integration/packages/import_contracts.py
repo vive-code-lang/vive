@@ -656,29 +656,39 @@ end
     packed = package(work, "reader", client)
     with (packed / "vive.toml").open("a") as f:
         f.write('pair={artifact="../pair.vpkg"}\n[native]\ntrust=["pair@1/lib.vive"]\n')
-    baseline = invoke(lib, "contract", "--entry", "via")
-    moved = helper.replace("ref<A>", "ref<B>").replace("row.left", "row.right")
-    for body, error in ((source, None), (moved + fixed + generic, "requires edit")):
+
+    def verify(body, error=None):
         (lib / "lib.vive").write_text(body)
         invoke(app, error=error)
-        invoke(lib, "pack", "--no-summaries", "-o", str(work / "pair.vpkg"))
-        invoke(packed, error=error)
-    (lib / "api.json").write_text(json.dumps(baseline))
-    manifest = lib / "vive.toml"
-    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
-    invoke(lib, error="via.ownerReads no longer preserves input 0")
-    # Removing the loan allows every earlier substitution.
-    (lib / "lib.vive").write_text(source.replace("  ref.local key row.left\n  drop key\n", ""))
-    invoke(lib)
+        invoke(lib, "pack", "--no-summaries", "-o", work / "pair.vpkg")
+        invoke(packed, cache="packed-cache", error=error)
 
-    # An edited input can still reach a private mandatory read.
+    moved = helper.replace("ref<A>", "ref<B>").replace("row.left", "row.right")
+    verify(source)
+    verify(moved + fixed + generic, "requires edit")
+
+    # Check the same published member through source and packed re-exports.
+    for pkg in (app, packed):
+        (pkg / "lib.vive").write_text("pub import pair (via)\n")
+        manifest = pkg / "vive.toml"
+        manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
+
+    def pin(via):
+        for pkg in (app, packed):
+            (pkg / "api.json").write_text(json.dumps({"via": via}))
+
+    # The left field uses V, the second type parameter of via<U,V>.
+    pin({"ownerReads": [{"position": 0, "withoutDestinations": [1]}]})
+    verify(source)
+    verify(moved + fixed + generic, "via.ownerReads no longer preserves input 0")
+    verify(source.replace("  ref.local key row.left\n  drop key\n", ""))
+
+    # A mandatory private read restricts V even when the caller can edit.
+    pin({"requires": [{"withoutDestinations": 1}]})
     via_edit = generic.replace("(row:", "(edit row:")
     for caller in (via_edit, via_edit.replace("<V,U>", "<V,destinations<U>>")):
-        (lib / "lib.vive").write_text(helper.replace("(row:", "(read row:") + caller)
-        (lib / "api.json").write_text(json.dumps(invoke(lib, "contract", "--entry", "via")))
-        invoke(lib)
-        (lib / "lib.vive").write_text(moved.replace("(row:", "(read row:") + caller)
-        invoke(lib, error="via.requires now needs")
+        verify(helper.replace("(row:", "(read row:") + caller)
+        verify(moved.replace("(row:", "(read row:") + caller, "via.requires now needs")
 
 
 # The read preserves Empty, so case consumes m even when T has no disposer.
