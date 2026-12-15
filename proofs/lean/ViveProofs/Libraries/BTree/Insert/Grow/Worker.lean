@@ -42,7 +42,7 @@ theorem worker (g : Layout p q) (v : Arena) :
     have twice : n*2 < UInt64.size := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) fit
     refine At.bin (g.body.site 1) (show n.toUInt64 * 2=(n*2).toUInt64 by simp) rfl ?_
     refine Vacancy.Init.selectMax (g.body.site 2) twice (show 4<UInt64.size by decide) rfl rfl ?_
-    obtain ⟨_,ran⟩ := Vacancy.Words.worker (m:=m) (pol:=pol) (p:=p) g.inner.down fit
+    obtain ⟨_,ran⟩ := Vacancy.Words.worker (m:=m) (pol:=pol) (p:=p) g.inner fit
     refine At.call g.target (g.body.site 3) (·.set 6 (Vacancy.Words.value (target v))) ran rfl (restore_set rfl) ?_
     by_cases good : Vacancy.Words.fits (target v)
     · simp only [good,decide_true,↓reduceIte,Vacancy.Words.value]

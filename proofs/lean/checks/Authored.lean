@@ -208,6 +208,7 @@ run_cmd
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     let checked ← IO.ofExcept (model.certify req)
     if name == "btree_init" then
+      discard <| IO.ofExcept ((Catalog.Allocation.tree false).certify req)
       let cert ← IO.ofExcept (Closed.certify checked.selected)
       let m : Vive.Core.Reference.Memory := {owners:=41,held:=7,attempts:=5,released := #[2]}
       let some out := cert.evaluate? {denyAttempt:=some 7} m #[none,some (.word 0)]

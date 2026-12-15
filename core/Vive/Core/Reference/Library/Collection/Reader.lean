@@ -16,10 +16,26 @@ namespace Vive.Core.Reference.Library.Collection
 variable {c : Contract}
 open Adapter (Formula)
 
+private theorem shiftBound (x k hi : UInt64) (fit : ~~~(0 : UInt64) >>> k ≤ hi) :
+    x >>> k ≤ hi := by
+  rw [UInt64.le_iff_toNat_le,UInt64.toNat_shiftRight,Nat.shiftRight_eq_div_pow] at fit ⊢
+  apply Nat.le_trans _ fit
+  apply (Nat.le_div_iff_mul_le (Nat.pow_pos (by decide))).2
+  exact Nat.le_trans (Nat.div_mul_le_self _ _) (Nat.le_pred_of_lt x.toNat_lt)
+
 private def compare (b : Branch c) (op : IR.Cmp) (x y : Adapter.Number Scalar) :
     Option (Adapter.Comparison (world b) op x y) := do
-  let ⟨ok,h⟩ ← ask b (.cmp op (Formula.get x) (Formula.get y))
-  return ⟨ok,fun r => by rw [number,number]; exact h r⟩
+  if let some ⟨ok,h⟩ := ask b (.cmp op (Formula.get x) (Formula.get y)) then
+    return ⟨ok,fun r => by rw [number,number]; exact h r⟩
+  -- A checked add after a logical right shift can have an unconditional bound.
+  match op,x,y with
+  | .le,.ref (.bin .shr a (.lit k)),.lit hi =>
+    if h : IR.Bin.shr.eval (~~~(0 : UInt64)) k ≤ hi then
+      some ⟨true,fun r => by
+        rw [number,number]
+        exact decide_eq_true (shiftBound (evaluate r.val a) (k % 64) hi h)⟩
+    else none
+  | _,_,_ => none
 private theorem bitsValue (x : Given (c:=c) b) (v : Scalar) :
     (world b x).number v.asNumber = evaluate x.val v := by cases v <;> rfl
 private def calculate (b : Branch c) (op : IR.Bin) (x y : Adapter.Number Scalar) :

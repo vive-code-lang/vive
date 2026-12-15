@@ -143,7 +143,10 @@ The reference machine releases the links, then sparse slots in
 reverse index order, then the nodes. `Into.Empty.map` returns a
 nonempty map untouched. On an empty map it releases both allocations
 and the vacant slot capacity.
-`Vacancy.Init.worker` gives the reserve size, checked node capacity,
+`Vacancy.Init.worker` derives the ordered tree receipt from the
+counted `Collection.Construction.Tree.init` plan. The reader proves
+that adding three to the shifted reserve cannot overflow. The receipt
+gives the reserve size, checked node capacity,
 three allocation decisions, precise rollback and the valid empty
 tree on success. `Into.Open.worker` turns the original map into a
 consuming iterator without allocation. The two traversal stacks

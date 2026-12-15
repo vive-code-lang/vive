@@ -9,7 +9,7 @@ open Vive.Core Reference Library IndexedSort
 namespace Vacancy
 
 open Resident.Stable (Indices)
-open Resident.Stable.Scratch (fresh permits grant deny size_fresh retire)
+open Resident.Stable.Scratch (fresh deny size_fresh retire)
 open Resident.KeySort.Planning (identity)
 open Traversal
 
@@ -17,43 +17,7 @@ namespace Allocation
 
 open Range (can next_)
 
-def slots (n : Nat) := Value.indexed 0 (Array.replicate n none)
 def reserved (m : Memory) (n : Nat) := if n = 0 then m else {m with attempts := m.attempts+1,held:=m.held+n}
-
-theorem yes (ok : can pol m n) : Reference.request pol m n = (true,reserved m n) := by
-  rcases ok with rfl | ⟨fit,allowed⟩
-  · rfl
-  · by_cases eq : n=0 <;> simp [reserved,Reference.request,eq,fit,allowed]
-
-theorem no (ok : ¬can pol m n) : Reference.request pol m n = (false,deny m) := by
-  have nz : n≠0 := fun h => ok (.inl h)
-  have miss : (decide (m.held + n ≤ pol.maxElements) && pol.denyAttempt != some m.attempts) = false := by
-    cases h : (decide (m.held+n ≤ pol.maxElements) && pol.denyAttempt != some m.attempts)
-    · rfl
-    · exact (ok (.inr (by simpa [permits] using h))).elim
-  simp [Reference.request,nz,miss,deny]
-
-theorem owner (site : q.code[pc]? = some (.step (.alloc dst count) y z))
-    (read : readArg (packed r s) count = .ok n.toUInt64) (fit : n < UInt64.size)
-    (yes : can pol m n → At p pol q r y (next_ m n) (Bank.set s dst (fresh m n).slot) P)
-    (no : ¬can pol m n → At p pol q r z (deny m) s P) : At p pol q r pc m s P := by
-  by_cases eq : n=0
-  · subst n
-    exact Resident.KeySort.Planning.zero site read (yes (.inl rfl))
-  · refine Resident.Stable.Scratch.allocate site read (Nat.pos_of_ne_zero eq) fit ?_ ?_
-    · intro h; simpa [next_,eq] using yes (.inr h)
-    · intro h; exact no (by simp [can,eq,h])
-
-theorem table (site : q.code[pc]? = some (.step (.sinit dst count) y z))
-    (read : readArg (packed r s) count = .ok n.toUInt64) (fit : n < UInt64.size)
-    (opened : can pol m n → At p pol q r y (reserved m n) (Bank.set s dst (some (slots n))) P)
-    (bad : ¬can pol m n → At p pol q r z (deny m) s P) : At p pol q r pc m s P := by
-  by_cases h : can pol m n
-  · refine At.advance site (ok:=true) ?_ (opened h)
-    simp [runOp,read,UInt64.toNat_ofNat_of_lt' fit,yes h,slots,packed_set,-Array.set!_eq_setIfInBounds,
-      bind,Except.bind,pure,Except.pure]
-  · refine At.advance site (ok:=false) ?_ (bad h)
-    simp [runOp,read,UInt64.toNat_ofNat_of_lt' fit,no h,bind,Except.bind,pure,Except.pure]
 
 abbrev nodeMem (m : Memory) (n : Nat) := next_ m (Words.words n)
 abbrev linkMem (m : Memory) (n : Nat) := next_ (nodeMem m n) n
@@ -63,6 +27,9 @@ abbrev links (m : Memory) (n : Nat) := fresh (nodeMem m n) n
 abbrev active (n : Nat) := decide (n ≠ 0)
 abbrev fields (m : Memory) (n : Nat) := Vacancy.fields (nodes m n) (links m n) (Array.replicate n none) (active n)
 abbrev image (m : Memory) (n : Nat) := Value.record (fields m n)
+
+def value (m : Memory) (n : Nat) (ok : Bool) := if ok then some (image m n) else none
+def args (n : Nat) (v : Option Value) := #[reg n,v]
 
 def model (m : Memory) (n : Nat) (fit : n < UInt64.size) (ok : Words.fits n) : Storage where
   slots := .fresh n fit

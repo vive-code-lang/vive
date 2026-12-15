@@ -7,27 +7,16 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Vacancy
 
-open Resident.Stable (Indices)
-open Resident.Stable.Scratch (fresh permits grant deny size_fresh retire)
-open Resident.KeySort.Planning (identity)
 open Traversal
 
 namespace Init
 
-def code (alloc : String) : List Instr :=
-  [.step (.select .lt 2 (.reg 1) (.lit 4) (.lit 4) (.reg 1)) 1 1,
-   .step (.call alloc [] [2, 0] []) 2 3,
-   .ret true,
-   .ret false]
+open Collection.Construction (width)
+abbrev Layout (p : Checked) (q : CheckedProc) :=
+  Adapter.Implementation (Collection.Construction.Tree.init false).spec p q
 
-structure Layout (p : Checked) (q : CheckedProc) where
-  target : Target p
-  body : Body q (code target.name) 1
-  create : Allocation.Layout p target.proc
-
-def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) := do
-  let t ← target p q 1
-  return ⟨t,(← body? q (code t.name) 1).down,← Allocation.inspect p t.proc⟩
+def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) :=
+  (Collection.Construction.Tree.init false).certify? p q
 
 abbrev capacity (n : Nat) := max n 4
 theorem fits (h : n < UInt64.size) : capacity n < UInt64.size := by
@@ -49,24 +38,17 @@ theorem selectMax (site : q.code[pc]? = some (.step (.select .lt i a b b a) y z)
   · rw [Nat.max_eq_left (by omega)]
     simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
-
 theorem worker (g : Layout p q) (size : n < UInt64.size) :
     ∃ cost ok mem, Returns p pol cost (Machine.frame q (args n none)) m ok
       (args n (Allocation.value m (capacity n) ok)) mem ∧ Allocation.Receipt pol m (capacity n) ok mem := by
-  let k := capacity n
-  let u := Bank.empty.set 1 (reg n)
-  obtain ⟨_,ok,mem,run_,state⟩ := Allocation.worker (pol:=pol) (m:=m) g.create (fits size)
-  have proof : ∃ cost, Returns p pol cost (Machine.frame q (args n none)) m ok (args n (Allocation.value m k ok)) mem := by
-    apply Produces.returns
-    refine Produces.start g.body (n:=3) (s:=u) ?_ rfl
-    refine selectMax (g.body.site 0) size (show 4 < UInt64.size by decide) rfl rfl ?_
-    refine At.call g.target (g.body.site 1) (·.set 0 (Allocation.value m k ok)) run_ rfl
-      (restore_set rfl) ?_
-    cases ok
-    · exact At.finish (g.body.site 3) (args n none) rfl ⟨rfl,rfl,rfl⟩
-    · exact At.finish (g.body.site 2) (args n (Allocation.value m k true)) rfl ⟨rfl,rfl,rfl⟩
-  obtain ⟨cost,done_⟩ := proof
-  exact ⟨cost,ok,mem,done_,state⟩
+  let r := Allocation.request pol m n
+  have minimum : Collection.Construction.Tree.minimum r = capacity n := by
+    unfold Collection.Construction.Tree.minimum Collection.Construction.capacity
+    rw [show Collection.index r width=n from UInt64.toNat_ofNat_of_lt' size]
+  obtain ⟨ok,after,eq,receipt⟩ := Allocation.receipt r (n:=capacity n) (by unfold capacity;omega)
+  have run := g.executes r
+  rw [Collection.Construction.Tree.exact,Collection.Construction.Tree.expected,minimum,eq] at run
+  exact ⟨_,ok,after,run,receipt⟩
 
 end Init
 

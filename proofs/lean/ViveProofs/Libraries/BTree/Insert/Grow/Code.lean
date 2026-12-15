@@ -17,9 +17,9 @@ def code (words : String) : List Instr :=
    .ret false]
 
 abbrev Layout (p : Checked) (q : CheckedProc) :=
-  Delegate p q code 3 (fun t => PLift (Body t Vacancy.Words.code 2))
+  Delegate p q code 3 (Vacancy.Words.Counter p)
 
 def inspect (p : Checked) (q : CheckedProc) : Option (Layout p q) :=
-  delegate p q 3 code 3 (fun t => body? t Vacancy.Words.code 2)
+  delegate p q 3 code 3 (Vacancy.Words.count.certify? p)
 
 end ViveProofs.Libraries.BTree.Insert.Grow
