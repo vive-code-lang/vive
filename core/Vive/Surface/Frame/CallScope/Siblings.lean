@@ -279,7 +279,11 @@ private def Sibling.cuts? (ws : Array Window) (loans : List Core.Ty)
   -- A writer bounds every leading reader. Those readers need
   -- just one shared parent, even if their windows overlap.
   let (front,rest) := order.span reader
-  let order := if front.length < 2 then order else front.flatten :: rest
+  let order := match front with
+    | a :: b :: tail =>
+      -- Identical first readers can reuse the prefix issued with the second group.
+      if tail.isEmpty && exactPrefix ws a b then order else front.flatten :: rest
+    | _ => order
   -- A literal empty window is disjoint from every other window.
   -- Core checks the remaining prefix and its peers in one grant.
   let active := if ws.any (·.count == "0") then
