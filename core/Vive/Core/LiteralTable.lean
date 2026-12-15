@@ -14,7 +14,7 @@ def tableWidth (s : String) : Result WordWidth :=
 
 namespace WordTable
 
-def maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
+def maxWord (width : WordWidth) := ~~~(0 : UInt64) >>> (64 - width.bits.toUInt64)
 
 def scalar (width : WordWidth) (token : String) : Result UInt64 := do
   match ← Source.tableWord? token with
@@ -23,11 +23,13 @@ def scalar (width : WordWidth) (token : String) : Result UInt64 := do
 
 def check (t : WordTable) : Result Unit := do
   TableSpec.checkCount t.words.size
+  if t.width = .u64 then return ()
   let max := maxWord t.width
-  for i in [:t.words.size] do
-    if t.words[i]! > max then throw s!"table entry {i} does not fit in u{t.width.bits}"
+  unless t.words.all (· ≤ max) do
+    let i := t.words.findIdx (· > max)
+    throw s!"table entry {i} does not fit in u{t.width.bits}"
 
-def appendEntry (name location : String) (width : WordWidth) (max : UInt64) (data : Array UInt64)
+@[inline] def appendEntry (name location : String) (width : WordWidth) (max : UInt64) (data : Array UInt64)
     (token : String) : Result (Array UInt64) := do
   let i := data.size
   let atRow := fun msg => s!"{location}: table '{name}'[{i}]: {msg}"
