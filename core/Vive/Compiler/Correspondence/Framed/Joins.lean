@@ -93,8 +93,9 @@ private def worker (site : Site) (op : Operation) (ready : Option FrameInputs) (
 def joined (site : Site) (lhs rhs : Operation) (exit : JoinExit) : Read Unit := do
   let l ← lhs.frameInputs? site .next true
   let r ← rhs.frameInputs? site .next true
+  let place := (← get).scope.names.place
   let fields (ready : Option FrameInputs) : Array (Surface.Frame.WorkerField NamedInput) :=
-    ready.elim #[] fun p => Surface.Frame.WorkerField.edits (p.inputs.map Input.term).toArray
+    ready.elim #[] fun p => Surface.Frame.WorkerField.edits place (p.inputs.map Input.term).toArray
   let (left,cuts) ← worker site lhs l {fields := fields l ++ fields r}
   let (right,_) ← left.preparing (worker site rhs r cuts)
   let args ← parallelWorkers site left right

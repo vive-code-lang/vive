@@ -147,7 +147,7 @@ private def stageRow (destinations : List String) (values : List Expr) (exit_ : 
   let distinct := single || Vive.allDistinct destinations
   let prepare := do
     if !single && distinct then
-      if let some slots ← Expressions.evaluator.lendResults? (some destinations) values then
+      if let some slots ← Expressions.evaluator.lendResults? (some destinations) values exit_ then
         return slots.map fun dst => (dst,dst)
     let mut edits := values.countP mayEdit
     let mut staged := #[]

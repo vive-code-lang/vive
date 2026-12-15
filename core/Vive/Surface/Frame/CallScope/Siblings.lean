@@ -62,8 +62,8 @@ private def ancestors (e member : Expr) (rest : List (Expr × Expr) := []) : Lis
   | .index p .. => ancestors p p ((e,member)::rest)
   | _ => rest
 
-private def selects (target : Expr) : Expr → Bool
-  | e@(.field p _) | e@(.index p ..) => sameSelector target e || selects target p
+private def selects (place : String → String) (target : Expr) : Expr → Bool
+  | e@(.field p _) | e@(.index p ..) => sameSelector place target e || selects place target p
   | _ => false
 
 structure Sibling.Row where
@@ -80,26 +80,26 @@ def Sibling.Row.after (row : Row) (edits : InputEdits) (i : Nat) : Row :=
   {row with changes := fun place => edits.contains none || edits.changesAfter i place}
 
 /-- A packed layout name is resolved in the operand’s lexical scope. -/
-@[specialize] private def packedPeer {m} [Monad m] (selected : Expr × Core.Ty)
+@[specialize] private def packedPeer {m} [Monad m] (place : String → String) (selected : Expr × Core.Ty)
     (w : Expr) (project : Expr → m (Option (Expr × Core.Ty))) : m Bool := do
   let .window root .. := w | return false
-  return (← project root).any fun (src,ty) => ty == selected.2 && sameSelector src selected.1
+  return (← project root).any fun (src,ty) => ty == selected.2 && sameSelector place src selected.1
 
 structure Sibling.Rows where
   indices : List (Expr × String) := []
   arrays : List (Expr × String) := []
 
-private def prior (e : Expr) (xs : List (Expr × String)) :=
-  (xs.find? (sameSelector e ·.1)).map Prod.snd
+private def prior (place : String → String) (e : Expr) (xs : List (Expr × String)) :=
+  (xs.find? (sameSelector place e ·.1)).map Prod.snd
 
 /-- Open each shared ancestor at its first use. Retain a selected
     subscript across effects when a peer writes in that row. -/
-@[specialize] def Sibling.Row.lend {m} [Monad m] (row : Row) (held : Rows) (write : Bool)
+@[specialize] def Sibling.Row.lend {m} [Monad m] (row : Row) (place : String → String) (held : Rows) (write : Bool)
     (index : Nat → m String) (copy : String → m String) (open_ : Nat → Option String → String → Bool → m String) :
     m (String × Rows) := do
-  let written := fun key => row.edits.any (selects key)
+  let written := fun key => row.edits.any (selects place key)
   let sub (held : Rows) (e : Expr) (j : Nat) := do
-    if let some pos := prior e held.indices then return (pos,held)
+    if let some pos := prior place e held.indices then return (pos,held)
     let src ← index j
     unless row.pin && (e matches .index _ _ (.name ..)) && written e do return (src,held)
     let pos ← if row.changes src then copy src else pure src
@@ -107,7 +107,7 @@ private def prior (e : Expr) (xs : List (Expr × String)) :=
   let mut parent? := none
   let mut saved := held
   for ((key,array),j) in row.parents.zipIdx do
-    if let some slot := prior array saved.arrays then
+    if let some slot := prior place array saved.arrays then
       parent? := some slot
     else
       let (pos,next) ← sub saved key j
@@ -126,45 +126,45 @@ structure WorkerField (α : Type) where
   grouped : Bool := false
   indices : List (Expr × String) := []
 
-def WorkerField.edits (args : Array Expr) : Array (WorkerField α) :=
+def WorkerField.edits (place : String → String) (args : Array Expr) : Array (WorkerField α) :=
   let value := fun arg => (namedArgument? arg).elim arg Prod.snd
   args.filterMap fun arg => do
     let .unary {text := "edit", ..} window@(.window parent ..) := value arg | none
     guard (parent matches .field .. | .index ..)
     let grouped := args.size > 1 && args.any fun a =>
       let peer := plain (value a)
-      siblingWindows window peer && !sameWindowParent window peer
+      siblingWindows place window peer && !sameWindowParent place window peer
     return {window,grouped}
 
-def WorkerField.remember (f : WorkerField α) (view : α) (rows : Sibling.Rows) : WorkerField α :=
-  let indices := if f.view?.isSome then f.indices else rows.indices.filter (fun (i,_) => selects i (residentRoot f.window))
+def WorkerField.remember (f : WorkerField α) (place : String → String) (view : α) (rows : Sibling.Rows) : WorkerField α :=
+  let indices := if f.view?.isSome then f.indices else rows.indices.filter (fun (i,_) => selects place i (residentRoot f.window))
   {f with view? := some view,indices}
 
-@[specialize] def WorkerField.index? {m} [Monad m] (fields : Array (WorkerField α)) (arg : Expr)
+@[specialize] def WorkerField.index? {m} [Monad m] (place : String → String) (fields : Array (WorkerField α)) (arg : Expr)
     (typed : m (Option (Expr × Core.Ty))) (project : Expr → m (Option (Expr × Core.Ty))) : m (Option Nat) := do
   if fields.isEmpty then return none
   if let some selected ← typed then
     for h : j in [:fields.size] do
-      if ← packedPeer selected fields[j].window project then return some j
+      if ← packedPeer place selected fields[j].window project then return some j
     return none
-  return fields.findIdx? fun f => sameWindowParent f.window (plain arg)
+  return fields.findIdx? fun f => sameWindowParent place f.window (plain arg)
 
 /-- A writable array on the path to two fields can be opened only once.
     Share that array across jobs. Each distinct field still selects its
     own index in source order. -/
-def WorkerField.row? (fields : Array (WorkerField α)) (arg : Expr) (args : Array Expr)
+def WorkerField.row? (place : String → String) (fields : Array (WorkerField α)) (arg : Expr) (args : Array Expr)
     (held : Sibling.Rows) (worker shares pin : Bool) : Option Sibling.Row := do
   guard (!fields.isEmpty)
   let w@(.window src ..) := plain arg | none
   let leaf := (fieldPath src).1
   let .index p .. := leaf | none
   let parents := ancestors p p
-  let grouped := worker && shares && fields.any (fun f => f.grouped && siblingWindows w f.window)
+  let grouped := worker && shares && fields.any (fun f => f.grouped && siblingWindows place w f.window)
   let together := (pin || !held.indices.isEmpty || !parents.isEmpty) &&
-    args.any (fun a => (plain a matches .window ..) && editsResident w true a) &&
-    args.any (fun a => (plain a matches .window ..) && !sameWindowParent w (plain a) && sharesResident w (plain a) true)
+    args.any (fun a => (plain a matches .window ..) && editsResident place w true a) &&
+    args.any (fun a => (plain a matches .window ..) && !sameWindowParent place w (plain a) && sharesResident place w (plain a) true)
   let edits := fields.toList.map fun f => residentRoot f.window
-  guard (grouped || together || (worker && parents.any (fun (_,array) => edits.any (selects array))))
+  guard (grouped || together || (worker && parents.any (fun (_,array) => edits.any (selects place array))))
   return {parents,leaf,edits,grouped,pin := grouped || (pin && together)}
 
 structure WorkerWindows (α β : Type) where
@@ -174,14 +174,14 @@ structure WorkerWindows (α β : Type) where
 
 /-- A later job can take two fields of a previously selected row.
     Both use the held subscript, even if the new field comes first. -/
-@[specialize] def WorkerWindows.rows {m} [Monad m] (w : WorkerWindows α β) (args : Array Expr)
+@[specialize] def WorkerWindows.rows {m} [Monad m] (w : WorkerWindows α β) (place : String → String) (args : Array Expr)
     (project : Expr → m (Option (Expr × Core.Ty))) : m Sibling.Rows := do
   let mut rows : Sibling.Rows := {arrays := w.arrays}
   unless w.fields.any (fun f => !f.indices.isEmpty) do return rows
   for arg in args do
     let window@(.window src ..) := plain arg | continue
-    unless args.any (editsResident window true) do continue
-    if let some j ← WorkerField.index? w.fields arg (project src) project then
+    unless args.any (editsResident place window true) do continue
+    if let some j ← WorkerField.index? place w.fields arg (project src) project then
       if let some f := w.fields[j]? then rows := {rows with indices := rows.indices ++ f.indices}
   return rows
 
@@ -450,7 +450,7 @@ def WorkerOperands.joined [Monad m] (left right : WorkerOperands) (calls : Calla
   return left.words (places.extract 0 size).toList ++ "|" :: right.words (places.extract size places.size).toList
 
 /-- Repeated parents need a common grant when a sibling can write. -/
-def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
+def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables) (place : String → String)
     (placeType : String → m (Option String)) (valueType : Expr → m String)
     (grant : Site → List String → List Expr → Option (List String) → m (List String))
     (dst : Option (List String)) (values : List Expr) : m (Option (List String)) := do
@@ -465,7 +465,7 @@ def Sibling.results? {m : Type → Type} [Monad m] (calls : Callables)
       | .index p .. => ((fieldPath p).1 matches .index ..) || !Callables.entireWindow first count
       | _ => false
     | _ => false
-  let related (e x : Expr) := sameWindowParent e x || (project && sharesResident e x true)
+  let related (e x : Expr) := sameWindowParent place e x || (project && sharesResident place e x true)
   let some roots := windows.mapM (fun e => windows.findIdx? (related e)) | return none
   if roots.Nodup then return none
   let types ← match dst with

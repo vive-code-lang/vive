@@ -7529,6 +7529,12 @@ For example, `left hint right := data[..cut], extra[..1], edit data[cut..]`
 lends two windows of `data` and one of `extra`. Evaluate the bounds of
 this grant in order and check them all before lending any window.
 On each parent, a pair with an exclusive member must be provably disjoint.
+In a return, aliases for the same parent count together because all
+the results stay live. For example, after `place body = data` use
+`return data[..cut], body[cut..]`. In a local tuple, repeat the same
+parent name for a joint grant. Use separate statements when an earlier
+bounds check must finish before evaluating the next window.
+The [window examples](../../core/tests/integration/source_forms/logical_calls/windows.py) show both forms.
 
 An exclusive partition can lend two or more consecutive windows of one
 parent. Repeat the same name or integer literal at each cut. When those
@@ -7546,7 +7552,10 @@ an explicit frame call, a join or a scope. For example,
 `invoke parallel size(rows[i].data[..cut], a) | paint(edit rows[i].data[cut..], b)?`
 selects the array field at its first occurrence. When a worker needs to
 write, repeating the same path with a named or literal index uses that
-selection even if an intervening argument changes `i`. With only readers,
+selection even if an intervening argument changes `i`. In call and worker
+arguments, `place entries = rows, pos = i` makes `entries[pos].data` name the
+same field as `rows[i].data`. A shadowed name referring to a different
+slot cannot select the shared row. With only readers,
 each index is evaluated at its own argument. Each window keeps its offset and length from argument
 evaluation. When splitting at successive cuts, the grants start with the
 last range in address order. Readers that start at the same cut

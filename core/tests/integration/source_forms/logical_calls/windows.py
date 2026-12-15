@@ -746,6 +746,30 @@ pub fn caller(a b:word):word
                 [(1, 3), (2, 2), (3, 2), (1, 5)]] == [14, 99, 99, 99]
         self.check_framed("sourceOwnership")
 
+    def test_workers_hold_the_same_row_through_parent_and_index_aliases(self):
+        fn = self.export("""pub record Row repr C data:u16[3] derive copy forget
+fn next(edit i:word):word
+  i +%= 1
+  return 7
+fn read(x:view<u16>, tag:word):word => x.len +% tag
+fn mark(edit y:mutview<u16>):word
+  if y.len > 0
+    y[0] = 9
+  return y.len
+pub fn caller(edit rows:mutview<Row>, edit i:word, a:word):word !{spawn}
+  place entries = rows, pos = i
+  on fail return 99
+  invoke parallel read(rows[i].data[..a],next(edit i)?,left) | mark(edit entries[pos].data[a..],right)?
+  return left +% 10 *% right
+""", [c.POINTER(c.c_uint16), c.c_size_t, OUT, WORD])
+        rows = (c.c_uint16 * 6)()
+        i = WORD(1)
+        assert observe(fn, rows, 2, c.byref(i), 1)[0] == 28
+        assert list(rows) == [0, 0, 0, 0, 9, 0] and i.value == 2
+        assert observe(fn, rows, 2, c.byref(i), 1)[0] == 99
+        assert i.value == 2
+        self.check_framed("sourceOwnership", "workerSafety")
+
     def test_window_checks_each_row_before_its_next_index(self):
         source = """record Row data:word[3] derive copy forget
 record Box cells:Row[2] derive copy forget
@@ -1316,6 +1340,20 @@ pub fn caller(edit data:mutbytes, start high next:word):word
         value = WORD(99)
         assert not fn(data, 6, 1, 3, 2, c.byref(value), None, None)
         assert value.value == 99 and list(data) == [0, 4, 0, 0, 4, 0]
+        self.check_framed("sourceOwnership")
+
+    def test_returned_alias_keeps_the_shared_prefix_live(self):
+        fn = self.export("""fn split(edit data:mutbytes, cut:word) -> head:bytes tail:mutbytes
+  place body = data
+  return data[..cut], body[cut..]
+pub fn caller(edit data:mutbytes, cut:word):word
+  head tail := split(edit data,cut)?
+  tail[0] = head[head.len - 1]
+  return tail.len
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 4)(2, 7, 11, 13)
+        assert observe(fn, data, 4, 2)[0] == 2
+        assert list(data) == [2, 7, 7, 13]
         self.check_framed("sourceOwnership")
 
     def test_returned_partition_keeps_the_original_byte_offsets(self):

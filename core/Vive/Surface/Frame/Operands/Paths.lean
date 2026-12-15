@@ -98,23 +98,23 @@ def residentRoot : Expr → Expr
   | .window root .. => root
   | arg => arg
 
-def sameSelector : Expr → Expr → Bool
-  | .name x, .name y => x.text == y.text
+def sameSelector (place : String → String) : Expr → Expr → Bool
+  | .name x, .name y => x.text == y.text || place x.text == place y.text
   | .literal _ x, .literal _ y => x == y
-  | .field a x, .field b y => x.text == y.text && sameSelector a b
+  | .field a x, .field b y => x.text == y.text && sameSelector place a b
   | .index a _ x, .index b _ y =>
-    (x matches .name .. | .literal ..) && sameSelector x y && sameSelector a b
+    (x matches .name .. | .literal ..) && sameSelector place x y && sameSelector place a b
   | _, _ => false
 
 /-- Two cuts may share the projection when the entire field path agrees. -/
-def sameWindowParent : Expr → Expr → Bool
-  | .window a .., .window b .. => sameSelector a b
+def sameWindowParent (place : String → String) : Expr → Expr → Bool
+  | .window a .., .window b .. => sameSelector place a b
   | _, _ => false
 
 /-- Only windows at the same named or literal subscripts can share
     the resident selected by an edited window. -/
-def siblingWindows : Expr → Expr → Bool
-  | .window root .., .window other .. => sameSelector (fieldPath root).1 (fieldPath other).1
+def siblingWindows (place : String → String) : Expr → Expr → Bool
+  | .window root .., .window other .. => sameSelector place (fieldPath root).1 (fieldPath other).1
   | _, _ => false
 
 private def firstResident : Expr → Option Expr
@@ -124,21 +124,21 @@ private def firstResident : Expr → Option Expr
 
 /-- Select a shared field through the same editor that lends a sibling field.
     Lowering the shared argument first would borrow the whole parent store. -/
-def sharesResident (arg other : Expr) (byRef : Bool) : Bool :=
-  if !byRef then siblingWindows arg other else
+def sharesResident (place : String → String) (arg other : Expr) (byRef : Bool) : Bool :=
+  if !byRef then siblingWindows place arg other else
     match firstResident arg, firstResident other with
-    | some a, some b => sameSelector a b
+    | some a, some b => sameSelector place a b
     | _, _ => false
 
-def editsResident (arg : Expr) (byRef : Bool) : Expr → Bool
-  | .unary op e => op.text == "edit" && sharesResident arg e (byRef || !(e matches .window ..))
+def editsResident (place : String → String) (arg : Expr) (byRef : Bool) : Expr → Bool
+  | .unary op e => op.text == "edit" && sharesResident place arg e (byRef || !(e matches .window ..))
   | _ => false
 
 /-- A bare edit transfers the resident. Open its sibling windows in that
     editor so the caller need not hold a live loan on the selected store. -/
-def exchangesResident (arg : Expr) : Expr → Bool
+def exchangesResident (place : String → String) (arg : Expr) : Expr → Bool
   | .unary _ (.window ..) => false
-  | e => editsResident arg true e
+  | e => editsResident place arg true e
 
 def memberPath? (symbols : Option ValueNames) (path : String) (site : Site := default) : Option Expr := do
   guard (symbols.any (·.selected?.isSome) && path.contains '.')

@@ -23,12 +23,12 @@ def path? (arg : Expr) (opened : Option String := none) : Option Path :=
 
 /-- A shared field or window can travel with its edited sibling.
     Only the edited paths determine which resident is exchanged. -/
-def operand? (args : List Expr) (arg : Expr) (opened : Option String := none) : Option Path :=
+def operand? (place : String → String) (args : List Expr) (arg : Expr) (opened : Option String := none) : Option Path :=
   match arg with
   | .unary op field =>
-    if op.text == "&" && args.any (Surface.Frame.editsResident field true) then selected? field opened
+    if op.text == "&" && args.any (Surface.Frame.editsResident place field true) then selected? field opened
     else path? arg opened
-  | .window .. => if args.any (Surface.Frame.editsResident arg false) then selected? arg opened else none
+  | .window .. => if args.any (Surface.Frame.editsResident place arg false) then selected? arg opened else none
   | _ => none
 
 theorem path_written (hit : path? e opened = some p) :
@@ -77,7 +77,7 @@ theorem paths_written (member : (name,p) ∈ paths args) :
 
 def selections (args : Arguments) :=
   (residents args).filterMap fun (slot,e) =>
-    (operand? args.expanded e (opening args slot)).map (slot.formal,·)
+    (operand? args.scope.names.place args.expanded e (opening args slot)).map (slot.formal,·)
 
 abbrev SelectedRow (inputs : Arguments) (root pos : String) (entry : String × Path) :=
   root = inputs.scope.names.place entry.2.parent.receiver ∧ pos = (inputs.row.lookup entry.1).get!

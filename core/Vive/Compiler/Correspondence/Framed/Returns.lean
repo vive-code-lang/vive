@@ -32,17 +32,19 @@ private def inspect (dst : String) (e : Expr) (later exit_ : Bool) : Read Held :
   if let some (p, at_) := inspected then return ⟨dst, p, saved, at_⟩
   return ⟨dst, saved, saved, ← checkpoint e.site⟩
 
-def siblingResults? (dst : Option (List String)) (values : List Expr) : Read (Option (List String)) := do
+def siblingResults? (dst : Option (List String)) (values : List Expr) (exit_ := false) : Read (Option (List String)) := do
   let grant site types (args : List Expr) (places : Option (List String)) := do
     let c ← siblingCallee site types false
     let given ← c.writtenInputs (args.map term)
     let dest := places.map (·.map Destination.place)
     c.publishLoans types given dest
-  Surface.Frame.Sibling.results? (← read).calls typeOf valueType grant dst values
+  let names := (← get).scope.names
+  let place := if exit_ then names.place else id
+  Surface.Frame.Sibling.results? (← read).calls place typeOf valueType grant dst values
 
 private def stage (destinations : List String) (exprs : List Expr) (exit_ : Bool) : Read (List Held) := stageOperands do
   if (exprs matches _ :: _ :: _) && Vive.allDistinct destinations then
-    if let some slots ← siblingResults? (some destinations) exprs then
+    if let some slots ← siblingResults? (some destinations) exprs exit_ then
       let at_ ← checkpoint exprs.head!.site
       return slots.map fun dst => ⟨dst,dst,dst,at_⟩
   let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do

@@ -336,7 +336,7 @@ private def ArrayWindow.linked (w : ArrayWindow) (site : Site) (eval : Expr → 
   let coord (j : Nat) := do
     let some step := w.path.steps[j]? | problem (site.token "[") "missing projected coordinate"
     eval step.index
-  row.lend held edit coord (saveIndex site) fun j parent? pos write => do
+  row.lend (← get).path held edit coord (saveIndex site) fun j parent? pos write => do
     let base := parent?.elim w.path.base fun name => Expr.name (site.token name)
     let path := {w.path with base, steps := w.path.steps.extract j (j+1)}
     if let some next := w.path.steps[j+1]? then
@@ -365,7 +365,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
   let mut windows : Extents := {}
   let mut reads : Callables.InputReads := {}
   let shared := captures?.getD {}
-  let mut rows ← shared.rows args byteProjection?
+  let mut rows ← shared.rows (← get).path args byteProjection?
   let mut views := shared.fields
   let mut scan := captures?.isNone && args.size > 1
   let mut saved := shared.cuts
@@ -407,14 +407,15 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
     let mut selected := none
     let mut opened? := none
     if let some (.window parent site first count) := range then
-      if (row || typed?.isSome) && !(row && args.any (exchangesResident arg)) then
+      if (row || typed?.isSome) && !(row && args.any (exchangesResident (← get).path arg)) then
+        let place := (← get).path
         let edits := mayEdit arg
         let pin := i < lastCut || edits
         if scan then
-          views := WorkerField.edits args
+          views := WorkerField.edits place args
           scan := false
-        let shared? ← WorkerField.index? views arg (pure typed?) byteProjection?
-        let link? := WorkerField.row? views arg args rows captures?.isSome shared?.isSome pin
+        let shared? ← WorkerField.index? place views arg (pure typed?) byteProjection?
+        let link? := WorkerField.row? place views arg args rows captures?.isSome shared?.isSome pin
         if indexed then
           selected ← indexedPath? ((typed?.map Prod.fst).getD parent)
         let array? ← selected.bindM IndexedPath.arrayWindow?
@@ -437,7 +438,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
               pure v
             else w.openView site eval.coordinateInput write dst? f.type
           else eval.valuePlace (if write then .unary (a.site.token "edit") parent else parent)
-          if let some j := shared? then views := views.modify j (·.remember view rows)
+          if let some j := shared? then views := views.modify j (·.remember place view rows)
           if array?.isSome && edits then saved := {}
           if typed?.isNone && Callables.entireWindow first count then
             names := names.insert f.name view
@@ -446,7 +447,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
           indexed := false
     let shared := mode == "&" && f.type.any (← get).calls.reborrows
     let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
-      args.any (editsResident arg shared)
+      args.any (editsResident (← get).path arg shared)
     if (indexed && mode == "edit") || sibling then
       let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < lastCut) saved typed?
       residents := next
@@ -804,7 +805,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
   prepared.perform call.target expected test?
 
 def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
-    (values : List Expr) : Compile (Option (Array String)) := do
+    (values : List Expr) (exit_ := false) : Compile (Option (Array String)) := do
   let env ← get
   let grant (site : Site) (types : List String) (args : List Expr) (places : Option (List String)) := do
     let callee := Sibling.callable ⟨site.line,.text [],env.file,site.column⟩ types
@@ -820,7 +821,10 @@ def Evaluator.lendResults? (eval : Evaluator) (dst : Option (List String))
       return slots.toList
     let target ← siblingWorker name types
     return (← p.perform (site.token target)).toList
-  let slots ← Sibling.results? env.calls placeType bindingType grant dst values
+  -- A return lends every result together. A local tuple requests a
+  -- joint grant by repeating its parent. Earlier loans can otherwise expire.
+  let place := if exit_ then env.path else id
+  let slots ← Sibling.results? env.calls place placeType bindingType grant dst values
   return slots.map List.toArray
 
 /-- Opaque physical roles stay in order until Core expands them. -/
@@ -989,14 +993,14 @@ private def readWorker : Compile WorkerJob := do
   return ⟨t,c,args⟩
 
 /-- A full frame inherits the declared mode even if no marker was written. -/
-private def WorkerJob.fields (job : WorkerJob) : Array (WorkerField String) := Id.run do
+private def WorkerJob.fields (job : WorkerJob) (place : String → String) : Array (WorkerField String) := Id.run do
   let some layout := job.layout? | return #[]
   let mut windows := #[]
   for a in job.args, field in layout.callee.frame.entry do
     let .slot f := field | continue
     if f.live && (a.value matches .resident (.window ..)) then
       windows := windows.push (layout.callee.frameInput job.target.toSite f a)
-  return WorkerField.edits windows
+  return WorkerField.edits place windows
 
 private def Evaluator.frameWorker (eval : Evaluator) (job : WorkerJob) (cuts : WorkerCaptures) :
     Compile (WorkerOperands × WorkerRelease × WorkerCaptures) := do
@@ -1061,7 +1065,8 @@ def Evaluator.operationHead (eval : Evaluator) : Compile Operation := do
     let lhs ← readWorker
     expect "|"
     let rhs ← readWorker
-    let (a,left,cuts) ← eval.frameWorker lhs {fields := lhs.fields ++ rhs.fields}
+    let place := (← get).path
+    let (a,left,cuts) ← eval.frameWorker lhs {fields := lhs.fields place ++ rhs.fields place}
     let (b,right,_) ← eval.frameWorker rhs cuts
     let jobs ← parallelWorkers (site.token "parallel") a b
     modify fun s => {s with closing := enclosing}

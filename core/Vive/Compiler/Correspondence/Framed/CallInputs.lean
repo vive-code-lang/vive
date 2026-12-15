@@ -329,7 +329,7 @@ private def Selected.linked (p : Selected) (site : Surface.Site) (indices : Arra
     (row : Surface.Frame.Sibling.Row) (held : Surface.Frame.Sibling.Rows) (edit : Bool) (dst hint : Option String) :
     Read (String × Surface.Frame.Sibling.Rows) := do
   let coord (j : Nat) := indices[j]?.getD (throw "missing projected coordinate")
-  row.lend held edit coord (saveIndex site) fun j parent? pos write => do
+  row.lend (← get).scope.names.place held edit coord (saveIndex site) fun j parent? pos write => do
     let field := {p with root := parent?.getD p.root, steps := p.steps.extract j (j+1)}
     if let some next := p.steps[j+1]? then
       let some ty := (← read).calls.storageType? next.element | throw "missing element type"
@@ -376,7 +376,7 @@ private def parameter (scope : PlaceScope)
     let typed? ← if array?.isSome then pure none else byteProjection? w.parent
     if array?.isSome || typed?.isSome then
       let pin := later || mayWrite e
-      let link? := Surface.Frame.WorkerField.row? views e terms.toArray saved.rows worker field?.isSome pin
+      let link? := Surface.Frame.WorkerField.row? scope.names.place views e terms.toArray saved.rows worker field?.isSome pin
       let array? ← if typed?.isSome then do
           let field? ← typed?.bindM fun pair => arrayField? pair.1
           pure (field? <|> array?)
@@ -493,10 +493,11 @@ def Input.residentWindow? (x : Input) : Option (ResultPath Input) := do
   x.resultPath?
 
 def Input.resident? (x : Input) (others : List Expr := []) (opened : Option String := none) : Read (Option EditCall.Path) := do
-  let some path := EditCall.operand? others x.actual opened | return none
+  let place := (← get).scope.names.place
+  let some path := EditCall.operand? place others x.actual opened | return none
   if let some w := x.window? then
     let root := ((← byteProjection? w.parent).map Prod.fst).getD w.parent
-    if (← arrayField? root).isSome && !others.any (Surface.Frame.exchangesResident path.written) then return none
+    if (← arrayField? root).isSome && !others.any (Surface.Frame.exchangesResident place path.written) then return none
   else if let .unary {text := "edit", ..} e := x.actual then
     if (← byteProjection? e).isSome then return none
   return some path
@@ -658,7 +659,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let changes : Thunk (Core.Result InputEdits) := ⟨fun _ =>
       ((InputEdits.collect scope.names.place (editedOperands none) original.toArray).run ctx).run' st⟩
     let shared := cuts?.getD {}
-    let rows ← if shared.fields.isEmpty then pure {} else shared.rows authored.toArray byteProjection?
+    let rows ← if shared.fields.isEmpty then pure {} else shared.rows scope.names.place authored.toArray byteProjection?
     let scan := cuts?.isNone && (authored matches _ :: _ :: _)
     let start : InputState :=
       ⟨args.countP edits,scan,shared.fields,{slots := shared.cuts,rows},#[],{},#[],{since := st.lastClose}⟩
@@ -693,13 +694,13 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       let later := pending > 0 || (cuts?.isSome && arg.window?.isSome) ||
         InputEdits.savedRead grants scope.names.place ctx.calls f arg.term
       if scan && arg.window?.isSome then
-        views := Surface.Frame.WorkerField.edits authored.toArray
+        views := Surface.Frame.WorkerField.edits scope.names.place authored.toArray
         scan := false
-      let field ← Surface.Frame.WorkerField.index? views arg.term
+      let field ← Surface.Frame.WorkerField.index? scope.names.place views arg.term
         (arg.window?.bindM fun w => byteProjection? w.parent) byteProjection?
       let (v,next,saved) ← parameter scope c.signature f arg hint later cuts?.isSome complete changes authored actual.size held
         (field.bind (views[·]?)) views
-      if let some j := field then views := views.modify j (·.remember v next.rows)
+      if let some j := field then views := views.modify j (·.remember scope.names.place v next.rows)
       let computed := Surface.Frame.computedInput arg.term
       let reader := c.signature.mode f == .read
       let retained := saved || ((f.byValue || reader) && !hint.any scope.shapes.isScalar &&

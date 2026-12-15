@@ -103,7 +103,8 @@ def group (site : Site) (rows : List Phrase) (body : Read Unit) (denial : Option
     let mut children := []
     let mut foreground := none
     let launches ← rows.mapM launch
-    let fields := launches.toArray.flatMap fun job => Surface.Frame.WorkerField.edits job.args
+    let place := (← get).scope.names.place
+    let fields := launches.toArray.flatMap fun job => Surface.Frame.WorkerField.edits place job.args
     let mut cuts : WorkerCaptures := {fields}
     for (row,index) in launches.zipIdx do
       let (keys,spawn,origin,arm,next) ← prepare row index cuts

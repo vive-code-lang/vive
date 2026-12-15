@@ -274,8 +274,9 @@ private def exitCases (site : Site) (subject : Phrase) (arms : List Arm) (parall
   let frames ← if parallel then do
       let .binary op lhs rhs := selector | throw "expected two workers"
       unless op.text == "|" do throw "expected worker separator"
+      let place := (← get).scope.names.place
       let fields (e : Expr) : Array (Surface.Frame.WorkerField NamedInput) :=
-        if let .call _ raw := e then Surface.Frame.WorkerField.edits raw else #[]
+        if let .call _ raw := e then Surface.Frame.WorkerField.edits place raw else #[]
       let (a,first,l,cuts) ← matchFrame lhs none {fields := fields lhs ++ fields rhs}
       let left ← workerSlots a.target.toSite a.target.text l.signature l.row first.windows
       let (b,second,r,_) ← first.preparing (matchFrame rhs none cuts)
