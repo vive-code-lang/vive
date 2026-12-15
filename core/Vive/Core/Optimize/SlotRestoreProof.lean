@@ -237,11 +237,7 @@ private theorem issued (old : Tracks v ⟨s,origin⟩) (ran : runOp policy s m o
       exact pass
     · exact pass
 
-private def Foreign : Op → Bool
-  | .stake .. | .pack .. | .unpack .. | .restore _ _ (.buffer _) _ _ => false
-  | _ => true
-
-private theorem foreign (old : Tracks v ⟨s,origin⟩) (kind : Foreign op) (keep : Unchanged op ok s t) :
+private theorem foreign (old : Tracks v ⟨s,origin⟩) (kind : RawStep.external op) (keep : Unchanged op ok s t) :
     Tracks (next width op ok v) ⟨t,(removed? s op).or origin⟩ := by
   have pass : Tracks (kept? op ok v) ⟨t,origin⟩ := retained old keep (by
     intro h g x place
@@ -260,25 +256,14 @@ private theorem travelled {s t : Frame} (old : Tracks v s) (ran : TakenStep q po
   obtain ⟨before,origin⟩ := s
   obtain ⟨after,remember⟩ := t
   obtain ⟨move,rfl⟩ := ran
-  cases move with
+  cases CallFrame.rawStep move using CallFrame.Step.casesEffect with
   | jump at_ => exact ⟨v,by simp [edges,CallFrame.outcomes,at_],by simpa [Frame.advance,at_] using old⟩
   | op at_ raw =>
     rw [at_]
     exact CallFrame.sent at_ (CallFrame.ordinary raw) (issued old raw)
-  | denied at_ why =>
-    rw [at_]
-    exact CallFrame.sent (ok := false) at_ (.inr (CallFrame.denied why))
-      (foreign old (by cases why <;> rfl) (fun _ _ => rfl))
-  | windowRefused at_ =>
-    rw [at_]
-    exact CallFrame.sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
-  | scheduled at_ event =>
-    rw [at_]
-    exact CallFrame.sent at_ (CallFrame.scheduled event)
-      (foreign old (by cases event <;> rfl) (fun _ h => CallFrame.scheduled_frame event h))
-  | call at_ ok _ =>
-    rw [at_]
-    exact CallFrame.sent (ok := ok) at_ (.inr rfl) (foreign old rfl returns)
+  | other site kind possible same =>
+    rw [site]
+    exact CallFrame.sent site possible (foreign old kind same)
 
 private theorem selectFact (seen : Analysis.Visit (TakenStep p policy) ⟨start,none⟩ i ⟨s,origin⟩)
     (here : p.code[i]? = some (.step (.sput table idx elem) y n))

@@ -58,11 +58,11 @@ private theorem gain (raw : runOp policy s m op = .ok out) (new_ : gains i limit
     rw [eq.1]
     exact Nat.le_trans (learned_initial raw h) eq.2
 
-private theorem kept (raw : runOp policy s m op = .ok out) (same : preserves i op out.ok) : out.slots[i]? = s[i]? := by
-  unfold preserves at same
-  split at same
-  · cases raw
-  · exact CallFrame.primitive_frame raw same
+private theorem kept (h : preserves i op ok) : CallFrame.keeps {} i ok op := by
+  unfold preserves at h
+  split at h
+  · simpa [CallFrame.keeps_call_empty] using h
+  · exact h
 
 private theorem reached (trace : Analysis.Visit (RawStep q policy) entry_ pc s) :
     ∃ flag, Path q i limit pc flag ∧ (flag = true → Range.word s i ≤ limit) := by
@@ -70,16 +70,13 @@ private theorem reached (trace : Analysis.Visit (RawStep q policy) entry_ pc s) 
   | entry => exact ⟨false,.root (.head _),by simp⟩
   | next _ step prev =>
     obtain ⟨b,at_,valid⟩ := prev
-    cases step with
+    cases CallFrame.rawStep step using CallFrame.Step.casesEffect with
     | jump hit => exact ⟨b,.step (children := [(_,b)]) at_ (by simp [successors,hit]) (.head _),valid⟩
-    | op hit raw => exact updated at_ valid hit (gain raw) (kept raw)
-    | denied hit why => exact updated (ok := false) at_ valid hit (by cases why <;> intro h <;> contradiction) (fun _ => rfl)
-    | scheduled hit event =>
-      exact updated at_ valid hit (by cases event <;> intro h <;> contradiction)
-        (fun h => CallFrame.scheduled_frame (plan := {}) event (by cases event <;> exact h))
-    | windowRefused hit => exact updated (ok := false) at_ valid hit (fun h => by contradiction) (fun _ => rfl)
-    | call hit ok out =>
-      exact updated at_ valid hit (fun h => by contradiction) (fun h => Range.call_other _ out _ i (by simpa [preserves] using h))
+    | op hit raw => exact updated at_ valid hit (gain raw) (fun h => CallFrame.primitive_frame raw (kept h))
+    | other site kind _ same =>
+      refine updated at_ valid site ?_ (fun h => same i (kept h))
+      intro gained
+      cases ‹Op› <;> cases kind <;> cases gained
 
 theorem bound (proof : bounded q pc i limit) (trace : Analysis.Visit (RawStep q policy) start pc s)
     (read : readArg s (.reg i) = .ok x) : x.toNat ≤ limit := by

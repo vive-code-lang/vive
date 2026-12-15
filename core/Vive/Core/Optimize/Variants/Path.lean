@@ -18,18 +18,13 @@ private theorem routed (here : q.code[pc]? = some (.step op yes no)) (possible :
 
 theorem next (h : Holds i tags s) (step : RawStep q policy pc s j t) (valid : Holds i all t) :
     ∃ mask, (j,mask) ∈ edges q i all pc tags ∧ Holds i mask t := by
-  cases step with
-  | jump at_ => exact ⟨tags,by simp [edges,at_],h⟩
-  | op at_ raw =>
-    have ok := runOp_outcome raw
-    exact routed at_ (ok.imp_right CallFrame.allowed) h valid (primitive raw) (CallFrame.primitive_frame raw)
-  | scheduled at_ obs =>
-    exact routed at_ (by cases obs <;> first | exact .inl rfl | exact .inr rfl) h valid
-      (by cases obs <;> trivial) (CallFrame.scheduled_frame obs)
-  | denied at_ why =>
-    exact routed (ok := false) at_ (by cases why <;> exact .inr rfl) h valid (by cases why <;> trivial) (fun _ => rfl)
-  | windowRefused at_ => exact routed (ok := false) at_ (.inr rfl) h valid trivial (fun _ => rfl)
-  | call at_ ok returned => exact routed (ok := ok) at_ (.inr rfl) h valid trivial CallFrame.unpassed
+  cases CallFrame.rawStep step using CallFrame.Step.casesEffect with
+  | jump site => exact ⟨tags,by simp [edges,site],h⟩
+  | op site raw => exact routed site (CallFrame.ordinary raw) h valid (primitive raw) (CallFrame.primitive_frame raw)
+  | other site kind possible same =>
+    refine routed site possible h valid ?_ (same i)
+    unfold action
+    split <;> first | contradiction | trivial
 
 def typed (i all : Nat) (q : CheckedProc) (policy : RunPolicy) (pc : Nat) (s : Slots) (j : Nat) (t : Slots) :=
   RawStep q policy pc s j t ∧ Holds i all t

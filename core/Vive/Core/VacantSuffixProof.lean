@@ -109,36 +109,37 @@ private theorem step_member (pcStep : proc.code[pc]? = some (.step op yes no))
 private theorem edge_valid (valid : Holds f before)
     (edge : CallFrame.Step plan proc policy pc before dst after) :
     ∃ g, (dst, g) ∈ advance proc.code plan pc f ∧ Holds g after := by
-  cases edge with
+  cases edge using CallFrame.Step.casesEffect with
   | jump atPC => exact ⟨f, by simp [advance, Analysis.Flat.edges, outcomes, atPC], valid⟩
   | op atPC raw =>
     obtain ⟨g, transferred, good⟩ := run_effect valid raw
     exact ⟨g, step_member atPC transferred, good⟩
-  | denied atPC reason =>
-    rename_i op yes
-    have same : ∀ i, CallFrame.keeps plan i false op = true → before[i]? = before[i]? :=
-      fun _ _ => rfl
-    exact ⟨_,step_member (ok := false) atPC (by cases reason <;> rfl),holds_frame valid same⟩
-  | scheduled atPC obs =>
-    exact ⟨_,step_member atPC (by cases obs <;> rfl),holds_frame valid (fun _ kept => CallFrame.scheduled_frame obs kept)⟩
-  | call atPC ok same =>
-    exact ⟨_,step_member (ok := ok) atPC rfl,holds_frame valid same⟩
+  | other site kind _ same =>
+    refine ⟨_,step_member site ?_,holds_frame valid same⟩
+    unfold effect
+    split <;> first | contradiction | rfl
 
-/-- If the checker omits a put's ordinary refusal, that instruction succeeds
-    on every finite reference-machine prefix that reaches it. -/
-theorem Certificate.onHistory (c : Certificate proc.code plan) (validated : CallFrame.validates p plan = true)
-    (path : Provider.History p policy supplied proc start pc s)
+private theorem Certificate.onVisit (c : Certificate proc.code plan)
+    (path : Analysis.Visit (CallFrame.SizedStep plan proc policy) start pc s)
     (hit : c.provesPut pc (.sput table ix elem) = true)
     (raw : runOp policy s m (.sput table ix elem) = .ok out) : out.ok = true := by
   obtain ⟨f, found, valid⟩ := Analysis.Flat.facts_on_visit (meaning := Holds)
     c.closed (fun _ => trivial)
-    (fun good edge => edge_valid good edge) (CallFrame.suppliedVisit validated path)
+    (fun good edge => edge_valid good edge.1) path
   change (c.states[pc]?).join = some f at found
   unfold Certificate.provesPut at hit
   rw [found] at hit
   cases checked : put? f (.sput table ix elem) with
   | none => simp [checked] at hit
   | some next => exact (put_valid valid raw checked).1
+
+/-- If the checker omits a put's ordinary refusal, that instruction succeeds
+    on every finite reference-machine prefix that reaches it. -/
+theorem Certificate.onHistory (c : Certificate proc.code plan) (validated : CallFrame.validates p plan = true)
+    (path : Provider.History p policy supplied proc start pc s)
+    (hit : c.provesPut pc (.sput table ix elem) = true)
+    (raw : runOp policy s m (.sput table ix elem) = .ok out) : out.ok = true :=
+  c.onVisit (CallFrame.suppliedSizedVisit validated path) hit raw
 
 theorem Certificate.on_plan (c : Certificate proc.code plan) (validated : CallFrame.validates p plan = true)
     (reach : Reachable p policy root args initial proc pc s)
@@ -153,35 +154,11 @@ theorem Certificate.on_prefix (c : Certificate proc.code (CallFrame.infer p))
     (raw : runOp policy s m (.sput table ix elem) = .ok out) : out.ok = true :=
   c.on_plan (CallFrame.inferred_valid p) reach hit raw
 
-private theorem raw_edge (valid : Holds f before) (edge : RawStep proc policy pc before dst after) :
-    ∃ g, (dst,g) ∈ advance proc.code {} pc f ∧ Holds g after := by
-  cases edge with
-  | jump site => exact edge_valid valid (.jump (policy := policy) site)
-  | op site raw => exact edge_valid valid (.op site raw)
-  | denied site reason => exact edge_valid valid (.denied (policy := policy) site reason)
-  | scheduled site obs => exact edge_valid valid (.scheduled (policy := policy) site obs)
-  | windowRefused site => exact edge_valid valid (.call (policy := policy) site false (fun _ _ => rfl))
-  | call site ok returned =>
-    apply edge_valid valid (.call (policy := policy) site ok ?_)
-    intro i safe
-    apply Range.call_other
-    intro hit
-    obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp hit
-    have bound := List.all_eq_true.mp safe (i,j) (List.mem_zipIdx_iff_getElem?.mpr here)
-    simp at bound
-
 /-- Without forwarding assumptions, arbitrary returns may replace
     captured arguments. Unpassed tables retain their vacant suffix. -/
 theorem Certificate.onRaw (c : Certificate proc.code) (path : Analysis.Visit (RawStep proc policy) start pc s)
     (hit : c.provesPut pc (.sput table ix elem)) (raw : runOp policy s m (.sput table ix elem) = .ok out) :
-    out.ok = true := by
-  obtain ⟨f,found,valid⟩ := Analysis.Flat.facts_on_visit (meaning := Holds)
-    c.closed (fun _ => trivial) (fun good edge => raw_edge good edge) path
-  change (c.states[pc]?).join = some f at found
-  unfold Certificate.provesPut at hit
-  rw [found] at hit
-  cases checked : put? f (.sput table ix elem) with
-  | none => simp [checked] at hit
-  | some next => exact (put_valid valid raw checked).1
+    out.ok = true :=
+  c.onVisit (CallFrame.rawSizedVisit path) hit raw
 
 end Vive.Core.VacantSuffix

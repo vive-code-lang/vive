@@ -167,21 +167,15 @@ private theorem step_member (atPC : proc.code[pc]? = some (.step op yes no))
 private theorem edge_valid (valid : Valid cursor lower before)
     (edge : CallFrame.Step frames proc policy pc before dst after) :
     ∃ fact, (dst,fact) ∈ advance proc frames cursor pc lower ∧ Valid cursor fact after := by
-  cases edge with
+  cases edge using CallFrame.Step.casesEffect with
   | jump atPC => exact ⟨lower,by simp [advance,atPC],valid⟩
   | op atPC raw =>
     obtain ⟨fact,transferred,good⟩ := run_effect valid raw
     exact ⟨fact,step_member atPC transferred,good⟩
-  | denied atPC reason =>
-    rename_i op yes
-    exact ⟨carry cursor false op lower frames,step_member (ok := false) (cursor := cursor) (lower := lower) atPC (by cases reason <;> rfl),
-      carried valid (fun _ => rfl)⟩
-  | scheduled atPC obs =>
-    exact ⟨_,step_member (cursor := cursor) (lower := lower) atPC (by cases obs <;> rfl),
-      carried valid (CallFrame.scheduled_frame obs)⟩
-  | call atPC ok same =>
-    exact ⟨_,step_member (ok := ok) (cursor := cursor) (lower := lower) atPC rfl,
-      carried valid (same cursor)⟩
+  | other site kind _ same =>
+    refine ⟨_,step_member (cursor := cursor) (lower := lower) site ?_,carried valid (same cursor)⟩
+    unfold effect
+    split <;> first | contradiction | rfl
 
 private theorem Certificate.positive (cert : Certificate proc frames) {cursor : Nat}
     (trace : Analysis.Visit (CallFrame.Step frames proc policy) start pc slots)

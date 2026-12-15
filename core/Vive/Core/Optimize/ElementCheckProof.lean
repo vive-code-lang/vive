@@ -233,11 +233,7 @@ private theorem retained (old : Known facts s) (raw : runOp policy s m op = .ok 
     (fun _ h => CallFrame.primitive_frame raw h) (fun h x => SlotRestore.relocated raw h x)
   exact derived after raw
 
-private def external : Op → Bool
-  | .borrowCell .. | .shas .. | .stake .. | .pack .. | .unpack .. | .len .. | .cmp .. => false
-  | _ => true
-
-private theorem foreign (old : Known facts s) (kind : external op) (keep : Unchanged op ok s t) :
+private theorem foreign (old : Known facts s) (kind : RawStep.external op) (keep : Unchanged op ok s t) :
     Known (next used op ok facts) t := by
   have no : lookup? op = none := by unfold lookup?; split <;> first | contradiction | rfl
   have cmp : less? op = none := by unfold less?; split <;> first | contradiction | rfl
@@ -254,20 +250,11 @@ private theorem foreign (old : Known facts s) (kind : external op) (keep : Uncha
 
 private theorem travelled (old : Known facts s) (ran : RawStep q policy i s j t) :
     ∃ w, (j,w) ∈ edges q used i facts ∧ Known w t := by
-  cases ran with
+  cases CallFrame.rawStep ran using CallFrame.Step.casesEffect with
   | jump at_ => exact ⟨facts,by simp [edges,CallFrame.outcomes,at_],old⟩
   | op at_ raw =>
     exact CallFrame.sent at_ (CallFrame.ordinary raw) (retained old raw)
-  | denied at_ why =>
-    exact CallFrame.sent (ok := false) at_ (.inr (CallFrame.denied why))
-      (foreign old (by cases why <;> rfl) (fun _ _ => rfl))
-  | windowRefused at_ =>
-    exact CallFrame.sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
-  | scheduled at_ event =>
-    exact CallFrame.sent at_ (CallFrame.scheduled event)
-      (foreign old (by cases event <;> rfl) (fun _ h => CallFrame.scheduled_frame event h))
-  | call at_ ok _ =>
-    exact CallFrame.sent (ok := ok) at_ (.inr rfl) (foreign old rfl SlotRestore.returns)
+  | other site kind possible same => exact CallFrame.sent site possible (foreign old kind same)
 
 private theorem answer (known : Known facts s) (hit : ask dense facts op = some reason)
     (q : lookup? op = some (table,idx)) (pos : readArg s idx = .ok i) (read : liveAt s table = .ok root) :

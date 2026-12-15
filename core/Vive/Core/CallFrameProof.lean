@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame.Checks
-import Vive.Core.CallFrame.Outcomes
+import Vive.Core.Reference.RawStep
 import Vive.Core.Reference.Provider.History
 import Vive.Core.ScalarForwarding
 
@@ -97,6 +97,36 @@ inductive Step (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) :
       (ok : Bool) (same : ∀ i, keeps plan i ok (.call name types args ws) = true → after[i]? = s[i]?) :
       Step plan proc policy pc s (if ok then yes else no) after
 
+/-- Without callee promises, even arbitrary replies preserve unpassed slots. -/
+theorem rawStep (step : RawStep proc policy pc s dst t) : Step {} proc policy pc s dst t := by
+  cases step with
+  | jump site => exact .jump site
+  | op site raw => exact .op site raw
+  | denied site reason => exact .denied site reason
+  | scheduled site obs => exact .scheduled site obs
+  | windowRefused site => exact .call site false (fun _ _ => rfl)
+  | call site ok _ => exact .call site ok (fun _ => unpassed)
+
+/-- A primitive supplies its computed result. Other outcomes expose
+    the selected edge and the frame slots known to survive it. -/
+theorem Step.casesEffect {q : CheckedProc} {motive : ∀ j a, Step plan q policy pc s j a → Prop}
+    (taken : Step plan q policy pc s dst t)
+    (jump : ∀ {j} (site : q.code[pc]? = some (.jump j)), motive j s (.jump site))
+    (op : ∀ {instr y n m out} (site : q.code[pc]? = some (.step instr y n))
+      (ran : runOp policy s m instr = .ok out), motive _ _ (.op site ran))
+    (other : ∀ {instr y n ok t} {path : Step plan q policy pc s (if ok then y else n) t},
+      q.code[pc]? = some (.step instr y n) → RawStep.external instr → (ok = true ∨ canRefuse instr) →
+      (∀ i, keeps plan i ok instr → t[i]? = s[i]?) → motive _ _ path) :
+    motive dst t taken := by
+  cases taken with
+  | jump site => exact jump site
+  | op site raw => exact op site raw
+  | denied site why =>
+    exact other (ok := false) site (by cases why <;> rfl) (.inr (CallFrame.denied why)) (fun _ _ => rfl)
+  | scheduled site obs =>
+    exact other site (by cases obs <;> rfl) (CallFrame.scheduled obs) (fun _ => scheduled_frame obs)
+  | call site _ same => exact other site rfl (.inr rfl) same
+
 theorem carried (h : carries plan i held op ok) : held = true ∧ keeps plan i ok op := by
   simp only [carries,Bool.and_eq_true] at h
   exact ⟨h.1.1,h.2⟩
@@ -107,18 +137,13 @@ private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc 
   | entry => exact ⟨true,.root List.mem_cons_self,fun _ => rfl⟩
   | next prev step ih =>
     obtain ⟨held,seen,valid⟩ := ih
-    cases step with
+    cases step using Step.casesEffect with
     | jump atPC => exact ⟨held,.step seen rfl (by simp [advance,atPC]),valid⟩
     | op atPC raw =>
       exact ⟨_,.step seen rfl (edge atPC (ordinary raw)),fun kept => (primitive_frame raw (carried kept).2).trans
         (valid (carried kept).1)⟩
-    | denied atPC eligible =>
-      exact ⟨_,.step seen rfl (edge (ok := false) atPC (.inr (denied eligible))),fun kept => valid (carried kept).1⟩
-    | scheduled atPC obs =>
-      exact ⟨_,.step seen rfl (edge atPC (scheduled obs)),fun kept => (scheduled_frame obs (carried kept).2).trans
-        (valid (carried kept).1)⟩
-    | call atPC exit same =>
-      exact ⟨_,.step seen rfl (edge atPC (.inr rfl)),fun kept => (same _ (carried kept).2).trans
+    | other atPC _ possible same =>
+      exact ⟨_,.step seen rfl (edge atPC possible),fun kept => (same _ (carried kept).2).trans
         (valid (carried kept).1)⟩
 
 theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan (name,i,ok) = true)
@@ -166,6 +191,14 @@ theorem native_frame {parents : List (Nat × ByteView)} (accepted : validates p 
 
 def SizedStep (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) (i : Nat) (s : Slots) (j : Nat) (t : Slots) :=
   Step plan proc policy i s j t ∧ t.size = s.size
+
+/-- Every raw visit keeps the frame size, even with an arbitrary reply. -/
+theorem rawSizedVisit (path : Analysis.Visit (RawStep proc policy) start pc slots) :
+    Analysis.Visit (SizedStep {} proc policy) start pc slots := by
+  induction path with
+  | entry => exact .entry
+  | next prior step ih =>
+    exact .next ih ⟨rawStep step,(RawStep.size (.next prior step)).trans (RawStep.size prior).symm⟩
 
 private theorem forgetSize (visit : Analysis.Visit (SizedStep plan proc policy) start pc slots) :
     Analysis.Visit (Step plan proc policy) start pc slots := by

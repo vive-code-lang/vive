@@ -103,9 +103,6 @@ theorem unchangedWord (still : stableIndex idx op ok) (same : Unchanged op ok s 
   | lit n => rfl
   | reg i => simp only [readArg,liveAt,same i still]
 
-theorem returns : Unchanged (.call name types args ws) ok s (restoreArgs (moveArgs s args) args values) :=
-  fun _ kept => CallFrame.unpassed kept
-
 def Relocation (op : Op) (s t : Slots) :=
   ∀ {h g x}, h.relocated? op = some g → Located h s x → Located g t x
 
