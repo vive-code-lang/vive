@@ -62,7 +62,7 @@ theorem reference_writes (raw : runOp policy s m op = .ok out)
       obtain ⟨_,_,done⟩ := Result.bind_ok next
       split at done <;> cases done <;> cases known
       all_goals first | exact fun _ _ => rfl | exact Range.set_other dst _
-  case relateRefs | protocol => cases raw
+  case equal | compareKeys | hash | relateRefs | protocol => cases raw
 
 /-- The caller's saved byte descriptor replaces the narrowed child on
     either return edge, independently of the callee's final formal. -/

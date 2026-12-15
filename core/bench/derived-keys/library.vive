@@ -2,10 +2,10 @@ record Inner payload:owner
 pub opaque record Packet body:Inner tag:word
 pub record Phantom<T> token:word
 
-pub fn digest<K:key>(edit item:K) -> result:word
+pub fn digest<K:key>(item:K) -> result:word
   value.hash result item
 
-pub fn same<K:key>(edit left right:K): word
+pub fn same<K:key>(left right:K): word
   if try value.eq left right
     return 1
   return 0

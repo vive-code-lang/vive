@@ -13,6 +13,8 @@ def written (ok : Bool) : Op → Option (List Nat)
   | .joinStart => some []
   | .protocol op => some (match op with | .recvWord _ dst => [dst] | _ => [])
   | .init dst _ | .sinit dst _ | .borrow dst .. | .openSlice dst .. => some [dst]
+  | .equal .. => some []
+  | .compareKeys dst .. | .hash dst .. => some [dst]
   | .relateRefs _ dst a b => some [a,b,dst]
   | op => Range.writtenSlots ok op
 

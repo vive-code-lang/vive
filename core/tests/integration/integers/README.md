@@ -222,6 +222,7 @@ Read `exports[0].proofs.renderedWorker`. For `update`, it reports `proved` with 
 
 From the repository root, run `./vive coverage core/tests/integration/integers/kernels.vive ranked`.
 `renderedExport` covers the public function and its generated integer comparator.
+The two inputs are read-only. `sourceFramed` covers the logical function and its result.
 `value.cmp` reads both integer values directly and returns 0 for less, 1 for equal and 2 for greater.
 For fixed-width integer keys, including `u8`, `ref.cmp` first reads both referents and uses the same arithmetic.
 Run the same coverage command with `matched` to check equality on `u8`.

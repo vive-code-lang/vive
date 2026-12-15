@@ -10,7 +10,8 @@ and a reader. The [client](keys.vive) compares and hashes two packets and
 reads both payloads through the library. It also checks aliases, an empty
 record, a phantom type parameter and an outstanding mandatory resource.
 
-The generic `same<K:key>` also accepts two words. From the repository root,
+The generic `same` and `digest` helpers read their key inputs. They accept the packet without copying its owned payload.
+`same<K:key>` also accepts two words. From the repository root,
 run `./vive coverage core/bench/derived-keys/keys.vive same_words`.
 The `renderedExport` proof covers the caller, the specialized `same` and its generated integer test.
 `same_words` returns 1 for equal inputs and 0 when any bit differs.
