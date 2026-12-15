@@ -28,6 +28,21 @@ def convert (t : CType) (n : Int) : Int :=
     let low := n % pow2 t.bits
     if t.signed ∧ pow2 (t.bits - 1) ≤ low then low - pow2 t.bits else low
 
+/-- The native carrier conversion implements the C target's low-bit rule at every fixed width. -/
+theorem convert_fixed (r : Core.IntRep) (n : Int) : (fixed r).convert n = r.decode (Core.intWord n) := by
+  obtain ⟨s,w⟩ := r
+  cases s <;> cases w <;>
+    simp [convert,signed,bits,Core.IntRep.decode,Core.IntRep.lower,Core.IntRep.bits,Core.IR.WordWidth.bits,Core.intWord] <;>
+    (try split) <;> omega
+
+private def convertCarrier : CType → Int → Int
+  | .fixed r,n => r.decode (Core.intWord n)
+  | t,n => convert t n
+
+@[csimp] private theorem convert_eq_carrier : convert = convertCarrier := by
+  funext t n
+  cases t <;> first | exact convert_fixed _ _ | rfl
+
 def promote (t : CType) : CType := if t.bits < 32 then int else t
 
 def common (x y : CType) : CType :=

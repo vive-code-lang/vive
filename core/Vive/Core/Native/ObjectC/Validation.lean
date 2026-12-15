@@ -21,10 +21,8 @@ theorem every_part (ok : every test shape) (h : (child,k) ∈ parts shape) : eve
     exact ok ⟨_,(List.of_mem_zip h).1⟩ (by simp)
 
 theorem interpreted (rep : IntRep) (raw : UInt64) : (C.Scalar.CType.fixed rep).convert raw.toNat = rep.decode raw := by
-  obtain ⟨s,w⟩ := rep
-  cases s <;> cases w <;>
-    simp [C.Scalar.CType.convert,C.Scalar.CType.signed,C.Scalar.CType.bits,IntRep.decode,IntRep.lower,IntRep.bits,IR.WordWidth.bits] <;>
-    split <;> omega
+  rw [C.Scalar.CType.convert_fixed, ← IntDomain.decode_word raw]
+  exact congrArg rep.decode (IntRep.encode_decode64 false raw)
 
 /-- Omitting a bound that agrees with the C representation is safe
     even when the original bytes are completely arbitrary. -/

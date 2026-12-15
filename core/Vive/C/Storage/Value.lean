@@ -119,6 +119,33 @@ def encodeNumber (n : Number) (len : Nat) : Data :=
   let pattern := n.ty.pattern n.val
   Array.ofFn (fun k : Fin len => .bits (pattern >>> (8*k.val)).toUInt8)
 
+/-- The scalar word fits one carrier. Keep the general representation for
+    other widths and lengths, including the 128-bit extension. -/
+private def encodeCarrier (n : Number) (len : Nat) : Data :=
+  if n.ty.bits = 64 ∧ len ≤ 8 then
+    let word := Core.intWord n.val
+    Array.ofFn (fun k : Fin len => .bits ((word >>> (8*k.val).toUInt64).toUInt8))
+  else encodeNumber n len
+
+@[csimp] private theorem encode_eq_carrier : encodeNumber = encodeCarrier := by
+  funext n len
+  unfold encodeCarrier
+  split
+  · rename_i h
+    unfold encodeNumber
+    apply congrArg Array.ofFn
+    funext i
+    have fit : 8*i.val < 64 := by have := i.isLt; omega
+    have hword : (Core.intWord n.val).toNat = n.ty.pattern n.val := by
+      simp [Core.intWord,Scalar.CType.pattern,h.1]
+      omega
+    apply congrArg Byte.bits
+    apply UInt8.toNat_inj.mp
+    rw [UInt64.toNat_toUInt8,UInt64.toNat_shiftRight,hword,
+      UInt64.toNat_ofNat_of_lt' (by omega : 8*i.val < 2^64),Nat.mod_eq_of_lt fit]
+    rfl
+  · rfl
+
 def decodeNumber (t : Scalar.CType) (data : Data) : Option Number := do
   let value ← data.foldrM (fun b n => do
     let .bits bits := b | none
