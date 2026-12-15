@@ -12,6 +12,7 @@ open ViveProofs.Concurrency.Routing
 open Scheduler (Task World Activation)
 open Vive.Runtime.Service (RunOptions)
 
+local instance : Repr ByteArray := ⟨fun bytes prec => reprPrec bytes.data prec⟩
 deriving instance Repr for ByteRegion
 
 structure Write where

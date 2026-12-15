@@ -58,7 +58,7 @@ inductive SharedSource : Value → Subarray Value → Prop where
 /-- A read-only projection carries precisely the selected octets. -/
 theorem sharedOctets_exact (source : SharedSource v cells)
     (typed : ∀ item ∈ cells.array, Shaped rs .octet item) :
-    ∃ data : ByteArray, sharedOctets v = .ok ⟨.immutable data.data,0,data.size⟩ ∧
+    ∃ data : ByteArray, sharedOctets v = .ok ⟨.immutable data,0,data.size⟩ ∧
       data.data.map Value.octet = IndexedBuffer.materialize cells := by
   obtain ⟨data,ran,eq⟩ := packed cells typed
   refine ⟨data,?_,eq⟩

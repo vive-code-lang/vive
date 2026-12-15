@@ -10,7 +10,7 @@ def Entry.lo (e : Entry) := e.start.toNat
 def Entry.hi (e : Entry) := e.lo+e.size.toNat
 def Entry.within (e : Entry) (p : Pool) := e.hi≤p.bytes.size
 def Entry.bytes (e : Entry) (p : Pool) := p.bytes.extract e.lo e.hi
-def Entry.image (e : Entry) (p : Pool) : ByteView := ⟨.immutable (e.bytes p),0,e.size.toNat⟩
+def Entry.image (e : Entry) (p : Pool) : ByteView := ⟨.immutable ⟨e.bytes p⟩,0,e.size.toNat⟩
 def Entry.slice (e : Entry) (p : Pool) := Value.slice (p.bytes.map Value.octet) e.lo e.hi
 
 namespace Entry
@@ -33,17 +33,16 @@ theorem shared : sharedOctets (e.slice p)=.ok (e.image p) := by
     rw [bounds.1];intro v hv
     obtain ⟨_,_,rfl⟩ := Array.mem_map.mp hv
     exact .octet
-  obtain ⟨data,got,cells⟩ := sharedOctets_exact (v:=e.slice p) .slice typed
-  change data.data.map Value.octet=IndexedBuffer.materialize s at cells
+  obtain ⟨⟨data⟩,got,cells⟩ := sharedOctets_exact (v:=e.slice p) .slice typed
+  change data.map Value.octet=IndexedBuffer.materialize s at cells
   rw [IndexedBuffer.materialize,bounds.1,bounds.2.1,bounds.2.2,←Array.map_extract] at cells
-  have same : data.data=e.bytes p := by
-    change data.data.map Value.octet=(e.bytes p).map Value.octet at cells
+  have same : data=e.bytes p := by
+    change data.map Value.octet=(e.bytes p).map Value.octet at cells
     refine Array.ext (by simpa using congrArg Array.size cells) ?_
     intro i hi hi'
     have seen := congrArg (fun xs => xs[i]?) cells
     simpa [hi,hi'] using seen
-  have length : data.size=e.size.toNat := by change data.data.size=_;rw [same,size_bytes h]
-  rw [same,length] at got
+  rw [same,ByteArray.size,size_bytes h] at got
   exact got
 
 theorem at_ (m : Memory) (i : Nat) (lt : i<e.size.toNat) :
@@ -51,10 +50,7 @@ theorem at_ (m : Memory) (i : Nat) (lt : i<e.size.toNat) :
   have seen : i<(e.bytes p).size := by rw [size_bytes h];exact lt
   have inside : e.lo+i<p.bytes.size := by unfold within hi at h;omega
   unfold Bytes.byte image
-  simp only [Nat.zero_add]
-  have region : ByteRegion.valid m.regions (.immutable (e.bytes p)) := True.intro
-  rw [getElem!_pos m.regions _ region]
-  change (⟨e.bytes p⟩ : ByteArray)[i]! = p.bytes[e.lo+i]!
+  simp only [Nat.zero_add,ByteRegion.get_immutable]
   rw [getElem!_pos (⟨e.bytes p⟩ : ByteArray) i seen,getElem!_pos p.bytes (e.lo+i) inside]
   exact Array.getElem_extract seen
 

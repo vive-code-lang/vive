@@ -32,7 +32,7 @@ theorem Shaped.table [Resources] {rows : List Nat} (read : rows.mapM (liveAt s) 
   exact typed i mem v at_
 
 theorem shared_image (made : sharedOctets value = .ok image) :
-    ∃ data : ByteArray, image = ⟨.immutable data.data,0,data.size⟩ := by
+    ∃ data : ByteArray, image = ⟨.immutable data,0,data.size⟩ := by
   unfold sharedOctets at made
   split at made <;> try contradiction
   all_goals

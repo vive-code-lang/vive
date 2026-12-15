@@ -55,7 +55,7 @@ def sharedOctets (value : Value) : Result ByteView := do
     | .compact _ c | .reference (.compact _ c) => pure c.pending.toArray.toSubarray
     | _ => throw "reference: expected shared octet storage"
   let data ← cells.foldlM pushOctet (ByteArray.emptyWithCapacity cells.size)
-  return ⟨.immutable data.data,0,data.size⟩
+  return ⟨.immutable data,0,data.size⟩
 
 def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Result (Bool × Option Value) := do
   let text := fun i => do

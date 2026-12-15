@@ -9,7 +9,7 @@ variable {f : Machine.Frame} {i : Nat} {m : Memory} {v : ByteView}
 /-- Every lane of a fitting field has a physical byte in the same
     occupied region. This includes fields read at a nonzero offset. -/
 def Addressed (m : Memory) (v : ByteView) (index size : Nat) :=
-  ∃ data, ((OctetLifetime.store m).held v.region = some data ∨ v.region = .immutable data.data) ∧
+  ∃ data, ((OctetLifetime.store m).held v.region = some data ∨ v.region = .immutable data) ∧
     ∀ lane < size, v.start+index+lane < data.size
 
 theorem addressed (backed : valid m v) (fit : index+size ≤ v.length) : Addressed m v index size := by
@@ -19,7 +19,7 @@ theorem addressed (backed : valid m v) (fit : index+size ≤ v.length) : Address
     exact ⟨data,.inl (by simp [eq,OctetLifetime.Store.held,ByteRegion.stored?,had]),fun _ _ => by omega⟩
   | immutable xs =>
     have room := (OctetLifetime.valid_immutable eq).mp backed
-    exact ⟨⟨xs⟩,.inr eq,fun _ _ => by simpa [ByteArray.size] using (show _ < xs.size by omega)⟩
+    exact ⟨xs,.inr eq,fun _ _ => by omega⟩
 
 theorem Reads.sources (proof : Reads f m) (site : f.proc.code[f.pc]? = some (.step op y n))
     (slot : i ∈ uses op) (read : readByteView f.slots i = .ok v) : valid m v :=

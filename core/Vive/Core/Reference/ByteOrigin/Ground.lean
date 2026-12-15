@@ -24,7 +24,7 @@ theorem Held.then (h : Held v) (sub : Within v w) : Held w := by
 theorem Held.backing (h : Held v) : ∃ data, v.region = .immutable data ∧ v.start + v.length ≤ data.size := by
   obtain ⟨raw,image,read,range⟩ := h
   obtain ⟨data,rfl⟩ := FrameOccupancy.Composition.shared_image read
-  exact ⟨data.data,range.region,by simpa using range.upper⟩
+  exact ⟨data,range.region,by simpa using range.upper⟩
 
 abbrev Ground := Label → ByteView → Prop
 

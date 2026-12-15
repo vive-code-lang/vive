@@ -8,9 +8,9 @@ namespace Vive.Core.Reference.ByteRegion
 variable {regions : Array ByteArray} {src dst : ByteRegion}
 
 @[simp] theorem get_stored (i : Nat) : regions[stored i]! = regions[i]! := rfl
-@[simp] theorem get_immutable (bytes : Array UInt8) : regions[immutable bytes]! = ⟨bytes⟩ := rfl
+@[simp] theorem get_immutable (bytes : ByteArray) : regions[immutable bytes]! = bytes := rfl
 @[simp] theorem get_stored? (i : Nat) : regions[stored i]? = regions[i]? := rfl
-@[simp] theorem get_immutable? (bytes : Array UInt8) : regions[immutable bytes]? = some ⟨bytes⟩ := rfl
+@[simp] theorem get_immutable? (bytes : ByteArray) : regions[immutable bytes]? = some bytes := rfl
 
 instance : LawfulGetElem (Array ByteArray) ByteRegion ByteArray valid where
   getElem?_def rs r dec := by

@@ -23,7 +23,7 @@ def source : Collection.Input :=
   r.bind Plan.bytes (x.physical,Octets.buffer x.bytes)
 def owner := value x.source Plan.string
 def slice := Value.slice (x.bytes.map Value.octet) 0 x.bytes.size
-def view : ByteView := ⟨.immutable x.bytes,0,x.bytes.size⟩
+def view : ByteView := ⟨.immutable ⟨x.bytes⟩,0,x.bytes.size⟩
 def query : Query := ⟨x.view,x.mem,x.policy,x.sized,.inr ⟨trivial,by
   change 0+x.bytes.size≤x.bytes.size;omega,rfl⟩⟩
 theorem octet (h : i<x.bytes.size) : x.query.data i=x.bytes[i]! := by
@@ -59,14 +59,14 @@ theorem shared : sharedOctets x.slice=.ok x.view := by
     obtain ⟨i,_,rfl⟩ := Array.mem_map.mp h
     exact .octet
   have sz : data.size=x.bytes.size := Array.size_map
-  obtain ⟨raw,run,same⟩ := FrameOccupancy.Composition.sharedOctets_exact
+  obtain ⟨⟨raw⟩,run,same⟩ := FrameOccupancy.Composition.sharedOctets_exact
     (v:=Value.slice data 0 data.size) (rs:=[]) .slice (by simpa [Array.toSubarray] using typed)
-  have eq : raw.data.map Value.octet=x.bytes.map Value.octet := by
+  have eq : raw.map Value.octet=x.bytes.map Value.octet := by
     simpa [IndexedBuffer.materialize,Array.toSubarray] using same
-  have original : raw.data=x.bytes := by
+  have original : raw=x.bytes := by
     have := congrArg (fun arr : Array Value => arr.map Octets.byte) eq
     simpa [Array.map_map,Function.comp_def,Octets.byte] using this
-  change sharedOctets (Value.slice data 0 x.bytes.size)=.ok ⟨.immutable x.bytes,0,x.bytes.size⟩
+  change sharedOctets (Value.slice data 0 x.bytes.size)=.ok ⟨.immutable ⟨x.bytes⟩,0,x.bytes.size⟩
   simpa [sz,ByteArray.size,original] using run
 end StringBytes
 end Vive.Core.Reference.Library.PackedKey.TextView

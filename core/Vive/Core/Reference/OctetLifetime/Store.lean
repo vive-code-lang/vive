@@ -83,7 +83,7 @@ end Store
 
 theorem valid_immutable (region : v.region = .immutable data) :
     valid m v ↔ v.start + v.length ≤ data.size := by
-  simp [valid,region,ByteRegion.valid,ByteRegion.stored?,ByteArray.size]
+  simp [valid,region,ByteRegion.valid,ByteRegion.stored?]
 
 theorem valid_iff (stored : v.region = .stored i) :
     valid m v ↔ ∃ data, (store m).read i = some data ∧ v.start+v.length ≤ data.size := by

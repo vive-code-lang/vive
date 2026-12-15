@@ -31,7 +31,7 @@ theorem issueShared (raw : runOp policy s m (.host (.shareBytes i src)) = .ok ou
     ∃ value cells, ∃ bytes : ByteArray, liveAt s src = .ok value ∧
       FrameOccupancy.Composition.SharedSource value cells ∧
       bytes.data.map Value.octet = IndexedBuffer.materialize cells ∧
-      out = ⟨true,s.set! i (some (.byteView ⟨.immutable bytes.data,0,bytes.size⟩)),m⟩ := by
+      out = ⟨true,s.set! i (some (.byteView ⟨.immutable bytes,0,bytes.size⟩)),m⟩ := by
   obtain ⟨value,view,live,made,rfl⟩ := FrameOccupancy.Composition.shared_issued raw
   unfold sharedOctets at made
   split at made <;> try contradiction

@@ -19,9 +19,13 @@ structure RunPolicy where
 
 namespace Reference
 
+local instance : DecidableEq ByteArray
+  | ⟨xs⟩, ⟨ys⟩ => decidable_of_iff (xs = ys) (by simp)
+
+/-- Windows into an immutable region read the same packed bytes. -/
 inductive ByteRegion
   | stored (id : Nat)
-  | immutable (payload : Array UInt8)
+  | immutable (payload : ByteArray)
   deriving Inhabited, DecidableEq, BEq
 
 instance : Coe Nat ByteRegion where coe := .stored
@@ -37,7 +41,7 @@ instance (regions : Array ByteArray) (r : ByteRegion) : Decidable (ByteRegion.va
 def ByteRegion.payload (regions : Array ByteArray) (r : ByteRegion) (h : ByteRegion.valid regions r) : ByteArray :=
   match r with
   | .stored id => regions[id]'h
-  | .immutable data => ⟨data⟩
+  | .immutable data => data
 
 instance : GetElem (Array ByteArray) ByteRegion ByteArray ByteRegion.valid where
   getElem := ByteRegion.payload
@@ -54,10 +58,10 @@ def ByteRegion.set (r : ByteRegion) (regions : Array ByteArray) (data : ByteArra
 instance : GetElem? (Array ByteArray) ByteRegion ByteArray ByteRegion.valid where
   getElem? regions
     | .stored id => regions[id]?
-    | .immutable data => some ⟨data⟩
+    | .immutable data => some data
   getElem! regions
     | .stored id => regions[id]!
-    | .immutable data => ⟨data⟩
+    | .immutable data => data
 
 /-- Windows identify mutable storage or retain the bytes of a shared input. -/
 structure ByteView where

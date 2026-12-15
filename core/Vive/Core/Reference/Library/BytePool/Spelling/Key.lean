@@ -9,7 +9,7 @@ namespace Vive.Core.Reference.Library.BytePool
 abbrev Spelling := {xs : Array UInt8 // xs.size<UInt64.size}
 
 namespace Spelling
-def bytes (k : Spelling) : ByteView := ⟨.immutable k.val,0,k.val.size⟩
+def bytes (k : Spelling) : ByteView := ⟨.immutable ⟨k.val⟩,0,k.val.size⟩
 def model (k : Spelling) : PackedKey.Query where
   view := k.bytes
   mem := {}
@@ -17,9 +17,7 @@ def model (k : Spelling) : PackedKey.Query where
   sized := k.property
   backed := by
     refine Or.inr ⟨True.intro,?_,rfl⟩
-    change 0+k.val.size ≤ (#[] : Array ByteArray)[ByteRegion.immutable k.val]!.size
-    rw [getElem!_pos _ _ (show ByteRegion.valid #[] (.immutable k.val) from True.intro)]
-    exact Nat.le_of_eq (Nat.zero_add _)
+    simp [bytes,ByteArray.size]
 def raw (k : Spelling) := Digest.hash k.model
 
 instance : WordMap.KeyForm Spelling where
@@ -31,9 +29,7 @@ instance : WordMap.KeyForm Spelling where
 
 theorem at_ (k : Spelling) (i : Nat) (lt : i<k.val.size) : k.model.data i=k.val[i] := by
   unfold UTF8.Request.data Bytes.byte model bytes
-  simp only [Nat.zero_add]
-  rw [getElem!_pos _ _ (show ByteRegion.valid #[] (.immutable k.val) from True.intro)]
-  change (⟨k.val⟩ : ByteArray)[i]! = _
+  simp only [Nat.zero_add,ByteRegion.get_immutable]
   rw [getElem!_pos (⟨k.val⟩ : ByteArray) i lt];rfl
 
 def ofQuery (q : PackedKey.Query) : Spelling :=
