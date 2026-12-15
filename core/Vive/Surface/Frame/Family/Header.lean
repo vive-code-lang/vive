@@ -80,6 +80,7 @@ structure Scope where
   sites : Array RowOrigin := #[]
   typeAt? : StaticWord.TypeAt := fun _ name _ => some name
   wrapping : Bool := false
+  workerRoles : Array Token → List (String × String) := fun _ => []
 
 def Scope.tracksSites (s : Scope) := s.bindings?.isSome || !s.sites.isEmpty
 

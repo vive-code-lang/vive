@@ -18,8 +18,8 @@ private def Prior (path : String) (n : Nat) :=
 
 private theorem copied (s : Selected codes path ts i (.family f) first body) (term : EndMarker ts)
     (prior : Prior path ts.size) :
-    Result path (copy codes path (pattern pending ts i levels f first body codes.sites) acc row) := by
-  let p := pattern pending ts i levels f first body codes.sites
+    Result path (copy codes path (pattern pending ts i levels f first body codes) acc row) := by
+  let p := pattern pending ts i levels f first body codes
   let bound := (p.bind row).1
   have spec : p.Binds row bound := p.bind_iff.mp rfl
   have small := s.smaller spec

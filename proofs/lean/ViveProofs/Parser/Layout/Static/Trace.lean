@@ -132,7 +132,7 @@ private theorem chosen (env ts lex i t) : Located t (Template.renamed env ts lex
 theorem Pattern.template (p : Pattern) (row : Array String × Nat) :
     Traced p.origins (p.bind row).2.template.toList := by
   change Traced p.origins (Frame.RowBinding.prepared (Frame.RowBinding.columns p.parent p.selection row).1
-    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.lexical).toList
+    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) {p.lexical with cells := (Frame.RowBinding.columns p.parent p.selection row).2}).toList
   rw [Template.prepared_eq,Array.toList_mapIdx,Template.dedent_eq]
   intro t hit
   obtain ⟨k,inside,rfl⟩ := List.mem_mapIdx.mp hit
@@ -243,7 +243,7 @@ theorem prepared (bind : Pattern.Binds p row made) :
   cases Option.some.inj eq
   refine ⟨?_,p.template row⟩
   change (Frame.RowBinding.prepared (Frame.RowBinding.columns p.parent p.selection row).1
-    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.lexical).size+1 = (made.push p.marker).size
+    (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) {p.lexical with cells := (Frame.RowBinding.columns p.parent p.selection row).2}).size+1 = (made.push p.marker).size
   rw [Template.prepared_size,Array.size_push,dedent_size,Template.Substituted.size bind]
 
 end ViveProofs.Parser.Layout.Static

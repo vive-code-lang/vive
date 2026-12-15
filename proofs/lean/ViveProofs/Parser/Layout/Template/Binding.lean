@@ -74,7 +74,7 @@ def point (ts : Array Token) (outer : Frame.Substitution.Bindings)
   let view := sources.columns env t
   let plain := Frame.RowBinding.unbound view t || Frame.RowBinding.Lexical.literal sources view ts i t
   let value := if plain then t else Frame.RowBinding.token view t sources
-  (env,Frame.RowBinding.descend ts env live i value.text sources.rows)
+  (env,Frame.RowBinding.descend ts env live i value.text sources)
 
 /-- A continuation in an indented body or an open inline selector
     reads the shadowed binding even at a shallower physical column. -/
@@ -363,7 +363,7 @@ theorem descend_eq (h : i < (ts : Array Token).size) :
     let b := sources.columns outer ts[i]
     let plain := Frame.RowBinding.unbound b ts[i] || Frame.RowBinding.Lexical.literal sources b ts i ts[i]
     let value := if plain then ts[i] else Frame.RowBinding.token b ts[i] sources
-    Frame.RowBinding.descend ts outer live i value.text sources.rows = scopes sources env ts (i+1) := by
+    Frame.RowBinding.descend ts outer live i value.text sources = scopes sources env ts (i+1) := by
   simp only [bindingsAt,scopes,dif_pos h,point]
 
 theorem emitted_eq (live : i < (ts : Array Token).size) :
@@ -467,15 +467,16 @@ abbrev Instantiated (names values : Array String) (removed : Nat) (ts out : Arra
 theorem apply_iff {f : Frame.Family} {row : Array String × Nat} :
     (Frame.RowBinding.apply parent f row (Frame.RowBinding.dedent (rowTemplate ts) removed) sources).1 = out ↔
       Substituted (Frame.RowBinding.columns parent f row).1 removed ts out
-        (Frame.RowBinding.columns parent f row).2 sources := by
+        (Frame.RowBinding.columns parent f row).2 {sources with cells := (Frame.RowBinding.columns parent f row).2} := by
   rw [aligned_eq]
   let body := aligned (rowTemplate ts) removed
   let sel := Frame.RowBinding.columns parent f row
-  let issued := Frame.RowBinding.prepared sel.1 body sources
+  let scope := {sources with cells := sel.2}
+  let issued := Frame.RowBinding.prepared sel.1 body scope
   have eq : (Frame.RowBinding.apply parent f row body sources).1.toList =
-      issued.toList.mapIdx (resolvedCopy sources sel.2 sel.1 issued) := by
-    simpa [Frame.RowBinding.apply,scopes,sel,issued] using
-      walk_eq sources sel.2 sel.1 issued 0 (Array.mkEmpty issued.size) #[]
+      issued.toList.mapIdx (resolvedCopy scope sel.2 sel.1 issued) := by
+    simpa [Frame.RowBinding.apply,scopes,scope,sel,issued] using
+      walk_eq scope sel.2 sel.1 issued 0 (Array.mkEmpty issued.size) #[]
   constructor
   · rintro rfl
     exact ⟨_,source ts,by simpa using eq⟩
@@ -491,7 +492,7 @@ private theorem fields (names values : Array String) (k : String) :
 
 theorem row_iff {f : Frame.Family} {row : Array String × Nat} :
     (Frame.RowBinding.apply none f row (Frame.RowBinding.dedent (rowTemplate ts) removed) sources).1 = out ↔
-      Instantiated f.names row.1 removed ts out (f.origins row.2) sources := by
+      Instantiated f.names row.1 removed ts out (f.origins row.2) {sources with cells := f.origins row.2} := by
   rw [apply_iff]
   simp only [Instantiated,Frame.RowBinding.columns,Frame.Family.origins,fields,Std.HashMap.contains_empty,Bool.false_or]
 

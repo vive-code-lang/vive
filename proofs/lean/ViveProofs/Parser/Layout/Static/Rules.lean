@@ -63,16 +63,16 @@ structure Pattern where
   shift : Nat
   selection : Frame.Family
   splice : Bool
-  sources : Array Frame.RowOrigin
+  scope : Frame.Family.Scope
   first : Nat
   parent : Outer
 
-def pattern (pending : Outer) (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) (sources : Array Frame.RowOrigin) : Pattern :=
+def pattern (pending : Outer) (ts : Array Token) (i : Nat) (levels : List Level) (f : Frame.Family) (first : Nat) (body : Region) (scope : Frame.Family.Scope) : Pattern :=
   ⟨ts.extract first body.stop,ts.back!,anchor ts i levels,body.shift + removed ts i levels,
-   f,ts[i+1]!.text != "for",sources,first,pending.map (·.inside i)⟩
+   f,ts[i+1]!.text != "for",scope,first,pending.map (·.inside i)⟩
 
 def Pattern.raw (p : Pattern) :=
-  p.parent.elim p.source fun enclosing => enclosing.body p.first p.source p.selection.names p.sources
+  p.parent.elim p.source fun enclosing => enclosing.body p.first p.source p.selection.names p.scope.sites
 
 /-- The number of operands already emitted is the source index. -/
 theorem indexed_copy (xs : Array α) (read : Nat → α → β) :
@@ -96,14 +96,14 @@ theorem Pattern.length (p : Pattern) : p.raw.size = p.source.size := by
     simp (config := { zeta := false }) only [Frame.RowBinding.Context.body,indexed_copy] <;> simp
 
 def Pattern.lexical (p : Pattern) :=
-  Frame.RowBinding.lexical p.parent p.sources p.selection.names p.anchor.line
+  Frame.RowBinding.lexical p.parent p.scope p.selection.names p.anchor.line
 
 def Pattern.bind (p : Pattern) (row : Array String × Nat) :=
   Frame.RowBinding.apply p.parent p.selection row (Frame.RowBinding.dedent (Frame.rowTemplate p.raw) p.shift) p.lexical
 
 def Pattern.Binds (p : Pattern) (row : Array String × Nat) (out : Array Token) :=
   let selected := Frame.RowBinding.columns p.parent p.selection row
-  Template.Substituted selected.1 p.shift p.raw out selected.2 p.lexical
+  Template.Substituted selected.1 p.shift p.raw out selected.2 {p.lexical with cells := selected.2}
 
 theorem Pattern.bind_iff (p : Pattern) : (p.bind row).1 = out ↔ p.Binds row out :=
   Template.apply_iff
@@ -117,7 +117,7 @@ def Pattern.block (p : Pattern) (codes : Frame.Family.Scope) (n : Nat) (ts : Arr
   else p.anchor.toSite.token "<indent>" :: (ts.toList.dropLast ++ [p.anchor.toSite.token "<dedent>"])
 
 theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
-    (bind : (pattern pending ts i levels f first body codes.sites).Binds values out) :
+    (bind : (pattern pending ts i levels f first body codes).Binds values out) :
     (out.push ts.back!).size < ts.size := by
   have bound := Template.Substituted.bound bind
   rw [Pattern.length] at bound
@@ -149,7 +149,7 @@ inductive Walk : Outer → Frame.Family.Scope → String → Array Token → Nat
       (tail : Walk pending codes path ts body.stop (child ts i levels body test) xs) :
       Walk pending codes path ts i levels xs
   | family (apply_ : Selected codes path ts i (.family f) first body)
-      (copies : Copies codes path (pattern pending ts i levels f first body codes.sites) f.rows.toList.zipIdx chunks)
+      (copies : Copies codes path (pattern pending ts i levels f first body codes) f.rows.toList.zipIdx chunks)
       (tail : Walk pending codes path ts body.stop (scope i levels) xs) :
       Walk pending codes path ts i levels (chunks ++ xs)
 

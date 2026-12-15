@@ -208,7 +208,7 @@ private def Callables.copiedTokens (calls : Callables) (range : TokenRole) (ts :
     | .select cells headers =>
       let env := cellBindings cells
       let sites := cellSites cells
-      (RowBinding.walk (rowTemplate tokens) env 0 [] #[] sites ⟨calls.bodySites,headers⟩).1
+      (RowBinding.walk (rowTemplate tokens) env 0 [] #[] sites {rows := calls.bodySites,headers}).1
     | .copy line stamp =>
       let scope : Family.Scope := {sites := calls.bodySites}
       tokens.map (Logical.Static.copyToken (scope.privateRoots line) line stamp)) ts

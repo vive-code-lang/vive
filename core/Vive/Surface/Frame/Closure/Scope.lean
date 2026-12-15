@@ -237,6 +237,40 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     else Logical.localHeader origin site.file scope b.fn worker b.params typeName?
   return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}
 
+/-- Static shadowing and closure capture use the same label and slot
+    for each formal, group root, private alias and opened field. -/
+private def foldWorkerRoles (calls : Callables) (site : Site) (h : Logical.Header)
+    (shapes : RecordShapes) (aliases : List (String × NamedPlace))
+    (bind : α → String → String → α) (init : α) : α := Id.run do
+  let formals := h.declaration.procedure.get!.frame.formals
+  let labels := Std.HashMap.ofList h.declaration.sourceSlots
+  let add := fun acc slot => bind acc (labels.getD slot slot) slot
+  let mut names := formals.foldl (fun m f => add m f.name) init
+  for p in h.inputs do
+    if let some root := p.inputPath.head? then names := add names root
+  for (key,_) in aliases do names := add names key
+  let openings := h.bindings
+  if openings.isEmpty then return names
+  let types := Std.HashMap.ofList (formals.map fun f => (f.name,f.type.getD "word"))
+  for b in openings do
+    let .ok fields := b.resolve calls shapes types {} b.path [] | continue
+    for (key,_) in fields do
+      let label := key.operandName.text
+      let slot := if (calls.fragment? key.toSite).isSome then workerKey site label else key.text
+      names := bind names label slot
+  return names
+
+/-- Project the selected contract in its own scope before a surrounding
+    column can replace an implicit input or opened field. -/
+def inheritedRoles (parent : Logical.Header) (calls : Callables) (shapes : RecordShapes)
+    (codes : Codes) (row : Array Token) : List (String × String) := Id.run do
+  let typeName? := calls.typeName? (Dimension.declared codes)
+  let .ok b _ := binding {path := "", tokens := row, typeName?} | return []
+  let site := parent.declaration.header
+  let .ok env := b.spec.mapM (Environment.resolve calls site · "worker" calls.parameters) | return []
+  let .ok (h,aliases) := b.header "" site calls typeName? parent.headers.defaults parent.exits none env "worker" | return []
+  return foldWorkerRoles calls b.fn.toSite h shapes aliases (fun names label slot => (label,slot)::names) []
+
 /-- Formals and fields opened by the signature are worker names.
     Captures and caller aliases stay in their own lexical scopes. -/
 def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes : RecordShapes)
@@ -244,25 +278,10 @@ def workerCalls (calls : Callables) (site : Site) (h : Logical.Header) (shapes :
   let owners := calls.workerOwners site
   if owners.isEmpty then
     return {calls with workerFormals := calls.workerFormals.filter (fun name _ => !shadow name)}
-  let formals := h.declaration.procedure.get!.frame.formals
-  let labels := Std.HashMap.ofList h.declaration.sourceSlots
   let place := fun (names : Std.HashMap String (List ((String × Nat) × String))) label slot =>
     let roles := owners.map fun owner => (owner,slot)
     names.insert label (roles ++ (names.getD label []).filter (·.2 != slot))
-  let bind := fun names slot => place names (labels.getD slot slot) slot
-  let mut names := formals.foldl (fun m f => bind m f.name) calls.workerFormals
-  for p in h.inputs do
-    if let some root := p.inputPath.head? then names := bind names root
-  for (key,_) in aliases do names := bind names key
-  let openings := h.bindings
-  if openings.isEmpty then return {calls with workerFormals := names}
-  let types := Std.HashMap.ofList (formals.map fun f => (f.name,f.type.getD "word"))
-  for b in openings do
-    let .ok fields := b.resolve calls shapes types {} b.path [] | continue
-    for (key,_) in fields do
-      let label := key.operandName.text
-      let slot := if (calls.fragment? key.toSite).isSome then workerKey site label else key.text
-      names := place names label slot
+  let names := foldWorkerRoles calls site h shapes aliases place calls.workerFormals
   return {calls with workerFormals := names}
 
 structure Enclosing where

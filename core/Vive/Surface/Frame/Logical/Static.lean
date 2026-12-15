@@ -176,7 +176,7 @@ def walk (pending : Option RowBinding.Context) (tables : Family.Scope) (path : S
       let source := tokens.extract first body.stop
       let splice := tokens[i+1]!.text != "for"
       let outer := if selection.rows.size > 1 then copyScope tables anchor.line source else none
-      let rows ← RowBinding.foldM pending i anchor.line first source (body.shift+removed) selection tables.sites out fun acc index bound context => do
+      let rows ← RowBinding.foldM pending i anchor.line first source (body.shift+removed) selection tables out fun acc index bound context => do
         let nested ← expand (some context) tables path (bound.push tokens.back!)
         return enclose acc anchor splice nested outer index
       walk pending tables path tokens body.stop active rows

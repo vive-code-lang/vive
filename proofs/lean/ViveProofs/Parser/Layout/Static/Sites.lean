@@ -12,7 +12,7 @@ private theorem placed (live : i+1 < ts.size) : Origin ts.toList.dropLast (ancho
   ⟨_,earlier live,rfl,rfl,Nat.sub_le _ _,.inl rfl⟩
 
 private theorem parents (h : Selected codes path ts i (.family f) first body) (src : Sourced roots pending ts) :
-    Traced roots (pattern pending ts i levels f first body codes.sites).origins := by
+    Traced roots (pattern pending ts i levels f first body codes).origins := by
   obtain ⟨u,mem,loc⟩ := placed (levels:=levels) h.live
   obtain ⟨t,orig,raw⟩ := src.written u mem
   exact Traced.cons ⟨t,orig,raw.trans loc⟩ (src.part h.bounds.2.2)

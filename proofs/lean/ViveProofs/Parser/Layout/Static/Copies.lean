@@ -17,7 +17,7 @@ def Pattern.Ready (p : Pattern) (codes : Frame.Family.Scope) (path : String) :=
       Expansion (some (p.bind row).2) codes path (bound.push p.marker) out)
 
 theorem Selected.ready (h : Selected codes path ts i (.family f) first body) (prior : Earlier path ts.size) :
-    (pattern pending ts i levels f first body codes.sites).Ready codes path := fun bound => prior (h.smaller bound)
+    (pattern pending ts i levels f first body codes).Ready codes path := fun bound => prior (h.smaller bound)
 
 def copy (codes : Frame.Family.Scope) (path : String) (p : Pattern) (out : Array Token) (row : Array String × Nat) := do
   let bound := (p.bind row).1

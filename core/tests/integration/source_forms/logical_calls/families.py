@@ -552,6 +552,49 @@ pub fn caller(tag:word):word
         self.source.write_text(source.replace("  i := 50\n", "").replace("Select(x,i)", "Select(x,7)"))
         self.assert_rejected([VIVE, "check", self.source], "no visible place 'i'")
 
+    def test_worker_and_caller_keep_their_own_static_columns(self):
+        fn = self.export("""record Cell i:word derive copy forget
+signature Input(i:word)
+fragment Select(place dst)
+  static for i in [40]
+    take_one := fn(..Input):word
+      return i
+    dst = take_one(1)?
+fragment Visit(place dst)
+  worker := fn(i:word):word
+    ..body
+    return i
+  dst = worker(1)?
+pub fn caller(tag:word) -> first second third:word
+  i := 50
+  a b := 0 0
+  expand Select(a)
+  static for i in [40]
+    expand Visit(b)
+      if tag == 1 return i
+    sum := fn(p(..):Cell):word => i + {i}
+    third = sum(Cell(1))?
+  first second = a b
+""", [WORD])
+        self.assertEqual(observe(fn, 0), (1, 1, 41))
+        self.assertEqual(observe(fn, 1), (1, 40, 41))
+        self.check_framed("sourceEvaluation")
+
+    def test_worker_contract_in_a_cell_keeps_its_module(self):
+        (self.work / "provider.vive").write_text("""pub signature Input(j:word)
+pub fragment Read(place dst, syntax contract)
+  static for (decl,i) in [(contract,40)]
+    f := fn(..decl):word
+      return i
+    dst = f(1)?
+""")
+        fn = self.export("""import provider (Read)
+signature Input(i:word)
+pub fn caller() -> out:word
+  expand Read(out, Input)
+""", [], outputs=1)
+        self.assertEqual(observe(fn), (1,))
+
     def test_fragment_worker_suggests_the_written_input(self):
         source = """signature Args(`return`:word)
 fragment Bump(place dst)

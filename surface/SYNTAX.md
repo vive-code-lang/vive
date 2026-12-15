@@ -4261,6 +4261,11 @@ pub fn run(tag:word):word
   return answer
 ```
 
+Enclose the `expand` and its block in `static for i in [40]`.
+Now `run(0)` returns 41 and `run(1)` returns 40. The worker still
+receives 1 if you declare `signature Args(i:word)` and write
+`pick := fn(..Args):word`.
+
 To let the block name the worker's argument, pass its name to a
 `syntax key` input and write `fn({key}:word)`. The same choice applies
 to group names, opened fields and the resident in an indexed edit.

@@ -20,7 +20,7 @@ def resume (pending : Outer) (codes : Frame.Family.Scope) (path : String) (ts : 
     let enabled ← choose path ts[i]! i levels test
     walk pending codes path ts (if enabled then first else body.stop) (child ts i levels body test) acc
   | .family f => do
-    let next ← f.rows.toList.zipIdx.foldlM (copy codes path (pattern pending ts i levels f first body codes.sites)) acc
+    let next ← f.rows.toList.zipIdx.foldlM (copy codes path (pattern pending ts i levels f first body codes)) acc
     walk pending codes path ts body.stop (scope i levels) next
 
 private def ordinary (ts : Array Token) (i : Nat) :=

@@ -204,12 +204,13 @@ def workerInput (s : Callables) (owner : String × Nat) (name : String) :=
 
 /-- Keep the grammatical spelling until a reader selects a place. -/
 def workerToken (s : Callables) (t : Token) : Token := Id.run do
-  let name := t.unquoted.text
+  let source := if t.role matches .spelling _ then t.operandName else t
+  let name := source.unquoted.text
   let some roles := s.workerFormals[name]? | return t
   let some owner := s.fragment? t.toSite | return t
   let some slot := roles.lookup owner.definition | return t
-  if slot == name then return t
-  return {t with role := .privateWord slot}
+  if slot == t.unquoted.text then return t
+  return {source with role := .privateWord slot}
 
 def workerTokens (s : Callables) (tokens : Array Token) :=
   if s.workerFormals.isEmpty then tokens else tokens.mapIdx fun i t =>

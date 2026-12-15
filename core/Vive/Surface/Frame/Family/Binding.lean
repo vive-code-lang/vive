@@ -84,6 +84,7 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
   for j in [head+1:ts.size] do
     let t := ts[j]!
     if t.line != line then return depth != 0 || Logical.Rows.continued ts j
+    if t.text == ".." || j == head+1 && t.text == ":" then return true
     let mark := Logical.Rows.singleByte t.text
     if mark == Lexer.ascii '(' || mark == Lexer.ascii ')' || mark == Lexer.ascii ':' || mark == Lexer.ascii ',' then
       depth := Logical.Rows.depthAfter t.text depth
@@ -97,6 +98,8 @@ private def overlapsWorker (ts : Array Token) (head : Nat) (env : Substitution.B
 structure Lexical where
   rows : Array RowOrigin := #[]
   headers : RowHeaders := []
+  workerRoles : Array Token → List (String × String) := fun _ => []
+  cells : RowSites := none
 
 /-- A helper's literal stays in its definition. Inputs supplied to
     the enclosing directive can still pass through that helper. -/
@@ -254,25 +257,7 @@ private def workerHead? (ts : Array Token) (i : Nat) (env : Substitution.Binding
   let start := i - Logical.Calls.through i (fun j => ts[i-1-j]!.line == ts[i]!.line) 0
   let column := ts[start]!.column
   let stop := Logical.Rows.stop ts head ts.size
-  (column,stop,ts[stop]?.any (·.column > column))
-
-/-- Names written in a worker head bind before selecting a static row.
-    A type annotation and an explicit interpolation still see the row. -/
-private def workerScope (sources : Array RowOrigin) (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
-  let head ← workerHead? ts i outer
-  guard (overlapsWorker ts head outer)
-  let (column,stop,nested) := workerExtent ts i head
-  let row := (ts.extract head stop).push (ts[head]!.toSite.token "<eof>")
-  let (roles,annotations) ← Logical.workerHeader? row 0 nested
-  let names := roles.filterMap fun t =>
-    let name := t.placeKey.text
-    if outer.contains name && !name.contains '{' && !interpolated sources t then some name else none
-  guard (!names.isEmpty)
-  let inner := names.foldl (fun (env : Substitution.Bindings) name =>
-    let key := "{" ++ name ++ "}"
-    let env := env.erase name
-    if env.contains key then env else env.insert key (outer.getD name name)) outer
-  return ⟨column,head,head,head+1,outer,inner,none,0,some (.ofList (annotations.map (· + head)))⟩
+  (start,column,stop,ts[stop]?.any (·.column > column))
 
 /-- A matching delimiter ends an inline selection. An indented scope
     ends only at the beginning of a logical row. -/
@@ -467,7 +452,7 @@ def inType (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (follows :
     !(ts[i-1-j]!.text matches ":=" | "=>" | ";" | "<indent>" | "<dedent>")) 0
   unless rhs > 0 && ts[rhs-1]!.text == ":=" do return false
   let some head := workerHead? ts (rhs-1) env | return false
-  let (_,stop,nested) := workerExtent ts (rhs-1) head
+  let (_,_,stop,nested) := workerExtent ts (rhs-1) head
   return i < stop && Logical.Layout.Line.headerBody (ts.extract head stop) 1 (follows || nested)
 
 /-- Application lookahead treats explicit counts as numbers. Preserve
@@ -623,12 +608,57 @@ def placeSite (t : Token) := match t.role with
     else if i < s.binder || i >= s.selector then s.outer
     else if ts[i-1]!.text == "{" then {} else s.inner
 
+/-- A contract supplied by a cell retains its lexical module. -/
+@[noinline] private def contractToken (lex : Lexical) (env : Substitution.Bindings)
+    (ts : Array Token) (i : Nat) (t : Token) :=
+  let view := lex.columns env t
+  if lex.literal view ts i t then t else
+    resolveCell view ts i (selected lex lex.cells view ts i t (token view t lex))
+
+/-- Names written in a worker head bind before selecting a static row.
+    A type annotation and an explicit interpolation still see the row. -/
+private def workerScope (lex : Lexical) (ts : Array Token) (i : Nat)
+    (outer : Substitution.Bindings) (edit : Bool) : Option Scope := do
+  let head ← if edit then some i else workerHead? ts i outer
+  let contextual := !edit && ts[head+1]?.any (fun t => t.line != ts[head]!.line || t.text == "=>")
+  guard (contextual || overlapsWorker ts head outer)
+  let (start,column,stop,nested) := workerExtent ts i head
+  let row := (ts.extract head stop).push (ts[head]!.toSite.token "<eof>")
+  let (roles,annotations) ← if edit then do
+    guard (nested && (token outer ts[start]!).text == "edit")
+    some (Logical.workerNames row 1)
+  else Logical.workerHeader? row 0 nested
+  let names := roles.filterMap fun t =>
+    let name := t.placeKey.text
+    if outer.contains name && !name.contains '{' && !interpolated lex.rows t && !lex.free t name then some name else none
+  let spread := (row.find? (fun t => t.text == ".." || t.text == "=>")).any (·.text == "..")
+  let inherited := if edit || !(contextual || row[1]?.any (·.text == ":") || spread) then [] else
+    let header := (ts.extract start head) ++ row
+    lex.workerRoles <| header.mapIdx fun offset t =>
+      let j := start+offset
+      if j ≤ head || annotations.contains (j-head) then contractToken lex outer ts j t else t.operandName
+  -- A supplied keyword need not supply the signature. A private slot
+  -- can hide only columns visible to the worker declaration's author.
+  let author := (lex.rows[ts[head]!.line-1]?.bind (·.literal?)).bind (·.inputs?)
+  let names := names ++ inherited.flatMap fun (name,slot) =>
+    if roles.any (fun t => t.operandName.unquoted.text == name) then [] else
+      let spelling := if privateName name then name else Surface.spellName (Source.memberName name)
+      let key? := (author.bind (·.find? spelling)).map (privateSymbol ∘ SuppliedInput.text)
+      (spelling :: key?.toList).filter fun key => outer.contains key &&
+        (slot == name || author.all (fun a => visible lex.rows lex.headers a.definition key))
+  guard (!names.isEmpty)
+  let inner := names.foldl (fun (env : Substitution.Bindings) name =>
+    let key := "{" ++ name ++ "}"
+    let env := env.erase name
+    if env.contains key then env else env.insert key (outer.getD name name)) outer
+  return ⟨column,head,head,head+1,outer,inner,none,0,some (.ofList (annotations.map (· + head)))⟩
+
 @[inline] def descend (ts : Array Token) (env : Substitution.Bindings)
-    (live : List Scope) (i : Nat) (head : String) (sources : Array RowOrigin) : List Scope :=
+    (live : List Scope) (i : Nat) (head : String) (lex : Lexical) : List Scope :=
   if head == "static" && !env.isEmpty then
     (nestedScope ts i env).elim live (· :: live)
-  else if head == ":=" && !env.isEmpty then
-    (workerScope sources ts i env).elim live (· :: live)
+  else if (head == ":=" || head == "as" && ts[i-1]?.any (·.text == "]")) && !env.isEmpty then
+    (workerScope lex ts i env (head == "as")).elim live (· :: live)
   else live
 
 abbrev InnerRows := Array (Option Substitution.Bindings)
@@ -653,7 +683,7 @@ def walk (ts : Array Token) (outer : Substitution.Bindings) (i : Nat)
     let view := if skip then env else lex.columns env t
     let plain := skip || lex.literal view ts i t
     let value := if plain then t else token view t lex
-    let next := descend ts env live i value.text sources
+    let next := descend ts env live i value.text lex
     let emitted := if plain then t else resolveCell view ts i (selected lex sites view ts i t value)
     walk ts outer (i+1) next (out.push emitted) sites lex (remember scopes ts.size i emitted stack env)
   else (out,scopes)
@@ -664,10 +694,11 @@ termination_by ts.size-i
 structure Context where
   template : Array Token
   env : Substitution.Bindings
-  sites : RowSites
   scopes : InnerRows
   fallback : List String
   lexical : Lexical
+
+abbrev Context.sites (p : Context) := p.lexical.cells
 
 /-- A worker leaves a braced fallback for each hidden bare column.
     A nearer bare binder takes precedence over that fallback only. -/
@@ -781,8 +812,9 @@ def columns (parent : Option Context) (f : Family) (row : Array String × Nat) (
       if f.names.contains (Family.unbraced key) then env.erase key else env) p.env
     (Substitution.addColumns env f.names row.1,sites)
 
-def lexical (parent : Option Context) (origins : Array RowOrigin) (names : Array String) (line : Nat) : Lexical :=
-  if origins.isEmpty then {} else ⟨origins,(names,line) :: parent.elim [] (·.lexical.headers)⟩
+def lexical (parent : Option Context) (tables : Family.Scope) (names : Array String) (line : Nat) : Lexical :=
+  let headers := if tables.sites.isEmpty then [] else (names,line) :: parent.elim [] (·.lexical.headers)
+  {rows := tables.sites,headers,workerRoles := tables.workerRoles}
 
 /-- Exact binders win. A quoted declaration cannot use the bare fallback. -/
 @[inline] private def alias? (aliases : Substitution.Bindings) (key : String)
@@ -926,20 +958,21 @@ def prepared (env : Substitution.Bindings) (ts : Array Token) (lex : Lexical) :=
 @[inline] def apply (parent : Option Context) (f : Family) (row : Array String × Nat)
     (template : Array Token) (lex : Lexical) : Array Token × Context :=
   let (env,sites) := columns parent f row template.size
+  let lex := {lex with cells := sites}
   let template := prepared env template lex
   let (bound,scopes) := walk template env 0 [] (Array.mkEmpty template.size) sites lex
   let fallback := parent.elim [] fun p => p.fallback.filter fun key => env.contains key && !f.names.contains key
-  (bound,⟨template,env,sites,scopes,fallback,lex⟩)
+  (bound,⟨template,env,scopes,fallback,lex⟩)
 
 /-- Select each row in source order. Statement and operand readers
     share the authored template, indentation and enclosing columns. -/
 @[inline] abbrev foldM (outer : Option Context) (i line first : Nat) (source : Array Token) (removed : Nat)
-    (f : Family) (origins : Array RowOrigin) (out : Array Token)
+    (f : Family) (tables : Family.Scope) (out : Array Token)
     (visit : Array Token → Nat → Array Token → Context → Except String (Array Token)) :=
   let parent := outer.map (·.inside i)
-  let raw := parent.elim source fun p => p.body first source f.names origins
+  let raw := parent.elim source fun p => p.body first source f.names tables.sites
   let template := dedent (rowTemplate raw) removed
-  let lex := lexical parent origins f.names line
+  let lex := lexical parent tables f.names line
   Analysis.Indexed.foldlArrayM f.rows out fun acc index row =>
     let (bound,context) := apply parent f (row,index) template lex
     visit acc index bound context

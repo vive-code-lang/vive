@@ -134,25 +134,26 @@ termination_by ts.size-i
 theorem nested (parent f row) (raw : Array Token) (sources) (fit : i < raw.size)
     (keyword : (Frame.RowBinding.apply parent f row raw sources).1[i]!.text = "static") :
     let env := (Frame.RowBinding.columns parent f row).1
+    let scope := {sources with cells := (Frame.RowBinding.columns parent f row).2}
     ((Frame.RowBinding.apply parent f row raw sources).2.inside i).env =
-      bindingsAt sources env (Frame.RowBinding.prepared env raw sources) i := by
-  intro env
-  let ts := Frame.RowBinding.prepared env raw sources
+      bindingsAt scope env (Frame.RowBinding.prepared env raw scope) i := by
+  intro env scope
+  let ts := Frame.RowBinding.prepared env raw scope
   have live : i < ts.size := by simpa [ts] using fit
   let sites := (Frame.RowBinding.columns parent f row).2
-  let bound := Frame.RowBinding.walk ts env 0 [] (Array.mkEmpty ts.size) sites sources
+  let bound := Frame.RowBinding.walk ts env 0 [] (Array.mkEmpty ts.size) sites scope
   change bound.1[i]!.text = "static" at keyword
-  change bound.2[i]?.join.getD env = bindingsAt sources env ts i
-  have model : bound.1 = (ts.toList.mapIdx (resolvedCopy sources sites env ts)).toArray := by
+  change bound.2[i]?.join.getD env = bindingsAt scope env ts i
+  have model : bound.1 = (ts.toList.mapIdx (resolvedCopy scope sites env ts)).toArray := by
     apply Array.toList_inj.mp
-    simpa [scopes,bound] using walk_eq sources sites env ts 0 (Array.mkEmpty ts.size) #[]
-  have written : (resolvedCopy sources sites env ts i ts[i]!).text = "static" := by
+    simpa [scopes,bound] using walk_eq scope sites env ts 0 (Array.mkEmpty ts.size) #[]
+  have written : (resolvedCopy scope sites env ts i ts[i]!).text = "static" := by
     rw [model] at keyword
     simpa [getElem!_pos,live] using keyword
-  have saved := stored sources sites env ts 0 (Array.mkEmpty ts.size) #[] (.inl rfl) live
+  have saved := stored scope sites env ts 0 (Array.mkEmpty ts.size) #[] (.inl rfl) live
   change bound.2[i]?.join = _ at saved
   rw [saved]
-  by_cases clear : (scopes sources env ts i).isEmpty
+  by_cases clear : (scopes scope env ts i).isEmpty
   · simp [marked,clear,bindingsAt,live,point,Frame.RowBinding.bindings]
   · simp [marked,clear,written]
 

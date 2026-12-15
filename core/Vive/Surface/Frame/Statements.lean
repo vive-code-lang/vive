@@ -332,6 +332,7 @@ def Header.collections (h : Header) (env : Source.FrameInterface) : Family.Scope
   let parameter? := fun site n =>
     if (h.binders.lookup n).any (fun decl => sameScope calls.bodySites decl site) then some n else none
   {wrapping := (h.declaration.wordArithmetic.getD h.arithmetic).word == .wrapping,
+   workerRoles := Closure.inheritedRoles h calls env.shapes env.codes,
    codes := env.codes, record? := env.shapes.lookup?, typeAt? := StaticWord.resolve calls.nominals env.codes.definition? calls.contains parameter?}
 
 /-- Type a private expression with the same lexical inputs, member

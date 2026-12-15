@@ -38,10 +38,10 @@ private theorem bounds (ok : Frame.Logical.Static.Elements.read codes path ts i 
   exact ⟨by omega,start,(Array.getElem?_eq_some_iff.mp token).choose⟩
 
 def operand (outer : Outer) (ts : Array Token) (i first stop : Nat) (f : Frame.Family)
-    (sources : Array Frame.RowOrigin) (column : Bool) : Pattern :=
+    (scope : Frame.Family.Scope) (column : Bool) : Pattern :=
   let site := ts[i]!.toSite
   let opening := if column then site.delimiter "(" else site.token "("
-  ⟨ts.extract first stop,ts.back!,opening,0,f,false,sources,first,outer.map (·.inside i)⟩
+  ⟨ts.extract first stop,ts.back!,opening,0,f,false,scope,first,outer.map (·.inside i)⟩
 
 def expand (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String × Nat) (bound : Array Token) :=
   if pending bound then walk (some (p.bind row).2) codes path (bound.push p.marker) 0 #[] else .ok bound
@@ -105,7 +105,7 @@ private theorem step (outer codes path ts i acc) :
         let column := close == "]" && Column.selected ts i
         if column && f.rows.size < 2 then
           failAt path ts[i+1].toSite "S_SYNTAX" "expected at least two selected column operands"
-        let cells ← emit codes path (operand outer ts (i+1) first stop f codes.sites column)
+        let cells ← emit codes path (operand outer ts (i+1) first stop f codes column)
         walk outer codes path ts (max (i+1) stop) (acc.push (bracket column ts[i]) ++ cells)
     else .ok acc := by
   rw [Frame.Logical.Static.Elements.walk.eq_1]
@@ -167,7 +167,7 @@ private theorem copied (src : Sourced roots outer ts) (i : Nat) (acc : Array Tok
       simp only [pure_bind] at eq
       obtain ⟨cells,emitted,tail⟩ := (bind_result ..).mp eq
       let column := close == "]" && Column.selected ts i
-      let p := operand outer ts (i+1) first stop f codes.sites column
+      let p := operand outer ts (i+1) first stop f codes column
       have all : Traced p.origins cells.toList := by
         apply (emission emitted).sites (by simp [Traced])
         intro row bound more bind nested
@@ -242,7 +242,7 @@ private theorem checked (term : EndMarker ts) (i : Nat) (acc : Array Token) :
       dsimp only
       split
       · apply Total.Result.syntaxError
-      · let p := operand outer ts (i+1) first stop f codes.sites (close == "]" && Column.selected ts i)
+      · let p := operand outer ts (i+1) first stop f codes (close == "]" && Column.selected ts i)
         have each (out row) : Result path (add codes path p out row) := by
           have bind : p.Binds row (p.bind row).1 := p.bind_iff.mp rfl
           have small : ((p.bind row).1.push p.marker).size < ts.size := smaller parsed bind

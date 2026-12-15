@@ -4847,6 +4847,14 @@ The same rule covers expression workers, inherited inputs and results,
 group qualifiers, opened fields and indexed edits. Call labels keep
 their declared spelling.
 
+Given `signature Args(i:word)`, `fn(..Args):word` inside a procedure's
+`static for i in [40]` reads its argument with `i` and the column
+with `{i}`. A block supplied by a caller in that loop keeps the
+caller's column. If a cell selects the signature, its lexical module
+determines the roles that the worker inherits. An inherited label uses
+its public spelling, with backticks if the name requires them.
+A protected column named `` `i` `` remains distinct from bare `i`.
+
 A syntax argument can supply a binder such as `fn({key}:word)`.
 The supplied name then binds in the caller's rows too. An unqualified
 signature selected with `fn(..{args})` or `fn:{contract}` supplies its
