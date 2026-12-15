@@ -625,6 +625,33 @@ def private_fault(work):
         invoke(app, cache=cache, error="has no implicit disposer")
 
 
+def loan_clients(work, name, member, client, *, native=False):
+    lib = package(work, name, "")
+    app = package(work, "watcher", client, name)
+    packed = package(work, "reader", client)
+    with (packed / "vive.toml").open("a") as f:
+        f.write(f'{name}={{artifact="../{name}.vpkg"}}\n')
+        if native:
+            f.write(f'[native]\ntrust=["{name}@1/lib.vive"]\n')
+
+    def verify(body, error=None):
+        (lib / "lib.vive").write_text(body)
+        invoke(app, error=error)
+        invoke(lib, "pack", "--no-summaries", "-o", work / f"{name}.vpkg")
+        invoke(packed, cache="packed-cache", error=error)
+
+    # Apply the same promise to the source and packed re-exports.
+    manifests = {pkg: (pkg / "vive.toml").read_text() for pkg in (app, packed)}
+
+    def pin(promise):
+        for pkg, manifest in manifests.items():
+            (pkg / "lib.vive").write_text(f"pub import {name} ({member})\n")
+            (pkg / "vive.toml").write_text(manifest.replace("[package]", '[package]\ncontract="api.json"'))
+            (pkg / "api.json").write_text(json.dumps({member: promise}))
+
+    return verify, pin
+
+
 def owner_promises(work):
     helper = """pub record Pair<A,B> left:A right:B
 proc lend<A,B>(row:Pair<A,B>) ok = err =
@@ -651,31 +678,10 @@ pub proc watch(read row:p.Pair<word,destinations<word>>) ok = err =
 end
 """
     source = helper + fixed + generic
-    lib = package(work, "pair", source)
-    app = package(work, "watcher", client, "pair")
-    packed = package(work, "reader", client)
-    with (packed / "vive.toml").open("a") as f:
-        f.write('pair={artifact="../pair.vpkg"}\n[native]\ntrust=["pair@1/lib.vive"]\n')
-
-    def verify(body, error=None):
-        (lib / "lib.vive").write_text(body)
-        invoke(app, error=error)
-        invoke(lib, "pack", "--no-summaries", "-o", work / "pair.vpkg")
-        invoke(packed, cache="packed-cache", error=error)
-
+    verify, pin = loan_clients(work, "pair", "via", client, native=True)
     moved = helper.replace("ref<A>", "ref<B>").replace("row.left", "row.right")
     verify(source)
     verify(moved + fixed + generic, "requires edit")
-
-    # Check the same published member through source and packed re-exports.
-    for pkg in (app, packed):
-        (pkg / "lib.vive").write_text("pub import pair (via)\n")
-        manifest = pkg / "vive.toml"
-        manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
-
-    def pin(via):
-        for pkg in (app, packed):
-            (pkg / "api.json").write_text(json.dumps({"via": via}))
 
     # The left field uses V, the second type parameter of via<U,V>.
     pin({"ownerReads": [{"position": 0, "withoutDestinations": [1]}]})
@@ -782,38 +788,31 @@ def positional_loans(work):
     # the other input adds a second type condition on that review.
     source = POSITIONAL_LOAN
     moved = source.replace("inspect<T,U> m ctx", "inspect<T,V> m carry")
-    lib = package(work, "positions", source)
     client = """import positions as p
 pub proc watch() ok = err =
   call p.hold<destinations<word>,word,destinations<word>> ?
   return ok
 end
 """
-    app = package(work, "watch", client, "positions")
-    artifact = package(work, "reader", client)
-    with (artifact / "vive.toml").open("a") as f:
-        f.write('positions={artifact="../positions.vpkg"}\n')
-    baseline = invoke(lib, "contract", "--entry", "hold")
-    for body, error in ((source, None), (moved, "requires edit")):
-        (lib / "lib.vive").write_text(body)
-        invoke(app, error=error)
-        invoke(lib, "pack", "--no-summaries", "-o", str(work / "positions.vpkg"))
-        invoke(artifact, error=error)
+    verify, pin = loan_clients(work, "positions", "hold", client)
+    verify(source)
+    verify(moved, "requires edit")
 
-    (lib / "api.json").write_text(json.dumps(baseline))
-    manifest = lib / "vive.toml"
-    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="api.json"'))
-    invoke(lib, error="hold.requires now needs")
-    # Requiring both type conditions again weakens the obligation.
-    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract", "--entry", "hold")))
-    (lib / "lib.vive").write_text(source)
-    invoke(lib)
-    # Executing both calls makes the same loan unconditional.
-    (lib / "lib.vive").write_text(source.replace("  return ok\nunused:\n", ""))
-    invoke(lib, error="hold.requires now needs")
-    (lib / "api.json").write_text(json.dumps(invoke(lib, "contract", "--entry", "hold")))
-    (lib / "lib.vive").write_text(moved)
-    invoke(lib)
+    # Both U and V must store destinations before the read can constrain T.
+    pin({"requires": [{"withoutDestinations": 0, "ifChecked": [{"storage": 1}, {"storage": 2}]}]})
+    verify(source)
+    verify(moved, "hold.requires now needs")
+
+    # Checking only V covers a check of both. Executing the same calls
+    # can expose the invalid loan even when V stores no destinations.
+    pin({"requires": [{"withoutDestinations": 0, "ifChecked": [{"storage": 2}]}]})
+    verify(source)
+    verify(moved)
+    active = source.replace("  return ok\nunused:\n", "")
+    verify(active, "hold.requires now needs")
+    pin({"requires": [{"withoutDestinations": 0}]})
+    verify(active)
+    verify(moved)
 
 
 def export_promises(work):
