@@ -18,8 +18,6 @@ structure Offers (K : Type) [KeyForm K] where
 def Offers.words (key value : Bool) : Offers UInt64 :=
   ⟨key,value,fun _ k=>Snapshot.Represents.word k⟩
 def Offers.general {K : Type} [KeyForm K] (value := false) : Offers K := ⟨false,value,by intro h;contradiction⟩
-def Offers.moves {K : Type} [KeyForm K] (o : Offers K) :=
-  (if o.key then [] else [1]) ++ if o.value then [] else [2]
 
 variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K]
 
@@ -31,8 +29,11 @@ structure Test where
 def operand (r : Write.Request K) (proposal : Bool) := if proposal then r.value else r.old
 def Test.eval (d : Test) (r : Write.Request K) := d.op.eval (operand r d.proposalFirst) (operand r !d.proposalFirst)
 private def action (accept : Bool) : Write.Operation := if accept then .upsert else .tryInsert
-private def layout (o : Offers K) (accept : Bool) := Write.layout (action accept) o.moves
-private def apply (o : Offers K) (accept : Bool) (r : Write.Request K) := (layout o accept).apply (Write.spec (action accept) r)
+private def layout (o : Offers K) : Adapter.Layout :=
+  ⟨[.input 0,.input 1,.input 2],.original,
+    [.output 0,if o.key then .input 1 else .vacant,if o.value then .input 2 else .vacant],
+    [.output 0,.output 1,.output 2]⟩
+private def apply (o : Offers K) (accept : Bool) (r : Write.Request K) := (layout o).apply (Write.spec (action accept) r)
 def spec (o : Offers K) (d : Test) (x : {r : Write.Request K // r.read=wordValue}) := apply o (d.eval x.val==d.yes) x.val
 
 private def chooses (d : Test) (b : Bool) (r : Write.Request K) := r.read=wordValue ∧ d.eval r=b
@@ -123,7 +124,7 @@ private def case? (o : Offers K) (d : Test) (b : Bool) (p : Checked) (q : Checke
     {prior with
       worker := fun proc f m => guard_ proc f m <|> prior.worker proc f m
       primitive := fun op f m => prior.primitive op f m <|> snapshot.effect? op f m}
-  ({c with reader := r}).project? (layout o (b==d.yes)) q
+  ({c with reader := r}).project? (layout o) q
 
 def certify? (o : Offers K) (d : Test) (p : Checked) (q : CheckedProc) : Option (Implementation (spec o d) p q) := do
   let a ← case? o d true p q

@@ -14,6 +14,15 @@ namespace Write
 inductive Operation where | insert | upsert | copyOrInsert | tryInsert
   deriving DecidableEq, Repr
 
+def Operation.accepts (q : Operation) (space found : Bool) :=
+  space && !(q == .tryInsert && found)
+
+/-- A refusal restores the offers. Only copy-or-insert retains its value on success. -/
+def Operation.slots (q : Operation) (ok : Bool) (vacant table key value answer : α) :=
+  let k := if ok then vacant else key
+  let v := if ok && q != .copyOrInsert then vacant else value
+  if q == .insert || q == .copyOrInsert then #[table,k,v,if ok then answer else vacant] else #[table,k,v]
+
 structure Request (K : Type := UInt64) [KeyForm K] [DecidableEq K] [QueryKey K] extends Borrow.Request K where
   value : UInt64
 
@@ -39,9 +48,6 @@ def payload (r : Request K) : Operation → Value
   | .insert | .tryInsert => .word (if r.inserted then 1 else 0)
   | .upsert => .word 0
   | .copyOrInsert => if r.inserted then r.proposal else r.resident
-def args (r : Request K) := #[some (r.table.owner r.read),some (KeyForm.stored r.query),some r.proposal,none,none]
-def output (r : Request K) (q : Operation) :=
-  #[some ((r.final q).owner r.read),some (KeyForm.stored r.query),some r.proposal,word (if r.allocation.ok then 0 else 1),some (r.payload q)]
 def after (r : Request K) (q : Operation) :=
   if r.found then match q with
     | .insert => release (KeyForm.stored r.query) (release r.proposal r.mem)

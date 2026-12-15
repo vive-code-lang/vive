@@ -9,16 +9,11 @@ namespace Vive.Core.Reference.Library.WordSet.Write
 variable {K : Type} [Key K] [QueryKey K] [DecidableEq K]
 
 variable {r : Request K}
-def out (b : Bool) (x : Request K) (o : Rehash.Outcome K) (add : Bool) :=
-  #[some o.t.owner,some (argument b x),word (flag (!o.ok)),word (flag add)]
-def updates (insert : Bool) (x : Request K) := insert && (outcome insert x).ok && !x.has
 theorem adds {k : Path b} (h : validPath r k) : k.adds=(b && k.ok && !r.has) := by
   cases b
   · cases k <;> rfl
   have eq := contains h; rw [eq]
   cases k <;> first | rfl | (rename_i v; cases v <;> rfl)
-theorem form (b) (r : Request K) : output (path b r) r = out b r (outcome b r) (updates b r) := by
-  unfold out output; rw [adds (chosen b r)]; rfl
 
 theorem reserves (r : Request K) :
     let o := outcome false r

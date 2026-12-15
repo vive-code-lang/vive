@@ -59,13 +59,12 @@ theorem copyCall (x : Input s) :
   unfold From.spec;rw [dif_pos x.val.full,show x.val.pack.request.allowed=s.isSome from packs x]
   cases s <;>rfl
 
-def layout := Raw.scalar 3 false [1,2]
-def putCall := layout.spec (WordMap.Write.spec (K:=Key) .upsert)
+abbrev putCall := WordMap.Write.spec (K:=Key) .upsert
 theorem writeCall (x : Input (some b)) :
     putCall x.val.write=⟨(env (some b) x).slots (writing false),x.val.pack.memory,x.val.r.policy,x.val.write.units,
       b,(env (some b) x).slots (writing b),x.val.after⟩ := by
   have h : x.val.write.allocation.ok=b := stores x
-  simp only [putCall,Layout.spec,Function.comp_apply,WordMap.Write.spec,WordMap.Write.Request.output,h]
+  simp only [putCall,WordMap.Write.spec,h]
   cases b
   · rw [x.val.write.denied .upsert h];rfl
   · rfl

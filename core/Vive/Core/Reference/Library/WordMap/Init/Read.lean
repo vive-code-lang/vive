@@ -2,32 +2,22 @@
 import Vive.Core.Reference.Library.WordMap.Init.Model
 import Vive.Core.Reference.Library.WordMap.Buckets
 import Vive.Core.Reference.Library.Adapter.Structure
-import Vive.Core.Reference.Library.Adapter.Cases
+import Vive.Core.Reference.Library.Adapter.Layout
 
-/-! Check initialization through the selected capacity worker, allocation,
-    record construction and public Result injection. The scalar reservation
-    remains present on every exit. -/
+/-! Initialization consumes a vacant result slot and retains the reserve
+    on both exits. Only a grant installs the owner. -/
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Init
 open Adapter
 
-def args (r : Request) := #[word r.reserve,none]
-def packed : Option Table → Value
-  | none => .record [.word 1,.word 0]
-  | some t => .record [.word 0,t.owner]
-def output (r : Request) := #[word r.reserve,some (packed r.result)]
+def spec (r : Request) : Call :=
+  ⟨#[none,word r.reserve],r.memory,r.policy,0,r.status == .made,
+    #[r.result.map (·.owner),word r.reserve],r.final⟩
 
-def signature (proc : CheckedProc) :=
-  match proc.decl.args.map (fun s => (s.ty,s.live)) with
-  | [(.word,true),(.named _ [],false)] => true
-  | _ => false
-
-structure Certificate (p : Checked) (proc : CheckedProc) where
-  signature : signature proc
-  steps : Nat
-  constructs : ∀ r : Request,
-    Returns p r.policy steps (Machine.frame proc (args r)) r.memory true (output r) r.final
+/-- A constructor that returns its owner puts the reserve first. -/
+def returned : Adapter.Layout :=
+  ⟨[.input 1,.vacant],.original,[.output 1,.output 0],[.output 1,.vacant]⟩
 
 private inductive Mark where
   | need | width | mask
@@ -94,41 +84,21 @@ private def reader [DecidableEq Instr] (p : Checked) (s : Status) : Reader (env 
       else none
     | raw => structured? values raw f m
 
-private def begin_ : Frame := #[.word (.ref .need),.vacant]
-private def out (s : Status) : Frame :=
-  let result := if s = .made then Payload.tuple [.word (.lit 0),owner]
-    else Payload.tuple [.word (.lit 1),.word (.lit 0)]
-  #[.word (.ref .need),result.symbol]
-
-private theorem out_val (x : Sample s) : (env x).slots (out s) = output x.val := by
-  unfold out output Request.result
-  rw [x.property]
-  by_cases made : s = .made
-  · simp only [made,↓reduceIte,packed,Table.owner,Table.blank_width]; rfl
-  · simp only [made,↓reduceIte]; rfl
-
-private def final (s : Status) := if s = .exhausted then 0 else 1
-
-private theorem mem_val (x : Sample s) : (env x).memory (final s) = x.val.final := by
-  rw [Request.final,Request.picked,x.property]
-  cases s <;> rfl
-
-def spec (r : Request) : Call := ⟨args r,r.memory,r.policy,0,true,output r,r.final⟩
+private def outcome (s : Status) : Pattern Mark (Payload Mark Unit) :=
+  ⟨#[.vacant,.word (.ref .need)],s == .made,
+    #[if s = .made then owner.symbol else .vacant,.word (.ref .need)],if s = .exhausted then 0 else 1⟩
 
 def paths [DecidableEq Instr] (p : Checked) : Cases spec Status Mark (Payload Mark Unit) p where
   all := Status.all
   covers := Status.covers
   classify := Request.status
   world _ := env
-  pattern s := ⟨begin_,true,out s,final s⟩
-  meaning _ x := by simp only [Pattern.eval,out_val,mem_val]; rfl
+  pattern := outcome
+  meaning s x := by
+    unfold spec Request.result Request.final
+    rw [Request.picked,x.property]
+    cases s <;>simp only [↓reduceIte,Option.map,Table.owner,Table.blank_width] <;>rfl
   reader := reader p
-
-def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) := do
-  if h : signature proc then
-    let c ← (paths p).certify? proc
-    return ⟨h,c.cost.fixed,c.executes⟩
-  none
 
 end Init
 

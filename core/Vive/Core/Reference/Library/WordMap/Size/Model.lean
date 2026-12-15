@@ -44,13 +44,6 @@ def chosen (r : Request q K) := Capacity.choose r.base r.need
 def planned (r : Request q K) := if r.active then r.chosen else if q = .reserve then none else some r.table.width
 def outcome (r : Request q K) := Rehash.attempt r.table r.planned r.policy r.mem
 
-def args (r : Request q K) : Slots := if q = .fit then #[some (r.table.owner r.read),none,none]
-  else #[some (r.table.owner r.read),word r.argument,none,none]
-def output (r : Request q K) : Slots :=
-  let t := some (r.outcome.table.owner r.read)
-  let tag := word (if r.outcome.ok then 0 else 1)
-  if q = .fit then #[t,tag,word 0] else #[t,word r.argument,tag,word 0]
-
 theorem len_fit (r : Request q K) : r.table.len < 2^64 := Nat.lt_of_le_of_lt r.table.len_le r.valid.layout.fits
 
 theorem capacity_fit (r : Request q K) : r.table.capacity < 2^64 := by

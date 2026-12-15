@@ -36,9 +36,9 @@ private def resize := "Preserves the pairs and input words, with exact allocatio
 private def model (name success refusal frame unit : String) (input := valid) : Meaning :=
   ⟨"Vive.Core.Reference.Library.WordMap."++name,input,success,refusal,frame,unit⟩
 
-def init := project (model "Init.spec" "Creates an empty table at the least legal width with sufficient usable capacity"
-  noSpace "Retains the reserve count and records any allocation request" "constant" "Any reserve word")
-  (packed [none,some 0] 1) Init.spec Init.paths
+def init : Contract := ⟨model "Init.spec" "Creates an empty table at the least legal width with sufficient usable capacity"
+  noSpace "Retains the reserve count and records any allocation request" "constant" "Any reserve word",
+  _,Init.spec,fun p => (Init.paths p).certify?⟩
 
 private def ownerTable (words : Bool) :=
   "Owner keys with distinct contents and "++(if words then "word values" else "arbitrary values")++
@@ -120,8 +120,8 @@ private def size (q : Size.Operation) : Method := fun keys K =>
     | .reserve => ("Ensures room for the length plus the additional count",noSpace)
     | .shrink => ("Attempts to shrink to the minimum while retaining enough space for all pairs","Refuses denied shrink")
     | .fit => ("Attempts to shrink to the smallest layout holding all pairs","Refuses denied shrink")
-  project (model "Size.spec" result refusal resize "rehash scan and probe work" (profile keys false))
-    (scalar (if q=Size.Operation.fit then 1 else 2)) (Size.spec (K:=K) (q:=q)) (fun p => Size.paths (K:=K) p q)
+  ⟨model "Size.spec" result refusal resize "rehash scan and probe work" (profile keys false),
+    _,Size.spec (K:=K) (q:=q),fun p => (Size.paths p q).certify?⟩
 
 private def borrow (roles : List Vive.Core.Slot) (kind : Borrow.Query) (v := Ty.word) : Method := fun keys K =>
   let (success,refusal) := match kind with
@@ -173,15 +173,14 @@ private def write (q : Write.Operation) (v := Ty.word) : Method := fun keys K =>
     | .upsert => "Stores the proposal and releases any previous value"
     | .copyOrInsert => "Returns the resident value, inserting the proposal only when the key is absent"
   let refusal := if q == .tryInsert then "Refuses a duplicate key, unrepresentable growth or denied allocation" else noSpace
-  let layout := Write.layout q
   let frame := if q == .copyOrInsert then
       "Retains the proposal on both exits. Takes the key on success and retains it on refusal"
     else "Takes the key and proposal on success. Refusal retains both and the original table with exact allocation effects"
   let frame := if keys.structural && q != .tryInsert then frame++". A hit keeps the stored key and releases the offered key" else frame
   let input := profile keys (q==.copyOrInsert && v==.word) ++ Snapshot.input v
   let text := model "Write.spec" result refusal frame "maximum probe or rehash work" input
-  if q==.copyOrInsert then fromFamily text layout _ (Write.snapshots (K:=K) (Snapshot.domain v))
-  else fromFamily text layout (Write.spec (K:=K) q) (fun p => Write.paths (K:=K) p q)
+  if q==.copyOrInsert then ⟨text,_,_,fun p => (Write.snapshots (K:=K) (Snapshot.domain v) p).certify?⟩
+  else ⟨text,_,Write.spec (K:=K) q,fun p => (Write.paths p q).certify?⟩
 
 private def filterNext : Method := fun keys K =>
   rule "Vive.Core.Reference.Library.WordMap.Filter.Walk.spec"

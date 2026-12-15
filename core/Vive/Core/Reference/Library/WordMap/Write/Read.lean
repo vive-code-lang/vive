@@ -4,7 +4,7 @@ import Vive.Core.Reference.Library.WordMap.Write.Workers
 import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! Read the public write adapters through their selected callees,
-    including the merge policy, snapshot copies and tagged exits. -/
+    including the merge policy, snapshot copies and both physical exits. -/
 namespace Vive.Core.Reference.Library.WordMap
 
 namespace Write
@@ -55,10 +55,6 @@ private def payload (s : Case) : Operation → Slot
   | .upsert => .word (.lit 0)
   | .copyOrInsert => if s.ok && !(s == .hit) then store .proposal else store .resident
 
-private def input : Frame := #[owner .original .mask,store .query,store .proposal,.vacant,.vacant]
-private def out (s : Case) (q : Operation) : Frame :=
-  #[owner (content s q) (mark s),store .query,store .proposal,.word (.lit (if s.ok then 0 else 1)),payload s q]
-
 private theorem physical (x : Sample s K) (q : Operation) :
     (env x).value (owner (content s q) (mark s)) = some ((x.r.final q).owner x.r.read) := by
   have st : (env x).object (.atom (content s q)) = (x.r.final q).storage x.r.read := by
@@ -77,16 +73,6 @@ private theorem physical (x : Sample s K) (q : Operation) :
   rw [st,meta]
   rfl
 
-private theorem output (x : Sample s K) (q : Operation) : (env x).slots (out s q) = x.r.output q := by
-  have val : (env x).value (payload s q) = some (x.r.payload q) := by
-    cases q <;> simp only [payload,Request.payload,Request.inserted,x.ok,x.found]
-    · rfl
-    · rfl
-    · split <;> rfl
-    · rfl
-  rw [Request.output,x.ok,←val,←physical x]
-  cases q <;> rfl
-
 private theorem memory (x : Sample s K) : (env x).memory (mem s) = x.r.allocation.mem := by
   unfold mem
   cases h : s.moves
@@ -100,7 +86,26 @@ private theorem settled (x : Sample s K) (q : Operation) : (env x).memory (after
   · subst s;cases q <;> rfl
   · simp only [beq_iff_eq,if_neg h];exact memory x
 
-def spec (q : Operation) (r : Request K) : Call := ⟨r.args,r.mem,r.policy,r.units,true,r.output q,r.after q⟩
+def spec (q : Operation) (r : Request K) : Call :=
+  let ok := q.accepts r.allocation.ok r.found
+  let frame (t : Table K) b := q.slots b none (some (t.owner r.read))
+    (some (KeyForm.stored r.query)) (some r.proposal) (some (r.payload q))
+  ⟨frame r.table false,r.mem,r.policy,r.units,ok,frame (r.final q) ok,r.after q⟩
+
+private def pattern (s : Case) (q : Operation) : Pattern Mark Part :=
+  let ok := q.accepts s.ok (s == .hit)
+  let frame t b := q.slots b .vacant t (store .query) (store .proposal) (payload s q)
+  ⟨frame (owner .original .mask) false,ok,frame (owner (content s q) (mark s)) ok,after s q⟩
+
+private theorem meaning (x : Sample s K) (q : Operation) : (pattern s q).eval (env x) = spec q x.r := by
+  have val : (env x).value (payload s q) = some (x.r.payload q) := by
+    cases q <;> simp only [payload,Request.payload,Request.inserted,x.ok,x.found]
+    · rfl
+    · rfl
+    · split <;> rfl
+    · rfl
+  simp only [Pattern.eval,spec,pattern,settled,x.ok,x.found,←val,←physical x]
+  cases q.accepts s.ok (s == .hit) <;> cases q <;> rfl
 
 def paths [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) (q : Operation) : Family (spec (K:=K) q) Case Mark Part p where
   all := Case.all
@@ -109,15 +114,9 @@ def paths [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (p : Checked) 
   request _ x := x.r
   complete := Sample.covers
   world _ := env
-  pattern s := ⟨input,true,out s q,after s q⟩
-  meaning _ x := by simp only [Pattern.eval,output,settled];cases q <;> rfl
+  pattern s := pattern s q
+  meaning _ x := meaning x q
   reader := reader p
-
-/-- Select the return tag and the owners consumed by a successful write. -/
-def layout (q : Operation) (moves := [1,2]) : Adapter.Layout :=
-  let result := q == .insert || q == .copyOrInsert
-  let l := Raw.scalar 3 result (if q == .copyOrInsert then [1] else moves)
-  if q == .tryInsert then {l with status := .tag (.output 4) 1} else l
 
 def snapshotsFor [Home.Select K] [QueryKey.Reader K] [DecidableEq Instr] (ty : Option IntDomain) (p : Checked)
     (admit : Request K → Prop) (encoded : ∀ r, admit r → Snapshot.Encoding ty r.read) :=

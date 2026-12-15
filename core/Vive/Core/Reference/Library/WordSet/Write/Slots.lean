@@ -67,7 +67,8 @@ def next (k : Path b) := if k.adds then installed k else owner k.issued
 def fee (discard : Bool) (k : Path b) := if discard && k.dup then 2 else mem k
 def pat (discard : Bool) (k : Path b) : Pattern Mark Part :=
   let arg := if b then atom .offer else reg .increment
-  ⟨#[(owner false).symbol,arg,.vacant,.vacant],true,
-    #[(next k).symbol,arg,lit (flag (!k.ok)),lit (flag k.adds)],fee discard k⟩
+  let ok := accepts b discard k.adds k.ok
+  let frame t e := slots b discard e .vacant t arg (lit (flag k.adds))
+  ⟨frame (owner false).symbol false,ok,frame (next k).symbol ok,fee discard k⟩
 
 end Vive.Core.Reference.Library.WordSet.Write

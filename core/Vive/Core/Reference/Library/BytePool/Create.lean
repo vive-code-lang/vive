@@ -26,7 +26,7 @@ def index := project
   ⟨"Vive.Core.Reference.Library.WordMap.Init.spec","Any reserve word",
    "Creates an empty ordinal index at the least legal width with sufficient usable capacity",
    "Refuses unrepresentable capacity or denied allocation","Retains the reserve and records any allocation request","constant"⟩
-  (packed [some 0,none] 1) WordMap.Init.spec WordMap.Init.paths
+  WordMap.Init.returned WordMap.Init.spec WordMap.Init.paths
 
 def get : Registry
   | "byte_table_new",[_] => some (empty true)

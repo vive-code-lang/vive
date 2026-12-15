@@ -29,10 +29,9 @@ private def anchor (name : String) (types : List Ty) (result : Value) : Value :=
 private def caller (name : String) (q : CheckedProc) (method : Adapter.Raw.Contract) : Adapter.Raw.Contract :=
   match name, q.decl.args.head?.map (·.live) with
   | "map_init",some true => Adapter.Raw.project method.meaning
-      (Adapter.Raw.packed [some 0,none] 1) WordMap.Init.spec WordMap.Init.paths
+      WordMap.Init.returned WordMap.Init.spec WordMap.Init.paths
   | "set_init",some true => Adapter.Raw.project method.meaning
-      ⟨[.input 1,.vacant],.original,[.output 1,.output 0],[.output 1,.vacant]⟩
-      WordSet.Init.spec WordSet.Init.paths
+      WordMap.Init.returned WordSet.Init.spec WordSet.Init.paths
   | _,_ => method
 
 def wordHash? (p : Checked) (proc : CheckedProc) (name : String) (types : List Ty) : Option Value := do

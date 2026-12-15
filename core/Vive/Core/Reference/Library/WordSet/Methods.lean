@@ -82,18 +82,17 @@ private def read (roles : List Vive.Core.Slot) (kind : Read.Query) : Method := f
     (fun p => (Read.paths p _ (Read.pattern kind) (Read.meaning kind)).family)
 
 private def reserve : Method := fun keys K =>
-  project ⟨raw++"Write.spec",profile keys,
-      "Reserves capacity for the live count plus the increment, retaining all residents in order",
-      noSpace,"Retains the additional count and records exact allocation effects",moveWork keys⟩
-    (scalar 2) (Write.spec (K:=K) false false) (fun p => Write.paths (K:=K) p false false)
+  rule (raw++"Write.spec") (profile keys)
+      "Reserves capacity for the live count plus the increment, retaining all residents in order"
+      noSpace "Retains the additional count and records exact allocation effects" (moveWork keys)
+    (Write.spec (K:=K) false false) (fun p => (Write.paths p false false).certify?)
 
 private def insert (attempt : Bool) : Method := fun keys K =>
-  let layout := if attempt then {scalar 2 false [1] with status := .tag (.output 3) 1} else scalar 2 true [1]
   let success := if attempt then "Stores a fresh key" else "Returns 1 on insertion. A duplicate releases the offer and returns 0"
   let refusal := if attempt then "Refuses duplicate keys or failed growth, retaining the set and key" else noSpace
-  project ⟨raw++"Write.spec",profile keys,success,refusal,
-      "Consumes the offer on success. Keeps an existing resident. Reuses the first hole before growing. Records exact allocation effects",
-      writeWork keys⟩ layout (Write.spec (K:=K) true (!attempt)) (fun p => Write.paths (K:=K) p true (!attempt))
+  rule (raw++"Write.spec") (profile keys) success refusal
+      "Consumes the offer on success. Keeps an existing resident. Reuses the first hole before growing. Records exact allocation effects"
+      (writeWork keys) (Write.spec (K:=K) true (!attempt)) (fun p => (Write.paths p true (!attempt)).certify?)
 
 private def replace : Method := fun keys K =>
   rule (raw++"Write.Replace.spec") (profile keys)

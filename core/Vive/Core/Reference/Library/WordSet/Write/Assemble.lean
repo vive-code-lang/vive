@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordSet.Write.Slots
+import Vive.Core.Reference.Library.WordSet.Write.Results
 
 /-! Resolve the chosen insertion index, predecessor and next
     link, then reassemble the owner corresponding to the
@@ -72,10 +73,12 @@ theorem settled (x : Group K k) (d : Bool) : (env K k x).memory (fee d k)=after 
   · exact memory x
 
 theorem meaning (d : Bool) (k : Path b) (x : Group K k) : (pat d k).eval (env K k x)=spec b d x.val := by
-  unfold spec output;dsimp only
+  unfold spec;dsimp only
+  rw [show updates b x.val=k.adds from (adds (chosen b x.val)).symm.trans (congrArg Path.adds x.property),
+      show (outcome b x.val).ok=k.ok from congrArg Path.ok x.property]
   rw [x.property,←newOwner x,←settled x]
   have node : (env K k x).value (next k).symbol=some ((next k).value (model k x)) := Payload.render ..
-  simp only [Pattern.eval,pat,Env.slots,List.map_toArray,List.map_cons,List.map_nil,node]
-  cases b <;> rfl
+  simp only [Pattern.eval,pat,←node]
+  cases accepts b d k.adds k.ok <;> cases b <;> cases d <;> rfl
 
 end Vive.Core.Reference.Library.WordSet.Write

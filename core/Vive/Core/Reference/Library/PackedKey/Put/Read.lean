@@ -11,7 +11,7 @@ private def write (p : Checked) (k : Phase) : Summarize (env k) p := match k wit
   | none => fun _ _ _ => none
   | some b => fun q f m => do
     if h : f=writing false ∧ m=1 then
-      let c ← (WordMap.Write.paths (K:=Key) p .upsert).project? layout q
+      let c ← (WordMap.Write.paths (K:=Key) p .upsert).certify? q
       return ⟨b,writing b,2,c.cost,false,fun x => by
         have run := c.executes x.val.write
         change (putCall x.val.write).runs p q (c.cost.bound (putCall x.val.write).units) at run

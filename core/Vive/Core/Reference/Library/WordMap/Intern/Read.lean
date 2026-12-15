@@ -10,7 +10,7 @@ variable {K : Type} [KeyForm K] [DecidableEq K] [QueryKey K]
 def numbering (r : Request K) := r.read=wordValue ∧ r.value=r.table.len.toUInt64
 
 private def layout : Adapter.Layout :=
-  ⟨[.input 0,.input 1,.vacant],.tag (.output 3) 0,[.output 0,.vacant,.output 4],[.output 0,.output 1,.vacant]⟩
+  ⟨[.input 0,.input 1,.vacant],.original,[.output 0,.vacant,.output 3],[.output 0,.output 1,.vacant]⟩
 
 def spec := layout.spec (fun x : Subtype (numbering (K:=K)) => Write.spec .copyOrInsert x.val)
 

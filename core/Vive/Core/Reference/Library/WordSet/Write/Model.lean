@@ -75,13 +75,19 @@ theorem word_units (insert : Bool) (x : Request) : units insert x=x.t.top := by
   cases insert
   · rfl
   · exact Nat.max_eq_right x.toRequest.word_bound
-def input (b : Bool) (x : Request K) := #[some x.t.owner,some (argument b x),none,none]
-def output (k : Path b) (x : Request K) :=
-  #[some (result k x).t.owner,some (argument b x),word (flag (!k.ok)),word (flag k.adds)]
+def updates (insert : Bool) (x : Request K) := insert && (outcome insert x).ok && !x.has
+def accepts (insert discard fresh space : Bool) := if insert && !discard then fresh else space
+def slots (insert discard ok : Bool) (vacant table offer answer : α) :=
+  let arg := if insert && ok then vacant else offer
+  if insert && discard then #[table,arg,if ok then answer else vacant] else #[table,arg]
+
 def after (discard : Bool) (k : Path b) (x : Request K) :=
   if discard && k.dup then release (WordDeque.Resident.value x.query) x.mem else (result k x).mem
 def spec (insert discard : Bool) (x : Request K) : Call :=
   let k := path insert x
-  ⟨input insert x,x.mem,x.policy,units insert x,true,output k x,after discard k x⟩
+  let fresh := updates insert x
+  let ok := accepts insert discard fresh (outcome insert x).ok
+  let frame t b := slots insert discard b none (some t) (some (argument insert x)) (word (flag fresh))
+  ⟨frame x.t.owner false,x.mem,x.policy,units insert x,ok,frame (result k x).t.owner ok,after discard k x⟩
 
 end Vive.Core.Reference.Library.WordSet.Write
