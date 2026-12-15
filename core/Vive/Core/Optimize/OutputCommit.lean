@@ -1,17 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SlotUse
+import Vive.Core.Optimize.RecordFields.Transfer
 import Vive.Analysis.Reachable.Fold
 
 namespace Vive.Core.OutputCommit
 
 /-- These instructions select only the success edge when they execute. -/
-def returnsOk (p : CheckedProc) (pc : Nat) : Nat → Bool
-  | 0 => false
-  | fuel+1 =>
-    match p.code[pc]? with
-    | some (.ret ok) => ok
-    | some (.jump dst) | some (.step (.pack ..) dst _) => returnsOk p dst fuel
-    | _ => false
+def returnsOk (p : CheckedProc) (pc : Nat) :=
+  RecordFields.tail p (fun _ _ _ => some ()) (fun ok _ => ok) false pc ()
 
 abbrev Key := String × Nat
 
@@ -41,11 +37,8 @@ def requirement (p : CheckedProc) (slot : Nat) : Instr → Option (Option Key)
       return none
   | _ => some none
 
-def scan (p : CheckedProc) (slot : Nat) : List Instr → List Key → Option (List Key)
-  | [], deps => some deps
-  | instr :: rest, deps => do
-    let target ← requirement p slot instr
-    scan p slot rest (target.elim deps (· :: deps))
+@[inline] def collect (p : CheckedProc) (slot : Nat) (deps : List Key) (ins : Instr) :=
+  (requirement p slot ins).map fun tested => tested.elim deps (· :: deps)
 
 def eligible (p : CheckedProc) (output : Slot) : Bool :=
   !output.live && descriptor output.ty && p.decl.liveOnExit true output &&
@@ -56,7 +49,7 @@ def eligible (p : CheckedProc) (output : Slot) : Bool :=
 def dependencies (program : Checked) (key : Key) : Option (List Key) :=
   (program.findProc? key.1).bind fun p =>
     if p.decl.args[key.2]?.any (eligible p) then
-      if p.decl.nativeLeaf.isSome then some [] else scan p key.2 p.code.toList []
+      if p.decl.nativeLeaf.isSome then some [] else p.code.foldlM (collect p key.2) []
     else none
 
 /-- Follow only the producers of this descriptor. Recursive edges revisit

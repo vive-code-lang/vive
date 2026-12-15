@@ -11,14 +11,7 @@ private def scatter (s : Slots) (entries : List (Nat × Value)) : Slots :=
 
 private theorem scatter_away (s : Slots) (entries : List (Nat × Value))
     (away : i ∉ entries.map Prod.fst) : (scatter s entries)[i]? = s[i]? := by
-  induction entries generalizing s with
-  | nil => rfl
-  | cons entry rest ih =>
-    obtain ⟨j, x⟩ := entry
-    simp only [List.map_cons, List.mem_cons, not_or] at away
-    change (scatter (s.set! j (some x)) rest)[i]? = s[i]?
-    rw [ih _ away.2]
-    simp [Array.set!_eq_setIfInBounds, Ne.symm away.1]
+  exact Range.assigned_other s entries some fun _ m eq => away (eq ▸ List.mem_map_of_mem m)
 
 private theorem scatter_member (s : Slots) (entries : List (Nat × Value))
     (unique : (entries.map Prod.fst).Nodup) (member : (i, v) ∈ entries)
@@ -61,26 +54,15 @@ theorem unpack_parks_root (record : liveAt s root = .ok (.record values))
     rw [scatter_away _ _ apart]
     simp [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt inside]
 
-private theorem clear_size (s : Slots) (fields : List Nat) :
-    (fields.foldl (fun a i => a.set! i none) s).size = s.size := by
-  induction fields generalizing s with
-  | nil => rfl
-  | cons i rest ih =>
-    simpa [List.foldl_cons, Array.set!_eq_setIfInBounds] using ih (s.set! i none)
-
 /-- A closing pack returns the current residents in field order, even when
     the body replaced an owner. Reassembly leaves allocation state unchanged. -/
 theorem pack_current (gather : fields.mapM (liveAt s) = .ok values) (inside : root < s.size) :
     ∃ out, runOp policy s mem (.pack root fields) = .ok out ∧
       out.slots[root]? = some (some (.record values)) ∧ out.mem = mem := by
-  let cleared := fields.foldl (fun a i => a.set! i none) s
+  let cleared := moveArgs s fields
   refine ⟨⟨true, cleared.set! root (some (.record values)), mem⟩, ?_, ?_, rfl⟩
-  · simp [runOp, gather, cleared, bind, Except.bind, pure, Except.pure]
-  · have fits : root < cleared.size := by
-      change root < (fields.foldl (fun a i => a.set! i none) s).size
-      rw [clear_size]
-      exact inside
-    simp [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt fits]
+  · simp [runOp, gather, cleared, moveArgs, bind, Except.bind, pure, Except.pure]
+  · simp [cleared,moveArgs_size,inside]
 
 /-- Opening a one-field nominal value exposes that exact resident and parks
     the wrapper. No allocation or descriptor conversion occurs. -/
@@ -141,61 +123,28 @@ theorem close_single (resident : liveAt s field = .ok v) :
 
 private def occupied (s : Slots) (i : Nat) := s[i]?.join.isSome
 
-private theorem cleared_at (s : Slots) (fields : List Nat) (valid : i < s.size) :
-    (moveArgs s fields)[i]? = if i ∈ fields then some none else s[i]? := by
-  induction fields generalizing s with
-  | nil => simp [moveArgs]
-  | cons a rest ih =>
-    change (moveArgs (s.set! a none) rest)[i]? = _
-    rw [ih (s.set! a none) (by simpa [Array.set!_eq_setIfInBounds] using valid)]
-    by_cases tail : i ∈ rest
-    · simp [tail]
-    · by_cases same : i=a
-      · subst a; simp [tail,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt valid]
-      · simp [tail,same,Ne.symm same,Array.set!_eq_setIfInBounds]
-
 private theorem packed_occupancy (s : Slots) (values : List Value)
     (rr : root < s.size) (ff : field < s.size) (apart : root ≠ field)
     (held : occupied s field = resident) (closed : occupied s root = restored)
     (allowed : packedState root field dst fields resident restored = some (nextHeld,nextClosed)) :
     let out := (moveArgs s fields).set! dst (some (.record values))
     occupied out field = nextHeld ∧ occupied out root = nextClosed := by
-  let out := (moveArgs s fields).set! dst (some (.record values))
-  have other {i : Nat} (inside : i < s.size) (away : i ≠ dst) :
-      out[i]? = if i ∈ fields then some none else s[i]? := by
-    simp only [out,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne (Ne.symm away)]
-    exact cleared_at s fields inside
-  by_cases df : dst=field
-  · simp [packedState,df] at allowed
-  by_cases hasRoot : root ∈ fields
-  · simp [packedState,df,hasRoot] at allowed
-  by_cases dr : dst=root
-  · subst dst
-    by_cases usable : resident = true ∧ fields = [field]
-    · rcases usable with ⟨live,rfl⟩
-      simp [packedState,df,hasRoot,live] at allowed
-      rcases allowed with ⟨rfl,rfl⟩
-      have f := other ff (Ne.symm apart)
-      have valid : root < (moveArgs s [field]).size := by simpa only [moveArgs_size] using rr
-      simp [occupied,out,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt valid,
-        cleared_at s [field] ff,apart,Ne.symm apart]
-    · simp [packedState,df,hasRoot,usable] at allowed
-  · have rootValue := other rr (Ne.symm dr)
-    simp [hasRoot] at rootValue
-    have fieldValue := other ff (Ne.symm df)
-    by_cases hasField : field ∈ fields
-    · by_cases usable : resident = true ∧ fields.count field = 1
-      · simp [packedState,df,hasRoot,dr,hasField,usable.1,usable.2] at allowed
-        rcases allowed with ⟨rfl,rfl⟩
-        simp [hasField] at fieldValue
-        change occupied out field = false ∧ occupied out root = restored
-        simpa only [occupied,fieldValue,rootValue] using And.intro (show (some (none : Option Value)).join.isSome = false from rfl) closed
-      · simp [packedState,df,hasRoot,dr,hasField,usable] at allowed
-    · simp [packedState,df,hasRoot,dr,hasField] at allowed
-      rcases allowed with ⟨rfl,rfl⟩
-      simp [hasField] at fieldValue
-      change occupied out field = resident ∧ occupied out root = restored
-      simpa only [occupied,fieldValue,rootValue] using And.intro held closed
+  have packed {i : Nat} (bound : i < s.size) :
+      occupied ((moveArgs s fields).set! dst (some (.record values))) i =
+        (dst == i || (!fields.contains i && occupied s i)) := by
+    by_cases same : dst = i
+    · subst dst
+      simp [occupied,moveArgs_size,bound]
+    · rw [occupied,Range.set_other _ _ i (by simp [Ne.symm same]),moveArgs_join]
+      by_cases sent : i ∈ fields <;> simp [occupied,same,sent]
+  simp only [packed ff,packed rr,held,closed]
+  unfold packedState at allowed
+  split at allowed <;> try contradiction
+  split at allowed
+  · split at allowed <;> simp_all
+  · split at allowed
+    · split at allowed <;> simp_all
+    · simp_all
 
 /-- Neither the local nor its root occurs in any other opening. -/
 theorem Plan.separate_other {plan other : Plan} {opens : List Plan} (cert : plan.separate opens field input = true) (present : other ∈ opens)
@@ -214,42 +163,16 @@ theorem transferTail_returns {p : CheckedProc} {input : Slot}
     (held : slots[field]?.join.isSome = resident) (closed : slots[root]?.join.isSome = restored)
     (actual : Machine.exec program policy fuel ⟨p,pc,slots⟩ [] mem = .ok (.returned tag out,lastMem)) :
     tag = exit ∧ out[field]?.join.isSome = false ∧ out[root]?.join.isSome = p.decl.liveOnExit tag input ∧ lastMem = mem := by
-  induction budget generalizing pc resident restored fuel slots with
-  | zero => simp [transferTail] at cert
-  | succ budget ih =>
-    cases fuel with
-    | zero => simp [Machine.exec,throw,MonadExceptOf.throw] at actual
-    | succ fuel =>
-      cases ins : p.code[pc]? with
-      | none => simp [transferTail,ins] at cert
-      | some instr =>
-        cases instr with
-        | fault => simp [transferTail,ins] at cert
-        | ret ok =>
-          simp [transferTail,ins] at cert
-          simp [Machine.exec,Machine.advance,ins,bind,Except.bind,pure,Except.pure] at actual
-          rcases actual with ⟨⟨rfl,rfl⟩,rfl⟩
-          exact ⟨cert.2,held.trans cert.1.1,closed.trans cert.1.2,rfl⟩
-        | jump dst =>
-          simp only [transferTail,ins] at cert
-          simp [Machine.exec,Machine.advance,ins,bind,Except.bind,pure,Except.pure] at actual
-          exact ih cert rr ff held closed actual
-        | step op yes no =>
-          cases op <;> try simp [transferTail,ins] at cert
-          case pack dst fields =>
-            cases next : packedState root field dst fields resident restored with
-            | none => simp [next] at cert
-            | some state =>
-              obtain ⟨nextHeld,nextClosed⟩ := state
-              simp [next] at cert
-              cases gathered : fields.mapM (liveAt slots) with
-              | error e => simp [Machine.exec,Machine.advance,ins,runOp,gathered,bind,Except.bind,pure,Except.pure] at actual
-              | ok values =>
-                let frame := (moveArgs slots fields).set! dst (some (.record values))
-                have size : frame.size = slots.size := by simp [frame,Array.set!_eq_setIfInBounds,moveArgs_size]
-                have step := packed_occupancy slots values rr ff apart held closed next
-                have run : Machine.exec program policy fuel ⟨p,yes,frame⟩ [] mem = .ok (.returned tag out,lastMem) := by
-                  simpa [Machine.exec,Machine.advance,ins,runOp,gathered,bind,Except.bind,pure,Except.pure,frame,moveArgs] using actual
-                exact ih cert (by rw [size]; exact rr) (by rw [size]; exact ff) step.1 step.2 run
+  let holds (s : Slots) (st : Bool × Bool) :=
+    s.size = slots.size ∧ occupied s field = st.1 ∧ occupied s root = st.2
+  have step (s : Slots) (st : Bool × Bool) (d : Nat) (fs : List Nat) (vs : List Value)
+      (next : Bool × Bool) (h : holds s st) (pack : packedState root field d fs st.1 st.2 = some next) :
+      holds ((moveArgs s fs).set! d (some (.record vs))) next := by
+    refine ⟨by simp [moveArgs_size,h.1],?_⟩
+    exact packed_occupancy s vs (by rwa [h.1]) (by rwa [h.1]) apart h.2.1 h.2.2 pack
+  obtain ⟨_,⟨_,current,final⟩,done,same⟩ :=
+    OutputCommit.tail_exec (state := (resident,restored)) holds step ⟨rfl,held,closed⟩ cert (by simp) actual
+  simp at done
+  exact ⟨done.2,current.trans done.1.1,final.trans done.1.2,same⟩
 
 end Vive.Core.RecordFields

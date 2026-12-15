@@ -20,19 +20,27 @@ def packedState (root field dst : Nat) (fields : List Nat) (resident restored : 
     if resident && fields.count field == 1 then some (false,restored) else none
   else some (resident,restored)
 
-/-- After the checked call, only record construction and control transfers may
-    observe a projected local. Its original root is restored precisely on the
-    exits that retain it. Return that exit tag along with the occupancy check. -/
-def transferTail (p : CheckedProc) (slot : Slot) (root field pc : Nat) (resident restored : Bool) : Nat → Option Bool
-  | 0 => none
-  | fuel+1 =>
+/-- A normal publication suffix can jump, construct records and return.
+    The caller selects which packs it can observe and which exits count. -/
+@[specialize] def tail (p : CheckedProc) (pack : Nat → List Nat → α → Option α)
+    (finish : Bool → α → β) (reject : β) (pc : Nat) (state : α) : Nat → β
+  | 0 => reject
+  | budget+1 =>
     match p.code[pc]? with
-    | some (.ret ok) => if !resident && restored == p.decl.liveOnExit ok slot then some ok else none
-    | some (.jump next) => transferTail p slot root field next resident restored fuel
+    | some (.ret ok) => finish ok state
+    | some (.jump dst) => tail p pack finish reject dst state budget
     | some (.step (.pack dst fields) yes _) =>
-      (packedState root field dst fields resident restored).bind fun state =>
-        transferTail p slot root field yes state.1 state.2 fuel
-    | _ => none
+      match pack dst fields state with
+      | none => reject
+      | some next => tail p pack finish reject yes next budget
+    | _ => reject
+
+/-- The projected local ends vacant. Its root is restored on the exits
+    that retain the original input. -/
+def transferTail (p : CheckedProc) (slot : Slot) (root field pc : Nat) (resident restored : Bool) :=
+  tail p (fun d fs (s : Bool × Bool) => packedState root field d fs s.1 s.2)
+    (fun ok s => if !s.1 && s.2 == p.decl.liveOnExit ok slot then some ok else none)
+    none pc (resident,restored)
 
 /-- An input has one opening, a fresh result has none, and other openings
     cannot use either the root or its local. -/

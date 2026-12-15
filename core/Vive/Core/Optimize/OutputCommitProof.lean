@@ -8,66 +8,65 @@ import Vive.Core.Foreign.SlotEffects
 namespace Vive.Core.OutputCommit
 open Reference
 
+/-- A normally returning suffix preserves memory and follows every
+    accepted pack with the field values actually gathered by the machine. -/
+theorem tail_exec {p : CheckedProc} {state : α} {result : β}
+    (holds : Slots → α → Prop) (step : ∀ s st d fs vs next, holds s st → pack d fs st = some next →
+      holds ((moveArgs s fs).set! d (some (.record vs))) next)
+    (init : holds slots state) (cert : RecordFields.tail p pack finish reject pc state budget = result)
+    (accepted : reject ≠ result)
+    (run : Machine.exec program policy fuel ⟨p,pc,slots⟩ [] mem = .ok (.returned tag out,lastMem)) :
+    ∃ st, holds out st ∧ finish tag st = result ∧ lastMem = mem := by
+  induction budget generalizing pc slots state fuel with
+  | zero => exact (accepted cert).elim
+  | succ budget ih =>
+    cases fuel with
+    | zero => simp [Machine.exec,throw,MonadExceptOf.throw] at run
+    | succ fuel =>
+      rw [RecordFields.tail] at cert
+      split at cert
+      · rename_i ok site
+        simp [Machine.exec,Machine.advance,site,bind,Except.bind,pure,Except.pure] at run
+        rcases run with ⟨⟨rfl,rfl⟩,rfl⟩
+        exact ⟨state,init,cert,rfl⟩
+      · rename_i dst site
+        simp [Machine.exec,Machine.advance,site,bind,Except.bind,pure,Except.pure] at run
+        exact ih init cert run
+      · rename_i d fs y n site
+        split at cert
+        · exact (accepted cert).elim
+        rename_i next advanced
+        cases got : fs.mapM (liveAt slots) with
+        | error e => simp [Machine.exec,Machine.advance,site,runOp,got,bind,Except.bind,pure,Except.pure] at run
+        | ok vs =>
+          apply ih (step slots state d fs vs next init advanced) cert
+          simpa [Machine.exec,Machine.advance,site,runOp,got,bind,Except.bind,pure,Except.pure,moveArgs] using run
+      · exact (accepted cert).elim
+
 /-- The certified suffix agrees with the actual reference machine. Packs and
     jumps on it cannot turn a normally returned result into a refusal. -/
 theorem returnsOk_exec {p : CheckedProc} (cert : returnsOk p pc budget = true)
     (run : Machine.exec program policy fuel ⟨p,pc,slots⟩ [] mem =
       .ok (.returned tag out,lastMem)) : tag = true ∧ lastMem = mem := by
-  induction budget generalizing pc slots fuel with
-  | zero => simp [returnsOk] at cert
-  | succ budget ih =>
-    cases fuel with
-    | zero => simp [Machine.exec,throw,MonadExceptOf.throw] at run
-    | succ fuel =>
-      cases ins : p.code[pc]? with
-      | none => simp [returnsOk,ins] at cert
-      | some instr =>
-        cases instr with
-        | fault => simp [returnsOk,ins] at cert
-        | ret ok =>
-          simp [returnsOk,ins] at cert
-          simp [Machine.exec,Machine.advance,ins,bind,Except.bind,pure,Except.pure] at run
-          rcases run with ⟨⟨rfl,rfl⟩,rfl⟩
-          exact ⟨cert,rfl⟩
-        | jump dst =>
-          simp [returnsOk,ins] at cert
-          simp [Machine.exec,Machine.advance,ins,bind,Except.bind,pure,Except.pure] at run
-          exact ih cert run
-        | step op yes no =>
-          cases op <;> try simp [returnsOk,ins] at cert
-          case pack dst fields =>
-            cases gathered : fields.mapM (liveAt slots) with
-            | error err =>
-              simp [Machine.exec,Machine.advance,ins,runOp,gathered,bind,Except.bind,pure,Except.pure] at run
-            | ok values =>
-              apply ih cert
-              simpa [Machine.exec,Machine.advance,ins,runOp,gathered,bind,Except.bind,pure,Except.pure] using run
+  obtain ⟨_,_,tag,memory⟩ := tail_exec (fun _ _ => True) (by intros; trivial) trivial cert (by decide) run
+  exact ⟨tag,memory⟩
 
 private theorem scan_sound (p : CheckedProc) (slot : Nat) (code : List Instr) (acc done : List Key)
-    (checked : scan p slot code acc = some done) :
-    (∀ k ∈ acc, k ∈ done) ∧ ∀ instr ∈ code, ∃ target,
-      requirement p slot instr = some target ∧ ∀ k, target = some k → k ∈ done := by
+    (checked : code.foldlM (collect p slot) acc = some done) :
+    acc ⊆ done ∧ ∀ ins ∈ code, ∃ target,
+      requirement p slot ins = some target ∧ ∀ k, target = some k → k ∈ done := by
   induction code generalizing acc with
   | nil =>
-    simp [scan] at checked
-    subst done
+    cases Option.some.inj checked
     simp
-  | cons first rest ih =>
-    cases req : requirement p slot first with
-    | none => simp [scan,req] at checked
-    | some target =>
-      let next := target.elim acc (· :: acc)
-      have result := ih next (by simpa [scan,req,next] using checked)
-      have retained (k : Key) (h : k ∈ acc) : k ∈ next := by
-        cases target <;> simp [next,h]
-      refine ⟨fun k h => result.1 k (retained k h),?_⟩
-      intro instr member
-      rcases List.mem_cons.mp member with rfl | later
-      · refine ⟨target,req,?_⟩
-        intro k equal
-        apply result.1
-        simp [next,equal]
-      · exact result.2 _ later
+  | cons ins rest ih =>
+    rw [List.foldlM_cons] at checked
+    obtain ⟨more,picked,run⟩ := Option.bind_eq_some.mp checked
+    obtain ⟨target,hit,rfl⟩ := Option.map_eq_some'.mp picked
+    obtain ⟨kept,all⟩ := ih _ run
+    rw [List.forall_mem_cons]
+    refine ⟨fun k m => kept (by cases target <;> simp [m]),⟨target,hit,?_⟩,all⟩
+    exact fun _ got => kept (by simp [got])
 
 /-- Every instruction of an ordinary selected producer passed its own rule.
     If it delegates custody, its actual callee/formal occurs in the closure. -/
@@ -75,13 +74,11 @@ theorem dependency_instruction {p : CheckedProc}
     (found : program.findProc? name = some p) (ordinary : p.decl.nativeLeaf.isSome = false)
     (checked : dependencies program (name,slot) = some deps) (member : instr ∈ p.code.toList) :
     ∃ target, requirement p slot instr = some target ∧ ∀ k, target = some k → k ∈ deps := by
-  by_cases allowed : p.decl.args[slot]?.any (eligible p) = true
-  · have run : scan p slot p.code.toList [] = some deps := by
-      simpa only [dependencies,Prod.fst,Prod.snd,found,Option.bind,allowed,ordinary,
-        Bool.false_eq_true,if_true,if_false] using checked
-    exact (scan_sound p slot _ _ _ run).2 _ member
-  · simp only [dependencies,Prod.fst,Prod.snd,found,Option.bind,allowed,Bool.false_eq_true,if_false] at checked
-    contradiction
+  unfold dependencies at checked
+  rw [found] at checked
+  simp [ordinary] at checked
+  rw [← Array.foldlM_toList] at checked
+  exact (scan_sound p slot _ _ _ checked.2).2 _ member
 
 /-- When a checked call actually mentions this result slot, a successful call
     enters a success-only suffix. On refusal the exact callee/formal is the
@@ -90,16 +87,12 @@ theorem call_requirement (present : slot ∈ args)
     (checked : requirement p slot (.step (.call name params args []) yes no) = some target) :
     returnsOk p yes p.code.size = true ∧ args.count slot = 1 ∧
     ∃ pos, args.findIdx? (· == slot) = some pos ∧ target = some (name,pos) := by
-  by_cases ok : returnsOk p yes p.code.size = true
-  · by_cases unique : args.count slot = 1
-    · cases pos : args.findIdx? (· == slot) with
-      | none => simp [requirement,SlotUse.disjoint,guard,failure,present,ok,unique,pos] at checked
-      | some i =>
-        have same : some (name,i) = target := by
-          simpa [requirement,SlotUse.disjoint,guard,failure,present,ok,unique,pos] using checked
-        exact ⟨ok,unique,i,rfl,same.symm⟩
-    · simp [requirement,SlotUse.disjoint,guard,failure,present,ok,unique] at checked
-  · simp [requirement,SlotUse.disjoint,guard,failure,present,ok] at checked
+  simp [requirement,SlotUse.disjoint,present,guard,failure] at checked
+  split at checked <;> try contradiction
+  split at checked <;> try contradiction
+  simp only [Option.some_bind] at checked
+  obtain ⟨pos,hit,eq⟩ := Option.bind_eq_some.mp checked
+  exact ⟨by assumption,by assumption,pos,hit,(Option.some.inj eq).symm⟩
 
 /-- The existing foreign ABI publishes only staged outputs live on this exit. -/
 theorem foreign_refusal_unpublished {d : Proc} {formal : Slot} (absent : d.liveOnExit false formal = false) :
@@ -139,19 +132,9 @@ theorem refusing_instruction {p : CheckedProc} {op : Op}
     cases cert : returnsOk p no p.code.size with
     | false => rfl
     | true => have impossible := (returnsOk_exec cert suffix).1; contradiction
-  cases op <;> try solve | simp [requirement,touch,ok,blocked,guard,failure] at checked
-  case pack dst fields =>
-    by_cases same : dst = slot
-    · subst dst; exact Or.inl ⟨fields,rfl⟩
-    · simp [requirement,touch,ok,same,guard,failure] at checked
-  case move src dst =>
-    by_cases same : dst = slot
-    · subst dst; exact Or.inr (Or.inl ⟨src,rfl⟩)
-    · simp [requirement,touch,ok,same,guard,failure] at checked
-  case call callee params args windows =>
-    cases windows with
-    | nil => exact Or.inr (Or.inr ⟨callee,params,args,rfl⟩)
-    | cons window rest => simp [requirement,touch,ok,blocked,guard,failure] at checked
+  simp [requirement,touch,ok,guard,failure] at checked
+  split at checked <;> simp_all [guard,failure]
+  all_goals split at checked <;> first | assumption | contradiction
 
 /-- A packed or moved descriptor cannot be published along a normally
     refusing execution: either the primitive errors or it takes its success edge. -/
