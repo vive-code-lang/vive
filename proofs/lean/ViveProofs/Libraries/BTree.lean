@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.BTree.Capture
 import ViveProofs.Libraries.BTree.Into.Capture
-import ViveProofs.Libraries.BTree.Pages.Split.Correct
+import ViveProofs.Libraries.BTree.Insert.Worker
 
 /-! # Ordered map and set operations
 
@@ -209,6 +209,16 @@ both inputs are intact. `Append.History` records each displaced
 first pair's release. A successful merge then releases the first
 arenas, recycles the second and builds the index from dense slots.
 Splitting a tree remains a separate obligation.
+
+The internal `Insert.worker` finds a resident or an exact
+leaf insertion point. `Insert.Available` accounts for sparse
+slots and allocated pages, including the recycled stacks. At
+capacity a hit preserves the tree and uses no allocation. A
+miss requests node, link and sparse storage in order. A refusal
+keeps every binding and any earlier growth. This includes the
+empty tree before its first root exists. `Insert.Selection`
+restores the invariant and records any splits on descent, even
+when the search finds a duplicate.
 
 `Pages.Split.split` raises a full child's fifth handle into a
 non-full parent. Its children hold four handles each and keep

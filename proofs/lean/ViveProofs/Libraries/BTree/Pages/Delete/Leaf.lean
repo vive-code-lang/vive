@@ -6,15 +6,6 @@ namespace ViveProofs.Libraries.BTree.Pages
 open Vive.Core Reference Library IndexedSort
 open Resident.Stable (Indices)
 
-theorem Family.flatRank (x : Family w 0 r) (live : i ≤ r.count) : r.start i=i ∧ r.stop i=i := by
-  have empty (j : Nat) (low : j ≤ r.count) : r.stop j=r.start j := by
-    rw [Row.stop,(x _ low).isGap];rfl
-  induction i with
-  | zero => simp [empty 0 live]
-  | succ j ih =>
-    rw [empty (j+1) live,r.next (by omega),(ih (by omega)).2]
-    exact ⟨rfl,rfl⟩
-
 namespace Delete
 
 variable {v : Arena} {x : Entry.Needle v} {w : Indices} {r : Row}

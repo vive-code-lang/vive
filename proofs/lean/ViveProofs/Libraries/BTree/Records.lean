@@ -41,6 +41,19 @@ theorem pack (site : q.code[pc]? = some (.step (.pack i fields) y z))
   simp only [runOp,source,bind,Except.bind,pure,Except.pure,taken,packed_set]
   rfl
 
+theorem inject (site : q.code[pc]? = some (.step (.inject i tag fields) y z))
+    (vs : List Value) (source : fields.mapM (liveAt (packed n s)) = .ok vs)
+    (next_ : At p pol q n y m (gather s i fields (.word tag.toUInt64::vs)) P) : At p pol q n pc m s P := by
+  refine At.advance site (ok:=true) ?_ next_
+  simp only [runOp,source,bind,Except.bind,pure,Except.pure,taken,packed_set]
+  rfl
+
+theorem caseOf (site : q.code[pc]? = some (.step (.caseOf i tag fields false) y z))
+    (vs : List Value) (source : variantAt (packed n s) i false = .ok (tag,vs))
+    (next_ : At p pol q n y m (scatter s i fields vs) P) : At p pol q n pc m s P := by
+  refine At.advance site (ok:=true) ?_ next_
+  simp [runOp,source,bind,Except.bind,pure,Except.pure,packed_set,placed,scatter,-Array.set!_eq_setIfInBounds]
+
 theorem unpack (site : q.code[pc]? = some (.step (.unpack i fields) y z))
     (vs : List Value) (source : liveAt (packed n s) i = .ok (.record vs))
     (next_ : At p pol q n y m (scatter s i fields vs) P) : At p pol q n pc m s P := by

@@ -8,6 +8,15 @@ namespace ViveProofs.Libraries.BTree.Pages
 
 variable {v : Arena} {r : Row}
 
+theorem Family.flatRank (x : Family w 0 r) (live : i ≤ r.count) : r.start i=i ∧ r.stop i=i := by
+  have empty (j : Nat) (low : j ≤ r.count) : r.stop j=r.start j := by
+    rw [Row.stop,(x _ low).isGap];rfl
+  induction i with
+  | zero => simp [empty 0 live]
+  | succ j ih =>
+    rw [empty (j+1) live,r.next (by omega),(ih (by omega)).2]
+    exact ⟨rfl,rfl⟩
+
 /-- Interpret a mutable page in the shared ordered reader model. -/
 def node (b : Block v.nodes a h r) (s : Binds v.toStore lo r.slots) : Node v a lo (lo+r.slots.length) where
   range := by omega

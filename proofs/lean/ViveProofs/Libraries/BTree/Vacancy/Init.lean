@@ -37,7 +37,7 @@ theorem fits (h : n < UInt64.size) : capacity n < UInt64.size := by
 
 def args (n : Nat) (v : Option Value) := #[v,reg n]
 
-private theorem selectMax (site : q.code[pc]? = some (.step (.select .lt i a b b a) y z))
+theorem selectMax (site : q.code[pc]? = some (.step (.select .lt i a b b a) y z))
     (low : left < UInt64.size) (high : right < UInt64.size)
     (one : readArg (packed n s) a = .ok left.toUInt64) (two : readArg (packed n s) b = .ok right.toUInt64)
     (next : At p pol q n y m (Bank.set s i (reg (max left right))) P) : At p pol q n pc m s P := by
