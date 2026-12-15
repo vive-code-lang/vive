@@ -129,16 +129,17 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let current := checked.signatureRow i.doc (p.line+1)
   let rowAt := fun line => if line == p.line+1 then current else checked.signatureRow i.doc line
   let site ← i.doc.openCall p (rowAt := rowAt)
-  -- A supplied short name can select a different sibling in each worker.
-  -- Use the same binding as definition lookup at the shared spelling.
+  -- Follow the same sibling or receiver as definition lookup.
   let generated := checked.templates.get.contains site.callee.line
-  let sibling : Option Callee := do
-    guard (generated && !checked.families.isEmpty)
+  let bound : Option Callee := do
+    guard generated
+    let receiver := site.name.contains '.' && !checked.globals.contains site.name
+    guard (receiver || !checked.families.isEmpty)
     let word ← i.doc.wordIn? (i.doc.span (site.callee,site.callee))
     let s ← checked.localKind? .function (i.doc.start word) (i.doc.nameAt word).1
-    guard (s.location.any (·.uri == i.doc.uri))
-    return {key := s.target, symbol := s}
-  let callee ← sibling <|> i.resolveCall? site.callee site.name <|> previous.bind (·.resolveCall? site.callee site.name)
+    guard (receiver || s.location.any (·.uri == i.doc.uri))
+    return {key := if receiver then s.name else s.target, symbol := s, receiver}
+  let callee ← bound <|> i.resolveCall? site.callee site.name <|> previous.bind (·.resolveCall? site.callee site.name)
   let mut s := callee.symbol
   let mut active := site.argument
   let calls := checked.calls

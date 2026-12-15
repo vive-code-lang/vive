@@ -7,21 +7,68 @@ import ViveProofs.Diagnostics.Editor.Navigation.Inventory
 namespace ViveProofs.Diagnostics.Editor.Navigation
 open Vive.Editor
 
+private theorem preferred_name {key name : String} (names : Vive.Source.Symbols)
+    (hit : (Vive.Source.preferredNames names)[key]? = some name) : names[name]? = some key := by
+  rw [Vive.Source.preferredNames,Std.HashMap.fold_eq_foldl_toList] at hit
+  let add := fun (m : Vive.Source.Symbols) (x : String × String) =>
+    m.insert x.2 (Vive.Source.preferredSpelling x.1 m[x.2]?)
+  let valid := fun (m : Vive.Source.Symbols) => m[key]? = some name → names[name]? = some key
+  have collect (xs : List (String × String)) (m : Vive.Source.Symbols)
+      (listed : ∀ x ∈ xs, x ∈ names.toList) (prior : valid m) : valid (xs.foldl add m) := by
+    induction xs generalizing m with
+    | nil => exact prior
+    | cons x xs ih =>
+      apply ih (add m x) (by intro y h; exact listed _ (List.mem_cons_of_mem _ h))
+      have from_ := listed x List.mem_cons_self
+      rcases x with ⟨label,id⟩
+      intro here
+      simp only [add,Std.HashMap.getElem?_insert] at here
+      split at here
+      · rename_i same
+        cases beq_iff_eq.mp same
+        have selected := Option.some.inj here
+        rw [Std.HashMap.mem_toList_iff_getElem?_eq_some] at from_
+        cases h : m[key]? <;> simp only [h,Vive.Source.preferredSpelling] at selected
+        · cases selected; exact from_
+        · split at selected <;> cases selected
+          · exact from_
+          · exact prior h
+      · exact prior here
+  exact collect names.toList {} (by simp) (by simp [valid]) hit
+
+/-- If the lowered key is present, use it directly. Otherwise any
+    alternate spelling must resolve to that key in this file. -/
+def MethodTarget (i : Index) (name key : String) : Prop :=
+  name = key ∨ ¬i.globals.contains key ∧ (i.calls.fileScope.elim {} (·.procedures))[name]? = some key
+
+theorem method_name (i : Index) (key : String) : MethodTarget i (i.methodName key) key := by
+  unfold MethodTarget Index.methodName
+  split
+  · exact .inl rfl
+  · rename_i missing
+    let ns := i.calls.fileScope.elim {} (·.procedures)
+    let label := ((Vive.Source.preferredNames ns)[key]?).getD key
+    change label = key ∨ ¬i.globals.contains key ∧ ns[label]? = some key
+    unfold label
+    cases hit : (Vive.Source.preferredNames ns)[key]?
+    · exact .inl rfl
+    · exact .inr ⟨missing,preferred_name ns hit⟩
+
 /-- The row contains a token at the selected position and the symbol
     names the callee of the lowered call on that row. -/
 def Receiver (i : Index) (line : Vive.Source.Line) (p : Pos) (s : Symbol) : Prop :=
   ∃ call, line.content.call? = .ok (some call) ∧
     ∃ t ∈ i.doc.row line.number, i.doc.start t = p ∧
-      ∃ target, i.callee? p (Vive.Source.Targets.name call.target) = some target ∧
-        s = {target with name := Vive.Source.Targets.name call.target}
+      ∃ (key : String) (target : Symbol), MethodTarget i key (Vive.Source.Targets.name call.target) ∧
+        i.callee? p key = some target ∧ s = {target with name := key}
 
 theorem receiver_call (selected : i.methodUse? line = some (p,s)) : Receiver i line p s := by
-  unfold Index.methodUse? at selected
+  unfold Index.methodUse? Index.methodAt? at selected
   split at selected <;> try contradiction
   simp only [bind, Option.bind_eq_some] at selected
   obtain ⟨pos,_,_,_,parsed,_,_,_,token,site,_,_,target,lookup,equal⟩ := selected
   cases Option.some.inj equal
-  exact ⟨_,by assumption,token,Array.mem_of_getElem? site,rfl,target,lookup,rfl⟩
+  exact ⟨_,by assumption,token,Array.mem_of_getElem? site,rfl,_,target,method_name _ _,lookup,rfl⟩
 
 def Lowered (i : Index) (units : List Vive.Source.Module) (file : String) (p : Pos) (sym : Symbol) :=
   ∃ u ∈ units, ∃ d ∈ u.declarations, d.procedure.isSome ∧ d.header.file = some file ∧
@@ -50,7 +97,8 @@ theorem receiver_site {i : Index} (hit : (i.bodyUses units file namespaces visib
     next point entry resolved =>
       rcases inserted got with old | ⟨rfl,rfl⟩
       · exact .inl old
-      · exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,
+      · split at resolved <;> try contradiction
+        exact .inr ⟨u,hu,d,Array.mem_toList.mp hd,current.1,current.2,
           line,Array.mem_toList.mp hl,receiver_call resolved⟩
 
 @[local simp] private theorem frame_sites (i : Index) : (i.frames ps prefixes).lowered = i.lowered := rfl

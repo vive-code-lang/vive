@@ -245,7 +245,13 @@ private def Index.authored (i : Index) (d : Document) (s : Symbol) (word : Token
   let b : Binding := ⟨s,span⟩
   let ⟨locals,computed,builtins⟩ := i.sites.get
   let computed := computed.alter s.target (fun prior => some ((word,b) :: prior.getD []))
-  let locals := if resolved == name then locals else locals.alter name (fun prior => some (b :: prior.getD []))
+  -- Keep every worker's references above. Definition lookup needs only
+  -- the latest function bound at the same written site.
+  let locals := if resolved == name then locals else locals.alter name fun prior =>
+    let bs := prior.getD []
+    let shared := s.kind == Lean.Lsp.SymbolKind.function && bs.head?.any (fun (x : Binding) =>
+      x.symbol.kind == s.kind && x.scope == span)
+    some (b :: if shared then bs.drop 1 else bs)
   {i with sites := .pure ⟨locals,computed,builtins⟩}
 
 /-- Resolve against the worker, but keep the spelling and range of
@@ -263,6 +269,7 @@ private def Index.computedPlaces (i : Index) (d : Document) (terms : Array Token
     let bound := checked.map (·.symbol) <|> declared.map (·.symbol)
     let some (sym,hit) := bound.map (·,span) <|> i.resolveToken? t p | continue
     let some word := d.wordIn? (d.span (t,t)) | continue
+    let hit := if checked.any (·.receiver) then d.span (t,t) else hit
     let catalog := sym.kind matches .enumMember | .property | .constant
     idx := idx.authored d sym word hit (if checked.isSome || catalog then "" else name)
   return idx
@@ -317,13 +324,40 @@ private def FrameSource.expand (src : FrameSource) (i : Index) (env : Option Sur
     if let some edited := row then rows := some ((rows.getD d.rows).set! (terms[0]!.line-1) edited)
   return (rows.map (fun rows => {d with rows}),changed)
 
+/-- All lowered calls in this document can share the caller's import names. -/
+def Index.methodAliases (i : Index) : Thunk Source.Symbols :=
+  let names := i.calls.fileScope.elim {} (·.procedures)
+  .mk fun _ => Source.preferredNames names
+
+def Index.methodName (i : Index) (key : String) (aliases := i.methodAliases) :=
+  if i.globals.contains key then key else (aliases.get[key]?).getD key
+
+/-- Resolve one lowered member at its written position, including in a projected worker. -/
+def Index.methodAt? (idx : Index) (number column : Nat) (target : String)
+    (aliases : Thunk Source.Symbols) : Option (Position × Symbol) := do
+  let tokens := idx.doc.row number
+  let pos ← tokens.findIdx? (·.column == column)
+  -- An indexed receiver locates its call at the member after the dot.
+  let suffix := pos > 0 && tokens[pos-1]!.text == "."
+  guard (suffix || tokens[pos+1]?.any (·.text == "."))
+  let (name,next) ← (Surface.reference.finish {path := idx.doc.path,tokens,pos}).toOption
+  guard (tokens[next.pos]?.any fun t => t.text == "(" || t.text == "<")
+  let member ← tokens[next.pos-1]?
+  let point := idx.doc.start member
+  let spelling := if suffix then (idx.doc.nameAt member).1 else name.text
+  guard ((idx.callee? point spelling).isNone)
+  let key := idx.methodName target aliases
+  let sym ← idx.callee? point key
+  return (point,{sym with name := key})
+
 /-- Index the source spellings visible in this procedure. -/
 private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (source : FrameSource)
     (headers : Index) : Index × Range := Id.run do
   let declaration := headers.globals[p.sourceName]?
   let inputs := declaration.bind index.supplied?
   let caller? := inputs.bind (·.caller?)
-  let selected : Token → Option Callee := match inputs, index.lowered.get.calls[p.sourceName]? with
+  let targets := index.lowered.get.calls[p.sourceName]?
+  let selected : Token → Option Callee := match inputs, targets with
     | some info, some calls => fun t => do
       let target ← calls[(t.line,t.column)]?
       let name := t.unquoted.text
@@ -337,7 +371,12 @@ private def Index.readFrame (index : Index) (p : Core.Proc) (bounds : Range) (so
   let codes := if changed.isEmpty || index.codes.isEmpty then index.codes
     else {names := index.codes.names, tables := index.codes.tables, tokens := source.tokens}
   let index := {index with doc,codes,templates := .pure {}}
-  let labelsAt := ({headers with doc} : Index).labelScope? bounds selected
+  let worker := {headers with doc}
+  let methods : Std.HashMap Position Symbol := (targets.getD {}).fold (fun found site key =>
+    (worker.methodAt? site.1 site.2 key index.lowered.get.aliases).elim found fun (point,s) => found.insert point s) {}
+  let selected := if methods.isEmpty then selected else fun t =>
+    (methods[doc.start t]?).map (fun s => {key := s.name, symbol := s, receiver := true}) <|> selected t
+  let labelsAt := worker.labelScope? bounds selected
   let mut sites : Array Binding := #[]
   let mut members := #[]
   let mut parens : List (Thunk (Option CallLabels)) := []
@@ -560,22 +599,9 @@ private def packetSymbols (doc : Document) (site : Token × String) (entries : C
 
 /-- A lowered receiver call retains the source column and the selected
     target. Storage types alone cannot recover an alias-specific method. -/
-def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
+def Index.methodUse? (idx : Index) (line : Source.Line) (aliases := idx.methodAliases) : Option (Position × Symbol) := do
   let .ok (some call) := line.content.call? | none
-  let tokens := idx.doc.row line.number
-  let pos ← tokens.findIdx? (·.column == line.column)
-  -- An indexed receiver locates its call at the member after the dot.
-  let suffix := pos > 0 && tokens[pos-1]!.text == "."
-  guard (suffix || tokens[pos+1]?.any (·.text == "."))
-  let (name,next) ← (Surface.reference.finish {path := idx.doc.path,tokens,pos}).toOption
-  guard (tokens[next.pos]?.any fun t => t.text == "(" || t.text == "<")
-  let member ← tokens[next.pos-1]?
-  let point := idx.doc.start member
-  let spelling := if suffix then (idx.doc.nameAt member).1 else name.text
-  guard ((idx.callee? point spelling).isNone)
-  let key := Source.Targets.name call.target
-  let sym ← idx.callee? point key
-  return (point,{sym with name := key})
+  idx.methodAt? line.number line.column (Source.Targets.name call.target) aliases
 
 /-- Expressions point at the callee. Instructions point at the verb. -/
 private def Document.callColumn (doc : Document) (line : Source.Line) : Nat :=
@@ -590,25 +616,27 @@ private def Document.callColumn (doc : Document) (line : Source.Line) : Nat :=
 def Index.bodyUses (idx : Index) (units : List Source.Module) (origin : String)
     (namespaces : Bool) (visible : String → String := id) : Index :=
   let lowered : Thunk BodySites := .mk fun _ => Id.run do
+    let aliases := idx.methodAliases
     let mut sites := idx.lowered.get
     for unit in units do
       for d in unit.declarations do
         unless d.procedure.isSome && d.header.file == some origin do continue
-        let generated := namespaces && idx.templates.get.contains d.header.number
+        let generated := idx.templates.get.contains d.header.number
         let name := visible (d.sourceName?.getD (Source.Targets.name d.procedure.get!.name))
         let places := d.scopedPlaces?.elim sites.places (sites.places.insert name)
         sites := {sites with places}
         for line in d.body do
-          let method? := idx.methodUse? line
-          let calls := if !generated || method?.isSome then sites.calls else match Source.Targets.ofInstruction line.content with
-            | [target] => sites.calls.alter name fun prior =>
-              some ((prior.getD {}).insert (line.number,idx.doc.callColumn line) target)
+          let method? := if generated then none else idx.methodUse? line aliases
+          let calls := if !generated then sites.calls else match Source.Targets.ofInstruction line.content with
+            | [target] =>
+              if !namespaces && !(idx.doc.row line.number).any (·.text == ".") then sites.calls else
+                sites.calls.alter name fun prior => some ((prior.getD {}).insert (line.number,idx.doc.callColumn line) target)
             | _ => sites.calls
           let methods := match method? with
             | some (point,sym) => sites.methods.insert point sym
             | none => sites.methods
           sites := {sites with methods,calls}
-    return sites
+    return {sites with aliases}
   {idx with lowered}
 
 /-- A package may already have this definition under its declared name.

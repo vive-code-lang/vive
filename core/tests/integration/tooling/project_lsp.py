@@ -243,9 +243,13 @@ record Bits mask:word derive copy forget
     # the label or an earlier type annotation.
     exits = "pub fn read(x:word) -> value:word ! word:word"
     call = "  if try invoke a.read(x:x, value:value, word:word)"
-    (project / "arithmetic.vive").write_text(f"module arithmetic\n{exits}\n  if x == 0 fail 9\n  return x\n")
+    member = "  pub fn Box_n{k}(box:Box,pad:word=1,fee:word=2):word => box.n +% fee"
+    shared = "  fn amount{k}(box:a.Box):word => box.n{k}(fee:3)?"
+    second = "fn two(box:a.Box):word => box.n2(fee:2)?"
+    (project / "arithmetic.vive").write_text(f"module arithmetic\n{exits}\n  if x == 0 fail 9\n  return x\n"
+                                             f"pub record Box n:word derive copy forget\nstatic for k in [1 2]\n{member}\n")
     (project / "middle.vive").write_text("module middle\nimport arithmetic as a\npub fn use(x:word):word\n"
-                                         f"{call}\n    return value\n  return word\n")
+                                         f"{call}\n    return value\n  return word\nstatic for k in [1 2]\n{shared}\n{second}\n")
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
         ask(2, "definition", "middle", 3, call.index("x:")),
@@ -253,13 +257,18 @@ record Bits mask:word derive copy forget
         ask(4, "definition", "middle", 5, len("  return ")),
         ask(5, "references", "arithmetic", 1, exits.index("value"), context={"includeDeclaration": False}),
         ask(6, "references", "middle", 4, len("    return "), context={"includeDeclaration": False}),
-        message("shutdown", id=7), message("exit"),
+        ask(7, "signatureHelp", "middle", 7, shared.index("3")),
+        ask(8, "references", "middle", 8, second.index("n2"), context={"includeDeclaration": True}),
+        message("shutdown", id=9), message("exit"),
     ]):
         for n, file, start in [(2, "arithmetic", at(1, exits.index("x:"))), (3, "arithmetic", at(1, exits.index("word:"))),
                                (4, "middle", at(3, call.rindex("word")))]:
             assert values[n]["uri"] == doc(file)["uri"] and values[n]["range"]["start"] == start, values[n]
         assert [r["range"]["start"] for r in values[5]] == [at(3, call.index("value"))], values[5]
         assert [r["range"]["start"] for r in values[6]] == [at(4, len("    return "))], values[6]
+        assert values[7]["activeParameter"] == 2
+        assert values[8] == [location("arithmetic", 6, member, "Box_n{k}"),
+                             location("middle", 7, shared, "n{k}"), location("middle", 8, second, "n2")]
 
     page = "  pub signature Page{k}(n:word)"
     helper = "fn inspect(..Page2):word => n"

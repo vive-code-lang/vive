@@ -142,6 +142,7 @@ def Catalogs.isEmpty (c : Catalogs) := c.names.isEmpty && c.tables.isEmpty
 
 structure BodySites where
   methods : Std.HashMap Position Symbol := {}
+  aliases : Thunk Source.Symbols := .pure {}
   places : Std.HashMap String (List Source.ScopedPlace) := {}
   calls : Std.HashMap String (Std.HashMap (Nat × Nat) String) := {}
 
