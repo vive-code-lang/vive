@@ -267,22 +267,41 @@ def Server.dispatch (s : Server) (out : IO.FS.Stream) (shutdown : Bool) (msg : L
     return .next s (shutdown || method == "shutdown")
   | _ => return .next s shutdown
 
+/-- Headers count bytes on the wire, including both halves of an escaped
+    surrogate pair. Decode JSON only after consuming the frame body. -/
+def readFrame (input : IO.FS.Stream) : IO Lean.JsonRpc.Message := do
+  try
+    let mut fields := []
+    repeat
+      let line ← input.getLine
+      if line == "\r\n" then break
+      if line.isEmpty then throw (IO.userError "Stream was closed")
+      match if line.endsWith "\r\n" then (line.dropRight 2).splitOn ": " else [] with
+      | name :: value :: rest =>
+        fields := (name, ": ".intercalate (value :: rest)) :: fields
+      | _ => throw (IO.userError s!"Invalid header field: {repr line}")
+    fields := fields.reverse
+    let some length := fields.lookup "Content-Length"
+      | throw (IO.userError s!"No Content-Length field in header: {fields}")
+    let some n := length.toNat?
+      | throw (IO.userError s!"Content-Length header field value '{length}' is not a Nat")
+    let some body := String.fromUTF8? (← input.read (USize.ofNat n))
+      | throw (IO.userError "invalid UTF-8")
+    IO.ofExcept (JsonInput.parse body >>= fromJson?)
+  catch e =>
+    throw (IO.userError s!"Cannot read LSP message: {e}")
+
 open scoped Vive.Analysis.IOOrder in
 def listen (input out : IO.FS.Stream) (s : Server) (shutdown : Bool) : IO UInt32 := do
-  match ← s.dispatch out shutdown (← input.readLspMessage) with
+  match ← s.dispatch out shutdown (← readFrame input) with
   | .exit code => return code
   | .next s shutdown => listen input out s shutdown
 partial_fixpoint
 
-/-- Lean reads LSP headers with `getLine` and the body with `read`.
-    Consume the declared wire bytes before joining any surrogate escapes. -/
-def messageInput (wire : IO.FS.Stream) : IO.FS.Stream :=
-  {wire with read := fun n => JsonInput.joinSurrogateBytes <$> wire.read n}
-
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  listen (messageInput input) out {library? := provider,project} false
+  listen input out {library? := provider,project} false
 
 def command : List String → IO UInt32
   | "--holes" :: args => Holes.command args

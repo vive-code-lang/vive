@@ -26,42 +26,6 @@ private def surrogatePair? (s : String) (next high : Nat) : Option (Nat × Char)
   guard (0xdc00 ≤ low && low < 0xe000)
   return (next+6, Char.ofNat (0x10000 + 0x400 * (high - 0xd800) + (low - 0xdc00)))
 
-
-/-- An unpaired backslash starts an escape. ASCII markers cannot occur
-    inside a UTF-8 scalar. -/
-private def nextUnicode (s : String) (i : Nat) : String.Pos :=
-  Text.walkBytes s s.utf8ByteSize (Nat.le_refl _)
-    (fun _ slash b => slash && b == 'u'.toNat.toUInt8)
-    (fun slash b => !slash && b == '\\'.toNat.toUInt8)
-    (fun i _ => ⟨i-1⟩) (fun _ _ => s.endPos) i false
-
-/-- Lean 4.19 decodes each Unicode escape independently. Join valid surrogate
-    pairs before parsing. Skipping escaped backslashes preserves literal text. -/
-private def joinSurrogates? (input : String) : Option String := Id.run do
-  let mut cursor := 0
-  let mut copied : String.Pos := 0
-  let mut output := ""
-  while true do
-    let slash := nextUnicode input cursor
-    unless slash < input.endPos do break
-    cursor := slash.byteIdx + 2
-    if let some high := codeUnit? input cursor then
-      if let some (stop, scalar) := surrogatePair? input (cursor+4) high then
-        output := (output ++ input.extract copied slash).push scalar
-        copied := ⟨stop⟩
-        cursor := stop
-  return if copied == 0 then none else some (output ++ input.extract copied input.endPos)
-
-/-- Only a `\uD` or `\ud` prefix can start a surrogate. Keep the previous
-    byte, ignoring unescaped `u`, to avoid copying ordinary JSON bodies. -/
-def joinSurrogateBytes (bytes : ByteArray) : ByteArray :=
-  let beforeSurrogate (prev b : UInt8) :=
-    if b == 'u'.toNat.toUInt8 && prev != '\\'.toNat.toUInt8 then some 0
-    else if prev == 'u'.toNat.toUInt8 && (b == 'd'.toNat.toUInt8 || b == 'D'.toNat.toUInt8) then none
-    else some b
-  if (bytes.foldlM beforeSurrogate 0).isSome then bytes
-  else ((String.fromUTF8? bytes).bind joinSurrogates?).elim bytes String.toUTF8
-
 open Std.Internal (Parsec)
 open Std.Internal.Parsec.String
 
@@ -222,12 +186,9 @@ private def document : Parser Json := fun it =>
   | .success i x => .success ⟨it.s,⟨i⟩⟩ x
   | .error i e => .error ⟨it.s,⟨i⟩⟩ e
 
-/-- A malformed document with escaped pairs has diagnostic positions in
-    the joined string. Only that case needs a second parse. -/
+/-- Report byte offsets in the original UTF-8 document. -/
 def parse (input : String) : Except String Json :=
-  let run := Parser.run (ws *> document <* eof)
-  let result := run input
-  if result.isOk then result else (joinSurrogates? input).elim result run
+  Parser.run (ws *> document <* eof) input
 
 def readFile (path : System.FilePath) : IO Json := do
   IO.ofExcept (parse (← IO.FS.readFile path))

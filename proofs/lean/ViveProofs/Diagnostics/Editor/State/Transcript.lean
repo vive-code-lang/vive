@@ -26,9 +26,9 @@ structure Exchange where
 inductive Transcript (input out : IO.FS.Stream) :
     Server → Bool → IO.RealWorld → List Exchange → Turn → IO.RealWorld → Prop
   | pause : Transcript input out s flag u [] (.next s flag) u
-  | exit (read : Returned input.readLspMessage u m t) (act : Handles s out flag m t (.exit code) v) :
+  | exit (read : Returned (readFrame input) u m t) (act : Handles s out flag m t (.exit code) v) :
       Transcript input out s flag u [⟨s,flag,m,t,.exit code,v⟩] (.exit code) v
-  | next (read : Returned input.readLspMessage u m t) (act : Handles s out flag m t (.next next stopping) w)
+  | next (read : Returned (readFrame input) u m t) (act : Handles s out flag m t (.next next stopping) w)
       (rest : Transcript input out next stopping w tail result v) :
       Transcript input out s flag u (⟨s,flag,m,t,.next next stopping,w⟩ :: tail) result v
 
@@ -78,7 +78,7 @@ theorem listen_iff : Returned (listen input out s flag) u code v ↔ ∃ xs, Tra
 
 theorem serve_iff : Returned (serve provider project) u code v ↔
     ∃ input t out w xs, Returned IO.getStdin u input t ∧ Returned IO.getStdout t out w ∧
-      Transcript (messageInput input) out (fresh provider project) false w xs (.exit code) v := by
+      Transcript input out (fresh provider project) false w xs (.exit code) v := by
   simp only [serve,then_,listen_iff,fresh]
   constructor
   · rintro ⟨input,t,si,out,w,so,xs,run⟩

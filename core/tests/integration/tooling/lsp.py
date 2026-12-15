@@ -288,6 +288,9 @@ pub fn caller(prefix:word) -> n:word
 """)
     ask(114, "references", "roles", 0, 5, context={"includeDeclaration": False})
     ask(115, "references", "roles", 10, 14, context={"includeDeclaration": False})
+    # Unknown notifications consume their entire frame before the next request.
+    nested = b'{"jsonrpc":"2.0","method":"unknown","params":' + b'[' * 65_536 + b'0' + b']' * 65_536 + b'}'
+    calls.append(b'Content-Length: %d\r\n\r\n' % len(nested) + nested)
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)

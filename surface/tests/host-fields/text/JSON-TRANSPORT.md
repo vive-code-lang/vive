@@ -23,11 +23,12 @@ byte mismatch remain retained. No emoji case or region assertion is removed.
 
 ## Current input path
 
-The shared Vive JSON reader combines adjacent UTF-16 surrogate escapes before
-passing the document to Lean 4.19. It skips escaped backslashes, so a string
+The shared Vive JSON reader combines adjacent UTF-16 surrogate escapes while
+reading strings. It skips escaped backslashes, so a string
 containing the literal text `\ud83c\udf4b` retains those twelve characters.
 Surface's host Reference observer and Core's host-read observer use this reader.
-The package command and optimizer replay use it for JSON files as well.
+The package command, optimizer replay and language server use the same reader.
+Syntax errors report byte offsets in the original UTF-8 document.
 
 A real `equal_pair` observation now returns 1 when comparing an escaped lemon
 with a directly encoded lemon. Both captured input regions contain

@@ -20,7 +20,7 @@ private def bytes (json : String) : Except String (List Nat) := do
 #guard (do (← JsonInput.parse "-9007199254740993.137e-2").getNum?).toOption ==
   some (JsonNumber.mk (-9007199254740993137) 5)
 
--- Error positions follow the joined spelling, even for a trailing comma.
-#guard match JsonInput.parse "[\"\\uD83C\\uDF4B\",]", Json.parse "[\"🍋\",]" with
+-- A trailing comma is reported after both six-byte escapes.
+#guard match JsonInput.parse "[\"\\uD83C\\uDF4B\",]", Json.parse "[\"\\uD83C\\uDF4B\",]" with
   | .error a, .error b => a == b
   | _, _ => false
