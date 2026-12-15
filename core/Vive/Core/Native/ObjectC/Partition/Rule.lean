@@ -21,8 +21,10 @@ abbrev member (ctx : Scope) (row : Layout) (src dst : Nat) (x : C.Objects.Locals
   ∃ e ∈ (parts row.shape).zip row.slots, e.2 = src ∧ e.1.2 = x.offset ∧
     ctx.kind dst = Locals.target e.1.1 ∧ width = e.1.1.layout.size ∧ k = stage e.1.1
 
-abbrev element (row : Layout) (slot : Nat) (x : C.Objects.Locals.Source) (count : Nat) (t : ObjectShape) :=
-  x.slot = row.owner ∧ x.indirect = false ∧ ((.array count t,x.offset),slot) ∈ (parts row.shape).zip row.slots
+abbrev element (ctx : Scope) (phase : Option Layout) (slot : Nat) (x : C.Objects.Locals.Source)
+    (count : Nat) (t : ObjectShape) :=
+  (slot = x.slot ∧ x.offset = 0 ∧ Locals.Parent ctx x (.array count t)) ∨
+  ∃ row ∈ phase.toList, x.slot = row.owner ∧ x.indirect = false ∧ ((.array count t,x.offset),slot) ∈ (parts row.shape).zip row.slots
 
 inductive Rule (ctx : Scope) (p : Plan) (pc : Nat) (pins : List Nat) : Core.Op → Nat → Statement → Prop where
   | unpack (row : Layout) (decl : valid ctx row) (free : phase p pc = none) (opened : phase p y = some row) :

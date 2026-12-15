@@ -2087,6 +2087,13 @@ bytes of an inline object. A later borrow writes only its destination, so
 a condition such as `x % 2 != 0` can choose between two loans. The
 coverage report identifies the discarded word exception.
 
+In `values[i] % n +% values[i] / m`, C checks the first array index
+and omits the second comparison. The reader verifies the array,
+element size, index and destination of both accesses. To accept the
+missing comparison, the [element proof](../Vive/Core/Optimize/ElementCheckProof.lean)
+shows from the earlier successful lookup that this access succeeds
+on every path to it.
+
 `advance_stamp` edits a `word` field in an indexed record. The C worker
 adds the delta and compares the sum with the original field. Overflow
 refuses before the store. The [member proof](../../proofs/lean/ViveProofs/Renderer/Objects/Member.lean)

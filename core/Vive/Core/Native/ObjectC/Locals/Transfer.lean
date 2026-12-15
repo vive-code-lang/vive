@@ -46,7 +46,7 @@ private theorem logical (read : readArg s idx = .ok j) (live : liveAt s slot = .
 
 /-- The C address can designate an array in its own slot or a
     member of another object. Pin the physical owner on success. -/
-theorem cell (test : cellEdge count i n no) (st : Match ctx base m s c) (dst : ctx.kind d = .reference elem) (idx : ctx.words.arg i = some term)
+theorem cell (test : cellEdge count i n no ∨ out.ok = true) (st : Match ctx base m s c) (dst : ctx.kind d = .reference elem) (idx : ctx.words.arg i = some term)
     (live : liveAt s slot = .ok (wrapped indirect (.record vs))) (len : vs.length = count)
     (get : ∀ j, j < count → ∃ q v, vs[j]? = some v ∧
       src.locate c outer (j*elem.layout.size) elem.layout.size = some q ∧ Holds ctx c outer (src.slot::pins) q elem v)
@@ -62,7 +62,11 @@ theorem cell (test : cellEdge count i n no) (st : Match ctx base m s c) (dst : c
     cases ref
     refine ⟨_,rfl,?_,loaned dst st bound valid⟩
     simp [Block.eval,C.Objects.Locals.write,st.size,target_,Nat.not_le.mpr small,pos,bound]
-  · have checked : no = some n := by
+  · have tooFar : ¬ j.toNat < vs.length := by simpa only [len] using small
+    rw [getElem?_neg vs j.toNat tooFar] at ref
+    cases ref
+    have test := test.resolve_right Bool.false_ne_true
+    have checked : no = some n := by
       cases no with
       | some l => simpa [cellEdge] using test
       | none =>
@@ -70,9 +74,6 @@ theorem cell (test : cellEdge count i n no) (st : Match ctx base m s c) (dst : c
         cases Except.ok.inj read
         contradiction
     rw [checked]
-    have tooFar : ¬ j.toNat < vs.length := by simpa only [len] using small
-    rw [getElem?_neg vs j.toNat tooFar] at ref
-    cases ref
     refine ⟨c,rfl,?_,st,silent rfl,.same⟩
     simp [Block.eval,target_,Nat.le_of_not_gt small]
 
@@ -184,18 +185,5 @@ theorem transfer (st : Match ctx base m s c) (sig_ : Frozen ctx c outer pins) (r
       simp [Block.eval,C.Objects.Locals.Source.locate,C.Objects.Locals.Source.owner,via,off,at_,
         C.Objects.Machine.Backing.get?,p,guard,Loan.captured,C.Objects.Machine.Backing.bytes,ByteArray.size,
         C.Objects.Locals.write,st.size,bound]
-  | @cell count elem _ _ _ _ _ _ x parent start dst idx test =>
-    obtain ⟨j,read,rest⟩ := Result.bind_ok ran
-    obtain ⟨_,live,_⟩ := Result.bind_ok rest
-    obtain ⟨p,item,at_,eq,old⟩ := owner st sig_ parent live
-    obtain ⟨vs,rfl,len⟩ := card old.fields
-    rw [eq] at live
-    apply cell test st dst idx live len _ ran
-    intro k small
-    have path : ObjectCodec.Path (.array count elem) [k] elem (x.offset+k*elem.layout.size) := by
-      simp only [start,Nat.zero_add]
-      exact ObjectCodec.Path.item small
-    obtain ⟨q,v,fields,pos,valid⟩ := child at_ old path parent.2
-    exact ⟨q,v,selected vs fields,pos,valid⟩
 
 end Vive.Core.Native.ObjectC.Locals

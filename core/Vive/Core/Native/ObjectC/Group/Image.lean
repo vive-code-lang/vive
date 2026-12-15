@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.ElementCheck
 import Vive.Core.Native.ObjectC.Group.Division
 import Vive.Core.Native.ObjectC.Group.Singles
 import Vive.Core.Native.ObjectC.Group.Routing
@@ -35,10 +36,12 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
   | divides {words : ScalarC.Workers.Bounds f.proc} (form : Divides words pc (f.scope (alignments all)) q r a b y n frag)
       (next : retains all f pc (.step (.divmod q r a b) y n)) (quot : freeAt f pc (some q)) (rem : freeAt f pc (some r)) :
       Rule root all f pc (.step (.divmod q r a b) y n) (.atom (.fragment frag))
-  | fieldCell {edge : Option String} (row : Partition.Layout) (hit : Partition.phase f.aliases pc = some row)
-      (elem : Partition.element row slot x count t) (dst : (f.scope (alignments all)).kind i = .reference t)
+  | cell {edge : Option String}
+      (elem : Partition.element (f.scope (alignments all)) (Partition.phase f.aliases pc) slot x count t)
+      (dst : (f.scope (alignments all)).kind i = .reference t)
       (idx : (f.scope (alignments all)).words.arg j = some term)
-      (test : Locals.cellEdge count j (C.label n) edge)
+      (test : Locals.cellEdge count j (C.label n) edge ∨
+        edge = none ∧ (ElementCheck.sites f.proc)[pc]?.join = some (.tested true))
       (pin : flow f.anchors pc (.step (.borrowCell i x.slot j) y n))
       (keep : Partition.retains (f.scope (alignments all)) f.aliases pc (.step (.borrowCell i slot j) y n)) :
       Rule root all f pc (.step (.borrowCell i slot j) y n) (.local_ (.cell i x term count t.layout.size (C.label y) edge))
@@ -73,6 +76,7 @@ private structure Frame (root : String) (all : List (Member p u)) (f : Member p 
   analysis : Machine.Analysis f.proc
   plan : ViewC.Group.AccessPlan p root f.proc
   callees : WorkerIndex Member.key all
+  cells : Thunk { sites // sites = ElementCheck.sites f.proc }
 
 private def Frame.retention (frame : Frame root all f) (pc : Nat) (i : Instr) : Decidable (retains all f pc i) :=
   decidable_of_iff (flow f.anchors pc i ∧ Partition.retains frame.scope f.aliases pc i)
@@ -170,27 +174,29 @@ private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body :
       else throw "call could write a borrowed home"
   | _,_ => .error "different call site"
 
-private def fieldCell (frame : Frame root all f) (pc y n : Nat) :
+private def cell (frame : Frame root all f) (pc y n : Nat) :
     (op : Core.Op) → (body : Statement) → Option (PLift (Rule root all f pc (.step op y n) body))
   | .borrowCell dst slot j,.local_ (.cell i x term count width yes no) =>
-    match hit : Partition.phase f.aliases pc, typed : frame.scope.kind i with
-    | some row,.reference t =>
-      if h : Partition.element row slot x count t ∧ frame.scope.words.arg j = some term ∧
-          flow f.anchors pc (.step (.borrowCell i x.slot j) y n) ∧
+    match typed : frame.scope.kind i with
+    | .reference t =>
+      if h : Partition.element frame.scope (Partition.phase f.aliases pc) slot x count t ∧
+          frame.scope.words.arg j = some term ∧ flow f.anchors pc (.step (.borrowCell i x.slot j) y n) ∧
           Partition.retains frame.scope f.aliases pc (.step (.borrowCell i slot j) y n) ∧
-          dst = i ∧ width = t.layout.size ∧ yes = C.label y ∧ Locals.cellEdge count j (C.label n) no then
+          dst = i ∧ width = t.layout.size ∧ yes = C.label y ∧
+          (Locals.cellEdge count j (C.label n) no ∨ no = none ∧ frame.cells.get.val[pc]?.join = some (.tested true)) then
         some ⟨by
           obtain ⟨elem,idx,pin,keep,rfl,rfl,rfl,test⟩ := h
-          exact .fieldCell row hit elem (frame.exact ▸ typed) (frame.exact ▸ idx) test pin (frame.exact ▸ keep)⟩
+          rw [frame.cells.get.property] at test
+          exact .cell (frame.exact ▸ elem) (frame.exact ▸ typed) (frame.exact ▸ idx) test pin (frame.exact ▸ keep)⟩
       else none
-    | _,_ => none
+    | _ => none
   | _,_ => none
 
 private def certify (frame : Frame root all f) (pc : Nat) (ins : Instr) (body : Statement) :
     Result (PLift (Rule root all f pc ins body)) :=
   match ins with
   | .step op y n => do
-    if let some r := fieldCell frame pc y n op body then return r
+    if let some r := cell frame pc y n op body then return r
     if let some r := Partition.check frame.scope f.aliases pc (guards f.anchors pc) y op body then
       if h : guards f.anchors pc ⊆ guards f.anchors y then return ⟨.field (frame.exact ▸ r.down) h⟩
       else throw "missing pointer across a partition"
@@ -239,7 +245,7 @@ private def certifyBody (ctx : ViewC.Group.AccessContext p root) (all : List (Me
   | .ok bits =>
     let plan := ctx.plan (ScalarC.Workers.bounds f.proc)
     let analysis : Machine.Analysis f.proc := {bounds := plan.stored, gaps := plan.gaps}
-    let frame : Frame root all f := ⟨f.scope req,congrArg f.scope same,analysis,plan,callees⟩
+    let frame : Frame root all f := ⟨f.scope req,congrArg f.scope same,analysis,plan,callees,Thunk.mk fun _ => ⟨ElementCheck.sites f.proc,rfl⟩⟩
     let cases_ ← Certification.all (check frame) (livePositions bits)
     return ⟨fun pc visited => cases_.down pc (included ran visited)⟩
 

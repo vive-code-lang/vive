@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.ElementCheckProof
 import ViveProofs.Renderer.Objects.Group.Calls
 import ViveProofs.Renderer.Objects.Group.Unwind
 import ViveProofs.Renderer.Objects.Group.Access
@@ -96,9 +97,10 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
     obtain ⟨next,_,go,entered,act⟩ := call typed edge pos safe known cur st
     refine ⟨next,go,?_⟩
     simpa only [entered,Option.getD_some] using act
-  | fieldCell row hit elem dst idx test pin keep =>
+  | cell elem dst idx test pin keep =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) (by exact ⟨rfl,fun _ _ => trivial,fun _ _ _ => trivial⟩) typed cur.typed pos im
-    obtain ⟨vals,mem,read,kept,signal,edit⟩ := ObjectC.Partition.cell test cur.store (hit ▸ cur.fields) elem dst idx ran
+    have permitted := test.imp_right fun hit => ElementCheck.selected cur.history.toRaw hit.2 pos ran
+    obtain ⟨vals,mem,read,kept,signal,edit⟩ := ObjectC.Partition.cell permitted cur.store cur.frozen cur.fields elem dst idx ran
     have pass := cur.frozen.update edit pin.1 (ObjectC.Locals.retained _) signal
     exact indexed cur st pos ran mem next read kept (pass.extend (pin.2 out.ok))
       (ObjectC.Partition.carry cur.fields keep ran edit)

@@ -34,10 +34,6 @@ inductive Rule (ctx : Scope) : Core.Op → String → String → Block → Prop 
   | address {x : Source} (direct : x.indirect = false) (whole : x.offset = 0)
       (source : ctx.scalar x.slot t) (dst : ctx.kind i = .reference (.scalar t)) :
       Rule ctx (.borrow i x.slot plain) y n (.borrow i x (ObjectShape.scalar t).layout.size y)
-  | cell {x : Source} (parent : Parent ctx x (.array count elem)) (start : x.offset = 0)
-      (dst : ctx.kind i = .reference elem) (index_ : ctx.words.arg j = some term)
-      (test : cellEdge count j n no) :
-      Rule ctx (.borrowCell i x.slot j) y n (.cell i x term count elem.layout.size y no)
 
 def inspect (ctx : Scope) (y n : String) : (op : Core.Op) → (b : Block) → Option (PLift (Rule ctx op y n b))
   | .move src d,.copy i x width storage yes => do
@@ -94,17 +90,6 @@ def inspect (ctx : Scope) (y n : String) : (op : Core.Op) → (b : Block) → Op
           return ⟨by obtain ⟨rfl,rfl,rfl⟩ := h; obtain ⟨rfl,via,off,ty⟩ := hit; exact .address via off ty dst⟩
         else none
       | _,_ => none
-    else none
-  | .borrowCell d src j,.cell i x term count width yes no => do
-    let .array _ t ← body (ctx.kind src) | none
-    if h : d = i ∧ src = x.slot ∧ width = t.layout.size ∧ yes = y ∧ cellEdge count j n no then
-      if match_ : Parent ctx x (.array count t) ∧ x.offset = 0 ∧ ctx.kind i = .reference t ∧
-          ctx.words.arg j = some term then
-        return ⟨by
-          obtain ⟨rfl,rfl,rfl,rfl,test⟩ := h
-          obtain ⟨parent,loc,dst,idx⟩ := match_
-          exact .cell parent loc dst idx test⟩
-      else none
     else none
   | _,_ => none
 
