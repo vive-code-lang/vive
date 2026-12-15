@@ -9,11 +9,13 @@ namespace Vive.Core.CountedAccess
 private abbrev Cursors (p : CheckedProc) (head : Nat) (body : List Nat) :=
   Std.DHashMap Nat (fun slot => Option (Loops.Cursor p slot head body))
 
+private abbrev IndexCursor (s : Loops.Spine p) := Thunk (Option (Loops.UnitCursor s))
+
 private def coverage? (ranges : StoredWord.Plan p) (spine : Loops.Spine p)
-    (site : Site p spine.body) (cursors : Cursors p spine.head spine.body) :
+    (site : Site p spine.body) (unit : IndexCursor spine) (cursors : Cursors p spine.head spine.body) :
     Option (Coverage p ranges spine site.pc site.ordinal site.index site.layout) :=
   let strided := fun (slot : Nat) (atSlot : site.index = .reg slot) => do
-    let cursor ← (cursors.get? slot).join
+    let cursor ← if h : slot = spine.index then h.symm ▸ unit.get.map (·.val) else (cursors.get? slot).join
     let phase := (cursor.phases[site.ordinal]?).getD 0
     if fits : phase.toNat + site.layout.bytes ≤ cursor.stride.toNat then
       return Coverage.strided slot atSlot cursor.stride phase cursor.full (cursor.atSite _ _ site.atPC) fits
@@ -31,28 +33,33 @@ private def worthwhile (fields : List (Field p ranges spine)) : Bool :=
     | _,_ => false
   | _ => true
 
-private def sites? (p : CheckedProc) (body : List Nat) : Option (Array (Site p body)) := do
-  let pcs := body.toArray
+private def sites? (s : Loops.Spine p) : Option (Array (Site p s.body) × Bool × Bool) := do
+  let pcs := s.body.toArray
+  let mut dynamic := false
+  let mut needsScale := false
   let mut sites := #[]
   for h : ordinal in [:pcs.size] do
     let pc := pcs[ordinal]
-    have atPC : body[ordinal]? = some pc := by simp [pcs,pc]
+    have atPC : s.body[ordinal]? = some pc := by simp [pcs,pc]
     match edge : p.code[pc]? with
     | some (.jump _) => pure ()
     | some (.step (.byteLoad _ view index layout) _ _) =>
       sites := sites.push ⟨pc,ordinal,atPC,view,index,layout,.load edge⟩
     | some (.step (.byteStore view index _ layout) _ _) =>
       sites := sites.push ⟨pc,ordinal,atPC,view,index,layout,.store edge⟩
-    | some (.step op ..) => guard (op matches .set .. | .clear .. | .bin .. | .cmp .. | .select .. | .call ..)
+    | some (.step (.bin .mul _ (.reg a) (.reg b)) ..) => dynamic := dynamic || a == s.index || b == s.index
+    | some (.step (.cmp ..) ..) | some (.step (.clear ..) ..) => needsScale := true
+    | some (.step op ..) => guard (op matches .set .. | .bin .. | .select .. | .call ..)
     | _ => return ← none
-  return sites
+  return (sites,dynamic,needsScale)
 
-private def windows? (p : CheckedProc) (s : Loops.Spine p) (stable : Loops.Invariants p s.head s.body) :
+private def windows? (p : CheckedProc) (s : Loops.Spine p) (unit : IndexCursor s)
+    (stable : Loops.Invariants p s.head s.body) :
     Option (List (Window p s)) := do
   let pcs := s.body.toArray
   guard (pcs.any fun pc => p.code[pc]! matches .step (.openWindow ..) ..)
   let stable? ← stable.get
-  let cursor ← Loops.Cursor.read? p s.index s.head s.body
+  let cursor := (← unit.get).val
   let mut windows := []
   for h : ordinal in [:pcs.size] do
     let pc := pcs[ordinal]
@@ -73,15 +80,12 @@ private def windows? (p : CheckedProc) (s : Loops.Spine p) (stable : Loops.Invar
   return windows.reverse
 
 private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spine : Loops.Spine p)
-    (stable : Loops.Invariants p spine.head spine.body) : Option (List (Field p ranges spine)) := do
+    (unit : IndexCursor spine) (stable : Loops.Invariants p spine.head spine.body)
+    (sites : Array (Site p spine.body)) (dynamic needsScale : Bool) : Option (List (Field p ranges spine)) := do
   let head := spine.head
   let body := spine.body
   -- Let literal scales participate alongside a dynamic product. Purely
   -- affine spans already have an ordered schedule and merged guards.
-  let dynamic := body.any fun pc => match p.code[pc]! with
-    | .step (.bin .mul _ (.reg a) (.reg b)) .. => a == spine.index || b == spine.index
-    | _ => false
-  let sites ← sites? p body
   let states := deferredIndex fun _ => products spine
   let stable? ← stable.get
   let scaled := dynamic && sites.any fun site =>
@@ -89,8 +93,7 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
     | some (.product (.reg i)) => (stable? (.reg i)).isSome
     | some (.shifted first (.reg i)) => (stable? first).isSome && (stable? (.reg i)).isSome
     | _ => false
-  unless scaled do
-    guard (!(body.any fun pc => p.code[pc]! matches .step (.cmp ..) .. | .step (.clear ..) ..))
+  guard (scaled || !needsScale)
   let product? := fun (site : Site p body) => show
       Option (Coverage p ranges spine site.pc site.ordinal site.index site.layout) from
     match site.index with
@@ -113,8 +116,9 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
         fields := ⟨site,held.down,proof⟩ :: fields
         continue
     if let .reg slot := site.index then
-      unless cursors.contains slot do cursors := cursors.insert slot (Loops.Cursor.read? p slot head body)
-    let proof ← coverage? ranges spine site cursors
+      unless slot == spine.index || cursors.contains slot do
+        cursors := cursors.insert slot (Loops.Cursor.read? p slot head body)
+    let proof ← coverage? ranges spine site unit cursors
     -- A known maximum can dwarf the actual last lane of a runtime
     -- interval. Use the product guard when its scale is available.
     let proof := match proof, spine.limit with
@@ -124,21 +128,23 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
   guard (worthwhile fields)
   return fields.reverse
 
-/-- Check the unit advance only when a window, field or indexed row can use it. -/
+/-- Read the unit cursor only when a field, window or indexed row needs it. -/
 def Loop.ofSpine? (s : Loops.Spine p) (ranges : StoredWord.Plan p) (r : Loops.Region) : Option (Loop p ranges) := do
   guard (r.contains s.first && !r.contains s.finish)
   guard <| r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) .. | .step (.openWindow ..) ..
   let body := s.body
   let stable := Loops.Invariants.ofLap p s.head body
-  if let some windows := windows? p s stable then
-    return ⟨s,(← s.unitTrip?).down,[],windows,none,by simp⟩
-  if let some fields := ordinaryFields? p ranges s stable then
-    return ⟨s,(← s.unitTrip?).down,fields,[],none,by simp⟩
+  let unit := deferredIndex fun _ => s.unitTrip? stable
+  if let some (sites,dynamic,needsScale) := sites? s then
+    if let some fields := ordinaryFields? p ranges s unit stable sites dynamic needsScale then
+      return ⟨s,(← unit.get).property,fields,[],none,by simp⟩
+  else if let some windows := windows? p s unit stable then
+    return ⟨s,(← unit.get).property,[],windows,none,by simp⟩
   match ok : IndexedRows.analyze p s.head s.index body stable with
   | none => none
   | some rows =>
-    let trip ← s.unitTrip?
+    let trip ← unit.get
     let certified ← rows.verify s
-    return ⟨s,trip.down,[],[],some rows,fun _ eq => by cases eq; exact ⟨ok,certified.down⟩⟩
+    return ⟨s,trip.property,[],[],some rows,fun _ eq => by cases eq; exact ⟨ok,certified.down⟩⟩
 
 end Vive.Core.CountedAccess

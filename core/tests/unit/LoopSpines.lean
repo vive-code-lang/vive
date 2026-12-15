@@ -31,7 +31,9 @@ private def fixed : Bool := Id.run do
   let p := row .lt (.lit 32)
   let #[region] := (Loops.discover p).regions | return false
   let some spine := Loops.Spine.read? p region | return false
-  return spine.unitTrip?.isSome && spine.pcs == [3,8,1,7] && spine.first == 3 && spine.latch == 4
+  let some cursor := spine.unitTrip? | return false
+  return spine.pcs == [3,8,1,7] && spine.first == 3 && spine.latch == 4 &&
+    cursor.val.phases == #[0,0,0,0,1]
 
 #guard fitted
 #guard fixed

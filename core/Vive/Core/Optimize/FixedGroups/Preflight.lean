@@ -178,7 +178,7 @@ private def fromHeader? (p : CheckedProc) (head : Nat) : Option (List (Field p))
   match hit : p.code[head]? with
   | some (.step (.cmp .lt (.reg control) (.reg stop)) yes finish) =>
     if next : yes = head+1 then
-      guard (head ≤ 64 && finish ≤ p.code.size && finish-head ≤ 128)
+      guard (finish ≤ p.code.size && finish-head ≤ 128)
       let pairs := ((List.range' (head+1) (finish-(head+1))).filterMap fun pc => p.code[pc]?.bind bytePair).eraseDups
       guard (!pairs.isEmpty)
       let setup ← header? p head finish control stop (next ▸ hit)
@@ -199,7 +199,7 @@ def analyze (p : CheckedProc) : List (Field p) := Id.run do
   let mut heads := []
   for h : pc in [:p.code.size] do
     if let .jump head := p.code[pc] then
-      if head < pc then heads := heads.insert head
+      if head < pc && head ≤ 64 then heads := heads.insert head
   return heads.flatMap fun head => (fromHeader? p head).getD []
 
 end Vive.Core.FixedGroups.Preflight

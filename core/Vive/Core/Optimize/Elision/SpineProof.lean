@@ -5,83 +5,36 @@ import Vive.Core.Optimize.CountedAccess
 namespace Vive.Core.Loops
 open Reference
 
-private theorem Route.same (a : Route p stop pc xs) (b : Route p stop pc ys)
-    (short : stop ∉ xs) (other : stop ∉ ys) : xs = ys := by
+private theorem Route.same (a : Route p stop pc xs) (b : Route p stop pc ys) : xs = ys := by
   induction a generalizing ys with
-  | done => cases b <;> first | rfl | exact False.elim (other List.mem_cons_self)
-  | jump src _ ih | step src _ ih =>
+  | done => cases b <;> first | rfl | contradiction
+  | next more edge _ ih =>
     cases b with
-    | done => exact False.elim (short List.mem_cons_self)
-    | jump here tail | step here tail =>
-      cases Option.some.inj (src.symm.trans here)
-      all_goals exact congrArg (List.cons _) (ih tail (fun h => short (List.mem_cons_of_mem _ h))
-        (fun h => other (List.mem_cons_of_mem _ h)))
+    | done => contradiction
+    | next _ other tail =>
+      cases Option.some.inj (edge.symm.trans other)
+      exact congrArg (List.cons _) (ih tail)
 
-private theorem Route.slice (path : Route p stop pc xs) (hit : xs[i]? = some dst) :
+private theorem Route.slice (path : Route p stop pc xs) (hit : (xs ++ [stop])[i]? = some dst) :
     Route p stop dst (xs.drop i) := by
   induction path generalizing i with
-  | done => simp at hit
-  | jump from_ tail ih =>
+  | done =>
+    have : dst = stop := by simpa using List.mem_iff_getElem?.mpr ⟨_,hit⟩
+    subst dst
+    simpa using (Route.done (p:=p) (stop:=stop))
+  | next more edge tail ih =>
     cases i with
-    | zero => cases hit; exact .jump from_ tail
-    | succ i => exact ih hit
-  | step from_ tail ih =>
-    cases i with
-    | zero => cases hit; exact .step from_ tail
+    | zero => cases hit; exact .next more edge tail
     | succ i => exact ih hit
 
-private theorem Route.omits (h : Route.read p stop pc depth = some path) : stop ∉ path.val := by
-  induction depth generalizing pc with
-  | zero =>
-    by_cases eq : pc = stop <;> simp [read,eq] at h
-    cases h; simp
-  | succ n ih =>
-    by_cases eq : pc = stop
-    · simp [read,eq] at h; cases h; simp
-    · rw [read] at h
-      simp only [eq,dite_false,pure_bind] at h
-      split at h <;> try contradiction
-      all_goals
-        obtain ⟨tail,got,picked⟩ := Option.bind_eq_some.mp h
-        cases picked
-        simp [Ne.symm eq,ih got]
-
-theorem Spine.distinct {i j pc : Nat} (picked : Spine.read? p r = some spine) (left : spine.body[i]? = some pc)
+theorem Spine.distinct {i j pc : Nat} (spine : Spine p) (left : spine.body[i]? = some pc)
     (right : spine.body[j]? = some pc) : i = j := by
-  have stops : spine.latch ∉ spine.pcs := by
-    unfold Spine.read? at picked
-    repeat' first | contradiction | split at picked
-    obtain ⟨route,read,chosen⟩ := Option.bind_eq_some.mp picked
-    cases chosen
-    exact Route.omits read
-  have limit : ∀ {n}, spine.body[n]? = some pc → n ≤ spine.pcs.length := by
-    intro n atPC; have := (List.getElem?_eq_some_iff.mp atPC).1
-    simp [Spine.body] at this; omega
-  have a := limit left
-  have b := limit right
-  by_cases latch : pc = spine.latch
-  · have last : ∀ (n : Nat), spine.body[n]? = some pc → n = spine.pcs.length := by
-      intro n h; have := limit h
-      by_cases earlier : n < spine.pcs.length
-      · rw [Spine.body,List.getElem?_append_left earlier,latch] at h
-        exact False.elim (stops (List.mem_iff_getElem?.mpr ⟨_,h⟩))
-      · omega
-    exact (last _ left).trans (last _ right).symm
-  have earlier : ∀ (n : Nat), spine.body[n]? = some pc → spine.pcs[n]? = some pc := by
-    intro n h
-    by_cases less : n < spine.pcs.length
-    · simpa [Spine.body,List.getElem?_append_left less] using h
-    have := limit h
-    have last : n = spine.pcs.length := by omega
-    simp [Spine.body,last] at h
-    exact False.elim (latch h.symm)
-  have l := spine.route.slice (earlier _ left)
-  have r := spine.route.slice (earlier _ right)
-  have same := l.same r (fun h => stops (List.mem_of_mem_drop h)) (fun h => stops (List.mem_of_mem_drop h))
+  have same := (spine.route.slice left).same (spine.route.slice right)
   have sizes := congrArg List.length same
-  simp only [List.length_drop] at sizes
+  have le := (List.getElem?_eq_some_iff.mp left).1
+  have ge := (List.getElem?_eq_some_iff.mp right).1
+  simp only [Spine.body,List.length_append,List.length_singleton,List.length_drop] at le ge sizes
   omega
-
 
 private theorem starts (route : Route p latch first pcs) :
     (pcs ++ [latch]).head?.getD head = first := by
@@ -155,23 +108,17 @@ theorem completed_spine {loop : CountedAccess.Loop p stored}
   rw [firstOf (head := loop.head) member,Spine.body,starts loop.route]
   exact prev.body active
 
-
 theorem Spine.fitted (ready : CountedAccess.Loop.ofSpine? spine stored region = some loop) :
     loop.toSpine = spine := by
   unfold CountedAccess.Loop.ofSpine? at ready
   obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp ready
   obtain ⟨_,_,picked⟩ := Option.bind_eq_some.mp rest
   dsimp only at picked
-  split at picked
-  · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp picked
-    cases done; rfl
-  · simp only [pure_bind] at picked
-    split at picked
-    · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp picked
-      cases done; rfl
-    · split at picked <;> try contradiction
-      obtain ⟨_,_,checked⟩ := Option.bind_eq_some.mp picked
-      obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp checked
-      cases done; rfl
+  repeat' first
+    | contradiction
+    | cases picked; rfl
+    | simp only [pure_bind] at picked
+    | split at picked
+    | obtain ⟨_,_,picked⟩ := Option.bind_eq_some.mp picked
 
 end Vive.Core.Loops

@@ -128,7 +128,6 @@ theorem lap_sites (loop : CountedAccess.Loop p stored) {g : GuardedAccess p know
 theorem lap_bound (loop : CountedAccess.Loop w.proc stored) {g : GuardedAccess w.proc w.elisions.descriptors}
     (hit : (lap loop)[pc]? = some g)
     (skip : omits check (resolve w pc op body (lap loop)[pc]?).1) (emitted : Access.ofOp op = some a)
-    (spine : Loops.Spine.read? w.proc region = some loop.toSpine)
     (visit : Analysis.Visit (RawStep w.proc policy) start loop.head init)
     (shape : w.proc.decl.slots.length ≤ init.size) (stop : readArg init loop.limit = .ok n)
     (control : readArg init (.reg loop.index) = .ok i) (active : i.toNat < n.toNat)
@@ -142,7 +141,7 @@ theorem lap_bound (loop : CountedAccess.Loop w.proc stored) {g : GuardedAccess w
   obtain ⟨path,within⟩ := Loops.completed_spine visit laps test atPC before
   rcases lap_sites loop hit with ⟨f,member,rfl⟩|⟨r,picked,used⟩
   · have fit := fields f member
-    rw [Loops.Spine.distinct spine atPC f.atPC] at before
+    rw [loop.toSpine.distinct atPC f.atPC] at before
     have code : w.proc.code[f.pc]?.bind Access.atInstr = some ⟨.bytes,f.view,f.index,f.layout.bytes⟩ := by
       cases f.source <;> rename_i loc <;> rw [loc] <;> rfl
     cases Option.some.inj (code.symm.trans site)

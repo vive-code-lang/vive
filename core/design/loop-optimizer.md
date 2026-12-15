@@ -1703,6 +1703,14 @@ The emitted guard still checks the direction and both ranges before
 `memmove`. An unknown direction leaves the cost of `move` unchanged.
 The `ordered` offer can also handle a loop that reads its earlier writes.
 
+The successful path of a counted lap ends at the first latch.
+The [path proof](../Vive/Core/Optimize/Elision/SpineProof.lean) gives each
+instruction on that path a unique position. The guarded bound therefore
+applies to any such checked path without repeating the planner's search.
+One forward pass records the stride and the offset at each position.
+The planner reuses the index cursor for the unit step and for each
+field or window addressed by that index.
+
 The [cursor proof](../Vive/Core/Optimize/Loops/LapProof.lean) uses
 `Advance.atEdge` to describe every outcome leading to the next site
 on a copied lap. A refused byte load leaves its destination unchanged.

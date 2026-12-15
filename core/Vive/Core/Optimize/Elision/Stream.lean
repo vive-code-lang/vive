@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeSet.Basic
 import Vive.Core.Optimize.Elision.Stream.Certificate
 import Vive.Core.Optimize.Elision.Flow
 
@@ -14,22 +15,35 @@ private def incoming (p : CheckedProc) (head : Nat) (members : PCs) (fixed : Gua
     (guardedArcs slots p.code[pc]! fixed inputs).foldl (init := out) fun acc (dst,e) =>
       if members.contains dst then acc.insert dst ((pc,e) :: acc.at dst) else acc
 
-private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (given : Guards)
-    (rows : Table) (pc : Nat) (g : Equation) : Option Table := do
+/-- Follow a single predecessor directly. At a join the saved paths
+    share a tree of the back edges already crossed. -/
+private partial def trace (edges : Incoming) (head : Nat) (given : Guards)
+    (rows : Table) (pc : Nat) (g : Equation) (active : Std.TreeSet Nat)
+    (later : List (Nat × Equation × Std.TreeSet Nat)) : Option Table := do
   let row := rows.at pc
-  if row.contains g then return rows
-  guard (!active.contains pc && (pc != head || g.enters given))
-  let mut rows := rows.insert pc (g :: row)
-  for (src,e) in edges.at pc do
-    let earlier ← g.before? e (pc == head)
-    rows ← trace edges head (if src ≥ pc then pc :: active else active) given rows src earlier
-  return rows
+  let seen := row.contains g
+  guard (seen || !active.contains pc && (pc != head || g.enters given))
+  let rows := if seen then rows else rows.insert pc (g::row)
+  match if seen then [] else edges.at pc with
+  | [] =>
+    match later with
+    | [] => return rows
+    | (src,d,path)::more => trace edges head given rows src d path more
+  | (src,e)::others =>
+    let branch := fun src => if src ≥ pc then active.insert pc else active
+    let d ← g.before? e (pc == head)
+    let pending := if others.isEmpty then some later else others.foldrM (init:=later) fun (next,arc) todo => do
+      let need ← g.before? arc (pc == head)
+      return (next,need,branch next) :: todo
+    match pending with
+    | none => none
+    | some later => trace edges head given rows src d (branch src) later
 
 def certify (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat)
     (demands : List (Nat × Equation)) (inputs : Frames) : Option (Trace p head members given views inputs) := do
   let candidate := fun (narrow : Bool) => do
     let edges := incoming p head members (if narrow then given else []) inputs
-    let rows ← demands.foldlM (fun rows (pc,g) => trace edges head [] given rows pc g) (.empty head members.size)
+    let rows ← demands.foldlM (fun rows (pc,g) => trace edges head given rows pc g {} []) (.empty head members.size)
     if h : Closed p head members given rows views narrow inputs then some (Trace.mk rows narrow h) else none
   (candidate false).orElse fun _ => if given.isEmpty then none else candidate true
 

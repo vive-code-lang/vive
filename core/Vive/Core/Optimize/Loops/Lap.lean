@@ -4,27 +4,31 @@ import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Core.Loops
 
-/-- Original instructions, in execution order along their success edges.
-    A copied instruction still takes its original refusal when that edge
-    differs from the success continuation. -/
+@[inline] private def next? (p : CheckedProc) (pc : Nat) := match p.code[pc]? with
+  | some (.jump target) | some (.step _ target _) => some target
+  | _ => none
+
+/-- Follow success edges up to the first arrival at the latch.
+    Refusals that leave this route keep their original targets. -/
 inductive Route (p : CheckedProc) (stop : Nat) : Nat → List Nat → Prop where
   | done : Route p stop stop []
-  | jump : p.code[pc]? = some (.jump next) → Route p stop next tail → Route p stop pc (pc::tail)
-  | step : p.code[pc]? = some (.step op next no) → Route p stop next tail → Route p stop pc (pc::tail)
+  | next : pc ≠ stop → next? p pc = some target → Route p stop target tail → Route p stop pc (pc::tail)
 
-def Route.read (p : CheckedProc) (stop : Nat) :
-    (pc fuel : Nat) → Option { pcs : List Nat // Route p stop pc pcs }
-  | pc, fuel => do
-    if atStop : pc = stop then return ⟨[],atStop ▸ .done⟩
-    let fuel + 1 := fuel | none
-    match source : p.code[pc]? with
-    | some (.jump next) =>
-      let tail ← read p stop next fuel
-      return ⟨pc::tail.val,.jump source tail.property⟩
-    | some (.step _ next _) =>
-      let tail ← read p stop next fuel
-      return ⟨pc::tail.val,.step source tail.property⟩
-    | _ => none
+def Route.read (p : CheckedProc) (stop start fuel : Nat) : Option {pcs // Route p stop start pcs} :=
+  walk start [] fuel id
+where
+  walk (pc : Nat) (rev : List Nat) (fuel : Nat)
+      (close : ∀ {tail}, Route p stop pc tail → Route p stop start (rev.reverse ++ tail)) :
+      Option {pcs // Route p stop start pcs} :=
+    if last : pc = stop then
+      some ⟨rev.reverse,by subst pc; simpa using close .done⟩
+    else match fuel with
+    | 0 => none
+    | n+1 =>
+      match edge : next? p pc with
+      | none => none
+      | some target =>
+        walk target (pc::rev) n fun path => by simpa using close (.next last edge path)
 
 /-- One successful lap of a pre-tested loop. Side exits keep their original PCs. -/
 structure Spine (p : CheckedProc) where
@@ -99,46 +103,18 @@ inductive Advances (p : CheckedProc) (index stop : Nat) : List Nat → UInt64 �
   | step (edge : Advance p index pc (pcs.head?.getD stop)) :
       Advances p index stop pcs delta → Advances p index stop (pc::pcs) (edge.delta + delta)
 
-def Advances.read? (p : CheckedProc) (index stop : Nat) :
-    (pcs : List Nat) → Option { delta : UInt64 // Advances p index stop pcs delta }
-  | [] => some ⟨0,.done⟩
-  | pc::pcs => do
-    let edge ← Advance.read? p index pc (pcs.head?.getD stop)
-    let tail ← read? p index stop pcs
-    return ⟨edge.delta + tail.val,.step edge tail.property⟩
-
-private def keptAt (p : CheckedProc) (slot pc next : Nat) :=
-  match p.code[pc]? with
-  | some (.step op yes no) =>
-    if yes == next then Range.preservesSlot slot op
-    else no != next || FixedGroups.untouched p pc slot false
-  | _ => true
-
-/-- Preservation only needs the outcomes that follow this original spine. -/
+/-- Preservation only needs the outcomes that follow this spine.
+    The success footprint bounds refusal when both edges continue. -/
 def keeps (p : CheckedProc) (slot stop : Nat) : List Nat → Bool
   | [] => true
-  | pc :: pcs => keptAt p slot pc (pcs.head?.getD stop) && keeps p slot stop pcs
-
-/-- The success write set covers refusal too when both edges continue. -/
-theorem keeps_cons (p : CheckedProc) (slot stop pc : Nat) (pcs : List Nat) :
-    keeps p slot stop (pc::pcs) =
-      ((FixedGroups.targets p pc).all (fun (dst,ok) =>
-        dst != pcs.head?.getD stop || FixedGroups.untouched p pc slot ok) && keeps p slot stop pcs) := by
-  rw [keeps]
-  congr 1
-  match source : p.code[pc]? with
-  | none | some (.jump _) | some (.ret _) | some .fault =>
-    simp [keptAt,FixedGroups.targets,FixedGroups.untouched,source]
-  | some (.step op yes no) =>
-    by_cases hit : yes = pcs.head?.getD stop
-    · have success : FixedGroups.untouched p pc slot true = Range.preservesSlot slot op := by
-        simp [FixedGroups.untouched,source,Range.preservesSlot]
-      cases h : Range.preservesSlot slot op
-      · simp [keptAt,FixedGroups.targets,source,hit,success,h]
-      · obtain ⟨_,writes,apart⟩ := Range.preservesSlot_on_edge h false
-        have refusal : FixedGroups.untouched p pc slot false := by simp [FixedGroups.untouched,source,writes,apart]
-        simp [keptAt,FixedGroups.targets,source,hit,success,h,refusal]
-    · simp [keptAt,FixedGroups.targets,source,hit]
+  | pc :: pcs =>
+    let next := pcs.head?.getD stop
+    let held := match p.code[pc]? with
+      | some (.step op yes no) =>
+        if yes == next then Range.preservesSlot slot op
+        else no != next || FixedGroups.untouched p pc slot false
+      | _ => true
+    held && keeps p slot stop pcs
 
 def keepsArg (p : CheckedProc) (stop : Nat) (pcs : List Nat) : Arg → Bool
   | .lit _ => true
@@ -148,13 +124,6 @@ def keepsArg (p : CheckedProc) (stop : Nat) (pcs : List Nat) : Arg → Bool
 structure UnitTrip (s : Spine p) : Prop where
   stable : keepsArg p s.head s.body s.limit = true
   advances : Advances p s.index s.head s.body 1
-
-def Spine.unitTrip? (s : Spine p) : Option (PLift (UnitTrip s)) := do
-  let body := s.body
-  if stable : keepsArg p s.head body s.limit = true then
-    let changes ← Advances.read? p s.index s.head body
-    if unit : changes.val = 1 then return ⟨⟨stable,unit ▸ changes.property⟩⟩
-  none
 
 private theorem head_take {pcs : List Nat} {i pc stop : Nat} (located : pcs[i]? = some pc) :
     (pcs.take i).head?.getD pc = pcs.head?.getD stop := by
@@ -173,7 +142,8 @@ theorem keeps_take (located : pcs[i]? = some pc) (stable : keeps p slot stop pcs
       have inside : rest[i]? = some pc := by simpa using located
       obtain ⟨one,tail⟩ := Bool.and_eq_true_iff.mp stable
       have next := head_take (stop := stop) inside
-      simpa [List.take_succ_cons,keeps,next,one] using ih inside tail
+      simp only [List.take_succ_cons,keeps,next,Bool.and_eq_true]
+      exact ⟨one,ih inside tail⟩
 
 /-- One traversal records the phase before each instruction. A cursor used by
     many fields shares both its full-lap proof and its phase array. -/
@@ -183,15 +153,6 @@ private inductive Phases (p : CheckedProc) (slot stop : Nat) :
   | step (e : Advance p slot pc (pcs.head?.getD stop)) :
       Phases p slot stop (start + e.delta) pcs offsets finish →
       Phases p slot stop start (pc::pcs) (start::offsets) finish
-
-private def Phases.read? (p : CheckedProc) (slot stop : Nat) :
-    (start : UInt64) → (pcs : List Nat) →
-      Option { row : List UInt64 × UInt64 // Phases p slot stop start pcs row.1 row.2 }
-  | start, [] => some ⟨([],start),.done⟩
-  | start, pc :: pcs => do
-    let edge ← Advance.read? p slot pc (pcs.head?.getD stop)
-    let rest ← read? p slot stop (start + edge.delta) pcs
-    return ⟨(start::rest.val.1,rest.val.2),.step edge rest.property⟩
 
 private theorem Phases.whole (path : Phases p slot stop start pcs phases finish) :
     ∃ delta, Advances p slot stop pcs delta ∧ start + delta = finish := by
@@ -222,16 +183,28 @@ structure Cursor (p : CheckedProc) (slot stop : Nat) (pcs : List Nat) where
   atSite : ∀ (i pc : Nat), pcs[i]? = some pc →
     Advances p slot pc (pcs.take i) ((phases[i]?).getD 0)
 
-def Cursor.read? (p : CheckedProc) (slot stop : Nat) (pcs : List Nat) : Option (Cursor p slot stop pcs) := do
-  let row ← Phases.read? p slot stop 0 pcs
-  return {
-    stride := row.val.2, phases := row.val.1.toArray
-    full := by
-      obtain ⟨delta,changes,last⟩ := row.property.whole
-      simpa [← last] using changes
-    atSite := by
-      intro i pc located
-      obtain ⟨phase,delta,atI,changes,sum⟩ := row.property.before located
-      simpa [atI,← sum] using changes }
+def Cursor.read? (p : CheckedProc) (slot stop : Nat) (pcs : List Nat) : Option (Cursor p slot stop pcs) :=
+  walk 0 pcs #[] fun path => path
+where
+  walk (start : UInt64) (rest : List Nat) (phases : Array UInt64)
+      (close : ∀ {tail finish}, Phases p slot stop start rest tail finish →
+        Phases p slot stop 0 pcs (phases.toList ++ tail) finish) : Option (Cursor p slot stop pcs) :=
+    match rest with
+    | [] =>
+      have path : Phases p slot stop 0 pcs phases.toList start := by simpa using close .done
+      some {
+        stride := start, phases := phases
+        full := by
+          obtain ⟨delta,changes,last⟩ := path.whole
+          simpa [← last] using changes
+        atSite := by
+          intro i pc located
+          obtain ⟨phase,delta,atI,changes,sum⟩ := path.before located
+          simp only [Array.getElem?_toList] at atI
+          simpa [atI,← sum] using changes }
+    | pc::tail => do
+      let edge ← Advance.read? p slot pc (tail.head?.getD stop)
+      walk (start + edge.delta) tail (phases.push start) fun path => by
+        simpa using close (.step edge path)
 
 end Vive.Core.Loops

@@ -6,27 +6,25 @@ namespace Vive.Core.Loops
 
 /-- The success footprint bounds both edges. Build the union once, even
     when every access uses a different invariant. -/
-private def writes? (p : CheckedProc) (stop : Nat) :
-    (pcs : List Nat) → Option {changed : Std.HashSet Nat // ∀ i, i ∉ changed → keeps p i stop pcs}
-  | [] => some ⟨{},by simp [keeps]⟩
-  | pc::tail => do
-    let rest ← writes? p stop tail
+private def writes? (p : CheckedProc) (stop : Nat) {goal : Nat → Prop} (pcs : List Nat) (found : Std.HashSet Nat)
+    (close : ∀ i, i ∉ found → keeps p i stop pcs → goal i) :
+    Option {changed : Std.HashSet Nat // ∀ i, i ∉ changed → goal i} :=
+  match pcs with
+  | [] => some ⟨found,fun i h => close i h rfl⟩
+  | pc::tail =>
     match hit : p.code[pc]? with
     | some (.jump _) =>
-      return ⟨rest.val,by
-        intro i h
-        simp [keeps_cons,FixedGroups.untouched,hit,rest.property i h]⟩
+      writes? p stop tail found fun i h rest =>
+        close i h (by simp [keeps,hit,rest])
     | some (.step op ..) =>
       match known : Range.writtenSlots true op with
       | some slots =>
-        return ⟨rest.val.insertMany slots,by
-          intro i h
+        writes? p stop tail (found.insertMany slots) fun i h rest => by
           simp only [Std.HashSet.mem_insertMany_list,List.contains_iff_mem,not_or] at h
+          apply close i h.1
           have keep : Range.preservesSlot i op := by simp [Range.preservesSlot,known,h.2]
-          simp only [keeps_cons,Bool.and_eq_true,rest.property i h.1,and_true,List.all_eq_true]
-          intro edge _
-          obtain ⟨ds,writes,away⟩ := Range.preservesSlot_on_edge keep edge.2
-          simp [FixedGroups.untouched,hit,writes,away]⟩
+          obtain ⟨ds,writes,away⟩ := Range.preservesSlot_on_edge keep false
+          simp [keeps,FixedGroups.untouched,hit,keep,writes,away,rest]
       | none => none
     | _ => none
 
@@ -37,7 +35,7 @@ abbrev Invariants (p : CheckedProc) (head : Nat) (body : List Nat) :=
 
 def Invariants.ofLap (p : CheckedProc) (head : Nat) (body : List Nat) : Invariants p head body :=
   deferredIndex fun _ => do
-    let writes ← writes? p head body
+    let writes ← writes? p head body {} fun _ _ h => h
     let occupied := p.occupiedAt head
     return fun (k : Arg) => show Option (PLift (keepsArg p head body k)) from
       match k with
@@ -56,5 +54,15 @@ theorem Invariants.keeps_eq (index : Invariants p head body) (k : Arg) :
   cases index.get.bind (fun f => f k) with
   | none => rfl
   | some h => simp [h.down]
+
+/-- Every site indexed by the lap counter shares its phases and stride proof. -/
+abbrev UnitCursor (s : Spine p) := {_c : Cursor p s.index s.head s.body // UnitTrip s}
+
+def Spine.unitTrip? (s : Spine p)
+    (stable : Invariants p s.head s.body := Invariants.ofLap p s.head s.body) : Option (UnitCursor s) := do
+  if held : stable.keeps s.limit then
+    let c ← Cursor.read? p s.index s.head s.body
+    if stride : c.stride = 1 then return ⟨c,stable.keeps_eq _ ▸ held,stride ▸ c.full⟩
+  none
 
 end Vive.Core.Loops

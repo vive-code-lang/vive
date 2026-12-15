@@ -42,6 +42,27 @@ theorem Advances.follow (changes : Advances p index stop pcs delta)
       have advanced := (effect read ⟨_,_,one.atEdge member⟩).2
       simpa [UInt64.add_assoc] using ih rest advanced
 
+/-- The success write set covers refusal too when both edges continue. -/
+theorem keeps_cons (p : CheckedProc) (slot stop pc : Nat) (pcs : List Nat) :
+    keeps p slot stop (pc::pcs) =
+      ((FixedGroups.targets p pc).all (fun (dst,ok) =>
+        dst != pcs.head?.getD stop || FixedGroups.untouched p pc slot ok) && keeps p slot stop pcs) := by
+  rw [keeps]
+  congr 1
+  match source : p.code[pc]? with
+  | none | some (.jump _) | some (.ret _) | some .fault =>
+    simp [FixedGroups.targets,FixedGroups.untouched,source]
+  | some (.step op yes no) =>
+    by_cases hit : yes = pcs.head?.getD stop
+    · have success : FixedGroups.untouched p pc slot true = Range.preservesSlot slot op := by
+        simp [FixedGroups.untouched,source,Range.preservesSlot]
+      cases h : Range.preservesSlot slot op
+      · simp [FixedGroups.targets,source,hit,success,h]
+      · obtain ⟨_,writes,apart⟩ := Range.preservesSlot_on_edge h false
+        have refusal : FixedGroups.untouched p pc slot false := by simp [FixedGroups.untouched,source,writes,apart]
+        simp [FixedGroups.targets,source,hit,success,h,refusal]
+    · simp [FixedGroups.targets,source,hit]
+
 theorem Runs.kept (ran : Runs p policy stop pcs entry final) (stable : keeps p slot stop pcs = true) :
     final[slot]? = entry[slot]? := by
   induction ran with
